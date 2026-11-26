@@ -22,6 +22,7 @@ mod printf;
 mod redundant_break;
 mod regexp_in_loop;
 mod self_assignment;
+mod strings_index_gt_zero;
 mod struct_tag;
 mod time_sub_now;
 mod unreachable_code;
@@ -55,6 +56,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(errors_new_sprintf::ErrorsNewSprintf::new()),
         Box::new(time_sub_now::TimeSubNow::new()),
         Box::new(regexp_in_loop::RegexpInLoop::new()),
+        Box::new(strings_index_gt_zero::StringsIndexGtZero::new()),
     ]
 }
 
