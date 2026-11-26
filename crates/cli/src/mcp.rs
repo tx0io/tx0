@@ -10,11 +10,10 @@ use std::fmt::Write as _;
 use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
 
-use tx0_config::{ParamValue, Reason, resolve_rule};
 use tx0_json::Value;
 use tx0_rpc::{Error as RpcError, LineReader, Message, codes, write_line_framed};
 
-use crate::check::{check_tree, checker, load_config};
+use crate::check::{check_tree, checker};
 use crate::{Context, Error};
 
 const PROTOCOL_VERSIONS: [&str; 3] = ["2025-06-18", "2025-03-26", "2024-11-05"];
@@ -170,60 +169,12 @@ fn call_check(root: &Path, context: &Context, arguments: &Value) -> Result<Strin
 }
 
 fn call_rules(root: &Path, arguments: &Value) -> Result<String, String> {
-    let checker = checker();
-    let config = load_config(root, &checker).map_err(|e| describe(&e))?;
-    let path = argument(arguments, "path");
-    let mut lines = Vec::new();
-    for rule in checker.catalog().rules() {
-        let runs =
-            path.and_then(|p| resolve_rule(checker.catalog(), &config, p, &rule.id)).map(|e| e.enabled());
-        let mut line = obj(vec![
-            ("id", text(&rule.id)),
-            ("tier", text(rule.tier.as_str())),
-            ("level", text(rule.level.as_str())),
-            ("summary", text(&rule.summary)),
-        ]);
-        if let (Some(runs), Value::Object(members)) = (runs, &mut line) {
-            members.push(("runs".into(), Value::Bool(runs)));
-        }
-        lines.push(line.to_json());
-    }
-    Ok(lines.join("\n") + "\n")
+    crate::check::rules_listing(root, argument(arguments, "path"), true).map_err(|e| describe(&e))
 }
 
 fn call_explain(root: &Path, arguments: &Value) -> Result<String, String> {
     let (Some(rule), Some(path)) = (argument(arguments, "rule"), argument(arguments, "path")) else {
         return Err("`rule` and `path` are required".into());
     };
-    let checker = checker();
-    let config = load_config(root, &checker).map_err(|e| describe(&e))?;
-    let effective = resolve_rule(checker.catalog(), &config, path, rule)
-        .ok_or_else(|| format!("no rule `{rule}` is installed"))?;
-    let mut out = format!("{rule} on {path}: {}\n", effective.level.as_str());
-    for reason in &effective.because {
-        let line = match reason {
-            Reason::Tier { rule_tier, configured, at } => {
-                let place = at
-                    .map_or_else(|| "by default".to_owned(), |at| format!("at line {} of tx0.toml", at.line));
-                format!("the rule is in tier `{rule_tier}`, the project uses `{configured}` ({place})")
-            }
-            Reason::Preset { name, at } => format!("preset `{name}` includes it (line {})", at.line),
-            Reason::Rule { pattern, at } => format!("`{pattern}` in [rules] (line {})", at.line),
-            Reason::Override { pattern, at, override_at } => {
-                format!("`{pattern}` in the override at line {} (line {})", override_at.line, at.line)
-            }
-            Reason::Excluded { glob } => format!("the file matches `{glob}` in exclude"),
-        };
-        let _ = writeln!(out, "  {line}");
-    }
-    for (name, value) in &effective.params {
-        let value = match value {
-            ParamValue::Integer(n) => n.to_string(),
-            ParamValue::Bool(b) => b.to_string(),
-            ParamValue::String(s) => format!("{s:?}"),
-            ParamValue::List(items) => format!("{items:?}"),
-        };
-        let _ = writeln!(out, "  parameter {name} = {value}");
-    }
-    Ok(out)
+    crate::check::explain(root, rule, path).map_err(|e| describe(&e))
 }

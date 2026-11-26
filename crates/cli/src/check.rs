@@ -6,9 +6,12 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::thread;
 
+use std::fmt::Write as _;
 use tx0_check::{Checker, Report, Request};
-use tx0_config::Config;
+
+use tx0_config::{Config, ParamValue, Reason, resolve_rule};
 use tx0_diagnostics::Finding;
+use tx0_json::Value;
 use tx0_store::{Config as StoreConfig, SegmentStore};
 
 use crate::{Context, Error, refreshed, timed};
@@ -118,4 +121,78 @@ pub(crate) fn load_config(root: &Path, checker: &Checker) -> Result<Config, Erro
     } else {
         Err(Error::Config(path, problems.iter().map(ToString::to_string).collect()))
     }
+}
+
+/// The installed rules, one per line: as JSON objects for tools, or as aligned columns. With
+/// a path, also whether each rule runs on it.
+pub(crate) fn rules_listing(root: &Path, path: Option<&str>, json: bool) -> Result<String, Error> {
+    let checker = checker();
+    let config = load_config(root, &checker)?;
+    let mut out = String::new();
+    for rule in checker.catalog().rules() {
+        let runs =
+            path.and_then(|p| resolve_rule(checker.catalog(), &config, p, &rule.id)).map(|e| e.enabled());
+        if json {
+            let mut members = vec![
+                ("id".to_owned(), Value::String(rule.id.clone())),
+                ("tier".to_owned(), Value::String(rule.tier.as_str().into())),
+                ("level".to_owned(), Value::String(rule.level.as_str().into())),
+                ("summary".to_owned(), Value::String(rule.summary.clone())),
+            ];
+            members.extend(runs.map(|r| ("runs".to_owned(), Value::Bool(r))));
+            let _ = writeln!(out, "{}", Value::Object(members).to_json());
+        } else {
+            let runs = match runs {
+                Some(true) => "  runs",
+                Some(false) => "  off ",
+                None => "",
+            };
+            let _ = writeln!(
+                out,
+                "{:<32} {:<12} {:<8}{runs}  {}",
+                rule.id,
+                rule.tier.as_str(),
+                rule.level.as_str(),
+                rule.summary
+            );
+        }
+    }
+    Ok(out)
+}
+
+/// Why a rule runs on a file or not, step by step, naming lines of `tx0.toml`.
+pub(crate) fn explain(root: &Path, rule: &str, path: &str) -> Result<String, Error> {
+    let checker = checker();
+    let config = load_config(root, &checker)?;
+    let effective = resolve_rule(checker.catalog(), &config, path, rule)
+        .ok_or_else(|| Error::Usage(format!("no rule `{rule}` is installed")))?;
+    let mut out = format!("{rule} on {path}: {}\n", effective.level.as_str());
+    for reason in &effective.because {
+        let line = match reason {
+            Reason::Tier { rule_tier, configured, at } => {
+                let place = at.map_or_else(
+                    || "by default".to_owned(),
+                    |at| format!("at line {} of {CONFIG_FILE}", at.line),
+                );
+                format!("the rule is in tier `{rule_tier}`, the project uses `{configured}` ({place})")
+            }
+            Reason::Preset { name, at } => format!("preset `{name}` includes it (line {})", at.line),
+            Reason::Rule { pattern, at } => format!("`{pattern}` in [rules] (line {})", at.line),
+            Reason::Override { pattern, at, override_at } => {
+                format!("`{pattern}` in the override at line {} (line {})", override_at.line, at.line)
+            }
+            Reason::Excluded { glob } => format!("the file matches `{glob}` in exclude"),
+        };
+        let _ = writeln!(out, "  {line}");
+    }
+    for (name, value) in &effective.params {
+        let value = match value {
+            ParamValue::Integer(n) => n.to_string(),
+            ParamValue::Bool(b) => b.to_string(),
+            ParamValue::String(s) => format!("{s:?}"),
+            ParamValue::List(items) => format!("{items:?}"),
+        };
+        let _ = writeln!(out, "  parameter {name} = {value}");
+    }
+    Ok(out)
 }

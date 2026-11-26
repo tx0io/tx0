@@ -24,6 +24,10 @@ usage: tx0 <command> [options]
 commands:
   check [PATH] [--format human|json|sarif]
                          check the files of PATH and report what the rules find
+  rules [PATH] [--path FILE]
+                         list the rules, and whether each runs on FILE
+  explain RULE FILE [PATH]
+                         say why RULE runs on FILE or not
   status [PATH]          refresh the index of PATH and show what changed since the last run
   tree [PATH] [--depth N]
                          show the fingerprints of PATH and its directories
@@ -91,6 +95,16 @@ pub fn run(args: &[String], context: &Context, out: &mut dyn Write) -> Result<()
             let mut rest = rest.to_vec();
             let format = take_text(&mut rest, "--format")?.unwrap_or("human");
             check::run(&canonical(&one_path(&rest)?)?, format, &context, out)
+        }
+        ["rules", rest @ ..] => {
+            let mut rest = rest.to_vec();
+            let path = take_text(&mut rest, "--path")?;
+            let listing = check::rules_listing(&canonical(&one_path(&rest)?)?, path, false)?;
+            write(out.write_all(listing.as_bytes()))
+        }
+        ["explain", rule, path, rest @ ..] => {
+            let text = check::explain(&canonical(&one_path(rest)?)?, rule, path)?;
+            write(out.write_all(text.as_bytes()))
         }
         ["status", rest @ ..] => status(&one_path(rest)?, &context, out),
         ["tree", rest @ ..] => {
