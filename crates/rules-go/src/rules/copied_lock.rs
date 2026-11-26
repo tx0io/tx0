@@ -23,13 +23,16 @@ use crate::syntax::unparen;
 /// reported when the value is a variable whose type is written in its declaration or
 /// given by a composite literal, or `*p` for a pointer `p` declared so; `sync` and the
 /// types are resolved through the file.
+///
+/// The rule is in the recommended tier until its precision has been measured: the code it
+/// was checked on contains no copied locks at all.
 pub(crate) struct CopiedLock(RuleInfo);
 
 impl CopiedLock {
     pub(crate) fn new() -> Self {
         Self(info(
             "copied-lock",
-            Tier::Default,
+            Tier::Recommended,
             Level::Warning,
             &["bug", "concurrency"],
             "a value that contains a lock is copied",
