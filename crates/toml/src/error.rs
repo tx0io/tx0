@@ -1,4 +1,4 @@
-//! Errors from reading a document.
+//! Errors from reading a document and from reading values out of it.
 
 use std::fmt;
 
@@ -16,7 +16,8 @@ pub enum ErrorKind {
     InvalidEscape,
     InvalidNumber,
     InvalidDatetime,
-    /// An integer that does not fit in 64 bits, or a float too large for 64 bits.
+    /// An integer that does not fit in 64 bits or in the type asked for, or a float too large
+    /// for 64 bits.
     OutOfRange,
     /// A key given a value twice.
     DuplicateKey,
@@ -24,9 +25,19 @@ pub enum ErrorKind {
     Redefinition,
     /// Tables and arrays nested deeper than [`MAX_DEPTH`](crate::MAX_DEPTH).
     TooDeep,
+    /// A key or array index looked up in a document is not there.
+    Missing,
+    /// A value looked up in a document has another type than the one asked for.
+    WrongType,
+    /// A path given to a lookup is not a valid path.
+    InvalidPath,
 }
 
-/// What went wrong and where. Errors from [`parse`](crate::parse) always have a position.
+/// What went wrong and where.
+///
+/// Errors from [`parse`](crate::parse) always have a position. Errors from looking up values
+/// have the position of the value concerned, or none when the problem concerns the document as
+/// a whole, as for a key missing at the top level.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Error {
     kind: ErrorKind,
