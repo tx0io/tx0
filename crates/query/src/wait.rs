@@ -7,10 +7,10 @@
 //! hang every thread on it.
 //!
 //! The search runs under the registry lock, so of the threads that close a cycle, the last
-//! one to block finds it. Edges are checked against live state while searching: a wait on a
-//! slot counts only while the slot's latch is unset, and a wait on a fan-out leads to the
-//! threads running its items right now. A thread that has just finished what others wait for
-//! therefore never appears to be part of a cycle.
+//! one to block finds it. Only blocked threads can be on a cycle, so a blocked thread also
+//! records the fan-out items it is running, and a wait on a fan-out leads to the blocked
+//! threads running its items. A wait on a slot counts only while the slot's latch is unset, so
+//! a thread that has just finished what others wait for never appears to be part of a cycle.
 
 use std::any::Any;
 use std::cell::RefCell;
@@ -94,6 +94,8 @@ thread_local! {
     static ME: ThreadId = thread::current().id();
     /// The slots this thread holds in `Running` state, outermost first.
     static HELD: RefCell<Vec<NodeId>> = const { RefCell::new(Vec::new()) };
+    /// The fan-out items this thread runs, outermost first, by fan-out and node.
+    static ITEMS: RefCell<Vec<(usize, NodeId)>> = const { RefCell::new(Vec::new()) };
 }
 
 pub(crate) fn me() -> ThreadId {
@@ -124,25 +126,37 @@ pub(crate) fn held_from(node: NodeId) -> Option<Vec<NodeId>> {
     })
 }
 
-fn held_nodes() -> Vec<NodeId> {
-    HELD.with(|held| held.borrow().clone())
+/// Records that the current thread runs the item `node` of the fan-out `fan_out`, until the
+/// guard is dropped.
+pub(crate) fn run_item(fan_out: usize, node: NodeId) -> RunningItem {
+    ITEMS.with(|items| items.borrow_mut().push((fan_out, node)));
+    RunningItem(())
 }
 
-/// A fan-out, as seen by the cycle search.
-pub(crate) trait Running: Send + Sync {
-    /// The threads running items right now, with the node of the item.
-    fn running(&self) -> Vec<(ThreadId, NodeId)>;
+#[derive(Debug)]
+pub(crate) struct RunningItem(());
+
+impl Drop for RunningItem {
+    fn drop(&mut self) {
+        ITEMS.with(|items| items.borrow_mut().pop());
+    }
 }
 
 /// What a blocked thread waits for.
 pub(crate) enum Target {
-    Slot { node: NodeId, owner: ThreadId, latch: Arc<Latch> },
-    FanOut(Arc<dyn Running>),
+    Slot {
+        node: NodeId,
+        owner: ThreadId,
+        latch: Arc<Latch>,
+    },
+    /// The end of a fan-out, identified as by [`run_item`].
+    FanOut(usize),
 }
 
 struct Blocked {
     target: Target,
     held: Vec<NodeId>,
+    items: Vec<(usize, NodeId)>,
 }
 
 /// A cycle of waiting threads.
@@ -172,7 +186,9 @@ impl Waits {
     pub(crate) fn block(&self, target: Target) -> (Registered<'_>, Option<Cycle>) {
         let me = me();
         let mut blocked = self.blocked.lock();
-        blocked.insert(me, Blocked { target, held: held_nodes() });
+        let held = HELD.with(|held| held.borrow().clone());
+        let items = ITEMS.with(|items| items.borrow().clone());
+        blocked.insert(me, Blocked { target, held, items });
         let cycle = find_cycle(&blocked, me);
         (Registered { waits: self, me }, cycle)
     }
@@ -190,12 +206,23 @@ impl Drop for Registered<'_> {
     }
 }
 
-/// The threads `thread` waits for, each with the node through which it waits: a slot the
-/// other thread holds, or the item of a fan-out the other thread runs.
+/// The blocked threads `thread` waits for, each with the node through which it waits: a slot
+/// the other thread holds, or the item of a fan-out the other thread runs. Threads that are
+/// not blocked lead nowhere, so they are left out.
 fn successors(blocked: &HashMap<ThreadId, Blocked>, thread: ThreadId) -> Vec<(ThreadId, NodeId)> {
     match blocked.get(&thread).map(|b| &b.target) {
         Some(Target::Slot { node, owner, latch }) if !latch.is_set() => vec![(*owner, *node)],
-        Some(Target::FanOut(fan_out)) => fan_out.running(),
+        Some(&Target::FanOut(fan_out)) => {
+            let mut running: Vec<(ThreadId, NodeId)> = blocked
+                .iter()
+                .filter_map(|(other, b)| {
+                    b.items.iter().find(|(f, _)| *f == fan_out).map(|(_, node)| (*other, *node))
+                })
+                .collect();
+            // The map is unordered; the search must not be.
+            running.sort_by_key(|(_, node)| (node.table, node.key));
+            running
+        }
         Some(Target::Slot { .. }) | None => Vec::new(),
     }
 }

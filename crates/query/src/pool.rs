@@ -3,7 +3,9 @@
 //! A fan-out is a list of nodes and a function to run for each. Its caller registers it with
 //! the pool, and the caller and idle workers claim indices with an atomic counter until none
 //! is left. Idle workers take the most recently opened fan-out of the most urgent priority,
-//! which finishes inner work first and so unblocks the queries waiting for it.
+//! which finishes inner work first and so unblocks the queries waiting for it. A worker stays
+//! with its fan-out until it is exhausted or new work arrives, so claiming an item touches no
+//! lock shared by all workers.
 //!
 //! A fan-out is structured: its caller returns only after every claimed item has finished,
 //! including when items panic or are cancelled. No work of a request outlives the request,
@@ -12,13 +14,12 @@
 use std::any::Any;
 use std::panic::{self, AssertUnwindSafe};
 use std::sync::Arc;
-use std::thread::ThreadId;
 
+use crate::Priority;
 use crate::run::Run;
-use crate::sync::{self, AtomicUsize, Condvar, JoinHandle, Mutex, chaos};
+use crate::sync::{self, AtomicBool, AtomicU64, AtomicUsize, Condvar, JoinHandle, Mutex, chaos};
 use crate::table::NodeId;
 use crate::wait::{self, Outcome, Target};
-use crate::{Priority, wait::Running};
 
 /// The workers of an engine. Dropping it stops and joins them.
 #[derive(Debug)]
@@ -31,6 +32,8 @@ pub(crate) struct Pool {
 pub(crate) struct PoolShared {
     open: Mutex<Open>,
     work: Condvar,
+    /// Counts submitted jobs, so that a busy worker notices new work without locking `open`.
+    submitted: AtomicU64,
     threads: usize,
 }
 
@@ -43,15 +46,20 @@ struct Open {
 /// Work that idle workers can take part in.
 trait Job: Send + Sync + std::fmt::Debug {
     fn priority(&self) -> Priority;
-    /// Whether some items have not been claimed yet.
-    fn has_unclaimed(&self) -> bool;
+    /// How many items have not been claimed yet.
+    fn unclaimed(&self) -> usize;
     /// Claims one item and runs it. Returns false when no item is left.
     fn run_one(&self) -> bool;
 }
 
 impl Pool {
     pub(crate) fn new(threads: usize, chaos: Option<u64>) -> Self {
-        let shared = Arc::new(PoolShared { open: Mutex::default(), work: Condvar::new(), threads });
+        let shared = Arc::new(PoolShared {
+            open: Mutex::default(),
+            work: Condvar::new(),
+            submitted: AtomicU64::new(0),
+            threads,
+        });
         let workers = (0..threads)
             .map(|index| {
                 let shared = Arc::clone(&shared);
@@ -82,7 +90,10 @@ impl PoolShared {
     }
 
     fn submit(&self, job: Arc<dyn Job>) {
-        self.open.lock().jobs[job.priority().index()].push(job);
+        let mut open = self.open.lock();
+        open.jobs[job.priority().index()].push(job);
+        self.submitted.fetch_add(1);
+        drop(open);
         self.work.notify_one();
     }
 
@@ -101,7 +112,7 @@ impl Open {
         let classes = if background { &Priority::ALL[..] } else { &Priority::ALL[..2] };
         classes
             .iter()
-            .find_map(|class| self.jobs[class.index()].iter().rev().find(|job| job.has_unclaimed()).cloned())
+            .find_map(|class| self.jobs[class.index()].iter().rev().find(|job| job.unclaimed() > 0).cloned())
     }
 }
 
@@ -110,14 +121,14 @@ fn worker(shared: &PoolShared, index: usize, chaos_seed: Option<u64>) {
     // With two or more workers, the first one stays free of background work.
     let background = index > 0 || shared.threads == 1;
     loop {
-        let job = {
+        let (job, submitted) = {
             let mut open = shared.open.lock();
             loop {
                 if open.shutdown {
                     return;
                 }
                 if let Some(job) = open.pick(background) {
-                    break job;
+                    break (job, shared.submitted.load());
                 }
                 if open.pick(true).is_some() {
                     // Background work this worker does not take: the wakeup was meant for
@@ -127,11 +138,15 @@ fn worker(shared: &PoolShared, index: usize, chaos_seed: Option<u64>) {
                 open = shared.work.wait(open);
             }
         };
-        if job.run_one() && job.has_unclaimed() {
+        if job.unclaimed() > 1 {
             shared.work.notify_one();
         }
+        while job.run_one() && shared.submitted.load() == submitted {}
     }
 }
+
+/// What running an item gave: its value, or the payload it unwound with.
+type ItemResult<R> = Result<R, Box<dyn Any + Send>>;
 
 /// Items of one fan-out. See the module documentation.
 pub(crate) struct FanOut<R, F> {
@@ -139,16 +154,13 @@ pub(crate) struct FanOut<R, F> {
     nodes: Vec<NodeId>,
     item: F,
     next: AtomicUsize,
-    state: Mutex<State<R>>,
-    finished: Condvar,
-}
-
-struct State<R> {
-    results: Vec<Option<R>>,
-    done: usize,
-    running: Vec<(ThreadId, usize)>,
-    /// The unwinding of the failed item with the lowest index.
-    failure: Option<(usize, Box<dyn Any + Send>)>,
+    /// One slot per item, so that finishing an item contends with nothing.
+    results: Box<[Mutex<Option<ItemResult<R>>>]>,
+    /// Set once an item has failed; items claimed after that are skipped.
+    failed: AtomicBool,
+    done: AtomicUsize,
+    finished: Mutex<()>,
+    all_done: Condvar,
 }
 
 impl<R, F> std::fmt::Debug for FanOut<R, F> {
@@ -165,6 +177,9 @@ where
     /// Runs `item` for every node and returns the results in node order, or the unwinding of
     /// the failed item with the lowest index. The calling thread claims items itself when
     /// `inline`.
+    ///
+    /// The lowest failed index does not depend on scheduling: indices are claimed in order,
+    /// so when an item fails, every item before it has been claimed and runs to its end.
     pub(crate) fn run(
         run: &Arc<Run>,
         nodes: Vec<NodeId>,
@@ -177,13 +192,11 @@ where
             nodes,
             item,
             next: AtomicUsize::new(0),
-            state: Mutex::new(State {
-                results: (0..len).map(|_| None).collect(),
-                done: 0,
-                running: Vec::new(),
-                failure: None,
-            }),
-            finished: Condvar::new(),
+            results: (0..len).map(|_| Mutex::new(None)).collect(),
+            failed: AtomicBool::new(false),
+            done: AtomicUsize::new(0),
+            finished: Mutex::new(()),
+            all_done: Condvar::new(),
         });
         let pool = &run.ws.engine.pool;
         let job: Arc<dyn Job> = Arc::clone(&fan_out) as Arc<dyn Job>;
@@ -196,23 +209,26 @@ where
         if !inline {
             pool.withdraw(&job);
         }
-        let mut state = fan_out.state.lock();
-        if let Some((_, payload)) = state.failure.take() {
-            return Err(payload);
+        let mut values = Vec::with_capacity(len);
+        for result in &fan_out.results {
+            match result.lock().take() {
+                Some(Ok(value)) => values.push(value),
+                Some(Err(payload)) => return Err(payload),
+                None => unreachable!("items are skipped only after an earlier one failed"),
+            }
         }
-        Ok(state.results.iter_mut().map(|r| r.take().expect("every item finished")).collect())
+        Ok(values)
     }
 
     /// Waits until every item has finished. A caller that works on the fan-out itself may
     /// hold slots that the items wait for, so it takes part in cycle detection.
     fn wait(self: &Arc<Self>, detect_cycles: bool) {
         let len = self.nodes.len();
-        if self.state.lock().done == len {
+        if self.done.load() == len {
             return;
         }
         let registered = detect_cycles.then(|| {
-            let (registered, cycle) =
-                self.run.ws.engine.waits.block(Target::FanOut(Arc::clone(self) as Arc<dyn Running>));
+            let (registered, cycle) = self.run.ws.engine.waits.block(Target::FanOut(self.id()));
             if let Some(cycle) = cycle {
                 // Failing one wait on the cycle with the report unblocks the cycle: the failure
                 // travels back through the items of this fan-out, after they have finished.
@@ -220,12 +236,24 @@ where
             }
             registered
         });
-        let mut state = self.state.lock();
-        while state.done < len {
-            state = self.finished.wait(state);
+        let mut finished = self.finished.lock();
+        while self.done.load() < len {
+            finished = self.all_done.wait(finished);
         }
-        drop(state);
+        drop(finished);
         drop(registered);
+    }
+
+    /// Identifies the fan-out to the cycle search while one of its items runs.
+    fn id(&self) -> usize {
+        std::ptr::from_ref(self).addr()
+    }
+
+    fn finish_item(&self) {
+        if self.done.fetch_add(1) + 1 == self.nodes.len() {
+            let _finished = self.finished.lock();
+            self.all_done.notify_all();
+        }
     }
 }
 
@@ -238,8 +266,8 @@ where
         self.run.priority
     }
 
-    fn has_unclaimed(&self) -> bool {
-        self.next.load() < self.nodes.len()
+    fn unclaimed(&self) -> usize {
+        self.nodes.len().saturating_sub(self.next.load())
     }
 
     fn run_one(&self) -> bool {
@@ -247,41 +275,18 @@ where
         if index >= self.nodes.len() {
             return false;
         }
-        let me = wait::me();
-        {
-            let mut state = self.state.lock();
-            if state.failure.is_some() {
-                state.done += 1;
-                drop(state);
-                self.finished.notify_all();
-                return true;
+        if !self.failed.load() {
+            let node = self.nodes[index];
+            let result = panic::catch_unwind(AssertUnwindSafe(|| {
+                let _item = wait::run_item(self.id(), node);
+                (self.item)(&self.run, node)
+            }));
+            if result.is_err() {
+                self.failed.store(true);
             }
-            state.running.push((me, index));
+            *self.results[index].lock() = Some(result);
         }
-        let result = panic::catch_unwind(AssertUnwindSafe(|| (self.item)(&self.run, self.nodes[index])));
-        let mut state = self.state.lock();
-        state.running.retain(|(thread, _)| *thread != me);
-        match result {
-            Ok(value) => state.results[index] = Some(value),
-            Err(payload) => {
-                if state.failure.as_ref().is_none_or(|(failed, _)| index < *failed) {
-                    state.failure = Some((index, payload));
-                }
-            }
-        }
-        state.done += 1;
-        drop(state);
-        self.finished.notify_all();
+        self.finish_item();
         true
-    }
-}
-
-impl<R, F> Running for FanOut<R, F>
-where
-    R: Send + 'static,
-    F: Fn(&Arc<Run>, NodeId) -> R + Send + Sync + 'static,
-{
-    fn running(&self) -> Vec<(ThreadId, NodeId)> {
-        self.state.lock().running.iter().map(|&(thread, index)| (thread, self.nodes[index])).collect()
     }
 }

@@ -165,7 +165,7 @@ macro_rules! atomic {
 
 atomic!(AtomicBool, std_sync::atomic::AtomicBool, bool, [store]);
 atomic!(AtomicU32, std_sync::atomic::AtomicU32, u32, [fetch_add]);
-atomic!(AtomicU64, std_sync::atomic::AtomicU64, u64, [store]);
+atomic!(AtomicU64, std_sync::atomic::AtomicU64, u64, [store, fetch_add]);
 atomic!(AtomicUsize, std_sync::atomic::AtomicUsize, usize, [fetch_add]);
 
 /// A thread started through [`spawn`].
