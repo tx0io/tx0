@@ -8,6 +8,7 @@ use tx0_rule::Rule;
 
 mod defer_in_loop;
 mod identical_operands;
+mod lost_cancel;
 mod printf;
 mod self_assignment;
 mod unreachable_code;
@@ -22,6 +23,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(unreachable_code::UnreachableCode::new()),
         Box::new(printf::Printf::new()),
         Box::new(waitgroup_add_in_goroutine::WaitGroupAddInGoroutine::new()),
+        Box::new(lost_cancel::LostCancel::new()),
         Box::new(defer_in_loop::DeferInLoop::new()),
     ]
 }
