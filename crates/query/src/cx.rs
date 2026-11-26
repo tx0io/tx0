@@ -8,25 +8,27 @@ use std::sync::Arc;
 
 use tx0_fingerprint::Fingerprint;
 
-use crate::db::Db;
-use crate::table::{Dep, InputTable, NodeId, Part, downcast};
+use crate::run::Run;
+use crate::table::{Dep, Memo, NodeId, Part};
 use crate::{Durability, Input, Query, Value};
 
 /// The context of one executing query. Every read goes through it and is recorded.
+///
+/// A `Cx` belongs to the thread running the query and cannot be sent to another one.
 pub struct Cx<'a> {
-    db: &'a Db,
+    run: &'a Arc<Run>,
     frame: &'a Frame,
 }
 
 impl fmt::Debug for Cx<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Cx").field("steps", &self.frame.steps).finish_non_exhaustive()
+        f.debug_struct("Cx").field("revision", &self.run.revision).finish_non_exhaustive()
     }
 }
 
 impl<'a> Cx<'a> {
-    pub(crate) fn new(db: &'a Db, frame: &'a Frame) -> Self {
-        Self { db, frame }
+    pub(crate) fn new(run: &'a Arc<Run>, frame: &'a Frame) -> Self {
+        Self { run, frame }
     }
 
     /// Returns the value of a query, computing it only if needed.
@@ -35,20 +37,26 @@ impl<'a> Cx<'a> {
     ///
     /// If the query depends on itself.
     pub fn get<Q: Query>(&self, key: &Q::Key) -> Arc<Q::Value> {
-        let (node, memo) = self.db.fetch::<Q>(key);
+        let (node, memo) = self.fetch::<Q>(key);
         self.frame.read(Dep::Query(node, Part::Value), memo.durability);
         Arc::clone(&memo.value)
     }
 
-    /// Returns the values of a query for all `keys`, in the order of `keys`.
+    /// Returns the values of a query for all `keys`, in the order of `keys`. Idle workers
+    /// compute them in parallel.
     ///
     /// # Panics
     ///
     /// If one of the queries depends on the caller.
     pub fn get_all<Q: Query>(&self, keys: &[Q::Key]) -> Vec<Arc<Q::Value>> {
-        let fetched: Vec<_> = keys.iter().map(|key| self.db.fetch::<Q>(key)).collect();
-        self.frame.read_group(fetched.iter().map(|(node, memo)| (*node, memo.durability)));
-        fetched.into_iter().map(|(_, memo)| Arc::clone(&memo.value)).collect()
+        self.run.check();
+        let (index, table) = self.run.ws.query_table::<Q>();
+        let nodes: Vec<NodeId> = keys.iter().map(|key| NodeId { table: index, key: table.id(key) }).collect();
+        let memos = self
+            .run
+            .parallel(nodes.clone(), |run, node| run.ws.query_table_at::<Q>(node.table).fetch(run, node));
+        self.frame.read_group(nodes.into_iter().zip(memos.iter().map(|memo| memo.durability)));
+        memos.into_iter().map(|memo| Arc::clone(&memo.value)).collect()
     }
 
     /// Returns the fingerprint of a query's value. A reader that needs only the fingerprint
@@ -58,18 +66,18 @@ impl<'a> Cx<'a> {
     ///
     /// If the query depends on itself.
     pub fn fingerprint<Q: Query>(&self, key: &Q::Key) -> Fingerprint {
-        let (node, memo) = self.db.fetch::<Q>(key);
+        let (node, memo) = self.fetch::<Q>(key);
         self.frame.read(Dep::Query(node, Part::Value), memo.durability);
         memo.value_fp
     }
 
     /// Reads an input. Missing inputs read as `None`.
     pub fn input<I: Input>(&self, key: &I::Key) -> Option<Arc<I::Value>> {
-        let (index, table) = self.db.table::<InputTable<I>>();
-        let table = downcast::<InputTable<I>>(&*table);
-        let slot = table.slot(key);
-        let (value, durability) = table.read(slot, |entry| (entry.value.clone(), entry.durability));
-        self.frame.read(Dep::Input(NodeId { table: index, slot }), durability);
+        self.run.check();
+        let (index, table) = self.run.ws.input_table::<I>();
+        let id = table.id(key);
+        let (value, durability) = table.read(id);
+        self.frame.read(Dep::Input(NodeId { table: index, key: id }), durability);
         value
     }
 
@@ -93,7 +101,7 @@ impl<'a> Cx<'a> {
     ///
     /// If the query depends on itself.
     pub fn emitted<Q: Query>(&self, key: &Q::Key) -> Arc<[Q::Emit]> {
-        let (node, memo) = self.db.fetch::<Q>(key);
+        let (node, memo) = self.fetch::<Q>(key);
         self.frame.read(Dep::Query(node, Part::Emitted), memo.durability);
         Arc::clone(&memo.emitted)
     }
@@ -103,14 +111,31 @@ impl<'a> Cx<'a> {
     pub fn steps(&self) -> &Steps {
         &self.frame.steps
     }
+
+    fn fetch<Q: Query>(&self, key: &Q::Key) -> (NodeId, Arc<Memo<Q>>) {
+        self.run.check();
+        let (index, table) = self.run.ws.query_table::<Q>();
+        let node = NodeId { table: index, key: table.id(key) };
+        (node, table.fetch(self.run, node))
+    }
 }
 
 /// The budget of one query execution, counted in steps so that it never depends on the
-/// speed of the machine.
-#[derive(Debug)]
+/// speed of the machine. Charging is also a cancellation point, so a query that charges
+/// steps in its loops stops soon after an edit.
 pub struct Steps {
     used: Cell<u64>,
     limit: u64,
+    run: Arc<Run>,
+}
+
+impl fmt::Debug for Steps {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Steps")
+            .field("used", &self.used.get())
+            .field("limit", &self.limit)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Steps {
@@ -121,6 +146,7 @@ impl Steps {
     /// Once the budget of the query is used up. The query is expected to turn this into a
     /// widened or unknown result.
     pub fn charge(&self, n: u64) -> Result<(), Exhausted> {
+        self.run.check();
         let used = self.used.get().saturating_add(n);
         self.used.set(used);
         if used > self.limit { Err(Exhausted) } else { Ok(()) }
@@ -145,7 +171,8 @@ impl fmt::Display for Exhausted {
 
 impl std::error::Error for Exhausted {}
 
-/// What one execution has read and emitted so far.
+/// What one execution has read and emitted so far. It lives on the thread running the query,
+/// so recording a read touches no shared state.
 pub(crate) struct Frame {
     deps: RefCell<Vec<Dep>>,
     seen: RefCell<HashSet<Dep>>,
@@ -155,13 +182,13 @@ pub(crate) struct Frame {
 }
 
 impl Frame {
-    pub(crate) fn new<Q: Query>() -> Self {
+    pub(crate) fn new<Q: Query>(run: &Arc<Run>) -> Self {
         Self {
             deps: RefCell::new(Vec::new()),
             seen: RefCell::new(HashSet::new()),
             durability: Cell::new(Durability::High),
             emitted: RefCell::new(Box::new(Vec::<Q::Emit>::new())),
-            steps: Steps { used: Cell::new(0), limit: Q::STEP_LIMIT },
+            steps: Steps { used: Cell::new(0), limit: Q::STEP_LIMIT, run: Arc::clone(run) },
         }
     }
 

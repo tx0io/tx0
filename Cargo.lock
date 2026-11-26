@@ -91,6 +91,7 @@ name = "tx0-query"
 version = "0.0.0"
 dependencies = [
  "tx0-fingerprint",
+ "tx0-query-reference",
  "tx0-testkit",
 ]
 

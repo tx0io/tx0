@@ -11,6 +11,7 @@ publish.workspace = true
 tx0-fingerprint.workspace = true
 
 [dev-dependencies]
+tx0-query-reference.workspace = true
 tx0-testkit.workspace = true
 
 [lints]

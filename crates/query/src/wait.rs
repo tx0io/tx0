@@ -1,0 +1,239 @@
+//! Waiting for other threads, and finding cycles among waiting threads.
+//!
+//! A thread blocks in two ways: on a slot another thread is computing, or at the end of a
+//! fan-out whose items other threads are still running. Before it blocks, it records what it
+//! waits for in the registry of the engine and searches the registry for a path of waiting
+//! threads that leads back to itself. Such a path is a cycle of queries, which would otherwise
+//! hang every thread on it.
+//!
+//! The search runs under the registry lock, so of the threads that close a cycle, the last
+//! one to block finds it. Edges are checked against live state while searching: a wait on a
+//! slot counts only while the slot's latch is unset, and a wait on a fan-out leads to the
+//! threads running its items right now. A thread that has just finished what others wait for
+//! therefore never appears to be part of a cycle.
+
+use std::any::Any;
+use std::cell::RefCell;
+use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
+use std::thread::{self, ThreadId};
+
+use crate::sync::{Condvar, Mutex};
+use crate::table::NodeId;
+
+/// How a `Running` slot was left.
+#[derive(Clone, Debug)]
+pub(crate) enum Outcome {
+    /// A memo was published.
+    Ready,
+    /// The owner was cancelled and returned the slot to its previous state.
+    Released,
+    /// The owner panicked with this message.
+    Panicked(Arc<str>),
+}
+
+impl Outcome {
+    /// The outcome for a slot whose owner unwinds with `payload`.
+    pub(crate) fn of_unwind(payload: &(dyn Any + Send)) -> Self {
+        if payload.is::<crate::run::Cancel>() {
+            Self::Released
+        } else {
+            Self::Panicked(panic_message(payload).into())
+        }
+    }
+}
+
+pub(crate) fn panic_message(payload: &(dyn Any + Send)) -> &str {
+    if let Some(message) = payload.downcast_ref::<String>() {
+        message
+    } else if let Some(message) = payload.downcast_ref::<&str>() {
+        message
+    } else {
+        "query panicked"
+    }
+}
+
+/// Set once, when a `Running` slot is left. Waiters block until then.
+#[derive(Debug, Default)]
+pub(crate) struct Latch {
+    outcome: Mutex<Option<Outcome>>,
+    set: Condvar,
+}
+
+impl Latch {
+    pub(crate) fn new() -> Self {
+        Self::default()
+    }
+
+    /// Sets the outcome unless one is set already.
+    pub(crate) fn set(&self, outcome: Outcome) {
+        let mut current = self.outcome.lock();
+        if current.is_none() {
+            *current = Some(outcome);
+            drop(current);
+            self.set.notify_all();
+        }
+    }
+
+    fn is_set(&self) -> bool {
+        self.outcome.lock().is_some()
+    }
+
+    pub(crate) fn wait(&self) -> Outcome {
+        let mut outcome = self.outcome.lock();
+        loop {
+            if let Some(outcome) = &*outcome {
+                return outcome.clone();
+            }
+            outcome = self.set.wait(outcome);
+        }
+    }
+}
+
+thread_local! {
+    static ME: ThreadId = thread::current().id();
+    /// The slots this thread holds in `Running` state, outermost first.
+    static HELD: RefCell<Vec<(NodeId, Arc<Latch>)>> = const { RefCell::new(Vec::new()) };
+}
+
+pub(crate) fn me() -> ThreadId {
+    ME.with(|me| *me)
+}
+
+/// Records that the current thread holds `node`, until the guard is dropped.
+pub(crate) fn hold(node: NodeId, latch: &Arc<Latch>) -> Held {
+    HELD.with(|held| held.borrow_mut().push((node, Arc::clone(latch))));
+    Held(())
+}
+
+#[derive(Debug)]
+pub(crate) struct Held(());
+
+impl Drop for Held {
+    fn drop(&mut self) {
+        HELD.with(|held| held.borrow_mut().pop());
+    }
+}
+
+/// The nodes held by the current thread from `node` on, if it holds `node`.
+pub(crate) fn held_from(node: NodeId) -> Option<Vec<NodeId>> {
+    HELD.with(|held| {
+        let held = held.borrow();
+        let start = held.iter().position(|(n, _)| *n == node)?;
+        Some(held[start..].iter().map(|(n, _)| *n).collect())
+    })
+}
+
+/// Sets every latch the current thread holds to `outcome`, so that threads waiting on its
+/// slots stop waiting before it unwinds.
+pub(crate) fn release_held(outcome: &Outcome) {
+    HELD.with(|held| {
+        for (_, latch) in &*held.borrow() {
+            latch.set(outcome.clone());
+        }
+    });
+}
+
+fn held_nodes() -> Vec<NodeId> {
+    HELD.with(|held| held.borrow().iter().map(|(n, _)| *n).collect())
+}
+
+/// A fan-out, as seen by the cycle search.
+pub(crate) trait Running: Send + Sync {
+    /// The threads running items right now, with the node of the item.
+    fn running(&self) -> Vec<(ThreadId, NodeId)>;
+}
+
+/// What a blocked thread waits for.
+pub(crate) enum Target {
+    Slot { node: NodeId, owner: ThreadId, latch: Arc<Latch> },
+    FanOut(Arc<dyn Running>),
+}
+
+struct Blocked {
+    target: Target,
+    held: Vec<NodeId>,
+}
+
+/// The threads of an engine that are blocked, and what on.
+#[derive(Default)]
+pub(crate) struct Waits {
+    blocked: Mutex<HashMap<ThreadId, Blocked>>,
+}
+
+impl std::fmt::Debug for Waits {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Waits").finish_non_exhaustive()
+    }
+}
+
+impl Waits {
+    /// Registers the current thread as blocked on `target` until the guard is dropped.
+    /// Returns the cycle that blocking would close, as the nodes along it in dependency
+    /// order, if there is one.
+    pub(crate) fn block(&self, target: Target) -> (Registered<'_>, Option<Vec<NodeId>>) {
+        let me = me();
+        let mut blocked = self.blocked.lock();
+        blocked.insert(me, Blocked { target, held: held_nodes() });
+        let cycle = find_cycle(&blocked, me);
+        (Registered { waits: self, me }, cycle)
+    }
+}
+
+/// Removes the registration of a blocked thread when dropped.
+pub(crate) struct Registered<'a> {
+    waits: &'a Waits,
+    me: ThreadId,
+}
+
+impl Drop for Registered<'_> {
+    fn drop(&mut self) {
+        self.waits.blocked.lock().remove(&self.me);
+    }
+}
+
+/// The threads `thread` waits for, each with the node through which it waits: a slot the
+/// other thread holds, or the item of a fan-out the other thread runs.
+fn successors(blocked: &HashMap<ThreadId, Blocked>, thread: ThreadId) -> Vec<(ThreadId, NodeId)> {
+    match blocked.get(&thread).map(|b| &b.target) {
+        Some(Target::Slot { node, owner, latch }) if !latch.is_set() => vec![(*owner, *node)],
+        Some(Target::FanOut(fan_out)) => fan_out.running(),
+        Some(Target::Slot { .. }) | None => Vec::new(),
+    }
+}
+
+/// Depth-first search for a path of waits from `me` back to `me`.
+fn find_cycle(blocked: &HashMap<ThreadId, Blocked>, me: ThreadId) -> Option<Vec<NodeId>> {
+    let mut path: Vec<(ThreadId, NodeId)> = Vec::new();
+    let mut pending = vec![successors(blocked, me).into_iter()];
+    let mut visited = HashSet::new();
+    while let Some(next) = pending.last_mut() {
+        let Some((thread, node)) = next.next() else {
+            pending.pop();
+            path.pop();
+            continue;
+        };
+        if thread == me {
+            path.push((thread, node));
+            return Some(nodes_along(blocked, &path));
+        }
+        if visited.insert(thread) {
+            path.push((thread, node));
+            pending.push(successors(blocked, thread).into_iter());
+        }
+    }
+    None
+}
+
+/// Each thread on the path contributes the nodes it holds from the one through which it is
+/// waited for to its innermost one, which is waiting for the next thread.
+fn nodes_along(blocked: &HashMap<ThreadId, Blocked>, path: &[(ThreadId, NodeId)]) -> Vec<NodeId> {
+    let mut nodes = Vec::new();
+    for (thread, entry) in path {
+        let held = &blocked[thread].held;
+        if let Some(start) = held.iter().position(|n| n == entry) {
+            nodes.extend_from_slice(&held[start..]);
+        }
+    }
+    nodes
+}

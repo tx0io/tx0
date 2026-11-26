@@ -1,243 +1,194 @@
-//! The central property of the engine: after any sequence of input changes, every query
-//! returns what a computation from scratch returns.
-//!
-//! Each case builds a random acyclic graph of queries over random inputs. The graph itself
-//! is an input, so rewiring it is just another change. Values are kept small so that equal
-//! results, and with them early cutoff, happen often.
+//! The central property of the engine: after any sequence of edits, every query returns what
+//! a computation from scratch returns, and the engine does exactly the work the frozen
+//! single-threaded reference does, whatever the number of threads and the schedule.
 
-#![allow(clippy::cast_possible_truncation)]
+mod common;
+mod graph;
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
+use std::thread;
 
-use tx0_fingerprint::{StableHash, StableHasher};
-use tx0_query::{Cx, Db, Durability, Input, Query};
+use graph::{Case, Change, Model};
+use tx0_query::{Durability, Engine, EngineConfig, Priority, Registry, Snapshot, Workspace};
+use tx0_query_reference as reference_engine;
 use tx0_testkit::{Rng, for_each_seed};
 
-/// What one node reads and how it combines the values.
-#[derive(Clone, Debug, PartialEq, Eq)]
-struct Def {
-    op: u8,
-    leaves: Vec<u32>,
-    nodes: Vec<u32>,
-    /// Read `nodes` with one `get_all` call instead of one `get` each.
-    fan: bool,
-    /// Nodes whose emitted items are read.
-    watch: Vec<u32>,
+mod parallel {
+    crate::graph::queries!(tx0_query);
 }
 
-impl StableHash for Def {
-    fn stable_hash(&self, hasher: &mut StableHasher) {
-        hasher.write(&self.op);
-        hasher.write(&self.leaves);
-        hasher.write(&self.nodes);
-        hasher.write(&self.fan);
-        hasher.write(&self.watch);
+mod reference {
+    crate::graph::queries!(tx0_query_reference);
+}
+
+/// The same history, applied to the engine, the reference engine and the model.
+struct Subjects {
+    ws: Arc<Workspace>,
+    reference: reference_engine::Db,
+    model: Model,
+}
+
+impl Subjects {
+    fn new(config: EngineConfig) -> Self {
+        let registry = Registry::new()
+            .input::<parallel::Leaf>()
+            .input::<parallel::Defs>()
+            .query::<parallel::Node>()
+            .query::<parallel::All>();
+        Self {
+            ws: Engine::new(config, registry).workspace(),
+            reference: reference_engine::Db::new(),
+            model: Model { leaves: BTreeMap::new(), defs: Vec::new() },
+        }
     }
-}
 
-struct Leaf;
-impl Input for Leaf {
-    const NAME: &'static str = "leaf";
-    type Key = u32;
-    type Value = u64;
-}
-
-struct Defs;
-impl Input for Defs {
-    const NAME: &'static str = "def";
-    type Key = u32;
-    type Value = Def;
-}
-
-/// Small enough that some executions run out of steps.
-const STEP_LIMIT: u64 = 24;
-
-/// The value of a node whose budget ran out.
-const EXHAUSTED: u64 = 7;
-
-struct Node;
-impl Query for Node {
-    const NAME: &'static str = "node";
-    const STEP_LIMIT: u64 = STEP_LIMIT;
-    type Key = u32;
-    type Value = u64;
-    type Emit = u64;
-    fn compute(cx: &Cx<'_>, key: &u32) -> u64 {
-        let def = cx.input::<Defs>(key).expect("every node has a definition");
-        // Reads are interleaved and may stop early, as real queries do.
-        let mut values = Vec::new();
-        for (i, leaf) in def.leaves.iter().enumerate() {
-            values.push(cx.input::<Leaf>(leaf).map_or(0, |v| *v));
-            if def.op == 4 && i == 0 && values[0] == 0 {
-                return 0;
+    /// Applies the changes, as one edit of the engine.
+    fn apply(&mut self, changes: &[Change]) {
+        let mut edit = self.ws.edit();
+        for change in changes {
+            self.model.apply(change);
+            match change.clone() {
+                Change::SetLeaf(leaf, value, durability) => {
+                    edit.set::<parallel::Leaf>(leaf, value, durability);
+                    self.reference.set::<reference::Leaf>(leaf, value, to_reference(durability));
+                }
+                Change::RemoveLeaf(leaf) => {
+                    edit.remove::<parallel::Leaf>(&leaf);
+                    self.reference.remove::<reference::Leaf>(&leaf);
+                }
+                Change::SetDef(n, def, durability) => {
+                    edit.set::<parallel::Defs>(n, def.clone(), durability);
+                    self.reference.set::<reference::Defs>(n, def, to_reference(durability));
+                }
             }
         }
-        if def.fan {
-            values.extend(cx.get_all::<Node>(&def.nodes).iter().map(|v| **v));
-        } else {
-            values.extend(def.nodes.iter().map(|node| *cx.get::<Node>(node)));
-        }
-        values.extend(def.watch.iter().map(|node| cx.emitted::<Node>(node).iter().sum::<u64>()));
-        if values.iter().any(|v| cx.steps().charge(*v).is_err()) {
-            return EXHAUSTED;
-        }
-        let value = combine(def.op, &values);
-        for item in emitted(def.op, value) {
-            cx.emit(item);
-        }
-        value
-    }
-}
-
-fn combine(op: u8, values: &[u64]) -> u64 {
-    match op {
-        0 => values.iter().fold(0, |a, v| a.wrapping_add(*v)),
-        1 => values.iter().copied().max().unwrap_or(0),
-        2 => values.iter().fold(0, |a, v| a ^ v),
-        3 => values.iter().sum::<u64>() % 3,
-        _ => values.iter().fold(1u64, |a, v| a.wrapping_mul(v | 1)) % 5,
-    }
-}
-
-fn emitted(op: u8, value: u64) -> Vec<u64> {
-    match op {
-        0 | 2 => vec![value % 3],
-        3 => vec![1; (value % 3) as usize],
-        _ => Vec::new(),
-    }
-}
-
-/// Inputs as plain data, evaluated without any caching.
-#[derive(Clone)]
-struct Model {
-    leaves: BTreeMap<u32, u64>,
-    defs: Vec<Def>,
-}
-
-impl Model {
-    fn eval(&self, node: u32, memo: &mut BTreeMap<u32, (u64, Vec<u64>)>) -> (u64, Vec<u64>) {
-        if let Some(result) = memo.get(&node) {
-            return result.clone();
-        }
-        let result = self.eval_uncached(node, memo);
-        memo.insert(node, result.clone());
-        result
+        edit.commit();
     }
 
-    fn eval_uncached(&self, node: u32, memo: &mut BTreeMap<u32, (u64, Vec<u64>)>) -> (u64, Vec<u64>) {
-        let def = &self.defs[node as usize];
-        let mut values = Vec::new();
-        for (i, leaf) in def.leaves.iter().enumerate() {
-            values.push(self.leaves.get(leaf).copied().unwrap_or(0));
-            if def.op == 4 && i == 0 && values[0] == 0 {
-                return (0, Vec::new());
+    /// Reads a random selection of nodes in a random way from all three, compares them and
+    /// returns what the engine returned.
+    fn check(&self, nodes: u32, rng: &mut Rng) -> Vec<u64> {
+        let all = rng.chance(1, 4);
+        let chosen: Vec<u32> = (0..nodes).filter(|_| all || rng.chance(1, 3)).collect();
+        let mut memo = BTreeMap::new();
+        let expected: Vec<(u64, Vec<u64>)> = chosen.iter().map(|&n| self.model.eval(n, &mut memo)).collect();
+        let snapshot = self.ws.snapshot(Priority::Interactive);
+        let mut trace = Vec::new();
+        match rng.below(3) {
+            0 => {
+                let values = snapshot.run::<parallel::All>(&chosen).expect("not cancelled");
+                let reference = self.reference.get::<reference::All>(&chosen);
+                assert_eq!(*values, *reference, "all of {chosen:?}");
+                trace.extend(values.iter());
+            }
+            1 => {
+                for &node in &chosen {
+                    trace.push(*snapshot.run::<parallel::Node>(&node).expect("not cancelled"));
+                    self.reference.get::<reference::Node>(&node);
+                }
+            }
+            _ => {
+                let readers = 1 + rng.index(3);
+                let values = read_concurrently(&snapshot, &chosen, readers);
+                for &node in &chosen {
+                    self.reference.get::<reference::Node>(&node);
+                }
+                trace.extend(values);
             }
         }
-        values.extend(def.nodes.iter().map(|&n| self.eval(n, memo).0));
-        values.extend(def.watch.iter().map(|&n| self.eval(n, memo).1.iter().sum::<u64>()));
-        if values.iter().sum::<u64>() > STEP_LIMIT {
-            return (EXHAUSTED, Vec::new());
+        for (i, &node) in chosen.iter().enumerate() {
+            let emitted = snapshot.emitted::<parallel::Node>(&node).expect("not cancelled");
+            assert_eq!(*self.reference.emitted::<reference::Node>(&node), *emitted, "emitted by node {node}");
+            assert_eq!((trace[i], emitted.to_vec()), expected[i], "node {node}");
+            trace.extend(emitted.iter());
         }
-        let value = combine(def.op, &values);
-        (value, emitted(def.op, value))
+        let stats = self.ws.stats();
+        let reference = self.reference.stats();
+        assert_eq!((&stats.computed, &stats.reused), (&reference.computed, &reference.reused), "work done");
+        trace.extend(stats.computed.values().chain(stats.reused.values()));
+        trace
     }
-}
 
-fn random_def(rng: &mut Rng, node: u32, leaves: u32) -> Def {
-    let below = |rng: &mut Rng| rng.below(u64::from(node)) as u32;
-    let nodes = if node == 0 { Vec::new() } else { (0..rng.below(4)).map(|_| below(rng)).collect() };
-    let watch = if node == 0 { Vec::new() } else { (0..rng.below(2)).map(|_| below(rng)).collect() };
-    let leaves = (0..rng.below(4)).map(|_| rng.below(u64::from(leaves)) as u32).collect();
-    Def { op: rng.below(5) as u8, leaves, nodes, fan: rng.chance(1, 2), watch }
-}
-
-fn random_durability(rng: &mut Rng) -> Durability {
-    *rng.pick(&[Durability::Low, Durability::Low, Durability::Medium, Durability::High])
-}
-
-fn check(db: &Db, model: &Model, rng: &mut Rng) {
-    let mut memo = BTreeMap::new();
-    let all = rng.chance(1, 4);
-    for node in 0..model.defs.len() as u32 {
-        if all || rng.chance(1, 3) {
-            let (value, emitted) = model.eval(node, &mut memo);
-            assert_eq!(*db.get::<Node>(&node), value, "node {node}");
-            assert_eq!(*db.emitted::<Node>(&node), emitted, "emitted by node {node}");
+    /// Recomputes every node in a frozen copy, which starts with no memoized results.
+    fn check_from_scratch(&self, nodes: u32) {
+        let frozen = self.ws.freeze().snapshot(Priority::Background);
+        let mut memo = BTreeMap::new();
+        for node in 0..nodes {
+            assert_eq!(*frozen.run::<parallel::Node>(&node).unwrap(), self.model.eval(node, &mut memo).0);
         }
     }
 }
 
-/// Runs one case and returns a trace of everything observable, for the determinism test.
-fn run(seed: u64) -> Vec<u64> {
+/// Reads the nodes on a snapshot from several threads at once, each in its own order, and
+/// returns the values in the order of `nodes`.
+fn read_concurrently(snapshot: &Snapshot, nodes: &[u32], readers: usize) -> Vec<u64> {
+    let results: Vec<Vec<u64>> = thread::scope(|scope| {
+        let handles: Vec<_> = (0..readers)
+            .map(|reader| {
+                scope.spawn(move || {
+                    let mut order: Vec<usize> = (0..nodes.len()).collect();
+                    order.rotate_left(reader * nodes.len() / readers);
+                    let mut values = vec![0; nodes.len()];
+                    for i in order {
+                        values[i] = *snapshot.run::<parallel::Node>(&nodes[i]).expect("not cancelled");
+                    }
+                    values
+                })
+            })
+            .collect();
+        handles.into_iter().map(|h| h.join().expect("reader")).collect()
+    });
+    assert!(results.windows(2).all(|w| w[0] == w[1]), "readers agree");
+    results.into_iter().next().unwrap_or_default()
+}
+
+fn to_reference(durability: Durability) -> reference_engine::Durability {
+    match durability {
+        Durability::Low => reference_engine::Durability::Low,
+        Durability::Medium => reference_engine::Durability::Medium,
+        Durability::High => reference_engine::Durability::High,
+    }
+}
+
+/// Runs one case and returns everything observable, for comparing runs.
+fn run(seed: u64, config: EngineConfig) -> Vec<u64> {
     let mut rng = Rng::new(seed);
-    let node_count = 1 + rng.below(40) as u32;
-    let leaf_count = 1 + rng.below(10) as u32;
-    let mut model = Model {
-        leaves: (0..leaf_count).map(|l| (l, rng.below(4))).collect(),
-        defs: (0..node_count).map(|n| random_def(&mut rng, n, leaf_count)).collect(),
-    };
-    let mut db = Db::new();
-    for (&leaf, &value) in &model.leaves {
-        db.set::<Leaf>(leaf, value, random_durability(&mut rng));
-    }
-    for (n, def) in model.defs.iter().enumerate() {
-        db.set::<Defs>(n as u32, def.clone(), Durability::Medium);
-    }
-
-    let mut trace = Vec::new();
-    check(&db, &model, &mut rng);
-    for _ in 0..60 {
-        let changes = 1 + rng.below(3);
-        for _ in 0..changes {
-            match rng.below(7) {
-                0 | 1 => {
-                    let leaf = rng.below(u64::from(leaf_count)) as u32;
-                    let value = rng.below(4);
-                    model.leaves.insert(leaf, value);
-                    db.set::<Leaf>(leaf, value, random_durability(&mut rng));
-                }
-                2 => {
-                    let leaf = rng.below(u64::from(leaf_count)) as u32;
-                    model.leaves.remove(&leaf);
-                    db.remove::<Leaf>(&leaf);
-                }
-                3 => {
-                    let n = rng.below(u64::from(node_count)) as u32;
-                    let def = random_def(&mut rng, n, leaf_count);
-                    model.defs[n as usize] = def.clone();
-                    db.set::<Defs>(n, def, Durability::Medium);
-                }
-                4 => {
-                    let n = rng.below(u64::from(node_count)) as usize;
-                    model.defs[n].op = rng.below(5) as u8;
-                    db.set::<Defs>(n as u32, model.defs[n].clone(), Durability::Medium);
-                }
-                5 => {
-                    let n = rng.below(u64::from(node_count)) as usize;
-                    model.defs[n].fan = !model.defs[n].fan;
-                    db.set::<Defs>(n as u32, model.defs[n].clone(), Durability::Medium);
-                }
-                _ => {
-                    let n = rng.below(u64::from(node_count)) as u32;
-                    db.set::<Defs>(n, model.defs[n as usize].clone(), Durability::Medium);
-                }
-            }
+    let case = Case::generate(&mut rng, 40);
+    let mut subjects = Subjects::new(config);
+    subjects.apply(&case.initial);
+    let mut trace = subjects.check(case.nodes, &mut rng);
+    for changes in &case.steps {
+        subjects.apply(changes);
+        trace.extend(subjects.check(case.nodes, &mut rng));
+        if rng.chance(1, 10) {
+            subjects.check_from_scratch(case.nodes);
         }
-        check(&db, &model, &mut rng);
-        let stats = db.stats();
-        trace.extend([db.revision().get(), stats.computed("node"), stats.reused("node")]);
     }
     trace
 }
 
+fn threads(n: usize) -> EngineConfig {
+    EngineConfig::with_threads(n)
+}
+
 #[test]
-fn incremental_equals_from_scratch() {
-    for_each_seed(300, |seed| {
-        run(seed);
+fn incremental_equals_from_scratch_and_the_reference() {
+    for_each_seed(200, |seed| {
+        run(seed, threads(thread_count(seed)));
     });
 }
 
 #[test]
-fn identical_runs_do_identical_work() {
-    for_each_seed(30, |seed| assert_eq!(run(seed), run(seed)));
+fn thread_count_and_schedule_do_not_change_anything() {
+    for_each_seed(64, |seed| {
+        let n = thread_count(seed);
+        let perturbed = run(seed, EngineConfig { chaos: Some(seed), ..threads(n) });
+        assert_eq!(perturbed, run(seed, threads(1)), "{n} threads with chaos");
+    });
+}
+
+/// Each thread count in turn, so that every count is covered by a few seeds.
+fn thread_count(seed: u64) -> usize {
+    common::THREADS[usize::try_from(seed % 4).expect("small")]
 }
