@@ -9,13 +9,63 @@ them where a fix is safe. Analysis results are cached by the fingerprints of eve
 depend on, so most answers are lookups and a change costs time in proportion to what it
 touches.
 
-**Status:** early. The foundation of the engine is in place: fingerprints, incremental
-computation, a content-addressed store, a file index that follows git's rules and stays
-current from change notifications, and the output formats for findings. Parsers and rules
-follow. Nothing here is ready for use yet.
+**Status:** early. The engine, the Go parser and a first set of Go rules work end to end,
+in the terminal, in editors and for coding agents. Other languages and most rules are still
+to come.
 
 On the Linux kernel (97 000 files), `tx0 watch` brings its index up to date within half a
 millisecond of a change, and a cold scan takes about half a second on a laptop.
+
+## Use
+
+```
+cargo install --path crates/cli
+
+tx0 check                       # check the tree in the current directory
+tx0 check --format sarif        # for code scanning services; also --format json
+tx0 rules --path src/main.go    # the rules, and whether each runs on a file
+tx0 explain tx0/go:self-assignment src/main.go
+```
+
+`tx0 check` exits with 1 when it reports findings. Results are cached per file, so a second
+run only looks at what changed.
+
+### Configuration
+
+A `tx0.toml` at the root of the tree is optional:
+
+```toml
+tier = "recommended"          # default, recommended, strict or all
+exclude = ["vendor/**"]
+
+[rules]
+"tx0/go:*" = "warning"
+"tx0/go:unreachable-code" = "error"
+
+[[overrides]]
+paths = ["**/*_test.go"]
+rules = { "tx0/go:identical-operands" = "off" }
+```
+
+Mistakes in it are reported with their line and, for likely typos, the name that was meant.
+
+### Suppressions
+
+```go
+conn.Close() // tx0: ignore[tx0/go:unchecked-error] reason="read-only file" until=2027-03-01
+```
+
+A suppression needs a reason. One that has expired or no longer matches anything is
+reported itself.
+
+### Editors and coding agents
+
+- `tx0 lsp` is a language server. It checks open files from the editor's buffer as you type
+  and offers fixes as quick fixes.
+- `tx0 mcp` is a tool server for coding agents, speaking the Model Context Protocol over
+  standard input and output, with the tools `check`, `rules` and `explain`. For Claude Code,
+  for example: `claude mcp add tx0 -- tx0 mcp`.
+- `tx0 watch` keeps the index of a tree current from change notifications.
 
 ## Principles
 
@@ -37,7 +87,13 @@ millisecond of a change, and a cold scan takes about half a second on a laptop.
 
 | Crate | Purpose |
 |---|---|
-| [`tx0`](crates/cli) | The command: `status`, `tree`, `diff` and `watch` |
+| [`tx0`](crates/cli) | The command, the language server and the tool server for agents |
+| [`tx0-check`](crates/check) | Checking a tree: rules per file, the cache of analyses, the report |
+| [`tx0-rule`](crates/rule) | What rules and language packs implement, and how rules are tested |
+| [`tx0-go-rules`](crates/rules-go) | The Go pack: parsing, symbols and rules |
+| [`tx0-go`](crates/lang-go) | Go lexer and parser |
+| [`tx0-syntax`](crates/syntax) | Lossless syntax trees shared by all languages |
+| [`tx0-query-reference`](crates/query-reference) | The single-threaded engine, kept as the reference the parallel one is tested against |
 | [`tx0-format`](crates/format) | Versioned binary format for artifacts, read without copying and validated once |
 | [`tx0-json`](crates/json) | Strict JSON reader and byte-stable writer |
 | [`tx0-rpc`](crates/rpc) | JSON-RPC 2.0 messages, framed for language servers and for tool servers |
