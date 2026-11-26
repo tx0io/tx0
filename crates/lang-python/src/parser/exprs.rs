@@ -93,6 +93,7 @@ pub(super) fn check_target(p: &mut Parser<'_>, expr: Expr, usage: Use) {
     p.error(message);
 }
 
+/// Whether an expression, or a starred expression, can start at the current token.
 pub(super) fn at_expr_start(p: &Parser<'_>) -> bool {
     const START: TokenSet = TokenSet::new(&[
         IDENT,
@@ -167,6 +168,7 @@ pub(super) fn star_targets(p: &mut Parser<'_>) -> Option<Expr> {
     tuple(p, star_target)
 }
 
+/// A target, or `'*' target`.
 pub(super) fn star_target(p: &mut Parser<'_>) -> Option<Expr> {
     if p.at(STAR) { Some(starred(p, bitwise_or)) } else { bitwise_or(p) }
 }

@@ -110,10 +110,10 @@ fn number(p: &mut Parser<'_>) -> CompletedMarker {
     let m = p.start();
     p.eat(MINUS);
     let real = p.at(INT) || p.at(FLOAT);
-    if !(real || p.eat(IMAG)) {
-        p.error("expected number");
-    } else if real {
+    if real || p.at(IMAG) {
         p.bump();
+    } else {
+        p.error("expected number");
     }
     if p.at(PLUS) || p.at(MINUS) {
         p.bump();
