@@ -1,0 +1,17 @@
+[package]
+name = "tx0-rpc"
+description = "JSON-RPC 2.0 messages and the framings used by language servers and tool servers."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+tx0-json.workspace = true
+
+[dev-dependencies]
+tx0-testkit.workspace = true
+
+[lints]
+workspace = true

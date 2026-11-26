@@ -16,6 +16,7 @@ tx0-format = { path = "crates/format" }
 tx0-index = { path = "crates/index" }
 tx0-json = { path = "crates/json" }
 tx0-query = { path = "crates/query" }
+tx0-rpc = { path = "crates/rpc" }
 tx0-store = { path = "crates/store" }
 tx0-sys = { path = "crates/sys" }
 tx0-testkit = { path = "crates/testkit" }
