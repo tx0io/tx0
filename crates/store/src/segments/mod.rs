@@ -109,7 +109,9 @@ impl SegmentStore {
     /// # Errors
     ///
     /// With [`ErrorKind::WouldBlock`] if another handle, in this process or another, has the
-    /// store open for writing, and on file system errors.
+    /// store open for writing, and on file system errors. A child process shares the lock of
+    /// its parent until it starts its program, so in a process that spawns others, opening
+    /// right after a handle was dropped can briefly fail this way.
     pub fn open(root: &Path, config: Config) -> io::Result<Self> {
         let shared = Shared::new(root)?;
         let lock = lock_writer(root)?;
