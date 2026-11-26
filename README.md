@@ -42,7 +42,7 @@ millisecond of a change, and a cold scan takes about half a second on a laptop.
 | [`tx0-json`](crates/json) | Strict JSON reader and byte-stable writer |
 | [`tx0-fingerprint`](crates/fingerprint) | BLAKE3 fingerprints in named domains, and a fixed encoding for hashing values |
 | [`tx0-query`](crates/query) | Incremental computation with early cutoff |
-| [`tx0-store`](crates/store) | Content-addressed store for immutable objects |
+| [`tx0-store`](crates/store) | Content-addressed stores: append-only segments with collection to a budget, and a plain directory layout |
 | [`tx0-index`](crates/index) | File index that reads only changed files, git-compatible ignore rules, a Merkle tree |
 | [`tx0-diagnostics`](crates/diagnostics) | Findings and fixes, written for people, as JSON lines and as SARIF |
 | [`tx0-sys`](crates/sys) | Change notifications from the operating system; the only crate with `unsafe` |
