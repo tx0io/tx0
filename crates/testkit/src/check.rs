@@ -156,12 +156,10 @@ pub fn find_failure(name: &str, config: &Config, mut property: impl FnMut(&mut G
             Outcome::Pass | Outcome::Reject => None,
         };
     }
-    let (mut passed, mut rejected) = (0, 0u64);
-    for index in 0.. {
-        if passed >= config.cases || (config.seed.is_some() && index > 0) {
-            break;
-        }
+    let (mut index, mut passed, mut rejected) = (0, 0, 0u64);
+    while passed < config.cases {
         let seed = config.seed.unwrap_or_else(|| case_seed(name, index));
+        index += 1;
         match run(&mut property, Gen::from_seed(seed)) {
             Outcome::Pass => passed += 1,
             Outcome::Reject => {
@@ -178,6 +176,9 @@ pub fn find_failure(name: &str, config: &Config, mut property: impl FnMut(&mut G
                 });
                 return Some(minimal(name, Some(seed), choices, runs, &mut property));
             }
+        }
+        if config.seed.is_some() {
+            break;
         }
     }
     None
