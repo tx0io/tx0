@@ -13,6 +13,8 @@ mod identical_branches;
 mod identical_operands;
 mod self_assignment;
 mod unreachable_code;
+mod wrong_loop_direction;
+mod wrong_loop_variable;
 
 /// Every rule of the pack.
 #[must_use]
@@ -24,6 +26,8 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(duplicate_condition::DuplicateCondition::new()),
         Box::new(duplicate_case::DuplicateCase::new()),
         Box::new(identical_branches::IdenticalBranches::new()),
+        Box::new(wrong_loop_direction::WrongLoopDirection::new()),
+        Box::new(wrong_loop_variable::WrongLoopVariable::new()),
         Box::new(empty_error_check::EmptyErrorCheck::new()),
     ]
 }

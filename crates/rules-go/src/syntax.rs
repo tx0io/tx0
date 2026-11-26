@@ -1,8 +1,11 @@
 //! Questions about Go syntax that several rules ask.
 
-use tx0_go::kind::{ARROW, BLOCK, CALL_EXPR, NAME, PAREN_EXPR};
+use tx0_go::kind::{
+    AMP, ARROW, ASSIGN_STMT, BLOCK, CALL_EXPR, EXPR_LIST, INC_DEC_STMT, INT, MINUS_EQ, MINUS_MINUS, NAME,
+    PAREN_EXPR, PLUS_EQ, PLUS_PLUS, RANGE_CLAUSE, SEMICOLON, SHORT_VAR_DECL, UNARY_EXPR,
+};
 use tx0_rule::Context;
-use tx0_syntax::{SyntaxKind, SyntaxNode};
+use tx0_syntax::{Element, SyntaxKind, SyntaxNode};
 
 /// Whether two nodes consist of the same tokens, ignoring whitespace and comments.
 pub(crate) fn same_tokens(a: SyntaxNode<'_>, b: SyntaxNode<'_>) -> bool {
@@ -67,6 +70,76 @@ impl<'a> If<'a> {
         };
         Some(Self { init, condition, then: children[at], otherwise: children.get(at + 1).copied() })
     }
+}
+
+/// The init statement, condition and post statement of a `FOR_CLAUSE`, each if present.
+pub(crate) fn for_clause(clause: SyntaxNode<'_>) -> [Option<SyntaxNode<'_>>; 3] {
+    let mut parts = [None; 3];
+    let mut at = 0;
+    for element in clause.elements() {
+        match element {
+            Element::Node(node) => {
+                if let Some(part) = parts.get_mut(at) {
+                    *part = Some(node);
+                }
+            }
+            Element::Token(token) if token.kind() == SEMICOLON => at += 1,
+            Element::Token(_) => {}
+        }
+    }
+    parts
+}
+
+/// The variable that a loop's post statement steps, and whether upwards: `i++` and `i += 2`
+/// step up, `i--` and `i -= 2` down. Steps other than positive decimal literals are left
+/// out, since their sign is not known.
+pub(crate) fn step(post: SyntaxNode<'_>) -> Option<(SyntaxNode<'_>, bool)> {
+    let kind = post.kind();
+    let (target, op) = if kind == INC_DEC_STMT {
+        (post.first_child()?, operator(post)?)
+    } else if kind == ASSIGN_STMT {
+        let lists: Vec<SyntaxNode<'_>> = post.children().collect();
+        let [target, amount] = lists.as_slice() else { return None };
+        let (target, amount) = (single(*target)?, single(*amount)?);
+        let digits = amount.first_token().filter(|t| t.kind() == INT)?.text();
+        if !digits.iter().all(|b| b.is_ascii_digit() || *b == b'_')
+            || digits.iter().all(|b| *b == b'0' || *b == b'_')
+        {
+            return None;
+        }
+        (target, operator(post)?)
+    } else {
+        return None;
+    };
+    let up = match op {
+        k if k == PLUS_PLUS || k == PLUS_EQ => true,
+        k if k == MINUS_MINUS || k == MINUS_EQ => false,
+        _ => return None,
+    };
+    (target.kind() == NAME).then_some((target, up))
+}
+
+/// The only expression of an expression list.
+fn single(list: SyntaxNode<'_>) -> Option<SyntaxNode<'_>> {
+    let mut children = list.children();
+    let only = children.next()?;
+    children.next().is_none().then_some(only)
+}
+
+/// Whether code may change the variable `name`: by assigning to it, stepping it, declaring
+/// it again or taking its address.
+pub(crate) fn may_change(code: SyntaxNode<'_>, name: &[u8]) -> bool {
+    code.descendants().filter(|n| n.kind() == NAME && n.text() == name).any(|n| {
+        let Some(parent) = n.parent() else { return false };
+        let kind = parent.kind();
+        kind == INC_DEC_STMT
+            || (kind == UNARY_EXPR && parent.child_token(AMP).is_some())
+            || (kind == EXPR_LIST
+                && parent.parent().is_some_and(|p| {
+                    [ASSIGN_STMT, SHORT_VAR_DECL, RANGE_CLAUSE].contains(&p.kind())
+                        && p.first_child() == Some(parent)
+                }))
+    })
 }
 
 /// The source text of a node on one line, for messages.
