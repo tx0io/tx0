@@ -180,7 +180,8 @@ fn random_operations_match_a_model() {
                     let max = if rng.chance(1, 20) { 3 * segment_size as usize } else { 120 };
                     let bytes = random_bytes(&mut rng, max);
                     let name = store.put(&bytes).unwrap();
-                    model.objects.insert(name, bytes);
+                    // An insert may have taken this name after the object was collected.
+                    model.objects.entry(name).or_insert(bytes);
                     model.ever.insert(name);
                 }
                 40..45 => {
@@ -593,6 +594,68 @@ fn concurrent_readers_see_correct_objects_while_a_writer_collects() {
     for reader in readers {
         assert!(reader.join().unwrap() > 0);
     }
+}
+
+/// A record in the segment format, as the writer would encode it.
+fn encode_record(name: Fingerprint, payload: &[u8]) -> Vec<u8> {
+    let len = (payload.len() as u64).to_le_bytes();
+    let mut hasher = tx0_fingerprint::StableHasher::new("tx0 segment record v1");
+    hasher.write_raw(name.as_bytes());
+    hasher.write_raw(&len);
+    hasher.write_raw(payload);
+    [name.as_bytes(), &len[..], payload, &hasher.finish().as_bytes()[..16]].concat()
+}
+
+#[test]
+fn recovery_never_rewrites_what_a_reader_has_read() {
+    let dir = TempDir::new();
+    let root = dir.path();
+    let store = SegmentStore::open(root, config(1 << 20)).unwrap();
+    let names: Vec<_> = (0..4).map(|i| store.put(&content(i)).unwrap()).collect();
+    let reader = SegmentReader::open(root).unwrap();
+    let known_end = 16 + (0..4).map(|i| 56 + content(i).len()).sum::<usize>();
+    drop(store);
+
+    // Damage the first record, so that recovery finds no valid record at all.
+    let segment = segment_files(root, "seg").pop().unwrap();
+    let mut bytes = fs::read(&segment).unwrap();
+    bytes[16 + 40] ^= 1;
+    fs::write(&segment, &bytes).unwrap();
+
+    // An object whose payload holds a forged record exactly where the reader would resume if
+    // recovery had cut the segment and appended over it.
+    let mut payload = vec![0; known_end - 16 - 40];
+    payload.extend_from_slice(&encode_record(Store::name_of(b"good"), b"evil"));
+    let store = SegmentStore::open(root, config(1 << 20)).unwrap();
+    let name = store.put(&payload).unwrap();
+
+    reader.refresh().unwrap();
+    assert_eq!(reader.get(Store::name_of(b"good")).unwrap(), None);
+    assert_eq!(reader.get(name).unwrap(), Some(payload));
+    for (i, name) in names.iter().enumerate().skip(1) {
+        assert_eq!(reader.get(*name).unwrap(), Some(content(i)));
+    }
+}
+
+#[test]
+fn collection_keeps_pinned_objects_after_damage_while_open() {
+    let dir = TempDir::new();
+    let root = dir.path();
+    let store = SegmentStore::open(root, config(2048)).unwrap();
+    let names: Vec<_> = (0..40).map(|i| store.put(&content(i)).unwrap()).collect();
+    for name in &names {
+        store.pin(*name);
+    }
+    // The oldest segment loses its index file and its first record.
+    let oldest = segment_files(root, "seg").remove(0);
+    fs::remove_file(oldest.with_extension("idx")).unwrap();
+    let mut bytes = fs::read(&oldest).unwrap();
+    bytes[16 + 40] ^= 1;
+    fs::write(&oldest, &bytes).unwrap();
+
+    store.collect(0).unwrap();
+    let missing: Vec<_> = (0..names.len()).filter(|&i| store.get(names[i]).unwrap().is_none()).collect();
+    assert_eq!(missing, [0], "only the damaged object may be gone");
 }
 
 #[test]

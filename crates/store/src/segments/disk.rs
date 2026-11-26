@@ -30,13 +30,6 @@ pub(crate) fn sync(file: &File) -> io::Result<()> {
     file.sync_data()
 }
 
-pub(crate) fn set_len(file: &File, len: u64) -> io::Result<()> {
-    if killed() {
-        return Err(kill_error());
-    }
-    file.set_len(len)
-}
-
 /// Removes a file. A file that is already gone counts as removed.
 pub(crate) fn remove(path: &Path) -> io::Result<()> {
     if killed() {

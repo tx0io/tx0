@@ -96,14 +96,14 @@ impl State {
         }
     }
 
-    /// Forgets a segment and every object whose current copy is in it. If `entries` lists
-    /// the segment's records, this takes time in proportion to them rather than to the store.
-    pub(crate) fn remove_segment(&mut self, id: u64, entries: &[Entry]) {
+    /// Forgets a segment and every object whose current copy is in it. If `names` lists the
+    /// segment's records, this takes time in proportion to them rather than to the store.
+    pub(crate) fn remove_segment(&mut self, id: u64, names: &[Fingerprint]) {
         let Some(segment) = self.segments.remove(&id) else { return };
-        if entries.len() == segment.records as usize {
-            for entry in entries {
-                if self.index.get(&entry.name).is_some_and(|location| location.segment == id) {
-                    self.index.remove(&entry.name);
+        if names.len() == segment.records as usize {
+            for name in names {
+                if self.index.get(name).is_some_and(|location| location.segment == id) {
+                    self.index.remove(name);
                 }
             }
         } else {
@@ -122,7 +122,8 @@ pub(crate) fn path(dir: &Path, id: u64, extension: &str) -> PathBuf {
 }
 
 /// Ids of the files with `extension` in `dir`, ascending. Names in any other form are not
-/// ours and are left alone.
+/// ours and are left alone, and so are the ids 0 and `u64::MAX`, which leave no room below
+/// or above.
 pub(crate) fn list(dir: &Path, extension: &str) -> io::Result<Vec<u64>> {
     let mut ids = Vec::new();
     for item in fs::read_dir(dir)? {
@@ -131,6 +132,8 @@ pub(crate) fn list(dir: &Path, extension: &str) -> io::Result<Vec<u64>> {
         if ext == extension
             && let Ok(id) = u64::from_str_radix(hex, 16)
             && format!("{id:016x}") == hex
+            && id != 0
+            && id != u64::MAX
         {
             ids.push(id);
         }

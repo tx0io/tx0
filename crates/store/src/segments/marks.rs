@@ -138,8 +138,14 @@ impl MarkLog {
         let mut own = lock(&self.own);
         let mut merged = Vec::new();
         for item in fs::read_dir(&self.dir)? {
-            let path = item?.path();
-            if path.extension().is_some_and(|ext| ext == "tmp") {
+            let item = item?;
+            let path = item.path();
+            let named_like_marks = item
+                .file_name()
+                .to_str()
+                .and_then(|name| name.split_once('-'))
+                .is_some_and(|(pid, n)| pid.parse::<u32>().is_ok() && n.parse::<u64>().is_ok());
+            if !named_like_marks || !item.file_type()?.is_file() {
                 continue;
             }
             let bytes = match fs::read(&path) {

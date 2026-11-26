@@ -23,12 +23,14 @@
 //!
 //! A crash leaves at worst a torn record at the end of the active segment, a next segment
 //! without its header, a missing index file, or files of a collection that did not finish.
-//! Each is detected when the writer next opens: a torn record fails its checksum and is cut
-//! off, a segment without a valid header holds nothing, an index file that does not match is
-//! rebuilt by scanning. A collection copies what it keeps and syncs the copies before it
-//! deletes the source, so an object it keeps survives a crash at any step. Objects that were
-//! never synced may be lost to a power failure, but nothing that is read back can be wrong:
-//! every read checks the record's name and checksum.
+//! Each is detected when the writer next opens: a torn record fails its checksum and the
+//! segment is sealed before it, a segment without a valid header holds nothing and is
+//! removed, and an index file that does not match is rebuilt by scanning. Nothing a reader
+//! may have read is ever overwritten, and segment ids are never reused. A collection copies
+//! what it keeps and syncs the copies before it deletes the source, so an object it keeps
+//! survives a crash at any step. Objects that were never synced may be lost to a power
+//! failure, but nothing that is read back can be wrong: every read checks the record's name
+//! and checksum.
 
 use std::collections::HashSet;
 use std::fmt;
@@ -225,32 +227,43 @@ impl SegmentStore {
         collected: &mut Collected,
     ) -> io::Result<()> {
         let shared = &self.shared;
-        let Some((file, reads, len)) = read(&shared.state)
+        let Some((file, reads, len, records)) = read(&shared.state)
             .segments
             .get(&id)
-            .map(|segment| (Arc::clone(&segment.file), segment.reads.clone(), segment.len))
+            .map(|segment| (Arc::clone(&segment.file), segment.reads.clone(), segment.len, segment.records))
         else {
             return Ok(());
         };
         let entries = catalog::load_sealed(&shared.dir, id, &file, len)?.entries;
-        for (ordinal, entry) in (0..).zip(&entries) {
-            let location = Location { segment: id, ordinal, offset: entry.offset, len: entry.len };
+        let mut listed: Vec<(Fingerprint, Location)> = if entries.len() == records as usize {
+            (0..)
+                .zip(&entries)
+                .map(|(ordinal, e)| (e.name, Location { segment: id, ordinal, offset: e.offset, len: e.len }))
+                .collect()
+        } else {
+            // The files were damaged since they were loaded; the catalog still knows the records.
+            let state = read(&shared.state);
+            state.index.iter().filter(|(_, l)| l.segment == id).map(|(&name, &l)| (name, l)).collect()
+        };
+        listed.sort_unstable_by_key(|(_, location)| location.ordinal);
+        for &(name, location) in &listed {
             // Skip records that are not the current copy, such as those left by a collection
             // that a crash interrupted.
-            if read(&shared.state).index.get(&entry.name) != Some(&location) {
+            if read(&shared.state).index.get(&name) != Some(&location) {
                 continue;
             }
-            let keep = writer.pins.contains(&entry.name)
-                || keep_read && reads.as_ref().is_some_and(|reads| reads.is_marked(ordinal));
-            if keep && let Some(payload) = catalog::read_record(&file, location, entry.name)? {
-                writer.append(shared, self.config.segment_size, entry.name, &payload)?;
+            let keep = writer.pins.contains(&name)
+                || keep_read && reads.as_ref().is_some_and(|reads| reads.is_marked(location.ordinal));
+            if keep && let Some(payload) = catalog::read_record(&file, location, name)? {
+                writer.append(shared, self.config.segment_size, name, &payload)?;
                 collected.kept += 1;
             } else {
                 collected.dropped += 1;
             }
         }
         disk::sync(&writer.file)?;
-        write(&shared.state).remove_segment(id, &entries);
+        let names: Vec<Fingerprint> = listed.iter().map(|(name, _)| *name).collect();
+        write(&shared.state).remove_segment(id, &names);
         disk::remove(&catalog::path(&shared.dir, id, SEGMENT))?;
         disk::remove(&catalog::path(&shared.dir, id, INDEX))?;
         collected.segments += 1;
@@ -321,15 +334,7 @@ impl SegmentReader {
         let state = &self.shared.state;
         let ids = catalog::list(dir, SEGMENT)?;
         let newest = ids.last().copied();
-        {
-            let mut state = write(state);
-            let gone: Vec<u64> =
-                state.segments.keys().copied().filter(|id| ids.binary_search(id).is_err()).collect();
-            for id in gone {
-                state.remove_segment(id, &[]);
-            }
-        }
-        for id in ids {
+        for &id in &ids {
             let sealed = Some(id) != newest;
             let known =
                 read(state).segments.get(&id).map(|s| (Arc::clone(&s.file), s.len, s.reads.is_some()));
@@ -360,6 +365,13 @@ impl SegmentReader {
                     }
                 }
             }
+        }
+        // Forget collected segments last, once the copies they made are known.
+        let mut state = write(state);
+        let gone: Vec<u64> =
+            state.segments.keys().copied().filter(|id| ids.binary_search(id).is_err()).collect();
+        for id in gone {
+            state.remove_segment(id, &[]);
         }
         Ok(())
     }
@@ -458,11 +470,10 @@ struct Writer {
     len: u64,
     /// Names and lengths of the records in the active segment, for its index file.
     records: Vec<(Fingerprint, u64)>,
-    /// A seal began and has not finished. Nothing may be appended before it does, because
-    /// readers may already have seen the next segment and taken this one as complete.
+    /// The active segment must be sealed before the next append: either a seal began and did
+    /// not finish, so readers may already take the segment as complete, or a failed write
+    /// left part of a record after `len`, which must stay behind the last record.
     sealing: bool,
-    /// A failed write may have left part of a record after `len`.
-    torn: bool,
     pins: HashSet<Fingerprint>,
     buffer: Vec<u8>,
 }
@@ -477,10 +488,6 @@ impl Writer {
         name: Fingerprint,
         payload: &[u8],
     ) -> io::Result<bool> {
-        if self.torn {
-            disk::set_len(&self.file, self.len)?;
-            self.torn = false;
-        }
         let len = payload.len() as u64;
         let full = self.len.saturating_add(RECORD_OVERHEAD + len) > segment_size
             || self.records.len() >= MAX_RECORDS;
@@ -494,7 +501,7 @@ impl Writer {
         self.buffer.clear();
         self.buffer.shrink_to(BUFFER_KEEP);
         if let Err(error) = written {
-            self.torn = true;
+            self.sealing = true;
             return Err(error);
         }
         let entry = Entry { name, offset: self.len, len };
@@ -562,18 +569,20 @@ fn recover(shared: &Shared) -> io::Result<Writer> {
         }
     }
 
-    let path = catalog::path(dir, active, SEGMENT);
+    // Readers may already have read the newest segment, so it is never cut or rewritten. A
+    // torn record at its end is sealed off behind the valid ones, and a segment without a
+    // valid header holds nothing and is removed. Either way writing goes on in a new segment.
+    let mut active = active;
+    let mut torn = false;
     let (file, reader, entries) = if let Some((reader, file_len)) = catalog::open_segment(dir, active)? {
         let (entries, end) = catalog::scan(&reader, SEGMENT_HEADER, file_len)?;
-        let file = disk::open_append(&path)?;
-        if end < file_len {
-            // A torn record: new records must follow the valid ones directly.
-            disk::set_len(&file, end)?;
-            disk::sync(&file)?;
-        }
-        (file, reader, entries)
+        torn = end < file_len;
+        (disk::open_append(&catalog::path(dir, active, SEGMENT))?, reader, entries)
     } else {
-        // Either the store is new or a seal stopped before writing the header.
+        if !ids.is_empty() {
+            disk::remove(&catalog::path(dir, active, SEGMENT))?;
+            active += 1;
+        }
         let (file, reader) = create_segment(dir, active)?;
         (file, reader, Vec::new())
     };
@@ -581,16 +590,19 @@ fn recover(shared: &Shared) -> io::Result<Writer> {
     state.add_records(active, &entries);
     let len = state.segments.get(&active).map_or(SEGMENT_HEADER, |segment| segment.len);
     *write(&shared.state) = state;
-    Ok(Writer {
+    let mut writer = Writer {
         id: active,
         file,
         len,
         records: entries.iter().map(|entry| (entry.name, entry.len)).collect(),
         sealing: false,
-        torn: false,
         pins: HashSet::new(),
         buffer: Vec::new(),
-    })
+    };
+    if torn {
+        writer.seal(shared)?;
+    }
+    Ok(writer)
 }
 
 /// Creates segment `id` holding only its header, replacing any file of that name, and opens
