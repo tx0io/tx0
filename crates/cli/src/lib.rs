@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 mod check;
+pub mod lsp;
 pub mod mcp;
 
 use tx0_diagnostics::suppress::Date;
@@ -28,6 +29,7 @@ commands:
                          show the fingerprints of PATH and its directories
   diff A B               list the files that differ between two directories
   watch [PATH]           keep the index of PATH current and show changes as they happen
+  lsp [PATH]             run a language server that shows findings in the editor as you type
   mcp [PATH]             serve the tools check, rules and explain to coding agents over stdio
   help                   show this text
 
@@ -98,6 +100,7 @@ pub fn run(args: &[String], context: &Context, out: &mut dyn Write) -> Result<()
         }
         ["diff", a, b] => diff(Path::new(a), Path::new(b), &context, out),
         ["watch", rest @ ..] => watch(&one_path(rest)?, &context, out, None),
+        ["lsp", rest @ ..] => lsp::serve(&canonical(&one_path(rest)?)?, &context, io::stdin().lock(), out),
         ["mcp", rest @ ..] => mcp::serve(&one_path(rest)?, &context, io::stdin().lock(), out),
         [command, ..] => Err(Error::Usage(format!("unknown command or arguments: {command}"))),
     }

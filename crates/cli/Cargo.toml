@@ -21,10 +21,12 @@ tx0-fingerprint.workspace = true
 tx0-index.workspace = true
 tx0-json.workspace = true
 tx0-rpc.workspace = true
+tx0-rule.workspace = true
 tx0-sys.workspace = true
 
 [dev-dependencies]
 tx0-json.workspace = true
+tx0-rpc.workspace = true
 tx0-testkit.workspace = true
 
 [lints]

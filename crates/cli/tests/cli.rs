@@ -206,3 +206,49 @@ fn mcp_serves_tools_to_agents() {
     assert_eq!(replies[4].get("error").unwrap().get("code").unwrap().as_i64(), Some(-32_601));
     assert_eq!(replies[5].get("error").unwrap().get("code").unwrap().as_i64(), Some(-32_700));
 }
+
+#[test]
+fn lsp_reports_findings_for_unsaved_buffers() {
+    let fx = Fixture::new();
+    let root = fx.path("a");
+    let uri = format!("file://{}/src/main.go", root.display());
+    let frame = |json: String| format!("Content-Length: {}\r\n\r\n{json}", json.len());
+    let messages = [
+        format!(
+            r#"{{"jsonrpc":"2.0","id":1,"method":"initialize","params":{{"rootUri":"file://{}","capabilities":{{}}}}}}"#,
+            root.display()
+        ),
+        r#"{"jsonrpc":"2.0","method":"initialized","params":{}}"#.to_owned(),
+        format!(
+            r#"{{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{{"textDocument":{{"uri":"{uri}","languageId":"go","version":1,"text":"package main\n\nfunc main() {{\n\tx := 1\n\tx = x\n\t_ = x\n}}\n"}}}}}}"#
+        ),
+        format!(
+            r#"{{"jsonrpc":"2.0","method":"textDocument/didChange","params":{{"textDocument":{{"uri":"{uri}","version":2}},"contentChanges":[{{"text":"package main\n\nfunc main() {{}}\n"}}]}}}}"#
+        ),
+        r#"{"jsonrpc":"2.0","id":2,"method":"shutdown"}"#.to_owned(),
+        r#"{"jsonrpc":"2.0","method":"exit"}"#.to_owned(),
+    ];
+    let input: String = messages.into_iter().map(frame).collect();
+    let context =
+        Context { cache: fx.path("cache"), timings: false, today: Date { year: 2026, month: 6, day: 1 } };
+    let mut out = Vec::new();
+    tx0::lsp::serve(&root, &context, input.as_bytes(), &mut out).unwrap();
+
+    let mut reader = tx0_rpc::HeaderReader::new(&out[..]);
+    let mut replies = Vec::new();
+    while let Some(message) = reader.read().unwrap() {
+        replies.push(tx0_json::parse(&message).unwrap());
+    }
+    assert_eq!(replies.len(), 4, "initialize, two diagnostics, shutdown");
+    let diagnostics =
+        |i: usize| replies[i].get("params").unwrap().get("diagnostics").unwrap().as_array().unwrap().to_vec();
+    let first = diagnostics(1);
+    assert_eq!(first.len(), 1);
+    assert_eq!(first[0].get("code").unwrap().as_str(), Some("tx0/go:self-assignment"));
+    let start = first[0].get("range").unwrap().get("start").unwrap();
+    assert_eq!(
+        (start.get("line").unwrap().as_u64(), start.get("character").unwrap().as_u64()),
+        (Some(4), Some(1))
+    );
+    assert!(diagnostics(2).is_empty(), "the change removed the problem");
+}
