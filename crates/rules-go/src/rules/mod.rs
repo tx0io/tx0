@@ -22,6 +22,7 @@ mod printf;
 mod redundant_break;
 mod self_assignment;
 mod struct_tag;
+mod time_sub_now;
 mod unreachable_code;
 mod waitgroup_add_in_goroutine;
 mod wrong_loop_direction;
@@ -51,6 +52,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(copied_lock::CopiedLock::new()),
         Box::new(struct_tag::StructTag::new()),
         Box::new(errors_new_sprintf::ErrorsNewSprintf::new()),
+        Box::new(time_sub_now::TimeSubNow::new()),
     ]
 }
 
