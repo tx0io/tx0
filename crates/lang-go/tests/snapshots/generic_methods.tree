@@ -1,0 +1,148 @@
+SOURCE_FILE 0..230
+  PACKAGE_CLAUSE 0..9
+    PACKAGE_KW 0..7 "package"
+    IDENT 8..9 "p"
+  SEMICOLON 9..9 ""
+  FUNC_DECL 11..52
+    FUNC_KW 11..15 "func"
+    RECEIVER 16..28
+      L_PAREN 16..17 "("
+      PARAM_DECL 17..27
+        IDENT 17..18 "l"
+        POINTER_TYPE 19..27
+          STAR 19..20 "*"
+          TYPE_NAME 20..27
+            IDENT 20..24 "List"
+            TYPE_ARGS 24..27
+              L_BRACK 24..25 "["
+              TYPE_NAME 25..26
+                IDENT 25..26 "T"
+              R_BRACK 26..27 "]"
+      R_PAREN 27..28 ")"
+    IDENT 29..33 "Push"
+    PARAM_LIST 33..38
+      L_PAREN 33..34 "("
+      PARAM_DECL 34..37
+        IDENT 34..35 "v"
+        TYPE_NAME 36..37
+          IDENT 36..37 "T"
+      R_PAREN 37..38 ")"
+    BLOCK 39..52
+      L_BRACE 39..40 "{"
+      ASSIGN_STMT 41..50
+        EXPR_LIST 41..46
+          SELECTOR_EXPR 41..46
+            NAME 41..42
+              IDENT 41..42 "l"
+            DOT 42..43 "."
+            IDENT 43..46 "val"
+        EQ 47..48 "="
+        EXPR_LIST 49..50
+          NAME 49..50
+            IDENT 49..50 "v"
+      R_BRACE 51..52 "}"
+  SEMICOLON 52..52 ""
+  FUNC_DECL 54..96
+    FUNC_KW 54..58 "func"
+    RECEIVER 59..73
+      L_PAREN 59..60 "("
+      PARAM_DECL 60..72
+        IDENT 60..61 "p"
+        TYPE_NAME 62..72
+          IDENT 62..66 "Pair"
+          TYPE_ARGS 66..72
+            L_BRACK 66..67 "["
+            TYPE_NAME 67..68
+              IDENT 67..68 "K"
+            COMMA 68..69 ","
+            TYPE_NAME 70..71
+              IDENT 70..71 "V"
+            R_BRACK 71..72 "]"
+      R_PAREN 72..73 ")"
+    IDENT 74..77 "Key"
+    PARAM_LIST 77..79
+      L_PAREN 77..78 "("
+      R_PAREN 78..79 ")"
+    RESULT 80..81
+      TYPE_NAME 80..81
+        IDENT 80..81 "K"
+    BLOCK 82..96
+      L_BRACE 82..83 "{"
+      RETURN_STMT 84..94
+        RETURN_KW 84..90 "return"
+        EXPR_LIST 91..94
+          SELECTOR_EXPR 91..94
+            NAME 91..92
+              IDENT 91..92 "p"
+            DOT 92..93 "."
+            IDENT 93..94 "k"
+      R_BRACE 95..96 "}"
+  SEMICOLON 96..96 ""
+  FUNC_DECL 98..140
+    FUNC_KW 98..102 "func"
+    RECEIVER 103..117
+      L_PAREN 103..104 "("
+      PARAM_DECL 104..116
+        IDENT 104..105 "p"
+        TYPE_NAME 106..116
+          IDENT 106..110 "Pair"
+          TYPE_ARGS 110..116
+            L_BRACK 110..111 "["
+            TYPE_NAME 111..112
+              IDENT 111..112 "_"
+            COMMA 112..113 ","
+            TYPE_NAME 114..115
+              IDENT 114..115 "_"
+            R_BRACK 115..116 "]"
+      R_PAREN 116..117 ")"
+    IDENT 118..121 "Len"
+    PARAM_LIST 121..123
+      L_PAREN 121..122 "("
+      R_PAREN 122..123 ")"
+    RESULT 124..127
+      TYPE_NAME 124..127
+        IDENT 124..127 "int"
+    BLOCK 128..140
+      L_BRACE 128..129 "{"
+      RETURN_STMT 130..138
+        RETURN_KW 130..136 "return"
+        EXPR_LIST 137..138
+          LITERAL 137..138
+            INT 137..138 "2"
+      R_BRACE 139..140 "}"
+  SEMICOLON 140..140 ""
+  FUNC_DECL 189..229
+    LINE_COMMENT 142..188 "// Methods may have their own type parameters."
+    FUNC_KW 189..193 "func"
+    RECEIVER 194..203
+      L_PAREN 194..195 "("
+      PARAM_DECL 195..202
+        IDENT 195..196 "r"
+        POINTER_TYPE 197..202
+          STAR 197..198 "*"
+          TYPE_NAME 198..202
+            IDENT 198..202 "Rand"
+      R_PAREN 202..203 ")"
+    IDENT 204..211 "Shuffle"
+    TYPE_PARAMS 211..218
+      L_BRACK 211..212 "["
+      TYPE_PARAM 212..217
+        IDENT 212..213 "T"
+        TYPE_NAME 214..217
+          IDENT 214..217 "any"
+      R_BRACK 217..218 "]"
+    PARAM_LIST 218..226
+      L_PAREN 218..219 "("
+      PARAM_DECL 219..225
+        IDENT 219..221 "xs"
+        SLICE_TYPE 222..225
+          L_BRACK 222..223 "["
+          R_BRACK 223..224 "]"
+          TYPE_NAME 224..225
+            IDENT 224..225 "T"
+      R_PAREN 225..226 ")"
+    BLOCK 227..229
+      L_BRACE 227..228 "{"
+      R_BRACE 228..229 "}"
+  SEMICOLON 229..229 ""
+  EOF 230..230 ""

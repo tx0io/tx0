@@ -1,0 +1,200 @@
+SOURCE_FILE 0..309
+  PACKAGE_CLAUSE 0..9
+    PACKAGE_KW 0..7 "package"
+    IDENT 8..9 "p"
+  SEMICOLON 9..9 ""
+  VAR_DECL 11..308
+    VAR_KW 11..14 "var"
+    L_PAREN 15..16 "("
+    VAR_SPEC 18..24
+      IDENT 18..19 "a"
+      POINTER_TYPE 20..24
+        STAR 20..21 "*"
+        TYPE_NAME 21..24
+          IDENT 21..24 "int"
+    SEMICOLON 24..24 ""
+    VAR_SPEC 26..36
+      IDENT 26..27 "b"
+      SLICE_TYPE 28..36
+        L_BRACK 28..29 "["
+        R_BRACK 29..30 "]"
+        TYPE_NAME 30..36
+          IDENT 30..36 "string"
+    SEMICOLON 36..36 ""
+    VAR_SPEC 38..50
+      IDENT 38..39 "c"
+      ARRAY_TYPE 40..50
+        L_BRACK 40..41 "["
+        LITERAL 41..42
+          INT 41..42 "3"
+        R_BRACK 42..43 "]"
+        TYPE_NAME 43..50
+          IDENT 43..50 "float64"
+    SEMICOLON 50..50 ""
+    VAR_SPEC 52..70
+      IDENT 52..53 "d"
+      MAP_TYPE 54..70
+        MAP_KW 54..57 "map"
+        L_BRACK 57..58 "["
+        TYPE_NAME 58..64
+          IDENT 58..64 "string"
+        R_BRACK 64..65 "]"
+        SLICE_TYPE 65..70
+          L_BRACK 65..66 "["
+          R_BRACK 66..67 "]"
+          TYPE_NAME 67..70
+            IDENT 67..70 "int"
+    SEMICOLON 70..70 ""
+    VAR_SPEC 72..82
+      IDENT 72..73 "e"
+      CHAN_TYPE 74..82
+        CHAN_KW 74..78 "chan"
+        TYPE_NAME 79..82
+          IDENT 79..82 "int"
+    SEMICOLON 82..82 ""
+    VAR_SPEC 84..96
+      IDENT 84..85 "f"
+      CHAN_TYPE 86..96
+        CHAN_KW 86..90 "chan"
+        ARROW 90..92 "<-"
+        TYPE_NAME 93..96
+          IDENT 93..96 "int"
+    SEMICOLON 96..96 ""
+    VAR_SPEC 98..110
+      IDENT 98..99 "g"
+      CHAN_TYPE 100..110
+        ARROW 100..102 "<-"
+        CHAN_KW 102..106 "chan"
+        TYPE_NAME 107..110
+          IDENT 107..110 "int"
+    SEMICOLON 110..110 ""
+    VAR_SPEC 112..129
+      IDENT 112..113 "h"
+      CHAN_TYPE 114..129
+        CHAN_KW 114..118 "chan"
+        ARROW 118..120 "<-"
+        CHAN_TYPE 121..129
+          CHAN_KW 121..125 "chan"
+          TYPE_NAME 126..129
+            IDENT 126..129 "int"
+    SEMICOLON 129..129 ""
+    VAR_SPEC 131..150
+      IDENT 131..132 "i"
+      CHAN_TYPE 133..150
+        CHAN_KW 133..137 "chan"
+        PAREN_TYPE 138..150
+          L_PAREN 138..139 "("
+          CHAN_TYPE 139..149
+            ARROW 139..141 "<-"
+            CHAN_KW 141..145 "chan"
+            TYPE_NAME 146..149
+              IDENT 146..149 "int"
+          R_PAREN 149..150 ")"
+    SEMICOLON 150..150 ""
+    VAR_SPEC 152..188
+      IDENT 152..153 "j"
+      FUNC_TYPE 154..188
+        FUNC_KW 154..158 "func"
+        PARAM_LIST 158..174
+          L_PAREN 158..159 "("
+          PARAM_DECL 159..162
+            TYPE_NAME 159..162
+              IDENT 159..162 "int"
+          COMMA 162..163 ","
+          PARAM_DECL 164..173
+            ELLIPSIS 164..167 "..."
+            TYPE_NAME 167..173
+              IDENT 167..173 "string"
+          R_PAREN 173..174 ")"
+        RESULT 175..188
+          L_PAREN 175..176 "("
+          PARAM_DECL 176..180
+            TYPE_NAME 176..180
+              IDENT 176..180 "bool"
+          COMMA 180..181 ","
+          PARAM_DECL 182..187
+            TYPE_NAME 182..187
+              IDENT 182..187 "error"
+          R_PAREN 187..188 ")"
+    SEMICOLON 188..188 ""
+    VAR_SPEC 190..210
+      IDENT 190..191 "k"
+      STRUCT_TYPE 192..210
+        STRUCT_KW 192..198 "struct"
+        L_BRACE 198..199 "{"
+        FIELD_DECL 200..208
+          IDENT 200..201 "x"
+          COMMA 201..202 ","
+          IDENT 203..204 "y"
+          TYPE_NAME 205..208
+            IDENT 205..208 "int"
+        R_BRACE 209..210 "}"
+    SEMICOLON 210..210 ""
+    VAR_SPEC 212..230
+      IDENT 212..213 "l"
+      INTERFACE_TYPE 214..230
+        INTERFACE_KW 214..223 "interface"
+        L_BRACE 223..224 "{"
+        METHOD_ELEM 225..228
+          IDENT 225..226 "M"
+          PARAM_LIST 226..228
+            L_PAREN 226..227 "("
+            R_PAREN 227..228 ")"
+        R_BRACE 229..230 "}"
+    SEMICOLON 230..230 ""
+    VAR_SPEC 232..239
+      IDENT 232..233 "m"
+      PAREN_TYPE 234..239
+        L_PAREN 234..235 "("
+        TYPE_NAME 235..238
+          IDENT 235..238 "int"
+        R_PAREN 238..239 ")"
+    SEMICOLON 239..239 ""
+    VAR_SPEC 241..251
+      IDENT 241..242 "n"
+      TYPE_NAME 243..251
+        IDENT 243..246 "pkg"
+        DOT 246..247 "."
+        IDENT 247..251 "Type"
+    SEMICOLON 251..251 ""
+    VAR_SPEC 253..276
+      IDENT 253..254 "o"
+      TYPE_NAME 255..276
+        IDENT 255..258 "pkg"
+        DOT 258..259 "."
+        IDENT 259..263 "List"
+        TYPE_ARGS 263..276
+          L_BRACK 263..264 "["
+          TYPE_NAME 264..267
+            IDENT 264..267 "int"
+          COMMA 267..268 ","
+          TYPE_NAME 269..275
+            IDENT 269..275 "string"
+          R_BRACK 275..276 "]"
+    SEMICOLON 276..276 ""
+    VAR_SPEC 278..306
+      IDENT 278..279 "p"
+      SLICE_TYPE 280..306
+        L_BRACK 280..281 "["
+        R_BRACK 281..282 "]"
+        SLICE_TYPE 282..306
+          L_BRACK 282..283 "["
+          R_BRACK 283..284 "]"
+          POINTER_TYPE 284..306
+            STAR 284..285 "*"
+            MAP_TYPE 285..306
+              MAP_KW 285..288 "map"
+              L_BRACK 288..289 "["
+              TYPE_NAME 289..292
+                IDENT 289..292 "int"
+              R_BRACK 292..293 "]"
+              CHAN_TYPE 293..306
+                CHAN_KW 293..297 "chan"
+                STRUCT_TYPE 298..306
+                  STRUCT_KW 298..304 "struct"
+                  L_BRACE 304..305 "{"
+                  R_BRACE 305..306 "}"
+    SEMICOLON 306..306 ""
+    R_PAREN 307..308 ")"
+  SEMICOLON 308..308 ""
+  EOF 309..309 ""

@@ -1,0 +1,302 @@
+SOURCE_FILE 0..347
+  PACKAGE_CLAUSE 0..9
+    PACKAGE_KW 0..7 "package"
+    IDENT 8..9 "p"
+  SEMICOLON 9..9 ""
+  VAR_DECL 11..346
+    VAR_KW 11..14 "var"
+    L_PAREN 15..16 "("
+    VAR_SPEC 18..33
+      IDENT 18..19 "a"
+      EQ 20..21 "="
+      EXPR_LIST 22..33
+        COMPOSITE_LIT 22..33
+          NAME 22..27
+            IDENT 22..27 "Point"
+          LITERAL_VALUE 27..33
+            L_BRACE 27..28 "{"
+            LITERAL 28..29
+              INT 28..29 "1"
+            COMMA 29..30 ","
+            LITERAL 31..32
+              INT 31..32 "2"
+            R_BRACE 32..33 "}"
+    SEMICOLON 33..33 ""
+    VAR_SPEC 35..56
+      IDENT 35..36 "b"
+      EQ 37..38 "="
+      EXPR_LIST 39..56
+        COMPOSITE_LIT 39..56
+          NAME 39..44
+            IDENT 39..44 "Point"
+          LITERAL_VALUE 44..56
+            L_BRACE 44..45 "{"
+            KEYED_ELEMENT 45..49
+              NAME 45..46
+                IDENT 45..46 "X"
+              COLON 46..47 ":"
+              LITERAL 48..49
+                INT 48..49 "1"
+            COMMA 49..50 ","
+            KEYED_ELEMENT 51..55
+              NAME 51..52
+                IDENT 51..52 "Y"
+              COLON 52..53 ":"
+              LITERAL 54..55
+                INT 54..55 "2"
+            R_BRACE 55..56 "}"
+    SEMICOLON 56..56 ""
+    VAR_SPEC 58..85
+      IDENT 58..59 "c"
+      EQ 60..61 "="
+      EXPR_LIST 62..85
+        COMPOSITE_LIT 62..85
+          SLICE_TYPE 62..69
+            L_BRACK 62..63 "["
+            R_BRACK 63..64 "]"
+            TYPE_NAME 64..69
+              IDENT 64..69 "Point"
+          LITERAL_VALUE 69..85
+            L_BRACE 69..70 "{"
+            LITERAL_VALUE 70..76
+              L_BRACE 70..71 "{"
+              LITERAL 71..72
+                INT 71..72 "1"
+              COMMA 72..73 ","
+              LITERAL 74..75
+                INT 74..75 "2"
+              R_BRACE 75..76 "}"
+            COMMA 76..77 ","
+            LITERAL_VALUE 78..84
+              L_BRACE 78..79 "{"
+              KEYED_ELEMENT 79..83
+                NAME 79..80
+                  IDENT 79..80 "X"
+                COLON 80..81 ":"
+                LITERAL 82..83
+                  INT 82..83 "3"
+              R_BRACE 83..84 "}"
+            R_BRACE 84..85 "}"
+    SEMICOLON 85..85 ""
+    VAR_SPEC 87..130
+      IDENT 87..88 "d"
+      EQ 89..90 "="
+      EXPR_LIST 91..130
+        COMPOSITE_LIT 91..130
+          MAP_TYPE 91..107
+            MAP_KW 91..94 "map"
+            L_BRACK 94..95 "["
+            TYPE_NAME 95..101
+              IDENT 95..101 "string"
+            R_BRACK 101..102 "]"
+            SLICE_TYPE 102..107
+              L_BRACK 102..103 "["
+              R_BRACK 103..104 "]"
+              TYPE_NAME 104..107
+                IDENT 104..107 "int"
+          LITERAL_VALUE 107..130
+            L_BRACE 107..108 "{"
+            KEYED_ELEMENT 108..119
+              LITERAL 108..111
+                STRING 108..111 "\"a\""
+              COLON 111..112 ":"
+              LITERAL_VALUE 113..119
+                L_BRACE 113..114 "{"
+                LITERAL 114..115
+                  INT 114..115 "1"
+                COMMA 115..116 ","
+                LITERAL 117..118
+                  INT 117..118 "2"
+                R_BRACE 118..119 "}"
+            COMMA 119..120 ","
+            KEYED_ELEMENT 121..129
+              LITERAL 121..124
+                STRING 121..124 "\"b\""
+              COLON 124..125 ":"
+              NAME 126..129
+                IDENT 126..129 "nil"
+            R_BRACE 129..130 "}"
+    SEMICOLON 130..130 ""
+    VAR_SPEC 132..169
+      IDENT 132..133 "e"
+      EQ 134..135 "="
+      EXPR_LIST 136..169
+        COMPOSITE_LIT 136..169
+          ARRAY_TYPE 136..147
+            L_BRACK 136..137 "["
+            ELLIPSIS 137..140 "..."
+            R_BRACK 140..141 "]"
+            TYPE_NAME 141..147
+              IDENT 141..147 "string"
+          LITERAL_VALUE 147..169
+            L_BRACE 147..148 "{"
+            KEYED_ELEMENT 148..157
+              LITERAL 148..149
+                INT 148..149 "0"
+              COLON 149..150 ":"
+              LITERAL 151..157
+                STRING 151..157 "\"zero\""
+            COMMA 157..158 ","
+            KEYED_ELEMENT 159..168
+              LITERAL 159..160
+                INT 159..160 "5"
+              COLON 160..161 ":"
+              LITERAL 162..168
+                STRING 162..168 "\"five\""
+            R_BRACE 168..169 "}"
+    SEMICOLON 169..169 ""
+    VAR_SPEC 171..195
+      IDENT 171..172 "f"
+      EQ 173..174 "="
+      EXPR_LIST 175..195
+        UNARY_EXPR 175..195
+          AMP 175..176 "&"
+          COMPOSITE_LIT 176..195
+            NAME 176..180
+              IDENT 176..180 "Node"
+            LITERAL_VALUE 180..195
+              L_BRACE 180..181 "{"
+              KEYED_ELEMENT 181..194
+                NAME 181..185
+                  IDENT 181..185 "next"
+                COLON 185..186 ":"
+                UNARY_EXPR 187..194
+                  AMP 187..188 "&"
+                  COMPOSITE_LIT 188..194
+                    NAME 188..192
+                      IDENT 188..192 "Node"
+                    LITERAL_VALUE 192..194
+                      L_BRACE 192..193 "{"
+                      R_BRACE 193..194 "}"
+              R_BRACE 194..195 "}"
+    SEMICOLON 195..195 ""
+    VAR_SPEC 197..222
+      IDENT 197..198 "g"
+      EQ 199..200 "="
+      EXPR_LIST 201..222
+        COMPOSITE_LIT 201..222
+          SELECTOR_EXPR 201..211
+            NAME 201..204
+              IDENT 201..204 "pkg"
+            DOT 204..205 "."
+            IDENT 205..211 "Config"
+          LITERAL_VALUE 211..222
+            L_BRACE 211..212 "{"
+            KEYED_ELEMENT 212..221
+              NAME 212..216
+                IDENT 212..216 "Name"
+              COLON 216..217 ":"
+              LITERAL 218..221
+                STRING 218..221 "\"x\""
+            R_BRACE 221..222 "}"
+    SEMICOLON 222..222 ""
+    VAR_SPEC 224..245
+      IDENT 224..225 "h"
+      EQ 226..227 "="
+      EXPR_LIST 228..245
+        COMPOSITE_LIT 228..245
+          INDEX_EXPR 228..237
+            NAME 228..232
+              IDENT 228..232 "List"
+            L_BRACK 232..233 "["
+            NAME 233..236
+              IDENT 233..236 "int"
+            R_BRACK 236..237 "]"
+          LITERAL_VALUE 237..245
+            L_BRACE 237..238 "{"
+            KEYED_ELEMENT 238..244
+              NAME 238..241
+                IDENT 238..241 "val"
+              COLON 241..242 ":"
+              LITERAL 243..244
+                INT 243..244 "1"
+            R_BRACE 244..245 "}"
+    SEMICOLON 245..245 ""
+    VAR_SPEC 247..275
+      IDENT 247..248 "i"
+      EQ 249..250 "="
+      EXPR_LIST 251..275
+        COMPOSITE_LIT 251..275
+          STRUCT_TYPE 251..269
+            STRUCT_KW 251..257 "struct"
+            L_BRACE 257..258 "{"
+            FIELD_DECL 259..267
+              IDENT 259..260 "a"
+              COMMA 260..261 ","
+              IDENT 262..263 "b"
+              TYPE_NAME 264..267
+                IDENT 264..267 "int"
+            R_BRACE 268..269 "}"
+          LITERAL_VALUE 269..275
+            L_BRACE 269..270 "{"
+            LITERAL 270..271
+              INT 270..271 "1"
+            COMMA 271..272 ","
+            LITERAL 273..274
+              INT 273..274 "2"
+            R_BRACE 274..275 "}"
+    SEMICOLON 275..275 ""
+    VAR_SPEC 277..309
+      IDENT 277..278 "j"
+      EQ 279..280 "="
+      EXPR_LIST 281..309
+        COMPOSITE_LIT 281..309
+          SLICE_TYPE 281..288
+            L_BRACK 281..282 "["
+            R_BRACK 282..283 "]"
+            SLICE_TYPE 283..288
+              L_BRACK 283..284 "["
+              R_BRACK 284..285 "]"
+              TYPE_NAME 285..288
+                IDENT 285..288 "int"
+          LITERAL_VALUE 288..309
+            L_BRACE 288..289 "{"
+            LITERAL_VALUE 292..295
+              L_BRACE 292..293 "{"
+              LITERAL 293..294
+                INT 293..294 "1"
+              R_BRACE 294..295 "}"
+            COMMA 295..296 ","
+            LITERAL_VALUE 299..305
+              L_BRACE 299..300 "{"
+              LITERAL 300..301
+                INT 300..301 "2"
+              COMMA 301..302 ","
+              LITERAL 303..304
+                INT 303..304 "3"
+              R_BRACE 304..305 "}"
+            COMMA 305..306 ","
+            R_BRACE 308..309 "}"
+    SEMICOLON 309..309 ""
+    VAR_SPEC 311..344
+      IDENT 311..312 "k"
+      EQ 313..314 "="
+      EXPR_LIST 315..344
+        COMPOSITE_LIT 315..344
+          MAP_TYPE 315..331
+            MAP_KW 315..318 "map"
+            L_BRACK 318..319 "["
+            TYPE_NAME 319..324
+              IDENT 319..324 "Point"
+            R_BRACK 324..325 "]"
+            TYPE_NAME 325..331
+              IDENT 325..331 "string"
+          LITERAL_VALUE 331..344
+            L_BRACE 331..332 "{"
+            KEYED_ELEMENT 332..343
+              LITERAL_VALUE 332..338
+                L_BRACE 332..333 "{"
+                LITERAL 333..334
+                  INT 333..334 "1"
+                COMMA 334..335 ","
+                LITERAL 336..337
+                  INT 336..337 "2"
+                R_BRACE 337..338 "}"
+              COLON 338..339 ":"
+              LITERAL 340..343
+                STRING 340..343 "\"p\""
+            R_BRACE 343..344 "}"
+    SEMICOLON 344..344 ""
+    R_PAREN 345..346 ")"
+  SEMICOLON 346..346 ""
+  EOF 347..347 ""

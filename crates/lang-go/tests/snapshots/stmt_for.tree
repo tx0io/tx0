@@ -1,0 +1,193 @@
+SOURCE_FILE 0..269
+  PACKAGE_CLAUSE 0..9
+    PACKAGE_KW 0..7 "package"
+    IDENT 8..9 "p"
+  SEMICOLON 9..9 ""
+  FUNC_DECL 11..268
+    FUNC_KW 11..15 "func"
+    IDENT 16..17 "f"
+    PARAM_LIST 17..19
+      L_PAREN 17..18 "("
+      R_PAREN 18..19 ")"
+    BLOCK 20..268
+      L_BRACE 20..21 "{"
+      FOR_STMT 23..31
+        FOR_KW 23..26 "for"
+        BLOCK 27..31
+          L_BRACE 27..28 "{"
+          R_BRACE 30..31 "}"
+      SEMICOLON 31..31 ""
+      FOR_STMT 33..48
+        FOR_KW 33..36 "for"
+        BINARY_EXPR 37..43
+          NAME 37..38
+            IDENT 37..38 "x"
+          LT 39..40 "<"
+          LITERAL 41..43
+            INT 41..43 "10"
+        BLOCK 44..48
+          L_BRACE 44..45 "{"
+          R_BRACE 47..48 "}"
+      SEMICOLON 48..48 ""
+      FOR_STMT 50..78
+        FOR_KW 50..53 "for"
+        FOR_CLAUSE 54..73
+          SHORT_VAR_DECL 54..60
+            EXPR_LIST 54..55
+              NAME 54..55
+                IDENT 54..55 "i"
+            COLON_EQ 56..58 ":="
+            EXPR_LIST 59..60
+              LITERAL 59..60
+                INT 59..60 "0"
+          SEMICOLON 60..61 ";"
+          BINARY_EXPR 62..68
+            NAME 62..63
+              IDENT 62..63 "i"
+            LT 64..65 "<"
+            LITERAL 66..68
+              INT 66..68 "10"
+          SEMICOLON 68..69 ";"
+          INC_DEC_STMT 70..73
+            NAME 70..71
+              IDENT 70..71 "i"
+            PLUS_PLUS 71..73 "++"
+        BLOCK 74..78
+          L_BRACE 74..75 "{"
+          R_BRACE 77..78 "}"
+      SEMICOLON 78..78 ""
+      FOR_STMT 80..92
+        FOR_KW 80..83 "for"
+        FOR_CLAUSE 84..87
+          SEMICOLON 84..85 ";"
+          SEMICOLON 86..87 ";"
+        BLOCK 88..92
+          L_BRACE 88..89 "{"
+          R_BRACE 91..92 "}"
+      SEMICOLON 92..92 ""
+      FOR_STMT 94..112
+        FOR_KW 94..97 "for"
+        FOR_CLAUSE 98..107
+          SHORT_VAR_DECL 98..104
+            EXPR_LIST 98..99
+              NAME 98..99
+                IDENT 98..99 "i"
+            COLON_EQ 100..102 ":="
+            EXPR_LIST 103..104
+              LITERAL 103..104
+                INT 103..104 "0"
+          SEMICOLON 104..105 ";"
+          SEMICOLON 106..107 ";"
+        BLOCK 108..112
+          L_BRACE 108..109 "{"
+          R_BRACE 111..112 "}"
+      SEMICOLON 112..112 ""
+      FOR_STMT 114..135
+        FOR_KW 114..117 "for"
+        FOR_CLAUSE 118..130
+          SEMICOLON 118..119 ";"
+          BINARY_EXPR 120..125
+            NAME 120..121
+              IDENT 120..121 "i"
+            LT 122..123 "<"
+            NAME 124..125
+              IDENT 124..125 "n"
+          SEMICOLON 125..126 ";"
+          INC_DEC_STMT 127..130
+            NAME 127..128
+              IDENT 127..128 "i"
+            PLUS_PLUS 128..130 "++"
+        BLOCK 131..135
+          L_BRACE 131..132 "{"
+          R_BRACE 134..135 "}"
+      SEMICOLON 135..135 ""
+      FOR_STMT 137..161
+        FOR_KW 137..140 "for"
+        RANGE_CLAUSE 141..156
+          EXPR_LIST 141..145
+            NAME 141..142
+              IDENT 141..142 "k"
+            COMMA 142..143 ","
+            NAME 144..145
+              IDENT 144..145 "v"
+          COLON_EQ 146..148 ":="
+          RANGE_KW 149..154 "range"
+          NAME 155..156
+            IDENT 155..156 "m"
+        BLOCK 157..161
+          L_BRACE 157..158 "{"
+          R_BRACE 160..161 "}"
+      SEMICOLON 161..161 ""
+      FOR_STMT 163..183
+        FOR_KW 163..166 "for"
+        RANGE_CLAUSE 167..178
+          EXPR_LIST 167..168
+            NAME 167..168
+              IDENT 167..168 "k"
+          EQ 169..170 "="
+          RANGE_KW 171..176 "range"
+          NAME 177..178
+            IDENT 177..178 "m"
+        BLOCK 179..183
+          L_BRACE 179..180 "{"
+          R_BRACE 182..183 "}"
+      SEMICOLON 183..183 ""
+      FOR_STMT 185..202
+        FOR_KW 185..188 "for"
+        RANGE_CLAUSE 189..197
+          RANGE_KW 189..194 "range"
+          NAME 195..197
+            IDENT 195..197 "ch"
+        BLOCK 198..202
+          L_BRACE 198..199 "{"
+          R_BRACE 201..202 "}"
+      SEMICOLON 202..202 ""
+      FOR_STMT 204..226
+        FOR_KW 204..207 "for"
+        RANGE_CLAUSE 208..221
+          EXPR_LIST 208..209
+            NAME 208..209
+              IDENT 208..209 "i"
+          COLON_EQ 210..212 ":="
+          RANGE_KW 213..218 "range"
+          LITERAL 219..221
+            INT 219..221 "10"
+        BLOCK 222..226
+          L_BRACE 222..223 "{"
+          R_BRACE 225..226 "}"
+      SEMICOLON 226..226 ""
+      FOR_STMT 228..266
+        FOR_KW 228..231 "for"
+        RANGE_CLAUSE 232..261
+          EXPR_LIST 232..236
+            NAME 232..233
+              IDENT 232..233 "_"
+            COMMA 233..234 ","
+            NAME 235..236
+              IDENT 235..236 "p"
+          COLON_EQ 237..239 ":="
+          RANGE_KW 240..245 "range"
+          COMPOSITE_LIT 246..261
+            SLICE_TYPE 246..253
+              L_BRACK 246..247 "["
+              R_BRACK 247..248 "]"
+              TYPE_NAME 248..253
+                IDENT 248..253 "Point"
+            LITERAL_VALUE 253..261
+              L_BRACE 253..254 "{"
+              LITERAL_VALUE 254..260
+                L_BRACE 254..255 "{"
+                LITERAL 255..256
+                  INT 255..256 "1"
+                COMMA 256..257 ","
+                LITERAL 258..259
+                  INT 258..259 "2"
+                R_BRACE 259..260 "}"
+              R_BRACE 260..261 "}"
+        BLOCK 262..266
+          L_BRACE 262..263 "{"
+          R_BRACE 265..266 "}"
+      SEMICOLON 266..266 ""
+      R_BRACE 267..268 "}"
+  SEMICOLON 268..268 ""
+  EOF 269..269 ""

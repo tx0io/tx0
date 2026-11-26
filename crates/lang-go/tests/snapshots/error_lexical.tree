@@ -1,0 +1,68 @@
+SOURCE_FILE 0..113
+  PACKAGE_CLAUSE 0..9
+    PACKAGE_KW 0..7 "package"
+    IDENT 8..9 "p"
+  SEMICOLON 9..9 ""
+  VAR_DECL 11..95
+    VAR_KW 11..14 "var"
+    L_PAREN 15..16 "("
+    VAR_SPEC 18..35
+      IDENT 18..19 "a"
+      EQ 20..21 "="
+      EXPR_LIST 22..35
+        LITERAL 22..35
+          STRING 22..35 "\"unterminated"
+    SEMICOLON 35..35 ""
+    VAR_SPEC 37..45
+      IDENT 37..38 "b"
+      EQ 39..40 "="
+      EXPR_LIST 41..45
+        LITERAL 41..45
+          RUNE 41..45 "'ab'"
+    SEMICOLON 45..45 ""
+    VAR_SPEC 47..53
+      IDENT 47..48 "c"
+      EQ 49..50 "="
+      EXPR_LIST 51..53
+        LITERAL 51..53
+          INT 51..53 "0x"
+    SEMICOLON 53..53 ""
+    VAR_SPEC 55..61
+      IDENT 55..56 "d"
+      EQ 57..58 "="
+      EXPR_LIST 59..61
+        LITERAL 59..61
+          INT 59..61 "09"
+    SEMICOLON 61..61 ""
+    VAR_SPEC 63..71
+      IDENT 63..64 "e"
+      EQ 65..66 "="
+      EXPR_LIST 67..71
+        LITERAL 67..71
+          STRING 67..71 "\"\\q\""
+    SEMICOLON 71..71 ""
+    VAR_SPEC 73..81
+      IDENT 73..74 "f"
+      EQ 75..76 "="
+      EXPR_LIST 77..81
+        LITERAL 77..81
+          INT 77..81 "1__0"
+    SEMICOLON 81..81 ""
+    VAR_SPEC 83..93
+      IDENT 83..84 "g"
+      EQ 85..86 "="
+      EXPR_LIST 87..93
+        LITERAL 87..93
+          STRING 87..93 "`fine`"
+    SEMICOLON 93..93 ""
+    R_PAREN 94..95 ")"
+  SEMICOLON 95..95 ""
+  BLOCK_COMMENT 97..113 "/* never closed\n"
+  EOF 113..113 ""
+error 22..35: string literal not terminated
+error 41..45: invalid rune literal
+error 51..53: hexadecimal literal has no digits
+error 60..61: invalid digit '9' in octal literal
+error 68..70: unknown escape sequence
+error 79..80: '_' must separate successive digits
+error 97..113: comment not terminated

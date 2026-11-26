@@ -1,0 +1,115 @@
+SOURCE_FILE 0..151
+  PACKAGE_CLAUSE 0..9
+    PACKAGE_KW 0..7 "package"
+    IDENT 8..9 "p"
+  SEMICOLON 9..10 ";"
+  IMPORT_DECL 11..23
+    IMPORT_KW 11..17 "import"
+    IMPORT_SPEC 18..23
+      STRING 18..23 "\"fmt\""
+  SEMICOLON 23..24 ";"
+  FUNC_DECL 25..72
+    FUNC_KW 25..29 "func"
+    IDENT 30..31 "f"
+    PARAM_LIST 31..33
+      L_PAREN 31..32 "("
+      R_PAREN 32..33 ")"
+    BLOCK 34..72
+      L_BRACE 34..35 "{"
+      SHORT_VAR_DECL 36..42
+        EXPR_LIST 36..37
+          NAME 36..37
+            IDENT 36..37 "a"
+        COLON_EQ 38..40 ":="
+        EXPR_LIST 41..42
+          LITERAL 41..42
+            INT 41..42 "1"
+      SEMICOLON 42..43 ";"
+      SHORT_VAR_DECL 44..50
+        EXPR_LIST 44..45
+          NAME 44..45
+            IDENT 44..45 "b"
+        COLON_EQ 46..48 ":="
+        EXPR_LIST 49..50
+          LITERAL 49..50
+            INT 49..50 "2"
+      SEMICOLON 50..51 ";"
+      EXPR_STMT 52..69
+        CALL_EXPR 52..69
+          SELECTOR_EXPR 52..63
+            NAME 52..55
+              IDENT 52..55 "fmt"
+            DOT 55..56 "."
+            IDENT 56..63 "Println"
+          ARG_LIST 63..69
+            L_PAREN 63..64 "("
+            NAME 64..65
+              IDENT 64..65 "a"
+            COMMA 65..66 ","
+            NAME 67..68
+              IDENT 67..68 "b"
+            R_PAREN 68..69 ")"
+      SEMICOLON 69..70 ";"
+      R_BRACE 71..72 "}"
+  SEMICOLON 72..72 ""
+  FUNC_DECL 74..93
+    FUNC_KW 74..78 "func"
+    IDENT 79..80 "g"
+    PARAM_LIST 80..82
+      L_PAREN 80..81 "("
+      R_PAREN 81..82 ")"
+    BLOCK 83..93
+      L_BRACE 83..84 "{"
+      RETURN_STMT 85..91
+        RETURN_KW 85..91 "return"
+      R_BRACE 92..93 "}"
+  SEMICOLON 93..93 ""
+  FUNC_DECL 95..150
+    FUNC_KW 95..99 "func"
+    IDENT 100..101 "h"
+    PARAM_LIST 101..103
+      L_PAREN 101..102 "("
+      R_PAREN 102..103 ")"
+    BLOCK 104..150
+      L_BRACE 104..105 "{"
+      SHORT_VAR_DECL 107..131
+        EXPR_LIST 107..108
+          NAME 107..108
+            IDENT 107..108 "x"
+        COLON_EQ 109..111 ":="
+        EXPR_LIST 112..131
+          COMPOSITE_LIT 112..131
+            SLICE_TYPE 112..117
+              L_BRACK 112..113 "["
+              R_BRACK 113..114 "]"
+              TYPE_NAME 114..117
+                IDENT 114..117 "int"
+            LITERAL_VALUE 117..131
+              L_BRACE 117..118 "{"
+              LITERAL 121..122
+                INT 121..122 "1"
+              COMMA 122..123 ","
+              LITERAL 126..127
+                INT 126..127 "2"
+              COMMA 127..128 ","
+              R_BRACE 130..131 "}"
+      SEMICOLON 131..131 ""
+      SHORT_VAR_DECL 133..148
+        EXPR_LIST 133..134
+          NAME 133..134
+            IDENT 133..134 "y"
+        COLON_EQ 135..137 ":="
+        EXPR_LIST 138..148
+          CALL_EXPR 138..148
+            NAME 138..139
+              IDENT 138..139 "f"
+            ARG_LIST 139..148
+              L_PAREN 139..140 "("
+              NAME 143..144
+                IDENT 143..144 "x"
+              COMMA 144..145 ","
+              R_PAREN 147..148 ")"
+      SEMICOLON 148..148 ""
+      R_BRACE 149..150 "}"
+  SEMICOLON 150..150 ""
+  EOF 151..151 ""

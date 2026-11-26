@@ -1,0 +1,153 @@
+SOURCE_FILE 0..283
+  PACKAGE_CLAUSE 0..9
+    PACKAGE_KW 0..7 "package"
+    IDENT 8..9 "p"
+  SEMICOLON 9..9 ""
+  FUNC_DECL 11..192
+    FUNC_KW 11..15 "func"
+    IDENT 16..17 "f"
+    PARAM_LIST 17..19
+      L_PAREN 17..18 "("
+      R_PAREN 18..19 ")"
+    RESULT 20..32
+      L_PAREN 20..21 "("
+      PARAM_DECL 21..24
+        TYPE_NAME 21..24
+          IDENT 21..24 "int"
+      COMMA 24..25 ","
+      PARAM_DECL 26..31
+        TYPE_NAME 26..31
+          IDENT 26..31 "error"
+      R_PAREN 31..32 ")"
+    BLOCK 33..192
+      L_BRACE 33..34 "{"
+      GO_STMT 36..45
+        GO_KW 36..38 "go"
+        CALL_EXPR 39..45
+          NAME 39..43
+            IDENT 39..43 "work"
+          ARG_LIST 43..45
+            L_PAREN 43..44 "("
+            R_PAREN 44..45 ")"
+      SEMICOLON 45..45 ""
+      DEFER_STMT 47..62
+        DEFER_KW 47..52 "defer"
+        CALL_EXPR 53..62
+          NAME 53..58
+            IDENT 53..58 "close"
+          ARG_LIST 58..62
+            L_PAREN 58..59 "("
+            NAME 59..61
+              IDENT 59..61 "ch"
+            R_PAREN 61..62 ")"
+      SEMICOLON 62..62 ""
+      BLOCK 64..79
+        L_BRACE 64..65 "{"
+        EXPR_STMT 68..76
+          CALL_EXPR 68..76
+            NAME 68..74
+              IDENT 68..74 "nested"
+            ARG_LIST 74..76
+              L_PAREN 74..75 "("
+              R_PAREN 75..76 ")"
+        SEMICOLON 76..76 ""
+        R_BRACE 78..79 "}"
+      SEMICOLON 79..79 ""
+      LABELED_STMT 80..160
+        IDENT 80..85 "outer"
+        COLON 85..86 ":"
+        FOR_STMT 88..160
+          FOR_KW 88..91 "for"
+          BLOCK 92..160
+            L_BRACE 92..93 "{"
+            FOR_STMT 96..157
+              FOR_KW 96..99 "for"
+              BLOCK 100..157
+                L_BRACE 100..101 "{"
+                IF_STMT 105..135
+                  IF_KW 105..107 "if"
+                  NAME 108..112
+                    IDENT 108..112 "done"
+                  BLOCK 113..135
+                    L_BRACE 113..114 "{"
+                    BREAK_STMT 119..130
+                      BREAK_KW 119..124 "break"
+                      IDENT 125..130 "outer"
+                    SEMICOLON 130..130 ""
+                    R_BRACE 134..135 "}"
+                SEMICOLON 135..135 ""
+                CONTINUE_STMT 139..153
+                  CONTINUE_KW 139..147 "continue"
+                  IDENT 148..153 "outer"
+                SEMICOLON 153..153 ""
+                R_BRACE 156..157 "}"
+            SEMICOLON 157..157 ""
+            R_BRACE 159..160 "}"
+      SEMICOLON 160..160 ""
+      GOTO_STMT 162..170
+        GOTO_KW 162..166 "goto"
+        IDENT 167..170 "end"
+      SEMICOLON 170..170 ""
+      LABELED_STMT 171..190
+        IDENT 171..174 "end"
+        COLON 174..175 ":"
+        RETURN_STMT 177..190
+          RETURN_KW 177..183 "return"
+          EXPR_LIST 184..190
+            LITERAL 184..185
+              INT 184..185 "0"
+            COMMA 185..186 ","
+            NAME 187..190
+              IDENT 187..190 "nil"
+      SEMICOLON 190..190 ""
+      R_BRACE 191..192 "}"
+  SEMICOLON 192..192 ""
+  FUNC_DECL 194..261
+    FUNC_KW 194..198 "func"
+    IDENT 199..200 "g"
+    PARAM_LIST 200..202
+      L_PAREN 200..201 "("
+      R_PAREN 201..202 ")"
+    BLOCK 203..261
+      L_BRACE 203..204 "{"
+      SWITCH_STMT 206..251
+        SWITCH_KW 206..212 "switch"
+        NAME 213..214
+          IDENT 213..214 "x"
+        L_BRACE 215..216 "{"
+        CASE_CLAUSE 218..239
+          CASE_KW 218..222 "case"
+          EXPR_LIST 223..224
+            LITERAL 223..224
+              INT 223..224 "1"
+          COLON 224..225 ":"
+          FALLTHROUGH_STMT 228..239
+            FALLTHROUGH_KW 228..239 "fallthrough"
+          SEMICOLON 239..239 ""
+        CASE_CLAUSE 241..248
+          CASE_KW 241..245 "case"
+          EXPR_LIST 246..247
+            LITERAL 246..247
+              INT 246..247 "2"
+          COLON 247..248 ":"
+        R_BRACE 250..251 "}"
+      SEMICOLON 251..251 ""
+      RETURN_STMT 253..259
+        RETURN_KW 253..259 "return"
+      SEMICOLON 259..259 ""
+      R_BRACE 260..261 "}"
+  SEMICOLON 261..261 ""
+  FUNC_DECL 263..282
+    FUNC_KW 263..267 "func"
+    IDENT 268..269 "h"
+    PARAM_LIST 269..271
+      L_PAREN 269..270 "("
+      R_PAREN 270..271 ")"
+    BLOCK 272..282
+      L_BRACE 272..273 "{"
+      LABELED_STMT 274..280
+        IDENT 274..279 "empty"
+        COLON 279..280 ":"
+      R_BRACE 281..282 "}"
+  SEMICOLON 282..282 ""
+  EOF 283..283 ""

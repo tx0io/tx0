@@ -1,0 +1,292 @@
+SOURCE_FILE 0..252
+  PACKAGE_CLAUSE 0..9
+    PACKAGE_KW 0..7 "package"
+    IDENT 8..9 "p"
+  SEMICOLON 9..9 ""
+  FUNC_DECL 11..251
+    FUNC_KW 11..15 "func"
+    IDENT 16..17 "f"
+    PARAM_LIST 17..19
+      L_PAREN 17..18 "("
+      R_PAREN 18..19 ")"
+    BLOCK 20..251
+      L_BRACE 20..21 "{"
+      ASSIGN_STMT 23..32
+        EXPR_LIST 23..24
+          NAME 23..24
+            IDENT 23..24 "_"
+        EQ 25..26 "="
+        EXPR_LIST 27..32
+          SELECTOR_EXPR 27..32
+            SELECTOR_EXPR 27..30
+              NAME 27..28
+                IDENT 27..28 "a"
+              DOT 28..29 "."
+              IDENT 29..30 "b"
+            DOT 30..31 "."
+            IDENT 31..32 "c"
+      SEMICOLON 32..32 ""
+      ASSIGN_STMT 34..42
+        EXPR_LIST 34..35
+          NAME 34..35
+            IDENT 34..35 "_"
+        EQ 36..37 "="
+        EXPR_LIST 38..42
+          INDEX_EXPR 38..42
+            NAME 38..39
+              IDENT 38..39 "a"
+            L_BRACK 39..40 "["
+            NAME 40..41
+              IDENT 40..41 "i"
+            R_BRACK 41..42 "]"
+      SEMICOLON 42..42 ""
+      ASSIGN_STMT 44..54
+        EXPR_LIST 44..45
+          NAME 44..45
+            IDENT 44..45 "_"
+        EQ 46..47 "="
+        EXPR_LIST 48..54
+          SLICE_EXPR 48..54
+            NAME 48..49
+              IDENT 48..49 "a"
+            L_BRACK 49..50 "["
+            NAME 50..51
+              IDENT 50..51 "i"
+            COLON 51..52 ":"
+            NAME 52..53
+              IDENT 52..53 "j"
+            R_BRACK 53..54 "]"
+      SEMICOLON 54..54 ""
+      ASSIGN_STMT 56..65
+        EXPR_LIST 56..57
+          NAME 56..57
+            IDENT 56..57 "_"
+        EQ 58..59 "="
+        EXPR_LIST 60..65
+          SLICE_EXPR 60..65
+            NAME 60..61
+              IDENT 60..61 "a"
+            L_BRACK 61..62 "["
+            COLON 62..63 ":"
+            NAME 63..64
+              IDENT 63..64 "j"
+            R_BRACK 64..65 "]"
+      SEMICOLON 65..65 ""
+      ASSIGN_STMT 67..76
+        EXPR_LIST 67..68
+          NAME 67..68
+            IDENT 67..68 "_"
+        EQ 69..70 "="
+        EXPR_LIST 71..76
+          SLICE_EXPR 71..76
+            NAME 71..72
+              IDENT 71..72 "a"
+            L_BRACK 72..73 "["
+            NAME 73..74
+              IDENT 73..74 "i"
+            COLON 74..75 ":"
+            R_BRACK 75..76 "]"
+      SEMICOLON 76..76 ""
+      ASSIGN_STMT 78..86
+        EXPR_LIST 78..79
+          NAME 78..79
+            IDENT 78..79 "_"
+        EQ 80..81 "="
+        EXPR_LIST 82..86
+          SLICE_EXPR 82..86
+            NAME 82..83
+              IDENT 82..83 "a"
+            L_BRACK 83..84 "["
+            COLON 84..85 ":"
+            R_BRACK 85..86 "]"
+      SEMICOLON 86..86 ""
+      ASSIGN_STMT 88..100
+        EXPR_LIST 88..89
+          NAME 88..89
+            IDENT 88..89 "_"
+        EQ 90..91 "="
+        EXPR_LIST 92..100
+          SLICE_EXPR 92..100
+            NAME 92..93
+              IDENT 92..93 "a"
+            L_BRACK 93..94 "["
+            NAME 94..95
+              IDENT 94..95 "i"
+            COLON 95..96 ":"
+            NAME 96..97
+              IDENT 96..97 "j"
+            COLON 97..98 ":"
+            NAME 98..99
+              IDENT 98..99 "k"
+            R_BRACK 99..100 "]"
+      SEMICOLON 100..100 ""
+      ASSIGN_STMT 102..113
+        EXPR_LIST 102..103
+          NAME 102..103
+            IDENT 102..103 "_"
+        EQ 104..105 "="
+        EXPR_LIST 106..113
+          SLICE_EXPR 106..113
+            NAME 106..107
+              IDENT 106..107 "a"
+            L_BRACK 107..108 "["
+            COLON 108..109 ":"
+            NAME 109..110
+              IDENT 109..110 "j"
+            COLON 110..111 ":"
+            NAME 111..112
+              IDENT 111..112 "k"
+            R_BRACK 112..113 "]"
+      SEMICOLON 113..113 ""
+      ASSIGN_STMT 115..126
+        EXPR_LIST 115..116
+          NAME 115..116
+            IDENT 115..116 "_"
+        EQ 117..118 "="
+        EXPR_LIST 119..126
+          CALL_EXPR 119..126
+            NAME 119..120
+              IDENT 119..120 "f"
+            ARG_LIST 120..126
+              L_PAREN 120..121 "("
+              NAME 121..122
+                IDENT 121..122 "x"
+              COMMA 122..123 ","
+              NAME 124..125
+                IDENT 124..125 "y"
+              R_PAREN 125..126 ")"
+      SEMICOLON 126..126 ""
+      ASSIGN_STMT 128..140
+        EXPR_LIST 128..129
+          NAME 128..129
+            IDENT 128..129 "_"
+        EQ 130..131 "="
+        EXPR_LIST 132..140
+          CALL_EXPR 132..140
+            NAME 132..133
+              IDENT 132..133 "f"
+            ARG_LIST 133..140
+              L_PAREN 133..134 "("
+              NAME 134..136
+                IDENT 134..136 "xs"
+              ELLIPSIS 136..139 "..."
+              R_PAREN 139..140 ")"
+      SEMICOLON 140..140 ""
+      ASSIGN_STMT 142..161
+        EXPR_LIST 142..143
+          NAME 142..143
+            IDENT 142..143 "_"
+        EQ 144..145 "="
+        EXPR_LIST 146..161
+          CALL_EXPR 146..161
+            NAME 146..147
+              IDENT 146..147 "f"
+            ARG_LIST 147..161
+              L_PAREN 147..148 "("
+              NAME 148..149
+                IDENT 148..149 "a"
+              COMMA 149..150 ","
+              NAME 151..152
+                IDENT 151..152 "b"
+              COMMA 152..153 ","
+              NAME 156..157
+                IDENT 156..157 "c"
+              COMMA 157..158 ","
+              R_PAREN 160..161 ")"
+      SEMICOLON 161..161 ""
+      ASSIGN_STMT 163..172
+        EXPR_LIST 163..164
+          NAME 163..164
+            IDENT 163..164 "_"
+        EQ 165..166 "="
+        EXPR_LIST 167..172
+          TYPE_ASSERT_EXPR 167..172
+            NAME 167..168
+              IDENT 167..168 "x"
+            DOT 168..169 "."
+            L_PAREN 169..170 "("
+            TYPE_NAME 170..171
+              IDENT 170..171 "T"
+            R_PAREN 171..172 ")"
+      SEMICOLON 172..172 ""
+      ASSIGN_STMT 174..188
+        EXPR_LIST 174..175
+          NAME 174..175
+            IDENT 174..175 "_"
+        EQ 176..177 "="
+        EXPR_LIST 178..188
+          TYPE_ASSERT_EXPR 178..188
+            NAME 178..179
+              IDENT 178..179 "x"
+            DOT 179..180 "."
+            L_PAREN 180..181 "("
+            POINTER_TYPE 181..187
+              STAR 181..182 "*"
+              TYPE_NAME 182..187
+                IDENT 182..185 "pkg"
+                DOT 185..186 "."
+                IDENT 186..187 "T"
+            R_PAREN 187..188 ")"
+      SEMICOLON 188..188 ""
+      ASSIGN_STMT 190..218
+        EXPR_LIST 190..191
+          NAME 190..191
+            IDENT 190..191 "_"
+        EQ 192..193 "="
+        EXPR_LIST 194..218
+          CALL_EXPR 194..218
+            INDEX_EXPR 194..216
+              SELECTOR_EXPR 194..213
+                CALL_EXPR 194..207
+                  SELECTOR_EXPR 194..204
+                    NAME 194..197
+                      IDENT 194..197 "obj"
+                    DOT 197..198 "."
+                    IDENT 198..204 "Method"
+                  ARG_LIST 204..207
+                    L_PAREN 204..205 "("
+                    LITERAL 205..206
+                      INT 205..206 "1"
+                    R_PAREN 206..207 ")"
+                DOT 207..208 "."
+                IDENT 208..213 "Field"
+              L_BRACK 213..214 "["
+              LITERAL 214..215
+                INT 214..215 "2"
+              R_BRACK 215..216 "]"
+            ARG_LIST 216..218
+              L_PAREN 216..217 "("
+              R_PAREN 217..218 ")"
+      SEMICOLON 218..218 ""
+      ASSIGN_STMT 220..235
+        EXPR_LIST 220..221
+          NAME 220..221
+            IDENT 220..221 "_"
+        EQ 222..223 "="
+        EXPR_LIST 224..235
+          SELECTOR_EXPR 224..235
+            PAREN_EXPR 224..228
+              L_PAREN 224..225 "("
+              UNARY_EXPR 225..227
+                STAR 225..226 "*"
+                NAME 226..227
+                  IDENT 226..227 "T"
+              R_PAREN 227..228 ")"
+            DOT 228..229 "."
+            IDENT 229..235 "Method"
+      SEMICOLON 235..235 ""
+      ASSIGN_STMT 237..249
+        EXPR_LIST 237..238
+          NAME 237..238
+            IDENT 237..238 "_"
+        EQ 239..240 "="
+        EXPR_LIST 241..249
+          SELECTOR_EXPR 241..249
+            NAME 241..242
+              IDENT 241..242 "T"
+            DOT 242..243 "."
+            IDENT 243..249 "Method"
+      SEMICOLON 249..249 ""
+      R_BRACE 250..251 "}"
+  SEMICOLON 251..251 ""
+  EOF 252..252 ""

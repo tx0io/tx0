@@ -1,0 +1,156 @@
+SOURCE_FILE 0..290
+  PACKAGE_CLAUSE 0..9
+    PACKAGE_KW 0..7 "package"
+    IDENT 8..9 "p"
+  SEMICOLON 9..9 ""
+  TYPE_DECL 70..83
+    LINE_COMMENT 11..69 "// These brackets hold array lengths, not type parameters."
+    TYPE_KW 70..74 "type"
+    TYPE_SPEC 75..83
+      IDENT 75..76 "A"
+      ARRAY_TYPE 77..83
+        L_BRACK 77..78 "["
+        NAME 78..79
+          IDENT 78..79 "N"
+        R_BRACK 79..80 "]"
+        TYPE_NAME 80..83
+          IDENT 80..83 "int"
+  SEMICOLON 83..83 ""
+  TYPE_DECL 85..103
+    TYPE_KW 85..89 "type"
+    TYPE_SPEC 90..103
+      IDENT 90..91 "B"
+      ARRAY_TYPE 92..103
+        L_BRACK 92..93 "["
+        BINARY_EXPR 93..98
+          NAME 93..94
+            IDENT 93..94 "N"
+          STAR 95..96 "*"
+          NAME 97..98
+            IDENT 97..98 "M"
+        R_BRACK 98..99 "]"
+        TYPE_NAME 99..103
+          IDENT 99..103 "byte"
+  SEMICOLON 103..103 ""
+  TYPE_DECL 105..122
+    TYPE_KW 105..109 "type"
+    TYPE_SPEC 110..122
+      IDENT 110..111 "C"
+      ARRAY_TYPE 112..122
+        L_BRACK 112..113 "["
+        BINARY_EXPR 113..118
+          NAME 113..114
+            IDENT 113..114 "P"
+          STAR 115..116 "*"
+          NAME 117..118
+            IDENT 117..118 "C"
+        R_BRACK 118..119 "]"
+        TYPE_NAME 119..122
+          IDENT 119..122 "int"
+  SEMICOLON 122..122 ""
+  TYPE_DECL 124..142
+    TYPE_KW 124..128 "type"
+    TYPE_SPEC 129..142
+      IDENT 129..130 "D"
+      ARRAY_TYPE 131..142
+        L_BRACK 131..132 "["
+        CALL_EXPR 132..138
+          NAME 132..135
+            IDENT 132..135 "len"
+          ARG_LIST 135..138
+            L_PAREN 135..136 "("
+            NAME 136..137
+              IDENT 136..137 "x"
+            R_PAREN 137..138 ")"
+        R_BRACK 138..139 "]"
+        TYPE_NAME 139..142
+          IDENT 139..142 "int"
+  SEMICOLON 142..142 ""
+  TYPE_DECL 144..164
+    TYPE_KW 144..148 "type"
+    TYPE_SPEC 149..164
+      IDENT 149..150 "E"
+      ARRAY_TYPE 151..164
+        L_BRACK 151..152 "["
+        SELECTOR_EXPR 152..160
+          NAME 152..155
+            IDENT 152..155 "pkg"
+          DOT 155..156 "."
+          IDENT 156..160 "Size"
+        R_BRACK 160..161 "]"
+        TYPE_NAME 161..164
+          IDENT 161..164 "int"
+  SEMICOLON 164..164 ""
+  TYPE_DECL 166..191
+    TYPE_KW 166..170 "type"
+    TYPE_SPEC 171..191
+      IDENT 171..172 "F"
+      ARRAY_TYPE 173..191
+        L_BRACK 173..174 "["
+        CALL_EXPR 174..187
+          CALL_EXPR 174..185
+            NAME 174..175
+              IDENT 174..175 "f"
+            ARG_LIST 175..185
+              L_PAREN 175..176 "("
+              CHAN_TYPE 176..184
+                CHAN_KW 176..180 "chan"
+                TYPE_NAME 181..184
+                  IDENT 181..184 "int"
+              R_PAREN 184..185 ")"
+          ARG_LIST 185..187
+            L_PAREN 185..186 "("
+            R_PAREN 186..187 ")"
+        R_BRACK 187..188 "]"
+        TYPE_NAME 188..191
+          IDENT 188..191 "int"
+  SEMICOLON 191..191 ""
+  TYPE_DECL 224..242
+    LINE_COMMENT 193..223 "// These hold type parameters."
+    TYPE_KW 224..228 "type"
+    TYPE_SPEC 229..242
+      IDENT 229..230 "G"
+      TYPE_PARAMS 230..238
+        L_BRACK 230..231 "["
+        TYPE_PARAM 231..236
+          IDENT 231..232 "P"
+          PAREN_TYPE 233..236
+            L_PAREN 233..234 "("
+            TYPE_NAME 234..235
+              IDENT 234..235 "C"
+            R_PAREN 235..236 ")"
+        COMMA 236..237 ","
+        R_BRACK 237..238 "]"
+      TYPE_NAME 239..242
+        IDENT 239..242 "int"
+  SEMICOLON 242..242 ""
+  TYPE_DECL 244..289
+    TYPE_KW 244..248 "type"
+    TYPE_SPEC 249..289
+      IDENT 249..250 "H"
+      TYPE_PARAMS 250..280
+        L_BRACK 250..251 "["
+        TYPE_PARAM 251..272
+          IDENT 251..252 "T"
+          UNION_TYPE 253..272
+            POINTER_TYPE 253..263
+              STAR 253..254 "*"
+              TYPE_NAME 254..263
+                IDENT 254..257 "net"
+                DOT 257..258 "."
+                IDENT 258..263 "IPNet"
+            PIPE 264..265 "|"
+            TYPE_NAME 266..272
+              IDENT 266..272 "string"
+        COMMA 272..273 ","
+        TYPE_PARAM 274..279
+          IDENT 274..275 "V"
+          TYPE_NAME 276..279
+            IDENT 276..279 "any"
+        R_BRACK 279..280 "]"
+      STRUCT_TYPE 281..289
+        STRUCT_KW 281..287 "struct"
+        L_BRACE 287..288 "{"
+        R_BRACE 288..289 "}"
+  SEMICOLON 289..289 ""
+  EOF 290..290 ""

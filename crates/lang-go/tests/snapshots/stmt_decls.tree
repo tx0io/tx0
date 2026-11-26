@@ -1,0 +1,96 @@
+SOURCE_FILE 0..147
+  PACKAGE_CLAUSE 0..9
+    PACKAGE_KW 0..7 "package"
+    IDENT 8..9 "p"
+  SEMICOLON 9..9 ""
+  FUNC_DECL 11..146
+    FUNC_KW 11..15 "func"
+    IDENT 16..17 "f"
+    PARAM_LIST 17..19
+      L_PAREN 17..18 "("
+      R_PAREN 18..19 ")"
+    BLOCK 20..146
+      L_BRACE 20..21 "{"
+      VAR_DECL 23..32
+        VAR_KW 23..26 "var"
+        VAR_SPEC 27..32
+          IDENT 27..28 "x"
+          TYPE_NAME 29..32
+            IDENT 29..32 "int"
+      SEMICOLON 32..32 ""
+      VAR_DECL 34..61
+        VAR_KW 34..37 "var"
+        L_PAREN 38..39 "("
+        VAR_SPEC 42..47
+          IDENT 42..43 "a"
+          EQ 44..45 "="
+          EXPR_LIST 46..47
+            LITERAL 46..47
+              INT 46..47 "1"
+        SEMICOLON 47..47 ""
+        VAR_SPEC 50..58
+          IDENT 50..51 "b"
+          TYPE_NAME 52..58
+            IDENT 52..58 "string"
+        SEMICOLON 58..58 ""
+        R_PAREN 60..61 ")"
+      SEMICOLON 61..61 ""
+      CONST_DECL 63..79
+        CONST_KW 63..68 "const"
+        CONST_SPEC 69..79
+          IDENT 69..74 "limit"
+          EQ 75..76 "="
+          EXPR_LIST 77..79
+            LITERAL 77..79
+              INT 77..79 "10"
+      SEMICOLON 79..79 ""
+      TYPE_DECL 81..107
+        TYPE_KW 81..85 "type"
+        TYPE_SPEC 86..107
+          IDENT 86..91 "local"
+          STRUCT_TYPE 92..107
+            STRUCT_KW 92..98 "struct"
+            L_BRACE 98..99 "{"
+            FIELD_DECL 100..105
+              IDENT 100..101 "v"
+              TYPE_NAME 102..105
+                IDENT 102..105 "int"
+            R_BRACE 106..107 "}"
+      SEMICOLON 107..107 ""
+      TYPE_DECL 109..130
+        TYPE_KW 109..113 "type"
+        TYPE_SPEC 114..130
+          IDENT 114..118 "pair"
+          TYPE_PARAMS 118..125
+            L_BRACK 118..119 "["
+            TYPE_PARAM 119..124
+              IDENT 119..120 "T"
+              TYPE_NAME 121..124
+                IDENT 121..124 "any"
+            R_BRACK 124..125 "]"
+          ARRAY_TYPE 126..130
+            L_BRACK 126..127 "["
+            LITERAL 127..128
+              INT 127..128 "2"
+            R_BRACK 128..129 "]"
+            TYPE_NAME 129..130
+              IDENT 129..130 "T"
+      SEMICOLON 130..130 ""
+      ASSIGN_STMT 132..144
+        EXPR_LIST 132..133
+          NAME 132..133
+            IDENT 132..133 "_"
+        EQ 134..135 "="
+        EXPR_LIST 136..144
+          COMPOSITE_LIT 136..144
+            NAME 136..141
+              IDENT 136..141 "local"
+            LITERAL_VALUE 141..144
+              L_BRACE 141..142 "{"
+              NAME 142..143
+                IDENT 142..143 "x"
+              R_BRACE 143..144 "}"
+      SEMICOLON 144..144 ""
+      R_BRACE 145..146 "}"
+  SEMICOLON 146..146 ""
+  EOF 147..147 ""

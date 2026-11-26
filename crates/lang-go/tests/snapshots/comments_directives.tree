@@ -1,0 +1,67 @@
+SOURCE_FILE 56..249
+  PACKAGE_CLAUSE 56..65
+    LINE_COMMENT 0..25 "//go:build linux && amd64" directive
+    LINE_COMMENT 27..55 "// Package p shows comments."
+    PACKAGE_KW 56..63 "package"
+    IDENT 64..65 "p"
+  SEMICOLON 65..65 ""
+  IMPORT_DECL 92..102
+    BLOCK_COMMENT 67..91 "/*\n#include <stdio.h>\n*/"
+    IMPORT_KW 92..98 "import"
+    IMPORT_SPEC 99..102
+      STRING 99..102 "\"C\""
+  SEMICOLON 102..102 ""
+  FUNC_DECL 131..190
+    LINE_COMMENT 104..117 "//go:noinline" directive
+    LINE_COMMENT 118..130 "//go:nosplit" directive
+    FUNC_KW 131..135 "func"
+    IDENT 136..137 "f"
+    PARAM_LIST 137..139
+      L_PAREN 137..138 "("
+      R_PAREN 138..139 ")"
+    RESULT 140..143
+      TYPE_NAME 140..143
+        IDENT 140..143 "int"
+    BLOCK 144..190
+      L_BRACE 144..145 "{"
+      SHORT_VAR_DECL 147..153
+        EXPR_LIST 147..148
+          NAME 147..148
+            IDENT 147..148 "x"
+        COLON_EQ 149..151 ":="
+        EXPR_LIST 152..153
+          LITERAL 152..153
+            INT 152..153 "1"
+      SEMICOLON 153..153 ""
+      RETURN_STMT 180..188
+        LINE_COMMENT 154..165 "// trailing"
+        BLOCK_COMMENT 167..179 "/* inline */"
+        RETURN_KW 180..186 "return"
+        EXPR_LIST 187..188
+          NAME 187..188
+            IDENT 187..188 "x"
+      SEMICOLON 188..188 ""
+      R_BRACE 189..190 "}"
+  SEMICOLON 190..190 ""
+  FUNC_DECL 203..214
+    LINE_COMMENT 192..202 "//export g" directive
+    FUNC_KW 203..207 "func"
+    IDENT 208..209 "g"
+    PARAM_LIST 209..211
+      L_PAREN 209..210 "("
+      R_PAREN 210..211 ")"
+    BLOCK 212..214
+      L_BRACE 212..213 "{"
+      R_BRACE 213..214 "}"
+  SEMICOLON 214..214 ""
+  VAR_DECL 239..248
+    LINE_COMMENT 216..238 "//line generated.go:10" directive
+    VAR_KW 239..242 "var"
+    VAR_SPEC 243..248
+      IDENT 243..244 "v"
+      EQ 245..246 "="
+      EXPR_LIST 247..248
+        LITERAL 247..248
+          INT 247..248 "1"
+  SEMICOLON 248..248 ""
+  EOF 249..249 ""

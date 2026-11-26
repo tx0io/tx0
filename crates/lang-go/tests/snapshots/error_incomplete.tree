@@ -1,0 +1,109 @@
+SOURCE_FILE 0..142
+  PACKAGE_CLAUSE 0..7
+    PACKAGE_KW 0..7 "package"
+  IMPORT_DECL 9..24
+    IMPORT_KW 9..15 "import"
+    L_PAREN 16..17 "("
+    IMPORT_SPEC 19..24
+      STRING 19..24 "\"fmt\""
+    SEMICOLON 24..24 ""
+  FUNC_DECL 26..126
+    FUNC_KW 26..30 "func"
+    IDENT 31..32 "f"
+    PARAM_LIST 32..42
+      L_PAREN 32..33 "("
+      PARAM_DECL 33..38
+        IDENT 33..34 "a"
+        TYPE_NAME 35..38
+          IDENT 35..38 "int"
+      COMMA 38..39 ","
+      PARAM_DECL 40..41
+        TYPE_NAME 40..41
+          IDENT 40..41 "b"
+      R_PAREN 41..42 ")"
+    BLOCK 43..126
+      L_BRACE 43..44 "{"
+      IF_STMT 46..53
+        IF_KW 46..48 "if"
+        BLOCK 49..53
+          L_BRACE 49..50 "{"
+          R_BRACE 52..53 "}"
+      SEMICOLON 53..53 ""
+      FOR_STMT 55..74
+        FOR_KW 55..58 "for"
+        RANGE_CLAUSE 59..69
+          EXPR_LIST 59..60
+            NAME 59..60
+              IDENT 59..60 "x"
+          COLON_EQ 61..63 ":="
+          RANGE_KW 64..69 "range"
+        BLOCK 70..74
+          L_BRACE 70..71 "{"
+          R_BRACE 73..74 "}"
+      SEMICOLON 74..74 ""
+      SWITCH_STMT 76..94
+        SWITCH_KW 76..82 "switch"
+        SHORT_VAR_DECL 83..89
+          EXPR_LIST 83..84
+            NAME 83..84
+              IDENT 83..84 "x"
+          COLON_EQ 85..87 ":="
+          EXPR_LIST 88..89
+            LITERAL 88..89
+              INT 88..89 "1"
+        L_BRACE 90..91 "{"
+        R_BRACE 93..94 "}"
+      SEMICOLON 94..94 ""
+      VAR_DECL 96..102
+        VAR_KW 96..99 "var"
+        VAR_SPEC 101..102
+          IDENT 101..102 "v"
+      ERROR 103..105
+        COLON_EQ 103..105 ":="
+      EXPR_STMT 106..113
+        SLICE_EXPR 106..113
+          NAME 106..107
+            IDENT 106..107 "s"
+          L_BRACK 107..108 "["
+          LITERAL 108..109
+            INT 108..109 "1"
+          COLON 109..110 ":"
+          LITERAL 110..111
+            INT 110..111 "2"
+          COLON 111..112 ":"
+          R_BRACK 112..113 "]"
+      SEMICOLON 113..113 ""
+      RETURN_STMT 115..124
+        RETURN_KW 115..121 "return"
+        EXPR_LIST 122..124
+          LITERAL 122..123
+            INT 122..123 "1"
+          COMMA 123..124 ","
+      R_BRACE 125..126 "}"
+  SEMICOLON 126..126 ""
+  FUNC_DECL 128..141
+    FUNC_KW 128..132 "func"
+    IDENT 133..134 "g"
+    TYPE_PARAMS 134..137
+      L_BRACK 134..135 "["
+      TYPE_PARAM 135..136
+        IDENT 135..136 "T"
+      R_BRACK 136..137 "]"
+    PARAM_LIST 137..141
+      L_PAREN 137..138 "("
+      PARAM_DECL 138..141
+        IDENT 138..139 "x"
+        TYPE_NAME 140..141
+          IDENT 140..141 "T"
+  SEMICOLON 141..141 ""
+  EOF 142..142 ""
+error 9..15: expected identifier
+error 26..30: expected `)`
+error 43..44: missing parameter type
+error 49..50: expected condition
+error 70..71: expected expression
+error 103..105: expected type or `=`
+error 112..113: a slice with three indices needs the second and third
+error 125..126: expected expression
+error 136..137: expected type constraint
+error 141..141: expected `)`
