@@ -103,6 +103,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "tx0-syntax"
+version = "0.0.0"
+dependencies = [
+ "tx0-fingerprint",
+ "tx0-testkit",
+]
+
+[[package]]
 name = "tx0-testkit"
 version = "0.0.0"
 
