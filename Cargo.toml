@@ -12,6 +12,7 @@ publish = false
 [workspace.dependencies]
 blake3 = "1.8"
 tx0-fingerprint = { path = "crates/fingerprint" }
+tx0-go = { path = "crates/lang-go" }
 tx0-index = { path = "crates/index" }
 tx0-query = { path = "crates/query" }
 tx0-store = { path = "crates/store" }
