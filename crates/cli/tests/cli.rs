@@ -282,3 +282,14 @@ fn check_since_reports_only_new_code() {
     assert!(out.contains("`y` is assigned to itself") && out.contains("src/new.go"), "{out}");
     assert!(!out.contains("`x` is assigned to itself"), "{out}");
 }
+
+#[test]
+fn init_writes_a_valid_configuration_once() {
+    let fx = Fixture::new();
+    let out = fx.run(&["init", &fx.arg("a")]).unwrap();
+    assert!(out.starts_with("wrote "), "{out}");
+    let text = fs::read_to_string(fx.path("a/tx0.toml")).unwrap();
+    assert!(tx0_config::Config::parse(&text).is_ok());
+    assert!(fx.run(&["init", &fx.arg("a")]).unwrap().contains("exists; nothing written"));
+    assert!(fx.run(&["check", &fx.arg("a")]).is_ok());
+}

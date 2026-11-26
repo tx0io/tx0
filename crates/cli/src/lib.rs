@@ -26,6 +26,7 @@ commands:
   check [PATH] [--format human|json|sarif] [--since REV]
                          check the files of PATH and report what the rules find; with
                          --since, only findings on lines changed since the git revision REV
+  init [PATH]            write a commented tx0.toml and show how to connect editors and agents
   rules [PATH] [--path FILE]
                          list the rules, and whether each runs on FILE
   explain RULE FILE [PATH]
@@ -109,6 +110,7 @@ pub fn run(args: &[String], context: &Context, out: &mut dyn Write) -> Result<()
             let text = check::explain(&canonical(&one_path(rest)?)?, rule, path)?;
             write(out.write_all(text.as_bytes()))
         }
+        ["init", rest @ ..] => init(&canonical(&one_path(rest)?)?, out),
         ["status", rest @ ..] => status(&one_path(rest)?, &context, out),
         ["tree", rest @ ..] => {
             let mut rest = rest.to_vec();
@@ -371,4 +373,41 @@ fn watch_below(watcher: &mut Watcher, scope: &mut Scope, dir: &str) -> io::Resul
         }
     }
     Ok(())
+}
+
+const CONFIG_TEMPLATE: &str = r#"# Configuration of tx0. Every setting is optional.
+
+# Which rules run: "default" (bugs and security problems with measured precision),
+# "recommended", "strict" or "all". Each tier includes the ones before it.
+tier = "default"
+
+# Paths that are not checked, as in .gitignore.
+# exclude = ["vendor/**", "third_party/**"]
+
+# Levels per rule or per package: "off", "note", "warning" or "error".
+# [rules]
+# "tx0/go:*" = "warning"
+# "tx0/go:unreachable-code" = "error"
+
+# Settings for some paths only.
+# [[overrides]]
+# paths = ["**/*_test.go"]
+# rules = { "tx0/go:identical-operands" = "off" }
+"#;
+
+/// Writes `tx0.toml` if there is none, and says how to use tx0 from editors and agents.
+fn init(root: &Path, out: &mut dyn Write) -> Result<(), Error> {
+    let path = root.join(check::CONFIG_FILE);
+    let output = |e| Error::Io(PathBuf::from("<output>"), e);
+    if path.exists() {
+        writeln!(out, "{} exists; nothing written", path.display()).map_err(output)?;
+    } else {
+        fs::write(&path, CONFIG_TEMPLATE).map_err(|e| Error::Io(path.clone(), e))?;
+        writeln!(out, "wrote {}", path.display()).map_err(output)?;
+    }
+    write!(
+        out,
+        "\nnext:\n  tx0 check                  check the tree\n  tx0 check --since main     only lines changed since main\n\neditors: run `tx0 lsp` as the language server for Go files\nagents:  add `tx0 mcp` as a tool server, for example `claude mcp add tx0 -- tx0 mcp`\n"
+    )
+    .map_err(output)
 }

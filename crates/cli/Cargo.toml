@@ -25,6 +25,7 @@ tx0-rule.workspace = true
 tx0-sys.workspace = true
 
 [dev-dependencies]
+tx0-config.workspace = true
 tx0-json.workspace = true
 tx0-rpc.workspace = true
 tx0-testkit.workspace = true
