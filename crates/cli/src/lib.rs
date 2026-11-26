@@ -26,6 +26,8 @@ commands:
   check [PATH] [--format human|json|sarif] [--since REV]
                          check the files of PATH and report what the rules find; with
                          --since, only findings on lines changed since the git revision REV
+  fix [PATH] [--unsafe]  apply the safe fixes of findings, and with --unsafe also those that
+                         may change behaviour
   init [PATH]            write a commented tx0.toml and show how to connect editors and agents
   rules [PATH] [--path FILE]
                          list the rules, and whether each runs on FILE
@@ -111,6 +113,11 @@ pub fn run(args: &[String], context: &Context, out: &mut dyn Write) -> Result<()
             write(out.write_all(text.as_bytes()))
         }
         ["init", rest @ ..] => init(&canonical(&one_path(rest)?)?, out),
+        ["fix", rest @ ..] => {
+            let mut rest = rest.to_vec();
+            let unsafe_too = take_flag(&mut rest, "--unsafe");
+            check::fix(&canonical(&one_path(&rest)?)?, unsafe_too, &context, out)
+        }
         ["status", rest @ ..] => status(&one_path(rest)?, &context, out),
         ["tree", rest @ ..] => {
             let mut rest = rest.to_vec();

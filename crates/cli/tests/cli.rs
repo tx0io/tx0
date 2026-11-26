@@ -293,3 +293,19 @@ fn init_writes_a_valid_configuration_once() {
     assert!(fx.run(&["init", &fx.arg("a")]).unwrap().contains("exists; nothing written"));
     assert!(fx.run(&["check", &fx.arg("a")]).is_ok());
 }
+
+#[test]
+fn fix_applies_safe_fixes_and_leaves_valid_code() {
+    let fx = Fixture::new();
+    fx.write("a/tx0.toml", "tier = \"strict\"\n");
+    let before = "package p\n\nfunc f(x int, ok bool) int {\n\tswitch x {\n\tcase 1:\n\t\tx++\n\t\tbreak\n\t}\n\tif ok == true {\n\t\treturn 1\n\t}\n\treturn x\n}\n";
+    fx.write("a/p.go", before);
+    let out = fx.run(&["fix", &fx.arg("a")]).unwrap();
+    assert!(out.contains("fixes applied in 1 files"), "{out}");
+    let after = fs::read_to_string(fx.path("a/p.go")).unwrap();
+    assert!(!after.contains("break"), "{after}");
+    assert!(after.contains("if ok == true {"), "without types the comparison fix is not safe: {after}");
+    assert_eq!(fx.run(&["fix", &fx.arg("a")]).unwrap(), "0 fixes applied in 0 files\n");
+    assert!(fx.run(&["fix", &fx.arg("a"), "--unsafe"]).unwrap().contains("fixes applied in 1 files"));
+    assert!(fs::read_to_string(fx.path("a/p.go")).unwrap().contains("if ok {"));
+}

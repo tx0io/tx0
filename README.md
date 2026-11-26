@@ -24,6 +24,7 @@ cargo install --path crates/cli
 tx0 check                       # check the tree in the current directory
 tx0 check --format sarif        # for code scanning services; also --format json
 tx0 check --since main          # only findings on lines changed since main
+tx0 fix                         # apply the fixes that keep behaviour; --unsafe for the rest
 tx0 rules --path src/main.go    # the rules, and whether each runs on a file
 tx0 explain tx0/go:self-assignment src/main.go
 ```

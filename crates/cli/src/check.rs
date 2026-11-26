@@ -217,3 +217,58 @@ pub(crate) fn explain(root: &Path, rule: &str, path: &str) -> Result<String, Err
     }
     Ok(out)
 }
+
+/// Applies fixes until no more apply, at most a few rounds, and reports what changed. A fix
+/// that overlaps one already chosen in the same file waits for the next round, when it is
+/// computed again against the changed text.
+pub(crate) fn fix(
+    root: &Path,
+    unsafe_too: bool,
+    context: &Context,
+    out: &mut dyn Write,
+) -> Result<(), Error> {
+    use tx0_diagnostics::{Applicability, Edit, apply_edits};
+    let output = |e| Error::Io(PathBuf::from("<output>"), e);
+    let packs = checker();
+    let mut fixed: BTreeMap<String, usize> = BTreeMap::new();
+    for _ in 0..4 {
+        let checked = check_tree(root, &packs, context)?;
+        let mut by_file: BTreeMap<&str, Vec<Vec<Edit>>> = BTreeMap::new();
+        for finding in &checked.all {
+            let Some(fix) = &finding.fix else { continue };
+            let allowed = match fix.applicability {
+                Applicability::Safe => true,
+                Applicability::Unsafe => unsafe_too,
+                Applicability::Suggestion => false,
+            };
+            if allowed {
+                by_file.entry(&finding.path).or_default().push(fix.edits.clone());
+            }
+        }
+        if by_file.is_empty() {
+            break;
+        }
+        for (path, fixes) in by_file {
+            let Some(text) = checked.texts.get(path) else { continue };
+            let mut chosen: Vec<Edit> = Vec::new();
+            let mut count = 0;
+            for edits in fixes {
+                let mut candidate = chosen.clone();
+                candidate.extend(edits);
+                if apply_edits(text, &candidate).is_ok() {
+                    chosen = candidate;
+                    count += 1;
+                }
+            }
+            let Ok(new_text) = apply_edits(text, &chosen) else { continue };
+            if count > 0 && new_text != *text {
+                fs::write(root.join(path), new_text).map_err(|e| Error::Io(root.join(path), e))?;
+                *fixed.entry(path.to_owned()).or_insert(0) += count;
+            }
+        }
+    }
+    for (path, count) in &fixed {
+        writeln!(out, "fixed {count} in {path}").map_err(output)?;
+    }
+    writeln!(out, "{} fixes applied in {} files", fixed.values().sum::<usize>(), fixed.len()).map_err(output)
+}
