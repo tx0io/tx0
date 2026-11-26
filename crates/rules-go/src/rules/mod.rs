@@ -6,6 +6,7 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_rule::Rule;
 
+mod defer_in_loop;
 mod identical_operands;
 mod printf;
 mod self_assignment;
@@ -21,6 +22,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(unreachable_code::UnreachableCode::new()),
         Box::new(printf::Printf::new()),
         Box::new(waitgroup_add_in_goroutine::WaitGroupAddInGoroutine::new()),
+        Box::new(defer_in_loop::DeferInLoop::new()),
     ]
 }
 
