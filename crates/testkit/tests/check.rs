@@ -116,11 +116,17 @@ fn report_shows_everything_needed_to_replay() {
 
 #[test]
 fn check_panics_with_the_report() {
-    let result = panic::catch_unwind(|| check("check_panics", 200, over_100));
+    // Fails on every case, so that it also fails under any TX0_SEED, TX0_REPLAY or TX0_CASES.
+    let result = panic::catch_unwind(|| {
+        check("check_panics", 200, |g| {
+            let n = g.draw(Gen::int::<u8>);
+            panic!("always fails, here with {n}");
+        });
+    });
     let payload = result.expect_err("the property fails");
     let report = payload.downcast_ref::<String>().unwrap();
     assert!(report.starts_with("property `check_panics` failed"));
-    assert!(report.contains("too large: 101"));
+    assert!(report.contains("always fails, here with 0"));
 }
 
 #[test]

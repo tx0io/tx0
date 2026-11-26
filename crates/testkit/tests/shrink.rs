@@ -7,7 +7,7 @@ use tx0_testkit::{Config, Failure, Gen, find_failure};
 /// Asserts that all of them shrink to the same value and returns it.
 fn shrinks_to(name: &str, property: impl Fn(&mut Gen)) -> Vec<String> {
     let first = find(name, &Config::new(1_000), &property);
-    for seed in 0..20 {
+    for seed in 0..50 {
         let config = Config { seed: Some(seed), ..Config::new(1) };
         if let Some(failure) = find_failure(name, &config, &property) {
             assert_eq!(failure.values, first.values, "seed {seed} shrank differently");
@@ -41,10 +41,10 @@ fn negative_integer_shrinks_to_the_boundary() {
 #[test]
 fn integer_in_offset_range_shrinks_towards_the_low_bound() {
     let values = shrinks_to("offset", |g| {
-        let n = g.draw(|g| g.int_in(100..=200u8));
-        assert!(n % 7 != 0);
+        let n = g.draw(|g| g.int_in(100..=250u8));
+        assert!(n < 150);
     });
-    assert_eq!(values, ["105"]);
+    assert_eq!(values, ["150"]);
 }
 
 #[test]
