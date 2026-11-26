@@ -20,6 +20,7 @@ mod lost_cancel;
 mod mergeable_cases;
 mod printf;
 mod redundant_break;
+mod regexp_in_loop;
 mod self_assignment;
 mod struct_tag;
 mod time_sub_now;
@@ -53,6 +54,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(struct_tag::StructTag::new()),
         Box::new(errors_new_sprintf::ErrorsNewSprintf::new()),
         Box::new(time_sub_now::TimeSubNow::new()),
+        Box::new(regexp_in_loop::RegexpInLoop::new()),
     ]
 }
 
