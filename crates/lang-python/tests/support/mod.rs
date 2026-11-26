@@ -1,6 +1,7 @@
 #![allow(dead_code)]
 
 pub(crate) mod generate;
+pub(crate) mod python;
 
 use tx0_syntax::SyntaxTree;
 use tx0_testkit::Rng;
