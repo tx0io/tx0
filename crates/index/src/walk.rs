@@ -130,13 +130,23 @@ fn worker(shared: &(Mutex<Queue>, Condvar), filter: &Filter, options: Options) -
         let result = visit(&job, filter, options, &mut out, &mut found);
         let mut queue = lock.lock().expect("queue lock");
         queue.busy -= 1;
+        let new_jobs = found.len();
         match result {
             Ok(()) => queue.jobs.extend(found),
             Err(error) => {
                 queue.error.get_or_insert(error);
             }
         }
-        ready.notify_all();
+        let finished = queue.error.is_some() || (queue.busy == 0 && queue.jobs.is_empty());
+        drop(queue);
+        if finished {
+            ready.notify_all();
+        } else {
+            // This thread takes one of the new jobs itself; wake one sleeper for each other.
+            for _ in 1..new_jobs {
+                ready.notify_one();
+            }
+        }
     }
 }
 
@@ -147,8 +157,16 @@ fn visit(
     out: &mut Walked,
     found: &mut Vec<Job>,
 ) -> io::Result<()> {
+    let entries = match fs::read_dir(&job.dir) {
+        Ok(entries) => entries.collect::<io::Result<Vec<_>>>()?,
+        // A directory removed while we walk is simply not there.
+        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(()),
+        Err(error) => return Err(error),
+    };
+    // Rules of this directory apply to its own entries, so they are read first, and only if
+    // the listing shows the file exists.
     let mut chain = Arc::clone(&job.chain);
-    if options.ignore_files {
+    if options.ignore_files && entries.iter().any(|e| e.file_name() == ".gitignore") {
         let rules = Rules::read(&job.dir.join(".gitignore"));
         if !rules.is_empty() {
             let mut extended = (*chain).clone();
@@ -156,14 +174,7 @@ fn visit(
             chain = Arc::new(extended);
         }
     }
-    let entries = match fs::read_dir(&job.dir) {
-        Ok(entries) => entries,
-        // A directory removed while we walk is simply not there.
-        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(()),
-        Err(error) => return Err(error),
-    };
     for item in entries {
-        let item = item?;
         let name = item.file_name();
         let Some(name) = name.to_str() else {
             out.skipped.push(format!("{}{}", job.prefix, name.to_string_lossy()));

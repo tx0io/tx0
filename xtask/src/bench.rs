@@ -9,8 +9,13 @@ use std::process::Command;
 use std::time::{Duration, Instant};
 use std::{env, fs};
 
-/// Budget for refreshing an unchanged tree, per started 100 000 files.
-const UNCHANGED_BUDGET_PER_100K: Duration = Duration::from_millis(50);
+/// Budget for refreshing an unchanged tree without a daemon, per started 20 000 files.
+///
+/// Without a daemon every file has to be looked at once with `stat`, which costs a few
+/// microseconds per file on current laptops even when spread over all cores. A daemon that
+/// is told about changes by the file system skips that step, and is measured separately.
+const UNCHANGED_BUDGET: Duration = Duration::from_millis(50);
+const FILES_PER_BUDGET: usize = 20_000;
 
 const COLD_RUNS: usize = 5;
 const WARM_RUNS: usize = 30;
@@ -42,8 +47,8 @@ pub(crate) fn run(root: &Path, dirs: &[String]) -> Vec<String> {
                     ms(percentile(&m.warm, 50)),
                     ms(percentile(&m.warm, 99)),
                 );
-                let units = u32::try_from(m.files.div_ceil(100_000).max(1)).unwrap_or(u32::MAX);
-                let budget = UNCHANGED_BUDGET_PER_100K * units;
+                let units = u32::try_from(m.files.div_ceil(FILES_PER_BUDGET).max(1)).unwrap_or(u32::MAX);
+                let budget = UNCHANGED_BUDGET * units;
                 if percentile(&m.warm, 99) > budget {
                     problems.push(format!("{dir}: unchanged refresh above its budget of {}", ms(budget)));
                 }

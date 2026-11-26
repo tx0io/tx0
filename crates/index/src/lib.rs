@@ -135,28 +135,36 @@ impl Index {
         changes.skipped = skipped;
         changes.skipped.sort_unstable();
 
-        // Pair every file with its previous entry, if any, and find those that must be read.
-        let mut old = self.entries.iter().peekable();
+        // Pair every file with the position of its previous entry, if any.
         let mut paired = Vec::with_capacity(files.len());
+        let mut next_old = 0;
         for (path, stat) in files {
-            while let Some(gone) = old.next_if(|e| e.path < path) {
-                changes.removed.push(gone.path.clone());
+            while self.entries.get(next_old).is_some_and(|e| e.path < path) {
+                changes.removed.push(self.entries[next_old].path.clone());
+                next_old += 1;
             }
-            let previous = old.next_if(|e| e.path == path);
-            let trusted = previous.is_some_and(|p| p.stat == stat && self.trusted(p));
+            let previous = (self.entries.get(next_old).is_some_and(|e| e.path == path)).then(|| {
+                next_old += 1;
+                next_old - 1
+            });
+            let trusted =
+                previous.is_some_and(|i| self.entries[i].stat == stat && self.trusted(&self.entries[i]));
             paired.push((path, stat, previous, trusted));
         }
-        changes.removed.extend(old.map(|e| e.path.clone()));
+        changes.removed.extend(self.entries[next_old..].iter().map(|e| e.path.clone()));
 
         let to_read: Vec<&str> = paired.iter().filter(|p| !p.3).map(|p| p.0.as_str()).collect();
         let mut read = walk::fingerprint_all(root, &to_read, options.threads)?.into_iter();
         drop(to_read);
 
+        // Nothing can fail from here on, so the old entries can be moved instead of copied.
+        let mut old: Vec<Option<Entry>> = std::mem::take(&mut self.entries).into_iter().map(Some).collect();
         let mut entries = Vec::with_capacity(paired.len());
         for (path, stat, previous, trusted) in paired {
-            if let (true, Some(previous)) = (trusted, previous) {
+            let previous = previous.and_then(|i| old[i].take());
+            if trusted && let Some(previous) = previous {
                 changes.unchanged += 1;
-                entries.push(previous.clone());
+                entries.push(previous);
                 continue;
             }
             let Some(content) = read.next().flatten() else {

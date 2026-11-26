@@ -20,9 +20,50 @@ use std::path::Path;
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Rule {
     glob: Vec<u8>,
+    shape: Shape,
     negated: bool,
     dir_only: bool,
     anchored: bool,
+}
+
+/// The form of a glob, recognised once when the rules are read. Most real patterns are a
+/// name or `*.ext`, which are then matched by comparing bytes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Shape {
+    /// No special characters.
+    Literal,
+    /// `*` followed by a literal.
+    Suffix,
+    /// A literal followed by `*`.
+    Prefix,
+    General,
+}
+
+impl Shape {
+    fn of(glob: &[u8]) -> Self {
+        let special = |b: &u8| matches!(b, b'*' | b'?' | b'[' | b'\\');
+        match glob {
+            g if !g.iter().any(special) => Self::Literal,
+            [b'*', rest @ ..] if !rest.iter().any(special) => Self::Suffix,
+            [rest @ .., b'*'] if !rest.iter().any(special) => Self::Prefix,
+            _ => Self::General,
+        }
+    }
+
+    fn matches(self, glob: &[u8], subject: &[u8]) -> bool {
+        match self {
+            Self::Literal => glob == subject,
+            Self::Suffix => {
+                let tail = &glob[1..];
+                subject.ends_with(tail) && !subject[..subject.len() - tail.len()].contains(&b'/')
+            }
+            Self::Prefix => {
+                let head = &glob[..glob.len() - 1];
+                subject.starts_with(head) && !subject[head.len()..].contains(&b'/')
+            }
+            Self::General => glob_match(glob, subject),
+        }
+    }
 }
 
 /// The rules of one ignore file, relative to the directory it applies to.
@@ -68,7 +109,7 @@ impl Rules {
                 continue;
             }
             let subject = if rule.anchored { path } else { name };
-            if glob_match(&rule.glob, subject) {
+            if rule.shape.matches(&rule.glob, subject) {
                 return if rule.negated { Verdict::Included } else { Verdict::Ignored };
             }
         }
@@ -96,7 +137,7 @@ fn parse_line(line: &[u8]) -> Option<Rule> {
     }
     let anchored = line.contains(&b'/');
     let glob = line.strip_prefix(b"/").unwrap_or(line).to_vec();
-    Some(Rule { glob, negated, dir_only, anchored })
+    Some(Rule { shape: Shape::of(&glob), glob, negated, dir_only, anchored })
 }
 
 fn trim_unescaped_spaces(line: &[u8]) -> &[u8] {
@@ -117,8 +158,14 @@ fn trim_unescaped_spaces(line: &[u8]) -> &[u8] {
 /// of the pattern and path lengths, whatever the pattern.
 #[must_use]
 pub fn glob_match(glob: &[u8], path: &[u8]) -> bool {
-    let mut memo = vec![None; (glob.len() + 1) * (path.len() + 1)];
-    Matcher { glob, path, memo: &mut memo }.at(0, 0)
+    thread_local! {
+        static MEMO: std::cell::RefCell<Vec<Option<bool>>> = const { std::cell::RefCell::new(Vec::new()) };
+    }
+    MEMO.with_borrow_mut(|memo| {
+        memo.clear();
+        memo.resize((glob.len() + 1) * (path.len() + 1), None);
+        Matcher { glob, path, memo }.at(0, 0)
+    })
 }
 
 struct Matcher<'a> {
