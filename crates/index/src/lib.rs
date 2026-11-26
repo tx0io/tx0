@@ -12,18 +12,24 @@
 //! probe must be on the same file system as the files.
 //!
 //! Paths are relative to the root, separated by `/` and sorted bytewise. Directories named
-//! `.git` and symbolic links are not followed. Names that are not valid UTF-8 are reported
+//! `.git` and symbolic links are not followed, and by default files excluded by `.gitignore`
+//! rules are not listed (see [`ignore`]) unless git tracks them (see [`git`]). Directories are listed and files are read in
+//! parallel. Names that are not valid UTF-8 are reported
 //! in [`Changes::skipped`], never silently dropped.
 
 use std::fs;
-use std::io;
+use std::io::{self, Read};
 use std::path::Path;
 
-use tx0_fingerprint::Fingerprint;
+use tx0_fingerprint::{Fingerprint, StableHasher};
 
+pub mod git;
+pub mod ignore;
 mod tree;
+mod walk;
 
 pub use tree::{Tree, TreeDiff};
+pub use walk::Options;
 
 /// Domain of content fingerprints. Changing it invalidates every cache.
 pub const CONTENT_DOMAIN: &str = "tx0 file content v1";
@@ -107,35 +113,59 @@ impl Index {
         self.entries.binary_search_by(|e| e.path.as_str().cmp(path)).ok().map(|i| &self.entries[i])
     }
 
-    /// Brings the index up to date with the files under `root`.
+    /// Brings the index up to date with the files under `root`, with default [`Options`].
     ///
     /// # Errors
     ///
     /// On file system errors. The index is unchanged in that case.
     pub fn refresh(&mut self, root: &Path, clock_probe: &Path) -> io::Result<Changes> {
+        self.refresh_with(root, clock_probe, Options::default())
+    }
+
+    /// Brings the index up to date with the files under `root`.
+    ///
+    /// # Errors
+    ///
+    /// On file system errors. The index is unchanged in that case.
+    pub fn refresh_with(&mut self, root: &Path, clock_probe: &Path, options: Options) -> io::Result<Changes> {
         let scanned_at_ns = probe_clock(clock_probe)?;
         let mut changes = Changes::default();
-        let mut files = Vec::new();
-        walk(root, "", &mut files, &mut changes.skipped)?;
+        let walk::Walked { mut files, skipped } = walk::walk(root, options)?;
         files.sort_unstable_by(|a, b| a.0.cmp(&b.0));
+        changes.skipped = skipped;
         changes.skipped.sort_unstable();
 
+        // Pair every file with its previous entry, if any, and find those that must be read.
         let mut old = self.entries.iter().peekable();
-        let mut entries = Vec::with_capacity(files.len());
+        let mut paired = Vec::with_capacity(files.len());
         for (path, stat) in files {
             while let Some(gone) = old.next_if(|e| e.path < path) {
                 changes.removed.push(gone.path.clone());
             }
             let previous = old.next_if(|e| e.path == path);
-            if let Some(previous) = previous
-                && previous.stat == stat
-                && self.trusted(previous)
-            {
+            let trusted = previous.is_some_and(|p| p.stat == stat && self.trusted(p));
+            paired.push((path, stat, previous, trusted));
+        }
+        changes.removed.extend(old.map(|e| e.path.clone()));
+
+        let to_read: Vec<&str> = paired.iter().filter(|p| !p.3).map(|p| p.0.as_str()).collect();
+        let mut read = walk::fingerprint_all(root, &to_read, options.threads)?.into_iter();
+        drop(to_read);
+
+        let mut entries = Vec::with_capacity(paired.len());
+        for (path, stat, previous, trusted) in paired {
+            if let (true, Some(previous)) = (trusted, previous) {
                 changes.unchanged += 1;
                 entries.push(previous.clone());
                 continue;
             }
-            let content = fingerprint_file(&root.join(&path))?;
+            let Some(content) = read.next().flatten() else {
+                // Removed between listing and reading: it is not part of this scan.
+                if previous.is_some() {
+                    changes.removed.push(path);
+                }
+                continue;
+            };
             changes.read += 1;
             match previous {
                 Some(previous) if previous.content == content => changes.unchanged += 1,
@@ -144,7 +174,7 @@ impl Index {
             }
             entries.push(Entry { path, stat, content });
         }
-        changes.removed.extend(old.map(|e| e.path.clone()));
+        changes.removed.sort_unstable();
 
         self.entries = entries;
         self.scanned_at_ns = scanned_at_ns;
@@ -254,7 +284,17 @@ impl<'a> Reader<'a> {
 ///
 /// If the file cannot be read.
 pub fn fingerprint_file(path: &Path) -> io::Result<Fingerprint> {
-    Ok(Fingerprint::of_bytes(CONTENT_DOMAIN, &fs::read(path)?))
+    let mut file = fs::File::open(path)?;
+    let mut hasher = StableHasher::new(CONTENT_DOMAIN);
+    let mut buffer = vec![0; 256 * 1024];
+    loop {
+        match file.read(&mut buffer) {
+            Ok(0) => return Ok(hasher.finish()),
+            Ok(n) => hasher.write_raw(&buffer[..n]),
+            Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
+            Err(error) => return Err(error),
+        }
+    }
 }
 
 fn probe_clock(probe: &Path) -> io::Result<i64> {
@@ -262,33 +302,8 @@ fn probe_clock(probe: &Path) -> io::Result<i64> {
     Ok(stat_of(&fs::metadata(probe)?).mtime_ns)
 }
 
-fn walk(
-    dir: &Path,
-    prefix: &str,
-    files: &mut Vec<(String, Stat)>,
-    skipped: &mut Vec<String>,
-) -> io::Result<()> {
-    for item in fs::read_dir(dir)? {
-        let item = item?;
-        let name = item.file_name();
-        let Some(name) = name.to_str() else {
-            skipped.push(format!("{prefix}{}", name.to_string_lossy()));
-            continue;
-        };
-        let kind = item.file_type()?;
-        if kind.is_dir() {
-            if name != ".git" {
-                walk(&item.path(), &format!("{prefix}{name}/"), files, skipped)?;
-            }
-        } else if kind.is_file() {
-            files.push((format!("{prefix}{name}"), stat_of(&item.metadata()?)));
-        }
-    }
-    Ok(())
-}
-
 #[cfg(unix)]
-fn stat_of(meta: &fs::Metadata) -> Stat {
+pub(crate) fn stat_of(meta: &fs::Metadata) -> Stat {
     use std::os::unix::fs::MetadataExt;
     let ns = |s: i64, n: i64| s.saturating_mul(1_000_000_000).saturating_add(n);
     Stat {
@@ -300,7 +315,7 @@ fn stat_of(meta: &fs::Metadata) -> Stat {
 }
 
 #[cfg(not(unix))]
-fn stat_of(meta: &fs::Metadata) -> Stat {
+pub(crate) fn stat_of(meta: &fs::Metadata) -> Stat {
     let mtime_ns = meta
         .modified()
         .ok()

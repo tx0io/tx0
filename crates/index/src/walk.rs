@@ -1,0 +1,247 @@
+//! Parallel traversal of a directory tree, and parallel hashing of the files that need it.
+//!
+//! Directories are processed by a fixed number of threads that share a queue. Each thread
+//! keeps its own results, and the caller sorts the union, so the outcome does not depend on
+//! which thread saw which directory.
+
+use std::fs;
+use std::io::{self, ErrorKind};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Condvar, Mutex};
+use std::thread;
+
+use tx0_fingerprint::Fingerprint;
+
+use crate::ignore::{Rules, Verdict};
+use crate::{Stat, fingerprint_file, stat_of};
+
+/// How a refresh traverses the tree.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Options {
+    /// Follow `.gitignore` files and `.git/info/exclude`.
+    pub ignore_files: bool,
+    /// Number of threads, at least one.
+    pub threads: usize,
+}
+
+impl Default for Options {
+    fn default() -> Self {
+        let threads = thread::available_parallelism().map_or(1, usize::from).min(32);
+        Self { ignore_files: true, threads }
+    }
+}
+
+/// Ignore rules that apply to a directory, from the root down. Each set is paired with the
+/// length of the path prefix of the directory it belongs to.
+type Chain = Arc<Vec<(usize, Arc<Rules>)>>;
+
+struct Job {
+    dir: PathBuf,
+    prefix: String,
+    chain: Chain,
+    /// The directory itself is ignored and is visited only for the tracked files below it.
+    excluded: bool,
+}
+
+/// What decides whether a path is listed.
+struct Filter {
+    /// Paths tracked by git, sorted. They are listed even when an ignore rule matches.
+    tracked: Vec<String>,
+}
+
+impl Filter {
+    fn is_tracked(&self, path: &str) -> bool {
+        self.tracked.binary_search_by(|t| t.as_str().cmp(path)).is_ok()
+    }
+
+    fn has_tracked_below(&self, dir: &str) -> bool {
+        let prefix = format!("{dir}/");
+        let start = self.tracked.partition_point(|t| t.as_str() < prefix.as_str());
+        self.tracked.get(start).is_some_and(|t| t.starts_with(&prefix))
+    }
+}
+
+#[derive(Default)]
+pub(crate) struct Walked {
+    pub(crate) files: Vec<(String, Stat)>,
+    pub(crate) skipped: Vec<String>,
+}
+
+struct Queue {
+    jobs: Vec<Job>,
+    busy: usize,
+    error: Option<io::Error>,
+}
+
+/// Lists every file below `root`, in no particular order.
+pub(crate) fn walk(root: &Path, options: Options) -> io::Result<Walked> {
+    let mut chain = Vec::new();
+    if options.ignore_files {
+        let exclude = Rules::read(&root.join(".git/info/exclude"));
+        if !exclude.is_empty() {
+            chain.push((0, Arc::new(exclude)));
+        }
+    }
+    let tracked =
+        if options.ignore_files { crate::git::tracked_paths(root).unwrap_or_default() } else { Vec::new() };
+    let filter = Filter { tracked };
+    let first = Job { dir: root.to_owned(), prefix: String::new(), chain: Arc::new(chain), excluded: false };
+    let shared = (Mutex::new(Queue { jobs: vec![first], busy: 0, error: None }), Condvar::new());
+    let results: Vec<io::Result<Walked>> = thread::scope(|scope| {
+        let handles: Vec<_> =
+            (0..options.threads.max(1)).map(|_| scope.spawn(|| worker(&shared, &filter, options))).collect();
+        handles.into_iter().map(|h| h.join().expect("walker threads do not panic")).collect()
+    });
+    let mut walked = Walked::default();
+    for result in results {
+        let part = result?;
+        walked.files.extend(part.files);
+        walked.skipped.extend(part.skipped);
+    }
+    if let Some(error) = shared.0.into_inner().expect("queue lock").error {
+        return Err(error);
+    }
+    Ok(walked)
+}
+
+fn worker(shared: &(Mutex<Queue>, Condvar), filter: &Filter, options: Options) -> io::Result<Walked> {
+    let (lock, ready) = shared;
+    let mut out = Walked::default();
+    loop {
+        let job = {
+            let mut queue = lock.lock().expect("queue lock");
+            loop {
+                if queue.error.is_some() {
+                    return Ok(out);
+                }
+                if let Some(job) = queue.jobs.pop() {
+                    queue.busy += 1;
+                    break job;
+                }
+                if queue.busy == 0 {
+                    ready.notify_all();
+                    return Ok(out);
+                }
+                queue = ready.wait(queue).expect("queue lock");
+            }
+        };
+        let mut found = Vec::new();
+        let result = visit(&job, filter, options, &mut out, &mut found);
+        let mut queue = lock.lock().expect("queue lock");
+        queue.busy -= 1;
+        match result {
+            Ok(()) => queue.jobs.extend(found),
+            Err(error) => {
+                queue.error.get_or_insert(error);
+            }
+        }
+        ready.notify_all();
+    }
+}
+
+fn visit(
+    job: &Job,
+    filter: &Filter,
+    options: Options,
+    out: &mut Walked,
+    found: &mut Vec<Job>,
+) -> io::Result<()> {
+    let mut chain = Arc::clone(&job.chain);
+    if options.ignore_files {
+        let rules = Rules::read(&job.dir.join(".gitignore"));
+        if !rules.is_empty() {
+            let mut extended = (*chain).clone();
+            extended.push((job.prefix.len(), Arc::new(rules)));
+            chain = Arc::new(extended);
+        }
+    }
+    let entries = match fs::read_dir(&job.dir) {
+        Ok(entries) => entries,
+        // A directory removed while we walk is simply not there.
+        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(()),
+        Err(error) => return Err(error),
+    };
+    for item in entries {
+        let item = item?;
+        let name = item.file_name();
+        let Some(name) = name.to_str() else {
+            out.skipped.push(format!("{}{}", job.prefix, name.to_string_lossy()));
+            continue;
+        };
+        let kind = item.file_type()?;
+        let path = format!("{}{name}", job.prefix);
+        if kind.is_dir() {
+            if name == ".git" {
+                continue;
+            }
+            let excluded = job.excluded || ignored(&chain, &path, true);
+            if !excluded || filter.has_tracked_below(&path) {
+                found.push(Job {
+                    dir: item.path(),
+                    prefix: format!("{path}/"),
+                    chain: Arc::clone(&chain),
+                    excluded,
+                });
+            }
+        } else if kind.is_file()
+            && (filter.is_tracked(&path) || (!job.excluded && !ignored(&chain, &path, false)))
+        {
+            match item.metadata() {
+                Ok(meta) => out.files.push((path, stat_of(&meta))),
+                Err(error) if error.kind() == ErrorKind::NotFound => {}
+                Err(error) => return Err(error),
+            }
+        }
+    }
+    Ok(())
+}
+
+fn ignored(chain: &[(usize, Arc<Rules>)], path: &str, is_dir: bool) -> bool {
+    for (base, rules) in chain.iter().rev() {
+        match rules.check(&path[*base..], is_dir) {
+            Verdict::Ignored => return true,
+            Verdict::Included => return false,
+            Verdict::Unmatched => {}
+        }
+    }
+    false
+}
+
+/// Results of one hashing thread: positions in the input and their fingerprints.
+type Hashed = Vec<(usize, Option<Fingerprint>)>;
+
+/// Fingerprints the given files in parallel. A file that disappeared is reported as `None`.
+pub(crate) fn fingerprint_all(
+    root: &Path,
+    paths: &[&str],
+    threads: usize,
+) -> io::Result<Vec<Option<Fingerprint>>> {
+    let next = AtomicUsize::new(0);
+    let parts: Vec<io::Result<Hashed>> = thread::scope(|scope| {
+        let handles: Vec<_> = (0..threads.clamp(1, paths.len().max(1)))
+            .map(|_| {
+                scope.spawn(|| {
+                    let mut done = Vec::new();
+                    loop {
+                        let i = next.fetch_add(1, Ordering::Relaxed);
+                        let Some(path) = paths.get(i) else { return Ok(done) };
+                        match fingerprint_file(&root.join(path)) {
+                            Ok(fp) => done.push((i, Some(fp))),
+                            Err(error) if error.kind() == ErrorKind::NotFound => done.push((i, None)),
+                            Err(error) => return Err(error),
+                        }
+                    }
+                })
+            })
+            .collect();
+        handles.into_iter().map(|h| h.join().expect("hashing threads do not panic")).collect()
+    });
+    let mut out = vec![None; paths.len()];
+    for part in parts {
+        for (i, fp) in part? {
+            out[i] = fp;
+        }
+    }
+    Ok(out)
+}

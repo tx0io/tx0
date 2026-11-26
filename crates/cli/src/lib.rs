@@ -1,0 +1,213 @@
+//! The `tx0` command.
+//!
+//! The command line is parsed by hand: there are few commands, and a parser of our own keeps
+//! the binary small and its behaviour easy to read.
+
+use std::fmt;
+use std::fs;
+use std::io::{self, Write};
+use std::path::{Path, PathBuf};
+use std::time::Instant;
+
+use tx0_fingerprint::Fingerprint;
+use tx0_index::{Changes, Index, Tree};
+
+pub const USAGE: &str = "\
+usage: tx0 <command> [options]
+
+commands:
+  status [PATH]          refresh the index of PATH and show what changed since the last run
+  tree [PATH] [--depth N]
+                         show the fingerprints of PATH and its directories
+  diff A B               list the files that differ between two directories
+  help                   show this text
+
+options:
+  --timings              print how long each step took, on standard error
+";
+
+/// Where state is kept between runs.
+#[derive(Clone, Debug)]
+pub struct Context {
+    pub cache: PathBuf,
+    pub timings: bool,
+}
+
+#[derive(Debug)]
+pub enum Error {
+    Usage(String),
+    Io(PathBuf, io::Error),
+}
+
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Usage(message) => write!(f, "{message}\n\n{USAGE}"),
+            Self::Io(path, error) => write!(f, "{}: {error}", path.display()),
+        }
+    }
+}
+
+impl std::error::Error for Error {}
+
+/// Runs a command line (without the program name) and writes its output to `out`.
+///
+/// # Errors
+///
+/// On a malformed command line, and on file system errors.
+pub fn run(args: &[String], context: &Context, out: &mut dyn Write) -> Result<(), Error> {
+    let mut args: Vec<&str> = args.iter().map(String::as_str).collect();
+    let timings = take_flag(&mut args, "--timings") || context.timings;
+    let context = Context { timings, ..context.clone() };
+    let write = |r: io::Result<()>| r.map_err(|e| Error::Io(PathBuf::from("<output>"), e));
+    match args.as_slice() {
+        [] | ["help" | "--help" | "-h"] => write(out.write_all(USAGE.as_bytes())),
+        ["--version"] => write(writeln!(out, "tx0 {}", env!("CARGO_PKG_VERSION"))),
+        ["status", rest @ ..] => status(&one_path(rest)?, &context, out),
+        ["tree", rest @ ..] => {
+            let mut rest = rest.to_vec();
+            let depth = take_value(&mut rest, "--depth")?.unwrap_or(1);
+            tree(&one_path(&rest)?, depth, &context, out)
+        }
+        ["diff", a, b] => diff(Path::new(a), Path::new(b), &context, out),
+        [command, ..] => Err(Error::Usage(format!("unknown command or arguments: {command}"))),
+    }
+}
+
+fn take_flag(args: &mut Vec<&str>, flag: &str) -> bool {
+    let before = args.len();
+    args.retain(|a| *a != flag);
+    args.len() != before
+}
+
+fn take_value(args: &mut Vec<&str>, name: &str) -> Result<Option<usize>, Error> {
+    let Some(position) = args.iter().position(|a| *a == name) else {
+        return Ok(None);
+    };
+    let value = args.get(position + 1).ok_or_else(|| Error::Usage(format!("{name} needs a value")))?;
+    let parsed = value.parse().map_err(|_| Error::Usage(format!("{name} needs a number, not {value}")))?;
+    args.drain(position..=position + 1);
+    Ok(Some(parsed))
+}
+
+fn one_path(args: &[&str]) -> Result<PathBuf, Error> {
+    match args {
+        [] => Ok(PathBuf::from(".")),
+        [path] => Ok(PathBuf::from(path)),
+        _ => Err(Error::Usage("expected at most one path".into())),
+    }
+}
+
+/// Times a step and reports it on standard error if asked to.
+fn timed<T>(context: &Context, step: &str, f: impl FnOnce() -> T) -> T {
+    let start = Instant::now();
+    let value = f();
+    if context.timings {
+        eprintln!("{step}: {:.1} ms", start.elapsed().as_secs_f64() * 1000.0);
+    }
+    value
+}
+
+/// The state kept for one root: its index file and the probe that gives the scan clock.
+///
+/// The probe has to be on the same file system as the files, so it lives in the repository's
+/// `.git` directory when there is one, and next to the index otherwise.
+struct State {
+    index: PathBuf,
+    probe: PathBuf,
+}
+
+impl State {
+    fn for_root(root: &Path, context: &Context) -> Result<Self, Error> {
+        let key = Fingerprint::of("tx0 cli root v1", &root.to_string_lossy().into_owned());
+        let dir = context.cache.join("roots").join(&key.to_hex()[..20]);
+        fs::create_dir_all(&dir).map_err(|e| Error::Io(dir.clone(), e))?;
+        let git = root.join(".git");
+        let probe = if git.is_dir() { git.join("tx0-clock") } else { dir.join("clock") };
+        Ok(Self { index: dir.join("index"), probe })
+    }
+
+    fn load(&self) -> Index {
+        fs::read(&self.index).ok().and_then(|bytes| Index::decode(&bytes).ok()).unwrap_or_default()
+    }
+
+    fn save(&self, index: &Index) -> Result<(), Error> {
+        let temp = self.index.with_extension("new");
+        fs::write(&temp, index.encode())
+            .and_then(|()| fs::rename(&temp, &self.index))
+            .map_err(|e| Error::Io(self.index.clone(), e))
+    }
+}
+
+fn canonical(path: &Path) -> Result<PathBuf, Error> {
+    fs::canonicalize(path).map_err(|e| Error::Io(path.to_owned(), e))
+}
+
+fn refreshed(root: &Path, context: &Context) -> Result<(Index, Changes), Error> {
+    let state = State::for_root(root, context)?;
+    let mut index = timed(context, "load index", || state.load());
+    let changes = timed(context, "refresh", || index.refresh(root, &state.probe))
+        .map_err(|e| Error::Io(root.to_owned(), e))?;
+    if !changes.is_empty() || changes.read > 0 {
+        timed(context, "save index", || state.save(&index))?;
+    }
+    Ok((index, changes))
+}
+
+fn status(path: &Path, context: &Context, out: &mut dyn Write) -> Result<(), Error> {
+    let root = canonical(path)?;
+    let (index, changes) = refreshed(&root, context)?;
+    let io = |e| Error::Io(PathBuf::from("<output>"), e);
+    for (mark, list) in [("A", &changes.added), ("M", &changes.modified), ("D", &changes.removed)] {
+        for path in list {
+            writeln!(out, "{mark} {path}").map_err(io)?;
+        }
+    }
+    for path in &changes.skipped {
+        writeln!(out, "? {path} (name is not valid UTF-8, not indexed)").map_err(io)?;
+    }
+    writeln!(
+        out,
+        "{} files, {} added, {} modified, {} removed, {} read",
+        index.entries().len(),
+        changes.added.len(),
+        changes.modified.len(),
+        changes.removed.len(),
+        changes.read
+    )
+    .map_err(io)
+}
+
+fn tree(path: &Path, depth: usize, context: &Context, out: &mut dyn Write) -> Result<(), Error> {
+    let root = canonical(path)?;
+    let (index, _) = refreshed(&root, context)?;
+    let tree = timed(context, "tree", || Tree::of_index(&index));
+    let mut dirs: Vec<&str> = index
+        .entries()
+        .iter()
+        .filter_map(|e| e.path.rsplit_once('/').map(|(dir, _)| dir))
+        .flat_map(|dir| dir.match_indices('/').map(|(i, _)| &dir[..i]).chain([dir]))
+        .filter(|dir| dir.split('/').count() <= depth)
+        .collect();
+    dirs.sort_unstable();
+    dirs.dedup();
+    let io = |e| Error::Io(PathBuf::from("<output>"), e);
+    writeln!(out, "{}  .", tree.root()).map_err(io)?;
+    for dir in dirs {
+        if let Some(fp) = tree.get(dir) {
+            writeln!(out, "{fp}  {dir}/").map_err(io)?;
+        }
+    }
+    Ok(())
+}
+
+fn diff(a: &Path, b: &Path, context: &Context, out: &mut dyn Write) -> Result<(), Error> {
+    let (left, _) = refreshed(&canonical(a)?, context)?;
+    let (right, _) = refreshed(&canonical(b)?, context)?;
+    let result = timed(context, "diff", || Tree::of_index(&left).diff(&Tree::of_index(&right)));
+    let io = |e| Error::Io(PathBuf::from("<output>"), e);
+    for path in &result.paths {
+        writeln!(out, "{path}").map_err(io)?;
+    }
+    Ok(())
+}

@@ -1,0 +1,22 @@
+[package]
+name = "tx0"
+description = "Command line interface of the tx0 analyzer."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "tx0"
+path = "src/main.rs"
+
+[dependencies]
+tx0-fingerprint.workspace = true
+tx0-index.workspace = true
+
+[dev-dependencies]
+tx0-testkit.workspace = true
+
+[lints]
+workspace = true
