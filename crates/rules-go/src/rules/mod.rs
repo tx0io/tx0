@@ -20,6 +20,7 @@ mod mergeable_cases;
 mod printf;
 mod redundant_break;
 mod self_assignment;
+mod struct_tag;
 mod unreachable_code;
 mod waitgroup_add_in_goroutine;
 mod wrong_loop_direction;
@@ -47,6 +48,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(defer_in_loop::DeferInLoop::new()),
         Box::new(defer_before_error_check::DeferBeforeErrorCheck::new()),
         Box::new(copied_lock::CopiedLock::new()),
+        Box::new(struct_tag::StructTag::new()),
     ]
 }
 
