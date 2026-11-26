@@ -37,6 +37,9 @@ pub struct LanguagePack {
     pub comment_body: fn(&str) -> &str,
     /// Paths the language's own tools leave alone, such as Go's `testdata` directories.
     pub skips: fn(&str) -> bool,
+    /// Whether a file says it was generated. Its findings could not be fixed where they are,
+    /// so generated files are not checked.
+    pub generated: fn(&str) -> bool,
     pub rules: Vec<Box<dyn Rule>>,
 }
 
@@ -229,6 +232,9 @@ pub const SUPPRESSION_RULE: &str = "tx0/core:suppression";
 /// Parses a file and runs the given rules on it.
 #[must_use]
 pub fn analyze(pack: &LanguagePack, rules: &[(&dyn Rule, &Effective)], path: &str, text: &str) -> Analysis {
+    if (pack.generated)(text) {
+        return Analysis::default();
+    }
     let tree = (pack.parse)(text.as_bytes());
     let mut findings = Vec::new();
     for (rule, effective) in rules {

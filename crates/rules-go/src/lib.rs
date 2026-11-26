@@ -22,6 +22,7 @@ pub fn pack() -> LanguagePack {
         symbol,
         comment_body,
         skips,
+        generated,
         rules: rules::all(),
     }
 }
@@ -71,4 +72,12 @@ fn comment_body(comment: &str) -> &str {
 /// start with `_` or `.`; so do we.
 fn skips(path: &str) -> bool {
     path.split('/').any(|part| part == "testdata" || part.starts_with('_') || part.starts_with('.'))
+}
+
+/// The marker Go's tools look for: a line `// Code generated ... DO NOT EDIT.` before the
+/// package clause.
+fn generated(text: &str) -> bool {
+    text.lines()
+        .take_while(|line| !line.starts_with("package "))
+        .any(|line| line.starts_with("// Code generated ") && line.trim_end().ends_with(" DO NOT EDIT."))
 }
