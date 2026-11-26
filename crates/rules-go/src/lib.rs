@@ -8,6 +8,7 @@ use tx0_rule::{LanguagePack, Rule};
 use tx0_syntax::SyntaxNode;
 
 mod rules;
+pub mod scope;
 mod syntax;
 
 pub use rules::all as rules;

@@ -152,6 +152,7 @@ dependencies = [
  "tx0-go",
  "tx0-rule",
  "tx0-syntax",
+ "tx0-testkit",
 ]
 
 [[package]]
