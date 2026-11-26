@@ -4,7 +4,7 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_go::kind::{
     AMP_AMP, AMP_CARET, ASSIGN_STMT, BINARY_EXPR, BLOCK, BREAK_STMT, CALL_EXPR, CARET, CASE_CLAUSE, COLON,
     COMM_CLAUSE, CONTINUE_STMT, EQ, EXPR_LIST, EXPR_STMT, FALLTHROUGH_STMT, GOTO_STMT, GT, GT_EQ,
-    LABELED_STMT, LT, LT_EQ, MINUS, NAME, PERCENT, PIPE_PIPE, RETURN_STMT, SLASH,
+    LABELED_STMT, LT, LT_EQ, NAME, PERCENT, PIPE_PIPE, RETURN_STMT,
 };
 use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxNode;
@@ -85,11 +85,13 @@ impl Rule for SelfAssignment {
     }
 }
 
-/// `a && a`, `x - x`: an operator applied to the same operand twice gives a fixed or
+/// `a && a`, `n % n`: an operator applied to the same operand twice gives a fixed or
 /// redundant result, which usually means one side was meant to be something else.
 ///
-/// `==` and `!=` are left out, since `x != x` is how a NaN is detected; so are `|`, `&` and
-/// `+`, where a repeated operand can be deliberate.
+/// Left out are the operators where a repeated operand is an idiom for floating-point
+/// values, which cannot be told apart without types: `x != x` detects a NaN and `f - f` an
+/// infinity, so `==`, `!=`, `-` and `/` are not checked. So are `|`, `&` and `+`, and
+/// operands made only of literals, such as `8 / 8` in a table of constants.
 pub(crate) struct IdenticalOperands(RuleInfo);
 
 impl IdenticalOperands {
@@ -116,7 +118,7 @@ impl Rule for IdenticalOperands {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let flagged = [AMP_AMP, PIPE_PIPE, LT, LT_EQ, GT, GT_EQ, MINUS, SLASH, PERCENT, CARET, AMP_CARET];
+        let flagged = [AMP_AMP, PIPE_PIPE, LT, LT_EQ, GT, GT_EQ, PERCENT, CARET, AMP_CARET];
         let tree = cx.tree();
         for expr in tree.root().descendants().filter(|n| n.kind() == BINARY_EXPR) {
             let Some(op) = operator(expr) else { continue };
@@ -126,7 +128,8 @@ impl Rule for IdenticalOperands {
             let operands: Vec<SyntaxNode<'_>> = expr.children().collect();
             let [left, right] = operands.as_slice() else { continue };
             let (left, right) = (unparen(*left), unparen(*right));
-            if same_tokens(left, right) && !may_vary(left) {
+            let names = std::iter::once(left).chain(left.descendants()).any(|n| n.kind() == NAME);
+            if names && same_tokens(left, right) && !may_vary(left) {
                 let operand = cx.text_of(left).to_owned();
                 let op =
                     String::from_utf8_lossy(expr.child_tokens().next().map_or(b"" as &[u8], |t| t.text()))

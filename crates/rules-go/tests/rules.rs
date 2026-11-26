@@ -69,7 +69,10 @@ func g(a, b bool, x, y float64, n int) {
 	}
 	if x == x {
 	}
-	_ = x - x // want "both operands of `-` are `x`"
+	_ = x - x
+	_ = x / x
+	_ = 8 / 8
+	_ = 1 < 1
 	_ = n % n // want "both operands of `%` are `n`"
 	_ = rand.Int() - rand.Int()
 	_ = x - y

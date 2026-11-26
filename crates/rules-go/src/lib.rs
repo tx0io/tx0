@@ -21,6 +21,7 @@ pub fn pack() -> LanguagePack {
         parse: tx0_go::parse,
         symbol,
         comment_body,
+        skips,
         rules: rules::all(),
     }
 }
@@ -64,4 +65,10 @@ fn comment_body(comment: &str) -> &str {
         .strip_prefix("//")
         .or_else(|| comment.strip_prefix("/*").map(|c| c.strip_suffix("*/").unwrap_or(c)))
         .unwrap_or(comment)
+}
+
+/// The go tool ignores directories named `testdata` and files and directories whose names
+/// start with `_` or `.`; so do we.
+fn skips(path: &str) -> bool {
+    path.split('/').any(|part| part == "testdata" || part.starts_with('_') || part.starts_with('.'))
 }

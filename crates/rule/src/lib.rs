@@ -35,6 +35,8 @@ pub struct LanguagePack {
     pub symbol: fn(SyntaxNode<'_>) -> String,
     /// The text of a comment without its markers.
     pub comment_body: fn(&str) -> &str,
+    /// Paths the language's own tools leave alone, such as Go's `testdata` directories.
+    pub skips: fn(&str) -> bool,
     pub rules: Vec<Box<dyn Rule>>,
 }
 
@@ -50,7 +52,7 @@ impl std::fmt::Debug for LanguagePack {
 impl LanguagePack {
     #[must_use]
     pub fn handles(&self, path: &str) -> bool {
-        path.rsplit_once('.').is_some_and(|(_, ext)| self.extensions.contains(&ext))
+        path.rsplit_once('.').is_some_and(|(_, ext)| self.extensions.contains(&ext)) && !(self.skips)(path)
     }
 }
 
