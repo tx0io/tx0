@@ -1,0 +1,30 @@
+//! The rule catalog, the `tx0.toml` configuration, and how they combine for a file.
+//!
+//! A [`Catalog`] describes the rules that are installed: their tier, default severity, tags
+//! and parameters. A [`Config`] is what a project writes in `tx0.toml`. [`resolve`] combines
+//! both for one file and says, for every rule, whether it runs, how severe its findings are,
+//! with which parameters, and which lines of the configuration decided that.
+//!
+//! ```toml
+//! tier = "recommended"
+//! presets = ["owasp"]
+//! exclude = ["vendor/**"]
+//!
+//! [rules]
+//! "tx0/go:*" = "warning"
+//! "tx0/go:function-length" = { level = "warning", max = 80 }
+//!
+//! [[overrides]]
+//! paths = ["**/*_test.go"]
+//! rules = { "tx0/go:unchecked-error" = "off" }
+//! ```
+
+mod catalog;
+mod config;
+mod resolve;
+mod suggest;
+
+pub use catalog::{Catalog, Param, ParamValue, Preset, RuleInfo, Tier};
+pub use config::{Config, ConfigError, Level, Override, RuleSetting, Setting};
+pub use resolve::{Effective, Reason, resolve, resolve_rule};
+pub use suggest::closest;

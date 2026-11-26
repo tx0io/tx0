@@ -11,6 +11,8 @@ publish = false
 
 [workspace.dependencies]
 blake3 = "1.8"
+tx0-config = { path = "crates/config" }
+tx0-diagnostics = { path = "crates/diagnostics" }
 tx0-fingerprint = { path = "crates/fingerprint" }
 tx0-format = { path = "crates/format" }
 tx0-index = { path = "crates/index" }

@@ -81,6 +81,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "tx0-config"
+version = "0.0.0"
+dependencies = [
+ "tx0-index",
+ "tx0-testkit",
+ "tx0-toml",
+]
+
+[[package]]
 name = "tx0-diagnostics"
 version = "0.0.0"
 dependencies = [

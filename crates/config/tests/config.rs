@@ -1,0 +1,167 @@
+use tx0_config::{
+    Catalog, Config, Level, Param, ParamValue, Preset, Reason, RuleInfo, Tier, closest, resolve, resolve_rule,
+};
+use tx0_testkit::{Rng, for_each_seed};
+
+fn rule(id: &str, tier: Tier, tags: &[&str]) -> RuleInfo {
+    RuleInfo {
+        id: id.into(),
+        tier,
+        level: Level::Warning,
+        tags: tags.iter().map(|t| (*t).to_owned()).collect(),
+        params: Vec::new(),
+        summary: String::new(),
+    }
+}
+
+fn catalog() -> Catalog {
+    let mut catalog = Catalog::new();
+    catalog.add_rule(rule("tx0/go:unchecked-error", Tier::Default, &["bug"]));
+    catalog.add_rule(rule("tx0/go:sql-injection", Tier::Default, &["security", "cwe-89", "owasp-a03"]));
+    catalog.add_rule(rule("tx0/go:shadow", Tier::Strict, &[]));
+    catalog.add_rule(rule("tx0/go:weak-hash", Tier::All, &["security", "owasp-a02"]));
+    let mut length = rule("tx0/go:function-length", Tier::Recommended, &[]);
+    length.params.push(Param {
+        name: "max".into(),
+        default: ParamValue::Integer(60),
+        description: String::new(),
+    });
+    catalog.add_rule(length);
+    catalog.add_preset(Preset {
+        name: "owasp".into(),
+        tag_prefixes: vec!["owasp-".into()],
+        description: String::new(),
+    });
+    catalog
+}
+
+fn enabled(config: &Config, path: &str) -> Vec<(String, Level)> {
+    resolve(&catalog(), config, path).into_iter().map(|e| (e.rule, e.level)).collect()
+}
+
+const EXAMPLE: &str = r#"
+tier = "recommended"
+presets = ["owasp"]
+exclude = ["vendor/**", "testdata"]
+
+[rules]
+"tx0/go:*" = "note"
+"tx0/go:unchecked-error" = "error"
+"tx0/go:function-length" = { level = "warning", max = 80 }
+
+[[overrides]]
+paths = ["**/*_test.go"]
+rules = { "tx0/go:unchecked-error" = "off" }
+"#;
+
+#[test]
+fn tiers_presets_rules_and_overrides_combine() {
+    let config = Config::parse(EXAMPLE).unwrap();
+    assert!(config.check(&catalog()).is_empty());
+    assert_eq!(
+        enabled(&config, "server/conn.go"),
+        [
+            ("tx0/go:function-length".to_owned(), Level::Warning),
+            ("tx0/go:sql-injection".to_owned(), Level::Note),
+            ("tx0/go:unchecked-error".to_owned(), Level::Error),
+            ("tx0/go:weak-hash".to_owned(), Level::Note),
+        ]
+    );
+    let test_file: Vec<String> =
+        enabled(&config, "server/conn_test.go").into_iter().map(|(r, _)| r).collect();
+    assert!(!test_file.contains(&"tx0/go:unchecked-error".to_owned()));
+    assert!(enabled(&config, "vendor/lib/x.go").is_empty());
+    assert!(enabled(&config, "pkg/testdata/x.go").is_empty());
+
+    let length = resolve(&catalog(), &config, "a.go")
+        .into_iter()
+        .find(|e| e.rule == "tx0/go:function-length")
+        .unwrap();
+    assert_eq!(length.params["max"], ParamValue::Integer(80));
+}
+
+#[test]
+fn explanations_name_every_step() {
+    let config = Config::parse(EXAMPLE).unwrap();
+    let explained = resolve_rule(&catalog(), &config, "a_test.go", "tx0/go:unchecked-error").unwrap();
+    assert_eq!(explained.level, Level::Off);
+    let kinds: Vec<&str> = explained
+        .because
+        .iter()
+        .map(|r| match r {
+            Reason::Tier { .. } => "tier",
+            Reason::Preset { .. } => "preset",
+            Reason::Rule { .. } => "rule",
+            Reason::Override { .. } => "override",
+            Reason::Excluded { .. } => "excluded",
+        })
+        .collect();
+    assert_eq!(kinds, ["tier", "rule", "rule", "override"]);
+    let Reason::Override { at, .. } = explained.because[3] else { panic!() };
+    assert_eq!(at.line, 13);
+
+    let excluded = resolve_rule(&catalog(), &config, "vendor/a.go", "tx0/go:shadow").unwrap();
+    assert!(matches!(excluded.because.as_slice(), [Reason::Excluded { .. }]));
+}
+
+#[test]
+fn typos_are_located_and_corrected() {
+    let text = "teir = \"strict\"\n[rules]\n\"tx0/go:unchecked-eror\" = \"eror\"\n";
+    let errors = Config::parse(text).unwrap_err();
+    let shown: Vec<String> = errors.iter().map(ToString::to_string).collect();
+    assert!(shown[0].starts_with("unknown key `teir` at line 1"), "{shown:?}");
+    assert!(shown[0].ends_with("did you mean `tier`?"), "{shown:?}");
+    assert!(
+        shown[1].contains("unknown level `eror`") && shown[1].ends_with("did you mean `error`?"),
+        "{shown:?}"
+    );
+
+    let config = Config::parse(
+        "[rules]\n\"tx0/go:unchecked-eror\" = \"off\"\n\"tx0/go:function-length\" = { mx = 3 }\n",
+    );
+    let config = config.unwrap();
+    let problems: Vec<String> = config.check(&catalog()).iter().map(ToString::to_string).collect();
+    assert!(
+        problems[0].contains("matches no installed rule")
+            && problems[0].ends_with("`tx0/go:unchecked-error`?")
+    );
+    assert!(problems[1].contains("no parameter `mx`") && problems[1].ends_with("did you mean `max`?"));
+}
+
+#[test]
+fn wrong_types_are_reported() {
+    let config = Config::parse("[rules]\n\"tx0/go:function-length\" = { max = \"long\" }\n").unwrap();
+    let problems = config.check(&catalog());
+    assert_eq!(problems[0].message, "parameter `max` of `tx0/go:function-length` is a integer, not a string");
+    assert!(Config::parse("tier = 3").is_err());
+    assert!(Config::parse("[rules]\n\"go:x\" = \"off\"\n").is_err());
+    assert!(Config::parse("[[overrides]]\nrules = {}\n").is_err(), "paths are required");
+}
+
+#[test]
+fn closest_suggests_only_plausible_words() {
+    assert_eq!(closest("recomended", ["default", "recommended", "strict"]), Some("recommended"));
+    assert_eq!(closest("tier", ["tier", "presets"]), Some("tier"));
+    assert_eq!(closest("xyz", ["tier", "presets"]), None);
+    assert_eq!(closest("tiere", ["tier"]), Some("tier"));
+}
+
+/// Without explicit settings, a higher tier enables everything a lower tier does.
+#[test]
+fn tiers_only_add_rules() {
+    for_each_seed(200, |seed| {
+        let mut rng = Rng::new(seed);
+        let mut catalog = Catalog::new();
+        for i in 0..rng.below(12) {
+            catalog.add_rule(rule(&format!("tx0/go:r{i}"), *rng.pick(&Tier::ALL), &[]));
+        }
+        let mut previous: Vec<String> = Vec::new();
+        for tier in Tier::ALL {
+            let config = Config { tier, ..Config::default() };
+            let now: Vec<String> = resolve(&catalog, &config, "a.go").into_iter().map(|e| e.rule).collect();
+            assert!(previous.iter().all(|r| now.contains(r)));
+            previous = now;
+        }
+        assert_eq!(previous.len(), catalog.rules().count(), "`all` enables every rule");
+    });
+}
