@@ -10,6 +10,7 @@ mod identical_operands;
 mod printf;
 mod self_assignment;
 mod unreachable_code;
+mod waitgroup_add_in_goroutine;
 
 /// Every rule of the pack.
 #[must_use]
@@ -19,6 +20,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(identical_operands::IdenticalOperands::new()),
         Box::new(unreachable_code::UnreachableCode::new()),
         Box::new(printf::Printf::new()),
+        Box::new(waitgroup_add_in_goroutine::WaitGroupAddInGoroutine::new()),
     ]
 }
 
