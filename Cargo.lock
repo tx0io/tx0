@@ -80,6 +80,8 @@ dependencies = [
  "tx0-fingerprint",
  "tx0-go-rules",
  "tx0-index",
+ "tx0-json",
+ "tx0-rpc",
  "tx0-store",
  "tx0-sys",
  "tx0-testkit",

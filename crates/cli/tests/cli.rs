@@ -166,3 +166,43 @@ fn check_rejects_a_broken_configuration() {
         other => panic!("{other:?}"),
     }
 }
+
+#[test]
+fn mcp_serves_tools_to_agents() {
+    let fx = Fixture::new();
+    fx.write("a/src/main.go", "package main\n\nfunc main() {\n\tx := 1\n\tx = x\n\t_ = x\n}\n");
+    let requests = [
+        r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}"#,
+        r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#,
+        r#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#,
+        r#"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"check","arguments":{"path":"src"}}}"#,
+        r#"{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"explain","arguments":{"rule":"tx0/go:self-assignment","path":"src/main.go"}}}"#,
+        r#"{"jsonrpc":"2.0","id":5,"method":"nope"}"#,
+        "not json",
+    ];
+    let input = requests.join("\n") + "\n";
+    let context =
+        Context { cache: fx.path("cache"), timings: false, today: Date { year: 2026, month: 6, day: 1 } };
+    let mut out = Vec::new();
+    tx0::mcp::serve(&fx.path("a"), &context, input.as_bytes(), &mut out).unwrap();
+    let replies: Vec<tx0_json::Value> =
+        String::from_utf8(out).unwrap().lines().map(|l| tx0_json::parse(l).unwrap()).collect();
+    assert_eq!(replies.len(), 6, "one reply per request, none for the notification");
+    assert_eq!(
+        replies[0].get("result").unwrap().get("protocolVersion").unwrap().as_str(),
+        Some("2025-06-18")
+    );
+    let tools = replies[1].get("result").unwrap().get("tools").unwrap().as_array().unwrap();
+    assert_eq!(tools.len(), 3);
+    let text = |answer: &tx0_json::Value| {
+        let items = answer.get("result").unwrap().get("content").unwrap().as_array().unwrap();
+        items[0].get("text").unwrap().as_str().unwrap().to_owned()
+    };
+    let check = text(&replies[2]);
+    assert!(check.contains("\"rule\":\"tx0/go:self-assignment\""), "{check}");
+    assert!(check.ends_with("1 findings; 1 files checked, 0 from the cache\n"), "{check}");
+    let explain = text(&replies[3]);
+    assert!(explain.starts_with("tx0/go:self-assignment on src/main.go: warning\n"), "{explain}");
+    assert_eq!(replies[4].get("error").unwrap().get("code").unwrap().as_i64(), Some(-32_601));
+    assert_eq!(replies[5].get("error").unwrap().get("code").unwrap().as_i64(), Some(-32_700));
+}
