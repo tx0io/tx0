@@ -1,4 +1,4 @@
-MODULE 0..276
+MODULE 0..215
   ERROR 0..10
     DECORATOR 0..10
       AT 0..1 "@"
@@ -108,72 +108,56 @@ MODULE 0..276
       IDENT 143..144 "b"
     COMMA 144..145 ","
   NEWLINE 145..145 ""
-  IMPORT_FROM_STMT 146..175
-    FROM_KW 146..150 "from"
-    DOTTED_NAME 151..161
-      IDENT 151..161 "__future__"
-    IMPORT_KW 162..168 "import"
-    IMPORT_ALIAS 169..175
-      IDENT 169..175 "braces"
-  NEWLINE 175..175 ""
-  IMPORT_FROM_STMT 176..206
-    FROM_KW 176..180 "from"
-    DOTTED_NAME 181..191
-      IDENT 181..191 "__future__"
-    IMPORT_KW 192..198 "import"
-    IMPORT_ALIAS 199..206
-      IDENT 199..206 "unknown"
-  NEWLINE 206..206 ""
-  ASSIGN_STMT 207..217
-    NAME 207..208
-      IDENT 207..208 "x"
-    EQ 209..210 "="
-    CONDITIONAL_EXPR 211..217
-      LITERAL 211..212
-        INT 211..212 "1"
-      IF_KW 213..215 "if"
-      NAME 216..217
-        IDENT 216..217 "y"
-  NEWLINE 217..217 ""
-  EXPR_STMT 218..228
-    COMPARE_EXPR 218..228
-      NAME 218..219
-        IDENT 218..219 "a"
-      EQ_EQ 220..222 "=="
-      UNARY_EXPR 223..228
-        NOT_KW 223..226 "not"
-        NAME 227..228
-          IDENT 227..228 "b"
-  NEWLINE 228..228 ""
-  EXPR_STMT 229..234
-    AWAIT_EXPR 229..234
-      AWAIT_KW 229..234 "await"
-  ERROR 235..242
-    AWAIT_KW 235..240 "await"
-    IDENT 241..242 "x"
-  NEWLINE 242..242 ""
-  RAISE_STMT 243..248
-    RAISE_KW 243..248 "raise"
-  ERROR 249..255
-    FROM_KW 249..253 "from"
-    IDENT 254..255 "y"
-  NEWLINE 255..255 ""
-  FUNCTION_DEF 256..275
-    DEF_KW 256..259 "def"
-    IDENT 260..261 "f"
-    PARAMETERS 261..263
-      L_PAREN 261..262 "("
-      R_PAREN 262..263 ")"
-    ARROW 264..266 "->"
-    ERROR 267..269
-      STAR 267..268 "*"
-      IDENT 268..269 "a"
-    COLON 269..270 ":"
-    BLOCK 271..275
-      PASS_STMT 271..275
-        PASS_KW 271..275 "pass"
-      NEWLINE 275..275 ""
-  EOF 276..276 ""
+  ASSIGN_STMT 146..156
+    NAME 146..147
+      IDENT 146..147 "x"
+    EQ 148..149 "="
+    CONDITIONAL_EXPR 150..156
+      LITERAL 150..151
+        INT 150..151 "1"
+      IF_KW 152..154 "if"
+      NAME 155..156
+        IDENT 155..156 "y"
+  NEWLINE 156..156 ""
+  EXPR_STMT 157..167
+    COMPARE_EXPR 157..167
+      NAME 157..158
+        IDENT 157..158 "a"
+      EQ_EQ 159..161 "=="
+      UNARY_EXPR 162..167
+        NOT_KW 162..165 "not"
+        NAME 166..167
+          IDENT 166..167 "b"
+  NEWLINE 167..167 ""
+  EXPR_STMT 168..173
+    AWAIT_EXPR 168..173
+      AWAIT_KW 168..173 "await"
+  ERROR 174..181
+    AWAIT_KW 174..179 "await"
+    IDENT 180..181 "x"
+  NEWLINE 181..181 ""
+  RAISE_STMT 182..187
+    RAISE_KW 182..187 "raise"
+  ERROR 188..194
+    FROM_KW 188..192 "from"
+    IDENT 193..194 "y"
+  NEWLINE 194..194 ""
+  FUNCTION_DEF 195..214
+    DEF_KW 195..198 "def"
+    IDENT 199..200 "f"
+    PARAMETERS 200..202
+      L_PAREN 200..201 "("
+      R_PAREN 201..202 ")"
+    ARROW 203..205 "->"
+    ERROR 206..208
+      STAR 206..207 "*"
+      IDENT 207..208 "a"
+    COLON 208..209 ":"
+    BLOCK 210..214
+      PASS_STMT 210..214
+        PASS_KW 210..214 "pass"
+      NEWLINE 214..214 ""
+  EOF 215..215 ""
 error 11..12: expected a function or class definition after the decorators
 error 17..22: expected `def`, `for` or `with` after `async`
 error 35..37: a compound statement cannot follow `:` on the same line
@@ -185,10 +169,8 @@ error 95..97: expected newline
 error 106..108: expected newline
 error 126..127: cannot use attribute as import target
 error 145..145: trailing comma not allowed without surrounding parentheses
-error 169..175: not a chance
-error 199..206: future feature unknown is not defined
-error 217..217: expected 'else' after 'if' expression
-error 223..226: `not` needs parentheses here
-error 235..240: expected expression
-error 249..253: expected newline
-error 267..268: expected expression
+error 156..156: expected 'else' after 'if' expression
+error 162..165: `not` needs parentheses here
+error 174..179: expected expression
+error 188..192: expected newline
+error 206..207: expected expression

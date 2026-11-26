@@ -7,7 +7,20 @@ use super::{LINE_END, at_word, enter, error_bump, patterns, signatures, skip_bal
 use crate::kind::*;
 
 pub(crate) fn module(p: &mut Parser<'_>) {
+    let mut start = Start::Docstring;
+    while start != Start::Done && (p.at(STRING) || p.at(FROM_KW)) {
+        simple_line(p, &mut start);
+    }
     statements(p, SyntaxKind::EOF);
+}
+
+/// Where a module is in its start, the docstring and the imports from `__future__` before
+/// any other statement. `CPython` checks the names of these imports, and of no others.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Start {
+    Docstring,
+    Futures,
+    Done,
 }
 
 /// Statements up to `end`: a `DEDENT` closing a block, or the end of the file.
@@ -103,8 +116,16 @@ fn stray_clause(p: &mut Parser<'_>, m: Marker) {
 
 /// One or more simple statements separated by `;`, up to the end of the line.
 fn simple_stmts(p: &mut Parser<'_>) {
+    simple_line(p, &mut Start::Done);
+}
+
+/// Simple statements up to the end of the line, keeping track of the start of the module.
+fn simple_line(p: &mut Parser<'_>, start: &mut Start) {
     loop {
-        if !simple_stmt(p) {
+        if *start == Start::Docstring && !at_docstring(p) {
+            *start = Start::Futures;
+        }
+        if !simple_stmt(p, start) {
             error_bump(p, "expected statement", LINE_END);
         }
         if !p.eat(SEMICOLON) || p.at_set(LINE_END) {
@@ -112,6 +133,15 @@ fn simple_stmts(p: &mut Parser<'_>) {
         }
     }
     end_of_line(p);
+}
+
+/// Whether a statement of plain string literals starts here.
+fn at_docstring(p: &Parser<'_>) -> bool {
+    let mut n = 0;
+    while p.nth_at(n, STRING) {
+        n += 1;
+    }
+    n > 0 && matches!(p.nth(n), NEWLINE | SEMICOLON | SyntaxKind::EOF)
 }
 
 /// Expects the `NEWLINE` that ends a logical line. Anything before it goes into an
@@ -127,9 +157,15 @@ fn end_of_line(p: &mut Parser<'_>) {
     p.eat(NEWLINE);
 }
 
-/// Parses a simple statement, or returns false if none starts here.
-fn simple_stmt(p: &mut Parser<'_>) -> bool {
+/// Parses a simple statement, or returns false if none starts here. `start` tells and
+/// tracks where the module is in its start.
+fn simple_stmt(p: &mut Parser<'_>, start: &mut Start) -> bool {
     let m = p.start();
+    *start = match *start {
+        Start::Docstring => Start::Futures,
+        Start::Futures if p.at(FROM_KW) => Start::Futures,
+        _ => Start::Done,
+    };
     let kind = match p.current() {
         PASS_KW | BREAK_KW | CONTINUE_KW => {
             let kind = match p.current() {
@@ -188,7 +224,9 @@ fn simple_stmt(p: &mut Parser<'_>) -> bool {
             IMPORT_STMT
         }
         FROM_KW => {
-            from_import(p);
+            if !from_import(p, *start == Start::Futures) {
+                *start = Start::Done;
+            }
             IMPORT_FROM_STMT
         }
         IDENT if at_word(p, b"type") && p.nth_at(1, IDENT) => {
@@ -261,8 +299,9 @@ fn import(p: &mut Parser<'_>) {
     }
 }
 
-/// `'from' {'.'} [DOTTED_NAME] 'import' ...`
-fn from_import(p: &mut Parser<'_>) {
+/// `'from' {'.'} [DOTTED_NAME] 'import' ...`, which checks the imported names if it is an
+/// import from `__future__` and `check_future` is set. Returns whether it is one.
+fn from_import(p: &mut Parser<'_>, check_future: bool) -> bool {
     p.bump();
     let mut relative = false;
     while p.at(DOT) || p.at(ELLIPSIS) {
@@ -275,11 +314,11 @@ fn from_import(p: &mut Parser<'_>) {
     }
     p.expect(IMPORT_KW);
     if p.eat(STAR) {
-        return;
+        return future;
     }
     let parenthesized = p.eat(L_PAREN);
     loop {
-        if future && p.at(IDENT) {
+        if future && check_future && p.at(IDENT) {
             future_feature(p);
         }
         let alias = p.start();
@@ -300,6 +339,7 @@ fn from_import(p: &mut Parser<'_>) {
     if parenthesized {
         p.expect(R_PAREN);
     }
+    future
 }
 
 /// Checks the name imported from `__future__`: `CPython` rejects features it does not know.
