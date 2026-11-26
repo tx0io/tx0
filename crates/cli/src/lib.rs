@@ -110,8 +110,8 @@ fn timed<T>(context: &Context, step: &str, f: impl FnOnce() -> T) -> T {
 
 /// The state kept for one root: its index file and the probe that gives the scan clock.
 ///
-/// The probe has to be on the same file system as the files, so it lives in the repository's
-/// `.git` directory when there is one, and next to the index otherwise.
+/// The probe has to be on the same file system as the files. It lives next to the index when
+/// the cache is on that file system, and in the repository's `.git` directory otherwise.
 struct State {
     index: PathBuf,
     probe: PathBuf,
@@ -123,7 +123,8 @@ impl State {
         let dir = context.cache.join("roots").join(&key.to_hex()[..20]);
         fs::create_dir_all(&dir).map_err(|e| Error::Io(dir.clone(), e))?;
         let git = root.join(".git");
-        let probe = if git.is_dir() { git.join("tx0-clock") } else { dir.join("clock") };
+        let probe =
+            if same_device(root, &dir) || !git.is_dir() { dir.join("clock") } else { git.join("tx0-clock") };
         Ok(Self { index: dir.join("index"), probe })
     }
 
@@ -137,6 +138,20 @@ impl State {
             .and_then(|()| fs::rename(&temp, &self.index))
             .map_err(|e| Error::Io(self.index.clone(), e))
     }
+}
+
+#[cfg(unix)]
+fn same_device(a: &Path, b: &Path) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    match (fs::metadata(a), fs::metadata(b)) {
+        (Ok(a), Ok(b)) => a.dev() == b.dev(),
+        _ => false,
+    }
+}
+
+#[cfg(not(unix))]
+fn same_device(_: &Path, _: &Path) -> bool {
+    false
 }
 
 fn canonical(path: &Path) -> Result<PathBuf, Error> {

@@ -1,24 +1,32 @@
-//! Repository checks that do not fit into the compiler or clippy.
+//! Repository tasks that do not fit into the compiler or clippy.
 //!
 //! `cargo xtask policy` verifies that
 //!
 //! - every crate from outside the repository is listed in `dependencies.toml`, and every
 //!   listed crate is still used,
 //! - every workspace crate inherits the workspace lints and has a description.
+//!
+//! `cargo xtask bench <dir>...` measures `tx0 status` on real trees and checks the
+//! latency budgets.
 
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+mod bench;
+
 fn main() -> ExitCode {
     let root =
         Path::new(env!("CARGO_MANIFEST_DIR")).parent().expect("xtask lives in the workspace").to_owned();
-    if std::env::args().nth(1).as_deref() == Some("policy") {
-        report(&policy(&root))
-    } else {
-        eprintln!("usage: cargo xtask policy");
-        ExitCode::FAILURE
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    match args.split_first() {
+        Some((command, [])) if command == "policy" => report(&policy(&root)),
+        Some((command, dirs)) if command == "bench" && !dirs.is_empty() => report(&bench::run(&root, dirs)),
+        _ => {
+            eprintln!("usage: cargo xtask policy | cargo xtask bench <dir>...");
+            ExitCode::FAILURE
+        }
     }
 }
 
