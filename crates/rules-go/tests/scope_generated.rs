@@ -321,3 +321,27 @@ fn names_resolve_as_the_model_says() {
         }
     });
 }
+
+/// Damaged programs, with a piece cut out or repeated, still resolve, and every name that
+/// resolves to a declaration resolves to one of the same name.
+#[test]
+fn damaged_programs_resolve() {
+    check("damaged_programs_resolve", 1_000, |g| {
+        let mut text = Program::random(g).text.into_bytes();
+        let start = g.index(text.len());
+        let end = start + g.index(text.len() - start + 1);
+        if g.bool() {
+            text.drain(start..end);
+        } else {
+            let piece = text[start..end].to_vec();
+            text.splice(start..start, piece);
+        }
+        let tree = tx0_go::parse(&text);
+        let scopes = Scopes::new(&tree);
+        for name in tree.root().descendants().filter(|n| n.kind() == NAME) {
+            if let Target::Decl(decl) = scopes.resolve(name) {
+                assert_eq!(decl.name.text(), name.text(), "{}", String::from_utf8_lossy(&text));
+            }
+        }
+    });
+}
