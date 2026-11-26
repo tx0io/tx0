@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 pub mod testing;
 
 use tx0_config::{Effective, Level, ParamValue, RuleInfo};
-use tx0_diagnostics::suppress::{self, Comment, Date, Problem};
+use tx0_diagnostics::suppress::{self, Comment, Date, Directive, Problem};
 use tx0_diagnostics::{Applicability, Edit, Finding, Fix, Label, LineIndex, Severity, Span, identity};
 use tx0_syntax::{Language, SyntaxNode, SyntaxTree, TriviaClass};
 
@@ -197,6 +197,19 @@ impl Report<'_, '_> {
     }
 }
 
+/// What the rules found in one file, before suppressions are applied. This is what can be
+/// cached: it depends only on the file, the pack and the rules, not on the date.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Analysis {
+    pub findings: Vec<Finding>,
+    /// The zero-based line of each finding.
+    pub lines: Vec<u32>,
+    pub directives: Vec<Directive>,
+    /// Suppression comments that could not be read, or give no reason.
+    pub problems: Vec<Problem>,
+    pub syntax_errors: usize,
+}
+
 /// What checking one file produced.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct FileReport {
@@ -211,16 +224,9 @@ pub struct FileReport {
 /// The rule id under which problems with suppression comments are reported.
 pub const SUPPRESSION_RULE: &str = "tx0/core:suppression";
 
-/// Parses a file, runs the given rules and applies the suppressions written in its
-/// comments. `today` decides which suppressions have expired.
+/// Parses a file and runs the given rules on it.
 #[must_use]
-pub fn check_file(
-    pack: &LanguagePack,
-    rules: &[(&dyn Rule, &Effective)],
-    path: &str,
-    text: &str,
-    today: Date,
-) -> FileReport {
+pub fn analyze(pack: &LanguagePack, rules: &[(&dyn Rule, &Effective)], path: &str, text: &str) -> Analysis {
     let tree = (pack.parse)(text.as_bytes());
     let mut findings = Vec::new();
     for (rule, effective) in rules {
@@ -244,8 +250,9 @@ pub fn check_file(
         rule.check(&mut cx);
         findings.append(&mut cx.findings);
     }
+    tx0_diagnostics::sort_findings(&mut findings);
 
-    let lines = LineIndex::new(text);
+    let index = LineIndex::new(text);
     let token_count = u32::try_from(tree.tokens().len()).unwrap_or(u32::MAX);
     let comments: Vec<Comment<'_>> = (0..token_count)
         .flat_map(|i| tree.token(tx0_syntax::TokenId(i)).leading_trivia())
@@ -256,21 +263,40 @@ pub fn check_file(
             Some(Comment { span: Span::new(range.start, range.end), text: (pack.comment_body)(raw) })
         })
         .collect();
-    let (directives, mut problems) = suppress::directives(&comments, text, &lines);
-    let outcome = suppress::apply(findings, &directives, text, &lines, today);
-    problems.extend(outcome.problems);
-    let mut report = FileReport {
-        findings: outcome.kept,
-        suppressed: outcome.suppressed.len(),
-        problems: problems.iter().map(|p| problem_finding(path, text, p)).collect(),
-        syntax_errors: tree.errors().len(),
-    };
-    tx0_diagnostics::sort_findings(&mut report.findings);
-    tx0_diagnostics::sort_findings(&mut report.problems);
-    report
+    let (directives, problems) = suppress::directives(&comments, text, &index);
+    let lines = findings.iter().map(|f| index.position(text, f.span.start).line).collect();
+    Analysis { findings, lines, directives, problems, syntax_errors: tree.errors().len() }
 }
 
-fn problem_finding(path: &str, text: &str, problem: &Problem) -> Finding {
+/// Applies the suppressions of an analysis. `today` decides which have expired.
+#[must_use]
+pub fn finish(analysis: Analysis, path: &str, today: Date) -> FileReport {
+    let outcome = suppress::apply_at(analysis.findings, &analysis.lines, &analysis.directives, today);
+    let mut problems = analysis.problems;
+    problems.extend(outcome.problems);
+    let mut problems: Vec<Finding> = problems.iter().map(|p| problem_finding(path, p)).collect();
+    tx0_diagnostics::sort_findings(&mut problems);
+    FileReport {
+        findings: outcome.kept,
+        suppressed: outcome.suppressed.len(),
+        problems,
+        syntax_errors: analysis.syntax_errors,
+    }
+}
+
+/// [`analyze`] and [`finish`] in one step.
+#[must_use]
+pub fn check_file(
+    pack: &LanguagePack,
+    rules: &[(&dyn Rule, &Effective)],
+    path: &str,
+    text: &str,
+    today: Date,
+) -> FileReport {
+    finish(analyze(pack, rules, path, text), path, today)
+}
+
+fn problem_finding(path: &str, problem: &Problem) -> Finding {
     let (span, message) = match problem {
         Problem::Malformed { span, message } => {
             (*span, format!("this suppression cannot be read: {message}"))
@@ -279,17 +305,16 @@ fn problem_finding(path: &str, text: &str, problem: &Problem) -> Finding {
         Problem::Expired { span, until } => (*span, format!("this suppression expired on {until}")),
         Problem::Unused { span } => (*span, "this suppression matches no finding".to_owned()),
     };
-    let snippet = text.get(span.start as usize..span.end as usize).unwrap_or("");
     Finding {
         rule: SUPPRESSION_RULE.to_owned(),
         severity: Severity::Warning,
         path: path.to_owned(),
+        identity: identity(SUPPRESSION_RULE, "", &message, span.start),
         span,
         message,
         labels: Vec::new(),
         notes: Vec::new(),
         fix: None,
-        identity: identity(SUPPRESSION_RULE, "", snippet, 0),
     }
 }
 

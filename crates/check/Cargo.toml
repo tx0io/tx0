@@ -1,0 +1,24 @@
+[package]
+name = "tx0-check"
+description = "Checking a tree: which files, which rules, what is cached, and the report."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+tx0-config.workspace = true
+tx0-diagnostics.workspace = true
+tx0-fingerprint.workspace = true
+tx0-index.workspace = true
+tx0-json.workspace = true
+tx0-rule.workspace = true
+tx0-store.workspace = true
+
+[dev-dependencies]
+tx0-go-rules.workspace = true
+tx0-testkit.workspace = true
+
+[lints]
+workspace = true

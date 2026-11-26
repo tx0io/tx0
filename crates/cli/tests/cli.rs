@@ -2,6 +2,7 @@ use std::fs;
 use std::path::Path;
 
 use tx0::{Context, Error, run};
+use tx0_diagnostics::suppress::Date;
 use tx0_testkit::TempDir;
 
 struct Fixture {
@@ -25,7 +26,11 @@ impl Fixture {
     }
 
     fn run(&self, args: &[&str]) -> Result<String, Error> {
-        let context = Context { cache: self.path("cache"), timings: false };
+        let context = Context {
+            cache: self.path("cache"),
+            timings: false,
+            today: Date { year: 2026, month: 6, day: 1 },
+        };
         let args: Vec<String> = args.iter().map(|a| (*a).to_owned()).collect();
         let mut out = Vec::new();
         run(&args, &context, &mut out)?;
@@ -101,7 +106,8 @@ fn watch_reports_changes_as_they_happen() {
     let fx = Fixture::new();
     fx.write("a/src/main.go", "package main");
     let root = fx.path("a");
-    let context = Context { cache: fx.path("cache"), timings: false };
+    let context =
+        Context { cache: fx.path("cache"), timings: false, today: Date { year: 2026, month: 6, day: 1 } };
     let handle = std::thread::spawn(move || {
         let mut out = Vec::new();
         tx0::watch(&root, &context, &mut out, Some(1)).unwrap();
@@ -121,4 +127,42 @@ fn watch_reports_changes_as_they_happen() {
     assert!(out.starts_with("watching ") && out.contains(" files in 2 directories\n"), "{out}");
     assert!(out.contains("A src/util.go\n") || out.contains("M src/util.go\n"), "{out}");
     assert!(out.contains("index updated in"), "{out}");
+}
+
+#[test]
+fn check_reports_findings_and_uses_the_cache() {
+    let fx = Fixture::new();
+    fx.write("a/src/main.go", "package main\n\nfunc main() {\n\tx := 1\n\tx = x\n\t_ = x\n}\n");
+    let first = fx.run(&["check", &fx.arg("a")]);
+    assert!(matches!(first, Err(Error::Findings(1))), "{first:?}");
+
+    let context =
+        Context { cache: fx.path("cache"), timings: false, today: Date { year: 2026, month: 6, day: 1 } };
+    let mut out = Vec::new();
+    let _ = run(&["check".into(), fx.arg("a")], &context, &mut out);
+    let out = String::from_utf8(out).unwrap();
+    assert!(
+        out.starts_with("warning[tx0/go:self-assignment]: `x` is assigned to itself\n --> src/main.go:5:2\n"),
+        "{out}"
+    );
+    assert!(out.contains("1 findings in 1 files; 1 files checked, 1 from the cache"), "{out}");
+
+    let mut sarif = Vec::new();
+    let _ = run(&["check".into(), fx.arg("a"), "--format".into(), "sarif".into()], &context, &mut sarif);
+    assert!(String::from_utf8(sarif).unwrap().contains("\"ruleId\":\"tx0/go:self-assignment\""));
+
+    fx.write("a/src/main.go", "package main\n\nfunc main() {}\n");
+    assert!(fx.run(&["check", &fx.arg("a")]).is_ok());
+}
+
+#[test]
+fn check_rejects_a_broken_configuration() {
+    let fx = Fixture::new();
+    fx.write("a/tx0.toml", "teir = \"strict\"\n");
+    match fx.run(&["check", &fx.arg("a")]) {
+        Err(Error::Config(_, problems)) => {
+            assert!(problems[0].contains("did you mean `tier`?"), "{problems:?}");
+        }
+        other => panic!("{other:?}"),
+    }
 }

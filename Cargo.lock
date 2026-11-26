@@ -74,9 +74,29 @@ checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 name = "tx0"
 version = "0.0.0"
 dependencies = [
+ "tx0-check",
+ "tx0-config",
+ "tx0-diagnostics",
  "tx0-fingerprint",
+ "tx0-go-rules",
  "tx0-index",
+ "tx0-store",
  "tx0-sys",
+ "tx0-testkit",
+]
+
+[[package]]
+name = "tx0-check"
+version = "0.0.0"
+dependencies = [
+ "tx0-config",
+ "tx0-diagnostics",
+ "tx0-fingerprint",
+ "tx0-go-rules",
+ "tx0-index",
+ "tx0-json",
+ "tx0-rule",
+ "tx0-store",
  "tx0-testkit",
 ]
 

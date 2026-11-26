@@ -209,11 +209,23 @@ pub fn apply(
     lines: &LineIndex,
     today: Date,
 ) -> Outcome {
+    let at: Vec<u32> = findings.iter().map(|f| lines.position(text, f.span.start).line).collect();
+    apply_at(findings, &at, directives, today)
+}
+
+/// Like [`apply`], with the zero-based line of each finding given instead of the text, so
+/// stored findings can be filtered again without reading their file.
+///
+/// # Panics
+///
+/// If `lines` does not have one entry per finding.
+#[must_use]
+pub fn apply_at(findings: Vec<Finding>, lines: &[u32], directives: &[Directive], today: Date) -> Outcome {
+    assert_eq!(findings.len(), lines.len(), "one line per finding");
     let mut outcome = Outcome::default();
     let active: Vec<bool> = directives.iter().map(|d| d.until.is_none_or(|until| today <= until)).collect();
     let mut used = vec![false; directives.len()];
-    for finding in findings {
-        let line = lines.position(text, finding.span.start).line;
+    for (finding, &line) in findings.into_iter().zip(lines) {
         let hit = directives.iter().enumerate().position(|(i, d)| {
             active[i]
                 && (d.reach == Reach::File || d.reach == Reach::Line(line))

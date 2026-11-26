@@ -12,6 +12,11 @@ name = "tx0"
 path = "src/main.rs"
 
 [dependencies]
+tx0-check.workspace = true
+tx0-config.workspace = true
+tx0-diagnostics.workspace = true
+tx0-go-rules.workspace = true
+tx0-store.workspace = true
 tx0-fingerprint.workspace = true
 tx0-index.workspace = true
 tx0-sys.workspace = true

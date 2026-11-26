@@ -9,6 +9,9 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
+mod check;
+
+use tx0_diagnostics::suppress::Date;
 use tx0_fingerprint::Fingerprint;
 use tx0_index::{Changes, Index, Options, Scope, Tree};
 use tx0_sys::watch::{Event, Watcher};
@@ -17,6 +20,8 @@ pub const USAGE: &str = "\
 usage: tx0 <command> [options]
 
 commands:
+  check [PATH] [--format human|json|sarif]
+                         check the files of PATH and report what the rules find
   status [PATH]          refresh the index of PATH and show what changed since the last run
   tree [PATH] [--depth N]
                          show the fingerprints of PATH and its directories
@@ -33,12 +38,18 @@ options:
 pub struct Context {
     pub cache: PathBuf,
     pub timings: bool,
+    /// The date suppressions are measured against.
+    pub today: Date,
 }
 
 #[derive(Debug)]
 pub enum Error {
     Usage(String),
     Io(PathBuf, io::Error),
+    /// `tx0.toml` cannot be used; each line is one problem.
+    Config(PathBuf, Vec<String>),
+    /// A check found this many findings. Not a failure of the command, but of the code.
+    Findings(usize),
 }
 
 impl fmt::Display for Error {
@@ -46,6 +57,13 @@ impl fmt::Display for Error {
         match self {
             Self::Usage(message) => write!(f, "{message}\n\n{USAGE}"),
             Self::Io(path, error) => write!(f, "{}: {error}", path.display()),
+            Self::Config(path, problems) => {
+                for problem in problems {
+                    writeln!(f, "{}: {problem}", path.display())?;
+                }
+                Ok(())
+            }
+            Self::Findings(count) => write!(f, "{count} findings"),
         }
     }
 }
@@ -65,6 +83,11 @@ pub fn run(args: &[String], context: &Context, out: &mut dyn Write) -> Result<()
     match args.as_slice() {
         [] | ["help" | "--help" | "-h"] => write(out.write_all(USAGE.as_bytes())),
         ["--version"] => write(writeln!(out, "tx0 {}", env!("CARGO_PKG_VERSION"))),
+        ["check", rest @ ..] => {
+            let mut rest = rest.to_vec();
+            let format = take_text(&mut rest, "--format")?.unwrap_or("human");
+            check::run(&canonical(&one_path(&rest)?)?, format, &context, out)
+        }
         ["status", rest @ ..] => status(&one_path(rest)?, &context, out),
         ["tree", rest @ ..] => {
             let mut rest = rest.to_vec();
@@ -81,6 +104,15 @@ fn take_flag(args: &mut Vec<&str>, flag: &str) -> bool {
     let before = args.len();
     args.retain(|a| *a != flag);
     args.len() != before
+}
+
+fn take_text<'a>(args: &mut Vec<&'a str>, name: &str) -> Result<Option<&'a str>, Error> {
+    let Some(position) = args.iter().position(|a| *a == name) else {
+        return Ok(None);
+    };
+    let value = *args.get(position + 1).ok_or_else(|| Error::Usage(format!("{name} needs a value")))?;
+    args.drain(position..=position + 1);
+    Ok(Some(value))
 }
 
 fn take_value(args: &mut Vec<&str>, name: &str) -> Result<Option<usize>, Error> {
@@ -102,7 +134,7 @@ fn one_path(args: &[&str]) -> Result<PathBuf, Error> {
 }
 
 /// Times a step and reports it on standard error if asked to.
-fn timed<T>(context: &Context, step: &str, f: impl FnOnce() -> T) -> T {
+pub(crate) fn timed<T>(context: &Context, step: &str, f: impl FnOnce() -> T) -> T {
     let start = Instant::now();
     let value = f();
     if context.timings {
@@ -115,13 +147,13 @@ fn timed<T>(context: &Context, step: &str, f: impl FnOnce() -> T) -> T {
 ///
 /// The probe has to be on the same file system as the files. It lives next to the index when
 /// the cache is on that file system, and in the repository's `.git` directory otherwise.
-struct State {
-    index: PathBuf,
-    probe: PathBuf,
+pub(crate) struct State {
+    pub(crate) index: PathBuf,
+    pub(crate) probe: PathBuf,
 }
 
 impl State {
-    fn for_root(root: &Path, context: &Context) -> Result<Self, Error> {
+    pub(crate) fn for_root(root: &Path, context: &Context) -> Result<Self, Error> {
         let key = Fingerprint::of("tx0 cli root v1", &root.to_string_lossy().into_owned());
         let dir = context.cache.join("roots").join(&key.to_hex()[..20]);
         fs::create_dir_all(&dir).map_err(|e| Error::Io(dir.clone(), e))?;
@@ -161,7 +193,7 @@ fn canonical(path: &Path) -> Result<PathBuf, Error> {
     fs::canonicalize(path).map_err(|e| Error::Io(path.to_owned(), e))
 }
 
-fn refreshed(root: &Path, context: &Context) -> Result<(Index, Changes), Error> {
+pub(crate) fn refreshed(root: &Path, context: &Context) -> Result<(Index, Changes), Error> {
     let state = State::for_root(root, context)?;
     let mut index = timed(context, "load index", || state.load());
     let changes = timed(context, "refresh", || index.refresh(root, &state.probe))
