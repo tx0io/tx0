@@ -1,0 +1,161 @@
+MODULE 0..232
+  WHILE_STMT 0..36
+    WHILE_KW 0..5 "while"
+    NAME 6..7
+      IDENT 6..7 "x"
+    COLON 7..8 ":"
+    BLOCK 8..19
+      NEWLINE 8..8 ""
+      INDENT 8..8 ""
+      AUG_ASSIGN_STMT 13..19
+        NAME 13..14
+          IDENT 13..14 "x"
+        MINUS_EQ 15..17 "-="
+        LITERAL 18..19
+          INT 18..19 "1"
+      NEWLINE 19..19 ""
+      DEDENT 19..19 ""
+    ELSE_CLAUSE 20..36
+      ELSE_KW 20..24 "else"
+      COLON 24..25 ":"
+      BLOCK 25..36
+        NEWLINE 25..25 ""
+        INDENT 25..25 ""
+        EXPR_STMT 30..36
+          CALL_EXPR 30..36
+            NAME 30..34
+              IDENT 30..34 "done"
+            ARG_LIST 34..36
+              L_PAREN 34..35 "("
+              R_PAREN 35..36 ")"
+        NEWLINE 36..36 ""
+        DEDENT 36..36 ""
+  FOR_STMT 38..85
+    FOR_KW 38..41 "for"
+    NAME 42..43
+      IDENT 42..43 "i"
+    IN_KW 44..46 "in"
+    CALL_EXPR 47..56
+      NAME 47..52
+        IDENT 47..52 "range"
+      ARG_LIST 52..56
+        L_PAREN 52..53 "("
+        LITERAL 53..55
+          INT 53..55 "10"
+        R_PAREN 55..56 ")"
+    COLON 56..57 ":"
+    BLOCK 57..70
+      NEWLINE 57..57 ""
+      INDENT 57..57 ""
+      EXPR_STMT 62..70
+        CALL_EXPR 62..70
+          NAME 62..67
+            IDENT 62..67 "print"
+          ARG_LIST 67..70
+            L_PAREN 67..68 "("
+            NAME 68..69
+              IDENT 68..69 "i"
+            R_PAREN 69..70 ")"
+      NEWLINE 70..70 ""
+      DEDENT 70..70 ""
+    ELSE_CLAUSE 71..85
+      ELSE_KW 71..75 "else"
+      COLON 75..76 ":"
+      BLOCK 76..85
+        NEWLINE 76..76 ""
+        INDENT 76..76 ""
+        PASS_STMT 81..85
+          PASS_KW 81..85 "pass"
+        NEWLINE 85..85 ""
+        DEDENT 85..85 ""
+  FOR_STMT 87..114
+    FOR_KW 87..90 "for"
+    TUPLE_EXPR 91..95
+      NAME 91..92
+        IDENT 91..92 "k"
+      COMMA 92..93 ","
+      NAME 94..95
+        IDENT 94..95 "v"
+    IN_KW 96..98 "in"
+    CALL_EXPR 99..108
+      ATTRIBUTE_EXPR 99..106
+        NAME 99..100
+          IDENT 99..100 "d"
+        DOT 100..101 "."
+        IDENT 101..106 "items"
+      ARG_LIST 106..108
+        L_PAREN 106..107 "("
+        R_PAREN 107..108 ")"
+    COLON 108..109 ":"
+    BLOCK 110..114
+      PASS_STMT 110..114
+        PASS_KW 110..114 "pass"
+      NEWLINE 114..114 ""
+  FOR_STMT 115..136
+    FOR_KW 115..118 "for"
+    TUPLE_EXPR 119..121
+      NAME 119..120
+        IDENT 119..120 "x"
+      COMMA 120..121 ","
+    IN_KW 122..124 "in"
+    NAME 125..130
+      IDENT 125..130 "pairs"
+    COLON 130..131 ":"
+    BLOCK 132..136
+      PASS_STMT 132..136
+        PASS_KW 132..136 "pass"
+      NEWLINE 136..136 ""
+  FOR_STMT 137..166
+    FOR_KW 137..140 "for"
+    TUPLE_EXPR 141..152
+      STARRED_EXPR 141..146
+        STAR 141..142 "*"
+        NAME 142..146
+          IDENT 142..146 "init"
+      COMMA 146..147 ","
+      NAME 148..152
+        IDENT 148..152 "last"
+    IN_KW 153..155 "in"
+    NAME 156..160
+      IDENT 156..160 "rows"
+    COLON 160..161 ":"
+    BLOCK 162..166
+      PASS_STMT 162..166
+        PASS_KW 162..166 "pass"
+      NEWLINE 166..166 ""
+  FUNCTION_DEF 167..231
+    ASYNC_KW 167..172 "async"
+    DEF_KW 173..176 "def"
+    IDENT 177..178 "f"
+    PARAMETERS 178..180
+      L_PAREN 178..179 "("
+      R_PAREN 179..180 ")"
+    COLON 180..181 ":"
+    BLOCK 181..231
+      NEWLINE 181..181 ""
+      INDENT 181..181 ""
+      FOR_STMT 186..231
+        ASYNC_KW 186..191 "async"
+        FOR_KW 192..195 "for"
+        NAME 196..200
+          IDENT 196..200 "item"
+        IN_KW 201..203 "in"
+        CALL_EXPR 204..211
+          NAME 204..209
+            IDENT 204..209 "aiter"
+          ARG_LIST 209..211
+            L_PAREN 209..210 "("
+            R_PAREN 210..211 ")"
+        COLON 211..212 ":"
+        BLOCK 212..231
+          NEWLINE 212..212 ""
+          INDENT 212..212 ""
+          EXPR_STMT 221..231
+            AWAIT_EXPR 221..231
+              AWAIT_KW 221..226 "await"
+              NAME 227..231
+                IDENT 227..231 "item"
+          NEWLINE 231..231 ""
+          DEDENT 231..231 ""
+      DEDENT 231..231 ""
+  EOF 232..232 ""

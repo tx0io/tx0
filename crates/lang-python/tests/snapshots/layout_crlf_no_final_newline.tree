@@ -1,0 +1,25 @@
+MODULE 0..23
+  IF_STMT 0..16
+    IF_KW 0..2 "if"
+    NAME 3..4
+      IDENT 3..4 "x"
+    COLON 4..5 ":"
+    BLOCK 5..16
+      NEWLINE 5..5 ""
+      INDENT 5..5 ""
+      ASSIGN_STMT 11..16
+        NAME 11..12
+          IDENT 11..12 "y"
+        EQ 13..14 "="
+        LITERAL 15..16
+          INT 15..16 "1"
+      NEWLINE 16..16 ""
+      DEDENT 16..16 ""
+  ASSIGN_STMT 18..23
+    NAME 18..19
+      IDENT 18..19 "z"
+    EQ 20..21 "="
+    LITERAL 22..23
+      INT 22..23 "2"
+  NEWLINE 23..23 ""
+  EOF 23..23 ""

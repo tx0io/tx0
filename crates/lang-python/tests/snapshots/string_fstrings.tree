@@ -1,0 +1,417 @@
+MODULE 0..474
+  EXPR_STMT 0..8
+    STRING_LIT 0..8
+      FSTRING 0..8
+        FSTRING_START 0..2 "f'"
+        FSTRING_MIDDLE 2..7 "plain"
+        FSTRING_END 7..8 "'"
+  NEWLINE 8..8 ""
+  EXPR_STMT 9..18
+    STRING_LIT 9..18
+      FSTRING 9..18
+        FSTRING_START 9..11 "f\""
+        REPLACEMENT_FIELD 11..17
+          L_BRACE 11..12 "{"
+          NAME 12..16
+            IDENT 12..16 "name"
+          R_BRACE 16..17 "}"
+        FSTRING_END 17..18 "\""
+  NEWLINE 18..18 ""
+  EXPR_STMT 19..59
+    STRING_LIT 19..59
+      FSTRING 19..59
+        FSTRING_START 19..21 "f\""
+        REPLACEMENT_FIELD 21..24
+          L_BRACE 21..22 "{"
+          NAME 22..23
+            IDENT 22..23 "a"
+          R_BRACE 23..24 "}"
+        FSTRING_MIDDLE 24..29 " and "
+        REPLACEMENT_FIELD 29..34
+          L_BRACE 29..30 "{"
+          NAME 30..31
+            IDENT 30..31 "b"
+          BANG 31..32 "!"
+          IDENT 32..33 "r"
+          R_BRACE 33..34 "}"
+        FSTRING_MIDDLE 34..39 " and "
+        REPLACEMENT_FIELD 39..48
+          L_BRACE 39..40 "{"
+          NAME 40..41
+            IDENT 40..41 "c"
+          BANG 41..42 "!"
+          IDENT 42..43 "s"
+          COLON 43..44 ":"
+          FORMAT_SPEC 44..47
+            FSTRING_MIDDLE 44..47 ">10"
+          R_BRACE 47..48 "}"
+        FSTRING_MIDDLE 48..53 " and "
+        REPLACEMENT_FIELD 53..58
+          L_BRACE 53..54 "{"
+          NAME 54..55
+            IDENT 54..55 "d"
+          BANG 55..56 "!"
+          IDENT 56..57 "a"
+          R_BRACE 57..58 "}"
+        FSTRING_END 58..59 "\""
+  NEWLINE 59..59 ""
+  EXPR_STMT 60..91
+    STRING_LIT 60..91
+      FSTRING 60..91
+        FSTRING_START 60..62 "f\""
+        REPLACEMENT_FIELD 62..90
+          L_BRACE 62..63 "{"
+          NAME 63..68
+            IDENT 63..68 "value"
+          COLON 68..69 ":"
+          FORMAT_SPEC 69..89
+            REPLACEMENT_FIELD 69..76
+              L_BRACE 69..70 "{"
+              NAME 70..75
+                IDENT 70..75 "width"
+              R_BRACE 75..76 "}"
+            FSTRING_MIDDLE 76..77 "."
+            REPLACEMENT_FIELD 77..88
+              L_BRACE 77..78 "{"
+              NAME 78..87
+                IDENT 78..87 "precision"
+              R_BRACE 87..88 "}"
+            FSTRING_MIDDLE 88..89 "f"
+          R_BRACE 89..90 "}"
+        FSTRING_END 90..91 "\""
+  NEWLINE 91..91 ""
+  EXPR_STMT 92..123
+    STRING_LIT 92..123
+      FSTRING 92..99
+        FSTRING_START 92..94 "f\""
+        REPLACEMENT_FIELD 94..98
+          L_BRACE 94..95 "{"
+          NAME 95..96
+            IDENT 95..96 "x"
+          EQ 96..97 "="
+          R_BRACE 97..98 "}"
+        FSTRING_END 98..99 "\""
+      FSTRING 100..109
+        FSTRING_START 100..102 "f\""
+        REPLACEMENT_FIELD 102..108
+          L_BRACE 102..103 "{"
+          NAME 103..104
+            IDENT 103..104 "x"
+          EQ 105..106 "="
+          R_BRACE 107..108 "}"
+        FSTRING_END 108..109 "\""
+      FSTRING 110..123
+        FSTRING_START 110..112 "f\""
+        REPLACEMENT_FIELD 112..122
+          L_BRACE 112..113 "{"
+          NAME 113..114
+            IDENT 113..114 "x"
+          EQ 114..115 "="
+          BANG 115..116 "!"
+          IDENT 116..117 "r"
+          COLON 117..118 ":"
+          FORMAT_SPEC 118..121
+            FSTRING_MIDDLE 118..121 "^20"
+          R_BRACE 121..122 "}"
+        FSTRING_END 122..123 "\""
+  NEWLINE 123..123 ""
+  EXPR_STMT 124..149
+    STRING_LIT 124..149
+      FSTRING 124..149
+        FSTRING_START 124..126 "f\""
+        FSTRING_MIDDLE 126..145 "{{literal braces}} "
+        REPLACEMENT_FIELD 145..148
+          L_BRACE 145..146 "{"
+          NAME 146..147
+            IDENT 146..147 "x"
+          R_BRACE 147..148 "}"
+        FSTRING_END 148..149 "\""
+  NEWLINE 149..149 ""
+  EXPR_STMT 150..193
+    STRING_LIT 150..193
+      FSTRING 150..193
+        FSTRING_START 150..152 "f\""
+        REPLACEMENT_FIELD 152..162
+          L_BRACE 152..153 "{"
+          STRING_LIT 153..161
+            STRING 153..161 "'quotes'"
+          R_BRACE 161..162 "}"
+        FSTRING_MIDDLE 162..163 " "
+        REPLACEMENT_FIELD 163..178
+          L_BRACE 163..164 "{"
+          STRING_LIT 164..177
+            STRING 164..177 "\"same quotes\""
+          R_BRACE 177..178 "}"
+        FSTRING_MIDDLE 178..179 " "
+        REPLACEMENT_FIELD 179..192
+          L_BRACE 179..180 "{"
+          STRING_LIT 180..191
+            FSTRING 180..191
+              FSTRING_START 180..182 "f'"
+              REPLACEMENT_FIELD 182..190
+                L_BRACE 182..183 "{"
+                NAME 183..189
+                  IDENT 183..189 "nested"
+                R_BRACE 189..190 "}"
+              FSTRING_END 190..191 "'"
+          R_BRACE 191..192 "}"
+        FSTRING_END 192..193 "\""
+  NEWLINE 193..193 ""
+  EXPR_STMT 194..213
+    STRING_LIT 194..213
+      FSTRING 194..213
+        FSTRING_START 194..196 "f\""
+        REPLACEMENT_FIELD 196..212
+          L_BRACE 196..197 "{"
+          STRING_LIT 197..211
+            FSTRING 197..211
+              FSTRING_START 197..199 "f\""
+              REPLACEMENT_FIELD 199..210
+                L_BRACE 199..200 "{"
+                STRING_LIT 200..209
+                  FSTRING 200..209
+                    FSTRING_START 200..202 "f\""
+                    REPLACEMENT_FIELD 202..208
+                      L_BRACE 202..203 "{"
+                      NAME 203..207
+                        IDENT 203..207 "deep"
+                      R_BRACE 207..208 "}"
+                    FSTRING_END 208..209 "\""
+                R_BRACE 209..210 "}"
+              FSTRING_END 210..211 "\""
+          R_BRACE 211..212 "}"
+        FSTRING_END 212..213 "\""
+  NEWLINE 213..213 ""
+  EXPR_STMT 214..250
+    STRING_LIT 214..250
+      FSTRING 214..225
+        FSTRING_START 214..217 "rf\""
+        FSTRING_MIDDLE 217..219 "\\d"
+        REPLACEMENT_FIELD 219..222
+          L_BRACE 219..220 "{"
+          NAME 220..221
+            IDENT 220..221 "n"
+          R_BRACE 221..222 "}"
+        FSTRING_MIDDLE 222..224 "\\w"
+        FSTRING_END 224..225 "\""
+      FSTRING 226..235
+        FSTRING_START 226..229 "fr'"
+        REPLACEMENT_FIELD 229..232
+          L_BRACE 229..230 "{"
+          NAME 230..231
+            IDENT 230..231 "x"
+          R_BRACE 231..232 "}"
+        FSTRING_MIDDLE 232..234 "\\n"
+        FSTRING_END 234..235 "'"
+      FSTRING 236..242
+        FSTRING_START 236..238 "F\""
+        REPLACEMENT_FIELD 238..241
+          L_BRACE 238..239 "{"
+          NAME 239..240
+            IDENT 239..240 "x"
+          R_BRACE 240..241 "}"
+        FSTRING_END 241..242 "\""
+      FSTRING 243..250
+        FSTRING_START 243..246 "RF'"
+        REPLACEMENT_FIELD 246..249
+          L_BRACE 246..247 "{"
+          NAME 247..248
+            IDENT 247..248 "x"
+          R_BRACE 248..249 "}"
+        FSTRING_END 249..250 "'"
+  NEWLINE 250..250 ""
+  EXPR_STMT 251..276
+    STRING_LIT 251..276
+      FSTRING 251..276
+        FSTRING_START 251..255 "f'''"
+        FSTRING_MIDDLE 255..261 "multi\n"
+        REPLACEMENT_FIELD 261..272
+          L_BRACE 261..262 "{"
+          BINARY_EXPR 262..271
+            NAME 262..266
+              IDENT 262..266 "line"
+            PLUS 268..269 "+"
+            LITERAL 270..271
+              INT 270..271 "1"
+          R_BRACE 271..272 "}"
+        FSTRING_MIDDLE 272..273 "\n"
+        FSTRING_END 273..276 "'''"
+  NEWLINE 276..276 ""
+  EXPR_STMT 277..324
+    STRING_LIT 277..324
+      FSTRING 277..289
+        FSTRING_START 277..279 "f\""
+        REPLACEMENT_FIELD 279..288
+          L_BRACE 279..280 "{"
+          NAME 280..281
+            IDENT 280..281 "x"
+          COLON 281..282 ":"
+          FORMAT_SPEC 282..287
+            FSTRING_MIDDLE 282..287 "%H:%M"
+          R_BRACE 287..288 "}"
+        FSTRING_END 288..289 "\""
+      FSTRING 290..303
+        FSTRING_START 290..292 "f\""
+        REPLACEMENT_FIELD 292..302
+          L_BRACE 292..293 "{"
+          SUBSCRIPT_EXPR 293..301
+            NAME 293..294
+              IDENT 293..294 "d"
+            L_BRACK 294..295 "["
+            STRING_LIT 295..300
+              STRING 295..300 "'key'"
+            R_BRACK 300..301 "]"
+          R_BRACE 301..302 "}"
+        FSTRING_END 302..303 "\""
+      FSTRING 304..324
+        FSTRING_START 304..306 "f\""
+        REPLACEMENT_FIELD 306..323
+          L_BRACE 306..307 "{"
+          SUBSCRIPT_EXPR 308..321
+            DICT_EXPR 308..316
+              L_BRACE 308..309 "{"
+              DICT_ENTRY 309..315
+                STRING_LIT 309..312
+                  STRING 309..312 "'a'"
+                COLON 312..313 ":"
+                LITERAL 314..315
+                  INT 314..315 "1"
+              R_BRACE 315..316 "}"
+            L_BRACK 316..317 "["
+            STRING_LIT 317..320
+              STRING 317..320 "'a'"
+            R_BRACK 320..321 "]"
+          R_BRACE 322..323 "}"
+        FSTRING_END 323..324 "\""
+  NEWLINE 324..324 ""
+  EXPR_STMT 325..373
+    STRING_LIT 325..373
+      FSTRING 325..343
+        FSTRING_START 325..327 "f\""
+        REPLACEMENT_FIELD 327..342
+          L_BRACE 327..328 "{"
+          CALL_EXPR 328..341
+            PAREN_EXPR 328..339
+              L_PAREN 328..329 "("
+              LAMBDA_EXPR 329..338
+                LAMBDA_KW 329..335 "lambda"
+                COLON 335..336 ":"
+                LITERAL 337..338
+                  INT 337..338 "1"
+              R_PAREN 338..339 ")"
+            ARG_LIST 339..341
+              L_PAREN 339..340 "("
+              R_PAREN 340..341 ")"
+          R_BRACE 341..342 "}"
+        FSTRING_END 342..343 "\""
+      FSTRING 344..362
+        FSTRING_START 344..346 "f\""
+        REPLACEMENT_FIELD 346..361
+          L_BRACE 346..347 "{"
+          CONDITIONAL_EXPR 347..360
+            NAME 347..348
+              IDENT 347..348 "a"
+            IF_KW 349..351 "if"
+            NAME 352..353
+              IDENT 352..353 "b"
+            ELSE_KW 354..358 "else"
+            NAME 359..360
+              IDENT 359..360 "c"
+          R_BRACE 360..361 "}"
+        FSTRING_END 361..362 "\""
+      FSTRING 363..373
+        FSTRING_START 363..365 "f\""
+        REPLACEMENT_FIELD 365..372
+          L_BRACE 365..366 "{"
+          NAME 366..367
+            IDENT 366..367 "x"
+          COLON 367..368 ":"
+          FORMAT_SPEC 368..371
+            FSTRING_MIDDLE 368..371 "=10"
+          R_BRACE 371..372 "}"
+        FSTRING_END 372..373 "\""
+  NEWLINE 373..373 ""
+  EXPR_STMT 374..410
+    STRING_LIT 374..410
+      FSTRING 374..386
+        FSTRING_START 374..376 "f\""
+        REPLACEMENT_FIELD 376..385
+          L_BRACE 376..377 "{"
+          TUPLE_EXPR 377..384
+            STARRED_EXPR 377..383
+              STAR 377..378 "*"
+              NAME 378..383
+                IDENT 378..383 "items"
+            COMMA 383..384 ","
+          R_BRACE 384..385 "}"
+        FSTRING_END 385..386 "\""
+      FSTRING 387..397
+        FSTRING_START 387..389 "f\""
+        REPLACEMENT_FIELD 389..396
+          L_BRACE 389..390 "{"
+          YIELD_EXPR 390..395
+            YIELD_KW 390..395 "yield"
+          R_BRACE 395..396 "}"
+        FSTRING_END 396..397 "\""
+      FSTRING 398..410
+        FSTRING_START 398..400 "f\""
+        REPLACEMENT_FIELD 400..409
+          L_BRACE 400..401 "{"
+          AWAIT_EXPR 401..408
+            AWAIT_KW 401..406 "await"
+            NAME 407..408
+              IDENT 407..408 "x"
+          R_BRACE 408..409 "}"
+        FSTRING_END 409..410 "\""
+  NEWLINE 410..410 ""
+  EXPR_STMT 411..436
+    STRING_LIT 411..436
+      FSTRING 411..428
+        FSTRING_START 411..413 "f\""
+        FSTRING_MIDDLE 413..424 "\\N{BULLET} "
+        REPLACEMENT_FIELD 424..427
+          L_BRACE 424..425 "{"
+          NAME 425..426
+            IDENT 425..426 "x"
+          R_BRACE 426..427 "}"
+        FSTRING_END 427..428 "\""
+      FSTRING 429..436
+        FSTRING_START 429..431 "f\""
+        FSTRING_MIDDLE 431..432 "\\"
+        REPLACEMENT_FIELD 432..435
+          L_BRACE 432..433 "{"
+          NAME 433..434
+            IDENT 433..434 "x"
+          R_BRACE 434..435 "}"
+        FSTRING_END 435..436 "\""
+  NEWLINE 436..436 ""
+  EXPR_STMT 437..456
+    STRING_LIT 437..456
+      FSTRING 437..456
+        FSTRING_START 437..439 "f\""
+        REPLACEMENT_FIELD 439..455
+          L_BRACE 439..440 "{"
+          NAME 440..441
+            IDENT 440..441 "x"
+          COMMENT 442..453 "# a comment"
+          R_BRACE 454..455 "}"
+        FSTRING_END 455..456 "\""
+  NEWLINE 456..456 ""
+  EXPR_STMT 457..473
+    STRING_LIT 457..473
+      FSTRING 457..461
+        FSTRING_START 457..459 "f\""
+        FSTRING_MIDDLE 459..460 "a"
+        FSTRING_END 460..461 "\""
+      STRING 462..465 "\"b\""
+      FSTRING 466..473
+        FSTRING_START 466..468 "f\""
+        FSTRING_MIDDLE 468..469 "c"
+        REPLACEMENT_FIELD 469..472
+          L_BRACE 469..470 "{"
+          NAME 470..471
+            IDENT 470..471 "d"
+          R_BRACE 471..472 "}"
+        FSTRING_END 472..473 "\""
+  NEWLINE 473..473 ""
+  EOF 474..474 ""

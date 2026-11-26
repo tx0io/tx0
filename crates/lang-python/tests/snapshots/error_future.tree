@@ -1,0 +1,51 @@
+MODULE 0..216
+  EXPR_STMT 0..33
+    STRING_LIT 0..33
+      STRING 0..33 "\"\"\"A docstring may come first.\"\"\""
+  NEWLINE 33..33 ""
+  IMPORT_FROM_STMT 34..68
+    FROM_KW 34..38 "from"
+    DOTTED_NAME 39..49
+      IDENT 39..49 "__future__"
+    IMPORT_KW 50..56 "import"
+    IMPORT_ALIAS 57..68
+      IDENT 57..68 "annotations"
+  NEWLINE 68..68 ""
+  IMPORT_FROM_STMT 69..98
+    FROM_KW 69..73 "from"
+    DOTTED_NAME 74..84
+      IDENT 74..84 "__future__"
+    IMPORT_KW 85..91 "import"
+    IMPORT_ALIAS 92..98
+      IDENT 92..98 "braces"
+  NEWLINE 98..98 ""
+  IMPORT_FROM_STMT 99..147
+    FROM_KW 99..103 "from"
+    DOTTED_NAME 104..114
+      IDENT 104..114 "__future__"
+    IMPORT_KW 115..121 "import"
+    L_PAREN 122..123 "("
+    IMPORT_ALIAS 123..137
+      IDENT 123..137 "generator_stop"
+    COMMA 137..138 ","
+    IMPORT_ALIAS 139..146
+      IDENT 139..146 "unknown"
+    R_PAREN 146..147 ")"
+  NEWLINE 147..147 ""
+  IMPORT_STMT 148..157
+    IMPORT_KW 148..154 "import"
+    IMPORT_ALIAS 155..157
+      DOTTED_NAME 155..157
+        IDENT 155..157 "os"
+  NEWLINE 157..157 ""
+  IMPORT_FROM_STMT 158..215
+    FROM_KW 158..162 "from"
+    DOTTED_NAME 163..173
+      IDENT 163..173 "__future__"
+    IMPORT_KW 174..180 "import"
+    IMPORT_ALIAS 181..215
+      IDENT 181..215 "not_checked_after_other_statements"
+  NEWLINE 215..215 ""
+  EOF 216..216 ""
+error 92..98: not a chance
+error 139..146: future feature unknown is not defined

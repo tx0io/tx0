@@ -1,0 +1,123 @@
+MODULE 0..109
+  ERROR 0..1
+    R_PAREN 0..1 ")"
+  NEWLINE 1..1 ""
+  ASSIGN_STMT 2..11
+    NAME 2..3
+      IDENT 2..3 "x"
+    EQ 4..5 "="
+    TUPLE_EXPR 6..11
+      L_PAREN 6..7 "("
+      LITERAL 7..8
+        INT 7..8 "1"
+      COMMA 8..9 ","
+      LITERAL 10..11
+        INT 10..11 "2"
+  ERROR 11..12
+    R_BRACK 11..12 "]"
+  NEWLINE 12..12 ""
+  ASSIGN_STMT 13..22
+    NAME 13..14
+      IDENT 13..14 "y"
+    EQ 15..16 "="
+    DICT_EXPR 17..22
+      L_BRACE 17..18 "{"
+      DICT_ENTRY 18..20
+        LITERAL 18..19
+          INT 18..19 "1"
+        COLON 19..20 ":"
+      R_BRACE 21..22 "}"
+  NEWLINE 22..22 ""
+  ASSIGN_STMT 23..34
+    NAME 23..24
+      IDENT 23..24 "z"
+    EQ 25..26 "="
+    LIST_EXPR 27..34
+      L_BRACK 27..28 "["
+      LITERAL 28..29
+        INT 28..29 "1"
+      COMMA 29..30 ","
+      ERROR 30..33
+        COMMA 30..31 ","
+        INT 32..33 "2"
+      R_BRACK 33..34 "]"
+  NEWLINE 34..34 ""
+  FUNCTION_DEF 35..48
+    DEF_KW 35..38 "def"
+    ERROR 39..48
+      R_PAREN 39..40 ")"
+      L_PAREN 41..42 "("
+      COLON 42..43 ":"
+      PASS_KW 44..48 "pass"
+    BLOCK 48..48
+      NEWLINE 48..48 ""
+  CLASS_DEF 49..62
+    CLASS_KW 49..54 "class"
+    ERROR 55..56
+      INT 55..56 "1"
+    COLON 56..57 ":"
+    BLOCK 58..62
+      PASS_STMT 58..62
+        PASS_KW 58..62 "pass"
+      NEWLINE 62..62 ""
+  ASSIGN_STMT 63..68
+    NAME 63..64
+      IDENT 63..64 "w"
+    EQ 65..66 "="
+    LITERAL 67..68
+      INT 67..68 "1"
+  ERROR 69..72
+    INT 69..70 "2"
+    INT 71..72 "3"
+  NEWLINE 72..72 ""
+  ASSIGN_STMT 73..87
+    NAME 73..74
+      IDENT 73..74 "v"
+    EQ 75..76 "="
+    BINARY_EXPR 77..87
+      CALL_EXPR 77..83
+        NAME 77..78
+          IDENT 77..78 "f"
+        ARG_LIST 78..83
+          L_PAREN 78..79 "("
+          NAME 79..80
+            IDENT 79..80 "a"
+          ERROR 81..82
+            IDENT 81..82 "b"
+          R_PAREN 82..83 ")"
+      PLUS 84..85 "+"
+      LITERAL 86..87
+        INT 86..87 "1"
+  NEWLINE 87..87 ""
+  ASSIGN_STMT 88..98
+    NAME 88..89
+      IDENT 88..89 "u"
+    EQ 90..91 "="
+    SUBSCRIPT_EXPR 92..98
+      NAME 92..93
+        IDENT 92..93 "x"
+      L_BRACK 93..94 "["
+      LITERAL 94..95
+        INT 94..95 "1"
+      ERROR 96..97
+        INT 96..97 "2"
+      R_BRACK 97..98 "]"
+  NEWLINE 98..98 ""
+  ASSIGN_STMT 99..108
+    NAME 99..101
+      IDENT 99..101 "ok"
+    EQ 102..103 "="
+    LITERAL 104..108
+      TRUE_KW 104..108 "True"
+  NEWLINE 108..108 ""
+  EOF 109..109 ""
+error 0..1: expected statement
+error 11..12: expected `)`
+error 21..22: expected expression
+error 30..31: expected `]`
+error 39..40: expected name
+error 49..54: expected an indented block
+error 55..56: expected name
+error 69..70: expected newline
+error 81..82: expected `)`
+error 96..97: expected `]`

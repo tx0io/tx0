@@ -1,0 +1,176 @@
+MODULE 0..215
+  ERROR 0..10
+    DECORATOR 0..10
+      AT 0..1 "@"
+      NAME 1..10
+        IDENT 1..10 "decorator"
+      NEWLINE 10..10 ""
+  ASSIGN_STMT 11..16
+    NAME 11..12
+      IDENT 11..12 "x"
+    EQ 13..14 "="
+    LITERAL 15..16
+      INT 15..16 "1"
+  NEWLINE 16..16 ""
+  ERROR 17..28
+    ERROR 17..28
+      ASYNC_KW 17..22 "async"
+      IDENT 23..24 "x"
+      EQ 25..26 "="
+      INT 27..28 "1"
+    NEWLINE 28..28 ""
+  IF_STMT 29..45
+    IF_KW 29..31 "if"
+    NAME 32..33
+      IDENT 32..33 "x"
+    COLON 33..34 ":"
+    BLOCK 35..45
+      IF_STMT 35..45
+        IF_KW 35..37 "if"
+        NAME 38..39
+          IDENT 38..39 "y"
+        COLON 39..40 ":"
+        BLOCK 41..45
+          PASS_STMT 41..45
+            PASS_KW 41..45 "pass"
+          NEWLINE 45..45 ""
+  CLASS_DEF 46..68
+    CLASS_KW 46..51 "class"
+    IDENT 52..53 "A"
+    COLON 53..54 ":"
+    BLOCK 55..68
+      FUNCTION_DEF 55..68
+        DEF_KW 55..58 "def"
+        IDENT 59..60 "f"
+        PARAMETERS 60..62
+          L_PAREN 60..61 "("
+          R_PAREN 61..62 ")"
+        COLON 62..63 ":"
+        BLOCK 64..68
+          PASS_STMT 64..68
+            PASS_KW 64..68 "pass"
+          NEWLINE 68..68 ""
+  ASSIGN_STMT 69..74
+    NAME 69..70
+      IDENT 69..70 "x"
+    EQ 71..72 "="
+    LITERAL 73..74
+      INT 73..74 "1"
+  SEMICOLON 74..75 ";"
+  ERROR 75..76
+    SEMICOLON 75..76 ";"
+  NEWLINE 76..76 ""
+  ERROR 77..78
+    SEMICOLON 77..78 ";"
+  NEWLINE 78..78 ""
+  EXPR_STMT 79..84
+    NAME 79..84
+      IDENT 79..84 "print"
+  ERROR 85..92
+    STRING 85..92 "\"hello\""
+  NEWLINE 92..92 ""
+  EXPR_STMT 93..94
+    NAME 93..94
+      IDENT 93..94 "a"
+  ERROR 95..99
+    COLON_EQ 95..97 ":="
+    INT 98..99 "1"
+  NEWLINE 99..99 ""
+  ASSIGN_STMT 100..105
+    NAME 100..101
+      IDENT 100..101 "x"
+    EQ 102..103 "="
+    NAME 104..105
+      IDENT 104..105 "a"
+  ERROR 106..110
+    COLON_EQ 106..108 ":="
+    INT 109..110 "1"
+  NEWLINE 110..110 ""
+  IMPORT_STMT 111..126
+    IMPORT_KW 111..117 "import"
+    IMPORT_ALIAS 118..126
+      DOTTED_NAME 118..121
+        IDENT 118..119 "a"
+        DOT 119..120 "."
+        IDENT 120..121 "b"
+      AS_KW 122..124 "as"
+      IDENT 125..126 "c"
+  ERROR 126..128
+    DOT 126..127 "."
+    IDENT 127..128 "d"
+  NEWLINE 128..128 ""
+  IMPORT_FROM_STMT 129..145
+    FROM_KW 129..133 "from"
+    DOTTED_NAME 134..135
+      IDENT 134..135 "a"
+    IMPORT_KW 136..142 "import"
+    IMPORT_ALIAS 143..144
+      IDENT 143..144 "b"
+    COMMA 144..145 ","
+  NEWLINE 145..145 ""
+  ASSIGN_STMT 146..156
+    NAME 146..147
+      IDENT 146..147 "x"
+    EQ 148..149 "="
+    CONDITIONAL_EXPR 150..156
+      LITERAL 150..151
+        INT 150..151 "1"
+      IF_KW 152..154 "if"
+      NAME 155..156
+        IDENT 155..156 "y"
+  NEWLINE 156..156 ""
+  EXPR_STMT 157..167
+    COMPARE_EXPR 157..167
+      NAME 157..158
+        IDENT 157..158 "a"
+      EQ_EQ 159..161 "=="
+      UNARY_EXPR 162..167
+        NOT_KW 162..165 "not"
+        NAME 166..167
+          IDENT 166..167 "b"
+  NEWLINE 167..167 ""
+  EXPR_STMT 168..173
+    AWAIT_EXPR 168..173
+      AWAIT_KW 168..173 "await"
+  ERROR 174..181
+    AWAIT_KW 174..179 "await"
+    IDENT 180..181 "x"
+  NEWLINE 181..181 ""
+  RAISE_STMT 182..187
+    RAISE_KW 182..187 "raise"
+  ERROR 188..194
+    FROM_KW 188..192 "from"
+    IDENT 193..194 "y"
+  NEWLINE 194..194 ""
+  FUNCTION_DEF 195..214
+    DEF_KW 195..198 "def"
+    IDENT 199..200 "f"
+    PARAMETERS 200..202
+      L_PAREN 200..201 "("
+      R_PAREN 201..202 ")"
+    ARROW 203..205 "->"
+    ERROR 206..208
+      STAR 206..207 "*"
+      IDENT 207..208 "a"
+    COLON 208..209 ":"
+    BLOCK 210..214
+      PASS_STMT 210..214
+        PASS_KW 210..214 "pass"
+      NEWLINE 214..214 ""
+  EOF 215..215 ""
+error 11..12: expected a function or class definition after the decorators
+error 17..22: expected `def`, `for` or `with` after `async`
+error 35..37: a compound statement cannot follow `:` on the same line
+error 55..58: a compound statement cannot follow `:` on the same line
+error 75..76: expected statement
+error 77..78: expected statement
+error 85..92: expected newline
+error 95..97: expected newline
+error 106..108: expected newline
+error 126..127: cannot use attribute as import target
+error 145..145: trailing comma not allowed without surrounding parentheses
+error 156..156: expected 'else' after 'if' expression
+error 162..165: `not` needs parentheses here
+error 174..179: expected expression
+error 188..192: expected newline
+error 206..207: expected expression

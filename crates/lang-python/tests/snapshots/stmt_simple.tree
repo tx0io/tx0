@@ -1,0 +1,128 @@
+MODULE 0..239
+  PASS_STMT 0..4
+    PASS_KW 0..4 "pass"
+  NEWLINE 4..4 ""
+  DEL_STMT 5..24
+    DEL_KW 5..8 "del"
+    TUPLE_EXPR 9..24
+      NAME 9..10
+        IDENT 9..10 "x"
+      COMMA 10..11 ","
+      SUBSCRIPT_EXPR 12..16
+        NAME 12..13
+          IDENT 12..13 "y"
+        L_BRACK 13..14 "["
+        LITERAL 14..15
+          INT 14..15 "0"
+        R_BRACK 15..16 "]"
+      COMMA 16..17 ","
+      ATTRIBUTE_EXPR 18..24
+        NAME 18..19
+          IDENT 18..19 "z"
+        DOT 19..20 "."
+        IDENT 20..24 "attr"
+  NEWLINE 24..24 ""
+  DEL_STMT 25..40
+    DEL_KW 25..28 "del"
+    TUPLE_EXPR 29..40
+      TUPLE_EXPR 29..35
+        L_PAREN 29..30 "("
+        NAME 30..31
+          IDENT 30..31 "a"
+        COMMA 31..32 ","
+        NAME 33..34
+          IDENT 33..34 "b"
+        R_PAREN 34..35 ")"
+      COMMA 35..36 ","
+      LIST_EXPR 37..40
+        L_BRACK 37..38 "["
+        NAME 38..39
+          IDENT 38..39 "c"
+        R_BRACK 39..40 "]"
+  NEWLINE 40..40 ""
+  GLOBAL_STMT 41..62
+    GLOBAL_KW 41..47 "global"
+    IDENT 48..55 "counter"
+    COMMA 55..56 ","
+    IDENT 57..62 "total"
+  NEWLINE 62..62 ""
+  NONLOCAL_STMT 63..77
+    NONLOCAL_KW 63..71 "nonlocal"
+    IDENT 72..77 "outer"
+  NEWLINE 77..77 ""
+  ASSERT_STMT 78..112
+    ASSERT_KW 78..84 "assert"
+    COMPARE_EXPR 85..90
+      NAME 85..86
+        IDENT 85..86 "x"
+      GT 87..88 ">"
+      LITERAL 89..90
+        INT 89..90 "0"
+    COMMA 90..91 ","
+    STRING_LIT 92..112
+      STRING 92..112 "\"x must be positive\""
+  NEWLINE 112..112 ""
+  RAISE_STMT 113..118
+    RAISE_KW 113..118 "raise"
+  NEWLINE 118..118 ""
+  RAISE_STMT 119..142
+    RAISE_KW 119..124 "raise"
+    CALL_EXPR 125..142
+      NAME 125..135
+        IDENT 125..135 "ValueError"
+      ARG_LIST 135..142
+        L_PAREN 135..136 "("
+        STRING_LIT 136..141
+          STRING 136..141 "\"bad\""
+        R_PAREN 141..142 ")"
+  NEWLINE 142..142 ""
+  RAISE_STMT 143..168
+    RAISE_KW 143..148 "raise"
+    NAME 149..157
+      IDENT 149..157 "KeyError"
+    FROM_KW 158..162 "from"
+    NAME 163..168
+      IDENT 163..168 "error"
+  NEWLINE 168..168 ""
+  RETURN_STMT 169..175
+    RETURN_KW 169..175 "return"
+  NEWLINE 175..175 ""
+  RETURN_STMT 176..191
+    RETURN_KW 176..182 "return"
+    TUPLE_EXPR 183..191
+      NAME 183..184
+        IDENT 183..184 "a"
+      COMMA 184..185 ","
+      STARRED_EXPR 186..191
+        STAR 186..187 "*"
+        NAME 187..191
+          IDENT 187..191 "rest"
+  NEWLINE 191..191 ""
+  WHILE_STMT 192..213
+    WHILE_KW 192..197 "while"
+    LITERAL 198..202
+      TRUE_KW 198..202 "True"
+    COLON 202..203 ":"
+    BLOCK 203..213
+      NEWLINE 203..203 ""
+      INDENT 203..203 ""
+      BREAK_STMT 208..213
+        BREAK_KW 208..213 "break"
+      NEWLINE 213..213 ""
+      DEDENT 213..213 ""
+  FOR_STMT 214..238
+    FOR_KW 214..217 "for"
+    NAME 218..219
+      IDENT 218..219 "x"
+    IN_KW 220..222 "in"
+    NAME 223..224
+      IDENT 223..224 "y"
+    COLON 224..225 ":"
+    BLOCK 225..238
+      NEWLINE 225..225 ""
+      INDENT 225..225 ""
+      CONTINUE_STMT 230..238
+        CONTINUE_KW 230..238 "continue"
+      NEWLINE 238..238 ""
+      DEDENT 238..238 ""
+  EOF 239..239 ""

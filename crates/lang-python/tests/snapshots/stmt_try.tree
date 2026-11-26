@@ -1,0 +1,176 @@
+MODULE 0..316
+  TRY_STMT 0..189
+    TRY_KW 0..3 "try"
+    COLON 3..4 ":"
+    BLOCK 4..16
+      NEWLINE 4..4 ""
+      INDENT 4..4 ""
+      EXPR_STMT 9..16
+        CALL_EXPR 9..16
+          NAME 9..14
+            IDENT 9..14 "risky"
+          ARG_LIST 14..16
+            L_PAREN 14..15 "("
+            R_PAREN 15..16 ")"
+      NEWLINE 16..16 ""
+      DEDENT 16..16 ""
+    EXCEPT_CLAUSE 17..44
+      EXCEPT_KW 17..23 "except"
+      NAME 24..34
+        IDENT 24..34 "ValueError"
+      COLON 34..35 ":"
+      BLOCK 35..44
+        NEWLINE 35..35 ""
+        INDENT 35..35 ""
+        PASS_STMT 40..44
+          PASS_KW 40..44 "pass"
+        NEWLINE 44..44 ""
+        DEDENT 44..44 ""
+    EXCEPT_CLAUSE 45..98
+      EXCEPT_KW 45..51 "except"
+      TUPLE_EXPR 52..73
+        L_PAREN 52..53 "("
+        NAME 53..62
+          IDENT 53..62 "TypeError"
+        COMMA 62..63 ","
+        NAME 64..72
+          IDENT 64..72 "KeyError"
+        R_PAREN 72..73 ")"
+      AS_KW 74..76 "as"
+      IDENT 77..82 "error"
+      COLON 82..83 ":"
+      BLOCK 83..98
+        NEWLINE 83..83 ""
+        INDENT 83..83 ""
+        EXPR_STMT 88..98
+          CALL_EXPR 88..98
+            NAME 88..91
+              IDENT 88..91 "log"
+            ARG_LIST 91..98
+              L_PAREN 91..92 "("
+              NAME 92..97
+                IDENT 92..97 "error"
+              R_PAREN 97..98 ")"
+        NEWLINE 98..98 ""
+        DEDENT 98..98 ""
+    EXCEPT_CLAUSE 99..133
+      EXCEPT_KW 99..105 "except"
+      TUPLE_EXPR 106..123
+        NAME 106..113
+          IDENT 106..113 "OSError"
+        COMMA 113..114 ","
+        NAME 115..123
+          IDENT 115..123 "EOFError"
+      COLON 123..124 ":"
+      BLOCK 124..133
+        NEWLINE 124..124 ""
+        INDENT 124..124 ""
+        PASS_STMT 129..133
+          PASS_KW 129..133 "pass"
+        NEWLINE 133..133 ""
+        DEDENT 133..133 ""
+    EXCEPT_CLAUSE 134..151
+      EXCEPT_KW 134..140 "except"
+      COLON 140..141 ":"
+      BLOCK 141..151
+        NEWLINE 141..141 ""
+        INDENT 141..141 ""
+        RAISE_STMT 146..151
+          RAISE_KW 146..151 "raise"
+        NEWLINE 151..151 ""
+        DEDENT 151..151 ""
+    ELSE_CLAUSE 152..166
+      ELSE_KW 152..156 "else"
+      COLON 156..157 ":"
+      BLOCK 157..166
+        NEWLINE 157..157 ""
+        INDENT 157..157 ""
+        EXPR_STMT 162..166
+          CALL_EXPR 162..166
+            NAME 162..164
+              IDENT 162..164 "ok"
+            ARG_LIST 164..166
+              L_PAREN 164..165 "("
+              R_PAREN 165..166 ")"
+        NEWLINE 166..166 ""
+        DEDENT 166..166 ""
+    FINALLY_CLAUSE 167..189
+      FINALLY_KW 167..174 "finally"
+      COLON 174..175 ":"
+      BLOCK 175..189
+        NEWLINE 175..175 ""
+        INDENT 175..175 ""
+        EXPR_STMT 180..189
+          CALL_EXPR 180..189
+            NAME 180..187
+              IDENT 180..187 "cleanup"
+            ARG_LIST 187..189
+              L_PAREN 187..188 "("
+              R_PAREN 188..189 ")"
+        NEWLINE 189..189 ""
+        DEDENT 189..189 ""
+  TRY_STMT 191..282
+    TRY_KW 191..194 "try"
+    COLON 194..195 ":"
+    BLOCK 195..204
+      NEWLINE 195..195 ""
+      INDENT 195..195 ""
+      PASS_STMT 200..204
+        PASS_KW 200..204 "pass"
+      NEWLINE 204..204 ""
+      DEDENT 204..204 ""
+    EXCEPT_CLAUSE 205..242
+      EXCEPT_KW 205..211 "except"
+      STAR 211..212 "*"
+      NAME 213..223
+        IDENT 213..223 "ValueError"
+      AS_KW 224..226 "as"
+      IDENT 227..232 "group"
+      COLON 232..233 ":"
+      BLOCK 233..242
+        NEWLINE 233..233 ""
+        INDENT 233..233 ""
+        PASS_STMT 238..242
+          PASS_KW 238..242 "pass"
+        NEWLINE 242..242 ""
+        DEDENT 242..242 ""
+    EXCEPT_CLAUSE 243..282
+      EXCEPT_KW 243..249 "except"
+      STAR 249..250 "*"
+      TUPLE_EXPR 251..272
+        L_PAREN 251..252 "("
+        NAME 252..261
+          IDENT 252..261 "TypeError"
+        COMMA 261..262 ","
+        NAME 263..271
+          IDENT 263..271 "KeyError"
+        R_PAREN 271..272 ")"
+      COLON 272..273 ":"
+      BLOCK 273..282
+        NEWLINE 273..273 ""
+        INDENT 273..273 ""
+        PASS_STMT 278..282
+          PASS_KW 278..282 "pass"
+        NEWLINE 282..282 ""
+        DEDENT 282..282 ""
+  TRY_STMT 284..315
+    TRY_KW 284..287 "try"
+    COLON 287..288 ":"
+    BLOCK 288..297
+      NEWLINE 288..288 ""
+      INDENT 288..288 ""
+      PASS_STMT 293..297
+        PASS_KW 293..297 "pass"
+      NEWLINE 297..297 ""
+      DEDENT 297..297 ""
+    FINALLY_CLAUSE 298..315
+      FINALLY_KW 298..305 "finally"
+      COLON 305..306 ":"
+      BLOCK 306..315
+        NEWLINE 306..306 ""
+        INDENT 306..306 ""
+        PASS_STMT 311..315
+          PASS_KW 311..315 "pass"
+        NEWLINE 315..315 ""
+        DEDENT 315..315 ""
+  EOF 316..316 ""

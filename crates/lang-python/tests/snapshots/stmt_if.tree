@@ -1,0 +1,116 @@
+MODULE 0..108
+  IF_STMT 0..55
+    IF_KW 0..2 "if"
+    NAME 3..4
+      IDENT 3..4 "x"
+    COLON 4..5 ":"
+    BLOCK 5..13
+      NEWLINE 5..5 ""
+      INDENT 5..5 ""
+      EXPR_STMT 10..13
+        CALL_EXPR 10..13
+          NAME 10..11
+            IDENT 10..11 "a"
+          ARG_LIST 11..13
+            L_PAREN 11..12 "("
+            R_PAREN 12..13 ")"
+      NEWLINE 13..13 ""
+      DEDENT 13..13 ""
+    ELIF_CLAUSE 14..29
+      ELIF_KW 14..18 "elif"
+      NAME 19..20
+        IDENT 19..20 "y"
+      COLON 20..21 ":"
+      BLOCK 21..29
+        NEWLINE 21..21 ""
+        INDENT 21..21 ""
+        EXPR_STMT 26..29
+          CALL_EXPR 26..29
+            NAME 26..27
+              IDENT 26..27 "b"
+            ARG_LIST 27..29
+              L_PAREN 27..28 "("
+              R_PAREN 28..29 ")"
+        NEWLINE 29..29 ""
+        DEDENT 29..29 ""
+    ELIF_CLAUSE 30..41
+      ELIF_KW 30..34 "elif"
+      NAME 35..36
+        IDENT 35..36 "z"
+      COLON 36..37 ":"
+      BLOCK 38..41
+        EXPR_STMT 38..41
+          CALL_EXPR 38..41
+            NAME 38..39
+              IDENT 38..39 "c"
+            ARG_LIST 39..41
+              L_PAREN 39..40 "("
+              R_PAREN 40..41 ")"
+        NEWLINE 41..41 ""
+    ELSE_CLAUSE 42..55
+      ELSE_KW 42..46 "else"
+      COLON 46..47 ":"
+      BLOCK 47..55
+        NEWLINE 47..47 ""
+        INDENT 47..47 ""
+        EXPR_STMT 52..55
+          CALL_EXPR 52..55
+            NAME 52..53
+              IDENT 52..53 "d"
+            ARG_LIST 53..55
+              L_PAREN 53..54 "("
+              R_PAREN 54..55 ")"
+        NEWLINE 55..55 ""
+        DEDENT 55..55 ""
+  IF_STMT 57..92
+    IF_KW 57..59 "if"
+    COMPARE_EXPR 60..82
+      PAREN_EXPR 60..77
+        L_PAREN 60..61 "("
+        NAMED_EXPR 61..76
+          NAME 61..62
+            IDENT 61..62 "n"
+          COLON_EQ 63..65 ":="
+          CALL_EXPR 66..76
+            NAME 66..69
+              IDENT 66..69 "len"
+            ARG_LIST 69..76
+              L_PAREN 69..70 "("
+              NAME 70..75
+                IDENT 70..75 "items"
+              R_PAREN 75..76 ")"
+        R_PAREN 76..77 ")"
+      GT 78..79 ">"
+      LITERAL 80..82
+        INT 80..82 "10"
+    COLON 82..83 ":"
+    BLOCK 83..92
+      NEWLINE 83..83 ""
+      INDENT 83..83 ""
+      PASS_STMT 88..92
+        PASS_KW 88..92 "pass"
+      NEWLINE 92..92 ""
+      DEDENT 92..92 ""
+  IF_STMT 93..107
+    IF_KW 93..95 "if"
+    NAME 96..97
+      IDENT 96..97 "x"
+    COLON 97..98 ":"
+    BLOCK 99..107
+      EXPR_STMT 99..102
+        CALL_EXPR 99..102
+          NAME 99..100
+            IDENT 99..100 "a"
+          ARG_LIST 100..102
+            L_PAREN 100..101 "("
+            R_PAREN 101..102 ")"
+      SEMICOLON 102..103 ";"
+      EXPR_STMT 104..107
+        CALL_EXPR 104..107
+          NAME 104..105
+            IDENT 104..105 "b"
+          ARG_LIST 105..107
+            L_PAREN 105..106 "("
+            R_PAREN 106..107 ")"
+      NEWLINE 107..107 ""
+  EOF 108..108 ""

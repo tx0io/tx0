@@ -1,0 +1,145 @@
+MODULE 0..135
+  ASSIGN_STMT 0..8
+    NAME 0..1
+      IDENT 0..1 "x"
+    EQ 2..3 "="
+    LITERAL 4..8
+      INT 4..8 "1abc"
+  NEWLINE 8..8 ""
+  ASSIGN_STMT 9..15
+    NAME 9..10
+      IDENT 9..10 "y"
+    EQ 11..12 "="
+    LITERAL 13..15
+      INT 13..15 "0x"
+  NEWLINE 15..15 ""
+  ASSIGN_STMT 16..25
+    NAME 16..17
+      IDENT 16..17 "z"
+    EQ 18..19 "="
+    LITERAL 20..25
+      INT 20..25 "0b102"
+  NEWLINE 25..25 ""
+  ASSIGN_STMT 26..33
+    NAME 26..27
+      IDENT 26..27 "w"
+    EQ 28..29 "="
+    LITERAL 30..33
+      INT 30..33 "0o8"
+  NEWLINE 33..33 ""
+  ASSIGN_STMT 34..42
+    NAME 34..35
+      IDENT 34..35 "v"
+    EQ 36..37 "="
+    LITERAL 38..42
+      INT 38..42 "1__0"
+  NEWLINE 42..42 ""
+  ASSIGN_STMT 43..49
+    NAME 43..44
+      IDENT 43..44 "u"
+    EQ 45..46 "="
+    LITERAL 47..49
+      INT 47..49 "1_"
+  NEWLINE 49..49 ""
+  ASSIGN_STMT 50..56
+    NAME 50..51
+      IDENT 50..51 "t"
+    EQ 52..53 "="
+    LITERAL 54..56
+      INT 54..56 "01"
+  NEWLINE 56..56 ""
+  ASSIGN_STMT 57..63
+    NAME 57..58
+      IDENT 57..58 "s"
+    EQ 59..60 "="
+    LITERAL 61..63
+      INT 61..63 "1e"
+  NEWLINE 63..63 ""
+  ASSIGN_STMT 64..74
+    NAME 64..65
+      IDENT 64..65 "r"
+    EQ 66..67 "="
+    LITERAL 68..74
+      FLOAT 68..74 "1.real"
+  NEWLINE 74..74 ""
+  ASSIGN_STMT 75..80
+    NAME 75..76
+      IDENT 75..76 "q"
+    EQ 77..78 "="
+    ERROR 79..80
+      UNKNOWN 79..80 "$"
+  NEWLINE 80..80 ""
+  ASSIGN_STMT 81..86
+    NAME 81..82
+      IDENT 81..82 "p"
+    EQ 83..84 "="
+    NAME 85..86
+      IDENT 85..86 "a"
+  ERROR 87..90
+    UNKNOWN 87..88 "?"
+    IDENT 89..90 "b"
+  NEWLINE 90..90 ""
+  ASSIGN_STMT 91..97
+    NAME 91..92
+      IDENT 91..92 "o"
+    EQ 93..94 "="
+    ERROR 95..96
+      UNKNOWN 95..96 "`"
+    NAME 96..97
+      IDENT 96..97 "x"
+  ERROR 97..98
+    UNKNOWN 97..98 "`"
+  NEWLINE 98..98 ""
+  ASSIGN_STMT 99..104
+    NAME 99..100
+      IDENT 99..100 "n"
+    EQ 101..102 "="
+    LITERAL 103..104
+      INT 103..104 "1"
+  ERROR 105..108
+    UNKNOWN 105..106 "\\"
+    INT 107..108 "2"
+  NEWLINE 108..108 ""
+  ASSIGN_STMT 109..114
+    NAME 109..110
+      IDENT 109..110 "m"
+    EQ 111..112 "="
+    NAME 113..114
+      IDENT 113..114 "a"
+  ERROR 115..118
+    BANG 115..116 "!"
+    IDENT 117..118 "b"
+  NEWLINE 118..118 ""
+  ASSIGN_STMT 119..125
+    NAME 119..120
+      IDENT 119..120 "k"
+    EQ 121..122 "="
+    NAME 123..125
+      IDENT 123..125 "π"
+  NEWLINE 125..125 ""
+  ASSIGN_STMT 126..131
+    NAME 126..127
+      IDENT 126..127 "j"
+    EQ 128..129 "="
+    NAME 130..131
+      IDENT 130..131 "x"
+  ERROR 131..134
+    UNKNOWN 131..134 "€"
+  NEWLINE 134..134 ""
+  EOF 135..135 ""
+error 4..8: invalid decimal literal
+error 13..15: invalid hexadecimal literal
+error 24..25: invalid digit '2' in binary literal
+error 32..33: invalid digit '8' in octal literal
+error 38..42: invalid decimal literal
+error 47..49: invalid decimal literal
+error 54..56: leading zeros in decimal integer literals are not permitted; use an 0o prefix for octal integers
+error 61..63: invalid decimal literal
+error 68..74: invalid decimal literal
+error 79..80: invalid character '$'
+error 87..88: invalid character '?'
+error 95..96: invalid character '`'
+error 97..98: invalid character '`'
+error 105..106: unexpected character after line continuation character
+error 115..116: expected newline
+error 131..134: invalid character '€' (U+20AC)

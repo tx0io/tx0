@@ -1,0 +1,471 @@
+MODULE 0..860
+  MATCH_STMT 0..748
+    IDENT 0..5 "match"
+    CALL_EXPR 6..21
+      ATTRIBUTE_EXPR 6..19
+        NAME 6..13
+          IDENT 6..13 "command"
+        DOT 13..14 "."
+        IDENT 14..19 "split"
+      ARG_LIST 19..21
+        L_PAREN 19..20 "("
+        R_PAREN 20..21 ")"
+    COLON 21..22 ":"
+    MATCH_BLOCK 22..748
+      NEWLINE 22..22 ""
+      INDENT 22..22 ""
+      CASE_CLAUSE 27..54
+        IDENT 27..31 "case"
+        SEQUENCE_PATTERN 32..40
+          L_BRACK 32..33 "["
+          CAPTURE_PATTERN 33..39
+            IDENT 33..39 "action"
+          R_BRACK 39..40 "]"
+        COLON 40..41 ":"
+        BLOCK 41..54
+          NEWLINE 41..41 ""
+          INDENT 41..41 ""
+          PASS_STMT 50..54
+            PASS_KW 50..54 "pass"
+          NEWLINE 54..54 ""
+          DEDENT 54..54 ""
+      CASE_CLAUSE 59..91
+        IDENT 59..63 "case"
+        SEQUENCE_PATTERN 64..77
+          L_BRACK 64..65 "["
+          CAPTURE_PATTERN 65..71
+            IDENT 65..71 "action"
+          COMMA 71..72 ","
+          CAPTURE_PATTERN 73..76
+            IDENT 73..76 "obj"
+          R_BRACK 76..77 "]"
+        COLON 77..78 ":"
+        BLOCK 78..91
+          NEWLINE 78..78 ""
+          INDENT 78..78 ""
+          PASS_STMT 87..91
+            PASS_KW 87..91 "pass"
+          NEWLINE 91..91 ""
+          DEDENT 91..91 ""
+      CASE_CLAUSE 96..154
+        IDENT 96..100 "case"
+        OR_PATTERN 101..140
+          SEQUENCE_PATTERN 101..118
+            L_BRACK 101..102 "["
+            LITERAL_PATTERN 102..106
+              STRING_LIT 102..106
+                STRING 102..106 "\"go\""
+            COMMA 106..107 ","
+            CAPTURE_PATTERN 108..117
+              IDENT 108..117 "direction"
+            R_BRACK 117..118 "]"
+          PIPE 119..120 "|"
+          SEQUENCE_PATTERN 121..140
+            L_BRACK 121..122 "["
+            LITERAL_PATTERN 122..128
+              STRING_LIT 122..128
+                STRING 122..128 "\"move\""
+            COMMA 128..129 ","
+            CAPTURE_PATTERN 130..139
+              IDENT 130..139 "direction"
+            R_BRACK 139..140 "]"
+        COLON 140..141 ":"
+        BLOCK 141..154
+          NEWLINE 141..141 ""
+          INDENT 141..141 ""
+          PASS_STMT 150..154
+            PASS_KW 150..154 "pass"
+          NEWLINE 154..154 ""
+          DEDENT 154..154 ""
+      CASE_CLAUSE 159..192
+        IDENT 159..163 "case"
+        SEQUENCE_PATTERN 164..178
+          L_BRACK 164..165 "["
+          CAPTURE_PATTERN 165..170
+            IDENT 165..170 "first"
+          COMMA 170..171 ","
+          STAR_PATTERN 172..177
+            STAR 172..173 "*"
+            IDENT 173..177 "rest"
+          R_BRACK 177..178 "]"
+        COLON 178..179 ":"
+        BLOCK 179..192
+          NEWLINE 179..179 ""
+          INDENT 179..179 ""
+          PASS_STMT 188..192
+            PASS_KW 188..192 "pass"
+          NEWLINE 192..192 ""
+          DEDENT 192..192 ""
+      CASE_CLAUSE 197..226
+        IDENT 197..201 "case"
+        SEQUENCE_PATTERN 202..212
+          L_PAREN 202..203 "("
+          CAPTURE_PATTERN 203..204
+            IDENT 203..204 "a"
+          COMMA 204..205 ","
+          CAPTURE_PATTERN 206..207
+            IDENT 206..207 "b"
+          COMMA 207..208 ","
+          STAR_PATTERN 209..211
+            STAR 209..210 "*"
+            IDENT 210..211 "_"
+          R_PAREN 211..212 ")"
+        COLON 212..213 ":"
+        BLOCK 213..226
+          NEWLINE 213..213 ""
+          INDENT 213..213 ""
+          PASS_STMT 222..226
+            PASS_KW 222..226 "pass"
+          NEWLINE 226..226 ""
+          DEDENT 226..226 ""
+      CASE_CLAUSE 231..252
+        IDENT 231..235 "case"
+        SEQUENCE_PATTERN 236..238
+          L_PAREN 236..237 "("
+          R_PAREN 237..238 ")"
+        COLON 238..239 ":"
+        BLOCK 239..252
+          NEWLINE 239..239 ""
+          INDENT 239..239 ""
+          PASS_STMT 248..252
+            PASS_KW 248..252 "pass"
+          NEWLINE 252..252 ""
+          DEDENT 252..252 ""
+      CASE_CLAUSE 257..291
+        IDENT 257..261 "case"
+        CLASS_PATTERN 262..277
+          DOTTED_NAME 262..267
+            IDENT 262..267 "Point"
+          L_PAREN 267..268 "("
+          KEYWORD_PATTERN 268..271
+            IDENT 268..269 "x"
+            EQ 269..270 "="
+            LITERAL_PATTERN 270..271
+              INT 270..271 "0"
+          COMMA 271..272 ","
+          KEYWORD_PATTERN 273..276
+            IDENT 273..274 "y"
+            EQ 274..275 "="
+            LITERAL_PATTERN 275..276
+              INT 275..276 "0"
+          R_PAREN 276..277 ")"
+        COLON 277..278 ":"
+        BLOCK 278..291
+          NEWLINE 278..278 ""
+          INDENT 278..278 ""
+          PASS_STMT 287..291
+            PASS_KW 287..291 "pass"
+          NEWLINE 291..291 ""
+          DEDENT 291..291 ""
+      CASE_CLAUSE 296..342
+        IDENT 296..300 "case"
+        AS_PATTERN 301..319
+          CLASS_PATTERN 301..314
+            DOTTED_NAME 301..306
+              IDENT 301..306 "Point"
+            L_PAREN 306..307 "("
+            CAPTURE_PATTERN 307..308
+              IDENT 307..308 "x"
+            COMMA 308..309 ","
+            KEYWORD_PATTERN 310..313
+              IDENT 310..311 "y"
+              EQ 311..312 "="
+              LITERAL_PATTERN 312..313
+                INT 312..313 "1"
+            R_PAREN 313..314 ")"
+          AS_KW 315..317 "as"
+          IDENT 318..319 "p"
+        GUARD 320..328
+          IF_KW 320..322 "if"
+          COMPARE_EXPR 323..328
+            NAME 323..324
+              IDENT 323..324 "x"
+            GT 325..326 ">"
+            LITERAL 327..328
+              INT 327..328 "0"
+        COLON 328..329 ":"
+        BLOCK 329..342
+          NEWLINE 329..329 ""
+          INDENT 329..329 ""
+          PASS_STMT 338..342
+            PASS_KW 338..342 "pass"
+          NEWLINE 342..342 ""
+          DEDENT 342..342 ""
+      CASE_CLAUSE 347..377
+        IDENT 347..351 "case"
+        CLASS_PATTERN 352..363
+          DOTTED_NAME 352..361
+            IDENT 352..355 "mod"
+            DOT 355..356 "."
+            IDENT 356..361 "Class"
+          L_PAREN 361..362 "("
+          R_PAREN 362..363 ")"
+        COLON 363..364 ":"
+        BLOCK 364..377
+          NEWLINE 364..364 ""
+          INDENT 364..364 ""
+          PASS_STMT 373..377
+            PASS_KW 373..377 "pass"
+          NEWLINE 377..377 ""
+          DEDENT 377..377 ""
+      CASE_CLAUSE 382..429
+        IDENT 382..386 "case"
+        MAPPING_PATTERN 387..415
+          L_BRACE 387..388 "{"
+          MAPPING_ITEM 388..400
+            LITERAL_PATTERN 388..393
+              STRING_LIT 388..393
+                STRING 388..393 "\"key\""
+            COLON 393..394 ":"
+            CAPTURE_PATTERN 395..400
+              IDENT 395..400 "value"
+          COMMA 400..401 ","
+          MAPPING_ITEM 402..406
+            LITERAL_PATTERN 402..403
+              INT 402..403 "1"
+            COLON 403..404 ":"
+            WILDCARD_PATTERN 405..406
+              IDENT 405..406 "_"
+          COMMA 406..407 ","
+          DOUBLE_STAR_PATTERN 408..414
+            STAR_STAR 408..410 "**"
+            IDENT 410..414 "rest"
+          R_BRACE 414..415 "}"
+        COLON 415..416 ":"
+        BLOCK 416..429
+          NEWLINE 416..416 ""
+          INDENT 416..416 ""
+          PASS_STMT 425..429
+            PASS_KW 425..429 "pass"
+          NEWLINE 429..429 ""
+          DEDENT 429..429 ""
+      CASE_CLAUSE 434..467
+        IDENT 434..438 "case"
+        MAPPING_PATTERN 439..453
+          L_BRACE 439..440 "{"
+          MAPPING_ITEM 440..452
+            VALUE_PATTERN 440..449
+              IDENT 440..445 "Color"
+              DOT 445..446 "."
+              IDENT 446..449 "RED"
+            COLON 449..450 ":"
+            LITERAL_PATTERN 451..452
+              INT 451..452 "1"
+          R_BRACE 452..453 "}"
+        COLON 453..454 ":"
+        BLOCK 454..467
+          NEWLINE 454..454 ""
+          INDENT 454..454 ""
+          PASS_STMT 463..467
+            PASS_KW 463..467 "pass"
+          NEWLINE 467..467 ""
+          DEDENT 467..467 ""
+      CASE_CLAUSE 472..523
+        IDENT 472..476 "case"
+        OR_PATTERN 477..509
+          LITERAL_PATTERN 477..479
+            MINUS 477..478 "-"
+            INT 478..479 "1"
+          PIPE 480..481 "|"
+          LITERAL_PATTERN 482..485
+            FLOAT 482..485 "1.5"
+          PIPE 486..487 "|"
+          LITERAL_PATTERN 488..490
+            IMAG 488..490 "2j"
+          PIPE 491..492 "|"
+          LITERAL_PATTERN 493..500
+            MINUS 493..494 "-"
+            INT 494..495 "1"
+            PLUS 496..497 "+"
+            IMAG 498..500 "2j"
+          PIPE 501..502 "|"
+          LITERAL_PATTERN 503..509
+            INT 503..504 "3"
+            MINUS 505..506 "-"
+            IMAG 507..509 "4j"
+        COLON 509..510 ":"
+        BLOCK 510..523
+          NEWLINE 510..510 ""
+          INDENT 510..510 ""
+          PASS_STMT 519..523
+            PASS_KW 519..523 "pass"
+          NEWLINE 523..523 ""
+          DEDENT 523..523 ""
+      CASE_CLAUSE 528..588
+        IDENT 528..532 "case"
+        OR_PATTERN 533..574
+          LITERAL_PATTERN 533..548
+            STRING_LIT 533..548
+              STRING 533..539 "\"text\""
+              STRING 540..548 "\"joined\""
+          PIPE 549..550 "|"
+          LITERAL_PATTERN 551..559
+            STRING_LIT 551..559
+              STRING 551..559 "b\"bytes\""
+          PIPE 560..561 "|"
+          LITERAL_PATTERN 562..574
+            STRING_LIT 562..574
+              FSTRING 562..574
+                FSTRING_START 562..564 "f\""
+                FSTRING_MIDDLE 564..573 "formatted"
+                FSTRING_END 573..574 "\""
+        COLON 574..575 ":"
+        BLOCK 575..588
+          NEWLINE 575..575 ""
+          INDENT 575..575 ""
+          PASS_STMT 584..588
+            PASS_KW 584..588 "pass"
+          NEWLINE 588..588 ""
+          DEDENT 588..588 ""
+      CASE_CLAUSE 593..631
+        IDENT 593..597 "case"
+        OR_PATTERN 598..617
+          LITERAL_PATTERN 598..602
+            NONE_KW 598..602 "None"
+          PIPE 603..604 "|"
+          LITERAL_PATTERN 605..609
+            TRUE_KW 605..609 "True"
+          PIPE 610..611 "|"
+          LITERAL_PATTERN 612..617
+            FALSE_KW 612..617 "False"
+        COLON 617..618 ":"
+        BLOCK 618..631
+          NEWLINE 618..618 ""
+          INDENT 618..618 ""
+          PASS_STMT 627..631
+            PASS_KW 627..631 "pass"
+          NEWLINE 631..631 ""
+          DEDENT 631..631 ""
+      CASE_CLAUSE 636..664
+        IDENT 636..640 "case"
+        VALUE_PATTERN 641..650
+          IDENT 641..646 "Color"
+          DOT 646..647 "."
+          IDENT 647..650 "RED"
+        COLON 650..651 ":"
+        BLOCK 651..664
+          NEWLINE 651..651 ""
+          INDENT 651..651 ""
+          PASS_STMT 660..664
+            PASS_KW 660..664 "pass"
+          NEWLINE 664..664 ""
+          DEDENT 664..664 ""
+      CASE_CLAUSE 669..695
+        IDENT 669..673 "case"
+        GROUP_PATTERN 674..681
+          L_PAREN 674..675 "("
+          CAPTURE_PATTERN 675..680
+            IDENT 675..680 "inner"
+          R_PAREN 680..681 ")"
+        COLON 681..682 ":"
+        BLOCK 682..695
+          NEWLINE 682..682 ""
+          INDENT 682..682 ""
+          PASS_STMT 691..695
+            PASS_KW 691..695 "pass"
+          NEWLINE 695..695 ""
+          DEDENT 695..695 ""
+      CASE_CLAUSE 700..723
+        IDENT 700..704 "case"
+        SEQUENCE_PATTERN 705..709
+          L_BRACK 705..706 "["
+          STAR_PATTERN 706..708
+            STAR 706..707 "*"
+            IDENT 707..708 "_"
+          R_BRACK 708..709 "]"
+        COLON 709..710 ":"
+        BLOCK 710..723
+          NEWLINE 710..710 ""
+          INDENT 710..710 ""
+          PASS_STMT 719..723
+            PASS_KW 719..723 "pass"
+          NEWLINE 723..723 ""
+          DEDENT 723..723 ""
+      CASE_CLAUSE 728..748
+        IDENT 728..732 "case"
+        WILDCARD_PATTERN 733..734
+          IDENT 733..734 "_"
+        COLON 734..735 ":"
+        BLOCK 735..748
+          NEWLINE 735..735 ""
+          INDENT 735..735 ""
+          PASS_STMT 744..748
+            PASS_KW 744..748 "pass"
+          NEWLINE 748..748 ""
+          DEDENT 748..748 ""
+      DEDENT 748..748 ""
+  MATCH_STMT 750..795
+    IDENT 750..755 "match"
+    TUPLE_EXPR 756..760
+      NAME 756..757
+        IDENT 756..757 "x"
+      COMMA 757..758 ","
+      NAME 759..760
+        IDENT 759..760 "y"
+    COLON 760..761 ":"
+    MATCH_BLOCK 761..795
+      NEWLINE 761..761 ""
+      INDENT 761..761 ""
+      CASE_CLAUSE 766..795
+        IDENT 766..770 "case"
+        SEQUENCE_PATTERN 771..781
+          LITERAL_PATTERN 771..772
+            INT 771..772 "1"
+          COMMA 772..773 ","
+          STAR_PATTERN 774..781
+            STAR 774..775 "*"
+            IDENT 775..781 "others"
+        COLON 781..782 ":"
+        BLOCK 782..795
+          NEWLINE 782..782 ""
+          INDENT 782..782 ""
+          PASS_STMT 791..795
+            PASS_KW 791..795 "pass"
+          NEWLINE 795..795 ""
+          DEDENT 795..795 ""
+      DEDENT 795..795 ""
+  MATCH_STMT 796..832
+    IDENT 796..801 "match"
+    TUPLE_EXPR 802..814
+      STARRED_EXPR 802..808
+        STAR 802..803 "*"
+        NAME 803..808
+          IDENT 803..808 "items"
+      COMMA 808..809 ","
+      NAME 810..814
+        IDENT 810..814 "last"
+    COLON 814..815 ":"
+    MATCH_BLOCK 815..832
+      NEWLINE 815..815 ""
+      INDENT 815..815 ""
+      CASE_CLAUSE 820..832
+        IDENT 820..824 "case"
+        WILDCARD_PATTERN 825..826
+          IDENT 825..826 "_"
+        COLON 826..827 ":"
+        BLOCK 828..832
+          PASS_STMT 828..832
+            PASS_KW 828..832 "pass"
+          NEWLINE 832..832 ""
+      DEDENT 832..832 ""
+  MATCH_STMT 833..859
+    IDENT 833..838 "match"
+    UNARY_EXPR 839..841
+      MINUS 839..840 "-"
+      NAME 840..841
+        IDENT 840..841 "x"
+    COLON 841..842 ":"
+    MATCH_BLOCK 842..859
+      NEWLINE 842..842 ""
+      INDENT 842..842 ""
+      CASE_CLAUSE 847..859
+        IDENT 847..851 "case"
+        WILDCARD_PATTERN 852..853
+          IDENT 852..853 "_"
+        COLON 853..854 ":"
+        BLOCK 855..859
+          PASS_STMT 855..859
+            PASS_KW 855..859 "pass"
+          NEWLINE 859..859 ""
+      DEDENT 859..859 ""
+  EOF 860..860 ""

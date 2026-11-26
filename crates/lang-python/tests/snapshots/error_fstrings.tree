@@ -1,0 +1,183 @@
+MODULE 0..124
+  EXPR_STMT 0..5
+    STRING_LIT 0..5
+      FSTRING 0..5
+        FSTRING_START 0..2 "f\""
+        REPLACEMENT_FIELD 2..4
+          L_BRACE 2..3 "{"
+          R_BRACE 3..4 "}"
+        FSTRING_END 4..5 "\""
+  NEWLINE 5..5 ""
+  EXPR_STMT 6..12
+    STRING_LIT 6..12
+      FSTRING 6..12
+        FSTRING_START 6..8 "f\""
+        REPLACEMENT_FIELD 8..11
+          L_BRACE 8..9 "{"
+          R_BRACE 10..11 "}"
+        FSTRING_END 11..12 "\""
+  NEWLINE 12..12 ""
+  EXPR_STMT 13..17
+    STRING_LIT 13..17
+      FSTRING 13..17
+        FSTRING_START 13..15 "f\""
+        FSTRING_MIDDLE 15..16 "}"
+        FSTRING_END 16..17 "\""
+  NEWLINE 17..17 ""
+  EXPR_STMT 18..26
+    STRING_LIT 18..26
+      FSTRING 18..26
+        FSTRING_START 18..20 "f\""
+        REPLACEMENT_FIELD 20..25
+          L_BRACE 20..21 "{"
+          NAME 21..22
+            IDENT 21..22 "x"
+          BANG 22..23 "!"
+          IDENT 23..24 "z"
+          R_BRACE 24..25 "}"
+        FSTRING_END 25..26 "\""
+  NEWLINE 26..26 ""
+  EXPR_STMT 27..34
+    STRING_LIT 27..34
+      FSTRING 27..34
+        FSTRING_START 27..29 "f\""
+        REPLACEMENT_FIELD 29..33
+          L_BRACE 29..30 "{"
+          NAME 30..31
+            IDENT 30..31 "x"
+          BANG 31..32 "!"
+          R_BRACE 32..33 "}"
+        FSTRING_END 33..34 "\""
+  NEWLINE 34..34 ""
+  EXPR_STMT 35..44
+    STRING_LIT 35..44
+      FSTRING 35..44
+        FSTRING_START 35..37 "f\""
+        REPLACEMENT_FIELD 37..43
+          L_BRACE 37..38 "{"
+          NAME 38..39
+            IDENT 38..39 "x"
+          BANG 39..40 "!"
+          IDENT 41..42 "r"
+          R_BRACE 42..43 "}"
+        FSTRING_END 43..44 "\""
+  NEWLINE 44..44 ""
+  EXPR_STMT 45..54
+    STRING_LIT 45..54
+      FSTRING 45..54
+        FSTRING_START 45..47 "f\""
+        REPLACEMENT_FIELD 47..53
+          L_BRACE 47..48 "{"
+          NAME 48..49
+            IDENT 48..49 "x"
+          BANG 49..50 "!"
+          IDENT 50..51 "r"
+          ERROR 51..52
+            EQ 51..52 "="
+          R_BRACE 52..53 "}"
+        FSTRING_END 53..54 "\""
+  NEWLINE 54..54 ""
+  EXPR_STMT 55..71
+    STRING_LIT 55..71
+      FSTRING 55..71
+        FSTRING_START 55..57 "f\""
+        REPLACEMENT_FIELD 57..70
+          L_BRACE 57..58 "{"
+          LAMBDA_EXPR 58..67
+            LAMBDA_KW 58..64 "lambda"
+            PARAMETERS 65..66
+              PARAM 65..66
+                IDENT 65..66 "x"
+            COLON 66..67 ":"
+          ERROR 67..69
+            FSTRING_MIDDLE 67..69 " 1"
+          R_BRACE 69..70 "}"
+        FSTRING_END 70..71 "\""
+  NEWLINE 71..71 ""
+  EXPR_STMT 72..90
+    STRING_LIT 72..90
+      FSTRING 72..90
+        FSTRING_START 72..74 "f\""
+        REPLACEMENT_FIELD 74..89
+          L_BRACE 74..75 "{"
+          NAME 75..76
+            IDENT 75..76 "x"
+          COLON 76..77 ":"
+          FORMAT_SPEC 77..88
+            REPLACEMENT_FIELD 77..88
+              L_BRACE 77..78 "{"
+              NAME 78..79
+                IDENT 78..79 "y"
+              COLON 79..80 ":"
+              FORMAT_SPEC 80..87
+                REPLACEMENT_FIELD 80..87
+                  L_BRACE 80..81 "{"
+                  NAME 81..82
+                    IDENT 81..82 "z"
+                  COLON 82..83 ":"
+                  FORMAT_SPEC 83..86
+                    REPLACEMENT_FIELD 83..86
+                      L_BRACE 83..84 "{"
+                      NAME 84..85
+                        IDENT 84..85 "w"
+                      R_BRACE 85..86 "}"
+                  R_BRACE 86..87 "}"
+              R_BRACE 87..88 "}"
+          R_BRACE 88..89 "}"
+        FSTRING_END 89..90 "\""
+  NEWLINE 90..90 ""
+  EXPR_STMT 91..99
+    STRING_LIT 91..99
+      FSTRING 91..99
+        FSTRING_START 91..93 "f\""
+        REPLACEMENT_FIELD 93..98
+          L_BRACE 93..94 "{"
+          NAME 94..95
+            IDENT 94..95 "a"
+          ERROR 96..97
+            IDENT 96..97 "b"
+          R_BRACE 97..98 "}"
+        FSTRING_END 98..99 "\""
+  NEWLINE 99..99 ""
+  EXPR_STMT 100..108
+    STRING_LIT 100..108
+      FSTRING 100..108
+        FSTRING_START 100..102 "f\""
+        REPLACEMENT_FIELD 102..108
+          L_BRACE 102..103 "{"
+          NAME 103..104
+            IDENT 103..104 "x"
+          COLON 104..105 ":"
+          FORMAT_SPEC 105..108
+            FSTRING_MIDDLE 105..108 "abc"
+  NEWLINE 108..108 ""
+  EXPR_STMT 109..113
+    STRING_LIT 109..113
+      FSTRING 109..113
+        FSTRING_START 109..111 "f\""
+        REPLACEMENT_FIELD 111..113
+          L_BRACE 111..112 "{"
+          NAME 112..113
+            IDENT 112..113 "x"
+  NEWLINE 113..113 ""
+  ASSIGN_STMT 114..123
+    NAME 114..119
+      IDENT 114..119 "after"
+    EQ 120..121 "="
+    LITERAL 122..123
+      INT 122..123 "1"
+  NEWLINE 123..123 ""
+  EOF 124..124 ""
+error 3..4: f-string: valid expression required before '}'
+error 10..11: f-string: valid expression required before '}'
+error 15..16: f-string: single '}' is not allowed
+error 23..24: f-string: invalid conversion character 'z': expected 's', 'r', or 'a'
+error 32..33: f-string: missing conversion character
+error 41..42: f-string: conversion type must come right after the exclamation mark
+error 51..52: expected `}`
+error 67..69: expected expression
+error 83..84: f-string: expressions nested too deeply
+error 96..97: expected `}`
+error 108..108: f-string: newlines are not allowed in format specifiers for single quoted f-strings
+error 108..108: expected `}`
+error 113..113: expected `}`

@@ -1,0 +1,202 @@
+MODULE 0..298
+  MATCH_STMT 0..283
+    IDENT 0..5 "match"
+    NAME 6..7
+      IDENT 6..7 "x"
+    COLON 7..8 ":"
+    MATCH_BLOCK 8..283
+      NEWLINE 8..8 ""
+      INDENT 8..8 ""
+      CASE_CLAUSE 13..29
+        IDENT 13..17 "case"
+        LITERAL_PATTERN 18..23
+          INT 18..19 "1"
+          PLUS 20..21 "+"
+          INT 22..23 "2"
+        COLON 23..24 ":"
+        BLOCK 25..29
+          PASS_STMT 25..29
+            PASS_KW 25..29 "pass"
+          NEWLINE 29..29 ""
+      CASE_CLAUSE 34..51
+        IDENT 34..38 "case"
+        LITERAL_PATTERN 39..45
+          IMAG 39..41 "1j"
+          PLUS 42..43 "+"
+          INT 44..45 "2"
+        COLON 45..46 ":"
+        BLOCK 47..51
+          PASS_STMT 47..51
+            PASS_KW 47..51 "pass"
+          NEWLINE 51..51 ""
+      CASE_CLAUSE 56..71
+        IDENT 56..60 "case"
+        LITERAL_PATTERN 61..62
+          MINUS 61..62 "-"
+        ERROR 62..65
+          L_PAREN 62..63 "("
+          INT 63..64 "1"
+          R_PAREN 64..65 ")"
+        COLON 65..66 ":"
+        BLOCK 67..71
+          PASS_STMT 67..71
+            PASS_KW 67..71 "pass"
+          NEWLINE 71..71 ""
+      CASE_CLAUSE 76..89
+        IDENT 76..80 "case"
+        STAR_PATTERN 81..83
+          STAR 81..82 "*"
+          IDENT 82..83 "a"
+        COLON 83..84 ":"
+        BLOCK 85..89
+          PASS_STMT 85..89
+            PASS_KW 85..89 "pass"
+          NEWLINE 89..89 ""
+      CASE_CLAUSE 94..118
+        IDENT 94..98 "case"
+        MAPPING_PATTERN 99..112
+          L_BRACE 99..100 "{"
+          DOUBLE_STAR_PATTERN 100..103
+            STAR_STAR 100..102 "**"
+            IDENT 102..103 "r"
+          COMMA 103..104 ","
+          MAPPING_ITEM 105..111
+            LITERAL_PATTERN 105..108
+              STRING_LIT 105..108
+                STRING 105..108 "\"a\""
+            COLON 108..109 ":"
+            LITERAL_PATTERN 110..111
+              INT 110..111 "1"
+          R_BRACE 111..112 "}"
+        COLON 112..113 ":"
+        BLOCK 114..118
+          PASS_STMT 114..118
+            PASS_KW 114..118 "pass"
+          NEWLINE 118..118 ""
+      CASE_CLAUSE 123..140
+        IDENT 123..127 "case"
+        MAPPING_PATTERN 128..134
+          L_BRACE 128..129 "{"
+          MAPPING_ITEM 129..133
+            CAPTURE_PATTERN 129..130
+              IDENT 129..130 "a"
+            COLON 130..131 ":"
+            LITERAL_PATTERN 132..133
+              INT 132..133 "1"
+          R_BRACE 133..134 "}"
+        COLON 134..135 ":"
+        BLOCK 136..140
+          PASS_STMT 136..140
+            PASS_KW 136..140 "pass"
+          NEWLINE 140..140 ""
+      CASE_CLAUSE 145..165
+        IDENT 145..149 "case"
+        CLASS_PATTERN 150..159
+          DOTTED_NAME 150..151
+            IDENT 150..151 "A"
+          L_PAREN 151..152 "("
+          KEYWORD_PATTERN 152..155
+            IDENT 152..153 "b"
+            EQ 153..154 "="
+            CAPTURE_PATTERN 154..155
+              IDENT 154..155 "c"
+          COMMA 155..156 ","
+          CAPTURE_PATTERN 157..158
+            IDENT 157..158 "d"
+          R_PAREN 158..159 ")"
+        COLON 159..160 ":"
+        BLOCK 161..165
+          PASS_STMT 161..165
+            PASS_KW 161..165 "pass"
+          NEWLINE 165..165 ""
+      CASE_CLAUSE 170..187
+        IDENT 170..174 "case"
+        AS_PATTERN 175..181
+          WILDCARD_PATTERN 175..176
+            IDENT 175..176 "_"
+          AS_KW 177..179 "as"
+          IDENT 180..181 "_"
+        COLON 181..182 ":"
+        BLOCK 183..187
+          PASS_STMT 183..187
+            PASS_KW 183..187 "pass"
+          NEWLINE 187..187 ""
+      CASE_CLAUSE 192..211
+        IDENT 192..196 "case"
+        AS_PATTERN 197..203
+          CAPTURE_PATTERN 197..198
+            IDENT 197..198 "a"
+          AS_KW 199..201 "as"
+          IDENT 202..203 "b"
+        ERROR 203..205
+          DOT 203..204 "."
+          IDENT 204..205 "c"
+        COLON 205..206 ":"
+        BLOCK 207..211
+          PASS_STMT 207..211
+            PASS_KW 207..211 "pass"
+          NEWLINE 211..211 ""
+      CASE_CLAUSE 216..233
+        IDENT 216..220 "case"
+        VALUE_PATTERN 221..227
+          IDENT 221..222 "_"
+          DOT 222..223 "."
+          IDENT 223..227 "attr"
+        COLON 227..228 ":"
+        BLOCK 229..233
+          PASS_STMT 229..233
+            PASS_KW 229..233 "pass"
+          NEWLINE 233..233 ""
+      CASE_CLAUSE 238..265
+        IDENT 238..242 "case"
+        SEQUENCE_PATTERN 243..249
+          L_BRACK 243..244 "["
+          CAPTURE_PATTERN 244..245
+            IDENT 244..245 "a"
+          COMMA 245..246 ","
+          CAPTURE_PATTERN 247..248
+            IDENT 247..248 "b"
+          COMMA 248..249 ","
+        COLON 249..250 ":"
+        BLOCK 251..265
+          PASS_STMT 251..255
+            PASS_KW 251..255 "pass"
+          ERROR 260..265
+            IDENT 260..261 "x"
+            EQ 262..263 "="
+            INT 264..265 "1"
+          NEWLINE 265..265 ""
+      CASE_CLAUSE 270..283
+        IDENT 270..274 "case"
+        CAPTURE_PATTERN 275..277
+          IDENT 275..277 "ok"
+        COLON 277..278 ":"
+        BLOCK 279..283
+          PASS_STMT 279..283
+            PASS_KW 279..283 "pass"
+          NEWLINE 283..283 ""
+      DEDENT 283..283 ""
+  MATCH_STMT 284..297
+    IDENT 284..289 "match"
+    NAME 290..291
+      IDENT 290..291 "x"
+    COLON 291..292 ":"
+    MATCH_BLOCK 292..297
+      NEWLINE 292..292 ""
+      ERROR 293..297
+        PASS_KW 293..297 "pass"
+      NEWLINE 297..297 ""
+  EOF 298..298 ""
+error 22..23: imaginary number required in complex literal
+error 44..45: real number required in complex literal
+error 62..63: expected number
+error 83..84: a star pattern needs a sequence around it
+error 105..108: the double star pattern must come last
+error 130..131: mapping pattern keys must be literals or attribute lookups
+error 157..158: positional patterns follow keyword patterns
+error 180..181: cannot use '_' as a target
+error 203..204: cannot use attribute as pattern target
+error 221..222: the wildcard `_` cannot be used as a name
+error 249..250: expected pattern
+error 260..261: expected newline
+error 293..297: expected an indented block of `case` clauses

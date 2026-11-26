@@ -1,0 +1,221 @@
+MODULE 0..280
+  ASSIGN_STMT 0..5
+    NAME 0..1
+      IDENT 0..1 "x"
+    EQ 2..3 "="
+    LITERAL 4..5
+      INT 4..5 "1"
+  NEWLINE 5..5 ""
+  ASSIGN_STMT 6..19
+    NAME 6..7
+      IDENT 6..7 "a"
+    EQ 8..9 "="
+    NAME 10..11
+      IDENT 10..11 "b"
+    EQ 12..13 "="
+    NAME 14..15
+      IDENT 14..15 "c"
+    EQ 16..17 "="
+    LITERAL 18..19
+      INT 18..19 "0"
+  NEWLINE 19..19 ""
+  ASSIGN_STMT 20..31
+    TUPLE_EXPR 20..24
+      NAME 20..21
+        IDENT 20..21 "a"
+      COMMA 21..22 ","
+      NAME 23..24
+        IDENT 23..24 "b"
+    EQ 25..26 "="
+    TUPLE_EXPR 27..31
+      NAME 27..28
+        IDENT 27..28 "b"
+      COMMA 28..29 ","
+      NAME 30..31
+        IDENT 30..31 "a"
+  NEWLINE 31..31 ""
+  ASSIGN_STMT 32..52
+    TUPLE_EXPR 32..44
+      NAME 32..37
+        IDENT 32..37 "first"
+      COMMA 37..38 ","
+      STARRED_EXPR 39..44
+        STAR 39..40 "*"
+        NAME 40..44
+          IDENT 40..44 "rest"
+    EQ 45..46 "="
+    NAME 47..52
+      IDENT 47..52 "items"
+  NEWLINE 52..52 ""
+  ASSIGN_STMT 53..72
+    LIST_EXPR 53..64
+      L_BRACK 53..54 "["
+      NAME 54..55
+        IDENT 54..55 "x"
+      COMMA 55..56 ","
+      TUPLE_EXPR 57..63
+        L_PAREN 57..58 "("
+        NAME 58..59
+          IDENT 58..59 "y"
+        COMMA 59..60 ","
+        NAME 61..62
+          IDENT 61..62 "z"
+        R_PAREN 62..63 ")"
+      R_BRACK 63..64 "]"
+    EQ 65..66 "="
+    NAME 67..72
+      IDENT 67..72 "point"
+  NEWLINE 72..72 ""
+  ASSIGN_STMT 73..96
+    TUPLE_EXPR 73..89
+      ATTRIBUTE_EXPR 73..81
+        NAME 73..76
+          IDENT 73..76 "obj"
+        DOT 76..77 "."
+        IDENT 77..81 "attr"
+      COMMA 81..82 ","
+      SUBSCRIPT_EXPR 83..89
+        NAME 83..86
+          IDENT 83..86 "seq"
+        L_BRACK 86..87 "["
+        LITERAL 87..88
+          INT 87..88 "0"
+        R_BRACK 88..89 "]"
+    EQ 90..91 "="
+    TUPLE_EXPR 92..96
+      LITERAL 92..93
+        INT 92..93 "1"
+      COMMA 93..94 ","
+      LITERAL 95..96
+        INT 95..96 "2"
+  NEWLINE 96..96 ""
+  ANN_ASSIGN_STMT 97..103
+    NAME 97..98
+      IDENT 97..98 "x"
+    COLON 98..99 ":"
+    NAME 100..103
+      IDENT 100..103 "int"
+  NEWLINE 103..103 ""
+  ANN_ASSIGN_STMT 104..121
+    NAME 104..105
+      IDENT 104..105 "y"
+    COLON 105..106 ":"
+    SUBSCRIPT_EXPR 107..116
+      NAME 107..111
+        IDENT 107..111 "list"
+      L_BRACK 111..112 "["
+      NAME 112..115
+        IDENT 112..115 "int"
+      R_BRACK 115..116 "]"
+    EQ 117..118 "="
+    LIST_EXPR 119..121
+      L_BRACK 119..120 "["
+      R_BRACK 120..121 "]"
+  NEWLINE 121..121 ""
+  ANN_ASSIGN_STMT 122..143
+    ATTRIBUTE_EXPR 122..132
+      NAME 122..126
+        IDENT 122..126 "self"
+      DOT 126..127 "."
+      IDENT 127..132 "value"
+    COLON 132..133 ":"
+    NAME 134..137
+      IDENT 134..137 "str"
+    EQ 138..139 "="
+    STRING_LIT 140..143
+      STRING 140..143 "\"a\""
+  NEWLINE 143..143 ""
+  ANN_ASSIGN_STMT 144..159
+    PAREN_EXPR 144..150
+      L_PAREN 144..145 "("
+      NAME 145..149
+        IDENT 145..149 "name"
+      R_PAREN 149..150 ")"
+    COLON 150..151 ":"
+    NAME 152..155
+      IDENT 152..155 "int"
+    EQ 156..157 "="
+    LITERAL 158..159
+      INT 158..159 "0"
+  NEWLINE 159..159 ""
+  AUG_ASSIGN_STMT 160..170
+    NAME 160..165
+      IDENT 160..165 "count"
+    PLUS_EQ 166..168 "+="
+    LITERAL 169..170
+      INT 169..170 "1"
+  NEWLINE 170..170 ""
+  AUG_ASSIGN_STMT 171..186
+    NAME 171..177
+      IDENT 171..177 "matrix"
+    AT_EQ 178..180 "@="
+    NAME 181..186
+      IDENT 181..186 "other"
+  NEWLINE 186..186 ""
+  AUG_ASSIGN_STMT 187..197
+    NAME 187..191
+      IDENT 187..191 "bits"
+    SHR_EQ 192..195 ">>="
+    LITERAL 196..197
+      INT 196..197 "2"
+  NEWLINE 197..197 ""
+  AUG_ASSIGN_STMT 198..209
+    NAME 198..203
+      IDENT 198..203 "power"
+    STAR_STAR_EQ 204..207 "**="
+    LITERAL 208..209
+      INT 208..209 "3"
+  NEWLINE 209..209 ""
+  AUG_ASSIGN_STMT 210..221
+    NAME 210..215
+      IDENT 210..215 "floor"
+    SLASH_SLASH_EQ 216..219 "//="
+    LITERAL 220..221
+      INT 220..221 "2"
+  NEWLINE 221..221 ""
+  ASSIGN_STMT 222..235
+    NAME 222..227
+      IDENT 222..227 "value"
+    EQ 228..229 "="
+    YIELD_EXPR 230..235
+      YIELD_KW 230..235 "yield"
+  NEWLINE 235..235 ""
+  ASSIGN_STMT 236..260
+    NAME 236..241
+      IDENT 236..241 "total"
+    EQ 242..243 "="
+    YIELD_EXPR 244..260
+      YIELD_KW 244..249 "yield"
+      FROM_KW 250..254 "from"
+      CALL_EXPR 255..260
+        NAME 255..258
+          IDENT 255..258 "gen"
+        ARG_LIST 258..260
+          L_PAREN 258..259 "("
+          R_PAREN 259..260 ")"
+  NEWLINE 260..260 ""
+  ASSIGN_STMT 261..268
+    TUPLE_EXPR 261..263
+      L_PAREN 261..262 "("
+      R_PAREN 262..263 ")"
+    EQ 264..265 "="
+    LIST_EXPR 266..268
+      L_BRACK 266..267 "["
+      R_BRACK 267..268 "]"
+  NEWLINE 268..268 ""
+  ASSIGN_STMT 269..279
+    NAME 269..270
+      IDENT 269..270 "x"
+    EQ 271..272 "="
+    TUPLE_EXPR 273..279
+      STARRED_EXPR 273..275
+        STAR 273..274 "*"
+        NAME 274..275
+          IDENT 274..275 "a"
+      COMMA 275..276 ","
+      STARRED_EXPR 277..279
+        STAR 277..278 "*"
+        NAME 278..279
+          IDENT 278..279 "b"
+  NEWLINE 279..279 ""
+  EOF 280..280 ""

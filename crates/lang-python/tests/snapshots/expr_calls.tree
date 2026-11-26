@@ -1,0 +1,238 @@
+MODULE 0..176
+  EXPR_STMT 0..3
+    CALL_EXPR 0..3
+      NAME 0..1
+        IDENT 0..1 "f"
+      ARG_LIST 1..3
+        L_PAREN 1..2 "("
+        R_PAREN 2..3 ")"
+  NEWLINE 3..3 ""
+  EXPR_STMT 4..39
+    CALL_EXPR 4..39
+      NAME 4..5
+        IDENT 4..5 "f"
+      ARG_LIST 5..39
+        L_PAREN 5..6 "("
+        NAME 6..7
+          IDENT 6..7 "a"
+        COMMA 7..8 ","
+        NAME 9..10
+          IDENT 9..10 "b"
+        COMMA 10..11 ","
+        STARRED_EXPR 12..17
+          STAR 12..13 "*"
+          NAME 13..17
+            IDENT 13..17 "args"
+        COMMA 17..18 ","
+        KEYWORD_ARG 19..28
+          IDENT 19..22 "key"
+          EQ 22..23 "="
+          NAME 23..28
+            IDENT 23..28 "value"
+        COMMA 28..29 ","
+        DOUBLE_STARRED_EXPR 30..38
+          STAR_STAR 30..32 "**"
+          NAME 32..38
+            IDENT 32..38 "kwargs"
+        R_PAREN 38..39 ")"
+  NEWLINE 39..39 ""
+  EXPR_STMT 40..63
+    CALL_EXPR 40..63
+      NAME 40..41
+        IDENT 40..41 "f"
+      ARG_LIST 41..63
+        L_PAREN 41..42 "("
+        STARRED_EXPR 42..44
+          STAR 42..43 "*"
+          NAME 43..44
+            IDENT 43..44 "a"
+        COMMA 44..45 ","
+        STARRED_EXPR 46..48
+          STAR 46..47 "*"
+          NAME 47..48
+            IDENT 47..48 "b"
+        COMMA 48..49 ","
+        KEYWORD_ARG 50..53
+          IDENT 50..51 "c"
+          EQ 51..52 "="
+          LITERAL 52..53
+            INT 52..53 "1"
+        COMMA 53..54 ","
+        STARRED_EXPR 55..57
+          STAR 55..56 "*"
+          NAME 56..57
+            IDENT 56..57 "d"
+        COMMA 57..58 ","
+        DOUBLE_STARRED_EXPR 59..62
+          STAR_STAR 59..61 "**"
+          NAME 61..62
+            IDENT 61..62 "e"
+        R_PAREN 62..63 ")"
+  NEWLINE 63..63 ""
+  EXPR_STMT 64..87
+    CALL_EXPR 64..87
+      SUBSCRIPT_EXPR 64..84
+        ATTRIBUTE_EXPR 64..81
+          CALL_EXPR 64..76
+            ATTRIBUTE_EXPR 64..74
+              NAME 64..67
+                IDENT 64..67 "obj"
+              DOT 67..68 "."
+              IDENT 68..74 "method"
+            ARG_LIST 74..76
+              L_PAREN 74..75 "("
+              R_PAREN 75..76 ")"
+          DOT 76..77 "."
+          IDENT 77..81 "attr"
+        L_BRACK 81..82 "["
+        LITERAL 82..83
+          INT 82..83 "0"
+        R_BRACK 83..84 "]"
+      ARG_LIST 84..87
+        L_PAREN 84..85 "("
+        LITERAL 85..86
+          INT 85..86 "1"
+        R_PAREN 86..87 ")"
+  NEWLINE 87..87 ""
+  EXPR_STMT 88..92
+    SUBSCRIPT_EXPR 88..92
+      NAME 88..89
+        IDENT 88..89 "a"
+      L_BRACK 89..90 "["
+      LITERAL 90..91
+        INT 90..91 "1"
+      R_BRACK 91..92 "]"
+  NEWLINE 92..92 ""
+  EXPR_STMT 93..99
+    SUBSCRIPT_EXPR 93..99
+      NAME 93..94
+        IDENT 93..94 "a"
+      L_BRACK 94..95 "["
+      SLICE 95..98
+        LITERAL 95..96
+          INT 95..96 "1"
+        COLON 96..97 ":"
+        LITERAL 97..98
+          INT 97..98 "2"
+      R_BRACK 98..99 "]"
+  NEWLINE 99..99 ""
+  EXPR_STMT 100..106
+    SUBSCRIPT_EXPR 100..106
+      NAME 100..101
+        IDENT 100..101 "a"
+      L_BRACK 101..102 "["
+      SLICE 102..105
+        COLON 102..103 ":"
+        COLON 103..104 ":"
+        LITERAL 104..105
+          INT 104..105 "2"
+      R_BRACK 105..106 "]"
+  NEWLINE 106..106 ""
+  EXPR_STMT 107..114
+    SUBSCRIPT_EXPR 107..114
+      NAME 107..108
+        IDENT 107..108 "a"
+      L_BRACK 108..109 "["
+      TUPLE_EXPR 109..113
+        SLICE 109..110
+          COLON 109..110 ":"
+        COMMA 110..111 ","
+        LITERAL 112..113
+          INT 112..113 "1"
+      R_BRACK 113..114 "]"
+  NEWLINE 114..114 ""
+  EXPR_STMT 115..131
+    SUBSCRIPT_EXPR 115..131
+      NAME 115..116
+        IDENT 115..116 "a"
+      L_BRACK 116..117 "["
+      TUPLE_EXPR 117..130
+        SLICE 117..120
+          LITERAL 117..118
+            INT 117..118 "1"
+          COLON 118..119 ":"
+          LITERAL 119..120
+            INT 119..120 "2"
+        COMMA 120..121 ","
+        SLICE 122..125
+          COLON 122..123 ":"
+          COLON 123..124 ":"
+          LITERAL 124..125
+            INT 124..125 "3"
+        COMMA 125..126 ","
+        LITERAL 127..130
+          ELLIPSIS 127..130 "..."
+      R_BRACK 130..131 "]"
+  NEWLINE 131..131 ""
+  EXPR_STMT 132..139
+    SUBSCRIPT_EXPR 132..139
+      NAME 132..133
+        IDENT 132..133 "a"
+      L_BRACK 133..134 "["
+      STARRED_EXPR 134..138
+        STAR 134..135 "*"
+        NAME 135..138
+          IDENT 135..138 "idx"
+      R_BRACK 138..139 "]"
+  NEWLINE 139..139 ""
+  EXPR_STMT 140..150
+    SUBSCRIPT_EXPR 140..150
+      NAME 140..141
+        IDENT 140..141 "a"
+      L_BRACK 141..142 "["
+      TUPLE_EXPR 142..149
+        STARRED_EXPR 142..146
+          STAR 142..143 "*"
+          NAME 143..146
+            IDENT 143..146 "idx"
+        COMMA 146..147 ","
+        LITERAL 148..149
+          INT 148..149 "0"
+      R_BRACK 149..150 "]"
+  NEWLINE 150..150 ""
+  EXPR_STMT 151..158
+    SUBSCRIPT_EXPR 151..158
+      NAME 151..152
+        IDENT 151..152 "a"
+      L_BRACK 152..153 "["
+      NAMED_EXPR 153..157
+        NAME 153..154
+          IDENT 153..154 "x"
+        COLON_EQ 154..156 ":="
+        LITERAL 156..157
+          INT 156..157 "1"
+      R_BRACK 157..158 "]"
+  NEWLINE 158..158 ""
+  EXPR_STMT 159..164
+    SUBSCRIPT_EXPR 159..164
+      NAME 159..160
+        IDENT 159..160 "a"
+      L_BRACK 160..161 "["
+      TUPLE_EXPR 161..163
+        L_PAREN 161..162 "("
+        R_PAREN 162..163 ")"
+      R_BRACK 163..164 "]"
+  NEWLINE 164..164 ""
+  EXPR_STMT 165..175
+    CALL_EXPR 165..175
+      CALL_EXPR 165..172
+        CALL_EXPR 165..169
+          NAME 165..166
+            IDENT 165..166 "f"
+          ARG_LIST 166..169
+            L_PAREN 166..167 "("
+            NAME 167..168
+              IDENT 167..168 "a"
+            R_PAREN 168..169 ")"
+        ARG_LIST 169..172
+          L_PAREN 169..170 "("
+          NAME 170..171
+            IDENT 170..171 "b"
+          R_PAREN 171..172 ")"
+      ARG_LIST 172..175
+        L_PAREN 172..173 "("
+        NAME 173..174
+          IDENT 173..174 "c"
+        R_PAREN 174..175 ")"
+  NEWLINE 175..175 ""
+  EOF 176..176 ""

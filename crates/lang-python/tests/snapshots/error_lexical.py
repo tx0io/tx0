@@ -1,0 +1,16 @@
+x = 1abc
+y = 0x
+z = 0b102
+w = 0o8
+v = 1__0
+u = 1_
+t = 01
+s = 1e
+r = 1.real
+q = $
+p = a ? b
+o = `x`
+n = 1 \ 2
+m = a ! b
+k = π
+j = x€

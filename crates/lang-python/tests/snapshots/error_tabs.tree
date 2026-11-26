@@ -1,0 +1,36 @@
+MODULE 0..38
+  IF_STMT 0..24
+    IF_KW 0..2 "if"
+    NAME 3..4
+      IDENT 3..4 "x"
+    COLON 4..5 ":"
+    BLOCK 5..24
+      NEWLINE 5..5 ""
+      INDENT 5..5 ""
+      PASS_STMT 7..11
+        PASS_KW 7..11 "pass"
+      NEWLINE 11..11 ""
+      PASS_STMT 20..24
+        PASS_KW 20..24 "pass"
+      NEWLINE 24..24 ""
+      DEDENT 24..24 ""
+  IF_STMT 25..34
+    IF_KW 25..27 "if"
+    NAME 28..29
+      IDENT 28..29 "y"
+    COLON 29..30 ":"
+    BLOCK 30..34
+      NEWLINE 30..30 ""
+      INDENT 30..30 ""
+      EXPR_STMT 33..34
+        NAME 33..34
+          IDENT 33..34 "a"
+      NEWLINE 34..34 ""
+      DEDENT 34..34 ""
+  EXPR_STMT 36..37
+    NAME 36..37
+      IDENT 36..37 "b"
+  NEWLINE 37..37 ""
+  EOF 38..38 ""
+error 12..20: inconsistent use of tabs and spaces in indentation
+error 35..36: unindent does not match any outer indentation level
