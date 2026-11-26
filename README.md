@@ -38,13 +38,15 @@ millisecond of a change, and a cold scan takes about half a second on a laptop.
 | Crate | Purpose |
 |---|---|
 | [`tx0`](crates/cli) | The command: `status`, `tree`, `diff` and `watch` |
+| [`tx0-format`](crates/format) | Versioned binary format for artifacts, read without copying and validated once |
+| [`tx0-json`](crates/json) | Strict JSON reader and byte-stable writer |
 | [`tx0-fingerprint`](crates/fingerprint) | BLAKE3 fingerprints in named domains, and a fixed encoding for hashing values |
 | [`tx0-query`](crates/query) | Incremental computation with early cutoff |
 | [`tx0-store`](crates/store) | Content-addressed store for immutable objects |
 | [`tx0-index`](crates/index) | File index that reads only changed files, git-compatible ignore rules, a Merkle tree |
 | [`tx0-diagnostics`](crates/diagnostics) | Findings and fixes, written for people, as JSON lines and as SARIF |
 | [`tx0-sys`](crates/sys) | Change notifications from the operating system; the only crate with `unsafe` |
-| [`tx0-testkit`](crates/testkit) | Deterministic generators and seeded test cases |
+| [`tx0-testkit`](crates/testkit) | Generated tests with shrinking to minimal cases, snapshots, replay by seed |
 
 [ARCHITECTURE.md](ARCHITECTURE.md) describes how the parts fit together.
 
@@ -57,7 +59,8 @@ TX0_SEED=1234 cargo test <name>          # replay one generated case
 cargo xtask policy                       # repository checks
 ```
 
-Generated tests print the seed of any failing case, so every failure can be replayed.
+Generated tests shrink a failing case to a minimal one and print how to replay it.
+Snapshot tests are updated with `TX0_UPDATE_SNAPSHOTS=1`.
 
 ## License
 
