@@ -7,11 +7,17 @@
 //! with its fan-out until it is exhausted or new work arrives, so claiming an item touches no
 //! lock shared by all workers.
 //!
+//! A worker that blocks inside a query cannot take other work, since that work might need a
+//! slot held further down its stack. Instead it wakes a spare worker, so that `threads`
+//! workers stay able to run; when the blocked one continues, the surplus spare parks again as
+//! soon as it is idle. The number of spares is bounded, and beyond it a worker simply blocks.
+//!
 //! A fan-out is structured: its caller returns only after every claimed item has finished,
 //! including when items panic or are cancelled. No work of a request outlives the request,
 //! which is what lets an edit wait for the requests of a revision and then change inputs.
 
 use std::any::Any;
+use std::cell::Cell;
 use std::panic::{self, AssertUnwindSafe};
 use std::sync::Arc;
 
@@ -20,6 +26,11 @@ use crate::run::Run;
 use crate::sync::{self, AtomicBool, AtomicU64, AtomicUsize, Condvar, JoinHandle, Mutex, chaos};
 use crate::table::NodeId;
 use crate::wait::{self, Outcome, Target};
+
+thread_local! {
+    /// Whether the current thread is a worker, which a spare can replace while it blocks.
+    static WORKER: Cell<bool> = const { Cell::new(false) };
+}
 
 /// The workers of an engine. Dropping it stops and joins them.
 #[derive(Debug)]
@@ -32,15 +43,35 @@ pub(crate) struct Pool {
 pub(crate) struct PoolShared {
     open: Mutex<Open>,
     work: Condvar,
+    /// Where spares park while enough workers can run.
+    parked: Condvar,
     /// Counts submitted jobs, so that a busy worker notices new work without locking `open`.
     submitted: AtomicU64,
     threads: usize,
+    spare_threads: usize,
+    chaos: Option<u64>,
+    spares: Mutex<Vec<JoinHandle>>,
 }
 
 #[derive(Debug, Default)]
 struct Open {
     jobs: [Vec<Arc<dyn Job>>; 3],
     shutdown: bool,
+    /// Worker threads started, the first `threads` of them at once and spares on demand.
+    workers: usize,
+    /// Workers blocked inside a query.
+    blocked: usize,
+    /// Spares waiting in `parked`.
+    parked: usize,
+    /// Spares told to leave `parked` that have not left yet.
+    unparked: usize,
+}
+
+impl Open {
+    /// Workers that can run work: neither blocked nor parked.
+    fn able(&self) -> usize {
+        self.workers - self.blocked - self.parked
+    }
 }
 
 /// Work that idle workers can take part in.
@@ -53,19 +84,18 @@ trait Job: Send + Sync + std::fmt::Debug {
 }
 
 impl Pool {
-    pub(crate) fn new(threads: usize, chaos: Option<u64>) -> Self {
+    pub(crate) fn new(threads: usize, spare_threads: usize, chaos: Option<u64>) -> Self {
         let shared = Arc::new(PoolShared {
-            open: Mutex::default(),
+            open: Mutex::new(Open { workers: threads, ..Open::default() }),
             work: Condvar::new(),
+            parked: Condvar::new(),
             submitted: AtomicU64::new(0),
             threads,
+            spare_threads,
+            chaos,
+            spares: Mutex::new(Vec::new()),
         });
-        let workers = (0..threads)
-            .map(|index| {
-                let shared = Arc::clone(&shared);
-                sync::spawn(format!("tx0-query-{index}"), move || worker(&shared, index, chaos))
-            })
-            .collect();
+        let workers = (0..threads).map(|index| shared.start(index)).collect();
         Self { shared, workers }
     }
 
@@ -78,8 +108,13 @@ impl Drop for Pool {
     fn drop(&mut self) {
         self.shared.open.lock().shutdown = true;
         self.shared.work.notify_all();
+        self.shared.parked.notify_all();
         for worker in self.workers.drain(..) {
             worker.join();
+        }
+        let spares = std::mem::take(&mut *self.shared.spares.lock());
+        for spare in spares {
+            spare.join();
         }
     }
 }
@@ -87,6 +122,11 @@ impl Drop for Pool {
 impl PoolShared {
     pub(crate) fn threads(&self) -> usize {
         self.threads
+    }
+
+    fn start(self: &Arc<Self>, index: usize) -> JoinHandle {
+        let shared = Arc::clone(self);
+        sync::spawn(format!("tx0-query-{index}"), move || worker(&shared, index))
     }
 
     fn submit(&self, job: Arc<dyn Job>) {
@@ -104,6 +144,42 @@ impl PoolShared {
             jobs.remove(position);
         }
     }
+
+    /// Called before the current thread blocks. If it is a worker, a spare takes its place
+    /// until the returned guard is dropped.
+    pub(crate) fn blocking(self: &Arc<Self>) -> Blocking<'_> {
+        if !WORKER.get() {
+            return Blocking(None);
+        }
+        let mut open = self.open.lock();
+        open.blocked += 1;
+        if open.able() < self.threads {
+            if open.parked > 0 {
+                open.parked -= 1;
+                open.unparked += 1;
+                drop(open);
+                self.parked.notify_one();
+            } else if open.workers < self.threads + self.spare_threads {
+                let index = open.workers;
+                open.workers += 1;
+                drop(open);
+                let spare = self.start(index);
+                self.spares.lock().push(spare);
+            }
+        }
+        Blocking(Some(self))
+    }
+}
+
+/// A worker that is blocked. Dropping it counts the worker as able to run again.
+pub(crate) struct Blocking<'a>(Option<&'a PoolShared>);
+
+impl Drop for Blocking<'_> {
+    fn drop(&mut self) {
+        if let Some(pool) = self.0 {
+            pool.open.lock().blocked -= 1;
+        }
+    }
 }
 
 impl Open {
@@ -116,16 +192,33 @@ impl Open {
     }
 }
 
-fn worker(shared: &PoolShared, index: usize, chaos_seed: Option<u64>) {
-    let _chaos = chaos_seed.map(|seed| chaos::enable(chaos::derive(seed, index as u64)));
+fn worker(shared: &PoolShared, index: usize) {
+    WORKER.set(true);
+    let _chaos = shared.chaos.map(|seed| chaos::enable(chaos::derive(seed, index as u64)));
     // With two or more workers, the first one stays free of background work.
     let background = index > 0 || shared.threads == 1;
+    let spare = index >= shared.threads;
     loop {
         let (job, submitted) = {
             let mut open = shared.open.lock();
             loop {
                 if open.shutdown {
                     return;
+                }
+                if spare && open.able() > shared.threads {
+                    if open.pick(true).is_some() {
+                        // The wakeup may have been meant for work; another worker takes it.
+                        shared.work.notify_one();
+                    }
+                    open.parked += 1;
+                    while open.unparked == 0 && !open.shutdown {
+                        open = shared.parked.wait(open);
+                    }
+                    if open.shutdown {
+                        return;
+                    }
+                    open.unparked -= 1;
+                    continue;
                 }
                 if let Some(job) = open.pick(background) {
                     break (job, shared.submitted.load());
@@ -236,6 +329,7 @@ where
             }
             registered
         });
+        let _blocking = self.run.ws.engine.pool.blocking();
         let mut finished = self.finished.lock();
         while self.done.load() < len {
             finished = self.all_done.wait(finished);

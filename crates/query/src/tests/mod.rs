@@ -92,8 +92,11 @@ fn registry() -> Registry {
         .query::<cancellation::Tree>()
 }
 
+/// A workspace with one spare worker, which keeps compensation in play without multiplying
+/// the threads the model checker has to interleave.
 fn workspace(threads: usize) -> Arc<Workspace> {
-    Engine::new(EngineConfig::with_threads(threads), registry()).workspace()
+    let config = EngineConfig { spare_threads: 1, ..EngineConfig::with_threads(threads) };
+    Engine::new(config, registry()).workspace()
 }
 
 fn set(ws: &Workspace, key: u32, value: u64) {

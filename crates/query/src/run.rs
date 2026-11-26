@@ -111,7 +111,9 @@ impl Run {
             drop(registered);
             self.cycle(cycle.nodes);
         }
+        let blocking = self.ws.engine.pool.blocking();
         let outcome = latch.wait();
+        drop(blocking);
         drop(registered);
         match outcome {
             Outcome::Ready | Outcome::Released => self.check(),

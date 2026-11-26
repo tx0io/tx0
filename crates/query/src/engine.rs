@@ -13,6 +13,9 @@ use crate::workspace::Workspace;
 pub struct EngineConfig {
     /// Worker threads. Requests run on them, never on the thread that makes the request.
     pub threads: NonZeroUsize,
+    /// Workers that may be started beyond `threads` while others are blocked inside a query,
+    /// typically on a result that many queries need at once.
+    pub spare_threads: usize,
     /// For tests: a seed that makes every synchronization point of the engine yield or sleep
     /// now and then. Results must not change.
     pub chaos: Option<u64>,
@@ -21,17 +24,23 @@ pub struct EngineConfig {
 impl Default for EngineConfig {
     /// As many workers as the machine runs threads in parallel.
     fn default() -> Self {
-        Self { threads: thread::available_parallelism().unwrap_or(NonZeroUsize::MIN), chaos: None }
+        Self::with_threads(thread::available_parallelism().map_or(1, NonZeroUsize::get))
     }
 }
 
 impl EngineConfig {
+    /// `threads` workers and twice as many spares.
+    ///
     /// # Panics
     ///
     /// If `threads` is zero.
     #[must_use]
     pub fn with_threads(threads: usize) -> Self {
-        Self { threads: NonZeroUsize::new(threads).expect("at least one thread"), chaos: None }
+        Self {
+            threads: NonZeroUsize::new(threads).expect("at least one thread"),
+            spare_threads: 2 * threads,
+            chaos: None,
+        }
     }
 }
 
@@ -56,7 +65,7 @@ pub(crate) struct Shared {
 impl Engine {
     #[must_use]
     pub fn new(config: EngineConfig, registry: Registry) -> Arc<Self> {
-        let pool = Pool::new(config.threads.get(), config.chaos);
+        let pool = Pool::new(config.threads.get(), config.spare_threads, config.chaos);
         let shared = Arc::new(Shared {
             registry,
             pool: Arc::clone(pool.shared()),
