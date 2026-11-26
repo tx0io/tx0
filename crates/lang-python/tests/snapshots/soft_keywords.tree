@@ -1,0 +1,108 @@
+MODULE 0..160
+  ASSIGN_STMT 0..9
+    NAME 0..5
+      IDENT 0..5 "match"
+    EQ 6..7 "="
+    LITERAL 8..9
+      INT 8..9 "1"
+  NEWLINE 9..9 ""
+  EXPR_STMT 10..24
+    CALL_EXPR 10..24
+      ATTRIBUTE_EXPR 10..21
+        NAME 10..15
+          IDENT 10..15 "match"
+        DOT 15..16 "."
+        IDENT 16..21 "group"
+      ARG_LIST 21..24
+        L_PAREN 21..22 "("
+        LITERAL 22..23
+          INT 22..23 "0"
+        R_PAREN 23..24 ")"
+  NEWLINE 24..24 ""
+  EXPR_STMT 25..45
+    CALL_EXPR 25..45
+      NAME 25..30
+        IDENT 25..30 "match"
+      ARG_LIST 30..45
+        L_PAREN 30..31 "("
+        NAME 31..38
+          IDENT 31..38 "pattern"
+        COMMA 38..39 ","
+        NAME 40..44
+          IDENT 40..44 "text"
+        R_PAREN 44..45 ")"
+  NEWLINE 45..45 ""
+  ASSIGN_STMT 46..58
+    SUBSCRIPT_EXPR 46..54
+      NAME 46..51
+        IDENT 46..51 "match"
+      L_BRACK 51..52 "["
+      LITERAL 52..53
+        INT 52..53 "0"
+      R_BRACK 53..54 "]"
+    EQ 55..56 "="
+    LITERAL 57..58
+      INT 57..58 "2"
+  NEWLINE 58..58 ""
+  ASSIGN_STMT 59..67
+    NAME 59..63
+      IDENT 59..63 "case"
+    EQ 64..65 "="
+    LITERAL 66..67
+      INT 66..67 "3"
+  NEWLINE 67..67 ""
+  ASSIGN_STMT 68..78
+    NAME 68..72
+      IDENT 68..72 "type"
+    EQ 73..74 "="
+    NAME 75..78
+      IDENT 75..78 "int"
+  NEWLINE 78..78 ""
+  ASSIGN_STMT 79..90
+    NAME 79..80
+      IDENT 79..80 "_"
+    EQ 81..82 "="
+    NAME 83..90
+      IDENT 83..90 "ignored"
+  NEWLINE 90..90 ""
+  EXPR_STMT 91..118
+    CALL_EXPR 91..118
+      NAME 91..96
+        IDENT 91..96 "print"
+      ARG_LIST 96..118
+        L_PAREN 96..97 "("
+        NAME 97..102
+          IDENT 97..102 "match"
+        COMMA 102..103 ","
+        NAME 104..108
+          IDENT 104..108 "case"
+        COMMA 108..109 ","
+        NAME 110..114
+          IDENT 110..114 "type"
+        COMMA 114..115 ","
+        NAME 116..117
+          IDENT 116..117 "_"
+        R_PAREN 117..118 ")"
+  NEWLINE 118..118 ""
+  MATCH_STMT 119..159
+    IDENT 119..124 "match"
+    NAME 125..130
+      IDENT 125..130 "match"
+    COLON 130..131 ":"
+    MATCH_BLOCK 131..159
+      NEWLINE 131..131 ""
+      INDENT 131..131 ""
+      CASE_CLAUSE 136..159
+        IDENT 136..140 "case"
+        CAPTURE_PATTERN 141..145
+          IDENT 141..145 "case"
+        COLON 145..146 ":"
+        BLOCK 146..159
+          NEWLINE 146..146 ""
+          INDENT 146..146 ""
+          PASS_STMT 155..159
+            PASS_KW 155..159 "pass"
+          NEWLINE 159..159 ""
+          DEDENT 159..159 ""
+      DEDENT 159..159 ""
+  EOF 160..160 ""

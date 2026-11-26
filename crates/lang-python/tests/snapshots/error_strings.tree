@@ -1,0 +1,73 @@
+MODULE 0..134
+  ASSIGN_STMT 0..17
+    NAME 0..1
+      IDENT 0..1 "x"
+    EQ 2..3 "="
+    STRING_LIT 4..17
+      STRING 4..17 "'unterminated"
+  NEWLINE 17..17 ""
+  ASSIGN_STMT 18..28
+    NAME 18..19
+      IDENT 18..19 "y"
+    EQ 20..21 "="
+    STRING_LIT 22..28
+      STRING 22..28 "\"fine\""
+  NEWLINE 28..28 ""
+  ASSIGN_STMT 29..41
+    NAME 29..30
+      IDENT 29..30 "z"
+    EQ 31..32 "="
+    STRING_LIT 33..41
+      STRING 33..41 "b\"café\""
+  NEWLINE 41..41 ""
+  EXPR_STMT 42..84
+    STRING_LIT 42..84
+      STRING 42..47 "'\\x4'"
+      STRING 48..54 "'\\u12'"
+      STRING 55..67 "'\\U00110000'"
+      STRING 68..79 "'\\N{BULLET'"
+      STRING 80..84 "'\\N'"
+  NEWLINE 84..84 ""
+  EXPR_STMT 85..94
+    STRING_LIT 85..94
+      STRING 85..89 "u'a'"
+      STRING 90..94 "b'b'"
+  NEWLINE 94..94 ""
+  EXPR_STMT 95..103
+    STRING_LIT 95..103
+      TSTRING 95..99
+        TSTRING_START 95..97 "t'"
+        TSTRING_MIDDLE 97..98 "a"
+        TSTRING_END 98..99 "'"
+      STRING 100..103 "'b'"
+  NEWLINE 103..103 ""
+  EXPR_STMT 104..113
+    STRING_LIT 104..113
+      FSTRING 104..108
+        FSTRING_START 104..106 "f\""
+        FSTRING_MIDDLE 106..107 "x"
+        FSTRING_END 107..108 "\""
+      TSTRING 109..113
+        TSTRING_START 109..111 "t\""
+        TSTRING_MIDDLE 111..112 "y"
+        TSTRING_END 112..113 "\""
+  NEWLINE 113..113 ""
+  ASSIGN_STMT 114..134
+    NAME 114..115
+      IDENT 114..115 "w"
+    EQ 116..117 "="
+    STRING_LIT 118..134
+      STRING 118..134 "\"\"\"never closed\n"
+  NEWLINE 134..134 ""
+  EOF 134..134 ""
+error 4..17: unterminated string literal
+error 33..41: bytes can only contain ASCII literal characters
+error 43..46: truncated \xXX escape
+error 49..53: truncated \uXXXX escape
+error 56..66: illegal Unicode character
+error 69..71: malformed \N character escape
+error 81..83: malformed \N character escape
+error 90..94: cannot mix bytes and nonbytes literals
+error 100..103: cannot mix t-string literals with string or bytes literals
+error 109..111: cannot mix t-string literals with string or bytes literals
+error 118..134: unterminated triple-quoted string literal

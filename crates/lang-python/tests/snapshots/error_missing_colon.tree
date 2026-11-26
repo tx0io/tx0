@@ -1,0 +1,58 @@
+MODULE 0..82
+  FUNCTION_DEF 0..21
+    DEF_KW 0..3 "def"
+    IDENT 4..5 "f"
+    PARAMETERS 5..8
+      L_PAREN 5..6 "("
+      PARAM 6..7
+        IDENT 6..7 "x"
+      R_PAREN 7..8 ")"
+    BLOCK 8..21
+      NEWLINE 8..8 ""
+      INDENT 8..8 ""
+      RETURN_STMT 13..21
+        RETURN_KW 13..19 "return"
+        NAME 20..21
+          IDENT 20..21 "x"
+      NEWLINE 21..21 ""
+      DEDENT 21..21 ""
+  FUNCTION_DEF 23..81
+    DEF_KW 23..26 "def"
+    IDENT 27..28 "g"
+    PARAMETERS 28..30
+      L_PAREN 28..29 "("
+      R_PAREN 29..30 ")"
+    COLON 30..31 ":"
+    BLOCK 31..81
+      NEWLINE 31..31 ""
+      INDENT 31..31 ""
+      IF_STMT 36..53
+        IF_KW 36..38 "if"
+        NAME 39..40
+          IDENT 39..40 "x"
+        BLOCK 40..53
+          NEWLINE 40..40 ""
+          INDENT 40..40 ""
+          PASS_STMT 49..53
+            PASS_KW 49..53 "pass"
+          NEWLINE 53..53 ""
+          DEDENT 53..53 ""
+      WHILE_STMT 58..81
+        WHILE_KW 58..63 "while"
+        NAME 64..65
+          IDENT 64..65 "y"
+        ERROR 66..67
+          IDENT 66..67 "z"
+        COLON 67..68 ":"
+        BLOCK 68..81
+          NEWLINE 68..68 ""
+          INDENT 68..68 ""
+          PASS_STMT 77..81
+            PASS_KW 77..81 "pass"
+          NEWLINE 81..81 ""
+          DEDENT 81..81 ""
+      DEDENT 81..81 ""
+  EOF 82..82 ""
+error 8..8: expected `:`
+error 40..40: expected `:`
+error 66..67: expected `:`

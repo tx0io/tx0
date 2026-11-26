@@ -1,0 +1,73 @@
+MODULE 0..208
+  IMPORT_STMT 0..9
+    IMPORT_KW 0..6 "import"
+    IMPORT_ALIAS 7..9
+      DOTTED_NAME 7..9
+        IDENT 7..9 "os"
+  NEWLINE 9..9 ""
+  IMPORT_STMT 10..36
+    IMPORT_KW 10..16 "import"
+    IMPORT_ALIAS 17..31
+      DOTTED_NAME 17..24
+        IDENT 17..19 "os"
+        DOT 19..20 "."
+        IDENT 20..24 "path"
+      AS_KW 25..27 "as"
+      IDENT 28..31 "osp"
+    COMMA 31..32 ","
+    IMPORT_ALIAS 33..36
+      DOTTED_NAME 33..36
+        IDENT 33..36 "sys"
+  NEWLINE 36..36 ""
+  IMPORT_FROM_STMT 37..58
+    FROM_KW 37..41 "from"
+    DOT 42..43 "."
+    IMPORT_KW 44..50 "import"
+    IMPORT_ALIAS 51..58
+      IDENT 51..58 "sibling"
+  NEWLINE 58..58 ""
+  IMPORT_FROM_STMT 59..85
+    FROM_KW 59..63 "from"
+    DOT 64..65 "."
+    DOT 65..66 "."
+    IMPORT_KW 67..73 "import"
+    IMPORT_ALIAS 74..85
+      IDENT 74..80 "parent"
+      AS_KW 81..83 "as"
+      IDENT 84..85 "p"
+  NEWLINE 85..85 ""
+  IMPORT_FROM_STMT 86..151
+    FROM_KW 86..90 "from"
+    ELLIPSIS 91..94 "..."
+    DOTTED_NAME 94..108
+      IDENT 94..101 "package"
+      DOT 101..102 "."
+      IDENT 102..108 "module"
+    IMPORT_KW 109..115 "import"
+    L_PAREN 116..117 "("
+    IMPORT_ALIAS 122..127
+      IDENT 122..127 "first"
+    COMMA 127..128 ","
+    IMPORT_ALIAS 133..148
+      IDENT 133..139 "second"
+      AS_KW 140..142 "as"
+      IDENT 143..148 "other"
+    COMMA 148..149 ","
+    R_PAREN 150..151 ")"
+  NEWLINE 151..151 ""
+  IMPORT_FROM_STMT 152..172
+    FROM_KW 152..156 "from"
+    DOTTED_NAME 157..163
+      IDENT 157..163 "module"
+    IMPORT_KW 164..170 "import"
+    STAR 171..172 "*"
+  NEWLINE 172..172 ""
+  IMPORT_FROM_STMT 173..207
+    FROM_KW 173..177 "from"
+    DOTTED_NAME 178..188
+      IDENT 178..188 "__future__"
+    IMPORT_KW 189..195 "import"
+    IMPORT_ALIAS 196..207
+      IDENT 196..207 "annotations"
+  NEWLINE 207..207 ""
+  EOF 208..208 ""

@@ -1,0 +1,67 @@
+MODULE 0..316
+  EXPR_STMT 0..8
+    STRING_LIT 0..8
+      STRING 0..8 "'single'"
+  NEWLINE 8..8 ""
+  EXPR_STMT 9..17
+    STRING_LIT 9..17
+      STRING 9..17 "\"double\""
+  NEWLINE 17..17 ""
+  EXPR_STMT 18..37
+    STRING_LIT 18..37
+      STRING 18..37 "'''triple\nsingle'''"
+  NEWLINE 37..37 ""
+  EXPR_STMT 38..57
+    STRING_LIT 38..57
+      STRING 38..57 "\"\"\"triple\ndouble\"\"\""
+  NEWLINE 57..57 ""
+  EXPR_STMT 58..74
+    STRING_LIT 58..74
+      STRING 58..67 "r'\\d+\\s*'"
+      STRING 68..74 "R\"raw\""
+  NEWLINE 74..74 ""
+  EXPR_STMT 75..125
+    STRING_LIT 75..125
+      STRING 75..83 "b'bytes'"
+      STRING 84..92 "B\"BYTES\""
+      STRING 93..106 "rb'raw bytes'"
+      STRING 107..113 "Br'\\x'"
+      STRING 114..119 "bR\"x\""
+      STRING 120..125 "RB'x'"
+  NEWLINE 125..125 ""
+  EXPR_STMT 126..147
+    STRING_LIT 126..147
+      STRING 126..136 "u'unicode'"
+      STRING 137..147 "U\"UNICODE\""
+  NEWLINE 147..147 ""
+  EXPR_STMT 148..208
+    STRING_LIT 148..208
+      STRING 148..208 "'escapes: \\n \\t \\\\ \\' \\x41 é \\U0001F600 \\N{BULLET} \\777 \\q'"
+  NEWLINE 208..208 ""
+  EXPR_STMT 209..222
+    STRING_LIT 209..222
+      STRING 209..222 "b'\\x00\\xff\\n'"
+  NEWLINE 222..222 ""
+  EXPR_STMT 223..271
+    STRING_LIT 223..271
+      STRING 223..233 "\"implicit\""
+      STRING 234..249 "'concatenation'"
+      STRING 250..262 "\"\"\"across\"\"\""
+      STRING 263..271 "r'kinds'"
+  NEWLINE 271..271 ""
+  EXPR_STMT 272..292
+    STRING_LIT 272..292
+      STRING 272..292 "'continued \\\nstring'"
+  NEWLINE 292..292 ""
+  ASSIGN_STMT 293..315
+    NAME 293..294
+      IDENT 293..294 "x"
+    EQ 295..296 "="
+    PAREN_EXPR 297..315
+      L_PAREN 297..298 "("
+      STRING_LIT 298..314
+        STRING 298..303 "'one'"
+        STRING 309..314 "'two'"
+      R_PAREN 314..315 ")"
+  NEWLINE 315..315 ""
+  EOF 316..316 ""

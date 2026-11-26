@@ -1,0 +1,233 @@
+MODULE 0..320
+  WITH_STMT 0..30
+    WITH_KW 0..4 "with"
+    WITH_ITEM 5..20
+      CALL_EXPR 5..15
+        NAME 5..9
+          IDENT 5..9 "open"
+        ARG_LIST 9..15
+          L_PAREN 9..10 "("
+          NAME 10..14
+            IDENT 10..14 "path"
+          R_PAREN 14..15 ")"
+      AS_KW 16..18 "as"
+      NAME 19..20
+        IDENT 19..20 "f"
+    COLON 20..21 ":"
+    BLOCK 21..30
+      NEWLINE 21..21 ""
+      INDENT 21..21 ""
+      PASS_STMT 26..30
+        PASS_KW 26..30 "pass"
+      NEWLINE 30..30 ""
+      DEDENT 30..30 ""
+  WITH_STMT 31..68
+    WITH_KW 31..35 "with"
+    WITH_ITEM 36..42
+      NAME 36..37
+        IDENT 36..37 "a"
+      AS_KW 38..40 "as"
+      NAME 41..42
+        IDENT 41..42 "x"
+    COMMA 42..43 ","
+    WITH_ITEM 44..55
+      NAME 44..45
+        IDENT 44..45 "b"
+      AS_KW 46..48 "as"
+      TUPLE_EXPR 49..55
+        L_PAREN 49..50 "("
+        NAME 50..51
+          IDENT 50..51 "y"
+        COMMA 51..52 ","
+        NAME 53..54
+          IDENT 53..54 "z"
+        R_PAREN 54..55 ")"
+    COMMA 55..56 ","
+    WITH_ITEM 57..58
+      NAME 57..58
+        IDENT 57..58 "c"
+    COLON 58..59 ":"
+    BLOCK 59..68
+      NEWLINE 59..59 ""
+      INDENT 59..59 ""
+      PASS_STMT 64..68
+        PASS_KW 64..68 "pass"
+      NEWLINE 68..68 ""
+      DEDENT 68..68 ""
+  WITH_STMT 69..132
+    WITH_KW 69..73 "with"
+    L_PAREN 74..75 "("
+    WITH_ITEM 80..96
+      CALL_EXPR 80..87
+        NAME 80..84
+          IDENT 80..84 "open"
+        ARG_LIST 84..87
+          L_PAREN 84..85 "("
+          NAME 85..86
+            IDENT 85..86 "a"
+          R_PAREN 86..87 ")"
+      AS_KW 88..90 "as"
+      NAME 91..96
+        IDENT 91..96 "first"
+    COMMA 96..97 ","
+    WITH_ITEM 102..119
+      CALL_EXPR 102..109
+        NAME 102..106
+          IDENT 102..106 "open"
+        ARG_LIST 106..109
+          L_PAREN 106..107 "("
+          NAME 107..108
+            IDENT 107..108 "b"
+          R_PAREN 108..109 ")"
+      AS_KW 110..112 "as"
+      NAME 113..119
+        IDENT 113..119 "second"
+    COMMA 119..120 ","
+    R_PAREN 121..122 ")"
+    COLON 122..123 ":"
+    BLOCK 123..132
+      NEWLINE 123..123 ""
+      INDENT 123..123 ""
+      PASS_STMT 128..132
+        PASS_KW 128..132 "pass"
+      NEWLINE 132..132 ""
+      DEDENT 132..132 ""
+  WITH_STMT 133..154
+    WITH_KW 133..137 "with"
+    L_PAREN 138..139 "("
+    WITH_ITEM 139..140
+      NAME 139..140
+        IDENT 139..140 "a"
+    COMMA 140..141 ","
+    WITH_ITEM 142..143
+      NAME 142..143
+        IDENT 142..143 "b"
+    R_PAREN 143..144 ")"
+    COLON 144..145 ":"
+    BLOCK 145..154
+      NEWLINE 145..145 ""
+      INDENT 145..145 ""
+      PASS_STMT 150..154
+        PASS_KW 150..154 "pass"
+      NEWLINE 154..154 ""
+      DEDENT 154..154 ""
+  WITH_STMT 155..184
+    WITH_KW 155..159 "with"
+    WITH_ITEM 160..174
+      TUPLE_EXPR 160..166
+        L_PAREN 160..161 "("
+        NAME 161..162
+          IDENT 161..162 "a"
+        COMMA 162..163 ","
+        NAME 164..165
+          IDENT 164..165 "b"
+        R_PAREN 165..166 ")"
+      AS_KW 167..169 "as"
+      NAME 170..174
+        IDENT 170..174 "pair"
+    COLON 174..175 ":"
+    BLOCK 175..184
+      NEWLINE 175..175 ""
+      INDENT 175..175 ""
+      PASS_STMT 180..184
+        PASS_KW 180..184 "pass"
+      NEWLINE 184..184 ""
+      DEDENT 184..184 ""
+  WITH_STMT 185..207
+    WITH_KW 185..189 "with"
+    WITH_ITEM 190..197
+      PAREN_EXPR 190..197
+        L_PAREN 190..191 "("
+        YIELD_EXPR 191..196
+          YIELD_KW 191..196 "yield"
+        R_PAREN 196..197 ")"
+    COLON 197..198 ":"
+    BLOCK 198..207
+      NEWLINE 198..198 ""
+      INDENT 198..198 ""
+      PASS_STMT 203..207
+        PASS_KW 203..207 "pass"
+      NEWLINE 207..207 ""
+      DEDENT 207..207 ""
+  WITH_STMT 208..237
+    WITH_KW 208..212 "with"
+    WITH_ITEM 213..227
+      GENERATOR_EXPR 213..227
+        L_PAREN 213..214 "("
+        NAME 214..215
+          IDENT 214..215 "x"
+        COMP_FOR 216..226
+          FOR_KW 216..219 "for"
+          NAME 220..221
+            IDENT 220..221 "x"
+          IN_KW 222..224 "in"
+          NAME 225..226
+            IDENT 225..226 "y"
+        R_PAREN 226..227 ")"
+    COLON 227..228 ":"
+    BLOCK 228..237
+      NEWLINE 228..228 ""
+      INDENT 228..228 ""
+      PASS_STMT 233..237
+        PASS_KW 233..237 "pass"
+      NEWLINE 237..237 ""
+      DEDENT 237..237 ""
+  WITH_STMT 238..260
+    WITH_KW 238..242 "with"
+    WITH_ITEM 243..250
+      TUPLE_EXPR 243..250
+        L_PAREN 243..244 "("
+        NAME 244..245
+          IDENT 244..245 "a"
+        COMMA 245..246 ","
+        STARRED_EXPR 247..249
+          STAR 247..248 "*"
+          NAME 248..249
+            IDENT 248..249 "b"
+        R_PAREN 249..250 ")"
+    COLON 250..251 ":"
+    BLOCK 251..260
+      NEWLINE 251..251 ""
+      INDENT 251..251 ""
+      PASS_STMT 256..260
+        PASS_KW 256..260 "pass"
+      NEWLINE 260..260 ""
+      DEDENT 260..260 ""
+  WITH_STMT 261..278
+    WITH_KW 261..265 "with"
+    WITH_ITEM 266..268
+      TUPLE_EXPR 266..268
+        L_PAREN 266..267 "("
+        R_PAREN 267..268 ")"
+    COLON 268..269 ":"
+    BLOCK 269..278
+      NEWLINE 269..269 ""
+      INDENT 269..269 ""
+      PASS_STMT 274..278
+        PASS_KW 274..278 "pass"
+      NEWLINE 278..278 ""
+      DEDENT 278..278 ""
+  FUNCTION_DEF 279..319
+    ASYNC_KW 279..284 "async"
+    DEF_KW 285..288 "def"
+    IDENT 289..290 "f"
+    PARAMETERS 290..292
+      L_PAREN 290..291 "("
+      R_PAREN 291..292 ")"
+    COLON 292..293 ":"
+    BLOCK 293..319
+      NEWLINE 293..293 ""
+      INDENT 293..293 ""
+      WITH_STMT 298..319
+        ASYNC_KW 298..303 "async"
+        WITH_KW 304..308 "with"
+        WITH_ITEM 309..313
+          NAME 309..313
+            IDENT 309..313 "lock"
+        COLON 313..314 ":"
+        BLOCK 315..319
+          PASS_STMT 315..319
+            PASS_KW 315..319 "pass"
+          NEWLINE 319..319 ""
+      DEDENT 319..319 ""
+  EOF 320..320 ""

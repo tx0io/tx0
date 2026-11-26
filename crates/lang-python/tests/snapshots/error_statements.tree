@@ -1,0 +1,194 @@
+MODULE 0..276
+  ERROR 0..10
+    DECORATOR 0..10
+      AT 0..1 "@"
+      NAME 1..10
+        IDENT 1..10 "decorator"
+      NEWLINE 10..10 ""
+  ASSIGN_STMT 11..16
+    NAME 11..12
+      IDENT 11..12 "x"
+    EQ 13..14 "="
+    LITERAL 15..16
+      INT 15..16 "1"
+  NEWLINE 16..16 ""
+  ERROR 17..28
+    ERROR 17..28
+      ASYNC_KW 17..22 "async"
+      IDENT 23..24 "x"
+      EQ 25..26 "="
+      INT 27..28 "1"
+    NEWLINE 28..28 ""
+  IF_STMT 29..45
+    IF_KW 29..31 "if"
+    NAME 32..33
+      IDENT 32..33 "x"
+    COLON 33..34 ":"
+    BLOCK 35..45
+      IF_STMT 35..45
+        IF_KW 35..37 "if"
+        NAME 38..39
+          IDENT 38..39 "y"
+        COLON 39..40 ":"
+        BLOCK 41..45
+          PASS_STMT 41..45
+            PASS_KW 41..45 "pass"
+          NEWLINE 45..45 ""
+  CLASS_DEF 46..68
+    CLASS_KW 46..51 "class"
+    IDENT 52..53 "A"
+    COLON 53..54 ":"
+    BLOCK 55..68
+      FUNCTION_DEF 55..68
+        DEF_KW 55..58 "def"
+        IDENT 59..60 "f"
+        PARAMETERS 60..62
+          L_PAREN 60..61 "("
+          R_PAREN 61..62 ")"
+        COLON 62..63 ":"
+        BLOCK 64..68
+          PASS_STMT 64..68
+            PASS_KW 64..68 "pass"
+          NEWLINE 68..68 ""
+  ASSIGN_STMT 69..74
+    NAME 69..70
+      IDENT 69..70 "x"
+    EQ 71..72 "="
+    LITERAL 73..74
+      INT 73..74 "1"
+  SEMICOLON 74..75 ";"
+  ERROR 75..76
+    SEMICOLON 75..76 ";"
+  NEWLINE 76..76 ""
+  ERROR 77..78
+    SEMICOLON 77..78 ";"
+  NEWLINE 78..78 ""
+  EXPR_STMT 79..84
+    NAME 79..84
+      IDENT 79..84 "print"
+  ERROR 85..92
+    STRING 85..92 "\"hello\""
+  NEWLINE 92..92 ""
+  EXPR_STMT 93..94
+    NAME 93..94
+      IDENT 93..94 "a"
+  ERROR 95..99
+    COLON_EQ 95..97 ":="
+    INT 98..99 "1"
+  NEWLINE 99..99 ""
+  ASSIGN_STMT 100..105
+    NAME 100..101
+      IDENT 100..101 "x"
+    EQ 102..103 "="
+    NAME 104..105
+      IDENT 104..105 "a"
+  ERROR 106..110
+    COLON_EQ 106..108 ":="
+    INT 109..110 "1"
+  NEWLINE 110..110 ""
+  IMPORT_STMT 111..126
+    IMPORT_KW 111..117 "import"
+    IMPORT_ALIAS 118..126
+      DOTTED_NAME 118..121
+        IDENT 118..119 "a"
+        DOT 119..120 "."
+        IDENT 120..121 "b"
+      AS_KW 122..124 "as"
+      IDENT 125..126 "c"
+  ERROR 126..128
+    DOT 126..127 "."
+    IDENT 127..128 "d"
+  NEWLINE 128..128 ""
+  IMPORT_FROM_STMT 129..145
+    FROM_KW 129..133 "from"
+    DOTTED_NAME 134..135
+      IDENT 134..135 "a"
+    IMPORT_KW 136..142 "import"
+    IMPORT_ALIAS 143..144
+      IDENT 143..144 "b"
+    COMMA 144..145 ","
+  NEWLINE 145..145 ""
+  IMPORT_FROM_STMT 146..175
+    FROM_KW 146..150 "from"
+    DOTTED_NAME 151..161
+      IDENT 151..161 "__future__"
+    IMPORT_KW 162..168 "import"
+    IMPORT_ALIAS 169..175
+      IDENT 169..175 "braces"
+  NEWLINE 175..175 ""
+  IMPORT_FROM_STMT 176..206
+    FROM_KW 176..180 "from"
+    DOTTED_NAME 181..191
+      IDENT 181..191 "__future__"
+    IMPORT_KW 192..198 "import"
+    IMPORT_ALIAS 199..206
+      IDENT 199..206 "unknown"
+  NEWLINE 206..206 ""
+  ASSIGN_STMT 207..217
+    NAME 207..208
+      IDENT 207..208 "x"
+    EQ 209..210 "="
+    CONDITIONAL_EXPR 211..217
+      LITERAL 211..212
+        INT 211..212 "1"
+      IF_KW 213..215 "if"
+      NAME 216..217
+        IDENT 216..217 "y"
+  NEWLINE 217..217 ""
+  EXPR_STMT 218..228
+    COMPARE_EXPR 218..228
+      NAME 218..219
+        IDENT 218..219 "a"
+      EQ_EQ 220..222 "=="
+      UNARY_EXPR 223..228
+        NOT_KW 223..226 "not"
+        NAME 227..228
+          IDENT 227..228 "b"
+  NEWLINE 228..228 ""
+  EXPR_STMT 229..234
+    AWAIT_EXPR 229..234
+      AWAIT_KW 229..234 "await"
+  ERROR 235..242
+    AWAIT_KW 235..240 "await"
+    IDENT 241..242 "x"
+  NEWLINE 242..242 ""
+  RAISE_STMT 243..248
+    RAISE_KW 243..248 "raise"
+  ERROR 249..255
+    FROM_KW 249..253 "from"
+    IDENT 254..255 "y"
+  NEWLINE 255..255 ""
+  FUNCTION_DEF 256..275
+    DEF_KW 256..259 "def"
+    IDENT 260..261 "f"
+    PARAMETERS 261..263
+      L_PAREN 261..262 "("
+      R_PAREN 262..263 ")"
+    ARROW 264..266 "->"
+    ERROR 267..269
+      STAR 267..268 "*"
+      IDENT 268..269 "a"
+    COLON 269..270 ":"
+    BLOCK 271..275
+      PASS_STMT 271..275
+        PASS_KW 271..275 "pass"
+      NEWLINE 275..275 ""
+  EOF 276..276 ""
+error 11..12: expected a function or class definition after the decorators
+error 17..22: expected `def`, `for` or `with` after `async`
+error 35..37: a compound statement cannot follow `:` on the same line
+error 55..58: a compound statement cannot follow `:` on the same line
+error 75..76: expected statement
+error 77..78: expected statement
+error 85..92: expected newline
+error 95..97: expected newline
+error 106..108: expected newline
+error 126..127: cannot use attribute as import target
+error 145..145: trailing comma not allowed without surrounding parentheses
+error 169..175: not a chance
+error 199..206: future feature unknown is not defined
+error 217..217: expected 'else' after 'if' expression
+error 223..226: `not` needs parentheses here
+error 235..240: expected expression
+error 249..253: expected newline
+error 267..268: expected expression

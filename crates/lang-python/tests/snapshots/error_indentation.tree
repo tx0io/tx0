@@ -1,0 +1,53 @@
+MODULE 0..55
+  ASSIGN_STMT 0..5
+    NAME 0..1
+      IDENT 0..1 "x"
+    EQ 2..3 "="
+    LITERAL 4..5
+      INT 4..5 "1"
+  NEWLINE 5..5 ""
+  ERROR 5..15
+    INDENT 5..5 ""
+    ASSIGN_STMT 10..15
+      NAME 10..11
+        IDENT 10..11 "y"
+      EQ 12..13 "="
+      LITERAL 14..15
+        INT 14..15 "2"
+    NEWLINE 15..15 ""
+    DEDENT 15..15 ""
+  FUNCTION_DEF 16..38
+    DEF_KW 16..19 "def"
+    IDENT 20..21 "f"
+    PARAMETERS 21..23
+      L_PAREN 21..22 "("
+      R_PAREN 22..23 ")"
+    COLON 23..24 ":"
+    BLOCK 24..38
+      NEWLINE 24..24 ""
+      INDENT 24..24 ""
+      ASSIGN_STMT 33..38
+        NAME 33..34
+          IDENT 33..34 "a"
+        EQ 35..36 "="
+        LITERAL 37..38
+          INT 37..38 "1"
+      NEWLINE 38..38 ""
+      DEDENT 38..38 ""
+  ASSIGN_STMT 43..48
+    NAME 43..44
+      IDENT 43..44 "b"
+    EQ 45..46 "="
+    LITERAL 47..48
+      INT 47..48 "2"
+  NEWLINE 48..48 ""
+  ASSIGN_STMT 49..54
+    NAME 49..50
+      IDENT 49..50 "z"
+    EQ 51..52 "="
+    LITERAL 53..54
+      INT 53..54 "3"
+  NEWLINE 54..54 ""
+  EOF 55..55 ""
+error 5..5: unexpected indent
+error 39..43: unindent does not match any outer indentation level

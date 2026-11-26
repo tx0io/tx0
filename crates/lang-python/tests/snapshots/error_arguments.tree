@@ -1,0 +1,214 @@
+MODULE 0..170
+  EXPR_STMT 0..9
+    CALL_EXPR 0..9
+      NAME 0..1
+        IDENT 0..1 "f"
+      ARG_LIST 1..9
+        L_PAREN 1..2 "("
+        KEYWORD_ARG 2..5
+          IDENT 2..3 "a"
+          EQ 3..4 "="
+          LITERAL 4..5
+            INT 4..5 "1"
+        COMMA 5..6 ","
+        NAME 7..8
+          IDENT 7..8 "b"
+        R_PAREN 8..9 ")"
+  NEWLINE 9..9 ""
+  EXPR_STMT 10..19
+    CALL_EXPR 10..19
+      NAME 10..11
+        IDENT 10..11 "f"
+      ARG_LIST 11..19
+        L_PAREN 11..12 "("
+        DOUBLE_STARRED_EXPR 12..15
+          STAR_STAR 12..14 "**"
+          NAME 14..15
+            IDENT 14..15 "k"
+        COMMA 15..16 ","
+        NAME 17..18
+          IDENT 17..18 "a"
+        R_PAREN 18..19 ")"
+  NEWLINE 19..19 ""
+  EXPR_STMT 20..30
+    CALL_EXPR 20..30
+      NAME 20..21
+        IDENT 20..21 "f"
+      ARG_LIST 21..30
+        L_PAREN 21..22 "("
+        DOUBLE_STARRED_EXPR 22..25
+          STAR_STAR 22..24 "**"
+          NAME 24..25
+            IDENT 24..25 "k"
+        COMMA 25..26 ","
+        STARRED_EXPR 27..29
+          STAR 27..28 "*"
+          NAME 28..29
+            IDENT 28..29 "a"
+        R_PAREN 29..30 ")"
+  NEWLINE 30..30 ""
+  EXPR_STMT 31..49
+    CALL_EXPR 31..49
+      NAME 31..32
+        IDENT 31..32 "f"
+      ARG_LIST 32..49
+        L_PAREN 32..33 "("
+        GENERATOR_EXPR 33..45
+          NAME 33..34
+            IDENT 33..34 "x"
+          COMP_FOR 35..45
+            FOR_KW 35..38 "for"
+            NAME 39..40
+              IDENT 39..40 "x"
+            IN_KW 41..43 "in"
+            NAME 44..45
+              IDENT 44..45 "y"
+        COMMA 45..46 ","
+        LITERAL 47..48
+          INT 47..48 "1"
+        R_PAREN 48..49 ")"
+  NEWLINE 49..49 ""
+  EXPR_STMT 50..68
+    CALL_EXPR 50..68
+      NAME 50..51
+        IDENT 50..51 "f"
+      ARG_LIST 51..68
+        L_PAREN 51..52 "("
+        LITERAL 52..53
+          INT 52..53 "1"
+        COMMA 53..54 ","
+        GENERATOR_EXPR 55..67
+          NAME 55..56
+            IDENT 55..56 "x"
+          COMP_FOR 57..67
+            FOR_KW 57..60 "for"
+            NAME 61..62
+              IDENT 61..62 "x"
+            IN_KW 63..65 "in"
+            NAME 66..67
+              IDENT 66..67 "y"
+        R_PAREN 67..68 ")"
+  NEWLINE 68..68 ""
+  EXPR_STMT 69..85
+    CALL_EXPR 69..85
+      NAME 69..70
+        IDENT 69..70 "f"
+      ARG_LIST 70..85
+        L_PAREN 70..71 "("
+        GENERATOR_EXPR 71..83
+          NAME 71..72
+            IDENT 71..72 "x"
+          COMP_FOR 73..83
+            FOR_KW 73..76 "for"
+            NAME 77..78
+              IDENT 77..78 "x"
+            IN_KW 79..81 "in"
+            NAME 82..83
+              IDENT 82..83 "y"
+        COMMA 83..84 ","
+        R_PAREN 84..85 ")"
+  NEWLINE 85..85 ""
+  EXPR_STMT 86..94
+    CALL_EXPR 86..94
+      NAME 86..87
+        IDENT 86..87 "f"
+      ARG_LIST 87..94
+        L_PAREN 87..88 "("
+        KEYWORD_ARG 88..93
+          ATTRIBUTE_EXPR 88..91
+            NAME 88..89
+              IDENT 88..89 "a"
+            DOT 89..90 "."
+            IDENT 90..91 "b"
+          EQ 91..92 "="
+          LITERAL 92..93
+            INT 92..93 "1"
+        R_PAREN 93..94 ")"
+  NEWLINE 94..94 ""
+  CLASS_DEF 95..122
+    CLASS_KW 95..100 "class"
+    IDENT 101..102 "A"
+    ARG_LIST 102..116
+      L_PAREN 102..103 "("
+      GENERATOR_EXPR 103..115
+        NAME 103..104
+          IDENT 103..104 "x"
+        COMP_FOR 105..115
+          FOR_KW 105..108 "for"
+          NAME 109..110
+            IDENT 109..110 "x"
+          IN_KW 111..113 "in"
+          NAME 114..115
+            IDENT 114..115 "y"
+      R_PAREN 115..116 ")"
+    COLON 116..117 ":"
+    BLOCK 118..122
+      PASS_STMT 118..122
+        PASS_KW 118..122 "pass"
+      NEWLINE 122..122 ""
+  EXPR_STMT 123..138
+    LIST_COMP 123..138
+      L_BRACK 123..124 "["
+      STARRED_EXPR 124..126
+        STAR 124..125 "*"
+        NAME 125..126
+          IDENT 125..126 "a"
+      COMP_FOR 127..137
+        FOR_KW 127..130 "for"
+        NAME 131..132
+          IDENT 131..132 "a"
+        IN_KW 133..135 "in"
+        NAME 136..137
+          IDENT 136..137 "b"
+      R_BRACK 137..138 "]"
+  NEWLINE 138..138 ""
+  EXPR_STMT 139..155
+    DICT_COMP 139..155
+      L_BRACE 139..140 "{"
+      DOUBLE_STARRED_EXPR 140..143
+        STAR_STAR 140..142 "**"
+        NAME 142..143
+          IDENT 142..143 "a"
+      COMP_FOR 144..154
+        FOR_KW 144..147 "for"
+        NAME 148..149
+          IDENT 148..149 "a"
+        IN_KW 150..152 "in"
+        NAME 153..154
+          IDENT 153..154 "b"
+      R_BRACE 154..155 "}"
+  NEWLINE 155..155 ""
+  EXPR_STMT 156..164
+    DICT_EXPR 156..164
+      L_BRACE 156..157 "{"
+      DOUBLE_STARRED_EXPR 157..160
+        STAR_STAR 157..159 "**"
+        NAME 159..160
+          IDENT 159..160 "a"
+      COMMA 160..161 ","
+      NAME 162..163
+        IDENT 162..163 "b"
+      R_BRACE 163..164 "}"
+  NEWLINE 164..164 ""
+  EXPR_STMT 165..169
+    CALL_EXPR 165..169
+      NAME 165..166
+        IDENT 165..166 "f"
+      ARG_LIST 166..169
+        L_PAREN 166..167 "("
+        COMMA 167..168 ","
+        R_PAREN 168..169 ")"
+  NEWLINE 169..169 ""
+  EOF 170..170 ""
+error 7..8: positional argument follows keyword argument
+error 17..18: positional argument follows keyword argument unpacking
+error 27..28: iterable argument unpacking follows keyword argument unpacking
+error 45..46: Generator expression must be parenthesized
+error 67..68: Generator expression must be parenthesized
+error 83..84: Generator expression must be parenthesized
+error 91..92: expression cannot contain assignment, perhaps you meant "=="?
+error 115..116: Generator expression must be parenthesized
+error 127..130: iterable unpacking cannot be used in comprehension
+error 144..147: dict unpacking cannot be used in dict comprehension
+error 163..164: ':' expected after dictionary key
+error 167..168: expected expression

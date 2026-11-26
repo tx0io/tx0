@@ -1,0 +1,1074 @@
+MODULE 0..2640
+  EXPR_STMT 0..62
+    STRING_LIT 0..62
+      STRING 0..62 "\"\"\"A small task queue, written the way modules usually are.\"\"\""
+  NEWLINE 62..62 ""
+  IMPORT_FROM_STMT 64..98
+    FROM_KW 64..68 "from"
+    DOTTED_NAME 69..79
+      IDENT 69..79 "__future__"
+    IMPORT_KW 80..86 "import"
+    IMPORT_ALIAS 87..98
+      IDENT 87..98 "annotations"
+  NEWLINE 98..98 ""
+  IMPORT_STMT 100..114
+    IMPORT_KW 100..106 "import"
+    IMPORT_ALIAS 107..114
+      DOTTED_NAME 107..114
+        IDENT 107..114 "asyncio"
+  NEWLINE 114..114 ""
+  IMPORT_STMT 115..129
+    IMPORT_KW 115..121 "import"
+    IMPORT_ALIAS 122..129
+      DOTTED_NAME 122..129
+        IDENT 122..129 "logging"
+  NEWLINE 129..129 ""
+  IMPORT_FROM_STMT 130..187
+    FROM_KW 130..134 "from"
+    DOTTED_NAME 135..150
+      IDENT 135..146 "collections"
+      DOT 146..147 "."
+      IDENT 147..150 "abc"
+    IMPORT_KW 151..157 "import"
+    IMPORT_ALIAS 158..167
+      IDENT 158..167 "Awaitable"
+    COMMA 167..168 ","
+    IMPORT_ALIAS 169..177
+      IDENT 169..177 "Callable"
+    COMMA 177..178 ","
+    IMPORT_ALIAS 179..187
+      IDENT 179..187 "Iterable"
+  NEWLINE 187..187 ""
+  IMPORT_FROM_STMT 188..228
+    FROM_KW 188..192 "from"
+    DOTTED_NAME 193..204
+      IDENT 193..204 "dataclasses"
+    IMPORT_KW 205..211 "import"
+    IMPORT_ALIAS 212..221
+      IDENT 212..221 "dataclass"
+    COMMA 221..222 ","
+    IMPORT_ALIAS 223..228
+      IDENT 223..228 "field"
+  NEWLINE 228..228 ""
+  IMPORT_FROM_STMT 229..269
+    FROM_KW 229..233 "from"
+    DOTTED_NAME 234..240
+      IDENT 234..240 "typing"
+    IMPORT_KW 241..247 "import"
+    IMPORT_ALIAS 248..251
+      IDENT 248..251 "Any"
+    COMMA 251..252 ","
+    IMPORT_ALIAS 253..260
+      IDENT 253..260 "Generic"
+    COMMA 260..261 ","
+    IMPORT_ALIAS 262..269
+      IDENT 262..269 "TypeVar"
+  NEWLINE 269..269 ""
+  ASSIGN_STMT 271..304
+    NAME 271..274
+      IDENT 271..274 "log"
+    EQ 275..276 "="
+    CALL_EXPR 277..304
+      ATTRIBUTE_EXPR 277..294
+        NAME 277..284
+          IDENT 277..284 "logging"
+        DOT 284..285 "."
+        IDENT 285..294 "getLogger"
+      ARG_LIST 294..304
+        L_PAREN 294..295 "("
+        NAME 295..303
+          IDENT 295..303 "__name__"
+        R_PAREN 303..304 ")"
+  NEWLINE 304..304 ""
+  ASSIGN_STMT 306..322
+    NAME 306..307
+      IDENT 306..307 "T"
+    EQ 308..309 "="
+    CALL_EXPR 310..322
+      NAME 310..317
+        IDENT 310..317 "TypeVar"
+      ARG_LIST 317..322
+        L_PAREN 317..318 "("
+        STRING_LIT 318..321
+          STRING 318..321 "\"T\""
+        R_PAREN 321..322 ")"
+  NEWLINE 322..322 ""
+  ASSIGN_STMT 323..338
+    NAME 323..334
+      IDENT 323..334 "MAX_RETRIES"
+    EQ 335..336 "="
+    LITERAL 337..338
+      INT 337..338 "3"
+  NEWLINE 338..338 ""
+  CLASS_DEF 341..427
+    CLASS_KW 341..346 "class"
+    IDENT 347..358 "QueueClosed"
+    ARG_LIST 358..369
+      L_PAREN 358..359 "("
+      NAME 359..368
+        IDENT 359..368 "Exception"
+      R_PAREN 368..369 ")"
+    COLON 369..370 ":"
+    BLOCK 370..427
+      NEWLINE 370..370 ""
+      INDENT 370..370 ""
+      EXPR_STMT 375..427
+        STRING_LIT 375..427
+          STRING 375..427 "\"\"\"Raised when a task is added to a closed queue.\"\"\""
+      NEWLINE 427..427 ""
+      DEDENT 427..427 ""
+  CLASS_DEF 430..739
+    DECORATOR 430..452
+      AT 430..431 "@"
+      CALL_EXPR 431..452
+        NAME 431..440
+          IDENT 431..440 "dataclass"
+        ARG_LIST 440..452
+          L_PAREN 440..441 "("
+          KEYWORD_ARG 441..451
+            IDENT 441..446 "order"
+            EQ 446..447 "="
+            LITERAL 447..451
+              TRUE_KW 447..451 "True"
+          R_PAREN 451..452 ")"
+      NEWLINE 452..452 ""
+    CLASS_KW 453..458 "class"
+    IDENT 459..463 "Task"
+    ARG_LIST 463..475
+      L_PAREN 463..464 "("
+      SUBSCRIPT_EXPR 464..474
+        NAME 464..471
+          IDENT 464..471 "Generic"
+        L_BRACK 471..472 "["
+        NAME 472..473
+          IDENT 472..473 "T"
+        R_BRACK 473..474 "]"
+      R_PAREN 474..475 ")"
+    COLON 475..476 ":"
+    BLOCK 476..739
+      NEWLINE 476..476 ""
+      INDENT 476..476 ""
+      ANN_ASSIGN_STMT 481..494
+        NAME 481..489
+          IDENT 481..489 "priority"
+        COLON 489..490 ":"
+        NAME 491..494
+          IDENT 491..494 "int"
+      NEWLINE 494..494 ""
+      ANN_ASSIGN_STMT 499..531
+        NAME 499..503
+          IDENT 499..503 "name"
+        COLON 503..504 ":"
+        NAME 505..508
+          IDENT 505..508 "str"
+        EQ 509..510 "="
+        CALL_EXPR 511..531
+          NAME 511..516
+            IDENT 511..516 "field"
+          ARG_LIST 516..531
+            L_PAREN 516..517 "("
+            KEYWORD_ARG 517..530
+              IDENT 517..524 "compare"
+              EQ 524..525 "="
+              LITERAL 525..530
+                FALSE_KW 525..530 "False"
+            R_PAREN 530..531 ")"
+      NEWLINE 531..531 ""
+      ANN_ASSIGN_STMT 536..605
+        NAME 536..542
+          IDENT 536..542 "action"
+        COLON 542..543 ":"
+        SUBSCRIPT_EXPR 544..570
+          NAME 544..552
+            IDENT 544..552 "Callable"
+          L_BRACK 552..553 "["
+          TUPLE_EXPR 553..569
+            LIST_EXPR 553..555
+              L_BRACK 553..554 "["
+              R_BRACK 554..555 "]"
+            COMMA 555..556 ","
+            SUBSCRIPT_EXPR 557..569
+              NAME 557..566
+                IDENT 557..566 "Awaitable"
+              L_BRACK 566..567 "["
+              NAME 567..568
+                IDENT 567..568 "T"
+              R_BRACK 568..569 "]"
+          R_BRACK 569..570 "]"
+        EQ 571..572 "="
+        CALL_EXPR 573..605
+          NAME 573..578
+            IDENT 573..578 "field"
+          ARG_LIST 578..605
+            L_PAREN 578..579 "("
+            KEYWORD_ARG 579..592
+              IDENT 579..586 "compare"
+              EQ 586..587 "="
+              LITERAL 587..592
+                FALSE_KW 587..592 "False"
+            COMMA 592..593 ","
+            KEYWORD_ARG 594..604
+              IDENT 594..598 "repr"
+              EQ 598..599 "="
+              LITERAL 599..604
+                FALSE_KW 599..604 "False"
+            R_PAREN 604..605 ")"
+      NEWLINE 605..605 ""
+      ANN_ASSIGN_STMT 610..626
+        NAME 610..617
+          IDENT 610..617 "retries"
+        COLON 617..618 ":"
+        NAME 619..622
+          IDENT 619..622 "int"
+        EQ 623..624 "="
+        LITERAL 625..626
+          INT 625..626 "0"
+      NEWLINE 626..626 ""
+      FUNCTION_DEF 632..739
+        DEF_KW 632..635 "def"
+        IDENT 636..644 "describe"
+        PARAMETERS 644..650
+          L_PAREN 644..645 "("
+          PARAM 645..649
+            IDENT 645..649 "self"
+          R_PAREN 649..650 ")"
+        ARROW 651..653 "->"
+        NAME 654..657
+          IDENT 654..657 "str"
+        COLON 657..658 ":"
+        BLOCK 658..739
+          NEWLINE 658..658 ""
+          INDENT 658..658 ""
+          RETURN_STMT 667..739
+            RETURN_KW 667..673 "return"
+            STRING_LIT 674..739
+              FSTRING 674..739
+                FSTRING_START 674..676 "f\""
+                REPLACEMENT_FIELD 676..687
+                  L_BRACE 676..677 "{"
+                  ATTRIBUTE_EXPR 677..686
+                    NAME 677..681
+                      IDENT 677..681 "self"
+                    DOT 681..682 "."
+                    IDENT 682..686 "name"
+                  R_BRACE 686..687 "}"
+                FSTRING_MIDDLE 687..698 " (priority "
+                REPLACEMENT_FIELD 698..713
+                  L_BRACE 698..699 "{"
+                  ATTRIBUTE_EXPR 699..712
+                    NAME 699..703
+                      IDENT 699..703 "self"
+                    DOT 703..704 "."
+                    IDENT 704..712 "priority"
+                  R_BRACE 712..713 "}"
+                FSTRING_MIDDLE 713..715 ", "
+                REPLACEMENT_FIELD 715..729
+                  L_BRACE 715..716 "{"
+                  ATTRIBUTE_EXPR 716..728
+                    NAME 716..720
+                      IDENT 716..720 "self"
+                    DOT 720..721 "."
+                    IDENT 721..728 "retries"
+                  R_BRACE 728..729 "}"
+                FSTRING_MIDDLE 729..738 " retries)"
+                FSTRING_END 738..739 "\""
+          NEWLINE 739..739 ""
+          DEDENT 739..739 ""
+      DEDENT 739..739 ""
+  CLASS_DEF 742..2639
+    CLASS_KW 742..747 "class"
+    IDENT 748..757 "TaskQueue"
+    COLON 757..758 ":"
+    BLOCK 758..2639
+      NEWLINE 758..758 ""
+      INDENT 758..758 ""
+      FUNCTION_DEF 763..1069
+        DEF_KW 763..766 "def"
+        IDENT 767..775 "__init__"
+        PARAMETERS 775..827
+          L_PAREN 775..776 "("
+          PARAM 776..780
+            IDENT 776..780 "self"
+          COMMA 780..781 ","
+          PARAM 782..798
+            IDENT 782..789 "workers"
+            COLON 789..790 ":"
+            NAME 791..794
+              IDENT 791..794 "int"
+            EQ 795..796 "="
+            LITERAL 797..798
+              INT 797..798 "4"
+          COMMA 798..799 ","
+          STAR 800..801 "*"
+          COMMA 801..802 ","
+          PARAM 803..826
+            IDENT 803..807 "name"
+            COLON 807..808 ":"
+            BINARY_EXPR 809..819
+              NAME 809..812
+                IDENT 809..812 "str"
+              PIPE 813..814 "|"
+              LITERAL 815..819
+                NONE_KW 815..819 "None"
+            EQ 820..821 "="
+            LITERAL 822..826
+              NONE_KW 822..826 "None"
+          R_PAREN 826..827 ")"
+        ARROW 828..830 "->"
+        LITERAL 831..835
+          NONE_KW 831..835 "None"
+        COLON 835..836 ":"
+        BLOCK 836..1069
+          NEWLINE 836..836 ""
+          INDENT 836..836 ""
+          ANN_ASSIGN_STMT 845..916
+            ATTRIBUTE_EXPR 845..856
+              NAME 845..849
+                IDENT 845..849 "self"
+              DOT 849..850 "."
+              IDENT 850..856 "_queue"
+            COLON 856..857 ":"
+            SUBSCRIPT_EXPR 858..890
+              ATTRIBUTE_EXPR 858..879
+                NAME 858..865
+                  IDENT 858..865 "asyncio"
+                DOT 865..866 "."
+                IDENT 866..879 "PriorityQueue"
+              L_BRACK 879..880 "["
+              SUBSCRIPT_EXPR 880..889
+                NAME 880..884
+                  IDENT 880..884 "Task"
+                L_BRACK 884..885 "["
+                NAME 885..888
+                  IDENT 885..888 "Any"
+                R_BRACK 888..889 "]"
+              R_BRACK 889..890 "]"
+            EQ 891..892 "="
+            CALL_EXPR 893..916
+              ATTRIBUTE_EXPR 893..914
+                NAME 893..900
+                  IDENT 893..900 "asyncio"
+                DOT 900..901 "."
+                IDENT 901..914 "PriorityQueue"
+              ARG_LIST 914..916
+                L_PAREN 914..915 "("
+                R_PAREN 915..916 ")"
+          NEWLINE 916..916 ""
+          ASSIGN_STMT 925..948
+            ATTRIBUTE_EXPR 925..938
+              NAME 925..929
+                IDENT 925..929 "self"
+              DOT 929..930 "."
+              IDENT 930..938 "_workers"
+            EQ 939..940 "="
+            NAME 941..948
+              IDENT 941..948 "workers"
+          NEWLINE 948..948 ""
+          ASSIGN_STMT 957..977
+            ATTRIBUTE_EXPR 957..969
+              NAME 957..961
+                IDENT 957..961 "self"
+              DOT 961..962 "."
+              IDENT 962..969 "_closed"
+            EQ 970..971 "="
+            LITERAL 972..977
+              FALSE_KW 972..977 "False"
+          NEWLINE 977..977 ""
+          ASSIGN_STMT 986..1027
+            ATTRIBUTE_EXPR 986..995
+              NAME 986..990
+                IDENT 986..990 "self"
+              DOT 990..991 "."
+              IDENT 991..995 "name"
+            EQ 996..997 "="
+            BINARY_EXPR 998..1027
+              NAME 998..1002
+                IDENT 998..1002 "name"
+              OR_KW 1003..1005 "or"
+              STRING_LIT 1006..1027
+                FSTRING 1006..1027
+                  FSTRING_START 1006..1008 "f\""
+                  FSTRING_MIDDLE 1008..1014 "queue-"
+                  REPLACEMENT_FIELD 1014..1026
+                    L_BRACE 1014..1015 "{"
+                    CALL_EXPR 1015..1023
+                      NAME 1015..1017
+                        IDENT 1015..1017 "id"
+                      ARG_LIST 1017..1023
+                        L_PAREN 1017..1018 "("
+                        NAME 1018..1022
+                          IDENT 1018..1022 "self"
+                        R_PAREN 1022..1023 ")"
+                    COLON 1023..1024 ":"
+                    FORMAT_SPEC 1024..1025
+                      FSTRING_MIDDLE 1024..1025 "x"
+                    R_BRACE 1025..1026 "}"
+                  FSTRING_END 1026..1027 "\""
+          NEWLINE 1027..1027 ""
+          ANN_ASSIGN_STMT 1036..1069
+            ATTRIBUTE_EXPR 1036..1048
+              NAME 1036..1040
+                IDENT 1036..1040 "self"
+              DOT 1040..1041 "."
+              IDENT 1041..1048 "results"
+            COLON 1048..1049 ":"
+            SUBSCRIPT_EXPR 1050..1064
+              NAME 1050..1054
+                IDENT 1050..1054 "dict"
+              L_BRACK 1054..1055 "["
+              TUPLE_EXPR 1055..1063
+                NAME 1055..1058
+                  IDENT 1055..1058 "str"
+                COMMA 1058..1059 ","
+                NAME 1060..1063
+                  IDENT 1060..1063 "Any"
+              R_BRACK 1063..1064 "]"
+            EQ 1065..1066 "="
+            DICT_EXPR 1067..1069
+              L_BRACE 1067..1068 "{"
+              R_BRACE 1068..1069 "}"
+          NEWLINE 1069..1069 ""
+          DEDENT 1069..1069 ""
+      FUNCTION_DEF 1075..1217
+        DEF_KW 1075..1078 "def"
+        IDENT 1079..1082 "add"
+        PARAMETERS 1082..1105
+          L_PAREN 1082..1083 "("
+          PARAM 1083..1087
+            IDENT 1083..1087 "self"
+          COMMA 1087..1088 ","
+          PARAM 1089..1104
+            IDENT 1089..1093 "task"
+            COLON 1093..1094 ":"
+            SUBSCRIPT_EXPR 1095..1104
+              NAME 1095..1099
+                IDENT 1095..1099 "Task"
+              L_BRACK 1099..1100 "["
+              NAME 1100..1103
+                IDENT 1100..1103 "Any"
+              R_BRACK 1103..1104 "]"
+          R_PAREN 1104..1105 ")"
+        ARROW 1106..1108 "->"
+        LITERAL 1109..1113
+          NONE_KW 1109..1113 "None"
+        COLON 1113..1114 ":"
+        BLOCK 1114..1217
+          NEWLINE 1114..1114 ""
+          INDENT 1114..1114 ""
+          IF_STMT 1123..1180
+            IF_KW 1123..1125 "if"
+            ATTRIBUTE_EXPR 1126..1138
+              NAME 1126..1130
+                IDENT 1126..1130 "self"
+              DOT 1130..1131 "."
+              IDENT 1131..1138 "_closed"
+            COLON 1138..1139 ":"
+            BLOCK 1139..1180
+              NEWLINE 1139..1139 ""
+              INDENT 1139..1139 ""
+              RAISE_STMT 1152..1180
+                RAISE_KW 1152..1157 "raise"
+                CALL_EXPR 1158..1180
+                  NAME 1158..1169
+                    IDENT 1158..1169 "QueueClosed"
+                  ARG_LIST 1169..1180
+                    L_PAREN 1169..1170 "("
+                    ATTRIBUTE_EXPR 1170..1179
+                      NAME 1170..1174
+                        IDENT 1170..1174 "self"
+                      DOT 1174..1175 "."
+                      IDENT 1175..1179 "name"
+                    R_PAREN 1179..1180 ")"
+              NEWLINE 1180..1180 ""
+              DEDENT 1180..1180 ""
+          EXPR_STMT 1189..1217
+            CALL_EXPR 1189..1217
+              ATTRIBUTE_EXPR 1189..1211
+                ATTRIBUTE_EXPR 1189..1200
+                  NAME 1189..1193
+                    IDENT 1189..1193 "self"
+                  DOT 1193..1194 "."
+                  IDENT 1194..1200 "_queue"
+                DOT 1200..1201 "."
+                IDENT 1201..1211 "put_nowait"
+              ARG_LIST 1211..1217
+                L_PAREN 1211..1212 "("
+                NAME 1212..1216
+                  IDENT 1212..1216 "task"
+                R_PAREN 1216..1217 ")"
+          NEWLINE 1217..1217 ""
+          DEDENT 1217..1217 ""
+      FUNCTION_DEF 1223..1400
+        DEF_KW 1223..1226 "def"
+        IDENT 1227..1234 "add_all"
+        PARAMETERS 1234..1268
+          L_PAREN 1234..1235 "("
+          PARAM 1235..1239
+            IDENT 1235..1239 "self"
+          COMMA 1239..1240 ","
+          PARAM 1241..1267
+            IDENT 1241..1246 "tasks"
+            COLON 1246..1247 ":"
+            SUBSCRIPT_EXPR 1248..1267
+              NAME 1248..1256
+                IDENT 1248..1256 "Iterable"
+              L_BRACK 1256..1257 "["
+              SUBSCRIPT_EXPR 1257..1266
+                NAME 1257..1261
+                  IDENT 1257..1261 "Task"
+                L_BRACK 1261..1262 "["
+                NAME 1262..1265
+                  IDENT 1262..1265 "Any"
+                R_BRACK 1265..1266 "]"
+              R_BRACK 1266..1267 "]"
+          R_PAREN 1267..1268 ")"
+        ARROW 1269..1271 "->"
+        NAME 1272..1275
+          IDENT 1272..1275 "int"
+        COLON 1275..1276 ":"
+        BLOCK 1276..1400
+          NEWLINE 1276..1276 ""
+          INDENT 1276..1276 ""
+          ASSIGN_STMT 1285..1294
+            NAME 1285..1290
+              IDENT 1285..1290 "count"
+            EQ 1291..1292 "="
+            LITERAL 1293..1294
+              INT 1293..1294 "0"
+          NEWLINE 1294..1294 ""
+          FOR_STMT 1303..1379
+            FOR_KW 1303..1306 "for"
+            NAME 1307..1311
+              IDENT 1307..1311 "task"
+            IN_KW 1312..1314 "in"
+            CALL_EXPR 1315..1328
+              NAME 1315..1321
+                IDENT 1315..1321 "sorted"
+              ARG_LIST 1321..1328
+                L_PAREN 1321..1322 "("
+                NAME 1322..1327
+                  IDENT 1322..1327 "tasks"
+                R_PAREN 1327..1328 ")"
+            COLON 1328..1329 ":"
+            BLOCK 1329..1379
+              NEWLINE 1329..1329 ""
+              INDENT 1329..1329 ""
+              EXPR_STMT 1342..1356
+                CALL_EXPR 1342..1356
+                  ATTRIBUTE_EXPR 1342..1350
+                    NAME 1342..1346
+                      IDENT 1342..1346 "self"
+                    DOT 1346..1347 "."
+                    IDENT 1347..1350 "add"
+                  ARG_LIST 1350..1356
+                    L_PAREN 1350..1351 "("
+                    NAME 1351..1355
+                      IDENT 1351..1355 "task"
+                    R_PAREN 1355..1356 ")"
+              NEWLINE 1356..1356 ""
+              AUG_ASSIGN_STMT 1369..1379
+                NAME 1369..1374
+                  IDENT 1369..1374 "count"
+                PLUS_EQ 1375..1377 "+="
+                LITERAL 1378..1379
+                  INT 1378..1379 "1"
+              NEWLINE 1379..1379 ""
+              DEDENT 1379..1379 ""
+          RETURN_STMT 1388..1400
+            RETURN_KW 1388..1394 "return"
+            NAME 1395..1400
+              IDENT 1395..1400 "count"
+          NEWLINE 1400..1400 ""
+          DEDENT 1400..1400 ""
+      FUNCTION_DEF 1406..1977
+        ASYNC_KW 1406..1411 "async"
+        DEF_KW 1412..1415 "def"
+        IDENT 1416..1423 "_worker"
+        PARAMETERS 1423..1441
+          L_PAREN 1423..1424 "("
+          PARAM 1424..1428
+            IDENT 1424..1428 "self"
+          COMMA 1428..1429 ","
+          PARAM 1430..1440
+            IDENT 1430..1435 "index"
+            COLON 1435..1436 ":"
+            NAME 1437..1440
+              IDENT 1437..1440 "int"
+          R_PAREN 1440..1441 ")"
+        ARROW 1442..1444 "->"
+        LITERAL 1445..1449
+          NONE_KW 1445..1449 "None"
+        COLON 1449..1450 ":"
+        BLOCK 1450..1977
+          NEWLINE 1450..1450 ""
+          INDENT 1450..1450 ""
+          WHILE_STMT 1459..1977
+            WHILE_KW 1459..1464 "while"
+            UNARY_EXPR 1465..1488
+              NOT_KW 1465..1468 "not"
+              CALL_EXPR 1469..1488
+                ATTRIBUTE_EXPR 1469..1486
+                  ATTRIBUTE_EXPR 1469..1480
+                    NAME 1469..1473
+                      IDENT 1469..1473 "self"
+                    DOT 1473..1474 "."
+                    IDENT 1474..1480 "_queue"
+                  DOT 1480..1481 "."
+                  IDENT 1481..1486 "empty"
+                ARG_LIST 1486..1488
+                  L_PAREN 1486..1487 "("
+                  R_PAREN 1487..1488 ")"
+            COLON 1488..1489 ":"
+            BLOCK 1489..1977
+              NEWLINE 1489..1489 ""
+              INDENT 1489..1489 ""
+              ASSIGN_STMT 1502..1532
+                NAME 1502..1506
+                  IDENT 1502..1506 "task"
+                EQ 1507..1508 "="
+                AWAIT_EXPR 1509..1532
+                  AWAIT_KW 1509..1514 "await"
+                  CALL_EXPR 1515..1532
+                    ATTRIBUTE_EXPR 1515..1530
+                      ATTRIBUTE_EXPR 1515..1526
+                        NAME 1515..1519
+                          IDENT 1515..1519 "self"
+                        DOT 1519..1520 "."
+                        IDENT 1520..1526 "_queue"
+                      DOT 1526..1527 "."
+                      IDENT 1527..1530 "get"
+                    ARG_LIST 1530..1532
+                      L_PAREN 1530..1531 "("
+                      R_PAREN 1531..1532 ")"
+              NEWLINE 1532..1532 ""
+              TRY_STMT 1545..1977
+                TRY_KW 1545..1548 "try"
+                COLON 1548..1549 ":"
+                BLOCK 1549..1611
+                  NEWLINE 1549..1549 ""
+                  INDENT 1549..1549 ""
+                  ASSIGN_STMT 1566..1611
+                    SUBSCRIPT_EXPR 1566..1589
+                      ATTRIBUTE_EXPR 1566..1578
+                        NAME 1566..1570
+                          IDENT 1566..1570 "self"
+                        DOT 1570..1571 "."
+                        IDENT 1571..1578 "results"
+                      L_BRACK 1578..1579 "["
+                      ATTRIBUTE_EXPR 1579..1588
+                        NAME 1579..1583
+                          IDENT 1579..1583 "task"
+                        DOT 1583..1584 "."
+                        IDENT 1584..1588 "name"
+                      R_BRACK 1588..1589 "]"
+                    EQ 1590..1591 "="
+                    AWAIT_EXPR 1592..1611
+                      AWAIT_KW 1592..1597 "await"
+                      CALL_EXPR 1598..1611
+                        ATTRIBUTE_EXPR 1598..1609
+                          NAME 1598..1602
+                            IDENT 1598..1602 "task"
+                          DOT 1602..1603 "."
+                          IDENT 1603..1609 "action"
+                        ARG_LIST 1609..1611
+                          L_PAREN 1609..1610 "("
+                          R_PAREN 1610..1611 ")"
+                  NEWLINE 1611..1611 ""
+                  DEDENT 1611..1611 ""
+                EXCEPT_CLAUSE 1624..1916
+                  EXCEPT_KW 1624..1630 "except"
+                  NAME 1631..1640
+                    IDENT 1631..1640 "Exception"
+                  AS_KW 1641..1643 "as"
+                  IDENT 1644..1649 "error"
+                  COLON 1649..1650 ":"
+                  BLOCK 1650..1916
+                    NEWLINE 1650..1650 ""
+                    INDENT 1650..1650 ""
+                    IF_STMT 1683..1916
+                      COMMENT 1652..1666 "# noqa: BLE001"
+                      IF_KW 1683..1685 "if"
+                      COMPARE_EXPR 1686..1712
+                        ATTRIBUTE_EXPR 1686..1698
+                          NAME 1686..1690
+                            IDENT 1686..1690 "task"
+                          DOT 1690..1691 "."
+                          IDENT 1691..1698 "retries"
+                        LT 1699..1700 "<"
+                        NAME 1701..1712
+                          IDENT 1701..1712 "MAX_RETRIES"
+                      COLON 1712..1713 ":"
+                      BLOCK 1713..1800
+                        NEWLINE 1713..1713 ""
+                        INDENT 1713..1713 ""
+                        AUG_ASSIGN_STMT 1734..1751
+                          ATTRIBUTE_EXPR 1734..1746
+                            NAME 1734..1738
+                              IDENT 1734..1738 "task"
+                            DOT 1738..1739 "."
+                            IDENT 1739..1746 "retries"
+                          PLUS_EQ 1747..1749 "+="
+                          LITERAL 1750..1751
+                            INT 1750..1751 "1"
+                        NEWLINE 1751..1751 ""
+                        EXPR_STMT 1772..1800
+                          CALL_EXPR 1772..1800
+                            ATTRIBUTE_EXPR 1772..1794
+                              ATTRIBUTE_EXPR 1772..1783
+                                NAME 1772..1776
+                                  IDENT 1772..1776 "self"
+                                DOT 1776..1777 "."
+                                IDENT 1777..1783 "_queue"
+                              DOT 1783..1784 "."
+                              IDENT 1784..1794 "put_nowait"
+                            ARG_LIST 1794..1800
+                              L_PAREN 1794..1795 "("
+                              NAME 1795..1799
+                                IDENT 1795..1799 "task"
+                              R_PAREN 1799..1800 ")"
+                        NEWLINE 1800..1800 ""
+                        DEDENT 1800..1800 ""
+                      ELSE_CLAUSE 1817..1916
+                        ELSE_KW 1817..1821 "else"
+                        COLON 1821..1822 ":"
+                        BLOCK 1822..1916
+                          NEWLINE 1822..1822 ""
+                          INDENT 1822..1822 ""
+                          EXPR_STMT 1843..1916
+                            CALL_EXPR 1843..1916
+                              ATTRIBUTE_EXPR 1843..1854
+                                NAME 1843..1846
+                                  IDENT 1843..1846 "log"
+                                DOT 1846..1847 "."
+                                IDENT 1847..1854 "warning"
+                              ARG_LIST 1854..1916
+                                L_PAREN 1854..1855 "("
+                                STRING_LIT 1855..1884
+                                  STRING 1855..1884 "\"worker %d gave up on %s: %r\""
+                                COMMA 1884..1885 ","
+                                NAME 1886..1891
+                                  IDENT 1886..1891 "index"
+                                COMMA 1891..1892 ","
+                                CALL_EXPR 1893..1908
+                                  ATTRIBUTE_EXPR 1893..1906
+                                    NAME 1893..1897
+                                      IDENT 1893..1897 "task"
+                                    DOT 1897..1898 "."
+                                    IDENT 1898..1906 "describe"
+                                  ARG_LIST 1906..1908
+                                    L_PAREN 1906..1907 "("
+                                    R_PAREN 1907..1908 ")"
+                                COMMA 1908..1909 ","
+                                NAME 1910..1915
+                                  IDENT 1910..1915 "error"
+                                R_PAREN 1915..1916 ")"
+                          NEWLINE 1916..1916 ""
+                          DEDENT 1916..1916 ""
+                    DEDENT 1916..1916 ""
+                FINALLY_CLAUSE 1929..1977
+                  FINALLY_KW 1929..1936 "finally"
+                  COLON 1936..1937 ":"
+                  BLOCK 1937..1977
+                    NEWLINE 1937..1937 ""
+                    INDENT 1937..1937 ""
+                    EXPR_STMT 1954..1977
+                      CALL_EXPR 1954..1977
+                        ATTRIBUTE_EXPR 1954..1975
+                          ATTRIBUTE_EXPR 1954..1965
+                            NAME 1954..1958
+                              IDENT 1954..1958 "self"
+                            DOT 1958..1959 "."
+                            IDENT 1959..1965 "_queue"
+                          DOT 1965..1966 "."
+                          IDENT 1966..1975 "task_done"
+                        ARG_LIST 1975..1977
+                          L_PAREN 1975..1976 "("
+                          R_PAREN 1976..1977 ")"
+                    NEWLINE 1977..1977 ""
+                    DEDENT 1977..1977 ""
+              DEDENT 1977..1977 ""
+          DEDENT 1977..1977 ""
+      FUNCTION_DEF 1983..2639
+        ASYNC_KW 1983..1988 "async"
+        DEF_KW 1989..1992 "def"
+        IDENT 1993..1996 "run"
+        PARAMETERS 1996..2002
+          L_PAREN 1996..1997 "("
+          PARAM 1997..2001
+            IDENT 1997..2001 "self"
+          R_PAREN 2001..2002 ")"
+        ARROW 2003..2005 "->"
+        SUBSCRIPT_EXPR 2006..2020
+          NAME 2006..2010
+            IDENT 2006..2010 "dict"
+          L_BRACK 2010..2011 "["
+          TUPLE_EXPR 2011..2019
+            NAME 2011..2014
+              IDENT 2011..2014 "str"
+            COMMA 2014..2015 ","
+            NAME 2016..2019
+              IDENT 2016..2019 "Any"
+          R_BRACK 2019..2020 "]"
+        COLON 2020..2021 ":"
+        BLOCK 2021..2639
+          NEWLINE 2021..2021 ""
+          INDENT 2021..2021 ""
+          ASSIGN_STMT 2030..2049
+            ATTRIBUTE_EXPR 2030..2042
+              NAME 2030..2034
+                IDENT 2030..2034 "self"
+              DOT 2034..2035 "."
+              IDENT 2035..2042 "_closed"
+            EQ 2043..2044 "="
+            LITERAL 2045..2049
+              TRUE_KW 2045..2049 "True"
+          NEWLINE 2049..2049 ""
+          WITH_STMT 2058..2200
+            ASYNC_KW 2058..2063 "async"
+            WITH_KW 2064..2068 "with"
+            WITH_ITEM 2069..2097
+              CALL_EXPR 2069..2088
+                ATTRIBUTE_EXPR 2069..2086
+                  NAME 2069..2076
+                    IDENT 2069..2076 "asyncio"
+                  DOT 2076..2077 "."
+                  IDENT 2077..2086 "TaskGroup"
+                ARG_LIST 2086..2088
+                  L_PAREN 2086..2087 "("
+                  R_PAREN 2087..2088 ")"
+              AS_KW 2089..2091 "as"
+              NAME 2092..2097
+                IDENT 2092..2097 "group"
+            COLON 2097..2098 ":"
+            BLOCK 2098..2200
+              NEWLINE 2098..2098 ""
+              INDENT 2098..2098 ""
+              FOR_STMT 2111..2200
+                FOR_KW 2111..2114 "for"
+                NAME 2115..2120
+                  IDENT 2115..2120 "index"
+                IN_KW 2121..2123 "in"
+                CALL_EXPR 2124..2144
+                  NAME 2124..2129
+                    IDENT 2124..2129 "range"
+                  ARG_LIST 2129..2144
+                    L_PAREN 2129..2130 "("
+                    ATTRIBUTE_EXPR 2130..2143
+                      NAME 2130..2134
+                        IDENT 2130..2134 "self"
+                      DOT 2134..2135 "."
+                      IDENT 2135..2143 "_workers"
+                    R_PAREN 2143..2144 ")"
+                COLON 2144..2145 ":"
+                BLOCK 2145..2200
+                  NEWLINE 2145..2145 ""
+                  INDENT 2145..2145 ""
+                  EXPR_STMT 2162..2200
+                    CALL_EXPR 2162..2200
+                      ATTRIBUTE_EXPR 2162..2179
+                        NAME 2162..2167
+                          IDENT 2162..2167 "group"
+                        DOT 2167..2168 "."
+                        IDENT 2168..2179 "create_task"
+                      ARG_LIST 2179..2200
+                        L_PAREN 2179..2180 "("
+                        CALL_EXPR 2180..2199
+                          ATTRIBUTE_EXPR 2180..2192
+                            NAME 2180..2184
+                              IDENT 2180..2184 "self"
+                            DOT 2184..2185 "."
+                            IDENT 2185..2192 "_worker"
+                          ARG_LIST 2192..2199
+                            L_PAREN 2192..2193 "("
+                            NAME 2193..2198
+                              IDENT 2193..2198 "index"
+                            R_PAREN 2198..2199 ")"
+                        R_PAREN 2199..2200 ")"
+                  NEWLINE 2200..2200 ""
+                  DEDENT 2200..2200 ""
+              DEDENT 2200..2200 ""
+          ASSIGN_STMT 2209..2281
+            NAME 2209..2215
+              IDENT 2209..2215 "failed"
+            EQ 2216..2217 "="
+            LIST_COMP 2218..2281
+              L_BRACK 2218..2219 "["
+              NAME 2219..2223
+                IDENT 2219..2223 "name"
+              COMP_FOR 2224..2263
+                FOR_KW 2224..2227 "for"
+                TUPLE_EXPR 2228..2239
+                  NAME 2228..2232
+                    IDENT 2228..2232 "name"
+                  COMMA 2232..2233 ","
+                  NAME 2234..2239
+                    IDENT 2234..2239 "value"
+                IN_KW 2240..2242 "in"
+                CALL_EXPR 2243..2263
+                  ATTRIBUTE_EXPR 2243..2261
+                    ATTRIBUTE_EXPR 2243..2255
+                      NAME 2243..2247
+                        IDENT 2243..2247 "self"
+                      DOT 2247..2248 "."
+                      IDENT 2248..2255 "results"
+                    DOT 2255..2256 "."
+                    IDENT 2256..2261 "items"
+                  ARG_LIST 2261..2263
+                    L_PAREN 2261..2262 "("
+                    R_PAREN 2262..2263 ")"
+              COMP_IF 2264..2280
+                IF_KW 2264..2266 "if"
+                COMPARE_EXPR 2267..2280
+                  NAME 2267..2272
+                    IDENT 2267..2272 "value"
+                  IS_KW 2273..2275 "is"
+                  LITERAL 2276..2280
+                    NONE_KW 2276..2280 "None"
+              R_BRACK 2280..2281 "]"
+          NEWLINE 2281..2281 ""
+          MATCH_STMT 2290..2551
+            IDENT 2290..2295 "match"
+            NAME 2296..2302
+              IDENT 2296..2302 "failed"
+            COLON 2302..2303 ":"
+            MATCH_BLOCK 2303..2551
+              NEWLINE 2303..2303 ""
+              INDENT 2303..2303 ""
+              CASE_CLAUSE 2316..2367
+                IDENT 2316..2320 "case"
+                SEQUENCE_PATTERN 2321..2323
+                  L_BRACK 2321..2322 "["
+                  R_BRACK 2322..2323 "]"
+                COLON 2323..2324 ":"
+                BLOCK 2324..2367
+                  NEWLINE 2324..2324 ""
+                  INDENT 2324..2324 ""
+                  EXPR_STMT 2341..2367
+                    CALL_EXPR 2341..2367
+                      ATTRIBUTE_EXPR 2341..2349
+                        NAME 2341..2344
+                          IDENT 2341..2344 "log"
+                        DOT 2344..2345 "."
+                        IDENT 2345..2349 "info"
+                      ARG_LIST 2349..2367
+                        L_PAREN 2349..2350 "("
+                        STRING_LIT 2350..2366
+                          STRING 2350..2366 "\"all tasks done\""
+                        R_PAREN 2366..2367 ")"
+                  NEWLINE 2367..2367 ""
+                  DEDENT 2367..2367 ""
+              CASE_CLAUSE 2380..2450
+                IDENT 2380..2384 "case"
+                SEQUENCE_PATTERN 2385..2393
+                  L_BRACK 2385..2386 "["
+                  CAPTURE_PATTERN 2386..2392
+                    IDENT 2386..2392 "single"
+                  R_BRACK 2392..2393 "]"
+                COLON 2393..2394 ":"
+                BLOCK 2394..2450
+                  NEWLINE 2394..2394 ""
+                  INDENT 2394..2394 ""
+                  EXPR_STMT 2411..2450
+                    CALL_EXPR 2411..2450
+                      ATTRIBUTE_EXPR 2411..2419
+                        NAME 2411..2414
+                          IDENT 2411..2414 "log"
+                        DOT 2414..2415 "."
+                        IDENT 2415..2419 "info"
+                      ARG_LIST 2419..2450
+                        L_PAREN 2419..2420 "("
+                        STRING_LIT 2420..2441
+                          STRING 2420..2441 "\"one task failed: %s\""
+                        COMMA 2441..2442 ","
+                        NAME 2443..2449
+                          IDENT 2443..2449 "single"
+                        R_PAREN 2449..2450 ")"
+                  NEWLINE 2450..2450 ""
+                  DEDENT 2450..2450 ""
+              CASE_CLAUSE 2463..2551
+                IDENT 2463..2467 "case"
+                SEQUENCE_PATTERN 2468..2482
+                  L_BRACK 2468..2469 "["
+                  CAPTURE_PATTERN 2469..2474
+                    IDENT 2469..2474 "first"
+                  COMMA 2474..2475 ","
+                  STAR_PATTERN 2476..2481
+                    STAR 2476..2477 "*"
+                    IDENT 2477..2481 "rest"
+                  R_BRACK 2481..2482 "]"
+                COLON 2482..2483 ":"
+                BLOCK 2483..2551
+                  NEWLINE 2483..2483 ""
+                  INDENT 2483..2483 ""
+                  EXPR_STMT 2500..2551
+                    CALL_EXPR 2500..2551
+                      ATTRIBUTE_EXPR 2500..2508
+                        NAME 2500..2503
+                          IDENT 2500..2503 "log"
+                        DOT 2503..2504 "."
+                        IDENT 2504..2508 "info"
+                      ARG_LIST 2508..2551
+                        L_PAREN 2508..2509 "("
+                        STRING_LIT 2509..2532
+                          STRING 2509..2532 "\"%s and %d more failed\""
+                        COMMA 2532..2533 ","
+                        NAME 2534..2539
+                          IDENT 2534..2539 "first"
+                        COMMA 2539..2540 ","
+                        CALL_EXPR 2541..2550
+                          NAME 2541..2544
+                            IDENT 2541..2544 "len"
+                          ARG_LIST 2544..2550
+                            L_PAREN 2544..2545 "("
+                            NAME 2545..2549
+                              IDENT 2545..2549 "rest"
+                            R_PAREN 2549..2550 ")"
+                        R_PAREN 2550..2551 ")"
+                  NEWLINE 2551..2551 ""
+                  DEDENT 2551..2551 ""
+              DEDENT 2551..2551 ""
+          RETURN_STMT 2560..2639
+            RETURN_KW 2560..2566 "return"
+            DICT_COMP 2567..2639
+              L_BRACE 2567..2568 "{"
+              DICT_ENTRY 2568..2578
+                NAME 2568..2571
+                  IDENT 2568..2571 "key"
+                COLON 2571..2572 ":"
+                NAME 2573..2578
+                  IDENT 2573..2578 "value"
+              COMP_FOR 2579..2617
+                FOR_KW 2579..2582 "for"
+                TUPLE_EXPR 2583..2593
+                  NAME 2583..2586
+                    IDENT 2583..2586 "key"
+                  COMMA 2586..2587 ","
+                  NAME 2588..2593
+                    IDENT 2588..2593 "value"
+                IN_KW 2594..2596 "in"
+                CALL_EXPR 2597..2617
+                  ATTRIBUTE_EXPR 2597..2615
+                    ATTRIBUTE_EXPR 2597..2609
+                      NAME 2597..2601
+                        IDENT 2597..2601 "self"
+                      DOT 2601..2602 "."
+                      IDENT 2602..2609 "results"
+                    DOT 2609..2610 "."
+                    IDENT 2610..2615 "items"
+                  ARG_LIST 2615..2617
+                    L_PAREN 2615..2616 "("
+                    R_PAREN 2616..2617 ")"
+              COMP_IF 2618..2638
+                IF_KW 2618..2620 "if"
+                COMPARE_EXPR 2621..2638
+                  NAME 2621..2626
+                    IDENT 2621..2626 "value"
+                  IS_KW 2627..2629 "is"
+                  NOT_KW 2630..2633 "not"
+                  LITERAL 2634..2638
+                    NONE_KW 2634..2638 "None"
+              R_BRACE 2638..2639 "}"
+          NEWLINE 2639..2639 ""
+          DEDENT 2639..2639 ""
+      DEDENT 2639..2639 ""
+  EOF 2640..2640 ""

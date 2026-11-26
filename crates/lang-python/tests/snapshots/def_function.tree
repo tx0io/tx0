@@ -1,0 +1,256 @@
+MODULE 0..405
+  FUNCTION_DEF 0..18
+    DEF_KW 0..3 "def"
+    IDENT 4..10 "simple"
+    PARAMETERS 10..12
+      L_PAREN 10..11 "("
+      R_PAREN 11..12 ")"
+    COLON 12..13 ":"
+    BLOCK 14..18
+      PASS_STMT 14..18
+        PASS_KW 14..18 "pass"
+      NEWLINE 18..18 ""
+  FUNCTION_DEF 20..113
+    DEF_KW 20..23 "def"
+    IDENT 24..28 "full"
+    PARAMETERS 28..88
+      L_PAREN 28..29 "("
+      PARAM 29..30
+        IDENT 29..30 "a"
+      COMMA 30..31 ","
+      PARAM 32..38
+        IDENT 32..33 "b"
+        COLON 33..34 ":"
+        NAME 35..38
+          IDENT 35..38 "int"
+      COMMA 38..39 ","
+      SLASH 40..41 "/"
+      COMMA 41..42 ","
+      PARAM 43..46
+        IDENT 43..44 "c"
+        EQ 44..45 "="
+        LITERAL 45..46
+          INT 45..46 "1"
+      COMMA 46..47 ","
+      STAR_PARAM 48..58
+        STAR 48..49 "*"
+        IDENT 49..53 "args"
+        COLON 53..54 ":"
+        NAME 55..58
+          IDENT 55..58 "str"
+      COMMA 58..59 ","
+      PARAM 60..61
+        IDENT 60..61 "d"
+      COMMA 61..62 ","
+      PARAM 63..77
+        IDENT 63..64 "e"
+        COLON 64..65 ":"
+        NAME 66..71
+          IDENT 66..71 "float"
+        EQ 72..73 "="
+        LITERAL 74..77
+          FLOAT 74..77 "2.0"
+      COMMA 77..78 ","
+      DOUBLE_STAR_PARAM 79..87
+        STAR_STAR 79..81 "**"
+        IDENT 81..87 "kwargs"
+      R_PAREN 87..88 ")"
+    ARROW 89..91 "->"
+    NAME 92..96
+      IDENT 92..96 "bool"
+    COLON 96..97 ":"
+    BLOCK 97..113
+      NEWLINE 97..97 ""
+      INDENT 97..97 ""
+      RETURN_STMT 102..113
+        RETURN_KW 102..108 "return"
+        LITERAL 109..113
+          TRUE_KW 109..113 "True"
+      NEWLINE 113..113 ""
+      DEDENT 113..113 ""
+  FUNCTION_DEF 115..145
+    DEF_KW 115..118 "def"
+    IDENT 119..131 "keyword_only"
+    PARAMETERS 131..139
+      L_PAREN 131..132 "("
+      STAR 132..133 "*"
+      COMMA 133..134 ","
+      PARAM 135..138
+        IDENT 135..138 "key"
+      R_PAREN 138..139 ")"
+    COLON 139..140 ":"
+    BLOCK 141..145
+      PASS_STMT 141..145
+        PASS_KW 141..145 "pass"
+      NEWLINE 145..145 ""
+  FUNCTION_DEF 146..183
+    DEF_KW 146..149 "def"
+    IDENT 150..165 "star_annotation"
+    PARAMETERS 165..177
+      L_PAREN 165..166 "("
+      STAR_PARAM 166..176
+        STAR 166..167 "*"
+        IDENT 167..171 "args"
+        COLON 171..172 ":"
+        STARRED_EXPR 173..176
+          STAR 173..174 "*"
+          NAME 174..176
+            IDENT 174..176 "Ts"
+      R_PAREN 176..177 ")"
+    COLON 177..178 ":"
+    BLOCK 179..183
+      PASS_STMT 179..183
+        PASS_KW 179..183 "pass"
+      NEWLINE 183..183 ""
+  FUNCTION_DEF 184..231
+    ASYNC_KW 184..189 "async"
+    DEF_KW 190..193 "def"
+    IDENT 194..199 "fetch"
+    PARAMETERS 199..204
+      L_PAREN 199..200 "("
+      PARAM 200..203
+        IDENT 200..203 "url"
+      R_PAREN 203..204 ")"
+    COLON 204..205 ":"
+    BLOCK 205..231
+      NEWLINE 205..205 ""
+      INDENT 205..205 ""
+      RETURN_STMT 210..231
+        RETURN_KW 210..216 "return"
+        AWAIT_EXPR 217..231
+          AWAIT_KW 217..222 "await"
+          CALL_EXPR 223..231
+            NAME 223..226
+              IDENT 223..226 "get"
+            ARG_LIST 226..231
+              L_PAREN 226..227 "("
+              NAME 227..230
+                IDENT 227..230 "url"
+              R_PAREN 230..231 ")"
+      NEWLINE 231..231 ""
+      DEDENT 231..231 ""
+  FUNCTION_DEF 233..313
+    DECORATOR 233..243
+      AT 233..234 "@"
+      NAME 234..243
+        IDENT 234..243 "decorator"
+      NEWLINE 243..243 ""
+    DECORATOR 244..266
+      AT 244..245 "@"
+      CALL_EXPR 245..266
+        ATTRIBUTE_EXPR 245..261
+          NAME 245..251
+            IDENT 245..251 "module"
+          DOT 251..252 "."
+          IDENT 252..261 "decorator"
+        ARG_LIST 261..266
+          L_PAREN 261..262 "("
+          NAME 262..265
+            IDENT 262..265 "arg"
+          R_PAREN 265..266 ")"
+      NEWLINE 266..266 ""
+    DECORATOR 267..281
+      AT 267..268 "@"
+      PAREN_EXPR 268..281
+        L_PAREN 268..269 "("
+        LAMBDA_EXPR 269..280
+          LAMBDA_KW 269..275 "lambda"
+          PARAMETERS 276..277
+            PARAM 276..277
+              IDENT 276..277 "f"
+          COLON 277..278 ":"
+          NAME 279..280
+            IDENT 279..280 "f"
+        R_PAREN 280..281 ")"
+      NEWLINE 281..281 ""
+    DECORATOR 282..292
+      AT 282..283 "@"
+      NAMED_EXPR 283..292
+        NAME 283..284
+          IDENT 283..284 "x"
+        COLON_EQ 285..287 ":="
+        NAME 288..292
+          IDENT 288..292 "wrap"
+      NEWLINE 292..292 ""
+    DEF_KW 293..296 "def"
+    IDENT 297..306 "decorated"
+    PARAMETERS 306..308
+      L_PAREN 306..307 "("
+      R_PAREN 307..308 ")"
+    COLON 308..309 ":"
+    BLOCK 310..313
+      EXPR_STMT 310..313
+        LITERAL 310..313
+          ELLIPSIS 310..313 "..."
+      NEWLINE 313..313 ""
+  FUNCTION_DEF 315..355
+    DEF_KW 315..318 "def"
+    IDENT 319..326 "generic"
+    TYPE_PARAMS 326..339
+      L_BRACK 326..327 "["
+      TYPE_PARAM 327..328
+        IDENT 327..328 "T"
+      COMMA 328..329 ","
+      TYPE_PARAM 330..333
+        STAR 330..331 "*"
+        IDENT 331..333 "Ts"
+      COMMA 333..334 ","
+      TYPE_PARAM 335..338
+        STAR_STAR 335..337 "**"
+        IDENT 337..338 "P"
+      R_BRACK 338..339 "]"
+    PARAMETERS 339..345
+      L_PAREN 339..340 "("
+      PARAM 340..344
+        IDENT 340..341 "x"
+        COLON 341..342 ":"
+        NAME 343..344
+          IDENT 343..344 "T"
+      R_PAREN 344..345 ")"
+    ARROW 346..348 "->"
+    NAME 349..350
+      IDENT 349..350 "T"
+    COLON 350..351 ":"
+    BLOCK 352..355
+      EXPR_STMT 352..355
+        LITERAL 352..355
+          ELLIPSIS 352..355 "..."
+      NEWLINE 355..355 ""
+  FUNCTION_DEF 356..404
+    DEF_KW 356..359 "def"
+    IDENT 360..367 "bounded"
+    TYPE_PARAMS 367..397
+      L_BRACK 367..368 "["
+      TYPE_PARAM 368..381
+        IDENT 368..369 "T"
+        COLON 369..370 ":"
+        TUPLE_EXPR 371..381
+          L_PAREN 371..372 "("
+          NAME 372..375
+            IDENT 372..375 "int"
+          COMMA 375..376 ","
+          NAME 377..380
+            IDENT 377..380 "str"
+          R_PAREN 380..381 ")"
+      COMMA 381..382 ","
+      TYPE_PARAM 383..396
+        IDENT 383..384 "U"
+        EQ 385..386 "="
+        SUBSCRIPT_EXPR 387..396
+          NAME 387..391
+            IDENT 387..391 "list"
+          L_BRACK 391..392 "["
+          NAME 392..395
+            IDENT 392..395 "int"
+          R_BRACK 395..396 "]"
+      R_BRACK 396..397 "]"
+    PARAMETERS 397..399
+      L_PAREN 397..398 "("
+      R_PAREN 398..399 ")"
+    COLON 399..400 ":"
+    BLOCK 401..404
+      EXPR_STMT 401..404
+        LITERAL 401..404
+          ELLIPSIS 401..404 "..."
+      NEWLINE 404..404 ""
+  EOF 405..405 ""

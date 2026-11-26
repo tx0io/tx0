@@ -1,0 +1,42 @@
+MODULE 15..136
+  IMPORT_STMT 15..29
+    COMMENT 0..14 "# type: ignore" directive
+    IMPORT_KW 15..21 "import"
+    IMPORT_ALIAS 22..29
+      DOTTED_NAME 22..29
+        IDENT 22..29 "untyped"
+  NEWLINE 29..29 ""
+  ASSIGN_STMT 54..59
+    NAME 54..55
+      COMMENT 31..53 "# type: ignore[import]" directive
+      IDENT 54..55 "x"
+    EQ 56..57 "="
+    LITERAL 58..59
+      INT 58..59 "1"
+  NEWLINE 59..59 ""
+  ASSIGN_STMT 73..78
+    NAME 73..74
+      COMMENT 61..72 "# type: int"
+      IDENT 73..74 "y"
+    EQ 75..76 "="
+    LITERAL 77..78
+      INT 77..78 "2"
+  NEWLINE 78..78 ""
+  ASSIGN_STMT 93..98
+    NAME 93..94
+      COMMENT 80..92 "# noqa: E501"
+      IDENT 93..94 "z"
+    EQ 95..96 "="
+    LITERAL 97..98
+      INT 97..98 "3"
+  NEWLINE 98..98 ""
+  ASSIGN_STMT 113..118
+    NAME 113..114
+      COMMENT 100..112 "#type:ignore" directive
+      IDENT 113..114 "w"
+    EQ 115..116 "="
+    LITERAL 117..118
+      INT 117..118 "4"
+  NEWLINE 118..118 ""
+  COMMENT 120..135 "# type: ignored"
+  EOF 136..136 ""

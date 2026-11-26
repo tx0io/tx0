@@ -1,0 +1,259 @@
+MODULE 0..284
+  FUNCTION_DEF 0..19
+    DEF_KW 0..3 "def"
+    IDENT 4..5 "f"
+    PARAMETERS 5..13
+      L_PAREN 5..6 "("
+      PARAM 6..9
+        IDENT 6..7 "a"
+        EQ 7..8 "="
+        LITERAL 8..9
+          INT 8..9 "1"
+      COMMA 9..10 ","
+      PARAM 11..12
+        IDENT 11..12 "b"
+      R_PAREN 12..13 ")"
+    COLON 13..14 ":"
+    BLOCK 15..19
+      PASS_STMT 15..19
+        PASS_KW 15..19 "pass"
+      NEWLINE 19..19 ""
+  FUNCTION_DEF 20..39
+    DEF_KW 20..23 "def"
+    IDENT 24..25 "f"
+    PARAMETERS 25..33
+      L_PAREN 25..26 "("
+      STAR 26..27 "*"
+      COMMA 27..28 ","
+      DOUBLE_STAR_PARAM 29..32
+        STAR_STAR 29..31 "**"
+        IDENT 31..32 "k"
+      R_PAREN 32..33 ")"
+    COLON 33..34 ":"
+    BLOCK 35..39
+      PASS_STMT 35..39
+        PASS_KW 35..39 "pass"
+      NEWLINE 39..39 ""
+  FUNCTION_DEF 40..54
+    DEF_KW 40..43 "def"
+    IDENT 44..45 "f"
+    PARAMETERS 45..48
+      L_PAREN 45..46 "("
+      STAR 46..47 "*"
+      R_PAREN 47..48 ")"
+    COLON 48..49 ":"
+    BLOCK 50..54
+      PASS_STMT 50..54
+        PASS_KW 50..54 "pass"
+      NEWLINE 54..54 ""
+  FUNCTION_DEF 55..74
+    DEF_KW 55..58 "def"
+    IDENT 59..60 "f"
+    PARAMETERS 60..68
+      L_PAREN 60..61 "("
+      DOUBLE_STAR_PARAM 61..64
+        STAR_STAR 61..63 "**"
+        IDENT 63..64 "k"
+      COMMA 64..65 ","
+      PARAM 66..67
+        IDENT 66..67 "a"
+      R_PAREN 67..68 ")"
+    COLON 68..69 ":"
+    BLOCK 70..74
+      PASS_STMT 70..74
+        PASS_KW 70..74 "pass"
+      NEWLINE 74..74 ""
+  FUNCTION_DEF 75..89
+    DEF_KW 75..78 "def"
+    IDENT 79..80 "f"
+    PARAMETERS 80..83
+      L_PAREN 80..81 "("
+      SLASH 81..82 "/"
+      R_PAREN 82..83 ")"
+    COLON 83..84 ":"
+    BLOCK 85..89
+      PASS_STMT 85..89
+        PASS_KW 85..89 "pass"
+      NEWLINE 89..89 ""
+  FUNCTION_DEF 90..110
+    DEF_KW 90..93 "def"
+    IDENT 94..95 "f"
+    PARAMETERS 95..104
+      L_PAREN 95..96 "("
+      PARAM 96..97
+        IDENT 96..97 "a"
+      COMMA 97..98 ","
+      SLASH 99..100 "/"
+      COMMA 100..101 ","
+      SLASH 102..103 "/"
+      R_PAREN 103..104 ")"
+    COLON 104..105 ":"
+    BLOCK 106..110
+      PASS_STMT 106..110
+        PASS_KW 106..110 "pass"
+      NEWLINE 110..110 ""
+  FUNCTION_DEF 111..130
+    DEF_KW 111..114 "def"
+    IDENT 115..116 "f"
+    PARAMETERS 116..124
+      L_PAREN 116..117 "("
+      STAR_PARAM 117..119
+        STAR 117..118 "*"
+        IDENT 118..119 "a"
+      COMMA 119..120 ","
+      STAR_PARAM 121..123
+        STAR 121..122 "*"
+        IDENT 122..123 "b"
+      R_PAREN 123..124 ")"
+    COLON 124..125 ":"
+    BLOCK 126..130
+      PASS_STMT 126..130
+        PASS_KW 126..130 "pass"
+      NEWLINE 130..130 ""
+  FUNCTION_DEF 131..151
+    DEF_KW 131..134 "def"
+    IDENT 135..136 "f"
+    PARAMETERS 136..145
+      L_PAREN 136..137 "("
+      STAR 137..138 "*"
+      COMMA 138..139 ","
+      PARAM 140..141
+        IDENT 140..141 "a"
+      COMMA 141..142 ","
+      SLASH 143..144 "/"
+      R_PAREN 144..145 ")"
+    COLON 145..146 ":"
+    BLOCK 147..151
+      PASS_STMT 147..151
+        PASS_KW 147..151 "pass"
+      NEWLINE 151..151 ""
+  FUNCTION_DEF 152..169
+    DEF_KW 152..155 "def"
+    IDENT 156..157 "f"
+    PARAMETERS 157..163
+      L_PAREN 157..158 "("
+      STAR_PARAM 158..160
+        STAR 158..159 "*"
+        IDENT 159..160 "a"
+      EQ 160..161 "="
+      LITERAL 161..162
+        INT 161..162 "1"
+      R_PAREN 162..163 ")"
+    COLON 163..164 ":"
+    BLOCK 165..169
+      PASS_STMT 165..169
+        PASS_KW 165..169 "pass"
+      NEWLINE 169..169 ""
+  FUNCTION_DEF 170..188
+    DEF_KW 170..173 "def"
+    IDENT 174..175 "f"
+    PARAMETERS 175..182
+      L_PAREN 175..176 "("
+      DOUBLE_STAR_PARAM 176..179
+        STAR_STAR 176..178 "**"
+        IDENT 178..179 "k"
+      EQ 179..180 "="
+      LITERAL 180..181
+        INT 180..181 "1"
+      R_PAREN 181..182 ")"
+    COLON 182..183 ":"
+    BLOCK 184..188
+      PASS_STMT 184..188
+        PASS_KW 184..188 "pass"
+      NEWLINE 188..188 ""
+  EXPR_STMT 189..205
+    LAMBDA_EXPR 189..205
+      LAMBDA_KW 189..195 "lambda"
+      PARAMETERS 196..202
+        PARAM 196..199
+          IDENT 196..197 "a"
+          EQ 197..198 "="
+          LITERAL 198..199
+            INT 198..199 "1"
+        COMMA 199..200 ","
+        PARAM 201..202
+          IDENT 201..202 "b"
+      COLON 202..203 ":"
+      LITERAL 204..205
+        INT 204..205 "0"
+  NEWLINE 205..205 ""
+  FUNCTION_DEF 206..229
+    DEF_KW 206..209 "def"
+    IDENT 210..211 "f"
+    TYPE_PARAMS 211..221
+      L_BRACK 211..212 "["
+      TYPE_PARAM 212..220
+        STAR 212..213 "*"
+        IDENT 213..215 "Ts"
+        COLON 215..216 ":"
+        NAME 217..220
+          IDENT 217..220 "int"
+      R_BRACK 220..221 "]"
+    PARAMETERS 221..223
+      L_PAREN 221..222 "("
+      R_PAREN 222..223 ")"
+    COLON 223..224 ":"
+    BLOCK 225..229
+      PASS_STMT 225..229
+        PASS_KW 225..229 "pass"
+      NEWLINE 229..229 ""
+  FUNCTION_DEF 230..245
+    DEF_KW 230..233 "def"
+    IDENT 234..235 "f"
+    TYPE_PARAMS 235..237
+      L_BRACK 235..236 "["
+      R_BRACK 236..237 "]"
+    PARAMETERS 237..239
+      L_PAREN 237..238 "("
+      R_PAREN 238..239 ")"
+    COLON 239..240 ":"
+    BLOCK 241..245
+      PASS_STMT 241..245
+        PASS_KW 241..245 "pass"
+      NEWLINE 245..245 ""
+  CLASS_DEF 246..268
+    CLASS_KW 246..251 "class"
+    IDENT 252..253 "C"
+    TYPE_PARAMS 253..257
+      L_BRACK 253..254 "["
+      TYPE_PARAM 254..257
+        IDENT 254..255 "T"
+        EQ 256..257 "="
+    ERROR 258..262
+      STAR 258..259 "*"
+      IDENT 259..261 "Ts"
+      R_BRACK 261..262 "]"
+    COLON 262..263 ":"
+    BLOCK 264..268
+      PASS_STMT 264..268
+        PASS_KW 264..268 "pass"
+      NEWLINE 268..268 ""
+  FUNCTION_DEF 269..283
+    DEF_KW 269..272 "def"
+    IDENT 273..274 "f"
+    PARAMETERS 274..277
+      L_PAREN 274..275 "("
+      ERROR 275..276
+        INT 275..276 "1"
+      R_PAREN 276..277 ")"
+    COLON 277..278 ":"
+    BLOCK 279..283
+      PASS_STMT 279..283
+        PASS_KW 279..283 "pass"
+      NEWLINE 283..283 ""
+  EOF 284..284 ""
+error 12..13: parameter without a default follows parameter with a default
+error 29..31: named arguments must follow bare *
+error 47..48: named arguments must follow bare *
+error 66..67: arguments cannot follow var-keyword argument
+error 81..82: at least one argument must precede /
+error 102..103: / may appear only once
+error 121..122: * argument may appear only once
+error 143..144: / must be ahead of *
+error 160..161: var-positional argument cannot have default value
+error 179..180: var-keyword argument cannot have default value
+error 202..203: parameter without a default follows parameter with a default
+error 217..220: cannot use bound with TypeVarTuple
+error 236..237: type parameter list cannot be empty
+error 258..259: expected expression
+error 275..276: expected parameter

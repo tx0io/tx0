@@ -1,0 +1,221 @@
+MODULE 0..248
+  EXPR_STMT 0..15
+    LIST_COMP 0..15
+      L_BRACK 0..1 "["
+      NAME 1..2
+        IDENT 1..2 "x"
+      COMP_FOR 3..14
+        FOR_KW 3..6 "for"
+        NAME 7..8
+          IDENT 7..8 "x"
+        IN_KW 9..11 "in"
+        NAME 12..14
+          IDENT 12..14 "xs"
+      R_BRACK 14..15 "]"
+  NEWLINE 15..15 ""
+  EXPR_STMT 16..62
+    LIST_COMP 16..62
+      L_BRACK 16..17 "["
+      BINARY_EXPR 17..22
+        NAME 17..18
+          IDENT 17..18 "x"
+        STAR 19..20 "*"
+        NAME 21..22
+          IDENT 21..22 "y"
+      COMP_FOR 23..34
+        FOR_KW 23..26 "for"
+        NAME 27..28
+          IDENT 27..28 "x"
+        IN_KW 29..31 "in"
+        NAME 32..34
+          IDENT 32..34 "xs"
+      COMP_IF 35..39
+        IF_KW 35..37 "if"
+        NAME 38..39
+          IDENT 38..39 "x"
+      COMP_FOR 40..51
+        FOR_KW 40..43 "for"
+        NAME 44..45
+          IDENT 44..45 "y"
+        IN_KW 46..48 "in"
+        NAME 49..51
+          IDENT 49..51 "ys"
+      COMP_IF 52..56
+        IF_KW 52..54 "if"
+        NAME 55..56
+          IDENT 55..56 "y"
+      COMP_IF 57..61
+        IF_KW 57..59 "if"
+        NAME 60..61
+          IDENT 60..61 "z"
+      R_BRACK 61..62 "]"
+  NEWLINE 62..62 ""
+  EXPR_STMT 63..87
+    DICT_COMP 63..87
+      L_BRACE 63..64 "{"
+      DICT_ENTRY 64..68
+        NAME 64..65
+          IDENT 64..65 "k"
+        COLON 65..66 ":"
+        NAME 67..68
+          IDENT 67..68 "v"
+      COMP_FOR 69..86
+        FOR_KW 69..72 "for"
+        TUPLE_EXPR 73..77
+          NAME 73..74
+            IDENT 73..74 "k"
+          COMMA 74..75 ","
+          NAME 76..77
+            IDENT 76..77 "v"
+        IN_KW 78..80 "in"
+        NAME 81..86
+          IDENT 81..86 "pairs"
+      R_BRACE 86..87 "}"
+  NEWLINE 87..87 ""
+  EXPR_STMT 88..103
+    SET_COMP 88..103
+      L_BRACE 88..89 "{"
+      NAME 89..90
+        IDENT 89..90 "x"
+      COMP_FOR 91..102
+        FOR_KW 91..94 "for"
+        NAME 95..96
+          IDENT 95..96 "x"
+        IN_KW 97..99 "in"
+        NAME 100..102
+          IDENT 100..102 "xs"
+      R_BRACE 102..103 "}"
+  NEWLINE 103..103 ""
+  EXPR_STMT 104..119
+    GENERATOR_EXPR 104..119
+      L_PAREN 104..105 "("
+      NAME 105..106
+        IDENT 105..106 "x"
+      COMP_FOR 107..118
+        FOR_KW 107..110 "for"
+        NAME 111..112
+          IDENT 111..112 "x"
+        IN_KW 113..115 "in"
+        NAME 116..118
+          IDENT 116..118 "xs"
+      R_PAREN 118..119 ")"
+  NEWLINE 119..119 ""
+  EXPR_STMT 120..136
+    CALL_EXPR 120..136
+      NAME 120..121
+        IDENT 120..121 "f"
+      ARG_LIST 121..136
+        L_PAREN 121..122 "("
+        GENERATOR_EXPR 122..135
+          NAME 122..123
+            IDENT 122..123 "x"
+          COMP_FOR 124..135
+            FOR_KW 124..127 "for"
+            NAME 128..129
+              IDENT 128..129 "x"
+            IN_KW 130..132 "in"
+            NAME 133..135
+              IDENT 133..135 "xs"
+        R_PAREN 135..136 ")"
+  NEWLINE 136..136 ""
+  EXPR_STMT 137..162
+    CALL_EXPR 137..162
+      NAME 137..140
+        IDENT 137..140 "sum"
+      ARG_LIST 140..162
+        L_PAREN 140..141 "("
+        GENERATOR_EXPR 141..161
+          NAME 141..142
+            IDENT 141..142 "x"
+          COMP_FOR 143..161
+            FOR_KW 143..146 "for"
+            NAME 147..148
+              IDENT 147..148 "x"
+            IN_KW 149..151 "in"
+            CALL_EXPR 152..161
+              NAME 152..157
+                IDENT 152..157 "range"
+              ARG_LIST 157..161
+                L_PAREN 157..158 "("
+                LITERAL 158..160
+                  INT 158..160 "10"
+                R_PAREN 160..161 ")"
+        R_PAREN 161..162 ")"
+  NEWLINE 162..162 ""
+  EXPR_STMT 163..189
+    LIST_COMP 163..189
+      L_BRACK 163..164 "["
+      NAME 164..165
+        IDENT 164..165 "y"
+      COMP_FOR 166..188
+        ASYNC_KW 166..171 "async"
+        FOR_KW 172..175 "for"
+        NAME 176..177
+          IDENT 176..177 "y"
+        IN_KW 178..180 "in"
+        CALL_EXPR 181..188
+          NAME 181..186
+            IDENT 181..186 "aiter"
+          ARG_LIST 186..188
+            L_PAREN 186..187 "("
+            R_PAREN 187..188 ")"
+      R_BRACK 188..189 "]"
+  NEWLINE 189..189 ""
+  EXPR_STMT 190..220
+    LIST_COMP 190..220
+      L_BRACK 190..191 "["
+      TUPLE_EXPR 191..197
+        L_PAREN 191..192 "("
+        NAME 192..193
+          IDENT 192..193 "a"
+        COMMA 193..194 ","
+        NAME 195..196
+          IDENT 195..196 "b"
+        R_PAREN 196..197 ")"
+      COMP_FOR 198..219
+        FOR_KW 198..201 "for"
+        TUPLE_EXPR 202..206
+          NAME 202..203
+            IDENT 202..203 "a"
+          COMMA 203..204 ","
+          NAME 205..206
+            IDENT 205..206 "b"
+        IN_KW 207..209 "in"
+        CALL_EXPR 210..219
+          NAME 210..213
+            IDENT 210..213 "zip"
+          ARG_LIST 213..219
+            L_PAREN 213..214 "("
+            NAME 214..215
+              IDENT 214..215 "c"
+            COMMA 215..216 ","
+            NAME 217..218
+              IDENT 217..218 "d"
+            R_PAREN 218..219 ")"
+      R_BRACK 219..220 "]"
+  NEWLINE 220..220 ""
+  EXPR_STMT 221..247
+    LIST_COMP 221..247
+      L_BRACK 221..222 "["
+      NAME 222..223
+        IDENT 222..223 "x"
+      COMP_FOR 224..246
+        FOR_KW 224..227 "for"
+        NAME 228..229
+          IDENT 228..229 "x"
+        IN_KW 230..232 "in"
+        CALL_EXPR 233..246
+          PAREN_EXPR 233..244
+            L_PAREN 233..234 "("
+            LAMBDA_EXPR 234..243
+              LAMBDA_KW 234..240 "lambda"
+              COLON 240..241 ":"
+              NAME 242..243
+                IDENT 242..243 "y"
+            R_PAREN 243..244 ")"
+          ARG_LIST 244..246
+            L_PAREN 244..245 "("
+            R_PAREN 245..246 ")"
+      R_BRACK 246..247 "]"
+  NEWLINE 247..247 ""
+  EOF 248..248 ""

@@ -1,0 +1,86 @@
+MODULE 0..90
+  EXPR_STMT 0..15
+    STRING_LIT 0..15
+      TSTRING 0..15
+        TSTRING_START 0..2 "t\""
+        TSTRING_MIDDLE 2..8 "hello "
+        REPLACEMENT_FIELD 8..14
+          L_BRACE 8..9 "{"
+          NAME 9..13
+            IDENT 9..13 "name"
+          R_BRACE 13..14 "}"
+        TSTRING_END 14..15 "\""
+  NEWLINE 15..15 ""
+  EXPR_STMT 16..37
+    STRING_LIT 16..37
+      TSTRING 16..37
+        TSTRING_START 16..18 "t'"
+        REPLACEMENT_FIELD 18..36
+          L_BRACE 18..19 "{"
+          NAME 19..24
+            IDENT 19..24 "value"
+          BANG 24..25 "!"
+          IDENT 25..26 "r"
+          COLON 26..27 ":"
+          FORMAT_SPEC 27..35
+            TSTRING_MIDDLE 27..28 ">"
+            REPLACEMENT_FIELD 28..35
+              L_BRACE 28..29 "{"
+              NAME 29..34
+                IDENT 29..34 "width"
+              R_BRACE 34..35 "}"
+          R_BRACE 35..36 "}"
+        TSTRING_END 36..37 "'"
+  NEWLINE 37..37 ""
+  EXPR_STMT 38..55
+    STRING_LIT 38..55
+      TSTRING 38..47
+        TSTRING_START 38..41 "tr\""
+        TSTRING_MIDDLE 41..43 "\\d"
+        REPLACEMENT_FIELD 43..46
+          L_BRACE 43..44 "{"
+          NAME 44..45
+            IDENT 44..45 "x"
+          R_BRACE 45..46 "}"
+        TSTRING_END 46..47 "\""
+      TSTRING 48..55
+        TSTRING_START 48..51 "Rt\""
+        REPLACEMENT_FIELD 51..54
+          L_BRACE 51..52 "{"
+          NAME 52..53
+            IDENT 52..53 "y"
+          R_BRACE 53..54 "}"
+        TSTRING_END 54..55 "\""
+  NEWLINE 55..55 ""
+  EXPR_STMT 56..69
+    STRING_LIT 56..69
+      TSTRING 56..62
+        TSTRING_START 56..58 "t\""
+        REPLACEMENT_FIELD 58..61
+          L_BRACE 58..59 "{"
+          NAME 59..60
+            IDENT 59..60 "a"
+          R_BRACE 60..61 "}"
+        TSTRING_END 61..62 "\""
+      TSTRING 63..69
+        TSTRING_START 63..65 "t\""
+        REPLACEMENT_FIELD 65..68
+          L_BRACE 65..66 "{"
+          NAME 66..67
+            IDENT 66..67 "b"
+          R_BRACE 67..68 "}"
+        TSTRING_END 68..69 "\""
+  NEWLINE 69..69 ""
+  EXPR_STMT 70..89
+    STRING_LIT 70..89
+      TSTRING 70..89
+        TSTRING_START 70..74 "t\"\"\""
+        TSTRING_MIDDLE 74..80 "multi\n"
+        REPLACEMENT_FIELD 80..86
+          L_BRACE 80..81 "{"
+          NAME 81..85
+            IDENT 81..85 "line"
+          R_BRACE 85..86 "}"
+        TSTRING_END 86..89 "\"\"\""
+  NEWLINE 89..89 ""
+  EOF 90..90 ""

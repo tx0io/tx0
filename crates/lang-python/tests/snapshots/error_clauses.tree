@@ -1,0 +1,169 @@
+MODULE 0..236
+  ERROR 0..14
+    ELSE_KW 0..4 "else"
+    COLON 4..5 ":"
+    BLOCK 5..14
+      NEWLINE 5..5 ""
+      INDENT 5..5 ""
+      PASS_STMT 10..14
+        PASS_KW 10..14 "pass"
+      NEWLINE 14..14 ""
+      DEDENT 14..14 ""
+  ERROR 15..31
+    ELIF_KW 15..19 "elif"
+    ERROR 20..21
+      IDENT 20..21 "x"
+    COLON 21..22 ":"
+    BLOCK 22..31
+      NEWLINE 22..22 ""
+      INDENT 22..22 ""
+      PASS_STMT 27..31
+        PASS_KW 27..31 "pass"
+      NEWLINE 31..31 ""
+      DEDENT 31..31 ""
+  ERROR 32..48
+    EXCEPT_KW 32..38 "except"
+    COLON 38..39 ":"
+    BLOCK 39..48
+      NEWLINE 39..39 ""
+      INDENT 39..39 ""
+      PASS_STMT 44..48
+        PASS_KW 44..48 "pass"
+      NEWLINE 48..48 ""
+      DEDENT 48..48 ""
+  ERROR 49..66
+    FINALLY_KW 49..56 "finally"
+    COLON 56..57 ":"
+    BLOCK 57..66
+      NEWLINE 57..57 ""
+      INDENT 57..57 ""
+      PASS_STMT 62..66
+        PASS_KW 62..66 "pass"
+      NEWLINE 66..66 ""
+      DEDENT 66..66 ""
+  TRY_STMT 67..80
+    TRY_KW 67..70 "try"
+    COLON 70..71 ":"
+    BLOCK 71..80
+      NEWLINE 71..71 ""
+      INDENT 71..71 ""
+      PASS_STMT 76..80
+        PASS_KW 76..80 "pass"
+      NEWLINE 80..80 ""
+      DEDENT 80..80 ""
+  TRY_STMT 81..109
+    TRY_KW 81..84 "try"
+    COLON 84..85 ":"
+    BLOCK 85..94
+      NEWLINE 85..85 ""
+      INDENT 85..85 ""
+      PASS_STMT 90..94
+        PASS_KW 90..94 "pass"
+      NEWLINE 94..94 ""
+      DEDENT 94..94 ""
+    ELSE_CLAUSE 95..109
+      ELSE_KW 95..99 "else"
+      COLON 99..100 ":"
+      BLOCK 100..109
+        NEWLINE 100..100 ""
+        INDENT 100..100 ""
+        PASS_STMT 105..109
+          PASS_KW 105..109 "pass"
+        NEWLINE 109..109 ""
+        DEDENT 109..109 ""
+  TRY_STMT 110..162
+    TRY_KW 110..113 "try"
+    COLON 113..114 ":"
+    BLOCK 114..123
+      NEWLINE 114..114 ""
+      INDENT 114..114 ""
+      PASS_STMT 119..123
+        PASS_KW 119..123 "pass"
+      NEWLINE 123..123 ""
+      DEDENT 123..123 ""
+    EXCEPT_CLAUSE 124..143
+      EXCEPT_KW 124..130 "except"
+      STAR 130..131 "*"
+      NAME 132..133
+        IDENT 132..133 "A"
+      COLON 133..134 ":"
+      BLOCK 134..143
+        NEWLINE 134..134 ""
+        INDENT 134..134 ""
+        PASS_STMT 139..143
+          PASS_KW 139..143 "pass"
+        NEWLINE 143..143 ""
+        DEDENT 143..143 ""
+    EXCEPT_CLAUSE 144..162
+      EXCEPT_KW 144..150 "except"
+      NAME 151..152
+        IDENT 151..152 "B"
+      COLON 152..153 ":"
+      BLOCK 153..162
+        NEWLINE 153..153 ""
+        INDENT 153..153 ""
+        PASS_STMT 158..162
+          PASS_KW 158..162 "pass"
+        NEWLINE 162..162 ""
+        DEDENT 162..162 ""
+  TRY_STMT 163..203
+    TRY_KW 163..166 "try"
+    COLON 166..167 ":"
+    BLOCK 167..176
+      NEWLINE 167..167 ""
+      INDENT 167..167 ""
+      PASS_STMT 172..176
+        PASS_KW 172..176 "pass"
+      NEWLINE 176..176 ""
+      DEDENT 176..176 ""
+    EXCEPT_CLAUSE 177..203
+      EXCEPT_KW 177..183 "except"
+      TUPLE_EXPR 184..188
+        NAME 184..185
+          IDENT 184..185 "A"
+        COMMA 185..186 ","
+        NAME 187..188
+          IDENT 187..188 "B"
+      AS_KW 189..191 "as"
+      IDENT 192..193 "c"
+      COLON 193..194 ":"
+      BLOCK 194..203
+        NEWLINE 194..194 ""
+        INDENT 194..194 ""
+        PASS_STMT 199..203
+          PASS_KW 199..203 "pass"
+        NEWLINE 203..203 ""
+        DEDENT 203..203 ""
+  TRY_STMT 204..235
+    TRY_KW 204..207 "try"
+    COLON 207..208 ":"
+    BLOCK 208..217
+      NEWLINE 208..208 ""
+      INDENT 208..208 ""
+      PASS_STMT 213..217
+        PASS_KW 213..217 "pass"
+      NEWLINE 217..217 ""
+      DEDENT 217..217 ""
+    EXCEPT_CLAUSE 218..235
+      EXCEPT_KW 218..224 "except"
+      STAR 224..225 "*"
+      COLON 225..226 ":"
+      BLOCK 226..235
+        NEWLINE 226..226 ""
+        INDENT 226..226 ""
+        PASS_STMT 231..235
+          PASS_KW 231..235 "pass"
+        NEWLINE 235..235 ""
+        DEDENT 235..235 ""
+  EOF 236..236 ""
+error 0..4: `else` without a matching statement
+error 15..19: `elif` without a matching statement
+error 20..21: expected `:`
+error 32..38: `except` without a matching statement
+error 49..56: `finally` without a matching statement
+error 81..84: expected 'except' or 'finally' block
+error 95..99: expected 'except' or 'finally' block
+error 110..113: expected 'except' or 'finally' block
+error 144..150: cannot have both 'except' and 'except*' on the same 'try'
+error 189..191: multiple exception types must be parenthesized when using 'as'
+error 225..226: expected one or more exception types

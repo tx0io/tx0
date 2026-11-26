@@ -1,0 +1,150 @@
+MODULE 0..308
+  CLASS_DEF 0..17
+    CLASS_KW 0..5 "class"
+    IDENT 6..11 "Empty"
+    COLON 11..12 ":"
+    BLOCK 13..17
+      PASS_STMT 13..17
+        PASS_KW 13..17 "pass"
+      NEWLINE 17..17 ""
+  CLASS_DEF 19..229
+    CLASS_KW 19..24 "class"
+    IDENT 25..30 "Child"
+    ARG_LIST 30..63
+      L_PAREN 30..31 "("
+      NAME 31..35
+        IDENT 31..35 "Base"
+      COMMA 35..36 ","
+      KEYWORD_ARG 37..51
+        IDENT 37..46 "metaclass"
+        EQ 46..47 "="
+        NAME 47..51
+          IDENT 47..51 "Meta"
+      COMMA 51..52 ","
+      DOUBLE_STARRED_EXPR 53..62
+        STAR_STAR 53..55 "**"
+        NAME 55..62
+          IDENT 55..62 "options"
+      R_PAREN 62..63 ")"
+    COLON 63..64 ":"
+    BLOCK 64..229
+      NEWLINE 64..64 ""
+      INDENT 64..64 ""
+      EXPR_STMT 69..85
+        STRING_LIT 69..85
+          STRING 69..85 "\"\"\"Docstring.\"\"\""
+      NEWLINE 85..85 ""
+      ANN_ASSIGN_STMT 91..104
+        NAME 91..95
+          IDENT 91..95 "attr"
+        COLON 95..96 ":"
+        NAME 97..100
+          IDENT 97..100 "int"
+        EQ 101..102 "="
+        LITERAL 103..104
+          INT 103..104 "0"
+      NEWLINE 104..104 ""
+      FUNCTION_DEF 110..152
+        DEF_KW 110..113 "def"
+        IDENT 114..120 "method"
+        PARAMETERS 120..126
+          L_PAREN 120..121 "("
+          PARAM 121..125
+            IDENT 121..125 "self"
+          R_PAREN 125..126 ")"
+        COLON 126..127 ":"
+        BLOCK 127..152
+          NEWLINE 127..127 ""
+          INDENT 127..127 ""
+          RETURN_STMT 136..152
+            RETURN_KW 136..142 "return"
+            ATTRIBUTE_EXPR 143..152
+              NAME 143..147
+                IDENT 143..147 "self"
+              DOT 147..148 "."
+              IDENT 148..152 "attr"
+          NEWLINE 152..152 ""
+          DEDENT 152..152 ""
+      FUNCTION_DEF 158..197
+        DECORATOR 158..167
+          AT 158..159 "@"
+          NAME 159..167
+            IDENT 159..167 "property"
+          NEWLINE 167..167 ""
+        DEF_KW 172..175 "def"
+        IDENT 176..181 "value"
+        PARAMETERS 181..187
+          L_PAREN 181..182 "("
+          PARAM 182..186
+            IDENT 182..186 "self"
+          R_PAREN 186..187 ")"
+        COLON 187..188 ":"
+        BLOCK 189..197
+          RETURN_STMT 189..197
+            RETURN_KW 189..195 "return"
+            LITERAL 196..197
+              INT 196..197 "1"
+          NEWLINE 197..197 ""
+      CLASS_DEF 203..229
+        CLASS_KW 203..208 "class"
+        IDENT 209..215 "Nested"
+        COLON 215..216 ":"
+        BLOCK 216..229
+          NEWLINE 216..216 ""
+          INDENT 216..216 ""
+          PASS_STMT 225..229
+            PASS_KW 225..229 "pass"
+          NEWLINE 229..229 ""
+          DEDENT 229..229 ""
+      DEDENT 229..229 ""
+  CLASS_DEF 231..261
+    CLASS_KW 231..236 "class"
+    IDENT 237..244 "Generic"
+    TYPE_PARAMS 244..247
+      L_BRACK 244..245 "["
+      TYPE_PARAM 245..246
+        IDENT 245..246 "T"
+      R_BRACK 246..247 "]"
+    ARG_LIST 247..256
+      L_PAREN 247..248 "("
+      SUBSCRIPT_EXPR 248..255
+        NAME 248..252
+          IDENT 248..252 "list"
+        L_BRACK 252..253 "["
+        NAME 253..254
+          IDENT 253..254 "T"
+        R_BRACK 254..255 "]"
+      R_PAREN 255..256 ")"
+    COLON 256..257 ":"
+    BLOCK 258..261
+      EXPR_STMT 258..261
+        LITERAL 258..261
+          ELLIPSIS 258..261 "..."
+      NEWLINE 261..261 ""
+  CLASS_DEF 262..286
+    CLASS_KW 262..267 "class"
+    IDENT 268..272 "Star"
+    ARG_LIST 272..280
+      L_PAREN 272..273 "("
+      STARRED_EXPR 273..279
+        STAR 273..274 "*"
+        NAME 274..279
+          IDENT 274..279 "bases"
+      R_PAREN 279..280 ")"
+    COLON 280..281 ":"
+    BLOCK 282..286
+      PASS_STMT 282..286
+        PASS_KW 282..286 "pass"
+      NEWLINE 286..286 ""
+  CLASS_DEF 287..307
+    CLASS_KW 287..292 "class"
+    IDENT 293..299 "Parens"
+    ARG_LIST 299..301
+      L_PAREN 299..300 "("
+      R_PAREN 300..301 ")"
+    COLON 301..302 ":"
+    BLOCK 303..307
+      PASS_STMT 303..307
+        PASS_KW 303..307 "pass"
+      NEWLINE 307..307 ""
+  EOF 308..308 ""

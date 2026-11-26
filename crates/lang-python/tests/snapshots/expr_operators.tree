@@ -1,0 +1,189 @@
+MODULE 0..209
+  EXPR_STMT 0..16
+    BINARY_EXPR 0..16
+      NAME 0..1
+        IDENT 0..1 "a"
+      OR_KW 2..4 "or"
+      BINARY_EXPR 5..16
+        NAME 5..6
+          IDENT 5..6 "b"
+        AND_KW 7..10 "and"
+        UNARY_EXPR 11..16
+          NOT_KW 11..14 "not"
+          NAME 15..16
+            IDENT 15..16 "c"
+  NEWLINE 16..16 ""
+  EXPR_STMT 17..27
+    UNARY_EXPR 17..27
+      NOT_KW 17..20 "not"
+      COMPARE_EXPR 21..27
+        NAME 21..22
+          IDENT 21..22 "a"
+        EQ_EQ 23..25 "=="
+        NAME 26..27
+          IDENT 26..27 "b"
+  NEWLINE 27..27 ""
+  EXPR_STMT 28..43
+    COMPARE_EXPR 28..43
+      NAME 28..29
+        IDENT 28..29 "a"
+      LT 30..31 "<"
+      NAME 32..33
+        IDENT 32..33 "b"
+      LT_EQ 34..36 "<="
+      NAME 37..38
+        IDENT 37..38 "c"
+      BANG_EQ 39..41 "!="
+      NAME 42..43
+        IDENT 42..43 "d"
+  NEWLINE 43..43 ""
+  EXPR_STMT 44..73
+    COMPARE_EXPR 44..73
+      NAME 44..45
+        IDENT 44..45 "a"
+      IN_KW 46..48 "in"
+      NAME 49..50
+        IDENT 49..50 "b"
+      NOT_KW 51..54 "not"
+      IN_KW 55..57 "in"
+      NAME 58..59
+        IDENT 58..59 "c"
+      IS_KW 60..62 "is"
+      NAME 63..64
+        IDENT 63..64 "d"
+      IS_KW 65..67 "is"
+      NOT_KW 68..71 "not"
+      NAME 72..73
+        IDENT 72..73 "e"
+  NEWLINE 73..73 ""
+  EXPR_STMT 74..97
+    BINARY_EXPR 74..97
+      NAME 74..75
+        IDENT 74..75 "a"
+      PIPE 76..77 "|"
+      BINARY_EXPR 78..97
+        NAME 78..79
+          IDENT 78..79 "b"
+        CARET 80..81 "^"
+        BINARY_EXPR 82..97
+          NAME 82..83
+            IDENT 82..83 "c"
+          AMP 84..85 "&"
+          BINARY_EXPR 86..97
+            BINARY_EXPR 86..92
+              NAME 86..87
+                IDENT 86..87 "d"
+              SHL 88..90 "<<"
+              NAME 91..92
+                IDENT 91..92 "e"
+            SHR 93..95 ">>"
+            NAME 96..97
+              IDENT 96..97 "f"
+  NEWLINE 97..97 ""
+  EXPR_STMT 98..128
+    BINARY_EXPR 98..128
+      BINARY_EXPR 98..103
+        NAME 98..99
+          IDENT 98..99 "a"
+        PLUS 100..101 "+"
+        NAME 102..103
+          IDENT 102..103 "b"
+      MINUS 104..105 "-"
+      BINARY_EXPR 106..128
+        BINARY_EXPR 106..124
+          BINARY_EXPR 106..120
+            BINARY_EXPR 106..115
+              BINARY_EXPR 106..111
+                NAME 106..107
+                  IDENT 106..107 "c"
+                STAR 108..109 "*"
+                NAME 110..111
+                  IDENT 110..111 "d"
+              SLASH 112..113 "/"
+              NAME 114..115
+                IDENT 114..115 "e"
+            SLASH_SLASH 116..118 "//"
+            NAME 119..120
+              IDENT 119..120 "f"
+          PERCENT 121..122 "%"
+          NAME 123..124
+            IDENT 123..124 "g"
+        AT 125..126 "@"
+        NAME 127..128
+          IDENT 127..128 "h"
+  NEWLINE 128..128 ""
+  EXPR_STMT 129..137
+    UNARY_EXPR 129..137
+      MINUS 129..130 "-"
+      BINARY_EXPR 130..137
+        NAME 130..131
+          IDENT 130..131 "a"
+        STAR_STAR 132..134 "**"
+        UNARY_EXPR 135..137
+          MINUS 135..136 "-"
+          NAME 136..137
+            IDENT 136..137 "b"
+  NEWLINE 137..137 ""
+  EXPR_STMT 138..145
+    BINARY_EXPR 138..145
+      UNARY_EXPR 138..140
+        TILDE 138..139 "~"
+        NAME 139..140
+          IDENT 139..140 "a"
+      PLUS 141..142 "+"
+      UNARY_EXPR 143..145
+        PLUS 143..144 "+"
+        NAME 144..145
+          IDENT 144..145 "b"
+  NEWLINE 145..145 ""
+  EXPR_STMT 146..157
+    BINARY_EXPR 146..157
+      LITERAL 146..147
+        INT 146..147 "2"
+      STAR_STAR 148..150 "**"
+      BINARY_EXPR 151..157
+        LITERAL 151..152
+          INT 151..152 "3"
+        STAR_STAR 153..155 "**"
+        LITERAL 156..157
+          INT 156..157 "4"
+  NEWLINE 157..157 ""
+  EXPR_STMT 158..170
+    BINARY_EXPR 158..170
+      AWAIT_EXPR 158..165
+        AWAIT_KW 158..163 "await"
+        NAME 164..165
+          IDENT 164..165 "x"
+      STAR_STAR 166..168 "**"
+      LITERAL 169..170
+        INT 169..170 "2"
+  NEWLINE 170..170 ""
+  EXPR_STMT 171..196
+    CONDITIONAL_EXPR 171..196
+      NAME 171..172
+        IDENT 171..172 "a"
+      IF_KW 173..175 "if"
+      NAME 176..177
+        IDENT 176..177 "b"
+      ELSE_KW 178..182 "else"
+      CONDITIONAL_EXPR 183..196
+        NAME 183..184
+          IDENT 183..184 "c"
+        IF_KW 185..187 "if"
+        NAME 188..189
+          IDENT 188..189 "d"
+        ELSE_KW 190..194 "else"
+        NAME 195..196
+          IDENT 195..196 "e"
+  NEWLINE 196..196 ""
+  ASSIGN_STMT 197..208
+    NAME 197..198
+      IDENT 197..198 "x"
+    EQ 199..200 "="
+    PAREN_EXPR 201..208
+      L_PAREN 201..202 "("
+      YIELD_EXPR 202..207
+        YIELD_KW 202..207 "yield"
+      R_PAREN 207..208 ")"
+  NEWLINE 208..208 ""
+  EOF 209..209 ""
