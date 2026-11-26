@@ -22,6 +22,7 @@ use std::io::{self, Read};
 use std::path::Path;
 
 use tx0_fingerprint::{Fingerprint, StableHasher};
+use tx0_format::{SectionsWriter, TableWriter};
 
 pub mod git;
 pub mod ignore;
@@ -36,9 +37,20 @@ pub use walk::Options;
 /// Domain of content fingerprints. Changing it invalidates every cache.
 pub const CONTENT_DOMAIN: &str = "tx0 file content v1";
 
-const MAGIC: &[u8; 4] = b"TX0I";
-const FORMAT: u32 = 1;
-const CHECKSUM_DOMAIN: &str = "tx0 index checksum v1";
+const KIND: [u8; 4] = *b"INDX";
+const VERSION: u32 = 2;
+
+// An encoded index has three sections: a table with one record of index-wide fields, the
+// paths in order as a string pool, and a table with one record per path. Fields are at
+// these offsets within their records.
+const META_SIZE: usize = 8;
+const SCANNED_AT: usize = 0;
+const ENTRY_SIZE: usize = 64;
+const SIZE: usize = 0;
+const MTIME: usize = 8;
+const CTIME: usize = 16;
+const INODE: usize = 24;
+const CONTENT: usize = 32;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Stat {
@@ -270,92 +282,67 @@ impl Index {
 
     /// # Panics
     ///
-    /// If a path is longer than 4 GiB.
+    /// If the encoded index would be 4 GiB or larger.
     #[must_use]
     pub fn encode(&self) -> Vec<u8> {
-        let mut out = Vec::with_capacity(32 + self.entries.len() * 96);
-        out.extend_from_slice(MAGIC);
-        out.extend_from_slice(&FORMAT.to_le_bytes());
-        out.extend_from_slice(&self.scanned_at_ns.to_le_bytes());
-        out.extend_from_slice(&(self.entries.len() as u64).to_le_bytes());
+        let mut meta = TableWriter::new(META_SIZE);
+        meta.push(|r| r.i64(SCANNED_AT, self.scanned_at_ns));
+        let mut stats = TableWriter::new(ENTRY_SIZE);
         for entry in &self.entries {
-            let path = entry.path.as_bytes();
-            out.extend_from_slice(&u32::try_from(path.len()).expect("path shorter than 4 GiB").to_le_bytes());
-            out.extend_from_slice(path);
-            out.extend_from_slice(&entry.stat.size.to_le_bytes());
-            out.extend_from_slice(&entry.stat.mtime_ns.to_le_bytes());
-            out.extend_from_slice(&entry.stat.ctime_ns.to_le_bytes());
-            out.extend_from_slice(&entry.stat.inode.to_le_bytes());
-            out.extend_from_slice(entry.content.as_bytes());
+            stats.push(|r| {
+                r.u64(SIZE, entry.stat.size);
+                r.i64(MTIME, entry.stat.mtime_ns);
+                r.i64(CTIME, entry.stat.ctime_ns);
+                r.u64(INODE, entry.stat.inode);
+                r.bytes(CONTENT, entry.content.as_bytes());
+            });
         }
-        let checksum = Fingerprint::of_bytes(CHECKSUM_DOMAIN, &out);
-        out.extend_from_slice(checksum.as_bytes());
-        out
+        let mut root = SectionsWriter::new();
+        root.table(&meta);
+        root.strings(self.entries.iter().map(|e| e.path.as_str()));
+        root.table(&stats);
+        root.finish(KIND, VERSION)
     }
 
     /// # Errors
     ///
     /// If the bytes are not an index of this format, are damaged, or are not sorted.
     pub fn decode(bytes: &[u8]) -> Result<Self, DecodeError> {
-        let body_len = bytes.len().checked_sub(32).ok_or(DecodeError::Truncated)?;
-        let (body, checksum) = bytes.split_at(body_len);
-        let mut r = Reader(body);
-        if r.take(4)? != MAGIC {
-            return Err(DecodeError::NotAnIndex);
-        }
-        let format = r.u32()?;
-        if format != FORMAT {
-            return Err(DecodeError::UnknownFormat(format));
-        }
-        if Fingerprint::of_bytes(CHECKSUM_DOMAIN, body).as_bytes() != checksum {
-            return Err(DecodeError::Checksum);
-        }
-        let scanned_at_ns = r.i64()?;
-        let count = r.u64()?;
-        let mut entries: Vec<Entry> = Vec::new();
-        for _ in 0..count {
-            let len = usize::try_from(r.u32()?).map_err(|_| DecodeError::Malformed)?;
-            let path = String::from_utf8(r.take(len)?.to_vec()).map_err(|_| DecodeError::Malformed)?;
-            if entries.last().is_some_and(|last| last.path >= path) {
-                return Err(DecodeError::Malformed);
-            }
-            let stat = Stat { size: r.u64()?, mtime_ns: r.i64()?, ctime_ns: r.i64()?, inode: r.u64()? };
-            let content = Fingerprint::from_bytes(r.array()?);
-            entries.push(Entry { path, stat, content });
-        }
-        if !r.0.is_empty() {
+        let [meta, paths, stats] = tx0_format::open(bytes, KIND, VERSION).and_then(|s| s.exactly())?;
+        let (meta, paths, stats) = (meta.table(META_SIZE)?, paths.strings()?, stats.table(ENTRY_SIZE)?);
+        let (Some(meta), 1) = (meta.get(0), meta.len()) else {
+            return Err(DecodeError::Malformed);
+        };
+        if paths.len() != stats.len() || paths.iter().zip(paths.iter().skip(1)).any(|(a, b)| a >= b) {
             return Err(DecodeError::Malformed);
         }
-        Ok(Self { entries, scanned_at_ns })
+        let entries = paths
+            .iter()
+            .zip(stats.iter())
+            .map(|(path, r)| Entry {
+                path: path.to_owned(),
+                stat: Stat {
+                    size: r.u64(SIZE),
+                    mtime_ns: r.i64(MTIME),
+                    ctime_ns: r.i64(CTIME),
+                    inode: r.u64(INODE),
+                },
+                content: Fingerprint::from_bytes(*r.bytes(CONTENT)),
+            })
+            .collect();
+        Ok(Self { entries, scanned_at_ns: meta.i64(SCANNED_AT) })
     }
 }
 
-struct Reader<'a>(&'a [u8]);
-
-impl<'a> Reader<'a> {
-    fn take(&mut self, n: usize) -> Result<&'a [u8], DecodeError> {
-        if self.0.len() < n {
-            return Err(DecodeError::Truncated);
+impl From<tx0_format::Error> for DecodeError {
+    fn from(error: tx0_format::Error) -> Self {
+        match error {
+            tx0_format::Error::Truncated => Self::Truncated,
+            tx0_format::Error::NotAnArtifact | tx0_format::Error::Kind(_) => Self::NotAnIndex,
+            tx0_format::Error::Version(version) => Self::UnknownFormat(version),
+            tx0_format::Error::Checksum => Self::Checksum,
+            tx0_format::Error::Malformed(_) => Self::Malformed,
         }
-        let (head, tail) = self.0.split_at(n);
-        self.0 = tail;
-        Ok(head)
-    }
-
-    fn array<const N: usize>(&mut self) -> Result<[u8; N], DecodeError> {
-        self.take(N)?.try_into().map_err(|_| DecodeError::Truncated)
-    }
-
-    fn u32(&mut self) -> Result<u32, DecodeError> {
-        self.array().map(u32::from_le_bytes)
-    }
-
-    fn u64(&mut self) -> Result<u64, DecodeError> {
-        self.array().map(u64::from_le_bytes)
-    }
-
-    fn i64(&mut self) -> Result<i64, DecodeError> {
-        self.array().map(i64::from_le_bytes)
     }
 }
 

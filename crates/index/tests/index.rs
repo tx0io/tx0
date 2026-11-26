@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use tx0_fingerprint::Fingerprint;
 use tx0_index::{CONTENT_DOMAIN, Changes, DecodeError, Index};
-use tx0_testkit::{Rng, TempDir, for_each_seed};
+use tx0_testkit::{Rng, TempDir, check, for_each_seed};
 
 struct Fixture {
     _dir: TempDir,
@@ -129,6 +129,29 @@ fn encoding_round_trips_and_rejects_damage() {
     assert_eq!(Index::decode(&damaged), Err(DecodeError::Checksum));
     assert_eq!(Index::decode(&bytes[..10]), Err(DecodeError::Truncated));
     assert_eq!(Index::decode(&[0; 64]), Err(DecodeError::NotAnIndex));
+}
+
+#[test]
+fn damaged_encodings_are_rejected() {
+    let fx = Fixture::new();
+    for (path, content) in [("a", "1"), ("b/c", "22"), ("b/d.txt", "")] {
+        fx.write(path, content.as_bytes());
+    }
+    let mut index = Index::default();
+    fx.refresh(&mut index);
+    let bytes = index.encode();
+    check("damaged_index", 2_000, |g| {
+        let mut damaged = bytes.clone();
+        let i = g.index(damaged.len());
+        match g.below(3) {
+            0 => damaged[i] ^= 1 << g.below(8),
+            1 => damaged.truncate(i),
+            _ => {
+                damaged.remove(i);
+            }
+        }
+        assert!(Index::decode(&damaged).is_err());
+    });
 }
 
 #[test]
