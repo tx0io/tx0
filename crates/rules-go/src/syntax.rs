@@ -5,7 +5,7 @@ use tx0_go::kind::{
     PAREN_EXPR, PLUS_EQ, PLUS_PLUS, RANGE_CLAUSE, SEMICOLON, SHORT_VAR_DECL, UNARY_EXPR,
 };
 use tx0_rule::Context;
-use tx0_syntax::{Element, SyntaxKind, SyntaxNode};
+use tx0_syntax::{Element, SyntaxKind, SyntaxNode, SyntaxToken, TriviaClass};
 
 /// Whether two nodes consist of the same tokens, ignoring whitespace and comments.
 pub(crate) fn same_tokens(a: SyntaxNode<'_>, b: SyntaxNode<'_>) -> bool {
@@ -145,4 +145,9 @@ pub(crate) fn may_change(code: SyntaxNode<'_>, name: &[u8]) -> bool {
 /// The source text of a node on one line, for messages.
 pub(crate) fn one_line(cx: &Context<'_>, node: SyntaxNode<'_>) -> String {
     cx.text_of(node).split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// Whether a comment comes right before a token.
+pub(crate) fn after_comment(token: SyntaxToken<'_>) -> bool {
+    token.leading_trivia().any(|p| p.class() == TriviaClass::Comment)
 }
