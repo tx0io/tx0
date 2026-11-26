@@ -6,9 +6,18 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_rule::Rule;
 
+mod bool_literal_comparison;
+mod duplicate_case;
+mod duplicate_condition;
+mod empty_error_check;
+mod identical_branches;
 mod identical_operands;
+mod mergeable_cases;
+mod redundant_break;
 mod self_assignment;
 mod unreachable_code;
+mod wrong_loop_direction;
+mod wrong_loop_variable;
 
 /// Every rule of the pack.
 #[must_use]
@@ -17,6 +26,15 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(self_assignment::SelfAssignment::new()),
         Box::new(identical_operands::IdenticalOperands::new()),
         Box::new(unreachable_code::UnreachableCode::new()),
+        Box::new(duplicate_condition::DuplicateCondition::new()),
+        Box::new(duplicate_case::DuplicateCase::new()),
+        Box::new(identical_branches::IdenticalBranches::new()),
+        Box::new(mergeable_cases::MergeableCases::new()),
+        Box::new(wrong_loop_direction::WrongLoopDirection::new()),
+        Box::new(wrong_loop_variable::WrongLoopVariable::new()),
+        Box::new(empty_error_check::EmptyErrorCheck::new()),
+        Box::new(bool_literal_comparison::BoolLiteralComparison::new()),
+        Box::new(redundant_break::RedundantBreak::new()),
     ]
 }
 
