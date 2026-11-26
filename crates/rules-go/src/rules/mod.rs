@@ -7,6 +7,7 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_rule::Rule;
 
 mod identical_operands;
+mod printf;
 mod self_assignment;
 mod unreachable_code;
 
@@ -17,6 +18,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(self_assignment::SelfAssignment::new()),
         Box::new(identical_operands::IdenticalOperands::new()),
         Box::new(unreachable_code::UnreachableCode::new()),
+        Box::new(printf::Printf::new()),
     ]
 }
 

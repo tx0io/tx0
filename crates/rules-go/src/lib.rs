@@ -1,7 +1,8 @@
 //! The Go language pack: parsing, symbols and rules for Go.
 //!
-//! The rules here look at syntax only. Each one is precise enough to be right without
-//! knowing types: when a case can only be decided with types, the rule stays silent.
+//! The rules here look at the syntax of one file and at what its names refer to, as
+//! [`scope`] resolves them. Each one is precise enough to be right without knowing types:
+//! when a case can only be decided with types, or with other files, the rule stays silent.
 
 use tx0_go::kind::{FUNC_DECL, IDENT, RECEIVER, TYPE_NAME, TYPE_SPEC};
 use tx0_rule::{LanguagePack, Rule};

@@ -245,6 +245,17 @@ impl<'a> Scopes<'a> {
     }
 }
 
+/// Whether a file imports the package with the given path, under any name. Rules about one
+/// package ask this before they resolve names, which most files then do not need.
+#[must_use]
+pub fn imports(tree: &SyntaxTree, path: &[u8]) -> bool {
+    tree.root()
+        .children()
+        .filter(|n| n.kind() == IMPORT_DECL)
+        .flat_map(SyntaxNode::children)
+        .any(|spec| spec.kind() == IMPORT_SPEC && import_path(spec) == Some(path))
+}
+
 /// The path of an import, without the quotes.
 fn import_path(spec: SyntaxNode<'_>) -> Option<&[u8]> {
     let text = spec.child_token(STRING)?.text();
