@@ -2,11 +2,11 @@
 
 use std::collections::BTreeMap;
 
-use tx0_diagnostics::json::escape_into;
 use tx0_diagnostics::{
     Applicability, Edit, EditError, Finding, Fix, Label, LineIndex, Severity, Sources, Span, apply_edits,
     human, identity, json_lines, sarif, sort_findings,
 };
+use tx0_json::escape_into;
 use tx0_testkit::{Rng, for_each_seed};
 
 const SOURCE: &str = "package main\n\nfunc main() {\n\tconn.Close()\n\tx := \"größe\" + y\n}\n";

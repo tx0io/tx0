@@ -9,8 +9,10 @@ publish.workspace = true
 
 [dependencies]
 tx0-fingerprint.workspace = true
+tx0-json.workspace = true
 
 [dev-dependencies]
+tx0-json.workspace = true
 tx0-testkit.workspace = true
 
 [lints]

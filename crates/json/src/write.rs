@@ -1,4 +1,4 @@
-//! A small JSON writer.
+//! Writing JSON.
 //!
 //! Output is compact, keys are written in the order given, and strings are escaped as RFC
 //! 8259 requires: quotes, backslashes and control characters, nothing else. Equal values
@@ -103,6 +103,40 @@ impl Writer {
     pub fn null(&mut self) -> &mut Self {
         self.separate();
         self.out.push_str("null");
+        self
+    }
+
+    /// Any value, objects with their keys in the order they have.
+    pub fn value(&mut self, value: &crate::Value) -> &mut Self {
+        match value {
+            crate::Value::Null => self.null(),
+            crate::Value::Bool(b) => self.boolean(*b),
+            crate::Value::Number(n) => {
+                self.separate();
+                self.out.push_str(n.as_str());
+                self
+            }
+            crate::Value::String(s) => self.string(s),
+            crate::Value::Array(items) => {
+                self.begin_array();
+                for item in items {
+                    self.value(item);
+                }
+                self.end_array()
+            }
+            crate::Value::Object(members) => {
+                self.begin_object();
+                for (key, item) in members {
+                    self.key(key).value(item);
+                }
+                self.end_object()
+            }
+        }
+    }
+
+    pub fn signed(&mut self, value: i64) -> &mut Self {
+        self.separate();
+        self.out.push_str(&value.to_string());
         self
     }
 

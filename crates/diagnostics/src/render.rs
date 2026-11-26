@@ -6,8 +6,8 @@
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
-use crate::json::Writer;
 use crate::{Finding, LineIndex, Position, Span};
+use tx0_json::Writer;
 
 /// Source texts by path, for excerpts and line numbers.
 pub type Sources<'a> = BTreeMap<&'a str, &'a str>;

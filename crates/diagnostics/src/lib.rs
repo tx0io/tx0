@@ -8,7 +8,6 @@
 
 mod edit;
 mod finding;
-pub mod json;
 mod line_index;
 mod render;
 
