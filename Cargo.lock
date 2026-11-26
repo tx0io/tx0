@@ -80,6 +80,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "tx0-diagnostics"
+version = "0.0.0"
+dependencies = [
+ "tx0-fingerprint",
+ "tx0-testkit",
+]
+
+[[package]]
 name = "tx0-fingerprint"
 version = "0.0.0"
 dependencies = [
