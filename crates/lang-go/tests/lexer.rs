@@ -254,3 +254,19 @@ fn invalid_bytes_become_unknown_tokens() {
     let nul = support::check(b"package p\n// a\0b\nvar _ = \x00");
     assert_eq!(nul.errors().iter().filter(|error| error.message == "invalid character NUL").count(), 2);
 }
+
+/// Comments and raw strings are searched several bytes at a time, so their ends must be
+/// found at every length and alignment.
+#[test]
+fn long_comments_and_raw_strings_end_where_they_should() {
+    for len in 0..40 {
+        let body = "x".repeat(len);
+        assert_eq!(tokens(&format!("a // {body}\nb")), ["IDENT a", "SEMICOLON", "IDENT b", "SEMICOLON"]);
+        assert_eq!(tokens(&format!("a /* {body} * / ** */ b")), ["IDENT a", "IDENT b", "SEMICOLON"]);
+        let raw = format!("`{body}`");
+        assert_eq!(
+            tokens(&format!("{raw} b")),
+            [format!("STRING {raw}"), "IDENT b".into(), "SEMICOLON".into()]
+        );
+    }
+}

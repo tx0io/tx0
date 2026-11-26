@@ -85,7 +85,7 @@ impl Lexer<'_> {
                     self.out.trivia(LINE_COMMENT, comment_class(&self.text[start..self.pos]), start);
                 }
                 b'/' if self.peek(1) == b'*' => {
-                    if let Some(end) = find(b"*/", self.text, start + 2) {
+                    if let Some(end) = comment_end(self.text, start + 2) {
                         self.pos = end + 2;
                     } else {
                         self.pos = self.text.len();
@@ -551,10 +551,33 @@ fn decode(text: &[u8], at: usize) -> Option<(char, usize)> {
     Some((c, c.len_utf8()))
 }
 
+/// The first `needle` at or after `from`. Comments and raw strings can be long, so this
+/// looks at eight bytes at a time: after XOR with the needle repeated, a matching byte is
+/// zero, and `(x - 0x01..) & !x & 0x80..` flags the first zero byte of a word.
 fn memchr(needle: u8, text: &[u8], from: usize) -> Option<usize> {
-    text[from..].iter().position(|&byte| byte == needle).map(|i| from + i)
+    const ONES: u64 = u64::from_ne_bytes([0x01; 8]);
+    const HIGHS: u64 = u64::from_ne_bytes([0x80; 8]);
+    let pattern = ONES * u64::from(needle);
+    let rest = text.get(from..)?;
+    let (words, tail) = rest.as_chunks::<8>();
+    for (index, word) in words.iter().enumerate() {
+        let x = u64::from_le_bytes(*word) ^ pattern;
+        let zeros = x.wrapping_sub(ONES) & !x & HIGHS;
+        if zeros != 0 {
+            return Some(from + index * 8 + zeros.trailing_zeros() as usize / 8);
+        }
+    }
+    let base = from + words.len() * 8;
+    tail.iter().position(|&byte| byte == needle).map(|i| base + i)
 }
 
-fn find(needle: &[u8], text: &[u8], from: usize) -> Option<usize> {
-    text.get(from..)?.windows(needle.len()).position(|window| window == needle).map(|i| from + i)
+/// Start of the `*/` that ends a block comment, searching from `from`.
+fn comment_end(text: &[u8], mut from: usize) -> Option<usize> {
+    loop {
+        let star = memchr(b'*', text, from)?;
+        if text.get(star + 1) == Some(&b'/') {
+            return Some(star);
+        }
+        from = star + 1;
+    }
 }
