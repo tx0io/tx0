@@ -10,8 +10,12 @@ depend on, so most answers are lookups and a change costs time in proportion to 
 touches.
 
 **Status:** early. The foundation of the engine is in place: fingerprints, incremental
-computation, a content-addressed store and a file index. Parsers and rules follow. Nothing
-here is ready for use yet.
+computation, a content-addressed store, a file index that follows git's rules and stays
+current from change notifications, and the output formats for findings. Parsers and rules
+follow. Nothing here is ready for use yet.
+
+On the Linux kernel (97 000 files), `tx0 watch` brings its index up to date within half a
+millisecond of a change, and a cold scan takes about half a second on a laptop.
 
 ## Principles
 
@@ -33,10 +37,13 @@ here is ready for use yet.
 
 | Crate | Purpose |
 |---|---|
+| [`tx0`](crates/cli) | The command: `status`, `tree`, `diff` and `watch` |
 | [`tx0-fingerprint`](crates/fingerprint) | BLAKE3 fingerprints in named domains, and a fixed encoding for hashing values |
 | [`tx0-query`](crates/query) | Incremental computation with early cutoff |
 | [`tx0-store`](crates/store) | Content-addressed store for immutable objects |
-| [`tx0-index`](crates/index) | File index that reads only changed files, and a Merkle tree over it |
+| [`tx0-index`](crates/index) | File index that reads only changed files, git-compatible ignore rules, a Merkle tree |
+| [`tx0-diagnostics`](crates/diagnostics) | Findings and fixes, written for people, as JSON lines and as SARIF |
+| [`tx0-sys`](crates/sys) | Change notifications from the operating system; the only crate with `unsafe` |
 | [`tx0-testkit`](crates/testkit) | Deterministic generators and seeded test cases |
 
 [ARCHITECTURE.md](ARCHITECTURE.md) describes how the parts fit together.

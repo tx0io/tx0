@@ -94,3 +94,31 @@ fn missing_paths_are_reported() {
         other => panic!("{other:?}"),
     }
 }
+
+#[cfg(target_os = "linux")]
+#[test]
+fn watch_reports_changes_as_they_happen() {
+    let fx = Fixture::new();
+    fx.write("a/src/main.go", "package main");
+    let root = fx.path("a");
+    let context = Context { cache: fx.path("cache"), timings: false };
+    let handle = std::thread::spawn(move || {
+        let mut out = Vec::new();
+        tx0::watch(&root, &context, &mut out, Some(1)).unwrap();
+        String::from_utf8(out).unwrap()
+    });
+    // Write until the watcher has seen it; the first writes may come before it is ready.
+    let target = fx.path("a/src/util.go");
+    for i in 0..100 {
+        if handle.is_finished() {
+            break;
+        }
+        fs::write(&target, format!("package main // {i}")).unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    let out = handle.join().unwrap();
+    // The first write may land before or after the initial scan.
+    assert!(out.starts_with("watching ") && out.contains(" files in 2 directories\n"), "{out}");
+    assert!(out.contains("A src/util.go\n") || out.contains("M src/util.go\n"), "{out}");
+    assert!(out.contains("index updated in"), "{out}");
+}

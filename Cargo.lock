@@ -76,6 +76,7 @@ version = "0.0.0"
 dependencies = [
  "tx0-fingerprint",
  "tx0-index",
+ "tx0-sys",
  "tx0-testkit",
 ]
 
@@ -116,6 +117,13 @@ name = "tx0-store"
 version = "0.0.0"
 dependencies = [
  "tx0-fingerprint",
+ "tx0-testkit",
+]
+
+[[package]]
+name = "tx0-sys"
+version = "0.0.0"
+dependencies = [
  "tx0-testkit",
 ]
 

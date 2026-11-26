@@ -25,9 +25,11 @@ use tx0_fingerprint::{Fingerprint, StableHasher};
 
 pub mod git;
 pub mod ignore;
+mod scope;
 mod tree;
 mod walk;
 
+pub use scope::Scope;
 pub use tree::{Tree, TreeDiff};
 pub use walk::Options;
 
@@ -186,6 +188,77 @@ impl Index {
 
         self.entries = entries;
         self.scanned_at_ns = scanned_at_ns;
+        Ok(changes)
+    }
+
+    /// Brings the entries for the given files up to date, and nothing else. This is what
+    /// keeps an index current from change notifications.
+    ///
+    /// `paths` are files relative to the root of `scope`; directories are not looked into
+    /// (a new or moved directory needs a full [`Index::refresh_with`]). The scan clock is not
+    /// advanced, so entries written here are verified again by the next full refresh.
+    ///
+    /// # Errors
+    ///
+    /// On file system errors other than a file that no longer exists.
+    pub fn refresh_paths(&mut self, scope: &mut Scope, paths: &[String]) -> io::Result<Changes> {
+        let mut paths: Vec<&str> = paths.iter().map(String::as_str).collect();
+        paths.sort_unstable();
+        paths.dedup();
+        let mut changes = Changes::default();
+        for path in paths {
+            let position = self.entries.binary_search_by(|e| e.path.as_str().cmp(path));
+            let meta = match fs::symlink_metadata(scope.root().join(path)) {
+                Ok(meta) => Some(meta),
+                Err(error) if error.kind() == io::ErrorKind::NotFound => None,
+                Err(error) => return Err(error),
+            };
+            let present = meta.filter(|m| m.is_file() && scope.includes(path, false));
+            match (position, present) {
+                (Ok(i), None) => {
+                    self.entries.remove(i);
+                    changes.removed.push(path.to_owned());
+                }
+                (Err(_), None) => {}
+                (found, Some(meta)) => {
+                    let stat = stat_of(&meta);
+                    if let Ok(i) = found
+                        && self.entries[i].stat == stat
+                        && self.trusted(&self.entries[i])
+                    {
+                        changes.unchanged += 1;
+                        continue;
+                    }
+                    let content = match fingerprint_file(&scope.root().join(path)) {
+                        Ok(content) => content,
+                        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                            if let Ok(i) = found {
+                                self.entries.remove(i);
+                                changes.removed.push(path.to_owned());
+                            }
+                            continue;
+                        }
+                        Err(error) => return Err(error),
+                    };
+                    changes.read += 1;
+                    let entry = Entry { path: path.to_owned(), stat, content };
+                    match found {
+                        Ok(i) => {
+                            if self.entries[i].content == content {
+                                changes.unchanged += 1;
+                            } else {
+                                changes.modified.push(path.to_owned());
+                            }
+                            self.entries[i] = entry;
+                        }
+                        Err(i) => {
+                            changes.added.push(path.to_owned());
+                            self.entries.insert(i, entry);
+                        }
+                    }
+                }
+            }
+        }
         Ok(changes)
     }
 

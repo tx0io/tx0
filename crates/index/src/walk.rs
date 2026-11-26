@@ -45,17 +45,18 @@ struct Job {
 }
 
 /// What decides whether a path is listed.
-struct Filter {
+#[derive(Debug)]
+pub(crate) struct Filter {
     /// Paths tracked by git, sorted. They are listed even when an ignore rule matches.
-    tracked: Vec<String>,
+    pub(crate) tracked: Vec<String>,
 }
 
 impl Filter {
-    fn is_tracked(&self, path: &str) -> bool {
+    pub(crate) fn is_tracked(&self, path: &str) -> bool {
         self.tracked.binary_search_by(|t| t.as_str().cmp(path)).is_ok()
     }
 
-    fn has_tracked_below(&self, dir: &str) -> bool {
+    pub(crate) fn has_tracked_below(&self, dir: &str) -> bool {
         let prefix = format!("{dir}/");
         let start = self.tracked.partition_point(|t| t.as_str() < prefix.as_str());
         self.tracked.get(start).is_some_and(|t| t.starts_with(&prefix))
@@ -208,7 +209,7 @@ fn visit(
     Ok(())
 }
 
-fn ignored(chain: &[(usize, Arc<Rules>)], path: &str, is_dir: bool) -> bool {
+pub(crate) fn ignored(chain: &[(usize, Arc<Rules>)], path: &str, is_dir: bool) -> bool {
     for (base, rules) in chain.iter().rev() {
         match rules.check(&path[*base..], is_dir) {
             Verdict::Ignored => return true,

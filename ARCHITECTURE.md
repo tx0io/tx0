@@ -52,6 +52,15 @@ clock tick as the scan that recorded it is never trusted, because it can change 
 its metadata changing; the scan clock is taken from the file system itself, so it has the
 right granularity.
 
+## Watching instead of scanning
+
+Looking at every file costs one `stat` call per file, a few microseconds each, which adds up
+to about a tenth of a second for a tree of the size of the Linux kernel. A long-running
+process avoids that entirely: it asks the operating system to report changes and updates
+only the entries of the paths that changed. A change that touches a directory or an ignore
+file, or a report that events were lost, leads to a full refresh. The incremental path is
+tested against full refreshes on random histories.
+
 ## Caches
 
 Results live in tiers: memory in a long-running daemon, a local store shared by all
@@ -85,6 +94,13 @@ A rule enters the default set only when the lower bound of the 95 % confidence i
 its precision, measured on held-out code, is at least 0.95. Rules are also tested with
 transformations that must not change their findings: renaming, reformatting, reordering,
 extracting and inlining functions.
+
+## Unsafe code
+
+The workspace denies `unsafe`. The one exception is `tx0-sys`, which calls the operating
+system where the standard library has no interface, such as change notifications. Each call
+sits in a small safe function with the reason it is sound, and `cargo xtask policy` fails if
+any other crate allows `unsafe`.
 
 ## Dependencies
 

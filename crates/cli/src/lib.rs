@@ -10,7 +10,8 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use tx0_fingerprint::Fingerprint;
-use tx0_index::{Changes, Index, Tree};
+use tx0_index::{Changes, Index, Options, Scope, Tree};
+use tx0_sys::watch::{Event, Watcher};
 
 pub const USAGE: &str = "\
 usage: tx0 <command> [options]
@@ -20,6 +21,7 @@ commands:
   tree [PATH] [--depth N]
                          show the fingerprints of PATH and its directories
   diff A B               list the files that differ between two directories
+  watch [PATH]           keep the index of PATH current and show changes as they happen
   help                   show this text
 
 options:
@@ -70,6 +72,7 @@ pub fn run(args: &[String], context: &Context, out: &mut dyn Write) -> Result<()
             tree(&one_path(&rest)?, depth, &context, out)
         }
         ["diff", a, b] => diff(Path::new(a), Path::new(b), &context, out),
+        ["watch", rest @ ..] => watch(&one_path(rest)?, &context, out, None),
         [command, ..] => Err(Error::Usage(format!("unknown command or arguments: {command}"))),
     }
 }
@@ -223,6 +226,94 @@ fn diff(a: &Path, b: &Path, context: &Context, out: &mut dyn Write) -> Result<()
     let io = |e| Error::Io(PathBuf::from("<output>"), e);
     for path in &result.paths {
         writeln!(out, "{path}").map_err(io)?;
+    }
+    Ok(())
+}
+
+/// Keeps the index of `path` current from change notifications and reports every batch of
+/// changes with the time it took. Runs until interrupted, or for `batches` batches.
+///
+/// # Errors
+///
+/// If the system offers no change notifications, and on file system errors.
+pub fn watch(
+    path: &Path,
+    context: &Context,
+    out: &mut dyn Write,
+    batches: Option<usize>,
+) -> Result<(), Error> {
+    let root = canonical(path)?;
+    let state = State::for_root(&root, context)?;
+    let io_error = |e| Error::Io(root.clone(), e);
+    let options = Options::default();
+    let mut index = state.load();
+    index.refresh_with(&root, &state.probe, options).map_err(io_error)?;
+    state.save(&index)?;
+    let mut scope = Scope::new(&root, options);
+    let mut watcher = Watcher::new(&root).map_err(io_error)?;
+    watch_below(&mut watcher, &mut scope, "").map_err(io_error)?;
+    let output = |e| Error::Io(PathBuf::from("<output>"), e);
+    writeln!(out, "watching {} files in {} directories", index.entries().len(), watcher.len())
+        .map_err(output)?;
+    out.flush().map_err(output)?;
+
+    let mut remaining = batches;
+    while remaining != Some(0) {
+        let events = watcher.wait().map_err(io_error)?;
+        let start = Instant::now();
+        let structural = events.iter().any(|event| match event {
+            Event::Rescan => true,
+            Event::Changed { path, is_dir } => *is_dir || path.rsplit('/').next() == Some(".gitignore"),
+        });
+        let changes = if structural {
+            // New directories, moved trees or changed rules: look at everything again.
+            scope = Scope::new(&root, options);
+            watch_below(&mut watcher, &mut scope, "").map_err(io_error)?;
+            index.refresh_with(&root, &state.probe, options).map_err(io_error)?
+        } else {
+            let paths: Vec<String> = events
+                .into_iter()
+                .filter_map(|event| match event {
+                    Event::Changed { path, .. } => Some(path),
+                    Event::Rescan => None,
+                })
+                .collect();
+            index.refresh_paths(&mut scope, &paths).map_err(io_error)?
+        };
+        let elapsed = start.elapsed();
+        if changes.is_empty() {
+            continue;
+        }
+        for (mark, list) in [("A", &changes.added), ("M", &changes.modified), ("D", &changes.removed)] {
+            for path in list {
+                writeln!(out, "{mark} {path}").map_err(output)?;
+            }
+        }
+        writeln!(out, "  index updated in {:.2} ms", elapsed.as_secs_f64() * 1000.0).map_err(output)?;
+        out.flush().map_err(output)?;
+        state.save(&index)?;
+        remaining = remaining.map(|n| n - 1);
+    }
+    Ok(())
+}
+
+/// Watches `dir` and every directory below it that belongs to the tree.
+fn watch_below(watcher: &mut Watcher, scope: &mut Scope, dir: &str) -> io::Result<()> {
+    watcher.watch(dir)?;
+    let full = if dir.is_empty() { scope.root().to_owned() } else { scope.root().join(dir) };
+    let Ok(entries) = fs::read_dir(full) else { return Ok(()) };
+    let mut subdirs: Vec<String> = entries
+        .filter_map(Result::ok)
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
+        .filter_map(|e| {
+            e.file_name().to_str().map(|name| format!("{dir}{}{name}", if dir.is_empty() { "" } else { "/" }))
+        })
+        .collect();
+    subdirs.sort_unstable();
+    for sub in subdirs {
+        if scope.includes(&sub, true) {
+            watch_below(watcher, scope, &sub)?;
+        }
     }
     Ok(())
 }

@@ -4,7 +4,8 @@
 //!
 //! - every crate from outside the repository is listed in `dependencies.toml`, and every
 //!   listed crate is still used,
-//! - every workspace crate inherits the workspace lints and has a description.
+//! - every workspace crate inherits the workspace lints and has a description,
+//! - only `crates/sys` allows `unsafe` code.
 //!
 //! `cargo xtask bench <dir>...` measures `tx0 status` on real trees and checks the
 //! latency budgets.
@@ -61,7 +62,35 @@ fn policy(root: &Path) -> Vec<String> {
             problems.push(format!("{shown} has no description"));
         }
     }
+    for file in rust_files(root) {
+        let shown = file.strip_prefix(root).unwrap_or(&file).display().to_string();
+        if read(&file).contains(concat!("allow(", "unsafe_code)")) && !shown.starts_with(UNSAFE_CRATE) {
+            problems.push(format!("{shown} allows unsafe code, which only {UNSAFE_CRATE} may"));
+        }
+    }
     problems
+}
+
+/// The one crate that may contain `unsafe` code: the calls into the operating system.
+const UNSAFE_CRATE: &str = "crates/sys/";
+
+/// Every `.rs` file of the workspace, outside build output.
+fn rust_files(root: &Path) -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    let mut pending = vec![root.join("crates"), root.join("xtask")];
+    while let Some(dir) = pending.pop() {
+        let Ok(entries) = fs::read_dir(&dir) else { continue };
+        for entry in entries.filter_map(Result::ok) {
+            let path = entry.path();
+            if path.is_dir() {
+                pending.push(path);
+            } else if path.extension().is_some_and(|e| e == "rs") {
+                out.push(path);
+            }
+        }
+    }
+    out.sort();
+    out
 }
 
 fn read(path: &Path) -> String {
