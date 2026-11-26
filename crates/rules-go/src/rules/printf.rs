@@ -77,7 +77,7 @@ impl Rule for Printf {
         if !scope::imports(tree, b"fmt") && !scope::imports(tree, b"log") {
             return;
         }
-        let scopes = Scopes::new(tree);
+        let scopes = Scopes::of(cx);
         for call in tree.root().descendants().filter(|n| n.kind() == CALL_EXPR) {
             let (Some(callee), Some(args)) = (call.first_child(), call.child(ARG_LIST)) else { continue };
             let Some((path, function)) = scopes.imported(callee) else { continue };

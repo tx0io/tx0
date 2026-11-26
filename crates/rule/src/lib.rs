@@ -6,7 +6,10 @@
 //! identity that survives edits, the order of findings, and the suppressions written in
 //! comments.
 
+use std::any::{Any, TypeId};
+use std::cell::RefCell;
 use std::collections::BTreeMap;
+use std::rc::Rc;
 
 pub mod testing;
 
@@ -70,6 +73,14 @@ pub struct Context<'a> {
     params: &'a BTreeMap<String, ParamValue>,
     findings: Vec<Finding>,
     occurrences: BTreeMap<(String, String), u32>,
+    facts: &'a Facts,
+}
+
+/// Facts about one file that several rules need, such as what its names refer to. Each is
+/// computed by the first rule that asks for it and shared with the others.
+#[derive(Default)]
+struct Facts {
+    computed: RefCell<Vec<(TypeId, Rc<dyn Any>)>>,
 }
 
 impl std::fmt::Debug for Context<'_> {
@@ -102,6 +113,20 @@ impl<'a> Context<'a> {
     pub fn text_of(&self, node: SyntaxNode<'_>) -> &'a str {
         let range = node.text_range();
         self.text.get(range.start as usize..range.end as usize).unwrap_or("")
+    }
+
+    /// A fact about the file, computed by `make` the first time any rule asks for a fact of
+    /// this type. `make` must depend only on the tree.
+    pub fn shared<T: 'static>(&self, make: impl FnOnce(&'a SyntaxTree) -> T) -> Rc<T> {
+        let id = TypeId::of::<T>();
+        let known = self.facts.computed.borrow().iter().find(|(t, _)| *t == id).map(|(_, f)| Rc::clone(f));
+        // Facts are stored under their own type, so the cast succeeds.
+        if let Some(fact) = known.and_then(|f| f.downcast::<T>().ok()) {
+            return fact;
+        }
+        let fact = Rc::new(make(self.tree));
+        self.facts.computed.borrow_mut().push((id, Rc::clone(&fact) as Rc<dyn Any>));
+        fact
     }
 
     /// An integer parameter of the rule, as configured or by default.
@@ -236,6 +261,7 @@ pub fn analyze(pack: &LanguagePack, rules: &[(&dyn Rule, &Effective)], path: &st
         return Analysis::default();
     }
     let tree = (pack.parse)(text.as_bytes());
+    let facts = Facts::default();
     let mut findings = Vec::new();
     for (rule, effective) in rules {
         let severity = match effective.level {
@@ -254,6 +280,7 @@ pub fn analyze(pack: &LanguagePack, rules: &[(&dyn Rule, &Effective)], path: &st
             params: &effective.params,
             findings: Vec::new(),
             occurrences: BTreeMap::new(),
+            facts: &facts,
         };
         rule.check(&mut cx);
         findings.append(&mut cx.findings);

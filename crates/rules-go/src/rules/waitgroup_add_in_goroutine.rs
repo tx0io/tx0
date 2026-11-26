@@ -48,7 +48,7 @@ impl Rule for WaitGroupAddInGoroutine {
         if !scope::imports(tree, b"sync") {
             return;
         }
-        let scopes = Scopes::new(tree);
+        let scopes = Scopes::of(cx);
         for stmt in tree.root().descendants().filter(|n| n.kind() == GO_STMT) {
             let Some(body) = goroutine_body(stmt) else { continue };
             if body.descendants().any(|n| n.kind() == GO_STMT) {

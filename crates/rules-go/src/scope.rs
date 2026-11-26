@@ -17,6 +17,7 @@
 //! that relies on a builtin answer should be one where that would be harmless.
 
 use std::collections::HashMap;
+use std::rc::Rc;
 
 use tx0_go::kind::{
     ALIAS_SPEC, BLOCK, BREAK_STMT, CASE_CLAUSE, COLON_EQ, COMM_CLAUSE, CONST_DECL, CONST_SPEC, CONTINUE_STMT,
@@ -25,6 +26,7 @@ use tx0_go::kind::{
     SELECT_STMT, SELECTOR_EXPR, SHORT_VAR_DECL, STRING, SWITCH_STMT, TYPE_ARGS, TYPE_DECL, TYPE_NAME,
     TYPE_PARAM, TYPE_PARAMS, TYPE_SPEC, TYPE_SWITCH_STMT, VAR_DECL, VAR_SPEC,
 };
+use tx0_rule::Context;
 use tx0_syntax::{NodeId, SyntaxKind, SyntaxNode, SyntaxToken, SyntaxTree, TokenId};
 
 /// The predeclared identifiers of the universe block.
@@ -139,6 +141,13 @@ pub enum DeclKind {
 #[derive(Debug)]
 pub struct Scopes<'a> {
     tree: &'a SyntaxTree,
+    data: Rc<Resolution>,
+}
+
+/// What the names of a file refer to, by node and token ids, so it can be kept apart from
+/// the tree and shared between rules.
+#[derive(Debug, Default)]
+pub struct Resolution {
     imports: Vec<NodeId>,
     decls: Vec<Record>,
     /// The identifier tokens that refer to something, sorted by token.
@@ -168,7 +177,13 @@ impl<'a> Scopes<'a> {
     /// Resolves every name of a file.
     #[must_use]
     pub fn new(tree: &'a SyntaxTree) -> Self {
-        Walker::new(tree).run()
+        Self { tree, data: Rc::new(Walker::new(tree).run()) }
+    }
+
+    /// The names of the file a rule is checking, resolved once for all rules that ask.
+    #[must_use]
+    pub fn of(cx: &Context<'a>) -> Self {
+        Self { tree: cx.tree(), data: cx.shared(|tree| Walker::new(tree).run()) }
     }
 
     /// What a `NAME` node refers to. A name on the left of a short variable declaration
@@ -215,21 +230,21 @@ impl<'a> Scopes<'a> {
     #[must_use]
     pub fn label(&self, stmt: SyntaxNode<'_>) -> Option<SyntaxNode<'a>> {
         let ident = stmt.child_token(IDENT)?.id();
-        let index = self.labels.binary_search_by_key(&ident, |&(token, _)| token).ok()?;
-        Some(self.tree.node(self.labels[index].1))
+        let index = self.data.labels.binary_search_by_key(&ident, |&(token, _)| token).ok()?;
+        Some(self.tree.node(self.data.labels[index].1))
     }
 
     fn resolve_token(&self, ident: TokenId) -> Target<'a> {
-        let Ok(index) = self.refs.binary_search_by_key(&ident, |&(token, _)| token) else {
+        let Ok(index) = self.data.refs.binary_search_by_key(&ident, |&(token, _)| token) else {
             return Target::Unknown;
         };
-        match self.refs[index].1 {
+        match self.data.refs[index].1 {
             Ref::Import(i) => {
-                let spec = self.tree.node(self.imports[i as usize]);
+                let spec = self.tree.node(self.data.imports[i as usize]);
                 Target::Import(Import { spec, path: import_path(spec).unwrap_or_default() })
             }
             Ref::Decl(i) => {
-                let r = self.decls[i as usize];
+                let r = self.data.decls[i as usize];
                 let node = |id: NodeId| self.tree.node(id);
                 Target::Decl(Decl {
                     kind: r.kind,
@@ -313,7 +328,7 @@ struct LabelFrame<'a> {
 
 struct Walker<'a> {
     tree: &'a SyntaxTree,
-    out: Scopes<'a>,
+    out: Resolution,
     /// For each name, its visible declarations, innermost last, with the depth of the
     /// block that declares each.
     bindings: HashMap<&'a [u8], Vec<(usize, Ref)>>,
@@ -329,13 +344,7 @@ impl<'a> Walker<'a> {
     fn new(tree: &'a SyntaxTree) -> Self {
         Self {
             tree,
-            out: Scopes {
-                tree,
-                imports: Vec::new(),
-                decls: Vec::new(),
-                refs: Vec::new(),
-                labels: Vec::new(),
-            },
+            out: Resolution::default(),
             bindings: HashMap::new(),
             blocks: vec![Vec::new()],
             labels: Vec::new(),
@@ -344,7 +353,7 @@ impl<'a> Walker<'a> {
         }
     }
 
-    fn run(mut self) -> Scopes<'a> {
+    fn run(mut self) -> Resolution {
         let root = self.tree.root();
         for item in root.children() {
             self.declare_top_level(item);

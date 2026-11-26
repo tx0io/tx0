@@ -47,7 +47,7 @@ impl Rule for LostCancel {
         if !scope::imports(tree, b"context") {
             return;
         }
-        let scopes = Scopes::new(tree);
+        let scopes = Scopes::of(cx);
         let assignments = [SHORT_VAR_DECL, ASSIGN_STMT, VAR_SPEC];
         for assignment in tree.root().descendants().filter(|n| assignments.contains(&n.kind())) {
             if !discards_second(assignment) {
