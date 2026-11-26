@@ -52,7 +52,8 @@ Mistakes in it are reported with their line and, for likely typos, the name that
 ### Suppressions
 
 ```go
-conn.Close() // tx0: ignore[tx0/go:unchecked-error] reason="read-only file" until=2027-03-01
+// tx0: ignore[tx0/go:identical-operands] reason="kept to test the compiler" until=2027-03-01
+if x <= x {
 ```
 
 A suppression needs a reason. One that has expired or no longer matches anything is
