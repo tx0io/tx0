@@ -7,17 +7,25 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_rule::Rule;
 
 mod bool_literal_comparison;
+mod copied_lock;
+mod defer_before_error_check;
 mod defer_in_loop;
 mod duplicate_case;
 mod duplicate_condition;
 mod empty_error_check;
+mod errors_new_sprintf;
 mod identical_branches;
 mod identical_operands;
 mod lost_cancel;
 mod mergeable_cases;
 mod printf;
 mod redundant_break;
+mod regexp_in_loop;
 mod self_assignment;
+mod strings_index_gt_zero;
+mod struct_tag;
+mod time_sub_now;
+mod unchecked_close_write;
 mod unreachable_code;
 mod waitgroup_add_in_goroutine;
 mod wrong_loop_direction;
@@ -43,6 +51,14 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(waitgroup_add_in_goroutine::WaitGroupAddInGoroutine::new()),
         Box::new(lost_cancel::LostCancel::new()),
         Box::new(defer_in_loop::DeferInLoop::new()),
+        Box::new(defer_before_error_check::DeferBeforeErrorCheck::new()),
+        Box::new(copied_lock::CopiedLock::new()),
+        Box::new(struct_tag::StructTag::new()),
+        Box::new(errors_new_sprintf::ErrorsNewSprintf::new()),
+        Box::new(time_sub_now::TimeSubNow::new()),
+        Box::new(regexp_in_loop::RegexpInLoop::new()),
+        Box::new(strings_index_gt_zero::StringsIndexGtZero::new()),
+        Box::new(unchecked_close_write::UncheckedCloseWrite::new()),
     ]
 }
 
