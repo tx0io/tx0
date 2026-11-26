@@ -1,0 +1,89 @@
+SOURCE_FILE 0..87
+  PACKAGE_CLAUSE 0..9
+    PACKAGE_KW 0..7 "package"
+    IDENT 8..9 "p"
+  SEMICOLON 9..9 ""
+  FUNC_DECL 11..70
+    FUNC_KW 11..15 "func"
+    IDENT 16..17 "f"
+    PARAM_LIST 17..19
+      L_PAREN 17..18 "("
+      R_PAREN 18..19 ")"
+    BLOCK 20..70
+      L_BRACE 20..21 "{"
+      EXPR_STMT 23..29
+        CALL_EXPR 23..29
+          NAME 23..24
+            IDENT 23..24 "g"
+          ARG_LIST 24..29
+            L_PAREN 24..25 "("
+            NAME 25..26
+              IDENT 25..26 "a"
+            COMMA 26..27 ","
+            NAME 28..29
+              IDENT 28..29 "b"
+      SEMICOLON 29..29 ""
+      EXPR_STMT 31..35
+        CALL_EXPR 31..35
+          NAME 31..32
+            IDENT 31..32 "h"
+          ARG_LIST 32..35
+            L_PAREN 32..33 "("
+            NAME 33..34
+              IDENT 33..34 "c"
+            R_PAREN 34..35 ")"
+      SEMICOLON 35..35 ""
+      SHORT_VAR_DECL 37..48
+        EXPR_LIST 37..38
+          NAME 37..38
+            IDENT 37..38 "x"
+        COLON_EQ 39..41 ":="
+        EXPR_LIST 42..48
+          PAREN_EXPR 42..48
+            L_PAREN 42..43 "("
+            BINARY_EXPR 43..48
+              LITERAL 43..44
+                INT 43..44 "1"
+              PLUS 45..46 "+"
+              LITERAL 47..48
+                INT 47..48 "2"
+      SEMICOLON 48..48 ""
+      SHORT_VAR_DECL 50..68
+        EXPR_LIST 50..51
+          NAME 50..51
+            IDENT 50..51 "y"
+        COLON_EQ 52..54 ":="
+        EXPR_LIST 55..68
+          COMPOSITE_LIT 55..68
+            SLICE_TYPE 55..60
+              L_BRACK 55..56 "["
+              R_BRACK 56..57 "]"
+              TYPE_NAME 57..60
+                IDENT 57..60 "int"
+            LITERAL_VALUE 60..68
+              L_BRACE 60..61 "{"
+              LITERAL 61..62
+                INT 61..62 "1"
+              COMMA 62..63 ","
+              LITERAL 64..65
+                INT 64..65 "2"
+              ERROR 65..65
+                SEMICOLON 65..65 ""
+              R_BRACE 67..68 "}"
+      SEMICOLON 68..68 ""
+      R_BRACE 69..70 "}"
+  SEMICOLON 70..70 ""
+  FUNC_DECL 72..86
+    FUNC_KW 72..76 "func"
+    IDENT 77..81 "next"
+    PARAM_LIST 81..83
+      L_PAREN 81..82 "("
+      R_PAREN 82..83 ")"
+    BLOCK 84..86
+      L_BRACE 84..85 "{"
+      R_BRACE 85..86 "}"
+  SEMICOLON 86..86 ""
+  EOF 87..87 ""
+error 29..29: expected `)`
+error 48..48: expected `)`
+error 65..65: expected `,` before newline

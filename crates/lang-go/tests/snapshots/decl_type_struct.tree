@@ -1,0 +1,74 @@
+SOURCE_FILE 0..152
+  PACKAGE_CLAUSE 0..9
+    PACKAGE_KW 0..7 "package"
+    IDENT 8..9 "p"
+  SEMICOLON 9..9 ""
+  TYPE_DECL 11..151
+    TYPE_KW 11..15 "type"
+    TYPE_SPEC 16..151
+      IDENT 16..21 "Point"
+      STRUCT_TYPE 22..151
+        STRUCT_KW 22..28 "struct"
+        L_BRACE 29..30 "{"
+        FIELD_DECL 32..44
+          IDENT 32..33 "X"
+          COMMA 33..34 ","
+          IDENT 35..36 "Y"
+          TYPE_NAME 37..44
+            IDENT 37..44 "float64"
+        SEMICOLON 44..44 ""
+        FIELD_DECL 46..81
+          IDENT 46..50 "name"
+          TYPE_NAME 51..57
+            IDENT 51..57 "string"
+          STRING 58..81 "`json:\"name,omitempty\"`"
+        SEMICOLON 81..81 ""
+        FIELD_DECL 83..92
+          TYPE_NAME 83..92
+            IDENT 83..85 "io"
+            DOT 85..86 "."
+            IDENT 86..92 "Reader"
+        SEMICOLON 92..92 ""
+        FIELD_DECL 94..99
+          POINTER_TYPE 94..99
+            STAR 94..95 "*"
+            TYPE_NAME 95..99
+              IDENT 95..99 "Node"
+        SEMICOLON 99..99 ""
+        FIELD_DECL 101..110
+          TYPE_NAME 101..110
+            IDENT 101..105 "List"
+            TYPE_ARGS 105..110
+              L_BRACK 105..106 "["
+              NAME 106..109
+                IDENT 106..109 "int"
+              R_BRACK 109..110 "]"
+        SEMICOLON 110..110 ""
+        FIELD_DECL 112..124
+          IDENT 112..115 "buf"
+          ARRAY_TYPE 117..124
+            L_BRACK 117..118 "["
+            LITERAL 118..119
+              INT 118..119 "4"
+            R_BRACK 119..120 "]"
+            TYPE_NAME 120..124
+              IDENT 120..124 "byte"
+        SEMICOLON 124..124 ""
+        FIELD_DECL 126..134
+          IDENT 126..130 "data"
+          SLICE_TYPE 131..134
+            L_BRACK 131..132 "["
+            R_BRACK 132..133 "]"
+            TYPE_NAME 133..134
+              IDENT 133..134 "T"
+        SEMICOLON 134..134 ""
+        FIELD_DECL 136..149
+          IDENT 136..137 "_"
+          STRUCT_TYPE 141..149
+            STRUCT_KW 141..147 "struct"
+            L_BRACE 147..148 "{"
+            R_BRACE 148..149 "}"
+        SEMICOLON 149..149 ""
+        R_BRACE 150..151 "}"
+  SEMICOLON 151..151 ""
+  EOF 152..152 ""

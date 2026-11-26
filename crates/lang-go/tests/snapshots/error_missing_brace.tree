@@ -1,0 +1,69 @@
+SOURCE_FILE 0..100
+  PACKAGE_CLAUSE 0..9
+    PACKAGE_KW 0..7 "package"
+    IDENT 8..9 "p"
+  SEMICOLON 9..9 ""
+  FUNC_DECL 11..40
+    FUNC_KW 11..15 "func"
+    IDENT 16..22 "broken"
+    PARAM_LIST 22..24
+      L_PAREN 22..23 "("
+      R_PAREN 23..24 ")"
+    BLOCK 25..40
+      L_BRACE 25..26 "{"
+      IF_STMT 28..40
+        IF_KW 28..30 "if"
+        NAME 31..32
+          IDENT 31..32 "x"
+        BLOCK 33..40
+          L_BRACE 33..34 "{"
+          EXPR_STMT 37..40
+            CALL_EXPR 37..40
+              NAME 37..38
+                IDENT 37..38 "a"
+              ARG_LIST 38..40
+                L_PAREN 38..39 "("
+                R_PAREN 39..40 ")"
+          SEMICOLON 40..40 ""
+  FUNC_DECL 42..64
+    FUNC_KW 42..46 "func"
+    IDENT 47..53 "intact"
+    PARAM_LIST 53..55
+      L_PAREN 53..54 "("
+      R_PAREN 54..55 ")"
+    BLOCK 56..64
+      L_BRACE 56..57 "{"
+      EXPR_STMT 59..62
+        CALL_EXPR 59..62
+          NAME 59..60
+            IDENT 59..60 "b"
+          ARG_LIST 60..62
+            L_PAREN 60..61 "("
+            R_PAREN 61..62 ")"
+      SEMICOLON 62..62 ""
+      R_BRACE 63..64 "}"
+  SEMICOLON 64..64 ""
+  TYPE_DECL 66..88
+    TYPE_KW 66..70 "type"
+    TYPE_SPEC 71..88
+      IDENT 71..72 "T"
+      STRUCT_TYPE 73..88
+        STRUCT_KW 73..79 "struct"
+        L_BRACE 80..81 "{"
+        FIELD_DECL 83..88
+          IDENT 83..84 "x"
+          TYPE_NAME 85..88
+            IDENT 85..88 "int"
+        SEMICOLON 88..88 ""
+  VAR_DECL 90..99
+    VAR_KW 90..93 "var"
+    VAR_SPEC 94..99
+      IDENT 94..95 "v"
+      EQ 96..97 "="
+      EXPR_LIST 98..99
+        LITERAL 98..99
+          INT 98..99 "1"
+  SEMICOLON 99..99 ""
+  EOF 100..100 ""
+error 42..46: expected `}`
+error 90..93: expected `}`

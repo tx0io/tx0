@@ -1,0 +1,394 @@
+SOURCE_FILE 0..685
+  PACKAGE_CLAUSE 0..16
+    PACKAGE_KW 0..7 "package"
+    IDENT 8..16 "pipeline"
+  SEMICOLON 16..16 ""
+  IMPORT_DECL 18..31
+    IMPORT_KW 18..24 "import"
+    IMPORT_SPEC 25..31
+      STRING 25..31 "\"sync\""
+  SEMICOLON 31..31 ""
+  TYPE_DECL 96..149
+    LINE_COMMENT 33..95 "// Stage transforms values read from in and sends the results."
+    TYPE_KW 96..100 "type"
+    TYPE_SPEC 101..149
+      IDENT 101..106 "Stage"
+      TYPE_PARAMS 106..119
+        L_BRACK 106..107 "["
+        TYPE_PARAM 107..118
+          IDENT 107..109 "In"
+          COMMA 109..110 ","
+          IDENT 111..114 "Out"
+          TYPE_NAME 115..118
+            IDENT 115..118 "any"
+        R_BRACK 118..119 "]"
+      FUNC_TYPE 120..149
+        FUNC_KW 120..124 "func"
+        PARAM_LIST 124..138
+          L_PAREN 124..125 "("
+          PARAM_DECL 125..137
+            IDENT 125..127 "in"
+            CHAN_TYPE 128..137
+              ARROW 128..130 "<-"
+              CHAN_KW 130..134 "chan"
+              TYPE_NAME 135..137
+                IDENT 135..137 "In"
+          R_PAREN 137..138 ")"
+        RESULT 139..149
+          CHAN_TYPE 139..149
+            ARROW 139..141 "<-"
+            CHAN_KW 141..145 "chan"
+            TYPE_NAME 146..149
+              IDENT 146..149 "Out"
+  SEMICOLON 149..149 ""
+  FUNC_DECL 151..440
+    FUNC_KW 151..155 "func"
+    IDENT 156..161 "Merge"
+    TYPE_PARAMS 161..168
+      L_BRACK 161..162 "["
+      TYPE_PARAM 162..167
+        IDENT 162..163 "T"
+        TYPE_NAME 164..167
+          IDENT 164..167 "any"
+      R_BRACK 167..168 "]"
+    PARAM_LIST 168..188
+      L_PAREN 168..169 "("
+      PARAM_DECL 169..187
+        IDENT 169..175 "inputs"
+        ELLIPSIS 176..179 "..."
+        CHAN_TYPE 179..187
+          ARROW 179..181 "<-"
+          CHAN_KW 181..185 "chan"
+          TYPE_NAME 186..187
+            IDENT 186..187 "T"
+      R_PAREN 187..188 ")"
+    RESULT 189..197
+      CHAN_TYPE 189..197
+        ARROW 189..191 "<-"
+        CHAN_KW 191..195 "chan"
+        TYPE_NAME 196..197
+          IDENT 196..197 "T"
+    BLOCK 198..440
+      L_BRACE 198..199 "{"
+      SHORT_VAR_DECL 201..220
+        EXPR_LIST 201..204
+          NAME 201..204
+            IDENT 201..204 "out"
+        COLON_EQ 205..207 ":="
+        EXPR_LIST 208..220
+          CALL_EXPR 208..220
+            NAME 208..212
+              IDENT 208..212 "make"
+            ARG_LIST 212..220
+              L_PAREN 212..213 "("
+              CHAN_TYPE 213..219
+                CHAN_KW 213..217 "chan"
+                TYPE_NAME 218..219
+                  IDENT 218..219 "T"
+              R_PAREN 219..220 ")"
+      SEMICOLON 220..220 ""
+      VAR_DECL 222..243
+        VAR_KW 222..225 "var"
+        VAR_SPEC 226..243
+          IDENT 226..228 "wg"
+          TYPE_NAME 229..243
+            IDENT 229..233 "sync"
+            DOT 233..234 "."
+            IDENT 234..243 "WaitGroup"
+      SEMICOLON 243..243 ""
+      EXPR_STMT 245..264
+        CALL_EXPR 245..264
+          SELECTOR_EXPR 245..251
+            NAME 245..247
+              IDENT 245..247 "wg"
+            DOT 247..248 "."
+            IDENT 248..251 "Add"
+          ARG_LIST 251..264
+            L_PAREN 251..252 "("
+            CALL_EXPR 252..263
+              NAME 252..255
+                IDENT 252..255 "len"
+              ARG_LIST 255..263
+                L_PAREN 255..256 "("
+                NAME 256..262
+                  IDENT 256..262 "inputs"
+                R_PAREN 262..263 ")"
+            R_PAREN 263..264 ")"
+      SEMICOLON 264..264 ""
+      FOR_STMT 266..387
+        FOR_KW 266..269 "for"
+        RANGE_CLAUSE 270..291
+          EXPR_LIST 270..275
+            NAME 270..271
+              IDENT 270..271 "_"
+            COMMA 271..272 ","
+            NAME 273..275
+              IDENT 273..275 "in"
+          COLON_EQ 276..278 ":="
+          RANGE_KW 279..284 "range"
+          NAME 285..291
+            IDENT 285..291 "inputs"
+        BLOCK 292..387
+          L_BRACE 292..293 "{"
+          GO_STMT 296..384
+            GO_KW 296..298 "go"
+            CALL_EXPR 299..384
+              FUNC_LIT 299..380
+                FUNC_KW 299..303 "func"
+                PARAM_LIST 303..315
+                  L_PAREN 303..304 "("
+                  PARAM_DECL 304..314
+                    IDENT 304..305 "c"
+                    CHAN_TYPE 306..314
+                      ARROW 306..308 "<-"
+                      CHAN_KW 308..312 "chan"
+                      TYPE_NAME 313..314
+                        IDENT 313..314 "T"
+                  R_PAREN 314..315 ")"
+                BLOCK 316..380
+                  L_BRACE 316..317 "{"
+                  DEFER_STMT 321..336
+                    DEFER_KW 321..326 "defer"
+                    CALL_EXPR 327..336
+                      SELECTOR_EXPR 327..334
+                        NAME 327..329
+                          IDENT 327..329 "wg"
+                        DOT 329..330 "."
+                        IDENT 330..334 "Done"
+                      ARG_LIST 334..336
+                        L_PAREN 334..335 "("
+                        R_PAREN 335..336 ")"
+                  SEMICOLON 336..336 ""
+                  FOR_STMT 340..376
+                    FOR_KW 340..343 "for"
+                    RANGE_CLAUSE 344..356
+                      EXPR_LIST 344..345
+                        NAME 344..345
+                          IDENT 344..345 "v"
+                      COLON_EQ 346..348 ":="
+                      RANGE_KW 349..354 "range"
+                      NAME 355..356
+                        IDENT 355..356 "c"
+                    BLOCK 357..376
+                      L_BRACE 357..358 "{"
+                      SEND_STMT 363..371
+                        NAME 363..366
+                          IDENT 363..366 "out"
+                        ARROW 367..369 "<-"
+                        NAME 370..371
+                          IDENT 370..371 "v"
+                      SEMICOLON 371..371 ""
+                      R_BRACE 375..376 "}"
+                  SEMICOLON 376..376 ""
+                  R_BRACE 379..380 "}"
+              ARG_LIST 380..384
+                L_PAREN 380..381 "("
+                NAME 381..383
+                  IDENT 381..383 "in"
+                R_PAREN 383..384 ")"
+          SEMICOLON 384..384 ""
+          R_BRACE 386..387 "}"
+      SEMICOLON 387..387 ""
+      GO_STMT 389..426
+        GO_KW 389..391 "go"
+        CALL_EXPR 392..426
+          FUNC_LIT 392..424
+            FUNC_KW 392..396 "func"
+            PARAM_LIST 396..398
+              L_PAREN 396..397 "("
+              R_PAREN 397..398 ")"
+            BLOCK 399..424
+              L_BRACE 399..400 "{"
+              EXPR_STMT 401..410
+                CALL_EXPR 401..410
+                  SELECTOR_EXPR 401..408
+                    NAME 401..403
+                      IDENT 401..403 "wg"
+                    DOT 403..404 "."
+                    IDENT 404..408 "Wait"
+                  ARG_LIST 408..410
+                    L_PAREN 408..409 "("
+                    R_PAREN 409..410 ")"
+              SEMICOLON 410..411 ";"
+              EXPR_STMT 412..422
+                CALL_EXPR 412..422
+                  NAME 412..417
+                    IDENT 412..417 "close"
+                  ARG_LIST 417..422
+                    L_PAREN 417..418 "("
+                    NAME 418..421
+                      IDENT 418..421 "out"
+                    R_PAREN 421..422 ")"
+              R_BRACE 423..424 "}"
+          ARG_LIST 424..426
+            L_PAREN 424..425 "("
+            R_PAREN 425..426 ")"
+      SEMICOLON 426..426 ""
+      RETURN_STMT 428..438
+        RETURN_KW 428..434 "return"
+        EXPR_LIST 435..438
+          NAME 435..438
+            IDENT 435..438 "out"
+      SEMICOLON 438..438 ""
+      R_BRACE 439..440 "}"
+  SEMICOLON 440..440 ""
+  FUNC_DECL 442..684
+    FUNC_KW 442..446 "func"
+    IDENT 447..453 "Filter"
+    TYPE_PARAMS 453..460
+      L_BRACK 453..454 "["
+      TYPE_PARAM 454..459
+        IDENT 454..455 "T"
+        TYPE_NAME 456..459
+          IDENT 456..459 "any"
+      R_BRACK 459..460 "]"
+    PARAM_LIST 460..479
+      L_PAREN 460..461 "("
+      PARAM_DECL 461..478
+        IDENT 461..465 "keep"
+        FUNC_TYPE 466..478
+          FUNC_KW 466..470 "func"
+          PARAM_LIST 470..473
+            L_PAREN 470..471 "("
+            PARAM_DECL 471..472
+              TYPE_NAME 471..472
+                IDENT 471..472 "T"
+            R_PAREN 472..473 ")"
+          RESULT 474..478
+            TYPE_NAME 474..478
+              IDENT 474..478 "bool"
+      R_PAREN 478..479 ")"
+    RESULT 480..491
+      TYPE_NAME 480..491
+        IDENT 480..485 "Stage"
+        TYPE_ARGS 485..491
+          L_BRACK 485..486 "["
+          TYPE_NAME 486..487
+            IDENT 486..487 "T"
+          COMMA 487..488 ","
+          TYPE_NAME 489..490
+            IDENT 489..490 "T"
+          R_BRACK 490..491 "]"
+    BLOCK 492..684
+      L_BRACE 492..493 "{"
+      RETURN_STMT 495..682
+        RETURN_KW 495..501 "return"
+        EXPR_LIST 502..682
+          FUNC_LIT 502..682
+            FUNC_KW 502..506 "func"
+            PARAM_LIST 506..519
+              L_PAREN 506..507 "("
+              PARAM_DECL 507..518
+                IDENT 507..509 "in"
+                CHAN_TYPE 510..518
+                  ARROW 510..512 "<-"
+                  CHAN_KW 512..516 "chan"
+                  TYPE_NAME 517..518
+                    IDENT 517..518 "T"
+              R_PAREN 518..519 ")"
+            RESULT 520..528
+              CHAN_TYPE 520..528
+                ARROW 520..522 "<-"
+                CHAN_KW 522..526 "chan"
+                TYPE_NAME 527..528
+                  IDENT 527..528 "T"
+            BLOCK 529..682
+              L_BRACE 529..530 "{"
+              SHORT_VAR_DECL 533..561
+                EXPR_LIST 533..536
+                  NAME 533..536
+                    IDENT 533..536 "out"
+                COLON_EQ 537..539 ":="
+                EXPR_LIST 540..561
+                  CALL_EXPR 540..561
+                    NAME 540..544
+                      IDENT 540..544 "make"
+                    ARG_LIST 544..561
+                      L_PAREN 544..545 "("
+                      CHAN_TYPE 545..551
+                        CHAN_KW 545..549 "chan"
+                        TYPE_NAME 550..551
+                          IDENT 550..551 "T"
+                      COMMA 551..552 ","
+                      CALL_EXPR 553..560
+                        NAME 553..556
+                          IDENT 553..556 "cap"
+                        ARG_LIST 556..560
+                          L_PAREN 556..557 "("
+                          NAME 557..559
+                            IDENT 557..559 "in"
+                          R_PAREN 559..560 ")"
+                      R_PAREN 560..561 ")"
+              SEMICOLON 561..561 ""
+              GO_STMT 564..666
+                GO_KW 564..566 "go"
+                CALL_EXPR 567..666
+                  FUNC_LIT 567..664
+                    FUNC_KW 567..571 "func"
+                    PARAM_LIST 571..573
+                      L_PAREN 571..572 "("
+                      R_PAREN 572..573 ")"
+                    BLOCK 574..664
+                      L_BRACE 574..575 "{"
+                      DEFER_STMT 579..595
+                        DEFER_KW 579..584 "defer"
+                        CALL_EXPR 585..595
+                          NAME 585..590
+                            IDENT 585..590 "close"
+                          ARG_LIST 590..595
+                            L_PAREN 590..591 "("
+                            NAME 591..594
+                              IDENT 591..594 "out"
+                            R_PAREN 594..595 ")"
+                      SEMICOLON 595..595 ""
+                      FOR_STMT 599..660
+                        FOR_KW 599..602 "for"
+                        RANGE_CLAUSE 603..616
+                          EXPR_LIST 603..604
+                            NAME 603..604
+                              IDENT 603..604 "v"
+                          COLON_EQ 605..607 ":="
+                          RANGE_KW 608..613 "range"
+                          NAME 614..616
+                            IDENT 614..616 "in"
+                        BLOCK 617..660
+                          L_BRACE 617..618 "{"
+                          IF_STMT 623..655
+                            IF_KW 623..625 "if"
+                            CALL_EXPR 626..633
+                              NAME 626..630
+                                IDENT 626..630 "keep"
+                              ARG_LIST 630..633
+                                L_PAREN 630..631 "("
+                                NAME 631..632
+                                  IDENT 631..632 "v"
+                                R_PAREN 632..633 ")"
+                            BLOCK 634..655
+                              L_BRACE 634..635 "{"
+                              SEND_STMT 641..649
+                                NAME 641..644
+                                  IDENT 641..644 "out"
+                                ARROW 645..647 "<-"
+                                NAME 648..649
+                                  IDENT 648..649 "v"
+                              SEMICOLON 649..649 ""
+                              R_BRACE 654..655 "}"
+                          SEMICOLON 655..655 ""
+                          R_BRACE 659..660 "}"
+                      SEMICOLON 660..660 ""
+                      R_BRACE 663..664 "}"
+                  ARG_LIST 664..666
+                    L_PAREN 664..665 "("
+                    R_PAREN 665..666 ")"
+              SEMICOLON 666..666 ""
+              RETURN_STMT 669..679
+                RETURN_KW 669..675 "return"
+                EXPR_LIST 676..679
+                  NAME 676..679
+                    IDENT 676..679 "out"
+              SEMICOLON 679..679 ""
+              R_BRACE 681..682 "}"
+      SEMICOLON 682..682 ""
+      R_BRACE 683..684 "}"
+  SEMICOLON 684..684 ""
+  EOF 685..685 ""

@@ -1,0 +1,150 @@
+SOURCE_FILE 0..225
+  PACKAGE_CLAUSE 0..9
+    PACKAGE_KW 0..7 "package"
+    IDENT 8..9 "p"
+  SEMICOLON 9..9 ""
+  FUNC_DECL 11..72
+    FUNC_KW 11..15 "func"
+    RECEIVER 16..25
+      L_PAREN 16..17 "("
+      PARAM_DECL 17..24
+        IDENT 17..18 "p"
+        TYPE_NAME 19..24
+          IDENT 19..24 "Point"
+      R_PAREN 24..25 ")"
+    IDENT 26..30 "Dist"
+    PARAM_LIST 30..32
+      L_PAREN 30..31 "("
+      R_PAREN 31..32 ")"
+    RESULT 33..40
+      TYPE_NAME 33..40
+        IDENT 33..40 "float64"
+    BLOCK 41..72
+      L_BRACE 41..42 "{"
+      RETURN_STMT 43..70
+        RETURN_KW 43..49 "return"
+        EXPR_LIST 50..70
+          CALL_EXPR 50..70
+            SELECTOR_EXPR 50..60
+              NAME 50..54
+                IDENT 50..54 "math"
+              DOT 54..55 "."
+              IDENT 55..60 "Hypot"
+            ARG_LIST 60..70
+              L_PAREN 60..61 "("
+              SELECTOR_EXPR 61..64
+                NAME 61..62
+                  IDENT 61..62 "p"
+                DOT 62..63 "."
+                IDENT 63..64 "X"
+              COMMA 64..65 ","
+              SELECTOR_EXPR 66..69
+                NAME 66..67
+                  IDENT 66..67 "p"
+                DOT 67..68 "."
+                IDENT 68..69 "Y"
+              R_PAREN 69..70 ")"
+      R_BRACE 71..72 "}"
+  SEMICOLON 72..72 ""
+  FUNC_DECL 74..130
+    FUNC_KW 74..78 "func"
+    RECEIVER 79..89
+      L_PAREN 79..80 "("
+      PARAM_DECL 80..88
+        IDENT 80..81 "p"
+        POINTER_TYPE 82..88
+          STAR 82..83 "*"
+          TYPE_NAME 83..88
+            IDENT 83..88 "Point"
+      R_PAREN 88..89 ")"
+    IDENT 90..95 "Scale"
+    PARAM_LIST 95..106
+      L_PAREN 95..96 "("
+      PARAM_DECL 96..105
+        IDENT 96..97 "f"
+        TYPE_NAME 98..105
+          IDENT 98..105 "float64"
+      R_PAREN 105..106 ")"
+    BLOCK 107..130
+      L_BRACE 107..108 "{"
+      ASSIGN_STMT 110..118
+        EXPR_LIST 110..113
+          SELECTOR_EXPR 110..113
+            NAME 110..111
+              IDENT 110..111 "p"
+            DOT 111..112 "."
+            IDENT 112..113 "X"
+        STAR_EQ 114..116 "*="
+        EXPR_LIST 117..118
+          NAME 117..118
+            IDENT 117..118 "f"
+      SEMICOLON 118..118 ""
+      ASSIGN_STMT 120..128
+        EXPR_LIST 120..123
+          SELECTOR_EXPR 120..123
+            NAME 120..121
+              IDENT 120..121 "p"
+            DOT 121..122 "."
+            IDENT 122..123 "Y"
+        STAR_EQ 124..126 "*="
+        EXPR_LIST 127..128
+          NAME 127..128
+            IDENT 127..128 "f"
+      SEMICOLON 128..128 ""
+      R_BRACE 129..130 "}"
+  SEMICOLON 130..130 ""
+  FUNC_DECL 132..178
+    FUNC_KW 132..136 "func"
+    RECEIVER 137..145
+      L_PAREN 137..138 "("
+      PARAM_DECL 138..144
+        POINTER_TYPE 138..144
+          STAR 138..139 "*"
+          TYPE_NAME 139..144
+            IDENT 139..144 "Point"
+      R_PAREN 144..145 ")"
+    IDENT 146..150 "Kind"
+    PARAM_LIST 150..152
+      L_PAREN 150..151 "("
+      R_PAREN 151..152 ")"
+    RESULT 153..159
+      TYPE_NAME 153..159
+        IDENT 153..159 "string"
+    BLOCK 160..178
+      L_BRACE 160..161 "{"
+      RETURN_STMT 162..176
+        RETURN_KW 162..168 "return"
+        EXPR_LIST 169..176
+          LITERAL 169..176
+            STRING 169..176 "\"point\""
+      R_BRACE 177..178 "}"
+  SEMICOLON 178..178 ""
+  FUNC_DECL 180..224
+    FUNC_KW 180..184 "func"
+    RECEIVER 185..192
+      L_PAREN 185..186 "("
+      PARAM_DECL 186..191
+        TYPE_NAME 186..191
+          IDENT 186..191 "Point"
+      R_PAREN 191..192 ")"
+    IDENT 193..197 "Zero"
+    PARAM_LIST 197..199
+      L_PAREN 197..198 "("
+      R_PAREN 198..199 ")"
+    RESULT 200..205
+      TYPE_NAME 200..205
+        IDENT 200..205 "Point"
+    BLOCK 206..224
+      L_BRACE 206..207 "{"
+      RETURN_STMT 208..222
+        RETURN_KW 208..214 "return"
+        EXPR_LIST 215..222
+          COMPOSITE_LIT 215..222
+            NAME 215..220
+              IDENT 215..220 "Point"
+            LITERAL_VALUE 220..222
+              L_BRACE 220..221 "{"
+              R_BRACE 221..222 "}"
+      R_BRACE 223..224 "}"
+  SEMICOLON 224..224 ""
+  EOF 225..225 ""

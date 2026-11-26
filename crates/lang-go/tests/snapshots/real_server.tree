@@ -1,0 +1,535 @@
+SOURCE_FILE 60..1038
+  PACKAGE_CLAUSE 60..74
+    LINE_COMMENT 0..59 "// Package server serves a small key-value store over HTTP."
+    PACKAGE_KW 60..67 "package"
+    IDENT 68..74 "server"
+  SEMICOLON 74..74 ""
+  IMPORT_DECL 76..152
+    IMPORT_KW 76..82 "import"
+    L_PAREN 83..84 "("
+    IMPORT_SPEC 86..95
+      STRING 86..95 "\"context\""
+    SEMICOLON 95..95 ""
+    IMPORT_SPEC 97..112
+      STRING 97..112 "\"encoding/json\""
+    SEMICOLON 112..112 ""
+    IMPORT_SPEC 114..122
+      STRING 114..122 "\"errors\""
+    SEMICOLON 122..122 ""
+    IMPORT_SPEC 124..134
+      STRING 124..134 "\"net/http\""
+    SEMICOLON 134..134 ""
+    IMPORT_SPEC 136..142
+      STRING 136..142 "\"sync\""
+    SEMICOLON 142..142 ""
+    IMPORT_SPEC 144..150
+      STRING 144..150 "\"time\""
+    SEMICOLON 150..150 ""
+    R_PAREN 151..152 ")"
+  SEMICOLON 152..152 ""
+  VAR_DECL 154..195
+    VAR_KW 154..157 "var"
+    VAR_SPEC 158..195
+      IDENT 158..169 "ErrNotFound"
+      EQ 170..171 "="
+      EXPR_LIST 172..195
+        CALL_EXPR 172..195
+          SELECTOR_EXPR 172..182
+            NAME 172..178
+              IDENT 172..178 "errors"
+            DOT 178..179 "."
+            IDENT 179..182 "New"
+          ARG_LIST 182..195
+            L_PAREN 182..183 "("
+            LITERAL 183..194
+              STRING 183..194 "\"not found\""
+            R_PAREN 194..195 ")"
+  SEMICOLON 195..195 ""
+  TYPE_DECL 197..281
+    TYPE_KW 197..201 "type"
+    TYPE_SPEC 202..281
+      IDENT 202..207 "Store"
+      STRUCT_TYPE 208..281
+        STRUCT_KW 208..214 "struct"
+        L_BRACE 215..216 "{"
+        FIELD_DECL 218..235
+          IDENT 218..220 "mu"
+          TYPE_NAME 223..235
+            IDENT 223..227 "sync"
+            DOT 227..228 "."
+            IDENT 228..235 "RWMutex"
+        SEMICOLON 235..235 ""
+        FIELD_DECL 237..259
+          IDENT 237..241 "data"
+          MAP_TYPE 242..259
+            MAP_KW 242..245 "map"
+            L_BRACK 245..246 "["
+            TYPE_NAME 246..252
+              IDENT 246..252 "string"
+            R_BRACK 252..253 "]"
+            SLICE_TYPE 253..259
+              L_BRACK 253..254 "["
+              R_BRACK 254..255 "]"
+              TYPE_NAME 255..259
+                IDENT 255..259 "byte"
+        SEMICOLON 259..259 ""
+        FIELD_DECL 261..279
+          IDENT 261..264 "ttl"
+          TYPE_NAME 266..279
+            IDENT 266..270 "time"
+            DOT 270..271 "."
+            IDENT 271..279 "Duration"
+        SEMICOLON 279..279 ""
+        R_BRACE 280..281 "}"
+  SEMICOLON 281..281 ""
+  FUNC_DECL 283..377
+    FUNC_KW 283..287 "func"
+    IDENT 288..291 "New"
+    PARAM_LIST 291..310
+      L_PAREN 291..292 "("
+      PARAM_DECL 292..309
+        IDENT 292..295 "ttl"
+        TYPE_NAME 296..309
+          IDENT 296..300 "time"
+          DOT 300..301 "."
+          IDENT 301..309 "Duration"
+      R_PAREN 309..310 ")"
+    RESULT 311..317
+      POINTER_TYPE 311..317
+        STAR 311..312 "*"
+        TYPE_NAME 312..317
+          IDENT 312..317 "Store"
+    BLOCK 318..377
+      L_BRACE 318..319 "{"
+      RETURN_STMT 321..375
+        RETURN_KW 321..327 "return"
+        EXPR_LIST 328..375
+          UNARY_EXPR 328..375
+            AMP 328..329 "&"
+            COMPOSITE_LIT 329..375
+              NAME 329..334
+                IDENT 329..334 "Store"
+              LITERAL_VALUE 334..375
+                L_BRACE 334..335 "{"
+                KEYED_ELEMENT 335..364
+                  NAME 335..339
+                    IDENT 335..339 "data"
+                  COLON 339..340 ":"
+                  CALL_EXPR 341..364
+                    NAME 341..345
+                      IDENT 341..345 "make"
+                    ARG_LIST 345..364
+                      L_PAREN 345..346 "("
+                      MAP_TYPE 346..363
+                        MAP_KW 346..349 "map"
+                        L_BRACK 349..350 "["
+                        TYPE_NAME 350..356
+                          IDENT 350..356 "string"
+                        R_BRACK 356..357 "]"
+                        SLICE_TYPE 357..363
+                          L_BRACK 357..358 "["
+                          R_BRACK 358..359 "]"
+                          TYPE_NAME 359..363
+                            IDENT 359..363 "byte"
+                      R_PAREN 363..364 ")"
+                COMMA 364..365 ","
+                KEYED_ELEMENT 366..374
+                  NAME 366..369
+                    IDENT 366..369 "ttl"
+                  COLON 369..370 ":"
+                  NAME 371..374
+                    IDENT 371..374 "ttl"
+                R_BRACE 374..375 "}"
+      SEMICOLON 375..375 ""
+      R_BRACE 376..377 "}"
+  SEMICOLON 377..377 ""
+  FUNC_DECL 379..542
+    FUNC_KW 379..383 "func"
+    RECEIVER 384..394
+      L_PAREN 384..385 "("
+      PARAM_DECL 385..393
+        IDENT 385..386 "s"
+        POINTER_TYPE 387..393
+          STAR 387..388 "*"
+          TYPE_NAME 388..393
+            IDENT 388..393 "Store"
+      R_PAREN 393..394 ")"
+    IDENT 395..398 "Get"
+    PARAM_LIST 398..410
+      L_PAREN 398..399 "("
+      PARAM_DECL 399..409
+        IDENT 399..402 "key"
+        TYPE_NAME 403..409
+          IDENT 403..409 "string"
+      R_PAREN 409..410 ")"
+    RESULT 411..426
+      L_PAREN 411..412 "("
+      PARAM_DECL 412..418
+        SLICE_TYPE 412..418
+          L_BRACK 412..413 "["
+          R_BRACK 413..414 "]"
+          TYPE_NAME 414..418
+            IDENT 414..418 "byte"
+      COMMA 418..419 ","
+      PARAM_DECL 420..425
+        TYPE_NAME 420..425
+          IDENT 420..425 "error"
+      R_PAREN 425..426 ")"
+    BLOCK 427..542
+      L_BRACE 427..428 "{"
+      EXPR_STMT 430..442
+        CALL_EXPR 430..442
+          SELECTOR_EXPR 430..440
+            SELECTOR_EXPR 430..434
+              NAME 430..431
+                IDENT 430..431 "s"
+              DOT 431..432 "."
+              IDENT 432..434 "mu"
+            DOT 434..435 "."
+            IDENT 435..440 "RLock"
+          ARG_LIST 440..442
+            L_PAREN 440..441 "("
+            R_PAREN 441..442 ")"
+      SEMICOLON 442..442 ""
+      DEFER_STMT 444..464
+        DEFER_KW 444..449 "defer"
+        CALL_EXPR 450..464
+          SELECTOR_EXPR 450..462
+            SELECTOR_EXPR 450..454
+              NAME 450..451
+                IDENT 450..451 "s"
+              DOT 451..452 "."
+              IDENT 452..454 "mu"
+            DOT 454..455 "."
+            IDENT 455..462 "RUnlock"
+          ARG_LIST 462..464
+            L_PAREN 462..463 "("
+            R_PAREN 463..464 ")"
+      SEMICOLON 464..464 ""
+      SHORT_VAR_DECL 466..486
+        EXPR_LIST 466..471
+          NAME 466..467
+            IDENT 466..467 "v"
+          COMMA 467..468 ","
+          NAME 469..471
+            IDENT 469..471 "ok"
+        COLON_EQ 472..474 ":="
+        EXPR_LIST 475..486
+          INDEX_EXPR 475..486
+            SELECTOR_EXPR 475..481
+              NAME 475..476
+                IDENT 475..476 "s"
+              DOT 476..477 "."
+              IDENT 477..481 "data"
+            L_BRACK 481..482 "["
+            NAME 482..485
+              IDENT 482..485 "key"
+            R_BRACK 485..486 "]"
+      SEMICOLON 486..486 ""
+      IF_STMT 488..525
+        IF_KW 488..490 "if"
+        UNARY_EXPR 491..494
+          BANG 491..492 "!"
+          NAME 492..494
+            IDENT 492..494 "ok"
+        BLOCK 495..525
+          L_BRACE 495..496 "{"
+          RETURN_STMT 499..522
+            RETURN_KW 499..505 "return"
+            EXPR_LIST 506..522
+              NAME 506..509
+                IDENT 506..509 "nil"
+              COMMA 509..510 ","
+              NAME 511..522
+                IDENT 511..522 "ErrNotFound"
+          SEMICOLON 522..522 ""
+          R_BRACE 524..525 "}"
+      SEMICOLON 525..525 ""
+      RETURN_STMT 527..540
+        RETURN_KW 527..533 "return"
+        EXPR_LIST 534..540
+          NAME 534..535
+            IDENT 534..535 "v"
+          COMMA 535..536 ","
+          NAME 537..540
+            IDENT 537..540 "nil"
+      SEMICOLON 540..540 ""
+      R_BRACE 541..542 "}"
+  SEMICOLON 542..542 ""
+  FUNC_DECL 544..1037
+    FUNC_KW 544..548 "func"
+    RECEIVER 549..559
+      L_PAREN 549..550 "("
+      PARAM_DECL 550..558
+        IDENT 550..551 "s"
+        POINTER_TYPE 552..558
+          STAR 552..553 "*"
+          TYPE_NAME 553..558
+            IDENT 553..558 "Store"
+      R_PAREN 558..559 ")"
+    IDENT 560..569 "ServeHTTP"
+    PARAM_LIST 569..609
+      L_PAREN 569..570 "("
+      PARAM_DECL 570..591
+        IDENT 570..571 "w"
+        TYPE_NAME 572..591
+          IDENT 572..576 "http"
+          DOT 576..577 "."
+          IDENT 577..591 "ResponseWriter"
+      COMMA 591..592 ","
+      PARAM_DECL 593..608
+        IDENT 593..594 "r"
+        POINTER_TYPE 595..608
+          STAR 595..596 "*"
+          TYPE_NAME 596..608
+            IDENT 596..600 "http"
+            DOT 600..601 "."
+            IDENT 601..608 "Request"
+      R_PAREN 608..609 ")"
+    BLOCK 610..1037
+      L_BRACE 610..611 "{"
+      SHORT_VAR_DECL 613..675
+        EXPR_LIST 613..624
+          NAME 613..616
+            IDENT 613..616 "ctx"
+          COMMA 616..617 ","
+          NAME 618..624
+            IDENT 618..624 "cancel"
+        COLON_EQ 625..627 ":="
+        EXPR_LIST 628..675
+          CALL_EXPR 628..675
+            SELECTOR_EXPR 628..647
+              NAME 628..635
+                IDENT 628..635 "context"
+              DOT 635..636 "."
+              IDENT 636..647 "WithTimeout"
+            ARG_LIST 647..675
+              L_PAREN 647..648 "("
+              CALL_EXPR 648..659
+                SELECTOR_EXPR 648..657
+                  NAME 648..649
+                    IDENT 648..649 "r"
+                  DOT 649..650 "."
+                  IDENT 650..657 "Context"
+                ARG_LIST 657..659
+                  L_PAREN 657..658 "("
+                  R_PAREN 658..659 ")"
+              COMMA 659..660 ","
+              BINARY_EXPR 661..674
+                LITERAL 661..662
+                  INT 661..662 "2"
+                STAR 662..663 "*"
+                SELECTOR_EXPR 663..674
+                  NAME 663..667
+                    IDENT 663..667 "time"
+                  DOT 667..668 "."
+                  IDENT 668..674 "Second"
+              R_PAREN 674..675 ")"
+      SEMICOLON 675..675 ""
+      DEFER_STMT 677..691
+        DEFER_KW 677..682 "defer"
+        CALL_EXPR 683..691
+          NAME 683..689
+            IDENT 683..689 "cancel"
+          ARG_LIST 689..691
+            L_PAREN 689..690 "("
+            R_PAREN 690..691 ")"
+      SEMICOLON 691..691 ""
+      SWITCH_STMT 693..992
+        SWITCH_KW 693..699 "switch"
+        SELECTOR_EXPR 700..708
+          NAME 700..701
+            IDENT 700..701 "r"
+          DOT 701..702 "."
+          IDENT 702..708 "Method"
+        L_BRACE 709..710 "{"
+        CASE_CLAUSE 712..934
+          CASE_KW 712..716 "case"
+          EXPR_LIST 717..731
+            SELECTOR_EXPR 717..731
+              NAME 717..721
+                IDENT 717..721 "http"
+              DOT 721..722 "."
+              IDENT 722..731 "MethodGet"
+          COLON 731..732 ":"
+          SHORT_VAR_DECL 735..766
+            EXPR_LIST 735..741
+              NAME 735..736
+                IDENT 735..736 "v"
+              COMMA 736..737 ","
+              NAME 738..741
+                IDENT 738..741 "err"
+            COLON_EQ 742..744 ":="
+            EXPR_LIST 745..766
+              CALL_EXPR 745..766
+                SELECTOR_EXPR 745..750
+                  NAME 745..746
+                    IDENT 745..746 "s"
+                  DOT 746..747 "."
+                  IDENT 747..750 "Get"
+                ARG_LIST 750..766
+                  L_PAREN 750..751 "("
+                  SLICE_EXPR 751..765
+                    SELECTOR_EXPR 751..761
+                      SELECTOR_EXPR 751..756
+                        NAME 751..752
+                          IDENT 751..752 "r"
+                        DOT 752..753 "."
+                        IDENT 753..756 "URL"
+                      DOT 756..757 "."
+                      IDENT 757..761 "Path"
+                    L_BRACK 761..762 "["
+                    LITERAL 762..763
+                      INT 762..763 "1"
+                    COLON 763..764 ":"
+                    R_BRACK 764..765 "]"
+                  R_PAREN 765..766 ")"
+          SEMICOLON 766..766 ""
+          IF_STMT 769..866
+            IF_KW 769..771 "if"
+            CALL_EXPR 772..799
+              SELECTOR_EXPR 772..781
+                NAME 772..778
+                  IDENT 772..778 "errors"
+                DOT 778..779 "."
+                IDENT 779..781 "Is"
+              ARG_LIST 781..799
+                L_PAREN 781..782 "("
+                NAME 782..785
+                  IDENT 782..785 "err"
+                COMMA 785..786 ","
+                NAME 787..798
+                  IDENT 787..798 "ErrNotFound"
+                R_PAREN 798..799 ")"
+            BLOCK 800..866
+              L_BRACE 800..801 "{"
+              EXPR_STMT 805..852
+                CALL_EXPR 805..852
+                  SELECTOR_EXPR 805..815
+                    NAME 805..809
+                      IDENT 805..809 "http"
+                    DOT 809..810 "."
+                    IDENT 810..815 "Error"
+                  ARG_LIST 815..852
+                    L_PAREN 815..816 "("
+                    NAME 816..817
+                      IDENT 816..817 "w"
+                    COMMA 817..818 ","
+                    CALL_EXPR 819..830
+                      SELECTOR_EXPR 819..828
+                        NAME 819..822
+                          IDENT 819..822 "err"
+                        DOT 822..823 "."
+                        IDENT 823..828 "Error"
+                      ARG_LIST 828..830
+                        L_PAREN 828..829 "("
+                        R_PAREN 829..830 ")"
+                    COMMA 830..831 ","
+                    SELECTOR_EXPR 832..851
+                      NAME 832..836
+                        IDENT 832..836 "http"
+                      DOT 836..837 "."
+                      IDENT 837..851 "StatusNotFound"
+                    R_PAREN 851..852 ")"
+              SEMICOLON 852..852 ""
+              RETURN_STMT 856..862
+                RETURN_KW 856..862 "return"
+              SEMICOLON 862..862 ""
+              R_BRACE 865..866 "}"
+          SEMICOLON 866..866 ""
+          ASSIGN_STMT 869..934
+            EXPR_LIST 869..870
+              NAME 869..870
+                IDENT 869..870 "_"
+            EQ 871..872 "="
+            EXPR_LIST 873..934
+              CALL_EXPR 873..934
+                SELECTOR_EXPR 873..898
+                  CALL_EXPR 873..891
+                    SELECTOR_EXPR 873..888
+                      NAME 873..877
+                        IDENT 873..877 "json"
+                      DOT 877..878 "."
+                      IDENT 878..888 "NewEncoder"
+                    ARG_LIST 888..891
+                      L_PAREN 888..889 "("
+                      NAME 889..890
+                        IDENT 889..890 "w"
+                      R_PAREN 890..891 ")"
+                  DOT 891..892 "."
+                  IDENT 892..898 "Encode"
+                ARG_LIST 898..934
+                  L_PAREN 898..899 "("
+                  COMPOSITE_LIT 899..933
+                    MAP_TYPE 899..913
+                      MAP_KW 899..902 "map"
+                      L_BRACK 902..903 "["
+                      TYPE_NAME 903..909
+                        IDENT 903..909 "string"
+                      R_BRACK 909..910 "]"
+                      TYPE_NAME 910..913
+                        IDENT 910..913 "any"
+                    LITERAL_VALUE 913..933
+                      L_BRACE 913..914 "{"
+                      KEYED_ELEMENT 914..932
+                        LITERAL 914..921
+                          STRING 914..921 "\"value\""
+                        COLON 921..922 ":"
+                        CALL_EXPR 923..932
+                          NAME 923..929
+                            IDENT 923..929 "string"
+                          ARG_LIST 929..932
+                            L_PAREN 929..930 "("
+                            NAME 930..931
+                              IDENT 930..931 "v"
+                            R_PAREN 931..932 ")"
+                      R_BRACE 932..933 "}"
+                  R_PAREN 933..934 ")"
+          SEMICOLON 934..934 ""
+        CASE_CLAUSE 936..989
+          DEFAULT_KW 936..943 "default"
+          COLON 943..944 ":"
+          EXPR_STMT 947..989
+            CALL_EXPR 947..989
+              SELECTOR_EXPR 947..960
+                NAME 947..948
+                  IDENT 947..948 "w"
+                DOT 948..949 "."
+                IDENT 949..960 "WriteHeader"
+              ARG_LIST 960..989
+                L_PAREN 960..961 "("
+                SELECTOR_EXPR 961..988
+                  NAME 961..965
+                    IDENT 961..965 "http"
+                  DOT 965..966 "."
+                  IDENT 966..988 "StatusMethodNotAllowed"
+                R_PAREN 988..989 ")"
+          SEMICOLON 989..989 ""
+        R_BRACE 991..992 "}"
+      SEMICOLON 992..992 ""
+      SELECT_STMT 994..1035
+        SELECT_KW 994..1000 "select"
+        L_BRACE 1001..1002 "{"
+        COMM_CLAUSE 1004..1022
+          CASE_KW 1004..1008 "case"
+          EXPR_STMT 1009..1021
+            UNARY_EXPR 1009..1021
+              ARROW 1009..1011 "<-"
+              CALL_EXPR 1011..1021
+                SELECTOR_EXPR 1011..1019
+                  NAME 1011..1014
+                    IDENT 1011..1014 "ctx"
+                  DOT 1014..1015 "."
+                  IDENT 1015..1019 "Done"
+                ARG_LIST 1019..1021
+                  L_PAREN 1019..1020 "("
+                  R_PAREN 1020..1021 ")"
+          COLON 1021..1022 ":"
+        COMM_CLAUSE 1024..1032
+          DEFAULT_KW 1024..1031 "default"
+          COLON 1031..1032 ":"
+        R_BRACE 1034..1035 "}"
+      SEMICOLON 1035..1035 ""
+      R_BRACE 1036..1037 "}"
+  SEMICOLON 1037..1037 ""
+  EOF 1038..1038 ""

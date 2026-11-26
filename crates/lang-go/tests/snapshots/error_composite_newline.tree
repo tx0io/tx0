@@ -1,0 +1,64 @@
+SOURCE_FILE 0..82
+  PACKAGE_CLAUSE 0..9
+    PACKAGE_KW 0..7 "package"
+    IDENT 8..9 "p"
+  SEMICOLON 9..9 ""
+  VAR_DECL 11..34
+    VAR_KW 11..14 "var"
+    VAR_SPEC 15..34
+      IDENT 15..16 "x"
+      EQ 17..18 "="
+      EXPR_LIST 19..34
+        COMPOSITE_LIT 19..34
+          SLICE_TYPE 19..24
+            L_BRACK 19..20 "["
+            R_BRACK 20..21 "]"
+            TYPE_NAME 21..24
+              IDENT 21..24 "int"
+          LITERAL_VALUE 24..34
+            L_BRACE 24..25 "{"
+            LITERAL 27..28
+              INT 27..28 "1"
+            COMMA 28..29 ","
+            LITERAL 31..32
+              INT 31..32 "2"
+            ERROR 32..32
+              SEMICOLON 32..32 ""
+            R_BRACE 33..34 "}"
+  SEMICOLON 34..34 ""
+  VAR_DECL 36..51
+    VAR_KW 36..39 "var"
+    VAR_SPEC 40..51
+      IDENT 40..41 "y"
+      EQ 42..43 "="
+      EXPR_LIST 44..51
+        CALL_EXPR 44..51
+          NAME 44..45
+            IDENT 44..45 "f"
+          ARG_LIST 45..51
+            L_PAREN 45..46 "("
+            NAME 48..49
+              IDENT 48..49 "a"
+            ERROR 49..49
+              SEMICOLON 49..49 ""
+            R_PAREN 50..51 ")"
+  SEMICOLON 51..51 ""
+  FUNC_DECL 53..67
+    FUNC_KW 53..57 "func"
+    IDENT 58..62 "late"
+    PARAM_LIST 62..64
+      L_PAREN 62..63 "("
+      R_PAREN 63..64 ")"
+    BLOCK 65..67
+      L_BRACE 65..66 "{"
+      R_BRACE 66..67 "}"
+  SEMICOLON 67..67 ""
+  IMPORT_DECL 69..81
+    IMPORT_KW 69..75 "import"
+    IMPORT_SPEC 76..81
+      STRING 76..81 "\"fmt\""
+  SEMICOLON 81..81 ""
+  EOF 82..82 ""
+error 32..32: expected `,` before newline
+error 49..49: expected `,` before newline
+error 69..75: imports must come before other declarations

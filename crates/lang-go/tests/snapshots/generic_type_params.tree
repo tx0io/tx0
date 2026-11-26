@@ -1,0 +1,195 @@
+SOURCE_FILE 0..296
+  PACKAGE_CLAUSE 0..9
+    PACKAGE_KW 0..7 "package"
+    IDENT 8..9 "p"
+  SEMICOLON 9..9 ""
+  TYPE_DECL 11..61
+    TYPE_KW 11..15 "type"
+    TYPE_SPEC 16..61
+      IDENT 16..20 "List"
+      TYPE_PARAMS 20..27
+        L_BRACK 20..21 "["
+        TYPE_PARAM 21..26
+          IDENT 21..22 "T"
+          TYPE_NAME 23..26
+            IDENT 23..26 "any"
+        R_BRACK 26..27 "]"
+      STRUCT_TYPE 28..61
+        STRUCT_KW 28..34 "struct"
+        L_BRACE 35..36 "{"
+        FIELD_DECL 38..51
+          IDENT 38..42 "next"
+          POINTER_TYPE 43..51
+            STAR 43..44 "*"
+            TYPE_NAME 44..51
+              IDENT 44..48 "List"
+              TYPE_ARGS 48..51
+                L_BRACK 48..49 "["
+                TYPE_NAME 49..50
+                  IDENT 49..50 "T"
+                R_BRACK 50..51 "]"
+        SEMICOLON 51..51 ""
+        FIELD_DECL 53..59
+          IDENT 53..56 "val"
+          TYPE_NAME 58..59
+            IDENT 58..59 "T"
+        SEMICOLON 59..59 ""
+        R_BRACE 60..61 "}"
+  SEMICOLON 61..61 ""
+  TYPE_DECL 63..112
+    TYPE_KW 63..67 "type"
+    TYPE_SPEC 68..112
+      IDENT 68..72 "Pair"
+      TYPE_PARAMS 72..93
+        L_BRACK 72..73 "["
+        TYPE_PARAM 73..85
+          IDENT 73..74 "K"
+          TYPE_NAME 75..85
+            IDENT 75..85 "comparable"
+        COMMA 85..86 ","
+        TYPE_PARAM 87..92
+          IDENT 87..88 "V"
+          TYPE_NAME 89..92
+            IDENT 89..92 "any"
+        R_BRACK 92..93 "]"
+      STRUCT_TYPE 94..112
+        STRUCT_KW 94..100 "struct"
+        L_BRACE 100..101 "{"
+        FIELD_DECL 102..105
+          IDENT 102..103 "k"
+          TYPE_NAME 104..105
+            IDENT 104..105 "K"
+        SEMICOLON 105..106 ";"
+        FIELD_DECL 107..110
+          IDENT 107..108 "v"
+          TYPE_NAME 109..110
+            IDENT 109..110 "V"
+        R_BRACE 111..112 "}"
+  SEMICOLON 112..112 ""
+  TYPE_DECL 114..171
+    TYPE_KW 114..118 "type"
+    TYPE_SPEC 119..171
+      IDENT 119..123 "Tree"
+      TYPE_PARAMS 123..162
+        L_BRACK 123..124 "["
+        TYPE_PARAM 124..132
+          IDENT 124..125 "K"
+          COMMA 125..126 ","
+          IDENT 127..128 "V"
+          TYPE_NAME 129..132
+            IDENT 129..132 "any"
+        COMMA 132..133 ","
+        TYPE_PARAM 134..161
+          IDENT 134..135 "C"
+          INTERFACE_TYPE 136..161
+            INTERFACE_KW 136..145 "interface"
+            L_BRACE 145..146 "{"
+            METHOD_ELEM 147..159
+              IDENT 147..151 "Less"
+              PARAM_LIST 151..154
+                L_PAREN 151..152 "("
+                PARAM_DECL 152..153
+                  TYPE_NAME 152..153
+                    IDENT 152..153 "K"
+                R_PAREN 153..154 ")"
+              RESULT 155..159
+                TYPE_NAME 155..159
+                  IDENT 155..159 "bool"
+            R_BRACE 160..161 "}"
+        R_BRACK 161..162 "]"
+      STRUCT_TYPE 163..171
+        STRUCT_KW 163..169 "struct"
+        L_BRACE 169..170 "{"
+        R_BRACE 170..171 "}"
+  SEMICOLON 171..171 ""
+  TYPE_DECL 173..204
+    TYPE_KW 173..177 "type"
+    TYPE_SPEC 178..204
+      IDENT 178..181 "Num"
+      TYPE_PARAMS 181..200
+        L_BRACK 181..182 "["
+        TYPE_PARAM 182..199
+          IDENT 182..183 "T"
+          UNION_TYPE 184..199
+            TILDE_TYPE 184..188
+              TILDE 184..185 "~"
+              TYPE_NAME 185..188
+                IDENT 185..188 "int"
+            PIPE 189..190 "|"
+            TILDE_TYPE 191..199
+              TILDE 191..192 "~"
+              TYPE_NAME 192..199
+                IDENT 192..199 "float64"
+        R_BRACK 199..200 "]"
+      SLICE_TYPE 201..204
+        L_BRACK 201..202 "["
+        R_BRACK 202..203 "]"
+        TYPE_NAME 203..204
+          IDENT 203..204 "T"
+  SEMICOLON 204..204 ""
+  TYPE_DECL 206..230
+    TYPE_KW 206..210 "type"
+    TYPE_SPEC 211..230
+      IDENT 211..214 "Ptr"
+      TYPE_PARAMS 214..221
+        L_BRACK 214..215 "["
+        TYPE_PARAM 215..219
+          IDENT 215..216 "P"
+          POINTER_TYPE 217..219
+            STAR 217..218 "*"
+            TYPE_NAME 218..219
+              IDENT 218..219 "C"
+        COMMA 219..220 ","
+        R_BRACK 220..221 "]"
+      STRUCT_TYPE 222..230
+        STRUCT_KW 222..228 "struct"
+        L_BRACE 228..229 "{"
+        R_BRACE 229..230 "}"
+  SEMICOLON 230..230 ""
+  TYPE_DECL 232..259
+    TYPE_KW 232..236 "type"
+    TYPE_SPEC 237..259
+      IDENT 237..240 "Opt"
+      TYPE_PARAMS 240..250
+        L_BRACK 240..241 "["
+        TYPE_PARAM 241..249
+          IDENT 241..242 "P"
+          POINTER_TYPE 243..249
+            STAR 243..244 "*"
+            SLICE_TYPE 244..249
+              L_BRACK 244..245 "["
+              R_BRACK 245..246 "]"
+              TYPE_NAME 246..249
+                IDENT 246..249 "int"
+        R_BRACK 249..250 "]"
+      STRUCT_TYPE 251..259
+        STRUCT_KW 251..257 "struct"
+        L_BRACE 257..258 "{"
+        R_BRACE 258..259 "}"
+  SEMICOLON 259..259 ""
+  TYPE_DECL 261..295
+    TYPE_KW 261..265 "type"
+    TYPE_SPEC 266..295
+      IDENT 266..268 "Fn"
+      TYPE_PARAMS 268..286
+        L_BRACK 268..269 "["
+        TYPE_PARAM 269..285
+          IDENT 269..270 "F"
+          FUNC_TYPE 271..285
+            FUNC_KW 271..275 "func"
+            PARAM_LIST 275..280
+              L_PAREN 275..276 "("
+              PARAM_DECL 276..279
+                TYPE_NAME 276..279
+                  IDENT 276..279 "int"
+              R_PAREN 279..280 ")"
+            RESULT 281..285
+              TYPE_NAME 281..285
+                IDENT 281..285 "bool"
+        R_BRACK 285..286 "]"
+      STRUCT_TYPE 287..295
+        STRUCT_KW 287..293 "struct"
+        L_BRACE 293..294 "{"
+        R_BRACE 294..295 "}"
+  SEMICOLON 295..295 ""
+  EOF 296..296 ""

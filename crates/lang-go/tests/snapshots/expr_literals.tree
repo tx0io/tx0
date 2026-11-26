@@ -1,0 +1,109 @@
+SOURCE_FILE 0..278
+  PACKAGE_CLAUSE 0..9
+    PACKAGE_KW 0..7 "package"
+    IDENT 8..9 "p"
+  SEMICOLON 9..9 ""
+  VAR_DECL 11..277
+    VAR_KW 11..14 "var"
+    VAR_SPEC 15..277
+      IDENT 15..23 "literals"
+      EQ 24..25 "="
+      EXPR_LIST 26..277
+        COMPOSITE_LIT 26..277
+          SLICE_TYPE 26..31
+            L_BRACK 26..27 "["
+            R_BRACK 27..28 "]"
+            TYPE_NAME 28..31
+              IDENT 28..31 "any"
+          LITERAL_VALUE 31..277
+            L_BRACE 31..32 "{"
+            LITERAL 34..36
+              INT 34..36 "42"
+            COMMA 36..37 ","
+            LITERAL 38..42
+              INT 38..42 "0755"
+            COMMA 42..43 ","
+            LITERAL 44..49
+              INT 44..49 "0o755"
+            COMMA 49..50 ","
+            LITERAL 51..57
+              INT 51..57 "0b1010"
+            COMMA 57..58 ","
+            LITERAL 59..63
+              INT 59..63 "0xFF"
+            COMMA 63..64 ","
+            LITERAL 65..74
+              INT 65..74 "1_000_000"
+            COMMA 74..75 ","
+            LITERAL 77..81
+              FLOAT 77..81 "3.14"
+            COMMA 81..82 ","
+            LITERAL 83..85
+              FLOAT 83..85 ".5"
+            COMMA 85..86 ","
+            LITERAL 87..89
+              FLOAT 87..89 "1."
+            COMMA 89..90 ","
+            LITERAL 91..94
+              FLOAT 91..94 "1e9"
+            COMMA 94..95 ","
+            LITERAL 96..104
+              FLOAT 96..104 "6.02e+23"
+            COMMA 104..105 ","
+            LITERAL 106..112
+              FLOAT 106..112 "0x1p-2"
+            COMMA 112..113 ","
+            LITERAL 114..121
+              FLOAT 114..121 "0x1.8p1"
+            COMMA 121..122 ","
+            LITERAL 124..126
+              IMAG 124..126 "2i"
+            COMMA 126..127 ","
+            LITERAL 128..132
+              IMAG 128..132 "1.5i"
+            COMMA 132..133 ","
+            LITERAL 134..140
+              IMAG 134..140 "0x1p4i"
+            COMMA 140..141 ","
+            LITERAL 143..146
+              RUNE 143..146 "'a'"
+            COMMA 146..147 ","
+            LITERAL 148..152
+              RUNE 148..152 "'\\n'"
+            COMMA 152..153 ","
+            LITERAL 154..158
+              RUNE 154..158 "'\\''"
+            COMMA 158..159 ","
+            LITERAL 160..166
+              RUNE 160..166 "'\\x41'"
+            COMMA 166..167 ","
+            LITERAL 168..172
+              RUNE 168..172 "'é'"
+            COMMA 172..173 ","
+            LITERAL 174..186
+              RUNE 174..186 "'\\U0001F600'"
+            COMMA 186..187 ","
+            LITERAL 188..194
+              RUNE 188..194 "'\\101'"
+            COMMA 194..195 ","
+            LITERAL 196..201
+              RUNE 196..201 "'本'"
+            COMMA 201..202 ","
+            LITERAL 204..206
+              STRING 204..206 "\"\""
+            COMMA 206..207 ","
+            LITERAL 208..224
+              STRING 208..224 "\"hello\\tworld\\n\""
+            COMMA 224..225 ","
+            LITERAL 226..238
+              STRING 226..238 "\"\\\"quoted\\\"\""
+            COMMA 238..239 ","
+            LITERAL 240..251
+              STRING 240..251 "\"日本語\""
+            COMMA 251..252 ","
+            LITERAL 254..274
+              STRING 254..274 "`raw\nstring with \\n`"
+            COMMA 274..275 ","
+            R_BRACE 276..277 "}"
+  SEMICOLON 277..277 ""
+  EOF 278..278 ""

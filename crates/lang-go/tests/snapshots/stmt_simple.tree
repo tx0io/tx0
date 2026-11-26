@@ -1,0 +1,228 @@
+SOURCE_FILE 0..215
+  PACKAGE_CLAUSE 0..9
+    PACKAGE_KW 0..7 "package"
+    IDENT 8..9 "p"
+  SEMICOLON 9..9 ""
+  FUNC_DECL 11..214
+    FUNC_KW 11..15 "func"
+    IDENT 16..17 "f"
+    PARAM_LIST 17..19
+      L_PAREN 17..18 "("
+      R_PAREN 18..19 ")"
+    BLOCK 20..214
+      L_BRACE 20..21 "{"
+      SHORT_VAR_DECL 23..29
+        EXPR_LIST 23..24
+          NAME 23..24
+            IDENT 23..24 "x"
+        COLON_EQ 25..27 ":="
+        EXPR_LIST 28..29
+          LITERAL 28..29
+            INT 28..29 "1"
+      SEMICOLON 29..29 ""
+      SHORT_VAR_DECL 31..42
+        EXPR_LIST 31..35
+          NAME 31..32
+            IDENT 31..32 "a"
+          COMMA 32..33 ","
+          NAME 34..35
+            IDENT 34..35 "b"
+        COLON_EQ 36..38 ":="
+        EXPR_LIST 39..42
+          CALL_EXPR 39..42
+            NAME 39..40
+              IDENT 39..40 "f"
+            ARG_LIST 40..42
+              L_PAREN 40..41 "("
+              R_PAREN 41..42 ")"
+      SEMICOLON 42..42 ""
+      ASSIGN_STMT 44..49
+        EXPR_LIST 44..45
+          NAME 44..45
+            IDENT 44..45 "x"
+        EQ 46..47 "="
+        EXPR_LIST 48..49
+          LITERAL 48..49
+            INT 48..49 "2"
+      SEMICOLON 49..49 ""
+      ASSIGN_STMT 51..62
+        EXPR_LIST 51..55
+          NAME 51..52
+            IDENT 51..52 "a"
+          COMMA 52..53 ","
+          NAME 54..55
+            IDENT 54..55 "b"
+        EQ 56..57 "="
+        EXPR_LIST 58..62
+          NAME 58..59
+            IDENT 58..59 "b"
+          COMMA 59..60 ","
+          NAME 61..62
+            IDENT 61..62 "a"
+      SEMICOLON 62..62 ""
+      ASSIGN_STMT 64..70
+        EXPR_LIST 64..65
+          NAME 64..65
+            IDENT 64..65 "x"
+        PLUS_EQ 66..68 "+="
+        EXPR_LIST 69..70
+          LITERAL 69..70
+            INT 69..70 "1"
+      SEMICOLON 70..70 ""
+      ASSIGN_STMT 72..78
+        EXPR_LIST 72..73
+          NAME 72..73
+            IDENT 72..73 "x"
+        MINUS_EQ 74..76 "-="
+        EXPR_LIST 77..78
+          LITERAL 77..78
+            INT 77..78 "1"
+      SEMICOLON 78..78 ""
+      ASSIGN_STMT 80..86
+        EXPR_LIST 80..81
+          NAME 80..81
+            IDENT 80..81 "x"
+        STAR_EQ 82..84 "*="
+        EXPR_LIST 85..86
+          LITERAL 85..86
+            INT 85..86 "2"
+      SEMICOLON 86..86 ""
+      ASSIGN_STMT 88..94
+        EXPR_LIST 88..89
+          NAME 88..89
+            IDENT 88..89 "x"
+        SLASH_EQ 90..92 "/="
+        EXPR_LIST 93..94
+          LITERAL 93..94
+            INT 93..94 "2"
+      SEMICOLON 94..94 ""
+      ASSIGN_STMT 96..102
+        EXPR_LIST 96..97
+          NAME 96..97
+            IDENT 96..97 "x"
+        PERCENT_EQ 98..100 "%="
+        EXPR_LIST 101..102
+          LITERAL 101..102
+            INT 101..102 "3"
+      SEMICOLON 102..102 ""
+      ASSIGN_STMT 104..110
+        EXPR_LIST 104..105
+          NAME 104..105
+            IDENT 104..105 "x"
+        AMP_EQ 106..108 "&="
+        EXPR_LIST 109..110
+          LITERAL 109..110
+            INT 109..110 "1"
+      SEMICOLON 110..110 ""
+      ASSIGN_STMT 112..118
+        EXPR_LIST 112..113
+          NAME 112..113
+            IDENT 112..113 "x"
+        PIPE_EQ 114..116 "|="
+        EXPR_LIST 117..118
+          LITERAL 117..118
+            INT 117..118 "2"
+      SEMICOLON 118..118 ""
+      ASSIGN_STMT 120..126
+        EXPR_LIST 120..121
+          NAME 120..121
+            IDENT 120..121 "x"
+        CARET_EQ 122..124 "^="
+        EXPR_LIST 125..126
+          LITERAL 125..126
+            INT 125..126 "3"
+      SEMICOLON 126..126 ""
+      ASSIGN_STMT 128..135
+        EXPR_LIST 128..129
+          NAME 128..129
+            IDENT 128..129 "x"
+        SHL_EQ 130..133 "<<="
+        EXPR_LIST 134..135
+          LITERAL 134..135
+            INT 134..135 "1"
+      SEMICOLON 135..135 ""
+      ASSIGN_STMT 137..144
+        EXPR_LIST 137..138
+          NAME 137..138
+            IDENT 137..138 "x"
+        SHR_EQ 139..142 ">>="
+        EXPR_LIST 143..144
+          LITERAL 143..144
+            INT 143..144 "1"
+      SEMICOLON 144..144 ""
+      ASSIGN_STMT 146..153
+        EXPR_LIST 146..147
+          NAME 146..147
+            IDENT 146..147 "x"
+        AMP_CARET_EQ 148..151 "&^="
+        EXPR_LIST 152..153
+          LITERAL 152..153
+            INT 152..153 "4"
+      SEMICOLON 153..153 ""
+      INC_DEC_STMT 155..158
+        NAME 155..156
+          IDENT 155..156 "x"
+        PLUS_PLUS 156..158 "++"
+      SEMICOLON 158..158 ""
+      INC_DEC_STMT 160..163
+        NAME 160..161
+          IDENT 160..161 "x"
+        MINUS_MINUS 161..163 "--"
+      SEMICOLON 163..163 ""
+      SEND_STMT 165..172
+        NAME 165..167
+          IDENT 165..167 "ch"
+        ARROW 168..170 "<-"
+        NAME 171..172
+          IDENT 171..172 "x"
+      SEMICOLON 172..172 ""
+      EXPR_STMT 174..178
+        CALL_EXPR 174..178
+          NAME 174..175
+            IDENT 174..175 "f"
+          ARG_LIST 175..178
+            L_PAREN 175..176 "("
+            NAME 176..177
+              IDENT 176..177 "x"
+            R_PAREN 177..178 ")"
+      SEMICOLON 178..178 ""
+      EXPR_STMT 180..184
+        UNARY_EXPR 180..184
+          ARROW 180..182 "<-"
+          NAME 182..184
+            IDENT 182..184 "ch"
+      SEMICOLON 184..184 ""
+      ASSIGN_STMT 186..204
+        EXPR_LIST 186..194
+          INDEX_EXPR 186..190
+            NAME 186..187
+              IDENT 186..187 "m"
+            L_BRACK 187..188 "["
+            NAME 188..189
+              IDENT 188..189 "k"
+            R_BRACK 189..190 "]"
+          COMMA 190..191 ","
+          NAME 192..194
+            IDENT 192..194 "ok"
+        EQ 195..196 "="
+        EXPR_LIST 197..204
+          NAME 197..198
+            IDENT 197..198 "v"
+          COMMA 198..199 ","
+          NAME 200..204
+            IDENT 200..204 "true"
+      SEMICOLON 204..204 ""
+      ASSIGN_STMT 206..212
+        EXPR_LIST 206..208
+          UNARY_EXPR 206..208
+            STAR 206..207 "*"
+            NAME 207..208
+              IDENT 207..208 "p"
+        EQ 209..210 "="
+        EXPR_LIST 211..212
+          LITERAL 211..212
+            INT 211..212 "3"
+      SEMICOLON 212..212 ""
+      R_BRACE 213..214 "}"
+  SEMICOLON 214..214 ""
+  EOF 215..215 ""

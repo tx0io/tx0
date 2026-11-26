@@ -1,0 +1,242 @@
+SOURCE_FILE 0..230
+  PACKAGE_CLAUSE 0..9
+    PACKAGE_KW 0..7 "package"
+    IDENT 8..9 "p"
+  SEMICOLON 9..9 ""
+  FUNC_DECL 11..229
+    FUNC_KW 11..15 "func"
+    IDENT 16..17 "f"
+    PARAM_LIST 17..19
+      L_PAREN 17..18 "("
+      R_PAREN 18..19 ")"
+    BLOCK 20..229
+      L_BRACE 20..21 "{"
+      ASSIGN_STMT 23..43
+        EXPR_LIST 23..24
+          NAME 23..24
+            IDENT 23..24 "_"
+        EQ 25..26 "="
+        EXPR_LIST 27..43
+          BINARY_EXPR 27..43
+            NAME 27..28
+              IDENT 27..28 "a"
+            PIPE_PIPE 29..31 "||"
+            BINARY_EXPR 32..43
+              NAME 32..33
+                IDENT 32..33 "b"
+              AMP_AMP 34..36 "&&"
+              BINARY_EXPR 37..43
+                NAME 37..38
+                  IDENT 37..38 "c"
+                EQ_EQ 39..41 "=="
+                NAME 42..43
+                  IDENT 42..43 "d"
+      SEMICOLON 43..43 ""
+      ASSIGN_STMT 45..64
+        EXPR_LIST 45..46
+          NAME 45..46
+            IDENT 45..46 "_"
+        EQ 47..48 "="
+        EXPR_LIST 49..64
+          BINARY_EXPR 49..64
+            BINARY_EXPR 49..56
+              NAME 49..50
+                IDENT 49..50 "a"
+              PLUS 51..52 "+"
+              BINARY_EXPR 53..56
+                NAME 53..54
+                  IDENT 53..54 "b"
+                STAR 54..55 "*"
+                NAME 55..56
+                  IDENT 55..56 "c"
+            MINUS 57..58 "-"
+            BINARY_EXPR 59..64
+              BINARY_EXPR 59..62
+                NAME 59..60
+                  IDENT 59..60 "d"
+                SLASH 60..61 "/"
+                NAME 61..62
+                  IDENT 61..62 "e"
+              PERCENT 62..63 "%"
+              NAME 63..64
+                IDENT 63..64 "f"
+      SEMICOLON 64..64 ""
+      ASSIGN_STMT 66..92
+        EXPR_LIST 66..67
+          NAME 66..67
+            IDENT 66..67 "_"
+        EQ 68..69 "="
+        EXPR_LIST 70..92
+          BINARY_EXPR 70..92
+            BINARY_EXPR 70..81
+              BINARY_EXPR 70..74
+                NAME 70..71
+                  IDENT 70..71 "a"
+                SHL 71..73 "<<"
+                LITERAL 73..74
+                  INT 73..74 "1"
+              PIPE 75..76 "|"
+              BINARY_EXPR 77..81
+                NAME 77..78
+                  IDENT 77..78 "b"
+                SHR 78..80 ">>"
+                LITERAL 80..81
+                  INT 80..81 "2"
+            CARET 82..83 "^"
+            BINARY_EXPR 84..92
+              BINARY_EXPR 84..88
+                NAME 84..85
+                  IDENT 84..85 "c"
+                AMP_CARET 85..87 "&^"
+                NAME 87..88
+                  IDENT 87..88 "d"
+              AMP 89..90 "&"
+              NAME 91..92
+                IDENT 91..92 "e"
+      SEMICOLON 92..92 ""
+      ASSIGN_STMT 94..142
+        EXPR_LIST 94..95
+          NAME 94..95
+            IDENT 94..95 "_"
+        EQ 96..97 "="
+        EXPR_LIST 98..142
+          BINARY_EXPR 98..142
+            BINARY_EXPR 98..113
+              BINARY_EXPR 98..103
+                NAME 98..99
+                  IDENT 98..99 "x"
+                LT 100..101 "<"
+                NAME 102..103
+                  IDENT 102..103 "y"
+              AMP_AMP 104..106 "&&"
+              BINARY_EXPR 107..113
+                NAME 107..108
+                  IDENT 107..108 "y"
+                LT_EQ 109..111 "<="
+                NAME 112..113
+                  IDENT 112..113 "z"
+            PIPE_PIPE 114..116 "||"
+            BINARY_EXPR 117..142
+              BINARY_EXPR 117..132
+                BINARY_EXPR 117..122
+                  NAME 117..118
+                    IDENT 117..118 "z"
+                  GT 119..120 ">"
+                  NAME 121..122
+                    IDENT 121..122 "w"
+                AMP_AMP 123..125 "&&"
+                BINARY_EXPR 126..132
+                  NAME 126..127
+                    IDENT 126..127 "w"
+                  GT_EQ 128..130 ">="
+                  NAME 131..132
+                    IDENT 131..132 "v"
+              AMP_AMP 133..135 "&&"
+              BINARY_EXPR 136..142
+                NAME 136..137
+                  IDENT 136..137 "v"
+                BANG_EQ 138..140 "!="
+                NAME 141..142
+                  IDENT 141..142 "u"
+      SEMICOLON 142..142 ""
+      ASSIGN_STMT 144..160
+        EXPR_LIST 144..145
+          NAME 144..145
+            IDENT 144..145 "_"
+        EQ 146..147 "="
+        EXPR_LIST 148..160
+          BINARY_EXPR 148..160
+            BINARY_EXPR 148..155
+              UNARY_EXPR 148..150
+                MINUS 148..149 "-"
+                NAME 149..150
+                  IDENT 149..150 "x"
+              PLUS 151..152 "+"
+              UNARY_EXPR 153..155
+                PLUS 153..154 "+"
+                NAME 154..155
+                  IDENT 154..155 "y"
+            MINUS 156..157 "-"
+            UNARY_EXPR 158..160
+              CARET 158..159 "^"
+              NAME 159..160
+                IDENT 159..160 "z"
+      SEMICOLON 160..160 ""
+      ASSIGN_STMT 162..181
+        EXPR_LIST 162..163
+          NAME 162..163
+            IDENT 162..163 "_"
+        EQ 164..165 "="
+        EXPR_LIST 166..181
+          BINARY_EXPR 166..181
+            UNARY_EXPR 166..169
+              BANG 166..167 "!"
+              NAME 167..169
+                IDENT 167..169 "ok"
+            AMP_AMP 170..172 "&&"
+            BINARY_EXPR 173..181
+              UNARY_EXPR 173..175
+                STAR 173..174 "*"
+                NAME 174..175
+                  IDENT 174..175 "p"
+              EQ_EQ 176..178 "=="
+              UNARY_EXPR 179..181
+                AMP 179..180 "&"
+                NAME 180..181
+                  IDENT 180..181 "v"
+      SEMICOLON 181..181 ""
+      ASSIGN_STMT 183..191
+        EXPR_LIST 183..184
+          NAME 183..184
+            IDENT 183..184 "_"
+        EQ 185..186 "="
+        EXPR_LIST 187..191
+          UNARY_EXPR 187..191
+            ARROW 187..189 "<-"
+            NAME 189..191
+              IDENT 189..191 "ch"
+      SEMICOLON 191..191 ""
+      ASSIGN_STMT 193..208
+        EXPR_LIST 193..194
+          NAME 193..194
+            IDENT 193..194 "_"
+        EQ 195..196 "="
+        EXPR_LIST 197..208
+          BINARY_EXPR 197..208
+            PAREN_EXPR 197..204
+              L_PAREN 197..198 "("
+              BINARY_EXPR 198..203
+                NAME 198..199
+                  IDENT 198..199 "a"
+                PLUS 200..201 "+"
+                NAME 202..203
+                  IDENT 202..203 "b"
+              R_PAREN 203..204 ")"
+            STAR 205..206 "*"
+            NAME 207..208
+              IDENT 207..208 "c"
+      SEMICOLON 208..208 ""
+      ASSIGN_STMT 210..227
+        EXPR_LIST 210..211
+          NAME 210..211
+            IDENT 210..211 "_"
+        EQ 212..213 "="
+        EXPR_LIST 214..227
+          BINARY_EXPR 214..227
+            BINARY_EXPR 214..223
+              BINARY_EXPR 214..219
+                LITERAL 214..215
+                  INT 214..215 "1"
+                PLUS 216..217 "+"
+                LITERAL 218..219
+                  INT 218..219 "2"
+              PLUS 220..221 "+"
+              LITERAL 222..223
+                INT 222..223 "3"
+            PLUS 224..225 "+"
+            LITERAL 226..227
+              INT 226..227 "4"
+      SEMICOLON 227..227 ""
+      R_BRACE 228..229 "}"
+  SEMICOLON 229..229 ""
+  EOF 230..230 ""

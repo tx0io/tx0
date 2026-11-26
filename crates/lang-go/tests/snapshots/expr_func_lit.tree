@@ -1,0 +1,181 @@
+SOURCE_FILE 0..259
+  PACKAGE_CLAUSE 0..9
+    PACKAGE_KW 0..7 "package"
+    IDENT 8..9 "p"
+  SEMICOLON 9..9 ""
+  VAR_DECL 11..93
+    VAR_KW 11..14 "var"
+    VAR_SPEC 15..93
+      IDENT 15..22 "handler"
+      EQ 23..24 "="
+      EXPR_LIST 25..93
+        FUNC_LIT 25..93
+          FUNC_KW 25..29 "func"
+          PARAM_LIST 29..69
+            L_PAREN 29..30 "("
+            PARAM_DECL 30..51
+              IDENT 30..31 "w"
+              TYPE_NAME 32..51
+                IDENT 32..36 "http"
+                DOT 36..37 "."
+                IDENT 37..51 "ResponseWriter"
+            COMMA 51..52 ","
+            PARAM_DECL 53..68
+              IDENT 53..54 "r"
+              POINTER_TYPE 55..68
+                STAR 55..56 "*"
+                TYPE_NAME 56..68
+                  IDENT 56..60 "http"
+                  DOT 60..61 "."
+                  IDENT 61..68 "Request"
+            R_PAREN 68..69 ")"
+          BLOCK 70..93
+            L_BRACE 70..71 "{"
+            EXPR_STMT 73..91
+              CALL_EXPR 73..91
+                SELECTOR_EXPR 73..86
+                  NAME 73..74
+                    IDENT 73..74 "w"
+                  DOT 74..75 "."
+                  IDENT 75..86 "WriteHeader"
+                ARG_LIST 86..91
+                  L_PAREN 86..87 "("
+                  LITERAL 87..90
+                    INT 87..90 "200"
+                  R_PAREN 90..91 ")"
+            SEMICOLON 91..91 ""
+            R_BRACE 92..93 "}"
+  SEMICOLON 93..93 ""
+  FUNC_DECL 95..258
+    FUNC_KW 95..99 "func"
+    IDENT 100..101 "f"
+    PARAM_LIST 101..103
+      L_PAREN 101..102 "("
+      R_PAREN 102..103 ")"
+    BLOCK 104..258
+      L_BRACE 104..105 "{"
+      DEFER_STMT 107..172
+        DEFER_KW 107..112 "defer"
+        CALL_EXPR 113..172
+          FUNC_LIT 113..170
+            FUNC_KW 113..117 "func"
+            PARAM_LIST 117..119
+              L_PAREN 117..118 "("
+              R_PAREN 118..119 ")"
+            BLOCK 120..170
+              L_BRACE 120..121 "{"
+              IF_STMT 124..167
+                IF_KW 124..126 "if"
+                SHORT_VAR_DECL 127..141
+                  EXPR_LIST 127..128
+                    NAME 127..128
+                      IDENT 127..128 "r"
+                  COLON_EQ 129..131 ":="
+                  EXPR_LIST 132..141
+                    CALL_EXPR 132..141
+                      NAME 132..139
+                        IDENT 132..139 "recover"
+                      ARG_LIST 139..141
+                        L_PAREN 139..140 "("
+                        R_PAREN 140..141 ")"
+                SEMICOLON 141..142 ";"
+                BINARY_EXPR 143..151
+                  NAME 143..144
+                    IDENT 143..144 "r"
+                  BANG_EQ 145..147 "!="
+                  NAME 148..151
+                    IDENT 148..151 "nil"
+                BLOCK 152..167
+                  L_BRACE 152..153 "{"
+                  EXPR_STMT 157..163
+                    CALL_EXPR 157..163
+                      NAME 157..160
+                        IDENT 157..160 "log"
+                      ARG_LIST 160..163
+                        L_PAREN 160..161 "("
+                        NAME 161..162
+                          IDENT 161..162 "r"
+                        R_PAREN 162..163 ")"
+                  SEMICOLON 163..163 ""
+                  R_BRACE 166..167 "}"
+              SEMICOLON 167..167 ""
+              R_BRACE 169..170 "}"
+          ARG_LIST 170..172
+            L_PAREN 170..171 "("
+            R_PAREN 171..172 ")"
+      SEMICOLON 172..172 ""
+      GO_STMT 174..203
+        GO_KW 174..176 "go"
+        CALL_EXPR 177..203
+          FUNC_LIT 177..200
+            FUNC_KW 177..181 "func"
+            PARAM_LIST 181..188
+              L_PAREN 181..182 "("
+              PARAM_DECL 182..187
+                IDENT 182..183 "n"
+                TYPE_NAME 184..187
+                  IDENT 184..187 "int"
+              R_PAREN 187..188 ")"
+            BLOCK 189..200
+              L_BRACE 189..190 "{"
+              EXPR_STMT 191..198
+                CALL_EXPR 191..198
+                  NAME 191..195
+                    IDENT 191..195 "work"
+                  ARG_LIST 195..198
+                    L_PAREN 195..196 "("
+                    NAME 196..197
+                      IDENT 196..197 "n"
+                    R_PAREN 197..198 ")"
+              R_BRACE 199..200 "}"
+          ARG_LIST 200..203
+            L_PAREN 200..201 "("
+            LITERAL 201..202
+              INT 201..202 "1"
+            R_PAREN 202..203 ")"
+      SEMICOLON 203..203 ""
+      SHORT_VAR_DECL 205..247
+        EXPR_LIST 205..208
+          NAME 205..208
+            IDENT 205..208 "add"
+        COLON_EQ 209..211 ":="
+        EXPR_LIST 212..247
+          FUNC_LIT 212..247
+            FUNC_KW 212..216 "func"
+            PARAM_LIST 216..226
+              L_PAREN 216..217 "("
+              PARAM_DECL 217..225
+                IDENT 217..218 "a"
+                COMMA 218..219 ","
+                IDENT 220..221 "b"
+                TYPE_NAME 222..225
+                  IDENT 222..225 "int"
+              R_PAREN 225..226 ")"
+            RESULT 227..230
+              TYPE_NAME 227..230
+                IDENT 227..230 "int"
+            BLOCK 231..247
+              L_BRACE 231..232 "{"
+              RETURN_STMT 233..245
+                RETURN_KW 233..239 "return"
+                EXPR_LIST 240..245
+                  BINARY_EXPR 240..245
+                    NAME 240..241
+                      IDENT 240..241 "a"
+                    PLUS 242..243 "+"
+                    NAME 244..245
+                      IDENT 244..245 "b"
+              R_BRACE 246..247 "}"
+      SEMICOLON 247..247 ""
+      ASSIGN_STMT 249..256
+        EXPR_LIST 249..250
+          NAME 249..250
+            IDENT 249..250 "_"
+        EQ 251..252 "="
+        EXPR_LIST 253..256
+          NAME 253..256
+            IDENT 253..256 "add"
+      SEMICOLON 256..256 ""
+      R_BRACE 257..258 "}"
+  SEMICOLON 258..258 ""
+  EOF 259..259 ""

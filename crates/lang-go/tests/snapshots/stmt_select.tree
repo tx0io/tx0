@@ -1,0 +1,103 @@
+SOURCE_FILE 0..159
+  PACKAGE_CLAUSE 0..9
+    PACKAGE_KW 0..7 "package"
+    IDENT 8..9 "p"
+  SEMICOLON 9..9 ""
+  FUNC_DECL 11..158
+    FUNC_KW 11..15 "func"
+    IDENT 16..17 "f"
+    PARAM_LIST 17..19
+      L_PAREN 17..18 "("
+      R_PAREN 18..19 ")"
+    BLOCK 20..158
+      L_BRACE 20..21 "{"
+      SELECT_STMT 23..145
+        SELECT_KW 23..29 "select"
+        L_BRACE 30..31 "{"
+        COMM_CLAUSE 33..57
+          CASE_KW 33..37 "case"
+          SHORT_VAR_DECL 38..47
+            EXPR_LIST 38..39
+              NAME 38..39
+                IDENT 38..39 "v"
+            COLON_EQ 40..42 ":="
+            EXPR_LIST 43..47
+              UNARY_EXPR 43..47
+                ARROW 43..45 "<-"
+                NAME 45..47
+                  IDENT 45..47 "in"
+          COLON 47..48 ":"
+          EXPR_STMT 51..57
+            CALL_EXPR 51..57
+              NAME 51..54
+                IDENT 51..54 "use"
+              ARG_LIST 54..57
+                L_PAREN 54..55 "("
+                NAME 55..56
+                  IDENT 55..56 "v"
+                R_PAREN 56..57 ")"
+          SEMICOLON 57..57 ""
+        COMM_CLAUSE 59..93
+          CASE_KW 59..63 "case"
+          SHORT_VAR_DECL 64..77
+            EXPR_LIST 64..69
+              NAME 64..65
+                IDENT 64..65 "v"
+              COMMA 65..66 ","
+              NAME 67..69
+                IDENT 67..69 "ok"
+            COLON_EQ 70..72 ":="
+            EXPR_LIST 73..77
+              UNARY_EXPR 73..77
+                ARROW 73..75 "<-"
+                NAME 75..77
+                  IDENT 75..77 "in"
+          COLON 77..78 ":"
+          ASSIGN_STMT 81..93
+            EXPR_LIST 81..85
+              NAME 81..82
+                IDENT 81..82 "_"
+              COMMA 82..83 ","
+              NAME 84..85
+                IDENT 84..85 "_"
+            EQ 86..87 "="
+            EXPR_LIST 88..93
+              NAME 88..89
+                IDENT 88..89 "v"
+              COMMA 89..90 ","
+              NAME 91..93
+                IDENT 91..93 "ok"
+          SEMICOLON 93..93 ""
+        COMM_CLAUSE 95..109
+          CASE_KW 95..99 "case"
+          SEND_STMT 100..108
+            NAME 100..103
+              IDENT 100..103 "out"
+            ARROW 104..106 "<-"
+            LITERAL 107..108
+              INT 107..108 "1"
+          COLON 108..109 ":"
+        COMM_CLAUSE 111..132
+          CASE_KW 111..115 "case"
+          EXPR_STMT 116..122
+            UNARY_EXPR 116..122
+              ARROW 116..118 "<-"
+              NAME 118..122
+                IDENT 118..122 "done"
+          COLON 122..123 ":"
+          RETURN_STMT 126..132
+            RETURN_KW 126..132 "return"
+          SEMICOLON 132..132 ""
+        COMM_CLAUSE 134..142
+          DEFAULT_KW 134..141 "default"
+          COLON 141..142 ":"
+        R_BRACE 144..145 "}"
+      SEMICOLON 145..145 ""
+      SELECT_STMT 147..156
+        SELECT_KW 147..153 "select"
+        L_BRACE 154..155 "{"
+        R_BRACE 155..156 "}"
+      SEMICOLON 156..156 ""
+      R_BRACE 157..158 "}"
+  SEMICOLON 158..158 ""
+  EOF 159..159 ""

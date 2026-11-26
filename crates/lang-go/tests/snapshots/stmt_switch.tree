@@ -1,0 +1,202 @@
+SOURCE_FILE 0..303
+  PACKAGE_CLAUSE 0..9
+    PACKAGE_KW 0..7 "package"
+    IDENT 8..9 "p"
+  SEMICOLON 9..9 ""
+  FUNC_DECL 11..302
+    FUNC_KW 11..15 "func"
+    IDENT 16..17 "f"
+    PARAM_LIST 17..19
+      L_PAREN 17..18 "("
+      R_PAREN 18..19 ")"
+    BLOCK 20..302
+      L_BRACE 20..21 "{"
+      SWITCH_STMT 23..74
+        SWITCH_KW 23..29 "switch"
+        L_BRACE 30..31 "{"
+        CASE_CLAUSE 33..61
+          CASE_KW 33..37 "case"
+          EXPR_LIST 38..52
+            BINARY_EXPR 38..43
+              NAME 38..39
+                IDENT 38..39 "x"
+              GT 40..41 ">"
+              LITERAL 42..43
+                INT 42..43 "0"
+            COMMA 43..44 ","
+            BINARY_EXPR 45..52
+              NAME 45..46
+                IDENT 45..46 "x"
+              LT 47..48 "<"
+              UNARY_EXPR 49..52
+                MINUS 49..50 "-"
+                LITERAL 50..52
+                  INT 50..52 "10"
+          COLON 52..53 ":"
+          EXPR_STMT 56..61
+            CALL_EXPR 56..61
+              NAME 56..59
+                IDENT 56..59 "pos"
+              ARG_LIST 59..61
+                L_PAREN 59..60 "("
+                R_PAREN 60..61 ")"
+          SEMICOLON 61..61 ""
+        CASE_CLAUSE 63..71
+          DEFAULT_KW 63..70 "default"
+          COLON 70..71 ":"
+        R_BRACE 73..74 "}"
+      SEMICOLON 74..74 ""
+      SWITCH_STMT 76..126
+        SWITCH_KW 76..82 "switch"
+        SHORT_VAR_DECL 83..91
+          EXPR_LIST 83..84
+            NAME 83..84
+              IDENT 83..84 "x"
+          COLON_EQ 85..87 ":="
+          EXPR_LIST 88..91
+            CALL_EXPR 88..91
+              NAME 88..89
+                IDENT 88..89 "g"
+              ARG_LIST 89..91
+                L_PAREN 89..90 "("
+                R_PAREN 90..91 ")"
+        SEMICOLON 91..92 ";"
+        NAME 93..94
+          IDENT 93..94 "x"
+        L_BRACE 95..96 "{"
+        CASE_CLAUSE 98..111
+          CASE_KW 98..102 "case"
+          EXPR_LIST 103..110
+            LITERAL 103..104
+              INT 103..104 "1"
+            COMMA 104..105 ","
+            LITERAL 106..107
+              INT 106..107 "2"
+            COMMA 107..108 ","
+            LITERAL 109..110
+              INT 109..110 "3"
+          COLON 110..111 ":"
+        CASE_CLAUSE 113..123
+          CASE_KW 113..117 "case"
+          EXPR_LIST 118..122
+            CALL_EXPR 118..122
+              NAME 118..119
+                IDENT 118..119 "f"
+              ARG_LIST 119..122
+                L_PAREN 119..120 "("
+                LITERAL 120..121
+                  INT 120..121 "4"
+                R_PAREN 121..122 ")"
+          COLON 122..123 ":"
+        R_BRACE 125..126 "}"
+      SEMICOLON 126..126 ""
+      TYPE_SWITCH_STMT 128..255
+        SWITCH_KW 128..134 "switch"
+        SHORT_VAR_DECL 135..148
+          EXPR_LIST 135..136
+            NAME 135..136
+              IDENT 135..136 "x"
+          COLON_EQ 137..139 ":="
+          EXPR_LIST 140..148
+            TYPE_ASSERT_EXPR 140..148
+              NAME 140..141
+                IDENT 140..141 "y"
+              DOT 141..142 "."
+              L_PAREN 142..143 "("
+              TYPE_KW 143..147 "type"
+              R_PAREN 147..148 ")"
+        L_BRACE 149..150 "{"
+        CASE_CLAUSE 152..177
+          CASE_KW 152..156 "case"
+          TYPE_LIST 157..167
+            TYPE_NAME 157..160
+              IDENT 157..160 "int"
+            COMMA 160..161 ","
+            TYPE_NAME 162..167
+              IDENT 162..167 "int64"
+          COLON 167..168 ":"
+          EXPR_STMT 171..177
+            CALL_EXPR 171..177
+              NAME 171..174
+                IDENT 171..174 "use"
+              ARG_LIST 174..177
+                L_PAREN 174..175 "("
+                NAME 175..176
+                  IDENT 175..176 "x"
+                R_PAREN 176..177 ")"
+          SEMICOLON 177..177 ""
+        CASE_CLAUSE 179..209
+          CASE_KW 179..183 "case"
+          TYPE_LIST 184..208
+            SLICE_TYPE 184..192
+              L_BRACK 184..185 "["
+              R_BRACK 185..186 "]"
+              TYPE_NAME 186..192
+                IDENT 186..192 "string"
+            COMMA 192..193 ","
+            MAP_TYPE 194..208
+              MAP_KW 194..197 "map"
+              L_BRACK 197..198 "["
+              TYPE_NAME 198..204
+                IDENT 198..204 "string"
+              R_BRACK 204..205 "]"
+              TYPE_NAME 205..208
+                IDENT 205..208 "int"
+          COLON 208..209 ":"
+        CASE_CLAUSE 211..220
+          CASE_KW 211..215 "case"
+          TYPE_LIST 216..219
+            TYPE_NAME 216..219
+              IDENT 216..219 "nil"
+          COLON 219..220 ":"
+        CASE_CLAUSE 222..242
+          CASE_KW 222..226 "case"
+          TYPE_LIST 227..241
+            FUNC_TYPE 227..241
+              FUNC_KW 227..231 "func"
+              PARAM_LIST 231..236
+                L_PAREN 231..232 "("
+                PARAM_DECL 232..235
+                  TYPE_NAME 232..235
+                    IDENT 232..235 "int"
+                R_PAREN 235..236 ")"
+              RESULT 237..241
+                TYPE_NAME 237..241
+                  IDENT 237..241 "bool"
+          COLON 241..242 ":"
+        CASE_CLAUSE 244..252
+          DEFAULT_KW 244..251 "default"
+          COLON 251..252 ":"
+        R_BRACE 254..255 "}"
+      SEMICOLON 255..255 ""
+      TYPE_SWITCH_STMT 257..285
+        SWITCH_KW 257..263 "switch"
+        EXPR_STMT 264..270
+          CALL_EXPR 264..270
+            NAME 264..268
+              IDENT 264..268 "init"
+            ARG_LIST 268..270
+              L_PAREN 268..269 "("
+              R_PAREN 269..270 ")"
+        SEMICOLON 270..271 ";"
+        EXPR_STMT 272..280
+          TYPE_ASSERT_EXPR 272..280
+            NAME 272..273
+              IDENT 272..273 "v"
+            DOT 273..274 "."
+            L_PAREN 274..275 "("
+            TYPE_KW 275..279 "type"
+            R_PAREN 279..280 ")"
+        L_BRACE 281..282 "{"
+        R_BRACE 284..285 "}"
+      SEMICOLON 285..285 ""
+      SWITCH_STMT 287..300
+        SWITCH_KW 287..293 "switch"
+        NAME 294..295
+          IDENT 294..295 "s"
+        L_BRACE 296..297 "{"
+        R_BRACE 299..300 "}"
+      SEMICOLON 300..300 ""
+      R_BRACE 301..302 "}"
+  SEMICOLON 302..302 ""
+  EOF 303..303 ""

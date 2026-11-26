@@ -1,0 +1,213 @@
+SOURCE_FILE 0..230
+  PACKAGE_CLAUSE 0..9
+    PACKAGE_KW 0..7 "package"
+    IDENT 8..9 "p"
+  SEMICOLON 9..9 ""
+  FUNC_DECL 11..229
+    FUNC_KW 11..15 "func"
+    IDENT 16..17 "f"
+    PARAM_LIST 17..19
+      L_PAREN 17..18 "("
+      R_PAREN 18..19 ")"
+    BLOCK 20..229
+      L_BRACE 20..21 "{"
+      ASSIGN_STMT 23..41
+        EXPR_LIST 23..24
+          NAME 23..24
+            IDENT 23..24 "_"
+        EQ 25..26 "="
+        EXPR_LIST 27..41
+          CALL_EXPR 27..41
+            SLICE_TYPE 27..33
+              L_BRACK 27..28 "["
+              R_BRACK 28..29 "]"
+              TYPE_NAME 29..33
+                IDENT 29..33 "byte"
+            ARG_LIST 33..41
+              L_PAREN 33..34 "("
+              LITERAL 34..40
+                STRING 34..40 "\"text\""
+              R_PAREN 40..41 ")"
+      SEMICOLON 41..41 ""
+      ASSIGN_STMT 43..63
+        EXPR_LIST 43..44
+          NAME 43..44
+            IDENT 43..44 "_"
+        EQ 45..46 "="
+        EXPR_LIST 47..63
+          CALL_EXPR 47..63
+            NAME 47..53
+              IDENT 47..53 "string"
+            ARG_LIST 53..63
+              L_PAREN 53..54 "("
+              CALL_EXPR 54..62
+                NAME 54..58
+                  IDENT 54..58 "rune"
+                ARG_LIST 58..62
+                  L_PAREN 58..59 "("
+                  LITERAL 59..61
+                    INT 59..61 "65"
+                  R_PAREN 61..62 ")"
+              R_PAREN 62..63 ")"
+      SEMICOLON 63..63 ""
+      ASSIGN_STMT 65..76
+        EXPR_LIST 65..66
+          NAME 65..66
+            IDENT 65..66 "_"
+        EQ 67..68 "="
+        EXPR_LIST 69..76
+          CALL_EXPR 69..76
+            PAREN_EXPR 69..73
+              L_PAREN 69..70 "("
+              UNARY_EXPR 70..72
+                STAR 70..71 "*"
+                NAME 71..72
+                  IDENT 71..72 "T"
+              R_PAREN 72..73 ")"
+            ARG_LIST 73..76
+              L_PAREN 73..74 "("
+              NAME 74..75
+                IDENT 74..75 "p"
+              R_PAREN 75..76 ")"
+      SEMICOLON 76..76 ""
+      ASSIGN_STMT 78..98
+        EXPR_LIST 78..79
+          NAME 78..79
+            IDENT 78..79 "_"
+        EQ 80..81 "="
+        EXPR_LIST 82..98
+          CALL_EXPR 82..98
+            PAREN_EXPR 82..94
+              L_PAREN 82..83 "("
+              CHAN_TYPE 83..93
+                ARROW 83..85 "<-"
+                CHAN_KW 85..89 "chan"
+                TYPE_NAME 90..93
+                  IDENT 90..93 "int"
+              R_PAREN 93..94 ")"
+            ARG_LIST 94..98
+              L_PAREN 94..95 "("
+              NAME 95..97
+                IDENT 95..97 "ch"
+              R_PAREN 97..98 ")"
+      SEMICOLON 98..98 ""
+      ASSIGN_STMT 100..118
+        EXPR_LIST 100..101
+          NAME 100..101
+            IDENT 100..101 "_"
+        EQ 102..103 "="
+        EXPR_LIST 104..118
+          UNARY_EXPR 104..118
+            ARROW 104..106 "<-"
+            CALL_EXPR 106..118
+              CHAN_TYPE 106..114
+                CHAN_KW 106..110 "chan"
+                TYPE_NAME 111..114
+                  IDENT 111..114 "int"
+              ARG_LIST 114..118
+                L_PAREN 114..115 "("
+                NAME 115..117
+                  IDENT 115..117 "ch"
+                R_PAREN 117..118 ")"
+      SEMICOLON 118..118 ""
+      ASSIGN_STMT 120..133
+        EXPR_LIST 120..121
+          NAME 120..121
+            IDENT 120..121 "_"
+        EQ 122..123 "="
+        EXPR_LIST 124..133
+          FUNC_TYPE 124..133
+            FUNC_KW 124..128 "func"
+            PARAM_LIST 128..130
+              L_PAREN 128..129 "("
+              R_PAREN 129..130 ")"
+            RESULT 130..133
+              L_PAREN 130..131 "("
+              PARAM_DECL 131..132
+                TYPE_NAME 131..132
+                  IDENT 131..132 "f"
+              R_PAREN 132..133 ")"
+      SEMICOLON 133..133 ""
+      ASSIGN_STMT 135..156
+        EXPR_LIST 135..136
+          NAME 135..136
+            IDENT 135..136 "_"
+        EQ 137..138 "="
+        EXPR_LIST 139..156
+          CALL_EXPR 139..156
+            MAP_TYPE 139..153
+              MAP_KW 139..142 "map"
+              L_BRACK 142..143 "["
+              TYPE_NAME 143..149
+                IDENT 143..149 "string"
+              R_BRACK 149..150 "]"
+              TYPE_NAME 150..153
+                IDENT 150..153 "int"
+            ARG_LIST 153..156
+              L_PAREN 153..154 "("
+              NAME 154..155
+                IDENT 154..155 "m"
+              R_PAREN 155..156 ")"
+      SEMICOLON 156..156 ""
+      ASSIGN_STMT 158..176
+        EXPR_LIST 158..159
+          NAME 158..159
+            IDENT 158..159 "_"
+        EQ 160..161 "="
+        EXPR_LIST 162..176
+          CALL_EXPR 162..176
+            INTERFACE_TYPE 162..173
+              INTERFACE_KW 162..171 "interface"
+              L_BRACE 171..172 "{"
+              R_BRACE 172..173 "}"
+            ARG_LIST 173..176
+              L_PAREN 173..174 "("
+              NAME 174..175
+                IDENT 174..175 "x"
+              R_PAREN 175..176 ")"
+      SEMICOLON 176..176 ""
+      ASSIGN_STMT 178..201
+        EXPR_LIST 178..179
+          NAME 178..179
+            IDENT 178..179 "_"
+        EQ 180..181 "="
+        EXPR_LIST 182..201
+          CALL_EXPR 182..201
+            NAME 182..186
+              IDENT 182..186 "make"
+            ARG_LIST 186..201
+              L_PAREN 186..187 "("
+              CHAN_TYPE 187..197
+                CHAN_KW 187..191 "chan"
+                ARROW 191..193 "<-"
+                TYPE_NAME 194..197
+                  IDENT 194..197 "int"
+              COMMA 197..198 ","
+              LITERAL 199..200
+                INT 199..200 "1"
+              R_PAREN 200..201 ")"
+      SEMICOLON 201..201 ""
+      ASSIGN_STMT 203..227
+        EXPR_LIST 203..204
+          NAME 203..204
+            IDENT 203..204 "_"
+        EQ 205..206 "="
+        EXPR_LIST 207..227
+          CALL_EXPR 207..227
+            NAME 207..210
+              IDENT 207..210 "new"
+            ARG_LIST 210..227
+              L_PAREN 210..211 "("
+              STRUCT_TYPE 211..226
+                STRUCT_KW 211..217 "struct"
+                L_BRACE 217..218 "{"
+                FIELD_DECL 219..224
+                  IDENT 219..220 "a"
+                  TYPE_NAME 221..224
+                    IDENT 221..224 "int"
+                R_BRACE 225..226 "}"
+              R_PAREN 226..227 ")"
+      SEMICOLON 227..227 ""
+      R_BRACE 228..229 "}"
+  SEMICOLON 229..229 ""
+  EOF 230..230 ""

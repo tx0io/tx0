@@ -1,0 +1,63 @@
+SOURCE_FILE 0..131
+  PACKAGE_CLAUSE 0..9
+    PACKAGE_KW 0..7 "package"
+    IDENT 8..9 "p"
+  SEMICOLON 9..9 ""
+  TYPE_DECL 11..31
+    TYPE_KW 11..15 "type"
+    TYPE_SPEC 16..31
+      IDENT 16..23 "Celsius"
+      TYPE_NAME 24..31
+        IDENT 24..31 "float64"
+  SEMICOLON 31..31 ""
+  TYPE_DECL 33..52
+    TYPE_KW 33..37 "type"
+    ALIAS_SPEC 38..52
+      IDENT 38..43 "Bytes"
+      EQ 44..45 "="
+      SLICE_TYPE 46..52
+        L_BRACK 46..47 "["
+        R_BRACK 47..48 "]"
+        TYPE_NAME 48..52
+          IDENT 48..52 "byte"
+  SEMICOLON 52..52 ""
+  TYPE_DECL 54..93
+    TYPE_KW 54..58 "type"
+    ALIAS_SPEC 59..93
+      IDENT 59..62 "Set"
+      TYPE_PARAMS 62..76
+        L_BRACK 62..63 "["
+        TYPE_PARAM 63..75
+          IDENT 63..64 "T"
+          TYPE_NAME 65..75
+            IDENT 65..75 "comparable"
+        R_BRACK 75..76 "]"
+      EQ 77..78 "="
+      MAP_TYPE 79..93
+        MAP_KW 79..82 "map"
+        L_BRACK 82..83 "["
+        TYPE_NAME 83..84
+          IDENT 83..84 "T"
+        R_BRACK 84..85 "]"
+        STRUCT_TYPE 85..93
+          STRUCT_KW 85..91 "struct"
+          L_BRACE 91..92 "{"
+          R_BRACE 92..93 "}"
+  SEMICOLON 93..93 ""
+  TYPE_DECL 95..130
+    TYPE_KW 95..99 "type"
+    L_PAREN 100..101 "("
+    TYPE_SPEC 103..113
+      IDENT 103..105 "ID"
+      TYPE_NAME 108..113
+        IDENT 108..113 "int64"
+    SEMICOLON 113..113 ""
+    ALIAS_SPEC 115..128
+      IDENT 115..119 "Name"
+      EQ 120..121 "="
+      TYPE_NAME 122..128
+        IDENT 122..128 "string"
+    SEMICOLON 128..128 ""
+    R_PAREN 129..130 ")"
+  SEMICOLON 130..130 ""
+  EOF 131..131 ""

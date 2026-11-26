@@ -1,0 +1,37 @@
+SOURCE_FILE 0..100
+  PACKAGE_CLAUSE 0..12
+    PACKAGE_KW 0..7 "package"
+    IDENT 8..12 "main"
+  SEMICOLON 12..12 ""
+  IMPORT_DECL 14..26
+    IMPORT_KW 14..20 "import"
+    IMPORT_SPEC 21..26
+      STRING 21..26 "\"fmt\""
+  SEMICOLON 26..26 ""
+  IMPORT_DECL 27..42
+    IMPORT_KW 27..33 "import"
+    IMPORT_SPEC 34..42
+      IDENT 34..35 "m"
+      STRING 36..42 "\"math\""
+  SEMICOLON 42..42 ""
+  IMPORT_DECL 44..99
+    IMPORT_KW 44..50 "import"
+    L_PAREN 51..52 "("
+    IMPORT_SPEC 54..58
+      STRING 54..58 "\"os\""
+    SEMICOLON 58..58 ""
+    IMPORT_SPEC 60..71
+      DOT 60..61 "."
+      STRING 62..71 "\"strings\""
+    SEMICOLON 71..71 ""
+    IMPORT_SPEC 73..82
+      IDENT 73..74 "_"
+      STRING 75..82 "\"embed\""
+    SEMICOLON 82..82 ""
+    IMPORT_SPEC 84..97
+      IDENT 84..87 "str"
+      STRING 88..97 "`strconv`"
+    SEMICOLON 97..97 ""
+    R_PAREN 98..99 ")"
+  SEMICOLON 99..99 ""
+  EOF 100..100 ""

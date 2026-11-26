@@ -1,0 +1,87 @@
+SOURCE_FILE 0..192
+  PACKAGE_CLAUSE 0..9
+    PACKAGE_KW 0..7 "package"
+    IDENT 8..9 "p"
+  SEMICOLON 9..9 ""
+  TYPE_DECL 11..115
+    TYPE_KW 11..15 "type"
+    TYPE_SPEC 16..115
+      IDENT 16..21 "Shape"
+      INTERFACE_TYPE 22..115
+        INTERFACE_KW 22..31 "interface"
+        L_BRACE 32..33 "{"
+        METHOD_ELEM 35..49
+          IDENT 35..39 "Area"
+          PARAM_LIST 39..41
+            L_PAREN 39..40 "("
+            R_PAREN 40..41 ")"
+          RESULT 42..49
+            TYPE_NAME 42..49
+              IDENT 42..49 "float64"
+        SEMICOLON 49..49 ""
+        METHOD_ELEM 51..87
+          IDENT 51..56 "Scale"
+          PARAM_LIST 56..72
+            L_PAREN 56..57 "("
+            PARAM_DECL 57..71
+              IDENT 57..63 "factor"
+              TYPE_NAME 64..71
+                IDENT 64..71 "float64"
+            R_PAREN 71..72 ")"
+          RESULT 73..87
+            L_PAREN 73..74 "("
+            PARAM_DECL 74..79
+              TYPE_NAME 74..79
+                IDENT 74..79 "Shape"
+            COMMA 79..80 ","
+            PARAM_DECL 81..86
+              TYPE_NAME 81..86
+                IDENT 81..86 "error"
+            R_PAREN 86..87 ")"
+        SEMICOLON 87..87 ""
+        TYPE_ELEM 89..101
+          TYPE_NAME 89..101
+            IDENT 89..92 "fmt"
+            DOT 92..93 "."
+            IDENT 93..101 "Stringer"
+        SEMICOLON 101..101 ""
+        TYPE_ELEM 103..113
+          TYPE_NAME 103..113
+            IDENT 103..113 "comparable"
+        SEMICOLON 113..113 ""
+        R_BRACE 114..115 "}"
+  SEMICOLON 115..115 ""
+  TYPE_DECL 117..167
+    TYPE_KW 117..121 "type"
+    TYPE_SPEC 122..167
+      IDENT 122..128 "Number"
+      INTERFACE_TYPE 129..167
+        INTERFACE_KW 129..138 "interface"
+        L_BRACE 139..140 "{"
+        TYPE_ELEM 142..165
+          UNION_TYPE 142..165
+            TILDE_TYPE 142..146
+              TILDE 142..143 "~"
+              TYPE_NAME 143..146
+                IDENT 143..146 "int"
+            PIPE 147..148 "|"
+            TILDE_TYPE 149..155
+              TILDE 149..150 "~"
+              TYPE_NAME 150..155
+                IDENT 150..155 "int64"
+            PIPE 156..157 "|"
+            TYPE_NAME 158..165
+              IDENT 158..165 "float64"
+        SEMICOLON 165..165 ""
+        R_BRACE 166..167 "}"
+  SEMICOLON 167..167 ""
+  TYPE_DECL 169..191
+    TYPE_KW 169..173 "type"
+    TYPE_SPEC 174..191
+      IDENT 174..179 "Empty"
+      INTERFACE_TYPE 180..191
+        INTERFACE_KW 180..189 "interface"
+        L_BRACE 189..190 "{"
+        R_BRACE 190..191 "}"
+  SEMICOLON 191..191 ""
+  EOF 192..192 ""
