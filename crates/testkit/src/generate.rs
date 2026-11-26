@@ -106,6 +106,7 @@ impl Gen {
     /// # Panics
     ///
     /// If `n` is zero.
+    #[track_caller]
     pub fn below(&mut self, n: u64) -> u64 {
         assert!(n > 0, "empty range");
         self.choice(n - 1)
@@ -116,6 +117,7 @@ impl Gen {
     /// # Panics
     ///
     /// If `len` is zero.
+    #[track_caller]
     pub fn index(&mut self, len: usize) -> usize {
         usize::try_from(self.below(len as u64)).expect("index fits")
     }
@@ -125,6 +127,7 @@ impl Gen {
     /// # Panics
     ///
     /// If `items` is empty.
+    #[track_caller]
     pub fn pick<'a, T>(&mut self, items: &'a [T]) -> &'a T {
         &items[self.index(items.len())]
     }
@@ -134,6 +137,7 @@ impl Gen {
     /// # Panics
     ///
     /// Unless `num <= den` and `den > 0`.
+    #[track_caller]
     pub fn ratio(&mut self, num: u64, den: u64) -> bool {
         assert!(num <= den && den > 0, "invalid ratio {num}/{den}");
         self.choice(den - 1) >= den - num
@@ -155,6 +159,7 @@ impl Gen {
     /// # Panics
     ///
     /// If `range` is empty.
+    #[track_caller]
     pub fn int_in<T: Int>(&mut self, range: RangeInclusive<T>) -> T {
         let (lo, hi) = (range.start().to_i128(), range.end().to_i128());
         assert!(lo <= hi, "empty range");
@@ -185,6 +190,7 @@ impl Gen {
     /// # Panics
     ///
     /// If `len` is empty.
+    #[track_caller]
     pub fn vec<T>(&mut self, len: RangeInclusive<usize>, mut item: impl FnMut(&mut Self) -> T) -> Vec<T> {
         let (min, max) = (*len.start(), *len.end());
         assert!(min <= max, "empty range");
@@ -231,6 +237,7 @@ impl Gen {
     /// # Panics
     ///
     /// If `alphabet` is empty and `len` allows a character.
+    #[track_caller]
     pub fn string_of(&mut self, len: RangeInclusive<usize>, alphabet: &str) -> String {
         let chars: Vec<char> = alphabet.chars().collect();
         self.vec(len, |g| *g.pick(&chars)).into_iter().collect()
