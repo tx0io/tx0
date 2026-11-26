@@ -11,6 +11,7 @@ fn rule(id: &str, tier: Tier, tags: &[&str]) -> RuleInfo {
         tags: tags.iter().map(|t| (*t).to_owned()).collect(),
         params: Vec::new(),
         summary: String::new(),
+        version: 1,
     }
 }
 

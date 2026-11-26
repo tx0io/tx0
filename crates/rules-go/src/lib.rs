@@ -1,0 +1,67 @@
+//! The Go language pack: parsing, symbols and rules for Go.
+//!
+//! The rules here look at syntax only. Each one is precise enough to be right without
+//! knowing types: when a case can only be decided with types, the rule stays silent.
+
+use tx0_go::kind::{FUNC_DECL, IDENT, RECEIVER, TYPE_NAME, TYPE_SPEC};
+use tx0_rule::{LanguagePack, Rule};
+use tx0_syntax::SyntaxNode;
+
+mod rules;
+mod syntax;
+
+pub use rules::all as rules;
+
+/// The Go pack with all its rules.
+#[must_use]
+pub fn pack() -> LanguagePack {
+    LanguagePack {
+        language: &tx0_go::GO,
+        extensions: &["go"],
+        parse: tx0_go::parse,
+        symbol,
+        comment_body,
+        rules: rules::all(),
+    }
+}
+
+/// The pack with only the given rules, for tests.
+#[must_use]
+pub fn pack_with(rules: Vec<Box<dyn Rule>>) -> LanguagePack {
+    LanguagePack { rules, ..pack() }
+}
+
+/// `Type.Method` for methods, `Function` for functions, the type name inside type
+/// declarations, and an empty path at the top level.
+fn symbol(node: SyntaxNode<'_>) -> String {
+    for ancestor in std::iter::once(node).chain(node.ancestors()) {
+        match ancestor.kind() {
+            k if k == FUNC_DECL => {
+                let name = ident(ancestor).unwrap_or_default();
+                return match ancestor.child(RECEIVER).and_then(receiver_type) {
+                    Some(receiver) => format!("{receiver}.{name}"),
+                    None => name,
+                };
+            }
+            k if k == TYPE_SPEC => return ident(ancestor).unwrap_or_default(),
+            _ => {}
+        }
+    }
+    String::new()
+}
+
+fn ident(node: SyntaxNode<'_>) -> Option<String> {
+    node.child_token(IDENT).map(|t| String::from_utf8_lossy(t.text()).into_owned())
+}
+
+/// The type name of a receiver such as `(s *Server)` or `(Server)`.
+fn receiver_type(receiver: SyntaxNode<'_>) -> Option<String> {
+    ident(receiver.descendants().find(|n| n.kind() == TYPE_NAME)?)
+}
+
+fn comment_body(comment: &str) -> &str {
+    comment
+        .strip_prefix("//")
+        .or_else(|| comment.strip_prefix("/*").map(|c| c.strip_suffix("*/").unwrap_or(c)))
+        .unwrap_or(comment)
+}

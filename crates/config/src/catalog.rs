@@ -79,6 +79,8 @@ pub struct RuleInfo {
     pub tags: Vec<String>,
     pub params: Vec<Param>,
     pub summary: String,
+    /// Raised whenever the rule's behaviour changes, so cached results are not reused.
+    pub version: u32,
 }
 
 /// A named selection of rules, such as all rules tagged for a compliance standard.

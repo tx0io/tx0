@@ -1,0 +1,301 @@
+//! What rules and language packs implement, and what they are given to work with.
+//!
+//! A [`LanguagePack`] knows how to parse files of one language and which rules it brings. A
+//! [`Rule`] looks at one file through a [`Context`] and reports what it finds. Everything
+//! that makes a finding trustworthy over time is done here rather than in each rule: the
+//! identity that survives edits, the order of findings, and the suppressions written in
+//! comments.
+
+use std::collections::BTreeMap;
+
+pub mod testing;
+
+use tx0_config::{Effective, Level, ParamValue, RuleInfo};
+use tx0_diagnostics::suppress::{self, Comment, Date, Problem};
+use tx0_diagnostics::{Applicability, Edit, Finding, Fix, Label, LineIndex, Severity, Span, identity};
+use tx0_syntax::{Language, SyntaxNode, SyntaxTree, TriviaClass};
+
+/// A check that looks at one file at a time.
+pub trait Rule: Send + Sync {
+    fn info(&self) -> &RuleInfo;
+
+    /// Reports findings through `cx`. A rule must depend only on what `cx` gives it, so
+    /// that its findings can be cached by the fingerprints of its inputs.
+    fn check(&self, cx: &mut Context<'_>);
+}
+
+/// Parsing and the rules of one language.
+pub struct LanguagePack {
+    pub language: &'static Language,
+    /// File name extensions, without the dot.
+    pub extensions: &'static [&'static str],
+    pub parse: fn(&[u8]) -> SyntaxTree,
+    /// The path of the symbol that encloses a node, such as `Server.ServeHTTP`. It is part of
+    /// a finding's identity, so it should not change when unrelated code changes.
+    pub symbol: fn(SyntaxNode<'_>) -> String,
+    /// The text of a comment without its markers.
+    pub comment_body: fn(&str) -> &str,
+    pub rules: Vec<Box<dyn Rule>>,
+}
+
+impl std::fmt::Debug for LanguagePack {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("LanguagePack")
+            .field("language", &self.language.name)
+            .field("rules", &self.rules.len())
+            .finish_non_exhaustive()
+    }
+}
+
+impl LanguagePack {
+    #[must_use]
+    pub fn handles(&self, path: &str) -> bool {
+        path.rsplit_once('.').is_some_and(|(_, ext)| self.extensions.contains(&ext))
+    }
+}
+
+/// What a rule sees while it checks one file.
+pub struct Context<'a> {
+    path: &'a str,
+    text: &'a str,
+    tree: &'a SyntaxTree,
+    pack: &'a LanguagePack,
+    rule: &'a RuleInfo,
+    severity: Severity,
+    params: &'a BTreeMap<String, ParamValue>,
+    findings: Vec<Finding>,
+    occurrences: BTreeMap<(String, String), u32>,
+}
+
+impl std::fmt::Debug for Context<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Context")
+            .field("path", &self.path)
+            .field("rule", &self.rule.id)
+            .finish_non_exhaustive()
+    }
+}
+
+impl<'a> Context<'a> {
+    #[must_use]
+    pub fn path(&self) -> &'a str {
+        self.path
+    }
+
+    #[must_use]
+    pub fn text(&self) -> &'a str {
+        self.text
+    }
+
+    #[must_use]
+    pub fn tree(&self) -> &'a SyntaxTree {
+        self.tree
+    }
+
+    /// The source text of a node.
+    #[must_use]
+    pub fn text_of(&self, node: SyntaxNode<'_>) -> &'a str {
+        let range = node.text_range();
+        self.text.get(range.start as usize..range.end as usize).unwrap_or("")
+    }
+
+    /// An integer parameter of the rule, as configured or by default.
+    ///
+    /// # Panics
+    ///
+    /// If the rule declares no integer parameter of that name, which is a bug in the rule.
+    #[must_use]
+    pub fn integer(&self, name: &str) -> i64 {
+        match self.params.get(name) {
+            Some(ParamValue::Integer(n)) => *n,
+            _ => panic!("rule {} has no integer parameter `{name}`", self.rule.id),
+        }
+    }
+
+    /// Starts a finding at a node. It is added when [`Report::emit`] is called.
+    pub fn report(&mut self, node: SyntaxNode<'_>, message: impl Into<String>) -> Report<'_, 'a> {
+        let range = node.text_range();
+        let symbol = (self.pack.symbol)(node);
+        self.report_span(Span::new(range.start, range.end), symbol, message)
+    }
+
+    /// Starts a finding at a span, with the enclosing symbol given by the caller.
+    pub fn report_span(&mut self, span: Span, symbol: String, message: impl Into<String>) -> Report<'_, 'a> {
+        Report {
+            cx: self,
+            span,
+            symbol,
+            message: message.into(),
+            labels: Vec::new(),
+            notes: Vec::new(),
+            fix: None,
+        }
+    }
+}
+
+/// A finding being built.
+#[must_use = "a report is added only by `emit`"]
+pub struct Report<'c, 'a> {
+    cx: &'c mut Context<'a>,
+    span: Span,
+    symbol: String,
+    message: String,
+    labels: Vec<Label>,
+    notes: Vec<String>,
+    fix: Option<Fix>,
+}
+
+impl std::fmt::Debug for Report<'_, '_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Report")
+            .field("span", &self.span)
+            .field("message", &self.message)
+            .finish_non_exhaustive()
+    }
+}
+
+impl Report<'_, '_> {
+    pub fn label(mut self, node: SyntaxNode<'_>, message: impl Into<String>) -> Self {
+        let range = node.text_range();
+        self.labels.push(Label { span: Span::new(range.start, range.end), message: message.into() });
+        self
+    }
+
+    pub fn note(mut self, note: impl Into<String>) -> Self {
+        self.notes.push(note.into());
+        self
+    }
+
+    pub fn fix(
+        mut self,
+        applicability: Applicability,
+        description: impl Into<String>,
+        edits: Vec<Edit>,
+    ) -> Self {
+        self.fix = Some(Fix { description: description.into(), applicability, edits });
+        self
+    }
+
+    pub fn emit(self) {
+        let cx = self.cx;
+        let snippet = cx.text.get(self.span.start as usize..self.span.end as usize).unwrap_or("").to_owned();
+        let key = (self.symbol.clone(), snippet.split_whitespace().collect::<Vec<_>>().join(" "));
+        let occurrence = cx.occurrences.entry(key).or_insert(0);
+        let id = identity(&cx.rule.id, &self.symbol, &snippet, *occurrence);
+        *occurrence += 1;
+        cx.findings.push(Finding {
+            rule: cx.rule.id.clone(),
+            severity: cx.severity,
+            path: cx.path.to_owned(),
+            span: self.span,
+            message: self.message,
+            labels: self.labels,
+            notes: self.notes,
+            fix: self.fix,
+            identity: id,
+        });
+    }
+}
+
+/// What checking one file produced.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct FileReport {
+    pub findings: Vec<Finding>,
+    pub suppressed: usize,
+    /// Problems with suppression comments, already in the form of findings.
+    pub problems: Vec<Finding>,
+    /// The file has syntax errors; findings may be incomplete.
+    pub syntax_errors: usize,
+}
+
+/// The rule id under which problems with suppression comments are reported.
+pub const SUPPRESSION_RULE: &str = "tx0/core:suppression";
+
+/// Parses a file, runs the given rules and applies the suppressions written in its
+/// comments. `today` decides which suppressions have expired.
+#[must_use]
+pub fn check_file(
+    pack: &LanguagePack,
+    rules: &[(&dyn Rule, &Effective)],
+    path: &str,
+    text: &str,
+    today: Date,
+) -> FileReport {
+    let tree = (pack.parse)(text.as_bytes());
+    let mut findings = Vec::new();
+    for (rule, effective) in rules {
+        let severity = match effective.level {
+            Level::Off => continue,
+            Level::Note => Severity::Note,
+            Level::Warning => Severity::Warning,
+            Level::Error => Severity::Error,
+        };
+        let mut cx = Context {
+            path,
+            text,
+            tree: &tree,
+            pack,
+            rule: rule.info(),
+            severity,
+            params: &effective.params,
+            findings: Vec::new(),
+            occurrences: BTreeMap::new(),
+        };
+        rule.check(&mut cx);
+        findings.append(&mut cx.findings);
+    }
+
+    let lines = LineIndex::new(text);
+    let token_count = u32::try_from(tree.tokens().len()).unwrap_or(u32::MAX);
+    let comments: Vec<Comment<'_>> = (0..token_count)
+        .flat_map(|i| tree.token(tx0_syntax::TokenId(i)).leading_trivia())
+        .filter(|piece| matches!(piece.class(), TriviaClass::Comment | TriviaClass::Directive))
+        .filter_map(|piece| {
+            let range = piece.text_range();
+            let raw = text.get(range.start as usize..range.end as usize)?;
+            Some(Comment { span: Span::new(range.start, range.end), text: (pack.comment_body)(raw) })
+        })
+        .collect();
+    let (directives, mut problems) = suppress::directives(&comments, text, &lines);
+    let outcome = suppress::apply(findings, &directives, text, &lines, today);
+    problems.extend(outcome.problems);
+    let mut report = FileReport {
+        findings: outcome.kept,
+        suppressed: outcome.suppressed.len(),
+        problems: problems.iter().map(|p| problem_finding(path, text, p)).collect(),
+        syntax_errors: tree.errors().len(),
+    };
+    tx0_diagnostics::sort_findings(&mut report.findings);
+    tx0_diagnostics::sort_findings(&mut report.problems);
+    report
+}
+
+fn problem_finding(path: &str, text: &str, problem: &Problem) -> Finding {
+    let (span, message) = match problem {
+        Problem::Malformed { span, message } => {
+            (*span, format!("this suppression cannot be read: {message}"))
+        }
+        Problem::MissingReason { span } => (*span, "this suppression gives no reason".to_owned()),
+        Problem::Expired { span, until } => (*span, format!("this suppression expired on {until}")),
+        Problem::Unused { span } => (*span, "this suppression matches no finding".to_owned()),
+    };
+    let snippet = text.get(span.start as usize..span.end as usize).unwrap_or("");
+    Finding {
+        rule: SUPPRESSION_RULE.to_owned(),
+        severity: Severity::Warning,
+        path: path.to_owned(),
+        span,
+        message,
+        labels: Vec::new(),
+        notes: Vec::new(),
+        fix: None,
+        identity: identity(SUPPRESSION_RULE, "", snippet, 0),
+    }
+}
+
+/// An edit that replaces the text of a node.
+#[must_use]
+pub fn replace(node: SyntaxNode<'_>, replacement: impl Into<String>) -> Edit {
+    let range = node.text_range();
+    Edit { span: Span::new(range.start, range.end), replacement: replacement.into() }
+}
