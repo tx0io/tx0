@@ -1,0 +1,31 @@
+title = "tx0"
+
+[[package]]
+name = "a b"
+version = 16
+checksum = "C:\\x\""
+
+[package.source]
+git = "https://example.org"
+
+[[package]]
+name = "c"
+
+[tool.lint]
+rules = ["one", "two"]
+
+[tool.lint.empty]
+
+[tool."z.y"]
+
+[tool.deep.deeper]
+when = 1979-05-27T07:32:00.5-07:00
+ratio = 100.0
+tiny = -1e-6
+big = 1.5e300
+mixed = [1, { a = 1.0, "" = nan }, [], [{}]]
+
+[tool.deep.deeper.x]
+y = "\u0001\t\u007F"
+
+[after]
