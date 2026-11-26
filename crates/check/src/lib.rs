@@ -7,9 +7,11 @@
 //! shared cache, on any other. Suppressions are applied after the cache, because whether
 //! they have expired depends on the date.
 
+use std::collections::HashMap;
 use std::fs;
 use std::io;
 use std::path::Path;
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
 
@@ -28,7 +30,13 @@ mod encode;
 pub struct Checker {
     packs: Vec<LanguagePack>,
     catalog: Catalog,
+    /// Analyses of this process, by cache key. A long-running server checks the same files
+    /// again and again; this spares it reading and decoding them from the store each time.
+    memory: Mutex<HashMap<Fingerprint, Analysis>>,
 }
+
+/// Analyses kept in memory before the memory starts over.
+const MEMORY_LIMIT: usize = 200_000;
 
 /// What to check and how.
 #[derive(Debug)]
@@ -76,7 +84,7 @@ impl Checker {
                 catalog.add_rule(rule.info().clone());
             }
         }
-        Self { packs, catalog }
+        Self { packs, catalog, memory: Mutex::new(HashMap::new()) }
     }
 
     #[must_use]
@@ -158,10 +166,19 @@ impl Checker {
             return Ok(None);
         }
         let key = cache_key(request, pack, entry, &rules);
+        if let Some(analysis) = self.memory.lock().expect("memory lock").get(&key).cloned() {
+            return Ok(Some(FileOutcome {
+                path: entry.path.clone(),
+                cached: true,
+                unreadable: false,
+                analysis: Some(analysis),
+            }));
+        }
         if let Some(analysis) = request.cache.and_then(|c| c.get(key).ok().flatten()).and_then(|bytes| {
             let json = String::from_utf8(bytes).ok()?;
             encode::decode(&json)
         }) {
+            self.remember(key, &analysis);
             return Ok(Some(FileOutcome {
                 path: entry.path.clone(),
                 cached: true,
@@ -184,6 +201,7 @@ impl Checker {
             }));
         };
         let analysis = analyze(pack, &rules, &entry.path, &text);
+        self.remember(key, &analysis);
         if let Some(cache) = request.cache {
             // A cache that cannot be written is not a reason to fail the check.
             let _ = cache.insert(key, encode::analysis(&analysis).as_bytes());
@@ -194,6 +212,18 @@ impl Checker {
             unreadable: false,
             analysis: Some(analysis),
         }))
+    }
+}
+
+impl Checker {
+    fn remember(&self, key: Fingerprint, analysis: &Analysis) {
+        let mut memory = self.memory.lock().expect("memory lock");
+        if memory.len() >= MEMORY_LIMIT {
+            // Every entry is keyed by all its inputs, and one that is dropped is read from the
+            // store again, so starting over is always correct.
+            memory.clear();
+        }
+        memory.insert(key, analysis.clone());
     }
 }
 

@@ -13,6 +13,8 @@ use std::path::{Path, PathBuf};
 use tx0_json::Value;
 use tx0_rpc::{Error as RpcError, LineReader, Message, codes, write_line_framed};
 
+use tx0_check::Checker;
+
 use crate::check::{check_tree, checker};
 use crate::{Context, Error};
 
@@ -31,12 +33,13 @@ pub fn serve(
 ) -> Result<(), Error> {
     let root = std::fs::canonicalize(root).map_err(|e| Error::Io(root.to_owned(), e))?;
     let io = |e| Error::Io(PathBuf::from("<mcp>"), e);
+    let checker = checker();
     let mut reader = LineReader::new(input);
     while let Some(line) = reader.read().map_err(io)? {
         let reply = match Message::parse(&line) {
             Err(error) => Some(Message::Response { id: None, result: Err(error) }),
             Ok(Message::Request { id, method, params }) => {
-                let result = handle(&root, context, &method, params.as_ref());
+                let result = handle(&root, &checker, context, &method, params.as_ref());
                 Some(Message::Response { id: Some(id), result })
             }
             // Notifications such as `notifications/initialized` need no answer.
@@ -57,7 +60,13 @@ fn text(s: &str) -> Value {
     Value::String(s.to_owned())
 }
 
-fn handle(root: &Path, context: &Context, method: &str, params: Option<&Value>) -> Result<Value, RpcError> {
+fn handle(
+    root: &Path,
+    checker: &Checker,
+    context: &Context,
+    method: &str,
+    params: Option<&Value>,
+) -> Result<Value, RpcError> {
     match method {
         "initialize" => {
             let asked = params.and_then(|p| p.get("protocolVersion")).and_then(Value::as_str);
@@ -84,7 +93,7 @@ fn handle(root: &Path, context: &Context, method: &str, params: Option<&Value>) 
             let name = params.get("name").and_then(Value::as_str).unwrap_or("");
             let arguments = params.get("arguments").cloned().unwrap_or(Value::Object(Vec::new()));
             let outcome = match name {
-                "check" => call_check(root, context, &arguments),
+                "check" => call_check(root, checker, context, &arguments),
                 "rules" => call_rules(root, &arguments),
                 "explain" => call_explain(root, &arguments),
                 _ => return Err(RpcError::new(codes::INVALID_PARAMS, format!("unknown tool `{name}`"))),
@@ -151,19 +160,24 @@ fn describe(error: &Error) -> String {
     error.to_string().trim_end().to_owned()
 }
 
-fn call_check(root: &Path, context: &Context, arguments: &Value) -> Result<String, String> {
-    let checked = check_tree(root, &checker(), context).map_err(|e| describe(&e))?;
+fn call_check(
+    root: &Path,
+    checker: &Checker,
+    context: &Context,
+    arguments: &Value,
+) -> Result<String, String> {
+    let result = check_tree(root, checker, context).map_err(|e| describe(&e))?;
     let scope = argument(arguments, "path").map(|p| p.trim_end_matches('/'));
     let within =
         |path: &str| scope.is_none_or(|s| s.is_empty() || path == s || path.starts_with(&format!("{s}/")));
-    let findings: Vec<_> = checked.all.iter().filter(|f| within(&f.path)).cloned().collect();
-    let mut body = tx0_diagnostics::json_lines(&findings, &checked.sources());
+    let findings: Vec<_> = result.all.iter().filter(|f| within(&f.path)).cloned().collect();
+    let mut body = tx0_diagnostics::json_lines(&findings, &result.sources());
     let _ = writeln!(
         body,
         "{} findings; {} files checked, {} from the cache",
         findings.len(),
-        checked.report.checked,
-        checked.report.cached
+        result.report.checked,
+        result.report.cached
     );
     Ok(body)
 }
