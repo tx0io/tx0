@@ -1,0 +1,184 @@
+//! File operations of the segment store.
+//!
+//! Every operation that changes a file or a directory entry goes through this module. In unit
+//! tests, a countdown can stop the store at any of these steps as if its process had been
+//! killed there: the step and every later one fail, and a stopped write leaves the first half
+//! of its bytes behind.
+
+use std::ffi::OsString;
+use std::fs::{self, File, OpenOptions};
+use std::io::{self, ErrorKind, Write};
+use std::path::{Path, PathBuf};
+
+/// Opens a file for appending. This changes nothing, so it is not a step.
+pub(crate) fn open_append(path: &Path) -> io::Result<File> {
+    OpenOptions::new().append(true).open(path)
+}
+
+pub(crate) fn write(file: &mut File, bytes: &[u8]) -> io::Result<()> {
+    if killed() {
+        let _ = file.write_all(&bytes[..bytes.len() / 2]);
+        return Err(kill_error());
+    }
+    file.write_all(bytes)
+}
+
+pub(crate) fn sync(file: &File) -> io::Result<()> {
+    if killed() {
+        return Err(kill_error());
+    }
+    file.sync_data()
+}
+
+pub(crate) fn set_len(file: &File, len: u64) -> io::Result<()> {
+    if killed() {
+        return Err(kill_error());
+    }
+    file.set_len(len)
+}
+
+/// Removes a file. A file that is already gone counts as removed.
+pub(crate) fn remove(path: &Path) -> io::Result<()> {
+    if killed() {
+        return Err(kill_error());
+    }
+    match fs::remove_file(path) {
+        Err(error) if error.kind() != ErrorKind::NotFound => Err(error),
+        _ => Ok(()),
+    }
+}
+
+/// Creates an empty file if none exists. Returns whether this call created it.
+pub(crate) fn claim(path: &Path) -> io::Result<bool> {
+    if killed() {
+        return Err(kill_error());
+    }
+    match OpenOptions::new().write(true).create_new(true).open(path) {
+        Ok(_) => Ok(true),
+        Err(error) if error.kind() == ErrorKind::AlreadyExists => Ok(false),
+        Err(error) => Err(error),
+    }
+}
+
+/// Creates `path` with `bytes`, replacing any file there, and makes both durable.
+pub(crate) fn create(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    let mut file = create_truncated(path)?;
+    write(&mut file, bytes)?;
+    sync(&file)?;
+    sync_parent(path)
+}
+
+/// Replaces `path` with `bytes` through a temporary file and a rename, so that readers see
+/// the old content or the new, never a mix. With `durable`, the content and the rename are
+/// on disk when this returns. A temporary file left behind by a failure is removed when the
+/// store is next opened for writing.
+pub(crate) fn replace(path: &Path, bytes: &[u8], durable: bool) -> io::Result<()> {
+    let temp = temp_path(path);
+    let mut file = create_truncated(&temp)?;
+    write(&mut file, bytes)?;
+    if durable {
+        sync(&file)?;
+    }
+    if killed() {
+        return Err(kill_error());
+    }
+    fs::rename(&temp, path)?;
+    if durable { sync_parent(path) } else { Ok(()) }
+}
+
+pub(crate) fn temp_path(path: &Path) -> PathBuf {
+    let mut name = OsString::from(path.as_os_str());
+    name.push(".tmp");
+    PathBuf::from(name)
+}
+
+fn create_truncated(path: &Path) -> io::Result<File> {
+    if killed() {
+        return Err(kill_error());
+    }
+    OpenOptions::new().write(true).create(true).truncate(true).open(path)
+}
+
+/// Makes a change to the entries of `path`'s directory durable. Only Unix offers this; other
+/// systems order such changes themselves or not at all.
+fn sync_parent(path: &Path) -> io::Result<()> {
+    if killed() {
+        return Err(kill_error());
+    }
+    #[cfg(unix)]
+    if let Some(parent) = path.parent() {
+        File::open(parent)?.sync_all()?;
+    }
+    Ok(())
+}
+
+/// Reads at `offset` without moving a cursor that other threads share.
+pub(crate) fn read_at(file: &File, buf: &mut [u8], offset: u64) -> io::Result<usize> {
+    #[cfg(unix)]
+    return std::os::unix::fs::FileExt::read_at(file, buf, offset);
+    // Windows moves the cursor as well, which is harmless: no handle used here relies on it.
+    #[cfg(windows)]
+    return std::os::windows::fs::FileExt::seek_read(file, buf, offset);
+}
+
+pub(crate) fn read_exact_at(file: &File, mut buf: &mut [u8], mut offset: u64) -> io::Result<()> {
+    while !buf.is_empty() {
+        match read_at(file, buf, offset) {
+            Ok(0) => return Err(ErrorKind::UnexpectedEof.into()),
+            Ok(n) => {
+                buf = &mut buf[n..];
+                offset += n as u64;
+            }
+            Err(error) if error.kind() == ErrorKind::Interrupted => {}
+            Err(error) => return Err(error),
+        }
+    }
+    Ok(())
+}
+
+fn kill_error() -> io::Error {
+    io::Error::other("the store was stopped by a simulated kill")
+}
+
+#[cfg(not(test))]
+const fn killed() -> bool {
+    false
+}
+
+#[cfg(test)]
+fn killed() -> bool {
+    kill::step()
+}
+
+#[cfg(test)]
+pub(crate) mod kill {
+    use std::cell::Cell;
+
+    thread_local! {
+        static LEFT: Cell<Option<u64>> = const { Cell::new(None) };
+        static TAKEN: Cell<u64> = const { Cell::new(0) };
+    }
+
+    /// Lets `steps` more steps succeed on this thread and fails all after them. `None` lifts
+    /// the limit. Either way the count of steps taken starts again from zero.
+    pub(crate) fn after(steps: Option<u64>) {
+        LEFT.set(steps);
+        TAKEN.set(0);
+    }
+
+    pub(crate) fn steps_taken() -> u64 {
+        TAKEN.get()
+    }
+
+    pub(super) fn step() -> bool {
+        TAKEN.set(TAKEN.get() + 1);
+        match LEFT.get() {
+            Some(0) => true,
+            Some(left) => {
+                LEFT.set(Some(left - 1));
+                false
+            }
+            None => false,
+        }
+    }
+}
