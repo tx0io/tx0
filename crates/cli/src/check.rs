@@ -14,6 +14,9 @@ use tx0_diagnostics::Finding;
 use tx0_json::Value;
 use tx0_store::{Config as StoreConfig, SegmentStore};
 
+use tx0_diagnostics::LineIndex;
+
+use crate::changes::Changes;
 use crate::{Context, Error, refreshed, timed};
 
 pub(crate) const CONFIG_FILE: &str = "tx0.toml";
@@ -69,11 +72,29 @@ pub(crate) fn check_tree(root: &Path, checker: &Checker, context: &Context) -> R
     Ok(Checked { report, all, texts })
 }
 
-pub(crate) fn run(root: &Path, format: &str, context: &Context, out: &mut dyn Write) -> Result<(), Error> {
+pub(crate) fn run(
+    root: &Path,
+    format: &str,
+    since: Option<&str>,
+    context: &Context,
+    out: &mut dyn Write,
+) -> Result<(), Error> {
     if !["human", "json", "sarif"].contains(&format) {
         return Err(Error::Usage(format!("unknown format `{format}`, expected human, json or sarif")));
     }
-    let checked = check_tree(root, &checker(), context)?;
+    let mut checked = check_tree(root, &checker(), context)?;
+    if let Some(revision) = since {
+        let changes =
+            Changes::since(root, revision).map_err(|e| Error::Usage(format!("--since {revision}: {e}")))?;
+        let line_of = |f: &Finding| {
+            let text = checked.texts.get(&f.path).map_or("", String::as_str);
+            LineIndex::new(text).position(text, f.span.start).line + 1
+        };
+        let kept: Vec<Finding> =
+            checked.all.iter().filter(|f| changes.contains(&f.path, line_of(f))).cloned().collect();
+        checked.all = kept;
+        checked.texts.retain(|path, _| checked.all.iter().any(|f| &f.path == path));
+    }
     let sources = checked.sources();
     let rendered = match format {
         "json" => tx0_diagnostics::json_lines(&checked.all, &sources),

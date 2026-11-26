@@ -9,6 +9,7 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
+mod changes;
 mod check;
 pub mod lsp;
 pub mod mcp;
@@ -22,8 +23,9 @@ pub const USAGE: &str = "\
 usage: tx0 <command> [options]
 
 commands:
-  check [PATH] [--format human|json|sarif]
-                         check the files of PATH and report what the rules find
+  check [PATH] [--format human|json|sarif] [--since REV]
+                         check the files of PATH and report what the rules find; with
+                         --since, only findings on lines changed since the git revision REV
   rules [PATH] [--path FILE]
                          list the rules, and whether each runs on FILE
   explain RULE FILE [PATH]
@@ -94,7 +96,8 @@ pub fn run(args: &[String], context: &Context, out: &mut dyn Write) -> Result<()
         ["check", rest @ ..] => {
             let mut rest = rest.to_vec();
             let format = take_text(&mut rest, "--format")?.unwrap_or("human");
-            check::run(&canonical(&one_path(&rest)?)?, format, &context, out)
+            let since = take_text(&mut rest, "--since")?;
+            check::run(&canonical(&one_path(&rest)?)?, format, since, &context, out)
         }
         ["rules", rest @ ..] => {
             let mut rest = rest.to_vec();

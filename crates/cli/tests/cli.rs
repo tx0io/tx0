@@ -252,3 +252,33 @@ fn lsp_reports_findings_for_unsaved_buffers() {
     );
     assert!(diagnostics(2).is_empty(), "the change removed the problem");
 }
+
+#[test]
+fn check_since_reports_only_new_code() {
+    let fx = Fixture::new();
+    let root = fx.path("a");
+    let git = |args: &[&str]| {
+        let status = std::process::Command::new("git").args(args).current_dir(&root).output();
+        assert!(status.is_ok_and(|o| o.status.success()), "git {args:?}");
+    };
+    if std::process::Command::new("git").arg("--version").output().is_err() {
+        return;
+    }
+    let old = "package main\n\nfunc main() {\n\tx := 1\n\tx = x\n\t_ = x\n}\n";
+    fx.write("a/src/main.go", old);
+    git(&["init", "-q"]);
+    git(&["-c", "user.name=t", "-c", "user.email=t@t", "add", "."]);
+    git(&["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "old"]);
+    fx.write("a/src/main.go", &old.replace("\t_ = x\n", "\t_ = x\n\ty := 2\n\ty = y\n"));
+    fx.write("a/src/new.go", "package main\n\nfunc g(a bool) bool { return a && a }\n");
+
+    assert!(matches!(fx.run(&["check", &fx.arg("a")]), Err(Error::Findings(3))));
+    let context =
+        Context { cache: fx.path("cache"), timings: false, today: Date { year: 2026, month: 6, day: 1 } };
+    let mut out = Vec::new();
+    let result = run(&["check".into(), fx.arg("a"), "--since".into(), "HEAD".into()], &context, &mut out);
+    assert!(matches!(result, Err(Error::Findings(2))), "{result:?}");
+    let out = String::from_utf8(out).unwrap();
+    assert!(out.contains("`y` is assigned to itself") && out.contains("src/new.go"), "{out}");
+    assert!(!out.contains("`x` is assigned to itself"), "{out}");
+}
