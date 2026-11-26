@@ -1,0 +1,32 @@
+# Every crate from outside this repository, including transitive ones, must be listed here
+# with the reason it is needed. `cargo xtask policy` fails on anything else.
+#
+# The rule: we write our own code, except for reference implementations of cryptographic
+# primitives, where our own code would add risk and nothing else.
+
+[blake3]
+reason = "Reference implementation of BLAKE3, used for every fingerprint."
+
+[arrayvec]
+reason = "Dependency of blake3."
+
+[constant_time_eq]
+reason = "Dependency of blake3."
+
+[cfg-if]
+reason = "Dependency of blake3."
+
+[cpufeatures]
+reason = "Dependency of blake3: runtime detection of SIMD support."
+
+[libc]
+reason = "Dependency of cpufeatures."
+
+[cc]
+reason = "Build dependency of blake3: compiles its assembly implementations."
+
+[find-msvc-tools]
+reason = "Build dependency of cc."
+
+[shlex]
+reason = "Build dependency of cc."

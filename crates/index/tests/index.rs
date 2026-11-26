@@ -1,0 +1,215 @@
+#![allow(clippy::cast_possible_truncation)]
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::Path;
+use std::thread;
+use std::time::Duration;
+
+use tx0_fingerprint::Fingerprint;
+use tx0_index::{CONTENT_DOMAIN, Changes, DecodeError, Index};
+use tx0_testkit::{Rng, TempDir, for_each_seed};
+
+struct Fixture {
+    _dir: TempDir,
+    root: std::path::PathBuf,
+    probe: std::path::PathBuf,
+}
+
+impl Fixture {
+    fn new() -> Self {
+        let dir = TempDir::new();
+        let root = dir.path().join("repo");
+        fs::create_dir(&root).unwrap();
+        let probe = dir.path().join("clock");
+        Self { _dir: dir, root, probe }
+    }
+
+    fn write(&self, path: &str, content: &[u8]) {
+        let full = self.root.join(path);
+        fs::create_dir_all(full.parent().unwrap()).unwrap();
+        fs::write(full, content).unwrap();
+    }
+
+    fn refresh(&self, index: &mut Index) -> Changes {
+        index.refresh(&self.root, &self.probe).unwrap()
+    }
+}
+
+fn names(list: &[&str]) -> Vec<String> {
+    list.iter().map(|s| (*s).to_owned()).collect()
+}
+
+/// Lets the file system clock move past the last write, so entries become trusted.
+fn settle() {
+    thread::sleep(Duration::from_millis(30));
+}
+
+#[test]
+fn detects_added_modified_removed() {
+    let fx = Fixture::new();
+    fx.write("a.txt", b"a");
+    fx.write("src/b.rs", b"b");
+    fx.write(".git/HEAD", b"ignored");
+    let mut index = Index::default();
+    let first = fx.refresh(&mut index);
+    assert_eq!(first.added, names(&["a.txt", "src/b.rs"]));
+
+    fx.write("src/b.rs", b"changed");
+    fx.write("c.txt", b"c");
+    fs::remove_file(fx.root.join("a.txt")).unwrap();
+    let second = fx.refresh(&mut index);
+    assert_eq!(second.added, names(&["c.txt"]));
+    assert_eq!(second.modified, names(&["src/b.rs"]));
+    assert_eq!(second.removed, names(&["a.txt"]));
+}
+
+#[test]
+fn unchanged_files_are_not_read() {
+    let fx = Fixture::new();
+    for i in 0..50 {
+        fx.write(&format!("f{i}"), b"content");
+    }
+    settle();
+    let mut index = Index::default();
+    fx.refresh(&mut index);
+    settle();
+    let again = fx.refresh(&mut index);
+    assert!(again.is_empty());
+    assert_eq!(again.unchanged, 50);
+    assert_eq!(again.read, 0);
+}
+
+#[test]
+fn same_size_rewrite_in_the_same_tick_is_detected() {
+    let fx = Fixture::new();
+    fx.write("f", b"aaaa");
+    let mut index = Index::default();
+    fx.refresh(&mut index);
+    fx.write("f", b"bbbb");
+    assert_eq!(fx.refresh(&mut index).modified, names(&["f"]));
+}
+
+#[test]
+fn rewrite_with_equal_content_is_not_a_change() {
+    let fx = Fixture::new();
+    fx.write("f", b"same");
+    let mut index = Index::default();
+    fx.refresh(&mut index);
+    settle();
+    fx.write("f", b"same");
+    let changes = fx.refresh(&mut index);
+    assert!(changes.is_empty());
+    assert_eq!(changes.read, 1);
+}
+
+#[test]
+fn order_is_bytewise_on_full_paths() {
+    let fx = Fixture::new();
+    fx.write("a/b", b"1");
+    fx.write("a.txt", b"2");
+    fx.write("a-b", b"3");
+    let mut index = Index::default();
+    let changes = fx.refresh(&mut index);
+    assert_eq!(changes.added, names(&["a-b", "a.txt", "a/b"]));
+}
+
+#[test]
+fn encoding_round_trips_and_rejects_damage() {
+    let fx = Fixture::new();
+    fx.write("x", b"1");
+    fx.write("y/z", b"2");
+    let mut index = Index::default();
+    fx.refresh(&mut index);
+    let bytes = index.encode();
+    assert_eq!(Index::decode(&bytes).unwrap(), index);
+
+    let mut damaged = bytes.clone();
+    damaged[20] ^= 1;
+    assert_eq!(Index::decode(&damaged), Err(DecodeError::Checksum));
+    assert_eq!(Index::decode(&bytes[..10]), Err(DecodeError::Truncated));
+    assert_eq!(Index::decode(&[0; 64]), Err(DecodeError::NotAnIndex));
+}
+
+#[test]
+fn decoding_random_bytes_never_panics() {
+    for_each_seed(2_000, |seed| {
+        let mut rng = Rng::new(seed);
+        let mut bytes = vec![0; rng.index(200)];
+        rng.fill(&mut bytes);
+        if rng.chance(1, 2) && bytes.len() >= 8 {
+            bytes[..4].copy_from_slice(b"TX0I");
+            bytes[4..8].copy_from_slice(&1u32.to_le_bytes());
+        }
+        let _ = Index::decode(&bytes);
+    });
+}
+
+/// Random file operations against a model of the tree, with refreshes, persistence and
+/// immediate same-size rewrites in between. Every refresh must report exactly the
+/// difference between the model before and after.
+#[test]
+fn matches_a_model_under_random_operations() {
+    const DIRS: [&str; 4] = ["", "d1/", "d1.x/", "d1/d2/"];
+    const FILES: [&str; 4] = ["f", "f.txt", "g", "F"];
+    for_each_seed(40, |seed| {
+        let mut rng = Rng::new(seed);
+        let fx = Fixture::new();
+        let mut model: BTreeMap<String, Vec<u8>> = BTreeMap::new();
+        let mut seen = model.clone();
+        let mut index = Index::default();
+        for _ in 0..25 {
+            for _ in 0..rng.below(5) {
+                let path = format!("{}{}", rng.pick(&DIRS), rng.pick(&FILES));
+                match rng.below(4) {
+                    0 if model.contains_key(&path) => {
+                        fs::remove_file(fx.root.join(&path)).unwrap();
+                        model.remove(&path);
+                    }
+                    1 if model.contains_key(&path) => {
+                        // Same size, new content, no time for the clock to move.
+                        let mut content = model[&path].clone();
+                        if let Some(byte) = content.first_mut() {
+                            *byte = byte.wrapping_add(1);
+                        }
+                        fx.write(&path, &content);
+                        model.insert(path, content);
+                    }
+                    _ => {
+                        let content = vec![b'a' + rng.below(3) as u8; rng.index(4)];
+                        fx.write(&path, &content);
+                        model.insert(path, content);
+                    }
+                }
+            }
+            if rng.chance(1, 4) {
+                index = Index::decode(&index.encode()).unwrap();
+            }
+            let changes = fx.refresh(&mut index);
+            let added: Vec<String> = model.keys().filter(|p| !seen.contains_key(*p)).cloned().collect();
+            let removed: Vec<String> = seen.keys().filter(|p| !model.contains_key(*p)).cloned().collect();
+            let modified: Vec<String> = model
+                .iter()
+                .filter(|(p, c)| seen.get(*p).is_some_and(|old| old != *c))
+                .map(|(p, _)| p.clone())
+                .collect();
+            assert_eq!(changes.added, added);
+            assert_eq!(changes.removed, removed);
+            assert_eq!(changes.modified, modified);
+            for (path, content) in &model {
+                assert_eq!(index.get(path).unwrap().content, Fingerprint::of_bytes(CONTENT_DOMAIN, content));
+            }
+            assert_eq!(index.entries().len(), model.len());
+            seen = model.clone();
+        }
+    });
+}
+
+#[test]
+fn probe_outside_root_is_not_indexed() {
+    let fx = Fixture::new();
+    let mut index = Index::default();
+    fx.refresh(&mut index);
+    assert!(index.entries().is_empty());
+    assert!(Path::new(&fx.probe).exists());
+}

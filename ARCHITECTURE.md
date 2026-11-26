@@ -1,0 +1,93 @@
+# Architecture
+
+This document explains how tx0 is put together and why. It describes the intended design as
+a whole; the crates that exist today implement its foundation.
+
+## The pipeline
+
+Analysis is a chain of pure functions. Each stage depends only on its inputs, so each result
+can be cached under a fingerprint of those inputs and shared between processes, worktrees
+and machines.
+
+```
+file bytes
+  -> tokens and lossless syntax tree       per file
+  -> names, scopes, imports                per file
+  -> interface                             what other files can see
+  -> resolved names and types              per file, reads the interfaces of its imports
+  -> control flow and SSA                  per function
+  -> summary                               per function, reads the summaries of its callees
+  -> findings and fixes                    per file and rule
+```
+
+Every arrow is a query in an incremental engine. A query records what it reads. After a
+change, a stored result is reused if nothing it read has changed; if it has to run again and
+produces an equal value, nothing that depends on it runs (early cutoff). Most edits change a
+function body and nothing visible to other functions, so propagation stops at the first step.
+
+## Fingerprints
+
+A fingerprint is a BLAKE3 hash computed in a named domain. Values are hashed through a fixed
+encoding: little-endian integers, length-prefixed sequences, tagged variants, and no
+collections with unstable order. Different kinds of fingerprints let each stage ignore what
+does not concern it:
+
+| Fingerprint | Covers | Lets us skip |
+|---|---|---|
+| content | the bytes of a file | reading files whose metadata is unchanged |
+| syntax | the tree without whitespace and comments | analysis after reformatting |
+| interface | exported names, signatures and types | dependents after an edit inside a body |
+| summary | what callers can observe of a function | callers after an internal change |
+| rule | the code and parameters of one rule | other rules when one rule changes |
+| finding | rule, enclosing symbol and normalized snippet | nothing: it keeps a finding's identity when code moves |
+
+Directories are fingerprinted as a Merkle tree, so two trees are compared by descending only
+into subtrees that differ.
+
+## Not reading unchanged files
+
+The file index keeps size, modification and change times, inode and content fingerprint for
+every file. A refresh reads only files whose metadata changed. A file written in the same
+clock tick as the scan that recorded it is never trusted, because it can change again without
+its metadata changing; the scan clock is taken from the file system itself, so it has the
+right granularity.
+
+## Caches
+
+Results live in tiers: memory in a long-running daemon, a local store shared by all
+repositories and worktrees of a user, a team store filled by CI, and a public store of
+summaries of open-source package versions. Objects are immutable and addressed by
+fingerprint, so readers and writers need no coordination. Only CI writes to the team store,
+and it signs what it writes. Artifacts are encrypted on the client before they leave a
+machine.
+
+## Reproducibility
+
+- No unordered iteration reaches any output.
+- Parallel work is merged in a fixed order.
+- Every limit is counted in analysis steps, never in time, so results do not depend on load.
+- Nothing outside the declared inputs is read: no clock, locale, environment or network.
+
+The test suite checks the central property directly: random sequences of changes are applied
+and, after each one, the incremental result is compared with a computation from scratch.
+
+## Packages
+
+Languages, rules, library models and presets are packages with a manifest, a version and a
+fingerprint. Rules from outside this repository are declarative or run as WebAssembly in a
+sandbox that has no access to files, network or clocks and is limited by counted steps. A
+rule declares what it reads; the engine enforces it, which is what keeps caching correct for
+code we did not write.
+
+## Precision
+
+A rule enters the default set only when the lower bound of the 95 % confidence interval of
+its precision, measured on held-out code, is at least 0.95. Rules are also tested with
+transformations that must not change their findings: renaming, reformatting, reordering,
+extracting and inlining functions.
+
+## Dependencies
+
+Code from outside the repository is limited to reference implementations of cryptographic
+primitives. Everything else, including parsers and the test harness, is written here.
+`cargo xtask policy` enforces the list in [dependencies.toml](dependencies.toml).
