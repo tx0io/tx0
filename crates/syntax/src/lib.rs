@@ -31,7 +31,7 @@ mod validate;
 pub use cursor::{Children, Element, Elements, Preorder, SyntaxNode, SyntaxToken, TriviaPiece, WalkEvent};
 pub use fingerprint::{SYNTAX_DOMAIN, SyntaxFingerprint};
 pub use kind::{Language, SyntaxKind};
-pub use lexed::Lexed;
+pub use lexed::{Lexed, MAX_TEXT_LEN};
 pub use parser::{CompletedMarker, Marker, Parser};
 pub use token_set::TokenSet;
 pub use tree::{Node, NodeId, SyntaxError, SyntaxTree, TextRange, Token, TokenId, Trivia, TriviaClass};

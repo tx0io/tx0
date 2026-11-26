@@ -16,11 +16,15 @@ use crate::{Language, Lexed, SyntaxError, SyntaxKind, TextRange, Token, TokenSet
 /// Marks a `Start` event whose node was abandoned or dissolved.
 pub(crate) const TOMBSTONE: SyntaxKind = SyntaxKind::new(u16::MAX);
 
-/// How many times the parser may look at tokens without consuming one. A grammar loop
-/// that forgets to advance exhausts this quickly, while honest lookahead, even unwinding
-/// from the deepest nesting at the end of a file, stays far below it.
+/// How many times the parser may look at tokens without consuming one, checked in debug
+/// builds. A grammar loop that forgets to advance exhausts this quickly, while honest
+/// lookahead, even unwinding from the deepest nesting at the end of a file, stays far
+/// below it.
+#[cfg(debug_assertions)]
 const FUEL: u32 = 1 << 20;
 
+/// Tokens are not recorded one by one: each event records the index of the next token,
+/// which tells the builder where a node starts and ends.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Event {
     /// Opens a node. `forward_parent` is the distance to the `Start` of a node created
@@ -28,9 +32,11 @@ pub(crate) enum Event {
     Start {
         kind: SyntaxKind,
         forward_parent: u32,
+        token: u32,
     },
-    Finish,
-    Token,
+    Finish {
+        token: u32,
+    },
     /// A removed `Finish`, or a `Start` that was already processed.
     Nothing,
 }
@@ -47,6 +53,7 @@ pub struct Parser<'t> {
     pub(crate) errors: Vec<SyntaxError>,
     depth: u32,
     steps: Cell<u64>,
+    #[cfg(debug_assertions)]
     fuel: Cell<u32>,
 }
 
@@ -59,22 +66,39 @@ impl<'t> Parser<'t> {
             tokens,
             trivia: lexed.trivia_pieces(),
             pos: 0,
-            events: Vec::with_capacity(tokens.len() * 2),
+            // Grammars create about one node per token, and each takes two events.
+            events: Vec::with_capacity(tokens.len() * 2 + 2),
             errors: Vec::new(),
             depth: 0,
             steps: Cell::new(0),
+            #[cfg(debug_assertions)]
             fuel: Cell::new(FUEL),
         }
     }
 
     /// Kind of the token `n` places ahead; EOF past the end.
+    ///
+    /// # Panics
+    ///
+    /// In debug builds, when the grammar looks ahead many times without consuming a
+    /// token, which means it is stuck in a loop.
     #[must_use]
     pub fn nth(&self, n: usize) -> SyntaxKind {
         self.steps.set(self.steps.get() + 1);
-        let fuel = self.fuel.get();
-        debug_assert!(fuel > 0, "the parser is not making progress");
-        self.fuel.set(fuel.saturating_sub(1));
+        #[cfg(debug_assertions)]
+        {
+            let fuel = self.fuel.get();
+            assert!(fuel > 0, "the parser is not making progress");
+            self.fuel.set(fuel - 1);
+        }
         self.tokens.get(self.pos + n).map_or(SyntaxKind::EOF, |token| token.kind)
+    }
+
+    /// Kind of the token consumed `n` tokens ago, so that `prev(1)` is the last one; EOF
+    /// before the start.
+    #[must_use]
+    pub fn prev(&self, n: usize) -> SyntaxKind {
+        self.pos.checked_sub(n).map_or(SyntaxKind::EOF, |at| self.tokens[at].kind)
     }
 
     #[must_use]
@@ -111,6 +135,27 @@ impl<'t> Parser<'t> {
         }
     }
 
+    /// Whether the current token is the first on its line, after any spaces and tabs. The
+    /// look back is bounded, so that the cost per call is constant; a token behind a longer
+    /// run of blanks counts as not first.
+    #[must_use]
+    pub fn at_first_on_line(&self) -> bool {
+        const LIMIT: usize = 256;
+        let Some(token) = self.tokens.get(self.pos) else { return false };
+        let before = &self.text[..token.start as usize];
+        for (back, &byte) in before.iter().rev().take(LIMIT).enumerate() {
+            match byte {
+                b' ' | b'\t' => {}
+                b'\n' => return true,
+                _ => return false,
+            }
+            if back + 1 == before.len() {
+                return true;
+            }
+        }
+        before.is_empty()
+    }
+
     /// The text of the current token.
     #[must_use]
     pub fn current_text(&self) -> &'t [u8] {
@@ -121,9 +166,14 @@ impl<'t> Parser<'t> {
     pub fn bump(&mut self) {
         if self.pos + 1 < self.tokens.len() {
             self.pos += 1;
+            #[cfg(debug_assertions)]
             self.fuel.set(FUEL);
-            self.events.push(Event::Token);
         }
+    }
+
+    /// Consumes EOF, which only the builder does, as the last token of the root.
+    pub(crate) fn bump_eof(&mut self) {
+        self.pos = self.tokens.len();
     }
 
     /// Consumes the current token if it has the given kind.
@@ -144,10 +194,13 @@ impl<'t> Parser<'t> {
         found
     }
 
-    /// Reports an error at the current token.
+    /// Reports an error at the current token, unless one was reported there already: the
+    /// first error at a place is the useful one.
     pub fn error(&mut self, message: impl Into<String>) {
         let range = self.current_range();
-        self.errors.push(SyntaxError { range, message: message.into() });
+        if self.errors.last().is_none_or(|last| last.range.start != range.start) {
+            self.errors.push(SyntaxError { range, message: message.into() });
+        }
     }
 
     /// Reports an error and wraps the current token in an ERROR node, unless it is in
@@ -196,8 +249,14 @@ impl<'t> Parser<'t> {
     /// Opens a node at the current position.
     pub fn start(&mut self) -> Marker {
         let pos = index_u32(self.events.len());
-        self.events.push(Event::Start { kind: TOMBSTONE, forward_parent: 0 });
+        self.events.push(Event::Start { kind: TOMBSTONE, forward_parent: 0, token: self.token_index() });
         Marker { pos }
+    }
+
+    #[allow(clippy::cast_possible_truncation)]
+    fn token_index(&self) -> u32 {
+        // Lexed checked that the text, and with it the token count, fits in 32 bits.
+        self.pos as u32
     }
 }
 
@@ -215,7 +274,7 @@ impl Marker {
         };
         *slot = kind;
         let finish = index_u32(p.events.len());
-        p.events.push(Event::Finish);
+        p.events.push(Event::Finish { token: p.token_index() });
         CompletedMarker { start: self.pos, finish, kind }
     }
 

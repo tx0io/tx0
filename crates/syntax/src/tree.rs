@@ -328,7 +328,7 @@ pub(crate) fn text_len(text: &[u8]) -> u32 {
 ///
 /// # Panics
 ///
-/// If it does not fit. Trees use 32-bit indices throughout, which limits a file to 4 GiB.
+/// If it does not fit, which the limit on the text length prevents.
 pub(crate) fn index_u32(index: usize) -> u32 {
     u32::try_from(index).expect("syntax trees are limited to 32-bit offsets and indices")
 }

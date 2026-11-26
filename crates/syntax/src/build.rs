@@ -42,14 +42,14 @@ impl SyntaxTree {
             }
             rest.complete(&mut p, SyntaxKind::ERROR);
         }
-        p.events.push(Event::Token);
+        p.bump_eof();
         file.complete(&mut p, root);
         let steps = p.steps();
         let (events, parse_errors) = (mem::take(&mut p.events), mem::take(&mut p.errors));
         let Lexed { tokens, trivia, mut errors, .. } = lexed;
         errors.extend(parse_errors);
         errors.sort_by_key(|error| error.range);
-        let (nodes, parents) = build_nodes(events, tokens.len());
+        let (nodes, parents) = build_nodes(events, index_u32(tokens.len()));
         let tree = Self { language, text: text.into(), tokens, trivia, nodes, parents, errors };
         (tree, steps)
     }
@@ -58,24 +58,34 @@ impl SyntaxTree {
 /// Builds the preorder node array and the parent array from events.
 ///
 /// A `Start` with a forward parent is processed together with the chain of nodes that
-/// were later wrapped around it: they open outermost first, and their own `Start` events
-/// are cleared so they are not opened again. Tombstones open nothing. Should the grammar
-/// leave the events unbalanced, the build still succeeds: stray `Finish` events are
-/// ignored and open nodes are closed at the end.
-fn build_nodes(mut events: Vec<Event>, token_count: usize) -> (Vec<Node>, Vec<u32>) {
-    let mut nodes: Vec<Node> = Vec::with_capacity(events.len() / 3);
-    let mut parents = Vec::with_capacity(nodes.capacity());
-    let mut open: Vec<u32> = Vec::new();
+/// were later wrapped around it: they open outermost first, all at the token where the
+/// innermost one starts, and their own `Start` events are cleared so they are not opened
+/// again. Tombstones open nothing. Should the grammar leave the events unbalanced, the
+/// build still succeeds: stray `Finish` events are ignored and open nodes are closed at
+/// the end.
+fn build_nodes(mut events: Vec<Event>, token_count: u32) -> (Vec<Node>, Vec<u32>) {
+    // There are fewer nodes than events, so this makes every node id fit in 32 bits.
+    index_u32(events.len());
+    let mut builder = Builder {
+        nodes: Vec::with_capacity(events.len() / 2),
+        parents: Vec::with_capacity(events.len() / 2),
+        open: Vec::new(),
+    };
     let mut chain = Vec::new();
-    let mut token = 0;
     for i in 0..events.len() {
         match mem::replace(&mut events[i], Event::Nothing) {
-            Event::Start { kind, forward_parent } => {
+            Event::Start { kind, forward_parent: 0, token } => {
+                if kind != TOMBSTONE {
+                    builder.open(kind, token);
+                }
+            }
+            Event::Start { kind, forward_parent, token } => {
                 chain.push(kind);
                 let (mut at, mut forward) = (i, forward_parent);
                 while forward != 0 {
                     at += forward as usize;
-                    let Event::Start { kind, forward_parent } = mem::replace(&mut events[at], Event::Nothing)
+                    let Event::Start { kind, forward_parent, .. } =
+                        mem::replace(&mut events[at], Event::Nothing)
                     else {
                         unreachable!("a forward parent is a Start event")
                     };
@@ -83,32 +93,48 @@ fn build_nodes(mut events: Vec<Event>, token_count: usize) -> (Vec<Node>, Vec<u3
                     forward = forward_parent;
                 }
                 for kind in chain.drain(..).rev().filter(|&kind| kind != TOMBSTONE) {
-                    parents.push(open.last().copied().unwrap_or(u32::MAX));
-                    open.push(index_u32(nodes.len()));
-                    nodes.push(Node { kind, subtree_end: 0, first_token: token, end_token: 0 });
+                    builder.open(kind, token);
                 }
             }
-            Event::Finish => {
-                debug_assert!(!open.is_empty(), "unbalanced Finish event");
-                if let Some(id) = open.pop() {
-                    let end = index_u32(nodes.len());
-                    close(&mut nodes[id as usize], end, token);
-                }
+            Event::Finish { token } => {
+                debug_assert!(!builder.open.is_empty(), "unbalanced Finish event");
+                builder.close(token);
             }
-            Event::Token => token += 1,
             Event::Nothing => {}
         }
     }
-    debug_assert!(open.is_empty(), "unfinished nodes");
-    debug_assert_eq!(token as usize, token_count, "every token is consumed once");
-    let end = index_u32(nodes.len());
-    for id in open.into_iter().rev() {
-        close(&mut nodes[id as usize], end, token);
+    debug_assert!(builder.open.is_empty(), "unfinished nodes");
+    while !builder.open.is_empty() {
+        builder.close(token_count);
     }
-    (nodes, parents)
+    (builder.nodes, builder.parents)
 }
 
-fn close(node: &mut Node, subtree_end: u32, end_token: u32) {
-    node.subtree_end = subtree_end;
-    node.end_token = end_token;
+struct Builder {
+    nodes: Vec<Node>,
+    parents: Vec<u32>,
+    /// Ids of the nodes opened and not yet closed, innermost last.
+    open: Vec<u32>,
+}
+
+impl Builder {
+    fn open(&mut self, kind: SyntaxKind, first_token: u32) {
+        self.parents.push(self.open.last().copied().unwrap_or(u32::MAX));
+        self.open.push(self.next_id());
+        self.nodes.push(Node { kind, subtree_end: 0, first_token, end_token: 0 });
+    }
+
+    fn close(&mut self, end_token: u32) {
+        if let Some(id) = self.open.pop() {
+            let subtree_end = self.next_id();
+            let node = &mut self.nodes[id as usize];
+            node.subtree_end = subtree_end;
+            node.end_token = end_token;
+        }
+    }
+
+    #[allow(clippy::cast_possible_truncation)]
+    fn next_id(&self) -> u32 {
+        self.nodes.len() as u32
+    }
 }

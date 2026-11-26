@@ -63,7 +63,7 @@ fn unclosed_lists_report_missing_tokens() {
     let tree = parse(b"((a");
     check(&tree, b"((a");
     let messages: Vec<_> = tree.errors().iter().map(|e| e.message.as_str()).collect();
-    assert_eq!(messages, ["expected `)`", "expected `)`"]);
+    assert_eq!(messages, ["expected `)`"], "one error per place");
 }
 
 #[test]

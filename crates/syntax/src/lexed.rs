@@ -1,6 +1,10 @@
 use crate::tree::index_u32;
 use crate::{SyntaxError, SyntaxKind, TextRange, Token, Trivia, TriviaClass};
 
+/// Longest text a tree can hold. Offsets and indices are 32 bits, and a text of `n` bytes
+/// has at most `2n + 1` tokens, counting inserted ones and EOF.
+pub const MAX_TEXT_LEN: usize = (u32::MAX / 2) as usize;
+
 /// The output of a lexer: significant tokens, trivia and lexical errors.
 ///
 /// A lexer walks the text once and reports every piece in order. Pieces must tile the text:
@@ -17,29 +21,34 @@ pub struct Lexed {
 impl Lexed {
     /// # Panics
     ///
-    /// If the text is 4 GiB or longer, since trees use 32-bit offsets.
+    /// If the text is longer than [`MAX_TEXT_LEN`].
     #[must_use]
     pub fn new(text: &[u8]) -> Self {
-        index_u32(text.len());
-        // Typical source has a token every five bytes and about as much trivia.
-        let estimate = text.len() / 5 + 1;
-        Self { tokens: Vec::with_capacity(estimate), trivia: Vec::with_capacity(estimate), ..Self::default() }
+        assert!(text.len() <= MAX_TEXT_LEN, "syntax trees hold at most {MAX_TEXT_LEN} bytes");
+        // Dense code has a token every three bytes. Reserving generously avoids copying on
+        // growth; memory that is reserved but never written costs nothing.
+        let estimate = text.len() / 2 + 16;
+        Self {
+            tokens: Vec::with_capacity(estimate),
+            trivia: Vec::with_capacity(estimate / 2),
+            ..Self::default()
+        }
     }
 
     pub fn trivia(&mut self, kind: SyntaxKind, class: TriviaClass, start: usize) {
-        self.trivia.push(Trivia { kind, class, start: index_u32(start) });
+        self.trivia.push(Trivia { kind, class, start: offset(start) });
     }
 
     pub fn token(&mut self, kind: SyntaxKind, start: usize) {
-        self.tokens.push(Token { kind, start: index_u32(start), trivia: self.pending });
-        self.pending = index_u32(self.trivia.len());
+        self.tokens.push(Token { kind, start: offset(start), trivia: self.pending });
+        self.pending = offset(self.trivia.len());
     }
 
     /// A token without text, such as an automatic semicolon, at the end of the previous
     /// token. Trivia pushed since then stays pending: it follows the inserted token in the
     /// text and belongs to the next real one.
     pub fn insert(&mut self, kind: SyntaxKind, start: usize) {
-        self.tokens.push(Token { kind, start: index_u32(start), trivia: self.pending });
+        self.tokens.push(Token { kind, start: offset(start), trivia: self.pending });
     }
 
     pub fn error(&mut self, start: usize, end: usize, message: impl Into<String>) {
@@ -66,4 +75,11 @@ impl Lexed {
     pub fn errors(&self) -> &[SyntaxError] {
         &self.errors
     }
+}
+
+/// An offset into the text, or a count of trivia, both bounded by the text length, which
+/// [`Lexed::new`] checked.
+#[allow(clippy::cast_possible_truncation)]
+fn offset(value: usize) -> u32 {
+    value as u32
 }
