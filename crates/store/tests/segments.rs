@@ -1,4 +1,4 @@
-#![allow(clippy::cast_possible_truncation)]
+#![allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Barrier};
 use std::thread;
+use std::time::Instant;
 
 use tx0_fingerprint::Fingerprint;
 use tx0_store::{Config, SegmentReader, SegmentStore, Store};
@@ -591,5 +592,56 @@ fn concurrent_readers_see_correct_objects_while_a_writer_collects() {
     done.store(true, Ordering::Release);
     for reader in readers {
         assert!(reader.join().unwrap() > 0);
+    }
+}
+
+#[test]
+#[cfg_attr(debug_assertions, ignore = "measures release builds: cargo test --release")]
+fn throughput() {
+    fn measure(label: &str, objects: usize, bytes: usize, seconds: f64) -> (f64, f64) {
+        let per_second = objects as f64 / seconds;
+        let mb_per_second = bytes as f64 / seconds / 1e6;
+        println!("{label}: {per_second:.0} objects/s, {mb_per_second:.0} MB/s");
+        (per_second, mb_per_second)
+    }
+
+    for (size, count, floor_objects, floor_mb) in
+        [(64, 200_000, 50_000.0, 3.0), (4096, 20_000, 10_000.0, 50.0)]
+    {
+        let dir = TempDir::new();
+        let store = SegmentStore::open(dir.path(), Config::default()).unwrap();
+        let objects: Vec<Vec<u8>> = (0..count)
+            .map(|i| {
+                let mut bytes = vec![0; size];
+                Rng::new(i as u64).fill(&mut bytes);
+                bytes
+            })
+            .collect();
+        let total = size * count;
+
+        let started = Instant::now();
+        let names: Vec<_> = objects.iter().map(|bytes| store.put(bytes).unwrap()).collect();
+        store.sync().unwrap();
+        let (put, put_mb) = measure(&format!("put {size} B"), count, total, started.elapsed().as_secs_f64());
+
+        let started = Instant::now();
+        for name in &names {
+            assert!(store.get(*name).unwrap().is_some());
+        }
+        let (get, get_mb) = measure(&format!("get {size} B"), count, total, started.elapsed().as_secs_f64());
+
+        drop(store);
+        let started = Instant::now();
+        let store = SegmentStore::open(dir.path(), Config::default()).unwrap();
+        measure(
+            &format!("open with {count} objects of {size} B"),
+            count,
+            total,
+            started.elapsed().as_secs_f64(),
+        );
+        assert_eq!(store.stats().objects, count as u64);
+
+        assert!(put >= floor_objects && put_mb >= floor_mb, "put is too slow");
+        assert!(get >= floor_objects && get_mb >= floor_mb, "get is too slow");
     }
 }
