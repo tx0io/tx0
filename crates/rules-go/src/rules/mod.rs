@@ -13,6 +13,7 @@ mod defer_in_loop;
 mod duplicate_case;
 mod duplicate_condition;
 mod empty_error_check;
+mod errors_new_sprintf;
 mod identical_branches;
 mod identical_operands;
 mod lost_cancel;
@@ -49,6 +50,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(defer_before_error_check::DeferBeforeErrorCheck::new()),
         Box::new(copied_lock::CopiedLock::new()),
         Box::new(struct_tag::StructTag::new()),
+        Box::new(errors_new_sprintf::ErrorsNewSprintf::new()),
     ]
 }
 
