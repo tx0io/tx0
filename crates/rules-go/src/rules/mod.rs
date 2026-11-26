@@ -6,6 +6,10 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_rule::Rule;
 
+mod duplicate_case;
+mod duplicate_condition;
+mod empty_error_check;
+mod identical_branches;
 mod identical_operands;
 mod self_assignment;
 mod unreachable_code;
@@ -17,6 +21,10 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(self_assignment::SelfAssignment::new()),
         Box::new(identical_operands::IdenticalOperands::new()),
         Box::new(unreachable_code::UnreachableCode::new()),
+        Box::new(duplicate_condition::DuplicateCondition::new()),
+        Box::new(duplicate_case::DuplicateCase::new()),
+        Box::new(identical_branches::IdenticalBranches::new()),
+        Box::new(empty_error_check::EmptyErrorCheck::new()),
     ]
 }
 
