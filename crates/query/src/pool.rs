@@ -213,11 +213,10 @@ where
         let registered = detect_cycles.then(|| {
             let (registered, cycle) =
                 self.run.ws.engine.waits.block(Target::FanOut(Arc::clone(self) as Arc<dyn Running>));
-            if let Some(path) = cycle {
-                // The items of this fan-out wait for slots this thread holds. Releasing them
-                // with the report lets the items fail, and the report reaches the caller
-                // through them, after they have finished.
-                wait::release_held(&Outcome::Panicked(self.run.cycle_report(path).into()));
+            if let Some(cycle) = cycle {
+                // Failing one wait on the cycle with the report unblocks the cycle: the failure
+                // travels back through the items of this fan-out, after they have finished.
+                cycle.latch.set(Outcome::Panicked(self.run.cycle_report(cycle.nodes).into()));
             }
             registered
         });

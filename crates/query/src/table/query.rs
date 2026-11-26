@@ -117,7 +117,7 @@ impl<Q: Query> QueryTable<Q> {
         };
 
         let result = panic::catch_unwind(AssertUnwindSafe(|| {
-            let _held = wait::hold(node, &latch);
+            let _held = wait::hold(node);
             self.refresh(run, node, old.as_ref())
         }));
 

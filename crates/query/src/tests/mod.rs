@@ -55,13 +55,30 @@ impl Query for Ring {
     type Value = u64;
     type Emit = ();
     fn compute(cx: &Cx<'_>, key: &u32) -> u64 {
-        let n = u32::try_from(cx.input::<Number>(&0).map_or(1, |n| *n)).expect("small");
-        let next = (key + 1) % n;
-        match key {
-            1000.. => 0,
-            _ if key % 2 == 1 => cx.get_all::<Ring>(&[next, 1000]).iter().map(|v| **v).sum(),
-            _ => *cx.get::<Ring>(&next),
-        }
+        ring::<Self>(cx, *key, key % 2 == 1)
+    }
+}
+
+/// As `Ring`, but every key reads its successor in a `get_all`, so that the threads on the
+/// cycle wait for each other through nested fan-outs.
+pub(crate) struct FanRing;
+impl Query for FanRing {
+    const NAME: &'static str = "fan_ring";
+    type Key = u32;
+    type Value = u64;
+    type Emit = ();
+    fn compute(cx: &Cx<'_>, key: &u32) -> u64 {
+        ring::<Self>(cx, *key, true)
+    }
+}
+
+fn ring<Q: Query<Key = u32, Value = u64>>(cx: &Cx<'_>, key: u32, fan: bool) -> u64 {
+    let n = u32::try_from(cx.input::<Number>(&0).map_or(1, |n| *n)).expect("small");
+    let next = (key + 1) % n;
+    match key {
+        1000.. => 0,
+        _ if fan => cx.get_all::<Q>(&[next, 1000]).iter().map(|v| **v).sum(),
+        _ => *cx.get::<Q>(&next),
     }
 }
 
@@ -71,6 +88,7 @@ fn registry() -> Registry {
         .query::<Succ>()
         .query::<Sum>()
         .query::<Ring>()
+        .query::<FanRing>()
         .query::<cancellation::Tree>()
 }
 

@@ -11,6 +11,8 @@
 //! condition variable is modelled without spurious wakeups; which waiter a notification of
 //! one wakes is a decision like any other.
 //!
+//! For scenarios too large for that, [`sample`] runs random schedules instead.
+//!
 //! A deadlock, a panic in any thread or an execution that does not finish fails the check.
 //! The failure names the schedule, which [`replay`] runs again.
 
@@ -19,6 +21,8 @@ use std::fmt::Write as _;
 use std::panic::{self, AssertUnwindSafe};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread;
+
+use tx0_testkit::Rng;
 
 /// Scheduling points in one execution before it counts as not finishing.
 const MAX_STEPS: usize = 200_000;
@@ -59,6 +63,9 @@ struct State {
     running: ThreadIndex,
     owners: Vec<Option<ThreadIndex>>,
     replay: Vec<ThreadIndex>,
+    /// Chooses beyond the replayed decisions at random instead of continuing the running
+    /// thread.
+    random: Option<Rng>,
     decisions: Vec<Decision>,
     preemptions: usize,
     steps: usize,
@@ -112,7 +119,11 @@ impl Execution {
             return Some(only);
         }
         let position = state.decisions.len();
-        let chosen = state.replay.get(position).copied().unwrap_or(current.unwrap_or(options[0]));
+        let default = match &mut state.random {
+            Some(rng) => *rng.pick(&options),
+            None => current.unwrap_or(options[0]),
+        };
+        let chosen = state.replay.get(position).copied().unwrap_or(default);
         if !options.contains(&chosen) {
             self.fail(state, format!("the scenario is not deterministic at decision {position}"));
             return None;
@@ -342,13 +353,14 @@ struct Outcome {
     failure: Option<String>,
 }
 
-fn execute(replay: &[ThreadIndex], scenario: &Arc<dyn Fn() + Send + Sync>) -> Outcome {
+fn execute(replay: &[ThreadIndex], random: Option<Rng>, scenario: &Arc<dyn Fn() + Send + Sync>) -> Outcome {
     let execution = Arc::new(Execution {
         state: Mutex::new(State {
             threads: vec![Status::Runnable],
             running: 0,
             owners: Vec::new(),
             replay: replay.to_vec(),
+            random,
             decisions: Vec::new(),
             preemptions: 0,
             steps: 0,
@@ -400,7 +412,7 @@ pub(crate) fn check(preemptions: usize, scenario: impl Fn() + Send + Sync + 'sta
     let mut executions = 0;
     loop {
         let replay: Vec<ThreadIndex> = stack.iter().map(|b| b.decision.chosen).collect();
-        let outcome = execute(&replay, &scenario);
+        let outcome = execute(&replay, None, &scenario);
         executions += 1;
         if let Some(failure) = outcome.failure {
             panic!("{failure}\nschedule: {}", format_schedule(&outcome.decisions));
@@ -425,6 +437,22 @@ pub(crate) fn check(preemptions: usize, scenario: impl Fn() + Send + Sync + 'sta
     }
 }
 
+/// Runs `scenario` with `executions` random schedules, for scenarios too large to explore
+/// exhaustively. Every decision is uniform among the threads that can run.
+///
+/// # Panics
+///
+/// On the first failing execution, with its schedule.
+pub(crate) fn sample(executions: u64, scenario: impl Fn() + Send + Sync + 'static) {
+    let scenario: Arc<dyn Fn() + Send + Sync> = Arc::new(scenario);
+    for seed in 0..executions {
+        let outcome = execute(&[], Some(Rng::new(seed)), &scenario);
+        if let Some(failure) = outcome.failure {
+            panic!("{failure}\nschedule: {}", format_schedule(&outcome.decisions));
+        }
+    }
+}
+
 /// Runs `scenario` once with the schedule printed by a failing [`check`].
 ///
 /// # Panics
@@ -434,7 +462,7 @@ pub(crate) fn replay(schedule: &str, scenario: impl Fn() + Send + Sync + 'static
     let replay: Vec<ThreadIndex> =
         schedule.split('.').filter(|s| !s.is_empty()).map(|s| s.parse().expect("thread index")).collect();
     let scenario: Arc<dyn Fn() + Send + Sync> = Arc::new(scenario);
-    if let Some(failure) = execute(&replay, &scenario).failure {
+    if let Some(failure) = execute(&replay, None, &scenario).failure {
         panic!("{failure}");
     }
 }

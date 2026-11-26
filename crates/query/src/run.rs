@@ -107,9 +107,9 @@ impl Run {
         }
         let (registered, cycle) =
             self.ws.engine.waits.block(Target::Slot { node, owner, latch: Arc::clone(latch) });
-        if let Some(path) = cycle {
+        if let Some(cycle) = cycle {
             drop(registered);
-            self.cycle(path);
+            self.cycle(cycle.nodes);
         }
         let outcome = latch.wait();
         drop(registered);

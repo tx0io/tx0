@@ -4,7 +4,8 @@
 use std::panic::{self, AssertUnwindSafe};
 use std::sync::{Arc, Mutex as StdMutex};
 
-use super::{Number, Ring, Succ, Sum, preemptions, run, set, workspace};
+use super::cancellation::Tree;
+use super::{FanRing, Number, Ring, Succ, Sum, preemptions, run, set, workspace};
 use crate::sync::{self, model};
 use crate::{Durability, Priority};
 
@@ -79,6 +80,22 @@ fn cycles_across_threads_are_reported_identically() {
     model::check(preemptions(1), move || assert_eq!(cycle(2), expected));
 }
 
+/// A cycle through nested fan-outs: a thread that finds it while waiting for its fan-out may
+/// hold no slot that anyone on the cycle waits for.
+#[test]
+fn cycles_through_nested_fan_outs_are_reported() {
+    let cycle = |threads| {
+        let ws = workspace(threads);
+        set(&ws, 0, 3);
+        let payload = panic::catch_unwind(AssertUnwindSafe(|| run::<FanRing>(&ws, &0))).expect_err("a cycle");
+        assert_eq!(ws.running(), 0);
+        crate::wait::panic_message(payload.as_ref()).to_owned()
+    };
+    let expected = cycle(1);
+    assert_eq!(expected, "query cycle: fan_ring(1) -> fan_ring(2) -> fan_ring(0) -> fan_ring(1)");
+    model::sample(tx0_testkit::cases(200), move || assert_eq!(cycle(3), expected));
+}
+
 #[test]
 fn edits_cancel_running_requests() {
     model::check(preemptions(1), || {
@@ -104,5 +121,39 @@ fn background_requests_reach_a_worker_that_takes_them() {
         edit.set::<Number>(1, 1, Durability::High);
         edit.commit();
         assert_eq!(*ws.snapshot(Priority::Background).run::<Succ>(&1).unwrap(), 2);
+    });
+}
+
+/// Larger than what exhaustive search covers: three workers, two concurrent requests on
+/// overlapping parts of a tree, and an edit that cancels whichever is still running.
+#[test]
+fn random_schedules_of_requests_and_edits_stay_consistent() {
+    model::sample(tx0_testkit::cases(100), || {
+        let ws = workspace(3);
+        set(&ws, 3, 1);
+        let old = ws.freeze();
+        let readers: Vec<_> = [0, 1]
+            .into_iter()
+            .map(|root| {
+                let snapshot = ws.snapshot(Priority::Interactive);
+                (root, spawn(move || snapshot.run::<Tree>(&root).map(|v| *v)))
+            })
+            .collect();
+        set(&ws, 4, 2);
+        for (root, (handle, result)) in readers {
+            handle.join();
+            if let Ok(value) = take(&result) {
+                assert_eq!(
+                    value,
+                    *run::<Tree>(&old, &root).unwrap(),
+                    "a finished request saw the old revision"
+                );
+            }
+        }
+        assert_eq!(ws.running(), 0);
+        let new = ws.freeze();
+        for root in [0, 1] {
+            assert_eq!(*run::<Tree>(&ws, &root).unwrap(), *run::<Tree>(&new, &root).unwrap());
+        }
     });
 }

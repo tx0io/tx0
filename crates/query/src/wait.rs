@@ -93,7 +93,7 @@ impl Latch {
 thread_local! {
     static ME: ThreadId = thread::current().id();
     /// The slots this thread holds in `Running` state, outermost first.
-    static HELD: RefCell<Vec<(NodeId, Arc<Latch>)>> = const { RefCell::new(Vec::new()) };
+    static HELD: RefCell<Vec<NodeId>> = const { RefCell::new(Vec::new()) };
 }
 
 pub(crate) fn me() -> ThreadId {
@@ -101,8 +101,8 @@ pub(crate) fn me() -> ThreadId {
 }
 
 /// Records that the current thread holds `node`, until the guard is dropped.
-pub(crate) fn hold(node: NodeId, latch: &Arc<Latch>) -> Held {
-    HELD.with(|held| held.borrow_mut().push((node, Arc::clone(latch))));
+pub(crate) fn hold(node: NodeId) -> Held {
+    HELD.with(|held| held.borrow_mut().push(node));
     Held(())
 }
 
@@ -119,23 +119,13 @@ impl Drop for Held {
 pub(crate) fn held_from(node: NodeId) -> Option<Vec<NodeId>> {
     HELD.with(|held| {
         let held = held.borrow();
-        let start = held.iter().position(|(n, _)| *n == node)?;
-        Some(held[start..].iter().map(|(n, _)| *n).collect())
+        let start = held.iter().position(|n| *n == node)?;
+        Some(held[start..].to_vec())
     })
 }
 
-/// Sets every latch the current thread holds to `outcome`, so that threads waiting on its
-/// slots stop waiting before it unwinds.
-pub(crate) fn release_held(outcome: &Outcome) {
-    HELD.with(|held| {
-        for (_, latch) in &*held.borrow() {
-            latch.set(outcome.clone());
-        }
-    });
-}
-
 fn held_nodes() -> Vec<NodeId> {
-    HELD.with(|held| held.borrow().iter().map(|(n, _)| *n).collect())
+    HELD.with(|held| held.borrow().clone())
 }
 
 /// A fan-out, as seen by the cycle search.
@@ -155,6 +145,15 @@ struct Blocked {
     held: Vec<NodeId>,
 }
 
+/// A cycle of waiting threads.
+pub(crate) struct Cycle {
+    /// The nodes along the cycle, in dependency order.
+    pub(crate) nodes: Vec<NodeId>,
+    /// The latch of a slot that a thread on the cycle waits for. Every cycle has one, since
+    /// waits for fan-outs alone only nest.
+    pub(crate) latch: Arc<Latch>,
+}
+
 /// The threads of an engine that are blocked, and what on.
 #[derive(Default)]
 pub(crate) struct Waits {
@@ -169,9 +168,8 @@ impl std::fmt::Debug for Waits {
 
 impl Waits {
     /// Registers the current thread as blocked on `target` until the guard is dropped.
-    /// Returns the cycle that blocking would close, as the nodes along it in dependency
-    /// order, if there is one.
-    pub(crate) fn block(&self, target: Target) -> (Registered<'_>, Option<Vec<NodeId>>) {
+    /// Returns the cycle that blocking would close, if there is one.
+    pub(crate) fn block(&self, target: Target) -> (Registered<'_>, Option<Cycle>) {
         let me = me();
         let mut blocked = self.blocked.lock();
         blocked.insert(me, Blocked { target, held: held_nodes() });
@@ -203,7 +201,7 @@ fn successors(blocked: &HashMap<ThreadId, Blocked>, thread: ThreadId) -> Vec<(Th
 }
 
 /// Depth-first search for a path of waits from `me` back to `me`.
-fn find_cycle(blocked: &HashMap<ThreadId, Blocked>, me: ThreadId) -> Option<Vec<NodeId>> {
+fn find_cycle(blocked: &HashMap<ThreadId, Blocked>, me: ThreadId) -> Option<Cycle> {
     let mut path: Vec<(ThreadId, NodeId)> = Vec::new();
     let mut pending = vec![successors(blocked, me).into_iter()];
     let mut visited = HashSet::new();
@@ -215,7 +213,14 @@ fn find_cycle(blocked: &HashMap<ThreadId, Blocked>, me: ThreadId) -> Option<Vec<
         };
         if thread == me {
             path.push((thread, node));
-            return Some(nodes_along(blocked, &path));
+            let latch = path
+                .iter()
+                .find_map(|(thread, _)| match &blocked[thread].target {
+                    Target::Slot { latch, .. } => Some(Arc::clone(latch)),
+                    Target::FanOut(_) => None,
+                })
+                .expect("a cycle waits for a slot");
+            return Some(Cycle { nodes: nodes_along(blocked, &path), latch });
         }
         if visited.insert(thread) {
             path.push((thread, node));
