@@ -7,6 +7,7 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_rule::Rule;
 
 mod bool_literal_comparison;
+mod defer_before_error_check;
 mod defer_in_loop;
 mod duplicate_case;
 mod duplicate_condition;
@@ -43,6 +44,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(waitgroup_add_in_goroutine::WaitGroupAddInGoroutine::new()),
         Box::new(lost_cancel::LostCancel::new()),
         Box::new(defer_in_loop::DeferInLoop::new()),
+        Box::new(defer_before_error_check::DeferBeforeErrorCheck::new()),
     ]
 }
 
