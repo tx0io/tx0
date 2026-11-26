@@ -20,14 +20,17 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use tx0_go::kind::{
-    ALIAS_SPEC, BLOCK, BREAK_STMT, CASE_CLAUSE, COLON_EQ, COMM_CLAUSE, CONST_DECL, CONST_SPEC, CONTINUE_STMT,
-    DOT, ELLIPSIS, EXPR_LIST, FOR_STMT, FUNC_DECL, FUNC_LIT, GOTO_STMT, IDENT, IF_STMT, IMPORT_DECL,
-    IMPORT_SPEC, KEYED_ELEMENT, LABELED_STMT, NAME, PARAM_DECL, PARAM_LIST, RANGE_CLAUSE, RECEIVER, RESULT,
-    SELECT_STMT, SELECTOR_EXPR, SHORT_VAR_DECL, STRING, SWITCH_STMT, TYPE_ARGS, TYPE_DECL, TYPE_NAME,
-    TYPE_PARAM, TYPE_PARAMS, TYPE_SPEC, TYPE_SWITCH_STMT, VAR_DECL, VAR_SPEC,
+    ALIAS_SPEC, BINARY_EXPR, BLOCK, BREAK_STMT, CASE_CLAUSE, COLON_EQ, COMM_CLAUSE, CONST_DECL, CONST_SPEC,
+    CONTINUE_STMT, DOT, ELLIPSIS, EXPR_LIST, FOR_STMT, FUNC_DECL, FUNC_LIT, GOTO_STMT, IDENT, IF_STMT,
+    IMPORT_DECL, IMPORT_SPEC, KEYED_ELEMENT, LABELED_STMT, LITERAL, NAME, PARAM_DECL, PARAM_LIST, PLUS,
+    RANGE_CLAUSE, RECEIVER, RESULT, SELECT_STMT, SELECTOR_EXPR, SHORT_VAR_DECL, STRING, SWITCH_STMT,
+    TYPE_ARGS, TYPE_DECL, TYPE_NAME, TYPE_PARAM, TYPE_PARAMS, TYPE_SPEC, TYPE_SWITCH_STMT, VAR_DECL,
+    VAR_SPEC,
 };
 use tx0_rule::Context;
 use tx0_syntax::{NodeId, SyntaxKind, SyntaxNode, SyntaxToken, SyntaxTree, TokenId};
+
+use crate::syntax::{operator, string_value, unparen};
 
 /// The predeclared identifiers of the universe block.
 const BUILTINS: [&str; 44] = [
@@ -232,6 +235,35 @@ impl<'a> Scopes<'a> {
         let ident = stmt.child_token(IDENT)?.id();
         let index = self.data.labels.binary_search_by_key(&ident, |&(token, _)| token).ok()?;
         Some(self.tree.node(self.data.labels[index].1))
+    }
+
+    /// The value of a constant string expression: a string literal, a concatenation of
+    /// such, or a constant declared in this file with such a value.
+    #[must_use]
+    pub fn constant_string(&self, expr: SyntaxNode<'_>) -> Option<Vec<u8>> {
+        /// How many constants may refer to each other before the search gives up.
+        const MAX_INDIRECTIONS: u8 = 8;
+        let mut value = Vec::new();
+        let mut parts = vec![(expr, 0)];
+        while let Some((part, indirections)) = parts.pop() {
+            let part = unparen(part);
+            match part.kind() {
+                k if k == LITERAL => value.extend(string_value(part.child_token(STRING)?.text())?),
+                k if k == BINARY_EXPR && operator(part) == Some(PLUS) => {
+                    let mut operands = part.children();
+                    let (left, right) = (operands.next()?, operands.next()?);
+                    parts.extend([(right, indirections), (left, indirections)]);
+                }
+                k if k == NAME && indirections < MAX_INDIRECTIONS => match self.resolve(part) {
+                    Target::Decl(Decl { kind: DeclKind::Const, value: Some(constant), .. }) => {
+                        parts.push((constant, indirections + 1));
+                    }
+                    _ => return None,
+                },
+                _ => return None,
+            }
+        }
+        Some(value)
     }
 
     fn resolve_token(&self, ident: TokenId) -> Target<'a> {

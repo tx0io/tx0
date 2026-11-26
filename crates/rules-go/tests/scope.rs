@@ -10,7 +10,7 @@
 //! `TYPE_NAME`. A comment `/*label 5*/` after the label of a `break`, `continue` or `goto`
 //! names the line of the labeled statement.
 
-use tx0_go::kind::{NAME, PARAM_DECL, RANGE_CLAUSE, SHORT_VAR_DECL, TYPE_NAME, VAR_SPEC};
+use tx0_go::kind::{ASSIGN_STMT, NAME, PARAM_DECL, RANGE_CLAUSE, SHORT_VAR_DECL, TYPE_NAME, VAR_SPEC};
 use tx0_go_rules::scope::{DeclKind, Scopes, Target};
 use tx0_syntax::{SyntaxNode, SyntaxTree, TextRange, TriviaClass};
 
@@ -397,6 +397,37 @@ func (r *R) f(n int, rest ...string) (err error) {
     assert_eq!(declared("i"), (DeclKind::Var, RANGE_CLAUSE, None, None, false));
     let sync = tree.root().descendants().find(|n| n.kind() == TYPE_NAME).expect("a type name");
     assert_eq!(scopes.imported(sync), Some((&b"sync"[..], &b"WaitGroup"[..])));
+}
+
+#[test]
+fn constant_strings() {
+    let text = r#"package p
+
+const prefix = "a" + `b`
+const name = prefix + "\x63"
+var variable = "v"
+
+func f(prefix string) {
+	_ = name + "d"
+	_ = ("e")
+	_ = prefix + "f"
+	_ = variable
+	_ = g()
+}
+"#;
+    let tree = tx0_go::parse(text.as_bytes());
+    let scopes = Scopes::new(&tree);
+    let values: Vec<Option<String>> = tree
+        .root()
+        .descendants()
+        .filter(|n| n.kind() == ASSIGN_STMT)
+        .map(|assign| {
+            let value = assign.children().last().and_then(SyntaxNode::first_child).expect("a value");
+            scopes.constant_string(value).map(|v| String::from_utf8_lossy(&v).into_owned())
+        })
+        .collect();
+    let some = |s: &str| Some(s.to_owned());
+    assert_eq!(values, [some("abcd"), some("e"), None, None, None]);
 }
 
 /// On the parser's snapshot files, which cover the whole grammar: every name resolves to a

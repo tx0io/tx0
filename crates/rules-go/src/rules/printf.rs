@@ -1,11 +1,10 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_go::kind::{ARG_LIST, BINARY_EXPR, CALL_EXPR, ELLIPSIS, LITERAL, NAME, PLUS, STRING};
+use tx0_go::kind::{ARG_LIST, CALL_EXPR, ELLIPSIS};
 use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
-use crate::scope::{self, Decl, DeclKind, Scopes, Target};
-use crate::syntax::{operator, string_value, unparen};
+use crate::scope::{self, Scopes};
 
 /// Calls of the formatting functions of `fmt` and `log` whose format reads a different
 /// number of arguments than the call passes, and calls of their printing functions whose
@@ -92,7 +91,7 @@ impl Rule for Printf {
                 FORMATTING.iter().find(|(p, f, _)| p.as_bytes() == path && *f == function)
             {
                 let Some(&format) = args.get(at) else { continue };
-                let Some(reads) = constant_string(&scopes, format).as_deref().and_then(arguments_read) else {
+                let Some(reads) = scopes.constant_string(format).as_deref().and_then(arguments_read) else {
                     continue;
                 };
                 let given = args.len() - at - 1;
@@ -113,7 +112,7 @@ impl Rule for Printf {
                 PRINTING.iter().find(|(p, f, _, _)| p.as_bytes() == path && *f == function)
             {
                 let Some(&first) = args.get(at) else { continue };
-                let Some(text) = constant_string(&scopes, first) else { continue };
+                let Some(text) = scopes.constant_string(first) else { continue };
                 if let Some(directive) = directive(&text) {
                     let message = format!(
                         "`{}` prints `{}` as it is; `{}` would format it",
@@ -130,34 +129,6 @@ impl Rule for Printf {
 
 fn count(n: usize, one: &str, many: &str) -> String {
     if n == 1 { format!("1 {one}") } else { format!("{n} {many}") }
-}
-
-/// The value of a constant string expression: a string literal, a concatenation of such,
-/// or a constant declared in this file with such a value.
-fn constant_string(scopes: &Scopes<'_>, expr: SyntaxNode<'_>) -> Option<Vec<u8>> {
-    /// How many constants may refer to each other before the search gives up.
-    const MAX_INDIRECTIONS: u8 = 8;
-    let mut value = Vec::new();
-    let mut parts = vec![(expr, 0)];
-    while let Some((part, indirections)) = parts.pop() {
-        let part = unparen(part);
-        match part.kind() {
-            k if k == LITERAL => value.extend(string_value(part.child_token(STRING)?.text())?),
-            k if k == BINARY_EXPR && operator(part) == Some(PLUS) => {
-                let mut operands = part.children();
-                let (left, right) = (operands.next()?, operands.next()?);
-                parts.extend([(right, indirections), (left, indirections)]);
-            }
-            k if k == NAME && indirections < MAX_INDIRECTIONS => match scopes.resolve(part) {
-                Target::Decl(Decl { kind: DeclKind::Const, value: Some(constant), .. }) => {
-                    parts.push((constant, indirections + 1));
-                }
-                _ => return None,
-            },
-            _ => return None,
-        }
-    }
-    Some(value)
 }
 
 /// How many arguments a format reads, following the rules of `fmt`: every verb but `%%`
