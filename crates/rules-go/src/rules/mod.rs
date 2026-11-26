@@ -25,6 +25,7 @@ mod self_assignment;
 mod strings_index_gt_zero;
 mod struct_tag;
 mod time_sub_now;
+mod unchecked_close_write;
 mod unreachable_code;
 mod waitgroup_add_in_goroutine;
 mod wrong_loop_direction;
@@ -57,6 +58,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(time_sub_now::TimeSubNow::new()),
         Box::new(regexp_in_loop::RegexpInLoop::new()),
         Box::new(strings_index_gt_zero::StringsIndexGtZero::new()),
+        Box::new(unchecked_close_write::UncheckedCloseWrite::new()),
     ]
 }
 
