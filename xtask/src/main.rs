@@ -7,6 +7,9 @@
 //! - every workspace crate inherits the workspace lints and has a description,
 //! - only `crates/sys` allows `unsafe` code.
 //!
+//! `cargo xtask docs [--check]` writes `docs/rules.md` from the rule catalog, or checks that
+//! it is current.
+//!
 //! `cargo xtask bench <dir>...` measures `tx0 status` on real trees and checks the
 //! latency budgets.
 
@@ -16,6 +19,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 mod bench;
+mod docs;
 
 fn main() -> ExitCode {
     let root =
@@ -24,8 +28,9 @@ fn main() -> ExitCode {
     match args.split_first() {
         Some((command, [])) if command == "policy" => report(&policy(&root)),
         Some((command, dirs)) if command == "bench" && !dirs.is_empty() => report(&bench::run(&root, dirs)),
+        Some((command, rest)) if command == "docs" => report(&docs::run(&root, rest == ["--check"])),
         _ => {
-            eprintln!("usage: cargo xtask policy | cargo xtask bench <dir>...");
+            eprintln!("usage: cargo xtask policy | cargo xtask docs [--check] | cargo xtask bench <dir>...");
             ExitCode::FAILURE
         }
     }

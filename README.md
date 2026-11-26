@@ -51,6 +51,7 @@ rules = { "tx0/go:identical-operands" = "off" }
 ```
 
 Mistakes in it are reported with their line and, for likely typos, the name that was meant.
+The rules and their tiers are listed in [docs/rules.md](docs/rules.md).
 
 ### Suppressions
 
@@ -120,6 +121,7 @@ cargo test
 TX0_CASES=100000 cargo test --release    # more generated cases
 TX0_SEED=1234 cargo test <name>          # replay one generated case
 cargo xtask policy                       # repository checks
+cargo xtask docs                         # regenerate docs/rules.md
 ```
 
 Generated tests shrink a failing case to a minimal one and print how to replay it.

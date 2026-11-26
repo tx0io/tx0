@@ -248,3 +248,7 @@ dependencies = [
 [[package]]
 name = "xtask"
 version = "0.0.0"
+dependencies = [
+ "tx0-go-rules",
+ "tx0-rule",
+]
