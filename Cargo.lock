@@ -95,6 +95,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "tx0-query-reference"
+version = "0.0.0"
+dependencies = [
+ "tx0-fingerprint",
+ "tx0-testkit",
+]
+
+[[package]]
 name = "tx0-store"
 version = "0.0.0"
 dependencies = [
