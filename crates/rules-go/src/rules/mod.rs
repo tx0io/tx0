@@ -7,15 +7,19 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_rule::Rule;
 
 mod bool_literal_comparison;
+mod defer_in_loop;
 mod duplicate_case;
 mod duplicate_condition;
 mod empty_error_check;
 mod identical_branches;
 mod identical_operands;
+mod lost_cancel;
 mod mergeable_cases;
+mod printf;
 mod redundant_break;
 mod self_assignment;
 mod unreachable_code;
+mod waitgroup_add_in_goroutine;
 mod wrong_loop_direction;
 mod wrong_loop_variable;
 
@@ -35,6 +39,10 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(empty_error_check::EmptyErrorCheck::new()),
         Box::new(bool_literal_comparison::BoolLiteralComparison::new()),
         Box::new(redundant_break::RedundantBreak::new()),
+        Box::new(printf::Printf::new()),
+        Box::new(waitgroup_add_in_goroutine::WaitGroupAddInGoroutine::new()),
+        Box::new(lost_cancel::LostCancel::new()),
+        Box::new(defer_in_loop::DeferInLoop::new()),
     ]
 }
 

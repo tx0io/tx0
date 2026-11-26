@@ -14,5 +14,8 @@ tx0-go.workspace = true
 tx0-rule.workspace = true
 tx0-syntax.workspace = true
 
+[dev-dependencies]
+tx0-testkit.workspace = true
+
 [lints]
 workspace = true
