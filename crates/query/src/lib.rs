@@ -43,6 +43,60 @@
 //! cancellation only decides whether something is computed, never what. The same edits give
 //! the same values, emitted items and counts of computed and reused queries with one thread or
 //! sixty-four.
+//!
+//! # Example
+//!
+//! ```
+//! use tx0_query::{Cx, Durability, Engine, EngineConfig, Input, Priority, Query, Registry};
+//!
+//! struct Text;
+//! impl Input for Text {
+//!     const NAME: &'static str = "text";
+//!     type Key = u32;
+//!     type Value = String;
+//! }
+//!
+//! struct Words;
+//! impl Query for Words {
+//!     const NAME: &'static str = "words";
+//!     type Key = u32;
+//!     type Value = usize;
+//!     type Emit = ();
+//!     fn compute(cx: &Cx<'_>, file: &u32) -> usize {
+//!         cx.input::<Text>(file).map_or(0, |text| text.split_whitespace().count())
+//!     }
+//! }
+//!
+//! /// The words in all files, counted in parallel.
+//! struct Total;
+//! impl Query for Total {
+//!     const NAME: &'static str = "total";
+//!     type Key = Vec<u32>;
+//!     type Value = usize;
+//!     type Emit = ();
+//!     fn compute(cx: &Cx<'_>, files: &Vec<u32>) -> usize {
+//!         cx.get_all::<Words>(files).iter().map(|words| **words).sum()
+//!     }
+//! }
+//!
+//! let registry = Registry::new().input::<Text>().query::<Words>().query::<Total>();
+//! let workspace = Engine::new(EngineConfig::with_threads(2), registry).workspace();
+//!
+//! let mut edit = workspace.edit();
+//! edit.set::<Text>(1, "one two three".into(), Durability::Low);
+//! edit.set::<Text>(2, "four five".into(), Durability::Low);
+//! edit.commit();
+//! let snapshot = workspace.snapshot(Priority::Interactive);
+//! assert_eq!(*snapshot.run::<Total>(&vec![1, 2]).unwrap(), 5);
+//!
+//! let mut edit = workspace.edit();
+//! edit.set::<Text>(2, "four  five".into(), Durability::Low);
+//! edit.commit();
+//! assert!(snapshot.run::<Total>(&vec![1, 2]).is_err(), "the edit cancelled the old snapshot");
+//! let snapshot = workspace.snapshot(Priority::Interactive);
+//! assert_eq!(*snapshot.run::<Total>(&vec![1, 2]).unwrap(), 5);
+//! assert_eq!(workspace.stats().computed("total"), 1, "an equal count of words stops the update");
+//! ```
 
 mod cx;
 mod engine;

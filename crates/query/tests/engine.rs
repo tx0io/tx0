@@ -64,6 +64,16 @@ fn each_thread_count(test: impl Fn(&Db)) {
 }
 
 #[test]
+fn handles_can_be_shared_between_threads() {
+    fn shared<T: Send + Sync>() {}
+    fn sent<T: Send>() {}
+    shared::<tx0_query::Engine>();
+    shared::<tx0_query::Workspace>();
+    shared::<tx0_query::Snapshot>();
+    sent::<tx0_query::Edit<'_>>();
+}
+
+#[test]
 fn computes_once_and_reuses() {
     each_thread_count(|db| {
         db.set::<Number>("a", 1, LOW);
