@@ -10,6 +10,7 @@ mod edit;
 mod finding;
 mod line_index;
 mod render;
+pub mod suppress;
 
 pub use edit::{EditError, apply_edits};
 pub use finding::{Applicability, Edit, Finding, Fix, Label, Severity, Span, identity, sort_findings};

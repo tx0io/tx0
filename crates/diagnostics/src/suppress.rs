@@ -1,0 +1,328 @@
+//! Suppressions written in comments, and baselines of known findings.
+//!
+//! A suppression is a comment of the form
+//!
+//! ```text
+//! tx0: ignore[tx0/go:unchecked-error] reason="close of a read-only file" until=2027-03-01
+//! tx0: ignore-file[tx0/go:*] reason="generated code"
+//! ```
+//!
+//! `ignore` applies to the line of the comment when code precedes it on that line, and to
+//! the next line otherwise. `ignore-file` applies to the whole file. A rule is named exactly
+//! or with `*` after the package. Every suppression needs a reason; `until` makes it expire,
+//! measured against a date the caller passes in, so results never depend on the clock.
+//! Suppressions that are missing a reason, have expired or no longer match anything are
+//! reported, so they cannot pile up unnoticed.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fmt;
+
+use tx0_fingerprint::Fingerprint;
+
+use crate::{Finding, LineIndex, Span};
+
+/// A calendar date, compared as written.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Date {
+    pub year: u16,
+    pub month: u8,
+    pub day: u8,
+}
+
+impl Date {
+    /// Parses `YYYY-MM-DD` and checks that the day exists.
+    #[must_use]
+    pub fn parse(text: &str) -> Option<Self> {
+        let bytes = text.as_bytes();
+        if bytes.len() != 10 || bytes[4] != b'-' || bytes[7] != b'-' {
+            return None;
+        }
+        let number = |range: std::ops::Range<usize>| -> Option<u16> {
+            let part = text.get(range)?;
+            part.bytes().all(|b| b.is_ascii_digit()).then(|| part.parse().ok())?
+        };
+        let (year, month, day) =
+            (number(0..4)?, u8::try_from(number(5..7)?).ok()?, u8::try_from(number(8..10)?).ok()?);
+        let leap = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
+        let days = match month {
+            1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+            4 | 6 | 9 | 11 => 30,
+            2 if leap => 29,
+            2 => 28,
+            _ => return None,
+        };
+        (1..=days).contains(&day).then_some(Self { year, month, day })
+    }
+}
+
+impl fmt::Display for Date {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{:04}-{:02}-{:02}", self.year, self.month, self.day)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Reach {
+    Line(u32),
+    File,
+}
+
+/// A parsed suppression comment.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Directive {
+    pub rules: Vec<String>,
+    pub reason: Option<String>,
+    pub until: Option<Date>,
+    pub reach: Reach,
+    /// The comment it was written in.
+    pub span: Span,
+}
+
+/// Something wrong with a suppression. These are reported like findings.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Problem {
+    Malformed { span: Span, message: String },
+    MissingReason { span: Span },
+    Expired { span: Span, until: Date },
+    Unused { span: Span },
+}
+
+/// A comment as a language pack hands it over: its span and its text without the comment
+/// markers.
+#[derive(Clone, Copy, Debug)]
+pub struct Comment<'a> {
+    pub span: Span,
+    pub text: &'a str,
+}
+
+/// Reads the suppressions in a file's comments. Comments that are not suppressions are
+/// skipped; suppressions that cannot be read are returned as problems.
+#[must_use]
+pub fn directives(comments: &[Comment<'_>], text: &str, lines: &LineIndex) -> (Vec<Directive>, Vec<Problem>) {
+    let mut found = Vec::new();
+    let mut problems = Vec::new();
+    for comment in comments {
+        let body = comment.text.trim();
+        let Some(rest) = body.strip_prefix("tx0:") else { continue };
+        match parse(rest.trim_start()) {
+            Ok((file_wide, rules, reason, until)) => {
+                let reach = if file_wide {
+                    Reach::File
+                } else {
+                    let position = lines.position(text, comment.span.start);
+                    let (line_start, _) = lines.line_range(position.line).unwrap_or((0, 0));
+                    let before = text.get(line_start as usize..comment.span.start as usize).unwrap_or("");
+                    if before.trim().is_empty() {
+                        Reach::Line(position.line + 1)
+                    } else {
+                        Reach::Line(position.line)
+                    }
+                };
+                if reason.is_none() {
+                    problems.push(Problem::MissingReason { span: comment.span });
+                }
+                found.push(Directive { rules, reason, until, reach, span: comment.span });
+            }
+            Err(message) => problems.push(Problem::Malformed { span: comment.span, message }),
+        }
+    }
+    (found, problems)
+}
+
+type Parsed = (bool, Vec<String>, Option<String>, Option<Date>);
+
+fn parse(text: &str) -> Result<Parsed, String> {
+    let (file_wide, rest) = if let Some(rest) = text.strip_prefix("ignore-file[") {
+        (true, rest)
+    } else if let Some(rest) = text.strip_prefix("ignore[") {
+        (false, rest)
+    } else {
+        return Err("expected `ignore[...]` or `ignore-file[...]`".into());
+    };
+    let (list, mut rest) = rest.split_once(']').ok_or("the rule list is not closed with `]`")?;
+    let rules: Vec<String> =
+        list.split(',').map(str::trim).filter(|r| !r.is_empty()).map(str::to_owned).collect();
+    if rules.is_empty() {
+        return Err("name at least one rule".into());
+    }
+    if let Some(bad) = rules.iter().find(|r| !valid_pattern(r)) {
+        return Err(format!(
+            "`{bad}` is not a rule id such as `namespace/package:rule` or `namespace/package:*`"
+        ));
+    }
+    let (mut reason, mut until) = (None, None);
+    loop {
+        rest = rest.trim_start();
+        if rest.is_empty() {
+            break;
+        }
+        if let Some(value) = rest.strip_prefix("reason=\"") {
+            let (value, after) = value.split_once('"').ok_or("the reason is not closed with `\"`")?;
+            if reason.replace(value.trim().to_owned()).is_some() {
+                return Err("the reason is given twice".into());
+            }
+            rest = after;
+        } else if let Some(value) = rest.strip_prefix("until=") {
+            let end = value.find(char::is_whitespace).unwrap_or(value.len());
+            let date = Date::parse(&value[..end]).ok_or("`until` needs a date written as YYYY-MM-DD")?;
+            if until.replace(date).is_some() {
+                return Err("`until` is given twice".into());
+            }
+            rest = &value[end..];
+        } else {
+            return Err(format!("unexpected `{}`", rest.split_whitespace().next().unwrap_or(rest)));
+        }
+    }
+    Ok((file_wide, rules, reason.filter(|r| !r.is_empty()), until))
+}
+
+fn valid_pattern(rule: &str) -> bool {
+    let Some((package, name)) = rule.split_once(':') else { return false };
+    let part =
+        |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_');
+    let package_ok = package.split_once('/').is_some_and(|(ns, pkg)| part(ns) && part(pkg));
+    package_ok && (name == "*" || part(name))
+}
+
+fn matches(pattern: &str, rule: &str) -> bool {
+    match pattern.strip_suffix('*') {
+        Some(prefix) => rule.starts_with(prefix),
+        None => pattern == rule,
+    }
+}
+
+/// The findings that remain after suppressions, those suppressed, and the problems with the
+/// suppressions themselves.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Outcome {
+    pub kept: Vec<Finding>,
+    pub suppressed: Vec<Finding>,
+    pub problems: Vec<Problem>,
+}
+
+/// Applies the suppressions of one file to its findings.
+#[must_use]
+pub fn apply(
+    findings: Vec<Finding>,
+    directives: &[Directive],
+    text: &str,
+    lines: &LineIndex,
+    today: Date,
+) -> Outcome {
+    let mut outcome = Outcome::default();
+    let active: Vec<bool> = directives.iter().map(|d| d.until.is_none_or(|until| today <= until)).collect();
+    let mut used = vec![false; directives.len()];
+    for finding in findings {
+        let line = lines.position(text, finding.span.start).line;
+        let hit = directives.iter().enumerate().position(|(i, d)| {
+            active[i]
+                && (d.reach == Reach::File || d.reach == Reach::Line(line))
+                && d.rules.iter().any(|pattern| matches(pattern, &finding.rule))
+        });
+        match hit {
+            Some(i) => {
+                used[i] = true;
+                outcome.suppressed.push(finding);
+            }
+            None => outcome.kept.push(finding),
+        }
+    }
+    for (i, directive) in directives.iter().enumerate() {
+        if let (false, Some(until)) = (active[i], directive.until) {
+            outcome.problems.push(Problem::Expired { span: directive.span, until });
+        } else if !used[i] {
+            outcome.problems.push(Problem::Unused { span: directive.span });
+        }
+    }
+    outcome
+}
+
+/// Suppressions in `after` that `before` does not have, compared by what they say rather
+/// than where they are, so moved code does not count as new. A suppression added by a
+/// change is what a review should look at.
+#[must_use]
+pub fn added<'a>(before: &[Directive], after: &'a [Directive]) -> Vec<&'a Directive> {
+    let key = |d: &Directive| (d.rules.clone(), d.reason.clone(), d.until, d.reach == Reach::File);
+    let mut available: BTreeMap<_, usize> = BTreeMap::new();
+    for d in before {
+        *available.entry(key(d)).or_insert(0) += 1;
+    }
+    after
+        .iter()
+        .filter(|d| match available.get_mut(&key(d)) {
+            Some(count) if *count > 0 => {
+                *count -= 1;
+                false
+            }
+            _ => true,
+        })
+        .collect()
+}
+
+/// Findings that are known and accepted for now, identified by rule and identity.
+///
+/// The file format is one `rule identity` pair per line, sorted, so a baseline diffs and
+/// merges like any text file.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Baseline {
+    entries: BTreeSet<(String, Fingerprint)>,
+}
+
+impl Baseline {
+    #[must_use]
+    pub fn of(findings: &[Finding]) -> Self {
+        Self { entries: findings.iter().map(|f| (f.rule.clone(), f.identity)).collect() }
+    }
+
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.entries.len()
+    }
+
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+
+    #[must_use]
+    pub fn encode(&self) -> String {
+        let mut out = String::new();
+        for (rule, identity) in &self.entries {
+            out.push_str(rule);
+            out.push(' ');
+            out.push_str(&identity.to_hex());
+            out.push('\n');
+        }
+        out
+    }
+
+    /// # Errors
+    ///
+    /// With the one-based number of the first line that is not `rule identity`.
+    pub fn decode(text: &str) -> Result<Self, usize> {
+        let mut entries = BTreeSet::new();
+        for (number, line) in text.lines().enumerate() {
+            if line.trim().is_empty() {
+                continue;
+            }
+            let parsed = line
+                .split_once(' ')
+                .filter(|(rule, _)| valid_pattern(rule) && !rule.ends_with('*'))
+                .and_then(|(rule, id)| Some((rule.to_owned(), Fingerprint::from_hex(id)?)));
+            entries.insert(parsed.ok_or(number + 1)?);
+        }
+        Ok(Self { entries })
+    }
+
+    /// Splits findings into new ones and those in the baseline, and counts the baseline
+    /// entries that no longer occur.
+    #[must_use]
+    pub fn split(&self, findings: Vec<Finding>) -> (Vec<Finding>, Vec<Finding>, usize) {
+        let (known, new): (Vec<Finding>, Vec<Finding>) =
+            findings.into_iter().partition(|f| self.entries.contains(&(f.rule.clone(), f.identity)));
+        let seen: BTreeSet<(&str, Fingerprint)> =
+            known.iter().map(|f| (f.rule.as_str(), f.identity)).collect();
+        let stale = self.entries.iter().filter(|(rule, id)| !seen.contains(&(rule.as_str(), *id))).count();
+        (new, known, stale)
+    }
+}
