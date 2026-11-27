@@ -170,3 +170,27 @@ pub(crate) fn changes(scopes: &Scopes<'_>, within: SyntaxNode<'_>, var: Variable
     within.descendants().filter_map(changed_by).any(|target| scopes.variable_of(target) == Some(var))
 }
 
+/// Reports a finding at a single token, such as a keyword, so that the finding's text does
+/// not take in the comments of a whole statement.
+pub(crate) fn report_token(
+    cx: &mut tx0_rule::Context<'_>,
+    token: SyntaxToken<'_>,
+    message: impl Into<String>,
+) {
+    let range = token.text_range();
+    let symbol = crate::symbol(token.parent());
+    cx.report_span(tx0_diagnostics::Span::new(range.start, range.end), symbol, message).emit();
+}
+
+/// An edit that removes a statement together with the indentation before it and the line
+/// break after it, when it stands on a line of its own.
+pub(crate) fn remove_statement(text: &str, node: SyntaxNode<'_>) -> tx0_diagnostics::Edit {
+    let mut edit = super::support::remove_line(text, node);
+    let before = &text[..edit.span.start as usize];
+    let indent = before.len() - before.trim_end_matches([' ', '\t']).len();
+    if before[..before.len() - indent].ends_with('\n') && edit.span.end > node.text_range().end {
+        edit.span =
+            tx0_diagnostics::Span::new(edit.span.start - u32::try_from(indent).unwrap_or(0), edit.span.end);
+    }
+    edit
+}

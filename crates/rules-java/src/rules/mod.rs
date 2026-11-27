@@ -12,6 +12,7 @@ mod accessor_wrong_field;
 mod any_http_method_mapping;
 mod any_origin_allowed;
 mod append_object_stream;
+mod approximate_math_constant;
 mod arithmetic_comparator;
 mod array_equals;
 mod array_to_string;
@@ -27,16 +28,22 @@ mod boolean_ternary;
 mod boxed_identity;
 mod boxing_constructor;
 mod broad_throw;
+mod c_style_array;
 mod cache_put_and_cacheable;
+mod case_folded_comparison;
 mod catch_null_pointer;
 mod catch_rethrow;
 mod catch_throwable;
+mod caught_monitor_state;
 mod char_as_capacity;
 mod class_fan_out;
 mod class_literal_is_instance;
 mod class_name_comparison;
+mod class_of_new_instance;
 mod cleartext_url;
 mod clone_without_super;
+mod cloneable_without_clone;
+mod close_in_resource_block;
 mod collapsible_if;
 mod command_from_strings;
 mod command_path_lookup;
@@ -56,9 +63,12 @@ mod constant_salt;
 mod cookie_protection_off;
 mod csrf_disabled;
 mod cyclomatic_complexity;
+mod dangling_else;
 mod deep_nesting;
+mod default_charset;
 mod default_typing_enabled;
 mod default_value_initializer;
+mod delete_on_exit;
 mod dereference_of_null;
 mod diamond;
 mod double_brace_initialization;
@@ -67,18 +77,23 @@ mod duplicate_condition;
 mod duplicate_factory_element;
 mod duplicate_lifecycle_method;
 mod duration_unit_mismatch;
+mod eager_log_message;
 mod early_thread_start;
 mod empty_block;
 mod empty_catch;
+mod empty_class;
 mod empty_database_password;
 mod empty_method;
+mod empty_string_conversion;
 mod equals_crossed_fields;
 mod equals_null;
 mod equals_overload;
 mod equals_unchecked_cast;
 mod equals_unrelated_type;
 mod equals_without_hashcode;
+mod error_subclass;
 mod exception_name_mismatch;
+mod explicit_array_initializer;
 mod explicit_gc;
 mod exposed_static_state;
 mod external_storage;
@@ -87,6 +102,7 @@ mod facts;
 mod field_naming;
 mod final_proxied_class;
 mod finalize_call;
+mod finalize_clears_fields;
 mod finalize_overload;
 mod finalize_override;
 mod finalize_without_super;
@@ -94,6 +110,7 @@ mod finalizers_on_exit;
 mod finally_jump;
 mod float_counter;
 mod float_equality;
+mod float_literal_cast;
 mod for_as_while;
 mod format_arguments;
 mod fresh_get_instance;
@@ -106,6 +123,8 @@ mod hashcode_without_equals;
 mod identical_branches;
 mod identical_operands;
 mod identity_map_value_key;
+mod if_after_closing_brace;
+mod if_chain_without_else;
 mod ignored_read_count;
 mod ignored_result;
 mod ignored_serial_version;
@@ -117,6 +136,8 @@ mod incomplete_copy_constructor;
 mod index_of_positive;
 mod inexact_bigdecimal_literal;
 mod insecure_xml_signature;
+mod instance_initializer;
+mod instanceof_on_caught;
 mod instantiable_utility_class;
 mod int_bits_to_double;
 mod int_product_widened;
@@ -127,17 +148,23 @@ mod inverted_clamp;
 mod invisible_annotation_lookup;
 mod iterator_next_without_end;
 mod javascript_interface;
+mod jdbc_driver_load;
 mod jdbc_index_zero;
 mod key_set_lookup;
 mod keyword_as_name;
+mod labeled_statement;
 mod lambda_param_parens;
 mod lambda_return_block;
 mod ldap_unsafe_options;
+mod legacy_date_api;
 mod legacy_synchronized_class;
+mod local_hides_field;
 mod local_naming;
 mod lock_on_get_class;
 mod lock_on_lock_object;
 mod lock_on_value;
+mod log_and_rethrow;
+mod logger_of_other_class;
 mod long_anonymous_class;
 mod long_case;
 mod long_condition;
@@ -150,15 +177,19 @@ mod loop_exits;
 mod loop_inequality;
 mod loop_never_entered;
 mod lost_exception_cause;
+mod lowercase_literal_suffix;
 mod magic_number;
+mod manual_array_copy;
 mod many_autowired_constructors;
 mod mask_with_zero;
 mod member_names_differ_by_case;
+mod mergeable_catches;
 mod method_named_like_class;
 mod method_naming;
 mod metrics;
 mod mismatched_lookup_type;
 mod missing_braces;
+mod missing_override_annotation;
 mod missing_serial_version;
 mod misspelled_object_method;
 mod mixed_box_conditional;
@@ -167,16 +198,22 @@ mod modifier_order;
 mod monitor_call_on_condition;
 mod monitor_on_thread;
 mod monitor_without_lock;
+mod multiple_declarators;
 mod mutable_enum_field;
 mod nan_check;
 mod native_deserialization;
+mod needless_boxing;
 mod needless_import;
 mod negated_equality;
+mod negated_ternary_condition;
 mod negative_size_check;
+mod nested_assignment;
 mod nested_conditional;
 mod nested_switch;
 mod nested_test_class_unmarked;
 mod nested_try;
+mod no_op_arithmetic;
+mod non_short_circuit_logic;
 mod notify_one;
 mod null_check_before_instanceof;
 mod null_from_compute;
@@ -186,6 +223,7 @@ mod null_where_empty_expected;
 mod octal_literal;
 mod odd_remainder;
 mod optional_null_comparison;
+mod optional_of_collection;
 mod optional_parameter;
 mod out_of_range_comparison;
 mod out_of_range_date_field;
@@ -193,11 +231,15 @@ mod overridable_call_in_constructor;
 mod overwritten_entry;
 mod overwritten_increment;
 mod package_naming;
+mod pass_through_override;
 mod pattern;
 mod predictable_secret;
 mod primitive_array_as_list;
 mod print_stack_trace;
+mod private_read_resolve;
 mod process_exit;
+mod public_finalize;
+mod public_instance_field;
 mod public_temp_path;
 mod quadratic_string_building;
 mod query_from_strings;
@@ -205,7 +247,9 @@ mod raw_empty_collection;
 mod raw_type;
 mod reassigned_lock_field;
 mod record_array_component;
+mod redundant_jump;
 mod redundant_modifier;
+mod redundant_throws;
 mod reference_comparison;
 mod reflective_class_load;
 mod regex;
@@ -251,23 +295,31 @@ mod sign_extended_byte;
 mod signed_byte_read;
 mod single_pass_loop;
 mod single_use_random;
+mod size_compared_for_emptiness;
 mod skipped_junit_test;
 mod sleep_while_locked;
 mod split_metacharacter;
 mod spring_app_default_package;
 mod spring_handler_signature;
+mod statement_prepared_in_loop;
 mod static_member_annotation;
+mod static_written_from_instance;
 mod stray_semicolon;
 mod stray_semicolon_body;
+mod stream_for_each;
+mod string_copy_constructor;
 mod string_identity;
 mod string_to_string;
 mod support;
+mod suppressed_warnings;
 mod swallowed_interrupt;
 mod swapped_assign_operator;
 mod switch_fallthrough;
 mod switch_shape;
+mod synchronized_read_object;
 mod task_comment;
 mod thread_as_runnable;
+mod thread_group_use;
 mod thread_run;
 mod thread_without_task;
 mod throw_in_finally;
@@ -275,10 +327,12 @@ mod too_many_fields;
 mod too_many_methods;
 mod too_many_parameters;
 mod too_many_returns;
+mod transient_without_serialization;
 mod truncated_random;
 mod trust_all_certificates;
 mod trust_all_packages;
 mod type_naming;
+mod type_parameter_hides_outer;
 mod type_parameter_naming;
 mod unchecked_optional_get;
 mod unchecked_read_cast;
@@ -303,6 +357,8 @@ mod unused_private_field;
 mod unused_private_method;
 mod unused_private_type;
 mod unused_stream;
+mod unused_type_parameter;
+mod url_equality;
 mod value_based_identity;
 mod volatile_compound;
 mod wait_holding_two_locks;
@@ -333,6 +389,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
     rules.extend(design());
     rules.extend(api_misuse());
     rules.extend(smells_and_conventions());
+    rules.extend(idioms_and_smells());
     rules.extend(security_patterns());
     rules.extend(frameworks_and_tests());
     rules.extend(regular_expressions());
@@ -713,6 +770,67 @@ fn security_patterns() -> Vec<Box<dyn Rule>> {
     ]
 }
 
+/// Smells and idioms: simpler forms, needless work, logging, declarations and inheritance.
+fn idioms_and_smells() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(size_compared_for_emptiness::SizeComparedForEmptiness::new()),
+        Box::new(needless_boxing::NeedlessBoxing::new()),
+        Box::new(default_charset::DefaultCharset::new()),
+        Box::new(jdbc_driver_load::JdbcDriverLoad::new()),
+        Box::new(eager_log_message::EagerLogMessage::new()),
+        Box::new(logger_of_other_class::LoggerOfOtherClass::new()),
+        Box::new(log_and_rethrow::LogAndRethrow::new()),
+        Box::new(redundant_jump::RedundantJump::new()),
+        Box::new(if_after_closing_brace::IfAfterClosingBrace::new()),
+        Box::new(dangling_else::DanglingElse::new()),
+        Box::new(nested_assignment::NestedAssignment::new()),
+        Box::new(non_short_circuit_logic::NonShortCircuitLogic::new()),
+        Box::new(no_op_arithmetic::NoOpArithmetic::new()),
+        Box::new(pass_through_override::PassThroughOverride::new()),
+        Box::new(static_written_from_instance::StaticWrittenFromInstance::new()),
+        Box::new(url_equality::UrlEquality::new()),
+        Box::new(instance_initializer::InstanceInitializer::new()),
+        Box::new(c_style_array::CStyleArray::new()),
+        Box::new(multiple_declarators::MultipleDeclarators::new()),
+        Box::new(lowercase_literal_suffix::LowercaseLiteralSuffix::new()),
+        Box::new(empty_class::EmptyClass::new()),
+        Box::new(labeled_statement::LabeledStatement::new()),
+        Box::new(public_instance_field::PublicInstanceField::new()),
+        Box::new(if_chain_without_else::IfChainWithoutElse::new()),
+        Box::new(negated_ternary_condition::NegatedTernaryCondition::new()),
+        Box::new(empty_string_conversion::EmptyStringConversion::new()),
+        Box::new(float_literal_cast::FloatLiteralCast::new()),
+        Box::new(explicit_array_initializer::ExplicitArrayInitializer::new()),
+        Box::new(legacy_date_api::LegacyDateApi::new()),
+        Box::new(suppressed_warnings::SuppressedWarnings::new()),
+        Box::new(thread_group_use::ThreadGroupUse::new()),
+        Box::new(delete_on_exit::DeleteOnExit::new()),
+        Box::new(error_subclass::ErrorSubclass::new()),
+        Box::new(caught_monitor_state::CaughtMonitorState::new()),
+        Box::new(instanceof_on_caught::InstanceofOnCaught::new()),
+        Box::new(private_read_resolve::PrivateReadResolve::new()),
+        Box::new(public_finalize::PublicFinalize::new()),
+        Box::new(finalize_clears_fields::FinalizeClearsFields::new()),
+        Box::new(transient_without_serialization::TransientWithoutSerialization::new()),
+        Box::new(cloneable_without_clone::CloneableWithoutClone::new()),
+        Box::new(synchronized_read_object::SynchronizedReadObject::new()),
+        Box::new(mergeable_catches::MergeableCatches::new()),
+        Box::new(close_in_resource_block::CloseInResourceBlock::new()),
+        Box::new(class_of_new_instance::ClassOfNewInstance::new()),
+        Box::new(case_folded_comparison::CaseFoldedComparison::new()),
+        Box::new(string_copy_constructor::StringCopyConstructor::new()),
+        Box::new(manual_array_copy::ManualArrayCopy::new()),
+        Box::new(statement_prepared_in_loop::StatementPreparedInLoop::new()),
+        Box::new(local_hides_field::LocalHidesField::new()),
+        Box::new(unused_type_parameter::UnusedTypeParameter::new()),
+        Box::new(type_parameter_hides_outer::TypeParameterHidesOuter::new()),
+        Box::new(missing_override_annotation::MissingOverrideAnnotation::new()),
+        Box::new(stream_for_each::StreamForEach::new()),
+        Box::new(optional_of_collection::OptionalOfCollection::new()),
+        Box::new(approximate_math_constant::ApproximateMathConstant::new()),
+        Box::new(redundant_throws::RedundantThrows::new()),
+    ]
+}
 
 /// Metadata of a rule in the `tx0/java` package, at version 1 and without parameters.
 fn info(name: &str, tier: Tier, level: Level, tags: &[&str], summary: &str) -> RuleInfo {
