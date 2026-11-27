@@ -246,7 +246,7 @@ fn dereferences_of_null_on_every_path_are_null_in_every_run() {
         let program = g.draw(program);
         let body = build(&program);
         let nulls = nullness(&body, Limits::default());
-        let site_of = |block: BlockId, inst: usize| match &body.block(block).insts[inst] {
+        let site_of = |block: BlockId, inst: usize| match &body.insts_of(block)[inst] {
             Inst::Load { dst, .. } => body.value(*dst).span.start,
             _ => unreachable!("dereferences are loads"),
         };

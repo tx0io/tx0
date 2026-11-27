@@ -93,12 +93,12 @@ fn origins(body: &Body) -> Vec<Origin> {
         for block in &body.blocks {
             for (edge, kind) in block.term.edges() {
                 let offset = usize::from(kind == EdgeKind::Unwind);
-                let target = &body.block(edge.block).params;
+                let target = body.params_of(edge.block);
                 if offset == 1 && origins[target[0].index()] != Origin::Other {
                     origins[target[0].index()] = Origin::Other;
                     changed = true;
                 }
-                for (j, arg) in edge.args.iter().enumerate() {
+                for (j, arg) in body.list(edge.args).iter().enumerate() {
                     let param = target[j + offset].index();
                     let before = origins[param];
                     let incoming = origins[arg.index()];
@@ -132,7 +132,7 @@ pub fn summarize(body: &Body, constants: &Constants, nullness: &Nullnesses) -> S
     let mut unknown_calls = 0u8;
     for id in body.block_ids() {
         let block = body.block(id);
-        for inst in &block.insts {
+        for inst in body.insts_of(id) {
             if let Inst::Call(call) = inst
                 && !matches!(call.callee, Callee::Static(_))
             {
@@ -146,6 +146,7 @@ pub fn summarize(body: &Body, constants: &Constants, nullness: &Nullnesses) -> S
             Terminator::Return(results)
                 if constants.is_reachable(id) && nullness.results.end[id.index()].is_reached() =>
             {
+                let results = body.list(*results);
                 if values.len() < results.len() {
                     values.resize(results.len(), Value::Unreached);
                     nulls.resize(results.len(), None);

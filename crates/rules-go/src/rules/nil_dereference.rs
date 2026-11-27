@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_dataflow::{Limits, nullness};
+use tx0_dataflow::{Limits, may_dereference_null, nullness};
 use tx0_go::kind::{
     ASSIGN_STMT, BANG_EQ, BINARY_EXPR, CALL_EXPR, CASE_CLAUSE, DEFER_STMT, EQ_EQ, EXPR_LIST, EXPR_STMT,
     IDENT, INDEX_EXPR, NAME, PARAM_DECL, PAREN_EXPR, RESULT, SELECTOR_EXPR, SHORT_VAR_DECL, STAR,
@@ -57,7 +57,7 @@ impl Default for NilDereference {
 
 /// Whether a body has a null constant at all; without one nothing can be nil.
 fn has_null(body: &Body) -> bool {
-    body.blocks.iter().flat_map(|b| &b.insts).any(|i| matches!(i, Inst::Const { value: Constant::Null, .. }))
+    body.insts.iter().any(|i| matches!(i, Inst::Const { value: Constant::Null, .. }))
 }
 
 impl Rule for NilDereference {
@@ -81,17 +81,23 @@ impl Rule for NilDereference {
 fn check_body(cx: &mut Context<'_>, lowered: &LoweredBody) {
     let tree = cx.tree();
     let body = &lowered.body;
-    if body.flags.contains(BodyFlags::OPAQUE) || !has_null(body) || recovers(tree.node(lowered.node)) {
+    if body.flags.contains(BodyFlags::OPAQUE)
+        || !has_null(body)
+        || !may_dereference_null(body)
+        || recovers(tree.node(lowered.node))
+    {
         return;
     }
     let facts = nullness(body, Limits::default());
     for deref in facts.derefs.iter().filter(|d| d.always) {
-        let span = body.block(deref.block).spans[deref.inst];
+        let span = body.spans_of(deref.block)[deref.inst];
         let Some(node) = covering(tree.root(), span.start, span.end) else { continue };
         let name = body.value(deref.value).name.map(|s| body.symbol(s).to_owned());
         let subject = name.map_or_else(|| "this value".to_owned(), |n| format!("`{n}`"));
-        let message = match &body.block(deref.block).insts[deref.inst] {
-            Inst::Store { place: Place::Index { .. } | Place::Dynamic { .. }, .. } => {
+        let message = match &body.insts_of(deref.block)[deref.inst] {
+            Inst::Store { place, .. }
+                if matches!(body.place(*place), Place::Index { .. } | Place::Dynamic { .. }) =>
+            {
                 format!("{subject} is nil here, so assigning an element to it panics")
             }
             _ => format!("{subject} is nil here, so dereferencing it panics"),

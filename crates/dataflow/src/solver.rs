@@ -1,8 +1,10 @@
 //! A worklist solver for dataflow analyses over the blocks of a body.
 
-use std::collections::BTreeSet;
+use std::cell::RefCell;
 
 use tx0_ir::{BlockId, Body};
+
+use crate::graph::Preds;
 
 /// The facts at one point of a body. Joining must be commutative, associative and
 /// idempotent, and the facts must form a lattice of finite height, or the analysis must
@@ -89,12 +91,19 @@ pub struct Results<S> {
 /// postorder for backward ones. Blocks of a finished body are numbered in reverse
 /// postorder, so this is the order of block numbers, or its reverse.
 pub fn solve<A: Analysis>(analysis: &A, body: &Body, limits: Limits) -> Results<A::State> {
+    // A solve inside an analysis finds the buffers taken and starts with empty ones.
+    let mut scratch = SCRATCH.with(RefCell::take);
     let n = u32::try_from(body.blocks.len()).unwrap_or(u32::MAX);
-    let priority: Vec<u32> = match A::DIRECTION {
-        Direction::Forward => (0..n).collect(),
-        Direction::Backward => (0..n).rev().collect(),
-    };
-    solve_in_order(analysis, body, limits, &priority)
+    let mut priority = std::mem::take(&mut scratch.priority);
+    priority.clear();
+    match A::DIRECTION {
+        Direction::Forward => priority.extend(0..n),
+        Direction::Backward => priority.extend((0..n).rev()),
+    }
+    let results = solve_with(analysis, body, limits, &priority, &mut scratch);
+    scratch.priority = priority;
+    SCRATCH.with(|cell| cell.replace(scratch));
+    results
 }
 
 /// Solves an analysis, taking blocks from the worklist by the lowest `priority[block]`.
@@ -110,9 +119,72 @@ pub fn solve_in_order<A: Analysis>(
     limits: Limits,
     priority: &[u32],
 ) -> Results<A::State> {
+    solve_with(analysis, body, limits, priority, &mut Scratch::default())
+}
+
+/// The buffers of the solver, kept per thread so that solving many small bodies does not
+/// allocate them again for each.
+#[derive(Default)]
+struct Scratch {
+    priority: Vec<u32>,
+    by_priority: Vec<u32>,
+    visits: Vec<u32>,
+    reached: Vec<bool>,
+    worklist: Worklist,
+    preds: Preds,
+}
+
+thread_local! {
+    static SCRATCH: RefCell<Scratch> = RefCell::new(Scratch::default());
+}
+
+/// A set of priorities that gives back the lowest first, as a bit set.
+#[derive(Default)]
+struct Worklist {
+    words: Vec<u64>,
+    /// No word before this one has a bit set.
+    low: usize,
+}
+
+impl Worklist {
+    fn reset(&mut self, n: usize) {
+        self.words.clear();
+        self.words.resize(n.div_ceil(64), 0);
+        self.low = self.words.len();
+    }
+
+    fn insert(&mut self, p: u32) {
+        let word = p as usize / 64;
+        self.words[word] |= 1 << (p % 64);
+        self.low = self.low.min(word);
+    }
+
+    fn pop_first(&mut self) -> Option<u32> {
+        while self.low < self.words.len() {
+            let word = self.words[self.low];
+            if word != 0 {
+                let bit = word.trailing_zeros();
+                self.words[self.low] &= !(1 << bit);
+                return Some(u32::try_from(self.low * 64).unwrap_or(u32::MAX) + bit);
+            }
+            self.low += 1;
+        }
+        None
+    }
+}
+
+fn solve_with<A: Analysis>(
+    analysis: &A,
+    body: &Body,
+    limits: Limits,
+    priority: &[u32],
+    scratch: &mut Scratch,
+) -> Results<A::State> {
     let n = body.blocks.len();
     assert_eq!(priority.len(), n, "one priority per block");
-    let mut by_priority = vec![u32::MAX; n];
+    let Scratch { by_priority, visits, reached, worklist, preds, .. } = scratch;
+    by_priority.clear();
+    by_priority.resize(n, u32::MAX);
     for (block, &p) in priority.iter().enumerate() {
         let slot = by_priority.get_mut(p as usize).expect("priorities are block numbers");
         assert_eq!(*slot, u32::MAX, "priorities are distinct");
@@ -121,14 +193,11 @@ pub fn solve_in_order<A: Analysis>(
     let bottom = analysis.bottom(body);
     let mut start = vec![bottom.clone(); n];
     let mut end = vec![bottom; n];
-    let mut visits = vec![0u32; n];
-    let mut reached = vec![false; n];
-    let mut worklist: BTreeSet<u32> = BTreeSet::new();
-    // Distinct predecessors: `predecessors` lists one per edge, in block order.
-    let mut preds = body.predecessors();
-    for list in &mut preds {
-        list.dedup();
-    }
+    visits.clear();
+    visits.resize(n, 0);
+    reached.clear();
+    reached.resize(n, false);
+    worklist.reset(n);
     match A::DIRECTION {
         Direction::Forward => {
             if n > 0 {
@@ -138,6 +207,8 @@ pub fn solve_in_order<A: Analysis>(
             }
         }
         Direction::Backward => {
+            // Distinct predecessors, in block order.
+            preds.compute(body);
             for id in body.block_ids() {
                 if body.block(id).term.successors().next().is_none() {
                     end[id.index()] = analysis.boundary(body);
@@ -151,7 +222,7 @@ pub fn solve_in_order<A: Analysis>(
     while let Some(p) = worklist.pop_first() {
         let block = BlockId(by_priority[p as usize]);
         let index = block.index();
-        steps += 1 + body.block(block).insts.len() as u64;
+        steps += 1 + u64::from(body.block(block).len);
         if steps > limits.steps {
             return Results { start, end, complete: false, steps };
         }
@@ -181,18 +252,13 @@ pub fn solve_in_order<A: Analysis>(
             Direction::Backward => {
                 let mut state = end[index].clone();
                 analysis.transfer_block(body, block, &mut state);
-                for &pred in &preds[index] {
-                    let edges: Vec<usize> = body
-                        .block(pred)
-                        .term
-                        .edges()
-                        .enumerate()
-                        .filter(|(_, (edge, _))| edge.block == block)
-                        .map(|(i, _)| i)
-                        .collect();
-                    for i in edges {
+                for &pred in preds.of(block) {
+                    let target = pred.index();
+                    for (i, (edge, _)) in body.block(pred).term.edges().enumerate() {
+                        if edge.block != block {
+                            continue;
+                        }
                         let Some(carried) = analysis.transfer_edge(body, pred, i, &state) else { continue };
-                        let target = pred.index();
                         let changed = if visits[target] >= limits.widen_after {
                             end[target].widen(&carried)
                         } else {
