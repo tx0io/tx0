@@ -260,7 +260,7 @@ pub(crate) fn run(target: &Target, options: &Options, context: &Context) -> Resu
         .unwrap_or(true);
 
     let checker = checker();
-    let tier = Tree::open(&target.root, &checker, context, options.tier)?.config.tier;
+    let tier = Tree::open_in_memory(&target.root, &checker, context, options.tier)?.config.tier;
     let (requests, updates) = engine::spawn(target.clone(), context.clone(), options.tier, session.waker());
     let mut app = App::new(checker, Theme::new(dark, mode), target.root.clone(), tier, requests);
     app.show_timings = context.timings;
@@ -424,7 +424,8 @@ impl App {
     fn apply(&mut self, update: Update) {
         match update {
             Update::All { findings, ids, fresh, timing, files, tier } => {
-                let first = self.model.items.is_empty() && self.status.timing.is_none();
+                // The first check flashes nothing, also when parts of it were shown already.
+                let first = self.status.timing.is_none();
                 let before: HashSet<String> = self.model.items.iter().map(|i| i.id.clone()).collect();
                 let now = Instant::now();
                 let mut flash = false;
@@ -450,6 +451,14 @@ impl App {
                 self.status.files = files;
                 self.status.busy = None;
                 self.tier = tier;
+            }
+            Update::Part { findings, ids, fresh } => {
+                let anchor = self.model.anchor();
+                let mut items = std::mem::take(&mut self.model.items);
+                items.extend(
+                    findings.into_iter().zip(ids).zip(fresh).map(|((f, id), fresh)| self.item(f, id, fresh)),
+                );
+                self.model.replace_at(items, anchor);
             }
             Update::Files { replaced, timing } => {
                 self.update_times.push(timing.millis);
