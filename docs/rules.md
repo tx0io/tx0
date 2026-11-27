@@ -58,13 +58,36 @@ finds and why it is precise.
 | `tx0/python:raise-not-implemented` | default | warning | bug | `NotImplemented` is raised instead of `NotImplementedError` |
 | `tx0/python:redefined-function` | default | warning | bug | a function or class is defined again before the first definition is used |
 | `tx0/python:self-assignment` | default | warning | bug | a variable is assigned to itself |
+| `tx0/python:type-variable-name-mismatch` | default | warning | bug | a `TypeVar`, `ParamSpec`, `TypeVarTuple` or `NewType` is given a name that differs from the variable it is assigned to |
 | `tx0/python:unraised-exception` | default | warning | bug | an exception is created and dropped instead of raised |
 | `tx0/python:unreachable-code` | default | warning | bug | code that can never run |
 | `tx0/python:bare-except` | recommended | warning | bug | `except:` without a type also catches `KeyboardInterrupt` and `SystemExit` |
 | `tx0/python:identical-branches` | recommended | warning | bug | every branch of an if-else or conditional expression is the same |
 | `tx0/python:mutable-default-argument` | recommended | warning | bug | a parameter's default is a list, dict or set shared by all calls |
+| `tx0/python:tangled-function` | recommended | warning | maintainability | a function's branches and loops, weighted by how deep they nest, exceed the configured limit |
+| `tx0/python:ambiguous-name` | strict | warning | style | a variable, parameter, function or class is named `l`, `O` or `I` |
+| `tx0/python:case-only-name-clash` | strict | warning | smell | two members of a class have names that are equal apart from upper and lower case |
+| `tx0/python:class-attribute-name-style` | strict | note | style | a name assigned in a class body follows neither the configured style nor `UPPER_CASE` |
+| `tx0/python:class-name-style` | strict | note | style | the name of a class does not follow the configured case style |
+| `tx0/python:classmethod-first-parameter` | strict | note | style | a class method's first parameter, which receives the class, is not named `cls` |
+| `tx0/python:complex-class` | strict | warning | maintainability | the methods of a class together have more paths than the configured limit |
+| `tx0/python:exception-name-suffix` | strict | note | style | an exception class's name does not end in `Error`, `Exception` or `Warning` |
+| `tx0/python:first-parameter-not-self` | strict | warning | style | a method's first parameter, which receives the instance, is not named `self` |
+| `tx0/python:fstring-in-fstring` | strict | warning | maintainability | an f-string is written inside a replacement field of another f-string |
 | `tx0/python:fstring-without-placeholders` | strict | warning | style | an f-string has no replacement fields |
+| `tx0/python:function-name-style` | strict | note | style | the name of a function does not follow the configured case style |
+| `tx0/python:long-line` | strict | note | style | a line is wider than the configured number of characters |
+| `tx0/python:many-instance-attributes` | strict | warning | maintainability | the methods of a class assign more attributes of `self` than the configured limit |
+| `tx0/python:member-named-after-class` | strict | warning | smell | a method or attribute of a class has the class's own name |
+| `tx0/python:method-name-style` | strict | note | style | the name of a method does not follow the configured case style |
+| `tx0/python:module-name-style` | strict | note | style | a file's name is not a lowercase module name |
 | `tx0/python:none-comparison` | strict | warning | style | a value is compared with `None` using `==` or `!=` |
+| `tx0/python:parameter-name-style` | strict | note | style | a parameter's name does not follow the configured case style |
+| `tx0/python:too-many-locals` | strict | warning | maintainability | a function binds more local variables than the configured limit |
+| `tx0/python:undocumented-class` | strict | note | style | a public class has no docstring |
+| `tx0/python:undocumented-function` | strict | note | style | a public function or method has no docstring |
+| `tx0/python:undocumented-module` | strict | note | style | a module has no docstring |
+| `tx0/python:variable-name-style` | strict | note | style | a local variable's name does not follow the configured case style |
 
 ## JavaScript and TypeScript
 

@@ -817,3 +817,9 @@ fn after(node: SyntaxNode<'_>, kind: SyntaxKind) -> Option<SyntaxNode<'_>> {
 fn index_u32(index: usize) -> u32 {
     u32::try_from(index).expect("a syntax tree has fewer than 2^32 nodes")
 }
+
+/// Whether a name is one of the `builtins` module, as [`Target::Builtin`] resolves them.
+#[must_use]
+pub fn is_builtin_name(name: &str) -> bool {
+    BUILTINS.binary_search(&name).is_ok()
+}
