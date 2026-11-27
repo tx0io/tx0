@@ -11,6 +11,25 @@
 //! sources with their testsuite, the SQLite amalgamation, curl and Redis in `c-corpus`,
 //! and the Linux kernel in `linux`. `TX0_PP_SHOW=n` lists the first n differences, and
 //! `TX0_PP_SAMPLE=n` sets how many kernel files are taken.
+//!
+//! Of GCC's preprocessor testsuite, every file whose options are implemented and on which
+//! `gcc -E` succeeds gives GCC's tokens. Files that need one of the options in
+//! [`UNSUPPORTED`] are left out:
+//!
+//! - `-C` and `-CC` keep comments in the output, as tokens of their own, which this
+//!   preprocessor does not have; the comparison drops comments, so it could not check
+//!   them either.
+//! - `-dU` prints definitions where macros are used or tested, in an order GCC derives
+//!   from its own bookkeeping.
+//! - `-M` and `-MM` print dependencies instead of tokens; `-fdebug-cpp` prints GCC's
+//!   internal locations.
+//! - `-traditional-cpp`, `-fpreprocessed` and `-fdirectives-only` are other
+//!   preprocessors: the pre-standard one, one for text already preprocessed, and one that
+//!   carries out directives without replacing macros.
+//!
+//! Lines are compared where the tokens agree. The line of a token after a string with a
+//! line splice in it is where `gcc -E` prints it, which is the line the string starts on,
+//! not the line the token is on; this is the only kind of line difference left.
 
 mod support;
 
@@ -66,45 +85,38 @@ const UNSUPPORTED: &[&str] = &[
     "-fdirectives-only",
     "-C",
     "-CC",
-    "-dD",
-    "-dM",
-    "-dI",
     "-dU",
-    "-dN",
-    "-trigraphs",
-    "-ftrigraphs",
-    "-undef",
     "-lang-asm",
-    "-fno-dollars-in-identifiers",
     "-finput-charset",
     "-fexec-charset",
     "-fwide-exec-charset",
-    "-fextended-identifiers",
-    "-fno-extended-identifiers",
-    "-save-temps",
-    "-H",
     "-M",
     "-MM",
     "-fworking-directory",
-    "-g3",
     "-fdebug-cpp",
 ];
 
-/// The options of a testsuite file from its `dg-options` line, or `None` if it needs one
-/// this preprocessor does not implement.
+/// The options of a testsuite file from its `dg-options` and `dg-additional-options`
+/// lines, or `None` if it needs one this preprocessor does not implement.
 fn dg_options(text: &str) -> Option<Vec<String>> {
     let mut out = Vec::new();
     for line in text.lines() {
-        let Some(at) = line.find("dg-options \"") else { continue };
-        let rest = &line[at + 12..];
+        let Some(rest) = ["dg-options \"", "dg-additional-options \""]
+            .iter()
+            .find_map(|key| line.find(key).map(|at| &line[at + key.len()..]))
+        else {
+            continue;
+        };
         let Some(end) = rest.find('"') else { continue };
         for option in split_command(&rest[..end]) {
             if UNSUPPORTED.iter().any(|u| option == *u || option.starts_with(&format!("{u}="))) {
                 return None;
             }
+            // Of the dumps, those of macros and includes are implemented.
             let dump = option.len() > 2
                 && option.starts_with("-d")
-                && option[2..].chars().all(|c| c.is_ascii_uppercase());
+                && option[2..].chars().all(|c| c.is_ascii_uppercase())
+                && !option[2..].chars().all(|c| matches!(c, 'D' | 'N' | 'M' | 'I'));
             if dump
                 || option.starts_with("-x")
                 || option.starts_with("-std=c++")
@@ -118,10 +130,13 @@ fn dg_options(text: &str) -> Option<Vec<String>> {
             out.push(option);
         }
     }
-    let trigraph =
-        ["??=", "??/", "??'", "??(", "??)", "??!", "??<", "??>", "??-"].iter().any(|t| text.contains(t));
-    if text.contains("dg-do compile { target c++") || trigraph || text.contains("dg-additional-options") {
+    if text.contains("dg-do compile { target c++") {
         return None;
+    }
+    let epoch = "dg-set-compiler-env-var SOURCE_DATE_EPOCH \"";
+    if let Some(at) = text.find(epoch) {
+        let value = text[at + epoch.len()..].split('"').next().unwrap_or("");
+        out.push(format!("{}{value}", gcc::EPOCH));
     }
     Some(out)
 }

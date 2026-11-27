@@ -1,6 +1,6 @@
 //! Rendering a unit as text that the C parser can read.
 
-use crate::lex::is_ident_continue;
+use crate::lex::{Dialect, is_ident_ascii};
 use crate::token::{DIRECTIVE, Kind, LINE_START, SPACE, punctuator, small};
 use crate::{Session, Unit};
 
@@ -24,15 +24,27 @@ impl Rendered {
     }
 }
 
-/// Whether two tokens written side by side would lex differently.
-fn would_join(prev: &[u8], prev_kind: Kind, next: &[u8]) -> bool {
+/// Whether two tokens written side by side would lex differently in the dialect.
+fn would_join(prev: &[u8], prev_kind: Kind, next: &[u8], dialect: Dialect) -> bool {
     let (Some(&last), Some(&first)) = (prev.last(), next.first()) else { return false };
-    if is_ident_continue(last) && (is_ident_continue(first) || first == b'\'' || first == b'"') {
+    // Bytes outside ASCII may join into one character or identifier; a space is safe.
+    let ident = |b: u8| is_ident_ascii(b, dialect.dollars) || b >= 0x80 && dialect.extended;
+    if last >= 0x80 && first >= 0x80 {
+        return true;
+    }
+    if ident(last) && (ident(first) || first == b'\\' && dialect.extended) {
+        return true;
+    }
+    // An identifier may be the prefix of a literal.
+    if prev_kind == Kind::Ident && (first == b'\'' || first == b'"') {
+        return true;
+    }
+    if last == b'\\' && matches!(first, b'u' | b'U') && dialect.extended {
         return true;
     }
     if prev_kind == Kind::Number {
         // A preprocessing number goes on through letters, digits, dots and signs.
-        if is_ident_continue(first) || first == b'.' || first == b'\'' {
+        if ident(first) || first == b'.' || first == b'\'' && dialect.c23 {
             return true;
         }
         if matches!(first, b'+' | b'-') && matches!(last, b'e' | b'E' | b'p' | b'P') {
@@ -51,7 +63,7 @@ fn would_join(prev: &[u8], prev_kind: Kind, next: &[u8]) -> bool {
     // A punctuator that would grow into a longer one.
     let mut joined = prev.to_vec();
     joined.extend(next.iter().take(3));
-    punctuator(&joined, true, true).is_some_and(|(len, _)| len > prev.len())
+    punctuator(&joined, dialect.c23, dialect.digraphs).is_some_and(|(len, _)| len > prev.len())
 }
 
 pub(crate) fn render(unit: &Unit, session: &Session) -> Rendered {
@@ -67,7 +79,7 @@ pub(crate) fn render(unit: &Unit, session: &Session) -> Rendered {
             let line_start = t.flags & LINE_START != 0 && (t.kind != Kind::Hash || t.flags & DIRECTIVE != 0);
             if line_start || directive_edge {
                 text.push(b'\n');
-            } else if t.flags & SPACE != 0 || would_join(p, kind, spelling) {
+            } else if t.flags & SPACE != 0 || would_join(p, kind, spelling, unit.dialect) {
                 text.push(b' ');
             }
         }

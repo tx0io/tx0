@@ -192,3 +192,49 @@ fn macros_from_the_command_line() {
     let unit = session.preprocess(&config, "/t/m.c".as_ref());
     assert_eq!(unit.text(&session), "1 B 2 + 2");
 }
+
+fn date_and_time(epoch: Option<&str>) -> (String, usize) {
+    let mut session = tx0_c_preprocess::Session::new();
+    session.add_file("/t/d.c", "__DATE__ __TIME__ __DATE__\n");
+    let mut config = support::config("gnu17");
+    config.source_date_epoch = epoch.map(str::to_owned);
+    let unit = session.preprocess(&config, "/t/d.c".as_ref());
+    (unit.text(&session), unit.diagnostics.len())
+}
+
+#[test]
+fn source_date_epoch_sets_date_and_time() {
+    let fixed = (r#""??? ?? ????" "??:??:??" "??? ?? ????""#.to_owned(), 0);
+    assert_eq!(date_and_time(None), fixed);
+    for (epoch, date, time) in [
+        ("630333296", "Dec 22 1989", "12:34:56"),
+        ("0", "Jan  1 1970", "00:00:00"),
+        (" 007", "Jan  1 1970", "00:00:07"),
+        ("951782400", "Feb 29 2000", "00:00:00"),
+        ("253402300799", "Dec 31 9999", "23:59:59"),
+    ] {
+        let expected = format!("\"{date}\" \"{time}\" \"{date}\"");
+        assert_eq!(date_and_time(Some(epoch)), (expected, 0), "{epoch}");
+    }
+    // Values GCC rejects are reported once.
+    for epoch in ["", "AAA", "-1", "12 ", "0x10", "253402300800"] {
+        assert_eq!(date_and_time(Some(epoch)), (fixed.0.clone(), 1), "{epoch}");
+    }
+}
+
+#[test]
+fn source_date_epoch_formats_as_gcc_does() {
+    if !support::gcc::available() {
+        return;
+    }
+    let dir = tx0_testkit::TempDir::new();
+    let path = dir.path().join("d.c");
+    std::fs::write(&path, "__DATE__ __TIME__\n").expect("write");
+    tx0_testkit::check("source_date_epoch", 30, |g| {
+        let epoch = g.int_in(0..=253_402_300_799u64).to_string();
+        let args = vec![format!("{}{epoch}", support::gcc::EPOCH)];
+        let theirs = support::gcc::preprocess(&args, &path, false, false).expect("gcc runs");
+        let ours = date_and_time(Some(&epoch)).0;
+        assert_eq!(support::gcc::tokens(&theirs)[..2], support::gcc::tokens(ours.as_bytes())[..2], "{epoch}");
+    });
+}

@@ -8,6 +8,7 @@ use std::sync::Arc;
 use tx0_fingerprint::{Fingerprint, StableHasher};
 
 use crate::files::normalize;
+use crate::lex::Dialect;
 use crate::profile::Profile;
 
 /// A language standard: the year of the C standard and whether GNU extensions are on.
@@ -75,6 +76,21 @@ pub enum EmbedMode {
     Opaque,
 }
 
+/// Which macro definitions the output shows, as GCC's `-d` options ask.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum MacroDump {
+    #[default]
+    None,
+    /// `-dN`: `#define` and `#undef` directives where they stand, with names only.
+    Names,
+    /// `-dD`, or `-g3`: `#define` and `#undef` directives where they stand, the predefined
+    /// macros first.
+    Definitions,
+    /// `-dM`: only the definitions of all macros at the end, sorted by name, instead of the
+    /// tokens.
+    Only,
+}
+
 /// A macro given on the command line.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum CommandMacro {
@@ -82,10 +98,23 @@ pub enum CommandMacro {
     Define(String),
     /// `-U name`.
     Undef(String),
+    /// `-A pred=answer` or `-A pred(answer)`.
+    Assert(String),
+    /// `-A -pred=answer`, or `-A -pred` for all answers; without the `-`.
+    Unassert(String),
+}
+
+/// The operand of `#assert` or `#unassert` for an assertion given as `pred=answer`.
+fn assertion_operand(assertion: &str) -> String {
+    match assertion.split_once('=') {
+        Some((pred, answer)) => format!("{pred}({answer})"),
+        None => assertion.to_owned(),
+    }
 }
 
 /// What a translation unit is preprocessed with.
 #[derive(Clone, Debug)]
+#[allow(clippy::struct_excessive_bools, reason = "independent options of the command line")]
 pub struct Config {
     pub profile: Arc<Profile>,
     pub std: Std,
@@ -110,6 +139,25 @@ pub struct Config {
     pub embed: EmbedMode,
     /// The directory relative paths are taken from.
     pub directory: PathBuf,
+    /// `-trigraphs`: trigraphs are replaced whatever the standard. Without it they are
+    /// replaced in the ISO modes before C23, as GCC does, and only warned about otherwise.
+    pub trigraphs: bool,
+    /// `$` in identifiers; `-fno-dollars-in-identifiers` turns it off.
+    pub dollars: bool,
+    /// `-fextended-identifiers` or `-fno-extended-identifiers`; by default identifiers
+    /// may contain universal character names and UTF-8 from C99 on.
+    pub extended_identifiers: Option<bool>,
+    /// `-undef`: only the standard macros are predefined, and no assertions.
+    pub undef: bool,
+    /// The value `SOURCE_DATE_EPOCH` would have in GCC's environment: seconds since 1970,
+    /// which set `__DATE__` and `__TIME__` as GCC sets them. It is never read from this
+    /// process's environment. Without it, they are fixed strings of question marks, so
+    /// that output does not depend on the clock.
+    pub source_date_epoch: Option<String>,
+    /// `-dD`, `-dN` or `-dM`.
+    pub macro_dump: MacroDump,
+    /// `-dI`: `#include` directives are kept in the output, before what they include.
+    pub dump_includes: bool,
 }
 
 impl Config {
@@ -132,6 +180,32 @@ impl Config {
             flags: Vec::new(),
             embed: EmbedMode::Tokens,
             directory: PathBuf::new(),
+            trigraphs: false,
+            dollars: true,
+            extended_identifiers: None,
+            undef: false,
+            source_date_epoch: None,
+            macro_dump: MacroDump::None,
+            dump_includes: false,
+        }
+    }
+
+    /// Whether trigraphs are replaced.
+    #[must_use]
+    pub fn replaces_trigraphs(&self) -> bool {
+        self.trigraphs || !self.std.gnu && self.std.year < 2023
+    }
+
+    /// How files are lexed; `//` comments may still be turned on in system headers.
+    pub(crate) fn dialect(&self) -> Dialect {
+        let std = self.std;
+        Dialect {
+            c23: std.c23(),
+            digraphs: std.gnu || std.year >= 1994,
+            c99: std.gnu || std.year >= 1999,
+            line_comments: std.gnu || std.year >= 1999,
+            extended: self.extended_identifiers.unwrap_or(std.year >= 1999),
+            dollars: self.dollars,
         }
     }
 
@@ -146,6 +220,7 @@ impl Config {
             let p = Path::new(p);
             if p.is_absolute() { p.to_path_buf() } else { normalize(&directory.join(p)) }
         };
+        let mut debug_macros = false;
         let mut i = 0;
         while i < args.len() {
             let arg = args[i].as_str();
@@ -182,6 +257,40 @@ impl Config {
                 if let Some(name) = value("-U") {
                     config.macros.push(CommandMacro::Undef(name));
                 }
+            } else if arg.starts_with("-A") {
+                if let Some(assertion) = value("-A") {
+                    config.macros.push(match assertion.strip_prefix('-') {
+                        Some(rest) => CommandMacro::Unassert(rest.to_owned()),
+                        None => CommandMacro::Assert(assertion),
+                    });
+                }
+            } else if let Some(letters) =
+                arg.strip_prefix("-d").filter(|l| !l.is_empty() && l.bytes().all(|b| b.is_ascii_uppercase()))
+            {
+                for letter in letters.bytes() {
+                    match letter {
+                        b'D' => config.macro_dump = MacroDump::Definitions,
+                        b'N' => config.macro_dump = MacroDump::Names,
+                        b'M' => config.macro_dump = MacroDump::Only,
+                        b'I' => config.dump_includes = true,
+                        _ => {}
+                    }
+                }
+            } else if let Some(level) = arg
+                .strip_prefix("-ggdb")
+                .or_else(|| arg.strip_prefix("-g"))
+                .filter(|l| l.is_empty() || l.len() == 1 && l.as_bytes()[0].is_ascii_digit())
+            {
+                // With -E, the last debugging level of 3 keeps definitions, as -dD does.
+                debug_macros = level == "3";
+            } else if arg == "-undef" {
+                config.undef = true;
+            } else if matches!(arg, "-trigraphs" | "--trigraphs") {
+                config.trigraphs = true;
+            } else if matches!(arg, "-fdollars-in-identifiers" | "-fno-dollars-in-identifiers") {
+                config.dollars = arg == "-fdollars-in-identifiers";
+            } else if matches!(arg, "-fextended-identifiers" | "-fno-extended-identifiers") {
+                config.extended_identifiers = Some(arg == "-fextended-identifiers");
             } else if let Some(name) = arg.strip_prefix("-std=") {
                 if let Some(std) = Std::parse(name) {
                     config.std = std;
@@ -197,6 +306,9 @@ impl Config {
             }
             i += 1;
         }
+        if debug_macros && config.macro_dump == MacroDump::None {
+            config.macro_dump = MacroDump::Definitions;
+        }
         config
     }
 
@@ -206,11 +318,12 @@ impl Config {
         Self::from_args(profile, command.arguments.get(1..).unwrap_or(&[]), &command.directory)
     }
 
-    /// The directories searched for `#include "..."` after the including file's own, and
-    /// the index in it where the angle-bracket search starts. Duplicates are removed, as
-    /// GCC does: a directory given twice is searched where it first appears, and one
-    /// given both as a user and as a system directory is searched as a system directory.
-    pub(crate) fn search_path(&self) -> (Vec<PathBuf>, usize) {
+    /// The directories searched for `#include "..."` after the including file's own, the
+    /// index in it where the angle-bracket search starts, and the index from which on the
+    /// directories hold system headers. Duplicates are removed, as GCC does: a directory
+    /// given twice is searched where it first appears, and one given both as a user and as
+    /// a system directory is searched as a system directory.
+    pub(crate) fn search_path(&self) -> (Vec<PathBuf>, usize, usize) {
         let mut system: Vec<PathBuf> = self.system_dirs.iter().map(|p| normalize(p)).collect();
         if !self.no_std_inc {
             system.extend(self.profile.system_dirs.iter().map(|p| normalize(p)));
@@ -221,6 +334,7 @@ impl Config {
                 angle.push(dir);
             }
         }
+        let user = angle.len();
         for dir in system.into_iter().chain(self.after_dirs.iter().map(|p| normalize(p))) {
             if !angle.contains(&dir) {
                 angle.push(dir);
@@ -235,23 +349,31 @@ impl Config {
         }
         let start = quote.len();
         quote.extend(angle);
-        (quote, start)
+        (quote, start, start + user)
     }
 
-    /// The text that defines the predefined macros of the profile.
+    /// The text that defines the predefined macros and assertions of the profile.
     pub(crate) fn builtin_text(&self) -> String {
         let mut flags = vec![format!("-std={}", self.std.name())];
         flags.extend(self.flags.iter().cloned());
+        if self.undef {
+            flags.push("-undef".to_owned());
+        }
         let mut text = String::new();
         for define in self.profile.predefined(&flags) {
             text.push_str("#define ");
             text.push_str(&define);
             text.push('\n');
         }
+        for assertion in self.profile.predefined_assertions(&flags) {
+            text.push_str("#assert ");
+            text.push_str(&assertion_operand(&assertion));
+            text.push('\n');
+        }
         text
     }
 
-    /// The text that applies `-D`, `-U`, `-imacros` and `-include`.
+    /// The text that applies `-D`, `-U` and `-A`.
     pub(crate) fn command_line_text(&self) -> String {
         let mut text = String::new();
         for m in &self.macros {
@@ -267,6 +389,14 @@ impl Config {
                     text.push_str("#undef ");
                     text.push_str(name);
                 }
+                CommandMacro::Assert(assertion) => {
+                    text.push_str("#assert ");
+                    text.push_str(&assertion_operand(assertion));
+                }
+                CommandMacro::Unassert(assertion) => {
+                    text.push_str("#unassert ");
+                    text.push_str(&assertion_operand(assertion));
+                }
             }
             text.push('\n');
         }
@@ -276,17 +406,24 @@ impl Config {
     /// A fingerprint of everything in the configuration that can change how a header
     /// reads, other than macros: the cache of headers is keyed by it.
     pub(crate) fn fingerprint(&self) -> Fingerprint {
-        let mut hasher = StableHasher::new("tx0 c preprocess config v1");
-        let (path, start) = self.search_path();
+        let mut hasher = StableHasher::new("tx0 c preprocess config v2");
+        let (path, start, system) = self.search_path();
         hasher.write(&(path.len() as u64));
         for dir in &path {
             hasher.write(&dir.to_string_lossy().into_owned());
         }
         hasher.write(&(start as u64));
+        hasher.write(&(system as u64));
         hasher.write(&self.std.year);
         hasher.write(&self.std.gnu);
         hasher.write(&self.profile.to_text());
         hasher.write(&matches!(self.embed, EmbedMode::Opaque));
+        hasher.write(&self.replaces_trigraphs());
+        hasher.write(&self.dollars);
+        hasher.write(&self.dialect().extended);
+        hasher.write(&self.source_date_epoch.as_deref().unwrap_or("\0"));
+        hasher.write(&(self.macro_dump as u8));
+        hasher.write(&self.dump_includes);
         hasher.finish()
     }
 }

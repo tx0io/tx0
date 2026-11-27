@@ -42,6 +42,7 @@ pub(crate) struct CacheKey {
     /// Index in the search path, `u32::MAX` for none.
     pub(crate) dir: u32,
     pub(crate) config: Fingerprint,
+    pub(crate) system: bool,
 }
 
 #[derive(Debug)]

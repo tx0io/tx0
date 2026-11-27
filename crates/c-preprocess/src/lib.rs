@@ -33,9 +33,27 @@
 //! - `#line` and GCC's line markers, `_Pragma`, `#embed` with its parameters, `__FILE__`,
 //!   `__LINE__`, `__COUNTER__`, `__INCLUDE_LEVEL__`, `__FILE_NAME__` and `__BASE_FILE__`.
 //!   `__DATE__` and `__TIME__` are fixed strings, since output must not depend on the
-//!   clock.
+//!   clock, unless the configuration gives `SOURCE_DATE_EPOCH`, as GCC reads it from its
+//!   environment.
+//! - Directives among the arguments of a macro, as GCC treats them: conditionals and
+//!   definitions take effect, `#pragma` comes out before the expansion, the tokens of
+//!   `#embed` are part of the arguments, and the end of a file `#include` reads there
+//!   ends the arguments with an error.
 //! - Directives that the preprocessor does not carry out, `#pragma` and `#ident`, are
 //!   kept in the output as tokens with the [`DIRECTIVE`] flag, as `gcc -E` keeps them.
+//! - What `gcc -E` prints for `-dD`, `-dN`, `-dM` and `-dI` ([`MacroDump`]) and for
+//!   `-g3`: definitions and inclusions as directive lines in the output.
+//! - GCC's assertions: `#assert`, `#unassert`, `#pred(answer)` and `#pred` in `#if`, the
+//!   ones the profile predefines for the target, such as `#cpu(x86_64)`, and `-A`. With
+//!   `-undef`, only the standard macros are predefined, and no assertions.
+//! - Lexing as the standard and GCC's options have it. Trigraphs are replaced in the ISO
+//!   modes before C23 and with `-trigraphs`, and a token's location still covers the
+//!   characters as written; in the other modes they are left alone, with GCC's warning.
+//!   From C99 on, identifiers may contain universal character names and UTF-8 in the
+//!   ranges of C11; every spelling of one identifier is the same name, written in the
+//!   output as GCC writes it, with `\U` and eight digits for each such character, while
+//!   `#` keeps the spelling as written. System headers may have `//` comments in C89, and
+//!   `-fno-dollars-in-identifiers` takes `$` out of identifiers.
 //!
 //! Configuration comes from a [`Config`], built by hand or from a `compile_commands.json`
 //! entry ([`read_compile_commands`]), and a toolchain [`Profile`]: a built-in one for GCC
@@ -59,6 +77,12 @@
 //! standard's rules, which GCC and clang implement with other means and the same results
 //! on real code.
 //!
+//! Whether a space comes before a token that macro replacement put in place, which `#`
+//! writes into its string, follows GCC's model of padding: a mark before each expansion,
+//! one before each argument in place of a parameter, and one after each, read in order
+//! before the next token (see `Run` in the source). So `#` gives what GCC gives even
+//! after arguments and macros that expand to nothing.
+//!
 //! # The cache of headers
 //!
 //! While a header is read for the first time, every macro name it looks up before
@@ -74,6 +98,7 @@
 // Directive and expansion code refers to many token kinds by name.
 #![allow(clippy::wildcard_imports)]
 
+mod assertion;
 mod cache;
 mod config;
 mod directive;
@@ -87,6 +112,7 @@ mod map;
 mod pp;
 pub mod profile;
 mod render;
+mod text;
 mod token;
 
 use std::ops::Range;
@@ -97,7 +123,7 @@ use tx0_fingerprint::{Fingerprint, StableHasher};
 use tx0_syntax::SyntaxTree;
 
 pub use config::{
-    CommandMacro, CompileCommand, Config, EmbedMode, Std, read_compile_commands, split_command,
+    CommandMacro, CompileCommand, Config, EmbedMode, MacroDump, Std, read_compile_commands, split_command,
 };
 pub use files::FileId;
 pub use intern::Sym;
@@ -268,6 +294,8 @@ pub struct Unit {
     pub stats: Stats,
     /// The main file, if it could be read.
     pub main: Option<FileId>,
+    /// How the main file was lexed, which rendering follows.
+    pub(crate) dialect: lex::Dialect,
 }
 
 impl Unit {
@@ -355,6 +383,12 @@ impl Unit {
     /// number it, at the outermost macro use that put it in place.
     #[must_use]
     pub fn presumed_line(&self, session: &Session, index: usize) -> Option<(FileId, u32)> {
+        // The tokens of a directive kept in the output are on the line of its `#`.
+        let index = if self.tokens[index].flags & DIRECTIVE == 0 {
+            index
+        } else {
+            (0..=index).rev().find(|&k| self.tokens[k].flags & LINE_START != 0).unwrap_or(index)
+        };
         let point = self.map.expansion_point(self.tokens[index].loc);
         let (file, offset) = session.locate(point)?;
         let line = session.line_column(file, offset).0;
@@ -367,7 +401,7 @@ impl Unit {
         Some(match mark {
             Some(mark) => {
                 let at = session.line_column(file, session.locate(mark.at).map_or(0, |(_, o)| o)).0;
-                (file, mark.line + line.saturating_sub(at + 1))
+                (file, mark.line.wrapping_add(line.saturating_sub(at + 1)))
             }
             None => (file, line),
         })

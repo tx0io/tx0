@@ -155,7 +155,7 @@ impl Eval<'_, '_> {
             Kind::String => {
                 Err(format!("token \"{}\" is not valid in preprocessor expressions", self.spelling(t)))
             }
-            Kind::Hash => Err("assertions are not supported".into()),
+            Kind::Hash => Err("assertion without predicate".into()),
             _ => Err(format!("token \"{}\" is not valid in preprocessor expressions", self.spelling(t))),
         }
     }

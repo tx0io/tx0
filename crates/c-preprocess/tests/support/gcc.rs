@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Arc;
 
-use tx0_c_preprocess::{Config, Kind, Profile, Session, tokenize};
+use tx0_c_preprocess::{Config, Kind, MacroDump, Profile, Session, tokenize};
 
 /// Whether `gcc` can be run.
 pub(crate) fn available() -> bool {
@@ -21,7 +21,12 @@ pub(crate) fn available() -> bool {
 /// `gcc -E` on `file` with `args`, with or without line markers; `None` if GCC fails, or
 /// with `allow_errors`, only if it stops before the end.
 pub(crate) fn preprocess(args: &[String], file: &Path, markers: bool, allow_errors: bool) -> Option<Vec<u8>> {
+    let (env, args) = split_env(args);
     let mut command = Command::new("gcc");
+    command.env_remove("SOURCE_DATE_EPOCH");
+    if let Some(epoch) = env {
+        command.env("SOURCE_DATE_EPOCH", epoch);
+    }
     command.args(args).arg("-E").arg("-w");
     if !markers {
         command.arg("-P");
@@ -29,6 +34,16 @@ pub(crate) fn preprocess(args: &[String], file: &Path, markers: bool, allow_erro
     let output = command.arg(file).output().ok()?;
     let complete = allow_errors && !String::from_utf8_lossy(&output.stderr).contains("fatal error");
     (output.status.success() || complete).then_some(output.stdout)
+}
+
+/// The prefix of an argument that is not an option but GCC's `SOURCE_DATE_EPOCH`, as the
+/// testsuite sets it.
+pub(crate) const EPOCH: &str = "SOURCE_DATE_EPOCH=";
+
+/// The value of `SOURCE_DATE_EPOCH` among the arguments, and the other arguments.
+pub(crate) fn split_env(args: &[String]) -> (Option<String>, Vec<String>) {
+    let env = args.iter().find_map(|a| a.strip_prefix(EPOCH)).map(str::to_owned);
+    (env, args.iter().filter(|a| !a.starts_with(EPOCH)).cloned().collect())
 }
 
 /// A profile recorded from the installed GCC.
@@ -72,6 +87,26 @@ fn decode_ucns(s: &str) -> String {
         out.push(u32::from_str_radix(&hex, 16).ok().and_then(char::from_u32).unwrap_or('?'));
     }
     out
+}
+
+/// The tokens of each line of a text.
+fn tokens_by_line(text: &[u8]) -> Vec<Vec<String>> {
+    text.split(|&b| b == b'\n').map(tokens).filter(|line| !line.is_empty()).collect()
+}
+
+/// The tokens of a text by lines, flattened, with definitions sorted where GCC's order is
+/// its own: `-dM` prints all macros in the order of its hash table, and `-dD` and `-dN`
+/// print the predefined ones first in the order GCC defines them, which a profile does not
+/// record. Each such run of `#define` lines is compared sorted.
+fn dump_order(mut lines: Vec<Vec<String>>, dump: MacroDump) -> Vec<String> {
+    let define = |line: &Vec<String>| line.len() > 1 && line[0] == "#" && line[1] == "define";
+    let sorted = match dump {
+        MacroDump::Only => lines.len(),
+        MacroDump::Definitions | MacroDump::Names => lines.iter().take_while(|l| define(l)).count(),
+        MacroDump::None => 0,
+    };
+    lines[..sorted].sort();
+    lines.concat()
 }
 
 /// GCC writes long `#embed` data as `#embed "." __gnu__::__base64__("...")`; this writes
@@ -176,12 +211,13 @@ impl Report {
     pub(crate) fn print(&self, name: &str) {
         println!(
             "{name}: {} files compared ({} skipped because gcc failed or the test needs an unsupported option), \
-             {} equal ({:.1} %), tokens agreeing {:.3} %, lines agreeing {:.2} % of {} tokens",
+             {} equal ({:.1} %), tokens agreeing {:.3} % of {}, lines agreeing {:.2} % of {} tokens",
             self.files,
             self.skipped,
             self.equal,
             percent(self.equal, self.files),
             percent(self.agreeing_tokens, self.tokens),
+            self.tokens,
             percent(self.lines_agreeing, self.lines_compared),
             self.lines_compared
         );
@@ -238,11 +274,13 @@ pub(crate) fn compare(
         };
         report.files += 1;
         let directory = file.parent().unwrap_or(Path::new("/"));
-        let config = Config::from_args(profile.clone(), args, directory);
+        let (epoch, options) = split_env(args);
+        let mut config = Config::from_args(profile.clone(), &options, directory);
+        config.source_date_epoch = epoch;
         let unit = session.preprocess(&config, file);
         let rendered = unit.render(session);
-        let ours = tokens(&rendered.text);
-        let theirs = tokens(&expand_base64_embeds(&gcc));
+        let ours = dump_order(tokens_by_line(&rendered.text), config.macro_dump);
+        let theirs = dump_order(tokens_by_line(&expand_base64_embeds(&gcc)), config.macro_dump);
         report.tokens += theirs.len().max(ours.len());
         if ours == theirs {
             report.equal += 1;
@@ -259,7 +297,11 @@ pub(crate) fn compare(
             }
             continue;
         }
-        if !markers || ours.len() != unit.tokens.len() || args.iter().any(|a| a == "-P") {
+        if !markers
+            || config.macro_dump != MacroDump::None
+            || ours.len() != unit.tokens.len()
+            || args.iter().any(|a| a == "-P")
+        {
             continue;
         }
         let Some(with_markers) = preprocess(args, file, true, allow_errors) else { continue };

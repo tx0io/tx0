@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use crate::config::EmbedMode;
+use crate::config::{EmbedMode, MacroDump};
 use crate::expr;
 use crate::intern::sym;
 use crate::macros::{Macro, NOT_PARAM, Shape};
@@ -104,7 +104,7 @@ impl Pp<'_> {
             // GCC's line markers, `# 33 "file" 1`.
             let mut tokens = vec![name];
             tokens.extend(self.rest_of_line());
-            self.do_line(hash, &tokens);
+            self.do_line(hash, &tokens, true);
             return;
         }
         if name.kind != Kind::Ident {
@@ -122,7 +122,12 @@ impl Pp<'_> {
             b"undef" => {
                 let tokens = self.rest_of_line();
                 match tokens.first() {
-                    Some(t) if t.kind == Kind::Ident => self.set_macro(t.sym, None),
+                    Some(t) if t.kind == Kind::Ident => {
+                        self.set_macro(t.sym, None);
+                        if matches!(self.config.macro_dump, MacroDump::Names | MacroDump::Definitions) {
+                            self.dump_directive(hash, b"undef", vec![*t]);
+                        }
+                    }
                     _ => self.diagnose(
                         hash.loc,
                         Severity::Error,
@@ -136,7 +141,7 @@ impl Pp<'_> {
             b"line" => {
                 let tokens = self.rest_of_line();
                 let tokens = self.expand_isolated(tokens);
-                self.do_line(hash, &tokens);
+                self.do_line(hash, &tokens, false);
             }
             b"error" | b"warning" => {
                 let tokens = self.rest_of_line();
@@ -162,7 +167,10 @@ impl Pp<'_> {
                 }
             }
             b"embed" => self.do_embed(hash),
-            b"assert" | b"unassert" => self.skip_rest_of_line(),
+            b"assert" | b"unassert" => {
+                let tokens = self.rest_of_line();
+                self.do_assert(hash, &tokens, spelling == b"assert");
+            }
             _ => {
                 let message =
                     format!("invalid preprocessing directive #{}", String::from_utf8_lossy(&spelling));
@@ -459,7 +467,55 @@ impl Pp<'_> {
             }
         }
         let def = Macro { name: name.sym, shape, body, params: param_index, loc: name.loc };
+        if matches!(self.config.macro_dump, MacroDump::Names | MacroDump::Definitions) {
+            let names_only = self.config.macro_dump == MacroDump::Names;
+            let tokens = self.definition_tokens(&def, names_only);
+            self.dump_directive(name, b"define", tokens);
+        }
         self.set_macro(name.sym, Some(Arc::new(def)));
+    }
+
+    /// The tokens of a definition after `#define`: the name, the parameters and the body.
+    pub(crate) fn definition_tokens(&mut self, def: &Macro, names_only: bool) -> Vec<Token> {
+        let at = def.loc;
+        let mut out = vec![Token::new(Kind::Ident, def.name, at, 0)];
+        if names_only {
+            return out;
+        }
+        if let Shape::Function { params, variadic } = &def.shape {
+            let punct =
+                |pp: &mut Self, text: &[u8], kind: Kind| Token::new(kind, pp.s.interner.intern(text), at, 0);
+            out.push(punct(self, b"(", Kind::LParen));
+            for (k, &param) in params.iter().enumerate() {
+                if k > 0 {
+                    out.push(punct(self, b",", Kind::Comma));
+                }
+                if param != sym::VA_ARGS {
+                    out.push(Token::new(Kind::Ident, param, at, 0));
+                }
+                if *variadic && k + 1 == params.len() {
+                    out.push(punct(self, b"...", Kind::Ellipsis));
+                }
+            }
+            out.push(punct(self, b")", Kind::RParen));
+        }
+        for (k, t) in def.body.iter().enumerate() {
+            let space = if k == 0 { SPACE } else { t.flags & SPACE };
+            out.push(Token { flags: space, hide: 0, ..*t });
+        }
+        out
+    }
+
+    /// Puts `#name operands` in the output as a line of its own, also while the
+    /// predefined macros are read, as GCC's `-d` options show them.
+    pub(crate) fn dump_directive(&mut self, at: Token, name: &[u8], operands: Vec<Token>) {
+        let keyword = self.s.interner.intern(name);
+        self.unit.tokens.push(Token::new(Kind::Hash, sym::HASH, at.loc, LINE_START | DIRECTIVE));
+        self.unit.tokens.push(Token::new(Kind::Ident, keyword, at.loc, DIRECTIVE));
+        for (k, t) in operands.into_iter().enumerate() {
+            let space = if k == 0 { SPACE } else { t.flags & SPACE };
+            self.unit.tokens.push(Token { flags: space | DIRECTIVE, hide: 0, ..t });
+        }
     }
 
     fn do_include(&mut self, hash: Token, kind: IncludeKind) {
@@ -467,10 +523,6 @@ impl Pp<'_> {
         let header = frame.lexer.header_name(&mut self.s.interner);
         let mut tokens: Vec<Token> = header.into_iter().collect();
         tokens.extend(self.rest_of_line());
-        if self.collecting > 0 {
-            self.diagnose(hash.loc, Severity::Error, "#include inside the arguments of a macro".into());
-            return;
-        }
         let Some((name, angle)) = self.header_spec(tokens) else {
             self.diagnose(hash.loc, Severity::Error, "#include expects \"FILENAME\" or <FILENAME>".into());
             return;
@@ -480,19 +532,44 @@ impl Pp<'_> {
             self.diagnose(hash.loc, Severity::Fatal, message);
             return;
         };
-        self.enter_include(file, path, dir_index, Some(hash.loc), kind == IncludeKind::Import);
+        if self.config.dump_includes && !self.frames.last().is_some_and(|f| f.discard) {
+            let mut spelled = Vec::with_capacity(name.len() + 2);
+            spelled.push(if angle { b'<' } else { b'"' });
+            spelled.extend_from_slice(&name);
+            spelled.push(if angle { b'>' } else { b'"' });
+            let header = Token::new(
+                if angle { Kind::HeaderName } else { Kind::String },
+                self.s.interner.intern(&spelled),
+                hash.loc,
+                0,
+            );
+            let keyword = match kind {
+                IncludeKind::Include => &b"include"[..],
+                IncludeKind::Next => b"include_next",
+                IncludeKind::Import => b"import",
+            };
+            self.dump_directive(hash, keyword, vec![header]);
+        }
+        if self.collecting > 0 {
+            self.include_in_arguments(file, path, dir_index, hash.loc, kind == IncludeKind::Import);
+        } else {
+            self.enter_include(file, path, dir_index, Some(hash.loc), kind == IncludeKind::Import);
+        }
     }
 
-    fn do_line(&mut self, hash: Token, tokens: &[Token]) {
+    /// `#line`, or with `marker` a line marker `# 33 "file" 1 3`, whose flag 3 says
+    /// that a system header follows.
+    fn do_line(&mut self, hash: Token, tokens: &[Token], marker: bool) {
+        // GCC keeps line numbers in 32 bits; a larger one wraps, with a warning.
         let number = tokens.first().filter(|t| t.kind == Kind::Number).and_then(|t| {
             let s = self.spelling(t.sym);
-            if s.iter().all(u8::is_ascii_digit) {
-                std::str::from_utf8(s).ok()?.parse::<u32>().ok()
-            } else {
-                None
-            }
+            let digits = s.iter().all(u8::is_ascii_digit).then_some(s)?;
+            let wide =
+                digits.iter().fold(0u64, |n, d| n.saturating_mul(10).saturating_add(u64::from(d - b'0')));
+            let line = digits.iter().fold(0u32, |n, d| n.wrapping_mul(10).wrapping_add(u32::from(d - b'0')));
+            Some((line, wide != u64::from(line)))
         });
-        let Some(line) = number else {
+        let Some((line, wrapped)) = number else {
             self.diagnose(
                 hash.loc,
                 Severity::Error,
@@ -500,6 +577,9 @@ impl Pp<'_> {
             );
             return;
         };
+        if wrapped {
+            self.diagnose(hash.loc, Severity::Warning, "line number out of range".into());
+        }
         let name = tokens.get(1).filter(|t| t.kind == Kind::String).map(|t| {
             let s = self.spelling(t.sym);
             let inner = &s[1..s.len().saturating_sub(1).max(1)];
@@ -522,6 +602,11 @@ impl Pp<'_> {
             frame.presumed = name;
         }
         self.unit.map.line_marks.push(LineMark { at: hash.loc, line, name });
+        if marker {
+            let system =
+                tokens.iter().skip(2).any(|t| t.kind == Kind::Number && self.spelling(t.sym) == b"3");
+            self.set_system(system);
+        }
     }
 
     /// `#embed`: the bytes of a resource as integer constants separated by commas.
@@ -539,34 +624,32 @@ impl Pp<'_> {
         let text = self.s.files.get(file).text.clone();
         let bytes = embed.bytes(&text);
         let at = embed.loc;
+        let mut out = Vec::new();
         if bytes.is_empty() {
-            for t in embed.if_empty {
-                self.emit(t);
-            }
-            return;
-        }
-        for t in embed.prefix {
-            self.emit(t);
-        }
-        match self.embed_mode() {
-            EmbedMode::Tokens => {
-                for (k, b) in bytes.iter().enumerate() {
-                    if k > 0 {
-                        self.emit(Token::new(Kind::Comma, sym::COMMA, at, 0));
+            out = embed.if_empty;
+        } else {
+            out.extend(embed.prefix);
+            match self.embed_mode() {
+                EmbedMode::Tokens => {
+                    for (k, b) in bytes.iter().enumerate() {
+                        if k > 0 {
+                            out.push(Token::new(Kind::Comma, sym::COMMA, at, 0));
+                        }
+                        let number = self.s.interner.intern(b.to_string().as_bytes());
+                        out.push(Token::new(Kind::Number, number, at, if k == 0 { SPACE } else { 0 }));
                     }
-                    let digits = self.s.interner.intern(b.to_string().as_bytes());
-                    self.emit(Token::new(Kind::Number, digits, at, if k == 0 { SPACE } else { 0 }));
+                }
+                EmbedMode::Opaque => {
+                    let quoted = crate::expand::quote(path.as_os_str().as_encoded_bytes());
+                    let sym = self.s.interner.intern(&quoted);
+                    out.push(Token::new(Kind::Other, sym, at, SPACE));
                 }
             }
-            EmbedMode::Opaque => {
-                let quoted = crate::expand::quote(path.as_os_str().as_encoded_bytes());
-                let sym = self.s.interner.intern(&quoted);
-                self.emit(Token::new(Kind::Other, sym, at, SPACE));
-            }
+            out.extend(embed.suffix);
         }
-        for t in embed.suffix {
-            self.emit(t);
-        }
+        // Read next, as GCC does: the parameters are replaced, and inside the arguments of
+        // a macro, the tokens are part of them.
+        self.pending.extend(out.into_iter().rev());
     }
 
     /// `__has_embed (...)`: 0 if the resource is not found or a parameter is not known, 2

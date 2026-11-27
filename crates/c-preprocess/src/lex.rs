@@ -5,26 +5,49 @@
 //! break is allowed. Comments become whitespace. A token's location is where its first
 //! byte is; a token whose spelling contains splices is interned without them.
 //!
-//! Trigraphs are not replaced, as in GCC's GNU modes and in C23.
+//! Trigraphs are replaced before the lexer sees the text, at the same length (see
+//! [`replace_trigraphs`](crate::text::replace_trigraphs)), so that every token keeps its
+//! offset in the file.
+//!
+//! Where the dialect has extended identifiers, an identifier may contain universal
+//! character names and UTF-8 characters of the ranges C11 allows. Its symbol is that of
+//! the spelling GCC prints, the same for every way of writing it, so that macro names,
+//! `defined` and pasting see one identifier. Other bytes outside ASCII are tokens of kind
+//! `Other`, one per UTF-8 character.
 
 use std::sync::Arc;
 
 use crate::intern::{Interner, sym};
+use crate::text::{canonical_identifier, identifier_char, utf8_char};
 use crate::token::{Kind, LINE_START, Loc, SPACE, Token, punctuator, small};
 
-/// What the language standard changes in lexing.
+/// What the language standard and the options change in lexing.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[allow(clippy::struct_excessive_bools, reason = "independent features of the language")]
 pub(crate) struct Dialect {
     /// Digit separators and `::`.
     pub(crate) c23: bool,
     /// `<:` and the other digraphs, which C89 lacks.
     pub(crate) digraphs: bool,
-    /// `//` comments and `p+` in numbers, which C89 and C94 lack.
+    /// `p+` in numbers, which C89 and C94 lack.
     pub(crate) c99: bool,
+    /// `//` comments, which C89 and C94 lack outside system headers.
+    pub(crate) line_comments: bool,
+    /// Universal character names and UTF-8 in identifiers, which GCC allows from C99 on.
+    pub(crate) extended: bool,
+    /// `$` in identifiers.
+    pub(crate) dollars: bool,
 }
 
 impl Dialect {
-    pub(crate) const ALL: Self = Self { c23: true, digraphs: true, c99: true };
+    pub(crate) const ALL: Self =
+        Self { c23: true, digraphs: true, c99: true, line_comments: true, extended: true, dollars: true };
+}
+
+impl Default for Dialect {
+    fn default() -> Self {
+        Self::ALL
+    }
 }
 
 #[derive(Debug)]
@@ -37,6 +60,8 @@ pub(crate) struct Lexer {
     dialect: Dialect,
     peeked: Option<Token>,
     scratch: Vec<u8>,
+    /// The text before trigraphs were replaced in `text`, if they were.
+    original: Option<Arc<[u8]>>,
 }
 
 /// The length of the line splice at `i`, or zero.
@@ -56,25 +81,60 @@ fn splice_len(text: &[u8], i: usize) -> usize {
     }
 }
 
+/// Whether an ASCII byte may continue an identifier.
 #[inline]
-pub(crate) fn is_ident_start(b: u8) -> bool {
-    b.is_ascii_alphabetic() || b == b'_' || b == b'$' || b >= 0x80
-}
-
-#[inline]
-pub(crate) fn is_ident_continue(b: u8) -> bool {
-    b.is_ascii_alphanumeric() || b == b'_' || b == b'$' || b >= 0x80
+pub(crate) fn is_ident_ascii(b: u8, dollars: bool) -> bool {
+    b.is_ascii_alphanumeric() || b == b'_' || b == b'$' && dollars
 }
 
 impl Lexer {
     pub(crate) fn new(text: Arc<[u8]>, base: u32, dialect: Dialect) -> Self {
         // A byte order mark at the start is not part of the text.
         let pos = if text.starts_with(b"\xef\xbb\xbf") { 3 } else { 0 };
-        Self { text, pos, base, line_start: true, dialect, peeked: None, scratch: Vec::new() }
+        Self { text, pos, base, line_start: true, dialect, peeked: None, scratch: Vec::new(), original: None }
+    }
+
+    /// A lexer of `text`, which is `original` with its trigraphs replaced.
+    pub(crate) fn with_trigraphs(text: Arc<[u8]>, original: Arc<[u8]>, base: u32, dialect: Dialect) -> Self {
+        Self { original: Some(original), ..Self::new(text, base, dialect) }
     }
 
     pub(crate) fn text(&self) -> &Arc<[u8]> {
         &self.text
+    }
+
+    /// Changes the dialect from the next token on, as `#pragma GCC system_header` does.
+    pub(crate) fn set_dialect(&mut self, dialect: Dialect) {
+        self.dialect = dialect;
+        // The token after a directive has been looked at; it is read again.
+        if let Some(t) = self.peeked
+            && t.kind != Kind::Eof
+            && t.flags & LINE_START != 0
+        {
+            self.rewind(t);
+        }
+    }
+
+    /// The length of the character at `i` if it may continue an identifier: an ASCII
+    /// letter, digit or underscore, `$` where allowed, or a UTF-8 character of an allowed
+    /// range where identifiers are extended. Zero otherwise.
+    #[inline]
+    fn ident_char_len(&self, i: usize) -> usize {
+        match self.text.get(i) {
+            Some(&b) if b < 0x80 => usize::from(is_ident_ascii(b, self.dialect.dollars)),
+            Some(_) if self.dialect.extended => match utf8_char(&self.text, i) {
+                Some((c, len)) if identifier_char(c) => len,
+                _ => 0,
+            },
+            _ => 0,
+        }
+    }
+
+    /// Whether the character at `i`, after splices, continues an identifier, a universal
+    /// character name included.
+    fn continues_ident(&self, i: usize) -> bool {
+        let i = self.skip(i);
+        self.ident_char_len(i) > 0 || self.ucn_end(i).is_some()
     }
 
     /// The position of `i` after any line splices there.
@@ -216,7 +276,7 @@ impl Lexer {
                     if c == b'*' {
                         i = self.block_comment_end(after);
                         space = true;
-                    } else if c == b'/' && self.dialect.c99 {
+                    } else if c == b'/' && self.dialect.line_comments {
                         i = self.line_end(after);
                         space = true;
                     } else {
@@ -269,7 +329,12 @@ impl Lexer {
 
     fn make(&mut self, kind: Kind, start: usize, end: usize, flags: u8, interner: &mut Interner) -> Token {
         let raw = &self.text[start..end];
-        let sym = if raw.contains(&b'\\') && self.has_splice(start, end) {
+        let special = if kind == Kind::Ident && self.dialect.extended {
+            raw.iter().any(|&b| b == b'\\' || b >= 0x80)
+        } else {
+            raw.contains(&b'\\')
+        };
+        let sym = if special {
             self.scratch.clear();
             let mut i = start;
             while i < end {
@@ -281,7 +346,11 @@ impl Lexer {
                     i += 1;
                 }
             }
-            interner.intern(&self.scratch)
+            if kind == Kind::Ident && self.scratch.iter().any(|&b| b == b'\\' || b >= 0x80) {
+                interner.intern(&canonical_identifier(&self.scratch))
+            } else {
+                interner.intern(&self.scratch)
+            }
         } else {
             interner.intern(raw)
         };
@@ -305,7 +374,19 @@ impl Lexer {
             return Token::eof(Loc(self.base + small(self.text.len())));
         }
         self.line_start = false;
-        let (kind, end) = self.token_end(self.text[start], start, start + 1);
+        let (kind, mut end) = self.token_end(self.text[start], start, start + 1);
+        let mut start = start;
+        if let Some(original) = &self.original {
+            // A token covers the whole of a trigraph at either end: the character a
+            // trigraph stands for is followed by a splice that holds the rest of it, and the
+            // backslash of `??/` comes after that splice.
+            if original[end - 1] == b'?' && self.text[end - 1] != b'?' {
+                end += 2;
+            }
+            if self.text[start] == b'\\' && original[start] == b'/' && start >= 2 {
+                start -= 2;
+            }
+        }
         self.pos = end;
         self.make(kind, start, end, flags, interner)
     }
@@ -348,14 +429,26 @@ impl Lexer {
                     (Kind::Other, next)
                 }
             }
-            _ if is_ident_start(b) => (Kind::Ident, self.ident_end(next)),
-            _ => self.punct(start),
+            _ if b < 0x80 => {
+                if b.is_ascii_alphabetic() || b == b'_' || b == b'$' && self.dialect.dollars {
+                    (Kind::Ident, self.ident_end(next))
+                } else {
+                    self.punct(start)
+                }
+            }
+            _ => match self.ident_char_len(start) {
+                0 => (Kind::Other, start + utf8_char(&self.text, start).map_or(1, |(_, len)| len)),
+                len => (Kind::Ident, self.ident_end(start + len)),
+            },
         }
     }
 
-    /// The end of `\uXXXX` or `\UXXXXXXXX` at `i`.
+    /// The end of `\uXXXX` or `\UXXXXXXXX` at `i`, where identifiers are extended.
     #[allow(clippy::many_single_char_names)]
     fn ucn_end(&self, i: usize) -> Option<usize> {
+        if !self.dialect.extended {
+            return None;
+        }
         let (b, mut j) = self.at(i);
         if b != b'\\' {
             return None;
@@ -379,14 +472,19 @@ impl Lexer {
 
     fn ident_end(&self, mut i: usize) -> usize {
         let text = &*self.text;
+        let dollars = self.dialect.dollars;
         loop {
             match text.get(i) {
-                Some(&b) if is_ident_continue(b) => i += 1,
+                Some(&b) if b < 0x80 && b != b'\\' => {
+                    if !is_ident_ascii(b, dollars) {
+                        return i;
+                    }
+                    i += 1;
+                }
                 Some(b'\\') => {
                     let n = splice_len(text, i);
                     if n > 0 {
-                        let (c, _) = self.at(i);
-                        if is_ident_continue(c) || c == b'\\' && self.ucn_end(self.skip(i)).is_some() {
+                        if self.continues_ident(i) {
                             i += n;
                             continue;
                         }
@@ -397,7 +495,11 @@ impl Lexer {
                         None => return i,
                     }
                 }
-                _ => return i,
+                Some(_) => match self.ident_char_len(i) {
+                    0 => return i,
+                    len => i += len,
+                },
+                None => return i,
             }
         }
     }
@@ -412,19 +514,29 @@ impl Lexer {
                 }
                 b'.' => i = next,
                 b'\'' if self.dialect.c23 => {
-                    let (c, _) = self.at(next);
-                    if is_ident_continue(c) {
+                    if self.continues_ident(next) {
                         i = next;
                     } else {
                         return i;
                     }
                 }
-                _ if is_ident_continue(b) => i = next,
                 b'\\' => match self.ucn_end(i) {
                     Some(end) => i = end,
                     None => return i,
                 },
-                _ => return i,
+                _ if b < 0x80 => {
+                    if !is_ident_ascii(b, self.dialect.dollars) {
+                        return i;
+                    }
+                    i = next;
+                }
+                _ => {
+                    let at = next - 1;
+                    match self.ident_char_len(at) {
+                        0 => return i,
+                        len => i = at + len,
+                    }
+                }
             }
         }
     }
@@ -495,7 +607,7 @@ impl Lexer {
                     let (c, after) = self.at(i + 1);
                     if c == b'*' {
                         i = self.block_comment_end(after);
-                    } else if c == b'/' && self.dialect.c99 {
+                    } else if c == b'/' && self.dialect.line_comments {
                         i = self.line_end(after);
                     } else {
                         i += 1;
@@ -575,7 +687,7 @@ impl Lexer {
         }
         let start = self.pos;
         let (c, _) = self.at(start);
-        if !is_ident_start(c) {
+        if !(c.is_ascii_alphabetic() || c == b'_') {
             return &[];
         }
         let end = self.ident_end(start);
@@ -634,6 +746,22 @@ pub(crate) fn single_token(
     }
     let _ = sym::EMPTY;
     Some((first.kind, first.sym))
+}
+
+/// `raw` without its line splices.
+pub(crate) fn without_splices(raw: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(raw.len());
+    let mut i = 0;
+    while i < raw.len() {
+        let n = splice_len(raw, i);
+        if n > 0 {
+            i += n;
+        } else {
+            out.push(raw[i]);
+            i += 1;
+        }
+    }
+    out
 }
 
 /// The length in the file of the token at `offset`, line splices included.

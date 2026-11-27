@@ -1,18 +1,19 @@
 //! The preprocessor of one translation unit: files, include resolution and output.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use tx0_fingerprint::Fingerprint;
 
 use crate::cache::{CacheKey, Recorder, Segment};
+use crate::config::MacroDump;
 use crate::config::{Config, EmbedMode};
 use crate::files::FileId;
 use crate::intern::{FxMap, Sym, sym};
 use crate::lex::{Dialect, Lexer};
-use crate::macros::{Builtin, HideSets, Macro};
-use crate::token::{Kind, LINE_START, Loc, Token, small};
+use crate::macros::{Builtin, HideSets, Macro, Shape};
+use crate::token::{Kind, LINE_START, Loc, RUN, Run, SPACE, Token, small, spaced};
 use crate::{Diagnostic, Session, Severity, Unit};
 
 /// What is known about whether a file is guarded as a whole by `#ifndef X` ... `#endif`.
@@ -56,6 +57,17 @@ pub(crate) struct Frame {
     pub(crate) inclusion: usize,
     /// Tokens from this file are dropped, as for `-imacros`.
     pub(crate) discard: bool,
+    /// A system header: found in a system directory, or so marked by
+    /// `#pragma GCC system_header` or a line marker. It may have `//` comments in C89.
+    pub(crate) system: bool,
+}
+
+/// How a file is read: see the fields of the same names in [`Frame`].
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Reading {
+    pub(crate) recording: bool,
+    pub(crate) discard: bool,
+    pub(crate) system: bool,
 }
 
 /// The preprocessor of one translation unit.
@@ -68,6 +80,9 @@ pub(crate) struct Pp<'a> {
     pub(crate) gnu: bool,
     pub(crate) search: Vec<PathBuf>,
     pub(crate) angle_start: usize,
+    /// The index in `search` from which on directories hold system headers.
+    pub(crate) system_start: usize,
+    pub(crate) trigraphs: bool,
     pub(crate) config_fingerprint: Fingerprint,
     pub(crate) defs: Vec<Option<Arc<Macro>>>,
     pub(crate) hides: HideSets,
@@ -78,8 +93,10 @@ pub(crate) struct Pp<'a> {
     pub(crate) floor: Option<usize>,
     /// Tokens that are finished, such as those of `_Pragma`, returned before anything else.
     pub(crate) ready: Vec<Token>,
-    /// Flags of a macro use that expanded to nothing, given to the next token.
+    /// `LINE_START` of a macro use that expanded to nothing, given to the next token.
     pub(crate) carry: u8,
+    /// Padding read since the last token returned, put before the next one.
+    pub(crate) carry_run: Run,
     pub(crate) frames: Vec<Frame>,
     pub(crate) unit: Unit,
     pub(crate) once: BTreeSet<FileId>,
@@ -97,6 +114,10 @@ pub(crate) struct Pp<'a> {
     /// `#pragma push_macro`.
     pub(crate) pushed: FxMap<Sym, Vec<Option<Arc<Macro>>>>,
     pub(crate) base_file: Sym,
+    /// `__DATE__` and `__TIME__`, once used.
+    pub(crate) date_time: Option<(Vec<u8>, Vec<u8>)>,
+    /// Answers of each asserted predicate.
+    pub(crate) assertions: BTreeMap<Sym, Vec<crate::assertion::Answer>>,
     pub(crate) openmp: bool,
 }
 
@@ -105,28 +126,27 @@ const MAX_INCLUDE_DEPTH: usize = 200;
 
 impl<'a> Pp<'a> {
     pub(crate) fn new(s: &'a mut Session, config: &'a Config) -> Self {
-        let (search, angle_start) = config.search_path();
+        let (search, angle_start, system_start) = config.search_path();
         let mut pp = Self {
             config_fingerprint: config.fingerprint(),
             s,
             config,
             c23: config.std.c23(),
-            dialect: Dialect {
-                c23: config.std.c23(),
-                digraphs: config.std.gnu || config.std.year >= 1994,
-                c99: config.std.gnu || config.std.year >= 1999,
-            },
+            dialect: config.dialect(),
             gnu: config.std.gnu,
             search,
             angle_start,
+            system_start,
+            trigraphs: config.replaces_trigraphs(),
             defs: Vec::new(),
             hides: HideSets::new(),
             pending: Vec::new(),
             floor: None,
             ready: Vec::new(),
             carry: 0,
+            carry_run: Run::NONE,
             frames: Vec::new(),
-            unit: Unit::default(),
+            unit: Unit { dialect: config.dialect(), ..Unit::default() },
             once: BTreeSet::new(),
             counter: 0,
             in_if: false,
@@ -137,6 +157,8 @@ impl<'a> Pp<'a> {
             next_recorder: 1,
             pushed: FxMap::default(),
             base_file: sym::EMPTY,
+            date_time: None,
+            assertions: BTreeMap::new(),
             openmp: config.flags.iter().any(|f| f == "-fopenmp"),
         };
         for (name, builtin) in [
@@ -185,11 +207,26 @@ impl<'a> Pp<'a> {
             self.forced_include(&path, false);
         }
         self.run_file(main_file, main.to_path_buf(), None, false);
+        if self.config.macro_dump == MacroDump::Only {
+            self.dump_all_macros();
+        }
         let mut files: Vec<FileId> = self.unit.files.clone();
         files.sort_unstable();
         files.dedup();
         self.unit.files = files;
         self.unit
+    }
+
+    /// `-dM`: the definitions of all macros, sorted by name.
+    fn dump_all_macros(&mut self) {
+        let mut defs: Vec<Arc<Macro>> =
+            self.defs.iter().flatten().filter(|m| !matches!(m.shape, Shape::Builtin(_))).cloned().collect();
+        defs.sort_by(|a, b| self.s.interner.get(a.name).cmp(self.s.interner.get(b.name)));
+        for def in defs {
+            let tokens = self.definition_tokens(&def, false);
+            let at = Token::new(Kind::Ident, def.name, def.loc, 0);
+            self.dump_directive(at, b"define", tokens);
+        }
     }
 
     /// `-include` and `-imacros`: searched in the working directory first, then as
@@ -218,7 +255,8 @@ impl<'a> Pp<'a> {
     /// Reads a file that is not included by another, such as the main file.
     fn run_file(&mut self, file: FileId, path: PathBuf, dir_index: Option<usize>, discard: bool) {
         let depth = self.frames.len();
-        self.push_frame(file, path, dir_index, None, false, discard);
+        let how = Reading { recording: false, discard, system: false };
+        self.push_frame(file, path, dir_index, None, how);
         self.run(depth);
     }
 
@@ -228,11 +266,19 @@ impl<'a> Pp<'a> {
         path: PathBuf,
         dir_index: Option<usize>,
         from: Option<Loc>,
-        recording: bool,
-        discard: bool,
+        how: Reading,
     ) {
+        let Reading { recording, discard, system } = how;
         let source = self.s.files.get(file);
-        let lexer = Lexer::new(source.text.clone(), source.base, self.dialect);
+        let dialect = self.frame_dialect(system);
+        let lexer = if self.trigraphs && !source.trigraphs().is_empty() {
+            Lexer::with_trigraphs(source.replaced_text(), source.text.clone(), source.base, dialect)
+        } else {
+            Lexer::new(source.text.clone(), source.base, dialect)
+        };
+        if !self.trigraphs && !source.trigraphs().is_empty() {
+            self.warn_trigraphs(file, system);
+        }
         let presumed = self.s.interner.intern(path.as_os_str().as_encoded_bytes());
         let start = small(self.unit.tokens.len());
         self.unit.map.inclusions.push(crate::map::Inclusion {
@@ -253,7 +299,35 @@ impl<'a> Pp<'a> {
             recording,
             inclusion: self.unit.map.inclusions.len() - 1,
             discard,
+            system,
         });
+    }
+
+    /// The dialect of a file: system headers may have `//` comments whatever the standard.
+    pub(crate) fn frame_dialect(&self, system: bool) -> Dialect {
+        Dialect { line_comments: self.dialect.line_comments || system, ..self.dialect }
+    }
+
+    /// Marks the file on top of the stack as a system header, or not, from here on.
+    pub(crate) fn set_system(&mut self, system: bool) {
+        let dialect = self.frame_dialect(system);
+        if let Some(frame) = self.frames.last_mut() {
+            frame.system = system;
+            frame.lexer.set_dialect(dialect);
+        }
+    }
+
+    /// GCC's warnings about trigraphs that are not replaced, outside comments.
+    fn warn_trigraphs(&mut self, file: FileId, system: bool) {
+        let source = self.s.files.get(file);
+        let line_comments = self.frame_dialect(system).line_comments;
+        let sites = crate::text::trigraphs_outside_comments(&source.text, source.trigraphs(), line_comments);
+        let base = source.base;
+        for site in sites {
+            let c = char::from(self.s.files.get(file).text[site as usize + 2]);
+            let message = format!("trigraph ??{c} ignored, use -trigraphs to enable");
+            self.diagnose(Loc(base + site), Severity::Warning, message);
+        }
     }
 
     /// Reads until the file at depth `depth` has ended.
@@ -272,10 +346,14 @@ impl<'a> Pp<'a> {
     }
 
     pub(crate) fn emit(&mut self, mut t: Token) {
-        if self.frames.last().is_some_and(|f| f.discard) {
+        if self.frames.last().is_some_and(|f| f.discard) || self.config.macro_dump == MacroDump::Only {
             return;
         }
         t.hide = 0;
+        if t.flags & RUN != 0 {
+            let space = if spaced(&t) { SPACE } else { 0 };
+            t.flags = (t.flags & !(RUN | SPACE)) | space;
+        }
         self.unit.tokens.push(t);
     }
 
@@ -318,6 +396,10 @@ impl<'a> Pp<'a> {
                     return Token::new(Kind::Placemarker, sym::EMPTY, t.loc, 0);
                 }
                 self.directive(t);
+                // Tokens a directive gives, such as those of `#embed`, come first.
+                if let Some(t) = self.pending.pop() {
+                    return t;
+                }
                 continue;
             }
             if t.kind != Kind::Eof && !matches!(frame.guard, Guard::Inside(..)) {
@@ -327,9 +409,22 @@ impl<'a> Pp<'a> {
         }
     }
 
-    /// The next token before expansion: from `pending`, else from the file.
+    /// The next token before expansion: from `pending`, else from the file. Padding is
+    /// added to the padding before the next token returned.
     #[inline]
     pub(crate) fn next_raw(&mut self) -> Token {
+        loop {
+            let t = self.next_any();
+            if t.kind != Kind::Padding {
+                return t;
+            }
+            self.carry_run = self.carry_run.then(Run::of(t.flags));
+        }
+    }
+
+    /// The next token before expansion, padding included.
+    #[inline]
+    pub(crate) fn next_any(&mut self) -> Token {
         if self.pending.len() > self.floor.unwrap_or(0) {
             return self.pending.pop().expect("a pending token");
         }
@@ -432,34 +527,27 @@ impl<'a> Pp<'a> {
         from: Option<Loc>,
         import: bool,
     ) {
-        if self.frames.len() >= MAX_INCLUDE_DEPTH {
-            self.diagnose(from.unwrap_or(Loc(0)), Severity::Fatal, "#include nested too deeply".into());
-            return;
-        }
-        if self.is_once(file) {
-            self.unit.stats.once_skips += 1;
-            return;
-        }
-        if import {
-            self.mark_once(file);
-        }
-        if let Some(guard) = self.s.files.get(file).guard
-            && self.is_defined(guard)
-        {
-            self.unit.stats.guard_skips += 1;
+        if self.skips_inclusion(file, from.unwrap_or(Loc(0)), import) {
             return;
         }
         self.unit.files.push(file);
         let path_sym = self.s.interner.intern(path.as_os_str().as_encoded_bytes());
+        // A header found beside the including file is a system header if that one is.
+        let system = match dir_index {
+            Some(i) => i >= self.system_start,
+            None => self.frames.last().is_some_and(|f| f.system),
+        };
         let key = CacheKey {
             content: self.s.files.get(file).fingerprint,
             path: path_sym,
             dir: dir_index.map_or(u32::MAX, small),
             config: self.config_fingerprint,
+            system,
         };
         if !self.s.caching {
             self.unit.stats.headers_read += 1;
-            self.push_frame(file, path, dir_index, from, false, false);
+            let how = Reading { recording: false, discard: false, system };
+            self.push_frame(file, path, dir_index, from, how);
             return;
         }
         self.close_segment();
@@ -471,7 +559,64 @@ impl<'a> Pp<'a> {
         }
         self.unit.stats.headers_read += 1;
         self.start_recorder(key, file);
-        self.push_frame(file, path, dir_index, from, true, false);
+        self.push_frame(file, path, dir_index, from, Reading { recording: true, discard: false, system });
+    }
+
+    /// Whether an inclusion is skipped: too deep, a file included once, or one whose guard
+    /// macro is defined. `#import` skips a file included before in any way, as GCC does;
+    /// since that depends on more than the cache notes, a header that uses it is not
+    /// cached.
+    fn skips_inclusion(&mut self, file: FileId, from: Loc, import: bool) -> bool {
+        if self.frames.len() >= MAX_INCLUDE_DEPTH {
+            self.diagnose(from, Severity::Fatal, "#include nested too deeply".into());
+            return true;
+        }
+        if self.is_once(file) || import && self.unit.files.contains(&file) {
+            self.unit.stats.once_skips += 1;
+            return true;
+        }
+        if import {
+            self.poison();
+            self.mark_once(file);
+        }
+        if let Some(guard) = self.s.files.get(file).guard
+            && self.is_defined(guard)
+        {
+            self.unit.stats.guard_skips += 1;
+            return true;
+        }
+        false
+    }
+
+    /// An `#include` among the arguments of a macro. As in GCC, the file is read, and its
+    /// end ends the arguments with an error, so its tokens up to there are lost with them.
+    /// Neither it nor the headers around it are cached, since their tokens never reach the
+    /// output.
+    pub(crate) fn include_in_arguments(
+        &mut self,
+        file: FileId,
+        path: PathBuf,
+        dir_index: Option<usize>,
+        from: Loc,
+        import: bool,
+    ) {
+        if self.skips_inclusion(file, from, import) {
+            return;
+        }
+        self.poison();
+        self.unit.files.push(file);
+        self.unit.stats.headers_read += 1;
+        let system = match dir_index {
+            Some(i) => i >= self.system_start,
+            None => self.frames.last().is_some_and(|f| f.system),
+        };
+        self.push_frame(
+            file,
+            path,
+            dir_index,
+            Some(from),
+            Reading { recording: false, discard: false, system },
+        );
     }
 
     /// After an included file has been read or replayed: the parent's recorder refers to

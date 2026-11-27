@@ -230,3 +230,66 @@ fn the_rendering_parses_and_maps_back() {
     let token = rendered.token_at(u32::try_from(at).expect("small")).expect("a token");
     assert_eq!(session.spelling(unit.tokens[token].sym), b"a");
 }
+
+#[test]
+fn directives_inside_macro_arguments_act_as_in_gcc() {
+    // The end of a file included inside the arguments ends them with an error; the tokens
+    // read up to there are lost with the arguments, and the name stays.
+    let source = "#define f(x) [x]\nf(a\n#include \"h.h\"\nb)\nend\n";
+    let (session, unit) = preprocess_with("gnu17", source, &[("h.h", "int hdr;\n")]);
+    assert_eq!(unit.text(&session), "f b ) end");
+    assert!(unit.diagnostics.iter().any(|d| d.message.contains("unterminated argument list")));
+    // Between the name and its `(`, the file is read, and the name is not replaced.
+    let source = "#define f(x) [x]\nf\n#include \"h.h\"\n(1)\n";
+    let (session, unit) = preprocess_with("gnu17", source, &[("h.h", "int hdr;\n")]);
+    assert_eq!(unit.text(&session), "f int hdr ; ( 1 )");
+    // The tokens of #embed are part of the arguments.
+    let source = "#define f(x, y) [x|y]\nf(\n#embed \"two\"\n)\n";
+    let (session, unit) = preprocess_with("c23", source, &[("two", "ab")]);
+    assert_eq!(unit.text(&session), "[ 97 | 98 ]");
+    // A #pragma comes out before the expansion.
+    let (session, unit) = preprocess_with("gnu17", "#define f(x) [x]\nf(\n#pragma p\n1)\n", &[]);
+    assert_eq!(unit.text(&session), "# pragma p [ 1 ]");
+}
+
+#[test]
+fn embed_parameters_are_replaced() {
+    let source = "#define P 7\n#embed \"two\" prefix(P,) suffix(,P)\n";
+    let (session, unit) = preprocess_with("c23", source, &[("two", "ab")]);
+    assert_eq!(unit.text(&session), "7 , 97 , 98 , 7");
+}
+
+#[test]
+fn import_skips_a_file_included_before() {
+    let source = "#include \"i.h\"\n#import \"i.h\"\n#import \"j.h\"\n#include \"j.h\"\n";
+    let (session, unit) = preprocess_with("gnu17", source, &[("i.h", "i\n"), ("j.h", "j\n")]);
+    assert_eq!(unit.text(&session), "i j");
+}
+
+fn dump(args: &[&str]) -> String {
+    let mut session = Session::new();
+    let source = "#define A 1\n#define F(x, y...) x  +   y /* c */ ## z\n#include \"h.h\"\n#undef A\nF(3,4)\n#define G(...) __VA_ARGS__\nA\n";
+    session.add_file("/t/a.c", source);
+    session.add_file("/t/h.h", "int hdr;\n");
+    let mut args: Vec<String> = args.iter().map(|s| (*s).to_owned()).collect();
+    args.push("-undef".to_owned());
+    let config = tx0_c_preprocess::Config::from_args(support::profile(), &args, "/t".as_ref());
+    let unit = session.preprocess(&config, "/t/a.c".as_ref());
+    let text = String::from_utf8_lossy(&unit.render(&session).text).into_owned();
+    // Without the standard macros, which -undef keeps.
+    text.lines().filter(|l| !l.contains("STDC")).collect::<Vec<_>>().join("\n")
+}
+
+#[test]
+fn definitions_and_includes_can_be_kept_in_the_output() {
+    assert_eq!(
+        dump(&["-dD"]),
+        "#define A 1\n#define F(x,y...) x + y ## z\nint hdr;\n#undef A\n3 + 4z\n#define G(...) __VA_ARGS__\nA"
+    );
+    assert_eq!(dump(&["-g3"]), dump(&["-dD"]));
+    assert_eq!(dump(&["-g3", "-g2"]), "int hdr;\n3 + 4z\nA");
+    assert_eq!(dump(&["-dN"]), "#define A\n#define F\nint hdr;\n#undef A\n3 + 4z\n#define G\nA");
+    assert_eq!(dump(&["-dI"]), "#include \"h.h\"\nint hdr;\n3 + 4z\nA");
+    assert_eq!(dump(&["-dM"]), "#define F(x,y...) x + y ## z\n#define G(...) __VA_ARGS__");
+    assert_eq!(dump(&["-dD", "-dM"]), dump(&["-dM"]));
+}
