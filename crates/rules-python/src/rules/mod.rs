@@ -8,39 +8,60 @@ use tx0_rule::Rule;
 
 mod assert_tuple;
 mod bare_except;
+mod bare_raise_in_finally;
+mod boolean_complexity;
+mod catch_all_error_thrown;
+mod class_skips_exception_base;
+mod collapsible_if;
+mod conditional_inside_conditional;
+mod cyclomatic_complexity;
 mod dataclass_mutable_default;
 mod debugger_call;
 mod decimal_file_mode;
 mod discarded_result;
+mod double_negation;
 mod dunder_all_entry;
 mod duplicate_condition;
 mod duplicate_dict_key;
+mod duplicate_set_item;
 mod empty_membership;
 mod enum_with_generated_methods;
 mod eval_exec;
 mod except_joined_types;
 mod except_shadowed;
+mod file_length;
 mod finally_control_flow;
+mod fixed_truth_condition;
 mod flask_debug;
 mod fromkeys_shared_value;
 mod fstring_without_placeholders;
+mod function_length;
 mod hardcoded_password;
 mod identical_branches;
 mod identical_operands;
+mod implicit_concatenation;
+mod inconsistent_return;
 mod insecure_random;
 mod invalid_escape;
 mod is_literal;
+mod jump_at_block_end;
 mod length_sign_test;
 mod listen_on_any_address;
 mod literal_misuse;
+mod loop_else_without_break;
 mod loop_runs_once;
+mod loop_variable_closure;
 mod method_without_self;
 mod mutable_default_argument;
 mod nan_equality;
+mod needless_pass;
+mod nesting_depth;
 mod none_comparison;
 mod not_an_exception;
 mod not_implemented_truth;
+mod object_base_class;
 mod open_mode;
+mod operator_raises_not_implemented;
 mod os_system;
 mod percent_format;
 mod property_accessor_arity;
@@ -50,6 +71,7 @@ mod redefined_function;
 mod request_without_timeout;
 mod return_in_init;
 mod self_assignment;
+mod shadowed_builtin;
 mod special_method_arity;
 mod sql_formatting;
 mod star_handler_group_type;
@@ -60,14 +82,21 @@ mod task_reference_dropped;
 mod tempfile_mktemp;
 mod template_autoescape_off;
 mod tls_verify_disabled;
+mod todo_comment;
 mod token_signature_ignored;
+mod too_many_parameters;
+mod too_many_returns;
 mod torch_load_unrestricted;
 mod typevar_two_variances;
+mod uncalled_private_method;
 mod unencrypted_connection;
 mod unhashable_literal;
 mod unraised_exception;
 mod unreachable_code;
 mod unsafe_deserialization;
+mod unused_import;
+mod unused_variable;
+mod useless_reraise;
 mod weak_cipher;
 mod weak_hash;
 mod weak_key_size;
@@ -147,7 +176,48 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(invalid_escape::InvalidEscape::new()),
         Box::new(swapped_augmented_operator::SwappedAugmentedOperator::new()),
         Box::new(dunder_all_entry::DunderAllEntry::new()),
+        Box::new(cyclomatic_complexity::CyclomaticComplexity::new()),
+        Box::new(too_many_parameters::TooManyParameters::new()),
+        Box::new(nesting_depth::NestingDepth::new()),
+        Box::new(function_length::FunctionLength::new()),
+        Box::new(file_length::FileLength::new()),
+        Box::new(too_many_returns::TooManyReturns::new()),
+        Box::new(boolean_complexity::BooleanComplexity::new()),
+        Box::new(unused_import::UnusedImport::new()),
+        Box::new(unused_variable::UnusedVariable::new()),
+        Box::new(collapsible_if::CollapsibleIf::new()),
+        Box::new(catch_all_error_thrown::CatchAllErrorThrown::new()),
+        Box::new(todo_comment::TodoComment::new()),
+        Box::new(uncalled_private_method::UncalledPrivateMethod::new()),
+        Box::new(loop_variable_closure::LoopVariableClosure::new()),
+        Box::new(object_base_class::ObjectBaseClass::new()),
+        Box::new(double_negation::DoubleNegation::new()),
+        Box::new(needless_pass::NeedlessPass::new()),
+        Box::new(loop_else_without_break::LoopElseWithoutBreak::new()),
+        Box::new(conditional_inside_conditional::ConditionalInsideConditional::new()),
+        Box::new(jump_at_block_end::JumpAtBlockEnd::new()),
+        Box::new(inconsistent_return::InconsistentReturn::new()),
+        Box::new(useless_reraise::UselessReraise::new()),
+        Box::new(bare_raise_in_finally::BareRaiseInFinally::new()),
+        Box::new(class_skips_exception_base::ClassSkipsExceptionBase::new()),
+        Box::new(operator_raises_not_implemented::OperatorRaisesNotImplemented::new()),
+        Box::new(duplicate_set_item::DuplicateSetItem::new()),
+        Box::new(fixed_truth_condition::FixedTruthCondition::new()),
+        Box::new(implicit_concatenation::ImplicitConcatenation::new()),
+        Box::new(shadowed_builtin::ShadowedBuiltin::new()),
     ]
+}
+
+/// Metadata of a rule with one integer parameter, the limit a measure may reach.
+fn limited(name: &str, tier: Tier, summary: &str, param: &str, default: i64, description: &str) -> RuleInfo {
+    RuleInfo {
+        params: vec![tx0_config::Param {
+            name: param.to_owned(),
+            default: tx0_config::ParamValue::Integer(default),
+            description: description.to_owned(),
+        }],
+        ..info(name, tier, Level::Warning, &["maintainability"], summary)
+    }
 }
 
 /// Metadata of a rule in the `tx0/python` package, at version 1 and without parameters.

@@ -11,6 +11,7 @@ use tx0_syntax::SyntaxNode;
 mod api;
 mod defs;
 mod exceptions;
+mod metrics;
 mod rules;
 pub mod scope;
 mod syntax;

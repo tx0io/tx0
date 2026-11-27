@@ -191,6 +191,12 @@ const BUILTINS: [&str; 150] = [
     "zip",
 ];
 
+/// Whether a name is one of the `builtins` module.
+#[must_use]
+pub fn is_builtin(name: &[u8]) -> bool {
+    BUILTINS.binary_search_by(|b| b.as_bytes().cmp(name)).is_ok()
+}
+
 /// What a name refers to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Target<'a> {
@@ -284,6 +290,8 @@ pub struct Resolution {
     bindings: Vec<BindingRecord>,
     /// The identifier tokens that refer to something, sorted by token.
     refs: Vec<(TokenId, Ref)>,
+    /// How many identifiers refer to each variable without binding it.
+    reads: Vec<u32>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -391,6 +399,13 @@ impl<'a> Scopes<'a> {
             .iter()
             .filter(move |&&(_, r)| r == Ref::Var(var.id))
             .map(|&(token, _)| self.tree.token(token))
+    }
+
+    /// How many identifiers refer to a variable without binding it: its uses, and the
+    /// names in `global` and `nonlocal` statements.
+    #[must_use]
+    pub fn reads(&self, var: Variable<'_>) -> usize {
+        self.data.reads[var.id as usize] as usize
     }
 
     /// The scope in which an expression or statement is evaluated. The parameters and
@@ -772,7 +787,17 @@ impl<'a> Collector<'a> {
             .collect();
         refs.sort_by_key(|&(token, _)| token);
         refs.dedup_by_key(|&mut (token, _)| token);
-        Resolution { scopes: self.scopes, regions: self.regions, vars: records, bindings, refs }
+        let mut bound_names: Vec<TokenId> = bindings.iter().map(|b| b.name).collect();
+        bound_names.sort_unstable();
+        let mut reads = vec![0; records.len()];
+        for &(token, target) in &refs {
+            if let Ref::Var(var) = target
+                && bound_names.binary_search(&token).is_err()
+            {
+                reads[var as usize] += 1;
+            }
+        }
+        Resolution { scopes: self.scopes, regions: self.regions, vars: records, bindings, refs, reads }
     }
 
     /// What `name` refers to when evaluated in `scope`.

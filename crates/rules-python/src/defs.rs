@@ -16,6 +16,11 @@ pub(crate) fn decorators(def: SyntaxNode<'_>) -> impl Iterator<Item = SyntaxNode
     })
 }
 
+/// Whether a definition has a decorator whose last name is one of `names`.
+pub(crate) fn decorated_with(def: SyntaxNode<'_>, names: &[&str]) -> bool {
+    decorators(def).filter_map(crate::api::last_name).any(|n| names.iter().any(|name| name.as_bytes() == n))
+}
+
 /// The class a function is defined in directly, if it is a method.
 pub(crate) fn class_of(def: SyntaxNode<'_>) -> Option<SyntaxNode<'_>> {
     if def.kind() != FUNCTION_DEF {
