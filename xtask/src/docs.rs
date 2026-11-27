@@ -86,7 +86,7 @@ mod tests {
         }
         let rows = text.lines().filter(|l| l.starts_with("| `")).count();
         assert_eq!(rows, packs.iter().map(Vec::len).sum::<usize>());
-        assert_eq!(text.matches("\n## ").count(), 5);
+        assert_eq!(text.matches("\n## ").count(), 6);
     }
 
     #[test]
