@@ -123,6 +123,7 @@ tx0 fix                         # apply the fixes that keep behaviour; --unsafe 
 tx0 fix --dry-run --diff        # show them as a diff instead
 tx0 explain tx0/go:self-assignment
 tx0 rules --path src/main.go    # the rules, and whether each runs on a file
+tx0 ui                          # browse and act on the findings in the terminal
 tx0 help                        # every command and option
 ```
 
@@ -199,6 +200,50 @@ A hook for Claude Code, in `.claude/settings.json`:
 }
 ```
 
+## In the terminal
+
+`tx0 ui` shows the findings of a tree in the terminal and acts on them: files with their
+counts, the findings of the selected file, and the source around a finding with its span,
+labels and message. Below the source are the rule as `tx0 explain` describes it, the fix as
+a diff, and the finding's details.
+
+```
+ tx0  repo  files                                       0 errors  3 warnings  0 notes  tier default
+╭ Files ──────────────────────────────── 2 ─╮╭ api/order.go:16:2 ─────────────────────── cbc3f329 ─╮
+│▌api/order.go                            2 ││  14 │        total += it.Price                      │
+│ jobs/retry.py                           1 ││  15 │    }                                          │
+│                                           ││  16 ┃    total = total                              │
+╰───────────────────────────────────────────╯│     │    ^^^^^ `total` is assigned to itself        │
+╭ Findings ───────────────────────────── 2 ─╮│  17 │    return total                               │
+│     16:2 ▲ self-assignment `total` is assi││  18 │}                                              │
+│    21:11 ▲ lost-cancel the cancel function│╰─────────────────────────────────────────────────────╯
+│                                           │╭─────────────────────────────────────────────────────╮
+│                                           ││  Rule   Fix · none   Details                        │
+│                                           ││                                                     │
+│                                           ││ tx0/go:self-assignment                              │
+│                                           ││ finds: a value is assigned to itself                │
+╰───────────────────────────────────────────╯╰─────────────────────────────────────────────────────╯
+ ? keys  / search  f fix  s suppress  e edit  q quit               check 4.4 ms · 2 files, 0 cached
+```
+
+The view follows the files. After a save, only the changed file is checked again, its
+findings replace the old ones, and the selection stays on the same finding.
+
+| Key | Does |
+|---|---|
+| `j` `k`, `n` `N` | next and previous row; next and previous finding |
+| `/` | search the rows as you type |
+| `o`, `L`, `d` | group by file, rule, language, level, tier, or new and existing; lowest level; new findings only |
+| `f` | apply the fix; a fix that may change behaviour asks first |
+| `s` | write a suppression comment with the reason you type |
+| `e`, `y` | open the file in `$EDITOR` at the line; copy the finding's id |
+| `t`, `r` | next tier; check everything again |
+| `?` | all keys |
+
+The mouse selects and scrolls. Colors use 24-bit, 256 or 16 colors as the terminal
+supports, none with `NO_COLOR`, on a light or dark ground as the terminal reports it.
+`tx0 ui --help` lists the options.
+
 ## Configuration
 
 A `tx0.toml` at the root of the tree is optional:
@@ -263,6 +308,14 @@ The chart above shows `tx0 check` with a release build and a fresh cache, measur
 Go ran with the default configuration, then 16 rules, on a ThinkPad T14s (Ryzen 7 PRO
 4750U) with other builds running; Python ran with tier `all`. Times will change as rules
 are added.
+On the same kernel tree with tier `all` (141 494 findings in 25 381 files), `tx0 ui`
+draws a frame in about 1 ms (95th percentile 2.7 ms) and answers moving keys within 1 to
+4 ms; regrouping and searching take 10 to 50 ms. A new file with findings appears on screen
+60 to 100 ms after it is written, of which checking it takes about 5 ms. While nothing
+happens, it writes nothing and uses no processor time. The process peaked at 422 MiB. These
+are numbers from a release build on the laptop above, with a load average around 17 from
+other work; `tx0 --timings ui` prints them for your own trees when it ends.
+
 `tx0 check --timings` prints where the time goes, and `cargo xtask bench <dir>...` measures
 `tx0 status` on your own trees.
 
@@ -314,7 +367,8 @@ are added.
 | [`tx0-index`](crates/index) | File index that reads only changed files, git-compatible ignore rules, a Merkle tree |
 | [`tx0-config`](crates/config) | The rule catalog, `tx0.toml`, and which rules apply to a file and why |
 | [`tx0-diagnostics`](crates/diagnostics) | Findings and fixes, written for people, as JSON lines and as SARIF |
-| [`tx0-sys`](crates/sys) | Change notifications from the operating system; the only crate with `unsafe` |
+| [`tx0-tui`](crates/tui) | Terminal interfaces: cell buffers redrawn by difference, input parsing, Unicode widths, layout and widgets |
+| [`tx0-sys`](crates/sys) | Change notifications, terminals and pseudo-terminals from the operating system; the only crate with `unsafe` |
 | [`tx0-testkit`](crates/testkit) | Generated tests with shrinking to minimal cases, snapshots, replay by seed |
 
 [ARCHITECTURE.md](ARCHITECTURE.md) describes how the parts fit together.
