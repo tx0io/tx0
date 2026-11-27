@@ -8,37 +8,63 @@ use tx0_rule::Rule;
 
 mod assert_tuple;
 mod bare_except;
+mod dataclass_mutable_default;
 mod debugger_call;
 mod decimal_file_mode;
+mod discarded_result;
+mod dunder_all_entry;
 mod duplicate_condition;
 mod duplicate_dict_key;
+mod empty_membership;
+mod enum_with_generated_methods;
 mod eval_exec;
+mod except_joined_types;
+mod except_shadowed;
 mod finally_control_flow;
 mod flask_debug;
+mod fromkeys_shared_value;
 mod fstring_without_placeholders;
 mod hardcoded_password;
 mod identical_branches;
 mod identical_operands;
 mod insecure_random;
+mod invalid_escape;
 mod is_literal;
+mod length_sign_test;
 mod listen_on_any_address;
+mod literal_misuse;
+mod loop_runs_once;
+mod method_without_self;
 mod mutable_default_argument;
+mod nan_equality;
 mod none_comparison;
+mod not_an_exception;
+mod not_implemented_truth;
+mod open_mode;
 mod os_system;
 mod percent_format;
+mod property_accessor_arity;
 mod raise_not_implemented;
+mod raises_context_unused;
 mod redefined_function;
 mod request_without_timeout;
 mod return_in_init;
 mod self_assignment;
+mod special_method_arity;
 mod sql_formatting;
+mod star_handler_group_type;
+mod stop_iteration_in_generator;
 mod subprocess_shell;
+mod swapped_augmented_operator;
+mod task_reference_dropped;
 mod tempfile_mktemp;
 mod template_autoescape_off;
 mod tls_verify_disabled;
 mod token_signature_ignored;
 mod torch_load_unrestricted;
+mod typevar_two_variances;
 mod unencrypted_connection;
+mod unhashable_literal;
 mod unraised_exception;
 mod unreachable_code;
 mod unsafe_deserialization;
@@ -95,6 +121,32 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(torch_load_unrestricted::TorchLoadUnrestricted::new()),
         Box::new(token_signature_ignored::TokenSignatureIgnored::new()),
         Box::new(debugger_call::DebuggerCall::new()),
+        Box::new(except_joined_types::ExceptJoinedTypes::new()),
+        Box::new(except_shadowed::ExceptShadowed::new()),
+        Box::new(not_an_exception::NotAnException::new()),
+        Box::new(stop_iteration_in_generator::StopIterationInGenerator::new()),
+        Box::new(special_method_arity::SpecialMethodArity::new()),
+        Box::new(method_without_self::MethodWithoutSelf::new()),
+        Box::new(property_accessor_arity::PropertyAccessorArity::new()),
+        Box::new(not_implemented_truth::NotImplementedTruth::new()),
+        Box::new(length_sign_test::LengthSignTest::new()),
+        Box::new(open_mode::OpenMode::new()),
+        Box::new(task_reference_dropped::TaskReferenceDropped::new()),
+        Box::new(loop_runs_once::LoopRunsOnce::new()),
+        Box::new(star_handler_group_type::StarHandlerGroupType::new()),
+        Box::new(unhashable_literal::UnhashableLiteral::new()),
+        Box::new(nan_equality::NanEquality::new()),
+        Box::new(literal_misuse::LiteralMisuse::new()),
+        Box::new(empty_membership::EmptyMembership::new()),
+        Box::new(fromkeys_shared_value::FromkeysSharedValue::new()),
+        Box::new(dataclass_mutable_default::DataclassMutableDefault::new()),
+        Box::new(enum_with_generated_methods::EnumWithGeneratedMethods::new()),
+        Box::new(typevar_two_variances::TypevarTwoVariances::new()),
+        Box::new(raises_context_unused::RaisesContextUnused::new()),
+        Box::new(discarded_result::DiscardedResult::new()),
+        Box::new(invalid_escape::InvalidEscape::new()),
+        Box::new(swapped_augmented_operator::SwappedAugmentedOperator::new()),
+        Box::new(dunder_all_entry::DunderAllEntry::new()),
     ]
 }
 

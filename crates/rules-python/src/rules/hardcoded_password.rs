@@ -13,9 +13,10 @@ use crate::syntax::{string_value, unparen};
 /// Reported are string literals assigned to a variable or attribute, passed as a keyword
 /// argument or given as the value of a dict key, whose name ends in `password`, `passwd`,
 /// `secret_key`, `api_key`, `private_key` or `access_token`. Values that look like
-/// placeholders or field names are left alone: values shorter than eight characters or
-/// without a digit, values with spaces, braces, `$` or `%`, values made of one repeated
-/// character, and values that repeat the name.
+/// placeholders or field names are left alone: passwords shorter than eight characters or
+/// without a digit, keys and tokens shorter than sixteen characters or with fewer than two
+/// digits, values with spaces, braces, `$` or `%`, values made of one repeated character,
+/// and values that repeat the name.
 pub(crate) struct HardcodedPassword(RuleInfo);
 
 impl HardcodedPassword {
@@ -94,8 +95,10 @@ impl HardcodedPassword {
 fn looks_real(text: &str, name: &str) -> bool {
     let mut chars = text.chars();
     let Some(first) = chars.next() else { return false };
-    text.len() >= 8
-        && text.chars().any(|c| c.is_ascii_digit())
+    let key = !(name.ends_with("password") || name.ends_with("passwd"));
+    let digits = text.chars().filter(char::is_ascii_digit).count();
+    text.len() >= if key { 16 } else { 8 }
+        && digits >= if key { 2 } else { 1 }
         && text.chars().any(|c| c.is_alphabetic() || c.is_ascii_punctuation())
         && !chars.all(|c| c == first)
         && !text.chars().any(|c| c.is_whitespace() || "{}$%<>".contains(c))
