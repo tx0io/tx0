@@ -99,6 +99,7 @@ reported itself.
 | [`tx0-go`](crates/lang-go) | Go lexer and parser |
 | [`tx0-python`](crates/lang-python) | Python lexer and parser for the 3.14 grammar |
 | [`tx0-ts`](crates/lang-ts) | JavaScript and TypeScript lexer and parser, including JSX |
+| [`tx0-java`](crates/lang-java) | Java lexer and parser for the Java 25 grammar |
 | [`tx0-python-rules`](crates/rules-python) | The Python pack: parsing, name resolution and rules |
 | [`tx0-ts-rules`](crates/rules-ts) | The JavaScript and TypeScript packs: name resolution and rules |
 | [`tx0-syntax`](crates/syntax) | Lossless syntax trees shared by all languages |
