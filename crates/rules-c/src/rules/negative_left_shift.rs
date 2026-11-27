@@ -9,14 +9,15 @@ use crate::syntax::operation;
 
 /// `-1 << n`: shifting a negative value left is undefined behavior in C before C23. `~0u
 /// << n`, or the mask computed in an unsigned type, is defined; a literal with the suffix
-/// `u` is unsigned already and left alone.
+/// `u` is unsigned already and left alone. Compilers in practice give `-1 << n` the value
+/// two's complement suggests, and much code relies on that, so this is a strict rule.
 pub(crate) struct NegativeLeftShift(RuleInfo);
 
 impl NegativeLeftShift {
     pub(crate) fn new() -> Self {
         Self(info(
             "negative-left-shift",
-            Tier::Recommended,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "a negative value is shifted left",
