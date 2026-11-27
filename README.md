@@ -9,9 +9,8 @@ them where a fix is safe. Analysis results are cached by the fingerprints of eve
 depend on, so most answers are lookups and a change costs time in proportion to what it
 touches.
 
-**Status:** early. The engine, the Go parser and a first set of Go rules work end to end,
-in the terminal, in editors and for coding agents. Other languages and most rules are still
-to come.
+**Status:** early. The engine and the Go and Python packs work end to end, in the terminal,
+in editors and for coding agents. Other languages and most rules are still to come.
 
 On the Linux kernel (97 000 files), `tx0 watch` brings its index up to date within half a
 millisecond of a change, and a cold scan takes about half a second on a laptop.
@@ -95,9 +94,10 @@ reported itself.
 | [`tx0`](crates/cli) | The command, the language server and the tool server for agents |
 | [`tx0-check`](crates/check) | Checking a tree: rules per file, the cache of analyses, the report |
 | [`tx0-rule`](crates/rule) | What rules and language packs implement, and how rules are tested |
-| [`tx0-go-rules`](crates/rules-go) | The Go pack: parsing, symbols and rules |
+| [`tx0-go-rules`](crates/rules-go) | The Go pack: parsing, name resolution and rules |
 | [`tx0-go`](crates/lang-go) | Go lexer and parser |
 | [`tx0-python`](crates/lang-python) | Python lexer and parser for the 3.14 grammar |
+| [`tx0-python-rules`](crates/rules-python) | The Python pack: parsing, name resolution and rules |
 | [`tx0-syntax`](crates/syntax) | Lossless syntax trees shared by all languages |
 | [`tx0-query-reference`](crates/query-reference) | The single-threaded engine, kept as the reference the parallel one is tested against |
 | [`tx0-format`](crates/format) | Versioned binary format for artifacts, read without copying and validated once |
