@@ -16,6 +16,7 @@ mod benchmark_n_assigned;
 mod bidi_control_character;
 mod blank_range_variable;
 mod bool_literal_comparison;
+mod buffer_conversion;
 mod busy_wait;
 mod cancel_not_called_on_path;
 mod command_from_path;
@@ -45,7 +46,9 @@ mod duplicate_case;
 mod duplicate_condition;
 mod duplicate_import;
 mod else_after_return;
+mod else_if_without_else;
 mod empty_branch;
+mod empty_comment;
 mod empty_critical_section;
 mod empty_error_check;
 mod empty_function;
@@ -60,6 +63,7 @@ mod fatal_in_goroutine;
 mod file_not_closed;
 mod find_all_count_zero;
 mod fixed_temp_path;
+mod for_true;
 mod foreign_time_layout;
 mod fresh_context_with_parameter;
 mod function_compared_with_nil;
@@ -69,10 +73,12 @@ mod hardcoded_credential;
 mod hardcoded_ip_address;
 mod high_complexity;
 mod http_error_without_return;
+mod http_status_literal;
 mod identical_arguments;
 mod identical_branches;
 mod identical_functions;
 mod identical_operands;
+mod if_init_only_in_condition;
 mod ignored_error;
 mod impossible_conjunction;
 mod impossible_sign_check;
@@ -87,6 +93,7 @@ mod large_switch;
 mod legacy_octal_literal;
 mod listen_all_interfaces;
 mod lock_held_on_return;
+mod long_case_clause;
 mod long_file;
 mod long_function;
 mod long_line;
@@ -101,10 +108,13 @@ mod mergeable_cases;
 mod misdeclared_standard_method;
 mod mismatched_unlock;
 mod misplaced_build_constraint;
+mod missing_license_header;
 mod modulo_one;
 mod nan_comparison;
 mod negated_equality;
 mod negative_zero_literal;
+mod nested_anonymous_struct;
+mod nesting_weighted_complexity;
 mod nil_check_after_use;
 mod nil_context;
 mod nil_dereference;
@@ -114,17 +124,20 @@ mod overwritten_parameter;
 mod parenthesized_condition;
 mod password_fast_hash;
 mod predictable_random_secret;
+mod print_of_sprintf;
 mod printf;
 mod profiling_endpoint_import;
 mod random_range_one;
 mod receiver_name_mismatch;
 mod recursive_string_method;
 mod redundant_break;
+mod redundant_make_capacity;
 mod redundant_return;
 mod reflect_value_equality;
 mod regexp_in_loop;
 mod repeated_string_literal;
 mod replace_count_zero;
+mod request_chosen_member;
 mod request_path_in_file_access;
 mod request_url_fetched;
 mod request_value_in_command;
@@ -136,15 +149,19 @@ mod return_nil_error;
 mod rows_error_unchecked;
 mod rows_not_closed;
 mod rsa_pkcs1v15_encryption;
+mod scattered_imports;
 mod secret_in_literal;
 mod self_assignment;
+mod semicolon_joined_statements;
 mod sentinel_error_equality;
 mod server_without_timeouts;
 mod shadowed_assertion_else;
 mod shadowed_builtin;
 mod shell_command_built;
 mod single_case_select;
+mod single_method_interface_name;
 mod sleep_without_unit;
+mod slice_to_length;
 mod slog_unpaired_argument;
 mod small_rsa_key;
 mod spaced_directive;
@@ -158,6 +175,7 @@ mod strings_index_gt_zero;
 mod struct_tag;
 mod swapped_assign_operator;
 mod switch_in_case;
+mod switch_without_default;
 mod task_comment;
 mod tick_leak;
 mod time_sub_now;
@@ -171,6 +189,7 @@ mod uncatchable_signal;
 mod unchecked_close_write;
 mod unconditional_recursion;
 mod underscore_name;
+mod undocumented_blank_import;
 mod unencrypted_request;
 mod unescaped_template_content;
 mod ungrouped_parameters;
@@ -185,6 +204,7 @@ mod world_writable_file;
 mod writer_not_flushed;
 mod wrong_loop_direction;
 mod wrong_loop_variable;
+mod yoda_condition;
 
 /// Every rule of the pack.
 #[allow(clippy::too_many_lines, reason = "a list of every rule, which reads best in one piece")]
@@ -340,6 +360,26 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(find_all_count_zero::FindAllCountZero::new()),
         Box::new(invalid_strconv_size::InvalidStrconvSize::new()),
         Box::new(decimal_file_mode::DecimalFileMode::new()),
+        Box::new(request_chosen_member::RequestChosenMember::new()),
+        Box::new(http_status_literal::HttpStatusLiteral::new()),
+        Box::new(yoda_condition::YodaCondition::new()),
+        Box::new(for_true::ForTrue::new()),
+        Box::new(slice_to_length::SliceToLength::new()),
+        Box::new(redundant_make_capacity::RedundantMakeCapacity::new()),
+        Box::new(buffer_conversion::BufferConversion::new()),
+        Box::new(print_of_sprintf::PrintOfSprintf::new()),
+        Box::new(nesting_weighted_complexity::NestingWeightedComplexity::new()),
+        Box::new(missing_license_header::MissingLicenseHeader::new()),
+        Box::new(nested_anonymous_struct::NestedAnonymousStruct::new()),
+        Box::new(single_method_interface_name::SingleMethodInterfaceName::new()),
+        Box::new(if_init_only_in_condition::IfInitOnlyInCondition::new()),
+        Box::new(undocumented_blank_import::UndocumentedBlankImport::new()),
+        Box::new(scattered_imports::ScatteredImports::new()),
+        Box::new(empty_comment::EmptyComment::new()),
+        Box::new(switch_without_default::SwitchWithoutDefault::new()),
+        Box::new(else_if_without_else::ElseIfWithoutElse::new()),
+        Box::new(semicolon_joined_statements::SemicolonJoinedStatements::new()),
+        Box::new(long_case_clause::LongCaseClause::new()),
         Box::new(tick_leak::TickLeak::new()),
         Box::new(loop_variable_address::LoopVariableAddress::new()),
         Box::new(loop_variable_captured::LoopVariableCaptured::new()),

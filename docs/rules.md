@@ -119,6 +119,7 @@ finds and why it is precise.
 | `tx0/go:password-fast-hash` | recommended | warning | security, cwe-916 | a password is hashed with a fast general-purpose hash instead of a password hashing function |
 | `tx0/go:predictable-random-secret` | recommended | warning | security, cwe-338 | a token, key, password or salt is made from `math/rand`, whose output can be predicted |
 | `tx0/go:regexp-in-loop` | recommended | warning | performance | a constant regular expression is compiled on every iteration of a loop |
+| `tx0/go:request-chosen-member` | recommended | warning | security, cwe-470 | a method or field is chosen by reflection with a name taken from an HTTP request |
 | `tx0/go:request-path-in-file-access` | recommended | warning | security, cwe-22 | a file is opened, written or removed at a path taken from an HTTP request without a check |
 | `tx0/go:request-url-fetched` | recommended | warning | security, cwe-918 | a server sends a request to an address taken from an incoming request without a check |
 | `tx0/go:request-value-in-command` | recommended | warning | security, cwe-88 | a program is run with a name or argument taken from an HTTP request without a check |
@@ -147,6 +148,7 @@ finds and why it is precise.
 | `tx0/go:writer-not-flushed` | recommended | warning | bug, resources | a buffering or compressing writer is never flushed or closed, so its last bytes are lost |
 | `tx0/go:blank-range-variable` | strict | warning | style | a `range` clause names a blank variable that can be left out |
 | `tx0/go:bool-literal-comparison` | strict | warning | style | a value is compared with `true` or `false` |
+| `tx0/go:buffer-conversion` | strict | warning | performance | the content of a buffer is converted between string and bytes instead of read in the wanted form |
 | `tx0/go:command-from-path` | strict | warning | security, cwe-426 | a program is started by a bare name, so the directories of `PATH` decide which one runs |
 | `tx0/go:compare-for-equality` | strict | warning | style, performance | the three-way `Compare` of `strings` or `bytes` is used only to test equality |
 | `tx0/go:complex-condition` | strict | warning | maintainability | a boolean expression chains more `&&` and `||` operators than the configured maximum |
@@ -156,41 +158,59 @@ finds and why it is precise.
 | `tx0/go:deprecated-standard-api` | strict | warning | maintainability | a member of the standard library that its documentation marks as deprecated is used |
 | `tx0/go:else-after-return` | strict | warning | style | an `else` follows a branch that always returns, so its body could follow the `if` unindented |
 | `tx0/go:empty-branch` | strict | warning | maintainability | a branch of an `if` or `else` is empty and has no comment |
+| `tx0/go:empty-comment` | strict | warning | style | a block comment has no text |
 | `tx0/go:empty-function` | strict | warning | maintainability | a function has an empty body without a comment that says why |
 | `tx0/go:error-message-style` | strict | warning | style | an error message starts with a capital letter or ends with punctuation or a newline |
 | `tx0/go:error-not-wrapped` | strict | warning | maintainability | `fmt.Errorf` prints an error with `%v` or `%s`, so callers cannot unwrap it |
 | `tx0/go:errorf-without-arguments` | strict | warning | style | `fmt.Errorf` is called with a constant message and nothing to format |
 | `tx0/go:errors-new-sprintf` | strict | warning | style | `errors.New(fmt.Sprintf(...))` can be written as `fmt.Errorf(...)` |
+| `tx0/go:for-true` | strict | warning | style | a loop has the condition `true`, which it needs not |
 | `tx0/go:hardcoded-credential` | strict | warning | security, cwe-798 | a password, secret or token is written into the source as a string literal |
 | `tx0/go:hardcoded-ip-address` | strict | warning | security, maintainability | an IP address is written into the source as a string literal |
+| `tx0/go:http-status-literal` | strict | warning | style | an HTTP status is written as a number instead of the constant `net/http` defines for it |
 | `tx0/go:identical-functions` | strict | warning | maintainability | two functions of a file have the same parameters, results and body |
+| `tx0/go:if-init-only-in-condition` | strict | warning | style | the init statement of an `if` names a value that only its condition reads |
 | `tx0/go:index-for-contains` | strict | warning | style | the result of `Index` is compared with -1 or 0 only to learn whether a text contains another |
 | `tx0/go:large-switch` | strict | warning | maintainability | a switch has more cases than the configured maximum |
 | `tx0/go:legacy-octal-literal` | strict | warning | style | an octal number is written with a leading `0` instead of the `0o` prefix |
 | `tx0/go:listen-all-interfaces` | strict | warning | security, cwe-1327 | a server listens on the unspecified address, which accepts connections on every interface |
+| `tx0/go:long-case-clause` | strict | warning | maintainability | a case of a switch has more lines of code than the configured maximum |
 | `tx0/go:long-file` | strict | warning | maintainability | a file has more lines of code than the configured maximum |
 | `tx0/go:long-line` | strict | warning | style | a line is longer than the configured maximum |
 | `tx0/go:mergeable-cases` | strict | warning | style | adjacent cases of a switch have the same body |
 | `tx0/go:negated-equality` | strict | warning | style | an equality test is negated with `!` instead of using the opposite operator |
+| `tx0/go:nested-anonymous-struct` | strict | warning | maintainability | anonymous struct types are nested three levels deep |
+| `tx0/go:nesting-weighted-complexity` | strict | warning | maintainability | a function's branches, weighted by how deeply they are nested, exceed the configured maximum |
 | `tx0/go:parenthesized-condition` | strict | warning | style | the condition of an `if`, `for` or `switch` is wrapped in parentheses that Go does not need |
+| `tx0/go:print-of-sprintf` | strict | warning | style, performance | a string formatted with `fmt.Sprintf` is printed right away instead of formatting while printing |
 | `tx0/go:profiling-endpoint-import` | strict | warning | security, cwe-489 | `net/http/pprof` is imported for its side effect, which adds profiling endpoints to the default server |
 | `tx0/go:receiver-name-mismatch` | strict | warning | style | methods of one type name their receiver differently, or call it `this` or `self` |
 | `tx0/go:redundant-break` | strict | warning | style | a `break` ends a case that would end anyway |
+| `tx0/go:redundant-make-capacity` | strict | warning | style | `make` is given a capacity or buffer size that is the default anyway |
 | `tx0/go:redundant-return` | strict | warning | style | a function without results ends with a bare `return`, which it would do anyway |
 | `tx0/go:repeated-string-literal` | strict | warning | maintainability | the same string literal is written more times than the configured maximum in one file |
 | `tx0/go:request-value-logged` | strict | warning | security, cwe-117 | a value taken from an HTTP request is written to a text log as it is |
 | `tx0/go:rsa-pkcs1v15-encryption` | strict | warning | security, cwe-780 | data is encrypted with RSA and PKCS #1 v1.5 padding, which leaks the plaintext to padding queries |
+| `tx0/go:scattered-imports` | strict | warning | style | a file has more than one import declaration |
+| `tx0/go:semicolon-joined-statements` | strict | warning | style | two statements are written on one line, separated by a semicolon |
 | `tx0/go:shadowed-builtin` | strict | warning | maintainability | a declaration reuses the name of a predeclared function or type such as `len`, `copy` or `string` |
 | `tx0/go:single-case-select` | strict | warning | style | a `select` has a single case and no `default`, so it is a plain send or receive |
+| `tx0/go:single-method-interface-name` | strict | warning | style | an interface with a single method is not named after the method with `-er` |
+| `tx0/go:slice-to-length` | strict | warning | style | a slice expression gives the length as its upper bound, which is the default |
 | `tx0/go:stray-semicolon` | strict | warning | style | a statement or declaration ends in a semicolon that Go inserts by itself |
 | `tx0/go:switch-in-case` | strict | warning | maintainability | a switch is written inside a case of another switch |
 | `tx0/go:task-comment` | strict | note | maintainability | a comment marks work still to be done with `TODO`, `FIXME`, `XXX` or `HACK` |
 | `tx0/go:time-sub-now` | strict | warning | style | a difference with `time.Now()` can be written with `time.Since` or `time.Until` |
 | `tx0/go:too-many-returns` | strict | warning | maintainability | a function has more `return` statements than the configured maximum |
 | `tx0/go:underscore-name` | strict | warning | style | a function or local variable is named with underscores instead of mixed caps |
+| `tx0/go:undocumented-blank-import` | strict | warning | maintainability | a package is imported only for its side effects without a comment that says why |
 | `tx0/go:unencrypted-request` | strict | warning | security, cwe-319 | a request is sent to a fixed URL over an unencrypted protocol |
 | `tx0/go:ungrouped-parameters` | strict | warning | style | adjacent parameters of the same type each repeat the type instead of sharing it |
 | `tx0/go:weak-hash` | strict | warning | security, cwe-328 | MD5 or SHA-1 is used, whose collisions can be produced at will |
+| `tx0/go:yoda-condition` | strict | warning | style | a comparison puts the constant before the value it tests |
+| `tx0/go:else-if-without-else` | all | warning | maintainability | an if-else-if chain has no final `else` for the case where no condition holds |
+| `tx0/go:missing-license-header` | all | note | maintainability | a file has no copyright or license notice before its package clause |
+| `tx0/go:switch-without-default` | all | warning | maintainability | a switch has no `default` case for values that no case lists |
 
 ## Python
 
