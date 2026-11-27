@@ -1,7 +1,26 @@
-# tx0
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/tx0-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="assets/tx0-light.svg">
+    <img alt="tx0" src="assets/tx0-light.svg" width="144">
+  </picture>
+</p>
 
-A static analyzer for many languages, built to answer within milliseconds and to give the
-same answer every time.
+<p align="center">
+  A static analyzer for many languages, built to answer within milliseconds<br>
+  and to give the same answer every time.
+</p>
+
+<p align="center">
+  <a href="#license"><img alt="License: MIT or Apache-2.0" src="https://img.shields.io/badge/license-MIT%20or%20Apache--2.0-1f2de6"></a>
+</p>
+
+<p align="center">
+  <a href="docs/rules.md">Rules</a> &middot;
+  <a href="ARCHITECTURE.md">Architecture</a> &middot;
+  <a href="CONTRIBUTING.md">Contributing</a> &middot;
+  <a href="CHANGELOG.md">Changelog</a>
+</p>
 
 tx0 is meant to run all the time: in the editor on every edit, in the hooks of coding agents
 after every change, and in CI. It finds bugs and security problems, explains them and fixes
@@ -9,18 +28,92 @@ them where a fix is safe. Analysis results are cached by the fingerprints of eve
 depend on, so most answers are lookups and a change costs time in proportion to what it
 touches.
 
-**Status:** early. The engine and the Go, Python, JavaScript, TypeScript, Java and C packs
-work end to end, in the terminal, in editors and for coding agents. Other languages and
-most rules are still to come.
+**Status:** early. The engine and the Go,
+Python, JavaScript, TypeScript, Java and C packs work end to end, in the terminal, in editors
+and for coding agents, with 545 rules so far. Other languages and most rules are still to
+come. There are no releases yet.
 
-On the Linux kernel (97 000 files), `tx0 watch` brings its index up to date within half a
-millisecond of a change, and a cold scan takes about half a second on a laptop.
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/speed-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="assets/speed-light.svg">
+    <img alt="Bar chart of tx0 check times. Go, 6 421 files: 0.27 s cold, 0.04 s warm. Go with vendored code, 18 318 files: 0.73 s cold, 0.11 s warm. Python, about 21 000 files: 1.06 s cold, 0.16 s warm. Python, 13 projects with about 43 000 files: 3.2 s cold, 0.56 s warm." src="assets/speed-light.svg" width="760">
+  </picture>
+</p>
 
-## Use
+<p align="center">
+  <i>tx0 check on real trees, first run and run without changes. <a href="#speed">How this was measured</a>.</i>
+</p>
+
+## Highlights
+
+- Results are cached by fingerprint, so a second run reads only the files that changed and
+  recomputes only what depends on them.
+- The same inputs give byte-identical output on every machine, with any number of threads
+  and in any order of edits.
+- A rule is enabled by default only when its precision has been measured on code its
+  authors have not seen.
+- Findings come with an explanation and, where one exists, a fix that keeps behaviour.
+- `--changed` and `--since main` report only what is new, compared by rule and identity
+  rather than by line, so moved or reformatted code stays quiet.
+- One binary serves the terminal, [editors and coding agents](#editors-and-coding-agents)
+  (a language server, a Model Context Protocol server and a post-edit hook), and CI with
+  SARIF, JSON and exit codes.
+- Go, Python, JavaScript, TypeScript (with JSX), Java and C, each with its own parser in
+  this repository. The rules are listed in [docs/rules.md](docs/rules.md).
+- Optional configuration in one `tx0.toml`, with mistakes reported by line.
+
+## What it looks like
+
+`tx0 check` on a small sample project with eight files in six languages:
+
+```
+$ tx0 check
+warning[tx0/go:self-assignment]: `total` is assigned to itself
+  --> api/order.go:14:2  1ec8fe44
+   |
+14 |     total = total
+   |     ^^^^^
+   |
+   = note: an assignment of a value to itself has no effect
+
+warning[tx0/go:lost-cancel]: the cancel function of `context.WithTimeout` is discarded
+  --> api/order.go:19:11  2d462c0a
+   |
+19 |     ctx, _ = context.WithTimeout(ctx, 2*time.Second)
+   |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: call it when the work is done, usually with `defer`, to release the context
+
+warning[tx0/python:duplicate-condition]: `status == 429` is tested earlier in this chain, so this branch never runs
+ --> jobs/retry.py:6:10  bd5fdd6d
+  |
+6 |     elif status == 429:
+  |          ^^^^^^^^^^^^^
+2 |     if status == 429:
+  |        ^^^^^^^^^^^^^ first tested here
+
+3 findings in 2 files; 8 files checked, 0 from the cache, 0 findings suppressed
+```
+
+A second run without changes ends with `8 files checked, 8 from the cache`.
+
+## Installation
+
+tx0 is built from source for now. With a Rust toolchain installed through
+[rustup](https://rustup.rs), run this in a checkout of this repository:
 
 ```
 cargo install --path crates/cli
+```
 
+The repository pins its Rust version in [rust-toolchain.toml](rust-toolchain.toml), and
+rustup installs it on the first build. The command puts `tx0` into `~/.cargo/bin`.
+
+## Quick start
+
+```
+tx0 init                        # write a commented tx0.toml (optional)
 tx0 check                       # check the tree in the current directory
 tx0 check src/server            # check part of it, with the tree's tx0.toml
 tx0 check --changed             # only findings that are new in uncommitted changes
@@ -30,9 +123,10 @@ tx0 fix                         # apply the fixes that keep behaviour; --unsafe 
 tx0 fix --dry-run --diff        # show them as a diff instead
 tx0 explain tx0/go:self-assignment
 tx0 rules --path src/main.go    # the rules, and whether each runs on a file
+tx0 help                        # every command and option
 ```
 
-Every finding has a short id, such as `3fa9c2e1`, that stays the same when unrelated code
+Every finding has a short id, such as `1ec8fe44`, that stays the same when unrelated code
 changes. Commands take it: `tx0 explain ID` shows the finding with its fix, `tx0 fix
 --finding ID` applies one fix, and `tx0 suppress ID --reason "..."` writes the suppression
 comment in the syntax of the file.
@@ -47,7 +141,65 @@ Results are cached per file, so a second run only looks at what changed. The exi
 when the gate passes, 1 when the reported findings fail it, 2 for a usage or configuration
 error and 3 when tx0 could not run. Without a gate, any finding fails it.
 
-### Configuration
+## Editors and coding agents
+
+- `tx0 lsp` is a language server. It checks open files from the editor's buffer as you type
+  and offers fixes as quick fixes.
+- `tx0 mcp` is a tool server for coding agents, speaking the Model Context Protocol over
+  standard input and output, with the tools `check`, `check_text` (for content not saved
+  yet), `fix`, `explain`, `suppress`, `rules` and `status`. Results come as structured
+  content and as text in the agent format. For Claude Code, for example:
+  `claude mcp add tx0 -- tx0 mcp`.
+- `tx0 hook` is meant for the post-edit hooks of coding agents. It checks the edited files,
+  taken from the hook's JSON on standard input or from its arguments, and when it finds
+  something new against the last commit, it prints that on standard error and exits with 2,
+  which Claude Code feeds back to the model.
+- `tx0 init --agents` prints configuration for Claude Code, Codex and clients that read
+  `mcpServers` (such as Cursor and Gemini CLI), the hook, and a section for AGENTS.md.
+- `tx0 check --format agent` writes a compact report for coding agents: a summary line with
+  the gate first, then findings grouped by file, each with its id, the source line and its
+  fix as a diff. It shows at most 50 findings unless told otherwise, and says how many it
+  left out.
+- `tx0 watch` keeps the index of a tree current from change notifications (Linux for now).
+
+The same sample in the agent format:
+
+```
+$ tx0 check --format agent
+tx0: 3 findings (3 warnings) in 2 files; gate failed: findings 3 > 0
+api/order.go
+  1ec8fe44 14:2 warning tx0/go:self-assignment `total` is assigned to itself
+    14 | 	total = total
+       | 	^^^^^
+    note: an assignment of a value to itself has no effect
+  2d462c0a 19:11 warning tx0/go:lost-cancel the cancel function of `context.WithTimeout` is discarded
+    19 | 	ctx, _ = context.WithTimeout(ctx, 2*time.Second)
+       | 	         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    note: call it when the work is done, usually with `defer`, to release the context
+jobs/retry.py
+  bd5fdd6d 6:10 warning tx0/python:duplicate-condition `status == 429` is tested earlier in this chain, so this branch never runs
+    6 |     elif status == 429:
+      |          ^^^^^^^^^^^^^
+    see 2:8: first tested here
+next: tx0 explain ID | tx0 suppress ID --reason TEXT
+```
+
+A hook for Claude Code, in `.claude/settings.json`:
+
+```json
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|MultiEdit|Write",
+        "hooks": [{ "type": "command", "command": "tx0 hook" }]
+      }
+    ]
+  }
+}
+```
+
+## Configuration
 
 A `tx0.toml` at the root of the tree is optional:
 
@@ -69,7 +221,16 @@ warnings = 20
 ```
 
 Mistakes in it are reported with their line and, for likely typos, the name that was meant.
-The rules and their tiers are listed in [docs/rules.md](docs/rules.md).
+Each tier includes the ones before it. Without a `tx0.toml`, the `default` tier runs.
+
+| Tier | Rules | What it adds |
+|---|---|---|
+| `default` | 211 | Bugs with measured precision |
+| `recommended` | +199 | Likely bugs, resource and performance problems |
+| `strict` | +135 | Code that can be written more plainly |
+| `all` | 545 | Every rule |
+
+The rules, their tiers and what each finds are listed in [docs/rules.md](docs/rules.md).
 
 ### Suppressions
 
@@ -81,30 +242,34 @@ if x <= x {
 A suppression needs a reason. One that has expired or no longer matches anything is
 reported itself.
 
-### Editors and coding agents
+## Speed
 
-- `tx0 lsp` is a language server. It checks open files from the editor's buffer as you type
-  and offers fixes as quick fixes.
-- `tx0 check --format agent` writes a compact report for coding agents: a summary line with
-  the gate first, then findings grouped by file, each with its id, the source line and its
-  fix as a diff. It shows at most 50 findings unless told otherwise, and says how many it
-  left out.
-- `tx0 mcp` is a tool server for coding agents, speaking the Model Context Protocol over
-  standard input and output, with the tools `check`, `check_text` (for content not saved
-  yet), `fix`, `explain`, `suppress`, `rules` and `status`. Results come as structured
-  content and as text in the agent format. For Claude Code, for example:
-  `claude mcp add tx0 -- tx0 mcp`.
-- `tx0 hook` is meant for the post-edit hooks of coding agents. It checks the edited files,
-  taken from the hook's JSON on standard input or from its arguments, and when it finds
-  something new against the last commit, it prints that on standard error and exits with 2,
-  which Claude Code feeds back to the model.
-- `tx0 init --agents` prints configuration for several clients and a section for AGENTS.md.
-- `tx0 watch` keeps the index of a tree current from change notifications.
+[ARCHITECTURE.md](ARCHITECTURE.md) explains how fingerprints let tx0 skip unchanged files
+and results.
+
+On the Linux kernel (97 000 files), `tx0 watch` brings its index up to date within half a
+millisecond of a change, and a cold scan takes about half a second on a laptop.
+
+The chart above shows `tx0 check` with a release build and a fresh cache, measured on 26 and
+27 November 2026. Cold is the first run; warm is a second run with nothing changed.
+
+| Tree | Files | Cold | Warm |
+|---|---|---|---|
+| Go, one tree | 6 421 | 0.27 s | 0.04 s |
+| Go, one tree with vendored code | 18 318 | 0.73 s | 0.11 s |
+| Python, one tree | about 21 000 | 1.06 s | 0.16 s |
+| Python, 13 projects together | about 43 000 | 3.2 s | 0.56 s |
+
+Go ran with the default configuration, then 16 rules, on a ThinkPad T14s (Ryzen 7 PRO
+4750U) with other builds running; Python ran with tier `all`. Times will change as rules
+are added.
+`tx0 check --timings` prints where the time goes, and `cargo xtask bench <dir>...` measures
+`tx0 status` on your own trees.
 
 ## Principles
 
-- **Fast by design.** Every interactive answer within 100 ms, every edit within 10 ms for
-  checks inside one file. Speed comes from not doing work: unchanged files are not read,
+- **Fast by design.** The budget is 100 ms for every interactive answer and 10 ms per edit
+  for checks inside one file. Speed comes from not doing work: unchanged files are not read,
   unchanged results are not recomputed, and equal subtrees are not compared.
 - **Reproducible.** The same inputs give byte-identical output on every machine, with any
   number of threads and in any order of edits. An incremental result always equals a
@@ -117,7 +282,7 @@ reported itself.
   this repository. Outside code is limited to reference implementations of cryptographic
   primitives ([dependencies.toml](dependencies.toml)).
 
-## Layout
+## Repository layout
 
 | Crate | Purpose |
 |---|---|
@@ -154,7 +319,14 @@ reported itself.
 
 [ARCHITECTURE.md](ARCHITECTURE.md) describes how the parts fit together.
 
-## Building and testing
+## Contributing
+
+Contributions are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) lists what a change needs,
+including the rules for writing rules independently. To report a false positive, a bug or
+a missing rule, open an issue. Security problems go privately to the address in
+[SECURITY.md](SECURITY.md).
+
+Building and testing:
 
 ```
 cargo test
@@ -172,3 +344,9 @@ Snapshot tests are updated with `TX0_UPDATE_SNAPSHOTS=1`.
 Licensed under either the [MIT license](LICENSE-MIT) or the
 [Apache License 2.0](LICENSE-APACHE), at your option. Contributions are accepted under the
 same terms.
+
+## Trademarks
+
+Product names in this repository are trademarks of their owners and are used only to refer
+to those products. tx0 is an independent project; it is not affiliated with, sponsored or
+endorsed by any vendor named here.
