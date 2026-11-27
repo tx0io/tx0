@@ -120,6 +120,7 @@ finds and why it is precise.
 | `tx0/ts:arrow-bind` | recommended | warning | smell | `bind` is called on an arrow function, whose `this` cannot change |
 | `tx0/ts:await-in-loop` | recommended | warning | performance | `await` inside a loop runs the iterations one after another |
 | `tx0/ts:await-plain-value` | recommended | warning | bug | `await` is applied to a value that is never a promise |
+| `tx0/ts:bang-after-optional-chain` | recommended | warning | bug | `!` claims that an optional chain, which may give `undefined`, is set |
 | `tx0/ts:boxed-primitive` | recommended | warning | bug | `new String`, `new Number` or `new Boolean` creates an object instead of a primitive |
 | `tx0/ts:builtin-prototype-change` | recommended | warning | smell | the prototype of a built-in such as `Array` gains or changes a member for the whole program |
 | `tx0/ts:callback-this` | recommended | warning | bug | a function expression given to an array method uses `this`, which is `undefined` there |
@@ -129,29 +130,46 @@ finds and why it is precise.
 | `tx0/ts:dynamic-scope-with` | recommended | warning | smell | names inside `with (obj)` resolve against an object at run time |
 | `tx0/ts:empty-block` | recommended | warning | smell | a block is empty |
 | `tx0/ts:empty-catch` | recommended | warning | smell, cwe-390 | a `catch` block ignores the error without saying why |
+| `tx0/ts:enum-value-clash` | recommended | warning | bug | two members of an enum have the same value, or the enum mixes numbers and strings |
+| `tx0/ts:eval-like-call` | recommended | warning | security, cwe-95 | a string is run as code with `eval`, `Function` or a timer |
 | `tx0/ts:fallthrough` | recommended | warning | bug | a case of a switch runs on into the next without a comment saying so |
 | `tx0/ts:foreach-result-used` | recommended | warning | bug | the result of `forEach`, which is always `undefined`, is stored |
 | `tx0/ts:generator-without-yield` | recommended | warning | bug | a generator function contains no `yield`, so it produces no values |
+| `tx0/ts:html-string-sink` | recommended | warning | security, cwe-79 | a computed string is parsed as HTML through `innerHTML`, `insertAdjacentHTML` or `document.write` |
 | `tx0/ts:index-of-misuse` | recommended | warning | bug | `indexOf` is tested with `> 0`, which misses index 0, or searches for NaN, which it never finds |
+| `tx0/ts:interface-constructor-method` | recommended | warning | bug | an interface declares a method named `constructor` where a `new` signature was meant |
 | `tx0/ts:leftover-debugger` | recommended | warning | smell | execution pauses at a `debugger` keyword left in the code |
 | `tx0/ts:legacy-introspection` | recommended | warning | smell | code reaches for `__proto__`, `arguments.callee` or another pre-standard property |
+| `tx0/ts:legacy-module-keyword` | recommended | warning | style | a namespace is declared with the old keyword `module` |
+| `tx0/ts:literal-widening-assertion` | recommended | warning | smell | a literal is asserted with `as` to the primitive type it already has |
+| `tx0/ts:needless-non-null` | recommended | warning | smell | a `!` is applied to a value that can never be `null` or `undefined` |
 | `tx0/ts:negated-equality-operand` | recommended | warning | bug | `!a === b` negates the left operand instead of the comparison |
 | `tx0/ts:pattern-control-code` | recommended | warning | smell | a pattern matches a control code below U+0020 other than tab or a line break |
+| `tx0/ts:predictable-secret` | recommended | warning | security, cwe-338 | `Math.random` produces a value that is named as a token, password or other secret |
 | `tx0/ts:regex-anchor-scope` | recommended | warning | bug | `^` or `$` applies to one alternative of a regular expression while it looks meant for all |
 | `tx0/ts:regex-empty-branch` | recommended | warning | bug | a regular expression has an empty alternative or an empty capturing group |
 | `tx0/ts:regex-nested-repetition` | recommended | warning | security, cwe-1333 | an unbounded repetition in a regular expression contains another one, which can backtrack exponentially |
 | `tx0/ts:reject-with-non-error` | recommended | warning | smell | a literal is thrown or used to reject a promise, so it carries no stack trace |
 | `tx0/ts:repeated-collection-element` | recommended | warning | smell | the initial values of a `Set` list the same literal twice |
+| `tx0/ts:repeated-type-member` | recommended | warning | smell | a union or intersection type lists the same type twice |
 | `tx0/ts:set-lists-character-twice` | recommended | warning | smell | a `[...]` set in a pattern lists one character twice |
+| `tx0/ts:shell-command-string` | recommended | warning | security, cwe-78 | a command line built from values is run through a shell by `child_process` |
 | `tx0/ts:sparse-array` | recommended | warning | bug | an array literal has a hole between two elements |
 | `tx0/ts:unawaited-async-call` | recommended | warning | bug | the promise of an async call inside an async function is dropped without `await` |
 | `tx0/ts:useless-expression` | recommended | warning | bug | an expression statement has no effect |
+| `tx0/ts:wrapper-type-annotation` | recommended | warning | smell | a type is written as `String`, `Number` or another wrapper object instead of the primitive |
+| `tx0/ts:angle-bracket-assertion` | strict | warning | style | a type assertion is written `<T>value` instead of `value as T` |
 | `tx0/ts:async-without-await` | strict | warning | smell | an async function contains no `await` |
+| `tx0/ts:cast-through-unknown` | strict | warning | smell | a value is cast to `unknown` or `any` and then to another type, bypassing the check |
 | `tx0/ts:compare-to-true-false` | strict | warning | style | an expression is tested against `true` or `false` with an equality operator |
+| `tx0/ts:empty-interface` | strict | warning | style | an interface declares no members of its own |
 | `tx0/ts:eqeqeq` | strict | warning | style | `==` or `!=` compares with type conversion |
+| `tx0/ts:explicit-any` | strict | warning | style | a type is written as `any`, which switches off type checking for the value |
 | `tx0/ts:glued-quoted-strings` | strict | warning | style | two quoted strings on one line are glued with `+` |
 | `tx0/ts:instance-replaced-by-return` | strict | warning | bug | a `return` with a value in a constructor replaces or drops the new instance |
+| `tx0/ts:let-annotation-repeats-literal` | strict | warning | style | a `let` initialized with a literal is annotated with the type it would get anyway |
 | `tx0/ts:no-var` | strict | warning | style | a variable is declared with `var` |
+| `tx0/ts:optional-also-undefined` | strict | warning | style | a parameter or property marked `?` also lists `undefined` in its type |
 | `tx0/ts:parse-int-without-radix` | strict | warning | style | `parseInt` is called without a radix |
 | `tx0/ts:pattern-space-run` | strict | warning | style | a `/.../` literal contains a run of spaces |
 | `tx0/ts:prefer-const` | strict | warning | style | a variable declared with `let` is never assigned again |
@@ -160,6 +178,10 @@ finds and why it is precise.
 | `tx0/ts:self-comparison` | strict | warning | style | a value is compared with itself to test for NaN |
 | `tx0/ts:sort-without-comparator` | strict | warning | smell | `sort` or `toSorted` is called without a compare function and orders elements as strings |
 | `tx0/ts:template-in-string` | strict | warning | bug | a string with quotes contains a `${...}` placeholder, which is not replaced |
+| `tx0/ts:this-alias` | strict | warning | style | `this` is copied into a variable |
+| `tx0/ts:trivial-type-constraint` | strict | warning | style | a type parameter is constrained to `unknown` or `any`, which every type satisfies |
+| `tx0/ts:ts-ignore-comment` | strict | warning | smell | a `@ts-ignore` or `@ts-nocheck` comment hides compiler errors without naming one |
+| `tx0/ts:unchecked-bang` | strict | warning | style | a `!` claims without a check that a value is neither `null` nor `undefined` |
 
 ## Java
 

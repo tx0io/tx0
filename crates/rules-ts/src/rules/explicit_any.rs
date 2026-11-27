@@ -1,0 +1,47 @@
+use tx0_config::{Level, RuleInfo, Tier};
+use tx0_rule::{Context, Rule};
+use tx0_ts::kind::TYPE_REF;
+
+use super::info;
+use crate::syntax::{recovered, simple_type_name};
+
+/// `function parse(input: any)`, `data as any`: `any` turns type checking off for the value
+/// and for everything computed from it, so mistakes that the compiler would catch pass
+/// silently and spread. `unknown` keeps the checks and asks for a narrowing before use.
+///
+/// Every written `any` type is reported. Code at the edges of untyped libraries uses it on
+/// purpose, which is why the rule is strict.
+pub(crate) struct ExplicitAny(RuleInfo);
+
+impl ExplicitAny {
+    pub(crate) fn new() -> Self {
+        Self(info(
+            "explicit-any",
+            Tier::Strict,
+            Level::Warning,
+            &["style"],
+            "a type is written as `any`, which switches off type checking for the value",
+        ))
+    }
+}
+
+impl Default for ExplicitAny {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Rule for ExplicitAny {
+    fn info(&self) -> &RuleInfo {
+        &self.0
+    }
+
+    fn check(&self, cx: &mut Context<'_>) {
+        for ty in cx.nodes_of(TYPE_REF) {
+            if simple_type_name(ty) != Some("any") || recovered(ty) {
+                continue;
+            }
+            cx.report(ty, "`any` switches off type checking here; `unknown` keeps it").emit();
+        }
+    }
+}

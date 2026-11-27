@@ -6,6 +6,7 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_rule::Rule;
 
+mod angle_bracket_assertion;
 mod array_callback_return;
 mod arrow_bind;
 mod async_foreach_callback;
@@ -13,11 +14,13 @@ mod async_promise_executor;
 mod async_without_await;
 mod await_in_loop;
 mod await_plain_value;
+mod bang_after_optional_chain;
 mod bitwise_logic;
 mod boxed_primitive;
 mod builtin_prototype_change;
 mod callback_over_holes;
 mod callback_this;
+mod cast_through_unknown;
 mod compare_to_true_false;
 mod cond_assign;
 mod constant_binary_expression;
@@ -34,34 +37,46 @@ mod duplicate_parameter;
 mod dynamic_scope_with;
 mod empty_block;
 mod empty_catch;
+mod empty_interface;
+mod enum_value_clash;
 mod eqeqeq;
+mod eval_like_call;
+mod explicit_any;
 mod fallthrough;
 mod foreach_result_used;
 mod generator_without_yield;
 mod getter_without_return;
 mod global_assign;
 mod glued_quoted_strings;
+mod html_string_sink;
 mod identical_branches;
 mod identical_operands;
 mod impossible_length_check;
 mod index_of_misuse;
 mod instance_replaced_by_return;
+mod interface_constructor_method;
 mod leftover_debugger;
 mod legacy_introspection;
+mod legacy_module_keyword;
+mod let_annotation_repeats_literal;
+mod literal_widening_assertion;
 mod loss_of_precision;
 mod lost_increment;
 mod membership_test_misuse;
 mod namespace_object_call;
 mod nan_equality_test;
+mod needless_non_null;
 mod negated_equality_operand;
 mod negative_zero_comparison;
 mod new_non_constructor;
 mod no_var;
+mod optional_also_undefined;
 mod parse_int_radix;
 mod parse_int_without_radix;
 mod pattern_binds_nothing;
 mod pattern_control_code;
 mod pattern_space_run;
+mod predictable_secret;
 mod prefer_const;
 mod promise_as_condition;
 mod promise_executor_return;
@@ -76,17 +91,23 @@ mod regexp_bad_argument;
 mod reject_with_non_error;
 mod relational_chain;
 mod repeated_collection_element;
+mod repeated_type_member;
 mod return_skips_catch;
 mod self_assignment;
 mod self_comparison;
 mod set_lists_character_twice;
 mod setter_value_discarded;
+mod shell_command_string;
 mod sort_without_comparator;
 mod sparse_array;
 mod swapped_assign_operator;
 mod template_in_string;
+mod this_alias;
+mod trivial_type_constraint;
+mod ts_ignore_comment;
 mod typeof_comparison;
 mod unawaited_async_call;
+mod unchecked_bang;
 mod unexpected_multiline;
 mod unreachable_code;
 mod unsafe_finally;
@@ -95,10 +116,12 @@ mod unsafe_optional_chaining;
 mod unthrown_error;
 mod useless_catch;
 mod useless_expression;
+mod wrapper_type_annotation;
 mod wrong_loop_direction;
 
 /// Every rule of the pack.
 #[must_use]
+#[allow(clippy::too_many_lines, reason = "a list with one line per rule")]
 pub fn all() -> Vec<Box<dyn Rule>> {
     vec![
         Box::new(self_assignment::SelfAssignment::new()),
@@ -191,6 +214,28 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(reduce_without_initial::ReduceWithoutInitial::new()),
         Box::new(compare_to_true_false::CompareToTrueFalse::new()),
         Box::new(glued_quoted_strings::GluedQuotedStrings::new()),
+        Box::new(bang_after_optional_chain::BangAfterOptionalChain::new()),
+        Box::new(explicit_any::ExplicitAny::new()),
+        Box::new(unchecked_bang::UncheckedBang::new()),
+        Box::new(cast_through_unknown::CastThroughUnknown::new()),
+        Box::new(literal_widening_assertion::LiteralWideningAssertion::new()),
+        Box::new(angle_bracket_assertion::AngleBracketAssertion::new()),
+        Box::new(enum_value_clash::EnumValueClash::new()),
+        Box::new(legacy_module_keyword::LegacyModuleKeyword::new()),
+        Box::new(empty_interface::EmptyInterface::new()),
+        Box::new(wrapper_type_annotation::WrapperTypeAnnotation::new()),
+        Box::new(interface_constructor_method::InterfaceConstructorMethod::new()),
+        Box::new(trivial_type_constraint::TrivialTypeConstraint::new()),
+        Box::new(repeated_type_member::RepeatedTypeMember::new()),
+        Box::new(let_annotation_repeats_literal::LetAnnotationRepeatsLiteral::new()),
+        Box::new(ts_ignore_comment::TsIgnoreComment::new()),
+        Box::new(this_alias::ThisAlias::new()),
+        Box::new(optional_also_undefined::OptionalAlsoUndefined::new()),
+        Box::new(needless_non_null::NeedlessNonNull::new()),
+        Box::new(eval_like_call::EvalLikeCall::new()),
+        Box::new(html_string_sink::HtmlStringSink::new()),
+        Box::new(predictable_secret::PredictableSecret::new()),
+        Box::new(shell_command_string::ShellCommandString::new()),
     ]
 }
 

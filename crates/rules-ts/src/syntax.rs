@@ -566,6 +566,17 @@ pub(crate) fn flow_file(text: &str) -> bool {
     code[..header_end].contains("@flow")
 }
 
+/// The name of a type reference that is a single name without type arguments, as
+/// `string` or `Date`.
+pub(crate) fn simple_type_name(node: SyntaxNode<'_>) -> Option<&str> {
+    if node.kind() != tx0_ts::kind::TYPE_REF || node.children().next().is_some() {
+        return None;
+    }
+    let mut tokens = node.child_tokens();
+    let (Some(name), None) = (tokens.next(), tokens.next()) else { return None };
+    Some(token_str(name))
+}
+
 /// The innermost function around a node, as listed in [`FUNCTIONS`].
 pub(crate) fn enclosing_function(node: SyntaxNode<'_>) -> Option<SyntaxNode<'_>> {
     node.ancestors().find(|a| FUNCTIONS.contains(&a.kind()))

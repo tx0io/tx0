@@ -1,0 +1,24 @@
+mod common;
+
+use common::example;
+
+#[test]
+fn let_annotation_repeats_literal() {
+    example(
+        "let-annotation-repeats-literal",
+        r#"
+let count: number = 0; // want "the value already gives this variable the type `number`"
+let title: string = ""; // want "the type `string`"
+const fixed: number = 1;
+let mixed: string | number = 1;
+"#,
+    );
+}
+
+mod fixes;
+
+#[test]
+fn let_annotation_repeats_literal_fixes() {
+    let (out, _) = fixes::fixed("let-annotation-repeats-literal", "let a: boolean = true;\n");
+    assert_eq!(out, "let a = true;\n");
+}
