@@ -82,7 +82,11 @@ pub struct Builder {
     flags: BodyFlags,
     span: Span,
     symbols: Vec<Box<str>>,
-    symbol_index: HashMap<Box<str>, Sym, Fast>,
+    /// One more than the position of a symbol in `symbols`, or 0 for a free slot, found by
+    /// the hash of its text and linear probing. Its length is a power of two and more than
+    /// twice the number of symbols. Unlike a map with the text as key, it does not store
+    /// every symbol a second time.
+    symbol_slots: Vec<u32>,
     blocks: Vec<BlockData>,
     values: Vec<ValueData>,
     defs: HashMap<(Var, BlockId), ValueId, Fast>,
@@ -90,6 +94,8 @@ pub struct Builder {
     undef: Option<ValueId>,
     allocs: u32,
     calls: u32,
+    /// A buffer for the arguments of a parameter, kept between calls.
+    args: Vec<ValueId>,
 }
 
 /// A step of [`Builder::read_var`] waiting for the values of a merge block's
@@ -114,7 +120,7 @@ impl Builder {
             flags: BodyFlags::default(),
             span,
             symbols: Vec::new(),
-            symbol_index: HashMap::default(),
+            symbol_slots: Vec::new(),
             blocks: Vec::new(),
             values: Vec::new(),
             defs: HashMap::default(),
@@ -122,6 +128,7 @@ impl Builder {
             undef: None,
             allocs: 0,
             calls: 0,
+            args: Vec::new(),
         };
         let entry = builder.new_block(span);
         builder.blocks[entry.index()].sealed = true;
@@ -134,12 +141,26 @@ impl Builder {
     }
 
     pub fn intern(&mut self, text: &str) -> Sym {
-        if let Some(&sym) = self.symbol_index.get(text) {
-            return sym;
+        if self.symbol_slots.len() <= 2 * self.symbols.len() {
+            let size = (self.symbol_slots.len() * 2).max(32);
+            self.symbol_slots = vec![0; size];
+            for (i, symbol) in self.symbols.iter().enumerate() {
+                let slot = free_slot(&self.symbol_slots, symbol);
+                self.symbol_slots[slot] = index_u32(i + 1);
+            }
+        }
+        let mask = self.symbol_slots.len() - 1;
+        let mut slot = symbol_hash(text) & mask;
+        loop {
+            match self.symbol_slots[slot] {
+                0 => break,
+                n if &*self.symbols[n as usize - 1] == text => return Sym(n - 1),
+                _ => slot = (slot + 1) & mask,
+            }
         }
         let sym = Sym(index_u32(self.symbols.len()));
         self.symbols.push(text.into());
-        self.symbol_index.insert(text.into(), sym);
+        self.symbol_slots[slot] = sym.0 + 1;
         sym
     }
 
@@ -521,7 +542,8 @@ impl Builder {
             return None;
         }
         let param = data.params[index];
-        let mut args = Vec::new();
+        let mut args = std::mem::take(&mut self.args);
+        args.clear();
         for &pred in &data.preds {
             if live.is_some_and(|live| !live[pred.index()]) {
                 continue;
@@ -529,26 +551,35 @@ impl Builder {
             let Some(term) = &self.blocks[pred.index()].term else { continue };
             for (edge, kind) in term.edges() {
                 if edge.block == block {
-                    let at = Self::arg_index(index, kind)?;
-                    args.push(*edge.args.get(at)?);
+                    let Some(&arg) = Self::arg_index(index, kind).and_then(|at| edge.args.get(at)) else {
+                        self.args = args;
+                        return None;
+                    };
+                    args.push(arg);
                 }
             }
         }
         let mut same = None;
-        for arg in args {
+        let mut trivial = true;
+        for &arg in &args {
             let arg = self.resolve(arg);
             if arg == param || Some(arg) == same {
                 continue;
             }
             if same.is_some() {
-                return None;
+                trivial = false;
+                break;
             }
             same = Some(arg);
         }
+        self.args = args;
+        if !trivial {
+            return None;
+        }
         let same = same.unwrap_or_else(|| self.undef());
         self.blocks[block.index()].params.remove(index);
-        let preds = self.blocks[block.index()].preds.clone();
-        for pred in preds {
+        for i in 0..self.blocks[block.index()].preds.len() {
+            let pred = self.blocks[block.index()].preds[i];
             if let Some(term) = self.blocks[pred.index()].term.as_mut() {
                 term.for_each_edge_mut(|edge, kind| {
                     if edge.block == block
@@ -799,6 +830,25 @@ impl Builder {
             span: self.span,
         }
     }
+}
+
+/// The position for `text` in a table of symbol slots with free slots left.
+fn free_slot(slots: &[u32], text: &str) -> usize {
+    let mask = slots.len() - 1;
+    let mut slot = symbol_hash(text) & mask;
+    while slots[slot] != 0 {
+        slot = (slot + 1) & mask;
+    }
+    slot
+}
+
+#[allow(clippy::cast_possible_truncation)]
+fn symbol_hash(text: &str) -> usize {
+    let mut hasher = FastHasher::default();
+    hasher.write(text.as_bytes());
+    // The high bits are the best mixed; truncating them away on 32-bit targets only makes
+    // probes longer.
+    (hasher.finish() >> 16) as usize
 }
 
 /// A fast hash for small keys, after the one of Firefox and rustc. The maps it is used

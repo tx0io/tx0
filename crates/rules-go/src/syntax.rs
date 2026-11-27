@@ -333,8 +333,7 @@ pub(crate) fn code_lines(text: &str, node: SyntaxNode<'_>) -> usize {
     let text = text.as_bytes();
     let mut lines = 0;
     let mut previous_end: Option<usize> = None;
-    for token in node.tokens().filter(|t| !t.text().is_empty()) {
-        let range = token.text_range();
+    for range in node.tokens().map(tx0_syntax::SyntaxToken::text_range).filter(|r| r.start != r.end) {
         let (start, end) = (range.start as usize, range.end as usize);
         match previous_end {
             None => lines = 1,

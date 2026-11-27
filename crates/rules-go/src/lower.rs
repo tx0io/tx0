@@ -31,6 +31,7 @@
 // Lowering names most node kinds; importing them all reads better than listing them.
 #![allow(clippy::wildcard_imports)]
 
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
@@ -271,6 +272,8 @@ struct Fn<'a, 'r, 's> {
     closures: u32,
     fallthrough: Option<BlockId>,
     depth: u32,
+    /// A buffer for symbol texts.
+    scratch: String,
 }
 
 impl<'a, 'r, 's> Fn<'a, 'r, 's> {
@@ -299,6 +302,7 @@ impl<'a, 'r, 's> Fn<'a, 'r, 's> {
             closures: 0,
             fallthrough: None,
             depth: 0,
+            scratch: String::new(),
         };
         f.cur = f.b.entry();
         let tokens = node.token_ids().len();
@@ -361,15 +365,14 @@ impl<'a, 'r, 's> Fn<'a, 'r, 's> {
         self.b.constant(self.cur, value, at)
     }
 
-    fn token_name(&self, token: TokenId) -> String {
-        String::from_utf8_lossy(self.node.tree().token(token).text()).into_owned()
+    fn token_name(&self, token: TokenId) -> Cow<'a, str> {
+        String::from_utf8_lossy(self.node.tree().token(token).text())
     }
 
     fn declare_local(&mut self, token: TokenId, value: ValueId, at: Span) {
-        let name = self.token_name(token);
         let var = match self.slots.get(&token) {
             Some(Slot::Value(var) | Slot::Cell(var)) => *var,
-            None => self.b.new_var(&name),
+            None => self.b.new_var(&self.token_name(token)),
         };
         if self.shared.cells.contains(&token) {
             let cell = self.b.alloc(self.cur, None, at);
@@ -441,7 +444,7 @@ impl<'a, 'r, 's> Fn<'a, 'r, 's> {
                     self.b.add_param("_", kind, span(decl));
                 }
                 for name in names {
-                    let text = String::from_utf8_lossy(name.text()).into_owned();
+                    let text = String::from_utf8_lossy(name.text());
                     let value = self.b.add_param(&text, kind, span(decl));
                     if text != "_" {
                         self.declare_local(name.id(), value, span(decl));
@@ -1451,15 +1454,28 @@ impl<'a> Fn<'a, '_, '_> {
 
     /// The symbol of a package-level name of this package.
     fn global(&mut self, name: SyntaxNode<'_>) -> tx0_ir::Sym {
-        let text = format!("{}.{}", self.shared.package, String::from_utf8_lossy(name.text()));
-        self.b.intern(&text)
+        let package = std::mem::take(&mut self.shared.package);
+        let sym = self.qualified(package.as_bytes(), name.text());
+        self.shared.package = package;
+        sym
     }
 
     /// The symbol of `pkg.Member` when `pkg` is an import, with the import path.
     fn imported(&mut self, selector: SyntaxNode<'_>) -> Option<tx0_ir::Sym> {
         let (path, member) = self.shared.scopes.imported(selector)?;
-        let text = format!("{}.{}", String::from_utf8_lossy(path), String::from_utf8_lossy(member));
-        Some(self.b.intern(&text))
+        Some(self.qualified(path, member))
+    }
+
+    /// The symbol `qualifier.name`, built in a buffer that is kept between calls.
+    fn qualified(&mut self, qualifier: &[u8], name: &[u8]) -> tx0_ir::Sym {
+        let mut text = std::mem::take(&mut self.scratch);
+        text.clear();
+        text.push_str(&String::from_utf8_lossy(qualifier));
+        text.push('.');
+        text.push_str(&String::from_utf8_lossy(name));
+        let sym = self.b.intern(&text);
+        self.scratch = text;
+        sym
     }
 
     fn expr(&mut self, node: SyntaxNode<'a>) -> ValueId {
