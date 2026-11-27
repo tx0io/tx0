@@ -330,6 +330,7 @@ finds and why it is precise.
 | `tx0/java:inexact-bigdecimal-literal` | default | warning | bug | a `BigDecimal` is made from a floating-point literal it cannot hold exactly |
 | `tx0/java:int-bits-to-double` | default | warning | bug | `Double.longBitsToDouble` gets a 32-bit value, which it widens before decoding |
 | `tx0/java:invalid-chrono-unit` | default | error | bug | a date or time value is given a ChronoUnit it does not support, which throws |
+| `tx0/java:invalid-regex` | default | error | bug | a pattern string is malformed, so Pattern.compile throws |
 | `tx0/java:inverted-clamp` | default | warning | bug | nested `Math.min` and `Math.max` have their bounds swapped and always give the same value |
 | `tx0/java:invisible-annotation-lookup` | default | error | bug | reflection looks for an annotation that is not retained at run time, so it is never found |
 | `tx0/java:jdbc-index-zero` | default | error | bug | a JDBC parameter or column is addressed with index 0 or less, but they are numbered from 1 |
@@ -352,6 +353,11 @@ finds and why it is precise.
 | `tx0/java:overwritten-entry` | default | warning | bug | a map entry or array element is written twice in a row, losing the first value |
 | `tx0/java:overwritten-increment` | default | warning | bug | a variable is assigned its own postfix increment or decrement, which leaves it unchanged |
 | `tx0/java:primitive-array-as-list` | default | warning | bug | an array of primitives passed to `Arrays.asList` becomes the single element of the list |
+| `tx0/java:regex-duplicate-alternative` | default | warning | bug | an alternative of a regular expression repeats an earlier one, so it can never be the one that matches |
+| `tx0/java:regex-impossible-lookahead` | default | error | bug | a lookahead in a regular expression contradicts the character that follows it, so the pattern never matches |
+| `tx0/java:regex-possessive-starves` | default | error | bug | a possessive quantifier takes the characters that the next part of the regular expression needs, so it never matches |
+| `tx0/java:regex-unmatchable-anchor` | default | error | bug | a ^ or $ in a regular expression stands where it can never match, so the pattern never matches |
+| `tx0/java:regex-unmatched-backreference` | default | error | bug | a pattern refers back to a capture that does not exist yet at that point |
 | `tx0/java:reused-stream` | default | error | bug | a stream kept in a variable is operated on a second time, which throws |
 | `tx0/java:seeded-secure-random` | default | warning | security, cwe-336 | a `SecureRandom` gets a seed written in the source |
 | `tx0/java:self-assignment` | default | warning | bug | a variable is assigned to itself |
@@ -441,7 +447,14 @@ finds and why it is precise.
 | `tx0/java:raw-empty-collection` | recommended | warning | smell | an empty collection constant of raw type is used instead of its typed factory method |
 | `tx0/java:reassigned-lock-field` | recommended | warning | bug | a synchronized block locks a field that other code assigns, so threads can hold different locks |
 | `tx0/java:record-array-component` | recommended | warning | bug | a record holds an array, which its generated `equals` and `hashCode` compare by identity |
+| `tx0/java:regex-anchor-binds-one-alternative` | recommended | warning | bug | a ^ or $ in a regular expression applies only to the first or last alternative, not to all of them |
+| `tx0/java:regex-duplicate-class-member` | recommended | warning | smell | a bracket expression in a pattern names one character more than once |
+| `tx0/java:regex-empty-group` | recommended | warning | smell | a group of a regular expression is empty, so it matches nothing |
+| `tx0/java:regex-empty-repeat` | recommended | warning | bug | an unbounded repetition in a regular expression repeats a part that can match nothing |
+| `tx0/java:regex-lazy-at-end` | recommended | warning | bug | a regular expression used to search ends in a reluctant quantifier, which then matches as little as possible: nothing |
+| `tx0/java:regex-nested-quantifier` | recommended | warning | bug, security, cwe-1333 | a repeated part of a regular expression contains another unbounded repetition, which can take exponential time |
 | `tx0/java:regex-replace-literal` | recommended | warning | performance | `replaceAll` is given a pattern with no regular expression syntax |
+| `tx0/java:regex-unicode-case-missing` | recommended | warning | bug | a regular expression ignores case for letters beyond ASCII without the flag that makes it do so |
 | `tx0/java:scale-sensitive-equals` | recommended | warning | bug | `BigDecimal.equals` is used, which also compares the scale, so `2.0` and `2.00` differ |
 | `tx0/java:shared-unsafe-instance` | recommended | warning | bug, concurrency | a `static` field holds a formatter, calendar, digest or matcher, which is not thread-safe |
 | `tx0/java:short-crypto-key` | recommended | warning | security, cwe-326 | a key generator is set to a key size that can be broken |
@@ -530,6 +543,11 @@ finds and why it is precise.
 | `tx0/java:print-stack-trace` | strict | warning | smell, cwe-209 | an exception is printed to standard error with `printStackTrace()` |
 | `tx0/java:process-exit` | strict | warning | smell | the virtual machine is stopped outside a `main` method |
 | `tx0/java:reflective-class-load` | strict | warning | security, cwe-470 | a class is loaded by a name computed at run time |
+| `tx0/java:regex-char-alternation` | strict | warning | style, performance | a choice between single characters in a regular expression is written with | instead of a class |
+| `tx0/java:regex-redundant-group` | strict | warning | style | a non-capturing group of a regular expression neither holds a choice nor is repeated, so it changes nothing |
+| `tx0/java:regex-redundant-quantifier` | strict | warning | style | a regular expression has a quantifier {1}, which changes nothing, or {0}, which removes its part |
+| `tx0/java:regex-repeated-spaces` | strict | warning | style | a regular expression holds several spaces in a row, which are hard to count |
+| `tx0/java:regex-single-member-class` | strict | warning | style | a bracket expression in a pattern contains just one letter or digit |
 | `tx0/java:repeated-string-literal` | strict | warning | maintainability | the same string literal is written several times in a file |
 | `tx0/java:return-count` | strict | warning | maintainability | the number of `return` statements in a method is above the limit |
 | `tx0/java:return-fresh-local` | strict | warning | style | a local variable is returned or thrown right after it is declared |

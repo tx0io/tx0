@@ -102,6 +102,7 @@ mod instantiable_utility_class;
 mod int_bits_to_double;
 mod integer_division;
 mod internal_api_import;
+mod invalid_regex;
 mod inverted_clamp;
 mod invisible_annotation_lookup;
 mod jdbc_index_zero;
@@ -181,7 +182,25 @@ mod record_array_component;
 mod redundant_modifier;
 mod reference_comparison;
 mod reflective_class_load;
+mod regex;
+mod regex_anchor_binds_one_alternative;
+mod regex_char_alternation;
+mod regex_contradictory_lookahead;
+mod regex_duplicate_alternative;
+mod regex_duplicate_class_member;
+mod regex_empty_group;
+mod regex_empty_repeat;
+mod regex_lazy_at_end;
+mod regex_nested_quantifier;
+mod regex_possessive_starves;
+mod regex_redundant_group;
+mod regex_redundant_quantifier;
+mod regex_repeated_spaces;
 mod regex_replace_literal;
+mod regex_single_member_class;
+mod regex_unicode_case_missing;
+mod regex_unmatchable_anchor;
+mod regex_unmatched_backreference;
 mod remove_in_ascending_loop;
 mod repeated_string;
 mod return_fresh_local;
@@ -266,6 +285,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
     rules.extend(design());
     rules.extend(api_misuse());
     rules.extend(smells_and_conventions());
+    rules.extend(regular_expressions());
     rules.extend(local_bugs());
     rules
 }
@@ -559,6 +579,29 @@ fn local_bugs() -> Vec<Box<dyn Rule>> {
     ]
 }
 
+/// Regular expressions: patterns that do not compile, never match, take exponential time or say things the long way.
+fn regular_expressions() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(invalid_regex::InvalidRegex::new()),
+        Box::new(regex_unmatched_backreference::RegexUnmatchedBackreference::new()),
+        Box::new(regex_duplicate_alternative::RegexDuplicateAlternative::new()),
+        Box::new(regex_anchor_binds_one_alternative::RegexAnchorBindsOneAlternative::new()),
+        Box::new(regex_unmatchable_anchor::RegexUnmatchableAnchor::new()),
+        Box::new(regex_possessive_starves::RegexPossessiveStarves::new()),
+        Box::new(regex_contradictory_lookahead::RegexContradictoryLookahead::new()),
+        Box::new(regex_nested_quantifier::RegexNestedQuantifier::new()),
+        Box::new(regex_empty_repeat::RegexEmptyRepeat::new()),
+        Box::new(regex_duplicate_class_member::RegexDuplicateClassMember::new()),
+        Box::new(regex_single_member_class::RegexSingleMemberClass::new()),
+        Box::new(regex_empty_group::RegexEmptyGroup::new()),
+        Box::new(regex_repeated_spaces::RegexRepeatedSpaces::new()),
+        Box::new(regex_redundant_quantifier::RegexRedundantQuantifier::new()),
+        Box::new(regex_char_alternation::RegexCharAlternation::new()),
+        Box::new(regex_redundant_group::RegexRedundantGroup::new()),
+        Box::new(regex_lazy_at_end::RegexLazyAtEnd::new()),
+        Box::new(regex_unicode_case_missing::RegexUnicodeCaseMissing::new()),
+    ]
+}
 
 
 
