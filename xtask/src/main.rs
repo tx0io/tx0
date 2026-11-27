@@ -34,6 +34,7 @@ use std::process::ExitCode;
 
 mod bench;
 mod docs;
+mod measure;
 mod pgo;
 mod release;
 mod tools;
@@ -60,6 +61,7 @@ const USAGE: &str = "usage: cargo xtask policy | cargo xtask docs [--check] | ca
 fn run(root: &Path, args: &[String]) -> Option<Vec<String>> {
     match args.split_first() {
         Some((command, [])) if command == "policy" => Some(policy(root)),
+        Some((command, rest)) if command == measure::HELPER => Some(measure::helper(rest)),
         Some((command, [version])) if command == "release" => Some(release::run(root, version)),
         Some((command, [sub, rest @ ..])) if command == "bench" && sub == "check" => {
             Some(warm::run_check(root, rest))

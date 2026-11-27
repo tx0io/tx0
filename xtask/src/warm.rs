@@ -9,11 +9,13 @@
 use std::fmt::Write as _;
 use std::io::Write as _;
 use std::path::Path;
-use std::process::{Command, Stdio};
+use std::process::Command;
 use std::time::Duration;
 use std::{env, fs};
 
-use tx0_sys::process::{Usage, run};
+use tx0_sys::process::Usage;
+
+use crate::measure;
 
 struct Options {
     dir: String,
@@ -100,13 +102,9 @@ fn measure(binary: &Path, cache: &Path, options: &Options) -> Result<String, Str
 }
 
 fn check(binary: &Path, cache: &Path, dir: &str) -> Result<Usage, String> {
-    let usage = run(Command::new(binary)
-        .args(["check", dir])
-        .env("TX0_CACHE", cache)
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null()))
-    .map_err(|e| format!("cannot run tx0: {e}"))?;
+    let mut command = Command::new(binary);
+    command.args(["check", dir]).env("TX0_CACHE", cache);
+    let usage = measure::measure(&command).map_err(|e| format!("cannot run tx0: {e}"))?;
     // 1 is a gate failing on findings, which is no failure of the check itself.
     if matches!(usage.status.code(), Some(0 | 1)) {
         return Ok(usage);
