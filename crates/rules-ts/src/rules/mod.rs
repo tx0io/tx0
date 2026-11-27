@@ -6,17 +6,22 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_rule::Rule;
 
+mod array_callback_return;
 mod async_promise_executor;
+mod await_in_loop;
+mod cond_assign;
 mod constant_binary_expression;
 mod duplicate_case;
 mod duplicate_class_member;
 mod duplicate_condition;
 mod duplicate_key;
+mod fallthrough;
 mod identical_operands;
 mod loss_of_precision;
 mod nan_comparison;
 mod negative_zero_comparison;
 mod self_assignment;
+mod sparse_array;
 mod typeof_comparison;
 mod unreachable_code;
 mod unsafe_finally;
@@ -41,6 +46,11 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(async_promise_executor::AsyncPromiseExecutor::new()),
         Box::new(loss_of_precision::LossOfPrecision::new()),
         Box::new(constant_binary_expression::ConstantBinaryExpression::new()),
+        Box::new(sparse_array::SparseArray::new()),
+        Box::new(await_in_loop::AwaitInLoop::new()),
+        Box::new(cond_assign::CondAssign::new()),
+        Box::new(fallthrough::Fallthrough::new()),
+        Box::new(array_callback_return::ArrayCallbackReturn::new()),
     ]
 }
 

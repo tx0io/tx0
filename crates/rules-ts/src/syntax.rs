@@ -3,13 +3,14 @@
 use tx0_rule::Context;
 use tx0_syntax::{Element, SyntaxKind, SyntaxNode, SyntaxToken};
 use tx0_ts::kind::{
-    ARRAY_EXPR, ARROW_FUNCTION, ASSIGN_EXPR, AWAIT_EXPR, BANG, BIGINT, BINARY_EXPR, BLOCK, CALL_EXPR,
-    CASE_CLAUSE, CLASS_EXPR, COLON, COMMA, CONSTRUCTOR, DEFAULT_CLAUSE, DELETE_KW, DO_STMT, EQ, FALSE_KW,
-    FOR_IN_STMT, FOR_OF_STMT, FOR_STMT, FUNCTION_DECL, FUNCTION_EXPR, GET_ACCESSOR, IMPORT_CALL, LITERAL,
-    METHOD, MINUS, MINUS2, MODULE_BLOCK, NAME_REF, NEW_EXPR, NO_SUBST_TEMPLATE, NULL_KW, NUMBER, OBJECT_EXPR,
-    PARAM_LIST, PAREN_EXPR, PLUS2, POSTFIX_EXPR, PREFIX_EXPR, PROPERTY_DECL, QUESTION, REGEX, SEMICOLON,
-    SET_ACCESSOR, SOURCE_FILE, STAR, STATIC_BLOCK, STRING, TAGGED_TEMPLATE_EXPR, TEMPLATE_EXPR, TRUE_KW,
-    TYPE_ANNOTATION, TYPE_PARAMS, WHILE_STMT, YIELD_EXPR,
+    ARRAY_EXPR, ARROW_FUNCTION, ASSIGN_EXPR, AWAIT_EXPR, BANG, BIGINT, BINARY_EXPR, BLOCK, BREAK_STMT,
+    CALL_EXPR, CASE_CLAUSE, CLASS_EXPR, COLON, COMMA, CONSTRUCTOR, CONTINUE_STMT, DEFAULT_CLAUSE, DELETE_KW,
+    DO_STMT, EQ, EXPR_STMT, FALSE_KW, FINALLY_CLAUSE, FOR_IN_STMT, FOR_OF_STMT, FOR_STMT, FUNCTION_DECL,
+    FUNCTION_EXPR, GET_ACCESSOR, IDENT, IF_STMT, IMPORT_CALL, LABELED_STMT, LITERAL, MEMBER_EXPR, METHOD,
+    MINUS, MINUS2, MODULE_BLOCK, NAME_REF, NEW_EXPR, NO_SUBST_TEMPLATE, NULL_KW, NUMBER, OBJECT_EXPR,
+    PARAM_LIST, PAREN_EXPR, PLUS2, POSTFIX_EXPR, PREFIX_EXPR, PROPERTY_DECL, QUESTION, REGEX, RETURN_STMT,
+    SEMICOLON, SET_ACCESSOR, SOURCE_FILE, STAR, STATIC_BLOCK, STRING, SWITCH_STMT, TAGGED_TEMPLATE_EXPR,
+    TEMPLATE_EXPR, THROW_STMT, TRUE_KW, TRY_STMT, TYPE_ANNOTATION, TYPE_PARAMS, WHILE_STMT, YIELD_EXPR,
 };
 
 /// Nodes whose body runs as a function of its own, later or never, rather than as part of
@@ -350,6 +351,110 @@ pub(crate) fn string_value(token: &[u8]) -> Option<String> {
         out.push(value);
     }
     Some(out)
+}
+
+/// Whether running a statement can end other than by leaving it with `return`, `throw`,
+/// `break` or `continue`, so that the code after it runs. Calls are assumed to return,
+/// except those of functions named for not returning: see [`never_returns`].
+pub(crate) fn completes(stmt: SyntaxNode<'_>) -> bool {
+    let kind = stmt.kind();
+    if [RETURN_STMT, THROW_STMT, BREAK_STMT, CONTINUE_STMT].contains(&kind) {
+        return false;
+    }
+    if kind == EXPR_STMT {
+        return !stmt.first_child().is_some_and(never_returns);
+    }
+    if kind == BLOCK {
+        return statements(stmt).all(completes);
+    }
+    if kind == IF_STMT {
+        let branches: Vec<SyntaxNode<'_>> = stmt.children().skip(1).collect();
+        return branches.len() < 2 || branches.iter().any(|b| completes(*b));
+    }
+    if kind == TRY_STMT {
+        if stmt.child(FINALLY_CLAUSE).and_then(|f| f.child(BLOCK)).is_some_and(|b| !completes(b)) {
+            return false;
+        }
+        let try_block = stmt.child(BLOCK).is_none_or(completes);
+        let catch = stmt
+            .children()
+            .filter(|c| c.kind() == tx0_ts::kind::CATCH_CLAUSE)
+            .any(|c| c.child(BLOCK).is_none_or(completes));
+        return try_block || catch;
+    }
+    if kind == SWITCH_STMT {
+        let clauses: Vec<SyntaxNode<'_>> =
+            stmt.children().filter(|c| c.kind() == CASE_CLAUSE || c.kind() == DEFAULT_CLAUSE).collect();
+        let has_default = clauses.iter().any(|c| c.kind() == DEFAULT_CLAUSE);
+        let last_ends = clauses.last().is_some_and(|c| !statements(*c).all(completes));
+        return !has_default || !last_ends || breaks_out_of(stmt, None);
+    }
+    if kind == LABELED_STMT {
+        let label = stmt.first_child().map(tx0_syntax::SyntaxNode::text);
+        let body = stmt.children().nth(1);
+        return body.is_none_or(completes) || label.is_some_and(|l| breaks_out_of(stmt, Some(l)));
+    }
+    if kind == WHILE_STMT || kind == FOR_STMT {
+        let forever = if kind == WHILE_STMT {
+            stmt.first_child().is_some_and(|c| constant(c) == Some(Constant::Bool(true)))
+        } else {
+            for_without_condition(stmt)
+        };
+        return !forever || breaks_out_of(stmt, None);
+    }
+    true
+}
+
+/// Whether an expression is a call of a function whose name says that it never returns:
+/// one starting with `throw`, as `throwError`, the conventional `fail`, `unreachable`,
+/// `assertNever`, `assertExhaustive` and `assertUnreachable`, and `process.exit`.
+pub(crate) fn never_returns(expr: SyntaxNode<'_>) -> bool {
+    let expr = unparen(expr);
+    let Some(callee) = expr.first_child().filter(|_| expr.kind() == CALL_EXPR) else { return false };
+    let Some(name) = callee.last_token().filter(|t| t.kind() == IDENT).map(tx0_syntax::SyntaxToken::text)
+    else {
+        return false;
+    };
+    if callee.kind() == MEMBER_EXPR && name == b"exit" {
+        return callee.first_child().is_some_and(|o| o.kind() == NAME_REF && o.text() == b"process");
+    }
+    name.starts_with(b"throw")
+        || [&b"fail"[..], b"unreachable", b"assertNever", b"assertExhaustive", b"assertUnreachable"]
+            .contains(&name)
+}
+
+/// Whether a `for` statement has no condition, as in `for (;;)`.
+fn for_without_condition(stmt: SyntaxNode<'_>) -> bool {
+    let mut semicolons = 0;
+    for element in stmt.elements() {
+        match element {
+            Element::Token(t) if t.kind() == SEMICOLON => {
+                semicolons += 1;
+                if semicolons == 2 {
+                    return true;
+                }
+            }
+            Element::Node(_) if semicolons == 1 => return false,
+            _ => {}
+        }
+    }
+    false
+}
+
+/// Whether a `break` inside `target` leaves it: an unlabeled one that is not inside a
+/// nested loop or `switch`, or one with the given label.
+fn breaks_out_of(target: SyntaxNode<'_>, label: Option<&[u8]>) -> bool {
+    target.descendants().filter(|n| n.kind() == BREAK_STMT).any(|brk| {
+        let own = brk.first_child().map(tx0_syntax::SyntaxNode::text);
+        let mut inside = brk.ancestors().take_while(|a| *a != target);
+        match (own, label) {
+            (Some(own), Some(label)) => own == label && !inside.any(|a| FUNCTIONS.contains(&a.kind())),
+            (None, None) => !inside.any(|a| {
+                FUNCTIONS.contains(&a.kind()) || LOOPS.contains(&a.kind()) || a.kind() == SWITCH_STMT
+            }),
+            _ => false,
+        }
+    })
 }
 
 /// Whether `node` is inside a function nested in `outer`, which then is not the code that
