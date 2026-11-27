@@ -394,7 +394,8 @@ fn hooks_report_new_findings_of_edited_files() {
     let payload = |path: &str| {
         format!(
             r#"{{"session_id":"s","cwd":"{}","hook_event_name":"PostToolUse","tool_name":"Edit","tool_input":{{"file_path":"{path}","old_string":"a","new_string":"b"}}}}"#,
-            project.root().display()
+            // A string in JSON: Windows paths have backslashes, which need escaping.
+            project.root().display().to_string().replace('\\', "\\\\")
         )
     };
     let old = project.tx0_with_input(&["hook"], payload("old.go").as_bytes());
