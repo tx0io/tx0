@@ -11,6 +11,7 @@ use tx0_rule::{LanguagePack, Rule};
 use tx0_syntax::SyntaxNode;
 
 pub mod lower;
+mod resource;
 mod rules;
 pub mod scope;
 mod syntax;

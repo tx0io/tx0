@@ -1,0 +1,102 @@
+use tx0_config::{Level, RuleInfo, Tier};
+use tx0_go::kind::{BINARY_EXPR, CALL_EXPR, PLUS};
+use tx0_rule::{Context, Rule};
+use tx0_syntax::SyntaxNode;
+
+use super::info;
+use crate::scope::{self, Scopes};
+use crate::syntax::{arguments, called, method_call, operator, unparen};
+
+/// `db.Query("SELECT * FROM users WHERE name = '" + name + "'")`: a value spliced into the
+/// text of a statement is parsed as SQL, so a quote in it ends the literal and the rest
+/// runs as part of the statement. Placeholders, as in `db.Query("... WHERE name = ?",
+/// name)`, send the value apart from the statement.
+///
+/// The method must be `Query`, `QueryRow`, `Exec`, `Prepare` or their `Context` forms, in a
+/// file that imports `database/sql`, and the statement argument a concatenation with a
+/// part that is not constant, or a call of `fmt.Sprintf` with arguments, whose constant
+/// text starts with an SQL keyword such as `SELECT`, `INSERT`, `UPDATE`, `DELETE` or
+/// `WITH`. Names of tables or columns cannot be placeholders; when they come from a fixed
+/// set in the program, the finding can be suppressed.
+pub(crate) struct SqlBuiltFromStrings(RuleInfo);
+
+impl SqlBuiltFromStrings {
+    pub(crate) fn new() -> Self {
+        Self(info(
+            "sql-built-from-strings",
+            Tier::Recommended,
+            Level::Warning,
+            &["security", "cwe-89"],
+            "an SQL statement passed to a query method is pieced together from strings at run time",
+        ))
+    }
+}
+
+impl Default for SqlBuiltFromStrings {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Rule for SqlBuiltFromStrings {
+    fn info(&self) -> &RuleInfo {
+        &self.0
+    }
+
+    fn check(&self, cx: &mut Context<'_>) {
+        if !scope::imports(cx.tree(), b"database/sql") {
+            return;
+        }
+        let scopes = Scopes::of(cx);
+        for call in cx.nodes_of(CALL_EXPR) {
+            let Some((_, method)) = method_call(call) else { continue };
+            let at = match method {
+                b"Query" | b"QueryRow" | b"Exec" | b"Prepare" => 0,
+                b"QueryContext" | b"QueryRowContext" | b"ExecContext" | b"PrepareContext" => 1,
+                _ => continue,
+            };
+            if called(&scopes, call).is_some() {
+                continue;
+            }
+            let Some(statement) = arguments(call).get(at).map(|s| unparen(*s)) else { continue };
+            let Some(text) = built_text(&scopes, statement) else { continue };
+            if !starts_with_keyword(&text) {
+                continue;
+            }
+            cx.report(statement, "this SQL statement is built from strings at run time")
+                .note("pass values through placeholders instead of splicing them into the statement")
+                .emit();
+        }
+    }
+}
+
+/// The constant text at the start of a statement that is built at run time: the first
+/// part of a concatenation with a part that is not constant, or the format of a call of
+/// `fmt.Sprintf` with arguments.
+fn built_text(scopes: &Scopes<'_>, statement: SyntaxNode<'_>) -> Option<Vec<u8>> {
+    if statement.kind() == BINARY_EXPR && operator(statement) == Some(PLUS) {
+        if scopes.constant_string(statement).is_some() {
+            return None;
+        }
+        let mut first = statement;
+        while first.kind() == BINARY_EXPR && operator(first) == Some(PLUS) {
+            first = unparen(first.first_child()?);
+        }
+        return scopes.constant_string(first);
+    }
+    if called(scopes, statement) == Some((b"fmt", b"Sprintf")) {
+        let args = arguments(statement);
+        return if args.len() > 1 { scopes.constant_string(args[0]) } else { None };
+    }
+    None
+}
+
+/// Keywords that start SQL statements.
+const KEYWORDS: [&str; 9] =
+    ["alter", "create", "delete", "drop", "insert", "replace", "select", "update", "with"];
+
+fn starts_with_keyword(text: &[u8]) -> bool {
+    let text = String::from_utf8_lossy(text);
+    let word: String = text.trim_start().chars().take_while(char::is_ascii_alphabetic).collect();
+    KEYWORDS.contains(&word.to_ascii_lowercase().as_str())
+}

@@ -1,0 +1,31 @@
+mod common;
+mod fixes;
+
+use common::example;
+use fixes::fixed;
+use tx0_diagnostics::Applicability;
+
+#[test]
+fn legacy_octal_literal() {
+    example(
+        "legacy-octal-literal",
+        r#"package p
+
+import "os"
+
+func f(path string) error {
+	if err := os.Mkdir(path, 0755); err != nil { // want "this octal number reads better as `0o755`"
+		return err
+	}
+	return os.Chmod(path, 0o700|0)
+}
+"#,
+    );
+}
+
+#[test]
+fn fixes_write_the_prefix() {
+    let text = "package p\n\nconst mode = 0644\n";
+    let after = "package p\n\nconst mode = 0o644\n";
+    assert_eq!(fixed("legacy-octal-literal", text), (after.to_owned(), vec![Applicability::Safe]));
+}
