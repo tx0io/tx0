@@ -214,6 +214,47 @@ fn string_parameters_are_read() {
     assert_eq!(report.findings[0].message, "call of ok");
 }
 
+/// Reports calls whose callee is one of the names of its list parameter.
+struct ListedCall(RuleInfo);
+
+impl Rule for ListedCall {
+    fn info(&self) -> &RuleInfo {
+        &self.0
+    }
+
+    fn check(&self, cx: &mut Context<'_>) {
+        let names = cx.list("names");
+        for call in cx.nodes_of(CALL_EXPR) {
+            if call.first_child().is_some_and(|c| names.iter().any(|n| c.text() == n.as_bytes())) {
+                cx.report(call, "listed call").emit();
+            }
+        }
+    }
+}
+
+#[test]
+fn list_parameters_are_read() {
+    let pack = pack(Vec::new());
+    let param =
+        Param { name: "names".into(), default: ParamValue::List(Vec::new()), description: String::new() };
+    let rule = ListedCall(info("listed", vec![param]));
+    let mut effective = effective(&rule, Level::Warning);
+    assert!(check_file(&pack, &[(&rule, &effective)], "x.go", SOURCE, TODAY).findings.is_empty());
+    effective.params.insert("names".into(), ParamValue::List(vec!["ok".into(), "bad".into()]));
+    assert_eq!(check_file(&pack, &[(&rule, &effective)], "x.go", SOURCE, TODAY).findings.len(), 4);
+}
+
+#[test]
+#[should_panic(expected = "rule tx0/test:listed has no list parameter `names`")]
+fn a_parameter_of_another_kind_is_a_bug_in_the_rule() {
+    let pack = pack(Vec::new());
+    let param =
+        Param { name: "names".into(), default: ParamValue::String("ok".into()), description: String::new() };
+    let rule = ListedCall(info("listed", vec![param]));
+    let effective = effective(&rule, Level::Warning);
+    let _ = check_file(&pack, &[(&rule, &effective)], "x.go", SOURCE, TODAY);
+}
+
 #[test]
 #[should_panic(expected = "rule tx0/test:limit has no integer parameter `max`")]
 fn a_missing_parameter_is_a_bug_in_the_rule() {

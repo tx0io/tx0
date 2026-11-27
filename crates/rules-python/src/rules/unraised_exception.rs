@@ -24,7 +24,7 @@ impl UnraisedException {
             Tier::Default,
             Level::Warning,
             &["bug"],
-            "an exception is created and dropped instead of raised",
+            "an exception object is built as a statement of its own and thrown away",
         ))
     }
 }

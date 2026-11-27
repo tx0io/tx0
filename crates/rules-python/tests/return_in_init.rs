@@ -3,9 +3,9 @@ mod common;
 use common::example;
 
 #[test]
-fn init_return_value() {
+fn return_in_init() {
     example(
-        "init-return-value",
+        "return-in-init",
         r#"
 class Point:
     def __init__(self, x, y):

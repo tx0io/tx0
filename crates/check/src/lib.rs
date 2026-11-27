@@ -11,11 +11,11 @@ use std::collections::HashMap;
 use std::fs;
 use std::io;
 use std::path::Path;
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Mutex, OnceLock};
 use std::thread;
 
-use tx0_config::{Catalog, Config, Effective, ParamValue, resolve_where};
+use tx0_config::{Catalog, Config, Effective, ParamValue, excluded, resolve};
 use tx0_diagnostics::Finding;
 use tx0_diagnostics::suppress::Date;
 use tx0_fingerprint::{Fingerprint, StableHasher};
@@ -34,6 +34,9 @@ pub struct Checker {
     /// For each pack, its rules by id, as positions in its list.
     rule_index: Vec<HashMap<String, usize>>,
     catalog: Catalog,
+    /// For each pack, a catalog of its own rules and every preset. Only the rules of a file's
+    /// own pack can run on it, so the configuration is decided for those alone.
+    pack_catalogs: Vec<Catalog>,
     /// Analyses of this process, by cache key. A long-running server checks the same files
     /// again and again; this spares it reading and decoding them from the store each time.
     memory: Mutex<HashMap<Fingerprint, Analysis>>,
@@ -92,7 +95,20 @@ impl Checker {
             .iter()
             .map(|pack| pack.rules.iter().enumerate().map(|(i, rule)| (rule.info().id.clone(), i)).collect())
             .collect();
-        Self { packs, rule_index, catalog, memory: Mutex::new(HashMap::new()) }
+        let pack_catalogs = packs
+            .iter()
+            .map(|pack| {
+                let mut own = Catalog::new();
+                for rule in &pack.rules {
+                    own.add_rule(rule.info().clone());
+                }
+                for preset in catalog.presets() {
+                    own.add_preset(preset.clone());
+                }
+                own
+            })
+            .collect();
+        Self { packs, rule_index, catalog, pack_catalogs, memory: Mutex::new(HashMap::new()) }
     }
 
     #[must_use]
@@ -118,6 +134,7 @@ impl Checker {
     pub fn check(&self, request: &Request<'_>) -> io::Result<Report> {
         let next = AtomicUsize::new(0);
         let threads = request.threads.clamp(1, request.files.len().max(1));
+        let fixed: Vec<OnceLock<Fixed>> = self.packs.iter().map(|_| OnceLock::new()).collect();
         let parts: Vec<io::Result<Vec<(usize, FileOutcome)>>> = thread::scope(|scope| {
             let handles: Vec<_> = (0..threads)
                 .map(|_| {
@@ -126,7 +143,7 @@ impl Checker {
                         loop {
                             let i = next.fetch_add(1, Ordering::Relaxed);
                             let Some(entry) = request.files.get(i) else { return Ok(done) };
-                            if let Some(outcome) = self.check_one(request, entry)? {
+                            if let Some(outcome) = self.check_one(request, entry, &fixed)? {
                                 done.push((i, outcome));
                             }
                         }
@@ -171,14 +188,14 @@ impl Checker {
     pub fn check_text(&self, request: &Request<'_>, path: &str, text: &str) -> Option<FileReport> {
         let at = self.packs.iter().position(|p| p.handles(path))?;
         let (pack, index) = (&self.packs[at], &self.rule_index[at]);
-        let effective = resolve_where(&self.catalog, request.config, path, |r| index.contains_key(&r.id));
+        let effective = resolve(&self.pack_catalogs[at], request.config, path);
         let rules = rules_of(pack, index, &effective);
         if rules.is_empty() {
             return None;
         }
         let mut content = StableHasher::new(tx0_index::CONTENT_DOMAIN);
         content.write_raw(text.as_bytes());
-        let key = cache_key(request, pack, path, content.finish(), &rules);
+        let key = cache_key(request, pack, path, content.finish(), rules_key(&rules));
         let analysis = self.cached(request, key).unwrap_or_else(|| {
             let analysis = analyze(pack, &rules, path, text);
             self.store(request, key, &analysis);
@@ -208,16 +225,35 @@ impl Checker {
         }
     }
 
-    fn check_one(&self, request: &Request<'_>, entry: &Entry) -> io::Result<Option<FileOutcome>> {
+    fn check_one(
+        &self,
+        request: &Request<'_>,
+        entry: &Entry,
+        fixed: &[OnceLock<Fixed>],
+    ) -> io::Result<Option<FileOutcome>> {
         let Some(at) = self.packs.iter().position(|p| p.handles(&entry.path)) else { return Ok(None) };
         let (pack, index) = (&self.packs[at], &self.rule_index[at]);
-        let effective =
-            resolve_where(&self.catalog, request.config, &entry.path, |r| index.contains_key(&r.id));
-        let rules = rules_of(pack, index, &effective);
+        let resolved;
+        let (rules, rules_key) = if request.config.overrides.is_empty() {
+            // Without overrides, the configuration is the same for every file of a pack that
+            // is not excluded, so it is decided once.
+            if excluded(request.config, &entry.path) {
+                return Ok(None);
+            }
+            let fixed = fixed[at].get_or_init(|| {
+                Fixed::new(&self.pack_catalogs[at], pack, index, request.config, &entry.path)
+            });
+            (fixed.rules(pack), fixed.key)
+        } else {
+            resolved = resolve(&self.pack_catalogs[at], request.config, &entry.path);
+            let rules = rules_of(pack, index, &resolved);
+            let key = rules_key(&rules);
+            (rules, key)
+        };
         if rules.is_empty() {
             return Ok(None);
         }
-        let key = cache_key(request, pack, &entry.path, entry.content, &rules);
+        let key = cache_key(request, pack, &entry.path, entry.content, rules_key);
         if let Some(analysis) = self.cached(request, key) {
             return Ok(Some(FileOutcome {
                 path: entry.path.clone(),
@@ -263,13 +299,47 @@ impl Checker {
     }
 }
 
+/// The rules that run on every file of a pack, with their configuration, when that does
+/// not depend on the path.
+struct Fixed {
+    effective: Vec<Effective>,
+    /// For each rule that runs, its position in the pack and that of its configuration.
+    order: Vec<(usize, usize)>,
+    key: Fingerprint,
+}
+
+impl Fixed {
+    fn new(
+        catalog: &Catalog,
+        pack: &LanguagePack,
+        index: &HashMap<String, usize>,
+        config: &Config,
+        path: &str,
+    ) -> Self {
+        let effective = resolve(catalog, config, path);
+        let order: Vec<(usize, usize)> = effective
+            .iter()
+            .enumerate()
+            .filter_map(|(e, eff)| index.get(&eff.rule).map(|&r| (r, e)))
+            .collect();
+        let key = rules_key(
+            &order.iter().map(|&(r, e)| (pack.rules[r].as_ref(), &effective[e])).collect::<Vec<_>>(),
+        );
+        Self { effective, order, key }
+    }
+
+    fn rules<'p>(&'p self, pack: &'p LanguagePack) -> Vec<(&'p dyn Rule, &'p Effective)> {
+        self.order.iter().map(|&(r, e)| (pack.rules[r].as_ref(), &self.effective[e])).collect()
+    }
+}
+
 /// Everything the analysis of one file depends on.
 fn cache_key(
     request: &Request<'_>,
     pack: &LanguagePack,
     path: &str,
     content: Fingerprint,
-    rules: &[(&dyn Rule, &Effective)],
+    rules: Fingerprint,
 ) -> Fingerprint {
     let mut hasher = StableHasher::new(encode::DOMAIN);
     hasher.write(request.tool_version);
@@ -277,6 +347,13 @@ fn cache_key(
     hasher.write(&pack.language.version);
     hasher.write(path);
     hasher.write(&content);
+    hasher.write(&rules);
+    hasher.finish()
+}
+
+/// The rules that run and their configuration, as part of a cache key.
+fn rules_key(rules: &[(&dyn Rule, &Effective)]) -> Fingerprint {
+    let mut hasher = StableHasher::new(encode::DOMAIN);
     hasher.write(&rules.len());
     for (rule, effective) in rules {
         hasher.write(effective.rule.as_str());

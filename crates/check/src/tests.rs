@@ -11,7 +11,7 @@ use tx0_index::{Entry, Stat};
 use tx0_rule::{Analysis, Context, LanguagePack, Rule};
 use tx0_testkit::{Gen, check};
 
-use super::{Request, cache_key, encode};
+use super::{Request, cache_key, encode, rules_key};
 
 fn span(g: &mut Gen) -> Span {
     let start = g.int::<u32>();
@@ -221,7 +221,7 @@ fn key(inputs: &Inputs) -> Fingerprint {
         threads: 1,
         tool_version: inputs.tool,
     };
-    cache_key(&request, &pack, &entry.path, entry.content, &rules)
+    cache_key(&request, &pack, &entry.path, entry.content, rules_key(&rules))
 }
 
 #[test]

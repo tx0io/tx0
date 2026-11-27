@@ -30,7 +30,7 @@ touches.
 
 **Status:** early. The engine and the Go,
 Python, JavaScript, TypeScript, Java and C packs work end to end, in the terminal, in editors
-and for coding agents, with 545 rules so far. Other languages and most rules are still to
+and for coding agents, with 832 rules so far. Other languages and most rules are still to
 come. There are no releases yet.
 
 <p align="center">
@@ -279,10 +279,10 @@ Each tier includes the ones before it. Without a `tx0.toml`, the `default` tier 
 
 | Tier | Rules | What it adds |
 |---|---|---|
-| `default` | 211 | Bugs with measured precision |
-| `recommended` | +199 | Likely bugs, resource and performance problems |
-| `strict` | +135 | Code that can be written more plainly |
-| `all` | 545 | Every rule |
+| `default` | 269 | Bugs with measured precision |
+| `recommended` | +286 | Likely bugs, resource and performance problems |
+| `strict` | +277 | Code that can be written more plainly |
+| `all` | 832 | Every rule |
 
 The rules, their tiers and what each finds are listed in [docs/rules.md](docs/rules.md).
 
