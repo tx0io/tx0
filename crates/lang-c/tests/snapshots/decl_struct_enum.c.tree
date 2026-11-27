@@ -1,0 +1,279 @@
+TRANSLATION_UNIT 0..474
+  DECLARATION 0..132
+    SPECIFIERS 0..131
+      STRUCT_SPEC 0..131
+        STRUCT_KW 0..6 "struct"
+        NAME 7..12
+          IDENT 7..12 "point"
+        FIELD_LIST 13..131
+          L_BRACE 13..14 "{"
+          FIELD_DECL 16..25
+            SPECIFIERS 16..19
+              INT_KW 16..19 "int"
+            FIELD_DECLARATOR 20..21
+              NAME 20..21
+                IDENT 20..21 "x"
+            COMMA 21..22 ","
+            FIELD_DECLARATOR 23..24
+              NAME 23..24
+                IDENT 23..24 "y"
+            SEMICOLON 24..25 ";"
+          FIELD_DECL 27..46
+            SPECIFIERS 27..35
+              UNSIGNED_KW 27..35 "unsigned"
+            FIELD_DECLARATOR 36..45
+              NAME 36..41
+                IDENT 36..41 "flags"
+              COLON 42..43 ":"
+              LITERAL 44..45
+                INT_LITERAL 44..45 "3"
+            SEMICOLON 45..46 ";"
+          FIELD_DECL 48..61
+            SPECIFIERS 48..56
+              UNSIGNED_KW 48..56 "unsigned"
+            FIELD_DECLARATOR 57..60
+              COLON 57..58 ":"
+              LITERAL 59..60
+                INT_LITERAL 59..60 "0"
+            SEMICOLON 60..61 ";"
+          FIELD_DECL 63..82
+            SPECIFIERS 63..75
+              STRUCT_SPEC 63..75
+                STRUCT_KW 63..69 "struct"
+                NAME 70..75
+                  IDENT 70..75 "point"
+            FIELD_DECLARATOR 76..81
+              POINTER_DECLARATOR 76..81
+                STAR 76..77 "*"
+                NAME 77..81
+                  IDENT 77..81 "next"
+            SEMICOLON 81..82 ";"
+          FIELD_DECL 84..115
+            SPECIFIERS 84..114
+              UNION_SPEC 84..114
+                UNION_KW 84..89 "union"
+                FIELD_LIST 90..114
+                  L_BRACE 90..91 "{"
+                  FIELD_DECL 94..100
+                    SPECIFIERS 94..97
+                      INT_KW 94..97 "int"
+                    FIELD_DECLARATOR 98..99
+                      NAME 98..99
+                        IDENT 98..99 "i"
+                    SEMICOLON 99..100 ";"
+                  FIELD_DECL 103..111
+                    SPECIFIERS 103..108
+                      FLOAT_KW 103..108 "float"
+                    FIELD_DECLARATOR 109..110
+                      NAME 109..110
+                        IDENT 109..110 "f"
+                    SEMICOLON 110..111 ";"
+                  R_BRACE 113..114 "}"
+            SEMICOLON 114..115 ";"
+          FIELD_DECL 117..129
+            SPECIFIERS 117..121
+              CHAR_KW 117..121 "char"
+            FIELD_DECLARATOR 122..128
+              ARRAY_DECLARATOR 122..128
+                NAME 122..126
+                  IDENT 122..126 "name"
+                L_BRACK 126..127 "["
+                R_BRACK 127..128 "]"
+            SEMICOLON 128..129 ";"
+          R_BRACE 130..131 "}"
+    SEMICOLON 131..132 ";"
+  DECLARATION 134..193
+    SPECIFIERS 134..185
+      TYPEDEF_KW 134..141 "typedef"
+      STRUCT_SPEC 142..185
+        STRUCT_KW 142..148 "struct"
+        NAME 149..153
+          IDENT 149..153 "node"
+        FIELD_LIST 154..185
+          L_BRACE 154..155 "{"
+          FIELD_DECL 157..183
+            SPECIFIERS 157..168
+              STRUCT_SPEC 157..168
+                STRUCT_KW 157..163 "struct"
+                NAME 164..168
+                  IDENT 164..168 "node"
+            FIELD_DECLARATOR 169..174
+              POINTER_DECLARATOR 169..174
+                STAR 169..170 "*"
+                NAME 170..174
+                  IDENT 170..174 "left"
+            COMMA 174..175 ","
+            FIELD_DECLARATOR 176..182
+              POINTER_DECLARATOR 176..182
+                STAR 176..177 "*"
+                NAME 177..182
+                  IDENT 177..182 "right"
+            SEMICOLON 182..183 ";"
+          R_BRACE 184..185 "}"
+    INIT_DECLARATOR 186..192
+      NAME 186..192
+        IDENT 186..192 "node_t"
+    SEMICOLON 192..193 ";"
+  DECLARATION 195..236
+    SPECIFIERS 195..228
+      UNION_SPEC 195..228
+        UNION_KW 195..200 "union"
+        NAME 201..206
+          IDENT 201..206 "value"
+        FIELD_LIST 207..228
+          L_BRACE 207..208 "{"
+          FIELD_DECL 209..216
+            SPECIFIERS 209..213
+              LONG_KW 209..213 "long"
+            FIELD_DECLARATOR 214..215
+              NAME 214..215
+                IDENT 214..215 "l"
+            SEMICOLON 215..216 ";"
+          FIELD_DECL 217..226
+            SPECIFIERS 217..223
+              DOUBLE_KW 217..223 "double"
+            FIELD_DECLARATOR 224..225
+              NAME 224..225
+                IDENT 224..225 "d"
+            SEMICOLON 225..226 ";"
+          R_BRACE 227..228 "}"
+    INIT_DECLARATOR 229..230
+      NAME 229..230
+        IDENT 229..230 "v"
+    COMMA 230..231 ","
+    INIT_DECLARATOR 232..235
+      POINTER_DECLARATOR 232..235
+        STAR 232..233 "*"
+        NAME 233..235
+          IDENT 233..235 "pv"
+    SEMICOLON 235..236 ";"
+  DECLARATION 238..275
+    SPECIFIERS 238..274
+      ENUM_SPEC 238..274
+        ENUM_KW 238..242 "enum"
+        NAME 243..248
+          IDENT 243..248 "color"
+        ENUMERATOR_LIST 249..274
+          L_BRACE 249..250 "{"
+          ENUMERATOR 251..254
+            NAME 251..254
+              IDENT 251..254 "RED"
+          COMMA 254..255 ","
+          ENUMERATOR 256..265
+            NAME 256..261
+              IDENT 256..261 "GREEN"
+            EQ 262..263 "="
+            LITERAL 264..265
+              INT_LITERAL 264..265 "2"
+          COMMA 265..266 ","
+          ENUMERATOR 267..271
+            NAME 267..271
+              IDENT 267..271 "BLUE"
+          COMMA 271..272 ","
+          R_BRACE 273..274 "}"
+    SEMICOLON 274..275 ";"
+  DECLARATION 276..317
+    SPECIFIERS 276..310
+      ENUM_SPEC 276..310
+        ENUM_KW 276..280 "enum"
+        COLON 281..282 ":"
+        TYPE_NAME 283..296
+          SPECIFIERS 283..296
+            UNSIGNED_KW 283..291 "unsigned"
+            CHAR_KW 292..296 "char"
+        ENUMERATOR_LIST 297..310
+          L_BRACE 297..298 "{"
+          ENUMERATOR 299..308
+            NAME 299..304
+              IDENT 299..304 "SMALL"
+            EQ 305..306 "="
+            LITERAL 307..308
+              INT_LITERAL 307..308 "1"
+          R_BRACE 309..310 "}"
+    INIT_DECLARATOR 311..316
+      NAME 311..316
+        IDENT 311..316 "small"
+    SEMICOLON 316..317 ";"
+  DECLARATION 318..328
+    SPECIFIERS 318..327
+      ENUM_SPEC 318..327
+        ENUM_KW 318..322 "enum"
+        NAME 323..327
+          IDENT 323..327 "mode"
+    SEMICOLON 327..328 ";"
+  DECLARATION 329..344
+    SPECIFIERS 329..343
+      STRUCT_SPEC 329..343
+        STRUCT_KW 329..335 "struct"
+        NAME 336..343
+          IDENT 336..343 "forward"
+    SEMICOLON 343..344 ";"
+  DECLARATION 345..402
+    SPECIFIERS 345..401
+      STRUCT_SPEC 345..401
+        STRUCT_KW 345..351 "struct"
+        ATTRIBUTE_SPEC 352..375
+          ATTRIBUTE_KW 352..365 "__attribute__"
+          L_PAREN 365..366 "("
+          L_PAREN 366..367 "("
+          ATTRIBUTE 367..373
+            IDENT 367..373 "packed"
+          R_PAREN 373..374 ")"
+          R_PAREN 374..375 ")"
+        NAME 376..382
+          IDENT 376..382 "packed"
+        FIELD_LIST 383..401
+          L_BRACE 383..384 "{"
+          FIELD_DECL 385..392
+            SPECIFIERS 385..389
+              CHAR_KW 385..389 "char"
+            FIELD_DECLARATOR 390..391
+              NAME 390..391
+                IDENT 390..391 "c"
+            SEMICOLON 391..392 ";"
+          FIELD_DECL 393..399
+            SPECIFIERS 393..396
+              INT_KW 393..396 "int"
+            FIELD_DECLARATOR 397..398
+              NAME 397..398
+                IDENT 397..398 "i"
+            SEMICOLON 398..399 ";"
+          R_BRACE 400..401 "}"
+    SEMICOLON 401..402 ";"
+  DECLARATION 403..473
+    SPECIFIERS 403..472
+      STRUCT_SPEC 403..472
+        STRUCT_KW 403..409 "struct"
+        NAME 410..421
+          IDENT 410..421 "with_assert"
+        FIELD_LIST 422..472
+          L_BRACE 422..423 "{"
+          FIELD_DECL 425..431
+            SPECIFIERS 425..428
+              INT_KW 425..428 "int"
+            FIELD_DECLARATOR 429..430
+              NAME 429..430
+                IDENT 429..430 "a"
+            SEMICOLON 430..431 ";"
+          STATIC_ASSERT 433..470
+            STATIC_ASSERT_KW 433..447 "_Static_assert"
+            L_PAREN 447..448 "("
+            BINARY_EXPR 448..464
+              SIZEOF_EXPR 448..459
+                SIZEOF_KW 448..454 "sizeof"
+                L_PAREN 454..455 "("
+                TYPE_NAME 455..458
+                  SPECIFIERS 455..458
+                    INT_KW 455..458 "int"
+                R_PAREN 458..459 ")"
+              EQ2 460..462 "=="
+              LITERAL 463..464
+                INT_LITERAL 463..464 "4"
+            COMMA 464..465 ","
+            LITERAL 466..468
+              STRING_LITERAL 466..468 "\"\""
+            R_PAREN 468..469 ")"
+            SEMICOLON 469..470 ";"
+          R_BRACE 471..472 "}"
+    SEMICOLON 472..473 ";"
+  EOF 474..474 ""

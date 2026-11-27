@@ -1,0 +1,553 @@
+TRANSLATION_UNIT 0..765
+  DECLARATION 0..19
+    SPECIFIERS 0..11
+      TYPEDEF_KW 0..7 "typedef"
+      INT_KW 8..11 "int"
+    INIT_DECLARATOR 12..18
+      NAME 12..18
+        IDENT 12..18 "my_int"
+    SEMICOLON 18..19 ";"
+  DECLARATION 20..50
+    SPECIFIERS 20..49
+      STRUCT_SPEC 20..49
+        STRUCT_KW 20..26 "struct"
+        NAME 27..28
+          IDENT 27..28 "s"
+        FIELD_LIST 29..49
+          L_BRACE 29..30 "{"
+          FIELD_DECL 31..37
+            SPECIFIERS 31..34
+              INT_KW 31..34 "int"
+            FIELD_DECLARATOR 35..36
+              NAME 35..36
+                IDENT 35..36 "a"
+            SEMICOLON 36..37 ";"
+          FIELD_DECL 38..47
+            SPECIFIERS 38..41
+              INT_KW 38..41 "int"
+            FIELD_DECLARATOR 42..46
+              ARRAY_DECLARATOR 42..46
+                NAME 42..43
+                  IDENT 42..43 "b"
+                L_BRACK 43..44 "["
+                LITERAL 44..45
+                  INT_LITERAL 44..45 "4"
+                R_BRACK 45..46 "]"
+            SEMICOLON 46..47 ";"
+          R_BRACE 48..49 "}"
+    SEMICOLON 49..50 ";"
+  FUNCTION_DEF 52..764
+    SPECIFIERS 52..56
+      VOID_KW 52..56 "void"
+    FUNCTION_DECLARATOR 57..79
+      NAME 57..62
+        IDENT 57..62 "casts"
+      PARAM_LIST 62..79
+        L_PAREN 62..63 "("
+        PARAM 63..70
+          SPECIFIERS 63..67
+            VOID_KW 63..67 "void"
+          POINTER_DECLARATOR 68..70
+            STAR 68..69 "*"
+            NAME 69..70
+              IDENT 69..70 "p"
+        COMMA 70..71 ","
+        PARAM 72..78
+          SPECIFIERS 72..76
+            LONG_KW 72..76 "long"
+          NAME 77..78
+            IDENT 77..78 "n"
+        R_PAREN 78..79 ")"
+    COMPOUND_STMT 80..764
+      L_BRACE 80..81 "{"
+      DECLARATION 83..98
+        SPECIFIERS 83..86
+          INT_KW 83..86 "int"
+        INIT_DECLARATOR 87..97
+          NAME 87..88
+            IDENT 87..88 "a"
+          EQ 89..90 "="
+          CAST_EXPR 91..97
+            L_PAREN 91..92 "("
+            TYPE_NAME 92..95
+              SPECIFIERS 92..95
+                INT_KW 92..95 "int"
+            R_PAREN 95..96 ")"
+            NAME_REF 96..97
+              IDENT 96..97 "n"
+        SEMICOLON 97..98 ";"
+      DECLARATION 100..120
+        SPECIFIERS 100..104
+          CHAR_KW 100..104 "char"
+        INIT_DECLARATOR 105..119
+          POINTER_DECLARATOR 105..107
+            STAR 105..106 "*"
+            NAME 106..107
+              IDENT 106..107 "c"
+          EQ 108..109 "="
+          CAST_EXPR 110..119
+            L_PAREN 110..111 "("
+            TYPE_NAME 111..117
+              SPECIFIERS 111..115
+                CHAR_KW 111..115 "char"
+              POINTER_DECLARATOR 116..117
+                STAR 116..117 "*"
+            R_PAREN 117..118 ")"
+            NAME_REF 118..119
+              IDENT 118..119 "p"
+        SEMICOLON 119..120 ";"
+      DECLARATION 122..149
+        SPECIFIERS 122..128
+          TYPEDEF_NAME 122..128
+            IDENT 122..128 "my_int"
+        INIT_DECLARATOR 129..148
+          NAME 129..130
+            IDENT 129..130 "m"
+          EQ 131..132 "="
+          CAST_EXPR 133..148
+            L_PAREN 133..134 "("
+            TYPE_NAME 134..140
+              SPECIFIERS 134..140
+                TYPEDEF_NAME 134..140
+                  IDENT 134..140 "my_int"
+            R_PAREN 140..141 ")"
+            PAREN_EXPR 141..148
+              L_PAREN 141..142 "("
+              BINARY_EXPR 142..147
+                NAME_REF 142..143
+                  IDENT 142..143 "n"
+                PLUS 144..145 "+"
+                LITERAL 146..147
+                  INT_LITERAL 146..147 "1"
+              R_PAREN 147..148 ")"
+        SEMICOLON 148..149 ";"
+      DECLARATION 151..173
+        SPECIFIERS 151..157
+          TYPEDEF_NAME 151..157
+            IDENT 151..157 "size_t"
+        INIT_DECLARATOR 158..172
+          NAME 158..159
+            IDENT 158..159 "z"
+          EQ 160..161 "="
+          CAST_EXPR 162..172
+            L_PAREN 162..163 "("
+            TYPE_NAME 163..169
+              SPECIFIERS 163..169
+                TYPEDEF_NAME 163..169
+                  IDENT 163..169 "size_t"
+            R_PAREN 169..170 ")"
+            PREFIX_EXPR 170..172
+              MINUS 170..171 "-"
+              LITERAL 171..172
+                INT_LITERAL 171..172 "1"
+        SEMICOLON 172..173 ";"
+      DECLARATION 175..225
+        SPECIFIERS 175..194
+          CONST_KW 175..180 "const"
+          UNSIGNED_KW 181..189 "unsigned"
+          CHAR_KW 190..194 "char"
+        INIT_DECLARATOR 195..224
+          POINTER_DECLARATOR 195..197
+            STAR 195..196 "*"
+            NAME 196..197
+              IDENT 196..197 "u"
+          EQ 198..199 "="
+          CAST_EXPR 200..224
+            L_PAREN 200..201 "("
+            TYPE_NAME 201..222
+              SPECIFIERS 201..220
+                CONST_KW 201..206 "const"
+                UNSIGNED_KW 207..215 "unsigned"
+                CHAR_KW 216..220 "char"
+              POINTER_DECLARATOR 221..222
+                STAR 221..222 "*"
+            R_PAREN 222..223 ")"
+            NAME_REF 223..224
+              IDENT 223..224 "p"
+        SEMICOLON 224..225 ";"
+      DECLARATION 227..256
+        SPECIFIERS 227..235
+          STRUCT_SPEC 227..235
+            STRUCT_KW 227..233 "struct"
+            NAME 234..235
+              IDENT 234..235 "s"
+        INIT_DECLARATOR 236..255
+          POINTER_DECLARATOR 236..239
+            STAR 236..237 "*"
+            NAME 237..239
+              IDENT 237..239 "sp"
+          EQ 240..241 "="
+          CAST_EXPR 242..255
+            L_PAREN 242..243 "("
+            TYPE_NAME 243..253
+              SPECIFIERS 243..251
+                STRUCT_SPEC 243..251
+                  STRUCT_KW 243..249 "struct"
+                  NAME 250..251
+                    IDENT 250..251 "s"
+              POINTER_DECLARATOR 252..253
+                STAR 252..253 "*"
+            R_PAREN 253..254 ")"
+            NAME_REF 254..255
+              IDENT 254..255 "p"
+        SEMICOLON 255..256 ";"
+      DECLARATION 258..287
+        SPECIFIERS 258..261
+          INT_KW 258..261 "int"
+        INIT_DECLARATOR 262..286
+          POINTER_DECLARATOR 262..265
+            STAR 262..263 "*"
+            NAME 263..265
+              IDENT 263..265 "ip"
+          EQ 266..267 "="
+          COMPOUND_LITERAL 268..286
+            L_PAREN 268..269 "("
+            TYPE_NAME 269..274
+              SPECIFIERS 269..272
+                INT_KW 269..272 "int"
+              ARRAY_DECLARATOR 272..274
+                L_BRACK 272..273 "["
+                R_BRACK 273..274 "]"
+            R_PAREN 274..275 ")"
+            INITIALIZER_LIST 275..286
+              L_BRACE 275..276 "{"
+              LITERAL 277..278
+                INT_LITERAL 277..278 "1"
+              COMMA 278..279 ","
+              LITERAL 280..281
+                INT_LITERAL 280..281 "2"
+              COMMA 281..282 ","
+              LITERAL 283..284
+                INT_LITERAL 283..284 "3"
+              R_BRACE 285..286 "}"
+        SEMICOLON 286..287 ";"
+      DECLARATION 289..323
+        SPECIFIERS 289..297
+          STRUCT_SPEC 289..297
+            STRUCT_KW 289..295 "struct"
+            NAME 296..297
+              IDENT 296..297 "s"
+        INIT_DECLARATOR 298..322
+          NAME 298..299
+            IDENT 298..299 "v"
+          EQ 300..301 "="
+          COMPOUND_LITERAL 302..322
+            L_PAREN 302..303 "("
+            TYPE_NAME 303..311
+              SPECIFIERS 303..311
+                STRUCT_SPEC 303..311
+                  STRUCT_KW 303..309 "struct"
+                  NAME 310..311
+                    IDENT 310..311 "s"
+            R_PAREN 311..312 ")"
+            INITIALIZER_LIST 312..322
+              L_BRACE 312..313 "{"
+              DESIGNATED_INIT 314..320
+                FIELD_DESIGNATOR 314..316
+                  DOT 314..315 "."
+                  NAME 315..316
+                    IDENT 315..316 "a"
+                EQ 317..318 "="
+                LITERAL 319..320
+                  INT_LITERAL 319..320 "1"
+              R_BRACE 321..322 "}"
+        SEMICOLON 322..323 ";"
+      EXPR_STMT 325..345
+        ASSIGN_EXPR 325..344
+          NAME_REF 325..326
+            IDENT 325..326 "a"
+          EQ 327..328 "="
+          CAST_EXPR 329..344
+            L_PAREN 329..330 "("
+            TYPE_NAME 330..342
+              SPECIFIERS 330..342
+                TYPEDEF_NAME 330..342
+                  IDENT 330..342 "unknown_type"
+            R_PAREN 342..343 ")"
+            NAME_REF 343..344
+              IDENT 343..344 "p"
+        SEMICOLON 344..345 ";"
+      EXPR_STMT 347..361
+        ASSIGN_EXPR 347..360
+          NAME_REF 347..348
+            IDENT 347..348 "a"
+          EQ 349..350 "="
+          CALL_EXPR 351..360
+            PAREN_EXPR 351..357
+              L_PAREN 351..352 "("
+              NAME_REF 352..356
+                IDENT 352..356 "call"
+              R_PAREN 356..357 ")"
+            ARG_LIST 357..360
+              L_PAREN 357..358 "("
+              NAME_REF 358..359
+                IDENT 358..359 "n"
+              R_PAREN 359..360 ")"
+        SEMICOLON 360..361 ";"
+      EXPR_STMT 363..375
+        ASSIGN_EXPR 363..374
+          NAME_REF 363..364
+            IDENT 363..364 "a"
+          EQ 365..366 "="
+          BINARY_EXPR 367..374
+            PAREN_EXPR 367..370
+              L_PAREN 367..368 "("
+              NAME_REF 368..369
+                IDENT 368..369 "a"
+              R_PAREN 369..370 ")"
+            MINUS 371..372 "-"
+            LITERAL 373..374
+              INT_LITERAL 373..374 "1"
+        SEMICOLON 374..375 ";"
+      EXPR_STMT 377..452
+        ASSIGN_EXPR 377..451
+          NAME_REF 377..378
+            IDENT 377..378 "a"
+          EQ 379..380 "="
+          BINARY_EXPR 381..451
+            BINARY_EXPR 381..439
+              BINARY_EXPR 381..422
+                BINARY_EXPR 381..403
+                  SIZEOF_EXPR 381..392
+                    SIZEOF_KW 381..387 "sizeof"
+                    L_PAREN 387..388 "("
+                    TYPE_NAME 388..391
+                      SPECIFIERS 388..391
+                        INT_KW 388..391 "int"
+                    R_PAREN 391..392 ")"
+                  PLUS 393..394 "+"
+                  SIZEOF_EXPR 395..403
+                    SIZEOF_KW 395..401 "sizeof"
+                    NAME_REF 402..403
+                      IDENT 402..403 "a"
+                PLUS 404..405 "+"
+                SIZEOF_EXPR 406..422
+                  SIZEOF_KW 406..412 "sizeof"
+                  L_PAREN 412..413 "("
+                  TYPE_NAME 413..421
+                    SPECIFIERS 413..421
+                      STRUCT_SPEC 413..421
+                        STRUCT_KW 413..419 "struct"
+                        NAME 420..421
+                          IDENT 420..421 "s"
+                  R_PAREN 421..422 ")"
+              PLUS 423..424 "+"
+              SIZEOF_EXPR 425..439
+                SIZEOF_KW 425..431 "sizeof"
+                L_PAREN 431..432 "("
+                TYPE_NAME 432..438
+                  SPECIFIERS 432..438
+                    TYPEDEF_NAME 432..438
+                      IDENT 432..438 "my_int"
+                R_PAREN 438..439 ")"
+            PLUS 440..441 "+"
+            SIZEOF_EXPR 442..451
+              SIZEOF_KW 442..448 "sizeof"
+              PAREN_EXPR 448..451
+                L_PAREN 448..449 "("
+                NAME_REF 449..450
+                  IDENT 449..450 "n"
+                R_PAREN 450..451 ")"
+        SEMICOLON 451..452 ";"
+      EXPR_STMT 454..508
+        ASSIGN_EXPR 454..507
+          NAME_REF 454..455
+            IDENT 454..455 "a"
+          EQ 456..457 "="
+          BINARY_EXPR 458..507
+            BINARY_EXPR 458..490
+              ALIGNOF_EXPR 458..471
+                ALIGNOF_KW 458..465 "alignof"
+                L_PAREN 465..466 "("
+                TYPE_NAME 466..470
+                  SPECIFIERS 466..470
+                    LONG_KW 466..470 "long"
+                R_PAREN 470..471 ")"
+              PLUS 472..473 "+"
+              ALIGNOF_EXPR 474..490
+                ALIGNOF_KW 474..482 "_Alignof"
+                L_PAREN 482..483 "("
+                TYPE_NAME 483..489
+                  SPECIFIERS 483..489
+                    DOUBLE_KW 483..489 "double"
+                R_PAREN 489..490 ")"
+            PLUS 491..492 "+"
+            ALIGNOF_EXPR 493..507
+              ALIGNOF_KW 493..504 "__alignof__"
+              PAREN_EXPR 504..507
+                L_PAREN 504..505 "("
+                NAME_REF 505..506
+                  IDENT 505..506 "n"
+                R_PAREN 506..507 ")"
+        SEMICOLON 507..508 ";"
+      EXPR_STMT 510..555
+        ASSIGN_EXPR 510..554
+          NAME_REF 510..511
+            IDENT 510..511 "a"
+          EQ 512..513 "="
+          GENERIC_SELECTION 514..554
+            GENERIC_KW 514..522 "_Generic"
+            L_PAREN 522..523 "("
+            NAME_REF 523..524
+              IDENT 523..524 "n"
+            COMMA 524..525 ","
+            GENERIC_ASSOC 526..532
+              TYPE_NAME 526..529
+                SPECIFIERS 526..529
+                  INT_KW 526..529 "int"
+              COLON 529..530 ":"
+              LITERAL 531..532
+                INT_LITERAL 531..532 "1"
+            COMMA 532..533 ","
+            GENERIC_ASSOC 534..541
+              TYPE_NAME 534..538
+                SPECIFIERS 534..538
+                  LONG_KW 534..538 "long"
+              COLON 538..539 ":"
+              LITERAL 540..541
+                INT_LITERAL 540..541 "2"
+            COMMA 541..542 ","
+            GENERIC_ASSOC 543..553
+              DEFAULT_KW 543..550 "default"
+              COLON 550..551 ":"
+              LITERAL 552..553
+                INT_LITERAL 552..553 "3"
+            R_PAREN 553..554 ")"
+        SEMICOLON 554..555 ";"
+      EXPR_STMT 557..596
+        ASSIGN_EXPR 557..595
+          NAME_REF 557..558
+            IDENT 557..558 "a"
+          EQ 559..560 "="
+          BUILTIN_EXPR 561..595
+            BUILTIN_KW 561..579 "__builtin_offsetof"
+            L_PAREN 579..580 "("
+            TYPE_NAME 580..588
+              SPECIFIERS 580..588
+                STRUCT_SPEC 580..588
+                  STRUCT_KW 580..586 "struct"
+                  NAME 587..588
+                    IDENT 587..588 "s"
+            COMMA 588..589 ","
+            INDEX_EXPR 590..594
+              NAME_REF 590..591
+                IDENT 590..591 "b"
+              L_BRACK 591..592 "["
+              LITERAL 592..593
+                INT_LITERAL 592..593 "2"
+              R_BRACK 593..594 "]"
+            R_PAREN 594..595 ")"
+        SEMICOLON 595..596 ";"
+      EXPR_STMT 598..644
+        ASSIGN_EXPR 598..643
+          NAME_REF 598..599
+            IDENT 598..599 "a"
+          EQ 600..601 "="
+          BUILTIN_EXPR 602..643
+            BUILTIN_KW 602..630 "__builtin_types_compatible_p"
+            L_PAREN 630..631 "("
+            TYPE_NAME 631..634
+              SPECIFIERS 631..634
+                INT_KW 631..634 "int"
+            COMMA 634..635 ","
+            TYPE_NAME 636..642
+              SPECIFIERS 636..642
+                TYPEDEF_NAME 636..642
+                  IDENT 636..642 "my_int"
+            R_PAREN 642..643 ")"
+        SEMICOLON 643..644 ";"
+      EXPR_STMT 646..698
+        ASSIGN_EXPR 646..697
+          NAME_REF 646..647
+            IDENT 646..647 "n"
+          EQ 648..649 "="
+          BUILTIN_EXPR 650..697
+            BUILTIN_KW 650..666 "__builtin_va_arg"
+            L_PAREN 666..667 "("
+            PREFIX_EXPR 667..690
+              STAR 667..668 "*"
+              CAST_EXPR 668..690
+                L_PAREN 668..669 "("
+                TYPE_NAME 669..688
+                  SPECIFIERS 669..686
+                    TYPEDEF_NAME 669..686
+                      IDENT 669..686 "__builtin_va_list"
+                  POINTER_DECLARATOR 687..688
+                    STAR 687..688 "*"
+                R_PAREN 688..689 ")"
+                NAME_REF 689..690
+                  IDENT 689..690 "p"
+            COMMA 690..691 ","
+            TYPE_NAME 692..696
+              SPECIFIERS 692..696
+                LONG_KW 692..696 "long"
+            R_PAREN 696..697 ")"
+        SEMICOLON 697..698 ";"
+      EXPR_STMT 700..723
+        ASSIGN_EXPR 700..722
+          NAME_REF 700..701
+            IDENT 700..701 "a"
+          EQ 702..703 "="
+          CAST_EXPR 704..722
+            L_PAREN 704..705 "("
+            TYPE_NAME 705..708
+              SPECIFIERS 705..708
+                INT_KW 705..708 "int"
+            R_PAREN 708..709 ")"
+            CAST_EXPR 709..722
+              L_PAREN 709..710 "("
+              TYPE_NAME 710..714
+                SPECIFIERS 710..714
+                  LONG_KW 710..714 "long"
+              R_PAREN 714..715 ")"
+              CAST_EXPR 715..722
+                L_PAREN 715..716 "("
+                TYPE_NAME 716..720
+                  SPECIFIERS 716..720
+                    CHAR_KW 716..720 "char"
+                R_PAREN 720..721 ")"
+                NAME_REF 721..722
+                  IDENT 721..722 "n"
+        SEMICOLON 722..723 ";"
+      DECLARATION 725..762
+        SPECIFIERS 725..729
+          VOID_KW 725..729 "void"
+        INIT_DECLARATOR 730..761
+          FUNCTION_DECLARATOR 730..741
+            PAREN_DECLARATOR 730..735
+              L_PAREN 730..731 "("
+              POINTER_DECLARATOR 731..734
+                STAR 731..732 "*"
+                NAME 732..734
+                  IDENT 732..734 "fn"
+              R_PAREN 734..735 ")"
+            PARAM_LIST 735..741
+              L_PAREN 735..736 "("
+              PARAM 736..740
+                SPECIFIERS 736..740
+                  VOID_KW 736..740 "void"
+              R_PAREN 740..741 ")"
+          EQ 742..743 "="
+          CAST_EXPR 744..761
+            L_PAREN 744..745 "("
+            TYPE_NAME 745..759
+              SPECIFIERS 745..749
+                VOID_KW 745..749 "void"
+              FUNCTION_DECLARATOR 750..759
+                PAREN_DECLARATOR 750..753
+                  L_PAREN 750..751 "("
+                  POINTER_DECLARATOR 751..752
+                    STAR 751..752 "*"
+                  R_PAREN 752..753 ")"
+                PARAM_LIST 753..759
+                  L_PAREN 753..754 "("
+                  PARAM 754..758
+                    SPECIFIERS 754..758
+                      VOID_KW 754..758 "void"
+                  R_PAREN 758..759 ")"
+            R_PAREN 759..760 ")"
+            NAME_REF 760..761
+              IDENT 760..761 "p"
+        SEMICOLON 761..762 ";"
+      R_BRACE 763..764 "}"
+  EOF 765..765 ""

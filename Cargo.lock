@@ -92,6 +92,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "tx0-c"
+version = "0.0.0"
+dependencies = [
+ "tx0-fingerprint",
+ "tx0-syntax",
+ "tx0-testkit",
+]
+
+[[package]]
 name = "tx0-check"
 version = "0.0.0"
 dependencies = [

@@ -1,0 +1,244 @@
+TRANSLATION_UNIT 0..673
+  IFNDEF_DIRECTIVE 0..16
+    HASH 0..1 "#"
+    IDENT 1..7 "ifndef"
+    NAME 8..16
+      IDENT 8..16 "CONFIG_H"
+  DEFINE_DIRECTIVE 17..33
+    HASH 17..18 "#"
+    IDENT 18..24 "define"
+    NAME 25..33
+      IDENT 25..33 "CONFIG_H"
+  IFDEF_DIRECTIVE 35..53
+    HASH 35..36 "#"
+    IDENT 36..41 "ifdef"
+    NAME 42..53
+      IDENT 42..53 "__cplusplus"
+  ENDIF_DIRECTIVE 67..73
+    INACTIVE 53..67 "\nextern \"C\" {\n"
+    HASH 67..68 "#"
+    IDENT 68..73 "endif"
+  IF_DIRECTIVE 75..80
+    HASH 75..76 "#"
+    IF_KW 76..78 "if"
+    DIRECTIVE_TOKENS 79..80
+      INT_LITERAL 79..80 "0"
+  ENDIF_DIRECTIVE 111..117
+    INACTIVE 80..111 "\nthis text is ' not C at all {\n"
+    HASH 111..112 "#"
+    IDENT 112..117 "endif"
+  IF_DIRECTIVE 119..140
+    HASH 119..120 "#"
+    IF_KW 120..122 "if"
+    DIRECTIVE_TOKENS 123..140
+      IDENT 123..130 "defined"
+      L_PAREN 130..131 "("
+      IDENT 131..139 "USE_LONG"
+      R_PAREN 139..140 ")"
+  DECLARATION 141..159
+    SPECIFIERS 141..153
+      TYPEDEF_KW 141..148 "typedef"
+      LONG_KW 149..153 "long"
+    INIT_DECLARATOR 154..158
+      NAME 154..158
+        IDENT 154..158 "word"
+    SEMICOLON 158..159 ";"
+  ELIF_DIRECTIVE 160..182
+    HASH 160..161 "#"
+    IDENT 161..165 "elif"
+    DIRECTIVE_TOKENS 166..182
+      IDENT 166..173 "defined"
+      L_PAREN 173..174 "("
+      IDENT 174..181 "USE_INT"
+      R_PAREN 181..182 ")"
+  DECLARATION 183..200
+    SPECIFIERS 183..194
+      TYPEDEF_KW 183..190 "typedef"
+      INT_KW 191..194 "int"
+    INIT_DECLARATOR 195..199
+      NAME 195..199
+        IDENT 195..199 "word"
+    SEMICOLON 199..200 ";"
+  ELSE_DIRECTIVE 201..206
+    HASH 201..202 "#"
+    ELSE_KW 202..206 "else"
+  DECLARATION 207..226
+    SPECIFIERS 207..220
+      TYPEDEF_KW 207..214 "typedef"
+      SHORT_KW 215..220 "short"
+    INIT_DECLARATOR 221..225
+      NAME 221..225
+        IDENT 221..225 "word"
+    SEMICOLON 225..226 ";"
+  ENDIF_DIRECTIVE 227..233
+    HASH 227..228 "#"
+    IDENT 228..233 "endif"
+  IFDEF_DIRECTIVE 235..249
+    HASH 235..236 "#"
+    IDENT 236..241 "ifdef"
+    NAME 242..249
+      IDENT 242..249 "WINDOWS"
+  FUNCTION_DEF 250..419
+    SPECIFIERS 250..253
+      INT_KW 250..253 "int"
+    FUNCTION_DECLARATOR 254..284
+      NAME 254..263
+        IDENT 254..263 "open_file"
+      PARAM_LIST 263..284
+        L_PAREN 263..264 "("
+        PARAM 264..283
+          SPECIFIERS 264..277
+            CONST_KW 264..269 "const"
+            TYPEDEF_NAME 270..277
+              IDENT 270..277 "wchar_t"
+          POINTER_DECLARATOR 278..283
+            STAR 278..279 "*"
+            NAME 279..283
+              IDENT 279..283 "name"
+        R_PAREN 283..284 ")"
+    ELSE_DIRECTIVE 285..290
+      HASH 285..286 "#"
+      ELSE_KW 286..290 "else"
+    ENDIF_DIRECTIVE 323..329
+      INACTIVE 290..323 "\nint open_file(const char *name)\n"
+      HASH 323..324 "#"
+      IDENT 324..329 "endif"
+    COMPOUND_STMT 330..419
+      L_BRACE 330..331 "{"
+      IF_DIRECTIVE 332..343
+        HASH 332..333 "#"
+        IF_KW 333..335 "if"
+        DIRECTIVE_TOKENS 336..343
+          IDENT 336..343 "VERBOSE"
+      IF_STMT 345..406
+        IF_KW 345..347 "if"
+        L_PAREN 348..349 "("
+        NAME_REF 349..353
+          IDENT 349..353 "name"
+        R_PAREN 353..354 ")"
+        COMPOUND_STMT 355..406
+          L_BRACE 355..356 "{"
+          ELSE_DIRECTIVE 357..362
+            HASH 357..358 "#"
+            ELSE_KW 358..362 "else"
+          ENDIF_DIRECTIVE 385..391
+            INACTIVE 362..385 "\n\tif (name && *name) {\n"
+            HASH 385..386 "#"
+            IDENT 386..391 "endif"
+          RETURN_STMT 394..403
+            RETURN_KW 394..400 "return"
+            LITERAL 401..402
+              INT_LITERAL 401..402 "1"
+            SEMICOLON 402..403 ";"
+          R_BRACE 405..406 "}"
+      RETURN_STMT 408..417
+        RETURN_KW 408..414 "return"
+        LITERAL 415..416
+          INT_LITERAL 415..416 "0"
+        SEMICOLON 416..417 ";"
+      R_BRACE 418..419 "}"
+  DECLARATION 421..490
+    SPECIFIERS 421..489
+      ENUM_SPEC 421..489
+        ENUM_KW 421..425 "enum"
+        NAME 426..431
+          IDENT 426..431 "level"
+        ENUMERATOR_LIST 432..489
+          L_BRACE 432..433 "{"
+          ENUMERATOR 435..438
+            NAME 435..438
+              IDENT 435..438 "LOW"
+          COMMA 438..439 ","
+          IFDEF_DIRECTIVE 440..458
+            HASH 440..441 "#"
+            IDENT 441..446 "ifdef"
+            NAME 447..458
+              IDENT 447..458 "HIGH_LEVELS"
+          ENUMERATOR 460..464
+            NAME 460..464
+              IDENT 460..464 "HIGH"
+          COMMA 464..465 ","
+          ENUMERATOR 467..473
+            NAME 467..473
+              IDENT 467..473 "HIGHER"
+          COMMA 473..474 ","
+          ENDIF_DIRECTIVE 475..481
+            HASH 475..476 "#"
+            IDENT 476..481 "endif"
+          ENUMERATOR 483..487
+            NAME 483..487
+              IDENT 483..487 "LAST"
+          R_BRACE 488..489 "}"
+    SEMICOLON 489..490 ";"
+  IF_DIRECTIVE 492..497
+    HASH 492..493 "#"
+    IF_KW 493..495 "if"
+    DIRECTIVE_TOKENS 496..497
+      INT_LITERAL 496..497 "1"
+  DECLARATION 498..507
+    SPECIFIERS 498..501
+      INT_KW 498..501 "int"
+    INIT_DECLARATOR 502..506
+      NAME 502..506
+        IDENT 502..506 "kept"
+    SEMICOLON 506..507 ";"
+  ELSE_DIRECTIVE 508..513
+    HASH 508..509 "#"
+    ELSE_KW 509..513 "else"
+  ENDIF_DIRECTIVE 527..533
+    INACTIVE 513..527 "\nint dropped;\n"
+    HASH 527..528 "#"
+    IDENT 528..533 "endif"
+  IFDEF_DIRECTIVE 535..547
+    HASH 535..536 "#"
+    IDENT 536..541 "ifdef"
+    NAME 542..547
+      IDENT 542..547 "FIRST"
+  DECLARATION 548..558
+    SPECIFIERS 548..551
+      INT_KW 548..551 "int"
+    INIT_DECLARATOR 552..557
+      NAME 552..557
+        IDENT 552..557 "first"
+    SEMICOLON 557..558 ";"
+  ELIFDEF_DIRECTIVE 559..574
+    HASH 559..560 "#"
+    IDENT 560..567 "elifdef"
+    NAME 568..574
+      IDENT 568..574 "SECOND"
+  DECLARATION 575..586
+    SPECIFIERS 575..578
+      INT_KW 575..578 "int"
+    INIT_DECLARATOR 579..585
+      NAME 579..585
+        IDENT 579..585 "second"
+    SEMICOLON 585..586 ";"
+  ELIFNDEF_DIRECTIVE 587..602
+    HASH 587..588 "#"
+    IDENT 588..596 "elifndef"
+    NAME 597..602
+      IDENT 597..602 "THIRD"
+  DECLARATION 603..613
+    SPECIFIERS 603..606
+      INT_KW 603..606 "int"
+    INIT_DECLARATOR 607..612
+      NAME 607..612
+        IDENT 607..612 "third"
+    SEMICOLON 612..613 ";"
+  ENDIF_DIRECTIVE 614..620
+    HASH 614..615 "#"
+    IDENT 615..620 "endif"
+  IFDEF_DIRECTIVE 622..640
+    HASH 622..623 "#"
+    IDENT 623..628 "ifdef"
+    NAME 629..640
+      IDENT 629..640 "__cplusplus"
+  ENDIF_DIRECTIVE 643..649
+    INACTIVE 640..643 "\n}\n"
+    HASH 643..644 "#"
+    IDENT 644..649 "endif"
+  ENDIF_DIRECTIVE 651..657
+    HASH 651..652 "#"
+    IDENT 652..657 "endif"
+  BLOCK_COMMENT 658..672 "/* CONFIG_H */"
+  EOF 673..673 ""

@@ -1,0 +1,440 @@
+TRANSLATION_UNIT 0..1073
+  DECLARATION 0..26
+    SPECIFIERS 0..6
+      STATIC_KW 0..6 "static"
+    INIT_DECLARATOR 7..25
+      FUNCTION_DECLARATOR 7..25
+        NAME 7..16
+          IDENT 7..16 "LIST_HEAD"
+        PARAM_LIST 16..25
+          L_PAREN 16..17 "("
+          PARAM 17..24
+            NAME 17..24
+              IDENT 17..24 "pending"
+          R_PAREN 24..25 ")"
+    SEMICOLON 25..26 ";"
+  DECLARATION 27..53
+    SPECIFIERS 27..33
+      STATIC_KW 27..33 "static"
+    INIT_DECLARATOR 34..52
+      FUNCTION_DECLARATOR 34..52
+        NAME 34..46
+          IDENT 34..46 "DEFINE_MUTEX"
+        PARAM_LIST 46..52
+          L_PAREN 46..47 "("
+          PARAM 47..51
+            NAME 47..51
+              IDENT 47..51 "lock"
+          R_PAREN 51..52 ")"
+    SEMICOLON 52..53 ";"
+  DECLARATION 54..114
+    SPECIFIERS 54..60
+      STATIC_KW 54..60 "static"
+    INIT_DECLARATOR 61..113
+      FUNCTION_DECLARATOR 61..113
+        NAME 61..75
+          IDENT 61..75 "DEFINE_PER_CPU"
+        PARAM_LIST 75..113
+          L_PAREN 75..76 "("
+          PARAM 76..92
+            SPECIFIERS 76..90
+              STRUCT_SPEC 76..90
+                STRUCT_KW 76..82 "struct"
+                NAME 83..90
+                  IDENT 83..90 "counter"
+            POINTER_DECLARATOR 91..92
+              STAR 91..92 "*"
+          COMMA 92..93 ","
+          MACRO_ARG 94..112
+            IDENT 94..102 "counters"
+            L_BRACK 102..103 "["
+            IDENT 103..111 "NR_SLOTS"
+            R_BRACK 111..112 "]"
+          R_PAREN 112..113 ")"
+    SEMICOLON 113..114 ";"
+  MACRO_INVOCATION 115..140
+    IDENT 115..129 "DECLARE_BITMAP"
+    TOKEN_TREE 129..139
+      L_PAREN 129..130 "("
+      IDENT 130..134 "seen"
+      COMMA 134..135 ","
+      INT_LITERAL 136..138 "64"
+      R_PAREN 138..139 ")"
+    SEMICOLON 139..140 ";"
+  DECLARATION 142..302
+    SPECIFIERS 142..301
+      STRUCT_SPEC 142..292
+        STRUCT_KW 142..148 "struct"
+        NAME 149..161
+          IDENT 149..161 "device_state"
+        FIELD_LIST 162..292
+          L_BRACE 162..163 "{"
+          FIELD_DECL 165..181
+            SPECIFIERS 165..175
+              TYPEDEF_NAME 165..175
+                IDENT 165..175 "spinlock_t"
+            FIELD_DECLARATOR 176..180
+              NAME 176..180
+                IDENT 176..180 "lock"
+            SEMICOLON 180..181 ";"
+          FIELD_DECL 183..216
+            SPECIFIERS 183..196
+              UNSIGNED_KW 183..191 "unsigned"
+              LONG_KW 192..196 "long"
+            FIELD_DECLARATOR 197..215
+              NAME 197..202
+                IDENT 197..202 "flags"
+              MACRO_SPECIFIER 203..215
+                IDENT 203..212 "__aligned"
+                TOKEN_TREE 212..215
+                  L_PAREN 212..213 "("
+                  INT_LITERAL 213..214 "8"
+                  R_PAREN 214..215 ")"
+            SEMICOLON 215..216 ";"
+          FIELD_DECL 218..238
+            SPECIFIERS 218..228
+              VOID_KW 218..222 "void"
+              MACRO_SPECIFIER 223..228
+                IDENT 223..228 "__rcu"
+            FIELD_DECLARATOR 229..237
+              POINTER_DECLARATOR 229..237
+                STAR 229..230 "*"
+                NAME 230..237
+                  IDENT 230..237 "private"
+            SEMICOLON 237..238 ";"
+          MACRO_INVOCATION 240..266
+            IDENT 240..254 "DECLARE_BITMAP"
+            TOKEN_TREE 254..265
+              L_PAREN 254..255 "("
+              IDENT 255..259 "bits"
+              COMMA 259..260 ","
+              INT_LITERAL 261..264 "128"
+              R_PAREN 264..265 ")"
+            SEMICOLON 265..266 ";"
+          FIELD_DECL 268..290
+            SPECIFIERS 268..284
+              STRUCT_SPEC 268..284
+                STRUCT_KW 268..274 "struct"
+                NAME 275..284
+                  IDENT 275..284 "list_head"
+            FIELD_DECLARATOR 285..289
+              NAME 285..289
+                IDENT 285..289 "list"
+            SEMICOLON 289..290 ";"
+          R_BRACE 291..292 "}"
+      MACRO_SPECIFIER 293..301
+        IDENT 293..301 "__packed"
+    SEMICOLON 301..302 ";"
+  FUNCTION_DEF 304..360
+    SPECIFIERS 304..321
+      STATIC_KW 304..310 "static"
+      INT_KW 311..314 "int"
+      MACRO_SPECIFIER 315..321
+        IDENT 315..321 "__init"
+    FUNCTION_DECLARATOR 322..345
+      NAME 322..334
+        IDENT 322..334 "setup_device"
+      PARAM_LIST 334..345
+        L_PAREN 334..335 "("
+        PARAM 335..344
+          SPECIFIERS 335..339
+            CHAR_KW 335..339 "char"
+          POINTER_DECLARATOR 340..344
+            STAR 340..341 "*"
+            NAME 341..344
+              IDENT 341..344 "str"
+        R_PAREN 344..345 ")"
+    COMPOUND_STMT 346..360
+      L_BRACE 346..347 "{"
+      RETURN_STMT 349..358
+        RETURN_KW 349..355 "return"
+        LITERAL 356..357
+          INT_LITERAL 356..357 "1"
+        SEMICOLON 357..358 ";"
+      R_BRACE 359..360 "}"
+  MACRO_INVOCATION 361..394
+    IDENT 361..368 "__setup"
+    TOKEN_TREE 368..393
+      L_PAREN 368..369 "("
+      STRING_LITERAL 369..378 "\"device=\""
+      COMMA 378..379 ","
+      IDENT 380..392 "setup_device"
+      R_PAREN 392..393 ")"
+    SEMICOLON 393..394 ";"
+  FUNCTION_DEF 396..660
+    SPECIFIERS 396..426
+      STATIC_KW 396..402 "static"
+      INLINE_KW 403..409 "inline"
+      INT_KW 410..413 "int"
+      MACRO_SPECIFIER 414..426
+        IDENT 414..426 "__must_check"
+    FUNCTION_DECLARATOR 427..460
+      NAME 427..432
+        IDENT 427..432 "claim"
+      PARAM_LIST 432..460
+        L_PAREN 432..433 "("
+        PARAM 433..459
+          SPECIFIERS 433..452
+            STRUCT_SPEC 433..452
+              STRUCT_KW 433..439 "struct"
+              NAME 440..452
+                IDENT 440..452 "device_state"
+          POINTER_DECLARATOR 453..459
+            STAR 453..454 "*"
+            NAME 454..459
+              IDENT 454..459 "state"
+        R_PAREN 459..460 ")"
+    MACRO_SPECIFIER 462..486
+      IDENT 462..472 "__acquires"
+      TOKEN_TREE 472..486
+        L_PAREN 472..473 "("
+        AMP 473..474 "&"
+        IDENT 474..479 "state"
+        ARROW 479..481 "->"
+        IDENT 481..485 "lock"
+        R_PAREN 485..486 ")"
+    COMPOUND_STMT 487..660
+      L_BRACE 487..488 "{"
+      DECLARATION 490..508
+        SPECIFIERS 490..502
+          STRUCT_SPEC 490..502
+            STRUCT_KW 490..496 "struct"
+            NAME 497..502
+              IDENT 497..502 "entry"
+        INIT_DECLARATOR 503..507
+          POINTER_DECLARATOR 503..507
+            STAR 503..504 "*"
+            NAME 504..507
+              IDENT 504..507 "pos"
+        SEMICOLON 507..508 ";"
+      MACRO_STMT 511..590
+        CALL_EXPR 511..555
+          NAME_REF 511..530
+            IDENT 511..530 "list_for_each_entry"
+          ARG_LIST 530..555
+            L_PAREN 530..531 "("
+            NAME_REF 531..534
+              IDENT 531..534 "pos"
+            COMMA 534..535 ","
+            PREFIX_EXPR 536..548
+              AMP 536..537 "&"
+              FIELD_EXPR 537..548
+                NAME_REF 537..542
+                  IDENT 537..542 "state"
+                ARROW 542..544 "->"
+                NAME 544..548
+                  IDENT 544..548 "list"
+            COMMA 548..549 ","
+            NAME_REF 550..554
+              IDENT 550..554 "node"
+            R_PAREN 554..555 ")"
+        COMPOUND_STMT 556..590
+          L_BRACE 556..557 "{"
+          IF_STMT 560..587
+            IF_KW 560..562 "if"
+            L_PAREN 563..564 "("
+            FIELD_EXPR 564..573
+              NAME_REF 564..567
+                IDENT 564..567 "pos"
+              ARROW 567..569 "->"
+              NAME 569..573
+                IDENT 569..573 "busy"
+            R_PAREN 573..574 ")"
+            CONTINUE_STMT 578..587
+              CONTINUE_KW 578..586 "continue"
+              SEMICOLON 586..587 ";"
+          R_BRACE 589..590 "}"
+      MACRO_STMT 592..629
+        CALL_EXPR 592..618
+          NAME_REF 592..613
+            IDENT 592..613 "for_each_possible_cpu"
+          ARG_LIST 613..618
+            L_PAREN 613..614 "("
+            NAME_REF 614..617
+              IDENT 614..617 "cpu"
+            R_PAREN 617..618 ")"
+        EXPR_STMT 621..629
+          POSTFIX_EXPR 621..628
+            NAME_REF 621..626
+              IDENT 621..626 "count"
+            PLUS2 626..628 "++"
+          SEMICOLON 628..629 ";"
+      EXPR_STMT 631..647
+        CALL_EXPR 631..646
+          NAME_REF 631..638
+            IDENT 631..638 "WARN_ON"
+          ARG_LIST 638..646
+            L_PAREN 638..639 "("
+            PREFIX_EXPR 639..645
+              BANG 639..640 "!"
+              NAME_REF 640..645
+                IDENT 640..645 "state"
+            R_PAREN 645..646 ")"
+        SEMICOLON 646..647 ";"
+      RETURN_STMT 649..658
+        RETURN_KW 649..655 "return"
+        LITERAL 656..657
+          INT_LITERAL 656..657 "0"
+        SEMICOLON 657..658 ";"
+      R_BRACE 659..660 "}"
+  FUNCTION_DEF 662..825
+    SPECIFIERS 662..688
+      STATIC_KW 662..668 "static"
+      VOID_KW 669..673 "void"
+      MACRO_SPECIFIER 674..681
+        IDENT 674..681 "notrace"
+      MACRO_SPECIFIER 682..688
+        IDENT 682..688 "__cold"
+    FUNCTION_DECLARATOR 689..731
+      NAME 689..695
+        IDENT 689..695 "report"
+      PARAM_LIST 695..731
+        L_PAREN 695..696 "("
+        PARAM 696..718
+          SPECIFIERS 696..713
+            CONST_KW 696..701 "const"
+            CHAR_KW 702..706 "char"
+            MACRO_SPECIFIER 707..713
+              IDENT 707..713 "__user"
+          POINTER_DECLARATOR 714..718
+            STAR 714..715 "*"
+            NAME 715..718
+              IDENT 715..718 "buf"
+        COMMA 718..719 ","
+        PARAM 720..730
+          SPECIFIERS 720..726
+            TYPEDEF_NAME 720..726
+              IDENT 720..726 "size_t"
+          NAME 727..730
+            IDENT 727..730 "len"
+        R_PAREN 730..731 ")"
+    COMPOUND_STMT 732..825
+      L_BRACE 732..733 "{"
+      EXPR_STMT 735..777
+        CALL_EXPR 735..776
+          NAME_REF 735..742
+            IDENT 735..742 "pr_info"
+          ARG_LIST 742..776
+            L_PAREN 742..743 "("
+            STRING_CONCAT 743..770
+              NAME_REF 743..754
+                IDENT 743..754 "DRIVER_NAME"
+              STRING_LITERAL 755..770 "\": %zu bytes\\n\""
+            COMMA 770..771 ","
+            NAME_REF 772..775
+              IDENT 772..775 "len"
+            R_PAREN 775..776 ")"
+        SEMICOLON 776..777 ";"
+      EXPR_STMT 779..823
+        CALL_EXPR 779..822
+          NAME_REF 779..785
+            IDENT 779..785 "printk"
+          ARG_LIST 785..822
+            L_PAREN 785..786 "("
+            STRING_CONCAT 786..811
+              NAME_REF 786..794
+                IDENT 786..794 "KERN_ERR"
+              STRING_LITERAL 795..811 "\"failed at %s\\n\""
+            COMMA 811..812 ","
+            NAME_REF 813..821
+              IDENT 813..821 "__func__"
+            R_PAREN 821..822 ")"
+        SEMICOLON 822..823 ";"
+      R_BRACE 824..825 "}"
+  FUNCTION_DEF 827..955
+    FUNCTION_DECLARATOR 827..889
+      NAME 827..842
+        IDENT 827..842 "SYSCALL_DEFINE2"
+      PARAM_LIST 842..889
+        L_PAREN 842..843 "("
+        PARAM 843..850
+          NAME 843..850
+            IDENT 843..850 "example"
+        COMMA 850..851 ","
+        PARAM 852..864
+          SPECIFIERS 852..864
+            UNSIGNED_KW 852..860 "unsigned"
+            INT_KW 861..864 "int"
+        COMMA 864..865 ","
+        PARAM 866..868
+          NAME 866..868
+            IDENT 866..868 "fd"
+        COMMA 868..869 ","
+        PARAM 870..883
+          SPECIFIERS 870..881
+            CHAR_KW 870..874 "char"
+            MACRO_SPECIFIER 875..881
+              IDENT 875..881 "__user"
+          POINTER_DECLARATOR 882..883
+            STAR 882..883 "*"
+        COMMA 883..884 ","
+        PARAM 885..888
+          NAME 885..888
+            IDENT 885..888 "buf"
+        R_PAREN 888..889 ")"
+    COMPOUND_STMT 890..955
+      L_BRACE 890..891 "{"
+      RETURN_STMT 893..953
+        RETURN_KW 893..899 "return"
+        BINARY_EXPR 900..952
+          CALL_EXPR 900..944
+            NAME_REF 900..912
+              IDENT 900..912 "container_of"
+            ARG_LIST 912..944
+              L_PAREN 912..913 "("
+              NAME_REF 913..916
+                IDENT 913..916 "buf"
+              COMMA 916..917 ","
+              TYPE_NAME 918..937
+                SPECIFIERS 918..937
+                  STRUCT_SPEC 918..937
+                    STRUCT_KW 918..924 "struct"
+                    NAME 925..937
+                      IDENT 925..937 "device_state"
+              COMMA 937..938 ","
+              NAME_REF 939..943
+                IDENT 939..943 "list"
+              R_PAREN 943..944 ")"
+          NEQ 945..947 "!="
+          NAME_REF 948..952
+            IDENT 948..952 "NULL"
+        SEMICOLON 952..953 ";"
+      R_BRACE 954..955 "}"
+  DECLARATION 957..989
+    SPECIFIERS 957..972
+      MACRO_SPECIFIER 957..967
+        IDENT 957..967 "asmlinkage"
+      LONG_KW 968..972 "long"
+    INIT_DECLARATOR 973..988
+      FUNCTION_DECLARATOR 973..988
+        NAME 973..982
+          IDENT 973..982 "sys_other"
+        PARAM_LIST 982..988
+          L_PAREN 982..983 "("
+          PARAM 983..987
+            SPECIFIERS 983..987
+              VOID_KW 983..987 "void"
+          R_PAREN 987..988 ")"
+    SEMICOLON 988..989 ";"
+  MACRO_INVOCATION 990..1022
+    IDENT 990..1007 "EXPORT_SYMBOL_GPL"
+    TOKEN_TREE 1007..1021
+      L_PAREN 1007..1008 "("
+      IDENT 1008..1020 "setup_device"
+      R_PAREN 1020..1021 ")"
+    SEMICOLON 1021..1022 ";"
+  MACRO_INVOCATION 1023..1049
+    IDENT 1023..1034 "module_init"
+    TOKEN_TREE 1034..1048
+      L_PAREN 1034..1035 "("
+      IDENT 1035..1047 "setup_device"
+      R_PAREN 1047..1048 ")"
+    SEMICOLON 1048..1049 ";"
+  MACRO_INVOCATION 1050..1072
+    IDENT 1050..1064 "MODULE_LICENSE"
+    TOKEN_TREE 1064..1071
+      L_PAREN 1064..1065 "("
+      STRING_LITERAL 1065..1070 "\"GPL\""
+      R_PAREN 1070..1071 ")"
+    SEMICOLON 1071..1072 ";"
+  EOF 1073..1073 ""

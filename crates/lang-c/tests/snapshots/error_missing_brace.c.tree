@@ -1,0 +1,79 @@
+TRANSLATION_UNIT 0..124
+  FUNCTION_DEF 0..53
+    SPECIFIERS 0..3
+      INT_KW 0..3 "int"
+    FUNCTION_DECLARATOR 4..16
+      NAME 4..9
+        IDENT 4..9 "first"
+      PARAM_LIST 9..16
+        L_PAREN 9..10 "("
+        PARAM 10..15
+          SPECIFIERS 10..13
+            INT_KW 10..13 "int"
+          NAME 14..15
+            IDENT 14..15 "x"
+        R_PAREN 15..16 ")"
+    COMPOUND_STMT 17..53
+      L_BRACE 17..18 "{"
+      IF_STMT 20..53
+        IF_KW 20..22 "if"
+        L_PAREN 23..24 "("
+        NAME_REF 24..25
+          IDENT 24..25 "x"
+        R_PAREN 25..26 ")"
+        COMPOUND_STMT 27..53
+          L_BRACE 27..28 "{"
+          RETURN_STMT 31..40
+            RETURN_KW 31..37 "return"
+            LITERAL 38..39
+              INT_LITERAL 38..39 "1"
+            SEMICOLON 39..40 ";"
+          RETURN_STMT 42..51
+            RETURN_KW 42..48 "return"
+            LITERAL 49..50
+              INT_LITERAL 49..50 "0"
+            SEMICOLON 50..51 ";"
+          R_BRACE 52..53 "}"
+  FUNCTION_DEF 55..86
+    SPECIFIERS 55..58
+      INT_KW 55..58 "int"
+    FUNCTION_DECLARATOR 59..71
+      NAME 59..65
+        IDENT 59..65 "second"
+      PARAM_LIST 65..71
+        L_PAREN 65..66 "("
+        PARAM 66..70
+          SPECIFIERS 66..70
+            VOID_KW 66..70 "void"
+        R_PAREN 70..71 ")"
+    COMPOUND_STMT 72..86
+      L_BRACE 72..73 "{"
+      RETURN_STMT 75..84
+        RETURN_KW 75..81 "return"
+        LITERAL 82..83
+          INT_LITERAL 82..83 "2"
+        SEMICOLON 83..84 ";"
+      R_BRACE 85..86 "}"
+  FUNCTION_DEF 88..123
+    SPECIFIERS 88..98
+      STATIC_KW 88..94 "static"
+      INT_KW 95..98 "int"
+    FUNCTION_DECLARATOR 99..110
+      NAME 99..104
+        IDENT 99..104 "third"
+      PARAM_LIST 104..110
+        L_PAREN 104..105 "("
+        PARAM 105..109
+          SPECIFIERS 105..109
+            VOID_KW 105..109 "void"
+        R_PAREN 109..110 ")"
+    COMPOUND_STMT 111..123
+      L_BRACE 111..112 "{"
+      RETURN_STMT 114..123
+        RETURN_KW 114..120 "return"
+        LITERAL 121..122
+          INT_LITERAL 121..122 "3"
+        SEMICOLON 122..123 ";"
+  EOF 124..124 ""
+error 55..58: expected `}`
+error 124..124: expected `}`

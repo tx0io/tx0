@@ -1,0 +1,266 @@
+TRANSLATION_UNIT 0..702
+  INCLUDE_DIRECTIVE 0..18
+    HASH 0..1 "#"
+    IDENT 1..8 "include"
+    HEADER_NAME 9..18 "<stdio.h>"
+  INCLUDE_DIRECTIVE 19..37
+    HASH 19..20 "#"
+    IDENT 20..27 "include"
+    STRING_LITERAL 28..37 "\"local.h\""
+  INCLUDE_DIRECTIVE 38..62
+    HASH 38..39 "#"
+    IDENT 39..51 "include_next"
+    HEADER_NAME 52..62 "<limits.h>"
+  INCLUDE_DIRECTIVE 63..84
+    HASH 63..64 "#"
+    IDENT 64..71 "include"
+    DIRECTIVE_TOKENS 72..84
+      IDENT 72..84 "HEADER_MACRO"
+  DEFINE_DIRECTIVE 85..98
+    HASH 85..86 "#"
+    IDENT 86..92 "define"
+    NAME 93..98
+      IDENT 93..98 "EMPTY"
+  DEFINE_DIRECTIVE 99..116
+    HASH 99..100 "#"
+    IDENT 100..106 "define"
+    NAME 107..113
+      IDENT 107..113 "ANSWER"
+    MACRO_BODY 114..116
+      INT_LITERAL 114..116 "42"
+  DEFINE_DIRECTIVE 117..158
+    HASH 117..118 "#"
+    IDENT 118..124 "define"
+    NAME 125..128
+      IDENT 125..128 "MAX"
+    MACRO_PARAMS 128..134
+      L_PAREN 128..129 "("
+      IDENT 129..130 "a"
+      COMMA 130..131 ","
+      IDENT 132..133 "b"
+      R_PAREN 133..134 ")"
+    MACRO_BODY 135..158
+      L_PAREN 135..136 "("
+      L_PAREN 136..137 "("
+      IDENT 137..138 "a"
+      R_PAREN 138..139 ")"
+      GT 140..141 ">"
+      L_PAREN 142..143 "("
+      IDENT 143..144 "b"
+      R_PAREN 144..145 ")"
+      QUESTION 146..147 "?"
+      L_PAREN 148..149 "("
+      IDENT 149..150 "a"
+      R_PAREN 150..151 ")"
+      COLON 152..153 ":"
+      L_PAREN 154..155 "("
+      IDENT 155..156 "b"
+      R_PAREN 156..157 ")"
+      R_PAREN 157..158 ")"
+  DEFINE_DIRECTIVE 159..183
+    HASH 159..160 "#"
+    IDENT 160..166 "define"
+    NAME 167..179
+      IDENT 167..179 "NOT_FUNCTION"
+    MACRO_BODY 180..183
+      L_PAREN 180..181 "("
+      IDENT 181..182 "x"
+      R_PAREN 182..183 ")"
+  DEFINE_DIRECTIVE 184..254
+    HASH 184..185 "#"
+    IDENT 185..191 "define"
+    NAME 192..200
+      IDENT 192..200 "VARIADIC"
+    MACRO_PARAMS 200..213
+      L_PAREN 200..201 "("
+      IDENT 201..207 "format"
+      COMMA 207..208 ","
+      DOT3 209..212 "..."
+      R_PAREN 212..213 ")"
+    MACRO_BODY 214..254
+      IDENT 214..220 "printf"
+      L_PAREN 220..221 "("
+      IDENT 221..227 "format"
+      IDENT 228..238 "__VA_OPT__"
+      L_PAREN 238..239 "("
+      COMMA 239..240 ","
+      R_PAREN 240..241 ")"
+      IDENT 242..253 "__VA_ARGS__"
+      R_PAREN 253..254 ")"
+  DEFINE_DIRECTIVE 255..278
+    HASH 255..256 "#"
+    IDENT 256..262 "define"
+    NAME 263..272
+      IDENT 263..272 "STRINGIFY"
+    MACRO_PARAMS 272..275
+      L_PAREN 272..273 "("
+      IDENT 273..274 "x"
+      R_PAREN 274..275 ")"
+    MACRO_BODY 276..278
+      HASH 276..277 "#"
+      IDENT 277..278 "x"
+  DEFINE_DIRECTIVE 279..306
+    HASH 279..280 "#"
+    IDENT 280..286 "define"
+    NAME 287..293
+      IDENT 287..293 "CONCAT"
+    MACRO_PARAMS 293..299
+      L_PAREN 293..294 "("
+      IDENT 294..295 "a"
+      COMMA 295..296 ","
+      IDENT 297..298 "b"
+      R_PAREN 298..299 ")"
+    MACRO_BODY 300..306
+      IDENT 300..301 "a"
+      HASH2 302..304 "##"
+      IDENT 305..306 "b"
+  DEFINE_DIRECTIVE 307..362
+    HASH 307..308 "#"
+    IDENT 308..314 "define"
+    NAME 315..325
+      IDENT 315..325 "LONG_MACRO"
+    MACRO_PARAMS 325..328
+      L_PAREN 325..326 "("
+      IDENT 326..327 "x"
+      R_PAREN 327..328 ")"
+    MACRO_BODY 332..362
+      DO_KW 332..334 "do"
+      L_BRACE 335..336 "{"
+      L_PAREN 341..342 "("
+      IDENT 342..343 "x"
+      R_PAREN 343..344 ")"
+      PLUS2 344..346 "++"
+      SEMICOLON 346..347 ";"
+      R_BRACE 351..352 "}"
+      WHILE_KW 353..358 "while"
+      L_PAREN 359..360 "("
+      INT_LITERAL 360..361 "0"
+      R_PAREN 361..362 ")"
+  UNDEF_DIRECTIVE 363..375
+    HASH 363..364 "#"
+    IDENT 364..369 "undef"
+    NAME 370..375
+      IDENT 370..375 "EMPTY"
+  PRAGMA_DIRECTIVE 376..388
+    HASH 376..377 "#"
+    IDENT 377..383 "pragma"
+    DIRECTIVE_TOKENS 384..388
+      IDENT 384..388 "once"
+  PRAGMA_DIRECTIVE 389..430
+    HASH 389..390 "#"
+    IDENT 390..396 "pragma"
+    DIRECTIVE_TOKENS 397..430
+      IDENT 397..400 "GCC"
+      IDENT 401..411 "diagnostic"
+      IDENT 412..419 "ignored"
+      STRING_LITERAL 420..430 "\"-Wunused\""
+  LINE_DIRECTIVE 431..448
+    HASH 431..432 "#"
+    IDENT 432..436 "line"
+    DIRECTIVE_TOKENS 437..448
+      INT_LITERAL 437..439 "10"
+      STRING_LITERAL 440..448 "\"file.c\""
+  LINE_DIRECTIVE 449..465
+    HASH 449..450 "#"
+    DIRECTIVE_TOKENS 451..465
+      INT_LITERAL 451..453 "20"
+      STRING_LITERAL 454..463 "\"other.c\""
+      INT_LITERAL 464..465 "2"
+  ERROR_DIRECTIVE 466..498
+    HASH 466..467 "#"
+    IDENT 467..472 "error"
+    DIRECTIVE_TOKENS 473..498
+      IDENT 473..477 "stop"
+      IDENT 478..482 "here"
+      COMMA 482..483 ","
+      IDENT 484..487 "don"
+      CHAR_LITERAL 487..498 "'t continue"
+  WARNING_DIRECTIVE 499..525
+    HASH 499..500 "#"
+    IDENT 500..507 "warning"
+    DIRECTIVE_TOKENS 508..525
+      IDENT 508..512 "this"
+      IDENT 513..515 "is"
+      IDENT 516..517 "a"
+      IDENT 518..525 "warning"
+  EMBED_DIRECTIVE 526..552
+    HASH 526..527 "#"
+    IDENT 527..532 "embed"
+    STRING_LITERAL 533..543 "\"data.bin\""
+    DIRECTIVE_TOKENS 544..552
+      IDENT 544..549 "limit"
+      L_PAREN 549..550 "("
+      INT_LITERAL 550..551 "4"
+      R_PAREN 551..552 ")"
+  OTHER_DIRECTIVE 553..569
+    HASH 553..554 "#"
+    IDENT 554..559 "ident"
+    DIRECTIVE_TOKENS 560..569
+      STRING_LITERAL 560..569 "\"version\""
+  NULL_DIRECTIVE 570..571
+    HASH 570..571 "#"
+  MACRO_INVOCATION 572..597
+    IDENT 572..579 "_Pragma"
+    TOKEN_TREE 579..597
+      L_PAREN 579..580 "("
+      STRING_LITERAL 580..596 "\"GCC poison old\""
+      R_PAREN 596..597 ")"
+  FUNCTION_DEF 598..701
+    SPECIFIERS 598..601
+      INT_KW 598..601 "int"
+    FUNCTION_DECLARATOR 602..612
+      NAME 602..606
+        IDENT 602..606 "main"
+      PARAM_LIST 606..612
+        L_PAREN 606..607 "("
+        PARAM 607..611
+          SPECIFIERS 607..611
+            VOID_KW 607..611 "void"
+        R_PAREN 611..612 ")"
+    COMPOUND_STMT 613..701
+      L_BRACE 613..614 "{"
+      DEFINE_DIRECTIVE 615..630
+        HASH 615..616 "#"
+        IDENT 616..622 "define"
+        NAME 623..628
+          IDENT 623..628 "LOCAL"
+        MACRO_BODY 629..630
+          INT_LITERAL 629..630 "1"
+      DECLARATION 632..675
+        SPECIFIERS 632..635
+          INT_KW 632..635 "int"
+        INIT_DECLARATOR 636..664
+          NAME 636..637
+            IDENT 636..637 "x"
+          EQ 638..639 "="
+          BINARY_EXPR 640..664
+            NAME_REF 640..645
+              IDENT 640..645 "LOCAL"
+            IFDEF_DIRECTIVE 646..658
+              HASH 646..647 "#"
+              IDENT 647..652 "ifdef"
+              NAME 653..658
+                IDENT 653..658 "EXTRA"
+            PLUS 661..662 "+"
+            LITERAL 663..664
+              INT_LITERAL 663..664 "1"
+        ENDIF_DIRECTIVE 665..671
+          HASH 665..666 "#"
+          IDENT 666..671 "endif"
+        SEMICOLON 674..675 ";"
+      RETURN_STMT 677..699
+        RETURN_KW 677..683 "return"
+        CALL_EXPR 684..698
+          NAME_REF 684..687
+            IDENT 684..687 "MAX"
+          ARG_LIST 687..698
+            L_PAREN 687..688 "("
+            NAME_REF 688..689
+              IDENT 688..689 "x"
+            COMMA 689..690 ","
+            NAME_REF 691..697
+              IDENT 691..697 "ANSWER"
+            R_PAREN 697..698 ")"
+        SEMICOLON 698..699 ";"
+      R_BRACE 700..701 "}"
+  EOF 702..702 ""

@@ -1,0 +1,154 @@
+TRANSLATION_UNIT 0..227
+  DECLARATION 0..25
+    SPECIFIERS 0..19
+      TYPEDEF_KW 0..7 "typedef"
+      STRUCT_SPEC 8..19
+        STRUCT_KW 8..14 "struct"
+        NAME 15..19
+          IDENT 15..19 "file"
+    INIT_DECLARATOR 20..24
+      NAME 20..24
+        IDENT 20..24 "FILE"
+    SEMICOLON 24..25 ";"
+  FUNCTION_DEF 27..78
+    SPECIFIERS 27..30
+      INT_KW 27..30 "int"
+    FUNCTION_DECLARATOR 31..40
+      NAME 31..34
+        IDENT 31..34 "max"
+      PARAM_LIST 34..40
+        L_PAREN 34..35 "("
+        PARAM 35..36
+          NAME 35..36
+            IDENT 35..36 "a"
+        COMMA 36..37 ","
+        PARAM 38..39
+          NAME 38..39
+            IDENT 38..39 "b"
+        R_PAREN 39..40 ")"
+    DECLARATION 42..51
+      SPECIFIERS 42..45
+        INT_KW 42..45 "int"
+      INIT_DECLARATOR 46..47
+        NAME 46..47
+          IDENT 46..47 "a"
+      COMMA 47..48 ","
+      INIT_DECLARATOR 49..50
+        NAME 49..50
+          IDENT 49..50 "b"
+      SEMICOLON 50..51 ";"
+    COMPOUND_STMT 52..78
+      L_BRACE 52..53 "{"
+      RETURN_STMT 55..76
+        RETURN_KW 55..61 "return"
+        CONDITIONAL_EXPR 62..75
+          BINARY_EXPR 62..67
+            NAME_REF 62..63
+              IDENT 62..63 "a"
+            GT 64..65 ">"
+            NAME_REF 66..67
+              IDENT 66..67 "b"
+          QUESTION 68..69 "?"
+          NAME_REF 70..71
+            IDENT 70..71 "a"
+          COLON 72..73 ":"
+          NAME_REF 74..75
+            IDENT 74..75 "b"
+        SEMICOLON 75..76 ";"
+      R_BRACE 77..78 "}"
+  FUNCTION_DEF 80..173
+    SPECIFIERS 80..91
+      STATIC_KW 80..86 "static"
+      CHAR_KW 87..91 "char"
+    POINTER_DECLARATOR 92..110
+      STAR 92..93 "*"
+      FUNCTION_DECLARATOR 93..110
+        NAME 93..97
+          IDENT 93..97 "copy"
+        PARAM_LIST 97..110
+          L_PAREN 97..98 "("
+          PARAM 98..101
+            NAME 98..101
+              IDENT 98..101 "dst"
+          COMMA 101..102 ","
+          PARAM 103..106
+            NAME 103..106
+              IDENT 103..106 "src"
+          COMMA 106..107 ","
+          PARAM 108..109
+            NAME 108..109
+              IDENT 108..109 "n"
+          R_PAREN 109..110 ")"
+    DECLARATION 112..131
+      SPECIFIERS 112..125
+        REGISTER_KW 112..120 "register"
+        CHAR_KW 121..125 "char"
+      INIT_DECLARATOR 126..130
+        POINTER_DECLARATOR 126..130
+          STAR 126..127 "*"
+          NAME 127..130
+            IDENT 127..130 "dst"
+      SEMICOLON 130..131 ";"
+    DECLARATION 133..143
+      SPECIFIERS 133..137
+        TYPEDEF_NAME 133..137
+          IDENT 133..137 "FILE"
+      INIT_DECLARATOR 138..142
+        POINTER_DECLARATOR 138..142
+          STAR 138..139 "*"
+          NAME 139..142
+            IDENT 139..142 "src"
+      SEMICOLON 142..143 ";"
+    DECLARATION 145..156
+      SPECIFIERS 145..153
+        UNSIGNED_KW 145..153 "unsigned"
+      INIT_DECLARATOR 154..155
+        NAME 154..155
+          IDENT 154..155 "n"
+      SEMICOLON 155..156 ";"
+    COMPOUND_STMT 157..173
+      L_BRACE 157..158 "{"
+      RETURN_STMT 160..171
+        RETURN_KW 160..166 "return"
+        NAME_REF 167..170
+          IDENT 167..170 "dst"
+        SEMICOLON 170..171 ";"
+      R_BRACE 172..173 "}"
+  FUNCTION_DEF 175..196
+    FUNCTION_DECLARATOR 175..181
+      NAME 175..179
+        IDENT 175..179 "main"
+      PARAM_LIST 179..181
+        L_PAREN 179..180 "("
+        R_PAREN 180..181 ")"
+    COMPOUND_STMT 182..196
+      L_BRACE 182..183 "{"
+      RETURN_STMT 185..194
+        RETURN_KW 185..191 "return"
+        LITERAL 192..193
+          INT_LITERAL 192..193 "0"
+        SEMICOLON 193..194 ";"
+      R_BRACE 195..196 "}"
+  DECLARATION 198..226
+    SPECIFIERS 198..201
+      INT_KW 198..201 "int"
+    INIT_DECLARATOR 202..225
+      FUNCTION_DECLARATOR 202..225
+        NAME 202..209
+          IDENT 202..209 "unnamed"
+        PARAM_LIST 209..225
+          L_PAREN 209..210 "("
+          PARAM 210..216
+            SPECIFIERS 210..216
+              TYPEDEF_NAME 210..216
+                IDENT 210..216 "size_t"
+          COMMA 216..217 ","
+          PARAM 218..224
+            SPECIFIERS 218..222
+              TYPEDEF_NAME 218..222
+                IDENT 218..222 "FILE"
+            POINTER_DECLARATOR 223..224
+              STAR 223..224 "*"
+          R_PAREN 224..225 ")"
+    SEMICOLON 225..226 ";"
+  EOF 227..227 ""

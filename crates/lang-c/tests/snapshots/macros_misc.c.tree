@@ -1,0 +1,253 @@
+TRANSLATION_UNIT 0..570
+  DECLARATION 0..45
+    SPECIFIERS 0..14
+      MACRO_SPECIFIER 0..10
+        IDENT 0..10 "SQLITE_API"
+      INT_KW 11..14 "int"
+    INIT_DECLARATOR 15..44
+      FUNCTION_DECLARATOR 15..44
+        NAME 15..26
+          IDENT 15..26 "sqlite_open"
+        PARAM_LIST 26..44
+          L_PAREN 26..27 "("
+          PARAM 27..43
+            SPECIFIERS 27..37
+              CONST_KW 27..32 "const"
+              CHAR_KW 33..37 "char"
+            POINTER_DECLARATOR 38..43
+              STAR 38..39 "*"
+              NAME 39..43
+                IDENT 39..43 "name"
+          R_PAREN 43..44 ")"
+    SEMICOLON 44..45 ";"
+  DECLARATION 46..88
+    SPECIFIERS 46..74
+      MACRO_SPECIFIER 46..60
+        IDENT 46..60 "SQLITE_PRIVATE"
+      TYPEDEF_NAME 61..74
+        IDENT 61..74 "sqlite3_int64"
+    INIT_DECLARATOR 75..87
+      NAME 75..87
+        IDENT 75..87 "sqlite_count"
+    SEMICOLON 87..88 ";"
+  DECLARATION 89..130
+    SPECIFIERS 89..111
+      MACRO_SPECIFIER 89..111
+        IDENT 89..99 "PyAPI_FUNC"
+        TOKEN_TREE 99..111
+          L_PAREN 99..100 "("
+          IDENT 100..108 "PyObject"
+          STAR 109..110 "*"
+          R_PAREN 110..111 ")"
+    INIT_DECLARATOR 112..129
+      FUNCTION_DECLARATOR 112..129
+        NAME 112..123
+          IDENT 112..123 "make_object"
+        PARAM_LIST 123..129
+          L_PAREN 123..124 "("
+          PARAM 124..128
+            SPECIFIERS 124..128
+              VOID_KW 124..128 "void"
+          R_PAREN 128..129 ")"
+    SEMICOLON 129..130 ";"
+  DECLARATION 131..160
+    SPECIFIERS 131..146
+      MACRO_SPECIFIER 131..146
+        IDENT 131..141 "PyAPI_DATA"
+        TOKEN_TREE 141..146
+          L_PAREN 141..142 "("
+          INT_KW 142..145 "int"
+          R_PAREN 145..146 ")"
+    INIT_DECLARATOR 147..159
+      NAME 147..159
+        IDENT 147..159 "object_count"
+    SEMICOLON 159..160 ";"
+  DECLARATION 161..183
+    SPECIFIERS 161..175
+      MACRO_SPECIFIER 161..175
+        IDENT 161..169 "STACK_OF"
+        TOKEN_TREE 169..175
+          L_PAREN 169..170 "("
+          IDENT 170..174 "X509"
+          R_PAREN 174..175 ")"
+    INIT_DECLARATOR 176..182
+      POINTER_DECLARATOR 176..182
+        STAR 176..177 "*"
+        NAME 177..182
+          IDENT 177..182 "chain"
+    SEMICOLON 182..183 ";"
+  DECLARATION 185..237
+    SPECIFIERS 185..230
+      TYPEDEF_KW 185..192 "typedef"
+      STRUCT_SPEC 193..230
+        STRUCT_KW 193..199 "struct"
+        FIELD_LIST 200..230
+          L_BRACE 200..201 "{"
+          MACRO_INVOCATION 203..216
+            IDENT 203..216 "PyObject_HEAD"
+          FIELD_DECL 218..228
+            SPECIFIERS 218..221
+              INT_KW 218..221 "int"
+            FIELD_DECLARATOR 222..227
+              NAME 222..227
+                IDENT 222..227 "value"
+            SEMICOLON 227..228 ";"
+          R_BRACE 229..230 "}"
+    INIT_DECLARATOR 231..236
+      NAME 231..236
+        IDENT 231..236 "Thing"
+    SEMICOLON 236..237 ";"
+  DECLARATION 239..330
+    SPECIFIERS 239..257
+      STATIC_KW 239..245 "static"
+      TYPEDEF_NAME 246..257
+        IDENT 246..257 "PyMethodDef"
+    INIT_DECLARATOR 258..329
+      ARRAY_DECLARATOR 258..267
+        NAME 258..265
+          IDENT 258..265 "methods"
+        L_BRACK 265..266 "["
+        R_BRACK 266..267 "]"
+      EQ 268..269 "="
+      INITIALIZER_LIST 270..329
+        L_BRACE 270..271 "{"
+        NAME_REF 273..292
+          IDENT 273..292 "THING_GET_METHODDEF"
+        NAME_REF 294..313
+          IDENT 294..313 "THING_SET_METHODDEF"
+        INITIALIZER_LIST 315..327
+          L_BRACE 315..316 "{"
+          NAME_REF 316..320
+            IDENT 316..320 "NULL"
+          COMMA 320..321 ","
+          NAME_REF 322..326
+            IDENT 322..326 "NULL"
+          R_BRACE 326..327 "}"
+        R_BRACE 328..329 "}"
+    SEMICOLON 329..330 ";"
+  FUNCTION_DEF 332..569
+    SPECIFIERS 332..335
+      INT_KW 332..335 "int"
+    FUNCTION_DECLARATOR 336..345
+      NAME 336..339
+        IDENT 336..339 "use"
+      PARAM_LIST 339..345
+        L_PAREN 339..340 "("
+        PARAM 340..344
+          SPECIFIERS 340..344
+            VOID_KW 340..344 "void"
+        R_PAREN 344..345 ")"
+    COMPOUND_STMT 346..569
+      L_BRACE 346..347 "{"
+      MACRO_STMT 349..371
+        NAME_REF 349..371
+          IDENT 349..371 "Py_BEGIN_ALLOW_THREADS"
+      EXPR_STMT 373..380
+        CALL_EXPR 373..379
+          NAME_REF 373..377
+            IDENT 373..377 "work"
+          ARG_LIST 377..379
+            L_PAREN 377..378 "("
+            R_PAREN 378..379 ")"
+        SEMICOLON 379..380 ";"
+      MACRO_STMT 382..402
+        NAME_REF 382..402
+          IDENT 382..402 "Py_END_ALLOW_THREADS"
+      EXPR_STMT 404..441
+        CALL_EXPR 404..440
+          NAME_REF 404..410
+            IDENT 404..410 "printf"
+          ARG_LIST 410..440
+            L_PAREN 410..411 "("
+            STRING_CONCAT 411..432
+              STRING_LITERAL 411..414 "\"%\""
+              NAME_REF 415..421
+                IDENT 415..421 "PRIu64"
+              STRING_LITERAL 422..432 "\" items\\n\""
+            COMMA 432..433 ","
+            NAME_REF 434..439
+              IDENT 434..439 "total"
+            R_PAREN 439..440 ")"
+        SEMICOLON 440..441 ";"
+      EXPR_STMT 443..469
+        CALL_EXPR 443..468
+          NAME_REF 443..451
+            IDENT 443..451 "TESTONLY"
+          ARG_LIST 451..468
+            L_PAREN 451..452 "("
+            MACRO_ARG 452..467
+              INT_KW 452..455 "int"
+              IDENT 456..463 "checked"
+              EQ 464..465 "="
+              INT_LITERAL 466..467 "0"
+            R_PAREN 467..468 ")"
+        SEMICOLON 468..469 ";"
+      EXPR_STMT 471..484
+        CALL_EXPR 471..483
+          NAME_REF 471..474
+            IDENT 471..474 "CMP"
+          ARG_LIST 474..483
+            L_PAREN 474..475 "("
+            NAME_REF 475..476
+              IDENT 475..476 "a"
+            COMMA 476..477 ","
+            MACRO_ARG 478..479
+              LT 478..479 "<"
+            COMMA 479..480 ","
+            NAME_REF 481..482
+              IDENT 481..482 "b"
+            R_PAREN 482..483 ")"
+        SEMICOLON 483..484 ";"
+      IF_STMT 486..515
+        IF_KW 486..488 "if"
+        CALL_EXPR 489..502
+          NAME_REF 489..495
+            IDENT 489..495 "likely"
+          ARG_LIST 495..502
+            L_PAREN 495..496 "("
+            NAME_REF 496..501
+              IDENT 496..501 "ready"
+            R_PAREN 501..502 ")"
+        COMPOUND_STMT 503..515
+          L_BRACE 503..504 "{"
+          EXPR_STMT 507..512
+            CALL_EXPR 507..511
+              NAME_REF 507..509
+                IDENT 507..509 "go"
+              ARG_LIST 509..511
+                L_PAREN 509..510 "("
+                R_PAREN 510..511 ")"
+            SEMICOLON 511..512 ";"
+          R_BRACE 514..515 "}"
+      MACRO_STMT 517..540
+        NAME_REF 517..524
+          IDENT 517..524 "SEH_TRY"
+        COMPOUND_STMT 525..540
+          L_BRACE 525..526 "{"
+          EXPR_STMT 529..537
+            CALL_EXPR 529..536
+              NAME_REF 529..534
+                IDENT 529..534 "risky"
+              ARG_LIST 534..536
+                L_PAREN 534..535 "("
+                R_PAREN 535..536 ")"
+            SEMICOLON 536..537 ";"
+          R_BRACE 539..540 "}"
+      RETURN_STMT 542..567
+        RETURN_KW 542..548 "return"
+        CALL_EXPR 549..566
+          NAME_REF 549..558
+            IDENT 549..558 "EMPTY_ARG"
+          ARG_LIST 558..566
+            L_PAREN 558..559 "("
+            LITERAL 559..560
+              INT_LITERAL 559..560 "1"
+            COMMA 560..561 ","
+            MACRO_ARG 562..562
+            COMMA 562..563 ","
+            LITERAL 564..565
+              INT_LITERAL 564..565 "2"
+            R_PAREN 565..566 ")"
+        SEMICOLON 566..567 ";"
+      R_BRACE 568..569 "}"
+  EOF 570..570 ""

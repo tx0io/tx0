@@ -1,0 +1,101 @@
+TRANSLATION_UNIT 0..164
+  ENDIF_DIRECTIVE 0..6
+    HASH 0..1 "#"
+    IDENT 1..6 "endif"
+  DECLARATION 7..13
+    SPECIFIERS 7..10
+      INT_KW 7..10 "int"
+    INIT_DECLARATOR 11..12
+      NAME 11..12
+        IDENT 11..12 "a"
+    SEMICOLON 12..13 ";"
+  ELSE_DIRECTIVE 14..19
+    HASH 14..15 "#"
+    ELSE_KW 15..19 "else"
+  DECLARATION 20..26
+    SPECIFIERS 20..23
+      INT_KW 20..23 "int"
+    INIT_DECLARATOR 24..25
+      NAME 24..25
+        IDENT 24..25 "b"
+    SEMICOLON 25..26 ";"
+  IF_DIRECTIVE 27..32
+    HASH 27..28 "#"
+    IF_KW 28..30 "if"
+    DIRECTIVE_TOKENS 31..32
+      IDENT 31..32 "X"
+  DECLARATION 33..39
+    SPECIFIERS 33..36
+      INT_KW 33..36 "int"
+    INIT_DECLARATOR 37..38
+      NAME 37..38
+        IDENT 37..38 "c"
+    SEMICOLON 38..39 ";"
+  ELSE_DIRECTIVE 40..45
+    HASH 40..41 "#"
+    ELSE_KW 41..45 "else"
+  DECLARATION 46..52
+    SPECIFIERS 46..49
+      INT_KW 46..49 "int"
+    INIT_DECLARATOR 50..51
+      NAME 50..51
+        IDENT 50..51 "d"
+    SEMICOLON 51..52 ";"
+  ELIF_DIRECTIVE 53..60
+    HASH 53..54 "#"
+    IDENT 54..58 "elif"
+    DIRECTIVE_TOKENS 59..60
+      IDENT 59..60 "Y"
+  DECLARATION 61..67
+    SPECIFIERS 61..64
+      INT_KW 61..64 "int"
+    INIT_DECLARATOR 65..66
+      NAME 65..66
+        IDENT 65..66 "e"
+    SEMICOLON 66..67 ";"
+  ENDIF_DIRECTIVE 68..74
+    HASH 68..69 "#"
+    IDENT 69..74 "endif"
+  IFDEF_DIRECTIVE 75..94
+    HASH 75..76 "#"
+    IDENT 76..81 "ifdef"
+    NAME 82..94
+      IDENT 82..94 "UNTERMINATED"
+  DECLARATION 95..101
+    SPECIFIERS 95..98
+      INT_KW 95..98 "int"
+    INIT_DECLARATOR 99..100
+      NAME 99..100
+        IDENT 99..100 "f"
+    SEMICOLON 100..101 ";"
+  DECLARATION 102..126
+    SPECIFIERS 102..106
+      CHAR_KW 102..106 "char"
+    INIT_DECLARATOR 107..126
+      POINTER_DECLARATOR 107..109
+        STAR 107..108 "*"
+        NAME 108..109
+          IDENT 108..109 "s"
+      EQ 110..111 "="
+      LITERAL 112..126
+        STRING_LITERAL 112..126 "\"unterminated;"
+  DECLARATION 127..139
+    SPECIFIERS 127..131
+      CHAR_KW 127..131 "char"
+    INIT_DECLARATOR 132..138
+      NAME 132..133
+        IDENT 132..133 "c"
+      EQ 134..135 "="
+      LITERAL 136..138
+        CHAR_LITERAL 136..138 "''"
+    SEMICOLON 138..139 ";"
+  BLOCK_COMMENT 140..164 "/* unterminated comment\n"
+  EOF 164..164 ""
+error 0..1: `#endif` without `#if`
+error 14..15: conditional directive without `#if`
+error 53..54: conditional directive after `#else`
+error 75..76: unterminated conditional directive
+error 112..126: unterminated string
+error 127..131: `;` expected
+error 136..138: empty character literal
+error 140..164: unterminated comment
