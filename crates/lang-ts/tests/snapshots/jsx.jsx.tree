@@ -1,0 +1,142 @@
+SOURCE_FILE 0..237
+  FUNCTION_DECL 0..152
+    EXPORT_KW 0..6 "export"
+    FUNCTION_KW 7..15 "function"
+    NAME 16..19
+      IDENT 16..19 "App"
+    PARAM_LIST 19..30
+      L_PAREN 19..20 "("
+      PARAM 20..29
+        OBJECT_PATTERN 20..29
+          L_BRACE 20..21 "{"
+          BINDING_ELEMENT 22..27
+            NAME 22..27
+              IDENT 22..27 "items"
+          R_BRACE 28..29 "}"
+      R_PAREN 29..30 ")"
+    BLOCK 31..152
+      L_BRACE 31..32 "{"
+      RETURN_STMT 35..150
+        RETURN_KW 35..41 "return"
+        PAREN_EXPR 42..149
+          L_PAREN 42..43 "("
+          JSX_ELEMENT 48..145
+            JSX_OPENING_ELEMENT 48..52
+              LT 48..49 "<"
+              IDENT 49..51 "ul"
+              GT 51..52 ">"
+            JSX_EXPRESSION 59..135
+              L_BRACE 59..60 "{"
+              CALL_EXPR 60..134
+                MEMBER_EXPR 60..69
+                  NAME_REF 60..65
+                    IDENT 60..65 "items"
+                  DOT 65..66 "."
+                  IDENT 66..69 "map"
+                ARG_LIST 69..134
+                  L_PAREN 69..70 "("
+                  ARROW_FUNCTION 70..133
+                    PARAM_LIST 70..76
+                      L_PAREN 70..71 "("
+                      PARAM 71..75
+                        NAME 71..75
+                          IDENT 71..75 "item"
+                      R_PAREN 75..76 ")"
+                    ARROW 77..79 "=>"
+                    PAREN_EXPR 80..133
+                      L_PAREN 80..81 "("
+                      JSX_ELEMENT 90..125
+                        JSX_OPENING_ELEMENT 90..108
+                          LT 90..91 "<"
+                          IDENT 91..93 "li"
+                          JSX_ATTRIBUTE 94..107
+                            IDENT 94..97 "key"
+                            EQ 97..98 "="
+                            JSX_EXPRESSION 98..107
+                              L_BRACE 98..99 "{"
+                              MEMBER_EXPR 99..106
+                                NAME_REF 99..103
+                                  IDENT 99..103 "item"
+                                DOT 103..104 "."
+                                IDENT 104..106 "id"
+                              R_BRACE 106..107 "}"
+                          GT 107..108 ">"
+                        JSX_EXPRESSION 108..120
+                          L_BRACE 108..109 "{"
+                          MEMBER_EXPR 109..119
+                            NAME_REF 109..113
+                              IDENT 109..113 "item"
+                            DOT 113..114 "."
+                            IDENT 114..119 "label"
+                          R_BRACE 119..120 "}"
+                        JSX_CLOSING_ELEMENT 120..125
+                          LT 120..121 "<"
+                          SLASH 121..122 "/"
+                          IDENT 122..124 "li"
+                          GT 124..125 ">"
+                      R_PAREN 132..133 ")"
+                  R_PAREN 133..134 ")"
+              R_BRACE 134..135 "}"
+            JSX_CLOSING_ELEMENT 140..145
+              LT 140..141 "<"
+              SLASH 141..142 "/"
+              IDENT 142..144 "ul"
+              GT 144..145 ">"
+          R_PAREN 148..149 ")"
+        SEMICOLON 149..150 ";"
+      R_BRACE 151..152 "}"
+  VAR_DECL 153..173
+    CONST_KW 153..158 "const"
+    DECLARATOR 159..172
+      NAME 159..164
+        IDENT 159..164 "short"
+      EQ 165..166 "="
+      JSX_FRAGMENT 167..172
+        JSX_OPENING_FRAGMENT 167..169
+          LT 167..168 "<"
+          GT 168..169 ">"
+        JSX_CLOSING_FRAGMENT 169..172
+          LT 169..170 "<"
+          SLASH 170..171 "/"
+          GT 171..172 ">"
+    SEMICOLON 172..173 ";"
+  VAR_DECL 174..199
+    CONST_KW 174..179 "const"
+    DECLARATOR 180..198
+      NAME 180..190
+        IDENT 180..190 "comparison"
+      EQ 191..192 "="
+      BINARY_EXPR 193..198
+        NAME_REF 193..194
+          IDENT 193..194 "a"
+        LT 195..196 "<"
+        NAME_REF 197..198
+          IDENT 197..198 "b"
+    SEMICOLON 198..199 ";"
+  VAR_DECL 200..236
+    CONST_KW 200..205 "const"
+    DECLARATOR 206..235
+      NAME 206..214
+        IDENT 206..214 "division"
+      EQ 215..216 "="
+      JSX_ELEMENT 217..235
+        JSX_OPENING_ELEMENT 217..222
+          LT 217..218 "<"
+          IDENT 218..221 "div"
+          GT 221..222 ">"
+        JSX_EXPRESSION 222..229
+          L_BRACE 222..223 "{"
+          BINARY_EXPR 223..228
+            LITERAL 223..224
+              NUMBER 223..224 "1"
+            SLASH 225..226 "/"
+            LITERAL 227..228
+              NUMBER 227..228 "2"
+          R_BRACE 228..229 "}"
+        JSX_CLOSING_ELEMENT 229..235
+          LT 229..230 "<"
+          SLASH 230..231 "/"
+          IDENT 231..234 "div"
+          GT 234..235 ">"
+    SEMICOLON 235..236 ";"
+  EOF 237..237 ""

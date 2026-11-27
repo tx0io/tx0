@@ -1,0 +1,182 @@
+SOURCE_FILE 0..420
+  EXPR_STMT 0..80
+    ASSIGN_EXPR 0..79
+      NAME_REF 0..1
+        IDENT 0..1 "n"
+      EQ 2..3 "="
+      ARRAY_EXPR 4..79
+        L_BRACK 4..5 "["
+        LITERAL 5..6
+          NUMBER 5..6 "0"
+        COMMA 6..7 ","
+        LITERAL 8..11
+          NUMBER 8..11 "123"
+        COMMA 11..12 ","
+        LITERAL 13..16
+          NUMBER 13..16 "1.5"
+        COMMA 16..17 ","
+        LITERAL 18..20
+          NUMBER 18..20 ".5"
+        COMMA 20..21 ","
+        LITERAL 22..24
+          NUMBER 22..24 "5."
+        COMMA 24..25 ","
+        LITERAL 26..30
+          NUMBER 26..30 "1e10"
+        COMMA 30..31 ","
+        LITERAL 32..36
+          NUMBER 32..36 "1E-5"
+        COMMA 36..37 ","
+        LITERAL 38..42
+          NUMBER 38..42 "2e+3"
+        COMMA 42..43 ","
+        LITERAL 44..48
+          NUMBER 44..48 "0x1F"
+        COMMA 48..49 ","
+        LITERAL 50..54
+          NUMBER 50..54 "0X1f"
+        COMMA 54..55 ","
+        LITERAL 56..60
+          NUMBER 56..60 "0o17"
+        COMMA 60..61 ","
+        LITERAL 62..66
+          NUMBER 62..66 "0O17"
+        COMMA 66..67 ","
+        LITERAL 68..73
+          NUMBER 68..73 "0b101"
+        COMMA 73..74 ","
+        LITERAL 75..78
+          NUMBER 75..78 "0B1"
+        R_BRACK 78..79 "]"
+    SEMICOLON 79..80 ";"
+  EXPR_STMT 81..126
+    ASSIGN_EXPR 81..125
+      NAME_REF 81..82
+        IDENT 81..82 "n"
+      EQ 83..84 "="
+      ARRAY_EXPR 85..125
+        L_BRACK 85..86 "["
+        LITERAL 86..95
+          NUMBER 86..95 "1_000_000"
+        COMMA 95..96 ","
+        LITERAL 97..106
+          NUMBER 97..106 "0.000_001"
+        COMMA 106..107 ","
+        LITERAL 108..115
+          NUMBER 108..115 "1_0e1_0"
+        COMMA 115..116 ","
+        LITERAL 117..124
+          NUMBER 117..124 "0xFF_FF"
+        R_BRACK 124..125 "]"
+    SEMICOLON 125..126 ";"
+  EXPR_STMT 127..165
+    ASSIGN_EXPR 127..164
+      NAME_REF 127..128
+        IDENT 127..128 "n"
+      EQ 129..130 "="
+      ARRAY_EXPR 131..164
+        L_BRACK 131..132 "["
+        LITERAL 132..136
+          BIGINT 132..136 "123n"
+        COMMA 136..137 ","
+        LITERAL 138..143
+          BIGINT 138..143 "0x1Fn"
+        COMMA 143..144 ","
+        LITERAL 145..149
+          BIGINT 145..149 "0b1n"
+        COMMA 149..150 ","
+        LITERAL 151..155
+          BIGINT 151..155 "0o7n"
+        COMMA 155..156 ","
+        LITERAL 157..163
+          BIGINT 157..163 "1_000n"
+        R_BRACK 163..164 "]"
+    SEMICOLON 164..165 ";"
+  EXPR_STMT 166..200
+    ASSIGN_EXPR 166..199
+      NAME_REF 166..167
+        IDENT 166..167 "n"
+      EQ 168..169 "="
+      BINARY_EXPR 170..199
+        CALL_EXPR 170..183
+          MEMBER_EXPR 170..181
+            LITERAL 170..172
+              NUMBER 170..172 "1."
+            DOT 172..173 "."
+            IDENT 173..181 "toString"
+          ARG_LIST 181..183
+            L_PAREN 181..182 "("
+            R_PAREN 182..183 ")"
+        PLUS 184..185 "+"
+        CALL_EXPR 186..199
+          MEMBER_EXPR 186..197
+            LITERAL 186..189
+              NUMBER 186..189 "1.0"
+            DOT 189..190 "."
+            IDENT 190..197 "toFixed"
+          ARG_LIST 197..199
+            L_PAREN 197..198 "("
+            R_PAREN 198..199 ")"
+    SEMICOLON 199..200 ";"
+  EXPR_STMT 201..274
+    ASSIGN_EXPR 201..273
+      NAME_REF 201..202
+        IDENT 201..202 "s"
+      EQ 203..204 "="
+      ARRAY_EXPR 205..273
+        L_BRACK 205..206 "["
+        LITERAL 206..214
+          STRING 206..214 "'single'"
+        COMMA 214..215 ","
+        LITERAL 216..224
+          STRING 216..224 "\"double\""
+        COMMA 224..225 ","
+        LITERAL 226..242
+          STRING 226..242 "\"\\n\\t\\r\\b\\f\\v\\0\""
+        COMMA 242..243 ","
+        LITERAL 244..260
+          STRING 244..260 "'\\x41A\\u{1F600}'"
+        COMMA 260..261 ","
+        LITERAL 262..266
+          STRING 262..266 "\"\\'\""
+        COMMA 266..267 ","
+        LITERAL 268..272
+          STRING 268..272 "'\\a'"
+        R_BRACK 272..273 "]"
+    SEMICOLON 273..274 ";"
+  EXPR_STMT 275..298
+    ASSIGN_EXPR 275..297
+      NAME_REF 275..276
+        IDENT 275..276 "s"
+      EQ 277..278 "="
+      LITERAL 279..297
+        STRING 279..297 "'line \\\ncontinued'"
+    SEMICOLON 297..298 ";"
+  EXPR_STMT 299..332
+    ASSIGN_EXPR 299..331
+      NAME_REF 299..300
+        IDENT 299..300 "s"
+      EQ 301..302 "="
+      TEMPLATE_EXPR 303..331
+        NO_SUBST_TEMPLATE 303..331 "`template \\${not} \\` \\u{41}`"
+    SEMICOLON 331..332 ";"
+  EXPR_STMT 333..393
+    ASSIGN_EXPR 333..392
+      NAME_REF 333..334
+        IDENT 333..334 "s"
+      EQ 335..336 "="
+      TAGGED_TEMPLATE_EXPR 337..392
+        NAME_REF 337..340
+          IDENT 337..340 "tag"
+        TEMPLATE_EXPR 340..392
+          NO_SUBST_TEMPLATE 340..392 "`invalid escapes are fine when tagged: \\unicode \\xg`"
+    SEMICOLON 392..393 ";"
+  EXPR_STMT 394..419
+    ASSIGN_EXPR 394..418
+      NAME_REF 394..395
+        IDENT 394..395 "s"
+      EQ 396..397 "="
+      LITERAL 398..418
+        STRING 398..418 "\"separator   inside\""
+    SEMICOLON 418..419 ";"
+  EOF 420..420 ""

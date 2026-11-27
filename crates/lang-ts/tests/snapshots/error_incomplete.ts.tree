@@ -1,0 +1,45 @@
+SOURCE_FILE 0..56
+  IMPORT_DECL 0..20
+    IMPORT_KW 0..6 "import"
+    IMPORT_CLAUSE 7..15
+      NAMED_IMPORTS 7..15
+        L_BRACE 7..8 "{"
+        IMPORT_SPECIFIER 9..10
+          NAME 9..10
+            IDENT 9..10 "a"
+        COMMA 10..11 ","
+        IMPORT_SPECIFIER 12..13
+          NAME 12..13
+            IDENT 12..13 "b"
+        R_BRACE 14..15 "}"
+    FROM_KW 16..20 "from"
+  VAR_DECL 21..55
+    CONST_KW 21..26 "const"
+    DECLARATOR 27..55
+      NAME 27..28
+        IDENT 27..28 "x"
+      EQ 29..30 "="
+      FUNCTION_EXPR 31..55
+        FUNCTION_KW 31..39 "function"
+        NAME 40..41
+          IDENT 40..41 "f"
+        PARAM_LIST 41..47
+          L_PAREN 41..42 "("
+          PARAM 42..43
+            NAME 42..43
+              IDENT 42..43 "a"
+          COMMA 43..44 ","
+          PARAM 45..46
+            NAME 45..46
+              IDENT 45..46 "b"
+          R_PAREN 46..47 ")"
+        BLOCK 48..55
+          L_BRACE 48..49 "{"
+          IF_STMT 50..55
+            IF_KW 50..52 "if"
+            L_PAREN 53..54 "("
+            NAME_REF 54..55
+              IDENT 54..55 "a"
+  EOF 56..56 ""
+error 21..26: expression expected; this is a reserved word
+error 56..56: expected `)`

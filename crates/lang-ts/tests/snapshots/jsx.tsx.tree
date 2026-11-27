@@ -1,0 +1,255 @@
+SOURCE_FILE 0..495
+  VAR_DECL 0..297
+    CONST_KW 0..5 "const"
+    DECLARATOR 6..296
+      NAME 6..13
+        IDENT 6..13 "element"
+      EQ 14..15 "="
+      JSX_ELEMENT 16..296
+        JSX_OPENING_ELEMENT 16..86
+          LT 16..17 "<"
+          IDENT 17..20 "div"
+          JSX_ATTRIBUTE 21..36
+            IDENT 21..30 "className"
+            EQ 30..31 "="
+            STRING 31..36 "\"box\""
+          JSX_ATTRIBUTE 37..44
+            IDENT 37..39 "id"
+            EQ 39..40 "="
+            JSX_EXPRESSION 40..44
+              L_BRACE 40..41 "{"
+              NAME_REF 41..43
+                IDENT 41..43 "id"
+              R_BRACE 43..44 "}"
+          JSX_SPREAD_ATTRIBUTE 45..55
+            L_BRACE 45..46 "{"
+            DOT3 46..49 "..."
+            NAME_REF 49..54
+              IDENT 49..54 "props"
+            R_BRACE 54..55 "}"
+          JSX_ATTRIBUTE 56..66
+            IDENT 56..62 "data-x"
+            EQ 62..63 "="
+            STRING 63..66 "\"1\""
+          JSX_ATTRIBUTE 67..85
+            IDENT 67..77 "aria-label"
+            EQ 77..78 "="
+            STRING 78..85 "'label'"
+          GT 85..86 ">"
+        JSX_TEXT 86..141 "\n  text with spaces, punctuation; and &amp; entities\n  "
+        JSX_EXPRESSION 141..148
+          L_BRACE 141..142 "{"
+          NAME_REF 142..147
+            IDENT 142..147 "value"
+          R_BRACE 147..148 "}"
+        JSX_EXPRESSION 151..166
+          L_BRACE 151..152 "{"
+          BLOCK_COMMENT 152..165 "/* comment */"
+          R_BRACE 165..166 "}"
+        JSX_EXPRESSION 169..182
+          L_BRACE 169..170 "{"
+          DOT3 170..173 "..."
+          NAME_REF 173..181
+            IDENT 173..181 "children"
+          R_BRACE 181..182 "}"
+        JSX_SELF_CLOSING_ELEMENT 185..206
+          LT 185..186 "<"
+          JSX_MEMBER_NAME 186..198
+            IDENT 186..190 "Self"
+            DOT 190..191 "."
+            IDENT 191..198 "Closing"
+          JSX_ATTRIBUTE 199..203
+            IDENT 199..203 "prop"
+          SLASH 204..205 "/"
+          GT 205..206 ">"
+        JSX_SELF_CLOSING_ELEMENT 209..229
+          LT 209..210 "<"
+          JSX_NAMESPACED_NAME 210..220
+            IDENT 210..213 "svg"
+            COLON 213..214 ":"
+            IDENT 214..220 "circle"
+          JSX_ATTRIBUTE 221..226
+            IDENT 221..222 "r"
+            EQ 222..223 "="
+            STRING 223..226 "\"1\""
+          SLASH 227..228 "/"
+          GT 228..229 ">"
+        JSX_FRAGMENT 232..289
+          JSX_OPENING_FRAGMENT 232..234
+            LT 232..233 "<"
+            GT 233..234 ">"
+          JSX_ELEMENT 239..283
+            JSX_OPENING_ELEMENT 239..245
+              LT 239..240 "<"
+              IDENT 240..244 "span"
+              GT 244..245 ">"
+            JSX_EXPRESSION 245..276
+              L_BRACE 245..246 "{"
+              CONDITIONAL_EXPR 246..275
+                NAME_REF 246..250
+                  IDENT 246..250 "cond"
+                QUESTION 251..252 "?"
+                JSX_ELEMENT 253..263
+                  JSX_OPENING_ELEMENT 253..256
+                    LT 253..254 "<"
+                    IDENT 254..255 "b"
+                    GT 255..256 ">"
+                  JSX_TEXT 256..259 "yes"
+                  JSX_CLOSING_ELEMENT 259..263
+                    LT 259..260 "<"
+                    SLASH 260..261 "/"
+                    IDENT 261..262 "b"
+                    GT 262..263 ">"
+                COLON 264..265 ":"
+                JSX_ELEMENT 266..275
+                  JSX_OPENING_ELEMENT 266..269
+                    LT 266..267 "<"
+                    IDENT 267..268 "i"
+                    GT 268..269 ">"
+                  JSX_TEXT 269..271 "no"
+                  JSX_CLOSING_ELEMENT 271..275
+                    LT 271..272 "<"
+                    SLASH 272..273 "/"
+                    IDENT 273..274 "i"
+                    GT 274..275 ">"
+              R_BRACE 275..276 "}"
+            JSX_CLOSING_ELEMENT 276..283
+              LT 276..277 "<"
+              SLASH 277..278 "/"
+              IDENT 278..282 "span"
+              GT 282..283 ">"
+          JSX_CLOSING_FRAGMENT 286..289
+            LT 286..287 "<"
+            SLASH 287..288 "/"
+            GT 288..289 ">"
+        JSX_CLOSING_ELEMENT 290..296
+          LT 290..291 "<"
+          SLASH 291..292 "/"
+          IDENT 292..295 "div"
+          GT 295..296 ">"
+    SEMICOLON 296..297 ";"
+  VAR_DECL 298..341
+    CONST_KW 298..303 "const"
+    DECLARATOR 304..340
+      NAME 304..309
+        IDENT 304..309 "typed"
+      EQ 310..311 "="
+      JSX_SELF_CLOSING_ELEMENT 312..340
+        LT 312..313 "<"
+        IDENT 313..319 "Select"
+        TYPE_ARGS 319..327
+          LT 319..320 "<"
+          TYPE_REF 320..326
+            IDENT 320..326 "Option"
+          GT 326..327 ">"
+        JSX_ATTRIBUTE 328..337
+          IDENT 328..333 "value"
+          EQ 333..334 "="
+          JSX_EXPRESSION 334..337
+            L_BRACE 334..335 "{"
+            NAME_REF 335..336
+              IDENT 335..336 "x"
+            R_BRACE 336..337 "}"
+        SLASH 338..339 "/"
+        GT 339..340 ">"
+    SEMICOLON 340..341 ";"
+  VAR_DECL 342..382
+    CONST_KW 342..347 "const"
+    DECLARATOR 348..381
+      NAME 348..355
+        IDENT 348..355 "generic"
+      EQ 356..357 "="
+      ARROW_FUNCTION 358..381
+        TYPE_PARAMS 358..362
+          LT 358..359 "<"
+          TYPE_PARAM 359..360
+            NAME 359..360
+              IDENT 359..360 "T"
+          COMMA 360..361 ","
+          GT 361..362 ">"
+        PARAM_LIST 362..372
+          L_PAREN 362..363 "("
+          PARAM 363..371
+            NAME 363..368
+              IDENT 363..368 "value"
+            TYPE_ANNOTATION 368..371
+              COLON 368..369 ":"
+              TYPE_REF 370..371
+                IDENT 370..371 "T"
+          R_PAREN 371..372 ")"
+        ARROW 373..375 "=>"
+        NAME_REF 376..381
+          IDENT 376..381 "value"
+    SEMICOLON 381..382 ";"
+  VAR_DECL 383..458
+    CONST_KW 383..388 "const"
+    DECLARATOR 389..457
+      NAME 389..395
+        IDENT 389..395 "nested"
+      EQ 396..397 "="
+      JSX_ELEMENT 398..457
+        JSX_OPENING_ELEMENT 398..449
+          LT 398..399 "<"
+          IDENT 399..400 "a"
+          JSX_ATTRIBUTE 401..422
+            IDENT 401..405 "href"
+            EQ 405..406 "="
+            JSX_EXPRESSION 406..422
+              L_BRACE 406..407 "{"
+              TEMPLATE_EXPR 407..421
+                TEMPLATE_HEAD 407..410 "`${"
+                NAME_REF 410..414
+                  IDENT 410..414 "base"
+                TEMPLATE_TAIL 414..421 "}/path`"
+              R_BRACE 421..422 "}"
+          JSX_ATTRIBUTE 423..448
+            IDENT 423..430 "onClick"
+            EQ 430..431 "="
+            JSX_EXPRESSION 431..448
+              L_BRACE 431..432 "{"
+              ARROW_FUNCTION 432..447
+                PARAM_LIST 432..434
+                  L_PAREN 432..433 "("
+                  R_PAREN 433..434 ")"
+                ARROW 435..437 "=>"
+                CALL_EXPR 438..447
+                  NAME_REF 438..440
+                    IDENT 438..440 "go"
+                  ARG_LIST 440..447
+                    L_PAREN 440..441 "("
+                    JSX_SELF_CLOSING_ELEMENT 441..446
+                      LT 441..442 "<"
+                      IDENT 442..443 "b"
+                      SLASH 444..445 "/"
+                      GT 445..446 ">"
+                    R_PAREN 446..447 ")"
+              R_BRACE 447..448 "}"
+          GT 448..449 ">"
+        JSX_TEXT 449..453 "link"
+        JSX_CLOSING_ELEMENT 453..457
+          LT 453..454 "<"
+          SLASH 454..455 "/"
+          IDENT 455..456 "a"
+          GT 456..457 ">"
+    SEMICOLON 457..458 ";"
+  VAR_DECL 459..494
+    CONST_KW 459..464 "const"
+    DECLARATOR 465..493
+      NAME 465..469
+        IDENT 465..469 "attr"
+      EQ 470..471 "="
+      JSX_SELF_CLOSING_ELEMENT 472..493
+        LT 472..473 "<"
+        IDENT 473..478 "input"
+        JSX_ATTRIBUTE 479..490
+          IDENT 479..484 "value"
+          EQ 484..485 "="
+          JSX_SELF_CLOSING_ELEMENT 485..490
+            LT 485..486 "<"
+            IDENT 486..487 "b"
+            SLASH 488..489 "/"
+            GT 489..490 ">"
+        SLASH 491..492 "/"
+        GT 492..493 ">"
+    SEMICOLON 493..494 ";"
+  EOF 495..495 ""

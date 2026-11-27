@@ -1,0 +1,357 @@
+SOURCE_FILE 0..439
+  EXPR_STMT 0..15
+    ASSIGN_EXPR 0..14
+      NAME_REF 0..1
+        IDENT 0..1 "f"
+      EQ 2..3 "="
+      ARROW_FUNCTION 4..14
+        NAME 4..5
+          IDENT 4..5 "x"
+        ARROW 6..8 "=>"
+        BINARY_EXPR 9..14
+          NAME_REF 9..10
+            IDENT 9..10 "x"
+          STAR 11..12 "*"
+          LITERAL 13..14
+            NUMBER 13..14 "2"
+    SEMICOLON 14..15 ";"
+  EXPR_STMT 16..39
+    ASSIGN_EXPR 16..38
+      NAME_REF 16..17
+        IDENT 16..17 "f"
+      EQ 18..19 "="
+      ARROW_FUNCTION 20..38
+        ASYNC_KW 20..25 "async"
+        NAME 26..27
+          IDENT 26..27 "x"
+        ARROW 28..30 "=>"
+        AWAIT_EXPR 31..38
+          AWAIT_KW 31..36 "await"
+          NAME_REF 37..38
+            IDENT 37..38 "x"
+    SEMICOLON 38..39 ";"
+  EXPR_STMT 40..53
+    ASSIGN_EXPR 40..52
+      NAME_REF 40..41
+        IDENT 40..41 "f"
+      EQ 42..43 "="
+      ARROW_FUNCTION 44..52
+        PARAM_LIST 44..46
+          L_PAREN 44..45 "("
+          R_PAREN 45..46 ")"
+        ARROW 47..49 "=>"
+        BLOCK 50..52
+          L_BRACE 50..51 "{"
+          R_BRACE 51..52 "}"
+    SEMICOLON 52..53 ";"
+  EXPR_STMT 54..83
+    ASSIGN_EXPR 54..82
+      NAME_REF 54..55
+        IDENT 54..55 "f"
+      EQ 56..57 "="
+      ARROW_FUNCTION 58..82
+        PARAM_LIST 58..77
+          L_PAREN 58..59 "("
+          PARAM 59..60
+            NAME 59..60
+              IDENT 59..60 "a"
+          COMMA 60..61 ","
+          PARAM 62..67
+            NAME 62..63
+              IDENT 62..63 "b"
+            EQ 64..65 "="
+            LITERAL 66..67
+              NUMBER 66..67 "1"
+          COMMA 67..68 ","
+          PARAM 69..76
+            DOT3 69..72 "..."
+            NAME 72..76
+              IDENT 72..76 "rest"
+          R_PAREN 76..77 ")"
+        ARROW 78..80 "=>"
+        NAME_REF 81..82
+          IDENT 81..82 "a"
+    SEMICOLON 82..83 ";"
+  EXPR_STMT 84..118
+    ASSIGN_EXPR 84..117
+      NAME_REF 84..85
+        IDENT 84..85 "f"
+      EQ 86..87 "="
+      ARROW_FUNCTION 88..117
+        PARAM_LIST 88..103
+          L_PAREN 88..89 "("
+          PARAM 89..97
+            OBJECT_PATTERN 89..97
+              L_BRACE 89..90 "{"
+              BINDING_ELEMENT 91..92
+                NAME 91..92
+                  IDENT 91..92 "a"
+              COMMA 92..93 ","
+              BINDING_ELEMENT 94..95
+                NAME 94..95
+                  IDENT 94..95 "b"
+              R_BRACE 96..97 "}"
+          COMMA 97..98 ","
+          PARAM 99..102
+            ARRAY_PATTERN 99..102
+              L_BRACK 99..100 "["
+              BINDING_ELEMENT 100..101
+                NAME 100..101
+                  IDENT 100..101 "c"
+              R_BRACK 101..102 "]"
+          R_PAREN 102..103 ")"
+        ARROW 104..106 "=>"
+        PAREN_EXPR 107..117
+          L_PAREN 107..108 "("
+          OBJECT_EXPR 108..116
+            L_BRACE 108..109 "{"
+            SHORTHAND_PROPERTY 110..111
+              IDENT 110..111 "a"
+            COMMA 111..112 ","
+            SHORTHAND_PROPERTY 113..114
+              IDENT 113..114 "c"
+            R_BRACE 115..116 "}"
+          R_PAREN 116..117 ")"
+    SEMICOLON 117..118 ";"
+  EXPR_STMT 119..168
+    ASSIGN_EXPR 119..167
+      NAME_REF 119..120
+        IDENT 119..120 "f"
+      EQ 121..122 "="
+      ARROW_FUNCTION 123..167
+        ASYNC_KW 123..128 "async"
+        PARAM_LIST 129..140
+          L_PAREN 129..130 "("
+          PARAM 130..139
+            NAME 130..131
+              IDENT 130..131 "a"
+            TYPE_ANNOTATION 131..139
+              COLON 131..132 ":"
+              TYPE_REF 133..139
+                IDENT 133..139 "number"
+          R_PAREN 139..140 ")"
+        TYPE_ANNOTATION 140..157
+          COLON 140..141 ":"
+          TYPE_REF 142..157
+            IDENT 142..149 "Promise"
+            TYPE_ARGS 149..157
+              LT 149..150 "<"
+              TYPE_REF 150..156
+                IDENT 150..156 "string"
+              GT 156..157 ">"
+        ARROW 158..160 "=>"
+        TEMPLATE_EXPR 161..167
+          TEMPLATE_HEAD 161..164 "`${"
+          NAME_REF 164..165
+            IDENT 164..165 "a"
+          TEMPLATE_TAIL 165..167 "}`"
+    SEMICOLON 167..168 ";"
+  EXPR_STMT 169..200
+    ASSIGN_EXPR 169..199
+      NAME_REF 169..170
+        IDENT 169..170 "f"
+      EQ 171..172 "="
+      ARROW_FUNCTION 173..199
+        TYPE_PARAMS 173..177
+          LT 173..174 "<"
+          TYPE_PARAM 174..175
+            NAME 174..175
+              IDENT 174..175 "T"
+          COMMA 175..176 ","
+          GT 176..177 ">"
+        PARAM_LIST 177..187
+          L_PAREN 177..178 "("
+          PARAM 178..186
+            NAME 178..183
+              IDENT 178..183 "value"
+            TYPE_ANNOTATION 183..186
+              COLON 183..184 ":"
+              TYPE_REF 185..186
+                IDENT 185..186 "T"
+          R_PAREN 186..187 ")"
+        TYPE_ANNOTATION 187..190
+          COLON 187..188 ":"
+          TYPE_REF 189..190
+            IDENT 189..190 "T"
+        ARROW 191..193 "=>"
+        NAME_REF 194..199
+          IDENT 194..199 "value"
+    SEMICOLON 199..200 ";"
+  EXPR_STMT 201..243
+    ASSIGN_EXPR 201..242
+      NAME_REF 201..202
+        IDENT 201..202 "f"
+      EQ 203..204 "="
+      ARROW_FUNCTION 205..242
+        TYPE_PARAMS 205..223
+          LT 205..206 "<"
+          TYPE_PARAM 206..222
+            NAME 206..207
+              IDENT 206..207 "T"
+            EXTENDS_KW 208..215 "extends"
+            TYPE_REF 216..222
+              IDENT 216..222 "object"
+          GT 222..223 ">"
+        PARAM_LIST 223..233
+          L_PAREN 223..224 "("
+          PARAM 224..232
+            NAME 224..229
+              IDENT 224..229 "value"
+            TYPE_ANNOTATION 229..232
+              COLON 229..230 ":"
+              TYPE_REF 231..232
+                IDENT 231..232 "T"
+          R_PAREN 232..233 ")"
+        ARROW 234..236 "=>"
+        NAME_REF 237..242
+          IDENT 237..242 "value"
+    SEMICOLON 242..243 ";"
+  EXPR_STMT 244..263
+    ASSIGN_EXPR 244..262
+      NAME_REF 244..245
+        IDENT 244..245 "g"
+      EQ 246..247 "="
+      CONDITIONAL_EXPR 248..262
+        NAME_REF 248..252
+          IDENT 248..252 "cond"
+        QUESTION 253..254 "?"
+        PAREN_EXPR 255..258
+          L_PAREN 255..256 "("
+          NAME_REF 256..257
+            IDENT 256..257 "a"
+          R_PAREN 257..258 ")"
+        COLON 259..260 ":"
+        NAME_REF 261..262
+          IDENT 261..262 "b"
+    SEMICOLON 262..263 ";"
+  EXPR_STMT 264..300
+    ASSIGN_EXPR 264..299
+      NAME_REF 264..265
+        IDENT 264..265 "g"
+      EQ 266..267 "="
+      CONDITIONAL_EXPR 268..299
+        NAME_REF 268..272
+          IDENT 268..272 "cond"
+        QUESTION 273..274 "?"
+        ARROW_FUNCTION 275..291
+          PARAM_LIST 275..278
+            L_PAREN 275..276 "("
+            PARAM 276..277
+              NAME 276..277
+                IDENT 276..277 "a"
+            R_PAREN 277..278 ")"
+          TYPE_ANNOTATION 278..286
+            COLON 278..279 ":"
+            TYPE_REF 280..286
+              IDENT 280..286 "string"
+          ARROW 287..289 "=>"
+          NAME_REF 290..291
+            IDENT 290..291 "a"
+        COLON 292..293 ":"
+        NAME_REF 294..299
+          IDENT 294..299 "other"
+    SEMICOLON 299..300 ";"
+  EXPR_STMT 301..325
+    ASSIGN_EXPR 301..324
+      NAME_REF 301..302
+        IDENT 301..302 "g"
+      EQ 303..304 "="
+      CONDITIONAL_EXPR 305..324
+        NAME_REF 305..309
+          IDENT 305..309 "cond"
+        QUESTION 310..311 "?"
+        PAREN_EXPR 312..315
+          L_PAREN 312..313 "("
+          NAME_REF 313..314
+            IDENT 313..314 "a"
+          R_PAREN 314..315 ")"
+        COLON 316..317 ":"
+        ARROW_FUNCTION 318..324
+          NAME 318..319
+            IDENT 318..319 "b"
+          ARROW 320..322 "=>"
+          NAME_REF 323..324
+            IDENT 323..324 "c"
+    SEMICOLON 324..325 ";"
+  EXPR_STMT 326..372
+    ASSIGN_EXPR 326..371
+      NAME_REF 326..327
+        IDENT 326..327 "f"
+      EQ 328..329 "="
+      ARROW_FUNCTION 330..371
+        PARAM_LIST 330..333
+          L_PAREN 330..331 "("
+          PARAM 331..332
+            NAME 331..332
+              IDENT 331..332 "x"
+          R_PAREN 332..333 ")"
+        TYPE_ANNOTATION 333..346
+          COLON 333..334 ":"
+          TYPE_PREDICATE 335..346
+            IDENT 335..336 "x"
+            IS_KW 337..339 "is"
+            TYPE_REF 340..346
+              IDENT 340..346 "string"
+        ARROW 347..349 "=>"
+        BINARY_EXPR 350..371
+          PREFIX_EXPR 350..358
+            TYPEOF_KW 350..356 "typeof"
+            NAME_REF 357..358
+              IDENT 357..358 "x"
+          EQ3 359..362 "==="
+          LITERAL 363..371
+            STRING 363..371 "\"string\""
+    SEMICOLON 371..372 ";"
+  EXPR_STMT 373..438
+    ASSIGN_EXPR 373..437
+      NAME_REF 373..374
+        IDENT 373..374 "g"
+      EQ 375..376 "="
+      CONDITIONAL_EXPR 377..437
+        NAME_REF 377..381
+          IDENT 377..381 "cond"
+        QUESTION 382..383 "?"
+        PAREN_EXPR 384..405
+          L_PAREN 384..385 "("
+          OBJECT_EXPR 385..404
+            L_BRACE 385..386 "{"
+            PROPERTY 387..402
+              STRING 387..390 "'a'"
+              COLON 390..391 ":"
+              OBJECT_EXPR 392..402
+                L_BRACE 392..393 "{"
+                PROPERTY 394..400
+                  STRING 394..397 "'b'"
+                  COLON 397..398 ":"
+                  LITERAL 399..400
+                    NUMBER 399..400 "1"
+                R_BRACE 401..402 "}"
+            R_BRACE 403..404 "}"
+          R_PAREN 404..405 ")"
+        COLON 406..407 ":"
+        PAREN_EXPR 408..437
+          L_PAREN 408..409 "("
+          CONDITIONAL_EXPR 409..436
+            NAME_REF 409..410
+              IDENT 409..410 "c"
+            QUESTION 411..412 "?"
+            OBJECT_EXPR 413..423
+              L_BRACE 413..414 "{"
+              PROPERTY 415..421
+                STRING 415..418 "'d'"
+                COLON 418..419 ":"
+                LITERAL 420..421
+                  NUMBER 420..421 "1"
+              R_BRACE 422..423 "}"
+            COLON 424..425 ":"
+            OBJECT_EXPR 426..436
+              L_BRACE 426..427 "{"
+              PROPERTY 428..434
+                STRING 428..431 "'e'"
+                COLON 431..432 ":"
+                LITERAL 433..434
+                  NUMBER 433..434 "1"
+              R_BRACE 435..436 "}"
+          R_PAREN 436..437 ")"
+    SEMICOLON 437..438 ";"
+  EOF 439..439 ""

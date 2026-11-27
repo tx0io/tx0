@@ -1,0 +1,126 @@
+SOURCE_FILE 0..184
+  FUNCTION_DECL 0..34
+    FUNCTION_KW 0..8 "function"
+    NAME 9..10
+      IDENT 9..10 "f"
+    PARAM_LIST 10..12
+      L_PAREN 10..11 "("
+      R_PAREN 11..12 ")"
+    BLOCK 13..34
+      L_BRACE 13..14 "{"
+      RETURN_STMT 17..23
+        RETURN_KW 17..23 "return"
+      EXPR_STMT 26..32
+        NAME_REF 26..31
+          IDENT 26..31 "value"
+        SEMICOLON 31..32 ";"
+      R_BRACE 33..34 "}"
+  EXPR_STMT 35..36
+    NAME_REF 35..36
+      IDENT 35..36 "a"
+  EXPR_STMT 37..40
+    PREFIX_EXPR 37..40
+      PLUS2 37..39 "++"
+      NAME_REF 39..40
+        IDENT 39..40 "b"
+  VAR_DECL 41..50
+    LET_KW 41..44 "let"
+    DECLARATOR 45..50
+      NAME 45..46
+        IDENT 45..46 "x"
+      EQ 47..48 "="
+      LITERAL 49..50
+        NUMBER 49..50 "1"
+  VAR_DECL 51..80
+    LET_KW 51..54 "let"
+    DECLARATOR 55..79
+      NAME 55..56
+        IDENT 55..56 "y"
+      EQ 57..58 "="
+      CALL_EXPR 59..79
+        CALL_EXPR 59..77
+          NAME_REF 59..60
+            IDENT 59..60 "x"
+          ARG_LIST 61..77
+            L_PAREN 61..62 "("
+            FUNCTION_EXPR 62..76
+              FUNCTION_KW 62..70 "function"
+              PARAM_LIST 71..73
+                L_PAREN 71..72 "("
+                R_PAREN 72..73 ")"
+              BLOCK 74..76
+                L_BRACE 74..75 "{"
+                R_BRACE 75..76 "}"
+            R_PAREN 76..77 ")"
+        ARG_LIST 77..79
+          L_PAREN 77..78 "("
+          R_PAREN 78..79 ")"
+    SEMICOLON 79..80 ";"
+  VAR_DECL 81..97
+    CONST_KW 81..86 "const"
+    DECLARATOR 87..96
+      NAME 87..88
+        IDENT 87..88 "z"
+      EQ 89..90 "="
+      INDEX_EXPR 91..96
+        NAME_REF 91..92
+          IDENT 91..92 "w"
+        L_BRACK 93..94 "["
+        LITERAL 94..95
+          NUMBER 94..95 "0"
+        R_BRACK 95..96 "]"
+    SEMICOLON 96..97 ";"
+  EXPR_STMT 98..106
+    CALL_EXPR 98..106
+      NAME_REF 98..104
+        IDENT 98..104 "throw_"
+      ARG_LIST 104..106
+        L_PAREN 104..105 "("
+        R_PAREN 105..106 ")"
+  CLASS_DECL 107..163
+    CLASS_KW 107..112 "class"
+    NAME 113..114
+      IDENT 113..114 "C"
+    CLASS_BODY 115..163
+      L_BRACE 115..116 "{"
+      PROPERTY_DECL 119..124
+        IDENT 119..120 "a"
+        EQ 121..122 "="
+        LITERAL 123..124
+          NUMBER 123..124 "1"
+      PROPERTY_DECL 127..128
+        IDENT 127..128 "b"
+      METHOD 131..146
+        STATIC_KW 131..137 "static"
+        IDENT 140..141 "c"
+        PARAM_LIST 141..143
+          L_PAREN 141..142 "("
+          R_PAREN 142..143 ")"
+        BLOCK 144..146
+          L_BRACE 144..145 "{"
+          R_BRACE 145..146 "}"
+      GET_ACCESSOR 149..161
+        GET_KW 149..152 "get"
+        IDENT 155..156 "d"
+        PARAM_LIST 156..158
+          L_PAREN 156..157 "("
+          R_PAREN 157..158 ")"
+        BLOCK 159..161
+          L_BRACE 159..160 "{"
+          R_BRACE 160..161 "}"
+      R_BRACE 162..163 "}"
+  VAR_DECL 164..173
+    LET_KW 164..167 "let"
+    DECLARATOR 168..173
+      NAME 168..169
+        IDENT 168..169 "n"
+      EQ 170..171 "="
+      NAME_REF 172..173
+        IDENT 172..173 "m"
+  EXPR_STMT 174..176
+    NAME_REF 174..176
+      AS_KW 174..176 "as"
+  EXPR_STMT 177..183
+    NAME_REF 177..183
+      IDENT 177..183 "number"
+  EOF 184..184 ""

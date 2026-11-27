@@ -1,0 +1,3 @@
+# Files on which tx0 and the TypeScript compiler's parser are known to disagree: the end
+# of the file's path, then `#` and the reason. Every entry needs a reason, and every
+# disagreement found should be fixed before it is listed here.

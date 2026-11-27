@@ -1,0 +1,215 @@
+SOURCE_FILE 0..302
+  VAR_DECL 0..18
+    LET_KW 0..3 "let"
+    DECLARATOR 4..17
+      NAME 4..5
+        IDENT 4..5 "a"
+      EQ 6..7 "="
+      BINARY_EXPR 8..17
+        BINARY_EXPR 8..13
+          NAME_REF 8..9
+            IDENT 8..9 "b"
+          SLASH 10..11 "/"
+          NAME_REF 12..13
+            IDENT 12..13 "c"
+        SLASH 14..15 "/"
+        NAME_REF 16..17
+          IDENT 16..17 "d"
+    SEMICOLON 17..18 ";"
+  EXPR_STMT 19..26
+    ASSIGN_EXPR 19..25
+      NAME_REF 19..20
+        IDENT 19..20 "a"
+      SLASH_EQ 21..23 "/="
+      LITERAL 24..25
+        NUMBER 24..25 "2"
+    SEMICOLON 25..26 ";"
+  IF_STMT 27..56
+    IF_KW 27..29 "if"
+    L_PAREN 30..31 "("
+    NAME_REF 31..33
+      IDENT 31..33 "ok"
+    R_PAREN 33..34 ")"
+    EXPR_STMT 35..56
+      CALL_EXPR 35..55
+        MEMBER_EXPR 35..49
+          LITERAL 35..44
+            REGEX 35..44 "/pattern/"
+          DOT 44..45 "."
+          IDENT 45..49 "test"
+        ARG_LIST 49..55
+          L_PAREN 49..50 "("
+          NAME_REF 50..54
+            IDENT 50..54 "text"
+          R_PAREN 54..55 ")"
+      SEMICOLON 55..56 ";"
+  WHILE_STMT 57..79
+    WHILE_KW 57..62 "while"
+    L_PAREN 63..64 "("
+    NAME_REF 64..65
+      IDENT 64..65 "x"
+    R_PAREN 65..66 ")"
+    EXPR_STMT 67..79
+      CALL_EXPR 67..78
+        MEMBER_EXPR 67..75
+          LITERAL 67..70
+            REGEX 67..70 "/=/"
+          DOT 70..71 "."
+          IDENT 71..75 "exec"
+        ARG_LIST 75..78
+          L_PAREN 75..76 "("
+          NAME_REF 76..77
+            IDENT 76..77 "y"
+          R_PAREN 77..78 ")"
+      SEMICOLON 78..79 ";"
+  VAR_DECL 80..96
+    LET_KW 80..83 "let"
+    DECLARATOR 84..95
+      NAME 84..85
+        IDENT 84..85 "r"
+      EQ 86..87 "="
+      BINARY_EXPR 88..95
+        PAREN_EXPR 88..91
+          L_PAREN 88..89 "("
+          LITERAL 89..90
+            NUMBER 89..90 "1"
+          R_PAREN 90..91 ")"
+        SLASH 92..93 "/"
+        LITERAL 94..95
+          NUMBER 94..95 "2"
+    SEMICOLON 95..96 ";"
+  VAR_DECL 97..113
+    LET_KW 97..100 "let"
+    DECLARATOR 101..112
+      NAME 101..102
+        IDENT 101..102 "s"
+      EQ 103..104 "="
+      BINARY_EXPR 105..112
+        ARRAY_EXPR 105..108
+          L_BRACK 105..106 "["
+          LITERAL 106..107
+            NUMBER 106..107 "1"
+          R_BRACK 107..108 "]"
+        SLASH 109..110 "/"
+        LITERAL 111..112
+          NUMBER 111..112 "2"
+    SEMICOLON 112..113 ";"
+  FUNCTION_DECL 114..129
+    FUNCTION_KW 114..122 "function"
+    NAME 123..124
+      IDENT 123..124 "f"
+    PARAM_LIST 124..126
+      L_PAREN 124..125 "("
+      R_PAREN 125..126 ")"
+    BLOCK 127..129
+      L_BRACE 127..128 "{"
+      R_BRACE 128..129 "}"
+  EXPR_STMT 130..176
+    MEMBER_EXPR 130..175
+      LITERAL 130..165
+        REGEX 130..165 "/regex after function declaration/g"
+      DOT 165..166 "."
+      IDENT 166..175 "lastIndex"
+    SEMICOLON 175..176 ";"
+  VAR_DECL 177..193
+    LET_KW 177..180 "let"
+    DECLARATOR 181..192
+      NAME 181..182
+        IDENT 181..182 "t"
+      EQ 183..184 "="
+      BINARY_EXPR 185..192
+        OBJECT_EXPR 185..188
+          L_BRACE 185..186 "{"
+          R_BRACE 187..188 "}"
+        SLASH 189..190 "/"
+        LITERAL 191..192
+          NUMBER 191..192 "2"
+    SEMICOLON 192..193 ";"
+  EXPR_STMT 194..205
+    ASSIGN_EXPR 194..204
+      NAME_REF 194..195
+        IDENT 194..195 "x"
+      EQ 196..197 "="
+      BINARY_EXPR 198..204
+        BINARY_EXPR 198..202
+          NAME_REF 198..199
+            IDENT 198..199 "y"
+          SLASH 200..201 "/"
+          NAME_REF 201..202
+            IDENT 201..202 "z"
+        SLASH 202..203 "/"
+        NAME_REF 203..204
+          IDENT 203..204 "g"
+    SEMICOLON 204..205 ";"
+  VAR_DECL 206..222
+    LET_KW 206..209 "let"
+    DECLARATOR 210..221
+      NAME 210..211
+        IDENT 210..211 "u"
+      EQ 212..213 "="
+      BINARY_EXPR 214..221
+        POSTFIX_EXPR 214..217
+          NAME_REF 214..215
+            IDENT 214..215 "a"
+          PLUS2 215..217 "++"
+        SLASH 218..219 "/"
+        LITERAL 220..221
+          NUMBER 220..221 "2"
+    SEMICOLON 221..222 ";"
+  VAR_DECL 223..243
+    LET_KW 223..226 "let"
+    DECLARATOR 227..242
+      NAME 227..228
+        IDENT 227..228 "v"
+      EQ 229..230 "="
+      PREFIX_EXPR 231..242
+        TYPEOF_KW 231..237 "typeof"
+        LITERAL 238..242
+          REGEX 238..242 "/re/"
+    SEMICOLON 242..243 ";"
+  VAR_DECL 244..263
+    LET_KW 244..247 "let"
+    DECLARATOR 248..262
+      NAME 248..249
+        IDENT 248..249 "w"
+      EQ 250..251 "="
+      BINARY_EXPR 252..262
+        TEMPLATE_EXPR 252..258
+          TEMPLATE_HEAD 252..255 "`${"
+          NAME_REF 255..256
+            IDENT 255..256 "a"
+          TEMPLATE_TAIL 256..258 "}`"
+        SLASH 259..260 "/"
+        LITERAL 261..262
+          NUMBER 261..262 "2"
+    SEMICOLON 262..263 ";"
+  EXPR_STMT 264..284
+    ASSIGN_EXPR 264..283
+      NAME_REF 264..271
+        IDENT 264..271 "return_"
+      EQ 272..273 "="
+      ARROW_FUNCTION 274..283
+        NAME 274..275
+          IDENT 274..275 "x"
+        ARROW 276..278 "=>"
+        LITERAL 279..283
+          REGEX 279..283 "/re/"
+    SEMICOLON 283..284 ";"
+  VAR_DECL 285..301
+    LET_KW 285..288 "let"
+    DECLARATOR 289..300
+      NAME 289..290
+        IDENT 289..290 "q"
+      EQ 291..292 "="
+      BINARY_EXPR 293..300
+        BINARY_EXPR 293..297
+          NAME_REF 293..294
+            IDENT 293..294 "n"
+          SLASH 295..296 "/"
+          LITERAL 296..297
+            NUMBER 296..297 "2"
+        SLASH 297..298 "/"
+        LITERAL 299..300
+          NUMBER 299..300 "1"
+    SEMICOLON 300..301 ";"
+  EOF 302..302 ""

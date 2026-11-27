@@ -1,0 +1,122 @@
+SOURCE_FILE 0..198
+  EXPR_STMT 0..17
+    ASSIGN_EXPR 0..17
+      NAME_REF 0..1
+        IDENT 0..1 "a"
+      EQ 2..3 "="
+      LITERAL 4..17
+        STRING 4..17 "\"unterminated"
+  EXPR_STMT 18..63
+    ASSIGN_EXPR 18..62
+      NAME_REF 18..19
+        IDENT 18..19 "b"
+      EQ 20..21 "="
+      BINARY_EXPR 22..62
+        BINARY_EXPR 22..50
+          BINARY_EXPR 22..46
+            BINARY_EXPR 22..41
+              BINARY_EXPR 22..36
+                BINARY_EXPR 22..29
+                  LITERAL 22..24
+                    NUMBER 22..24 "08"
+                  PLUS 25..26 "+"
+                  LITERAL 27..29
+                    NUMBER 27..29 "07"
+                PLUS 30..31 "+"
+                LITERAL 32..36
+                  NUMBER 32..36 "1__0"
+              PLUS 37..38 "+"
+              LITERAL 39..41
+                NUMBER 39..41 "2_"
+            PLUS 42..43 "+"
+            LITERAL 44..46
+              NUMBER 44..46 "0x"
+          PLUS 47..48 "+"
+          LITERAL 49..50
+            NUMBER 49..50 "3"
+        IN_KW 50..52 "in"
+        BINARY_EXPR 53..62
+          ARRAY_EXPR 53..55
+            L_BRACK 53..54 "["
+            R_BRACK 54..55 "]"
+          PLUS 56..57 "+"
+          LITERAL 58..62
+            BIGINT 58..62 "1.5n"
+    SEMICOLON 62..63 ";"
+  EXPR_STMT 64..97
+    ASSIGN_EXPR 64..96
+      NAME_REF 64..65
+        IDENT 64..65 "c"
+      EQ 66..67 "="
+      LITERAL 68..96
+        STRING 68..96 "'\\01 \\8 \\x4 \\u{110000} \\u12'"
+    SEMICOLON 96..97 ";"
+  EXPR_STMT 98..103
+    ASSIGN_EXPR 98..103
+      NAME_REF 98..99
+        IDENT 98..99 "d"
+      EQ 100..101 "="
+      LITERAL 102..103
+        NUMBER 102..103 "1"
+  ERROR 104..106
+    UNKNOWN 104..106 "§"
+  EXPR_STMT 107..109
+    LITERAL 107..108
+      NUMBER 107..108 "2"
+    SEMICOLON 108..109 ";"
+  EXPR_STMT 110..115
+    ASSIGN_EXPR 110..115
+      NAME_REF 110..111
+        IDENT 110..111 "e"
+      EQ 112..113 "="
+      LITERAL 114..115
+        NUMBER 114..115 "1"
+  ERROR 116..117
+    UNKNOWN 116..117 "#"
+  EXPR_STMT 117..121
+    PREFIX_EXPR 117..120
+      BANG 117..118 "!"
+      LITERAL 119..120
+        NUMBER 119..120 "2"
+    SEMICOLON 120..121 ";"
+  EXPR_STMT 122..139
+    ASSIGN_EXPR 122..139
+      NAME_REF 122..123
+        IDENT 122..123 "f"
+      EQ 124..125 "="
+      LITERAL 126..139
+        REGEX 126..139 "/unterminated"
+  EXPR_STMT 140..169
+    ASSIGN_EXPR 140..168
+      NAME_REF 140..141
+        IDENT 140..141 "g"
+      EQ 142..143 "="
+      TEMPLATE_EXPR 144..168
+        NO_SUBST_TEMPLATE 144..168 "`template with \\unicode`"
+    SEMICOLON 168..169 ";"
+  EXPR_STMT 170..173
+    ASSIGN_EXPR 170..173
+      NAME_REF 170..171
+        IDENT 170..171 "h"
+      EQ 172..173 "="
+  BLOCK_COMMENT 174..198 "/* unterminated comment\n"
+  EOF 198..198 ""
+error 4..17: unterminated string literal
+error 22..24: decimals with leading zeros are not allowed
+error 27..29: octal literals are not allowed; use the syntax `0o`
+error 34..35: multiple consecutive numeric separators are not permitted
+error 40..41: numeric separators are not allowed here
+error 44..46: hexadecimal digit expected
+error 50..51: an identifier or keyword cannot immediately follow a numeric literal
+error 58..62: a bigint literal must be an integer
+error 69..72: octal escape sequences are not allowed; use the syntax `\x`
+error 73..75: escape sequences `\8` and `\9` are not allowed
+error 76..78: hexadecimal digit expected
+error 80..89: an extended Unicode escape value must be between 0x0 and 0x10FFFF inclusive
+error 91..93: hexadecimal digit expected
+error 104..106: invalid character
+error 116..118: `#!` can only be used at the start of a file
+error 126..139: unterminated regular expression literal
+error 144..168: invalid escape sequence in template literal
+error 174..198: `*/` expected
+error 198..198: expression expected

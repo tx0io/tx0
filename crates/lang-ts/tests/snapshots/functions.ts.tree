@@ -1,0 +1,296 @@
+SOURCE_FILE 0..522
+  FUNCTION_DECL 0..38
+    FUNCTION_KW 0..8 "function"
+    NAME 9..14
+      IDENT 9..14 "plain"
+    PARAM_LIST 14..20
+      L_PAREN 14..15 "("
+      PARAM 15..16
+        NAME 15..16
+          IDENT 15..16 "a"
+      COMMA 16..17 ","
+      PARAM 18..19
+        NAME 18..19
+          IDENT 18..19 "b"
+      R_PAREN 19..20 ")"
+    BLOCK 21..38
+      L_BRACE 21..22 "{"
+      RETURN_STMT 23..36
+        RETURN_KW 23..29 "return"
+        BINARY_EXPR 30..35
+          NAME_REF 30..31
+            IDENT 30..31 "a"
+          PLUS 32..33 "+"
+          NAME_REF 34..35
+            IDENT 34..35 "b"
+        SEMICOLON 35..36 ";"
+      R_BRACE 37..38 "}"
+  FUNCTION_DECL 39..89
+    FUNCTION_KW 39..47 "function"
+    STAR 47..48 "*"
+    NAME 49..58
+      IDENT 49..58 "generator"
+    PARAM_LIST 58..60
+      L_PAREN 58..59 "("
+      R_PAREN 59..60 ")"
+    BLOCK 61..89
+      L_BRACE 61..62 "{"
+      EXPR_STMT 63..71
+        YIELD_EXPR 63..70
+          YIELD_KW 63..68 "yield"
+          LITERAL 69..70
+            NUMBER 69..70 "1"
+        SEMICOLON 70..71 ";"
+      EXPR_STMT 72..87
+        YIELD_EXPR 72..86
+          YIELD_KW 72..77 "yield"
+          STAR 77..78 "*"
+          CALL_EXPR 79..86
+            NAME_REF 79..84
+              IDENT 79..84 "other"
+            ARG_LIST 84..86
+              L_PAREN 84..85 "("
+              R_PAREN 85..86 ")"
+        SEMICOLON 86..87 ";"
+      R_BRACE 88..89 "}"
+  FUNCTION_DECL 90..137
+    ASYNC_KW 90..95 "async"
+    FUNCTION_KW 96..104 "function"
+    NAME 105..117
+      IDENT 105..117 "asynchronous"
+    PARAM_LIST 117..119
+      L_PAREN 117..118 "("
+      R_PAREN 118..119 ")"
+    BLOCK 120..137
+      L_BRACE 120..121 "{"
+      EXPR_STMT 122..135
+        AWAIT_EXPR 122..134
+          AWAIT_KW 122..127 "await"
+          CALL_EXPR 128..134
+            NAME_REF 128..132
+              IDENT 128..132 "work"
+            ARG_LIST 132..134
+              L_PAREN 132..133 "("
+              R_PAREN 133..134 ")"
+        SEMICOLON 134..135 ";"
+      R_BRACE 136..137 "}"
+  FUNCTION_DECL 138..199
+    ASYNC_KW 138..143 "async"
+    FUNCTION_KW 144..152 "function"
+    STAR 152..153 "*"
+    NAME 154..158
+      IDENT 154..158 "both"
+    PARAM_LIST 158..160
+      L_PAREN 158..159 "("
+      R_PAREN 159..160 ")"
+    BLOCK 161..199
+      L_BRACE 161..162 "{"
+      FOR_OF_STMT 163..197
+        FOR_KW 163..166 "for"
+        AWAIT_KW 167..172 "await"
+        L_PAREN 173..174 "("
+        VAR_DECL 174..181
+          CONST_KW 174..179 "const"
+          DECLARATOR 180..181
+            NAME 180..181
+              IDENT 180..181 "x"
+        OF_KW 182..184 "of"
+        NAME_REF 185..187
+          IDENT 185..187 "xs"
+        R_PAREN 187..188 ")"
+        EXPR_STMT 189..197
+          YIELD_EXPR 189..196
+            YIELD_KW 189..194 "yield"
+            NAME_REF 195..196
+              IDENT 195..196 "x"
+          SEMICOLON 196..197 ";"
+      R_BRACE 198..199 "}"
+  FUNCTION_DECL 200..300
+    FUNCTION_KW 200..208 "function"
+    NAME 209..214
+      IDENT 209..214 "typed"
+    TYPE_PARAMS 214..217
+      LT 214..215 "<"
+      TYPE_PARAM 215..216
+        NAME 215..216
+          IDENT 215..216 "T"
+      GT 216..217 ">"
+    PARAM_LIST 217..279
+      L_PAREN 217..218 "("
+      PARAM 218..230
+        NAME 218..222
+          THIS_KW 218..222 "this"
+        TYPE_ANNOTATION 222..230
+          COLON 222..223 ":"
+          TYPE_REF 224..230
+            IDENT 224..230 "Window"
+      COMMA 230..231 ","
+      PARAM 232..240
+        NAME 232..237
+          IDENT 232..237 "value"
+        TYPE_ANNOTATION 237..240
+          COLON 237..238 ":"
+          TYPE_REF 239..240
+            IDENT 239..240 "T"
+      COMMA 240..241 ","
+      PARAM 242..259
+        NAME 242..250
+          IDENT 242..250 "optional"
+        QUESTION 250..251 "?"
+        TYPE_ANNOTATION 251..259
+          COLON 251..252 ":"
+          TYPE_REF 253..259
+            IDENT 253..259 "string"
+      COMMA 259..260 ","
+      PARAM 261..278
+        DOT3 261..264 "..."
+        NAME 264..268
+          IDENT 264..268 "rest"
+        TYPE_ANNOTATION 268..278
+          COLON 268..269 ":"
+          ARRAY_TYPE 270..278
+            TYPE_REF 270..276
+              IDENT 270..276 "number"
+            L_BRACK 276..277 "["
+            R_BRACK 277..278 "]"
+      R_PAREN 278..279 ")"
+    TYPE_ANNOTATION 279..282
+      COLON 279..280 ":"
+      TYPE_REF 281..282
+        IDENT 281..282 "T"
+    BLOCK 283..300
+      L_BRACE 283..284 "{"
+      RETURN_STMT 285..298
+        RETURN_KW 285..291 "return"
+        NAME_REF 292..297
+          IDENT 292..297 "value"
+        SEMICOLON 297..298 ";"
+      R_BRACE 299..300 "}"
+  FUNCTION_DECL 301..340
+    FUNCTION_KW 301..309 "function"
+    NAME 310..320
+      IDENT 310..320 "overloaded"
+    PARAM_LIST 320..331
+      L_PAREN 320..321 "("
+      PARAM 321..330
+        NAME 321..322
+          IDENT 321..322 "x"
+        TYPE_ANNOTATION 322..330
+          COLON 322..323 ":"
+          TYPE_REF 324..330
+            IDENT 324..330 "string"
+      R_PAREN 330..331 ")"
+    TYPE_ANNOTATION 331..339
+      COLON 331..332 ":"
+      TYPE_REF 333..339
+        IDENT 333..339 "string"
+    SEMICOLON 339..340 ";"
+  FUNCTION_DECL 341..380
+    FUNCTION_KW 341..349 "function"
+    NAME 350..360
+      IDENT 350..360 "overloaded"
+    PARAM_LIST 360..371
+      L_PAREN 360..361 "("
+      PARAM 361..370
+        NAME 361..362
+          IDENT 361..362 "x"
+        TYPE_ANNOTATION 362..370
+          COLON 362..363 ":"
+          TYPE_REF 364..370
+            IDENT 364..370 "number"
+      R_PAREN 370..371 ")"
+    TYPE_ANNOTATION 371..379
+      COLON 371..372 ":"
+      TYPE_REF 373..379
+        IDENT 373..379 "number"
+    SEMICOLON 379..380 ";"
+  FUNCTION_DECL 381..422
+    FUNCTION_KW 381..389 "function"
+    NAME 390..400
+      IDENT 390..400 "overloaded"
+    PARAM_LIST 400..408
+      L_PAREN 400..401 "("
+      PARAM 401..407
+        NAME 401..402
+          IDENT 401..402 "x"
+        TYPE_ANNOTATION 402..407
+          COLON 402..403 ":"
+          TYPE_REF 404..407
+            IDENT 404..407 "any"
+      R_PAREN 407..408 ")"
+    BLOCK 409..422
+      L_BRACE 409..410 "{"
+      RETURN_STMT 411..420
+        RETURN_KW 411..417 "return"
+        NAME_REF 418..419
+          IDENT 418..419 "x"
+        SEMICOLON 419..420 ";"
+      R_BRACE 421..422 "}"
+  FUNCTION_DECL 423..452
+    EXPORT_KW 423..429 "export"
+    DEFAULT_KW 430..437 "default"
+    FUNCTION_KW 438..446 "function"
+    PARAM_LIST 447..449
+      L_PAREN 447..448 "("
+      R_PAREN 448..449 ")"
+    BLOCK 450..452
+      L_BRACE 450..451 "{"
+      R_BRACE 451..452 "}"
+  FUNCTION_DECL 453..521
+    FUNCTION_KW 453..461 "function"
+    NAME 462..470
+      IDENT 462..470 "defaults"
+    PARAM_LIST 470..518
+      L_PAREN 470..471 "("
+      PARAM 471..500
+        OBJECT_PATTERN 471..495
+          L_BRACE 471..472 "{"
+          BINDING_ELEMENT 473..478
+            NAME 473..474
+              IDENT 473..474 "a"
+            EQ 475..476 "="
+            LITERAL 477..478
+              NUMBER 477..478 "1"
+          COMMA 478..479 ","
+          BINDING_ELEMENT 480..493
+            IDENT 480..481 "b"
+            COLON 481..482 ":"
+            OBJECT_PATTERN 483..488
+              L_BRACE 483..484 "{"
+              BINDING_ELEMENT 485..486
+                NAME 485..486
+                  IDENT 485..486 "c"
+              R_BRACE 487..488 "}"
+            EQ 489..490 "="
+            OBJECT_EXPR 491..493
+              L_BRACE 491..492 "{"
+              R_BRACE 492..493 "}"
+          R_BRACE 494..495 "}"
+        EQ 496..497 "="
+        OBJECT_EXPR 498..500
+          L_BRACE 498..499 "{"
+          R_BRACE 499..500 "}"
+      COMMA 500..501 ","
+      PARAM 502..517
+        ARRAY_PATTERN 502..512
+          L_BRACK 502..503 "["
+          BINDING_ELEMENT 503..504
+            NAME 503..504
+              IDENT 503..504 "d"
+          COMMA 504..505 ","
+          BINDING_ELEMENT 506..511
+            NAME 506..507
+              IDENT 506..507 "e"
+            EQ 508..509 "="
+            LITERAL 510..511
+              NUMBER 510..511 "2"
+          R_BRACK 511..512 "]"
+        EQ 513..514 "="
+        ARRAY_EXPR 515..517
+          L_BRACK 515..516 "["
+          R_BRACK 516..517 "]"
+      R_PAREN 517..518 ")"
+    BLOCK 519..521
+      L_BRACE 519..520 "{"
+      R_BRACE 520..521 "}"
+  EOF 522..522 ""

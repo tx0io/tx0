@@ -1,0 +1,67 @@
+SOURCE_FILE 0..140
+  FUNCTION_DECL 0..62
+    FUNCTION_KW 0..8 "function"
+    NAME 9..14
+      IDENT 9..14 "first"
+    PARAM_LIST 14..25
+      L_PAREN 14..15 "("
+      PARAM 15..24
+        NAME 15..16
+          IDENT 15..16 "a"
+        TYPE_ANNOTATION 16..24
+          COLON 16..17 ":"
+          TYPE_REF 18..24
+            IDENT 18..24 "number"
+      R_PAREN 24..25 ")"
+    BLOCK 26..62
+      L_BRACE 26..27 "{"
+      IF_STMT 32..62
+        IF_KW 32..34 "if"
+        L_PAREN 35..36 "("
+        BINARY_EXPR 36..41
+          NAME_REF 36..37
+            IDENT 36..37 "a"
+          GT 38..39 ">"
+          LITERAL 40..41
+            NUMBER 40..41 "0"
+        R_PAREN 41..42 ")"
+        BLOCK 43..62
+          L_BRACE 43..44 "{"
+          RETURN_STMT 53..62
+            RETURN_KW 53..59 "return"
+            NAME_REF 60..61
+              IDENT 60..61 "a"
+            SEMICOLON 61..62 ";"
+  FUNCTION_DECL 64..99
+    FUNCTION_KW 64..72 "function"
+    NAME 73..79
+      IDENT 73..79 "second"
+    PARAM_LIST 79..81
+      L_PAREN 79..80 "("
+      R_PAREN 80..81 ")"
+    BLOCK 82..99
+      L_BRACE 82..83 "{"
+      RETURN_STMT 88..97
+        RETURN_KW 88..94 "return"
+        LITERAL 95..96
+          NUMBER 95..96 "2"
+        SEMICOLON 96..97 ";"
+      R_BRACE 98..99 "}"
+  CLASS_DECL 101..139
+    EXPORT_KW 101..107 "export"
+    CLASS_KW 108..113 "class"
+    NAME 114..119
+      IDENT 114..119 "Third"
+    CLASS_BODY 120..139
+      L_BRACE 120..121 "{"
+      METHOD 126..137
+        IDENT 126..132 "method"
+        PARAM_LIST 132..134
+          L_PAREN 132..133 "("
+          R_PAREN 133..134 ")"
+        BLOCK 135..137
+          L_BRACE 135..136 "{"
+          R_BRACE 136..137 "}"
+      R_BRACE 138..139 "}"
+  EOF 140..140 ""
+error 64..72: expected `}`

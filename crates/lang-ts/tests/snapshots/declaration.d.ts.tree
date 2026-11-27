@@ -1,0 +1,137 @@
+SOURCE_FILE 31..404
+  VAR_DECL 31..61
+    LINE_COMMENT 0..30 "/// <reference types=\"node\" />" directive
+    DECLARE_KW 31..38 "declare"
+    CONST_KW 39..44 "const"
+    DECLARATOR 45..60
+      NAME 45..52
+        IDENT 45..52 "VERSION"
+      TYPE_ANNOTATION 52..60
+        COLON 52..53 ":"
+        TYPE_REF 54..60
+          IDENT 54..60 "string"
+    SEMICOLON 60..61 ";"
+  FUNCTION_DECL 62..122
+    EXPORT_KW 62..68 "export"
+    DECLARE_KW 69..76 "declare"
+    FUNCTION_KW 77..85 "function"
+    NAME 86..92
+      IDENT 86..92 "create"
+    PARAM_LIST 92..111
+      L_PAREN 92..93 "("
+      PARAM 93..110
+        NAME 93..100
+          IDENT 93..100 "options"
+        QUESTION 100..101 "?"
+        TYPE_ANNOTATION 101..110
+          COLON 101..102 ":"
+          TYPE_REF 103..110
+            IDENT 103..110 "Options"
+      R_PAREN 110..111 ")"
+    TYPE_ANNOTATION 111..121
+      COLON 111..112 ":"
+      TYPE_REF 113..121
+        IDENT 113..121 "Instance"
+    SEMICOLON 121..122 ";"
+  INTERFACE_DECL 123..167
+    EXPORT_KW 123..129 "export"
+    INTERFACE_KW 130..139 "interface"
+    NAME 140..147
+      IDENT 140..147 "Options"
+    OBJECT_TYPE 148..167
+      L_BRACE 148..149 "{"
+      PROPERTY_SIGNATURE 150..165
+        IDENT 150..155 "debug"
+        QUESTION 155..156 "?"
+        TYPE_ANNOTATION 156..165
+          COLON 156..157 ":"
+          TYPE_REF 158..165
+            IDENT 158..165 "boolean"
+      R_BRACE 166..167 "}"
+  CLASS_DECL 168..287
+    EXPORT_KW 168..174 "export"
+    DECLARE_KW 175..182 "declare"
+    CLASS_KW 183..188 "class"
+    NAME 189..197
+      IDENT 189..197 "Instance"
+    CLASS_BODY 198..287
+      L_BRACE 198..199 "{"
+      CONSTRUCTOR 202..224
+        PRIVATE_KW 202..209 "private"
+        CONSTRUCTOR_KW 210..221 "constructor"
+        PARAM_LIST 221..223
+          L_PAREN 221..222 "("
+          R_PAREN 222..223 ")"
+        SEMICOLON 223..224 ";"
+      METHOD 227..248
+        IDENT 227..230 "run"
+        PARAM_LIST 230..232
+          L_PAREN 230..231 "("
+          R_PAREN 231..232 ")"
+        TYPE_ANNOTATION 232..247
+          COLON 232..233 ":"
+          TYPE_REF 234..247
+            IDENT 234..241 "Promise"
+            TYPE_ARGS 241..247
+              LT 241..242 "<"
+              KEYWORD_TYPE 242..246
+                VOID_KW 242..246 "void"
+              GT 246..247 ">"
+        SEMICOLON 247..248 ";"
+      PROPERTY_DECL 251..285
+        STATIC_KW 251..257 "static"
+        READONLY_KW 258..266 "readonly"
+        DEFAULT_KW 267..274 "default"
+        TYPE_ANNOTATION 274..284
+          COLON 274..275 ":"
+          TYPE_REF 276..284
+            IDENT 276..284 "Instance"
+        SEMICOLON 284..285 ";"
+      R_BRACE 286..287 "}"
+  MODULE_DECL 288..338
+    DECLARE_KW 288..295 "declare"
+    NAMESPACE_KW 296..305 "namespace"
+    NAME 306..312
+      IDENT 306..312 "NodeJS"
+    MODULE_BLOCK 313..338
+      L_BRACE 313..314 "{"
+      INTERFACE_DECL 317..336
+        INTERFACE_KW 317..326 "interface"
+        NAME 327..333
+          IDENT 327..333 "Global"
+        OBJECT_TYPE 334..336
+          L_BRACE 334..335 "{"
+          R_BRACE 335..336 "}"
+      R_BRACE 337..338 "}"
+  TYPE_ALIAS_DECL 339..392
+    EXPORT_KW 339..345 "export"
+    TYPE_KW 346..350 "type"
+    NAME 351..359
+      IDENT 351..359 "Callback"
+    EQ 360..361 "="
+    FUNCTION_TYPE 362..391
+      PARAM_LIST 362..383
+        L_PAREN 362..363 "("
+        PARAM 363..382
+          NAME 363..368
+            IDENT 363..368 "error"
+          TYPE_ANNOTATION 368..382
+            COLON 368..369 ":"
+            UNION_TYPE 370..382
+              TYPE_REF 370..375
+                IDENT 370..375 "Error"
+              PIPE 376..377 "|"
+              LITERAL_TYPE 378..382
+                NULL_KW 378..382 "null"
+        R_PAREN 382..383 ")"
+      ARROW 384..386 "=>"
+      KEYWORD_TYPE 387..391
+        VOID_KW 387..391 "void"
+    SEMICOLON 391..392 ";"
+  EXPORT_DECL 393..403
+    EXPORT_KW 393..399 "export"
+    NAMED_EXPORTS 400..402
+      L_BRACE 400..401 "{"
+      R_BRACE 401..402 "}"
+    SEMICOLON 402..403 ";"
+  EOF 404..404 ""

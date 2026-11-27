@@ -1,0 +1,188 @@
+SOURCE_FILE 0..241
+  EXPR_STMT 0..15
+    CALL_EXPR 0..14
+      INDEX_EXPR 0..9
+        MEMBER_EXPR 0..4
+          NAME_REF 0..1
+            IDENT 0..1 "a"
+          QUESTION_DOT 1..3 "?."
+          IDENT 3..4 "b"
+        QUESTION_DOT 4..6 "?."
+        L_BRACK 6..7 "["
+        NAME_REF 7..8
+          IDENT 7..8 "c"
+        R_BRACK 8..9 "]"
+      QUESTION_DOT 9..11 "?."
+      ARG_LIST 11..14
+        L_PAREN 11..12 "("
+        NAME_REF 12..13
+          IDENT 12..13 "d"
+        R_PAREN 13..14 ")"
+    SEMICOLON 14..15 ";"
+  EXPR_STMT 16..31
+    INDEX_EXPR 16..30
+      CALL_EXPR 16..27
+        CALL_EXPR 16..24
+          MEMBER_EXPR 16..21
+            MEMBER_EXPR 16..19
+              NAME_REF 16..17
+                IDENT 16..17 "a"
+              DOT 17..18 "."
+              IDENT 18..19 "b"
+            DOT 19..20 "."
+            IDENT 20..21 "c"
+          ARG_LIST 21..24
+            L_PAREN 21..22 "("
+            NAME_REF 22..23
+              IDENT 22..23 "d"
+            R_PAREN 23..24 ")"
+        ARG_LIST 24..27
+          L_PAREN 24..25 "("
+          NAME_REF 25..26
+            IDENT 25..26 "e"
+          R_PAREN 26..27 ")"
+      L_BRACK 27..28 "["
+      NAME_REF 28..29
+        IDENT 28..29 "f"
+      R_BRACK 29..30 "]"
+    SEMICOLON 30..31 ";"
+  EXPR_STMT 32..45
+    NON_NULL_EXPR 32..44
+      MEMBER_EXPR 32..43
+        NON_NULL_EXPR 32..38
+          NAME_REF 32..37
+            IDENT 32..37 "value"
+          BANG 37..38 "!"
+        DOT 38..39 "."
+        IDENT 39..43 "prop"
+      BANG 43..44 "!"
+    SEMICOLON 44..45 ";"
+  EXPR_STMT 46..65
+    TAGGED_TEMPLATE_EXPR 46..64
+      NAME_REF 46..49
+        IDENT 46..49 "tag"
+      TEMPLATE_EXPR 49..64
+        TEMPLATE_HEAD 49..61 "`template ${"
+        NAME_REF 61..62
+          IDENT 61..62 "x"
+        TEMPLATE_TAIL 62..64 "}`"
+    SEMICOLON 64..65 ";"
+  EXPR_STMT 66..87
+    CALL_EXPR 66..86
+      MEMBER_EXPR 66..76
+        NAME_REF 66..69
+          IDENT 66..69 "obj"
+        DOT 69..70 "."
+        IDENT 70..76 "method"
+      QUESTION_DOT 76..78 "?."
+      TYPE_ARGS 78..81
+        LT 78..79 "<"
+        TYPE_REF 79..80
+          IDENT 79..80 "T"
+        GT 80..81 ">"
+      ARG_LIST 81..86
+        L_PAREN 81..82 "("
+        NAME_REF 82..85
+          IDENT 82..85 "arg"
+        R_PAREN 85..86 ")"
+    SEMICOLON 86..87 ";"
+  EXPR_STMT 88..111
+    CALL_EXPR 88..110
+      NAME_REF 88..95
+        IDENT 88..95 "factory"
+      TYPE_ARGS 95..103
+        LT 95..96 "<"
+        TYPE_REF 96..102
+          IDENT 96..102 "string"
+        GT 102..103 ">"
+      ARG_LIST 103..110
+        L_PAREN 103..104 "("
+        NAME_REF 104..109
+          IDENT 104..109 "input"
+        R_PAREN 109..110 ")"
+    SEMICOLON 110..111 ";"
+  VAR_DECL 112..137
+    CONST_KW 112..117 "const"
+    DECLARATOR 118..136
+      NAME 118..122
+        IDENT 118..122 "make"
+      EQ 123..124 "="
+      INSTANTIATION_EXPR 125..136
+        NAME_REF 125..128
+          IDENT 125..128 "Box"
+        TYPE_ARGS 128..136
+          LT 128..129 "<"
+          TYPE_REF 129..135
+            IDENT 129..135 "number"
+          GT 135..136 ">"
+    SEMICOLON 136..137 ";"
+  EXPR_STMT 138..154
+    NEW_EXPR 138..153
+      NEW_KW 138..141 "new"
+      NAME_REF 142..147
+        IDENT 142..147 "Thing"
+      TYPE_ARGS 147..150
+        LT 147..148 "<"
+        TYPE_REF 148..149
+          IDENT 148..149 "T"
+        GT 149..150 ">"
+      ARG_LIST 150..153
+        L_PAREN 150..151 "("
+        LITERAL 151..152
+          NUMBER 151..152 "1"
+        R_PAREN 152..153 ")"
+    SEMICOLON 153..154 ";"
+  EXPR_STMT 155..173
+    NEW_EXPR 155..172
+      NEW_KW 155..158 "new"
+      MEMBER_EXPR 159..170
+        NAME_REF 159..164
+          IDENT 159..164 "outer"
+        DOT 164..165 "."
+        IDENT 165..170 "Inner"
+      ARG_LIST 170..172
+        L_PAREN 170..171 "("
+        R_PAREN 171..172 ")"
+    SEMICOLON 172..173 ";"
+  EXPR_STMT 174..194
+    NEW_EXPR 174..193
+      NEW_KW 174..177 "new"
+      NEW_EXPR 178..191
+        NEW_KW 178..181 "new"
+        NAME_REF 182..189
+          IDENT 182..189 "Factory"
+        ARG_LIST 189..191
+          L_PAREN 189..190 "("
+          R_PAREN 190..191 ")"
+      ARG_LIST 191..193
+        L_PAREN 191..192 "("
+        R_PAREN 192..193 ")"
+    SEMICOLON 193..194 ";"
+  EXPR_STMT 195..208
+    MEMBER_EXPR 195..207
+      SUPER_EXPR 195..200
+        SUPER_KW 195..200 "super"
+      DOT 200..201 "."
+      IDENT 201..207 "method"
+    SEMICOLON 207..208 ";"
+  EXPR_STMT 209..224
+    MEMBER_EXPR 209..223
+      MEMBER_EXPR 209..219
+        MEMBER_EXPR 209..213
+          NAME_REF 209..210
+            IDENT 209..210 "a"
+          DOT 210..211 "."
+          IF_KW 211..213 "if"
+        DOT 213..214 "."
+        CLASS_KW 214..219 "class"
+      DOT 219..220 "."
+      NEW_KW 220..223 "new"
+    SEMICOLON 223..224 ";"
+  EXPR_STMT 225..240
+    MEMBER_EXPR 225..239
+      NAME_REF 225..231
+        IDENT 225..231 "object"
+      DOT 231..232 "."
+      PRIVATE_NAME 232..239 "#secret"
+    SEMICOLON 239..240 ";"
+  EOF 241..241 ""

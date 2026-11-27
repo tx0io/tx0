@@ -1,0 +1,163 @@
+SOURCE_FILE 0..268
+  VAR_DECL 0..13
+    VAR_KW 0..3 "var"
+    DECLARATOR 4..9
+      NAME 4..5
+        IDENT 4..5 "a"
+      EQ 6..7 "="
+      LITERAL 8..9
+        NUMBER 8..9 "1"
+    COMMA 9..10 ","
+    DECLARATOR 11..12
+      NAME 11..12
+        IDENT 11..12 "b"
+    SEMICOLON 12..13 ";"
+  VAR_DECL 14..66
+    LET_KW 14..17 "let"
+    DECLARATOR 18..65
+      OBJECT_PATTERN 18..57
+        L_BRACE 18..19 "{"
+        BINDING_ELEMENT 20..21
+          NAME 20..21
+            IDENT 20..21 "x"
+        COMMA 21..22 ","
+        BINDING_ELEMENT 23..46
+          IDENT 23..24 "y"
+          COLON 24..25 ":"
+          ARRAY_PATTERN 26..46
+            L_BRACK 26..27 "["
+            BINDING_ELEMENT 27..32
+              NAME 27..32
+                IDENT 27..32 "first"
+            COMMA 32..33 ","
+            COMMA 34..35 ","
+            BINDING_ELEMENT 36..45
+              NAME 36..41
+                IDENT 36..41 "third"
+              EQ 42..43 "="
+              LITERAL 44..45
+                NUMBER 44..45 "3"
+            R_BRACK 45..46 "]"
+        COMMA 46..47 ","
+        BINDING_ELEMENT 48..55
+          DOT3 48..51 "..."
+          NAME 51..55
+            IDENT 51..55 "rest"
+        R_BRACE 56..57 "}"
+      EQ 58..59 "="
+      NAME_REF 60..65
+        IDENT 60..65 "point"
+    SEMICOLON 65..66 ";"
+  VAR_DECL 67..96
+    CONST_KW 67..72 "const"
+    DECLARATOR 73..95
+      ARRAY_PATTERN 73..88
+        L_BRACK 73..74 "["
+        BINDING_ELEMENT 74..78
+          NAME 74..78
+            IDENT 74..78 "head"
+        COMMA 78..79 ","
+        BINDING_ELEMENT 80..87
+          DOT3 80..83 "..."
+          NAME 83..87
+            IDENT 83..87 "tail"
+        R_BRACK 87..88 "]"
+      EQ 89..90 "="
+      NAME_REF 91..95
+        IDENT 91..95 "list"
+    SEMICOLON 95..96 ";"
+  VAR_DECL 97..119
+    LET_KW 97..100 "let"
+    DECLARATOR 101..118
+      NAME 101..109
+        IDENT 101..109 "definite"
+      BANG 109..110 "!"
+      TYPE_ANNOTATION 110..118
+        COLON 110..111 ":"
+        TYPE_REF 112..118
+          IDENT 112..118 "number"
+    SEMICOLON 118..119 ";"
+  VAR_DECL 120..165
+    CONST_KW 120..125 "const"
+    DECLARATOR 126..164
+      NAME 126..131
+        IDENT 126..131 "typed"
+      TYPE_ANNOTATION 131..152
+        COLON 131..132 ":"
+        TYPE_REF 133..152
+          IDENT 133..136 "Map"
+          TYPE_ARGS 136..152
+            LT 136..137 "<"
+            TYPE_REF 137..143
+              IDENT 137..143 "string"
+            COMMA 143..144 ","
+            TYPE_REF 145..151
+              IDENT 145..151 "number"
+            GT 151..152 ">"
+      EQ 153..154 "="
+      NEW_EXPR 155..164
+        NEW_KW 155..158 "new"
+        NAME_REF 159..162
+          IDENT 159..162 "Map"
+        ARG_LIST 162..164
+          L_PAREN 162..163 "("
+          R_PAREN 163..164 ")"
+    SEMICOLON 164..165 ";"
+  VAR_DECL 166..188
+    USING_KW 166..171 "using"
+    DECLARATOR 172..187
+      NAME 172..178
+        IDENT 172..178 "handle"
+      EQ 179..180 "="
+      CALL_EXPR 181..187
+        NAME_REF 181..185
+          IDENT 181..185 "open"
+        ARG_LIST 185..187
+          L_PAREN 185..186 "("
+          R_PAREN 186..187 ")"
+    SEMICOLON 187..188 ";"
+  VAR_DECL 189..224
+    AWAIT_KW 189..194 "await"
+    USING_KW 195..200 "using"
+    DECLARATOR 201..223
+      NAME 201..211
+        IDENT 201..211 "connection"
+      EQ 212..213 "="
+      CALL_EXPR 214..223
+        NAME_REF 214..221
+          IDENT 214..221 "connect"
+        ARG_LIST 221..223
+          L_PAREN 221..222 "("
+          R_PAREN 222..223 ")"
+    SEMICOLON 223..224 ";"
+  VAR_DECL 225..267
+    LET_KW 225..228 "let"
+    DECLARATOR 229..237
+      NAME 229..233
+        IDENT 229..233 "let_"
+      EQ 234..235 "="
+      LITERAL 236..237
+        NUMBER 236..237 "1"
+    COMMA 237..238 ","
+    DECLARATOR 239..245
+      NAME 239..241
+        OF_KW 239..241 "of"
+      EQ 242..243 "="
+      LITERAL 244..245
+        NUMBER 244..245 "2"
+    COMMA 245..246 ","
+    DECLARATOR 247..256
+      NAME 247..252
+        ASYNC_KW 247..252 "async"
+      EQ 253..254 "="
+      LITERAL 255..256
+        NUMBER 255..256 "3"
+    COMMA 256..257 ","
+    DECLARATOR 258..266
+      NAME 258..262
+        TYPE_KW 258..262 "type"
+      EQ 263..264 "="
+      LITERAL 265..266
+        NUMBER 265..266 "4"
+    SEMICOLON 266..267 ";"
+  EOF 268..268 ""

@@ -1,0 +1,13 @@
+a?.b?.[c]?.(d);
+a.b.c(d)(e)[f];
+value!.prop!;
+tag`template ${x}`;
+obj.method?.<T>(arg);
+factory<string>(input);
+const make = Box<number>;
+new Thing<T>(1);
+new outer.Inner();
+new new Factory()();
+super.method;
+a.if.class.new;
+object.#secret;

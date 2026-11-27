@@ -1,0 +1,13 @@
+f = x => x * 2;
+f = async x => await x;
+f = () => {};
+f = (a, b = 1, ...rest) => a;
+f = ({ a, b }, [c]) => ({ a, c });
+f = async (a: number): Promise<string> => `${a}`;
+f = <T,>(value: T): T => value;
+f = <T extends object>(value: T) => value;
+g = cond ? (a) : b;
+g = cond ? (a): string => a : other;
+g = cond ? (a) : b => c;
+f = (x): x is string => typeof x === "string";
+g = cond ? ({ 'a': { 'b': 1 } }) : (c ? { 'd': 1 } : { 'e': 1 });
