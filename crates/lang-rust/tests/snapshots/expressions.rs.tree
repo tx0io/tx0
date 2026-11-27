@@ -1,0 +1,1452 @@
+SOURCE_FILE 0..2194
+  FN 0..419
+    FN_KW 0..2 "fn"
+    NAME 3..12
+      IDENT 3..12 "operators"
+    PARAM_LIST 12..28
+      L_PAREN 12..13 "("
+      PARAM 13..19
+        IDENT_PAT 13..14
+          NAME 13..14
+            IDENT 13..14 "a"
+        COLON 14..15 ":"
+        PATH_TYPE 16..19
+          PATH 16..19
+            IDENT 16..19 "u32"
+      COMMA 19..20 ","
+      PARAM 21..27
+        IDENT_PAT 21..22
+          NAME 21..22
+            IDENT 21..22 "b"
+        COLON 22..23 ":"
+        PATH_TYPE 24..27
+          PATH 24..27
+            IDENT 24..27 "u32"
+      R_PAREN 27..28 ")"
+    RET_TYPE 29..36
+      THIN_ARROW 29..31 "->"
+      PATH_TYPE 32..36
+        PATH 32..36
+          IDENT 32..36 "bool"
+    BLOCK 37..419
+      L_BRACE 37..38 "{"
+      LET_STMT 43..75
+        LET_KW 43..46 "let"
+        IDENT_PAT 47..48
+          NAME 47..48
+            IDENT 47..48 "x"
+        EQ 49..50 "="
+        BIN_EXPR 51..74
+          BIN_EXPR 51..60
+            PATH_EXPR 51..52
+              PATH 51..52
+                IDENT 51..52 "a"
+            PLUS 53..54 "+"
+            BIN_EXPR 55..60
+              PATH_EXPR 55..56
+                PATH 55..56
+                  IDENT 55..56 "b"
+              STAR 57..58 "*"
+              LITERAL 59..60
+                INT 59..60 "2"
+          MINUS 61..62 "-"
+          BIN_EXPR 63..74
+            PAREN_EXPR 63..70
+              L_PAREN 63..64 "("
+              BIN_EXPR 64..69
+                PATH_EXPR 64..65
+                  PATH 64..65
+                    IDENT 64..65 "a"
+                SLASH 66..67 "/"
+                PATH_EXPR 68..69
+                  PATH 68..69
+                    IDENT 68..69 "b"
+              R_PAREN 69..70 ")"
+            PERCENT 71..72 "%"
+            LITERAL 73..74
+              INT 73..74 "3"
+        SEMICOLON 74..75 ";"
+      LET_STMT 80..115
+        LET_KW 80..83 "let"
+        IDENT_PAT 84..85
+          NAME 84..85
+            IDENT 84..85 "y"
+        EQ 86..87 "="
+        BIN_EXPR 88..114
+          BIN_EXPR 88..94
+            PATH_EXPR 88..89
+              PATH 88..89
+                IDENT 88..89 "a"
+            SHL 90..92 "<<"
+            LITERAL 93..94
+              INT 93..94 "2"
+          PIPE 95..96 "|"
+          BIN_EXPR 97..114
+            BIN_EXPR 97..110
+              BIN_EXPR 97..103
+                PATH_EXPR 97..98
+                  PATH 97..98
+                    IDENT 97..98 "b"
+                GT 99..100 ">"
+                GT 100..101 ">"
+                LITERAL 102..103
+                  INT 102..103 "1"
+              AMP 104..105 "&"
+              LITERAL 106..110
+                INT 106..110 "0xff"
+            CARET 111..112 "^"
+            LITERAL 113..114
+              INT 113..114 "7"
+        SEMICOLON 114..115 ";"
+      LET_STMT 120..192
+        LET_KW 120..123 "let"
+        IDENT_PAT 124..125
+          NAME 124..125
+            IDENT 124..125 "z"
+        EQ 126..127 "="
+        BIN_EXPR 128..191
+          PREFIX_EXPR 128..133
+            BANG 128..129 "!"
+            LITERAL 129..133
+              TRUE_KW 129..133 "true"
+          PIPE2 134..136 "||"
+          BIN_EXPR 137..191
+            BIN_EXPR 137..181
+              BIN_EXPR 137..172
+                BIN_EXPR 137..162
+                  BIN_EXPR 137..153
+                    BIN_EXPR 137..143
+                      PATH_EXPR 137..138
+                        PATH 137..138
+                          IDENT 137..138 "a"
+                      EQ2 139..141 "=="
+                      PATH_EXPR 142..143
+                        PATH 142..143
+                          IDENT 142..143 "b"
+                    AMP2 144..146 "&&"
+                    BIN_EXPR 147..153
+                      PATH_EXPR 147..148
+                        PATH 147..148
+                          IDENT 147..148 "a"
+                      NEQ 149..151 "!="
+                      PATH_EXPR 152..153
+                        PATH 152..153
+                          IDENT 152..153 "b"
+                  AMP2 154..156 "&&"
+                  BIN_EXPR 157..162
+                    PATH_EXPR 157..158
+                      PATH 157..158
+                        IDENT 157..158 "a"
+                    LT 159..160 "<"
+                    PATH_EXPR 161..162
+                      PATH 161..162
+                        IDENT 161..162 "b"
+                AMP2 163..165 "&&"
+                BIN_EXPR 166..172
+                  PATH_EXPR 166..167
+                    PATH 166..167
+                      IDENT 166..167 "a"
+                  LT_EQ 168..170 "<="
+                  PATH_EXPR 171..172
+                    PATH 171..172
+                      IDENT 171..172 "b"
+              AMP2 173..175 "&&"
+              BIN_EXPR 176..181
+                PATH_EXPR 176..177
+                  PATH 176..177
+                    IDENT 176..177 "a"
+                GT 178..179 ">"
+                PATH_EXPR 180..181
+                  PATH 180..181
+                    IDENT 180..181 "b"
+            AMP2 182..184 "&&"
+            BIN_EXPR 185..191
+              PATH_EXPR 185..186
+                PATH 185..186
+                  IDENT 185..186 "a"
+              GT 187..188 ">"
+              EQ 188..189 "="
+              PATH_EXPR 190..191
+                PATH 190..191
+                  IDENT 190..191 "b"
+        SEMICOLON 191..192 ";"
+      LET_STMT 197..211
+        LET_KW 197..200 "let"
+        IDENT_PAT 201..206
+          MUT_KW 201..204 "mut"
+          NAME 205..206
+            IDENT 205..206 "w"
+        EQ 207..208 "="
+        LITERAL 209..210
+          INT 209..210 "0"
+        SEMICOLON 210..211 ";"
+      EXPR_STMT 216..223
+        ASSIGN_EXPR 216..222
+          PATH_EXPR 216..217
+            PATH 216..217
+              IDENT 216..217 "w"
+          PLUS_EQ 218..220 "+="
+          LITERAL 221..222
+            INT 221..222 "1"
+        SEMICOLON 222..223 ";"
+      EXPR_STMT 228..235
+        ASSIGN_EXPR 228..234
+          PATH_EXPR 228..229
+            PATH 228..229
+              IDENT 228..229 "w"
+          MINUS_EQ 230..232 "-="
+          LITERAL 233..234
+            INT 233..234 "1"
+        SEMICOLON 234..235 ";"
+      EXPR_STMT 240..248
+        ASSIGN_EXPR 240..247
+          PATH_EXPR 240..241
+            PATH 240..241
+              IDENT 240..241 "w"
+          GT 242..243 ">"
+          GT 243..244 ">"
+          EQ 244..245 "="
+          LITERAL 246..247
+            INT 246..247 "2"
+        SEMICOLON 247..248 ";"
+      EXPR_STMT 253..261
+        ASSIGN_EXPR 253..260
+          PATH_EXPR 253..254
+            PATH 253..254
+              IDENT 253..254 "w"
+          SHL_EQ 255..258 "<<="
+          LITERAL 259..260
+            INT 259..260 "2"
+        SEMICOLON 260..261 ";"
+      LET_STMT 266..280
+        LET_KW 266..269 "let"
+        IDENT_PAT 270..271
+          NAME 270..271
+            IDENT 270..271 "r"
+        EQ 272..273 "="
+        RANGE_EXPR 274..279
+          LITERAL 274..275
+            INT 274..275 "0"
+          DOT2 275..277 ".."
+          LITERAL 277..279
+            INT 277..279 "10"
+        SEMICOLON 279..280 ";"
+      LET_STMT 285..298
+        LET_KW 285..288 "let"
+        IDENT_PAT 289..290
+          NAME 289..290
+            IDENT 289..290 "s"
+        EQ 291..292 "="
+        RANGE_EXPR 293..297
+          DOT2_EQ 293..296 "..="
+          LITERAL 296..297
+            INT 296..297 "5"
+        SEMICOLON 297..298 ";"
+      LET_STMT 303..327
+        LET_KW 303..306 "let"
+        IDENT_PAT 307..308
+          NAME 307..308
+            IDENT 307..308 "t"
+        EQ 309..310 "="
+        CAST_EXPR 311..326
+          CAST_EXPR 311..319
+            PATH_EXPR 311..312
+              PATH 311..312
+                IDENT 311..312 "a"
+            AS_KW 313..315 "as"
+            PATH_TYPE 316..319
+              PATH 316..319
+                IDENT 316..319 "u64"
+          AS_KW 320..322 "as"
+          PATH_TYPE 323..326
+            PATH 323..326
+              IDENT 323..326 "f64"
+        SEMICOLON 326..327 ";"
+      LET_STMT 332..345
+        LET_KW 332..335 "let"
+        IDENT_PAT 336..339
+          NAME 336..339
+            IDENT 336..339 "neg"
+        EQ 340..341 "="
+        PREFIX_EXPR 342..344
+          MINUS 342..343 "-"
+          PATH_EXPR 343..344
+            PATH 343..344
+              IDENT 343..344 "x"
+        SEMICOLON 344..345 ";"
+      LET_STMT 350..362
+        LET_KW 350..353 "let"
+        IDENT_PAT 354..355
+          NAME 354..355
+            IDENT 354..355 "d"
+        EQ 356..357 "="
+        PREFIX_EXPR 358..361
+          STAR 358..359 "*"
+          REF_EXPR 359..361
+            AMP 359..360 "&"
+            PATH_EXPR 360..361
+              PATH 360..361
+                IDENT 360..361 "w"
+        SEMICOLON 361..362 ";"
+      LET_STMT 367..383
+        LET_KW 367..370 "let"
+        IDENT_PAT 371..373
+          NAME 371..373
+            IDENT 371..373 "rf"
+        EQ 374..375 "="
+        REF_EXPR 376..382
+          AMP 376..377 "&"
+          MUT_KW 377..380 "mut"
+          PATH_EXPR 381..382
+            PATH 381..382
+              IDENT 381..382 "w"
+        SEMICOLON 382..383 ";"
+      LET_STMT 388..411
+        LET_KW 388..391 "let"
+        IDENT_PAT 392..395
+          NAME 392..395
+            IDENT 392..395 "raw"
+        EQ 396..397 "="
+        REF_EXPR 398..410
+          AMP 398..399 "&"
+          IDENT 399..402 "raw"
+          CONST_KW 403..408 "const"
+          PATH_EXPR 409..410
+            PATH 409..410
+              IDENT 409..410 "w"
+        SEMICOLON 410..411 ";"
+      PATH_EXPR 416..417
+        PATH 416..417
+          IDENT 416..417 "z"
+      R_BRACE 418..419 "}"
+  FN 421..625
+    FN_KW 421..423 "fn"
+    NAME 424..431
+      IDENT 424..431 "postfix"
+    PARAM_LIST 431..455
+      L_PAREN 431..432 "("
+      PARAM 432..454
+        IDENT_PAT 432..433
+          NAME 432..433
+            IDENT 432..433 "v"
+        COLON 433..434 ":"
+        PATH_TYPE 435..454
+          PATH 435..454
+            IDENT 435..438 "Vec"
+            GENERIC_ARGS 438..454
+              LT 438..439 "<"
+              TYPE_ARG 439..453
+                TUPLE_TYPE 439..453
+                  L_PAREN 439..440 "("
+                  PATH_TYPE 440..442
+                    PATH 440..442
+                      IDENT 440..442 "u8"
+                  COMMA 442..443 ","
+                  TUPLE_TYPE 444..452
+                    L_PAREN 444..445 "("
+                    PATH_TYPE 445..447
+                      PATH 445..447
+                        IDENT 445..447 "u8"
+                    COMMA 447..448 ","
+                    PATH_TYPE 449..451
+                      PATH 449..451
+                        IDENT 449..451 "u8"
+                    R_PAREN 451..452 ")"
+                  R_PAREN 452..453 ")"
+              GT 453..454 ">"
+      R_PAREN 454..455 ")"
+    RET_TYPE 456..469
+      THIN_ARROW 456..458 "->"
+      PATH_TYPE 459..469
+        PATH 459..469
+          IDENT 459..465 "Option"
+          GENERIC_ARGS 465..469
+            LT 465..466 "<"
+            TYPE_ARG 466..468
+              PATH_TYPE 466..468
+                PATH 466..468
+                  IDENT 466..468 "u8"
+            GT 468..469 ">"
+    BLOCK 470..625
+      L_BRACE 470..471 "{"
+      LET_STMT 476..497
+        LET_KW 476..479 "let"
+        IDENT_PAT 480..485
+          NAME 480..485
+            IDENT 480..485 "first"
+        EQ 486..487 "="
+        FIELD_EXPR 488..496
+          FIELD_EXPR 488..494
+            INDEX_EXPR 488..492
+              PATH_EXPR 488..489
+                PATH 488..489
+                  IDENT 488..489 "v"
+              L_BRACK 489..490 "["
+              LITERAL 490..491
+                INT 490..491 "0"
+              R_BRACK 491..492 "]"
+            DOT 492..493 "."
+            INT 493..494 "1"
+          DOT 494..495 "."
+          INT 495..496 "0"
+        SEMICOLON 496..497 ";"
+      LET_STMT 502..520
+        LET_KW 502..505 "let"
+        IDENT_PAT 506..509
+          NAME 506..509
+            IDENT 506..509 "len"
+        EQ 510..511 "="
+        METHOD_CALL_EXPR 512..519
+          PATH_EXPR 512..513
+            PATH 512..513
+              IDENT 512..513 "v"
+          DOT 513..514 "."
+          IDENT 514..517 "len"
+          ARG_LIST 517..519
+            L_PAREN 517..518 "("
+            R_PAREN 518..519 ")"
+        SEMICOLON 519..520 ";"
+      LET_STMT 525..566
+        LET_KW 525..528 "let"
+        IDENT_PAT 529..530
+          NAME 529..530
+            IDENT 529..530 "m"
+        EQ 531..532 "="
+        TRY_EXPR 533..565
+          METHOD_CALL_EXPR 533..564
+            METHOD_CALL_EXPR 533..558
+              METHOD_CALL_EXPR 533..541
+                PATH_EXPR 533..534
+                  PATH 533..534
+                    IDENT 533..534 "v"
+                DOT 534..535 "."
+                IDENT 535..539 "iter"
+                ARG_LIST 539..541
+                  L_PAREN 539..540 "("
+                  R_PAREN 540..541 ")"
+              DOT 541..542 "."
+              IDENT 542..545 "map"
+              ARG_LIST 545..558
+                L_PAREN 545..546 "("
+                CLOSURE_EXPR 546..557
+                  CLOSURE_PARAMS 546..554
+                    PIPE 546..547 "|"
+                    PARAM 547..553
+                      TUPLE_PAT 547..553
+                        L_PAREN 547..548 "("
+                        IDENT_PAT 548..549
+                          NAME 548..549
+                            IDENT 548..549 "a"
+                        COMMA 549..550 ","
+                        WILDCARD_PAT 551..552
+                          UNDERSCORE 551..552 "_"
+                        R_PAREN 552..553 ")"
+                    PIPE 553..554 "|"
+                  PREFIX_EXPR 555..557
+                    STAR 555..556 "*"
+                    PATH_EXPR 556..557
+                      PATH 556..557
+                        IDENT 556..557 "a"
+                R_PAREN 557..558 ")"
+            DOT 558..559 "."
+            IDENT 559..562 "max"
+            ARG_LIST 562..564
+              L_PAREN 562..563 "("
+              R_PAREN 563..564 ")"
+          QUESTION 564..565 "?"
+        SEMICOLON 565..566 ";"
+      LET_STMT 571..595
+        LET_KW 571..574 "let"
+        IDENT_PAT 575..580
+          NAME 575..580
+            IDENT 575..580 "field"
+        EQ 581..582 "="
+        FIELD_EXPR 583..594
+          TRY_EXPR 583..592
+            METHOD_CALL_EXPR 583..591
+              PATH_EXPR 583..584
+                PATH 583..584
+                  IDENT 583..584 "v"
+              DOT 584..585 "."
+              IDENT 585..588 "get"
+              ARG_LIST 588..591
+                L_PAREN 588..589 "("
+                LITERAL 589..590
+                  INT 589..590 "0"
+                R_PAREN 590..591 ")"
+            QUESTION 591..592 "?"
+          DOT 592..593 "."
+          INT 593..594 "0"
+        SEMICOLON 594..595 ";"
+      CALL_EXPR 600..623
+        PATH_EXPR 600..604
+          PATH 600..604
+            IDENT 600..604 "Some"
+        ARG_LIST 604..623
+          L_PAREN 604..605 "("
+          BIN_EXPR 605..622
+            BIN_EXPR 605..614
+              PATH_EXPR 605..610
+                PATH 605..610
+                  IDENT 605..610 "first"
+              PLUS 611..612 "+"
+              PATH_EXPR 613..614
+                PATH 613..614
+                  IDENT 613..614 "m"
+            PLUS 615..616 "+"
+            PATH_EXPR 617..622
+              PATH 617..622
+                IDENT 617..622 "field"
+          R_PAREN 622..623 ")"
+      R_BRACE 624..625 "}"
+  FN 627..753
+    ASYNC_KW 627..632 "async"
+    FN_KW 633..635 "fn"
+    NAME 636..644
+      IDENT 636..644 "awaiting"
+    PARAM_LIST 644..646
+      L_PAREN 644..645 "("
+      R_PAREN 645..646 ")"
+    RET_TYPE 647..667
+      THIN_ARROW 647..649 "->"
+      PATH_TYPE 650..667
+        PATH 650..667
+          IDENT 650..656 "Result"
+          GENERIC_ARGS 656..667
+            LT 656..657 "<"
+            TYPE_ARG 657..659
+              TUPLE_TYPE 657..659
+                L_PAREN 657..658 "("
+                R_PAREN 658..659 ")"
+            COMMA 659..660 ","
+            TYPE_ARG 661..666
+              PATH_TYPE 661..666
+                PATH 661..666
+                  IDENT 661..666 "Error"
+            GT 666..667 ">"
+    BLOCK 668..753
+      L_BRACE 668..669 "{"
+      LET_STMT 674..700
+        LET_KW 674..677 "let"
+        IDENT_PAT 678..682
+          NAME 678..682
+            IDENT 678..682 "body"
+        EQ 683..684 "="
+        TRY_EXPR 685..699
+          AWAIT_EXPR 685..698
+            CALL_EXPR 685..692
+              PATH_EXPR 685..690
+                PATH 685..690
+                  IDENT 685..690 "fetch"
+              ARG_LIST 690..692
+                L_PAREN 690..691 "("
+                R_PAREN 691..692 ")"
+            DOT 692..693 "."
+            AWAIT_KW 693..698 "await"
+          QUESTION 698..699 "?"
+        SEMICOLON 699..700 ";"
+      LET_STMT 705..740
+        LET_KW 705..708 "let"
+        IDENT_PAT 709..714
+          NAME 709..714
+            IDENT 709..714 "block"
+        EQ 715..716 "="
+        AWAIT_EXPR 717..739
+          BLOCK_EXPR 717..733
+            ASYNC_KW 717..722 "async"
+            MOVE_KW 723..727 "move"
+            BLOCK 728..733
+              L_BRACE 728..729 "{"
+              LITERAL 730..731
+                INT 730..731 "1"
+              R_BRACE 732..733 "}"
+          DOT 733..734 "."
+          AWAIT_KW 734..739 "await"
+        SEMICOLON 739..740 ";"
+      CALL_EXPR 745..751
+        PATH_EXPR 745..747
+          PATH 745..747
+            IDENT 745..747 "Ok"
+        ARG_LIST 747..751
+          L_PAREN 747..748 "("
+          TUPLE_EXPR 748..750
+            L_PAREN 748..749 "("
+            R_PAREN 749..750 ")"
+          R_PAREN 750..751 ")"
+      R_BRACE 752..753 "}"
+  FN 755..1382
+    FN_KW 755..757 "fn"
+    NAME 758..765
+      IDENT 758..765 "control"
+    PARAM_LIST 765..779
+      L_PAREN 765..766 "("
+      PARAM 766..778
+        IDENT_PAT 766..771
+          NAME 766..771
+            IDENT 766..771 "items"
+        COLON 771..772 ":"
+        REF_TYPE 773..778
+          AMP 773..774 "&"
+          SLICE_TYPE 774..778
+            L_BRACK 774..775 "["
+            PATH_TYPE 775..777
+              PATH 775..777
+                IDENT 775..777 "u8"
+            R_BRACK 777..778 "]"
+      R_PAREN 778..779 ")"
+    RET_TYPE 780..785
+      THIN_ARROW 780..782 "->"
+      PATH_TYPE 783..785
+        PATH 783..785
+          IDENT 783..785 "u8"
+    BLOCK 786..1382
+      L_BRACE 786..787 "{"
+      LET_STMT 792..868
+        LET_KW 792..795 "let"
+        IDENT_PAT 796..797
+          NAME 796..797
+            IDENT 796..797 "x"
+        EQ 798..799 "="
+        IF_EXPR 800..867
+          IF_KW 800..802 "if"
+          METHOD_CALL_EXPR 803..819
+            PATH_EXPR 803..808
+              PATH 803..808
+                IDENT 803..808 "items"
+            DOT 808..809 "."
+            IDENT 809..817 "is_empty"
+            ARG_LIST 817..819
+              L_PAREN 817..818 "("
+              R_PAREN 818..819 ")"
+          BLOCK 820..825
+            L_BRACE 820..821 "{"
+            LITERAL 822..823
+              INT 822..823 "0"
+            R_BRACE 824..825 "}"
+          ELSE_KW 826..830 "else"
+          IF_EXPR 831..867
+            IF_KW 831..833 "if"
+            BIN_EXPR 834..850
+              METHOD_CALL_EXPR 834..845
+                PATH_EXPR 834..839
+                  PATH 834..839
+                    IDENT 834..839 "items"
+                DOT 839..840 "."
+                IDENT 840..843 "len"
+                ARG_LIST 843..845
+                  L_PAREN 843..844 "("
+                  R_PAREN 844..845 ")"
+              EQ2 846..848 "=="
+              LITERAL 849..850
+                INT 849..850 "1"
+            BLOCK 851..856
+              L_BRACE 851..852 "{"
+              LITERAL 853..854
+                INT 853..854 "1"
+              R_BRACE 855..856 "}"
+            ELSE_KW 857..861 "else"
+            BLOCK 862..867
+              L_BRACE 862..863 "{"
+              LITERAL 864..865
+                INT 864..865 "2"
+              R_BRACE 866..867 "}"
+        SEMICOLON 867..868 ";"
+      LET_STMT 873..984
+        LET_KW 873..876 "let"
+        IDENT_PAT 877..878
+          NAME 877..878
+            IDENT 877..878 "y"
+        EQ 879..880 "="
+        MATCH_EXPR 881..983
+          MATCH_KW 881..886 "match"
+          PATH_EXPR 887..888
+            PATH 887..888
+              IDENT 887..888 "x"
+          MATCH_ARM_LIST 889..983
+            L_BRACE 889..890 "{"
+            MATCH_ARM 899..907
+              LITERAL_PAT 899..900
+                LITERAL 899..900
+                  INT 899..900 "0"
+              FAT_ARROW 901..903 "=>"
+              LITERAL 904..906
+                INT 904..906 "10"
+              COMMA 906..907 ","
+            MATCH_ARM 916..960
+              OR_PAT 916..921
+                LITERAL_PAT 916..917
+                  LITERAL 916..917
+                    INT 916..917 "1"
+                PIPE 918..919 "|"
+                LITERAL_PAT 920..921
+                  LITERAL 920..921
+                    INT 920..921 "2"
+              MATCH_GUARD 922..930
+                IF_KW 922..924 "if"
+                BIN_EXPR 925..930
+                  PATH_EXPR 925..926
+                    PATH 925..926
+                      IDENT 925..926 "x"
+                  GT 927..928 ">"
+                  LITERAL 929..930
+                    INT 929..930 "0"
+              FAT_ARROW 931..933 "=>"
+              BLOCK 934..960
+                L_BRACE 934..935 "{"
+                LITERAL 948..950
+                  INT 948..950 "20"
+                R_BRACE 959..960 "}"
+            MATCH_ARM 969..977
+              WILDCARD_PAT 969..970
+                UNDERSCORE 969..970 "_"
+              FAT_ARROW 971..973 "=>"
+              LITERAL 974..976
+                INT 974..976 "30"
+              COMMA 976..977 ","
+            R_BRACE 982..983 "}"
+        SEMICOLON 983..984 ";"
+      EXPR_STMT 989..1166
+        FOR_EXPR 989..1166
+          LABEL 989..996
+            LIFETIME 989..995 "'outer"
+            COLON 995..996 ":"
+          FOR_KW 997..1000 "for"
+          IDENT_PAT 1001..1002
+            NAME 1001..1002
+              IDENT 1001..1002 "i"
+          IN_KW 1003..1005 "in"
+          RANGE_EXPR 1006..1011
+            LITERAL 1006..1007
+              INT 1006..1007 "0"
+            DOT2 1007..1009 ".."
+            LITERAL 1009..1011
+              INT 1009..1011 "10"
+          BLOCK 1012..1166
+            L_BRACE 1012..1013 "{"
+            WHILE_EXPR 1022..1160
+              WHILE_KW 1022..1027 "while"
+              LET_EXPR 1028..1051
+                LET_KW 1028..1031 "let"
+                TUPLE_STRUCT_PAT 1032..1039
+                  PATH 1032..1036
+                    IDENT 1032..1036 "Some"
+                  L_PAREN 1036..1037 "("
+                  IDENT_PAT 1037..1038
+                    NAME 1037..1038
+                      IDENT 1037..1038 "x"
+                  R_PAREN 1038..1039 ")"
+                EQ 1040..1041 "="
+                METHOD_CALL_EXPR 1042..1051
+                  PATH_EXPR 1042..1044
+                    PATH 1042..1044
+                      IDENT 1042..1044 "it"
+                  DOT 1044..1045 "."
+                  IDENT 1045..1049 "next"
+                  ARG_LIST 1049..1051
+                    L_PAREN 1049..1050 "("
+                    R_PAREN 1050..1051 ")"
+              BLOCK 1052..1160
+                L_BRACE 1052..1053 "{"
+                EXPR_STMT 1066..1124
+                  IF_EXPR 1066..1124
+                    IF_KW 1066..1068 "if"
+                    BIN_EXPR 1069..1075
+                      PATH_EXPR 1069..1070
+                        PATH 1069..1070
+                          IDENT 1069..1070 "x"
+                      EQ2 1071..1073 "=="
+                      PATH_EXPR 1074..1075
+                        PATH 1074..1075
+                          IDENT 1074..1075 "i"
+                    BLOCK 1076..1124
+                      L_BRACE 1076..1077 "{"
+                      EXPR_STMT 1094..1110
+                        CONTINUE_EXPR 1094..1109
+                          CONTINUE_KW 1094..1102 "continue"
+                          LIFETIME 1103..1109 "'outer"
+                        SEMICOLON 1109..1110 ";"
+                      R_BRACE 1123..1124 "}"
+                EXPR_STMT 1137..1150
+                  BREAK_EXPR 1137..1149
+                    BREAK_KW 1137..1142 "break"
+                    LIFETIME 1143..1149 "'outer"
+                  SEMICOLON 1149..1150 ";"
+                R_BRACE 1159..1160 "}"
+            R_BRACE 1165..1166 "}"
+      LET_STMT 1171..1213
+        LET_KW 1171..1174 "let"
+        IDENT_PAT 1175..1180
+          NAME 1175..1180
+            IDENT 1175..1180 "value"
+        EQ 1181..1182 "="
+        LOOP_EXPR 1183..1212
+          LOOP_KW 1183..1187 "loop"
+          BLOCK 1188..1212
+            L_BRACE 1188..1189 "{"
+            EXPR_STMT 1198..1206
+              BREAK_EXPR 1198..1205
+                BREAK_KW 1198..1203 "break"
+                LITERAL 1204..1205
+                  INT 1204..1205 "5"
+              SEMICOLON 1205..1206 ";"
+            R_BRACE 1211..1212 "}"
+        SEMICOLON 1212..1213 ";"
+      LET_STMT 1218..1316
+        LET_KW 1218..1221 "let"
+        IDENT_PAT 1222..1229
+          NAME 1222..1229
+            IDENT 1222..1229 "labeled"
+        EQ 1230..1231 "="
+        BLOCK_EXPR 1232..1315
+          LABEL 1232..1239
+            LIFETIME 1232..1238 "'block"
+            COLON 1238..1239 ":"
+          BLOCK 1240..1315
+            L_BRACE 1240..1241 "{"
+            EXPR_STMT 1250..1299
+              IF_EXPR 1250..1299
+                IF_KW 1250..1252 "if"
+                BIN_EXPR 1253..1259
+                  PATH_EXPR 1253..1254
+                    PATH 1253..1254
+                      IDENT 1253..1254 "x"
+                  EQ2 1255..1257 "=="
+                  LITERAL 1258..1259
+                    INT 1258..1259 "0"
+                BLOCK 1260..1299
+                  L_BRACE 1260..1261 "{"
+                  EXPR_STMT 1274..1289
+                    BREAK_EXPR 1274..1288
+                      BREAK_KW 1274..1279 "break"
+                      LIFETIME 1280..1286 "'block"
+                      LITERAL 1287..1288
+                        INT 1287..1288 "1"
+                    SEMICOLON 1288..1289 ";"
+                  R_BRACE 1298..1299 "}"
+            LITERAL 1308..1309
+              INT 1308..1309 "2"
+            R_BRACE 1314..1315 "}"
+        SEMICOLON 1315..1316 ";"
+      EXPR_STMT 1321..1341
+        BLOCK_EXPR 1321..1340
+          UNSAFE_KW 1321..1327 "unsafe"
+          BLOCK 1328..1340
+            L_BRACE 1328..1329 "{"
+            CALL_EXPR 1330..1338
+              PATH_EXPR 1330..1336
+                PATH 1330..1336
+                  IDENT 1330..1336 "danger"
+              ARG_LIST 1336..1338
+                L_PAREN 1336..1337 "("
+                R_PAREN 1337..1338 ")"
+            R_BRACE 1339..1340 "}"
+        SEMICOLON 1340..1341 ";"
+      EXPR_STMT 1346..1370
+        BLOCK_EXPR 1346..1369
+          CONST_KW 1346..1351 "const"
+          BLOCK 1352..1369
+            L_BRACE 1352..1353 "{"
+            MACRO_CALL 1354..1367
+              PATH 1354..1360
+                IDENT 1354..1360 "assert"
+              BANG 1360..1361 "!"
+              MACRO_ARGS 1361..1367
+                L_PAREN 1361..1362 "("
+                LITERAL 1362..1366
+                  TRUE_KW 1362..1366 "true"
+                R_PAREN 1366..1367 ")"
+            R_BRACE 1368..1369 "}"
+        SEMICOLON 1369..1370 ";"
+      BIN_EXPR 1375..1380
+        PATH_EXPR 1375..1376
+          PATH 1375..1376
+            IDENT 1375..1376 "x"
+        PLUS 1377..1378 "+"
+        PATH_EXPR 1379..1380
+          PATH 1379..1380
+            IDENT 1379..1380 "y"
+      R_BRACE 1381..1382 "}"
+  FN 1384..1700
+    FN_KW 1384..1386 "fn"
+    NAME 1387..1394
+      IDENT 1387..1394 "structs"
+    PARAM_LIST 1394..1396
+      L_PAREN 1394..1395 "("
+      R_PAREN 1395..1396 ")"
+    BLOCK 1397..1700
+      L_BRACE 1397..1398 "{"
+      LET_STMT 1403..1432
+        LET_KW 1403..1406 "let"
+        IDENT_PAT 1407..1408
+          NAME 1407..1408
+            IDENT 1407..1408 "p"
+        EQ 1409..1410 "="
+        RECORD_EXPR 1411..1431
+          PATH 1411..1416
+            IDENT 1411..1416 "Point"
+          RECORD_EXPR_FIELD_LIST 1417..1431
+            L_BRACE 1417..1418 "{"
+            RECORD_EXPR_FIELD 1419..1423
+              NAME 1419..1420
+                IDENT 1419..1420 "x"
+              COLON 1420..1421 ":"
+              LITERAL 1422..1423
+                INT 1422..1423 "1"
+            COMMA 1423..1424 ","
+            RECORD_EXPR_FIELD 1425..1429
+              NAME 1425..1426
+                IDENT 1425..1426 "y"
+              COLON 1426..1427 ":"
+              LITERAL 1428..1429
+                INT 1428..1429 "2"
+            R_BRACE 1430..1431 "}"
+        SEMICOLON 1431..1432 ";"
+      LET_STMT 1437..1465
+        LET_KW 1437..1440 "let"
+        IDENT_PAT 1441..1442
+          NAME 1441..1442
+            IDENT 1441..1442 "q"
+        EQ 1443..1444 "="
+        RECORD_EXPR 1445..1464
+          PATH 1445..1450
+            IDENT 1445..1450 "Point"
+          RECORD_EXPR_FIELD_LIST 1451..1464
+            L_BRACE 1451..1452 "{"
+            RECORD_EXPR_FIELD 1453..1457
+              NAME 1453..1454
+                IDENT 1453..1454 "x"
+              COLON 1454..1455 ":"
+              LITERAL 1456..1457
+                INT 1456..1457 "3"
+            COMMA 1457..1458 ","
+            DOT2 1459..1461 ".."
+            PATH_EXPR 1461..1462
+              PATH 1461..1462
+                IDENT 1461..1462 "p"
+            R_BRACE 1463..1464 "}"
+        SEMICOLON 1464..1465 ";"
+      LET_STMT 1470..1493
+        LET_KW 1470..1473 "let"
+        IDENT_PAT 1474..1475
+          NAME 1474..1475
+            IDENT 1474..1475 "r"
+        EQ 1476..1477 "="
+        RECORD_EXPR 1478..1492
+          PATH 1478..1483
+            IDENT 1478..1483 "Point"
+          RECORD_EXPR_FIELD_LIST 1484..1492
+            L_BRACE 1484..1485 "{"
+            RECORD_EXPR_FIELD 1486..1487
+              PATH_EXPR 1486..1487
+                PATH 1486..1487
+                  IDENT 1486..1487 "x"
+            COMMA 1487..1488 ","
+            RECORD_EXPR_FIELD 1489..1490
+              PATH_EXPR 1489..1490
+                PATH 1489..1490
+                  IDENT 1489..1490 "y"
+            R_BRACE 1491..1492 "}"
+        SEMICOLON 1492..1493 ";"
+      LET_STMT 1498..1527
+        LET_KW 1498..1501 "let"
+        IDENT_PAT 1502..1503
+          NAME 1502..1503
+            IDENT 1502..1503 "t"
+        EQ 1504..1505 "="
+        RECORD_EXPR 1506..1526
+          PATH 1506..1511
+            IDENT 1506..1511 "Tuple"
+          RECORD_EXPR_FIELD_LIST 1512..1526
+            L_BRACE 1512..1513 "{"
+            RECORD_EXPR_FIELD 1514..1518
+              NAME 1514..1515
+                INT 1514..1515 "0"
+              COLON 1515..1516 ":"
+              LITERAL 1517..1518
+                INT 1517..1518 "1"
+            COMMA 1518..1519 ","
+            RECORD_EXPR_FIELD 1520..1524
+              NAME 1520..1521
+                INT 1520..1521 "1"
+              COLON 1521..1522 ":"
+              LITERAL 1523..1524
+                INT 1523..1524 "2"
+            R_BRACE 1525..1526 "}"
+        SEMICOLON 1526..1527 ";"
+      LET_STMT 1532..1543
+        LET_KW 1532..1535 "let"
+        IDENT_PAT 1536..1537
+          NAME 1536..1537
+            IDENT 1536..1537 "u"
+        EQ 1538..1539 "="
+        TUPLE_EXPR 1540..1542
+          L_PAREN 1540..1541 "("
+          R_PAREN 1541..1542 ")"
+        SEMICOLON 1542..1543 ";"
+      LET_STMT 1548..1563
+        LET_KW 1548..1551 "let"
+        IDENT_PAT 1552..1555
+          NAME 1552..1555
+            IDENT 1552..1555 "tup"
+        EQ 1556..1557 "="
+        TUPLE_EXPR 1558..1562
+          L_PAREN 1558..1559 "("
+          LITERAL 1559..1560
+            INT 1559..1560 "1"
+          COMMA 1560..1561 ","
+          R_PAREN 1561..1562 ")"
+        SEMICOLON 1562..1563 ";"
+      LET_STMT 1568..1588
+        LET_KW 1568..1571 "let"
+        IDENT_PAT 1572..1575
+          NAME 1572..1575
+            IDENT 1572..1575 "arr"
+        EQ 1576..1577 "="
+        ARRAY_EXPR 1578..1587
+          L_BRACK 1578..1579 "["
+          LITERAL 1579..1582
+            INT 1579..1582 "0u8"
+          SEMICOLON 1582..1583 ";"
+          LITERAL 1584..1586
+            INT 1584..1586 "16"
+          R_BRACK 1586..1587 "]"
+        SEMICOLON 1587..1588 ";"
+      LET_STMT 1593..1614
+        LET_KW 1593..1596 "let"
+        IDENT_PAT 1597..1601
+          NAME 1597..1601
+            IDENT 1597..1601 "list"
+        EQ 1602..1603 "="
+        ARRAY_EXPR 1604..1613
+          L_BRACK 1604..1605 "["
+          LITERAL 1605..1606
+            INT 1605..1606 "1"
+          COMMA 1606..1607 ","
+          LITERAL 1608..1609
+            INT 1608..1609 "2"
+          COMMA 1609..1610 ","
+          LITERAL 1611..1612
+            INT 1611..1612 "3"
+          R_BRACK 1612..1613 "]"
+        SEMICOLON 1613..1614 ";"
+      EXPR_STMT 1619..1652
+        IF_EXPR 1619..1652
+          IF_KW 1619..1621 "if"
+          BIN_EXPR 1622..1649
+            PATH_EXPR 1622..1623
+              PATH 1622..1623
+                IDENT 1622..1623 "p"
+            EQ2 1624..1626 "=="
+            PAREN_EXPR 1627..1649
+              L_PAREN 1627..1628 "("
+              RECORD_EXPR 1628..1648
+                PATH 1628..1633
+                  IDENT 1628..1633 "Point"
+                RECORD_EXPR_FIELD_LIST 1634..1648
+                  L_BRACE 1634..1635 "{"
+                  RECORD_EXPR_FIELD 1636..1640
+                    NAME 1636..1637
+                      IDENT 1636..1637 "x"
+                    COLON 1637..1638 ":"
+                    LITERAL 1639..1640
+                      INT 1639..1640 "1"
+                  COMMA 1640..1641 ","
+                  RECORD_EXPR_FIELD 1642..1646
+                    NAME 1642..1643
+                      IDENT 1642..1643 "y"
+                    COLON 1643..1644 ":"
+                    LITERAL 1645..1646
+                      INT 1645..1646 "2"
+                  R_BRACE 1647..1648 "}"
+              R_PAREN 1648..1649 ")"
+          BLOCK 1650..1652
+            L_BRACE 1650..1651 "{"
+            R_BRACE 1651..1652 "}"
+      FOR_EXPR 1657..1698
+        FOR_KW 1657..1660 "for"
+        IDENT_PAT 1661..1662
+          NAME 1661..1662
+            IDENT 1661..1662 "x"
+        IN_KW 1663..1665 "in"
+        METHOD_CALL_EXPR 1666..1695
+          PAREN_EXPR 1666..1688
+            L_PAREN 1666..1667 "("
+            RECORD_EXPR 1667..1687
+              PATH 1667..1672
+                IDENT 1667..1672 "Point"
+              RECORD_EXPR_FIELD_LIST 1673..1687
+                L_BRACE 1673..1674 "{"
+                RECORD_EXPR_FIELD 1675..1679
+                  NAME 1675..1676
+                    IDENT 1675..1676 "x"
+                  COLON 1676..1677 ":"
+                  LITERAL 1678..1679
+                    INT 1678..1679 "0"
+                COMMA 1679..1680 ","
+                RECORD_EXPR_FIELD 1681..1685
+                  NAME 1681..1682
+                    IDENT 1681..1682 "y"
+                  COLON 1682..1683 ":"
+                  LITERAL 1684..1685
+                    INT 1684..1685 "0"
+                R_BRACE 1686..1687 "}"
+            R_PAREN 1687..1688 ")"
+          DOT 1688..1689 "."
+          IDENT 1689..1693 "iter"
+          ARG_LIST 1693..1695
+            L_PAREN 1693..1694 "("
+            R_PAREN 1694..1695 ")"
+        BLOCK 1696..1698
+          L_BRACE 1696..1697 "{"
+          R_BRACE 1697..1698 "}"
+      R_BRACE 1699..1700 "}"
+  FN 1702..1946
+    FN_KW 1702..1704 "fn"
+    NAME 1705..1713
+      IDENT 1705..1713 "closures"
+    PARAM_LIST 1713..1715
+      L_PAREN 1713..1714 "("
+      R_PAREN 1714..1715 ")"
+    BLOCK 1716..1946
+      L_BRACE 1716..1717 "{"
+      LET_STMT 1722..1763
+        LET_KW 1722..1725 "let"
+        IDENT_PAT 1726..1729
+          NAME 1726..1729
+            IDENT 1726..1729 "add"
+        EQ 1730..1731 "="
+        CLOSURE_EXPR 1732..1762
+          CLOSURE_PARAMS 1732..1746
+            PIPE 1732..1733 "|"
+            PARAM 1733..1738
+              IDENT_PAT 1733..1734
+                NAME 1733..1734
+                  IDENT 1733..1734 "a"
+              COLON 1734..1735 ":"
+              PATH_TYPE 1736..1738
+                PATH 1736..1738
+                  IDENT 1736..1738 "u8"
+            COMMA 1738..1739 ","
+            PARAM 1740..1745
+              IDENT_PAT 1740..1741
+                NAME 1740..1741
+                  IDENT 1740..1741 "b"
+              COLON 1741..1742 ":"
+              PATH_TYPE 1743..1745
+                PATH 1743..1745
+                  IDENT 1743..1745 "u8"
+            PIPE 1745..1746 "|"
+          RET_TYPE 1747..1752
+            THIN_ARROW 1747..1749 "->"
+            PATH_TYPE 1750..1752
+              PATH 1750..1752
+                IDENT 1750..1752 "u8"
+          BLOCK 1753..1762
+            L_BRACE 1753..1754 "{"
+            BIN_EXPR 1755..1760
+              PATH_EXPR 1755..1756
+                PATH 1755..1756
+                  IDENT 1755..1756 "a"
+              PLUS 1757..1758 "+"
+              PATH_EXPR 1759..1760
+                PATH 1759..1760
+                  IDENT 1759..1760 "b"
+            R_BRACE 1761..1762 "}"
+        SEMICOLON 1762..1763 ";"
+      LET_STMT 1768..1785
+        LET_KW 1768..1771 "let"
+        IDENT_PAT 1772..1776
+          NAME 1772..1776
+            IDENT 1772..1776 "unit"
+        EQ 1777..1778 "="
+        CLOSURE_EXPR 1779..1784
+          PIPE2 1779..1781 "||"
+          TUPLE_EXPR 1782..1784
+            L_PAREN 1782..1783 "("
+            R_PAREN 1783..1784 ")"
+        SEMICOLON 1784..1785 ";"
+      LET_STMT 1790..1822
+        LET_KW 1790..1793 "let"
+        IDENT_PAT 1794..1799
+          NAME 1794..1799
+            IDENT 1794..1799 "moved"
+        EQ 1800..1801 "="
+        CLOSURE_EXPR 1802..1821
+          MOVE_KW 1802..1806 "move"
+          PIPE2 1807..1809 "||"
+          METHOD_CALL_EXPR 1810..1821
+            PATH_EXPR 1810..1815
+              PATH 1810..1815
+                IDENT 1810..1815 "items"
+            DOT 1815..1816 "."
+            IDENT 1816..1819 "len"
+            ARG_LIST 1819..1821
+              L_PAREN 1819..1820 "("
+              R_PAREN 1820..1821 ")"
+        SEMICOLON 1821..1822 ";"
+      LET_STMT 1827..1857
+        LET_KW 1827..1830 "let"
+        IDENT_PAT 1831..1843
+          NAME 1831..1843
+            IDENT 1831..1843 "asynchronous"
+        EQ 1844..1845 "="
+        CLOSURE_EXPR 1846..1856
+          ASYNC_KW 1846..1851 "async"
+          PIPE2 1852..1854 "||"
+          LITERAL 1855..1856
+            INT 1855..1856 "1"
+        SEMICOLON 1856..1857 ";"
+      LET_STMT 1862..1894
+        LET_KW 1862..1865 "let"
+        IDENT_PAT 1866..1872
+          NAME 1866..1872
+            IDENT 1866..1872 "nested"
+        EQ 1873..1874 "="
+        CLOSURE_EXPR 1875..1893
+          CLOSURE_PARAMS 1875..1878
+            PIPE 1875..1876 "|"
+            PARAM 1876..1877
+              IDENT_PAT 1876..1877
+                NAME 1876..1877
+                  IDENT 1876..1877 "x"
+            PIPE 1877..1878 "|"
+          CLOSURE_EXPR 1879..1893
+            MOVE_KW 1879..1883 "move"
+            CLOSURE_PARAMS 1884..1887
+              PIPE 1884..1885 "|"
+              PARAM 1885..1886
+                IDENT_PAT 1885..1886
+                  NAME 1885..1886
+                    IDENT 1885..1886 "y"
+              PIPE 1886..1887 "|"
+            BIN_EXPR 1888..1893
+              PATH_EXPR 1888..1889
+                PATH 1888..1889
+                  IDENT 1888..1889 "x"
+              PLUS 1890..1891 "+"
+              PATH_EXPR 1892..1893
+                PATH 1892..1893
+                  IDENT 1892..1893 "y"
+        SEMICOLON 1893..1894 ";"
+      LET_STMT 1899..1944
+        LET_KW 1899..1902 "let"
+        IDENT_PAT 1903..1905
+          NAME 1903..1905
+            IDENT 1903..1905 "hr"
+        EQ 1906..1907 "="
+        CLOSURE_EXPR 1908..1943
+          FOR_BINDER 1908..1915
+            FOR_KW 1908..1911 "for"
+            GENERIC_PARAMS 1911..1915
+              LT 1911..1912 "<"
+              LIFETIME_PARAM 1912..1914
+                LIFETIME 1912..1914 "'a"
+              GT 1914..1915 ">"
+          CLOSURE_PARAMS 1916..1927
+            PIPE 1916..1917 "|"
+            PARAM 1917..1926
+              IDENT_PAT 1917..1918
+                NAME 1917..1918
+                  IDENT 1917..1918 "x"
+              COLON 1918..1919 ":"
+              REF_TYPE 1920..1926
+                AMP 1920..1921 "&"
+                LIFETIME 1921..1923 "'a"
+                PATH_TYPE 1924..1926
+                  PATH 1924..1926
+                    IDENT 1924..1926 "u8"
+            PIPE 1926..1927 "|"
+          RET_TYPE 1928..1937
+            THIN_ARROW 1928..1930 "->"
+            REF_TYPE 1931..1937
+              AMP 1931..1932 "&"
+              LIFETIME 1932..1934 "'a"
+              PATH_TYPE 1935..1937
+                PATH 1935..1937
+                  IDENT 1935..1937 "u8"
+          BLOCK 1938..1943
+            L_BRACE 1938..1939 "{"
+            PATH_EXPR 1940..1941
+              PATH 1940..1941
+                IDENT 1940..1941 "x"
+            R_BRACE 1942..1943 "}"
+        SEMICOLON 1943..1944 ";"
+      R_BRACE 1945..1946 "}"
+  FN 1948..2193
+    FN_KW 1948..1950 "fn"
+    NAME 1951..1957
+      IDENT 1951..1957 "chains"
+    PARAM_LIST 1957..1959
+      L_PAREN 1957..1958 "("
+      R_PAREN 1958..1959 ")"
+    RET_TYPE 1960..1976
+      THIN_ARROW 1960..1962 "->"
+      PATH_TYPE 1963..1976
+        PATH 1963..1976
+          IDENT 1963..1969 "Result"
+          GENERIC_ARGS 1969..1976
+            LT 1969..1970 "<"
+            TYPE_ARG 1970..1972
+              TUPLE_TYPE 1970..1972
+                L_PAREN 1970..1971 "("
+                R_PAREN 1971..1972 ")"
+            COMMA 1972..1973 ","
+            TYPE_ARG 1974..1975
+              PATH_TYPE 1974..1975
+                PATH 1974..1975
+                  IDENT 1974..1975 "E"
+            GT 1975..1976 ">"
+    BLOCK 1977..2193
+      L_BRACE 1977..1978 "{"
+      LET_STMT 1983..2057
+        LET_KW 1983..1986 "let"
+        IDENT_PAT 1987..1988
+          NAME 1987..1988
+            IDENT 1987..1988 "a"
+        EQ 1989..1990 "="
+        IF_EXPR 1991..2056
+          IF_KW 1991..1993 "if"
+          BIN_EXPR 1994..2039
+            BIN_EXPR 1994..2030
+              LET_EXPR 1994..2011
+                LET_KW 1994..1997 "let"
+                TUPLE_STRUCT_PAT 1998..2005
+                  PATH 1998..2002
+                    IDENT 1998..2002 "Some"
+                  L_PAREN 2002..2003 "("
+                  IDENT_PAT 2003..2004
+                    NAME 2003..2004
+                      IDENT 2003..2004 "x"
+                  R_PAREN 2004..2005 ")"
+                EQ 2006..2007 "="
+                PATH_EXPR 2008..2011
+                  PATH 2008..2011
+                    IDENT 2008..2011 "opt"
+              AMP2 2012..2014 "&&"
+              LET_EXPR 2015..2030
+                LET_KW 2015..2018 "let"
+                TUPLE_STRUCT_PAT 2019..2024
+                  PATH 2019..2021
+                    IDENT 2019..2021 "Ok"
+                  L_PAREN 2021..2022 "("
+                  IDENT_PAT 2022..2023
+                    NAME 2022..2023
+                      IDENT 2022..2023 "y"
+                  R_PAREN 2023..2024 ")"
+                EQ 2025..2026 "="
+                PATH_EXPR 2027..2030
+                  PATH 2027..2030
+                    IDENT 2027..2030 "res"
+            AMP2 2031..2033 "&&"
+            BIN_EXPR 2034..2039
+              PATH_EXPR 2034..2035
+                PATH 2034..2035
+                  IDENT 2034..2035 "x"
+              GT 2036..2037 ">"
+              PATH_EXPR 2038..2039
+                PATH 2038..2039
+                  IDENT 2038..2039 "y"
+          BLOCK 2040..2045
+            L_BRACE 2040..2041 "{"
+            PATH_EXPR 2042..2043
+              PATH 2042..2043
+                IDENT 2042..2043 "x"
+            R_BRACE 2044..2045 "}"
+          ELSE_KW 2046..2050 "else"
+          BLOCK 2051..2056
+            L_BRACE 2051..2052 "{"
+            LITERAL 2053..2054
+              INT 2053..2054 "0"
+            R_BRACE 2055..2056 "}"
+        SEMICOLON 2056..2057 ";"
+      EXPR_STMT 2062..2105
+        WHILE_EXPR 2062..2105
+          WHILE_KW 2062..2067 "while"
+          BIN_EXPR 2068..2102
+            LET_EXPR 2068..2093
+              LET_KW 2068..2071 "let"
+              TUPLE_STRUCT_PAT 2072..2079
+                PATH 2072..2076
+                  IDENT 2072..2076 "Some"
+                L_PAREN 2076..2077 "("
+                IDENT_PAT 2077..2078
+                  NAME 2077..2078
+                    IDENT 2077..2078 "x"
+                R_PAREN 2078..2079 ")"
+              EQ 2080..2081 "="
+              METHOD_CALL_EXPR 2082..2093
+                PATH_EXPR 2082..2087
+                  PATH 2082..2087
+                    IDENT 2082..2087 "stack"
+                DOT 2087..2088 "."
+                IDENT 2088..2091 "pop"
+                ARG_LIST 2091..2093
+                  L_PAREN 2091..2092 "("
+                  R_PAREN 2092..2093 ")"
+            AMP2 2094..2096 "&&"
+            BIN_EXPR 2097..2102
+              PATH_EXPR 2097..2098
+                PATH 2097..2098
+                  IDENT 2097..2098 "x"
+              GT 2099..2100 ">"
+              LITERAL 2101..2102
+                INT 2101..2102 "0"
+          BLOCK 2103..2105
+            L_BRACE 2103..2104 "{"
+            R_BRACE 2104..2105 "}"
+      EXPR_STMT 2110..2159
+        METHOD_CALL_EXPR 2110..2158
+          MATCH_EXPR 2110..2141
+            MATCH_KW 2110..2115 "match"
+            PATH_EXPR 2116..2117
+              PATH 2116..2117
+                IDENT 2116..2117 "x"
+            MATCH_ARM_LIST 2118..2141
+              L_BRACE 2118..2119 "{"
+              MATCH_ARM 2128..2135
+                WILDCARD_PAT 2128..2129
+                  UNDERSCORE 2128..2129 "_"
+                FAT_ARROW 2130..2132 "=>"
+                BLOCK 2133..2135
+                  L_BRACE 2133..2134 "{"
+                  R_BRACE 2134..2135 "}"
+              R_BRACE 2140..2141 "}"
+          DOT 2146..2147 "."
+          IDENT 2147..2156 "to_string"
+          ARG_LIST 2156..2158
+            L_PAREN 2156..2157 "("
+            R_PAREN 2157..2158 ")"
+        SEMICOLON 2158..2159 ";"
+      EXPR_STMT 2164..2180
+        ASSIGN_EXPR 2164..2179
+          TUPLE_EXPR 2164..2170
+            L_PAREN 2164..2165 "("
+            UNDERSCORE_EXPR 2165..2166
+              UNDERSCORE 2165..2166 "_"
+            COMMA 2166..2167 ","
+            PATH_EXPR 2168..2169
+              PATH 2168..2169
+                IDENT 2168..2169 "b"
+            R_PAREN 2169..2170 ")"
+          EQ 2171..2172 "="
+          TUPLE_EXPR 2173..2179
+            L_PAREN 2173..2174 "("
+            LITERAL 2174..2175
+              INT 2174..2175 "1"
+            COMMA 2175..2176 ","
+            LITERAL 2177..2178
+              INT 2177..2178 "2"
+            R_PAREN 2178..2179 ")"
+        SEMICOLON 2179..2180 ";"
+      CALL_EXPR 2185..2191
+        PATH_EXPR 2185..2187
+          PATH 2185..2187
+            IDENT 2185..2187 "Ok"
+        ARG_LIST 2187..2191
+          L_PAREN 2187..2188 "("
+          TUPLE_EXPR 2188..2190
+            L_PAREN 2188..2189 "("
+            R_PAREN 2189..2190 ")"
+          R_PAREN 2190..2191 ")"
+      R_BRACE 2192..2193 "}"
+  EOF 2194..2194 ""
