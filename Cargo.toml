@@ -55,5 +55,12 @@ lto = "fat"
 codegen-units = 1
 debug = "line-tables-only"
 
+# What is shipped: the release build without debug information and symbols, which are four
+# fifths of the file. Profiles of crashes are taken with a release build instead.
+[profile.dist]
+inherits = "release"
+debug = false
+strip = true
+
 [profile.test]
 opt-level = 1
