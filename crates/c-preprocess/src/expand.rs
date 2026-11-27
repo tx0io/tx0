@@ -13,7 +13,7 @@ use crate::lex;
 use crate::macros::{Builtin, Macro, NOT_PARAM, Shape};
 use crate::map::ARGUMENT;
 use crate::pp::Pp;
-use crate::token::{DIRECTIVE, Kind, LINE_START, Loc, Run, SPACE, Token, spaced};
+use crate::token::{DIRECTIVE, Kind, LINE_START, Loc, RUN, Run, SPACE, Token, spaced};
 use crate::{Severity, Sym};
 
 /// The arguments of one use of a function-like macro.
@@ -77,11 +77,12 @@ fn result_flags(name: Token) -> u8 {
 /// A replacement with its padding moved onto the tokens after it, and without
 /// placemarkers unless `placemarkers`. Padding after the last token is kept as one padding
 /// token with `keep_last`.
-fn fold_padding(tokens: Vec<Token>, keep_last: bool, placemarkers: bool) -> Vec<Token> {
-    let mut out = Vec::with_capacity(tokens.len());
+fn fold_padding(mut tokens: Vec<Token>, keep_last: bool, placemarkers: bool) -> Vec<Token> {
     let mut run = Run::NONE;
     let mut last = None;
-    for mut t in tokens {
+    let mut kept = 0;
+    for k in 0..tokens.len() {
+        let mut t = tokens[k];
         match t.kind {
             Kind::Placemarker if !placemarkers => {}
             Kind::Padding => {
@@ -93,14 +94,16 @@ fn fold_padding(tokens: Vec<Token>, keep_last: bool, placemarkers: bool) -> Vec<
                     t.flags = run.then(Run::of(t.flags)).into_flags(t.flags);
                     run = Run::NONE;
                 }
-                out.push(t);
+                tokens[kept] = t;
+                kept += 1;
             }
         }
     }
+    tokens.truncate(kept);
     if let Some(last) = last.filter(|_| keep_last && run != Run::NONE) {
-        out.push(Token { flags: run.into_flags(0), ..last });
+        tokens.push(Token { flags: run.into_flags(0), ..last });
     }
-    out
+    tokens
 }
 
 /// `SOURCE_DATE_EPOCH` as GCC reads it: decimal digits after optional blanks, from 0 to
@@ -313,9 +316,12 @@ impl Pp<'_> {
                 t.flags = (t.flags & !LINE_START) | SPACE;
             }
             let arg = raw.last_mut().expect("an argument");
-            let run = if arg.is_empty() { Run::NONE } else { padding.then(Run::of(t.flags)) };
-            t.flags = run.into_flags(t.flags);
-            padding = Run::NONE;
+            if arg.is_empty() {
+                t.flags &= !RUN;
+            } else if padding != Run::NONE {
+                t.flags = padding.then(Run::of(t.flags)).into_flags(t.flags);
+                padding = Run::NONE;
+            }
             arg.push(t);
         };
         self.collecting -= 1;
