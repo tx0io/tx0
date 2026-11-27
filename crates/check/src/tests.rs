@@ -353,6 +353,44 @@ fn an_analysis_is_cached_under_the_content_it_was_made_from() {
     assert_eq!(after.contents["main.go"], crate::content_fingerprint(clean.as_bytes()));
 }
 
+#[test]
+fn a_panic_while_analysing_a_file_is_reported_and_the_check_goes_on() {
+    let dir = tx0_testkit::TempDir::new();
+    std::fs::write(dir.path().join("a.go"), "package a\n").unwrap();
+    std::fs::write(dir.path().join("b.go"), "package main\n\nfunc main() {\n\tx := 1\n\tx = x\n\t_ = x\n}\n")
+        .unwrap();
+    let entry = |path: &str| Entry {
+        path: path.into(),
+        stat: Stat { size: 0, mtime_ns: 0, ctime_ns: 0, inode: 0 },
+        content: tx0_index::fingerprint_file(&dir.path().join(path)).unwrap(),
+    };
+    let go = tx0_go_rules::pack();
+    // A parser with a bug that only `a.go` reaches.
+    let pack = LanguagePack {
+        parse: |text| {
+            assert!(text != b"package a\n", "a parser bug");
+            tx0_go::parse(text)
+        },
+        ..go
+    };
+    let config = Config::default();
+    let files = [entry("a.go"), entry("b.go")];
+    let request = Request {
+        root: dir.path(),
+        files: &files,
+        config: &config,
+        cache: None,
+        today: Date { year: 2026, month: 1, day: 1 },
+        threads: 2,
+        tool_version: "test",
+    };
+    let report = crate::Checker::new(vec![pack]).check(&request).unwrap();
+    let rules: Vec<(&str, &str)> =
+        report.findings.iter().map(|f| (f.path.as_str(), f.rule.as_str())).collect();
+    assert_eq!(rules, [("a.go", tx0_rule::INTERNAL_RULE), ("b.go", "tx0/go:self-assignment")]);
+    assert!(report.findings[0].message.contains("a parser bug"), "{}", report.findings[0].message);
+}
+
 /// A rule that reads the trimmed content of the nearest `version.txt`.
 struct Versioned(RuleInfo);
 

@@ -10,6 +10,7 @@
 use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::io;
+use std::panic::{self, AssertUnwindSafe};
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -186,7 +187,7 @@ impl Checker {
         let facts = project_facts(request.root, path, &rules);
         let key = cache_key(request, pack, path, content_fingerprint(text.as_bytes()), &rules, &facts);
         let analysis = self.cached(request, key).unwrap_or_else(|| {
-            let analysis = analyze_in(pack, &rules, path, text, &facts);
+            let analysis = analyze_guarded(pack, &rules, path, text, &facts);
             self.store(request, key, &analysis);
             analysis
         });
@@ -262,7 +263,7 @@ impl Checker {
         } else {
             cache_key(request, pack, &entry.path, content, &rules, &facts)
         };
-        let analysis = analyze_in(pack, &rules, &entry.path, &text, &facts);
+        let analysis = analyze_guarded(pack, &rules, &entry.path, &text, &facts);
         self.store(request, key, &analysis);
         Ok(Some(FileOutcome {
             path: entry.path.clone(),
@@ -284,6 +285,24 @@ impl Checker {
         }
         memory.insert(key, analysis.clone());
     }
+}
+
+/// [`analyze_in`], with a panic outside the rules, which [`analyze_in`] catches itself, as
+/// in a parser, reported as a finding of the file instead of ending the check.
+fn analyze_guarded(
+    pack: &LanguagePack,
+    rules: &[(&dyn Rule, &Effective)],
+    path: &str,
+    text: &str,
+    facts: &[Option<String>],
+) -> Analysis {
+    panic::catch_unwind(AssertUnwindSafe(|| analyze_in(pack, rules, path, text, facts))).unwrap_or_else(
+        |payload| Analysis {
+            findings: vec![tx0_rule::failure(path, "the analysis", &*payload)],
+            lines: vec![0],
+            ..Analysis::default()
+        },
+    )
 }
 
 /// The fingerprint of a file's content, as the index takes it.
