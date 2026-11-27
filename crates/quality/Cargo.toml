@@ -9,6 +9,7 @@ publish.workspace = true
 
 [dependencies]
 tx0-config.workspace = true
+tx0-coverage.workspace = true
 tx0-diagnostics.workspace = true
 tx0-fingerprint.workspace = true
 tx0-index.workspace = true

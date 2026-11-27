@@ -18,6 +18,7 @@ use tx0_metrics::{FileMetrics, TokenStream, Totals, cache};
 use tx0_rule::LanguagePack;
 use tx0_store::SegmentStore;
 
+pub mod coverage;
 pub mod duplication;
 pub mod json;
 pub mod metrics_report;
@@ -196,6 +197,17 @@ enum Parsed {
     Generated,
     Unreadable,
     Gone,
+}
+
+/// The lines added or changed since a revision, by path: sorted, non-overlapping,
+/// inclusive ranges.
+pub type NewLines = std::collections::BTreeMap<String, Vec<(u32, u32)>>;
+
+/// Whether `line` is in one of `ranges`, which are sorted and do not overlap.
+#[must_use]
+pub fn contains(ranges: &[(u32, u32)], line: u32) -> bool {
+    let i = ranges.partition_point(|&(_, end)| end < line);
+    ranges.get(i).is_some_and(|&(start, _)| start <= line)
 }
 
 /// Whether `path` is one of `scope` or below one of them; an empty scope holds everything.

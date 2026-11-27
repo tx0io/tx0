@@ -64,3 +64,23 @@ pub(crate) fn duplicates(table: &Item<'_>, errors: &mut Vec<ConfigError>) -> Dup
     }
     out
 }
+
+/// Coverage reports to read, from `[coverage]`.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct CoverageReports {
+    /// Paths of lcov, Cobertura or `JaCoCo` reports, relative to the root.
+    pub reports: Vec<String>,
+    pub at: Option<Position>,
+}
+
+pub(crate) fn coverage(table: &Item<'_>, errors: &mut Vec<ConfigError>) -> CoverageReports {
+    let mut out = CoverageReports { at: Some(table.position()), ..CoverageReports::default() };
+    unknown_keys(table, &["reports"], errors);
+    if let Ok(Some(item)) = table.optional("reports") {
+        match strings(&item) {
+            Ok(list) => out.reports = list.into_iter().map(|(s, _)| s).collect(),
+            Err(e) => errors.push(e),
+        }
+    }
+    out
+}

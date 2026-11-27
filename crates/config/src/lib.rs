@@ -27,6 +27,6 @@ mod suggest;
 
 pub use catalog::{Catalog, Param, ParamValue, Preset, RuleInfo, Tier};
 pub use config::{Config, ConfigError, Gate, Level, Override, RuleSetting, Setting};
-pub use quality::Duplicates;
+pub use quality::{CoverageReports, Duplicates};
 pub use resolve::{Effective, Reason, matches_any, resolve, resolve_rule};
 pub use suggest::closest;

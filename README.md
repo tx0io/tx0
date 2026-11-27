@@ -124,6 +124,7 @@ tx0 fix --dry-run --diff        # show them as a diff instead
 tx0 explain tx0/go:self-assignment
 tx0 rules --path src/main.go    # the rules, and whether each runs on a file
 tx0 metrics                     # lines, complexity, nesting and duplicated code
+tx0 coverage --since main       # line coverage from test reports, also of new lines
 tx0 help                        # every command and option
 ```
 
@@ -148,7 +149,7 @@ error and 3 when tx0 could not run. Without a gate, any finding fails it.
   and offers fixes as quick fixes.
 - `tx0 mcp` is a tool server for coding agents, speaking the Model Context Protocol over
   standard input and output, with the tools `check`, `check_text` (for content not saved
-  yet), `fix`, `explain`, `suppress`, `rules`, `status` and the read-only `metrics`.
+  yet), `fix`, `explain`, `suppress`, `rules`, `status` and the read-only `metrics` and `coverage`.
   Results come as structured content and as text in the agent format. For Claude Code,
   for example: `claude mcp add tx0 -- tx0 mcp`.
 - `tx0 hook` is meant for the post-edit hooks of coding agents. It checks the edited files,
@@ -254,6 +255,10 @@ The same report lists duplicated code, found by comparing normalized tokens acro
 tree. With a `[duplicates]` table in `tx0.toml`, `tx0 check` also reports each copy as a
 finding; [docs/duplication.md](docs/duplication.md) describes the search.
 
+`tx0 coverage` reads line coverage from lcov, Cobertura and JaCoCo reports, maps their
+paths to the files of the tree and shows the coverage of the lines changed since a
+revision ([docs/coverage.md](docs/coverage.md)).
+
 ## Speed
 
 [ARCHITECTURE.md](ARCHITECTURE.md) explains how fingerprints let tx0 skip unchanged files
@@ -325,7 +330,8 @@ are added.
 | [`tx0-store`](crates/store) | Content-addressed stores: append-only segments with collection to a budget, and a plain directory layout |
 | [`tx0-index`](crates/index) | File index that reads only changed files, git-compatible ignore rules, a Merkle tree |
 | [`tx0-metrics`](crates/metrics) | Measures of files and functions, and token streams for finding duplicated code |
-| [`tx0-quality`](crates/quality) | Metrics of a tree and their reports |
+| [`tx0-quality`](crates/quality) | Metrics, duplication and coverage of a tree, and their reports |
+| [`tx0-coverage`](crates/coverage) | Line coverage from lcov, Cobertura and JaCoCo reports, mapped to the files of a tree |
 | [`tx0-config`](crates/config) | The rule catalog, `tx0.toml`, and which rules apply to a file and why |
 | [`tx0-diagnostics`](crates/diagnostics) | Findings and fixes, written for people, as JSON lines and as SARIF |
 | [`tx0-sys`](crates/sys) | Change notifications from the operating system; the only crate with `unsafe` |

@@ -12,11 +12,13 @@ use std::time::Instant;
 mod agents;
 mod changes;
 mod check;
+mod coverage;
 mod explain;
 mod fix;
 mod last;
 pub mod lsp;
 pub mod mcp;
+mod newcode;
 mod quality;
 mod report;
 mod suppress;
@@ -58,6 +60,12 @@ commands:
     --top N              list the N functions that rank highest (default 10)
     --sort S             rank by complexity (default), nesting, length or params
     --files              list every file (human format)
+  coverage               line coverage from lcov, Cobertura or JaCoCo reports
+    --coverage FILE      a report; may be repeated; by default [coverage] reports
+    --changed, --since REV
+                         also the coverage of the lines changed since REV
+    --format F           human (default) or json
+    --top N              list the N files with the most lines not run (default 10)
   explain RULE|ID        what a rule finds and how to configure and suppress it; for the id
                          of a finding, also the finding and its fix
   explain RULE FILE [ROOT]
@@ -166,6 +174,7 @@ pub fn run(args: &[String], context: &Context, out: &mut dyn Write) -> Result<()
             check::run(&target, &options, &context, out)
         }
         ["metrics", rest @ ..] => quality::metrics(rest, &context, out),
+        ["coverage", rest @ ..] => coverage::run(rest, &context, out),
         ["fix", rest @ ..] => {
             let mut rest = rest.to_vec();
             let options = fix::Options {
@@ -264,7 +273,7 @@ pub(crate) fn take_text<'a>(args: &mut Vec<&'a str>, name: &str) -> Result<Optio
 }
 
 /// Every value of an option that may be given more than once.
-fn take_all<'a>(args: &mut Vec<&'a str>, name: &str) -> Result<Vec<&'a str>, Error> {
+pub(crate) fn take_all<'a>(args: &mut Vec<&'a str>, name: &str) -> Result<Vec<&'a str>, Error> {
     let mut values = Vec::new();
     while let Some(value) = take_text(args, name)? {
         values.push(value);

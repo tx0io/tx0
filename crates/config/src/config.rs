@@ -3,7 +3,7 @@ use std::fmt;
 
 use tx0_toml::{Document, Item, Position, Value};
 
-use crate::{Catalog, Duplicates, ParamValue, Tier, closest};
+use crate::{Catalog, CoverageReports, Duplicates, ParamValue, Tier, closest};
 
 /// How a finding is reported, or that the rule does not run.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -120,6 +120,8 @@ pub struct Config {
     pub gate: Gate,
     /// How duplicated code is searched for, from `[duplicates]`.
     pub duplicates: Duplicates,
+    /// Coverage reports, from `[coverage]`.
+    pub coverage: CoverageReports,
     pub rules: Vec<RuleSetting>,
     pub overrides: Vec<Override>,
 }
@@ -134,6 +136,7 @@ impl Default for Config {
             baseline: None,
             gate: Gate::default(),
             duplicates: Duplicates::default(),
+            coverage: CoverageReports::default(),
             rules: Vec::new(),
             overrides: Vec::new(),
         }
@@ -182,8 +185,8 @@ impl From<tx0_toml::Error> for ConfigError {
     }
 }
 
-const TOP_LEVEL: [&str; 8] =
-    ["tier", "presets", "exclude", "baseline", "gate", "duplicates", "rules", "overrides"];
+const TOP_LEVEL: [&str; 9] =
+    ["tier", "presets", "exclude", "baseline", "gate", "duplicates", "coverage", "rules", "overrides"];
 const GATE_KEYS: [&str; 4] = ["errors", "warnings", "notes", "findings"];
 const OVERRIDE_KEYS: [&str; 2] = ["paths", "rules"];
 
@@ -294,6 +297,9 @@ fn read(document: &Document, errors: &mut Vec<ConfigError>) -> Config {
     }
     if let Ok(Some(item)) = root.optional("duplicates") {
         config.duplicates = crate::quality::duplicates(&item, errors);
+    }
+    if let Ok(Some(item)) = root.optional("coverage") {
+        config.coverage = crate::quality::coverage(&item, errors);
     }
     if let Ok(Some(item)) = root.optional("rules") {
         config.rules = rule_settings(&item, errors);

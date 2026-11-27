@@ -151,6 +151,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "tx0-coverage"
+version = "0.0.0"
+
+[[package]]
 name = "tx0-dataflow"
 version = "0.0.0"
 dependencies = [
@@ -292,6 +296,7 @@ name = "tx0-quality"
 version = "0.0.0"
 dependencies = [
  "tx0-config",
+ "tx0-coverage",
  "tx0-diagnostics",
  "tx0-fingerprint",
  "tx0-go-rules",

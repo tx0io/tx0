@@ -130,6 +130,7 @@ impl Server<'_> {
                     "rules" => self.rules(&args),
                     "status" => self.status(),
                     "metrics" => self.metrics(&args),
+                    "coverage" => self.coverage(&args),
                     _ => return Err(RpcError::new(codes::INVALID_PARAMS, format!("unknown tool `{name}`"))),
                 };
                 // Failures of a tool are results the agent should see, not protocol errors.
@@ -387,6 +388,18 @@ impl Server<'_> {
             args.integer("top")?,
             args.string("sort")?.as_deref(),
         )?;
+        Ok(Reply { text, structured: Some(structured) })
+    }
+
+    fn coverage(&self, args: &Args<'_>) -> Result<Reply, String> {
+        let since = match (args.bool("changed")?, args.string("since")?) {
+            (true, Some(_)) => return Err("`changed` and `since` exclude each other".into()),
+            (true, None) => Some(("HEAD".to_owned(), true)),
+            (false, revision) => revision.map(|r| (r, false)),
+        };
+        let tree = self.tree()?;
+        let (text, structured) =
+            crate::coverage::tool(&tree, &args.strings("reports")?, since.as_ref(), args.integer("top")?)?;
         Ok(Reply { text, structured: Some(structured) })
     }
 
@@ -666,6 +679,12 @@ fn tools() -> Value {
             "metrics",
             "Measure the tree or some paths: lines of code, comment lines, complexity, nesting (complexity weighted by depth), length and parameters of functions, with totals, the functions that rank highest, and duplicated code. Read-only.",
             crate::quality::METRICS_INPUT,
+            None,
+        ),
+        tool(
+            "coverage",
+            "Line coverage from lcov, Cobertura or JaCoCo reports, mapped to the files of the tree: the total, the files with the most lines not run and, with `changed` or `since`, the coverage of the changed lines with the lines not run. Read-only.",
+            crate::coverage::COVERAGE_INPUT,
             None,
         ),
     ])
