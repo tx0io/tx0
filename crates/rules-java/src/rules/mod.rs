@@ -7,11 +7,15 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_rule::Rule;
 
 mod abs_of_hash;
+mod accessibility_override;
+mod any_origin_allowed;
 mod array_equals;
 mod array_to_string;
 mod assert_side_effect;
+mod assignment_as_condition;
 mod atomic_equals;
 mod bool_literal_comparison;
+mod boolean_ternary;
 mod boxed_identity;
 mod boxing_constructor;
 mod broad_throw;
@@ -21,19 +25,27 @@ mod catch_throwable;
 mod char_as_capacity;
 mod class_name_comparison;
 mod clone_without_super;
+mod collapsible_if;
+mod command_from_strings;
 mod compare_min_value;
 mod compare_subtraction;
 mod compare_to_constant;
+mod constant_iv;
 mod constant_overflow;
+mod cookie_protection_off;
+mod default_typing_enabled;
 mod diamond;
 mod doubled_unary;
 mod duplicate_condition;
 mod duplicate_factory_element;
+mod empty_block;
 mod empty_catch;
 mod equals_null;
 mod equals_overload;
 mod equals_unrelated_type;
 mod equals_without_hashcode;
+mod exposed_static_state;
+mod externalizable_without_no_arg;
 mod finalize_call;
 mod finalize_override;
 mod finalize_without_super;
@@ -41,13 +53,17 @@ mod finally_jump;
 mod float_equality;
 mod format_arguments;
 mod generic_throws;
+mod hardcoded_credential;
 mod has_next_calls_next;
 mod hashcode_without_equals;
 mod identical_branches;
 mod identical_operands;
 mod ignored_result;
+mod ignored_serial_version;
+mod ignored_serialization_hook;
 mod impossible_mask;
 mod inexact_bigdecimal_literal;
+mod instantiable_utility_class;
 mod int_bits_to_double;
 mod integer_division;
 mod inverted_clamp;
@@ -56,38 +72,54 @@ mod lock_on_get_class;
 mod lock_on_lock_object;
 mod lock_on_value;
 mod lost_exception_cause;
+mod method_named_like_class;
+mod missing_serial_version;
 mod misspelled_object_method;
 mod modified_while_iterating;
 mod monitor_on_thread;
 mod monitor_without_lock;
+mod mutable_enum_field;
 mod nan_check;
+mod native_deserialization;
 mod negative_size_check;
+mod nested_conditional;
 mod notify_one;
 mod null_from_to_string;
 mod null_where_empty_expected;
 mod odd_remainder;
 mod optional_null_comparison;
+mod overridable_call_in_constructor;
 mod overwritten_increment;
+mod predictable_secret;
 mod primitive_array_as_list;
 mod print_stack_trace;
 mod quadratic_string_building;
+mod query_from_strings;
 mod reference_comparison;
+mod reflective_class_load;
 mod scale_sensitive_equals;
+mod seeded_secure_random;
 mod self_assignment;
 mod self_bulk_operation;
 mod shared_unsafe_instance;
 mod shift_range;
+mod short_crypto_key;
 mod single_pass_loop;
 mod single_use_random;
 mod sleep_while_locked;
 mod split_metacharacter;
+mod stray_semicolon_body;
 mod string_identity;
 mod swallowed_interrupt;
 mod swapped_assign_operator;
+mod switch_fallthrough;
+mod switch_shape;
 mod thread_run;
 mod thread_without_task;
 mod throw_in_finally;
 mod truncated_random;
+mod trust_all_certificates;
+mod unhardened_xml_parser;
 mod unlock_outside_finally;
 mod unsafe_lazy_init;
 mod unthrown_exception;
@@ -95,13 +127,27 @@ mod untyped_to_array_cast;
 mod unused_stream;
 mod volatile_compound;
 mod wait_outside_loop;
+mod weak_crypto_algorithm;
 mod week_year_pattern;
+mod world_writable_file;
 mod wrong_loop_direction;
 mod zero_core_threads;
 
 /// Every rule of the pack.
 #[must_use]
 pub fn all() -> Vec<Box<dyn Rule>> {
+    let mut rules = Vec::new();
+    rules.extend(basics());
+    rules.extend(exceptions_and_contracts());
+    rules.extend(concurrency());
+    rules.extend(collections_and_numbers());
+    rules.extend(security());
+    rules.extend(design());
+    rules
+}
+
+/// The first rules of the pack: operands, conditions and common API mistakes.
+fn basics() -> Vec<Box<dyn Rule>> {
     vec![
         Box::new(self_assignment::SelfAssignment::new()),
         Box::new(identical_operands::IdenticalOperands::new()),
@@ -135,6 +181,11 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(nan_check::NanCheck::new()),
         Box::new(bool_literal_comparison::BoolLiteralComparison::new()),
         Box::new(diamond::Diamond::new()),
+    ]
+}
+/// Exceptions and the contracts of `Object` methods.
+fn exceptions_and_contracts() -> Vec<Box<dyn Rule>> {
+    vec![
         Box::new(catch_throwable::CatchThrowable::new()),
         Box::new(empty_catch::EmptyCatch::new()),
         Box::new(catch_null_pointer::CatchNullPointer::new()),
@@ -154,6 +205,11 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(null_from_to_string::NullFromToString::new()),
         Box::new(has_next_calls_next::HasNextCallsNext::new()),
         Box::new(char_as_capacity::CharAsCapacity::new()),
+    ]
+}
+/// Locks, monitors and threads.
+fn concurrency() -> Vec<Box<dyn Rule>> {
+    vec![
         Box::new(lock_on_value::LockOnValue::new()),
         Box::new(lock_on_get_class::LockOnGetClass::new()),
         Box::new(lock_on_lock_object::LockOnLockObject::new()),
@@ -169,6 +225,11 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(thread_without_task::ThreadWithoutTask::new()),
         Box::new(zero_core_threads::ZeroCoreThreads::new()),
         Box::new(atomic_equals::AtomicEquals::new()),
+    ]
+}
+/// Collections, numbers, streams and loops.
+fn collections_and_numbers() -> Vec<Box<dyn Rule>> {
+    vec![
         Box::new(self_bulk_operation::SelfBulkOperation::new()),
         Box::new(untyped_to_array_cast::UntypedToArrayCast::new()),
         Box::new(primitive_array_as_list::PrimitiveArrayAsList::new()),
@@ -194,6 +255,50 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(class_name_comparison::ClassNameComparison::new()),
         Box::new(quadratic_string_building::QuadraticStringBuilding::new()),
         Box::new(key_set_lookup::KeySetLookup::new()),
+    ]
+}
+/// Security patterns: injection, cryptography, certificates and permissions.
+fn security() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(command_from_strings::CommandFromStrings::new()),
+        Box::new(query_from_strings::QueryFromStrings::new()),
+        Box::new(weak_crypto_algorithm::WeakCryptoAlgorithm::new()),
+        Box::new(predictable_secret::PredictableSecret::new()),
+        Box::new(hardcoded_credential::HardcodedCredential::new()),
+        Box::new(unhardened_xml_parser::UnhardenedXmlParser::new()),
+        Box::new(trust_all_certificates::TrustAllCertificates::new()),
+        Box::new(constant_iv::ConstantIv::new()),
+        Box::new(short_crypto_key::ShortCryptoKey::new()),
+        Box::new(world_writable_file::WorldWritableFile::new()),
+        Box::new(any_origin_allowed::AnyOriginAllowed::new()),
+        Box::new(seeded_secure_random::SeededSecureRandom::new()),
+        Box::new(default_typing_enabled::DefaultTypingEnabled::new()),
+        Box::new(native_deserialization::NativeDeserialization::new()),
+        Box::new(reflective_class_load::ReflectiveClassLoad::new()),
+        Box::new(accessibility_override::AccessibilityOverride::new()),
+        Box::new(cookie_protection_off::CookieProtectionOff::new()),
+    ]
+}
+/// Class design, serialization, `switch` and control flow.
+fn design() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(ignored_serial_version::IgnoredSerialVersion::new()),
+        Box::new(missing_serial_version::MissingSerialVersion::new()),
+        Box::new(ignored_serialization_hook::IgnoredSerializationHook::new()),
+        Box::new(externalizable_without_no_arg::ExternalizableWithoutNoArg::new()),
+        Box::new(exposed_static_state::ExposedStaticState::new()),
+        Box::new(instantiable_utility_class::InstantiableUtilityClass::new()),
+        Box::new(overridable_call_in_constructor::OverridableCallInConstructor::new()),
+        Box::new(mutable_enum_field::MutableEnumField::new()),
+        Box::new(method_named_like_class::MethodNamedLikeClass::new()),
+        Box::new(switch_fallthrough::SwitchFallthrough::new()),
+        Box::new(switch_shape::SwitchShape::new()),
+        Box::new(stray_semicolon_body::StraySemicolonBody::new()),
+        Box::new(assignment_as_condition::AssignmentAsCondition::new()),
+        Box::new(boolean_ternary::BooleanTernary::new()),
+        Box::new(nested_conditional::NestedConditional::new()),
+        Box::new(collapsible_if::CollapsibleIf::new()),
+        Box::new(empty_block::EmptyBlock::new()),
     ]
 }
 

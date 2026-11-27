@@ -1,11 +1,11 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_java::kind::{ARRAY_TYPE, DIMS, DOT3, L_BRACK, METHOD_CALL, PRIMITIVE_TYPE};
+use tx0_java::kind::{ARRAY_TYPE, DIMS, DOT3, L_BRACK, PRIMITIVE_TYPE};
 use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
 use crate::scope::Scopes;
-use crate::syntax::{Call, one_line};
+use crate::syntax::{calls_named, one_line};
 use crate::types::names_class;
 
 /// `Arrays.asList(counts)` with an `int[]` makes a list with one element, the array
@@ -43,8 +43,7 @@ impl Rule for PrimitiveArrayAsList {
 
     fn check(&self, cx: &mut Context<'_>) {
         let scopes = Scopes::of(cx);
-        for expr in cx.nodes_of(METHOD_CALL) {
-            let Some(call) = Call::of(expr) else { continue };
+        for (expr, call) in calls_named(cx, &["asList"]) {
             let Some(receiver) = call.receiver else { continue };
             let Some((class, method)) =
                 FACTORIES.iter().find(|(c, m)| call.named(m) && names_class(&scopes, receiver, c))

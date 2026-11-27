@@ -1,12 +1,12 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_java::kind::{LAMBDA_EXPR, LITERAL, METHOD_CALL, METHOD_DECL, NULL_KW, RETURN_STMT};
+use tx0_java::kind::{LAMBDA_EXPR, LITERAL, METHOD_DECL, NULL_KW, RETURN_STMT};
 use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
 use crate::decl::{return_type, simple_name};
 use crate::scope::Scopes;
-use crate::syntax::{Call, enclosing, unparen};
+use crate::syntax::{calls_named, enclosing, unparen};
 use crate::types::names_class;
 
 /// `Optional` stands for a value that may be missing, so that callers need not check for
@@ -41,8 +41,7 @@ impl Rule for NullWhereEmptyExpected {
     fn check(&self, cx: &mut Context<'_>) {
         let scopes = Scopes::of(cx);
         let mut found: Vec<(SyntaxNode<'_>, &str)> = Vec::new();
-        for expr in cx.nodes_of(METHOD_CALL) {
-            let Some(call) = Call::of(expr) else { continue };
+        for (expr, call) in calls_named(cx, &["of"]) {
             let optional = call.receiver.is_some_and(|r| names_class(&scopes, r, "java.util.Optional"));
             if optional && call.named("of") && call.arguments().next().is_some_and(is_null) {
                 found.push((expr, "`Optional.of(null)` throws a `NullPointerException`"));

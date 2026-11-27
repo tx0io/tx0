@@ -1,10 +1,10 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_java::kind::{METHOD_CALL, PRIVATE_KW};
+use tx0_java::kind::PRIVATE_KW;
 use tx0_rule::{Context, Rule};
 
 use super::info;
 use crate::decl::has_modifier;
-use crate::syntax::{Call, enclosing, holds_monitor};
+use crate::syntax::{calls_named, enclosing, holds_monitor};
 
 /// `wait()`, `notify()` and `notifyAll()` throw `IllegalMonitorStateException` unless the
 /// thread holds the object's monitor, so they belong inside `synchronized` code.
@@ -38,8 +38,7 @@ impl Rule for MonitorWithoutLock {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        for expr in cx.nodes_of(METHOD_CALL) {
-            let Some(call) = Call::of(expr) else { continue };
+        for (expr, call) in calls_named(cx, &["wait", "notify", "notifyAll"]) {
             let monitor = (call.named("wait") && call.arg_count() <= 2)
                 || ((call.named("notify") || call.named("notifyAll")) && call.arg_count() == 0);
             if !monitor || holds_monitor(expr) {

@@ -1,9 +1,9 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_java::kind::{METHOD_CALL, SUPER_EXPR};
+use tx0_java::kind::SUPER_EXPR;
 use tx0_rule::{Context, Rule};
 
 use super::info;
-use crate::syntax::Call;
+use crate::syntax::calls_named;
 
 /// `resource.finalize()` called by hand runs the finalizer while the object is still in
 /// use, and the collector runs it again later: whatever it releases is released twice.
@@ -35,8 +35,7 @@ impl Rule for FinalizeCall {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        for expr in cx.nodes_of(METHOD_CALL) {
-            let Some(call) = Call::of(expr) else { continue };
+        for (expr, call) in calls_named(cx, &["finalize"]) {
             if !call.named("finalize")
                 || call.arg_count() != 0
                 || call.receiver.is_some_and(|r| r.kind() == SUPER_EXPR)

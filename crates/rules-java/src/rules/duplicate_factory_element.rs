@@ -1,11 +1,11 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_java::kind::{LITERAL, METHOD_CALL, NAME_REF};
+use tx0_java::kind::{LITERAL, NAME_REF};
 use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
 use crate::scope::Scopes;
-use crate::syntax::{Call, one_line, same_tokens, unparen};
+use crate::syntax::{calls_named, one_line, same_tokens, unparen};
 use crate::types::names_class;
 
 /// `Set.of("a", "b", "a")` and `Map.of("k", 1, "k", 2)` throw `IllegalArgumentException`
@@ -41,8 +41,7 @@ impl Rule for DuplicateFactoryElement {
 
     fn check(&self, cx: &mut Context<'_>) {
         let scopes = Scopes::of(cx);
-        for expr in cx.nodes_of(METHOD_CALL) {
-            let Some(call) = Call::of(expr) else { continue };
+        for (_, call) in calls_named(cx, &["of"]) {
             let Some(receiver) = call.receiver.filter(|_| call.named("of")) else { continue };
             let args: Vec<SyntaxNode<'_>> = call.arguments().map(unparen).collect();
             let keys: Vec<SyntaxNode<'_>> = if names_class(&scopes, receiver, "java.util.Set") {

@@ -1,9 +1,8 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_java::kind::METHOD_CALL;
 use tx0_rule::{Context, Rule};
 
 use super::info;
-use crate::syntax::Call;
+use crate::syntax::calls_named;
 
 /// `e.printStackTrace()` writes to the standard error stream, which servers and libraries
 /// often do not show or keep, and bypasses the logging the program configured. Logging the
@@ -34,8 +33,7 @@ impl Rule for PrintStackTrace {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        for expr in cx.nodes_of(METHOD_CALL) {
-            let Some(call) = Call::of(expr) else { continue };
+        for (expr, call) in calls_named(cx, &["printStackTrace"]) {
             if call.named("printStackTrace") && call.arg_count() == 0 && call.receiver.is_some() {
                 cx.report(expr, "the exception is printed to standard error")
                     .note("log it or pass it on instead")

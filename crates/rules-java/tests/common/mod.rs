@@ -1,4 +1,5 @@
-//! What the tests of every Java rule share.
+//! What the tests of every Java rule share. Each test uses only some of it.
+#![allow(dead_code)]
 
 use std::fmt::Write as _;
 
@@ -18,6 +19,19 @@ pub(crate) fn example(name: &str, text: &str) {
     let pack = pack_with(Vec::new());
     check_example(&pack, rule.as_ref(), text);
     check_variants(&pack, rule.as_ref(), text, VARIANTS);
+}
+
+/// Checks a rule whose findings depend on comments, as a comment can say that code is
+/// meant: the variants that add comments are left out.
+pub(crate) fn example_where_comments_matter(name: &str, text: &str) {
+    let tree = tx0_java::parse(text.as_bytes());
+    assert!(tree.errors().is_empty(), "the example is not valid Java: {:?}", tree.errors());
+    let rule = rule(name);
+    let pack = pack_with(Vec::new());
+    check_example(&pack, rule.as_ref(), text);
+    let variants: Vec<Variant> =
+        VARIANTS.iter().copied().filter(|(name, _)| !name.contains("comment")).collect();
+    check_variants(&pack, rule.as_ref(), text, &variants);
 }
 
 /// Changes that keep the meaning of Java code and must keep every finding and its

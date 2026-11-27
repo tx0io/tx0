@@ -1,12 +1,12 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_java::kind::{ARG_LIST, CLASS_TYPE, LITERAL, METHOD_CALL, NEW_EXPR};
+use tx0_java::kind::{ARG_LIST, CLASS_TYPE, LITERAL, NEW_EXPR};
 use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
 use crate::decl::names_type;
 use crate::scope::Scopes;
-use crate::syntax::{Call, unparen};
+use crate::syntax::{calls_named, unparen};
 use crate::types::names_class;
 
 /// `new ScheduledThreadPoolExecutor(0)` or `Executors.newScheduledThreadPool(0)` makes a
@@ -49,8 +49,7 @@ impl Rule for ZeroCoreThreads {
                 found.push(arg);
             }
         }
-        for expr in cx.nodes_of(METHOD_CALL) {
-            let Some(call) = Call::of(expr) else { continue };
+        for (_, call) in calls_named(cx, &["newScheduledThreadPool"]) {
             let executors =
                 call.receiver.is_some_and(|r| names_class(&scopes, r, "java.util.concurrent.Executors"));
             if executors

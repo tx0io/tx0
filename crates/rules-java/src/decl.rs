@@ -128,6 +128,24 @@ pub(crate) fn is_method(method: SyntaxNode<'_>, method_name: &str, params: usize
     name(method) == Some(method_name.as_bytes()) && parameters(method).len() == params
 }
 
+/// Whether a comment on a line of its own lies within a node, between its first and last
+/// token. A comment at the end of a line of code, after its first token, does not count.
+pub(crate) fn has_own_line_comment(node: SyntaxNode<'_>) -> bool {
+    node.tokens().skip(1).any(|t| own_line_comment(t))
+}
+
+/// Whether a token is preceded by a comment that starts a line.
+pub(crate) fn own_line_comment(token: tx0_syntax::SyntaxToken<'_>) -> bool {
+    let mut new_line = false;
+    for piece in token.leading_trivia() {
+        if piece.class() == tx0_syntax::TriviaClass::Comment && new_line {
+            return true;
+        }
+        new_line |= piece.text().contains(&b'\n');
+    }
+    false
+}
+
 /// Whether any comment lies within a node, between its first and last token.
 pub(crate) fn has_comment(node: SyntaxNode<'_>) -> bool {
     node.tokens().skip(1).any(|t| t.leading_trivia().any(|p| p.class() == tx0_syntax::TriviaClass::Comment))

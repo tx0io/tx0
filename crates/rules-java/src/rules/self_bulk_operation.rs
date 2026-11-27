@@ -1,10 +1,10 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_java::kind::{FIELD_ACCESS, METHOD_CALL, NAME_REF, THIS_EXPR};
+use tx0_java::kind::{FIELD_ACCESS, NAME_REF, THIS_EXPR};
 use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
-use crate::syntax::{Call, asserted, one_line, same_tokens, unparen};
+use crate::syntax::{asserted, calls_named, one_line, same_tokens, unparen};
 
 /// `items.addAll(items)`, `items.removeAll(items)`, `items.retainAll(items)` and
 /// `items.containsAll(items)` pass a collection to its own bulk method. Adding a list to
@@ -39,8 +39,7 @@ impl Rule for SelfBulkOperation {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        for expr in cx.nodes_of(METHOD_CALL) {
-            let Some(call) = Call::of(expr) else { continue };
+        for (expr, call) in calls_named(cx, &["addAll", "removeAll", "retainAll", "containsAll"]) {
             if call.arg_count() != 1 || !BULK.iter().any(|m| call.named(m)) {
                 continue;
             }

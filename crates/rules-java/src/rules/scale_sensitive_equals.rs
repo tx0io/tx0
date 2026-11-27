@@ -1,10 +1,9 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_java::kind::METHOD_CALL;
 use tx0_rule::{Context, Rule};
 
 use super::info;
 use crate::scope::Scopes;
-use crate::syntax::{Call, asserted, one_line};
+use crate::syntax::{asserted, calls_named, one_line};
 use crate::types::{Type, type_of};
 
 /// `price.equals(limit)` on `BigDecimal` compares the scale as well as the value:
@@ -40,8 +39,7 @@ impl Rule for ScaleSensitiveEquals {
 
     fn check(&self, cx: &mut Context<'_>) {
         let scopes = Scopes::of(cx);
-        for expr in cx.nodes_of(METHOD_CALL) {
-            let Some(call) = Call::of(expr) else { continue };
+        for (expr, call) in calls_named(cx, &["equals"]) {
             if !call.named("equals") || call.arg_count() != 1 || asserted(expr) {
                 continue;
             }

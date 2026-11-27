@@ -1,0 +1,25 @@
+mod common;
+
+use common::example;
+
+#[test]
+fn query_from_strings() {
+    example(
+        "query-from-strings",
+        r#"
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.sql.Statement;
+
+class Users {
+  void find(Connection c, Statement s, String name) throws SQLException {
+    s.executeQuery("SELECT * FROM users WHERE name = '" + name + "'"); // want "the query is put together from strings at run time"
+    String sql = "DELETE FROM users WHERE id = " + name;
+    s.executeUpdate(sql); // want "the query is put together"
+    c.prepareStatement("SELECT * FROM users WHERE name = ?");
+    s.execute("SELECT 1");
+  }
+}
+"#,
+    );
+}

@@ -1,9 +1,8 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_java::kind::METHOD_CALL;
 use tx0_rule::{Context, Rule};
 
 use super::info;
-use crate::syntax::{Call, in_loop};
+use crate::syntax::{calls_named, in_loop};
 
 /// `lock.wait()` can return without a `notify`, a spurious wakeup, and another thread may
 /// have changed the condition again between the `notify` and the moment this thread runs.
@@ -37,8 +36,7 @@ impl Rule for WaitOutsideLoop {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        for expr in cx.nodes_of(METHOD_CALL) {
-            let Some(call) = Call::of(expr) else { continue };
+        for (expr, call) in calls_named(cx, &["wait"]) {
             if !call.named("wait") || call.arg_count() > 2 || in_loop(expr) {
                 continue;
             }

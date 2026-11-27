@@ -1,10 +1,9 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_java::kind::METHOD_CALL;
 use tx0_rule::{Context, Rule};
 
 use super::info;
 use crate::scope::Scopes;
-use crate::syntax::{Call, one_line};
+use crate::syntax::{calls_named, one_line};
 use crate::types::is_class;
 
 /// `counter.equals(other)` on an `AtomicInteger`, `AtomicLong` or `AtomicBoolean` compares
@@ -43,8 +42,7 @@ impl Rule for AtomicEquals {
 
     fn check(&self, cx: &mut Context<'_>) {
         let scopes = Scopes::of(cx);
-        for expr in cx.nodes_of(METHOD_CALL) {
-            let Some(call) = Call::of(expr) else { continue };
+        for (expr, call) in calls_named(cx, &["equals"]) {
             if !call.named("equals") || call.arg_count() != 1 {
                 continue;
             }

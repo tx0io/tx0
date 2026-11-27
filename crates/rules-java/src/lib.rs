@@ -16,6 +16,7 @@ use tx0_syntax::SyntaxNode;
 mod decl;
 mod rules;
 pub mod scope;
+mod strings;
 mod syntax;
 pub mod types;
 

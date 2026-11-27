@@ -1,10 +1,9 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_java::kind::METHOD_CALL;
 use tx0_rule::{Context, Rule};
 
 use super::info;
 use crate::scope::Scopes;
-use crate::syntax::{Call, holds_monitor};
+use crate::syntax::{calls_named, holds_monitor};
 use crate::types::names_class;
 
 /// `Thread.sleep` inside `synchronized` code keeps the monitor for the whole pause: every
@@ -37,8 +36,7 @@ impl Rule for SleepWhileLocked {
 
     fn check(&self, cx: &mut Context<'_>) {
         let scopes = Scopes::of(cx);
-        for expr in cx.nodes_of(METHOD_CALL) {
-            let Some(call) = Call::of(expr) else { continue };
+        for (expr, call) in calls_named(cx, &["sleep"]) {
             if !call.named("sleep")
                 || !call.receiver.is_some_and(|r| names_class(&scopes, r, "java.lang.Thread"))
             {

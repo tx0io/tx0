@@ -335,3 +335,37 @@ pub(crate) fn holds_monitor(node: SyntaxNode<'_>) -> bool {
 pub(crate) fn in_loop(node: SyntaxNode<'_>) -> bool {
     enclosing(node).any(|a| LOOPS.contains(&a.kind()))
 }
+
+/// The method calls of a file by the name of the method, built once per file, so that a
+/// rule that looks for a few method names pays only for calls of those names.
+struct CallNames(Vec<(Box<[u8]>, tx0_syntax::NodeId)>);
+
+/// The calls of methods with one of the given names, in text order, taken apart.
+pub(crate) fn calls_named<'a>(cx: &Context<'a>, names: &[&str]) -> Vec<(SyntaxNode<'a>, Call<'a>)> {
+    let index = cx.shared(|_| {
+        let mut calls: Vec<(Box<[u8]>, tx0_syntax::NodeId)> = cx
+            .nodes_of(METHOD_CALL)
+            .filter_map(|n| Call::of(n).map(|c| (Box::from(c.name.text()), n.id())))
+            .collect();
+        calls.sort();
+        CallNames(calls)
+    });
+    let tree = cx.tree();
+    let mut found: Vec<(SyntaxNode<'a>, Call<'a>)> = Vec::new();
+    for name in names {
+        let start = index.0.partition_point(|(n, _)| **n < *name.as_bytes());
+        for (n, id) in &index.0[start..] {
+            if **n != *name.as_bytes() {
+                break;
+            }
+            let node = tree.node(*id);
+            if let Some(call) = Call::of(node) {
+                found.push((node, call));
+            }
+        }
+    }
+    if names.len() > 1 {
+        found.sort_by_key(|(n, _)| n.text_range().start);
+    }
+    found
+}

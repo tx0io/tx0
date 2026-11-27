@@ -1,10 +1,9 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_java::kind::METHOD_CALL;
 use tx0_rule::{Context, Rule};
 
 use super::info;
 use crate::scope::Scopes;
-use crate::syntax::{Call, one_line};
+use crate::syntax::{calls_named, one_line};
 use crate::types::{Type, type_of};
 
 /// `worker.wait()` or `worker.notify()` on a `Thread` uses the thread object as a monitor,
@@ -38,8 +37,7 @@ impl Rule for MonitorOnThread {
 
     fn check(&self, cx: &mut Context<'_>) {
         let scopes = Scopes::of(cx);
-        for expr in cx.nodes_of(METHOD_CALL) {
-            let Some(call) = Call::of(expr) else { continue };
+        for (expr, call) in calls_named(cx, &["wait", "notify", "notifyAll"]) {
             if !(call.named("wait") || call.named("notify") || call.named("notifyAll")) {
                 continue;
             }

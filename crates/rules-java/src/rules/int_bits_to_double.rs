@@ -1,10 +1,9 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_java::kind::METHOD_CALL;
 use tx0_rule::{Context, Rule};
 
 use super::info;
 use crate::scope::Scopes;
-use crate::syntax::{Call, one_line};
+use crate::syntax::{calls_named, one_line};
 use crate::types::{names_class, type_of, unbox};
 
 /// `Double.longBitsToDouble(bits)` with an `int` widens the `int` to a `long` first, with
@@ -38,8 +37,7 @@ impl Rule for IntBitsToDouble {
 
     fn check(&self, cx: &mut Context<'_>) {
         let scopes = Scopes::of(cx);
-        for expr in cx.nodes_of(METHOD_CALL) {
-            let Some(call) = Call::of(expr) else { continue };
+        for (_, call) in calls_named(cx, &["longBitsToDouble"]) {
             if !call.named("longBitsToDouble") || call.arg_count() != 1 {
                 continue;
             }
