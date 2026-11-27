@@ -10,17 +10,24 @@ use tx0_syntax::SyntaxNode;
 use crate::scope::{Scopes, Target};
 use crate::syntax::{has_directive, in_macro_use, recovered};
 
+mod assignment_in_condition;
 mod bitwise_precedence;
 mod constant_assignment_condition;
 mod double_free;
 mod duplicate_case;
 mod duplicate_condition;
 mod empty_if_body;
+mod empty_parameter_list;
+mod fallthrough;
 mod format_arguments;
 mod free_non_heap;
 mod gets;
+mod identical_branches;
 mod identical_operands;
+mod lowercase_long_suffix;
+mod malloc_strlen;
 mod memset_swapped;
+mod not_precedence;
 mod return_local_address;
 mod self_assignment;
 mod shift_range;
@@ -28,6 +35,7 @@ mod sizeof_array_parameter;
 mod sizeof_pointer_length;
 mod string_comparison;
 mod strncat_size;
+mod strncpy_source_length;
 mod unsigned_zero_comparison;
 
 /// Every rule of the pack.
@@ -38,6 +46,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(identical_operands::IdenticalOperands::new()),
         Box::new(duplicate_condition::DuplicateCondition::new()),
         Box::new(duplicate_case::DuplicateCase::new()),
+        Box::new(identical_branches::IdenticalBranches::new()),
         Box::new(sizeof_array_parameter::SizeofArrayParameter::new()),
         Box::new(sizeof_pointer_length::SizeofPointerLength::new()),
         Box::new(memset_swapped::MemsetSwapped::new()),
@@ -53,6 +62,13 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(constant_assignment_condition::ConstantAssignmentCondition::new()),
         Box::new(bitwise_precedence::BitwisePrecedence::new()),
         Box::new(strncat_size::StrncatSize::new()),
+        Box::new(fallthrough::Fallthrough::new()),
+        Box::new(malloc_strlen::MallocStrlen::new()),
+        Box::new(not_precedence::NotPrecedence::new()),
+        Box::new(assignment_in_condition::AssignmentInCondition::new()),
+        Box::new(strncpy_source_length::StrncpySourceLength::new()),
+        Box::new(empty_parameter_list::EmptyParameterList::new()),
+        Box::new(lowercase_long_suffix::LowercaseLongSuffix::new()),
     ]
 }
 

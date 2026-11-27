@@ -17,7 +17,9 @@ fn every_rule_has_an_id_in_the_c_package_and_a_summary() {
     let count = ids.len();
     ids.dedup();
     assert_eq!(ids.len(), count, "rule ids are unique");
-    assert!(rules.iter().any(|r| r.info().tier == Tier::Default));
+    for tier in [Tier::Default, Tier::Recommended, Tier::Strict] {
+        assert!(rules.iter().any(|r| r.info().tier == tier), "{tier:?}");
+    }
 }
 
 #[test]
