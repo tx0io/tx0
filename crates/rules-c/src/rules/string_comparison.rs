@@ -40,9 +40,8 @@ impl Rule for StringComparison {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
         let scopes = Scopes::of(cx);
-        for expr in tree.root().descendants().filter(|n| n.kind() == BINARY_EXPR) {
+        for expr in cx.nodes_of(BINARY_EXPR) {
             let Some(op) = operation(expr) else { continue };
             if op.op() != EQ2 && op.op() != NEQ {
                 continue;

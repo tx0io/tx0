@@ -40,8 +40,7 @@ impl Rule for EmptyParameterList {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
-        for def in tree.root().descendants().filter(|n| n.kind() == FUNCTION_DEF) {
+        for def in cx.nodes_of(FUNCTION_DEF) {
             let Some(declarator) = def.children().find(|c| DECLARATORS.contains(&c.kind())) else { continue };
             let Some(params) = definition_params(declarator) else { continue };
             let tokens: Vec<_> = params.tokens().collect();

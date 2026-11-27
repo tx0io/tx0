@@ -36,8 +36,7 @@ impl Rule for SwappedAssignOperator {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
-        for expr in tree.root().descendants().filter(|n| n.kind() == ASSIGN_EXPR) {
+        for expr in cx.nodes_of(ASSIGN_EXPR) {
             let Some(op) = operation(expr).filter(|op| op.operator == "=") else { continue };
             let value = op.right;
             if value.kind() != PREFIX_EXPR {

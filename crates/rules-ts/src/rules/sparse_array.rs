@@ -41,8 +41,7 @@ impl Rule for SparseArray {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
-        for array in tree.root().descendants().filter(|n| n.kind() == ARRAY_EXPR) {
+        for array in cx.nodes_of(ARRAY_EXPR) {
             let holes = holes(array);
             if holes.is_empty() || access(array).writes() || recovered(array) {
                 continue;

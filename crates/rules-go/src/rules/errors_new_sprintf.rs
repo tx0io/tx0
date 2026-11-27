@@ -46,7 +46,7 @@ impl Rule for ErrorsNewSprintf {
             return;
         }
         let scopes = Scopes::of(cx);
-        for call in tree.root().descendants().filter(|n| n.kind() == CALL_EXPR) {
+        for call in cx.nodes_of(CALL_EXPR) {
             if call.first_child().and_then(|c| scopes.imported(c)) != Some((b"errors", b"New")) {
                 continue;
             }

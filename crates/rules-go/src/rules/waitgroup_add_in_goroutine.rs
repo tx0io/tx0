@@ -49,7 +49,7 @@ impl Rule for WaitGroupAddInGoroutine {
             return;
         }
         let scopes = Scopes::of(cx);
-        for stmt in tree.root().descendants().filter(|n| n.kind() == GO_STMT) {
+        for stmt in cx.nodes_of(GO_STMT) {
             let Some(body) = goroutine_body(stmt) else { continue };
             if body.descendants().any(|n| n.kind() == GO_STMT) {
                 continue;

@@ -39,8 +39,7 @@ impl Rule for DuplicateCase {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
-        for switch in tree.root().descendants().filter(|n| n.kind() == SWITCH_STMT) {
+        for switch in cx.nodes_of(SWITCH_STMT) {
             let mut seen: Vec<SyntaxNode<'_>> = Vec::new();
             for clause in switch.children().filter(|c| c.kind() == CASE_CLAUSE) {
                 let Some(test) = clause.first_child().map(unparen) else { continue };

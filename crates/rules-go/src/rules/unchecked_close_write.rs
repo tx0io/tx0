@@ -67,7 +67,7 @@ impl Rule for UncheckedCloseWrite {
             return;
         }
         let scopes = Scopes::of(cx);
-        for defer in tree.root().descendants().filter(|n| n.kind() == DEFER_STMT) {
+        for defer in cx.nodes_of(DEFER_STMT) {
             let Some(file) = defer.child(CALL_EXPR).and_then(|call| receiver_of(call, b"Close")) else {
                 continue;
             };

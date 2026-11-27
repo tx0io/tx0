@@ -44,7 +44,7 @@ impl Rule for RegexpInLoop {
             return;
         }
         let scopes = Scopes::of(cx);
-        for call in tree.root().descendants().filter(|n| n.kind() == CALL_EXPR) {
+        for call in cx.nodes_of(CALL_EXPR) {
             let Some(callee) = call.first_child() else { continue };
             let Some((b"regexp", function)) = scopes.imported(callee) else { continue };
             if !COMPILE.iter().any(|c| c.as_bytes() == function) {

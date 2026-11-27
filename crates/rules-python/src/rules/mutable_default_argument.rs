@@ -46,9 +46,8 @@ impl Rule for MutableDefaultArgument {
         if cx.path().rsplit_once('.').is_some_and(|(_, extension)| extension == "pyi") {
             return;
         }
-        let tree = cx.tree();
         let mut scopes = None;
-        for param in tree.root().descendants().filter(|n| n.kind() == PARAM) {
+        for param in cx.nodes_of(PARAM) {
             let mut after_eq =
                 param.elements().skip_while(|e| !matches!(e, Element::Token(t) if t.kind() == EQ)).skip(1);
             let Some(default) = after_eq.next().and_then(Element::into_node) else { continue };

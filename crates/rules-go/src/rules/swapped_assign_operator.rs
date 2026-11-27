@@ -38,8 +38,7 @@ impl Rule for SwappedAssignOperator {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
-        for stmt in tree.root().descendants().filter(|n| n.kind() == ASSIGN_STMT) {
+        for stmt in cx.nodes_of(ASSIGN_STMT) {
             let Some(eq) = stmt.child_token(EQ) else { continue };
             let Some(value) = stmt.children().nth(1).and_then(single) else { continue };
             if value.kind() != UNARY_EXPR {

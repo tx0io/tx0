@@ -38,8 +38,7 @@ impl Rule for EqualsNull {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
-        for expr in tree.root().descendants().filter(|n| n.kind() == METHOD_CALL) {
+        for expr in cx.nodes_of(METHOD_CALL) {
             let Some(call) = Call::of(expr) else { continue };
             if !call.named("equals") || call.receiver.is_none() || call.arg_count() != 1 {
                 continue;

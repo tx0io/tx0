@@ -38,8 +38,7 @@ impl Rule for AssertTuple {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
-        for stmt in tree.root().descendants().filter(|n| n.kind() == ASSERT_STMT) {
+        for stmt in cx.nodes_of(ASSERT_STMT) {
             let Some(test) = stmt.first_child().filter(|n| n.kind() == TUPLE_EXPR) else { continue };
             let elements: Vec<SyntaxNode<'_>> = test.children().collect();
             if elements.is_empty() {

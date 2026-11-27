@@ -40,9 +40,8 @@ impl Rule for RaiseNotImplemented {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
         let mut scopes = None;
-        for stmt in tree.root().descendants().filter(|n| n.kind() == RAISE_STMT) {
+        for stmt in cx.nodes_of(RAISE_STMT) {
             let Some(raised) = stmt.first_child().map(unparen) else { continue };
             let name =
                 if raised.kind() == CALL_EXPR { raised.first_child().map(unparen) } else { Some(raised) };

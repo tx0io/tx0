@@ -40,8 +40,7 @@ impl Rule for Eqeqeq {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
-        for expr in tree.root().descendants().filter(|n| n.kind() == BINARY_EXPR) {
+        for expr in cx.nodes_of(BINARY_EXPR) {
             let Some(op) = operation(expr) else { continue };
             let strict = match op.operator {
                 "==" => "===",

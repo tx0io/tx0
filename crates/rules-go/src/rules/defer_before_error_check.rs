@@ -47,9 +47,8 @@ impl Rule for DeferBeforeErrorCheck {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
         let mut scopes = None;
-        for defer in tree.root().descendants().filter(|n| n.kind() == DEFER_STMT) {
+        for defer in cx.nodes_of(DEFER_STMT) {
             let Some(assignment) = previous_statement(defer) else { continue };
             let Some((first, err)) = call_results(assignment) else { continue };
             let Some(deferred) = defer.child(CALL_EXPR).and_then(SyntaxNode::first_child) else { continue };

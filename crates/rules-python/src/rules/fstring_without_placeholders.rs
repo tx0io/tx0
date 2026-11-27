@@ -38,8 +38,7 @@ impl Rule for FstringWithoutPlaceholders {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
-        for literal in tree.root().descendants().filter(|n| n.kind() == STRING_LIT) {
+        for literal in cx.nodes_of(STRING_LIT) {
             let fstrings: Vec<_> = literal.children().filter(|n| n.kind() == FSTRING).collect();
             if fstrings.is_empty() || literal.descendants().any(|n| n.kind() == REPLACEMENT_FIELD) {
                 continue;

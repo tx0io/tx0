@@ -45,9 +45,8 @@ impl Rule for EqualsWithoutHashcode {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
         let scopes = Scopes::of(cx);
-        for class in tree.root().descendants().filter(|n| n.kind() == CLASS_DECL) {
+        for class in cx.nodes_of(CLASS_DECL) {
             let abstract_ = class.child(MODIFIERS).is_some_and(|m| m.child_token(ABSTRACT_KW).is_some());
             let Some(body) = class.child(CLASS_BODY) else { continue };
             if abstract_ || class.child(EXTENDS_CLAUSE).is_some() {

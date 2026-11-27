@@ -45,8 +45,7 @@ impl Rule for DeferInLoop {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
-        for stmt in tree.root().descendants().filter(|n| n.kind() == DEFER_STMT) {
+        for stmt in cx.nodes_of(DEFER_STMT) {
             let Some(enclosing) =
                 stmt.ancestors().find(|n| [FOR_STMT, FUNC_LIT, FUNC_DECL].contains(&n.kind()))
             else {

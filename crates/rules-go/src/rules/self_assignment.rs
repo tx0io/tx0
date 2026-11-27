@@ -34,8 +34,7 @@ impl Rule for SelfAssignment {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
-        for stmt in tree.root().descendants().filter(|n| n.kind() == ASSIGN_STMT) {
+        for stmt in cx.nodes_of(ASSIGN_STMT) {
             if stmt.child_token(EQ).is_none() {
                 continue;
             }

@@ -39,9 +39,8 @@ impl Rule for DeleteVariable {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
         let mut scopes = None;
-        for expr in tree.root().descendants().filter(|n| n.kind() == PREFIX_EXPR) {
+        for expr in cx.nodes_of(PREFIX_EXPR) {
             if expr.child_token(DELETE_KW).is_none() {
                 continue;
             }

@@ -47,10 +47,9 @@ impl Rule for DuplicateCase {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
         let scopes = Scopes::of(cx);
         let mut values = Values { scopes: &scopes, enumerators: HashMap::new() };
-        for switch in tree.root().descendants().filter(|n| n.kind() == SWITCH_STMT) {
+        for switch in cx.nodes_of(SWITCH_STMT) {
             let labels = switch
                 .descendants()
                 .filter(|n| n.kind() == CASE_LABEL)

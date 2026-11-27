@@ -38,9 +38,8 @@ impl Rule for EmptyIfBody {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
         let scopes = Scopes::of(cx);
-        for stmt in tree.root().descendants().filter(|n| n.kind() == IF_STMT) {
+        for stmt in cx.nodes_of(IF_STMT) {
             let parts: Vec<_> = stmt.children().filter(|c| !is_directive(c.kind())).collect();
             let [condition, body] = parts.as_slice() else { continue };
             if body.kind() != EMPTY_STMT {

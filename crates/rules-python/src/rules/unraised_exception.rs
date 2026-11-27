@@ -41,9 +41,8 @@ impl Rule for UnraisedException {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
         let mut scopes = None;
-        for stmt in tree.root().descendants().filter(|n| n.kind() == EXPR_STMT) {
+        for stmt in cx.nodes_of(EXPR_STMT) {
             let Some(call) = stmt.first_child().map(unparen).filter(|c| c.kind() == CALL_EXPR) else {
                 continue;
             };

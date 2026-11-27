@@ -46,9 +46,8 @@ impl Rule for Fallthrough {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
         let scopes = Scopes::of(cx);
-        for switch in tree.root().descendants().filter(|n| n.kind() == SWITCH_STMT) {
+        for switch in cx.nodes_of(SWITCH_STMT) {
             let Some(body) = switch.children().find(|c| c.kind() == COMPOUND_STMT) else { continue };
             let children: Vec<_> = body.children().collect();
             // The last statement of the current case, once it has one.

@@ -51,8 +51,7 @@ impl Rule for StructTag {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
-        for structure in tree.root().descendants().filter(|n| n.kind() == STRUCT_TYPE) {
+        for structure in cx.nodes_of(STRUCT_TYPE) {
             // The `json` names of the struct's exported fields so far, with their field.
             let mut names: Vec<(Vec<u8>, SyntaxNode<'_>)> = Vec::new();
             for field in structure.children().filter(|n| n.kind() == FIELD_DECL) {

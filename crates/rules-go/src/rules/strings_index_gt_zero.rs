@@ -46,7 +46,7 @@ impl Rule for StringsIndexGtZero {
             return;
         }
         let scopes = Scopes::of(cx);
-        for expr in tree.root().descendants().filter(|n| n.kind() == BINARY_EXPR) {
+        for expr in cx.nodes_of(BINARY_EXPR) {
             let operands: Vec<SyntaxNode<'_>> = expr.children().map(unparen).collect();
             let call = match (operator(expr), operands.as_slice()) {
                 (Some(op), [call, zero]) if op == GT && is_zero(*zero) => *call,

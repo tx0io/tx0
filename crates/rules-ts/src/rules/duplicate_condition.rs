@@ -39,8 +39,7 @@ impl Rule for DuplicateCondition {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
-        for first in tree.root().descendants().filter(|n| n.kind() == IF_STMT) {
+        for first in cx.nodes_of(IF_STMT) {
             // Each chain is walked once, from its first `if`.
             if first.parent().is_some_and(|p| p.kind() == IF_STMT && p.children().nth(2) == Some(first)) {
                 continue;

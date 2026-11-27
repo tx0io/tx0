@@ -42,8 +42,7 @@ impl Rule for Fallthrough {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
-        for switch in tree.root().descendants().filter(|n| n.kind() == SWITCH_STMT) {
+        for switch in cx.nodes_of(SWITCH_STMT) {
             let clauses: Vec<SyntaxNode<'_>> =
                 switch.children().filter(|c| c.kind() == CASE_CLAUSE || c.kind() == DEFAULT_CLAUSE).collect();
             for pair in clauses.windows(2) {

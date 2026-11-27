@@ -36,12 +36,11 @@ impl Rule for DoubleFree {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
         let scopes = Scopes::of(cx);
         if !library_function(&scopes, b"free") {
             return;
         }
-        for block in tree.root().descendants().filter(|n| n.kind() == COMPOUND_STMT) {
+        for block in cx.nodes_of(COMPOUND_STMT) {
             let statements: Vec<_> = block.children().collect();
             for (i, first) in statements.iter().enumerate() {
                 let Some((decl, _)) = freed(&scopes, *first) else { continue };

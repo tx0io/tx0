@@ -51,8 +51,7 @@ impl Rule for DuplicateClassMember {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
-        let bodies = tree.root().descendants().filter(|n| n.kind() == CLASS_BODY);
+        let bodies = cx.nodes_of(CLASS_BODY);
         for body in bodies.filter(|b| b.parent().is_none_or(|c| c.child_token(DECLARE_KW).is_none())) {
             let mut seen: Vec<(bool, String, Part, SyntaxNode<'_>)> = Vec::new();
             for member in body.children() {

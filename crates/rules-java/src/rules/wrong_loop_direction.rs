@@ -45,9 +45,8 @@ impl Rule for WrongLoopDirection {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
         let mut scopes = None;
-        for stmt in tree.root().descendants().filter(|n| n.kind() == FOR_STMT) {
+        for stmt in cx.nodes_of(FOR_STMT) {
             let (Some(init), Some(update)) = (stmt.child(FOR_INIT), stmt.child(FOR_UPDATE)) else { continue };
             let Some(condition) = stmt.children().find(|c| c.kind() == BINARY_EXPR) else { continue };
             let mut steps = update.children();

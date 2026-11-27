@@ -42,8 +42,7 @@ impl Rule for Diamond {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
-        for declarator in tree.root().descendants().filter(|n| n.kind() == DECLARATOR) {
+        for declarator in cx.nodes_of(DECLARATOR) {
             let Some(holder) =
                 declarator.parent().filter(|p| p.kind() == FIELD_DECL || p.kind() == LOCAL_VAR_DECL)
             else {

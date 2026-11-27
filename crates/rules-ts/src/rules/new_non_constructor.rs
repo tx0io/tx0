@@ -38,9 +38,8 @@ impl Rule for NewNonConstructor {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
         let mut scopes = None;
-        for new in tree.root().descendants().filter(|n| n.kind() == NEW_EXPR) {
+        for new in cx.nodes_of(NEW_EXPR) {
             let Some(callee) = new.first_child() else { continue };
             let scopes = scopes.get_or_insert_with(|| Scopes::of(cx));
             let Some(name @ ("Symbol" | "BigInt")) = scopes.global(callee) else { continue };

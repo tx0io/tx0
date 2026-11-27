@@ -40,8 +40,7 @@ impl Rule for SwallowedInterrupt {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
-        for clause in tree.root().descendants().filter(|n| n.kind() == CATCH_CLAUSE) {
+        for clause in cx.nodes_of(CATCH_CLAUSE) {
             let Some(param) = clause.child(PARAM) else { continue };
             let Some(ty) = type_child(param) else { continue };
             let interrupted = std::iter::once(ty).chain(ty.children()).any(|t| {

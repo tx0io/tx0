@@ -50,7 +50,7 @@ impl Rule for FatalInGoroutine {
             return;
         }
         let scopes = Scopes::of(cx);
-        for stmt in tree.root().descendants().filter(|n| n.kind() == GO_STMT) {
+        for stmt in cx.nodes_of(GO_STMT) {
             let Some(literal) = stmt.child(CALL_EXPR).and_then(SyntaxNode::first_child).map(unparen) else {
                 continue;
             };

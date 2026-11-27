@@ -41,9 +41,8 @@ impl Rule for SplitMetacharacter {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
         let scopes = Scopes::of(cx);
-        for expr in tree.root().descendants().filter(|n| n.kind() == METHOD_CALL) {
+        for expr in cx.nodes_of(METHOD_CALL) {
             let Some(call) = Call::of(expr) else { continue };
             if !call.named("split") || !(1..=2).contains(&call.arg_count()) || recovered(expr) {
                 continue;

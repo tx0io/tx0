@@ -44,8 +44,7 @@ impl Rule for IsLiteral {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
-        for compare in tree.root().descendants().filter(|n| n.kind() == COMPARE_EXPR) {
+        for compare in cx.nodes_of(COMPARE_EXPR) {
             let elements: Vec<Element<'_>> = compare.elements().collect();
             for (at, element) in elements.iter().enumerate() {
                 let Element::Token(is) = *element else { continue };

@@ -39,8 +39,7 @@ impl Rule for FinallyControlFlow {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
-        for finally in tree.root().descendants().filter(|n| n.kind() == FINALLY_CLAUSE) {
+        for finally in cx.nodes_of(FINALLY_CLAUSE) {
             for stmt in finally.descendants() {
                 let kind = stmt.kind();
                 let statement = match kind {

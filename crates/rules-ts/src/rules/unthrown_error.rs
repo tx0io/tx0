@@ -54,9 +54,8 @@ impl Rule for UnthrownError {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
         let mut scopes = None;
-        for stmt in tree.root().descendants().filter(|n| n.kind() == EXPR_STMT) {
+        for stmt in cx.nodes_of(EXPR_STMT) {
             let Some(expr) = stmt.first_child().map(unparen) else { continue };
             let constructed = expr.kind() == NEW_EXPR;
             if !constructed && expr.kind() != CALL_EXPR {

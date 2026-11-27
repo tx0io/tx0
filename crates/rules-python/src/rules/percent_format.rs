@@ -45,8 +45,7 @@ impl Rule for PercentFormat {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
-        for expr in tree.root().descendants().filter(|n| n.kind() == BINARY_EXPR) {
+        for expr in cx.nodes_of(BINARY_EXPR) {
             if expr.child_token(PERCENT).is_none() {
                 continue;
             }

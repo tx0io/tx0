@@ -39,8 +39,7 @@ impl Rule for EmptyErrorCheck {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
-        for stmt in tree.root().descendants().filter(|n| n.kind() == IF_STMT).filter_map(If::of) {
+        for stmt in cx.nodes_of(IF_STMT).filter_map(If::of) {
             if stmt.otherwise.is_some() || stmt.then.first_child().is_some() {
                 continue;
             }

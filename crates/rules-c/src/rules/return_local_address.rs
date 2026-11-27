@@ -42,9 +42,8 @@ impl Rule for ReturnLocalAddress {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
         let scopes = Scopes::of(cx);
-        for stmt in tree.root().descendants().filter(|n| n.kind() == RETURN_STMT) {
+        for stmt in cx.nodes_of(RETURN_STMT) {
             let Some(value) = stmt.first_child().map(unparen) else { continue };
             let local = if value.kind() == PREFIX_EXPR && value.child_token(AMP).is_some() {
                 value.first_child().and_then(|object| storage_of(&scopes, object))

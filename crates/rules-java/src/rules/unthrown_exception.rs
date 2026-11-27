@@ -86,7 +86,7 @@ impl Rule for UnthrownException {
     fn check(&self, cx: &mut Context<'_>) {
         let tree = cx.tree();
         let mut scopes = None;
-        for stmt in tree.root().descendants().filter(|n| n.kind() == EXPR_STMT) {
+        for stmt in cx.nodes_of(EXPR_STMT) {
             let Some(new) = stmt.first_child().filter(|n| n.kind() == NEW_EXPR) else { continue };
             let Some(class) = new.child(CLASS_TYPE).filter(|_| new.child(CLASS_BODY).is_none()) else {
                 continue;

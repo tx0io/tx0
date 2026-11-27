@@ -40,8 +40,7 @@ impl Rule for DuplicateCase {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
-        for switch in tree.root().descendants().filter(|n| n.kind() == SWITCH_STMT) {
+        for switch in cx.nodes_of(SWITCH_STMT) {
             let cases = switch
                 .children()
                 .filter(|n| n.kind() == CASE_CLAUSE)

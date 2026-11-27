@@ -41,8 +41,7 @@ impl Rule for DuplicateDictKey {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
-        for dict in tree.root().descendants().filter(|n| n.kind() == DICT_EXPR) {
+        for dict in cx.nodes_of(DICT_EXPR) {
             let mut seen: BTreeMap<Key, SyntaxNode<'_>> = BTreeMap::new();
             for entry in dict.children().filter(|n| n.kind() == DICT_ENTRY) {
                 let Some(node) = entry.first_child() else { continue };

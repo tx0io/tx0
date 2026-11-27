@@ -44,9 +44,8 @@ impl Rule for BigDecimalDouble {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
         let scopes = Scopes::of(cx);
-        for expr in tree.root().descendants().filter(|n| n.kind() == NEW_EXPR) {
+        for expr in cx.nodes_of(NEW_EXPR) {
             if expr.child(CLASS_BODY).is_some() || recovered(expr) {
                 continue;
             }

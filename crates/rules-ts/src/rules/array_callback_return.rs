@@ -65,9 +65,8 @@ impl Rule for ArrayCallbackReturn {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
         let mut scopes = None;
-        for call in tree.root().descendants().filter(|n| n.kind() == CALL_EXPR) {
+        for call in cx.nodes_of(CALL_EXPR) {
             let Some(callee) = call.first_child().filter(|c| c.kind() == MEMBER_EXPR) else { continue };
             let Some(method) = callee.last_token() else { continue };
             let method = std::str::from_utf8(method.text()).unwrap_or("");

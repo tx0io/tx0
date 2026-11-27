@@ -42,10 +42,7 @@ impl Rule for UnsafeFinally {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
-        for block in
-            tree.root().descendants().filter(|n| n.kind() == FINALLY_CLAUSE).filter_map(|f| f.child(BLOCK))
-        {
+        for block in cx.nodes_of(FINALLY_CLAUSE).filter_map(|f| f.child(BLOCK)) {
             for stmt in block.descendants() {
                 let keyword = match stmt.kind() {
                     k if k == RETURN_STMT => "return",

@@ -39,8 +39,7 @@ impl Rule for BareExcept {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
-        for clause in tree.root().descendants().filter(|n| n.kind() == EXCEPT_CLAUSE) {
+        for clause in cx.nodes_of(EXCEPT_CLAUSE) {
             let bare = clause.children().all(|n| n.kind() == BLOCK) && clause.child_token(STAR).is_none();
             let Some(block) = clause.child(BLOCK).filter(|_| bare) else { continue };
             let reraises = block

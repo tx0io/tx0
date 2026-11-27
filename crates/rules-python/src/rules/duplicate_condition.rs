@@ -40,8 +40,7 @@ impl Rule for DuplicateCondition {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
-        for stmt in tree.root().descendants().filter(|n| n.kind() == IF_STMT).filter_map(If::of) {
+        for stmt in cx.nodes_of(IF_STMT).filter_map(If::of) {
             let mut seen: Vec<SyntaxNode<'_>> = Vec::new();
             for &(condition, _) in &stmt.branches {
                 let condition = unparen(condition);

@@ -77,7 +77,7 @@ impl Rule for Printf {
             return;
         }
         let scopes = Scopes::of(cx);
-        for call in tree.root().descendants().filter(|n| n.kind() == CALL_EXPR) {
+        for call in cx.nodes_of(CALL_EXPR) {
             let (Some(callee), Some(args)) = (call.first_child(), call.child(ARG_LIST)) else { continue };
             let Some((path, function)) = scopes.imported(callee) else { continue };
             if args.child_token(ELLIPSIS).is_some() {

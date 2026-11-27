@@ -46,9 +46,8 @@ impl Rule for SelfAssignment {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
         let scopes = Scopes::of(cx);
-        for expr in tree.root().descendants().filter(|n| n.kind() == ASSIGN_EXPR) {
+        for expr in cx.nodes_of(ASSIGN_EXPR) {
             let Some(op) = operation(expr) else { continue };
             if op.op() != EQ {
                 continue;

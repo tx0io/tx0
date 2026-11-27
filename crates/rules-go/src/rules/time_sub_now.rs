@@ -47,7 +47,7 @@ impl Rule for TimeSubNow {
             return;
         }
         let scopes = Scopes::of(cx);
-        for call in tree.root().descendants().filter(|n| n.kind() == CALL_EXPR) {
+        for call in cx.nodes_of(CALL_EXPR) {
             let Some((receiver, argument)) = sub(call) else { continue };
             let (function, operand, applicability) = if let Some(package) = now(&scopes, receiver) {
                 let safe = if may_vary(argument) { Applicability::Unsafe } else { Applicability::Safe };

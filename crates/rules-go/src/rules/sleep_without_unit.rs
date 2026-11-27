@@ -45,7 +45,7 @@ impl Rule for SleepWithoutUnit {
             return;
         }
         let scopes = Scopes::of(cx);
-        for call in tree.root().descendants().filter(|n| n.kind() == CALL_EXPR) {
+        for call in cx.nodes_of(CALL_EXPR) {
             let Some(callee) = call.first_child().map(unparen) else { continue };
             if scopes.imported(callee) != Some((b"time", b"Sleep")) {
                 continue;

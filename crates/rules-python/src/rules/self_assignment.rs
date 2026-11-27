@@ -43,9 +43,8 @@ impl Rule for SelfAssignment {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
         let mut scopes = None;
-        for stmt in tree.root().descendants().filter(|n| n.kind() == ASSIGN_STMT) {
+        for stmt in cx.nodes_of(ASSIGN_STMT) {
             let parts: Vec<SyntaxNode<'_>> = stmt.children().collect();
             let [target, value] = parts.as_slice() else { continue };
             let (target, value) = (unparen(*target), unparen(*value));

@@ -100,9 +100,8 @@ impl Rule for IgnoredResult {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
         let scopes = Scopes::of(cx);
-        for stmt in tree.root().descendants().filter(|n| n.kind() == EXPR_STMT) {
+        for stmt in cx.nodes_of(EXPR_STMT) {
             let Some(expr) = stmt.first_child().filter(|e| e.kind() == METHOD_CALL) else { continue };
             if is_switch_value(stmt) {
                 continue;

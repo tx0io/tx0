@@ -44,8 +44,7 @@ impl Rule for WrongLoopDirection {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
-        for clause in tree.root().descendants().filter(|n| n.kind() == FOR_CLAUSE) {
+        for clause in cx.nodes_of(FOR_CLAUSE) {
             let [Some(init), Some(condition), Some(post)] = for_clause(clause) else { continue };
             let Some((counter, up)) = step(post) else { continue };
             if !declares_int(init, counter) {

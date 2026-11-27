@@ -44,8 +44,7 @@ impl Rule for LossOfPrecision {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
-        for literal in tree.root().descendants().filter(|n| n.kind() == LITERAL) {
+        for literal in cx.nodes_of(LITERAL) {
             let Some(token) = literal.first_token().filter(|t| t.kind() == NUMBER) else { continue };
             let (digits, radix) = number_digits(token.text());
             let lost = if radix == 10 { decimal_loses(&digits) } else { bits_lose(&digits, radix) };

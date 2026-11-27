@@ -55,8 +55,7 @@ impl Rule for DuplicateKey {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
-        let objects = tree.root().descendants().filter(|n| n.kind() == OBJECT_EXPR);
+        let objects = cx.nodes_of(OBJECT_EXPR);
         for object in objects.filter(|o| !access(*o).writes()) {
             let mut seen: Vec<(String, Part, SyntaxNode<'_>)> = Vec::new();
             for member in object.children() {

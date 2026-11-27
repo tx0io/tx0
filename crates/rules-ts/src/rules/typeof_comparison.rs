@@ -44,9 +44,8 @@ impl Rule for TypeofComparison {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
         let mut scopes = None;
-        for expr in tree.root().descendants().filter(|n| n.kind() == BINARY_EXPR) {
+        for expr in cx.nodes_of(BINARY_EXPR) {
             let Some(op) = operation(expr) else { continue };
             if !["===", "!==", "==", "!="].contains(&op.operator) || recovered(expr) {
                 continue;

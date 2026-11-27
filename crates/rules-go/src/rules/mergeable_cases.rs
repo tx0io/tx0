@@ -44,8 +44,7 @@ impl Rule for MergeableCases {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
-        for switch in tree.root().descendants().filter(|n| n.kind() == SWITCH_STMT) {
+        for switch in cx.nodes_of(SWITCH_STMT) {
             let clauses: Vec<SyntaxNode<'_>> =
                 switch.children().filter(|n| n.kind() == CASE_CLAUSE).collect();
             for pair in clauses.windows(2) {

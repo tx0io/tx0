@@ -43,9 +43,8 @@ impl Rule for AsyncPromiseExecutor {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
         let mut scopes = None;
-        for new in tree.root().descendants().filter(|n| n.kind() == NEW_EXPR) {
+        for new in cx.nodes_of(NEW_EXPR) {
             let Some(executor) =
                 new.child(ARG_LIST).and_then(tx0_syntax::SyntaxNode::first_child).map(unparen)
             else {

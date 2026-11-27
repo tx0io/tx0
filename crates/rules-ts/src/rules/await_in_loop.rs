@@ -47,8 +47,7 @@ impl Rule for AwaitInLoop {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
-        for expr in tree.root().descendants().filter(|n| n.kind() == AWAIT_EXPR) {
+        for expr in cx.nodes_of(AWAIT_EXPR) {
             let mut child = expr;
             for ancestor in expr.ancestors() {
                 if FUNCTIONS.contains(&ancestor.kind()) {
