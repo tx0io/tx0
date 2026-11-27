@@ -58,7 +58,7 @@ impl<'a> Tree<'a> {
         Ok(Self { root: root.to_owned(), config, checker, context, cache })
     }
 
-    fn request<'r>(&'r self, files: &'r [tx0_index::Entry]) -> Request<'r> {
+    pub(crate) fn request<'r>(&'r self, files: &'r [tx0_index::Entry]) -> Request<'r> {
         Request {
             root: &self.root,
             files,
