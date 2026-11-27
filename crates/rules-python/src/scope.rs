@@ -191,6 +191,12 @@ const BUILTINS: [&str; 150] = [
     "zip",
 ];
 
+/// Whether a name is one of the `builtins` module.
+#[must_use]
+pub fn is_builtin(name: &[u8]) -> bool {
+    BUILTINS.binary_search_by(|b| b.as_bytes().cmp(name)).is_ok()
+}
+
 /// What a name refers to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Target<'a> {
@@ -284,6 +290,10 @@ pub struct Resolution {
     bindings: Vec<BindingRecord>,
     /// The identifier tokens that refer to something, sorted by token.
     refs: Vec<(TokenId, Ref)>,
+    /// How many identifiers refer to each variable without binding it.
+    reads: Vec<u32>,
+    /// The identifiers that are used but refer to nothing, sorted.
+    unknown: Vec<TokenId>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -391,6 +401,20 @@ impl<'a> Scopes<'a> {
             .iter()
             .filter(move |&&(_, r)| r == Ref::Var(var.id))
             .map(|&(token, _)| self.tree.token(token))
+    }
+
+    /// The identifiers that are used but refer to nothing this file binds and no builtin,
+    /// in text order. In a module with a star import, names that are not builtins are
+    /// among them too.
+    pub fn unresolved(&self) -> impl Iterator<Item = SyntaxToken<'a>> + '_ {
+        self.data.unknown.iter().map(|&token| self.tree.token(token))
+    }
+
+    /// How many identifiers refer to a variable without binding it: its uses, and the
+    /// names in `global` and `nonlocal` statements.
+    #[must_use]
+    pub fn reads(&self, var: Variable<'_>) -> usize {
+        self.data.reads[var.id as usize] as usize
     }
 
     /// The scope in which an expression or statement is evaluated. The parameters and
@@ -765,14 +789,42 @@ impl<'a> Collector<'a> {
             }
         }
         bindings.sort_by_key(|b| (b.var, b.name));
+        let mut unknown = Vec::new();
         let mut refs: Vec<(TokenId, Ref)> = self
             .uses
             .iter()
-            .filter_map(|&(ident, scope)| Some((ident.id(), self.lookup(&vars, scope, ident.text())?)))
+            .filter_map(|&(ident, scope)| {
+                if let Some(found) = self.lookup(&vars, scope, ident.text()) {
+                    Some((ident.id(), found))
+                } else {
+                    unknown.push(ident.id());
+                    None
+                }
+            })
             .collect();
+        unknown.sort_unstable();
+        unknown.dedup();
         refs.sort_by_key(|&(token, _)| token);
         refs.dedup_by_key(|&mut (token, _)| token);
-        Resolution { scopes: self.scopes, regions: self.regions, vars: records, bindings, refs }
+        let mut bound_names: Vec<TokenId> = bindings.iter().map(|b| b.name).collect();
+        bound_names.sort_unstable();
+        let mut reads = vec![0; records.len()];
+        for &(token, target) in &refs {
+            if let Ref::Var(var) = target
+                && bound_names.binary_search(&token).is_err()
+            {
+                reads[var as usize] += 1;
+            }
+        }
+        Resolution {
+            scopes: self.scopes,
+            regions: self.regions,
+            vars: records,
+            bindings,
+            refs,
+            reads,
+            unknown,
+        }
     }
 
     /// What `name` refers to when evaluated in `scope`.
