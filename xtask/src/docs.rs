@@ -36,6 +36,7 @@ fn render() -> String {
         ("Go", tx0_go_rules::rules()),
         ("Python", tx0_python_rules::rules()),
         ("JavaScript and TypeScript", tx0_ts_rules::rules()),
+        ("Java", tx0_java_rules::rules()),
     ];
     for (language, rules) in packs {
         let _ =

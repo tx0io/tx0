@@ -23,7 +23,7 @@ pub(crate) const CONFIG_FILE: &str = "tx0.toml";
 
 /// The packs and rules that ship with tx0.
 pub(crate) fn checker() -> Checker {
-    let mut packs = vec![tx0_go_rules::pack(), tx0_python_rules::pack()];
+    let mut packs = vec![tx0_go_rules::pack(), tx0_python_rules::pack(), tx0_java_rules::pack()];
     packs.extend(tx0_ts_rules::packs());
     Checker::new(packs)
 }
