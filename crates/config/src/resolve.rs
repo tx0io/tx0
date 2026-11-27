@@ -56,10 +56,16 @@ impl Effective {
 /// `/`.
 #[must_use]
 pub fn resolve(catalog: &Catalog, config: &Config, path: &str) -> Vec<Effective> {
-    if config.exclude.iter().any(|glob| matches_path(glob, path)) {
+    if excluded(config, path) {
         return Vec::new();
     }
     catalog.rules().map(|rule| decide(catalog, config, path, rule)).filter(Effective::enabled).collect()
+}
+
+/// Whether `path` matches `exclude`, so that no rule runs on it.
+#[must_use]
+pub fn excluded(config: &Config, path: &str) -> bool {
+    config.exclude.iter().any(|glob| matches_path(glob, path))
 }
 
 /// What applies to one rule on `path`, enabled or not, with every reason. This is what
