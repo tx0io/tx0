@@ -70,6 +70,9 @@ impl Rule for ArrayCallbackReturn {
             let Some(callee) = call.first_child().filter(|c| c.kind() == MEMBER_EXPR) else { continue };
             let Some(method) = callee.last_token() else { continue };
             let method = std::str::from_utf8(method.text()).unwrap_or("");
+            if !METHODS.contains(&method) && method != "from" {
+                continue;
+            }
             let args: Vec<SyntaxNode<'_>> =
                 call.child(ARG_LIST).map(|a| a.children().collect()).unwrap_or_default();
             let callback = if METHODS.contains(&method) {

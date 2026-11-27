@@ -49,6 +49,10 @@ impl Rule for IndexOfMisuse {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
+        // Both findings are about calls of `indexOf` or `lastIndexOf`.
+        if !cx.text().contains("ndexOf") {
+            return;
+        }
         for expr in cx.nodes_of(BINARY_EXPR) {
             let Some(op) = operation(expr) else { continue };
             let zero = |e| constant(e) == Some(Constant::Number(0.0));

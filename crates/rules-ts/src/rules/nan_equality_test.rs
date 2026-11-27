@@ -45,9 +45,15 @@ impl Rule for NanEqualityTest {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
+        // Both ways to name NaN spell it.
+        if !cx.text().contains("NaN") {
+            return;
+        }
+        let mut nodes: Vec<SyntaxNode<'_>> =
+            cx.nodes_of(BINARY_EXPR).chain(cx.nodes_of(CASE_CLAUSE)).collect();
+        nodes.sort_unstable_by_key(|n| n.id().0);
         let mut scopes = None;
-        for node in tree.root().descendants() {
+        for node in nodes {
             if node.kind() == BINARY_EXPR {
                 let Some(op) = operation(node) else { continue };
                 if !COMPARISONS.contains(&op.operator) || recovered(node) {

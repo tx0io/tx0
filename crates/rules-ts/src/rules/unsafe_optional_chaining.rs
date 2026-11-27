@@ -45,6 +45,11 @@ impl Rule for UnsafeOptionalChaining {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
+        // Only optional chains are looked at.
+        let text = cx.text();
+        if !text.contains("?.") {
+            return;
+        }
         for kind in [MEMBER_EXPR, INDEX_EXPR, CALL_EXPR] {
             for chain in cx.nodes_of(kind) {
                 if !is_chain_end(chain) || !optional(chain) {

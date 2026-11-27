@@ -51,6 +51,9 @@ impl Rule for ListItemWithoutKey {
         let mut reported: Vec<SyntaxNode<'_>> = Vec::new();
         for call in cx.nodes_of(CALL_EXPR) {
             let Some(name) = callee_name(call) else { continue };
+            if !matches!(name, "map" | "flatMap" | "from") {
+                continue;
+            }
             let args = arguments(call);
             let callback = match name {
                 "map" | "flatMap" if call.first_child().and_then(member).is_some() => args.first(),
@@ -64,6 +67,9 @@ impl Rule for ListItemWithoutKey {
             reported.extend(returned_elements(callback));
         }
         for array in cx.nodes_of(ARRAY_EXPR) {
+            if array.children().map(unparen).filter(|e| is_element(*e)).nth(1).is_none() {
+                continue;
+            }
             let elements: Vec<SyntaxNode<'_>> =
                 array.children().map(unparen).filter(|e| is_element(*e)).collect();
             if elements.len() > 1 {
