@@ -331,6 +331,8 @@ finds and why it is precise.
 | `tx0/java:monitor-on-thread` | default | warning | bug, concurrency | `wait`, `notify` or `notifyAll` is called on a `Thread`, whose monitor the runtime uses |
 | `tx0/java:negative-size-check` | default | warning | bug | a size or length is compared with 0 in a way that is always true or always false |
 | `tx0/java:null-where-empty-expected` | default | warning | bug | `null` is passed to `Optional.of` or returned where an `Optional` is declared |
+| `tx0/java:override-weaker-access` | default | error | bug | an overriding method is less visible than the method it overrides |
+| `tx0/java:override-without-supermethod` | default | error | bug | a method marked `@Override` matches no method of its supertypes |
 | `tx0/java:overwritten-entry` | default | warning | bug | a map entry or array element is written twice in a row, losing the first value |
 | `tx0/java:overwritten-increment` | default | warning | bug | a variable is assigned its own postfix increment or decrement, which leaves it unchanged |
 | `tx0/java:primitive-array-as-list` | default | warning | bug | an array of primitives passed to `Arrays.asList` becomes the single element of the list |
@@ -347,6 +349,8 @@ finds and why it is precise.
 | `tx0/java:truncated-random` | default | warning | bug | a random fraction below 1 is cast to an integer type, which always gives 0 |
 | `tx0/java:unchecked-read-cast` | default | warning | bug | the result of `read()` is cast to `char` or `byte` before the end of input is checked |
 | `tx0/java:unclosed-resource` | default | warning | bug, cwe-772 | a file, socket or archive is opened into a local variable and never closed nor handed on |
+| `tx0/java:undeclared-method-call` | default | error | bug | a call names a method that its receiver's type and supertypes do not declare |
+| `tx0/java:unimplemented-abstract-method` | default | error | bug | a concrete class lacks a method that one of its supertypes leaves abstract |
 | `tx0/java:unsafe-lazy-init` | default | warning | bug, concurrency | a field is initialized lazily with a check outside the lock, but is not `volatile` |
 | `tx0/java:unthrown-exception` | default | warning | bug | an exception is created and dropped instead of thrown |
 | `tx0/java:untyped-to-array-cast` | default | warning | bug | the `Object[]` from `toArray()` is cast to a more specific array type |
@@ -364,6 +368,7 @@ finds and why it is precise.
 | `tx0/java:catch-null-pointer` | recommended | warning | smell, cwe-395 | a `NullPointerException` is caught instead of checking for `null` |
 | `tx0/java:catch-rethrow` | recommended | warning | smell | a `catch` clause only rethrows the exception it caught |
 | `tx0/java:class-name-comparison` | recommended | warning | smell | a class is identified by comparing its name with a string literal |
+| `tx0/java:clone-without-cloneable` | recommended | warning | bug | `clone` calls `super.clone()` in a class that never implements `Cloneable` |
 | `tx0/java:clone-without-super` | recommended | warning | bug | `clone()` of a class that can be extended does not call `super.clone()` |
 | `tx0/java:command-from-strings` | recommended | warning | security, cwe-78 | an operating system command is built by joining strings at run time |
 | `tx0/java:compare-subtraction` | recommended | warning | bug | a comparison method returns a difference of two numbers, which can overflow and flip the sign |
@@ -377,8 +382,10 @@ finds and why it is precise.
 | `tx0/java:equals-overload` | recommended | warning | bug | `equals` takes a parameter that is not `Object`, so it does not override `Object.equals` |
 | `tx0/java:equals-unchecked-cast` | recommended | warning | bug | `equals` casts its argument without checking its type, throwing instead of returning `false` |
 | `tx0/java:equals-without-hashcode` | recommended | warning | bug | a class overrides `equals` but not `hashCode` |
+| `tx0/java:equals-without-hashcode-in-hierarchy` | recommended | warning | bug | a subclass redefines `equals` while no class in its chain defines `hashCode` |
 | `tx0/java:exposed-static-state` | recommended | warning | smell, security, cwe-500, cwe-582 | a `public static` field can be reassigned, or holds an array whose elements anyone can change |
 | `tx0/java:externalizable-without-no-arg` | recommended | warning | bug | an `Externalizable` class has no public constructor without parameters, so it cannot be read back |
+| `tx0/java:field-hides-inherited-field` | recommended | warning | smell, maintainability | an instance field reuses the name of an instance field inherited from a superclass |
 | `tx0/java:finalize-call` | recommended | warning | bug | `finalize()` is called explicitly |
 | `tx0/java:finalize-override` | recommended | warning | smell | a class overrides `finalize()`, which is deprecated and unreliable |
 | `tx0/java:finalize-without-super` | recommended | warning | bug | `finalize()` of a subclass does not call `super.finalize()` |

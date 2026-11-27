@@ -25,6 +25,7 @@ mod catch_rethrow;
 mod catch_throwable;
 mod char_as_capacity;
 mod class_name_comparison;
+mod clone_without_cloneable;
 mod clone_without_super;
 mod collapsible_if;
 mod command_from_strings;
@@ -47,8 +48,10 @@ mod equals_overload;
 mod equals_unchecked_cast;
 mod equals_unrelated_type;
 mod equals_without_hashcode;
+mod equals_without_hashcode_in_hierarchy;
 mod exposed_static_state;
 mod externalizable_without_no_arg;
+mod field_hides_inherited_field;
 mod finalize_call;
 mod finalize_override;
 mod finalize_without_super;
@@ -97,6 +100,8 @@ mod octal_literal;
 mod odd_remainder;
 mod optional_null_comparison;
 mod overridable_call_in_constructor;
+mod override_weaker_access;
+mod override_without_supermethod;
 mod overwritten_entry;
 mod overwritten_increment;
 mod predictable_secret;
@@ -134,7 +139,9 @@ mod trust_all_certificates;
 mod unchecked_optional_get;
 mod unchecked_read_cast;
 mod unclosed_resource;
+mod undeclared_method_call;
 mod unhardened_xml_parser;
+mod unimplemented_abstract_method;
 mod unlock_outside_finally;
 mod unsafe_lazy_init;
 mod unthrown_exception;
@@ -159,6 +166,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
     rules.extend(security());
     rules.extend(design());
     rules.extend(api_misuse());
+    rules.extend(hierarchies());
     rules
 }
 
@@ -336,6 +344,19 @@ fn design() -> Vec<Box<dyn Rule>> {
 /// Misused APIs, leaked resources and broken accessors.
 fn api_misuse() -> Vec<Box<dyn Rule>> {
     vec![]
+}
+
+/// Rules of the second phase: class hierarchies and calls across files.
+fn hierarchies() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(unimplemented_abstract_method::UnimplementedAbstractMethod::new()),
+        Box::new(undeclared_method_call::UndeclaredMethodCall::new()),
+        Box::new(override_without_supermethod::OverrideWithoutSupermethod::new()),
+        Box::new(override_weaker_access::OverrideWeakerAccess::new()),
+        Box::new(equals_without_hashcode_in_hierarchy::EqualsWithoutHashcodeInHierarchy::new()),
+        Box::new(clone_without_cloneable::CloneWithoutCloneable::new()),
+        Box::new(field_hides_inherited_field::FieldHidesInheritedField::new()),
+    ]
 }
 
 /// Metadata of a rule in the `tx0/java` package, at version 1 and without parameters.
