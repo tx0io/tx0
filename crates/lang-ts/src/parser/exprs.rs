@@ -277,23 +277,24 @@ fn arrow_rest(p: &mut P<'_, '_>, m: super::Marker, is_async: bool, return_type: 
 fn binary(p: &mut P<'_, '_>, min: u8) -> Option<Done> {
     let mut lhs = unary(p)?;
     loop {
-        if p.at(REGEX) {
+        let kind = p.current();
+        if kind == REGEX {
             p.relex(Reading::Divide);
         }
         if p.at_jsx_start() {
             p.relex(Reading::Angle);
         }
         let Some(op) = operator(p).filter(|op| !op.assigns) else { break };
-        let takes = if p.at(STAR2) { op.precedence >= min } else { op.precedence > min };
+        let takes = if kind == STAR2 { op.precedence >= min } else { op.precedence > min };
         if !takes || op.precedence == 0 {
             break;
         }
-        if p.at(AS_KW) || p.at(SATISFIES_KW) {
+        if kind == AS_KW || kind == SATISFIES_KW {
             // `x\nas (T)` is two statements: a line break ends the expression first.
             if p.newline_before(0) {
                 break;
             }
-            let kind = if p.at(AS_KW) { AS_EXPR } else { SATISFIES_EXPR };
+            let kind = if kind == AS_KW { AS_EXPR } else { SATISFIES_EXPR };
             let m = lhs.precede(p);
             p.bump();
             types::type_(p);
@@ -453,12 +454,13 @@ fn super_expr(p: &mut P<'_, '_>) -> Done {
 /// arguments after `expression`. `chain` is set once an optional chain has begun.
 fn member_rest(p: &mut P<'_, '_>, mut expression: Done, optional_chain: bool, chain: &mut bool) -> Done {
     loop {
-        let question_dot = optional_chain && p.at(QUESTION_DOT) && {
+        let kind = p.current();
+        let question_dot = optional_chain && kind == QUESTION_DOT && {
             let next = p.nth(1);
             p.nth_at_set(1, NAME_TOKENS.union(RESERVED_WORDS))
                 || matches!(next, L_BRACK | PRIVATE_NAME | NO_SUBST_TEMPLATE | TEMPLATE_HEAD)
         };
-        if question_dot || p.at(DOT) {
+        if question_dot || kind == DOT {
             *chain |= question_dot;
             let m = expression.precede(p);
             p.bump();
@@ -480,34 +482,32 @@ fn member_rest(p: &mut P<'_, '_>, mut expression: Done, optional_chain: bool, ch
             }
             continue;
         }
-        if p.at(L_BRACK) && !p.has(Context::DECORATOR) {
-            let m = expression.precede(p);
-            element_access(p);
-            expression = m.complete(p, INDEX_EXPR);
-            continue;
-        }
-        if p.at(NO_SUBST_TEMPLATE) || p.at(TEMPLATE_HEAD) {
-            let m = expression.precede(p);
-            if expression.kind() == INSTANTIATION_EXPR {
-                expression.dissolve(p);
+        expression = match kind {
+            L_BRACK if !p.has(Context::DECORATOR) => {
+                let m = expression.precede(p);
+                element_access(p);
+                m.complete(p, INDEX_EXPR)
             }
-            template(p, true);
-            expression = m.complete(p, TAGGED_TEMPLATE_EXPR);
-            continue;
-        }
-        if p.at(BANG) && !p.newline_before(0) {
-            let m = expression.precede(p);
-            p.bump();
-            expression = m.complete(p, NON_NULL_EXPR);
-            continue;
-        }
-        if p.at(LT) && lookahead::at_type_args_in_expression(p) {
-            let m = expression.precede(p);
-            types::type_args(p);
-            expression = m.complete(p, INSTANTIATION_EXPR);
-            continue;
-        }
-        return expression;
+            NO_SUBST_TEMPLATE | TEMPLATE_HEAD => {
+                let m = expression.precede(p);
+                if expression.kind() == INSTANTIATION_EXPR {
+                    expression.dissolve(p);
+                }
+                template(p, true);
+                m.complete(p, TAGGED_TEMPLATE_EXPR)
+            }
+            BANG if !p.newline_before(0) => {
+                let m = expression.precede(p);
+                p.bump();
+                m.complete(p, NON_NULL_EXPR)
+            }
+            LT if lookahead::at_type_args_in_expression(p) => {
+                let m = expression.precede(p);
+                types::type_args(p);
+                m.complete(p, INSTANTIATION_EXPR)
+            }
+            _ => return expression,
+        };
     }
 }
 

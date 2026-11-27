@@ -198,7 +198,8 @@ fn infer_type(p: &mut P<'_, '_>) -> Done {
             let context = p.context.with(Context::NO_CONDITIONAL, true);
             p.with_context(context, type_);
         });
-        let is_constraint = no_conditional || end.is_none_or(|end| p.speculate_at(end, |p| !p.at(QUESTION)).0);
+        let is_constraint =
+            no_conditional || end.is_none_or(|end| p.speculate_at(end, |p| !p.at(QUESTION)).0);
         if is_constraint {
             p.bump();
             let context = p.context.with(Context::NO_CONDITIONAL, true);
