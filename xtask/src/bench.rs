@@ -21,17 +21,22 @@ const COLD_RUNS: usize = 5;
 const WARM_RUNS: usize = 30;
 
 pub(crate) fn run(root: &Path, dirs: &[String]) -> Vec<String> {
-    let status = Command::new(env::var("CARGO").unwrap_or_else(|_| "cargo".into()))
-        .args(["build", "--quiet", "--release", "--package", "tx0"])
-        .current_dir(root)
-        .status();
-    if !status.is_ok_and(|s| s.success()) {
+    if !build_tx0(root) {
         return vec!["building tx0 failed".into()];
     }
     let cache = env::temp_dir().join(format!("tx0-bench-{}", std::process::id()));
     let problems = measure_all(&root.join("target/release/tx0"), &cache, dirs);
     let _ = fs::remove_dir_all(&cache);
     problems
+}
+
+/// Builds `target/release/tx0`.
+pub(crate) fn build_tx0(root: &Path) -> bool {
+    Command::new(env::var("CARGO").unwrap_or_else(|_| "cargo".into()))
+        .args(["build", "--quiet", "--release", "--package", "tx0"])
+        .current_dir(root)
+        .status()
+        .is_ok_and(|s| s.success())
 }
 
 /// Measures each tree with `binary`, keeping its cache in `cache`, prints the table and

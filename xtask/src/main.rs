@@ -23,6 +23,9 @@
 //!
 //! `cargo xtask pgo [--target TRIPLE] [--train DIR]...` builds `tx0` with profile-guided
 //! optimization, trained on the source samples in this repository.
+//!
+//! `cargo xtask bench check <dir>` times `tx0 check` with nothing changed, on any system.
+//!
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -33,7 +36,9 @@ mod bench;
 mod docs;
 mod pgo;
 mod release;
+mod tools;
 mod unicode;
+mod warm;
 
 fn main() -> ExitCode {
     let root =
@@ -47,13 +52,21 @@ fn main() -> ExitCode {
     }
 }
 
-const USAGE: &str = "usage: cargo xtask policy | cargo xtask docs [--check] | cargo xtask release <version> | cargo xtask bench <dir>... | cargo xtask unicode <dir> | cargo xtask pgo [--target TRIPLE] [--train DIR]...";
+const USAGE: &str = "usage: cargo xtask policy | cargo xtask docs [--check] | cargo xtask release <version> | cargo xtask bench <dir>... | cargo xtask unicode <dir> | cargo xtask pgo [--target TRIPLE] [--train DIR]...
+       cargo xtask bench check <dir> [--runs N] [--budget-ms MS]
+       cargo xtask bench tools [--runs N] [--only CASE|TOOL,...] [--tx0 PATH]";
 
 /// Runs a task and returns its problems, or `None` if the arguments name no task.
 fn run(root: &Path, args: &[String]) -> Option<Vec<String>> {
     match args.split_first() {
         Some((command, [])) if command == "policy" => Some(policy(root)),
         Some((command, [version])) if command == "release" => Some(release::run(root, version)),
+        Some((command, [sub, rest @ ..])) if command == "bench" && sub == "check" => {
+            Some(warm::run_check(root, rest))
+        }
+        Some((command, [sub, rest @ ..])) if command == "bench" && sub == "tools" => {
+            Some(tools::run_all(root, rest))
+        }
         Some((command, dirs)) if command == "bench" && !dirs.is_empty() => Some(bench::run(root, dirs)),
         Some((command, [dir])) if command == "unicode" => Some(unicode::run(root, Path::new(dir))),
         Some((command, rest)) if command == "pgo" => Some(pgo::run(root, rest)),
