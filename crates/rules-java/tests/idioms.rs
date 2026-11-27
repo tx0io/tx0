@@ -134,11 +134,23 @@ class Billing {
 
   double total(double amount, int days) {
     double fee = amount * 0.15; // want "the number `0.15` is written inline"
-    int weeks = days / 7; // want "the number `7` is written inline"
+    int weeks = days / 7;
+    long seconds = days * 86400L; // want "the number `86400L` is written inline"
+    int offset = -42; // want "the number `-42` is written inline"
+    final int week = 14;
     int[] slots = new int[24];
     int half = days / 2;
-    return fee + weeks + half + slots.length - 1;
+    int low = days & 0xFF;
+    int shifted = days >> 12;
+    java.util.List<String> names = new java.util.ArrayList<>(48);
+    return fee + weeks + half + slots.length - 1 + low + shifted + offset + week + seconds + names.size();
   }
+
+  void check(java.util.List<String> names) {
+    assertEquals(42, names.size());
+  }
+
+  void assertEquals(int expected, int actual) {}
 
   @Override
   public int hashCode() {

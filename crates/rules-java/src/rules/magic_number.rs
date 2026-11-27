@@ -1,22 +1,31 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{
-    ANNOTATION, ARRAY_INIT, DECLARATOR, DIM_EXPR, ENUM_CONSTANT, FIELD_DECL, FINAL_KW, FLOAT_LITERAL,
-    INT_LITERAL, LITERAL, METHOD_DECL, MINUS, PREFIX_EXPR, STATIC_KW, SWITCH_LABEL,
+    ANNOTATION, ARG_LIST, ARRAY_INIT, BINARY_EXPR, CLASS_TYPE, DECLARATOR, DIM_EXPR, ENUM_CONSTANT,
+    FIELD_DECL, FINAL_KW, FLOAT_LITERAL, INT_LITERAL, LITERAL, LOCAL_VAR_DECL, METHOD_DECL, MINUS,
+    NAME_TOKENS, NEW_EXPR, PREFIX_EXPR, SWITCH_LABEL,
 };
 use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
 use super::support::{has_modifier, name_of};
+use crate::syntax::{Call, operation};
 
 /// A number such as `86400` or `0.15` in the middle of code says nothing about what it
 /// stands for, and when it changes, every copy has to be found. A named constant says what
 /// it is and keeps it in one place.
 ///
-/// Not reported: -1, 0, 1 and 2 and their floating-point forms; numbers that initialize a
-/// constant, a `static final` field; numbers in annotations, `case` labels, enum constant
-/// arguments, array sizes and array initializers; and numbers inside `hashCode` methods,
-/// where multipliers such as 31 are customary.
+/// Not reported are numbers whose meaning is plain where they stand:
+///
+/// - the integers from 0 to 10, 16, 32, 64, 100, 128, 255, 256, 1000 and 1024, and 0.5,
+///   also negated and in their floating-point forms;
+/// - integers written in hexadecimal, octal or binary, which are bit patterns, and the
+///   right side of a shift or a bitwise operator;
+/// - numbers that initialize a `final` field or local variable, which names them;
+/// - numbers in annotations, `case` labels, enum constant arguments, array sizes and array
+///   initializers, and the capacity given to a new collection, buffer or builder;
+/// - arguments of assertions, as in `assertEquals(3, list.size())` or `hasSize(3)`;
+/// - numbers inside `hashCode` methods, where multipliers such as 31 are customary.
 pub(crate) struct MagicNumber(RuleInfo);
 
 impl MagicNumber {
@@ -46,47 +55,114 @@ impl Rule for MagicNumber {
         let mut found = Vec::new();
         for literal in cx.nodes_of(LITERAL) {
             let Some(token) = literal.first_token() else { continue };
-            if token.kind() != INT_LITERAL && token.kind() != FLOAT_LITERAL {
-                continue;
-            }
-            let text = String::from_utf8_lossy(token.text()).to_ascii_lowercase().replace('_', "");
-            let value = text.trim_end_matches(['l', 'f', 'd']);
-            if matches!(value, "0" | "1" | "2" | "0.0" | "1.0" | "2.0" | "0." | "1." | "2." | ".5" | "0.5") {
-                continue;
-            }
-            if exempt(literal) {
+            if (token.kind() != INT_LITERAL && token.kind() != FLOAT_LITERAL) || plain(token.text()) {
                 continue;
             }
             let negative =
                 literal.parent().filter(|p| p.kind() == PREFIX_EXPR && p.child_token(MINUS).is_some());
-            if negative.is_some() && value == "1" {
-                continue;
+            let number = negative.unwrap_or(literal);
+            if !exempt(number) {
+                found.push(number);
             }
-            found.push((negative.unwrap_or(literal), cx.text_of(negative.unwrap_or(literal)).to_owned()));
         }
-        for (node, text) in found {
-            cx.report(node, format!("the number `{text}` is written inline")).emit();
+        for number in found {
+            let text = cx.text_of(number).to_owned();
+            cx.report(number, format!("the number `{text}` is written inline")).emit();
         }
     }
 }
 
-/// Whether a literal stands where numbers are customary: in a constant, an annotation, a
-/// case label, an enum constant's arguments, an array size or initializer, or `hashCode`.
-fn exempt(literal: SyntaxNode<'_>) -> bool {
-    for a in literal.ancestors() {
+/// The numbers that are left alone wherever they stand, without separators and suffixes.
+const PLAIN: [&[u8]; 21] = [
+    b"0", b"1", b"2", b"3", b"4", b"5", b"6", b"7", b"8", b"9", b"10", b"16", b"32", b"64", b"100", b"128",
+    b"255", b"256", b"1000", b"1024", b"0.5",
+];
+
+/// Whether a literal's text is a number whose meaning is plain, or a bit pattern.
+fn plain(text: &[u8]) -> bool {
+    let radix =
+        text.len() > 1 && text[0] == b'0' && matches!(text[1], b'x' | b'X' | b'b' | b'B' | b'0'..=b'7');
+    if radix && !text.iter().any(|b| matches!(b, b'.' | b'e' | b'E' | b'p' | b'P')) {
+        return true;
+    }
+    let mut digits = [0u8; 8];
+    let mut len = 0;
+    for &b in text {
+        if matches!(b, b'_' | b'l' | b'L' | b'f' | b'F' | b'd' | b'D') {
+            continue;
+        }
+        if len == digits.len() {
+            return false;
+        }
+        digits[len] = b;
+        len += 1;
+    }
+    let mut value = &digits[..len];
+    if let Some(whole) = value.strip_suffix(b".0").or_else(|| value.strip_suffix(b".")) {
+        value = whole;
+    }
+    if value.first() == Some(&b'.') {
+        return value == b".5";
+    }
+    PLAIN.contains(&value)
+}
+
+/// Whether a number stands where numbers are customary, or where it gets a name anyway.
+fn exempt(number: SyntaxNode<'_>) -> bool {
+    let mut child = number;
+    for a in number.ancestors() {
         let kind = a.kind();
         if [ANNOTATION, SWITCH_LABEL, ENUM_CONSTANT, DIM_EXPR, ARRAY_INIT].contains(&kind) {
             return true;
         }
-        if kind == DECLARATOR {
-            let field = a.parent().filter(|p| p.kind() == FIELD_DECL);
-            if field.is_some_and(|f| has_modifier(f, STATIC_KW) && has_modifier(f, FINAL_KW)) {
+        if kind == BINARY_EXPR
+            && operation(a).is_some_and(|o| {
+                o.right == child && matches!(o.operator, "<<" | ">>" | ">>>" | "&" | "|" | "^")
+            })
+        {
+            return true;
+        }
+        if kind == DECLARATOR
+            && a.parent()
+                .filter(|p| p.kind() == FIELD_DECL || p.kind() == LOCAL_VAR_DECL)
+                .is_some_and(|d| has_modifier(d, FINAL_KW))
+        {
+            return true;
+        }
+        if kind == ARG_LIST && child.parent() == Some(a) {
+            let owner = a.parent();
+            if owner.is_some_and(|o| o.kind() == NEW_EXPR && makes_container(o))
+                || owner.and_then(Call::of).is_some_and(|c| assertion(c.name.text()))
+            {
                 return true;
             }
         }
         if kind == METHOD_DECL {
             return name_of(a) == Some("hashCode");
         }
+        child = a;
     }
     false
+}
+
+/// Whether an instance creation makes a collection, buffer, stream or builder, whose number
+/// argument is a capacity or a size.
+fn makes_container(new: SyntaxNode<'_>) -> bool {
+    let class = new
+        .child(CLASS_TYPE)
+        .and_then(|t| t.child_tokens().filter(|t| NAME_TOKENS.contains(t.kind())).last());
+    class.is_some_and(|c| {
+        let name = c.text();
+        [&b"List"[..], b"Map", b"Set", b"Queue", b"Deque", b"Builder", b"Buffer", b"Stream", b"Vector"]
+            .iter()
+            .any(|suffix| name.ends_with(suffix))
+    })
+}
+
+/// Whether a method name is that of an assertion of a test library.
+fn assertion(name: &[u8]) -> bool {
+    name.starts_with(b"assert")
+        || name.starts_with(b"is")
+        || name.starts_with(b"has")
+        || matches!(name, b"equalTo" | b"closeTo" | b"containsExactly" | b"times" | b"expect")
 }
