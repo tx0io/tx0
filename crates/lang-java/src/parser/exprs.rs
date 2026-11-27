@@ -738,16 +738,24 @@ pub(super) fn array_init(p: &mut P<'_, '_>) {
 /// does. With `negated`, the literal is the operand of a unary minus, where
 /// `2147483648` and `9223372036854775808L` are allowed.
 fn check_literal(p: &mut P<'_, '_>, negated: bool) {
-    let text = p.current_text();
-    // A literal written with unicode escapes is left alone.
-    if text.contains(&b'\\') {
+    let kind = p.current();
+    if kind != INT_LITERAL && kind != FLOAT_LITERAL {
         return;
     }
-    let message = match p.current() {
-        INT_LITERAL => int_literal_error(text, negated),
-        FLOAT_LITERAL => float_literal_error(text),
-        _ => None,
+    let text = p.current_text();
+    // Short literals are in range: integers of up to nine characters, and floating-point
+    // numbers of fewer than 38 without an exponent. A literal written with unicode escapes
+    // is left alone.
+    let short = if kind == INT_LITERAL {
+        text.len() <= 9
+    } else {
+        text.len() < 38 && !text.iter().any(|b| matches!(b, b'e' | b'E' | b'p' | b'P'))
     };
+    if short || text.contains(&b'\\') {
+        return;
+    }
+    let message =
+        if kind == INT_LITERAL { int_literal_error(text, negated) } else { float_literal_error(text) };
     if let Some(message) = message {
         p.error(message);
     }
