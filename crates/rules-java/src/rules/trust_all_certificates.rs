@@ -12,9 +12,9 @@ use crate::syntax::unparen;
 /// connection is then encrypted to whoever answers, including an attacker in the middle
 /// (CWE-295).
 ///
-/// Reported are `checkServerTrusted` and `checkClientTrusted` methods with an empty body,
-/// and `verify(String, SSLSession)` methods whose body is only `return true;`, in classes
-/// and anonymous classes.
+/// Reported are `checkServerTrusted` and `checkClientTrusted` methods whose body is empty or
+/// only returns, and `verify(String, SSLSession)` methods whose body is only `return true;`,
+/// in classes and anonymous classes.
 pub(crate) struct TrustAllCertificates(RuleInfo);
 
 impl TrustAllCertificates {
@@ -46,13 +46,13 @@ impl Rule for TrustAllCertificates {
             let message = if is_method(method, "checkServerTrusted", 2)
                 || is_method(method, "checkServerTrusted", 3)
             {
-                if block.children().next().is_some() {
+                if !checks_nothing(block) {
                     continue;
                 }
                 "this `checkServerTrusted` accepts every certificate"
             } else if is_method(method, "checkClientTrusted", 2) || is_method(method, "checkClientTrusted", 3)
             {
-                if block.children().next().is_some() {
+                if !checks_nothing(block) {
                     continue;
                 }
                 "this `checkClientTrusted` accepts every certificate"
@@ -75,6 +75,11 @@ impl Rule for TrustAllCertificates {
                 .emit();
         }
     }
+}
+
+/// Whether a body is empty or does nothing but return.
+fn checks_nothing(block: SyntaxNode<'_>) -> bool {
+    block.children().all(|s| s.kind() == RETURN_STMT && s.first_child().is_none())
 }
 
 fn returns_only_true(block: SyntaxNode<'_>) -> bool {

@@ -17,6 +17,7 @@ class Trusting implements X509TrustManager {
   }
 
   public void checkServerTrusted(X509Certificate[] chain, String type) { // want "this `checkServerTrusted` accepts every certificate"
+    return;
   }
 
   public X509Certificate[] getAcceptedIssuers() {
