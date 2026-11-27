@@ -30,12 +30,13 @@
 //! # Returning memory
 //!
 //! Pages carve their blocks lazily, so memory is touched only when it is used. A page that
-//! becomes empty is given back to its segment; a segment that becomes empty is unmapped
-//! unless it is the heap's last one. Units that stay free for a while are handed back to the
-//! kernel with `madvise(MADV_DONTNEED)`, and a thread that ends hands back everything it can.
-//! [`trim`] does the same on demand, for servers that go idle. Up to 8 MiB of freed huge
-//! blocks per heap are kept for reuse, because analyses allocate and free buffers of the
-//! same size file after file.
+//! becomes empty is given back to its segment. Free units that stay free for at least a
+//! quarter of a second are handed back to the kernel with `madvise(MADV_DONTNEED)`, and
+//! segments that stay empty are unmapped, except a heap's last one; memory freed after one
+//! file and needed again for the next is not faulted in twice. A thread that ends hands back
+//! everything it can, and [`trim`] does the same on demand, for servers that go idle. Up to
+//! 16 MiB of freed huge blocks per heap are kept for reuse, because analyses allocate and
+//! free buffers of similar size file after file.
 
 use std::alloc::{GlobalAlloc, Layout};
 
@@ -102,10 +103,13 @@ mod imp {
     pub(super) const CLASSES: usize = 53;
     /// Every class but the first is a multiple of this.
     const MIN_ALIGN: usize = 16;
-    /// Units retired between two looks for units that stayed free and can go back.
+    /// Units retired before it is worth looking for units that stayed free and can go back.
     const PURGE_EVERY: usize = 32;
-    const HUGE_CACHE_SLOTS: usize = 4;
-    const HUGE_CACHE_BYTES: usize = 8 << 20;
+    /// How long free units stay resident at least, so that memory freed after one file and
+    /// needed again for the next is not handed back and faulted in again in between.
+    const PURGE_DELAY_NS: u64 = 250_000_000;
+    const HUGE_CACHE_SLOTS: usize = 8;
+    const HUGE_CACHE_BYTES: usize = 16 << 20;
     /// A huge block that shrinks by at least this much gives the tail back.
     const HUGE_SHRINK: usize = 1 << 20;
 
@@ -223,6 +227,8 @@ mod imp {
         pending: [AtomicBool; CLASSES],
         segments: *mut Segment,
         retired: usize,
+        /// Monotonic time before which no purge happens.
+        purge_at: u64,
         huge: [*mut Segment; HUGE_CACHE_SLOTS],
         huge_bytes: usize,
         /// Next heap in the list of parked heaps.
@@ -301,6 +307,23 @@ mod imp {
             fn munmap(addr: *mut c_void, len: usize) -> c_int;
             fn madvise(addr: *mut c_void, len: usize, advice: c_int) -> c_int;
             fn mremap(old: *mut c_void, old_len: usize, new_len: usize, flags: c_int, ...) -> *mut c_void;
+            fn clock_gettime(clock: c_int, time: *mut Timespec) -> c_int;
+        }
+
+        #[repr(C)]
+        struct Timespec {
+            sec: i64,
+            nsec: i64,
+        }
+
+        const CLOCK_MONOTONIC: c_int = 1;
+
+        /// Nanoseconds on the monotonic clock.
+        pub(super) fn now() -> u64 {
+            let mut time = Timespec { sec: 0, nsec: 0 };
+            // SAFETY: `time` is a valid timespec to write to.
+            unsafe { clock_gettime(CLOCK_MONOTONIC, &raw mut time) };
+            (time.sec.cast_unsigned()).wrapping_mul(1_000_000_000).wrapping_add(time.nsec.cast_unsigned())
         }
 
         /// Fresh zeroed memory, or null.
@@ -686,8 +709,8 @@ mod imp {
         }
     }
 
-    /// Gives an empty page back to its segment, and the segment back to the system if it is
-    /// empty and not the heap's only one.
+    /// Gives an empty page back to its segment. When trimming, an empty segment goes back to
+    /// the system at once; otherwise at a purge, once it has stayed empty.
     ///
     /// # Safety
     ///
@@ -701,11 +724,14 @@ mod imp {
             (*segment).used &= !mask;
             (*segment).dirty |= mask;
             (*heap).retired += units;
-            let only = (*heap).segments == segment && (*segment).next.is_null();
-            if (*segment).used == 1 && !(only && keep_segment) {
+            if (*segment).used == 1 && !keep_segment {
                 release_segment(heap, segment);
             } else if (*heap).retired >= PURGE_EVERY {
-                purge(heap, false);
+                let now = os::now();
+                if now >= (*heap).purge_at {
+                    purge(heap, false);
+                    (*heap).purge_at = now + PURGE_DELAY_NS;
+                }
             }
         }
     }
@@ -730,7 +756,9 @@ mod imp {
     }
 
     /// Hands free units back to the system: all of them, or those that were already free at
-    /// the previous purge, so units that are reused quickly keep their memory.
+    /// the previous purge, so units that are reused quickly keep their memory. Segments that
+    /// are empty and have nothing left to hand back are unmapped, except the heap's last one
+    /// unless everything goes.
     ///
     /// # Safety
     ///
@@ -744,13 +772,20 @@ mod imp {
                 let mut purge = if all { (*segment).dirty } else { (*segment).dirty & (*segment).old };
                 (*segment).dirty &= !purge;
                 (*segment).old = (*segment).dirty;
+                let next = (*segment).next;
+                let only = (*heap).segments == segment && next.is_null();
+                if (*segment).used == 1 && (all || ((*segment).dirty == 0 && !only)) {
+                    release_segment(heap, segment);
+                    segment = next;
+                    continue;
+                }
                 while purge != 0 {
                     let start = purge.trailing_zeros() as usize;
                     let len = (purge >> start).trailing_ones() as usize;
                     os::discard(segment.cast::<u8>().add(start << UNIT_SHIFT), len << UNIT_SHIFT);
                     purge &= !run_mask(start, len);
                 }
-                segment = (*segment).next;
+                segment = next;
             }
         }
     }
