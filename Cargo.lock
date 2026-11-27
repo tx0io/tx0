@@ -245,10 +245,13 @@ name = "tx0-java-rules"
 version = "0.0.0"
 dependencies = [
  "tx0-config",
+ "tx0-dataflow",
  "tx0-diagnostics",
+ "tx0-ir",
  "tx0-java",
  "tx0-rule",
  "tx0-syntax",
+ "tx0-testkit",
 ]
 
 [[package]]

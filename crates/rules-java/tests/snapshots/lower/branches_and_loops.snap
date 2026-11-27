@@ -1,0 +1,92 @@
+class Loops {
+  int run(int n, java.util.List<String> items) {
+    int total = 0;
+    for (int i = 0; i < n; i++) {
+      if (i % 2 == 0 && i > 2) {
+        continue;
+      }
+      total += i;
+    }
+    for (String item : items) {
+      if (item == null || item.isEmpty()) {
+        break;
+      }
+      total++;
+    }
+    outer:
+    while (true) {
+      do {
+        if (total > 100) {
+          break outer;
+        }
+        total *= 2;
+      } while (total < 50);
+    }
+    return total;
+  }
+}
+
+----
+
+Method Loops.run(int,java.util.List<String>)(recv this, n, items)
+b0(v0 this, v1 n, v2 items):
+  v3 = const 0  // total
+  v4 = const 0  // i
+  goto b1(v4, v3)
+b1(v5 i, v6 total):
+  v7 = lt v5, v1
+  branch v7, b12, b2
+b2:
+  v8 = intrinsic java.iterator(v2)
+  goto b3(v6)
+b3(v9 total):
+  v10 = intrinsic java.has_next(v8)
+  branch v10, b4, b7(v9)
+b4:
+  v11 = intrinsic java.next(v8)  // item
+  v12 = const null
+  v13 = eq v11, v12
+  branch v13, b7(v9), b5
+b5:
+  v14 = load *v11
+  v15 = call v11.isEmpty()
+  branch v15, b7(v9), b6
+b6:
+  v16 = const 1
+  v17 = add v9, v16  // total
+  goto b3(v17)
+b7(v18 total):
+  v19 = const true
+  branch v19, b8(v18), b11(v18)
+b8(v20 total):
+  v21 = const 100
+  v22 = gt v20, v21
+  branch v22, b11(v20), b9
+b9:
+  v23 = const 2
+  v24 = mul v20, v23  // total
+  goto b10
+b10:
+  v25 = const 50
+  v26 = lt v24, v25
+  branch v26, b8(v24), b7(v24)
+b11(v27 total):
+  return v27
+b12:
+  v28 = const 2
+  v29 = rem v5, v28
+  v30 = const 0
+  v31 = eq v29, v30
+  branch v31, b13, b14
+b13:
+  v32 = const 2
+  v33 = gt v5, v32
+  branch v33, b15(v6), b14
+b14:
+  v34 = add v6, v5  // total
+  goto b15(v34)
+b15(v35 total):
+  v36 = const 1
+  v37 = add v5, v36  // i
+  goto b1(v37, v35)
+

@@ -8,6 +8,7 @@ use tx0_syntax::SyntaxNode;
 
 use super::facts::{changes, local_var};
 use super::info;
+use super::null_flow::null_uses;
 use crate::scope::{Scopes, Variable};
 use crate::syntax::{is_body, operation, recovered, unparen};
 
@@ -23,6 +24,14 @@ use crate::syntax::{is_body, operation, recovered, unparen};
 /// or when `x != null` fails, alone or in a chain of `||`, and in the right operand of
 /// `&&` and `||` alike. A branch that assigns the variable anywhere is left alone, and so
 /// is code inside lambdas and class bodies.
+///
+/// Beyond the tests right before it, the rule follows each method through the shared IR
+/// with the nullness analysis, which keeps a few paths apart, and also reports a
+/// dereference of a local variable that is `null` on every path that reaches it, as after
+/// `Connection c = null;` with every assignment on a path that never gets there. Such a
+/// variable must be compared with `null` or assigned `null` somewhere in the source, and a
+/// dereference in a `try` block that catches `NullPointerException` or a supertype is left
+/// alone, since it may be meant to throw.
 pub(crate) struct DereferenceOfNull(RuleInfo);
 
 impl DereferenceOfNull {
@@ -80,12 +89,25 @@ impl Rule for DereferenceOfNull {
         }
         found.sort_by_key(|(n, _)| n.id());
         found.dedup_by_key(|(n, _)| n.id());
+        let mut traced = Vec::new();
+        for use_ in null_uses(cx).into_iter().filter(|u| u.always) {
+            let known = use_.node.parent().is_some_and(|p| found.iter().any(|(n, _)| *n == p));
+            if !known && !recovered(use_.node) {
+                traced.push((use_.node, use_.var));
+            }
+        }
         for (deref, var) in found {
             if recovered(deref) {
                 continue;
             }
             let name = String::from_utf8_lossy(var.name.text()).into_owned();
             cx.report(deref, format!("`{name}` is null here, as the test before shows, so this throws"))
+                .emit();
+        }
+        for (node, var) in traced {
+            let name = String::from_utf8_lossy(var.name.text()).into_owned();
+            cx.report(node, format!("`{name}` is null on every path to here, so dereferencing it throws"))
+                .note("every path that reaches this point assigns `null` to it or has found it to be `null`")
                 .emit();
         }
     }
