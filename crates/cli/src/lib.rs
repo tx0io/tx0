@@ -12,11 +12,15 @@ use std::time::Instant;
 mod agents;
 mod changes;
 mod check;
+mod coverage;
 mod explain;
 mod fix;
+mod gate;
 mod last;
 pub mod lsp;
 pub mod mcp;
+mod newcode;
+mod quality;
 mod report;
 mod suppress;
 mod ui;
@@ -52,6 +56,24 @@ commands:
   suppress ID --reason TEXT [--until YYYY-MM-DD]
                          write a suppression comment for a finding, in the syntax of its
                          file, and check that it suppresses only that finding
+  metrics [PATH...]      lines, comments, complexity, nesting, length and parameters of
+                         files and functions, with totals, and duplicated code
+    --format F           human (default) or json
+    --top N              list the N functions that rank highest (default 10)
+    --sort S             rank by complexity (default), nesting, length or params
+    --files              list every file (human format)
+  gate [PATH]            evaluate the conditions of [gate] in tx0.toml on new code and on
+                         the whole tree: findings, duplication, complexity, coverage
+    --changed, --since REV
+                         new code is what changed since REV, such as origin/main
+    --coverage FILE      a coverage report; may be repeated
+    --format F           human (default), agent or json
+  coverage               line coverage from lcov, Cobertura or JaCoCo reports
+    --coverage FILE      a report; may be repeated; by default [coverage] reports
+    --changed, --since REV
+                         also the coverage of the lines changed since REV
+    --format F           human (default) or json
+    --top N              list the N files with the most lines not run (default 10)
   explain RULE|ID        what a rule finds and how to configure and suppress it; for the id
                          of a finding, also the finding and its fix
   explain RULE FILE [ROOT]
@@ -162,6 +184,9 @@ pub fn run(args: &[String], context: &Context, out: &mut dyn Write) -> Result<()
             let target = Target::find(&paths(&rest)?, root)?;
             check::run(&target, &options, &context, out)
         }
+        ["metrics", rest @ ..] => quality::metrics(rest, &context, out),
+        ["coverage", rest @ ..] => coverage::run(rest, &context, out),
+        ["gate", rest @ ..] => gate::run(rest, &context, out),
         ["fix", rest @ ..] => {
             let mut rest = rest.to_vec();
             let options = fix::Options {
@@ -173,19 +198,7 @@ pub fn run(args: &[String], context: &Context, out: &mut dyn Write) -> Result<()
             let root = take_text(&mut rest, "--root")?;
             fix::run(&Target::find(&paths(&rest)?, root)?, &options, &context, out)
         }
-        ["suppress", rest @ ..] => {
-            let mut rest = rest.to_vec();
-            let reason = take_text(&mut rest, "--reason")?
-                .ok_or_else(|| Error::Usage("suppress needs --reason with the reason for it".into()))?;
-            let until = take_text(&mut rest, "--until")?;
-            let root = take_text(&mut rest, "--root")?;
-            let ids = paths(&rest)?;
-            let [id] = ids.as_slice() else {
-                return Err(Error::Usage("suppress needs the id of one finding".into()));
-            };
-            let target = Target::find(&[], root)?;
-            suppress::run(&target, id, reason, until, &context, out)
-        }
+        ["suppress", rest @ ..] => suppress_command(rest, &context, out),
         ["explain", rest @ ..] => {
             let mut rest = rest.to_vec();
             let root = take_text(&mut rest, "--root")?;
@@ -248,6 +261,21 @@ pub fn run(args: &[String], context: &Context, out: &mut dyn Write) -> Result<()
     }
 }
 
+/// `tx0 suppress ID --reason TEXT [--until DATE] [--root DIR]`.
+fn suppress_command(rest: &[&str], context: &Context, out: &mut dyn Write) -> Result<(), Error> {
+    let mut rest = rest.to_vec();
+    let reason = take_text(&mut rest, "--reason")?
+        .ok_or_else(|| Error::Usage("suppress needs --reason with the reason for it".into()))?;
+    let until = take_text(&mut rest, "--until")?;
+    let root = take_text(&mut rest, "--root")?;
+    let ids = paths(&rest)?;
+    let [id] = ids.as_slice() else {
+        return Err(Error::Usage("suppress needs the id of one finding".into()));
+    };
+    let target = Target::find(&[], root)?;
+    suppress::run(&target, id, reason, until, context, out)
+}
+
 /// `tx0 ui` with its options.
 fn ui_command(rest: &[&str], context: &Context) -> Result<(), Error> {
     let mut rest = rest.to_vec();
@@ -279,7 +307,7 @@ pub(crate) fn take_text<'a>(args: &mut Vec<&'a str>, name: &str) -> Result<Optio
 }
 
 /// Every value of an option that may be given more than once.
-fn take_all<'a>(args: &mut Vec<&'a str>, name: &str) -> Result<Vec<&'a str>, Error> {
+pub(crate) fn take_all<'a>(args: &mut Vec<&'a str>, name: &str) -> Result<Vec<&'a str>, Error> {
     let mut values = Vec::new();
     while let Some(value) = take_text(args, name)? {
         values.push(value);

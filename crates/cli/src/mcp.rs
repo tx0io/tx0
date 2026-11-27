@@ -129,6 +129,9 @@ impl Server<'_> {
                     "suppress" => self.suppress(&args),
                     "rules" => self.rules(&args),
                     "status" => self.status(),
+                    "metrics" => self.metrics(&args),
+                    "coverage" => self.coverage(&args),
+                    "gate" => self.gate(&args),
                     _ => return Err(RpcError::new(codes::INVALID_PARAMS, format!("unknown tool `{name}`"))),
                 };
                 // Failures of a tool are results the agent should see, not protocol errors.
@@ -377,6 +380,48 @@ impl Server<'_> {
             .map_err(|e| describe(&e))
     }
 
+    fn metrics(&self, args: &Args<'_>) -> Result<Reply, String> {
+        let scope = self.scope(args)?;
+        let tree = self.tree()?;
+        let (text, structured) = crate::quality::metrics_tool(
+            &tree,
+            &scope,
+            args.integer("top")?,
+            args.string("sort")?.as_deref(),
+        )?;
+        Ok(Reply { text, structured: Some(structured) })
+    }
+
+    fn gate(&self, args: &Args<'_>) -> Result<Reply, String> {
+        let since = since(args)?;
+        let tree = self.tree()?;
+        let (text, structured) = crate::gate::tool(&tree, since.as_ref(), &args.strings("reports")?)?;
+        Ok(Reply { text, structured: Some(structured) })
+    }
+
+    fn coverage(&self, args: &Args<'_>) -> Result<Reply, String> {
+        let since = since(args)?;
+        let tree = self.tree()?;
+        let (text, structured) =
+            crate::coverage::tool(&tree, &args.strings("reports")?, since.as_ref(), args.integer("top")?)?;
+        Ok(Reply { text, structured: Some(structured) })
+    }
+
+    /// The paths of a tool call, relative to the root; empty for the whole tree.
+    fn scope(&self, args: &Args<'_>) -> Result<Vec<String>, String> {
+        let mut scope = Vec::new();
+        for path in args.strings("paths")? {
+            let path = self.relative(&path)?;
+            if path.is_empty() {
+                return Ok(Vec::new());
+            }
+            scope.push(path);
+        }
+        scope.sort();
+        scope.dedup();
+        Ok(scope)
+    }
+
     fn status(&self) -> Result<Reply, String> {
         let tree = self.tree()?;
         let state = State::for_root(&self.root, self.context).map_err(|e| describe(&e))?;
@@ -422,6 +467,15 @@ impl Server<'_> {
                 ("gate", gate_json(&gate)),
             ])),
         })
+    }
+}
+
+/// `changed` or `since` of a tool call, as `--changed` and `--since` take them.
+fn since(args: &Args<'_>) -> Result<Option<(String, bool)>, String> {
+    match (args.bool("changed")?, args.string("since")?) {
+        (true, Some(_)) => Err("`changed` and `since` exclude each other".into()),
+        (true, None) => Ok(Some(("HEAD".to_owned(), true))),
+        (false, revision) => Ok(revision.map(|r| (r, false))),
     }
 }
 
@@ -632,6 +686,24 @@ fn tools() -> Value {
             "status",
             "Say which tree and configuration the server uses, and the counts and gate of the last check.",
             r#"{"type":"object","properties":{}}"#,
+            None,
+        ),
+        tool(
+            "metrics",
+            "Measure the tree or some paths: lines of code, comment lines, complexity, nesting (complexity weighted by depth), length and parameters of functions, with totals, the functions that rank highest, and duplicated code. Read-only.",
+            crate::quality::METRICS_INPUT,
+            None,
+        ),
+        tool(
+            "coverage",
+            "Line coverage from lcov, Cobertura or JaCoCo reports, mapped to the files of the tree: the total, the files with the most lines not run and, with `changed` or `since`, the coverage of the changed lines with the lines not run. Read-only.",
+            crate::coverage::COVERAGE_INPUT,
+            None,
+        ),
+        tool(
+            "gate",
+            "Evaluate the quality gate of tx0.toml: conditions on new code (with `changed` or `since`) and on the whole tree for findings by level, duplication, function complexity and coverage. Says which conditions fail and what makes them fail: functions over the complexity limit, new lines not covered, files with duplicated lines. Read-only.",
+            crate::gate::GATE_INPUT,
             None,
         ),
     ])

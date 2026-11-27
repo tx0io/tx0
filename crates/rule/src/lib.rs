@@ -341,6 +341,35 @@ pub fn analyze_in(
         return Analysis::default();
     }
     let tree = (pack.parse)(text.as_bytes());
+    analyze_tree(pack, rules, path, text, &tree, projects)
+}
+
+/// [`analyze_in`], and the measures of the file from the same syntax tree. Generated files
+/// have no measures.
+#[must_use]
+pub fn analyze_measured(
+    pack: &LanguagePack,
+    rules: &[(&dyn Rule, &Effective)],
+    path: &str,
+    text: &str,
+    projects: &[Option<String>],
+) -> (Analysis, Option<tx0_metrics::FileMeasures>) {
+    if (pack.generated)(text) {
+        return (Analysis::default(), None);
+    }
+    let tree = (pack.parse)(text.as_bytes());
+    let measures = tx0_metrics::measure(&tree, &pack.symbol);
+    (analyze_tree(pack, rules, path, text, &tree, projects), Some(measures))
+}
+
+fn analyze_tree(
+    pack: &LanguagePack,
+    rules: &[(&dyn Rule, &Effective)],
+    path: &str,
+    text: &str,
+    tree: &SyntaxTree,
+    projects: &[Option<String>],
+) -> Analysis {
     let facts = Facts::default();
     let mut findings = Vec::new();
     for (i, (rule, effective)) in rules.iter().enumerate() {
@@ -353,7 +382,7 @@ pub fn analyze_in(
         let mut cx = Context {
             path,
             text,
-            tree: &tree,
+            tree,
             pack,
             rule: rule.info(),
             severity,

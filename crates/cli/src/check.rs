@@ -86,8 +86,10 @@ impl<'a> Tree<'a> {
             scoped = index.entries().iter().filter(|e| within(scope, &e.path)).cloned().collect();
             &scoped
         };
-        let report = timed(self.context, "check", || self.checker.check(&self.request(files)))
+        let mut report = timed(self.context, "check", || self.checker.check(&self.request(files)))
             .map_err(|e| Error::Io(self.root.clone(), e))?;
+        report.findings.extend(crate::quality::duplicate_findings(self, index.entries(), scope)?);
+        tx0_diagnostics::sort_findings(&mut report.findings);
         self.sync();
         let mut all = report.findings.clone();
         all.extend(report.problems.iter().cloned());
@@ -104,6 +106,11 @@ impl<'a> Tree<'a> {
     /// Checks `text` as the content of `path`, through the cache.
     pub(crate) fn check_text(&self, path: &str, text: &str) -> Option<FileReport> {
         self.checker.check_text(&self.request(&[]), path, text)
+    }
+
+    /// The cache, when this process holds it.
+    pub(crate) fn cache(&self) -> Option<&SegmentStore> {
+        self.cache.as_ref()
     }
 
     /// Writes what was added to the cache.
