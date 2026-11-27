@@ -24,13 +24,13 @@
 │                             ││                                     ││  [1] Rule   [2] Fix: unsafe   [3] Details                  │
 │                             ││                                     ││                                                            │
 │                             ││                                     ││ Write `ok`.                                                │
-│                             ││                                     ││ It may change what the code does. Read the change below;   │
-│                             ││                                     ││   press f and tx0 asks before it writes the file.          │
-│                             ││                                     ││                                                            │
 │                             ││                                     ││ @@ -8,3 +8,3 @@                                            │
 │                             ││                                     ││     }                                                      │
 │                             ││                                     ││ -   if ok == true {                                        │
 │                             ││                                     ││ +   if ok {                                                │
+│                             ││                                     ││         return 1                                           │
+│                             ││                                     ││ It may change what the code does. Press f and tx0 asks     │
+│                             ││                                     ││   before it writes the file.                               │
 ╰─────────────────────────────╯╰─────────────────────────────────────╯╰────────────────────────────────────────────────────────────╯
  Apply the fix to p.go? It may change what the code does; the change is shown above.
  [Enter] Apply the fix  [Esc] Cancel

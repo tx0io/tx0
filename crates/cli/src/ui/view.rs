@@ -1308,10 +1308,12 @@ fn fix_lines(app: &mut App, item: &Item, width: usize) -> Vec<Line<'static>> {
         ];
         return lines.iter().flat_map(|l| wrap_line(l, width)).collect();
     };
+    // The change comes right after its name, so it shows in a low pane too; what it means
+    // for the code follows.
     let how = match fix.applicability {
         Applicability::Safe => "Safe: it does not change what the code does. Press f to apply it.",
         Applicability::Unsafe => {
-            "It may change what the code does. Read the change below; press f and tx0 asks before it writes the file."
+            "It may change what the code does. Press f and tx0 asks before it writes the file."
         }
         Applicability::Suggestion => "A suggestion: finish the change by hand in your editor (press e).",
     };
@@ -1320,10 +1322,6 @@ fn fix_lines(app: &mut App, item: &Item, width: usize) -> Vec<Line<'static>> {
         &Line::styled(words::sentence(&fix.description), Style::DEFAULT.fg(theme.ink).bold()),
         width,
     ));
-    let how_style =
-        if fix.applicability == Applicability::Unsafe { Style::DEFAULT.fg(theme.warning) } else { muted };
-    out.extend(wrap_line(&Line::styled(how, how_style), width));
-    out.push(Line::default());
     let path = item.finding.path.clone();
     let diff =
         app.source(&path, false).and_then(|s| edit_hunks(&s.text, &fix.edits, 1).ok()).unwrap_or_default();
@@ -1339,6 +1337,9 @@ fn fix_lines(app: &mut App, item: &Item, width: usize) -> Vec<Line<'static>> {
         };
         out.push(Line::styled(expand(text), style));
     }
+    let how_style =
+        if fix.applicability == Applicability::Unsafe { Style::DEFAULT.fg(theme.warning) } else { muted };
+    out.extend(wrap_line(&Line::styled(how, how_style), width));
     out
 }
 
