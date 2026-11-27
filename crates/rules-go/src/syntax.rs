@@ -366,6 +366,55 @@ pub(crate) fn import_name(tree: &tx0_syntax::SyntaxTree, path: &[u8]) -> Option<
     (name != b"_").then(|| String::from_utf8_lossy(name).into_owned())
 }
 
+/// The comments of a file, in order, as byte ranges with whether each is a directive such
+/// as `//go:build`.
+pub(crate) struct Comments(pub(crate) Vec<(u32, u32, bool)>);
+
+/// The comments of the file a rule is checking, collected once for all rules that ask.
+pub(crate) fn comments(cx: &Context<'_>) -> std::rc::Rc<Comments> {
+    cx.shared(|tree| {
+        let mut out = Vec::new();
+        for token in tree.root().tokens() {
+            for piece in token.leading_trivia() {
+                let directive = piece.class() == TriviaClass::Directive;
+                if directive || piece.class() == TriviaClass::Comment {
+                    let range = piece.text_range();
+                    out.push((range.start, range.end, directive));
+                }
+            }
+        }
+        Comments(out)
+    })
+}
+
+/// The deepest node whose tokens span a byte offset.
+pub(crate) fn covering_offset(root: SyntaxNode<'_>, at: u32) -> SyntaxNode<'_> {
+    let mut node = root;
+    while let Some(child) = node.children().find(|c| c.text_range().start <= at && at < c.text_range().end) {
+        node = child;
+    }
+    node
+}
+
+/// Whether the function assigns, steps or takes the address of a variable of this name,
+/// other than in the declaration whose name starts at `declared`.
+pub(crate) fn changed_besides(function: SyntaxNode<'_>, name: &[u8], declared: u32) -> bool {
+    function.descendants().filter(|n| n.kind() == NAME && n.text() == name).any(|n| {
+        let Some(parent) = n.parent() else { return false };
+        let kind = parent.kind();
+        let target = kind == EXPR_LIST
+            && parent.parent().is_some_and(|p| {
+                [ASSIGN_STMT, SHORT_VAR_DECL, RANGE_CLAUSE].contains(&p.kind())
+                    && p.first_child() == Some(parent)
+            });
+        let changes =
+            kind == INC_DEC_STMT || (kind == UNARY_EXPR && parent.child_token(AMP).is_some()) || target;
+        let declaration =
+            parent.parent().is_some_and(|p| p.kind() == SHORT_VAR_DECL) && n.text_range().start == declared;
+        changes && !declaration
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::string_value;

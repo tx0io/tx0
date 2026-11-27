@@ -6,10 +6,13 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_rule::Rule;
 
+mod address_compared_with_nil;
+mod always_true_inequality;
 mod append_after_make_length;
 mod append_nothing;
 mod archive_entry_path;
 mod atomic_result_assigned;
+mod benchmark_n_assigned;
 mod blank_range_variable;
 mod bool_literal_comparison;
 mod busy_wait;
@@ -22,10 +25,15 @@ mod context_key_basic_type;
 mod context_not_first;
 mod cookie_without_protection;
 mod copied_lock;
+mod decimal_file_mode;
 mod deep_nesting;
 mod defer_before_error_check;
+mod defer_evaluates_now;
 mod defer_in_loop;
+mod discarded_query_edit;
 mod discarded_result;
+mod double_lock;
+mod double_negation;
 mod duplicate_case;
 mod duplicate_condition;
 mod duplicate_import;
@@ -36,12 +44,14 @@ mod empty_error_check;
 mod empty_function;
 mod error_message_style;
 mod error_not_wrapped;
+mod error_text_comparison;
 mod errorf_without_arguments;
 mod errors_as_target;
 mod errors_new_sprintf;
 mod exit_skips_defer;
 mod fatal_in_goroutine;
 mod file_not_closed;
+mod find_all_count_zero;
 mod fixed_temp_path;
 mod foreign_time_layout;
 mod fresh_context_with_parameter;
@@ -55,20 +65,31 @@ mod identical_branches;
 mod identical_functions;
 mod identical_operands;
 mod ignored_error;
+mod impossible_conjunction;
 mod impossible_sign_check;
+mod index_at_length;
 mod index_for_contains;
 mod ineffective_recover;
+mod invalid_regexp;
+mod invalid_strconv_size;
 mod large_switch;
 mod legacy_octal_literal;
 mod long_file;
 mod long_function;
 mod long_line;
 mod long_parameter_list;
+mod loop_condition_unchanged;
 mod loop_runs_once;
 mod lost_cancel;
+mod malformed_test_name;
 mod mergeable_cases;
+mod misdeclared_standard_method;
 mod mismatched_unlock;
+mod misplaced_build_constraint;
+mod modulo_one;
+mod nan_comparison;
 mod negated_equality;
+mod negative_zero_literal;
 mod nil_check_after_use;
 mod nil_context;
 mod nil_dereference;
@@ -77,6 +98,7 @@ mod parenthesized_condition;
 mod predictable_random_secret;
 mod printf;
 mod profiling_endpoint_import;
+mod random_range_one;
 mod receiver_name_mismatch;
 mod recursive_string_method;
 mod redundant_break;
@@ -92,14 +114,18 @@ mod rows_not_closed;
 mod self_assignment;
 mod sentinel_error_equality;
 mod server_without_timeouts;
+mod shadowed_assertion_else;
 mod shadowed_builtin;
 mod shell_command_built;
 mod single_case_select;
 mod sleep_without_unit;
+mod slog_unpaired_argument;
 mod small_rsa_key;
+mod spaced_directive;
 mod split_count_zero;
 mod sql_built_from_strings;
 mod stray_semicolon;
+mod string_of_int;
 mod strings_index_gt_zero;
 mod struct_tag;
 mod swapped_assign_operator;
@@ -112,11 +138,13 @@ mod transaction_not_rolled_back;
 mod trim_cutset_repeats;
 mod unbounded_decompression;
 mod unbuffered_signal_channel;
+mod uncatchable_signal;
 mod unchecked_close_write;
 mod unconditional_recursion;
 mod underscore_name;
 mod unescaped_template_content;
 mod ungrouped_parameters;
+mod unmarshal_non_pointer;
 mod unreachable_code;
 mod unread_error;
 mod use_after_close;
@@ -254,6 +282,34 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(underscore_name::UnderscoreName::new()),
         Box::new(ungrouped_parameters::UngroupedParameters::new()),
         Box::new(unread_error::UnreadError::new()),
+        Box::new(loop_condition_unchanged::LoopConditionUnchanged::new()),
+        Box::new(discarded_query_edit::DiscardedQueryEdit::new()),
+        Box::new(benchmark_n_assigned::BenchmarkNAssigned::new()),
+        Box::new(double_lock::DoubleLock::new()),
+        Box::new(error_text_comparison::ErrorTextComparison::new()),
+        Box::new(shadowed_assertion_else::ShadowedAssertionElse::new()),
+        Box::new(spaced_directive::SpacedDirective::new()),
+        Box::new(misplaced_build_constraint::MisplacedBuildConstraint::new()),
+        Box::new(invalid_regexp::InvalidRegexp::new()),
+        Box::new(slog_unpaired_argument::SlogUnpairedArgument::new()),
+        Box::new(defer_evaluates_now::DeferEvaluatesNow::new()),
+        Box::new(misdeclared_standard_method::MisdeclaredStandardMethod::new()),
+        Box::new(malformed_test_name::MalformedTestName::new()),
+        Box::new(unmarshal_non_pointer::UnmarshalNonPointer::new()),
+        Box::new(string_of_int::StringOfInt::new()),
+        Box::new(impossible_conjunction::ImpossibleConjunction::new()),
+        Box::new(always_true_inequality::AlwaysTrueInequality::new()),
+        Box::new(index_at_length::IndexAtLength::new()),
+        Box::new(modulo_one::ModuloOne::new()),
+        Box::new(negative_zero_literal::NegativeZeroLiteral::new()),
+        Box::new(address_compared_with_nil::AddressComparedWithNil::new()),
+        Box::new(double_negation::DoubleNegation::new()),
+        Box::new(nan_comparison::NanComparison::new()),
+        Box::new(random_range_one::RandomRangeOne::new()),
+        Box::new(uncatchable_signal::UncatchableSignal::new()),
+        Box::new(find_all_count_zero::FindAllCountZero::new()),
+        Box::new(invalid_strconv_size::InvalidStrconvSize::new()),
+        Box::new(decimal_file_mode::DecimalFileMode::new()),
     ]
 }
 

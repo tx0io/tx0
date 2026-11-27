@@ -12,41 +12,68 @@ finds and why it is precise.
 
 | Rule | Tier | Level | Tags | Finds |
 |---|---|---|---|---|
+| `tx0/go:address-compared-with-nil` | default | warning | bug | the address of a value is compared with nil, which it never is |
+| `tx0/go:always-true-inequality` | default | warning | bug | a value is tested to differ from one constant or another, which every value does |
 | `tx0/go:append-nothing` | default | warning | bug | `append` is called with a slice and nothing to append |
 | `tx0/go:atomic-result-assigned` | default | warning | bug, concurrency | the result of an atomic add is assigned back to the variable it updated, which is not atomic |
+| `tx0/go:benchmark-n-assigned` | default | warning | bug | a benchmark changes `b.N`, which the testing package sets and divides by |
 | `tx0/go:compare-new-error` | default | warning | bug | an error is compared with a newly made one, which never equals it |
+| `tx0/go:decimal-file-mode` | default | warning | bug | a file mode is written as a decimal number that reads like octal, such as `644` |
 | `tx0/go:defer-before-error-check` | default | warning | bug | a call on a result is deferred before the error of the call is checked |
+| `tx0/go:defer-evaluates-now` | default | warning | bug | a deferred call is given an elapsed time, which is measured when `defer` runs rather than at the end |
+| `tx0/go:discarded-query-edit` | default | warning | bug | the query of a URL is changed on a parsed copy that is then dropped |
 | `tx0/go:discarded-result` | default | warning | bug | a function that only computes a value is called and its value is thrown away |
+| `tx0/go:double-lock` | default | warning | bug, concurrency | a mutex is locked again by the code that holds it, which blocks forever |
+| `tx0/go:double-negation` | default | warning | bug | a boolean is negated twice |
 | `tx0/go:duplicate-case` | default | warning | bug | a case of a switch repeats an earlier one |
 | `tx0/go:duplicate-condition` | default | warning | bug | a condition of an if-else chain repeats an earlier one |
 | `tx0/go:empty-error-check` | default | warning | bug | an error is checked but not handled |
 | `tx0/go:errors-as-target` | default | warning | bug | `errors.As` is given a target that is nil or not a pointer, and panics |
 | `tx0/go:fatal-in-goroutine` | default | warning | bug, concurrency | a test is stopped with `Fatal`, `FailNow` or `Skip` from a goroutine it started |
+| `tx0/go:find-all-count-zero` | default | warning | bug | a `FindAll` method of a regular expression is asked for at most zero matches |
 | `tx0/go:foreign-time-layout` | default | warning | bug | a time layout is written with placeholders such as `YYYY` that Go's `time` package takes literally |
 | `tx0/go:function-compared-with-nil` | default | warning | bug | a declared function is compared with `nil`, which it never is |
 | `tx0/go:identical-arguments` | default | warning | bug | a function that compares or replaces is given the same expression twice |
 | `tx0/go:identical-branches` | default | warning | bug | every branch of an if-else is the same |
 | `tx0/go:identical-operands` | default | warning | bug | both operands of an operator are the same |
+| `tx0/go:impossible-conjunction` | default | warning | bug | a condition requires one value to meet two comparisons that no value meets together |
 | `tx0/go:impossible-sign-check` | default | warning | bug | a length or an unsigned number is compared with zero in a way that is always true or always false |
+| `tx0/go:index-at-length` | default | warning | bug | a slice, array or string is indexed at its length, which is always out of range |
 | `tx0/go:ineffective-recover` | default | warning | bug | `recover` is called where it always returns nil and stops no panic |
+| `tx0/go:invalid-regexp` | default | warning | bug | a constant regular expression is not valid in Go's syntax |
+| `tx0/go:invalid-strconv-size` | default | warning | bug | a `strconv` function is given a base or bit size it does not accept |
+| `tx0/go:loop-condition-unchanged` | default | warning | bug | nothing in a loop changes its condition and nothing leaves it, so it never ends once entered |
 | `tx0/go:lost-cancel` | default | warning | bug, resources | the cancel function of a derived context is discarded |
+| `tx0/go:malformed-test-name` | default | warning | bug | a test function is named so that `go test` never runs it |
+| `tx0/go:misdeclared-standard-method` | default | warning | bug | a method has the name of a standard interface's method but another signature, so it is not used |
 | `tx0/go:mismatched-unlock` | default | warning | bug, concurrency | a lock is followed by a deferred call that locks again or releases the other kind of lock |
+| `tx0/go:misplaced-build-constraint` | default | warning | bug | a build constraint comes after the package clause, where the go tool ignores it |
+| `tx0/go:modulo-one` | default | warning | bug | a remainder is taken of a division by 1, which is always 0 |
+| `tx0/go:nan-comparison` | default | warning | bug | a number is compared with `math.NaN()`, which gives the same result for every number |
+| `tx0/go:negative-zero-literal` | default | warning | bug | `-0.0` is written for negative zero, but the constant is positive zero |
 | `tx0/go:nil-context` | default | warning | bug | `nil` is passed as the parent context to a function of `context`, which panics |
 | `tx0/go:old-tls-version` | default | warning | security, cwe-326 | a TLS configuration allows SSL 3.0, TLS 1.0 or TLS 1.1 |
 | `tx0/go:printf` | default | warning | bug | a format and its arguments do not match |
+| `tx0/go:random-range-one` | default | warning | bug | a random number is drawn below 1, which always gives 0 |
 | `tx0/go:recursive-string-method` | default | warning | bug | a `String` or `Error` method formats its own receiver with `fmt`, which calls the method again |
 | `tx0/go:reflect-value-equality` | default | warning | bug | two `reflect.Value`s are compared with `==`, which compares their internals rather than the values they hold |
 | `tx0/go:replace-count-zero` | default | warning | bug | `strings.Replace` or `bytes.Replace` is told to make no replacements |
 | `tx0/go:return-nil-error` | default | warning | bug | an error variable is returned in the branch where it was just found to be nil |
 | `tx0/go:self-assignment` | default | warning | bug | a value is assigned to itself |
+| `tx0/go:shadowed-assertion-else` | default | warning | bug | the `else` branch of a type assertion uses the new variable, which holds a zero value there |
 | `tx0/go:sleep-without-unit` | default | warning | bug | `time.Sleep` is given a small number without a unit, which counts nanoseconds |
+| `tx0/go:slog-unpaired-argument` | default | warning | bug | a structured log call is given a key without a value |
 | `tx0/go:small-rsa-key` | default | warning | security, cwe-326 | an RSA key is generated with fewer than 2048 bits |
+| `tx0/go:spaced-directive` | default | warning | bug | a `go:` directive has a space after the slashes, which turns it into a plain comment |
 | `tx0/go:split-count-zero` | default | warning | bug | `strings.SplitN` or `bytes.SplitN` is asked for zero parts and returns nil |
+| `tx0/go:string-of-int` | default | warning | bug | an integer is converted to a string, which makes a character rather than its digits |
 | `tx0/go:struct-tag` | default | warning | bug | a struct tag is malformed or its fields' names conflict |
 | `tx0/go:swapped-assign-operator` | default | warning | bug | `=+`, `=-` or `=!` is written where `+=`, `-=` or `!=` was likely meant |
 | `tx0/go:trim-cutset-repeats` | default | warning | bug | the set of characters given to `Trim`, `TrimLeft` or `TrimRight` repeats a character, as a prefix or suffix would |
 | `tx0/go:unbuffered-signal-channel` | default | warning | bug, concurrency | `signal.Notify` is given a channel without a buffer, so signals that arrive while nobody receives are lost |
+| `tx0/go:uncatchable-signal` | default | warning | bug | a program asks to handle `SIGKILL` or `SIGSTOP`, which never reach it |
 | `tx0/go:unconditional-recursion` | default | warning | bug | a function calls itself before anything could stop it, so it recurses until the stack overflows |
+| `tx0/go:unmarshal-non-pointer` | default | warning | bug | data is decoded into a value that is not a pointer, which cannot receive it |
 | `tx0/go:unreachable-code` | default | warning | bug | code that can never run |
 | `tx0/go:use-after-close` | default | warning | bug, concurrency | a channel is sent to or closed again after it was closed |
 | `tx0/go:waitgroup-add-in-goroutine` | default | warning | bug, concurrency | `WaitGroup.Add` is called inside the goroutine it counts |
@@ -62,6 +89,7 @@ finds and why it is precise.
 | `tx0/go:defer-in-loop` | recommended | warning | performance, resources | a `defer` inside a loop runs only when the function returns |
 | `tx0/go:duplicate-import` | recommended | warning | maintainability | a file imports the same package twice under different names |
 | `tx0/go:empty-critical-section` | recommended | warning | bug, concurrency | a lock is released right after it is taken, protecting nothing |
+| `tx0/go:error-text-comparison` | recommended | warning | bug | an error is identified by comparing its message with a constant string |
 | `tx0/go:exit-skips-defer` | recommended | warning | bug, resources | the program exits from a function after a `defer`, so the deferred call never runs |
 | `tx0/go:file-not-closed` | recommended | warning | bug, resources | a file is opened and never closed |
 | `tx0/go:fixed-temp-path` | recommended | warning | security, cwe-377 | a file is created under a fixed name in a shared temporary directory |
