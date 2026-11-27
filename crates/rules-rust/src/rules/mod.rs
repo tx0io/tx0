@@ -51,18 +51,24 @@ mod approximate_constant;
 mod assert_same_arguments;
 mod bool_assert_comparison;
 mod bool_literal_comparison;
+mod cleartext_url;
 mod collapsible_if;
+mod const_to_mut_cast;
 mod constant_assertion;
+mod dangling_cstring_pointer;
 mod debug_assert_side_effect;
 mod discarded_error;
 mod double_negation;
+mod drop_of_reference;
 mod duplicate_condition;
 mod eager_expect_message;
 mod empty_loop;
 mod exit_in_library;
 mod expect_outside_tests;
+mod fixed_temp_path;
 mod float_literal_equality;
 mod guard_dropped_at_once;
+mod hardcoded_credential;
 mod identical_branches;
 mod identical_match_arms;
 mod identical_operands;
@@ -75,6 +81,7 @@ mod leftover_placeholder;
 mod len_zero_comparison;
 mod match_on_bool;
 mod missing_else;
+mod missing_safety_doc;
 mod nan_comparison;
 mod needless_bool_if;
 mod needless_question_mark;
@@ -85,13 +92,24 @@ mod remainder_by_one;
 mod reversed_assign_operator;
 mod reversed_range;
 mod self_assignment;
+mod shell_command_built;
 mod shift_precedence;
 mod single_arm_match;
+mod sql_built_with_format;
+mod static_mut;
 mod step_by_zero;
+mod tls_verification_disabled;
+mod transmute_call;
+mod undocumented_unsafe_block;
+mod undocumented_unsafe_impl;
+mod uninitialized_memory;
 mod unit_error_type;
 mod unwrap_after_check;
 mod unwrap_after_failed_check;
 mod unwrap_outside_tests;
+mod weak_cipher;
+mod weak_hash;
+mod world_writable_permissions;
 mod xor_as_power;
 
 /// Every rule of the pack.
@@ -100,6 +118,8 @@ pub fn all() -> Vec<Box<dyn Rule>> {
     let mut rules: Vec<Box<dyn Rule>> = Vec::new();
     rules.extend(operators_and_conditions());
     rules.extend(panics_and_errors());
+    rules.extend(unsafe_code());
+    rules.extend(security());
     rules
 }
 
@@ -158,6 +178,36 @@ fn panics_and_errors() -> Vec<Box<dyn Rule>> {
         Box::new(assert_same_arguments::AssertSameArguments::new()),
         Box::new(bool_assert_comparison::BoolAssertComparison::new()),
         Box::new(debug_assert_side_effect::DebugAssertSideEffect::new()),
+    ]
+}
+
+/// Unsafe code and memory.
+fn unsafe_code() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(undocumented_unsafe_block::UndocumentedUnsafeBlock::new()),
+        Box::new(missing_safety_doc::MissingSafetyDoc::new()),
+        Box::new(undocumented_unsafe_impl::UndocumentedUnsafeImpl::new()),
+        Box::new(uninitialized_memory::UninitializedMemory::new()),
+        Box::new(transmute_call::TransmuteCall::new()),
+        Box::new(const_to_mut_cast::ConstToMutCast::new()),
+        Box::new(dangling_cstring_pointer::DanglingCstringPointer::new()),
+        Box::new(static_mut::StaticMut::new()),
+        Box::new(drop_of_reference::DropOfReference::new()),
+    ]
+}
+
+/// Security patterns: commands, TLS, secrets, cryptography, queries and files.
+fn security() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(shell_command_built::ShellCommandBuilt::new()),
+        Box::new(tls_verification_disabled::TlsVerificationDisabled::new()),
+        Box::new(hardcoded_credential::HardcodedCredential::new()),
+        Box::new(weak_hash::WeakHash::new()),
+        Box::new(weak_cipher::WeakCipher::new()),
+        Box::new(sql_built_with_format::SqlBuiltWithFormat::new()),
+        Box::new(world_writable_permissions::WorldWritablePermissions::new()),
+        Box::new(fixed_temp_path::FixedTempPath::new()),
+        Box::new(cleartext_url::CleartextUrl::new()),
     ]
 }
 

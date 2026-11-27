@@ -583,6 +583,8 @@ finds and why it is precise.
 | Rule | Tier | Level | Tags | Finds |
 |---|---|---|---|---|
 | `tx0/rust:assert-same-arguments` | default | warning | bug | `assert_eq!` or `assert_ne!` compares an expression with itself |
+| `tx0/rust:dangling-cstring-pointer` | default | error | bug, security | `as_ptr` is called on a temporary `CString`, whose memory is freed at once |
+| `tx0/rust:drop-of-reference` | default | warning | bug | `drop` or `mem::forget` is called with a reference, which does nothing |
 | `tx0/rust:duplicate-condition` | default | warning | bug | a condition in an `else if` chain repeats an earlier one |
 | `tx0/rust:guard-dropped-at-once` | default | warning | bug, concurrency | the guard of a lock is bound to `_` and released at once |
 | `tx0/rust:identical-branches` | default | warning | bug | both branches of an `if` are the same |
@@ -594,23 +596,38 @@ finds and why it is precise.
 | `tx0/rust:reversed-range` | default | warning | bug | a range of literals starts after it ends, so it is empty |
 | `tx0/rust:self-assignment` | default | warning | bug | a place is assigned to itself |
 | `tx0/rust:step-by-zero` | default | error | bug | `step_by(0)` is called, which panics |
+| `tx0/rust:tls-verification-disabled` | default | error | security, cwe-295 | TLS certificate or host name verification is turned off |
+| `tx0/rust:uninitialized-memory` | default | error | bug, security | a value is made from uninitialized memory |
 | `tx0/rust:unwrap-after-failed-check` | default | error | bug | a value is unwrapped in the branch where it was found to be empty or an error |
 | `tx0/rust:xor-as-power` | default | warning | bug | `2 ^ n` or `10 ^ n` is written, which is exclusive or and not a power |
 | `tx0/rust:approximate-constant` | recommended | warning | bug | a float literal approximates a constant that `std::f64::consts` provides |
 | `tx0/rust:bool-literal-comparison` | recommended | warning | style | a boolean is compared with `true` or `false` |
+| `tx0/rust:const-to-mut-cast` | recommended | warning | bug, security | a shared reference or `*const` pointer is cast to `*mut` |
 | `tx0/rust:constant-assertion` | recommended | warning | smell | an assertion's condition is the literal `true` or `false` |
 | `tx0/rust:debug-assert-side-effect` | recommended | warning | bug | the condition of a `debug_assert!` changes state, which release builds skip |
 | `tx0/rust:double-negation` | recommended | warning | smell | a negation is applied directly to a negation |
 | `tx0/rust:empty-loop` | recommended | warning | bug, performance | a `loop` has an empty body and spins forever |
 | `tx0/rust:exit-in-library` | recommended | warning | smell | library code calls `std::process::exit` |
+| `tx0/rust:fixed-temp-path` | recommended | warning | security, cwe-377 | a fixed path in the shared temporary directory is used |
+| `tx0/rust:hardcoded-credential` | recommended | warning | security, cwe-798 | a secret such as a password or token is written into the source |
 | `tx0/rust:leading-zero-literal` | recommended | warning | bug | a decimal integer literal starts with a zero |
 | `tx0/rust:leftover-placeholder` | recommended | warning | smell | a `todo!` placeholder is left in the code |
 | `tx0/rust:missing-else` | recommended | warning | bug | an `if` starts on the line where the previous `if` ends, without `else` |
+| `tx0/rust:missing-safety-doc` | recommended | warning | security | a public `unsafe fn` has no `# Safety` section in its documentation |
 | `tx0/rust:needless-bool-if` | recommended | warning | style | an `if` returns `true` in one branch and `false` in the other |
 | `tx0/rust:remainder-by-one` | recommended | warning | bug | an integer remainder by one is computed, which is always zero |
+| `tx0/rust:shell-command-built` | recommended | warning | security, cwe-78 | a shell runs a command string that is not a literal |
 | `tx0/rust:shift-precedence` | recommended | warning | bug | an arithmetic operation is an unparenthesized operand of a shift |
+| `tx0/rust:sql-built-with-format` | recommended | warning | security, cwe-89 | a SQL query is built with `format!` from values |
+| `tx0/rust:static-mut` | recommended | warning | security, concurrency | a `static mut` is declared |
+| `tx0/rust:undocumented-unsafe-block` | recommended | warning | security | an `unsafe` block has no `// SAFETY:` comment |
+| `tx0/rust:undocumented-unsafe-impl` | recommended | warning | security | an `unsafe impl` has no `// SAFETY:` comment |
 | `tx0/rust:unwrap-outside-tests` | recommended | note | smell | `unwrap()` is called outside tests |
+| `tx0/rust:weak-cipher` | recommended | warning | security, cwe-327 | a broken cipher or the ECB mode is used |
+| `tx0/rust:weak-hash` | recommended | warning | security, cwe-328 | MD5 or SHA-1 is used |
+| `tx0/rust:world-writable-permissions` | recommended | warning | security, cwe-732 | a file mode lets every user write |
 | `tx0/rust:bool-assert-comparison` | strict | note | style | `assert_eq!` or `assert_ne!` compares with a boolean literal |
+| `tx0/rust:cleartext-url` | strict | note | security, cwe-319 | an `http://` URL to a remote host is written in the code |
 | `tx0/rust:collapsible-if` | strict | warning | style | an `if` is the only content of another `if` or `else` and could be merged with it |
 | `tx0/rust:discarded-error` | strict | note | smell | `.ok()` is called on a result only to throw the error away |
 | `tx0/rust:eager-expect-message` | strict | note | performance | the message of `expect` is formatted even when it is not needed |
@@ -626,5 +643,6 @@ finds and why it is precise.
 | `tx0/rust:panic-outside-tests` | strict | note | smell | `panic!` or `unimplemented!` is invoked outside tests |
 | `tx0/rust:print-in-library` | strict | note | smell | library code prints to standard output or standard error |
 | `tx0/rust:single-arm-match` | strict | note | style | a `match` has one arm and an empty catch-all arm |
+| `tx0/rust:transmute-call` | strict | note | security | `mem::transmute` is called |
 | `tx0/rust:unit-error-type` | strict | note | smell | a public function returns a `Result` whose error type is `()` |
 | `tx0/rust:unwrap-after-check` | strict | note | smell | a value is unwrapped right after a check that it is present |

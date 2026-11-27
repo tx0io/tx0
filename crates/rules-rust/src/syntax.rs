@@ -221,6 +221,33 @@ pub(crate) fn macro_args(call: SyntaxNode<'_>) -> Option<Vec<SyntaxNode<'_>>> {
     Some(args.children().filter(|c| c.kind() != ATTR && c.kind() != MATCH_GUARD).collect())
 }
 
+/// The value of a string literal without escapes, or `None` for other tokens and for
+/// strings with escapes, which rules do not need to decode.
+pub(crate) fn string_value(token: SyntaxToken<'_>) -> Option<&str> {
+    let raw = text(token);
+    match token.kind() {
+        STRING => {
+            let inner = raw.strip_prefix('"')?.rsplit_once('"')?.0;
+            (!inner.contains('\\')).then_some(inner)
+        }
+        RAW_STRING => {
+            let rest = raw.strip_prefix('r')?.trim_start_matches('#');
+            let inner = rest.strip_prefix('"')?;
+            Some(inner.rsplit_once('"')?.0)
+        }
+        _ => None,
+    }
+}
+
+/// The value of a string literal expression.
+pub(crate) fn string_literal(expr: SyntaxNode<'_>) -> Option<&str> {
+    let expr = unparen(expr);
+    if expr.kind() != LITERAL {
+        return None;
+    }
+    string_value(expr.first_token()?)
+}
+
 /// The value of an integer literal, without suffix and underscores.
 pub(crate) fn int_value(expr: SyntaxNode<'_>) -> Option<u128> {
     let expr = unparen(expr);
@@ -330,6 +357,18 @@ pub(crate) fn library_file(path: &str) -> bool {
     !(file == "main.rs"
         || file == "build.rs"
         || parts.iter().any(|d| matches!(*d, "bin" | "examples" | "benches" | "xtask" | "tests" | "fuzz")))
+}
+
+/// The comments in the trivia before a token, joined.
+pub(crate) fn comments_before(token: SyntaxToken<'_>) -> String {
+    let mut out = String::new();
+    for piece in token.leading_trivia() {
+        if piece.class() == TriviaClass::Comment {
+            out.push_str(&String::from_utf8_lossy(piece.text()));
+            out.push('\n');
+        }
+    }
+    out
 }
 
 /// The statement or item a node belongs to: the outermost ancestor below a block or item
