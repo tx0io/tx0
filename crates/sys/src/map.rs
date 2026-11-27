@@ -27,8 +27,15 @@ const PROT_READ: i32 = 1;
 const MAP_PRIVATE: i32 = 2;
 
 unsafe extern "C" {
-    fn mmap(addr: *mut u8, len: usize, prot: i32, flags: i32, fd: i32, offset: i64) -> *mut u8;
-    fn munmap(addr: *mut u8, len: usize) -> i32;
+    fn mmap(
+        addr: *mut std::ffi::c_void,
+        len: usize,
+        prot: i32,
+        flags: i32,
+        fd: i32,
+        offset: i64,
+    ) -> *mut std::ffi::c_void;
+    fn munmap(addr: *mut std::ffi::c_void, len: usize) -> i32;
 }
 
 impl Map {
@@ -44,7 +51,8 @@ impl Map {
         }
         // SAFETY: a fresh private read-only mapping of an open descriptor; the kernel picks the
         // address, and the result is checked before use.
-        let ptr = unsafe { mmap(std::ptr::null_mut(), len, PROT_READ, MAP_PRIVATE, file.as_raw_fd(), 0) };
+        let ptr = unsafe { mmap(std::ptr::null_mut(), len, PROT_READ, MAP_PRIVATE, file.as_raw_fd(), 0) }
+            .cast::<u8>();
         if ptr as isize == -1 {
             return Err(io::Error::last_os_error());
         }
@@ -66,7 +74,7 @@ impl Drop for Map {
     fn drop(&mut self) {
         if self.len > 0 {
             // SAFETY: unmaps exactly the mapping this value created, once.
-            unsafe { munmap(self.ptr, self.len) };
+            unsafe { munmap(self.ptr.cast(), self.len) };
         }
     }
 }
