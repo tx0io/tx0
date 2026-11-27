@@ -59,6 +59,7 @@ mod fixed_seed;
 mod hardcoded_password;
 mod hostname_unchecked;
 mod insecure_cipher_mode;
+mod internal_api_import;
 mod keyword_as_name;
 mod ldap_unsafe_options;
 mod local_naming;
@@ -74,6 +75,8 @@ mod member_names_differ_by_case;
 mod method_named_like_class;
 mod method_naming;
 mod metrics;
+mod modifier_order;
+mod needless_import;
 mod nested_conditional;
 mod nested_switch;
 mod nested_try;
@@ -82,6 +85,7 @@ mod package_naming;
 mod pattern;
 mod polymorphic_typing;
 mod predictable_secret;
+mod redundant_modifier;
 mod shared_temp_file;
 mod small_key;
 mod sql_concatenation;
@@ -95,9 +99,17 @@ mod trust_all_certificates;
 mod type_naming;
 mod type_parameter_naming;
 mod unfiltered_deserialization;
+mod unused_import;
+mod unused_label;
+mod unused_local;
+mod unused_parameter;
+mod unused_private_field;
+mod unused_private_method;
+mod unused_private_type;
 mod weak_cipher;
 mod weak_hash;
 mod weighted_complexity;
+mod wildcard_import;
 mod world_writable;
 mod xml_external_entities;
 
@@ -195,6 +207,18 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(member_names_differ_by_case::MemberNamesDifferByCase::new()),
         Box::new(keyword_as_name::KeywordAsName::new()),
         Box::new(exception_name_mismatch::ExceptionNameMismatch::new()),
+        Box::new(modifier_order::ModifierOrder::new()),
+        Box::new(redundant_modifier::RedundantModifier::new()),
+        Box::new(unused_import::UnusedImport::new()),
+        Box::new(needless_import::NeedlessImport::new()),
+        Box::new(wildcard_import::WildcardImport::new()),
+        Box::new(internal_api_import::InternalApiImport::new()),
+        Box::new(unused_private_field::UnusedPrivateField::new()),
+        Box::new(unused_private_method::UnusedPrivateMethod::new()),
+        Box::new(unused_private_type::UnusedPrivateType::new()),
+        Box::new(unused_local::UnusedLocal::new()),
+        Box::new(unused_parameter::UnusedParameter::new()),
+        Box::new(unused_label::UnusedLabel::new()),
     ]
 }
 

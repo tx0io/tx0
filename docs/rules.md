@@ -117,6 +117,7 @@ finds and why it is precise.
 | `tx0/java:format-arguments` | default | warning | bug | a format string and its arguments do not match |
 | `tx0/java:identical-operands` | default | warning | bug | both operands of an operator or comparison are the same |
 | `tx0/java:ignored-result` | default | warning | bug | the result of a method of an immutable value is not used |
+| `tx0/java:label-never-targeted` | default | warning | smell | a statement label is never the target of a `break` or `continue` |
 | `tx0/java:ldap-unsafe-options` | default | warning | security, cwe-502, cwe-287 | an LDAP search turns entries into objects, or a connection binds anonymously |
 | `tx0/java:negative-size-check` | default | warning | bug | a size or length is compared with 0 in a way that is always true or always false |
 | `tx0/java:old-tls-version` | default | warning | security, cwe-327 | a connection is allowed to use SSL or TLS 1.0 or 1.1 |
@@ -135,6 +136,9 @@ finds and why it is precise.
 | `tx0/java:compare-to-constant` | recommended | warning | bug | the result of `compareTo` or `compare` is compared with 1 or -1 |
 | `tx0/java:cookie-sent-over-http` | recommended | warning | security, cwe-614 | a cookie is created without the flag that keeps it off plain HTTP |
 | `tx0/java:cors-any-origin` | recommended | warning | security, cwe-942 | cross-origin requests are allowed from every origin |
+| `tx0/java:dead-local-variable` | recommended | warning | smell | a local variable is never read or written after its declaration |
+| `tx0/java:dead-private-field` | recommended | warning | smell | nothing in its file reads or writes a private field |
+| `tx0/java:dead-private-type` | recommended | warning | smell | nothing in its file refers to a private nested type |
 | `tx0/java:equals-null` | recommended | warning | bug | `equals` is called with `null` |
 | `tx0/java:equals-without-hashcode` | recommended | warning | bug | a class overrides `equals` but not `hashCode` |
 | `tx0/java:exception-name-mismatch` | recommended | warning | smell | a class whose name ends in `Exception` is not a `Throwable` |
@@ -142,16 +146,21 @@ finds and why it is precise.
 | `tx0/java:hardcoded-password` | recommended | warning | security, cwe-798 | a password or secret is written in the source as a string literal |
 | `tx0/java:hostname-unchecked` | recommended | warning | security, cwe-297 | a hostname verifier accepts every host |
 | `tx0/java:identical-branches` | recommended | warning | bug | every branch of an if-else or conditional expression is the same |
+| `tx0/java:ignored-private-parameter` | recommended | warning | smell | a private method ignores one of its parameters |
 | `tx0/java:insecure-cipher-mode` | recommended | warning | security, cwe-327 | a cipher is requested in ECB mode, or RSA without padding |
 | `tx0/java:integer-division` | recommended | warning | bug | an integer division is converted to a floating-point number after the fraction is lost |
+| `tx0/java:internal-api-import` | recommended | warning | smell | a class of the JDK's internal packages is imported |
 | `tx0/java:json-chosen-class` | recommended | warning | security, cwe-502 | JSON input is allowed to name the Java class it is turned into |
 | `tx0/java:method-named-like-class` | recommended | warning | bug, smell | a method has the name of its class, so it is not a constructor |
+| `tx0/java:needless-import` | recommended | warning | style | an import repeats another or names a class the file sees anyway |
 | `tx0/java:predictable-secret` | recommended | warning | security, cwe-330 | a password, token or salt comes from a random generator that can be predicted |
 | `tx0/java:sql-concatenation` | recommended | warning | security, cwe-89 | SQL text is built from strings and values and then run |
 | `tx0/java:static-iv` | recommended | warning | security, cwe-329 | an initialization vector is a constant or an array of zeros |
 | `tx0/java:string-identity` | recommended | warning | bug | strings are compared with `==` or `!=`, which compare references |
 | `tx0/java:swallowed-interrupt` | recommended | warning | bug, concurrency | an `InterruptedException` is caught and the interrupt is lost |
 | `tx0/java:trust-all-certificates` | recommended | warning | security, cwe-295 | a trust manager accepts every certificate chain without checking it |
+| `tx0/java:uncalled-private-method` | recommended | warning | smell | nothing in its file calls a private method |
+| `tx0/java:unused-import` | recommended | warning | style | an imported name is not used in the file |
 | `tx0/java:weak-cipher` | recommended | warning | security, cwe-327 | data is encrypted with DES, triple DES, RC2, RC4 or Blowfish |
 | `tx0/java:weak-hash` | recommended | warning | security, cwe-328 | a hash function with known collisions, as MD5 or SHA-1, is requested |
 | `tx0/java:world-writable` | recommended | warning | security, cwe-732 | a file is given write permission for every user |
@@ -168,6 +177,8 @@ finds and why it is precise.
 | `tx0/java:dynamic-class-loading` | strict | warning | security, cwe-470 | a class is loaded by a name computed at run time |
 | `tx0/java:field-count` | strict | warning | maintainability | the number of fields of a class is above the limit |
 | `tx0/java:field-naming` | strict | warning | style | the name of a field does not match the configured pattern |
+| `tx0/java:implied-modifier` | strict | warning | style | a modifier states what the language already implies |
+| `tx0/java:import-on-demand` | strict | warning | style | every class of a package is imported with `*` |
 | `tx0/java:local-naming` | strict | warning | style | the name of a local variable or parameter does not match the configured pattern |
 | `tx0/java:long-anonymous-class` | strict | warning | maintainability | an anonymous class has more lines of code than the limit |
 | `tx0/java:long-boolean-expression` | strict | warning | maintainability | a boolean expression joins more conditions with `&&` and `||` than the limit |
@@ -180,6 +191,7 @@ finds and why it is precise.
 | `tx0/java:many-loop-jumps` | strict | warning | maintainability | a loop has more exits and restarts than the limit allows |
 | `tx0/java:method-count` | strict | warning | maintainability | the number of methods of a type is above the limit |
 | `tx0/java:method-naming` | strict | warning | style | a method name does not match the configured pattern |
+| `tx0/java:modifier-order` | strict | warning | style | modifiers are written in another order than the one the language specification recommends |
 | `tx0/java:names-differ-by-case` | strict | warning | smell | a field name differs from a method name only in case |
 | `tx0/java:nan-check` | strict | warning | style | a number is compared with itself to test for NaN |
 | `tx0/java:nested-conditional` | strict | warning | style | a conditional expression `?:` is nested in another one |
