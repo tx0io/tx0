@@ -112,11 +112,19 @@ fn foreign_rule_key(text: &str) -> Option<String> {
         concat!("ask yourself ", "whether"),
         concat!("sensitive ", "code example"),
         concat!("recommended secure ", "coding practices"),
-        concat!("rsp", "ec"),
     ] {
         if lower.contains(phrase) {
             return Some(phrase.to_owned());
         }
+    }
+    // As a word of its own, so that names such as Java's `IvParameterSpec` do not count.
+    let prefix = concat!("rsp", "ec");
+    let mut from = 0;
+    while let Some(at) = lower[from..].find(prefix).map(|i| i + from) {
+        if at == 0 || !lower.as_bytes()[at - 1].is_ascii_alphanumeric() {
+            return Some(prefix.to_owned());
+        }
+        from = at + prefix.len();
     }
     let bytes = text.as_bytes();
     let word = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
@@ -270,9 +278,19 @@ mod tests {
         assert_eq!(foreign_rule_key(concat!("see RSP", "EC-12")).as_deref(), Some(concat!("RSP", "EC")));
         assert_eq!(foreign_rule_key(concat!("squ", "id:S00")).as_deref(), Some(concat!("squ", "id:")));
         assert!(foreign_rule_key(concat!("## Noncompliant ", "Code Example")).is_some());
-        for clean in
-            ["S12", "S123456", "XS1234", "S1234x", "S_1234", "u8 S", "Sum1234", "a compliant file", ""]
-        {
+        assert!(foreign_rule_key(concat!("see rsp", "ec-12")).is_some());
+        for clean in [
+            "S12",
+            "S123456",
+            "XS1234",
+            "S1234x",
+            "S_1234",
+            "u8 S",
+            "Sum1234",
+            "a compliant file",
+            "new IvParameterSpec(iv)",
+            "",
+        ] {
             assert_eq!(foreign_rule_key(clean), None, "{clean}");
         }
     }
