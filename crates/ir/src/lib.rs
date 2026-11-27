@@ -1,0 +1,45 @@
+//! The intermediate representation of function bodies, shared by all languages.
+//!
+//! Every function-like piece of code, a function, method, closure or module top level,
+//! lowers into one [`Body`]: a control flow graph of basic blocks in SSA form.
+//!
+//! - **Locals are values.** Each [`ValueId`] is defined once. Where definitions meet,
+//!   blocks take parameters and jumps pass arguments, in place of phi nodes.
+//! - **Memory is explicit.** Fields, elements, globals and captured variables that are
+//!   assigned after capture are [`Place`]s, read with [`Inst::Load`] and written with
+//!   [`Inst::Store`]. They are not in SSA form.
+//! - **Calls end blocks.** A [`Terminator::Call`] has a normal successor and, where a
+//!   handler exists, an exceptional one. Results are defined at the start of the normal
+//!   successor. Exceptions that leave a body, such as Go panics, are
+//!   [`Terminator::Throw`].
+//! - **Everything has an origin.** Values and blocks carry the [`Span`] of the source
+//!   they come from, so findings can point at code.
+//! - **Keys are stable.** Functions are named by a [`FuncKey`], a path within a package.
+//!   Symbols are numbered per body, and fingerprints use their text.
+//! - **Unknown is explicit.** What a front end does not understand becomes
+//!   [`OpKind::Opaque`] with the values it reads, and marks the body
+//!   [`BodyFlags::OPAQUE`].
+//!
+//! A front end builds a body with a [`Builder`], which constructs SSA form on the way
+//! from syntax. [`verify`] checks the invariants of a finished body, [`Dominators`]
+//! answers dominance questions, [`Body::dump`] prints a stable text for snapshot tests,
+//! and [`Body::fingerprint`] identifies a body by what it does, without positions.
+//!
+//! Generators, `await` and branch refinements, which the design of the IR foresees, are
+//! not represented yet; they come with the languages that need them.
+
+mod body;
+mod builder;
+mod dom;
+mod dump;
+mod hash;
+mod verify;
+
+pub use body::{
+    Block, BlockId, Body, BodyFlags, BodyKind, Call, Callee, Capture, Constant, Def, Edge, EdgeKind, FuncKey,
+    Inst, OpKind, Param, ParamKind, Place, Span, Sym, Terminator, ValueId, ValueInfo,
+};
+pub use builder::{BuildError, Builder, Var};
+pub use dom::{Dominators, reverse_postorder};
+pub use hash::BODY_DOMAIN;
+pub use verify::{VerifyError, verify};
