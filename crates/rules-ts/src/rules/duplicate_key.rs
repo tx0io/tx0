@@ -7,6 +7,7 @@ use tx0_ts::kind::{
 };
 
 use super::info;
+use crate::scope::access;
 use crate::syntax::{key_text, member_name_token, recovered};
 
 /// `{ a: 1, a: 2 }`: when an object literal gives the same key twice, the later value
@@ -17,7 +18,9 @@ use crate::syntax::{key_text, member_name_token, recovered};
 /// `1.0` and `'1'` are too. A getter and a setter of the same name make one property and
 /// are not a repetition. Computed keys are not compared, and a spread between two equal
 /// keys starts over, since what it copies may already replace the first. `__proto__` sets
-/// the prototype rather than a property and is left alone.
+/// the prototype rather than a property and is left alone. An object literal that is the
+/// target of a destructuring assignment reads properties rather than giving them, and may
+/// read one twice.
 pub(crate) struct DuplicateKey(RuleInfo);
 
 impl DuplicateKey {
@@ -53,7 +56,8 @@ impl Rule for DuplicateKey {
 
     fn check(&self, cx: &mut Context<'_>) {
         let tree = cx.tree();
-        for object in tree.root().descendants().filter(|n| n.kind() == OBJECT_EXPR) {
+        let objects = tree.root().descendants().filter(|n| n.kind() == OBJECT_EXPR);
+        for object in objects.filter(|o| !access(*o).writes()) {
             let mut seen: Vec<(String, Part, SyntaxNode<'_>)> = Vec::new();
             for member in object.children() {
                 if member.kind() == SPREAD_ELEMENT {

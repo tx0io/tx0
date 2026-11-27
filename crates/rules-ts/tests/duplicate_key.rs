@@ -23,6 +23,9 @@ const merged = { size: 1, ...defaults, size: 2 };
 const proto = { __proto__: null, __proto__: Object.prototype };
 const shorthand = { size: 1, size }; // want "the key `size` is given again"
 
+let first, second;
+({ name: first, name: second } = settings);
+
 declare const computed: string, defaults: object, size: number;
 "#,
     );

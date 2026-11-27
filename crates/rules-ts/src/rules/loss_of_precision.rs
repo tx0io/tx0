@@ -50,7 +50,11 @@ impl Rule for LossOfPrecision {
             let (digits, radix) = number_digits(token.text());
             let lost = if radix == 10 { decimal_loses(&digits) } else { bits_lose(&digits, radix) };
             if lost == Some(true) {
-                let text = String::from_utf8_lossy(token.text()).into_owned();
+                let mut text = String::from_utf8_lossy(token.text()).into_owned();
+                if text.len() > 24 {
+                    // Long literals are shortened in the message; the finding shows them whole.
+                    text = format!("{}...", text.chars().take(20).collect::<String>());
+                }
                 cx.report(literal, format!("`{text}` cannot be represented exactly and is rounded"))
                     .note("a double holds about 16 significant decimal digits")
                     .emit();
