@@ -15,7 +15,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
 
-use tx0_config::{Catalog, Config, Effective, ParamValue, resolve};
+use tx0_config::{Catalog, Config, Effective, ParamValue, path_class, resolve};
 use tx0_diagnostics::Finding;
 use tx0_diagnostics::suppress::Date;
 use tx0_fingerprint::{Fingerprint, StableHasher};
@@ -117,10 +117,11 @@ impl Checker {
                 .map(|_| {
                     scope.spawn(|| {
                         let mut done = Vec::new();
+                        let mut plans = Plans::new();
                         loop {
                             let i = next.fetch_add(1, Ordering::Relaxed);
                             let Some(entry) = request.files.get(i) else { return Ok(done) };
-                            if let Some(outcome) = self.check_one(request, entry)? {
+                            if let Some(outcome) = self.check_one(request, &mut plans, entry)? {
                                 done.push((i, outcome));
                             }
                         }
@@ -163,17 +164,16 @@ impl Checker {
     /// of a file are checked.
     #[must_use]
     pub fn check_text(&self, request: &Request<'_>, path: &str, text: &str) -> Option<FileReport> {
-        let pack = self.packs.iter().find(|p| p.handles(path))?;
-        let effective = resolve(&self.catalog, request.config, path);
-        let rules = rules_of(pack, &effective);
-        if rules.is_empty() {
+        let p = self.packs.iter().position(|p| p.handles(path))?;
+        let (pack, plan) = (&self.packs[p], self.plan(request.config, p, path));
+        if plan.rules.is_empty() {
             return None;
         }
         let mut content = StableHasher::new(tx0_index::CONTENT_DOMAIN);
         content.write_raw(text.as_bytes());
-        let key = cache_key(request, pack, path, content.finish(), &rules);
+        let key = file_key(request, pack, path, content.finish(), plan.key);
         let analysis = self.cached(request, key).unwrap_or_else(|| {
-            let analysis = analyze(pack, &rules, path, text);
+            let analysis = analyze(pack, &plan.rules_of(pack), path, text);
             self.store(request, key, &analysis);
             analysis
         });
@@ -201,14 +201,37 @@ impl Checker {
         }
     }
 
-    fn check_one(&self, request: &Request<'_>, entry: &Entry) -> io::Result<Option<FileOutcome>> {
-        let Some(pack) = self.packs.iter().find(|p| p.handles(&entry.path)) else { return Ok(None) };
-        let effective = resolve(&self.catalog, request.config, &entry.path);
-        let rules = rules_of(pack, &effective);
-        if rules.is_empty() {
+    /// The rules that run on `path` with pack `p`, with the part of the cache key they make.
+    fn plan(&self, config: &Config, p: usize, path: &str) -> Plan {
+        let pack = &self.packs[p];
+        let effective = resolve(&self.catalog, config, path);
+        let key = rules_key(&rules_of(pack, &effective));
+        let by_id: BTreeMap<&str, usize> =
+            effective.iter().enumerate().map(|(i, e)| (e.rule.as_str(), i)).collect();
+        let rules = pack
+            .rules
+            .iter()
+            .enumerate()
+            .filter_map(|(r, rule)| Some((r, *by_id.get(rule.info().id.as_str())?)))
+            .collect();
+        Plan { effective, rules, key }
+    }
+
+    fn check_one(
+        &self,
+        request: &Request<'_>,
+        plans: &mut Plans,
+        entry: &Entry,
+    ) -> io::Result<Option<FileOutcome>> {
+        let Some(p) = self.packs.iter().position(|p| p.handles(&entry.path)) else { return Ok(None) };
+        let pack = &self.packs[p];
+        let plan = plans
+            .entry((p, path_class(request.config, &entry.path)))
+            .or_insert_with(|| self.plan(request.config, p, &entry.path));
+        if plan.rules.is_empty() {
             return Ok(None);
         }
-        let key = cache_key(request, pack, &entry.path, entry.content, &rules);
+        let key = file_key(request, pack, &entry.path, entry.content, plan.key);
         if let Some(analysis) = self.cached(request, key) {
             return Ok(Some(FileOutcome {
                 path: entry.path.clone(),
@@ -231,7 +254,7 @@ impl Checker {
                 analysis: None,
             }));
         };
-        let analysis = analyze(pack, &rules, &entry.path, &text);
+        let analysis = analyze(pack, &plan.rules_of(pack), &entry.path, &text);
         self.store(request, key, &analysis);
         Ok(Some(FileOutcome {
             path: entry.path.clone(),
@@ -254,7 +277,27 @@ impl Checker {
     }
 }
 
+/// The rules that run on the paths of one class with one pack. Resolving the configuration
+/// visits every installed rule, so it is done once per class and thread, not once per file.
+struct Plan {
+    effective: Vec<Effective>,
+    /// Positions in the pack's rules and in `effective` of the rules that run, in pack order.
+    rules: Vec<(usize, usize)>,
+    /// What the rules contribute to the cache key.
+    key: Fingerprint,
+}
+
+/// Plans by pack position and [`path_class`].
+type Plans = HashMap<(usize, Vec<bool>), Plan>;
+
+impl Plan {
+    fn rules_of<'p>(&'p self, pack: &'p LanguagePack) -> Vec<(&'p dyn Rule, &'p Effective)> {
+        self.rules.iter().map(|&(r, e)| (pack.rules[r].as_ref(), &self.effective[e])).collect()
+    }
+}
+
 /// Everything the analysis of one file depends on.
+#[cfg(test)]
 fn cache_key(
     request: &Request<'_>,
     pack: &LanguagePack,
@@ -262,12 +305,30 @@ fn cache_key(
     content: Fingerprint,
     rules: &[(&dyn Rule, &Effective)],
 ) -> Fingerprint {
+    file_key(request, pack, path, content, rules_key(rules))
+}
+
+/// The cache key of a file, with the part its rules make from [`rules_key`].
+fn file_key(
+    request: &Request<'_>,
+    pack: &LanguagePack,
+    path: &str,
+    content: Fingerprint,
+    rules: Fingerprint,
+) -> Fingerprint {
     let mut hasher = StableHasher::new(encode::DOMAIN);
     hasher.write(request.tool_version);
     hasher.write(pack.language.name);
     hasher.write(&pack.language.version);
     hasher.write(path);
     hasher.write(&content);
+    hasher.write(&rules);
+    hasher.finish()
+}
+
+/// The versions, levels and parameters of the rules that run on a file.
+fn rules_key(rules: &[(&dyn Rule, &Effective)]) -> Fingerprint {
+    let mut hasher = StableHasher::new("tx0 check rules v1");
     hasher.write(&rules.len());
     for (rule, effective) in rules {
         hasher.write(effective.rule.as_str());
