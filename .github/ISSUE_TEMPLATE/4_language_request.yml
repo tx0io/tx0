@@ -1,0 +1,31 @@
+name: Language request
+description: Ask for a language tx0 does not check yet.
+labels: ["language request"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        tx0 checks Go, Python, JavaScript, TypeScript, Java and C today. Each language gets its own parser in this
+        repository, so a new language is a large piece of work. Knowing how you would use it helps decide the order.
+  - type: input
+    id: language
+    attributes:
+      label: Language
+      description: The language and the versions or dialects you need.
+      placeholder: Rust, 2024 edition
+    validations:
+      required: true
+  - type: textarea
+    id: use
+    attributes:
+      label: How you would use it
+      description: In the editor, in the hooks of a coding agent, in CI; and the size of the code base, if you can say.
+    validations:
+      required: true
+  - type: textarea
+    id: rules
+    attributes:
+      label: First rules
+      description: The problems you would most like tx0 to find in this language, in your own words.
+    validations:
+      required: false

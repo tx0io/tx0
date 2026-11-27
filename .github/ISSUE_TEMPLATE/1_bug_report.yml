@@ -1,0 +1,55 @@
+name: Bug report
+description: tx0 crashed, failed to run, or did not do what its help says.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting this. A finding that you think is wrong has its own form, "False positive".
+
+        Please look through the open and closed issues first; the problem may already be known.
+  - type: input
+    id: version
+    attributes:
+      label: tx0 version
+      description: The output of `tx0 --version`, and the commit if you built from a checkout (`git rev-parse --short HEAD`).
+      placeholder: tx0 0.0.0, commit 345fa4d
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Operating system
+      placeholder: Ubuntu 26.04, x86_64
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: Command
+      description: The command you ran, with all options. For an editor or a coding agent, name the client and how tx0 is configured in it.
+      render: shell
+      placeholder: tx0 check --since main --format sarif
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output
+      description: What tx0 printed, and its exit code (`echo $?`). Add `--timings` if the problem is about speed.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How to reproduce
+      description: The smallest set of files, and the `tx0.toml` if there is one, that show the problem. Only share code you are allowed to share.
+    validations:
+      required: false

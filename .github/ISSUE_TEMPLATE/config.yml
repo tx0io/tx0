@@ -1,0 +1,7 @@
+blank_issues_enabled: true
+# Links shown beside the forms. GitHub needs full URLs here, so they wait until the
+# repository exists. Until then, SECURITY.md says where vulnerabilities go.
+# contact_links:
+#   - name: Report a vulnerability
+#     url: [NEED: repository URL]/security/policy
+#     about: Please report security problems privately, as described in SECURITY.md.
