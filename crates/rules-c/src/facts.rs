@@ -31,6 +31,17 @@ pub(crate) fn function_of(node: SyntaxNode<'_>) -> Option<SyntaxNode<'_>> {
 /// above all, which may be a macro, or if the value is not defined, as for a division by
 /// zero.
 pub(crate) fn constant(node: SyntaxNode<'_>) -> Option<i128> {
+    constant_within(node, 0)
+}
+
+/// Operators a constant expression may nest. A chain of operators is a tree as deep as it is
+/// long, and the recursion must not exhaust the stack; deeper expressions have no value.
+const CONSTANT_DEPTH: u32 = 64;
+
+fn constant_within(node: SyntaxNode<'_>, depth: u32) -> Option<i128> {
+    if depth > CONSTANT_DEPTH {
+        return None;
+    }
     let node = unparen(node);
     if let Some(token) = literal_token(node) {
         return if token.kind() == tx0_c::kind::INT_LITERAL {
@@ -40,7 +51,7 @@ pub(crate) fn constant(node: SyntaxNode<'_>) -> Option<i128> {
         };
     }
     if node.kind() == PREFIX_EXPR {
-        let operand = constant(node.first_child()?)?;
+        let operand = constant_within(node.first_child()?, depth + 1)?;
         let op = node.first_token()?.kind();
         return match op {
             k if k == MINUS => Some(-operand),
@@ -52,7 +63,7 @@ pub(crate) fn constant(node: SyntaxNode<'_>) -> Option<i128> {
         };
     }
     let op = operation(node).filter(|_| node.kind() == BINARY_EXPR)?;
-    let (a, b) = (constant(op.left)?, constant(op.right)?);
+    let (a, b) = (constant_within(op.left, depth + 1)?, constant_within(op.right, depth + 1)?);
     let k = op.op();
     let value = if k == PLUS {
         a.checked_add(b)?
