@@ -144,29 +144,87 @@ finds and why it is precise.
 | Rule | Tier | Level | Tags | Finds |
 |---|---|---|---|---|
 | `tx0/c:bitwise-precedence` | default | warning | bug | a comparison is an operand of a bitwise operator without parentheses |
+| `tx0/c:check-after-dereference` | default | warning | bug, cwe-476 | a pointer is tested for NULL after it was already dereferenced |
 | `tx0/c:constant-assignment-condition` | default | warning | bug | a condition assigns a constant where a comparison was meant |
+| `tx0/c:constant-index-out-of-bounds` | default | warning | bug, cwe-787 | an array is indexed with a constant outside its bounds |
+| `tx0/c:constant-overflow` | default | warning | bug, cwe-190 | arithmetic on `int` constants overflows the range of `int` |
+| `tx0/c:constant-size-exceeds-array` | default | warning | bug, cwe-787 | a constant size given with an array is larger than the array |
+| `tx0/c:copy-onto-itself` | default | warning | bug | a buffer is copied onto itself with a function that requires them apart |
+| `tx0/c:discarded-allocation` | default | warning | bug, cwe-401 | the result of a function that allocates is discarded, so it can never be released |
+| `tx0/c:division-by-zero` | default | warning | bug, cwe-369 | an integer is divided by a constant zero |
 | `tx0/c:double-free` | default | warning | bug | memory is freed twice in a row |
 | `tx0/c:duplicate-case` | default | warning | bug | two case labels have the same value |
 | `tx0/c:duplicate-condition` | default | warning | bug | a condition of an if-else chain repeats an earlier one |
 | `tx0/c:empty-if-body` | default | warning | bug | a semicolon right after the condition of an `if` is its whole body |
+| `tx0/c:empty-loop-body` | default | warning | bug | a semicolon right after the head of a loop is its whole body, and the block after it runs once |
+| `tx0/c:expression-without-effect` | default | warning | bug | an expression statement computes a value and throws it away |
 | `tx0/c:format-arguments` | default | warning | bug | a format string of `printf` and its arguments do not match |
 | `tx0/c:free-non-heap` | default | warning | bug | `free` is given memory that was not allocated on the heap |
+| `tx0/c:free-pointer-offset` | default | warning | bug, cwe-761 | `free` is given a pointer computed by adding to or subtracting from another pointer |
 | `tx0/c:gets` | default | warning | bug, security | `gets` is called |
 | `tx0/c:identical-operands` | default | warning | bug | both operands of an operator are the same |
+| `tx0/c:impossible-condition` | default | warning | bug, cwe-570 | two comparisons of the same value with constants make a condition that is always false or always true |
+| `tx0/c:loop-past-array-end` | default | warning | bug, cwe-193 | a loop over an array runs one step past its end because its condition uses `<=` |
 | `tx0/c:memset-swapped` | default | warning | bug | `memset` is called with a length of zero, its last two arguments swapped |
+| `tx0/c:misleading-indentation` | default | warning | bug | a statement is indented as if it belonged to the body of an `if` or loop without braces, but runs after it |
+| `tx0/c:nested-sizeof` | default | warning | bug | `sizeof` is applied to the result of another `sizeof` |
+| `tx0/c:null-dereference` | default | warning | bug, cwe-476 | a pointer is dereferenced where it is known to be NULL |
+| `tx0/c:release-mismatch` | default | warning | bug, cwe-762 | a resource is released with the function for another kind of resource |
+| `tx0/c:remainder-by-one` | default | warning | bug | the remainder of a division by one is taken, which is always zero |
 | `tx0/c:return-local-address` | default | warning | bug | a function returns the address of one of its local variables |
+| `tx0/c:reversed-compound-assignment` | default | warning | bug | an assignment is written `=+` or `=-` where `+=` or `-=` was probably meant |
+| `tx0/c:scanf-unbounded-string` | default | warning | bug, security, cwe-120 | `scanf` reads a string into a buffer with no limit on its length |
 | `tx0/c:self-assignment` | default | warning | bug | a value is assigned to itself |
 | `tx0/c:shift-range` | default | warning | bug | a shift count is negative or not less than the width of the value |
 | `tx0/c:sizeof-array-parameter` | default | warning | bug | `sizeof` is applied to a parameter declared as an array, which is a pointer |
+| `tx0/c:sizeof-pointer-allocation` | default | warning | bug, cwe-131 | memory for what a pointer points to is allocated with the size of the pointer itself |
 | `tx0/c:sizeof-pointer-length` | default | warning | bug | the length passed with a buffer is the size of the pointer to it |
+| `tx0/c:sprintf-reads-destination` | default | warning | bug | `sprintf` reads from the buffer it writes to |
 | `tx0/c:string-comparison` | default | warning | bug | strings are compared with `==` or `!=`, which compares their addresses |
+| `tx0/c:string-literal-write` | default | warning | bug | memory of a string literal is written through a pointer to it |
 | `tx0/c:strncat-size` | default | warning | bug, security | `strncat` is given the size of its destination as the number of characters to append |
+| `tx0/c:uninitialized-read` | default | warning | bug, cwe-457 | a local variable is read before any value is assigned to it |
+| `tx0/c:unsequenced-modification` | default | warning | bug | a variable is changed twice, or changed and read, in one expression without a sequence point between |
 | `tx0/c:unsigned-zero-comparison` | default | warning | bug | an unsigned value is tested for being negative |
+| `tx0/c:use-after-free` | default | warning | bug, cwe-416 | memory is used through a pointer after the pointer was freed |
+| `tx0/c:alloca-call` | recommended | warning | security, cwe-770 | memory is taken from the stack with `alloca`, which cannot report failure |
+| `tx0/c:array-drops-terminator` | recommended | warning | bug, cwe-170 | a character array is initialized with a string exactly as long as the array, leaving out the terminating zero |
 | `tx0/c:assignment-in-condition` | recommended | warning | bug | a condition is an assignment without parentheses that mark it as meant |
+| `tx0/c:duplicate-include` | recommended | warning | smell | a header is included twice in the same file |
+| `tx0/c:erased-before-free` | recommended | warning | security, cwe-14 | memory is cleared with `memset` right before it is freed, which the compiler may drop |
 | `tx0/c:fallthrough` | recommended | warning | bug | a case of a switch falls through into the next one without saying so |
+| `tx0/c:floating-loop-counter` | recommended | warning | bug | a loop counts with a floating variable, so rounding changes how often it runs |
 | `tx0/c:identical-branches` | recommended | warning | bug | both branches of an if-else or a conditional expression are the same |
+| `tx0/c:integer-division-to-floating` | recommended | warning | bug, cwe-682 | an integer division is stored in a floating variable, after its fraction is already lost |
+| `tx0/c:leak-on-early-return` | recommended | warning | bug, cwe-401 | a function returns without freeing memory it allocated and still holds only in a local variable |
 | `tx0/c:malloc-strlen` | recommended | warning | bug | memory for a copy of a string is allocated without room for its terminating zero |
+| `tx0/c:negative-left-shift` | recommended | warning | bug | a negative value is shifted left |
 | `tx0/c:not-precedence` | recommended | warning | bug | a negation with `!` is compared with a value that is not a truth value |
+| `tx0/c:realloc-same-pointer` | recommended | warning | bug, cwe-401 | the result of `realloc` is assigned to the pointer it was given, which is lost if it fails |
+| `tx0/c:signed-one-bit-field` | recommended | warning | bug | a bit-field of one bit has a signed type, so it holds 0 and -1 rather than 0 and 1 |
+| `tx0/c:sscanf-unbounded-string` | recommended | warning | security, cwe-120 | `sscanf` copies a word of its input into a buffer with no limit on its length |
 | `tx0/c:strncpy-source-length` | recommended | warning | bug, security | the limit of `strncpy` is the length of its source |
+| `tx0/c:unchecked-allocation-use` | recommended | warning | bug, cwe-690 | memory from `malloc` is used right away without a test that the allocation succeeded |
+| `tx0/c:unreachable-code` | recommended | warning | smell | a statement follows a `return`, `break`, `continue` or `goto` in the same block and never runs |
+| `tx0/c:unused-label` | recommended | warning | smell | a label is never the target of a `goto` |
+| `tx0/c:void-main` | recommended | warning | bug | `main` is defined to return `void` instead of `int` |
+| `tx0/c:allocation-size-product` | strict | warning | security, cwe-190 | the size given to `malloc` or `realloc` is a product that may overflow unchecked |
+| `tx0/c:boolean-literal-comparison` | strict | warning | style | a value is compared with `true` or `false` |
+| `tx0/c:collapsible-if` | strict | warning | style | an `if` without `else` holds only another `if` without `else`, which could be one condition |
+| `tx0/c:comma-in-condition` | strict | warning | bug | the condition of an `if` or loop is a comma expression, so only its last part decides |
+| `tx0/c:constant-if-condition` | strict | warning | smell | the condition of an `if` is a constant, so one branch never runs |
+| `tx0/c:default-not-last` | strict | warning | style | the `default` case of a `switch` is not its last case |
+| `tx0/c:else-after-jump` | strict | warning | style | an `else` follows a branch that always returns or jumps |
+| `tx0/c:empty-block` | strict | warning | smell | the body of an `if`, `else` or loop is an empty block without a comment |
 | `tx0/c:empty-parameter-list` | strict | warning | style | a function definition has empty parentheses instead of `(void)` |
+| `tx0/c:floating-equality` | strict | warning | smell | floating values are compared for exact equality |
+| `tx0/c:goto-into-block` | strict | warning | bug | a `goto` jumps into a block past declarations that initialize variables |
+| `tx0/c:local-address-in-global` | strict | warning | bug, cwe-562 | the address of a local variable is stored in a global variable, where it outlives the variable |
+| `tx0/c:loop-counter-assigned` | strict | warning | smell | the counter of a `for` loop is also changed in the body of the loop |
 | `tx0/c:lowercase-long-suffix` | strict | warning | style | a literal has the suffix `l`, which looks like the digit `1` |
+| `tx0/c:nested-conditional` | strict | warning | smell | a conditional expression is nested in another one |
+| `tx0/c:redundant-boolean-conditional` | strict | warning | style | a conditional expression chooses between `true` and `false` |
+| `tx0/c:shift-into-sign-bit` | strict | warning | bug | a constant `int` is shifted left into or past its sign bit |
+| `tx0/c:switch-without-default` | strict | warning | smell | a `switch` has no `default` case |
+| `tx0/c:unbounded-sprintf` | strict | warning | security, cwe-120 | `sprintf` writes formatted text into a buffer whose size it does not know |
+| `tx0/c:unbounded-string-copy` | strict | warning | security, cwe-120 | a string is copied or appended with a function that does not know the size of the destination |

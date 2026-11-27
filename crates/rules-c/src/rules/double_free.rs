@@ -95,7 +95,7 @@ fn address_taken(scopes: &Scopes<'_>, decl: Decl<'_>, block: SyntaxNode<'_>) -> 
 
 /// Whether a statement between the two calls certainly runs to its end without touching
 /// the variable.
-fn harmless(scopes: &Scopes<'_>, stmt: SyntaxNode<'_>, decl: Decl<'_>) -> bool {
+pub(crate) fn harmless(scopes: &Scopes<'_>, stmt: SyntaxNode<'_>, decl: Decl<'_>) -> bool {
     if is_directive(stmt.kind()) || !(stmt.kind() == EXPR_STMT || stmt.kind() == DECLARATION) {
         return false;
     }

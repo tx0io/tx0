@@ -3,43 +3,103 @@
 //! A rule is added by writing its module, with its example in the tests, and listing it in
 //! [`all`].
 
+use tx0_c::kind::{BANG, BINARY_EXPR, EQ2, NEQ, PREFIX_EXPR};
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_rule::Rule;
 use tx0_syntax::SyntaxNode;
 
-use crate::scope::{Scopes, Target};
+use crate::scope::{Decl, Scopes, Target};
 use crate::syntax::{has_directive, in_macro_use, recovered};
 
+mod alloca_call;
+mod allocation_size_product;
+mod array_drops_terminator;
 mod assignment_in_condition;
 mod bitwise_precedence;
+mod boolean_literal_comparison;
+mod check_after_dereference;
+mod collapsible_if;
+mod comma_in_condition;
 mod constant_assignment_condition;
+mod constant_if_condition;
+mod constant_index_out_of_bounds;
+mod constant_overflow;
+mod constant_size_exceeds_array;
+mod copy_onto_itself;
+mod default_not_last;
+mod discarded_allocation;
+mod division_by_zero;
 mod double_free;
 mod duplicate_case;
 mod duplicate_condition;
+mod duplicate_include;
+mod else_after_jump;
+mod empty_block;
 mod empty_if_body;
+mod empty_loop_body;
 mod empty_parameter_list;
+mod erased_before_free;
+mod expression_without_effect;
 mod fallthrough;
+mod floating_equality;
+mod floating_loop_counter;
 mod format_arguments;
 mod free_non_heap;
+mod free_pointer_offset;
 mod gets;
+mod goto_into_block;
 mod identical_branches;
 mod identical_operands;
+mod impossible_condition;
+mod integer_division_to_floating;
+mod leak_on_early_return;
+mod local_address_in_global;
+mod loop_counter_assigned;
+mod loop_past_array_end;
 mod lowercase_long_suffix;
 mod malloc_strlen;
 mod memset_swapped;
+mod misleading_indentation;
+mod negative_left_shift;
+mod nested_conditional;
+mod nested_sizeof;
 mod not_precedence;
+mod null_dereference;
+mod realloc_same_pointer;
+mod redundant_boolean_conditional;
+mod release_mismatch;
+mod remainder_by_one;
 mod return_local_address;
+mod reversed_compound_assignment;
+mod scanf_unbounded_string;
 mod self_assignment;
+mod shift_into_sign_bit;
 mod shift_range;
+mod signed_one_bit_field;
 mod sizeof_array_parameter;
+mod sizeof_pointer_allocation;
 mod sizeof_pointer_length;
+mod sprintf_reads_destination;
+mod sscanf_unbounded_string;
 mod string_comparison;
+mod string_literal_write;
 mod strncat_size;
 mod strncpy_source_length;
+mod switch_without_default;
+mod unbounded_sprintf;
+mod unbounded_string_copy;
+mod unchecked_allocation_use;
+mod uninitialized_read;
+mod unreachable_code;
+mod unsequenced_modification;
 mod unsigned_zero_comparison;
+mod unused_label;
+mod use_after_free;
+mod void_main;
 
 /// Every rule of the pack.
 #[must_use]
+#[allow(clippy::too_many_lines, reason = "a list of the rules, which reads best in one piece")]
 pub fn all() -> Vec<Box<dyn Rule>> {
     vec![
         Box::new(self_assignment::SelfAssignment::new()),
@@ -69,6 +129,64 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(strncpy_source_length::StrncpySourceLength::new()),
         Box::new(empty_parameter_list::EmptyParameterList::new()),
         Box::new(lowercase_long_suffix::LowercaseLongSuffix::new()),
+        Box::new(use_after_free::UseAfterFree::new()),
+        Box::new(free_pointer_offset::FreePointerOffset::new()),
+        Box::new(realloc_same_pointer::ReallocSamePointer::new()),
+        Box::new(discarded_allocation::DiscardedAllocation::new()),
+        Box::new(sizeof_pointer_allocation::SizeofPointerAllocation::new()),
+        Box::new(nested_sizeof::NestedSizeof::new()),
+        Box::new(allocation_size_product::AllocationSizeProduct::new()),
+        Box::new(copy_onto_itself::CopyOntoItself::new()),
+        Box::new(sprintf_reads_destination::SprintfReadsDestination::new()),
+        Box::new(constant_size_exceeds_array::ConstantSizeExceedsArray::new()),
+        Box::new(constant_index_out_of_bounds::ConstantIndexOutOfBounds::new()),
+        Box::new(loop_past_array_end::LoopPastArrayEnd::new()),
+        Box::new(string_literal_write::StringLiteralWrite::new()),
+        Box::new(array_drops_terminator::ArrayDropsTerminator::new()),
+        Box::new(scanf_unbounded_string::ScanfUnboundedString::new()),
+        Box::new(unbounded_string_copy::UnboundedStringCopy::new()),
+        Box::new(unbounded_sprintf::UnboundedSprintf::new()),
+        Box::new(alloca_call::AllocaCall::new()),
+        Box::new(check_after_dereference::CheckAfterDereference::new()),
+        Box::new(null_dereference::NullDereference::new()),
+        Box::new(unchecked_allocation_use::UncheckedAllocationUse::new()),
+        Box::new(leak_on_early_return::LeakOnEarlyReturn::new()),
+        Box::new(release_mismatch::ReleaseMismatch::new()),
+        Box::new(erased_before_free::ErasedBeforeFree::new()),
+        Box::new(sscanf_unbounded_string::SscanfUnboundedString::new()),
+        Box::new(division_by_zero::DivisionByZero::new()),
+        Box::new(constant_overflow::ConstantOverflow::new()),
+        Box::new(shift_into_sign_bit::ShiftIntoSignBit::new()),
+        Box::new(negative_left_shift::NegativeLeftShift::new()),
+        Box::new(integer_division_to_floating::IntegerDivisionToFloating::new()),
+        Box::new(floating_equality::FloatingEquality::new()),
+        Box::new(floating_loop_counter::FloatingLoopCounter::new()),
+        Box::new(remainder_by_one::RemainderByOne::new()),
+        Box::new(unsequenced_modification::UnsequencedModification::new()),
+        Box::new(reversed_compound_assignment::ReversedCompoundAssignment::new()),
+        Box::new(local_address_in_global::LocalAddressInGlobal::new()),
+        Box::new(uninitialized_read::UninitializedRead::new()),
+        Box::new(void_main::VoidMain::new()),
+        Box::new(unreachable_code::UnreachableCode::new()),
+        Box::new(empty_loop_body::EmptyLoopBody::new()),
+        Box::new(comma_in_condition::CommaInCondition::new()),
+        Box::new(expression_without_effect::ExpressionWithoutEffect::new()),
+        Box::new(impossible_condition::ImpossibleCondition::new()),
+        Box::new(goto_into_block::GotoIntoBlock::new()),
+        Box::new(unused_label::UnusedLabel::new()),
+        Box::new(duplicate_include::DuplicateInclude::new()),
+        Box::new(switch_without_default::SwitchWithoutDefault::new()),
+        Box::new(default_not_last::DefaultNotLast::new()),
+        Box::new(nested_conditional::NestedConditional::new()),
+        Box::new(empty_block::EmptyBlock::new()),
+        Box::new(collapsible_if::CollapsibleIf::new()),
+        Box::new(else_after_jump::ElseAfterJump::new()),
+        Box::new(constant_if_condition::ConstantIfCondition::new()),
+        Box::new(boolean_literal_comparison::BooleanLiteralComparison::new()),
+        Box::new(redundant_boolean_conditional::RedundantBooleanConditional::new()),
+        Box::new(loop_counter_assigned::LoopCounterAssigned::new()),
+        Box::new(misleading_indentation::MisleadingIndentation::new()),
+        Box::new(signed_one_bit_field::SignedOneBitField::new()),
     ]
 }
 
@@ -176,4 +294,53 @@ pub(crate) fn names_resolve(scopes: &Scopes<'_>, expr: SyntaxNode<'_>) -> bool {
         .chain(expr.descendants())
         .filter(|n| n.kind() == tx0_c::kind::NAME_REF)
         .all(|n| matches!(scopes.resolve(n), Target::Decl(_)))
+}
+
+/// The variable a condition tests for NULL, as `!p`, `p == NULL` or `0 == p` do, or with
+/// `null` false, for not being NULL, as `p` and `p != NULL` do.
+pub(crate) fn null_tested<'a>(
+    scopes: &Scopes<'a>,
+    condition: SyntaxNode<'_>,
+    null: bool,
+) -> Option<Decl<'a>> {
+    let condition = crate::syntax::unparen(condition);
+    if condition.kind() == PREFIX_EXPR && condition.child_token(BANG).is_some() {
+        return null_tested(scopes, condition.first_child()?, !null);
+    }
+    if condition.kind() == BINARY_EXPR {
+        let op = crate::syntax::operation(condition)?;
+        let equal = match op.op() {
+            k if k == EQ2 => true,
+            k if k == NEQ => false,
+            _ => return None,
+        };
+        let variable = if is_null(scopes, op.right) {
+            op.left
+        } else if is_null(scopes, op.left) {
+            op.right
+        } else {
+            return None;
+        };
+        return (equal == null).then(|| scopes.decl_of(variable)).flatten();
+    }
+    if null {
+        return None;
+    }
+    scopes.decl_of(condition)
+}
+
+/// Whether a condition tests the variable for NULL.
+pub(crate) fn null_test(scopes: &Scopes<'_>, condition: SyntaxNode<'_>, decl: Decl<'_>) -> bool {
+    null_tested(scopes, condition, true) == Some(decl)
+}
+
+/// Whether an expression is a null pointer constant: `NULL` from the headers, `0`, or
+/// either cast to a pointer type.
+fn is_null(scopes: &Scopes<'_>, expr: SyntaxNode<'_>) -> bool {
+    let expr = crate::syntax::unparen(expr);
+    if expr.kind() == tx0_c::kind::CAST_EXPR {
+        return expr.children().last().is_some_and(|inner| is_null(scopes, inner));
+    }
+    (expr.kind() == tx0_c::kind::NAME_REF && expr.text() == b"NULL" && !scopes.mentions(b"NULL"))
+        || crate::facts::constant(expr) == Some(0) && expr.kind() == tx0_c::kind::LITERAL
 }

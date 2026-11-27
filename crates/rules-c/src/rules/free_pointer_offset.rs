@@ -1,0 +1,62 @@
+use tx0_c::kind::{BINARY_EXPR, MINUS, PLUS};
+use tx0_config::{Level, RuleInfo, Tier};
+use tx0_rule::{Context, Rule};
+
+use super::{as_written, info, library_function};
+use crate::facts::Calls;
+use crate::scope::Scopes;
+use crate::syntax::{operation, unparen};
+use crate::types::type_of;
+
+/// `free(p + 1)`: only a pointer that the allocator returned can be given back, and one
+/// that points into the middle of a block corrupts the heap.
+///
+/// The argument must be a sum or difference whose left operand the file declares as a
+/// pointer, and the function the C library's `free`.
+pub(crate) struct FreePointerOffset(RuleInfo);
+
+impl FreePointerOffset {
+    pub(crate) fn new() -> Self {
+        Self(info(
+            "free-pointer-offset",
+            Tier::Default,
+            Level::Warning,
+            &["bug", "cwe-761"],
+            "`free` is given a pointer computed by adding to or subtracting from another pointer",
+        ))
+    }
+}
+
+impl Default for FreePointerOffset {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Rule for FreePointerOffset {
+    fn info(&self) -> &RuleInfo {
+        &self.0
+    }
+
+    fn check(&self, cx: &mut Context<'_>) {
+        let scopes = Scopes::of(cx);
+        if !library_function(&scopes, b"free") {
+            return;
+        }
+        for call in Calls::named(cx, &[b"free"]) {
+            let Some(args) = call.arguments() else { continue };
+            let [arg] = args.as_slice() else { continue };
+            let arg = unparen(*arg);
+            let Some(op) = operation(arg).filter(|_| arg.kind() == BINARY_EXPR) else { continue };
+            if op.op() != PLUS && op.op() != MINUS {
+                continue;
+            }
+            if !type_of(&scopes, op.left).is_some_and(|t| t.is_pointer()) || !as_written(&scopes, call.node) {
+                continue;
+            }
+            cx.report(arg, "`free` is given a pointer into the middle of a block")
+                .note("only a pointer that `malloc`, `calloc` or `realloc` returned can be freed")
+                .emit();
+        }
+    }
+}
