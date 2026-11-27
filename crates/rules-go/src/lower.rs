@@ -596,6 +596,10 @@ impl<'a> Fn<'a, '_, '_> {
     }
 
     fn statement(&mut self, stmt: SyntaxNode<'a>, label: Option<NodeId>) {
+        if self.b.exhausted() {
+            // The body is too large; finishing it fails and it is lowered as opaque.
+            return;
+        }
         if self.depth >= MAX_DEPTH {
             self.reads(stmt);
             return;
@@ -1479,6 +1483,9 @@ impl<'a> Fn<'a, '_, '_> {
     }
 
     fn expr(&mut self, node: SyntaxNode<'a>) -> ValueId {
+        if self.b.exhausted() {
+            return self.opaque("expression", Vec::new(), span(node));
+        }
         if self.depth >= MAX_DEPTH {
             return self.reads(node);
         }

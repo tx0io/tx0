@@ -1,17 +1,22 @@
-//! Building a body straight from syntax, with SSA form constructed on the way.
+//! Building a body straight from syntax, in SSA form.
 //!
-//! The construction is the one of Braun et al., "Simple and Efficient Construction of
-//! Static Single Assignment Form" (CC 2013), with block parameters in place of phi
-//! nodes. A front end assigns source variables with [`Builder::write_var`] and reads them
-//! with [`Builder::read_var`]; the builder looks up the definition that reaches the read
-//! and adds block parameters where definitions meet. A block is *sealed* once all jumps
-//! into it are known; until then, reads in it get provisional parameters that are
-//! completed when it is sealed. Parameters that turn out to receive a single value are
-//! removed, during construction and once more in [`Builder::finish`], which also lets
-//! jumps to empty blocks go straight on, drops unreachable blocks, and numbers blocks and
-//! values canonically.
+//! A front end assigns source variables with [`Builder::write_var`] and reads them with
+//! [`Builder::read_var`]. A read in a block that has assigned the variable gets that value
+//! at once; any other read gets a value that stands for the variable on entry to the
+//! block. [`Builder::finish`] then places block parameters at the iterated dominance
+//! frontier of the blocks that assign each variable read that way, as Cytron et al.
+//! describe in "Efficiently Computing Static Single Assignment Form and the Control
+//! Dependence Graph" (TOPLAS 1991), and gives every read its definition in one walk over
+//! the dominator tree. Parameters that receive a single value, and parameters that no
+//! read needs, are removed, which leaves the same minimal form as the on-demand
+//! construction of Braun et al. (CC 2013), at a cost linear in the size of the body and
+//! its dominance frontiers rather than in variables times blocks. A block is *sealed*
+//! once all jumps into it are known; jumping to a sealed block is a mistake of the front
+//! end. [`Builder::finish`] also lets jumps to empty blocks go straight on, drops
+//! unreachable blocks, and numbers blocks and values canonically.
 //!
-//! Lookups walk explicit stacks rather than recursing, so no input can exhaust the stack.
+//! Walks use explicit stacks rather than recursion, so no input can exhaust the stack, and
+//! a body larger than [`STEP_LIMIT`] is refused rather than built at any cost.
 
 use std::collections::HashMap;
 use std::hash::{BuildHasherDefault, Hasher};
@@ -32,6 +37,8 @@ pub enum BuildError {
     Unterminated(BlockId),
     /// The entry block is the target of a jump.
     EntryHasPredecessors,
+    /// The body is larger than [`STEP_LIMIT`] allows.
+    TooLarge,
 }
 
 impl std::fmt::Display for BuildError {
@@ -39,11 +46,18 @@ impl std::fmt::Display for BuildError {
         match self {
             Self::Unterminated(block) => write!(f, "block {block} has no terminator"),
             Self::EntryHasPredecessors => f.write_str("the entry block is the target of a jump"),
+            Self::TooLarge => f.write_str("the body is too large"),
         }
     }
 }
 
 impl std::error::Error for BuildError {}
+
+/// How many values, blocks and steps of SSA construction one body may take. A front end
+/// that sees [`Builder::exhausted`] stops lowering, and [`Builder::finish`] then fails with
+/// [`BuildError::TooLarge`], so that no single function costs seconds or gigabytes. It is
+/// far above the largest functions written by hand.
+pub const STEP_LIMIT: usize = 1 << 21;
 
 #[derive(Debug)]
 struct ValueData {
@@ -68,8 +82,20 @@ struct BlockData {
     /// Distinct predecessors, in the order of their first edge into this block.
     preds: Vec<BlockId>,
     sealed: bool,
-    incomplete: Vec<(Var, ValueId)>,
+    /// Variables assigned in this block, each once, in the order of their first assignment.
+    writes: Vec<Var>,
+    /// Variables read in this block before any assignment in it, with the value that
+    /// stands for the variable on entry until [`Builder::finish`] knows it.
+    reads: Vec<(Var, ValueId)>,
     span: Span,
+}
+
+/// The value of a variable in a block so far.
+#[derive(Clone, Copy, Debug)]
+struct Slot {
+    value: ValueId,
+    /// Whether the block assigns the variable, rather than only reading it on entry.
+    written: bool,
 }
 
 /// Builds one [`Body`]. See the [module documentation](self).
@@ -89,23 +115,15 @@ pub struct Builder {
     symbol_slots: Vec<u32>,
     blocks: Vec<BlockData>,
     values: Vec<ValueData>,
-    defs: HashMap<(Var, BlockId), ValueId, Fast>,
+    defs: HashMap<(Var, BlockId), Slot, Fast>,
     var_names: Vec<Option<Sym>>,
     undef: Option<ValueId>,
     allocs: u32,
     calls: u32,
     /// A buffer for the arguments of a parameter, kept between calls.
     args: Vec<ValueId>,
-}
-
-/// A step of [`Builder::read_var`] waiting for the values of a merge block's
-/// predecessors.
-struct Frame {
-    block: BlockId,
-    param: ValueId,
-    preds: Vec<BlockId>,
-    next: usize,
-    chain: Vec<BlockId>,
+    /// The values that stood for reads of variables on entry to reachable blocks.
+    entry_reads: Vec<ValueId>,
 }
 
 impl Builder {
@@ -129,6 +147,7 @@ impl Builder {
             allocs: 0,
             calls: 0,
             args: Vec::new(),
+            entry_reads: Vec::new(),
         };
         let entry = builder.new_block(span);
         builder.blocks[entry.index()].sealed = true;
@@ -181,6 +200,13 @@ impl Builder {
         self.flags.insert(flag);
     }
 
+    /// Whether the body has grown past [`STEP_LIMIT`]. A front end should stop adding to
+    /// it; [`Builder::finish`] will fail.
+    #[must_use]
+    pub fn exhausted(&self) -> bool {
+        self.values.len() + self.blocks.len() > STEP_LIMIT
+    }
+
     /// A new source variable with a name for dumps.
     pub fn new_var(&mut self, name: &str) -> Var {
         let sym = self.intern(name);
@@ -226,7 +252,8 @@ impl Builder {
             term_span: span,
             preds: Vec::new(),
             sealed: false,
-            incomplete: Vec::new(),
+            writes: Vec::new(),
+            reads: Vec::new(),
             span,
         });
         BlockId(index_u32(self.blocks.len() - 1))
@@ -369,90 +396,24 @@ impl Builder {
         if data.name.is_none() {
             data.name = self.var_names.get(var.0 as usize).copied().flatten();
         }
-        self.defs.insert((var, block), value);
+        let slot = Slot { value, written: true };
+        if !self.defs.insert((var, block), slot).is_some_and(|old| old.written) {
+            self.blocks[block.index()].writes.push(var);
+        }
     }
 
     /// The value of a variable at the end of what has been built of `block`.
+    ///
+    /// When the block has not assigned the variable, the value stands for the variable on
+    /// entry to the block, which [`Builder::finish`] determines once all blocks are known.
     pub fn read_var(&mut self, var: Var, block: BlockId) -> ValueId {
-        let mut stack: Vec<Frame> = Vec::new();
-        let mut walk = Some(block);
-        loop {
-            let mut value = None;
-            if let Some(start) = walk.take() {
-                match self.walk(var, start) {
-                    Ok(found) => value = Some(found),
-                    Err((merge, chain)) => {
-                        let param = self.add_var_param(merge, var);
-                        self.defs.insert((var, merge), param);
-                        let preds = self.blocks[merge.index()].preds.clone();
-                        stack.push(Frame { block: merge, param, preds, next: 0, chain });
-                    }
-                }
-            }
-            // Hand values up the stack and finish the frames that have all of theirs.
-            loop {
-                if let Some(found) = value.take() {
-                    let Some(frame) = stack.last_mut() else { return found };
-                    let (pred, target) = (frame.preds[frame.next], frame.block);
-                    frame.next += 1;
-                    self.push_arg(pred, target, found);
-                }
-                let Some(frame) = stack.pop() else { break };
-                if frame.next < frame.preds.len() {
-                    walk = Some(frame.preds[frame.next]);
-                    stack.push(frame);
-                    break;
-                }
-                let found = self.remove_if_trivial(frame.param);
-                self.defs.insert((var, frame.block), found);
-                for b in frame.chain {
-                    self.defs.insert((var, b), found);
-                }
-                value = Some(found);
-            }
+        if let Some(slot) = self.defs.get(&(var, block)) {
+            return slot.value;
         }
-    }
-
-    /// Follows single predecessors up from `start` until a definition or a block where
-    /// the lookup cannot continue directly. Returns the value, recorded for every block
-    /// passed, or the merge block that needs a parameter with the blocks passed on the way.
-    fn walk(&mut self, var: Var, start: BlockId) -> Result<ValueId, (BlockId, Vec<BlockId>)> {
-        let mut chain = Vec::new();
-        let mut block = start;
-        let value = loop {
-            if let Some(&value) = self.defs.get(&(var, block)) {
-                break self.resolve(value);
-            }
-            let data = &self.blocks[block.index()];
-            if !data.sealed {
-                let param = self.add_var_param(block, var);
-                self.blocks[block.index()].incomplete.push((var, param));
-                self.defs.insert((var, block), param);
-                break param;
-            }
-            match data.preds.as_slice() {
-                [] => break self.undef(),
-                // Only blocks that cannot be reached form a cycle of single predecessors.
-                [_] if chain.len() > self.blocks.len() => break self.undef(),
-                [pred] => {
-                    chain.push(block);
-                    block = *pred;
-                }
-                _ => return Err((block, chain)),
-            }
-        };
-        for b in chain {
-            self.defs.insert((var, b), value);
-        }
-        Ok(value)
-    }
-
-    fn add_var_param(&mut self, block: BlockId, var: Var) -> ValueId {
-        let span = self.blocks[block.index()].span;
-        let param = self.new_value(Some(block), span);
-        self.values[param.index()].name = self.var_names.get(var.0 as usize).copied().flatten();
-        self.blocks[block.index()].params.push(param);
-        param
+        let value = self.new_value(None, Span::default());
+        self.blocks[block.index()].reads.push((var, value));
+        self.defs.insert((var, block), Slot { value, written: false });
+        value
     }
 
     fn undef(&mut self) -> ValueId {
@@ -464,32 +425,9 @@ impl Builder {
         undef
     }
 
-    /// Appends an argument to every edge from `pred` to `target`.
-    fn push_arg(&mut self, pred: BlockId, target: BlockId, value: ValueId) {
-        let term = self.blocks[pred.index()].term.as_mut().expect("a predecessor has a terminator");
-        term.for_each_edge_mut(|edge, _| {
-            if edge.block == target {
-                edge.args.push(value);
-            }
-        });
-    }
-
-    /// Marks a block as having all its predecessors and completes the parameters that
-    /// reads in it added.
+    /// Marks a block as having all its predecessors: no more jumps may go to it.
     pub fn seal(&mut self, block: BlockId) {
-        if self.blocks[block.index()].sealed {
-            return;
-        }
         self.blocks[block.index()].sealed = true;
-        let incomplete = std::mem::take(&mut self.blocks[block.index()].incomplete);
-        for (var, param) in incomplete {
-            let preds = self.blocks[block.index()].preds.clone();
-            for pred in preds {
-                let value = self.read_var(var, pred);
-                self.push_arg(pred, block, value);
-            }
-            self.remove_if_trivial(param);
-        }
     }
 
     fn resolve(&mut self, value: ValueId) -> ValueId {
@@ -514,110 +452,31 @@ impl Builder {
         }
     }
 
-    /// Removes a parameter of `block` that receives only one value besides itself, and
-    /// returns what stands for it.
-    fn remove_if_trivial(&mut self, param: ValueId) -> ValueId {
-        let param = self.resolve(param);
-        let Some((block, index)) = self.param_position(param) else { return param };
-        self.remove_if_trivial_at(block, index, None).unwrap_or(param)
-    }
-
-    fn param_position(&self, param: ValueId) -> Option<(BlockId, usize)> {
-        let block = self.values[param.index()].block?;
-        let index = self.blocks[block.index()].params.iter().position(|&p| p == param)?;
-        Some((block, index))
-    }
-
-    /// The single value that parameter `index` of `block` receives, apart from itself,
-    /// over edges from `live` predecessors (all if `None`), and removes the parameter if
-    /// there is one. Returns the replacement.
-    fn remove_if_trivial_at(
-        &mut self,
-        block: BlockId,
-        index: usize,
-        live: Option<&[bool]>,
-    ) -> Option<ValueId> {
-        let data = &self.blocks[block.index()];
-        if index < data.fixed {
-            return None;
-        }
-        let param = data.params[index];
-        let mut args = std::mem::take(&mut self.args);
-        args.clear();
-        for &pred in &data.preds {
-            if live.is_some_and(|live| !live[pred.index()]) {
-                continue;
-            }
-            let Some(term) = &self.blocks[pred.index()].term else { continue };
-            for (edge, kind) in term.edges() {
-                if edge.block == block {
-                    let Some(&arg) = Self::arg_index(index, kind).and_then(|at| edge.args.get(at)) else {
-                        self.args = args;
-                        return None;
-                    };
-                    args.push(arg);
-                }
-            }
-        }
-        let mut same = None;
-        let mut trivial = true;
-        for &arg in &args {
-            let arg = self.resolve(arg);
-            if arg == param || Some(arg) == same {
-                continue;
-            }
-            if same.is_some() {
-                trivial = false;
-                break;
-            }
-            same = Some(arg);
-        }
-        self.args = args;
-        if !trivial {
-            return None;
-        }
-        let same = same.unwrap_or_else(|| self.undef());
-        self.blocks[block.index()].params.remove(index);
-        for i in 0..self.blocks[block.index()].preds.len() {
-            let pred = self.blocks[block.index()].preds[i];
-            if let Some(term) = self.blocks[pred.index()].term.as_mut() {
-                term.for_each_edge_mut(|edge, kind| {
-                    if edge.block == block
-                        && let Some(at) = Self::arg_index(index, kind)
-                        && at < edge.args.len()
-                    {
-                        edge.args.remove(at);
-                    }
-                });
-            }
-        }
-        self.values[param.index()].replaced = same;
-        Some(same)
-    }
-
-    /// Seals what is left unsealed, drops unreachable blocks, removes parameters that
-    /// receive a single value, and numbers blocks in reverse postorder and values in the
-    /// order of their definitions.
+    /// Drops unreachable blocks, places block parameters where definitions of variables
+    /// meet, removes those that receive a single value or that no read needs, and numbers
+    /// blocks in reverse postorder and values in the order of their definitions.
     ///
     /// # Errors
     ///
-    /// If a reachable block has no terminator, or the entry block is a jump target.
+    /// If a reachable block has no terminator, the entry block is a jump target, or the
+    /// body is larger than [`STEP_LIMIT`] allows.
     pub fn finish(mut self) -> Result<Body, BuildError> {
-        for i in 0..self.blocks.len() {
-            let block = BlockId(index_u32(i));
-            if self.blocks[i].term.is_some() || !self.blocks[i].preds.is_empty() {
-                self.seal(block);
-            }
-        }
         if !self.blocks[0].preds.is_empty() {
             return Err(BuildError::EntryHasPredecessors);
+        }
+        if self.exhausted() {
+            return Err(BuildError::TooLarge);
         }
         let order = self.reverse_postorder()?;
         let mut live = vec![false; self.blocks.len()];
         for &b in &order {
             live[b.index()] = true;
         }
-        self.remove_trivial_params(&order, &live);
+        let placed = self.construct_ssa(&order, &live)?;
+        if placed {
+            self.remove_trivial_params(&order, &live);
+            self.remove_unneeded_params(&order, &live);
+        }
         self.thread_jumps(&order);
         let order = self.reverse_postorder()?;
         let mut live = vec![false; self.blocks.len()];
@@ -625,6 +484,297 @@ impl Builder {
             live[b.index()] = true;
         }
         Ok(self.renumber(&order, &live))
+    }
+
+    /// Replaces each read of a variable on entry to a block by the definition that reaches
+    /// it, with parameters at the iterated dominance frontier of the blocks that assign
+    /// the variable, as Cytron et al. describe in "Efficiently Computing Static Single
+    /// Assignment Form and the Control Dependence Graph" (1991). Only variables read on
+    /// entry to some reachable block get parameters, and renaming is one walk over the
+    /// dominator tree, so the cost is linear in the size of the body and the dominance
+    /// frontiers. Returns whether any parameter was placed.
+    fn construct_ssa(&mut self, order: &[BlockId], live: &[bool]) -> Result<bool, BuildError> {
+        let vars = self.var_names.len();
+        // Reads in unreachable blocks see nothing.
+        let mut global = vec![false; vars];
+        // The first read of each variable, which orders parameters as reads first needed
+        // them.
+        let mut first_read = vec![u32::MAX; vars];
+        let mut any = false;
+        for (i, &reachable) in live.iter().enumerate() {
+            if reachable {
+                for &(var, value) in &self.blocks[i].reads {
+                    global[var.0 as usize] = true;
+                    first_read[var.0 as usize] = first_read[var.0 as usize].min(value.0);
+                    any = true;
+                }
+            } else if !self.blocks[i].reads.is_empty() {
+                let undef = self.undef();
+                for (_, value) in std::mem::take(&mut self.blocks[i].reads) {
+                    self.values[value.index()].replaced = undef;
+                }
+            }
+        }
+        if !any {
+            return Ok(false);
+        }
+        let n = self.blocks.len();
+        let mut rank = vec![u32::MAX; n];
+        for (i, &b) in order.iter().enumerate() {
+            rank[b.index()] = index_u32(i);
+        }
+        let idom = self.dominators(order, &rank, live);
+        let frontiers = self.frontiers(order, &idom, live)?;
+
+        let (def_start, def_blocks) = self.def_blocks(order, &global);
+        // Parameters at the iterated dominance frontier, variable by variable in the order
+        // of their first reads, which is the order of the parameters in each block.
+        let mut by_first_read: Vec<u32> = (0..index_u32(vars)).filter(|&v| global[v as usize]).collect();
+        by_first_read.sort_unstable_by_key(|&v| first_read[v as usize]);
+        let mut placed_for = vec![u32::MAX; n];
+        let mut queued_for = vec![u32::MAX; n];
+        let mut work = Vec::new();
+        let mut param_vars: Vec<Vec<Var>> = vec![Vec::new(); n];
+        let mut steps = 0usize;
+        for v in by_first_read {
+            let v = v as usize;
+            let defs = &def_blocks[def_start[v] as usize..def_start[v + 1] as usize];
+            if defs.is_empty() {
+                continue;
+            }
+            let stamp = index_u32(v);
+            for &b in defs {
+                queued_for[b.index()] = stamp;
+                work.push(b);
+            }
+            while let Some(x) = work.pop() {
+                for &y in frontiers.of(x) {
+                    steps += 1;
+                    if placed_for[y.index()] == stamp {
+                        continue;
+                    }
+                    placed_for[y.index()] = stamp;
+                    param_vars[y.index()].push(Var(stamp));
+                    if queued_for[y.index()] != stamp {
+                        queued_for[y.index()] = stamp;
+                        work.push(y);
+                    }
+                }
+            }
+            if steps > STEP_LIMIT {
+                return Err(BuildError::TooLarge);
+            }
+        }
+        let mut placed = false;
+        for &b in order {
+            let span = self.blocks[b.index()].span;
+            for &var in &param_vars[b.index()] {
+                let param = self.new_value(Some(b), span);
+                self.values[param.index()].name = self.var_names.get(var.0 as usize).copied().flatten();
+                self.blocks[b.index()].params.push(param);
+                placed = true;
+            }
+        }
+        if self.exhausted() {
+            return Err(BuildError::TooLarge);
+        }
+        self.rename(order, &rank, &idom, &global, &param_vars);
+        Ok(placed)
+    }
+
+    /// The reachable blocks assigning each variable in `global`, grouped by variable, in
+    /// reverse postorder within each group: variable `v` has
+    /// `blocks[start[v] as usize..start[v + 1] as usize]`.
+    fn def_blocks(&self, order: &[BlockId], global: &[bool]) -> (Vec<u32>, Vec<BlockId>) {
+        let vars = global.len();
+        let mut start = vec![0u32; vars + 1];
+        for &b in order {
+            for var in &self.blocks[b.index()].writes {
+                if global[var.0 as usize] {
+                    start[var.0 as usize + 1] += 1;
+                }
+            }
+        }
+        for i in 0..vars {
+            start[i + 1] += start[i];
+        }
+        let mut blocks = vec![BlockId(0); start[vars] as usize];
+        let mut fill = start.clone();
+        for &b in order {
+            for var in &self.blocks[b.index()].writes {
+                if global[var.0 as usize] {
+                    blocks[fill[var.0 as usize] as usize] = b;
+                    fill[var.0 as usize] += 1;
+                }
+            }
+        }
+        (start, blocks)
+    }
+
+    /// The immediate dominator of each reachable block, by the algorithm of Cooper, Harvey
+    /// and Kennedy; the entry's is itself.
+    fn dominators(&self, order: &[BlockId], rank: &[u32], live: &[bool]) -> Vec<BlockId> {
+        const NONE: BlockId = BlockId(u32::MAX);
+        let mut idom = vec![NONE; self.blocks.len()];
+        idom[0] = BlockId::ENTRY;
+        let mut changed = true;
+        while changed {
+            changed = false;
+            for &b in order.iter().skip(1) {
+                let mut new = NONE;
+                for &p in &self.blocks[b.index()].preds {
+                    if !live[p.index()] || idom[p.index()] == NONE {
+                        continue;
+                    }
+                    new = if new == NONE { p } else { intersect(&idom, rank, p, new) };
+                }
+                if idom[b.index()] != new {
+                    idom[b.index()] = new;
+                    changed = true;
+                }
+            }
+        }
+        idom
+    }
+
+    /// The dominance frontier of each reachable block.
+    fn frontiers(&self, order: &[BlockId], idom: &[BlockId], live: &[bool]) -> Result<Frontiers, BuildError> {
+        let n = self.blocks.len();
+        let mut start = vec![0u32; n + 1];
+        let mut last = vec![u32::MAX; n];
+        let mut total = 0usize;
+        // Counts first, then fills, walking up from each predecessor of a join to the
+        // join's immediate dominator.
+        for pass in 0..2 {
+            let mut fill = if pass == 1 { start.clone() } else { Vec::new() };
+            let mut entries = if pass == 1 { vec![BlockId(0); total] } else { Vec::new() };
+            last.fill(u32::MAX);
+            for &b in order {
+                let preds = &self.blocks[b.index()].preds;
+                if preds.iter().filter(|p| live[p.index()]).take(2).count() < 2 {
+                    continue;
+                }
+                for &p in preds {
+                    if !live[p.index()] {
+                        continue;
+                    }
+                    let mut runner = p;
+                    while runner != idom[b.index()] {
+                        if last[runner.index()] != b.0 {
+                            last[runner.index()] = b.0;
+                            if pass == 0 {
+                                start[runner.index() + 1] += 1;
+                                total += 1;
+                                if total > STEP_LIMIT {
+                                    return Err(BuildError::TooLarge);
+                                }
+                            } else {
+                                entries[fill[runner.index()] as usize] = b;
+                                fill[runner.index()] += 1;
+                            }
+                        }
+                        runner = idom[runner.index()];
+                    }
+                }
+            }
+            if pass == 0 {
+                for i in 0..n {
+                    start[i + 1] += start[i];
+                }
+            } else {
+                return Ok(Frontiers { start, entries });
+            }
+        }
+        unreachable!("the second pass returns")
+    }
+
+    /// Gives each read on entry to a block, and each parameter on each edge, the
+    /// definition that reaches it, walking the dominator tree with the current definition
+    /// of every variable.
+    fn rename(
+        &mut self,
+        order: &[BlockId],
+        rank: &[u32],
+        idom: &[BlockId],
+        global: &[bool],
+        param_vars: &[Vec<Var>],
+    ) {
+        const NONE: ValueId = ValueId(u32::MAX);
+        let n = self.blocks.len();
+        // Children in the dominator tree, in reverse postorder.
+        let mut child_start = vec![0u32; n + 1];
+        for &b in order.iter().skip(1) {
+            child_start[idom[b.index()].index() + 1] += 1;
+        }
+        for i in 0..n {
+            child_start[i + 1] += child_start[i];
+        }
+        let mut children = vec![BlockId(0); order.len().saturating_sub(1)];
+        let mut fill = child_start.clone();
+        for &b in order.iter().skip(1) {
+            let parent = idom[b.index()].index();
+            children[fill[parent] as usize] = b;
+            fill[parent] += 1;
+        }
+        debug_assert!(order.iter().all(|b| rank[b.index()] != u32::MAX));
+
+        let undef = self.undef();
+        let mut current = vec![NONE; global.len()];
+        // Definitions replaced on the way down, restored on the way up.
+        let mut undo: Vec<(Var, ValueId)> = Vec::new();
+        // Each entry is a block, the length of `undo` before it, and its next child.
+        let mut stack: Vec<(BlockId, usize, u32)> = Vec::new();
+        let mut enter = Some(BlockId::ENTRY);
+        loop {
+            if let Some(b) = enter.take() {
+                let mark = undo.len();
+                let data = &self.blocks[b.index()];
+                let fixed = data.fixed;
+                for (i, &var) in param_vars[b.index()].iter().enumerate() {
+                    let param = self.blocks[b.index()].params[fixed + i];
+                    undo.push((var, current[var.0 as usize]));
+                    current[var.0 as usize] = param;
+                }
+                let reads = std::mem::take(&mut self.blocks[b.index()].reads);
+                for &(var, value) in &reads {
+                    let mut found = current[var.0 as usize];
+                    if found == NONE || self.resolve(found) == value {
+                        found = undef;
+                    }
+                    self.values[value.index()].replaced = found;
+                    self.entry_reads.push(value);
+                }
+                for i in 0..self.blocks[b.index()].writes.len() {
+                    let var = self.blocks[b.index()].writes[i];
+                    if global[var.0 as usize] {
+                        let value = self.defs[&(var, b)].value;
+                        undo.push((var, current[var.0 as usize]));
+                        current[var.0 as usize] = value;
+                    }
+                }
+                if let Some(mut term) = self.blocks[b.index()].term.take() {
+                    term.for_each_edge_mut(|edge, _| {
+                        for &var in &param_vars[edge.block.index()] {
+                            let value = current[var.0 as usize];
+                            edge.args.push(if value == NONE { undef } else { value });
+                        }
+                    });
+                    self.blocks[b.index()].term = Some(term);
+                }
+                stack.push((b, mark, child_start[b.index()]));
+            }
+            let Some(top) = stack.last_mut() else { break };
+            let (b, mark, next) = *top;
+            if next < child_start[b.index() + 1] {
+                top.2 += 1;
+                enter = Some(children[next as usize]);
+                continue;
+            }
+            stack.pop();
+            for (var, old) in undo.drain(mark..).rev() {
+                current[var.0 as usize] = old;
+            }
+        }
     }
 
     /// Lets jumps to a block that only jumps on go straight to its target. The normal
@@ -692,20 +842,159 @@ impl Builder {
         Ok(post)
     }
 
+    /// The arguments that parameter `index` of `block` receives over edges from `live`
+    /// predecessors, into `self.args`, or false if an edge lacks one.
+    fn collect_args(&mut self, block: BlockId, index: usize, live: &[bool]) -> bool {
+        let mut args = std::mem::take(&mut self.args);
+        args.clear();
+        let mut complete = true;
+        for &pred in &self.blocks[block.index()].preds {
+            if !live[pred.index()] {
+                continue;
+            }
+            let Some(term) = &self.blocks[pred.index()].term else { continue };
+            for (edge, kind) in term.edges() {
+                if edge.block == block {
+                    match Self::arg_index(index, kind).and_then(|at| edge.args.get(at)) {
+                        Some(&arg) => args.push(arg),
+                        None => complete = false,
+                    }
+                }
+            }
+        }
+        self.args = args;
+        complete
+    }
+
+    /// Marks parameters that receive only one value besides themselves as replaced by
+    /// that value, until none is left, then removes them.
     fn remove_trivial_params(&mut self, order: &[BlockId], live: &[bool]) {
+        let mut removed = false;
         loop {
             let mut changed = false;
             for &block in order {
-                let mut index = self.blocks[block.index()].params.len();
-                while index > self.blocks[block.index()].fixed {
-                    index -= 1;
-                    if self.remove_if_trivial_at(block, index, Some(live)).is_some() {
+                let (fixed, count) = {
+                    let data = &self.blocks[block.index()];
+                    (data.fixed, data.params.len())
+                };
+                for index in fixed..count {
+                    let param = self.blocks[block.index()].params[index];
+                    if self.values[param.index()].replaced != param {
+                        continue;
+                    }
+                    if !self.collect_args(block, index, live) {
+                        continue;
+                    }
+                    let mut same = None;
+                    let mut trivial = true;
+                    for i in 0..self.args.len() {
+                        let arg = self.resolve(self.args[i]);
+                        if arg == param || Some(arg) == same {
+                            continue;
+                        }
+                        if same.is_some() {
+                            trivial = false;
+                            break;
+                        }
+                        same = Some(arg);
+                    }
+                    if trivial {
+                        let same = same.unwrap_or_else(|| self.undef());
+                        self.values[param.index()].replaced = same;
                         changed = true;
+                        removed = true;
                     }
                 }
             }
             if !changed {
-                return;
+                break;
+            }
+        }
+        if removed {
+            self.drop_params(order, live, |builder, param| builder.values[param.index()].replaced == param);
+        }
+    }
+
+    /// Removes the parameters that no read of a variable needs, directly or through the
+    /// arguments of parameters that are needed.
+    fn remove_unneeded_params(&mut self, order: &[BlockId], live: &[bool]) {
+        let mut needed = vec![false; self.values.len()];
+        let mut param_index = vec![u32::MAX; self.values.len()];
+        let mut work = Vec::new();
+        // The reads of variables, resolved to their definitions, need what they resolve to,
+        // whether an instruction uses them or not, as they did when they were made.
+        for i in 0..self.entry_reads.len() {
+            let root = self.resolve(self.entry_reads[i]);
+            needed[root.index()] = true;
+        }
+        for &block in order {
+            let data = &self.blocks[block.index()];
+            for (index, &param) in data.params.iter().enumerate().skip(data.fixed) {
+                param_index[param.index()] = index_u32(index);
+                if needed[param.index()] {
+                    work.push((block, param));
+                }
+            }
+        }
+        while let Some((block, param)) = work.pop() {
+            let index = param_index[param.index()] as usize;
+            if !self.collect_args(block, index, live) {
+                continue;
+            }
+            for i in 0..self.args.len() {
+                let arg = self.resolve(self.args[i]);
+                if !needed[arg.index()] {
+                    needed[arg.index()] = true;
+                    if param_index[arg.index()] != u32::MAX
+                        && let Some(b) = self.values[arg.index()].block
+                    {
+                        work.push((b, arg));
+                    }
+                }
+            }
+        }
+        self.drop_params(order, live, |_, param| needed[param.index()]);
+    }
+
+    /// Keeps the parameters added by SSA construction for which `keep` holds, and the
+    /// matching arguments of edges from live predecessors.
+    fn drop_params(&mut self, order: &[BlockId], live: &[bool], keep: impl Fn(&mut Self, ValueId) -> bool) {
+        let mut mask = Vec::new();
+        for &block in order {
+            let fixed = self.blocks[block.index()].fixed;
+            mask.clear();
+            let mut all = true;
+            for index in 0..self.blocks[block.index()].params.len() {
+                let param = self.blocks[block.index()].params[index];
+                let kept = index < fixed || keep(self, param);
+                all &= kept;
+                mask.push(kept);
+            }
+            if all {
+                continue;
+            }
+            let mut index = 0;
+            self.blocks[block.index()].params.retain(|_| {
+                index += 1;
+                mask[index - 1]
+            });
+            for p in 0..self.blocks[block.index()].preds.len() {
+                let pred = self.blocks[block.index()].preds[p];
+                if !live[pred.index()] {
+                    continue;
+                }
+                let Some(term) = self.blocks[pred.index()].term.as_mut() else { continue };
+                term.for_each_edge_mut(|edge, kind| {
+                    if edge.block != block {
+                        return;
+                    }
+                    let offset = usize::from(kind == EdgeKind::Unwind);
+                    let mut at = 0;
+                    edge.args.retain(|_| {
+                        at += 1;
+                        mask.get(at - 1 + offset).copied().unwrap_or(true)
+                    });
+                });
             }
         }
     }
@@ -739,7 +1028,6 @@ impl Builder {
         }
         undef_used
     }
-
     fn renumber(mut self, order: &[BlockId], live: &[bool]) -> Body {
         let mut block_map = vec![u32::MAX; self.blocks.len()];
         for (new, &old) in order.iter().enumerate() {
@@ -830,6 +1118,31 @@ impl Builder {
             span: self.span,
         }
     }
+}
+
+/// The dominance frontiers of the blocks of a builder, as ranges into one array.
+struct Frontiers {
+    start: Vec<u32>,
+    entries: Vec<BlockId>,
+}
+
+impl Frontiers {
+    fn of(&self, block: BlockId) -> &[BlockId] {
+        &self.entries[self.start[block.index()] as usize..self.start[block.index() + 1] as usize]
+    }
+}
+
+/// The nearest common dominator of two blocks with dominators, by reverse postorder rank.
+fn intersect(idom: &[BlockId], rank: &[u32], mut a: BlockId, mut b: BlockId) -> BlockId {
+    while a != b {
+        while rank[a.index()] > rank[b.index()] {
+            a = idom[a.index()];
+        }
+        while rank[b.index()] > rank[a.index()] {
+            b = idom[b.index()];
+        }
+    }
+    a
 }
 
 /// The position for `text` in a table of symbol slots with free slots left.
