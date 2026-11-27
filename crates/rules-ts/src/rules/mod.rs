@@ -6,6 +6,7 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_rule::Rule;
 
+mod accessor_recursion;
 mod angle_bracket_assertion;
 mod array_callback_return;
 mod arrow_bind;
@@ -18,8 +19,11 @@ mod bang_after_optional_chain;
 mod bitwise_logic;
 mod boxed_primitive;
 mod builtin_prototype_change;
+mod call_of_non_function;
 mod callback_over_holes;
 mod callback_this;
+mod case_scoped_declaration;
+mod case_with_logical_operator;
 mod cast_through_unknown;
 mod comment_in_jsx_text;
 mod compare_to_true_false;
@@ -40,11 +44,14 @@ mod dynamic_scope_with;
 mod element_content_conflict;
 mod empty_block;
 mod empty_catch;
+mod empty_if_body;
 mod empty_interface;
+mod endless_loop;
 mod enum_value_clash;
 mod eqeqeq;
 mod eval_like_call;
 mod explicit_any;
+mod extra_call_arguments;
 mod fallthrough;
 mod foreach_result_used;
 mod generator_without_yield;
@@ -66,6 +73,8 @@ mod legacy_ref_name;
 mod let_annotation_repeats_literal;
 mod list_item_without_key;
 mod literal_widening_assertion;
+mod loop_runs_once;
+mod loop_update_mismatch;
 mod loss_of_precision;
 mod lost_increment;
 mod membership_test_misuse;
@@ -126,6 +135,7 @@ mod unsafe_optional_chaining;
 mod unthrown_error;
 mod unused_import;
 mod unused_local;
+mod use_before_declaration;
 mod useless_catch;
 mod useless_expression;
 mod wrapper_type_annotation;
@@ -260,6 +270,16 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(needless_fragment::NeedlessFragment::new()),
         Box::new(unused_import::UnusedImport::new()),
         Box::new(unused_local::UnusedLocal::new()),
+        Box::new(accessor_recursion::AccessorRecursion::new()),
+        Box::new(call_of_non_function::CallOfNonFunction::new()),
+        Box::new(case_scoped_declaration::CaseScopedDeclaration::new()),
+        Box::new(case_with_logical_operator::CaseWithLogicalOperator::new()),
+        Box::new(empty_if_body::EmptyIfBody::new()),
+        Box::new(endless_loop::EndlessLoop::new()),
+        Box::new(extra_call_arguments::ExtraCallArguments::new()),
+        Box::new(loop_runs_once::LoopRunsOnce::new()),
+        Box::new(loop_update_mismatch::LoopUpdateMismatch::new()),
+        Box::new(use_before_declaration::UseBeforeDeclaration::new()),
     ]
 }
 
