@@ -624,8 +624,9 @@ impl Lexer<'_> {
         let after_dot = matches!(self.prev, DOT | QUESTION_DOT);
         self.prediction.operand_ok = match kind {
             R_PAREN | R_BRACE => self.prediction.closed_lets_operand,
-            // `x!` is a non-null assertion where an operand ended before it on the same line.
-            BANG => !(!self.prediction.operand_ok && !newline),
+            // `x!` is a non-null assertion, after which an operator follows, where an operand
+            // ended before it on the same line; otherwise `!` is a prefix operator.
+            BANG => self.prediction.operand_ok || newline,
             YIELD_KW | AWAIT_KW => !after_dot,
             OF_KW => matches!(self.stack.last(), Some(Context::Paren { control: true, .. })),
             IDENT | PRIVATE_NAME | NUMBER | BIGINT | STRING | REGEX | NO_SUBST_TEMPLATE | TEMPLATE_TAIL
