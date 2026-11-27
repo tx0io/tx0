@@ -20,6 +20,9 @@
 //!
 //! `cargo xtask bench <dir>...` measures `tx0 status` on real trees and checks the
 //! latency budgets.
+//!
+//! `cargo xtask pgo [--target TRIPLE] [--train DIR]...` builds `tx0` with profile-guided
+//! optimization, trained on the source samples in this repository.
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -28,6 +31,7 @@ use std::process::ExitCode;
 
 mod bench;
 mod docs;
+mod pgo;
 mod release;
 mod unicode;
 
@@ -43,7 +47,7 @@ fn main() -> ExitCode {
     }
 }
 
-const USAGE: &str = "usage: cargo xtask policy | cargo xtask docs [--check] | cargo xtask release <version> | cargo xtask bench <dir>... | cargo xtask unicode <dir>";
+const USAGE: &str = "usage: cargo xtask policy | cargo xtask docs [--check] | cargo xtask release <version> | cargo xtask bench <dir>... | cargo xtask unicode <dir> | cargo xtask pgo [--target TRIPLE] [--train DIR]...";
 
 /// Runs a task and returns its problems, or `None` if the arguments name no task.
 fn run(root: &Path, args: &[String]) -> Option<Vec<String>> {
@@ -52,6 +56,7 @@ fn run(root: &Path, args: &[String]) -> Option<Vec<String>> {
         Some((command, [version])) if command == "release" => Some(release::run(root, version)),
         Some((command, dirs)) if command == "bench" && !dirs.is_empty() => Some(bench::run(root, dirs)),
         Some((command, [dir])) if command == "unicode" => Some(unicode::run(root, Path::new(dir))),
+        Some((command, rest)) if command == "pgo" => Some(pgo::run(root, rest)),
         Some((command, rest)) if command == "docs" && (rest.is_empty() || rest == ["--check"]) => {
             Some(docs::run(root, !rest.is_empty()))
         }

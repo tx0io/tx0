@@ -6,6 +6,11 @@ use std::process::ExitCode;
 use tx0::{Context, Error, exit_code, run};
 use tx0_diagnostics::suppress::Date;
 
+/// musl's allocator, used by the static Linux builds, is several times slower than glibc's
+/// under many threads; this one is faster than both. Elsewhere it is the system allocator.
+#[global_allocator]
+static ALLOCATOR: tx0_sys::alloc::Allocator = tx0_sys::alloc::Allocator;
+
 fn main() -> ExitCode {
     let args: Vec<String> = env::args().skip(1).collect();
     let context = Context { cache: cache_dir(), timings: false, today: today() };
