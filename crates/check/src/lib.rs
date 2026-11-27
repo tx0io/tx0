@@ -11,11 +11,11 @@ use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::io;
 use std::path::Path;
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 use std::thread;
 
-use tx0_config::{Catalog, Config, Effective, ParamValue, resolve};
+use tx0_config::{Catalog, Config, Effective, ParamValue, resolve, resolve_key};
 use tx0_diagnostics::Finding;
 use tx0_diagnostics::suppress::Date;
 use tx0_fingerprint::{Fingerprint, StableHasher};
@@ -35,6 +35,17 @@ pub struct Checker {
     /// Analyses of this process, by cache key. A long-running server checks the same files
     /// again and again; this spares it reading and decoding them from the store each time.
     memory: Mutex<HashMap<Fingerprint, Analysis>>,
+}
+
+/// The rules of a pack that run, by their index in the pack, with their settings.
+type PackRules = Arc<Vec<(usize, Effective)>>;
+
+/// The rules of each pack that run under one key of the configuration, as [`resolve_key`]
+/// gives it. Most files of a project share a key, so each key is resolved once per check
+/// rather than once per file.
+#[derive(Default)]
+struct Resolved {
+    known: Mutex<BTreeMap<(usize, Vec<bool>), PackRules>>,
 }
 
 /// Analyses kept in memory before the memory starts over.
@@ -99,6 +110,24 @@ impl Checker {
         &self.packs
     }
 
+    /// The rules of the pack at `index` that run on `path`.
+    fn rules_for(&self, config: &Config, resolved: &Resolved, index: usize, path: &str) -> PackRules {
+        let key = (index, resolve_key(config, path));
+        if let Some(known) = resolved.known.lock().expect("resolved lock").get(&key) {
+            return Arc::clone(known);
+        }
+        let pack = &self.packs[index];
+        let positions: BTreeMap<&str, usize> =
+            pack.rules.iter().enumerate().map(|(i, r)| (r.info().id.as_str(), i)).collect();
+        let rules: Vec<(usize, Effective)> = resolve(&self.catalog, config, path)
+            .into_iter()
+            .filter_map(|e| positions.get(e.rule.as_str()).map(|i| (*i, e)))
+            .collect();
+        let rules = Arc::new(rules);
+        resolved.known.lock().expect("resolved lock").insert(key, Arc::clone(&rules));
+        rules
+    }
+
     /// Checks the files of a request.
     ///
     /// # Panics
@@ -111,6 +140,7 @@ impl Checker {
     /// that cannot be read or written only makes the check slower.
     pub fn check(&self, request: &Request<'_>) -> io::Result<Report> {
         let next = AtomicUsize::new(0);
+        let resolved = Resolved::default();
         let threads = request.threads.clamp(1, request.files.len().max(1));
         let parts: Vec<io::Result<Vec<(usize, FileOutcome)>>> = thread::scope(|scope| {
             let handles: Vec<_> = (0..threads)
@@ -120,7 +150,7 @@ impl Checker {
                         loop {
                             let i = next.fetch_add(1, Ordering::Relaxed);
                             let Some(entry) = request.files.get(i) else { return Ok(done) };
-                            if let Some(outcome) = self.check_one(request, entry)? {
+                            if let Some(outcome) = self.check_one(request, &resolved, entry)? {
                                 done.push((i, outcome));
                             }
                         }
@@ -163,9 +193,11 @@ impl Checker {
     /// of a file are checked.
     #[must_use]
     pub fn check_text(&self, request: &Request<'_>, path: &str, text: &str) -> Option<FileReport> {
-        let pack = self.packs.iter().find(|p| p.handles(path))?;
-        let effective = resolve(&self.catalog, request.config, path);
-        let rules = rules_of(pack, &effective);
+        let index = self.packs.iter().position(|p| p.handles(path))?;
+        let pack = &self.packs[index];
+        let effective = self.rules_for(request.config, &Resolved::default(), index, path);
+        let rules: Vec<(&dyn Rule, &Effective)> =
+            effective.iter().map(|(rule, e)| (pack.rules[*rule].as_ref(), e)).collect();
         if rules.is_empty() {
             return None;
         }
@@ -201,10 +233,17 @@ impl Checker {
         }
     }
 
-    fn check_one(&self, request: &Request<'_>, entry: &Entry) -> io::Result<Option<FileOutcome>> {
-        let Some(pack) = self.packs.iter().find(|p| p.handles(&entry.path)) else { return Ok(None) };
-        let effective = resolve(&self.catalog, request.config, &entry.path);
-        let rules = rules_of(pack, &effective);
+    fn check_one(
+        &self,
+        request: &Request<'_>,
+        resolved: &Resolved,
+        entry: &Entry,
+    ) -> io::Result<Option<FileOutcome>> {
+        let Some(index) = self.packs.iter().position(|p| p.handles(&entry.path)) else { return Ok(None) };
+        let pack = &self.packs[index];
+        let effective = self.rules_for(request.config, resolved, index, &entry.path);
+        let rules: Vec<(&dyn Rule, &Effective)> =
+            effective.iter().map(|(rule, e)| (pack.rules[*rule].as_ref(), e)).collect();
         if rules.is_empty() {
             return Ok(None);
         }
@@ -285,15 +324,4 @@ fn cache_key(
         }
     }
     hasher.finish()
-}
-
-/// The rules of `pack` that the configuration enables for a file.
-fn rules_of<'p, 'e>(
-    pack: &'p LanguagePack,
-    effective: &'e [Effective],
-) -> Vec<(&'p dyn Rule, &'e Effective)> {
-    // Looked up by id rather than by scanning the pack for each rule, which costs the square of
-    // the number of rules on every file.
-    let by_id: BTreeMap<&str, &Effective> = effective.iter().map(|e| (e.rule.as_str(), e)).collect();
-    pack.rules.iter().filter_map(|r| by_id.get(r.info().id.as_str()).map(|e| (r.as_ref(), *e))).collect()
 }
