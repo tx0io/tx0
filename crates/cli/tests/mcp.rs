@@ -298,3 +298,76 @@ fn a_missing_root_fails_at_start() {
     assert_eq!(run.code, Some(3));
     assert!(run.stderr.starts_with(&format!("tx0: {}", missing.display())), "{}", run.stderr);
 }
+
+#[test]
+fn fix_without_ids_changes_nothing() {
+    let project = Project::new();
+    let go =
+        "package p\n\nfunc f(x int) int {\n\tswitch x {\n\tcase 1:\n\t\tx++\n\t\tbreak\n\t}\n\treturn x\n}\n";
+    project.write("tx0.toml", "tier = \"strict\"\n");
+    project.write("p.go", go);
+    let replies = session(
+        &project,
+        &["mcp"],
+        &[&call(1, "fix", r#"{"ids":[],"apply":true}"#), &call(2, "fix", r#"{"apply":true}"#)],
+    );
+    for reply in &replies {
+        let (text, error) = result_text(reply);
+        assert!(error, "{text}");
+        assert!(text.contains("name the findings to fix"), "{text}");
+    }
+    assert_eq!(project.read("p.go"), go);
+}
+
+#[test]
+fn paths_that_name_nothing_are_errors_and_links_to_the_tree_are_followed() {
+    let project = Project::new();
+    project.write("main.go", GO_BAD);
+    let replies = session(&project, &["mcp"], &[&call(1, "check", r#"{"paths":["does/not/exist.go"]}"#)]);
+    let (text, error) = result_text(&replies[0]);
+    assert!(error, "{text}");
+    assert!(text.contains("`does/not/exist.go` is not in the tree"), "{text}");
+
+    #[cfg(unix)]
+    {
+        let link = project.outside("link");
+        std::os::unix::fs::symlink(project.root(), &link).unwrap();
+        let through = link.join("main.go");
+        let arguments =
+            format!(r#"{{"paths":[{}]}}"#, Value::String(through.display().to_string()).to_json());
+        let replies = session(&project, &["mcp"], &[&call(1, "check", &arguments)]);
+        let (text, error) = result_text(&replies[0]);
+        assert!(!error, "{text}");
+        assert!(text.starts_with("tx0: 1 finding"), "{text}");
+    }
+}
+
+#[test]
+fn without_a_path_the_root_is_found_as_for_the_cli() {
+    let project = Project::new();
+    project.write("tx0.toml", "tier = \"strict\"\n");
+    project.write("pkg/main.go", GO_BAD);
+    let input = format!("{}\n", call(1, "status", "{}"));
+    let output = project
+        .command()
+        .current_dir(project.root().join("pkg"))
+        .arg("mcp")
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .and_then(|mut child| {
+            use std::io::Write as _;
+            child.stdin.take().unwrap().write_all(input.as_bytes())?;
+            child.wait_with_output()
+        })
+        .unwrap();
+    let reply = json(String::from_utf8(output.stdout).unwrap().lines().next().unwrap());
+    let (status, _) = result_text(&reply);
+    assert!(status.contains(&format!("on {}", project.root().display())), "{status}");
+    assert!(status.contains("tier strict"), "{status}");
+
+    let home = project.outside("home");
+    let run = project.command().current_dir(&home).arg("mcp").output().unwrap();
+    assert_eq!(run.status.code(), Some(2), "{run:?}");
+    assert!(String::from_utf8_lossy(&run.stderr).contains("is not a project"), "{run:?}");
+}

@@ -93,6 +93,10 @@ fn used(tree: &tx0_syntax::SyntaxTree, occurrences: &Occurrences, skip: &[(u32, 
 
 /// Whether `word` occurs in `text` with no letter, digit or underscore on either side.
 fn has_word(text: &[u8], word: &[u8]) -> bool {
+    if word.is_empty() {
+        // An import being typed, such as `import a.;`, names nothing.
+        return false;
+    }
     let part = |b: u8| b.is_ascii_alphanumeric() || b == b'_' || b == b'$';
     text.windows(word.len()).enumerate().any(|(i, w)| {
         w == word && (i == 0 || !part(text[i - 1])) && text.get(i + word.len()).is_none_or(|b| !part(*b))

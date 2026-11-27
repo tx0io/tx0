@@ -91,6 +91,15 @@ class Names {
 }
 
 #[test]
+fn unused_import_with_an_empty_name_does_not_panic() {
+    // What a buffer holds while someone types an import: the name after the dot is missing.
+    let text = "import a.;\n/** doc */\nclass A {}\n";
+    let pack = tx0_java_rules::pack_with(Vec::new());
+    let rule = common::rule("unused-import");
+    let _ = tx0_rule::testing::run(&pack, rule.as_ref(), text);
+}
+
+#[test]
 fn unused_import_fixes() {
     let text = "import java.util.List;\nimport java.util.Map;\n\nclass A {\n  List<String> a;\n}\n";
     let (out, applicabilities) = fixes::fixed("unused-import", text);

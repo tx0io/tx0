@@ -104,10 +104,8 @@ pub(crate) fn save(path: &Path, checked: &Checked) {
     if current.as_deref().map(str::trim_end) == Some(header.as_str()) {
         return;
     }
-    let temp = path.with_extension("new");
-    if fs::write(&temp, format!("{header}\n{body}")).is_ok() {
-        let _ = fs::rename(&temp, path);
-    }
+    // Through a file of its own: checks that run at once must not rename each other's.
+    let _ = crate::atomic::replace(path, format!("{header}\n{body}").as_bytes(), false);
 }
 
 fn entries(checked: &Checked) -> Vec<Entry> {

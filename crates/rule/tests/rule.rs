@@ -8,7 +8,9 @@ use tx0_diagnostics::suppress::Date;
 use tx0_diagnostics::{Applicability, Severity, Span};
 use tx0_go::kind::CALL_EXPR;
 use tx0_rule::testing::{check_example, check_variants, run};
-use tx0_rule::{Context, LanguagePack, Rule, SUPPRESSION_RULE, analyze, check_file, finish, replace};
+use tx0_rule::{
+    Context, INTERNAL_RULE, LanguagePack, Rule, SUPPRESSION_RULE, analyze, check_file, finish, replace,
+};
 use tx0_syntax::SyntaxNode;
 
 const TODAY: Date = Date { year: 2026, month: 6, day: 1 };
@@ -256,13 +258,21 @@ fn a_list_parameter_of_another_type_is_a_bug_in_the_rule() {
 }
 
 #[test]
-#[should_panic(expected = "rule tx0/test:limit has no integer parameter `max`")]
-fn a_missing_parameter_is_a_bug_in_the_rule() {
+fn a_rule_that_panics_is_reported_and_the_others_keep_their_findings() {
     let pack = pack(Vec::new());
-    let rule = limit();
-    let mut effective = effective(&rule, Level::Warning);
-    effective.params.clear();
-    let _ = check_file(&pack, &[(&rule, &effective)], "x.go", SOURCE, TODAY);
+    // A missing parameter is a bug in the rule, which panics.
+    let broken = limit();
+    let mut without_max = effective(&broken, Level::Warning);
+    without_max.params.clear();
+    let good = BadCall::new();
+    let with = effective(&good, Level::Warning);
+    let report = check_file(&pack, &[(&broken, &without_max), (&good, &with)], "x.go", SOURCE, TODAY);
+    assert_eq!(report.findings.iter().filter(|f| f.rule == "tx0/test:bad-call").count(), 3);
+    let failed: Vec<_> = report.findings.iter().filter(|f| f.rule == INTERNAL_RULE).collect();
+    assert_eq!(failed.len(), 1, "{:?}", report.findings);
+    assert_eq!(failed[0].path, "x.go");
+    assert!(failed[0].message.contains("rule `tx0/test:limit` failed"), "{}", failed[0].message);
+    assert!(failed[0].message.contains("has no integer parameter `max`"), "{}", failed[0].message);
 }
 
 #[test]

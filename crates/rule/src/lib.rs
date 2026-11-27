@@ -9,6 +9,7 @@
 use std::any::{Any, TypeId};
 use std::cell::RefCell;
 use std::collections::BTreeMap;
+use std::panic::{self, AssertUnwindSafe};
 use std::rc::Rc;
 
 pub mod testing;
@@ -317,6 +318,35 @@ pub struct FileReport {
     pub syntax_errors: usize,
 }
 
+/// The rule id under which tx0 reports that it failed on a file, such as a rule that
+/// panicked.
+pub const INTERNAL_RULE: &str = "tx0/core:internal";
+
+/// The finding that says `what` (such as ``rule `tx0/go:x` ``) failed on the file `path`,
+/// with the message of the panic, so that a failure is reported rather than taking the
+/// whole check down or passing unnoticed.
+#[must_use]
+pub fn failure(path: &str, what: &str, payload: &(dyn Any + Send)) -> Finding {
+    let reason = payload
+        .downcast_ref::<&str>()
+        .map(|s| (*s).to_owned())
+        .or_else(|| payload.downcast_ref::<String>().cloned())
+        .unwrap_or_else(|| "no message".to_owned());
+    Finding {
+        rule: INTERNAL_RULE.to_owned(),
+        severity: Severity::Warning,
+        path: path.to_owned(),
+        span: Span::new(0, 0),
+        message: format!(
+            "{what} failed on this file, so its findings here are missing ({reason}); this is a bug in tx0, please report it"
+        ),
+        labels: Vec::new(),
+        notes: Vec::new(),
+        fix: None,
+        identity: identity(INTERNAL_RULE, what, "", 0),
+    }
+}
+
 /// The rule id under which problems with suppression comments are reported.
 pub const SUPPRESSION_RULE: &str = "tx0/core:suppression";
 
@@ -392,8 +422,12 @@ fn analyze_tree(
             facts: &facts,
             project: projects.get(i).and_then(Option::as_deref),
         };
-        rule.check(&mut cx);
-        findings.append(&mut cx.findings);
+        // A rule that panics loses its findings in this file, not the check: the others
+        // keep theirs, and the failure is reported where it happened.
+        match panic::catch_unwind(AssertUnwindSafe(|| rule.check(&mut cx))) {
+            Ok(()) => findings.append(&mut cx.findings),
+            Err(payload) => findings.push(failure(path, &format!("rule `{}`", rule.info().id), &*payload)),
+        }
     }
     tx0_diagnostics::sort_findings(&mut findings);
 

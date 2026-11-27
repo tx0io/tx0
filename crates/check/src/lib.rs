@@ -7,9 +7,10 @@
 //! shared cache, on any other. Suppressions are applied after the cache, because whether
 //! they have expired depends on the date.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::io;
+use std::panic::{self, AssertUnwindSafe};
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -91,6 +92,9 @@ pub struct Report {
     pub unreadable: Vec<String>,
     /// Files with syntax errors, whose findings may be incomplete.
     pub with_syntax_errors: Vec<String>,
+    /// For each checked file, the fingerprint of the content its findings were made from.
+    /// The file may have changed since; spans apply only to a text with this fingerprint.
+    pub contents: BTreeMap<String, Fingerprint>,
 }
 
 struct FileOutcome {
@@ -98,6 +102,8 @@ struct FileOutcome {
     cached: bool,
     unreadable: bool,
     analysis: Option<Analysis>,
+    /// The fingerprint of the content that was analysed.
+    content: Fingerprint,
 }
 
 impl Checker {
@@ -186,6 +192,7 @@ impl Checker {
             let Some(analysis) = outcome.analysis else { continue };
             report.checked += 1;
             report.cached += usize::from(outcome.cached);
+            report.contents.insert(outcome.path.clone(), outcome.content);
             if analysis.syntax_errors > 0 {
                 report.with_syntax_errors.push(outcome.path.clone());
             }
@@ -212,12 +219,10 @@ impl Checker {
         if rules.is_empty() {
             return None;
         }
-        let mut content = StableHasher::new(tx0_index::CONTENT_DOMAIN);
-        content.write_raw(text.as_bytes());
         let facts = project_facts(request.root, path, &rules);
-        let key = cache_key(request, pack, path, content.finish(), selection.key, &facts);
+        let key = cache_key(request, pack, path, content_fingerprint(text.as_bytes()), selection.key, &facts);
         let analysis = self.cached(request, key).unwrap_or_else(|| {
-            let analysis = analyze_in(pack, &rules, path, text, &facts);
+            let analysis = analyze_guarded(pack, &rules, path, text, &facts);
             self.store(request, key, &analysis);
             analysis
         });
@@ -289,6 +294,7 @@ impl Checker {
                 cached: true,
                 unreadable: false,
                 analysis: Some(analysis),
+                content: entry.content,
             }));
         }
         let bytes = match fs::read(request.root.join(&entry.path)) {
@@ -297,19 +303,28 @@ impl Checker {
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
             Err(error) => return Err(error),
         };
+        // The file may have changed since the index was refreshed. The analysis is stored
+        // under the content it was made from, never under the fingerprint in the index.
+        let content = content_fingerprint(&bytes);
         let Ok(text) = String::from_utf8(bytes) else {
             return Ok(Some(FileOutcome {
                 path: entry.path.clone(),
                 cached: false,
                 unreadable: true,
                 analysis: None,
+                content,
             }));
         };
+        let key = if content == entry.content {
+            key
+        } else {
+            cache_key(request, pack, &entry.path, content, selection.key, &facts)
+        };
         // The measures of the file come from the same parse and are cached beside the analysis.
-        let (analysis, measures) = tx0_rule::analyze_measured(pack, &rules, &entry.path, &text, &facts);
+        let (analysis, measures) = analyze_guarded_measured(pack, &rules, &entry.path, &text, &facts);
         self.store(request, key, &analysis);
         if let (Some(cache), Some(measures)) = (request.cache, measures) {
-            for (key, bytes) in tx0_metrics::cache::entries(pack.language, &entry.content, &measures) {
+            for (key, bytes) in tx0_metrics::cache::entries(pack.language, &content, &measures) {
                 let _ = cache.insert(key, &bytes);
             }
         }
@@ -318,6 +333,7 @@ impl Checker {
             cached: false,
             unreadable: false,
             analysis: Some(analysis),
+            content,
         }))
     }
 }
@@ -332,6 +348,51 @@ impl Checker {
         }
         memory.insert(key, analysis.clone());
     }
+}
+
+/// [`analyze_in`], with a panic outside the rules, which [`analyze_in`] catches itself, as
+/// in a parser, reported as a finding of the file instead of ending the check.
+fn analyze_guarded(
+    pack: &LanguagePack,
+    rules: &[(&dyn Rule, &Effective)],
+    path: &str,
+    text: &str,
+    facts: &[Option<String>],
+) -> Analysis {
+    panic::catch_unwind(AssertUnwindSafe(|| analyze_in(pack, rules, path, text, facts))).unwrap_or_else(
+        |payload| Analysis {
+            findings: vec![tx0_rule::failure(path, "the analysis", &*payload)],
+            lines: vec![0],
+            ..Analysis::default()
+        },
+    )
+}
+
+/// [`analyze_guarded`], with the measures of the file from the same parse.
+fn analyze_guarded_measured(
+    pack: &LanguagePack,
+    rules: &[(&dyn Rule, &Effective)],
+    path: &str,
+    text: &str,
+    facts: &[Option<String>],
+) -> (Analysis, Option<tx0_metrics::FileMeasures>) {
+    panic::catch_unwind(AssertUnwindSafe(|| tx0_rule::analyze_measured(pack, rules, path, text, facts)))
+        .unwrap_or_else(|payload| {
+            let failed = Analysis {
+                findings: vec![tx0_rule::failure(path, "the analysis", &*payload)],
+                lines: vec![0],
+                ..Analysis::default()
+            };
+            (failed, None)
+        })
+}
+
+/// The fingerprint of a file's content, as the index takes it.
+#[must_use]
+pub fn content_fingerprint(bytes: &[u8]) -> Fingerprint {
+    let mut hasher = StableHasher::new(tx0_index::CONTENT_DOMAIN);
+    hasher.write_raw(bytes);
+    hasher.finish()
 }
 
 /// Everything the analysis of one file depends on.

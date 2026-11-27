@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 mod agents;
+mod atomic;
 mod changes;
 mod check;
 mod coverage;
@@ -256,7 +257,7 @@ pub fn run(args: &[String], context: &Context, out: &mut dyn Write) -> Result<()
         ["ui", rest @ ..] => ui_command(rest, &context),
         ["watch", rest @ ..] => watch(&one_path(rest)?, &context, out, None),
         ["lsp", rest @ ..] => lsp::serve(&canonical(&one_path(rest)?)?, &context, io::stdin().lock(), out),
-        ["mcp", rest @ ..] => mcp::serve(&one_path(rest)?, &context, io::stdin().lock(), out),
+        ["mcp", rest @ ..] => mcp::serve(&mcp_root(rest)?, &context, io::stdin().lock(), out),
         [command, ..] => Err(Error::Usage(format!("unknown command or arguments: {command}"))),
     }
 }
@@ -333,6 +334,25 @@ fn paths<'a>(args: &[&'a str]) -> Result<Vec<&'a str>, Error> {
         return Err(Error::Usage(format!("unknown option `{option}`")));
     }
     Ok(args.to_vec())
+}
+
+/// The root of `tx0 mcp`: the path given, else found from the current directory as for the
+/// other commands, so that the tools use the same configuration as the CLI and the hook.
+/// Clients do not promise a current directory, and some start servers in `/` or the home
+/// directory, where a check would walk everything; those are refused.
+fn mcp_root(args: &[&str]) -> Result<PathBuf, Error> {
+    if !paths(args)?.is_empty() {
+        return one_path(args);
+    }
+    let root = Target::find(&[], None)?.root;
+    let home = std::env::var_os("HOME").and_then(|home| fs::canonicalize(home).ok());
+    if root.parent().is_none() || home.as_deref() == Some(root.as_path()) {
+        return Err(Error::Invalid(format!(
+            "{} is not a project; start `tx0 mcp /path/to/project`, or start it in the project",
+            root.display()
+        )));
+    }
+    Ok(root)
 }
 
 /// The one optional path of a command.
@@ -423,11 +443,26 @@ pub(crate) struct State {
 impl State {
     pub(crate) fn for_root(root: &Path, context: &Context) -> Result<Self, Error> {
         let key = Fingerprint::of("tx0 cli root v1", &root.to_string_lossy().into_owned());
-        let dir = context.cache.join("roots").join(&key.to_hex()[..20]);
-        fs::create_dir_all(&dir).map_err(|e| Error::Io(dir.clone(), e))?;
+        let name = &key.to_hex()[..20];
+        // Sandboxes of coding agents and read-only home directories in CI often allow
+        // writing only the workspace and the temporary directory. The state is a cache, so
+        // it moves there rather than failing the command.
+        let primary = context.cache.join("roots").join(name);
+        let dir = match writable(&primary, "clock") {
+            Ok(()) => primary,
+            Err(error) => {
+                let user = std::env::var("USER").or_else(|_| std::env::var("USERNAME")).unwrap_or_default();
+                let fallback = std::env::temp_dir().join(format!("tx0-{user}")).join("roots").join(name);
+                writable(&fallback, "clock").map_err(|_| Error::Io(primary, error))?;
+                fallback
+            }
+        };
         let git = root.join(".git");
-        let probe =
-            if same_device(root, &dir) || !git.is_dir() { dir.join("clock") } else { git.join("tx0-clock") };
+        let probe = if same_device(root, &dir) || !git.is_dir() || writable(&git, "tx0-clock").is_err() {
+            dir.join("clock")
+        } else {
+            git.join("tx0-clock")
+        };
         Ok(Self { index: dir.join("index"), last: dir.join("last"), probe })
     }
 
@@ -435,12 +470,18 @@ impl State {
         fs::read(&self.index).ok().and_then(|bytes| Index::decode(&bytes).ok()).unwrap_or_default()
     }
 
+    /// Writes the index through a file of its own, so processes saving at once do not take
+    /// each other's files away.
     pub(crate) fn save(&self, index: &Index) -> Result<(), Error> {
-        let temp = self.index.with_extension("new");
-        fs::write(&temp, index.encode())
-            .and_then(|()| fs::rename(&temp, &self.index))
-            .map_err(|e| Error::Io(self.index.clone(), e))
+        atomic::replace(&self.index, &index.encode(), false).map_err(|e| Error::Io(self.index.clone(), e))
     }
+}
+
+/// Whether the file `name` can be written in `dir`, which is created if need be. The file
+/// is opened to append, so neither its content nor its time changes.
+fn writable(dir: &Path, name: &str) -> io::Result<()> {
+    fs::create_dir_all(dir)?;
+    fs::OpenOptions::new().create(true).append(true).open(dir.join(name)).map(drop)
 }
 
 #[cfg(unix)]
@@ -467,7 +508,10 @@ pub(crate) fn refreshed(root: &Path, context: &Context) -> Result<(Index, Change
     let changes = timed(context, "refresh", || index.refresh(root, &state.probe))
         .map_err(|e| Error::Io(root.to_owned(), e))?;
     if !changes.is_empty() || changes.read > 0 {
-        timed(context, "save index", || state.save(&index))?;
+        // The index is only a cache: the next run refreshes what it lacks.
+        if let Err(error) = timed(context, "save index", || state.save(&index)) {
+            eprintln!("tx0: warning: the index was not saved: {error}");
+        }
     }
     Ok((index, changes))
 }
