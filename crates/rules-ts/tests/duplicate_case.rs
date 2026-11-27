@@ -31,3 +31,30 @@ declare function next(): number;
 "#,
     );
 }
+
+#[test]
+fn duplicate_case_bigints() {
+    example(
+        "duplicate-case",
+        r#"
+function size(kind: bigint) {
+  switch (kind) {
+    case 1n:
+      return 1;
+    case 0x1n: // want "the case `0x1n` repeats an earlier one"
+      return 2;
+    case 0n:
+    case 0b0n: // want "the case `0b0n` repeats an earlier one"
+      return 3;
+    case 10n:
+    case 0o12n: // want "the case `0o12n` repeats an earlier one"
+      return 4;
+    case 9n:
+      return 5;
+    default:
+      return 0;
+  }
+}
+"#,
+    );
+}

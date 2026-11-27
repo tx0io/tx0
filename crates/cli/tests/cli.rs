@@ -82,9 +82,15 @@ fn tree_shows_directory_fingerprints() {
 #[test]
 fn malformed_command_lines_are_usage_errors() {
     let fx = Fixture::new();
-    for args in
-        [&["frobnicate"][..], &["diff", "only-one"], &["tree", ".", "--depth"], &["tree", "--depth", "x"]]
-    {
+    for args in [
+        &["frobnicate"][..],
+        &["diff", "only-one"],
+        &["tree", ".", "--depth"],
+        &["tree", "--depth", "x"],
+        &["check", "--formt", "json"],
+        &["fix", "--usafe"],
+        &["status", "-v"],
+    ] {
         assert!(matches!(fx.run(args), Err(Error::Usage(_))), "{args:?}");
     }
     assert!(fx.run(&["help"]).unwrap().starts_with("usage: tx0"));
@@ -308,4 +314,14 @@ fn fix_applies_safe_fixes_and_leaves_valid_code() {
     assert_eq!(fx.run(&["fix", &fx.arg("a")]).unwrap(), "0 fixes applied in 0 files\n");
     assert!(fx.run(&["fix", &fx.arg("a"), "--unsafe"]).unwrap().contains("fixes applied in 1 files"));
     assert!(fs::read_to_string(fx.path("a/p.go")).unwrap().contains("if ok {"));
+}
+
+#[test]
+fn rules_run_only_on_files_of_their_language() {
+    let fx = Fixture::new();
+    let listing = fx.run(&["rules", &fx.arg("a"), "--path", "src/main.py"]).unwrap();
+    let running: Vec<&str> =
+        listing.lines().filter(|l| l.contains("  runs ")).map(|l| l.split(' ').next().unwrap()).collect();
+    assert!(running.contains(&"tx0/python:self-assignment"), "{listing}");
+    assert!(running.iter().all(|id| id.starts_with("tx0/python:")), "{running:?}");
 }

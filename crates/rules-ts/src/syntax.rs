@@ -484,14 +484,25 @@ mod tests {
 
     #[test]
     fn string_values() {
-        let cases: [(&str, Option<&str>); 9] = [
+        let cases: [(&str, Option<&str>); 20] = [
             ("'plain'", Some("plain")),
+            ("''", Some("")),
+            ("'", None),
             (r#""a\tb\n\\\"""#, Some("a\tb\n\\\"")),
+            (r"'\r\b\f\v'", Some("\r\u{8}\u{c}\u{b}")),
             (r"'\x41B\u{1F600}'", Some("AB\u{1F600}")),
+            (r"'A'", Some("A")),
+            (r"'\u004'", None),
+            (r"'\xZ1'", None),
+            (r"'\'", None),
             ("'line \\\ncontinued'", Some("line continued")),
+            ("'line \\\r\ncontinued'", Some("line continued")),
+            ("'line \\\rcontinued'", Some("line continued")),
+            ("'line \\\u{2028}continued'", Some("line continued")),
             (r"'\a\q'", Some("aq")),
             (r"'\0'", Some("\0")),
             (r"'\07'", None),
+            (r"'\8'", None),
             (r"'\ud800'", None),
             ("`tpl`", Some("tpl")),
         ];

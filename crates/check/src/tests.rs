@@ -1,0 +1,274 @@
+//! The cache encoding and the cache key, which are private to this crate.
+
+use std::collections::BTreeMap;
+use std::path::Path;
+
+use tx0_config::{Config, Effective, Level, ParamValue, RuleInfo, Tier};
+use tx0_diagnostics::suppress::{Date, Directive, Problem, Reach};
+use tx0_diagnostics::{Applicability, Edit, Finding, Fix, Label, Severity, Span};
+use tx0_fingerprint::Fingerprint;
+use tx0_index::{Entry, Stat};
+use tx0_rule::{Analysis, Context, LanguagePack, Rule};
+use tx0_testkit::{Gen, check};
+
+use super::{Request, cache_key, encode};
+
+fn span(g: &mut Gen) -> Span {
+    let start = g.int::<u32>();
+    let end = start.saturating_add(g.int_in(0..=u32::MAX));
+    Span::new(start, end)
+}
+
+fn date(g: &mut Gen) -> Date {
+    Date { year: g.int_in(0..=9999), month: g.int_in(1..=12), day: g.int_in(1..=31) }
+}
+
+fn finding(g: &mut Gen) -> Finding {
+    let mut identity = [0u8; 32];
+    identity.copy_from_slice(&g.bytes(32..=32));
+    Finding {
+        rule: g.string(0..=12),
+        severity: *g.pick(&[Severity::Error, Severity::Warning, Severity::Note]),
+        path: g.string(0..=12),
+        span: span(g),
+        message: g.string(0..=20),
+        labels: g.vec(0..=2, |g| Label { span: span(g), message: g.string(0..=8) }),
+        notes: g.vec(0..=2, |g| g.string(0..=8)),
+        fix: g.bool().then(|| Fix {
+            description: g.string(0..=8),
+            applicability: *g.pick(&[Applicability::Safe, Applicability::Unsafe, Applicability::Suggestion]),
+            edits: g.vec(0..=3, |g| Edit { span: span(g), replacement: g.string(0..=8) }),
+        }),
+        identity: Fingerprint::from_bytes(identity),
+    }
+}
+
+fn directive(g: &mut Gen) -> Directive {
+    Directive {
+        rules: g.vec(0..=3, |g| g.string(0..=10)),
+        reason: g.bool().then(|| g.string(0..=10)),
+        until: g.bool().then(|| date(g)),
+        reach: if g.bool() { Reach::File } else { Reach::Line(g.int()) },
+        span: span(g),
+    }
+}
+
+fn problem(g: &mut Gen) -> Problem {
+    let span = span(g);
+    match g.below(4) {
+        0 => Problem::Malformed { span, message: g.string(0..=10) },
+        1 => Problem::MissingReason { span },
+        2 => Problem::Expired { span, until: date(g) },
+        _ => Problem::Unused { span },
+    }
+}
+
+fn analysis(g: &mut Gen) -> Analysis {
+    Analysis {
+        findings: g.vec(0..=4, finding),
+        lines: g.vec(0..=4, Gen::int),
+        directives: g.vec(0..=3, directive),
+        problems: g.vec(0..=3, problem),
+        syntax_errors: g.int_in(0..=usize::MAX),
+    }
+}
+
+#[test]
+fn analyses_survive_the_cache_encoding() {
+    check("analyses_survive_the_cache_encoding", 200, |g| {
+        let analysis = g.draw(analysis);
+        let json = encode::analysis(&analysis);
+        assert_eq!(encode::decode(&json), Some(analysis));
+    });
+}
+
+#[test]
+fn damaged_entries_are_analysed_again() {
+    check("damaged_entries_are_analysed_again", 200, |g| {
+        let analysis = g.draw(analysis);
+        let json = encode::analysis(&analysis);
+        let cut = g.draw(|g| g.int_in(0..=json.len().saturating_sub(1)));
+        if let Some(prefix) = json.get(..cut) {
+            assert_eq!(encode::decode(prefix), None, "a prefix is never a whole entry");
+        }
+    });
+}
+
+#[test]
+fn entries_of_another_shape_are_rejected() {
+    let good = encode::analysis(&Analysis {
+        findings: vec![Finding {
+            rule: "r".into(),
+            severity: Severity::Warning,
+            path: "p".into(),
+            span: Span::new(1, 2),
+            message: "m".into(),
+            labels: Vec::new(),
+            notes: Vec::new(),
+            fix: Some(Fix { description: "d".into(), applicability: Applicability::Safe, edits: Vec::new() }),
+            identity: Fingerprint::from_bytes([7; 32]),
+        }],
+        lines: vec![0],
+        directives: vec![Directive {
+            rules: vec!["a/b:c".into()],
+            reason: Some("why".into()),
+            until: Some(Date { year: 2026, month: 1, day: 2 }),
+            reach: Reach::Line(3),
+            span: Span::new(0, 1),
+        }],
+        problems: vec![Problem::Expired {
+            span: Span::new(0, 1),
+            until: Date { year: 2026, month: 1, day: 2 },
+        }],
+        syntax_errors: 0,
+    });
+    assert!(encode::decode(&good).is_some());
+    for (from, to) in [
+        ("\"severity\":\"warning\"", "\"severity\":\"fatal\""),
+        ("\"applicability\":\"safe\"", "\"applicability\":\"maybe\""),
+        ("\"span\":[1,2]", "\"span\":[2,1]"),
+        ("\"span\":[1,2]", "\"span\":[1]"),
+        ("\"span\":[1,2]", "\"span\":[1,4294967296]"),
+        ("\"kind\":\"expired\"", "\"kind\":\"forgotten\""),
+        ("\"until\":\"2026-01-02\"}", "\"until\":\"2026-1-2\"}"),
+        ("\"until\":\"2026-01-02\",", "\"until\":7,"),
+        ("\"reason\":\"why\"", "\"reason\":1"),
+        ("\"reach\":3", "\"reach\":-3"),
+        ("\"lines\":[0]", "\"lines\":[\"0\"]"),
+        ("\"identity\":\"0707", "\"identity\":\"zz07"),
+        ("\"syntax_errors\":0", "\"syntax_errors\":null"),
+        ("\"notes\":[]", "\"notes\":[1]"),
+        ("\"rules\":[\"a/b:c\"]", "\"rules\":\"a/b:c\""),
+    ] {
+        assert!(good.contains(from), "{from} in {good}");
+        let changed = good.replacen(from, to, 1);
+        assert_eq!(encode::decode(&changed), None, "{to}");
+    }
+    assert_eq!(encode::decode("[]"), None);
+    assert_eq!(encode::decode("{}"), None);
+    assert_eq!(encode::decode("not json"), None);
+}
+
+/// A rule that finds nothing, with a version of its own.
+struct Probe(RuleInfo);
+
+impl Rule for Probe {
+    fn info(&self) -> &RuleInfo {
+        &self.0
+    }
+
+    fn check(&self, _: &mut Context<'_>) {}
+}
+
+fn probe(id: &str, version: u32) -> Probe {
+    Probe(RuleInfo {
+        id: id.into(),
+        tier: Tier::Default,
+        level: Level::Warning,
+        tags: Vec::new(),
+        params: Vec::new(),
+        summary: String::new(),
+        version,
+    })
+}
+
+/// A rule's id, version, level and parameters.
+type RuleInputs = (&'static str, u32, Level, BTreeMap<String, ParamValue>);
+
+/// Everything a cache key is made of, so that each can be changed alone.
+#[derive(Clone)]
+struct Inputs {
+    tool: &'static str,
+    language_version: u32,
+    path: &'static str,
+    content: u8,
+    rules: Vec<RuleInputs>,
+}
+
+fn key(inputs: &Inputs) -> Fingerprint {
+    let go = tx0_go_rules::pack();
+    let language = Box::leak(Box::new(tx0_syntax::Language {
+        name: go.language.name,
+        version: inputs.language_version,
+        kind_names: go.language.kind_names,
+        kind_descriptions: go.language.kind_descriptions,
+        text_kinds: go.language.text_kinds,
+        is_item: go.language.is_item,
+    }));
+    let pack = LanguagePack { language, rules: Vec::new(), ..go };
+    let entry = Entry {
+        path: inputs.path.into(),
+        stat: Stat { size: 0, mtime_ns: 0, ctime_ns: 0, inode: 0 },
+        content: Fingerprint::from_bytes([inputs.content; 32]),
+    };
+    let rules: Vec<(Probe, Effective)> = inputs
+        .rules
+        .iter()
+        .map(|(id, version, level, params)| {
+            let effective =
+                Effective { rule: (*id).into(), level: *level, params: params.clone(), because: Vec::new() };
+            (probe(id, *version), effective)
+        })
+        .collect();
+    let rules: Vec<(&dyn Rule, &Effective)> = rules.iter().map(|(r, e)| (r as &dyn Rule, e)).collect();
+    let config = Config::default();
+    let request = Request {
+        root: Path::new("/nowhere"),
+        files: &[],
+        config: &config,
+        cache: None,
+        today: Date { year: 2026, month: 1, day: 1 },
+        threads: 1,
+        tool_version: inputs.tool,
+    };
+    cache_key(&request, &pack, &entry, &rules)
+}
+
+#[test]
+fn every_input_of_an_analysis_changes_its_cache_key() {
+    let params = |value: ParamValue| BTreeMap::from([("max".to_owned(), value)]);
+    let base = Inputs {
+        tool: "1.0.0",
+        language_version: 1,
+        path: "a.go",
+        content: 1,
+        rules: vec![("tx0/go:a", 1, Level::Warning, params(ParamValue::Integer(3)))],
+    };
+    let with_rule = |change: &dyn Fn(&mut RuleInputs)| {
+        let mut inputs = base.clone();
+        change(&mut inputs.rules[0]);
+        inputs
+    };
+    let variants = [
+        ("tool version", Inputs { tool: "1.0.1", ..base.clone() }),
+        ("language version", Inputs { language_version: 2, ..base.clone() }),
+        ("path", Inputs { path: "b.go", ..base.clone() }),
+        ("content", Inputs { content: 2, ..base.clone() }),
+        ("no rules", Inputs { rules: Vec::new(), ..base.clone() }),
+        ("rule id", with_rule(&|r| r.0 = "tx0/go:b")),
+        ("rule version", with_rule(&|r| r.1 = 2)),
+        ("level", with_rule(&|r| r.2 = Level::Error)),
+        ("integer parameter", with_rule(&|r| r.3 = params(ParamValue::Integer(4)))),
+        ("boolean parameter", with_rule(&|r| r.3 = params(ParamValue::Bool(true)))),
+        ("string parameter", with_rule(&|r| r.3 = params(ParamValue::String("3".into())))),
+        ("list parameter", with_rule(&|r| r.3 = params(ParamValue::List(vec!["3".into()])))),
+        ("empty list parameter", with_rule(&|r| r.3 = params(ParamValue::List(Vec::new())))),
+        (
+            "parameter name",
+            with_rule(&|r| r.3 = BTreeMap::from([("min".to_owned(), ParamValue::Integer(3))])),
+        ),
+        ("no parameters", with_rule(&|r| r.3 = BTreeMap::new())),
+        ("another rule", {
+            let mut inputs = base.clone();
+            inputs.rules.push(("tx0/go:b", 1, Level::Warning, BTreeMap::new()));
+            inputs
+        }),
+    ];
+    assert_eq!(key(&base), key(&base.clone()), "the key depends only on the inputs");
+    let mut seen = BTreeMap::from([(key(&base), "base")]);
+    for (name, inputs) in &variants {
+        if let Some(earlier) = seen.insert(key(inputs), name) {
+            panic!("changing the {name} gives the same key as {earlier}");
+        }
+    }
+}

@@ -152,10 +152,13 @@ pub(crate) fn load_config(root: &Path, checker: &Checker) -> Result<Config, Erro
 pub(crate) fn rules_listing(root: &Path, path: Option<&str>, json: bool) -> Result<String, Error> {
     let checker = checker();
     let config = load_config(root, &checker)?;
+    // A rule runs on a file only if the file is configured for it and its pack handles the file.
+    let pack = path.and_then(|p| checker.packs().iter().find(|pack| pack.handles(p)));
     let mut out = String::new();
     for rule in checker.catalog().rules() {
-        let runs =
-            path.and_then(|p| resolve_rule(checker.catalog(), &config, p, &rule.id)).map(|e| e.enabled());
+        let runs = path.and_then(|p| resolve_rule(checker.catalog(), &config, p, &rule.id)).map(|e| {
+            e.enabled() && pack.is_some_and(|pack| pack.rules.iter().any(|r| r.info().id == rule.id))
+        });
         if json {
             let mut members = vec![
                 ("id".to_owned(), Value::String(rule.id.clone())),

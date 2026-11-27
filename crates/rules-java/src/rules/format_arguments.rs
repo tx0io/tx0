@@ -220,14 +220,14 @@ pub(crate) fn parse(format: &str) -> Result<usize, String> {
                     return Err("the format ends in an incomplete date specifier".to_owned());
                 };
                 if !b"HIklMSLNpzZsQBbhAaCYyjmdeRTrDFc".contains(&suffix) {
-                    let spec = &format[start..=i.min(format.len() - 1)];
+                    let spec = through_char_at(format, start, i);
                     return Err(format!("`{spec}` is not a date conversion"));
                 }
                 i += 1;
                 true
             }
             _ => {
-                let spec = format.get(start..i).unwrap_or("%");
+                let spec = through_char_at(format, start, i - 1);
                 return Err(format!("`{spec}` is not a format conversion"));
             }
         };
@@ -249,4 +249,11 @@ pub(crate) fn parse(format: &str) -> Result<usize, String> {
         highest = highest.max(used);
     }
     Ok(highest)
+}
+
+/// The text from `start` through the whole character that begins at byte `at`, which may
+/// take several bytes.
+fn through_char_at(format: &str, start: usize, at: usize) -> &str {
+    let end = at + format[at..].chars().next().map_or(0, char::len_utf8);
+    &format[start..end]
 }

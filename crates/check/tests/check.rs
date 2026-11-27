@@ -107,3 +107,76 @@ fn cached_and_uncached_checks_agree() {
         }
     });
 }
+
+fn refreshed(root: &Path) -> Index {
+    let mut index = Index::default();
+    index.refresh_with(root, &root.join(".git-probe"), Options { ignore_files: true, threads: 1 }).unwrap();
+    index
+}
+
+fn request<'a>(root: &'a Path, index: &'a Index, config: &'a Config) -> Request<'a> {
+    Request {
+        root,
+        files: index.entries(),
+        config,
+        cache: None,
+        today: TODAY,
+        threads: 2,
+        tool_version: "test",
+    }
+}
+
+#[test]
+fn a_checker_remembers_its_analyses_without_a_cache() {
+    let dir = TempDir::new();
+    write(dir.path(), "main.go", MAIN);
+    let index = refreshed(dir.path());
+    let config = Config::default();
+    let checker = checker();
+    assert_eq!(checker.packs().len(), 1);
+    assert!(checker.catalog().rules().any(|r| r.id == "tx0/go:self-assignment"));
+    let first = checker.check(&request(dir.path(), &index, &config)).unwrap();
+    let second = checker.check(&request(dir.path(), &index, &config)).unwrap();
+    assert_eq!((first.checked, first.cached), (1, 0));
+    assert_eq!((second.checked, second.cached), (1, 1));
+    assert_eq!(first.findings, second.findings);
+}
+
+#[test]
+fn unreadable_broken_removed_and_unchecked_files_are_reported_apart() {
+    let dir = TempDir::new();
+    write(dir.path(), "main.go", MAIN);
+    write(dir.path(), "broken.go", "package main\n\nfunc main( {\n");
+    fs::write(dir.path().join("latin1.go"), b"package main // \xe9\n").unwrap();
+    write(dir.path(), "gone.go", MAIN);
+    let index = refreshed(dir.path());
+    fs::remove_file(dir.path().join("gone.go")).unwrap();
+    let config = Config::default();
+    let report = checker().check(&request(dir.path(), &index, &config)).unwrap();
+    assert_eq!(report.unreadable, ["latin1.go"]);
+    assert_eq!(report.with_syntax_errors, ["broken.go"]);
+    assert_eq!(report.checked, 2, "main.go and broken.go; gone.go was removed after the refresh");
+
+    let off = Config::parse("[rules]\n\"tx0/go:*\" = \"off\"\n").unwrap();
+    let report = checker().check(&request(dir.path(), &index, &off)).unwrap();
+    assert_eq!(report, Report::default(), "no rule runs, so no file is read");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_file_that_cannot_be_read_fails_the_check() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = TempDir::new();
+    write(dir.path(), "main.go", MAIN);
+    let index = refreshed(dir.path());
+    let path = dir.path().join("main.go");
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o000)).unwrap();
+    if fs::read(&path).is_ok() {
+        eprintln!("note: running with permission to read anything; skipping");
+        return;
+    }
+    let config = Config::default();
+    let error = checker().check(&request(dir.path(), &index, &config)).unwrap_err();
+    assert_eq!(error.kind(), std::io::ErrorKind::PermissionDenied);
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o644)).unwrap();
+}
