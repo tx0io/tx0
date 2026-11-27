@@ -35,6 +35,10 @@
 //!   `__DATE__` and `__TIME__` are fixed strings, since output must not depend on the
 //!   clock, unless the configuration gives `SOURCE_DATE_EPOCH`, as GCC reads it from its
 //!   environment.
+//! - Directives among the arguments of a macro, as GCC treats them: conditionals and
+//!   definitions take effect, `#pragma` comes out before the expansion, the tokens of
+//!   `#embed` are part of the arguments, and the end of a file `#include` reads there
+//!   ends the arguments with an error.
 //! - Directives that the preprocessor does not carry out, `#pragma` and `#ident`, are
 //!   kept in the output as tokens with the [`DIRECTIVE`] flag, as `gcc -E` keeps them.
 //! - GCC's assertions: `#assert`, `#unassert`, `#pred(answer)` and `#pred` in `#if`, the

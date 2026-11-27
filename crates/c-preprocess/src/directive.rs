@@ -470,10 +470,6 @@ impl Pp<'_> {
         let header = frame.lexer.header_name(&mut self.s.interner);
         let mut tokens: Vec<Token> = header.into_iter().collect();
         tokens.extend(self.rest_of_line());
-        if self.collecting > 0 {
-            self.diagnose(hash.loc, Severity::Error, "#include inside the arguments of a macro".into());
-            return;
-        }
         let Some((name, angle)) = self.header_spec(tokens) else {
             self.diagnose(hash.loc, Severity::Error, "#include expects \"FILENAME\" or <FILENAME>".into());
             return;
@@ -483,7 +479,11 @@ impl Pp<'_> {
             self.diagnose(hash.loc, Severity::Fatal, message);
             return;
         };
-        self.enter_include(file, path, dir_index, Some(hash.loc), kind == IncludeKind::Import);
+        if self.collecting > 0 {
+            self.include_in_arguments(file, path, dir_index, hash.loc, kind == IncludeKind::Import);
+        } else {
+            self.enter_include(file, path, dir_index, Some(hash.loc), kind == IncludeKind::Import);
+        }
     }
 
     /// `#line`, or with `marker` a line marker `# 33 "file" 1 3`, whose flag 3 says
@@ -553,34 +553,32 @@ impl Pp<'_> {
         let text = self.s.files.get(file).text.clone();
         let bytes = embed.bytes(&text);
         let at = embed.loc;
+        let mut out = Vec::new();
         if bytes.is_empty() {
-            for t in embed.if_empty {
-                self.emit(t);
-            }
-            return;
-        }
-        for t in embed.prefix {
-            self.emit(t);
-        }
-        match self.embed_mode() {
-            EmbedMode::Tokens => {
-                for (k, b) in bytes.iter().enumerate() {
-                    if k > 0 {
-                        self.emit(Token::new(Kind::Comma, sym::COMMA, at, 0));
+            out = embed.if_empty;
+        } else {
+            out.extend(embed.prefix);
+            match self.embed_mode() {
+                EmbedMode::Tokens => {
+                    for (k, b) in bytes.iter().enumerate() {
+                        if k > 0 {
+                            out.push(Token::new(Kind::Comma, sym::COMMA, at, 0));
+                        }
+                        let number = self.s.interner.intern(b.to_string().as_bytes());
+                        out.push(Token::new(Kind::Number, number, at, if k == 0 { SPACE } else { 0 }));
                     }
-                    let digits = self.s.interner.intern(b.to_string().as_bytes());
-                    self.emit(Token::new(Kind::Number, digits, at, if k == 0 { SPACE } else { 0 }));
+                }
+                EmbedMode::Opaque => {
+                    let quoted = crate::expand::quote(path.as_os_str().as_encoded_bytes());
+                    let sym = self.s.interner.intern(&quoted);
+                    out.push(Token::new(Kind::Other, sym, at, SPACE));
                 }
             }
-            EmbedMode::Opaque => {
-                let quoted = crate::expand::quote(path.as_os_str().as_encoded_bytes());
-                let sym = self.s.interner.intern(&quoted);
-                self.emit(Token::new(Kind::Other, sym, at, SPACE));
-            }
+            out.extend(embed.suffix);
         }
-        for t in embed.suffix {
-            self.emit(t);
-        }
+        // Read next, as GCC does: the parameters are replaced, and inside the arguments of
+        // a macro, the tokens are part of them.
+        self.pending.extend(out.into_iter().rev());
     }
 
     /// `__has_embed (...)`: 0 if the resource is not found or a parameter is not known, 2

@@ -380,6 +380,10 @@ impl<'a> Pp<'a> {
                     return Token::new(Kind::Placemarker, sym::EMPTY, t.loc, 0);
                 }
                 self.directive(t);
+                // Tokens a directive gives, such as those of `#embed`, come first.
+                if let Some(t) = self.pending.pop() {
+                    return t;
+                }
                 continue;
             }
             if t.kind != Kind::Eof && !matches!(frame.guard, Guard::Inside(..)) {
@@ -507,21 +511,7 @@ impl<'a> Pp<'a> {
         from: Option<Loc>,
         import: bool,
     ) {
-        if self.frames.len() >= MAX_INCLUDE_DEPTH {
-            self.diagnose(from.unwrap_or(Loc(0)), Severity::Fatal, "#include nested too deeply".into());
-            return;
-        }
-        if self.is_once(file) {
-            self.unit.stats.once_skips += 1;
-            return;
-        }
-        if import {
-            self.mark_once(file);
-        }
-        if let Some(guard) = self.s.files.get(file).guard
-            && self.is_defined(guard)
-        {
-            self.unit.stats.guard_skips += 1;
+        if self.skips_inclusion(file, from.unwrap_or(Loc(0)), import) {
             return;
         }
         self.unit.files.push(file);
@@ -554,6 +544,63 @@ impl<'a> Pp<'a> {
         self.unit.stats.headers_read += 1;
         self.start_recorder(key, file);
         self.push_frame(file, path, dir_index, from, Reading { recording: true, discard: false, system });
+    }
+
+    /// Whether an inclusion is skipped: too deep, a file included once, or one whose guard
+    /// macro is defined. `#import` skips a file included before in any way, as GCC does;
+    /// since that depends on more than the cache notes, a header that uses it is not
+    /// cached.
+    fn skips_inclusion(&mut self, file: FileId, from: Loc, import: bool) -> bool {
+        if self.frames.len() >= MAX_INCLUDE_DEPTH {
+            self.diagnose(from, Severity::Fatal, "#include nested too deeply".into());
+            return true;
+        }
+        if self.is_once(file) || import && self.unit.files.contains(&file) {
+            self.unit.stats.once_skips += 1;
+            return true;
+        }
+        if import {
+            self.poison();
+            self.mark_once(file);
+        }
+        if let Some(guard) = self.s.files.get(file).guard
+            && self.is_defined(guard)
+        {
+            self.unit.stats.guard_skips += 1;
+            return true;
+        }
+        false
+    }
+
+    /// An `#include` among the arguments of a macro. As in GCC, the file is read, and its
+    /// end ends the arguments with an error, so its tokens up to there are lost with them.
+    /// Neither it nor the headers around it are cached, since their tokens never reach the
+    /// output.
+    pub(crate) fn include_in_arguments(
+        &mut self,
+        file: FileId,
+        path: PathBuf,
+        dir_index: Option<usize>,
+        from: Loc,
+        import: bool,
+    ) {
+        if self.skips_inclusion(file, from, import) {
+            return;
+        }
+        self.poison();
+        self.unit.files.push(file);
+        self.unit.stats.headers_read += 1;
+        let system = match dir_index {
+            Some(i) => i >= self.system_start,
+            None => self.frames.last().is_some_and(|f| f.system),
+        };
+        self.push_frame(
+            file,
+            path,
+            dir_index,
+            Some(from),
+            Reading { recording: false, discard: false, system },
+        );
     }
 
     /// After an included file has been read or replayed: the parent's recorder refers to

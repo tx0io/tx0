@@ -230,3 +230,38 @@ fn the_rendering_parses_and_maps_back() {
     let token = rendered.token_at(u32::try_from(at).expect("small")).expect("a token");
     assert_eq!(session.spelling(unit.tokens[token].sym), b"a");
 }
+
+#[test]
+fn directives_inside_macro_arguments_act_as_in_gcc() {
+    // The end of a file included inside the arguments ends them with an error; the tokens
+    // read up to there are lost with the arguments, and the name stays.
+    let source = "#define f(x) [x]\nf(a\n#include \"h.h\"\nb)\nend\n";
+    let (session, unit) = preprocess_with("gnu17", source, &[("h.h", "int hdr;\n")]);
+    assert_eq!(unit.text(&session), "f b ) end");
+    assert!(unit.diagnostics.iter().any(|d| d.message.contains("unterminated argument list")));
+    // Between the name and its `(`, the file is read, and the name is not replaced.
+    let source = "#define f(x) [x]\nf\n#include \"h.h\"\n(1)\n";
+    let (session, unit) = preprocess_with("gnu17", source, &[("h.h", "int hdr;\n")]);
+    assert_eq!(unit.text(&session), "f int hdr ; ( 1 )");
+    // The tokens of #embed are part of the arguments.
+    let source = "#define f(x, y) [x|y]\nf(\n#embed \"two\"\n)\n";
+    let (session, unit) = preprocess_with("c23", source, &[("two", "ab")]);
+    assert_eq!(unit.text(&session), "[ 97 | 98 ]");
+    // A #pragma comes out before the expansion.
+    let (session, unit) = preprocess_with("gnu17", "#define f(x) [x]\nf(\n#pragma p\n1)\n", &[]);
+    assert_eq!(unit.text(&session), "# pragma p [ 1 ]");
+}
+
+#[test]
+fn embed_parameters_are_replaced() {
+    let source = "#define P 7\n#embed \"two\" prefix(P,) suffix(,P)\n";
+    let (session, unit) = preprocess_with("c23", source, &[("two", "ab")]);
+    assert_eq!(unit.text(&session), "7 , 97 , 98 , 7");
+}
+
+#[test]
+fn import_skips_a_file_included_before() {
+    let source = "#include \"i.h\"\n#import \"i.h\"\n#import \"j.h\"\n#include \"j.h\"\n";
+    let (session, unit) = preprocess_with("gnu17", source, &[("i.h", "i\n"), ("j.h", "j\n")]);
+    assert_eq!(unit.text(&session), "i j");
+}
