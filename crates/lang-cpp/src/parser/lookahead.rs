@@ -317,6 +317,11 @@ fn simple_role(p: &P<'_, '_>, index: usize, typed: bool, abstract_only: bool) ->
         L_PAREN => {
             let Some(closer) = p.closer(index + 1) else { return Role::Declarator };
             let after = p.kind_at(closer + 1);
+            if after == IDENT && looks_like_attribute(p, closer + 1) && p.kind_at(closer + 2) == L_BRACE {
+                // A function made by a macro, with an attribute macro before its body, as in
+                // `TEST(Mutex, Bug) ABSL_NO_THREAD_SAFETY_ANALYSIS {`.
+                return Role::Declarator;
+            }
             if !typed && after == L_BRACK && p.kind_at(closer + 2) == L_BRACK {
                 // Attributes follow, which start declarations but never end them.
                 return Role::Macro;
