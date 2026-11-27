@@ -40,8 +40,38 @@ mod thread_run;
 mod unthrown_exception;
 mod wrong_loop_direction;
 
+// Smells, metrics, conventions and security patterns.
+mod accessibility_override;
+mod cleartext_url;
+mod command_concatenation;
+mod cookie_not_secure;
+mod cookie_script_readable;
+mod cors_any_origin;
+mod csrf_disabled;
+mod dynamic_class_loading;
+mod fixed_seed;
+mod hardcoded_password;
+mod hostname_unchecked;
+mod insecure_cipher_mode;
+mod ldap_unsafe_options;
+mod old_tls;
+mod polymorphic_typing;
+mod predictable_secret;
+mod shared_temp_file;
+mod small_key;
+mod sql_concatenation;
+mod static_iv;
+mod support;
+mod trust_all_certificates;
+mod unfiltered_deserialization;
+mod weak_cipher;
+mod weak_hash;
+mod world_writable;
+mod xml_external_entities;
+
 /// Every rule of the pack.
 #[must_use]
+#[allow(clippy::too_many_lines, reason = "one line per rule")]
 pub fn all() -> Vec<Box<dyn Rule>> {
     vec![
         Box::new(self_assignment::SelfAssignment::new()),
@@ -76,6 +106,33 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(nan_check::NanCheck::new()),
         Box::new(bool_literal_comparison::BoolLiteralComparison::new()),
         Box::new(diamond::Diamond::new()),
+        // Smells, metrics, conventions and security patterns.
+        Box::new(weak_hash::WeakHash::new()),
+        Box::new(weak_cipher::WeakCipher::new()),
+        Box::new(insecure_cipher_mode::InsecureCipherMode::new()),
+        Box::new(static_iv::StaticIv::new()),
+        Box::new(fixed_seed::FixedSeed::new()),
+        Box::new(small_key::SmallKey::new()),
+        Box::new(old_tls::OldTls::new()),
+        Box::new(predictable_secret::PredictableSecret::new()),
+        Box::new(trust_all_certificates::TrustAllCertificates::new()),
+        Box::new(hostname_unchecked::HostnameUnchecked::new()),
+        Box::new(xml_external_entities::XmlExternalEntities::new()),
+        Box::new(unfiltered_deserialization::UnfilteredDeserialization::new()),
+        Box::new(sql_concatenation::SqlConcatenation::new()),
+        Box::new(command_concatenation::CommandConcatenation::new()),
+        Box::new(hardcoded_password::HardcodedPassword::new()),
+        Box::new(world_writable::WorldWritable::new()),
+        Box::new(cookie_not_secure::CookieNotSecure::new()),
+        Box::new(cookie_script_readable::CookieScriptReadable::new()),
+        Box::new(csrf_disabled::CsrfDisabled::new()),
+        Box::new(cors_any_origin::CorsAnyOrigin::new()),
+        Box::new(polymorphic_typing::PolymorphicTyping::new()),
+        Box::new(ldap_unsafe_options::LdapUnsafeOptions::new()),
+        Box::new(shared_temp_file::SharedTempFile::new()),
+        Box::new(accessibility_override::AccessibilityOverride::new()),
+        Box::new(dynamic_class_loading::DynamicClassLoading::new()),
+        Box::new(cleartext_url::CleartextUrl::new()),
     ]
 }
 

@@ -113,12 +113,16 @@ finds and why it is precise.
 | `tx0/java:duplicate-condition` | default | warning | bug | a condition of an if-else chain repeats an earlier one |
 | `tx0/java:equals-unrelated-type` | default | warning | bug | `equals` compares a string or box with a value of another type, which is never equal |
 | `tx0/java:finally-jump` | default | warning | bug | `return`, `break` or `continue` leaves a `finally` block |
+| `tx0/java:fixed-secure-seed` | default | warning | security, cwe-337 | a `SecureRandom` is seeded with a value written in the code |
 | `tx0/java:format-arguments` | default | warning | bug | a format string and its arguments do not match |
 | `tx0/java:identical-operands` | default | warning | bug | both operands of an operator or comparison are the same |
 | `tx0/java:ignored-result` | default | warning | bug | the result of a method of an immutable value is not used |
+| `tx0/java:ldap-unsafe-options` | default | warning | security, cwe-502, cwe-287 | an LDAP search turns entries into objects, or a connection binds anonymously |
 | `tx0/java:negative-size-check` | default | warning | bug | a size or length is compared with 0 in a way that is always true or always false |
+| `tx0/java:old-tls-version` | default | warning | security, cwe-327 | a connection is allowed to use SSL or TLS 1.0 or 1.1 |
 | `tx0/java:self-assignment` | default | warning | bug | a variable is assigned to itself |
 | `tx0/java:shift-range` | default | warning | bug | a shift distance is outside the range of the shifted type |
+| `tx0/java:small-key` | default | warning | security, cwe-326 | a key is generated with fewer bits than its algorithm needs today |
 | `tx0/java:split-metacharacter` | default | warning | bug | a string is split at a single regular expression metacharacter |
 | `tx0/java:swapped-assign-operator` | default | warning | bug | `=+`, `=-` or `=!` is written where `+=`, `-=` or `!=` was likely meant |
 | `tx0/java:thread-run` | default | warning | bug, concurrency | `Thread.run` is called where `start` was meant |
@@ -127,17 +131,39 @@ finds and why it is precise.
 | `tx0/java:array-to-string` | recommended | warning | bug | an array is turned into a string or hash code by identity |
 | `tx0/java:boxed-identity` | recommended | warning | bug | boxed numbers are compared with `==` or `!=`, which compare references |
 | `tx0/java:boxing-constructor` | recommended | warning | deprecated, performance | a box is created with its deprecated constructor |
+| `tx0/java:command-concatenation` | recommended | warning | security, cwe-78 | an operating system command is built from strings and values |
 | `tx0/java:compare-to-constant` | recommended | warning | bug | the result of `compareTo` or `compare` is compared with 1 or -1 |
+| `tx0/java:cookie-sent-over-http` | recommended | warning | security, cwe-614 | a cookie is created without the flag that keeps it off plain HTTP |
+| `tx0/java:cors-any-origin` | recommended | warning | security, cwe-942 | cross-origin requests are allowed from every origin |
 | `tx0/java:equals-null` | recommended | warning | bug | `equals` is called with `null` |
 | `tx0/java:equals-without-hashcode` | recommended | warning | bug | a class overrides `equals` but not `hashCode` |
+| `tx0/java:forgery-protection-off` | recommended | warning | security, cwe-352 | the protection against cross-site request forgery is switched off |
+| `tx0/java:hardcoded-password` | recommended | warning | security, cwe-798 | a password or secret is written in the source as a string literal |
+| `tx0/java:hostname-unchecked` | recommended | warning | security, cwe-297 | a hostname verifier accepts every host |
 | `tx0/java:identical-branches` | recommended | warning | bug | every branch of an if-else or conditional expression is the same |
+| `tx0/java:insecure-cipher-mode` | recommended | warning | security, cwe-327 | a cipher is requested in ECB mode, or RSA without padding |
 | `tx0/java:integer-division` | recommended | warning | bug | an integer division is converted to a floating-point number after the fraction is lost |
+| `tx0/java:json-chosen-class` | recommended | warning | security, cwe-502 | JSON input is allowed to name the Java class it is turned into |
+| `tx0/java:predictable-secret` | recommended | warning | security, cwe-330 | a password, token or salt comes from a random generator that can be predicted |
+| `tx0/java:sql-concatenation` | recommended | warning | security, cwe-89 | SQL text is built from strings and values and then run |
+| `tx0/java:static-iv` | recommended | warning | security, cwe-329 | an initialization vector is a constant or an array of zeros |
 | `tx0/java:string-identity` | recommended | warning | bug | strings are compared with `==` or `!=`, which compare references |
 | `tx0/java:swallowed-interrupt` | recommended | warning | bug, concurrency | an `InterruptedException` is caught and the interrupt is lost |
+| `tx0/java:trust-all-certificates` | recommended | warning | security, cwe-295 | a trust manager accepts every certificate chain without checking it |
+| `tx0/java:weak-cipher` | recommended | warning | security, cwe-327 | data is encrypted with DES, triple DES, RC2, RC4 or Blowfish |
+| `tx0/java:weak-hash` | recommended | warning | security, cwe-328 | a hash function with known collisions, as MD5 or SHA-1, is requested |
+| `tx0/java:world-writable` | recommended | warning | security, cwe-732 | a file is given write permission for every user |
+| `tx0/java:xml-external-entities` | recommended | warning | security, cwe-611 | an XML parser is created without turning off external entities |
+| `tx0/java:accessibility-override` | strict | warning | security, smell | reflection is told to ignore the access modifiers of a member |
 | `tx0/java:bool-literal-comparison` | strict | warning | style | a value is compared with `true` or `false` |
+| `tx0/java:cookie-script-readable` | strict | warning | security, cwe-1004 | a cookie is created that scripts in the page can read |
 | `tx0/java:diamond` | strict | warning | style | the type arguments of an instance creation repeat those of the declared type |
+| `tx0/java:dynamic-class-loading` | strict | warning | security, cwe-470 | a class is loaded by a name computed at run time |
 | `tx0/java:nan-check` | strict | warning | style | a number is compared with itself to test for NaN |
 | `tx0/java:optional-null-comparison` | strict | warning | style | an `Optional` is compared with `null` |
+| `tx0/java:shared-temp-file` | strict | warning | security, cwe-377 | a temporary file is created with the default permissions of the process |
+| `tx0/java:unencrypted-url` | strict | warning | security, cwe-319 | a connection address uses a protocol without encryption |
+| `tx0/java:unfiltered-deserialization` | strict | warning | security, cwe-502 | objects are deserialized from a stream without a filter on their classes |
 
 ## C
 
