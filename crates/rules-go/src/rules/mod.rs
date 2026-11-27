@@ -13,13 +13,17 @@ mod append_nothing;
 mod archive_entry_path;
 mod atomic_result_assigned;
 mod benchmark_n_assigned;
+mod bidi_control_character;
 mod blank_range_variable;
 mod bool_literal_comparison;
 mod busy_wait;
+mod command_from_path;
 mod compare_for_equality;
 mod compare_new_error;
 mod complex_condition;
 mod constant_condition;
+mod constant_iv;
+mod constant_salt;
 mod context_field;
 mod context_key_basic_type;
 mod context_not_first;
@@ -30,6 +34,7 @@ mod deep_nesting;
 mod defer_before_error_check;
 mod defer_evaluates_now;
 mod defer_in_loop;
+mod deprecated_standard_api;
 mod discarded_query_edit;
 mod discarded_result;
 mod double_lock;
@@ -56,8 +61,10 @@ mod fixed_temp_path;
 mod foreign_time_layout;
 mod fresh_context_with_parameter;
 mod function_compared_with_nil;
+mod goroutine_dump_in_response;
 mod goroutine_stuck_sending;
 mod hardcoded_credential;
+mod hardcoded_ip_address;
 mod high_complexity;
 mod http_error_without_return;
 mod identical_arguments;
@@ -70,10 +77,13 @@ mod impossible_sign_check;
 mod index_at_length;
 mod index_for_contains;
 mod ineffective_recover;
+mod insecure_cipher_suite;
 mod invalid_regexp;
 mod invalid_strconv_size;
+mod jwt_unverified;
 mod large_switch;
 mod legacy_octal_literal;
+mod listen_all_interfaces;
 mod long_file;
 mod long_function;
 mod long_line;
@@ -94,7 +104,9 @@ mod nil_check_after_use;
 mod nil_context;
 mod nil_dereference;
 mod old_tls_version;
+mod open_redirect;
 mod parenthesized_condition;
+mod password_fast_hash;
 mod predictable_random_secret;
 mod printf;
 mod profiling_endpoint_import;
@@ -107,10 +119,17 @@ mod reflect_value_equality;
 mod regexp_in_loop;
 mod repeated_string_literal;
 mod replace_count_zero;
+mod request_path_in_file_access;
+mod request_url_fetched;
+mod request_value_in_command;
+mod request_value_in_environment;
+mod request_value_logged;
 mod response_body_not_closed;
 mod return_nil_error;
 mod rows_error_unchecked;
 mod rows_not_closed;
+mod rsa_pkcs1v15_encryption;
+mod secret_in_literal;
 mod self_assignment;
 mod sentinel_error_equality;
 mod server_without_timeouts;
@@ -124,6 +143,8 @@ mod small_rsa_key;
 mod spaced_directive;
 mod split_count_zero;
 mod sql_built_from_strings;
+mod ssh_host_key_ignored;
+mod stat_then_create;
 mod stray_semicolon;
 mod string_of_int;
 mod strings_index_gt_zero;
@@ -142,6 +163,7 @@ mod uncatchable_signal;
 mod unchecked_close_write;
 mod unconditional_recursion;
 mod underscore_name;
+mod unencrypted_request;
 mod unescaped_template_content;
 mod ungrouped_parameters;
 mod unmarshal_non_pointer;
@@ -310,6 +332,28 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(find_all_count_zero::FindAllCountZero::new()),
         Box::new(invalid_strconv_size::InvalidStrconvSize::new()),
         Box::new(decimal_file_mode::DecimalFileMode::new()),
+        Box::new(insecure_cipher_suite::InsecureCipherSuite::new()),
+        Box::new(deprecated_standard_api::DeprecatedStandardApi::new()),
+        Box::new(bidi_control_character::BidiControlCharacter::new()),
+        Box::new(goroutine_dump_in_response::GoroutineDumpInResponse::new()),
+        Box::new(listen_all_interfaces::ListenAllInterfaces::new()),
+        Box::new(stat_then_create::StatThenCreate::new()),
+        Box::new(secret_in_literal::SecretInLiteral::new()),
+        Box::new(unencrypted_request::UnencryptedRequest::new()),
+        Box::new(hardcoded_ip_address::HardcodedIpAddress::new()),
+        Box::new(command_from_path::CommandFromPath::new()),
+        Box::new(jwt_unverified::JwtUnverified::new()),
+        Box::new(rsa_pkcs1v15_encryption::RsaPkcs1v15Encryption::new()),
+        Box::new(password_fast_hash::PasswordFastHash::new()),
+        Box::new(constant_iv::ConstantIv::new()),
+        Box::new(constant_salt::ConstantSalt::new()),
+        Box::new(ssh_host_key_ignored::SshHostKeyIgnored::new()),
+        Box::new(request_value_logged::RequestValueLogged::new()),
+        Box::new(request_value_in_environment::RequestValueInEnvironment::new()),
+        Box::new(request_value_in_command::RequestValueInCommand::new()),
+        Box::new(request_url_fetched::RequestUrlFetched::new()),
+        Box::new(open_redirect::OpenRedirect::new()),
+        Box::new(request_path_in_file_access::RequestPathInFileAccess::new()),
     ]
 }
 
