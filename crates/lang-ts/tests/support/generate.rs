@@ -35,6 +35,7 @@ impl Program {
             dialect,
             in_async: false,
             in_generator: false,
+            in_type: false,
         };
         let mut items = Vec::new();
         for _ in 0..g.rng.below(3) {
@@ -104,6 +105,9 @@ struct Gen {
     dialect: Dialect,
     in_async: bool,
     in_generator: bool,
+    /// Inside a type, where parameters get no default values: those are invalid there,
+    /// and while speculating the parser skips them as tokens rather than parsing them.
+    in_type: bool,
 }
 
 const NAMES: [&str; 14] =
@@ -396,7 +400,7 @@ impl Gen {
                 }
                 self.word(":");
                 self.type_();
-            } else if !rest && self.chance(1, 4) {
+            } else if !rest && !self.in_type && self.chance(1, 4) {
                 self.word("=");
                 self.assign_expr();
             }
@@ -420,7 +424,7 @@ impl Gen {
                     } else {
                         g.plain_name();
                     }
-                    if g.chance(1, 4) {
+                    if !g.in_type && g.chance(1, 4) {
                         g.word("=");
                         g.assign_expr();
                     }
@@ -737,12 +741,10 @@ impl Gen {
             }
             return;
         }
-        // Types are not in the async function or generator around them, which matters for
-        // the default values of parameters in function types.
-        let saved = (self.in_async, self.in_generator);
-        (self.in_async, self.in_generator) = (false, false);
+        let saved = self.in_type;
+        self.in_type = true;
         self.nested(Self::compound_type);
-        (self.in_async, self.in_generator) = saved;
+        self.in_type = saved;
     }
 
     fn compound_type(&mut self) {
