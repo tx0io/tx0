@@ -42,6 +42,10 @@ impl Rule for DuplicateDictKey {
 
     fn check(&self, cx: &mut Context<'_>) {
         for dict in cx.nodes_of(DICT_EXPR) {
+            // A key can repeat only among two entries or more.
+            if dict.children().filter(|n| n.kind() == DICT_ENTRY).nth(1).is_none() {
+                continue;
+            }
             let mut seen: BTreeMap<Key, SyntaxNode<'_>> = BTreeMap::new();
             for entry in dict.children().filter(|n| n.kind() == DICT_ENTRY) {
                 let Some(node) = entry.first_child() else { continue };

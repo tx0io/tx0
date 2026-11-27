@@ -50,6 +50,11 @@ impl Rule for PredictableSecret {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
+        // Only calls of `Math.random` are looked at.
+        let text = cx.text();
+        if !text.contains("random") {
+            return;
+        }
         let mut scopes = None;
         for call in cx.nodes_of(CALL_EXPR) {
             let Some((object, "random")) = callee(call).and_then(member) else { continue };

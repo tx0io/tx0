@@ -32,11 +32,28 @@ impl Rule for TodoComment {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
+        // A marker in a comment is also a marker in the text: only comments that hold one of
+        // these places are read.
+        let text = cx.text();
+        let mut places: Vec<u32> = ["TODO", "FIXME", "XXX"]
+            .iter()
+            .flat_map(|marker| text.match_indices(marker))
+            .map(|(at, _)| u32::try_from(at).unwrap_or(u32::MAX))
+            .collect();
+        if places.is_empty() {
+            return;
+        }
+        places.sort_unstable();
         let Some(unit) = cx.nodes_of(TRANSLATION_UNIT).next() else { return };
         let mut found = Vec::new();
         for token in unit.tokens() {
             for piece in token.leading_trivia() {
                 if piece.kind() != LINE_COMMENT && piece.kind() != BLOCK_COMMENT {
+                    continue;
+                }
+                let range = piece.text_range();
+                let first = places.partition_point(|&at| at < range.start);
+                if places.get(first).is_none_or(|&at| at >= range.end) {
                     continue;
                 }
                 if let Some(marker) = marker(piece.text()) {

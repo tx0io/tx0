@@ -38,6 +38,11 @@ impl Rule for ArrowBind {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
+        // Only calls of `bind` are looked at.
+        let text = cx.text();
+        if !text.contains("bind") {
+            return;
+        }
         for call in cx.nodes_of(CALL_EXPR) {
             let Some((object, "bind")) = call.first_child().and_then(member) else { continue };
             let arrow = unparen(object);

@@ -8,6 +8,7 @@
 #![allow(unsafe_code)]
 
 pub mod alloc;
+pub mod cpu;
 #[cfg(all(unix, target_pointer_width = "64"))]
 pub mod map;
 #[cfg(unix)]

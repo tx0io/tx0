@@ -43,10 +43,9 @@ impl Rule for BoxedIdentity {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
         let scopes = Scopes::of(cx);
         let boxed = |t: Type| t.is_boxed() && t != Type::Class("java.lang.Boolean");
-        for (expr, operator, left, right) in comparisons(&scopes, tree.root(), boxed) {
+        for (expr, operator, left, right) in comparisons(cx, boxed) {
             if crate::types::type_of(&scopes, left) != crate::types::type_of(&scopes, right) {
                 continue;
             }

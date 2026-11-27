@@ -40,6 +40,15 @@ impl Rule for EvalLikeCall {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
+        // Each of the globals is spelled out where it is called.
+        let text = cx.text();
+        if !text.contains("eval")
+            && !text.contains("Function")
+            && !text.contains("setTimeout")
+            && !text.contains("setInterval")
+        {
+            return;
+        }
         let mut scopes = None;
         for call in cx.nodes_of(CALL_EXPR).chain(cx.nodes_of(NEW_EXPR)) {
             let Some(target) = callee(call) else { continue };

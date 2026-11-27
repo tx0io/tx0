@@ -20,8 +20,10 @@
 //!
 //! `cargo xtask bench` measures single stages on the sample files of the repository and
 //! checks their budgets; CI runs it. `cargo xtask bench check <dir>...` measures cold and
-//! warm `tx0 check` on real trees, for comparing builds. `cargo xtask bench <dir>...`
-//! measures `tx0 status` on real trees and checks the latency budgets.
+//! warm `tx0 check` on real trees, for comparing builds. `cargo xtask bench rules <dir>...`
+//! measures what each rule costs on real trees and lists the costliest rules per language.
+//! `cargo xtask bench <dir>...` measures `tx0 status` on real trees and checks the latency
+//! budgets.
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -51,7 +53,20 @@ fn main() -> ExitCode {
 const USAGE: &str = "usage: cargo xtask policy | cargo xtask docs [--check] | cargo xtask release <version> | \
                      cargo xtask bench [<dir>...] | \
                      cargo xtask bench check [--binary PATH]... [--tier T]... [--runs N] DIR... | \
+                     cargo xtask bench rules [--jobs N] [--top N] [--out FILE] [--budget PERCENT] DIR... | \
                      cargo xtask unicode <dir>";
+
+/// Builds the `rulecost` binary and runs it with `args`: the cost of each rule on real trees.
+fn rule_costs(root: &Path, args: &[String]) -> Vec<String> {
+    if !bench::build(root, &["xtask"]) {
+        return vec!["building the rule cost benchmark failed".into()];
+    }
+    match std::process::Command::new(root.join("target/release/rulecost")).args(args).status() {
+        Ok(status) if status.success() => Vec::new(),
+        Ok(_) => vec!["rules above their budget, or the measurement failed".into()],
+        Err(error) => vec![format!("cannot run the rule cost benchmark: {error}")],
+    }
+}
 
 /// Runs a task and returns its problems, or `None` if the arguments name no task.
 fn run(root: &Path, args: &[String]) -> Option<Vec<String>> {
@@ -60,6 +75,9 @@ fn run(root: &Path, args: &[String]) -> Option<Vec<String>> {
         Some((command, [version])) if command == "release" => Some(release::run(root, version)),
         Some((command, [dir])) if command == "unicode" => Some(unicode::run(root, Path::new(dir))),
         Some((command, [])) if command == "bench" => Some(budgets::run(root)),
+        Some((command, [sub, rest @ ..])) if command == "bench" && sub == "rules" && !rest.is_empty() => {
+            Some(rule_costs(root, rest))
+        }
         Some((command, [sub, rest @ ..])) if command == "bench" && sub == "check" => {
             corpus::parse(rest).map(|options| corpus::run(root, options))
         }

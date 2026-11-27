@@ -46,6 +46,14 @@ impl Rule for LossOfPrecision {
     fn check(&self, cx: &mut Context<'_>) {
         for literal in cx.nodes_of(LITERAL) {
             let Some(token) = literal.first_token().filter(|t| t.kind() == NUMBER) else { continue };
+            // A decimal of at most 15 digits without an exponent is exact in a double, and so
+            // is a legacy octal literal of that length.
+            let text = token.text();
+            if text.iter().all(|b| b.is_ascii_digit() || *b == b'.')
+                && text.iter().filter(|b| b.is_ascii_digit()).count() <= 15
+            {
+                continue;
+            }
             let (digits, radix) = number_digits(token.text());
             let lost = if radix == 10 { decimal_loses(&digits) } else { bits_lose(&digits, radix) };
             if lost == Some(true) {
