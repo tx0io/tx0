@@ -21,6 +21,7 @@ mod jsx;
 mod regex;
 mod rules;
 pub mod scope;
+mod summary;
 mod syntax;
 
 pub use rules::all as rules;
@@ -50,7 +51,7 @@ pub fn pack(dialect: Dialect) -> LanguagePack {
         skips,
         generated,
         rules: rules::all(),
-        summarize: None,
+        summarize: Some(summary::summarize),
     }
 }
 

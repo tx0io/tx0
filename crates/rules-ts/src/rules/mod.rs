@@ -51,6 +51,7 @@ mod enum_value_clash;
 mod eqeqeq;
 mod eval_like_call;
 mod explicit_any;
+mod export_never_imported;
 mod extra_call_arguments;
 mod fallthrough;
 mod foreach_result_used;
@@ -61,6 +62,8 @@ mod glued_quoted_strings;
 mod html_string_sink;
 mod identical_branches;
 mod identical_operands;
+mod import_cycle;
+mod import_name_not_exported;
 mod impossible_length_check;
 mod index_as_key;
 mod index_of_misuse;
@@ -280,6 +283,9 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(loop_runs_once::LoopRunsOnce::new()),
         Box::new(loop_update_mismatch::LoopUpdateMismatch::new()),
         Box::new(use_before_declaration::UseBeforeDeclaration::new()),
+        Box::new(import_name_not_exported::ImportNameNotExported::new()),
+        Box::new(export_never_imported::ExportNeverImported::new()),
+        Box::new(import_cycle::ImportCycle::new()),
     ]
 }
 
