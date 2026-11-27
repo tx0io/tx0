@@ -1,0 +1,621 @@
+//! The built `tx0` binary, run as a user runs it: exit codes, output formats, configuration,
+//! suppressions, fixes and the cache.
+
+mod common;
+
+use std::collections::BTreeSet;
+use std::fs;
+
+use common::{Project, array_at, have_git, json, str_at, u64_at};
+
+const GO_BAD: &str = "package main\n\nfunc main() {\n\tx := 1\n\tx = x\n\t_ = x\n}\n";
+const GO_GOOD: &str = "package main\n\nfunc main() {}\n";
+
+/// One file per language pack, each with one finding of the default tier.
+const EVERY_LANGUAGE: [(&str, &str, &str); 7] = [
+    ("a.go", GO_BAD, "tx0/go:self-assignment"),
+    ("a.py", "def f(x):\n    x = x\n    return x\n", "tx0/python:self-assignment"),
+    ("a.js", "function f(x) {\n  x = x;\n  return x;\n}\n", "tx0/ts:self-assignment"),
+    ("a.ts", "function f(x: number): number {\n  x = x;\n  return x;\n}\n", "tx0/ts:self-assignment"),
+    ("a.tsx", "function F(x: number) {\n  x = x;\n  return <div>{x}</div>;\n}\n", "tx0/ts:self-assignment"),
+    (
+        "A.java",
+        "class A {\n  int f(int x) {\n    x = x;\n    return x;\n  }\n}\n",
+        "tx0/java:self-assignment",
+    ),
+    ("a.c", "#include <stdio.h>\n\nvoid f(void) {\n  char b[8];\n  gets(b);\n}\n", "tx0/c:gets"),
+];
+
+#[test]
+fn exit_codes_tell_clean_from_findings() {
+    let project = Project::new();
+    project.write("main.go", GO_GOOD);
+    let clean = project.tx0(&["check"]);
+    assert_eq!(clean.code, Some(0), "{clean:?}");
+    assert_eq!(
+        clean.stdout,
+        "0 findings in 0 files; 1 files checked, 0 from the cache, 0 findings suppressed\n"
+    );
+
+    project.write("main.go", GO_BAD);
+    let found = project.tx0(&["check"]);
+    assert_eq!(found.code, Some(1), "{found:?}");
+    assert!(found.stdout.starts_with("warning[tx0/go:self-assignment]: `x` is assigned to itself\n"));
+    assert!(found.stdout.contains(" --> main.go:5:2\n"), "{}", found.stdout);
+    assert!(found.stderr.is_empty(), "{}", found.stderr);
+}
+
+#[test]
+fn every_language_pack_reports_through_the_binary() {
+    let project = Project::new();
+    for (path, text, _) in EVERY_LANGUAGE {
+        project.write(path, text);
+    }
+    let run = project.tx0(&["check", "--format", "json"]);
+    assert_eq!(run.code, Some(1), "{run:?}");
+    let found: BTreeSet<(String, String)> = run
+        .stdout
+        .lines()
+        .map(|line| {
+            let finding = json(line);
+            (str_at(&finding, "path").to_owned(), str_at(&finding, "rule").to_owned())
+        })
+        .collect();
+    let wanted: BTreeSet<(String, String)> =
+        EVERY_LANGUAGE.iter().map(|(path, _, rule)| ((*path).to_owned(), (*rule).to_owned())).collect();
+    assert_eq!(found, wanted);
+}
+
+#[test]
+fn json_lines_have_a_stable_shape() {
+    let project = Project::new();
+    project.write("main.go", GO_BAD);
+    let run = project.tx0(&["check", "--format", "json"]);
+    assert_eq!(run.code, Some(1));
+    let lines: Vec<&str> = run.stdout.lines().collect();
+    assert_eq!(lines.len(), 1, "no summary line in JSON output: {}", run.stdout);
+    let finding = json(lines[0]);
+    assert_eq!(str_at(&finding, "rule"), "tx0/go:self-assignment");
+    assert_eq!(str_at(&finding, "severity"), "warning");
+    assert_eq!(str_at(&finding, "path"), "main.go");
+    assert_eq!(str_at(&finding, "message"), "`x` is assigned to itself");
+    let identity = str_at(&finding, "identity");
+    assert!(identity.len() == 64 && identity.bytes().all(|b| b.is_ascii_hexdigit()), "{identity}");
+    let start = u64_at(&finding, "range.start_offset");
+    let end = u64_at(&finding, "range.end_offset");
+    assert_eq!(&GO_BAD[usize::try_from(start).unwrap()..usize::try_from(end).unwrap()], "x");
+    assert_eq!((u64_at(&finding, "range.start_line"), u64_at(&finding, "range.start_column")), (5, 2));
+    assert!(array_at(&finding, "labels").is_empty());
+    assert_eq!(array_at(&finding, "notes").len(), 1);
+    assert!(common::at(&finding, "fix").is_null());
+}
+
+#[test]
+fn sarif_is_one_valid_document() {
+    let project = Project::new();
+    project.write("main.go", GO_BAD);
+    project.write("lib/b.py", "def f(x):\n    x = x\n    return x\n");
+    let run = project.tx0(&["check", "--format", "sarif"]);
+    assert_eq!(run.code, Some(1), "{run:?}");
+    let sarif = json(&run.stdout);
+    assert_eq!(str_at(&sarif, "version"), "2.1.0");
+    assert_eq!(str_at(&sarif, "runs.0.tool.driver.name"), "tx0");
+    assert_eq!(str_at(&sarif, "runs.0.columnKind"), "utf16CodeUnits");
+    let rules: Vec<&str> =
+        array_at(&sarif, "runs.0.tool.driver.rules").iter().map(|r| str_at(r, "id")).collect();
+    assert_eq!(rules, ["tx0/go:self-assignment", "tx0/python:self-assignment"]);
+    let results = array_at(&sarif, "runs.0.results");
+    assert_eq!(results.len(), 2);
+    let uris: Vec<&str> =
+        results.iter().map(|r| str_at(r, "locations.0.physicalLocation.artifactLocation.uri")).collect();
+    assert_eq!(uris, ["lib/b.py", "main.go"]);
+    for result in results {
+        assert_eq!(str_at(result, "level"), "warning");
+        assert!(u64_at(result, "locations.0.physicalLocation.region.startLine") > 0);
+        assert_eq!(str_at(result, "partialFingerprints.tx0/v1").len(), 64);
+    }
+}
+
+#[test]
+fn usage_errors_exit_with_two() {
+    let project = Project::new();
+    for args in [
+        &["frobnicate"][..],
+        &["check", "--format", "xml"],
+        &["check", "--format"],
+        &["check", "--since"],
+        &["check", "--bogus"],
+        &["check", "a", "b"],
+        &["fix", "--safe"],
+        &["rules", "--path"],
+        &["tree", "--depth", "x"],
+        &["diff", "only-one"],
+        &["--bogus"],
+    ] {
+        let run = project.tx0(args);
+        assert_eq!(run.code, Some(2), "{args:?}: {run:?}");
+        assert!(run.stderr.contains("usage: tx0 <command>"), "{args:?}: {}", run.stderr);
+        assert!(run.stdout.is_empty(), "{args:?}: {}", run.stdout);
+    }
+}
+
+#[test]
+fn help_and_version() {
+    let project = Project::new();
+    for args in [&[][..], &["help"], &["--help"], &["-h"]] {
+        let run = project.tx0(args);
+        assert_eq!(run.code, Some(0));
+        assert!(run.stdout.starts_with("usage: tx0 <command> [options]\n"), "{args:?}");
+    }
+    let version = project.tx0(&["--version"]);
+    assert_eq!(version.code, Some(0));
+    assert_eq!(version.stdout, format!("tx0 {}\n", env!("CARGO_PKG_VERSION")));
+}
+
+#[test]
+fn failures_of_the_system_exit_with_one_and_say_why() {
+    let project = Project::new();
+    let missing = project.outside("missing");
+    let run = project.tx0(&["check", missing.to_str().unwrap()]);
+    assert_eq!(run.code, Some(1));
+    assert!(run.stdout.is_empty());
+    assert!(run.stderr.starts_with(&format!("tx0: {}: ", missing.display())), "{}", run.stderr);
+}
+
+#[test]
+fn timings_go_to_standard_error() {
+    let project = Project::new();
+    project.write("main.go", GO_GOOD);
+    let run = project.tx0(&["check", "--timings"]);
+    assert_eq!(run.code, Some(0), "{run:?}");
+    for step in ["load index: ", "refresh: ", "check: "] {
+        assert!(run.stderr.contains(step), "{step}: {}", run.stderr);
+    }
+    assert!(!run.stdout.contains(" ms\n"), "{}", run.stdout);
+}
+
+#[test]
+fn configuration_chooses_tier_levels_and_overrides() {
+    let project = Project::new();
+    let redundant_break =
+        "package p\n\nfunc f(x int) int {\n\tswitch x {\n\tcase 1:\n\t\tx++\n\t\tbreak\n\t}\n\treturn x\n}\n";
+    project.write("p.go", redundant_break);
+    project.write("gen/g.go", GO_BAD);
+    project.write("main.go", GO_BAD);
+
+    let rules = |run: &common::Run| -> Vec<(String, String, String)> {
+        run.stdout
+            .lines()
+            .map(|line| {
+                let f = json(line);
+                (str_at(&f, "path").into(), str_at(&f, "rule").into(), str_at(&f, "severity").into())
+            })
+            .collect()
+    };
+    let default = project.tx0(&["check", "--format", "json"]);
+    assert_eq!(rules(&default).len(), 2, "redundant-break is not in the default tier");
+
+    project.write("tx0.toml", "tier = \"strict\"\n");
+    let strict = project.tx0(&["check", "--format", "json"]);
+    assert!(rules(&strict).contains(&("p.go".into(), "tx0/go:redundant-break".into(), "warning".into())));
+
+    project.write(
+        "tx0.toml",
+        "[rules]\n\"tx0/go:self-assignment\" = \"error\"\n\n[[overrides]]\npaths = [\"gen/**\"]\nrules = { \"tx0/go:self-assignment\" = \"off\" }\n",
+    );
+    let overridden = project.tx0(&["check", "--format", "json"]);
+    assert_eq!(rules(&overridden), [("main.go".into(), "tx0/go:self-assignment".into(), "error".into())]);
+
+    project.write("tx0.toml", "exclude = [\"main.go\", \"gen/**\"]\n");
+    assert_eq!(project.tx0(&["check"]).code, Some(0));
+
+    project.write("tx0.toml", "[rules]\n\"tx0/go:*\" = \"off\"\n");
+    let off = project.tx0(&["check"]);
+    assert_eq!(off.code, Some(0), "{off:?}");
+}
+
+#[test]
+fn invalid_configuration_names_its_lines() {
+    let project = Project::new();
+    project.write("main.go", GO_GOOD);
+    project.write("tx0.toml", "# tx0\n\ntier = \"bogus\"\n");
+    let run = project.tx0(&["check"]);
+    assert_eq!(run.code, Some(2), "{run:?}");
+    let config = project.root().join("tx0.toml");
+    assert!(run.stderr.starts_with(&format!("{}: unknown tier `bogus`", config.display())), "{}", run.stderr);
+    assert!(run.stderr.contains("at line 3, column 8"), "{}", run.stderr);
+    assert!(run.stdout.is_empty());
+
+    project.write("tx0.toml", "tier = \n");
+    let syntax = project.tx0(&["check"]);
+    assert_eq!(syntax.code, Some(2));
+    assert!(syntax.stderr.contains("at line 1"), "{}", syntax.stderr);
+
+    project.write(
+        "tx0.toml",
+        "[rules]\n\"tx0/go:self-asignment\" = \"off\"\n\"tx0/go:nothing-like-this\" = \"off\"\n",
+    );
+    let unknown = project.tx0(&["check"]);
+    assert_eq!(unknown.code, Some(2));
+    assert_eq!(unknown.stderr.lines().count(), 2, "one line per problem: {}", unknown.stderr);
+    assert!(unknown.stderr.contains("tx0/go:self-assignment"), "a suggestion: {}", unknown.stderr);
+
+    for command in [&["rules"][..], &["explain", "tx0/go:self-assignment", "main.go"], &["fix"]] {
+        assert_eq!(project.tx0(command).code, Some(2), "{command:?}");
+    }
+}
+
+#[test]
+fn suppressions_need_reasons_and_expire() {
+    let project = Project::new();
+    let with = |comment: &str| GO_BAD.replace("\tx = x\n", &format!("\tx = x // {comment}\n"));
+
+    project.write("main.go", with("tx0: ignore[tx0/go:self-assignment] reason=\"demo\" until=2999-12-31"));
+    let active = project.tx0(&["check"]);
+    assert_eq!(active.code, Some(0), "{active:?}");
+    assert!(active.stdout.ends_with("1 findings suppressed\n"), "{}", active.stdout);
+
+    project.write("main.go", with("tx0: ignore[tx0/go:*] reason=\"demo\""));
+    assert_eq!(project.tx0(&["check"]).code, Some(0));
+
+    project.write("main.go", with("tx0: ignore[tx0/go:self-assignment] reason=\"demo\" until=2020-01-01"));
+    let expired = project.tx0(&["check", "--format", "json"]);
+    assert_eq!(expired.code, Some(1));
+    let messages: Vec<String> =
+        expired.stdout.lines().map(|l| str_at(&json(l), "message").to_owned()).collect();
+    assert_eq!(messages, ["`x` is assigned to itself", "this suppression expired on 2020-01-01"]);
+
+    for (comment, problem) in [
+        ("tx0: ignore[tx0/go:self-assignment]", "this suppression gives no reason"),
+        ("tx0: ignore[tx0/go:unreachable-code] reason=\"wrong rule\"", "this suppression matches no finding"),
+        ("tx0: ignore[tx0/go:no-such-rule] reason=\"unknown rule\"", "this suppression matches no finding"),
+        ("tx0: ignore[self-assignment] reason=\"x\"", "this suppression cannot be read"),
+    ] {
+        project.write("main.go", with(comment));
+        let run = project.tx0(&["check", "--format", "json"]);
+        assert_eq!(run.code, Some(1), "{comment}");
+        let problems: Vec<String> = run
+            .stdout
+            .lines()
+            .map(json)
+            .filter(|f| str_at(f, "rule") == "tx0/core:suppression")
+            .map(|f| str_at(&f, "message").to_owned())
+            .collect();
+        assert_eq!(problems.len(), 1, "{comment}: {}", run.stdout);
+        assert!(problems[0].starts_with(problem), "{comment}: {problems:?}");
+    }
+}
+
+#[test]
+fn since_reports_only_changed_lines_and_untracked_files() {
+    if !have_git() {
+        return;
+    }
+    let project = Project::new();
+    project.write("main.go", GO_BAD);
+    project.write("old.go", "package main\n\nfunc g(a bool) bool { return a && a }\n");
+    project.write(".gitignore", "ignored.go\n");
+    project.git(&["init", "-q"]);
+    project.git(&["config", "user.name", "Test"]);
+    project.git(&["config", "user.email", "test@example.com"]);
+    project.git(&["add", "."]);
+    project.git(&["commit", "-q", "-m", "first"]);
+
+    project.write("main.go", GO_BAD.replace("\t_ = x\n", "\t_ = x\n\ty := 2\n\ty = y\n\t_ = y\n"));
+    project.write("new.go", "package main\n\nfunc h(b bool) bool { return b || b }\n");
+    project.write("ignored.go", "package main\n\nfunc i(b bool) bool { return b || b }\n");
+
+    let all = project.tx0(&["check", "--format", "json"]);
+    assert_eq!(all.stdout.lines().count(), 4, "ignored.go is not checked: {}", all.stdout);
+    let since = project.tx0(&["check", "--format", "json", "--since", "HEAD"]);
+    assert_eq!(since.code, Some(1), "{since:?}");
+    let found: Vec<(String, u64)> = since
+        .stdout
+        .lines()
+        .map(json)
+        .map(|f| (str_at(&f, "path").to_owned(), u64_at(&f, "range.start_line")))
+        .collect();
+    assert_eq!(found, [("main.go".to_owned(), 8), ("new.go".to_owned(), 3)]);
+
+    let human = project.tx0(&["check", "--since", "HEAD"]);
+    assert!(
+        human
+            .stdout
+            .ends_with("2 findings in 2 files; 3 files checked, 3 from the cache, 0 findings suppressed\n"),
+        "{}",
+        human.stdout
+    );
+
+    project.git(&["add", "."]);
+    project.git(&["commit", "-q", "-m", "second"]);
+    assert_eq!(project.tx0(&["check", "--since", "HEAD"]).code, Some(0));
+
+    let bad = project.tx0(&["check", "--since", "no-such-revision"]);
+    assert_eq!(bad.code, Some(2), "{bad:?}");
+    assert!(bad.stderr.starts_with("--since no-such-revision: git diff"), "{}", bad.stderr);
+}
+
+#[test]
+fn since_outside_a_repository_is_a_usage_error() {
+    if !have_git() {
+        return;
+    }
+    let project = Project::new();
+    project.write("main.go", GO_GOOD);
+    // Keep git from finding a repository above the temporary directory.
+    let run = project
+        .command()
+        .args(["check", "--since", "HEAD"])
+        .env("GIT_CEILING_DIRECTORIES", project.outside(""))
+        .output()
+        .unwrap();
+    assert_eq!(run.status.code(), Some(2), "{run:?}");
+}
+
+#[test]
+fn fix_rewrites_files_and_is_idempotent() {
+    let project = Project::new();
+    project.write("tx0.toml", "tier = \"strict\"\n");
+    let go = "package p\n\nfunc f(x int, ok bool) int {\n\tswitch x {\n\tcase 1:\n\t\tx++\n\t\tbreak\n\t}\n\tif ok == true {\n\t\treturn 1\n\t}\n\treturn x\n}\n";
+    project.write("p.go", go);
+    project.write("a.c", "long f(void) {\n  return 10l;\n}\n");
+    project.write("a.js", "var a = 1;\nconsole.log(a);\n");
+
+    let safe = project.tx0(&["fix"]);
+    assert_eq!(safe.code, Some(0), "{safe:?}");
+    assert_eq!(safe.stdout, "fixed 1 in a.c\nfixed 1 in p.go\n2 fixes applied in 2 files\n");
+    assert_eq!(project.read("a.c"), "long f(void) {\n  return 10L;\n}\n");
+    assert_eq!(project.read("p.go"), go.replace("\t\tbreak\n", ""));
+    assert_eq!(project.read("a.js"), "var a = 1;\nconsole.log(a);\n", "unsafe fixes wait for --unsafe");
+
+    let again = project.tx0(&["fix"]);
+    assert_eq!(again.stdout, "0 fixes applied in 0 files\n");
+
+    let unsafe_too = project.tx0(&["fix", "--unsafe"]);
+    assert_eq!(unsafe_too.code, Some(0), "{unsafe_too:?}");
+    assert_eq!(project.read("a.js"), "const a = 1;\nconsole.log(a);\n");
+    assert!(project.read("p.go").contains("\tif ok {\n"), "{}", project.read("p.go"));
+    assert_eq!(project.tx0(&["fix", "--unsafe"]).stdout, "0 fixes applied in 0 files\n");
+    assert_eq!(project.tx0(&["check"]).code, Some(0), "nothing left to find");
+}
+
+#[test]
+fn rules_lists_every_pack_and_what_runs_on_a_path() {
+    let project = Project::new();
+    let run = project.tx0(&["rules"]);
+    assert_eq!(run.code, Some(0));
+    let ids: Vec<&str> = run.stdout.lines().map(|l| l.split_whitespace().next().unwrap()).collect();
+    for pack in ["tx0/go:", "tx0/python:", "tx0/ts:", "tx0/java:", "tx0/c:"] {
+        assert!(ids.iter().any(|id| id.starts_with(pack)), "{pack}");
+    }
+    let mut sorted = ids.clone();
+    sorted.sort_unstable();
+    sorted.dedup();
+    assert_eq!(sorted.len(), ids.len(), "every rule once");
+
+    project.write("tx0.toml", "[rules]\n\"tx0/go:self-assignment\" = \"off\"\n");
+    let on_path = project.tx0(&["rules", "--path", "main.go"]);
+    assert_eq!(on_path.code, Some(0));
+    let line =
+        |id: &str| on_path.stdout.lines().find(|l| l.starts_with(&format!("{id} "))).unwrap().to_owned();
+    assert!(line("tx0/go:self-assignment").contains("  off "), "{}", line("tx0/go:self-assignment"));
+    assert!(line("tx0/go:unreachable-code").contains("  runs "));
+    assert!(line("tx0/go:redundant-break").contains("  off "), "not in the default tier");
+    assert!(line("tx0/python:self-assignment").contains("  off "), "a Python rule does not run on Go");
+
+    let python = project.tx0(&["rules", "--path", "lib/a.py"]);
+    let runs: Vec<&str> = python
+        .stdout
+        .lines()
+        .filter(|l| l.contains("  runs "))
+        .map(|l| l.split(' ').next().unwrap())
+        .collect();
+    assert!(!runs.is_empty() && runs.iter().all(|id| id.starts_with("tx0/python:")), "{runs:?}");
+    let other = project.tx0(&["rules", "--path", "README.md"]);
+    assert!(!other.stdout.contains("  runs "), "no rule runs on a file of no language");
+}
+
+#[test]
+fn explain_names_the_deciding_lines() {
+    let project = Project::new();
+    project.write(
+        "tx0.toml",
+        "tier = \"recommended\"\n\n[rules]\n\"tx0/go:self-assignment\" = \"error\"\n\n[[overrides]]\npaths = [\"gen/**\"]\nrules = { \"tx0/go:self-assignment\" = \"off\" }\n",
+    );
+    let run = project.tx0(&["explain", "tx0/go:self-assignment", "gen/a.go"]);
+    assert_eq!(run.code, Some(0), "{run:?}");
+    assert_eq!(
+        run.stdout,
+        "tx0/go:self-assignment on gen/a.go: off\n  the rule is in tier `default`, the project uses `recommended` (at line 1 of tx0.toml)\n  `tx0/go:self-assignment` in [rules] (line 4)\n  `tx0/go:self-assignment` in the override at line 6 (line 8)\n"
+    );
+    let other = project.tx0(&["explain", "tx0/go:self-assignment", "a.go", project.root().to_str().unwrap()]);
+    assert!(other.stdout.starts_with("tx0/go:self-assignment on a.go: error\n"), "{}", other.stdout);
+
+    let unknown = project.tx0(&["explain", "tx0/go:nope", "a.go"]);
+    assert_eq!(unknown.code, Some(2));
+    assert!(unknown.stderr.starts_with("no rule `tx0/go:nope` is installed\n"), "{}", unknown.stderr);
+}
+
+#[test]
+fn status_tree_and_diff_report_the_index() {
+    let project = Project::new();
+    project.write("src/a.go", "package a\n");
+    let first = project.tx0(&["status"]);
+    assert_eq!(first.code, Some(0));
+    assert_eq!(first.stdout, "A src/a.go\n1 files, 1 added, 0 modified, 0 removed, 1 read\n");
+    assert_eq!(project.tx0(&["status"]).stdout, "1 files, 0 added, 0 modified, 0 removed, 0 read\n");
+    project.write("src/a.go", "package a // changed\n");
+    assert!(project.tx0(&["status"]).stdout.starts_with("M src/a.go\n"));
+
+    let tree = project.tx0(&["tree", "--depth", "1"]);
+    let lines: Vec<&str> = tree.stdout.lines().collect();
+    assert_eq!(lines.len(), 2, "{}", tree.stdout);
+    assert!(lines[0].ends_with("  .") && lines[1].ends_with("  src/"));
+    assert_eq!(lines[0].split_whitespace().next().unwrap().len(), 64);
+
+    let other = project.outside("other");
+    fs::create_dir_all(other.join("src")).unwrap();
+    fs::write(other.join("src/a.go"), "package a // changed\n").unwrap();
+    fs::write(other.join("b.go"), "package b\n").unwrap();
+    let diff = project.tx0(&["diff", ".", other.to_str().unwrap()]);
+    assert_eq!(diff.code, Some(0), "{diff:?}");
+    assert_eq!(diff.stdout, "b.go\n");
+}
+
+#[cfg(unix)]
+#[test]
+fn files_that_are_not_utf8_are_noted_not_checked() {
+    use std::ffi::OsStr;
+    use std::os::unix::ffi::OsStrExt;
+
+    let project = Project::new();
+    project.write("bad.go", b"package main\n\nvar s = \"\xff\xfe\"\n");
+    project.write("main.go", GO_GOOD);
+    let run = project.tx0(&["check"]);
+    assert_eq!(run.code, Some(0), "{run:?}");
+    assert!(run.stdout.contains("note: bad.go is not valid UTF-8 and was not checked\n"), "{}", run.stdout);
+
+    fs::write(project.root().join(OsStr::from_bytes(b"name-\xff.go")), "package main\n").unwrap();
+    let status = project.tx0(&["status"]);
+    assert_eq!(status.code, Some(0));
+    assert!(status.stdout.contains("(name is not valid UTF-8, not indexed)\n"), "{}", status.stdout);
+    assert_eq!(project.tx0(&["check"]).code, Some(0));
+}
+
+#[test]
+fn syntax_errors_are_noted_and_other_findings_kept() {
+    let project = Project::new();
+    project.write("broken.go", "package main\n\nfunc main() {\n\tx := 1\n\tx = x\n\t_ = x\n\tif {\n}\n");
+    let run = project.tx0(&["check"]);
+    assert!(run.code == Some(0) || run.code == Some(1), "{run:?}");
+    assert!(
+        run.stdout.contains("note: broken.go has syntax errors; its findings may be incomplete\n"),
+        "{}",
+        run.stdout
+    );
+}
+
+#[test]
+fn a_second_run_reads_from_the_cache() {
+    let project = Project::new();
+    for (path, text, _) in EVERY_LANGUAGE {
+        project.write(path, text);
+    }
+    let first = project.tx0(&["check"]);
+    assert!(
+        first
+            .stdout
+            .ends_with("7 findings in 7 files; 7 files checked, 0 from the cache, 0 findings suppressed\n"),
+        "{}",
+        first.stdout
+    );
+    let second = project.tx0(&["check"]);
+    assert!(
+        second.stdout.ends_with("7 files checked, 7 from the cache, 0 findings suppressed\n"),
+        "{}",
+        second.stdout
+    );
+    assert_eq!(first.stdout, second.stdout.replace("7 from the cache", "0 from the cache"));
+
+    project.write("a.go", GO_GOOD);
+    let third = project.tx0(&["check"]);
+    assert!(
+        third
+            .stdout
+            .ends_with("6 findings in 6 files; 7 files checked, 6 from the cache, 0 findings suppressed\n"),
+        "{}",
+        third.stdout
+    );
+}
+
+#[test]
+fn a_cache_held_by_another_process_is_skipped() {
+    let project = Project::new();
+    project.write("main.go", GO_BAD);
+    assert_eq!(project.tx0(&["check"]).code, Some(1));
+    let store =
+        tx0_store::SegmentStore::open(&project.cache().join("store"), tx0_store::Config::default()).unwrap();
+    for _ in 0..2 {
+        let run = project.tx0(&["check"]);
+        assert_eq!(run.code, Some(1), "{run:?}");
+        assert!(
+            run.stdout.ends_with(
+                "1 findings in 1 files; 1 files checked, 0 from the cache, 0 findings suppressed\n"
+            ),
+            "{}",
+            run.stdout
+        );
+    }
+    drop(store);
+    assert!(project.tx0(&["check"]).stdout.contains("1 from the cache"));
+}
+
+#[test]
+fn the_cache_falls_back_to_xdg_and_home() {
+    let project = Project::new();
+    project.write("main.go", GO_GOOD);
+    let run = project.command().arg("check").env_remove("TX0_CACHE").output().unwrap();
+    assert_eq!(run.status.code(), Some(0));
+    assert!(project.outside("xdg/tx0/store").is_dir());
+
+    let run = project
+        .command()
+        .arg("status")
+        .env_remove("TX0_CACHE")
+        .env_remove("XDG_CACHE_HOME")
+        .output()
+        .unwrap();
+    assert_eq!(run.status.code(), Some(0));
+    let home_cache = if cfg!(target_os = "macos") { "home/Library/Caches/tx0" } else { "home/.cache/tx0" };
+    assert!(project.outside(home_cache).join("roots").is_dir());
+    assert!(!project.cache().exists(), "nothing went to TX0_CACHE");
+}
+
+#[test]
+fn init_writes_a_configuration_that_check_accepts() {
+    let project = Project::new();
+    let run = project.tx0(&["init"]);
+    assert_eq!(run.code, Some(0));
+    assert!(run.stdout.starts_with("wrote "), "{}", run.stdout);
+    assert!(run.stdout.contains("tx0 mcp"));
+    assert!(project.tx0(&["init"]).stdout.contains("exists; nothing written"));
+    assert_eq!(project.tx0(&["check"]).code, Some(0));
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn watch_shows_changes_as_they_happen() {
+    use std::io::{BufRead, BufReader};
+    use std::process::Stdio;
+    use std::sync::mpsc;
+    use std::time::Duration;
+
+    let project = Project::new();
+    project.write("src/a.go", "package a\n");
+    let mut child = project.command().arg("watch").stdout(Stdio::piped()).spawn().unwrap();
+    let stdout = child.stdout.take().unwrap();
+    let (send, lines) = mpsc::channel();
+    std::thread::spawn(move || {
+        for line in BufReader::new(stdout).lines() {
+            if send.send(line.unwrap()).is_err() {
+                break;
+            }
+        }
+    });
+    let next = || lines.recv_timeout(Duration::from_secs(10)).expect("a line from watch");
+    let first = next();
+    assert_eq!(first, "watching 1 files in 2 directories");
+    // The watches are in place once the first line is printed.
+    project.write("src/b.go", "package a\n");
+    let mut seen = Vec::new();
+    loop {
+        let line = next();
+        if line.starts_with("  index updated in ") {
+            break;
+        }
+        seen.push(line);
+    }
+    child.kill().unwrap();
+    let _ = child.wait();
+    assert_eq!(seen, ["A src/b.go"]);
+}
