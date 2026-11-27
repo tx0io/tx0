@@ -9,8 +9,9 @@ them where a fix is safe. Analysis results are cached by the fingerprints of eve
 depend on, so most answers are lookups and a change costs time in proportion to what it
 touches.
 
-**Status:** early. The engine and the Go and Python packs work end to end, in the terminal,
-in editors and for coding agents. Other languages and most rules are still to come.
+**Status:** early. The engine and the Go, Python, JavaScript and TypeScript packs work end to
+end, in the terminal, in editors and for coding agents. Other languages and most rules are
+still to come.
 
 On the Linux kernel (97 000 files), `tx0 watch` brings its index up to date within half a
 millisecond of a change, and a cold scan takes about half a second on a laptop.
@@ -99,6 +100,7 @@ reported itself.
 | [`tx0-python`](crates/lang-python) | Python lexer and parser for the 3.14 grammar |
 | [`tx0-ts`](crates/lang-ts) | JavaScript and TypeScript lexer and parser, including JSX |
 | [`tx0-python-rules`](crates/rules-python) | The Python pack: parsing, name resolution and rules |
+| [`tx0-ts-rules`](crates/rules-ts) | The JavaScript and TypeScript packs: name resolution and rules |
 | [`tx0-syntax`](crates/syntax) | Lossless syntax trees shared by all languages |
 | [`tx0-query-reference`](crates/query-reference) | The single-threaded engine, kept as the reference the parallel one is tested against |
 | [`tx0-format`](crates/format) | Versioned binary format for artifacts, read without copying and validated once |
