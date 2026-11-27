@@ -6,7 +6,9 @@
 //! cell instead, which the function and its closures read and write through
 //! [`Place::Cell`]. Fields, elements, pointers and package variables are places. Each
 //! function literal is its own body, named after its function as `f.func1`, `f.func2`,
-//! with its captures passed by value or by cell.
+//! with its captures passed by value or by cell. [`Lowering`] lowers one function at a
+//! time, with the literals inside it, for rules that first look at the syntax of each
+//! function for something to check.
 //!
 //! Control flow follows the statements: `if`, the three forms of `for` and `range`,
 //! expression and type switches with `fallthrough`, `select`, labels, `break`,
@@ -32,6 +34,7 @@
 #![allow(clippy::wildcard_imports)]
 
 use std::borrow::Cow;
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
@@ -77,13 +80,6 @@ impl Lowered {
         lower_file(tree, scopes)
     }
 
-    /// The bodies of the file a rule is checking, lowered once for all rules that ask.
-    #[must_use]
-    pub fn of(cx: &Context<'_>) -> Rc<Self> {
-        let scopes = Scopes::of(cx);
-        cx.shared(|tree| lower_file(tree, &scopes))
-    }
-
     /// The body lowered from a `FUNC_DECL` or `FUNC_LIT`.
     #[must_use]
     pub fn body(&self, node: NodeId) -> Option<&Body> {
@@ -92,41 +88,83 @@ impl Lowered {
     }
 }
 
-fn lower_file(tree: &SyntaxTree, scopes: &Scopes<'_>) -> Lowered {
-    let root = tree.root();
-    let package = root
+/// The functions of a file with a body, in source order: what [`Lowering::function`]
+/// lowers.
+pub fn functions(tree: &SyntaxTree) -> impl Iterator<Item = SyntaxNode<'_>> {
+    tree.root().children().filter(|n| n.kind() == FUNC_DECL && n.child(BLOCK).is_some())
+}
+
+/// The bodies of a file, lowered one function at a time when a rule first asks for them,
+/// and kept for the other rules. Rules ask only for functions that have something they
+/// look for, so most functions of most files are never lowered.
+#[derive(Debug, Default)]
+pub struct Lowering {
+    /// The functions lowered so far, by node, with the bodies of each.
+    done: RefCell<Vec<(NodeId, Rc<[LoweredBody]>)>>,
+}
+
+impl Lowering {
+    /// The lowering of the file a rule is checking, shared by all rules that ask.
+    #[must_use]
+    pub fn of(cx: &Context<'_>) -> Rc<Self> {
+        cx.shared(|_| Self::default())
+    }
+
+    /// The bodies of a function of [`functions`]: its own, then those of the literals
+    /// inside it, in the order of their nodes.
+    pub fn function(&self, scopes: &Scopes<'_>, func: SyntaxNode<'_>) -> Rc<[LoweredBody]> {
+        if let Some((_, bodies)) = self.done.borrow().iter().find(|(node, _)| *node == func.id()) {
+            return Rc::clone(bodies);
+        }
+        let bodies: Rc<[LoweredBody]> = lower_function(&mut shared(func.tree(), scopes), func).into();
+        self.done.borrow_mut().push((func.id(), Rc::clone(&bodies)));
+        bodies
+    }
+}
+
+fn shared<'a, 'r>(tree: &'a SyntaxTree, scopes: &'r Scopes<'a>) -> Shared<'a, 'r> {
+    let package = tree
+        .root()
         .child(PACKAGE_CLAUSE)
         .and_then(|p| p.child_token(IDENT))
         .map(|t| String::from_utf8_lossy(t.text()).into_owned())
         .unwrap_or_default();
-    let mut shared = Shared {
-        scopes,
-        package,
-        cells: HashSet::new(),
-        errors: Vec::new(),
-        defers: Vec::new(),
-        out: Vec::new(),
-    };
-    let mut inits = 0;
-    for item in root.children().filter(|n| n.kind() == FUNC_DECL) {
-        if item.child(BLOCK).is_none() {
-            continue;
-        }
-        shared.cells = cells(scopes, item);
-        (shared.errors, shared.defers) = scan(item);
-        let mut path = function_path(item);
-        if path == "init" {
-            inits += 1;
-            if inits > 1 {
-                path = format!("init.{}", inits - 1);
-            }
-        }
-        let kind = if item.child(RECEIVER).is_some() { BodyKind::Method } else { BodyKind::Function };
-        let (body, _) = Fn::lower(&mut shared, item, path, kind);
-        shared.out.push(LoweredBody { node: item.id(), body });
+    Shared { scopes, package, cells: HashSet::new(), errors: Vec::new(), defers: Vec::new(), out: Vec::new() }
+}
+
+fn lower_file(tree: &SyntaxTree, scopes: &Scopes<'_>) -> Lowered {
+    let mut shared = shared(tree, scopes);
+    let mut bodies = Vec::new();
+    for item in functions(tree) {
+        bodies.extend(lower_function(&mut shared, item));
     }
-    shared.out.sort_by_key(|b| b.node);
-    Lowered { bodies: shared.out }
+    Lowered { bodies }
+}
+
+/// Lowers a function of [`functions`] and the literals inside it, in the order of their
+/// nodes.
+fn lower_function<'a>(shared: &mut Shared<'a, '_>, item: SyntaxNode<'a>) -> Vec<LoweredBody> {
+    shared.cells = cells(shared.scopes, item);
+    (shared.errors, shared.defers) = scan(item);
+    let mut path = function_path(item);
+    if path == "init" {
+        // Functions named `init` may repeat; all but the first are numbered.
+        let earlier = functions(item.tree())
+            .take_while(|f| f.id() != item.id())
+            .filter(|f| {
+                f.child(RECEIVER).is_none() && f.child_token(IDENT).is_some_and(|t| t.text() == b"init")
+            })
+            .count();
+        if earlier > 0 {
+            path = format!("init.{earlier}");
+        }
+    }
+    let kind = if item.child(RECEIVER).is_some() { BodyKind::Method } else { BodyKind::Function };
+    let (body, _) = Fn::lower(shared, item, path, kind);
+    let mut out = std::mem::take(&mut shared.out);
+    out.push(LoweredBody { node: item.id(), body });
+    out.sort_by_key(|b| b.node);
+    out
 }
 
 /// `Type.Method` for methods and the name for functions.
@@ -163,6 +201,19 @@ fn text(node: SyntaxNode<'_>) -> String {
 
 fn is_local(kind: DeclKind) -> bool {
     matches!(kind, DeclKind::Var | DeclKind::Param | DeclKind::Result | DeclKind::Receiver)
+}
+
+/// The local variable that an expression names, by its declaring token, if the lowering
+/// reads it as a local: a `NAME`, possibly in parentheses.
+pub(crate) fn local(scopes: &Scopes<'_>, expr: SyntaxNode<'_>) -> Option<TokenId> {
+    let expr = unparen(expr);
+    if expr.kind() != NAME {
+        return None;
+    }
+    match scopes.resolve(expr) {
+        Target::Decl(d) if is_local(d.kind) && !d.package_level => Some(d.name.id()),
+        _ => None,
+    }
 }
 
 /// The variables of a function and its literals that need cells: those whose address
