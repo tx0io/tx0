@@ -111,8 +111,7 @@ pub(crate) fn compute(tree: &Tree<'_>, target: &Target, options: &Options<'_>) -
         match &finding.fix {
             None => fixed.skipped.push((id, "it has no fix; `tx0 explain` it to see what to do".into())),
             Some(fix) if fix.applicability == Applicability::Suggestion => {
-                let text = checked.texts.get(&finding.path).map_or("", String::as_str);
-                let diff = edit_hunks(text, &fix.edits, 0).unwrap_or_default();
+                let diff = edit_hunks(&checked.text(&finding.path), &fix.edits, 0).unwrap_or_default();
                 fixed.skipped.push((id, format!("its fix is a suggestion to complete by hand:\n{diff}")));
             }
             Some(_) => {
@@ -123,11 +122,16 @@ pub(crate) fn compute(tree: &Tree<'_>, target: &Target, options: &Options<'_>) -
     if !options.ids.is_empty() && named.is_empty() {
         return Ok(fixed);
     }
-    let mut texts: BTreeMap<String, String> = checked.texts.clone();
     let mut findings: BTreeMap<String, Vec<Finding>> = BTreeMap::new();
     for finding in &checked.all {
         findings.entry(finding.path.clone()).or_default().push(finding.clone());
     }
+    // The texts of the files that have fixes; the others are never read.
+    let mut texts: BTreeMap<String, String> = findings
+        .iter()
+        .filter(|(_, list)| list.iter().any(|f| f.fix.is_some()))
+        .filter_map(|(path, _)| Some((path.clone(), fs::read_to_string(tree.root.join(path)).ok()?)))
+        .collect();
     let mut done: BTreeSet<(String, Fingerprint)> = BTreeSet::new();
     for _ in 0..ROUNDS {
         let mut changed = Vec::new();

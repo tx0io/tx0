@@ -1,6 +1,6 @@
 //! `tx0 check`, and the checking that the other commands and the servers share with it.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::fs;
 use std::io::Write;
@@ -10,7 +10,7 @@ use std::thread;
 use tx0_check::{Checker, Report, Request};
 use tx0_config::{Config, ParamValue, Reason, Tier, resolve_rule};
 use tx0_diagnostics::suppress::Baseline;
-use tx0_diagnostics::{Finding, finding_ids};
+use tx0_diagnostics::{Finding, Position, Positions, finding_ids};
 use tx0_json::Value;
 use tx0_rule::FileReport;
 use tx0_store::{Cache, Config as StoreConfig};
@@ -162,12 +162,9 @@ impl<'a> Tree<'a> {
             tx0_diagnostics::sort_findings(&mut all);
             all
         });
-        let texts = timed(self.context, "read sources", || {
-            let paths: BTreeSet<&str> = all.iter().map(|f| f.path.as_str()).collect();
-            read_all(&self.root, &paths.into_iter().collect::<Vec<_>>())
-        });
         let ids = timed(self.context, "finding ids", || finding_ids(&all));
-        Ok(Checked { report, all, ids, texts, scope: scope.to_vec() })
+        let positions = timed(self.context, "find positions", || find_positions(&self.root, &all));
+        Ok(Checked { report, all, ids, root: self.root.clone(), positions, scope: scope.to_vec() })
     }
 
     /// Checks `text` as the content of `path`, through the cache.
@@ -183,29 +180,78 @@ impl<'a> Tree<'a> {
     }
 }
 
-/// Reads the files at `paths` below `root` on all cores; files that cannot be read as text
-/// are left out.
-fn read_all(root: &Path, paths: &[&str]) -> BTreeMap<String, String> {
-    let threads = thread::available_parallelism().map_or(1, usize::from).min(paths.len().div_ceil(64)).max(1);
-    let chunk = paths.len().div_ceil(threads).max(1);
+/// Positions of the offsets that findings use, by path, each table sorted by offset.
+type PositionTables = HashMap<String, Vec<(u32, Position)>>;
+
+/// Threads that read files to find positions.
+const POSITION_THREADS: usize = 4;
+
+/// Reads the files with findings on all cores, once, and keeps of each only the positions of
+/// the offsets its findings use. Outputs that need lines and columns but no excerpts then
+/// need no texts, and none is held longer than it takes to find them.
+fn find_positions(root: &Path, findings: &[Finding]) -> PositionTables {
+    // Findings are sorted by path: one group per file.
+    let mut groups: Vec<(&str, Vec<u32>)> = Vec::new();
+    for finding in findings {
+        if groups.last().is_none_or(|(path, _)| *path != finding.path) {
+            groups.push((&finding.path, Vec::new()));
+        }
+        groups.last_mut().expect("pushed above").1.extend(tx0_diagnostics::offsets_of(finding));
+    }
+    // Each thread holds one file at a time, in a buffer it reuses; a few threads keep up with
+    // the disk, and the largest files of a tree stay out of memory but for a few at once.
+    let threads = thread::available_parallelism().map_or(1, usize::from).min(POSITION_THREADS);
+    let threads = threads.min(groups.len().div_ceil(64)).max(1);
+    let next = std::sync::atomic::AtomicUsize::new(0);
     thread::scope(|scope| {
-        let parts: Vec<_> = paths
-            .chunks(chunk)
-            .map(|part| {
-                scope.spawn(move || {
-                    part.iter()
-                        .filter_map(|path| {
-                            Some(((*path).to_owned(), fs::read_to_string(root.join(path)).ok()?))
-                        })
-                        .collect::<Vec<_>>()
+        let workers: Vec<_> = (0..threads)
+            .map(|_| {
+                scope.spawn(|| {
+                    let mut found = Vec::new();
+                    let mut buffer = Vec::new();
+                    while let Some((path, offsets)) =
+                        groups.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
+                    {
+                        buffer.clear();
+                        let read = fs::File::open(root.join(path))
+                            .and_then(|mut file| std::io::Read::read_to_end(&mut file, &mut buffer));
+                        let Some(text) = read.ok().and_then(|_| std::str::from_utf8(&buffer).ok()) else {
+                            continue;
+                        };
+                        found.push(((*path).to_owned(), tx0_diagnostics::positions_of(text, offsets)));
+                        if buffer.capacity() > 16 << 20 {
+                            buffer = Vec::new();
+                        }
+                    }
+                    found
                 })
             })
             .collect();
-        parts.into_iter().flat_map(|h| h.join().expect("reading threads do not panic")).collect()
+        workers.into_iter().flat_map(|w| w.join().expect("reading threads do not panic")).collect()
     })
 }
 
-/// Everything a check of a tree produced, with the texts of the files that have findings.
+/// The texts of the files of a tree, read when asked for. Outputs ask for one file at a time,
+/// so a check with findings in every file does not hold every file. Positions come from the
+/// tables made after the check.
+#[derive(Debug)]
+pub(crate) struct FileTexts<'a> {
+    root: &'a Path,
+    positions: &'a PositionTables,
+}
+
+impl tx0_diagnostics::SourceTexts for FileTexts<'_> {
+    fn text(&self, path: &str) -> Option<std::borrow::Cow<'_, str>> {
+        fs::read_to_string(self.root.join(path)).ok().map(std::borrow::Cow::Owned)
+    }
+
+    fn positions(&self, path: &str) -> Option<Positions<'_>> {
+        self.positions.get(path).map(|table| Positions::Table(table))
+    }
+}
+
+/// Everything a check of a tree produced. The texts of files are read again when an output
+/// needs them, rather than held.
 pub(crate) struct Checked {
     /// The counts and file lists of the check; its findings and problems are in `all`.
     pub(crate) report: Report,
@@ -213,14 +259,20 @@ pub(crate) struct Checked {
     pub(crate) all: Vec<Finding>,
     /// The id of each finding of `all`.
     pub(crate) ids: Vec<String>,
-    pub(crate) texts: BTreeMap<String, String>,
+    root: PathBuf,
+    positions: PositionTables,
     /// What was checked; empty for the whole tree.
     pub(crate) scope: Vec<String>,
 }
 
 impl Checked {
-    pub(crate) fn sources(&self) -> tx0_diagnostics::Sources<'_> {
-        self.texts.iter().map(|(p, t)| (p.as_str(), t.as_str())).collect()
+    pub(crate) fn sources(&self) -> FileTexts<'_> {
+        FileTexts { root: &self.root, positions: &self.positions }
+    }
+
+    /// The text of a file of the tree, read now; empty if it cannot be read.
+    pub(crate) fn text(&self, path: &str) -> String {
+        fs::read_to_string(self.root.join(path)).unwrap_or_default()
     }
 
     /// Whether a path was part of this check.

@@ -21,5 +21,5 @@ pub use diff::{edit_hunks, unified_diff};
 pub use edit::{EditError, apply_edits};
 pub use finding::{Applicability, Edit, Finding, Fix, Label, Severity, Span, identity, sort_findings};
 pub use id::{ID_LENGTH, IdError, MIN_PREFIX, finding_fingerprint, finding_ids, resolve_id};
-pub use line_index::{LineIndex, Position};
-pub use render::{RuleMeta, Sources, human, json_lines, sarif};
+pub use line_index::{LineIndex, Position, positions_of};
+pub use render::{Positions, RuleMeta, SourceTexts, Sources, human, json_lines, offsets_of, sarif};

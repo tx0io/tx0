@@ -9,7 +9,7 @@ use std::fs;
 use std::io::{BufRead, BufReader};
 use std::path::Path;
 
-use tx0_diagnostics::{Finding, Gone, LineIndex, Severity, finding_fingerprint};
+use tx0_diagnostics::{Finding, Gone, Positions, Severity, SourceTexts, finding_fingerprint};
 use tx0_fingerprint::Fingerprint;
 use tx0_json::Writer;
 
@@ -59,14 +59,16 @@ pub(crate) fn save(path: &Path, checked: &Checked) {
 /// The record of a check of the whole tree, written straight from its findings.
 fn body_of(checked: &Checked) -> String {
     let mut body = String::new();
-    let mut index: Option<(&str, LineIndex)> = None;
+    let sources = checked.sources();
+    let mut index: Option<(&str, Option<Positions<'_>>)> = None;
     for (finding, id) in checked.all.iter().zip(&checked.ids) {
         if index.as_ref().is_none_or(|(path, _)| *path != finding.path) {
-            let text = checked.texts.get(&finding.path).map_or("", String::as_str);
-            index = Some((&finding.path, LineIndex::new(text)));
+            index = Some((&finding.path, sources.positions(&finding.path)));
         }
-        let (line, column) =
-            index.as_ref().map_or((0, 0), |(_, index)| index.line_column(finding.span.start));
+        let (line, column) = index
+            .as_ref()
+            .and_then(|(_, p)| p.as_ref())
+            .map_or((0, 0), |positions| positions.line_column(finding.span.start));
         let mut w = Writer::appending(std::mem::take(&mut body));
         w.begin_object()
             .field("key", &key(finding))
@@ -105,18 +107,20 @@ fn merged_body(path: &Path, checked: &Checked) -> String {
 }
 
 fn entries(checked: &Checked) -> Vec<Entry> {
-    let mut indexes: Vec<(&str, LineIndex)> = Vec::new();
+    let sources = checked.sources();
+    let mut current: Option<(&str, Option<Positions<'_>>)> = None;
     checked
         .all
         .iter()
         .zip(&checked.ids)
         .map(|(finding, id)| {
-            let text = checked.texts.get(&finding.path).map_or("", String::as_str);
-            if indexes.last().is_none_or(|(path, _)| *path != finding.path) {
-                indexes.push((&finding.path, LineIndex::new(text)));
+            if current.as_ref().is_none_or(|(path, ..)| *path != finding.path) {
+                current = Some((&finding.path, sources.positions(&finding.path)));
             }
-            let index = &indexes.last().expect("pushed above").1;
-            let position = index.position(text, finding.span.start);
+            let position = current.as_ref().and_then(|(_, p)| p.as_ref()).map_or(
+                tx0_diagnostics::Position { line: 0, column_utf8: 0, column_utf16: 0 },
+                |positions| positions.position(finding.span.start),
+            );
             Entry {
                 key: key(finding),
                 severity: finding.severity,

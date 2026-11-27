@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 
 use tx0_check::Checker;
 use tx0_diagnostics::{
-    AgentReport, Finding, LineIndex, Severity, Sources, Status, Summary, edit_hunks, finding_ids,
+    AgentReport, Finding, LineIndex, Severity, SourceTexts, Sources, Status, Summary, edit_hunks, finding_ids,
 };
 use tx0_json::{Number, Value};
 use tx0_rpc::{Error as RpcError, LineReader, Message, codes, write_line_framed};
@@ -462,15 +462,17 @@ fn findings_json(
     findings: &[&Finding],
     ids: &[&str],
     status: Option<&[Status]>,
-    sources: &Sources<'_>,
+    sources: &dyn SourceTexts,
 ) -> Value {
-    let mut indexes: Vec<(&str, LineIndex)> = Vec::new();
+    // The findings shown are few; the text of one file is held at a time, for fixes' diffs.
+    let mut current: Option<(&str, String, LineIndex)> = None;
     let items = findings.iter().enumerate().map(|(i, f)| {
-        let source = sources.get(f.path.as_str()).copied().unwrap_or("");
-        if indexes.last().is_none_or(|(path, _)| *path != f.path) {
-            indexes.push((&f.path, LineIndex::new(source)));
+        if current.as_ref().is_none_or(|(path, ..)| *path != f.path) {
+            let source = sources.text(&f.path).map(std::borrow::Cow::into_owned).unwrap_or_default();
+            let index = LineIndex::new(&source);
+            current = Some((&f.path, source, index));
         }
-        let index = &indexes.last().expect("pushed above").1;
+        let (_, source, index) = current.as_ref().expect("set above");
         let at = |offset: u32| {
             let p = index.position(source, offset);
             (p.line + 1, p.column_utf8 + 1)
