@@ -18,20 +18,27 @@ mod constant_overflow;
 mod diamond;
 mod duplicate_condition;
 mod equals_null;
+mod equals_unrelated_type;
 mod equals_without_hashcode;
 mod finally_jump;
 mod format_arguments;
+mod identical_branches;
 mod identical_operands;
 mod ignored_result;
 mod integer_division;
 mod nan_check;
+mod negative_size_check;
+mod optional_null_comparison;
 mod reference_comparison;
 mod self_assignment;
 mod shift_range;
 mod split_metacharacter;
 mod string_identity;
 mod swallowed_interrupt;
+mod swapped_assign_operator;
 mod thread_run;
+mod unthrown_exception;
+mod wrong_loop_direction;
 
 /// Every rule of the pack.
 #[must_use]
@@ -40,6 +47,13 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(self_assignment::SelfAssignment::new()),
         Box::new(identical_operands::IdenticalOperands::new()),
         Box::new(duplicate_condition::DuplicateCondition::new()),
+        Box::new(identical_branches::IdenticalBranches::new()),
+        Box::new(wrong_loop_direction::WrongLoopDirection::new()),
+        Box::new(unthrown_exception::UnthrownException::new()),
+        Box::new(swapped_assign_operator::SwappedAssignOperator::new()),
+        Box::new(equals_unrelated_type::EqualsUnrelatedType::new()),
+        Box::new(negative_size_check::NegativeSizeCheck::new()),
+        Box::new(optional_null_comparison::OptionalNullComparison::new()),
         Box::new(equals_null::EqualsNull::new()),
         Box::new(array_equals::ArrayEquals::new()),
         Box::new(ignored_result::IgnoredResult::new()),

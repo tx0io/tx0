@@ -110,23 +110,30 @@ finds and why it is precise.
 | `tx0/java:bigdecimal-double` | default | warning | bug | a `BigDecimal` is made from a floating-point literal it cannot hold exactly |
 | `tx0/java:constant-overflow` | default | warning | bug | arithmetic on `int` constants overflows before the result is widened |
 | `tx0/java:duplicate-condition` | default | warning | bug | a condition of an if-else chain repeats an earlier one |
+| `tx0/java:equals-unrelated-type` | default | warning | bug | `equals` compares a string or box with a value of another type, which is never equal |
 | `tx0/java:finally-jump` | default | warning | bug | `return`, `break` or `continue` leaves a `finally` block |
 | `tx0/java:format-arguments` | default | warning | bug | a format string and its arguments do not match |
 | `tx0/java:identical-operands` | default | warning | bug | both operands of an operator or comparison are the same |
 | `tx0/java:ignored-result` | default | warning | bug | the result of a method of an immutable value is not used |
+| `tx0/java:negative-size-check` | default | warning | bug | a size or length is compared with 0 in a way that is always true or always false |
 | `tx0/java:self-assignment` | default | warning | bug | a variable is assigned to itself |
 | `tx0/java:shift-range` | default | warning | bug | a shift distance is outside the range of the shifted type |
 | `tx0/java:split-metacharacter` | default | warning | bug | a string is split at a single regular expression metacharacter |
+| `tx0/java:swapped-assign-operator` | default | warning | bug | `=+`, `=-` or `=!` is written where `+=`, `-=` or `!=` was likely meant |
 | `tx0/java:thread-run` | default | warning | bug, concurrency | `Thread.run` is called where `start` was meant |
+| `tx0/java:unthrown-exception` | default | warning | bug | an exception is created and dropped instead of thrown |
+| `tx0/java:wrong-loop-direction` | default | warning | bug | a loop steps its counter away from the bound of its condition |
 | `tx0/java:array-to-string` | recommended | warning | bug | an array is turned into a string or hash code by identity |
 | `tx0/java:boxed-identity` | recommended | warning | bug | boxed numbers are compared with `==` or `!=`, which compare references |
 | `tx0/java:boxing-constructor` | recommended | warning | deprecated, performance | a box is created with its deprecated constructor |
 | `tx0/java:compare-to-constant` | recommended | warning | bug | the result of `compareTo` or `compare` is compared with 1 or -1 |
 | `tx0/java:equals-null` | recommended | warning | bug | `equals` is called with `null` |
 | `tx0/java:equals-without-hashcode` | recommended | warning | bug | a class overrides `equals` but not `hashCode` |
+| `tx0/java:identical-branches` | recommended | warning | bug | every branch of an if-else or conditional expression is the same |
 | `tx0/java:integer-division` | recommended | warning | bug | an integer division is converted to a floating-point number after the fraction is lost |
 | `tx0/java:string-identity` | recommended | warning | bug | strings are compared with `==` or `!=`, which compare references |
 | `tx0/java:swallowed-interrupt` | recommended | warning | bug, concurrency | an `InterruptedException` is caught and the interrupt is lost |
 | `tx0/java:bool-literal-comparison` | strict | warning | style | a value is compared with `true` or `false` |
 | `tx0/java:diamond` | strict | warning | style | the type arguments of an instance creation repeat those of the declared type |
 | `tx0/java:nan-check` | strict | warning | style | a number is compared with itself to test for NaN |
+| `tx0/java:optional-null-comparison` | strict | warning | style | an `Optional` is compared with `null` |
