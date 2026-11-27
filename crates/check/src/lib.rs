@@ -32,6 +32,12 @@ mod tests;
 pub struct Checker {
     packs: Vec<LanguagePack>,
     catalog: Catalog,
+    /// For each pack, the positions of its rules sorted by id, so that the rules of a file
+    /// are found without comparing every id with every other.
+    by_id: Vec<Vec<usize>>,
+    /// For each pack, a catalog of its own rules, which are the only ones that can run on
+    /// its files.
+    pack_catalogs: Vec<Catalog>,
     /// Analyses of this process, by cache key. A long-running server checks the same files
     /// again and again; this spares it reading and decoding them from the store each time.
     memory: Mutex<HashMap<Fingerprint, Analysis>>,
@@ -86,7 +92,25 @@ impl Checker {
                 catalog.add_rule(rule.info().clone());
             }
         }
-        Self { packs, catalog, memory: Mutex::new(HashMap::new()) }
+        let by_id = packs
+            .iter()
+            .map(|pack| {
+                let mut order: Vec<usize> = (0..pack.rules.len()).collect();
+                order.sort_by(|&a, &b| pack.rules[a].info().id.cmp(&pack.rules[b].info().id));
+                order
+            })
+            .collect();
+        let pack_catalogs = packs
+            .iter()
+            .map(|pack| {
+                let mut own = Catalog::new();
+                for rule in &pack.rules {
+                    own.add_rule(rule.info().clone());
+                }
+                own
+            })
+            .collect();
+        Self { packs, catalog, by_id, pack_catalogs, memory: Mutex::new(HashMap::new()) }
     }
 
     #[must_use]
@@ -158,11 +182,17 @@ impl Checker {
     }
 
     fn check_one(&self, request: &Request<'_>, entry: &Entry) -> io::Result<Option<FileOutcome>> {
-        let Some(pack) = self.packs.iter().find(|p| p.handles(&entry.path)) else { return Ok(None) };
-        let effective = resolve(&self.catalog, request.config, &entry.path);
+        let Some(at) = self.packs.iter().position(|p| p.handles(&entry.path)) else { return Ok(None) };
+        let (pack, order) = (&self.packs[at], &self.by_id[at]);
+        let effective = resolve(&self.pack_catalogs[at], request.config, &entry.path);
         let rules: Vec<(&dyn Rule, &Effective)> = effective
             .iter()
-            .filter_map(|e| pack.rules.iter().find(|r| r.info().id == e.rule).map(|r| (r.as_ref(), e)))
+            .filter_map(|e| {
+                let found = order
+                    .binary_search_by(|&i| pack.rules[i].info().id.as_str().cmp(e.rule.as_str()))
+                    .ok()?;
+                Some((pack.rules[order[found]].as_ref(), e))
+            })
             .collect();
         if rules.is_empty() {
             return Ok(None);
