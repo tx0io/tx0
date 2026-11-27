@@ -8,7 +8,9 @@ use tx0_rule::Rule;
 
 mod abs_of_hash;
 mod accessibility_override;
+mod accessor_before_assignment;
 mod accessor_wrong_field;
+mod anonymous_functional_class;
 mod any_http_method_mapping;
 mod any_origin_allowed;
 mod append_object_stream;
@@ -16,6 +18,7 @@ mod approximate_math_constant;
 mod arithmetic_comparator;
 mod array_equals;
 mod array_to_string;
+mod arrow_case_block;
 mod assert_side_effect;
 mod assertion_type_mismatch;
 mod assignment_as_condition;
@@ -47,6 +50,7 @@ mod cloneable_without_clone;
 mod close_in_resource_block;
 mod closing_brace_after_code;
 mod collapsible_if;
+mod collect_to_list;
 mod command_from_strings;
 mod command_path_lookup;
 mod commented_out_code;
@@ -56,7 +60,9 @@ mod compare_to_constant;
 mod compare_to_overload;
 mod competing_test_annotations;
 mod concat_in_append;
+mod concatenated_lines;
 mod console_output;
+mod console_reader_boilerplate;
 mod constant_interface;
 mod constant_iv;
 mod constant_naming;
@@ -66,6 +72,7 @@ mod cookie_protection_off;
 mod csrf_disabled;
 mod cyclomatic_complexity;
 mod dangling_else;
+mod data_class_as_record;
 mod deep_nesting;
 mod default_charset;
 mod default_package;
@@ -74,6 +81,7 @@ mod default_value_initializer;
 mod delete_on_exit;
 mod dereference_of_null;
 mod diamond;
+mod discarded_scoped_binding;
 mod double_brace_initialization;
 mod doubled_unary;
 mod duplicate_condition;
@@ -100,6 +108,7 @@ mod error_subclass;
 mod escaped_printable_char;
 mod exception_name_mismatch;
 mod explicit_array_initializer;
+mod explicit_default_gatherer_part;
 mod explicit_gc;
 mod exposed_static_state;
 mod external_storage;
@@ -130,8 +139,10 @@ mod identical_branches;
 mod identical_operands;
 mod identity_map_value_key;
 mod if_after_closing_brace;
+mod if_chain_as_switch;
 mod if_chain_without_else;
 mod ignored_read_count;
+mod ignored_record_serialization_member;
 mod ignored_result;
 mod ignored_serial_version;
 mod ignored_serialization_hook;
@@ -143,9 +154,11 @@ mod incomplete_copy_constructor;
 mod inconsistent_indentation;
 mod index_of_positive;
 mod inexact_bigdecimal_literal;
+mod inferable_local_type;
 mod insecure_xml_signature;
 mod instance_initializer;
 mod instanceof_on_caught;
+mod instanceof_then_cast;
 mod instantiable_utility_class;
 mod int_bits_to_double;
 mod int_product_widened;
@@ -164,6 +177,7 @@ mod key_set_lookup;
 mod keyword_after_brace;
 mod keyword_as_name;
 mod labeled_statement;
+mod lambda_as_method_ref;
 mod lambda_param_parens;
 mod lambda_return_block;
 mod layout;
@@ -172,11 +186,14 @@ mod legacy_date_api;
 mod legacy_synchronized_class;
 mod local_hides_field;
 mod local_naming;
+mod local_types;
 mod lock_on_get_class;
 mod lock_on_lock_object;
 mod lock_on_value;
 mod log_and_rethrow;
 mod logger_of_other_class;
+mod logic_before_super_call;
+mod lone_if_in_pattern_case;
 mod long_anonymous_class;
 mod long_case;
 mod long_condition;
@@ -193,11 +210,14 @@ mod lost_exception_cause;
 mod lowercase_literal_suffix;
 mod magic_number;
 mod manual_array_copy;
+mod manual_clamp;
 mod many_autowired_constructors;
 mod many_static_imports;
+mod markdown_doc_with_html;
 mod mask_with_zero;
 mod member_names_differ_by_case;
 mod mergeable_catches;
+mod method_body_builder;
 mod method_named_like_class;
 mod method_naming;
 mod metrics;
@@ -210,6 +230,7 @@ mod missing_override_annotation;
 mod missing_serial_version;
 mod misspelled_object_method;
 mod mixed_box_conditional;
+mod mixed_text_block_indent;
 mod modified_while_iterating;
 mod modifier_order;
 mod monitor_call_on_condition;
@@ -221,6 +242,7 @@ mod nan_check;
 mod native_deserialization;
 mod needless_boxing;
 mod needless_import;
+mod needless_text_block_escape;
 mod negated_equality;
 mod negated_ternary_condition;
 mod negative_size_check;
@@ -257,6 +279,7 @@ mod primitive_array_as_list;
 mod print_stack_trace;
 mod private_read_resolve;
 mod process_exit;
+mod prompt_then_readln;
 mod public_finalize;
 mod public_instance_field;
 mod public_temp_path;
@@ -267,9 +290,13 @@ mod raw_empty_collection;
 mod raw_type;
 mod reassigned_lock_field;
 mod record_array_component;
+mod record_field_reflection;
+mod record_pattern_candidate;
+mod record_serial_version;
 mod redundant_jump;
 mod redundant_modifier;
 mod redundant_parentheses;
+mod redundant_record_member;
 mod redundant_throws;
 mod reference_comparison;
 mod reflective_class_load;
@@ -297,6 +324,8 @@ mod repeated_string;
 mod requested_session_id;
 mod return_fresh_local;
 mod reused_stream;
+mod reverse_index_loop;
+mod reversed_copy;
 mod same_value_assertion;
 mod scale_sensitive_equals;
 mod scheduled_pool_max_size;
@@ -307,6 +336,7 @@ mod self_bulk_operation;
 mod serializable_inner_class;
 mod servlet_instance_field;
 mod session_fixation_off;
+mod several_main_methods;
 mod several_top_level_types;
 mod shared_iterator_state;
 mod shared_temp_file;
@@ -315,6 +345,7 @@ mod shift_range;
 mod short_crypto_key;
 mod sign_extended_byte;
 mod signed_byte_read;
+mod single_line_text_block;
 mod single_pass_loop;
 mod single_use_random;
 mod size_compared_for_emptiness;
@@ -324,6 +355,7 @@ mod sleep_while_locked;
 mod split_metacharacter;
 mod spring_app_default_package;
 mod spring_handler_signature;
+mod stacked_case_labels;
 mod statement_prepared_in_loop;
 mod statements_on_one_line;
 mod static_member_annotation;
@@ -338,13 +370,17 @@ mod support;
 mod suppressed_warnings;
 mod swallowed_interrupt;
 mod swapped_assign_operator;
+mod switch_as_expression;
 mod switch_fallthrough;
 mod switch_shape;
+mod synchronized_in_virtual_thread;
 mod synchronized_read_object;
 mod tab_indentation;
 mod task_comment;
+mod text_block_in_expression;
 mod thread_as_runnable;
 mod thread_group_use;
+mod thread_local_subclass;
 mod thread_run;
 mod thread_without_task;
 mod throw_in_finally;
@@ -359,6 +395,7 @@ mod trust_all_packages;
 mod type_naming;
 mod type_parameter_hides_outer;
 mod type_parameter_naming;
+mod typed_unnamed_variable;
 mod unchecked_optional_get;
 mod unchecked_read_cast;
 mod unclosed_resource;
@@ -367,17 +404,21 @@ mod unfinished_test_check;
 mod unhardened_xml_parser;
 mod unknown_path_variable;
 mod unlock_outside_finally;
+mod unordered_sorted_collection;
 mod unproxied_annotation;
 mod unsafe_lazy_init;
 mod unsigned_jwt;
+mod unstored_scoped_value;
 mod unsupported_temporal_unit;
 mod unsynchronized_getter;
 mod unthrown_exception;
 mod untyped_to_array_cast;
+mod unused_catch_parameter;
 mod unused_import;
 mod unused_label;
 mod unused_local;
 mod unused_parameter;
+mod unused_pattern_component;
 mod unused_private_field;
 mod unused_private_method;
 mod unused_private_type;
@@ -385,6 +426,7 @@ mod unused_stream;
 mod unused_type_parameter;
 mod url_equality;
 mod value_based_identity;
+mod virtual_thread_setting;
 mod volatile_compound;
 mod wait_holding_two_locks;
 mod wait_outside_loop;
@@ -420,6 +462,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
     rules.extend(regular_expressions());
     rules.extend(local_bugs());
     rules.extend(layout_and_files());
+    rules.extend(modern_language());
     rules
 }
 
@@ -885,6 +928,53 @@ fn layout_and_files() -> Vec<Box<dyn Rule>> {
         Box::new(many_static_imports::ManyStaticImports::new()),
         Box::new(several_top_level_types::SeveralTopLevelTypes::new()),
         Box::new(qualified_type_name::QualifiedTypeName::new()),
+    ]
+}
+
+/// Newer language features and APIs: patterns, records, sealed types, switch, text blocks, scoped values and virtual threads.
+fn modern_language() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(instanceof_then_cast::InstanceofThenCast::new()),
+        Box::new(single_line_text_block::SingleLineTextBlock::new()),
+        Box::new(needless_text_block_escape::NeedlessTextBlockEscape::new()),
+        Box::new(mixed_text_block_indent::MixedTextBlockIndent::new()),
+        Box::new(text_block_in_expression::TextBlockInExpression::new()),
+        Box::new(concatenated_lines::ConcatenatedLines::new()),
+        Box::new(collect_to_list::CollectToList::new()),
+        Box::new(data_class_as_record::DataClassAsRecord::new()),
+        Box::new(stacked_case_labels::StackedCaseLabels::new()),
+        Box::new(inferable_local_type::InferableLocalType::new()),
+        Box::new(arrow_case_block::ArrowCaseBlock::new()),
+        Box::new(redundant_record_member::RedundantRecordMember::new()),
+        Box::new(record_serial_version::RecordSerialVersion::new()),
+        Box::new(ignored_record_serialization_member::IgnoredRecordSerializationMember::new()),
+        Box::new(accessor_before_assignment::AccessorBeforeAssignment::new()),
+        Box::new(record_field_reflection::RecordFieldReflection::new()),
+        Box::new(switch_as_expression::SwitchAsExpression::new()),
+        Box::new(if_chain_as_switch::IfChainAsSwitch::new()),
+        Box::new(lone_if_in_pattern_case::LoneIfInPatternCase::new()),
+        Box::new(record_pattern_candidate::RecordPatternCandidate::new()),
+        Box::new(unused_pattern_component::UnusedPatternComponent::new()),
+        Box::new(typed_unnamed_variable::TypedUnnamedVariable::new()),
+        Box::new(unused_catch_parameter::UnusedCatchParameter::new()),
+        Box::new(markdown_doc_with_html::MarkdownDocWithHtml::new()),
+        Box::new(explicit_default_gatherer_part::ExplicitDefaultGathererPart::new()),
+        Box::new(method_body_builder::MethodBodyBuilder::new()),
+        Box::new(unstored_scoped_value::UnstoredScopedValue::new()),
+        Box::new(discarded_scoped_binding::DiscardedScopedBinding::new()),
+        Box::new(virtual_thread_setting::VirtualThreadSetting::new()),
+        Box::new(synchronized_in_virtual_thread::SynchronizedInVirtualThread::new()),
+        Box::new(several_main_methods::SeveralMainMethods::new()),
+        Box::new(console_reader_boilerplate::ConsoleReaderBoilerplate::new()),
+        Box::new(prompt_then_readln::PromptThenReadln::new()),
+        Box::new(logic_before_super_call::LogicBeforeSuperCall::new()),
+        Box::new(manual_clamp::ManualClamp::new()),
+        Box::new(reversed_copy::ReversedCopy::new()),
+        Box::new(reverse_index_loop::ReverseIndexLoop::new()),
+        Box::new(unordered_sorted_collection::UnorderedSortedCollection::new()),
+        Box::new(thread_local_subclass::ThreadLocalSubclass::new()),
+        Box::new(anonymous_functional_class::AnonymousFunctionalClass::new()),
+        Box::new(lambda_as_method_ref::LambdaAsMethodRef::new()),
     ]
 }
 
