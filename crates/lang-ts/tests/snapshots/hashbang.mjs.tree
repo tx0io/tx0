@@ -1,0 +1,19 @@
+SOURCE_FILE 20..47
+  EXPR_STMT 20..46
+    CALL_EXPR 20..45
+      MEMBER_EXPR 20..31
+        NAME_REF 20..27
+          HASHBANG 0..19 "#!/usr/bin/env node"
+          IDENT 20..27 "console"
+        DOT 27..28 "."
+        IDENT 28..31 "log"
+      ARG_LIST 31..45
+        L_PAREN 31..32 "("
+        MEMBER_EXPR 32..44
+          NAME_REF 32..39
+            IDENT 32..39 "process"
+          DOT 39..40 "."
+          IDENT 40..44 "argv"
+        R_PAREN 44..45 ")"
+    SEMICOLON 45..46 ";"
+  EOF 47..47 ""

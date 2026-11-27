@@ -1,0 +1,1233 @@
+SOURCE_FILE 0..2971
+  IMPORT_DECL 0..43
+    IMPORT_KW 0..6 "import"
+    IMPORT_CLAUSE 7..23
+      NAMED_IMPORTS 7..23
+        L_BRACE 7..8 "{"
+        IMPORT_SPECIFIER 9..21
+          NAME 9..21
+            IDENT 9..21 "EventEmitter"
+        R_BRACE 22..23 "}"
+    FROM_KW 24..28 "from"
+    STRING 29..42 "\"node:events\""
+    SEMICOLON 42..43 ";"
+  IMPORT_DECL 44..83
+    IMPORT_KW 44..50 "import"
+    TYPE_KW 51..55 "type"
+    IMPORT_CLAUSE 56..66
+      NAMED_IMPORTS 56..66
+        L_BRACE 56..57 "{"
+        IMPORT_SPECIFIER 58..64
+          NAME 58..64
+            IDENT 58..64 "Logger"
+        R_BRACE 65..66 "}"
+    FROM_KW 67..71 "from"
+    STRING 72..82 "\"./logger\""
+    SEMICOLON 82..83 ";"
+  INTERFACE_DECL 85..224
+    EXPORT_KW 85..91 "export"
+    INTERFACE_KW 92..101 "interface"
+    NAME 102..114
+      IDENT 102..114 "CacheOptions"
+    TYPE_PARAMS 114..117
+      LT 114..115 "<"
+      TYPE_PARAM 115..116
+        NAME 115..116
+          IDENT 115..116 "V"
+      GT 116..117 ">"
+    OBJECT_TYPE 118..224
+      L_BRACE 118..119 "{"
+      PROPERTY_SIGNATURE 124..145
+        READONLY_KW 124..132 "readonly"
+        IDENT 133..136 "ttl"
+        TYPE_ANNOTATION 136..144
+          COLON 136..137 ":"
+          TYPE_REF 138..144
+            IDENT 138..144 "number"
+        SEMICOLON 144..145 ";"
+      PROPERTY_SIGNATURE 150..179
+        READONLY_KW 150..158 "readonly"
+        IDENT 159..169 "maxEntries"
+        QUESTION 169..170 "?"
+        TYPE_ANNOTATION 170..178
+          COLON 170..171 ":"
+          TYPE_REF 172..178
+            IDENT 172..178 "number"
+        SEMICOLON 178..179 ";"
+      METHOD_SIGNATURE 184..222
+        IDENT 184..191 "onEvict"
+        QUESTION 191..192 "?"
+        PARAM_LIST 192..215
+          L_PAREN 192..193 "("
+          PARAM 193..204
+            NAME 193..196
+              IDENT 193..196 "key"
+            TYPE_ANNOTATION 196..204
+              COLON 196..197 ":"
+              TYPE_REF 198..204
+                IDENT 198..204 "string"
+          COMMA 204..205 ","
+          PARAM 206..214
+            NAME 206..211
+              IDENT 206..211 "value"
+            TYPE_ANNOTATION 211..214
+              COLON 211..212 ":"
+              TYPE_REF 213..214
+                IDENT 213..214 "V"
+          R_PAREN 214..215 ")"
+        TYPE_ANNOTATION 215..221
+          COLON 215..216 ":"
+          KEYWORD_TYPE 217..221
+            VOID_KW 217..221 "void"
+        SEMICOLON 221..222 ";"
+      R_BRACE 223..224 "}"
+  INTERFACE_DECL 226..283
+    INTERFACE_KW 226..235 "interface"
+    NAME 236..241
+      IDENT 236..241 "Entry"
+    TYPE_PARAMS 241..244
+      LT 241..242 "<"
+      TYPE_PARAM 242..243
+        NAME 242..243
+          IDENT 242..243 "V"
+      GT 243..244 ">"
+    OBJECT_TYPE 245..283
+      L_BRACE 245..246 "{"
+      PROPERTY_SIGNATURE 251..260
+        IDENT 251..256 "value"
+        TYPE_ANNOTATION 256..259
+          COLON 256..257 ":"
+          TYPE_REF 258..259
+            IDENT 258..259 "V"
+        SEMICOLON 259..260 ";"
+      PROPERTY_SIGNATURE 265..281
+        IDENT 265..272 "expires"
+        TYPE_ANNOTATION 272..280
+          COLON 272..273 ":"
+          TYPE_REF 274..280
+            IDENT 274..280 "number"
+        SEMICOLON 280..281 ";"
+      R_BRACE 282..283 "}"
+  CLASS_DECL 352..2441
+    BLOCK_COMMENT 285..351 "/** A small cache with expiry and least-recently-used eviction. */"
+    EXPORT_KW 352..358 "export"
+    CLASS_KW 359..364 "class"
+    NAME 365..370
+      IDENT 365..370 "Cache"
+    TYPE_PARAMS 370..373
+      LT 370..371 "<"
+      TYPE_PARAM 371..372
+        NAME 371..372
+          IDENT 371..372 "V"
+      GT 372..373 ">"
+    EXTENDS_CLAUSE 374..394
+      EXTENDS_KW 374..381 "extends"
+      HERITAGE_TYPE 382..394
+        NAME_REF 382..394
+          IDENT 382..394 "EventEmitter"
+    CLASS_BODY 395..2441
+      L_BRACE 395..396 "{"
+      PROPERTY_DECL 401..456
+        PRIVATE_KW 401..408 "private"
+        READONLY_KW 409..417 "readonly"
+        IDENT 418..425 "entries"
+        EQ 426..427 "="
+        NEW_EXPR 428..455
+          NEW_KW 428..431 "new"
+          NAME_REF 432..435
+            IDENT 432..435 "Map"
+          TYPE_ARGS 435..453
+            LT 435..436 "<"
+            TYPE_REF 436..442
+              IDENT 436..442 "string"
+            COMMA 442..443 ","
+            TYPE_REF 444..452
+              IDENT 444..449 "Entry"
+              TYPE_ARGS 449..452
+                LT 449..450 "<"
+                TYPE_REF 450..451
+                  IDENT 450..451 "V"
+                GT 451..452 ">"
+            GT 452..453 ">"
+          ARG_LIST 453..455
+            L_PAREN 453..454 "("
+            R_PAREN 454..455 ")"
+        SEMICOLON 455..456 ";"
+      PROPERTY_DECL 461..471
+        PRIVATE_NAME 461..466 "#hits"
+        EQ 467..468 "="
+        LITERAL 469..470
+          NUMBER 469..470 "0"
+        SEMICOLON 470..471 ";"
+      PROPERTY_DECL 476..488
+        PRIVATE_NAME 476..483 "#misses"
+        EQ 484..485 "="
+        LITERAL 486..487
+          NUMBER 486..487 "0"
+        SEMICOLON 487..488 ";"
+      CONSTRUCTOR 494..604
+        CONSTRUCTOR_KW 494..505 "constructor"
+        PARAM_LIST 505..579
+          L_PAREN 505..506 "("
+          PARAM 506..547
+            PRIVATE_KW 506..513 "private"
+            READONLY_KW 514..522 "readonly"
+            NAME 523..530
+              IDENT 523..530 "options"
+            TYPE_ANNOTATION 530..547
+              COLON 530..531 ":"
+              TYPE_REF 532..547
+                IDENT 532..544 "CacheOptions"
+                TYPE_ARGS 544..547
+                  LT 544..545 "<"
+                  TYPE_REF 545..546
+                    IDENT 545..546 "V"
+                  GT 546..547 ">"
+          COMMA 547..548 ","
+          PARAM 549..578
+            PRIVATE_KW 549..556 "private"
+            READONLY_KW 557..565 "readonly"
+            NAME 566..569
+              IDENT 566..569 "log"
+            QUESTION 569..570 "?"
+            TYPE_ANNOTATION 570..578
+              COLON 570..571 ":"
+              TYPE_REF 572..578
+                IDENT 572..578 "Logger"
+          R_PAREN 578..579 ")"
+        BLOCK 580..604
+          L_BRACE 580..581 "{"
+          EXPR_STMT 590..598
+            CALL_EXPR 590..597
+              SUPER_EXPR 590..595
+                SUPER_KW 590..595 "super"
+              ARG_LIST 595..597
+                L_PAREN 595..596 "("
+                R_PAREN 596..597 ")"
+            SEMICOLON 597..598 ";"
+          R_BRACE 603..604 "}"
+      GET_ACCESSOR 610..670
+        GET_KW 610..613 "get"
+        IDENT 614..618 "size"
+        PARAM_LIST 618..620
+          L_PAREN 618..619 "("
+          R_PAREN 619..620 ")"
+        TYPE_ANNOTATION 620..628
+          COLON 620..621 ":"
+          TYPE_REF 622..628
+            IDENT 622..628 "number"
+        BLOCK 629..670
+          L_BRACE 629..630 "{"
+          RETURN_STMT 639..664
+            RETURN_KW 639..645 "return"
+            MEMBER_EXPR 646..663
+              MEMBER_EXPR 646..658
+                THIS_EXPR 646..650
+                  THIS_KW 646..650 "this"
+                DOT 650..651 "."
+                IDENT 651..658 "entries"
+              DOT 658..659 "."
+              IDENT 659..663 "size"
+            SEMICOLON 663..664 ";"
+          R_BRACE 669..670 "}"
+      METHOD 676..1141
+        GET_KW 676..679 "get"
+        PARAM_LIST 679..710
+          L_PAREN 679..680 "("
+          PARAM 680..691
+            NAME 680..683
+              IDENT 680..683 "key"
+            TYPE_ANNOTATION 683..691
+              COLON 683..684 ":"
+              TYPE_REF 685..691
+                IDENT 685..691 "string"
+          COMMA 691..692 ","
+          PARAM 693..709
+            NAME 693..696
+              IDENT 693..696 "now"
+            EQ 697..698 "="
+            CALL_EXPR 699..709
+              MEMBER_EXPR 699..707
+                NAME_REF 699..703
+                  IDENT 699..703 "Date"
+                DOT 703..704 "."
+                IDENT 704..707 "now"
+              ARG_LIST 707..709
+                L_PAREN 707..708 "("
+                R_PAREN 708..709 ")"
+          R_PAREN 709..710 ")"
+        TYPE_ANNOTATION 710..725
+          COLON 710..711 ":"
+          UNION_TYPE 712..725
+            TYPE_REF 712..713
+              IDENT 712..713 "V"
+            PIPE 714..715 "|"
+            TYPE_REF 716..725
+              IDENT 716..725 "undefined"
+        BLOCK 726..1141
+          L_BRACE 726..727 "{"
+          VAR_DECL 736..772
+            CONST_KW 736..741 "const"
+            DECLARATOR 742..771
+              NAME 742..747
+                IDENT 742..747 "entry"
+              EQ 748..749 "="
+              CALL_EXPR 750..771
+                MEMBER_EXPR 750..766
+                  MEMBER_EXPR 750..762
+                    THIS_EXPR 750..754
+                      THIS_KW 750..754 "this"
+                    DOT 754..755 "."
+                    IDENT 755..762 "entries"
+                  DOT 762..763 "."
+                  GET_KW 763..766 "get"
+                ARG_LIST 766..771
+                  L_PAREN 766..767 "("
+                  NAME_REF 767..770
+                    IDENT 767..770 "key"
+                  R_PAREN 770..771 ")"
+            SEMICOLON 771..772 ";"
+          IF_STMT 781..933
+            IF_KW 781..783 "if"
+            L_PAREN 784..785 "("
+            BINARY_EXPR 785..815
+              PREFIX_EXPR 785..791
+                BANG 785..786 "!"
+                NAME_REF 786..791
+                  IDENT 786..791 "entry"
+              PIPE2 792..794 "||"
+              BINARY_EXPR 795..815
+                MEMBER_EXPR 795..808
+                  NAME_REF 795..800
+                    IDENT 795..800 "entry"
+                  DOT 800..801 "."
+                  IDENT 801..808 "expires"
+                LT 809..810 "<"
+                EQ 810..811 "="
+                NAME_REF 812..815
+                  IDENT 812..815 "now"
+            R_PAREN 815..816 ")"
+            BLOCK 817..933
+              L_BRACE 817..818 "{"
+              EXPR_STMT 831..846
+                POSTFIX_EXPR 831..845
+                  MEMBER_EXPR 831..843
+                    THIS_EXPR 831..835
+                      THIS_KW 831..835 "this"
+                    DOT 835..836 "."
+                    PRIVATE_NAME 836..843 "#misses"
+                  PLUS2 843..845 "++"
+                SEMICOLON 845..846 ";"
+              IF_STMT 859..893
+                IF_KW 859..861 "if"
+                L_PAREN 862..863 "("
+                NAME_REF 863..868
+                  IDENT 863..868 "entry"
+                R_PAREN 868..869 ")"
+                EXPR_STMT 870..893
+                  CALL_EXPR 870..892
+                    MEMBER_EXPR 870..880
+                      THIS_EXPR 870..874
+                        THIS_KW 870..874 "this"
+                      DOT 874..875 "."
+                      IDENT 875..880 "evict"
+                    ARG_LIST 880..892
+                      L_PAREN 880..881 "("
+                      NAME_REF 881..884
+                        IDENT 881..884 "key"
+                      COMMA 884..885 ","
+                      NAME_REF 886..891
+                        IDENT 886..891 "entry"
+                      R_PAREN 891..892 ")"
+                  SEMICOLON 892..893 ";"
+              RETURN_STMT 906..923
+                RETURN_KW 906..912 "return"
+                NAME_REF 913..922
+                  IDENT 913..922 "undefined"
+                SEMICOLON 922..923 ";"
+              R_BRACE 932..933 "}"
+          EXPR_STMT 942..955
+            POSTFIX_EXPR 942..954
+              MEMBER_EXPR 942..952
+                THIS_EXPR 942..946
+                  THIS_KW 942..946 "this"
+                DOT 946..947 "."
+                PRIVATE_NAME 947..952 "#hits"
+              PLUS2 952..954 "++"
+            SEMICOLON 954..955 ";"
+          EXPR_STMT 1044..1069
+            CALL_EXPR 1044..1068
+              MEMBER_EXPR 1044..1063
+                MEMBER_EXPR 1044..1056
+                  THIS_EXPR 1044..1048
+                    LINE_COMMENT 964..1035 "// Move the entry to the end, so that iteration order is recency order."
+                    THIS_KW 1044..1048 "this"
+                  DOT 1048..1049 "."
+                  IDENT 1049..1056 "entries"
+                DOT 1056..1057 "."
+                DELETE_KW 1057..1063 "delete"
+              ARG_LIST 1063..1068
+                L_PAREN 1063..1064 "("
+                NAME_REF 1064..1067
+                  IDENT 1064..1067 "key"
+                R_PAREN 1067..1068 ")"
+            SEMICOLON 1068..1069 ";"
+          EXPR_STMT 1078..1107
+            CALL_EXPR 1078..1106
+              MEMBER_EXPR 1078..1094
+                MEMBER_EXPR 1078..1090
+                  THIS_EXPR 1078..1082
+                    THIS_KW 1078..1082 "this"
+                  DOT 1082..1083 "."
+                  IDENT 1083..1090 "entries"
+                DOT 1090..1091 "."
+                SET_KW 1091..1094 "set"
+              ARG_LIST 1094..1106
+                L_PAREN 1094..1095 "("
+                NAME_REF 1095..1098
+                  IDENT 1095..1098 "key"
+                COMMA 1098..1099 ","
+                NAME_REF 1100..1105
+                  IDENT 1100..1105 "entry"
+                R_PAREN 1105..1106 ")"
+            SEMICOLON 1106..1107 ";"
+          RETURN_STMT 1116..1135
+            RETURN_KW 1116..1122 "return"
+            MEMBER_EXPR 1123..1134
+              NAME_REF 1123..1128
+                IDENT 1123..1128 "entry"
+              DOT 1128..1129 "."
+              IDENT 1129..1134 "value"
+            SEMICOLON 1134..1135 ";"
+          R_BRACE 1140..1141 "}"
+      METHOD 1147..1578
+        SET_KW 1147..1150 "set"
+        PARAM_LIST 1150..1191
+          L_PAREN 1150..1151 "("
+          PARAM 1151..1162
+            NAME 1151..1154
+              IDENT 1151..1154 "key"
+            TYPE_ANNOTATION 1154..1162
+              COLON 1154..1155 ":"
+              TYPE_REF 1156..1162
+                IDENT 1156..1162 "string"
+          COMMA 1162..1163 ","
+          PARAM 1164..1172
+            NAME 1164..1169
+              IDENT 1164..1169 "value"
+            TYPE_ANNOTATION 1169..1172
+              COLON 1169..1170 ":"
+              TYPE_REF 1171..1172
+                IDENT 1171..1172 "V"
+          COMMA 1172..1173 ","
+          PARAM 1174..1190
+            NAME 1174..1177
+              IDENT 1174..1177 "now"
+            EQ 1178..1179 "="
+            CALL_EXPR 1180..1190
+              MEMBER_EXPR 1180..1188
+                NAME_REF 1180..1184
+                  IDENT 1180..1184 "Date"
+                DOT 1184..1185 "."
+                IDENT 1185..1188 "now"
+              ARG_LIST 1188..1190
+                L_PAREN 1188..1189 "("
+                R_PAREN 1189..1190 ")"
+          R_PAREN 1190..1191 ")"
+        TYPE_ANNOTATION 1191..1197
+          COLON 1191..1192 ":"
+          THIS_TYPE 1193..1197
+            THIS_KW 1193..1197 "this"
+        BLOCK 1198..1578
+          L_BRACE 1198..1199 "{"
+          EXPR_STMT 1208..1233
+            CALL_EXPR 1208..1232
+              MEMBER_EXPR 1208..1227
+                MEMBER_EXPR 1208..1220
+                  THIS_EXPR 1208..1212
+                    THIS_KW 1208..1212 "this"
+                  DOT 1212..1213 "."
+                  IDENT 1213..1220 "entries"
+                DOT 1220..1221 "."
+                DELETE_KW 1221..1227 "delete"
+              ARG_LIST 1227..1232
+                L_PAREN 1227..1228 "("
+                NAME_REF 1228..1231
+                  IDENT 1228..1231 "key"
+                R_PAREN 1231..1232 ")"
+            SEMICOLON 1232..1233 ";"
+          EXPR_STMT 1242..1308
+            CALL_EXPR 1242..1307
+              MEMBER_EXPR 1242..1258
+                MEMBER_EXPR 1242..1254
+                  THIS_EXPR 1242..1246
+                    THIS_KW 1242..1246 "this"
+                  DOT 1246..1247 "."
+                  IDENT 1247..1254 "entries"
+                DOT 1254..1255 "."
+                SET_KW 1255..1258 "set"
+              ARG_LIST 1258..1307
+                L_PAREN 1258..1259 "("
+                NAME_REF 1259..1262
+                  IDENT 1259..1262 "key"
+                COMMA 1262..1263 ","
+                OBJECT_EXPR 1264..1306
+                  L_BRACE 1264..1265 "{"
+                  SHORTHAND_PROPERTY 1266..1271
+                    IDENT 1266..1271 "value"
+                  COMMA 1271..1272 ","
+                  PROPERTY 1273..1304
+                    IDENT 1273..1280 "expires"
+                    COLON 1280..1281 ":"
+                    BINARY_EXPR 1282..1304
+                      NAME_REF 1282..1285
+                        IDENT 1282..1285 "now"
+                      PLUS 1286..1287 "+"
+                      MEMBER_EXPR 1288..1304
+                        MEMBER_EXPR 1288..1300
+                          THIS_EXPR 1288..1292
+                            THIS_KW 1288..1292 "this"
+                          DOT 1292..1293 "."
+                          IDENT 1293..1300 "options"
+                        DOT 1300..1301 "."
+                        IDENT 1301..1304 "ttl"
+                  R_BRACE 1305..1306 "}"
+                R_PAREN 1306..1307 ")"
+            SEMICOLON 1307..1308 ";"
+          VAR_DECL 1317..1365
+            CONST_KW 1317..1322 "const"
+            DECLARATOR 1323..1364
+              NAME 1323..1326
+                IDENT 1323..1326 "max"
+              EQ 1327..1328 "="
+              BINARY_EXPR 1329..1364
+                MEMBER_EXPR 1329..1352
+                  MEMBER_EXPR 1329..1341
+                    THIS_EXPR 1329..1333
+                      THIS_KW 1329..1333 "this"
+                    DOT 1333..1334 "."
+                    IDENT 1334..1341 "options"
+                  DOT 1341..1342 "."
+                  IDENT 1342..1352 "maxEntries"
+                QUESTION2 1353..1355 "??"
+                NAME_REF 1356..1364
+                  IDENT 1356..1364 "Infinity"
+            SEMICOLON 1364..1365 ";"
+          WHILE_STMT 1374..1551
+            WHILE_KW 1374..1379 "while"
+            L_PAREN 1380..1381 "("
+            BINARY_EXPR 1381..1404
+              MEMBER_EXPR 1381..1398
+                MEMBER_EXPR 1381..1393
+                  THIS_EXPR 1381..1385
+                    THIS_KW 1381..1385 "this"
+                  DOT 1385..1386 "."
+                  IDENT 1386..1393 "entries"
+                DOT 1393..1394 "."
+                IDENT 1394..1398 "size"
+              GT 1399..1400 ">"
+              NAME_REF 1401..1404
+                IDENT 1401..1404 "max"
+            R_PAREN 1404..1405 ")"
+            BLOCK 1406..1551
+              L_BRACE 1406..1407 "{"
+              VAR_DECL 1420..1502
+                CONST_KW 1420..1425 "const"
+                DECLARATOR 1426..1501
+                  ARRAY_PATTERN 1426..1441
+                    L_BRACK 1426..1427 "["
+                    BINDING_ELEMENT 1427..1433
+                      NAME 1427..1433
+                        IDENT 1427..1433 "oldest"
+                    COMMA 1433..1434 ","
+                    BINDING_ELEMENT 1435..1440
+                      NAME 1435..1440
+                        IDENT 1435..1440 "entry"
+                    R_BRACK 1440..1441 "]"
+                  EQ 1442..1443 "="
+                  AS_EXPR 1444..1501
+                    MEMBER_EXPR 1444..1479
+                      CALL_EXPR 1444..1473
+                        MEMBER_EXPR 1444..1471
+                          CALL_EXPR 1444..1466
+                            MEMBER_EXPR 1444..1464
+                              MEMBER_EXPR 1444..1456
+                                THIS_EXPR 1444..1448
+                                  THIS_KW 1444..1448 "this"
+                                DOT 1448..1449 "."
+                                IDENT 1449..1456 "entries"
+                              DOT 1456..1457 "."
+                              IDENT 1457..1464 "entries"
+                            ARG_LIST 1464..1466
+                              L_PAREN 1464..1465 "("
+                              R_PAREN 1465..1466 ")"
+                          DOT 1466..1467 "."
+                          IDENT 1467..1471 "next"
+                        ARG_LIST 1471..1473
+                          L_PAREN 1471..1472 "("
+                          R_PAREN 1472..1473 ")"
+                      DOT 1473..1474 "."
+                      IDENT 1474..1479 "value"
+                    AS_KW 1480..1482 "as"
+                    TUPLE_TYPE 1483..1501
+                      L_BRACK 1483..1484 "["
+                      TYPE_REF 1484..1490
+                        IDENT 1484..1490 "string"
+                      COMMA 1490..1491 ","
+                      TYPE_REF 1492..1500
+                        IDENT 1492..1497 "Entry"
+                        TYPE_ARGS 1497..1500
+                          LT 1497..1498 "<"
+                          TYPE_REF 1498..1499
+                            IDENT 1498..1499 "V"
+                          GT 1499..1500 ">"
+                      R_BRACK 1500..1501 "]"
+                SEMICOLON 1501..1502 ";"
+              EXPR_STMT 1515..1541
+                CALL_EXPR 1515..1540
+                  MEMBER_EXPR 1515..1525
+                    THIS_EXPR 1515..1519
+                      THIS_KW 1515..1519 "this"
+                    DOT 1519..1520 "."
+                    IDENT 1520..1525 "evict"
+                  ARG_LIST 1525..1540
+                    L_PAREN 1525..1526 "("
+                    NAME_REF 1526..1532
+                      IDENT 1526..1532 "oldest"
+                    COMMA 1532..1533 ","
+                    NAME_REF 1534..1539
+                      IDENT 1534..1539 "entry"
+                    R_PAREN 1539..1540 ")"
+                SEMICOLON 1540..1541 ";"
+              R_BRACE 1550..1551 "}"
+          RETURN_STMT 1560..1572
+            RETURN_KW 1560..1566 "return"
+            THIS_EXPR 1567..1571
+              THIS_KW 1567..1571 "this"
+            SEMICOLON 1571..1572 ";"
+          R_BRACE 1577..1578 "}"
+      METHOD 1584..2036
+        ASYNC_KW 1584..1589 "async"
+        IDENT 1590..1599 "getOrLoad"
+        PARAM_LIST 1599..1647
+          L_PAREN 1599..1600 "("
+          PARAM 1600..1611
+            NAME 1600..1603
+              IDENT 1600..1603 "key"
+            TYPE_ANNOTATION 1603..1611
+              COLON 1603..1604 ":"
+              TYPE_REF 1605..1611
+                IDENT 1605..1611 "string"
+          COMMA 1611..1612 ","
+          PARAM 1613..1646
+            NAME 1613..1617
+              IDENT 1613..1617 "load"
+            TYPE_ANNOTATION 1617..1646
+              COLON 1617..1618 ":"
+              FUNCTION_TYPE 1619..1646
+                PARAM_LIST 1619..1632
+                  L_PAREN 1619..1620 "("
+                  PARAM 1620..1631
+                    NAME 1620..1623
+                      IDENT 1620..1623 "key"
+                    TYPE_ANNOTATION 1623..1631
+                      COLON 1623..1624 ":"
+                      TYPE_REF 1625..1631
+                        IDENT 1625..1631 "string"
+                  R_PAREN 1631..1632 ")"
+                ARROW 1633..1635 "=>"
+                TYPE_REF 1636..1646
+                  IDENT 1636..1643 "Promise"
+                  TYPE_ARGS 1643..1646
+                    LT 1643..1644 "<"
+                    TYPE_REF 1644..1645
+                      IDENT 1644..1645 "V"
+                    GT 1645..1646 ">"
+          R_PAREN 1646..1647 ")"
+        TYPE_ANNOTATION 1647..1659
+          COLON 1647..1648 ":"
+          TYPE_REF 1649..1659
+            IDENT 1649..1656 "Promise"
+            TYPE_ARGS 1656..1659
+              LT 1656..1657 "<"
+              TYPE_REF 1657..1658
+                IDENT 1657..1658 "V"
+              GT 1658..1659 ">"
+        BLOCK 1660..2036
+          L_BRACE 1660..1661 "{"
+          VAR_DECL 1670..1699
+            CONST_KW 1670..1675 "const"
+            DECLARATOR 1676..1698
+              NAME 1676..1682
+                IDENT 1676..1682 "cached"
+              EQ 1683..1684 "="
+              CALL_EXPR 1685..1698
+                MEMBER_EXPR 1685..1693
+                  THIS_EXPR 1685..1689
+                    THIS_KW 1685..1689 "this"
+                  DOT 1689..1690 "."
+                  GET_KW 1690..1693 "get"
+                ARG_LIST 1693..1698
+                  L_PAREN 1693..1694 "("
+                  NAME_REF 1694..1697
+                    IDENT 1694..1697 "key"
+                  R_PAREN 1697..1698 ")"
+            SEMICOLON 1698..1699 ";"
+          IF_STMT 1708..1772
+            IF_KW 1708..1710 "if"
+            L_PAREN 1711..1712 "("
+            BINARY_EXPR 1712..1732
+              NAME_REF 1712..1718
+                IDENT 1712..1718 "cached"
+              NEQ2 1719..1722 "!=="
+              NAME_REF 1723..1732
+                IDENT 1723..1732 "undefined"
+            R_PAREN 1732..1733 ")"
+            BLOCK 1734..1772
+              L_BRACE 1734..1735 "{"
+              RETURN_STMT 1748..1762
+                RETURN_KW 1748..1754 "return"
+                NAME_REF 1755..1761
+                  IDENT 1755..1761 "cached"
+                SEMICOLON 1761..1762 ";"
+              R_BRACE 1771..1772 "}"
+          TRY_STMT 1781..2030
+            TRY_KW 1781..1784 "try"
+            BLOCK 1785..1899
+              L_BRACE 1785..1786 "{"
+              VAR_DECL 1799..1829
+                CONST_KW 1799..1804 "const"
+                DECLARATOR 1805..1828
+                  NAME 1805..1810
+                    IDENT 1805..1810 "value"
+                  EQ 1811..1812 "="
+                  AWAIT_EXPR 1813..1828
+                    AWAIT_KW 1813..1818 "await"
+                    CALL_EXPR 1819..1828
+                      NAME_REF 1819..1823
+                        IDENT 1819..1823 "load"
+                      ARG_LIST 1823..1828
+                        L_PAREN 1823..1824 "("
+                        NAME_REF 1824..1827
+                          IDENT 1824..1827 "key"
+                        R_PAREN 1827..1828 ")"
+                SEMICOLON 1828..1829 ";"
+              EXPR_STMT 1842..1863
+                CALL_EXPR 1842..1862
+                  MEMBER_EXPR 1842..1850
+                    THIS_EXPR 1842..1846
+                      THIS_KW 1842..1846 "this"
+                    DOT 1846..1847 "."
+                    SET_KW 1847..1850 "set"
+                  ARG_LIST 1850..1862
+                    L_PAREN 1850..1851 "("
+                    NAME_REF 1851..1854
+                      IDENT 1851..1854 "key"
+                    COMMA 1854..1855 ","
+                    NAME_REF 1856..1861
+                      IDENT 1856..1861 "value"
+                    R_PAREN 1861..1862 ")"
+                SEMICOLON 1862..1863 ";"
+              RETURN_STMT 1876..1889
+                RETURN_KW 1876..1882 "return"
+                NAME_REF 1883..1888
+                  IDENT 1883..1888 "value"
+                SEMICOLON 1888..1889 ";"
+              R_BRACE 1898..1899 "}"
+            CATCH_CLAUSE 1900..2030
+              CATCH_KW 1900..1905 "catch"
+              L_PAREN 1906..1907 "("
+              DECLARATOR 1907..1921
+                NAME 1907..1912
+                  IDENT 1907..1912 "error"
+                TYPE_ANNOTATION 1912..1921
+                  COLON 1912..1913 ":"
+                  TYPE_REF 1914..1921
+                    IDENT 1914..1921 "unknown"
+              R_PAREN 1921..1922 ")"
+              BLOCK 1923..2030
+                L_BRACE 1923..1924 "{"
+                EXPR_STMT 1937..1995
+                  CALL_EXPR 1937..1994
+                    MEMBER_EXPR 1937..1951
+                      MEMBER_EXPR 1937..1945
+                        THIS_EXPR 1937..1941
+                          THIS_KW 1937..1941 "this"
+                        DOT 1941..1942 "."
+                        IDENT 1942..1945 "log"
+                      QUESTION_DOT 1945..1947 "?."
+                      IDENT 1947..1951 "warn"
+                    ARG_LIST 1951..1994
+                      L_PAREN 1951..1952 "("
+                      TEMPLATE_EXPR 1952..1993
+                        TEMPLATE_HEAD 1952..1963 "`loading ${"
+                        NAME_REF 1963..1966
+                          IDENT 1963..1966 "key"
+                        TEMPLATE_MIDDLE 1966..1978 "} failed: ${"
+                        CALL_EXPR 1978..1991
+                          NAME_REF 1978..1984
+                            IDENT 1978..1984 "String"
+                          ARG_LIST 1984..1991
+                            L_PAREN 1984..1985 "("
+                            NAME_REF 1985..1990
+                              IDENT 1985..1990 "error"
+                            R_PAREN 1990..1991 ")"
+                        TEMPLATE_TAIL 1991..1993 "}`"
+                      R_PAREN 1993..1994 ")"
+                  SEMICOLON 1994..1995 ";"
+                THROW_STMT 2008..2020
+                  THROW_KW 2008..2013 "throw"
+                  NAME_REF 2014..2019
+                    IDENT 2014..2019 "error"
+                  SEMICOLON 2019..2020 ";"
+                R_BRACE 2029..2030 "}"
+          R_BRACE 2035..2036 "}"
+      METHOD 2042..2259
+        IDENT 2042..2047 "stats"
+        PARAM_LIST 2047..2049
+          L_PAREN 2047..2048 "("
+          R_PAREN 2048..2049 ")"
+        TYPE_ANNOTATION 2049..2098
+          COLON 2049..2050 ":"
+          OBJECT_TYPE 2051..2098
+            L_BRACE 2051..2052 "{"
+            PROPERTY_SIGNATURE 2053..2066
+              IDENT 2053..2057 "hits"
+              TYPE_ANNOTATION 2057..2065
+                COLON 2057..2058 ":"
+                TYPE_REF 2059..2065
+                  IDENT 2059..2065 "number"
+              SEMICOLON 2065..2066 ";"
+            PROPERTY_SIGNATURE 2067..2082
+              IDENT 2067..2073 "misses"
+              TYPE_ANNOTATION 2073..2081
+                COLON 2073..2074 ":"
+                TYPE_REF 2075..2081
+                  IDENT 2075..2081 "number"
+              SEMICOLON 2081..2082 ";"
+            PROPERTY_SIGNATURE 2083..2096
+              IDENT 2083..2088 "ratio"
+              TYPE_ANNOTATION 2088..2096
+                COLON 2088..2089 ":"
+                TYPE_REF 2090..2096
+                  IDENT 2090..2096 "number"
+            R_BRACE 2097..2098 "}"
+        BLOCK 2099..2259
+          L_BRACE 2099..2100 "{"
+          VAR_DECL 2109..2149
+            CONST_KW 2109..2114 "const"
+            DECLARATOR 2115..2148
+              NAME 2115..2120
+                IDENT 2115..2120 "total"
+              EQ 2121..2122 "="
+              BINARY_EXPR 2123..2148
+                MEMBER_EXPR 2123..2133
+                  THIS_EXPR 2123..2127
+                    THIS_KW 2123..2127 "this"
+                  DOT 2127..2128 "."
+                  PRIVATE_NAME 2128..2133 "#hits"
+                PLUS 2134..2135 "+"
+                MEMBER_EXPR 2136..2148
+                  THIS_EXPR 2136..2140
+                    THIS_KW 2136..2140 "this"
+                  DOT 2140..2141 "."
+                  PRIVATE_NAME 2141..2148 "#misses"
+            SEMICOLON 2148..2149 ";"
+          RETURN_STMT 2158..2253
+            RETURN_KW 2158..2164 "return"
+            OBJECT_EXPR 2165..2252
+              L_BRACE 2165..2166 "{"
+              PROPERTY 2167..2183
+                IDENT 2167..2171 "hits"
+                COLON 2171..2172 ":"
+                MEMBER_EXPR 2173..2183
+                  THIS_EXPR 2173..2177
+                    THIS_KW 2173..2177 "this"
+                  DOT 2177..2178 "."
+                  PRIVATE_NAME 2178..2183 "#hits"
+              COMMA 2183..2184 ","
+              PROPERTY 2185..2205
+                IDENT 2185..2191 "misses"
+                COLON 2191..2192 ":"
+                MEMBER_EXPR 2193..2205
+                  THIS_EXPR 2193..2197
+                    THIS_KW 2193..2197 "this"
+                  DOT 2197..2198 "."
+                  PRIVATE_NAME 2198..2205 "#misses"
+              COMMA 2205..2206 ","
+              PROPERTY 2207..2250
+                IDENT 2207..2212 "ratio"
+                COLON 2212..2213 ":"
+                CONDITIONAL_EXPR 2214..2250
+                  BINARY_EXPR 2214..2225
+                    NAME_REF 2214..2219
+                      IDENT 2214..2219 "total"
+                    EQ3 2220..2223 "==="
+                    LITERAL 2224..2225
+                      NUMBER 2224..2225 "0"
+                  QUESTION 2226..2227 "?"
+                  LITERAL 2228..2229
+                    NUMBER 2228..2229 "0"
+                  COLON 2230..2231 ":"
+                  BINARY_EXPR 2232..2250
+                    MEMBER_EXPR 2232..2242
+                      THIS_EXPR 2232..2236
+                        THIS_KW 2232..2236 "this"
+                      DOT 2236..2237 "."
+                      PRIVATE_NAME 2237..2242 "#hits"
+                    SLASH 2243..2244 "/"
+                    NAME_REF 2245..2250
+                      IDENT 2245..2250 "total"
+              R_BRACE 2251..2252 "}"
+            SEMICOLON 2252..2253 ";"
+          R_BRACE 2258..2259 "}"
+      METHOD 2265..2439
+        PRIVATE_KW 2265..2272 "private"
+        IDENT 2273..2278 "evict"
+        PARAM_LIST 2278..2308
+          L_PAREN 2278..2279 "("
+          PARAM 2279..2290
+            NAME 2279..2282
+              IDENT 2279..2282 "key"
+            TYPE_ANNOTATION 2282..2290
+              COLON 2282..2283 ":"
+              TYPE_REF 2284..2290
+                IDENT 2284..2290 "string"
+          COMMA 2290..2291 ","
+          PARAM 2292..2307
+            NAME 2292..2297
+              IDENT 2292..2297 "entry"
+            TYPE_ANNOTATION 2297..2307
+              COLON 2297..2298 ":"
+              TYPE_REF 2299..2307
+                IDENT 2299..2304 "Entry"
+                TYPE_ARGS 2304..2307
+                  LT 2304..2305 "<"
+                  TYPE_REF 2305..2306
+                    IDENT 2305..2306 "V"
+                  GT 2306..2307 ">"
+          R_PAREN 2307..2308 ")"
+        TYPE_ANNOTATION 2308..2314
+          COLON 2308..2309 ":"
+          KEYWORD_TYPE 2310..2314
+            VOID_KW 2310..2314 "void"
+        BLOCK 2315..2439
+          L_BRACE 2315..2316 "{"
+          EXPR_STMT 2325..2350
+            CALL_EXPR 2325..2349
+              MEMBER_EXPR 2325..2344
+                MEMBER_EXPR 2325..2337
+                  THIS_EXPR 2325..2329
+                    THIS_KW 2325..2329 "this"
+                  DOT 2329..2330 "."
+                  IDENT 2330..2337 "entries"
+                DOT 2337..2338 "."
+                DELETE_KW 2338..2344 "delete"
+              ARG_LIST 2344..2349
+                L_PAREN 2344..2345 "("
+                NAME_REF 2345..2348
+                  IDENT 2345..2348 "key"
+                R_PAREN 2348..2349 ")"
+            SEMICOLON 2349..2350 ";"
+          EXPR_STMT 2359..2400
+            CALL_EXPR 2359..2399
+              MEMBER_EXPR 2359..2379
+                MEMBER_EXPR 2359..2371
+                  THIS_EXPR 2359..2363
+                    THIS_KW 2359..2363 "this"
+                  DOT 2363..2364 "."
+                  IDENT 2364..2371 "options"
+                DOT 2371..2372 "."
+                IDENT 2372..2379 "onEvict"
+              QUESTION_DOT 2379..2381 "?."
+              ARG_LIST 2381..2399
+                L_PAREN 2381..2382 "("
+                NAME_REF 2382..2385
+                  IDENT 2382..2385 "key"
+                COMMA 2385..2386 ","
+                MEMBER_EXPR 2387..2398
+                  NAME_REF 2387..2392
+                    IDENT 2387..2392 "entry"
+                  DOT 2392..2393 "."
+                  IDENT 2393..2398 "value"
+                R_PAREN 2398..2399 ")"
+            SEMICOLON 2399..2400 ";"
+          EXPR_STMT 2409..2433
+            CALL_EXPR 2409..2432
+              MEMBER_EXPR 2409..2418
+                THIS_EXPR 2409..2413
+                  THIS_KW 2409..2413 "this"
+                DOT 2413..2414 "."
+                IDENT 2414..2418 "emit"
+              ARG_LIST 2418..2432
+                L_PAREN 2418..2419 "("
+                LITERAL 2419..2426
+                  STRING 2419..2426 "\"evict\""
+                COMMA 2426..2427 ","
+                NAME_REF 2428..2431
+                  IDENT 2428..2431 "key"
+                R_PAREN 2431..2432 ")"
+            SEMICOLON 2432..2433 ";"
+          R_BRACE 2438..2439 "}"
+      R_BRACE 2440..2441 "}"
+  FUNCTION_DECL 2443..2858
+    EXPORT_KW 2443..2449 "export"
+    FUNCTION_KW 2450..2458 "function"
+    NAME 2459..2466
+      IDENT 2459..2466 "memoize"
+    TYPE_PARAMS 2466..2490
+      LT 2466..2467 "<"
+      TYPE_PARAM 2467..2486
+        NAME 2467..2468
+          IDENT 2467..2468 "A"
+        EXTENDS_KW 2469..2476 "extends"
+        ARRAY_TYPE 2477..2486
+          TYPE_REF 2477..2484
+            IDENT 2477..2484 "unknown"
+          L_BRACK 2484..2485 "["
+          R_BRACK 2485..2486 "]"
+      COMMA 2486..2487 ","
+      TYPE_PARAM 2488..2489
+        NAME 2488..2489
+          IDENT 2488..2489 "R"
+      GT 2489..2490 ">"
+    PARAM_LIST 2490..2559
+      L_PAREN 2490..2491 "("
+      PARAM 2491..2512
+        NAME 2491..2493
+          IDENT 2491..2493 "fn"
+        TYPE_ANNOTATION 2493..2512
+          COLON 2493..2494 ":"
+          FUNCTION_TYPE 2495..2512
+            PARAM_LIST 2495..2507
+              L_PAREN 2495..2496 "("
+              PARAM 2496..2506
+                DOT3 2496..2499 "..."
+                NAME 2499..2503
+                  IDENT 2499..2503 "args"
+                TYPE_ANNOTATION 2503..2506
+                  COLON 2503..2504 ":"
+                  TYPE_REF 2505..2506
+                    IDENT 2505..2506 "A"
+              R_PAREN 2506..2507 ")"
+            ARROW 2508..2510 "=>"
+            TYPE_REF 2511..2512
+              IDENT 2511..2512 "R"
+      COMMA 2512..2513 ","
+      PARAM 2514..2558
+        NAME 2514..2519
+          IDENT 2514..2519 "keyOf"
+        EQ 2520..2521 "="
+        ARROW_FUNCTION 2522..2558
+          PARAM_LIST 2522..2534
+            L_PAREN 2522..2523 "("
+            PARAM 2523..2533
+              DOT3 2523..2526 "..."
+              NAME 2526..2530
+                IDENT 2526..2530 "args"
+              TYPE_ANNOTATION 2530..2533
+                COLON 2530..2531 ":"
+                TYPE_REF 2532..2533
+                  IDENT 2532..2533 "A"
+            R_PAREN 2533..2534 ")"
+          ARROW 2535..2537 "=>"
+          CALL_EXPR 2538..2558
+            MEMBER_EXPR 2538..2552
+              NAME_REF 2538..2542
+                IDENT 2538..2542 "JSON"
+              DOT 2542..2543 "."
+              IDENT 2543..2552 "stringify"
+            ARG_LIST 2552..2558
+              L_PAREN 2552..2553 "("
+              NAME_REF 2553..2557
+                IDENT 2553..2557 "args"
+              R_PAREN 2557..2558 ")"
+      R_PAREN 2558..2559 ")"
+    BLOCK 2560..2858
+      L_BRACE 2560..2561 "{"
+      VAR_DECL 2566..2610
+        CONST_KW 2566..2571 "const"
+        DECLARATOR 2572..2609
+          NAME 2572..2577
+            IDENT 2572..2577 "cache"
+          EQ 2578..2579 "="
+          NEW_EXPR 2580..2609
+            NEW_KW 2580..2583 "new"
+            NAME_REF 2584..2589
+              IDENT 2584..2589 "Cache"
+            TYPE_ARGS 2589..2592
+              LT 2589..2590 "<"
+              TYPE_REF 2590..2591
+                IDENT 2590..2591 "R"
+              GT 2591..2592 ">"
+            ARG_LIST 2592..2609
+              L_PAREN 2592..2593 "("
+              OBJECT_EXPR 2593..2608
+                L_BRACE 2593..2594 "{"
+                PROPERTY 2595..2606
+                  IDENT 2595..2598 "ttl"
+                  COLON 2598..2599 ":"
+                  LITERAL 2600..2606
+                    NUMBER 2600..2606 "60_000"
+                R_BRACE 2607..2608 "}"
+              R_PAREN 2608..2609 ")"
+        SEMICOLON 2609..2610 ";"
+      RETURN_STMT 2615..2856
+        RETURN_KW 2615..2621 "return"
+        ARROW_FUNCTION 2622..2855
+          PARAM_LIST 2622..2634
+            L_PAREN 2622..2623 "("
+            PARAM 2623..2633
+              DOT3 2623..2626 "..."
+              NAME 2626..2630
+                IDENT 2626..2630 "args"
+              TYPE_ANNOTATION 2630..2633
+                COLON 2630..2631 ":"
+                TYPE_REF 2632..2633
+                  IDENT 2632..2633 "A"
+            R_PAREN 2633..2634 ")"
+          TYPE_ANNOTATION 2634..2637
+            COLON 2634..2635 ":"
+            TYPE_REF 2636..2637
+              IDENT 2636..2637 "R"
+          ARROW 2638..2640 "=>"
+          BLOCK 2641..2855
+            L_BRACE 2641..2642 "{"
+            VAR_DECL 2651..2678
+              CONST_KW 2651..2656 "const"
+              DECLARATOR 2657..2677
+                NAME 2657..2660
+                  IDENT 2657..2660 "key"
+                EQ 2661..2662 "="
+                CALL_EXPR 2663..2677
+                  NAME_REF 2663..2668
+                    IDENT 2663..2668 "keyOf"
+                  ARG_LIST 2668..2677
+                    L_PAREN 2668..2669 "("
+                    SPREAD_ELEMENT 2669..2676
+                      DOT3 2669..2672 "..."
+                      NAME_REF 2672..2676
+                        IDENT 2672..2676 "args"
+                    R_PAREN 2676..2677 ")"
+              SEMICOLON 2677..2678 ";"
+            VAR_DECL 2687..2714
+              LET_KW 2687..2690 "let"
+              DECLARATOR 2691..2713
+                NAME 2691..2696
+                  IDENT 2691..2696 "value"
+                EQ 2697..2698 "="
+                CALL_EXPR 2699..2713
+                  MEMBER_EXPR 2699..2708
+                    NAME_REF 2699..2704
+                      IDENT 2699..2704 "cache"
+                    DOT 2704..2705 "."
+                    GET_KW 2705..2708 "get"
+                  ARG_LIST 2708..2713
+                    L_PAREN 2708..2709 "("
+                    NAME_REF 2709..2712
+                      IDENT 2709..2712 "key"
+                    R_PAREN 2712..2713 ")"
+              SEMICOLON 2713..2714 ";"
+            IF_STMT 2723..2827
+              IF_KW 2723..2725 "if"
+              L_PAREN 2726..2727 "("
+              BINARY_EXPR 2727..2746
+                NAME_REF 2727..2732
+                  IDENT 2727..2732 "value"
+                EQ3 2733..2736 "==="
+                NAME_REF 2737..2746
+                  IDENT 2737..2746 "undefined"
+              R_PAREN 2746..2747 ")"
+              BLOCK 2748..2827
+                L_BRACE 2748..2749 "{"
+                EXPR_STMT 2762..2782
+                  ASSIGN_EXPR 2762..2781
+                    NAME_REF 2762..2767
+                      IDENT 2762..2767 "value"
+                    EQ 2768..2769 "="
+                    CALL_EXPR 2770..2781
+                      NAME_REF 2770..2772
+                        IDENT 2770..2772 "fn"
+                      ARG_LIST 2772..2781
+                        L_PAREN 2772..2773 "("
+                        SPREAD_ELEMENT 2773..2780
+                          DOT3 2773..2776 "..."
+                          NAME_REF 2776..2780
+                            IDENT 2776..2780 "args"
+                        R_PAREN 2780..2781 ")"
+                  SEMICOLON 2781..2782 ";"
+                EXPR_STMT 2795..2817
+                  CALL_EXPR 2795..2816
+                    MEMBER_EXPR 2795..2804
+                      NAME_REF 2795..2800
+                        IDENT 2795..2800 "cache"
+                      DOT 2800..2801 "."
+                      SET_KW 2801..2804 "set"
+                    ARG_LIST 2804..2816
+                      L_PAREN 2804..2805 "("
+                      NAME_REF 2805..2808
+                        IDENT 2805..2808 "key"
+                      COMMA 2808..2809 ","
+                      NAME_REF 2810..2815
+                        IDENT 2810..2815 "value"
+                      R_PAREN 2815..2816 ")"
+                  SEMICOLON 2816..2817 ";"
+                R_BRACE 2826..2827 "}"
+            RETURN_STMT 2836..2849
+              RETURN_KW 2836..2842 "return"
+              NAME_REF 2843..2848
+                IDENT 2843..2848 "value"
+              SEMICOLON 2848..2849 ";"
+            R_BRACE 2854..2855 "}"
+        SEMICOLON 2855..2856 ";"
+      R_BRACE 2857..2858 "}"
+  TYPE_ALIAS_DECL 2860..2921
+    EXPORT_KW 2860..2866 "export"
+    TYPE_KW 2867..2871 "type"
+    NAME 2872..2878
+      IDENT 2872..2878 "Loaded"
+    TYPE_PARAMS 2878..2881
+      LT 2878..2879 "<"
+      TYPE_PARAM 2879..2880
+        NAME 2879..2880
+          IDENT 2879..2880 "T"
+      GT 2880..2881 ">"
+    EQ 2882..2883 "="
+    CONDITIONAL_TYPE 2884..2920
+      TYPE_REF 2884..2885
+        IDENT 2884..2885 "T"
+      EXTENDS_KW 2886..2893 "extends"
+      TYPE_REF 2894..2908
+        IDENT 2894..2899 "Cache"
+        TYPE_ARGS 2899..2908
+          LT 2899..2900 "<"
+          INFER_TYPE 2900..2907
+            INFER_KW 2900..2905 "infer"
+            TYPE_PARAM 2906..2907
+              NAME 2906..2907
+                IDENT 2906..2907 "V"
+          GT 2907..2908 ">"
+      QUESTION 2909..2910 "?"
+      TYPE_REF 2911..2912
+        IDENT 2911..2912 "V"
+      COLON 2913..2914 ":"
+      TYPE_REF 2915..2920
+        IDENT 2915..2920 "never"
+    SEMICOLON 2920..2921 ";"
+  ENUM_DECL 2922..2970
+    EXPORT_KW 2922..2928 "export"
+    CONST_KW 2929..2934 "const"
+    ENUM_KW 2935..2939 "enum"
+    NAME 2940..2945
+      IDENT 2940..2945 "State"
+    L_BRACE 2946..2947 "{"
+    ENUM_MEMBER 2948..2952
+      IDENT 2948..2952 "Idle"
+    COMMA 2952..2953 ","
+    ENUM_MEMBER 2954..2961
+      IDENT 2954..2961 "Loading"
+    COMMA 2961..2962 ","
+    ENUM_MEMBER 2963..2968
+      IDENT 2963..2968 "Ready"
+    R_BRACE 2969..2970 "}"
+  EOF 2971..2971 ""

@@ -1,0 +1,78 @@
+SOURCE_FILE 0..148
+  VAR_DECL 0..54
+    CONST_KW 0..5 "const"
+    DECLARATOR 6..15
+      NAME 6..11
+        IDENT 6..11 "café"
+      EQ 12..13 "="
+      LITERAL 14..15
+        NUMBER 14..15 "1"
+    COMMA 15..16 ","
+    DECLARATOR 17..26
+      NAME 17..19
+        IDENT 17..19 "π"
+      EQ 20..21 "="
+      LITERAL 22..26
+        NUMBER 22..26 "3.14"
+    COMMA 26..27 ","
+    DECLARATOR 28..40
+      NAME 28..34
+        IDENT 28..34 "才能"
+      EQ 35..36 "="
+      LITERAL 37..40
+        STRING 37..40 "\"x\""
+    COMMA 40..41 ","
+    DECLARATOR 42..53
+      NAME 42..49
+        IDENT 42..49 "ab‿cd"
+      EQ 50..51 "="
+      LITERAL 52..53
+        NUMBER 52..53 "2"
+    SEMICOLON 53..54 ";"
+  VAR_DECL 55..108
+    CONST_KW 55..60 "const"
+    DECLARATOR 61..68
+      NAME 61..64
+        IDENT 61..64 "abc"
+      EQ 65..66 "="
+      LITERAL 67..68
+        NUMBER 67..68 "2"
+    COMMA 68..69 ","
+    DECLARATOR 70..82
+      NAME 70..78
+        IDENT 70..78 "a\\u{62}c"
+      EQ 79..80 "="
+      LITERAL 81..82
+        NUMBER 81..82 "3"
+    COMMA 82..83 ","
+    DECLARATOR 84..95
+      NAME 84..91
+        IDENT 84..91 "$dollar"
+      EQ 92..93 "="
+      LITERAL 94..95
+        NUMBER 94..95 "4"
+    COMMA 95..96 ","
+    DECLARATOR 97..107
+      NAME 97..103
+        IDENT 97..103 "_under"
+      EQ 104..105 "="
+      LITERAL 106..107
+        NUMBER 106..107 "5"
+    SEMICOLON 107..108 ";"
+  VAR_DECL 109..147
+    CONST_KW 109..114 "const"
+    DECLARATOR 115..122
+      NAME 115..118
+        IDENT 115..118 "℘"
+      EQ 119..120 "="
+      LITERAL 121..122
+        NUMBER 121..122 "0"
+    COMMA 122..123 ","
+    DECLARATOR 124..146
+      NAME 124..142
+        IDENT 124..142 "नमस\u{94d}त\u{947}"
+      EQ 143..144 "="
+      LITERAL 145..146
+        NUMBER 145..146 "1"
+    SEMICOLON 146..147 ";"
+  EOF 148..148 ""

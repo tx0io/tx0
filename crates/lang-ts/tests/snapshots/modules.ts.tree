@@ -1,0 +1,262 @@
+SOURCE_FILE 0..715
+  IMPORT_DECL 0..21
+    IMPORT_KW 0..6 "import"
+    STRING 7..20 "\"side-effect\""
+    SEMICOLON 20..21 ";"
+  IMPORT_DECL 22..42
+    IMPORT_KW 22..28 "import"
+    IMPORT_CLAUSE 29..32
+      NAME 29..32
+        IDENT 29..32 "def"
+    FROM_KW 33..37 "from"
+    STRING 38..41 "\"a\""
+    SEMICOLON 41..42 ";"
+  IMPORT_DECL 43..67
+    IMPORT_KW 43..49 "import"
+    IMPORT_CLAUSE 50..57
+      NAMESPACE_IMPORT 50..57
+        STAR 50..51 "*"
+        AS_KW 52..54 "as"
+        NAME 55..57
+          IDENT 55..57 "ns"
+    FROM_KW 58..62 "from"
+    STRING 63..66 "\"b\""
+    SEMICOLON 66..67 ";"
+  IMPORT_DECL 68..138
+    IMPORT_KW 68..74 "import"
+    IMPORT_CLAUSE 75..128
+      NAME 75..79
+        IDENT 75..79 "def2"
+      COMMA 79..80 ","
+      NAMED_IMPORTS 81..128
+        L_BRACE 81..82 "{"
+        IMPORT_SPECIFIER 83..88
+          NAME 83..88
+            IDENT 83..88 "named"
+        COMMA 88..89 ","
+        IMPORT_SPECIFIER 90..104
+          IDENT 90..95 "other"
+          AS_KW 96..98 "as"
+          NAME 99..104
+            IDENT 99..104 "alias"
+        COMMA 104..105 ","
+        IMPORT_SPECIFIER 106..126
+          STRING 106..119 "\"string name\""
+          AS_KW 120..122 "as"
+          NAME 123..126
+            IDENT 123..126 "str"
+        R_BRACE 127..128 "}"
+    FROM_KW 129..133 "from"
+    STRING 134..137 "\"c\""
+    SEMICOLON 137..138 ";"
+  IMPORT_DECL 139..166
+    IMPORT_KW 139..145 "import"
+    TYPE_KW 146..150 "type"
+    IMPORT_CLAUSE 151..156
+      NAMED_IMPORTS 151..156
+        L_BRACE 151..152 "{"
+        IMPORT_SPECIFIER 153..154
+          NAME 153..154
+            IDENT 153..154 "T"
+        R_BRACE 155..156 "}"
+    FROM_KW 157..161 "from"
+    STRING 162..165 "\"d\""
+    SEMICOLON 165..166 ";"
+  IMPORT_DECL 167..218
+    IMPORT_KW 167..173 "import"
+    IMPORT_CLAUSE 174..208
+      NAMED_IMPORTS 174..208
+        L_BRACE 174..175 "{"
+        IMPORT_SPECIFIER 176..182
+          TYPE_KW 176..180 "type"
+          NAME 181..182
+            IDENT 181..182 "U"
+        COMMA 182..183 ","
+        IMPORT_SPECIFIER 184..191
+          TYPE_KW 184..188 "type"
+          NAME 189..191
+            AS_KW 189..191 "as"
+        COMMA 191..192 ","
+        IMPORT_SPECIFIER 193..206
+          TYPE_KW 193..197 "type"
+          AS_KW 198..200 "as"
+          AS_KW 201..203 "as"
+          NAME 204..206
+            AS_KW 204..206 "as"
+        R_BRACE 207..208 "}"
+    FROM_KW 209..213 "from"
+    STRING 214..217 "\"e\""
+    SEMICOLON 217..218 ";"
+  IMPORT_DECL 219..272
+    IMPORT_KW 219..225 "import"
+    IMPORT_CLAUSE 226..230
+      NAME 226..230
+        IDENT 226..230 "json"
+    FROM_KW 231..235 "from"
+    STRING 236..249 "\"./data.json\""
+    IMPORT_ATTRIBUTES 250..271
+      WITH_KW 250..254 "with"
+      L_BRACE 255..256 "{"
+      IMPORT_ATTRIBUTE 257..269
+        TYPE_KW 257..261 "type"
+        COLON 261..262 ":"
+        LITERAL 263..269
+          STRING 263..269 "\"json\""
+      R_BRACE 270..271 "}"
+    SEMICOLON 271..272 ";"
+  IMPORT_DECL 273..329
+    IMPORT_KW 273..279 "import"
+    IMPORT_CLAUSE 280..286
+      NAME 280..286
+        IDENT 280..286 "legacy"
+    FROM_KW 287..291 "from"
+    STRING 292..304 "\"./old.json\""
+    IMPORT_ATTRIBUTES 305..328
+      ASSERT_KW 305..311 "assert"
+      L_BRACE 312..313 "{"
+      IMPORT_ATTRIBUTE 314..326
+        TYPE_KW 314..318 "type"
+        COLON 318..319 ":"
+        LITERAL 320..326
+          STRING 320..326 "\"json\""
+      R_BRACE 327..328 "}"
+    SEMICOLON 328..329 ";"
+  IMPORT_DECL 330..362
+    IMPORT_KW 330..336 "import"
+    DEFER_KW 337..342 "defer"
+    IMPORT_CLAUSE 343..352
+      NAMESPACE_IMPORT 343..352
+        STAR 343..344 "*"
+        AS_KW 345..347 "as"
+        NAME 348..352
+          IDENT 348..352 "lazy"
+    FROM_KW 353..357 "from"
+    STRING 358..361 "\"f\""
+    SEMICOLON 361..362 ";"
+  IMPORT_DECL 363..384
+    IMPORT_KW 363..369 "import"
+    IMPORT_CLAUSE 370..374
+      NAME 370..374
+        TYPE_KW 370..374 "type"
+    FROM_KW 375..379 "from"
+    STRING 380..383 "\"g\""
+    SEMICOLON 383..384 ";"
+  IMPORT_EQUALS_DECL 385..411
+    IMPORT_KW 385..391 "import"
+    NAME 392..394
+      IDENT 392..394 "fs"
+    EQ 395..396 "="
+    EXTERNAL_MODULE_REF 397..410
+      REQUIRE_KW 397..404 "require"
+      L_PAREN 404..405 "("
+      STRING 405..409 "\"fs\""
+      R_PAREN 409..410 ")"
+    SEMICOLON 410..411 ";"
+  IMPORT_EQUALS_DECL 412..448
+    IMPORT_KW 412..418 "import"
+    NAME 419..424
+      IDENT 419..424 "Alias"
+    EQ 425..426 "="
+    ENTITY_NAME 427..447
+      IDENT 427..431 "Some"
+      DOT 431..432 "."
+      IDENT 432..441 "Namespace"
+      DOT 441..442 "."
+      IDENT 442..447 "Thing"
+    SEMICOLON 447..448 ";"
+  IMPORT_EQUALS_DECL 449..488
+    EXPORT_KW 449..455 "export"
+    IMPORT_KW 456..462 "import"
+    NAME 463..473
+      IDENT 463..473 "Reexported"
+    EQ 474..475 "="
+    ENTITY_NAME 476..487
+      IDENT 476..481 "Other"
+      DOT 481..482 "."
+      IDENT 482..487 "Thing"
+    SEMICOLON 487..488 ";"
+  EXPORT_DECL 489..532
+    EXPORT_KW 489..495 "export"
+    NAMED_EXPORTS 496..531
+      L_BRACE 496..497 "{"
+      EXPORT_SPECIFIER 498..499
+        IDENT 498..499 "a"
+      COMMA 499..500 ","
+      EXPORT_SPECIFIER 501..507
+        IDENT 501..502 "b"
+        AS_KW 503..505 "as"
+        IDENT 506..507 "c"
+      COMMA 507..508 ","
+      EXPORT_SPECIFIER 509..521
+        IDENT 509..510 "d"
+        AS_KW 511..513 "as"
+        DEFAULT_KW 514..521 "default"
+      COMMA 521..522 ","
+      EXPORT_SPECIFIER 523..529
+        TYPE_KW 523..527 "type"
+        IDENT 528..529 "e"
+      R_BRACE 530..531 "}"
+    SEMICOLON 531..532 ";"
+  EXPORT_DECL 533..551
+    EXPORT_KW 533..539 "export"
+    STAR 540..541 "*"
+    FROM_KW 542..546 "from"
+    STRING 547..550 "\"h\""
+    SEMICOLON 550..551 ";"
+  EXPORT_DECL 552..579
+    EXPORT_KW 552..558 "export"
+    STAR 559..560 "*"
+    NAMESPACE_EXPORT 561..569
+      AS_KW 561..563 "as"
+      IDENT 564..569 "space"
+    FROM_KW 570..574 "from"
+    STRING 575..578 "\"i\""
+    SEMICOLON 578..579 ";"
+  EXPORT_DECL 580..607
+    EXPORT_KW 580..586 "export"
+    TYPE_KW 587..591 "type"
+    NAMED_EXPORTS 592..597
+      L_BRACE 592..593 "{"
+      EXPORT_SPECIFIER 594..595
+        IDENT 594..595 "V"
+      R_BRACE 596..597 "}"
+    FROM_KW 598..602 "from"
+    STRING 603..606 "\"j\""
+    SEMICOLON 606..607 ";"
+  VAR_DECL 608..631
+    EXPORT_KW 608..614 "export"
+    CONST_KW 615..620 "const"
+    DECLARATOR 621..630
+      NAME 621..626
+        IDENT 621..626 "value"
+      EQ 627..628 "="
+      LITERAL 629..630
+        NUMBER 629..630 "1"
+    SEMICOLON 630..631 ";"
+  CLASS_DECL 632..655
+    EXPORT_KW 632..638 "export"
+    DEFAULT_KW 639..646 "default"
+    CLASS_KW 647..652 "class"
+    CLASS_BODY 653..655
+      L_BRACE 653..654 "{"
+      R_BRACE 654..655 "}"
+  EXPORT_ASSIGNMENT 656..671
+    EXPORT_KW 656..662 "export"
+    EQ 663..664 "="
+    NAME_REF 665..670
+      IDENT 665..670 "value"
+    SEMICOLON 670..671 ";"
+  NAMESPACE_EXPORT_DECL 672..703
+    EXPORT_KW 672..678 "export"
+    AS_KW 679..681 "as"
+    NAMESPACE_KW 682..691 "namespace"
+    NAME 692..702
+      IDENT 692..702 "GlobalName"
+    SEMICOLON 702..703 ";"
+  EXPORT_DECL 704..714
+    EXPORT_KW 704..710 "export"
+    NAMED_EXPORTS 711..713
+      L_BRACE 711..712 "{"
+      R_BRACE 712..713 "}"
+    SEMICOLON 713..714 ";"
+  EOF 715..715 ""

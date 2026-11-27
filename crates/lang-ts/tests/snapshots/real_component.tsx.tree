@@ -1,0 +1,619 @@
+SOURCE_FILE 0..1602
+  IMPORT_DECL 0..60
+    IMPORT_KW 0..6 "import"
+    IMPORT_CLAUSE 7..46
+      NAME 7..12
+        IDENT 7..12 "React"
+      COMMA 12..13 ","
+      NAMED_IMPORTS 14..46
+        L_BRACE 14..15 "{"
+        IMPORT_SPECIFIER 16..25
+          NAME 16..25
+            IDENT 16..25 "useEffect"
+        COMMA 25..26 ","
+        IMPORT_SPECIFIER 27..34
+          NAME 27..34
+            IDENT 27..34 "useMemo"
+        COMMA 34..35 ","
+        IMPORT_SPECIFIER 36..44
+          NAME 36..44
+            IDENT 36..44 "useState"
+        R_BRACE 45..46 "}"
+    FROM_KW 47..51 "from"
+    STRING 52..59 "\"react\""
+    SEMICOLON 59..60 ";"
+  TYPE_ALIAS_DECL 62..119
+    TYPE_KW 62..66 "type"
+    NAME 67..71
+      IDENT 67..71 "Item"
+    EQ 72..73 "="
+    OBJECT_TYPE 74..118
+      L_BRACE 74..75 "{"
+      PROPERTY_SIGNATURE 76..87
+        IDENT 76..78 "id"
+        TYPE_ANNOTATION 78..86
+          COLON 78..79 ":"
+          TYPE_REF 80..86
+            IDENT 80..86 "number"
+        SEMICOLON 86..87 ";"
+      PROPERTY_SIGNATURE 88..102
+        IDENT 88..93 "title"
+        TYPE_ANNOTATION 93..101
+          COLON 93..94 ":"
+          TYPE_REF 95..101
+            IDENT 95..101 "string"
+        SEMICOLON 101..102 ";"
+      PROPERTY_SIGNATURE 103..116
+        IDENT 103..107 "done"
+        TYPE_ANNOTATION 107..116
+          COLON 107..108 ":"
+          TYPE_REF 109..116
+            IDENT 109..116 "boolean"
+      R_BRACE 117..118 "}"
+    SEMICOLON 118..119 ";"
+  INTERFACE_DECL 121..233
+    INTERFACE_KW 121..130 "interface"
+    NAME 131..136
+      IDENT 131..136 "Props"
+    OBJECT_TYPE 137..233
+      L_BRACE 137..138 "{"
+      PROPERTY_SIGNATURE 143..157
+        IDENT 143..148 "items"
+        TYPE_ANNOTATION 148..156
+          COLON 148..149 ":"
+          ARRAY_TYPE 150..156
+            TYPE_REF 150..154
+              IDENT 150..154 "Item"
+            L_BRACK 154..155 "["
+            R_BRACK 155..156 "]"
+        SEMICOLON 156..157 ";"
+      PROPERTY_SIGNATURE 162..193
+        IDENT 162..170 "onToggle"
+        TYPE_ANNOTATION 170..192
+          COLON 170..171 ":"
+          FUNCTION_TYPE 172..192
+            PARAM_LIST 172..184
+              L_PAREN 172..173 "("
+              PARAM 173..183
+                NAME 173..175
+                  IDENT 173..175 "id"
+                TYPE_ANNOTATION 175..183
+                  COLON 175..176 ":"
+                  TYPE_REF 177..183
+                    IDENT 177..183 "number"
+              R_PAREN 183..184 ")"
+            ARROW 185..187 "=>"
+            KEYWORD_TYPE 188..192
+              VOID_KW 188..192 "void"
+        SEMICOLON 192..193 ";"
+      PROPERTY_SIGNATURE 198..231
+        IDENT 198..204 "filter"
+        QUESTION 204..205 "?"
+        TYPE_ANNOTATION 205..230
+          COLON 205..206 ":"
+          UNION_TYPE 207..230
+            LITERAL_TYPE 207..212
+              STRING 207..212 "\"all\""
+            PIPE 213..214 "|"
+            LITERAL_TYPE 215..221
+              STRING 215..221 "\"open\""
+            PIPE 222..223 "|"
+            LITERAL_TYPE 224..230
+              STRING 224..230 "\"done\""
+        SEMICOLON 230..231 ";"
+      R_BRACE 232..233 "}"
+  FUNCTION_DECL 235..1563
+    EXPORT_KW 235..241 "export"
+    FUNCTION_KW 242..250 "function"
+    NAME 251..259
+      IDENT 251..259 "TodoList"
+    PARAM_LIST 259..303
+      L_PAREN 259..260 "("
+      PARAM 260..302
+        OBJECT_PATTERN 260..295
+          L_BRACE 260..261 "{"
+          BINDING_ELEMENT 262..267
+            NAME 262..267
+              IDENT 262..267 "items"
+          COMMA 267..268 ","
+          BINDING_ELEMENT 269..277
+            NAME 269..277
+              IDENT 269..277 "onToggle"
+          COMMA 277..278 ","
+          BINDING_ELEMENT 279..293
+            NAME 279..285
+              IDENT 279..285 "filter"
+            EQ 286..287 "="
+            LITERAL 288..293
+              STRING 288..293 "\"all\""
+          R_BRACE 294..295 "}"
+        TYPE_ANNOTATION 295..302
+          COLON 295..296 ":"
+          TYPE_REF 297..302
+            IDENT 297..302 "Props"
+      R_PAREN 302..303 ")"
+    BLOCK 304..1563
+      L_BRACE 304..305 "{"
+      VAR_DECL 310..349
+        CONST_KW 310..315 "const"
+        DECLARATOR 316..348
+          ARRAY_PATTERN 316..333
+            L_BRACK 316..317 "["
+            BINDING_ELEMENT 317..322
+              NAME 317..322
+                IDENT 317..322 "query"
+            COMMA 322..323 ","
+            BINDING_ELEMENT 324..332
+              NAME 324..332
+                IDENT 324..332 "setQuery"
+            R_BRACK 332..333 "]"
+          EQ 334..335 "="
+          CALL_EXPR 336..348
+            NAME_REF 336..344
+              IDENT 336..344 "useState"
+            ARG_LIST 344..348
+              L_PAREN 344..345 "("
+              LITERAL 345..347
+                STRING 345..347 "\"\""
+              R_PAREN 347..348 ")"
+        SEMICOLON 348..349 ";"
+      VAR_DECL 354..629
+        CONST_KW 354..359 "const"
+        DECLARATOR 360..628
+          NAME 360..367
+            IDENT 360..367 "visible"
+          EQ 368..369 "="
+          CALL_EXPR 370..628
+            NAME_REF 370..377
+              IDENT 370..377 "useMemo"
+            ARG_LIST 377..628
+              L_PAREN 377..378 "("
+              ARROW_FUNCTION 387..589
+                PARAM_LIST 387..389
+                  L_PAREN 387..388 "("
+                  R_PAREN 388..389 ")"
+                ARROW 390..392 "=>"
+                CALL_EXPR 405..589
+                  MEMBER_EXPR 405..523
+                    CALL_EXPR 405..499
+                      MEMBER_EXPR 405..434
+                        NAME_REF 405..410
+                          IDENT 405..410 "items"
+                        DOT 427..428 "."
+                        IDENT 428..434 "filter"
+                      ARG_LIST 434..499
+                        L_PAREN 434..435 "("
+                        ARROW_FUNCTION 435..498
+                          PARAM_LIST 435..441
+                            L_PAREN 435..436 "("
+                            PARAM 436..440
+                              NAME 436..440
+                                IDENT 436..440 "item"
+                            R_PAREN 440..441 ")"
+                          ARROW 442..444 "=>"
+                          BINARY_EXPR 445..498
+                            BINARY_EXPR 445..461
+                              NAME_REF 445..451
+                                IDENT 445..451 "filter"
+                              EQ3 452..455 "==="
+                              LITERAL 456..461
+                                STRING 456..461 "\"all\""
+                            PIPE2 462..464 "||"
+                            BINARY_EXPR 465..498
+                              PAREN_EXPR 465..484
+                                L_PAREN 465..466 "("
+                                BINARY_EXPR 466..483
+                                  NAME_REF 466..472
+                                    IDENT 466..472 "filter"
+                                  EQ3 473..476 "==="
+                                  LITERAL 477..483
+                                    STRING 477..483 "\"done\""
+                                R_PAREN 483..484 ")"
+                              EQ3 485..488 "==="
+                              MEMBER_EXPR 489..498
+                                NAME_REF 489..493
+                                  IDENT 489..493 "item"
+                                DOT 493..494 "."
+                                IDENT 494..498 "done"
+                        R_PAREN 498..499 ")"
+                    DOT 516..517 "."
+                    IDENT 517..523 "filter"
+                  ARG_LIST 523..589
+                    L_PAREN 523..524 "("
+                    ARROW_FUNCTION 524..588
+                      PARAM_LIST 524..530
+                        L_PAREN 524..525 "("
+                        PARAM 525..529
+                          NAME 525..529
+                            IDENT 525..529 "item"
+                        R_PAREN 529..530 ")"
+                      ARROW 531..533 "=>"
+                      CALL_EXPR 534..588
+                        MEMBER_EXPR 534..567
+                          CALL_EXPR 534..558
+                            MEMBER_EXPR 534..556
+                              MEMBER_EXPR 534..544
+                                NAME_REF 534..538
+                                  IDENT 534..538 "item"
+                                DOT 538..539 "."
+                                IDENT 539..544 "title"
+                              DOT 544..545 "."
+                              IDENT 545..556 "toLowerCase"
+                            ARG_LIST 556..558
+                              L_PAREN 556..557 "("
+                              R_PAREN 557..558 ")"
+                          DOT 558..559 "."
+                          IDENT 559..567 "includes"
+                        ARG_LIST 567..588
+                          L_PAREN 567..568 "("
+                          CALL_EXPR 568..587
+                            MEMBER_EXPR 568..585
+                              NAME_REF 568..573
+                                IDENT 568..573 "query"
+                              DOT 573..574 "."
+                              IDENT 574..585 "toLowerCase"
+                            ARG_LIST 585..587
+                              L_PAREN 585..586 "("
+                              R_PAREN 586..587 ")"
+                          R_PAREN 587..588 ")"
+                    R_PAREN 588..589 ")"
+              COMMA 589..590 ","
+              ARRAY_EXPR 599..621
+                L_BRACK 599..600 "["
+                NAME_REF 600..605
+                  IDENT 600..605 "items"
+                COMMA 605..606 ","
+                NAME_REF 607..613
+                  IDENT 607..613 "filter"
+                COMMA 613..614 ","
+                NAME_REF 615..620
+                  IDENT 615..620 "query"
+                R_BRACK 620..621 "]"
+              COMMA 621..622 ","
+              R_PAREN 627..628 ")"
+        SEMICOLON 628..629 ";"
+      EXPR_STMT 635..763
+        CALL_EXPR 635..762
+          NAME_REF 635..644
+            IDENT 635..644 "useEffect"
+          ARG_LIST 644..762
+            L_PAREN 644..645 "("
+            ARROW_FUNCTION 645..729
+              PARAM_LIST 645..647
+                L_PAREN 645..646 "("
+                R_PAREN 646..647 ")"
+              ARROW 648..650 "=>"
+              BLOCK 651..729
+                L_BRACE 651..652 "{"
+                EXPR_STMT 661..723
+                  ASSIGN_EXPR 661..722
+                    MEMBER_EXPR 661..675
+                      NAME_REF 661..669
+                        IDENT 661..669 "document"
+                      DOT 669..670 "."
+                      IDENT 670..675 "title"
+                    EQ 676..677 "="
+                    TEMPLATE_EXPR 678..722
+                      TEMPLATE_HEAD 678..681 "`${"
+                      MEMBER_EXPR 681..695
+                        NAME_REF 681..688
+                          IDENT 681..688 "visible"
+                        DOT 688..689 "."
+                        IDENT 689..695 "length"
+                      TEMPLATE_MIDDLE 695..702 "} of ${"
+                      MEMBER_EXPR 702..714
+                        NAME_REF 702..707
+                          IDENT 702..707 "items"
+                        DOT 707..708 "."
+                        IDENT 708..714 "length"
+                      TEMPLATE_TAIL 714..722 "} shown`"
+                  SEMICOLON 722..723 ";"
+                R_BRACE 728..729 "}"
+            COMMA 729..730 ","
+            ARRAY_EXPR 731..761
+              L_BRACK 731..732 "["
+              MEMBER_EXPR 732..746
+                NAME_REF 732..739
+                  IDENT 732..739 "visible"
+                DOT 739..740 "."
+                IDENT 740..746 "length"
+              COMMA 746..747 ","
+              MEMBER_EXPR 748..760
+                NAME_REF 748..753
+                  IDENT 748..753 "items"
+                DOT 753..754 "."
+                IDENT 754..760 "length"
+              R_BRACK 760..761 "]"
+            R_PAREN 761..762 ")"
+        SEMICOLON 762..763 ";"
+      IF_STMT 769..856
+        IF_KW 769..771 "if"
+        L_PAREN 772..773 "("
+        BINARY_EXPR 773..791
+          MEMBER_EXPR 773..785
+            NAME_REF 773..778
+              IDENT 773..778 "items"
+            DOT 778..779 "."
+            IDENT 779..785 "length"
+          EQ3 786..789 "==="
+          LITERAL 790..791
+            NUMBER 790..791 "0"
+        R_PAREN 791..792 ")"
+        BLOCK 793..856
+          L_BRACE 793..794 "{"
+          RETURN_STMT 803..850
+            RETURN_KW 803..809 "return"
+            JSX_ELEMENT 810..849
+              JSX_OPENING_ELEMENT 810..831
+                LT 810..811 "<"
+                IDENT 811..812 "p"
+                JSX_ATTRIBUTE 813..830
+                  IDENT 813..822 "className"
+                  EQ 822..823 "="
+                  STRING 823..830 "\"empty\""
+                GT 830..831 ">"
+              JSX_TEXT 831..845 "Nothing to do."
+              JSX_CLOSING_ELEMENT 845..849
+                LT 845..846 "<"
+                SLASH 846..847 "/"
+                IDENT 847..848 "p"
+                GT 848..849 ">"
+            SEMICOLON 849..850 ";"
+          R_BRACE 855..856 "}"
+      RETURN_STMT 862..1561
+        RETURN_KW 862..868 "return"
+        PAREN_EXPR 869..1560
+          L_PAREN 869..870 "("
+          JSX_ELEMENT 879..1554
+            JSX_OPENING_ELEMENT 879..907
+              LT 879..880 "<"
+              IDENT 880..887 "section"
+              JSX_ATTRIBUTE 888..906
+                IDENT 888..898 "aria-label"
+                EQ 898..899 "="
+                STRING 899..906 "\"todos\""
+              GT 906..907 ">"
+            JSX_SELF_CLOSING_ELEMENT 920..1015
+              LT 920..921 "<"
+              IDENT 921..926 "input"
+              JSX_ATTRIBUTE 927..940
+                IDENT 927..932 "value"
+                EQ 932..933 "="
+                JSX_EXPRESSION 933..940
+                  L_BRACE 933..934 "{"
+                  NAME_REF 934..939
+                    IDENT 934..939 "query"
+                  R_BRACE 939..940 "}"
+              JSX_ATTRIBUTE 941..991
+                IDENT 941..949 "onChange"
+                EQ 949..950 "="
+                JSX_EXPRESSION 950..991
+                  L_BRACE 950..951 "{"
+                  ARROW_FUNCTION 951..990
+                    PARAM_LIST 951..958
+                      L_PAREN 951..952 "("
+                      PARAM 952..957
+                        NAME 952..957
+                          IDENT 952..957 "event"
+                      R_PAREN 957..958 ")"
+                    ARROW 959..961 "=>"
+                    CALL_EXPR 962..990
+                      NAME_REF 962..970
+                        IDENT 962..970 "setQuery"
+                      ARG_LIST 970..990
+                        L_PAREN 970..971 "("
+                        MEMBER_EXPR 971..989
+                          MEMBER_EXPR 971..983
+                            NAME_REF 971..976
+                              IDENT 971..976 "event"
+                            DOT 976..977 "."
+                            IDENT 977..983 "target"
+                          DOT 983..984 "."
+                          IDENT 984..989 "value"
+                        R_PAREN 989..990 ")"
+                  R_BRACE 990..991 "}"
+              JSX_ATTRIBUTE 992..1012
+                IDENT 992..1003 "placeholder"
+                EQ 1003..1004 "="
+                STRING 1004..1012 "\"Search\""
+              SLASH 1013..1014 "/"
+              GT 1014..1015 ">"
+            JSX_ELEMENT 1028..1434
+              JSX_OPENING_ELEMENT 1028..1032
+                LT 1028..1029 "<"
+                IDENT 1029..1031 "ul"
+                GT 1031..1032 ">"
+              JSX_EXPRESSION 1049..1416
+                L_BRACE 1049..1050 "{"
+                CALL_EXPR 1050..1415
+                  MEMBER_EXPR 1050..1061
+                    NAME_REF 1050..1057
+                      IDENT 1050..1057 "visible"
+                    DOT 1057..1058 "."
+                    IDENT 1058..1061 "map"
+                  ARG_LIST 1061..1415
+                    L_PAREN 1061..1062 "("
+                    ARROW_FUNCTION 1062..1414
+                      PARAM_LIST 1062..1068
+                        L_PAREN 1062..1063 "("
+                        PARAM 1063..1067
+                          NAME 1063..1067
+                            IDENT 1063..1067 "item"
+                        R_PAREN 1067..1068 ")"
+                      ARROW 1069..1071 "=>"
+                      PAREN_EXPR 1072..1414
+                        L_PAREN 1072..1073 "("
+                        JSX_ELEMENT 1094..1396
+                          JSX_OPENING_ELEMENT 1094..1155
+                            LT 1094..1095 "<"
+                            IDENT 1095..1097 "li"
+                            JSX_ATTRIBUTE 1098..1111
+                              IDENT 1098..1101 "key"
+                              EQ 1101..1102 "="
+                              JSX_EXPRESSION 1102..1111
+                                L_BRACE 1102..1103 "{"
+                                MEMBER_EXPR 1103..1110
+                                  NAME_REF 1103..1107
+                                    IDENT 1103..1107 "item"
+                                  DOT 1107..1108 "."
+                                  IDENT 1108..1110 "id"
+                                R_BRACE 1110..1111 "}"
+                            JSX_ATTRIBUTE 1112..1154
+                              IDENT 1112..1121 "className"
+                              EQ 1121..1122 "="
+                              JSX_EXPRESSION 1122..1154
+                                L_BRACE 1122..1123 "{"
+                                CONDITIONAL_EXPR 1123..1153
+                                  MEMBER_EXPR 1123..1132
+                                    NAME_REF 1123..1127
+                                      IDENT 1123..1127 "item"
+                                    DOT 1127..1128 "."
+                                    IDENT 1128..1132 "done"
+                                  QUESTION 1133..1134 "?"
+                                  LITERAL 1135..1141
+                                    STRING 1135..1141 "\"done\""
+                                  COLON 1142..1143 ":"
+                                  NAME_REF 1144..1153
+                                    IDENT 1144..1153 "undefined"
+                                R_BRACE 1153..1154 "}"
+                            GT 1154..1155 ">"
+                          JSX_ELEMENT 1180..1370
+                            JSX_OPENING_ELEMENT 1180..1187
+                              LT 1180..1181 "<"
+                              IDENT 1181..1186 "label"
+                              GT 1186..1187 ">"
+                            JSX_SELF_CLOSING_ELEMENT 1216..1296
+                              LT 1216..1217 "<"
+                              IDENT 1217..1222 "input"
+                              JSX_ATTRIBUTE 1223..1238
+                                IDENT 1223..1227 "type"
+                                EQ 1227..1228 "="
+                                STRING 1228..1238 "\"checkbox\""
+                              JSX_ATTRIBUTE 1239..1258
+                                IDENT 1239..1246 "checked"
+                                EQ 1246..1247 "="
+                                JSX_EXPRESSION 1247..1258
+                                  L_BRACE 1247..1248 "{"
+                                  MEMBER_EXPR 1248..1257
+                                    NAME_REF 1248..1252
+                                      IDENT 1248..1252 "item"
+                                    DOT 1252..1253 "."
+                                    IDENT 1253..1257 "done"
+                                  R_BRACE 1257..1258 "}"
+                              JSX_ATTRIBUTE 1259..1293
+                                IDENT 1259..1267 "onChange"
+                                EQ 1267..1268 "="
+                                JSX_EXPRESSION 1268..1293
+                                  L_BRACE 1268..1269 "{"
+                                  ARROW_FUNCTION 1269..1292
+                                    PARAM_LIST 1269..1271
+                                      L_PAREN 1269..1270 "("
+                                      R_PAREN 1270..1271 ")"
+                                    ARROW 1272..1274 "=>"
+                                    CALL_EXPR 1275..1292
+                                      NAME_REF 1275..1283
+                                        IDENT 1275..1283 "onToggle"
+                                      ARG_LIST 1283..1292
+                                        L_PAREN 1283..1284 "("
+                                        MEMBER_EXPR 1284..1291
+                                          NAME_REF 1284..1288
+                                            IDENT 1284..1288 "item"
+                                          DOT 1288..1289 "."
+                                          IDENT 1289..1291 "id"
+                                        R_PAREN 1291..1292 ")"
+                                  R_BRACE 1292..1293 "}"
+                              SLASH 1294..1295 "/"
+                              GT 1295..1296 ">"
+                            JSX_EXPRESSION 1325..1337
+                              L_BRACE 1325..1326 "{"
+                              MEMBER_EXPR 1326..1336
+                                NAME_REF 1326..1330
+                                  IDENT 1326..1330 "item"
+                                DOT 1330..1331 "."
+                                IDENT 1331..1336 "title"
+                              R_BRACE 1336..1337 "}"
+                            JSX_CLOSING_ELEMENT 1362..1370
+                              LT 1362..1363 "<"
+                              SLASH 1363..1364 "/"
+                              IDENT 1364..1369 "label"
+                              GT 1369..1370 ">"
+                          JSX_CLOSING_ELEMENT 1391..1396
+                            LT 1391..1392 "<"
+                            SLASH 1392..1393 "/"
+                            IDENT 1393..1395 "li"
+                            GT 1395..1396 ">"
+                        R_PAREN 1413..1414 ")"
+                    R_PAREN 1414..1415 ")"
+                R_BRACE 1415..1416 "}"
+              JSX_CLOSING_ELEMENT 1429..1434
+                LT 1429..1430 "<"
+                SLASH 1430..1431 "/"
+                IDENT 1431..1433 "ul"
+                GT 1433..1434 ">"
+            JSX_EXPRESSION 1447..1535
+              L_BRACE 1447..1448 "{"
+              BINARY_EXPR 1448..1534
+                BINARY_EXPR 1448..1477
+                  MEMBER_EXPR 1448..1462
+                    NAME_REF 1448..1455
+                      IDENT 1448..1455 "visible"
+                    DOT 1455..1456 "."
+                    IDENT 1456..1462 "length"
+                  LT 1463..1464 "<"
+                  MEMBER_EXPR 1465..1477
+                    NAME_REF 1465..1470
+                      IDENT 1465..1470 "items"
+                    DOT 1470..1471 "."
+                    IDENT 1471..1477 "length"
+                AMP2 1478..1480 "&&"
+                JSX_ELEMENT 1481..1534
+                  JSX_OPENING_ELEMENT 1481..1488
+                    LT 1481..1482 "<"
+                    IDENT 1482..1487 "small"
+                    GT 1487..1488 ">"
+                  JSX_EXPRESSION 1488..1519
+                    L_BRACE 1488..1489 "{"
+                    BINARY_EXPR 1489..1518
+                      MEMBER_EXPR 1489..1501
+                        NAME_REF 1489..1494
+                          IDENT 1489..1494 "items"
+                        DOT 1494..1495 "."
+                        IDENT 1495..1501 "length"
+                      MINUS 1502..1503 "-"
+                      MEMBER_EXPR 1504..1518
+                        NAME_REF 1504..1511
+                          IDENT 1504..1511 "visible"
+                        DOT 1511..1512 "."
+                        IDENT 1512..1518 "length"
+                    R_BRACE 1518..1519 "}"
+                  JSX_TEXT 1519..1526 " hidden"
+                  JSX_CLOSING_ELEMENT 1526..1534
+                    LT 1526..1527 "<"
+                    SLASH 1527..1528 "/"
+                    IDENT 1528..1533 "small"
+                    GT 1533..1534 ">"
+              R_BRACE 1534..1535 "}"
+            JSX_CLOSING_ELEMENT 1544..1554
+              LT 1544..1545 "<"
+              SLASH 1545..1546 "/"
+              IDENT 1546..1553 "section"
+              GT 1553..1554 ">"
+          R_PAREN 1559..1560 ")"
+        SEMICOLON 1560..1561 ";"
+      R_BRACE 1562..1563 "}"
+  EXPORT_ASSIGNMENT 1565..1601
+    EXPORT_KW 1565..1571 "export"
+    DEFAULT_KW 1572..1579 "default"
+    CALL_EXPR 1580..1600
+      MEMBER_EXPR 1580..1590
+        NAME_REF 1580..1585
+          IDENT 1580..1585 "React"
+        DOT 1585..1586 "."
+        IDENT 1586..1590 "memo"
+      ARG_LIST 1590..1600
+        L_PAREN 1590..1591 "("
+        NAME_REF 1591..1599
+          IDENT 1591..1599 "TodoList"
+        R_PAREN 1599..1600 ")"
+    SEMICOLON 1600..1601 ";"
+  EOF 1602..1602 ""

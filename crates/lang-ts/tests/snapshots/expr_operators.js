@@ -1,0 +1,15 @@
+x = a + b - c * d / e % f ** g ** h;
+x = a << 1 >> 2 >>> 3;
+x = a < b && c <= d || e > f && g >= h;
+x = a == b != c === d !== e;
+x = a & b | c ^ ~d;
+x = a ?? b;
+x = (a || b) ?? c;
+x = cond ? yes : no ? maybe : never;
+x += 1; x -= 1; x *= 2; x /= 2; x %= 3; x **= 2;
+x <<= 1; x >>= 1; x >>>= 1; x &= 1; x |= 1; x ^= 1;
+x &&= y; x ||= y; x ??= y;
+x = (a, b, c);
+x = !a, y = -b, z = +c, w = typeof d, v = void 0, u = delete o.p;
+x = ++i + i++ - --j - j--;
+x = "key" in object && value instanceof Klass;

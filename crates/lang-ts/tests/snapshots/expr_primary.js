@@ -1,0 +1,16 @@
+x = [1, , 2, ...more];
+x = { a, b: 2, [key]: 3, "s": 4, 5: 6, ...spread, method() {}, get g() { return 1; }, set s(v) {}, async *gen() {}, async am() {} };
+x = `plain`;
+x = `a${b}c${`nested ${d}`}e`;
+x = /[a-z]+\/[/]/giu;
+x = this;
+x = null, y = true, z = false;
+x = 1_000n + 0x1Fn;
+x = function named() {};
+x = class Named extends Base {};
+x = new Date;
+x = new.target;
+x = import.meta.url;
+x = import("./module.js");
+x = (expression);
+x = #field in object;

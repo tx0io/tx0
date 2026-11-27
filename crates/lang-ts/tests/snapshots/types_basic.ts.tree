@@ -1,0 +1,252 @@
+SOURCE_FILE 0..491
+  TYPE_ALIAS_DECL 0..35
+    TYPE_KW 0..4 "type"
+    NAME 5..6
+      IDENT 5..6 "A"
+    EQ 7..8 "="
+    UNION_TYPE 9..34
+      TYPE_REF 9..15
+        IDENT 9..15 "string"
+      PIPE 16..17 "|"
+      TYPE_REF 18..24
+        IDENT 18..24 "number"
+      PIPE 25..26 "|"
+      TYPE_REF 27..34
+        IDENT 27..34 "boolean"
+    SEMICOLON 34..35 ";"
+  TYPE_ALIAS_DECL 36..57
+    TYPE_KW 36..40 "type"
+    NAME 41..42
+      IDENT 41..42 "B"
+    EQ 43..44 "="
+    UNION_TYPE 45..56
+      PIPE 45..46 "|"
+      LITERAL_TYPE 47..50
+        STRING 47..50 "\"a\""
+      PIPE 51..52 "|"
+      LITERAL_TYPE 53..56
+        STRING 53..56 "\"b\""
+    SEMICOLON 56..57 ";"
+  TYPE_ALIAS_DECL 58..82
+    TYPE_KW 58..62 "type"
+    NAME 63..64
+      IDENT 63..64 "C"
+    EQ 65..66 "="
+    INTERSECTION_TYPE 67..81
+      TYPE_REF 67..72
+        IDENT 67..72 "First"
+      AMP 73..74 "&"
+      TYPE_REF 75..81
+        IDENT 75..81 "Second"
+    SEMICOLON 81..82 ";"
+  TYPE_ALIAS_DECL 83..103
+    TYPE_KW 83..87 "type"
+    NAME 88..89
+      IDENT 88..89 "D"
+    EQ 90..91 "="
+    ARRAY_TYPE 92..102
+      ARRAY_TYPE 92..100
+        TYPE_REF 92..98
+          IDENT 92..98 "string"
+        L_BRACK 98..99 "["
+        R_BRACK 99..100 "]"
+      L_BRACK 100..101 "["
+      R_BRACK 101..102 "]"
+    SEMICOLON 102..103 ";"
+  TYPE_ALIAS_DECL 104..131
+    TYPE_KW 104..108 "type"
+    NAME 109..110
+      IDENT 109..110 "E"
+    EQ 111..112 "="
+    TYPE_OPERATOR 113..130
+      READONLY_KW 113..121 "readonly"
+      ARRAY_TYPE 122..130
+        TYPE_REF 122..128
+          IDENT 122..128 "string"
+        L_BRACK 128..129 "["
+        R_BRACK 129..130 "]"
+    SEMICOLON 130..131 ";"
+  TYPE_ALIAS_DECL 132..173
+    TYPE_KW 132..136 "type"
+    NAME 137..138
+      IDENT 137..138 "F"
+    EQ 139..140 "="
+    TUPLE_TYPE 141..172
+      L_BRACK 141..142 "["
+      TYPE_REF 142..148
+        IDENT 142..148 "string"
+      COMMA 148..149 ","
+      OPTIONAL_TYPE 150..157
+        TYPE_REF 150..156
+          IDENT 150..156 "number"
+        QUESTION 156..157 "?"
+      COMMA 157..158 ","
+      REST_TYPE 159..171
+        DOT3 159..162 "..."
+        ARRAY_TYPE 162..171
+          TYPE_REF 162..169
+            IDENT 162..169 "boolean"
+          L_BRACK 169..170 "["
+          R_BRACK 170..171 "]"
+      R_BRACK 171..172 "]"
+    SEMICOLON 172..173 ";"
+  TYPE_ALIAS_DECL 174..236
+    TYPE_KW 174..178 "type"
+    NAME 179..180
+      IDENT 179..180 "G"
+    EQ 181..182 "="
+    TUPLE_TYPE 183..235
+      L_BRACK 183..184 "["
+      NAMED_TUPLE_MEMBER 184..197
+        IDENT 184..189 "first"
+        COLON 189..190 ":"
+        TYPE_REF 191..197
+          IDENT 191..197 "string"
+      COMMA 197..198 ","
+      NAMED_TUPLE_MEMBER 199..214
+        IDENT 199..205 "second"
+        QUESTION 205..206 "?"
+        COLON 206..207 ":"
+        TYPE_REF 208..214
+          IDENT 208..214 "number"
+      COMMA 214..215 ","
+      NAMED_TUPLE_MEMBER 216..234
+        DOT3 216..219 "..."
+        IDENT 219..223 "rest"
+        COLON 223..224 ":"
+        ARRAY_TYPE 225..234
+          TYPE_REF 225..232
+            IDENT 225..232 "boolean"
+          L_BRACK 232..233 "["
+          R_BRACK 233..234 "]"
+      R_BRACK 234..235 "]"
+    SEMICOLON 235..236 ";"
+  TYPE_ALIAS_DECL 237..266
+    TYPE_KW 237..241 "type"
+    NAME 242..243
+      IDENT 242..243 "H"
+    EQ 244..245 "="
+    TYPE_OPERATOR 246..265
+      KEYOF_KW 246..251 "keyof"
+      TYPE_QUERY 252..265
+        TYPEOF_KW 252..258 "typeof"
+        IDENT 259..265 "object"
+    SEMICOLON 265..266 ";"
+  TYPE_ALIAS_DECL 267..291
+    TYPE_KW 267..271 "type"
+    NAME 272..273
+      IDENT 272..273 "I"
+    EQ 274..275 "="
+    INDEXED_ACCESS_TYPE 276..290
+      TYPE_REF 276..282
+        IDENT 276..282 "Person"
+      L_BRACK 282..283 "["
+      LITERAL_TYPE 283..289
+        STRING 283..289 "\"name\""
+      R_BRACK 289..290 "]"
+    SEMICOLON 290..291 ";"
+  TYPE_ALIAS_DECL 292..315
+    TYPE_KW 292..296 "type"
+    NAME 297..298
+      IDENT 297..298 "J"
+    EQ 299..300 "="
+    TYPE_OPERATOR 301..314
+      UNIQUE_KW 301..307 "unique"
+      TYPE_REF 308..314
+        IDENT 308..314 "symbol"
+    SEMICOLON 314..315 ";"
+  TYPE_ALIAS_DECL 316..378
+    TYPE_KW 316..320 "type"
+    NAME 321..322
+      IDENT 321..322 "K"
+    EQ 323..324 "="
+    UNION_TYPE 325..377
+      LITERAL_TYPE 325..327
+        MINUS 325..326 "-"
+        NUMBER 326..327 "1"
+      PIPE 328..329 "|"
+      LITERAL_TYPE 330..332
+        BIGINT 330..332 "1n"
+      PIPE 333..334 "|"
+      LITERAL_TYPE 335..339
+        TRUE_KW 335..339 "true"
+      PIPE 340..341 "|"
+      LITERAL_TYPE 342..346
+        NULL_KW 342..346 "null"
+      PIPE 347..348 "|"
+      KEYWORD_TYPE 349..353
+        VOID_KW 349..353 "void"
+      PIPE 354..355 "|"
+      TYPE_REF 356..365
+        IDENT 356..365 "undefined"
+      PIPE 366..367 "|"
+      LITERAL_TYPE 368..377
+        NO_SUBST_TEMPLATE 368..377 "`literal`"
+    SEMICOLON 377..378 ";"
+  TYPE_ALIAS_DECL 379..414
+    TYPE_KW 379..383 "type"
+    NAME 384..385
+      IDENT 384..385 "L"
+    EQ 386..387 "="
+    OBJECT_TYPE 388..413
+      L_BRACE 388..389 "{"
+      PROPERTY_SIGNATURE 390..400
+        IDENT 390..391 "a"
+        TYPE_ANNOTATION 391..399
+          COLON 391..392 ":"
+          TYPE_REF 393..399
+            IDENT 393..399 "string"
+        SEMICOLON 399..400 ";"
+      PROPERTY_SIGNATURE 401..411
+        IDENT 401..402 "b"
+        QUESTION 402..403 "?"
+        TYPE_ANNOTATION 403..411
+          COLON 403..404 ":"
+          TYPE_REF 405..411
+            IDENT 405..411 "number"
+      R_BRACE 412..413 "}"
+    SEMICOLON 413..414 ";"
+  TYPE_ALIAS_DECL 415..429
+    TYPE_KW 415..419 "type"
+    NAME 420..421
+      IDENT 420..421 "M"
+    EQ 422..423 "="
+    THIS_TYPE 424..428
+      THIS_KW 424..428 "this"
+    SEMICOLON 428..429 ";"
+  TYPE_ALIAS_DECL 430..460
+    TYPE_KW 430..434 "type"
+    NAME 435..436
+      IDENT 435..436 "N"
+    EQ 437..438 "="
+    TYPE_REF 439..459
+      IDENT 439..441 "ns"
+      DOT 441..442 "."
+      IDENT 442..451 "Qualified"
+      DOT 451..452 "."
+      IDENT 452..456 "Name"
+      TYPE_ARGS 456..459
+        LT 456..457 "<"
+        TYPE_REF 457..458
+          IDENT 457..458 "T"
+        GT 458..459 ">"
+    SEMICOLON 459..460 ";"
+  TYPE_ALIAS_DECL 461..490
+    TYPE_KW 461..465 "type"
+    NAME 466..467
+      IDENT 466..467 "O"
+    EQ 468..469 "="
+    ARRAY_TYPE 470..489
+      PAREN_TYPE 470..487
+        L_PAREN 470..471 "("
+        UNION_TYPE 471..486
+          TYPE_REF 471..477
+            IDENT 471..477 "string"
+          PIPE 478..479 "|"
+          TYPE_REF 480..486
+            IDENT 480..486 "number"
+        R_PAREN 486..487 ")"
+      L_BRACK 487..488 "["
+      R_BRACK 488..489 "]"
+    SEMICOLON 489..490 ";"
+  EOF 491..491 ""

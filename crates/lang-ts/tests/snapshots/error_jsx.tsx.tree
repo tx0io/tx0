@@ -1,0 +1,52 @@
+SOURCE_FILE 0..81
+  VAR_DECL 0..33
+    CONST_KW 0..5 "const"
+    DECLARATOR 6..32
+      NAME 6..7
+        IDENT 6..7 "a"
+      EQ 8..9 "="
+      JSX_ELEMENT 10..32
+        JSX_OPENING_ELEMENT 10..15
+          LT 10..11 "<"
+          IDENT 11..14 "div"
+          GT 14..15 ">"
+        JSX_TEXT 15..26 "text > more"
+        JSX_CLOSING_ELEMENT 26..32
+          LT 26..27 "<"
+          SLASH 27..28 "/"
+          IDENT 28..31 "div"
+          GT 31..32 ">"
+    SEMICOLON 32..33 ";"
+  VAR_DECL 34..57
+    CONST_KW 34..39 "const"
+    DECLARATOR 40..56
+      NAME 40..41
+        IDENT 40..41 "b"
+      EQ 42..43 "="
+      JSX_ELEMENT 44..56
+        JSX_OPENING_ELEMENT 44..50
+          LT 44..45 "<"
+          IDENT 45..49 "span"
+          GT 49..50 ">"
+        JSX_CLOSING_ELEMENT 50..56
+          LT 50..51 "<"
+          SLASH 51..52 "/"
+          IDENT 52..55 "div"
+          GT 55..56 ">"
+    SEMICOLON 56..57 ";"
+  VAR_DECL 58..81
+    CONST_KW 58..63 "const"
+    DECLARATOR 64..81
+      NAME 64..65
+        IDENT 64..65 "c"
+      EQ 66..67 "="
+      JSX_ELEMENT 68..81
+        JSX_OPENING_ELEMENT 68..71
+          LT 68..69 "<"
+          IDENT 69..70 "p"
+          GT 70..71 ">"
+        JSX_TEXT 71..81 "unclosed;\n"
+  EOF 81..81 ""
+error 20..21: unexpected token; did you mean `{'>'}` or `&gt;`?
+error 55..56: expected corresponding JSX closing tag for `span`
+error 81..81: JSX element has no corresponding closing tag

@@ -1,0 +1,70 @@
+SOURCE_FILE 0..76
+  ERROR 0..1
+    R_PAREN 0..1 ")"
+  ERROR 2..3
+    R_BRACK 2..3 "]"
+  ERROR 4..5
+    R_BRACE 4..5 "}"
+  VAR_DECL 6..19
+    CONST_KW 6..11 "const"
+    DECLARATOR 12..18
+      NAME 12..14
+        IDENT 12..14 "ok"
+      EQ 15..16 "="
+      LITERAL 17..18
+        NUMBER 17..18 "1"
+    SEMICOLON 18..19 ";"
+  ERROR 20..21
+    DECORATOR 20..21
+      AT 20..21 "@"
+  EMPTY_STMT 22..23
+    SEMICOLON 22..23 ";"
+  ERROR 24..25
+    EQ 24..25 "="
+  EXPR_STMT 26..28
+    LITERAL 26..27
+      NUMBER 26..27 "2"
+    SEMICOLON 27..28 ";"
+  VAR_DECL 29..41
+    LET_KW 29..32 "let"
+    DECLARATOR 33..41
+      NAME 33..37
+        IDENT 33..37 "fine"
+      EQ 38..39 "="
+      LITERAL 40..41
+        NUMBER 40..41 "3"
+  ERROR 42..43
+    R_BRACK 42..43 "]"
+  EMPTY_STMT 43..44
+    SEMICOLON 43..44 ";"
+  CLASS_DECL 45..75
+    CLASS_KW 45..50 "class"
+    NAME 51..52
+      IDENT 51..52 "A"
+    CLASS_BODY 53..75
+      L_BRACE 53..54 "{"
+      ERROR 55..56
+        EQ 55..56 "="
+      PROPERTY_DECL 57..59
+        NUMBER 57..58 "1"
+        SEMICOLON 58..59 ";"
+      METHOD 60..71
+        IDENT 60..66 "method"
+        PARAM_LIST 66..68
+          L_PAREN 66..67 "("
+          R_PAREN 67..68 ")"
+        BLOCK 69..71
+          L_BRACE 69..70 "{"
+          R_BRACE 70..71 "}"
+      ERROR 72..73
+        BANG 72..73 "!"
+      R_BRACE 74..75 "}"
+  EOF 76..76 ""
+error 0..1: declaration or statement expected
+error 2..3: declaration or statement expected
+error 4..5: declaration or statement expected
+error 22..23: expression expected
+error 24..25: declaration or statement expected
+error 42..43: `;` expected
+error 55..56: unexpected token; a constructor, method, accessor or property was expected
+error 72..73: unexpected token; a constructor, method, accessor or property was expected

@@ -1,0 +1,15 @@
+type A = string | number | boolean;
+type B = | "a" | "b";
+type C = First & Second;
+type D = string[][];
+type E = readonly string[];
+type F = [string, number?, ...boolean[]];
+type G = [first: string, second?: number, ...rest: boolean[]];
+type H = keyof typeof object;
+type I = Person["name"];
+type J = unique symbol;
+type K = -1 | 1n | true | null | void | undefined | `literal`;
+type L = { a: string; b?: number };
+type M = this;
+type N = ns.Qualified.Name<T>;
+type O = (string | number)[];

@@ -1,0 +1,22 @@
+import "side-effect";
+import def from "a";
+import * as ns from "b";
+import def2, { named, other as alias, "string name" as str } from "c";
+import type { T } from "d";
+import { type U, type as, type as as as } from "e";
+import json from "./data.json" with { type: "json" };
+import legacy from "./old.json" assert { type: "json" };
+import defer * as lazy from "f";
+import type from "g";
+import fs = require("fs");
+import Alias = Some.Namespace.Thing;
+export import Reexported = Other.Thing;
+export { a, b as c, d as default, type e };
+export * from "h";
+export * as space from "i";
+export type { V } from "j";
+export const value = 1;
+export default class {}
+export = value;
+export as namespace GlobalName;
+export {};

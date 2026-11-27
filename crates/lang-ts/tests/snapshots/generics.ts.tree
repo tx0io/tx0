@@ -1,0 +1,263 @@
+SOURCE_FILE 0..335
+  FUNCTION_DECL 0..76
+    FUNCTION_KW 0..8 "function"
+    NAME 9..10
+      IDENT 9..10 "f"
+    TYPE_PARAMS 10..71
+      LT 10..11 "<"
+      TYPE_PARAM 11..12
+        NAME 11..12
+          IDENT 11..12 "T"
+      COMMA 12..13 ","
+      TYPE_PARAM 14..29
+        NAME 14..15
+          IDENT 14..15 "U"
+        EXTENDS_KW 16..23 "extends"
+        TYPE_REF 24..25
+          IDENT 24..25 "T"
+        EQ 26..27 "="
+        TYPE_REF 28..29
+          IDENT 28..29 "T"
+      COMMA 29..30 ","
+      TYPE_PARAM 31..70
+        CONST_KW 31..36 "const"
+        NAME 37..38
+          IDENT 37..38 "V"
+        EXTENDS_KW 39..46 "extends"
+        TYPE_OPERATOR 47..65
+          READONLY_KW 47..55 "readonly"
+          ARRAY_TYPE 56..65
+            TYPE_REF 56..63
+              IDENT 56..63 "unknown"
+            L_BRACK 63..64 "["
+            R_BRACK 64..65 "]"
+        EQ 66..67 "="
+        TUPLE_TYPE 68..70
+          L_BRACK 68..69 "["
+          R_BRACK 69..70 "]"
+      GT 70..71 ">"
+    PARAM_LIST 71..73
+      L_PAREN 71..72 "("
+      R_PAREN 72..73 ")"
+    BLOCK 74..76
+      L_BRACE 74..75 "{"
+      R_BRACE 75..76 "}"
+  TYPE_ALIAS_DECL 77..128
+    TYPE_KW 77..81 "type"
+    NAME 82..90
+      IDENT 82..90 "Variance"
+    TYPE_PARAMS 90..113
+      LT 90..91 "<"
+      TYPE_PARAM 91..95
+        IN_KW 91..93 "in"
+        NAME 94..95
+          IDENT 94..95 "I"
+      COMMA 95..96 ","
+      TYPE_PARAM 97..102
+        OUT_KW 97..100 "out"
+        NAME 101..102
+          IDENT 101..102 "O"
+      COMMA 102..103 ","
+      TYPE_PARAM 104..112
+        IN_KW 104..106 "in"
+        OUT_KW 107..110 "out"
+        NAME 111..112
+          IDENT 111..112 "B"
+      GT 112..113 ">"
+    EQ 114..115 "="
+    FUNCTION_TYPE 116..127
+      PARAM_LIST 116..122
+        L_PAREN 116..117 "("
+        PARAM 117..121
+          NAME 117..118
+            IDENT 117..118 "i"
+          TYPE_ANNOTATION 118..121
+            COLON 118..119 ":"
+            TYPE_REF 120..121
+              IDENT 120..121 "I"
+        R_PAREN 121..122 ")"
+      ARROW 123..125 "=>"
+      TYPE_REF 126..127
+        IDENT 126..127 "O"
+    SEMICOLON 127..128 ";"
+  VAR_DECL 129..150
+    LET_KW 129..132 "let"
+    DECLARATOR 133..149
+      NAME 133..134
+        IDENT 133..134 "a"
+      EQ 135..136 "="
+      CALL_EXPR 137..149
+        NAME_REF 137..138
+          IDENT 137..138 "f"
+        TYPE_ARGS 138..146
+          LT 138..139 "<"
+          TYPE_REF 139..145
+            IDENT 139..145 "string"
+          GT 145..146 ">"
+        ARG_LIST 146..149
+          L_PAREN 146..147 "("
+          NAME_REF 147..148
+            IDENT 147..148 "x"
+          R_PAREN 148..149 ")"
+    SEMICOLON 149..150 ";"
+  VAR_DECL 151..169
+    LET_KW 151..154 "let"
+    DECLARATOR 155..168
+      NAME 155..156
+        IDENT 155..156 "b"
+      EQ 157..158 "="
+      BINARY_EXPR 159..168
+        BINARY_EXPR 159..164
+          NAME_REF 159..160
+            IDENT 159..160 "x"
+          LT 161..162 "<"
+          NAME_REF 163..164
+            IDENT 163..164 "y"
+        GT 165..166 ">"
+        NAME_REF 167..168
+          IDENT 167..168 "z"
+    SEMICOLON 168..169 ";"
+  VAR_DECL 170..184
+    LET_KW 170..173 "let"
+    DECLARATOR 174..183
+      NAME 174..175
+        IDENT 174..175 "c"
+      EQ 176..177 "="
+      BINARY_EXPR 178..183
+        NAME_REF 178..179
+          IDENT 178..179 "x"
+        LT 180..181 "<"
+        NAME_REF 182..183
+          IDENT 182..183 "y"
+    SEMICOLON 183..184 ";"
+  VAR_DECL 185..223
+    LET_KW 185..188 "let"
+    DECLARATOR 189..222
+      NAME 189..190
+        IDENT 189..190 "d"
+      EQ 191..192 "="
+      CALL_EXPR 193..222
+        NAME_REF 193..197
+          IDENT 193..197 "list"
+        TYPE_ARGS 197..219
+          LT 197..198 "<"
+          TYPE_REF 198..218
+            IDENT 198..203 "Array"
+            TYPE_ARGS 203..218
+              LT 203..204 "<"
+              TYPE_REF 204..217
+                IDENT 204..209 "Array"
+                TYPE_ARGS 209..217
+                  LT 209..210 "<"
+                  TYPE_REF 210..216
+                    IDENT 210..216 "number"
+                  GT 216..217 ">"
+              GT 217..218 ">"
+          GT 218..219 ">"
+        ARG_LIST 219..222
+          L_PAREN 219..220 "("
+          NAME_REF 220..221
+            IDENT 220..221 "y"
+          R_PAREN 221..222 ")"
+    SEMICOLON 222..223 ";"
+  VAR_DECL 224..251
+    LET_KW 224..227 "let"
+    DECLARATOR 228..237
+      NAME 228..229
+        IDENT 228..229 "e"
+      EQ 230..231 "="
+      BINARY_EXPR 232..237
+        NAME_REF 232..233
+          IDENT 232..233 "a"
+        LT 234..235 "<"
+        NAME_REF 236..237
+          IDENT 236..237 "b"
+    COMMA 237..238 ","
+    DECLARATOR 239..250
+      NAME 239..240
+        IDENT 239..240 "g"
+      EQ 241..242 "="
+      BINARY_EXPR 243..250
+        NAME_REF 243..244
+          IDENT 243..244 "c"
+        GT 245..246 ">"
+        PAREN_EXPR 247..250
+          L_PAREN 247..248 "("
+          NAME_REF 248..249
+            IDENT 248..249 "d"
+          R_PAREN 249..250 ")"
+    SEMICOLON 250..251 ";"
+  VAR_DECL 252..264
+    LET_KW 252..255 "let"
+    DECLARATOR 256..264
+      NAME 256..257
+        IDENT 256..257 "h"
+      EQ 258..259 "="
+      INSTANTIATION_EXPR 260..264
+        NAME_REF 260..261
+          IDENT 260..261 "f"
+        TYPE_ARGS 261..264
+          LT 261..262 "<"
+          TYPE_REF 262..263
+            IDENT 262..263 "T"
+          GT 263..264 ">"
+  EXPR_STMT 265..272
+    CALL_EXPR 265..271
+      NAME_REF 265..269
+        IDENT 265..269 "call"
+      ARG_LIST 269..271
+        L_PAREN 269..270 "("
+        R_PAREN 270..271 ")"
+    SEMICOLON 271..272 ";"
+  VAR_DECL 273..305
+    LET_KW 273..276 "let"
+    DECLARATOR 277..304
+      NAME 277..278
+        IDENT 277..278 "i"
+      TYPE_ANNOTATION 278..300
+        COLON 278..279 ":"
+        TYPE_REF 280..300
+          IDENT 280..285 "Array"
+          TYPE_ARGS 285..300
+            LT 285..286 "<"
+            TYPE_REF 286..299
+              IDENT 286..291 "Array"
+              TYPE_ARGS 291..299
+                LT 291..292 "<"
+                TYPE_REF 292..298
+                  IDENT 292..298 "number"
+                GT 298..299 ">"
+            GT 299..300 ">"
+      EQ 300..301 "="
+      ARRAY_EXPR 302..304
+        L_BRACK 302..303 "["
+        R_BRACK 303..304 "]"
+    SEMICOLON 304..305 ";"
+  VAR_DECL 306..334
+    LET_KW 306..309 "let"
+    DECLARATOR 310..321
+      NAME 310..311
+        IDENT 310..311 "j"
+      EQ 312..313 "="
+      BINARY_EXPR 314..321
+        NAME_REF 314..315
+          IDENT 314..315 "x"
+        GT 316..317 ">"
+        GT 317..318 ">"
+        GT 318..319 ">"
+        LITERAL 320..321
+          NUMBER 320..321 "1"
+    COMMA 321..322 ","
+    DECLARATOR 323..333
+      NAME 323..324
+        IDENT 323..324 "k"
+      EQ 325..326 "="
+      BINARY_EXPR 327..333
+        NAME_REF 327..328
+          IDENT 327..328 "y"
+        GT 329..330 ">"
+        EQ 330..331 "="
+        LITERAL 332..333
+          NUMBER 332..333 "2"
+    SEMICOLON 333..334 ";"
+  EOF 335..335 ""

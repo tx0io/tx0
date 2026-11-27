@@ -1,0 +1,159 @@
+SOURCE_FILE 0..285
+  INTERFACE_DECL 0..284
+    INTERFACE_KW 0..9 "interface"
+    NAME 10..15
+      IDENT 10..15 "Point"
+    EXTENDS_CLAUSE 16..38
+      EXTENDS_KW 16..23 "extends"
+      HERITAGE_TYPE 24..28
+        NAME_REF 24..28
+          IDENT 24..28 "Base"
+      COMMA 28..29 ","
+      HERITAGE_TYPE 30..38
+        NAME_REF 30..35
+          IDENT 30..35 "Other"
+        TYPE_ARGS 35..38
+          LT 35..36 "<"
+          TYPE_REF 36..37
+            IDENT 36..37 "T"
+          GT 37..38 ">"
+    OBJECT_TYPE 39..284
+      L_BRACE 39..40 "{"
+      PROPERTY_SIGNATURE 43..62
+        READONLY_KW 43..51 "readonly"
+        IDENT 52..53 "x"
+        TYPE_ANNOTATION 53..61
+          COLON 53..54 ":"
+          TYPE_REF 55..61
+            IDENT 55..61 "number"
+        SEMICOLON 61..62 ";"
+      PROPERTY_SIGNATURE 65..76
+        IDENT 65..66 "y"
+        QUESTION 66..67 "?"
+        TYPE_ANNOTATION 67..75
+          COLON 67..68 ":"
+          TYPE_REF 69..75
+            IDENT 69..75 "number"
+        SEMICOLON 75..76 ";"
+      CALL_SIGNATURE 79..99
+        PARAM_LIST 79..92
+          L_PAREN 79..80 "("
+          PARAM 80..91
+            NAME 80..83
+              IDENT 80..83 "arg"
+            TYPE_ANNOTATION 83..91
+              COLON 83..84 ":"
+              TYPE_REF 85..91
+                IDENT 85..91 "string"
+          R_PAREN 91..92 ")"
+        TYPE_ANNOTATION 92..98
+          COLON 92..93 ":"
+          KEYWORD_TYPE 94..98
+            VOID_KW 94..98 "void"
+        SEMICOLON 98..99 ";"
+      CONSTRUCT_SIGNATURE 102..129
+        NEW_KW 102..105 "new"
+        PARAM_LIST 106..121
+          L_PAREN 106..107 "("
+          PARAM 107..120
+            NAME 107..112
+              IDENT 107..112 "value"
+            TYPE_ANNOTATION 112..120
+              COLON 112..113 ":"
+              TYPE_REF 114..120
+                IDENT 114..120 "number"
+          R_PAREN 120..121 ")"
+        TYPE_ANNOTATION 121..128
+          COLON 121..122 ":"
+          TYPE_REF 123..128
+            IDENT 123..128 "Point"
+        SEMICOLON 128..129 ";"
+      METHOD_SIGNATURE 132..155
+        IDENT 132..138 "method"
+        TYPE_PARAMS 138..141
+          LT 138..139 "<"
+          TYPE_PARAM 139..140
+            NAME 139..140
+              IDENT 139..140 "T"
+          GT 140..141 ">"
+        PARAM_LIST 141..151
+          L_PAREN 141..142 "("
+          PARAM 142..150
+            NAME 142..147
+              IDENT 142..147 "value"
+            TYPE_ANNOTATION 147..150
+              COLON 147..148 ":"
+              TYPE_REF 149..150
+                IDENT 149..150 "T"
+          R_PAREN 150..151 ")"
+        TYPE_ANNOTATION 151..154
+          COLON 151..152 ":"
+          TYPE_REF 153..154
+            IDENT 153..154 "T"
+        SEMICOLON 154..155 ";"
+      METHOD_SIGNATURE 158..176
+        IDENT 158..166 "optional"
+        QUESTION 166..167 "?"
+        PARAM_LIST 167..169
+          L_PAREN 167..168 "("
+          R_PAREN 168..169 ")"
+        TYPE_ANNOTATION 169..175
+          COLON 169..170 ":"
+          KEYWORD_TYPE 171..175
+            VOID_KW 171..175 "void"
+        SEMICOLON 175..176 ";"
+      INDEX_SIGNATURE 179..203
+        L_BRACK 179..180 "["
+        PARAM 180..193
+          NAME 180..185
+            IDENT 180..185 "index"
+          TYPE_ANNOTATION 185..193
+            COLON 185..186 ":"
+            TYPE_REF 187..193
+              IDENT 187..193 "number"
+        R_BRACK 193..194 "]"
+        TYPE_ANNOTATION 194..202
+          COLON 194..195 ":"
+          TYPE_REF 196..202
+            IDENT 196..202 "string"
+        SEMICOLON 202..203 ";"
+      GET_ACCESSOR 206..225
+        GET_KW 206..209 "get"
+        IDENT 210..214 "size"
+        PARAM_LIST 214..216
+          L_PAREN 214..215 "("
+          R_PAREN 215..216 ")"
+        TYPE_ANNOTATION 216..224
+          COLON 216..217 ":"
+          TYPE_REF 218..224
+            IDENT 218..224 "number"
+        SEMICOLON 224..225 ";"
+      SET_ACCESSOR 228..252
+        SET_KW 228..231 "set"
+        IDENT 232..236 "size"
+        PARAM_LIST 236..251
+          L_PAREN 236..237 "("
+          PARAM 237..250
+            NAME 237..242
+              IDENT 237..242 "value"
+            TYPE_ANNOTATION 242..250
+              COLON 242..243 ":"
+              TYPE_REF 244..250
+                IDENT 244..250 "number"
+          R_PAREN 250..251 ")"
+        SEMICOLON 251..252 ";"
+      PROPERTY_SIGNATURE 255..273
+        STRING 255..263 "\"quoted\""
+        TYPE_ANNOTATION 263..272
+          COLON 263..264 ":"
+          TYPE_REF 265..272
+            IDENT 265..272 "boolean"
+        COMMA 272..273 ","
+      PROPERTY_SIGNATURE 274..282
+        NUMBER 274..275 "1"
+        TYPE_ANNOTATION 275..282
+          COLON 275..276 ":"
+          TYPE_REF 277..282
+            IDENT 277..282 "never"
+      R_BRACE 283..284 "}"
+  EOF 285..285 ""

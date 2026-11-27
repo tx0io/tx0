@@ -1,0 +1,178 @@
+SOURCE_FILE 0..470
+  ENUM_DECL 0..47
+    ENUM_KW 0..4 "enum"
+    NAME 5..10
+      IDENT 5..10 "Color"
+    L_BRACE 11..12 "{"
+    ENUM_MEMBER 13..16
+      IDENT 13..16 "Red"
+    COMMA 16..17 ","
+    ENUM_MEMBER 18..29
+      IDENT 18..23 "Green"
+      EQ 24..25 "="
+      LITERAL 26..29
+        STRING 26..29 "\"g\""
+    COMMA 29..30 ","
+    ENUM_MEMBER 31..44
+      IDENT 31..35 "Blue"
+      EQ 36..37 "="
+      BINARY_EXPR 38..44
+        LITERAL 38..39
+          NUMBER 38..39 "1"
+        LT 40..41 "<"
+        LT 41..42 "<"
+        LITERAL 43..44
+          NUMBER 43..44 "2"
+    COMMA 44..45 ","
+    R_BRACE 46..47 "}"
+  ENUM_DECL 48..87
+    CONST_KW 48..53 "const"
+    ENUM_KW 54..58 "enum"
+    NAME 59..64
+      IDENT 59..64 "Flags"
+    L_BRACE 65..66 "{"
+    ENUM_MEMBER 67..75
+      IDENT 67..71 "None"
+      EQ 72..73 "="
+      LITERAL 74..75
+        NUMBER 74..75 "0"
+    COMMA 75..76 ","
+    ENUM_MEMBER 77..85
+      IDENT 77..80 "All"
+      EQ 81..82 "="
+      PREFIX_EXPR 83..85
+        TILDE 83..84 "~"
+        LITERAL 84..85
+          NUMBER 84..85 "0"
+    R_BRACE 86..87 "}"
+  ENUM_DECL 88..114
+    DECLARE_KW 88..95 "declare"
+    ENUM_KW 96..100 "enum"
+    NAME 101..108
+      IDENT 101..108 "Ambient"
+    L_BRACE 109..110 "{"
+    ENUM_MEMBER 111..112
+      IDENT 111..112 "A"
+    R_BRACE 113..114 "}"
+  MODULE_DECL 115..184
+    NAMESPACE_KW 115..124 "namespace"
+    NAME 125..130
+      IDENT 125..130 "Outer"
+    DOT 130..131 "."
+    NAME 131..136
+      IDENT 131..136 "Inner"
+    MODULE_BLOCK 137..184
+      L_BRACE 137..138 "{"
+      VAR_DECL 141..160
+        EXPORT_KW 141..147 "export"
+        CONST_KW 148..153 "const"
+        DECLARATOR 154..159
+          NAME 154..155
+            IDENT 154..155 "x"
+          EQ 156..157 "="
+          LITERAL 158..159
+            NUMBER 158..159 "1"
+        SEMICOLON 159..160 ";"
+      MODULE_DECL 163..182
+        NAMESPACE_KW 163..172 "namespace"
+        NAME 173..179
+          IDENT 173..179 "Deeper"
+        MODULE_BLOCK 180..182
+          L_BRACE 180..181 "{"
+          R_BRACE 181..182 "}"
+      R_BRACE 183..184 "}"
+  MODULE_DECL 185..201
+    MODULE_KW 185..191 "module"
+    NAME 192..198
+      IDENT 192..198 "Legacy"
+    MODULE_BLOCK 199..201
+      L_BRACE 199..200 "{"
+      R_BRACE 200..201 "}"
+  MODULE_DECL 202..260
+    DECLARE_KW 202..209 "declare"
+    MODULE_KW 210..216 "module"
+    STRING 217..227 "\"external\""
+    MODULE_BLOCK 228..260
+      L_BRACE 228..229 "{"
+      FUNCTION_DECL 232..258
+        EXPORT_KW 232..238 "export"
+        FUNCTION_KW 239..247 "function"
+        NAME 248..249
+          IDENT 248..249 "f"
+        PARAM_LIST 249..251
+          L_PAREN 249..250 "("
+          R_PAREN 250..251 ")"
+        TYPE_ANNOTATION 251..257
+          COLON 251..252 ":"
+          KEYWORD_TYPE 253..257
+            VOID_KW 253..257 "void"
+        SEMICOLON 257..258 ";"
+      R_BRACE 259..260 "}"
+  MODULE_DECL 261..288
+    DECLARE_KW 261..268 "declare"
+    MODULE_KW 269..275 "module"
+    STRING 276..287 "\"shorthand\""
+    SEMICOLON 287..288 ";"
+  MODULE_DECL 289..345
+    DECLARE_KW 289..296 "declare"
+    GLOBAL_KW 297..303 "global"
+    MODULE_BLOCK 304..345
+      L_BRACE 304..305 "{"
+      INTERFACE_DECL 308..343
+        INTERFACE_KW 308..317 "interface"
+        NAME 318..324
+          IDENT 318..324 "Window"
+        OBJECT_TYPE 325..343
+          L_BRACE 325..326 "{"
+          PROPERTY_SIGNATURE 327..341
+            IDENT 327..333 "custom"
+            TYPE_ANNOTATION 333..341
+              COLON 333..334 ":"
+              TYPE_REF 335..341
+                IDENT 335..341 "string"
+          R_BRACE 342..343 "}"
+      R_BRACE 344..345 "}"
+  VAR_DECL 346..376
+    DECLARE_KW 346..353 "declare"
+    CONST_KW 354..359 "const"
+    DECLARATOR 360..375
+      NAME 360..367
+        IDENT 360..367 "version"
+      TYPE_ANNOTATION 367..375
+        COLON 367..368 ":"
+        TYPE_REF 369..375
+          IDENT 369..375 "string"
+    SEMICOLON 375..376 ";"
+  VAR_DECL 377..405
+    DECLARE_KW 377..384 "declare"
+    LET_KW 385..388 "let"
+    DECLARATOR 389..404
+      NAME 389..396
+        IDENT 389..396 "mutable"
+      TYPE_ANNOTATION 396..404
+        COLON 396..397 ":"
+        TYPE_REF 398..404
+          IDENT 398..404 "number"
+    SEMICOLON 404..405 ";"
+  FUNCTION_DECL 406..439
+    DECLARE_KW 406..413 "declare"
+    FUNCTION_KW 414..422 "function"
+    NAME 423..430
+      IDENT 423..430 "ambient"
+    PARAM_LIST 430..432
+      L_PAREN 430..431 "("
+      R_PAREN 431..432 ")"
+    TYPE_ANNOTATION 432..438
+      COLON 432..433 ":"
+      KEYWORD_TYPE 434..438
+        VOID_KW 434..438 "void"
+    SEMICOLON 438..439 ";"
+  CLASS_DECL 440..469
+    DECLARE_KW 440..447 "declare"
+    CLASS_KW 448..453 "class"
+    NAME 454..466
+      IDENT 454..466 "AmbientClass"
+    CLASS_BODY 467..469
+      L_BRACE 467..468 "{"
+      R_BRACE 468..469 "}"
+  EOF 470..470 ""

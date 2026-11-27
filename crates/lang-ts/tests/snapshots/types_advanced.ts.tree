@@ -1,0 +1,496 @@
+SOURCE_FILE 0..980
+  TYPE_ALIAS_DECL 0..71
+    TYPE_KW 0..4 "type"
+    NAME 5..9
+      IDENT 5..9 "Cond"
+    TYPE_PARAMS 9..12
+      LT 9..10 "<"
+      TYPE_PARAM 10..11
+        NAME 10..11
+          IDENT 10..11 "T"
+      GT 11..12 ">"
+    EQ 13..14 "="
+    CONDITIONAL_TYPE 15..70
+      TYPE_REF 15..16
+        IDENT 15..16 "T"
+      EXTENDS_KW 17..24 "extends"
+      TYPE_REF 25..31
+        IDENT 25..31 "string"
+      QUESTION 32..33 "?"
+      LITERAL_TYPE 34..37
+        STRING 34..37 "\"s\""
+      COLON 38..39 ":"
+      CONDITIONAL_TYPE 40..70
+        TYPE_REF 40..41
+          IDENT 40..41 "T"
+        EXTENDS_KW 42..49 "extends"
+        TYPE_REF 50..56
+          IDENT 50..56 "number"
+        QUESTION 57..58 "?"
+        LITERAL_TYPE 59..62
+          STRING 59..62 "\"n\""
+        COLON 63..64 ":"
+        TYPE_REF 65..70
+          IDENT 65..70 "never"
+    SEMICOLON 70..71 ";"
+  TYPE_ALIAS_DECL 72..126
+    TYPE_KW 72..76 "type"
+    NAME 77..85
+      IDENT 77..85 "Inferred"
+    TYPE_PARAMS 85..88
+      LT 85..86 "<"
+      TYPE_PARAM 86..87
+        NAME 86..87
+          IDENT 86..87 "T"
+      GT 87..88 ">"
+    EQ 89..90 "="
+    CONDITIONAL_TYPE 91..125
+      TYPE_REF 91..92
+        IDENT 91..92 "T"
+      EXTENDS_KW 93..100 "extends"
+      TYPE_REF 101..117
+        IDENT 101..108 "Promise"
+        TYPE_ARGS 108..117
+          LT 108..109 "<"
+          INFER_TYPE 109..116
+            INFER_KW 109..114 "infer"
+            TYPE_PARAM 115..116
+              NAME 115..116
+                IDENT 115..116 "U"
+          GT 116..117 ">"
+      QUESTION 118..119 "?"
+      TYPE_REF 120..121
+        IDENT 120..121 "U"
+      COLON 122..123 ":"
+      TYPE_REF 124..125
+        IDENT 124..125 "T"
+    SEMICOLON 125..126 ";"
+  TYPE_ALIAS_DECL 127..208
+    TYPE_KW 127..131 "type"
+    NAME 132..143
+      IDENT 132..143 "Constrained"
+    TYPE_PARAMS 143..146
+      LT 143..144 "<"
+      TYPE_PARAM 144..145
+        NAME 144..145
+          IDENT 144..145 "T"
+      GT 145..146 ">"
+    EQ 147..148 "="
+    CONDITIONAL_TYPE 149..207
+      TYPE_REF 149..150
+        IDENT 149..150 "T"
+      EXTENDS_KW 151..158 "extends"
+      TUPLE_TYPE 159..195
+        L_BRACK 159..160 "["
+        INFER_TYPE 160..182
+          INFER_KW 160..165 "infer"
+          TYPE_PARAM 166..182
+            NAME 166..167
+              IDENT 166..167 "H"
+            EXTENDS_KW 168..175 "extends"
+            TYPE_REF 176..182
+              IDENT 176..182 "string"
+        COMMA 182..183 ","
+        REST_TYPE 184..194
+          DOT3 184..187 "..."
+          INFER_TYPE 187..194
+            INFER_KW 187..192 "infer"
+            TYPE_PARAM 193..194
+              NAME 193..194
+                IDENT 193..194 "R"
+        R_BRACK 194..195 "]"
+      QUESTION 196..197 "?"
+      TYPE_REF 198..199
+        IDENT 198..199 "H"
+      COLON 200..201 ":"
+      TYPE_REF 202..207
+        IDENT 202..207 "never"
+    SEMICOLON 207..208 ";"
+  TYPE_ALIAS_DECL 209..261
+    TYPE_KW 209..213 "type"
+    NAME 214..220
+      IDENT 214..220 "Mapped"
+    TYPE_PARAMS 220..223
+      LT 220..221 "<"
+      TYPE_PARAM 221..222
+        NAME 221..222
+          IDENT 221..222 "T"
+      GT 222..223 ">"
+    EQ 224..225 "="
+    MAPPED_TYPE 226..260
+      L_BRACE 226..227 "{"
+      READONLY_KW 228..236 "readonly"
+      L_BRACK 237..238 "["
+      TYPE_PARAM 238..250
+        NAME 238..239
+          IDENT 238..239 "K"
+        IN_KW 240..242 "in"
+        TYPE_OPERATOR 243..250
+          KEYOF_KW 243..248 "keyof"
+          TYPE_REF 249..250
+            IDENT 249..250 "T"
+      R_BRACK 250..251 "]"
+      QUESTION 251..252 "?"
+      TYPE_ANNOTATION 252..258
+        COLON 252..253 ":"
+        INDEXED_ACCESS_TYPE 254..258
+          TYPE_REF 254..255
+            IDENT 254..255 "T"
+          L_BRACK 255..256 "["
+          TYPE_REF 256..257
+            IDENT 256..257 "K"
+          R_BRACK 257..258 "]"
+      R_BRACE 259..260 "}"
+    SEMICOLON 260..261 ";"
+  TYPE_ALIAS_DECL 262..317
+    TYPE_KW 262..266 "type"
+    NAME 267..274
+      IDENT 267..274 "Removed"
+    TYPE_PARAMS 274..277
+      LT 274..275 "<"
+      TYPE_PARAM 275..276
+        NAME 275..276
+          IDENT 275..276 "T"
+      GT 276..277 ">"
+    EQ 278..279 "="
+    MAPPED_TYPE 280..316
+      L_BRACE 280..281 "{"
+      MINUS 282..283 "-"
+      READONLY_KW 283..291 "readonly"
+      L_BRACK 292..293 "["
+      TYPE_PARAM 293..305
+        NAME 293..294
+          IDENT 293..294 "K"
+        IN_KW 295..297 "in"
+        TYPE_OPERATOR 298..305
+          KEYOF_KW 298..303 "keyof"
+          TYPE_REF 304..305
+            IDENT 304..305 "T"
+      R_BRACK 305..306 "]"
+      MINUS 306..307 "-"
+      QUESTION 307..308 "?"
+      TYPE_ANNOTATION 308..314
+        COLON 308..309 ":"
+        INDEXED_ACCESS_TYPE 310..314
+          TYPE_REF 310..311
+            IDENT 310..311 "T"
+          L_BRACK 311..312 "["
+          TYPE_REF 312..313
+            IDENT 312..313 "K"
+          R_BRACK 313..314 "]"
+      R_BRACE 315..316 "}"
+    SEMICOLON 316..317 ";"
+  TYPE_ALIAS_DECL 318..401
+    TYPE_KW 318..322 "type"
+    NAME 323..330
+      IDENT 323..330 "Renamed"
+    TYPE_PARAMS 330..333
+      LT 330..331 "<"
+      TYPE_PARAM 331..332
+        NAME 331..332
+          IDENT 331..332 "T"
+      GT 332..333 ">"
+    EQ 334..335 "="
+    MAPPED_TYPE 336..400
+      L_BRACE 336..337 "{"
+      L_BRACK 338..339 "["
+      TYPE_PARAM 339..351
+        NAME 339..340
+          IDENT 339..340 "K"
+        IN_KW 341..343 "in"
+        TYPE_OPERATOR 344..351
+          KEYOF_KW 344..349 "keyof"
+          TYPE_REF 350..351
+            IDENT 350..351 "T"
+      AS_KW 352..354 "as"
+      TEMPLATE_LITERAL_TYPE 355..385
+        TEMPLATE_HEAD 355..361 "`get${"
+        TYPE_REF 361..383
+          IDENT 361..371 "Capitalize"
+          TYPE_ARGS 371..383
+            LT 371..372 "<"
+            INTERSECTION_TYPE 372..382
+              TYPE_REF 372..373
+                IDENT 372..373 "K"
+              AMP 374..375 "&"
+              TYPE_REF 376..382
+                IDENT 376..382 "string"
+            GT 382..383 ">"
+        TEMPLATE_TAIL 383..385 "}`"
+      R_BRACK 385..386 "]"
+      TYPE_ANNOTATION 386..398
+        COLON 386..387 ":"
+        FUNCTION_TYPE 388..398
+          PARAM_LIST 388..390
+            L_PAREN 388..389 "("
+            R_PAREN 389..390 ")"
+          ARROW 391..393 "=>"
+          INDEXED_ACCESS_TYPE 394..398
+            TYPE_REF 394..395
+              IDENT 394..395 "T"
+            L_BRACK 395..396 "["
+            TYPE_REF 396..397
+              IDENT 396..397 "K"
+            R_BRACK 397..398 "]"
+      R_BRACE 399..400 "}"
+    SEMICOLON 400..401 ";"
+  TYPE_ALIAS_DECL 402..447
+    TYPE_KW 402..406 "type"
+    NAME 407..415
+      IDENT 407..415 "Template"
+    EQ 416..417 "="
+    TEMPLATE_LITERAL_TYPE 418..446
+      TEMPLATE_HEAD 418..428 "`prefix-${"
+      TYPE_REF 428..434
+        IDENT 428..434 "string"
+      TEMPLATE_MIDDLE 434..438 "}-${"
+      TYPE_REF 438..444
+        IDENT 438..444 "number"
+      TEMPLATE_TAIL 444..446 "}`"
+    SEMICOLON 446..447 ";"
+  TYPE_ALIAS_DECL 448..490
+    TYPE_KW 448..452 "type"
+    NAME 453..455
+      IDENT 453..455 "Fn"
+    EQ 456..457 "="
+    FUNCTION_TYPE 458..489
+      PARAM_LIST 458..481
+        L_PAREN 458..459 "("
+        PARAM 459..468
+          NAME 459..460
+            IDENT 459..460 "a"
+          TYPE_ANNOTATION 460..468
+            COLON 460..461 ":"
+            TYPE_REF 462..468
+              IDENT 462..468 "string"
+        COMMA 468..469 ","
+        PARAM 470..480
+          NAME 470..471
+            IDENT 470..471 "b"
+          QUESTION 471..472 "?"
+          TYPE_ANNOTATION 472..480
+            COLON 472..473 ":"
+            TYPE_REF 474..480
+              IDENT 474..480 "number"
+        R_PAREN 480..481 ")"
+      ARROW 482..484 "=>"
+      KEYWORD_TYPE 485..489
+        VOID_KW 485..489 "void"
+    SEMICOLON 489..490 ";"
+  TYPE_ALIAS_DECL 491..534
+    TYPE_KW 491..495 "type"
+    NAME 496..500
+      IDENT 496..500 "Ctor"
+    EQ 501..502 "="
+    CONSTRUCTOR_TYPE 503..533
+      NEW_KW 503..506 "new"
+      PARAM_LIST 507..523
+        L_PAREN 507..508 "("
+        PARAM 508..522
+          DOT3 508..511 "..."
+          NAME 511..515
+            IDENT 511..515 "args"
+          TYPE_ANNOTATION 515..522
+            COLON 515..516 ":"
+            ARRAY_TYPE 517..522
+              TYPE_REF 517..520
+                IDENT 517..520 "any"
+              L_BRACK 520..521 "["
+              R_BRACK 521..522 "]"
+        R_PAREN 522..523 ")"
+      ARROW 524..526 "=>"
+      TYPE_REF 527..533
+        IDENT 527..533 "object"
+    SEMICOLON 533..534 ";"
+  TYPE_ALIAS_DECL 535..581
+    TYPE_KW 535..539 "type"
+    NAME 540..552
+      IDENT 540..552 "AbstractCtor"
+    EQ 553..554 "="
+    CONSTRUCTOR_TYPE 555..580
+      ABSTRACT_KW 555..563 "abstract"
+      NEW_KW 564..567 "new"
+      PARAM_LIST 568..570
+        L_PAREN 568..569 "("
+        R_PAREN 569..570 ")"
+      ARROW 571..573 "=>"
+      TYPE_REF 574..580
+        IDENT 574..580 "object"
+    SEMICOLON 580..581 ";"
+  TYPE_ALIAS_DECL 582..616
+    TYPE_KW 582..586 "type"
+    NAME 587..594
+      IDENT 587..594 "Generic"
+    EQ 595..596 "="
+    FUNCTION_TYPE 597..615
+      TYPE_PARAMS 597..600
+        LT 597..598 "<"
+        TYPE_PARAM 598..599
+          NAME 598..599
+            IDENT 598..599 "T"
+        GT 599..600 ">"
+      PARAM_LIST 600..610
+        L_PAREN 600..601 "("
+        PARAM 601..609
+          NAME 601..606
+            IDENT 601..606 "value"
+          TYPE_ANNOTATION 606..609
+            COLON 606..607 ":"
+            TYPE_REF 608..609
+              IDENT 608..609 "T"
+        R_PAREN 609..610 ")"
+      ARROW 611..613 "=>"
+      TYPE_REF 614..615
+        IDENT 614..615 "T"
+    SEMICOLON 615..616 ";"
+  TYPE_ALIAS_DECL 617..666
+    TYPE_KW 617..621 "type"
+    NAME 622..630
+      IDENT 622..630 "Imported"
+    EQ 631..632 "="
+    IMPORT_TYPE 633..665
+      IMPORT_KW 633..639 "import"
+      L_PAREN 639..640 "("
+      LITERAL_TYPE 640..650
+        STRING 640..650 "\"./module\""
+      R_PAREN 650..651 ")"
+      DOT 651..652 "."
+      IDENT 652..657 "Thing"
+      TYPE_ARGS 657..665
+        LT 657..658 "<"
+        TYPE_REF 658..664
+          IDENT 658..664 "string"
+        GT 664..665 ">"
+    SEMICOLON 665..666 ";"
+  TYPE_ALIAS_DECL 667..708
+    TYPE_KW 667..671 "type"
+    NAME 672..679
+      IDENT 672..679 "Queried"
+    EQ 680..681 "="
+    IMPORT_TYPE 682..707
+      TYPEOF_KW 682..688 "typeof"
+      IMPORT_KW 689..695 "import"
+      L_PAREN 695..696 "("
+      LITERAL_TYPE 696..706
+        STRING 696..706 "\"./module\""
+      R_PAREN 706..707 ")"
+    SEMICOLON 707..708 ";"
+  TYPE_ALIAS_DECL 709..748
+    TYPE_KW 709..713 "type"
+    NAME 714..722
+      IDENT 714..722 "Instance"
+    EQ 723..724 "="
+    TYPE_QUERY 725..747
+      TYPEOF_KW 725..731 "typeof"
+      IDENT 732..739 "factory"
+      TYPE_ARGS 739..747
+        LT 739..740 "<"
+        TYPE_REF 740..746
+          IDENT 740..746 "string"
+        GT 746..747 ">"
+    SEMICOLON 747..748 ";"
+  FUNCTION_DECL 749..800
+    DECLARE_KW 749..756 "declare"
+    FUNCTION_KW 757..765 "function"
+    NAME 766..774
+      IDENT 766..774 "isString"
+    PARAM_LIST 774..786
+      L_PAREN 774..775 "("
+      PARAM 775..785
+        NAME 775..776
+          IDENT 775..776 "x"
+        TYPE_ANNOTATION 776..785
+          COLON 776..777 ":"
+          TYPE_REF 778..785
+            IDENT 778..785 "unknown"
+      R_PAREN 785..786 ")"
+    TYPE_ANNOTATION 786..799
+      COLON 786..787 ":"
+      TYPE_PREDICATE 788..799
+        IDENT 788..789 "x"
+        IS_KW 790..792 "is"
+        TYPE_REF 793..799
+          IDENT 793..799 "string"
+    SEMICOLON 799..800 ";"
+  FUNCTION_DECL 801..848
+    DECLARE_KW 801..808 "declare"
+    FUNCTION_KW 809..817 "function"
+    NAME 818..824
+      ASSERT_KW 818..824 "assert"
+    PARAM_LIST 824..836
+      L_PAREN 824..825 "("
+      PARAM 825..835
+        NAME 825..826
+          IDENT 825..826 "x"
+        TYPE_ANNOTATION 826..835
+          COLON 826..827 ":"
+          TYPE_REF 828..835
+            IDENT 828..835 "unknown"
+      R_PAREN 835..836 ")"
+    TYPE_ANNOTATION 836..847
+      COLON 836..837 ":"
+      TYPE_PREDICATE 838..847
+        ASSERTS_KW 838..845 "asserts"
+        IDENT 846..847 "x"
+    SEMICOLON 847..848 ";"
+  FUNCTION_DECL 849..908
+    DECLARE_KW 849..856 "declare"
+    FUNCTION_KW 857..865 "function"
+    NAME 866..874
+      IDENT 866..874 "assertIs"
+    PARAM_LIST 874..886
+      L_PAREN 874..875 "("
+      PARAM 875..885
+        NAME 875..876
+          IDENT 875..876 "x"
+        TYPE_ANNOTATION 876..885
+          COLON 876..877 ":"
+          TYPE_REF 878..885
+            IDENT 878..885 "unknown"
+      R_PAREN 885..886 ")"
+    TYPE_ANNOTATION 886..907
+      COLON 886..887 ":"
+      TYPE_PREDICATE 888..907
+        ASSERTS_KW 888..895 "asserts"
+        IDENT 896..897 "x"
+        IS_KW 898..900 "is"
+        TYPE_REF 901..907
+          IDENT 901..907 "string"
+    SEMICOLON 907..908 ";"
+  CLASS_DECL 909..955
+    DECLARE_KW 909..916 "declare"
+    CLASS_KW 917..922 "class"
+    NAME 923..927
+      IDENT 923..927 "Node"
+    CLASS_BODY 928..955
+      L_BRACE 928..929 "{"
+      METHOD 930..953
+        IDENT 930..936 "isLeaf"
+        PARAM_LIST 936..938
+          L_PAREN 936..937 "("
+          R_PAREN 937..938 ")"
+        TYPE_ANNOTATION 938..952
+          COLON 938..939 ":"
+          TYPE_PREDICATE 940..952
+            THIS_TYPE 940..944
+              THIS_KW 940..944 "this"
+            IS_KW 945..947 "is"
+            TYPE_REF 948..952
+              IDENT 948..952 "Leaf"
+        SEMICOLON 952..953 ";"
+      R_BRACE 954..955 "}"
+  TYPE_ALIAS_DECL 956..979
+    TYPE_KW 956..960 "type"
+    NAME 961..964
+      IDENT 961..964 "Doc"
+    EQ 965..966 "="
+    JSDOC_TYPE 967..978
+      QUESTION 967..968 "?"
+      UNION_TYPE 968..978
+        TYPE_REF 968..974
+          IDENT 968..974 "string"
+        PIPE 975..976 "|"
+        JSDOC_TYPE 977..978
+          STAR 977..978 "*"
+    SEMICOLON 978..979 ";"
+  EOF 980..980 ""
