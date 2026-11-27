@@ -21,8 +21,10 @@ mod builtin_prototype_change;
 mod callback_over_holes;
 mod callback_this;
 mod cast_through_unknown;
+mod comment_in_jsx_text;
 mod compare_to_true_false;
 mod cond_assign;
+mod conditional_hook_call;
 mod constant_binary_expression;
 mod constructor_adds_nothing;
 mod declaration_reassign;
@@ -35,6 +37,7 @@ mod duplicate_condition;
 mod duplicate_key;
 mod duplicate_parameter;
 mod dynamic_scope_with;
+mod element_content_conflict;
 mod empty_block;
 mod empty_catch;
 mod empty_interface;
@@ -52,19 +55,23 @@ mod html_string_sink;
 mod identical_branches;
 mod identical_operands;
 mod impossible_length_check;
+mod index_as_key;
 mod index_of_misuse;
 mod instance_replaced_by_return;
 mod interface_constructor_method;
 mod leftover_debugger;
 mod legacy_introspection;
 mod legacy_module_keyword;
+mod legacy_ref_name;
 mod let_annotation_repeats_literal;
+mod list_item_without_key;
 mod literal_widening_assertion;
 mod loss_of_precision;
 mod lost_increment;
 mod membership_test_misuse;
 mod namespace_object_call;
 mod nan_equality_test;
+mod needless_fragment;
 mod needless_non_null;
 mod negated_equality_operand;
 mod negative_zero_comparison;
@@ -91,8 +98,10 @@ mod regexp_bad_argument;
 mod reject_with_non_error;
 mod relational_chain;
 mod repeated_collection_element;
+mod repeated_jsx_attribute;
 mod repeated_type_member;
 mod return_skips_catch;
+mod script_url;
 mod self_assignment;
 mod self_comparison;
 mod set_lists_character_twice;
@@ -100,6 +109,7 @@ mod setter_value_discarded;
 mod shell_command_string;
 mod sort_without_comparator;
 mod sparse_array;
+mod state_write_without_render;
 mod swapped_assign_operator;
 mod template_in_string;
 mod this_alias;
@@ -114,6 +124,8 @@ mod unsafe_finally;
 mod unsafe_negation;
 mod unsafe_optional_chaining;
 mod unthrown_error;
+mod unused_import;
+mod unused_local;
 mod useless_catch;
 mod useless_expression;
 mod wrapper_type_annotation;
@@ -236,6 +248,18 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(html_string_sink::HtmlStringSink::new()),
         Box::new(predictable_secret::PredictableSecret::new()),
         Box::new(shell_command_string::ShellCommandString::new()),
+        Box::new(list_item_without_key::ListItemWithoutKey::new()),
+        Box::new(index_as_key::IndexAsKey::new()),
+        Box::new(element_content_conflict::ElementContentConflict::new()),
+        Box::new(repeated_jsx_attribute::RepeatedJsxAttribute::new()),
+        Box::new(comment_in_jsx_text::CommentInJsxText::new()),
+        Box::new(script_url::ScriptUrl::new()),
+        Box::new(legacy_ref_name::LegacyRefName::new()),
+        Box::new(conditional_hook_call::ConditionalHookCall::new()),
+        Box::new(state_write_without_render::StateWriteWithoutRender::new()),
+        Box::new(needless_fragment::NeedlessFragment::new()),
+        Box::new(unused_import::UnusedImport::new()),
+        Box::new(unused_local::UnusedLocal::new()),
     ]
 }
 

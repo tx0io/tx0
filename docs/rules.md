@@ -83,6 +83,7 @@ finds and why it is precise.
 | `tx0/ts:duplicate-condition` | default | warning | bug | a condition of an if-else chain repeats an earlier one |
 | `tx0/ts:duplicate-key` | default | warning | bug | an object literal gives the same key twice |
 | `tx0/ts:duplicate-parameter` | default | warning | bug | a function has two parameters of the same name |
+| `tx0/ts:element-content-conflict` | default | error | bug | a JSX element has children together with `dangerouslySetInnerHTML`, or is a void element with children |
 | `tx0/ts:getter-without-return` | default | warning | bug | a getter has no `return`, so reading the property gives `undefined` |
 | `tx0/ts:global-assign` | default | warning | bug | a built-in global is assigned another value |
 | `tx0/ts:identical-branches` | default | warning | bug | every branch of an if-else or conditional expression is the same |
@@ -103,6 +104,7 @@ finds and why it is precise.
 | `tx0/ts:regex-never-matches` | default | warning | bug | a pattern contains `[]`, a set that no character fits |
 | `tx0/ts:regexp-bad-argument` | default | error | bug | `RegExp` is given a malformed pattern or unknown flags as literals, which throws |
 | `tx0/ts:relational-chain` | default | warning | bug | `a < b < c` compares the boolean result of `a < b` with `c` |
+| `tx0/ts:repeated-jsx-attribute` | default | warning | bug | a JSX element sets the same attribute twice, and the first value is ignored |
 | `tx0/ts:return-skips-catch` | default | warning | bug | a promise returned from a `try` block without `await` escapes its `catch` and `finally` |
 | `tx0/ts:self-assignment` | default | warning | bug | a variable is assigned to itself |
 | `tx0/ts:setter-value-discarded` | default | warning | bug | a value returned from a setter is discarded by every assignment |
@@ -124,7 +126,9 @@ finds and why it is precise.
 | `tx0/ts:boxed-primitive` | recommended | warning | bug | `new String`, `new Number` or `new Boolean` creates an object instead of a primitive |
 | `tx0/ts:builtin-prototype-change` | recommended | warning | smell | the prototype of a built-in such as `Array` gains or changes a member for the whole program |
 | `tx0/ts:callback-this` | recommended | warning | bug | a function expression given to an array method uses `this`, which is `undefined` there |
+| `tx0/ts:comment-in-jsx-text` | recommended | warning | bug | text between JSX tags starts with `//` or `/*` and is rendered instead of being a comment |
 | `tx0/ts:cond-assign` | recommended | warning | bug | a condition is an assignment, which may be a mistyped comparison |
+| `tx0/ts:conditional-hook-call` | recommended | warning | bug | a React hook is called only on some renders, behind a condition, loop or early return |
 | `tx0/ts:constructor-adds-nothing` | recommended | warning | smell | a constructor does only what the implicit one would |
 | `tx0/ts:declaration-reassign` | recommended | warning | bug | the name of a function or class declaration is assigned another value |
 | `tx0/ts:dynamic-scope-with` | recommended | warning | smell | names inside `with (obj)` resolve against an object at run time |
@@ -141,6 +145,8 @@ finds and why it is precise.
 | `tx0/ts:leftover-debugger` | recommended | warning | smell | execution pauses at a `debugger` keyword left in the code |
 | `tx0/ts:legacy-introspection` | recommended | warning | smell | code reaches for `__proto__`, `arguments.callee` or another pre-standard property |
 | `tx0/ts:legacy-module-keyword` | recommended | warning | style | a namespace is declared with the old keyword `module` |
+| `tx0/ts:legacy-ref-name` | recommended | warning | bug | a JSX `ref` is given as a plain name in quotes, which current React ignores |
+| `tx0/ts:list-item-without-key` | recommended | warning | bug | a JSX element rendered as part of a list has no `key` |
 | `tx0/ts:literal-widening-assertion` | recommended | warning | smell | a literal is asserted with `as` to the primitive type it already has |
 | `tx0/ts:needless-non-null` | recommended | warning | smell | a `!` is applied to a value that can never be `null` or `undefined` |
 | `tx0/ts:negated-equality-operand` | recommended | warning | bug | `!a === b` negates the left operand instead of the comparison |
@@ -152,10 +158,14 @@ finds and why it is precise.
 | `tx0/ts:reject-with-non-error` | recommended | warning | smell | a literal is thrown or used to reject a promise, so it carries no stack trace |
 | `tx0/ts:repeated-collection-element` | recommended | warning | smell | the initial values of a `Set` list the same literal twice |
 | `tx0/ts:repeated-type-member` | recommended | warning | smell | a union or intersection type lists the same type twice |
+| `tx0/ts:script-url` | recommended | warning | security, cwe-79 | a `javascript:` URL runs its text as code when it is followed |
 | `tx0/ts:set-lists-character-twice` | recommended | warning | smell | a `[...]` set in a pattern lists one character twice |
 | `tx0/ts:shell-command-string` | recommended | warning | security, cwe-78 | a command line built from values is run through a shell by `child_process` |
 | `tx0/ts:sparse-array` | recommended | warning | bug | an array literal has a hole between two elements |
+| `tx0/ts:state-write-without-render` | recommended | warning | bug | a class component writes `this.state` outside the constructor, which does not render |
 | `tx0/ts:unawaited-async-call` | recommended | warning | bug | the promise of an async call inside an async function is dropped without `await` |
+| `tx0/ts:unused-import` | recommended | warning | smell | an imported name is never used in the file |
+| `tx0/ts:unused-local` | recommended | warning | smell | a local variable, function or class is declared but never read |
 | `tx0/ts:useless-expression` | recommended | warning | bug | an expression statement has no effect |
 | `tx0/ts:wrapper-type-annotation` | recommended | warning | smell | a type is written as `String`, `Number` or another wrapper object instead of the primitive |
 | `tx0/ts:angle-bracket-assertion` | strict | warning | style | a type assertion is written `<T>value` instead of `value as T` |
@@ -166,8 +176,10 @@ finds and why it is precise.
 | `tx0/ts:eqeqeq` | strict | warning | style | `==` or `!=` compares with type conversion |
 | `tx0/ts:explicit-any` | strict | warning | style | a type is written as `any`, which switches off type checking for the value |
 | `tx0/ts:glued-quoted-strings` | strict | warning | style | two quoted strings on one line are glued with `+` |
+| `tx0/ts:index-as-key` | strict | warning | smell | a list element's `key` is its index in the array |
 | `tx0/ts:instance-replaced-by-return` | strict | warning | bug | a `return` with a value in a constructor replaces or drops the new instance |
 | `tx0/ts:let-annotation-repeats-literal` | strict | warning | style | a `let` initialized with a literal is annotated with the type it would get anyway |
+| `tx0/ts:needless-fragment` | strict | warning | style | a JSX fragment wraps a single element or sits directly inside another element |
 | `tx0/ts:no-var` | strict | warning | style | a variable is declared with `var` |
 | `tx0/ts:optional-also-undefined` | strict | warning | style | a parameter or property marked `?` also lists `undefined` in its type |
 | `tx0/ts:parse-int-without-radix` | strict | warning | style | `parseInt` is called without a radix |

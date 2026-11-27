@@ -577,6 +577,24 @@ pub(crate) fn simple_type_name(node: SyntaxNode<'_>) -> Option<&str> {
     Some(token_str(name))
 }
 
+/// The names that `typeof` queries in type positions start with, as `config` in
+/// `typeof config.port`. The name resolution does not follow these, so rules that ask
+/// whether a name is used look here too.
+pub(crate) fn type_query_names<'a>(cx: &tx0_rule::Context<'a>) -> Vec<&'a [u8]> {
+    let mut names: Vec<&[u8]> = cx
+        .nodes_of(tx0_ts::kind::TYPE_QUERY)
+        .filter_map(|q| {
+            q.tokens()
+                .find(|t| t.kind() == IDENT || is_name_token(*t))
+                .filter(|t| t.kind() != tx0_ts::kind::TYPEOF_KW)
+        })
+        .map(tx0_syntax::SyntaxToken::text)
+        .collect();
+    names.sort_unstable();
+    names.dedup();
+    names
+}
+
 /// The innermost function around a node, as listed in [`FUNCTIONS`].
 pub(crate) fn enclosing_function(node: SyntaxNode<'_>) -> Option<SyntaxNode<'_>> {
     node.ancestors().find(|a| FUNCTIONS.contains(&a.kind()))

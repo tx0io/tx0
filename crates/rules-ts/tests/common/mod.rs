@@ -13,12 +13,32 @@ pub(crate) fn rule(name: &str) -> Box<dyn Rule> {
 
 /// Checks a rule on an annotated example and its variants, in every dialect that reads the
 /// example without errors. TypeScript must be one of them.
+#[allow(dead_code)]
 pub(crate) fn example(name: &str, text: &str) {
     let rule = rule(name);
     let mut dialects = 0;
     for dialect in [Dialect::TYPESCRIPT, Dialect::JAVASCRIPT, Dialect::TSX] {
         if !tx0_ts::parse(text.as_bytes(), dialect).errors().is_empty() {
             assert!(dialect != Dialect::TYPESCRIPT, "the example is not valid TypeScript");
+            continue;
+        }
+        let pack = pack_with(dialect, Vec::new());
+        check_example(&pack, rule.as_ref(), text);
+        check_variants(&pack, rule.as_ref(), text, VARIANTS);
+        dialects += 1;
+    }
+    assert!(dialects > 0);
+}
+
+/// Checks a rule on an annotated example with JSX and its variants, in TypeScript with JSX
+/// and, if it reads the example without errors, in JavaScript.
+#[allow(dead_code)]
+pub(crate) fn example_tsx(name: &str, text: &str) {
+    let rule = rule(name);
+    let mut dialects = 0;
+    for dialect in [Dialect::TSX, Dialect::JAVASCRIPT] {
+        if !tx0_ts::parse(text.as_bytes(), dialect).errors().is_empty() {
+            assert!(dialect != Dialect::TSX, "the example is not valid TypeScript with JSX");
             continue;
         }
         let pack = pack_with(dialect, Vec::new());
