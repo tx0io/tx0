@@ -35,7 +35,7 @@
 //! segments that stay empty are unmapped, except a heap's last one; memory freed after one
 //! file and needed again for the next is not faulted in twice. A thread that ends hands back
 //! everything it can, and [`trim`] does the same on demand, for servers that go idle. Up to
-//! 16 MiB of freed huge blocks per heap are kept for reuse, because analyses allocate and
+//! 8 MiB of freed huge blocks per heap are kept for reuse, because analyses allocate and
 //! free buffers of similar size file after file.
 
 use std::alloc::{GlobalAlloc, Layout};
@@ -108,8 +108,8 @@ mod imp {
     /// How long free units stay resident at least, so that memory freed after one file and
     /// needed again for the next is not handed back and faulted in again in between.
     const PURGE_DELAY_NS: u64 = 250_000_000;
-    const HUGE_CACHE_SLOTS: usize = 8;
-    const HUGE_CACHE_BYTES: usize = 16 << 20;
+    const HUGE_CACHE_SLOTS: usize = 4;
+    const HUGE_CACHE_BYTES: usize = 8 << 20;
     /// A huge block that shrinks by at least this much gives the tail back.
     const HUGE_SHRINK: usize = 1 << 20;
 
