@@ -54,6 +54,7 @@ finds and why it is precise.
 | `tx0/go:busy-wait` | recommended | warning | bug, concurrency, performance | a loop spins on the processor while it waits, with an empty body or a `select` whose `default` does nothing |
 | `tx0/go:context-key-basic-type` | recommended | warning | bug | a context value is stored under a key of a predeclared type, which other packages can collide with |
 | `tx0/go:copied-lock` | recommended | warning | bug, concurrency | a value that contains a lock is copied |
+| `tx0/go:deep-nesting` | recommended | warning | maintainability | control statements are nested deeper than the configured maximum |
 | `tx0/go:defer-in-loop` | recommended | warning | performance, resources | a `defer` inside a loop runs only when the function returns |
 | `tx0/go:empty-critical-section` | recommended | warning | bug, concurrency | a lock is released right after it is taken, protecting nothing |
 | `tx0/go:exit-skips-defer` | recommended | warning | bug, resources | the program exits from a function after a `defer`, so the deferred call never runs |
@@ -61,8 +62,11 @@ finds and why it is precise.
 | `tx0/go:fixed-temp-path` | recommended | warning | security, cwe-377 | a file is created under a fixed name in a shared temporary directory |
 | `tx0/go:fresh-context-with-parameter` | recommended | warning | bug | a function that is given a context starts a new one with `context.Background()` or `context.TODO()` |
 | `tx0/go:goroutine-stuck-sending` | recommended | warning | bug, concurrency, resources | a goroutine sends its result on an unbuffered channel that the function may stop waiting for, and then blocks forever |
+| `tx0/go:high-complexity` | recommended | warning | maintainability | a function has more independent paths through it than the configured maximum |
 | `tx0/go:http-error-without-return` | recommended | warning | bug | a handler writes an error response and then carries on as if the request had succeeded |
 | `tx0/go:ignored-error` | recommended | warning | bug | the error of a standard library call that changes files, the environment or a value is dropped |
+| `tx0/go:long-function` | recommended | warning | maintainability | a function has more lines of code than the configured maximum |
+| `tx0/go:long-parameter-list` | recommended | warning | maintainability | a function takes more parameters than the configured maximum |
 | `tx0/go:nil-dereference` | recommended | warning | bug | a nil pointer, map or slice is used in a way that panics |
 | `tx0/go:predictable-random-secret` | recommended | warning | security, cwe-338 | a token, key, password or salt is made from `math/rand`, whose output can be predicted |
 | `tx0/go:regexp-in-loop` | recommended | warning | performance | a constant regular expression is compiled on every iteration of a loop |
@@ -83,6 +87,7 @@ finds and why it is precise.
 | `tx0/go:world-writable-file` | recommended | warning | security, cwe-732 | the mode of a file is changed to one that lets every user write to it |
 | `tx0/go:writer-not-flushed` | recommended | warning | bug, resources | a buffering or compressing writer is never flushed or closed, so its last bytes are lost |
 | `tx0/go:bool-literal-comparison` | strict | warning | style | a value is compared with `true` or `false` |
+| `tx0/go:complex-condition` | strict | warning | maintainability | a boolean expression chains more `&&` and `||` operators than the configured maximum |
 | `tx0/go:context-field` | strict | warning | maintainability | a struct type keeps a `context.Context` in a field |
 | `tx0/go:context-not-first` | strict | warning | style | a function takes a `context.Context` after other parameters |
 | `tx0/go:cookie-without-protection` | strict | warning | security, cwe-614, cwe-1004 | a cookie is made without `Secure` or without `HttpOnly` |
@@ -90,10 +95,14 @@ finds and why it is precise.
 | `tx0/go:error-not-wrapped` | strict | warning | maintainability | `fmt.Errorf` prints an error with `%v` or `%s`, so callers cannot unwrap it |
 | `tx0/go:errors-new-sprintf` | strict | warning | style | `errors.New(fmt.Sprintf(...))` can be written as `fmt.Errorf(...)` |
 | `tx0/go:hardcoded-credential` | strict | warning | security, cwe-798 | a password, secret or token is written into the source as a string literal |
+| `tx0/go:large-switch` | strict | warning | maintainability | a switch has more cases than the configured maximum |
+| `tx0/go:long-file` | strict | warning | maintainability | a file has more lines of code than the configured maximum |
+| `tx0/go:long-line` | strict | warning | style | a line is longer than the configured maximum |
 | `tx0/go:mergeable-cases` | strict | warning | style | adjacent cases of a switch have the same body |
 | `tx0/go:profiling-endpoint-import` | strict | warning | security, cwe-489 | `net/http/pprof` is imported for its side effect, which adds profiling endpoints to the default server |
 | `tx0/go:redundant-break` | strict | warning | style | a `break` ends a case that would end anyway |
 | `tx0/go:time-sub-now` | strict | warning | style | a difference with `time.Now()` can be written with `time.Since` or `time.Until` |
+| `tx0/go:too-many-returns` | strict | warning | maintainability | a function has more `return` statements than the configured maximum |
 | `tx0/go:weak-hash` | strict | warning | security, cwe-328 | MD5 or SHA-1 is used, whose collisions can be produced at will |
 
 ## Python

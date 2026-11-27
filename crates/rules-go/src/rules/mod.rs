@@ -12,11 +12,13 @@ mod atomic_result_assigned;
 mod bool_literal_comparison;
 mod busy_wait;
 mod compare_new_error;
+mod complex_condition;
 mod context_field;
 mod context_key_basic_type;
 mod context_not_first;
 mod cookie_without_protection;
 mod copied_lock;
+mod deep_nesting;
 mod defer_before_error_check;
 mod defer_in_loop;
 mod discarded_result;
@@ -37,6 +39,7 @@ mod fresh_context_with_parameter;
 mod function_compared_with_nil;
 mod goroutine_stuck_sending;
 mod hardcoded_credential;
+mod high_complexity;
 mod http_error_without_return;
 mod identical_arguments;
 mod identical_branches;
@@ -44,6 +47,11 @@ mod identical_operands;
 mod ignored_error;
 mod impossible_sign_check;
 mod ineffective_recover;
+mod large_switch;
+mod long_file;
+mod long_function;
+mod long_line;
+mod long_parameter_list;
 mod lost_cancel;
 mod mergeable_cases;
 mod mismatched_unlock;
@@ -74,6 +82,7 @@ mod struct_tag;
 mod swapped_assign_operator;
 mod time_sub_now;
 mod tls_verification_disabled;
+mod too_many_returns;
 mod transaction_not_rolled_back;
 mod trim_cutset_repeats;
 mod unbounded_decompression;
@@ -91,6 +100,7 @@ mod wrong_loop_direction;
 mod wrong_loop_variable;
 
 /// Every rule of the pack.
+#[allow(clippy::too_many_lines, reason = "a list of every rule, which reads best in one piece")]
 #[must_use]
 pub fn all() -> Vec<Box<dyn Rule>> {
     vec![
@@ -177,6 +187,15 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(unbounded_decompression::UnboundedDecompression::new()),
         Box::new(unescaped_template_content::UnescapedTemplateContent::new()),
         Box::new(world_writable_file::WorldWritableFile::new()),
+        Box::new(complex_condition::ComplexCondition::new()),
+        Box::new(deep_nesting::DeepNesting::new()),
+        Box::new(high_complexity::HighComplexity::new()),
+        Box::new(large_switch::LargeSwitch::new()),
+        Box::new(long_file::LongFile::new()),
+        Box::new(long_function::LongFunction::new()),
+        Box::new(long_line::LongLine::new()),
+        Box::new(long_parameter_list::LongParameterList::new()),
+        Box::new(too_many_returns::TooManyReturns::new()),
     ]
 }
 

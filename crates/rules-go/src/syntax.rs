@@ -326,6 +326,26 @@ pub(crate) fn error_like(name: &[u8]) -> bool {
     name == b"err" || name.ends_with(b"Err") || name.ends_with(b"err")
 }
 
+/// The number of lines on which a node has code: the line of its first token, and one
+/// more for every following token that starts on a later line. Blank lines and lines with
+/// only comments do not count, and a token that spans lines counts once.
+pub(crate) fn code_lines(text: &str, node: SyntaxNode<'_>) -> usize {
+    let text = text.as_bytes();
+    let mut lines = 0;
+    let mut previous_end: Option<usize> = None;
+    for token in node.tokens().filter(|t| !t.text().is_empty()) {
+        let range = token.text_range();
+        let (start, end) = (range.start as usize, range.end as usize);
+        match previous_end {
+            None => lines = 1,
+            Some(at) if text.get(at..start).is_some_and(|gap| gap.contains(&b'\n')) => lines += 1,
+            Some(_) => {}
+        }
+        previous_end = Some(end);
+    }
+    lines
+}
+
 /// The name under which a file imports the package with the given path, when it imports it
 /// once, without a dot or blank name. Without an explicit name, that is the last element
 /// of the path.
