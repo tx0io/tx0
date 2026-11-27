@@ -87,6 +87,7 @@ dependencies = [
  "tx0-store",
  "tx0-sys",
  "tx0-testkit",
+ "tx0-ts-rules",
 ]
 
 [[package]]
@@ -294,4 +295,5 @@ dependencies = [
  "tx0-go-rules",
  "tx0-python-rules",
  "tx0-rule",
+ "tx0-ts-rules",
 ]
