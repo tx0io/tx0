@@ -45,6 +45,9 @@ impl Rule for IsLiteral {
 
     fn check(&self, cx: &mut Context<'_>) {
         for compare in cx.nodes_of(COMPARE_EXPR) {
+            if !compare.child_tokens().any(|t| t.kind() == IS_KW) {
+                continue;
+            }
             let elements: Vec<Element<'_>> = compare.elements().collect();
             for (at, element) in elements.iter().enumerate() {
                 let Element::Token(is) = *element else { continue };
