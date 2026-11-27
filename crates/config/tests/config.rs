@@ -130,6 +130,33 @@ fn typos_are_located_and_corrected() {
 }
 
 #[test]
+fn the_gate_limits_counts_by_level() {
+    let none = Config::default().gate;
+    assert!(none.failures(0, 0, 0).is_empty());
+    assert_eq!(none.failures(0, 0, 1), ["findings 1 > 0"], "without [gate], any finding fails");
+
+    let gate = Config::parse("[gate]\nerrors = 0\nwarnings = 2\n").unwrap().gate;
+    assert_eq!(gate.at.map(|at| at.line), Some(1));
+    assert!(gate.failures(0, 2, 40).is_empty(), "notes are not limited");
+    assert_eq!(gate.failures(1, 3, 0), ["errors 1 > 0", "warnings 3 > 2"]);
+    let total = Config::parse("[gate]\nfindings = 1\n").unwrap().gate;
+    assert_eq!(total.failures(1, 1, 0), ["findings 2 > 1"]);
+    assert!(Config::parse("[gate]\n").unwrap().gate.failures(5, 5, 5).is_empty(), "an empty gate passes");
+
+    let shown: Vec<String> = Config::parse("[gate]\nerors = 0\nwarnings = -1\nnotes = \"x\"\n")
+        .unwrap_err()
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+    assert_eq!(shown.len(), 3, "{shown:?}");
+    assert!(
+        shown[0].starts_with("unknown key `erors`") && shown[0].ends_with("did you mean `errors`?"),
+        "{shown:?}"
+    );
+    assert!(shown[1].contains("cannot be negative"), "{shown:?}");
+}
+
+#[test]
 fn wrong_types_are_reported() {
     let config = Config::parse("[rules]\n\"tx0/go:function-length\" = { max = \"long\" }\n").unwrap();
     let problems = config.check(&catalog());
