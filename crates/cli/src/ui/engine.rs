@@ -162,7 +162,7 @@ fn serve(
     let tree = Tree::open(&target.root, &checker, context, tier)?;
     let state = State::for_root(&target.root, context)?;
     let known: HashSet<String> =
-        last::load(&state.last).unwrap_or_default().into_iter().map(|entry| entry.key).collect();
+        last::load(&state.last).unwrap_or_default().into_iter().map(|entry| entry.identity).collect();
     let baseline_file = target.root.join(tree.config.baseline.as_deref().unwrap_or(BASELINE_FILE));
     let baseline = std::fs::read_to_string(baseline_file).ok().and_then(|text| Baseline::decode(&text).ok());
     let index = state.load();
@@ -263,7 +263,7 @@ impl Engine<'_> {
         if self.baseline.as_ref().is_some_and(|b| b.contains(finding)) {
             return false;
         }
-        !self.known.is_empty() && !self.known.contains(&last::key(finding))
+        !self.known.is_empty() && !self.known.contains(&finding.identity.to_hex())
     }
 
     fn files(&self) -> Vec<tx0_index::Entry> {
