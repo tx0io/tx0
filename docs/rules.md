@@ -12,16 +12,21 @@ finds and why it is precise.
 
 | Rule | Tier | Level | Tags | Finds |
 |---|---|---|---|---|
+| `tx0/go:compare-new-error` | default | warning | bug | an error is compared with a newly made one, which never equals it |
 | `tx0/go:defer-before-error-check` | default | warning | bug | a call on a result is deferred before the error of the call is checked |
 | `tx0/go:duplicate-case` | default | warning | bug | a case of a switch repeats an earlier one |
 | `tx0/go:duplicate-condition` | default | warning | bug | a condition of an if-else chain repeats an earlier one |
 | `tx0/go:empty-error-check` | default | warning | bug | an error is checked but not handled |
-| `tx0/go:identical-branches` | default | warning | bug | both branches of an if-else are the same |
+| `tx0/go:fatal-in-goroutine` | default | warning | bug, concurrency | a test is stopped with `Fatal`, `FailNow` or `Skip` from a goroutine it started |
+| `tx0/go:identical-branches` | default | warning | bug | every branch of an if-else is the same |
 | `tx0/go:identical-operands` | default | warning | bug | both operands of an operator are the same |
 | `tx0/go:lost-cancel` | default | warning | bug, resources | the cancel function of a derived context is discarded |
 | `tx0/go:printf` | default | warning | bug | a format and its arguments do not match |
+| `tx0/go:replace-count-zero` | default | warning | bug | `strings.Replace` or `bytes.Replace` is told to make no replacements |
 | `tx0/go:self-assignment` | default | warning | bug | a value is assigned to itself |
+| `tx0/go:sleep-without-unit` | default | warning | bug | `time.Sleep` is given a small number without a unit, which counts nanoseconds |
 | `tx0/go:struct-tag` | default | warning | bug | a struct tag is malformed or its fields' names conflict |
+| `tx0/go:swapped-assign-operator` | default | warning | bug | `=+`, `=-` or `=!` is written where `+=`, `-=` or `!=` was likely meant |
 | `tx0/go:unreachable-code` | default | warning | bug | code that can never run |
 | `tx0/go:waitgroup-add-in-goroutine` | default | warning | bug, concurrency | `WaitGroup.Add` is called inside the goroutine it counts |
 | `tx0/go:wrong-loop-direction` | default | warning | bug | a loop steps its counter away from the bound of its condition |

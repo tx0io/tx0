@@ -7,6 +7,7 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_rule::Rule;
 
 mod bool_literal_comparison;
+mod compare_new_error;
 mod copied_lock;
 mod defer_before_error_check;
 mod defer_in_loop;
@@ -14,6 +15,7 @@ mod duplicate_case;
 mod duplicate_condition;
 mod empty_error_check;
 mod errors_new_sprintf;
+mod fatal_in_goroutine;
 mod identical_branches;
 mod identical_operands;
 mod lost_cancel;
@@ -21,9 +23,12 @@ mod mergeable_cases;
 mod printf;
 mod redundant_break;
 mod regexp_in_loop;
+mod replace_count_zero;
 mod self_assignment;
+mod sleep_without_unit;
 mod strings_index_gt_zero;
 mod struct_tag;
+mod swapped_assign_operator;
 mod time_sub_now;
 mod unchecked_close_write;
 mod unreachable_code;
@@ -44,6 +49,11 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(mergeable_cases::MergeableCases::new()),
         Box::new(wrong_loop_direction::WrongLoopDirection::new()),
         Box::new(wrong_loop_variable::WrongLoopVariable::new()),
+        Box::new(swapped_assign_operator::SwappedAssignOperator::new()),
+        Box::new(compare_new_error::CompareNewError::new()),
+        Box::new(replace_count_zero::ReplaceCountZero::new()),
+        Box::new(sleep_without_unit::SleepWithoutUnit::new()),
+        Box::new(fatal_in_goroutine::FatalInGoroutine::new()),
         Box::new(empty_error_check::EmptyErrorCheck::new()),
         Box::new(bool_literal_comparison::BoolLiteralComparison::new()),
         Box::new(redundant_break::RedundantBreak::new()),
