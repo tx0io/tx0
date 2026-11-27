@@ -39,19 +39,39 @@ mod unthrown_error;
 mod wrong_loop_direction;
 
 // Maintainability, conventions and security patterns.
+mod bare_block;
+mod boolean_return_wrapped;
+mod boolean_ternary;
 mod branch_count;
+mod calls;
 mod case_count;
 mod class_member_count;
+mod collapsible_if;
+mod comma_sequence;
 mod deep_function_nesting;
+mod default_before_case;
+mod else_if_without_else;
 mod file_length;
+mod label_on_non_loop;
 mod line_length;
 mod logical_operator_count;
+mod lonely_if_in_else;
 mod long_function_body;
+mod negated_if_with_else;
+mod nested_conditional_expression;
 mod nesting_depth;
 mod nesting_weighted_complexity;
 mod parameter_count;
+mod pointless_final_jump;
+mod redundant_boolean_cast;
 mod return_count;
+mod return_of_fresh_variable;
 mod shape;
+mod switch_in_switch;
+mod switch_without_default;
+mod template_in_template;
+mod tiny_switch;
+mod undefined_initializer;
 
 /// Every rule of the pack.
 #[must_use]
@@ -108,6 +128,25 @@ fn maintainability() -> Vec<Box<dyn Rule>> {
         Box::new(deep_function_nesting::DeepFunctionNesting::new()),
         Box::new(line_length::LineLength::new()),
         Box::new(class_member_count::ClassMemberCount::new()),
+        Box::new(nested_conditional_expression::NestedConditionalExpression::new()),
+        Box::new(switch_in_switch::SwitchInSwitch::new()),
+        Box::new(template_in_template::TemplateInTemplate::new()),
+        Box::new(collapsible_if::CollapsibleIf::new()),
+        Box::new(lonely_if_in_else::LonelyIfInElse::new()),
+        Box::new(else_if_without_else::ElseIfWithoutElse::new()),
+        Box::new(switch_without_default::SwitchWithoutDefault::new()),
+        Box::new(default_before_case::DefaultBeforeCase::new()),
+        Box::new(tiny_switch::TinySwitch::new()),
+        Box::new(boolean_return_wrapped::BooleanReturnWrapped::new()),
+        Box::new(boolean_ternary::BooleanTernary::new()),
+        Box::new(negated_if_with_else::NegatedIfWithElse::new()),
+        Box::new(redundant_boolean_cast::RedundantBooleanCast::new()),
+        Box::new(return_of_fresh_variable::ReturnOfFreshVariable::new()),
+        Box::new(label_on_non_loop::LabelOnNonLoop::new()),
+        Box::new(comma_sequence::CommaSequence::new()),
+        Box::new(bare_block::BareBlock::new()),
+        Box::new(pointless_final_jump::PointlessFinalJump::new()),
+        Box::new(undefined_initializer::UndefinedInitializer::new()),
     ]
 }
 
