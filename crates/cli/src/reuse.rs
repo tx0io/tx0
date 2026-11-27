@@ -71,10 +71,14 @@ pub(crate) fn key(
     hasher.write(&(today.year, today.month, today.day));
     hasher.write(scope);
     hasher.write(&files.len());
+    // Hashed as one run of bytes: each path with its length, then its content's fingerprint.
+    let mut bytes = Vec::with_capacity(files.len() * 80);
     for entry in files {
-        hasher.write(entry.path.as_str());
-        hasher.write(&entry.content);
+        bytes.extend_from_slice(&(entry.path.len() as u64).to_le_bytes());
+        bytes.extend_from_slice(entry.path.as_bytes());
+        bytes.extend_from_slice(entry.content.as_bytes());
     }
+    hasher.write_raw(&bytes);
     Some(hasher.finish())
 }
 
