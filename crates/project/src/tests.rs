@@ -158,7 +158,7 @@ fn type_names_resolve_by_scope_imports_and_package() {
 }
 
 #[test]
-fn duplicate_types_resolve_to_the_nearest_copy_or_to_nothing() {
+fn duplicate_types_resolve_only_within_one_source_root() {
     let copy = || {
         java("p", |b| {
             class(b, "Dup", NONE, &[]);
@@ -186,6 +186,51 @@ fn duplicate_types_resolve_to_the_nearest_copy_or_to_nothing() {
         &[Resolved::Type(crate::TypeId { file: dup, decl: 0 })]
     );
     assert_eq!(project.supertypes(crate::TypeId { file: far, decl: 0 }), &[Resolved::Unknown]);
+}
+
+#[test]
+fn a_private_member_type_hides_what_its_class_inherits() {
+    let map = java("lib", |b| {
+        let t = b.type_decl("Map", NONE, TypeKind::Interface, flag::PUBLIC, 0);
+        b.type_decl("Entry", t, TypeKind::Interface, flag::PUBLIC, 0);
+    });
+    let weak = java("lib", |b| {
+        let t = class(b, "Weak", NONE, &[("Map", SuperKind::Implements)]);
+        b.type_decl("Entry", t, TypeKind::Class, flag::PRIVATE | flag::STATIC, 0);
+    });
+    let outer = java("app", |b| {
+        let t = class(b, "Outer", NONE, &[]);
+        class(b, "Entry", t, &[]);
+        class(b, "Inner", t, &[("lib.Weak", SuperKind::Extends)]);
+    });
+    let project = Project::new(
+        Family::Java,
+        vec![file("lib/Map.java", map), file("lib/Weak.java", weak), file("app/Outer.java", outer)],
+    );
+    let app = project.file_of("app/Outer.java").unwrap();
+    assert_eq!(project.resolve(app, 2, "Entry"), Resolved::Type(crate::TypeId { file: app, decl: 1 }));
+}
+
+#[test]
+fn the_unnamed_package_is_one_per_source_root() {
+    let helper = || {
+        java("", |b| {
+            class(b, "Helper", NONE, &[]);
+        })
+    };
+    let user = java("", |b| {
+        class(b, "User", NONE, &[("Helper", SuperKind::Extends)]);
+    });
+    let project = Project::new(
+        Family::Java,
+        vec![file("a/Helper.java", helper()), file("b/Helper.java", helper()), file("b/User.java", user)],
+    );
+    let user = project.file_of("b/User.java").unwrap();
+    let helper = project.file_of("b/Helper.java").unwrap();
+    assert_eq!(
+        project.supertypes(crate::TypeId { file: user, decl: 0 }),
+        &[Resolved::Type(crate::TypeId { file: helper, decl: 0 })]
+    );
 }
 
 fn ecma(path: &str, build: impl FnOnce(&mut Builder)) -> ProjectFile {

@@ -54,6 +54,17 @@ impl Resolved {
     pub fn is_external(&self, qualified: &str) -> bool {
         matches!(self, Self::External(q) if &**q == qualified)
     }
+
+    /// Whether this is the type `qualified`, outside the project or declared in it, as
+    /// `java.lang.Object` is when the project is the JDK itself.
+    #[must_use]
+    pub fn is(&self, project: &Project, qualified: &str) -> bool {
+        match self {
+            Self::External(q) => &**q == qualified,
+            Self::Type(t) => project.qualified(*t) == qualified,
+            Self::Unknown => false,
+        }
+    }
 }
 
 /// What a qualified name finds among the declarations of the project.
@@ -82,6 +93,8 @@ pub struct Project {
     type_ids: Vec<TypeId>,
     qualified: Vec<Box<str>>,
     by_qualified: HashMap<Box<str>, Vec<u32>>,
+    /// The source root of each file: its directory without the directories of its package.
+    roots: Vec<Box<str>>,
     /// The resolved supertypes of each type, in the order they are written.
     supers: Vec<Vec<Resolved>>,
     subtypes: Vec<Vec<TypeId>>,
@@ -183,6 +196,8 @@ impl Project {
             }
         }
         let count = type_ids.len();
+        let roots =
+            files.iter().map(|f| source_root(&f.path, f.summary.str(f.summary.module)).into()).collect();
         let mut project = Self {
             family,
             files,
@@ -191,6 +206,7 @@ impl Project {
             type_ids,
             qualified,
             by_qualified,
+            roots,
             supers: vec![Vec::new(); count],
             subtypes: vec![Vec::new(); count],
             modules: None,
@@ -299,29 +315,27 @@ impl Project {
             .map_or(Vec::new(), |g| g.iter().map(|&g| self.type_ids[g as usize]).collect())
     }
 
-    /// Of several declarations, the one whose file shares the longest leading directories
-    /// with `from`, if exactly one does.
+    /// The declaration a qualified name means for code in `from`. Code outside tests does not
+    /// see test sources. Of several declarations that remain, only one in the same source
+    /// root as `from` is certain to be compiled with it; anything else is ambiguous.
     fn pick(&self, candidates: &[u32], from: u32) -> Option<u32> {
-        match candidates {
+        let from_test = self.summary(from).has(flag::TEST_FILE);
+        let visible: Vec<u32> = candidates
+            .iter()
+            .copied()
+            .filter(|&g| from_test || !self.summary(self.type_ids[g as usize].file).has(flag::TEST_FILE))
+            .collect();
+        match visible.as_slice() {
             [] => None,
             [one] => Some(*one),
             many => {
-                let from = self.path(from);
-                let mut best = None;
-                let mut best_len = 0;
-                let mut tie = false;
-                for &g in many {
-                    let path = self.path(self.type_ids[g as usize].file);
-                    let len = common_dirs(from, path);
-                    if best.is_none() || len > best_len {
-                        best = Some(g);
-                        best_len = len;
-                        tie = false;
-                    } else if len == best_len {
-                        tie = true;
-                    }
+                let root = &self.roots[from as usize];
+                let mut same =
+                    many.iter().filter(|&&g| self.roots[self.type_ids[g as usize].file as usize] == *root);
+                match (same.next(), same.next()) {
+                    (Some(&g), None) => Some(g),
+                    _ => None,
                 }
-                if tie { None } else { best }
             }
         }
     }
@@ -333,6 +347,22 @@ impl Project {
                 Some(g) => Lookup::Found(self.type_ids[g as usize]),
                 None => Lookup::Ambiguous,
             },
+        }
+    }
+
+    /// Like `lookup`, among the declarations in the source root of `from` only.
+    fn lookup_in_root(&self, qualified: &str, from: u32) -> Lookup {
+        let Some(candidates) = self.by_qualified.get(qualified) else { return Lookup::Absent };
+        let root = &self.roots[from as usize];
+        let same: Vec<u32> = candidates
+            .iter()
+            .copied()
+            .filter(|&g| self.roots[self.type_ids[g as usize].file as usize] == *root)
+            .collect();
+        match same.as_slice() {
+            [] => Lookup::Absent,
+            [one] => Lookup::Found(self.type_ids[*one as usize]),
+            _ => Lookup::Ambiguous,
         }
     }
 
@@ -356,7 +386,13 @@ impl Project {
             }
             seen.push(at);
             if let Some(found) = self.nested(at, name) {
-                return Some(found);
+                // A private member type is not inherited, but it hides the member types of
+                // the same name that its class inherits.
+                let private = self.decl(found).1.flags & flag::PRIVATE != 0;
+                if at == t || !private {
+                    return Some(found);
+                }
+                continue;
             }
             if let Some(supers) = self.supers.get(self.global(at) as usize) {
                 queue.extend(supers.iter().filter_map(Resolved::project));
@@ -459,7 +495,13 @@ impl Project {
         // The file's own package.
         let package = summary.str(summary.module);
         let in_package = if package.is_empty() { name.to_owned() } else { format!("{package}.{name}") };
-        match self.lookup(&in_package, file) {
+        let found = if package.is_empty() {
+            // Files of the unnamed package see each other only when compiled together.
+            self.lookup_in_root(&in_package, file)
+        } else {
+            self.lookup(&in_package, file)
+        };
+        match found {
             Lookup::Found(t) => return Some(Resolved::Type(t)),
             Lookup::Ambiguous => return Some(Resolved::Unknown),
             Lookup::Absent => {}
@@ -476,6 +518,9 @@ impl Project {
             }
         }
         if let Some(t) = found {
+            return Some(Resolved::Type(t));
+        }
+        if let Lookup::Found(t) = self.lookup(&format!("java.lang.{name}"), file) {
             return Some(Resolved::Type(t));
         }
         if JAVA_LANG.contains(&name) {
@@ -524,9 +569,17 @@ impl Project {
     }
 }
 
-/// The number of leading directories two paths share.
-fn common_dirs(a: &str, b: &str) -> usize {
-    let a = a.rsplit_once('/').map_or("", |(d, _)| d);
-    let b = b.rsplit_once('/').map_or("", |(d, _)| d);
-    a.split('/').zip(b.split('/')).take_while(|(x, y)| x == y).count()
+/// The directory of a file without the trailing directories that its package names, as
+/// `core/src/main/java` for `core/src/main/java/a/b/C.java` in package `a.b`. A file whose
+/// directories do not end in its package has its own directory as root.
+fn source_root<'p>(path: &'p str, package: &str) -> &'p str {
+    let dir = path.rsplit_once('/').map_or("", |(d, _)| d);
+    if package.is_empty() {
+        return dir;
+    }
+    let suffix = package.replace('.', "/");
+    match dir.strip_suffix(suffix.as_str()) {
+        Some(root) if root.is_empty() || root.ends_with('/') => root.trim_end_matches('/'),
+        _ => dir,
+    }
 }

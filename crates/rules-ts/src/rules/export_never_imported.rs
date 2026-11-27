@@ -13,7 +13,9 @@ use super::info;
 /// alone when any file imports all of it (`import * as`, `export *`, `require`, `import()`),
 /// when a package name or alias could name it, when it is an `index` file, a test, story,
 /// mock or declaration file, or when its exports cannot be listed. Default exports are left
-/// alone, since frameworks load them by convention.
+/// alone, since frameworks load them by convention. Imports in files the pack does not
+/// read, such as Vue or Svelte components, are not seen, which is one reason the rule is in
+/// the strict tier.
 pub(crate) struct ExportNeverImported(RuleInfo);
 
 impl ExportNeverImported {

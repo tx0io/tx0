@@ -319,8 +319,10 @@ fn export_set(
     let summary = project.summary(file);
     let path = project.path(file);
     let script = [".js", ".jsx", ".mjs", ".cjs"].iter().any(|e| path.ends_with(e));
+    // Declarations in a declaration file are exported without saying so.
     let mut open = summary.has(flag::INCOMPLETE)
         || summary.has(flag::OPEN_EXPORTS)
+        || summary.has(flag::DECLARATION_FILE)
         || (script && summary.exports.is_empty())
         || modules
             .importers(file)

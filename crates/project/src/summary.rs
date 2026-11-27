@@ -459,88 +459,110 @@ impl Summary {
     /// members, positions left out.
     #[must_use]
     pub fn type_print(&self, ty: u32) -> Fingerprint {
-        let mut h = StableHasher::new("tx0 project type v1");
+        let mut c = Canon::default();
         if let Some(decl) = self.types.get(ty as usize) {
-            self.hash_type(&mut h, ty, decl);
+            self.canon_type(&mut c, decl);
         }
-        h.finish()
+        Fingerprint::of_bytes("tx0 project type v2", &c.0)
     }
 
-    fn hash_type(&self, h: &mut StableHasher, index: u32, decl: &TypeDecl) {
-        h.write(self.str(decl.name));
-        h.write(&decl.outer);
-        h.write(&(decl.kind as u32));
-        h.write(&decl.flags);
-        let _ = index;
-        h.write(&self.supers_of(decl).len());
-        for s in self.supers_of(decl) {
-            h.write(self.str(s.name));
-            h.write(&(s.kind as u32));
+    fn canon_type(&self, c: &mut Canon, decl: &TypeDecl) {
+        c.str(self.str(decl.name));
+        c.u32(decl.outer);
+        c.u32(decl.kind as u32);
+        c.u32(decl.flags);
+        let supers = self.supers_of(decl);
+        c.len(supers.len());
+        for s in supers {
+            c.str(self.str(s.name));
+            c.u32(s.kind as u32);
         }
         let members = self.members_of(decl);
-        h.write(&members.len());
+        c.len(members.len());
         for m in members {
-            self.hash_member(h, m);
+            self.canon_member(c, m);
         }
     }
 
-    fn hash_member(&self, h: &mut StableHasher, m: &Member) {
-        h.write(self.str(m.name));
-        h.write(&(m.kind as u32));
-        h.write(&m.flags);
-        h.write(self.str(m.ty));
+    fn canon_member(&self, c: &mut Canon, m: &Member) {
+        c.str(self.str(m.name));
+        c.u32(m.kind as u32);
+        c.u32(m.flags);
+        c.str(self.str(m.ty));
         let params = self.params_of(m);
-        h.write(&params.len());
+        c.len(params.len());
         for p in params {
-            h.write(self.str(*p));
+            c.str(self.str(*p));
         }
     }
 
+    /// The fingerprints of the parts of the summary, each over a canonical encoding of its
+    /// records with names as text and without positions.
     pub(crate) fn compute_prints(&self) -> Prints {
-        let mut h = StableHasher::new("tx0 project interface v1");
-        h.write(&(self.family as u32));
-        h.write(&self.flags);
-        h.write(self.str(self.module));
-        h.write(&self.types.len());
-        for (i, decl) in (0u32..).zip(&self.types) {
-            self.hash_type(&mut h, i, decl);
+        let mut c = Canon::default();
+        c.u32(self.family as u32);
+        c.u32(self.flags);
+        c.str(self.str(self.module));
+        c.len(self.types.len());
+        for decl in &self.types {
+            self.canon_type(&mut c, decl);
         }
         let top = self.top_members();
-        h.write(&top.len());
+        c.len(top.len());
         for m in top {
-            self.hash_member(&mut h, m);
+            self.canon_member(&mut c, m);
         }
-        h.write(&self.exports.len());
+        c.len(self.exports.len());
         for e in &self.exports {
-            h.write(self.str(e.name));
-            h.write(self.str(e.local));
-            h.write(self.str(e.from));
-            h.write(&(e.kind as u32));
-            h.write(&e.flags);
+            c.str(self.str(e.name));
+            c.str(self.str(e.local));
+            c.str(self.str(e.from));
+            c.u32(e.kind as u32);
+            c.u32(e.flags);
         }
-        let interface = h.finish();
+        let interface = Fingerprint::of_bytes("tx0 project interface v2", &c.0);
 
-        let mut h = StableHasher::new("tx0 project imports v1");
-        h.write(&self.imports.len());
+        c.0.clear();
+        c.len(self.imports.len());
         for i in &self.imports {
-            h.write(self.str(i.module));
-            h.write(self.str(i.name));
-            h.write(self.str(i.local));
-            h.write(&i.flags);
+            c.str(self.str(i.module));
+            c.str(self.str(i.name));
+            c.str(self.str(i.local));
+            c.u32(i.flags);
         }
-        let imports = h.finish();
+        let imports = Fingerprint::of_bytes("tx0 project imports v2", &c.0);
 
-        let mut h = StableHasher::new("tx0 project refs v1");
-        h.write(&self.refs.len());
+        c.0.clear();
+        c.len(self.refs.len());
         for r in &self.refs {
-            h.write(&(r.kind as u32));
-            h.write(&r.ctx);
-            h.write(self.str(r.owner));
-            h.write(self.str(r.name));
-            h.write(&r.arity);
+            c.u32(r.kind as u32);
+            c.u32(r.ctx);
+            c.str(self.str(r.owner));
+            c.str(self.str(r.name));
+            c.u32(r.arity);
         }
-        let refs = h.finish();
+        let refs = Fingerprint::of_bytes("tx0 project refs v2", &c.0);
         Prints { interface, imports, refs }
+    }
+
+    /// The memory each part of the summary holds, in bytes, for measurements.
+    #[must_use]
+    pub fn heap_parts(&self) -> [(&'static str, usize); 6] {
+        use std::mem::size_of;
+        [
+            ("names", self.strings.text.capacity() + self.strings.ends.capacity() * 4),
+            (
+                "declarations",
+                self.types.capacity() * size_of::<TypeDecl>()
+                    + self.supers.capacity() * size_of::<Super>()
+                    + self.members.capacity() * size_of::<Member>()
+                    + self.params.capacity() * 4,
+            ),
+            ("imports", self.imports.capacity() * size_of::<Import>()),
+            ("exports", self.exports.capacity() * size_of::<Export>()),
+            ("uses", self.refs.capacity() * size_of::<Ref>()),
+            ("anchors", self.anchors.capacity() * size_of::<Anchor>()),
+        ]
     }
 
     /// The memory the summary holds, in bytes, for measurements.
@@ -560,6 +582,51 @@ impl Summary {
     }
 }
 
+/// A canonical encoding of records for fingerprints: little-endian words and
+/// length-prefixed text, written into one buffer and hashed once.
+#[derive(Default)]
+struct Canon(Vec<u8>);
+
+impl Canon {
+    fn u32(&mut self, n: u32) {
+        self.0.extend_from_slice(&n.to_le_bytes());
+    }
+
+    fn len(&mut self, n: usize) {
+        self.u32(u32::try_from(n).unwrap_or(u32::MAX));
+    }
+
+    fn str(&mut self, s: &str) {
+        self.len(s.len());
+        self.0.extend_from_slice(s.as_bytes());
+    }
+}
+
+/// FNV-1a, for the names of one file: short keys, no adversary, and the order of the map
+/// never reaches an output.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Fnv(u64);
+
+impl Default for Fnv {
+    fn default() -> Self {
+        Self(0xcbf2_9ce4_8422_2325)
+    }
+}
+
+impl std::hash::Hasher for Fnv {
+    fn finish(&self) -> u64 {
+        self.0
+    }
+
+    fn write(&mut self, bytes: &[u8]) {
+        for b in bytes {
+            self.0 = (self.0 ^ u64::from(*b)).wrapping_mul(0x0100_0000_01b3);
+        }
+    }
+}
+
+type FnvMap<K, V> = HashMap<K, V, std::hash::BuildHasherDefault<Fnv>>;
+
 /// Builds a [`Summary`] while a language pack walks a file.
 #[derive(Debug)]
 pub struct Builder {
@@ -568,7 +635,7 @@ pub struct Builder {
     module: Str,
     text: String,
     ends: Vec<u32>,
-    interned: HashMap<String, u32>,
+    interned: FnvMap<String, u32>,
     types: Vec<PendingType>,
     top: Vec<Member>,
     params: Vec<Str>,
@@ -613,7 +680,7 @@ impl Builder {
             module: Str(0),
             text: String::new(),
             ends: Vec::new(),
-            interned: HashMap::new(),
+            interned: FnvMap::default(),
             types: Vec::new(),
             top: Vec::new(),
             params: Vec::new(),

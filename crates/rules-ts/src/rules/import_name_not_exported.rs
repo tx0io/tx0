@@ -12,8 +12,10 @@ use super::info;
 /// Only relative imports of files of the project are checked, and only against modules
 /// whose exports can be listed: modules that use `module.exports`, `export =`, Flow, have
 /// syntax errors, pass on the exports of a package, or that another file augments with
-/// `declare module`, are left alone. A script without any export is taken to be a `CommonJS`
-/// module. When a specifier may mean a source and its compiled output, the name must be
+/// `declare module`, are left alone, and so are declaration files, which export what they
+/// declare without saying so. A script without any export is taken to be a `CommonJS`
+/// module, and the types a script declares with `@typedef` or `@callback` count as its
+/// exports. When a specifier may mean a source and its compiled output, the name must be
 /// missing from both.
 pub(crate) struct ImportNameNotExported(RuleInfo);
 

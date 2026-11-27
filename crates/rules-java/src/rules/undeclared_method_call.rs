@@ -4,7 +4,7 @@ use tx0_project::{NONE, ProjectContext, ProjectRule, Resolved, TypeId};
 use tx0_rule::{Context, Rule};
 
 use super::info;
-use crate::hierarchy::{has_enum, hierarchy, implicit_method, methods};
+use crate::hierarchy::{hierarchy, implicit_method, implicit_supers, methods};
 
 /// A call of a method that the type of its receiver does not have, nor any of its
 /// supertypes, does not compile. The rule checks calls whose receiver has a type this file
@@ -143,13 +143,13 @@ fn lookup(
     let mut varargs = false;
     for &root in roots {
         let types = hierarchy(cx, root)?;
-        let is_enum = has_enum(cx, &types);
-        if implicit_method(name, arity, is_enum) {
+        let implicit = implicit_supers(cx, &types);
+        if implicit_method(name, arity, implicit) {
             return Some(Lookup::Found);
         }
-        if implicit_method(name, 0, is_enum)
-            || implicit_method(name, 1, is_enum)
-            || implicit_method(name, 2, is_enum)
+        if implicit_method(name, 0, implicit)
+            || implicit_method(name, 1, implicit)
+            || implicit_method(name, 2, implicit)
         {
             // An overload of `Object` or `Enum` with another arity: leave the count alone.
             varargs = true;

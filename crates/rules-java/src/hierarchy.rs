@@ -1,7 +1,7 @@
 //! Questions about class hierarchies that the rules of the second phase ask.
 
 use tx0_project::summary::{Member, MemberKind, TypeKind, flag};
-use tx0_project::{ProjectContext, Resolved, Summary, TypeId};
+use tx0_project::{ProjectContext, Summary, TypeId};
 
 /// The methods every class and interface has from `java.lang.Object`, by name and number
 /// of parameters.
@@ -54,15 +54,32 @@ pub(crate) fn methods<'a>(
     out
 }
 
-/// Whether some type of a hierarchy is an enum, which inherits the methods of `Enum`.
-pub(crate) fn has_enum(cx: &mut ProjectContext<'_>, types: &[TypeId]) -> bool {
-    types.iter().any(|&t| cx.decl(t).1.kind == TypeKind::Enum)
+/// The supertypes a hierarchy has without naming them: `Enum` for an enum, `Annotation`
+/// for an annotation type.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct Implicit {
+    is_enum: bool,
+    annotation: bool,
+}
+
+pub(crate) fn implicit_supers(cx: &mut ProjectContext<'_>, types: &[TypeId]) -> Implicit {
+    let mut implicit = Implicit::default();
+    for &t in types {
+        match cx.decl(t).1.kind {
+            TypeKind::Enum => implicit.is_enum = true,
+            TypeKind::Annotation => implicit.annotation = true,
+            _ => {}
+        }
+    }
+    implicit
 }
 
 /// Whether a method with this name and number of arguments exists on every class and
-/// interface, or on every enum if `is_enum`.
-pub(crate) fn implicit_method(name: &str, arity: usize, is_enum: bool) -> bool {
-    OBJECT_METHODS.contains(&(name, arity)) || (is_enum && ENUM_METHODS.contains(&(name, arity)))
+/// interface, or comes with the implicit supertypes of a hierarchy.
+pub(crate) fn implicit_method(name: &str, arity: usize, implicit: Implicit) -> bool {
+    OBJECT_METHODS.contains(&(name, arity))
+        || (implicit.is_enum && ENUM_METHODS.contains(&(name, arity)))
+        || (implicit.annotation && (name, arity) == ("annotationType", 0))
 }
 
 /// The superclass a class extends in the project, if it names one there.
@@ -79,12 +96,16 @@ pub(crate) fn superclass(cx: &mut ProjectContext<'_>, t: TypeId) -> Option<TypeI
 
 /// Whether one of `types` names the type `qualified` outside the project as a supertype.
 pub(crate) fn names_external(cx: &mut ProjectContext<'_>, types: &[TypeId], qualified: &str) -> bool {
-    types.iter().any(|&t| cx.supertypes(t).iter().any(|r| r.is_external(qualified)))
+    types.iter().any(|&t| {
+        let supers = cx.supertypes(t);
+        supers.iter().any(|r| cx.is_type(r, qualified))
+    })
 }
 
 /// Whether a parameter type as written means `java.lang.Object` in the file of the method.
 pub(crate) fn is_object(cx: &mut ProjectContext<'_>, t: TypeId, written: &str) -> bool {
-    matches!(cx.resolve_in(t.file, t.decl, written), Resolved::External(q) if &*q == "java.lang.Object")
+    let resolved = cx.resolve_in(t.file, t.decl, written);
+    cx.is_type(&resolved, "java.lang.Object")
 }
 
 /// The visibility of a member as a rank: private 0, package 1, protected 2, public 3.

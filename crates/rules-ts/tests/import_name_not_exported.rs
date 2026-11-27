@@ -34,6 +34,12 @@ export * from "./parse";
                 "src/compiled.d.ts",
                 "export declare function shared(): void;\nexport declare function typed(): void;\n",
             ),
+            ("src/aliases.ts", "import * as ns from \"./util/format\";\nexport import Fmt = ns.Options;\n"),
+            (
+                "src/typed.js",
+                "/**\n * @typedef {{ a: number }} Shape\n * @callback Maker\n */\nexport const make = () => 1;\n",
+            ),
+            ("src/ambient.d.ts", "type Hidden = number;\nexport declare const shown: number;\n"),
             (
                 "src/app.ts",
                 r#"
@@ -46,9 +52,12 @@ import * as all from "./util/format";
 import { anything } from "./legacy";
 import { helper } from "./plain";
 import { typed } from "./compiled.js";
-import { missing } from "./compiled"; // want "`./compiled` does not export `missing`"
+import { missing } from "./compiled";
 import { readFile } from "node:fs";
 import { gone } from "./nowhere";
+import { Fmt } from "./aliases";
+import type { Shape, Maker } from "./typed";
+import { Hidden } from "./ambient";
 export { formatDate as fd, removed } from "./util/format"; // want "`./util/format` does not export `removed`"
 
 const loaded = import("./util/format");

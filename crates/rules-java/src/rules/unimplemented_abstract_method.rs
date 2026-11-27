@@ -4,7 +4,7 @@ use tx0_project::{ProjectContext, ProjectRule};
 use tx0_rule::{Context, Rule};
 
 use super::info;
-use crate::hierarchy::{OBJECT_METHODS, hierarchy, methods, signature};
+use crate::hierarchy::{OBJECT_METHODS, hierarchy, implicit_method, implicit_supers, methods, signature};
 
 /// A class that is not abstract must implement every abstract method it inherits, from an
 /// abstract superclass or an interface (JLS 8.1.1.1). A class that lacks one does not
@@ -61,6 +61,7 @@ impl ProjectRule for UnimplementedAbstractMethod {
             let t = cx.own_type(decl);
             let Some(types) = hierarchy(cx, t) else { continue };
             let all = methods(cx, &types);
+            let implicit = implicit_supers(cx, &types);
             let mut missing: Vec<(String, String)> = Vec::new();
             for (owner, s, m) in &all {
                 if m.flags & flag::ABSTRACT == 0 || m.flags & flag::STATIC != 0 {
@@ -69,6 +70,9 @@ impl ProjectRule for UnimplementedAbstractMethod {
                 let name = s.str(m.name);
                 let arity = s.params_of(m).len();
                 if OBJECT_METHODS.contains(&(name, arity)) && name != "clone" && name != "finalize" {
+                    continue;
+                }
+                if !OBJECT_METHODS.contains(&(name, arity)) && implicit_method(name, arity, implicit) {
                     continue;
                 }
                 let implemented = all.iter().any(|(_, s2, m2)| {

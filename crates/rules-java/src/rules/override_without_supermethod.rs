@@ -4,7 +4,7 @@ use tx0_project::{ProjectContext, ProjectRule};
 use tx0_rule::{Context, Rule};
 
 use super::info;
-use crate::hierarchy::{has_enum, hierarchy, implicit_method, methods};
+use crate::hierarchy::{hierarchy, implicit_method, implicit_supers, methods};
 
 /// A method annotated `@Override` must override or implement a method of a supertype
 /// (JLS 9.6.4.4), or the class does not compile. It usually means that the method of the
@@ -66,7 +66,7 @@ impl ProjectRule for OverrideWithoutSupermethod {
             }
             let t = cx.own_type(decl);
             let Some(types) = hierarchy(cx, t) else { continue };
-            let is_enum = has_enum(cx, &types);
+            let implicit = implicit_supers(cx, &types);
             let above = methods(cx, &types[1..]);
             for m in marked {
                 let name = summary.str(m.name);
@@ -78,7 +78,7 @@ impl ProjectRule for OverrideWithoutSupermethod {
                             && c.flags & flag::IMPLICIT != 0
                             && summary.str(c.name) == name
                     });
-                let overridden = implicit_method(name, arity, is_enum)
+                let overridden = implicit_method(name, arity, implicit)
                     || accessor
                     || above.iter().any(|(_, s, a)| {
                         s.str(a.name) == name && s.params_of(a).len() == arity && a.flags & flag::PRIVATE == 0

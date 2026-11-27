@@ -211,6 +211,16 @@ impl<'a> ProjectContext<'a> {
         self.project.qualified(t)
     }
 
+    /// Whether a resolved name is the type `qualified`, outside the project or in it.
+    pub fn is_type(&mut self, resolved: &Resolved, qualified: &str) -> bool {
+        if let Resolved::Type(t) = resolved
+            && t.file != self.file
+        {
+            self.record(DepKind::Decl, t.file, t.decl, "");
+        }
+        resolved.is(self.project, qualified)
+    }
+
     /// The supertypes of a type, resolved, in the order they are written.
     pub fn supertypes(&mut self, t: TypeId) -> &'a [Resolved] {
         self.record(DepKind::Supers, t.file, t.decl, "");
@@ -250,7 +260,7 @@ impl<'a> ProjectContext<'a> {
                         }
                     }
                     Resolved::External(q) if &**q == "java.lang.Object" => {}
-                    _ => return None,
+                    Resolved::External(_) | Resolved::Unknown => return None,
                 }
             }
             if seen.len() > 256 {
@@ -392,6 +402,21 @@ impl DepMemo {
     pub fn new() -> Self {
         Self::default()
     }
+
+    /// The fingerprint of a dependency in `project`, computed once.
+    ///
+    /// # Panics
+    ///
+    /// If another thread panicked while it held the memo.
+    #[must_use]
+    pub fn print(&self, project: &Project, key: &DepKey) -> Fingerprint {
+        if let Some(known) = self.0.lock().expect("dependency memo").get(key) {
+            return *known;
+        }
+        let now = dep_print(project, key);
+        self.0.lock().expect("dependency memo").insert(key.clone(), now);
+        now
+    }
 }
 
 /// Whether every dependency of an outcome still has the fingerprint it was recorded with.
@@ -401,15 +426,7 @@ impl DepMemo {
 /// If another thread panicked while it held the memo.
 #[must_use]
 pub fn still_valid(project: &Project, outcome: &Outcome, memo: &DepMemo) -> bool {
-    outcome.deps.iter().all(|(key, print)| {
-        let known = memo.0.lock().expect("dependency memo").get(key).copied();
-        let now = known.unwrap_or_else(|| {
-            let now = dep_print(project, key);
-            memo.0.lock().expect("dependency memo").insert(key.clone(), now);
-            now
-        });
-        now == *print
-    })
+    outcome.deps.iter().all(|(key, print)| memo.print(project, key) == *print)
 }
 
 /// Turns the pending findings of an outcome into findings at the positions of the current

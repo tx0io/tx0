@@ -40,6 +40,14 @@ pub(crate) fn summarize(cx: &Context<'_>) -> Summary {
     if flow_file(cx.text()) {
         b.set_flags(flag::OPEN_EXPORTS);
     }
+    let script = [".js", ".jsx", ".mjs", ".cjs"].iter().any(|e| path.ends_with(e));
+    if script {
+        let range = tree.root().text_range();
+        for name in comment_types(cx.text()) {
+            let anchor = b.anchor(range.start, range.start, "");
+            b.export(name, name, "", ExportKind::Local, flag::TYPE_ONLY, anchor);
+        }
+    }
     let root = tree.root();
     for stmt in root.children() {
         let k = stmt.kind();
@@ -173,15 +181,55 @@ fn import_decl(cx: &Context<'_>, b: &mut Builder, stmt: SyntaxNode<'_>) {
     }
 }
 
+/// `import x = require("m")`, and `export import x = a.b`, which exports an alias.
 fn import_equals(cx: &Context<'_>, b: &mut Builder, stmt: SyntaxNode<'_>) {
-    let Some(reference) = stmt.child(EXTERNAL_MODULE_REF) else { return };
-    let Some(spec) = reference.child_token(STRING).and_then(|s| string_value(s.text())) else { return };
     let local = stmt.child(NAME).map(|n| String::from_utf8_lossy(n.text()).into_owned()).unwrap_or_default();
     let anchor = anchor(cx, b, stmt);
-    b.import(&spec, "*", &local, flag::REQUIRE, anchor);
+    if let Some(spec) = stmt
+        .child(EXTERNAL_MODULE_REF)
+        .and_then(|r| r.child_token(STRING))
+        .and_then(|s| string_value(s.text()))
+    {
+        b.import(&spec, "*", &local, flag::REQUIRE, anchor);
+    }
     if exported(stmt) {
         b.export(&local, &local, "", ExportKind::Local, 0, anchor);
     }
+}
+
+/// The types a script declares in comments with `@typedef` or `@callback`, which TypeScript
+/// exports from a JavaScript module.
+fn comment_types(text: &str) -> Vec<&str> {
+    let mut names = Vec::new();
+    for tag in ["@typedef", "@callback"] {
+        for (at, _) in text.match_indices(tag) {
+            let mut rest = text[at + tag.len()..].trim_start_matches([' ', '\t']);
+            if rest.starts_with('{') {
+                let mut depth = 0usize;
+                let mut end = rest.len();
+                for (i, c) in rest.char_indices() {
+                    match c {
+                        '{' => depth += 1,
+                        '}' => {
+                            depth -= 1;
+                            if depth == 0 {
+                                end = i + 1;
+                                break;
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+                rest = rest[end..].trim_start_matches([' ', '\t', '\n', '\r', '*']);
+            }
+            let name: &str = &rest
+                [..rest.find(|c: char| !(c.is_alphanumeric() || c == '_' || c == '$')).unwrap_or(rest.len())];
+            if !name.is_empty() {
+                names.push(name);
+            }
+        }
+    }
+    names
 }
 
 fn export_decl(cx: &Context<'_>, b: &mut Builder, stmt: SyntaxNode<'_>) {
