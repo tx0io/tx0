@@ -6,6 +6,7 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_rule::Rule;
 
+mod assert_always_true;
 mod assert_tuple;
 mod async_without_await;
 mod bare_except;
@@ -14,10 +15,12 @@ mod blocking_call_in_async;
 mod boolean_complexity;
 mod cached_method;
 mod call_arguments_mismatch;
+mod callback_arity_mismatch;
 mod catch_all_error_thrown;
 mod class_attribute_redefined;
 mod class_skips_exception_base;
 mod collapsible_if;
+mod command_string_without_shell;
 mod comprehension_key_never_varies;
 mod conditional_inside_conditional;
 mod coroutine_not_awaited;
@@ -54,17 +57,21 @@ mod hardcoded_password;
 mod identical_branches;
 mod identical_operands;
 mod implicit_concatenation;
+mod incompatible_literal_operands;
 mod inconsistent_return;
 mod insecure_random;
 mod invalid_escape;
 mod invalid_regex;
 mod is_literal;
 mod isclose_without_abs_tol;
+mod isinstance_bad_class;
 mod iter_method_returns_collection;
+mod join_non_strings;
 mod jump_at_block_end;
 mod length_sign_test;
 mod listen_on_any_address;
 mod literal_misuse;
+mod logging_format_mismatch;
 mod loop_else_without_break;
 mod loop_runs_once;
 mod loop_variable_closure;
@@ -74,8 +81,10 @@ mod mutable_default_argument;
 mod naive_utc_datetime;
 mod nan_equality;
 mod needless_pass;
+mod nested_event_loop;
 mod nested_loop_reuses_variable;
 mod nesting_depth;
+mod non_string_environ_value;
 mod none_comparison;
 mod not_an_exception;
 mod not_implemented_truth;
@@ -117,6 +126,7 @@ mod uncalled_private_method;
 mod undefined_name;
 mod unencrypted_connection;
 mod unhashable_literal;
+mod unparsable_number_literal;
 mod unraised_exception;
 mod unreachable_code;
 mod unsafe_deserialization;
@@ -263,6 +273,16 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(modified_while_iterating::ModifiedWhileIterating::new()),
         Box::new(undefined_name::UndefinedName::new()),
         Box::new(file_not_closed::FileNotClosed::new()),
+        Box::new(command_string_without_shell::CommandStringWithoutShell::new()),
+        Box::new(callback_arity_mismatch::CallbackArityMismatch::new()),
+        Box::new(isinstance_bad_class::IsinstanceBadClass::new()),
+        Box::new(incompatible_literal_operands::IncompatibleLiteralOperands::new()),
+        Box::new(non_string_environ_value::NonStringEnvironValue::new()),
+        Box::new(join_non_strings::JoinNonStrings::new()),
+        Box::new(unparsable_number_literal::UnparsableNumberLiteral::new()),
+        Box::new(logging_format_mismatch::LoggingFormatMismatch::new()),
+        Box::new(nested_event_loop::NestedEventLoop::new()),
+        Box::new(assert_always_true::AssertAlwaysTrue::new()),
     ]
 }
 
