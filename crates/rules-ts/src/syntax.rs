@@ -94,6 +94,8 @@ pub(crate) fn one_line(cx: &Context<'_>, node: SyntaxNode<'_>) -> String {
 pub(crate) struct Operation<'a> {
     pub(crate) left: SyntaxNode<'a>,
     pub(crate) operator: &'a str,
+    /// The first token of the operator.
+    pub(crate) token: SyntaxToken<'a>,
     pub(crate) right: SyntaxNode<'a>,
 }
 
@@ -118,7 +120,7 @@ pub(crate) fn operation(expr: SyntaxNode<'_>) -> Option<Operation<'_>> {
     let tree = expr.tree();
     let range = first.text_range().start as usize..last.text_range().end as usize;
     let operator = std::str::from_utf8(tree.text().get(range)?).ok()?;
-    Some(Operation { left, operator, right })
+    Some(Operation { left, operator, token: first, right })
 }
 
 /// The name token of a class member, object literal member or property: the last token
@@ -217,6 +219,19 @@ pub(crate) enum Constant {
     BigInt(String),
     Bool(bool),
     Null,
+}
+
+impl Constant {
+    /// The name of the type, as `typeof` gives it.
+    pub(crate) fn type_name(&self) -> &'static str {
+        match self {
+            Self::Number(_) => "number",
+            Self::String(_) => "string",
+            Self::BigInt(_) => "bigint",
+            Self::Bool(_) => "boolean",
+            Self::Null => "object",
+        }
+    }
 }
 
 /// The value of a number, string, bigint, boolean or `null` literal, of a template without

@@ -15,12 +15,16 @@ mod duplicate_case;
 mod duplicate_class_member;
 mod duplicate_condition;
 mod duplicate_key;
+mod eqeqeq;
 mod fallthrough;
 mod identical_operands;
 mod loss_of_precision;
 mod nan_comparison;
 mod negative_zero_comparison;
+mod no_var;
+mod prefer_const;
 mod self_assignment;
+mod self_comparison;
 mod sparse_array;
 mod typeof_comparison;
 mod unreachable_code;
@@ -51,6 +55,10 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(cond_assign::CondAssign::new()),
         Box::new(fallthrough::Fallthrough::new()),
         Box::new(array_callback_return::ArrayCallbackReturn::new()),
+        Box::new(self_comparison::SelfComparison::new()),
+        Box::new(prefer_const::PreferConst::new()),
+        Box::new(no_var::NoVar::new()),
+        Box::new(eqeqeq::Eqeqeq::new()),
     ]
 }
 
