@@ -32,21 +32,23 @@ impl Default for TaskComment {
 
 /// The first task marker in a comment, and where it starts.
 fn marker(text: &str) -> Option<(usize, &'static str)> {
-    for word in ["TODO", "FIXME", "XXX"] {
-        let mut from = 0;
-        while let Some(at) = text[from..].find(word).map(|i| i + from) {
-            let before = text[..at].chars().next_back();
-            let after = text[at + word.len()..].chars().next();
-            let alone_before = before.is_none_or(|c| !c.is_alphanumeric() && c != '_');
-            let alone_after = after
-                .is_none_or(|c| matches!(c, ':' | ' ' | '(' | '\t' | '\n' | '\r' | '*' | '-' | '.' | ','));
-            if alone_before && alone_after {
-                return Some((at, word));
-            }
-            from = at + word.len();
-        }
-    }
-    None
+    let bytes = text.as_bytes();
+    // The words in the order they are looked for, so that a comment with several reports the
+    // same one as before: the first of them that occurs on its own.
+    ["TODO", "FIXME", "XXX"].into_iter().find_map(|word| {
+        let first = word.as_bytes()[0];
+        (0..bytes.len())
+            .filter(|&at| bytes[at] == first && bytes[at..].starts_with(word.as_bytes()))
+            .find_map(|at| {
+                let before = text[..at].chars().next_back();
+                let after = text[at + word.len()..].chars().next();
+                let alone_before = before.is_none_or(|c| !c.is_alphanumeric() && c != '_');
+                let alone_after = after.is_none_or(|c| {
+                    matches!(c, ':' | ' ' | '(' | '\t' | '\n' | '\r' | '*' | '-' | '.' | ',')
+                });
+                (alone_before && alone_after).then_some((at, word))
+            })
+    })
 }
 
 impl Rule for TaskComment {
@@ -64,7 +66,11 @@ impl Rule for TaskComment {
                 if piece.class() != TriviaClass::Comment {
                     continue;
                 }
-                let Ok(text) = std::str::from_utf8(piece.text()) else { continue };
+                let raw = piece.text();
+                if !raw.windows(3).any(|w| matches!(w, b"TOD" | b"FIX" | b"XXX")) {
+                    continue;
+                }
+                let Ok(text) = std::str::from_utf8(raw) else { continue };
                 let Some((at, word)) = marker(text) else { continue };
                 let start = piece.text_range().start + u32::try_from(at).unwrap_or(0);
                 let line_end = text[at..].find('\n').map_or(text.len(), |n| at + n);

@@ -8,7 +8,8 @@
 use tx0_java::kind::{
     AMP2, BINARY_EXPR, BLOCK, CATCH_CLAUSE, CLASS_BODY, COMPACT_CONSTRUCTOR_DECL, CONDITIONAL_EXPR,
     CONSTRUCTOR_DECL, DEFAULT_KW, DO_STMT, ENUM_BODY, FOR_STMT, FOREACH_STMT, GUARD, IF_STMT, LAMBDA_EXPR,
-    METHOD_DECL, PIPE2, SWITCH_EXPR, SWITCH_LABEL, SWITCH_STMT, SYNCHRONIZED_STMT, TRY_STMT, WHILE_STMT,
+    METHOD_DECL, PIPE2, RETURN_STMT, SWITCH_EXPR, SWITCH_LABEL, SWITCH_STMT, SYNCHRONIZED_STMT, TRY_STMT,
+    WHILE_STMT,
 };
 use tx0_rule::Context;
 use tx0_syntax::{SyntaxKind, SyntaxNode};
@@ -24,23 +25,6 @@ pub(crate) fn methods<'a>(cx: &Context<'a>) -> Vec<SyntaxNode<'a>> {
     out
 }
 
-/// Calls `visit` for every node below `node` that belongs to the same code, in preorder:
-/// class bodies are not entered. The walk keeps its own stack, since expressions such as long
-/// concatenations nest deeper than the call stack allows.
-pub(crate) fn walk<'a>(node: SyntaxNode<'a>, visit: &mut impl FnMut(SyntaxNode<'a>)) {
-    let mut stack: Vec<SyntaxNode<'a>> = node.children().collect();
-    stack.reverse();
-    while let Some(next) = stack.pop() {
-        if next.kind() == CLASS_BODY || next.kind() == ENUM_BODY {
-            continue;
-        }
-        visit(next);
-        let at = stack.len();
-        stack.extend(next.children());
-        stack[at..].reverse();
-    }
-}
-
 /// Whether a binary expression is `&&` or `||`, and which.
 pub(crate) fn logical(expr: SyntaxNode<'_>) -> Option<SyntaxKind> {
     if expr.kind() != BINARY_EXPR {
@@ -49,29 +33,14 @@ pub(crate) fn logical(expr: SyntaxNode<'_>) -> Option<SyntaxKind> {
     expr.child_tokens().map(tx0_syntax::SyntaxToken::kind).find(|k| *k == AMP2 || *k == PIPE2)
 }
 
-/// The cyclomatic complexity of a method: one, plus one for each point where the path
-/// through it can branch. Those are `if` statements, loops, `catch` clauses, conditional
+/// The measures of one method, taken in one walk over its body.
+///
+/// The cyclomatic complexity is one, plus one for each point where the path through the
+/// method can branch. Those are `if` statements, loops, `catch` clauses, conditional
 /// expressions, `case` labels other than `default`, guards of patterns, and the operators
 /// `&&` and `||`.
-pub(crate) fn cyclomatic(method: SyntaxNode<'_>) -> usize {
-    let mut count = 1;
-    walk(method, &mut |node| {
-        let kind = node.kind();
-        let branches =
-            [IF_STMT, FOR_STMT, FOREACH_STMT, WHILE_STMT, DO_STMT, CATCH_CLAUSE, CONDITIONAL_EXPR, GUARD]
-                .contains(&kind)
-                || (kind == SWITCH_LABEL
-                    && node.child_token(DEFAULT_KW).is_none()
-                    && node.first_child().is_some())
-                || logical(node).is_some();
-        if branches {
-            count += 1;
-        }
-    });
-    count
-}
-
-/// The nesting-weighted complexity of a method, tx0's measure of how hard it is to follow:
+///
+/// The nesting-weighted complexity, tx0's measure of how hard a method is to follow:
 ///
 /// - each `if`, conditional expression, `switch`, loop and `catch` clause adds one, plus
 ///   one for every structure of these kinds and every lambda it is nested in;
@@ -81,31 +50,93 @@ pub(crate) fn cyclomatic(method: SyntaxNode<'_>) -> usize {
 /// - each `break` or `continue` to a label adds one.
 ///
 /// An `if` that directly follows `else` is counted as part of its chain, without nesting.
-pub(crate) fn weighted(method: SyntaxNode<'_>) -> usize {
-    let mut total = 0;
-    // Nodes to weigh, with their nesting depth and whether they are an `if` after `else`.
-    let mut stack: Vec<(SyntaxNode<'_>, usize, bool)> =
-        method.child(BLOCK).into_iter().map(|b| (b, 0, false)).collect();
-    while let Some((node, depth, chained)) = stack.pop() {
+///
+/// The returns are the `return` statements of the method itself, not of its lambdas.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Measures {
+    pub(crate) cyclomatic: usize,
+    pub(crate) weighted: usize,
+    pub(crate) returns: usize,
+}
+
+/// The measures of the methods of a file, in text order, and the control statements of
+/// [`NESTING`] in them with the depth they are nested at, counting themselves. Built once
+/// per file for the rules that ask.
+pub(crate) struct FileMeasures {
+    pub(crate) methods: Vec<(tx0_syntax::NodeId, Measures)>,
+    pub(crate) nested: Vec<(tx0_syntax::NodeId, usize)>,
+}
+
+impl FileMeasures {
+    pub(crate) fn of(cx: &Context<'_>) -> std::rc::Rc<Self> {
+        cx.shared(|_| {
+            let mut nested = Vec::new();
+            let methods = methods(cx).into_iter().map(|m| (m.id(), measure(m, &mut nested))).collect();
+            Self { methods, nested }
+        })
+    }
+}
+
+/// One entry of the walk in [`measure`].
+struct Step<'a> {
+    node: SyntaxNode<'a>,
+    /// The depth for the nesting-weighted complexity.
+    depth: usize,
+    /// Whether the node is an `if` right after `else`.
+    chained: bool,
+    /// The depth of control statements around the node.
+    nesting: usize,
+    in_lambda: bool,
+}
+
+/// Measures a method, adding its nested control statements to `nested`.
+fn measure<'a>(method: SyntaxNode<'a>, nested: &mut Vec<(tx0_syntax::NodeId, usize)>) -> Measures {
+    let mut out = Measures { cyclomatic: 1, weighted: 0, returns: 0 };
+    let mut stack: Vec<Step<'a>> = method
+        .child(BLOCK)
+        .into_iter()
+        .map(|node| Step { node, depth: 0, chained: false, nesting: 0, in_lambda: false })
+        .collect();
+    while let Some(Step { node, depth, chained, nesting, in_lambda }) = stack.pop() {
         let kind = node.kind();
         if kind == CLASS_BODY || kind == ENUM_BODY {
             continue;
         }
+        let op = logical(node);
+        let branches =
+            [IF_STMT, FOR_STMT, FOREACH_STMT, WHILE_STMT, DO_STMT, CATCH_CLAUSE, CONDITIONAL_EXPR, GUARD]
+                .contains(&kind)
+                || (kind == SWITCH_LABEL
+                    && node.child_token(DEFAULT_KW).is_none()
+                    && node.first_child().is_some())
+                || op.is_some();
+        if branches {
+            out.cyclomatic += 1;
+        }
+        if kind == RETURN_STMT && !in_lambda {
+            out.returns += 1;
+        }
+        let inner_nesting = if NESTING.contains(&kind) && !chained { nesting + 1 } else { nesting };
+        if inner_nesting > nesting {
+            nested.push((node.id(), inner_nesting));
+        }
+        let in_lambda = in_lambda || kind == LAMBDA_EXPR;
+        let step = |node, depth, chained| Step { node, depth, chained, nesting: inner_nesting, in_lambda };
         if kind == IF_STMT {
-            total += if chained { 1 } else { 1 + depth };
+            out.weighted += if chained { 1 } else { 1 + depth };
             let mut parts = node.children();
             if let Some(condition) = parts.next() {
-                stack.push((condition, depth, false));
+                stack.push(step(condition, depth, false));
             }
             if let Some(then) = parts.next() {
-                stack.push((then, depth + 1, false));
+                stack.push(step(then, depth + 1, false));
             }
             if let Some(otherwise) = parts.next() {
                 if otherwise.kind() == IF_STMT {
-                    stack.push((otherwise, depth, true));
+                    stack.push(step(otherwise, depth, true));
                 } else {
-                    total += 1;
-                    stack.push((otherwise, depth + 1, false));
+                    out.weighted += 1;
+                    stack.push(step(otherwise, depth + 1, false));
                 }
             }
             continue;
@@ -122,26 +153,26 @@ pub(crate) fn weighted(method: SyntaxNode<'_>) -> usize {
         ]
         .contains(&kind);
         let inner = if nests {
-            total += 1 + depth;
+            out.weighted += 1 + depth;
             depth + 1
         } else if kind == LAMBDA_EXPR {
             depth + 1
         } else {
-            if let Some(op) = logical(node) {
+            if let Some(op) = op {
                 let parent = node.parent().map(unparen_parent);
                 if parent.and_then(logical) != Some(op) {
-                    total += 1;
+                    out.weighted += 1;
                 }
             }
             let jump = kind == tx0_java::kind::BREAK_STMT || kind == tx0_java::kind::CONTINUE_STMT;
             if jump && node.child_tokens().any(|t| tx0_java::kind::NAME_TOKENS.contains(t.kind())) {
-                total += 1;
+                out.weighted += 1;
             }
             depth
         };
-        stack.extend(node.children().map(|c| (c, inner, false)));
+        stack.extend(node.children().map(|c| step(c, inner, false)));
     }
-    total
+    out
 }
 
 /// The node a value goes to, past the parentheses around it.

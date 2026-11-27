@@ -2,7 +2,7 @@ use tx0_config::{Level, ParamValue, RuleInfo, Tier};
 use tx0_java::kind::NAME;
 use tx0_rule::{Context, Rule};
 
-use super::metrics::{cyclomatic, methods};
+use super::metrics::FileMeasures;
 use super::support::{info_with, limit, name_of};
 
 /// The cyclomatic complexity of a method counts the paths through it: one, plus one for
@@ -40,8 +40,10 @@ impl Rule for CyclomaticComplexity {
 
     fn check(&self, cx: &mut Context<'_>) {
         let max = limit(cx, "max");
-        for method in methods(cx) {
-            let value = cyclomatic(method);
+        let measures = FileMeasures::of(cx);
+        let tree = cx.tree();
+        for (method, measured) in &measures.methods {
+            let (method, value) = (tree.node(*method), measured.cyclomatic);
             if value <= max {
                 continue;
             }

@@ -8,7 +8,7 @@ use tx0_java::kind::{
 use tx0_syntax::{SyntaxKind, SyntaxNode};
 
 use super::info;
-use crate::syntax::{Call, operation, unparen};
+use crate::syntax::{Call, operation, unparen, word_hash};
 
 /// Metadata of a rule with parameters.
 pub(crate) fn info_with(
@@ -192,38 +192,62 @@ pub(crate) fn has_comment(node: SyntaxNode<'_>) -> bool {
         .any(|t| t.leading_trivia().any(|p| matches!(p.class(), tx0_syntax::TriviaClass::Comment)))
 }
 
-/// The starts of the lines of a file, to find the line of an offset quickly.
-pub(crate) struct Lines(Vec<u32>);
+/// The lines of a file: where each starts, and how many of the lines before each hold
+/// code, so that the lines of code of a node are counted without visiting its tokens.
+pub(crate) struct Lines {
+    starts: Vec<u32>,
+    /// For each line, the number of lines before it on which a token starts; one more entry
+    /// than lines.
+    code_before: Vec<u32>,
+}
 
 impl Lines {
     /// The lines of the file a rule is checking, shared by the rules that ask.
     pub(crate) fn of(cx: &tx0_rule::Context<'_>) -> std::rc::Rc<Self> {
         cx.shared(|tree| {
             let newlines = tree.text().iter().enumerate().filter(|(_, b)| **b == b'\n').map(|(i, _)| i + 1);
-            Self(std::iter::once(0).chain(newlines).map(|i| u32::try_from(i).unwrap_or(u32::MAX)).collect())
+            let starts: Vec<u32> =
+                std::iter::once(0).chain(newlines).map(|i| u32::try_from(i).unwrap_or(u32::MAX)).collect();
+            let mut has_code = vec![false; starts.len()];
+            let mut line = 0;
+            let token_count = u32::try_from(tree.tokens().len()).unwrap_or(u32::MAX);
+            for i in 0..token_count {
+                let token = tree.token(tx0_syntax::TokenId(i));
+                if token.text().is_empty() {
+                    continue;
+                }
+                let start = token.text_range().start;
+                while starts.get(line + 1).is_some_and(|&next| next <= start) {
+                    line += 1;
+                }
+                has_code[line] = true;
+            }
+            let mut code_before = Vec::with_capacity(starts.len() + 1);
+            let mut count = 0;
+            code_before.push(0);
+            for code in has_code {
+                count += u32::from(code);
+                code_before.push(count);
+            }
+            Self { starts, code_before }
         })
     }
 
     /// The line of an offset, counting from 0.
     pub(crate) fn line(&self, offset: u32) -> usize {
-        self.0.partition_point(|&start| start <= offset).saturating_sub(1)
+        self.starts.partition_point(|&start| start <= offset).saturating_sub(1)
     }
 
-    /// The number of lines of a node that hold code, rather than only comments or blanks.
+    /// The number of lines of a node that hold code, rather than only comments or blanks:
+    /// the lines on which one of its tokens starts. Since a node's tokens are all the tokens
+    /// in its range, those are the lines with code from its first line to its last.
     pub(crate) fn code(&self, node: SyntaxNode<'_>) -> usize {
-        let mut count = 0;
-        let mut last = usize::MAX;
-        for token in node.tokens() {
-            if token.text().is_empty() {
-                continue;
-            }
-            let line = self.line(token.text_range().start);
-            if line != last {
-                count += 1;
-                last = line;
-            }
+        let range = node.text_range();
+        if range.start >= range.end {
+            return 0;
         }
-        count
+        let (first, last) = (self.line(range.start), self.line(range.end - 1));
+        (self.code_before[last + 1] - self.code_before[first]) as usize
     }
 }
 
@@ -244,56 +268,32 @@ pub(crate) fn receiver_is(scopes: &crate::scope::Scopes<'_>, call: &Call<'_>, cl
     token.is_some_and(|t| t.text() == class.as_bytes())
 }
 
-/// The calls of a file with one of the given names, in text order.
-pub(crate) fn calls_named<'a>(cx: &tx0_rule::Context<'a>, names: &[&str]) -> Vec<(SyntaxNode<'a>, Call<'a>)> {
-    let tree = cx.tree();
-    let index = cx.shared(|tree| {
-        CallIndex(NameIndex::new(tree, cx.nodes_of(tx0_java::kind::METHOD_CALL), tx0_java::kind::METHOD_CALL))
-    });
-    let mut out: Vec<(SyntaxNode<'a>, Call<'a>)> = names
-        .iter()
-        .flat_map(|name| index.0.find(tree, name.as_bytes()))
-        .filter_map(|node| Call::of(node).map(|call| (node, call)))
-        .collect();
-    out.sort_by_key(|(node, _)| node.id());
-    out
-}
+pub(crate) use crate::syntax::calls_named;
 
 /// The instance creations of a file whose class has one of the given simple names, as
 /// `Cookie` for `new Cookie(...)` and `new javax.servlet.http.Cookie(...)`.
 pub(crate) fn news_of<'a>(cx: &tx0_rule::Context<'a>, classes: &[&str]) -> Vec<SyntaxNode<'a>> {
     let tree = cx.tree();
-    let index = cx.shared(|tree| {
-        NewIndex(NameIndex::new(tree, cx.nodes_of(tx0_java::kind::NEW_EXPR), tx0_java::kind::NEW_EXPR))
-    });
+    let index = cx.shared(|tree| NewIndex(NameIndex::new(tree, cx.nodes_of(tx0_java::kind::NEW_EXPR))));
     let mut out: Vec<SyntaxNode<'a>> =
         classes.iter().flat_map(|name| index.0.find(tree, name.as_bytes())).collect();
     out.sort_by_key(|node| node.id());
     out
 }
 
-/// The method calls of a file by name, kept apart from [`NewIndex`] since shared facts are
-/// told apart by their type.
-struct CallIndex(NameIndex);
-
 /// The instance creations of a file by the simple name of their class.
 struct NewIndex(NameIndex);
 
-/// The method calls or instance creations of a file, by the name of the method or the
-/// simple name of the class, so that a rule looking for a few names does not visit them all.
+/// The instance creations of a file, by the simple name of the class, so that a rule
+/// looking for a few names does not visit them all.
 pub(crate) struct NameIndex {
     /// The name token and the node, sorted by the text of the name.
     entries: Vec<(tx0_syntax::TokenId, tx0_syntax::NodeId)>,
 }
 
 impl NameIndex {
-    fn new<'a>(
-        tree: &tx0_syntax::SyntaxTree,
-        nodes: impl Iterator<Item = SyntaxNode<'a>>,
-        kind: tx0_syntax::SyntaxKind,
-    ) -> Self {
-        let mut entries: Vec<_> =
-            nodes.filter_map(|node| Some((index_name(node, kind)?, node.id()))).collect();
+    fn new<'a>(tree: &tx0_syntax::SyntaxTree, nodes: impl Iterator<Item = SyntaxNode<'a>>) -> Self {
+        let mut entries: Vec<_> = nodes.filter_map(|node| Some((class_name(node)?, node.id()))).collect();
         entries.sort_by(|a, b| tree.token(a.0).text().cmp(tree.token(b.0).text()));
         Self { entries }
     }
@@ -308,18 +308,13 @@ impl NameIndex {
     }
 }
 
-/// The name token a node is indexed by: the method name of a call, or the last name of the
-/// class of an instance creation.
-fn index_name(node: SyntaxNode<'_>, kind: tx0_syntax::SyntaxKind) -> Option<tx0_syntax::TokenId> {
-    if kind == tx0_java::kind::NEW_EXPR {
-        return node
-            .child(tx0_java::kind::CLASS_TYPE)?
-            .child_tokens()
-            .filter(|t| tx0_java::kind::NAME_TOKENS.contains(t.kind()))
-            .last()
-            .map(tx0_syntax::SyntaxToken::id);
-    }
-    Call::of(node).map(|c| c.name.id())
+/// The last name of the class of an instance creation.
+fn class_name(node: SyntaxNode<'_>) -> Option<tx0_syntax::TokenId> {
+    node.child(tx0_java::kind::CLASS_TYPE)?
+        .child_tokens()
+        .filter(|t| tx0_java::kind::NAME_TOKENS.contains(t.kind()))
+        .last()
+        .map(tx0_syntax::SyntaxToken::id)
 }
 
 /// The words of a name in camel case or snake case, in lower case: `apiKeySecret` and
@@ -512,11 +507,10 @@ pub(crate) fn imports<'a>(cx: &tx0_rule::Context<'a>) -> Vec<ImportDecl<'a>> {
     cx.nodes_of(IMPORT_DECL)
         .filter_map(|node| {
             let name = node.child(QUALIFIED_NAME)?;
-            let path: String = name
-                .tokens()
-                .map(|t| String::from_utf8_lossy(t.text()).into_owned())
-                .collect::<Vec<_>>()
-                .concat();
+            let mut path = String::new();
+            for token in name.tokens() {
+                path.push_str(&String::from_utf8_lossy(token.text()));
+            }
             Some(ImportDecl {
                 node,
                 path,
@@ -539,43 +533,53 @@ pub(crate) fn remove_line(text: &str, node: SyntaxNode<'_>) -> tx0_diagnostics::
 }
 
 /// Every identifier of a file and the string literals, for finding out cheaply whether a
-/// name occurs somewhere: identifiers as their ranges, sorted by word and then by position;
-/// literals by their contents, sorted.
+/// name occurs somewhere. Each entry is the hash of a word and its offset, sorted, so that
+/// building it compares numbers rather than text; a lookup checks the text of the entries
+/// whose hash matches. Rules ask for it only once they have a name to look up.
 pub(crate) struct Occurrences {
-    names: Vec<(u32, u32)>,
-    strings: Vec<String>,
+    /// Identifiers: hash and start.
+    names: Vec<(u64, u32)>,
+    /// The contents of string literals: hash, start and length.
+    strings: Vec<(u64, u32, u32)>,
 }
 
 impl Occurrences {
     pub(crate) fn of(cx: &tx0_rule::Context<'_>) -> std::rc::Rc<Self> {
         cx.shared(|tree| {
-            let text = tree.text();
             let mut names = Vec::new();
             let mut strings = Vec::new();
             let token_count = u32::try_from(tree.tokens().len()).unwrap_or(u32::MAX);
             for i in 0..token_count {
                 let token = tree.token(tx0_syntax::TokenId(i));
-                let range = token.text_range();
+                let start = token.text_range().start;
                 if tx0_java::kind::NAME_TOKENS.contains(token.kind()) {
-                    names.push((range.start, range.end - range.start));
+                    names.push((word_hash(token.text()), start));
                 } else if token.kind() == STRING_LITERAL {
-                    let raw = String::from_utf8_lossy(token.text());
-                    strings.push(raw.trim_matches('"').to_owned());
+                    let quoted = token.text();
+                    let open = quoted.iter().take_while(|b| **b == b'"').count();
+                    let close = quoted[open..].iter().rev().take_while(|b| **b == b'"').count();
+                    let inner = &quoted[open..quoted.len() - close];
+                    let (Ok(open), Ok(len)) = (u32::try_from(open), u32::try_from(inner.len())) else {
+                        continue;
+                    };
+                    strings.push((word_hash(inner), start + open, len));
                 }
             }
-            let word = |w: &(u32, u32)| &text[w.0 as usize..(w.0 + w.1) as usize];
-            names.sort_unstable_by(|a, b| word(a).cmp(word(b)).then(a.0.cmp(&b.0)));
+            names.sort_unstable();
             strings.sort_unstable();
-            strings.dedup();
             Self { names, strings }
         })
     }
 
     /// How often `name` occurs as an identifier between the offsets `from` and `to`.
     pub(crate) fn count_in(&self, text: &[u8], name: &[u8], from: u32, to: u32) -> usize {
-        let word = |w: &(u32, u32)| &text[w.0 as usize..(w.0 + w.1) as usize];
-        let start = self.names.partition_point(|w| word(w) < name || (word(w) == name && w.0 < from));
-        self.names[start..].iter().take_while(|w| word(w) == name && w.0 < to).count()
+        let hash = word_hash(name);
+        let first = self.names.partition_point(|&(h, at)| (h, at) < (hash, from));
+        self.names[first..]
+            .iter()
+            .take_while(|&&(h, at)| h == hash && at < to)
+            .filter(|&&(_, at)| text.get(at as usize..at as usize + name.len()) == Some(name))
+            .count()
     }
 
     /// How often `name` occurs as an identifier in the file.
@@ -585,8 +589,13 @@ impl Occurrences {
 
     /// Whether a string literal of the file contains exactly `name`, as reflection would
     /// name a member.
-    pub(crate) fn in_string(&self, name: &str) -> bool {
-        self.strings.binary_search_by(|s| s.as_str().cmp(name)).is_ok()
+    pub(crate) fn in_string(&self, text: &[u8], name: &str) -> bool {
+        let name = name.as_bytes();
+        let hash = word_hash(name);
+        let first = self.strings.partition_point(|&(h, ..)| h < hash);
+        self.strings[first..].iter().take_while(|&&(h, ..)| h == hash).any(|&(_, at, len)| {
+            len as usize == name.len() && text.get(at as usize..(at + len) as usize) == Some(name)
+        })
     }
 }
 

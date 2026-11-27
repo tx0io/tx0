@@ -39,7 +39,7 @@ impl Rule for UnusedLocal {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let occurrences = Occurrences::of(cx);
+        let mut occurrences = None;
         let text = cx.tree().text();
         let mut found = Vec::new();
         for decl in cx.nodes_of(DECLARATOR) {
@@ -54,6 +54,7 @@ impl Rule for UnusedLocal {
             }
             let Some(code) = enclosing_code(decl) else { continue };
             let range = code.text_range();
+            let occurrences = occurrences.get_or_insert_with(|| Occurrences::of(cx));
             if occurrences.count_in(text, word, range.start, range.end) == 1 {
                 found.push((name, String::from_utf8_lossy(word).into_owned()));
             }

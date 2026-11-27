@@ -173,15 +173,7 @@ fn ends(node: &Node, text: &[char], starts: &[usize]) -> Vec<usize> {
     match node {
         Node::Char(_) | Node::Any | Node::Class(..) => starts
             .iter()
-            .filter(|&&at| {
-                text.get(at).is_some_and(|c| match node {
-                    Node::Char(want) => c == want,
-                    Node::Class(ranges, negated) => {
-                        ranges.iter().any(|(lo, hi)| lo <= c && c <= hi) != *negated
-                    }
-                    _ => true,
-                })
-            })
+            .filter(|&&at| text.get(at).is_some_and(|c| single(node, *c)))
             .map(|at| at + 1)
             .collect(),
         Node::Concat(items) => {
@@ -196,6 +188,21 @@ fn ends(node: &Node, text: &[char], starts: &[usize]) -> Vec<usize> {
         }
         Node::Alt(options) => {
             let mut out: Vec<usize> = options.iter().flat_map(|o| ends(o, text, starts)).collect();
+            out.sort_unstable();
+            out.dedup();
+            out
+        }
+        Node::Repeat(inner, min, max) if matches!(**inner, Node::Char(_) | Node::Any | Node::Class(..)) => {
+            // A repeated single character, as `[a-z0-9]*`, the common case: from each start,
+            // every position within the run of matching characters, past the minimum.
+            let mut out = Vec::new();
+            for &start in starts {
+                let run = text[start.min(text.len())..].iter().take_while(|c| single(inner, **c)).count();
+                let run = max.map_or(run, |m| run.min(m));
+                if run >= *min {
+                    out.extend(start + min..=start + run);
+                }
+            }
             out.sort_unstable();
             out.dedup();
             out
@@ -226,6 +233,16 @@ fn ends(node: &Node, text: &[char], starts: &[usize]) -> Vec<usize> {
             out.dedup();
             out
         }
+    }
+}
+
+/// Whether a node that matches one character matches `c`.
+fn single(node: &Node, c: char) -> bool {
+    match node {
+        Node::Char(want) => c == *want,
+        Node::Class(ranges, negated) => ranges.iter().any(|(lo, hi)| *lo <= c && c <= *hi) != *negated,
+        Node::Any => true,
+        _ => false,
     }
 }
 

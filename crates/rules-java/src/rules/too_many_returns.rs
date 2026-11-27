@@ -1,8 +1,8 @@
 use tx0_config::{Level, ParamValue, RuleInfo, Tier};
-use tx0_java::kind::{LAMBDA_EXPR, NAME, RETURN_STMT};
+use tx0_java::kind::NAME;
 use tx0_rule::{Context, Rule};
 
-use super::metrics::{methods, walk};
+use super::metrics::FileMeasures;
 use super::support::{info_with, limit, name_of};
 
 /// A method that returns from many places has many exits to keep in mind, and code added
@@ -38,15 +38,10 @@ impl Rule for TooManyReturns {
 
     fn check(&self, cx: &mut Context<'_>) {
         let max = limit(cx, "max");
-        for method in methods(cx) {
-            let mut count = 0;
-            walk(method, &mut |node| {
-                if node.kind() == RETURN_STMT
-                    && node.ancestors().take_while(|a| *a != method).all(|a| a.kind() != LAMBDA_EXPR)
-                {
-                    count += 1;
-                }
-            });
+        let measures = FileMeasures::of(cx);
+        let tree = cx.tree();
+        for (method, measured) in &measures.methods {
+            let (method, count) = (tree.node(*method), measured.returns);
             if count <= max {
                 continue;
             }

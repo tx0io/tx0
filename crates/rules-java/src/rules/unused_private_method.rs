@@ -56,7 +56,7 @@ impl Rule for UnusedPrivateMethod {
         let mut found = Vec::new();
         for method in methods {
             let Some(name) = name_of(method) else { continue };
-            if occurrences.count(text, name.as_bytes()) == 1 && !occurrences.in_string(name) {
+            if occurrences.count(text, name.as_bytes()) == 1 && !occurrences.in_string(text, name) {
                 found.push((method.child(NAME).unwrap_or(method), name.to_owned()));
             }
         }

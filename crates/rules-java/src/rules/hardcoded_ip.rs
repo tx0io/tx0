@@ -60,6 +60,11 @@ impl Rule for HardcodedIp {
     fn check(&self, cx: &mut Context<'_>) {
         let mut found = Vec::new();
         for literal in cx.nodes_of(LITERAL) {
+            // At least `"1.2.3.4"`, quotes included, and starting with a digit.
+            let raw = literal.first_token().map_or(&b""[..], |t| t.text());
+            if raw.len() < 9 || !raw[1].is_ascii_digit() {
+                continue;
+            }
             let Some(value) = string_value(literal) else { continue };
             let Some(address) = ipv4(&value) else { continue };
             let universal = address[0] == 127

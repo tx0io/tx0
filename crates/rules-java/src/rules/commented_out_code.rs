@@ -65,14 +65,22 @@ impl Rule for CommentedOutCode {
                         in_run = true;
                         reported = false;
                     }
+                    let raw = piece.text();
+                    let body = &raw[raw.iter().take_while(|b| **b == b'/').count()..];
+                    let last = body.iter().rev().find(|b| !b.is_ascii_whitespace());
+                    let ends = last.is_some_and(|b| matches!(b, b';' | b'{' | b'}'));
+                    if reported || !(ends || body.windows(2).any(|w| w == b"//")) {
+                        continue;
+                    }
                     let Ok(text) = std::str::from_utf8(piece.text()) else { continue };
-                    if !reported && looks_like_code(text.trim_start_matches('/')) {
+                    if looks_like_code(text.trim_start_matches('/')) {
                         let range = piece.text_range();
                         found.push((Span::new(range.start, range.end), token));
                         reported = true;
                     }
-                } else if piece.text().split(|b| *b == b'\n').count() > 2
-                    || !piece.text().iter().all(u8::is_ascii_whitespace)
+                } else if in_run
+                    && (piece.text().split(|b| *b == b'\n').nth(2).is_some()
+                        || !piece.text().iter().all(u8::is_ascii_whitespace))
                 {
                     in_run = false;
                 }

@@ -1,9 +1,7 @@
 use tx0_config::{Level, ParamValue, RuleInfo, Tier};
-use tx0_java::kind::{BLOCK, CLASS_BODY, ENUM_BODY, IF_STMT};
 use tx0_rule::{Context, Rule};
-use tx0_syntax::SyntaxNode;
 
-use super::metrics::{NESTING, methods};
+use super::metrics::FileMeasures;
 use super::support::{info_with, limit};
 
 /// Control statements nested deep inside each other are hard to follow: to understand the
@@ -42,12 +40,15 @@ impl Rule for DeepNesting {
 
     fn check(&self, cx: &mut Context<'_>) {
         let max = limit(cx, "max-depth");
-        let mut found = Vec::new();
-        for method in methods(cx) {
-            if let Some(body) = method.child(BLOCK) {
-                visit(body, 0, max, &mut found);
-            }
-        }
+        let measures = FileMeasures::of(cx);
+        let tree = cx.tree();
+        // The statements that first go past the limit; those inside them are not repeated.
+        let mut found: Vec<_> = measures
+            .nested
+            .iter()
+            .filter(|(_, depth)| *depth == max + 1)
+            .map(|(n, d)| (tree.node(*n), *d))
+            .collect();
         found.sort_by_key(|(n, _)| n.id());
         for (stmt, depth) in found {
             let keyword = stmt
@@ -56,26 +57,6 @@ impl Rule for DeepNesting {
                 .unwrap_or_default();
             cx.report(stmt, format!("this `{keyword}` is nested {depth} levels deep, more than {max}"))
                 .emit();
-        }
-    }
-}
-
-/// Collects the statements that go past `max`, keeping its own stack for deep trees.
-fn visit<'a>(body: SyntaxNode<'a>, depth: usize, max: usize, found: &mut Vec<(SyntaxNode<'a>, usize)>) {
-    let mut stack = vec![(body, depth)];
-    while let Some((node, depth)) = stack.pop() {
-        for child in node.children() {
-            let kind = child.kind();
-            if kind == CLASS_BODY || kind == ENUM_BODY {
-                continue;
-            }
-            let chained = kind == IF_STMT && node.kind() == IF_STMT && node.children().nth(2) == Some(child);
-            let inner = if NESTING.contains(&kind) && !chained { depth + 1 } else { depth };
-            if inner > max && inner > depth {
-                found.push((child, inner));
-                continue;
-            }
-            stack.push((child, inner));
         }
     }
 }

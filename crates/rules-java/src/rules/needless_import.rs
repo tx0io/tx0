@@ -44,12 +44,12 @@ impl Rule for NeedlessImport {
         }
         let scopes = Scopes::of(cx);
         let package = scopes.package().map(str::to_owned);
-        let mut seen: Vec<(String, bool, bool)> = Vec::new();
+        let mut seen: std::collections::HashSet<(&str, bool, bool)> = std::collections::HashSet::new();
         let mut found = Vec::new();
         for decl in &decls {
-            let key = (decl.path.clone(), decl.is_static, decl.on_demand);
+            let key = (decl.path.as_str(), decl.is_static, decl.on_demand);
             let parent = decl.path.rsplit_once('.').map(|(p, _)| p);
-            let why = if seen.contains(&key) {
+            let why = if !seen.insert(key) {
                 Some("it repeats an earlier import".to_owned())
             } else if !decl.is_static
                 && ((!decl.on_demand && parent == Some("java.lang"))
@@ -61,7 +61,6 @@ impl Rule for NeedlessImport {
             } else {
                 None
             };
-            seen.push(key);
             if let Some(why) = why {
                 found.push((decl.node, decl.path.clone(), why));
             }

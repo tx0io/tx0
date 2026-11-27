@@ -57,7 +57,7 @@ impl Rule for UnusedPrivateField {
                 if word == b"serialVersionUID" || word == b"serialPersistentFields" {
                     continue;
                 }
-                if occurrences.count(text, word) == 1 && !occurrences.in_string(word_str) {
+                if occurrences.count(text, word) == 1 && !occurrences.in_string(text, word_str) {
                     found.push((name, word_str.to_owned()));
                 }
             }

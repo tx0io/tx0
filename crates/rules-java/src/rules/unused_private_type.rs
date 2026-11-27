@@ -50,7 +50,7 @@ impl Rule for UnusedPrivateType {
         let mut found = Vec::new();
         for ty in types {
             let Some(name) = name_of(ty) else { continue };
-            if occurrences.count(text, name.as_bytes()) == 1 && !occurrences.in_string(name) {
+            if occurrences.count(text, name.as_bytes()) == 1 && !occurrences.in_string(text, name) {
                 found.push((ty.child(NAME).unwrap_or(ty), name.to_owned()));
             }
         }

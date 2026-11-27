@@ -2,7 +2,7 @@ use tx0_config::{Level, ParamValue, RuleInfo, Tier};
 use tx0_java::kind::NAME;
 use tx0_rule::{Context, Rule};
 
-use super::metrics::{methods, weighted};
+use super::metrics::FileMeasures;
 use super::support::{info_with, limit, name_of};
 
 /// Branches inside branches cost a reader more than branches one after another. This
@@ -44,8 +44,10 @@ impl Rule for WeightedComplexity {
 
     fn check(&self, cx: &mut Context<'_>) {
         let max = limit(cx, "max");
-        for method in methods(cx) {
-            let value = weighted(method);
+        let measures = FileMeasures::of(cx);
+        let tree = cx.tree();
+        for (method, measured) in &measures.methods {
+            let (method, value) = (tree.node(*method), measured.weighted);
             if value <= max {
                 continue;
             }

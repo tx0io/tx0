@@ -70,16 +70,18 @@ impl Rule for RawType {
         let scopes = Scopes::of(cx);
         let mut found = Vec::new();
         for ty in cx.nodes_of(CLASS_TYPE) {
+            let mut names = ty.child_tokens().filter(|t| NAME_TOKENS.contains(t.kind()));
+            let (Some(name), None) = (names.next(), names.next()) else { continue };
+            let simple = name.text();
+            let Some(qualified) = GENERIC.iter().find(|q| {
+                let q = q.as_bytes();
+                q.len() > simple.len() && q.ends_with(simple) && q[q.len() - simple.len() - 1] == b'.'
+            }) else {
+                continue;
+            };
             if ty.child(TYPE_ARGS).is_some() {
                 continue;
             }
-            let names: Vec<_> = ty.child_tokens().filter(|t| NAME_TOKENS.contains(t.kind())).collect();
-            let [name] = names.as_slice() else { continue };
-            let Some(qualified) =
-                GENERIC.iter().find(|q| q.rsplit('.').next().is_some_and(|s| s.as_bytes() == name.text()))
-            else {
-                continue;
-            };
             let context = ty.parent().map(tx0_syntax::SyntaxNode::kind);
             let skip = matches!(context, Some(k) if [CLASS_LITERAL, INSTANCEOF_EXPR, CAST_EXPR, METHOD_REF, EXTENDS_CLAUSE, IMPLEMENTS_CLAUSE].contains(&k))
                 || (context == Some(NEW_EXPR) && ty.parent().is_some_and(|n| n.child(TYPE_ARGS).is_some()));
