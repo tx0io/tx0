@@ -4,6 +4,7 @@ use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
+use crate::api::calls_named;
 
 /// PEP 594 and PEP 632 removed old modules from the standard library: `asynchat`,
 /// `asyncore`, `distutils`, `imp` and `smtpd` in Python 3.12, and `aifc`, `audioop`, `cgi`,
@@ -11,28 +12,30 @@ use super::info;
 /// `ossaudiodev`, `pipes`, `sndhdr`, `spwd`, `sunau`, `telnetlib`, `uu` and `xdrlib` in
 /// 3.13. Importing them raises `ModuleNotFoundError` on those versions. Imports inside a
 /// `try` block, which usually have a fallback, stubs, and files in a directory of the same
-/// name as the module, which keep their own copy of it, are not reported.
-pub(crate) struct RemovedStdlibModule(RuleInfo);
+/// name as the module, which keep their own copy of it, are not reported. Calls of
+/// `inspect.getargspec`, which Python 3.11 removed in favour of `inspect.signature`, are
+/// reported too.
+pub(crate) struct RemovedStdlibApi(RuleInfo);
 
-impl RemovedStdlibModule {
+impl RemovedStdlibApi {
     pub(crate) fn new() -> Self {
         Self(info(
-            "removed-stdlib-module",
+            "removed-stdlib-api",
             Tier::Recommended,
             Level::Warning,
             &["bug"],
-            "a module that the standard library removed in Python 3.12 or 3.13 is imported",
+            "a module or function that the standard library removed in Python 3.11 to 3.13 is used",
         ))
     }
 }
 
-impl Default for RemovedStdlibModule {
+impl Default for RemovedStdlibApi {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl Rule for RemovedStdlibModule {
+impl Rule for RemovedStdlibApi {
     fn info(&self) -> &RuleInfo {
         &self.0
     }
@@ -41,7 +44,7 @@ impl Rule for RemovedStdlibModule {
         if crate::naming::is_stub(cx.path()) {
             return;
         }
-        let mut found: Vec<(SyntaxNode<'_>, &str, &str)> = Vec::new();
+        let mut found: Vec<(SyntaxNode<'_>, String)> = Vec::new();
         for kind in [IMPORT_STMT, IMPORT_FROM_STMT] {
             for stmt in cx.nodes_of(kind) {
                 if stmt.ancestors().any(|a| a.kind() == TRY_STMT) {
@@ -63,18 +66,25 @@ impl Rule for RemovedStdlibModule {
                         if cx.path().split('/').any(|dir| dir == name) {
                             continue;
                         }
-                        found.push((module, name, version));
+                        found.push((
+                            module,
+                            format!("the module `{name}` was removed from the standard library in Python {version}"),
+                        ));
                     }
                 }
             }
         }
-        found.sort_by_key(|(n, _, _)| n.id());
-        for (module, name, version) in found {
-            cx.report(
-                module,
-                format!("the module `{name}` was removed from the standard library in Python {version}"),
-            )
-            .emit();
+        let mut scopes = None;
+        for (call, _) in calls_named(cx, &mut scopes, &["inspect.getargspec"]) {
+            let Some(callee) = call.first_child() else { continue };
+            found.push((
+                callee,
+                "`inspect.getargspec` was removed in Python 3.11; use `inspect.signature`".to_owned(),
+            ));
+        }
+        found.sort_by_key(|(n, _)| n.id());
+        for (node, message) in found {
+            cx.report(node, message).emit();
         }
     }
 }

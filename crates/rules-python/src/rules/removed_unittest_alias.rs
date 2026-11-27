@@ -8,7 +8,9 @@ use super::info;
 /// `assertEquals`, `failUnless`, `assertRegexpMatches` and the other old names of
 /// `TestCase` assertions were deprecated for years and removed in Python 3.12, where calling
 /// them raises `AttributeError`. Each has a current name, which the fix writes; the fix is
-/// safe. Reported are calls on `self`, unless the file defines a method of that name itself.
+/// safe. `assertDictContainsSubset`, removed at the same time, has no direct replacement and
+/// is reported without a fix. Reported are calls on `self`, unless the file defines a method
+/// of that name itself.
 pub(crate) struct RemovedUnittestAlias(RuleInfo);
 
 impl RemovedUnittestAlias {
@@ -38,7 +40,10 @@ impl Rule for RemovedUnittestAlias {
         let mut defined: Option<Vec<&[u8]>> = None;
         for call in cx.nodes_of(CALL_EXPR) {
             let Some((receiver, name)) = crate::calls::method_call(call) else { continue };
-            let Some(current) = current_name(name) else { continue };
+            let current = current_name(name);
+            if current.is_none() && name != b"assertDictContainsSubset" {
+                continue;
+            }
             if receiver.kind() != NAME || receiver.text() != b"self" {
                 continue;
             }
@@ -51,8 +56,13 @@ impl Rule for RemovedUnittestAlias {
             if defined.contains(&name) {
                 continue;
             }
-            let Some(token) = call.first_child().and_then(|c| c.child_token(IDENT)) else { continue };
             let old = String::from_utf8_lossy(name).into_owned();
+            let Some(current) = current else {
+                cx.report(call, format!("`{old}` was removed in Python 3.12; compare the items instead"))
+                    .emit();
+                continue;
+            };
+            let Some(token) = call.first_child().and_then(|c| c.child_token(IDENT)) else { continue };
             let range = token.text_range();
             let edit = Edit { span: Span::new(range.start, range.end), replacement: current.to_owned() };
             cx.report(call, format!("`{old}` was removed in Python 3.12; its name is `{current}`"))

@@ -182,7 +182,6 @@ finds and why it is precise.
 | `tx0/python:non-string-environ-value` | default | warning | bug | a value other than a string is assigned to `os.environ` |
 | `tx0/python:not-an-exception` | default | warning | bug | a value that is not an exception is raised, caught or given as a cause |
 | `tx0/python:not-implemented-truth` | default | warning | bug | the truth value of `NotImplemented` is taken |
-| `tx0/python:numpy-removed-alias` | default | warning | bug | a NumPy alias of a builtin type that NumPy 1.24 removed is used |
 | `tx0/python:open-mode` | default | warning | bug | a file is opened with a mode or arguments that `open` refuses |
 | `tx0/python:percent-format` | default | warning | bug | a `%` format and its values do not match |
 | `tx0/python:print-redirect` | default | warning | bug | `print >> file` is written as in Python 2 |
@@ -193,7 +192,7 @@ finds and why it is precise.
 | `tx0/python:redefined-function` | default | warning | bug | a function or class is defined again before the first definition is used |
 | `tx0/python:regex-case-range-gap` | default | warning | bug | a character class of a regular expression has the range `A-z`, which also takes in six punctuation characters |
 | `tx0/python:regex-flag-as-count` | default | warning | bug | an `re` flag is passed where `re.sub` or `re.split` take a count |
-| `tx0/python:removed-numpy-alias` | default | warning | bug | a NumPy alias of a builtin type, such as `np.int`, is used, which NumPy removed |
+| `tx0/python:removed-numpy-alias` | default | warning | bug | a NumPy alias of a builtin type that NumPy 1.24 removed is used |
 | `tx0/python:removed-unittest-alias` | default | warning | bug | a test calls an old alias of a `unittest` assertion, such as `assertEquals`, which Python 3.12 removed |
 | `tx0/python:return-in-init` | default | warning | bug | `__init__` hands back a value, and creating the object raises `TypeError` |
 | `tx0/python:self-assignment` | default | warning | bug | an assignment stores a name's value back into the same name |
@@ -221,7 +220,6 @@ finds and why it is precise.
 | `tx0/python:csrf-check-off` | recommended | warning | security, cwe-352 | protection against cross-site request forgery is turned off for a view or an application |
 | `tx0/python:cyclomatic-complexity` | recommended | warning | maintainability | a function has more independent paths than the limit |
 | `tx0/python:debugger-call` | recommended | warning | bug, cwe-489 | a call stops the program in a debugger |
-| `tx0/python:deprecated-api` | recommended | warning | bug | a module or function that newer Python or pytest versions removed is used |
 | `tx0/python:deprecated-logger-warn` | recommended | warning | smell | `warn` is called on a logger, an old alias of `warning` that is deprecated |
 | `tx0/python:django-debug-setting` | recommended | warning | security, cwe-489 | a Django settings module turns `DEBUG` on, or allows every host name |
 | `tx0/python:django-form-all-fields` | recommended | warning | security, cwe-915 | a Django model form or serializer exposes every model field with `__all__` or `exclude` |
@@ -254,7 +252,7 @@ finds and why it is precise.
 | `tx0/python:regex-duplicate-class-member` | recommended | warning | bug | a bracket set in a pattern names the same character twice |
 | `tx0/python:regex-empty-alternative` | recommended | warning | bug | `||` or a `|` at either end of a pattern adds a choice that matches nothing at all |
 | `tx0/python:regex-empty-group` | recommended | warning | bug | a pattern has parentheses with nothing between them |
-| `tx0/python:removed-stdlib-module` | recommended | warning | bug | a module that the standard library removed in Python 3.12 or 3.13 is imported |
+| `tx0/python:removed-stdlib-api` | recommended | warning | bug | a module or function that the standard library removed in Python 3.11 to 3.13 is used |
 | `tx0/python:request-without-timeout` | recommended | warning | bug, cwe-400 | an HTTP request with `requests` has no timeout |
 | `tx0/python:silent-exception-handler` | recommended | warning | smell | an `except` clause for `Exception` or `BaseException` does nothing but `pass` |
 | `tx0/python:sql-formatting` | recommended | warning | security, cwe-89 | an SQL query is built by formatting values into its text |

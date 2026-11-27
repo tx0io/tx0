@@ -47,7 +47,6 @@ mod decimal_file_mode;
 mod decorator_order;
 mod default_fixture_scope;
 mod defaultdict_factory_keyword;
-mod deprecated_api;
 mod deprecated_logger_warn;
 mod disabled_code_comment;
 mod discarded_result;
@@ -152,7 +151,6 @@ mod non_string_environ_value;
 mod none_comparison;
 mod not_an_exception;
 mod not_implemented_truth;
-mod numpy_removed_alias;
 mod object_base_class;
 mod open_mode;
 mod open_without_encoding;
@@ -179,7 +177,7 @@ mod regex_repeated_spaces;
 mod regex_single_char_class;
 mod regex_verbose_quantifier;
 mod removed_numpy_alias;
-mod removed_stdlib_module;
+mod removed_stdlib_api;
 mod removed_unittest_alias;
 mod repeated_prefix_test;
 mod request_without_timeout;
@@ -287,7 +285,6 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(decorator_order::DecoratorOrder::new()),
         Box::new(default_fixture_scope::DefaultFixtureScope::new()),
         Box::new(defaultdict_factory_keyword::DefaultdictFactoryKeyword::new()),
-        Box::new(deprecated_api::DeprecatedApi::new()),
         Box::new(deprecated_logger_warn::DeprecatedLoggerWarn::new()),
         Box::new(disabled_code_comment::DisabledCodeComment::new()),
         Box::new(discarded_result::DiscardedResult::new()),
@@ -392,7 +389,6 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(none_comparison::NoneComparison::new()),
         Box::new(not_an_exception::NotAnException::new()),
         Box::new(not_implemented_truth::NotImplementedTruth::new()),
-        Box::new(numpy_removed_alias::NumpyRemovedAlias::new()),
         Box::new(object_base_class::ObjectBaseClass::new()),
         Box::new(open_mode::OpenMode::new()),
         Box::new(open_without_encoding::OpenWithoutEncoding::new()),
@@ -419,7 +415,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(regex_single_char_class::RegexSingleCharClass::new()),
         Box::new(regex_verbose_quantifier::RegexVerboseQuantifier::new()),
         Box::new(removed_numpy_alias::RemovedNumpyAlias::new()),
-        Box::new(removed_stdlib_module::RemovedStdlibModule::new()),
+        Box::new(removed_stdlib_api::RemovedStdlibApi::new()),
         Box::new(removed_unittest_alias::RemovedUnittestAlias::new()),
         Box::new(repeated_prefix_test::RepeatedPrefixTest::new()),
         Box::new(request_without_timeout::RequestWithoutTimeout::new()),

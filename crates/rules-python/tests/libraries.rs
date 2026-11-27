@@ -23,23 +23,6 @@ e = now()
 }
 
 #[test]
-fn removed_numpy_alias() {
-    example(
-        "removed-numpy-alias",
-        r#"
-import numpy as np
-import numpy
-
-a = np.zeros(3, dtype=np.float)  # want "`np.float` was removed from NumPy; use `float`"
-b = numpy.int(3)  # want "`numpy.int` was removed from NumPy; use `int`"
-c = np.int64(3)
-d = np.bool_(True)
-e = other.int
-"#,
-    );
-}
-
-#[test]
 fn deprecated_logger_warn() {
     example(
         "deprecated-logger-warn",
@@ -135,19 +118,22 @@ runner.run(["ls"])
 }
 
 #[test]
-fn removed_stdlib_module() {
+fn removed_stdlib_api() {
     example(
-        "removed-stdlib-module",
+        "removed-stdlib-api",
         r#"
 import imp  # want "the module `imp` was removed from the standard library in Python 3.12"
 import os, telnetlib  # want "the module `telnetlib` was removed from the standard library in Python 3.13"
 from distutils.core import setup  # want "the module `distutils` was removed"
 from importlib import util
+import inspect
 
 try:
     import cgi
 except ImportError:
     cgi = None
+
+spec = inspect.getargspec(util)  # want "`inspect.getargspec` was removed in Python 3.11; use `inspect.signature`"
 "#,
     );
 }
@@ -163,6 +149,7 @@ class TestMath(unittest.TestCase):
     def test_add(self):
         self.assertEquals(1 + 1, 2)  # want "`assertEquals` was removed in Python 3.12; its name is `assertEqual`"
         self.failUnless(True)  # want "its name is `assertTrue`"
+        self.assertDictContainsSubset({}, {})  # want "`assertDictContainsSubset` was removed in Python 3.12; compare the items instead"
         self.assertEqual(1, 1)
         other.assertEquals(1, 1)
 "#,

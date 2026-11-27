@@ -3,10 +3,11 @@ mod common;
 use common::example;
 
 #[test]
-fn numpy_removed_alias() {
+fn removed_numpy_alias() {
     example(
-        "numpy-removed-alias",
+        "removed-numpy-alias",
         r#"
+import numpy
 import numpy as np
 
 
@@ -15,7 +16,10 @@ def convert(values):
     b = values.astype(np.float)  # want "NumPy 1.24 removed `numpy.float`; use the builtin `float`"
     c = np.int64(1)
     d = np.float32(2)
-    return a, b, c, d
+    e = numpy.int(3)  # want "NumPy 1.24 removed `numpy.int`"
+    f = np.bool_(True)
+    g = other.int
+    return a, b, c, d, e, f, g
 "#,
     );
 }
