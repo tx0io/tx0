@@ -10,6 +10,7 @@
 pub mod alloc;
 #[cfg(all(unix, target_pointer_width = "64"))]
 pub mod map;
+pub mod path;
 pub mod process;
 #[cfg(unix)]
 pub mod pty;

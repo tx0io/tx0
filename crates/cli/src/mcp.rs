@@ -40,7 +40,7 @@ pub fn serve(
     input: impl BufRead,
     output: &mut dyn Write,
 ) -> Result<(), Error> {
-    let root = std::fs::canonicalize(root).map_err(|e| Error::Io(root.to_owned(), e))?;
+    let root = tx0_sys::path::canonicalize(root).map_err(|e| Error::Io(root.to_owned(), e))?;
     let io = |e| Error::Io(PathBuf::from("<mcp>"), e);
     let server = Server { root, context, checker: checker() };
     let mut reader = LineReader::new(input);
