@@ -7,6 +7,8 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_rule::Rule;
 
 mod abs_of_hash;
+mod abstract_class_naming;
+mod abstract_class_shape;
 mod accessibility_override;
 mod accessor_before_assignment;
 mod accessor_wrong_field;
@@ -22,10 +24,16 @@ mod array_to_string;
 mod arrow_case_block;
 mod assert_on_parameter;
 mod assert_side_effect;
+mod assert_statement_in_test;
+mod assertion_caught_as_error;
+mod assertion_in_thread;
 mod assertion_type_mismatch;
+mod assertion_without_message;
+mod assertj_dedicated_assertion;
 mod assignment_as_condition;
 mod atomic_equals;
 mod bare_block;
+mod bare_thrown_by;
 mod basic_auth_header;
 mod bool_literal_comparison;
 mod boolean_return_if;
@@ -51,6 +59,7 @@ mod class_literal_is_instance;
 mod class_name_comparison;
 mod class_of_new_instance;
 mod cleartext_url;
+mod clock_in_test;
 mod clone_without_super;
 mod cloneable_without_clone;
 mod close_in_resource_block;
@@ -66,6 +75,7 @@ mod compare_min_value;
 mod compare_subtraction;
 mod compare_to_constant;
 mod compare_to_overload;
+mod compare_to_without_equals;
 mod competing_test_annotations;
 mod concat_in_append;
 mod concatenated_lines;
@@ -77,6 +87,7 @@ mod constant_iv;
 mod constant_naming;
 mod constant_overflow;
 mod constant_salt;
+mod consumer_without_assertion;
 mod continue_statement;
 mod cookie_protection_off;
 mod csrf_disabled;
@@ -84,17 +95,24 @@ mod cyclomatic_complexity;
 mod dangling_else;
 mod data_class_as_record;
 mod deep_nesting;
+mod default_annotation_argument;
 mod default_charset;
 mod default_package;
 mod default_typing_enabled;
 mod default_value_initializer;
 mod delete_on_exit;
+mod deprecated_declaration;
+mod deprecated_without_details;
+mod deprecation_without_doc_tag;
 mod dereference_of_null;
+mod description_after_assertion;
 mod diamond;
+mod disabled_test_without_reason;
 mod discarded_scoped_binding;
 mod double_brace_initialization;
 mod doubled_unary;
 mod duplicate_condition;
+mod duplicate_data_provider;
 mod duplicate_factory_element;
 mod duplicate_lifecycle_method;
 mod duration_unit_mismatch;
@@ -109,6 +127,7 @@ mod empty_source_file;
 mod empty_string_conversion;
 mod end_of_line_comment;
 mod enum_compared_with_equals;
+mod enumeration_implementation;
 mod equals_crossed_fields;
 mod equals_null;
 mod equals_overload;
@@ -118,13 +137,17 @@ mod equals_without_hashcode;
 mod error_subclass;
 mod escaped_printable_char;
 mod exception_name_mismatch;
+mod expected_exception_attribute;
+mod expected_exception_mixed;
 mod explicit_array_initializer;
 mod explicit_default_gatherer_part;
 mod explicit_gc;
 mod exposed_static_state;
+mod extensible_without_public_constructor;
 mod external_storage;
 mod externalizable_without_no_arg;
 mod facts;
+mod field_named_like_class;
 mod field_naming;
 mod fields_without_constructor;
 mod file_delete_status;
@@ -149,6 +172,7 @@ mod format_newline_escape;
 mod format_passed_to_formatter;
 mod format_without_arguments;
 mod fresh_get_instance;
+mod generic_assertion_for_specific;
 mod generic_throws;
 mod hardcoded_credential;
 mod hardcoded_ip;
@@ -171,6 +195,8 @@ mod ignored_serial_version;
 mod ignored_serialization_hook;
 mod ignored_status_result;
 mod immutable_collection_mutation;
+mod implementation_type_in_signature;
+mod implicit_member_visibility;
 mod import_kind_order;
 mod impossible_mask;
 mod incomplete_copy_constructor;
@@ -179,6 +205,7 @@ mod increment_in_expression;
 mod index_of_positive;
 mod inexact_bigdecimal_literal;
 mod inferable_local_type;
+mod inner_class_could_be_static;
 mod insecure_xml_signature;
 mod instance_constant_field;
 mod instance_initializer;
@@ -189,15 +216,18 @@ mod int_bits_to_double;
 mod int_product_widened;
 mod integer_division;
 mod internal_api_import;
+mod invalid_data_provider_type;
 mod invalid_regex;
 mod inverted_clamp;
 mod invisible_annotation_lookup;
 mod invisible_char_in_literal;
 mod irregular_digit_groups;
 mod iterator_next_without_end;
+mod javadoc_test_tag;
 mod javascript_interface;
 mod jdbc_driver_load;
 mod jdbc_index_zero;
+mod junit4_test_import;
 mod key_set_lookup;
 mod keyword_after_brace;
 mod keyword_as_name;
@@ -208,6 +238,7 @@ mod lambda_param_parens;
 mod lambda_return_block;
 mod layout;
 mod ldap_unsafe_options;
+mod legacy_assertions_in_jupiter;
 mod legacy_date_api;
 mod legacy_synchronized_class;
 mod library_type_with_jdk_equivalent;
@@ -226,6 +257,7 @@ mod logger_declaration;
 mod logger_of_other_class;
 mod logic_before_super_call;
 mod lone_if_in_pattern_case;
+mod lone_synchronized_write_object;
 mod long_anonymous_class;
 mod long_case;
 mod long_condition;
@@ -245,11 +277,13 @@ mod magic_number;
 mod main_throws;
 mod manual_array_copy;
 mod manual_clamp;
+mod many_assertions_in_test;
 mod many_autowired_constructors;
 mod many_static_imports;
 mod markdown_doc_with_html;
 mod mask_with_zero;
 mod member_names_differ_by_case;
+mod member_order;
 mod mergeable_catches;
 mod method_body_builder;
 mod method_named_like_class;
@@ -264,9 +298,12 @@ mod missing_license_header;
 mod missing_override_annotation;
 mod missing_serial_version;
 mod misspelled_object_method;
+mod mixed_argument_matchers;
 mod mixed_box_conditional;
 mod mixed_operator_precedence;
 mod mixed_text_block_indent;
+mod mock_field_without_annotation;
+mod mock_inside_stubbing;
 mod modified_while_iterating;
 mod modifier_order;
 mod monitor_call_on_condition;
@@ -274,6 +311,7 @@ mod monitor_on_thread;
 mod monitor_without_lock;
 mod multiple_declarators;
 mod mutable_enum_field;
+mod mutable_exception_field;
 mod nan_check;
 mod native_deserialization;
 mod needless_boxing;
@@ -297,6 +335,7 @@ mod null_from_to_string;
 mod null_into_non_null;
 mod null_varargs_argument;
 mod null_where_empty_expected;
+mod nullability_on_primitive;
 mod octal_escape_before_digit;
 mod octal_literal;
 mod odd_remainder;
@@ -316,6 +355,7 @@ mod predictable_secret;
 mod predictable_string_operation;
 mod primitive_array_as_list;
 mod print_stack_trace;
+mod private_method_for_inner_class;
 mod private_read_resolve;
 mod process_exit;
 mod prompt_then_readln;
@@ -323,11 +363,14 @@ mod protected_in_final_class;
 mod public_abstract_constructor;
 mod public_finalize;
 mod public_instance_field;
+mod public_jupiter_test;
 mod public_temp_path;
 mod quadratic_string_building;
+mod qualified_mockito_call;
 mod qualified_type_name;
 mod query_from_strings;
 mod random_double_to_int;
+mod random_test_data;
 mod raw_empty_collection;
 mod raw_type;
 mod reassigned_lock_field;
@@ -335,13 +378,16 @@ mod record_array_component;
 mod record_field_reflection;
 mod record_pattern_candidate;
 mod record_serial_version;
+mod redundant_abstract_method;
 mod redundant_cast;
 mod redundant_collector;
+mod redundant_eq_matchers;
 mod redundant_jump;
 mod redundant_modifier;
 mod redundant_parentheses;
 mod redundant_record_member;
 mod redundant_subclass_catch;
+mod redundant_supertype;
 mod redundant_throws;
 mod reference_comparison;
 mod reflective_class_load;
@@ -365,7 +411,9 @@ mod regex_unicode_case_missing;
 mod regex_unmatchable_anchor;
 mod regex_unmatched_backreference;
 mod remove_in_ascending_loop;
+mod repeated_loop_over_collection;
 mod repeated_string;
+mod repeated_test_shape;
 mod requested_session_id;
 mod result_set_is_last;
 mod return_fresh_local;
@@ -383,6 +431,8 @@ mod serial_version_without_serializable;
 mod serializable_inner_class;
 mod servlet_instance_field;
 mod session_fixation_off;
+mod setup_without_super;
+mod several_calls_in_throws_check;
 mod several_checked_exceptions;
 mod several_main_methods;
 mod several_top_level_types;
@@ -396,10 +446,13 @@ mod signed_byte_read;
 mod single_line_text_block;
 mod single_pass_loop;
 mod single_use_random;
+mod singleton_class;
 mod size_compared_for_emptiness;
 mod skipped_junit_test;
 mod slash_run_comment;
+mod sleep_in_test;
 mod sleep_while_locked;
+mod split_assertion_chain;
 mod split_metacharacter;
 mod spring_app_default_package;
 mod spring_handler_signature;
@@ -424,6 +477,7 @@ mod suppressed_warnings;
 mod swallowed_interrupt;
 mod swapped_arguments;
 mod swapped_assign_operator;
+mod swapped_expected_actual;
 mod switch_as_expression;
 mod switch_fallthrough;
 mod switch_shape;
@@ -431,7 +485,12 @@ mod synchronized_in_virtual_thread;
 mod synchronized_read_object;
 mod tab_indentation;
 mod task_comment;
+mod test_assertion_in_production;
+mod test_class_without_tests;
+mod test_code;
+mod test_without_assertion;
 mod text_block_in_expression;
+mod this_escapes_constructor;
 mod thread_as_runnable;
 mod thread_group_use;
 mod thread_local_subclass;
@@ -446,17 +505,22 @@ mod transient_without_serialization;
 mod truncated_random;
 mod trust_all_certificates;
 mod trust_all_packages;
+mod try_fail_catch;
 mod type_naming;
 mod type_parameter_hides_outer;
 mod type_parameter_naming;
 mod typed_unnamed_variable;
+mod unannotated_setup;
 mod unchecked_optional_get;
 mod unchecked_read_cast;
 mod unclosed_resource;
 mod unconditional_self_call;
+mod undocumented_public_api;
 mod unfinished_test_check;
 mod unhardened_xml_parser;
+mod uninitialized_mocks;
 mod unknown_path_variable;
+mod unlaunchable_main;
 mod unlock_outside_finally;
 mod unordered_sorted_collection;
 mod unproxied_annotation;
@@ -477,9 +541,11 @@ mod unused_private_field;
 mod unused_private_method;
 mod unused_private_type;
 mod unused_stream;
+mod unused_test_rule;
 mod unused_type_parameter;
 mod url_equality;
 mod utility_class_instance;
+mod vacuous_element_assertion;
 mod value_based_identity;
 mod value_of_in_concatenation;
 mod varargs_method;
@@ -495,6 +561,7 @@ mod week_year_pattern;
 mod weighted_complexity;
 mod wildcard_import;
 mod world_writable_file;
+mod wrapped_repeated_annotation;
 mod wrong_loop_direction;
 mod xml_rpc_extensions;
 mod zero_core_threads;
@@ -522,6 +589,8 @@ pub fn all() -> Vec<Box<dyn Rule>> {
     rules.extend(modern_language());
     rules.extend(expressions_and_apis());
     rules.extend(declarations_and_contracts());
+    rules.extend(class_structure());
+    rules.extend(test_code_rules());
     rules
 }
 
@@ -1103,6 +1172,84 @@ fn declarations_and_contracts() -> Vec<Box<dyn Rule>> {
         Box::new(null_varargs_argument::NullVarargsArgument::new()),
         Box::new(public_abstract_constructor::PublicAbstractConstructor::new()),
         Box::new(hash_capacity_from_size::HashCapacityFromSize::new()),
+    ]
+}
+
+/// Class structure and declarations as a whole: documentation, nesting, constructors, deprecation and naming.
+fn class_structure() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(undocumented_public_api::UndocumentedPublicApi::new()),
+        Box::new(inner_class_could_be_static::InnerClassCouldBeStatic::new()),
+        Box::new(extensible_without_public_constructor::ExtensibleWithoutPublicConstructor::new()),
+        Box::new(redundant_abstract_method::RedundantAbstractMethod::new()),
+        Box::new(lone_synchronized_write_object::LoneSynchronizedWriteObject::new()),
+        Box::new(repeated_loop_over_collection::RepeatedLoopOverCollection::new()),
+        Box::new(unlaunchable_main::UnlaunchableMain::new()),
+        Box::new(default_annotation_argument::DefaultAnnotationArgument::new()),
+        Box::new(this_escapes_constructor::ThisEscapesConstructor::new()),
+        Box::new(private_method_for_inner_class::PrivateMethodForInnerClass::new()),
+        Box::new(abstract_class_shape::AbstractClassShape::new()),
+        Box::new(field_named_like_class::FieldNamedLikeClass::new()),
+        Box::new(wrapped_repeated_annotation::WrappedRepeatedAnnotation::new()),
+        Box::new(implicit_member_visibility::ImplicitMemberVisibility::new()),
+        Box::new(singleton_class::SingletonClass::new()),
+        Box::new(nullability_on_primitive::NullabilityOnPrimitive::new()),
+        Box::new(compare_to_without_equals::CompareToWithoutEquals::new()),
+        Box::new(member_order::MemberOrder::new()),
+        Box::new(implementation_type_in_signature::ImplementationTypeInSignature::new()),
+        Box::new(mutable_exception_field::MutableExceptionField::new()),
+        Box::new(redundant_supertype::RedundantSupertype::new()),
+        Box::new(enumeration_implementation::EnumerationImplementation::new()),
+        Box::new(abstract_class_naming::AbstractClassNaming::new()),
+        Box::new(deprecation_without_doc_tag::DeprecationWithoutDocTag::new()),
+        Box::new(deprecated_declaration::DeprecatedDeclaration::new()),
+        Box::new(deprecated_without_details::DeprecatedWithoutDetails::new()),
+    ]
+}
+
+/// Test code: `JUnit`, `AssertJ`, Mockito and `TestNG` used in ways that check less than they seem to.
+fn test_code_rules() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(assertion_caught_as_error::AssertionCaughtAsError::new()),
+        Box::new(test_assertion_in_production::TestAssertionInProduction::new()),
+        Box::new(try_fail_catch::TryFailCatch::new()),
+        Box::new(swapped_expected_actual::SwappedExpectedActual::new()),
+        Box::new(assertion_in_thread::AssertionInThread::new()),
+        Box::new(test_class_without_tests::TestClassWithoutTests::new()),
+        Box::new(setup_without_super::SetupWithoutSuper::new()),
+        Box::new(disabled_test_without_reason::DisabledTestWithoutReason::new()),
+        Box::new(assertion_without_message::AssertionWithoutMessage::new()),
+        Box::new(test_without_assertion::TestWithoutAssertion::new()),
+        Box::new(unused_test_rule::UnusedTestRule::new()),
+        Box::new(sleep_in_test::SleepInTest::new()),
+        Box::new(expected_exception_mixed::ExpectedExceptionMixed::new()),
+        Box::new(expected_exception_attribute::ExpectedExceptionAttribute::new()),
+        Box::new(several_calls_in_throws_check::SeveralCallsInThrowsCheck::new()),
+        Box::new(generic_assertion_for_specific::GenericAssertionForSpecific::new()),
+        Box::new(public_jupiter_test::PublicJupiterTest::new()),
+        Box::new(junit4_test_import::Junit4TestImport::new()),
+        Box::new(unannotated_setup::UnannotatedSetup::new()),
+        Box::new(description_after_assertion::DescriptionAfterAssertion::new()),
+        Box::new(assertj_dedicated_assertion::AssertjDedicatedAssertion::new()),
+        Box::new(vacuous_element_assertion::VacuousElementAssertion::new()),
+        Box::new(split_assertion_chain::SplitAssertionChain::new()),
+        Box::new(bare_thrown_by::BareThrownBy::new()),
+        Box::new(many_assertions_in_test::ManyAssertionsInTest::new()),
+        Box::new(repeated_test_shape::RepeatedTestShape::new()),
+        Box::new(random_test_data::RandomTestData::new()),
+        Box::new(uninitialized_mocks::UninitializedMocks::new()),
+        Box::new(redundant_eq_matchers::RedundantEqMatchers::new()),
+        Box::new(mixed_argument_matchers::MixedArgumentMatchers::new()),
+        Box::new(consumer_without_assertion::ConsumerWithoutAssertion::new()),
+        Box::new(assert_statement_in_test::AssertStatementInTest::new()),
+        Box::new(duplicate_data_provider::DuplicateDataProvider::new()),
+        Box::new(invalid_data_provider_type::InvalidDataProviderType::new()),
+        Box::new(javadoc_test_tag::JavadocTestTag::new()),
+        Box::new(mock_field_without_annotation::MockFieldWithoutAnnotation::new()),
+        Box::new(mock_inside_stubbing::MockInsideStubbing::new()),
+        Box::new(qualified_mockito_call::QualifiedMockitoCall::new()),
+        Box::new(clock_in_test::ClockInTest::new()),
+        Box::new(legacy_assertions_in_jupiter::LegacyAssertionsInJupiter::new()),
     ]
 }
 
