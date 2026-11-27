@@ -221,7 +221,7 @@ fn key(inputs: &Inputs) -> Fingerprint {
         threads: 1,
         tool_version: inputs.tool,
     };
-    cache_key(&request, &pack, &entry.path, entry.content, &rules)
+    cache_key(&request, &pack, &entry.path, entry.content, None, &rules)
 }
 
 #[test]

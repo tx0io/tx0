@@ -6,6 +6,11 @@
 //! whose inputs are unchanged is therefore never parsed again, on this machine or, with a
 //! shared cache, on any other. Suppressions are applied after the cache, because whether
 //! they have expired depends on the date.
+//!
+//! A pack may have an [`Environment`], which gives its rules a view of a file beyond its
+//! text, such as the translation unit of a C file. For a file it covers, the file is read
+//! and the view made before the cache is asked, and the view's fingerprint is part of the
+//! key; the keys of other files are unchanged.
 
 use std::collections::{BTreeMap, HashMap};
 use std::fs;
@@ -20,7 +25,9 @@ use tx0_diagnostics::Finding;
 use tx0_diagnostics::suppress::Date;
 use tx0_fingerprint::{Fingerprint, StableHasher};
 use tx0_index::Entry;
-use tx0_rule::{Analysis, FileReport, LanguagePack, Rule, analyze, finish};
+use tx0_rule::{
+    Analysis, Environment, EnvironmentFor, FileReport, LanguagePack, Rule, View, analyze_in, finish,
+};
 use tx0_store::SegmentStore;
 
 mod encode;
@@ -31,6 +38,8 @@ mod tests;
 #[derive(Debug)]
 pub struct Checker {
     packs: Vec<LanguagePack>,
+    /// How to make the environment of a tree, by the name of a pack's language.
+    environments: Vec<(&'static str, EnvironmentFor)>,
     catalog: Catalog,
     /// Analyses of this process, by cache key. A long-running server checks the same files
     /// again and again; this spares it reading and decoding them from the store each time.
@@ -86,7 +95,26 @@ impl Checker {
                 catalog.add_rule(rule.info().clone());
             }
         }
-        Self { packs, catalog, memory: Mutex::new(HashMap::new()) }
+        Self { packs, environments: Vec::new(), catalog, memory: Mutex::new(HashMap::new()) }
+    }
+
+    /// Gives the pack of a language an environment, made for each check from the root of
+    /// the tree.
+    #[must_use]
+    pub fn with_environment(mut self, language: &'static str, make: EnvironmentFor) -> Self {
+        self.environments.push((language, make));
+        self
+    }
+
+    /// The environments of the packs for a tree, in the order of the packs.
+    fn environments(&self, root: &Path) -> Vec<Option<Box<dyn Environment>>> {
+        self.packs
+            .iter()
+            .map(|pack| {
+                let (_, make) = self.environments.iter().find(|(name, _)| *name == pack.language.name)?;
+                make(root)
+            })
+            .collect()
     }
 
     #[must_use]
@@ -112,6 +140,7 @@ impl Checker {
     pub fn check(&self, request: &Request<'_>) -> io::Result<Report> {
         let next = AtomicUsize::new(0);
         let threads = request.threads.clamp(1, request.files.len().max(1));
+        let environments = self.environments(request.root);
         let parts: Vec<io::Result<Vec<(usize, FileOutcome)>>> = thread::scope(|scope| {
             let handles: Vec<_> = (0..threads)
                 .map(|_| {
@@ -120,7 +149,7 @@ impl Checker {
                         loop {
                             let i = next.fetch_add(1, Ordering::Relaxed);
                             let Some(entry) = request.files.get(i) else { return Ok(done) };
-                            if let Some(outcome) = self.check_one(request, entry)? {
+                            if let Some(outcome) = self.check_one(request, &environments, entry)? {
                                 done.push((i, outcome));
                             }
                         }
@@ -163,7 +192,7 @@ impl Checker {
     /// of a file are checked.
     #[must_use]
     pub fn check_text(&self, request: &Request<'_>, path: &str, text: &str) -> Option<FileReport> {
-        let pack = self.packs.iter().find(|p| p.handles(path))?;
+        let (index, pack) = self.packs.iter().enumerate().find(|(_, p)| p.handles(path))?;
         let effective = resolve(&self.catalog, request.config, path);
         let rules = rules_of(pack, &effective);
         if rules.is_empty() {
@@ -171,9 +200,11 @@ impl Checker {
         }
         let mut content = StableHasher::new(tx0_index::CONTENT_DOMAIN);
         content.write_raw(text.as_bytes());
-        let key = cache_key(request, pack, path, content.finish(), &rules);
+        let environment = self.environments(request.root).swap_remove(index);
+        let view = environment.filter(|e| e.covers(path)).and_then(|e| e.view(path, text));
+        let key = cache_key(request, pack, path, content.finish(), view.as_ref(), &rules);
         let analysis = self.cached(request, key).unwrap_or_else(|| {
-            let analysis = analyze(pack, &rules, path, text);
+            let analysis = analyze_in(pack, &rules, path, text, view.as_ref());
             self.store(request, key, &analysis);
             analysis
         });
@@ -201,14 +232,34 @@ impl Checker {
         }
     }
 
-    fn check_one(&self, request: &Request<'_>, entry: &Entry) -> io::Result<Option<FileOutcome>> {
-        let Some(pack) = self.packs.iter().find(|p| p.handles(&entry.path)) else { return Ok(None) };
+    fn check_one(
+        &self,
+        request: &Request<'_>,
+        environments: &[Option<Box<dyn Environment>>],
+        entry: &Entry,
+    ) -> io::Result<Option<FileOutcome>> {
+        let Some((index, pack)) = self.packs.iter().enumerate().find(|(_, p)| p.handles(&entry.path)) else {
+            return Ok(None);
+        };
         let effective = resolve(&self.catalog, request.config, &entry.path);
         let rules = rules_of(pack, &effective);
         if rules.is_empty() {
             return Ok(None);
         }
-        let key = cache_key(request, pack, &entry.path, entry.content, &rules);
+        let environment = environments[index].as_deref().filter(|e| e.covers(&entry.path));
+        let mut text = None;
+        let mut view = None;
+        if let Some(environment) = environment {
+            match read_text(request, entry)? {
+                Read::Text(t) => {
+                    view = environment.view(&entry.path, &t);
+                    text = Some(t);
+                }
+                Read::Gone => return Ok(None),
+                Read::Unreadable => return Ok(Some(FileOutcome::unreadable(entry))),
+            }
+        }
+        let key = cache_key(request, pack, &entry.path, entry.content, view.as_ref(), &rules);
         if let Some(analysis) = self.cached(request, key) {
             return Ok(Some(FileOutcome {
                 path: entry.path.clone(),
@@ -217,21 +268,15 @@ impl Checker {
                 analysis: Some(analysis),
             }));
         }
-        let bytes = match fs::read(request.root.join(&entry.path)) {
-            Ok(bytes) => bytes,
-            // Removed since the index was refreshed: not part of this check.
-            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
-            Err(error) => return Err(error),
+        let text = match text {
+            Some(text) => text,
+            None => match read_text(request, entry)? {
+                Read::Text(t) => t,
+                Read::Gone => return Ok(None),
+                Read::Unreadable => return Ok(Some(FileOutcome::unreadable(entry))),
+            },
         };
-        let Ok(text) = String::from_utf8(bytes) else {
-            return Ok(Some(FileOutcome {
-                path: entry.path.clone(),
-                cached: false,
-                unreadable: true,
-                analysis: None,
-            }));
-        };
-        let analysis = analyze(pack, &rules, &entry.path, &text);
+        let analysis = analyze_in(pack, &rules, &entry.path, &text, view.as_ref());
         self.store(request, key, &analysis);
         Ok(Some(FileOutcome {
             path: entry.path.clone(),
@@ -239,6 +284,30 @@ impl Checker {
             unreadable: false,
             analysis: Some(analysis),
         }))
+    }
+}
+
+/// A file's text as the check reads it.
+enum Read {
+    Text(String),
+    /// Removed since the index was refreshed: not part of this check.
+    Gone,
+    /// Not valid UTF-8.
+    Unreadable,
+}
+
+fn read_text(request: &Request<'_>, entry: &Entry) -> io::Result<Read> {
+    let bytes = match fs::read(request.root.join(&entry.path)) {
+        Ok(bytes) => bytes,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Read::Gone),
+        Err(error) => return Err(error),
+    };
+    Ok(String::from_utf8(bytes).map_or(Read::Unreadable, Read::Text))
+}
+
+impl FileOutcome {
+    fn unreadable(entry: &Entry) -> Self {
+        Self { path: entry.path.clone(), cached: false, unreadable: true, analysis: None }
     }
 }
 
@@ -260,6 +329,7 @@ fn cache_key(
     pack: &LanguagePack,
     path: &str,
     content: Fingerprint,
+    view: Option<&View>,
     rules: &[(&dyn Rule, &Effective)],
 ) -> Fingerprint {
     let mut hasher = StableHasher::new(encode::DOMAIN);
@@ -268,6 +338,10 @@ fn cache_key(
     hasher.write(&pack.language.version);
     hasher.write(path);
     hasher.write(&content);
+    // Nothing is added without a view, so that the keys of other files stay as they were.
+    if let Some(view) = view {
+        hasher.write(&(1u8, view.fingerprint));
+    }
     hasher.write(&rules.len());
     for (rule, effective) in rules {
         hasher.write(effective.rule.as_str());

@@ -9,6 +9,7 @@
 use std::any::{Any, TypeId};
 use std::cell::RefCell;
 use std::collections::BTreeMap;
+use std::path::Path;
 use std::rc::Rc;
 
 pub mod testing;
@@ -16,6 +17,7 @@ pub mod testing;
 use tx0_config::{Effective, Level, ParamValue, RuleInfo};
 use tx0_diagnostics::suppress::{self, Comment, Date, Directive, Problem};
 use tx0_diagnostics::{Applicability, Edit, Finding, Fix, Label, LineIndex, Severity, Span, identity};
+use tx0_fingerprint::Fingerprint;
 use tx0_syntax::{Language, NodeId, SyntaxKind, SyntaxNode, SyntaxTree, TriviaClass};
 
 /// A check that looks at one file at a time.
@@ -62,6 +64,38 @@ impl LanguagePack {
     }
 }
 
+/// What a pack knows of the files of a tree beyond their text, such as the translation unit
+/// a C file is compiled in, with its headers and flags. One is made for each check of a tree
+/// and shared by the threads that check its files.
+pub trait Environment: Send + Sync {
+    /// Whether [`Environment::view`] may give a view of the file, so that the text of files it
+    /// does not cover is read only when the cache does not hold their analysis.
+    fn covers(&self, path: &str) -> bool;
+
+    /// The view of a file that its rules are given besides its text, or `None` if they see
+    /// only the text. The view's fingerprint becomes part of the file's cache key, so it must
+    /// cover everything the view was made from other than the text.
+    fn view(&self, path: &str, text: &str) -> Option<View>;
+}
+
+/// Makes the [`Environment`] of a tree from its root, or `None` if the tree has nothing
+/// for the pack to use.
+pub type EnvironmentFor = fn(&Path) -> Option<Box<dyn Environment>>;
+
+/// What an [`Environment`] adds to the analysis of one file.
+pub struct View {
+    /// Everything the view depends on besides the file's text.
+    pub fingerprint: Fingerprint,
+    /// What the rules get from [`Context::view`]; only the pack that made it knows its type.
+    pub data: Box<dyn Any + Send>,
+}
+
+impl std::fmt::Debug for View {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("View").field("fingerprint", &self.fingerprint).finish_non_exhaustive()
+    }
+}
+
 /// What a rule sees while it checks one file.
 pub struct Context<'a> {
     path: &'a str,
@@ -74,6 +108,7 @@ pub struct Context<'a> {
     findings: Vec<Finding>,
     occurrences: BTreeMap<(String, String), u32>,
     facts: &'a Facts,
+    view: Option<&'a (dyn Any + Send)>,
 }
 
 /// Facts about one file that several rules need, such as what its names refer to. Each is
@@ -108,6 +143,12 @@ impl<'a> Context<'a> {
         self.tree
     }
 
+    /// What the pack's [`Environment`] knows of the file besides its text, if anything.
+    #[must_use]
+    pub fn view(&self) -> Option<&'a (dyn Any + Send)> {
+        self.view
+    }
+
     /// The source text of a node.
     #[must_use]
     pub fn text_of(&self, node: SyntaxNode<'_>) -> &'a str {
@@ -126,7 +167,7 @@ impl<'a> Context<'a> {
     }
 
     /// A fact about the file, computed by `make` the first time any rule asks for a fact of
-    /// this type. `make` must depend only on the tree.
+    /// this type. `make` must depend only on the tree and on the [`Context::view`].
     pub fn shared<T: 'static>(&self, make: impl FnOnce(&'a SyntaxTree) -> T) -> Rc<T> {
         let id = TypeId::of::<T>();
         let known = self.facts.computed.borrow().iter().find(|(t, _)| *t == id).map(|(_, f)| Rc::clone(f));
@@ -267,6 +308,18 @@ pub const SUPPRESSION_RULE: &str = "tx0/core:suppression";
 /// Parses a file and runs the given rules on it.
 #[must_use]
 pub fn analyze(pack: &LanguagePack, rules: &[(&dyn Rule, &Effective)], path: &str, text: &str) -> Analysis {
+    analyze_in(pack, rules, path, text, None)
+}
+
+/// [`analyze`] with the view an [`Environment`] gives of the file.
+#[must_use]
+pub fn analyze_in(
+    pack: &LanguagePack,
+    rules: &[(&dyn Rule, &Effective)],
+    path: &str,
+    text: &str,
+    view: Option<&View>,
+) -> Analysis {
     if (pack.generated)(text) {
         return Analysis::default();
     }
@@ -291,6 +344,7 @@ pub fn analyze(pack: &LanguagePack, rules: &[(&dyn Rule, &Effective)], path: &st
             findings: Vec::new(),
             occurrences: BTreeMap::new(),
             facts: &facts,
+            view: view.map(|v| v.data.as_ref()),
         };
         rule.check(&mut cx);
         findings.append(&mut cx.findings);
