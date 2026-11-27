@@ -6,7 +6,7 @@ use tx0_python::kind::{
 use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxNode;
 
-use crate::calls::{arguments, method_call};
+use crate::api::{arguments, method_call};
 
 use super::info;
 

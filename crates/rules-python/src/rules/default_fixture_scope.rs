@@ -2,7 +2,7 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{CALL_EXPR, STRING_LIT};
 use tx0_rule::{Context, Rule};
 
-use crate::calls::{callee_path, keyword};
+use crate::api::{callee, keyword};
 use crate::scope::Scopes;
 use crate::syntax::string_value;
 
@@ -43,7 +43,7 @@ impl Rule for DefaultFixtureScope {
                 continue;
             }
             let scopes = scopes.get_or_insert_with(|| Scopes::of(cx));
-            if callee_path(scopes, call).as_deref() == Some("pytest.fixture") {
+            if callee(scopes, call).as_deref() == Some("pytest.fixture") {
                 cx.report(scope, "`scope=\"function\"` is the default scope of a fixture").emit();
             }
         }

@@ -2,8 +2,9 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{ARROW, FUNCTION_DEF, IDENT};
 use tx0_rule::{Context, Rule};
 
+use crate::defs::decorator_names;
 use crate::metrics::name_span;
-use crate::naming::{decorator_names, is_public, is_test_path};
+use crate::naming::{is_public, is_test_path};
 
 use super::info;
 

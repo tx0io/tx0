@@ -2,7 +2,7 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::CALL_EXPR;
 use tx0_rule::{Context, Rule};
 
-use crate::calls::{has_unpacked_keywords, keyword, method_call};
+use crate::api::{has_unpacked_keywords, keyword, method_call};
 
 use super::info;
 
@@ -40,7 +40,7 @@ impl Rule for CookieWithoutFlags {
         for call in cx.nodes_of(CALL_EXPR) {
             let Some((_, b"set_cookie")) = method_call(call) else { continue };
             // `CookieJar.set_cookie(cookie)` stores a finished cookie object.
-            if has_unpacked_keywords(call) || crate::calls::arguments(call).len() < 2 {
+            if has_unpacked_keywords(call) || crate::api::arguments(call).len() < 2 {
                 continue;
             }
             let missing: Vec<&str> = [("secure", &b"secure"[..]), ("httponly", b"httponly")]

@@ -6,8 +6,8 @@ use tx0_python::kind::{
 use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxNode;
 
+use crate::defs::enclosing_class;
 use crate::metrics::name_span;
-use crate::naming::enclosing_class;
 
 use super::info;
 

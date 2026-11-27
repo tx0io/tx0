@@ -2,7 +2,8 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{COLON, DOUBLE_STAR_PARAM, FUNCTION_DEF, IDENT, PARAM, PARAMETERS, STAR_PARAM};
 use tx0_rule::{Context, Rule};
 
-use crate::naming::{decorator_names, enclosing_class, is_public, is_test_path};
+use crate::defs::{decorator_names, enclosing_class};
+use crate::naming::{is_public, is_test_path};
 
 use super::info;
 

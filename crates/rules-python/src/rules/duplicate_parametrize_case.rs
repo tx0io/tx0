@@ -2,7 +2,7 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{CALL_EXPR, KEYWORD_ARG, LIST_EXPR, TUPLE_EXPR};
 use tx0_rule::{Context, Rule};
 
-use crate::calls::{arguments, callee_path};
+use crate::api::{arguments, callee};
 use crate::scope::Scopes;
 use crate::syntax::same_tokens;
 
@@ -43,7 +43,7 @@ impl Rule for DuplicateParametrizeCase {
                 continue;
             }
             let scopes = scopes.get_or_insert_with(|| Scopes::of(cx));
-            if callee_path(scopes, call).as_deref() != Some("pytest.mark.parametrize") {
+            if callee(scopes, call).as_deref() != Some("pytest.mark.parametrize") {
                 continue;
             }
             let args = arguments(call);

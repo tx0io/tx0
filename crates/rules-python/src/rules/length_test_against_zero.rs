@@ -4,7 +4,7 @@ use tx0_python::kind::{
 };
 use tx0_rule::{Context, Rule};
 
-use crate::calls::{builtin_callee, only_argument};
+use crate::api::{builtin_callee, only_argument};
 use crate::scope::Scopes;
 
 use super::info;

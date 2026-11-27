@@ -3,7 +3,7 @@ use tx0_python::kind::{BLOCK, CALL_EXPR, EXPR_STMT, MODULE};
 use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxNode;
 
-use crate::calls::{method_call, only_argument};
+use crate::api::{method_call, only_argument};
 use crate::syntax::same_tokens;
 
 use super::info;

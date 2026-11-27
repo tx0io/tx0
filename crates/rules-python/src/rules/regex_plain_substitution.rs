@@ -2,7 +2,7 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::STRING_LIT;
 use tx0_rule::{Context, Rule};
 
-use crate::calls::arguments;
+use crate::api::arguments;
 use crate::regex::patterns;
 use crate::syntax::string_value;
 
@@ -39,6 +39,9 @@ impl Rule for RegexPlainSubstitution {
 
     fn check(&self, cx: &mut Context<'_>) {
         for pattern in patterns(cx) {
+            if pattern.verbose {
+                continue;
+            }
             let args = arguments(pattern.call);
             let [_, replacement, _] = args.as_slice() else { continue };
             if !pattern.call.first_child().is_some_and(|c| c.text().ends_with(b"sub"))

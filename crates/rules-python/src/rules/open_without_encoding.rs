@@ -2,7 +2,7 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{CALL_EXPR, KEYWORD_ARG, STRING_LIT};
 use tx0_rule::{Context, Rule};
 
-use crate::calls::{arguments, builtin_callee, has_unpacked_keywords, keyword};
+use crate::api::{arguments, builtin_callee, has_unpacked_keywords, keyword};
 use crate::scope::Scopes;
 use crate::syntax::string_value;
 

@@ -3,7 +3,8 @@ use tx0_diagnostics::Span;
 use tx0_python::kind::{FUNCTION_DEF, IDENT};
 use tx0_rule::{Context, Rule};
 
-use crate::naming::{Style, enclosing_class, ignored};
+use crate::defs::enclosing_class;
+use crate::naming::{Style, ignored};
 
 use super::info_with;
 

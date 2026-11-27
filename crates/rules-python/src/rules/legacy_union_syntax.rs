@@ -2,7 +2,7 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::SUBSCRIPT_EXPR;
 use tx0_rule::{Context, Rule};
 
-use crate::calls::dotted;
+use crate::api::qualified;
 use crate::scope::Scopes;
 
 use super::info;
@@ -49,7 +49,7 @@ impl Rule for LegacyUnionSyntax {
                 continue;
             }
             let scopes = scopes.get_or_insert_with(|| Scopes::of(cx));
-            let message = match dotted(scopes, value).as_deref() {
+            let message = match qualified(scopes, value).as_deref() {
                 Some("typing.Optional" | "typing_extensions.Optional") => {
                     "`Optional[X]` is written `X | None`"
                 }

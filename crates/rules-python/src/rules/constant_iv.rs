@@ -2,7 +2,7 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{CALL_EXPR, STRING_LIT};
 use tx0_rule::{Context, Rule};
 
-use crate::calls::{callee_path, keyword, only_argument};
+use crate::api::{keyword, only_argument};
 use crate::scope::Scopes;
 
 use super::info;
@@ -66,7 +66,7 @@ impl Rule for ConstantIv {
                 continue;
             }
             let scopes = scopes.get_or_insert_with(|| Scopes::of(cx));
-            if callee_path(scopes, call)
+            if crate::api::callee(scopes, call)
                 .is_some_and(|p| p.starts_with("cryptography.hazmat.primitives.ciphers.modes."))
             {
                 cx.report(arg, "this IV or nonce is written in the source, so every message reuses it")

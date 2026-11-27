@@ -2,7 +2,7 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::CALL_EXPR;
 use tx0_rule::{Context, Rule};
 
-use crate::calls::{callee_path, dotted, only_argument};
+use crate::api::{callee, only_argument, qualified};
 use crate::scope::Scopes;
 
 use super::info;
@@ -44,8 +44,8 @@ impl Rule for EnvironCopyStillLive {
                 continue;
             }
             let scopes = scopes.get_or_insert_with(|| Scopes::of(cx));
-            if callee_path(scopes, call).as_deref() == Some("copy.copy")
-                && dotted(scopes, arg).as_deref() == Some("os.environ")
+            if callee(scopes, call).as_deref() == Some("copy.copy")
+                && qualified(scopes, arg).as_deref() == Some("os.environ")
             {
                 cx.report(
                     call,

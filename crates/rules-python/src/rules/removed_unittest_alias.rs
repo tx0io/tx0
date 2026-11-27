@@ -39,7 +39,7 @@ impl Rule for RemovedUnittestAlias {
     fn check(&self, cx: &mut Context<'_>) {
         let mut defined: Option<Vec<&[u8]>> = None;
         for call in cx.nodes_of(CALL_EXPR) {
-            let Some((receiver, name)) = crate::calls::method_call(call) else { continue };
+            let Some((receiver, name)) = crate::api::method_call(call) else { continue };
             let current = current_name(name);
             if current.is_none() && name != b"assertDictContainsSubset" {
                 continue;

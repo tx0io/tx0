@@ -1,7 +1,7 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_rule::{Context, Rule};
 
-use crate::regex::{Finding, patterns, read};
+use crate::regex::{Finding, patterns};
 
 use super::info;
 
@@ -35,7 +35,7 @@ impl Rule for RegexCaseRangeGap {
 
     fn check(&self, cx: &mut Context<'_>) {
         for pattern in patterns(cx) {
-            for finding in read(&pattern.value) {
+            for finding in pattern.findings {
                 let message = match finding {
                     Finding::CaseRangeGap(range) => format!(
                         "the range `{range}` also matches `[`, `]`, `^`, `_` and other punctuation; `A-Za-z` covers the letters"

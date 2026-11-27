@@ -5,7 +5,7 @@ use tx0_python::kind::{
 use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxNode;
 
-use crate::calls::{arguments, callee_path, has_unpacked_keywords, keyword};
+use crate::api::{arguments, has_unpacked_keywords, keyword};
 use crate::scope::Scopes;
 use crate::syntax::string_value;
 
@@ -60,7 +60,7 @@ impl Rule for CorsAnyOrigin {
                 continue;
             }
             let scopes = scopes.get_or_insert_with(|| Scopes::of(cx));
-            if callee_path(scopes, call).as_deref() == Some("flask_cors.CORS")
+            if crate::api::callee(scopes, call).as_deref() == Some("flask_cors.CORS")
                 && keyword(call, b"origins").is_none()
                 && keyword(call, b"resources").is_none()
                 && !has_unpacked_keywords(call)

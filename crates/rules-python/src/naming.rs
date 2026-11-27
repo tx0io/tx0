@@ -2,31 +2,9 @@
 //! defined, how it is decorated, and whether a name follows a case style.
 
 use tx0_python::kind::{
-    ANN_ASSIGN_STMT, ASSIGN_STMT, ATTRIBUTE_EXPR, BLOCK, CALL_EXPR, CLASS_DEF, DECORATOR, FUNCTION_DEF,
-    IDENT, MODULE, NAME, PARAM,
+    ANN_ASSIGN_STMT, ASSIGN_STMT, BLOCK, CLASS_DEF, DECORATOR, FUNCTION_DEF, IDENT, MODULE, NAME, PARAM,
 };
 use tx0_syntax::{SyntaxNode, SyntaxToken};
-
-/// The class whose body defines a function or other statement directly.
-pub(crate) fn enclosing_class(def: SyntaxNode<'_>) -> Option<SyntaxNode<'_>> {
-    def.parent().filter(|b| b.kind() == BLOCK)?.parent().filter(|c| c.kind() == CLASS_DEF)
-}
-
-/// The last name of each decorator of a definition: `property` for `@property`, `setter` for
-/// `@x.setter`, `fixture` for `@pytest.fixture(scope="module")`.
-pub(crate) fn decorator_names(def: SyntaxNode<'_>) -> impl Iterator<Item = &[u8]> + '_ {
-    def.children().filter(|d| d.kind() == DECORATOR).filter_map(|d| {
-        let mut expr = d.first_child()?;
-        if expr.kind() == CALL_EXPR {
-            expr = expr.first_child()?;
-        }
-        match expr.kind() {
-            k if k == NAME => Some(expr.text()),
-            k if k == ATTRIBUTE_EXPR => expr.child_token(IDENT).map(SyntaxToken::text),
-            _ => None,
-        }
-    })
-}
 
 /// The names a class body defines with `def`, `class` and assignments to plain names, in
 /// text order, without special names such as `__init__`.
@@ -65,7 +43,7 @@ pub(crate) fn is_public(def: SyntaxNode<'_>) -> bool {
         if parent.kind() == MODULE {
             return true;
         }
-        match enclosing_class(node) {
+        match crate::defs::enclosing_class(node) {
             Some(class) => node = class,
             None => return false,
         }

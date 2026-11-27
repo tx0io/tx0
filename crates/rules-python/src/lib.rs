@@ -9,7 +9,6 @@ use tx0_rule::{LanguagePack, Rule};
 use tx0_syntax::SyntaxNode;
 
 mod api;
-mod calls;
 mod defs;
 mod exceptions;
 mod metrics;

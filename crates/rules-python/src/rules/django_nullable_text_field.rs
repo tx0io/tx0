@@ -2,7 +2,7 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{CALL_EXPR, LITERAL, TRUE_KW};
 use tx0_rule::{Context, Rule};
 
-use crate::calls::keyword;
+use crate::api::keyword;
 
 use super::info;
 

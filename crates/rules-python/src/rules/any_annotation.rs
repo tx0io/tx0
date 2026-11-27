@@ -3,7 +3,7 @@ use tx0_python::kind::{ARROW, COLON, FUNCTION_DEF, PARAM, PARAMETERS};
 use tx0_rule::{Context, Rule};
 use tx0_syntax::{Element, SyntaxNode};
 
-use crate::calls::dotted;
+use crate::api::qualified;
 use crate::scope::Scopes;
 
 use super::info;
@@ -59,7 +59,7 @@ impl Rule for AnyAnnotation {
                 }
                 let scopes = scopes.get_or_insert_with(|| Scopes::of(cx));
                 if matches!(
-                    dotted(scopes, annotation).as_deref(),
+                    qualified(scopes, annotation).as_deref(),
                     Some("typing.Any" | "typing_extensions.Any")
                 ) {
                     found.push(annotation);

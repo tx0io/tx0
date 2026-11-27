@@ -16,9 +16,20 @@ pub(crate) fn decorators(def: SyntaxNode<'_>) -> impl Iterator<Item = SyntaxNode
     })
 }
 
+/// The last name of each decorator of a definition: `property` for `@property`, `setter` for
+/// `@x.setter`, `fixture` for `@pytest.fixture(scope="module")`.
+pub(crate) fn decorator_names(def: SyntaxNode<'_>) -> impl Iterator<Item = &[u8]> + '_ {
+    decorators(def).filter_map(crate::api::last_name)
+}
+
 /// Whether a definition has a decorator whose last name is one of `names`.
 pub(crate) fn decorated_with(def: SyntaxNode<'_>, names: &[&str]) -> bool {
-    decorators(def).filter_map(crate::api::last_name).any(|n| names.iter().any(|name| name.as_bytes() == n))
+    decorator_names(def).any(|n| names.iter().any(|name| name.as_bytes() == n))
+}
+
+/// The class whose body holds a statement directly.
+pub(crate) fn enclosing_class(stmt: SyntaxNode<'_>) -> Option<SyntaxNode<'_>> {
+    stmt.parent().filter(|b| b.kind() == BLOCK)?.parent().filter(|c| c.kind() == CLASS_DEF)
 }
 
 /// The class a function is defined in directly, if it is a method.
@@ -26,7 +37,7 @@ pub(crate) fn class_of(def: SyntaxNode<'_>) -> Option<SyntaxNode<'_>> {
     if def.kind() != FUNCTION_DEF {
         return None;
     }
-    def.parent().filter(|b| b.kind() == BLOCK)?.parent().filter(|c| c.kind() == CLASS_DEF)
+    enclosing_class(def)
 }
 
 /// The name a `def` or `class` statement defines.
@@ -101,17 +112,33 @@ pub(crate) fn is_docstring(stmt: SyntaxNode<'_>) -> bool {
 }
 
 /// The nodes of a function's body that run as part of it, not as part of a function,
-/// class or lambda nested in it.
-pub(crate) fn own_nodes<'a>(def: SyntaxNode<'a>) -> impl Iterator<Item = SyntaxNode<'a>> + 'a {
-    let mut stack: Vec<SyntaxNode<'a>> = def.child(BLOCK).into_iter().collect();
+/// class or lambda nested in it, in text order.
+pub(crate) fn own_nodes(def: SyntaxNode<'_>) -> impl Iterator<Item = SyntaxNode<'_>> + '_ {
+    def.child(BLOCK).into_iter().flat_map(|block| {
+        std::iter::once(block).chain(nodes_within(block, &[FUNCTION_DEF, CLASS_DEF, LAMBDA_EXPR]))
+    })
+}
+
+/// The nodes below `node` in text order, where nodes of the kinds in `stop` are given but
+/// not entered.
+pub(crate) fn nodes_within<'a>(
+    node: SyntaxNode<'a>,
+    stop: &'a [tx0_syntax::SyntaxKind],
+) -> impl Iterator<Item = SyntaxNode<'a>> + 'a {
+    let tree = node.tree();
+    let end = tree.nodes()[node.id().index()].subtree_end;
+    let mut next = node.id().0 + 1;
     std::iter::from_fn(move || {
-        let node = stack.pop()?;
-        if ![FUNCTION_DEF, CLASS_DEF, LAMBDA_EXPR].contains(&node.kind()) {
-            let at = stack.len();
-            stack.extend(node.children());
-            stack[at..].reverse();
+        if next >= end {
+            return None;
         }
-        Some(node)
+        let current = tree.node(tx0_syntax::NodeId(next));
+        next = if stop.contains(&current.kind()) {
+            tree.nodes()[current.id().index()].subtree_end
+        } else {
+            next + 1
+        };
+        Some(current)
     })
 }
 

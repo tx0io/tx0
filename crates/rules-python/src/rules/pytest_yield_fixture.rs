@@ -3,7 +3,7 @@ use tx0_diagnostics::{Applicability, Edit, Span};
 use tx0_python::kind::{ATTRIBUTE_EXPR, IDENT};
 use tx0_rule::{Context, Rule};
 
-use crate::calls::dotted;
+use crate::api::qualified;
 use crate::scope::Scopes;
 
 use super::info;
@@ -42,7 +42,7 @@ impl Rule for PytestYieldFixture {
                 continue;
             };
             let scopes = scopes.get_or_insert_with(|| Scopes::of(cx));
-            if dotted(scopes, attr).as_deref() != Some("pytest.yield_fixture") {
+            if qualified(scopes, attr).as_deref() != Some("pytest.yield_fixture") {
                 continue;
             }
             let range = name.text_range();

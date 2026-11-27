@@ -2,7 +2,7 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{CALL_EXPR, KEYWORD_ARG, STRING_LIT};
 use tx0_rule::{Context, Rule};
 
-use crate::calls::{arguments, callee_path, keyword};
+use crate::api::{arguments, keyword};
 use crate::scope::Scopes;
 
 use super::info;
@@ -45,7 +45,7 @@ impl Rule for ConstantSalt {
                 continue;
             }
             let scopes = scopes.get_or_insert_with(|| Scopes::of(cx));
-            let position = match callee_path(scopes, call).as_deref() {
+            let position = match crate::api::callee(scopes, call).as_deref() {
                 Some("hashlib.pbkdf2_hmac") => 2,
                 Some("hashlib.scrypt" | "bcrypt.hashpw") => 1,
                 _ => continue,

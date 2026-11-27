@@ -3,7 +3,7 @@ use tx0_diagnostics::Applicability;
 use tx0_python::kind::CALL_EXPR;
 use tx0_rule::{Context, Rule, replace};
 
-use crate::calls::{arguments, builtin_callee};
+use crate::api::{arguments, builtin_callee};
 use crate::scope::Scopes;
 
 use super::info;

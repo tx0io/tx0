@@ -2,7 +2,7 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{BANG_EQ, CALL_EXPR, COMPARE_EXPR, EQ_EQ};
 use tx0_rule::{Context, Rule};
 
-use crate::calls::{builtin_callee, only_argument};
+use crate::api::{builtin_callee, only_argument};
 use crate::scope::Scopes;
 use crate::syntax::unparen;
 

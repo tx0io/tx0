@@ -2,7 +2,7 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{BINARY_EXPR, CALL_EXPR, FSTRING, PERCENT, PLUS, STRING_LIT};
 use tx0_rule::{Context, Rule};
 
-use crate::calls::{method_call, only_argument};
+use crate::api::{method_call, only_argument};
 
 use super::info;
 

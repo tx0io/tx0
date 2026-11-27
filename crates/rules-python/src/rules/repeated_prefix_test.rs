@@ -3,7 +3,7 @@ use tx0_python::kind::{BINARY_EXPR, OR_KW};
 use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxNode;
 
-use crate::calls::{method_call, only_argument};
+use crate::api::{method_call, only_argument};
 use crate::metrics::boolean_op;
 use crate::syntax::{same_tokens, unparen};
 

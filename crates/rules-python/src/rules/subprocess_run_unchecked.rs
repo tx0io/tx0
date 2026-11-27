@@ -2,7 +2,7 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::CALL_EXPR;
 use tx0_rule::{Context, Rule};
 
-use crate::calls::{callee_path, has_unpacked_keywords, keyword};
+use crate::api::{callee, has_unpacked_keywords, keyword};
 use crate::scope::Scopes;
 
 use super::info;
@@ -46,7 +46,7 @@ impl Rule for SubprocessRunUnchecked {
                 continue;
             }
             let scopes = scopes.get_or_insert_with(|| Scopes::of(cx));
-            if callee_path(scopes, call).as_deref() == Some("subprocess.run") {
+            if callee(scopes, call).as_deref() == Some("subprocess.run") {
                 cx.report(call, "without `check=True` a failing command raises nothing").emit();
             }
         }

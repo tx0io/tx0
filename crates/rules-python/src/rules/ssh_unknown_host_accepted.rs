@@ -2,7 +2,7 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::CALL_EXPR;
 use tx0_rule::{Context, Rule};
 
-use crate::calls::{dotted, method_call, only_argument};
+use crate::api::{method_call, only_argument, qualified};
 use crate::scope::Scopes;
 
 use super::info;
@@ -44,7 +44,7 @@ impl Rule for SshUnknownHostAccepted {
             let class = if policy.kind() == CALL_EXPR { policy.first_child() } else { Some(policy) };
             let Some(class) = class else { continue };
             let scopes = scopes.get_or_insert_with(|| Scopes::of(cx));
-            let path = dotted(scopes, class);
+            let path = qualified(scopes, class);
             let name = match path.as_deref() {
                 Some("paramiko.AutoAddPolicy" | "paramiko.client.AutoAddPolicy") => "AutoAddPolicy",
                 Some("paramiko.WarningPolicy" | "paramiko.client.WarningPolicy") => "WarningPolicy",

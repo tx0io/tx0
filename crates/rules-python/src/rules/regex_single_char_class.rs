@@ -1,7 +1,7 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_rule::{Context, Rule};
 
-use crate::regex::{Finding, patterns, read};
+use crate::regex::{Finding, patterns};
 
 use super::info;
 
@@ -34,7 +34,7 @@ impl Rule for RegexSingleCharClass {
 
     fn check(&self, cx: &mut Context<'_>) {
         for pattern in patterns(cx) {
-            for finding in read(&pattern.value) {
+            for finding in pattern.findings {
                 let message = match finding {
                     Finding::SingleCharClass(c) => format!("`[{c}]` matches the same as `{c}`"),
                     _ => continue,

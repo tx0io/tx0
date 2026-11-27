@@ -3,7 +3,7 @@ use tx0_python::kind::{CALL_EXPR, CLASS_DEF, EXCEPT_CLAUSE, FUNCTION_DEF, LAMBDA
 use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxNode;
 
-use crate::calls::{dotted, has_unpacked_keywords, keyword, method_call};
+use crate::api::{has_unpacked_keywords, keyword, method_call, qualified};
 use crate::scope::Scopes;
 
 use super::info;
@@ -61,7 +61,7 @@ impl Rule for ErrorLogWithoutTraceback {
 /// Whether an expression looks like a logger: the `logging` module, or a name or attribute
 /// whose last part contains `log`, such as `logger`, `log` or `self._logger`.
 fn is_logger(scopes: &Scopes<'_>, receiver: SyntaxNode<'_>) -> bool {
-    if dotted(scopes, receiver).as_deref() == Some("logging") {
+    if qualified(scopes, receiver).as_deref() == Some("logging") {
         return true;
     }
     let text = receiver.text();

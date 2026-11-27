@@ -8,13 +8,12 @@
 //! pattern, and skips patterns in verbose mode, where whitespace and `#` mean something
 //! else.
 
-use tx0_python::kind::{CALL_EXPR, KEYWORD_ARG, STRING_LIT};
 use tx0_rule::Context;
 use tx0_syntax::SyntaxNode;
 
-use crate::calls::{arguments, callee_path, keyword};
+use crate::api::{Args, calls_named, qualified};
 use crate::scope::Scopes;
-use crate::syntax::string_value;
+use crate::syntax::{string_value, unparen};
 
 /// The groups a pattern defines.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -504,78 +503,125 @@ pub(crate) enum Finding {
     CharAlternation,
 }
 
-/// The functions of `re` whose first argument is a pattern, with the position of their
-/// `flags` argument.
-const FUNCTIONS: [(&str, usize); 9] = [
+/// The functions of `re` that take a pattern first, with the position of their flags.
+pub(crate) const FUNCTIONS: [(&str, usize); 9] = [
     ("re.compile", 1),
     ("re.search", 2),
     ("re.match", 2),
     ("re.fullmatch", 2),
-    ("re.split", 3),
     ("re.findall", 2),
     ("re.finditer", 2),
+    ("re.split", 3),
     ("re.sub", 4),
     ("re.subn", 4),
 ];
 
-/// A pattern literal given to a function of `re`, with the call and the pattern's value.
+/// A pattern literal given to a function of `re`.
 pub(crate) struct Pattern<'a> {
     pub(crate) call: SyntaxNode<'a>,
     pub(crate) literal: SyntaxNode<'a>,
+    /// The function, such as `re.sub`.
+    pub(crate) function: &'static str,
     pub(crate) value: String,
+    /// Whether the literal is a bytes literal.
+    pub(crate) bytes: bool,
+    /// Whether the pattern turns on verbose mode itself, where whitespace and `#` mean
+    /// something else.
+    pub(crate) verbose: bool,
+    /// What [`read`] finds in the pattern; nothing for one in verbose mode.
+    pub(crate) findings: Vec<Finding>,
 }
 
-/// The patterns of a file that are string literals given to the functions of `re`, without
-/// those in verbose mode.
+/// The pattern literals of a file, found and read once for all regular expression rules.
+struct Patterns(Vec<Found>);
+
+struct Found {
+    call: tx0_syntax::NodeId,
+    literal: tx0_syntax::NodeId,
+    function: &'static str,
+    value: String,
+    bytes: bool,
+    verbose: bool,
+    findings: Vec<Finding>,
+}
+
+/// The string literals of a file given as the pattern of a function of `re`, except where
+/// the flags could turn on verbose mode or are not known.
 pub(crate) fn patterns<'a>(cx: &Context<'a>) -> Vec<Pattern<'a>> {
-    let candidates = cx.shared(|_| Candidates::new(cx));
-    let mut scopes = None;
-    let mut out = Vec::new();
-    for &id in &candidates.0 {
-        let call = cx.tree().node(id);
-        let args = arguments(call);
-        let Some(literal) = args.first().copied().filter(|a| a.kind() == STRING_LIT) else { continue };
-        let scopes = scopes.get_or_insert_with(|| Scopes::of(cx));
-        let Some(path) = callee_path(scopes, call) else { continue };
-        let Some(&(_, flags_at)) = FUNCTIONS.iter().find(|(name, _)| *name == path) else { continue };
-        let Some(value) = string_value(literal) else { continue };
-        let Ok(value) = String::from_utf8(value.value) else { continue };
-        let flags = keyword(call, b"flags")
-            .or_else(|| args.get(flags_at).copied().filter(|a| a.kind() != KEYWORD_ARG));
-        let verbose = flags.is_some_and(|f| {
-            let text = f.text();
-            text.windows(7).any(|w| w == b"VERBOSE")
-                || text.split(|b| !b.is_ascii_alphanumeric()).any(|w| w == b"X")
-        });
-        if verbose || has_inline_verbose(&value) {
-            continue;
-        }
-        out.push(Pattern { call, literal, value });
-    }
-    out
+    let found = cx.shared(|_| Patterns::new(cx));
+    let tree = cx.tree();
+    found
+        .0
+        .iter()
+        .map(|f| Pattern {
+            call: tree.node(f.call),
+            literal: tree.node(f.literal),
+            function: f.function,
+            value: f.value.clone(),
+            bytes: f.bytes,
+            verbose: f.verbose,
+            findings: f.findings.clone(),
+        })
+        .collect()
 }
 
-/// The calls of a file whose callee ends in the name of one of [`FUNCTIONS`] and whose
-/// first argument is a string literal, found once for all regular expression rules.
-struct Candidates(Vec<tx0_syntax::NodeId>);
-
-impl Candidates {
+impl Patterns {
     fn new(cx: &Context<'_>) -> Self {
-        let named = |call: SyntaxNode<'_>| {
-            call.first_child().is_some_and(|c| {
-                let text = c.text();
-                let last = text.rsplit(|&b| b == b'.').next().unwrap_or(text);
-                FUNCTIONS.iter().any(|(name, _)| {
-                    name.as_bytes().ends_with(last) && name.as_bytes()[name.len() - last.len() - 1] == b'.'
-                })
-            })
-        };
-        let literal_first = |call: SyntaxNode<'_>| {
-            call.child(tx0_python::kind::ARG_LIST)
-                .and_then(SyntaxNode::first_child)
-                .is_some_and(|a| a.kind() == STRING_LIT)
-        };
-        Self(cx.nodes_of(CALL_EXPR).filter(|c| named(*c) && literal_first(*c)).map(SyntaxNode::id).collect())
+        let names: Vec<&str> = FUNCTIONS.iter().map(|f| f.0).collect();
+        let mut scopes = None;
+        let mut out = Vec::new();
+        for (call, name) in calls_named(cx, &mut scopes, &names) {
+            let Some(&(function, flags_at)) = FUNCTIONS.iter().find(|f| f.0 == name) else { continue };
+            let Some(args) = Args::of(call) else { continue };
+            let Some(scopes) = scopes.as_ref() else { continue };
+            if args.unpacked || args.get(flags_at, "flags").is_some_and(|f| flags_unknown(scopes, f)) {
+                continue;
+            }
+            let Some(literal) = args.get(0, "pattern").map(unparen) else { continue };
+            let Some(pattern) = string_value(literal) else { continue };
+            let Ok(value) = String::from_utf8(pattern.value) else { continue };
+            let verbose = has_inline_verbose(&value);
+            let findings = if verbose { Vec::new() } else { read(&value) };
+            out.push(Found {
+                call: call.id(),
+                literal: literal.id(),
+                function,
+                value,
+                bytes: pattern.bytes,
+                verbose,
+                findings,
+            });
+        }
+        Self(out)
+    }
+}
+
+/// Whether the flags of a call could turn on verbose mode, or are not known.
+fn flags_unknown(scopes: &Scopes<'_>, flags: SyntaxNode<'_>) -> bool {
+    let flags = unparen(flags);
+    if flags.kind() == tx0_python::kind::BINARY_EXPR {
+        return flags.children().any(|f| flags_unknown(scopes, f));
+    }
+    match qualified(scopes, flags) {
+        Some(name) => {
+            let short = name.strip_prefix("re.").unwrap_or("?");
+            let short = short.strip_prefix("RegexFlag.").unwrap_or(short);
+            !matches!(
+                short,
+                "I" | "IGNORECASE"
+                    | "M"
+                    | "MULTILINE"
+                    | "S"
+                    | "DOTALL"
+                    | "A"
+                    | "ASCII"
+                    | "U"
+                    | "UNICODE"
+                    | "L"
+                    | "LOCALE"
+            )
+        }
+        None => !(flags.kind() == tx0_python::kind::LITERAL && flags.text() == b"0"),
     }
 }
 

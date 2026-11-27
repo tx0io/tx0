@@ -2,7 +2,7 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{ATTRIBUTE_EXPR, NAME};
 use tx0_rule::{Context, Rule};
 
-use crate::calls::dotted;
+use crate::api::qualified;
 use crate::scope::Scopes;
 
 use super::info;
@@ -61,7 +61,7 @@ impl Rule for LegacyTypingGeneric {
                     continue;
                 }
                 let scopes = scopes.get_or_insert_with(|| Scopes::of(cx));
-                if dotted(scopes, node)
+                if qualified(scopes, node)
                     .is_some_and(|p| p.strip_prefix("typing.").is_some_and(|rest| rest.as_bytes() == last))
                 {
                     found.push((node, builtin));

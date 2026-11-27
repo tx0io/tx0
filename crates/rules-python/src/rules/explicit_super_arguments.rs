@@ -3,7 +3,7 @@ use tx0_diagnostics::Applicability;
 use tx0_python::kind::{ARG_LIST, CALL_EXPR, CLASS_DEF, FUNCTION_DEF, IDENT, NAME, PARAM, PARAMETERS};
 use tx0_rule::{Context, Rule, replace};
 
-use crate::calls::{arguments, builtin_callee};
+use crate::api::{arguments, builtin_callee};
 use crate::scope::Scopes;
 
 use super::info;
@@ -51,7 +51,7 @@ impl Rule for ExplicitSuperArguments {
             }
             let Some(function) = call.ancestors().find(|a| a.kind() == FUNCTION_DEF) else { continue };
             let Some(class) = function.ancestors().find(|a| a.kind() == CLASS_DEF) else { continue };
-            if crate::naming::enclosing_class(function) != Some(class) {
+            if crate::defs::enclosing_class(function) != Some(class) {
                 continue;
             }
             let first = function

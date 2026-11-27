@@ -2,7 +2,7 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::CALL_EXPR;
 use tx0_rule::{Context, Rule};
 
-use crate::calls::{arguments, callee_path};
+use crate::api::{arguments, callee};
 use crate::scope::Scopes;
 
 use super::info;
@@ -46,7 +46,7 @@ impl Rule for NaiveDatetimeNow {
                 continue;
             }
             let scopes = scopes.get_or_insert_with(|| Scopes::of(cx));
-            let message = match callee_path(scopes, call).as_deref() {
+            let message = match callee(scopes, call).as_deref() {
                 Some("datetime.datetime.now") if arguments(call).is_empty() => {
                     "`datetime.now()` returns a local time without a time zone"
                 }

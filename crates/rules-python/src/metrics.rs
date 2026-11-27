@@ -112,24 +112,10 @@ pub(crate) fn code_lines(cx: &Context<'_>, node: SyntaxNode<'_>) -> usize {
     lines
 }
 
-/// The nodes below `node` in preorder, without the subtrees of functions and classes
-/// defined inside it.
+/// The nodes below a function in text order, without the functions and classes defined in
+/// it, whose code is measured on its own.
 pub(crate) fn own_nodes(node: SyntaxNode<'_>) -> impl Iterator<Item = SyntaxNode<'_>> + '_ {
-    let tree = node.tree();
-    let end = tree.nodes()[node.id().index()].subtree_end;
-    let mut next = node.id().0 + 1;
-    std::iter::from_fn(move || {
-        if next >= end {
-            return None;
-        }
-        let current = tree.node(NodeId(next));
-        next = if current.kind() == FUNCTION_DEF || current.kind() == CLASS_DEF {
-            tree.nodes()[current.id().index()].subtree_end
-        } else {
-            next + 1
-        };
-        Some(current)
-    })
+    crate::defs::nodes_within(node, &[FUNCTION_DEF, CLASS_DEF])
 }
 
 /// The cyclomatic complexity of a function: the decision points of its own code, plus one.

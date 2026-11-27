@@ -2,7 +2,7 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{ASSIGN_STMT, CALL_EXPR, NAME, WITH_ITEM};
 use tx0_rule::{Context, Rule};
 
-use crate::calls::{callee_path, has_unpacked_keywords, keyword, method_call};
+use crate::api::{has_unpacked_keywords, keyword, method_call};
 use crate::scope::{Scopes, Target};
 
 use super::info;
@@ -66,7 +66,7 @@ impl Rule for TarExtractWithoutFilter {
                 continue;
             }
             if call.first_child().is_some_and(|c| c.text().ends_with(b"unpack_archive"))
-                && callee_path(scopes, call).as_deref() == Some("shutil.unpack_archive")
+                && crate::api::callee(scopes, call).as_deref() == Some("shutil.unpack_archive")
             {
                 cx.report(
                     call,
@@ -90,7 +90,7 @@ fn opened_by_tarfile(scopes: &Scopes<'_>, name: tx0_syntax::SyntaxNode<'_>) -> b
         };
         let Some(value) = value.filter(|v| v.kind() == CALL_EXPR) else { return false };
         if !matches!(
-            callee_path(scopes, value).as_deref(),
+            crate::api::callee(scopes, value).as_deref(),
             Some("tarfile.open" | "tarfile.TarFile.open" | "tarfile.TarFile")
         ) {
             return false;

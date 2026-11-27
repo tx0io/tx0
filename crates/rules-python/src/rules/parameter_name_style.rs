@@ -3,7 +3,8 @@ use tx0_diagnostics::Span;
 use tx0_python::kind::{DOUBLE_STAR_PARAM, FUNCTION_DEF, IDENT, PARAM, PARAMETERS, STAR_PARAM};
 use tx0_rule::{Context, Rule};
 
-use crate::naming::{Style, decorator_names, ignored};
+use crate::defs::decorator_names;
+use crate::naming::{Style, ignored};
 
 use super::info_with;
 

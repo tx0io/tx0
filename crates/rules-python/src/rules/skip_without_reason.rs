@@ -2,7 +2,7 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{ATTRIBUTE_EXPR, CALL_EXPR, DECORATOR};
 use tx0_rule::{Context, Rule};
 
-use crate::calls::{arguments, callee_path, dotted};
+use crate::api::{arguments, callee, qualified};
 use crate::scope::Scopes;
 
 use super::info;
@@ -46,9 +46,9 @@ impl Rule for SkipWithoutReason {
             }
             let scopes = scopes.get_or_insert_with(|| Scopes::of(cx));
             let (path, has_args) = if expr.kind() == CALL_EXPR {
-                (callee_path(scopes, expr), !arguments(expr).is_empty())
+                (callee(scopes, expr), !arguments(expr).is_empty())
             } else if expr.kind() == ATTRIBUTE_EXPR {
-                (dotted(scopes, expr), false)
+                (qualified(scopes, expr), false)
             } else {
                 continue;
             };
@@ -71,7 +71,7 @@ impl Rule for SkipWithoutReason {
                 continue;
             }
             let scopes = scopes.get_or_insert_with(|| Scopes::of(cx));
-            if callee_path(scopes, call).as_deref() == Some("pytest.skip") {
+            if callee(scopes, call).as_deref() == Some("pytest.skip") {
                 cx.report(call, "this test is skipped without a reason").emit();
             }
         }

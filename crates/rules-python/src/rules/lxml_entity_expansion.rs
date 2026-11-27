@@ -2,7 +2,7 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{CALL_EXPR, FALSE_KW, KEYWORD_ARG, LITERAL};
 use tx0_rule::{Context, Rule};
 
-use crate::calls::{arguments, callee_path, has_unpacked_keywords, keyword};
+use crate::api::{arguments, callee, has_unpacked_keywords, keyword};
 use crate::scope::Scopes;
 
 use super::info;
@@ -49,7 +49,7 @@ impl Rule for LxmlEntityExpansion {
                 continue;
             }
             let scopes = scopes.get_or_insert_with(|| Scopes::of(cx));
-            let Some(path) = callee_path(scopes, call) else { continue };
+            let Some(path) = callee(scopes, call) else { continue };
             if has_unpacked_keywords(call) {
                 continue;
             }
