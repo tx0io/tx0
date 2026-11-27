@@ -115,6 +115,11 @@ fn dg_options(text: &str) -> Option<Vec<String>> {
     if text.contains("dg-do compile { target c++") || text.contains("dg-additional-options") {
         return None;
     }
+    let epoch = "dg-set-compiler-env-var SOURCE_DATE_EPOCH \"";
+    if let Some(at) = text.find(epoch) {
+        let value = text[at + epoch.len()..].split('"').next().unwrap_or("");
+        out.push(format!("{}{value}", gcc::EPOCH));
+    }
     Some(out)
 }
 

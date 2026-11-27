@@ -134,6 +134,11 @@ pub struct Config {
     pub extended_identifiers: Option<bool>,
     /// `-undef`: only the standard macros are predefined, and no assertions.
     pub undef: bool,
+    /// The value `SOURCE_DATE_EPOCH` would have in GCC's environment: seconds since 1970,
+    /// which set `__DATE__` and `__TIME__` as GCC sets them. It is never read from this
+    /// process's environment. Without it, they are fixed strings of question marks, so
+    /// that output does not depend on the clock.
+    pub source_date_epoch: Option<String>,
 }
 
 impl Config {
@@ -160,6 +165,7 @@ impl Config {
             dollars: true,
             extended_identifiers: None,
             undef: false,
+            source_date_epoch: None,
         }
     }
 
@@ -371,6 +377,7 @@ impl Config {
         hasher.write(&self.replaces_trigraphs());
         hasher.write(&self.dollars);
         hasher.write(&self.dialect().extended);
+        hasher.write(&self.source_date_epoch.as_deref().unwrap_or("\0"));
         hasher.finish()
     }
 }

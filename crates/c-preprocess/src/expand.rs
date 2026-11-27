@@ -103,6 +103,39 @@ fn fold_padding(tokens: Vec<Token>, keep_last: bool, placemarkers: bool) -> Vec<
     out
 }
 
+/// `SOURCE_DATE_EPOCH` as GCC reads it: decimal digits after optional blanks, from 0 to
+/// the last second of the year 9999.
+fn parse_epoch(text: &str) -> Option<i64> {
+    let digits = text.trim_start_matches([' ', '\t', '\n', '\r', '\x0b', '\x0c']);
+    let digits = digits.strip_prefix('+').unwrap_or(digits);
+    if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    digits.parse::<i64>().ok().filter(|&s| s <= 253_402_300_799)
+}
+
+/// `__DATE__` and `__TIME__` of a time in seconds since 1970 in UTC: `Dec 22 1989`, with
+/// the day padded by a space, and `12:34:56`.
+fn format_epoch(seconds: i64) -> (String, String) {
+    const MONTHS: [&str; 12] =
+        ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    let (days, second) = (seconds.div_euclid(86_400), seconds.rem_euclid(86_400));
+    // Days to the civil date, counting from 1 March 0000 so that leap days come last.
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let day_of_era = z - era * 146_097;
+    let year_of_era = (day_of_era - day_of_era / 1460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
+    let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
+    let shifted_month = (5 * day_of_year + 2) / 153;
+    let day = day_of_year - (153 * shifted_month + 2) / 5 + 1;
+    let month = if shifted_month < 10 { shifted_month + 3 } else { shifted_month - 9 };
+    let year = year_of_era + era * 400 + i64::from(month <= 2);
+    let name = MONTHS[usize::try_from(month - 1).unwrap_or(0)];
+    let date = format!("{name} {day:>2} {year}");
+    let time = format!("{:02}:{:02}:{:02}", second / 3600, second / 60 % 60, second % 60);
+    (date, time)
+}
+
 impl Pp<'_> {
     /// The next token after macro replacement.
     pub(crate) fn expand_next(&mut self) -> Token {
@@ -593,13 +626,36 @@ impl Pp<'_> {
                 self.poison();
                 (Kind::Number, self.frames.len().saturating_sub(1).to_string().into_bytes())
             }
-            Builtin::Date => (Kind::String, b"\"??? ?? ????\"".to_vec()),
-            Builtin::Time => (Kind::String, b"\"??:??:??\"".to_vec()),
+            Builtin::Date => (Kind::String, self.date_and_time().0),
+            Builtin::Time => (Kind::String, self.date_and_time().1),
             Builtin::Timestamp => (Kind::String, b"\"??? ??? ?? ??:??:?? ????\"".to_vec()),
             _ => return self.has_operator(builtin, t),
         };
         let expansion = self.unit.map.add_expansion(t.sym, t.loc);
         self.made_token(kind, &text, result_flags(t), expansion)
+    }
+
+    /// `__DATE__` and `__TIME__` from the configured `SOURCE_DATE_EPOCH`, as GCC formats
+    /// them in UTC, or question marks. A value GCC would not accept is reported once.
+    fn date_and_time(&mut self) -> (Vec<u8>, Vec<u8>) {
+        if self.date_time.is_none() {
+            let epoch = self.config.source_date_epoch.clone();
+            let value = epoch.as_deref().map(parse_epoch);
+            if value == Some(None) {
+                let message = "environment variable 'SOURCE_DATE_EPOCH' must expand to a non-negative \
+                               integer less than or equal to 253402300799";
+                self.diagnose(Loc(0), Severity::Error, message.into());
+            }
+            let formatted = match value.flatten() {
+                Some(seconds) => {
+                    let (date, time) = format_epoch(seconds);
+                    (quote(date.as_bytes()), quote(time.as_bytes()))
+                }
+                None => (b"\"??? ?? ????\"".to_vec(), b"\"??:??:??\"".to_vec()),
+            };
+            self.date_time = Some(formatted);
+        }
+        self.date_time.clone().unwrap_or_default()
     }
 
     fn number(&mut self, value: u64, t: Token) -> Token {

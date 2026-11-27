@@ -21,7 +21,12 @@ pub(crate) fn available() -> bool {
 /// `gcc -E` on `file` with `args`, with or without line markers; `None` if GCC fails, or
 /// with `allow_errors`, only if it stops before the end.
 pub(crate) fn preprocess(args: &[String], file: &Path, markers: bool, allow_errors: bool) -> Option<Vec<u8>> {
+    let (env, args) = split_env(args);
     let mut command = Command::new("gcc");
+    command.env_remove("SOURCE_DATE_EPOCH");
+    if let Some(epoch) = env {
+        command.env("SOURCE_DATE_EPOCH", epoch);
+    }
     command.args(args).arg("-E").arg("-w");
     if !markers {
         command.arg("-P");
@@ -29,6 +34,16 @@ pub(crate) fn preprocess(args: &[String], file: &Path, markers: bool, allow_erro
     let output = command.arg(file).output().ok()?;
     let complete = allow_errors && !String::from_utf8_lossy(&output.stderr).contains("fatal error");
     (output.status.success() || complete).then_some(output.stdout)
+}
+
+/// The prefix of an argument that is not an option but GCC's `SOURCE_DATE_EPOCH`, as the
+/// testsuite sets it.
+pub(crate) const EPOCH: &str = "SOURCE_DATE_EPOCH=";
+
+/// The value of `SOURCE_DATE_EPOCH` among the arguments, and the other arguments.
+pub(crate) fn split_env(args: &[String]) -> (Option<String>, Vec<String>) {
+    let env = args.iter().find_map(|a| a.strip_prefix(EPOCH)).map(str::to_owned);
+    (env, args.iter().filter(|a| !a.starts_with(EPOCH)).cloned().collect())
 }
 
 /// A profile recorded from the installed GCC.
@@ -238,7 +253,9 @@ pub(crate) fn compare(
         };
         report.files += 1;
         let directory = file.parent().unwrap_or(Path::new("/"));
-        let config = Config::from_args(profile.clone(), args, directory);
+        let (epoch, options) = split_env(args);
+        let mut config = Config::from_args(profile.clone(), &options, directory);
+        config.source_date_epoch = epoch;
         let unit = session.preprocess(&config, file);
         let rendered = unit.render(session);
         let ours = tokens(&rendered.text);

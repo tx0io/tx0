@@ -113,6 +113,8 @@ pub(crate) struct Pp<'a> {
     /// `#pragma push_macro`.
     pub(crate) pushed: FxMap<Sym, Vec<Option<Arc<Macro>>>>,
     pub(crate) base_file: Sym,
+    /// `__DATE__` and `__TIME__`, once used.
+    pub(crate) date_time: Option<(Vec<u8>, Vec<u8>)>,
     /// Answers of each asserted predicate.
     pub(crate) assertions: BTreeMap<Sym, Vec<crate::assertion::Answer>>,
     pub(crate) openmp: bool,
@@ -154,6 +156,7 @@ impl<'a> Pp<'a> {
             next_recorder: 1,
             pushed: FxMap::default(),
             base_file: sym::EMPTY,
+            date_time: None,
             assertions: BTreeMap::new(),
             openmp: config.flags.iter().any(|f| f == "-fopenmp"),
         };

@@ -33,7 +33,8 @@
 //! - `#line` and GCC's line markers, `_Pragma`, `#embed` with its parameters, `__FILE__`,
 //!   `__LINE__`, `__COUNTER__`, `__INCLUDE_LEVEL__`, `__FILE_NAME__` and `__BASE_FILE__`.
 //!   `__DATE__` and `__TIME__` are fixed strings, since output must not depend on the
-//!   clock.
+//!   clock, unless the configuration gives `SOURCE_DATE_EPOCH`, as GCC reads it from its
+//!   environment.
 //! - Directives that the preprocessor does not carry out, `#pragma` and `#ident`, are
 //!   kept in the output as tokens with the [`DIRECTIVE`] flag, as `gcc -E` keeps them.
 //! - GCC's assertions: `#assert`, `#unassert`, `#pred(answer)` and `#pred` in `#if`, the
