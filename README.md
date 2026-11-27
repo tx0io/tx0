@@ -101,6 +101,7 @@ reported itself.
 | [`tx0-ts`](crates/lang-ts) | JavaScript and TypeScript lexer and parser, including JSX |
 | [`tx0-java`](crates/lang-java) | Java lexer and parser for the Java 25 grammar |
 | [`tx0-c`](crates/lang-c) | C lexer and parser for C23 and GNU C, with preprocessor directives in the tree |
+| [`tx0-c-preprocess`](crates/c-preprocess) | C preprocessor: the expanded tokens of a translation unit, with an expansion map back to the source |
 | [`tx0-c-rules`](crates/rules-c) | The C pack: name resolution and rules |
 | [`tx0-java-rules`](crates/rules-java) | The Java pack: name resolution and rules |
 | [`tx0-python-rules`](crates/rules-python) | The Python pack: parsing, name resolution and rules |
