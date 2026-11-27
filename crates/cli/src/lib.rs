@@ -53,7 +53,7 @@ commands:
                          write a suppression comment for a finding, in the syntax of its
                          file, and check that it suppresses only that finding
   metrics [PATH...]      lines, comments, complexity, nesting, length and parameters of
-                         files and functions, with totals
+                         files and functions, with totals, and duplicated code
     --format F           human (default) or json
     --top N              list the N functions that rank highest (default 10)
     --sort S             rank by complexity (default), nesting, length or params

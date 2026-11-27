@@ -123,7 +123,7 @@ tx0 fix                         # apply the fixes that keep behaviour; --unsafe 
 tx0 fix --dry-run --diff        # show them as a diff instead
 tx0 explain tx0/go:self-assignment
 tx0 rules --path src/main.go    # the rules, and whether each runs on a file
-tx0 metrics                     # lines, complexity and nesting of files and functions
+tx0 metrics                     # lines, complexity, nesting and duplicated code
 tx0 help                        # every command and option
 ```
 
@@ -249,6 +249,10 @@ reported itself.
 complexity, length and parameters of every function, with totals, in a human or a JSON
 format. The measures are taken in the same pass as the rules and cached with them.
 [docs/metrics.md](docs/metrics.md) defines each measure.
+
+The same report lists duplicated code, found by comparing normalized tokens across the
+tree. With a `[duplicates]` table in `tx0.toml`, `tx0 check` also reports each copy as a
+finding; [docs/duplication.md](docs/duplication.md) describes the search.
 
 ## Speed
 

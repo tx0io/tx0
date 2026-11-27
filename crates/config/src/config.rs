@@ -3,7 +3,7 @@ use std::fmt;
 
 use tx0_toml::{Document, Item, Position, Value};
 
-use crate::{Catalog, ParamValue, Tier, closest};
+use crate::{Catalog, Duplicates, ParamValue, Tier, closest};
 
 /// How a finding is reported, or that the rule does not run.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -118,6 +118,8 @@ pub struct Config {
     pub baseline: Option<String>,
     /// Limits on what a check may report, from `[gate]`.
     pub gate: Gate,
+    /// How duplicated code is searched for, from `[duplicates]`.
+    pub duplicates: Duplicates,
     pub rules: Vec<RuleSetting>,
     pub overrides: Vec<Override>,
 }
@@ -131,6 +133,7 @@ impl Default for Config {
             exclude: Vec::new(),
             baseline: None,
             gate: Gate::default(),
+            duplicates: Duplicates::default(),
             rules: Vec::new(),
             overrides: Vec::new(),
         }
@@ -150,7 +153,7 @@ impl ConfigError {
         Self { message: message.into(), at, suggestion: None }
     }
 
-    fn at(item: &Item<'_>, message: impl Into<String>) -> Self {
+    pub(crate) fn at(item: &Item<'_>, message: impl Into<String>) -> Self {
         Self::new(message, Some(item.position()))
     }
 
@@ -179,7 +182,8 @@ impl From<tx0_toml::Error> for ConfigError {
     }
 }
 
-const TOP_LEVEL: [&str; 7] = ["tier", "presets", "exclude", "baseline", "gate", "rules", "overrides"];
+const TOP_LEVEL: [&str; 8] =
+    ["tier", "presets", "exclude", "baseline", "gate", "duplicates", "rules", "overrides"];
 const GATE_KEYS: [&str; 4] = ["errors", "warnings", "notes", "findings"];
 const OVERRIDE_KEYS: [&str; 2] = ["paths", "rules"];
 
@@ -245,7 +249,7 @@ impl Config {
     }
 }
 
-fn unknown_keys(table: &Item<'_>, allowed: &[&str], errors: &mut Vec<ConfigError>) {
+pub(crate) fn unknown_keys(table: &Item<'_>, allowed: &[&str], errors: &mut Vec<ConfigError>) {
     let Ok(entries) = table.entries() else { return };
     for (key, item) in entries {
         if !allowed.contains(&key) {
@@ -287,6 +291,9 @@ fn read(document: &Document, errors: &mut Vec<ConfigError>) -> Config {
     }
     if let Ok(Some(item)) = root.optional("gate") {
         config.gate = gate(&item, errors);
+    }
+    if let Ok(Some(item)) = root.optional("duplicates") {
+        config.duplicates = crate::quality::duplicates(&item, errors);
     }
     if let Ok(Some(item)) = root.optional("rules") {
         config.rules = rule_settings(&item, errors);
@@ -356,7 +363,7 @@ fn gate(table: &Item<'_>, errors: &mut Vec<ConfigError>) -> Gate {
     gate
 }
 
-fn strings(item: &Item<'_>) -> Result<Vec<(String, Position)>, ConfigError> {
+pub(crate) fn strings(item: &Item<'_>) -> Result<Vec<(String, Position)>, ConfigError> {
     item.items()?.map(|element| Ok((element.as_str()?.to_owned(), element.position()))).collect()
 }
 
@@ -387,7 +394,7 @@ fn rule_settings(table: &Item<'_>, errors: &mut Vec<ConfigError>) -> Vec<RuleSet
     out
 }
 
-fn level(item: &Item<'_>) -> Result<Level, ConfigError> {
+pub(crate) fn level(item: &Item<'_>) -> Result<Level, ConfigError> {
     let name = item.as_str()?;
     Level::parse(name).ok_or_else(|| {
         ConfigError::at(item, format!("unknown level `{name}`, expected one of {}", Level::NAMES.join(", ")))

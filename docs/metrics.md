@@ -1,6 +1,7 @@
 # Metrics
 
-`tx0 metrics` measures the files of a tree and their functions:
+`tx0 metrics` measures the files of a tree and their functions, and reports
+[duplicated code](duplication.md):
 
 ```
 $ tx0 metrics
@@ -83,5 +84,5 @@ Measures depend only on the content of a file and the parser of its language. `t
 takes them in the same pass that runs the rules, from the same syntax tree, and stores
 them in the cache beside the analysis; `tx0 metrics` takes them for files it finds no
 measures for. A second report on an unchanged tree reads only the cache. The metrics and
-the token stream used to find duplicated code are separate entries, so a report
+the token stream used to find [duplicated code](duplication.md) are separate entries, so a report
 of metrics reads only the small one.

@@ -28,6 +28,7 @@
 //! the decisions outside them.
 
 pub mod cache;
+pub mod clones;
 mod encode;
 mod measure;
 mod spec;

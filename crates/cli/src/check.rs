@@ -80,8 +80,10 @@ impl<'a> Tree<'a> {
             scoped = index.entries().iter().filter(|e| within(scope, &e.path)).cloned().collect();
             &scoped
         };
-        let report = timed(self.context, "check", || self.checker.check(&self.request(files)))
+        let mut report = timed(self.context, "check", || self.checker.check(&self.request(files)))
             .map_err(|e| Error::Io(self.root.clone(), e))?;
+        report.findings.extend(crate::quality::duplicate_findings(self, index.entries(), scope)?);
+        tx0_diagnostics::sort_findings(&mut report.findings);
         self.sync();
         let mut all = report.findings.clone();
         all.extend(report.problems.iter().cloned());

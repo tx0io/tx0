@@ -6,6 +6,7 @@ use std::fmt::Write as _;
 use tx0_json::Value;
 use tx0_metrics::Function;
 
+use crate::duplication::{Duplicate, Duplication};
 use crate::json::{array, count, num, obj, percent, text};
 use crate::{Measured, MeasuredFile, hundredths};
 
@@ -72,7 +73,7 @@ pub fn top_functions(measured: &Measured, options: Options) -> Vec<(&MeasuredFil
 
 /// The report for people.
 #[must_use]
-pub fn human(measured: &Measured, options: Options) -> String {
+pub fn human(measured: &Measured, duplication: Option<&Duplication>, options: Options) -> String {
     let totals = measured.totals();
     let mut out = String::new();
     let _ = writeln!(
@@ -126,9 +127,77 @@ pub fn human(measured: &Measured, options: Options) -> String {
             );
         }
     }
+    if let Some(d) = duplication {
+        out.push_str(&duplication_text(d, options.top));
+    }
     out.push('\n');
     out.push_str(&after);
     out
+}
+
+/// The duplication section of the report for people.
+#[must_use]
+pub fn duplication_text(d: &Duplication, top: usize) -> String {
+    let mut out = String::new();
+    let _ = writeln!(
+        out,
+        "\nduplicated: {} of {} lines of code ({}) in {} runs of at least {} tokens",
+        d.duplicated,
+        d.code,
+        crate::percent(d.density()),
+        d.duplicates.len(),
+        d.options.min_tokens
+    );
+    let mut longest: Vec<&Duplicate> = d.duplicates.iter().collect();
+    longest.sort_by(|a, b| b.tokens.cmp(&a.tokens).then_with(|| a.cmp(b)));
+    for dup in longest.into_iter().take(top) {
+        let _ = writeln!(
+            out,
+            "  {:>5} tokens  {}:{}-{}  repeats  {}:{}-{}",
+            dup.tokens,
+            dup.copy.path,
+            dup.copy.first_line,
+            dup.copy.last_line,
+            dup.original.path,
+            dup.original.first_line,
+            dup.original.last_line
+        );
+    }
+    out
+}
+
+/// Duplication as JSON: the totals, every duplicated run and the duplicated lines of each
+/// file.
+#[must_use]
+pub fn duplication_value(d: &Duplication) -> Value {
+    let location = |l: &crate::duplication::Location| {
+        obj(vec![("path", text(&l.path)), ("first_line", num(l.first_line)), ("last_line", num(l.last_line))])
+    };
+    obj(vec![
+        ("code", num(d.code)),
+        ("duplicated", num(d.duplicated)),
+        ("density", percent(d.density())),
+        ("min_tokens", num(d.options.min_tokens)),
+        ("min_lines", num(d.options.min_lines)),
+        (
+            "duplicates",
+            array(d.duplicates.iter().map(|dup| {
+                obj(vec![
+                    ("copy", location(&dup.copy)),
+                    ("original", location(&dup.original)),
+                    ("tokens", num(dup.tokens)),
+                ])
+            })),
+        ),
+        (
+            "files",
+            array(
+                d.files
+                    .iter()
+                    .map(|f| obj(vec![("path", text(&f.path)), ("duplicated", count(f.lines.len()))])),
+            ),
+        ),
+    ])
 }
 
 /// Every file with its totals, one per line.
@@ -210,10 +279,14 @@ pub fn top_value(measured: &Measured, options: Options) -> Value {
     }))
 }
 
-/// The whole report: totals, the ranked functions and, with `files`, every file.
+/// The whole report: totals, the ranked functions, duplication and, with `files`, every
+/// file.
 #[must_use]
-pub fn value(measured: &Measured, options: Options, files: bool) -> Value {
+pub fn value(measured: &Measured, duplication: Option<&Duplication>, options: Options, files: bool) -> Value {
     let mut members = vec![("totals", totals_value(measured)), ("top", top_value(measured, options))];
+    if let Some(d) = duplication {
+        members.push(("duplication", duplication_value(d)));
+    }
     if files {
         members.push(("files", array(measured.files.iter().map(file_value))));
     }

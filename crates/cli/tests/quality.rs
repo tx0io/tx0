@@ -23,6 +23,53 @@ func G() {}
 
 const PY: &str = "def h(x):\n    return x if x else 0\n";
 
+/// A Go file with a function whose body is long enough to count as duplicated when it
+/// occurs twice.
+fn go_with_body(package: &str, name: &str, extra: &str) -> String {
+    let body = "\tif total > 1 {\n\t\ttotal = total*2 + compute(total, 3)\n\t}\n".repeat(8);
+    format!("package {package}\n\n{extra}func {name}(total int) int {{\n{body}\treturn total\n}}\n")
+}
+
+#[test]
+fn metrics_report_duplicated_code() {
+    let project = Project::new();
+    project.write("a/a.go", go_with_body("a", "First", ""));
+    project.write("b/b.go", go_with_body("b", "Second", "// Second differs only in its name.\n"));
+    project.write("c/c.go", GO);
+    let run = project.tx0(&["metrics"]);
+    assert_eq!(run.code, Some(0), "{run:?}");
+    assert!(run.stdout.contains("in 1 runs of at least 100 tokens"), "{}", run.stdout);
+    assert!(run.stdout.contains("b/b.go:4-30  repeats  a/a.go:3-29"), "{}", run.stdout);
+    let report = json(&project.tx0(&["metrics", "--format", "json"]).stdout);
+    assert_eq!(u64_at(&report, "duplication.duplicated"), 54);
+    assert_eq!(str_at(&report, "duplication.duplicates.0.original.path"), "a/a.go");
+    assert_eq!(u64_at(&report, "duplication.duplicates.0.copy.first_line"), 4);
+    assert_eq!(array_at(&report, "duplication.files").len(), 2);
+
+    // Without [duplicates], check reports no duplicates; with it, the copy is a finding.
+    assert_eq!(project.tx0(&["check"]).code, Some(0));
+    project.write("tx0.toml", "[duplicates]\nlevel = \"note\"\n");
+    let run = project.tx0(&["check"]);
+    assert_eq!(run.code, Some(1), "{run:?}");
+    assert!(
+        run.stdout.contains("note[tx0/core:duplicate-code]: lines 4-30 repeat lines 3-29 in a/a.go"),
+        "{}",
+        run.stdout
+    );
+    assert!(run.stdout.contains("--> b/b.go:4:1"), "{}", run.stdout);
+    // Limited to a path, the copy of code elsewhere is still found; the original is not a copy.
+    assert_eq!(project.tx0(&["check", "a"]).code, Some(0));
+    assert_eq!(project.tx0(&["check", "b"]).code, Some(1));
+    project.write("tx0.toml", "[duplicates]\nmin_tokens = 500\n");
+    assert_eq!(project.tx0(&["check"]).code, Some(0));
+    project.write("tx0.toml", "[duplicates]\nexclude = [\"b/**\"]\n");
+    assert_eq!(project.tx0(&["check"]).code, Some(0));
+    project.write("tx0.toml", "[duplicates]\nmin_tokens = 5\n");
+    let run = project.tx0(&["check"]);
+    assert_eq!(run.code, Some(2), "{run:?}");
+    assert!(run.stderr.contains("`min_tokens` in [duplicates] must be at least 10"), "{}", run.stderr);
+}
+
 #[test]
 fn metrics_reports_totals_and_ranks_functions() {
     let project = Project::new();

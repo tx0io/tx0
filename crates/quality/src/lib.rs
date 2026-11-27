@@ -18,6 +18,7 @@ use tx0_metrics::{FileMetrics, TokenStream, Totals, cache};
 use tx0_rule::LanguagePack;
 use tx0_store::SegmentStore;
 
+pub mod duplication;
 pub mod json;
 pub mod metrics_report;
 

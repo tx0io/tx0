@@ -664,7 +664,7 @@ fn tools() -> Value {
         ),
         tool(
             "metrics",
-            "Measure the tree or some paths: lines of code, comment lines, complexity, nesting (complexity weighted by depth), length and parameters of functions, with totals and the functions that rank highest. Read-only.",
+            "Measure the tree or some paths: lines of code, comment lines, complexity, nesting (complexity weighted by depth), length and parameters of functions, with totals, the functions that rank highest, and duplicated code. Read-only.",
             crate::quality::METRICS_INPUT,
             None,
         ),

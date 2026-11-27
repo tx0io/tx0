@@ -32,6 +32,18 @@ pub fn tokens_key(language: &Language, content: &Fingerprint) -> Fingerprint {
     key("tokens", language, content)
 }
 
+/// The key of the fingerprints of a file for finding runs of at least `min_tokens` tokens.
+#[must_use]
+pub fn fingerprints_key(language: &Language, content: &Fingerprint, min_tokens: u32) -> Fingerprint {
+    let mut hasher = StableHasher::new(DOMAIN);
+    hasher.write("fingerprints");
+    hasher.write(language.name);
+    hasher.write(&language.version);
+    hasher.write(content);
+    hasher.write(&min_tokens);
+    hasher.finish()
+}
+
 /// The key of a file whose measures are not taken, such as a generated file.
 #[must_use]
 pub fn skipped_key(language: &Language, content: &Fingerprint) -> Fingerprint {
