@@ -22,6 +22,8 @@ mod assignment_in_condition;
 mod bitwise_precedence;
 mod boolean_expression_complexity;
 mod boolean_literal_comparison;
+mod calloc_size_first;
+mod cast_drops_const;
 mod chained_comparison;
 mod char_array_index;
 mod char_compared_with_eof;
@@ -34,6 +36,7 @@ mod collapsible_if;
 mod comma_in_condition;
 mod comment_opens_inside_comment;
 mod commented_out_code;
+mod compare_result_as_condition;
 mod comparison_outside_type_range;
 mod comparison_result_as_one;
 mod constant_assignment_condition;
@@ -66,6 +69,7 @@ mod feof_loop;
 mod file_length;
 mod floating_equality;
 mod floating_loop_counter;
+mod flush_input_stream;
 mod format_arguments;
 mod format_from_variable;
 mod free_non_heap;
@@ -74,16 +78,21 @@ mod function_length;
 mod gets;
 mod getwd;
 mod goto_into_block;
+mod group_dropped_after_user;
+mod hardcoded_ip_address;
 mod hardcoded_password;
+mod header_defines_variable;
 mod identical_branches;
 mod identical_operands;
 mod ignored_privilege_change;
+mod implicit_int_function;
 mod impossible_condition;
 mod impossible_mask_comparison;
 mod infinite_recursion;
 mod insecure_temporary_file;
 mod integer_division_to_floating;
 mod invalid_open_mode;
+mod large_stack_array;
 mod leak_on_early_return;
 mod line_comment_continued;
 mod local_address_in_global;
@@ -95,6 +104,8 @@ mod lowercase_long_suffix;
 mod macro_body_unparenthesized;
 mod macro_parameter_unparenthesized;
 mod macro_repeats_side_effect;
+mod macro_statements_unwrapped;
+mod macro_trailing_semicolon;
 mod malloc_strlen;
 mod maybe_uninitialized_read;
 mod memset_character_zero;
@@ -105,6 +116,7 @@ mod missing_include_guard;
 mod missing_return_value;
 mod mixed_declarators;
 mod multi_character_constant;
+mod narrow_product_widened;
 mod negative_left_shift;
 mod nested_conditional;
 mod nested_loop_same_counter;
@@ -114,6 +126,7 @@ mod non_reentrant_function;
 mod not_precedence;
 mod null_dereference;
 mod null_on_some_path;
+mod obsolete_posix_function;
 mod old_style_definition;
 mod open_create_without_mode;
 mod parameter_count;
@@ -132,13 +145,16 @@ mod return_count;
 mod return_freed_pointer;
 mod return_local_address;
 mod reversed_compound_assignment;
+mod scanf_result_ignored;
 mod scanf_unbounded_string;
 mod self_assignment;
+mod self_initialization;
 mod setjmp_longjmp;
 mod shadowed_variable;
 mod shell_command_from_variable;
 mod shift_into_sign_bit;
 mod shift_range;
+mod signal_handler_unsafe_call;
 mod signed_one_bit_field;
 mod sizeof_array_parameter;
 mod sizeof_division_mismatch;
@@ -149,8 +165,10 @@ mod sizeof_side_effect;
 mod sprintf_reads_destination;
 mod sscanf_unbounded_string;
 mod stray_semicolon;
+mod stream_character_in_char;
 mod stream_not_closed;
 mod string_comparison;
+mod string_list_missing_comma;
 mod string_literal_pointer;
 mod string_literal_write;
 mod strlen_in_loop_condition;
@@ -158,7 +176,9 @@ mod strlen_offset_allocation;
 mod strncat_size;
 mod strncmp_short_length;
 mod strncpy_source_length;
+mod switch_missing_enumerator;
 mod switch_without_default;
+mod time_in_narrow_integer;
 mod tls_verification_disabled;
 mod todo_comment;
 mod unbounded_sprintf;
@@ -174,6 +194,7 @@ mod unused_local_variable;
 mod unused_static_function;
 mod use_after_close;
 mod use_after_free;
+mod vfork_call;
 mod void_main;
 mod weak_cryptography;
 mod world_writable_mode;
@@ -348,6 +369,27 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(pointer_ordered_with_zero::PointerOrderedWithZero::new()),
         Box::new(character_compared_with_null::CharacterComparedWithNull::new()),
         Box::new(impossible_mask_comparison::ImpossibleMaskComparison::new()),
+        Box::new(time_in_narrow_integer::TimeInNarrowInteger::new()),
+        Box::new(stream_character_in_char::StreamCharacterInChar::new()),
+        Box::new(calloc_size_first::CallocSizeFirst::new()),
+        Box::new(flush_input_stream::FlushInputStream::new()),
+        Box::new(scanf_result_ignored::ScanfResultIgnored::new()),
+        Box::new(narrow_product_widened::NarrowProductWidened::new()),
+        Box::new(self_initialization::SelfInitialization::new()),
+        Box::new(string_list_missing_comma::StringListMissingComma::new()),
+        Box::new(cast_drops_const::CastDropsConst::new()),
+        Box::new(switch_missing_enumerator::SwitchMissingEnumerator::new()),
+        Box::new(signal_handler_unsafe_call::SignalHandlerUnsafeCall::new()),
+        Box::new(implicit_int_function::ImplicitIntFunction::new()),
+        Box::new(header_defines_variable::HeaderDefinesVariable::new()),
+        Box::new(macro_trailing_semicolon::MacroTrailingSemicolon::new()),
+        Box::new(macro_statements_unwrapped::MacroStatementsUnwrapped::new()),
+        Box::new(large_stack_array::LargeStackArray::new()),
+        Box::new(compare_result_as_condition::CompareResultAsCondition::new()),
+        Box::new(vfork_call::VforkCall::new()),
+        Box::new(group_dropped_after_user::GroupDroppedAfterUser::new()),
+        Box::new(hardcoded_ip_address::HardcodedIpAddress::new()),
+        Box::new(obsolete_posix_function::ObsoletePosixFunction::new()),
     ]
 }
 

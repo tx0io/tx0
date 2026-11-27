@@ -1,15 +1,16 @@
 //! Statements and expressions taken apart, for the rules of this module's siblings.
 
 use tx0_c::kind::{
-    ARG_LIST, ASSIGN_EXPR, CALL_EXPR, DECLARATION, GT, GT_EQ, HEADER_NAME, INCLUDE_DIRECTIVE, L_PAREN, LT,
-    LT_EQ, MACRO_ARG, MACRO_STMT, MINUS_EQ, MINUS2, PLUS_EQ, PLUS2, POSTFIX_EXPR, PREFIX_EXPR, R_PAREN,
-    SEMICOLON, TOKEN_TREE,
+    ARG_LIST, ASSIGN_EXPR, CALL_EXPR, DECLARATION, EQ, GT, GT_EQ, HEADER_NAME, INCLUDE_DIRECTIVE,
+    INIT_DECLARATOR, L_PAREN, LT, LT_EQ, MACRO_ARG, MACRO_STMT, MINUS_EQ, MINUS2, PAREN_EXPR, PLUS_EQ, PLUS2,
+    POSTFIX_EXPR, PREFIX_EXPR, R_PAREN, SEMICOLON, SPECIFIERS, TOKEN_TREE,
 };
 use tx0_rule::Context;
 use tx0_syntax::{Element, SyntaxKind, SyntaxNode, SyntaxToken};
 
 use crate::scope::{Decl, DeclKind, Scopes};
-use crate::syntax::{Call, is_directive, unparen};
+use crate::syntax::{Call, declarator_name, is_directive, unparen};
+use crate::types::{IntWidth, derivations, int_width, specifiers_width};
 
 /// The parts of a `for` statement, each absent where the head leaves it out.
 #[derive(Clone, Copy, Debug, Default)]
@@ -123,6 +124,33 @@ pub(crate) fn macro_may_change(scopes: &Scopes<'_>, node: SyntaxNode<'_>, decl: 
     })
 }
 
+/// The variable a value is stored in, by an initializer or a plain assignment, with the
+/// integer width its declaration shows and its name: `int t = v;`, `t = v;`. The value may
+/// be in parentheses, but not cast.
+pub(crate) fn stored_width(scopes: &Scopes<'_>, value: SyntaxNode<'_>) -> Option<(IntWidth, String)> {
+    let mut node = value;
+    while let Some(parent) = node.parent().filter(|p| p.kind() == PAREN_EXPR) {
+        node = parent;
+    }
+    let parent = node.parent()?;
+    if parent.kind() == INIT_DECLARATOR {
+        let declarator = parent.first_child()?;
+        if declarator == node || !derivations(declarator)?.is_empty() {
+            return None;
+        }
+        let declaration = parent.parent().filter(|d| d.kind() == DECLARATION)?;
+        let width = specifiers_width(declaration.child(SPECIFIERS)?)?;
+        let name = declarator_name(declarator)?;
+        return Some((width, text(name)));
+    }
+    if parent.kind() == ASSIGN_EXPR && parent.child_token(EQ).is_some() && parent.first_child() != Some(node)
+    {
+        let decl = scopes.decl_of(parent.first_child()?)?;
+        return Some((int_width(&decl)?, text(decl.name)));
+    }
+    None
+}
+
 /// Whether the file includes a header of the system by this name, as `#include <stdlib.h>`.
 pub(crate) fn includes(cx: &Context<'_>, header: &[u8]) -> bool {
     cx.nodes_of(INCLUDE_DIRECTIVE).any(|d| {
@@ -131,6 +159,14 @@ pub(crate) fn includes(cx: &Context<'_>, header: &[u8]) -> bool {
                 && t.text().strip_prefix(b"<").and_then(|r| r.strip_suffix(b">")) == Some(header)
         })
     })
+}
+
+/// Whether a declaration stands in a block of a function or in the head of a `for`.
+pub(crate) fn in_block(declaration: SyntaxNode<'_>) -> bool {
+    declaration
+        .parent()
+        .is_some_and(|p| p.kind() == tx0_c::kind::COMPOUND_STMT || p.kind() == tx0_c::kind::FOR_STMT)
+        && declaration.ancestors().any(|a| a.kind() == tx0_c::kind::FUNCTION_DEF)
 }
 
 /// The text of a token, as a string for messages.
