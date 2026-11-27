@@ -9,12 +9,13 @@ fn stray_semicolon_body() {
         r#"
 class Loops {
   void run(boolean ready, java.util.Queue<String> queue) {
-    if (ready); // want "this `;` is the whole body of the `if`"
+    if (ready); queue.clear(); // want "this `;` is the whole body of the `if`"
     {
       queue.clear();
     }
     while (queue.poll() != null);
-    while (ready); // want "this `;` is the whole body of the `while`"
+    if (ready) ; // nothing to do
+    while (ready); ready = false; // want "this `;` is the whole body of the `while`"
     for (int i = 0; i < 3; i++)
       ;
   }

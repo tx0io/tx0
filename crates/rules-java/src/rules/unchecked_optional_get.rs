@@ -1,0 +1,62 @@
+use tx0_config::{Level, RuleInfo, Tier};
+use tx0_rule::{Context, Rule};
+
+use super::info;
+use crate::scope::Scopes;
+use crate::syntax::{Call, calls_named, enclosing, one_line, same_tokens, unparen};
+use crate::types::is_class;
+
+/// `result.get()` on an `Optional` throws `NoSuchElementException` when it is empty, which
+/// is what an `Optional` is for: a value that may be missing. Without a check, the code
+/// assumes it is always there. `orElse`, `orElseThrow` with a message, `ifPresent` or
+/// `map` handle the missing case.
+///
+/// Reported are `get()` calls on variables declared as `Optional` in a method or lambda
+/// that never calls `isPresent` or `isEmpty` on the same variable.
+pub(crate) struct UncheckedOptionalGet(RuleInfo);
+
+impl UncheckedOptionalGet {
+    pub(crate) fn new() -> Self {
+        Self(info(
+            "unchecked-optional-get",
+            Tier::Recommended,
+            Level::Warning,
+            &["bug"],
+            "the value of an `Optional` is taken with `get()` without checking that it is there",
+        ))
+    }
+}
+
+impl Default for UncheckedOptionalGet {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Rule for UncheckedOptionalGet {
+    fn info(&self) -> &RuleInfo {
+        &self.0
+    }
+
+    fn check(&self, cx: &mut Context<'_>) {
+        let scopes = Scopes::of(cx);
+        for (expr, call) in calls_named(cx, &["get"]) {
+            let Some(receiver) = call.receiver.filter(|_| call.arg_count() == 0) else { continue };
+            if !is_class(&scopes, receiver, "java.util.Optional") {
+                continue;
+            }
+            let Some(body) = enclosing(expr).last() else { continue };
+            let checked = body.descendants().filter_map(Call::of).any(|c| {
+                (c.named("isPresent") || c.named("isEmpty"))
+                    && c.receiver.is_some_and(|r| same_tokens(unparen(r), unparen(receiver)))
+            });
+            if checked {
+                continue;
+            }
+            let text = one_line(cx, receiver);
+            cx.report(expr, format!("`{text}.get()` throws when the `Optional` is empty"))
+                .note("handle the missing value with `orElse`, `orElseThrow` or `ifPresent`")
+                .emit();
+        }
+    }
+}

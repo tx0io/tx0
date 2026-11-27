@@ -8,6 +8,7 @@ use tx0_rule::Rule;
 
 mod abs_of_hash;
 mod accessibility_override;
+mod accessor_wrong_field;
 mod any_origin_allowed;
 mod array_equals;
 mod array_to_string;
@@ -38,10 +39,12 @@ mod diamond;
 mod doubled_unary;
 mod duplicate_condition;
 mod duplicate_factory_element;
+mod early_thread_start;
 mod empty_block;
 mod empty_catch;
 mod equals_null;
 mod equals_overload;
+mod equals_unchecked_cast;
 mod equals_unrelated_type;
 mod equals_without_hashcode;
 mod exposed_static_state;
@@ -58,6 +61,7 @@ mod has_next_calls_next;
 mod hashcode_without_equals;
 mod identical_branches;
 mod identical_operands;
+mod ignored_read_count;
 mod ignored_result;
 mod ignored_serial_version;
 mod ignored_serialization_hook;
@@ -73,9 +77,11 @@ mod lock_on_lock_object;
 mod lock_on_value;
 mod lost_exception_cause;
 mod method_named_like_class;
+mod mismatched_lookup_type;
 mod missing_serial_version;
 mod misspelled_object_method;
 mod modified_while_iterating;
+mod monitor_call_on_condition;
 mod monitor_on_thread;
 mod monitor_without_lock;
 mod mutable_enum_field;
@@ -84,26 +90,32 @@ mod native_deserialization;
 mod negative_size_check;
 mod nested_conditional;
 mod notify_one;
+mod null_from_compute;
 mod null_from_to_string;
 mod null_where_empty_expected;
+mod octal_literal;
 mod odd_remainder;
 mod optional_null_comparison;
 mod overridable_call_in_constructor;
+mod overwritten_entry;
 mod overwritten_increment;
 mod predictable_secret;
 mod primitive_array_as_list;
 mod print_stack_trace;
 mod quadratic_string_building;
 mod query_from_strings;
+mod record_array_component;
 mod reference_comparison;
 mod reflective_class_load;
 mod scale_sensitive_equals;
 mod seeded_secure_random;
 mod self_assignment;
 mod self_bulk_operation;
+mod shared_iterator_state;
 mod shared_unsafe_instance;
 mod shift_range;
 mod short_crypto_key;
+mod signed_byte_read;
 mod single_pass_loop;
 mod single_use_random;
 mod sleep_while_locked;
@@ -119,6 +131,9 @@ mod thread_without_task;
 mod throw_in_finally;
 mod truncated_random;
 mod trust_all_certificates;
+mod unchecked_optional_get;
+mod unchecked_read_cast;
+mod unclosed_resource;
 mod unhardened_xml_parser;
 mod unlock_outside_finally;
 mod unsafe_lazy_init;
@@ -143,6 +158,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
     rules.extend(collections_and_numbers());
     rules.extend(security());
     rules.extend(design());
+    rules.extend(api_misuse());
     rules
 }
 
@@ -181,6 +197,21 @@ fn basics() -> Vec<Box<dyn Rule>> {
         Box::new(nan_check::NanCheck::new()),
         Box::new(bool_literal_comparison::BoolLiteralComparison::new()),
         Box::new(diamond::Diamond::new()),
+        Box::new(unclosed_resource::UnclosedResource::new()),
+        Box::new(ignored_read_count::IgnoredReadCount::new()),
+        Box::new(shared_iterator_state::SharedIteratorState::new()),
+        Box::new(overwritten_entry::OverwrittenEntry::new()),
+        Box::new(mismatched_lookup_type::MismatchedLookupType::new()),
+        Box::new(record_array_component::RecordArrayComponent::new()),
+        Box::new(null_from_compute::NullFromCompute::new()),
+        Box::new(signed_byte_read::SignedByteRead::new()),
+        Box::new(unchecked_read_cast::UncheckedReadCast::new()),
+        Box::new(monitor_call_on_condition::MonitorCallOnCondition::new()),
+        Box::new(unchecked_optional_get::UncheckedOptionalGet::new()),
+        Box::new(equals_unchecked_cast::EqualsUncheckedCast::new()),
+        Box::new(accessor_wrong_field::AccessorWrongField::new()),
+        Box::new(octal_literal::OctalLiteral::new()),
+        Box::new(early_thread_start::EarlyThreadStart::new()),
     ]
 }
 /// Exceptions and the contracts of `Object` methods.
@@ -300,6 +331,11 @@ fn design() -> Vec<Box<dyn Rule>> {
         Box::new(collapsible_if::CollapsibleIf::new()),
         Box::new(empty_block::EmptyBlock::new()),
     ]
+}
+
+/// Misused APIs, leaked resources and broken accessors.
+fn api_misuse() -> Vec<Box<dyn Rule>> {
+    vec![]
 }
 
 /// Metadata of a rule in the `tx0/java` package, at version 1 and without parameters.

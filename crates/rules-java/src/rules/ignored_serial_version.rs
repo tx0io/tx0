@@ -12,7 +12,8 @@ use crate::scope::type_child;
 /// instead, and changes with every edit, so stored objects stop loading.
 ///
 /// Reported in classes that name `Serializable` or `Externalizable` in their own
-/// `implements` clause; elsewhere the name may mean something else.
+/// `implements` clause; elsewhere the name may mean something else. Fields of interfaces
+/// are `static final` without saying so.
 pub(crate) struct IgnoredSerialVersion(RuleInfo);
 
 impl IgnoredSerialVersion {
@@ -47,7 +48,8 @@ impl Rule for IgnoredSerialVersion {
             };
             let serializable = owner_type(field)
                 .is_some_and(|o| has_supertype(o, "Serializable") || has_supertype(o, "Externalizable"));
-            if !serializable {
+            let interface = owner_type(field).is_some_and(|o| o.kind() == tx0_java::kind::INTERFACE_DECL);
+            if !serializable || interface {
                 continue;
             }
             let long = type_child(field)

@@ -12,7 +12,7 @@ use crate::syntax::may_vary;
 /// Reported are `if`, `else`, `for` and `while` bodies that are a lone `;` on the same line
 /// as the statement's head. A `;` on a line of its own, and a `while` or `for` loop whose
 /// head calls, assigns or increments, are left alone: such loops are often written with an
-/// empty body on purpose.
+/// empty body on purpose, as is a `;` followed by a comment on the same line.
 pub(crate) struct StraySemicolonBody(RuleInfo);
 
 impl StraySemicolonBody {
@@ -49,7 +49,13 @@ impl Rule for StraySemicolonBody {
             // A loop whose head does the work, as `while ((c = read()) != '\n');`, may
             // have nothing left for its body.
             let busy_head = [WHILE_STMT, FOR_STMT].contains(&parent.kind()) && may_vary(parent);
-            if own_line || busy_head {
+            // A comment right after the `;`, as in `else ; // nothing to do`, says it is meant.
+            let commented = semicolon.next_token().is_some_and(|t| {
+                t.leading_trivia()
+                    .take_while(|p| !p.text().contains(&b'\n'))
+                    .any(|p| p.class() == tx0_syntax::TriviaClass::Comment)
+            });
+            if own_line || busy_head || commented {
                 continue;
             }
             let keyword =
