@@ -242,6 +242,11 @@ fn lsp_reports_findings_for_unsaved_buffers() {
         format!(
             r#"{{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{{"textDocument":{{"uri":"{uri}","languageId":"go","version":1,"text":"package main\n\nfunc main() {{\n\tx := 1\n\tx = x\n\t_ = x\n}}\n"}}}}}}"#
         ),
+        // A request about the first text, so that it is analysed although the change
+        // follows at once.
+        format!(
+            r#"{{"jsonrpc":"2.0","id":3,"method":"textDocument/codeAction","params":{{"textDocument":{{"uri":"{uri}"}},"range":{{"start":{{"line":0,"character":0}},"end":{{"line":9,"character":0}}}},"context":{{"diagnostics":[]}}}}}}"#
+        ),
         format!(
             r#"{{"jsonrpc":"2.0","method":"textDocument/didChange","params":{{"textDocument":{{"uri":"{uri}","version":2}},"contentChanges":[{{"text":"package main\n\nfunc main() {{}}\n"}}]}}}}"#
         ),
@@ -252,14 +257,14 @@ fn lsp_reports_findings_for_unsaved_buffers() {
     let context =
         Context { cache: fx.path("cache"), timings: false, today: Date { year: 2026, month: 6, day: 1 } };
     let mut out = Vec::new();
-    tx0::lsp::serve(&root, &context, input.as_bytes(), &mut out).unwrap();
+    tx0::lsp::serve(&root, &context, std::io::Cursor::new(input.into_bytes()), &mut out).unwrap();
 
     let mut reader = tx0_rpc::HeaderReader::new(&out[..]);
     let mut replies = Vec::new();
     while let Some(message) = reader.read().unwrap() {
         replies.push(tx0_json::parse(&message).unwrap());
     }
-    assert_eq!(replies.len(), 4, "initialize, two diagnostics, shutdown");
+    assert_eq!(replies.len(), 5, "initialize, two diagnostics, the code action, shutdown: {replies:?}");
     let diagnostics =
         |i: usize| replies[i].get("params").unwrap().get("diagnostics").unwrap().as_array().unwrap().to_vec();
     let first = diagnostics(1);
@@ -270,7 +275,9 @@ fn lsp_reports_findings_for_unsaved_buffers() {
         (start.get("line").unwrap().as_u64(), start.get("character").unwrap().as_u64()),
         (Some(4), Some(1))
     );
-    assert!(diagnostics(2).is_empty(), "the change removed the problem");
+    assert_eq!(replies[2].get("id").unwrap().as_i64(), Some(3), "answered with the first analysis");
+    assert!(diagnostics(3).is_empty(), "the change removed the problem");
+    assert_eq!(replies[4].get("id").unwrap().as_i64(), Some(2), "shutdown is answered last");
 }
 
 #[test]
