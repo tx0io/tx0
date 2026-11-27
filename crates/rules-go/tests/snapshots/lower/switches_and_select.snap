@@ -1,0 +1,84 @@
+package p
+
+func f(x int, v any, in chan int, out chan int) string {
+	s := ""
+	switch x {
+	case 1, 2:
+		s = "small"
+		fallthrough
+	case 3:
+		s += "!"
+	default:
+		s = "other"
+	}
+	switch t := v.(type) {
+	case nil:
+		return "nil"
+	case string:
+		s = t
+	case int, int64:
+		_ = t
+	}
+	select {
+	case y := <-in:
+		x = y
+	case out <- x:
+	default:
+	}
+	return s
+}
+
+----
+
+Function p.f(x, v, in, out)
+b0(v0 x, v1 v, v2 in, v3 out):
+  v4 = const ""  // s
+  v5 = const 1
+  v6 = eq v0, v5
+  branch v6, b4, b1
+b1:
+  v7 = const 2
+  v8 = eq v0, v7
+  branch v8, b4, b2
+b2:
+  v9 = const 3
+  v10 = eq v0, v9
+  branch v10, b5(v4), b3
+b3:
+  v11 = const "other"  // s
+  goto b6(v11)
+b4:
+  v12 = const "small"  // s
+  goto b5(v12)
+b5(v13 s):
+  v14 = const "!"
+  v15 = add v13, v14  // s
+  goto b6(v15)
+b6(v16 s):
+  v17 = const null
+  v18 = eq v1, v17
+  branch v18, b14, b7
+b7:
+  v19 = is string v1
+  branch v19, b10, b8
+b8:
+  v20 = is int v1
+  branch v20, b11(v16), b9
+b9:
+  v21 = is int64 v1
+  branch v21, b11(v16), b11(v16)
+b10:
+  v22 = assert string v1  // t
+  goto b11(v22)
+b11(v23 s):
+  v24 = intrinsic go.select(v2, v3, v0)
+  switch v24 [0: b12, 1: b13] default b13
+b12:
+  v25 = intrinsic go.recv(v2)  // y
+  goto b13
+b13:
+  return v23
+b14:
+  v26 = const "nil"
+  return v26
+

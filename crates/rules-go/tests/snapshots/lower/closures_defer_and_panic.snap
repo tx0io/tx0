@@ -1,0 +1,137 @@
+package p
+
+func f(xs []int) (n int, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			err = toError(r)
+		}
+	}()
+	count := 0
+	add := func(x int) {
+		count += x
+	}
+	limit := len(xs)
+	check := func(i int) bool { return i < limit }
+	for i, x := range xs {
+		if !check(i) {
+			panic("too many")
+		}
+		add(x)
+	}
+	return count, nil
+}
+
+func (s *Server) close() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.conn == nil {
+		panic("closed twice")
+	}
+	s.conn.Close()
+}
+
+----
+
+Function p.f(xs) flags(handlers)
+b0(v0 xs):
+  v1 = const 0  // n
+  v2 = const null
+  v3 = alloc #0  // err
+  store cell v3, v2
+  v4 = closure p.f.func1(v3)
+  intrinsic go.defer(v4)
+  v5 = const 0
+  v6 = alloc #1  // count
+  store cell v6, v5
+  v7 = closure p.f.func2(v6)  // add
+  v8 = intrinsic go.len(v0)  // limit
+  v9 = closure p.f.func3(v8)  // check
+  v10 = intrinsic go.range(v0)
+  goto b1
+b1:
+  v11 = intrinsic go.next(v10)
+  branch v11, b4, b2
+b2:
+  v12 = load cell v6  // n
+  v13 = const null
+  store cell v3, v13
+  goto b3
+b3:
+  call ?deferred()
+  v14 = load cell v3
+  return v12, v14
+b4:
+  v15 = intrinsic go.key(v10)  // i
+  v16 = intrinsic go.value(v10)  // x
+  call v9(v15) -> v17 then b5 unwind b8
+b5:
+  branch v17, b7, b6
+b6:
+  v18 = const "too many"
+  goto b8(v18)
+b7:
+  call v7(v16) then b11 unwind b8
+b8(v19):
+  call ?deferred()
+  v20 = intrinsic go.recovered()
+  branch v20, b10, b9
+b9:
+  throw v19
+b10:
+  v21 = load cell v3
+  return v1, v21
+b11:
+  goto b1
+
+Closure p.f.func1() captures(err cell)
+b0(v0 err):
+  v1 = intrinsic go.recover()  // r
+  v2 = const null
+  v3 = ne v1, v2
+  branch v3, b1, b2
+b1:
+  v4 = call p.toError(v1)
+  store cell v0, v4
+  goto b2
+b2:
+  return
+
+Closure p.f.func2(x) captures(count cell)
+b0(v0 x, v1 count):
+  v2 = load cell v1
+  v3 = add v2, v0
+  store cell v1, v3
+  return
+
+Closure p.f.func3(i) captures(limit)
+b0(v0 i, v1 limit):
+  v2 = lt v0, v1
+  return v2
+
+Method p.Server.close(recv s) flags(handlers)
+b0(v0 s):
+  v1 = load v0.mu
+  call v1.Lock() then b1 unwind b6
+b1:
+  v2 = load v0.mu
+  v3 = intrinsic go.method(v2)
+  intrinsic go.defer(v3)
+  v4 = load v0.conn
+  v5 = const null
+  v6 = eq v4, v5
+  branch v6, b5, b2
+b2:
+  v7 = load v0.conn
+  call v7.Close() then b3 unwind b6
+b3:
+  goto b4
+b4:
+  call ?deferred()
+  return
+b5:
+  v8 = const "closed twice"
+  goto b6(v8)
+b6(v9):
+  call ?deferred()
+  throw v9
+

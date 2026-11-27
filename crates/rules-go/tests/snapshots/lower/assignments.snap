@@ -1,0 +1,50 @@
+package p
+
+func f(a int, b *T) (int, error) {
+	x := a + 1
+	x, y := x*2, "s"
+	x += len(y)
+	b.n = x
+	b.items[x] = y
+	*b.p = 3
+	m := map[string]int{"a": 1}
+	m["b"]++
+	var p *T
+	var s []int
+	var n int
+	_, _, _ = p, s, n
+	return x, nil
+}
+
+----
+
+Function p.f(a, b)
+b0(v0 a, v1 b):
+  v2 = const 1
+  v3 = add v0, v2  // x
+  v4 = const 2
+  v5 = mul v3, v4  // x
+  v6 = const "s"  // y
+  v7 = intrinsic go.len(v6)
+  v8 = add v5, v7  // x
+  store v1.n, v8
+  v9 = load v1.items
+  store v9[v8], v6
+  v10 = load v1.p
+  v11 = const 3
+  store *v10, v11
+  v12 = alloc map[string]int #0  // m
+  v13 = const "a"
+  v14 = const 1
+  store v12[v13], v14
+  v15 = const "b"
+  v16 = const 1
+  v17 = load v12[v15]
+  v18 = add v17, v16
+  store v12[v15], v18
+  v19 = const null  // p
+  v20 = const null  // s
+  v21 = const 0  // n
+  v22 = const null
+  return v8, v22
+

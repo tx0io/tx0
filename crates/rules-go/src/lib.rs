@@ -3,11 +3,14 @@
 //! The rules here look at the syntax of one file and at what its names refer to, as
 //! [`scope`] resolves them. Each one is precise enough to be right without knowing types:
 //! when a case can only be decided with types, or with other files, the rule stays silent.
+//! Rules that need to follow values along paths use the bodies that [`lower`] builds
+//! in the shared IR, and the analyses of `tx0-dataflow` over them.
 
 use tx0_go::kind::{FUNC_DECL, IDENT, RECEIVER, TYPE_NAME, TYPE_SPEC};
 use tx0_rule::{LanguagePack, Rule};
 use tx0_syntax::SyntaxNode;
 
+pub mod lower;
 mod rules;
 pub mod scope;
 mod syntax;
