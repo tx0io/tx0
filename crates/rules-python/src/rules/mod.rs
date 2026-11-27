@@ -27,21 +27,32 @@ mod unreachable_code;
 
 // Code smells, maintainability metrics, conventions and security patterns.
 mod ambiguous_name;
+mod bool_literal_comparison;
 mod case_only_name_clash;
 mod class_attribute_name_style;
 mod class_name_style;
-mod classmethod_first_parameter;
 mod complex_class;
+mod constant_key_comprehension;
+mod copying_comprehension;
+mod defaultdict_factory_keyword;
+mod eager_any_all;
+mod empty_collection_call;
+mod exact_type_test;
 mod exception_name_suffix;
-mod first_parameter_not_self;
 mod fstring_in_fstring;
 mod function_name_style;
+mod if_return_bool;
+mod lambda_assignment;
 mod long_line;
+mod loop_yield_delegation;
 mod many_instance_attributes;
 mod member_named_after_class;
 mod method_name_style;
 mod module_name_style;
+mod negated_comparison;
 mod parameter_name_style;
+mod parenthesized_condition;
+mod repeated_prefix_test;
 mod tangled_function;
 mod too_many_locals;
 mod type_variable_name_mismatch;
@@ -94,8 +105,6 @@ fn quality() -> Vec<Box<dyn Rule>> {
         Box::new(class_attribute_name_style::ClassAttributeNameStyle::new()),
         Box::new(module_name_style::ModuleNameStyle::new()),
         Box::new(type_variable_name_mismatch::TypeVariableNameMismatch::new()),
-        Box::new(first_parameter_not_self::FirstParameterNotSelf::new()),
-        Box::new(classmethod_first_parameter::ClassmethodFirstParameter::new()),
         Box::new(case_only_name_clash::CaseOnlyNameClash::new()),
         Box::new(member_named_after_class::MemberNamedAfterClass::new()),
         Box::new(ambiguous_name::AmbiguousName::new()),
@@ -103,6 +112,19 @@ fn quality() -> Vec<Box<dyn Rule>> {
         Box::new(undocumented_module::UndocumentedModule::new()),
         Box::new(undocumented_class::UndocumentedClass::new()),
         Box::new(undocumented_function::UndocumentedFunction::new()),
+        Box::new(copying_comprehension::CopyingComprehension::new()),
+        Box::new(eager_any_all::EagerAnyAll::new()),
+        Box::new(empty_collection_call::EmptyCollectionCall::new()),
+        Box::new(constant_key_comprehension::ConstantKeyComprehension::new()),
+        Box::new(repeated_prefix_test::RepeatedPrefixTest::new()),
+        Box::new(lambda_assignment::LambdaAssignment::new()),
+        Box::new(exact_type_test::ExactTypeTest::new()),
+        Box::new(defaultdict_factory_keyword::DefaultdictFactoryKeyword::new()),
+        Box::new(loop_yield_delegation::LoopYieldDelegation::new()),
+        Box::new(negated_comparison::NegatedComparison::new()),
+        Box::new(parenthesized_condition::ParenthesizedCondition::new()),
+        Box::new(bool_literal_comparison::BoolLiteralComparison::new()),
+        Box::new(if_return_bool::IfReturnBool::new()),
     ]
 }
 

@@ -2,8 +2,8 @@
 //! defined, how it is decorated, and whether a name follows a case style.
 
 use tx0_python::kind::{
-    ANN_ASSIGN_STMT, ARG_LIST, ASSIGN_STMT, ATTRIBUTE_EXPR, BLOCK, CALL_EXPR, CLASS_DEF, DECORATOR,
-    FUNCTION_DEF, IDENT, MODULE, NAME,
+    ANN_ASSIGN_STMT, ASSIGN_STMT, ATTRIBUTE_EXPR, BLOCK, CALL_EXPR, CLASS_DEF, DECORATOR, FUNCTION_DEF,
+    IDENT, MODULE, NAME,
 };
 use tx0_syntax::{SyntaxNode, SyntaxToken};
 
@@ -26,20 +26,6 @@ pub(crate) fn decorator_names(def: SyntaxNode<'_>) -> impl Iterator<Item = &[u8]
             _ => None,
         }
     })
-}
-
-/// Whether a class is a metaclass: one of its bases is `type` or ends in `Meta` or `Type`.
-pub(crate) fn is_metaclass(class: SyntaxNode<'_>) -> bool {
-    let name = class.child_token(IDENT).map_or(&b""[..], |t| t.text());
-    name.ends_with(b"Meta")
-        || name.ends_with(b"Metaclass")
-        || class.child(ARG_LIST).is_some_and(|args| {
-            args.children().any(|base| {
-                let text = base.text();
-                let last = text.rsplit(|&b| b == b'.').next().unwrap_or(text);
-                last == b"type" || last.ends_with(b"Meta") || last.ends_with(b"Metaclass")
-            })
-        })
 }
 
 /// The names a class body defines with `def`, `class` and assignments to plain names, in
