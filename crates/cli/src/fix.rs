@@ -14,8 +14,8 @@ use std::path::PathBuf;
 use tx0_diagnostics::{Applicability, Edit, Finding, apply_edits, edit_hunks, unified_diff};
 use tx0_fingerprint::Fingerprint;
 
-use crate::check::{Tree, checker};
-use crate::{Context, Error, Target};
+use crate::check::{Checked, Tree, checker};
+use crate::{Context, Error, Target, atomic};
 
 const ROUNDS: usize = 4;
 
@@ -90,13 +90,27 @@ pub(crate) fn run(
     Ok(())
 }
 
-/// Writes the changed files.
+/// Writes the changed files, if each still holds the text its fixes were computed from.
+/// Nothing is written when one of them has changed since.
 pub(crate) fn write(tree: &Tree<'_>, fixed: &Fixed) -> Result<(), Error> {
+    for (path, (old, _)) in &fixed.texts {
+        let file = tree.root.join(path);
+        let now = fs::read(&file).map_err(|e| Error::Io(file.clone(), e))?;
+        if now != old.as_bytes() {
+            return Err(Error::Invalid(format!(
+                "{path} changed after it was checked; nothing was written, fix it again"
+            )));
+        }
+    }
     for (path, (_, new)) in &fixed.texts {
         let file = tree.root.join(path);
-        fs::write(&file, new).map_err(|e| Error::Io(file.clone(), e))?;
+        atomic::replace(&file, new.as_bytes(), true).map_err(|e| Error::Io(file.clone(), e))?;
     }
     Ok(())
+}
+
+fn changed_reason() -> String {
+    "the file changed after it was checked; run the fix again".into()
 }
 
 /// The fixes of a run, applied in memory.
@@ -109,6 +123,7 @@ pub(crate) fn compute(tree: &Tree<'_>, target: &Target, options: &Options<'_>) -
         let finding = &checked.all[checked.find(id)?];
         let id = checked.ids[checked.find(id)?].clone();
         match &finding.fix {
+            _ if checked.changed.contains(&finding.path) => fixed.skipped.push((id, changed_reason())),
             None => fixed.skipped.push((id, "it has no fix; `tx0 explain` it to see what to do".into())),
             Some(fix) if fix.applicability == Applicability::Suggestion => {
                 let text = checked.texts.get(&finding.path).map_or("", String::as_str);
@@ -191,5 +206,61 @@ pub(crate) fn compute(tree: &Tree<'_>, target: &Target, options: &Options<'_>) -
             fixed.skipped.push((id.clone(), "its fix overlaps another one; apply it on its own".into()));
         }
     }
+    if options.ids.is_empty() {
+        skip_unnamed(&mut fixed, &checked);
+    }
     Ok(fixed)
+}
+
+/// Says which files a run without ids left out.
+fn skip_unnamed(fixed: &mut Fixed, checked: &Checked) {
+    for path in &checked.changed {
+        if checked.all.iter().any(|f| &f.path == path && f.fix.is_some()) {
+            fixed.skipped.push((path.clone(), changed_reason()));
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const BEFORE: &str = "x = f\"hello\"\n";
+
+    fn context(dir: &std::path::Path) -> Context {
+        Context {
+            cache: dir.join("cache"),
+            timings: false,
+            today: tx0_diagnostics::suppress::Date { year: 2026, month: 1, day: 1 },
+        }
+    }
+
+    #[test]
+    fn fixes_are_not_written_over_a_file_that_changed_since_the_check() {
+        let dir = tx0_testkit::TempDir::new();
+        let root = dir.path().join("tree");
+        fs::create_dir_all(&root).unwrap();
+        fs::write(root.join("z.py"), BEFORE).unwrap();
+        fs::write(root.join("tx0.toml"), "tier = \"all\"\n").unwrap();
+        let context = context(dir.path());
+        let checker = checker();
+        let tree = Tree::open(&root, &checker, &context, None).unwrap();
+        let target = Target { root: root.clone(), scope: Vec::new() };
+        let fixed = compute(&tree, &target, &Options::default()).unwrap();
+        assert_eq!(fixed.total(), 1, "{:?}", fixed.skipped);
+        // An editor saves another text before the fix is written.
+        let other = "value = 1\nprint(value)\n";
+        fs::write(root.join("z.py"), other).unwrap();
+        assert!(matches!(write(&tree, &fixed), Err(Error::Invalid(_))));
+        assert_eq!(fs::read_to_string(root.join("z.py")).unwrap(), other);
+        // Unchanged, the fix is written, and nothing else is left in the directory.
+        fs::write(root.join("z.py"), BEFORE).unwrap();
+        let fixed = compute(&tree, &target, &Options::default()).unwrap();
+        write(&tree, &fixed).unwrap();
+        assert_eq!(fs::read_to_string(root.join("z.py")).unwrap(), "x = \"hello\"\n");
+        let names: Vec<_> = fs::read_dir(&root).unwrap().map(|e| e.unwrap().file_name()).collect();
+        let mut names: Vec<_> = names.iter().filter_map(|n| n.to_str()).collect();
+        names.sort_unstable();
+        assert_eq!(names, ["tx0.toml", "z.py"]);
+    }
 }

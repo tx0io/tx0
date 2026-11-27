@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 mod agents;
+mod atomic;
 mod changes;
 mod check;
 mod explain;

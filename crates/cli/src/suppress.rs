@@ -16,7 +16,7 @@ use tx0_diagnostics::LineIndex;
 use tx0_diagnostics::suppress::Date;
 
 use crate::check::{Tree, checker};
-use crate::{Context, Error, Target};
+use crate::{Context, Error, Target, atomic};
 
 /// What was written.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -87,7 +87,13 @@ pub(crate) fn suppress_in(
         )));
     }
     let file = tree.root.join(&finding.path);
-    let text = fs::read_to_string(&file).map_err(|e| Error::Io(file.clone(), e))?;
+    // The text the finding was made from: one changed since would misplace the comment.
+    let Some(text) = checked.texts.get(&finding.path).cloned() else {
+        return Err(Error::Invalid(format!(
+            "{} changed after it was checked; nothing was written, suppress {id} again",
+            finding.path
+        )));
+    };
     let pack = tree.checker.packs().iter().find(|p| p.handles(&finding.path));
     let marker = marker(pack.map_or("", |p| p.language.name));
     let until = until.map_or(String::new(), |d| format!(" until={d}"));
@@ -144,7 +150,14 @@ pub(crate) fn suppress_in(
             && after.problems.len() <= before.problems.len()
             && after.syntax_errors <= before.syntax_errors;
         if ok {
-            fs::write(&file, &edited).map_err(|e| Error::Io(file.clone(), e))?;
+            let now = fs::read(&file).map_err(|e| Error::Io(file.clone(), e))?;
+            if now != text.as_bytes() {
+                return Err(Error::Invalid(format!(
+                    "{} changed while the suppression was placed; nothing was written, suppress {id} again",
+                    finding.path
+                )));
+            }
+            atomic::replace(&file, edited.as_bytes(), true).map_err(|e| Error::Io(file.clone(), e))?;
             tree.sync();
             return Ok(Suppressed { id, path: finding.path.clone(), line: at, comment });
         }

@@ -87,12 +87,22 @@ impl<'a> Tree<'a> {
         all.extend(report.problems.iter().cloned());
         tx0_diagnostics::sort_findings(&mut all);
         let paths: BTreeSet<&str> = all.iter().map(|f| f.path.as_str()).collect();
-        let texts = paths
-            .into_iter()
-            .filter_map(|path| Some((path.to_owned(), fs::read_to_string(self.root.join(path)).ok()?)))
-            .collect();
+        // A text is kept only if it is the one the findings were made from: a file that has
+        // changed since would put their spans in the wrong places.
+        let mut texts = BTreeMap::new();
+        let mut changed = BTreeSet::new();
+        for path in paths {
+            let Ok(bytes) = fs::read(self.root.join(path)) else { continue };
+            if report.contents.get(path) != Some(&tx0_check::content_fingerprint(&bytes)) {
+                changed.insert(path.to_owned());
+                continue;
+            }
+            if let Ok(text) = String::from_utf8(bytes) {
+                texts.insert(path.to_owned(), text);
+            }
+        }
         let ids = finding_ids(&all);
-        Ok(Checked { report, all, ids, texts, scope: scope.to_vec() })
+        Ok(Checked { report, all, ids, texts, changed, scope: scope.to_vec() })
     }
 
     /// Checks `text` as the content of `path`, through the cache.
@@ -116,6 +126,8 @@ pub(crate) struct Checked {
     /// The id of each finding of `all`.
     pub(crate) ids: Vec<String>,
     pub(crate) texts: BTreeMap<String, String>,
+    /// Files with findings that changed after they were checked, whose texts are not kept.
+    pub(crate) changed: BTreeSet<String>,
     /// What was checked; empty for the whole tree.
     pub(crate) scope: Vec<String>,
 }
