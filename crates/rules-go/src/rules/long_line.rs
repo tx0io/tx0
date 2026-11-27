@@ -53,6 +53,10 @@ impl Rule for LongLine {
             let start = offset;
             offset += line.len();
             let content = line.trim_end_matches(['\n', '\r']);
+            // A character takes at least one byte.
+            if content.len() <= max {
+                continue;
+            }
             let length = content.chars().count();
             if length <= max {
                 continue;
@@ -66,14 +70,23 @@ impl Rule for LongLine {
             return;
         }
         // The last token that starts on each line; a string literal there cannot be broken.
-        let tokens: Vec<(usize, bool)> = root
-            .tokens()
-            .filter(|t| !t.text().is_empty())
-            .map(|t| (t.text_range().start as usize, t.kind() == STRING))
-            .collect();
+        let tree = cx.tree();
+        let ids = root.token_ids();
+        let raw = &tree.tokens()[ids.start as usize..ids.end as usize];
         found.retain(|&(start, end, _)| {
-            let at = tokens.partition_point(|&(s, _)| s < end);
-            !(at > 0 && tokens[at - 1].0 >= start && tokens[at - 1].1)
+            let mut at = raw.partition_point(|t| (t.start as usize) < end);
+            // Inserted tokens, such as automatic semicolons, have no text and do not count.
+            let last = loop {
+                if at == 0 {
+                    break None;
+                }
+                at -= 1;
+                let token = tree.token(tx0_syntax::TokenId(ids.start + u32::try_from(at).unwrap_or(0)));
+                if !token.text().is_empty() {
+                    break Some(token);
+                }
+            };
+            !last.is_some_and(|t| t.text_range().start as usize >= start && t.kind() == STRING)
         });
         for (start, end, length) in found {
             let (start, end) =

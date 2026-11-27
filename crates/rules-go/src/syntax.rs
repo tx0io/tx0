@@ -366,6 +366,16 @@ pub(crate) fn import_name(tree: &tx0_syntax::SyntaxTree, path: &[u8]) -> Option<
     (name != b"_").then(|| String::from_utf8_lossy(name).into_owned())
 }
 
+/// The nodes of several kinds, in text order with parents before their children, as a walk
+/// of the whole tree would meet them, from the kind index.
+pub(crate) fn nodes_of_kinds<'a>(cx: &Context<'a>, kinds: &[SyntaxKind]) -> Vec<SyntaxNode<'a>> {
+    let mut nodes: Vec<SyntaxNode<'a>> = kinds.iter().flat_map(|&k| cx.nodes_of(k)).collect();
+    if kinds.len() > 1 {
+        nodes.sort_unstable_by_key(|n| n.id().0);
+    }
+    nodes
+}
+
 #[cfg(test)]
 mod tests {
     use super::string_value;

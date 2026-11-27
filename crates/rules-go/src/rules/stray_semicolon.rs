@@ -40,14 +40,13 @@ impl Rule for StraySemicolon {
         let tree = cx.tree();
         let root = tree.root();
         let text = cx.text().as_bytes();
+        if !text.contains(&b';') {
+            return;
+        }
         let tokens: Vec<_> = root.tokens().filter(|t| !t.text().is_empty() || t.kind() == R_BRACE).collect();
         let mut found = Vec::new();
         for (i, token) in tokens.iter().enumerate() {
             if token.kind() != SEMICOLON || token.text() != b";" {
-                continue;
-            }
-            let Some(parent) = root.token_parent(token.id()) else { continue };
-            if [FOR_CLAUSE, IF_STMT, SWITCH_STMT, TYPE_SWITCH_STMT].contains(&parent.kind()) {
                 continue;
             }
             let end = token.text_range().end as usize;
@@ -55,9 +54,14 @@ impl Rule for StraySemicolon {
                 let start = next.text_range().start as usize;
                 next.kind() == R_BRACE || text.get(end..start).is_some_and(|gap| gap.contains(&b'\n'))
             });
-            if at_end {
-                found.push((token.text_range(), parent));
+            if !at_end {
+                continue;
             }
+            let Some(parent) = root.token_parent(token.id()) else { continue };
+            if [FOR_CLAUSE, IF_STMT, SWITCH_STMT, TYPE_SWITCH_STMT].contains(&parent.kind()) {
+                continue;
+            }
+            found.push((token.text_range(), parent));
         }
         for (range, parent) in found {
             let span = Span::new(range.start, range.end);

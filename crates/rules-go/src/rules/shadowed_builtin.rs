@@ -53,17 +53,20 @@ impl Rule for ShadowedBuiltin {
                 {
                     continue;
                 }
-                found.extend(decl.child_tokens().filter(|t| t.kind() == IDENT));
+                found.extend(decl.child_tokens().filter(|t| t.kind() == IDENT && hidden(t.text())));
             }
         }
         for function in cx.nodes_of(FUNC_DECL) {
             if function.child(RECEIVER).is_none() {
-                found.extend(function.child_token(IDENT));
+                found.extend(function.child_token(IDENT).filter(|t| hidden(t.text())));
             }
         }
         for decl in cx.nodes_of(SHORT_VAR_DECL) {
             let Some(names) = decl.first_child() else { continue };
             for name in names.children() {
+                if !hidden(name.text()) {
+                    continue;
+                }
                 // Only names the declaration declares, not ones it reuses.
                 if matches!(scopes.resolve(name), Target::Decl(Decl { node, .. }) if node == decl) {
                     found.extend(name.first_token());
@@ -129,3 +132,8 @@ const HIDDEN: [&str; 37] = [
     "uint64",
     "uint8",
 ];
+
+/// Whether a name is one of the predeclared identifiers, compared without allocating.
+fn hidden(name: &[u8]) -> bool {
+    HIDDEN.iter().any(|h| h.as_bytes() == name)
+}
