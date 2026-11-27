@@ -154,14 +154,20 @@ impl Checker {
         let projects = ProjectFiles::default();
         let threads = request.threads.clamp(1, request.files.len().max(1));
         let selections: Selections = self.packs.iter().map(|_| Mutex::default()).collect();
+        // Largest files first, so that no thread is still busy with a large file when the
+        // others have run out of work. The report is ordered by position again below.
+        let mut order: Vec<usize> = (0..request.files.len()).collect();
+        order.sort_by_key(|&i| std::cmp::Reverse(request.files[i].stat.size));
         let parts: Vec<io::Result<Vec<(usize, FileOutcome)>>> = thread::scope(|scope| {
             let handles: Vec<_> = (0..threads)
                 .map(|_| {
                     scope.spawn(|| {
                         let mut done = Vec::new();
                         loop {
-                            let i = next.fetch_add(1, Ordering::Relaxed);
-                            let Some(entry) = request.files.get(i) else { return Ok(done) };
+                            let Some(&i) = order.get(next.fetch_add(1, Ordering::Relaxed)) else {
+                                return Ok(done);
+                            };
+                            let entry = &request.files[i];
                             if let Some(outcome) = self.check_one(request, &selections, entry, &projects)? {
                                 done.push((i, outcome));
                             }
@@ -251,10 +257,8 @@ impl Checker {
         if let Some(analysis) = self.memory.lock().expect("memory lock").get(&key).cloned() {
             return Some(analysis);
         }
-        let analysis = request.cache.and_then(|c| c.get(key).ok().flatten()).and_then(|bytes| {
-            let json = String::from_utf8(bytes).ok()?;
-            encode::decode(&json)
-        })?;
+        let analysis =
+            request.cache.and_then(|c| c.get(key).ok().flatten()).and_then(|bytes| encode::decode(&bytes))?;
         self.remember(key, &analysis);
         Some(analysis)
     }
@@ -263,7 +267,7 @@ impl Checker {
         self.remember(key, analysis);
         if let Some(cache) = request.cache {
             // A cache that cannot be written is not a reason to fail the check.
-            let _ = cache.insert(key, encode::analysis(analysis).as_bytes());
+            let _ = cache.insert(key, &encode::analysis(analysis));
         }
     }
 

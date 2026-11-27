@@ -19,7 +19,10 @@ const BODY_SCAN_LIMIT: usize = 4096;
 impl P<'_, '_> {
     /// The kind of the token at an absolute index; EOF past the end.
     fn kind_at(&mut self, index: usize) -> SyntaxKind {
-        self.spec_steps += 1;
+        #[cfg(debug_assertions)]
+        {
+            self.spec_steps += 1;
+        }
         self.tokens.kinds.get(index).copied().unwrap_or(SyntaxKind::EOF)
     }
 

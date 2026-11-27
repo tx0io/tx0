@@ -127,6 +127,7 @@ pub fn parse_counting(text: &[u8], dialect: Dialect) -> (SyntaxTree, u64) {
         let (tree, steps) = SyntaxTree::parse_counting(dialect.language(), text, lexed, SOURCE_FILE, |p| {
             outcome = parser::source_file(p, &tokens, dialect, relex.len());
         });
+        tokens.recycle();
         let (correction, speculation_steps) = outcome;
         total += steps + speculation_steps;
         match correction {

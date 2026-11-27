@@ -349,8 +349,10 @@ happens, it writes nothing and uses no processor time. The process peaked at 422
 are numbers from a release build on the laptop above, with a load average around 17 from
 other work; `tx0 --timings ui` prints them for your own trees when it ends.
 
-`tx0 check --timings` prints where the time goes, and `cargo xtask bench <dir>...` measures
-`tx0 status` on your own trees.
+`tx0 check --timings` prints where the time goes. `cargo xtask bench check <dir>...` measures
+cold and warm `tx0 check` on your own trees, `cargo xtask bench <dir>...` measures
+`tx0 status`, and `cargo xtask bench` checks the budgets of single stages on the sample
+files of the repository, as CI does.
 
 ## Principles
 

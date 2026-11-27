@@ -21,17 +21,23 @@ const COLD_RUNS: usize = 5;
 const WARM_RUNS: usize = 30;
 
 pub(crate) fn run(root: &Path, dirs: &[String]) -> Vec<String> {
-    let status = Command::new(env::var("CARGO").unwrap_or_else(|_| "cargo".into()))
-        .args(["build", "--quiet", "--release", "--package", "tx0"])
-        .current_dir(root)
-        .status();
-    if !status.is_ok_and(|s| s.success()) {
+    if !build(root, &["tx0"]) {
         return vec!["building tx0 failed".into()];
     }
     let cache = env::temp_dir().join(format!("tx0-bench-{}", std::process::id()));
     let problems = measure_all(&root.join("target/release/tx0"), &cache, dirs);
     let _ = fs::remove_dir_all(&cache);
     problems
+}
+
+/// Builds the binaries of `packages` in release mode.
+pub(crate) fn build(root: &Path, packages: &[&str]) -> bool {
+    let mut command = Command::new(env::var("CARGO").unwrap_or_else(|_| "cargo".into()));
+    command.args(["build", "--quiet", "--release", "--bins"]).current_dir(root);
+    for package in packages {
+        command.args(["--package", package]);
+    }
+    command.status().is_ok_and(|s| s.success())
 }
 
 /// Measures each tree with `binary`, keeping its cache in `cache`, prints the table and
@@ -120,11 +126,16 @@ fn ms(d: Duration) -> String {
 }
 
 fn shorten(dir: &str) -> String {
+    shorten_to(dir, 40)
+}
+
+/// `dir`, or its last characters after `...` if it is longer than `width`.
+pub(crate) fn shorten_to(dir: &str, width: usize) -> String {
     let chars: Vec<char> = dir.chars().collect();
-    if chars.len() <= 40 {
+    if chars.len() <= width {
         dir.to_owned()
     } else {
-        format!("...{}", chars[chars.len() - 37..].iter().collect::<String>())
+        format!("...{}", chars[chars.len() - (width - 3)..].iter().collect::<String>())
     }
 }
 

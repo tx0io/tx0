@@ -376,10 +376,13 @@ name = "xtask"
 version = "0.0.0"
 dependencies = [
  "tx0-c-rules",
+ "tx0-config",
+ "tx0-diagnostics",
  "tx0-go-rules",
  "tx0-java-rules",
  "tx0-python-rules",
  "tx0-rule",
+ "tx0-sys",
  "tx0-testkit",
  "tx0-ts-rules",
 ]

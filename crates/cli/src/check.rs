@@ -86,18 +86,20 @@ impl<'a> Tree<'a> {
             scoped = index.entries().iter().filter(|e| within(scope, &e.path)).cloned().collect();
             &scoped
         };
-        let report = timed(self.context, "check", || self.checker.check(&self.request(files)))
+        let mut report = timed(self.context, "check", || self.checker.check(&self.request(files)))
             .map_err(|e| Error::Io(self.root.clone(), e))?;
-        self.sync();
-        let mut all = report.findings.clone();
-        all.extend(report.problems.iter().cloned());
-        tx0_diagnostics::sort_findings(&mut all);
-        let paths: BTreeSet<&str> = all.iter().map(|f| f.path.as_str()).collect();
-        let texts = paths
-            .into_iter()
-            .filter_map(|path| Some((path.to_owned(), fs::read_to_string(self.root.join(path)).ok()?)))
-            .collect();
-        let ids = finding_ids(&all);
+        timed(self.context, "sync cache", || self.sync());
+        let all = timed(self.context, "merge findings", || {
+            let mut all = std::mem::take(&mut report.findings);
+            all.append(&mut report.problems);
+            tx0_diagnostics::sort_findings(&mut all);
+            all
+        });
+        let texts = timed(self.context, "read sources", || {
+            let paths: BTreeSet<&str> = all.iter().map(|f| f.path.as_str()).collect();
+            read_all(&self.root, &paths.into_iter().collect::<Vec<_>>())
+        });
+        let ids = timed(self.context, "finding ids", || finding_ids(&all));
         Ok(Checked { report, all, ids, texts, scope: scope.to_vec(), since: None })
     }
 
@@ -114,8 +116,31 @@ impl<'a> Tree<'a> {
     }
 }
 
+/// Reads the files at `paths` below `root` on all cores; files that cannot be read as text
+/// are left out.
+fn read_all(root: &Path, paths: &[&str]) -> BTreeMap<String, String> {
+    let threads = thread::available_parallelism().map_or(1, usize::from).min(paths.len().div_ceil(64)).max(1);
+    let chunk = paths.len().div_ceil(threads).max(1);
+    thread::scope(|scope| {
+        let parts: Vec<_> = paths
+            .chunks(chunk)
+            .map(|part| {
+                scope.spawn(move || {
+                    part.iter()
+                        .filter_map(|path| {
+                            Some(((*path).to_owned(), fs::read_to_string(root.join(path)).ok()?))
+                        })
+                        .collect::<Vec<_>>()
+                })
+            })
+            .collect();
+        parts.into_iter().flat_map(|h| h.join().expect("reading threads do not panic")).collect()
+    })
+}
+
 /// Everything a check of a tree produced, with the texts of the files that have findings.
 pub(crate) struct Checked {
+    /// The counts and file lists of the check; its findings and problems are in `all`.
     pub(crate) report: Report,
     /// Findings and problems with suppressions, sorted.
     pub(crate) all: Vec<Finding>,
@@ -170,9 +195,10 @@ pub(crate) fn run(
     let rules = checker();
     let tree = Tree::open(&target.root, &rules, context, options.tier)?;
     let checked = report::check(&tree, &target.scope, options)?;
-    let outcome = report::select(&tree, &checked, options)?;
-    let rendered = report::render(&tree, &checked, &outcome, options.format);
-    out.write_all(rendered.as_bytes()).map_err(|e| Error::Io(PathBuf::from("<output>"), e))?;
+    let outcome = timed(context, "select", || report::select(&tree, &checked, options))?;
+    let rendered = timed(context, "render", || report::render(&tree, &checked, &outcome, options.format));
+    timed(context, "write", || out.write_all(rendered.as_bytes()))
+        .map_err(|e| Error::Io(PathBuf::from("<output>"), e))?;
     if outcome.summary.passed() { Ok(()) } else { Err(Error::Gate(outcome.summary.gate.unwrap_or_default())) }
 }
 

@@ -23,7 +23,7 @@
 
 mod conditions;
 
-use tx0_syntax::{Lexed, SyntaxKind, TriviaClass};
+use tx0_syntax::{Lexed, SyntaxKind, TriviaClass, scratch};
 
 use self::conditions::{Conditional, Tracker};
 use crate::kind::*;
@@ -67,12 +67,41 @@ pub(crate) struct Tokens {
     pub(crate) unbalanced: bool,
 }
 
+impl Tokens {
+    /// Empty tables in buffers the thread kept from the last file.
+    fn from_scratch() -> Self {
+        Self {
+            flags: scratch::take(),
+            view: scratch::take(),
+            kinds: scratch::take(),
+            line_flags: scratch::take(),
+            starts: scratch::take(),
+            ends: scratch::take(),
+            closers: scratch::take(),
+            unbalanced: false,
+        }
+    }
+
+    /// Gives the buffers back to the thread for the next file.
+    pub(crate) fn recycle(self) {
+        for buffer in [self.flags, self.line_flags] {
+            scratch::give(buffer);
+        }
+        for buffer in [self.view, self.starts, self.ends, self.closers] {
+            scratch::give(buffer);
+        }
+        scratch::give(self.kinds);
+    }
+}
+
 /// Lexes `text`.
 pub(crate) fn lex(text: &[u8]) -> (Lexed, Tokens) {
+    let mut pieces = scratch::take();
+    pieces.reserve(text.len() / 3 + 16);
     let mut lexer = Lexer {
         text,
         pos: 0,
-        pieces: Vec::with_capacity(text.len() / 3 + 16),
+        pieces,
         errors: Vec::new(),
         line_has_token: false,
         directive: None,
@@ -523,8 +552,9 @@ fn offset(value: usize) -> u32 {
 fn write(text: &[u8], lexer: Lexer<'_>) -> (Lexed, Tokens) {
     let Lexer { pieces, errors, mut conditions, .. } = lexer;
     let mut out = Lexed::new(text);
-    let mut tokens = Tokens::default();
-    let estimate = pieces.len() / 2 + 1;
+    let mut tokens = Tokens::from_scratch();
+    // Most pieces are tokens in dense code; growing past this copies the tables.
+    let estimate = pieces.len() * 3 / 4 + 1;
     tokens.flags.reserve(estimate);
     for field in [&mut tokens.view, &mut tokens.starts, &mut tokens.ends, &mut tokens.closers] {
         field.reserve(estimate);
@@ -622,6 +652,7 @@ fn write(text: &[u8], lexer: Lexer<'_>) -> (Lexed, Tokens) {
     for (start, end, message) in all {
         out.error(start as usize, end as usize, message);
     }
+    scratch::give(pieces);
     (out, tokens)
 }
 

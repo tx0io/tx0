@@ -24,6 +24,7 @@ mod fingerprint;
 mod kind;
 mod lexed;
 mod parser;
+pub mod scratch;
 mod token_set;
 mod tree;
 mod validate;
