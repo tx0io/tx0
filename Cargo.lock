@@ -86,6 +86,7 @@ dependencies = [
  "tx0-python-rules",
  "tx0-rpc",
  "tx0-rule",
+ "tx0-rust-rules",
  "tx0-store",
  "tx0-sys",
  "tx0-testkit",
@@ -316,6 +317,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "tx0-rust-rules"
+version = "0.0.0"
+dependencies = [
+ "tx0-config",
+ "tx0-diagnostics",
+ "tx0-rule",
+ "tx0-rust",
+ "tx0-syntax",
+]
+
+[[package]]
 name = "tx0-store"
 version = "0.0.0"
 dependencies = [
@@ -379,6 +391,7 @@ dependencies = [
  "tx0-java-rules",
  "tx0-python-rules",
  "tx0-rule",
+ "tx0-rust-rules",
  "tx0-testkit",
  "tx0-ts-rules",
 ]

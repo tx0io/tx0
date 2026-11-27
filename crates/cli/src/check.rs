@@ -27,6 +27,7 @@ pub(crate) const BASELINE_FILE: &str = "tx0-baseline.txt";
 pub(crate) fn checker() -> Checker {
     let mut packs =
         vec![tx0_go_rules::pack(), tx0_python_rules::pack(), tx0_java_rules::pack(), tx0_c_rules::pack()];
+    packs.push(tx0_rust_rules::pack());
     packs.extend(tx0_ts_rules::packs());
     Checker::new(packs)
 }

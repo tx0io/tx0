@@ -577,3 +577,54 @@ finds and why it is precise.
 | `tx0/c:unchecked-number-parse` | strict | warning | smell | a number is parsed with `atoi` or `atof`, which cannot report invalid input |
 | `tx0/c:unused-local-variable` | strict | warning | smell | a local variable is declared but never used |
 | `tx0/c:unused-static-function` | strict | warning | smell | a `static` function is defined but never used in its file |
+
+## Rust
+
+| Rule | Tier | Level | Tags | Finds |
+|---|---|---|---|---|
+| `tx0/rust:assert-same-arguments` | default | warning | bug | `assert_eq!` or `assert_ne!` compares an expression with itself |
+| `tx0/rust:duplicate-condition` | default | warning | bug | a condition in an `else if` chain repeats an earlier one |
+| `tx0/rust:guard-dropped-at-once` | default | warning | bug, concurrency | the guard of a lock is bound to `_` and released at once |
+| `tx0/rust:identical-branches` | default | warning | bug | both branches of an `if` are the same |
+| `tx0/rust:identical-operands` | default | warning | bug | both operands of a binary operator are the same expression |
+| `tx0/rust:impossible-length-check` | default | warning | bug | a length is compared with zero in a way whose outcome is fixed |
+| `tx0/rust:leftover-dbg` | default | warning | smell | a `dbg!` invocation is left in the code |
+| `tx0/rust:nan-comparison` | default | warning | bug | a value is compared with NaN, which no comparison matches |
+| `tx0/rust:reversed-assign-operator` | default | warning | bug | `=-`, `=!` or `=*` is written where a compound assignment was likely meant |
+| `tx0/rust:reversed-range` | default | warning | bug | a range of literals starts after it ends, so it is empty |
+| `tx0/rust:self-assignment` | default | warning | bug | a place is assigned to itself |
+| `tx0/rust:step-by-zero` | default | error | bug | `step_by(0)` is called, which panics |
+| `tx0/rust:unwrap-after-failed-check` | default | error | bug | a value is unwrapped in the branch where it was found to be empty or an error |
+| `tx0/rust:xor-as-power` | default | warning | bug | `2 ^ n` or `10 ^ n` is written, which is exclusive or and not a power |
+| `tx0/rust:approximate-constant` | recommended | warning | bug | a float literal approximates a constant that `std::f64::consts` provides |
+| `tx0/rust:bool-literal-comparison` | recommended | warning | style | a boolean is compared with `true` or `false` |
+| `tx0/rust:constant-assertion` | recommended | warning | smell | an assertion's condition is the literal `true` or `false` |
+| `tx0/rust:debug-assert-side-effect` | recommended | warning | bug | the condition of a `debug_assert!` changes state, which release builds skip |
+| `tx0/rust:double-negation` | recommended | warning | smell | a negation is applied directly to a negation |
+| `tx0/rust:empty-loop` | recommended | warning | bug, performance | a `loop` has an empty body and spins forever |
+| `tx0/rust:exit-in-library` | recommended | warning | smell | library code calls `std::process::exit` |
+| `tx0/rust:leading-zero-literal` | recommended | warning | bug | a decimal integer literal starts with a zero |
+| `tx0/rust:leftover-placeholder` | recommended | warning | smell | a `todo!` placeholder is left in the code |
+| `tx0/rust:missing-else` | recommended | warning | bug | an `if` starts on the line where the previous `if` ends, without `else` |
+| `tx0/rust:needless-bool-if` | recommended | warning | style | an `if` returns `true` in one branch and `false` in the other |
+| `tx0/rust:remainder-by-one` | recommended | warning | bug | an integer remainder by one is computed, which is always zero |
+| `tx0/rust:shift-precedence` | recommended | warning | bug | an arithmetic operation is an unparenthesized operand of a shift |
+| `tx0/rust:unwrap-outside-tests` | recommended | note | smell | `unwrap()` is called outside tests |
+| `tx0/rust:bool-assert-comparison` | strict | note | style | `assert_eq!` or `assert_ne!` compares with a boolean literal |
+| `tx0/rust:collapsible-if` | strict | warning | style | an `if` is the only content of another `if` or `else` and could be merged with it |
+| `tx0/rust:discarded-error` | strict | note | smell | `.ok()` is called on a result only to throw the error away |
+| `tx0/rust:eager-expect-message` | strict | note | performance | the message of `expect` is formatted even when it is not needed |
+| `tx0/rust:expect-outside-tests` | strict | note | smell | `expect()` is called outside tests |
+| `tx0/rust:float-literal-equality` | strict | warning | bug | a float is compared for equality with an inexact literal |
+| `tx0/rust:identical-match-arms` | strict | warning | smell | two arms of a `match` have the same body |
+| `tx0/rust:identity-operation` | strict | warning | smell | an arithmetic or bitwise operation with its identity element |
+| `tx0/rust:index-outside-tests` | strict | note | smell | an index or slice expression, which can panic, is used outside tests |
+| `tx0/rust:len-zero-comparison` | strict | warning | style | a length is compared with zero or one instead of calling `is_empty` |
+| `tx0/rust:match-on-bool` | strict | note | style | a `match` on a boolean has arms for `true` and `false` |
+| `tx0/rust:needless-question-mark` | strict | note | style | `Ok(x?)` or `Some(x?)` is returned where `x` would do |
+| `tx0/rust:negated-condition-with-else` | strict | note | style | an `if` with an `else` branch tests a negated condition |
+| `tx0/rust:panic-outside-tests` | strict | note | smell | `panic!` or `unimplemented!` is invoked outside tests |
+| `tx0/rust:print-in-library` | strict | note | smell | library code prints to standard output or standard error |
+| `tx0/rust:single-arm-match` | strict | note | style | a `match` has one arm and an empty catch-all arm |
+| `tx0/rust:unit-error-type` | strict | note | smell | a public function returns a `Result` whose error type is `()` |
+| `tx0/rust:unwrap-after-check` | strict | note | smell | a value is unwrapped right after a check that it is present |

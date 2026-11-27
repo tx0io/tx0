@@ -1,0 +1,398 @@
+//! Questions about Rust syntax that several rules ask.
+
+use tx0_diagnostics::Span;
+use tx0_rule::{Context, Report};
+use tx0_rust::kind::*;
+use tx0_syntax::{Element, SyntaxKind, SyntaxNode, SyntaxToken, TriviaClass};
+
+/// Type node kinds.
+pub(crate) const TYPES: [SyntaxKind; 14] = [
+    PATH_TYPE,
+    REF_TYPE,
+    PTR_TYPE,
+    SLICE_TYPE,
+    ARRAY_TYPE,
+    TUPLE_TYPE,
+    PAREN_TYPE,
+    NEVER_TYPE,
+    INFER_TYPE,
+    FN_PTR_TYPE,
+    IMPL_TRAIT_TYPE,
+    DYN_TRAIT_TYPE,
+    FOR_TYPE,
+    MACRO_TYPE,
+];
+
+pub(crate) fn is_type(kind: SyntaxKind) -> bool {
+    TYPES.contains(&kind)
+}
+
+/// Whether two nodes consist of the same tokens, ignoring whitespace and comments.
+pub(crate) fn same_tokens(a: SyntaxNode<'_>, b: SyntaxNode<'_>) -> bool {
+    fn significant(n: SyntaxNode<'_>) -> impl Iterator<Item = (SyntaxKind, &[u8])> {
+        n.tokens().filter(|t| !t.text().is_empty()).map(|t| (t.kind(), t.text()))
+    }
+    significant(a).eq(significant(b))
+}
+
+/// The node without enclosing parentheses.
+pub(crate) fn unparen(mut node: SyntaxNode<'_>) -> SyntaxNode<'_> {
+    while node.kind() == PAREN_EXPR {
+        match node.first_child() {
+            Some(inner) => node = inner,
+            None => break,
+        }
+    }
+    node
+}
+
+/// The source text of a node on one line, for messages.
+pub(crate) fn one_line(cx: &Context<'_>, node: SyntaxNode<'_>) -> String {
+    cx.text_of(node).split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// The text of a token as a string.
+pub(crate) fn text(token: SyntaxToken<'_>) -> &str {
+    std::str::from_utf8(token.text()).unwrap_or("")
+}
+
+/// Whether evaluating the expression twice may give two different values or have effects:
+/// it calls a function, method or macro, assigns, or contains a closure, a block or `.await`.
+pub(crate) fn may_vary(expr: SyntaxNode<'_>) -> bool {
+    std::iter::once(expr).chain(expr.descendants()).any(|n| {
+        matches!(
+            n.kind(),
+            CALL_EXPR
+                | METHOD_CALL_EXPR
+                | MACRO_CALL
+                | ASSIGN_EXPR
+                | CLOSURE_EXPR
+                | AWAIT_EXPR
+                | BLOCK
+                | BLOCK_EXPR
+        )
+    })
+}
+
+/// A binary expression or an assignment, taken apart. The operator can be several adjacent
+/// tokens, as `>` `>` `=` for `>>=`, and is given as its text.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Operation<'a> {
+    pub(crate) left: SyntaxNode<'a>,
+    pub(crate) operator: &'a str,
+    pub(crate) right: SyntaxNode<'a>,
+    pub(crate) first_operator_token: SyntaxToken<'a>,
+}
+
+/// The parts of a `BIN_EXPR` or `ASSIGN_EXPR`.
+pub(crate) fn operation(expr: SyntaxNode<'_>) -> Option<Operation<'_>> {
+    if expr.kind() != BIN_EXPR && expr.kind() != ASSIGN_EXPR {
+        return None;
+    }
+    let mut elements = expr.elements();
+    let left = elements.next()?.into_node()?;
+    let first = elements.next()?.into_token()?;
+    let mut last = first;
+    let right = loop {
+        match elements.next()? {
+            Element::Token(token) => last = token,
+            Element::Node(node) => break node,
+        }
+    };
+    if elements.next().is_some() {
+        return None;
+    }
+    let range = first.text_range().start as usize..last.text_range().end as usize;
+    let operator = std::str::from_utf8(expr.tree().text().get(range)?).ok()?;
+    Some(Operation { left, operator, right, first_operator_token: first })
+}
+
+/// A method call, taken apart.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct MethodCall<'a> {
+    pub(crate) receiver: SyntaxNode<'a>,
+    pub(crate) name: SyntaxToken<'a>,
+    pub(crate) args: SyntaxNode<'a>,
+}
+
+impl<'a> MethodCall<'a> {
+    pub(crate) fn of(call: SyntaxNode<'a>) -> Option<Self> {
+        if call.kind() != METHOD_CALL_EXPR {
+            return None;
+        }
+        let receiver = call.first_child()?;
+        let name = call.child_token(IDENT)?;
+        let args = call.child(ARG_LIST)?;
+        Some(Self { receiver, name, args })
+    }
+
+    pub(crate) fn named(&self, name: &str) -> bool {
+        self.name.text() == name.as_bytes()
+    }
+
+    pub(crate) fn arguments(&self) -> impl Iterator<Item = SyntaxNode<'a>> + 'a {
+        self.args.children().filter(|c| c.kind() != ATTR)
+    }
+
+    pub(crate) fn arg_count(&self) -> usize {
+        self.arguments().count()
+    }
+}
+
+/// A call of a function or a tuple struct, taken apart: `std::mem::drop(x)`.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Call<'a> {
+    pub(crate) callee: SyntaxNode<'a>,
+    pub(crate) args: SyntaxNode<'a>,
+}
+
+impl<'a> Call<'a> {
+    pub(crate) fn of(call: SyntaxNode<'a>) -> Option<Self> {
+        if call.kind() != CALL_EXPR {
+            return None;
+        }
+        Some(Self { callee: call.first_child()?, args: call.child(ARG_LIST)? })
+    }
+
+    /// The path of the callee without generic arguments, as `std::mem::drop`, or `None`
+    /// if the callee is not a path.
+    pub(crate) fn path(&self) -> Option<String> {
+        (self.callee.kind() == PATH_EXPR).then(|| path_text(self.callee))
+    }
+
+    /// Whether the callee's path ends with the given segments, as `["mem", "drop"]`.
+    pub(crate) fn path_ends_with(&self, segments: &[&str]) -> bool {
+        self.path().is_some_and(|path| ends_with(&path, segments))
+    }
+
+    pub(crate) fn arguments(&self) -> impl Iterator<Item = SyntaxNode<'a>> + 'a {
+        self.args.children().filter(|c| c.kind() != ATTR)
+    }
+}
+
+/// Whether a `::`-separated path ends with the given segments.
+pub(crate) fn ends_with(path: &str, segments: &[&str]) -> bool {
+    let parts: Vec<&str> = path.split("::").collect();
+    parts.len() >= segments.len() && parts[parts.len() - segments.len()..] == *segments
+}
+
+/// The segments of the first path in a node, joined with `::`, without generic arguments
+/// and qualifiers.
+pub(crate) fn path_text(node: SyntaxNode<'_>) -> String {
+    let path = if node.kind() == PATH { Some(node) } else { node.child(PATH) };
+    let Some(path) = path else { return String::new() };
+    let mut out = String::new();
+    for token in path.child_tokens() {
+        match token.kind() {
+            COLON2 => {
+                if !out.is_empty() {
+                    out.push_str("::");
+                }
+            }
+            _ => out.push_str(text(token)),
+        }
+    }
+    out
+}
+
+/// The single identifier a path expression consists of, as `x` in `x + 1`.
+pub(crate) fn simple_name(expr: SyntaxNode<'_>) -> Option<&str> {
+    if expr.kind() != PATH_EXPR {
+        return None;
+    }
+    let path = expr.child(PATH)?;
+    let mut tokens = path.child_tokens();
+    let first = tokens.next()?;
+    if tokens.next().is_some() || path.first_child().is_some() || !matches!(first.kind(), IDENT | SELF_KW) {
+        return None;
+    }
+    Some(text(first))
+}
+
+/// The name of a macro invocation: the last segment of its path.
+pub(crate) fn macro_name(call: SyntaxNode<'_>) -> Option<&str> {
+    let path = call.child(PATH)?;
+    path.child_tokens().filter(|t| t.kind() == IDENT).last().map(text)
+}
+
+/// The arguments of a macro invocation whose input was parsed as expressions.
+pub(crate) fn macro_args(call: SyntaxNode<'_>) -> Option<Vec<SyntaxNode<'_>>> {
+    let args = call.child(MACRO_ARGS)?;
+    Some(args.children().filter(|c| c.kind() != ATTR && c.kind() != MATCH_GUARD).collect())
+}
+
+/// The value of an integer literal, without suffix and underscores.
+pub(crate) fn int_value(expr: SyntaxNode<'_>) -> Option<u128> {
+    let expr = unparen(expr);
+    if expr.kind() != LITERAL {
+        return None;
+    }
+    let token = expr.first_token()?;
+    if token.kind() != INT {
+        return None;
+    }
+    int_text_value(text(token))
+}
+
+/// The value of the text of an integer literal.
+pub(crate) fn int_text_value(raw: &str) -> Option<u128> {
+    let raw = raw.replace('_', "");
+    let (digits, radix) = if let Some(rest) = raw.strip_prefix("0x") {
+        (rest, 16)
+    } else if let Some(rest) = raw.strip_prefix("0o") {
+        (rest, 8)
+    } else if let Some(rest) = raw.strip_prefix("0b") {
+        (rest, 2)
+    } else {
+        (raw.as_str(), 10)
+    };
+    let end = digits.find(|c: char| !c.is_digit(radix)).unwrap_or(digits.len());
+    u128::from_str_radix(&digits[..end], radix).ok()
+}
+
+/// Whether an expression is the literal `true` or `false`, and which.
+pub(crate) fn bool_literal(expr: SyntaxNode<'_>) -> Option<bool> {
+    let expr = unparen(expr);
+    if expr.kind() != LITERAL {
+        return None;
+    }
+    match expr.first_token()?.kind() {
+        TRUE_KW => Some(true),
+        FALSE_KW => Some(false),
+        _ => None,
+    }
+}
+
+pub(crate) fn attrs(node: SyntaxNode<'_>) -> impl Iterator<Item = SyntaxNode<'_>> + '_ {
+    node.children().filter(|c| c.kind() == ATTR || c.kind() == INNER_ATTR)
+}
+
+/// Whether an attribute is `#[cfg(test)]` or a `cfg` that requires `test`, as
+/// `#[cfg(all(test, feature = "x"))]`.
+fn is_cfg_test(attr: SyntaxNode<'_>) -> bool {
+    if path_text(attr) != "cfg" {
+        return false;
+    }
+    let Some(tree) = attr.child(TOKEN_TREE) else { return false };
+    let mut negated = false;
+    for token in tree.tokens() {
+        match token.text() {
+            b"not" => negated = true,
+            b"test" if !negated => return true,
+            _ => {}
+        }
+    }
+    false
+}
+
+/// Whether code is test code: in a file under `tests/` or `benches/`, in a file named
+/// `tests.rs` or `test_*.rs`, in a function marked as a test or benchmark, or in an item
+/// under `#[cfg(test)]`.
+pub(crate) fn in_test(cx: &Context<'_>, node: SyntaxNode<'_>) -> bool {
+    test_path(cx.path()) || std::iter::once(node).chain(node.ancestors()).any(test_item)
+}
+
+pub(crate) fn test_path(path: &str) -> bool {
+    let parts: Vec<&str> = path.split('/').collect();
+    let file = parts.last().copied().unwrap_or("");
+    parts[..parts.len().saturating_sub(1)]
+        .iter()
+        .any(|d| matches!(*d, "tests" | "benches" | "test" | "testing" | "test-utils" | "test_utils"))
+        || file == "tests.rs"
+        || file == "test.rs"
+        || file.starts_with("test_")
+        || file.ends_with("_test.rs")
+        || file.ends_with("_tests.rs")
+}
+
+fn test_item(node: SyntaxNode<'_>) -> bool {
+    match node.kind() {
+        FN => {
+            attrs(node).any(|a| {
+                let path = path_text(a);
+                ends_with(&path, &["test"])
+                    || ends_with(&path, &["bench"])
+                    || path == "quickcheck"
+                    || path == "rstest"
+            }) || attrs(node).any(is_cfg_test)
+        }
+        SOURCE_FILE => attrs(node).any(is_cfg_test),
+        _ if ITEMS.contains(&node.kind()) => attrs(node).any(is_cfg_test),
+        _ => false,
+    }
+}
+
+/// Whether the file holds library code, as opposed to a program's entry point, a build
+/// script, an example or a benchmark, where printing and exiting are the point.
+pub(crate) fn library_file(path: &str) -> bool {
+    let parts: Vec<&str> = path.split('/').collect();
+    let file = parts.last().copied().unwrap_or("");
+    !(file == "main.rs"
+        || file == "build.rs"
+        || parts.iter().any(|d| matches!(*d, "bin" | "examples" | "benches" | "xtask" | "tests" | "fuzz")))
+}
+
+/// The statement or item a node belongs to: the outermost ancestor below a block or item
+/// list, or the node itself.
+pub(crate) fn statement_of(node: SyntaxNode<'_>) -> SyntaxNode<'_> {
+    let mut current = node;
+    for ancestor in node.ancestors() {
+        if matches!(ancestor.kind(), BLOCK | SOURCE_FILE | ITEM_LIST | ASSOC_ITEM_LIST) {
+            return current;
+        }
+        current = ancestor;
+    }
+    current
+}
+
+/// Whether a node is part of something the parser had to recover around.
+pub(crate) fn recovered(node: SyntaxNode<'_>) -> bool {
+    let statement = statement_of(node);
+    statement.descendants().any(|d| d.kind() == SyntaxKind::ERROR)
+}
+
+/// The name declared by an item, as text.
+pub(crate) fn item_name(item: SyntaxNode<'_>) -> Option<&str> {
+    item.child(NAME)?.first_token().map(text)
+}
+
+/// The statements and tail expression of a block, without stray semicolons and attributes.
+pub(crate) fn block_items(block: SyntaxNode<'_>) -> impl Iterator<Item = SyntaxNode<'_>> {
+    block.children().filter(|c| c.kind() != INNER_ATTR)
+}
+
+/// The block's single expression, when it consists of one, as `x` in `{ x }`.
+pub(crate) fn sole_expression(block: SyntaxNode<'_>) -> Option<SyntaxNode<'_>> {
+    let mut items = block_items(block);
+    let first = items.next()?;
+    if items.next().is_some()
+        || first.kind() == EXPR_STMT
+        || first.kind() == LET_STMT
+        || (ITEMS.contains(&first.kind()) && first.kind() != MACRO_CALL)
+    {
+        return None;
+    }
+    Some(first)
+}
+
+/// Starts a finding at a token, such as the keyword of a long construct, so that the
+/// finding's identity does not depend on the text of the whole construct.
+pub(crate) fn report_at<'c, 'a>(
+    cx: &'c mut Context<'a>,
+    token: SyntaxToken<'_>,
+    message: impl Into<String>,
+) -> Report<'c, 'a> {
+    let range = token.text_range();
+    let symbol = crate::symbol(token.parent());
+    cx.report_span(Span::new(range.start, range.end), symbol, message)
+}
+
+/// Whether any comment stands in the trivia before the token.
+pub(crate) fn commented(token: SyntaxToken<'_>) -> bool {
+    token.leading_trivia().any(|p| p.class() == TriviaClass::Comment)
+}
+
+/// The line of a byte offset, counted from zero.
+pub(crate) fn line_of(cx: &Context<'_>, offset: u32) -> usize {
+    cx.text().get(..offset as usize).map_or(0, |before| before.matches('\n').count())
+}
