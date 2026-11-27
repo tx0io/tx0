@@ -27,6 +27,7 @@ mod boolean_return_if;
 mod boolean_ternary;
 mod boxed_identity;
 mod boxing_constructor;
+mod brace_position;
 mod broad_throw;
 mod c_style_array;
 mod cache_put_and_cacheable;
@@ -44,6 +45,7 @@ mod cleartext_url;
 mod clone_without_super;
 mod cloneable_without_clone;
 mod close_in_resource_block;
+mod closing_brace_after_code;
 mod collapsible_if;
 mod command_from_strings;
 mod command_path_lookup;
@@ -66,6 +68,7 @@ mod cyclomatic_complexity;
 mod dangling_else;
 mod deep_nesting;
 mod default_charset;
+mod default_package;
 mod default_typing_enabled;
 mod default_value_initializer;
 mod delete_on_exit;
@@ -84,7 +87,9 @@ mod empty_catch;
 mod empty_class;
 mod empty_database_password;
 mod empty_method;
+mod empty_source_file;
 mod empty_string_conversion;
+mod end_of_line_comment;
 mod equals_crossed_fields;
 mod equals_null;
 mod equals_overload;
@@ -92,6 +97,7 @@ mod equals_unchecked_cast;
 mod equals_unrelated_type;
 mod equals_without_hashcode;
 mod error_subclass;
+mod escaped_printable_char;
 mod exception_name_mismatch;
 mod explicit_array_initializer;
 mod explicit_gc;
@@ -131,8 +137,10 @@ mod ignored_serial_version;
 mod ignored_serialization_hook;
 mod ignored_status_result;
 mod immutable_collection_mutation;
+mod import_kind_order;
 mod impossible_mask;
 mod incomplete_copy_constructor;
+mod inconsistent_indentation;
 mod index_of_positive;
 mod inexact_bigdecimal_literal;
 mod insecure_xml_signature;
@@ -146,15 +154,19 @@ mod internal_api_import;
 mod invalid_regex;
 mod inverted_clamp;
 mod invisible_annotation_lookup;
+mod invisible_char_in_literal;
+mod irregular_digit_groups;
 mod iterator_next_without_end;
 mod javascript_interface;
 mod jdbc_driver_load;
 mod jdbc_index_zero;
 mod key_set_lookup;
+mod keyword_after_brace;
 mod keyword_as_name;
 mod labeled_statement;
 mod lambda_param_parens;
 mod lambda_return_block;
+mod layout;
 mod ldap_unsafe_options;
 mod legacy_date_api;
 mod legacy_synchronized_class;
@@ -172,6 +184,7 @@ mod long_file;
 mod long_lambda;
 mod long_line;
 mod long_method;
+mod long_number_without_separators;
 mod loop_condition_never_changes;
 mod loop_exits;
 mod loop_inequality;
@@ -181,14 +194,18 @@ mod lowercase_literal_suffix;
 mod magic_number;
 mod manual_array_copy;
 mod many_autowired_constructors;
+mod many_static_imports;
 mod mask_with_zero;
 mod member_names_differ_by_case;
 mod mergeable_catches;
 mod method_named_like_class;
 mod method_naming;
 mod metrics;
+mod misleading_indentation;
 mod mismatched_lookup_type;
 mod missing_braces;
+mod missing_final_newline;
+mod missing_license_header;
 mod missing_override_annotation;
 mod missing_serial_version;
 mod misspelled_object_method;
@@ -220,6 +237,7 @@ mod null_from_compute;
 mod null_from_to_string;
 mod null_into_non_null;
 mod null_where_empty_expected;
+mod octal_escape_before_digit;
 mod octal_literal;
 mod odd_remainder;
 mod optional_null_comparison;
@@ -231,6 +249,7 @@ mod overridable_call_in_constructor;
 mod overwritten_entry;
 mod overwritten_increment;
 mod package_naming;
+mod package_path_mismatch;
 mod pass_through_override;
 mod pattern;
 mod predictable_secret;
@@ -242,6 +261,7 @@ mod public_finalize;
 mod public_instance_field;
 mod public_temp_path;
 mod quadratic_string_building;
+mod qualified_type_name;
 mod query_from_strings;
 mod raw_empty_collection;
 mod raw_type;
@@ -249,6 +269,7 @@ mod reassigned_lock_field;
 mod record_array_component;
 mod redundant_jump;
 mod redundant_modifier;
+mod redundant_parentheses;
 mod redundant_throws;
 mod reference_comparison;
 mod reflective_class_load;
@@ -286,6 +307,7 @@ mod self_bulk_operation;
 mod serializable_inner_class;
 mod servlet_instance_field;
 mod session_fixation_off;
+mod several_top_level_types;
 mod shared_iterator_state;
 mod shared_temp_file;
 mod shared_unsafe_instance;
@@ -297,11 +319,13 @@ mod single_pass_loop;
 mod single_use_random;
 mod size_compared_for_emptiness;
 mod skipped_junit_test;
+mod slash_run_comment;
 mod sleep_while_locked;
 mod split_metacharacter;
 mod spring_app_default_package;
 mod spring_handler_signature;
 mod statement_prepared_in_loop;
+mod statements_on_one_line;
 mod static_member_annotation;
 mod static_written_from_instance;
 mod stray_semicolon;
@@ -317,6 +341,7 @@ mod swapped_assign_operator;
 mod switch_fallthrough;
 mod switch_shape;
 mod synchronized_read_object;
+mod tab_indentation;
 mod task_comment;
 mod thread_as_runnable;
 mod thread_group_use;
@@ -394,6 +419,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
     rules.extend(frameworks_and_tests());
     rules.extend(regular_expressions());
     rules.extend(local_bugs());
+    rules.extend(layout_and_files());
     rules
 }
 
@@ -829,6 +855,36 @@ fn idioms_and_smells() -> Vec<Box<dyn Rule>> {
         Box::new(optional_of_collection::OptionalOfCollection::new()),
         Box::new(approximate_math_constant::ApproximateMathConstant::new()),
         Box::new(redundant_throws::RedundantThrows::new()),
+    ]
+}
+
+/// Layout and source files: indentation, braces, line breaks, literals as written, packages and imports.
+fn layout_and_files() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(tab_indentation::TabIndentation::new()),
+        Box::new(missing_final_newline::MissingFinalNewline::new()),
+        Box::new(statements_on_one_line::StatementsOnOneLine::new()),
+        Box::new(end_of_line_comment::EndOfLineComment::new()),
+        Box::new(brace_position::BracePosition::new()),
+        Box::new(keyword_after_brace::KeywordAfterBrace::new()),
+        Box::new(closing_brace_after_code::ClosingBraceAfterCode::new()),
+        Box::new(redundant_parentheses::RedundantParentheses::new()),
+        Box::new(inconsistent_indentation::InconsistentIndentation::new()),
+        Box::new(misleading_indentation::MisleadingIndentation::new()),
+        Box::new(slash_run_comment::SlashRunComment::new()),
+        Box::new(escaped_printable_char::EscapedPrintableChar::new()),
+        Box::new(invisible_char_in_literal::InvisibleCharInLiteral::new()),
+        Box::new(octal_escape_before_digit::OctalEscapeBeforeDigit::new()),
+        Box::new(long_number_without_separators::LongNumberWithoutSeparators::new()),
+        Box::new(irregular_digit_groups::IrregularDigitGroups::new()),
+        Box::new(default_package::DefaultPackage::new()),
+        Box::new(missing_license_header::MissingLicenseHeader::new()),
+        Box::new(package_path_mismatch::PackagePathMismatch::new()),
+        Box::new(empty_source_file::EmptySourceFile::new()),
+        Box::new(import_kind_order::ImportKindOrder::new()),
+        Box::new(many_static_imports::ManyStaticImports::new()),
+        Box::new(several_top_level_types::SeveralTopLevelTypes::new()),
+        Box::new(qualified_type_name::QualifiedTypeName::new()),
     ]
 }
 
