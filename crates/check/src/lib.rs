@@ -112,6 +112,10 @@ impl Checker {
     pub fn check(&self, request: &Request<'_>) -> io::Result<Report> {
         let next = AtomicUsize::new(0);
         let threads = request.threads.clamp(1, request.files.len().max(1));
+        // Largest files first, so that no thread is still busy with a large file when the
+        // others have run out of work. The report is ordered by position again below.
+        let mut order: Vec<usize> = (0..request.files.len()).collect();
+        order.sort_by_key(|&i| std::cmp::Reverse(request.files[i].stat.size));
         let parts: Vec<io::Result<Vec<(usize, FileOutcome)>>> = thread::scope(|scope| {
             let handles: Vec<_> = (0..threads)
                 .map(|_| {
@@ -119,8 +123,10 @@ impl Checker {
                         let mut done = Vec::new();
                         let mut plans = Plans::new();
                         loop {
-                            let i = next.fetch_add(1, Ordering::Relaxed);
-                            let Some(entry) = request.files.get(i) else { return Ok(done) };
+                            let Some(&i) = order.get(next.fetch_add(1, Ordering::Relaxed)) else {
+                                return Ok(done);
+                            };
+                            let entry = &request.files[i];
                             if let Some(outcome) = self.check_one(request, &mut plans, entry)? {
                                 done.push((i, outcome));
                             }
