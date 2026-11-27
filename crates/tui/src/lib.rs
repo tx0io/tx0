@@ -5,7 +5,7 @@
 //! that changed, with as few escape sequences as it can, inside a synchronized update so
 //! the terminal never shows half a frame. Input bytes become keys, mouse events, pastes
 //! and replies to queries through the [`Parser`]. [`layout`] divides the screen and
-//! [`widgets`] draw lists, text, tabs, an input line and the like into a buffer.
+//! [`widgets`] draw lists, text, tabs, buttons, an input line and the like into a buffer.
 //!
 //! Everything above [`Session`], which owns the real terminal, works on buffers and bytes,
 //! so it is tested without a terminal: [`Screen`] interprets the renderer's output the way
