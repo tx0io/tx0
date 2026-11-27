@@ -1,0 +1,56 @@
+name: False positive
+description: tx0 reports a finding on code that is correct.
+labels: ["false positive"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Rules in the `default` tier are meant to have no false positives, so a report about one of them helps the most.
+        A small example that still gets the finding is worth more than a long one.
+  - type: input
+    id: rule
+    attributes:
+      label: Rule
+      description: The id of the rule, as printed in the finding.
+      placeholder: tx0/go:identical-operands
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: tx0 version
+      description: The output of `tx0 --version`, and the commit if you built from a checkout.
+      placeholder: tx0 0.0.0, commit 345fa4d
+    validations:
+      required: true
+  - type: textarea
+    id: snippet
+    attributes:
+      label: Code
+      description: The smallest piece of code that still gets the finding. Only share code you are allowed to share.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: finding
+    attributes:
+      label: Finding
+      description: The finding as tx0 printed it.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why the code is correct
+      description: What the code does and why the finding does not apply to it.
+    validations:
+      required: true
+  - type: textarea
+    id: config
+    attributes:
+      label: Configuration
+      description: The `tx0.toml`, if there is one, or the tier you ran with.
+      render: toml
+    validations:
+      required: false

@@ -1,7 +1,15 @@
 # Contributing
 
 Thank you for considering a contribution. This page lists what a change needs in order to
-be merged.
+be merged. Everyone taking part is expected to follow the
+[code of conduct](CODE_OF_CONDUCT.md).
+
+## Issues
+
+The issue forms ask for what is needed to act on a report: a bug, a false positive, a rule
+request or a language request. For a false positive, the smallest code that still gets the
+finding helps the most. Vulnerabilities are reported privately, as described in
+[SECURITY.md](SECURITY.md).
 
 ## Before sending a change
 
@@ -10,6 +18,7 @@ cargo fmt --all
 cargo clippy --workspace --all-targets
 cargo test --workspace
 cargo xtask policy
+cargo xtask docs        # when rules changed: regenerates docs/rules.md
 ```
 
 CI runs the same commands with warnings as errors, and the generated tests with many more
@@ -29,6 +38,8 @@ cases.
   for the few that exist and why.
 - **Fingerprint encodings are stable.** Changing how a value is hashed requires a new domain
   version, since old caches would otherwise return wrong answers.
+
+The pull request template repeats these points as a checklist.
 
 ## Commit messages
 

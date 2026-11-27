@@ -1,0 +1,8 @@
+# Reviewers who are asked automatically for changes to these paths.
+# Each line is a path pattern followed by one or more GitHub users or teams.
+# The owners are not set yet; replace the handle and remove the comment sign.
+#
+# *                          @[NEED: GitHub handle]
+# /crates/sys/               @[NEED: GitHub handle]
+# /dependencies.toml         @[NEED: GitHub handle]
+# /.github/workflows/        @[NEED: GitHub handle]
