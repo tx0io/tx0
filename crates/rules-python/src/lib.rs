@@ -10,6 +10,7 @@ use tx0_syntax::SyntaxNode;
 
 mod rules;
 pub mod scope;
+mod syntax;
 
 pub use rules::all as rules;
 
@@ -36,7 +37,7 @@ pub fn pack_with(rules: Vec<Box<dyn Rule>>) -> LanguagePack {
 
 /// The names of the classes and functions around a node, outermost first, joined with
 /// dots: `Class.method`, `function.helper`, and an empty path at the top level.
-fn symbol(node: SyntaxNode<'_>) -> String {
+pub(crate) fn symbol(node: SyntaxNode<'_>) -> String {
     let mut names: Vec<String> = std::iter::once(node)
         .chain(node.ancestors())
         .filter(|n| n.kind() == FUNCTION_DEF || n.kind() == CLASS_DEF)
