@@ -17,6 +17,7 @@ mod fix;
 mod last;
 pub mod lsp;
 pub mod mcp;
+mod quality;
 mod report;
 mod suppress;
 
@@ -51,6 +52,12 @@ commands:
   suppress ID --reason TEXT [--until YYYY-MM-DD]
                          write a suppression comment for a finding, in the syntax of its
                          file, and check that it suppresses only that finding
+  metrics [PATH...]      lines, comments, complexity, nesting, length and parameters of
+                         files and functions, with totals
+    --format F           human (default) or json
+    --top N              list the N functions that rank highest (default 10)
+    --sort S             rank by complexity (default), nesting, length or params
+    --files              list every file (human format)
   explain RULE|ID        what a rule finds and how to configure and suppress it; for the id
                          of a finding, also the finding and its fix
   explain RULE FILE [ROOT]
@@ -158,6 +165,7 @@ pub fn run(args: &[String], context: &Context, out: &mut dyn Write) -> Result<()
             let target = Target::find(&paths(&rest)?, root)?;
             check::run(&target, &options, &context, out)
         }
+        ["metrics", rest @ ..] => quality::metrics(rest, &context, out),
         ["fix", rest @ ..] => {
             let mut rest = rest.to_vec();
             let options = fix::Options {

@@ -1,0 +1,274 @@
+//! What the measures need to know about each language, by the names of its syntax kinds.
+//!
+//! The kinds are looked up by name once per language, into a table indexed by
+//! the raw kind, so measuring a file costs one array access per node and token.
+
+use std::sync::{Arc, Mutex};
+
+use tx0_syntax::{Language, SyntaxKind};
+
+/// A function that is measured on its own wherever it is.
+pub(crate) const NAMED_FUNCTION: u32 = 1;
+/// A function without a name of its own: measured on its own at the top level or when it is
+/// given a name by its parent, otherwise counted in the function around it.
+pub(crate) const ANONYMOUS_FUNCTION: u32 = 1 << 1;
+/// A node that gives an anonymous function its name, such as `const f = () => ...`.
+pub(crate) const NAMES_FUNCTION: u32 = 1 << 2;
+/// A point where control flow branches.
+pub(crate) const DECISION: u32 = 1 << 3;
+/// A decision unless its first token is `default`.
+pub(crate) const CASE: u32 = 1 << 4;
+/// A node whose contents are one level deeper.
+pub(crate) const NESTING: u32 = 1 << 5;
+/// An `if`, for recognizing `else if`.
+pub(crate) const IF: u32 = 1 << 6;
+pub(crate) const PARAM_LIST: u32 = 1 << 7;
+pub(crate) const PARAM: u32 = 1 << 8;
+/// A parameter declaration that names several parameters, as Go's `a, b int`.
+pub(crate) const PARAM_GROUP: u32 = 1 << 9;
+/// A parameter written without a list, as in `x => x`.
+pub(crate) const BARE_PARAM: u32 = 1 << 10;
+/// Not searched for the parameter list: bodies, receivers and results.
+pub(crate) const NOT_PARAMS: u32 = 1 << 11;
+/// Left out of duplication: imports, package clauses, includes.
+pub(crate) const NOT_DUPLICATED: u32 = 1 << 12;
+
+/// Token flags.
+pub(crate) const BOOLEAN_OPERATOR: u32 = 1 << 16;
+pub(crate) const IDENTIFIER: u32 = 1 << 17;
+pub(crate) const ELSE: u32 = 1 << 18;
+/// Tokens that are left out of the token stream: layout tokens such as Python's indents.
+pub(crate) const LAYOUT: u32 = 1 << 19;
+
+/// The flags of every kind of a language.
+#[derive(Debug)]
+pub(crate) struct Table {
+    flags: Vec<u32>,
+}
+
+impl Table {
+    pub(crate) fn get(&self, kind: SyntaxKind) -> u32 {
+        self.flags.get(usize::from(kind.raw())).copied().unwrap_or(0)
+    }
+}
+
+struct Spec {
+    named_functions: &'static [&'static str],
+    anonymous_functions: &'static [&'static str],
+    names_function: &'static [&'static str],
+    decisions: &'static [&'static str],
+    cases: &'static [&'static str],
+    nesting: &'static [&'static str],
+    param_lists: &'static [&'static str],
+    params: &'static [&'static str],
+    param_groups: &'static [&'static str],
+    bare_params: &'static [&'static str],
+    not_params: &'static [&'static str],
+    not_duplicated: &'static [&'static str],
+    boolean_operators: &'static [&'static str],
+    identifiers: &'static [&'static str],
+    layout: &'static [&'static str],
+}
+
+const GO: Spec = Spec {
+    named_functions: &["FUNC_DECL"],
+    anonymous_functions: &["FUNC_LIT"],
+    names_function: &[],
+    decisions: &["IF_STMT", "FOR_STMT", "CASE_CLAUSE", "COMM_CLAUSE"],
+    cases: &["CASE_CLAUSE", "COMM_CLAUSE"],
+    nesting: &["IF_STMT", "FOR_STMT", "CASE_CLAUSE", "COMM_CLAUSE"],
+    param_lists: &["PARAM_LIST"],
+    params: &["PARAM_DECL"],
+    param_groups: &["PARAM_DECL"],
+    bare_params: &[],
+    not_params: &["BLOCK", "RECEIVER", "RESULT"],
+    not_duplicated: &["PACKAGE_CLAUSE", "IMPORT_DECL"],
+    boolean_operators: &["AMP_AMP", "PIPE_PIPE"],
+    identifiers: &["IDENT"],
+    layout: &[],
+};
+
+const PYTHON: Spec = Spec {
+    named_functions: &["FUNCTION_DEF"],
+    anonymous_functions: &["LAMBDA_EXPR"],
+    names_function: &[],
+    decisions: &[
+        "IF_STMT",
+        "ELIF_CLAUSE",
+        "WHILE_STMT",
+        "FOR_STMT",
+        "EXCEPT_CLAUSE",
+        "CASE_CLAUSE",
+        "CONDITIONAL_EXPR",
+        "COMP_FOR",
+        "COMP_IF",
+    ],
+    cases: &[],
+    nesting: &["IF_STMT", "WHILE_STMT", "FOR_STMT", "EXCEPT_CLAUSE", "CASE_CLAUSE", "CONDITIONAL_EXPR"],
+    param_lists: &["PARAMETERS"],
+    params: &["PARAM", "STAR_PARAM", "DOUBLE_STAR_PARAM"],
+    param_groups: &[],
+    bare_params: &[],
+    not_params: &["BLOCK"],
+    not_duplicated: &["IMPORT_STMT", "IMPORT_FROM_STMT"],
+    boolean_operators: &["AND_KW", "OR_KW"],
+    identifiers: &["IDENT"],
+    layout: &["NEWLINE", "INDENT", "DEDENT"],
+};
+
+const JAVA: Spec = Spec {
+    named_functions: &["METHOD_DECL", "CONSTRUCTOR_DECL", "COMPACT_CONSTRUCTOR_DECL"],
+    anonymous_functions: &["LAMBDA_EXPR"],
+    names_function: &[],
+    decisions: &[
+        "IF_STMT",
+        "WHILE_STMT",
+        "DO_STMT",
+        "FOR_STMT",
+        "FOREACH_STMT",
+        "CATCH_CLAUSE",
+        "CONDITIONAL_EXPR",
+        "SWITCH_LABEL",
+    ],
+    cases: &["SWITCH_LABEL"],
+    nesting: &[
+        "IF_STMT",
+        "WHILE_STMT",
+        "DO_STMT",
+        "FOR_STMT",
+        "FOREACH_STMT",
+        "CATCH_CLAUSE",
+        "CONDITIONAL_EXPR",
+        "SWITCH_GROUP",
+        "SWITCH_RULE",
+    ],
+    param_lists: &["PARAM_LIST"],
+    params: &["PARAM"],
+    param_groups: &[],
+    bare_params: &["PARAM"],
+    not_params: &["BLOCK"],
+    not_duplicated: &["PACKAGE_DECL", "IMPORT_DECL"],
+    boolean_operators: &["AMP2", "PIPE2"],
+    identifiers: &["IDENT"],
+    layout: &[],
+};
+
+const TS: Spec = Spec {
+    named_functions: &["FUNCTION_DECL", "METHOD", "CONSTRUCTOR", "GET_ACCESSOR", "SET_ACCESSOR"],
+    anonymous_functions: &["FUNCTION_EXPR", "ARROW_FUNCTION"],
+    names_function: &["DECLARATOR", "PROPERTY", "PROPERTY_DECL"],
+    decisions: &[
+        "IF_STMT",
+        "WHILE_STMT",
+        "DO_STMT",
+        "FOR_STMT",
+        "FOR_IN_STMT",
+        "FOR_OF_STMT",
+        "CASE_CLAUSE",
+        "CATCH_CLAUSE",
+        "CONDITIONAL_EXPR",
+    ],
+    cases: &[],
+    nesting: &[
+        "IF_STMT",
+        "WHILE_STMT",
+        "DO_STMT",
+        "FOR_STMT",
+        "FOR_IN_STMT",
+        "FOR_OF_STMT",
+        "CASE_CLAUSE",
+        "DEFAULT_CLAUSE",
+        "CATCH_CLAUSE",
+        "CONDITIONAL_EXPR",
+    ],
+    param_lists: &["PARAM_LIST"],
+    params: &["PARAM"],
+    param_groups: &[],
+    bare_params: &["NAME"],
+    not_params: &["BLOCK"],
+    not_duplicated: &["IMPORT_DECL"],
+    boolean_operators: &["AMP2", "PIPE2", "QUESTION2"],
+    identifiers: &["IDENT", "PRIVATE_NAME"],
+    layout: &[],
+};
+
+const C: Spec = Spec {
+    named_functions: &["FUNCTION_DEF"],
+    anonymous_functions: &[],
+    names_function: &[],
+    decisions: &["IF_STMT", "WHILE_STMT", "DO_STMT", "FOR_STMT", "CASE_LABEL", "CONDITIONAL_EXPR"],
+    cases: &[],
+    nesting: &["IF_STMT", "WHILE_STMT", "DO_STMT", "FOR_STMT", "SWITCH_STMT", "CONDITIONAL_EXPR"],
+    param_lists: &["PARAM_LIST"],
+    params: &["PARAM"],
+    param_groups: &[],
+    bare_params: &[],
+    not_params: &["COMPOUND_STMT"],
+    not_duplicated: &["INCLUDE_DIRECTIVE"],
+    boolean_operators: &["AMP2", "PIPE2"],
+    identifiers: &["IDENT"],
+    layout: &[],
+};
+
+fn spec(language: &Language) -> &'static Spec {
+    match language.name {
+        "go" => &GO,
+        "python" => &PYTHON,
+        "java" => &JAVA,
+        "c" => &C,
+        // JavaScript, TypeScript and TSX share their kinds.
+        _ => &TS,
+    }
+}
+
+fn build(language: &Language) -> Table {
+    let spec = spec(language);
+    let own = language.kind_names;
+    let mut flags = vec![0; usize::from(SyntaxKind::FIRST_LANGUAGE) + own.len()];
+    let groups: [(&[&str], u32); 15] = [
+        (spec.named_functions, NAMED_FUNCTION),
+        (spec.anonymous_functions, ANONYMOUS_FUNCTION),
+        (spec.names_function, NAMES_FUNCTION),
+        (spec.decisions, DECISION),
+        (spec.cases, CASE),
+        (spec.nesting, NESTING),
+        (&["IF_STMT"], IF),
+        (spec.param_lists, PARAM_LIST),
+        (spec.params, PARAM),
+        (spec.param_groups, PARAM_GROUP),
+        (spec.bare_params, BARE_PARAM),
+        (spec.not_params, NOT_PARAMS),
+        (spec.not_duplicated, NOT_DUPLICATED),
+        (spec.boolean_operators, BOOLEAN_OPERATOR),
+        (spec.identifiers, IDENTIFIER),
+    ];
+    for (index, name) in own.iter().enumerate() {
+        let slot = &mut flags[usize::from(SyntaxKind::FIRST_LANGUAGE) + index];
+        for (names, flag) in groups {
+            if names.contains(name) {
+                *slot |= flag;
+            }
+        }
+        if *name == "ELSE_KW" {
+            *slot |= ELSE;
+        }
+        if spec.layout.contains(name) {
+            *slot |= LAYOUT;
+        }
+    }
+    Table { flags }
+}
+
+static TABLES: Mutex<Vec<(usize, Arc<Table>)>> = Mutex::new(Vec::new());
+
+/// The table of a language, built on first use. There is one per language.
+pub(crate) fn table(language: &'static Language) -> Arc<Table> {
+    let address = std::ptr::from_ref(language) as usize;
+    let mut tables = TABLES.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some((_, table)) = tables.iter().find(|(a, _)| *a == address) {
+        return Arc::clone(table);
+    }
+    let table = Arc::new(build(language));
+    tables.push((address, Arc::clone(&table)));
+    table
+}

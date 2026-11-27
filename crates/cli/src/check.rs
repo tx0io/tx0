@@ -100,6 +100,11 @@ impl<'a> Tree<'a> {
         self.checker.check_text(&self.request(&[]), path, text)
     }
 
+    /// The cache, when this process holds it.
+    pub(crate) fn cache(&self) -> Option<&SegmentStore> {
+        self.cache.as_ref()
+    }
+
     /// Writes what was added to the cache.
     pub(crate) fn sync(&self) {
         if let Some(cache) = &self.cache {

@@ -231,8 +231,14 @@ impl Checker {
                 analysis: None,
             }));
         };
-        let analysis = analyze(pack, &rules, &entry.path, &text);
+        // The measures of the file come from the same parse and are cached beside the analysis.
+        let (analysis, measures) = tx0_rule::analyze_measured(pack, &rules, &entry.path, &text);
         self.store(request, key, &analysis);
+        if let (Some(cache), Some(measures)) = (request.cache, measures) {
+            for (key, bytes) in tx0_metrics::cache::entries(pack.language, &entry.content, &measures) {
+                let _ = cache.insert(key, &bytes);
+            }
+        }
         Ok(Some(FileOutcome {
             path: entry.path.clone(),
             cached: false,

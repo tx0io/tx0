@@ -129,6 +129,7 @@ impl Server<'_> {
                     "suppress" => self.suppress(&args),
                     "rules" => self.rules(&args),
                     "status" => self.status(),
+                    "metrics" => self.metrics(&args),
                     _ => return Err(RpcError::new(codes::INVALID_PARAMS, format!("unknown tool `{name}`"))),
                 };
                 // Failures of a tool are results the agent should see, not protocol errors.
@@ -375,6 +376,33 @@ impl Server<'_> {
         crate::check::rules_listing(&self.root, path.as_deref(), true)
             .map(Reply::text)
             .map_err(|e| describe(&e))
+    }
+
+    fn metrics(&self, args: &Args<'_>) -> Result<Reply, String> {
+        let scope = self.scope(args)?;
+        let tree = self.tree()?;
+        let (text, structured) = crate::quality::metrics_tool(
+            &tree,
+            &scope,
+            args.integer("top")?,
+            args.string("sort")?.as_deref(),
+        )?;
+        Ok(Reply { text, structured: Some(structured) })
+    }
+
+    /// The paths of a tool call, relative to the root; empty for the whole tree.
+    fn scope(&self, args: &Args<'_>) -> Result<Vec<String>, String> {
+        let mut scope = Vec::new();
+        for path in args.strings("paths")? {
+            let path = self.relative(&path)?;
+            if path.is_empty() {
+                return Ok(Vec::new());
+            }
+            scope.push(path);
+        }
+        scope.sort();
+        scope.dedup();
+        Ok(scope)
     }
 
     fn status(&self) -> Result<Reply, String> {
@@ -632,6 +660,12 @@ fn tools() -> Value {
             "status",
             "Say which tree and configuration the server uses, and the counts and gate of the last check.",
             r#"{"type":"object","properties":{}}"#,
+            None,
+        ),
+        tool(
+            "metrics",
+            "Measure the tree or some paths: lines of code, comment lines, complexity, nesting (complexity weighted by depth), length and parameters of functions, with totals and the functions that rank highest. Read-only.",
+            crate::quality::METRICS_INPUT,
             None,
         ),
     ])

@@ -69,7 +69,7 @@ fn an_agent_initializes_lists_and_calls_the_tools() {
 
     let tools = array_at(&replies[2], "result.tools");
     let names: Vec<&str> = tools.iter().map(|t| str_at(t, "name")).collect();
-    assert_eq!(names, ["check", "check_text", "fix", "explain", "suppress", "rules", "status"]);
+    assert_eq!(names, ["check", "check_text", "fix", "explain", "suppress", "rules", "status", "metrics"]);
     for tool in tools {
         assert_eq!(str_at(tool, "inputSchema.type"), "object");
         assert!(!str_at(tool, "description").is_empty());

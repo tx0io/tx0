@@ -52,6 +52,20 @@ impl Effective {
     }
 }
 
+impl Config {
+    /// Whether `path` matches `exclude` and is not analysed at all.
+    #[must_use]
+    pub fn excludes(&self, path: &str) -> bool {
+        self.exclude.iter().any(|glob| matches_path(glob, path))
+    }
+}
+
+/// Whether `path` matches one of `globs`, written as in `exclude`.
+#[must_use]
+pub fn matches_any(globs: &[String], path: &str) -> bool {
+    globs.iter().any(|glob| matches_path(glob, path))
+}
+
 /// The rules that run on `path`, sorted by id. `path` is relative to the root, separated by
 /// `/`.
 #[must_use]

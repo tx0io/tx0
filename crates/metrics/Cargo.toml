@@ -1,0 +1,23 @@
+[package]
+name = "tx0-metrics"
+description = "Measures of source files: lines, complexity, functions, and token streams for finding duplicated code."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+tx0-fingerprint.workspace = true
+tx0-syntax.workspace = true
+
+[dev-dependencies]
+tx0-c-rules.workspace = true
+tx0-go-rules.workspace = true
+tx0-java-rules.workspace = true
+tx0-python-rules.workspace = true
+tx0-ts.workspace = true
+tx0-ts-rules.workspace = true
+
+[lints]
+workspace = true

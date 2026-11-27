@@ -123,6 +123,7 @@ tx0 fix                         # apply the fixes that keep behaviour; --unsafe 
 tx0 fix --dry-run --diff        # show them as a diff instead
 tx0 explain tx0/go:self-assignment
 tx0 rules --path src/main.go    # the rules, and whether each runs on a file
+tx0 metrics                     # lines, complexity and nesting of files and functions
 tx0 help                        # every command and option
 ```
 
@@ -147,9 +148,9 @@ error and 3 when tx0 could not run. Without a gate, any finding fails it.
   and offers fixes as quick fixes.
 - `tx0 mcp` is a tool server for coding agents, speaking the Model Context Protocol over
   standard input and output, with the tools `check`, `check_text` (for content not saved
-  yet), `fix`, `explain`, `suppress`, `rules` and `status`. Results come as structured
-  content and as text in the agent format. For Claude Code, for example:
-  `claude mcp add tx0 -- tx0 mcp`.
+  yet), `fix`, `explain`, `suppress`, `rules`, `status` and the read-only `metrics`.
+  Results come as structured content and as text in the agent format. For Claude Code,
+  for example: `claude mcp add tx0 -- tx0 mcp`.
 - `tx0 hook` is meant for the post-edit hooks of coding agents. It checks the edited files,
   taken from the hook's JSON on standard input or from its arguments, and when it finds
   something new against the last commit, it prints that on standard error and exits with 2,
@@ -242,6 +243,13 @@ if x <= x {
 A suppression needs a reason. One that has expired or no longer matches anything is
 reported itself.
 
+## Metrics
+
+`tx0 metrics` reports lines of code, comment lines, complexity, a nesting-weighted
+complexity, length and parameters of every function, with totals, in a human or a JSON
+format. The measures are taken in the same pass as the rules and cached with them.
+[docs/metrics.md](docs/metrics.md) defines each measure.
+
 ## Speed
 
 [ARCHITECTURE.md](ARCHITECTURE.md) explains how fingerprints let tx0 skip unchanged files
@@ -312,6 +320,8 @@ are added.
 | [`tx0-query`](crates/query) | Incremental computation with early cutoff |
 | [`tx0-store`](crates/store) | Content-addressed stores: append-only segments with collection to a budget, and a plain directory layout |
 | [`tx0-index`](crates/index) | File index that reads only changed files, git-compatible ignore rules, a Merkle tree |
+| [`tx0-metrics`](crates/metrics) | Measures of files and functions, and token streams for finding duplicated code |
+| [`tx0-quality`](crates/quality) | Metrics of a tree and their reports |
 | [`tx0-config`](crates/config) | The rule catalog, `tx0.toml`, and which rules apply to a file and why |
 | [`tx0-diagnostics`](crates/diagnostics) | Findings and fixes, written for people, as JSON lines and as SARIF |
 | [`tx0-sys`](crates/sys) | Change notifications from the operating system; the only crate with `unsafe` |
