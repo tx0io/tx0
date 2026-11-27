@@ -94,12 +94,24 @@ finds and why it is precise.
 | `tx0/ts:wrong-loop-direction` | default | warning | bug | a loop steps its counter away from the bound of its condition |
 | `tx0/ts:array-callback-return` | recommended | warning | bug | the callback of an array method that uses its result never returns one |
 | `tx0/ts:await-in-loop` | recommended | warning | performance | `await` inside a loop runs the iterations one after another |
+| `tx0/ts:branch-count` | recommended | warning | maintainability | a function has more decision points than the configured maximum |
+| `tx0/ts:case-count` | recommended | warning | maintainability | a switch has more cases than the configured maximum |
 | `tx0/ts:cond-assign` | recommended | warning | bug | a condition is an assignment, which may be a mistyped comparison |
+| `tx0/ts:deep-function-nesting` | recommended | warning | maintainability | functions are nested inside each other deeper than the configured maximum |
 | `tx0/ts:fallthrough` | recommended | warning | bug | a case of a switch runs on into the next without a comment saying so |
+| `tx0/ts:logical-operator-count` | recommended | warning | maintainability | an expression chains more `&&`, `||` and `??` operators than the configured maximum |
+| `tx0/ts:long-function-body` | recommended | warning | maintainability | a function body spans more lines than the configured maximum |
+| `tx0/ts:nesting-depth` | recommended | warning | maintainability | control statements are nested deeper than the configured maximum |
+| `tx0/ts:nesting-weighted-complexity` | recommended | warning | maintainability | a function's branches, weighted by how deeply they are nested, add up to more than the configured maximum |
+| `tx0/ts:parameter-count` | recommended | warning | maintainability | a function takes more parameters than the configured maximum |
 | `tx0/ts:sparse-array` | recommended | warning | bug | an array literal has a hole between two elements |
+| `tx0/ts:class-member-count` | strict | warning | maintainability | a class declares more members than the configured maximum |
 | `tx0/ts:eqeqeq` | strict | warning | style | `==` or `!=` compares with type conversion |
+| `tx0/ts:file-length` | strict | warning | maintainability | a file has more lines of code than the configured maximum |
+| `tx0/ts:line-length` | strict | warning | style | a line is longer than the configured maximum |
 | `tx0/ts:no-var` | strict | warning | style | a variable is declared with `var` |
 | `tx0/ts:prefer-const` | strict | warning | style | a variable declared with `let` is never assigned again |
+| `tx0/ts:return-count` | strict | warning | maintainability | a function has more `return` statements than the configured maximum |
 | `tx0/ts:self-comparison` | strict | warning | style | a value is compared with itself to test for NaN |
 
 ## Java

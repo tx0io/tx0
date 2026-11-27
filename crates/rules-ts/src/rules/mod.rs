@@ -38,10 +38,25 @@ mod unsafe_negation;
 mod unthrown_error;
 mod wrong_loop_direction;
 
+// Maintainability, conventions and security patterns.
+mod branch_count;
+mod case_count;
+mod class_member_count;
+mod deep_function_nesting;
+mod file_length;
+mod line_length;
+mod logical_operator_count;
+mod long_function_body;
+mod nesting_depth;
+mod nesting_weighted_complexity;
+mod parameter_count;
+mod return_count;
+mod shape;
+
 /// Every rule of the pack.
 #[must_use]
 pub fn all() -> Vec<Box<dyn Rule>> {
-    vec![
+    let mut rules: Vec<Box<dyn Rule>> = vec![
         Box::new(self_assignment::SelfAssignment::new()),
         Box::new(identical_operands::IdenticalOperands::new()),
         Box::new(unreachable_code::UnreachableCode::new()),
@@ -73,6 +88,26 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(prefer_const::PreferConst::new()),
         Box::new(no_var::NoVar::new()),
         Box::new(eqeqeq::Eqeqeq::new()),
+    ];
+    rules.extend(maintainability());
+    rules
+}
+
+/// The rules for maintainability, conventions and security patterns.
+fn maintainability() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(long_function_body::LongFunctionBody::new()),
+        Box::new(parameter_count::ParameterCount::new()),
+        Box::new(nesting_depth::NestingDepth::new()),
+        Box::new(branch_count::BranchCount::new()),
+        Box::new(nesting_weighted_complexity::NestingWeightedComplexity::new()),
+        Box::new(logical_operator_count::LogicalOperatorCount::new()),
+        Box::new(return_count::ReturnCount::new()),
+        Box::new(file_length::FileLength::new()),
+        Box::new(case_count::CaseCount::new()),
+        Box::new(deep_function_nesting::DeepFunctionNesting::new()),
+        Box::new(line_length::LineLength::new()),
+        Box::new(class_member_count::ClassMemberCount::new()),
     ]
 }
 
