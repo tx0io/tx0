@@ -22,16 +22,30 @@ millisecond of a change, and a cold scan takes about half a second on a laptop.
 cargo install --path crates/cli
 
 tx0 check                       # check the tree in the current directory
-tx0 check --format sarif        # for code scanning services; also --format json
-tx0 check --since main          # only findings on lines changed since main
+tx0 check src/server            # check part of it, with the tree's tx0.toml
+tx0 check --changed             # only findings that are new in uncommitted changes
+tx0 check --since main          # only findings that are new since main
+tx0 check --format sarif        # for code scanning services; also json and agent
 tx0 fix                         # apply the fixes that keep behaviour; --unsafe for the rest
+tx0 fix --dry-run --diff        # show them as a diff instead
+tx0 explain tx0/go:self-assignment
 tx0 rules --path src/main.go    # the rules, and whether each runs on a file
-tx0 explain tx0/go:self-assignment src/main.go
 ```
 
-`tx0 check` exits with 1 when it reports findings. Results are cached per file, so a second
-run only looks at what changed. With `--since`, existing findings in old code stay out of
-the way, and only new and changed lines are held to the rules.
+Every finding has a short id, such as `3fa9c2e1`, that stays the same when unrelated code
+changes. Commands take it: `tx0 explain ID` shows the finding with its fix, `tx0 fix
+--finding ID` applies one fix, and `tx0 suppress ID --reason "..."` writes the suppression
+comment in the syntax of the file.
+
+A finding counts as new when its file changed and the same finding, compared by rule and
+identity rather than by line, was not there before. Code that was moved or reformatted keeps
+its old findings out of the report; a change that makes old code unreachable shows up.
+`--new` compares with a baseline written by `tx0 baseline`, and `--delta` with the previous
+check, listing what is new and what was fixed.
+
+Results are cached per file, so a second run only looks at what changed. The exit code is 0
+when the gate passes, 1 when the reported findings fail it, 2 for a usage or configuration
+error and 3 when tx0 could not run. Without a gate, any finding fails it.
 
 ### Configuration
 
@@ -48,6 +62,10 @@ exclude = ["vendor/**"]
 [[overrides]]
 paths = ["**/*_test.go"]
 rules = { "tx0/go:identical-operands" = "off" }
+
+[gate]                        # at most this many reported findings
+errors = 0
+warnings = 20
 ```
 
 Mistakes in it are reported with their line and, for likely typos, the name that was meant.
@@ -67,9 +85,20 @@ reported itself.
 
 - `tx0 lsp` is a language server. It checks open files from the editor's buffer as you type
   and offers fixes as quick fixes.
+- `tx0 check --format agent` writes a compact report for coding agents: a summary line with
+  the gate first, then findings grouped by file, each with its id, the source line and its
+  fix as a diff. It shows at most 50 findings unless told otherwise, and says how many it
+  left out.
 - `tx0 mcp` is a tool server for coding agents, speaking the Model Context Protocol over
-  standard input and output, with the tools `check`, `rules` and `explain`. For Claude Code,
-  for example: `claude mcp add tx0 -- tx0 mcp`.
+  standard input and output, with the tools `check`, `check_text` (for content not saved
+  yet), `fix`, `explain`, `suppress`, `rules` and `status`. Results come as structured
+  content and as text in the agent format. For Claude Code, for example:
+  `claude mcp add tx0 -- tx0 mcp`.
+- `tx0 hook` is meant for the post-edit hooks of coding agents. It checks the edited files,
+  taken from the hook's JSON on standard input or from its arguments, and when it finds
+  something new against the last commit, it prints that on standard error and exits with 2,
+  which Claude Code feeds back to the model.
+- `tx0 init --agents` prints configuration for several clients and a section for AGENTS.md.
 - `tx0 watch` keeps the index of a tree current from change notifications.
 
 ## Principles
