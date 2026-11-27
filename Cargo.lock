@@ -149,6 +149,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "tx0-csharp"
+version = "0.0.0"
+dependencies = [
+ "tx0-fingerprint",
+ "tx0-syntax",
+ "tx0-testkit",
+]
+
+[[package]]
 name = "tx0-dataflow"
 version = "0.0.0"
 dependencies = [
