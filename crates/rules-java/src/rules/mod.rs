@@ -45,6 +45,7 @@ mod accessibility_override;
 mod class_fan_out;
 mod cleartext_url;
 mod command_concatenation;
+mod constant_naming;
 mod cookie_not_secure;
 mod cookie_script_readable;
 mod cors_any_origin;
@@ -52,11 +53,15 @@ mod csrf_disabled;
 mod cyclomatic_complexity;
 mod deep_nesting;
 mod dynamic_class_loading;
+mod exception_name_mismatch;
+mod field_naming;
 mod fixed_seed;
 mod hardcoded_password;
 mod hostname_unchecked;
 mod insecure_cipher_mode;
+mod keyword_as_name;
 mod ldap_unsafe_options;
+mod local_naming;
 mod long_anonymous_class;
 mod long_case;
 mod long_condition;
@@ -65,11 +70,16 @@ mod long_lambda;
 mod long_line;
 mod long_method;
 mod loop_exits;
+mod member_names_differ_by_case;
+mod method_named_like_class;
+mod method_naming;
 mod metrics;
 mod nested_conditional;
 mod nested_switch;
 mod nested_try;
 mod old_tls;
+mod package_naming;
+mod pattern;
 mod polymorphic_typing;
 mod predictable_secret;
 mod shared_temp_file;
@@ -82,6 +92,8 @@ mod too_many_methods;
 mod too_many_parameters;
 mod too_many_returns;
 mod trust_all_certificates;
+mod type_naming;
+mod type_parameter_naming;
 mod unfiltered_deserialization;
 mod weak_cipher;
 mod weak_hash;
@@ -172,6 +184,17 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(nested_switch::NestedSwitch::new()),
         Box::new(nested_try::NestedTry::new()),
         Box::new(loop_exits::LoopExits::new()),
+        Box::new(method_naming::MethodNaming::new()),
+        Box::new(type_naming::TypeNaming::new()),
+        Box::new(constant_naming::ConstantNaming::new()),
+        Box::new(field_naming::FieldNaming::new()),
+        Box::new(local_naming::LocalNaming::new()),
+        Box::new(type_parameter_naming::TypeParameterNaming::new()),
+        Box::new(package_naming::PackageNaming::new()),
+        Box::new(method_named_like_class::MethodNamedLikeClass::new()),
+        Box::new(member_names_differ_by_case::MemberNamesDifferByCase::new()),
+        Box::new(keyword_as_name::KeywordAsName::new()),
+        Box::new(exception_name_mismatch::ExceptionNameMismatch::new()),
     ]
 }
 

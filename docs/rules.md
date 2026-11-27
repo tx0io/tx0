@@ -137,6 +137,7 @@ finds and why it is precise.
 | `tx0/java:cors-any-origin` | recommended | warning | security, cwe-942 | cross-origin requests are allowed from every origin |
 | `tx0/java:equals-null` | recommended | warning | bug | `equals` is called with `null` |
 | `tx0/java:equals-without-hashcode` | recommended | warning | bug | a class overrides `equals` but not `hashCode` |
+| `tx0/java:exception-name-mismatch` | recommended | warning | smell | a class whose name ends in `Exception` is not a `Throwable` |
 | `tx0/java:forgery-protection-off` | recommended | warning | security, cwe-352 | the protection against cross-site request forgery is switched off |
 | `tx0/java:hardcoded-password` | recommended | warning | security, cwe-798 | a password or secret is written in the source as a string literal |
 | `tx0/java:hostname-unchecked` | recommended | warning | security, cwe-297 | a hostname verifier accepts every host |
@@ -144,6 +145,7 @@ finds and why it is precise.
 | `tx0/java:insecure-cipher-mode` | recommended | warning | security, cwe-327 | a cipher is requested in ECB mode, or RSA without padding |
 | `tx0/java:integer-division` | recommended | warning | bug | an integer division is converted to a floating-point number after the fraction is lost |
 | `tx0/java:json-chosen-class` | recommended | warning | security, cwe-502 | JSON input is allowed to name the Java class it is turned into |
+| `tx0/java:method-named-like-class` | recommended | warning | bug, smell | a method has the name of its class, so it is not a constructor |
 | `tx0/java:predictable-secret` | recommended | warning | security, cwe-330 | a password, token or salt comes from a random generator that can be predicted |
 | `tx0/java:sql-concatenation` | recommended | warning | security, cwe-89 | SQL text is built from strings and values and then run |
 | `tx0/java:static-iv` | recommended | warning | security, cwe-329 | an initialization vector is a constant or an array of zeros |
@@ -157,12 +159,16 @@ finds and why it is precise.
 | `tx0/java:accessibility-override` | strict | warning | security, smell | reflection is told to ignore the access modifiers of a member |
 | `tx0/java:bool-literal-comparison` | strict | warning | style | a value is compared with `true` or `false` |
 | `tx0/java:class-fan-out` | strict | warning | maintainability | a class refers to more distinct types than the limit |
+| `tx0/java:constant-naming` | strict | warning | style | the name of a constant does not match the configured pattern |
+| `tx0/java:contextual-keyword-name` | strict | warning | smell | a declaration is named with a word that later Java versions made a keyword |
 | `tx0/java:cookie-script-readable` | strict | warning | security, cwe-1004 | a cookie is created that scripts in the page can read |
 | `tx0/java:cyclomatic-complexity` | strict | warning | maintainability | a method has more independent paths through it than the limit |
 | `tx0/java:deep-nesting` | strict | warning | maintainability | control statements are nested deeper than the limit |
 | `tx0/java:diamond` | strict | warning | style | the type arguments of an instance creation repeat those of the declared type |
 | `tx0/java:dynamic-class-loading` | strict | warning | security, cwe-470 | a class is loaded by a name computed at run time |
 | `tx0/java:field-count` | strict | warning | maintainability | the number of fields of a class is above the limit |
+| `tx0/java:field-naming` | strict | warning | style | the name of a field does not match the configured pattern |
+| `tx0/java:local-naming` | strict | warning | style | the name of a local variable or parameter does not match the configured pattern |
 | `tx0/java:long-anonymous-class` | strict | warning | maintainability | an anonymous class has more lines of code than the limit |
 | `tx0/java:long-boolean-expression` | strict | warning | maintainability | a boolean expression joins more conditions with `&&` and `||` than the limit |
 | `tx0/java:long-case` | strict | warning | maintainability | a `case` of a `switch` has more lines of code than the limit |
@@ -173,14 +179,19 @@ finds and why it is precise.
 | `tx0/java:long-parameter-list` | strict | warning | maintainability | the parameter list of a method or constructor is longer than the limit |
 | `tx0/java:many-loop-jumps` | strict | warning | maintainability | a loop has more exits and restarts than the limit allows |
 | `tx0/java:method-count` | strict | warning | maintainability | the number of methods of a type is above the limit |
+| `tx0/java:method-naming` | strict | warning | style | a method name does not match the configured pattern |
+| `tx0/java:names-differ-by-case` | strict | warning | smell | a field name differs from a method name only in case |
 | `tx0/java:nan-check` | strict | warning | style | a number is compared with itself to test for NaN |
 | `tx0/java:nested-conditional` | strict | warning | style | a conditional expression `?:` is nested in another one |
 | `tx0/java:nested-switch` | strict | warning | style | a `switch` is nested inside another `switch` |
 | `tx0/java:nested-try` | strict | warning | style | a `try` with handlers is nested in the block of another one |
 | `tx0/java:nesting-weighted-complexity` | strict | warning | maintainability | a method's branches, weighted by how deep they are nested, add up past the limit |
 | `tx0/java:optional-null-comparison` | strict | warning | style | an `Optional` is compared with `null` |
+| `tx0/java:package-naming` | strict | warning | style | the name of a package does not match the configured pattern |
 | `tx0/java:return-count` | strict | warning | maintainability | the number of `return` statements in a method is above the limit |
 | `tx0/java:shared-temp-file` | strict | warning | security, cwe-377 | a temporary file is created with the default permissions of the process |
+| `tx0/java:type-naming` | strict | warning | style | a class, interface, enum or record name does not match the configured pattern |
+| `tx0/java:type-parameter-naming` | strict | warning | style | the name of a type parameter does not match the configured pattern |
 | `tx0/java:unencrypted-url` | strict | warning | security, cwe-319 | a connection address uses a protocol without encryption |
 | `tx0/java:unfiltered-deserialization` | strict | warning | security, cwe-502 | objects are deserialized from a stream without a filter on their classes |
 
