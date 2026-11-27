@@ -1,6 +1,7 @@
 #![allow(dead_code)]
 
 pub(crate) mod generate;
+pub(crate) mod reference;
 
 use tx0_syntax::SyntaxTree;
 use tx0_ts::Dialect;
