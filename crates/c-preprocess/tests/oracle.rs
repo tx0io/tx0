@@ -11,6 +11,25 @@
 //! sources with their testsuite, the SQLite amalgamation, curl and Redis in `c-corpus`,
 //! and the Linux kernel in `linux`. `TX0_PP_SHOW=n` lists the first n differences, and
 //! `TX0_PP_SAMPLE=n` sets how many kernel files are taken.
+//!
+//! Of GCC's preprocessor testsuite, every file whose options are implemented and on which
+//! `gcc -E` succeeds gives GCC's tokens. Files that need one of the options in
+//! [`UNSUPPORTED`] are left out:
+//!
+//! - `-C` and `-CC` keep comments in the output, as tokens of their own, which this
+//!   preprocessor does not have; the comparison drops comments, so it could not check
+//!   them either.
+//! - `-dU` prints definitions where macros are used or tested, in an order GCC derives
+//!   from its own bookkeeping.
+//! - `-M` and `-MM` print dependencies instead of tokens; `-fdebug-cpp` prints GCC's
+//!   internal locations.
+//! - `-traditional-cpp`, `-fpreprocessed` and `-fdirectives-only` are other
+//!   preprocessors: the pre-standard one, one for text already preprocessed, and one that
+//!   carries out directives without replacing macros.
+//!
+//! Lines are compared where the tokens agree. The line of a token after a string with a
+//! line splice in it is where `gcc -E` prints it, which is the line the string starts on,
+//! not the line the token is on; this is the only kind of line difference left.
 
 mod support;
 
@@ -77,13 +96,17 @@ const UNSUPPORTED: &[&str] = &[
     "-fdebug-cpp",
 ];
 
-/// The options of a testsuite file from its `dg-options` line, or `None` if it needs one
-/// this preprocessor does not implement.
+/// The options of a testsuite file from its `dg-options` and `dg-additional-options`
+/// lines, or `None` if it needs one this preprocessor does not implement.
 fn dg_options(text: &str) -> Option<Vec<String>> {
     let mut out = Vec::new();
     for line in text.lines() {
-        let Some(at) = line.find("dg-options \"") else { continue };
-        let rest = &line[at + 12..];
+        let Some(rest) = ["dg-options \"", "dg-additional-options \""]
+            .iter()
+            .find_map(|key| line.find(key).map(|at| &line[at + key.len()..]))
+        else {
+            continue;
+        };
         let Some(end) = rest.find('"') else { continue };
         for option in split_command(&rest[..end]) {
             if UNSUPPORTED.iter().any(|u| option == *u || option.starts_with(&format!("{u}="))) {
@@ -107,7 +130,7 @@ fn dg_options(text: &str) -> Option<Vec<String>> {
             out.push(option);
         }
     }
-    if text.contains("dg-do compile { target c++") || text.contains("dg-additional-options") {
+    if text.contains("dg-do compile { target c++") {
         return None;
     }
     let epoch = "dg-set-compiler-env-var SOURCE_DATE_EPOCH \"";

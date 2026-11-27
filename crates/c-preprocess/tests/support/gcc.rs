@@ -211,12 +211,13 @@ impl Report {
     pub(crate) fn print(&self, name: &str) {
         println!(
             "{name}: {} files compared ({} skipped because gcc failed or the test needs an unsupported option), \
-             {} equal ({:.1} %), tokens agreeing {:.3} %, lines agreeing {:.2} % of {} tokens",
+             {} equal ({:.1} %), tokens agreeing {:.3} % of {}, lines agreeing {:.2} % of {} tokens",
             self.files,
             self.skipped,
             self.equal,
             percent(self.equal, self.files),
             percent(self.agreeing_tokens, self.tokens),
+            self.tokens,
             percent(self.lines_agreeing, self.lines_compared),
             self.lines_compared
         );
