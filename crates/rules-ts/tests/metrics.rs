@@ -283,14 +283,14 @@ function level1() {
 fn line_length() {
     let long_code = format!(
         "const value = compute({});",
-        (0..40).map(|i| format!("a{i}")).collect::<Vec<_>>().join(", ")
+        (0..50).map(|i| format!("a{i}")).collect::<Vec<_>>().join(", ")
     );
-    let long_string = format!("const url = \"https://example.com/{}\";", "x".repeat(150));
-    let long_comment = format!("const x = 1; // {}", "y".repeat(150));
+    let long_string = format!("const url = \"https://example.com/{}\";", "x".repeat(200));
+    let long_comment = format!("const x = 1; // {}", "y".repeat(200));
     example(
         "line-length",
         &format!(
-            "{long_code} // want \"this line is longer than 150 characters\"\n{long_string}\n{long_comment}\nconst short = 1;\n"
+            "{long_code} // want \"this line is longer than 180 characters\"\n{long_string}\n{long_comment}\nconst short = 1;\n"
         ),
     );
 }

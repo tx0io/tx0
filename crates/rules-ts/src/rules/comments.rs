@@ -2,7 +2,7 @@
 
 use tx0_diagnostics::Span;
 use tx0_rule::Context;
-use tx0_syntax::{SyntaxNode, SyntaxTree, TriviaClass};
+use tx0_syntax::{NodeId, SyntaxNode, SyntaxTree, TriviaClass};
 
 /// A comment with where it is and the node of the token it precedes.
 pub(super) struct Comment<'a> {
@@ -11,8 +11,9 @@ pub(super) struct Comment<'a> {
     pub(super) next: SyntaxNode<'a>,
 }
 
-/// The spans of the comments of a file, found once for every rule that asks.
-struct Spans(Vec<(u32, u32)>);
+/// The spans of the comments of a file with the node of the token after each, found once
+/// for every rule that asks.
+struct Spans(Vec<(u32, u32, NodeId)>);
 
 impl Spans {
     fn new(tree: &SyntaxTree) -> Self {
@@ -30,7 +31,7 @@ impl Spans {
                 rest.iter().position(|b| *b == b'\n' || *b == b'\r').unwrap_or(rest.len())
             };
             let end = u32::try_from(start + len).unwrap_or(u32::MAX);
-            out.push((piece.start, end));
+            out.push((piece.start, end, tree.token_at_offset(end).parent().id()));
         }
         Self(out)
     }
@@ -45,10 +46,10 @@ pub(super) fn all<'a>(cx: &Context<'a>) -> Vec<Comment<'a>> {
     spans
         .0
         .iter()
-        .map(|&(start, end)| Comment {
+        .map(|&(start, end, next)| Comment {
             text: text.get(start as usize..end as usize).unwrap_or(""),
             span: Span::new(start, end),
-            next: tree.token_at_offset(end).parent(),
+            next: tree.node(next),
         })
         .collect()
 }

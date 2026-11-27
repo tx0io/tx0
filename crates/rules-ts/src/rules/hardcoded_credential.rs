@@ -63,6 +63,10 @@ impl Rule for HardcodedCredential {
         }
         for assignment in cx.nodes_of(ASSIGN_EXPR) {
             let Some(op) = operation(assignment).filter(|op| op.operator == "=") else { continue };
+            // Most values are not strings, which is cheaper to see than the name.
+            if calls::string(op.right).is_none() {
+                continue;
+            }
             let Some(name) = calls::path(op.left).and_then(|p| p.last().copied()) else { continue };
             found.extend(pair(name, Some(op.right)));
         }
@@ -72,6 +76,9 @@ impl Rule for HardcodedCredential {
                 continue;
             };
             for (side, other) in [(op.left, op.right), (op.right, op.left)] {
+                if calls::string(other).is_none() {
+                    continue;
+                }
                 if let Some(name) = calls::path(side).and_then(|p| p.last().copied()) {
                     found.extend(pair(name, Some(other)));
                 }

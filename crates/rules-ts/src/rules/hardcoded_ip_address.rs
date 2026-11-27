@@ -74,7 +74,12 @@ impl Rule for HardcodedIpAddress {
 
     fn check(&self, cx: &mut Context<'_>) {
         for literal in cx.nodes_of(LITERAL) {
-            let Some(token) = literal.first_token().filter(|t| t.kind() == STRING) else { continue };
+            // An address has at least three dots and seven bytes besides the quotes.
+            let Some(token) = literal.first_token().filter(|t| {
+                t.kind() == STRING && t.text().len() >= 9 && t.text().split(|b| *b == b'.').count() >= 4
+            }) else {
+                continue;
+            };
             let Some(text) = string_value(token.text()) else { continue };
             let Some(ip) = address(&text) else { continue };
             if !reserved(ip) {

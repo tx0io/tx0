@@ -47,7 +47,11 @@ impl Rule for DuplicateString {
         let max = shape::limit(cx, "max");
         let mut seen: BTreeMap<String, (tx0_syntax::SyntaxNode<'_>, usize)> = BTreeMap::new();
         for literal in cx.nodes_of(LITERAL) {
-            let Some(token) = literal.first_token().filter(|t| t.kind() == STRING) else { continue };
+            // Ten characters and the quotes take at least twelve bytes, escaped or not.
+            let Some(token) = literal.first_token().filter(|t| t.kind() == STRING && t.text().len() >= 12)
+            else {
+                continue;
+            };
             let Some(parent) = literal.parent() else { continue };
             if [IMPORT_DECL, EXPORT_DECL, LITERAL_TYPE, JSX_ATTRIBUTE].contains(&parent.kind()) {
                 continue;

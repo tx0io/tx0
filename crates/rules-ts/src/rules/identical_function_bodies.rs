@@ -1,7 +1,9 @@
-use std::collections::BTreeMap;
+use std::collections::HashMap;
+use std::hash::{DefaultHasher, Hash, Hasher};
 
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_rule::{Context, Rule};
+use tx0_syntax::SyntaxNode;
 use tx0_ts::kind::BLOCK;
 
 use super::{info, shape};
@@ -46,7 +48,9 @@ impl Rule for IdenticalFunctionBodies {
             .filter(|f| shape::body(*f).is_some_and(|b| b.kind() == BLOCK && b.children().count() >= 3))
             .collect();
         functions.sort_by_key(|f| f.id().0);
-        let mut groups: BTreeMap<Vec<u8>, tx0_syntax::SyntaxNode<'_>> = BTreeMap::new();
+        // The first body of each kind by its number of tokens and a hash of their texts;
+        // bodies with the same key are compared token by token.
+        let mut groups: HashMap<(usize, u64), SyntaxNode<'_>> = HashMap::new();
         for function in functions {
             let Some(body) = shape::body(function) else { continue };
             let tokens = body.token_ids().len();
@@ -54,12 +58,15 @@ impl Rule for IdenticalFunctionBodies {
             if tokens > MAX_TOKENS {
                 continue;
             }
-            let mut key = Vec::new();
+            let mut hasher = DefaultHasher::new();
+            let mut count = 0;
             for token in body.tokens().filter(|t| !t.text().is_empty()) {
-                key.extend_from_slice(token.text());
-                key.push(0);
+                token.text().hash(&mut hasher);
+                count += 1;
             }
+            let key = (count, hasher.finish());
             match groups.get(&key) {
+                Some(first) if !same_tokens(shape::body(*first), body) => {}
                 Some(first) => {
                     let Some(head) = shape::head(function) else { continue };
                     let message = format!("this body repeats the one of {}", shape::function_label(*first));
@@ -71,6 +78,20 @@ impl Rule for IdenticalFunctionBodies {
                     groups.insert(key, function);
                 }
             }
+        }
+    }
+}
+
+/// Whether two bodies have the same tokens, apart from comments and spacing.
+fn same_tokens(first: Option<SyntaxNode<'_>>, second: SyntaxNode<'_>) -> bool {
+    let Some(first) = first else { return false };
+    let mut a = first.tokens().filter(|t| !t.text().is_empty());
+    let mut b = second.tokens().filter(|t| !t.text().is_empty());
+    loop {
+        match (a.next(), b.next()) {
+            (None, None) => return true,
+            (Some(x), Some(y)) if x.text() == y.text() => {}
+            _ => return false,
         }
     }
 }

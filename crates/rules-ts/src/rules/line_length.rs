@@ -13,7 +13,7 @@ use super::{info, shape};
 /// The length is counted in characters. A line is left alone when the part past the limit
 /// is inside a string, template, regular expression, JSX text or comment, which often
 /// cannot be broken without changing it, as for a URL; and so are import declarations. The
-/// limit is the parameter `max` (150 characters by default).
+/// limit is the parameter `max` (180 characters by default).
 pub(crate) struct LineLength(RuleInfo);
 
 impl LineLength {
@@ -25,7 +25,7 @@ impl LineLength {
             &["style"],
             "a line is longer than the configured maximum",
         );
-        info.params = vec![shape::integer_param("max", 150, "the most characters on a line")];
+        info.params = vec![shape::integer_param("max", 180, "the most characters on a line")];
         Self(info)
     }
 }
