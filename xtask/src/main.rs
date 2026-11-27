@@ -6,8 +6,8 @@
 //!   listed crate is still used,
 //! - every workspace crate inherits the workspace lints and has a description,
 //! - only `crates/sys` allows `unsafe` code,
-//! - no source or documentation file carries keys of another analyzer's rule catalog
-//!   (keys such as `S0001`): rules here are written from their own descriptions, and a
+//! - no source or documentation file carries keys or the stock headings of another
+//!   analyzer's rule catalog: rules here are written from their own descriptions, and a
 //!   mapping to other catalogs, where one is kept, lives outside the repository.
 //!
 //! `cargo xtask docs [--check]` writes `docs/rules.md` from the rule catalog, or checks that
@@ -97,11 +97,25 @@ fn policy(root: &Path) -> Vec<String> {
 }
 
 /// The first key of another analyzer's rule catalog in `text`: `S` and three to five digits
-/// as a word of their own, or one of that catalog's key prefixes.
+/// as a word of their own, or one of that catalog's key prefixes. Also the stock
+/// headings of that catalog's rule pages, which have no place in this project's own texts.
 fn foreign_rule_key(text: &str) -> Option<String> {
     for prefix in [concat!("RSP", "EC"), concat!("squ", "id:")] {
         if text.contains(prefix) {
             return Some(prefix.to_owned());
+        }
+    }
+    let lower = text.to_lowercase();
+    for phrase in [
+        concat!("noncompliant ", "code example"),
+        concat!("compliant ", "solution"),
+        concat!("ask yourself ", "whether"),
+        concat!("sensitive ", "code example"),
+        concat!("recommended secure ", "coding practices"),
+        concat!("rsp", "ec"),
+    ] {
+        if lower.contains(phrase) {
+            return Some(phrase.to_owned());
         }
     }
     let bytes = text.as_bytes();
@@ -120,18 +134,25 @@ fn foreign_rule_key(text: &str) -> Option<String> {
 }
 
 /// The files a reader of the repository sees as its code and documentation: every `.rs` file
-/// of the crates and every Markdown file under `docs/`. The tasks here are left out, since this
-/// check has to name what it looks for.
+/// of the crates, the Markdown files at the root and every Markdown file under `docs/`. The
+/// tasks here are left out, since this check has to name what it looks for.
 fn text_files(root: &Path) -> Vec<PathBuf> {
     let mut files: Vec<PathBuf> =
         rust_files(root).into_iter().filter(|f| !f.starts_with(root.join("xtask"))).collect();
-    if let Ok(entries) = fs::read_dir(root.join("docs")) {
-        files.extend(
-            entries
-                .filter_map(Result::ok)
-                .map(|e| e.path())
-                .filter(|p| p.extension().is_some_and(|e| e == "md")),
-        );
+    let markdown = |path: &Path| path.extension().is_some_and(|e| e == "md");
+    if let Ok(entries) = fs::read_dir(root) {
+        files.extend(entries.filter_map(Result::ok).map(|e| e.path()).filter(|p| p.is_file() && markdown(p)));
+    }
+    let mut pending = vec![root.join("docs")];
+    while let Some(dir) = pending.pop() {
+        let Ok(entries) = fs::read_dir(&dir) else { continue };
+        for path in entries.filter_map(Result::ok).map(|e| e.path()) {
+            if path.is_dir() {
+                pending.push(path);
+            } else if markdown(&path) {
+                files.push(path);
+            }
+        }
     }
     files.sort();
     files
@@ -248,7 +269,10 @@ mod tests {
         assert_eq!(foreign_rule_key("(S000)").as_deref(), Some("S000"));
         assert_eq!(foreign_rule_key(concat!("see RSP", "EC-12")).as_deref(), Some(concat!("RSP", "EC")));
         assert_eq!(foreign_rule_key(concat!("squ", "id:S00")).as_deref(), Some(concat!("squ", "id:")));
-        for clean in ["S12", "S123456", "XS1234", "S1234x", "S_1234", "u8 S", "Sum1234", ""] {
+        assert!(foreign_rule_key(concat!("## Noncompliant ", "Code Example")).is_some());
+        for clean in
+            ["S12", "S123456", "XS1234", "S1234x", "S_1234", "u8 S", "Sum1234", "a compliant file", ""]
+        {
             assert_eq!(foreign_rule_key(clean), None, "{clean}");
         }
     }
@@ -264,6 +288,13 @@ mod tests {
         write(dir.path(), "crates/a/src/rule.rs", "// clean\n");
         write(dir.path(), "docs/rules.md", "S0003\n");
         assert_eq!(policy(dir.path()).len(), 1);
+        write(dir.path(), "docs/rules.md", "clean\n");
+        write(dir.path(), "docs/deep/page.md", "S0003\n");
+        write(dir.path(), "README.md", "clean\n");
+        assert_eq!(policy(dir.path()).len(), 1, "nested docs are checked");
+        write(dir.path(), "docs/deep/page.md", "clean\n");
+        write(dir.path(), "CONTRIBUTING.md", "S0003\n");
+        assert_eq!(policy(dir.path()).len(), 1, "root Markdown is checked");
     }
 
     #[test]
