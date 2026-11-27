@@ -29,6 +29,7 @@ tx0-sys = { path = "crates/sys" }
 tx0-syntax = { path = "crates/syntax" }
 tx0-testkit = { path = "crates/testkit" }
 tx0-toml = { path = "crates/toml" }
+tx0-ts = { path = "crates/lang-ts" }
 
 [workspace.lints.rust]
 unsafe_code = "deny"
