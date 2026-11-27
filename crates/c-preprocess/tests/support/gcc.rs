@@ -14,12 +14,14 @@ use std::sync::Arc;
 use tx0_c_preprocess::{Config, Kind, MacroDump, Profile, Session, tokenize};
 
 /// Whether GCC can be run. On macOS, `gcc` is Clang under another name, which spaces and
-/// spells some things differently, so it does not count.
+/// spells some things differently, so it does not count; neither does MinGW's GCC on
+/// Windows, whose C library limits the dates `SOURCE_DATE_EPOCH` can name.
 pub(crate) fn available() -> bool {
-    Command::new("gcc")
-        .arg("--version")
-        .output()
-        .is_ok_and(|o| o.status.success() && !o.stdout.windows(5).any(|w| w == b"clang"))
+    !cfg!(windows)
+        && Command::new("gcc")
+            .arg("--version")
+            .output()
+            .is_ok_and(|o| o.status.success() && !o.stdout.windows(5).any(|w| w == b"clang"))
 }
 
 /// `gcc -E` on `file` with `args`, with or without line markers; `None` if GCC fails, or
