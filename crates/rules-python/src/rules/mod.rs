@@ -34,9 +34,18 @@ mod class_name_style;
 mod complex_class;
 mod constant_key_comprehension;
 mod copying_comprehension;
+mod default_fixture_scope;
 mod defaultdict_factory_keyword;
+mod deprecated_logger_warn;
+mod django_form_all_fields;
+mod django_locals_context;
+mod django_model_without_str;
+mod django_nullable_text_field;
+mod duplicate_parametrize_case;
 mod eager_any_all;
+mod eager_log_formatting;
 mod empty_collection_call;
+mod error_log_without_traceback;
 mod exact_type_test;
 mod exception_name_suffix;
 mod fstring_in_fstring;
@@ -48,17 +57,28 @@ mod loop_yield_delegation;
 mod many_instance_attributes;
 mod member_named_after_class;
 mod method_name_style;
+mod mock_check_without_assert;
 mod module_name_style;
+mod naive_datetime_now;
 mod negated_comparison;
+mod open_without_encoding;
 mod parameter_name_style;
 mod parenthesized_condition;
+mod pytest_yield_fixture;
+mod pytz_tzinfo_argument;
+mod removed_numpy_alias;
+mod removed_stdlib_module;
+mod removed_unittest_alias;
 mod repeated_prefix_test;
+mod skip_without_reason;
+mod subprocess_run_unchecked;
 mod tangled_function;
 mod too_many_locals;
 mod type_variable_name_mismatch;
 mod undocumented_class;
 mod undocumented_function;
 mod undocumented_module;
+mod vague_test_assertion;
 mod variable_name_style;
 
 /// Every rule of the pack.
@@ -125,6 +145,26 @@ fn quality() -> Vec<Box<dyn Rule>> {
         Box::new(parenthesized_condition::ParenthesizedCondition::new()),
         Box::new(bool_literal_comparison::BoolLiteralComparison::new()),
         Box::new(if_return_bool::IfReturnBool::new()),
+        Box::new(naive_datetime_now::NaiveDatetimeNow::new()),
+        Box::new(pytz_tzinfo_argument::PytzTzinfoArgument::new()),
+        Box::new(removed_numpy_alias::RemovedNumpyAlias::new()),
+        Box::new(deprecated_logger_warn::DeprecatedLoggerWarn::new()),
+        Box::new(error_log_without_traceback::ErrorLogWithoutTraceback::new()),
+        Box::new(eager_log_formatting::EagerLogFormatting::new()),
+        Box::new(open_without_encoding::OpenWithoutEncoding::new()),
+        Box::new(subprocess_run_unchecked::SubprocessRunUnchecked::new()),
+        Box::new(removed_stdlib_module::RemovedStdlibModule::new()),
+        Box::new(removed_unittest_alias::RemovedUnittestAlias::new()),
+        Box::new(mock_check_without_assert::MockCheckWithoutAssert::new()),
+        Box::new(pytest_yield_fixture::PytestYieldFixture::new()),
+        Box::new(default_fixture_scope::DefaultFixtureScope::new()),
+        Box::new(duplicate_parametrize_case::DuplicateParametrizeCase::new()),
+        Box::new(vague_test_assertion::VagueTestAssertion::new()),
+        Box::new(skip_without_reason::SkipWithoutReason::new()),
+        Box::new(django_nullable_text_field::DjangoNullableTextField::new()),
+        Box::new(django_locals_context::DjangoLocalsContext::new()),
+        Box::new(django_form_all_fields::DjangoFormAllFields::new()),
+        Box::new(django_model_without_str::DjangoModelWithoutStr::new()),
     ]
 }
 

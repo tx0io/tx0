@@ -56,17 +56,26 @@ finds and why it is precise.
 | `tx0/python:identical-operands` | default | warning | bug | both operands of an operator are the same |
 | `tx0/python:init-return-value` | default | warning | bug | `__init__` returns a value other than `None` |
 | `tx0/python:is-literal` | default | warning | bug | `is` or `is not` compares with a literal |
+| `tx0/python:mock-check-without-assert` | default | warning | bug | a mock check such as `called_once_with` is written without `assert_`, so it checks nothing |
 | `tx0/python:percent-format` | default | warning | bug | a `%` format and its values do not match |
+| `tx0/python:pytz-tzinfo-argument` | default | warning | bug | a `pytz` time zone is passed as `tzinfo`, which gives the zone's historical local mean time offset |
 | `tx0/python:raise-not-implemented` | default | warning | bug | `NotImplemented` is raised instead of `NotImplementedError` |
 | `tx0/python:redefined-function` | default | warning | bug | a function or class is defined again before the first definition is used |
+| `tx0/python:removed-numpy-alias` | default | warning | bug | a NumPy alias of a builtin type, such as `np.int`, is used, which NumPy removed |
+| `tx0/python:removed-unittest-alias` | default | warning | bug | a test calls an old alias of a `unittest` assertion, such as `assertEquals`, which Python 3.12 removed |
 | `tx0/python:self-assignment` | default | warning | bug | a variable is assigned to itself |
 | `tx0/python:type-variable-name-mismatch` | default | warning | bug | a `TypeVar`, `ParamSpec`, `TypeVarTuple` or `NewType` is given a name that differs from the variable it is assigned to |
 | `tx0/python:unraised-exception` | default | warning | bug | an exception is created and dropped instead of raised |
 | `tx0/python:unreachable-code` | default | warning | bug | code that can never run |
 | `tx0/python:bare-except` | recommended | warning | bug | `except:` without a type also catches `KeyboardInterrupt` and `SystemExit` |
+| `tx0/python:deprecated-logger-warn` | recommended | warning | smell | `warn` is called on a logger, an old alias of `warning` that is deprecated |
+| `tx0/python:django-form-all-fields` | recommended | warning | security, cwe-915 | a Django model form or serializer exposes every model field with `__all__` or `exclude` |
+| `tx0/python:duplicate-parametrize-case` | recommended | warning | smell | `pytest.mark.parametrize` lists the same case twice |
 | `tx0/python:exact-type-test` | recommended | warning | smell | the type of a value is compared with `==` or `!=` |
 | `tx0/python:identical-branches` | recommended | warning | bug | every branch of an if-else or conditional expression is the same |
 | `tx0/python:mutable-default-argument` | recommended | warning | bug | a parameter's default is a list, dict or set shared by all calls |
+| `tx0/python:pytest-yield-fixture` | recommended | warning | smell | a fixture is declared with `pytest.yield_fixture`, an alias that pytest deprecated and removed |
+| `tx0/python:removed-stdlib-module` | recommended | warning | bug | a module that the standard library removed in Python 3.12 or 3.13 is imported |
 | `tx0/python:tangled-function` | recommended | warning | maintainability | a function's branches and loops, weighted by how deep they nest, exceed the configured limit |
 | `tx0/python:ambiguous-name` | strict | warning | style | a variable, parameter, function or class is named `l`, `O` or `I` |
 | `tx0/python:bool-literal-comparison` | strict | note | style | a value is compared with `True` or `False` using `==` or `!=` |
@@ -75,8 +84,14 @@ finds and why it is precise.
 | `tx0/python:class-name-style` | strict | note | style | the name of a class does not follow the configured case style |
 | `tx0/python:complex-class` | strict | warning | maintainability | the methods of a class together have more paths than the configured limit |
 | `tx0/python:copying-comprehension` | strict | warning | style | a list or set comprehension only copies the items of an iterable |
+| `tx0/python:default-fixture-scope` | strict | note | style | a pytest fixture is given `scope="function"`, which is already the default |
+| `tx0/python:django-locals-context` | strict | warning | security | `locals()` is passed as the context of a Django template |
+| `tx0/python:django-model-without-str` | strict | note | style | a Django model defines no `__str__`, so the admin and shell show it as `Model object (1)` |
+| `tx0/python:django-nullable-text-field` | strict | note | smell | a Django text field allows `NULL`, so an empty value can be stored in two ways |
 | `tx0/python:eager-any-all` | strict | warning | performance | `any` or `all` is given a list comprehension, which is built in full before the test |
+| `tx0/python:eager-log-formatting` | strict | note | performance | a log message is formatted before the call, even when the level is turned off |
 | `tx0/python:empty-collection-call` | strict | note | style | `dict()`, `list()` or `tuple()` is called without arguments where a display is shorter |
+| `tx0/python:error-log-without-traceback` | strict | note | smell | an `except` block logs with `error`, which drops the traceback that `exception` would record |
 | `tx0/python:exception-name-suffix` | strict | note | style | an exception class's name does not end in `Error`, `Exception` or `Warning` |
 | `tx0/python:fstring-in-fstring` | strict | warning | maintainability | an f-string is written inside a replacement field of another f-string |
 | `tx0/python:fstring-without-placeholders` | strict | warning | style | an f-string has no replacement fields |
@@ -89,15 +104,20 @@ finds and why it is precise.
 | `tx0/python:member-named-after-class` | strict | warning | smell | a method or attribute of a class has the class's own name |
 | `tx0/python:method-name-style` | strict | note | style | the name of a method does not follow the configured case style |
 | `tx0/python:module-name-style` | strict | note | style | a file's name is not a lowercase module name |
+| `tx0/python:naive-datetime-now` | strict | warning | bug | `datetime.now()` or `datetime.today()` makes a local time without a time zone |
 | `tx0/python:negated-comparison` | strict | note | style | `not` is applied to a comparison that has an operator for the opposite test |
 | `tx0/python:none-comparison` | strict | warning | style | a value is compared with `None` using `==` or `!=` |
+| `tx0/python:open-without-encoding` | strict | note | bug | a file is opened in text mode without an encoding, so it is read with the platform's default |
 | `tx0/python:parameter-name-style` | strict | note | style | a parameter's name does not follow the configured case style |
 | `tx0/python:parenthesized-condition` | strict | note | style | the condition of `if`, `elif` or `while`, or the value of `return`, is wrapped in parentheses that do nothing |
 | `tx0/python:repeated-prefix-test` | strict | note | style | `startswith` or `endswith` is called several times on one value, joined with `or` |
+| `tx0/python:skip-without-reason` | strict | note | style | a test is skipped or marked as an expected failure without a reason |
+| `tx0/python:subprocess-run-unchecked` | strict | note | bug | `subprocess.run` is called without `check`, so a failing command goes unnoticed |
 | `tx0/python:too-many-locals` | strict | warning | maintainability | a function binds more local variables than the configured limit |
 | `tx0/python:undocumented-class` | strict | note | style | a public class has no docstring |
 | `tx0/python:undocumented-function` | strict | note | style | a public function or method has no docstring |
 | `tx0/python:undocumented-module` | strict | note | style | a module has no docstring |
+| `tx0/python:vague-test-assertion` | strict | note | style | `assertTrue` or `assertFalse` tests a comparison that a specific assertion would report better |
 | `tx0/python:variable-name-style` | strict | note | style | a local variable's name does not follow the configured case style |
 
 ## JavaScript and TypeScript
