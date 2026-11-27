@@ -11,31 +11,48 @@ mod async_promise_executor;
 mod await_in_loop;
 mod cond_assign;
 mod constant_binary_expression;
+mod declaration_reassign;
 mod delete_variable;
 mod duplicate_case;
 mod duplicate_class_member;
 mod duplicate_condition;
 mod duplicate_key;
 mod duplicate_parameter;
+mod dynamic_scope_with;
+mod empty_block;
+mod empty_catch;
 mod eqeqeq;
 mod fallthrough;
+mod getter_without_return;
+mod global_assign;
 mod identical_branches;
 mod identical_operands;
+mod instance_replaced_by_return;
+mod leftover_debugger;
 mod loss_of_precision;
 mod nan_comparison;
 mod negative_zero_comparison;
 mod new_non_constructor;
 mod no_var;
+mod pattern_binds_nothing;
 mod prefer_const;
+mod promise_executor_return;
+mod read_only_assign;
 mod self_assignment;
 mod self_comparison;
+mod setter_value_discarded;
 mod sparse_array;
 mod swapped_assign_operator;
+mod template_in_string;
 mod typeof_comparison;
+mod unexpected_multiline;
 mod unreachable_code;
 mod unsafe_finally;
 mod unsafe_negation;
+mod unsafe_optional_chaining;
 mod unthrown_error;
+mod useless_catch;
+mod useless_expression;
 mod wrong_loop_direction;
 
 /// Every rule of the pack.
@@ -73,6 +90,23 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(prefer_const::PreferConst::new()),
         Box::new(no_var::NoVar::new()),
         Box::new(eqeqeq::Eqeqeq::new()),
+        Box::new(leftover_debugger::LeftoverDebugger::new()),
+        Box::new(empty_block::EmptyBlock::new()),
+        Box::new(empty_catch::EmptyCatch::new()),
+        Box::new(dynamic_scope_with::DynamicScopeWith::new()),
+        Box::new(useless_catch::UselessCatch::new()),
+        Box::new(instance_replaced_by_return::InstanceReplacedByReturn::new()),
+        Box::new(getter_without_return::GetterWithoutReturn::new()),
+        Box::new(setter_value_discarded::SetterValueDiscarded::new()),
+        Box::new(promise_executor_return::PromiseExecutorReturn::new()),
+        Box::new(read_only_assign::ReadOnlyAssign::new()),
+        Box::new(declaration_reassign::DeclarationReassign::new()),
+        Box::new(global_assign::GlobalAssign::new()),
+        Box::new(pattern_binds_nothing::PatternBindsNothing::new()),
+        Box::new(unsafe_optional_chaining::UnsafeOptionalChaining::new()),
+        Box::new(unexpected_multiline::UnexpectedMultiline::new()),
+        Box::new(template_in_string::TemplateInString::new()),
+        Box::new(useless_expression::UselessExpression::new()),
     ]
 }
 

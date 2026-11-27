@@ -3,8 +3,8 @@
 use tx0_rule::Context;
 use tx0_syntax::{Element, SyntaxKind, SyntaxNode, SyntaxToken};
 use tx0_ts::kind::{
-    ARRAY_EXPR, ARROW_FUNCTION, ASSIGN_EXPR, AWAIT_EXPR, BANG, BIGINT, BINARY_EXPR, BLOCK, BREAK_STMT,
-    CALL_EXPR, CASE_CLAUSE, CATCH_CLAUSE, CLASS_EXPR, COLON, COMMA, COMPUTED_NAME, CONSTRUCTOR,
+    ARG_LIST, ARRAY_EXPR, ARROW_FUNCTION, ASSIGN_EXPR, AWAIT_EXPR, BANG, BIGINT, BINARY_EXPR, BLOCK,
+    BREAK_STMT, CALL_EXPR, CASE_CLAUSE, CATCH_CLAUSE, CLASS_EXPR, COLON, COMMA, COMPUTED_NAME, CONSTRUCTOR,
     CONTINUE_STMT, DEFAULT_CLAUSE, DELETE_KW, DO_STMT, EQ, EXPR_STMT, FALSE_KW, FINALLY_CLAUSE, FOR_IN_STMT,
     FOR_OF_STMT, FOR_STMT, FUNCTION_DECL, FUNCTION_EXPR, GET_ACCESSOR, IDENT, IF_STMT, IMPORT_CALL,
     LABELED_STMT, LITERAL, MEMBER_EXPR, METHOD, MINUS, MINUS2, MODULE_BLOCK, NAME_REF, NEW_EXPR,
@@ -476,6 +476,37 @@ fn breaks_out_of(target: SyntaxNode<'_>, label: Option<&[u8]>) -> bool {
 /// runs it.
 pub(crate) fn in_nested_function(node: SyntaxNode<'_>, outer: SyntaxNode<'_>) -> bool {
     node.ancestors().take_while(|a| *a != outer).any(|a| FUNCTIONS.contains(&a.kind()))
+}
+
+/// The span of a token, to report a finding on a keyword or name rather than on a node.
+pub(crate) fn token_span(token: SyntaxToken<'_>) -> tx0_diagnostics::Span {
+    let range = token.text_range();
+    tx0_diagnostics::Span::new(range.start, range.end)
+}
+
+/// The text of a token as a string, empty if it is not UTF-8.
+pub(crate) fn token_str(token: SyntaxToken<'_>) -> &str {
+    std::str::from_utf8(token.text()).unwrap_or("")
+}
+
+/// The callee of a call, without parentheses.
+pub(crate) fn callee(call: SyntaxNode<'_>) -> Option<SyntaxNode<'_>> {
+    if call.kind() == NEW_EXPR {
+        return call.first_child().map(unparen);
+    }
+    call.first_child().filter(|_| call.kind() == CALL_EXPR).map(unparen)
+}
+
+/// The arguments of a call or `new` expression.
+pub(crate) fn arguments(call: SyntaxNode<'_>) -> Vec<SyntaxNode<'_>> {
+    call.child(ARG_LIST).map(|a| a.children().collect()).unwrap_or_default()
+}
+
+/// Whether a node contains a comment, other than before its first token.
+pub(crate) fn contains_comment(node: SyntaxNode<'_>) -> bool {
+    node.tokens()
+        .skip(1)
+        .any(|t| t.leading_trivia().any(|p| p.class() != tx0_syntax::TriviaClass::Whitespace))
 }
 
 #[cfg(test)]
