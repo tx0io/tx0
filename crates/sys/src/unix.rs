@@ -1,7 +1,7 @@
 //! Calls into the C library of Unix systems that the terminal and the pseudo-terminal code
 //! share. Each function here is safe to call; the `unsafe` blocks state why.
 
-use std::ffi::{c_int, c_short, c_ulong, c_void};
+use std::ffi::{c_int, c_ulong, c_void};
 use std::io;
 use std::time::Duration;
 
@@ -240,12 +240,12 @@ pub(crate) fn make_raw(mut termios: Termios) -> Termios {
 #[repr(C)]
 struct PollFd {
     fd: c_int,
-    events: c_short,
-    revents: c_short,
+    events: std::ffi::c_short,
+    revents: std::ffi::c_short,
 }
 
 #[cfg(not(target_os = "macos"))]
-const POLLIN: c_short = 0x1;
+const POLLIN: std::ffi::c_short = 0x1;
 
 /// Waits until one of `fds` can be read, or `timeout` passes, and says which can. A
 /// descriptor whose other side is closed counts as readable: reading it reports the end.

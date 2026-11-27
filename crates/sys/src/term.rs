@@ -338,7 +338,7 @@ mod imp {
     #[derive(Debug)]
     pub(super) struct Terminal;
 
-    #[allow(clippy::unused_self)]
+    #[allow(clippy::unused_self, clippy::unnecessary_wraps)]
     impl Terminal {
         pub(super) fn open() -> io::Result<Self> {
             Err(unsupported())
@@ -373,6 +373,7 @@ mod imp {
         false
     }
 
+    #[allow(clippy::unnecessary_wraps)]
     pub(super) fn restore_saved() -> io::Result<()> {
         Ok(())
     }
