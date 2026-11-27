@@ -414,7 +414,7 @@ fn init(root: &Path, out: &mut dyn Write) -> Result<(), Error> {
     }
     write!(
         out,
-        "\nnext:\n  tx0 check                  check the tree\n  tx0 check --since main     only lines changed since main\n\neditors: run `tx0 lsp` as the language server for Go files\nagents:  add `tx0 mcp` as a tool server, for example `claude mcp add tx0 -- tx0 mcp`\n"
+        "\nnext:\n  tx0 check                  check the tree\n  tx0 check --since main     only lines changed since main\n\neditors: run `tx0 lsp` as the language server\nagents:  add `tx0 mcp` as a tool server, for example `claude mcp add tx0 -- tx0 mcp`\n"
     )
     .map_err(output)
 }
