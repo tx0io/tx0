@@ -9,8 +9,11 @@ use tx0_rule::Rule;
 mod append_nothing;
 mod atomic_result_assigned;
 mod bool_literal_comparison;
+mod busy_wait;
 mod compare_new_error;
+mod context_field;
 mod context_key_basic_type;
+mod context_not_first;
 mod copied_lock;
 mod defer_before_error_check;
 mod defer_in_loop;
@@ -23,9 +26,14 @@ mod error_message_style;
 mod error_not_wrapped;
 mod errors_as_target;
 mod errors_new_sprintf;
+mod exit_skips_defer;
 mod fatal_in_goroutine;
+mod file_not_closed;
 mod foreign_time_layout;
+mod fresh_context_with_parameter;
 mod function_compared_with_nil;
+mod goroutine_stuck_sending;
+mod http_error_without_return;
 mod identical_arguments;
 mod identical_branches;
 mod identical_operands;
@@ -42,7 +50,10 @@ mod redundant_break;
 mod reflect_value_equality;
 mod regexp_in_loop;
 mod replace_count_zero;
+mod response_body_not_closed;
 mod return_nil_error;
+mod rows_error_unchecked;
+mod rows_not_closed;
 mod self_assignment;
 mod sentinel_error_equality;
 mod sleep_without_unit;
@@ -51,12 +62,14 @@ mod strings_index_gt_zero;
 mod struct_tag;
 mod swapped_assign_operator;
 mod time_sub_now;
+mod transaction_not_rolled_back;
 mod trim_cutset_repeats;
 mod unbuffered_signal_channel;
 mod unchecked_close_write;
 mod unreachable_code;
 mod use_after_close;
 mod waitgroup_add_in_goroutine;
+mod writer_not_flushed;
 mod wrong_loop_direction;
 mod wrong_loop_variable;
 
@@ -117,6 +130,19 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(reflect_value_equality::ReflectValueEquality::new()),
         Box::new(unbuffered_signal_channel::UnbufferedSignalChannel::new()),
         Box::new(use_after_close::UseAfterClose::new()),
+        Box::new(busy_wait::BusyWait::new()),
+        Box::new(context_field::ContextField::new()),
+        Box::new(context_not_first::ContextNotFirst::new()),
+        Box::new(exit_skips_defer::ExitSkipsDefer::new()),
+        Box::new(file_not_closed::FileNotClosed::new()),
+        Box::new(fresh_context_with_parameter::FreshContextWithParameter::new()),
+        Box::new(goroutine_stuck_sending::GoroutineStuckSending::new()),
+        Box::new(http_error_without_return::HttpErrorWithoutReturn::new()),
+        Box::new(response_body_not_closed::ResponseBodyNotClosed::new()),
+        Box::new(rows_error_unchecked::RowsErrorUnchecked::new()),
+        Box::new(rows_not_closed::RowsNotClosed::new()),
+        Box::new(transaction_not_rolled_back::TransactionNotRolledBack::new()),
+        Box::new(writer_not_flushed::WriterNotFlushed::new()),
     ]
 }
 
