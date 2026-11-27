@@ -182,6 +182,38 @@ fn facts_are_computed_once_per_file_and_parameters_are_read() {
     assert_eq!(report.findings[0].span, Span::new(0, 7));
 }
 
+/// Reports calls whose callee is spelled as its string parameter.
+struct NamedCall(RuleInfo);
+
+impl Rule for NamedCall {
+    fn info(&self) -> &RuleInfo {
+        &self.0
+    }
+
+    fn check(&self, cx: &mut Context<'_>) {
+        let name = cx.string("name");
+        for call in cx.nodes_of(CALL_EXPR) {
+            if call.first_child().is_some_and(|c| c.text() == name.as_bytes()) {
+                cx.report(call, format!("call of {name}")).emit();
+            }
+        }
+    }
+}
+
+#[test]
+fn string_parameters_are_read() {
+    let pack = pack(Vec::new());
+    let param =
+        Param { name: "name".into(), default: ParamValue::String("bad".into()), description: String::new() };
+    let rule = NamedCall(info("named", vec![param]));
+    let mut effective = effective(&rule, Level::Warning);
+    assert_eq!(check_file(&pack, &[(&rule, &effective)], "x.go", SOURCE, TODAY).findings.len(), 3);
+    effective.params.insert("name".into(), ParamValue::String("ok".into()));
+    let report = check_file(&pack, &[(&rule, &effective)], "x.go", SOURCE, TODAY);
+    assert_eq!(report.findings.len(), 1);
+    assert_eq!(report.findings[0].message, "call of ok");
+}
+
 #[test]
 #[should_panic(expected = "rule tx0/test:limit has no integer parameter `max`")]
 fn a_missing_parameter_is_a_bug_in_the_rule() {

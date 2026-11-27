@@ -152,6 +152,19 @@ impl<'a> Context<'a> {
         }
     }
 
+    /// A string parameter of the rule, as configured or by default.
+    ///
+    /// # Panics
+    ///
+    /// If the rule declares no string parameter of that name, which is a bug in the rule.
+    #[must_use]
+    pub fn string(&self, name: &str) -> &'a str {
+        match self.params.get(name) {
+            Some(ParamValue::String(s)) => s,
+            _ => panic!("rule {} has no string parameter `{name}`", self.rule.id),
+        }
+    }
+
     /// Starts a finding at a node. It is added when [`Report::emit`] is called.
     pub fn report(&mut self, node: SyntaxNode<'_>, message: impl Into<String>) -> Report<'_, 'a> {
         let range = node.text_range();
