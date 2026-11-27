@@ -7,10 +7,14 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_rule::Rule;
 
 mod assert_tuple;
+mod bare_except;
 mod duplicate_dict_key;
 mod finally_control_flow;
+mod fstring_without_placeholders;
 mod identical_operands;
 mod is_literal;
+mod mutable_default_argument;
+mod none_comparison;
 mod percent_format;
 mod raise_not_implemented;
 mod redefined_function;
@@ -31,6 +35,10 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(identical_operands::IdenticalOperands::new()),
         Box::new(unreachable_code::UnreachableCode::new()),
         Box::new(redefined_function::RedefinedFunction::new()),
+        Box::new(mutable_default_argument::MutableDefaultArgument::new()),
+        Box::new(bare_except::BareExcept::new()),
+        Box::new(fstring_without_placeholders::FstringWithoutPlaceholders::new()),
+        Box::new(none_comparison::NoneComparison::new()),
     ]
 }
 
