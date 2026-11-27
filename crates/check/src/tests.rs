@@ -221,7 +221,7 @@ fn key(inputs: &Inputs) -> Fingerprint {
         threads: 1,
         tool_version: inputs.tool,
     };
-    cache_key(&request, &pack, &entry, &rules)
+    cache_key(&request, &pack, &entry.path, entry.content, &rules)
 }
 
 #[test]
@@ -271,4 +271,38 @@ fn every_input_of_an_analysis_changes_its_cache_key() {
             panic!("changing the {name} gives the same key as {earlier}");
         }
     }
+}
+
+#[test]
+fn a_text_is_checked_as_the_file_would_be() {
+    let dir = tx0_testkit::TempDir::new();
+    let text = "package main\n\nfunc main() {\n\tx := 1\n\tx = x\n\t_ = x\n}\n";
+    std::fs::write(dir.path().join("main.go"), text).unwrap();
+    let entry = Entry {
+        path: "main.go".into(),
+        stat: Stat { size: 0, mtime_ns: 0, ctime_ns: 0, inode: 0 },
+        content: tx0_index::fingerprint_file(&dir.path().join("main.go")).unwrap(),
+    };
+    let config = Config::default();
+    let files = [entry];
+    let request = Request {
+        root: dir.path(),
+        files: &files,
+        config: &config,
+        cache: None,
+        today: Date { year: 2026, month: 1, day: 1 },
+        threads: 1,
+        tool_version: "test",
+    };
+    let checker = crate::Checker::new(vec![tx0_go_rules::pack()]);
+    let from_text = checker.check_text(&request, "main.go", text).unwrap();
+    assert_eq!(from_text.findings.len(), 1);
+    // The analysis of the text is remembered under the key of a file with that content.
+    let from_file = checker.check(&request).unwrap();
+    assert_eq!((from_file.checked, from_file.cached), (1, 1));
+    assert_eq!(from_text.findings, from_file.findings);
+    let fresh = crate::Checker::new(vec![tx0_go_rules::pack()]).check(&request).unwrap();
+    assert_eq!(fresh.findings, from_file.findings);
+    assert!(checker.check_text(&request, "README.md", "text").is_none(), "no pack handles it");
+    assert!(checker.check_text(&request, "main.go", "package main\n").unwrap().findings.is_empty());
 }
