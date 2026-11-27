@@ -369,3 +369,13 @@ pub(crate) fn calls_named<'a>(cx: &Context<'a>, names: &[&str]) -> Vec<(SyntaxNo
     }
     found
 }
+
+/// The nodes of several kinds, in text order with parents before their children, as a walk
+/// of the whole tree would meet them, from the kind index.
+pub(crate) fn nodes_of_kinds<'a>(cx: &Context<'a>, kinds: &[SyntaxKind]) -> Vec<SyntaxNode<'a>> {
+    let mut nodes: Vec<SyntaxNode<'a>> = kinds.iter().flat_map(|&k| cx.nodes_of(k)).collect();
+    if kinds.len() > 1 {
+        nodes.sort_unstable_by_key(|n| n.id().0);
+    }
+    nodes
+}

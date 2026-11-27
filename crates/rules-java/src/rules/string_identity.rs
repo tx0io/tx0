@@ -44,9 +44,8 @@ impl Rule for StringIdentity {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
         let scopes = Scopes::of(cx);
-        for (expr, operator, left, right) in comparisons(&scopes, tree.root(), |t| t == STRING) {
+        for (expr, operator, left, right) in comparisons(cx, |t| t == STRING) {
             if constant(&scopes, left) && constant(&scopes, right) {
                 continue;
             }

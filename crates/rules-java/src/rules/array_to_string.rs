@@ -1,10 +1,11 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{BINARY_EXPR, METHOD_CALL};
 use tx0_rule::{Context, Rule};
+use tx0_syntax::SyntaxNode;
 
 use super::info;
 use crate::scope::Scopes;
-use crate::syntax::{Call, one_line, operation, recovered, unparen};
+use crate::syntax::{Call, calls_named, one_line, operation, recovered, unparen};
 use crate::types::{STRING, Type, type_of};
 
 /// `"values: " + values` with an array, or `values.toString()`, gives something like
@@ -41,9 +42,18 @@ impl Rule for ArrayToString {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
         let scopes = Scopes::of(cx);
-        for expr in tree.root().descendants() {
+        // The calls of the two methods and the `+` operations, in the order of a walk.
+        let mut exprs: Vec<SyntaxNode<'_>> = calls_named(cx, &["toString", "hashCode"])
+            .into_iter()
+            .map(|(node, _)| node)
+            .chain(cx.nodes_of(BINARY_EXPR))
+            .collect();
+        exprs.sort_unstable_by_key(|n| n.id().0);
+        // The result of a binary operation is never an array.
+        let is_array =
+            |e: SyntaxNode<'_>| e.kind() != BINARY_EXPR && type_of(&scopes, e) == Some(Type::Array);
+        for expr in exprs {
             let array = if expr.kind() == METHOD_CALL {
                 let Some(call) = Call::of(expr) else { continue };
                 let method = call.named("toString") || call.named("hashCode");
@@ -57,17 +67,21 @@ impl Rule for ArrayToString {
                 }
             } else if expr.kind() == BINARY_EXPR {
                 let Some(op) = operation(expr) else { continue };
-                if op.operator != "+" || type_of(&scopes, expr) != Some(STRING) {
+                if op.operator != "+" {
                     continue;
                 }
                 let (left, right) = (unparen(op.left), unparen(op.right));
-                if type_of(&scopes, left) == Some(Type::Array) {
+                let operand = if is_array(left) {
                     left
-                } else if type_of(&scopes, right) == Some(Type::Array) {
+                } else if is_array(right) {
                     right
                 } else {
                     continue;
+                };
+                if type_of(&scopes, expr) != Some(STRING) {
+                    continue;
                 }
+                operand
             } else {
                 continue;
             };
