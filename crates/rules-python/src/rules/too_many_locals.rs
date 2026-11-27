@@ -39,7 +39,7 @@ impl Rule for TooManyLocals {
     fn check(&self, cx: &mut Context<'_>) {
         let max = cx.integer("max");
         let scopes = Scopes::of(cx);
-        let mut counts: Vec<(tx0_syntax::NodeId, u32)> = Vec::new();
+        let mut ids: Vec<tx0_syntax::NodeId> = Vec::new();
         for var in scopes.variables() {
             if var.scope.kind != ScopeKind::Function {
                 continue;
@@ -49,13 +49,16 @@ impl Rule for TooManyLocals {
             {
                 continue;
             }
-            let id = var.scope.node.id();
-            match counts.iter_mut().find(|(n, _)| *n == id) {
-                Some((_, count)) => *count += 1,
-                None => counts.push((id, 1)),
+            ids.push(var.scope.node.id());
+        }
+        ids.sort();
+        let mut counts: Vec<(tx0_syntax::NodeId, u32)> = Vec::new();
+        for id in ids {
+            match counts.last_mut() {
+                Some((last, count)) if *last == id => *count += 1,
+                _ => counts.push((id, 1)),
             }
         }
-        counts.sort_by_key(|(id, _)| *id);
         for (id, value) in counts {
             if i64::from(value) <= max {
                 continue;

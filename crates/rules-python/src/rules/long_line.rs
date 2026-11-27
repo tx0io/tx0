@@ -42,6 +42,9 @@ impl Rule for LongLine {
         for line in text.split_inclusive('\n') {
             let start = offset;
             offset += line.len();
+            if line.len() <= max {
+                continue;
+            }
             let line = line.trim_end_matches(['\n', '\r']);
             let width = line.chars().count();
             let last_word = line.rsplit(' ').next().unwrap_or("");
