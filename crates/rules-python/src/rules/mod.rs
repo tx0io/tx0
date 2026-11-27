@@ -42,12 +42,16 @@ mod csrf_check_off;
 mod default_fixture_scope;
 mod defaultdict_factory_keyword;
 mod deprecated_logger_warn;
+mod disabled_code_comment;
 mod django_debug_setting;
 mod django_form_all_fields;
 mod django_locals_context;
 mod django_model_without_str;
 mod django_nullable_text_field;
+mod duplicate_function_body;
+mod duplicate_import;
 mod duplicate_parametrize_case;
+mod duplicate_string_literal;
 mod eager_any_all;
 mod eager_log_formatting;
 mod empty_collection_call;
@@ -56,18 +60,24 @@ mod exact_type_test;
 mod exception_name_suffix;
 mod fstring_in_fstring;
 mod function_name_style;
+mod global_statement;
 mod hardcoded_ip_address;
 mod if_return_bool;
 mod lambda_assignment;
+mod late_module_import;
 mod long_line;
 mod loop_yield_delegation;
 mod lxml_entity_expansion;
 mod many_instance_attributes;
 mod mark_safe_formatted;
 mod member_named_after_class;
+mod method_could_be_static;
 mod method_name_style;
+mod missing_final_newline;
 mod mock_check_without_assert;
 mod module_name_style;
+mod multiple_imports_per_line;
+mod multiple_statements_per_line;
 mod naive_datetime_now;
 mod negated_comparison;
 mod open_without_encoding;
@@ -91,6 +101,7 @@ mod repeated_prefix_test;
 mod skip_without_reason;
 mod ssh_unknown_host_accepted;
 mod subprocess_run_unchecked;
+mod tab_indentation;
 mod tangled_function;
 mod tar_extract_without_filter;
 mod too_many_locals;
@@ -98,8 +109,10 @@ mod type_variable_name_mismatch;
 mod undocumented_class;
 mod undocumented_function;
 mod undocumented_module;
+mod unlisted_star_import;
 mod vague_test_assertion;
 mod variable_name_style;
+mod whitespace_at_line_end;
 
 /// Every rule of the pack.
 #[must_use]
@@ -205,6 +218,19 @@ fn quality() -> Vec<Box<dyn Rule>> {
         Box::new(ssh_unknown_host_accepted::SshUnknownHostAccepted::new()),
         Box::new(mark_safe_formatted::MarkSafeFormatted::new()),
         Box::new(django_debug_setting::DjangoDebugSetting::new()),
+        Box::new(unlisted_star_import::UnlistedStarImport::new()),
+        Box::new(duplicate_import::DuplicateImport::new()),
+        Box::new(multiple_imports_per_line::MultipleImportsPerLine::new()),
+        Box::new(late_module_import::LateModuleImport::new()),
+        Box::new(whitespace_at_line_end::WhitespaceAtLineEnd::new()),
+        Box::new(missing_final_newline::MissingFinalNewline::new()),
+        Box::new(multiple_statements_per_line::MultipleStatementsPerLine::new()),
+        Box::new(tab_indentation::TabIndentation::new()),
+        Box::new(disabled_code_comment::DisabledCodeComment::new()),
+        Box::new(duplicate_string_literal::DuplicateStringLiteral::new()),
+        Box::new(global_statement::GlobalStatement::new()),
+        Box::new(method_could_be_static::MethodCouldBeStatic::new()),
+        Box::new(duplicate_function_body::DuplicateFunctionBody::new()),
     ]
 }
 

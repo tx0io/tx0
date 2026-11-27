@@ -76,6 +76,7 @@ finds and why it is precise.
 | `tx0/python:deprecated-logger-warn` | recommended | warning | smell | `warn` is called on a logger, an old alias of `warning` that is deprecated |
 | `tx0/python:django-debug-setting` | recommended | warning | security, cwe-489 | a Django settings module turns `DEBUG` on, or allows every host name |
 | `tx0/python:django-form-all-fields` | recommended | warning | security, cwe-915 | a Django model form or serializer exposes every model field with `__all__` or `exclude` |
+| `tx0/python:duplicate-import` | recommended | warning | smell | the same module or name is imported twice in one scope |
 | `tx0/python:duplicate-parametrize-case` | recommended | warning | smell | `pytest.mark.parametrize` lists the same case twice |
 | `tx0/python:exact-type-test` | recommended | warning | smell | the type of a value is compared with `==` or `!=` |
 | `tx0/python:identical-branches` | recommended | warning | bug | every branch of an if-else or conditional expression is the same |
@@ -90,6 +91,7 @@ finds and why it is precise.
 | `tx0/python:ssh-unknown-host-accepted` | recommended | warning | security, cwe-295 | a `paramiko` SSH client accepts servers whose host key it does not know |
 | `tx0/python:tangled-function` | recommended | warning | maintainability | a function's branches and loops, weighted by how deep they nest, exceed the configured limit |
 | `tx0/python:tar-extract-without-filter` | recommended | warning | security, cwe-22 | a tar archive is extracted without a `filter`, so its members can write outside the target directory |
+| `tx0/python:unlisted-star-import` | recommended | warning | smell | `from module import *` binds names that the file does not list |
 | `tx0/python:ambiguous-name` | strict | warning | style | a variable, parameter, function or class is named `l`, `O` or `I` |
 | `tx0/python:bool-literal-comparison` | strict | note | style | a value is compared with `True` or `False` using `==` or `!=` |
 | `tx0/python:case-only-name-clash` | strict | warning | smell | two members of a class have names that are equal apart from upper and lower case |
@@ -99,9 +101,12 @@ finds and why it is precise.
 | `tx0/python:cookie-without-flags` | strict | warning | security, cwe-614, cwe-1004 | a cookie is set without `secure` or without `httponly` |
 | `tx0/python:copying-comprehension` | strict | warning | style | a list or set comprehension only copies the items of an iterable |
 | `tx0/python:default-fixture-scope` | strict | note | style | a pytest fixture is given `scope="function"`, which is already the default |
+| `tx0/python:disabled-code-comment` | strict | note | smell | a comment holds code that was switched off |
 | `tx0/python:django-locals-context` | strict | warning | security | `locals()` is passed as the context of a Django template |
 | `tx0/python:django-model-without-str` | strict | note | style | a Django model defines no `__str__`, so the admin and shell show it as `Model object (1)` |
 | `tx0/python:django-nullable-text-field` | strict | note | smell | a Django text field allows `NULL`, so an empty value can be stored in two ways |
+| `tx0/python:duplicate-function-body` | strict | warning | maintainability | two functions of a file have the same body |
+| `tx0/python:duplicate-string-literal` | strict | note | maintainability | the same string literal is written several times in one file |
 | `tx0/python:eager-any-all` | strict | warning | performance | `any` or `all` is given a list comprehension, which is built in full before the test |
 | `tx0/python:eager-log-formatting` | strict | note | performance | a log message is formatted before the call, even when the level is turned off |
 | `tx0/python:empty-collection-call` | strict | note | style | `dict()`, `list()` or `tuple()` is called without arguments where a display is shorter |
@@ -110,15 +115,21 @@ finds and why it is precise.
 | `tx0/python:fstring-in-fstring` | strict | warning | maintainability | an f-string is written inside a replacement field of another f-string |
 | `tx0/python:fstring-without-placeholders` | strict | warning | style | an f-string has no replacement fields |
 | `tx0/python:function-name-style` | strict | note | style | the name of a function does not follow the configured case style |
+| `tx0/python:global-statement` | strict | note | smell | a function rebinds a module variable through `global` |
 | `tx0/python:hardcoded-ip-address` | strict | note | security | an IP address is written in the source |
 | `tx0/python:if-return-bool` | strict | note | style | an `if` returns `True` in one branch and `False` in the other, instead of returning the condition |
 | `tx0/python:lambda-assignment` | strict | note | style | a lambda is assigned to a name where a `def` would give it that name |
+| `tx0/python:late-module-import` | strict | note | style | a module-level import comes after other code |
 | `tx0/python:long-line` | strict | note | style | a line is wider than the configured number of characters |
 | `tx0/python:loop-yield-delegation` | strict | note | style | a `for` loop only yields each item of an iterable, which `yield from` does directly |
 | `tx0/python:many-instance-attributes` | strict | warning | maintainability | the methods of a class assign more attributes of `self` than the configured limit |
 | `tx0/python:member-named-after-class` | strict | warning | smell | a method or attribute of a class has the class's own name |
+| `tx0/python:method-could-be-static` | strict | note | smell | a method never uses `self`, so it does not need an instance |
 | `tx0/python:method-name-style` | strict | note | style | the name of a method does not follow the configured case style |
+| `tx0/python:missing-final-newline` | strict | note | style | a file does not end with a line break |
 | `tx0/python:module-name-style` | strict | note | style | a file's name is not a lowercase module name |
+| `tx0/python:multiple-imports-per-line` | strict | note | style | one `import` statement imports several modules |
+| `tx0/python:multiple-statements-per-line` | strict | note | style | several statements share one line, joined by `;` or after the colon of a compound statement |
 | `tx0/python:naive-datetime-now` | strict | warning | bug | `datetime.now()` or `datetime.today()` makes a local time without a time zone |
 | `tx0/python:negated-comparison` | strict | note | style | `not` is applied to a comparison that has an operator for the opposite test |
 | `tx0/python:none-comparison` | strict | warning | style | a value is compared with `None` using `==` or `!=` |
@@ -133,12 +144,14 @@ finds and why it is precise.
 | `tx0/python:repeated-prefix-test` | strict | note | style | `startswith` or `endswith` is called several times on one value, joined with `or` |
 | `tx0/python:skip-without-reason` | strict | note | style | a test is skipped or marked as an expected failure without a reason |
 | `tx0/python:subprocess-run-unchecked` | strict | note | bug | `subprocess.run` is called without `check`, so a failing command goes unnoticed |
+| `tx0/python:tab-indentation` | strict | note | style | a line is indented with tabs |
 | `tx0/python:too-many-locals` | strict | warning | maintainability | a function binds more local variables than the configured limit |
 | `tx0/python:undocumented-class` | strict | note | style | a public class has no docstring |
 | `tx0/python:undocumented-function` | strict | note | style | a public function or method has no docstring |
 | `tx0/python:undocumented-module` | strict | note | style | a module has no docstring |
 | `tx0/python:vague-test-assertion` | strict | note | style | `assertTrue` or `assertFalse` tests a comparison that a specific assertion would report better |
 | `tx0/python:variable-name-style` | strict | note | style | a local variable's name does not follow the configured case style |
+| `tx0/python:whitespace-at-line-end` | strict | note | style | a line ends in spaces or tabs |
 
 ## JavaScript and TypeScript
 
