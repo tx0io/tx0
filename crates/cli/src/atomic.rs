@@ -57,4 +57,33 @@ mod tests {
         assert_eq!(fs::read_to_string(&path).unwrap(), "new");
         assert_eq!(fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o751);
     }
+
+    #[test]
+    fn indexes_saved_at_once_all_succeed_and_leave_no_temporary_files() {
+        let dir = tx0_testkit::TempDir::new();
+        let state = crate::State {
+            index: dir.path().join("index"),
+            last: dir.path().join("last"),
+            probe: dir.path().join("clock"),
+        };
+        let index = tx0_index::Index::default();
+        let saved = std::sync::atomic::AtomicUsize::new(0);
+        std::thread::scope(|scope| {
+            for _ in 0..8 {
+                scope.spawn(|| {
+                    for _ in 0..50 {
+                        state.save(&index).expect("every save succeeds");
+                        replace(&state.last, b"last", false).expect("every replacement succeeds");
+                        assert!(fs::metadata(&state.index).is_ok());
+                        saved.fetch_add(1, Ordering::Relaxed);
+                    }
+                });
+            }
+        });
+        assert_eq!(saved.load(Ordering::Relaxed), 400);
+        assert_eq!(fs::read(&state.index).unwrap(), index.encode());
+        let mut names: Vec<_> = fs::read_dir(dir.path()).unwrap().map(|e| e.unwrap().file_name()).collect();
+        names.sort();
+        assert_eq!(names, ["index", "last"]);
+    }
 }

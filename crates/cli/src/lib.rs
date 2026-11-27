@@ -408,11 +408,10 @@ impl State {
         fs::read(&self.index).ok().and_then(|bytes| Index::decode(&bytes).ok()).unwrap_or_default()
     }
 
+    /// Writes the index through a file of its own, so processes saving at once do not take
+    /// each other's files away.
     pub(crate) fn save(&self, index: &Index) -> Result<(), Error> {
-        let temp = self.index.with_extension("new");
-        fs::write(&temp, index.encode())
-            .and_then(|()| fs::rename(&temp, &self.index))
-            .map_err(|e| Error::Io(self.index.clone(), e))
+        atomic::replace(&self.index, &index.encode(), false).map_err(|e| Error::Io(self.index.clone(), e))
     }
 }
 
@@ -440,7 +439,10 @@ pub(crate) fn refreshed(root: &Path, context: &Context) -> Result<(Index, Change
     let changes = timed(context, "refresh", || index.refresh(root, &state.probe))
         .map_err(|e| Error::Io(root.to_owned(), e))?;
     if !changes.is_empty() || changes.read > 0 {
-        timed(context, "save index", || state.save(&index))?;
+        // The index is only a cache: the next run refreshes what it lacks.
+        if let Err(error) = timed(context, "save index", || state.save(&index)) {
+            eprintln!("tx0: warning: the index was not saved: {error}");
+        }
     }
     Ok((index, changes))
 }
