@@ -5,7 +5,10 @@
 //! - every crate from outside the repository is listed in `dependencies.toml`, and every
 //!   listed crate is still used,
 //! - every workspace crate inherits the workspace lints and has a description,
-//! - only `crates/sys` allows `unsafe` code.
+//! - only `crates/sys` allows `unsafe` code,
+//! - no source or documentation file carries keys of another analyzer's rule catalog
+//!   (keys such as `S0001`): rules here are written from their own descriptions, and a
+//!   mapping to other catalogs, where one is kept, lives outside the repository.
 //!
 //! `cargo xtask docs [--check]` writes `docs/rules.md` from the rule catalog, or checks that
 //! it is current.
@@ -84,7 +87,54 @@ fn policy(root: &Path) -> Vec<String> {
             problems.push(format!("{shown} allows unsafe code, which only {UNSAFE_CRATE} may"));
         }
     }
+    for file in text_files(root) {
+        let shown = file.strip_prefix(root).unwrap_or(&file).display().to_string();
+        if let Some(key) = foreign_rule_key(&read(&file)) {
+            problems.push(format!("{shown} mentions `{key}`, a key of another rule catalog"));
+        }
+    }
     problems
+}
+
+/// The first key of another analyzer's rule catalog in `text`: `S` and three to five digits
+/// as a word of their own, or one of that catalog's key prefixes.
+fn foreign_rule_key(text: &str) -> Option<String> {
+    for prefix in [concat!("RSP", "EC"), concat!("squ", "id:")] {
+        if text.contains(prefix) {
+            return Some(prefix.to_owned());
+        }
+    }
+    let bytes = text.as_bytes();
+    let word = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
+    for (i, &b) in bytes.iter().enumerate() {
+        if b != b'S' || (i > 0 && word(bytes[i - 1])) {
+            continue;
+        }
+        let digits = bytes[i + 1..].iter().take_while(|d| d.is_ascii_digit()).count();
+        let after = bytes.get(i + 1 + digits).copied();
+        if (3..=5).contains(&digits) && !after.is_some_and(word) {
+            return Some(text[i..=i + digits].to_owned());
+        }
+    }
+    None
+}
+
+/// The files a reader of the repository sees as its code and documentation: every `.rs` file
+/// of the crates and every Markdown file under `docs/`. The tasks here are left out, since this
+/// check has to name what it looks for.
+fn text_files(root: &Path) -> Vec<PathBuf> {
+    let mut files: Vec<PathBuf> =
+        rust_files(root).into_iter().filter(|f| !f.starts_with(root.join("xtask"))).collect();
+    if let Ok(entries) = fs::read_dir(root.join("docs")) {
+        files.extend(
+            entries
+                .filter_map(Result::ok)
+                .map(|e| e.path())
+                .filter(|p| p.extension().is_some_and(|e| e == "md")),
+        );
+    }
+    files.sort();
+    files
 }
 
 /// The one crate that may contain `unsafe` code: the calls into the operating system.
@@ -150,7 +200,7 @@ mod tests {
 
     use tx0_testkit::TempDir;
 
-    use super::{external_packages, policy, run, sections};
+    use super::{external_packages, foreign_rule_key, policy, run, sections};
 
     const MANIFEST: &str =
         "[package]\nname = \"x\"\ndescription = \"A crate.\"\n\n[lints]\nworkspace = true\n";
@@ -190,6 +240,30 @@ mod tests {
     fn a_workspace_that_follows_the_rules_passes() {
         let dir = workspace();
         assert_eq!(policy(dir.path()), Vec::<String>::new());
+    }
+
+    #[test]
+    fn keys_of_other_rule_catalogs_are_found() {
+        assert_eq!(foreign_rule_key("maps to S0001 there").as_deref(), Some("S0001"));
+        assert_eq!(foreign_rule_key("(S000)").as_deref(), Some("S000"));
+        assert_eq!(foreign_rule_key(concat!("see RSP", "EC-12")).as_deref(), Some(concat!("RSP", "EC")));
+        assert_eq!(foreign_rule_key(concat!("squ", "id:S00")).as_deref(), Some(concat!("squ", "id:")));
+        for clean in ["S12", "S123456", "XS1234", "S1234x", "S_1234", "u8 S", "Sum1234", ""] {
+            assert_eq!(foreign_rule_key(clean), None, "{clean}");
+        }
+    }
+
+    #[test]
+    fn a_catalog_key_in_code_or_docs_fails_the_policy() {
+        let dir = workspace();
+        write(dir.path(), "crates/a/src/rule.rs", "// like S0002\n");
+        write(dir.path(), "docs/rules.md", "nothing here\n");
+        let problems = policy(dir.path());
+        assert_eq!(problems.len(), 1, "{problems:?}");
+        assert!(problems[0].contains("crates/a/src/rule.rs") && problems[0].contains("S0002"));
+        write(dir.path(), "crates/a/src/rule.rs", "// clean\n");
+        write(dir.path(), "docs/rules.md", "S0003\n");
+        assert_eq!(policy(dir.path()).len(), 1);
     }
 
     #[test]
