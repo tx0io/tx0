@@ -45,9 +45,14 @@ mod accessibility_override;
 mod bare_block;
 mod boolean_return_if;
 mod class_fan_out;
+mod class_literal_is_instance;
 mod cleartext_url;
 mod collapsible_if;
 mod command_concatenation;
+mod commented_out_code;
+mod concat_in_append;
+mod console_output;
+mod constant_interface;
 mod constant_naming;
 mod cookie_not_secure;
 mod cookie_script_readable;
@@ -55,18 +60,27 @@ mod cors_any_origin;
 mod csrf_disabled;
 mod cyclomatic_complexity;
 mod deep_nesting;
+mod default_value_initializer;
 mod dynamic_class_loading;
 mod empty_block;
 mod empty_method;
 mod exception_name_mismatch;
+mod explicit_gc;
 mod field_naming;
 mod fixed_seed;
+mod float_counter;
+mod for_as_while;
+mod hardcoded_ip;
 mod hardcoded_password;
 mod hostname_unchecked;
 mod insecure_cipher_mode;
 mod internal_api_import;
+mod key_set_lookup;
 mod keyword_as_name;
+mod lambda_param_parens;
+mod lambda_return_block;
 mod ldap_unsafe_options;
+mod legacy_synchronized_class;
 mod local_naming;
 mod long_anonymous_class;
 mod long_case;
@@ -76,6 +90,8 @@ mod long_lambda;
 mod long_line;
 mod long_method;
 mod loop_exits;
+mod loop_inequality;
+mod magic_number;
 mod member_names_differ_by_case;
 mod method_named_like_class;
 mod method_naming;
@@ -87,21 +103,31 @@ mod negated_equality;
 mod nested_conditional;
 mod nested_switch;
 mod nested_try;
+mod null_check_before_instanceof;
 mod old_tls;
+mod optional_parameter;
 mod package_naming;
 mod pattern;
 mod polymorphic_typing;
 mod predictable_secret;
+mod process_exit;
+mod raw_empty_collection;
+mod raw_type;
 mod redundant_modifier;
+mod regex_replace_literal;
+mod repeated_string;
 mod return_fresh_local;
 mod shared_temp_file;
 mod small_key;
 mod sql_concatenation;
 mod static_iv;
 mod stray_semicolon;
+mod string_concat_in_loop;
+mod string_to_string;
 mod support;
 mod switch_fallthrough;
 mod switch_shape;
+mod task_comment;
 mod too_many_fields;
 mod too_many_methods;
 mod too_many_parameters;
@@ -117,6 +143,7 @@ mod unused_parameter;
 mod unused_private_field;
 mod unused_private_method;
 mod unused_private_type;
+mod utility_class_constructor;
 mod weak_cipher;
 mod weak_hash;
 mod weighted_complexity;
@@ -241,6 +268,33 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(negated_equality::NegatedEquality::new()),
         Box::new(boolean_return_if::BooleanReturnIf::new()),
         Box::new(return_fresh_local::ReturnFreshLocal::new()),
+        Box::new(string_to_string::StringToString::new()),
+        Box::new(string_concat_in_loop::StringConcatInLoop::new()),
+        Box::new(concat_in_append::ConcatInAppend::new()),
+        Box::new(legacy_synchronized_class::LegacySynchronizedClass::new()),
+        Box::new(process_exit::ProcessExit::new()),
+        Box::new(explicit_gc::ExplicitGc::new()),
+        Box::new(console_output::ConsoleOutput::new()),
+        Box::new(magic_number::MagicNumber::new()),
+        Box::new(repeated_string::RepeatedString::new()),
+        Box::new(hardcoded_ip::HardcodedIp::new()),
+        Box::new(task_comment::TaskComment::new()),
+        Box::new(commented_out_code::CommentedOutCode::new()),
+        Box::new(float_counter::FloatCounter::new()),
+        Box::new(loop_inequality::LoopInequality::new()),
+        Box::new(for_as_while::ForAsWhile::new()),
+        Box::new(lambda_return_block::LambdaReturnBlock::new()),
+        Box::new(lambda_param_parens::LambdaParamParens::new()),
+        Box::new(class_literal_is_instance::ClassLiteralIsInstance::new()),
+        Box::new(null_check_before_instanceof::NullCheckBeforeInstanceof::new()),
+        Box::new(regex_replace_literal::RegexReplaceLiteral::new()),
+        Box::new(key_set_lookup::KeySetLookup::new()),
+        Box::new(raw_type::RawType::new()),
+        Box::new(optional_parameter::OptionalParameter::new()),
+        Box::new(constant_interface::ConstantInterface::new()),
+        Box::new(raw_empty_collection::RawEmptyCollection::new()),
+        Box::new(default_value_initializer::DefaultValueInitializer::new()),
+        Box::new(utility_class_constructor::UtilityClassConstructor::new()),
     ]
 }
 

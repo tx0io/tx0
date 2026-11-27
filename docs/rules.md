@@ -144,22 +144,30 @@ finds and why it is precise.
 | `tx0/java:equals-null` | recommended | warning | bug | `equals` is called with `null` |
 | `tx0/java:equals-without-hashcode` | recommended | warning | bug | a class overrides `equals` but not `hashCode` |
 | `tx0/java:exception-name-mismatch` | recommended | warning | smell | a class whose name ends in `Exception` is not a `Throwable` |
+| `tx0/java:explicit-gc` | recommended | warning | performance | a garbage collection is requested from code |
+| `tx0/java:float-increment` | recommended | warning | smell | a floating-point variable is changed with `++` or `--` |
 | `tx0/java:forgery-protection-off` | recommended | warning | security, cwe-352 | the protection against cross-site request forgery is switched off |
 | `tx0/java:hardcoded-password` | recommended | warning | security, cwe-798 | a password or secret is written in the source as a string literal |
 | `tx0/java:hostname-unchecked` | recommended | warning | security, cwe-297 | a hostname verifier accepts every host |
 | `tx0/java:identical-branches` | recommended | warning | bug | every branch of an if-else or conditional expression is the same |
 | `tx0/java:ignored-private-parameter` | recommended | warning | smell | a private method ignores one of its parameters |
 | `tx0/java:insecure-cipher-mode` | recommended | warning | security, cwe-327 | a cipher is requested in ECB mode, or RSA without padding |
+| `tx0/java:instanceof-covers-null` | recommended | warning | style | a value is compared with `null` right before an `instanceof` test that covers it |
 | `tx0/java:integer-division` | recommended | warning | bug | an integer division is converted to a floating-point number after the fraction is lost |
 | `tx0/java:internal-api-import` | recommended | warning | smell | a class of the JDK's internal packages is imported |
 | `tx0/java:json-chosen-class` | recommended | warning | security, cwe-502 | JSON input is allowed to name the Java class it is turned into |
+| `tx0/java:key-set-lookup` | recommended | warning | performance | a loop over the keys of a map looks up each value with `get` |
 | `tx0/java:method-named-like-class` | recommended | warning | bug, smell | a method has the name of its class, so it is not a constructor |
 | `tx0/java:needless-import` | recommended | warning | style | an import repeats another or names a class the file sees anyway |
 | `tx0/java:not-of-equality` | recommended | warning | style | an equality comparison is negated with `!` instead of using the opposite operator |
 | `tx0/java:predictable-secret` | recommended | warning | security, cwe-330 | a password, token or salt comes from a random generator that can be predicted |
+| `tx0/java:quadratic-string-building` | recommended | warning | performance | a string is built with `+=` inside a loop |
+| `tx0/java:raw-empty-collection` | recommended | warning | smell | an empty collection constant of raw type is used instead of its typed factory method |
+| `tx0/java:regex-replace-literal` | recommended | warning | performance | `replaceAll` is given a pattern with no regular expression syntax |
 | `tx0/java:sql-concatenation` | recommended | warning | security, cwe-89 | SQL text is built from strings and values and then run |
 | `tx0/java:static-iv` | recommended | warning | security, cwe-329 | an initialization vector is a constant or an array of zeros |
 | `tx0/java:string-identity` | recommended | warning | bug | strings are compared with `==` or `!=`, which compare references |
+| `tx0/java:string-to-string` | recommended | warning | style | a `String` is converted to a `String` with `toString()` |
 | `tx0/java:swallowed-interrupt` | recommended | warning | bug, concurrency | an `InterruptedException` is caught and the interrupt is lost |
 | `tx0/java:switch-fallthrough` | recommended | warning | smell | a case of a `switch` runs on into the next case without a comment |
 | `tx0/java:trust-all-certificates` | recommended | warning | security, cwe-295 | a trust manager accepts every certificate chain without checking it |
@@ -173,19 +181,32 @@ finds and why it is precise.
 | `tx0/java:bare-block` | strict | warning | style | a block stands among statements without a statement that owns it |
 | `tx0/java:bool-literal-comparison` | strict | warning | style | a value is compared with `true` or `false` |
 | `tx0/java:class-fan-out` | strict | warning | maintainability | a class refers to more distinct types than the limit |
+| `tx0/java:class-literal-is-instance` | strict | warning | style | `isInstance` is called on a class literal instead of using `instanceof` |
+| `tx0/java:code-in-comment` | strict | warning | maintainability | a comment holds code that was switched off |
 | `tx0/java:collapsible-if` | strict | warning | style | an `if` without `else` holds only another `if` without `else` |
+| `tx0/java:concat-in-append` | strict | warning | performance | the argument of `StringBuilder.append` is built with `+` |
+| `tx0/java:console-output` | strict | warning | smell | output is written to standard output or standard error directly |
+| `tx0/java:constant-interface` | strict | warning | smell | an interface declares only constants |
 | `tx0/java:constant-naming` | strict | warning | style | the name of a constant does not match the configured pattern |
 | `tx0/java:contextual-keyword-name` | strict | warning | smell | a declaration is named with a word that later Java versions made a keyword |
 | `tx0/java:cookie-script-readable` | strict | warning | security, cwe-1004 | a cookie is created that scripts in the page can read |
 | `tx0/java:cyclomatic-complexity` | strict | warning | maintainability | a method has more independent paths through it than the limit |
 | `tx0/java:deep-nesting` | strict | warning | maintainability | control statements are nested deeper than the limit |
+| `tx0/java:default-value-initializer` | strict | warning | style | a field initializer repeats the value the field has before it runs |
 | `tx0/java:diamond` | strict | warning | style | the type arguments of an instance creation repeat those of the declared type |
 | `tx0/java:dynamic-class-loading` | strict | warning | security, cwe-470 | a class is loaded by a name computed at run time |
 | `tx0/java:empty-method` | strict | warning | smell | a method has an empty body without a comment |
 | `tx0/java:field-count` | strict | warning | maintainability | the number of fields of a class is above the limit |
 | `tx0/java:field-naming` | strict | warning | style | the name of a field does not match the configured pattern |
+| `tx0/java:for-as-while` | strict | warning | style | a `for` loop has only a condition, like a `while` loop |
+| `tx0/java:generic-without-arguments` | strict | warning | smell | a generic JDK type is used without type arguments |
+| `tx0/java:hardcoded-ip-address` | strict | warning | smell | an IP address is written in the code as a string |
 | `tx0/java:implied-modifier` | strict | warning | style | a modifier states what the language already implies |
 | `tx0/java:import-on-demand` | strict | warning | style | every class of a package is imported with `*` |
+| `tx0/java:inline-numeric-literal` | strict | warning | maintainability | a numeric literal other than a small common one is written inline instead of named |
+| `tx0/java:lambda-block-body` | strict | warning | style | a lambda body is a block with a single statement where an expression would do |
+| `tx0/java:lambda-param-parens` | strict | warning | style | the single untyped parameter of a lambda is put in parentheses |
+| `tx0/java:legacy-synchronized-class` | strict | warning | performance | a collection or buffer that locks on every call is created |
 | `tx0/java:local-naming` | strict | warning | style | the name of a local variable or parameter does not match the configured pattern |
 | `tx0/java:long-anonymous-class` | strict | warning | maintainability | an anonymous class has more lines of code than the limit |
 | `tx0/java:long-boolean-expression` | strict | warning | maintainability | a boolean expression joins more conditions with `&&` and `||` than the limit |
@@ -195,6 +216,7 @@ finds and why it is precise.
 | `tx0/java:long-line` | strict | warning | style | a line has more characters than the limit |
 | `tx0/java:long-method` | strict | warning | maintainability | a method body has more lines of code than the limit |
 | `tx0/java:long-parameter-list` | strict | warning | maintainability | the parameter list of a method or constructor is longer than the limit |
+| `tx0/java:loop-inequality` | strict | warning | smell | a counting loop ends on `!=` instead of `<` or `>` |
 | `tx0/java:many-loop-jumps` | strict | warning | maintainability | a loop has more exits and restarts than the limit allows |
 | `tx0/java:method-count` | strict | warning | maintainability | the number of methods of a type is above the limit |
 | `tx0/java:method-naming` | strict | warning | style | a method name does not match the configured pattern |
@@ -206,13 +228,18 @@ finds and why it is precise.
 | `tx0/java:nested-switch` | strict | warning | style | a `switch` is nested inside another `switch` |
 | `tx0/java:nested-try` | strict | warning | style | a `try` with handlers is nested in the block of another one |
 | `tx0/java:nesting-weighted-complexity` | strict | warning | maintainability | a method's branches, weighted by how deep they are nested, add up past the limit |
+| `tx0/java:optional-in-signature` | strict | warning | smell | a method or constructor takes an `Optional` parameter |
 | `tx0/java:optional-null-comparison` | strict | warning | style | an `Optional` is compared with `null` |
 | `tx0/java:package-naming` | strict | warning | style | the name of a package does not match the configured pattern |
+| `tx0/java:process-exit` | strict | warning | smell | the virtual machine is stopped outside a `main` method |
+| `tx0/java:repeated-string-literal` | strict | warning | maintainability | the same string literal is written several times in a file |
 | `tx0/java:return-count` | strict | warning | maintainability | the number of `return` statements in a method is above the limit |
 | `tx0/java:return-fresh-local` | strict | warning | style | a local variable is returned or thrown right after it is declared |
 | `tx0/java:shared-temp-file` | strict | warning | security, cwe-377 | a temporary file is created with the default permissions of the process |
+| `tx0/java:static-holder-instantiable` | strict | warning | smell | a class with only static members can be instantiated through its default constructor |
 | `tx0/java:stray-semicolon` | strict | warning | style | a semicolon stands alone where it does nothing |
 | `tx0/java:switch-shape` | strict | warning | style | a `switch` statement has no `default`, has it before other cases, or has very few cases |
+| `tx0/java:task-comment` | strict | note | maintainability | a comment marks work left to do with `TODO`, `FIXME` or `XXX` |
 | `tx0/java:type-naming` | strict | warning | style | a class, interface, enum or record name does not match the configured pattern |
 | `tx0/java:type-parameter-naming` | strict | warning | style | the name of a type parameter does not match the configured pattern |
 | `tx0/java:unencrypted-url` | strict | warning | security, cwe-319 | a connection address uses a protocol without encryption |
