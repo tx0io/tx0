@@ -53,13 +53,16 @@ mod assert_same_arguments;
 mod blocking_call_in_async;
 mod bool_assert_comparison;
 mod bool_literal_comparison;
+mod boxed_collection;
 mod cleartext_url;
 mod collapsible_if;
 mod collect_then_count;
+mod complex_condition;
 mod const_to_mut_cast;
 mod constant_assertion;
 mod dangling_cstring_pointer;
 mod debug_assert_side_effect;
+mod deep_nesting;
 mod derive_with_manual_counterpart;
 mod discarded_error;
 mod double_negation;
@@ -74,6 +77,7 @@ mod fixed_temp_path;
 mod float_literal_equality;
 mod guard_dropped_at_once;
 mod hardcoded_credential;
+mod high_complexity;
 mod identical_branches;
 mod identical_match_arms;
 mod identical_operands;
@@ -87,7 +91,11 @@ mod leftover_dbg;
 mod leftover_placeholder;
 mod len_zero_comparison;
 mod lock_held_across_await;
+mod long_file;
+mod long_function;
+mod long_parameter_list;
 mod loop_over_option;
+mod many_bool_fields;
 mod match_on_bool;
 mod mismatched_shared_cell;
 mod missing_else;
@@ -96,11 +104,15 @@ mod mutex_of_primitive;
 mod nan_comparison;
 mod needless_bool_if;
 mod needless_question_mark;
+mod needless_return;
 mod negated_condition_with_else;
+mod nested_option;
 mod newline_in_format;
+mod owned_type_reference_param;
 mod panic_outside_tests;
 mod print_in_library;
 mod recursive_display;
+mod redundant_closure;
 mod regex_in_loop;
 mod remainder_by_one;
 mod replace_with_default;
@@ -113,19 +125,23 @@ mod single_arm_match;
 mod sql_built_with_format;
 mod static_mut;
 mod step_by_zero;
+mod task_comment;
 mod tls_verification_disabled;
 mod to_string_in_format;
+mod too_many_returns;
 mod transmute_call;
 mod undocumented_unsafe_block;
 mod undocumented_unsafe_impl;
 mod uninitialized_memory;
 mod unit_error_type;
+mod unused_async;
 mod unwrap_after_check;
 mod unwrap_after_failed_check;
 mod unwrap_outside_tests;
 mod useless_format;
 mod weak_cipher;
 mod weak_hash;
+mod wildcard_import;
 mod world_writable_permissions;
 mod xor_as_power;
 mod zero_index_method;
@@ -140,6 +156,8 @@ pub fn all() -> Vec<Box<dyn Rule>> {
     rules.extend(security());
     rules.extend(concurrency());
     rules.extend(api_misuse());
+    rules.extend(design());
+    rules.extend(metrics());
     rules
 }
 
@@ -258,6 +276,34 @@ fn api_misuse() -> Vec<Box<dyn Rule>> {
         Box::new(useless_format::UselessFormat::new()),
         Box::new(to_string_in_format::ToStringInFormat::new()),
         Box::new(newline_in_format::NewlineInFormat::new()),
+    ]
+}
+
+/// Types, signatures, imports and style.
+fn design() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(boxed_collection::BoxedCollection::new()),
+        Box::new(owned_type_reference_param::OwnedTypeReferenceParam::new()),
+        Box::new(nested_option::NestedOption::new()),
+        Box::new(wildcard_import::WildcardImport::new()),
+        Box::new(needless_return::NeedlessReturn::new()),
+        Box::new(redundant_closure::RedundantClosure::new()),
+        Box::new(unused_async::UnusedAsync::new()),
+        Box::new(many_bool_fields::ManyBoolFields::new()),
+        Box::new(task_comment::TaskComment::new()),
+    ]
+}
+
+/// Size and complexity, with configurable maximums.
+fn metrics() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(long_function::LongFunction::new()),
+        Box::new(long_parameter_list::LongParameterList::new()),
+        Box::new(deep_nesting::DeepNesting::new()),
+        Box::new(high_complexity::HighComplexity::new()),
+        Box::new(long_file::LongFile::new()),
+        Box::new(complex_condition::ComplexCondition::new()),
+        Box::new(too_many_returns::TooManyReturns::new()),
     ]
 }
 

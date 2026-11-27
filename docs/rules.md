@@ -606,18 +606,24 @@ finds and why it is precise.
 | `tx0/rust:approximate-constant` | recommended | warning | bug | a float literal approximates a constant that `std::f64::consts` provides |
 | `tx0/rust:blocking-call-in-async` | recommended | warning | bug, concurrency, performance | an async body calls `thread::sleep` or `block_on`, which block the executor |
 | `tx0/rust:bool-literal-comparison` | recommended | warning | style | a boolean is compared with `true` or `false` |
+| `tx0/rust:complex-condition` | recommended | warning | maintainability | a boolean expression has more `&&` and `||` operators than the configured maximum |
 | `tx0/rust:const-to-mut-cast` | recommended | warning | bug, security | a shared reference or `*const` pointer is cast to `*mut` |
 | `tx0/rust:constant-assertion` | recommended | warning | smell | an assertion's condition is the literal `true` or `false` |
 | `tx0/rust:debug-assert-side-effect` | recommended | warning | bug | the condition of a `debug_assert!` changes state, which release builds skip |
+| `tx0/rust:deep-nesting` | recommended | warning | maintainability | control flow is nested deeper than the configured maximum |
 | `tx0/rust:derive-with-manual-counterpart` | recommended | warning | bug | `Hash` or `Ord` is derived while `PartialEq` or `PartialOrd` is written by hand |
 | `tx0/rust:double-negation` | recommended | warning | smell | a negation is applied directly to a negation |
 | `tx0/rust:empty-loop` | recommended | warning | bug, performance | a `loop` has an empty body and spins forever |
 | `tx0/rust:exit-in-library` | recommended | warning | smell | library code calls `std::process::exit` |
 | `tx0/rust:fixed-temp-path` | recommended | warning | security, cwe-377 | a fixed path in the shared temporary directory is used |
 | `tx0/rust:hardcoded-credential` | recommended | warning | security, cwe-798 | a secret such as a password or token is written into the source |
+| `tx0/rust:high-complexity` | recommended | warning | maintainability | a function has more decision points than the configured maximum |
 | `tx0/rust:leading-zero-literal` | recommended | warning | bug | a decimal integer literal starts with a zero |
 | `tx0/rust:leftover-placeholder` | recommended | warning | smell | a `todo!` placeholder is left in the code |
 | `tx0/rust:lock-held-across-await` | recommended | warning | bug, concurrency | a lock guard or `RefCell` borrow is held across an `.await` |
+| `tx0/rust:long-file` | recommended | warning | maintainability | a file has more lines than the configured maximum |
+| `tx0/rust:long-function` | recommended | warning | maintainability | a function has more lines than the configured maximum |
+| `tx0/rust:long-parameter-list` | recommended | warning | maintainability | a function takes more parameters than the configured maximum |
 | `tx0/rust:mismatched-shared-cell` | recommended | warning | smell, concurrency | `Rc` holds a lock, or `Arc` holds a `RefCell` or `Cell` |
 | `tx0/rust:missing-else` | recommended | warning | bug | an `if` starts on the line where the previous `if` ends, without `else` |
 | `tx0/rust:missing-safety-doc` | recommended | warning | security | a public `unsafe fn` has no `# Safety` section in its documentation |
@@ -636,6 +642,7 @@ finds and why it is precise.
 | `tx0/rust:world-writable-permissions` | recommended | warning | security, cwe-732 | a file mode lets every user write |
 | `tx0/rust:allocating-fallback` | strict | note | performance | the fallback of `unwrap_or` or a similar method allocates even when unused |
 | `tx0/rust:bool-assert-comparison` | strict | note | style | `assert_eq!` or `assert_ne!` compares with a boolean literal |
+| `tx0/rust:boxed-collection` | strict | note | performance | a heap-allocated collection is boxed |
 | `tx0/rust:cleartext-url` | strict | note | security, cwe-319 | an `http://` URL to a remote host is written in the code |
 | `tx0/rust:collapsible-if` | strict | warning | style | an `if` is the only content of another `if` or `else` and could be merged with it |
 | `tx0/rust:collect-then-count` | strict | note | performance | an iterator is collected only to take the length of the result |
@@ -649,18 +656,27 @@ finds and why it is precise.
 | `tx0/rust:identity-operation` | strict | warning | smell | an arithmetic or bitwise operation with its identity element |
 | `tx0/rust:index-outside-tests` | strict | note | smell | an index or slice expression, which can panic, is used outside tests |
 | `tx0/rust:len-zero-comparison` | strict | warning | style | a length is compared with zero or one instead of calling `is_empty` |
+| `tx0/rust:many-bool-fields` | strict | note | smell | a struct has more `bool` fields than the configured maximum |
 | `tx0/rust:match-on-bool` | strict | note | style | a `match` on a boolean has arms for `true` and `false` |
 | `tx0/rust:mutex-of-primitive` | strict | note | performance, concurrency | a `Mutex` guards a single boolean or integer |
 | `tx0/rust:needless-question-mark` | strict | note | style | `Ok(x?)` or `Some(x?)` is returned where `x` would do |
+| `tx0/rust:needless-return` | strict | note | style | a function ends with `return` where its last expression would do |
 | `tx0/rust:negated-condition-with-else` | strict | note | style | an `if` with an `else` branch tests a negated condition |
+| `tx0/rust:nested-option` | strict | note | smell | an `Option` holds another `Option` |
 | `tx0/rust:newline-in-format` | strict | note | style | a line ending is written by hand where the `ln` form of the macro does it |
+| `tx0/rust:owned-type-reference-param` | strict | note | style | a parameter takes `&Vec`, `&String` or `&PathBuf` where a slice type would accept more |
 | `tx0/rust:panic-outside-tests` | strict | note | smell | `panic!` or `unimplemented!` is invoked outside tests |
 | `tx0/rust:print-in-library` | strict | note | smell | library code prints to standard output or standard error |
+| `tx0/rust:redundant-closure` | strict | note | style | a closure only calls a function with its own argument |
 | `tx0/rust:replace-with-default` | strict | note | style | `mem::replace` puts a default value in place, which `mem::take` does |
 | `tx0/rust:single-arm-match` | strict | note | style | a `match` has one arm and an empty catch-all arm |
+| `tx0/rust:task-comment` | strict | note | maintainability | a comment marks unfinished work |
 | `tx0/rust:to-string-in-format` | strict | note | performance | an argument of a formatting macro is converted with `to_string()` first |
+| `tx0/rust:too-many-returns` | strict | warning | maintainability | a function has more `return` expressions than the configured maximum |
 | `tx0/rust:transmute-call` | strict | note | security | `mem::transmute` is called |
 | `tx0/rust:unit-error-type` | strict | note | smell | a public function returns a `Result` whose error type is `()` |
+| `tx0/rust:unused-async` | strict | note | smell | an `async fn` contains no `.await` |
 | `tx0/rust:unwrap-after-check` | strict | note | smell | a value is unwrapped right after a check that it is present |
 | `tx0/rust:useless-format` | strict | note | style | `format!` is called with a literal and no arguments |
+| `tx0/rust:wildcard-import` | strict | note | style | a `use` imports every name of a module with `*` |
 | `tx0/rust:zero-index-method` | strict | note | style | `nth(0)` or `get(0)` is called where `next()` or `first()` says it |
