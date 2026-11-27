@@ -11,6 +11,7 @@ publish.workspace = true
 tx0-c-rules.workspace = true
 tx0-go-rules.workspace = true
 tx0-java-rules.workspace = true
+tx0-kotlin-rules.workspace = true
 tx0-python-rules.workspace = true
 tx0-ts-rules.workspace = true
 tx0-rule.workspace = true

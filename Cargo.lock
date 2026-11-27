@@ -83,6 +83,7 @@ dependencies = [
  "tx0-index",
  "tx0-java-rules",
  "tx0-json",
+ "tx0-kotlin-rules",
  "tx0-python-rules",
  "tx0-rpc",
  "tx0-rule",
@@ -259,6 +260,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "tx0-kotlin-rules"
+version = "0.0.0"
+dependencies = [
+ "tx0-config",
+ "tx0-diagnostics",
+ "tx0-kotlin",
+ "tx0-rule",
+ "tx0-syntax",
+]
+
+[[package]]
 name = "tx0-python"
 version = "0.0.0"
 dependencies = [
@@ -377,6 +389,7 @@ dependencies = [
  "tx0-c-rules",
  "tx0-go-rules",
  "tx0-java-rules",
+ "tx0-kotlin-rules",
  "tx0-python-rules",
  "tx0-rule",
  "tx0-testkit",
