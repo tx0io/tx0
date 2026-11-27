@@ -1,0 +1,354 @@
+//! The terminal a program runs in: raw input, its size, resizes, and waiting for input.
+//!
+//! [`Terminal`] reads standard input and writes standard output. Raw mode turns off echo,
+//! line editing and the keys that send signals, so every key reaches the program; it is
+//! undone by [`Terminal::restore`] and when the value is dropped. A resize is reported by
+//! [`Terminal::wait`], and other threads can end a wait through a [`Waker`], which is how a
+//! program that also waits for other work keeps an idle terminal at no cost.
+//!
+//! On Unix this uses termios and `SIGWINCH`. On other systems [`Terminal::open`] returns
+//! [`std::io::ErrorKind::Unsupported`].
+
+use std::io;
+use std::time::Duration;
+
+/// Columns and rows of a terminal.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub struct Size {
+    pub cols: u16,
+    pub rows: u16,
+}
+
+/// Why [`Terminal::wait`] returned. Several may be true at once; none is after a timeout.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub struct Wake {
+    /// Standard input can be read without blocking.
+    pub input: bool,
+    /// The window changed its size.
+    pub resized: bool,
+    /// A [`Waker`] was called.
+    pub woken: bool,
+}
+
+impl Wake {
+    #[must_use]
+    pub fn any(self) -> bool {
+        self.input || self.resized || self.woken
+    }
+}
+
+/// Ends a [`Terminal::wait`] from another thread.
+#[derive(Clone, Debug)]
+pub struct Waker(std::sync::Arc<imp::Pipe>);
+
+impl Waker {
+    /// Makes the current or the next wait return with [`Wake::woken`]. Wake-ups that come
+    /// before the wait returns are merged into one.
+    pub fn wake(&self) {
+        self.0.wake();
+    }
+}
+
+/// The terminal of standard input and output.
+#[derive(Debug)]
+pub struct Terminal {
+    inner: imp::Terminal,
+    waker: Waker,
+}
+
+impl Terminal {
+    /// Takes over the terminal of standard input and output, without changing its mode.
+    ///
+    /// # Errors
+    ///
+    /// If standard input is not a terminal, or the system offers no terminal interface.
+    pub fn open() -> io::Result<Self> {
+        let inner = imp::Terminal::open()?;
+        let waker = Waker(std::sync::Arc::new(imp::Pipe::new()?));
+        Ok(Self { inner, waker })
+    }
+
+    /// Turns on raw mode. Calling it again does nothing.
+    ///
+    /// # Errors
+    ///
+    /// If the terminal settings cannot be read or changed.
+    pub fn enable_raw(&mut self) -> io::Result<()> {
+        self.inner.enable_raw()
+    }
+
+    /// Restores the settings from before [`Terminal::enable_raw`]. Calling it again, or
+    /// without raw mode, does nothing.
+    ///
+    /// # Errors
+    ///
+    /// If the settings cannot be written back.
+    pub fn restore(&mut self) -> io::Result<()> {
+        self.inner.restore()
+    }
+
+    /// The current size of the window.
+    ///
+    /// # Errors
+    ///
+    /// If the terminal does not report one.
+    pub fn size(&self) -> io::Result<Size> {
+        self.inner.size()
+    }
+
+    #[must_use]
+    pub fn waker(&self) -> Waker {
+        self.waker.clone()
+    }
+
+    /// Blocks until input arrives, the window is resized, a waker is called, or `timeout`
+    /// passes. `None` waits without a limit, which costs nothing while nothing happens.
+    ///
+    /// # Errors
+    ///
+    /// If the system call fails for another reason than a signal.
+    pub fn wait(&mut self, timeout: Option<Duration>) -> io::Result<Wake> {
+        self.inner.wait(&self.waker.0, timeout)
+    }
+
+    /// Reads the input that is available, at most `buffer.len()` bytes. Blocks if there is
+    /// none, so call it after [`Terminal::wait`] reported input. Returns 0 at the end of
+    /// the input.
+    ///
+    /// # Errors
+    ///
+    /// If reading fails.
+    pub fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+        self.inner.read(buffer)
+    }
+
+    /// Writes all of `bytes` to standard output, unbuffered.
+    ///
+    /// # Errors
+    ///
+    /// If writing fails.
+    pub fn write_all(&mut self, bytes: &[u8]) -> io::Result<()> {
+        self.inner.write_all(bytes)
+    }
+}
+
+impl Drop for Terminal {
+    fn drop(&mut self) {
+        let _ = self.inner.restore();
+    }
+}
+
+/// Whether standard input and standard output are both terminals.
+#[must_use]
+pub fn is_interactive() -> bool {
+    imp::is_interactive()
+}
+
+#[cfg(unix)]
+mod imp {
+    use std::ffi::c_int;
+    use std::io;
+    use std::sync::OnceLock;
+    use std::sync::atomic::{AtomicI32, Ordering};
+    use std::time::{Duration, Instant};
+
+    use super::{Size, Wake};
+    use crate::unix;
+
+    const INPUT: c_int = 0;
+    const OUTPUT: c_int = 1;
+
+    unsafe extern "C" {
+        fn signal(signal: c_int, handler: usize) -> usize;
+    }
+
+    /// The write end of the pipe the resize handler writes to, or -1 before it exists.
+    static RESIZE_WRITE: AtomicI32 = AtomicI32::new(-1);
+    /// The read end of that pipe. The pipe lives as long as the process, so the handler
+    /// can never write to a descriptor that was closed and reused.
+    static RESIZE_READ: OnceLock<c_int> = OnceLock::new();
+
+    extern "C" fn on_resize(_: c_int) {
+        let fd = RESIZE_WRITE.load(Ordering::Relaxed);
+        if fd >= 0 {
+            unix::signal_safe_write_byte(fd);
+        }
+    }
+
+    fn resize_pipe() -> io::Result<c_int> {
+        if let Some(&fd) = RESIZE_READ.get() {
+            return Ok(fd);
+        }
+        let (read, write) = unix::nonblocking_pipe()?;
+        if RESIZE_READ.set(read).is_err() {
+            // Another thread was first; use its pipe.
+            unix::close_fd(read);
+            unix::close_fd(write);
+            return Ok(*RESIZE_READ.get().expect("set by the other thread"));
+        }
+        RESIZE_WRITE.store(write, Ordering::Relaxed);
+        // SAFETY: `on_resize` only loads an atomic and calls `write`, which are
+        // async-signal-safe, so it may run at any point of any thread.
+        unsafe { signal(unix::SIGWINCH, on_resize as extern "C" fn(c_int) as usize) };
+        Ok(read)
+    }
+
+    #[derive(Debug)]
+    pub(super) struct Pipe {
+        read: c_int,
+        write: c_int,
+    }
+
+    impl Pipe {
+        pub(super) fn new() -> io::Result<Self> {
+            let (read, write) = unix::nonblocking_pipe()?;
+            Ok(Self { read, write })
+        }
+
+        pub(super) fn wake(&self) {
+            unix::signal_safe_write_byte(self.write);
+        }
+    }
+
+    impl Drop for Pipe {
+        fn drop(&mut self) {
+            unix::close_fd(self.read);
+            unix::close_fd(self.write);
+        }
+    }
+
+    #[derive(Debug)]
+    pub(super) struct Terminal {
+        saved: Option<unix::Termios>,
+        resize: c_int,
+    }
+
+    impl Terminal {
+        pub(super) fn open() -> io::Result<Self> {
+            if !unix::is_terminal(INPUT) {
+                return Err(io::Error::other("standard input is not a terminal"));
+            }
+            Ok(Self { saved: None, resize: resize_pipe()? })
+        }
+
+        pub(super) fn enable_raw(&mut self) -> io::Result<()> {
+            if self.saved.is_none() {
+                let saved = unix::get_termios(INPUT)?;
+                unix::set_termios(INPUT, &unix::make_raw(saved))?;
+                self.saved = Some(saved);
+            }
+            Ok(())
+        }
+
+        pub(super) fn restore(&mut self) -> io::Result<()> {
+            if let Some(saved) = self.saved.take() {
+                unix::set_termios(INPUT, &saved)?;
+            }
+            Ok(())
+        }
+
+        #[allow(clippy::unused_self)]
+        pub(super) fn size(&self) -> io::Result<Size> {
+            let size = unix::get_winsize(OUTPUT).or_else(|_| unix::get_winsize(INPUT))?;
+            if size.cols == 0 || size.rows == 0 {
+                return Err(io::Error::other("the terminal reports no size"));
+            }
+            Ok(Size { cols: size.cols, rows: size.rows })
+        }
+
+        pub(super) fn wait(&mut self, waker: &Pipe, timeout: Option<Duration>) -> io::Result<Wake> {
+            let deadline = timeout.map(|t| Instant::now() + t);
+            loop {
+                let left = deadline.map(|d| d.saturating_duration_since(Instant::now()));
+                let ready = unix::wait_readable(&[INPUT, self.resize, waker.read], left)?;
+                let wake = Wake { input: ready[0], resized: ready[1], woken: ready[2] };
+                if wake.resized {
+                    unix::drain(self.resize);
+                }
+                if wake.woken {
+                    unix::drain(waker.read);
+                }
+                // An interrupted wait reports nothing; wait again for what is left of it.
+                if wake.any() || left.is_some_and(|l| l.is_zero()) {
+                    return Ok(wake);
+                }
+            }
+        }
+
+        #[allow(clippy::unused_self)]
+        pub(super) fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+            unix::read_fd(INPUT, buffer)
+        }
+
+        #[allow(clippy::unused_self)]
+        pub(super) fn write_all(&mut self, bytes: &[u8]) -> io::Result<()> {
+            unix::write_fd(OUTPUT, bytes)
+        }
+    }
+
+    pub(super) fn is_interactive() -> bool {
+        unix::is_terminal(INPUT) && unix::is_terminal(OUTPUT)
+    }
+}
+
+#[cfg(not(unix))]
+mod imp {
+    use std::io;
+    use std::time::Duration;
+
+    use super::{Size, Wake};
+
+    fn unsupported() -> io::Error {
+        io::Error::new(io::ErrorKind::Unsupported, "the terminal interface is available on Unix only")
+    }
+
+    #[derive(Debug)]
+    pub(super) struct Pipe;
+
+    impl Pipe {
+        pub(super) fn new() -> io::Result<Self> {
+            Err(unsupported())
+        }
+
+        #[allow(clippy::unused_self)]
+        pub(super) fn wake(&self) {}
+    }
+
+    #[derive(Debug)]
+    pub(super) struct Terminal;
+
+    #[allow(clippy::unused_self)]
+    impl Terminal {
+        pub(super) fn open() -> io::Result<Self> {
+            Err(unsupported())
+        }
+
+        pub(super) fn enable_raw(&mut self) -> io::Result<()> {
+            Err(unsupported())
+        }
+
+        pub(super) fn restore(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+
+        pub(super) fn size(&self) -> io::Result<Size> {
+            Err(unsupported())
+        }
+
+        pub(super) fn wait(&mut self, _: &Pipe, _: Option<Duration>) -> io::Result<Wake> {
+            Err(unsupported())
+        }
+
+        pub(super) fn read(&mut self, _: &mut [u8]) -> io::Result<usize> {
+            Err(unsupported())
+        }
+
+        pub(super) fn write_all(&mut self, _: &[u8]) -> io::Result<()> {
+            Err(unsupported())
+        }
+    }
+
+    pub(super) fn is_interactive() -> bool {
+        false
+    }
+}

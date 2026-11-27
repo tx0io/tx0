@@ -6,4 +6,9 @@
 
 #![allow(unsafe_code)]
 
+#[cfg(unix)]
+pub mod pty;
+pub mod term;
+#[cfg(unix)]
+mod unix;
 pub mod watch;
