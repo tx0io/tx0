@@ -6,4 +6,6 @@
 
 #![allow(unsafe_code)]
 
+#[cfg(all(unix, target_pointer_width = "64"))]
+pub mod map;
 pub mod watch;
