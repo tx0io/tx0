@@ -9,10 +9,13 @@ use tx0_rule::Rule;
 mod append_nothing;
 mod archive_entry_path;
 mod atomic_result_assigned;
+mod blank_range_variable;
 mod bool_literal_comparison;
 mod busy_wait;
+mod compare_for_equality;
 mod compare_new_error;
 mod complex_condition;
+mod constant_condition;
 mod context_field;
 mod context_key_basic_type;
 mod context_not_first;
@@ -24,10 +27,15 @@ mod defer_in_loop;
 mod discarded_result;
 mod duplicate_case;
 mod duplicate_condition;
+mod duplicate_import;
+mod else_after_return;
+mod empty_branch;
 mod empty_critical_section;
 mod empty_error_check;
+mod empty_function;
 mod error_message_style;
 mod error_not_wrapped;
+mod errorf_without_arguments;
 mod errors_as_target;
 mod errors_new_sprintf;
 mod exit_skips_defer;
@@ -43,11 +51,14 @@ mod high_complexity;
 mod http_error_without_return;
 mod identical_arguments;
 mod identical_branches;
+mod identical_functions;
 mod identical_operands;
 mod ignored_error;
 mod impossible_sign_check;
+mod index_for_contains;
 mod ineffective_recover;
 mod large_switch;
+mod legacy_octal_literal;
 mod long_file;
 mod long_function;
 mod long_line;
@@ -55,15 +66,20 @@ mod long_parameter_list;
 mod lost_cancel;
 mod mergeable_cases;
 mod mismatched_unlock;
+mod negated_equality;
 mod nil_context;
 mod nil_dereference;
 mod old_tls_version;
+mod parenthesized_condition;
 mod predictable_random_secret;
 mod printf;
 mod profiling_endpoint_import;
+mod receiver_name_mismatch;
 mod redundant_break;
+mod redundant_return;
 mod reflect_value_equality;
 mod regexp_in_loop;
+mod repeated_string_literal;
 mod replace_count_zero;
 mod response_body_not_closed;
 mod return_nil_error;
@@ -72,14 +88,19 @@ mod rows_not_closed;
 mod self_assignment;
 mod sentinel_error_equality;
 mod server_without_timeouts;
+mod shadowed_builtin;
 mod shell_command_built;
+mod single_case_select;
 mod sleep_without_unit;
 mod small_rsa_key;
 mod split_count_zero;
 mod sql_built_from_strings;
+mod stray_semicolon;
 mod strings_index_gt_zero;
 mod struct_tag;
 mod swapped_assign_operator;
+mod switch_in_case;
+mod task_comment;
 mod time_sub_now;
 mod tls_verification_disabled;
 mod too_many_returns;
@@ -88,7 +109,9 @@ mod trim_cutset_repeats;
 mod unbounded_decompression;
 mod unbuffered_signal_channel;
 mod unchecked_close_write;
+mod underscore_name;
 mod unescaped_template_content;
+mod ungrouped_parameters;
 mod unreachable_code;
 mod use_after_close;
 mod waitgroup_add_in_goroutine;
@@ -187,15 +210,38 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(unbounded_decompression::UnboundedDecompression::new()),
         Box::new(unescaped_template_content::UnescapedTemplateContent::new()),
         Box::new(world_writable_file::WorldWritableFile::new()),
+        Box::new(blank_range_variable::BlankRangeVariable::new()),
+        Box::new(compare_for_equality::CompareForEquality::new()),
         Box::new(complex_condition::ComplexCondition::new()),
+        Box::new(constant_condition::ConstantCondition::new()),
         Box::new(deep_nesting::DeepNesting::new()),
+        Box::new(duplicate_import::DuplicateImport::new()),
+        Box::new(else_after_return::ElseAfterReturn::new()),
+        Box::new(empty_branch::EmptyBranch::new()),
+        Box::new(empty_function::EmptyFunction::new()),
+        Box::new(errorf_without_arguments::ErrorfWithoutArguments::new()),
         Box::new(high_complexity::HighComplexity::new()),
+        Box::new(identical_functions::IdenticalFunctions::new()),
+        Box::new(index_for_contains::IndexForContains::new()),
         Box::new(large_switch::LargeSwitch::new()),
+        Box::new(legacy_octal_literal::LegacyOctalLiteral::new()),
         Box::new(long_file::LongFile::new()),
         Box::new(long_function::LongFunction::new()),
         Box::new(long_line::LongLine::new()),
         Box::new(long_parameter_list::LongParameterList::new()),
+        Box::new(negated_equality::NegatedEquality::new()),
+        Box::new(parenthesized_condition::ParenthesizedCondition::new()),
+        Box::new(receiver_name_mismatch::ReceiverNameMismatch::new()),
+        Box::new(redundant_return::RedundantReturn::new()),
+        Box::new(repeated_string_literal::RepeatedStringLiteral::new()),
+        Box::new(shadowed_builtin::ShadowedBuiltin::new()),
+        Box::new(single_case_select::SingleCaseSelect::new()),
+        Box::new(stray_semicolon::StraySemicolon::new()),
+        Box::new(switch_in_case::SwitchInCase::new()),
+        Box::new(task_comment::TaskComment::new()),
         Box::new(too_many_returns::TooManyReturns::new()),
+        Box::new(underscore_name::UnderscoreName::new()),
+        Box::new(ungrouped_parameters::UngroupedParameters::new()),
     ]
 }
 

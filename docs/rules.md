@@ -52,10 +52,12 @@ finds and why it is precise.
 | `tx0/go:wrong-loop-variable` | default | warning | bug | a loop tests one variable and steps another |
 | `tx0/go:archive-entry-path` | recommended | warning | security, cwe-22 | the name of an archive entry is joined to a directory without checking that it stays inside |
 | `tx0/go:busy-wait` | recommended | warning | bug, concurrency, performance | a loop spins on the processor while it waits, with an empty body or a `select` whose `default` does nothing |
+| `tx0/go:constant-condition` | recommended | warning | bug | an `if` tests the constant `true` or `false`, so one of its branches never runs |
 | `tx0/go:context-key-basic-type` | recommended | warning | bug | a context value is stored under a key of a predeclared type, which other packages can collide with |
 | `tx0/go:copied-lock` | recommended | warning | bug, concurrency | a value that contains a lock is copied |
 | `tx0/go:deep-nesting` | recommended | warning | maintainability | control statements are nested deeper than the configured maximum |
 | `tx0/go:defer-in-loop` | recommended | warning | performance, resources | a `defer` inside a loop runs only when the function returns |
+| `tx0/go:duplicate-import` | recommended | warning | maintainability | a file imports the same package twice under different names |
 | `tx0/go:empty-critical-section` | recommended | warning | bug, concurrency | a lock is released right after it is taken, protecting nothing |
 | `tx0/go:exit-skips-defer` | recommended | warning | bug, resources | the program exits from a function after a `defer`, so the deferred call never runs |
 | `tx0/go:file-not-closed` | recommended | warning | bug, resources | a file is opened and never closed |
@@ -86,23 +88,44 @@ finds and why it is precise.
 | `tx0/go:weak-cipher` | recommended | warning | security, cwe-327 | data is encrypted with DES, triple DES or RC4, which are broken or too weak |
 | `tx0/go:world-writable-file` | recommended | warning | security, cwe-732 | the mode of a file is changed to one that lets every user write to it |
 | `tx0/go:writer-not-flushed` | recommended | warning | bug, resources | a buffering or compressing writer is never flushed or closed, so its last bytes are lost |
+| `tx0/go:blank-range-variable` | strict | warning | style | a `range` clause names a blank variable that can be left out |
 | `tx0/go:bool-literal-comparison` | strict | warning | style | a value is compared with `true` or `false` |
+| `tx0/go:compare-for-equality` | strict | warning | style, performance | the three-way `Compare` of `strings` or `bytes` is used only to test equality |
 | `tx0/go:complex-condition` | strict | warning | maintainability | a boolean expression chains more `&&` and `||` operators than the configured maximum |
 | `tx0/go:context-field` | strict | warning | maintainability | a struct type keeps a `context.Context` in a field |
 | `tx0/go:context-not-first` | strict | warning | style | a function takes a `context.Context` after other parameters |
 | `tx0/go:cookie-without-protection` | strict | warning | security, cwe-614, cwe-1004 | a cookie is made without `Secure` or without `HttpOnly` |
+| `tx0/go:else-after-return` | strict | warning | style | an `else` follows a branch that always returns, so its body could follow the `if` unindented |
+| `tx0/go:empty-branch` | strict | warning | maintainability | a branch of an `if` or `else` is empty and has no comment |
+| `tx0/go:empty-function` | strict | warning | maintainability | a function has an empty body without a comment that says why |
 | `tx0/go:error-message-style` | strict | warning | style | an error message starts with a capital letter or ends with punctuation or a newline |
 | `tx0/go:error-not-wrapped` | strict | warning | maintainability | `fmt.Errorf` prints an error with `%v` or `%s`, so callers cannot unwrap it |
+| `tx0/go:errorf-without-arguments` | strict | warning | style | `fmt.Errorf` is called with a constant message and nothing to format |
 | `tx0/go:errors-new-sprintf` | strict | warning | style | `errors.New(fmt.Sprintf(...))` can be written as `fmt.Errorf(...)` |
 | `tx0/go:hardcoded-credential` | strict | warning | security, cwe-798 | a password, secret or token is written into the source as a string literal |
+| `tx0/go:identical-functions` | strict | warning | maintainability | two functions of a file have the same parameters, results and body |
+| `tx0/go:index-for-contains` | strict | warning | style | the result of `Index` is compared with -1 or 0 only to learn whether a text contains another |
 | `tx0/go:large-switch` | strict | warning | maintainability | a switch has more cases than the configured maximum |
+| `tx0/go:legacy-octal-literal` | strict | warning | style | an octal number is written with a leading `0` instead of the `0o` prefix |
 | `tx0/go:long-file` | strict | warning | maintainability | a file has more lines of code than the configured maximum |
 | `tx0/go:long-line` | strict | warning | style | a line is longer than the configured maximum |
 | `tx0/go:mergeable-cases` | strict | warning | style | adjacent cases of a switch have the same body |
+| `tx0/go:negated-equality` | strict | warning | style | an equality test is negated with `!` instead of using the opposite operator |
+| `tx0/go:parenthesized-condition` | strict | warning | style | the condition of an `if`, `for` or `switch` is wrapped in parentheses that Go does not need |
 | `tx0/go:profiling-endpoint-import` | strict | warning | security, cwe-489 | `net/http/pprof` is imported for its side effect, which adds profiling endpoints to the default server |
+| `tx0/go:receiver-name-mismatch` | strict | warning | style | methods of one type name their receiver differently, or call it `this` or `self` |
 | `tx0/go:redundant-break` | strict | warning | style | a `break` ends a case that would end anyway |
+| `tx0/go:redundant-return` | strict | warning | style | a function without results ends with a bare `return`, which it would do anyway |
+| `tx0/go:repeated-string-literal` | strict | warning | maintainability | the same string literal is written more times than the configured maximum in one file |
+| `tx0/go:shadowed-builtin` | strict | warning | maintainability | a declaration reuses the name of a predeclared function or type such as `len`, `copy` or `string` |
+| `tx0/go:single-case-select` | strict | warning | style | a `select` has a single case and no `default`, so it is a plain send or receive |
+| `tx0/go:stray-semicolon` | strict | warning | style | a statement or declaration ends in a semicolon that Go inserts by itself |
+| `tx0/go:switch-in-case` | strict | warning | maintainability | a switch is written inside a case of another switch |
+| `tx0/go:task-comment` | strict | note | maintainability | a comment marks work still to be done with `TODO`, `FIXME`, `XXX` or `HACK` |
 | `tx0/go:time-sub-now` | strict | warning | style | a difference with `time.Now()` can be written with `time.Since` or `time.Until` |
 | `tx0/go:too-many-returns` | strict | warning | maintainability | a function has more `return` statements than the configured maximum |
+| `tx0/go:underscore-name` | strict | warning | style | a function or local variable is named with underscores instead of mixed caps |
+| `tx0/go:ungrouped-parameters` | strict | warning | style | adjacent parameters of the same type each repeat the type instead of sharing it |
 | `tx0/go:weak-hash` | strict | warning | security, cwe-328 | MD5 or SHA-1 is used, whose collisions can be produced at will |
 
 ## Python
