@@ -5,6 +5,7 @@
 //! shipped: they run in tests only.
 
 use std::collections::BTreeMap;
+use std::fmt::Write as _;
 use std::fs;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
@@ -134,7 +135,10 @@ fn run(library: &Path, paths: &[PathBuf], flags: &[String]) -> Vec<Verdict> {
         .stderr(Stdio::null())
         .spawn();
     let Ok(mut child) = child else { return vec![Verdict::default(); paths.len()] };
-    let list: String = paths.iter().map(|path| format!("{}\n", path.display())).collect();
+    let mut list = String::new();
+    for path in paths {
+        let _ = writeln!(list, "{}", path.display());
+    }
     if let Some(mut stdin) = child.stdin.take() {
         let _ = stdin.write_all(list.as_bytes());
     }
@@ -177,7 +181,7 @@ pub(crate) struct Definition {
 pub(crate) fn definitions(tree: &SyntaxTree) -> Vec<Definition> {
     let text = tree.text();
     let line_of = |offset: u32| {
-        let line = text[..offset as usize].iter().filter(|&&b| b == b'\n').count() + 1;
+        let line = text[..offset as usize].split(|&b| b == b'\n').count();
         u32::try_from(line).unwrap_or(u32::MAX)
     };
     let mut out = Vec::new();

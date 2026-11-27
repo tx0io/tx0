@@ -53,7 +53,7 @@ pub(super) fn item(p: &mut P<'_, '_>, place: Place) {
         CONCEPT_KW => concept_def(p),
         IDENT if place == Place::File && module_ahead(p) => module_decl(p),
         IDENT if place == Place::File && import_ahead(p) => import_decl(p),
-        IDENT if macro_invocation_ahead(p) => macro_invocation(p),
+        IDENT if !p.templated && macro_invocation_ahead(p) => macro_invocation(p),
         kind if SPECIFIER_START.contains(kind) || matches!(kind, IDENT | COLON2 | TILDE | OPERATOR_KW) => {
             declaration(p, place);
         }
@@ -275,6 +275,13 @@ pub(super) fn macro_invocation_ahead(p: &P<'_, '_>) -> bool {
     match p.kind_at(after) {
         SEMICOLON | R_BRACE => true,
         kind if kind == SyntaxKind::EOF => true,
+        // A macro on a line of its own before the declaration it annotates.
+        kind if p.newline_before(after)
+            && lookahead::looks_like_attribute(p, at)
+            && !matches!(kind, L_BRACE | COLON | EQ | COMMA | L_PAREN | L_BRACK | ARROW | DOT) =>
+        {
+            true
+        }
         // Calls on what a macro made, as in `BENCHMARK(f)->Range(1, 8);`.
         ARROW | DOT => p.kind_at(after + 1) == IDENT && p.kind_at(after + 2) == L_PAREN,
         COMMA | EQ | L_BRACK | L_PAREN | L_BRACE | ATTRIBUTE_KW | ASM_KW | COLON | CONST_KW | NOEXCEPT_KW

@@ -1,13 +1,15 @@
 //! Names: qualified names, template arguments, operator, destructor and conversion names,
 //! and the decision whether `<` after a name opens template arguments.
 //!
-//! **Which `>` closes a `<`.** Before parsing, [`match_angles`] pairs every `<` with the
-//! first `>` at the same bracket level that is not taken by a `<` opened after it, as if
-//! all of them were brackets. A `;`, `{` or `}` at that level, or the end of the enclosing
-//! bracket, gives up the `<` that are open there. The pass also notes whether operators
-//! that read only as expressions stand between them at the same level: `&&`, `||`, `==`,
-//! `!=`, `<=`, `>=`, `?` and the assignments. So each `<` is looked at once, and the
-//! decisions below take constant time.
+//! **Which `>` closes a `<`.** Before parsing, [`match_angles`] pairs every `<` that
+//! follows a name, `template` or a named cast with the first `>` at the same bracket level
+//! that is not taken by a `<` opened after it, as if all of them were brackets. A `;` or
+//! `}` at that level, a `{` that does not follow a name or a `>`, or the end of the
+//! enclosing bracket, gives up the `<` that are open there. The pass also notes whether
+//! operators that read only as expressions stand between them at the same level: `&&`
+//! (unless a `>` or `,` follows it, as in `T&&>`), `||`, `==`, `!=`, `<=`, `>=`, `?` and
+//! the assignments. So each `<` is looked at once, and the decisions below take constant
+//! time.
 //!
 //! **Whether a `<` opens template arguments,** see [`template_args_at`]: it never does
 //! without a matching `>`. Otherwise it does if the name before it was declared as a
@@ -17,8 +19,10 @@
 //! compares. Otherwise the shape decides: it opens template arguments unless operators that
 //! read only as expressions stand between `<` and `>`, and the token after the `>` can
 //! follow template arguments but not an operand of a comparison: `(`, `)`, `::`, `{`, `}`,
-//! `[`, `]`, `;`, `,`, `.`, `->`, `...`, `:`, `>`, `&`, `&&`, `*`, `||`, `=`, a name or a
-//! keyword.
+//! `[`, `]`, `;`, `,`, `.`, `->`, `...`, `:`, `>`, `&`, `&&`, `*`, `||`, `=`, `==`, `!=`,
+//! `?`, a name or a keyword. A type keyword right after the `<`, as in `promise<void>`,
+//! also makes template arguments, and a name declared as a value is still a template when
+//! it is qualified or `(` or `::` follows the `>`, as in `Op<0>()`.
 
 use tx0_syntax::SyntaxKind;
 
@@ -202,7 +206,7 @@ pub(super) fn match_angles(kinds: &[SyntaxKind]) -> Vec<u32> {
             // Template arguments follow a name, `template` or a named cast; `operator<`
             // and `a() < b` compare.
             LT if matches!(previous, IDENT | TEMPLATE_KW | CAST_KW) => {
-                open.push((index_u32(index), depth, false))
+                open.push((index_u32(index), depth, false));
             }
             GT if previous != OPERATOR_KW && !(previous == GT && is_operator_shift(kinds, index)) => {
                 if let Some(&(lt, level, strong)) = open.last()
@@ -289,13 +293,14 @@ pub(super) fn template_args_at(p: &P<'_, '_>, name: usize, ctx: Ctx) -> Option<u
     if !strong && (lookahead::TYPE_START.contains(first) && first != DECLTYPE_KW || first == GT) {
         return Some(closer);
     }
-    if strong {
+    // A variable is not named with a qualifier, as in `std::promise<int>` or
+    // `std::bool_constant<A && B>`, and a comparison is not followed by `(` or `::`, as
+    // in `Op<0>()`.
+    let qualified = name > 0 && p.kind_at(name - 1) == COLON2;
+    if strong && !qualified {
         return None;
     }
     let after = p.kind_at(closer + 1);
-    // A variable is not named with a qualifier, as in `std::promise<int>`, and a
-    // comparison is not followed by `(` or `::`, as in `Op<0>()`.
-    let qualified = name > 0 && p.kind_at(name - 1) == COLON2;
     if lookahead::is_value(p, name) && !qualified && !matches!(after, L_PAREN | COLON2) {
         return None;
     }

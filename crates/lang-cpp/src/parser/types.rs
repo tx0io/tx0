@@ -10,6 +10,7 @@ use crate::kind::*;
 
 /// What the specifiers of a declaration held.
 #[derive(Clone, Copy, Debug, Default)]
+#[allow(clippy::struct_excessive_bools, reason = "independent facts about the specifiers")]
 pub(super) struct Specs {
     /// Anything at all.
     pub(super) any: bool,
@@ -23,6 +24,7 @@ pub(super) struct Specs {
 
 /// Declaration specifiers, as a `SPECIFIERS` node if there are any. `spec` says what
 /// kind of declarator may follow, which decides what names among them are.
+#[allow(clippy::too_many_lines, reason = "one arm per specifier, which reads best in one piece")]
 pub(super) fn specifiers(p: &mut P<'_, '_>, spec: Spec) -> Specs {
     let mut specs = Specs::default();
     let mut m: Option<Marker> = None;
@@ -410,7 +412,7 @@ fn member(p: &mut P<'_, '_>) {
             m.complete(p, ACCESS_SPEC);
         }
         // Access labels made by macros, as in Qt's `signals:` and `Q_SIGNALS:`.
-        IDENT if p.nth_at(1, COLON) && !p.nth_at(2, COLON) => {
+        IDENT if p.nth_at(1, COLON) && (p.first_on_line(p.pos() + 2) || p.nth_at(2, R_BRACE)) => {
             let m = p.start();
             p.bump_n(2);
             m.complete(p, ACCESS_SPEC);
@@ -732,6 +734,7 @@ fn pointer_qualifiers(p: &mut P<'_, '_>, mode: Mode) {
     }
 }
 
+#[allow(clippy::too_many_lines, reason = "the core of a declarator and its suffixes belong together")]
 fn direct_declarator(p: &mut P<'_, '_>, mode: Mode, scope: Scope) -> Info {
     let mut info = Info::default();
     let mut core = None;
@@ -937,7 +940,6 @@ fn paren_declarator_ahead(p: &P<'_, '_>, mode: Mode) -> bool {
     match p.nth(1) {
         STAR | AMP | AMP2 | L_PAREN | ATTRIBUTE_KW | DECLSPEC_KW | CARET => true,
         L_BRACK => !p.nth_at(2, L_BRACK),
-        DOT3 => mode != Mode::Abstract,
         IDENT | COLON2 => {
             let at = p.pos() + 1;
             if names::scan_name(p, at, Ctx::Type)
@@ -953,7 +955,7 @@ fn paren_declarator_ahead(p: &P<'_, '_>, mode: Mode) -> bool {
                 Mode::Abstract => matches!(p.nth(2), STAR | IDENT) && lookahead::looks_like_attribute(p, at),
             }
         }
-        TILDE | OPERATOR_KW => mode != Mode::Abstract,
+        DOT3 | TILDE | OPERATOR_KW => mode != Mode::Abstract,
         _ => false,
     }
 }
@@ -1140,7 +1142,7 @@ fn template_param(p: &mut P<'_, '_>) {
             } else {
                 p.error("`class` expected");
             }
-            if p.eat(DOT3) {}
+            p.eat(DOT3);
             if p.at(IDENT) {
                 p.add_template(p.pos());
                 p.bump_node(NAME);

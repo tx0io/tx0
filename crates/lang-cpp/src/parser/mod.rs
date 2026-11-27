@@ -90,6 +90,7 @@ pub(crate) fn translation_unit(p: &mut Parser<'_>, text: &[u8], tokens: &Tokens)
 }
 
 /// The parser with C++'s extras, see the module documentation.
+#[allow(clippy::struct_excessive_bools, reason = "independent states of the grammar")]
 pub(crate) struct P<'p, 't> {
     inner: &'p mut Parser<'t>,
     text: &'p [u8],

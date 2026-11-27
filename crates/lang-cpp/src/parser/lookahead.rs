@@ -8,23 +8,29 @@
 //!
 //! The rules, in file mode, where macros and headers are unknown:
 //!
-//! - A name is a type if the file declared it as one, or as a template, if it ends in
-//!   `_t`, or if it is one of a few common type names.
-//! - A statement declares something if it starts with a specifier keyword, or with a name
-//!   (qualified, with template arguments or not) followed by another name, by a qualifier,
-//!   or by `*`, `&` or `&&` and then a name and what can end a declarator: `;`, `=`, `,`,
-//!   `[`, `(`, `{`, `:` or `)`. A name the file declared as a value does not start one.
-//! - Parentheses right after the name of a declarator hold parameters if they are empty,
-//!   start with `...`, a keyword that starts a type, `[[` or `this`, or a type followed
-//!   by a name, `*`, `&`, `&&` or `...`, or a type name followed by `()` (so `T x(U());`
-//!   declares a function, as the standard says), or if what follows the `)` can only follow
-//!   parameters, such as `{`, `const`, `override`, `noexcept` or `->`. They hold arguments if
-//!   they start with a literal, an operator or `{`, or with a name the file declared as a
-//!   value, or that is written as a constant (`kName` or `NAME`), or with a call. A single
-//!   unknown name is a type outside functions and a variable inside them, where
+//! - A name is a type if the file declared it as one, or used it as the type of a
+//!   declaration, or as a template, if it ends in `_t`, or if it is one of a few common
+//!   type names. A name declared both ways counts as a type, as `Expr` in `Expr *Expr`.
+//! - A statement declares something if it starts with a specifier keyword other than a
+//!   functional cast such as `unsigned(x)`, or with a name (qualified, with template
+//!   arguments or not) followed by another name, by a qualifier, or by `*`, `&` or `&&` and
+//!   then a name and what can end a declarator: `;`, `=`, `,`, `[`, `{`, `:` or `)`, and
+//!   for a pointer also `(`. A name the file declared as a value, or written as a constant
+//!   (`kName`), does not start one with `*` or `&`, but two names in a row always declare.
+//! - Parentheses right after the name of a declarator hold parameters if what follows the
+//!   `)` can only follow parameters, such as `{`, `const`, `override`, `noexcept` or `->`.
+//!   Otherwise they hold arguments if a literal or an operator such as `.`, `->` or `+`
+//!   stands in them outside nested brackets and default arguments. Otherwise they hold
+//!   parameters if they are empty, start with `...`, a keyword that starts a type, `[[` or
+//!   `this` and a type, or a name followed by a name, `*`, `&`, `&&` or `...`. They hold
+//!   arguments if they start with a name the file declared as a value, or that is written
+//!   as a constant (`kName` or `NAME`), or with a call. A single unknown name is a type
+//!   outside functions and a variable inside them, where
 //!   `std::lock_guard<std::mutex> lock(mutex_);` is common and local function declarations
-//!   are not. `T x(U(y));` is read as a variable initialized with `U(y)`, which is what the
-//!   author almost always means, although the standard reads a function declaration.
+//!   are not. The most vexing parse, `T x(U());`, declares a function, as the standard says,
+//!   when `U` is a type the file declared; `T x(U(y));` and `T x(f(), g())` are read as
+//!   variables with arguments, which is what authors almost always mean, although the
+//!   standard reads function declarations where the names are types.
 //! - `(` starts a cast if a type keyword follows, or a type name and `)`, or a name, `*`,
 //!   `&` and `)`, or `(T)` with an operand after it that could not continue an expression.
 //! - Among specifiers, see [`name_role`].
@@ -243,6 +249,7 @@ pub(super) fn name_role(p: &P<'_, '_>, index: usize, typed: bool, spec: Spec) ->
 
 /// [`name_role`] for a plain identifier: the rules of C, with C++'s references, packs
 /// and constrained `auto`.
+#[allow(clippy::too_many_lines, reason = "one rule per shape, which reads best in one piece")]
 fn simple_role(p: &P<'_, '_>, index: usize, typed: bool, abstract_only: bool) -> Role {
     let next = p.kind_at(index + 1);
     if abstract_only {
@@ -303,14 +310,14 @@ fn simple_role(p: &P<'_, '_>, index: usize, typed: bool, abstract_only: bool) ->
         // The same after the type makes the name before it a macro, as in
         // `__u8 __user (*p)[4]`.
         L_PAREN if typed && paren_declarator_at(p, index + 1) => Role::Macro,
-        L_PAREN if p.kind_at(index + 2) == IDENT && p.kind_at(index + 3) == COLON2 && !typed => {
+        L_PAREN if !typed && member_pointer_in_parens(p, index + 1) => {
             // A pointer to member in parentheses, as in `R (C::*pm)()`.
             Role::Type
         }
         L_PAREN => {
             let Some(closer) = p.closer(index + 1) else { return Role::Declarator };
             let after = p.kind_at(closer + 1);
-            if after == L_BRACK && p.kind_at(closer + 2) == L_BRACK {
+            if !typed && after == L_BRACK && p.kind_at(closer + 2) == L_BRACK {
                 // Attributes follow, which start declarations but never end them.
                 return Role::Macro;
             }
@@ -325,8 +332,10 @@ fn simple_role(p: &P<'_, '_>, index: usize, typed: bool, abstract_only: bool) ->
                 return Role::Macro;
             }
             let params = macro_params_ahead(p, index + 1);
-            let attribute_last =
-                typed && !params && looks_like_attribute(p, index) && matches!(after, SEMICOLON | COMMA | EQ);
+            let attribute_last = typed
+                && !params
+                && p.text_at(index).starts_with(b"__")
+                && matches!(after, SEMICOLON | COMMA | EQ);
             if specifier_after && !params && !is_virt_specifier(p, closer + 1) || attribute_last {
                 Role::Macro
             } else {
@@ -520,7 +529,10 @@ fn name_in_parens(p: &P<'_, '_>, at: usize) -> Parens {
     let name = p.text_at(scan.last);
     let known_type = p.types.contains(name) || name.len() > 2 && name.ends_with(b"_t");
     let next = p.kind_at(scan.end);
-    if !known_type && next != IDENT && (is_value(p, scan.last) || looks_like_constant(p, scan.last)) {
+    if !known_type
+        && !matches!(next, IDENT | STAR | AMP | AMP2)
+        && (is_value(p, scan.last) || looks_like_constant(p, scan.last))
+    {
         return Parens::Args;
     }
     match next {
@@ -533,7 +545,10 @@ fn name_in_parens(p: &P<'_, '_>, at: usize) -> Parens {
             // A pointer or reference parameter: stars, references and qualifiers, then a
             // name, a declarator in parentheses or the end of the parameter.
             let mut at = scan.end;
-            while matches!(p.kind_at(at), STAR | AMP | AMP2) || QUALIFIERS.contains(p.kind_at(at)) {
+            while matches!(p.kind_at(at), STAR | AMP | AMP2)
+                || QUALIFIERS.contains(p.kind_at(at))
+                || is_qualifier_macro(p, at)
+            {
                 at += 1;
             }
             if matches!(p.kind_at(at), COMMA | R_PAREN | DOT3)
@@ -600,7 +615,14 @@ fn declaration_at(p: &P<'_, '_>, at: usize) -> bool {
     if TYPE_KEYWORDS.contains(kind) && matches!(p.kind_at(at + 1), L_PAREN | L_BRACE) {
         // A functional cast, as in `unsigned(x) < n` or `int{}`, unless a declarator in
         // parentheses follows, as in `void (*f)(int);`.
-        return p.kind_at(at + 1) == L_PAREN && paren_declarator_at(p, at + 1);
+        return p.kind_at(at + 1) == L_PAREN
+            && (paren_declarator_at(p, at + 1) || member_pointer_in_parens(p, at + 1));
+    }
+    if kind == TYPENAME_KW {
+        // `typename T::type x;`, but not the functional cast `typename T::fn{}(x);`.
+        return names::scan_name(p, at + 1, Ctx::Type).is_none_or(|scan| {
+            !matches!(p.kind_at(scan.end), L_BRACE | L_PAREN) || paren_declarator_at(p, scan.end)
+        });
     }
     if SPECIFIER_START.contains(kind) {
         return true;
@@ -685,6 +707,13 @@ pub(super) fn paren_declarator_at(p: &P<'_, '_>, open: usize) -> bool {
         && matches!(p.kind_at(closer + 1), L_PAREN | L_BRACK | SEMICOLON | EQ | R_PAREN)
 }
 
+/// Whether a parenthesized pointer to member starts at the `(` at `open`, as in
+/// `void (C::*m)() = &C::f;`.
+fn member_pointer_in_parens(p: &P<'_, '_>, open: usize) -> bool {
+    names::scan_name(p, open + 1, Ctx::Type)
+        .is_some_and(|scan| p.kind_at(scan.end) == COLON2 && p.kind_at(scan.end + 1) == STAR)
+}
+
 /// Whether what follows a type at `at` is a declarator: a name, or stars, references and
 /// qualifiers before a name, followed by what ends a declarator; or a qualifier.
 fn declarator_after_type(p: &P<'_, '_>, mut at: usize) -> bool {
@@ -718,7 +747,7 @@ fn declarator_after_type(p: &P<'_, '_>, mut at: usize) -> bool {
                 !matches!(next, COLON2 | DOT | ARROW)
             }
         }
-        L_BRACK => !operators && p.kind_at(at + 1) == L_BRACK || operators,
+        L_BRACK => operators || p.kind_at(at + 1) == L_BRACK,
         L_PAREN => operators && matches!(p.kind_at(at + 1), STAR | AMP),
         _ => false,
     }
@@ -839,6 +868,8 @@ fn only_type_tokens(p: &P<'_, '_>, mut at: usize, end: usize) -> bool {
                     Some(closer) if closer < end => at = closer,
                     _ => return false,
                 }
+                // Parameters may follow, as in `(int (*)(int))`.
+                stars = true;
             }
             _ => return false,
         }
@@ -874,6 +905,14 @@ fn abstract_group(p: &P<'_, '_>, at: usize) -> bool {
 /// a type, or a name followed by stars and the end of the argument.
 pub(super) fn type_argument_ahead(p: &P<'_, '_>, template: bool) -> bool {
     let first = p.current();
+    if TYPE_KEYWORDS.contains(first) && matches!(p.nth(1), L_PAREN | L_BRACE) {
+        // A functional cast, as in `int(sizeof...(T))`, unless parameters follow, as in
+        // `void(int)`.
+        let open = p.pos() + 1;
+        return template
+            && p.nth_at(1, L_PAREN)
+            && p.closer(open).is_some_and(|closer| !holds_expression(p, open, closer));
+    }
     if TYPE_START.contains(first) && first != DECLTYPE_KW {
         return true;
     }
@@ -916,6 +955,7 @@ pub(super) fn type_argument_ahead(p: &P<'_, '_>, template: bool) -> bool {
             }
             // A function type that returns a pointer, as in `function_ref<T *(int)>`.
             matches!(p.kind_at(at), COMMA | GT | DOT3 | R_PAREN)
+                || p.kind_at(at) == L_BRACK && p.kind_at(at + 1) == R_BRACK
                 || p.kind_at(at) == L_PAREN
                     && p.closer(at).is_some_and(|closer| matches!(p.kind_at(closer + 1), COMMA | GT | DOT3))
         }
@@ -944,6 +984,7 @@ fn is_lowercase(p: &P<'_, '_>, index: usize) -> bool {
 /// Tokens that cannot start an expression, at the start of a macro argument.
 const NOT_AN_OPERAND: TokenSet = TokenSet::new(&[
     COMMA,
+    DOT3,
     R_PAREN,
     SLASH,
     PERCENT,

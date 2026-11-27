@@ -17,14 +17,13 @@ fn binary_op(p: &P<'_, '_>) -> Option<(u8, usize)> {
         CARET => (4, 1),
         AMP => (5, 1),
         EQ2 | NEQ => (6, 1),
-        LT | LT_EQ | GT_EQ => (7, 1),
         GT if p.no_gt => return None,
         GT if p.joined(p.pos() + 1) => match p.nth(1) {
             GT => (9, 2),
             GT_EQ => return None,
             _ => (7, 1),
         },
-        GT => (7, 1),
+        LT | LT_EQ | GT_EQ | GT => (7, 1),
         SPACESHIP => (8, 1),
         LT2 => (9, 1),
         PLUS | MINUS => (10, 1),
@@ -147,10 +146,39 @@ pub(super) fn conditional_expr(p: &mut P<'_, '_>) -> Option<Done> {
     Some(m.complete(p, CONDITIONAL_EXPR))
 }
 
-/// A constraint after `requires`: operands joined by `&&` and `||`, and the operators that
-/// bind tighter.
+/// A constraint after `requires`: primary expressions joined by `&&` and `||`, so that in
+/// `requires (C<T>) T& f();` the parentheses are no cast and `&` no operator.
 pub(super) fn constraint(p: &mut P<'_, '_>) -> Option<Done> {
-    binary(p, 1)
+    let mut lhs = constraint_operand(p)?;
+    while matches!(p.current(), AMP2 | PIPE2) {
+        let m = lhs.precede(p);
+        p.bump();
+        if constraint_operand(p).is_none() {
+            p.error("constraint expected");
+        }
+        lhs = m.complete(p, BINARY_EXPR);
+    }
+    Some(lhs)
+}
+
+/// An operand of a constraint: a primary expression with its postfix operators, or one
+/// negated with `!`, which compilers accept.
+fn constraint_operand(p: &mut P<'_, '_>) -> Option<Done> {
+    if !p.enter() {
+        return None;
+    }
+    let result = if p.at(BANG) {
+        let m = p.start();
+        p.bump();
+        if constraint_operand(p).is_none() {
+            p.error("constraint expected");
+        }
+        Some(m.complete(p, PREFIX_EXPR))
+    } else {
+        primary(p).map(|done| postfix(p, done))
+    };
+    p.leave();
+    result
 }
 
 fn binary(p: &mut P<'_, '_>, min: u8) -> Option<Done> {
@@ -803,10 +831,9 @@ fn lambda(p: &mut P<'_, '_>) -> Done {
 fn capture(p: &mut P<'_, '_>) {
     let m = p.start();
     match p.current() {
-        EQ => p.bump(),
+        EQ | THIS_KW => p.bump(),
         AMP if matches!(p.nth(1), COMMA | R_BRACK) => p.bump(),
         STAR if p.nth_at(1, THIS_KW) => p.bump_n(2),
-        THIS_KW => p.bump(),
         _ => {
             p.eat(AMP);
             p.eat(DOT3);

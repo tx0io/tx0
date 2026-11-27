@@ -589,7 +589,9 @@ fn write(text: &[u8], lexer: Lexer<'_>) -> (Lexed, Tokens) {
     let Lexer { pieces, errors, mut conditions, .. } = lexer;
     let mut out = Lexed::new(text);
     let mut tokens = Tokens::default();
-    let estimate = pieces.len() / 2 + 1;
+    // Every token is a piece, so this never grows; memory reserved and not written costs
+    // nothing.
+    let estimate = pieces.len() + 1;
     tokens.flags.reserve(estimate);
     for field in [&mut tokens.view, &mut tokens.starts, &mut tokens.ends, &mut tokens.closers] {
         field.reserve(estimate);
