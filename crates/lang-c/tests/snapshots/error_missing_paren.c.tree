@@ -1,0 +1,89 @@
+TRANSLATION_UNIT 0..119
+  FUNCTION_DEF 0..32
+    SPECIFIERS 0..3
+      INT_KW 0..3 "int"
+    FUNCTION_DECLARATOR 4..15
+      NAME 4..9
+        IDENT 4..9 "first"
+      PARAM_LIST 9..15
+        L_PAREN 9..10 "("
+        PARAM 10..15
+          SPECIFIERS 10..13
+            INT_KW 10..13 "int"
+          NAME 14..15
+            IDENT 14..15 "x"
+    COMPOUND_STMT 16..32
+      L_BRACE 16..17 "{"
+      RETURN_STMT 19..30
+        RETURN_KW 19..25 "return"
+        CALL_EXPR 26..30
+          NAME_REF 26..27
+            IDENT 26..27 "f"
+          ARG_LIST 27..30
+            L_PAREN 27..28 "("
+            MACRO_ARG 28..30
+              IDENT 28..29 "x"
+              SEMICOLON 29..30 ";"
+      R_BRACE 31..32 "}"
+  FUNCTION_DEF 34..87
+    SPECIFIERS 34..37
+      INT_KW 34..37 "int"
+    FUNCTION_DECLARATOR 38..50
+      NAME 38..44
+        IDENT 38..44 "second"
+      PARAM_LIST 44..50
+        L_PAREN 44..45 "("
+        PARAM 45..49
+          SPECIFIERS 45..49
+            VOID_KW 45..49 "void"
+        R_PAREN 49..50 ")"
+    COMPOUND_STMT 51..87
+      L_BRACE 51..52 "{"
+      WHILE_STMT 54..69
+        WHILE_KW 54..59 "while"
+        L_PAREN 60..61 "("
+        NAME_REF 61..62
+          IDENT 61..62 "x"
+        EXPR_STMT 65..69
+          POSTFIX_EXPR 65..68
+            NAME_REF 65..66
+              IDENT 65..66 "x"
+            MINUS2 66..68 "--"
+          SEMICOLON 68..69 ";"
+      RETURN_STMT 71..85
+        RETURN_KW 71..77 "return"
+        PAREN_EXPR 78..84
+          L_PAREN 78..79 "("
+          BINARY_EXPR 79..84
+            LITERAL 79..80
+              INT_LITERAL 79..80 "1"
+            PLUS 81..82 "+"
+            LITERAL 83..84
+              INT_LITERAL 83..84 "2"
+        SEMICOLON 84..85 ";"
+      R_BRACE 86..87 "}"
+  FUNCTION_DEF 89..118
+    SPECIFIERS 89..92
+      INT_KW 89..92 "int"
+    FUNCTION_DECLARATOR 93..104
+      NAME 93..98
+        IDENT 93..98 "third"
+      PARAM_LIST 98..104
+        L_PAREN 98..99 "("
+        PARAM 99..103
+          SPECIFIERS 99..103
+            VOID_KW 99..103 "void"
+        R_PAREN 103..104 ")"
+    COMPOUND_STMT 105..118
+      L_BRACE 105..106 "{"
+      RETURN_STMT 107..116
+        RETURN_KW 107..113 "return"
+        LITERAL 114..115
+          INT_LITERAL 114..115 "3"
+        SEMICOLON 115..116 ";"
+      R_BRACE 117..118 "}"
+  EOF 119..119 ""
+error 16..17: expected `)`
+error 31..32: expected `)`
+error 65..66: expected `)`
+error 84..85: expected `)`

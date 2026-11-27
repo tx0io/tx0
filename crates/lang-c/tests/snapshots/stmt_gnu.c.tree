@@ -1,0 +1,289 @@
+TRANSLATION_UNIT 0..506
+  FUNCTION_DEF 0..478
+    SPECIFIERS 0..3
+      INT_KW 0..3 "int"
+    FUNCTION_DECLARATOR 4..14
+      NAME 4..7
+        IDENT 4..7 "gnu"
+      PARAM_LIST 7..14
+        L_PAREN 7..8 "("
+        PARAM 8..13
+          SPECIFIERS 8..11
+            INT_KW 8..11 "int"
+          NAME 12..13
+            IDENT 12..13 "x"
+        R_PAREN 13..14 ")"
+    COMPOUND_STMT 15..478
+      L_BRACE 15..16 "{"
+      LOCAL_LABEL_DECL 18..34
+        LABEL_KW 18..27 "__label__"
+        NAME 28..33
+          IDENT 28..33 "retry"
+        SEMICOLON 33..34 ";"
+      DECLARATION 36..72
+        SPECIFIERS 36..39
+          INT_KW 36..39 "int"
+        INIT_DECLARATOR 40..71
+          NAME 40..41
+            IDENT 40..41 "y"
+          EQ 42..43 "="
+          STMT_EXPR 44..71
+            L_PAREN 44..45 "("
+            COMPOUND_STMT 45..70
+              L_BRACE 45..46 "{"
+              DECLARATION 47..61
+                SPECIFIERS 47..50
+                  INT_KW 47..50 "int"
+                INIT_DECLARATOR 51..60
+                  NAME 51..52
+                    IDENT 51..52 "t"
+                  EQ 53..54 "="
+                  BINARY_EXPR 55..60
+                    NAME_REF 55..56
+                      IDENT 55..56 "x"
+                    STAR 57..58 "*"
+                    LITERAL 59..60
+                      INT_LITERAL 59..60 "2"
+                SEMICOLON 60..61 ";"
+              EXPR_STMT 62..68
+                BINARY_EXPR 62..67
+                  NAME_REF 62..63
+                    IDENT 62..63 "t"
+                  PLUS 64..65 "+"
+                  LITERAL 66..67
+                    INT_LITERAL 66..67 "1"
+                SEMICOLON 67..68 ";"
+              R_BRACE 69..70 "}"
+            R_PAREN 70..71 ")"
+        SEMICOLON 71..72 ";"
+      DECLARATION 74..97
+        SPECIFIERS 74..78
+          VOID_KW 74..78 "void"
+        INIT_DECLARATOR 79..96
+          POINTER_DECLARATOR 79..86
+            STAR 79..80 "*"
+            NAME 80..86
+              IDENT 80..86 "target"
+          EQ 87..88 "="
+          PREFIX_EXPR 89..96
+            AMP2 89..91 "&&"
+            NAME_REF 91..96
+              IDENT 91..96 "retry"
+        SEMICOLON 96..97 ";"
+      LABELED_STMT 98..180
+        LABEL 98..104
+          NAME 98..103
+            IDENT 98..103 "retry"
+          COLON 103..104 ":"
+        SWITCH_STMT 106..180
+          SWITCH_KW 106..112 "switch"
+          L_PAREN 113..114 "("
+          NAME_REF 114..115
+            IDENT 114..115 "x"
+          R_PAREN 115..116 ")"
+          COMPOUND_STMT 117..180
+            L_BRACE 117..118 "{"
+            LABELED_STMT 120..142
+              CASE_LABEL 120..133
+                CASE_KW 120..124 "case"
+                LITERAL 125..126
+                  INT_LITERAL 125..126 "1"
+                DOT3 127..130 "..."
+                LITERAL 131..132
+                  INT_LITERAL 131..132 "3"
+                COLON 132..133 ":"
+              BREAK_STMT 136..142
+                BREAK_KW 136..141 "break"
+                SEMICOLON 141..142 ";"
+            LABELED_STMT 144..177
+              CASE_LABEL 144..161
+                CASE_KW 144..148 "case"
+                LITERAL 149..152
+                  CHAR_LITERAL 149..152 "'a'"
+                DOT3 153..156 "..."
+                LITERAL 157..160
+                  CHAR_LITERAL 157..160 "'z'"
+                COLON 160..161 ":"
+              GOTO_STMT 164..177
+                GOTO_KW 164..168 "goto"
+                STAR 169..170 "*"
+                NAME_REF 170..176
+                  IDENT 170..176 "target"
+                SEMICOLON 176..177 ";"
+            R_BRACE 179..180 "}"
+      ASM_STMT 182..193
+        ASM_KW 182..185 "asm"
+        L_PAREN 185..186 "("
+        LITERAL 186..191
+          STRING_LITERAL 186..191 "\"nop\""
+        R_PAREN 191..192 ")"
+        SEMICOLON 192..193 ";"
+      ASM_STMT 195..266
+        ASM_KW 195..202 "__asm__"
+        VOLATILE_KW 203..215 "__volatile__"
+        L_PAREN 215..216 "("
+        LITERAL 216..228
+          STRING_LITERAL 216..228 "\"mov %1, %0\""
+        ASM_SECTION 229..238
+          COLON 229..230 ":"
+          ASM_OPERAND 231..238
+            LITERAL 231..235
+              STRING_LITERAL 231..235 "\"=r\""
+            L_PAREN 235..236 "("
+            NAME_REF 236..237
+              IDENT 236..237 "y"
+            R_PAREN 237..238 ")"
+        ASM_SECTION 239..247
+          COLON 239..240 ":"
+          ASM_OPERAND 241..247
+            LITERAL 241..244
+              STRING_LITERAL 241..244 "\"r\""
+            L_PAREN 244..245 "("
+            NAME_REF 245..246
+              IDENT 245..246 "x"
+            R_PAREN 246..247 ")"
+        ASM_SECTION 248..264
+          COLON 248..249 ":"
+          ASM_OPERAND 250..258
+            LITERAL 250..258
+              STRING_LITERAL 250..258 "\"memory\""
+          COMMA 258..259 ","
+          ASM_OPERAND 260..264
+            LITERAL 260..264
+              STRING_LITERAL 260..264 "\"cc\""
+        R_PAREN 264..265 ")"
+        SEMICOLON 265..266 ";"
+      ASM_STMT 268..330
+        ASM_KW 268..271 "asm"
+        VOLATILE_KW 272..280 "volatile"
+        GOTO_KW 281..285 "goto"
+        L_PAREN 285..286 "("
+        LITERAL 286..300
+          STRING_LITERAL 286..300 "\"jmp %l[done]\""
+        ASM_SECTION 301..302
+          COLON 301..302 ":"
+        ASM_SECTION 303..319
+          COLON 303..304 ":"
+          ASM_OPERAND 305..319
+            L_BRACK 305..306 "["
+            IDENT 306..311 "value"
+            R_BRACK 311..312 "]"
+            LITERAL 313..316
+              STRING_LITERAL 313..316 "\"r\""
+            L_PAREN 316..317 "("
+            NAME_REF 317..318
+              IDENT 317..318 "x"
+            R_PAREN 318..319 ")"
+        ASM_SECTION 320..321
+          COLON 320..321 ":"
+        ASM_SECTION 322..328
+          COLON 322..323 ":"
+          ASM_OPERAND 324..328
+            NAME_REF 324..328
+              IDENT 324..328 "done"
+        R_PAREN 328..329 ")"
+        SEMICOLON 329..330 ";"
+      ASM_STMT 332..360
+        ASM_KW 332..335 "asm"
+        INLINE_KW 336..342 "inline"
+        L_PAREN 342..343 "("
+        LITERAL 343..345
+          STRING_LITERAL 343..345 "\"\""
+        ASM_SECTION 346..347
+          COLON 346..347 ":"
+        ASM_SECTION 347..348
+          COLON 347..348 ":"
+        ASM_SECTION 348..358
+          COLON 348..349 ":"
+          ASM_OPERAND 350..358
+            LITERAL 350..358
+              STRING_LITERAL 350..358 "\"memory\""
+        R_PAREN 358..359 ")"
+        SEMICOLON 359..360 ";"
+      LABELED_STMT 361..379
+        LABEL 361..366
+          NAME 361..365
+            IDENT 361..365 "done"
+          COLON 365..366 ":"
+        EXPR_STMT 368..379
+          ASSIGN_EXPR 368..378
+            NAME_REF 368..369
+              IDENT 368..369 "y"
+            EQ 370..371 "="
+            CONDITIONAL_EXPR 372..378
+              NAME_REF 372..373
+                IDENT 372..373 "x"
+              QUESTION 374..375 "?"
+              COLON 375..376 ":"
+              LITERAL 377..378
+                INT_LITERAL 377..378 "1"
+          SEMICOLON 378..379 ";"
+      EXPR_STMT 381..407
+        ASSIGN_EXPR 381..406
+          NAME_REF 381..382
+            IDENT 381..382 "y"
+          EQ 383..384 "="
+          PREFIX_EXPR 385..406
+            EXTENSION_KW 385..398 "__extension__"
+            PAREN_EXPR 399..406
+              L_PAREN 399..400 "("
+              BINARY_EXPR 400..405
+                NAME_REF 400..401
+                  IDENT 400..401 "x"
+                PLUS 402..403 "+"
+                LITERAL 404..405
+                  INT_LITERAL 404..405 "1"
+              R_PAREN 405..406 ")"
+        SEMICOLON 406..407 ";"
+      EXPR_STMT 409..420
+        PREFIX_EXPR 409..419
+          REAL_KW 409..417 "__real__"
+          NAME_REF 418..419
+            IDENT 418..419 "y"
+        SEMICOLON 419..420 ";"
+      FUNCTION_DEF 422..457
+        SPECIFIERS 422..425
+          INT_KW 422..425 "int"
+        FUNCTION_DECLARATOR 426..439
+          NAME 426..432
+            IDENT 426..432 "nested"
+          PARAM_LIST 432..439
+            L_PAREN 432..433 "("
+            PARAM 433..438
+              SPECIFIERS 433..436
+                INT_KW 433..436 "int"
+              NAME 437..438
+                IDENT 437..438 "z"
+            R_PAREN 438..439 ")"
+        COMPOUND_STMT 440..457
+          L_BRACE 440..441 "{"
+          RETURN_STMT 442..455
+            RETURN_KW 442..448 "return"
+            BINARY_EXPR 449..454
+              NAME_REF 449..450
+                IDENT 449..450 "z"
+              PLUS 451..452 "+"
+              NAME_REF 453..454
+                IDENT 453..454 "x"
+            SEMICOLON 454..455 ";"
+          R_BRACE 456..457 "}"
+      RETURN_STMT 459..476
+        RETURN_KW 459..465 "return"
+        CALL_EXPR 466..475
+          NAME_REF 466..472
+            IDENT 466..472 "nested"
+          ARG_LIST 472..475
+            L_PAREN 472..473 "("
+            NAME_REF 473..474
+              IDENT 473..474 "y"
+            R_PAREN 474..475 ")"
+        SEMICOLON 475..476 ";"
+      R_BRACE 477..478 "}"
+  ASM_STMT 480..505
+    ASM_KW 480..487 "__asm__"
+    L_PAREN 487..488 "("
+    LITERAL 488..503
+      STRING_LITERAL 488..503 "\".globl marker\""
+    R_PAREN 503..504 ")"
+    SEMICOLON 504..505 ";"
+  EOF 506..506 ""

@@ -1,0 +1,129 @@
+TRANSLATION_UNIT 0..141
+  DECLARATION 0..9
+    SPECIFIERS 0..3
+      INT_KW 0..3 "int"
+    INIT_DECLARATOR 4..7
+      NAME 4..5
+        IDENT 4..5 "x"
+      EQ 6..7 "="
+    SEMICOLON 8..9 ";"
+  ERROR 10..18
+    UNKNOWN 10..11 "@"
+    INT_KW 12..15 "int"
+    IDENT 16..17 "y"
+    SEMICOLON 17..18 ";"
+  ERROR 19..20
+    R_BRACE 19..20 "}"
+  DECLARATION 21..27
+    SPECIFIERS 21..24
+      INT_KW 21..24 "int"
+    INIT_DECLARATOR 25..26
+      NAME 25..26
+        IDENT 25..26 "z"
+    SEMICOLON 26..27 ";"
+  FUNCTION_DEF 28..54
+    SPECIFIERS 28..31
+      INT_KW 28..31 "int"
+    FUNCTION_DECLARATOR 32..39
+      NAME 32..33
+        IDENT 32..33 "f"
+      PARAM_LIST 33..39
+        L_PAREN 33..34 "("
+        PARAM 34..38
+          SPECIFIERS 34..38
+            VOID_KW 34..38 "void"
+        R_PAREN 38..39 ")"
+    COMPOUND_STMT 40..54
+      L_BRACE 40..41 "{"
+      RETURN_STMT 42..48
+        RETURN_KW 42..48 "return"
+      ERROR 49..50
+        R_PAREN 49..50 ")"
+      EMPTY_STMT 51..52
+        SEMICOLON 51..52 ";"
+      R_BRACE 53..54 "}"
+  FUNCTION_DEF 55..85
+    SPECIFIERS 55..58
+      INT_KW 55..58 "int"
+    FUNCTION_DECLARATOR 59..66
+      NAME 59..60
+        IDENT 59..60 "g"
+      PARAM_LIST 60..66
+        L_PAREN 60..61 "("
+        PARAM 61..65
+          SPECIFIERS 61..65
+            VOID_KW 61..65 "void"
+        R_PAREN 65..66 ")"
+    COMPOUND_STMT 67..85
+      L_BRACE 67..68 "{"
+      DECLARATION 69..77
+        SPECIFIERS 69..72
+          INT_KW 69..72 "int"
+        INIT_DECLARATOR 73..76
+          EQ 73..74 "="
+          LITERAL 75..76
+            INT_LITERAL 75..76 "3"
+        SEMICOLON 76..77 ";"
+      EXPR_STMT 78..83
+        BINARY_EXPR 78..81
+          NAME_REF 78..79
+            IDENT 78..79 "x"
+          PLUS 80..81 "+"
+        SEMICOLON 82..83 ";"
+      R_BRACE 84..85 "}"
+  DECLARATION 86..110
+    SPECIFIERS 86..109
+      STRUCT_SPEC 86..109
+        STRUCT_KW 86..92 "struct"
+        NAME 93..94
+          IDENT 93..94 "s"
+        FIELD_LIST 95..109
+          L_BRACE 95..96 "{"
+          FIELD_DECL 97..103
+            SPECIFIERS 97..100
+              INT_KW 97..100 "int"
+            FIELD_DECLARATOR 101..102
+              NAME 101..102
+                IDENT 101..102 "a"
+            SEMICOLON 102..103 ";"
+          ERROR 104..106
+            INT_LITERAL 104..106 "42"
+          SEMICOLON 106..107 ";"
+          R_BRACE 108..109 "}"
+    SEMICOLON 109..110 ";"
+  DECLARATION 111..130
+    SPECIFIERS 111..129
+      ENUM_SPEC 111..129
+        ENUM_KW 111..115 "enum"
+        NAME 116..117
+          IDENT 116..117 "e"
+        ENUMERATOR_LIST 118..129
+          L_BRACE 118..119 "{"
+          ENUMERATOR 120..121
+            NAME 120..121
+              IDENT 120..121 "A"
+          COMMA 121..122 ","
+          ERROR 123..124
+            INT_LITERAL 123..124 "3"
+          COMMA 124..125 ","
+          ENUMERATOR 126..127
+            NAME 126..127
+              IDENT 126..127 "B"
+          R_BRACE 128..129 "}"
+    SEMICOLON 129..130 ";"
+  DECLARATION 131..140
+    SPECIFIERS 131..134
+      INT_KW 131..134 "int"
+    INIT_DECLARATOR 135..139
+      NAME 135..139
+        IDENT 135..139 "last"
+    SEMICOLON 139..140 ";"
+  EOF 141..141 ""
+error 8..9: initializer expected
+error 10..11: unexpected character
+error 19..20: declaration expected
+error 49..50: expression expected
+error 73..74: declarator expected
+error 82..83: expression expected
+error 104..106: field declaration expected
+error 123..124: enumerator expected

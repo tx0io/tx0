@@ -1,0 +1,90 @@
+TRANSLATION_UNIT 0..133
+  DECLARATION 0..31
+    SPECIFIERS 0..30
+      STRUCT_SPEC 0..30
+        STRUCT_KW 0..6 "struct"
+        NAME 7..12
+          IDENT 7..12 "point"
+        FIELD_LIST 13..30
+          L_BRACE 13..14 "{"
+          FIELD_DECL 15..21
+            SPECIFIERS 15..18
+              INT_KW 15..18 "int"
+            FIELD_DECLARATOR 19..20
+              NAME 19..20
+                IDENT 19..20 "x"
+            SEMICOLON 20..21 ";"
+          FIELD_DECL 22..28
+            SPECIFIERS 22..25
+              INT_KW 22..25 "int"
+            FIELD_DECLARATOR 26..27
+              NAME 26..27
+                IDENT 26..27 "y"
+            SEMICOLON 27..28 ";"
+          R_BRACE 29..30 "}"
+    SEMICOLON 30..31 ";"
+  FUNCTION_DEF 33..80
+    SPECIFIERS 33..36
+      INT_KW 33..36 "int"
+    FUNCTION_DECLARATOR 37..62
+      NAME 37..45
+        IDENT 37..45 "complete"
+      PARAM_LIST 45..62
+        L_PAREN 45..46 "("
+        PARAM 46..61
+          SPECIFIERS 46..58
+            STRUCT_SPEC 46..58
+              STRUCT_KW 46..52 "struct"
+              NAME 53..58
+                IDENT 53..58 "point"
+          POINTER_DECLARATOR 59..61
+            STAR 59..60 "*"
+            NAME 60..61
+              IDENT 60..61 "p"
+        R_PAREN 61..62 ")"
+    COMPOUND_STMT 63..80
+      L_BRACE 63..64 "{"
+      RETURN_STMT 66..78
+        RETURN_KW 66..72 "return"
+        FIELD_EXPR 73..77
+          NAME_REF 73..74
+            IDENT 73..74 "p"
+          ARROW 74..76 "->"
+          NAME 76..77
+            IDENT 76..77 "x"
+        SEMICOLON 77..78 ";"
+      R_BRACE 79..80 "}"
+  FUNCTION_DEF 82..132
+    SPECIFIERS 82..85
+      INT_KW 82..85 "int"
+    FUNCTION_DECLARATOR 86..113
+      NAME 86..96
+        IDENT 86..96 "incomplete"
+      PARAM_LIST 96..113
+        L_PAREN 96..97 "("
+        PARAM 97..112
+          SPECIFIERS 97..109
+            STRUCT_SPEC 97..109
+              STRUCT_KW 97..103 "struct"
+              NAME 104..109
+                IDENT 104..109 "point"
+          POINTER_DECLARATOR 110..112
+            STAR 110..111 "*"
+            NAME 111..112
+              IDENT 111..112 "p"
+        R_PAREN 112..113 ")"
+    COMPOUND_STMT 114..132
+      L_BRACE 114..115 "{"
+      DECLARATION 117..132
+        SPECIFIERS 117..120
+          INT_KW 117..120 "int"
+        INIT_DECLARATOR 121..132
+          NAME 121..126
+            IDENT 121..126 "total"
+          EQ 127..128 "="
+          FIELD_EXPR 129..132
+            NAME_REF 129..130
+              IDENT 129..130 "p"
+            ARROW 130..132 "->"
+  EOF 133..133 ""
+error 133..133: member name expected

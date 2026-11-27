@@ -1,0 +1,18 @@
+int *p, **pp, *const cp, *restrict rp;
+int (*fp)(int, char *);
+int (*table[8])(void);
+void (*signal(int sig, void (*handler)(int)))(int);
+int matrix[3][4];
+int vla(int n, int a[static n], int b[const 4], int c[*]);
+char *(*(*complex)[5])(void);
+int (x);
+void params(int, char *, ...);
+void unnamed(int (*)(int), int [], int [static 3]);
+int empty();
+int initialized[] = { 1, 2, [5] = 6, [7 ... 9] = 0 };
+struct point { int x, y; } origin = { .x = 0, .y = 0 }, old = { x: 1, y: 2 };
+int nested[2][2] = { { 1, 2 }, [1] = { [0] = 3 } };
+char greeting[] = "hello" " " "world";
+int f(int a) __attribute__((const));
+int g(void) asm("real_g");
+extern int h __asm__("h_symbol");

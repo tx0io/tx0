@@ -1,0 +1,699 @@
+TRANSLATION_UNIT 100..1540
+  INCLUDE_DIRECTIVE 100..125
+    LINE_COMMENT 0..31 "// SPDX-License-Identifier: MIT"
+    BLOCK_COMMENT 32..98 "/*\n * A small ring buffer driver, in the style of kernel code.\n */"
+    HASH 100..101 "#"
+    IDENT 101..108 "include"
+    HEADER_NAME 109..125 "<linux/module.h>"
+  INCLUDE_DIRECTIVE 126..149
+    HASH 126..127 "#"
+    IDENT 127..134 "include"
+    HEADER_NAME 135..149 "<linux/slab.h>"
+  INCLUDE_DIRECTIVE 150..167
+    HASH 150..151 "#"
+    IDENT 151..158 "include"
+    STRING_LITERAL 159..167 "\"ring.h\""
+  DEFINE_DIRECTIVE 169..190
+    HASH 169..170 "#"
+    IDENT 170..176 "define"
+    NAME 177..186
+      IDENT 177..186 "RING_SIZE"
+    MACRO_BODY 187..190
+      INT_LITERAL 187..190 "256"
+  DEFINE_DIRECTIVE 191..224
+    HASH 191..192 "#"
+    IDENT 192..198 "define"
+    NAME 199..208
+      IDENT 199..208 "RING_MASK"
+    MACRO_BODY 209..224
+      L_PAREN 209..210 "("
+      IDENT 210..219 "RING_SIZE"
+      MINUS 220..221 "-"
+      INT_LITERAL 222..223 "1"
+      R_PAREN 223..224 ")"
+  DECLARATION 226..350
+    SPECIFIERS 226..349
+      STRUCT_SPEC 226..349
+        STRUCT_KW 226..232 "struct"
+        NAME 233..237
+          IDENT 233..237 "ring"
+        FIELD_LIST 238..349
+          L_BRACE 238..239 "{"
+          FIELD_DECL 241..258
+            SPECIFIERS 241..251
+              TYPEDEF_NAME 241..251
+                IDENT 241..251 "spinlock_t"
+            FIELD_DECLARATOR 253..257
+              NAME 253..257
+                IDENT 253..257 "lock"
+            SEMICOLON 257..258 ";"
+          FIELD_DECL 260..279
+            SPECIFIERS 260..272
+              UNSIGNED_KW 260..268 "unsigned"
+              INT_KW 269..272 "int"
+            FIELD_DECLARATOR 274..278
+              NAME 274..278
+                IDENT 274..278 "head"
+            SEMICOLON 278..279 ";"
+          FIELD_DECL 281..300
+            SPECIFIERS 281..293
+              UNSIGNED_KW 281..289 "unsigned"
+              INT_KW 290..293 "int"
+            FIELD_DECLARATOR 295..299
+              NAME 295..299
+                IDENT 295..299 "tail"
+            SEMICOLON 299..300 ";"
+          FIELD_DECL 302..323
+            SPECIFIERS 302..304
+              TYPEDEF_NAME 302..304
+                IDENT 302..304 "u8"
+            FIELD_DECLARATOR 307..322
+              ARRAY_DECLARATOR 307..322
+                NAME 307..311
+                  IDENT 307..311 "data"
+                L_BRACK 311..312 "["
+                NAME_REF 312..321
+                  IDENT 312..321 "RING_SIZE"
+                R_BRACK 321..322 "]"
+            SEMICOLON 322..323 ";"
+          FIELD_DECL 325..347
+            SPECIFIERS 325..341
+              STRUCT_SPEC 325..341
+                STRUCT_KW 325..331 "struct"
+                NAME 332..341
+                  IDENT 332..341 "list_head"
+            FIELD_DECLARATOR 342..346
+              NAME 342..346
+                IDENT 342..346 "node"
+            SEMICOLON 346..347 ";"
+          R_BRACE 348..349 "}"
+    SEMICOLON 349..350 ";"
+  DECLARATION 352..376
+    SPECIFIERS 352..358
+      STATIC_KW 352..358 "static"
+    INIT_DECLARATOR 359..375
+      FUNCTION_DECLARATOR 359..375
+        NAME 359..368
+          IDENT 359..368 "LIST_HEAD"
+        PARAM_LIST 368..375
+          L_PAREN 368..369 "("
+          PARAM 369..374
+            NAME 369..374
+              IDENT 369..374 "rings"
+          R_PAREN 374..375 ")"
+    SEMICOLON 375..376 ";"
+  DECLARATION 377..412
+    SPECIFIERS 377..383
+      STATIC_KW 377..383 "static"
+    INIT_DECLARATOR 384..411
+      FUNCTION_DECLARATOR 384..411
+        NAME 384..399
+          IDENT 384..399 "DEFINE_SPINLOCK"
+        PARAM_LIST 399..411
+          L_PAREN 399..400 "("
+          PARAM 400..410
+            NAME 400..410
+              IDENT 400..410 "rings_lock"
+          R_PAREN 410..411 ")"
+    SEMICOLON 411..412 ";"
+  FUNCTION_DEF 414..517
+    SPECIFIERS 414..440
+      STATIC_KW 414..420 "static"
+      INLINE_KW 421..427 "inline"
+      UNSIGNED_KW 428..436 "unsigned"
+      INT_KW 437..440 "int"
+    FUNCTION_DECLARATOR 441..472
+      NAME 441..450
+        IDENT 441..450 "ring_used"
+      PARAM_LIST 450..472
+        L_PAREN 450..451 "("
+        PARAM 451..471
+          SPECIFIERS 451..468
+            CONST_KW 451..456 "const"
+            STRUCT_SPEC 457..468
+              STRUCT_KW 457..463 "struct"
+              NAME 464..468
+                IDENT 464..468 "ring"
+          POINTER_DECLARATOR 469..471
+            STAR 469..470 "*"
+            NAME 470..471
+              IDENT 470..471 "r"
+        R_PAREN 471..472 ")"
+    COMPOUND_STMT 473..517
+      L_BRACE 473..474 "{"
+      RETURN_STMT 476..515
+        RETURN_KW 476..482 "return"
+        BINARY_EXPR 483..514
+          PAREN_EXPR 483..502
+            L_PAREN 483..484 "("
+            BINARY_EXPR 484..501
+              FIELD_EXPR 484..491
+                NAME_REF 484..485
+                  IDENT 484..485 "r"
+                ARROW 485..487 "->"
+                NAME 487..491
+                  IDENT 487..491 "head"
+              MINUS 492..493 "-"
+              FIELD_EXPR 494..501
+                NAME_REF 494..495
+                  IDENT 494..495 "r"
+                ARROW 495..497 "->"
+                NAME 497..501
+                  IDENT 497..501 "tail"
+            R_PAREN 501..502 ")"
+          AMP 503..504 "&"
+          NAME_REF 505..514
+            IDENT 505..514 "RING_MASK"
+        SEMICOLON 514..515 ";"
+      R_BRACE 516..517 "}"
+  FUNCTION_DEF 519..874
+    SPECIFIERS 519..529
+      STATIC_KW 519..525 "static"
+      INT_KW 526..529 "int"
+    FUNCTION_DECLARATOR 530..582
+      NAME 530..539
+        IDENT 530..539 "ring_push"
+      PARAM_LIST 539..582
+        L_PAREN 539..540 "("
+        PARAM 540..554
+          SPECIFIERS 540..551
+            STRUCT_SPEC 540..551
+              STRUCT_KW 540..546 "struct"
+              NAME 547..551
+                IDENT 547..551 "ring"
+          POINTER_DECLARATOR 552..554
+            STAR 552..553 "*"
+            NAME 553..554
+              IDENT 553..554 "r"
+        COMMA 554..555 ","
+        PARAM 556..569
+          SPECIFIERS 556..564
+            CONST_KW 556..561 "const"
+            TYPEDEF_NAME 562..564
+              IDENT 562..564 "u8"
+          POINTER_DECLARATOR 565..569
+            STAR 565..566 "*"
+            NAME 566..569
+              IDENT 566..569 "buf"
+        COMMA 569..570 ","
+        PARAM 571..581
+          SPECIFIERS 571..577
+            TYPEDEF_NAME 571..577
+              IDENT 571..577 "size_t"
+          NAME 578..581
+            IDENT 578..581 "len"
+        R_PAREN 581..582 ")"
+    COMPOUND_STMT 583..874
+      L_BRACE 583..584 "{"
+      DECLARATION 586..606
+        SPECIFIERS 586..599
+          UNSIGNED_KW 586..594 "unsigned"
+          LONG_KW 595..599 "long"
+        INIT_DECLARATOR 600..605
+          NAME 600..605
+            IDENT 600..605 "flags"
+        SEMICOLON 605..606 ";"
+      DECLARATION 608..617
+        SPECIFIERS 608..614
+          TYPEDEF_NAME 608..614
+            IDENT 608..614 "size_t"
+        INIT_DECLARATOR 615..616
+          NAME 615..616
+            IDENT 615..616 "i"
+        SEMICOLON 616..617 ";"
+      IF_STMT 620..663
+        IF_KW 620..622 "if"
+        L_PAREN 623..624 "("
+        CALL_EXPR 624..644
+          NAME_REF 624..632
+            IDENT 624..632 "unlikely"
+          ARG_LIST 632..644
+            L_PAREN 632..633 "("
+            BINARY_EXPR 633..643
+              PREFIX_EXPR 633..635
+                BANG 633..634 "!"
+                NAME_REF 634..635
+                  IDENT 634..635 "r"
+              PIPE2 636..638 "||"
+              PREFIX_EXPR 639..643
+                BANG 639..640 "!"
+                NAME_REF 640..643
+                  IDENT 640..643 "buf"
+            R_PAREN 643..644 ")"
+        R_PAREN 644..645 ")"
+        RETURN_STMT 648..663
+          RETURN_KW 648..654 "return"
+          PREFIX_EXPR 655..662
+            MINUS 655..656 "-"
+            NAME_REF 656..662
+              IDENT 656..662 "EINVAL"
+          SEMICOLON 662..663 ";"
+      EXPR_STMT 666..701
+        CALL_EXPR 666..700
+          NAME_REF 666..683
+            IDENT 666..683 "spin_lock_irqsave"
+          ARG_LIST 683..700
+            L_PAREN 683..684 "("
+            PREFIX_EXPR 684..692
+              AMP 684..685 "&"
+              FIELD_EXPR 685..692
+                NAME_REF 685..686
+                  IDENT 685..686 "r"
+                ARROW 686..688 "->"
+                NAME 688..692
+                  IDENT 688..692 "lock"
+            COMMA 692..693 ","
+            NAME_REF 694..699
+              IDENT 694..699 "flags"
+            R_PAREN 699..700 ")"
+        SEMICOLON 700..701 ";"
+      FOR_STMT 703..819
+        FOR_KW 703..706 "for"
+        L_PAREN 707..708 "("
+        ASSIGN_EXPR 708..713
+          NAME_REF 708..709
+            IDENT 708..709 "i"
+          EQ 710..711 "="
+          LITERAL 712..713
+            INT_LITERAL 712..713 "0"
+        SEMICOLON 713..714 ";"
+        BINARY_EXPR 715..722
+          NAME_REF 715..716
+            IDENT 715..716 "i"
+          LT 717..718 "<"
+          NAME_REF 719..722
+            IDENT 719..722 "len"
+        SEMICOLON 722..723 ";"
+        POSTFIX_EXPR 724..727
+          NAME_REF 724..725
+            IDENT 724..725 "i"
+          PLUS2 725..727 "++"
+        R_PAREN 727..728 ")"
+        COMPOUND_STMT 729..819
+          L_BRACE 729..730 "{"
+          IF_STMT 733..773
+            IF_KW 733..735 "if"
+            L_PAREN 736..737 "("
+            BINARY_EXPR 737..762
+              CALL_EXPR 737..749
+                NAME_REF 737..746
+                  IDENT 737..746 "ring_used"
+                ARG_LIST 746..749
+                  L_PAREN 746..747 "("
+                  NAME_REF 747..748
+                    IDENT 747..748 "r"
+                  R_PAREN 748..749 ")"
+              EQ2 750..752 "=="
+              NAME_REF 753..762
+                IDENT 753..762 "RING_MASK"
+            R_PAREN 762..763 ")"
+            BREAK_STMT 767..773
+              BREAK_KW 767..772 "break"
+              SEMICOLON 772..773 ";"
+          EXPR_STMT 776..816
+            ASSIGN_EXPR 776..815
+              INDEX_EXPR 776..806
+                FIELD_EXPR 776..783
+                  NAME_REF 776..777
+                    IDENT 776..777 "r"
+                  ARROW 777..779 "->"
+                  NAME 779..783
+                    IDENT 779..783 "data"
+                L_BRACK 783..784 "["
+                BINARY_EXPR 784..805
+                  POSTFIX_EXPR 784..793
+                    FIELD_EXPR 784..791
+                      NAME_REF 784..785
+                        IDENT 784..785 "r"
+                      ARROW 785..787 "->"
+                      NAME 787..791
+                        IDENT 787..791 "head"
+                    PLUS2 791..793 "++"
+                  AMP 794..795 "&"
+                  NAME_REF 796..805
+                    IDENT 796..805 "RING_MASK"
+                R_BRACK 805..806 "]"
+              EQ 807..808 "="
+              INDEX_EXPR 809..815
+                NAME_REF 809..812
+                  IDENT 809..812 "buf"
+                L_BRACK 812..813 "["
+                NAME_REF 813..814
+                  IDENT 813..814 "i"
+                R_BRACK 814..815 "]"
+            SEMICOLON 815..816 ";"
+          R_BRACE 818..819 "}"
+      EXPR_STMT 821..861
+        CALL_EXPR 821..860
+          NAME_REF 821..843
+            IDENT 821..843 "spin_unlock_irqrestore"
+          ARG_LIST 843..860
+            L_PAREN 843..844 "("
+            PREFIX_EXPR 844..852
+              AMP 844..845 "&"
+              FIELD_EXPR 845..852
+                NAME_REF 845..846
+                  IDENT 845..846 "r"
+                ARROW 846..848 "->"
+                NAME 848..852
+                  IDENT 848..852 "lock"
+            COMMA 852..853 ","
+            NAME_REF 854..859
+              IDENT 854..859 "flags"
+            R_PAREN 859..860 ")"
+        SEMICOLON 860..861 ";"
+      RETURN_STMT 863..872
+        RETURN_KW 863..869 "return"
+        NAME_REF 870..871
+          IDENT 870..871 "i"
+        SEMICOLON 871..872 ";"
+      R_BRACE 873..874 "}"
+  FUNCTION_DEF 876..1127
+    SPECIFIERS 876..894
+      STATIC_KW 876..882 "static"
+      STRUCT_SPEC 883..894
+        STRUCT_KW 883..889 "struct"
+        NAME 890..894
+          IDENT 890..894 "ring"
+    POINTER_DECLARATOR 895..918
+      STAR 895..896 "*"
+      FUNCTION_DECLARATOR 896..918
+        NAME 896..907
+          IDENT 896..907 "ring_create"
+        PARAM_LIST 907..918
+          L_PAREN 907..908 "("
+          PARAM 908..917
+            SPECIFIERS 908..913
+              TYPEDEF_NAME 908..913
+                IDENT 908..913 "gfp_t"
+            NAME 914..917
+              IDENT 914..917 "gfp"
+          R_PAREN 917..918 ")"
+    COMPOUND_STMT 919..1127
+      L_BRACE 919..920 "{"
+      DECLARATION 922..964
+        SPECIFIERS 922..933
+          STRUCT_SPEC 922..933
+            STRUCT_KW 922..928 "struct"
+            NAME 929..933
+              IDENT 929..933 "ring"
+        INIT_DECLARATOR 934..963
+          POINTER_DECLARATOR 934..936
+            STAR 934..935 "*"
+            NAME 935..936
+              IDENT 935..936 "r"
+          EQ 937..938 "="
+          CALL_EXPR 939..963
+            NAME_REF 939..946
+              IDENT 939..946 "kzalloc"
+            ARG_LIST 946..963
+              L_PAREN 946..947 "("
+              SIZEOF_EXPR 947..957
+                SIZEOF_KW 947..953 "sizeof"
+                PAREN_EXPR 953..957
+                  L_PAREN 953..954 "("
+                  PREFIX_EXPR 954..956
+                    STAR 954..955 "*"
+                    NAME_REF 955..956
+                      IDENT 955..956 "r"
+                  R_PAREN 956..957 ")"
+              COMMA 957..958 ","
+              NAME_REF 959..962
+                IDENT 959..962 "gfp"
+              R_PAREN 962..963 ")"
+        SEMICOLON 963..964 ";"
+      IF_STMT 967..1001
+        IF_KW 967..969 "if"
+        L_PAREN 970..971 "("
+        PREFIX_EXPR 971..973
+          BANG 971..972 "!"
+          NAME_REF 972..973
+            IDENT 972..973 "r"
+        R_PAREN 973..974 ")"
+        RETURN_STMT 977..1001
+          RETURN_KW 977..983 "return"
+          CALL_EXPR 984..1000
+            NAME_REF 984..991
+              IDENT 984..991 "ERR_PTR"
+            ARG_LIST 991..1000
+              L_PAREN 991..992 "("
+              PREFIX_EXPR 992..999
+                MINUS 992..993 "-"
+                NAME_REF 993..999
+                  IDENT 993..999 "ENOMEM"
+              R_PAREN 999..1000 ")"
+          SEMICOLON 1000..1001 ";"
+      EXPR_STMT 1003..1028
+        CALL_EXPR 1003..1027
+          NAME_REF 1003..1017
+            IDENT 1003..1017 "spin_lock_init"
+          ARG_LIST 1017..1027
+            L_PAREN 1017..1018 "("
+            PREFIX_EXPR 1018..1026
+              AMP 1018..1019 "&"
+              FIELD_EXPR 1019..1026
+                NAME_REF 1019..1020
+                  IDENT 1019..1020 "r"
+                ARROW 1020..1022 "->"
+                NAME 1022..1026
+                  IDENT 1022..1026 "lock"
+            R_PAREN 1026..1027 ")"
+        SEMICOLON 1027..1028 ";"
+      EXPR_STMT 1030..1053
+        CALL_EXPR 1030..1052
+          NAME_REF 1030..1039
+            IDENT 1030..1039 "spin_lock"
+          ARG_LIST 1039..1052
+            L_PAREN 1039..1040 "("
+            PREFIX_EXPR 1040..1051
+              AMP 1040..1041 "&"
+              NAME_REF 1041..1051
+                IDENT 1041..1051 "rings_lock"
+            R_PAREN 1051..1052 ")"
+        SEMICOLON 1052..1053 ";"
+      EXPR_STMT 1055..1087
+        CALL_EXPR 1055..1086
+          NAME_REF 1055..1068
+            IDENT 1055..1068 "list_add_tail"
+          ARG_LIST 1068..1086
+            L_PAREN 1068..1069 "("
+            PREFIX_EXPR 1069..1077
+              AMP 1069..1070 "&"
+              FIELD_EXPR 1070..1077
+                NAME_REF 1070..1071
+                  IDENT 1070..1071 "r"
+                ARROW 1071..1073 "->"
+                NAME 1073..1077
+                  IDENT 1073..1077 "node"
+            COMMA 1077..1078 ","
+            PREFIX_EXPR 1079..1085
+              AMP 1079..1080 "&"
+              NAME_REF 1080..1085
+                IDENT 1080..1085 "rings"
+            R_PAREN 1085..1086 ")"
+        SEMICOLON 1086..1087 ";"
+      EXPR_STMT 1089..1114
+        CALL_EXPR 1089..1113
+          NAME_REF 1089..1100
+            IDENT 1089..1100 "spin_unlock"
+          ARG_LIST 1100..1113
+            L_PAREN 1100..1101 "("
+            PREFIX_EXPR 1101..1112
+              AMP 1101..1102 "&"
+              NAME_REF 1102..1112
+                IDENT 1102..1112 "rings_lock"
+            R_PAREN 1112..1113 ")"
+        SEMICOLON 1113..1114 ";"
+      RETURN_STMT 1116..1125
+        RETURN_KW 1116..1122 "return"
+        NAME_REF 1123..1124
+          IDENT 1123..1124 "r"
+        SEMICOLON 1124..1125 ";"
+      R_BRACE 1126..1127 "}"
+  FUNCTION_DEF 1129..1278
+    SPECIFIERS 1129..1147
+      STATIC_KW 1129..1135 "static"
+      VOID_KW 1136..1140 "void"
+      MACRO_SPECIFIER 1141..1147
+        IDENT 1141..1147 "__exit"
+    FUNCTION_DECLARATOR 1148..1163
+      NAME 1148..1157
+        IDENT 1148..1157 "ring_exit"
+      PARAM_LIST 1157..1163
+        L_PAREN 1157..1158 "("
+        PARAM 1158..1162
+          SPECIFIERS 1158..1162
+            VOID_KW 1158..1162 "void"
+        R_PAREN 1162..1163 ")"
+    COMPOUND_STMT 1164..1278
+      L_BRACE 1164..1165 "{"
+      DECLARATION 1167..1188
+        SPECIFIERS 1167..1178
+          STRUCT_SPEC 1167..1178
+            STRUCT_KW 1167..1173 "struct"
+            NAME 1174..1178
+              IDENT 1174..1178 "ring"
+        INIT_DECLARATOR 1179..1181
+          POINTER_DECLARATOR 1179..1181
+            STAR 1179..1180 "*"
+            NAME 1180..1181
+              IDENT 1180..1181 "r"
+        COMMA 1181..1182 ","
+        INIT_DECLARATOR 1183..1187
+          POINTER_DECLARATOR 1183..1187
+            STAR 1183..1184 "*"
+            NAME 1184..1187
+              IDENT 1184..1187 "tmp"
+        SEMICOLON 1187..1188 ";"
+      MACRO_STMT 1191..1276
+        CALL_EXPR 1191..1237
+          NAME_REF 1191..1215
+            IDENT 1191..1215 "list_for_each_entry_safe"
+          ARG_LIST 1215..1237
+            L_PAREN 1215..1216 "("
+            NAME_REF 1216..1217
+              IDENT 1216..1217 "r"
+            COMMA 1217..1218 ","
+            NAME_REF 1219..1222
+              IDENT 1219..1222 "tmp"
+            COMMA 1222..1223 ","
+            PREFIX_EXPR 1224..1230
+              AMP 1224..1225 "&"
+              NAME_REF 1225..1230
+                IDENT 1225..1230 "rings"
+            COMMA 1230..1231 ","
+            NAME_REF 1232..1236
+              IDENT 1232..1236 "node"
+            R_PAREN 1236..1237 ")"
+        COMPOUND_STMT 1238..1276
+          L_BRACE 1238..1239 "{"
+          EXPR_STMT 1242..1261
+            CALL_EXPR 1242..1260
+              NAME_REF 1242..1250
+                IDENT 1242..1250 "list_del"
+              ARG_LIST 1250..1260
+                L_PAREN 1250..1251 "("
+                PREFIX_EXPR 1251..1259
+                  AMP 1251..1252 "&"
+                  FIELD_EXPR 1252..1259
+                    NAME_REF 1252..1253
+                      IDENT 1252..1253 "r"
+                    ARROW 1253..1255 "->"
+                    NAME 1255..1259
+                      IDENT 1255..1259 "node"
+                R_PAREN 1259..1260 ")"
+            SEMICOLON 1260..1261 ";"
+          EXPR_STMT 1264..1273
+            CALL_EXPR 1264..1272
+              NAME_REF 1264..1269
+                IDENT 1264..1269 "kfree"
+              ARG_LIST 1269..1272
+                L_PAREN 1269..1270 "("
+                NAME_REF 1270..1271
+                  IDENT 1270..1271 "r"
+                R_PAREN 1271..1272 ")"
+            SEMICOLON 1272..1273 ";"
+          R_BRACE 1275..1276 "}"
+      R_BRACE 1277..1278 "}"
+  IFDEF_DIRECTIVE 1280..1304
+    HASH 1280..1281 "#"
+    IDENT 1281..1286 "ifdef"
+    NAME 1287..1304
+      IDENT 1287..1304 "CONFIG_RING_DEBUG"
+  FUNCTION_DEF 1305..1414
+    SPECIFIERS 1305..1316
+      STATIC_KW 1305..1311 "static"
+      VOID_KW 1312..1316 "void"
+    FUNCTION_DECLARATOR 1317..1348
+      NAME 1317..1326
+        IDENT 1317..1326 "ring_dump"
+      PARAM_LIST 1326..1348
+        L_PAREN 1326..1327 "("
+        PARAM 1327..1347
+          SPECIFIERS 1327..1344
+            CONST_KW 1327..1332 "const"
+            STRUCT_SPEC 1333..1344
+              STRUCT_KW 1333..1339 "struct"
+              NAME 1340..1344
+                IDENT 1340..1344 "ring"
+          POINTER_DECLARATOR 1345..1347
+            STAR 1345..1346 "*"
+            NAME 1346..1347
+              IDENT 1346..1347 "r"
+        R_PAREN 1347..1348 ")"
+    COMPOUND_STMT 1349..1414
+      L_BRACE 1349..1350 "{"
+      EXPR_STMT 1352..1412
+        CALL_EXPR 1352..1411
+          NAME_REF 1352..1360
+            IDENT 1352..1360 "pr_debug"
+          ARG_LIST 1360..1411
+            L_PAREN 1360..1361 "("
+            LITERAL 1361..1389
+              STRING_LITERAL 1361..1389 "\"ring %p: head %u tail %u\\n\""
+            COMMA 1389..1390 ","
+            NAME_REF 1391..1392
+              IDENT 1391..1392 "r"
+            COMMA 1392..1393 ","
+            FIELD_EXPR 1394..1401
+              NAME_REF 1394..1395
+                IDENT 1394..1395 "r"
+              ARROW 1395..1397 "->"
+              NAME 1397..1401
+                IDENT 1397..1401 "head"
+            COMMA 1401..1402 ","
+            FIELD_EXPR 1403..1410
+              NAME_REF 1403..1404
+                IDENT 1403..1404 "r"
+              ARROW 1404..1406 "->"
+              NAME 1406..1410
+                IDENT 1406..1410 "tail"
+            R_PAREN 1410..1411 ")"
+        SEMICOLON 1411..1412 ";"
+      R_BRACE 1413..1414 "}"
+  ELSE_DIRECTIVE 1415..1420
+    HASH 1415..1416 "#"
+    ELSE_KW 1416..1420 "else"
+  FUNCTION_DEF 1421..1475
+    SPECIFIERS 1421..1439
+      STATIC_KW 1421..1427 "static"
+      INLINE_KW 1428..1434 "inline"
+      VOID_KW 1435..1439 "void"
+    FUNCTION_DECLARATOR 1440..1471
+      NAME 1440..1449
+        IDENT 1440..1449 "ring_dump"
+      PARAM_LIST 1449..1471
+        L_PAREN 1449..1450 "("
+        PARAM 1450..1470
+          SPECIFIERS 1450..1467
+            CONST_KW 1450..1455 "const"
+            STRUCT_SPEC 1456..1467
+              STRUCT_KW 1456..1462 "struct"
+              NAME 1463..1467
+                IDENT 1463..1467 "ring"
+          POINTER_DECLARATOR 1468..1470
+            STAR 1468..1469 "*"
+            NAME 1469..1470
+              IDENT 1469..1470 "r"
+        R_PAREN 1470..1471 ")"
+    COMPOUND_STMT 1472..1475
+      L_BRACE 1472..1473 "{"
+      R_BRACE 1474..1475 "}"
+  ENDIF_DIRECTIVE 1476..1482
+    HASH 1476..1477 "#"
+    IDENT 1477..1482 "endif"
+  MACRO_INVOCATION 1484..1507
+    IDENT 1484..1495 "module_exit"
+    TOKEN_TREE 1495..1506
+      L_PAREN 1495..1496 "("
+      IDENT 1496..1505 "ring_exit"
+      R_PAREN 1505..1506 ")"
+    SEMICOLON 1506..1507 ";"
+  MACRO_INVOCATION 1508..1539
+    IDENT 1508..1522 "MODULE_LICENSE"
+    TOKEN_TREE 1522..1538
+      L_PAREN 1522..1523 "("
+      STRING_LITERAL 1523..1537 "\"Dual MIT/GPL\""
+      R_PAREN 1537..1538 ")"
+    SEMICOLON 1538..1539 ";"
+  EOF 1540..1540 ""
