@@ -16,7 +16,7 @@ pub mod testing;
 use tx0_config::{Effective, Level, ParamValue, RuleInfo};
 use tx0_diagnostics::suppress::{self, Comment, Date, Directive, Problem};
 use tx0_diagnostics::{Applicability, Edit, Finding, Fix, Label, LineIndex, Severity, Span, identity};
-use tx0_syntax::{Language, SyntaxNode, SyntaxTree, TriviaClass};
+use tx0_syntax::{Language, NodeId, SyntaxKind, SyntaxNode, SyntaxTree, TriviaClass};
 
 /// A check that looks at one file at a time.
 pub trait Rule: Send + Sync {
@@ -113,6 +113,16 @@ impl<'a> Context<'a> {
     pub fn text_of(&self, node: SyntaxNode<'_>) -> &'a str {
         let range = node.text_range();
         self.text.get(range.start as usize..range.end as usize).unwrap_or("")
+    }
+
+    /// The nodes of one kind, in text order. The first call in a file sorts all nodes by kind
+    /// once; after that, a rule pays only for the nodes it asks for, however many rules there
+    /// are and however large the file is.
+    #[must_use]
+    pub fn nodes_of(&self, kind: SyntaxKind) -> NodesOf<'a> {
+        let index = self.shared(KindIndex::new);
+        let (start, end) = index.range(kind);
+        NodesOf { tree: self.tree, index, next: start, end }
     }
 
     /// A fact about the file, computed by `make` the first time any rule asks for a fact of
@@ -359,3 +369,72 @@ pub fn replace(node: SyntaxNode<'_>, replacement: impl Into<String>) -> Edit {
     let range = node.text_range();
     Edit { span: Span::new(range.start, range.end), replacement: replacement.into() }
 }
+
+/// The nodes of a tree grouped by kind, each group in text order: one counting sort over the
+/// node array, kept as offsets into a single array of ids.
+struct KindIndex {
+    /// `starts[k]..starts[k + 1]` are the positions in `ids` of the nodes of kind `k`.
+    starts: Vec<u32>,
+    ids: Vec<u32>,
+}
+
+impl KindIndex {
+    fn new(tree: &SyntaxTree) -> Self {
+        let nodes = tree.nodes();
+        let kinds = nodes.iter().map(|n| usize::from(n.kind.raw())).max().map_or(0, |k| k + 1);
+        let mut starts = vec![0u32; kinds + 1];
+        for node in nodes {
+            starts[usize::from(node.kind.raw()) + 1] += 1;
+        }
+        for k in 1..starts.len() {
+            starts[k] += starts[k - 1];
+        }
+        let mut fill = starts.clone();
+        let mut ids = vec![0u32; nodes.len()];
+        for (id, node) in (0u32..).zip(nodes) {
+            let slot = &mut fill[usize::from(node.kind.raw())];
+            ids[*slot as usize] = id;
+            *slot += 1;
+        }
+        Self { starts, ids }
+    }
+
+    fn range(&self, kind: SyntaxKind) -> (usize, usize) {
+        let k = usize::from(kind.raw());
+        match (self.starts.get(k), self.starts.get(k + 1)) {
+            (Some(&start), Some(&end)) => (start as usize, end as usize),
+            _ => (0, 0),
+        }
+    }
+}
+
+/// The nodes of one kind in a file. See [`Context::nodes_of`].
+pub struct NodesOf<'a> {
+    tree: &'a SyntaxTree,
+    index: Rc<KindIndex>,
+    next: usize,
+    end: usize,
+}
+
+impl std::fmt::Debug for NodesOf<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("NodesOf").field("left", &(self.end - self.next)).finish()
+    }
+}
+
+impl<'a> Iterator for NodesOf<'a> {
+    type Item = SyntaxNode<'a>;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        let id = *self.index.ids.get(self.next).filter(|_| self.next < self.end)?;
+        self.next += 1;
+        Some(self.tree.node(NodeId(id)))
+    }
+
+    fn size_hint(&self) -> (usize, Option<usize>) {
+        let left = self.end - self.next;
+        (left, Some(left))
+    }
+}
+
+impl ExactSizeIterator for NodesOf<'_> {}
