@@ -17,8 +17,10 @@ mod append_object_stream;
 mod approximate_math_constant;
 mod arithmetic_comparator;
 mod array_equals;
+mod array_for_varargs;
 mod array_to_string;
 mod arrow_case_block;
+mod assert_on_parameter;
 mod assert_side_effect;
 mod assertion_type_mismatch;
 mod assignment_as_condition;
@@ -27,19 +29,23 @@ mod bare_block;
 mod basic_auth_header;
 mod bool_literal_comparison;
 mod boolean_return_if;
+mod boolean_selector_parameter;
 mod boolean_ternary;
+mod boxed_boolean_condition;
 mod boxed_identity;
 mod boxing_constructor;
 mod brace_position;
 mod broad_throw;
 mod c_style_array;
 mod cache_put_and_cacheable;
+mod capacity_from_key;
 mod case_folded_comparison;
 mod catch_null_pointer;
 mod catch_rethrow;
 mod catch_throwable;
 mod caught_monitor_state;
 mod char_as_capacity;
+mod charset_by_name;
 mod class_fan_out;
 mod class_literal_is_instance;
 mod class_name_comparison;
@@ -51,9 +57,11 @@ mod close_in_resource_block;
 mod closing_brace_after_code;
 mod collapsible_if;
 mod collect_to_list;
+mod collections_sort;
 mod command_from_strings;
 mod command_path_lookup;
 mod commented_out_code;
+mod commons_date_truncate;
 mod compare_min_value;
 mod compare_subtraction;
 mod compare_to_constant;
@@ -61,6 +69,7 @@ mod compare_to_overload;
 mod competing_test_annotations;
 mod concat_in_append;
 mod concatenated_lines;
+mod conditional_operator;
 mod console_output;
 mod console_reader_boilerplate;
 mod constant_interface;
@@ -68,6 +77,7 @@ mod constant_iv;
 mod constant_naming;
 mod constant_overflow;
 mod constant_salt;
+mod continue_statement;
 mod cookie_protection_off;
 mod csrf_disabled;
 mod cyclomatic_complexity;
@@ -98,6 +108,7 @@ mod empty_method;
 mod empty_source_file;
 mod empty_string_conversion;
 mod end_of_line_comment;
+mod enum_compared_with_equals;
 mod equals_crossed_fields;
 mod equals_null;
 mod equals_overload;
@@ -115,7 +126,11 @@ mod external_storage;
 mod externalizable_without_no_arg;
 mod facts;
 mod field_naming;
+mod fields_without_constructor;
+mod file_delete_status;
+mod file_existence_check;
 mod final_proxied_class;
+mod final_type_bound;
 mod finalize_call;
 mod finalize_clears_fields;
 mod finalize_overload;
@@ -126,15 +141,23 @@ mod finally_jump;
 mod float_counter;
 mod float_equality;
 mod float_literal_cast;
+mod float_math_into_double;
 mod for_as_while;
+mod for_each_add;
 mod format_arguments;
+mod format_newline_escape;
+mod format_passed_to_formatter;
+mod format_without_arguments;
 mod fresh_get_instance;
 mod generic_throws;
 mod hardcoded_credential;
 mod hardcoded_ip;
+mod hardcoded_path;
 mod has_next_calls_next;
+mod hash_capacity_from_size;
 mod hash_field_not_in_equals;
 mod hashcode_without_equals;
+mod hex_byte_without_padding;
 mod identical_branches;
 mod identical_operands;
 mod identity_map_value_key;
@@ -152,10 +175,12 @@ mod import_kind_order;
 mod impossible_mask;
 mod incomplete_copy_constructor;
 mod inconsistent_indentation;
+mod increment_in_expression;
 mod index_of_positive;
 mod inexact_bigdecimal_literal;
 mod inferable_local_type;
 mod insecure_xml_signature;
+mod instance_constant_field;
 mod instance_initializer;
 mod instanceof_on_caught;
 mod instanceof_then_cast;
@@ -176,6 +201,7 @@ mod jdbc_index_zero;
 mod key_set_lookup;
 mod keyword_after_brace;
 mod keyword_as_name;
+mod label_in_switch;
 mod labeled_statement;
 mod lambda_as_method_ref;
 mod lambda_param_parens;
@@ -184,13 +210,19 @@ mod layout;
 mod ldap_unsafe_options;
 mod legacy_date_api;
 mod legacy_synchronized_class;
+mod library_type_with_jdk_equivalent;
+mod linear_collection_access;
+mod literal_in_assertion;
+mod literal_last_in_equals;
 mod local_hides_field;
 mod local_naming;
 mod local_types;
+mod locale_free_case_change;
 mod lock_on_get_class;
 mod lock_on_lock_object;
 mod lock_on_value;
 mod log_and_rethrow;
+mod logger_declaration;
 mod logger_of_other_class;
 mod logic_before_super_call;
 mod lone_if_in_pattern_case;
@@ -206,9 +238,11 @@ mod loop_condition_never_changes;
 mod loop_exits;
 mod loop_inequality;
 mod loop_never_entered;
+mod loop_variable_wider_than_elements;
 mod lost_exception_cause;
 mod lowercase_literal_suffix;
 mod magic_number;
+mod main_throws;
 mod manual_array_copy;
 mod manual_clamp;
 mod many_autowired_constructors;
@@ -220,6 +254,7 @@ mod mergeable_catches;
 mod method_body_builder;
 mod method_named_like_class;
 mod method_naming;
+mod method_returns_constant;
 mod metrics;
 mod misleading_indentation;
 mod mismatched_lookup_type;
@@ -230,6 +265,7 @@ mod missing_override_annotation;
 mod missing_serial_version;
 mod misspelled_object_method;
 mod mixed_box_conditional;
+mod mixed_operator_precedence;
 mod mixed_text_block_indent;
 mod modified_while_iterating;
 mod modifier_order;
@@ -242,6 +278,7 @@ mod nan_check;
 mod native_deserialization;
 mod needless_boxing;
 mod needless_import;
+mod needless_qualified_this;
 mod needless_text_block_escape;
 mod negated_equality;
 mod negated_ternary_condition;
@@ -258,6 +295,7 @@ mod null_check_before_instanceof;
 mod null_from_compute;
 mod null_from_to_string;
 mod null_into_non_null;
+mod null_varargs_argument;
 mod null_where_empty_expected;
 mod octal_escape_before_digit;
 mod octal_literal;
@@ -275,17 +313,21 @@ mod package_path_mismatch;
 mod pass_through_override;
 mod pattern;
 mod predictable_secret;
+mod predictable_string_operation;
 mod primitive_array_as_list;
 mod print_stack_trace;
 mod private_read_resolve;
 mod process_exit;
 mod prompt_then_readln;
+mod protected_in_final_class;
+mod public_abstract_constructor;
 mod public_finalize;
 mod public_instance_field;
 mod public_temp_path;
 mod quadratic_string_building;
 mod qualified_type_name;
 mod query_from_strings;
+mod random_double_to_int;
 mod raw_empty_collection;
 mod raw_type;
 mod reassigned_lock_field;
@@ -293,10 +335,13 @@ mod record_array_component;
 mod record_field_reflection;
 mod record_pattern_candidate;
 mod record_serial_version;
+mod redundant_cast;
+mod redundant_collector;
 mod redundant_jump;
 mod redundant_modifier;
 mod redundant_parentheses;
 mod redundant_record_member;
+mod redundant_subclass_catch;
 mod redundant_throws;
 mod reference_comparison;
 mod reflective_class_load;
@@ -322,6 +367,7 @@ mod regex_unmatched_backreference;
 mod remove_in_ascending_loop;
 mod repeated_string;
 mod requested_session_id;
+mod result_set_is_last;
 mod return_fresh_local;
 mod reused_stream;
 mod reverse_index_loop;
@@ -333,9 +379,11 @@ mod security_debug_enabled;
 mod seeded_secure_random;
 mod self_assignment;
 mod self_bulk_operation;
+mod serial_version_without_serializable;
 mod serializable_inner_class;
 mod servlet_instance_field;
 mod session_fixation_off;
+mod several_checked_exceptions;
 mod several_main_methods;
 mod several_top_level_types;
 mod shared_iterator_state;
@@ -358,17 +406,23 @@ mod spring_handler_signature;
 mod stacked_case_labels;
 mod statement_prepared_in_loop;
 mod statements_on_one_line;
+mod static_access_via_instance;
 mod static_member_annotation;
 mod static_written_from_instance;
 mod stray_semicolon;
 mod stray_semicolon_body;
+mod stream_chain_shortcut;
 mod stream_for_each;
+mod stream_of_primitive_array;
+mod stream_peek;
 mod string_copy_constructor;
 mod string_identity;
 mod string_to_string;
+mod substring_then_search;
 mod support;
 mod suppressed_warnings;
 mod swallowed_interrupt;
+mod swapped_arguments;
 mod swapped_assign_operator;
 mod switch_as_expression;
 mod switch_fallthrough;
@@ -425,7 +479,10 @@ mod unused_private_type;
 mod unused_stream;
 mod unused_type_parameter;
 mod url_equality;
+mod utility_class_instance;
 mod value_based_identity;
+mod value_of_in_concatenation;
+mod varargs_method;
 mod virtual_thread_setting;
 mod volatile_compound;
 mod wait_holding_two_locks;
@@ -463,6 +520,8 @@ pub fn all() -> Vec<Box<dyn Rule>> {
     rules.extend(local_bugs());
     rules.extend(layout_and_files());
     rules.extend(modern_language());
+    rules.extend(expressions_and_apis());
+    rules.extend(declarations_and_contracts());
     rules
 }
 
@@ -975,6 +1034,75 @@ fn modern_language() -> Vec<Box<dyn Rule>> {
         Box::new(thread_local_subclass::ThreadLocalSubclass::new()),
         Box::new(anonymous_functional_class::AnonymousFunctionalClass::new()),
         Box::new(lambda_as_method_ref::LambdaAsMethodRef::new()),
+    ]
+}
+
+/// Expressions and library calls written the long or risky way: casts, increments, formats, streams and collections.
+fn expressions_and_apis() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(increment_in_expression::IncrementInExpression::new()),
+        Box::new(continue_statement::ContinueStatement::new()),
+        Box::new(conditional_operator::ConditionalOperator::new()),
+        Box::new(redundant_cast::RedundantCast::new()),
+        Box::new(random_double_to_int::RandomDoubleToInt::new()),
+        Box::new(for_each_add::ForEachAdd::new()),
+        Box::new(result_set_is_last::ResultSetIsLast::new()),
+        Box::new(linear_collection_access::LinearCollectionAccess::new()),
+        Box::new(literal_in_assertion::LiteralInAssertion::new()),
+        Box::new(commons_date_truncate::CommonsDateTruncate::new()),
+        Box::new(format_newline_escape::FormatNewlineEscape::new()),
+        Box::new(stream_of_primitive_array::StreamOfPrimitiveArray::new()),
+        Box::new(file_existence_check::FileExistenceCheck::new()),
+        Box::new(stream_peek::StreamPeek::new()),
+        Box::new(assert_on_parameter::AssertOnParameter::new()),
+        Box::new(hex_byte_without_padding::HexByteWithoutPadding::new()),
+        Box::new(capacity_from_key::CapacityFromKey::new()),
+        Box::new(format_without_arguments::FormatWithoutArguments::new()),
+        Box::new(format_passed_to_formatter::FormatPassedToFormatter::new()),
+        Box::new(collections_sort::CollectionsSort::new()),
+        Box::new(needless_qualified_this::NeedlessQualifiedThis::new()),
+        Box::new(mixed_operator_precedence::MixedOperatorPrecedence::new()),
+        Box::new(varargs_method::VarargsMethod::new()),
+        Box::new(hardcoded_path::HardcodedPath::new()),
+        Box::new(literal_last_in_equals::LiteralLastInEquals::new()),
+        Box::new(value_of_in_concatenation::ValueOfInConcatenation::new()),
+        Box::new(several_checked_exceptions::SeveralCheckedExceptions::new()),
+        Box::new(instance_constant_field::InstanceConstantField::new()),
+    ]
+}
+
+/// Declarations, members and contracts: fields, constructors, parameters, enums, exceptions and charsets.
+fn declarations_and_contracts() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(label_in_switch::LabelInSwitch::new()),
+        Box::new(fields_without_constructor::FieldsWithoutConstructor::new()),
+        Box::new(logger_declaration::LoggerDeclaration::new()),
+        Box::new(locale_free_case_change::LocaleFreeCaseChange::new()),
+        Box::new(boolean_selector_parameter::BooleanSelectorParameter::new()),
+        Box::new(utility_class_instance::UtilityClassInstance::new()),
+        Box::new(main_throws::MainThrows::new()),
+        Box::new(protected_in_final_class::ProtectedInFinalClass::new()),
+        Box::new(float_math_into_double::FloatMathIntoDouble::new()),
+        Box::new(predictable_string_operation::PredictableStringOperation::new()),
+        Box::new(static_access_via_instance::StaticAccessViaInstance::new()),
+        Box::new(swapped_arguments::SwappedArguments::new()),
+        Box::new(method_returns_constant::MethodReturnsConstant::new()),
+        Box::new(array_for_varargs::ArrayForVarargs::new()),
+        Box::new(stream_chain_shortcut::StreamChainShortcut::new()),
+        Box::new(file_delete_status::FileDeleteStatus::new()),
+        Box::new(redundant_collector::RedundantCollector::new()),
+        Box::new(enum_compared_with_equals::EnumComparedWithEquals::new()),
+        Box::new(substring_then_search::SubstringThenSearch::new()),
+        Box::new(charset_by_name::CharsetByName::new()),
+        Box::new(library_type_with_jdk_equivalent::LibraryTypeWithJdkEquivalent::new()),
+        Box::new(loop_variable_wider_than_elements::LoopVariableWiderThanElements::new()),
+        Box::new(serial_version_without_serializable::SerialVersionWithoutSerializable::new()),
+        Box::new(final_type_bound::FinalTypeBound::new()),
+        Box::new(redundant_subclass_catch::RedundantSubclassCatch::new()),
+        Box::new(boxed_boolean_condition::BoxedBooleanCondition::new()),
+        Box::new(null_varargs_argument::NullVarargsArgument::new()),
+        Box::new(public_abstract_constructor::PublicAbstractConstructor::new()),
+        Box::new(hash_capacity_from_size::HashCapacityFromSize::new()),
     ]
 }
 
