@@ -316,6 +316,43 @@ fn a_text_is_checked_as_the_file_would_be() {
     assert!(checker.check_text(&request, "main.go", "package main\n").unwrap().findings.is_empty());
 }
 
+#[test]
+fn an_analysis_is_cached_under_the_content_it_was_made_from() {
+    let dir = tx0_testkit::TempDir::new();
+    let file = dir.path().join("main.go");
+    let clean = "package main\n\nfunc main() {}\n";
+    let bad = "package main\n\nfunc main() {\n\tx := 1\n\tx = x\n\t_ = x\n}\n";
+    std::fs::write(&file, clean).unwrap();
+    let indexed = Entry {
+        path: "main.go".into(),
+        stat: Stat { size: 0, mtime_ns: 0, ctime_ns: 0, inode: 0 },
+        content: tx0_index::fingerprint_file(&file).unwrap(),
+    };
+    let config = Config::default();
+    let files = [indexed];
+    let request = Request {
+        root: dir.path(),
+        files: &files,
+        config: &config,
+        cache: None,
+        today: Date { year: 2026, month: 1, day: 1 },
+        threads: 1,
+        tool_version: "test",
+    };
+    let checker = crate::Checker::new(vec![tx0_go_rules::pack()]);
+    // The file changes after the index was refreshed and before it is read.
+    std::fs::write(&file, bad).unwrap();
+    let during = checker.check(&request).unwrap();
+    assert_eq!(during.findings.len(), 1, "the bytes read are analysed");
+    assert_eq!(during.contents["main.go"], crate::content_fingerprint(bad.as_bytes()));
+    // Back to the content the index has: the analysis of the other content must not be
+    // taken for it.
+    std::fs::write(&file, clean).unwrap();
+    let after = checker.check(&request).unwrap();
+    assert!(after.findings.is_empty(), "{:?}", after.findings);
+    assert_eq!(after.contents["main.go"], crate::content_fingerprint(clean.as_bytes()));
+}
+
 /// A rule that reads the trimmed content of the nearest `version.txt`.
 struct Versioned(RuleInfo);
 

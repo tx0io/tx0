@@ -7,7 +7,7 @@
 //! shared cache, on any other. Suppressions are applied after the cache, because whether
 //! they have expired depends on the date.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::io;
 use std::path::Path;
@@ -70,6 +70,9 @@ pub struct Report {
     pub unreadable: Vec<String>,
     /// Files with syntax errors, whose findings may be incomplete.
     pub with_syntax_errors: Vec<String>,
+    /// For each checked file, the fingerprint of the content its findings were made from.
+    /// The file may have changed since; spans apply only to a text with this fingerprint.
+    pub contents: BTreeMap<String, Fingerprint>,
 }
 
 struct FileOutcome {
@@ -77,6 +80,8 @@ struct FileOutcome {
     cached: bool,
     unreadable: bool,
     analysis: Option<Analysis>,
+    /// The fingerprint of the content that was analysed.
+    content: Fingerprint,
 }
 
 impl Checker {
@@ -151,6 +156,7 @@ impl Checker {
             let Some(analysis) = outcome.analysis else { continue };
             report.checked += 1;
             report.cached += usize::from(outcome.cached);
+            report.contents.insert(outcome.path.clone(), outcome.content);
             if analysis.syntax_errors > 0 {
                 report.with_syntax_errors.push(outcome.path.clone());
             }
@@ -177,10 +183,8 @@ impl Checker {
         if rules.is_empty() {
             return None;
         }
-        let mut content = StableHasher::new(tx0_index::CONTENT_DOMAIN);
-        content.write_raw(text.as_bytes());
         let facts = project_facts(request.root, path, &rules);
-        let key = cache_key(request, pack, path, content.finish(), &rules, &facts);
+        let key = cache_key(request, pack, path, content_fingerprint(text.as_bytes()), &rules, &facts);
         let analysis = self.cached(request, key).unwrap_or_else(|| {
             let analysis = analyze_in(pack, &rules, path, text, &facts);
             self.store(request, key, &analysis);
@@ -232,6 +236,7 @@ impl Checker {
                 cached: true,
                 unreadable: false,
                 analysis: Some(analysis),
+                content: entry.content,
             }));
         }
         let bytes = match fs::read(request.root.join(&entry.path)) {
@@ -240,13 +245,22 @@ impl Checker {
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
             Err(error) => return Err(error),
         };
+        // The file may have changed since the index was refreshed. The analysis is stored
+        // under the content it was made from, never under the fingerprint in the index.
+        let content = content_fingerprint(&bytes);
         let Ok(text) = String::from_utf8(bytes) else {
             return Ok(Some(FileOutcome {
                 path: entry.path.clone(),
                 cached: false,
                 unreadable: true,
                 analysis: None,
+                content,
             }));
+        };
+        let key = if content == entry.content {
+            key
+        } else {
+            cache_key(request, pack, &entry.path, content, &rules, &facts)
         };
         let analysis = analyze_in(pack, &rules, &entry.path, &text, &facts);
         self.store(request, key, &analysis);
@@ -255,6 +269,7 @@ impl Checker {
             cached: false,
             unreadable: false,
             analysis: Some(analysis),
+            content,
         }))
     }
 }
@@ -269,6 +284,14 @@ impl Checker {
         }
         memory.insert(key, analysis.clone());
     }
+}
+
+/// The fingerprint of a file's content, as the index takes it.
+#[must_use]
+pub fn content_fingerprint(bytes: &[u8]) -> Fingerprint {
+    let mut hasher = StableHasher::new(tx0_index::CONTENT_DOMAIN);
+    hasher.write_raw(bytes);
+    hasher.finish()
 }
 
 /// Everything the analysis of one file depends on.
