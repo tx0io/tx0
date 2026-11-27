@@ -43,6 +43,7 @@ mod anonymous_default_export;
 mod apply_for_spread;
 mod arguments_object;
 mod array_literal_candidate;
+mod backtick_string_without_placeholder;
 mod bare_block;
 mod blanket_lint_disable;
 mod blocking_dialog;
@@ -54,6 +55,7 @@ mod broken_hash_function;
 mod call_with_same_this;
 mod calls;
 mod case_count;
+mod chained_assignment;
 mod cipher_without_iv;
 mod class_member_count;
 mod class_naming;
@@ -62,7 +64,9 @@ mod closure_over_loop_variable;
 mod collapsible_if;
 mod comma_sequence;
 mod comments;
+mod compound_assignment_candidate;
 mod concat_instead_of_template;
+mod console_call;
 mod cookie_without_http_only;
 mod cookie_without_secure;
 mod cors_any_origin;
@@ -75,10 +79,13 @@ mod disabled_code_comment;
 mod dotfiles_served;
 mod duplicate_import_source;
 mod duplicate_string;
+mod else_after_return;
 mod else_if_without_else;
 mod empty_import_list;
+mod environment_specific_global;
 mod exported_let;
 mod file_length;
+mod filter_for_existence;
 mod for_as_while;
 mod for_counter_changed_in_body;
 mod function_naming;
@@ -88,6 +95,8 @@ mod hardcoded_ip_address;
 mod has_own_property_call;
 mod hostname_check_disabled;
 mod identical_function_bodies;
+mod index_of_existence;
+mod json_deep_clone;
 mod jwt_none_algorithm;
 mod label_on_non_loop;
 mod legacy_octal_escape;
@@ -101,6 +110,9 @@ mod long_function_body;
 mod map_then_flat;
 mod math_pow_call;
 mod message_origin_unchecked;
+mod method_without_this;
+mod min_max_ternary;
+mod missing_braces;
 mod namespace_declaration;
 mod naming;
 mod negated_if_with_else;
@@ -112,11 +124,15 @@ mod node_builtin_without_protocol;
 mod object_assign_copy;
 mod object_constructor_call;
 mod object_shorthand;
+mod optional_chain_candidate;
 mod parameter_count;
 mod parameter_reassigned;
 mod pointless_final_jump;
 mod post_message_any_origin;
 mod private_key_literal;
+mod promise_all_single;
+mod promise_wrap_in_async;
+mod quoted_member_access;
 mod react_raw_html;
 mod redundant_boolean_cast;
 mod redundant_computed_key;
@@ -126,9 +142,11 @@ mod require_in_module;
 mod restricted_name_shadowed;
 mod return_count;
 mod return_of_fresh_variable;
+mod reversed_equality_operands;
 mod sanitizer_bypass;
 mod security_header_disabled;
 mod self_import;
+mod setter_without_getter;
 mod shadowed_variable;
 mod shape;
 mod sql_string_building;
@@ -142,6 +160,7 @@ mod tls_verification_disabled;
 mod todo_comment;
 mod trim_left_right;
 mod triple_slash_reference;
+mod typeof_on_declared_name;
 mod undefined_initializer;
 mod unread_private_member;
 mod useless_constructor;
@@ -194,7 +213,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
 
 /// The rules for maintainability, conventions and security patterns, by family.
 fn maintainability() -> Vec<Box<dyn Rule>> {
-    [metrics(), structure(), security(), declarations(), conventions(), builtins()]
+    [metrics(), structure(), security(), declarations(), conventions(), builtins(), style()]
         .into_iter()
         .flatten()
         .collect()
@@ -340,6 +359,31 @@ fn builtins() -> Vec<Box<dyn Rule>> {
         Box::new(substr_call::SubstrCall::new()),
         Box::new(node_builtin_without_protocol::NodeBuiltinWithoutProtocol::new()),
         Box::new(for_as_while::ForAsWhile::new()),
+    ]
+}
+
+/// Expressions and statements written the long way round.
+fn style() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(else_after_return::ElseAfterReturn::new()),
+        Box::new(quoted_member_access::QuotedMemberAccess::new()),
+        Box::new(compound_assignment_candidate::CompoundAssignmentCandidate::new()),
+        Box::new(chained_assignment::ChainedAssignment::new()),
+        Box::new(reversed_equality_operands::ReversedEqualityOperands::new()),
+        Box::new(missing_braces::MissingBraces::new()),
+        Box::new(backtick_string_without_placeholder::BacktickStringWithoutPlaceholder::new()),
+        Box::new(optional_chain_candidate::OptionalChainCandidate::new()),
+        Box::new(index_of_existence::IndexOfExistence::new()),
+        Box::new(filter_for_existence::FilterForExistence::new()),
+        Box::new(console_call::ConsoleCall::new()),
+        Box::new(setter_without_getter::SetterWithoutGetter::new()),
+        Box::new(method_without_this::MethodWithoutThis::new()),
+        Box::new(promise_wrap_in_async::PromiseWrapInAsync::new()),
+        Box::new(promise_all_single::PromiseAllSingle::new()),
+        Box::new(json_deep_clone::JsonDeepClone::new()),
+        Box::new(min_max_ternary::MinMaxTernary::new()),
+        Box::new(environment_specific_global::EnvironmentSpecificGlobal::new()),
+        Box::new(typeof_on_declared_name::TypeofOnDeclaredName::new()),
     ]
 }
 
