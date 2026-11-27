@@ -78,7 +78,7 @@ impl Body {
         for inst in &block.insts {
             out.push_str("  ");
             self.write_inst(out, inst)?;
-            if let Some(name) = inst.def().and_then(|d| self.value(d).name) {
+            if let Some(name) = inst.defs().first().and_then(|&d| self.value(d).name) {
                 write!(out, "  // {}", self.symbol(name))?;
             }
             out.push('\n');
@@ -90,8 +90,8 @@ impl Body {
     }
 
     fn write_inst(&self, out: &mut String, inst: &Inst) -> fmt::Result {
-        if let Some(dst) = inst.def() {
-            write!(out, "{dst} = ")?;
+        if !inst.defs().is_empty() {
+            write!(out, "{} = ", list(inst.defs()))?;
         }
         match inst {
             Inst::Const { value, .. } => write!(out, "const {}", self.constant_text(value)),
@@ -127,6 +127,7 @@ impl Body {
                 write!(out, "intrinsic {}({})", self.symbol(*name), list(args))
             }
             Inst::Havoc { reason } => write!(out, "havoc {}", self.symbol(*reason)),
+            Inst::Call(call) => write!(out, "call {}({})", self.callee_text(call.callee), list(&call.args)),
         }
     }
 
@@ -147,13 +148,7 @@ impl Body {
                 write!(out, "] default {}", edge_text(default))
             }
             Terminator::Call { call, normal, unwind } => {
-                let callee = match call.callee {
-                    Callee::Static(sym) => self.symbol(sym).to_owned(),
-                    Callee::Virtual { receiver, selector } => format!("{receiver}.{}", self.symbol(selector)),
-                    Callee::Value(value) => value.to_string(),
-                    Callee::Unknown(reason) => format!("?{}", self.symbol(reason)),
-                };
-                write!(out, "call {callee}({})", list(&call.args))?;
+                write!(out, "call {}({})", self.callee_text(call.callee), list(&call.args))?;
                 if !call.dsts.is_empty() {
                     write!(out, " -> {}", list(&call.dsts))?;
                 }
@@ -172,6 +167,15 @@ impl Body {
             }
             Terminator::Throw(value) => write!(out, "throw {value}"),
             Terminator::Unreachable => write!(out, "unreachable"),
+        }
+    }
+
+    fn callee_text(&self, callee: Callee) -> String {
+        match callee {
+            Callee::Static(sym) => self.symbol(sym).to_owned(),
+            Callee::Virtual { receiver, selector } => format!("{receiver}.{}", self.symbol(selector)),
+            Callee::Value(value) => value.to_string(),
+            Callee::Unknown(reason) => format!("?{}", self.symbol(reason)),
         }
     }
 

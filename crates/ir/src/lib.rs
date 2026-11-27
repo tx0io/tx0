@@ -8,12 +8,13 @@
 //! - **Memory is explicit.** Fields, elements, globals and captured variables that are
 //!   assigned after capture are [`Place`]s, read with [`Inst::Load`] and written with
 //!   [`Inst::Store`]. They are not in SSA form.
-//! - **Calls end blocks.** A [`Terminator::Call`] has a normal successor and, where a
-//!   handler exists, an exceptional one. Results are defined at the start of the normal
-//!   successor. Exceptions that leave a body, such as Go panics, are
-//!   [`Terminator::Throw`].
-//! - **Everything has an origin.** Values and blocks carry the [`Span`] of the source
-//!   they come from, so findings can point at code.
+//! - **Exceptional edges are explicit.** A call that has a handler to continue at when
+//!   it throws ends its block, as a [`Terminator::Call`] with a normal and an
+//!   exceptional successor; its results are defined at the start of the normal one. Other
+//!   calls are instructions, [`Inst::Call`], and an exception from them leaves the body,
+//!   as [`Terminator::Throw`] does, which is what Go panics lower to.
+//! - **Everything has an origin.** Values, instructions and blocks carry the [`Span`]
+//!   of the source they come from, so findings can point at code.
 //! - **Keys are stable.** Functions are named by a [`FuncKey`], a path within a package.
 //!   Symbols are numbered per body, and fingerprints use their text.
 //! - **Unknown is explicit.** What a front end does not understand becomes

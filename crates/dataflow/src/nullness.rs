@@ -252,8 +252,8 @@ fn step(body: &Body, d: &mut Disjunct, inst: &Inst) -> bool {
     {
         return false;
     }
-    if let Some(dst) = inst.def() {
-        // A definition in a loop makes facts from the previous iteration stale.
+    // A definition in a loop makes facts from the previous iteration stale.
+    for &dst in inst.defs() {
         d.remove(dst);
     }
     true

@@ -20,21 +20,25 @@ fn sample(spans: bool, name: &str) -> tx0_ir::Body {
     let cond = b.load(entry, Place::Field { base: p, field: ok }, span(40, 44));
     let (then, join) = (b.new_block(span(45, 60)), b.new_block(span(60, 90)));
     let (handler, thrown) = b.new_handler_block(span(0, 90));
-    b.terminate(entry, Terminator::Branch { cond, then: Edge::to(then), else_: Edge::to(join) });
+    b.terminate(
+        entry,
+        Terminator::Branch { cond, then: Edge::to(then), else_: Edge::to(join) },
+        Span::default(),
+    );
     b.seal(then);
     let h = b.intern("p.h");
     let arg = b.read_var(x, then);
     let (after, results) =
         b.call(then, Callee::Static(h), vec![arg], 1, Some(Edge::to(handler)), span(50, 54));
     b.write_var(x, after, results[0]);
-    b.terminate(after, Terminator::Goto(Edge::to(join)));
+    b.terminate(after, Terminator::Goto(Edge::to(join)), Span::default());
     b.seal(join);
     b.seal(handler);
     let result = b.read_var(x, join);
     let two = b.constant(join, Constant::Int(2), span(70, 71));
     let sum = b.op(join, OpKind::Add, vec![result, two], span(65, 75));
-    b.terminate(join, Terminator::Return(vec![sum]));
-    b.terminate(handler, Terminator::Throw(thrown));
+    b.terminate(join, Terminator::Return(vec![sum]), Span::default());
+    b.terminate(handler, Terminator::Throw(thrown), Span::default());
     b.finish().unwrap()
 }
 
@@ -111,14 +115,18 @@ fn reads_without_a_definition_are_undefined() {
     let entry = b.entry();
     let (then, join) = (b.new_block(Span::default()), b.new_block(Span::default()));
     let cond = b.constant(entry, Constant::Bool(true), Span::default());
-    b.terminate(entry, Terminator::Branch { cond, then: Edge::to(then), else_: Edge::to(join) });
+    b.terminate(
+        entry,
+        Terminator::Branch { cond, then: Edge::to(then), else_: Edge::to(join) },
+        Span::default(),
+    );
     b.seal(then);
     let one = b.constant(then, Constant::Int(1), Span::default());
     b.write_var(x, then, one);
-    b.terminate(then, Terminator::Goto(Edge::to(join)));
+    b.terminate(then, Terminator::Goto(Edge::to(join)), Span::default());
     b.seal(join);
     let value = b.read_var(x, join);
-    b.terminate(join, Terminator::Return(vec![value]));
+    b.terminate(join, Terminator::Return(vec![value]), Span::default());
     let body = b.finish().unwrap();
     verify(&body).unwrap();
     assert_eq!(

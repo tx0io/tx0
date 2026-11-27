@@ -155,7 +155,7 @@ fn build(program: &Program) -> Body {
             }
             Exit::Return(x) => Terminator::Return(vec![b.read_var(vars[x], at)]),
         };
-        b.terminate(at, term);
+        b.terminate(at, term, Span::default());
         if program.seal_early {
             for (j, last) in last_pred.iter().enumerate() {
                 if *last == Some(i) && j != 0 {
@@ -190,6 +190,9 @@ fn run_body(body: &Body, inputs: &[bool]) -> Outcome {
                 Inst::Op { dst, op: OpKind::Add, args } => {
                     let v = env[&args[0]].zip(env[&args[1]]).map(|(a, b)| a.wrapping_add(b));
                     env.insert(*dst, v);
+                }
+                Inst::Call(call) => {
+                    env.insert(call.dsts[0], f(env[&call.args[0]]));
                 }
                 Inst::Intrinsic { dst: Some(dst), .. } => {
                     env.insert(*dst, Some(i64::from(*inputs.next().unwrap_or(&false))));

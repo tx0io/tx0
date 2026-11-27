@@ -12,7 +12,7 @@
 //! such calls is recorded in [`Completeness`].
 
 use tx0_fingerprint::{Fingerprint, StableHash, StableHasher};
-use tx0_ir::{BlockId, Body, Callee, Def, EdgeKind, Terminator};
+use tx0_ir::{BlockId, Body, Callee, Def, EdgeKind, Inst, Terminator};
 
 use crate::constants::{Constants, MAX_STRINGS, Value};
 use crate::nullness::{Nullness, Nullnesses};
@@ -132,6 +132,13 @@ pub fn summarize(body: &Body, constants: &Constants, nullness: &Nullnesses) -> S
     let mut unknown_calls = 0u8;
     for id in body.block_ids() {
         let block = body.block(id);
+        for inst in &block.insts {
+            if let Inst::Call(call) = inst
+                && !matches!(call.callee, Callee::Static(_))
+            {
+                unknown_calls = unknown_calls.saturating_add(1);
+            }
+        }
         match &block.term {
             Terminator::Call { call, .. } if !matches!(call.callee, Callee::Static(_)) => {
                 unknown_calls = unknown_calls.saturating_add(1);

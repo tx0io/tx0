@@ -2,7 +2,7 @@
 
 use tx0_fingerprint::{Fingerprint, StableHash, StableHasher};
 
-use crate::body::{Block, Body, Callee, Constant, Edge, Inst, OpKind, Place, Sym, Terminator, ValueId};
+use crate::body::{Block, Body, Call, Callee, Constant, Edge, Inst, OpKind, Place, Sym, Terminator, ValueId};
 
 /// The domain of body fingerprints. A new version is needed whenever the encoding below
 /// changes.
@@ -188,7 +188,36 @@ impl Cx<'_> {
                 h.write(&7u8);
                 self.sym(h, *reason);
             }
+            Inst::Call(call) => {
+                h.write(&8u8);
+                self.call(h, call);
+            }
         }
+    }
+
+    fn call(&self, h: &mut StableHasher, call: &Call) {
+        values(h, &call.dsts);
+        match call.callee {
+            Callee::Static(sym) => {
+                h.write(&0u8);
+                self.sym(h, sym);
+            }
+            Callee::Virtual { receiver, selector } => {
+                h.write(&1u8);
+                value(h, receiver);
+                self.sym(h, selector);
+            }
+            Callee::Value(v) => {
+                h.write(&2u8);
+                value(h, v);
+            }
+            Callee::Unknown(reason) => {
+                h.write(&3u8);
+                self.sym(h, reason);
+            }
+        }
+        values(h, &call.args);
+        h.write(&call.site);
     }
 
     fn edge(h: &mut StableHasher, edge: &Edge) {
@@ -220,28 +249,7 @@ impl Cx<'_> {
             }
             Terminator::Call { call, normal, unwind } => {
                 h.write(&3u8);
-                values(h, &call.dsts);
-                match call.callee {
-                    Callee::Static(sym) => {
-                        h.write(&0u8);
-                        self.sym(h, sym);
-                    }
-                    Callee::Virtual { receiver, selector } => {
-                        h.write(&1u8);
-                        value(h, receiver);
-                        self.sym(h, selector);
-                    }
-                    Callee::Value(v) => {
-                        h.write(&2u8);
-                        value(h, v);
-                    }
-                    Callee::Unknown(reason) => {
-                        h.write(&3u8);
-                        self.sym(h, reason);
-                    }
-                }
-                values(h, &call.args);
-                h.write(&call.site);
+                self.call(h, call);
                 Self::edge(h, normal);
                 match unwind {
                     None => h.write(&0u8),

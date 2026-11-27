@@ -7,12 +7,14 @@
 //! and adds block parameters where definitions meet. A block is *sealed* once all jumps
 //! into it are known; until then, reads in it get provisional parameters that are
 //! completed when it is sealed. Parameters that turn out to receive a single value are
-//! removed, during construction and once more in [`Builder::finish`], which also drops
-//! unreachable blocks and numbers blocks and values canonically.
+//! removed, during construction and once more in [`Builder::finish`], which also lets
+//! jumps to empty blocks go straight on, drops unreachable blocks, and numbers blocks and
+//! values canonically.
 //!
 //! Lookups walk explicit stacks rather than recursing, so no input can exhaust the stack.
 
 use std::collections::HashMap;
+use std::hash::{BuildHasherDefault, Hasher};
 
 use crate::body::{
     Block, BlockId, Body, BodyFlags, BodyKind, Call, Callee, Capture, Constant, Def, Edge, EdgeKind, FuncKey,
@@ -60,7 +62,9 @@ struct BlockData {
     /// construction, and are never removed.
     fixed: usize,
     insts: Vec<Inst>,
+    spans: Vec<Span>,
     term: Option<Terminator>,
+    term_span: Span,
     /// Distinct predecessors, in the order of their first edge into this block.
     preds: Vec<BlockId>,
     sealed: bool,
@@ -78,10 +82,10 @@ pub struct Builder {
     flags: BodyFlags,
     span: Span,
     symbols: Vec<Box<str>>,
-    symbol_index: HashMap<Box<str>, Sym>,
+    symbol_index: HashMap<Box<str>, Sym, Fast>,
     blocks: Vec<BlockData>,
     values: Vec<ValueData>,
-    defs: HashMap<(Var, BlockId), ValueId>,
+    defs: HashMap<(Var, BlockId), ValueId, Fast>,
     var_names: Vec<Option<Sym>>,
     undef: Option<ValueId>,
     allocs: u32,
@@ -110,10 +114,10 @@ impl Builder {
             flags: BodyFlags::default(),
             span,
             symbols: Vec::new(),
-            symbol_index: HashMap::new(),
+            symbol_index: HashMap::default(),
             blocks: Vec::new(),
             values: Vec::new(),
-            defs: HashMap::new(),
+            defs: HashMap::default(),
             var_names: Vec::new(),
             undef: None,
             allocs: 0,
@@ -142,6 +146,14 @@ impl Builder {
     #[must_use]
     pub fn symbol(&self, sym: Sym) -> &str {
         &self.symbols[sym.index()]
+    }
+
+    /// Makes room for about this many values and blocks, as a front end can estimate
+    /// from the size of the source.
+    pub fn reserve(&mut self, values: usize, blocks: usize) {
+        self.values.reserve(values);
+        self.blocks.reserve(blocks);
+        self.defs.reserve(values);
     }
 
     pub fn set_flag(&mut self, flag: BodyFlags) {
@@ -188,7 +200,9 @@ impl Builder {
             params: Vec::new(),
             fixed: 0,
             insts: Vec::new(),
+            spans: Vec::new(),
             term: None,
+            term_span: span,
             preds: Vec::new(),
             sealed: false,
             incomplete: Vec::new(),
@@ -236,14 +250,18 @@ impl Builder {
         let dst = self.new_value(None, span);
         let inst = make(dst);
         debug_assert_eq!(inst.def(), Some(dst));
-        self.blocks[block.index()].insts.push(inst);
+        let data = &mut self.blocks[block.index()];
+        data.insts.push(inst);
+        data.spans.push(span);
         dst
     }
 
     /// Appends an instruction that defines no value.
-    pub fn effect(&mut self, block: BlockId, inst: Inst) {
+    pub fn effect(&mut self, block: BlockId, inst: Inst, span: Span) {
         debug_assert!(inst.def().is_none());
-        self.blocks[block.index()].insts.push(inst);
+        let data = &mut self.blocks[block.index()];
+        data.insts.push(inst);
+        data.spans.push(span);
     }
 
     pub fn constant(&mut self, block: BlockId, value: Constant, span: Span) -> ValueId {
@@ -258,8 +276,8 @@ impl Builder {
         self.define(block, span, |dst| Inst::Load { dst, place })
     }
 
-    pub fn store(&mut self, block: BlockId, place: Place, value: ValueId) {
-        self.effect(block, Inst::Store { place, value });
+    pub fn store(&mut self, block: BlockId, place: Place, value: ValueId, span: Span) {
+        self.effect(block, Inst::Store { place, value }, span);
     }
 
     /// A fresh object; allocation sites are numbered in the order of these calls.
@@ -280,7 +298,7 @@ impl Builder {
     /// # Panics
     ///
     /// If the block already has a terminator, or an edge goes to a sealed block.
-    pub fn terminate(&mut self, block: BlockId, term: Terminator) {
+    pub fn terminate(&mut self, block: BlockId, term: Terminator, span: Span) {
         assert!(self.blocks[block.index()].term.is_none(), "block {block} is terminated twice");
         for succ in term.successors() {
             let target = &mut self.blocks[succ.index()];
@@ -290,10 +308,12 @@ impl Builder {
             }
         }
         self.blocks[block.index()].term = Some(term);
+        self.blocks[block.index()].term_span = span;
     }
 
-    /// Ends a block with a call and returns the block where it continues, sealed, with
-    /// the call's results.
+    /// A call, and the block where code continues with its results. With a handler to
+    /// unwind to, the call ends `block` and code continues in a new, sealed block;
+    /// without one, the call is an instruction of `block`.
     pub fn call(
         &mut self,
         block: BlockId,
@@ -303,12 +323,22 @@ impl Builder {
         unwind: Option<Edge>,
         span: Span,
     ) -> (BlockId, Vec<ValueId>) {
-        let normal = self.new_block(span);
         let dsts: Vec<ValueId> = (0..results).map(|_| self.new_value(None, span)).collect();
         let site = self.calls;
         self.calls += 1;
         let call = Call { dsts: dsts.clone(), callee, args, site };
-        self.terminate(block, Terminator::Call { call, normal: Edge::to(normal), unwind });
+        let Some(unwind) = unwind else {
+            let data = &mut self.blocks[block.index()];
+            data.insts.push(Inst::Call(call));
+            data.spans.push(span);
+            return (block, dsts);
+        };
+        let normal = self.new_block(span);
+        self.terminate(
+            block,
+            Terminator::Call { call, normal: Edge::to(normal), unwind: Some(unwind) },
+            span,
+        );
         self.seal(normal);
         (normal, dsts)
     }
@@ -416,11 +446,11 @@ impl Builder {
     /// Appends an argument to every edge from `pred` to `target`.
     fn push_arg(&mut self, pred: BlockId, target: BlockId, value: ValueId) {
         let term = self.blocks[pred.index()].term.as_mut().expect("a predecessor has a terminator");
-        for (edge, _) in term.edges_mut() {
+        term.for_each_edge_mut(|edge, _| {
             if edge.block == target {
                 edge.args.push(value);
             }
-        }
+        });
     }
 
     /// Marks a block as having all its predecessors and completes the parameters that
@@ -520,14 +550,14 @@ impl Builder {
         let preds = self.blocks[block.index()].preds.clone();
         for pred in preds {
             if let Some(term) = self.blocks[pred.index()].term.as_mut() {
-                for (edge, kind) in term.edges_mut() {
+                term.for_each_edge_mut(|edge, kind| {
                     if edge.block == block
                         && let Some(at) = Self::arg_index(index, kind)
                         && at < edge.args.len()
                     {
                         edge.args.remove(at);
                     }
-                }
+                });
             }
         }
         self.values[param.index()].replaced = same;
@@ -557,30 +587,73 @@ impl Builder {
             live[b.index()] = true;
         }
         self.remove_trivial_params(&order, &live);
+        self.thread_jumps(&order);
+        let order = self.reverse_postorder()?;
+        let mut live = vec![false; self.blocks.len()];
+        for &b in &order {
+            live[b.index()] = true;
+        }
         Ok(self.renumber(&order, &live))
+    }
+
+    /// Lets jumps to a block that only jumps on go straight to its target. The normal
+    /// edges of calls are left alone, so that call results keep a block of their own.
+    fn thread_jumps(&mut self, order: &[BlockId]) {
+        let forward: Vec<Option<Edge>> = self
+            .blocks
+            .iter()
+            .enumerate()
+            .map(|(i, data)| match &data.term {
+                Some(Terminator::Goto(edge))
+                    if i != 0
+                        && data.params.is_empty()
+                        && data.insts.is_empty()
+                        && edge.block.index() != i =>
+                {
+                    Some(edge.clone())
+                }
+                _ => None,
+            })
+            .collect();
+        let resolve = |mut edge: Edge| {
+            // A cycle of empty blocks is left as it is after as many steps as there are blocks.
+            for _ in 0..forward.len() {
+                match &forward[edge.block.index()] {
+                    Some(next) if edge.args.is_empty() => edge = next.clone(),
+                    _ => break,
+                }
+            }
+            edge
+        };
+        for &block in order {
+            let Some(term) = self.blocks[block.index()].term.as_mut() else { continue };
+            if matches!(term, Terminator::Call { .. }) {
+                continue;
+            }
+            term.for_each_edge_mut(|edge, _| {
+                if forward[edge.block.index()].is_some() {
+                    *edge = resolve(edge.clone());
+                }
+            });
+        }
     }
 
     fn reverse_postorder(&self) -> Result<Vec<BlockId>, BuildError> {
         let mut visited = vec![false; self.blocks.len()];
         let mut post = Vec::new();
-        let mut stack: Vec<(BlockId, Vec<BlockId>)> = Vec::new();
-        let succs = |b: BlockId| -> Result<Vec<BlockId>, BuildError> {
-            let term = self.blocks[b.index()].term.as_ref().ok_or(BuildError::Unterminated(b))?;
-            let mut succs: Vec<BlockId> = term.successors().collect();
-            succs.reverse();
-            Ok(succs)
-        };
+        // Each entry is a block and the position of its next successor to visit.
+        let mut stack: Vec<(BlockId, usize)> = vec![(BlockId::ENTRY, 0)];
         visited[0] = true;
-        stack.push((BlockId::ENTRY, succs(BlockId::ENTRY)?));
-        while let Some((block, pending)) = stack.last_mut() {
-            if let Some(next) = pending.pop() {
-                if !visited[next.index()] {
-                    visited[next.index()] = true;
-                    let next_succs = succs(next)?;
-                    stack.push((next, next_succs));
+        while let Some(&mut (block, ref mut next)) = stack.last_mut() {
+            let term = self.blocks[block.index()].term.as_ref().ok_or(BuildError::Unterminated(block))?;
+            if let Some(succ) = term.successors().nth(*next) {
+                *next += 1;
+                if !visited[succ.index()] {
+                    visited[succ.index()] = true;
+                    stack.push((succ, 0));
                 }
             } else {
-                post.push(*block);
+                post.push(block);
                 stack.pop();
             }
         }
@@ -625,12 +698,12 @@ impl Builder {
                 *v = self.resolve(*v);
                 undef_used |= Some(*v) == undef;
             });
-            for (edge, _) in term.edges_mut() {
+            term.for_each_edge_mut(|edge, _| {
                 for arg in &mut edge.args {
                     *arg = self.resolve(*arg);
                     undef_used |= Some(*arg) == undef;
                 }
-            }
+            });
             self.blocks[old.index()].term = Some(term);
         }
         undef_used
@@ -663,20 +736,18 @@ impl Builder {
                 );
             }
             let mut insts = std::mem::take(&mut data.insts);
+            let mut spans = std::mem::take(&mut data.spans);
             if new == 0
                 && undef_used
                 && let Some(undef) = undef
             {
                 insts.insert(0, Inst::Const { dst: undef, value: Constant::Undef });
+                spans.insert(0, Span::default());
             }
             for (index, inst) in insts.iter().enumerate() {
-                if let Some(dst) = inst.def() {
-                    number(
-                        dst,
-                        Def::Inst { block: id, index: index_u32(index) },
-                        &mut value_map,
-                        &self.values,
-                    );
+                for (result, &dst) in inst.defs().iter().enumerate() {
+                    let def = Def::Inst { block: id, index: index_u32(index), result: index_u32(result) };
+                    number(dst, def, &mut value_map, &self.values);
                 }
             }
             let term = data.term.take().expect("reachable blocks are terminated");
@@ -690,25 +761,30 @@ impl Builder {
                     );
                 }
             }
-            blocks.push(Block { params: std::mem::take(&mut data.params), insts, term, span: data.span });
+            blocks.push(Block {
+                params: std::mem::take(&mut data.params),
+                insts,
+                spans,
+                term,
+                term_span: data.term_span,
+                span: data.span,
+            });
         }
         let map = |v: &mut ValueId| *v = ValueId(value_map[v.index()]);
         for block in &mut blocks {
             block.params.iter_mut().for_each(map);
             for inst in &mut block.insts {
                 inst.uses_mut(map);
-                if let Some(dst) = inst.def_mut() {
-                    map(dst);
-                }
+                inst.defs_mut().iter_mut().for_each(map);
             }
             block.term.uses_mut(map);
             if let Terminator::Call { call, .. } = &mut block.term {
                 call.dsts.iter_mut().for_each(map);
             }
-            for (edge, _) in block.term.edges_mut() {
+            block.term.for_each_edge_mut(|edge, _| {
                 edge.block = BlockId(block_map[edge.block.index()]);
                 edge.args.iter_mut().for_each(map);
-            }
+            });
         }
         debug_assert_eq!(live.len(), block_map.len());
         Body {
@@ -722,6 +798,39 @@ impl Builder {
             flags: self.flags,
             span: self.span,
         }
+    }
+}
+
+/// A fast hash for small keys, after the one of Firefox and rustc. The maps it is used
+/// for are only looked up, never iterated, so their order cannot reach any output.
+type Fast = BuildHasherDefault<FastHasher>;
+
+#[derive(Default)]
+struct FastHasher(u64);
+
+impl Hasher for FastHasher {
+    fn finish(&self) -> u64 {
+        self.0
+    }
+
+    fn write(&mut self, bytes: &[u8]) {
+        for chunk in bytes.chunks(8) {
+            let mut word = [0u8; 8];
+            word[..chunk.len()].copy_from_slice(chunk);
+            self.write_u64(u64::from_le_bytes(word));
+        }
+    }
+
+    fn write_u32(&mut self, n: u32) {
+        self.write_u64(u64::from(n));
+    }
+
+    fn write_u64(&mut self, n: u64) {
+        self.0 = (self.0.rotate_left(5) ^ n).wrapping_mul(0x51_7c_c1_b7_27_22_0a_95);
+    }
+
+    fn write_usize(&mut self, n: usize) {
+        self.write_u64(n as u64);
     }
 }
 

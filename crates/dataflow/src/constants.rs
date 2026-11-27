@@ -145,7 +145,11 @@ pub fn constants(body: &Body, max_steps: u64) -> Constants {
                 changed |= join_params(body, id, &preds[id.index()], &taken, &mut values);
             }
             for inst in &block.insts {
-                if let Some(dst) = inst.def() {
+                if let Inst::Call(call) = inst {
+                    for &dst in &call.dsts {
+                        changed |= values[dst.index()].join(&Value::Unknown);
+                    }
+                } else if let Some(dst) = inst.def() {
                     let value = evaluate(body, inst, &values);
                     changed |= values[dst.index()].join(&value);
                 }

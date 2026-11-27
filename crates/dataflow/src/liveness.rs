@@ -87,7 +87,7 @@ impl Analysis for Liveness {
             state.insert(v.index());
         });
         for inst in block.insts.iter().rev() {
-            if let Some(dst) = inst.def() {
+            for dst in inst.defs() {
                 state.remove(dst.index());
             }
             inst.uses(|v| {

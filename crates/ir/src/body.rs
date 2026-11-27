@@ -334,20 +334,33 @@ pub enum Inst {
     Havoc {
         reason: Sym,
     },
+    /// A call that has no handler to continue at if it throws: an exception leaves the
+    /// body. Calls with a handler are [`Terminator::Call`].
+    Call(Call),
 }
 
 impl Inst {
-    /// The value the instruction defines, if any.
+    /// The values the instruction defines: none, one, or the results of a call.
     #[must_use]
-    pub fn def(&self) -> Option<ValueId> {
-        match *self {
+    pub fn defs(&self) -> &[ValueId] {
+        match self {
             Self::Const { dst, .. }
             | Self::Op { dst, .. }
             | Self::Alloc { dst, .. }
             | Self::Load { dst, .. }
-            | Self::MakeClosure { dst, .. } => Some(dst),
-            Self::Intrinsic { dst, .. } => dst,
-            Self::Store { .. } | Self::Havoc { .. } => None,
+            | Self::MakeClosure { dst, .. } => std::slice::from_ref(dst),
+            Self::Intrinsic { dst, .. } => dst.as_slice(),
+            Self::Call(call) => &call.dsts,
+            Self::Store { .. } | Self::Havoc { .. } => &[],
+        }
+    }
+
+    /// The value an instruction defines if it defines exactly one.
+    #[must_use]
+    pub fn def(&self) -> Option<ValueId> {
+        match self.defs() {
+            [dst] => Some(*dst),
+            _ => None,
         }
     }
 
@@ -362,6 +375,7 @@ impl Inst {
                 place.uses(&mut f);
                 f(*value);
             }
+            Self::Call(call) => call.uses(f),
         }
     }
 
@@ -375,18 +389,20 @@ impl Inst {
                 place.uses_mut(&mut f);
                 f(value);
             }
+            Self::Call(call) => call.uses_mut(f),
         }
     }
 
-    pub(crate) fn def_mut(&mut self) -> Option<&mut ValueId> {
+    pub(crate) fn defs_mut(&mut self) -> &mut [ValueId] {
         match self {
             Self::Const { dst, .. }
             | Self::Op { dst, .. }
             | Self::Alloc { dst, .. }
             | Self::Load { dst, .. }
-            | Self::MakeClosure { dst, .. } => Some(dst),
-            Self::Intrinsic { dst, .. } => dst.as_mut(),
-            Self::Store { .. } | Self::Havoc { .. } => None,
+            | Self::MakeClosure { dst, .. } => std::slice::from_mut(dst),
+            Self::Intrinsic { dst, .. } => dst.as_mut_slice(),
+            Self::Call(call) => &mut call.dsts,
+            Self::Store { .. } | Self::Havoc { .. } => &mut [],
         }
     }
 }
@@ -420,12 +436,34 @@ pub enum Callee {
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Call {
-    /// The results, defined at the start of the normal successor.
+    /// The results: defined by the instruction, or at the start of the normal successor
+    /// of the terminator.
     pub dsts: Vec<ValueId>,
     pub callee: Callee,
     pub args: Vec<ValueId>,
     /// Numbers the calls of the body in source order.
     pub site: u32,
+}
+
+impl Call {
+    /// The values the call reads: the callee, if it is a value, then the arguments.
+    pub fn uses(&self, mut f: impl FnMut(ValueId)) {
+        match self.callee {
+            Callee::Virtual { receiver, .. } => f(receiver),
+            Callee::Value(value) => f(value),
+            Callee::Static(_) | Callee::Unknown(_) => {}
+        }
+        self.args.iter().copied().for_each(f);
+    }
+
+    fn uses_mut(&mut self, mut f: impl FnMut(&mut ValueId)) {
+        match &mut self.callee {
+            Callee::Virtual { receiver, .. } => f(receiver),
+            Callee::Value(value) => f(value),
+            Callee::Static(_) | Callee::Unknown(_) => {}
+        }
+        self.args.iter_mut().for_each(f);
+    }
 }
 
 /// How a block ends.
@@ -443,9 +481,10 @@ pub enum Terminator {
         arms: Vec<(Constant, Edge)>,
         default: Edge,
     },
-    /// A call. If it throws and `unwind` is present, control continues there with the
-    /// thrown value as the first parameter of that block, which the edge does not pass;
-    /// otherwise the exception leaves the body.
+    /// A call with a handler: if it throws, control continues at `unwind` with the thrown
+    /// value as the first parameter of that block, which the edge does not pass. Without
+    /// a handler, a call is an [`Inst::Call`]; a terminator without `unwind` is allowed
+    /// and means the same.
     Call {
         call: Call,
         normal: Edge,
@@ -475,14 +514,7 @@ impl Terminator {
             Self::Goto(_) | Self::Unreachable => {}
             Self::Branch { cond, .. } => f(*cond),
             Self::Switch { on, .. } => f(*on),
-            Self::Call { call, .. } => {
-                match call.callee {
-                    Callee::Virtual { receiver, .. } => f(receiver),
-                    Callee::Value(value) => f(value),
-                    Callee::Static(_) | Callee::Unknown(_) => {}
-                }
-                call.args.iter().copied().for_each(f);
-            }
+            Self::Call { call, .. } => call.uses(f),
             Self::Return(values) => values.iter().copied().for_each(f),
             Self::Throw(value) => f(*value),
         }
@@ -493,14 +525,7 @@ impl Terminator {
             Self::Goto(_) | Self::Unreachable => {}
             Self::Branch { cond, .. } => f(cond),
             Self::Switch { on, .. } => f(on),
-            Self::Call { call, .. } => {
-                match &mut call.callee {
-                    Callee::Virtual { receiver, .. } => f(receiver),
-                    Callee::Value(value) => f(value),
-                    Callee::Static(_) | Callee::Unknown(_) => {}
-                }
-                call.args.iter_mut().for_each(f);
-            }
+            Self::Call { call, .. } => call.uses_mut(f),
             Self::Return(values) => values.iter_mut().for_each(f),
             Self::Throw(value) => f(value),
         }
@@ -524,21 +549,27 @@ impl Terminator {
             .chain(second)
     }
 
-    pub(crate) fn edges_mut(&mut self) -> Vec<(&mut Edge, EdgeKind)> {
+    /// Calls `f` with every outgoing edge, in the order of [`Terminator::edges`].
+    pub(crate) fn for_each_edge_mut(&mut self, mut f: impl FnMut(&mut Edge, EdgeKind)) {
         match self {
-            Self::Goto(edge) => vec![(edge, EdgeKind::Normal)],
-            Self::Branch { then, else_, .. } => vec![(then, EdgeKind::Normal), (else_, EdgeKind::Normal)],
+            Self::Goto(edge) => f(edge, EdgeKind::Normal),
+            Self::Branch { then, else_, .. } => {
+                f(then, EdgeKind::Normal);
+                f(else_, EdgeKind::Normal);
+            }
             Self::Switch { arms, default, .. } => {
-                let mut out: Vec<_> = arms.iter_mut().map(|(_, e)| (e, EdgeKind::Normal)).collect();
-                out.push((default, EdgeKind::Normal));
-                out
+                for (_, edge) in arms {
+                    f(edge, EdgeKind::Normal);
+                }
+                f(default, EdgeKind::Normal);
             }
             Self::Call { normal, unwind, .. } => {
-                let mut out = vec![(normal, EdgeKind::Normal)];
-                out.extend(unwind.as_mut().map(|u| (u, EdgeKind::Unwind)));
-                out
+                f(normal, EdgeKind::Normal);
+                if let Some(unwind) = unwind {
+                    f(unwind, EdgeKind::Unwind);
+                }
             }
-            Self::Return(_) | Self::Throw(_) | Self::Unreachable => Vec::new(),
+            Self::Return(_) | Self::Throw(_) | Self::Unreachable => {}
         }
     }
 
@@ -553,7 +584,10 @@ pub struct Block {
     /// The values that incoming edges pass, in place of phi nodes.
     pub params: Vec<ValueId>,
     pub insts: Vec<Inst>,
+    /// The source of each instruction.
+    pub spans: Vec<Span>,
     pub term: Terminator,
+    pub term_span: Span,
     pub span: Span,
 }
 
@@ -563,8 +597,9 @@ pub enum Def {
     /// The `index`th parameter of a block. Those of the entry block are the body's
     /// parameters, then its captures.
     Param { block: BlockId, index: u32 },
-    /// The `index`th instruction of a block.
-    Inst { block: BlockId, index: u32 },
+    /// The `index`th instruction of a block, as its `result`th result. Only calls have
+    /// more than one.
+    Inst { block: BlockId, index: u32, result: u32 },
     /// The `index`th result of the call that ends `block`, available in its normal
     /// successor.
     CallResult { block: BlockId, index: u32 },
@@ -622,7 +657,7 @@ impl Body {
     #[must_use]
     pub fn def_inst(&self, value: ValueId) -> Option<&Inst> {
         match self.value(value).def {
-            Def::Inst { block, index } => Some(&self.block(block).insts[index as usize]),
+            Def::Inst { block, index, .. } => Some(&self.block(block).insts[index as usize]),
             Def::Param { .. } | Def::CallResult { .. } => None,
         }
     }

@@ -200,7 +200,7 @@ fn build(program: &Program) -> Body {
             }
             Exit::Return(x) => Terminator::Return(vec![b.read_var(vars[x], at)]),
         };
-        b.terminate(at, term);
+        b.terminate(at, term, Span::default());
     }
     b.finish().unwrap()
 }

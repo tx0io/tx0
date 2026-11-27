@@ -50,7 +50,7 @@ pub fn verify(body: &Body) -> Result<(), VerifyError> {
         let Some(Some(def)) = defs.get(value.index()) else { return false };
         match *def {
             Def::Param { block: b, .. } => doms.dominates(b, block),
-            Def::Inst { block: b, index } => {
+            Def::Inst { block: b, index, .. } => {
                 if b == block {
                     (index as usize) < position
                 } else {
@@ -148,12 +148,15 @@ fn definitions(
         if !doms.is_reachable(id) {
             return Err(error(id, "the block is unreachable".to_owned()));
         }
+        if block.spans.len() != block.insts.len() {
+            return Err(error(id, "the block has not one span per instruction".to_owned()));
+        }
         for (index, &param) in block.params.iter().enumerate() {
             define(param, Def::Param { block: id, index: at(index) }, id)?;
         }
         for (index, inst) in block.insts.iter().enumerate() {
-            if let Some(dst) = inst.def() {
-                define(dst, Def::Inst { block: id, index: at(index) }, id)?;
+            for (result, &dst) in inst.defs().iter().enumerate() {
+                define(dst, Def::Inst { block: id, index: at(index), result: at(result) }, id)?;
             }
         }
         if let Terminator::Call { call, normal, .. } = &block.term {
