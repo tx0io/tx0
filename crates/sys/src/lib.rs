@@ -8,4 +8,5 @@
 #![allow(unsafe_code)]
 
 pub mod alloc;
+pub mod cpu;
 pub mod watch;

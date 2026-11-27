@@ -3,7 +3,20 @@
 //! Benchmarks install it as the global allocator; the analyzer itself does not.
 
 use std::alloc::{GlobalAlloc, Layout, System};
+use std::cell::Cell;
 use std::sync::atomic::{AtomicU64, Ordering};
+
+thread_local! {
+    /// Allocations made by the current thread through [`Counting`].
+    static THREAD_ALLOCATIONS: Cell<u64> = const { Cell::new(0) };
+}
+
+/// The allocations made so far by the current thread through a [`Counting`] global
+/// allocator, for attributing them to a piece of code while other threads also allocate.
+#[must_use]
+pub fn thread_allocations() -> u64 {
+    THREAD_ALLOCATIONS.try_with(Cell::get).unwrap_or(0)
+}
 
 /// The system allocator, counting allocations and allocated bytes.
 #[derive(Debug, Default)]
@@ -36,6 +49,9 @@ impl Counting {
     fn count(&self, size: usize) {
         self.allocations.fetch_add(1, Ordering::Relaxed);
         self.bytes.fetch_add(size as u64, Ordering::Relaxed);
+        // A constant-initialized cell neither allocates nor registers a destructor; while the
+        // thread is torn down it may be gone, and then the allocation is not counted.
+        let _ = THREAD_ALLOCATIONS.try_with(|n| n.set(n.get() + 1));
     }
 }
 
@@ -89,5 +105,6 @@ mod tests {
         }
         let counts = counting.counts();
         assert_eq!((counts.allocations, counts.bytes), (3, 24 + 48 + 24));
+        assert_eq!(super::thread_allocations(), 3);
     }
 }

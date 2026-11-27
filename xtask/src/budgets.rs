@@ -6,6 +6,10 @@
 //! the analysis. The warm path is measured end to end, with `tx0 check` on a tree of copies
 //! of the samples. Budgets have wide margins, so that a slow or busy machine does not
 //! fail them and a real regression of several times does.
+//!
+//! The `rulecost` binary measures what each rule costs on the samples, and no rule may take
+//! more than [`RULE_SHARE`] of its language's analysis by itself. Facts that several rules
+//! share, such as scopes, are not counted against the rule that happens to ask first.
 
 use std::fs;
 use std::path::Path;
@@ -52,6 +56,10 @@ const BUDGETS: &[(&str, &str, Limit)] = &[
     ("warm", "sample", Limit::AtMost(250.0)),
 ];
 
+/// The most that one rule may cost of the analysis of its language on the samples, in
+/// percent, without the shared facts it asks for. The costliest takes about 2.5 % now.
+const RULE_SHARE: f64 = 10.0;
+
 /// Copies of each sample in the tree for the warm path.
 const COPIES: usize = 300;
 const WARM_RUNS: usize = 15;
@@ -68,7 +76,31 @@ pub(crate) fn run(root: &Path) -> Vec<String> {
         Ok(ms) => measured.push(("warm".into(), "sample".into(), ms, "ms".into())),
         Err(error) => return vec![error],
     }
-    check(&measured)
+    let mut problems = check(&measured);
+    match rules(root) {
+        Ok(over) => problems.extend(over),
+        Err(error) => problems.push(error),
+    }
+    problems
+}
+
+/// Runs the `rulecost` binary on the samples with the budget per rule, prints its tables and
+/// returns the rules above the budget.
+fn rules(root: &Path) -> Result<Vec<String>, String> {
+    let output = Command::new(root.join("target/release/rulecost"))
+        .arg("--samples")
+        .arg(root)
+        .args(["--top", "5", "--budget", &RULE_SHARE.to_string()])
+        .output()
+        .map_err(|e| format!("cannot run the rule cost benchmark: {e}"))?;
+    let text = String::from_utf8_lossy(&output.stdout);
+    print!("{text}");
+    let over: Vec<String> =
+        text.lines().filter_map(|line| line.strip_prefix("budget: ")).map(str::to_owned).collect();
+    if !output.status.success() && over.is_empty() {
+        return Err(format!("the rule cost benchmark failed: {}", String::from_utf8_lossy(&output.stderr)));
+    }
+    Ok(over)
 }
 
 /// Prints every measurement with its budget and returns those that miss it.
