@@ -23,7 +23,7 @@ use std::sync::Arc;
 
 use crate::Priority;
 use crate::run::Run;
-use crate::sync::{self, AtomicBool, AtomicU64, AtomicUsize, Condvar, JoinHandle, Mutex, chaos};
+use crate::sync::{self, AtomicU64, AtomicUsize, Condvar, JoinHandle, Mutex, chaos};
 use crate::table::NodeId;
 use crate::wait::{self, Outcome, Target};
 
@@ -249,8 +249,10 @@ pub(crate) struct FanOut<R, F> {
     next: AtomicUsize,
     /// One slot per item, so that finishing an item contends with nothing.
     results: Box<[Mutex<Option<ItemResult<R>>>]>,
-    /// Set once an item has failed; items claimed after that are skipped.
-    failed: AtomicBool,
+    /// The lowest index of an item that has failed so far, or `usize::MAX`. Items above it
+    /// are skipped; items below it always run, so the lowest failure is found whatever the
+    /// schedule.
+    first_failure: AtomicUsize,
     done: AtomicUsize,
     finished: Mutex<()>,
     all_done: Condvar,
@@ -271,8 +273,8 @@ where
     /// the failed item with the lowest index. The calling thread claims items itself when
     /// `inline`.
     ///
-    /// The lowest failed index does not depend on scheduling: indices are claimed in order,
-    /// so when an item fails, every item before it has been claimed and runs to its end.
+    /// The lowest failed index does not depend on scheduling: an item is skipped only when an
+    /// item before it has failed, so every item before the lowest failure runs to its end.
     pub(crate) fn run(
         run: &Arc<Run>,
         nodes: Vec<NodeId>,
@@ -286,7 +288,7 @@ where
             item,
             next: AtomicUsize::new(0),
             results: (0..len).map(|_| Mutex::new(None)).collect(),
-            failed: AtomicBool::new(false),
+            first_failure: AtomicUsize::new(usize::MAX),
             done: AtomicUsize::new(0),
             finished: Mutex::new(()),
             all_done: Condvar::new(),
@@ -307,7 +309,7 @@ where
             match result.lock().take() {
                 Some(Ok(value)) => values.push(value),
                 Some(Err(payload)) => return Err(payload),
-                None => unreachable!("items are skipped only after an earlier one failed"),
+                None => unreachable!("items are skipped only after one before them failed"),
             }
         }
         Ok(values)
@@ -369,14 +371,16 @@ where
         if index >= self.nodes.len() {
             return false;
         }
-        if !self.failed.load() {
+        // Comparing with the index, not with "anything failed", matters: a thread may claim an
+        // index and be preempted while a later item fails, and the earlier item must still run.
+        if self.first_failure.load() > index {
             let node = self.nodes[index];
             let result = panic::catch_unwind(AssertUnwindSafe(|| {
                 let _item = wait::run_item(self.id(), node);
                 (self.item)(&self.run, node)
             }));
             if result.is_err() {
-                self.failed.store(true);
+                self.first_failure.fetch_min(index);
             }
             *self.results[index].lock() = Some(result);
         }

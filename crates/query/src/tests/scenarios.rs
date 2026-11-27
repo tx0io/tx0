@@ -5,7 +5,7 @@ use std::panic::{self, AssertUnwindSafe};
 use std::sync::{Arc, Mutex as StdMutex};
 
 use super::cancellation::Tree;
-use super::{FanRing, Number, Ring, Succ, Sum, preemptions, run, set, workspace};
+use super::{FanRing, Number, Ring, StrictSum, Succ, Sum, preemptions, run, set, workspace};
 use crate::sync::{self, model};
 use crate::{Durability, Priority};
 
@@ -50,6 +50,23 @@ fn fan_out_items_share_slots_across_workers() {
         let stats = ws.stats();
         assert_eq!((stats.computed("succ"), stats.computed("sum")), (2, 1));
     });
+}
+
+/// A failed item ends the fan-out with its panic, whichever items before it were claimed but
+/// had not started when it failed.
+#[test]
+fn a_failed_fan_out_item_is_reported_under_any_schedule() {
+    let failure = |threads| {
+        let ws = workspace(threads);
+        set(&ws, 1, 1);
+        set(&ws, 2, 2);
+        let payload = panic::catch_unwind(AssertUnwindSafe(|| run::<StrictSum>(&ws, &vec![1, 2, 3])))
+            .expect_err("a panic");
+        crate::wait::panic_message(payload.as_ref()).to_owned()
+    };
+    let expected = failure(1);
+    assert!(expected.contains("no number at 3"), "{expected}");
+    model::sample(tx0_testkit::cases(200), move || assert_eq!(failure(3), expected));
 }
 
 #[test]

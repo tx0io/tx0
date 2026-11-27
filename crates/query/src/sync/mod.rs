@@ -155,6 +155,12 @@ macro_rules! atomic {
             self.0.store(value, SeqCst);
         }
     };
+    (@fetch_min $value:ty) => {
+        pub(crate) fn fetch_min(&self, value: $value) -> $value {
+            point();
+            self.0.fetch_min(value, SeqCst)
+        }
+    };
     (@fetch_add $value:ty) => {
         pub(crate) fn fetch_add(&self, value: $value) -> $value {
             point();
@@ -166,7 +172,7 @@ macro_rules! atomic {
 atomic!(AtomicBool, std_sync::atomic::AtomicBool, bool, [store]);
 atomic!(AtomicU32, std_sync::atomic::AtomicU32, u32, [fetch_add]);
 atomic!(AtomicU64, std_sync::atomic::AtomicU64, u64, [store, fetch_add]);
-atomic!(AtomicUsize, std_sync::atomic::AtomicUsize, usize, [fetch_add]);
+atomic!(AtomicUsize, std_sync::atomic::AtomicUsize, usize, [fetch_add, fetch_min]);
 
 /// A thread started through [`spawn`].
 #[derive(Debug)]

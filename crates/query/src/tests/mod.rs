@@ -45,6 +45,30 @@ impl Query for Sum {
     }
 }
 
+/// The number, and a panic where there is none.
+pub(crate) struct Strict;
+impl Query for Strict {
+    const NAME: &'static str = "strict";
+    type Key = u32;
+    type Value = u64;
+    type Emit = ();
+    fn compute(cx: &Cx<'_>, key: &u32) -> u64 {
+        cx.input::<Number>(key).map_or_else(|| panic!("no number at {key}"), |n| *n)
+    }
+}
+
+/// The sum of `Strict` over the keys, read with one `get_all`.
+pub(crate) struct StrictSum;
+impl Query for StrictSum {
+    const NAME: &'static str = "strict_sum";
+    type Key = Vec<u32>;
+    type Value = u64;
+    type Emit = ();
+    fn compute(cx: &Cx<'_>, keys: &Vec<u32>) -> u64 {
+        cx.get_all::<Strict>(keys).iter().map(|v| **v).sum()
+    }
+}
+
 /// `Ring(k)` reads `Ring((k + 1) % n)`, where `n` is the number at key 0, so the rings form a
 /// cycle. Odd keys read their successor in one `get_all` with `Ring(1000)`, which reads nothing,
 /// so that the cycle can cross threads.
@@ -87,6 +111,8 @@ fn registry() -> Registry {
         .input::<Number>()
         .query::<Succ>()
         .query::<Sum>()
+        .query::<Strict>()
+        .query::<StrictSum>()
         .query::<Ring>()
         .query::<FanRing>()
         .query::<cancellation::Tree>()
