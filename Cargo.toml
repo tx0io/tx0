@@ -16,6 +16,7 @@ tx0-c-preprocess = { path = "crates/c-preprocess" }
 tx0-c-rules = { path = "crates/rules-c" }
 tx0-check = { path = "crates/check" }
 tx0-config = { path = "crates/config" }
+tx0-cpp = { path = "crates/lang-cpp" }
 tx0-dataflow = { path = "crates/dataflow" }
 tx0-diagnostics = { path = "crates/diagnostics" }
 tx0-fingerprint = { path = "crates/fingerprint" }
