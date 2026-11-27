@@ -109,6 +109,8 @@ pub(crate) struct P<'p, 't> {
     /// While speculating, the position in the token stream; the inner parser stays where
     /// it was.
     spec: Option<usize>,
+    /// Whether the current speculation met an error, see [`P::speculate_at`].
+    spec_failed: bool,
     spec_steps: u64,
     /// Lookups left before speculation must have consumed a token, as in [`Parser::nth`].
     #[cfg(debug_assertions)]
@@ -119,8 +121,6 @@ pub(crate) struct P<'p, 't> {
     /// Rounds of relexing so far, and whether this round has reported an error.
     rounds: usize,
     reported: bool,
-    /// Whether corrections found while speculating count, see [`P::relex`].
-    spec_relex: bool,
     relex: Option<Relex>,
 }
 
@@ -132,13 +132,13 @@ impl<'p, 't> P<'p, 't> {
             dialect,
             context: Context::default(),
             spec: None,
+            spec_failed: false,
             spec_steps: 0,
             #[cfg(debug_assertions)]
             spec_fuel: SPEC_FUEL,
             type_args: HashMap::new(),
             rounds: 0,
             reported: false,
-            spec_relex: false,
             relex: None,
         }
     }
@@ -148,7 +148,7 @@ impl<'p, 't> P<'p, 't> {
     }
 
     fn nth(&mut self, n: usize) -> SyntaxKind {
-        if self.relex.is_some() {
+        if self.relex.is_some() || self.spec_failed {
             return SyntaxKind::EOF;
         }
         match self.spec {
@@ -241,11 +241,15 @@ impl<'p, 't> P<'p, 't> {
         }
     }
 
-    /// Whether an error at the current token is worth reporting: not while speculating,
-    /// not after the parse stopped for relexing, and not at an invalid character, which the
-    /// lexer reported.
+    /// Whether an error at the current token is worth reporting: not after the parse
+    /// stopped for relexing, and not at an invalid character, which the lexer reported.
+    /// While speculating, an error is not reported but ends the speculation.
     fn reports_errors(&mut self) -> bool {
-        self.spec.is_none() && self.relex.is_none() && !self.at(SyntaxKind::UNKNOWN)
+        if self.spec.is_some() {
+            self.spec_failed = true;
+            return false;
+        }
+        self.relex.is_none() && !self.at(SyntaxKind::UNKNOWN)
     }
 
     /// Text of the current token. Only outside speculation, where nothing needs it.
@@ -267,27 +271,28 @@ impl<'p, 't> P<'p, 't> {
 
     /// Runs `f` without building anything, from the token at index `start`, and returns
     /// its result together with the index where it stopped.
+    /// An error ends the speculation: the tokens after it read as the end of the file, so
+    /// that recovery does not carry the speculation past what it was meant to look at.
     fn speculate_at<T>(&mut self, start: usize, f: impl FnOnce(&mut Self) -> T) -> (T, usize) {
-        let saved = self.spec;
+        let saved = (self.spec, self.spec_failed);
         self.spec = Some(start);
+        self.spec_failed = false;
         let result = f(self);
         let end = self.pos();
-        self.spec = saved;
+        (self.spec, self.spec_failed) = saved;
         (result, end)
     }
 
     /// Records that the current token, a `/` or `<`, needs `reading`, and stops the parse.
-    /// After the last round of relexing, the token is an error instead.
-    ///
-    /// While speculating, the code may not be what the speculation assumes, so corrections
-    /// are ignored, except inside type arguments of an expression: a `<` there that the
-    /// lexer took for a JSX element can only start type parameters.
+    /// After the last round of relexing, the token is an error instead. While speculating,
+    /// the code may not be what the speculation assumes, so corrections are left alone and
+    /// end the speculation.
     fn relex(&mut self, reading: Reading) {
         let limit = if self.reported { MAX_RELEX_AFTER_ERRORS } else { MAX_RELEX };
-        if self.rounds >= limit {
+        if self.spec.is_some() || self.rounds >= limit {
             self.error("unexpected token");
-        } else if (self.spec.is_none() || self.spec_relex) && self.relex.is_none() {
-            let offset = self.tokens.starts[self.pos()];
+        } else if self.relex.is_none() {
+            let offset = self.inner.current_range().start;
             self.relex = Some(Relex { offset, reading });
         }
     }

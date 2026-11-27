@@ -32,10 +32,7 @@ impl P<'_, '_> {
     /// Where the type arguments opened by the `<` at `start` end, if they parse as type
     /// arguments and are closed by `>`.
     fn type_args_end(&mut self, start: usize) -> Option<usize> {
-        let saved = self.spec_relex;
-        self.spec_relex = true;
         let (closed, end) = self.speculate_at(start, types::type_args);
-        self.spec_relex = saved;
         closed.then_some(end)
     }
 }

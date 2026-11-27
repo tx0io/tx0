@@ -623,12 +623,10 @@ impl Gen {
         self.word("{");
         for _ in 0..self.rng.below(4) {
             match self.rng.below(6) {
-                0 => {
-                    self.signature();
-                }
+                0 => self.member_signature(),
                 1 => {
                     self.word("new");
-                    self.signature();
+                    self.member_signature();
                 }
                 2 => {
                     self.words(&["[", "key", ":", "string", "]", ":"]);
@@ -637,7 +635,7 @@ impl Gen {
                 3 => {
                     self.name();
                     self.word("?");
-                    self.signature();
+                    self.member_signature();
                 }
                 _ => {
                     if self.chance(1, 4) {
@@ -655,6 +653,19 @@ impl Gen {
             self.word(separator);
         }
         self.word("}");
+    }
+
+    /// The signature of a member of an object type. In TSX, an object type can be read in
+    /// speculation, as type arguments of a call, where the lexer's reading of `<T>(` as a
+    /// JSX element cannot be corrected; such signatures are left out there.
+    fn member_signature(&mut self) {
+        if self.dialect.jsx {
+            self.params();
+            self.word(":");
+            self.type_();
+        } else {
+            self.signature();
+        }
     }
 
     fn type_alias(&mut self, export: bool) {

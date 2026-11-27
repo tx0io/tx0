@@ -46,8 +46,6 @@ pub(crate) const BAD_ESCAPE: u8 = 8;
 pub(crate) struct Tokens {
     pub(crate) kinds: Vec<SyntaxKind>,
     pub(crate) flags: Vec<u8>,
-    /// Start offsets, for corrections found while speculating.
-    pub(crate) starts: Vec<u32>,
     /// For a `(`, `[` or `{`, the index of the bracket that closes it, if any; `u32::MAX`
     /// for other tokens.
     pub(crate) closers: Vec<u32>,
@@ -130,7 +128,6 @@ pub(crate) fn lex(text: &[u8], dialect: Dialect, relex: &[Relex]) -> (Lexed, Tok
     let estimate = text.len() / 4 + 16;
     lexer.tokens.kinds.reserve(estimate);
     lexer.tokens.flags.reserve(estimate);
-    lexer.tokens.starts.reserve(estimate);
     lexer.tokens.closers.reserve(estimate);
     lexer.run();
     (lexer.out, lexer.tokens)
@@ -197,7 +194,7 @@ impl Lexer<'_> {
         self.tokens.unbalanced |= self.stack.iter().any(|context| !matches!(context, Context::Template));
         let joined = !self.tokens.kinds.is_empty() && self.out.trivia_pieces().len() == self.trivia_mark;
         self.out.finish(self.text.len());
-        self.push_info(SyntaxKind::EOF, self.text.len(), if joined { JOINED } else { 0 });
+        self.push_info(SyntaxKind::EOF, if joined { JOINED } else { 0 });
     }
 
     /// A byte order mark and a hashbang line are trivia of the first token.
@@ -219,16 +216,13 @@ impl Lexer<'_> {
         }
         self.out.token(kind, start);
         self.trivia_mark = self.out.trivia_pieces().len();
-        self.push_info(kind, start, flags);
+        self.push_info(kind, flags);
     }
 
-    #[allow(clippy::cast_possible_truncation)]
-    fn push_info(&mut self, kind: SyntaxKind, start: usize, flags: u8) {
+    fn push_info(&mut self, kind: SyntaxKind, flags: u8) {
         self.note_module_syntax(kind);
         self.tokens.kinds.push(kind);
         self.tokens.flags.push(flags);
-        // Lexed limits the text to 32-bit offsets.
-        self.tokens.starts.push(start as u32);
         self.tokens.closers.push(u32::MAX);
         self.prev = kind;
     }
