@@ -1,7 +1,6 @@
 //! What a check reports: which findings, compared with what, whether they pass the gate,
 //! and how they are written.
 
-use std::collections::BTreeSet;
 use std::fmt::Write as _;
 use std::fs;
 
@@ -173,21 +172,14 @@ pub(crate) fn select(tree: &Tree<'_>, checked: &Checked, options: &Options) -> R
     let mut gone = Vec::new();
     if options.delta {
         let previous = previous.unwrap_or_default();
-        let before: BTreeSet<&str> = previous.iter().map(|e| e.key.as_str()).collect();
-        let now: BTreeSet<String> = checked.all.iter().map(crate::last::key).collect();
-        let marks: Vec<Status> = kept
-            .iter()
-            .map(|&i| {
-                if before.contains(crate::last::key(&checked.all[i]).as_str()) {
-                    Status::Open
-                } else {
-                    Status::New
-                }
-            })
-            .collect();
+        let (found, matched) = crate::last::matched(&previous, &checked.all, &checked.scope);
+        let marks: Vec<Status> =
+            kept.iter().map(|&i| if found[i] { Status::Open } else { Status::New }).collect();
         gone = previous
             .into_iter()
-            .filter(|e| !now.contains(&e.key) && checked.contains_path(&e.gone.path))
+            .zip(matched)
+            .filter(|(e, matched)| !matched && checked.contains_path(&e.gone.path))
+            .map(|(e, _)| e)
             .filter(|e| options.level.is_none_or(|level| e.severity <= level))
             .map(|e| e.gone)
             .collect();

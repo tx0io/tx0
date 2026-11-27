@@ -195,6 +195,23 @@ fn delta_shows_the_effect_of_an_edit() {
 }
 
 #[test]
+fn a_renamed_file_keeps_its_findings_open_and_a_copy_is_new() {
+    let project = Project::new();
+    project.write("a.go", GO_BAD);
+    project.tx0(&["check", "--format", "agent", "--delta"]);
+
+    std::fs::rename(project.root().join("a.go"), project.root().join("moved.go")).unwrap();
+    let renamed = project.tx0(&["check", "--format", "agent", "--delta"]);
+    assert!(renamed.stdout.contains("since the last run 0 new, 0 fixed"), "{}", renamed.stdout);
+
+    project.write("copy.go", GO_BAD);
+    let copied = project.tx0(&["check", "--format", "json", "--delta"]);
+    let lines: Vec<_> = copied.stdout.lines().map(json).collect();
+    let status: Vec<(&str, &str)> = lines.iter().map(|l| (str_at(l, "path"), str_at(l, "status"))).collect();
+    assert_eq!(status, [("copy.go", "new"), ("moved.go", "open")]);
+}
+
+#[test]
 fn the_gate_decides_the_exit_code() {
     let project = Project::new();
     project.write("tx0.toml", "tier = \"strict\"\n\n[gate]\nerrors = 0\nwarnings = 2\n");
