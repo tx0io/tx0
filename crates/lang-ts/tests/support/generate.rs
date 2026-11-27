@@ -488,9 +488,12 @@ impl Gen {
             self.words(&["implements", "Node", ",", "Iterable", "<", "T", ">"]);
         }
         self.word("{");
-        for _ in 0..self.rng.below(5) {
-            self.member();
-        }
+        // Members are not in the async function or generator around the class.
+        self.with_function(false, false, |g| {
+            for _ in 0..g.rng.below(5) {
+                g.member();
+            }
+        });
         self.word("}");
     }
 
@@ -734,7 +737,17 @@ impl Gen {
             }
             return;
         }
-        self.nested(|g| match g.rng.below(16) {
+        // Types are not in the async function or generator around them, which matters for
+        // the default values of parameters in function types.
+        let saved = (self.in_async, self.in_generator);
+        (self.in_async, self.in_generator) = (false, false);
+        self.nested(Self::compound_type);
+        (self.in_async, self.in_generator) = saved;
+    }
+
+    fn compound_type(&mut self) {
+        let g = self;
+        match g.rng.below(16) {
             // Function and conditional types need parentheses in unions and intersections.
             0 | 1 => {
                 let op = if g.chance(1, 2) { "|" } else { "&" };
@@ -811,7 +824,7 @@ impl Gen {
                 g.type_();
                 g.word(">");
             }
-        });
+        }
     }
 
     fn params_type(&mut self) {
@@ -900,7 +913,12 @@ impl Gen {
             }
             10 => self.function(),
             11 => self.class(),
-            12 => self.block(),
+            // A block with a label: after a line break that ends a statement, a bare `{`
+            // would make `(a)` on the line before an arrow function with its `=>` missing.
+            12 => {
+                self.words(&["block", ":"]);
+                self.block();
+            }
             13 if self.in_generator => {
                 self.word("yield");
                 if self.chance(1, 3) {
@@ -1256,15 +1274,14 @@ impl Gen {
             }
             2 => {
                 g.member_name_no_private();
-                g.word("(");
-                g.word(")");
-                g.block();
+                g.words(&["(", ")"]);
+                g.with_function(false, false, Self::block);
             }
             3 => {
                 g.word("get");
                 g.member_name_no_private();
                 g.words(&["(", ")"]);
-                g.block();
+                g.with_function(false, false, Self::block);
             }
             _ => {
                 g.member_name_no_private();

@@ -24,7 +24,7 @@ use tx0_ts::Dialect;
 fn generated_programs_agree_with_typescript() {
     let dir = TempDir::new();
     let mut paths = Vec::new();
-    for seed in 0..300u64 {
+    for seed in 0..tx0_testkit::cases(300) {
         let (dialect, extension) =
             [(Dialect::TYPESCRIPT, "ts"), (Dialect::TSX, "tsx"), (Dialect::JAVASCRIPT, "js")]
                 [usize::try_from(seed % 3).unwrap()];
