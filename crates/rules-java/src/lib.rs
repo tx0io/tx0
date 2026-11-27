@@ -13,6 +13,7 @@ use tx0_java::kind::{
 use tx0_rule::{LanguagePack, Rule};
 use tx0_syntax::SyntaxNode;
 
+mod decl;
 mod rules;
 pub mod scope;
 mod syntax;

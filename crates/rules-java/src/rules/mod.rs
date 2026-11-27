@@ -13,22 +13,40 @@ mod bigdecimal_double;
 mod bool_literal_comparison;
 mod boxed_identity;
 mod boxing_constructor;
+mod broad_throw;
+mod catch_null_pointer;
+mod catch_rethrow;
+mod catch_throwable;
+mod char_as_capacity;
+mod clone_without_super;
 mod compare_to_constant;
 mod constant_overflow;
 mod diamond;
 mod duplicate_condition;
+mod empty_catch;
 mod equals_null;
+mod equals_overload;
 mod equals_unrelated_type;
 mod equals_without_hashcode;
+mod finalize_call;
+mod finalize_override;
+mod finalize_without_super;
 mod finally_jump;
 mod format_arguments;
+mod generic_throws;
+mod has_next_calls_next;
+mod hashcode_without_equals;
 mod identical_branches;
 mod identical_operands;
 mod ignored_result;
 mod integer_division;
+mod lost_exception_cause;
+mod misspelled_object_method;
 mod nan_check;
 mod negative_size_check;
+mod null_from_to_string;
 mod optional_null_comparison;
+mod print_stack_trace;
 mod reference_comparison;
 mod self_assignment;
 mod shift_range;
@@ -37,6 +55,7 @@ mod string_identity;
 mod swallowed_interrupt;
 mod swapped_assign_operator;
 mod thread_run;
+mod throw_in_finally;
 mod unthrown_exception;
 mod wrong_loop_direction;
 
@@ -76,6 +95,25 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(nan_check::NanCheck::new()),
         Box::new(bool_literal_comparison::BoolLiteralComparison::new()),
         Box::new(diamond::Diamond::new()),
+        Box::new(catch_throwable::CatchThrowable::new()),
+        Box::new(empty_catch::EmptyCatch::new()),
+        Box::new(catch_null_pointer::CatchNullPointer::new()),
+        Box::new(lost_exception_cause::LostExceptionCause::new()),
+        Box::new(throw_in_finally::ThrowInFinally::new()),
+        Box::new(print_stack_trace::PrintStackTrace::new()),
+        Box::new(broad_throw::BroadThrow::new()),
+        Box::new(generic_throws::GenericThrows::new()),
+        Box::new(catch_rethrow::CatchRethrow::new()),
+        Box::new(equals_overload::EqualsOverload::new()),
+        Box::new(hashcode_without_equals::HashcodeWithoutEquals::new()),
+        Box::new(misspelled_object_method::MisspelledObjectMethod::new()),
+        Box::new(finalize_override::FinalizeOverride::new()),
+        Box::new(finalize_without_super::FinalizeWithoutSuper::new()),
+        Box::new(finalize_call::FinalizeCall::new()),
+        Box::new(clone_without_super::CloneWithoutSuper::new()),
+        Box::new(null_from_to_string::NullFromToString::new()),
+        Box::new(has_next_calls_next::HasNextCallsNext::new()),
+        Box::new(char_as_capacity::CharAsCapacity::new()),
     ]
 }
 

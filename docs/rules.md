@@ -109,13 +109,16 @@ finds and why it is precise.
 | `tx0/java:abs-of-hash` | default | warning | bug | `Math.abs` of a hash code or random number, which can still be negative |
 | `tx0/java:array-equals` | default | warning | bug | arrays are compared with `equals`, which compares references |
 | `tx0/java:bigdecimal-double` | default | warning | bug | a `BigDecimal` is made from a floating-point literal it cannot hold exactly |
+| `tx0/java:char-as-capacity` | default | warning | bug | a character passed to a string builder's constructor sets its capacity, not its content |
 | `tx0/java:constant-overflow` | default | warning | bug | arithmetic on `int` constants overflows before the result is widened |
 | `tx0/java:duplicate-condition` | default | warning | bug | a condition of an if-else chain repeats an earlier one |
 | `tx0/java:equals-unrelated-type` | default | warning | bug | `equals` compares a string or box with a value of another type, which is never equal |
 | `tx0/java:finally-jump` | default | warning | bug | `return`, `break` or `continue` leaves a `finally` block |
 | `tx0/java:format-arguments` | default | warning | bug | a format string and its arguments do not match |
+| `tx0/java:has-next-calls-next` | default | warning | bug | `hasNext()` of an iterator calls its own `next()` |
 | `tx0/java:identical-operands` | default | warning | bug | both operands of an operator or comparison are the same |
 | `tx0/java:ignored-result` | default | warning | bug | the result of a method of an immutable value is not used |
+| `tx0/java:misspelled-object-method` | default | warning | bug | a method named like `hashCode`, `toString` or `equals` but spelled differently |
 | `tx0/java:negative-size-check` | default | warning | bug | a size or length is compared with 0 in a way that is always true or always false |
 | `tx0/java:self-assignment` | default | warning | bug | a variable is assigned to itself |
 | `tx0/java:shift-range` | default | warning | bug | a shift distance is outside the range of the shifted type |
@@ -127,17 +130,33 @@ finds and why it is precise.
 | `tx0/java:array-to-string` | recommended | warning | bug | an array is turned into a string or hash code by identity |
 | `tx0/java:boxed-identity` | recommended | warning | bug | boxed numbers are compared with `==` or `!=`, which compare references |
 | `tx0/java:boxing-constructor` | recommended | warning | deprecated, performance | a box is created with its deprecated constructor |
+| `tx0/java:catch-null-pointer` | recommended | warning | smell, cwe-395 | a `NullPointerException` is caught instead of checking for `null` |
+| `tx0/java:catch-rethrow` | recommended | warning | smell | a `catch` clause only rethrows the exception it caught |
+| `tx0/java:clone-without-super` | recommended | warning | bug | `clone()` of a class that can be extended does not call `super.clone()` |
 | `tx0/java:compare-to-constant` | recommended | warning | bug | the result of `compareTo` or `compare` is compared with 1 or -1 |
+| `tx0/java:empty-catch` | recommended | warning | smell, cwe-390 | an exception is caught and ignored without a comment |
 | `tx0/java:equals-null` | recommended | warning | bug | `equals` is called with `null` |
+| `tx0/java:equals-overload` | recommended | warning | bug | `equals` takes a parameter that is not `Object`, so it does not override `Object.equals` |
 | `tx0/java:equals-without-hashcode` | recommended | warning | bug | a class overrides `equals` but not `hashCode` |
+| `tx0/java:finalize-call` | recommended | warning | bug | `finalize()` is called explicitly |
+| `tx0/java:finalize-override` | recommended | warning | smell | a class overrides `finalize()`, which is deprecated and unreliable |
+| `tx0/java:finalize-without-super` | recommended | warning | bug | `finalize()` of a subclass does not call `super.finalize()` |
+| `tx0/java:hashcode-without-equals` | recommended | warning | bug | a class overrides `hashCode` but not `equals` |
 | `tx0/java:identical-branches` | recommended | warning | bug | every branch of an if-else or conditional expression is the same |
 | `tx0/java:integer-division` | recommended | warning | bug | an integer division is converted to a floating-point number after the fraction is lost |
+| `tx0/java:null-from-to-string` | recommended | warning | bug | a method callers rely on for a description or a copy hands back `null` |
 | `tx0/java:string-identity` | recommended | warning | bug | strings are compared with `==` or `!=`, which compare references |
 | `tx0/java:swallowed-interrupt` | recommended | warning | bug, concurrency | an `InterruptedException` is caught and the interrupt is lost |
 | `tx0/java:bool-literal-comparison` | strict | warning | style | a value is compared with `true` or `false` |
+| `tx0/java:broad-throw` | strict | warning | smell, cwe-397 | a `throw` creates an instance of a broad base class that callers cannot single out |
+| `tx0/java:catch-throwable` | strict | warning | smell | a handler for every throwable, or for fatal errors, lets the program go on after them |
 | `tx0/java:diamond` | strict | warning | style | the type arguments of an instance creation repeat those of the declared type |
+| `tx0/java:generic-throws` | strict | warning | smell, cwe-397 | a method declares `throws Exception` or `throws Throwable` |
+| `tx0/java:lost-exception-cause` | strict | warning | smell | an exception is thrown from a `catch` block without the caught exception as its cause |
 | `tx0/java:nan-check` | strict | warning | style | a number is compared with itself to test for NaN |
 | `tx0/java:optional-null-comparison` | strict | warning | style | an `Optional` is compared with `null` |
+| `tx0/java:print-stack-trace` | strict | warning | smell, cwe-209 | an exception is printed to standard error with `printStackTrace()` |
+| `tx0/java:throw-in-finally` | strict | warning | smell | an exception is thrown from a `finally` block, replacing any exception being thrown |
 
 ## C
 
