@@ -41,6 +41,8 @@ mod wrong_loop_direction;
 // Maintainability, conventions and security patterns.
 mod anonymous_default_export;
 mod bare_block;
+mod blanket_lint_disable;
+mod blocking_dialog;
 mod boolean_return_wrapped;
 mod boolean_ternary;
 mod branch_count;
@@ -50,10 +52,13 @@ mod calls;
 mod case_count;
 mod cipher_without_iv;
 mod class_member_count;
+mod class_naming;
 mod cleartext_request;
 mod closure_over_loop_variable;
 mod collapsible_if;
 mod comma_sequence;
+mod comments;
+mod concat_instead_of_template;
 mod cookie_without_http_only;
 mod cookie_without_secure;
 mod cors_any_origin;
@@ -61,15 +66,20 @@ mod csp_unsafe_source;
 mod deep_function_nesting;
 mod default_before_case;
 mod default_parameter_before_required;
+mod disabled_code_comment;
 mod dotfiles_served;
 mod duplicate_import_source;
+mod duplicate_string;
 mod else_if_without_else;
 mod empty_import_list;
 mod exported_let;
 mod file_length;
 mod for_counter_changed_in_body;
+mod function_naming;
 mod hardcoded_credential;
+mod hardcoded_ip_address;
 mod hostname_check_disabled;
+mod identical_function_bodies;
 mod jwt_none_algorithm;
 mod label_on_non_loop;
 mod line_length;
@@ -78,6 +88,8 @@ mod logical_operator_count;
 mod lonely_if_in_else;
 mod long_function_body;
 mod message_origin_unchecked;
+mod namespace_declaration;
+mod naming;
 mod negated_if_with_else;
 mod nested_conditional_expression;
 mod nesting_depth;
@@ -90,6 +102,7 @@ mod post_message_any_origin;
 mod private_key_literal;
 mod react_raw_html;
 mod redundant_boolean_cast;
+mod require_in_module;
 mod restricted_name_shadowed;
 mod return_count;
 mod return_of_fresh_variable;
@@ -104,10 +117,13 @@ mod switch_without_default;
 mod template_in_template;
 mod tiny_switch;
 mod tls_verification_disabled;
+mod todo_comment;
+mod triple_slash_reference;
 mod undefined_initializer;
 mod unread_private_member;
 mod useless_constructor;
 mod var_redeclared;
+mod variable_naming;
 mod weak_key_size;
 mod weak_tls_version;
 mod world_writable_mode;
@@ -227,6 +243,20 @@ fn maintainability() -> Vec<Box<dyn Rule>> {
         Box::new(closure_over_loop_variable::ClosureOverLoopVariable::new()),
         Box::new(unread_private_member::UnreadPrivateMember::new()),
         Box::new(anonymous_default_export::AnonymousDefaultExport::new()),
+        Box::new(class_naming::ClassNaming::new()),
+        Box::new(function_naming::FunctionNaming::new()),
+        Box::new(variable_naming::VariableNaming::new()),
+        Box::new(todo_comment::TodoComment::new()),
+        Box::new(blanket_lint_disable::BlanketLintDisable::new()),
+        Box::new(disabled_code_comment::DisabledCodeComment::new()),
+        Box::new(triple_slash_reference::TripleSlashReference::new()),
+        Box::new(namespace_declaration::NamespaceDeclaration::new()),
+        Box::new(require_in_module::RequireInModule::new()),
+        Box::new(duplicate_string::DuplicateString::new()),
+        Box::new(identical_function_bodies::IdenticalFunctionBodies::new()),
+        Box::new(concat_instead_of_template::ConcatInsteadOfTemplate::new()),
+        Box::new(blocking_dialog::BlockingDialog::new()),
+        Box::new(hardcoded_ip_address::HardcodedIpAddress::new()),
     ]
 }
 

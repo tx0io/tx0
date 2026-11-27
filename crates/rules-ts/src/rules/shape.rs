@@ -197,6 +197,15 @@ pub(super) fn integer_param(name: &str, default: i64, description: &str) -> Para
     }
 }
 
+/// A string parameter with its default.
+pub(super) fn string_param(name: &str, default: &str, description: &str) -> Param {
+    Param {
+        name: name.to_owned(),
+        default: ParamValue::String(default.to_owned()),
+        description: description.to_owned(),
+    }
+}
+
 /// An integer parameter as a count, with negative values read as zero.
 pub(super) fn limit(cx: &Context<'_>, name: &str) -> usize {
     usize::try_from(cx.integer(name)).unwrap_or(0)
