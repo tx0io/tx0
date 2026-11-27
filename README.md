@@ -30,7 +30,7 @@ touches.
 
 **Status:** early. The engine and the Go,
 Python, JavaScript, TypeScript, Java and C packs work end to end, in the terminal, in editors
-and for coding agents, with 545 rules so far. Other languages and most rules are still to
+and for coding agents, with 546 rules so far. Other languages and most rules are still to
 come. There are no releases yet.
 
 <p align="center">
@@ -297,6 +297,8 @@ are added.
 | [`tx0-c`](crates/lang-c) | C lexer and parser for C23 and GNU C, with preprocessor directives in the tree |
 | [`tx0-c-preprocess`](crates/c-preprocess) | C preprocessor: the expanded tokens of a translation unit, with an expansion map back to the source |
 | [`tx0-c-rules`](crates/rules-c) | The C pack: name resolution and rules |
+| [`tx0-cpp`](crates/lang-cpp) | C++ lexer and parser for C++23 and GNU C++, with preprocessor directives in the tree |
+| [`tx0-cpp-rules`](crates/rules-cpp) | The C++ pack: files, symbols and a first rule |
 | [`tx0-java-rules`](crates/rules-java) | The Java pack: name resolution and rules |
 | [`tx0-python-rules`](crates/rules-python) | The Python pack: parsing, name resolution and rules |
 | [`tx0-ts-rules`](crates/rules-ts) | The JavaScript and TypeScript packs: name resolution and rules |

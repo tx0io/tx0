@@ -306,3 +306,24 @@ fn a_text_is_checked_as_the_file_would_be() {
     assert!(checker.check_text(&request, "README.md", "text").is_none(), "no pack handles it");
     assert!(checker.check_text(&request, "main.go", "package main\n").unwrap().findings.is_empty());
 }
+
+#[test]
+fn a_shared_extension_goes_to_the_pack_with_more_files_of_its_own() {
+    let go = tx0_go_rules::pack;
+    let first = LanguagePack { extensions: &["a", "h"], rules: Vec::new(), ..go() };
+    let second = LanguagePack { extensions: &["b", "h"], rules: Vec::new(), ..go() };
+    let checker = crate::Checker::new(vec![first, second]);
+    let entry = |path: &str| Entry {
+        path: path.into(),
+        stat: Stat { size: 0, mtime_ns: 0, ctime_ns: 0, inode: 0 },
+        content: Fingerprint::from_bytes([0; 32]),
+    };
+    let chosen = |files: &[Entry]| {
+        let shares = checker.shares(files);
+        checker.pack_for("x.h", &shares).unwrap().extensions[0]
+    };
+    assert_eq!(chosen(&[]), "a", "the first on a tie");
+    assert_eq!(chosen(&[entry("1.b"), entry("2.b"), entry("3.a"), entry("x.h")]), "b");
+    assert_eq!(chosen(&[entry("1.a"), entry("2.b"), entry("3.a")]), "a");
+    assert!(checker.pack_for("x.c", &[0, 0]).is_none());
+}

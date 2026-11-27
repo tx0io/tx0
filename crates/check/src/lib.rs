@@ -111,6 +111,7 @@ impl Checker {
     /// that cannot be read or written only makes the check slower.
     pub fn check(&self, request: &Request<'_>) -> io::Result<Report> {
         let next = AtomicUsize::new(0);
+        let shares = self.shares(request.files);
         let threads = request.threads.clamp(1, request.files.len().max(1));
         let parts: Vec<io::Result<Vec<(usize, FileOutcome)>>> = thread::scope(|scope| {
             let handles: Vec<_> = (0..threads)
@@ -120,7 +121,7 @@ impl Checker {
                         loop {
                             let i = next.fetch_add(1, Ordering::Relaxed);
                             let Some(entry) = request.files.get(i) else { return Ok(done) };
-                            if let Some(outcome) = self.check_one(request, entry)? {
+                            if let Some(outcome) = self.check_one(request, entry, &shares)? {
                                 done.push((i, outcome));
                             }
                         }
@@ -163,7 +164,7 @@ impl Checker {
     /// of a file are checked.
     #[must_use]
     pub fn check_text(&self, request: &Request<'_>, path: &str, text: &str) -> Option<FileReport> {
-        let pack = self.packs.iter().find(|p| p.handles(path))?;
+        let pack = self.pack_for(path, &self.shares(request.files))?;
         let effective = resolve(&self.catalog, request.config, path);
         let rules = rules_of(pack, &effective);
         if rules.is_empty() {
@@ -201,8 +202,13 @@ impl Checker {
         }
     }
 
-    fn check_one(&self, request: &Request<'_>, entry: &Entry) -> io::Result<Option<FileOutcome>> {
-        let Some(pack) = self.packs.iter().find(|p| p.handles(&entry.path)) else { return Ok(None) };
+    fn check_one(
+        &self,
+        request: &Request<'_>,
+        entry: &Entry,
+        shares: &[usize],
+    ) -> io::Result<Option<FileOutcome>> {
+        let Some(pack) = self.pack_for(&entry.path, shares) else { return Ok(None) };
         let effective = resolve(&self.catalog, request.config, &entry.path);
         let rules = rules_of(pack, &effective);
         if rules.is_empty() {
@@ -243,6 +249,39 @@ impl Checker {
 }
 
 impl Checker {
+    /// For each pack, the number of files among `files` that it alone handles.
+    fn shares(&self, files: &[Entry]) -> Vec<usize> {
+        let mut shares = vec![0; self.packs.len()];
+        let mut handling = Vec::new();
+        for entry in files {
+            handling.clear();
+            handling.extend(
+                self.packs.iter().enumerate().filter(|(_, p)| p.handles(&entry.path)).map(|(i, _)| i),
+            );
+            if let [only] = handling[..] {
+                shares[only] += 1;
+            }
+        }
+        shares
+    }
+
+    /// The pack that checks `path`. Where several handle it, as the C and the C++ packs
+    /// both handle `.h` headers, the one with the most files of its own in the tree, as
+    /// `shares` counts them, takes it; on a tie, the first.
+    fn pack_for(&self, path: &str, shares: &[usize]) -> Option<&LanguagePack> {
+        let mut best: Option<(usize, &LanguagePack)> = None;
+        for (index, pack) in self.packs.iter().enumerate() {
+            if !pack.handles(path) {
+                continue;
+            }
+            let share = shares.get(index).copied().unwrap_or(0);
+            if best.is_none_or(|(most, _)| share > most) {
+                best = Some((share, pack));
+            }
+        }
+        best.map(|(_, pack)| pack)
+    }
+
     fn remember(&self, key: Fingerprint, analysis: &Analysis) {
         let mut memory = self.memory.lock().expect("memory lock");
         if memory.len() >= MEMORY_LIMIT {

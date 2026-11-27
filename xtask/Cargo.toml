@@ -9,6 +9,7 @@ publish.workspace = true
 
 [dependencies]
 tx0-c-rules.workspace = true
+tx0-cpp-rules.workspace = true
 tx0-go-rules.workspace = true
 tx0-java-rules.workspace = true
 tx0-python-rules.workspace = true

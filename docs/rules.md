@@ -577,3 +577,9 @@ finds and why it is precise.
 | `tx0/c:unchecked-number-parse` | strict | warning | smell | a number is parsed with `atoi` or `atof`, which cannot report invalid input |
 | `tx0/c:unused-local-variable` | strict | warning | smell | a local variable is declared but never used |
 | `tx0/c:unused-static-function` | strict | warning | smell | a `static` function is defined but never used in its file |
+
+## C++
+
+| Rule | Tier | Level | Tags | Finds |
+|---|---|---|---|---|
+| `tx0/cpp:throw-new` | default | warning | bug | an exception is thrown as a pointer made with `new`, which handlers for the type do not catch |
