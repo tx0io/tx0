@@ -18,6 +18,7 @@ mod identical_branches;
 mod identical_operands;
 mod lost_cancel;
 mod mergeable_cases;
+mod nil_dereference;
 mod printf;
 mod redundant_break;
 mod regexp_in_loop;
@@ -59,6 +60,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(regexp_in_loop::RegexpInLoop::new()),
         Box::new(strings_index_gt_zero::StringsIndexGtZero::new()),
         Box::new(unchecked_close_write::UncheckedCloseWrite::new()),
+        Box::new(nil_dereference::NilDereference::new()),
     ]
 }
 
