@@ -172,6 +172,10 @@ pub(super) fn name_role(p: &P<'_, '_>, index: usize, typed: bool, spec: Spec) ->
     let single = !scan.qualified && !scan.template && p.kind_at(index) == IDENT;
     let next = p.kind_at(scan.end);
     if spec == Spec::Abstract {
+        if typed && next == COLON2 && p.kind_at(scan.end + 1) == STAR {
+            // A pointer to member, as in `int S::*`.
+            return Role::Declarator;
+        }
         if !single {
             return if typed { Role::Macro } else { Role::Type };
         }
@@ -180,7 +184,10 @@ pub(super) fn name_role(p: &P<'_, '_>, index: usize, typed: bool, spec: Spec) ->
     // A parameter without a name: its type alone, as in `f(size_t, Foo<int>)`.
     if spec == Spec::Param
         && !typed
-        && (matches!(next, COMMA | R_PAREN | EQ | GT | DOT3) || next == L_BRACK && p.kind_at(scan.end + 1) != L_BRACK)
+        && (matches!(next, COMMA | R_PAREN | EQ | GT | DOT3)
+            || next == L_BRACK && p.kind_at(scan.end + 1) != L_BRACK
+            // An abstract function type, as in the `Widget()` of `Widget w(Widget());`.
+            || next == L_PAREN && p.kind_at(scan.end + 1) == R_PAREN)
     {
         return Role::Type;
     }
@@ -282,10 +289,11 @@ fn simple_role(p: &P<'_, '_>, index: usize, typed: bool, abstract_only: bool) ->
         }
         // A macro before a destructor, as in `LLVM_ABI ~Emitter();`.
         TILDE if !typed => Role::Macro,
-        L_PAREN if paren_declarator_at(p, index + 1) => {
-            // A parenthesized declarator, as in `T (*f)(void)`.
-            if typed { Role::Macro } else { Role::Type }
-        }
+        // A parenthesized declarator, as in `T (*f)(void)` or `T (&)[N]`.
+        L_PAREN if !typed && matches!(p.kind_at(index + 2), STAR | CARET | AMP | AMP2) => Role::Type,
+        // The same after the type makes the name before it a macro, as in
+        // `__u8 __user (*p)[4]`.
+        L_PAREN if typed && paren_declarator_at(p, index + 1) => Role::Macro,
         L_PAREN if p.kind_at(index + 2) == IDENT && p.kind_at(index + 3) == COLON2 && !typed => {
             // A pointer to member in parentheses, as in `R (C::*pm)()`.
             Role::Type
@@ -371,7 +379,12 @@ fn declarator_in_run(p: &P<'_, '_>, start: usize) -> usize {
         }
         match p.kind_at(at + 1) {
             IDENT if !is_virt_specifier(p, at + 1) => at += 1,
-            L_PAREN if macro_params_ahead(p, at + 1) => return at,
+            L_PAREN if macro_params_ahead(p, at + 1) => {
+                return match first_plain {
+                    Some(plain) if looks_like_attribute(p, at) => plain,
+                    _ => at,
+                };
+            }
             _ => break,
         }
     }
@@ -399,7 +412,8 @@ pub(super) fn macro_params_ahead(p: &P<'_, '_>, open: usize) -> bool {
         R_PAREN | DOT3 => true,
         IDENT | COLON2 => match names::scan_name(p, open + 1, Ctx::Type) {
             Some(scan) => match p.kind_at(scan.end) {
-                IDENT | STAR | L_PAREN | AMP | AMP2 | DOT3 => true,
+                IDENT | STAR | AMP | AMP2 | DOT3 => true,
+                L_PAREN => p.kind_at(scan.end + 1) == STAR,
                 COMMA | R_PAREN => is_type_name(p, scan.last) || scan.template || scan.qualified,
                 _ => false,
             },
@@ -430,8 +444,14 @@ pub(super) fn parens_after_declarator(p: &P<'_, '_>, open: usize) -> Parens {
         || after == EQ && matches!(p.kind_at(closer + 2), DEFAULT_KW | DELETE_KW)
         || after == EQ && p.kind_at(closer + 2) == INT_LITERAL && p.kind_at(closer + 3) == SEMICOLON
         || after == COLON && p.kind_at(closer + 2) == IDENT && p.kind_at(closer + 3) == L_PAREN;
+    if only_after_params {
+        return Parens::Params;
+    }
+    if holds_expression(p, open, closer) {
+        return Parens::Args;
+    }
     let first = p.kind_at(open + 1);
-    let shape = match first {
+    match first {
         R_PAREN | DOT3 => Parens::Params,
         // An explicit object parameter, as in `(this Self&& self)`, not `(this, 0)`.
         THIS_KW => {
@@ -445,21 +465,47 @@ pub(super) fn parens_after_declarator(p: &P<'_, '_>, open: usize) -> Parens {
         _ if SPECIFIER_START.contains(first) => Parens::Params,
         IDENT | COLON2 => name_in_parens(p, open + 1),
         _ => Parens::Args,
-    };
-    match shape {
-        Parens::Unknown | Parens::Args if only_after_params => Parens::Params,
-        shape => shape,
     }
+}
+
+/// Whether the parentheses from `open` to `closer` hold what only an expression can:
+/// outside nested brackets and template arguments, and before any `=` of a default
+/// argument, a literal or an operator such as `.`, `->`, `+` or `!`.
+fn holds_expression(p: &P<'_, '_>, open: usize, closer: usize) -> bool {
+    let mut at = open + 1;
+    let mut default = false;
+    while at < closer {
+        match p.kind_at(at) {
+            L_PAREN | L_BRACK | L_BRACE => at = p.closer(at).unwrap_or(closer),
+            LT => {
+                if let Some((gt, _)) = p.angle(at) {
+                    at = gt;
+                }
+            }
+            COMMA => default = false,
+            EQ => default = true,
+            _ if default => {}
+            INT_LITERAL | FLOAT_LITERAL | CHAR_LITERAL | STRING_LITERAL | TRUE_KW | FALSE_KW | NULLPTR_KW | DOT
+            | ARROW | PLUS | MINUS | BANG | TILDE | SLASH | PERCENT | QUESTION | EQ2 | NEQ | PIPE | PIPE2 | CARET
+            | PLUS2 | MINUS2 | NEW_KW | SIZEOF_KW | CAST_KW | THIS_KW => return true,
+            _ => {}
+        }
+        at += 1;
+    }
+    false
 }
 
 /// [`parens_after_declarator`] for parentheses that start with a name at `at`.
 fn name_in_parens(p: &P<'_, '_>, at: usize) -> Parens {
     let Some(scan) = names::scan_name(p, at, Ctx::Expr) else { return Parens::Args };
-    let known_type = is_type_name(p, scan.last) || scan.template;
-    if !known_type && p.kind_at(scan.end) != IDENT && (is_value(p, scan.last) || looks_like_constant(p, scan.last)) {
+    // Templates are not counted as types here, since many are functions.
+    let name = p.text_at(scan.last);
+    let known_type = p.types.contains(name) || name.len() > 2 && name.ends_with(b"_t");
+    let next = p.kind_at(scan.end);
+    if !known_type && next != IDENT && (is_value(p, scan.last) || looks_like_constant(p, scan.last)) {
         return Parens::Args;
     }
-    match p.kind_at(scan.end) {
+    match next {
         IDENT | DOT3 => Parens::Params,
         COLON2 if p.kind_at(scan.end + 1) == STAR => Parens::Params,
         STAR | AMP | AMP2 => {
@@ -467,23 +513,26 @@ fn name_in_parens(p: &P<'_, '_>, at: usize) -> Parens {
                 return Parens::Params;
             }
             // A pointer or reference parameter: stars, references and qualifiers, then a
-            // name or the end of the parameter.
+            // name, a declarator in parentheses or the end of the parameter.
             let mut at = scan.end;
             while matches!(p.kind_at(at), STAR | AMP | AMP2) || QUALIFIERS.contains(p.kind_at(at)) {
                 at += 1;
             }
             if matches!(p.kind_at(at), COMMA | R_PAREN | DOT3)
-                || p.kind_at(at) == IDENT && matches!(p.kind_at(at + 1), COMMA | R_PAREN | EQ | L_BRACK)
+                || p.kind_at(at) == IDENT
+                    && (matches!(p.kind_at(at + 1), COMMA | R_PAREN | EQ | L_BRACK)
+                        || p.kind_at(at + 1) == IDENT && looks_like_attribute(p, at + 1))
+                || p.kind_at(at) == L_PAREN && matches!(p.kind_at(at + 1), STAR | AMP)
             {
                 Parens::Params
             } else {
                 Parens::Args
             }
         }
-        _ if QUALIFIERS.contains(p.kind_at(scan.end)) => Parens::Params,
-        // `T x(U())`, the most vexing parse: `U()` is a function type.
+        _ if QUALIFIERS.contains(next) => Parens::Params,
+        // `T x(U());`, the most vexing parse: `U()` is a function type, if `U` is a type.
         L_PAREN if p.kind_at(scan.end + 1) == R_PAREN => {
-            if matches!(p.kind_at(scan.end + 2), COMMA | R_PAREN) && known_type {
+            if p.kind_at(scan.end + 2) == R_PAREN && known_type {
                 Parens::Params
             } else {
                 Parens::Args

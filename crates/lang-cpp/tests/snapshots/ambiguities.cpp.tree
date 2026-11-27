@@ -1,0 +1,438 @@
+TRANSLATION_UNIT 74..1172
+  DECLARATION 74..91
+    SPECIFIERS 74..90
+      CLASS_SPEC 74..90
+        LINE_COMMENT 0..73 "// Types and values: the table of declared names decides, then the shape."
+        STRUCT_KW 74..80 "struct"
+        NAME 81..87
+          IDENT 81..87 "Widget"
+        MEMBER_LIST 88..90
+          L_BRACE 88..89 "{"
+          R_BRACE 89..90 "}"
+    SEMICOLON 90..91 ";"
+  DECLARATION 92..106
+    SPECIFIERS 92..95
+      INT_KW 92..95 "int"
+    INIT_DECLARATOR 96..105
+      NAME 96..101
+        IDENT 96..101 "count"
+      EQ 102..103 "="
+      LITERAL 104..105
+        INT_LITERAL 104..105 "0"
+    SEMICOLON 105..106 ";"
+  TEMPLATE_DECL 107..140
+    TEMPLATE_KW 107..115 "template"
+    TEMPLATE_PARAM_LIST 116..125
+      LT 116..117 "<"
+      TYPE_PARAM 117..124
+        CLASS_KW 117..122 "class"
+        NAME 123..124
+          IDENT 123..124 "T"
+      GT 124..125 ">"
+    DECLARATION 126..140
+      SPECIFIERS 126..139
+        CLASS_SPEC 126..139
+          STRUCT_KW 126..132 "struct"
+          NAME 133..136
+            IDENT 133..136 "Box"
+          MEMBER_LIST 137..139
+            L_BRACE 137..138 "{"
+            R_BRACE 138..139 "}"
+      SEMICOLON 139..140 ";"
+  FUNCTION_DEF 142..1037
+    SPECIFIERS 142..146
+      VOID_KW 142..146 "void"
+    FUNCTION_DECLARATOR 147..203
+      NAME 147..175
+        IDENT 147..175 "declarations_and_expressions"
+      PARAM_LIST 175..203
+        L_PAREN 175..176 "("
+        PARAM 176..181
+          SPECIFIERS 176..179
+            INT_KW 176..179 "int"
+          NAME 180..181
+            IDENT 180..181 "a"
+        COMMA 181..182 ","
+        PARAM 183..188
+          SPECIFIERS 183..186
+            INT_KW 183..186 "int"
+          NAME 187..188
+            IDENT 187..188 "b"
+        COMMA 188..189 ","
+        PARAM 190..195
+          SPECIFIERS 190..193
+            INT_KW 190..193 "int"
+          NAME 194..195
+            IDENT 194..195 "c"
+        COMMA 195..196 ","
+        PARAM 197..202
+          SPECIFIERS 197..200
+            INT_KW 197..200 "int"
+          NAME 201..202
+            IDENT 201..202 "d"
+        R_PAREN 202..203 ")"
+    COMPOUND_STMT 204..1037
+      L_BRACE 204..205 "{"
+      DECLARATION 208..219
+        SPECIFIERS 208..214
+          TYPEDEF_NAME 208..214
+            IDENT 208..214 "Widget"
+        INIT_DECLARATOR 215..218
+          POINTER_DECLARATOR 215..218
+            STAR 215..216 "*"
+            NAME 217..218
+              IDENT 217..218 "w"
+        SEMICOLON 218..219 ";"
+      EXPR_STMT 266..276
+        BINARY_EXPR 266..275
+          NAME_REF 266..271
+            LINE_COMMENT 229..263 "// a declaration: Widget is a type"
+            IDENT 266..271 "count"
+          STAR 272..273 "*"
+          NAME_REF 274..275
+            IDENT 274..275 "a"
+        SEMICOLON 275..276 ";"
+      DECLARATION 327..340
+        SPECIFIERS 327..335
+          TYPEDEF_NAME 327..335
+            TEMPLATE_ID 327..335
+              NAME_REF 327..330
+                LINE_COMMENT 287..324 "// a multiplication: count is a value"
+                IDENT 327..330 "Box"
+              TEMPLATE_ARGS 330..335
+                LT 330..331 "<"
+                TYPE_NAME 331..334
+                  SPECIFIERS 331..334
+                    INT_KW 331..334 "int"
+                GT 334..335 ">"
+        INIT_DECLARATOR 336..339
+          NAME 336..339
+            IDENT 336..339 "box"
+        SEMICOLON 339..340 ";"
+      DECLARATION 391..415
+        SPECIFIERS 391..395
+          LINE_COMMENT 348..388 "// template arguments: Box is a template"
+          BOOL_KW 391..395 "bool"
+        INIT_DECLARATOR 396..414
+          NAME 396..397
+            IDENT 396..397 "x"
+          EQ 398..399 "="
+          BINARY_EXPR 400..414
+            BINARY_EXPR 400..405
+              NAME_REF 400..401
+                IDENT 400..401 "a"
+              LT 402..403 "<"
+              NAME_REF 404..405
+                IDENT 404..405 "b"
+            AMP2 406..408 "&&"
+            BINARY_EXPR 409..414
+              NAME_REF 409..410
+                IDENT 409..410 "c"
+              GT 411..412 ">"
+              NAME_REF 413..414
+                IDENT 413..414 "d"
+        SEMICOLON 414..415 ";"
+      DECLARATION 453..467
+        SPECIFIERS 453..456
+          LINE_COMMENT 417..450 "// comparisons: `&&` between them"
+          INT_KW 453..456 "int"
+        INIT_DECLARATOR 457..466
+          NAME 457..458
+            IDENT 457..458 "y"
+          EQ 459..460 "="
+          BINARY_EXPR 461..466
+            NAME_REF 461..462
+              IDENT 461..462 "a"
+            LT 463..464 "<"
+            NAME_REF 465..466
+              IDENT 465..466 "b"
+        SEMICOLON 466..467 ";"
+      DECLARATION 470..497
+        SPECIFIERS 470..482
+          TYPEDEF_NAME 470..482
+            IDENT 470..482 "unknown_type"
+        INIT_DECLARATOR 483..496
+          POINTER_DECLARATOR 483..486
+            STAR 483..484 "*"
+            NAME 485..486
+              IDENT 485..486 "p"
+          EQ 487..488 "="
+          LITERAL 489..496
+            NULLPTR_KW 489..496 "nullptr"
+        SEMICOLON 496..497 ";"
+      DECLARATION 527..539
+        SPECIFIERS 527..533
+          TYPEDEF_NAME 527..533
+            LINE_COMMENT 499..524 "// a declaration by shape"
+            IDENT 527..533 "Widget"
+        INIT_DECLARATOR 534..538
+          FUNCTION_DECLARATOR 534..538
+            NAME 534..536
+              IDENT 534..536 "w2"
+            PARAM_LIST 536..538
+              L_PAREN 536..537 "("
+              R_PAREN 537..538 ")"
+        SEMICOLON 538..539 ";"
+      DECLARATION 599..619
+        SPECIFIERS 599..605
+          TYPEDEF_NAME 599..605
+            LINE_COMMENT 548..596 "// the most vexing parse: a function declaration"
+            IDENT 599..605 "Widget"
+        INIT_DECLARATOR 606..618
+          FUNCTION_DECLARATOR 606..618
+            NAME 606..608
+              IDENT 606..608 "w3"
+            PARAM_LIST 608..618
+              L_PAREN 608..609 "("
+              PARAM 609..617
+                SPECIFIERS 609..615
+                  TYPEDEF_NAME 609..615
+                    IDENT 609..615 "Widget"
+                FUNCTION_DECLARATOR 615..617
+                  PARAM_LIST 615..617
+                    L_PAREN 615..616 "("
+                    R_PAREN 616..617 ")"
+              R_PAREN 617..618 ")"
+        SEMICOLON 618..619 ";"
+      DECLARATION 653..669
+        SPECIFIERS 653..659
+          TYPEDEF_NAME 653..659
+            LINE_COMMENT 620..650 "// also a function declaration"
+            IDENT 653..659 "Widget"
+        INIT_DECLARATOR 660..668
+          NAME 660..662
+            IDENT 660..662 "w4"
+          ARG_LIST 662..668
+            L_PAREN 662..663 "("
+            NAME_REF 663..664
+              IDENT 663..664 "a"
+            COMMA 664..665 ","
+            NAME_REF 666..667
+              IDENT 666..667 "b"
+            R_PAREN 667..668 ")"
+        SEMICOLON 668..669 ";"
+      DECLARATION 705..718
+        SPECIFIERS 705..711
+          TYPEDEF_NAME 705..711
+            LINE_COMMENT 674..702 "// a variable with arguments"
+            IDENT 705..711 "Widget"
+        INIT_DECLARATOR 712..717
+          NAME 712..714
+            IDENT 712..714 "w5"
+          INITIALIZER_LIST 714..717
+            L_BRACE 714..715 "{"
+            NAME_REF 715..716
+              IDENT 715..716 "a"
+            R_BRACE 716..717 "}"
+        SEMICOLON 717..718 ";"
+      DECLARATION 721..762
+        SPECIFIERS 721..748
+          TYPEDEF_NAME 721..748
+            QUALIFIED_NAME 721..748
+              NAME_REF 721..724
+                IDENT 721..724 "std"
+              COLON2 724..726 "::"
+              TEMPLATE_ID 726..748
+                NAME_REF 726..736
+                  IDENT 726..736 "lock_guard"
+                TEMPLATE_ARGS 736..748
+                  LT 736..737 "<"
+                  TYPE_NAME 737..747
+                    SPECIFIERS 737..747
+                      TYPEDEF_NAME 737..747
+                        QUALIFIED_NAME 737..747
+                          NAME_REF 737..740
+                            IDENT 737..740 "std"
+                          COLON2 740..742 "::"
+                          NAME_REF 742..747
+                            IDENT 742..747 "mutex"
+                  GT 747..748 ">"
+        INIT_DECLARATOR 749..761
+          NAME 749..753
+            IDENT 749..753 "lock"
+          ARG_LIST 753..761
+            L_PAREN 753..754 "("
+            NAME_REF 754..760
+              IDENT 754..760 "mutex_"
+            R_PAREN 760..761 ")"
+        SEMICOLON 761..762 ";"
+      DECLARATION 809..851
+        SPECIFIERS 809..813
+          LINE_COMMENT 764..806 "// a variable: one unknown name in a block"
+          AUTO_KW 809..813 "auto"
+        INIT_DECLARATOR 814..849
+          NAME 814..815
+            IDENT 814..815 "z"
+          EQ 816..817 "="
+          FUNCTIONAL_CAST 818..849
+            QUALIFIED_NAME 818..847
+              NAME_REF 818..821
+                IDENT 818..821 "std"
+              COLON2 821..823 "::"
+              TEMPLATE_ID 823..847
+                NAME_REF 823..829
+                  IDENT 823..829 "vector"
+                TEMPLATE_ARGS 829..847
+                  LT 829..830 "<"
+                  TYPE_NAME 830..846
+                    SPECIFIERS 830..846
+                      TYPEDEF_NAME 830..846
+                        QUALIFIED_NAME 830..846
+                          NAME_REF 830..833
+                            IDENT 830..833 "std"
+                          COLON2 833..835 "::"
+                          TEMPLATE_ID 835..846
+                            NAME_REF 835..841
+                              IDENT 835..841 "vector"
+                            TEMPLATE_ARGS 841..846
+                              LT 841..842 "<"
+                              TYPE_NAME 842..845
+                                SPECIFIERS 842..845
+                                  INT_KW 842..845 "int"
+                              GT 845..846 ">"
+                  GT 846..847 ">"
+            INITIALIZER_LIST 847..849
+              L_BRACE 847..848 "{"
+              R_BRACE 848..849 "}"
+        SEMICOLON 850..851 ";"
+      DECLARATION 854..875
+        SPECIFIERS 854..857
+          INT_KW 854..857 "int"
+        INIT_DECLARATOR 858..874
+          NAME 858..865
+            IDENT 858..865 "shifted"
+          EQ 866..867 "="
+          BINARY_EXPR 868..874
+            NAME_REF 868..869
+              IDENT 868..869 "a"
+            GT 870..871 ">"
+            GT 871..872 ">"
+            LITERAL 873..874
+              INT_LITERAL 873..874 "2"
+        SEMICOLON 874..875 ";"
+      EXPR_STMT 878..892
+        ASSIGN_EXPR 878..891
+          NAME_REF 878..885
+            IDENT 878..885 "shifted"
+          GT 886..887 ">"
+          GT_EQ 887..889 ">="
+          LITERAL 890..891
+            INT_LITERAL 890..891 "1"
+        SEMICOLON 891..892 ";"
+      EXPR_STMT 895..905
+        CALL_EXPR 895..904
+          TEMPLATE_ID 895..901
+            NAME_REF 895..896
+              IDENT 895..896 "f"
+            TEMPLATE_ARGS 896..901
+              LT 896..897 "<"
+              TYPE_NAME 897..900
+                SPECIFIERS 897..900
+                  INT_KW 897..900 "int"
+              GT 900..901 ">"
+          ARG_LIST 901..904
+            L_PAREN 901..902 "("
+            NAME_REF 902..903
+              IDENT 902..903 "a"
+            R_PAREN 903..904 ")"
+        SEMICOLON 904..905 ";"
+      IF_STMT 952..974
+        LINE_COMMENT 916..949 "// a call with template arguments"
+        IF_KW 952..954 "if"
+        L_PAREN 955..956 "("
+        BINARY_EXPR 956..970
+          BINARY_EXPR 956..961
+            NAME_REF 956..957
+              IDENT 956..957 "a"
+            LT 958..959 "<"
+            NAME_REF 960..961
+              IDENT 960..961 "b"
+          PIPE2 962..964 "||"
+          BINARY_EXPR 965..970
+            NAME_REF 965..966
+              IDENT 965..966 "c"
+            GT 967..968 ">"
+            NAME_REF 969..970
+              IDENT 969..970 "d"
+        R_PAREN 970..971 ")"
+        COMPOUND_STMT 972..974
+          L_BRACE 972..973 "{"
+          R_BRACE 973..974 "}"
+      EXPR_STMT 977..1015
+        CAST_EXPR 977..1014
+          L_PAREN 977..978 "("
+          TYPE_NAME 978..982
+            SPECIFIERS 978..982
+              VOID_KW 978..982 "void"
+          R_PAREN 982..983 ")"
+          CXX_CAST_EXPR 983..1014
+            CAST_KW 983..994 "static_cast"
+            LT 994..995 "<"
+            TYPE_NAME 995..1004
+              SPECIFIERS 995..1003
+                TYPEDEF_NAME 995..1003
+                  TEMPLATE_ID 995..1003
+                    NAME_REF 995..998
+                      IDENT 995..998 "Box"
+                    TEMPLATE_ARGS 998..1003
+                      LT 998..999 "<"
+                      TYPE_NAME 999..1002
+                        SPECIFIERS 999..1002
+                          INT_KW 999..1002 "int"
+                      GT 1002..1003 ">"
+              POINTER_DECLARATOR 1003..1004
+                STAR 1003..1004 "*"
+            GT 1004..1005 ">"
+            L_PAREN 1005..1006 "("
+            LITERAL 1006..1013
+              NULLPTR_KW 1006..1013 "nullptr"
+            R_PAREN 1013..1014 ")"
+        SEMICOLON 1014..1015 ";"
+      EXPR_STMT 1018..1035
+        BINARY_EXPR 1018..1034
+          FUNCTIONAL_CAST 1018..1029
+            TYPE_NAME 1018..1026
+              SPECIFIERS 1018..1026
+                UNSIGNED_KW 1018..1026 "unsigned"
+            ARG_LIST 1026..1029
+              L_PAREN 1026..1027 "("
+              NAME_REF 1027..1028
+                IDENT 1027..1028 "a"
+              R_PAREN 1028..1029 ")"
+          LT 1030..1031 "<"
+          LITERAL 1032..1034
+            INT_LITERAL 1032..1034 "3u"
+        SEMICOLON 1034..1035 ";"
+      R_BRACE 1036..1037 "}"
+  DECLARATION 1039..1061
+    SPECIFIERS 1039..1045
+      TYPEDEF_NAME 1039..1045
+        IDENT 1039..1045 "Widget"
+    INIT_DECLARATOR 1046..1060
+      FUNCTION_DECLARATOR 1046..1060
+        NAME 1046..1052
+          IDENT 1046..1052 "global"
+        PARAM_LIST 1052..1060
+          L_PAREN 1052..1053 "("
+          PARAM 1053..1059
+            SPECIFIERS 1053..1059
+              TYPEDEF_NAME 1053..1059
+                IDENT 1053..1059 "Widget"
+          R_PAREN 1059..1060 ")"
+    SEMICOLON 1060..1061 ";"
+  DECLARATION 1107..1124
+    SPECIFIERS 1107..1113
+      TYPEDEF_NAME 1107..1113
+        LINE_COMMENT 1063..1106 "// a function declaration outside functions"
+        IDENT 1107..1113 "Widget"
+    INIT_DECLARATOR 1114..1123
+      NAME 1114..1119
+        IDENT 1114..1119 "value"
+      ARG_LIST 1119..1123
+        L_PAREN 1119..1120 "("
+        LITERAL 1120..1122
+          INT_LITERAL 1120..1122 "42"
+        R_PAREN 1122..1123 ")"
+    SEMICOLON 1123..1124 ";"
+  LINE_COMMENT 1131..1171 "// a variable: the argument is a literal"
+  EOF 1172..1172 ""

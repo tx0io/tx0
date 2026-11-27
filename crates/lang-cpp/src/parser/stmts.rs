@@ -386,6 +386,13 @@ fn local_label_decl(p: &mut P<'_, '_>) {
 fn expression_statement(p: &mut P<'_, '_>) {
     let m = p.start();
     let start = p.pos();
+    if p.at(IDENT) && STATEMENT_KEYWORDS.contains(p.nth(1)) && lookahead::looks_like_attribute(p, start) {
+        // A macro before a statement, as in `ABSL_INTERNAL_MUSTTAIL return f(x);`.
+        p.bump_node(NAME_REF);
+        statement(p);
+        m.complete(p, MACRO_STMT);
+        return;
+    }
     if p.at(IDENT) && p.nth_at(1, L_BRACE) && !braced_init_ahead(p) {
         // A macro that takes a block, as in `SEH_TRY { ... }`.
         p.bump_node(NAME_REF);

@@ -568,7 +568,7 @@ fn postfix(p: &mut P<'_, '_>, mut lhs: Done) -> Done {
             L_PAREN => {
                 let macro_like = lhs.kind() == NAME_REF
                     && p.pos() > 0
-                    && lookahead::looks_like_attribute(p, p.pos() - 1);
+                    && (lookahead::looks_like_attribute(p, p.pos() - 1) || p.text_at(p.pos() - 1) == b"offsetof");
                 let m = lhs.precede(p);
                 arg_list(p, macro_like);
                 m.complete(p, CALL_EXPR)
@@ -787,6 +787,7 @@ fn lambda(p: &mut P<'_, '_>) -> Done {
             L_BRACK if p.nth_at(1, L_BRACK) => types::attribute_spec(p),
             ARROW => types::trailing_return(p),
             REQUIRES_KW => decls::requires_clause(p),
+            IDENT if lookahead::looks_like_attribute(p, p.pos()) => types::macro_specifier(p),
             _ => break,
         }
     }

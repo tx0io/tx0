@@ -322,7 +322,9 @@ fn class_head(p: &mut P<'_, '_>) -> Option<usize> {
             // `struct ABSL_ATTRIBUTE_TRIVIAL_ABI Name : Base`.
             IDENT
                 if lookahead::looks_like_attribute(p, p.pos())
-                    && (p.nth_at(1, IDENT) || p.nth_at(1, L_PAREN) && macro_before_name(p)) =>
+                    && (p.nth_at(1, IDENT)
+                        || p.nth_at(1, L_BRACK) && p.nth_at(2, L_BRACK)
+                        || p.nth_at(1, L_PAREN) && macro_before_name(p)) =>
             {
                 macro_specifier(p);
             }
@@ -734,9 +736,17 @@ fn pointer_qualifiers(p: &mut P<'_, '_>, mode: Mode) {
 fn direct_declarator(p: &mut P<'_, '_>, mode: Mode, scope: Scope) -> Info {
     let mut info = Info::default();
     let mut core = None;
+    // The name is that of a destructor, an operator or a conversion, after which
+    // parentheses always hold parameters.
+    let mut special = false;
     match p.current() {
         IDENT | COLON2 | TILDE | OPERATOR_KW if mode != Mode::Abstract => {
-            let last = names::scan_name(p, p.pos(), Ctx::Type).map(|scan| scan.last);
+            let scan = names::scan_name(p, p.pos(), Ctx::Type);
+            let last = scan.map(|scan| scan.last);
+            special = matches!(p.current(), TILDE | OPERATOR_KW)
+                || scan.is_some_and(|scan| {
+                    p.kind_at(scan.end) == COLON2 && matches!(p.kind_at(scan.end + 1), TILDE | OPERATOR_KW)
+                });
             let simple = p.at(IDENT) && !p.nth_at(1, COLON2) && !p.nth_at(1, LT);
             info.name = match p.current() {
                 TILDE | OPERATOR_KW => None,
@@ -825,7 +835,7 @@ fn direct_declarator(p: &mut P<'_, '_>, mode: Mode, scope: Scope) -> Info {
                 m.complete(p, ARRAY_DECLARATOR)
             }
             L_PAREN => {
-                if first && info.plain && mode == Mode::Named {
+                if first && info.plain && mode == Mode::Named && !special {
                     let parens = lookahead::parens_after_declarator(p, p.pos());
                     let args = match parens {
                         Parens::Params => false,
@@ -877,7 +887,7 @@ fn function_suffix(p: &mut P<'_, '_>) {
     loop {
         match p.current() {
             kind if QUALIFIERS.contains(kind) => p.bump(),
-            AMP | AMP2 if !matches!(p.nth(1), IDENT | L_PAREN | STAR) => p.bump(),
+            AMP | AMP2 => p.bump(),
             NOEXCEPT_KW => noexcept_spec(p),
             THROW_KW if p.nth_at(1, L_PAREN) => {
                 let m = p.start();
@@ -1178,6 +1188,9 @@ fn constrained_param_ahead(p: &P<'_, '_>) -> bool {
     if p.concepts.contains(name) {
         return true;
     }
-    !lookahead::is_type_name(p, scan.last)
+    // Without a name after it, as in `EnableIf<X> = 0`, the name is the type of a parameter
+    // that is not a type.
+    matches!(p.kind_at(scan.end), IDENT | DOT3)
+        && !lookahead::is_type_name(p, scan.last)
         && (scan.template || scan.qualified && name.first().is_some_and(u8::is_ascii_lowercase))
 }

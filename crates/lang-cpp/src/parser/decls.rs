@@ -106,6 +106,14 @@ pub(super) fn declaration(p: &mut P<'_, '_>, place: Place) {
     }
     let scope = if matches!(place, Place::Block | Place::For | Place::Condition) { Scope::Block } else { Scope::Outside };
     let d = p.start();
+    if place == Place::Member && p.at(COLON) && specs.typed {
+        // An unnamed bit-field, as in `unsigned : 4;`.
+        declarator_rest(p, place, types::Info::default());
+        d.complete(p, INIT_DECLARATOR);
+        end_declaration(p);
+        m.complete(p, DECLARATION);
+        return;
+    }
     p.macro_params = !specs.typed && place == Place::File;
     let info = types::declarator(p, Mode::Named, scope);
     p.macro_params = false;
@@ -256,7 +264,7 @@ pub(super) fn macro_invocation_ahead(p: &P<'_, '_>) -> bool {
         SEMICOLON | R_BRACE => return true,
         kind if kind == SyntaxKind::EOF => return true,
         // A name alone on its line before another declaration or the end of a list.
-        _ => return p.newline_before(at + 1) && declaration_start_at(p, at + 1),
+        _ => return p.newline_before(at + 1) && (declaration_start_at(p, at + 1) || macro_line_at(p, at + 1)),
     };
     match p.kind_at(after) {
         SEMICOLON | R_BRACE => true,
@@ -280,6 +288,19 @@ fn declaration_start_at(p: &P<'_, '_>, at: usize) -> bool {
         R_BRACE | STATIC_ASSERT_KW | NAMESPACE_KW | TEMPLATE_KW | USING_KW | PUBLIC_KW | PRIVATE_KW
         | PROTECTED_KW | TILDE => true,
         kind => SPECIFIER_START.contains(kind) && kind != ATTRIBUTE_KW,
+    }
+}
+
+/// Whether the line that starts at `at`, after a name alone on its line, starts with what
+/// shows that name to be a macro: a keyword, a macro call such as
+/// `FOLLY_GNU_DISABLE_WARNING("-Wshadow")`, or another name alone on its line.
+fn macro_line_at(p: &P<'_, '_>, at: usize) -> bool {
+    match p.kind_at(at) {
+        IDENT => {
+            p.newline_before(at + 1) && !matches!(p.kind_at(at + 1), SEMICOLON | EQ | L_PAREN | L_BRACK)
+                || lookahead::looks_like_attribute(p, at) && !matches!(p.kind_at(at + 1), SEMICOLON | EQ)
+        }
+        kind => KEYWORDS.contains(kind) && !matches!(kind, OPERATOR_KW | CONST_KW | VOLATILE_KW),
     }
 }
 
@@ -437,6 +458,10 @@ pub(super) fn using(p: &mut P<'_, '_>) {
         if !p.eat(COMMA) {
             break;
         }
+    }
+    // Attribute macros after the names, as in `using std::make_unique ABSL_REFACTOR_INLINE;`.
+    while p.at(IDENT) && lookahead::looks_like_attribute(p, p.pos()) {
+        types::macro_specifier(p);
     }
     end_declaration(p);
     m.complete(p, USING_DECL);

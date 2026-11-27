@@ -212,7 +212,11 @@ pub(super) fn match_angles(kinds: &[SyntaxKind]) -> Vec<u32> {
             }
             L_PAREN | L_BRACK => depth += 1,
             L_BRACE => {
-                drop_level(&mut open, depth);
+                // A braced initializer after a type in template arguments, as in
+                // `X<is_same<T, U>{}>`, leaves the arguments open.
+                if !matches!(previous, GT | IDENT) {
+                    drop_level(&mut open, depth);
+                }
                 depth += 1;
             }
             R_PAREN | R_BRACK | R_BRACE => {
@@ -260,7 +264,7 @@ pub(super) enum Ctx {
 impl P<'_, '_> {
     /// The `>` that closes the `<` at `lt` as template arguments, if one does, and whether
     /// expression operators stand between them.
-    fn angle(&self, lt: usize) -> Option<(usize, bool)> {
+    pub(super) fn angle(&self, lt: usize) -> Option<(usize, bool)> {
         let entry = self.angles.get(lt).copied().unwrap_or(NONE);
         (entry != NONE).then_some(((entry & !STRONG) as usize, entry & STRONG != 0))
     }
@@ -314,6 +318,9 @@ pub(super) fn template_args_at(p: &P<'_, '_>, name: usize, ctx: Ctx) -> Option<u
             | STAR
             | PIPE2
             | EQ
+            | EQ2
+            | NEQ
+            | QUESTION
             | IDENT
     ) || KEYWORDS.contains(after);
     follows.then_some(closer)
