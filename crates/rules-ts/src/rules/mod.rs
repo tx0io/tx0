@@ -40,6 +40,9 @@ mod wrong_loop_direction;
 
 // Maintainability, conventions and security patterns.
 mod anonymous_default_export;
+mod apply_for_spread;
+mod arguments_object;
+mod array_literal_candidate;
 mod bare_block;
 mod blanket_lint_disable;
 mod blocking_dialog;
@@ -48,6 +51,7 @@ mod boolean_ternary;
 mod branch_count;
 mod broken_cipher;
 mod broken_hash_function;
+mod call_with_same_this;
 mod calls;
 mod case_count;
 mod cipher_without_iv;
@@ -63,6 +67,7 @@ mod cookie_without_http_only;
 mod cookie_without_secure;
 mod cors_any_origin;
 mod csp_unsafe_source;
+mod date_for_timestamp;
 mod deep_function_nesting;
 mod default_before_case;
 mod default_parameter_before_required;
@@ -74,19 +79,27 @@ mod else_if_without_else;
 mod empty_import_list;
 mod exported_let;
 mod file_length;
+mod for_as_while;
 mod for_counter_changed_in_body;
 mod function_naming;
+mod global_number_function;
 mod hardcoded_credential;
 mod hardcoded_ip_address;
+mod has_own_property_call;
 mod hostname_check_disabled;
 mod identical_function_bodies;
 mod jwt_none_algorithm;
 mod label_on_non_loop;
+mod legacy_octal_escape;
+mod legacy_octal_number;
+mod line_continuation_string;
 mod line_length;
 mod link_target_blank;
 mod logical_operator_count;
 mod lonely_if_in_else;
 mod long_function_body;
+mod map_then_flat;
+mod math_pow_call;
 mod message_origin_unchecked;
 mod namespace_declaration;
 mod naming;
@@ -95,6 +108,10 @@ mod nested_conditional_expression;
 mod nesting_depth;
 mod nesting_weighted_complexity;
 mod new_on_lowercase_name;
+mod node_builtin_without_protocol;
+mod object_assign_copy;
+mod object_constructor_call;
+mod object_shorthand;
 mod parameter_count;
 mod parameter_reassigned;
 mod pointless_final_jump;
@@ -102,6 +119,9 @@ mod post_message_any_origin;
 mod private_key_literal;
 mod react_raw_html;
 mod redundant_boolean_cast;
+mod redundant_computed_key;
+mod redundant_escape;
+mod rename_to_same_name;
 mod require_in_module;
 mod restricted_name_shadowed;
 mod return_count;
@@ -112,12 +132,15 @@ mod self_import;
 mod shadowed_variable;
 mod shape;
 mod sql_string_building;
+mod string_escapes;
+mod substr_call;
 mod switch_in_switch;
 mod switch_without_default;
 mod template_in_template;
 mod tiny_switch;
 mod tls_verification_disabled;
 mod todo_comment;
+mod trim_left_right;
 mod triple_slash_reference;
 mod undefined_initializer;
 mod unread_private_member;
@@ -169,8 +192,16 @@ pub fn all() -> Vec<Box<dyn Rule>> {
     rules
 }
 
-/// The rules for maintainability, conventions and security patterns.
+/// The rules for maintainability, conventions and security patterns, by family.
 fn maintainability() -> Vec<Box<dyn Rule>> {
+    [metrics(), structure(), security(), declarations(), conventions(), builtins()]
+        .into_iter()
+        .flatten()
+        .collect()
+}
+
+/// Limits on the size and shape of functions, classes and files.
+fn metrics() -> Vec<Box<dyn Rule>> {
     vec![
         Box::new(long_function_body::LongFunctionBody::new()),
         Box::new(parameter_count::ParameterCount::new()),
@@ -184,6 +215,12 @@ fn maintainability() -> Vec<Box<dyn Rule>> {
         Box::new(deep_function_nesting::DeepFunctionNesting::new()),
         Box::new(line_length::LineLength::new()),
         Box::new(class_member_count::ClassMemberCount::new()),
+    ]
+}
+
+/// Redundant and convoluted statements and expressions.
+fn structure() -> Vec<Box<dyn Rule>> {
+    vec![
         Box::new(nested_conditional_expression::NestedConditionalExpression::new()),
         Box::new(switch_in_switch::SwitchInSwitch::new()),
         Box::new(template_in_template::TemplateInTemplate::new()),
@@ -203,6 +240,13 @@ fn maintainability() -> Vec<Box<dyn Rule>> {
         Box::new(bare_block::BareBlock::new()),
         Box::new(pointless_final_jump::PointlessFinalJump::new()),
         Box::new(undefined_initializer::UndefinedInitializer::new()),
+        Box::new(useless_constructor::UselessConstructor::new()),
+    ]
+}
+
+/// Insecure configuration, weak cryptography and secrets.
+fn security() -> Vec<Box<dyn Rule>> {
+    vec![
         Box::new(hostname_check_disabled::HostnameCheckDisabled::new()),
         Box::new(weak_tls_version::WeakTlsVersion::new()),
         Box::new(weak_key_size::WeakKeySize::new()),
@@ -218,7 +262,6 @@ fn maintainability() -> Vec<Box<dyn Rule>> {
         Box::new(csp_unsafe_source::CspUnsafeSource::new()),
         Box::new(security_header_disabled::SecurityHeaderDisabled::new()),
         Box::new(dotfiles_served::DotfilesServed::new()),
-        Box::new(useless_constructor::UselessConstructor::new()),
         Box::new(broken_hash_function::BrokenHashFunction::new()),
         Box::new(broken_cipher::BrokenCipher::new()),
         Box::new(cipher_without_iv::CipherWithoutIv::new()),
@@ -229,6 +272,13 @@ fn maintainability() -> Vec<Box<dyn Rule>> {
         Box::new(react_raw_html::ReactRawHtml::new()),
         Box::new(world_writable_mode::WorldWritableMode::new()),
         Box::new(link_target_blank::LinkTargetBlank::new()),
+        Box::new(hardcoded_ip_address::HardcodedIpAddress::new()),
+    ]
+}
+
+/// Declarations, scopes, imports and exports.
+fn declarations() -> Vec<Box<dyn Rule>> {
+    vec![
         Box::new(parameter_reassigned::ParameterReassigned::new()),
         Box::new(restricted_name_shadowed::RestrictedNameShadowed::new()),
         Box::new(var_redeclared::VarRedeclared::new()),
@@ -243,6 +293,12 @@ fn maintainability() -> Vec<Box<dyn Rule>> {
         Box::new(closure_over_loop_variable::ClosureOverLoopVariable::new()),
         Box::new(unread_private_member::UnreadPrivateMember::new()),
         Box::new(anonymous_default_export::AnonymousDefaultExport::new()),
+    ]
+}
+
+/// Naming, comments and module conventions.
+fn conventions() -> Vec<Box<dyn Rule>> {
+    vec![
         Box::new(class_naming::ClassNaming::new()),
         Box::new(function_naming::FunctionNaming::new()),
         Box::new(variable_naming::VariableNaming::new()),
@@ -256,7 +312,34 @@ fn maintainability() -> Vec<Box<dyn Rule>> {
         Box::new(identical_function_bodies::IdenticalFunctionBodies::new()),
         Box::new(concat_instead_of_template::ConcatInsteadOfTemplate::new()),
         Box::new(blocking_dialog::BlockingDialog::new()),
-        Box::new(hardcoded_ip_address::HardcodedIpAddress::new()),
+    ]
+}
+
+/// Literals and built-ins written the long way or the old way.
+fn builtins() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(legacy_octal_number::LegacyOctalNumber::new()),
+        Box::new(redundant_escape::RedundantEscape::new()),
+        Box::new(legacy_octal_escape::LegacyOctalEscape::new()),
+        Box::new(line_continuation_string::LineContinuationString::new()),
+        Box::new(rename_to_same_name::RenameToSameName::new()),
+        Box::new(object_shorthand::ObjectShorthand::new()),
+        Box::new(redundant_computed_key::RedundantComputedKey::new()),
+        Box::new(array_literal_candidate::ArrayLiteralCandidate::new()),
+        Box::new(object_constructor_call::ObjectConstructorCall::new()),
+        Box::new(arguments_object::ArgumentsObject::new()),
+        Box::new(call_with_same_this::CallWithSameThis::new()),
+        Box::new(apply_for_spread::ApplyForSpread::new()),
+        Box::new(object_assign_copy::ObjectAssignCopy::new()),
+        Box::new(has_own_property_call::HasOwnPropertyCall::new()),
+        Box::new(date_for_timestamp::DateForTimestamp::new()),
+        Box::new(map_then_flat::MapThenFlat::new()),
+        Box::new(trim_left_right::TrimLeftRight::new()),
+        Box::new(global_number_function::GlobalNumberFunction::new()),
+        Box::new(math_pow_call::MathPowCall::new()),
+        Box::new(substr_call::SubstrCall::new()),
+        Box::new(node_builtin_without_protocol::NodeBuiltinWithoutProtocol::new()),
+        Box::new(for_as_while::ForAsWhile::new()),
     ]
 }
 
