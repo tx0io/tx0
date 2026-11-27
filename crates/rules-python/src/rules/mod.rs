@@ -8,10 +8,13 @@ use tx0_rule::Rule;
 
 mod assert_tuple;
 mod bare_except;
+mod duplicate_condition;
 mod duplicate_dict_key;
 mod finally_control_flow;
 mod fstring_without_placeholders;
+mod identical_branches;
 mod identical_operands;
+mod init_return_value;
 mod is_literal;
 mod mutable_default_argument;
 mod none_comparison;
@@ -19,6 +22,7 @@ mod percent_format;
 mod raise_not_implemented;
 mod redefined_function;
 mod self_assignment;
+mod unraised_exception;
 mod unreachable_code;
 
 /// Every rule of the pack.
@@ -35,6 +39,10 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(identical_operands::IdenticalOperands::new()),
         Box::new(unreachable_code::UnreachableCode::new()),
         Box::new(redefined_function::RedefinedFunction::new()),
+        Box::new(duplicate_condition::DuplicateCondition::new()),
+        Box::new(identical_branches::IdenticalBranches::new()),
+        Box::new(unraised_exception::UnraisedException::new()),
+        Box::new(init_return_value::InitReturnValue::new()),
         Box::new(mutable_default_argument::MutableDefaultArgument::new()),
         Box::new(bare_except::BareExcept::new()),
         Box::new(fstring_without_placeholders::FstringWithoutPlaceholders::new()),

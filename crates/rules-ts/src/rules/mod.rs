@@ -11,25 +11,32 @@ mod async_promise_executor;
 mod await_in_loop;
 mod cond_assign;
 mod constant_binary_expression;
+mod delete_variable;
 mod duplicate_case;
 mod duplicate_class_member;
 mod duplicate_condition;
 mod duplicate_key;
+mod duplicate_parameter;
 mod eqeqeq;
 mod fallthrough;
+mod identical_branches;
 mod identical_operands;
 mod loss_of_precision;
 mod nan_comparison;
 mod negative_zero_comparison;
+mod new_non_constructor;
 mod no_var;
 mod prefer_const;
 mod self_assignment;
 mod self_comparison;
 mod sparse_array;
+mod swapped_assign_operator;
 mod typeof_comparison;
 mod unreachable_code;
 mod unsafe_finally;
 mod unsafe_negation;
+mod unthrown_error;
+mod wrong_loop_direction;
 
 /// Every rule of the pack.
 #[must_use]
@@ -50,6 +57,13 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(async_promise_executor::AsyncPromiseExecutor::new()),
         Box::new(loss_of_precision::LossOfPrecision::new()),
         Box::new(constant_binary_expression::ConstantBinaryExpression::new()),
+        Box::new(identical_branches::IdenticalBranches::new()),
+        Box::new(wrong_loop_direction::WrongLoopDirection::new()),
+        Box::new(unthrown_error::UnthrownError::new()),
+        Box::new(swapped_assign_operator::SwappedAssignOperator::new()),
+        Box::new(new_non_constructor::NewNonConstructor::new()),
+        Box::new(delete_variable::DeleteVariable::new()),
+        Box::new(duplicate_parameter::DuplicateParameter::new()),
         Box::new(sparse_array::SparseArray::new()),
         Box::new(await_in_loop::AwaitInLoop::new()),
         Box::new(cond_assign::CondAssign::new()),

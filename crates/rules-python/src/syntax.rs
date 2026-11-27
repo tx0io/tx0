@@ -1,8 +1,8 @@
 //! Questions about Python syntax that several rules ask.
 
 use tx0_python::kind::{
-    AWAIT_EXPR, CALL_EXPR, CLASS_DEF, FUNCTION_DEF, LAMBDA_EXPR, NAMED_EXPR, PAREN_EXPR, STRING, STRING_LIT,
-    YIELD_EXPR,
+    AWAIT_EXPR, BLOCK, CALL_EXPR, CLASS_DEF, ELIF_CLAUSE, ELSE_CLAUSE, FUNCTION_DEF, IF_STMT, LAMBDA_EXPR,
+    NAMED_EXPR, PAREN_EXPR, STRING, STRING_LIT, YIELD_EXPR,
 };
 use tx0_rule::Context;
 use tx0_syntax::{SyntaxKind, SyntaxNode};
@@ -13,6 +13,44 @@ pub(crate) fn same_tokens(a: SyntaxNode<'_>, b: SyntaxNode<'_>) -> bool {
         n.tokens().filter(|t| !t.text().is_empty()).map(|t| (t.kind(), t.text()))
     }
     significant(a).eq(significant(b))
+}
+
+/// Whether two blocks hold the same statements, ignoring whitespace and comments.
+pub(crate) fn same_statements(a: SyntaxNode<'_>, b: SyntaxNode<'_>) -> bool {
+    a.children().count() == b.children().count()
+        && a.children().zip(b.children()).all(|(a, b)| same_tokens(a, b))
+}
+
+/// The branches of an `if` statement: the condition and block of the `if` and of each
+/// `elif`, in order, and the block of the `else`, if any.
+pub(crate) struct If<'a> {
+    pub(crate) branches: Vec<(SyntaxNode<'a>, SyntaxNode<'a>)>,
+    pub(crate) otherwise: Option<SyntaxNode<'a>>,
+}
+
+impl<'a> If<'a> {
+    /// The branches of an `IF_STMT`, or `None` if a part is missing.
+    pub(crate) fn of(stmt: SyntaxNode<'a>) -> Option<Self> {
+        if stmt.kind() != IF_STMT {
+            return None;
+        }
+        let pair = |node: SyntaxNode<'a>| -> Option<(SyntaxNode<'a>, SyntaxNode<'a>)> {
+            let mut children = node.children();
+            let condition = children.next()?;
+            let block = children.next().filter(|b| b.kind() == BLOCK)?;
+            Some((condition, block))
+        };
+        let mut branches = vec![pair(stmt)?];
+        let mut otherwise = None;
+        for clause in stmt.children().skip(2) {
+            match clause.kind() {
+                k if k == ELIF_CLAUSE => branches.push(pair(clause)?),
+                k if k == ELSE_CLAUSE => otherwise = Some(clause.child(BLOCK)?),
+                _ => return None,
+            }
+        }
+        Some(Self { branches, otherwise })
+    }
 }
 
 /// Whether evaluating the expression may have effects or give a different value each time,
