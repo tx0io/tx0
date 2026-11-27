@@ -35,13 +35,15 @@
 
 use std::borrow::Cow;
 use std::cell::RefCell;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
+use std::hash::{BuildHasherDefault, Hasher};
+use std::mem::take;
 use std::rc::Rc;
 
 use tx0_go::kind::*;
 use tx0_ir::{
-    BlockId, Body, BodyFlags, BodyKind, Builder, Callee, Constant, Edge, FuncKey, Inst, OpKind, ParamKind,
-    Place, Span, Terminator, ValueId, Var,
+    BlockId, Body, BodyFlags, BodyKind, Builder, Callee, Constant, Edge, FuncKey, OpKind, ParamKind, Place,
+    Span, Terminator, ValueId, Var,
 };
 use tx0_rule::Context;
 use tx0_syntax::{Element, NodeId, SyntaxKind, SyntaxNode, SyntaxTree, TokenId};
@@ -116,29 +118,57 @@ impl Lowering {
         if let Some((_, bodies)) = self.done.borrow().iter().find(|(node, _)| *node == func.id()) {
             return Rc::clone(bodies);
         }
-        let bodies: Rc<[LoweredBody]> = lower_function(&mut shared(func.tree(), scopes), func).into();
+        let bodies: Rc<[LoweredBody]> =
+            with_shared(func.tree(), scopes, |shared| lower_function(shared, func)).into();
         self.done.borrow_mut().push((func.id(), Rc::clone(&bodies)));
         bodies
     }
 }
 
-fn shared<'a, 'r>(tree: &'a SyntaxTree, scopes: &'r Scopes<'a>) -> Shared<'a, 'r> {
+/// Frames whose builder has room for more values than this are not kept for the next
+/// file, so that one huge function does not keep its memory for the life of the thread.
+const KEEP_CAPACITY: usize = 1 << 15;
+
+thread_local! {
+    /// Frames kept from one file to the next on this thread.
+    static SPARE: RefCell<Vec<Frame>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Runs `f` with what the bodies of a file share, with the frames this thread kept.
+fn with_shared<'a, R>(
+    tree: &'a SyntaxTree,
+    scopes: &Scopes<'a>,
+    f: impl FnOnce(&mut Shared<'a, '_>) -> R,
+) -> R {
     let package = tree
         .root()
         .child(PACKAGE_CLAUSE)
         .and_then(|p| p.child_token(IDENT))
         .map(|t| String::from_utf8_lossy(t.text()).into_owned())
         .unwrap_or_default();
-    Shared { scopes, package, cells: HashSet::new(), errors: Vec::new(), defers: Vec::new(), out: Vec::new() }
+    let mut shared = Shared {
+        scopes,
+        package,
+        cells: Vec::new(),
+        errors: Vec::new(),
+        defers: Vec::new(),
+        out: Vec::new(),
+        spare: SPARE.with(RefCell::take),
+    };
+    let result = f(&mut shared);
+    shared.spare.retain(|frame| frame.b.capacity() <= KEEP_CAPACITY);
+    SPARE.with(|spare| spare.replace(shared.spare));
+    result
 }
 
 fn lower_file(tree: &SyntaxTree, scopes: &Scopes<'_>) -> Lowered {
-    let mut shared = shared(tree, scopes);
-    let mut bodies = Vec::new();
-    for item in functions(tree) {
-        bodies.extend(lower_function(&mut shared, item));
-    }
-    Lowered { bodies }
+    with_shared(tree, scopes, |shared| {
+        let mut bodies = Vec::new();
+        for item in functions(tree) {
+            bodies.extend(lower_function(shared, item));
+        }
+        Lowered { bodies }
+    })
 }
 
 /// Lowers a function of [`functions`] and the literals inside it, in the order of their
@@ -161,7 +191,7 @@ fn lower_function<'a>(shared: &mut Shared<'a, '_>, item: SyntaxNode<'a>) -> Vec<
     }
     let kind = if item.child(RECEIVER).is_some() { BodyKind::Method } else { BodyKind::Function };
     let (body, _) = Fn::lower(shared, item, path, kind);
-    let mut out = std::mem::take(&mut shared.out);
+    let mut out = take(&mut shared.out);
     out.push(LoweredBody { node: item.id(), body });
     out.sort_by_key(|b| b.node);
     out
@@ -189,6 +219,13 @@ fn span(node: SyntaxNode<'_>) -> Span {
 /// The text of a node on one line, for symbols such as type names.
 fn text(node: SyntaxNode<'_>) -> String {
     let mut out = String::new();
+    text_into(node, &mut out);
+    out
+}
+
+/// Writes the text of a node on one line into `out`, after clearing it.
+fn text_into(node: SyntaxNode<'_>, out: &mut String) {
+    out.clear();
     for token in node.tokens() {
         let bytes = token.text();
         if !out.is_empty() && token.leading_trivia().next().is_some() && !bytes.is_empty() {
@@ -196,7 +233,6 @@ fn text(node: SyntaxNode<'_>) -> String {
         }
         out.push_str(&String::from_utf8_lossy(bytes));
     }
-    out
 }
 
 fn is_local(kind: DeclKind) -> bool {
@@ -219,10 +255,10 @@ pub(crate) fn local(scopes: &Scopes<'_>, expr: SyntaxNode<'_>) -> Option<TokenId
 /// The variables of a function and its literals that need cells: those whose address
 /// is taken, and those captured by a literal and assigned besides their declaration, or
 /// named results that a literal captures, which every `return` assigns.
-fn cells(scopes: &Scopes<'_>, func: SyntaxNode<'_>) -> HashSet<TokenId> {
+fn cells(scopes: &Scopes<'_>, func: SyntaxNode<'_>) -> Vec<TokenId> {
     let owners = Owners::new(func);
     let owner = |token: TokenId| owners.of(token);
-    let (mut captured, mut written, mut cells) = (HashSet::new(), HashSet::new(), HashSet::new());
+    let (mut captured, mut written, mut cells) = (Vec::new(), Vec::new(), Vec::new());
     for name in func.descendants().filter(|n| n.kind() == NAME) {
         let Target::Decl(decl) = scopes.resolve(name) else { continue };
         if !is_local(decl.kind) || decl.package_level {
@@ -231,9 +267,9 @@ fn cells(scopes: &Scopes<'_>, func: SyntaxNode<'_>) -> HashSet<TokenId> {
         let Some(token) = name.first_token() else { continue };
         let key = decl.name.id();
         if owner(token.id()) != owner(key) {
-            captured.insert(key);
+            captured.push(key);
             if decl.kind == DeclKind::Result {
-                cells.insert(key);
+                cells.push(key);
             }
         }
         let parent = name.parent().map(|p| (p, p.kind()));
@@ -242,7 +278,7 @@ fn cells(scopes: &Scopes<'_>, func: SyntaxNode<'_>) -> HashSet<TokenId> {
             up = p;
         }
         if up.parent().is_some_and(|p| p.kind() == UNARY_EXPR && p.child_token(AMP).is_some()) {
-            cells.insert(key);
+            cells.push(key);
         }
         let assigned = match parent {
             Some((_, k)) if k == INC_DEC_STMT => true,
@@ -257,10 +293,14 @@ fn cells(scopes: &Scopes<'_>, func: SyntaxNode<'_>) -> HashSet<TokenId> {
             _ => false,
         };
         if assigned {
-            written.insert(key);
+            written.push(key);
         }
     }
-    cells.extend(captured.intersection(&written).copied());
+    written.sort_unstable();
+    written.dedup();
+    cells.extend(captured.into_iter().filter(|key| written.binary_search(key).is_ok()));
+    cells.sort_unstable();
+    cells.dedup();
     cells
 }
 
@@ -338,13 +378,80 @@ fn scan(func: SyntaxNode<'_>) -> (Vec<u32>, Vec<(u32, NodeId)>) {
 struct Shared<'a, 'r> {
     scopes: &'r Scopes<'a>,
     package: String,
-    /// The variables that need cells, for the function being lowered and its literals.
-    cells: HashSet<TokenId>,
+    /// The variables that need cells, for the function being lowered and its literals,
+    /// sorted.
+    cells: Vec<TokenId>,
     /// The `ERROR` nodes of that function, in preorder.
     errors: Vec<u32>,
     /// Its `defer` statements, by the function or literal they belong to.
     defers: Vec<(u32, NodeId)>,
     out: Vec<LoweredBody>,
+    /// Frames of bodies lowered before, for the next ones; literals inside a body take
+    /// one each while it is lowered.
+    spare: Vec<Frame>,
+}
+
+impl Shared<'_, '_> {
+    fn is_cell(&self, token: TokenId) -> bool {
+        self.cells.binary_search(&token).is_ok()
+    }
+}
+
+/// The builder and buffers that the lowering of a body needs, kept for the next body.
+#[derive(Debug)]
+struct Frame {
+    b: Builder,
+    slots: HashMap<TokenId, Slot, Fast>,
+    captures: Vec<TokenId>,
+    breakables: Vec<Breakable>,
+    labels: Vec<(NodeId, BlockId)>,
+    results: Vec<ResultSlot>,
+    scratch: String,
+    stack: Vec<ValueId>,
+    targets: Vec<Lhs>,
+}
+
+impl Frame {
+    fn new(key: FuncKey, kind: BodyKind, span: Span) -> Self {
+        Self {
+            b: Builder::new(key, kind, span),
+            slots: HashMap::default(),
+            captures: Vec::new(),
+            breakables: Vec::new(),
+            labels: Vec::new(),
+            results: Vec::new(),
+            scratch: String::new(),
+            stack: Vec::new(),
+            targets: Vec::new(),
+        }
+    }
+}
+
+/// A fast hash for token ids, after the one of Firefox and rustc. The map it is used for
+/// is only looked up, never iterated, so its order cannot reach any output.
+type Fast = BuildHasherDefault<FastHasher>;
+
+#[derive(Default)]
+struct FastHasher(u64);
+
+impl Hasher for FastHasher {
+    fn finish(&self) -> u64 {
+        self.0
+    }
+
+    fn write(&mut self, bytes: &[u8]) {
+        for &byte in bytes {
+            self.write_u64(u64::from(byte));
+        }
+    }
+
+    fn write_u32(&mut self, n: u32) {
+        self.write_u64(u64::from(n));
+    }
+
+    fn write_u64(&mut self, n: u64) {
+        self.0 = (self.0.rotate_left(5) ^ n).wrapping_mul(0x51_7c_c1_b7_27_22_0a_95);
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -389,7 +496,7 @@ struct Fn<'a, 'r, 's> {
     cur: BlockId,
     node: SyntaxNode<'a>,
     path: String,
-    slots: HashMap<TokenId, Slot>,
+    slots: HashMap<TokenId, Slot, Fast>,
     captures: Vec<TokenId>,
     breakables: Vec<Breakable>,
     /// The block of each label, in the order the labels were met.
@@ -402,6 +509,11 @@ struct Fn<'a, 'r, 's> {
     depth: u32,
     /// A buffer for symbol texts.
     scratch: String,
+    /// Values being collected for an instruction, such as arguments, above those that
+    /// enclosing expressions collect.
+    stack: Vec<ValueId>,
+    /// Targets of assignments being lowered, likewise.
+    targets: Vec<Lhs>,
 }
 
 impl<'a, 'r, 's> Fn<'a, 'r, 's> {
@@ -414,23 +526,32 @@ impl<'a, 'r, 's> Fn<'a, 'r, 's> {
         kind: BodyKind,
     ) -> (Body, Vec<(TokenId, bool)>) {
         let key = FuncKey { package: shared.package.as_str().into(), path: path.as_str().into() };
+        let frame = match shared.spare.pop() {
+            Some(mut frame) => {
+                frame.b.reset(key, kind, span(node));
+                frame
+            }
+            None => Frame::new(key, kind, span(node)),
+        };
         let mut f = Fn {
             shared,
-            b: Builder::new(key.clone(), kind, span(node)),
+            b: frame.b,
             cur: BlockId::ENTRY,
             node,
             path,
-            slots: HashMap::new(),
-            captures: Vec::new(),
-            breakables: Vec::new(),
-            labels: Vec::new(),
+            slots: frame.slots,
+            captures: frame.captures,
+            breakables: frame.breakables,
+            labels: frame.labels,
             handler: None,
             ret: None,
-            results: Vec::new(),
+            results: frame.results,
             closures: 0,
             fallthrough: None,
             depth: 0,
-            scratch: String::new(),
+            scratch: frame.scratch,
+            stack: frame.stack,
+            targets: frame.targets,
         };
         f.cur = f.b.entry();
         let tokens = node.token_ids().len();
@@ -448,20 +569,47 @@ impl<'a, 'r, 's> Fn<'a, 'r, 's> {
         }
         f.ret(None, span(node));
         f.finish_defers();
-        for (_, label) in std::mem::take(&mut f.labels) {
-            f.b.seal(label);
+        for i in 0..f.labels.len() {
+            f.b.seal(f.labels[i].1);
         }
-        let captures: Vec<(TokenId, bool)> =
-            f.captures.iter().map(|&t| (t, f.shared.cells.contains(&t))).collect();
-        let body = if let Ok(body) = f.b.finish() {
+        let captures: Vec<(TokenId, bool)> = f.captures.iter().map(|&t| (t, f.shared.is_cell(t))).collect();
+        let body = if let Ok(body) = f.b.build() {
             body
         } else {
-            let mut b = Builder::new(key, kind, span(node));
-            b.set_flag(BodyFlags::OPAQUE);
-            b.terminate(b.entry(), Terminator::Unreachable, span(node));
-            b.finish().unwrap_or_else(|_| unreachable!("a single terminated block"))
+            let key = FuncKey { package: f.shared.package.as_str().into(), path: f.path.as_str().into() };
+            f.b.reset(key, kind, span(node));
+            f.b.set_flag(BodyFlags::OPAQUE);
+            let entry = f.b.entry();
+            f.b.terminate(entry, Terminator::Unreachable, span(node));
+            f.b.build().unwrap_or_else(|_| unreachable!("a single terminated block"))
         };
+        f.into_frame();
         (body, captures)
+    }
+
+    /// Gives the builder and buffers back for the next body.
+    fn into_frame(self) {
+        let Fn {
+            shared,
+            b,
+            mut slots,
+            mut captures,
+            mut breakables,
+            mut labels,
+            mut results,
+            scratch,
+            mut stack,
+            mut targets,
+            ..
+        } = self;
+        slots.clear();
+        captures.clear();
+        breakables.clear();
+        labels.clear();
+        results.clear();
+        stack.clear();
+        targets.clear();
+        shared.spare.push(Frame { b, slots, captures, breakables, labels, results, scratch, stack, targets });
     }
 
     // Blocks and variables.
@@ -485,10 +633,19 @@ impl<'a, 'r, 's> Fn<'a, 'r, 's> {
         self.terminate(Terminator::Goto(Edge::to(target)), at);
     }
 
-    fn opaque(&mut self, what: &str, args: Vec<ValueId>, at: Span) -> ValueId {
+    fn opaque(&mut self, what: &str, args: &[ValueId], at: Span) -> ValueId {
         self.b.set_flag(BodyFlags::OPAQUE);
         let sym = self.b.intern(what);
-        self.b.op(self.cur, OpKind::Opaque(sym), args, at)
+        self.b.op_with(self.cur, OpKind::Opaque(sym), args, at)
+    }
+
+    /// An opaque value of the values on the stack above `mark`, which it takes off.
+    fn opaque_from(&mut self, what: &str, mark: usize, at: Span) -> ValueId {
+        self.b.set_flag(BodyFlags::OPAQUE);
+        let sym = self.b.intern(what);
+        let value = self.b.op_with(self.cur, OpKind::Opaque(sym), &self.stack[mark..], at);
+        self.stack.truncate(mark);
+        value
     }
 
     fn constant(&mut self, value: Constant, at: Span) -> ValueId {
@@ -504,7 +661,7 @@ impl<'a, 'r, 's> Fn<'a, 'r, 's> {
             Some(Slot::Value(var) | Slot::Cell(var)) => *var,
             None => self.b.new_var(&self.token_name(token)),
         };
-        if self.shared.cells.contains(&token) {
+        if self.shared.is_cell(token) {
             let cell = self.b.alloc(self.cur, None, at);
             self.b.store(self.cur, Place::Cell(cell), value, at);
             self.b.write_var(var, self.cur, cell);
@@ -526,7 +683,7 @@ impl<'a, 'r, 's> Fn<'a, 'r, 's> {
             // Declared in this body but not yet: read before its declaration.
             Slot::Value(var)
         } else {
-            let by_cell = self.shared.cells.contains(&token);
+            let by_cell = self.shared.is_cell(token);
             let value = self.b.add_capture(&name, by_cell, Span::default());
             self.b.write_var(var, BlockId::ENTRY, value);
             self.captures.push(token);
@@ -653,35 +810,49 @@ impl<'a, 'r, 's> Fn<'a, 'r, 's> {
         })
     }
 
-    fn read_results(&mut self, at: Span) -> Vec<ValueId> {
-        let results = self.results.clone();
-        results
-            .into_iter()
-            .map(|slot| match slot {
+    /// Pushes the values of the results onto the stack.
+    fn read_results(&mut self, at: Span) {
+        for i in 0..self.results.len() {
+            let value = match self.results[i] {
                 ResultSlot::Named(token) => self.read_local(token, at),
                 ResultSlot::Hidden(var) => self.b.read_var(var, self.cur),
-            })
-            .collect()
+            };
+            self.stack.push(value);
+        }
     }
 
-    /// Returns, with the given values or, for a bare return, the named results.
-    fn ret(&mut self, values: Option<Vec<ValueId>>, at: Span) {
+    /// Returns the values of the results, read here.
+    fn return_results(&mut self, at: Span) {
+        let mark = self.stack.len();
+        self.read_results(at);
+        self.b.terminate_return(self.cur, &self.stack[mark..], at);
+        self.stack.truncate(mark);
+    }
+
+    /// Returns with the values on the stack above `mark`, which it takes off, or with
+    /// the named results for a bare return.
+    fn ret(&mut self, values: Option<usize>, at: Span) {
         if let Some(ret) = self.ret {
-            if let Some(values) = values {
-                for (slot, value) in self.results.clone().into_iter().zip(values) {
-                    match slot {
+            if let Some(mark) = values {
+                let n = self.results.len().min(self.stack.len() - mark);
+                for i in 0..n {
+                    let value = self.stack[mark + i];
+                    match self.results[i] {
                         ResultSlot::Named(token) => self.assign_local(token, value, at),
                         ResultSlot::Hidden(var) => self.b.write_var(var, self.cur, value),
                     }
                 }
+                self.stack.truncate(mark);
             }
             self.jump(ret, at);
         } else {
-            let values = match values {
-                Some(values) => values,
-                None => self.read_results(at),
-            };
-            self.terminate(Terminator::Return(values), at);
+            match values {
+                Some(mark) => {
+                    self.b.terminate_return(self.cur, &self.stack[mark..], at);
+                    self.stack.truncate(mark);
+                }
+                None => self.return_results(at),
+            }
         }
         self.dead();
     }
@@ -692,15 +863,14 @@ impl<'a, 'r, 's> Fn<'a, 'r, 's> {
         let deferred = self.b.intern("deferred");
         self.b.seal(ret);
         self.cur = ret;
-        let (after, _) = self.b.call(ret, Callee::Unknown(deferred), Vec::new(), 0, None, at);
+        let (after, _) = self.b.call_with(ret, Callee::Unknown(deferred), &[], 0, None, at);
         self.cur = after;
-        let values = self.read_results(at);
-        self.terminate(Terminator::Return(values), at);
+        self.return_results(at);
         self.b.seal(handler);
-        let (after, _) = self.b.call(handler, Callee::Unknown(deferred), Vec::new(), 0, None, at);
+        let (after, _) = self.b.call_with(handler, Callee::Unknown(deferred), &[], 0, None, at);
         self.cur = after;
         if self.may_recover() {
-            let recovered = self.b.intrinsic(self.cur, "go.recovered", Vec::new(), at);
+            let recovered = self.b.intrinsic_with(self.cur, "go.recovered", &[], at);
             let (yes, no) = (self.b.new_block(at), self.b.new_block(at));
             self.terminate(
                 Terminator::Branch { cond: recovered, then: Edge::to(yes), else_: Edge::to(no) },
@@ -709,8 +879,7 @@ impl<'a, 'r, 's> Fn<'a, 'r, 's> {
             self.b.seal(yes);
             self.b.seal(no);
             self.cur = yes;
-            let values = self.read_results(at);
-            self.terminate(Terminator::Return(values), at);
+            self.return_results(at);
             self.cur = no;
         }
         self.terminate(Terminator::Throw(thrown), at);
@@ -747,15 +916,18 @@ impl<'a> Fn<'a, '_, '_> {
             k if k == EXPR_STMT => {
                 if let Some(expr) = stmt.first_child().map(unparen) {
                     if expr.kind() == CALL_EXPR {
+                        let mark = self.stack.len();
                         self.call(expr, 0);
+                        self.stack.truncate(mark);
                     } else {
                         self.expr(expr);
                     }
                 }
             }
             k if k == SEND_STMT => {
-                let args: Vec<ValueId> = stmt.children().map(|e| self.expr(e)).collect();
-                self.effect("go.send", args, at);
+                let mark = self.stack.len();
+                self.push_exprs(stmt.children());
+                self.effect_from("go.send", mark, at);
             }
             k if k == INC_DEC_STMT => {
                 let Some(target) = stmt.first_child() else { return };
@@ -786,7 +958,7 @@ impl<'a> Fn<'a, '_, '_> {
                     self.dead();
                 }
                 None => {
-                    self.opaque("goto", Vec::new(), at);
+                    self.opaque("goto", &[], at);
                 }
             },
             k if k == FALLTHROUGH_STMT => {
@@ -819,7 +991,7 @@ impl<'a> Fn<'a, '_, '_> {
         let at = span(stmt);
         let label = self.shared.scopes.label(stmt).map(SyntaxNode::id);
         if stmt.child_token(IDENT).is_some() && label.is_none() {
-            self.opaque("branch", Vec::new(), at);
+            self.opaque("branch", &[], at);
             return;
         }
         let target = self
@@ -834,7 +1006,7 @@ impl<'a> Fn<'a, '_, '_> {
                 self.dead();
             }
             None => {
-                self.opaque("branch", Vec::new(), at);
+                self.opaque("branch", &[], at);
             }
         }
     }
@@ -848,9 +1020,19 @@ impl<'a> Fn<'a, '_, '_> {
         block
     }
 
-    fn effect(&mut self, name: &str, args: Vec<ValueId>, at: Span) {
-        let name = self.b.intern(name);
-        self.b.effect(self.cur, Inst::Intrinsic { dst: None, name, args }, at);
+    /// An intrinsic without result of the values on the stack above `mark`, which it
+    /// takes off.
+    fn effect_from(&mut self, name: &str, mark: usize, at: Span) {
+        self.b.intrinsic_effect(self.cur, name, &self.stack[mark..], at);
+        self.stack.truncate(mark);
+    }
+
+    /// Pushes the values of expressions onto the stack.
+    fn push_exprs(&mut self, exprs: impl Iterator<Item = SyntaxNode<'a>>) {
+        for expr in exprs {
+            let value = self.expr(expr);
+            self.stack.push(value);
+        }
     }
 
     fn assign_stmt(&mut self, stmt: SyntaxNode<'a>) {
@@ -903,9 +1085,9 @@ impl<'a> Fn<'a, '_, '_> {
         let current = match lhs {
             Lhs::Local { token, .. } => self.read_local(token, at),
             Lhs::Place(place) => self.b.load(self.cur, place, at),
-            Lhs::Discard | Lhs::Opaque => self.opaque("assignment", Vec::new(), at),
+            Lhs::Discard | Lhs::Opaque => self.opaque("assignment", &[], at),
         };
-        let value = self.b.op(self.cur, op, vec![current, operand], at);
+        let value = self.b.op_with(self.cur, op, &[current, operand], at);
         self.assign(lhs, value, at);
     }
 
@@ -916,42 +1098,63 @@ impl<'a> Fn<'a, '_, '_> {
         decl: Option<NodeId>,
         at: Span,
     ) {
-        let targets: Vec<SyntaxNode<'a>> = left.children().collect();
-        let lhs: Vec<Lhs> = targets.iter().map(|&t| self.lhs(t, decl)).collect();
-        let sources: Vec<SyntaxNode<'a>> = right.map(|r| r.children().collect()).unwrap_or_default();
-        let values = self.values_for(&sources, targets.len(), at);
-        for (lhs, value) in lhs.into_iter().zip(values) {
+        let first = self.targets.len();
+        for target in left.children() {
+            let lhs = self.lhs(target, decl);
+            self.targets.push(lhs);
+        }
+        let n = self.targets.len() - first;
+        let mark = self.stack.len();
+        self.values_for(right, n, at);
+        for i in 0..n {
+            let (lhs, value) = (self.targets[first + i], self.stack[mark + i]);
             self.assign(lhs, value, at);
         }
+        self.stack.truncate(mark);
+        self.targets.truncate(first);
     }
 
-    /// The values of `sources` for `n` targets: one each, or several from one call or
-    /// comma-ok expression.
-    fn values_for(&mut self, sources: &[SyntaxNode<'a>], n: usize, at: Span) -> Vec<ValueId> {
-        if sources.len() == n {
-            return sources.iter().map(|&s| self.expr(s)).collect();
+    /// Pushes the values of the expressions of `list` for `n` targets onto the stack: one
+    /// each, or several from one call or comma-ok expression.
+    fn values_for(&mut self, list: Option<SyntaxNode<'a>>, n: usize, at: Span) {
+        let sources = || list.into_iter().flat_map(SyntaxNode::children);
+        let count = sources().count();
+        if count == n {
+            self.push_exprs(sources());
+            return;
         }
-        if let [source] = sources {
-            return self.multi(*source, n);
+        if count == 1
+            && let Some(source) = sources().next()
+        {
+            self.multi(source, n);
+            return;
         }
-        let args: Vec<ValueId> = sources.iter().map(|&s| self.expr(s)).collect();
-        (0..n).map(|_| self.opaque("assignment", args.clone(), at)).collect()
+        let mark = self.stack.len();
+        self.push_exprs(sources());
+        let args = self.stack.len();
+        for _ in 0..n {
+            self.b.set_flag(BodyFlags::OPAQUE);
+            let sym = self.b.intern("assignment");
+            let value = self.b.op_with(self.cur, OpKind::Opaque(sym), &self.stack[mark..args], at);
+            self.stack.push(value);
+        }
+        self.stack.drain(mark..args);
     }
 
-    /// `n` values from one expression: the results of a call, or a value and whether it
-    /// was there, as `v, ok := m[k]`.
-    fn multi(&mut self, source: SyntaxNode<'a>, n: usize) -> Vec<ValueId> {
+    /// Pushes `n` values from one expression onto the stack: the results of a call, or a
+    /// value and whether it was there, as `v, ok := m[k]`.
+    fn multi(&mut self, source: SyntaxNode<'a>, n: usize) {
         let source = unparen(source);
         if source.kind() == CALL_EXPR {
-            return self.call(source, n);
+            self.call(source, n);
+            return;
         }
         let value = self.expr(source);
-        let mut values = vec![value];
-        while values.len() < n {
-            let ok = self.b.intrinsic(self.cur, "go.ok", vec![value], span(source));
-            values.push(ok);
+        self.stack.push(value);
+        for _ in 1..n {
+            let ok = self.b.intrinsic_with(self.cur, "go.ok", &[value], span(source));
+            self.stack.push(ok);
         }
-        values
     }
 
     /// Where an assignment to `target` goes, with the operands of the place evaluated.
@@ -1012,20 +1215,26 @@ impl<'a> Fn<'a, '_, '_> {
 
     fn var_spec(&mut self, spec: SyntaxNode<'a>) {
         let at = span(spec);
-        let names: Vec<_> = spec.child_tokens().filter(|t| t.kind() == IDENT).collect();
+        let names = || spec.child_tokens().filter(|t| t.kind() == IDENT);
         let ty = spec.children().find(|n| n.kind() != EXPR_LIST && n.kind() != SyntaxKind::ERROR);
-        let sources: Vec<SyntaxNode<'a>> =
-            spec.child(EXPR_LIST).map(|l| l.children().collect()).unwrap_or_default();
-        let values = if sources.is_empty() {
-            names.iter().map(|_| self.zero(ty, at)).collect()
+        let sources = spec.child(EXPR_LIST).filter(|l| l.first_child().is_some());
+        let mark = self.stack.len();
+        let n = names().count();
+        if sources.is_none() {
+            for _ in 0..n {
+                let zero = self.zero(ty, at);
+                self.stack.push(zero);
+            }
         } else {
-            self.values_for(&sources, names.len(), at)
-        };
-        for (name, value) in names.into_iter().zip(values) {
+            self.values_for(sources, n, at);
+        }
+        for (i, name) in names().enumerate() {
             if name.text() != b"_" {
+                let value = self.stack[mark + i];
                 self.declare_local(name.id(), value, at);
             }
         }
+        self.stack.truncate(mark);
     }
 
     /// The zero value of a type as written.
@@ -1036,7 +1245,7 @@ impl<'a> Fn<'a, '_, '_> {
             if [POINTER_TYPE, MAP_TYPE, SLICE_TYPE, CHAN_TYPE, FUNC_TYPE, INTERFACE_TYPE].contains(&kind) {
                 Constant::Null
             } else if kind == STRUCT_TYPE || kind == ARRAY_TYPE {
-                let sym = self.b.intern(&text(ty));
+                let sym = self.intern_text(ty);
                 return self.b.alloc(self.cur, Some(sym), at);
             } else if kind == PAREN_TYPE {
                 return self.zero(ty.first_child(), at);
@@ -1055,7 +1264,7 @@ impl<'a> Fn<'a, '_, '_> {
                     Target::Decl(d) if d.kind == DeclKind::Type && d.node.kind() == TYPE_SPEC => {
                         let defined = d.node.children().filter(|n| n.kind() != TYPE_PARAMS).last();
                         if defined.is_some_and(|t| t.kind() == STRUCT_TYPE || t.kind() == ARRAY_TYPE) {
-                            let sym = self.b.intern(&text(ty));
+                            let sym = self.intern_text(ty);
                             return self.b.alloc(self.cur, Some(sym), at);
                         }
                         Constant::Zero
@@ -1092,30 +1301,29 @@ impl<'a> Fn<'a, '_, '_> {
                     self.constant(Constant::Func(sym), at)
                 } else {
                     let receiver = callee.first_child().map(|r| self.expr(r));
-                    self.b.intrinsic(self.cur, "go.method", receiver.into_iter().collect(), at)
+                    self.b.intrinsic_with(self.cur, "go.method", receiver.as_slice(), at)
                 }
             }
             _ => self.expr(callee),
         };
-        let mut args = vec![function];
-        for arg in call.child(ARG_LIST).into_iter().flat_map(tx0_syntax::SyntaxNode::children) {
-            let value = self.expr(arg);
-            args.push(value);
-        }
-        self.effect(name, args, at);
+        let mark = self.stack.len();
+        self.stack.push(function);
+        self.push_exprs(call.child(ARG_LIST).into_iter().flat_map(tx0_syntax::SyntaxNode::children));
+        self.effect_from(name, mark, at);
     }
 
     fn return_stmt(&mut self, stmt: SyntaxNode<'a>) {
         let at = span(stmt);
-        let sources: Vec<SyntaxNode<'a>> =
-            stmt.child(EXPR_LIST).map(|l| l.children().collect()).unwrap_or_default();
-        if sources.is_empty() {
+        let list = stmt.child(EXPR_LIST);
+        let count = list.map_or(0, |l| l.children().count());
+        if count == 0 {
             self.ret(None, at);
             return;
         }
-        let n = self.results.len().max(sources.len());
-        let values = self.values_for(&sources, n, at);
-        self.ret(Some(values), at);
+        let n = self.results.len().max(count);
+        let mark = self.stack.len();
+        self.values_for(list, n, at);
+        self.ret(Some(mark), at);
     }
 
     /// Branches to `then` if `cond` holds and to `otherwise` if not, evaluating `&&`,
@@ -1197,10 +1405,9 @@ impl<'a> Fn<'a, '_, '_> {
 // Switches, select and loops.
 impl<'a> Fn<'a, '_, '_> {
     /// The statements of a clause, after its colon.
-    fn clause_statements(clause: SyntaxNode<'a>) -> Vec<SyntaxNode<'a>> {
-        let Some(colon) = clause.child_token(COLON) else { return Vec::new() };
-        let start = colon.text_range().end;
-        clause.children().filter(|n| n.text_range().start >= start).collect()
+    fn clause_statements(clause: SyntaxNode<'a>) -> impl Iterator<Item = SyntaxNode<'a>> {
+        let start = clause.child_token(COLON).map(|colon| colon.text_range().end);
+        clause.children().filter(move |n| start.is_some_and(|start| n.text_range().start >= start))
     }
 
     /// The init statement and the tag or guard of a switch: the nodes before its `{`,
@@ -1240,7 +1447,7 @@ impl<'a> Fn<'a, '_, '_> {
                 match tag {
                     Some(tag) => {
                         let value = self.expr(case);
-                        let equal = self.b.op(self.cur, OpKind::Eq, vec![tag, value], span(case));
+                        let equal = self.b.op_with(self.cur, OpKind::Eq, &[tag, value], span(case));
                         let branch = Terminator::Branch {
                             cond: equal,
                             then: Edge::to(bodies[i]),
@@ -1275,7 +1482,7 @@ impl<'a> Fn<'a, '_, '_> {
             self.cur = bodies[i];
             start(self, i);
             self.fallthrough = bodies.get(i + 1).copied();
-            self.statements(Self::clause_statements(*clause).into_iter());
+            self.statements(Self::clause_statements(*clause));
             self.jump(exit, span(*clause));
         }
         self.breakables.pop();
@@ -1335,10 +1542,10 @@ impl<'a> Fn<'a, '_, '_> {
                 let next = self.new_block(ty);
                 let test = if self.is_nil(ty) {
                     let null = self.constant(Constant::Null, span(ty));
-                    self.b.op(self.cur, OpKind::Eq, vec![value, null], span(ty))
+                    self.b.op_with(self.cur, OpKind::Eq, &[value, null], span(ty))
                 } else {
-                    let sym = self.b.intern(&text(ty));
-                    self.b.op(self.cur, OpKind::TypeIs(sym), vec![value], span(ty))
+                    let sym = self.intern_text(ty);
+                    self.b.op_with(self.cur, OpKind::TypeIs(sym), &[value], span(ty))
                 };
                 let branch =
                     Terminator::Branch { cond: test, then: Edge::to(bodies[i]), else_: Edge::to(next) };
@@ -1353,7 +1560,7 @@ impl<'a> Fn<'a, '_, '_> {
                 let bound = match &single[i] {
                     Some(ty) => {
                         let sym = f.b.intern(ty);
-                        f.b.op(f.cur, OpKind::TypeAssert(sym), vec![value], at)
+                        f.b.op_with(f.cur, OpKind::TypeAssert(sym), &[value], at)
                     }
                     None => value,
                 };
@@ -1404,7 +1611,7 @@ impl<'a> Fn<'a, '_, '_> {
                 operands.push(value);
             }
         }
-        let chosen = self.b.intrinsic(self.cur, "go.select", operands, at);
+        let chosen = self.b.intrinsic_with(self.cur, "go.select", &operands, at);
         let exit = self.b.new_block(at);
         let bodies: Vec<BlockId> = clauses.iter().map(|&c| self.new_block(c)).collect();
         let mut arms = Vec::new();
@@ -1425,7 +1632,7 @@ impl<'a> Fn<'a, '_, '_> {
         self.terminate(Terminator::Switch { on: chosen, arms, default: Edge::to(default) }, at);
         self.clause_bodies(&clauses, &bodies, exit, label, |f, i| {
             let (Some(channel), Some(comm)) = (channels[i], clauses[i].first_child()) else { return };
-            let received = f.b.intrinsic(f.cur, "go.recv", vec![channel], span(comm));
+            let received = f.b.intrinsic_with(f.cur, "go.recv", &[channel], span(comm));
             if comm.kind() == EXPR_STMT {
                 return;
             }
@@ -1435,7 +1642,7 @@ impl<'a> Fn<'a, '_, '_> {
             let lhs: Vec<Lhs> = targets.iter().map(|&t| f.lhs(t, decl)).collect();
             let mut values = vec![received];
             if lhs.len() > 1 {
-                values.push(f.b.intrinsic(f.cur, "go.ok", vec![received], span(comm)));
+                values.push(f.b.intrinsic_with(f.cur, "go.ok", &[received], span(comm)));
             }
             for (lhs, value) in lhs.into_iter().zip(values) {
                 f.assign(lhs, value, span(comm));
@@ -1510,13 +1717,13 @@ impl<'a> Fn<'a, '_, '_> {
             return;
         };
         let value = self.expr(over);
-        let iterator = self.b.intrinsic(self.cur, "go.range", vec![value], at);
+        let iterator = self.b.intrinsic_with(self.cur, "go.range", &[value], at);
         let head = self.b.new_block(at);
         let start = self.b.new_block(at);
         let exit = self.b.new_block(at);
         self.jump(head, at);
         self.cur = head;
-        let more = self.b.intrinsic(self.cur, "go.next", vec![iterator], at);
+        let more = self.b.intrinsic_with(self.cur, "go.next", &[iterator], at);
         self.terminate(Terminator::Branch { cond: more, then: Edge::to(start), else_: Edge::to(exit) }, at);
         self.b.seal(start);
         self.cur = start;
@@ -1526,7 +1733,7 @@ impl<'a> Fn<'a, '_, '_> {
             let lhs: Vec<Lhs> = targets.iter().map(|&t| self.lhs(t, decl)).collect();
             for (i, lhs) in lhs.into_iter().enumerate() {
                 let name = if i == 0 { "go.key" } else { "go.value" };
-                let value = self.b.intrinsic(self.cur, name, vec![iterator], at);
+                let value = self.b.intrinsic_with(self.cur, name, &[iterator], at);
                 self.assign(lhs, value, at);
             }
         }
@@ -1573,17 +1780,24 @@ impl<'a> Fn<'a, '_, '_> {
     /// An opaque value that reads the local variables named inside `node`.
     fn reads(&mut self, node: SyntaxNode<'a>) -> ValueId {
         let at = span(node);
-        let mut args = Vec::new();
+        let mark = self.stack.len();
         for name in node.descendants().filter(|n| n.kind() == NAME) {
             if let Target::Decl(d) = self.shared.scopes.resolve(name)
                 && is_local(d.kind)
                 && !d.package_level
             {
-                args.push(self.read_local(d.name.id(), at));
+                let value = self.read_local(d.name.id(), at);
+                self.stack.push(value);
             }
         }
         let what = self.node.tree().language().kind_name(node.kind());
-        self.opaque(what, args, at)
+        self.opaque_from(what, mark, at)
+    }
+
+    /// The symbol of the text of a node, as type names are written.
+    fn intern_text(&mut self, node: SyntaxNode<'_>) -> tx0_ir::Sym {
+        text_into(node, &mut self.scratch);
+        self.b.intern(&self.scratch)
     }
 
     /// The symbol of a package-level name of this package.
@@ -1614,7 +1828,7 @@ impl<'a> Fn<'a, '_, '_> {
 
     fn expr(&mut self, node: SyntaxNode<'a>) -> ValueId {
         if self.b.exhausted() {
-            return self.opaque("expression", Vec::new(), span(node));
+            return self.opaque("expression", &[], span(node));
         }
         if self.depth >= MAX_DEPTH {
             return self.reads(node);
@@ -1664,20 +1878,28 @@ impl<'a> Fn<'a, '_, '_> {
                 self.b.load(self.cur, Place::Index { base, key }, at)
             }
             k if k == SLICE_EXPR => {
-                let args: Vec<ValueId> = node.children().map(|n| self.expr(n)).collect();
-                self.b.op(self.cur, OpKind::Slice, args, at)
+                let mark = self.stack.len();
+                self.push_exprs(node.children());
+                let value = self.b.op_with(self.cur, OpKind::Slice, &self.stack[mark..], at);
+                self.stack.truncate(mark);
+                value
             }
             k if k == TYPE_ASSERT_EXPR => {
                 let mut parts = node.children();
                 let Some(operand) = parts.next() else { return self.reads(node) };
                 let value = self.expr(operand);
-                let ty = parts.next().map_or_else(|| "type".to_owned(), text);
-                let sym = self.b.intern(&ty);
-                self.b.op(self.cur, OpKind::TypeAssert(sym), vec![value], at)
+                let sym = match parts.next() {
+                    Some(ty) => self.intern_text(ty),
+                    None => self.b.intern("type"),
+                };
+                self.b.op_with(self.cur, OpKind::TypeAssert(sym), &[value], at)
             }
             k if k == CALL_EXPR => {
-                let mut results = self.call(node, 1);
-                match results.pop() {
+                let mark = self.stack.len();
+                self.call(node, 1);
+                let value = self.stack[mark..].last().copied();
+                self.stack.truncate(mark);
+                match value {
                     Some(value) => value,
                     None => self.constant(Constant::Zero, at),
                 }
@@ -1767,7 +1989,7 @@ impl<'a> Fn<'a, '_, '_> {
     /// struct literals are fields; those of maps, slices and arrays are values.
     fn composite(&mut self, ty: Option<SyntaxNode<'a>>, value: SyntaxNode<'a>) -> ValueId {
         let at = span(value);
-        let sym = ty.map(|t| self.b.intern(&text(t)));
+        let sym = ty.map(|t| self.intern_text(t));
         let object = self.b.alloc(self.cur, sym, ty.map_or(at, span));
         let keyed_by_value = ty.is_some_and(|t| [MAP_TYPE, SLICE_TYPE, ARRAY_TYPE].contains(&t.kind()));
         let mut index = 0;
@@ -1808,15 +2030,24 @@ impl<'a> Fn<'a, '_, '_> {
         let (body, captures) = Fn::lower(&mut *self.shared, node, path.clone(), BodyKind::Closure);
         self.shared.out.push(LoweredBody { node: node.id(), body });
         let at = span(node);
-        let values: Vec<ValueId> = captures
-            .into_iter()
-            .map(|(token, by_cell)| match (self.slot(token), by_cell) {
+        let mark = self.stack.len();
+        for (token, by_cell) in captures {
+            let value = match (self.slot(token), by_cell) {
                 (Slot::Cell(var), true) => self.b.read_var(var, self.cur),
                 _ => self.read_local(token, at),
-            })
-            .collect();
-        let func = self.b.intern(&format!("{}.{path}", self.shared.package));
-        self.b.define(self.cur, at, |dst| Inst::MakeClosure { dst, func, captures: values })
+            };
+            self.stack.push(value);
+        }
+        let mut name = take(&mut self.scratch);
+        name.clear();
+        name.push_str(&self.shared.package);
+        name.push('.');
+        name.push_str(&path);
+        let func = self.b.intern(&name);
+        self.scratch = name;
+        let value = self.b.make_closure(self.cur, func, &self.stack[mark..], at);
+        self.stack.truncate(mark);
+        value
     }
 
     fn unary(&mut self, node: SyntaxNode<'a>) -> ValueId {
@@ -1826,7 +2057,7 @@ impl<'a> Fn<'a, '_, '_> {
         };
         let unary = |f: &mut Self, op: OpKind| {
             let value = f.expr(operand);
-            f.b.op(f.cur, op, vec![value], at)
+            f.b.op_with(f.cur, op, &[value], at)
         };
         match op {
             k if k == MINUS => unary(self, OpKind::Neg),
@@ -1840,7 +2071,7 @@ impl<'a> Fn<'a, '_, '_> {
             k if k == AMP => self.address(operand, at),
             k if k == ARROW => {
                 let channel = self.expr(operand);
-                self.b.intrinsic(self.cur, "go.recv", vec![channel], at)
+                self.b.intrinsic_with(self.cur, "go.recv", &[channel], at)
             }
             _ => self.reads(node),
         }
@@ -1861,18 +2092,18 @@ impl<'a> Fn<'a, '_, '_> {
         {
             return self.b.read_var(var, self.cur);
         }
-        let args: Vec<ValueId> = if kind == SELECTOR_EXPR || kind == INDEX_EXPR {
-            if kind == SELECTOR_EXPR && self.imported(operand).is_some() {
-                Vec::new()
-            } else {
-                operand.children().map(|c| self.expr(c)).collect()
+        let mark = self.stack.len();
+        if kind == SELECTOR_EXPR || kind == INDEX_EXPR {
+            if !(kind == SELECTOR_EXPR && self.imported(operand).is_some()) {
+                self.push_exprs(operand.children());
             }
-        } else if kind == NAME {
-            Vec::new()
-        } else {
-            vec![self.expr(operand)]
-        };
-        self.b.intrinsic(self.cur, "go.addr", args, at)
+        } else if kind != NAME {
+            let value = self.expr(operand);
+            self.stack.push(value);
+        }
+        let value = self.b.intrinsic_with(self.cur, "go.addr", &self.stack[mark..], at);
+        self.stack.truncate(mark);
+        value
     }
 
     fn binary(&mut self, node: SyntaxNode<'a>) -> ValueId {
@@ -1904,7 +2135,7 @@ impl<'a> Fn<'a, '_, '_> {
         let mut operands = node.children();
         let (Some(left), Some(right)) = (operands.next(), operands.next()) else { return self.reads(node) };
         let (left, right) = (self.expr(left), self.expr(right));
-        self.b.op(self.cur, kind, vec![left, right], at)
+        self.b.op_with(self.cur, kind, &[left, right], at)
     }
 
     /// The value of `a && b` or `a || b`, through branches.
@@ -1925,16 +2156,28 @@ impl<'a> Fn<'a, '_, '_> {
         self.b.read_var(var, join)
     }
 
-    /// A call with `n` results.
-    fn call(&mut self, node: SyntaxNode<'a>, n: usize) -> Vec<ValueId> {
+    /// Pushes `n` values onto the stack, what `value` is for `n` targets.
+    fn push_n(&mut self, value: ValueId, n: usize) {
+        for _ in 0..n {
+            self.stack.push(value);
+        }
+    }
+
+    /// A call with `n` results, which it pushes onto the stack.
+    fn call(&mut self, node: SyntaxNode<'a>, n: usize) {
         let at = span(node);
-        let Some(callee) = node.first_child().map(unparen) else { return vec![self.reads(node); n] };
-        let args: Vec<SyntaxNode<'a>> =
-            node.child(ARG_LIST).map(|l| l.children().collect()).unwrap_or_default();
+        let Some(callee) = node.first_child().map(unparen) else {
+            let value = self.reads(node);
+            self.push_n(value, n);
+            return;
+        };
+        let arg_list = node.child(ARG_LIST);
+        let args = || arg_list.into_iter().flat_map(SyntaxNode::children);
         let kind = callee.kind();
         let target = if kind == NAME { self.shared.scopes.resolve(callee) } else { Target::Unknown };
         if let Target::Builtin(name) = target {
-            return self.builtin(name, &args, n, at);
+            self.builtin(name, arg_list, n, at);
+            return;
         }
         let conversion = match target {
             Target::Decl(d) => d.kind == DeclKind::Type || d.kind == DeclKind::TypeParam,
@@ -1954,10 +2197,13 @@ impl<'a> Fn<'a, '_, '_> {
             }
         };
         if conversion {
-            let values: Vec<ValueId> = args.iter().map(|&a| self.expr(a)).collect();
-            let sym = self.b.intern(&text(callee));
-            let value = self.b.op(self.cur, OpKind::Convert(sym), values, at);
-            return self.pad(vec![value], n, at);
+            let mark = self.stack.len();
+            self.push_exprs(args());
+            let sym = self.intern_text(callee);
+            let value = self.b.op_with(self.cur, OpKind::Convert(sym), &self.stack[mark..], at);
+            self.stack.truncate(mark);
+            self.pad(value, n, at);
+            return;
         }
         let function = match kind {
             k if k == SELECTOR_EXPR => match self.imported(callee) {
@@ -1967,14 +2213,17 @@ impl<'a> Fn<'a, '_, '_> {
                         .contains(&self.b.symbol(sym)) =>
                 {
                     let name = self.b.symbol(sym).to_owned();
-                    let value = self.b.intrinsic(self.cur, &name, Vec::new(), at);
-                    return self.pad(vec![value], n, at);
+                    let value = self.b.intrinsic_with(self.cur, &name, &[], at);
+                    self.pad(value, n, at);
+                    return;
                 }
                 Some(sym) => Callee::Static(sym),
                 None => {
                     let (Some(operand), Some(member)) = (callee.first_child(), callee.child_token(IDENT))
                     else {
-                        return vec![self.reads(node); n];
+                        let value = self.reads(node);
+                        self.push_n(value, n);
+                        return;
                     };
                     let receiver = self.expr(operand);
                     let selector = self.b.intern(&String::from_utf8_lossy(member.text()));
@@ -1988,11 +2237,13 @@ impl<'a> Fn<'a, '_, '_> {
             },
             _ => Callee::Value(self.expr(callee)),
         };
-        let values: Vec<ValueId> = args.iter().map(|&a| self.expr(a)).collect();
-        let unwind = self.handler.map(|(block, _)| Edge::to(block));
-        let (next, results) = self.b.call(self.cur, function, values, n, unwind, at);
+        let mark = self.stack.len();
+        self.push_exprs(args());
+        let unwind = self.handler.map(|(block, _)| block);
+        let (next, results) = self.b.call_with(self.cur, function, &self.stack[mark..], n, unwind, at);
+        self.stack.truncate(mark);
         self.cur = next;
-        results
+        self.stack.extend(results.map(ValueId));
     }
 
     /// Whether `*T` in `(*T)(x)` names a type, which makes the call a conversion.
@@ -2008,21 +2259,25 @@ impl<'a> Fn<'a, '_, '_> {
             })
     }
 
-    fn pad(&mut self, mut values: Vec<ValueId>, n: usize, at: Span) -> Vec<ValueId> {
-        while values.len() < n {
-            let first = values[0];
-            let ok = self.b.intrinsic(self.cur, "go.ok", vec![first], at);
-            values.push(ok);
+    /// Pushes `value` and, up to `n` values, whether it was there.
+    fn pad(&mut self, value: ValueId, n: usize, at: Span) {
+        if n == 0 {
+            return;
         }
-        values.truncate(n);
-        values
+        self.stack.push(value);
+        for _ in 1..n {
+            let ok = self.b.intrinsic_with(self.cur, "go.ok", &[value], at);
+            self.stack.push(ok);
+        }
     }
 
-    fn builtin(&mut self, name: &'static str, args: &[SyntaxNode<'a>], n: usize, at: Span) -> Vec<ValueId> {
+    /// A call of a builtin with `n` results, which it pushes onto the stack.
+    fn builtin(&mut self, name: &'static str, arg_list: Option<SyntaxNode<'a>>, n: usize, at: Span) {
+        let args = || arg_list.into_iter().flat_map(SyntaxNode::children);
         match name {
             "panic" => {
-                let value = match args.first() {
-                    Some(&arg) => self.expr(arg),
+                let value = match args().next() {
+                    Some(arg) => self.expr(arg),
                     None => self.constant(Constant::Null, at),
                 };
                 match self.handler {
@@ -2032,29 +2287,51 @@ impl<'a> Fn<'a, '_, '_> {
                     None => self.terminate(Terminator::Throw(value), at),
                 }
                 self.dead();
-                (0..n).map(|_| self.constant(Constant::Zero, at)).collect()
+                for _ in 0..n {
+                    let zero = self.constant(Constant::Zero, at);
+                    self.stack.push(zero);
+                }
             }
             "new" | "make" => {
-                let ty = args.first().map(|&t| self.b.intern(&text(t)));
+                let ty = args().next().map(|t| self.intern_text(t));
                 let object = self.b.alloc(self.cur, ty, at);
-                let sizes: Vec<ValueId> = args.iter().skip(1).map(|&a| self.expr(a)).collect();
-                if !sizes.is_empty() {
-                    let mut operands = vec![object];
-                    operands.extend(sizes);
-                    self.effect("go.make", operands, at);
+                let mark = self.stack.len();
+                self.stack.push(object);
+                self.push_exprs(args().skip(1));
+                if self.stack.len() > mark + 1 {
+                    self.effect_from("go.make", mark, at);
+                } else {
+                    self.stack.truncate(mark);
                 }
-                self.pad(vec![object], n.max(1), at).into_iter().take(n).collect()
+                // The second result of `make` and `new` has no meaning but is padded as
+                // other single results are.
+                if n > 0 {
+                    self.stack.push(object);
+                    for _ in 1..n {
+                        let ok = self.b.intrinsic_with(self.cur, "go.ok", &[object], at);
+                        self.stack.push(ok);
+                    }
+                }
             }
             _ if BUILTIN_TYPES.contains(&name) => {
-                let values: Vec<ValueId> = args.iter().map(|&a| self.expr(a)).collect();
+                let mark = self.stack.len();
+                self.push_exprs(args());
                 let sym = self.b.intern(name);
-                let value = self.b.op(self.cur, OpKind::Convert(sym), values, at);
-                self.pad(vec![value], n, at)
+                let value = self.b.op_with(self.cur, OpKind::Convert(sym), &self.stack[mark..], at);
+                self.stack.truncate(mark);
+                self.pad(value, n, at);
             }
             _ => {
-                let values: Vec<ValueId> = args.iter().map(|&a| self.expr(a)).collect();
-                let value = self.b.intrinsic(self.cur, &format!("go.{name}"), values, at);
-                self.pad(vec![value], n, at)
+                let mark = self.stack.len();
+                self.push_exprs(args());
+                let mut intrinsic = take(&mut self.scratch);
+                intrinsic.clear();
+                intrinsic.push_str("go.");
+                intrinsic.push_str(name);
+                let value = self.b.intrinsic_with(self.cur, &intrinsic, &self.stack[mark..], at);
+                self.scratch = intrinsic;
+                self.stack.truncate(mark);
+                self.pad(value, n, at);
             }
         }
     }
@@ -2062,20 +2339,26 @@ impl<'a> Fn<'a, '_, '_> {
 
 /// The value of an integer literal, if it fits in an `i64`.
 fn int_value(text: &[u8]) -> Option<i64> {
-    let digits: String = String::from_utf8_lossy(text).chars().filter(|&c| c != '_').collect();
-    let lower = digits.to_ascii_lowercase();
-    let (radix, rest) = if let Some(rest) = lower.strip_prefix("0x") {
-        (16, rest.to_owned())
-    } else if let Some(rest) = lower.strip_prefix("0b") {
-        (2, rest.to_owned())
-    } else if let Some(rest) = lower.strip_prefix("0o") {
-        (8, rest.to_owned())
-    } else if lower.len() > 1 && lower.starts_with('0') {
-        (8, lower[1..].to_owned())
-    } else {
-        (10, lower)
+    // Underscores may only separate digits, so they come after the first byte.
+    let lower = |b: u8| b.to_ascii_lowercase();
+    let (radix, rest): (u32, &[u8]) = match text {
+        [b'0', x, rest @ ..] if lower(*x) == b'x' => (16, rest),
+        [b'0', b, rest @ ..] if lower(*b) == b'b' => (2, rest),
+        [b'0', o, rest @ ..] if lower(*o) == b'o' => (8, rest),
+        [b'0', rest @ ..] if !rest.is_empty() => (8, rest),
+        _ => (10, text),
     };
-    i64::from_str_radix(&rest, radix).ok()
+    let mut value: i64 = 0;
+    let mut digits = 0;
+    for &byte in rest {
+        if byte == b'_' {
+            continue;
+        }
+        let digit = char::from(byte).to_digit(radix)?;
+        value = value.checked_mul(i64::from(radix))?.checked_add(i64::from(digit))?;
+        digits += 1;
+    }
+    (digits > 0).then_some(value)
 }
 
 /// The code point of a rune literal.

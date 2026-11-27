@@ -124,16 +124,31 @@ fn go_files(dir: &str, limit: usize) -> Vec<(String, String)> {
     files
 }
 
-/// The rules of a pack that are on for a path at tier `all`, or only the one at `only`.
+/// The rules of the Go pack that lower functions to the IR.
+const LOWERING_RULES: [&str; 2] = ["tx0/go:nil-dereference", "tx0/go:unread-error"];
+
+/// Which rules of a pack a pass runs.
+#[derive(Clone, Copy)]
+enum Which {
+    All,
+    One(usize),
+    WithoutLowering,
+}
+
+/// The rules of a pack that are on for a path at tier `all`, of those in `which`.
 fn rules_for<'p>(
     pack: &'p LanguagePack,
     effective: &'p [tx0_config::Effective],
-    only: Option<usize>,
+    which: Which,
 ) -> Vec<(&'p dyn tx0_rule::Rule, &'p tx0_config::Effective)> {
     pack.rules
         .iter()
         .enumerate()
-        .filter(|(i, _)| only.is_none_or(|o| o == *i))
+        .filter(|(i, r)| match which {
+            Which::All => true,
+            Which::One(only) => only == *i,
+            Which::WithoutLowering => !LOWERING_RULES.contains(&&*r.info().id),
+        })
         .filter_map(|(_, r)| effective.iter().find(|e| e.rule == r.info().id).map(|e| (r.as_ref(), e)))
         .collect()
 }
@@ -141,8 +156,9 @@ fn rules_for<'p>(
 /// The stages on the Go files of a directory, up to `limit` bytes in path order: parsing,
 /// name resolution, lowering and the analysis at tier `all`, each as the processor time of
 /// a whole pass, so that a busy machine distorts it little. Lowering is the difference of
-/// the passes with and without it. With `per_rule`, the processor time of each rule
-/// instead, as the difference to parsing alone.
+/// the passes with and without it, and what the rules that lower add to the analysis is
+/// the difference of the analysis with and without them. With `per_rule`, the processor
+/// time of each rule instead, as the difference to parsing alone.
 fn corpus(dir: &str, limit: usize, per_rule: bool) {
     let files = go_files(dir, limit);
     let total: usize = files.iter().map(|(_, text)| text.len()).sum();
@@ -152,16 +168,16 @@ fn corpus(dir: &str, limit: usize, per_rule: bool) {
         catalog.add_rule(rule.info().clone());
     }
     let config = Config { tier: Tier::All, ..Config::default() };
-    let analyze_all = |only: Option<usize>| {
+    let analyze_all = |which: Which| {
         for (path, text) in &files {
             let effective = resolve(&catalog, &config, path);
-            drop(analyze(&pack, &rules_for(&pack, &effective, only), path, text));
+            drop(analyze(&pack, &rules_for(&pack, &effective, which), path, text));
         }
     };
     if per_rule {
         let time = |only: usize| {
             let cpu = cpu_ms();
-            analyze_all(Some(only));
+            analyze_all(Which::One(only));
             cpu_ms() - cpu
         };
         let base = time(usize::MAX);
@@ -178,7 +194,9 @@ fn corpus(dir: &str, limit: usize, per_rule: bool) {
     let pass = |phase: u8| {
         let (cpu, before) = (cpu_ms(), ALLOCATOR.counts());
         if phase == 3 {
-            analyze_all(None);
+            analyze_all(Which::All);
+        } else if phase == 4 {
+            analyze_all(Which::WithoutLowering);
         }
         for (_, text) in files.iter().filter(|_| phase < 3) {
             let tree = (pack.parse)(text.as_bytes());
@@ -195,6 +213,7 @@ fn corpus(dir: &str, limit: usize, per_rule: bool) {
     let (scopes, scopes_allocs) = pass(1);
     let (lower, lower_allocs) = pass(2);
     let (analysis, analysis_allocs) = pass(3);
+    let (without, _) = pass(4);
     let mb = total as f64 / 1e6;
     let rate = |ms: u64| mb / (ms.max(1) as f64 / 1e3);
     let n = files.len().max(1) as f64;
@@ -211,6 +230,11 @@ fn corpus(dir: &str, limit: usize, per_rule: bool) {
         lower_allocs.saturating_sub(scopes_allocs) as f64 / n
     );
     println!("analyze {:.1} MB/s {:.0} allocations-per-file", rate(analysis), analysis_allocs as f64 / n);
+    println!(
+        "lowering-rules {:.1} MB/s, {:.2} of parsing",
+        rate(analysis.saturating_sub(without)),
+        analysis.saturating_sub(without) as f64 / parse.max(1) as f64
+    );
 }
 
 /// The processor time of this process in milliseconds, on Linux.
