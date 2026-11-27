@@ -30,7 +30,7 @@ touches.
 
 **Status:** early. The engine and the Go,
 Python, JavaScript, TypeScript, Java and C packs work end to end, in the terminal, in editors
-and for coding agents, with 832 rules so far. Other languages and most rules are still to
+and for coding agents, with 957 rules so far. Other languages and most rules are still to
 come. There are no releases yet.
 
 <p align="center">
@@ -70,7 +70,7 @@ come. There are no releases yet.
 ```
 $ tx0 check
 warning[tx0/go:self-assignment]: `total` is assigned to itself
-  --> api/order.go:14:2  1ec8fe44
+  --> api/order.go:14:2  WQ9WMD91C
    |
 14 |     total = total
    |     ^^^^^
@@ -78,7 +78,7 @@ warning[tx0/go:self-assignment]: `total` is assigned to itself
    = note: an assignment of a value to itself has no effect
 
 warning[tx0/go:lost-cancel]: the cancel function of `context.WithTimeout` is discarded
-  --> api/order.go:19:11  2d462c0a
+  --> api/order.go:19:11  7778HC4RC
    |
 19 |     ctx, _ = context.WithTimeout(ctx, 2*time.Second)
    |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -86,7 +86,7 @@ warning[tx0/go:lost-cancel]: the cancel function of `context.WithTimeout` is dis
    = note: call it when the work is done, usually with `defer`, to release the context
 
 warning[tx0/python:duplicate-condition]: `status == 429` is tested earlier in this chain, so this branch never runs
- --> jobs/retry.py:6:10  bd5fdd6d
+ --> jobs/retry.py:6:10  74RVF0NHX
   |
 6 |     elif status == 429:
   |          ^^^^^^^^^^^^^
@@ -178,16 +178,16 @@ The same sample in the agent format:
 $ tx0 check --format agent
 tx0: 3 findings (3 warnings) in 2 files; gate failed: findings 3 > 0
 api/order.go
-  1ec8fe44 14:2 warning tx0/go:self-assignment `total` is assigned to itself
+  WQ9WMD91C 14:2 warning tx0/go:self-assignment `total` is assigned to itself
     14 | 	total = total
        | 	^^^^^
     note: an assignment of a value to itself has no effect
-  2d462c0a 19:11 warning tx0/go:lost-cancel the cancel function of `context.WithTimeout` is discarded
+  7778HC4RC 19:11 warning tx0/go:lost-cancel the cancel function of `context.WithTimeout` is discarded
     19 | 	ctx, _ = context.WithTimeout(ctx, 2*time.Second)
        | 	         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     note: call it when the work is done, usually with `defer`, to release the context
 jobs/retry.py
-  bd5fdd6d 6:10 warning tx0/python:duplicate-condition `status == 429` is tested earlier in this chain, so this branch never runs
+  74RVF0NHX 6:10 warning tx0/python:duplicate-condition `status == 429` is tested earlier in this chain, so this branch never runs
     6 |     elif status == 429:
       |          ^^^^^^^^^^^^^
     see 2:8: first tested here
@@ -217,22 +217,22 @@ labels and message. Below the source are the rule as `tx0 explain` describes it,
 a diff, and the finding's details.
 
 ```
- tx0  repo  files                                       0 errors  3 warnings  0 notes  tier default
-╭ Files ──────────────────────────────── 2 ─╮╭ api/order.go:16:2 ─────────────────────── cbc3f329 ─╮
-│▌api/order.go                            2 ││  14 │        total += it.Price                      │
-│ jobs/retry.py                           1 ││  15 │    }                                          │
-│                                           ││  16 ┃    total = total                              │
-╰───────────────────────────────────────────╯│     │    ^^^^^ `total` is assigned to itself        │
-╭ Findings ───────────────────────────── 2 ─╮│  17 │    return total                               │
-│     16:2 ▲ self-assignment `total` is assi││  18 │}                                              │
-│    21:11 ▲ lost-cancel the cancel function│╰─────────────────────────────────────────────────────╯
-│                                           │╭─────────────────────────────────────────────────────╮
-│                                           ││  Rule   Fix · none   Details                        │
-│                                           ││                                                     │
-│                                           ││ tx0/go:self-assignment                              │
-│                                           ││ finds: a value is assigned to itself                │
-╰───────────────────────────────────────────╯╰─────────────────────────────────────────────────────╯
- ? keys  / search  f fix  s suppress  e edit  q quit               check 4.4 ms · 2 files, 0 cached
+ tx0  shop  files                                      0 errors  3 warnings  0 notes  tier default
+╭ Files ─────────────────────────────── 2 ─╮╭ api/order.go:14:2 ────────────────────── WQ9WMD91C ─╮
+│▌api/order.go                           2 ││  12 │                                               │
+│ jobs/retry.py                          1 ││  13 │func (o *Order) Apply(total int) {             │
+│                                          ││  14 ┃    total = total                              │
+╰──────────────────────────────────────────╯│     │    ^^^^^ `total` is assigned to itself        │
+╭ Findings ──────────────────────────── 2 ─╮│  15 │    o.Total = total                            │
+│     14:2 ▲ self-assignment `total` is ass││  16 │}                                              │
+│    19:11 ▲ lost-cancel the cancel functio│╰─────────────────────────────────────────────────────╯
+│                                          │╭─────────────────────────────────────────────────────╮
+│                                          ││  Rule   Fix · none   Details                        │
+│                                          ││                                                     │
+│                                          ││ tx0/go:self-assignment                              │
+│                                          ││ finds: a value is assigned to itself                │
+╰──────────────────────────────────────────╯╰─────────────────────────────────────────────────────╯
+ ? keys  / search  f fix  s suppress  e edit  q quit               check 17 ms · 8 files, 0 cached
 ```
 
 The view follows the files. After a save, only the changed file is checked again, its
@@ -279,10 +279,10 @@ Each tier includes the ones before it. Without a `tx0.toml`, the `default` tier 
 
 | Tier | Rules | What it adds |
 |---|---|---|
-| `default` | 269 | Bugs with measured precision |
-| `recommended` | +286 | Likely bugs, resource and performance problems |
-| `strict` | +277 | Code that can be written more plainly |
-| `all` | 832 | Every rule |
+| `default` | 271 | Bugs with measured precision |
+| `recommended` | +331 | Likely bugs, resource and performance problems |
+| `strict` | +355 | Code that can be written more plainly |
+| `all` | 957 | Every rule |
 
 The rules, their tiers and what each finds are listed in [docs/rules.md](docs/rules.md).
 

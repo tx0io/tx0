@@ -56,16 +56,23 @@ impl Effective {
 /// `/`.
 #[must_use]
 pub fn resolve(catalog: &Catalog, config: &Config, path: &str) -> Vec<Effective> {
-    if excluded(config, path) {
+    if config.exclude.iter().any(|glob| matches_path(glob, path)) {
         return Vec::new();
     }
     catalog.rules().map(|rule| decide(catalog, config, path, rule)).filter(Effective::enabled).collect()
 }
 
-/// Whether `path` matches `exclude`, so that no rule runs on it.
+/// The parts of the configuration that apply to `path`: whether it is excluded, and which
+/// `[[overrides]]` entries match it. Paths with the same key resolve to the same rules, so
+/// a caller that resolves many paths can resolve each key once.
 #[must_use]
-pub fn excluded(config: &Config, path: &str) -> bool {
-    config.exclude.iter().any(|glob| matches_path(glob, path))
+pub fn resolve_key(config: &Config, path: &str) -> Vec<bool> {
+    let excluded = config.exclude.iter().any(|glob| matches_path(glob, path));
+    std::iter::once(excluded)
+        .chain(
+            config.overrides.iter().map(|o| !excluded && o.paths.iter().any(|glob| matches_path(glob, path))),
+        )
+        .collect()
 }
 
 /// What applies to one rule on `path`, enabled or not, with every reason. This is what

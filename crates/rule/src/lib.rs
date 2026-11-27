@@ -15,7 +15,10 @@ pub mod testing;
 
 use tx0_config::{Effective, Level, ParamValue, RuleInfo};
 use tx0_diagnostics::suppress::{self, Comment, Date, Directive, Problem};
-use tx0_diagnostics::{Applicability, Edit, Finding, Fix, Label, LineIndex, Severity, Span, identity};
+use tx0_diagnostics::{
+    Applicability, Edit, Finding, Fix, IdentityParts, Label, LineIndex, Severity, Span, identity,
+};
+use tx0_fingerprint::Fingerprint;
 use tx0_syntax::{Language, NodeId, SyntaxKind, SyntaxNode, SyntaxTree, TriviaClass};
 
 /// A check that looks at one file at a time.
@@ -72,7 +75,8 @@ pub struct Context<'a> {
     severity: Severity,
     params: &'a BTreeMap<String, ParamValue>,
     findings: Vec<Finding>,
-    occurrences: BTreeMap<(String, String), u32>,
+    /// Findings so far by the rule, symbol and normalized snippet of their identity.
+    occurrences: BTreeMap<Fingerprint, u32>,
     facts: &'a Facts,
 }
 
@@ -244,10 +248,10 @@ impl Report<'_, '_> {
 
     pub fn emit(self) {
         let cx = self.cx;
-        let snippet = cx.text.get(self.span.start as usize..self.span.end as usize).unwrap_or("").to_owned();
-        let key = (self.symbol.clone(), snippet.split_whitespace().collect::<Vec<_>>().join(" "));
-        let occurrence = cx.occurrences.entry(key).or_insert(0);
-        let id = identity(&cx.rule.id, &self.symbol, &snippet, *occurrence);
+        let snippet = cx.text.get(self.span.start as usize..self.span.end as usize).unwrap_or("");
+        let parts = IdentityParts::new(&cx.rule.id, &self.symbol, snippet);
+        let occurrence = cx.occurrences.entry(parts.key()).or_insert(0);
+        let id = parts.identity(*occurrence);
         *occurrence += 1;
         cx.findings.push(Finding {
             rule: cx.rule.id.clone(),

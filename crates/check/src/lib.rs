@@ -12,10 +12,10 @@ use std::fs;
 use std::io;
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex};
 use std::thread;
 
-use tx0_config::{Catalog, Config, Effective, ParamValue, excluded, resolve};
+use tx0_config::{Catalog, Config, Effective, ParamValue, resolve, resolve_key};
 use tx0_diagnostics::Finding;
 use tx0_diagnostics::suppress::Date;
 use tx0_fingerprint::{Fingerprint, StableHasher};
@@ -41,6 +41,24 @@ pub struct Checker {
     /// again and again; this spares it reading and decoding them from the store each time.
     memory: Mutex<HashMap<Fingerprint, Analysis>>,
 }
+
+/// The rules of a pack that run on a file, by their position in the pack, with their
+/// configuration and their part of the cache key.
+struct Selection {
+    rules: Vec<(usize, Effective)>,
+    key: Fingerprint,
+}
+
+impl Selection {
+    fn rules<'p>(&'p self, pack: &'p LanguagePack) -> Vec<(&'p dyn Rule, &'p Effective)> {
+        self.rules.iter().map(|(i, e)| (pack.rules[*i].as_ref(), e)).collect()
+    }
+}
+
+/// The selections of one check: for each pack, by the parts of the configuration that apply
+/// to a path, as [`resolve_key`] gives them. Most files of a project share these, so each
+/// selection is made once per check rather than once per file.
+type Selections = Vec<Mutex<HashMap<Vec<bool>, Arc<Selection>>>>;
 
 /// Analyses kept in memory before the memory starts over.
 const MEMORY_LIMIT: usize = 200_000;
@@ -134,7 +152,7 @@ impl Checker {
     pub fn check(&self, request: &Request<'_>) -> io::Result<Report> {
         let next = AtomicUsize::new(0);
         let threads = request.threads.clamp(1, request.files.len().max(1));
-        let fixed: Vec<OnceLock<Fixed>> = self.packs.iter().map(|_| OnceLock::new()).collect();
+        let selections: Selections = self.packs.iter().map(|_| Mutex::default()).collect();
         let parts: Vec<io::Result<Vec<(usize, FileOutcome)>>> = thread::scope(|scope| {
             let handles: Vec<_> = (0..threads)
                 .map(|_| {
@@ -143,7 +161,7 @@ impl Checker {
                         loop {
                             let i = next.fetch_add(1, Ordering::Relaxed);
                             let Some(entry) = request.files.get(i) else { return Ok(done) };
-                            if let Some(outcome) = self.check_one(request, entry, &fixed)? {
+                            if let Some(outcome) = self.check_one(request, &selections, entry)? {
                                 done.push((i, outcome));
                             }
                         }
@@ -187,21 +205,43 @@ impl Checker {
     #[must_use]
     pub fn check_text(&self, request: &Request<'_>, path: &str, text: &str) -> Option<FileReport> {
         let at = self.packs.iter().position(|p| p.handles(path))?;
-        let (pack, index) = (&self.packs[at], &self.rule_index[at]);
-        let effective = resolve(&self.pack_catalogs[at], request.config, path);
-        let rules = rules_of(pack, index, &effective);
+        let pack = &self.packs[at];
+        let selection = self.select(request.config, at, path);
+        let rules = selection.rules(pack);
         if rules.is_empty() {
             return None;
         }
         let mut content = StableHasher::new(tx0_index::CONTENT_DOMAIN);
         content.write_raw(text.as_bytes());
-        let key = cache_key(request, pack, path, content.finish(), rules_key(&rules));
+        let key = cache_key(request, pack, path, content.finish(), selection.key);
         let analysis = self.cached(request, key).unwrap_or_else(|| {
             let analysis = analyze(pack, &rules, path, text);
             self.store(request, key, &analysis);
             analysis
         });
         Some(finish(analysis, path, request.today))
+    }
+
+    /// The rules of the pack at `at` that run on `path`. Only the rules of a file's own pack
+    /// can run on it, so the configuration is decided for those alone.
+    fn select(&self, config: &Config, at: usize, path: &str) -> Selection {
+        let (pack, index) = (&self.packs[at], &self.rule_index[at]);
+        let rules: Vec<(usize, Effective)> = resolve(&self.pack_catalogs[at], config, path)
+            .into_iter()
+            .filter_map(|e| index.get(&e.rule).map(|&i| (i, e)))
+            .collect();
+        let key = rules_key(&rules.iter().map(|(i, e)| (pack.rules[*i].as_ref(), e)).collect::<Vec<_>>());
+        Selection { rules, key }
+    }
+
+    /// [`Checker::select`], made once per check for the paths that share a key.
+    fn selection(&self, selections: &Selections, config: &Config, at: usize, path: &str) -> Arc<Selection> {
+        let key = resolve_key(config, path);
+        if let Some(known) = selections[at].lock().expect("selections lock").get(&key) {
+            return Arc::clone(known);
+        }
+        let selection = Arc::new(self.select(config, at, path));
+        Arc::clone(selections[at].lock().expect("selections lock").entry(key).or_insert(selection))
     }
 
     /// An analysis from memory or from the store.
@@ -228,32 +268,17 @@ impl Checker {
     fn check_one(
         &self,
         request: &Request<'_>,
+        selections: &Selections,
         entry: &Entry,
-        fixed: &[OnceLock<Fixed>],
     ) -> io::Result<Option<FileOutcome>> {
         let Some(at) = self.packs.iter().position(|p| p.handles(&entry.path)) else { return Ok(None) };
-        let (pack, index) = (&self.packs[at], &self.rule_index[at]);
-        let resolved;
-        let (rules, rules_key) = if request.config.overrides.is_empty() {
-            // Without overrides, the configuration is the same for every file of a pack that
-            // is not excluded, so it is decided once.
-            if excluded(request.config, &entry.path) {
-                return Ok(None);
-            }
-            let fixed = fixed[at].get_or_init(|| {
-                Fixed::new(&self.pack_catalogs[at], pack, index, request.config, &entry.path)
-            });
-            (fixed.rules(pack), fixed.key)
-        } else {
-            resolved = resolve(&self.pack_catalogs[at], request.config, &entry.path);
-            let rules = rules_of(pack, index, &resolved);
-            let key = rules_key(&rules);
-            (rules, key)
-        };
+        let pack = &self.packs[at];
+        let selection = self.selection(selections, request.config, at, &entry.path);
+        let rules = selection.rules(pack);
         if rules.is_empty() {
             return Ok(None);
         }
-        let key = cache_key(request, pack, &entry.path, entry.content, rules_key);
+        let key = cache_key(request, pack, &entry.path, entry.content, selection.key);
         if let Some(analysis) = self.cached(request, key) {
             return Ok(Some(FileOutcome {
                 path: entry.path.clone(),
@@ -299,40 +324,6 @@ impl Checker {
     }
 }
 
-/// The rules that run on every file of a pack, with their configuration, when that does
-/// not depend on the path.
-struct Fixed {
-    effective: Vec<Effective>,
-    /// For each rule that runs, its position in the pack and that of its configuration.
-    order: Vec<(usize, usize)>,
-    key: Fingerprint,
-}
-
-impl Fixed {
-    fn new(
-        catalog: &Catalog,
-        pack: &LanguagePack,
-        index: &HashMap<String, usize>,
-        config: &Config,
-        path: &str,
-    ) -> Self {
-        let effective = resolve(catalog, config, path);
-        let order: Vec<(usize, usize)> = effective
-            .iter()
-            .enumerate()
-            .filter_map(|(e, eff)| index.get(&eff.rule).map(|&r| (r, e)))
-            .collect();
-        let key = rules_key(
-            &order.iter().map(|&(r, e)| (pack.rules[r].as_ref(), &effective[e])).collect::<Vec<_>>(),
-        );
-        Self { effective, order, key }
-    }
-
-    fn rules<'p>(&'p self, pack: &'p LanguagePack) -> Vec<(&'p dyn Rule, &'p Effective)> {
-        self.order.iter().map(|&(r, e)| (pack.rules[r].as_ref(), &self.effective[e])).collect()
-    }
-}
-
 /// Everything the analysis of one file depends on.
 fn cache_key(
     request: &Request<'_>,
@@ -371,13 +362,4 @@ fn rules_key(rules: &[(&dyn Rule, &Effective)]) -> Fingerprint {
         }
     }
     hasher.finish()
-}
-
-/// The rules of `pack` that the configuration enables for a file; `index` finds them by id.
-fn rules_of<'p, 'e>(
-    pack: &'p LanguagePack,
-    index: &HashMap<String, usize>,
-    effective: &'e [Effective],
-) -> Vec<(&'p dyn Rule, &'e Effective)> {
-    effective.iter().filter_map(|e| index.get(&e.rule).map(|&i| (pack.rules[i].as_ref(), e))).collect()
 }
