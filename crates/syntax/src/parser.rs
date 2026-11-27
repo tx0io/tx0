@@ -10,6 +10,7 @@
 
 use std::cell::Cell;
 
+use crate::scratch;
 use crate::tree::{index_u32, token_range};
 use crate::{Language, Lexed, SyntaxError, SyntaxKind, TextRange, Token, TokenSet, Trivia};
 
@@ -60,14 +61,16 @@ pub struct Parser<'t> {
 impl<'t> Parser<'t> {
     pub(crate) fn new(language: &'static Language, text: &'t [u8], lexed: &'t Lexed) -> Self {
         let tokens = lexed.tokens();
+        // Grammars create about one node per token, and each takes two events.
+        let mut events = scratch::take();
+        events.reserve(tokens.len() * 2 + 2);
         Self {
             language,
             text,
             tokens,
             trivia: lexed.trivia_pieces(),
             pos: 0,
-            // Grammars create about one node per token, and each takes two events.
-            events: Vec::with_capacity(tokens.len() * 2 + 2),
+            events,
             errors: Vec::new(),
             depth: 0,
             steps: Cell::new(0),
