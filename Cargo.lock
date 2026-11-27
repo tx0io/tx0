@@ -101,6 +101,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "tx0-c-rules"
+version = "0.0.0"
+dependencies = [
+ "tx0-c",
+ "tx0-config",
+ "tx0-diagnostics",
+ "tx0-rule",
+ "tx0-syntax",
+]
+
+[[package]]
 name = "tx0-check"
 version = "0.0.0"
 dependencies = [
