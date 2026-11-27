@@ -467,6 +467,44 @@ function g(a: number) {
 }
 
 #[test]
+fn useless_constructor() {
+    example(
+        "useless-constructor",
+        r#"
+class Base {
+  constructor() {} // want "this constructor is empty"
+}
+class Documented extends Base {
+  /** Takes a name. */
+  constructor(name) {
+    super(name);
+  }
+}
+class Derived extends Base {
+  constructor(...args) { // want "only passes its arguments to `super`"
+    super(...args);
+  }
+}
+class Narrowed extends Base {
+  constructor(a: string) {
+    super(a);
+  }
+}
+class Kept extends Base {
+  private constructor() {
+    super();
+  }
+}
+class Properties {
+  constructor(private readonly a: number) {}
+}
+"#,
+    );
+    let (_, applicabilities) = fixes::fixed("useless-constructor", "class A {\n  constructor() {}\n}\n");
+    assert_eq!(applicabilities, [Safe]);
+}
+
+#[test]
 fn undefined_initializer() {
     example(
         "undefined-initializer",

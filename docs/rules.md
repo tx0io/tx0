@@ -96,20 +96,45 @@ finds and why it is precise.
 | `tx0/ts:await-in-loop` | recommended | warning | performance | `await` inside a loop runs the iterations one after another |
 | `tx0/ts:bare-block` | recommended | warning | smell | a block stands inside another block without a reason |
 | `tx0/ts:branch-count` | recommended | warning | maintainability | a function has more decision points than the configured maximum |
+| `tx0/ts:broken-cipher` | recommended | warning | security, cwe-327 | data is encrypted with DES, RC4, Blowfish or in ECB mode |
+| `tx0/ts:broken-hash-function` | recommended | warning | security, cwe-328 | a digest is computed with MD5, SHA-1 or another algorithm with known collisions |
 | `tx0/ts:case-count` | recommended | warning | maintainability | a switch has more cases than the configured maximum |
+| `tx0/ts:cipher-without-iv` | recommended | warning | security, cwe-329 | `createCipher` derives key and IV from a password, without salt |
+| `tx0/ts:cleartext-request` | recommended | warning | security, cwe-319 | a request is sent to an `http://` or `ws://` address |
 | `tx0/ts:cond-assign` | recommended | warning | bug | a condition is an assignment, which may be a mistyped comparison |
+| `tx0/ts:cookie-without-http-only` | recommended | warning | security, cwe-1004 | a cookie is set with `httpOnly` turned off, so scripts can read it |
+| `tx0/ts:cookie-without-secure` | recommended | warning | security, cwe-614 | a cookie is set without the `secure` attribute |
+| `tx0/ts:cors-any-origin` | recommended | warning | security, cwe-942 | the CORS policy lets every website read the responses |
+| `tx0/ts:csp-unsafe-source` | recommended | warning | security, cwe-693 | a content security policy allows inline script or `eval` |
 | `tx0/ts:deep-function-nesting` | recommended | warning | maintainability | functions are nested inside each other deeper than the configured maximum |
 | `tx0/ts:default-before-case` | recommended | warning | style | a `default` clause is followed by a `case` clause |
+| `tx0/ts:dotfiles-served` | recommended | warning | security, cwe-538 | a static file server is told to serve files whose names start with a dot |
 | `tx0/ts:fallthrough` | recommended | warning | bug | a case of a switch runs on into the next without a comment saying so |
+| `tx0/ts:hardcoded-credential` | recommended | warning | security, cwe-798 | a password, API key or other secret is written into the source as a literal |
+| `tx0/ts:hostname-check-disabled` | recommended | warning | security, cwe-297 | the hostname check of a TLS connection is replaced by one that accepts every host |
+| `tx0/ts:jwt-none-algorithm` | recommended | warning | security, cwe-347 | a JSON web token is issued or accepted unsigned, with the algorithm `none` |
 | `tx0/ts:label-on-non-loop` | recommended | warning | smell | a label marks a statement that is not a loop, switch or block |
 | `tx0/ts:logical-operator-count` | recommended | warning | maintainability | an expression chains more `&&`, `||` and `??` operators than the configured maximum |
 | `tx0/ts:long-function-body` | recommended | warning | maintainability | a function body spans more lines than the configured maximum |
+| `tx0/ts:message-origin-unchecked` | recommended | warning | security, cwe-346 | a window `message` handler never reads where the event came from |
 | `tx0/ts:nesting-depth` | recommended | warning | maintainability | control statements are nested deeper than the configured maximum |
 | `tx0/ts:nesting-weighted-complexity` | recommended | warning | maintainability | a function's branches, weighted by how deeply they are nested, add up to more than the configured maximum |
 | `tx0/ts:parameter-count` | recommended | warning | maintainability | a function takes more parameters than the configured maximum |
 | `tx0/ts:pointless-final-jump` | recommended | warning | smell | a `return` or `continue` at the end of its body changes nothing |
+| `tx0/ts:post-message-any-origin` | recommended | warning | security, cwe-345 | `postMessage` sends data to whatever origin the target window has, with `"*"` |
+| `tx0/ts:private-key-literal` | recommended | warning | security, cwe-321 | a string literal contains a PEM private key |
+| `tx0/ts:react-raw-html` | recommended | warning | security, cwe-79 | `dangerouslySetInnerHTML` is given markup that is not a literal |
 | `tx0/ts:redundant-boolean-cast` | recommended | warning | style | a value is converted to a boolean where it is tested as one already |
+| `tx0/ts:sanitizer-bypass` | recommended | warning | security, cwe-79 | a computed value is marked as trusted, so Angular's sanitizer passes it through |
+| `tx0/ts:security-header-disabled` | recommended | warning | security, cwe-693 | a protective response header of helmet is turned off |
 | `tx0/ts:sparse-array` | recommended | warning | bug | an array literal has a hole between two elements |
+| `tx0/ts:sql-string-building` | recommended | warning | security, cwe-89 | an SQL statement is built from a template or concatenation with values |
+| `tx0/ts:tls-verification-disabled` | recommended | warning | security, cwe-295 | certificate verification of a TLS connection is turned off |
+| `tx0/ts:useless-constructor` | recommended | warning | smell | a constructor does nothing beyond what the default one does |
+| `tx0/ts:weak-key-size` | recommended | warning | security, cwe-326 | an RSA or DSA key pair is generated with fewer than 2048 bits |
+| `tx0/ts:weak-tls-version` | recommended | warning | security, cwe-326 | a TLS connection allows SSL 3.0, TLS 1.0 or TLS 1.1 |
+| `tx0/ts:world-writable-mode` | recommended | warning | security, cwe-732 | a file mode lets any user of the machine modify the file |
+| `tx0/ts:xml-external-entities` | recommended | warning | security, cwe-611 | an XML parser is configured to expand external entities |
 | `tx0/ts:boolean-return-wrapped` | strict | warning | style | an if statement returns `true` in one branch and `false` in the other |
 | `tx0/ts:boolean-ternary` | strict | warning | style | a conditional expression picks between `true` and `false` |
 | `tx0/ts:class-member-count` | strict | warning | maintainability | a class declares more members than the configured maximum |
@@ -119,6 +144,7 @@ finds and why it is precise.
 | `tx0/ts:eqeqeq` | strict | warning | style | `==` or `!=` compares with type conversion |
 | `tx0/ts:file-length` | strict | warning | maintainability | a file has more lines of code than the configured maximum |
 | `tx0/ts:line-length` | strict | warning | style | a line is longer than the configured maximum |
+| `tx0/ts:link-target-blank` | strict | warning | security, cwe-1022 | a link opens a new tab without `rel="noopener"` |
 | `tx0/ts:lonely-if-in-else` | strict | warning | style | an else block holds a single if statement |
 | `tx0/ts:negated-if-with-else` | strict | warning | style | an if statement with an else branch tests a negated condition |
 | `tx0/ts:nested-conditional-expression` | strict | warning | style | a conditional expression is an operand of another |

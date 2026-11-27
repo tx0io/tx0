@@ -43,35 +43,61 @@ mod bare_block;
 mod boolean_return_wrapped;
 mod boolean_ternary;
 mod branch_count;
+mod broken_cipher;
+mod broken_hash_function;
 mod calls;
 mod case_count;
+mod cipher_without_iv;
 mod class_member_count;
+mod cleartext_request;
 mod collapsible_if;
 mod comma_sequence;
+mod cookie_without_http_only;
+mod cookie_without_secure;
+mod cors_any_origin;
+mod csp_unsafe_source;
 mod deep_function_nesting;
 mod default_before_case;
+mod dotfiles_served;
 mod else_if_without_else;
 mod file_length;
+mod hardcoded_credential;
+mod hostname_check_disabled;
+mod jwt_none_algorithm;
 mod label_on_non_loop;
 mod line_length;
+mod link_target_blank;
 mod logical_operator_count;
 mod lonely_if_in_else;
 mod long_function_body;
+mod message_origin_unchecked;
 mod negated_if_with_else;
 mod nested_conditional_expression;
 mod nesting_depth;
 mod nesting_weighted_complexity;
 mod parameter_count;
 mod pointless_final_jump;
+mod post_message_any_origin;
+mod private_key_literal;
+mod react_raw_html;
 mod redundant_boolean_cast;
 mod return_count;
 mod return_of_fresh_variable;
+mod sanitizer_bypass;
+mod security_header_disabled;
 mod shape;
+mod sql_string_building;
 mod switch_in_switch;
 mod switch_without_default;
 mod template_in_template;
 mod tiny_switch;
+mod tls_verification_disabled;
 mod undefined_initializer;
+mod useless_constructor;
+mod weak_key_size;
+mod weak_tls_version;
+mod world_writable_mode;
+mod xml_external_entities;
 
 /// Every rule of the pack.
 #[must_use]
@@ -147,6 +173,32 @@ fn maintainability() -> Vec<Box<dyn Rule>> {
         Box::new(bare_block::BareBlock::new()),
         Box::new(pointless_final_jump::PointlessFinalJump::new()),
         Box::new(undefined_initializer::UndefinedInitializer::new()),
+        Box::new(hostname_check_disabled::HostnameCheckDisabled::new()),
+        Box::new(weak_tls_version::WeakTlsVersion::new()),
+        Box::new(weak_key_size::WeakKeySize::new()),
+        Box::new(private_key_literal::PrivateKeyLiteral::new()),
+        Box::new(message_origin_unchecked::MessageOriginUnchecked::new()),
+        Box::new(cookie_without_secure::CookieWithoutSecure::new()),
+        Box::new(cookie_without_http_only::CookieWithoutHttpOnly::new()),
+        Box::new(cleartext_request::CleartextRequest::new()),
+        Box::new(cors_any_origin::CorsAnyOrigin::new()),
+        Box::new(jwt_none_algorithm::JwtNoneAlgorithm::new()),
+        Box::new(xml_external_entities::XmlExternalEntities::new()),
+        Box::new(sanitizer_bypass::SanitizerBypass::new()),
+        Box::new(csp_unsafe_source::CspUnsafeSource::new()),
+        Box::new(security_header_disabled::SecurityHeaderDisabled::new()),
+        Box::new(dotfiles_served::DotfilesServed::new()),
+        Box::new(useless_constructor::UselessConstructor::new()),
+        Box::new(broken_hash_function::BrokenHashFunction::new()),
+        Box::new(broken_cipher::BrokenCipher::new()),
+        Box::new(cipher_without_iv::CipherWithoutIv::new()),
+        Box::new(tls_verification_disabled::TlsVerificationDisabled::new()),
+        Box::new(hardcoded_credential::HardcodedCredential::new()),
+        Box::new(post_message_any_origin::PostMessageAnyOrigin::new()),
+        Box::new(sql_string_building::SqlStringBuilding::new()),
+        Box::new(react_raw_html::ReactRawHtml::new()),
+        Box::new(world_writable_mode::WorldWritableMode::new()),
+        Box::new(link_target_blank::LinkTargetBlank::new()),
     ]
 }
 
