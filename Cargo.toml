@@ -15,12 +15,14 @@ tx0-c = { path = "crates/lang-c" }
 tx0-c-rules = { path = "crates/rules-c" }
 tx0-check = { path = "crates/check" }
 tx0-config = { path = "crates/config" }
+tx0-dataflow = { path = "crates/dataflow" }
 tx0-diagnostics = { path = "crates/diagnostics" }
 tx0-fingerprint = { path = "crates/fingerprint" }
 tx0-format = { path = "crates/format" }
 tx0-go = { path = "crates/lang-go" }
 tx0-go-rules = { path = "crates/rules-go" }
 tx0-index = { path = "crates/index" }
+tx0-ir = { path = "crates/ir" }
 tx0-java = { path = "crates/lang-java" }
 tx0-java-rules = { path = "crates/rules-java" }
 tx0-json = { path = "crates/json" }
