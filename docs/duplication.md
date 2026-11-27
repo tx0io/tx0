@@ -20,7 +20,7 @@ Names of variables, functions and types have to be equal. Imports, package claus
 `#include` lines are left out. A run counts when it has at least `min_tokens` tokens and
 spans at least `min_lines` lines. Of the two places of a run, the one that comes first in
 the order of paths and lines is the original and the other the copy; a run that occurs
-three times is reported as two copies of the first.
+three times is reported as two copies, each of the occurrence before it.
 
 A line is duplicated when a token of a run starts on it. The share of duplicated code is
 the number of duplicated lines over the lines of code of the files searched.

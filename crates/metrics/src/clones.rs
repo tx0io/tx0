@@ -139,7 +139,8 @@ pub struct Place {
 }
 
 /// A run of tokens that occurs at two places. `original` is the one earlier in the order of
-/// files and positions.
+/// files and positions; a run that occurs more often is reported as copies of the occurrence
+/// before each.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Clone {
     pub copy: Place,
@@ -155,8 +156,10 @@ impl Clone {
     }
 }
 
-/// Pairs of positions that start with the same fingerprint, each paired with the first
-/// position of its fingerprint: `(original file, position, copy file, position)`.
+/// Pairs of positions that start with the same fingerprint, each paired with the position
+/// before it in the order of files and positions: `(original file, position, copy file,
+/// position)`. Pairing neighbours rather than every pair keeps the work linear in the
+/// number of fingerprints, also for code that repeats itself many times.
 #[must_use]
 pub fn candidates(fingerprints: &[&[(u64, u32)]]) -> Vec<(u32, u32, u32, u32)> {
     let mut all: Vec<(u64, u32, u32)> = Vec::new();
@@ -170,7 +173,7 @@ pub fn candidates(fingerprints: &[&[(u64, u32)]]) -> Vec<(u32, u32, u32, u32)> {
     while i < all.len() {
         let mut j = i + 1;
         while j < all.len() && all[j].0 == all[i].0 {
-            out.push((all[i].1, all[i].2, all[j].1, all[j].2));
+            out.push((all[j - 1].1, all[j - 1].2, all[j].1, all[j].2));
             j += 1;
         }
         i = j;
@@ -250,19 +253,24 @@ pub fn extend(
     // Repetitive code also matches itself shifted, in runs that lie inside a longer run at
     // both of its places. Those say nothing new.
     clones.sort_unstable_by(|a, b| b.tokens().cmp(&a.tokens()).then_with(|| a.cmp(b)));
-    let mut kept: Vec<Clone> = Vec::new();
+    // Only runs between the same two files can cover each other, so they are compared by
+    // pair of files.
+    let mut kept: HashMap<(u32, u32), Vec<Clone>> = HashMap::new();
     for clone in clones {
         let inside = |p: &Place, q: &Place| p.file == q.file && q.start <= p.start && p.end <= q.end;
-        let covered = kept.iter().any(|k| {
+        let pair = (clone.copy.file.min(clone.original.file), clone.copy.file.max(clone.original.file));
+        let same_files = kept.entry(pair).or_default();
+        let covered = same_files.iter().any(|k| {
             (inside(&clone.copy, &k.copy) || inside(&clone.copy, &k.original))
                 && (inside(&clone.original, &k.original) || inside(&clone.original, &k.copy))
         });
         if !covered {
-            kept.push(clone);
+            same_files.push(clone);
         }
     }
-    kept.sort_unstable();
-    kept
+    let mut out: Vec<Clone> = kept.into_values().flatten().collect();
+    out.sort_unstable();
+    out
 }
 
 /// The lines of a file that are part of some clone, sorted: the lines where the tokens of

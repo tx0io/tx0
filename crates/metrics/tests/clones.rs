@@ -95,7 +95,7 @@ fn equal_runs_have_equal_hashes_and_fingerprints_survive_encoding() {
     let clones = search(&[a, b, c], Options { min_tokens: 20, min_lines: 1 });
     assert_eq!(clones.len(), 2, "{clones:?}");
     assert_eq!(clones[0].hash, clones[1].hash);
-    assert!(clones.iter().all(|c| c.original.file == 0));
+    assert_eq!(clones.iter().map(|c| (c.original.file, c.copy.file)).collect::<Vec<_>>(), [(0, 1), (1, 2)]);
     let prints = fingerprints(&run, 20);
     assert!(!prints.is_empty());
     assert_eq!(decode_fingerprints(&encode_fingerprints(&prints)).unwrap(), prints);
