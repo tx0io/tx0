@@ -7,6 +7,7 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_rule::Rule;
 
 mod append_nothing;
+mod archive_entry_path;
 mod atomic_result_assigned;
 mod bool_literal_comparison;
 mod busy_wait;
@@ -14,6 +15,7 @@ mod compare_new_error;
 mod context_field;
 mod context_key_basic_type;
 mod context_not_first;
+mod cookie_without_protection;
 mod copied_lock;
 mod defer_before_error_check;
 mod defer_in_loop;
@@ -29,10 +31,12 @@ mod errors_new_sprintf;
 mod exit_skips_defer;
 mod fatal_in_goroutine;
 mod file_not_closed;
+mod fixed_temp_path;
 mod foreign_time_layout;
 mod fresh_context_with_parameter;
 mod function_compared_with_nil;
 mod goroutine_stuck_sending;
+mod hardcoded_credential;
 mod http_error_without_return;
 mod identical_arguments;
 mod identical_branches;
@@ -45,7 +49,10 @@ mod mergeable_cases;
 mod mismatched_unlock;
 mod nil_context;
 mod nil_dereference;
+mod old_tls_version;
+mod predictable_random_secret;
 mod printf;
+mod profiling_endpoint_import;
 mod redundant_break;
 mod reflect_value_equality;
 mod regexp_in_loop;
@@ -56,19 +63,29 @@ mod rows_error_unchecked;
 mod rows_not_closed;
 mod self_assignment;
 mod sentinel_error_equality;
+mod server_without_timeouts;
+mod shell_command_built;
 mod sleep_without_unit;
+mod small_rsa_key;
 mod split_count_zero;
+mod sql_built_from_strings;
 mod strings_index_gt_zero;
 mod struct_tag;
 mod swapped_assign_operator;
 mod time_sub_now;
+mod tls_verification_disabled;
 mod transaction_not_rolled_back;
 mod trim_cutset_repeats;
+mod unbounded_decompression;
 mod unbuffered_signal_channel;
 mod unchecked_close_write;
+mod unescaped_template_content;
 mod unreachable_code;
 mod use_after_close;
 mod waitgroup_add_in_goroutine;
+mod weak_cipher;
+mod weak_hash;
+mod world_writable_file;
 mod writer_not_flushed;
 mod wrong_loop_direction;
 mod wrong_loop_variable;
@@ -143,6 +160,23 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(rows_not_closed::RowsNotClosed::new()),
         Box::new(transaction_not_rolled_back::TransactionNotRolledBack::new()),
         Box::new(writer_not_flushed::WriterNotFlushed::new()),
+        Box::new(old_tls_version::OldTlsVersion::new()),
+        Box::new(small_rsa_key::SmallRsaKey::new()),
+        Box::new(tls_verification_disabled::TlsVerificationDisabled::new()),
+        Box::new(weak_cipher::WeakCipher::new()),
+        Box::new(weak_hash::WeakHash::new()),
+        Box::new(archive_entry_path::ArchiveEntryPath::new()),
+        Box::new(cookie_without_protection::CookieWithoutProtection::new()),
+        Box::new(fixed_temp_path::FixedTempPath::new()),
+        Box::new(hardcoded_credential::HardcodedCredential::new()),
+        Box::new(predictable_random_secret::PredictableRandomSecret::new()),
+        Box::new(profiling_endpoint_import::ProfilingEndpointImport::new()),
+        Box::new(server_without_timeouts::ServerWithoutTimeouts::new()),
+        Box::new(shell_command_built::ShellCommandBuilt::new()),
+        Box::new(sql_built_from_strings::SqlBuiltFromStrings::new()),
+        Box::new(unbounded_decompression::UnboundedDecompression::new()),
+        Box::new(unescaped_template_content::UnescapedTemplateContent::new()),
+        Box::new(world_writable_file::WorldWritableFile::new()),
     ]
 }
 
