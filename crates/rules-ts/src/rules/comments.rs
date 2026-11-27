@@ -2,7 +2,7 @@
 
 use tx0_diagnostics::Span;
 use tx0_rule::Context;
-use tx0_syntax::{SyntaxNode, TriviaClass};
+use tx0_syntax::{SyntaxNode, SyntaxTree, TriviaClass};
 
 /// A comment with where it is and the node of the token it precedes.
 pub(super) struct Comment<'a> {
@@ -11,23 +11,46 @@ pub(super) struct Comment<'a> {
     pub(super) next: SyntaxNode<'a>,
 }
 
+/// The spans of the comments of a file, found once for every rule that asks.
+struct Spans(Vec<(u32, u32)>);
+
+impl Spans {
+    fn new(tree: &SyntaxTree) -> Self {
+        let text = tree.text();
+        let mut out = Vec::new();
+        for piece in tree.trivia() {
+            if !matches!(piece.class, TriviaClass::Comment | TriviaClass::Directive) {
+                continue;
+            }
+            let start = piece.start as usize;
+            let rest = text.get(start..).unwrap_or_default();
+            let len = if rest.starts_with(b"/*") {
+                rest.windows(2).position(|w| w == b"*/").map_or(rest.len(), |i| i + 2)
+            } else {
+                rest.iter().position(|b| *b == b'\n' || *b == b'\r').unwrap_or(rest.len())
+            };
+            let end = u32::try_from(start + len).unwrap_or(u32::MAX);
+            out.push((piece.start, end));
+        }
+        Self(out)
+    }
+}
+
 /// Every comment of the file, in text order, including directives such as
 /// `/// <reference>`.
 pub(super) fn all<'a>(cx: &Context<'a>) -> Vec<Comment<'a>> {
+    let spans = cx.shared(Spans::new);
     let tree = cx.tree();
     let text = cx.text();
-    let mut out = Vec::new();
-    for token in tree.root().tokens() {
-        for piece in token
-            .leading_trivia()
-            .filter(|p| matches!(p.class(), TriviaClass::Comment | TriviaClass::Directive))
-        {
-            let range = piece.text_range();
-            let body = text.get(range.start as usize..range.end as usize).unwrap_or("");
-            out.push(Comment { text: body, span: Span::new(range.start, range.end), next: token.parent() });
-        }
-    }
-    out
+    spans
+        .0
+        .iter()
+        .map(|&(start, end)| Comment {
+            text: text.get(start as usize..end as usize).unwrap_or(""),
+            span: Span::new(start, end),
+            next: tree.token_at_offset(end).parent(),
+        })
+        .collect()
 }
 
 /// The text of a comment without its markers and surrounding space.

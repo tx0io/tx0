@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_rule::{Context, Rule};
 use tx0_syntax::{SyntaxNode, SyntaxToken};
@@ -70,8 +72,10 @@ impl Rule for UnreadPrivateMember {
             if names.is_empty() {
                 continue;
             }
+            let counts = mentions(body, &names);
             for name in names {
-                if used(body, name) {
+                // The declaration itself is one mention.
+                if counts.get(name.text()).copied().unwrap_or(0) > 1 {
                     continue;
                 }
                 let message =
@@ -91,17 +95,17 @@ fn parameter_properties(constructor: SyntaxNode<'_>) -> Vec<SyntaxToken<'_>> {
         .collect()
 }
 
-/// Whether a token other than the declaring one in the class body has the member's name.
-fn used(body: SyntaxNode<'_>, name: SyntaxToken<'_>) -> bool {
-    let text = name.text();
-    body.tokens().any(|t| {
-        t != name
-            && match t.kind() {
-                k if k == STRING => {
-                    t.text().len() == text.len() + 2 && &t.text()[1..t.text().len() - 1] == text
-                }
-                // Keywords such as `set` or `type` are names after a dot.
-                _ => t.text() == text,
-            }
-    })
+/// How often each of the names is mentioned in the class body, as a token or as the
+/// content of a string literal, the declarations included.
+fn mentions<'a>(body: SyntaxNode<'a>, names: &[SyntaxToken<'a>]) -> BTreeMap<&'a [u8], usize> {
+    let mut counts: BTreeMap<&'a [u8], usize> = names.iter().map(|n| (n.text(), 0)).collect();
+    for token in body.tokens() {
+        let text = token.text();
+        // Keywords such as `set` or `type` are names after a dot, so every kind counts.
+        let key = if token.kind() == STRING && text.len() >= 2 { &text[1..text.len() - 1] } else { text };
+        if let Some(count) = counts.get_mut(key) {
+            *count += 1;
+        }
+    }
+    counts
 }
