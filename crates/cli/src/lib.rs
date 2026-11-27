@@ -19,6 +19,7 @@ pub mod lsp;
 pub mod mcp;
 mod report;
 mod suppress;
+mod ui;
 
 use tx0_diagnostics::suppress::Date;
 use tx0_fingerprint::Fingerprint;
@@ -70,6 +71,9 @@ commands:
                          show the fingerprints of PATH and its directories
   diff A B               list the files that differ between two directories
   watch [PATH]           keep the index of PATH current and show changes as they happen
+  ui [PATH...]           browse the findings in the terminal and act on them; they follow
+                         the files as they change (`tx0 ui --help` lists the keys)
+    --tier T             use tier T instead of the one in tx0.toml
   lsp [PATH]             run a language server that shows findings in the editor as you type
   mcp [PATH]             serve tools for coding agents over stdio (Model Context Protocol)
   help                   show this text
@@ -233,11 +237,30 @@ pub fn run(args: &[String], context: &Context, out: &mut dyn Write) -> Result<()
             tree(&one_path(&rest)?, depth, &context, out)
         }
         ["diff", a, b] => diff(Path::new(a), Path::new(b), &context, out),
+        ["ui", rest @ ..] if rest.iter().any(|a| matches!(*a, "--help" | "-h")) => {
+            write(out.write_all(ui::HELP.as_bytes()))
+        }
+        ["ui", rest @ ..] => ui_command(rest, &context),
         ["watch", rest @ ..] => watch(&one_path(rest)?, &context, out, None),
         ["lsp", rest @ ..] => lsp::serve(&canonical(&one_path(rest)?)?, &context, io::stdin().lock(), out),
         ["mcp", rest @ ..] => mcp::serve(&one_path(rest)?, &context, io::stdin().lock(), out),
         [command, ..] => Err(Error::Usage(format!("unknown command or arguments: {command}"))),
     }
+}
+
+/// `tx0 ui` with its options.
+fn ui_command(rest: &[&str], context: &Context) -> Result<(), Error> {
+    let mut rest = rest.to_vec();
+    let tier = take_text(&mut rest, "--tier")?
+        .map(|name| {
+            tx0_config::Tier::parse(name).ok_or_else(|| {
+                Error::Usage(format!("unknown tier `{name}`, expected default, recommended, strict or all"))
+            })
+        })
+        .transpose()?;
+    let root = take_text(&mut rest, "--root")?;
+    let target = Target::find(&paths(&rest)?, root)?;
+    ui::run(&target, &ui::Options { tier }, context)
 }
 
 pub(crate) fn take_flag(args: &mut Vec<&str>, flag: &str) -> bool {
@@ -380,11 +403,11 @@ impl State {
         Ok(Self { index: dir.join("index"), last: dir.join("last"), probe })
     }
 
-    fn load(&self) -> Index {
+    pub(crate) fn load(&self) -> Index {
         fs::read(&self.index).ok().and_then(|bytes| Index::decode(&bytes).ok()).unwrap_or_default()
     }
 
-    fn save(&self, index: &Index) -> Result<(), Error> {
+    pub(crate) fn save(&self, index: &Index) -> Result<(), Error> {
         let temp = self.index.with_extension("new");
         fs::write(&temp, index.encode())
             .and_then(|()| fs::rename(&temp, &self.index))
@@ -547,7 +570,7 @@ pub fn watch(
 }
 
 /// Watches `dir` and every directory below it that belongs to the tree.
-fn watch_below(watcher: &mut Watcher, scope: &mut Scope, dir: &str) -> io::Result<()> {
+pub(crate) fn watch_below(watcher: &mut Watcher, scope: &mut Scope, dir: &str) -> io::Result<()> {
     watcher.watch(dir)?;
     let full = if dir.is_empty() { scope.root().to_owned() } else { scope.root().join(dir) };
     let Ok(entries) = fs::read_dir(full) else { return Ok(()) };

@@ -24,6 +24,9 @@ Nothing has been released yet. This is what exists in the repository today.
 - Short finding ids that stay the same when unrelated code changes, used by `tx0 explain`,
   `tx0 fix --finding` and `tx0 suppress`.
 - `tx0 fix` for fixes that keep behaviour, with `--unsafe`, `--dry-run` and `--diff`.
+- `tx0 ui`, a terminal interface for browsing findings by file, rule, language, level,
+  tier or delta, with the source, the rule and the fix of each, actions for fixing,
+  suppressing and editing, and updates as files are saved.
 - Suppression comments that need a reason and can expire; expired and unused suppressions
   are reported.
 - `tx0.toml` with tiers, excludes, rule levels, overrides by path and a gate. Mistakes are
