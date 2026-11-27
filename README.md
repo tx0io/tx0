@@ -30,7 +30,7 @@ touches.
 
 **Status:** early. The engine and the Go,
 Python, JavaScript, TypeScript, Java and C packs work end to end, in the terminal, in editors
-and for coding agents, with 545 rules so far. Other languages and most rules are still to
+and for coding agents, with 1183 rules so far. Other languages and most rules are still to
 come. There are no releases yet.
 
 <p align="center">
@@ -70,7 +70,7 @@ come. There are no releases yet.
 ```
 $ tx0 check
 warning[tx0/go:self-assignment]: `total` is assigned to itself
-  --> api/order.go:14:2  1ec8fe44
+  --> api/order.go:14:2  WQ9WMD91C
    |
 14 |     total = total
    |     ^^^^^
@@ -78,7 +78,7 @@ warning[tx0/go:self-assignment]: `total` is assigned to itself
    = note: an assignment of a value to itself has no effect
 
 warning[tx0/go:lost-cancel]: the cancel function of `context.WithTimeout` is discarded
-  --> api/order.go:19:11  2d462c0a
+  --> api/order.go:19:11  7778HC4RC
    |
 19 |     ctx, _ = context.WithTimeout(ctx, 2*time.Second)
    |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -86,7 +86,7 @@ warning[tx0/go:lost-cancel]: the cancel function of `context.WithTimeout` is dis
    = note: call it when the work is done, usually with `defer`, to release the context
 
 warning[tx0/python:duplicate-condition]: `status == 429` is tested earlier in this chain, so this branch never runs
- --> jobs/retry.py:6:10  bd5fdd6d
+ --> jobs/retry.py:6:10  74RVF0NHX
   |
 6 |     elif status == 429:
   |          ^^^^^^^^^^^^^
@@ -178,16 +178,16 @@ The same sample in the agent format:
 $ tx0 check --format agent
 tx0: 3 findings (3 warnings) in 2 files; gate failed: findings 3 > 0
 api/order.go
-  1ec8fe44 14:2 warning tx0/go:self-assignment `total` is assigned to itself
+  WQ9WMD91C 14:2 warning tx0/go:self-assignment `total` is assigned to itself
     14 | 	total = total
        | 	^^^^^
     note: an assignment of a value to itself has no effect
-  2d462c0a 19:11 warning tx0/go:lost-cancel the cancel function of `context.WithTimeout` is discarded
+  7778HC4RC 19:11 warning tx0/go:lost-cancel the cancel function of `context.WithTimeout` is discarded
     19 | 	ctx, _ = context.WithTimeout(ctx, 2*time.Second)
        | 	         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     note: call it when the work is done, usually with `defer`, to release the context
 jobs/retry.py
-  bd5fdd6d 6:10 warning tx0/python:duplicate-condition `status == 429` is tested earlier in this chain, so this branch never runs
+  74RVF0NHX 6:10 warning tx0/python:duplicate-condition `status == 429` is tested earlier in this chain, so this branch never runs
     6 |     elif status == 429:
       |          ^^^^^^^^^^^^^
     see 2:8: first tested here
@@ -303,10 +303,10 @@ Each tier includes the ones before it. Without a `tx0.toml`, the `default` tier 
 
 | Tier | Rules | What it adds |
 |---|---|---|
-| `default` | 211 | Bugs with measured precision |
-| `recommended` | +199 | Likely bugs, resource and performance problems |
-| `strict` | +135 | Code that can be written more plainly |
-| `all` | 545 | Every rule |
+| `default` | 353 | Bugs with measured precision |
+| `recommended` | +401 | Likely bugs, resource and performance problems |
+| `strict` | +426 | Code that can be written more plainly |
+| `all` | 1183 | Every rule, with 3 that only this tier adds |
 
 The rules, their tiers and what each finds are listed in [docs/rules.md](docs/rules.md).
 

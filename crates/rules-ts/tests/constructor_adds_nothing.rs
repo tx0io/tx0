@@ -34,6 +34,18 @@ class Hidden {
 class Prop {
   constructor(readonly name: string) {}
 }
+class Documented extends Base {
+  /** Takes the id of a stored record. */
+  constructor(id) {
+    super(id);
+  }
+}
+class Overloaded extends Base {
+  constructor(id: number);
+  constructor(id) {
+    super(id);
+  }
+}
 "#,
     );
 }
@@ -44,4 +56,7 @@ mod fixes;
 fn constructor_adds_nothing_fixes() {
     let (out, _) = fixes::fixed("constructor-adds-nothing", "class A {\n  constructor() {}\n  run() {}\n}\n");
     assert_eq!(out, "class A {\n  \n  run() {}\n}\n");
+    let derived = "class B extends A {\n  constructor(a) {\n    super(a);\n  }\n}\n";
+    let (_, applicabilities) = fixes::fixed("constructor-adds-nothing", derived);
+    assert_eq!(applicabilities, [tx0_diagnostics::Applicability::Unsafe]);
 }

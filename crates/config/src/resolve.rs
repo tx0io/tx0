@@ -56,26 +56,22 @@ impl Effective {
 /// `/`.
 #[must_use]
 pub fn resolve(catalog: &Catalog, config: &Config, path: &str) -> Vec<Effective> {
-    resolve_where(catalog, config, path, |_| true)
-}
-
-/// [`resolve`] for the rules that `keep` selects, such as those of the language pack that
-/// handles `path`, so that the others cost nothing.
-#[must_use]
-pub fn resolve_where(
-    catalog: &Catalog,
-    config: &Config,
-    path: &str,
-    keep: impl Fn(&RuleInfo) -> bool,
-) -> Vec<Effective> {
     if config.exclude.iter().any(|glob| matches_path(glob, path)) {
         return Vec::new();
     }
-    catalog
-        .rules()
-        .filter(|rule| keep(rule))
-        .map(|rule| decide(catalog, config, path, rule))
-        .filter(Effective::enabled)
+    catalog.rules().map(|rule| decide(catalog, config, path, rule)).filter(Effective::enabled).collect()
+}
+
+/// The parts of the configuration that apply to `path`: whether it is excluded, and which
+/// `[[overrides]]` entries match it. Paths with the same key resolve to the same rules, so
+/// a caller that resolves many paths can resolve each key once.
+#[must_use]
+pub fn resolve_key(config: &Config, path: &str) -> Vec<bool> {
+    let excluded = config.exclude.iter().any(|glob| matches_path(glob, path));
+    std::iter::once(excluded)
+        .chain(
+            config.overrides.iter().map(|o| !excluded && o.paths.iter().any(|glob| matches_path(glob, path))),
+        )
         .collect()
 }
 

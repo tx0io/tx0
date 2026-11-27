@@ -364,21 +364,21 @@ fn fix_rewrites_files_and_is_idempotent() {
     let go = "package p\n\nfunc f(x int, ok bool) int {\n\tswitch x {\n\tcase 1:\n\t\tx++\n\t\tbreak\n\t}\n\tif ok == true {\n\t\treturn 1\n\t}\n\treturn x\n}\n";
     project.write("p.go", go);
     project.write("a.c", "long f(void) {\n  return 10l;\n}\n");
-    project.write("a.js", "var a = 1;\nconsole.log(a);\n");
+    project.write("a.js", "var a = 1;\nf(a);\n");
 
     let safe = project.tx0(&["fix"]);
     assert_eq!(safe.code, Some(0), "{safe:?}");
     assert_eq!(safe.stdout, "fixed 1 in a.c\nfixed 1 in p.go\n2 fixes applied in 2 files\n");
     assert_eq!(project.read("a.c"), "long f(void) {\n  return 10L;\n}\n");
     assert_eq!(project.read("p.go"), go.replace("\t\tbreak\n", ""));
-    assert_eq!(project.read("a.js"), "var a = 1;\nconsole.log(a);\n", "unsafe fixes wait for --unsafe");
+    assert_eq!(project.read("a.js"), "var a = 1;\nf(a);\n", "unsafe fixes wait for --unsafe");
 
     let again = project.tx0(&["fix"]);
     assert_eq!(again.stdout, "0 fixes applied in 0 files\n");
 
     let unsafe_too = project.tx0(&["fix", "--unsafe"]);
     assert_eq!(unsafe_too.code, Some(0), "{unsafe_too:?}");
-    assert_eq!(project.read("a.js"), "const a = 1;\nconsole.log(a);\n");
+    assert_eq!(project.read("a.js"), "const a = 1;\nf(a);\n");
     assert!(project.read("p.go").contains("\tif ok {\n"), "{}", project.read("p.go"));
     assert_eq!(project.tx0(&["fix", "--unsafe"]).stdout, "0 fixes applied in 0 files\n");
     assert_eq!(project.tx0(&["check"]).code, Some(0), "nothing left to find");
