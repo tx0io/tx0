@@ -1,0 +1,360 @@
+//! The analyses on random programs: their facts hold in every run of the program, and the
+//! solver's results do not depend on the order it takes blocks in.
+
+use tx0_dataflow::{
+    Analysis, BitSet, Direction, Lattice, Limits, Liveness, Nullness, Summary, Value, constants,
+    needed_values, nullness, solve, solve_in_order, summarize,
+};
+use tx0_ir::{
+    BlockId, Body, BodyKind, Builder, Constant, Dominators, Edge, FuncKey, Inst, OpKind, Place, Span,
+    Terminator, Var,
+};
+use tx0_testkit::{Gen, check};
+
+#[derive(Clone, Debug)]
+enum Stmt {
+    Null(usize),
+    Object(usize),
+    Int(usize, i64),
+    Add(usize, usize, i64),
+    Copy(usize, usize),
+    /// Reads a field, which fails on null.
+    Deref(usize),
+}
+
+#[derive(Clone, Debug)]
+enum Exit {
+    Goto(usize),
+    /// On the next input bit.
+    Branch(usize, usize),
+    /// To the first block if the variable is null.
+    IfNull(usize, usize, usize),
+    Return(usize),
+}
+
+#[derive(Clone, Debug)]
+struct Program {
+    vars: usize,
+    blocks: Vec<(Vec<Stmt>, Exit)>,
+}
+
+fn program(g: &mut Gen) -> Program {
+    let vars = g.int_in(1..=3usize);
+    let count = g.int_in(1..=7usize);
+    let target = |g: &mut Gen| if count == 1 { 0 } else { g.int_in(1..=count - 1) };
+    let blocks = (0..count)
+        .map(|i| {
+            // Every variable starts with a value, as in languages that check definite
+            // assignment or give zero values.
+            let mut stmts: Vec<Stmt> =
+                if i == 0 { (0..vars).map(|x| Stmt::Int(x, 0)).collect() } else { vec![] };
+            stmts.extend(g.vec(0..=4, |g| match g.below(6) {
+                0 => Stmt::Null(g.index(vars)),
+                1 => Stmt::Object(g.index(vars)),
+                2 => Stmt::Int(g.index(vars), g.int_in(-2..=2)),
+                3 => Stmt::Add(g.index(vars), g.index(vars), g.int_in(-2..=2)),
+                4 => Stmt::Copy(g.index(vars), g.index(vars)),
+                _ => Stmt::Deref(g.index(vars)),
+            }));
+            let exit = match g.below(if count == 1 { 1 } else { 4 }) {
+                0 => Exit::Return(g.index(vars)),
+                1 => Exit::Goto(target(g)),
+                2 => Exit::Branch(target(g), target(g)),
+                _ => Exit::IfNull(g.index(vars), target(g), target(g)),
+            };
+            (stmts, exit)
+        })
+        .collect();
+    Program { vars, blocks }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum V {
+    Undef,
+    Null,
+    Object,
+    Int(i64),
+    Other,
+}
+
+#[derive(Debug, Default)]
+struct Run {
+    returned: Option<V>,
+    /// For each dereference site that ran, whether the value was null.
+    derefs: Vec<(u32, bool)>,
+}
+
+const STEPS: usize = 100;
+
+fn run(program: &Program, inputs: &[bool]) -> Run {
+    let mut vars = vec![V::Undef; program.vars];
+    let mut inputs = inputs.iter();
+    let mut out = Run::default();
+    let mut block = 0;
+    for _ in 0..STEPS {
+        let (stmts, exit) = &program.blocks[block];
+        for (i, stmt) in stmts.iter().enumerate() {
+            match *stmt {
+                Stmt::Null(x) => vars[x] = V::Null,
+                Stmt::Object(x) => vars[x] = V::Object,
+                Stmt::Int(x, c) => vars[x] = V::Int(c),
+                Stmt::Add(x, y, c) => {
+                    vars[x] = match vars[y] {
+                        V::Int(a) => V::Int(a + c),
+                        V::Undef => V::Undef,
+                        _ => V::Other,
+                    }
+                }
+                Stmt::Copy(x, y) => vars[x] = vars[y],
+                Stmt::Deref(x) => {
+                    out.derefs.push((site(block, i), vars[x] == V::Null));
+                    // An undefined value may be null as well; the run stops either way.
+                    if matches!(vars[x], V::Null | V::Undef) {
+                        return out;
+                    }
+                }
+            }
+        }
+        block = match *exit {
+            Exit::Goto(b) => b,
+            Exit::Branch(t, e) => {
+                if *inputs.next().unwrap_or(&false) {
+                    t
+                } else {
+                    e
+                }
+            }
+            Exit::IfNull(x, t, e) => {
+                if vars[x] == V::Null {
+                    t
+                } else {
+                    e
+                }
+            }
+            Exit::Return(x) => {
+                out.returned = Some(vars[x]);
+                return out;
+            }
+        };
+    }
+    out
+}
+
+fn site(block: usize, stmt: usize) -> u32 {
+    u32::try_from(block * 100 + stmt + 1).unwrap()
+}
+
+fn build(program: &Program) -> Body {
+    let mut b = Builder::new(FuncKey::default(), BodyKind::Function, Span::default());
+    let vars: Vec<Var> = (0..program.vars).map(|i| b.new_var(&format!("x{i}"))).collect();
+    let mut blocks = vec![b.entry()];
+    blocks.extend((1..program.blocks.len()).map(|_| b.new_block(Span::default())));
+    let input = b.intern("input");
+    let field = b.intern("f");
+    let none = Span::default();
+    for (i, (stmts, exit)) in program.blocks.iter().enumerate() {
+        let at = blocks[i];
+        for (j, stmt) in stmts.iter().enumerate() {
+            match *stmt {
+                Stmt::Null(x) => {
+                    let v = b.constant(at, Constant::Null, none);
+                    b.write_var(vars[x], at, v);
+                }
+                Stmt::Object(x) => {
+                    let v = b.alloc(at, None, none);
+                    b.write_var(vars[x], at, v);
+                }
+                Stmt::Int(x, c) => {
+                    let v = b.constant(at, Constant::Int(c), none);
+                    b.write_var(vars[x], at, v);
+                }
+                Stmt::Add(target, source, amount) => {
+                    let operand = b.read_var(vars[source], at);
+                    let amount = b.constant(at, Constant::Int(amount), none);
+                    let sum = b.op(at, OpKind::Add, vec![operand, amount], none);
+                    b.write_var(vars[target], at, sum);
+                }
+                Stmt::Copy(x, y) => {
+                    let v = b.read_var(vars[y], at);
+                    b.write_var(vars[x], at, v);
+                }
+                Stmt::Deref(x) => {
+                    let base = b.read_var(vars[x], at);
+                    let s = site(i, j);
+                    b.load(at, Place::Field { base, field }, Span::new(s, s));
+                }
+            }
+        }
+        let term = match *exit {
+            Exit::Goto(t) => Terminator::Goto(Edge::to(blocks[t])),
+            Exit::Branch(t, e) => {
+                let cond =
+                    b.define(at, none, |dst| Inst::Intrinsic { dst: Some(dst), name: input, args: vec![] });
+                Terminator::Branch { cond, then: Edge::to(blocks[t]), else_: Edge::to(blocks[e]) }
+            }
+            Exit::IfNull(x, t, e) => {
+                let value = b.read_var(vars[x], at);
+                let null = b.constant(at, Constant::Null, none);
+                let cond = b.op(at, OpKind::Eq, vec![value, null], none);
+                Terminator::Branch { cond, then: Edge::to(blocks[t]), else_: Edge::to(blocks[e]) }
+            }
+            Exit::Return(x) => Terminator::Return(vec![b.read_var(vars[x], at)]),
+        };
+        b.terminate(at, term);
+    }
+    b.finish().unwrap()
+}
+
+fn inputs(g: &mut Gen) -> Vec<bool> {
+    g.vec(0..=12, Gen::bool)
+}
+
+#[test]
+fn summaries_hold_in_every_run() {
+    check("summaries_hold_in_every_run", 1000, |g| {
+        let program = g.draw(program);
+        let body = build(&program);
+        let constants = constants(&body, 100_000);
+        let nulls = nullness(&body, Limits::default());
+        let summary = summarize(&body, &constants, &nulls);
+        assert_eq!(Summary::decode(&summary.encode()).as_ref(), Some(&summary));
+        let Some(fact) = summary.returns.first() else { return };
+        for _ in 0..8 {
+            let inputs = g.draw(inputs);
+            let Some(returned) = run(&program, &inputs).returned else { continue };
+            let context = format!("returned {returned:?}, summary {summary:?}\n{}", body.dump());
+            match &fact.value {
+                Value::Int(c) => assert_eq!(returned, V::Int(*c), "{context}"),
+                Value::Null => assert_eq!(returned, V::Null, "{context}"),
+                Value::Unreached => panic!("a returning program is summarized as never returning: {context}"),
+                _ => {}
+            }
+            match fact.nullness {
+                Nullness::Null => assert_eq!(returned, V::Null, "{context}"),
+                Nullness::NonNull => {
+                    assert!(matches!(returned, V::Object | V::Int(_) | V::Other), "{context}");
+                }
+                Nullness::MaybeNull | Nullness::Unknown => {}
+            }
+        }
+    });
+}
+
+#[test]
+fn dereferences_of_null_on_every_path_are_null_in_every_run() {
+    check("dereferences_of_null_on_every_path_are_null_in_every_run", 1000, |g| {
+        let program = g.draw(program);
+        let body = build(&program);
+        let nulls = nullness(&body, Limits::default());
+        let site_of = |block: BlockId, inst: usize| match &body.block(block).insts[inst] {
+            Inst::Load { dst, .. } => body.value(*dst).span.start,
+            _ => unreachable!("dereferences are loads"),
+        };
+        let listed: Vec<(u32, bool)> =
+            nulls.derefs.iter().map(|d| (site_of(d.block, d.inst), d.always)).collect();
+        for _ in 0..8 {
+            let inputs = g.draw(inputs);
+            for (site, null) in run(&program, &inputs).derefs {
+                let entry = listed.iter().find(|(s, _)| *s == site);
+                if entry.is_some_and(|(_, always)| *always) {
+                    assert!(null, "site {site} is listed as null on every path\n{}", body.dump());
+                }
+            }
+        }
+    });
+}
+
+/// The blocks that run before a block on every path to it: dominators as a forward
+/// dataflow problem.
+struct Before;
+
+#[derive(Clone, PartialEq, Debug)]
+struct All(BitSet, bool);
+
+impl Lattice for All {
+    fn join(&mut self, other: &Self) -> bool {
+        // Intersection, with `true` standing for the set of all blocks.
+        let joined = match (self.1, other.1) {
+            (true, _) => other.clone(),
+            (_, true) => return false,
+            _ => {
+                let mut out = self.0.clone();
+                for i in self.0.iter() {
+                    if !other.0.contains(i) {
+                        out.remove(i);
+                    }
+                }
+                All(out, false)
+            }
+        };
+        let changed = joined != *self;
+        *self = joined;
+        changed
+    }
+}
+
+impl Analysis for Before {
+    type State = All;
+    const DIRECTION: Direction = Direction::Forward;
+
+    fn bottom(&self, body: &Body) -> All {
+        All(BitSet::new(body.blocks.len()), true)
+    }
+
+    fn boundary(&self, body: &Body) -> All {
+        All(BitSet::new(body.blocks.len()), false)
+    }
+
+    fn transfer_block(&self, _: &Body, block: BlockId, state: &mut All) {
+        state.0.insert(block.index());
+    }
+}
+
+fn shuffled(g: &mut Gen, n: usize) -> Vec<u32> {
+    let mut order: Vec<u32> = (0..u32::try_from(n).unwrap()).collect();
+    for i in (1..n).rev() {
+        order.swap(i, g.index(i + 1));
+    }
+    order
+}
+
+#[test]
+fn forward_results_do_not_depend_on_the_order_and_give_the_dominators() {
+    check("forward_results_do_not_depend_on_the_order_and_give_the_dominators", 500, |g| {
+        let body = build(&g.draw(program));
+        let limits = Limits { steps: u64::MAX, widen_after: u32::MAX };
+        let default = solve(&Before, &body, limits);
+        let order = g.draw(|g| shuffled(g, body.blocks.len()));
+        let other = solve_in_order(&Before, &body, limits, &order);
+        assert_eq!((&default.start, &default.end), (&other.start, &other.end));
+        let doms = Dominators::new(&body);
+        for b in body.block_ids() {
+            for a in body.block_ids() {
+                assert_eq!(
+                    default.end[b.index()].0.contains(a.index()),
+                    doms.dominates(a, b),
+                    "{a} before {b}"
+                );
+            }
+        }
+    });
+}
+
+#[test]
+fn liveness_does_not_depend_on_the_order_and_agrees_with_needed_values() {
+    check("liveness_does_not_depend_on_the_order_and_agrees_with_needed_values", 500, |g| {
+        let body = build(&g.draw(program));
+        let limits = Limits { steps: u64::MAX, widen_after: u32::MAX };
+        let default = solve(&Liveness, &body, limits);
+        let order = g.draw(|g| shuffled(g, body.blocks.len()));
+        let other = solve_in_order(&Liveness, &body, limits, &order);
+        assert_eq!((&default.start, &default.end), (&other.start, &other.end));
+        // A value live at a block boundary is needed.
+        let needed = needed_values(&body);
+        for state in default.start.iter().chain(&default.end) {
+            for v in state.iter() {
+                assert!(needed[v], "v{v} is live but not needed\n{}", body.dump());
+            }
+        }
+    });
+}

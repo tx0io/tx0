@@ -14,6 +14,7 @@ blake3 = "1.8"
 tx0-c = { path = "crates/lang-c" }
 tx0-check = { path = "crates/check" }
 tx0-config = { path = "crates/config" }
+tx0-dataflow = { path = "crates/dataflow" }
 tx0-diagnostics = { path = "crates/diagnostics" }
 tx0-fingerprint = { path = "crates/fingerprint" }
 tx0-format = { path = "crates/format" }
