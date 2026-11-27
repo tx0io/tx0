@@ -33,6 +33,12 @@ const ROUNDS: usize = 7;
 
 fn main() {
     let root = env::args().nth(1).expect("the repository root as the first argument");
+    if env::args().nth(2).as_deref() == Some("corpus") {
+        let dir = env::args().nth(3).expect("a directory of Go files after `corpus`");
+        let limit = env::args().nth(4).and_then(|n| n.parse().ok()).unwrap_or(usize::MAX);
+        corpus(&dir, limit, env::args().nth(5).as_deref() == Some("rules"));
+        return;
+    }
     let mut packs =
         vec![tx0_go_rules::pack(), tx0_python_rules::pack(), tx0_java_rules::pack(), tx0_c_rules::pack()];
     packs.extend(tx0_ts_rules::packs());
@@ -51,6 +57,9 @@ fn main() {
             "the sample of {label} has syntax errors"
         );
         stage_parse(label, pack, &sample);
+        if *label == "go" {
+            stage_lower(&sample);
+        }
         stage_analyze(label, pack, &catalog, &config, path, &sample);
     }
     stage_findings(&packs[0], &root);
@@ -66,6 +75,152 @@ fn stage_parse(label: &str, pack: &LanguagePack, text: &str) {
     report("parse", label, megabytes(text) * times as f64 / time.as_secs_f64(), "MB/s");
     let counts = counted(|| drop((pack.parse)(text.as_bytes())));
     report("parse-allocations", label, per_kib(counts.allocations, text), "per-KiB");
+}
+
+/// Lowering every function of a Go file to the IR, after parsing and name resolution.
+fn stage_lower(text: &str) {
+    let tree = tx0_go_rules::pack().parse;
+    let tree = tree(text.as_bytes());
+    let scopes = tx0_go_rules::scope::Scopes::new(&tree);
+    let times = ROUND_SIZE.div_ceil(text.len());
+    let time = best(|| {
+        for _ in 0..times {
+            drop(tx0_go_rules::lower::Lowered::with_scopes(&tree, &scopes));
+        }
+    });
+    report("lower", "go", megabytes(text) * times as f64 / time.as_secs_f64(), "MB/s");
+    let counts = counted(|| drop(tx0_go_rules::lower::Lowered::with_scopes(&tree, &scopes)));
+    report("lower-allocations", "go", per_kib(counts.allocations, text), "per-KiB");
+}
+
+/// The Go files of a directory that are not generated, up to `limit` bytes in path order,
+/// with their paths.
+fn go_files(dir: &str, limit: usize) -> Vec<(String, String)> {
+    let mut paths = Vec::new();
+    let mut stack = vec![std::path::PathBuf::from(dir)];
+    while let Some(dir) = stack.pop() {
+        let Ok(entries) = fs::read_dir(&dir) else { continue };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            match entry.file_type() {
+                Ok(t) if t.is_dir() => stack.push(path),
+                Ok(t) if t.is_file() && path.extension().is_some_and(|e| e == "go") => paths.push(path),
+                _ => {}
+            }
+        }
+    }
+    paths.sort();
+    let pack = tx0_go_rules::pack();
+    let mut files = Vec::new();
+    let mut total = 0;
+    for path in paths {
+        let Ok(text) = fs::read_to_string(&path) else { continue };
+        if (pack.generated)(&text) || total + text.len() > limit {
+            continue;
+        }
+        total += text.len();
+        files.push((path.to_string_lossy().into_owned(), text));
+    }
+    files
+}
+
+/// The rules of a pack that are on for a path at tier `all`, or only the one at `only`.
+fn rules_for<'p>(
+    pack: &'p LanguagePack,
+    effective: &'p [tx0_config::Effective],
+    only: Option<usize>,
+) -> Vec<(&'p dyn tx0_rule::Rule, &'p tx0_config::Effective)> {
+    pack.rules
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| only.is_none_or(|o| o == *i))
+        .filter_map(|(_, r)| effective.iter().find(|e| e.rule == r.info().id).map(|e| (r.as_ref(), e)))
+        .collect()
+}
+
+/// The stages on the Go files of a directory, up to `limit` bytes in path order: parsing,
+/// name resolution, lowering and the analysis at tier `all`, each as the processor time of
+/// a whole pass, so that a busy machine distorts it little. Lowering is the difference of
+/// the passes with and without it. With `per_rule`, the processor time of each rule
+/// instead, as the difference to parsing alone.
+fn corpus(dir: &str, limit: usize, per_rule: bool) {
+    let files = go_files(dir, limit);
+    let total: usize = files.iter().map(|(_, text)| text.len()).sum();
+    let pack = tx0_go_rules::pack();
+    let mut catalog = Catalog::new();
+    for rule in &pack.rules {
+        catalog.add_rule(rule.info().clone());
+    }
+    let config = Config { tier: Tier::All, ..Config::default() };
+    let analyze_all = |only: Option<usize>| {
+        for (path, text) in &files {
+            let effective = resolve(&catalog, &config, path);
+            drop(analyze(&pack, &rules_for(&pack, &effective, only), path, text));
+        }
+    };
+    if per_rule {
+        let time = |only: usize| {
+            let cpu = cpu_ms();
+            analyze_all(Some(only));
+            cpu_ms() - cpu
+        };
+        let base = time(usize::MAX);
+        let mut costs: Vec<(u64, &str)> = (0..pack.rules.len())
+            .map(|i| (time(i).saturating_sub(base), &*pack.rules[i].info().id))
+            .collect();
+        costs.sort_unstable_by(|a, b| b.cmp(a));
+        println!("base {base} ms");
+        for (ms, id) in costs.iter().take(25) {
+            println!("{ms:>8} ms {id}");
+        }
+        return;
+    }
+    let pass = |phase: u8| {
+        let (cpu, before) = (cpu_ms(), ALLOCATOR.counts());
+        if phase == 3 {
+            analyze_all(None);
+        }
+        for (_, text) in files.iter().filter(|_| phase < 3) {
+            let tree = (pack.parse)(text.as_bytes());
+            if phase >= 1 {
+                let scopes = tx0_go_rules::scope::Scopes::new(&tree);
+                if phase == 2 {
+                    drop(tx0_go_rules::lower::Lowered::with_scopes(&tree, &scopes));
+                }
+            }
+        }
+        (cpu_ms() - cpu, ALLOCATOR.counts().allocations - before.allocations)
+    };
+    let (parse, parse_allocs) = pass(0);
+    let (scopes, scopes_allocs) = pass(1);
+    let (lower, lower_allocs) = pass(2);
+    let (analysis, analysis_allocs) = pass(3);
+    let mb = total as f64 / 1e6;
+    let rate = |ms: u64| mb / (ms.max(1) as f64 / 1e3);
+    let n = files.len().max(1) as f64;
+    println!("files {} bytes {total}", files.len());
+    println!("parse {:.1} MB/s {:.0} allocations-per-file", rate(parse), parse_allocs as f64 / n);
+    println!(
+        "scopes {:.1} MB/s {:.0} allocations-per-file",
+        rate(scopes.saturating_sub(parse)),
+        scopes_allocs.saturating_sub(parse_allocs) as f64 / n
+    );
+    println!(
+        "lower {:.1} MB/s {:.0} allocations-per-file",
+        rate(lower.saturating_sub(scopes)),
+        lower_allocs.saturating_sub(scopes_allocs) as f64 / n
+    );
+    println!("analyze {:.1} MB/s {:.0} allocations-per-file", rate(analysis), analysis_allocs as f64 / n);
+}
+
+/// The processor time of this process in milliseconds, on Linux.
+fn cpu_ms() -> u64 {
+    let Ok(stat) = fs::read_to_string("/proc/self/stat") else { return 0 };
+    let fields = stat.rfind(')').map_or("", |i| &stat[i + 2..]);
+    let mut fields = fields.split(' ').skip(11);
+    let user: u64 = fields.next().and_then(|f| f.parse().ok()).unwrap_or(0);
+    let system: u64 = fields.next().and_then(|f| f.parse().ok()).unwrap_or(0);
+    (user + system) * 10
 }
 
 /// Parsing and every rule of the pack at tier `all`, as a check of a file does.
