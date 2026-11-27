@@ -174,16 +174,21 @@ fn decoding_random_bytes_never_panics() {
 #[test]
 fn matches_a_model_under_random_operations() {
     const DIRS: [&str; 4] = ["", "d1/", "d1.x/", "d1/d2/"];
-    const FILES: [&str; 4] = ["f", "f.txt", "g", "F"];
     for_each_seed(40, |seed| {
         let mut rng = Rng::new(seed);
         let fx = Fixture::new();
+        // `f` and `F` are one file where names ignore case, as by default on macOS and
+        // Windows; the model has two.
+        fx.write("case", b"");
+        let files: &[&str] =
+            if fx.root.join("CASE").exists() { &["f", "f.txt", "g"] } else { &["f", "f.txt", "g", "F"] };
+        fs::remove_file(fx.root.join("case")).unwrap();
         let mut model: BTreeMap<String, Vec<u8>> = BTreeMap::new();
         let mut seen = model.clone();
         let mut index = Index::default();
         for _ in 0..25 {
             for _ in 0..rng.below(5) {
-                let path = format!("{}{}", rng.pick(&DIRS), rng.pick(&FILES));
+                let path = format!("{}{}", rng.pick(&DIRS), rng.pick(files));
                 match rng.below(4) {
                     0 if model.contains_key(&path) => {
                         fs::remove_file(fx.root.join(&path)).unwrap();
