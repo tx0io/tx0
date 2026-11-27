@@ -22,7 +22,7 @@ impl FinallyControlFlow {
             Tier::Default,
             Level::Warning,
             &["bug"],
-            "`return`, `break` or `continue` leaves a `finally` block",
+            "a `finally` block jumps away with `return`, `break` or `continue` and drops any pending exception",
         ))
     }
 }

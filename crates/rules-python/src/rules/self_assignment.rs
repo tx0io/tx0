@@ -26,7 +26,7 @@ impl SelfAssignment {
             Tier::Default,
             Level::Warning,
             &["bug"],
-            "a variable is assigned to itself",
+            "an assignment stores a name's value back into the same name",
         ))
     }
 }

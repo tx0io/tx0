@@ -15,27 +15,30 @@ use crate::syntax::{in_nested_scope, unparen};
 /// Only values that are certainly not `None` are reported: literals other than `None`,
 /// strings, displays and comprehensions, and lambdas. A value that may be `None`, such as
 /// the result of `super().__init__()`, is left alone.
-pub(crate) struct InitReturnValue(RuleInfo);
+pub(crate) struct ReturnInInit(RuleInfo);
 
-impl InitReturnValue {
+impl ReturnInInit {
     pub(crate) fn new() -> Self {
-        Self(info(
-            "init-return-value",
-            Tier::Default,
-            Level::Warning,
-            &["bug"],
-            "`__init__` returns a value other than `None`",
-        ))
+        Self(RuleInfo {
+            version: 2,
+            ..info(
+                "return-in-init",
+                Tier::Default,
+                Level::Warning,
+                &["bug"],
+                "`__init__` hands back a value, and creating the object raises `TypeError`",
+            )
+        })
     }
 }
 
-impl Default for InitReturnValue {
+impl Default for ReturnInInit {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl Rule for InitReturnValue {
+impl Rule for ReturnInInit {
     fn info(&self) -> &RuleInfo {
         &self.0
     }
