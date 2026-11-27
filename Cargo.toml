@@ -40,6 +40,7 @@ tx0-testkit = { path = "crates/testkit" }
 tx0-toml = { path = "crates/toml" }
 tx0-ts = { path = "crates/lang-ts" }
 tx0-ts-rules = { path = "crates/rules-ts" }
+tx0-tui = { path = "crates/tui" }
 
 [workspace.lints.rust]
 unsafe_code = "deny"

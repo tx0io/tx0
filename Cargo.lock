@@ -362,6 +362,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "tx0-tui"
+version = "0.0.0"
+dependencies = [
+ "tx0-sys",
+ "tx0-testkit",
+]
+
+[[package]]
 name = "xtask"
 version = "0.0.0"
 dependencies = [

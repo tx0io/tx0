@@ -13,6 +13,9 @@
 //! `cargo xtask docs [--check]` writes `docs/rules.md` from the rule catalog, or checks that
 //! it is current.
 //!
+//! `cargo xtask unicode <dir>` writes the width table of `crates/tui` from the Unicode
+//! Character Database files in `<dir>`.
+//!
 //! `cargo xtask bench <dir>...` measures `tx0 status` on real trees and checks the
 //! latency budgets.
 
@@ -23,6 +26,7 @@ use std::process::ExitCode;
 
 mod bench;
 mod docs;
+mod unicode;
 
 fn main() -> ExitCode {
     let root =
@@ -36,13 +40,14 @@ fn main() -> ExitCode {
     }
 }
 
-const USAGE: &str = "usage: cargo xtask policy | cargo xtask docs [--check] | cargo xtask bench <dir>...";
+const USAGE: &str = "usage: cargo xtask policy | cargo xtask docs [--check] | cargo xtask bench <dir>... | cargo xtask unicode <dir>";
 
 /// Runs a task and returns its problems, or `None` if the arguments name no task.
 fn run(root: &Path, args: &[String]) -> Option<Vec<String>> {
     match args.split_first() {
         Some((command, [])) if command == "policy" => Some(policy(root)),
         Some((command, dirs)) if command == "bench" && !dirs.is_empty() => Some(bench::run(root, dirs)),
+        Some((command, [dir])) if command == "unicode" => Some(unicode::run(root, Path::new(dir))),
         Some((command, rest)) if command == "docs" && (rest.is_empty() || rest == ["--check"]) => {
             Some(docs::run(root, !rest.is_empty()))
         }
