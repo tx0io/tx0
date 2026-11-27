@@ -12,6 +12,7 @@ mod abstract_class_shape;
 mod accessibility_override;
 mod accessor_before_assignment;
 mod accessor_wrong_field;
+mod always_granting_decision;
 mod anonymous_functional_class;
 mod any_http_method_mapping;
 mod any_origin_allowed;
@@ -32,9 +33,12 @@ mod assertion_without_message;
 mod assertj_dedicated_assertion;
 mod assignment_as_condition;
 mod atomic_equals;
+mod aws_client_without_credentials;
+mod aws_client_without_region;
 mod bare_block;
 mod bare_thrown_by;
 mod basic_auth_header;
+mod biometric_without_crypto;
 mod bool_literal_comparison;
 mod boolean_return_if;
 mod boolean_selector_parameter;
@@ -43,7 +47,9 @@ mod boxed_boolean_condition;
 mod boxed_identity;
 mod boxing_constructor;
 mod brace_position;
+mod brain_method;
 mod broad_throw;
+mod broadcast_without_permission;
 mod c_style_array;
 mod cache_put_and_cacheable;
 mod capacity_from_key;
@@ -55,11 +61,14 @@ mod caught_monitor_state;
 mod char_as_capacity;
 mod charset_by_name;
 mod class_fan_out;
+mod class_in_interface;
 mod class_literal_is_instance;
 mod class_name_comparison;
 mod class_of_new_instance;
 mod cleartext_url;
+mod client_built_per_invocation;
 mod clock_in_test;
+mod clone_override;
 mod clone_without_super;
 mod cloneable_without_clone;
 mod close_in_resource_block;
@@ -77,8 +86,10 @@ mod compare_to_constant;
 mod compare_to_overload;
 mod compare_to_without_equals;
 mod competing_test_annotations;
+mod complex_regex;
 mod concat_in_append;
 mod concatenated_lines;
+mod conditional_common_call;
 mod conditional_operator;
 mod console_output;
 mod console_reader_boilerplate;
@@ -91,6 +102,7 @@ mod consumer_without_assertion;
 mod continue_statement;
 mod cookie_protection_off;
 mod csrf_disabled;
+mod custom_crypto_algorithm;
 mod cyclomatic_complexity;
 mod dangling_else;
 mod data_class_as_record;
@@ -107,6 +119,7 @@ mod deprecation_without_doc_tag;
 mod dereference_of_null;
 mod description_after_assertion;
 mod diamond;
+mod digest_in_field;
 mod disabled_test_without_reason;
 mod discarded_scoped_binding;
 mod double_brace_initialization;
@@ -126,6 +139,7 @@ mod empty_method;
 mod empty_source_file;
 mod empty_string_conversion;
 mod end_of_line_comment;
+mod entity_as_request_body;
 mod enum_compared_with_equals;
 mod enumeration_implementation;
 mod equals_crossed_fields;
@@ -136,6 +150,7 @@ mod equals_unrelated_type;
 mod equals_without_hashcode;
 mod error_subclass;
 mod escaped_printable_char;
+mod exact_alarm;
 mod exception_name_mismatch;
 mod expected_exception_attribute;
 mod expected_exception_mixed;
@@ -159,8 +174,10 @@ mod finalize_clears_fields;
 mod finalize_overload;
 mod finalize_override;
 mod finalize_without_super;
+mod finalizer_attack_surface;
 mod finalizers_on_exit;
 mod finally_jump;
+mod float_compare_by_operators;
 mod float_counter;
 mod float_equality;
 mod float_literal_cast;
@@ -174,14 +191,21 @@ mod format_without_arguments;
 mod fresh_get_instance;
 mod generic_assertion_for_specific;
 mod generic_throws;
+mod grapheme_in_regex_class;
+mod gyroscope_sensor;
 mod hardcoded_credential;
+mod hardcoded_database_key;
 mod hardcoded_ip;
 mod hardcoded_path;
+mod hardcoded_region_name;
 mod has_next_calls_next;
 mod hash_capacity_from_size;
 mod hash_field_not_in_equals;
 mod hashcode_without_equals;
+mod hashed_enum_collection;
 mod hex_byte_without_padding;
+mod high_frame_rate;
+mod high_priority_bluetooth;
 mod identical_branches;
 mod identical_operands;
 mod identity_map_value_key;
@@ -209,6 +233,7 @@ mod inner_class_could_be_static;
 mod insecure_xml_signature;
 mod instance_constant_field;
 mod instance_initializer;
+mod instance_state_under_static_lock;
 mod instanceof_on_caught;
 mod instanceof_then_cast;
 mod instantiable_utility_class;
@@ -229,6 +254,7 @@ mod jdbc_driver_load;
 mod jdbc_index_zero;
 mod junit4_test_import;
 mod key_set_lookup;
+mod keystore_key_without_authentication;
 mod keyword_after_brace;
 mod keyword_as_name;
 mod label_in_switch;
@@ -247,6 +273,7 @@ mod literal_in_assertion;
 mod literal_last_in_equals;
 mod local_hides_field;
 mod local_naming;
+mod local_time_duration;
 mod local_types;
 mod locale_free_case_change;
 mod lock_on_get_class;
@@ -262,10 +289,14 @@ mod long_anonymous_class;
 mod long_case;
 mod long_condition;
 mod long_file;
+mod long_inner_class;
 mod long_lambda;
 mod long_line;
 mod long_method;
 mod long_number_without_separators;
+mod long_term_aws_credentials;
+mod loop_as_replace_all;
+mod loop_as_stream;
 mod loop_condition_never_changes;
 mod loop_exits;
 mod loop_inequality;
@@ -280,6 +311,7 @@ mod manual_clamp;
 mod many_assertions_in_test;
 mod many_autowired_constructors;
 mod many_static_imports;
+mod map_check_then_put;
 mod markdown_doc_with_html;
 mod mask_with_zero;
 mod member_names_differ_by_case;
@@ -301,6 +333,7 @@ mod misspelled_object_method;
 mod mixed_argument_matchers;
 mod mixed_box_conditional;
 mod mixed_operator_precedence;
+mod mixed_persistence_access;
 mod mixed_text_block_indent;
 mod mock_field_without_annotation;
 mod mock_inside_stubbing;
@@ -309,10 +342,12 @@ mod modifier_order;
 mod monitor_call_on_condition;
 mod monitor_on_thread;
 mod monitor_without_lock;
+mod month_as_number;
 mod multiple_declarators;
 mod mutable_enum_field;
 mod mutable_exception_field;
 mod nan_check;
+mod narrowing_compound_assignment;
 mod native_deserialization;
 mod needless_boxing;
 mod needless_import;
@@ -323,16 +358,19 @@ mod negated_ternary_condition;
 mod negative_size_check;
 mod nested_assignment;
 mod nested_conditional;
+mod nested_field_hides_outer;
 mod nested_switch;
 mod nested_test_class_unmarked;
 mod nested_try;
 mod no_op_arithmetic;
 mod non_short_circuit_logic;
 mod notify_one;
+mod now_without_zone;
 mod null_check_before_instanceof;
 mod null_from_compute;
 mod null_from_to_string;
 mod null_into_non_null;
+mod null_safe_equals_by_hand;
 mod null_varargs_argument;
 mod null_where_empty_expected;
 mod nullability_on_primitive;
@@ -351,6 +389,8 @@ mod package_naming;
 mod package_path_mismatch;
 mod pass_through_override;
 mod pattern;
+mod persistent_device_identifier;
+mod posix_class_without_unicode;
 mod predictable_secret;
 mod predictable_string_operation;
 mod primitive_array_as_list;
@@ -372,8 +412,10 @@ mod query_from_strings;
 mod random_double_to_int;
 mod random_test_data;
 mod raw_empty_collection;
+mod raw_location_updates;
 mod raw_type;
 mod reassigned_lock_field;
+mod receiver_without_permission;
 mod record_array_component;
 mod record_field_reflection;
 mod record_pattern_candidate;
@@ -385,6 +427,7 @@ mod redundant_eq_matchers;
 mod redundant_jump;
 mod redundant_modifier;
 mod redundant_parentheses;
+mod redundant_range_check;
 mod redundant_record_member;
 mod redundant_subclass_catch;
 mod redundant_supertype;
@@ -394,7 +437,9 @@ mod reflective_class_load;
 mod regex;
 mod regex_anchor_binds_one_alternative;
 mod regex_char_alternation;
+mod regex_compiled_in_loop;
 mod regex_contradictory_lookahead;
+mod regex_control_escape_range;
 mod regex_duplicate_alternative;
 mod regex_duplicate_class_member;
 mod regex_empty_group;
@@ -410,7 +455,11 @@ mod regex_single_member_class;
 mod regex_unicode_case_missing;
 mod regex_unmatchable_anchor;
 mod regex_unmatched_backreference;
+mod regex_verbose_construct;
+mod regex_without_canonical_equivalence;
+mod reluctant_any_before_delimiter;
 mod remove_in_ascending_loop;
+mod repeated_alternation_overflow;
 mod repeated_loop_over_collection;
 mod repeated_string;
 mod repeated_test_shape;
@@ -420,6 +469,7 @@ mod return_fresh_local;
 mod reused_stream;
 mod reverse_index_loop;
 mod reversed_copy;
+mod roundabout_current_time;
 mod same_value_assertion;
 mod scale_sensitive_equals;
 mod scheduled_pool_max_size;
@@ -427,6 +477,7 @@ mod security_debug_enabled;
 mod seeded_secure_random;
 mod self_assignment;
 mod self_bulk_operation;
+mod sensor_without_unregister;
 mod serial_version_without_serializable;
 mod serializable_inner_class;
 mod servlet_instance_field;
@@ -434,8 +485,10 @@ mod session_fixation_off;
 mod setup_without_super;
 mod several_calls_in_throws_check;
 mod several_checked_exceptions;
+mod several_loggers;
 mod several_main_methods;
 mod several_top_level_types;
+mod shadowed_request_matcher;
 mod shared_iterator_state;
 mod shared_temp_file;
 mod shared_unsafe_instance;
@@ -461,6 +514,7 @@ mod statement_prepared_in_loop;
 mod statements_on_one_line;
 mod static_access_via_instance;
 mod static_member_annotation;
+mod static_method_hides;
 mod static_written_from_instance;
 mod stray_semicolon;
 mod stray_semicolon_body;
@@ -480,11 +534,14 @@ mod swapped_assign_operator;
 mod swapped_expected_actual;
 mod switch_as_expression;
 mod switch_fallthrough;
+mod switch_group_local_scope;
 mod switch_shape;
 mod synchronized_in_virtual_thread;
 mod synchronized_read_object;
+mod synchronous_lambda_invoke;
 mod tab_indentation;
 mod task_comment;
+mod template_escaping_off;
 mod test_assertion_in_production;
 mod test_class_without_tests;
 mod test_code;
@@ -493,6 +550,7 @@ mod text_block_in_expression;
 mod this_escapes_constructor;
 mod thread_as_runnable;
 mod thread_group_use;
+mod thread_in_enterprise_bean;
 mod thread_local_subclass;
 mod thread_run;
 mod thread_without_task;
@@ -511,6 +569,7 @@ mod type_parameter_hides_outer;
 mod type_parameter_naming;
 mod typed_unnamed_variable;
 mod unannotated_setup;
+mod unbounded_archive_entries;
 mod unchecked_optional_get;
 mod unchecked_read_cast;
 mod unclosed_resource;
@@ -519,8 +578,11 @@ mod undocumented_public_api;
 mod unfinished_test_check;
 mod unhardened_xml_parser;
 mod uninitialized_mocks;
+mod unknown_group_name;
 mod unknown_path_variable;
+mod unknown_time_zone_id;
 mod unlaunchable_main;
+mod unlimited_upload_size;
 mod unlock_outside_finally;
 mod unordered_sorted_collection;
 mod unproxied_annotation;
@@ -544,11 +606,13 @@ mod unused_stream;
 mod unused_test_rule;
 mod unused_type_parameter;
 mod url_equality;
+mod user_not_found_revealed;
 mod utility_class_instance;
 mod vacuous_element_assertion;
 mod value_based_identity;
 mod value_of_in_concatenation;
 mod varargs_method;
+mod version_header;
 mod virtual_thread_setting;
 mod volatile_compound;
 mod wait_holding_two_locks;
@@ -563,6 +627,7 @@ mod wildcard_import;
 mod world_writable_file;
 mod wrapped_repeated_annotation;
 mod wrong_loop_direction;
+mod xml_comments_kept;
 mod xml_rpc_extensions;
 mod zero_core_threads;
 mod zero_divisor;
@@ -591,6 +656,8 @@ pub fn all() -> Vec<Box<dyn Rule>> {
     rules.extend(declarations_and_contracts());
     rules.extend(class_structure());
     rules.extend(test_code_rules());
+    rules.extend(platform_rules());
+    rules.extend(time_regex_and_more());
     rules
 }
 
@@ -1250,6 +1317,83 @@ fn test_code_rules() -> Vec<Box<dyn Rule>> {
         Box::new(qualified_mockito_call::QualifiedMockitoCall::new()),
         Box::new(clock_in_test::ClockInTest::new()),
         Box::new(legacy_assertions_in_jupiter::LegacyAssertionsInJupiter::new()),
+    ]
+}
+
+/// Platform and framework code that syntax and imports show: Android, the AWS SDK, Spring Security, enterprise beans and JPA.
+fn platform_rules() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(broadcast_without_permission::BroadcastWithoutPermission::new()),
+        Box::new(receiver_without_permission::ReceiverWithoutPermission::new()),
+        Box::new(keystore_key_without_authentication::KeystoreKeyWithoutAuthentication::new()),
+        Box::new(biometric_without_crypto::BiometricWithoutCrypto::new()),
+        Box::new(hardcoded_database_key::HardcodedDatabaseKey::new()),
+        Box::new(persistent_device_identifier::PersistentDeviceIdentifier::new()),
+        Box::new(exact_alarm::ExactAlarm::new()),
+        Box::new(raw_location_updates::RawLocationUpdates::new()),
+        Box::new(gyroscope_sensor::GyroscopeSensor::new()),
+        Box::new(high_priority_bluetooth::HighPriorityBluetooth::new()),
+        Box::new(high_frame_rate::HighFrameRate::new()),
+        Box::new(sensor_without_unregister::SensorWithoutUnregister::new()),
+        Box::new(aws_client_without_region::AwsClientWithoutRegion::new()),
+        Box::new(aws_client_without_credentials::AwsClientWithoutCredentials::new()),
+        Box::new(client_built_per_invocation::ClientBuiltPerInvocation::new()),
+        Box::new(synchronous_lambda_invoke::SynchronousLambdaInvoke::new()),
+        Box::new(hardcoded_region_name::HardcodedRegionName::new()),
+        Box::new(long_term_aws_credentials::LongTermAwsCredentials::new()),
+        Box::new(custom_crypto_algorithm::CustomCryptoAlgorithm::new()),
+        Box::new(shadowed_request_matcher::ShadowedRequestMatcher::new()),
+        Box::new(template_escaping_off::TemplateEscapingOff::new()),
+        Box::new(xml_comments_kept::XmlCommentsKept::new()),
+        Box::new(version_header::VersionHeader::new()),
+        Box::new(unlimited_upload_size::UnlimitedUploadSize::new()),
+        Box::new(user_not_found_revealed::UserNotFoundRevealed::new()),
+        Box::new(always_granting_decision::AlwaysGrantingDecision::new()),
+        Box::new(finalizer_attack_surface::FinalizerAttackSurface::new()),
+        Box::new(unbounded_archive_entries::UnboundedArchiveEntries::new()),
+        Box::new(thread_in_enterprise_bean::ThreadInEnterpriseBean::new()),
+        Box::new(mixed_persistence_access::MixedPersistenceAccess::new()),
+        Box::new(entity_as_request_body::EntityAsRequestBody::new()),
+    ]
+}
+
+/// Time, regular expressions, metrics and smaller idioms.
+fn time_regex_and_more() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(now_without_zone::NowWithoutZone::new()),
+        Box::new(roundabout_current_time::RoundaboutCurrentTime::new()),
+        Box::new(local_time_duration::LocalTimeDuration::new()),
+        Box::new(unknown_time_zone_id::UnknownTimeZoneId::new()),
+        Box::new(month_as_number::MonthAsNumber::new()),
+        Box::new(float_compare_by_operators::FloatCompareByOperators::new()),
+        Box::new(regex_control_escape_range::RegexControlEscapeRange::new()),
+        Box::new(regex_verbose_construct::RegexVerboseConstruct::new()),
+        Box::new(complex_regex::ComplexRegex::new()),
+        Box::new(regex_without_canonical_equivalence::RegexWithoutCanonicalEquivalence::new()),
+        Box::new(reluctant_any_before_delimiter::ReluctantAnyBeforeDelimiter::new()),
+        Box::new(posix_class_without_unicode::PosixClassWithoutUnicode::new()),
+        Box::new(grapheme_in_regex_class::GraphemeInRegexClass::new()),
+        Box::new(repeated_alternation_overflow::RepeatedAlternationOverflow::new()),
+        Box::new(unknown_group_name::UnknownGroupName::new()),
+        Box::new(regex_compiled_in_loop::RegexCompiledInLoop::new()),
+        Box::new(long_inner_class::LongInnerClass::new()),
+        Box::new(brain_method::BrainMethod::new()),
+        Box::new(switch_group_local_scope::SwitchGroupLocalScope::new()),
+        Box::new(null_safe_equals_by_hand::NullSafeEqualsByHand::new()),
+        Box::new(redundant_range_check::RedundantRangeCheck::new()),
+        Box::new(narrowing_compound_assignment::NarrowingCompoundAssignment::new()),
+        Box::new(loop_as_replace_all::LoopAsReplaceAll::new()),
+        Box::new(loop_as_stream::LoopAsStream::new()),
+        Box::new(conditional_common_call::ConditionalCommonCall::new()),
+        Box::new(nested_field_hides_outer::NestedFieldHidesOuter::new()),
+        Box::new(class_in_interface::ClassInInterface::new()),
+        Box::new(hashed_enum_collection::HashedEnumCollection::new()),
+        Box::new(clone_override::CloneOverride::new()),
+        Box::new(map_check_then_put::MapCheckThenPut::new()),
+        Box::new(several_loggers::SeveralLoggers::new()),
+        Box::new(digest_in_field::DigestInField::new()),
+        Box::new(instance_state_under_static_lock::InstanceStateUnderStaticLock::new()),
+        Box::new(static_method_hides::StaticMethodHides::new()),
     ]
 }
 
