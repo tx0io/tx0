@@ -296,6 +296,12 @@ impl Baseline {
         self.entries.is_empty()
     }
 
+    /// Whether the baseline lists a finding.
+    #[must_use]
+    pub fn contains(&self, finding: &Finding) -> bool {
+        self.entries.contains(&(finding.rule.clone(), finding.identity))
+    }
+
     #[must_use]
     pub fn encode(&self) -> String {
         let mut out = String::new();

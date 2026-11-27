@@ -1,0 +1,157 @@
+//! `tx0 suppress`: writes the suppression comment for a finding, so nobody has to remember
+//! its syntax.
+//!
+//! The comment is placed where it suppresses the finding and nothing else. Three places are
+//! tried in order: added to a suppression on the line above that gives the same reason, on
+//! a new line above with the line's indentation, and at the end of the line. Each is checked
+//! by checking the edited text: the finding must be gone, all other findings unchanged, and
+//! no new syntax errors or problems with suppressions may appear. The first that passes is
+//! written.
+
+use std::fs;
+use std::io::Write;
+use std::path::PathBuf;
+
+use tx0_diagnostics::LineIndex;
+use tx0_diagnostics::suppress::Date;
+
+use crate::check::{Tree, checker};
+use crate::{Context, Error, Target};
+
+/// What was written.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Suppressed {
+    pub(crate) id: String,
+    pub(crate) path: String,
+    /// The one-based line of the comment.
+    pub(crate) line: u32,
+    pub(crate) comment: String,
+}
+
+pub(crate) fn run(
+    target: &Target,
+    id: &str,
+    reason: &str,
+    until: Option<&str>,
+    context: &Context,
+    out: &mut dyn Write,
+) -> Result<(), Error> {
+    let checker = checker();
+    let tree = Tree::open(&target.root, &checker, context, None)?;
+    let done = suppress(&tree, id, reason, until)?;
+    writeln!(out, "suppressed {} at {}:{}: {}", done.id, done.path, done.line, done.comment)
+        .map_err(|e| Error::Io(PathBuf::from("<output>"), e))
+}
+
+/// The comment marker of a file's language.
+fn marker(language: &str) -> &'static str {
+    match language {
+        "python" => "#",
+        _ => "//",
+    }
+}
+
+pub(crate) fn suppress(
+    tree: &Tree<'_>,
+    id: &str,
+    reason: &str,
+    until: Option<&str>,
+) -> Result<Suppressed, Error> {
+    let reason = reason.trim();
+    if reason.is_empty() || reason.contains(['"', '\n', '\r']) {
+        return Err(Error::Invalid("a reason is needed, on one line and without double quotes".into()));
+    }
+    if let Some(until) = until
+        && Date::parse(until).is_none()
+    {
+        return Err(Error::Invalid(format!("`{until}` is not a date written as YYYY-MM-DD")));
+    }
+    let checked = tree.check(&[])?;
+    let index = checked.find(id)?;
+    let (finding, id) = (&checked.all[index], checked.ids[index].clone());
+    if finding.rule == tx0_rule::SUPPRESSION_RULE {
+        return Err(Error::Invalid(format!(
+            "{id} is a problem with a suppression comment; edit or remove that comment instead"
+        )));
+    }
+    let file = tree.root.join(&finding.path);
+    let text = fs::read_to_string(&file).map_err(|e| Error::Io(file.clone(), e))?;
+    let pack = tree.checker.packs().iter().find(|p| p.handles(&finding.path));
+    let marker = marker(pack.map_or("", |p| p.language.name));
+    let until = until.map_or(String::new(), |d| format!(" until={d}"));
+    let directive = format!("tx0: ignore[{}] reason=\"{reason}\"{until}", finding.rule);
+
+    let lines = LineIndex::new(&text);
+    let line = lines.position(&text, finding.span.start).line;
+    let (start, end) = lines.line_range(line).unwrap_or((0, 0));
+    let (start, end) = (start as usize, end as usize);
+    let code = text[start..end].strip_suffix('\r').unwrap_or(&text[start..end]);
+    let indent: String = code.chars().take_while(|c| *c == ' ' || *c == '\t').collect();
+
+    let mut candidates: Vec<(String, u32, String)> = Vec::new();
+    if line > 0
+        && let Some((above_start, above_end)) = lines.line_range(line - 1)
+    {
+        let above = &text[above_start as usize..above_end as usize];
+        if let Some(merged) = merge(above, marker, &finding.rule, &format!(" reason=\"{reason}\"{until}")) {
+            let edited = format!("{}{merged}{}", &text[..above_start as usize], &text[above_end as usize..]);
+            candidates.push((edited, line, merged.trim().to_owned()));
+        }
+    }
+    let comment = format!("{marker} {directive}");
+    let newline = if text[end..].starts_with('\n') && text[..end].ends_with('\r') { "\r\n" } else { "\n" };
+    candidates.push((
+        format!("{}{indent}{comment}{newline}{}", &text[..start], &text[start..]),
+        line + 1,
+        comment.clone(),
+    ));
+    let code_end = start + code.len();
+    candidates.push((
+        format!("{} {comment}{}", &text[..code_end], &text[code_end..]),
+        line + 1,
+        comment.clone(),
+    ));
+
+    let before = tree
+        .check_text(&finding.path, &text)
+        .ok_or_else(|| Error::Invalid("no rule runs on the file".into()))?;
+    // A suppression applies to a rule on a line, so it also covers other findings of the
+    // rule on the same line.
+    let mut expected: Vec<_> = before
+        .findings
+        .iter()
+        .filter(|f| f.rule != finding.rule || lines.position(&text, f.span.start).line != line)
+        .map(|f| (&f.rule, f.identity))
+        .collect();
+    expected.sort();
+    for (edited, at, comment) in candidates {
+        let Some(after) = tree.check_text(&finding.path, &edited) else { continue };
+        let mut remaining: Vec<_> = after.findings.iter().map(|f| (&f.rule, f.identity)).collect();
+        remaining.sort();
+        let ok = remaining == expected
+            && after.problems.len() <= before.problems.len()
+            && after.syntax_errors <= before.syntax_errors;
+        if ok {
+            fs::write(&file, &edited).map_err(|e| Error::Io(file.clone(), e))?;
+            tree.sync();
+            return Ok(Suppressed { id, path: finding.path.clone(), line: at, comment });
+        }
+    }
+    tree.sync();
+    Err(Error::Invalid(format!(
+        "found no place for a suppression of {id} that suppresses only it; add one by hand: {marker} {directive}"
+    )))
+}
+
+/// `above` with `rule` added, if it is a suppression comment of its own line that gives the
+/// same reason and date (`rest`).
+fn merge(above: &str, marker: &str, rule: &str, rest: &str) -> Option<String> {
+    let indent_len = above.len() - above.trim_start().len();
+    let body = above.trim().strip_prefix(marker)?.trim_start().strip_prefix("tx0: ignore[")?;
+    let (rules, after) = body.split_once(']')?;
+    if after != rest || rules.split(',').any(|r| r.trim() == rule) {
+        return None;
+    }
+    let cr = if above.ends_with('\r') { "\r" } else { "" };
+    Some(format!("{}{marker} tx0: ignore[{rules}, {rule}]{rest}{cr}", &above[..indent_len]))
+}

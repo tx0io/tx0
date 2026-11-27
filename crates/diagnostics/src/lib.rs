@@ -3,16 +3,23 @@
 //! A [`Finding`] points at a byte range of a file, says what is wrong, and may carry a
 //! [`Fix`]. Positions are kept as byte offsets everywhere and converted to lines and columns
 //! only for output, by a [`LineIndex`]. Output formats are written without outside
-//! libraries: a human format with source excerpts, JSON lines, and SARIF for code scanning
-//! services.
+//! libraries: a human format with source excerpts, a compact format for coding agents,
+//! JSON lines, and SARIF for code scanning services. Findings are named by short ids
+//! ([`finding_ids`]) and fixes are shown as unified diffs ([`unified_diff`]).
 
+mod agent;
+mod diff;
 mod edit;
 mod finding;
+mod id;
 mod line_index;
 mod render;
 pub mod suppress;
 
+pub use agent::{AgentReport, Gone, Status, Summary, agent, agent_finding};
+pub use diff::{edit_hunks, unified_diff};
 pub use edit::{EditError, apply_edits};
 pub use finding::{Applicability, Edit, Finding, Fix, Label, Severity, Span, identity, sort_findings};
+pub use id::{ID_LENGTH, IdError, MIN_PREFIX, finding_fingerprint, finding_ids, resolve_id};
 pub use line_index::{LineIndex, Position};
-pub use render::{Sources, human, json_lines, sarif};
+pub use render::{RuleMeta, Sources, human, json_lines, sarif};

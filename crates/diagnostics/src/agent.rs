@@ -1,0 +1,319 @@
+//! The format for coding agents: what a model needs to act on findings, in few tokens.
+//!
+//! ```text
+//! tx0: 1 finding (1 warning) in 1 file; gate failed: findings 1 > 0
+//! main.go
+//!   3fa9c2e1 5:2 warning tx0/go:self-assignment `x` is assigned to itself
+//!     5 |     x = x
+//!       |     ^
+//!     note: an assignment of a value to itself has no effect
+//! next: tx0 explain ID | tx0 suppress ID --reason TEXT
+//! ```
+//!
+//! The summary comes first, so a reader that stops early still has the verdict. Paths are
+//! written once per file. Source lines are given as they are, tabs included, so they can be
+//! matched against the file; long lines are cut to a window around the finding. A fix is
+//! shown as a unified diff without context.
+
+use std::collections::BTreeMap;
+use std::fmt::Write as _;
+
+use crate::diff::edit_hunks;
+use crate::render::{Located, locate};
+use crate::{Finding, Severity, Sources, Span};
+
+/// Source lines longer than this many characters are cut around the finding.
+const LINE_WINDOW: usize = 160;
+
+/// Diff lines longer than this are not shown; the diff is offered by command instead.
+const DIFF_LINE_LIMIT: usize = 240;
+
+/// Counts and verdicts for the first line of a report.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Summary {
+    pub errors: usize,
+    pub warnings: usize,
+    pub notes: usize,
+    /// Files with findings.
+    pub files: usize,
+    /// Findings left out by a limit, and the limit.
+    pub omitted: usize,
+    pub limit: usize,
+    /// Compared with the previous run: findings that are new and those that are gone.
+    pub new: Option<usize>,
+    pub fixed: Option<usize>,
+    /// Findings left out because a baseline lists them.
+    pub known: Option<usize>,
+    /// `None` when no gate was evaluated, otherwise the conditions that failed.
+    pub gate: Option<Vec<String>>,
+}
+
+impl Summary {
+    /// Counts of `findings` by level and file; everything else is left empty.
+    #[must_use]
+    pub fn of(findings: &[Finding]) -> Self {
+        let count = |level: Severity| findings.iter().filter(|f| f.severity == level).count();
+        let mut files: Vec<&str> = findings.iter().map(|f| f.path.as_str()).collect();
+        files.dedup();
+        Self {
+            errors: count(Severity::Error),
+            warnings: count(Severity::Warning),
+            notes: count(Severity::Note),
+            files: files.len(),
+            ..Self::default()
+        }
+    }
+
+    #[must_use]
+    pub fn total(&self) -> usize {
+        self.errors + self.warnings + self.notes
+    }
+
+    /// Whether the gate passed; true when there was none.
+    #[must_use]
+    pub fn passed(&self) -> bool {
+        self.gate.as_ref().is_none_or(Vec::is_empty)
+    }
+
+    /// The summary as one line, starting with `tx0:`.
+    #[must_use]
+    pub fn line(&self) -> String {
+        let plural = |n: usize, one: &str, many: &str| format!("{n} {}", if n == 1 { one } else { many });
+        let mut out = String::from("tx0: ");
+        if self.total() == 0 {
+            out.push_str("no findings");
+        } else {
+            let levels: Vec<String> = [
+                (self.errors, "error", "errors"),
+                (self.warnings, "warning", "warnings"),
+                (self.notes, "note", "notes"),
+            ]
+            .into_iter()
+            .filter(|(n, ..)| *n > 0)
+            .map(|(n, one, many)| plural(n, one, many))
+            .collect();
+            let _ = write!(
+                out,
+                "{} ({}) in {}",
+                plural(self.total(), "finding", "findings"),
+                levels.join(", "),
+                plural(self.files, "file", "files")
+            );
+        }
+        if let (Some(new), Some(fixed)) = (self.new, self.fixed) {
+            let _ = write!(out, "; since the last run {new} new, {fixed} fixed");
+        }
+        if let Some(known) = self.known.filter(|n| *n > 0) {
+            let _ = write!(out, "; {known} more in the baseline");
+        }
+        if self.omitted > 0 {
+            let _ = write!(out, "; {} not shown (--max-findings {})", self.omitted, self.limit);
+        }
+        match &self.gate {
+            None => {}
+            Some(failed) if failed.is_empty() => out.push_str("; gate passed"),
+            Some(failed) => {
+                let _ = write!(out, "; gate failed: {}", failed.join(", "));
+            }
+        }
+        out
+    }
+}
+
+/// How a finding relates to the previous run.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Status {
+    New,
+    Open,
+}
+
+impl Status {
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::New => "new",
+            Self::Open => "open",
+        }
+    }
+}
+
+/// A finding of the previous run that is no longer reported.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Gone {
+    pub id: String,
+    pub rule: String,
+    pub path: String,
+    /// One-based.
+    pub line: u32,
+    pub column: u32,
+    pub message: String,
+}
+
+/// What the agent format shows.
+#[derive(Clone, Copy, Debug)]
+pub struct AgentReport<'a> {
+    pub summary: &'a Summary,
+    /// Sorted by path, as [`crate::sort_findings`] leaves them.
+    pub findings: &'a [Finding],
+    /// The id of each finding.
+    pub ids: &'a [String],
+    /// The status of each finding, when compared with a previous run.
+    pub status: Option<&'a [Status]>,
+    pub gone: &'a [Gone],
+    pub sources: &'a Sources<'a>,
+}
+
+/// Writes the report in the agent format.
+#[must_use]
+pub fn agent(report: &AgentReport<'_>) -> String {
+    let mut out = report.summary.line();
+    out.push('\n');
+    let mut cache = BTreeMap::new();
+    let mut current: Option<&str> = None;
+    for (i, finding) in report.findings.iter().enumerate() {
+        if current != Some(finding.path.as_str()) {
+            out.push_str(&finding.path);
+            out.push('\n');
+            current = Some(&finding.path);
+        }
+        locate(report.sources, &mut cache, &finding.path);
+        let status = report.status.and_then(|s| s.get(i)).map_or("", |s| match s {
+            Status::New => "new ",
+            Status::Open => "",
+        });
+        let id = report.ids.get(i).map_or("", String::as_str);
+        finding_block(&mut out, finding, id, status, cache.get(finding.path.as_str()));
+    }
+    if !report.gone.is_empty() {
+        out.push_str("fixed since the last run:\n");
+        for gone in report.gone {
+            let _ = writeln!(
+                out,
+                "  {} {}:{}:{} {} {}",
+                gone.id,
+                gone.path,
+                gone.line,
+                gone.column,
+                gone.rule,
+                one_line(&gone.message)
+            );
+        }
+    }
+    if !report.findings.is_empty() {
+        let fixable = report.findings.iter().any(|f| f.fix.is_some());
+        let fix = if fixable { "tx0 fix --finding ID | " } else { "" };
+        let _ = writeln!(out, "next: {fix}tx0 explain ID | tx0 suppress ID --reason TEXT");
+    }
+    out
+}
+
+/// One finding: the header line, the excerpt, labels, notes and the fix.
+pub(crate) fn finding_block(
+    out: &mut String,
+    finding: &Finding,
+    id: &str,
+    status: &str,
+    located: Option<&Located<'_>>,
+) {
+    let start = located.map(|l| l.index.position(l.text, finding.span.start));
+    let (line, column) = start.map_or((0, 0), |p| (p.line + 1, p.column_utf8 + 1));
+    let _ = writeln!(
+        out,
+        "  {status}{id} {line}:{column} {} {} {}",
+        finding.severity,
+        finding.rule,
+        one_line(&finding.message)
+    );
+    if let Some((number, text, marker)) = located.and_then(|l| excerpt(l, finding.span)) {
+        let width = number.to_string().len();
+        let _ = writeln!(out, "    {number} | {text}");
+        let _ = writeln!(out, "    {:width$} | {marker}", "");
+    }
+    for label in &finding.labels {
+        let at = located.map_or((0, 0), |l| {
+            let p = position_of(l, label.span.start);
+            (p.0, p.1)
+        });
+        let _ = writeln!(out, "    see {}:{}: {}", at.0, at.1, one_line(&label.message));
+    }
+    for note in &finding.notes {
+        let _ = writeln!(out, "    note: {}", one_line(note));
+    }
+    if let Some(fix) = &finding.fix {
+        let _ = writeln!(out, "    fix ({}): {}", fix.applicability.as_str(), one_line(&fix.description));
+        if let Some(diff) = located.and_then(|l| edit_hunks(l.text, &fix.edits, 0).ok()) {
+            if diff.lines().any(|line| line.chars().count() > DIFF_LINE_LIMIT) {
+                let _ =
+                    writeln!(out, "    (lines too long to show; tx0 fix --finding {id} --dry-run --diff)");
+            } else {
+                for line in diff.lines() {
+                    let _ = writeln!(out, "    {line}");
+                }
+            }
+        }
+    }
+}
+
+fn position_of(located: &Located<'_>, offset: u32) -> (u32, u32) {
+    let p = located.index.position(located.text, offset);
+    (p.line + 1, p.column_utf8 + 1)
+}
+
+/// Messages and notes are single lines in this format.
+fn one_line(text: &str) -> std::borrow::Cow<'_, str> {
+    if text.contains(['\n', '\r']) {
+        std::borrow::Cow::Owned(
+            text.split(['\n', '\r']).filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" "),
+        )
+    } else {
+        std::borrow::Cow::Borrowed(text)
+    }
+}
+
+/// The one-based line number, the line as it is (or a window of it), and a marker line
+/// whose whitespace before the caret repeats the line's own tabs and spaces.
+fn excerpt(located: &Located<'_>, span: Span) -> Option<(u32, String, String)> {
+    let start = located.index.position(located.text, span.start);
+    let (line_start, line_end) = located.index.line_range(start.line)?;
+    let line = located.text.get(line_start as usize..line_end as usize)?;
+    let line = line.strip_suffix('\r').unwrap_or(line);
+    let from = (span.start - line_start) as usize;
+    let to = (span.end.min(line_start + u32::try_from(line.len()).ok()?) - line_start) as usize;
+    let chars: Vec<(usize, char)> = line.char_indices().collect();
+    let char_at = |byte: usize| chars.partition_point(|(i, _)| *i < byte);
+    let (first, last) = (char_at(from), char_at(to.max(from)));
+    // A window of LINE_WINDOW characters, starting a little before the finding.
+    let (window_start, window_end) = if chars.len() > LINE_WINDOW {
+        let window_start = first.saturating_sub(LINE_WINDOW / 4).min(chars.len() - LINE_WINDOW);
+        (window_start, window_start + LINE_WINDOW)
+    } else {
+        (0, chars.len())
+    };
+    let byte = |c: usize| chars.get(c).map_or(line.len(), |(i, _)| *i);
+    let mut shown = String::new();
+    let mut marker = String::new();
+    if window_start > 0 {
+        shown.push_str("...");
+        marker.push_str("   ");
+    }
+    shown.push_str(&line[byte(window_start)..byte(window_end)]);
+    if window_end < chars.len() {
+        shown.push_str("...");
+    }
+    for &(_, c) in &chars[window_start..first.max(window_start)] {
+        marker.push(if c == '\t' { '\t' } else { ' ' });
+    }
+    let carets = last.min(window_end).saturating_sub(first.max(window_start)).max(1);
+    marker.push_str(&"^".repeat(carets));
+    Some((start.line + 1, shown, marker))
+}
+
+/// One finding in the agent format, without the summary and the path line.
+#[must_use]
+pub fn agent_finding(finding: &Finding, id: &str, sources: &Sources<'_>) -> String {
+    let mut cache = BTreeMap::new();
+    locate(sources, &mut cache, &finding.path);
+    let mut out = String::new();
+    finding_block(&mut out, finding, id, "", cache.get(finding.path.as_str()));
+    out
+}

@@ -1,25 +1,27 @@
-//! `tx0 check`, and the checking that the servers share with it.
+//! `tx0 check`, and the checking that the other commands and the servers share with it.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Write as _;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::thread;
 
-use std::fmt::Write as _;
 use tx0_check::{Checker, Report, Request};
-
-use tx0_config::{Config, ParamValue, Reason, resolve_rule};
-use tx0_diagnostics::Finding;
+use tx0_config::{Config, ParamValue, Reason, Tier, resolve_rule};
+use tx0_diagnostics::suppress::Baseline;
+use tx0_diagnostics::{Finding, finding_ids};
 use tx0_json::Value;
+use tx0_rule::FileReport;
 use tx0_store::{Config as StoreConfig, SegmentStore};
 
-use tx0_diagnostics::LineIndex;
-
-use crate::changes::Changes;
-use crate::{Context, Error, refreshed, timed};
+use crate::report::{self, Options};
+use crate::{Context, Error, Target, refreshed, timed, within};
 
 pub(crate) const CONFIG_FILE: &str = "tx0.toml";
+
+/// The baseline file when `tx0.toml` names none.
+pub(crate) const BASELINE_FILE: &str = "tx0-baseline.txt";
 
 /// The packs and rules that ship with tx0.
 pub(crate) fn checker() -> Checker {
@@ -29,105 +31,145 @@ pub(crate) fn checker() -> Checker {
     Checker::new(packs)
 }
 
+/// A tree with its configuration and, when no other process holds it, the cache.
+pub(crate) struct Tree<'a> {
+    pub(crate) root: PathBuf,
+    pub(crate) config: Config,
+    pub(crate) checker: &'a Checker,
+    pub(crate) context: &'a Context,
+    cache: Option<SegmentStore>,
+}
+
+impl<'a> Tree<'a> {
+    /// Reads `tx0.toml` of `root`, with the tier replaced by `tier` if given.
+    pub(crate) fn open(
+        root: &Path,
+        checker: &'a Checker,
+        context: &'a Context,
+        tier: Option<Tier>,
+    ) -> Result<Self, Error> {
+        let mut config = load_config(root, checker)?;
+        if let Some(tier) = tier {
+            config.tier = tier;
+            config.tier_at = None;
+        }
+        // One process at a time may write the cache. If another holds it, check without it.
+        let cache = SegmentStore::open(&context.cache.join("store"), StoreConfig::default()).ok();
+        Ok(Self { root: root.to_owned(), config, checker, context, cache })
+    }
+
+    fn request<'r>(&'r self, files: &'r [tx0_index::Entry]) -> Request<'r> {
+        Request {
+            root: &self.root,
+            files,
+            config: &self.config,
+            cache: self.cache.as_ref(),
+            today: self.context.today,
+            threads: thread::available_parallelism().map_or(1, usize::from),
+            tool_version: env!("CARGO_PKG_VERSION"),
+        }
+    }
+
+    /// Refreshes the index and checks the files within `scope` (all for an empty scope).
+    pub(crate) fn check(&self, scope: &[String]) -> Result<Checked, Error> {
+        let (index, _) = refreshed(&self.root, self.context)?;
+        let scoped: Vec<tx0_index::Entry>;
+        let files = if scope.is_empty() {
+            index.entries()
+        } else {
+            scoped = index.entries().iter().filter(|e| within(scope, &e.path)).cloned().collect();
+            &scoped
+        };
+        let report = timed(self.context, "check", || self.checker.check(&self.request(files)))
+            .map_err(|e| Error::Io(self.root.clone(), e))?;
+        self.sync();
+        let mut all = report.findings.clone();
+        all.extend(report.problems.iter().cloned());
+        tx0_diagnostics::sort_findings(&mut all);
+        let paths: BTreeSet<&str> = all.iter().map(|f| f.path.as_str()).collect();
+        let texts = paths
+            .into_iter()
+            .filter_map(|path| Some((path.to_owned(), fs::read_to_string(self.root.join(path)).ok()?)))
+            .collect();
+        let ids = finding_ids(&all);
+        Ok(Checked { report, all, ids, texts, scope: scope.to_vec() })
+    }
+
+    /// Checks `text` as the content of `path`, through the cache.
+    pub(crate) fn check_text(&self, path: &str, text: &str) -> Option<FileReport> {
+        self.checker.check_text(&self.request(&[]), path, text)
+    }
+
+    /// Writes what was added to the cache.
+    pub(crate) fn sync(&self) {
+        if let Some(cache) = &self.cache {
+            let _ = cache.sync();
+        }
+    }
+}
+
 /// Everything a check of a tree produced, with the texts of the files that have findings.
 pub(crate) struct Checked {
     pub(crate) report: Report,
     /// Findings and problems with suppressions, sorted.
     pub(crate) all: Vec<Finding>,
+    /// The id of each finding of `all`.
+    pub(crate) ids: Vec<String>,
     pub(crate) texts: BTreeMap<String, String>,
+    /// What was checked; empty for the whole tree.
+    pub(crate) scope: Vec<String>,
 }
 
 impl Checked {
     pub(crate) fn sources(&self) -> tx0_diagnostics::Sources<'_> {
         self.texts.iter().map(|(p, t)| (p.as_str(), t.as_str())).collect()
     }
-}
 
-/// Checks the tree at `root`: refreshes its index, reads `tx0.toml`, and uses the cache when
-/// no other process holds it.
-pub(crate) fn check_tree(root: &Path, checker: &Checker, context: &Context) -> Result<Checked, Error> {
-    let config = load_config(root, checker)?;
-    let (index, _) = refreshed(root, context)?;
-    // One process at a time may write the cache. If another holds it, check without it.
-    let cache = SegmentStore::open(&context.cache.join("store"), StoreConfig::default()).ok();
-    let request = Request {
-        root,
-        files: index.entries(),
-        config: &config,
-        cache: cache.as_ref(),
-        today: context.today,
-        threads: thread::available_parallelism().map_or(1, usize::from),
-        tool_version: env!("CARGO_PKG_VERSION"),
-    };
-    let report =
-        timed(context, "check", || checker.check(&request)).map_err(|e| Error::Io(root.to_owned(), e))?;
-    if let Some(cache) = &cache {
-        let _ = cache.sync();
+    /// Whether a path was part of this check.
+    pub(crate) fn contains_path(&self, path: &str) -> bool {
+        within(&self.scope, path)
     }
-    let mut all = report.findings.clone();
-    all.extend(report.problems.iter().cloned());
-    tx0_diagnostics::sort_findings(&mut all);
-    let paths: BTreeSet<&str> = all.iter().map(|f| f.path.as_str()).collect();
-    let texts = paths
-        .into_iter()
-        .filter_map(|path| Some((path.to_owned(), fs::read_to_string(root.join(path)).ok()?)))
-        .collect();
-    Ok(Checked { report, all, texts })
+
+    /// The finding with an id given on the command line or in a tool call.
+    pub(crate) fn find(&self, id: &str) -> Result<usize, Error> {
+        tx0_diagnostics::resolve_id(id, &self.ids).map_err(|e| Error::Invalid(e.to_string()))
+    }
 }
 
+/// Checks the tree of `target` and reports in the format of `options`.
 pub(crate) fn run(
-    root: &Path,
-    format: &str,
-    since: Option<&str>,
+    target: &Target,
+    options: &Options,
     context: &Context,
     out: &mut dyn Write,
 ) -> Result<(), Error> {
-    if !["human", "json", "sarif"].contains(&format) {
-        return Err(Error::Usage(format!("unknown format `{format}`, expected human, json or sarif")));
-    }
-    let mut checked = check_tree(root, &checker(), context)?;
-    if let Some(revision) = since {
-        let changes =
-            Changes::since(root, revision).map_err(|e| Error::Usage(format!("--since {revision}: {e}")))?;
-        let line_of = |f: &Finding| {
-            let text = checked.texts.get(&f.path).map_or("", String::as_str);
-            LineIndex::new(text).position(text, f.span.start).line + 1
-        };
-        let kept: Vec<Finding> =
-            checked.all.iter().filter(|f| changes.contains(&f.path, line_of(f))).cloned().collect();
-        checked.all = kept;
-        checked.texts.retain(|path, _| checked.all.iter().any(|f| &f.path == path));
-    }
-    let sources = checked.sources();
-    let rendered = match format {
-        "json" => tx0_diagnostics::json_lines(&checked.all, &sources),
-        "sarif" => tx0_diagnostics::sarif(&checked.all, &sources, env!("CARGO_PKG_VERSION")) + "\n",
-        _ => tx0_diagnostics::human(&checked.all, &sources),
-    };
-    let output = |e| Error::Io(PathBuf::from("<output>"), e);
-    out.write_all(rendered.as_bytes()).map_err(output)?;
+    let rules = checker();
+    let tree = Tree::open(&target.root, &rules, context, options.tier)?;
+    let checked = tree.check(&target.scope)?;
+    let outcome = report::select(&tree, &checked, options)?;
+    let rendered = report::render(&tree, &checked, &outcome, options.format);
+    out.write_all(rendered.as_bytes()).map_err(|e| Error::Io(PathBuf::from("<output>"), e))?;
+    if outcome.summary.passed() { Ok(()) } else { Err(Error::Gate(outcome.summary.gate.unwrap_or_default())) }
+}
 
-    let report = &checked.report;
-    if format == "human" {
-        writeln!(
-            out,
-            "{} findings in {} files; {} files checked, {} from the cache, {} findings suppressed",
-            checked.all.len(),
-            checked.texts.len(),
-            report.checked,
-            report.cached,
-            report.suppressed
-        )
-        .map_err(output)?;
-        for path in &report.with_syntax_errors {
-            writeln!(out, "note: {path} has syntax errors; its findings may be incomplete")
-                .map_err(output)?;
-        }
-        for path in &report.unreadable {
-            writeln!(out, "note: {path} is not valid UTF-8 and was not checked").map_err(output)?;
-        }
-    }
-    if checked.all.is_empty() { Ok(()) } else { Err(Error::Findings(checked.all.len())) }
+/// Writes the findings of the tree to a baseline file.
+pub(crate) fn baseline(
+    target: &Target,
+    output: Option<&str>,
+    context: &Context,
+    out: &mut dyn Write,
+) -> Result<(), Error> {
+    let rules = checker();
+    let tree = Tree::open(&target.root, &rules, context, None)?;
+    let checked = tree.check(&target.scope)?;
+    let file = output.map_or_else(
+        || target.root.join(tree.config.baseline.as_deref().unwrap_or(BASELINE_FILE)),
+        PathBuf::from,
+    );
+    let baseline = Baseline::of(&checked.all);
+    fs::write(&file, baseline.encode()).map_err(|e| Error::Io(file.clone(), e))?;
+    writeln!(out, "wrote {} findings to {}", baseline.len(), file.display())
+        .map_err(|e| Error::Io(PathBuf::from("<output>"), e))
 }
 
 pub(crate) fn load_config(root: &Path, checker: &Checker) -> Result<Config, Error> {
@@ -188,7 +230,7 @@ pub(crate) fn rules_listing(root: &Path, path: Option<&str>, json: bool) -> Resu
 }
 
 /// Why a rule runs on a file or not, step by step, naming lines of `tx0.toml`.
-pub(crate) fn explain(root: &Path, rule: &str, path: &str) -> Result<String, Error> {
+pub(crate) fn why(root: &Path, rule: &str, path: &str) -> Result<String, Error> {
     let checker = checker();
     let config = load_config(root, &checker)?;
     let effective = resolve_rule(checker.catalog(), &config, path, rule)
@@ -213,68 +255,16 @@ pub(crate) fn explain(root: &Path, rule: &str, path: &str) -> Result<String, Err
         let _ = writeln!(out, "  {line}");
     }
     for (name, value) in &effective.params {
-        let value = match value {
-            ParamValue::Integer(n) => n.to_string(),
-            ParamValue::Bool(b) => b.to_string(),
-            ParamValue::String(s) => format!("{s:?}"),
-            ParamValue::List(items) => format!("{items:?}"),
-        };
-        let _ = writeln!(out, "  parameter {name} = {value}");
+        let _ = writeln!(out, "  parameter {name} = {}", param_value(value));
     }
     Ok(out)
 }
 
-/// Applies fixes until no more apply, at most a few rounds, and reports what changed. A fix
-/// that overlaps one already chosen in the same file waits for the next round, when it is
-/// computed again against the changed text.
-pub(crate) fn fix(
-    root: &Path,
-    unsafe_too: bool,
-    context: &Context,
-    out: &mut dyn Write,
-) -> Result<(), Error> {
-    use tx0_diagnostics::{Applicability, Edit, apply_edits};
-    let output = |e| Error::Io(PathBuf::from("<output>"), e);
-    let packs = checker();
-    let mut fixed: BTreeMap<String, usize> = BTreeMap::new();
-    for _ in 0..4 {
-        let checked = check_tree(root, &packs, context)?;
-        let mut by_file: BTreeMap<&str, Vec<Vec<Edit>>> = BTreeMap::new();
-        for finding in &checked.all {
-            let Some(fix) = &finding.fix else { continue };
-            let allowed = match fix.applicability {
-                Applicability::Safe => true,
-                Applicability::Unsafe => unsafe_too,
-                Applicability::Suggestion => false,
-            };
-            if allowed {
-                by_file.entry(&finding.path).or_default().push(fix.edits.clone());
-            }
-        }
-        if by_file.is_empty() {
-            break;
-        }
-        for (path, fixes) in by_file {
-            let Some(text) = checked.texts.get(path) else { continue };
-            let mut chosen: Vec<Edit> = Vec::new();
-            let mut count = 0;
-            for edits in fixes {
-                let mut candidate = chosen.clone();
-                candidate.extend(edits);
-                if apply_edits(text, &candidate).is_ok() {
-                    chosen = candidate;
-                    count += 1;
-                }
-            }
-            let Ok(new_text) = apply_edits(text, &chosen) else { continue };
-            if count > 0 && new_text != *text {
-                fs::write(root.join(path), new_text).map_err(|e| Error::Io(root.join(path), e))?;
-                *fixed.entry(path.to_owned()).or_insert(0) += count;
-            }
-        }
+pub(crate) fn param_value(value: &ParamValue) -> String {
+    match value {
+        ParamValue::Integer(n) => n.to_string(),
+        ParamValue::Bool(b) => b.to_string(),
+        ParamValue::String(s) => format!("{s:?}"),
+        ParamValue::List(items) => format!("{items:?}"),
     }
-    for (path, count) in &fixed {
-        writeln!(out, "fixed {count} in {path}").map_err(output)?;
-    }
-    writeln!(out, "{} fixes applied in {} files", fixed.values().sum::<usize>(), fixed.len()).map_err(output)
 }

@@ -3,29 +3,22 @@ use std::io;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use tx0::{Context, Error, run};
+use tx0::{Context, Error, exit_code, run};
 use tx0_diagnostics::suppress::Date;
 
 fn main() -> ExitCode {
     let args: Vec<String> = env::args().skip(1).collect();
     let context = Context { cache: cache_dir(), timings: false, today: today() };
     let stdout = io::stdout();
-    match run(&args, &context, &mut stdout.lock()) {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(Error::Findings(_)) => ExitCode::from(1),
-        Err(error @ Error::Config(..)) => {
-            eprint!("{error}");
-            ExitCode::from(2)
-        }
-        Err(error @ Error::Usage(_)) => {
-            eprintln!("{error}");
-            ExitCode::from(2)
-        }
-        Err(error) => {
-            eprintln!("tx0: {error}");
-            ExitCode::FAILURE
-        }
+    let Err(error) = run(&args, &context, &mut stdout.lock()) else { return ExitCode::SUCCESS };
+    match &error {
+        // The report on standard output already says why.
+        Error::Gate(_) => {}
+        Error::Config(..) | Error::Feedback(_) => eprint!("{error}"),
+        Error::Usage(_) => eprintln!("{error}"),
+        Error::Invalid(_) | Error::Io(..) | Error::Hook(_) => eprintln!("tx0: {error}"),
     }
+    ExitCode::from(exit_code(&error))
 }
 
 /// `TX0_CACHE`, else the platform cache directory.

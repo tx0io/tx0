@@ -6,6 +6,7 @@
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
+use crate::agent::Status;
 use crate::{Finding, LineIndex, Position, Span};
 use tx0_json::Writer;
 
@@ -14,29 +15,44 @@ pub type Sources<'a> = BTreeMap<&'a str, &'a str>;
 
 const TAB_WIDTH: usize = 4;
 
-struct Located<'a> {
-    text: &'a str,
-    index: LineIndex,
+pub(crate) struct Located<'a> {
+    pub(crate) text: &'a str,
+    pub(crate) index: LineIndex,
 }
 
-fn locate<'a>(sources: &Sources<'a>, cache: &mut BTreeMap<&'a str, Located<'a>>, path: &str) -> Option<()> {
+pub(crate) fn locate<'a>(
+    sources: &Sources<'a>,
+    cache: &mut BTreeMap<&'a str, Located<'a>>,
+    path: &str,
+) -> Option<()> {
     let (&key, &text) = sources.get_key_value(path)?;
     cache.entry(key).or_insert_with(|| Located { text, index: LineIndex::new(text) });
     Some(())
 }
 
-fn position(cache: &BTreeMap<&str, Located<'_>>, path: &str, offset: u32) -> Position {
+pub(crate) fn position(cache: &BTreeMap<&str, Located<'_>>, path: &str, offset: u32) -> Position {
     cache
         .get(path)
         .map_or(Position { line: 0, column_utf8: 0, column_utf16: 0 }, |l| l.index.position(l.text, offset))
 }
 
-/// The format people read: a header, the location, the line with the problem underlined,
-/// labels, notes and the fix.
+/// What SARIF says about a rule.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RuleMeta<'a> {
+    pub id: &'a str,
+    pub summary: &'a str,
+    /// `error`, `warning` or `note`.
+    pub level: &'a str,
+    pub tier: &'a str,
+    pub tags: &'a [String],
+}
+
+/// The format people read: a header, the location with the finding's id, the line with the
+/// problem underlined, labels, notes and the fix.
 ///
 /// ```text
 /// warning[tx0/go:unchecked-error]: the error returned by Close is ignored
-///   --> server/conn.go:12:5
+///   --> server/conn.go:12:5  3fa9c2e1
 ///    |
 /// 12 |     conn.Close()
 ///    |     ^^^^^^^^^^^^ returns an error
@@ -45,10 +61,10 @@ fn position(cache: &BTreeMap<&str, Located<'_>>, path: &str, offset: u32) -> Pos
 ///    = fix (safe): check the error
 /// ```
 #[must_use]
-pub fn human(findings: &[Finding], sources: &Sources<'_>) -> String {
+pub fn human(findings: &[Finding], ids: &[String], sources: &Sources<'_>) -> String {
     let mut cache = BTreeMap::new();
     let mut out = String::new();
-    for finding in findings {
+    for (i, finding) in findings.iter().enumerate() {
         locate(sources, &mut cache, &finding.path);
         let start = position(&cache, &finding.path, finding.span.start);
         let _ = writeln!(out, "{}[{}]: {}", finding.severity, finding.rule, finding.message);
@@ -59,7 +75,13 @@ pub fn human(findings: &[Finding], sources: &Sources<'_>) -> String {
             .collect();
         let gutter = excerpts.iter().map(|(line, ..)| (line + 1).to_string().len()).max().unwrap_or(1);
         let pad = " ".repeat(gutter);
-        let _ = writeln!(out, "{pad}--> {}:{}:{}", finding.path, start.line + 1, start.column_utf8 + 1);
+        let _ = write!(out, "{pad}--> {}:{}:{}", finding.path, start.line + 1, start.column_utf8 + 1);
+        match ids.get(i) {
+            Some(id) => {
+                let _ = writeln!(out, "  {id}");
+            }
+            None => out.push('\n'),
+        }
         if !excerpts.is_empty() {
             let _ = writeln!(out, "{pad} |");
             for (line, text, marker) in &excerpts {
@@ -101,20 +123,32 @@ fn excerpt(located: &Located<'_>, span: Span, message: &str) -> Option<(u32, Str
     Some((start.line, line.replace('\t', &" ".repeat(TAB_WIDTH)), marker))
 }
 
-/// One JSON object per line and finding, with byte offsets and one-based lines and columns
-/// (columns in UTF-8 bytes).
+/// One JSON object per line and finding, with its id, byte offsets and one-based lines and
+/// columns (columns in UTF-8 bytes). With `status`, each object says whether the finding is
+/// new since the previous run.
 #[must_use]
-pub fn json_lines(findings: &[Finding], sources: &Sources<'_>) -> String {
+pub fn json_lines(
+    findings: &[Finding],
+    ids: &[String],
+    status: Option<&[Status]>,
+    sources: &Sources<'_>,
+) -> String {
     let mut cache = BTreeMap::new();
     let mut out = String::new();
-    for finding in findings {
+    for (i, finding) in findings.iter().enumerate() {
         locate(sources, &mut cache, &finding.path);
         let mut w = Writer::new();
         w.begin_object();
+        if let Some(id) = ids.get(i) {
+            w.field("id", id);
+        }
         w.field("rule", &finding.rule)
             .field("severity", finding.severity.as_str())
             .field("path", &finding.path);
         w.field("message", &finding.message).field("identity", &finding.identity.to_hex());
+        if let Some(status) = status.and_then(|s| s.get(i)) {
+            w.field("status", status.as_str());
+        }
         write_range(&mut w, "range", &cache, &finding.path, finding.span);
         w.key("labels").begin_array();
         for label in &finding.labels {
@@ -164,13 +198,23 @@ fn write_range(w: &mut Writer, key: &str, cache: &BTreeMap<&str, Located<'_>>, p
     w.end_object();
 }
 
-/// SARIF 2.1.0, with columns in UTF-16 code units as SARIF expects by default. The identity
-/// of each finding is given as a partial fingerprint, so code scanning services can track
-/// findings across commits.
+/// SARIF 2.1.0, with columns in UTF-16 code units as SARIF expects by default.
+///
+/// The rules that have findings are described with what `rules` says about them. The
+/// identity of each finding is given as a partial fingerprint, so code scanning services
+/// can track findings across commits; its short id and notes are in its properties. Fixes
+/// carry their applicability in their properties.
 #[must_use]
-pub fn sarif(findings: &[Finding], sources: &Sources<'_>, tool_version: &str) -> String {
+pub fn sarif(
+    findings: &[Finding],
+    ids: &[String],
+    sources: &Sources<'_>,
+    tool_version: &str,
+    rules: &[RuleMeta<'_>],
+) -> String {
     let mut cache = BTreeMap::new();
-    let rules: std::collections::BTreeSet<&str> = findings.iter().map(|f| f.rule.as_str()).collect();
+    let used: std::collections::BTreeSet<&str> = findings.iter().map(|f| f.rule.as_str()).collect();
+    let index: BTreeMap<&str, usize> = used.iter().enumerate().map(|(i, rule)| (*rule, i)).collect();
     let mut w = Writer::new();
     w.begin_object();
     w.field("$schema", "https://json.schemastore.org/sarif-2.1.0.json").field("version", "2.1.0");
@@ -178,28 +222,38 @@ pub fn sarif(findings: &[Finding], sources: &Sources<'_>, tool_version: &str) ->
     w.key("tool").begin_object().key("driver").begin_object();
     w.field("name", "tx0").field("version", tool_version);
     w.key("rules").begin_array();
-    for rule in &rules {
-        w.begin_object().field("id", rule).end_object();
+    for rule in &used {
+        w.begin_object().field("id", rule);
+        if let Some(meta) = rules.iter().find(|m| m.id == *rule) {
+            w.key("shortDescription").begin_object().field("text", meta.summary).end_object();
+            w.key("defaultConfiguration").begin_object().field("level", sarif_level(meta.level)).end_object();
+            w.key("properties").begin_object().field("tier", meta.tier);
+            w.key("tags").begin_array();
+            for tag in meta.tags {
+                w.string(tag);
+            }
+            w.end_array().end_object();
+        }
+        w.end_object();
     }
     w.end_array().end_object().end_object();
     w.field("columnKind", "utf16CodeUnits");
     w.key("results").begin_array();
-    for finding in findings {
+    for (i, finding) in findings.iter().enumerate() {
         locate(sources, &mut cache, &finding.path);
-        let level = match finding.severity {
-            crate::Severity::Error => "error",
-            crate::Severity::Warning => "warning",
-            crate::Severity::Note => "note",
-        };
-        w.begin_object().field("ruleId", &finding.rule).field("level", level);
+        w.begin_object().field("ruleId", &finding.rule);
+        if let Some(&rule_index) = index.get(finding.rule.as_str()) {
+            w.field_number("ruleIndex", rule_index as u64);
+        }
+        w.field("level", finding.severity.as_str());
         w.key("message").begin_object().field("text", &finding.message).end_object();
         w.key("locations").begin_array().begin_object();
         sarif_location(&mut w, &cache, &finding.path, finding.span);
         w.end_object().end_array();
         if !finding.labels.is_empty() {
             w.key("relatedLocations").begin_array();
-            for label in &finding.labels {
-                w.begin_object();
+            for (n, label) in finding.labels.iter().enumerate() {
+                w.begin_object().field_number("id", n as u64 + 1);
                 sarif_location(&mut w, &cache, &finding.path, label.span);
                 w.key("message").begin_object().field("text", &label.message).end_object();
                 w.end_object();
@@ -220,12 +274,35 @@ pub fn sarif(findings: &[Finding], sources: &Sources<'_>, tool_version: &str) ->
                 w.key("insertedContent").begin_object().field("text", &edit.replacement).end_object();
                 w.end_object();
             }
-            w.end_array().end_object().end_array().end_object().end_array();
+            w.end_array().end_object().end_array();
+            w.key("properties")
+                .begin_object()
+                .field("applicability", fix.applicability.as_str())
+                .end_object();
+            w.end_object().end_array();
         }
+        w.key("properties").begin_object();
+        if let Some(id) = ids.get(i) {
+            w.field("id", id);
+        }
+        w.key("notes").begin_array();
+        for note in &finding.notes {
+            w.string(note);
+        }
+        w.end_array().end_object();
         w.end_object();
     }
     w.end_array().end_object().end_array().end_object();
     w.finish()
+}
+
+fn sarif_level(level: &str) -> &'static str {
+    match level {
+        "error" => "error",
+        "note" => "note",
+        "off" => "none",
+        _ => "warning",
+    }
 }
 
 fn sarif_location(w: &mut Writer, cache: &BTreeMap<&str, Located<'_>>, path: &str, span: Span) {

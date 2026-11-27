@@ -1,24 +1,33 @@
 //! `tx0 mcp`: a tool server for coding agents, speaking the Model Context Protocol over
 //! standard input and output.
 //!
-//! It offers three tools on the tree it was started for: `check` reports findings with
-//! their fixes, `rules` lists the rules and whether they run on a path, and `explain` says
-//! why a rule runs or not. Every call works on the current state of the files, and unchanged
-//! files come from the cache, so an agent can call `check` after every edit.
+//! The tools work on the tree the server was started for: `check` reports findings,
+//! `check_text` checks content that is not saved yet, `fix` previews or applies fixes by
+//! finding id, `explain` describes a rule or a finding, `suppress` writes a suppression
+//! comment, `rules` lists the rules and `status` summarizes the last check. Results come as
+//! structured content and as text in the agent format, which is what clients show the model.
+//! Every call works on the current state of the files; the checker stays in memory between
+//! calls, and unchanged files come from the cache, so an agent can call `check` after every
+//! edit.
 
 use std::fmt::Write as _;
 use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
 
-use tx0_json::Value;
+use tx0_check::Checker;
+use tx0_diagnostics::{
+    AgentReport, Finding, LineIndex, Severity, Sources, Status, Summary, edit_hunks, finding_ids,
+};
+use tx0_json::{Number, Value};
 use tx0_rpc::{Error as RpcError, LineReader, Message, codes, write_line_framed};
 
-use tx0_check::Checker;
-
-use crate::check::{check_tree, checker};
-use crate::{Context, Error};
+use crate::check::{Tree, checker};
+use crate::report::{Format, Options, Since};
+use crate::{Context, Error, State, Target};
 
 const PROTOCOL_VERSIONS: [&str; 3] = ["2025-06-18", "2025-03-26", "2024-11-05"];
+
+const INSTRUCTIONS: &str = "tx0 is a static analyzer. Call `check` with `changed: true` after editing files: it reports the findings that are new in the uncommitted changes, each with an id, and a fix where one is known. Findings that existed before your change are not yours to fix unless asked. Apply a fix with `fix` (ids, apply: true), read about a finding with `explain`, and if a finding is wrong or intended, call `suppress` with a reason instead of writing suppression comments yourself. For content not saved yet, use `check_text`.";
 
 /// Serves requests until the input ends.
 ///
@@ -33,14 +42,13 @@ pub fn serve(
 ) -> Result<(), Error> {
     let root = std::fs::canonicalize(root).map_err(|e| Error::Io(root.to_owned(), e))?;
     let io = |e| Error::Io(PathBuf::from("<mcp>"), e);
-    let checker = checker();
+    let server = Server { root, context, checker: checker() };
     let mut reader = LineReader::new(input);
     while let Some(line) = reader.read().map_err(io)? {
         let reply = match Message::parse(&line) {
             Err(error) => Some(Message::Response { id: None, result: Err(error) }),
             Ok(Message::Request { id, method, params }) => {
-                let result = handle(&root, &checker, context, &method, params.as_ref());
-                Some(Message::Response { id: Some(id), result })
+                Some(Message::Response { id: Some(id), result: server.handle(&method, params.as_ref()) })
             }
             // Notifications such as `notifications/initialized` need no answer.
             Ok(Message::Notification { .. } | Message::Response { .. }) => None,
@@ -52,6 +60,24 @@ pub fn serve(
     Ok(())
 }
 
+struct Server<'a> {
+    root: PathBuf,
+    context: &'a Context,
+    checker: Checker,
+}
+
+/// What a tool returns: text for the model and, for some tools, structured content.
+struct Reply {
+    text: String,
+    structured: Option<Value>,
+}
+
+impl Reply {
+    fn text(text: String) -> Self {
+        Self { text, structured: None }
+    }
+}
+
 fn obj(members: Vec<(&str, Value)>) -> Value {
     Value::Object(members.into_iter().map(|(k, v)| (k.to_owned(), v)).collect())
 }
@@ -60,135 +86,570 @@ fn text(s: &str) -> Value {
     Value::String(s.to_owned())
 }
 
-fn handle(
-    root: &Path,
-    checker: &Checker,
-    context: &Context,
-    method: &str,
-    params: Option<&Value>,
-) -> Result<Value, RpcError> {
-    match method {
-        "initialize" => {
-            let asked = params.and_then(|p| p.get("protocolVersion")).and_then(Value::as_str);
-            let version = asked.filter(|v| PROTOCOL_VERSIONS.contains(v)).unwrap_or(PROTOCOL_VERSIONS[0]);
-            Ok(obj(vec![
-                ("protocolVersion", text(version)),
-                ("capabilities", obj(vec![("tools", obj(vec![("listChanged", Value::Bool(false))]))])),
-                (
-                    "serverInfo",
-                    obj(vec![("name", text("tx0")), ("version", text(env!("CARGO_PKG_VERSION")))]),
-                ),
-                (
-                    "instructions",
-                    text(
-                        "Call `check` after changing files to see new findings and their fixes. Findings that existed before your change are not yours to fix unless asked.",
+fn num(n: impl Into<u64>) -> Value {
+    Value::Number(Number::from(n.into()))
+}
+
+fn count(n: usize) -> Value {
+    num(u64::try_from(n).unwrap_or(u64::MAX))
+}
+
+impl Server<'_> {
+    fn handle(&self, method: &str, params: Option<&Value>) -> Result<Value, RpcError> {
+        match method {
+            "initialize" => {
+                let asked = params.and_then(|p| p.get("protocolVersion")).and_then(Value::as_str);
+                let version = asked.filter(|v| PROTOCOL_VERSIONS.contains(v)).unwrap_or(PROTOCOL_VERSIONS[0]);
+                Ok(obj(vec![
+                    ("protocolVersion", text(version)),
+                    ("capabilities", obj(vec![("tools", obj(vec![("listChanged", Value::Bool(false))]))])),
+                    (
+                        "serverInfo",
+                        obj(vec![("name", text("tx0")), ("version", text(env!("CARGO_PKG_VERSION")))]),
                     ),
+                    ("instructions", text(INSTRUCTIONS)),
+                ]))
+            }
+            "ping" => Ok(obj(Vec::new())),
+            "tools/list" => Ok(obj(vec![("tools", tools())])),
+            "tools/call" => {
+                let params = params.ok_or_else(|| RpcError::new(codes::INVALID_PARAMS, "missing params"))?;
+                let name = params.get("name").and_then(Value::as_str).unwrap_or("");
+                let empty = Value::Object(Vec::new());
+                let arguments = params.get("arguments").unwrap_or(&empty);
+                if arguments.as_object().is_none() {
+                    return Err(RpcError::new(codes::INVALID_PARAMS, "arguments must be an object"));
+                }
+                let args = Args(arguments);
+                let outcome = match name {
+                    "check" => self.check(&args),
+                    "check_text" => self.check_text(&args),
+                    "fix" => self.fix(&args),
+                    "explain" => self.explain(&args),
+                    "suppress" => self.suppress(&args),
+                    "rules" => self.rules(&args),
+                    "status" => self.status(),
+                    _ => return Err(RpcError::new(codes::INVALID_PARAMS, format!("unknown tool `{name}`"))),
+                };
+                // Failures of a tool are results the agent should see, not protocol errors.
+                let (reply, is_error) = match outcome {
+                    Ok(reply) => (reply, false),
+                    Err(message) => (Reply::text(message), true),
+                };
+                let mut result = vec![
+                    (
+                        "content",
+                        Value::Array(vec![obj(vec![("type", text("text")), ("text", text(&reply.text))])]),
+                    ),
+                    ("isError", Value::Bool(is_error)),
+                ];
+                if let Some(structured) = reply.structured {
+                    result.push(("structuredContent", structured));
+                }
+                Ok(obj(result))
+            }
+            _ => Err(RpcError::new(codes::METHOD_NOT_FOUND, format!("unknown method `{method}`"))),
+        }
+    }
+
+    fn tree(&self) -> Result<Tree<'_>, String> {
+        Tree::open(&self.root, &self.checker, self.context, None).map_err(|e| describe(&e))
+    }
+
+    /// A path of the tree from a tool argument: relative to the root, or absolute within it.
+    fn relative(&self, path: &str) -> Result<String, String> {
+        let path = Path::new(path);
+        let relative = if path.is_absolute() {
+            path.strip_prefix(&self.root)
+                .map_err(|_| format!("{} is outside the tree {}", path.display(), self.root.display()))?
+        } else {
+            path
+        };
+        let text = relative.to_str().ok_or("paths must be valid UTF-8")?.replace('\\', "/");
+        let parts: Vec<&str> = text.split('/').filter(|p| !p.is_empty() && *p != ".").collect();
+        if parts.contains(&"..") {
+            return Err(format!("{text}: paths may not leave the tree"));
+        }
+        Ok(parts.join("/"))
+    }
+
+    fn check(&self, args: &Args<'_>) -> Result<Reply, String> {
+        let mut scope = Vec::new();
+        for path in args.strings("paths")? {
+            let path = self.relative(&path)?;
+            if path.is_empty() {
+                scope.clear();
+                break;
+            }
+            scope.push(path);
+        }
+        scope.sort();
+        scope.dedup();
+        let since = match (args.bool("changed")?, args.string("since")?) {
+            (true, Some(_)) => return Err("`changed` and `since` exclude each other".into()),
+            (true, None) => Some(Since::Head),
+            (false, revision) => revision.map(Since::Revision),
+        };
+        let options = Options {
+            format: Format::Agent,
+            since,
+            new: args.bool("new")?,
+            baseline: args.string("baseline")?,
+            delta: args.bool("delta")?,
+            level: args
+                .string("level")?
+                .map(|l| {
+                    crate::report::level(&l)
+                        .map_err(|_| format!("unknown level `{l}`, expected note, warning or error"))
+                })
+                .transpose()?,
+            tier: None,
+            max: args.integer("max_findings")?,
+        };
+        let tree = self.tree()?;
+        let target = Target { root: self.root.clone(), scope };
+        let checked = tree.check(&target.scope).map_err(|e| describe(&e))?;
+        let outcome = crate::report::select(&tree, &checked, &options).map_err(|e| describe(&e))?;
+        let report = crate::report::render(&tree, &checked, &outcome, Format::Agent);
+        let shown: Vec<&Finding> = outcome.shown.iter().map(|&i| &checked.all[i]).collect();
+        let ids: Vec<&str> = outcome.shown.iter().map(|&i| checked.ids[i].as_str()).collect();
+        let mut structured = vec![
+            ("summary", summary_json(&outcome.summary)),
+            ("findings", findings_json(&shown, &ids, outcome.status.as_deref(), &checked.sources())),
+        ];
+        if options.delta {
+            let gone = outcome.gone.iter().map(|g| {
+                obj(vec![
+                    ("id", text(&g.id)),
+                    ("rule", text(&g.rule)),
+                    ("path", text(&g.path)),
+                    ("line", num(g.line)),
+                    ("column", num(g.column)),
+                    ("message", text(&g.message)),
+                ])
+            });
+            structured.push(("fixed", Value::Array(gone.collect())));
+        }
+        Ok(Reply { text: report, structured: Some(obj(structured)) })
+    }
+
+    fn check_text(&self, args: &Args<'_>) -> Result<Reply, String> {
+        let path = self.relative(&args.required("path")?)?;
+        let content = args.required("text")?;
+        let tree = self.tree()?;
+        let Some(report) = tree.check_text(&path, &content) else {
+            let summary = Summary::default();
+            return Ok(Reply {
+                text: format!("tx0: no findings; no rule runs on {path}\n"),
+                structured: Some(obj(vec![
+                    ("summary", summary_json(&summary)),
+                    ("findings", Value::Array(Vec::new())),
+                ])),
+            });
+        };
+        tree.sync();
+        let mut findings = report.findings;
+        findings.extend(report.problems);
+        tx0_diagnostics::sort_findings(&mut findings);
+        let ids = finding_ids(&findings);
+        let sources: Sources<'_> = [(path.as_str(), content.as_str())].into_iter().collect();
+        let summary = Summary::of(&findings);
+        let mut out = tx0_diagnostics::agent(&AgentReport {
+            summary: &summary,
+            findings: &findings,
+            ids: &ids,
+            status: None,
+            gone: &[],
+            sources: &sources,
+        });
+        if report.syntax_errors > 0 {
+            let _ = writeln!(out, "note: {path} has syntax errors; its findings may be incomplete");
+        }
+        let refs: Vec<&Finding> = findings.iter().collect();
+        let id_refs: Vec<&str> = ids.iter().map(String::as_str).collect();
+        let structured = obj(vec![
+            ("summary", summary_json(&summary)),
+            ("findings", findings_json(&refs, &id_refs, None, &sources)),
+        ]);
+        Ok(Reply { text: out, structured: Some(structured) })
+    }
+
+    fn fix(&self, args: &Args<'_>) -> Result<Reply, String> {
+        let ids = args.strings("ids")?;
+        let mut scope = Vec::new();
+        for path in args.strings("paths")? {
+            scope.push(self.relative(&path)?);
+        }
+        scope.retain(|p| !p.is_empty());
+        let apply = args.bool("apply")?;
+        let options = crate::fix::Options {
+            unsafe_too: args.bool("unsafe")?,
+            dry_run: !apply,
+            diff: true,
+            ids: ids.iter().map(String::as_str).collect(),
+        };
+        let tree = self.tree()?;
+        let target = Target { root: self.root.clone(), scope };
+        let fixed = crate::fix::compute(&tree, &target, &options).map_err(|e| describe(&e))?;
+        if apply {
+            crate::fix::write(&tree, &fixed).map_err(|e| describe(&e))?;
+        }
+        let diff = fixed.diff();
+        let verb =
+            if apply { "applied" } else { "would be applied; call again with apply: true to write them" };
+        let mut out = format!("{} fixes {verb} in {} files\n", fixed.total(), fixed.counts.len());
+        for (id, reason) in &fixed.skipped {
+            let _ = writeln!(out, "not fixed: {id}: {reason}");
+        }
+        out.push_str(&diff);
+        let structured = obj(vec![
+            ("applied", Value::Bool(apply)),
+            ("fixes", count(fixed.total())),
+            (
+                "files",
+                Value::Array(
+                    fixed
+                        .counts
+                        .iter()
+                        .map(|(p, n)| obj(vec![("path", text(p)), ("fixes", count(*n))]))
+                        .collect(),
                 ),
-            ]))
+            ),
+            ("ids", Value::Array(fixed.applied.iter().map(|id| text(id)).collect())),
+            (
+                "skipped",
+                Value::Array(
+                    fixed
+                        .skipped
+                        .iter()
+                        .map(|(id, reason)| obj(vec![("id", text(id)), ("reason", text(reason))]))
+                        .collect(),
+                ),
+            ),
+            ("diff", text(&diff)),
+        ]);
+        Ok(Reply { text: out, structured: Some(structured) })
+    }
+
+    fn explain(&self, args: &Args<'_>) -> Result<Reply, String> {
+        match (args.string("rule")?, args.string("id")?, args.string("path")?) {
+            (Some(_), Some(_), _) => Err("give `rule` or `id`, not both".into()),
+            (Some(rule), None, path) => {
+                let mut card = crate::explain::rule_card(&self.checker, &rule).map_err(|e| describe(&e))?;
+                if let Some(path) = path {
+                    let path = self.relative(&path)?;
+                    card.push_str(&crate::check::why(&self.root, &rule, &path).map_err(|e| describe(&e))?);
+                }
+                Ok(Reply::text(card))
+            }
+            (None, Some(id), _) => {
+                let tree = self.tree()?;
+                Ok(Reply::text(crate::explain::finding_card(&tree, &id).map_err(|e| describe(&e))?))
+            }
+            (None, None, _) => {
+                Err("give `rule` (such as tx0/go:self-assignment) or `id` (of a finding)".into())
+            }
         }
-        "ping" => Ok(obj(Vec::new())),
-        "tools/list" => Ok(obj(vec![("tools", tools())])),
-        "tools/call" => {
-            let params = params.ok_or_else(|| RpcError::new(codes::INVALID_PARAMS, "missing params"))?;
-            let name = params.get("name").and_then(Value::as_str).unwrap_or("");
-            let arguments = params.get("arguments").cloned().unwrap_or(Value::Object(Vec::new()));
-            let outcome = match name {
-                "check" => call_check(root, checker, context, &arguments),
-                "rules" => call_rules(root, &arguments),
-                "explain" => call_explain(root, &arguments),
-                _ => return Err(RpcError::new(codes::INVALID_PARAMS, format!("unknown tool `{name}`"))),
-            };
-            // Failures of a tool are results the agent should see, not protocol errors.
-            let (body, is_error) = match outcome {
-                Ok(body) => (body, false),
-                Err(message) => (message, true),
-            };
-            Ok(obj(vec![
-                ("content", Value::Array(vec![obj(vec![("type", text("text")), ("text", text(&body))])])),
-                ("isError", Value::Bool(is_error)),
-            ]))
+    }
+
+    fn suppress(&self, args: &Args<'_>) -> Result<Reply, String> {
+        let id = args.required("id")?;
+        let reason = args.required("reason")?;
+        let until = args.string("until")?;
+        let tree = self.tree()?;
+        let done =
+            crate::suppress::suppress(&tree, &id, &reason, until.as_deref()).map_err(|e| describe(&e))?;
+        Ok(Reply {
+            text: format!("suppressed {} at {}:{}: {}\n", done.id, done.path, done.line, done.comment),
+            structured: Some(obj(vec![
+                ("id", text(&done.id)),
+                ("path", text(&done.path)),
+                ("line", num(done.line)),
+                ("comment", text(&done.comment)),
+            ])),
+        })
+    }
+
+    fn rules(&self, args: &Args<'_>) -> Result<Reply, String> {
+        let path = args.string("path")?.map(|p| self.relative(&p)).transpose()?;
+        crate::check::rules_listing(&self.root, path.as_deref(), true)
+            .map(Reply::text)
+            .map_err(|e| describe(&e))
+    }
+
+    fn status(&self) -> Result<Reply, String> {
+        let tree = self.tree()?;
+        let state = State::for_root(&self.root, self.context).map_err(|e| describe(&e))?;
+        let last = crate::last::load(&state.last);
+        let count =
+            |level: Severity| last.as_ref().map_or(0, |l| l.iter().filter(|e| e.severity == level).count());
+        let (errors, warnings, notes) =
+            (count(Severity::Error), count(Severity::Warning), count(Severity::Note));
+        let gate = tree.config.gate.failures(errors, warnings, notes);
+        let config = self.root.join(crate::check::CONFIG_FILE);
+        let mut out = format!("tx0 {} on {}\n", env!("CARGO_PKG_VERSION"), self.root.display());
+        let _ = writeln!(
+            out,
+            "configuration: {}; tier {}",
+            if config.is_file() { "tx0.toml" } else { "defaults (no tx0.toml)" },
+            tree.config.tier.as_str()
+        );
+        match &last {
+            None => out.push_str("no check yet; call `check`\n"),
+            Some(_) => {
+                let _ = writeln!(
+                    out,
+                    "last check: {errors} errors, {warnings} warnings, {notes} notes; gate {}",
+                    if gate.is_empty() {
+                        "passed".to_owned()
+                    } else {
+                        format!("failed: {}", gate.join(", "))
+                    }
+                );
+            }
         }
-        _ => Err(RpcError::new(codes::METHOD_NOT_FOUND, format!("unknown method `{method}`"))),
+        Ok(Reply {
+            text: out,
+            structured: Some(obj(vec![
+                ("version", text(env!("CARGO_PKG_VERSION"))),
+                ("root", text(&self.root.to_string_lossy())),
+                ("configured", Value::Bool(config.is_file())),
+                ("tier", text(tree.config.tier.as_str())),
+                ("checked", Value::Bool(last.is_some())),
+                ("errors", count_value(errors)),
+                ("warnings", count_value(warnings)),
+                ("notes", count_value(notes)),
+                ("gate", gate_json(&gate)),
+            ])),
+        })
     }
 }
 
-fn schema(properties: Vec<(&str, &str)>, required: &[&str]) -> Value {
-    let properties = properties.into_iter().map(|(name, description)| {
-        (name, obj(vec![("type", text("string")), ("description", text(description))]))
-    });
+fn count_value(n: usize) -> Value {
+    count(n)
+}
+
+fn gate_json(failed: &[String]) -> Value {
     obj(vec![
-        ("type", text("object")),
-        ("properties", obj(properties.collect())),
-        ("required", Value::Array(required.iter().map(|r| text(r)).collect())),
+        ("passed", Value::Bool(failed.is_empty())),
+        ("failed", Value::Array(failed.iter().map(|f| text(f)).collect())),
     ])
 }
 
-fn tools() -> Value {
-    let tool = |name: &str, description: &str, input: Value| {
-        obj(vec![("name", text(name)), ("description", text(description)), ("inputSchema", input)])
-    };
-    Value::Array(vec![
-        tool(
-            "check",
-            "Check the files and report findings, one JSON object per line, with fixes where a fix is known. Pass `path` to limit the report to a file or directory.",
-            schema(vec![("path", "a file or directory relative to the root")], &[]),
-        ),
-        tool(
-            "rules",
-            "List the rules with their tier and level, and whether each runs on `path`.",
-            schema(vec![("path", "a file relative to the root")], &[]),
-        ),
-        tool(
-            "explain",
-            "Say why a rule runs on a file or not, naming the lines of tx0.toml that decided it.",
-            schema(
-                vec![
-                    ("rule", "a rule id such as tx0/go:self-assignment"),
-                    ("path", "a file relative to the root"),
-                ],
-                &["rule", "path"],
+fn summary_json(summary: &Summary) -> Value {
+    let mut members = vec![
+        ("findings", count(summary.total())),
+        ("errors", count(summary.errors)),
+        ("warnings", count(summary.warnings)),
+        ("notes", count(summary.notes)),
+        ("files", count(summary.files)),
+        ("omitted", count(summary.omitted)),
+    ];
+    if let (Some(new), Some(fixed)) = (summary.new, summary.fixed) {
+        members.push(("new", count(new)));
+        members.push(("fixed", count(fixed)));
+    }
+    if let Some(known) = summary.known {
+        members.push(("in_baseline", count(known)));
+    }
+    if let Some(gate) = &summary.gate {
+        members.push(("gate", gate_json(gate)));
+    }
+    obj(members)
+}
+
+fn findings_json(
+    findings: &[&Finding],
+    ids: &[&str],
+    status: Option<&[Status]>,
+    sources: &Sources<'_>,
+) -> Value {
+    let mut indexes: Vec<(&str, LineIndex)> = Vec::new();
+    let items = findings.iter().enumerate().map(|(i, f)| {
+        let source = sources.get(f.path.as_str()).copied().unwrap_or("");
+        if indexes.last().is_none_or(|(path, _)| *path != f.path) {
+            indexes.push((&f.path, LineIndex::new(source)));
+        }
+        let index = &indexes.last().expect("pushed above").1;
+        let at = |offset: u32| {
+            let p = index.position(source, offset);
+            (p.line + 1, p.column_utf8 + 1)
+        };
+        let (line, column) = at(f.span.start);
+        let (end_line, end_column) = at(f.span.end);
+        let mut members = vec![
+            ("id", text(ids.get(i).copied().unwrap_or(""))),
+            ("rule", text(&f.rule)),
+            ("severity", text(f.severity.as_str())),
+            ("path", text(&f.path)),
+            ("line", num(line)),
+            ("column", num(column)),
+            ("end_line", num(end_line)),
+            ("end_column", num(end_column)),
+            ("message", text(&f.message)),
+            ("notes", Value::Array(f.notes.iter().map(|n| text(n)).collect())),
+            (
+                "labels",
+                Value::Array(
+                    f.labels
+                        .iter()
+                        .map(|l| {
+                            let (line, column) = at(l.span.start);
+                            obj(vec![
+                                ("line", num(line)),
+                                ("column", num(column)),
+                                ("message", text(&l.message)),
+                            ])
+                        })
+                        .collect(),
+                ),
             ),
-        ),
-    ])
+            (
+                "fix",
+                f.fix.as_ref().map_or(Value::Null, |fix| {
+                    obj(vec![
+                        ("applicability", text(fix.applicability.as_str())),
+                        ("description", text(&fix.description)),
+                        ("diff", text(&edit_hunks(source, &fix.edits, 0).unwrap_or_default())),
+                    ])
+                }),
+            ),
+        ];
+        if let Some(status) = status.and_then(|s| s.get(i)) {
+            members.push(("status", text(status.as_str())));
+        }
+        obj(members)
+    });
+    Value::Array(items.collect())
 }
 
-fn argument<'a>(arguments: &'a Value, name: &str) -> Option<&'a str> {
-    arguments.get(name).and_then(Value::as_str)
+/// The arguments of a tool call, checked for their types.
+struct Args<'a>(&'a Value);
+
+impl Args<'_> {
+    fn string(&self, name: &str) -> Result<Option<String>, String> {
+        match self.0.get(name) {
+            None | Some(Value::Null) => Ok(None),
+            Some(Value::String(s)) => Ok(Some(s.clone())),
+            Some(_) => Err(format!("`{name}` must be a string")),
+        }
+    }
+
+    fn required(&self, name: &str) -> Result<String, String> {
+        self.string(name)?.ok_or_else(|| format!("`{name}` is required"))
+    }
+
+    fn bool(&self, name: &str) -> Result<bool, String> {
+        match self.0.get(name) {
+            None | Some(Value::Null) => Ok(false),
+            Some(Value::Bool(b)) => Ok(*b),
+            Some(_) => Err(format!("`{name}` must be true or false")),
+        }
+    }
+
+    fn integer(&self, name: &str) -> Result<Option<usize>, String> {
+        match self.0.get(name) {
+            None | Some(Value::Null) => Ok(None),
+            Some(value) => value
+                .as_u64()
+                .and_then(|n| usize::try_from(n).ok())
+                .map(Some)
+                .ok_or_else(|| format!("`{name}` must be a whole number, 0 or more")),
+        }
+    }
+
+    fn strings(&self, name: &str) -> Result<Vec<String>, String> {
+        match self.0.get(name) {
+            None | Some(Value::Null) => Ok(Vec::new()),
+            // A single string is taken as a list of one, as models often send it.
+            Some(Value::String(s)) => Ok(vec![s.clone()]),
+            Some(Value::Array(items)) => items
+                .iter()
+                .map(|item| {
+                    item.as_str()
+                        .map(str::to_owned)
+                        .ok_or_else(|| format!("`{name}` must be a list of strings"))
+                })
+                .collect(),
+            Some(_) => Err(format!("`{name}` must be a list of strings")),
+        }
+    }
 }
 
 fn describe(error: &Error) -> String {
     error.to_string().trim_end().to_owned()
 }
 
-fn call_check(
-    root: &Path,
-    checker: &Checker,
-    context: &Context,
-    arguments: &Value,
-) -> Result<String, String> {
-    let result = check_tree(root, checker, context).map_err(|e| describe(&e))?;
-    let scope = argument(arguments, "path").map(|p| p.trim_end_matches('/'));
-    let within =
-        |path: &str| scope.is_none_or(|s| s.is_empty() || path == s || path.starts_with(&format!("{s}/")));
-    let findings: Vec<_> = result.all.iter().filter(|f| within(&f.path)).cloned().collect();
-    let mut body = tx0_diagnostics::json_lines(&findings, &result.sources());
-    let _ = writeln!(
-        body,
-        "{} findings; {} files checked, {} from the cache",
-        findings.len(),
-        result.report.checked,
-        result.report.cached
-    );
-    Ok(body)
-}
-
-fn call_rules(root: &Path, arguments: &Value) -> Result<String, String> {
-    crate::check::rules_listing(root, argument(arguments, "path"), true).map_err(|e| describe(&e))
-}
-
-fn call_explain(root: &Path, arguments: &Value) -> Result<String, String> {
-    let (Some(rule), Some(path)) = (argument(arguments, "rule"), argument(arguments, "path")) else {
-        return Err("`rule` and `path` are required".into());
+/// The tools with their input and output schemas.
+fn tools() -> Value {
+    let parse = |schema: &str| tx0_json::parse(schema).expect("the schemas are valid JSON");
+    let tool = |name: &str, description: &str, input: &str, output: Option<&str>| {
+        let mut members =
+            vec![("name", text(name)), ("description", text(description)), ("inputSchema", parse(input))];
+        if let Some(output) = output {
+            members.push(("outputSchema", parse(output)));
+        }
+        obj(members)
     };
-    crate::check::explain(root, rule, path).map_err(|e| describe(&e))
+    Value::Array(vec![
+        tool(
+            "check",
+            "Check the tree and report findings: a summary line, then findings grouped by file, each with an id, line:column, level, rule, message, the source line, and its fix as a diff when one is known. Use `changed: true` after editing to see only what your uncommitted changes introduced.",
+            CHECK_INPUT,
+            Some(REPORT_OUTPUT),
+        ),
+        tool(
+            "check_text",
+            "Check content that is not saved yet, as if it were the file at `path`. Returns the findings of that content in the same form as `check`.",
+            r#"{"type":"object","properties":{"path":{"type":"string","description":"the file the content belongs to, relative to the root"},"text":{"type":"string","description":"the whole content of the file"}},"required":["path","text"]}"#,
+            Some(REPORT_OUTPUT),
+        ),
+        tool(
+            "fix",
+            "Preview or apply fixes. With `ids`, the fixes of those findings (safe or unsafe); without, every safe fix in `paths` (and unsafe ones with `unsafe: true`). Nothing is written unless `apply` is true; the result always includes the diff.",
+            r#"{"type":"object","properties":{"ids":{"type":"array","items":{"type":"string"},"description":"ids of findings, as `check` reports them"},"paths":{"type":"array","items":{"type":"string"},"description":"files or directories to fix, when no ids are given"},"unsafe":{"type":"boolean","description":"also fixes that may change behaviour, when no ids are given"},"apply":{"type":"boolean","description":"write the changes; false or missing only previews them"}}}"#,
+            Some(FIX_OUTPUT),
+        ),
+        tool(
+            "explain",
+            "Describe a rule (what it finds, its tier and level, how to configure and suppress it) or a finding by id (the finding, its fix, and the card of its rule). With `rule` and `path`, also say why the rule runs on that file or not.",
+            r#"{"type":"object","properties":{"rule":{"type":"string","description":"a rule id such as tx0/go:self-assignment"},"id":{"type":"string","description":"the id of a finding"},"path":{"type":"string","description":"a file relative to the root, with `rule`"}}}"#,
+            None,
+        ),
+        tool(
+            "suppress",
+            "Suppress one finding with a comment in the syntax of its file, placed and checked so that it suppresses only that finding. Use it when a finding is wrong or intended; the reason is kept in the code.",
+            r#"{"type":"object","properties":{"id":{"type":"string","description":"the id of the finding"},"reason":{"type":"string","description":"why the finding is wrong or intended, on one line without double quotes"},"until":{"type":"string","description":"a date YYYY-MM-DD after which the suppression expires and the finding returns"}},"required":["id","reason"]}"#,
+            None,
+        ),
+        tool(
+            "rules",
+            "List the rules with their tier, level and summary, one JSON object per line, and whether each runs on `path`.",
+            r#"{"type":"object","properties":{"path":{"type":"string","description":"a file relative to the root"}}}"#,
+            None,
+        ),
+        tool(
+            "status",
+            "Say which tree and configuration the server uses, and the counts and gate of the last check.",
+            r#"{"type":"object","properties":{}}"#,
+            None,
+        ),
+    ])
 }
+
+const CHECK_INPUT: &str = r#"{"type":"object","properties":{
+"paths":{"type":"array","items":{"type":"string"},"description":"files or directories to check, relative to the root; all when missing"},
+"changed":{"type":"boolean","description":"only findings that are new in the changes not yet committed"},
+"since":{"type":"string","description":"only findings that are new since this git revision, such as main"},
+"new":{"type":"boolean","description":"only findings that are not in the baseline"},
+"baseline":{"type":"string","description":"the baseline file, instead of the one in tx0.toml"},
+"delta":{"type":"boolean","description":"compare with the previous check: mark new findings and list fixed ones"},
+"level":{"type":"string","enum":["note","warning","error"],"description":"the lowest level to report"},
+"max_findings":{"type":"integer","minimum":0,"description":"show at most this many findings (default 50, 0 for all)"}}}"#;
+
+const REPORT_OUTPUT: &str = r#"{"type":"object","properties":{
+"summary":{"type":"object","properties":{"findings":{"type":"integer"},"errors":{"type":"integer"},"warnings":{"type":"integer"},"notes":{"type":"integer"},"files":{"type":"integer"},"omitted":{"type":"integer"},"new":{"type":"integer"},"fixed":{"type":"integer"},"in_baseline":{"type":"integer"},"gate":{"type":"object","properties":{"passed":{"type":"boolean"},"failed":{"type":"array","items":{"type":"string"}}}}},"required":["findings","errors","warnings","notes","files","omitted"]},
+"findings":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"rule":{"type":"string"},"severity":{"type":"string","enum":["error","warning","note"]},"path":{"type":"string"},"line":{"type":"integer"},"column":{"type":"integer"},"end_line":{"type":"integer"},"end_column":{"type":"integer"},"message":{"type":"string"},"notes":{"type":"array","items":{"type":"string"}},"labels":{"type":"array"},"fix":{"type":["object","null"]},"status":{"type":"string","enum":["new","open"]}},"required":["id","rule","severity","path","line","column","message"]}},
+"fixed":{"type":"array","items":{"type":"object"}}},"required":["summary","findings"]}"#;
+
+const FIX_OUTPUT: &str = r#"{"type":"object","properties":{"applied":{"type":"boolean"},"fixes":{"type":"integer"},"files":{"type":"array","items":{"type":"object","properties":{"path":{"type":"string"},"fixes":{"type":"integer"}}}},"ids":{"type":"array","items":{"type":"string"}},"skipped":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"reason":{"type":"string"}}}},"diff":{"type":"string"}},"required":["applied","fixes","files","ids","skipped","diff"]}"#;

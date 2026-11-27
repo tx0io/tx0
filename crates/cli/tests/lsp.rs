@@ -137,6 +137,8 @@ fn diagnostics_use_utf16_columns_and_quick_fixes_edit_correctly() {
     assert_eq!(str_at(&first[0], "code"), "tx0/c:lowercase-long-suffix");
     assert_eq!(u64_at(&first[0], "severity"), 2);
     assert_eq!(str_at(&first[0], "source"), "tx0");
+    let id = str_at(&first[0], "data.id");
+    assert!(id.len() == 8 && id.bytes().all(|b| b.is_ascii_hexdigit()), "the id that tx0 check prints: {id}");
     assert_eq!(u64_at(diagnostics[0], "params.version"), 1);
 
     // The emoji is four bytes, one character and two UTF-16 code units.
@@ -352,11 +354,11 @@ fn malformed_and_unknown_messages_get_errors_and_the_server_goes_on() {
 fn broken_framing_ends_the_server_with_an_error() {
     let project = Project::new();
     let run = project.tx0_with_input(&["lsp"], b"Content-Type: text/plain\r\n\r\n{}");
-    assert_eq!(run.code, Some(1), "{run:?}");
+    assert_eq!(run.code, Some(3), "{run:?}");
     assert!(run.stderr.contains("missing Content-Length header"), "{}", run.stderr);
 
     let cut = project.tx0_with_input(&["lsp"], b"Content-Length: 100\r\n\r\n{\"jsonrpc\"");
-    assert_eq!(cut.code, Some(1), "{cut:?}");
+    assert_eq!(cut.code, Some(3), "{cut:?}");
 
     let empty = project.tx0_with_input(&["lsp"], b"");
     assert_eq!(empty.code, Some(0), "input that ends between messages ends the session");

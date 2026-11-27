@@ -140,7 +140,10 @@ fn check_reports_findings_and_uses_the_cache() {
     let fx = Fixture::new();
     fx.write("a/src/main.go", "package main\n\nfunc main() {\n\tx := 1\n\tx = x\n\t_ = x\n}\n");
     let first = fx.run(&["check", &fx.arg("a")]);
-    assert!(matches!(first, Err(Error::Findings(1))), "{first:?}");
+    assert!(
+        matches!(first, Err(Error::Gate(ref failed)) if failed == &["findings 1 > 0".to_owned()]),
+        "{first:?}"
+    );
 
     let context =
         Context { cache: fx.path("cache"), timings: false, today: Date { year: 2026, month: 6, day: 1 } };
@@ -148,7 +151,7 @@ fn check_reports_findings_and_uses_the_cache() {
     let _ = run(&["check".into(), fx.arg("a")], &context, &mut out);
     let out = String::from_utf8(out).unwrap();
     assert!(
-        out.starts_with("warning[tx0/go:self-assignment]: `x` is assigned to itself\n --> src/main.go:5:2\n"),
+        out.starts_with("warning[tx0/go:self-assignment]: `x` is assigned to itself\n --> src/main.go:5:2  "),
         "{out}"
     );
     assert!(out.contains("1 findings in 1 files; 1 files checked, 1 from the cache"), "{out}");
@@ -181,7 +184,7 @@ fn mcp_serves_tools_to_agents() {
         r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}"#,
         r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#,
         r#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#,
-        r#"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"check","arguments":{"path":"src"}}}"#,
+        r#"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"check","arguments":{"paths":["src"]}}}"#,
         r#"{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"explain","arguments":{"rule":"tx0/go:self-assignment","path":"src/main.go"}}}"#,
         r#"{"jsonrpc":"2.0","id":5,"method":"nope"}"#,
         "not json",
@@ -199,16 +202,23 @@ fn mcp_serves_tools_to_agents() {
         Some("2025-06-18")
     );
     let tools = replies[1].get("result").unwrap().get("tools").unwrap().as_array().unwrap();
-    assert_eq!(tools.len(), 3);
+    assert_eq!(tools.len(), 7);
     let text = |answer: &tx0_json::Value| {
         let items = answer.get("result").unwrap().get("content").unwrap().as_array().unwrap();
         items[0].get("text").unwrap().as_str().unwrap().to_owned()
     };
     let check = text(&replies[2]);
-    assert!(check.contains("\"rule\":\"tx0/go:self-assignment\""), "{check}");
-    assert!(check.ends_with("1 findings; 1 files checked, 0 from the cache\n"), "{check}");
+    assert!(check.contains(" 5:2 warning tx0/go:self-assignment "), "{check}");
+    assert!(
+        check.starts_with("tx0: 1 finding (1 warning) in 1 file; gate failed: findings 1 > 0\n"),
+        "{check}"
+    );
     let explain = text(&replies[3]);
-    assert!(explain.starts_with("tx0/go:self-assignment on src/main.go: warning\n"), "{explain}");
+    assert!(
+        explain.starts_with("tx0/go:self-assignment\n")
+            && explain.contains("\ntx0/go:self-assignment on src/main.go: warning\n"),
+        "{explain}"
+    );
     assert_eq!(replies[4].get("error").unwrap().get("code").unwrap().as_i64(), Some(-32_601));
     assert_eq!(replies[5].get("error").unwrap().get("code").unwrap().as_i64(), Some(-32_700));
 }
@@ -278,12 +288,17 @@ fn check_since_reports_only_new_code() {
     fx.write("a/src/main.go", &old.replace("\t_ = x\n", "\t_ = x\n\ty := 2\n\ty = y\n"));
     fx.write("a/src/new.go", "package main\n\nfunc g(a bool) bool { return a && a }\n");
 
-    assert!(matches!(fx.run(&["check", &fx.arg("a")]), Err(Error::Findings(3))));
+    assert!(
+        matches!(fx.run(&["check", &fx.arg("a")]), Err(Error::Gate(ref failed)) if failed == &["findings 3 > 0".to_owned()])
+    );
     let context =
         Context { cache: fx.path("cache"), timings: false, today: Date { year: 2026, month: 6, day: 1 } };
     let mut out = Vec::new();
     let result = run(&["check".into(), fx.arg("a"), "--since".into(), "HEAD".into()], &context, &mut out);
-    assert!(matches!(result, Err(Error::Findings(2))), "{result:?}");
+    assert!(
+        matches!(result, Err(Error::Gate(ref failed)) if failed == &["findings 2 > 0".to_owned()]),
+        "{result:?}"
+    );
     let out = String::from_utf8(out).unwrap();
     assert!(out.contains("`y` is assigned to itself") && out.contains("src/new.go"), "{out}");
     assert!(!out.contains("`x` is assigned to itself"), "{out}");

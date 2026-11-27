@@ -1,0 +1,26 @@
+tx0: 4 findings (4 warnings) in 3 files; gate failed: findings 4 > 0
+lib/a.py
+  f5c92248 2:5 warning tx0/python:self-assignment `x` is assigned to itself
+    2 |     x = x
+      |     ^
+    note: an assignment of a variable to itself has no effect
+src/main.go
+  189c65b8 5:2 warning tx0/go:self-assignment `x` is assigned to itself
+    5 | 	x = x
+      | 	^
+    note: an assignment of a value to itself has no effect
+src/p.go
+  5273ee1b 7:3 warning tx0/go:redundant-break this `break` is redundant: a case ends by itself
+    7 | 		break
+      | 		^^^^^
+    fix (safe): remove the `break`
+    @@ -7 +6,0 @@
+    -		break
+  a0736164 9:5 warning tx0/go:bool-literal-comparison the comparison with `true` can be left out
+    9 | 	if ok == true {
+      | 	   ^^^^^^^^^^
+    fix (unsafe): write `ok`
+    @@ -9 +9 @@
+    -	if ok == true {
+    +	if ok {
+next: tx0 fix --finding ID | tx0 explain ID | tx0 suppress ID --reason TEXT

@@ -9,10 +9,16 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
+mod agents;
 mod changes;
 mod check;
+mod explain;
+mod fix;
+mod last;
 pub mod lsp;
 pub mod mcp;
+mod report;
+mod suppress;
 
 use tx0_diagnostics::suppress::Date;
 use tx0_fingerprint::Fingerprint;
@@ -23,27 +29,56 @@ pub const USAGE: &str = "\
 usage: tx0 <command> [options]
 
 commands:
-  check [PATH] [--format human|json|sarif] [--since REV]
-                         check the files of PATH and report what the rules find; with
-                         --since, only findings on lines changed since the git revision REV
-  fix [PATH] [--unsafe]  apply the safe fixes of findings, and with --unsafe also those that
-                         may change behaviour
-  init [PATH]            write a commented tx0.toml and show how to connect editors and agents
+  check [PATH...]        check the tree and report what the rules find; PATHs limit the
+                         check to some files and directories
+    --format F           human (default), agent (compact, for coding agents), json or sarif
+    --changed            only findings that are new in the changes not yet committed
+    --since REV          only findings that are new since the git revision REV
+    --new                only findings that are not in the baseline
+    --baseline FILE      the baseline, instead of `baseline` in tx0.toml
+    --delta              compare with the previous check: new, open and fixed findings
+    --level L            only findings of level L and above: note, warning or error
+    --tier T             use tier T instead of the one in tx0.toml
+    --max-findings N     show at most N findings; 50 for --format agent, all otherwise;
+                         0 shows all
+    --root DIR           the root of the tree; by default the nearest directory above
+                         the first PATH with tx0.toml or .git
+  fix [PATH...]          apply the fixes that keep behaviour
+    --unsafe             also apply fixes that may change behaviour
+    --finding ID         apply the fix of this finding only, safe or not; may be repeated
+    --dry-run            write nothing
+    --diff               print the changes as a unified diff
+  suppress ID --reason TEXT [--until YYYY-MM-DD]
+                         write a suppression comment for a finding, in the syntax of its
+                         file, and check that it suppresses only that finding
+  explain RULE|ID        what a rule finds and how to configure and suppress it; for the id
+                         of a finding, also the finding and its fix
+  explain RULE FILE [ROOT]
+                         say why RULE runs on FILE or not
+  baseline [PATH] [--output FILE]
+                         write the current findings to a baseline, by default the file
+                         named in tx0.toml or tx0-baseline.txt
+  hook [FILE...]         check files after an edit, for the hooks of coding agents; without
+                         FILE, reads the hook's JSON on standard input; prints findings that
+                         are new against HEAD on standard error and exits with 2
+  init [PATH] [--agents] write a commented tx0.toml; with --agents, print configuration for
+                         coding agents and a section for AGENTS.md instead
   rules [PATH] [--path FILE]
                          list the rules, and whether each runs on FILE
-  explain RULE FILE [PATH]
-                         say why RULE runs on FILE or not
   status [PATH]          refresh the index of PATH and show what changed since the last run
   tree [PATH] [--depth N]
                          show the fingerprints of PATH and its directories
   diff A B               list the files that differ between two directories
   watch [PATH]           keep the index of PATH current and show changes as they happen
   lsp [PATH]             run a language server that shows findings in the editor as you type
-  mcp [PATH]             serve the tools check, rules and explain to coding agents over stdio
+  mcp [PATH]             serve tools for coding agents over stdio (Model Context Protocol)
   help                   show this text
 
 options:
   --timings              print how long each step took, on standard error
+
+exit codes: 0 success; 1 findings fail the gate; 2 usage or configuration error;
+3 tx0 could not run. `tx0 hook` exits with 2 when it reports findings and 1 when it fails.
 ";
 
 /// Where state is kept between runs.
@@ -58,17 +93,26 @@ pub struct Context {
 #[derive(Debug)]
 pub enum Error {
     Usage(String),
+    /// A request that cannot be carried out, such as an unknown finding id. Not a mistake
+    /// on the command line, so the usage is not shown.
+    Invalid(String),
     Io(PathBuf, io::Error),
     /// `tx0.toml` cannot be used; each line is one problem.
     Config(PathBuf, Vec<String>),
-    /// A check found this many findings. Not a failure of the command, but of the code.
-    Findings(usize),
+    /// The reported findings fail the gate; each entry is a failed condition. Not a failure
+    /// of the command, but of the code.
+    Gate(Vec<String>),
+    /// Findings for an agent's hook, written to standard error.
+    Feedback(String),
+    /// A failure of `tx0 hook`, which hooks report differently from findings.
+    Hook(Box<Error>),
 }
 
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Usage(message) => write!(f, "{message}\n\n{USAGE}"),
+            Self::Invalid(message) | Self::Feedback(message) => f.write_str(message),
             Self::Io(path, error) => write!(f, "{}: {error}", path.display()),
             Self::Config(path, problems) => {
                 for problem in problems {
@@ -76,18 +120,29 @@ impl fmt::Display for Error {
                 }
                 Ok(())
             }
-            Self::Findings(count) => write!(f, "{count} findings"),
+            Self::Gate(failed) => write!(f, "gate failed: {}", failed.join(", ")),
+            Self::Hook(error) => error.fmt(f),
         }
     }
 }
 
 impl std::error::Error for Error {}
 
+/// The exit code for an error, as documented in [`USAGE`].
+#[must_use]
+pub fn exit_code(error: &Error) -> u8 {
+    match error {
+        Error::Gate(_) | Error::Hook(_) => 1,
+        Error::Usage(_) | Error::Invalid(_) | Error::Config(..) | Error::Feedback(_) => 2,
+        Error::Io(..) => 3,
+    }
+}
+
 /// Runs a command line (without the program name) and writes its output to `out`.
 ///
 /// # Errors
 ///
-/// On a malformed command line, and on file system errors.
+/// On a malformed command line, on file system errors, and when findings fail the gate.
 pub fn run(args: &[String], context: &Context, out: &mut dyn Write) -> Result<(), Error> {
     let mut args: Vec<&str> = args.iter().map(String::as_str).collect();
     let timings = take_flag(&mut args, "--timings") || context.timings;
@@ -98,9 +153,63 @@ pub fn run(args: &[String], context: &Context, out: &mut dyn Write) -> Result<()
         ["--version"] => write(writeln!(out, "tx0 {}", env!("CARGO_PKG_VERSION"))),
         ["check", rest @ ..] => {
             let mut rest = rest.to_vec();
-            let format = take_text(&mut rest, "--format")?.unwrap_or("human");
-            let since = take_text(&mut rest, "--since")?;
-            check::run(&canonical(&one_path(&rest)?)?, format, since, &context, out)
+            let options = report::Options::parse(&mut rest)?;
+            let root = take_text(&mut rest, "--root")?;
+            let target = Target::find(&paths(&rest)?, root)?;
+            check::run(&target, &options, &context, out)
+        }
+        ["fix", rest @ ..] => {
+            let mut rest = rest.to_vec();
+            let options = fix::Options {
+                unsafe_too: take_flag(&mut rest, "--unsafe"),
+                dry_run: take_flag(&mut rest, "--dry-run"),
+                diff: take_flag(&mut rest, "--diff"),
+                ids: take_all(&mut rest, "--finding")?,
+            };
+            let root = take_text(&mut rest, "--root")?;
+            fix::run(&Target::find(&paths(&rest)?, root)?, &options, &context, out)
+        }
+        ["suppress", rest @ ..] => {
+            let mut rest = rest.to_vec();
+            let reason = take_text(&mut rest, "--reason")?
+                .ok_or_else(|| Error::Usage("suppress needs --reason with the reason for it".into()))?;
+            let until = take_text(&mut rest, "--until")?;
+            let root = take_text(&mut rest, "--root")?;
+            let ids = paths(&rest)?;
+            let [id] = ids.as_slice() else {
+                return Err(Error::Usage("suppress needs the id of one finding".into()));
+            };
+            let target = Target::find(&[], root)?;
+            suppress::run(&target, id, reason, until, &context, out)
+        }
+        ["explain", rest @ ..] => {
+            let mut rest = rest.to_vec();
+            let root = take_text(&mut rest, "--root")?;
+            match paths(&rest)?.as_slice() {
+                [subject] => {
+                    let target = Target::find(&[], root)?;
+                    write(out.write_all(explain::card(&target, subject, &context)?.as_bytes()))
+                }
+                [rule, path, rest @ ..] => {
+                    let text = check::why(&canonical(&one_path(rest)?)?, rule, path)?;
+                    write(out.write_all(text.as_bytes()))
+                }
+                [] => Err(Error::Usage("explain needs a rule or the id of a finding".into())),
+            }
+        }
+        ["baseline", rest @ ..] => {
+            let mut rest = rest.to_vec();
+            let output = take_text(&mut rest, "--output")?;
+            check::baseline(&Target::find(&paths(&rest)?, None)?, output, &context, out)
+        }
+        ["hook", rest @ ..] => {
+            let mut rest = rest.to_vec();
+            let root = take_text(&mut rest, "--root")?;
+            let files = paths(&rest)?;
+            agents::hook(&files, root, &context, io::stdin().lock()).map_err(|e| match e {
+                Error::Feedback(_) => e,
+                other => Error::Hook(Box::new(other)),
+            })
         }
         ["rules", rest @ ..] => {
             let mut rest = rest.to_vec();
@@ -108,15 +217,14 @@ pub fn run(args: &[String], context: &Context, out: &mut dyn Write) -> Result<()
             let listing = check::rules_listing(&canonical(&one_path(&rest)?)?, path, false)?;
             write(out.write_all(listing.as_bytes()))
         }
-        ["explain", rule, path, rest @ ..] => {
-            let text = check::explain(&canonical(&one_path(rest)?)?, rule, path)?;
-            write(out.write_all(text.as_bytes()))
-        }
-        ["init", rest @ ..] => init(&canonical(&one_path(rest)?)?, out),
-        ["fix", rest @ ..] => {
+        ["init", rest @ ..] => {
             let mut rest = rest.to_vec();
-            let unsafe_too = take_flag(&mut rest, "--unsafe");
-            check::fix(&canonical(&one_path(&rest)?)?, unsafe_too, &context, out)
+            if take_flag(&mut rest, "--agents") {
+                one_path(&rest)?;
+                write(out.write_all(agents::INIT.as_bytes()))
+            } else {
+                init(&canonical(&one_path(&rest)?)?, out)
+            }
         }
         ["status", rest @ ..] => status(&one_path(rest)?, &context, out),
         ["tree", rest @ ..] => {
@@ -132,13 +240,13 @@ pub fn run(args: &[String], context: &Context, out: &mut dyn Write) -> Result<()
     }
 }
 
-fn take_flag(args: &mut Vec<&str>, flag: &str) -> bool {
+pub(crate) fn take_flag(args: &mut Vec<&str>, flag: &str) -> bool {
     let before = args.len();
     args.retain(|a| *a != flag);
     args.len() != before
 }
 
-fn take_text<'a>(args: &mut Vec<&'a str>, name: &str) -> Result<Option<&'a str>, Error> {
+pub(crate) fn take_text<'a>(args: &mut Vec<&'a str>, name: &str) -> Result<Option<&'a str>, Error> {
     let Some(position) = args.iter().position(|a| *a == name) else {
         return Ok(None);
     };
@@ -147,7 +255,16 @@ fn take_text<'a>(args: &mut Vec<&'a str>, name: &str) -> Result<Option<&'a str>,
     Ok(Some(value))
 }
 
-fn take_value(args: &mut Vec<&str>, name: &str) -> Result<Option<usize>, Error> {
+/// Every value of an option that may be given more than once.
+fn take_all<'a>(args: &mut Vec<&'a str>, name: &str) -> Result<Vec<&'a str>, Error> {
+    let mut values = Vec::new();
+    while let Some(value) = take_text(args, name)? {
+        values.push(value);
+    }
+    Ok(values)
+}
+
+pub(crate) fn take_value(args: &mut Vec<&str>, name: &str) -> Result<Option<usize>, Error> {
     let Some(position) = args.iter().position(|a| *a == name) else {
         return Ok(None);
     };
@@ -157,18 +274,78 @@ fn take_value(args: &mut Vec<&str>, name: &str) -> Result<Option<usize>, Error> 
     Ok(Some(parsed))
 }
 
-/// The one optional path of a command. Anything that looks like an option is not a path: a
-/// mistyped option would otherwise be reported as a missing file. A path that starts with
-/// `-` can be written as `./-name`.
-fn one_path(args: &[&str]) -> Result<PathBuf, Error> {
+/// The arguments that remain after the options were taken. Anything that looks like an
+/// option is not a path: a mistyped option would otherwise be reported as a missing file. A
+/// path that starts with `-` can be written as `./-name`.
+fn paths<'a>(args: &[&'a str]) -> Result<Vec<&'a str>, Error> {
     if let Some(option) = args.iter().find(|a| a.starts_with('-')) {
         return Err(Error::Usage(format!("unknown option `{option}`")));
     }
-    match args {
+    Ok(args.to_vec())
+}
+
+/// The one optional path of a command.
+fn one_path(args: &[&str]) -> Result<PathBuf, Error> {
+    match paths(args)?.as_slice() {
         [] => Ok(PathBuf::from(".")),
         [path] => Ok(PathBuf::from(path)),
         _ => Err(Error::Usage("expected at most one path".into())),
     }
+}
+
+/// The tree a command works on, and the part of it the command is limited to.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Target {
+    pub(crate) root: PathBuf,
+    /// Paths relative to the root, separated by `/`; empty for the whole tree.
+    pub(crate) scope: Vec<String>,
+}
+
+impl Target {
+    /// The root is `root` if given, else the nearest directory at or above the first path
+    /// (or the current directory) that has a `tx0.toml` or `.git`, else that directory.
+    pub(crate) fn find(paths: &[&str], root: Option<&str>) -> Result<Self, Error> {
+        let paths: Vec<PathBuf> = paths.iter().map(|p| canonical(Path::new(p))).collect::<Result<_, _>>()?;
+        let root = if let Some(root) = root {
+            canonical(Path::new(root))?
+        } else {
+            let start = match paths.first() {
+                Some(path) if path.is_dir() => path.clone(),
+                Some(path) => path.parent().map_or_else(|| path.clone(), Path::to_owned),
+                None => canonical(Path::new("."))?,
+            };
+            start
+                .ancestors()
+                .find(|dir| dir.join(check::CONFIG_FILE).is_file() || dir.join(".git").exists())
+                .map_or(start.clone(), Path::to_owned)
+        };
+        let mut scope = Vec::new();
+        for path in &paths {
+            let relative = path.strip_prefix(&root).map_err(|_| {
+                Error::Invalid(format!("{} is outside the root {}", path.display(), root.display()))
+            })?;
+            let Some(relative) = relative.to_str() else {
+                return Err(Error::Invalid(format!("{} is not valid UTF-8", path.display())));
+            };
+            if relative.is_empty() {
+                // The whole tree.
+                return Ok(Self { root, scope: Vec::new() });
+            }
+            scope.push(relative.replace('\\', "/"));
+        }
+        scope.sort();
+        scope.dedup();
+        Ok(Self { root, scope })
+    }
+}
+
+/// Whether `path` is one of `scope` or below one of them; an empty scope holds everything.
+pub(crate) fn within(scope: &[String], path: &str) -> bool {
+    scope.is_empty()
+        || scope.iter().any(|s| {
+            path == s
+                || (path.len() > s.len() && path.starts_with(s.as_str()) && path.as_bytes()[s.len()] == b'/')
+        })
 }
 
 /// Times a step and reports it on standard error if asked to.
@@ -187,6 +364,8 @@ pub(crate) fn timed<T>(context: &Context, step: &str, f: impl FnOnce() -> T) -> 
 /// the cache is on that file system, and in the repository's `.git` directory otherwise.
 pub(crate) struct State {
     pub(crate) index: PathBuf,
+    /// The findings of the last check, for comparing with the next one.
+    pub(crate) last: PathBuf,
     pub(crate) probe: PathBuf,
 }
 
@@ -198,7 +377,7 @@ impl State {
         let git = root.join(".git");
         let probe =
             if same_device(root, &dir) || !git.is_dir() { dir.join("clock") } else { git.join("tx0-clock") };
-        Ok(Self { index: dir.join("index"), probe })
+        Ok(Self { index: dir.join("index"), last: dir.join("last"), probe })
     }
 
     fn load(&self) -> Index {
@@ -397,6 +576,12 @@ tier = "default"
 # Paths that are not checked, as in .gitignore.
 # exclude = ["vendor/**", "third_party/**"]
 
+# When `tx0 check` fails: the most findings it may report, by level or in total.
+# Without this table, any finding fails it.
+# [gate]
+# errors = 0
+# warnings = 20
+
 # Levels per rule or per package: "off", "note", "warning" or "error".
 # [rules]
 # "tx0/go:*" = "warning"
@@ -420,7 +605,7 @@ fn init(root: &Path, out: &mut dyn Write) -> Result<(), Error> {
     }
     write!(
         out,
-        "\nnext:\n  tx0 check                  check the tree\n  tx0 check --since main     only lines changed since main\n\neditors: run `tx0 lsp` as the language server\nagents:  add `tx0 mcp` as a tool server, for example `claude mcp add tx0 -- tx0 mcp`\n"
+        "\nnext:\n  tx0 check                  check the tree\n  tx0 check --since main     only findings that are new since main\n\neditors: run `tx0 lsp` as the language server\nagents:  add `tx0 mcp` as a tool server, for example `claude mcp add tx0 -- tx0 mcp`;\n         `tx0 init --agents` prints hooks and configuration for more clients\n"
     )
     .map_err(output)
 }

@@ -241,9 +241,11 @@ impl Server<'_> {
 
 fn diagnostics_message(uri: &str, version: Option<i64>, findings: &[Finding], text_of_file: &str) -> Message {
     let index = LineIndex::new(text_of_file);
+    let ids = tx0_diagnostics::finding_ids(findings);
     let diagnostics = findings
         .iter()
-        .map(|f| {
+        .zip(&ids)
+        .map(|(f, id)| {
             let severity = match f.severity {
                 Severity::Error => 1,
                 Severity::Warning => 2,
@@ -270,6 +272,7 @@ fn diagnostics_message(uri: &str, version: Option<i64>, findings: &[Finding], te
                 ("source", text("tx0")),
                 ("message", text(&message)),
                 ("relatedInformation", Value::Array(related)),
+                ("data", obj(vec![("id", text(id))])),
             ])
         })
         .collect();
