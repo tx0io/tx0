@@ -80,6 +80,7 @@ dependencies = [
  "tx0-fingerprint",
  "tx0-go-rules",
  "tx0-index",
+ "tx0-java-rules",
  "tx0-json",
  "tx0-python-rules",
  "tx0-rpc",
@@ -176,6 +177,17 @@ dependencies = [
  "tx0-fingerprint",
  "tx0-syntax",
  "tx0-testkit",
+]
+
+[[package]]
+name = "tx0-java-rules"
+version = "0.0.0"
+dependencies = [
+ "tx0-config",
+ "tx0-diagnostics",
+ "tx0-java",
+ "tx0-rule",
+ "tx0-syntax",
 ]
 
 [[package]]
@@ -302,6 +314,7 @@ name = "xtask"
 version = "0.0.0"
 dependencies = [
  "tx0-go-rules",
+ "tx0-java-rules",
  "tx0-python-rules",
  "tx0-rule",
  "tx0-ts-rules",
