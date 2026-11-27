@@ -28,19 +28,41 @@ pub fn finding_fingerprint(path: &str, identity: Fingerprint) -> Fingerprint {
 /// where that is needed to tell it from another finding of the same slice.
 #[must_use]
 pub fn finding_ids(findings: &[Finding]) -> Vec<String> {
-    let full: Vec<String> =
-        findings.iter().map(|f| finding_fingerprint(&f.path, f.identity).to_hex()).collect();
+    let full: Vec<Fingerprint> = findings.iter().map(|f| finding_fingerprint(&f.path, f.identity)).collect();
+    // Bytes sort as their hexadecimal digits do, and digits are compared as nibbles, so
+    // only the digits that end up in the ids are written.
     let mut order: Vec<usize> = (0..full.len()).collect();
     order.sort_by(|&a, &b| full[a].cmp(&full[b]));
-    let common = |a: &str, b: &str| a.bytes().zip(b.bytes()).take_while(|(x, y)| x == y).count();
+    let digits = |f: &Fingerprint| f.as_bytes().len() * 2;
+    let common = |a: &Fingerprint, b: &Fingerprint| {
+        let (a, b) = (a.as_bytes(), b.as_bytes());
+        let bytes = a.iter().zip(b).take_while(|(x, y)| x == y).count();
+        match (a.get(bytes), b.get(bytes)) {
+            (Some(x), Some(y)) if x >> 4 == y >> 4 => 2 * bytes + 1,
+            _ => 2 * bytes,
+        }
+    };
     let mut lengths = vec![ID_LENGTH; full.len()];
     for pair in order.windows(2) {
         let shared = common(&full[pair[0]], &full[pair[1]]);
         for &i in pair {
-            lengths[i] = lengths[i].max((shared + 1).min(full[i].len()));
+            lengths[i] = lengths[i].max((shared + 1).min(digits(&full[i])));
         }
     }
-    full.into_iter().zip(lengths).map(|(hex, length)| hex[..length].to_owned()).collect()
+    full.iter().zip(lengths).map(|(fingerprint, length)| hex_prefix(fingerprint, length)).collect()
+}
+
+/// The first `length` hexadecimal digits of a fingerprint.
+fn hex_prefix(fingerprint: &Fingerprint, length: usize) -> String {
+    const DIGITS: &[u8; 16] = b"0123456789abcdef";
+    let mut out = String::with_capacity(length);
+    for (i, byte) in fingerprint.as_bytes().iter().enumerate().take(length.div_ceil(2)) {
+        out.push(char::from(DIGITS[usize::from(byte >> 4)]));
+        if 2 * i + 1 < length {
+            out.push(char::from(DIGITS[usize::from(byte & 0x0f)]));
+        }
+    }
+    out
 }
 
 /// Why an id given as input names no single finding.

@@ -24,12 +24,8 @@ impl LineIndex {
     pub fn new(text: &str) -> Self {
         let len = u32::try_from(text.len()).expect("texts are shorter than 4 GiB");
         let mut starts = vec![0];
-        starts.extend(
-            text.bytes()
-                .enumerate()
-                .filter(|(_, b)| *b == b'\n')
-                .map(|(i, _)| u32::try_from(i + 1).unwrap_or(len)),
-        );
+        // Searching for a character uses the vectorized byte search of the standard library.
+        starts.extend(text.match_indices('\n').map(|(i, _)| u32::try_from(i + 1).unwrap_or(len)));
         Self { starts, len }
     }
 
