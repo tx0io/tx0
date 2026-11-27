@@ -70,6 +70,43 @@ pub struct Override {
     pub at: Position,
 }
 
+/// The most findings a check may report and still pass, by level and in total. Without a
+/// `[gate]` table, any finding fails the check.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Gate {
+    pub errors: Option<u64>,
+    pub warnings: Option<u64>,
+    pub notes: Option<u64>,
+    pub findings: Option<u64>,
+    /// Where `[gate]` is, if it is there.
+    pub at: Option<Position>,
+}
+
+impl Gate {
+    /// The conditions that counts of reported findings break, such as `errors 2 > 0`.
+    #[must_use]
+    pub fn failures(&self, errors: usize, warnings: usize, notes: usize) -> Vec<String> {
+        let total = errors + warnings + notes;
+        let limits = if self.at.is_none() {
+            [("findings", Some(0), total), ("errors", None, 0), ("warnings", None, 0), ("notes", None, 0)]
+        } else {
+            [
+                ("errors", self.errors, errors),
+                ("warnings", self.warnings, warnings),
+                ("notes", self.notes, notes),
+                ("findings", self.findings, total),
+            ]
+        };
+        limits
+            .into_iter()
+            .filter_map(|(name, limit, count)| {
+                let limit = limit?;
+                (count as u64 > limit).then(|| format!("{name} {count} > {limit}"))
+            })
+            .collect()
+    }
+}
+
 /// The content of `tx0.toml`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Config {
@@ -79,6 +116,8 @@ pub struct Config {
     /// Paths that are not analysed at all, as globs relative to the root.
     pub exclude: Vec<String>,
     pub baseline: Option<String>,
+    /// Limits on what a check may report, from `[gate]`.
+    pub gate: Gate,
     pub rules: Vec<RuleSetting>,
     pub overrides: Vec<Override>,
 }
@@ -91,6 +130,7 @@ impl Default for Config {
             presets: Vec::new(),
             exclude: Vec::new(),
             baseline: None,
+            gate: Gate::default(),
             rules: Vec::new(),
             overrides: Vec::new(),
         }
@@ -139,7 +179,8 @@ impl From<tx0_toml::Error> for ConfigError {
     }
 }
 
-const TOP_LEVEL: [&str; 6] = ["tier", "presets", "exclude", "baseline", "rules", "overrides"];
+const TOP_LEVEL: [&str; 7] = ["tier", "presets", "exclude", "baseline", "gate", "rules", "overrides"];
+const GATE_KEYS: [&str; 4] = ["errors", "warnings", "notes", "findings"];
 const OVERRIDE_KEYS: [&str; 2] = ["paths", "rules"];
 
 impl Config {
@@ -244,6 +285,9 @@ fn read(document: &Document, errors: &mut Vec<ConfigError>) -> Config {
     if let Ok(Some(item)) = root.optional("baseline") {
         note(item.as_str().map(|s| config.baseline = Some(s.to_owned())).map_err(ConfigError::from));
     }
+    if let Ok(Some(item)) = root.optional("gate") {
+        config.gate = gate(&item, errors);
+    }
     if let Ok(Some(item)) = root.optional("rules") {
         config.rules = rule_settings(&item, errors);
     }
@@ -280,6 +324,36 @@ fn read(document: &Document, errors: &mut Vec<ConfigError>) -> Config {
         }
     }
     config
+}
+
+fn gate(table: &Item<'_>, errors: &mut Vec<ConfigError>) -> Gate {
+    let mut gate = Gate { at: Some(table.position()), ..Gate::default() };
+    let entries = match table.entries() {
+        Ok(entries) => entries,
+        Err(e) => {
+            errors.push(e.into());
+            return gate;
+        }
+    };
+    for (key, item) in entries {
+        let slot = match key {
+            "errors" => &mut gate.errors,
+            "warnings" => &mut gate.warnings,
+            "notes" => &mut gate.notes,
+            "findings" => &mut gate.findings,
+            _ => {
+                let suggestion = closest(key, GATE_KEYS);
+                errors.push(ConfigError::at(&item, format!("unknown key `{key}`")).suggest(suggestion));
+                continue;
+            }
+        };
+        match item.as_integer() {
+            Ok(n) if n >= 0 => *slot = Some(n.cast_unsigned()),
+            Ok(_) => errors.push(ConfigError::at(&item, format!("`{key}` in [gate] cannot be negative"))),
+            Err(e) => errors.push(e.into()),
+        }
+    }
+    gate
 }
 
 fn strings(item: &Item<'_>) -> Result<Vec<(String, Position)>, ConfigError> {

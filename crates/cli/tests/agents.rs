@@ -1,0 +1,537 @@
+//! The binary in the loop of a coding agent: the agent format, scoping, comparisons,
+//! the gate, fixes and suppressions by id, rule cards and hooks.
+
+mod common;
+
+use common::{Project, Run, array_at, have_git, json, str_at};
+use tx0_testkit::{Rng, for_each_seed, snapshot};
+
+const GO_BAD: &str = "package main\n\nfunc main() {\n\tx := 1\n\tx = x\n\t_ = x\n}\n";
+const GO_GOOD: &str = "package main\n\nfunc main() {}\n";
+const PY_BAD: &str = "def f(x):\n    x = x\n    return x\n";
+const GO_STRICT: &str = "package p\n\nfunc f(x int, ok bool) int {\n\tswitch x {\n\tcase 1:\n\t\tx++\n\t\tbreak\n\t}\n\tif ok == true {\n\t\treturn 1\n\t}\n\treturn x\n}\n";
+
+/// The ids in agent output, in order.
+fn ids(agent: &str) -> Vec<String> {
+    agent
+        .lines()
+        .filter_map(|line| {
+            let mut words = line.strip_prefix("  ")?.split(' ');
+            let first = words.next()?;
+            let id = if first == "new" { words.next()? } else { first };
+            (id.len() == 8 && id.bytes().all(|b| b.is_ascii_hexdigit())).then(|| id.to_owned())
+        })
+        .collect()
+}
+
+fn committed(project: &Project) {
+    project.git(&["init", "-q"]);
+    project.git(&["config", "user.name", "Test"]);
+    project.git(&["config", "user.email", "test@example.com"]);
+    project.git(&["add", "."]);
+    project.git(&["commit", "-q", "-m", "first"]);
+}
+
+#[test]
+fn the_agent_format_is_compact_and_stable() {
+    let project = Project::new();
+    project.write("tx0.toml", "tier = \"strict\"\n");
+    project.write("src/main.go", GO_BAD);
+    project.write("src/p.go", GO_STRICT);
+    project.write("lib/a.py", PY_BAD);
+    let run = project.tx0(&["check", "--format", "agent"]);
+    assert_eq!(run.code, Some(1), "{run:?}");
+    assert!(run.stderr.is_empty(), "{}", run.stderr);
+    snapshot("agent-check", &run.stdout);
+    let again = project.tx0(&["check", "--format", "agent"]);
+    assert_eq!(again.stdout, run.stdout, "a cached run gives the same bytes");
+
+    let json = project.tx0(&["check", "--format", "json"]);
+    let json_ids: Vec<String> =
+        json.stdout.lines().map(|l| str_at(&common::json(l), "id").to_owned()).collect();
+    assert_eq!(json_ids, ids(&run.stdout), "every format names findings by the same ids");
+    let human = project.tx0(&["check"]);
+    for id in &json_ids {
+        assert!(human.stdout.contains(&format!("  {id}\n")), "{}", human.stdout);
+    }
+    let sarif = common::json(&project.tx0(&["check", "--format", "sarif"]).stdout);
+    let results = array_at(&sarif, "runs.0.results");
+    let sarif_ids: Vec<&str> = results.iter().map(|r| str_at(r, "properties.id")).collect();
+    assert_eq!(sarif_ids, json_ids);
+    let rules = array_at(&sarif, "runs.0.tool.driver.rules");
+    assert!(rules.iter().all(|r| !str_at(r, "shortDescription.text").is_empty()));
+    for result in results {
+        let index = usize::try_from(common::u64_at(result, "ruleIndex")).unwrap();
+        assert_eq!(str_at(&rules[index], "id"), str_at(result, "ruleId"));
+    }
+    let fixed = results.iter().find(|r| r.get("fixes").is_some()).expect("a result with a fix");
+    assert_eq!(str_at(fixed, "fixes.0.properties.applicability"), "safe");
+}
+
+#[test]
+fn paths_limit_the_check_and_the_root_is_found_above_them() {
+    let project = Project::new();
+    project.write("tx0.toml", "[rules]\n\"tx0/go:self-assignment\" = \"error\"\n");
+    project.write("src/a/main.go", GO_BAD);
+    project.write("src/b/main.go", GO_BAD);
+    project.write("lib/a.py", PY_BAD);
+    let run = project
+        .command()
+        .args(["check", "--format", "agent", "a/main.go"])
+        .current_dir(project.root().join("src"))
+        .output()
+        .unwrap();
+    let run = Run::from(run);
+    assert_eq!(run.code, Some(1), "{run:?}");
+    assert!(
+        run.stdout
+            .starts_with("tx0: 1 finding (1 error) in 1 file; gate failed: findings 1 > 0\nsrc/a/main.go\n"),
+        "the configuration at the root applies and paths are relative to it: {}",
+        run.stdout
+    );
+    let two = project.tx0(&["check", "--format", "agent", "src", "lib/a.py"]);
+    assert!(two.stdout.starts_with("tx0: 3 findings"), "{}", two.stdout);
+    let human = project.tx0(&["check", "src/b"]);
+    assert!(
+        human.stdout.contains("1 findings in 1 files; 1 files checked"),
+        "only the scope is checked: {}",
+        human.stdout
+    );
+
+    let outside = project.outside("elsewhere.go");
+    std::fs::write(&outside, GO_GOOD).unwrap();
+    let root = project.root();
+    let bad = project.tx0(&["check", "--root", root.to_str().unwrap(), outside.to_str().unwrap()]);
+    assert_eq!(bad.code, Some(2), "{bad:?}");
+    assert!(bad.stderr.contains("is outside the root"), "{}", bad.stderr);
+}
+
+#[test]
+fn changed_reports_what_the_changes_introduced() {
+    if !have_git() {
+        return;
+    }
+    let project = Project::new();
+    let before = "package main\n\nfunc f(a int) int {\n\tx := a\n\tx = x\n\tif a > 0 {\n\t\ta++\n\t}\n\treturn a + x\n}\n";
+    project.write("main.go", before);
+    project.write("other.go", "package main\n\nfunc g(b bool) bool { return b && b }\n");
+    let fresh = project.tx0(&["check", "--format", "agent", "--changed"]);
+    assert_eq!(fresh.code, Some(2), "outside a repository: {fresh:?}");
+    committed(&project);
+    let clean = project.tx0(&["check", "--format", "agent", "--changed"]);
+    assert_eq!(clean.code, Some(0), "{clean:?}");
+    assert_eq!(clean.stdout, "tx0: no findings; gate passed\n");
+
+    // A return makes old lines unreachable; the old finding moves and is reindented.
+    let after = "package main\n\nfunc f(a int) int {\n\treturn a\n\tif a > 0 {\n\t\ta++\n\t}\n\tx := a\n\tx = x\n\treturn a + x\n}\n";
+    project.write("main.go", after);
+    let changed = project.tx0(&["check", "--format", "agent", "--changed"]);
+    assert_eq!(changed.code, Some(1), "{changed:?}");
+    assert!(changed.stdout.contains("tx0/go:unreachable-code"), "{}", changed.stdout);
+    assert!(!changed.stdout.contains("self-assignment"), "moved code is not new: {}", changed.stdout);
+    assert!(!changed.stdout.contains("other.go"), "{}", changed.stdout);
+    let since = project.tx0(&["check", "--format", "agent", "--since", "HEAD"]);
+    assert_eq!(since.stdout, changed.stdout);
+}
+
+#[test]
+fn changed_in_a_repository_without_commits_reports_everything() {
+    if !have_git() {
+        return;
+    }
+    let project = Project::new();
+    project.write("main.go", GO_BAD);
+    project.git(&["init", "-q"]);
+    let run = project.tx0(&["check", "--format", "agent", "--changed"]);
+    assert_eq!(run.code, Some(1), "{run:?}");
+    assert!(run.stdout.contains("tx0/go:self-assignment"), "{}", run.stdout);
+}
+
+#[test]
+fn delta_shows_the_effect_of_an_edit() {
+    let project = Project::new();
+    project.write("a.go", GO_BAD);
+    project.write("b.go", GO_GOOD);
+    let first = project.tx0(&["check", "--format", "agent", "--delta"]);
+    assert!(
+        first.stdout.starts_with("tx0: 1 finding (1 warning) in 1 file; since the last run 1 new, 0 fixed;"),
+        "{}",
+        first.stdout
+    );
+    let id = ids(&first.stdout).remove(0);
+    assert!(first.stdout.contains(&format!("  new {id} 5:2 ")), "{}", first.stdout);
+
+    project.write("a.go", GO_GOOD);
+    project.write("b.go", GO_BAD.replace('x', "y"));
+    let second = project.tx0(&["check", "--format", "agent", "--delta"]);
+    assert!(
+        second.stdout.starts_with("tx0: 1 finding (1 warning) in 1 file; since the last run 1 new, 1 fixed;"),
+        "{}",
+        second.stdout
+    );
+    assert!(
+        second.stdout.contains(&format!(
+            "fixed since the last run:\n  {id} a.go:5:2 tx0/go:self-assignment `x` is assigned to itself\n"
+        )),
+        "{}",
+        second.stdout
+    );
+
+    let unchanged = project.tx0(&["check", "--format", "json", "--delta"]);
+    let lines: Vec<_> = unchanged.stdout.lines().map(json).collect();
+    assert_eq!(lines.len(), 1);
+    assert_eq!(str_at(&lines[0], "status"), "open");
+
+    // A check of part of the tree keeps what the record says about the rest.
+    project.write("b.go", GO_GOOD);
+    let scoped = project.tx0(&["check", "--format", "agent", "--delta", "a.go"]);
+    assert!(
+        scoped.stdout.starts_with("tx0: no findings; since the last run 0 new, 0 fixed"),
+        "{}",
+        scoped.stdout
+    );
+    let whole = project.tx0(&["check", "--format", "agent", "--delta"]);
+    assert!(whole.stdout.contains("0 new, 1 fixed"), "{}", whole.stdout);
+}
+
+#[test]
+fn the_gate_decides_the_exit_code() {
+    let project = Project::new();
+    project.write("tx0.toml", "tier = \"strict\"\n\n[gate]\nerrors = 0\nwarnings = 2\n");
+    project.write("p.go", GO_STRICT);
+    let pass = project.tx0(&["check"]);
+    assert_eq!(pass.code, Some(0), "two warnings are allowed: {pass:?}");
+    assert!(pass.stdout.ends_with("gate passed\n"), "{}", pass.stdout);
+    project.write("main.go", GO_BAD);
+    let fail = project.tx0(&["check", "--format", "agent"]);
+    assert_eq!(fail.code, Some(1));
+    assert!(
+        fail.stdout.starts_with("tx0: 3 findings (3 warnings) in 2 files; gate failed: warnings 3 > 2\n"),
+        "{}",
+        fail.stdout
+    );
+    let errors = project.tx0(&["check", "--level", "error"]);
+    assert_eq!(errors.code, Some(0), "levels below error are not reported: {errors:?}");
+    project.write("tx0.toml", "[gate]\nwarnings = -1\n");
+    assert_eq!(project.tx0(&["check"]).code, Some(2));
+}
+
+#[test]
+fn a_baseline_keeps_known_findings_out_of_new() {
+    let project = Project::new();
+    project.write("old.go", GO_BAD);
+    let written = project.tx0(&["baseline"]);
+    assert_eq!(written.code, Some(0), "{written:?}");
+    assert!(written.stdout.starts_with("wrote 1 findings to "), "{}", written.stdout);
+    assert_eq!(project.read("tx0-baseline.txt").lines().count(), 1);
+    project.write("new.go", GO_BAD.replace('x', "z"));
+    let new = project.tx0(&["check", "--format", "agent", "--new"]);
+    assert!(
+        new.stdout.starts_with("tx0: 1 finding (1 warning) in 1 file; 1 more in the baseline;"),
+        "{}",
+        new.stdout
+    );
+    assert!(new.stdout.contains("\nnew.go\n") && !new.stdout.contains("old.go"), "{}", new.stdout);
+    let missing = project.tx0(&["check", "--new", "--baseline", "nope.txt"]);
+    assert_eq!(missing.code, Some(2), "{missing:?}");
+    assert!(missing.stderr.contains("`tx0 baseline` writes one"), "{}", missing.stderr);
+}
+
+#[test]
+fn limits_keep_the_most_severe_findings() {
+    let project = Project::new();
+    project.write("tx0.toml", "tier = \"strict\"\n[rules]\n\"tx0/go:self-assignment\" = \"error\"\n");
+    project.write("a.go", GO_STRICT);
+    project.write("b.go", GO_BAD);
+    let run = project.tx0(&["check", "--format", "agent", "--max-findings", "1"]);
+    assert!(
+        run.stdout
+            .starts_with("tx0: 3 findings (1 error, 2 warnings) in 2 files; 2 not shown (--max-findings 1);"),
+        "{}",
+        run.stdout
+    );
+    assert_eq!(ids(&run.stdout).len(), 1);
+    assert!(run.stdout.contains(" error tx0/go:self-assignment "), "{}", run.stdout);
+    let human = project.tx0(&["check", "--max-findings", "2"]);
+    assert!(human.stdout.contains("1 more findings not shown (--max-findings 2)\n"), "{}", human.stdout);
+    let tier = project.tx0(&["check", "--format", "agent", "--tier", "default"]);
+    assert!(tier.stdout.starts_with("tx0: 1 finding (1 error)"), "{}", tier.stdout);
+}
+
+#[test]
+fn fixes_are_previewed_as_diffs_and_applied_by_id() {
+    let project = Project::new();
+    project.write("tx0.toml", "tier = \"strict\"\n");
+    project.write("p.go", GO_STRICT);
+    let preview = project.tx0(&["fix", "--dry-run", "--diff", "--unsafe"]);
+    assert_eq!(preview.code, Some(0), "{preview:?}");
+    assert_eq!(
+        preview.stdout,
+        "--- a/p.go\n+++ b/p.go\n@@ -4,9 +4,8 @@\n \tswitch x {\n \tcase 1:\n \t\tx++\n-\t\tbreak\n \t}\n-\tif ok == true {\n+\tif ok {\n \t\treturn 1\n \t}\n \treturn x\n"
+    );
+    assert_eq!(preview.stderr, "would fix 2 in p.go\n2 fixes would be applied in 1 files\n");
+    assert_eq!(project.read("p.go"), GO_STRICT, "a dry run writes nothing");
+
+    let agent = project.tx0(&["check", "--format", "agent"]);
+    let found = ids(&agent.stdout);
+    let comparison = &found[1];
+    let one = project.tx0(&["fix", "--finding", comparison]);
+    assert_eq!(one.code, Some(0), "{one:?}");
+    assert_eq!(
+        one.stdout, "fixed 1 in p.go\n1 fixes applied in 1 files\n",
+        "naming a finding applies its unsafe fix"
+    );
+    assert!(project.read("p.go").contains("\tif ok {\n") && project.read("p.go").contains("break"));
+    let gone = project.tx0(&["fix", "--finding", comparison]);
+    assert_eq!(gone.code, Some(2));
+    assert!(gone.stderr.contains("no current finding has the id"), "{}", gone.stderr);
+    let short = project.tx0(&["fix", "--finding", "ab"]);
+    assert_eq!(short.code, Some(2));
+    assert!(short.stderr.contains("is not a finding id"), "{}", short.stderr);
+}
+
+#[test]
+fn suppressions_are_written_in_the_language_of_the_file() {
+    let project = Project::new();
+    project.write("a.py", PY_BAD);
+    project.write("b.go", "package main\n\nfunc main() {\n\tx := 1\n\tx = x // keep\n\t_ = x\n}\n");
+    let agent = project.tx0(&["check", "--format", "agent"]);
+    let found = ids(&agent.stdout);
+    assert_eq!(found.len(), 2, "{}", agent.stdout);
+
+    let python =
+        project.tx0(&["suppress", &found[0], "--reason", "a test of the rule", "--until", "2999-01-01"]);
+    assert_eq!(python.code, Some(0), "{python:?}");
+    assert_eq!(
+        project.read("a.py"),
+        "def f(x):\n    # tx0: ignore[tx0/python:self-assignment] reason=\"a test of the rule\" until=2999-01-01\n    x = x\n    return x\n"
+    );
+    assert!(
+        python.stdout.starts_with(&format!("suppressed {} at a.py:2: # tx0: ignore[", found[0])),
+        "{}",
+        python.stdout
+    );
+    let go = project.tx0(&["suppress", &found[1], "--reason", "kept"]);
+    assert_eq!(go.code, Some(0), "{go:?}");
+    assert!(
+        project
+            .read("b.go")
+            .contains("\t// tx0: ignore[tx0/go:self-assignment] reason=\"kept\"\n\tx = x // keep\n")
+    );
+    let after = project.tx0(&["check"]);
+    assert_eq!(after.code, Some(0), "{after:?}");
+    assert!(after.stdout.ends_with("2 findings suppressed\n"), "{}", after.stdout);
+
+    for (args, message) in [
+        (&["suppress", "abcd1234", "--reason", "x"][..], "no current finding"),
+        (&["suppress", "abcd1234", "--reason", "say \"x\""], "without double quotes"),
+        (&["suppress", "abcd1234", "--reason", "x", "--until", "tomorrow"], "YYYY-MM-DD"),
+    ] {
+        let run = project.tx0(args);
+        assert_eq!(run.code, Some(2), "{args:?}: {run:?}");
+        assert!(run.stderr.contains(message), "{args:?}: {}", run.stderr);
+    }
+}
+
+#[test]
+fn a_second_suppression_on_a_line_joins_or_goes_to_the_end() {
+    let project = Project::new();
+    project.write("tx0.toml", "tier = \"strict\"\n");
+    project.write("p.go", "package p\n\nfunc f(ok bool) bool {\n\treturn ok == true && ok == true\n}\n");
+    let first = ids(&project.tx0(&["check", "--format", "agent"]).stdout);
+    assert!(first.len() >= 2, "findings of two rules on one line: {first:?}");
+    for _ in 0..first.len() {
+        let Some(id) = ids(&project.tx0(&["check", "--format", "agent"]).stdout).first().cloned() else {
+            break;
+        };
+        let run = project.tx0(&["suppress", &id, "--reason", "same"]);
+        assert_eq!(run.code, Some(0), "{run:?}");
+    }
+    let text = project.read("p.go");
+    assert!(text.contains("\t// tx0: ignore[tx0/go:"), "{text}");
+    assert!(text.contains(", tx0/go:"), "the second rule joins the first suppression: {text}");
+    assert_eq!(project.tx0(&["check"]).code, Some(0), "{text}");
+}
+
+#[test]
+fn explain_prints_cards_for_rules_and_findings() {
+    let project = Project::new();
+    project.write("main.go", GO_BAD);
+    let rule = project.tx0(&["explain", "tx0/go:self-assignment"]);
+    assert_eq!(rule.code, Some(0), "{rule:?}");
+    assert!(rule.stdout.starts_with("tx0/go:self-assignment\nfinds: a value is assigned to itself\nlanguages: go (.go)\ntier: default ("), "{}", rule.stdout);
+    assert!(rule.stdout.contains("suppress: tx0 suppress ID --reason"), "{}", rule.stdout);
+    let python = project.tx0(&["explain", "tx0/python:self-assignment"]);
+    assert!(python.stdout.contains("`# tx0: ignore[tx0/python:self-assignment]"), "{}", python.stdout);
+
+    let id = ids(&project.tx0(&["check", "--format", "agent"]).stdout).remove(0);
+    let finding = project.tx0(&["explain", &id]);
+    assert_eq!(finding.code, Some(0), "{finding:?}");
+    assert!(
+        finding
+            .stdout
+            .starts_with(&format!("finding {id} in main.go\n  {id} 5:2 warning tx0/go:self-assignment")),
+        "{}",
+        finding.stdout
+    );
+    assert!(finding.stdout.contains("\ntx0/go:self-assignment\nfinds: "), "{}", finding.stdout);
+    assert!(finding.stdout.ends_with(&format!("suppress this one: tx0 suppress {id} --reason \"...\"\n")));
+
+    let typo = project.tx0(&["explain", "tx0/go:self-asignment"]);
+    assert_eq!(typo.code, Some(2));
+    assert!(typo.stderr.contains("did you mean `tx0/go:self-assignment`?"), "{}", typo.stderr);
+}
+
+#[test]
+fn hooks_report_new_findings_of_edited_files() {
+    if !have_git() {
+        return;
+    }
+    let project = Project::new();
+    project.write("old.go", GO_BAD);
+    project.write("README.md", "text\n");
+    committed(&project);
+    let payload = |path: &str| {
+        format!(
+            r#"{{"session_id":"s","cwd":"{}","hook_event_name":"PostToolUse","tool_name":"Edit","tool_input":{{"file_path":"{path}","old_string":"a","new_string":"b"}}}}"#,
+            project.root().display()
+        )
+    };
+    let old = project.tx0_with_input(&["hook"], payload("old.go").as_bytes());
+    assert_eq!(old.code, Some(0), "a finding that was committed is not new: {old:?}");
+    assert!(old.stdout.is_empty() && old.stderr.is_empty());
+
+    project.write("old.go", GO_BAD.replace("\t_ = x\n", "\t_ = x\n\ty := 2\n\ty = y\n\t_ = y\n"));
+    let edited = project.tx0_with_input(&["hook"], payload("old.go").as_bytes());
+    assert_eq!(edited.code, Some(2), "{edited:?}");
+    assert!(edited.stdout.is_empty());
+    assert!(
+        edited.stderr.starts_with(
+            "tx0 found new problems in the edited files: 1 finding (1 warning) in 1 file\nold.go\n"
+        ),
+        "{}",
+        edited.stderr
+    );
+    assert!(
+        edited.stderr.contains("`y` is assigned to itself") && !edited.stderr.contains("`x`"),
+        "{}",
+        edited.stderr
+    );
+
+    let absolute = project.root().join("new.go");
+    project.write("new.go", GO_BAD);
+    let new = project.tx0_with_input(&["hook"], payload(absolute.to_str().unwrap()).as_bytes());
+    assert_eq!(new.code, Some(2), "{new:?}");
+    let by_argument = project.tx0(&["hook", "new.go"]);
+    assert_eq!(by_argument.code, Some(2));
+    assert_eq!(by_argument.stderr, new.stderr);
+
+    for input in [
+        payload("README.md"),
+        payload("gone.go"),
+        r#"{"tool_name":"Bash","tool_input":{"command":"ls"}}"#.to_owned(),
+        String::new(),
+    ] {
+        let run = project.tx0_with_input(&["hook"], input.as_bytes());
+        assert_eq!(run.code, Some(0), "{input}: {run:?}");
+        assert!(run.stderr.is_empty(), "{input}: {}", run.stderr);
+    }
+    let broken = project.tx0_with_input(&["hook"], b"{not json");
+    assert_eq!(broken.code, Some(1), "a failure does not block the agent: {broken:?}");
+    project.write("tx0.toml", "tier = 3\n");
+    let config = project.tx0_with_input(&["hook"], payload("old.go").as_bytes());
+    assert_eq!(config.code, Some(1), "{config:?}");
+}
+
+#[test]
+fn init_prints_configuration_for_agents() {
+    let project = Project::new();
+    let run = project.tx0(&["init", "--agents"]);
+    assert_eq!(run.code, Some(0), "{run:?}");
+    for part in [
+        "claude mcp add tx0 -- tx0 mcp",
+        "\"PostToolUse\"",
+        "\"command\": \"tx0 hook\"",
+        "\"mcpServers\"",
+        "[mcp_servers.tx0]",
+        "## Static analysis",
+        "tx0 check --changed --format agent",
+    ] {
+        assert!(run.stdout.contains(part), "{part}");
+    }
+    for block in run.stdout.split("\n\n").filter(|b| b.trim_start().starts_with('{')) {
+        let text: String = block.lines().map(str::trim).collect();
+        json(&text);
+    }
+    assert!(!project.root().join("tx0.toml").exists(), "nothing is written");
+}
+
+/// Ids of findings stay the same when unrelated code changes around them.
+#[test]
+fn ids_survive_unrelated_edits() {
+    let project = Project::new();
+    for_each_seed(12, |seed| {
+        let mut rng = Rng::new(seed);
+        let functions = 1 + rng.below(4);
+        let body = |i: u64| format!("func f{i}() {{\n\tx := {i}\n\tx = x\n\t_ = x\n}}\n");
+        let mut original = String::from("package main\n\n");
+        for i in 0..functions {
+            original.push_str(&body(i));
+            original.push('\n');
+        }
+        project.write("main.go", &original);
+        let before = ids(&project.tx0(&["check", "--format", "agent"]).stdout);
+        assert_eq!(before.len(), usize::try_from(functions).unwrap());
+        // Unrelated edits: comments, blank lines, new functions without findings, indentation.
+        let mut edited = String::new();
+        for line in original.lines() {
+            match rng.below(5) {
+                0 => edited.push_str("// a comment\n"),
+                1 => edited.push('\n'),
+                2 if line.is_empty() => edited.push_str("func extra() {}\n"),
+                _ => {}
+            }
+            if rng.below(3) == 0 && line.starts_with('\t') {
+                edited.push_str(&line.replacen('\t', "\t ", 1));
+            } else {
+                edited.push_str(line);
+            }
+            edited.push('\n');
+        }
+        project.write("main.go", &edited);
+        let after = ids(&project.tx0(&["check", "--format", "agent"]).stdout);
+        assert_eq!(before, after, "seed {seed}:\n{edited}");
+    });
+}
+
+/// The same tree gives the same bytes, with a cold cache, a warm one and another one.
+#[test]
+fn output_is_byte_identical_across_caches() {
+    let project = Project::new();
+    project.write("tx0.toml", "tier = \"strict\"\n");
+    for i in 0..30 {
+        project.write(&format!("d{}/f{i}.go", i % 4), if i % 3 == 0 { GO_STRICT } else { GO_BAD });
+        project.write(&format!("d{}/m{i}.py", i % 3), PY_BAD);
+    }
+    for format in ["agent", "json", "sarif", "human"] {
+        let cold = project.tx0(&["check", "--format", format]);
+        let warm = project.tx0(&["check", "--format", format]);
+        let other = project
+            .command()
+            .args(["check", "--format", format])
+            .env("TX0_CACHE", project.outside("other-cache"))
+            .output()
+            .unwrap();
+        let other = Run::from(other);
+        if format == "human" {
+            // The summary line counts cache hits.
+            let strip =
+                |s: &str| s.lines().filter(|l| !l.contains("from the cache")).collect::<Vec<_>>().join("\n");
+            assert_eq!(strip(&cold.stdout), strip(&warm.stdout));
+            assert_eq!(strip(&cold.stdout), strip(&other.stdout));
+        } else {
+            assert_eq!(cold.stdout, warm.stdout, "{format}");
+            assert_eq!(cold.stdout, other.stdout, "{format}");
+        }
+    }
+}

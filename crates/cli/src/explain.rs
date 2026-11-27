@@ -1,0 +1,107 @@
+//! `tx0 explain RULE` and `tx0 explain ID`: a short card about a rule, and for a finding
+//! also the finding with its fix, which is the before and after on real code.
+
+use std::fmt::Write as _;
+
+use tx0_check::Checker;
+use tx0_config::{RuleInfo, Tier};
+
+use crate::check::{Tree, checker};
+use crate::{Context, Error, Target};
+
+/// What each tier promises, in the words of the catalog.
+fn tier_text(tier: Tier) -> &'static str {
+    match tier {
+        Tier::Default => {
+            "on unless turned off; bugs and security problems whose precision was measured on code the rule's authors had not seen"
+        }
+        Tier::Recommended => {
+            "on with tier = \"recommended\"; what most projects want once they have the default set"
+        }
+        Tier::Strict => "on with tier = \"strict\"; right for some projects and noisy for others",
+        Tier::All => "on with tier = \"all\"",
+    }
+}
+
+/// The card for a rule id or a finding id.
+pub(crate) fn card(target: &Target, subject: &str, context: &Context) -> Result<String, Error> {
+    let checker = checker();
+    if subject.contains(':') {
+        return rule_card(&checker, subject);
+    }
+    let tree = Tree::open(&target.root, &checker, context, None)?;
+    finding_card(&tree, subject)
+}
+
+pub(crate) fn finding_card(tree: &Tree<'_>, id: &str) -> Result<String, Error> {
+    let checked = tree.check(&[])?;
+    let index = checked.find(id)?;
+    let finding = &checked.all[index];
+    let mut out = format!("finding {} in {}\n", checked.ids[index], finding.path);
+    out.push_str(&tx0_diagnostics::agent_finding(finding, &checked.ids[index], &checked.sources()));
+    out.push('\n');
+    if finding.rule == tx0_rule::SUPPRESSION_RULE {
+        out.push_str(
+            "tx0/core:suppression\nfinds: suppression comments that cannot be read, give no reason, have expired or match no finding\nfix: correct or remove the comment\n",
+        );
+        return Ok(out);
+    }
+    out.push_str(&rule_card(tree.checker, &finding.rule)?);
+    let _ = writeln!(out, "suppress this one: tx0 suppress {} --reason \"...\"", checked.ids[index]);
+    Ok(out)
+}
+
+pub(crate) fn rule_card(checker: &Checker, id: &str) -> Result<String, Error> {
+    let rule = checker.catalog().rule(id).ok_or_else(|| {
+        let suggestion = tx0_config::closest(id, checker.catalog().rules().map(|r| r.id.as_str()));
+        let hint = suggestion.map_or(String::new(), |s| format!("; did you mean `{s}`?"));
+        Error::Invalid(format!("no rule `{id}` is installed{hint}"))
+    })?;
+    Ok(describe(checker, rule))
+}
+
+fn describe(checker: &Checker, rule: &RuleInfo) -> String {
+    let packs: Vec<_> =
+        checker.packs().iter().filter(|p| p.rules.iter().any(|r| r.info().id == rule.id)).collect();
+    let languages: Vec<String> = packs
+        .iter()
+        .map(|p| {
+            format!(
+                "{} ({})",
+                p.language.name,
+                p.extensions.iter().map(|e| format!(".{e}")).collect::<Vec<_>>().join(" ")
+            )
+        })
+        .collect();
+    let marker =
+        if packs.iter().all(|p| p.language.name == "python") && !packs.is_empty() { "#" } else { "//" };
+    let mut out = String::new();
+    let _ = writeln!(out, "{}", rule.id);
+    let _ = writeln!(out, "finds: {}", rule.summary);
+    let _ = writeln!(out, "languages: {}", languages.join(", "));
+    let _ = writeln!(out, "tier: {} ({})", rule.tier.as_str(), tier_text(rule.tier));
+    let _ = writeln!(out, "level: {}", rule.level.as_str());
+    if !rule.tags.is_empty() {
+        let _ = writeln!(out, "tags: {}", rule.tags.join(", "));
+    }
+    for param in &rule.params {
+        let _ = writeln!(
+            out,
+            "parameter: {} = {} ({})",
+            param.name,
+            crate::check::param_value(&param.default),
+            param.description
+        );
+    }
+    let _ = writeln!(
+        out,
+        "configure in tx0.toml: [rules] \"{}\" = \"off\", \"note\", \"warning\" or \"error\"",
+        rule.id
+    );
+    let _ = writeln!(
+        out,
+        "suppress: tx0 suppress ID --reason \"...\" writes `{marker} tx0: ignore[{}] reason=\"...\"` above the line",
+        rule.id
+    );
+    out
+}

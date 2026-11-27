@@ -20,7 +20,7 @@ use tx0_diagnostics::Finding;
 use tx0_diagnostics::suppress::Date;
 use tx0_fingerprint::{Fingerprint, StableHasher};
 use tx0_index::Entry;
-use tx0_rule::{Analysis, LanguagePack, Rule, analyze, finish};
+use tx0_rule::{Analysis, FileReport, LanguagePack, Rule, analyze, finish};
 use tx0_store::SegmentStore;
 
 mod encode;
@@ -157,30 +157,59 @@ impl Checker {
         Ok(report)
     }
 
+    /// Checks `text` as the content of the file `path` of the request's tree, with its
+    /// configuration, cache and date, as [`Checker::check`] would if the file held it. Gives
+    /// `None` when no rule runs on the path. This is how unsaved buffers and older versions
+    /// of a file are checked.
+    #[must_use]
+    pub fn check_text(&self, request: &Request<'_>, path: &str, text: &str) -> Option<FileReport> {
+        let pack = self.packs.iter().find(|p| p.handles(path))?;
+        let effective = resolve(&self.catalog, request.config, path);
+        let rules = rules_of(pack, &effective);
+        if rules.is_empty() {
+            return None;
+        }
+        let mut content = StableHasher::new(tx0_index::CONTENT_DOMAIN);
+        content.write_raw(text.as_bytes());
+        let key = cache_key(request, pack, path, content.finish(), &rules);
+        let analysis = self.cached(request, key).unwrap_or_else(|| {
+            let analysis = analyze(pack, &rules, path, text);
+            self.store(request, key, &analysis);
+            analysis
+        });
+        Some(finish(analysis, path, request.today))
+    }
+
+    /// An analysis from memory or from the store.
+    fn cached(&self, request: &Request<'_>, key: Fingerprint) -> Option<Analysis> {
+        if let Some(analysis) = self.memory.lock().expect("memory lock").get(&key).cloned() {
+            return Some(analysis);
+        }
+        let analysis = request.cache.and_then(|c| c.get(key).ok().flatten()).and_then(|bytes| {
+            let json = String::from_utf8(bytes).ok()?;
+            encode::decode(&json)
+        })?;
+        self.remember(key, &analysis);
+        Some(analysis)
+    }
+
+    fn store(&self, request: &Request<'_>, key: Fingerprint, analysis: &Analysis) {
+        self.remember(key, analysis);
+        if let Some(cache) = request.cache {
+            // A cache that cannot be written is not a reason to fail the check.
+            let _ = cache.insert(key, encode::analysis(analysis).as_bytes());
+        }
+    }
+
     fn check_one(&self, request: &Request<'_>, entry: &Entry) -> io::Result<Option<FileOutcome>> {
         let Some(pack) = self.packs.iter().find(|p| p.handles(&entry.path)) else { return Ok(None) };
         let effective = resolve(&self.catalog, request.config, &entry.path);
-        let rules: Vec<(&dyn Rule, &Effective)> = effective
-            .iter()
-            .filter_map(|e| pack.rules.iter().find(|r| r.info().id == e.rule).map(|r| (r.as_ref(), e)))
-            .collect();
+        let rules = rules_of(pack, &effective);
         if rules.is_empty() {
             return Ok(None);
         }
-        let key = cache_key(request, pack, entry, &rules);
-        if let Some(analysis) = self.memory.lock().expect("memory lock").get(&key).cloned() {
-            return Ok(Some(FileOutcome {
-                path: entry.path.clone(),
-                cached: true,
-                unreadable: false,
-                analysis: Some(analysis),
-            }));
-        }
-        if let Some(analysis) = request.cache.and_then(|c| c.get(key).ok().flatten()).and_then(|bytes| {
-            let json = String::from_utf8(bytes).ok()?;
-            encode::decode(&json)
-        }) {
-            self.remember(key, &analysis);
+        let key = cache_key(request, pack, &entry.path, entry.content, &rules);
+        if let Some(analysis) = self.cached(request, key) {
             return Ok(Some(FileOutcome {
                 path: entry.path.clone(),
                 cached: true,
@@ -203,11 +232,7 @@ impl Checker {
             }));
         };
         let analysis = analyze(pack, &rules, &entry.path, &text);
-        self.remember(key, &analysis);
-        if let Some(cache) = request.cache {
-            // A cache that cannot be written is not a reason to fail the check.
-            let _ = cache.insert(key, encode::analysis(&analysis).as_bytes());
-        }
+        self.store(request, key, &analysis);
         Ok(Some(FileOutcome {
             path: entry.path.clone(),
             cached: false,
@@ -233,15 +258,16 @@ impl Checker {
 fn cache_key(
     request: &Request<'_>,
     pack: &LanguagePack,
-    entry: &Entry,
+    path: &str,
+    content: Fingerprint,
     rules: &[(&dyn Rule, &Effective)],
 ) -> Fingerprint {
     let mut hasher = StableHasher::new(encode::DOMAIN);
     hasher.write(request.tool_version);
     hasher.write(pack.language.name);
     hasher.write(&pack.language.version);
-    hasher.write(&entry.path);
-    hasher.write(&entry.content);
+    hasher.write(path);
+    hasher.write(&content);
     hasher.write(&rules.len());
     for (rule, effective) in rules {
         hasher.write(effective.rule.as_str());
@@ -259,4 +285,15 @@ fn cache_key(
         }
     }
     hasher.finish()
+}
+
+/// The rules of `pack` that the configuration enables for a file.
+fn rules_of<'p, 'e>(
+    pack: &'p LanguagePack,
+    effective: &'e [Effective],
+) -> Vec<(&'p dyn Rule, &'e Effective)> {
+    effective
+        .iter()
+        .filter_map(|e| pack.rules.iter().find(|r| r.info().id == e.rule).map(|r| (r.as_ref(), e)))
+        .collect()
 }

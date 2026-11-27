@@ -25,6 +25,6 @@ mod resolve;
 mod suggest;
 
 pub use catalog::{Catalog, Param, ParamValue, Preset, RuleInfo, Tier};
-pub use config::{Config, ConfigError, Level, Override, RuleSetting, Setting};
+pub use config::{Config, ConfigError, Gate, Level, Override, RuleSetting, Setting};
 pub use resolve::{Effective, Reason, resolve, resolve_rule};
 pub use suggest::closest;

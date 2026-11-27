@@ -1,124 +1,162 @@
-//! The lines that changed since a revision, so that a check can report only on new code.
+//! Which findings are new since a revision.
+//!
+//! A finding is new when its file changed since the revision and no changed file had a
+//! finding with the same rule and identity at the revision. Identities leave out positions
+//! and formatting, so code that was moved, reindented or reformatted keeps its findings
+//! out of the report, and a change that causes a finding on an unchanged line, such as
+//! code made unreachable, puts it in. The files at the revision are read with one `git
+//! cat-file --batch` and checked through the cache, so a second run costs lookups.
 //!
 //! The changes come from the installed `git`: `git diff` against the revision for tracked
-//! files, and the untracked files that are not ignored, which count as changed throughout.
+//! files, and the untracked files that are not ignored, which are new throughout.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Write as _;
+use std::io::Write as _;
 use std::path::Path;
-use std::process::Command;
+use std::process::{Command, Stdio};
 
-/// Changed lines per file, one-based and inclusive. `None` means the whole file.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub(crate) struct Changes {
-    files: BTreeMap<String, Option<Vec<(u32, u32)>>>,
+use tx0_diagnostics::Finding;
+use tx0_fingerprint::Fingerprint;
+use tx0_rule::SUPPRESSION_RULE;
+
+use crate::check::Tree;
+
+/// The tree of a repository with no commits.
+const EMPTY_TREE: &str = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
+
+/// What the changed files were at a revision.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Base {
+    changed: BTreeSet<String>,
+    known: BTreeSet<(String, Fingerprint)>,
+    /// Problems with suppressions are compared by what they say: their identity depends on
+    /// where they are.
+    problems: BTreeSet<String>,
 }
 
-impl Changes {
-    /// Asks git what changed in the work tree at `root` since `revision`.
-    pub(crate) fn since(root: &Path, revision: &str) -> Result<Self, String> {
-        let diff = git(
-            root,
-            &[
-                "diff",
-                "--relative",
-                "--no-ext-diff",
-                "--no-color",
-                "--unified=0",
-                "--no-renames",
-                revision,
-                "--",
-            ],
-        )?;
-        let mut changes = Self::from_diff(&diff);
-        for path in git(root, &["ls-files", "--others", "--exclude-standard", "-z"])?.split('\0') {
-            if !path.is_empty() {
-                changes.files.insert(path.to_owned(), None);
+impl Base {
+    pub(crate) fn is_new(&self, finding: &Finding) -> bool {
+        self.changed.contains(&finding.path)
+            && if finding.rule == SUPPRESSION_RULE {
+                !self.problems.contains(&finding.message)
+            } else {
+                !self.known.contains(&(finding.rule.clone(), finding.identity))
             }
-        }
-        Ok(changes)
-    }
-
-    /// Reads the added lines out of a unified diff with no context lines.
-    pub(crate) fn from_diff(diff: &str) -> Self {
-        let mut files: BTreeMap<String, Option<Vec<(u32, u32)>>> = BTreeMap::new();
-        let mut current: Option<String> = None;
-        for line in diff.lines() {
-            if let Some(path) = line.strip_prefix("+++ ") {
-                current = path.strip_prefix("b/").map(str::to_owned);
-            } else if let (Some(hunk), Some(path)) = (line.strip_prefix("@@ "), &current) {
-                let entry = files.entry(path.clone()).or_insert_with(|| Some(Vec::new()));
-                if let (Some(range), Some(ranges)) = (added_range(hunk), entry) {
-                    ranges.push(range);
-                }
-            }
-        }
-        Self { files }
-    }
-
-    /// Whether the one-based `line` of `path` is new or changed.
-    pub(crate) fn contains(&self, path: &str, line: u32) -> bool {
-        match self.files.get(path) {
-            Some(None) => true,
-            Some(Some(ranges)) => ranges.iter().any(|(start, end)| (*start..=*end).contains(&line)),
-            None => false,
-        }
     }
 }
 
-/// The new-side range of a hunk header such as `-10,2 +12,3 @@`. A count of zero means
-/// the hunk only removes lines and adds none.
-fn added_range(hunk: &str) -> Option<(u32, u32)> {
-    let new = hunk.split_whitespace().find(|part| part.starts_with('+'))?.strip_prefix('+')?;
-    let (start, count) = match new.split_once(',') {
-        Some((start, count)) => (start.parse::<u32>().ok()?, count.parse::<u32>().ok()?),
-        None => (new.parse().ok()?, 1),
+/// The base of the changes in the work tree since `revision`. With `head`, a repository
+/// without commits counts as changed throughout.
+pub(crate) fn since(tree: &Tree<'_>, revision: &str, head: bool) -> Result<Base, String> {
+    let root = &tree.root;
+    let revision = if head && git(root, &["rev-parse", "--verify", "--quiet", "HEAD^{commit}"]).is_err() {
+        // Fails the same way as any revision outside a repository.
+        git(root, &["rev-parse", "--git-dir"])?;
+        EMPTY_TREE
+    } else {
+        revision
     };
-    (count > 0).then(|| (start, start + count - 1))
+    let diff = git(root, &["diff", "--name-only", "-z", "--no-renames", "--relative", revision, "--"])?;
+    let mut changed: BTreeSet<String> =
+        diff.split('\0').filter(|p| !p.is_empty()).map(str::to_owned).collect();
+    let untracked = git(root, &["ls-files", "--others", "--exclude-standard", "-z"])?;
+    let tracked: Vec<String> = changed.iter().cloned().collect();
+    changed.extend(untracked.split('\0').filter(|p| !p.is_empty()).map(str::to_owned));
+    let mut base = of_files(tree, revision, &tracked)?;
+    base.changed = changed;
+    Ok(base)
+}
+
+/// The base of `files` at the last commit, for checking files after an edit. Outside a
+/// repository, or before the first commit, every finding of the files is new.
+pub(crate) fn at_head(tree: &Tree<'_>, files: &[String]) -> Base {
+    let mut base = git(&tree.root, &["rev-parse", "--verify", "--quiet", "HEAD^{commit}"])
+        .ok()
+        .and_then(|_| of_files(tree, "HEAD", files).ok())
+        .unwrap_or_default();
+    base.changed = files.iter().cloned().collect();
+    base
+}
+
+/// The findings of `files` as they were at `revision`.
+fn of_files(tree: &Tree<'_>, revision: &str, files: &[String]) -> Result<Base, String> {
+    let checked: Vec<&String> =
+        files.iter().filter(|path| tree.checker.packs().iter().any(|pack| pack.handles(path))).collect();
+    let mut base = Base::default();
+    for (path, text) in contents_at(&tree.root, revision, &checked)? {
+        let Some(report) = tree.check_text(&path, &text) else { continue };
+        base.known.extend(report.findings.iter().map(|f| (f.rule.clone(), f.identity)));
+        base.problems.extend(report.problems.into_iter().map(|f| f.message));
+    }
+    tree.sync();
+    Ok(base)
+}
+
+/// The contents of `paths` (relative to `root`) at `revision`, for those that existed then
+/// and are text.
+fn contents_at(root: &Path, revision: &str, paths: &[&String]) -> Result<BTreeMap<String, String>, String> {
+    let paths: Vec<&String> = paths.iter().copied().filter(|p| !p.contains(['\n', '\r'])).collect();
+    if paths.is_empty() {
+        return Ok(BTreeMap::new());
+    }
+    let mut input = String::new();
+    for path in &paths {
+        let _ = writeln!(input, "{revision}:./{path}");
+    }
+    let output = run_git(root, &["cat-file", "--batch"], Some(input.as_bytes()))?;
+    let mut contents = BTreeMap::new();
+    let mut rest = output.as_slice();
+    for path in paths {
+        let Some(end) = rest.iter().position(|b| *b == b'\n') else { break };
+        let header = String::from_utf8_lossy(&rest[..end]).into_owned();
+        rest = &rest[end + 1..];
+        if header.ends_with(" missing") || header.ends_with(" ambiguous") {
+            continue;
+        }
+        let size: usize = header
+            .rsplit(' ')
+            .next()
+            .and_then(|s| s.parse().ok())
+            .ok_or("unexpected output of git cat-file")?;
+        let Some(blob) = rest.get(..size) else { break };
+        if header.split(' ').nth(1) == Some("blob")
+            && let Ok(text) = std::str::from_utf8(blob)
+        {
+            contents.insert(path.clone(), text.to_owned());
+        }
+        rest = rest.get(size + 1..).unwrap_or_default();
+    }
+    Ok(contents)
 }
 
 fn git(root: &Path, args: &[&str]) -> Result<String, String> {
-    let output = Command::new("git")
-        .args(args)
-        .current_dir(root)
-        .output()
-        .map_err(|e| format!("cannot run git: {e}"))?;
-    if !output.status.success() {
-        return Err(format!("git {}: {}", args.join(" "), String::from_utf8_lossy(&output.stderr).trim()));
-    }
-    String::from_utf8(output.stdout).map_err(|_| "git printed a path that is not UTF-8".to_owned())
+    String::from_utf8(run_git(root, args, None)?)
+        .map_err(|_| "git printed a path that is not UTF-8".to_owned())
 }
 
-#[cfg(test)]
-mod tests {
-    use super::Changes;
-
-    #[test]
-    fn hunks_become_line_ranges() {
-        let diff = "\
-diff --git a/a.go b/a.go
---- a/a.go
-+++ b/a.go
-@@ -3,0 +4,2 @@ func f() {
-+x
-+y
-@@ -10 +12 @@
--old
-+new
-@@ -20,3 +21,0 @@
--gone
-diff --git a/gone.go b/gone.go
---- a/gone.go
-+++ /dev/null
-@@ -1 +0,0 @@
--x
-";
-        let changes = Changes::from_diff(diff);
-        assert!(!changes.contains("a.go", 3));
-        assert!(changes.contains("a.go", 4) && changes.contains("a.go", 5));
-        assert!(!changes.contains("a.go", 6));
-        assert!(changes.contains("a.go", 12));
-        assert!(!changes.contains("a.go", 21));
-        assert!(!changes.contains("gone.go", 1));
-        assert!(!changes.contains("other.go", 1));
+fn run_git(root: &Path, args: &[&str], input: Option<&[u8]>) -> Result<Vec<u8>, String> {
+    let mut child = Command::new("git")
+        .args(args)
+        .current_dir(root)
+        .stdin(if input.is_some() { Stdio::piped() } else { Stdio::null() })
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("cannot run git: {e}"))?;
+    let writer = input.map(|input| {
+        let mut stdin = child.stdin.take().expect("stdin is piped");
+        let input = input.to_vec();
+        std::thread::spawn(move || {
+            let _ = stdin.write_all(&input);
+        })
+    });
+    let output = child.wait_with_output().map_err(|e| format!("cannot run git: {e}"))?;
+    if let Some(writer) = writer {
+        let _ = writer.join();
     }
+    if !output.status.success() {
+        return Err(format!("git {}: {}", args[0], String::from_utf8_lossy(&output.stderr).trim()));
+    }
+    Ok(output.stdout)
 }

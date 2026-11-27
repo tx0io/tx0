@@ -41,7 +41,7 @@ fn exit_codes_tell_clean_from_findings() {
     let found = project.tx0(&["check"]);
     assert_eq!(found.code, Some(1), "{found:?}");
     assert!(found.stdout.starts_with("warning[tx0/go:self-assignment]: `x` is assigned to itself\n"));
-    assert!(found.stdout.contains(" --> main.go:5:2\n"), "{}", found.stdout);
+    assert!(found.stdout.contains(" --> main.go:5:2  "), "{}", found.stdout);
     assert!(found.stderr.is_empty(), "{}", found.stderr);
 }
 
@@ -125,7 +125,11 @@ fn usage_errors_exit_with_two() {
         &["check", "--format"],
         &["check", "--since"],
         &["check", "--bogus"],
-        &["check", "a", "b"],
+        &["check", "--max-findings", "x"],
+        &["check", "--level", "fatal"],
+        &["check", "--changed", "--since", "HEAD"],
+        &["suppress", "abcd1234"],
+        &["explain"],
         &["fix", "--safe"],
         &["rules", "--path"],
         &["tree", "--depth", "x"],
@@ -153,11 +157,11 @@ fn help_and_version() {
 }
 
 #[test]
-fn failures_of_the_system_exit_with_one_and_say_why() {
+fn failures_of_the_system_exit_with_three_and_say_why() {
     let project = Project::new();
     let missing = project.outside("missing");
     let run = project.tx0(&["check", missing.to_str().unwrap()]);
-    assert_eq!(run.code, Some(1));
+    assert_eq!(run.code, Some(3));
     assert!(run.stdout.is_empty());
     assert!(run.stderr.starts_with(&format!("tx0: {}: ", missing.display())), "{}", run.stderr);
 }

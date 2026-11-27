@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use tx0_diagnostics::{
     Applicability, Edit, EditError, Finding, Fix, Label, LineIndex, Severity, Sources, Span, apply_edits,
-    human, identity, json_lines, sarif, sort_findings,
+    finding_ids, human, identity, json_lines, sarif, sort_findings,
 };
 use tx0_json::escape_into;
 use tx0_testkit::{Rng, for_each_seed};
@@ -41,7 +41,7 @@ fn human_output() {
     f.labels.push(Label { span: Span::new(y, y + 1), message: "declared here".into() });
     let expected = "\
 warning[tx0/go:unchecked-error]: the error returned by Close is ignored
- --> main.go:4:2
+ --> main.go:4:2  3fa9c2e1
   |
 4 |     conn.Close()
   |     ^^^^^^^^^^^^
@@ -52,7 +52,7 @@ warning[tx0/go:unchecked-error]: the error returned by Close is ignored
   = fix (safe): check the error
 
 ";
-    assert_eq!(human(&[f], &sources()), expected);
+    assert_eq!(human(&[f], &["3fa9c2e1".to_owned()], &sources()), expected);
 }
 
 #[test]
@@ -152,12 +152,13 @@ fn machine_outputs_are_valid_and_complete() {
     sort_findings(&mut findings);
     assert_eq!(findings[0].rule, "a/x:y");
 
-    for line in json_lines(&findings, &sources()).lines() {
+    let ids = finding_ids(&findings);
+    for line in json_lines(&findings, &ids, None, &sources()).lines() {
         let Value::Obj(fields) = parse(line) else { panic!("object expected") };
-        assert!(fields.contains_key("identity") && fields.contains_key("fix"));
+        assert!(fields.contains_key("identity") && fields.contains_key("fix") && fields.contains_key("id"));
     }
 
-    let doc = parse(&sarif(&findings, &sources(), "0.0.0"));
+    let doc = parse(&sarif(&findings, &ids, &sources(), "0.0.0", &[]));
     let Value::Obj(doc) = doc else { panic!() };
     assert_eq!(doc["version"], Value::Str("2.1.0".into()));
     let Value::Arr(runs) = &doc["runs"] else { panic!() };
