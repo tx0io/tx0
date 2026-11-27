@@ -22,7 +22,7 @@ func f(ctx context.Context, db *sql.DB, name, table string) error {
 	if _, err := db.ExecContext(ctx, fmt.Sprintf("UPDATE users SET name = '%s'", name)); err != nil { // want "this SQL statement is built from strings at run time"
 		return err
 	}
-	if _, err := db.Exec(q); err != nil {
+	if _, err := db.Exec(q); err != nil { // want "this SQL statement is built from strings at run time"
 		return err
 	}
 	_, err := db.Query("SELECT * FROM users WHERE name = ?", name)

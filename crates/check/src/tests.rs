@@ -183,6 +183,8 @@ struct Inputs {
     path: &'static str,
     content: u8,
     rules: Vec<RuleInputs>,
+    /// The fact of the project file of each rule.
+    facts: Vec<Option<&'static str>>,
 }
 
 fn key(inputs: &Inputs) -> Fingerprint {
@@ -221,7 +223,8 @@ fn key(inputs: &Inputs) -> Fingerprint {
         threads: 1,
         tool_version: inputs.tool,
     };
-    cache_key(&request, &pack, &entry.path, entry.content, &rules)
+    let facts: Vec<Option<String>> = inputs.facts.iter().map(|f| f.map(str::to_owned)).collect();
+    cache_key(&request, &pack, &entry.path, entry.content, &rules, &facts)
 }
 
 #[test]
@@ -233,6 +236,7 @@ fn every_input_of_an_analysis_changes_its_cache_key() {
         path: "a.go",
         content: 1,
         rules: vec![("tx0/go:a", 1, Level::Warning, params(ParamValue::Integer(3)))],
+        facts: vec![None],
     };
     let with_rule = |change: &dyn Fn(&mut RuleInputs)| {
         let mut inputs = base.clone();
@@ -244,7 +248,10 @@ fn every_input_of_an_analysis_changes_its_cache_key() {
         ("language version", Inputs { language_version: 2, ..base.clone() }),
         ("path", Inputs { path: "b.go", ..base.clone() }),
         ("content", Inputs { content: 2, ..base.clone() }),
-        ("no rules", Inputs { rules: Vec::new(), ..base.clone() }),
+        ("no rules", Inputs { rules: Vec::new(), facts: Vec::new(), ..base.clone() }),
+        ("project fact", Inputs { facts: vec![Some("1.21")], ..base.clone() }),
+        ("other project fact", Inputs { facts: vec![Some("1.22")], ..base.clone() }),
+        ("empty project fact", Inputs { facts: vec![Some("")], ..base.clone() }),
         ("rule id", with_rule(&|r| r.0 = "tx0/go:b")),
         ("rule version", with_rule(&|r| r.1 = 2)),
         ("level", with_rule(&|r| r.2 = Level::Error)),
@@ -305,4 +312,39 @@ fn a_text_is_checked_as_the_file_would_be() {
     assert_eq!(fresh.findings, from_file.findings);
     assert!(checker.check_text(&request, "README.md", "text").is_none(), "no pack handles it");
     assert!(checker.check_text(&request, "main.go", "package main\n").unwrap().findings.is_empty());
+}
+
+/// A rule that reads the trimmed content of the nearest `version.txt`.
+struct Versioned(RuleInfo);
+
+impl Rule for Versioned {
+    fn info(&self) -> &RuleInfo {
+        &self.0
+    }
+
+    fn check(&self, _: &mut Context<'_>) {}
+
+    fn project_file(&self) -> Option<tx0_rule::ProjectFile> {
+        Some(tx0_rule::ProjectFile { name: "version.txt", fact: |content| content.trim().to_owned() })
+    }
+}
+
+#[test]
+fn project_facts_come_from_the_nearest_file_up_to_the_root() {
+    let dir = tx0_testkit::TempDir::new();
+    std::fs::create_dir_all(dir.path().join("a/b/c")).unwrap();
+    std::fs::write(dir.path().join("version.txt"), "1\n").unwrap();
+    std::fs::write(dir.path().join("a/b/version.txt"), " 2 ").unwrap();
+    let versioned = Versioned(probe("tx0/go:versioned", 1).0);
+    let plain = probe("tx0/go:plain", 1);
+    let effective =
+        Effective { rule: "x".into(), level: Level::Warning, params: BTreeMap::new(), because: Vec::new() };
+    let rules: Vec<(&dyn Rule, &Effective)> = vec![(&versioned, &effective), (&plain, &effective)];
+    let facts = |path: &str| crate::project_facts(dir.path(), path, &rules);
+    assert_eq!(facts("a/b/c/x.go"), [Some("2".to_owned()), None]);
+    assert_eq!(facts("a/b/x.go"), [Some("2".to_owned()), None]);
+    assert_eq!(facts("a/x.go"), [Some("1".to_owned()), None]);
+    assert_eq!(facts("x.go"), [Some("1".to_owned()), None]);
+    std::fs::remove_file(dir.path().join("version.txt")).unwrap();
+    assert_eq!(facts("a/x.go"), [None, None], "nothing above the root is read");
 }
