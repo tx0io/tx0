@@ -1,0 +1,400 @@
+//! What a translation unit is preprocessed with: the toolchain profile, the language
+//! standard, include directories and macros from the command line, and the reading of
+//! `compile_commands.json`.
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use tx0_fingerprint::{Fingerprint, StableHasher};
+
+use crate::files::normalize;
+use crate::profile::Profile;
+
+/// A language standard: the year of the C standard and whether GNU extensions are on.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+pub struct Std {
+    /// 1989, 1994, 1999, 2011, 2017, 2023, or 2029 for the draft after C23.
+    pub year: u16,
+    pub gnu: bool,
+}
+
+impl Std {
+    /// Reads a `-std=` value, such as `c17`, `gnu11` or `iso9899:1999`.
+    #[must_use]
+    pub fn parse(name: &str) -> Option<Self> {
+        let (gnu, year) = match name {
+            "c89" | "c90" | "iso9899:1990" | "ansi" => (false, 1989),
+            "iso9899:199409" => (false, 1994),
+            "c99" | "c9x" | "iso9899:1999" | "iso9899:199x" => (false, 1999),
+            "c11" | "c1x" | "iso9899:2011" => (false, 2011),
+            "c17" | "c18" | "iso9899:2017" | "iso9899:2018" => (false, 2017),
+            "c23" | "c2x" | "iso9899:2024" => (false, 2023),
+            "c2y" => (false, 2029),
+            "gnu89" | "gnu90" => (true, 1989),
+            "gnu99" | "gnu9x" => (true, 1999),
+            "gnu11" | "gnu1x" => (true, 2011),
+            "gnu17" | "gnu18" => (true, 2017),
+            "gnu23" | "gnu2x" => (true, 2023),
+            "gnu2y" => (true, 2029),
+            _ => return None,
+        };
+        Some(Self { year, gnu })
+    }
+
+    /// The canonical name, as the profile's flags use it.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match (self.gnu, self.year) {
+            (false, 1989) => "c89",
+            (false, 1994) => "iso9899:199409",
+            (false, 1999) => "c99",
+            (false, 2011) => "c11",
+            (false, 2017) => "c17",
+            (false, 2023) => "c23",
+            (false, _) => "c2y",
+            (true, ..=1994) => "gnu89",
+            (true, 1999) => "gnu99",
+            (true, 2011) => "gnu11",
+            (true, 2017) => "gnu17",
+            (true, 2023) => "gnu23",
+            (true, _) => "gnu2y",
+        }
+    }
+
+    pub(crate) fn c23(self) -> bool {
+        self.year >= 2023
+    }
+}
+
+/// How `#embed` appears in the output.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum EmbedMode {
+    /// As integer constants separated by commas, as the standard specifies.
+    Tokens,
+    /// As one token of kind `Other` whose spelling is the resource's path in quotes.
+    Opaque,
+}
+
+/// A macro given on the command line.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum CommandMacro {
+    /// `-D name` or `-D name=value`; the name may have parameters.
+    Define(String),
+    /// `-U name`.
+    Undef(String),
+}
+
+/// What a translation unit is preprocessed with.
+#[derive(Clone, Debug)]
+pub struct Config {
+    pub profile: Arc<Profile>,
+    pub std: Std,
+    /// `-iquote`, searched for `#include "..."` only.
+    pub quote_dirs: Vec<PathBuf>,
+    /// `-I`.
+    pub include_dirs: Vec<PathBuf>,
+    /// `-isystem`.
+    pub system_dirs: Vec<PathBuf>,
+    /// `-idirafter`.
+    pub after_dirs: Vec<PathBuf>,
+    /// `-nostdinc`: the profile's directories are not searched.
+    pub no_std_inc: bool,
+    /// `-D` and `-U`, in order.
+    pub macros: Vec<CommandMacro>,
+    /// `-include`, in order.
+    pub forced_includes: Vec<PathBuf>,
+    /// `-imacros`, in order: read for their macros only.
+    pub macro_files: Vec<PathBuf>,
+    /// Flags the profile knows to change predefined macros, such as `-O2`.
+    pub flags: Vec<String>,
+    pub embed: EmbedMode,
+    /// The directory relative paths are taken from.
+    pub directory: PathBuf,
+}
+
+impl Config {
+    /// A configuration with the profile's default standard and nothing from a command
+    /// line.
+    #[must_use]
+    pub fn new(profile: Arc<Profile>) -> Self {
+        let std = Std::parse(&profile.std).unwrap_or(Std { year: 2017, gnu: true });
+        Self {
+            profile,
+            std,
+            quote_dirs: Vec::new(),
+            include_dirs: Vec::new(),
+            system_dirs: Vec::new(),
+            after_dirs: Vec::new(),
+            no_std_inc: false,
+            macros: Vec::new(),
+            forced_includes: Vec::new(),
+            macro_files: Vec::new(),
+            flags: Vec::new(),
+            embed: EmbedMode::Tokens,
+            directory: PathBuf::new(),
+        }
+    }
+
+    /// A configuration from compiler arguments, the compiler itself excluded, with
+    /// relative paths taken from `directory`. Arguments that do not concern the
+    /// preprocessor are ignored.
+    #[must_use]
+    pub fn from_args(profile: Arc<Profile>, args: &[String], directory: &Path) -> Self {
+        let mut config = Self::new(profile);
+        config.directory = directory.to_path_buf();
+        let path = |p: &str| -> PathBuf {
+            let p = Path::new(p);
+            if p.is_absolute() { p.to_path_buf() } else { normalize(&directory.join(p)) }
+        };
+        let mut i = 0;
+        while i < args.len() {
+            let arg = args[i].as_str();
+            // An option and its value, joined or as the next argument.
+            let mut value = |name: &str| -> Option<String> {
+                let rest = arg.strip_prefix(name)?;
+                if !rest.is_empty() {
+                    return Some(
+                        rest.strip_prefix('=').filter(|_| name.len() > 2).unwrap_or(rest).to_owned(),
+                    );
+                }
+                i += 1;
+                args.get(i).cloned()
+            };
+            if let Some(dir) = value("-iquote") {
+                config.quote_dirs.push(path(&dir));
+            } else if let Some(dir) = value("-isystem") {
+                config.system_dirs.push(path(&dir));
+            } else if let Some(dir) = value("-idirafter") {
+                config.after_dirs.push(path(&dir));
+            } else if let Some(file) = value("-include") {
+                config.forced_includes.push(PathBuf::from(file));
+            } else if let Some(file) = value("-imacros") {
+                config.macro_files.push(PathBuf::from(file));
+            } else if arg.starts_with("-I") {
+                if let Some(dir) = value("-I") {
+                    config.include_dirs.push(path(&dir));
+                }
+            } else if arg.starts_with("-D") {
+                if let Some(define) = value("-D") {
+                    config.macros.push(CommandMacro::Define(define));
+                }
+            } else if arg.starts_with("-U") {
+                if let Some(name) = value("-U") {
+                    config.macros.push(CommandMacro::Undef(name));
+                }
+            } else if let Some(name) = arg.strip_prefix("-std=") {
+                if let Some(std) = Std::parse(name) {
+                    config.std = std;
+                }
+            } else if arg == "-ansi" {
+                config.std = Std { year: 1989, gnu: false };
+            } else if arg == "-nostdinc" {
+                config.no_std_inc = true;
+            } else if matches!(arg, "-o" | "-x" | "-MF" | "-MT" | "-MQ" | "-arch" | "-target" | "--target") {
+                i += 1;
+            } else if config.profile.flag_group(arg).is_some() {
+                config.flags.push(arg.to_owned());
+            }
+            i += 1;
+        }
+        config
+    }
+
+    /// A configuration from an entry of `compile_commands.json`.
+    #[must_use]
+    pub fn from_command(profile: Arc<Profile>, command: &CompileCommand) -> Self {
+        Self::from_args(profile, command.arguments.get(1..).unwrap_or(&[]), &command.directory)
+    }
+
+    /// The directories searched for `#include "..."` after the including file's own, and
+    /// the index in it where the angle-bracket search starts. Duplicates are removed, as
+    /// GCC does: a directory given twice is searched where it first appears, and one
+    /// given both as a user and as a system directory is searched as a system directory.
+    pub(crate) fn search_path(&self) -> (Vec<PathBuf>, usize) {
+        let mut system: Vec<PathBuf> = self.system_dirs.iter().map(|p| normalize(p)).collect();
+        if !self.no_std_inc {
+            system.extend(self.profile.system_dirs.iter().map(|p| normalize(p)));
+        }
+        let mut angle = Vec::new();
+        for dir in self.include_dirs.iter().map(|p| normalize(p)) {
+            if !system.contains(&dir) && !angle.contains(&dir) {
+                angle.push(dir);
+            }
+        }
+        for dir in system.into_iter().chain(self.after_dirs.iter().map(|p| normalize(p))) {
+            if !angle.contains(&dir) {
+                angle.push(dir);
+            }
+        }
+        let mut quote: Vec<PathBuf> = Vec::new();
+        let profile_quote = if self.no_std_inc { &[][..] } else { &self.profile.quote_dirs[..] };
+        for dir in self.quote_dirs.iter().chain(profile_quote).map(|p| normalize(p)) {
+            if !angle.contains(&dir) && !quote.contains(&dir) {
+                quote.push(dir);
+            }
+        }
+        let start = quote.len();
+        quote.extend(angle);
+        (quote, start)
+    }
+
+    /// The text that defines the predefined macros of the profile.
+    pub(crate) fn builtin_text(&self) -> String {
+        let mut flags = vec![format!("-std={}", self.std.name())];
+        flags.extend(self.flags.iter().cloned());
+        let mut text = String::new();
+        for define in self.profile.predefined(&flags) {
+            text.push_str("#define ");
+            text.push_str(&define);
+            text.push('\n');
+        }
+        text
+    }
+
+    /// The text that applies `-D`, `-U`, `-imacros` and `-include`.
+    pub(crate) fn command_line_text(&self) -> String {
+        let mut text = String::new();
+        for m in &self.macros {
+            match m {
+                CommandMacro::Define(define) => {
+                    let (name, value) = define.split_once('=').unwrap_or((define, "1"));
+                    text.push_str("#define ");
+                    text.push_str(name);
+                    text.push(' ');
+                    text.push_str(value);
+                }
+                CommandMacro::Undef(name) => {
+                    text.push_str("#undef ");
+                    text.push_str(name);
+                }
+            }
+            text.push('\n');
+        }
+        text
+    }
+
+    /// A fingerprint of everything in the configuration that can change how a header
+    /// reads, other than macros: the cache of headers is keyed by it.
+    pub(crate) fn fingerprint(&self) -> Fingerprint {
+        let mut hasher = StableHasher::new("tx0 c preprocess config v1");
+        let (path, start) = self.search_path();
+        hasher.write(&(path.len() as u64));
+        for dir in &path {
+            hasher.write(&dir.to_string_lossy().into_owned());
+        }
+        hasher.write(&(start as u64));
+        hasher.write(&self.std.year);
+        hasher.write(&self.std.gnu);
+        hasher.write(&self.profile.to_text());
+        hasher.write(&matches!(self.embed, EmbedMode::Opaque));
+        hasher.finish()
+    }
+}
+
+/// An entry of `compile_commands.json`.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct CompileCommand {
+    pub directory: PathBuf,
+    pub file: PathBuf,
+    /// The compiler and its arguments.
+    pub arguments: Vec<String>,
+}
+
+impl CompileCommand {
+    /// The source file, with a relative path taken from the directory.
+    #[must_use]
+    pub fn path(&self) -> PathBuf {
+        if self.file.is_absolute() { self.file.clone() } else { normalize(&self.directory.join(&self.file)) }
+    }
+}
+
+/// Reads `compile_commands.json`. Each entry has `directory`, `file`, and either
+/// `arguments` or a `command` string, which is split as a POSIX shell would.
+///
+/// # Errors
+///
+/// If the text is not JSON or an entry lacks one of these fields.
+pub fn read_compile_commands(text: &str) -> Result<Vec<CompileCommand>, String> {
+    let value = tx0_json::parse(text).map_err(|e| format!("compile_commands.json: {e:?}"))?;
+    let entries = value.as_array().ok_or("compile_commands.json: not an array")?;
+    let mut out = Vec::new();
+    for (i, entry) in entries.iter().enumerate() {
+        let field = |name: &str| entry.get(name).and_then(tx0_json::Value::as_str);
+        let directory = field("directory").ok_or(format!("entry {i}: no directory"))?;
+        let file = field("file").ok_or(format!("entry {i}: no file"))?;
+        let arguments = if let Some(args) = entry.get("arguments").and_then(tx0_json::Value::as_array) {
+            args.iter().filter_map(|a| a.as_str().map(str::to_owned)).collect()
+        } else if let Some(command) = field("command") {
+            split_command(command)
+        } else {
+            return Err(format!("entry {i}: neither arguments nor command"));
+        };
+        out.push(CompileCommand {
+            directory: PathBuf::from(directory),
+            file: PathBuf::from(file),
+            arguments,
+        });
+    }
+    Ok(out)
+}
+
+/// Splits a command line as a POSIX shell would, without expansions.
+#[must_use]
+pub fn split_command(command: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut word = String::new();
+    let mut in_word = false;
+    let mut chars = command.chars();
+    while let Some(c) = chars.next() {
+        match c {
+            '\'' => {
+                in_word = true;
+                for c in chars.by_ref() {
+                    if c == '\'' {
+                        break;
+                    }
+                    word.push(c);
+                }
+            }
+            '"' => {
+                in_word = true;
+                while let Some(c) = chars.next() {
+                    match c {
+                        '"' => break,
+                        '\\' => match chars.next() {
+                            Some(next @ ('"' | '\\' | '$' | '`')) => word.push(next),
+                            Some('\n') => {}
+                            Some(next) => {
+                                word.push('\\');
+                                word.push(next);
+                            }
+                            None => word.push('\\'),
+                        },
+                        _ => word.push(c),
+                    }
+                }
+            }
+            '\\' => {
+                in_word = true;
+                match chars.next() {
+                    Some('\n') | None => {}
+                    Some(next) => word.push(next),
+                }
+            }
+            c if c.is_whitespace() => {
+                if in_word {
+                    out.push(std::mem::take(&mut word));
+                    in_word = false;
+                }
+            }
+            c => {
+                in_word = true;
+                word.push(c);
+            }
+        }
+    }
+    if in_word {
+        out.push(word);
+    }
+    out
+}
