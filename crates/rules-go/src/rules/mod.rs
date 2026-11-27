@@ -17,6 +17,7 @@ mod bidi_control_character;
 mod blank_range_variable;
 mod bool_literal_comparison;
 mod busy_wait;
+mod cancel_not_called_on_path;
 mod command_from_path;
 mod compare_for_equality;
 mod compare_new_error;
@@ -29,6 +30,7 @@ mod context_key_basic_type;
 mod context_not_first;
 mod cookie_without_protection;
 mod copied_lock;
+mod dead_store;
 mod decimal_file_mode;
 mod deep_nesting;
 mod defer_before_error_check;
@@ -84,12 +86,15 @@ mod jwt_unverified;
 mod large_switch;
 mod legacy_octal_literal;
 mod listen_all_interfaces;
+mod lock_held_on_return;
 mod long_file;
 mod long_function;
 mod long_line;
 mod long_parameter_list;
 mod loop_condition_unchanged;
 mod loop_runs_once;
+mod loop_variable_address;
+mod loop_variable_captured;
 mod lost_cancel;
 mod malformed_test_name;
 mod mergeable_cases;
@@ -105,6 +110,7 @@ mod nil_context;
 mod nil_dereference;
 mod old_tls_version;
 mod open_redirect;
+mod overwritten_parameter;
 mod parenthesized_condition;
 mod password_fast_hash;
 mod predictable_random_secret;
@@ -124,6 +130,7 @@ mod request_url_fetched;
 mod request_value_in_command;
 mod request_value_in_environment;
 mod request_value_logged;
+mod resource_open_on_return;
 mod response_body_not_closed;
 mod return_nil_error;
 mod rows_error_unchecked;
@@ -152,6 +159,7 @@ mod struct_tag;
 mod swapped_assign_operator;
 mod switch_in_case;
 mod task_comment;
+mod tick_leak;
 mod time_sub_now;
 mod tls_verification_disabled;
 mod too_many_returns;
@@ -332,6 +340,14 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(find_all_count_zero::FindAllCountZero::new()),
         Box::new(invalid_strconv_size::InvalidStrconvSize::new()),
         Box::new(decimal_file_mode::DecimalFileMode::new()),
+        Box::new(tick_leak::TickLeak::new()),
+        Box::new(loop_variable_address::LoopVariableAddress::new()),
+        Box::new(loop_variable_captured::LoopVariableCaptured::new()),
+        Box::new(overwritten_parameter::OverwrittenParameter::new()),
+        Box::new(dead_store::DeadStore::new()),
+        Box::new(lock_held_on_return::LockHeldOnReturn::new()),
+        Box::new(cancel_not_called_on_path::CancelNotCalledOnPath::new()),
+        Box::new(resource_open_on_return::ResourceOpenOnReturn::new()),
         Box::new(insecure_cipher_suite::InsecureCipherSuite::new()),
         Box::new(deprecated_standard_api::DeprecatedStandardApi::new()),
         Box::new(bidi_control_character::BidiControlCharacter::new()),

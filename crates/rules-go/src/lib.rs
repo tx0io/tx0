@@ -12,11 +12,13 @@ use tx0_syntax::SyntaxNode;
 
 mod comparison;
 pub mod lower;
+mod paths;
 mod request;
 mod resource;
 mod rules;
 pub mod scope;
 mod syntax;
+mod version;
 
 pub use rules::all as rules;
 

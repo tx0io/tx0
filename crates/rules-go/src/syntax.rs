@@ -471,6 +471,17 @@ pub(crate) fn comments(cx: &Context<'_>) -> std::rc::Rc<Comments> {
     })
 }
 
+/// The smallest node that contains the byte range `start..end`.
+pub(crate) fn covering_range(root: SyntaxNode<'_>, start: u32, end: u32) -> SyntaxNode<'_> {
+    let mut node = root;
+    while let Some(child) =
+        node.children().find(|c| c.text_range().start <= start && end <= c.text_range().end)
+    {
+        node = child;
+    }
+    node
+}
+
 /// Whether the text of `inner` lies within that of `outer`.
 pub(crate) fn inside(inner: SyntaxNode<'_>, outer: SyntaxNode<'_>) -> bool {
     let (inner, outer) = (inner.text_range(), outer.text_range());
