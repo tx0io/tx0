@@ -13,8 +13,10 @@
 //! `cargo xtask docs [--check]` writes `docs/rules.md` from the rule catalog, or checks that
 //! it is current.
 //!
-//! `cargo xtask bench <dir>...` measures `tx0 status` on real trees and checks the
-//! latency budgets.
+//! `cargo xtask bench` measures single stages on the sample files of the repository and
+//! checks their budgets; CI runs it. `cargo xtask bench check <dir>...` measures cold and
+//! warm `tx0 check` on real trees, for comparing builds. `cargo xtask bench <dir>...`
+//! measures `tx0 status` on real trees and checks the latency budgets.
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -22,27 +24,35 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 mod bench;
+mod budgets;
+mod corpus;
 mod docs;
+mod samples;
 
 fn main() -> ExitCode {
     let root =
         Path::new(env!("CARGO_MANIFEST_DIR")).parent().expect("xtask lives in the workspace").to_owned();
     let args: Vec<String> = std::env::args().skip(1).collect();
     if let Some(problems) = run(&root, &args) {
-        report(&problems)
+        report(&args[0], &problems)
     } else {
         eprintln!("{USAGE}");
         ExitCode::FAILURE
     }
 }
 
-const USAGE: &str = "usage: cargo xtask policy | cargo xtask docs [--check] | cargo xtask bench <dir>...";
+const USAGE: &str = "usage: cargo xtask policy | cargo xtask docs [--check] | cargo xtask bench [<dir>...] | \
+                     cargo xtask bench check [--binary PATH]... [--tier T]... [--runs N] DIR...";
 
 /// Runs a task and returns its problems, or `None` if the arguments name no task.
 fn run(root: &Path, args: &[String]) -> Option<Vec<String>> {
     match args.split_first() {
         Some((command, [])) if command == "policy" => Some(policy(root)),
-        Some((command, dirs)) if command == "bench" && !dirs.is_empty() => Some(bench::run(root, dirs)),
+        Some((command, [])) if command == "bench" => Some(budgets::run(root)),
+        Some((command, [sub, rest @ ..])) if command == "bench" && sub == "check" => {
+            corpus::parse(rest).map(|options| corpus::run(root, options))
+        }
+        Some((command, dirs)) if command == "bench" => Some(bench::run(root, dirs)),
         Some((command, rest)) if command == "docs" && (rest.is_empty() || rest == ["--check"]) => {
             Some(docs::run(root, !rest.is_empty()))
         }
@@ -50,12 +60,12 @@ fn run(root: &Path, args: &[String]) -> Option<Vec<String>> {
     }
 }
 
-fn report(problems: &[String]) -> ExitCode {
+fn report(task: &str, problems: &[String]) -> ExitCode {
     if problems.is_empty() {
         return ExitCode::SUCCESS;
     }
     for problem in problems {
-        eprintln!("policy: {problem}");
+        eprintln!("{task}: {problem}");
     }
     ExitCode::FAILURE
 }
@@ -344,7 +354,9 @@ mod tests {
         let dir = workspace();
         let args = |list: &[&str]| -> Vec<String> { list.iter().map(|s| (*s).to_owned()).collect() };
         assert_eq!(run(dir.path(), &args(&["policy"])), Some(Vec::new()));
-        for wrong in [&[][..], &["policy", "extra"], &["bench"], &["docs", "--chek"], &["frobnicate"]] {
+        for wrong in
+            [&[][..], &["policy", "extra"], &["bench", "check"], &["docs", "--chek"], &["frobnicate"]]
+        {
             assert_eq!(run(dir.path(), &args(wrong)), None, "{wrong:?}");
         }
         assert_eq!(run(dir.path(), &args(&["docs"])), Some(Vec::new()));
