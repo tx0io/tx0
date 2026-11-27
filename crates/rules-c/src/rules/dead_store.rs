@@ -22,14 +22,16 @@ use crate::flow::Flow;
 /// through the values of the variable at the joins of paths. Assignments of constants,
 /// such as `p = NULL;` after a `free`, are left alone, as are initializers in declarations
 /// and variables whose address is taken. In the file as written, a variable given to
-/// something that may be a macro counts as read.
+/// something that may be a macro counts as read. Dead stores are often deliberate, as a
+/// result kept for a debugger or a value reset out of habit, so the rule is in the strict
+/// tier.
 pub(crate) struct DeadStore(RuleInfo);
 
 impl DeadStore {
     pub(crate) fn new() -> Self {
         Self(info(
             "dead-store",
-            Tier::Recommended,
+            Tier::Strict,
             Level::Warning,
             &["smell", "cwe-563"],
             "a value assigned to a local variable is never read",
@@ -64,7 +66,10 @@ impl Rule for DeadStore {
                 if !matches!(info.def, Def::Inst { .. }) {
                     continue;
                 }
-                if matches!(body.def_inst(value), Some(Inst::Const { .. } | Inst::Alloc { .. }) | None) {
+                if matches!(
+                    body.def_inst(value),
+                    Some(Inst::Const { .. } | Inst::Alloc { .. } | Inst::Intrinsic { .. }) | None
+                ) {
                     continue;
                 }
                 let Some(node) = flow.node(cx, info.span) else { continue };

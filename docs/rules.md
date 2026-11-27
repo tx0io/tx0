@@ -528,7 +528,6 @@ finds and why it is precise.
 | `tx0/c:check-then-open` | recommended | warning | security, cwe-367 | a file is checked with `access` and opened by name afterwards, so it may have changed in between |
 | `tx0/c:chroot-without-chdir` | recommended | warning | security, cwe-243 | `chroot` is called without a `chdir` after it, so the working directory stays outside the jail |
 | `tx0/c:comment-opens-inside-comment` | recommended | warning | bug | a block comment holds another `/*`, which does not start a nested comment |
-| `tx0/c:dead-store` | recommended | warning | smell, cwe-563 | a value assigned to a local variable is never read |
 | `tx0/c:duplicate-include` | recommended | warning | smell | a header is included twice in the same file |
 | `tx0/c:erased-before-free` | recommended | warning | security, cwe-14 | memory is cleared with `memset` right before it is freed, which the compiler may drop |
 | `tx0/c:errno-not-cleared` | recommended | warning | bug | `errno` is tested after a conversion function without being set to zero before the call |
@@ -594,6 +593,7 @@ finds and why it is precise.
 | `tx0/c:constant-if-condition` | strict | warning | smell | the condition of an `if` is a constant, so one branch never runs |
 | `tx0/c:ctype-plain-char` | strict | warning | bug | a plain `char` is passed to a function of `ctype.h`, which is undefined for negative values |
 | `tx0/c:cyclomatic-complexity` | strict | warning | maintainability | a function has more independent paths than the configured maximum |
+| `tx0/c:dead-store` | strict | warning | smell, cwe-563 | a value assigned to a local variable is never read |
 | `tx0/c:default-not-last` | strict | warning | style | the `default` case of a `switch` is not its last case |
 | `tx0/c:else-after-jump` | strict | warning | style | an `else` follows a branch that always returns or jumps |
 | `tx0/c:else-if-without-else` | strict | warning | style | a chain of `else if` ends without a final `else` |

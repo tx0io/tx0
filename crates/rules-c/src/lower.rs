@@ -148,6 +148,7 @@ pub struct Options {
 fn lower_tree(tree: &SyntaxTree, scopes: &Scopes<'_>, options: &Options) -> Lowered {
     let mut out = Vec::new();
     let mut names: HashMap<String, u32> = HashMap::new();
+    let effectful = if options.expanded { Vec::new() } else { effectful_macros(tree.root()) };
     for def in function_definitions(tree.root()) {
         let Some(body) = def.child(COMPOUND_STMT) else { continue };
         let name = def
@@ -159,7 +160,7 @@ fn lower_tree(tree: &SyntaxTree, scopes: &Scopes<'_>, options: &Options) -> Lowe
         let count = names.entry(name.clone()).or_insert(0);
         *count += 1;
         let path = if *count > 1 { format!("{name}.{}", *count - 1) } else { name };
-        let lowered = if !options.expanded && opaque_as_written(scopes, def) {
+        let lowered = if !options.expanded && opaque_as_written(scopes, &effectful, def) {
             opaque_body(def, &path)
         } else {
             Fn::lower(scopes, def, body, &path, options)
@@ -171,17 +172,67 @@ fn lower_tree(tree: &SyntaxTree, scopes: &Scopes<'_>, options: &Options) -> Lowe
 }
 
 /// Whether a function as written has something the lowering would only mark opaque: a
-/// conditional directive, a statement or argument the parser read as a macro use, inline
-/// assembly, a syntax error, or a call of a macro of the file. Such functions are not
+/// conditional directive, an include or a definition of a macro, a statement or argument the parser
+/// read as a macro use, inline assembly, a syntax error, a call of a macro of the file, or
+/// the name of a macro of the file that assigns or jumps. Such functions are not
 /// lowered at all, which spares the work.
-fn opaque_as_written(scopes: &Scopes<'_>, def: SyntaxNode<'_>) -> bool {
+fn opaque_as_written(scopes: &Scopes<'_>, effectful: &[Vec<u8>], def: SyntaxNode<'_>) -> bool {
     def.descendants().any(|n| {
         let kind = n.kind();
         CONDITIONALS.contains(&kind)
-            || [MACRO_STMT, MACRO_ARG, ASM_STMT, tx0_syntax::SyntaxKind::ERROR].contains(&kind)
+            || [
+                MACRO_STMT,
+                MACRO_ARG,
+                ASM_STMT,
+                DEFINE_DIRECTIVE,
+                UNDEF_DIRECTIVE,
+                INCLUDE_DIRECTIVE,
+                tx0_syntax::SyntaxKind::ERROR,
+            ]
+            .contains(&kind)
             || (kind == CALL_EXPR
                 && n.first_child().is_some_and(|c| c.kind() == NAME_REF && scopes.is_macro(c.text())))
+            || (kind == NAME_REF && effectful.iter().any(|m| m.as_slice() == n.text()))
     })
+}
+
+/// The macros defined at the top level of a file whose bodies assign, increment or jump,
+/// so that using one by its name, as `wait_for(done)` does, may change variables or leave
+/// the function.
+fn effectful_macros(root: SyntaxNode<'_>) -> Vec<Vec<u8>> {
+    let mut out = Vec::new();
+    for define in root.children().filter(|c| c.kind() == DEFINE_DIRECTIVE) {
+        let Some(name) = define.child(NAME).and_then(SyntaxNode::first_token) else { continue };
+        let effect = define.child(MACRO_BODY).is_some_and(|body| {
+            body.tokens().any(|t| {
+                matches!(
+                    t.text(),
+                    b"=" | b"+="
+                        | b"-="
+                        | b"*="
+                        | b"/="
+                        | b"%="
+                        | b"&="
+                        | b"|="
+                        | b"^="
+                        | b"<<="
+                        | b">>="
+                        | b"++"
+                        | b"--"
+                        | b"return"
+                        | b"goto"
+                        | b"break"
+                        | b"continue"
+                )
+            })
+        });
+        if effect {
+            out.push(name.text().to_vec());
+        }
+    }
+    out.sort();
+    out.dedup();
+    out
 }
 
 /// A body that stands for a function the lowering does not understand.
@@ -253,6 +304,8 @@ struct Fn<'a, 's> {
     flat: u32,
     /// The `sizeof` and similar expressions so far.
     sizes: u32,
+    /// The local variables declared without a value so far, with their names.
+    uninitialized: Vec<(NodeId, &'a [u8])>,
     /// Blocks of labels placed a second time, sealed at the end.
     unnamed: Vec<BlockId>,
     depth: u32,
@@ -280,6 +333,7 @@ impl<'a, 's> Fn<'a, 's> {
             by_name: HashMap::new(),
             flat: 0,
             sizes: 0,
+            uninitialized: Vec::new(),
             unnamed: Vec::new(),
             depth: 0,
         };
@@ -714,7 +768,12 @@ impl<'a, 's> Fn<'a, 's> {
                 }
                 Some(expr) => Some(self.expr(expr)),
                 None => match storage {
-                    Some(Storage::Value) => Some(self.constant(Constant::Undef, at)),
+                    Some(Storage::Value) => {
+                        if let Some(token) = declarator_name(declarator) {
+                            self.uninitialized.push((init.id(), token.text()));
+                        }
+                        Some(self.constant(Constant::Undef, at))
+                    }
                     _ if object => None,
                     _ => Some(self.b.alloc(self.cur, None, at)),
                 },
@@ -1166,13 +1225,18 @@ impl<'a, 's> Fn<'a, 's> {
     /// The local variable an expression names, if it is only that.
     fn plain_local(&self, node: SyntaxNode<'a>) -> Lhs<'a> {
         let node = unparen(node);
-        if node.kind() == NAME_REF
-            && let Target::Decl(decl) = self.scopes.resolve(node)
-            && matches!(decl.kind, DeclKind::Local | DeclKind::Parameter)
-        {
-            return Lhs::Local(decl.node.id(), node.text());
+        if node.kind() != NAME_REF {
+            return Lhs::Opaque;
         }
-        Lhs::Opaque
+        match self.scopes.resolve(node) {
+            Target::Decl(decl) if matches!(decl.kind, DeclKind::Local | DeclKind::Parameter) => {
+                Lhs::Local(decl.node.id(), node.text())
+            }
+            Target::Unknown if self.by_name.contains_key(node.text()) => {
+                Lhs::Local(self.by_name[node.text()], node.text())
+            }
+            _ => Lhs::Opaque,
+        }
     }
 
     fn read(&mut self, lhs: Lhs<'a>, node: SyntaxNode<'a>) -> ValueId {
@@ -1314,26 +1378,46 @@ impl<'a, 's> Fn<'a, 's> {
             }
             return self.b.intrinsic(self.cur, "address", Vec::new(), at);
         }
+        if inner.kind() == PREFIX_EXPR
+            && inner.child_token(STAR).is_some()
+            && let Some(pointer) = inner.first_child()
+        {
+            return self.expr(pointer);
+        }
         let mut args = Vec::new();
-        match inner.kind() {
+        self.place_parts(inner, &mut args);
+        self.b.intrinsic(self.cur, "address", args, at)
+    }
+
+    /// The values an address of a place is computed from, without reading the place:
+    /// `&p->a.b[i]` needs `p` and `i`, and reads neither `p->a` nor `p->a.b`.
+    fn place_parts(&mut self, place: SyntaxNode<'a>, out: &mut Vec<ValueId>) {
+        let place = unparen(place);
+        match place.kind() {
             k if k == FIELD_EXPR => {
-                if let Some(base) = inner.first_child() {
-                    args.push(self.expr(base));
+                let Some(base) = place.first_child() else { return };
+                if place.child_token(ARROW).is_some() {
+                    out.push(self.expr(base));
+                } else {
+                    self.place_parts(base, out);
                 }
             }
             k if k == INDEX_EXPR => {
-                for part in inner.children() {
-                    args.push(self.expr(part));
+                let mut parts = place.children();
+                if let Some(base) = parts.next() {
+                    self.place_parts(base, out);
+                }
+                for index in parts {
+                    out.push(self.expr(index));
                 }
             }
-            k if k == PREFIX_EXPR && inner.child_token(STAR).is_some() => {
-                if let Some(pointer) = inner.first_child() {
-                    return self.expr(pointer);
+            k if k == PREFIX_EXPR && place.child_token(STAR).is_some() => {
+                if let Some(pointer) = place.first_child() {
+                    out.push(self.expr(pointer));
                 }
             }
-            _ => args.push(self.expr(inner)),
+            _ => out.push(self.expr(place)),
         }
-        self.b.intrinsic(self.cur, "address", args, at)
     }
 
     fn conditional(&mut self, node: SyntaxNode<'a>) -> ValueId {
@@ -1392,8 +1476,10 @@ impl<'a, 's> Fn<'a, 's> {
     fn call(&mut self, node: SyntaxNode<'a>) -> ValueId {
         let at = span(node);
         let Some(callee) = node.first_child() else { return self.opaque("call", Vec::new(), at) };
+        // A name that is a variable is called through it, unless the variable cannot hold
+        // a function, as `max = max(a, b)` calls a macro of the same name.
         let named = (callee.kind() == NAME_REF
-            && !matches!(self.scopes.resolve(callee), Target::Decl(d) if d.is_object()))
+            && !matches!(self.scopes.resolve(callee), Target::Decl(d) if d.is_object() && may_hold_function(&d)))
         .then(|| callee.text());
         let arguments: Vec<SyntaxNode<'a>> = node
             .child(ARG_LIST)
@@ -1438,8 +1524,16 @@ impl<'a, 's> Fn<'a, 's> {
                 args.push(value);
                 continue;
             }
-            // What a possible macro is given may not be evaluated as a C expression, as in
-            // assertions that compile to nothing: no paths split inside it.
+            // What a possible macro is given may not be evaluated as a C expression at
+            // all: it may be a type for `sizeof`, as `*p` in `alloc_obj(dev, *p)`, or an
+            // assertion that compiles to nothing. Unless it changes something, only the
+            // variables it names count as read; if it does, it is evaluated, with no paths
+            // split inside it.
+            if maybe_macro && !changes_anything(argument) {
+                let read = self.mentioned(argument);
+                args.push(self.b.intrinsic(self.cur, "macro", read, at));
+                continue;
+            }
             if maybe_macro {
                 self.flat += 1;
             }
@@ -1450,12 +1544,55 @@ impl<'a, 's> Fn<'a, 's> {
         }
         let (block, results) = self.b.call(self.cur, callee_value, args, 1, None, at);
         self.cur = block;
+        if !self.options.expanded && named.is_some_and(|n| macro_name(n) && !self.known(n)) {
+            // A macro of a header, by its name in capitals, may assign variables it does
+            // not name, as `CMD(id)` assigning `ret` does: those declared without a value
+            // are no longer known to be undefined.
+            for (decl, name) in self.uninitialized.clone() {
+                if self.vars.contains_key(&decl) {
+                    let value = self.b.intrinsic(self.cur, "macro", Vec::new(), at);
+                    self.assign(Lhs::Local(decl, name), value, at);
+                }
+            }
+        }
         if named.is_some_and(|n| NORETURN.contains(&n) || self.options.noreturn.iter().any(|r| r == n)) {
             self.b.terminate(self.cur, Terminator::Unreachable, at);
             self.dead();
         }
         results[0]
     }
+}
+
+/// Whether a name is spelled as the macros of headers usually are: capitals, digits and
+/// underscores, with at least one letter.
+fn macro_name(name: &[u8]) -> bool {
+    name.iter().any(u8::is_ascii_uppercase)
+        && name.iter().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || *b == b'_')
+}
+
+/// Whether a variable may hold a function to call: a pointer to a function, or a type
+/// name the file does not show.
+fn may_hold_function(decl: &crate::scope::Decl<'_>) -> bool {
+    use crate::types::Derived;
+    let Some(declarator) = decl.declarator else { return true };
+    match crate::types::derivations(declarator).as_deref() {
+        Some([Derived::Pointer { .. }, Derived::Function, ..] | [Derived::Function, ..]) | None => true,
+        // A type name of a header may be a pointer to a function.
+        Some([]) => decl.specifiers.is_some_and(|s| s.children().any(|c| c.kind() == TYPEDEF_NAME)),
+        Some(_) => false,
+    }
+}
+
+/// Whether an expression assigns, increments or decrements anything, or calls something.
+fn changes_anything(node: SyntaxNode<'_>) -> bool {
+    std::iter::once(node).chain(node.descendants()).any(|n| {
+        let kind = n.kind();
+        kind == ASSIGN_EXPR
+            || kind == CALL_EXPR
+            || kind == STMT_EXPR
+            || ((kind == PREFIX_EXPR || kind == POSTFIX_EXPR)
+                && n.child_tokens().any(|t| t.kind() == PLUS2 || t.kind() == MINUS2))
+    })
 }
 
 /// The condition inside `likely(c)`, `unlikely(c)` and `__builtin_expect(c, v)`, which

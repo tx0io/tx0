@@ -680,6 +680,15 @@ impl Analysis for PathAnalysis<'_, '_> {
             for &param in params {
                 d.remove(param);
             }
+            // An allocation passed on to a parameter is owned through the parameter from
+            // here on, so that facts lost when paths are merged in a loop lose the
+            // allocation rather than leave it with a value nothing frees any more.
+            for &a in &target.args {
+                if params.contains(&a) {
+                    continue;
+                }
+                d.remove_tag(a, Tag::Owned);
+            }
             for (i, facts) in passed.into_iter().enumerate() {
                 let Some(&param) = params.get(i + offset) else { continue };
                 for (tag, payload) in facts {
@@ -809,6 +818,30 @@ pub(crate) fn worth_solving(body: &Body) -> bool {
     })
 }
 
+/// Whether a load through a null constant only computes an offset, as
+/// `data - null_ptr->member` does with an array member: its value is used in address
+/// arithmetic and nothing else.
+fn offset_of_null(body: &Body, base: ValueId, inst: &Inst) -> bool {
+    let Inst::Load { dst, .. } = inst else { return false };
+    if !matches!(body.def_inst(base), Some(Inst::Const { value: Constant::Null | Constant::Int(0), .. })) {
+        return false;
+    }
+    let mut uses = 0;
+    let mut arithmetic = 0;
+    for block in &body.blocks {
+        for inst in &block.insts {
+            let mut here = 0;
+            inst.uses(|v| here += usize::from(v == *dst));
+            uses += here;
+            if here > 0 && matches!(inst, Inst::Op { op: OpKind::Add | OpKind::Sub, .. }) {
+                arithmetic += here;
+            }
+        }
+        block.term.uses(|v| uses += usize::from(v == *dst));
+    }
+    uses > 0 && uses == arithmetic
+}
+
 /// The name of the variable a value was assigned to.
 fn name_of(body: &Body, value: ValueId) -> Option<String> {
     let name = body.value(value).name.map(|s| body.symbol(s).to_owned())?;
@@ -850,6 +883,7 @@ impl<'b> Paths<'b> {
                     if let Some(base) = dereferenced(inst) {
                         let nulls = disjuncts.iter().filter(|d| facts.null(d, base) == Some(true)).count();
                         if nulls > 0
+                            && !offset_of_null(body, base, inst)
                             && let Some(name) = name_of(body, base)
                         {
                             out.push(Event::NullDeref { span, name, always: nulls == disjuncts.len() });
