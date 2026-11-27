@@ -317,6 +317,7 @@ finds and why it is precise.
 | `tx0/java:duplicate-condition` | default | warning | bug | a condition of an if-else chain repeats an earlier one |
 | `tx0/java:duplicate-factory-element` | default | warning | bug | `Set.of` or `Map.of` gets the same element or key twice and throws when it runs |
 | `tx0/java:duration-unit-mismatch` | default | error | bug | an amount converted to one time unit is passed together with another TimeUnit |
+| `tx0/java:empty-database-password` | default | error | security, cwe-521 | a database connection is opened with an empty password |
 | `tx0/java:equals-swapped-fields` | default | error | bug | equals compares a field of this object with a differently named field of the other |
 | `tx0/java:equals-unrelated-type` | default | warning | bug | `equals` compares a string or box with a value of another type, which is never equal |
 | `tx0/java:final-proxied-class` | default | error | bug | a class that the framework subclasses at run time is final, or an entity has final methods |
@@ -335,6 +336,7 @@ finds and why it is precise.
 | `tx0/java:impossible-mask` | default | warning | bug | a masked value is compared with a constant it can never equal, or always equals |
 | `tx0/java:index-removal-skips-element` | default | error | bug | elements are removed by index in a loop counting up, so the element after each removed one is skipped |
 | `tx0/java:inexact-bigdecimal-literal` | default | warning | bug | a `BigDecimal` is made from a floating-point literal it cannot hold exactly |
+| `tx0/java:insecure-xml-signature` | default | error | security, cwe-347 | the secure validation of XML signatures is switched off |
 | `tx0/java:int-bits-to-double` | default | warning | bug | `Double.longBitsToDouble` gets a 32-bit value, which it widens before decoding |
 | `tx0/java:invalid-chrono-unit` | default | error | bug | a date or time value is given a ChronoUnit it does not support, which throws |
 | `tx0/java:invalid-regex` | default | error | bug | a pattern string is malformed, so Pattern.compile throws |
@@ -368,11 +370,14 @@ finds and why it is precise.
 | `tx0/java:regex-unmatchable-anchor` | default | error | bug | a ^ or $ in a regular expression stands where it can never match, so the pattern never matches |
 | `tx0/java:regex-unmatched-backreference` | default | error | bug | a pattern refers back to a capture that does not exist yet at that point |
 | `tx0/java:reused-stream` | default | error | bug | a stream kept in a variable is operated on a second time, which throws |
+| `tx0/java:rpc-object-extensions` | default | error | security, cwe-502 | the vendor extensions of Apache XML-RPC are switched on, which lets requests deserialize objects |
 | `tx0/java:same-value-assertion` | default | error | bug | an assertion compares a value with itself, so it can never fail |
 | `tx0/java:scheduled-pool-max-size` | default | warning | bug | the maximum pool size of a ScheduledThreadPoolExecutor is set, which has no effect |
+| `tx0/java:security-debug-enabled` | default | error | security, cwe-489 | the debug mode of Spring Security is switched on |
 | `tx0/java:seeded-secure-random` | default | warning | security, cwe-336 | a `SecureRandom` gets a seed written in the source |
 | `tx0/java:self-assignment` | default | warning | bug | a variable is assigned to itself |
 | `tx0/java:self-bulk-operation` | default | warning | bug | a collection is passed to its own `addAll`, `removeAll`, `retainAll` or `containsAll` |
+| `tx0/java:session-fixation-off` | default | error | security, cwe-384 | the protection against session fixation is switched off |
 | `tx0/java:shared-iterator-state` | default | warning | bug | each call of `iterator()` hands out the same object, so all loops share one position |
 | `tx0/java:shift-range` | default | warning | bug | a shift distance is outside the range of the shifted type |
 | `tx0/java:signed-byte-read` | default | warning | bug | `read()` of an input stream returns a signed byte, so bytes above 127 look like the end |
@@ -385,6 +390,7 @@ finds and why it is precise.
 | `tx0/java:swapped-assign-operator` | default | warning | bug | `=+`, `=-` or `=!` is written where `+=`, `-=` or `!=` was likely meant |
 | `tx0/java:thread-run` | default | warning | bug, concurrency | `Thread.run` is called where `start` was meant |
 | `tx0/java:truncated-random` | default | warning | bug | a random fraction below 1 is cast to an integer type, which always gives 0 |
+| `tx0/java:trust-all-packages` | default | error | security, cwe-502 | an ActiveMQ connection factory is allowed to deserialize objects of every class |
 | `tx0/java:unchecked-read-cast` | default | warning | bug | the result of `read()` is cast to `char` or `byte` before the end of input is checked |
 | `tx0/java:unclosed-resource` | default | warning | bug, cwe-772 | a file, socket or archive is opened into a local variable and never closed nor handed on |
 | `tx0/java:unconditional-self-call` | default | error | bug | a method calls itself before anything else runs, so it never returns |
@@ -392,10 +398,12 @@ finds and why it is precise.
 | `tx0/java:unknown-path-variable` | default | error | bug | a path variable parameter names a variable that the path template does not have |
 | `tx0/java:unproxied-annotation` | default | warning | bug | a transaction, async or cache annotation sits on a private or static method, where a proxy cannot apply it |
 | `tx0/java:unsafe-lazy-init` | default | warning | bug, concurrency | a field is initialized lazily with a check outside the lock, but is not `volatile` |
+| `tx0/java:unsigned-jwt` | default | error | security, cwe-347 | a JSON Web Token is created or checked with the none algorithm, which has no signature |
 | `tx0/java:unthrown-exception` | default | warning | bug | an exception is created and dropped instead of thrown |
 | `tx0/java:untyped-to-array-cast` | default | warning | bug | the `Object[]` from `toArray()` is cast to a more specific array type |
 | `tx0/java:unused-stream` | default | warning | bug | a stream pipeline ends without a terminal operation, so none of its steps run |
 | `tx0/java:value-based-identity` | default | error | bug | values of a value-based class such as LocalDate or Optional are compared with == or != |
+| `tx0/java:weak-password-encoder` | default | error | security, cwe-916 | a password encoder keeps passwords readable or hashes them with a quick digest |
 | `tx0/java:week-year-pattern` | default | warning | bug | a date pattern with month and day uses `Y`, the week-based year, which is off by one around New Year |
 | `tx0/java:wrong-loop-direction` | default | warning | bug | a loop steps its counter away from the bound of its condition |
 | `tx0/java:zero-core-threads` | default | warning | bug, concurrency | a scheduled executor is built with a core pool size of 0, so its delayed tasks lack a thread |
@@ -406,6 +414,7 @@ finds and why it is precise.
 | `tx0/java:array-to-string` | recommended | warning | bug | an array is turned into a string or hash code by identity |
 | `tx0/java:assert-side-effect` | recommended | warning | bug | the condition of an `assert` changes state, which happens only when assertions are enabled |
 | `tx0/java:assignment-as-condition` | recommended | warning | bug | the condition of an `if`, loop or `?:` is an assignment rather than a comparison |
+| `tx0/java:basic-auth-header` | recommended | warning | security, cwe-522 | credentials are sent with HTTP basic authentication, which only encodes them |
 | `tx0/java:boolean-return-if` | recommended | warning | style | an `if` returns `true` in one branch and `false` in the other instead of returning its condition |
 | `tx0/java:boxed-identity` | recommended | warning | bug | boxed numbers are compared with `==` or `!=`, which compare references |
 | `tx0/java:boxing-constructor` | recommended | warning | deprecated, performance | a box is created with its deprecated constructor |
@@ -418,6 +427,7 @@ finds and why it is precise.
 | `tx0/java:compare-to-constant` | recommended | warning | bug | the result of `compareTo` or `compare` is compared with 1 or -1 |
 | `tx0/java:compare-to-wrong-type` | recommended | warning | bug | compareTo takes another type than the class compares itself with, so Comparable never calls it |
 | `tx0/java:constant-iv` | recommended | warning | security, cwe-329 | an initialization vector is a constant or an array of zeros |
+| `tx0/java:constant-salt` | recommended | warning | security, cwe-760 | a password is hashed with a salt written in the code |
 | `tx0/java:cookie-protection-off` | recommended | warning | security, cwe-614, cwe-1004 | a cookie's `Secure` or `HttpOnly` flag is switched off or never switched on |
 | `tx0/java:dead-local-variable` | recommended | warning | smell | a local variable is never read or written after its declaration |
 | `tx0/java:dead-private-field` | recommended | warning | smell | nothing in its file reads or writes a private field |
@@ -454,6 +464,7 @@ finds and why it is precise.
 | `tx0/java:integer-division` | recommended | warning | bug | an integer division is converted to a floating-point number after the fraction is lost |
 | `tx0/java:internal-api-import` | recommended | warning | smell | a class of the JDK's internal packages is imported |
 | `tx0/java:iterator-next-without-end` | recommended | warning | bug | next() of an iterator neither checks for the end nor delegates, so it fails with the wrong exception |
+| `tx0/java:javascript-interface` | recommended | warning | security, cwe-749 | a Java object is exposed to the scripts of a WebView |
 | `tx0/java:lock-on-get-class` | recommended | warning | bug, concurrency | a `synchronized` block locks `getClass()`, which differs between subclasses |
 | `tx0/java:modified-while-iterating` | recommended | warning | bug | a collection is changed inside an enhanced `for` loop over it |
 | `tx0/java:monitor-without-lock` | recommended | warning | bug, concurrency | `wait`, `notify` or `notifyAll` is called outside `synchronized` code |
@@ -466,6 +477,7 @@ finds and why it is precise.
 | `tx0/java:odd-remainder` | recommended | warning | bug | an odd check compares `% 2` with 1, which fails for negative numbers |
 | `tx0/java:overridable-call-in-constructor` | recommended | warning | bug | a constructor calls a method that a subclass can override before the subclass is set up |
 | `tx0/java:predictable-secret` | recommended | warning | security, cwe-330, cwe-338 | a secret such as a token or salt comes from a generator whose output can be predicted |
+| `tx0/java:public-temp-path` | recommended | warning | security, cwe-377 | a file is created at a fixed path in a directory that every user can write to |
 | `tx0/java:quadratic-string-building` | recommended | warning | performance | a string is extended with `+` on every pass of a loop, copying it each time |
 | `tx0/java:query-from-strings` | recommended | warning | security, cwe-89 | a database query is built by joining strings at run time |
 | `tx0/java:raw-empty-collection` | recommended | warning | smell | an empty collection constant of raw type is used instead of its typed factory method |
@@ -479,6 +491,7 @@ finds and why it is precise.
 | `tx0/java:regex-nested-quantifier` | recommended | warning | bug, security, cwe-1333 | a repeated part of a regular expression contains another unbounded repetition, which can take exponential time |
 | `tx0/java:regex-replace-literal` | recommended | warning | performance | `replaceAll` is given a pattern with no regular expression syntax |
 | `tx0/java:regex-unicode-case-missing` | recommended | warning | bug | a regular expression ignores case for letters beyond ASCII without the flag that makes it do so |
+| `tx0/java:requested-session-id` | recommended | warning | security, cwe-807 | the session id that the client sent is read and may be trusted |
 | `tx0/java:scale-sensitive-equals` | recommended | warning | bug | `BigDecimal.equals` is used, which also compares the scale, so `2.0` and `2.00` differ |
 | `tx0/java:shared-servlet-state` | recommended | warning | bug, security, cwe-362 | a servlet keeps per-request data in a mutable field that every thread sees |
 | `tx0/java:shared-unsafe-instance` | recommended | warning | bug, concurrency | a `static` field holds a formatter, calendar, digest or matcher, which is not thread-safe |
@@ -504,8 +517,10 @@ finds and why it is precise.
 | `tx0/java:wait-holding-two-locks` | recommended | warning | bug | wait() is called while two monitors are held, so the outer one stays locked while waiting |
 | `tx0/java:wait-outside-loop` | recommended | warning | bug, concurrency | `wait()` is called without a loop that checks the condition again |
 | `tx0/java:weak-crypto-algorithm` | recommended | warning | security, cwe-327, cwe-328 | a digest, cipher or protocol known to be broken is requested by name |
+| `tx0/java:webview-file-access` | recommended | warning | security, cwe-200 | a WebView is allowed to read local files, to run its debugger, or to expose Java objects to scripts |
 | `tx0/java:world-writable-file` | recommended | warning | security, cwe-732 | a file is given permissions that let every user of the machine change or read it |
 | `tx0/java:accessibility-override` | strict | warning | security, cwe-284 | reflection switches off the access checks of a member |
+| `tx0/java:any-http-method-mapping` | strict | warning | security, cwe-352 | a request handler is mapped without naming its HTTP methods, so it answers all of them |
 | `tx0/java:bare-block` | strict | warning | style | a block stands among statements without a statement that owns it |
 | `tx0/java:bool-literal-comparison` | strict | warning | style | a value is compared with `true` or `false` |
 | `tx0/java:boolean-ternary` | strict | warning | style | a conditional expression chooses between `true` and `false` |
@@ -515,6 +530,7 @@ finds and why it is precise.
 | `tx0/java:class-literal-is-instance` | strict | warning | style | `isInstance` is called on a class literal instead of using `instanceof` |
 | `tx0/java:code-in-comment` | strict | warning | maintainability | a comment holds code that was switched off |
 | `tx0/java:collapsible-if` | strict | warning | style | an `if` contains only another `if`, and neither has an `else` |
+| `tx0/java:command-path-lookup` | strict | warning | security, cwe-426 | an operating system command is started by a bare name, found through the PATH |
 | `tx0/java:concat-in-append` | strict | warning | performance | the argument of `StringBuilder.append` is built with `+` |
 | `tx0/java:console-output` | strict | warning | smell | output is written to standard output or standard error directly |
 | `tx0/java:constant-interface` | strict | warning | smell | an interface declares only constants |
@@ -526,6 +542,7 @@ finds and why it is precise.
 | `tx0/java:diamond` | strict | warning | style | the type arguments of an instance creation repeat those of the declared type |
 | `tx0/java:early-thread-start` | strict | warning | concurrency | a constructor starts a thread before the object is fully built |
 | `tx0/java:empty-method` | strict | warning | smell | a method has an empty body without a comment |
+| `tx0/java:external-storage` | strict | warning | security, cwe-922 | files are kept in the external storage of an Android device, which other apps can read |
 | `tx0/java:field-count` | strict | warning | maintainability | the number of fields of a class is above the limit |
 | `tx0/java:field-naming` | strict | warning | style | the name of a field does not match the configured pattern |
 | `tx0/java:for-as-while` | strict | warning | style | a `for` loop has only a condition, like a `while` loop |
@@ -589,6 +606,7 @@ finds and why it is precise.
 | `tx0/java:type-naming` | strict | warning | style | a class, interface, enum or record name does not match the configured pattern |
 | `tx0/java:type-parameter-naming` | strict | warning | style | the name of a type parameter does not match the configured pattern |
 | `tx0/java:unencrypted-url` | strict | warning | security, cwe-319 | a connection address uses a protocol without encryption |
+| `tx0/java:webview-javascript-enabled` | strict | warning | security, cwe-79 | JavaScript is switched on for a WebView |
 
 ## C
 

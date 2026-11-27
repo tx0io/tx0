@@ -9,6 +9,7 @@ use tx0_rule::Rule;
 mod abs_of_hash;
 mod accessibility_override;
 mod accessor_wrong_field;
+mod any_http_method_mapping;
 mod any_origin_allowed;
 mod append_object_stream;
 mod arithmetic_comparator;
@@ -19,6 +20,7 @@ mod assertion_type_mismatch;
 mod assignment_as_condition;
 mod atomic_equals;
 mod bare_block;
+mod basic_auth_header;
 mod bool_literal_comparison;
 mod boolean_return_if;
 mod boolean_ternary;
@@ -37,6 +39,7 @@ mod cleartext_url;
 mod clone_without_super;
 mod collapsible_if;
 mod command_from_strings;
+mod command_path_lookup;
 mod commented_out_code;
 mod compare_min_value;
 mod compare_subtraction;
@@ -49,6 +52,7 @@ mod constant_interface;
 mod constant_iv;
 mod constant_naming;
 mod constant_overflow;
+mod constant_salt;
 mod cookie_protection_off;
 mod csrf_disabled;
 mod cyclomatic_complexity;
@@ -66,6 +70,7 @@ mod duration_unit_mismatch;
 mod early_thread_start;
 mod empty_block;
 mod empty_catch;
+mod empty_database_password;
 mod empty_method;
 mod equals_crossed_fields;
 mod equals_null;
@@ -76,6 +81,7 @@ mod equals_without_hashcode;
 mod exception_name_mismatch;
 mod explicit_gc;
 mod exposed_static_state;
+mod external_storage;
 mod externalizable_without_no_arg;
 mod facts;
 mod field_naming;
@@ -110,6 +116,7 @@ mod impossible_mask;
 mod incomplete_copy_constructor;
 mod index_of_positive;
 mod inexact_bigdecimal_literal;
+mod insecure_xml_signature;
 mod instantiable_utility_class;
 mod int_bits_to_double;
 mod int_product_widened;
@@ -119,6 +126,7 @@ mod invalid_regex;
 mod inverted_clamp;
 mod invisible_annotation_lookup;
 mod iterator_next_without_end;
+mod javascript_interface;
 mod jdbc_index_zero;
 mod key_set_lookup;
 mod keyword_as_name;
@@ -190,6 +198,7 @@ mod predictable_secret;
 mod primitive_array_as_list;
 mod print_stack_trace;
 mod process_exit;
+mod public_temp_path;
 mod quadratic_string_building;
 mod query_from_strings;
 mod raw_empty_collection;
@@ -220,16 +229,19 @@ mod regex_unmatchable_anchor;
 mod regex_unmatched_backreference;
 mod remove_in_ascending_loop;
 mod repeated_string;
+mod requested_session_id;
 mod return_fresh_local;
 mod reused_stream;
 mod same_value_assertion;
 mod scale_sensitive_equals;
 mod scheduled_pool_max_size;
+mod security_debug_enabled;
 mod seeded_secure_random;
 mod self_assignment;
 mod self_bulk_operation;
 mod serializable_inner_class;
 mod servlet_instance_field;
+mod session_fixation_off;
 mod shared_iterator_state;
 mod shared_temp_file;
 mod shared_unsafe_instance;
@@ -265,6 +277,7 @@ mod too_many_parameters;
 mod too_many_returns;
 mod truncated_random;
 mod trust_all_certificates;
+mod trust_all_packages;
 mod type_naming;
 mod type_parameter_naming;
 mod unchecked_optional_get;
@@ -277,6 +290,7 @@ mod unknown_path_variable;
 mod unlock_outside_finally;
 mod unproxied_annotation;
 mod unsafe_lazy_init;
+mod unsigned_jwt;
 mod unsupported_temporal_unit;
 mod unsynchronized_getter;
 mod unthrown_exception;
@@ -294,11 +308,15 @@ mod volatile_compound;
 mod wait_holding_two_locks;
 mod wait_outside_loop;
 mod weak_crypto_algorithm;
+mod weak_password_encoder;
+mod webview_file_access;
+mod webview_javascript_enabled;
 mod week_year_pattern;
 mod weighted_complexity;
 mod wildcard_import;
 mod world_writable_file;
 mod wrong_loop_direction;
+mod xml_rpc_extensions;
 mod zero_core_threads;
 mod zero_divisor;
 
@@ -315,6 +333,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
     rules.extend(design());
     rules.extend(api_misuse());
     rules.extend(smells_and_conventions());
+    rules.extend(security_patterns());
     rules.extend(frameworks_and_tests());
     rules.extend(regular_expressions());
     rules.extend(local_bugs());
@@ -670,6 +689,29 @@ fn frameworks_and_tests() -> Vec<Box<dyn Rule>> {
     ]
 }
 
+/// Security patterns that syntax and names show: deserialization, `WebViews`, passwords, paths and tokens.
+fn security_patterns() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(trust_all_packages::TrustAllPackages::new()),
+        Box::new(xml_rpc_extensions::XmlRpcExtensions::new()),
+        Box::new(webview_file_access::WebviewFileAccess::new()),
+        Box::new(webview_javascript_enabled::WebviewJavascriptEnabled::new()),
+        Box::new(javascript_interface::JavascriptInterface::new()),
+        Box::new(security_debug_enabled::SecurityDebugEnabled::new()),
+        Box::new(empty_database_password::EmptyDatabasePassword::new()),
+        Box::new(weak_password_encoder::WeakPasswordEncoder::new()),
+        Box::new(command_path_lookup::CommandPathLookup::new()),
+        Box::new(insecure_xml_signature::InsecureXmlSignature::new()),
+        Box::new(external_storage::ExternalStorage::new()),
+        Box::new(public_temp_path::PublicTempPath::new()),
+        Box::new(unsigned_jwt::UnsignedJwt::new()),
+        Box::new(any_http_method_mapping::AnyHttpMethodMapping::new()),
+        Box::new(constant_salt::ConstantSalt::new()),
+        Box::new(session_fixation_off::SessionFixationOff::new()),
+        Box::new(requested_session_id::RequestedSessionId::new()),
+        Box::new(basic_auth_header::BasicAuthHeader::new()),
+    ]
+}
 
 
 /// Metadata of a rule in the `tx0/java` package, at version 1 and without parameters.
