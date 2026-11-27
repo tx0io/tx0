@@ -304,3 +304,26 @@ fn fix_without_ids_changes_nothing() {
     }
     assert_eq!(project.read("p.go"), go);
 }
+
+#[test]
+fn paths_that_name_nothing_are_errors_and_links_to_the_tree_are_followed() {
+    let project = Project::new();
+    project.write("main.go", GO_BAD);
+    let replies = session(&project, &["mcp"], &[&call(1, "check", r#"{"paths":["does/not/exist.go"]}"#)]);
+    let (text, error) = result_text(&replies[0]);
+    assert!(error, "{text}");
+    assert!(text.contains("`does/not/exist.go` is not in the tree"), "{text}");
+
+    #[cfg(unix)]
+    {
+        let link = project.outside("link");
+        std::os::unix::fs::symlink(project.root(), &link).unwrap();
+        let through = link.join("main.go");
+        let arguments =
+            format!(r#"{{"paths":[{}]}}"#, Value::String(through.display().to_string()).to_json());
+        let replies = session(&project, &["mcp"], &[&call(1, "check", &arguments)]);
+        let (text, error) = result_text(&replies[0]);
+        assert!(!error, "{text}");
+        assert!(text.starts_with("tx0: 1 finding"), "{text}");
+    }
+}

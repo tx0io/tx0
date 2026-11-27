@@ -159,9 +159,16 @@ impl Server<'_> {
     /// A path of the tree from a tool argument: relative to the root, or absolute within it.
     fn relative(&self, path: &str) -> Result<String, String> {
         let path = Path::new(path);
+        // The root is canonical; an absolute path may reach it through a symbolic link.
+        let canonical;
         let relative = if path.is_absolute() {
-            path.strip_prefix(&self.root)
-                .map_err(|_| format!("{} is outside the tree {}", path.display(), self.root.display()))?
+            let outside = || format!("{} is outside the tree {}", path.display(), self.root.display());
+            if let Ok(inside) = path.strip_prefix(&self.root) {
+                inside
+            } else {
+                canonical = std::fs::canonicalize(path).map_err(|_| outside())?;
+                canonical.strip_prefix(&self.root).map_err(|_| outside())?
+            }
         } else {
             path
         };
@@ -180,6 +187,14 @@ impl Server<'_> {
             if path.is_empty() {
                 scope.clear();
                 break;
+            }
+            // A path that names nothing would check nothing, and "no findings" would read as
+            // a pass.
+            if !self.root.join(&path).exists() {
+                return Err(format!(
+                    "`{path}` is not in the tree {}; paths are relative to it",
+                    self.root.display()
+                ));
             }
             scope.push(path);
         }
