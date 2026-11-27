@@ -16,6 +16,11 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   RUSTFLAGS: -D warnings
+  # Without debug info the hundreds of test binaries fit on a runner's disk, and they link
+  # faster; CI does not need it, and incremental builds do not survive the job anyway.
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  CARGO_PROFILE_TEST_DEBUG: "0"
 
 jobs:
   check:
