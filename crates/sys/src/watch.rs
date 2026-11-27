@@ -9,6 +9,7 @@
 use std::collections::HashMap;
 use std::io;
 use std::path::Path;
+use std::time::Duration;
 
 /// Something changed.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -91,11 +92,23 @@ impl Watcher {
     /// If reading from the system fails.
     pub fn pending(&mut self) -> io::Result<Vec<Event>> {
         let mut events = Vec::new();
-        while self.inner.readable()? {
+        while self.inner.readable_within(Duration::ZERO)? {
             let len = self.inner.read(&mut self.buffer)?;
             self.decode(len, &mut events);
         }
         Ok(events)
+    }
+
+    /// Like [`Watcher::wait`], but returns no events once `timeout` passes without any.
+    ///
+    /// # Errors
+    ///
+    /// If reading from the system fails.
+    pub fn wait_for(&mut self, timeout: Duration) -> io::Result<Vec<Event>> {
+        if !self.inner.readable_within(timeout)? {
+            return Ok(Vec::new());
+        }
+        self.wait()
     }
 
     fn decode(&mut self, len: usize, events: &mut Vec<Event>) {
@@ -191,9 +204,9 @@ mod imp {
             Ok(descriptor)
         }
 
-        /// Whether events wait to be read.
-        pub(super) fn readable(&self) -> io::Result<bool> {
-            Ok(crate::unix::wait_readable(&[self.fd], Some(std::time::Duration::ZERO))?[0])
+        /// Whether events wait to be read, or arrive within `timeout`.
+        pub(super) fn readable_within(&self, timeout: std::time::Duration) -> io::Result<bool> {
+            Ok(crate::unix::wait_readable(&[self.fd], Some(timeout))?[0])
         }
 
         pub(super) fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
@@ -255,7 +268,7 @@ mod imp {
             unreachable!("no watcher can be created on this system")
         }
 
-        pub(super) fn readable(&self) -> io::Result<bool> {
+        pub(super) fn readable_within(&self, _: std::time::Duration) -> io::Result<bool> {
             unreachable!("no watcher can be created on this system")
         }
 

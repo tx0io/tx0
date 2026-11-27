@@ -410,11 +410,21 @@ impl State {
     }
 
     pub(crate) fn save(&self, index: &Index) -> Result<(), Error> {
-        let temp = self.index.with_extension("new");
-        fs::write(&temp, index.encode())
-            .and_then(|()| fs::rename(&temp, &self.index))
-            .map_err(|e| Error::Io(self.index.clone(), e))
+        write_index(&self.index, &index.encode())
     }
+
+    /// Writes the index on a thread of its own and returns the thread, so that a large
+    /// index being written holds up nothing else.
+    pub(crate) fn save_in_background(&self, index: &Index) -> std::thread::JoinHandle<Result<(), Error>> {
+        let (path, bytes) = (self.index.clone(), index.encode());
+        std::thread::spawn(move || write_index(&path, &bytes))
+    }
+}
+
+/// Replaces the index file through a temporary file, so readers see the old or the new.
+fn write_index(path: &Path, bytes: &[u8]) -> Result<(), Error> {
+    let temp = path.with_extension("new");
+    fs::write(&temp, bytes).and_then(|()| fs::rename(&temp, path)).map_err(|e| Error::Io(path.to_owned(), e))
 }
 
 #[cfg(unix)]
@@ -532,8 +542,23 @@ pub fn watch(
     out.flush().map_err(output)?;
 
     let mut remaining = batches;
+    // The index is written when the changes pause, on a thread of its own, so a burst of
+    // saves is answered at once and writing a large index never holds up the next change.
+    let mut unsaved = false;
+    let mut saving: Option<std::thread::JoinHandle<Result<(), Error>>> = None;
+    let finish = |saving: Option<std::thread::JoinHandle<Result<(), Error>>>| {
+        saving.map_or(Ok(()), |thread| thread.join().unwrap_or(Ok(())))
+    };
     while remaining != Some(0) {
-        let events = watcher.wait().map_err(io_error)?;
+        let events = if unsaved { watcher.wait_for(QUIET) } else { watcher.wait() }.map_err(io_error)?;
+        if events.is_empty() {
+            if unsaved {
+                finish(saving.take())?;
+                saving = Some(state.save_in_background(&index));
+                unsaved = false;
+            }
+            continue;
+        }
         let start = Instant::now();
         let structural = events.iter().any(|event| match event {
             Event::Rescan => true,
@@ -565,11 +590,18 @@ pub fn watch(
         }
         writeln!(out, "  index updated in {:.2} ms", elapsed.as_secs_f64() * 1000.0).map_err(output)?;
         out.flush().map_err(output)?;
-        state.save(&index)?;
+        unsaved = true;
         remaining = remaining.map(|n| n - 1);
+    }
+    finish(saving)?;
+    if unsaved {
+        state.save(&index)?;
     }
     Ok(())
 }
+
+/// How long `tx0 watch` waits for more changes before it writes the index.
+const QUIET: std::time::Duration = std::time::Duration::from_millis(150);
 
 /// Watches `dir` and every directory below it that belongs to the tree.
 pub(crate) fn watch_below(watcher: &mut Watcher, scope: &mut Scope, dir: &str) -> io::Result<()> {
