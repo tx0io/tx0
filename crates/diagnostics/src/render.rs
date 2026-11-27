@@ -133,11 +133,15 @@ pub fn json_lines(
     status: Option<&[Status]>,
     sources: &Sources<'_>,
 ) -> String {
-    let mut cache = BTreeMap::new();
+    // Findings come sorted by path, so the line index of one file serves a run of them.
+    let mut current: Option<(&str, Option<LineIndex>)> = None;
     let mut out = String::new();
     for (i, finding) in findings.iter().enumerate() {
-        locate(sources, &mut cache, &finding.path);
-        let mut w = Writer::new();
+        if current.as_ref().is_none_or(|(path, _)| *path != finding.path) {
+            current = Some((&finding.path, sources.get(finding.path.as_str()).map(|t| LineIndex::new(t))));
+        }
+        let index = current.as_ref().and_then(|(_, index)| index.as_ref());
+        let mut w = Writer::appending(std::mem::take(&mut out));
         w.begin_object();
         if let Some(id) = ids.get(i) {
             w.field("id", id);
@@ -149,11 +153,11 @@ pub fn json_lines(
         if let Some(status) = status.and_then(|s| s.get(i)) {
             w.field("status", status.as_str());
         }
-        write_range(&mut w, "range", &cache, &finding.path, finding.span);
+        write_range(&mut w, "range", index, finding.span);
         w.key("labels").begin_array();
         for label in &finding.labels {
             w.begin_object().field("message", &label.message);
-            write_range(&mut w, "range", &cache, &finding.path, label.span);
+            write_range(&mut w, "range", index, label.span);
             w.end_object();
         }
         w.end_array();
@@ -174,27 +178,28 @@ pub fn json_lines(
                 w.key("edits").begin_array();
                 for edit in &fix.edits {
                     w.begin_object();
-                    write_range(&mut w, "range", &cache, &finding.path, edit.span);
+                    write_range(&mut w, "range", index, edit.span);
                     w.field("replacement", &edit.replacement).end_object();
                 }
                 w.end_array().end_object();
             }
         }
         w.end_object();
-        out.push_str(&w.finish());
+        out = w.finish();
         out.push('\n');
     }
     out
 }
 
-fn write_range(w: &mut Writer, key: &str, cache: &BTreeMap<&str, Located<'_>>, path: &str, span: Span) {
-    let (start, end) = (position(cache, path, span.start), position(cache, path, span.end));
+/// A range with one-based lines and columns in UTF-8 bytes; without an index, which happens
+/// when the source cannot be read, lines and columns are 1.
+fn write_range(w: &mut Writer, key: &str, index: Option<&LineIndex>, span: Span) {
+    let at = |offset| index.map_or((0, 0), |index| index.line_column(offset));
+    let (start, end) = (at(span.start), at(span.end));
     w.key(key).begin_object();
     w.field_number("start_offset", span.start.into()).field_number("end_offset", span.end.into());
-    w.field_number("start_line", u64::from(start.line) + 1)
-        .field_number("start_column", u64::from(start.column_utf8) + 1);
-    w.field_number("end_line", u64::from(end.line) + 1)
-        .field_number("end_column", u64::from(end.column_utf8) + 1);
+    w.field_number("start_line", u64::from(start.0) + 1).field_number("start_column", u64::from(start.1) + 1);
+    w.field_number("end_line", u64::from(end.0) + 1).field_number("end_column", u64::from(end.1) + 1);
     w.end_object();
 }
 

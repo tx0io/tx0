@@ -160,16 +160,22 @@ pub fn run(args: &[String], context: &Context, out: &mut dyn Write) -> Result<()
 
 /// The processor time and peak memory of this process so far, where the system says.
 fn usage() -> Option<String> {
+    let (user, system) = cpu_time()?;
+    let status = fs::read_to_string("/proc/self/status").ok()?;
+    let peak = status.lines().find_map(|l| l.strip_prefix("VmHWM:"))?.trim().trim_end_matches(" kB");
+    let peak: u64 = peak.parse().ok()?;
+    Some(format!("cpu: user {user} ms, system {system} ms, peak memory {} MB", peak / 1024))
+}
+
+/// User and system time of this process in milliseconds, on Linux.
+fn cpu_time() -> Option<(u64, u64)> {
     // Fields 14 and 15 of /proc/self/stat, after the command name in parentheses, are the
     // user and system time in clock ticks, which are hundredths of a second on Linux.
     let stat = fs::read_to_string("/proc/self/stat").ok()?;
     let mut fields = stat.get(stat.rfind(')')? + 2..)?.split(' ');
     let user: u64 = fields.nth(11)?.parse().ok()?;
     let system: u64 = fields.next()?.parse().ok()?;
-    let status = fs::read_to_string("/proc/self/status").ok()?;
-    let peak = status.lines().find_map(|l| l.strip_prefix("VmHWM:"))?.trim().trim_end_matches(" kB");
-    let peak: u64 = peak.parse().ok()?;
-    Some(format!("cpu: user {} ms, system {} ms, peak memory {} MB", user * 10, system * 10, peak / 1024))
+    Some((user * 10, system * 10))
 }
 
 fn command(args: &[&str], context: &Context, out: &mut dyn Write) -> Result<(), Error> {
@@ -376,11 +382,17 @@ pub(crate) fn within(scope: &[String], path: &str) -> bool {
 }
 
 /// Times a step and reports it on standard error if asked to.
+/// With the processor time, which a busy machine does not inflate as much as the elapsed time.
 pub(crate) fn timed<T>(context: &Context, step: &str, f: impl FnOnce() -> T) -> T {
+    let cpu = if context.timings { cpu_time() } else { None };
     let start = Instant::now();
     let value = f();
     if context.timings {
-        eprintln!("{step}: {:.1} ms", start.elapsed().as_secs_f64() * 1000.0);
+        let elapsed = start.elapsed().as_secs_f64() * 1000.0;
+        match cpu.zip(cpu_time()) {
+            Some(((u0, s0), (u1, s1))) => eprintln!("{step}: {elapsed:.1} ms (cpu {} ms)", u1 + s1 - u0 - s0),
+            None => eprintln!("{step}: {elapsed:.1} ms"),
+        }
     }
     value
 }

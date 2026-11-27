@@ -46,6 +46,15 @@ impl LineIndex {
         Some((start, end))
     }
 
+    /// Line and column in UTF-8 bytes of a byte offset, which need not look at the text.
+    /// Offsets past the end are clamped to it.
+    #[must_use]
+    pub fn line_column(&self, offset: u32) -> (u32, u32) {
+        let offset = offset.min(self.len);
+        let line = self.starts.partition_point(|&start| start <= offset) - 1;
+        (u32::try_from(line).unwrap_or(u32::MAX), offset - self.starts[line])
+    }
+
     /// Position of a byte offset in `text`, which must be the text this index was built
     /// from. Offsets past the end are clamped to it.
     #[must_use]
