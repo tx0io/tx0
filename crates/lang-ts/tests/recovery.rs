@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 
 use support::generate::{Program, Tok};
 use tx0_fingerprint::Fingerprint;
-use tx0_testkit::{Rng, for_each_seed};
+use tx0_testkit::Rng;
 use tx0_ts::Dialect;
 
 fn item_fingerprints(text: &str, dialect: Dialect) -> Vec<Fingerprint> {
@@ -23,7 +23,8 @@ fn item_fingerprints(text: &str, dialect: Dialect) -> Vec<Fingerprint> {
 /// with `damage`, over many programs.
 fn preserved(damage: fn(&mut Rng, &mut Vec<Tok>) -> bool) -> f64 {
     let (mut kept, mut total) = (0usize, 0usize);
-    for_each_seed(2_000, |seed| {
+    // A share is measured on a fixed sample, whatever `TX0_CASES` asks of the other tests.
+    (0..2_000u64).for_each(|seed| {
         let mut rng = Rng::new(seed);
         let dialect = *rng.pick(&[Dialect::TYPESCRIPT, Dialect::TSX, Dialect::JAVASCRIPT]);
         let mut program = Program::random(seed, dialect);
