@@ -6,6 +6,7 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_rule::Rule;
 
+mod append_after_make_length;
 mod append_nothing;
 mod archive_entry_path;
 mod atomic_result_assigned;
@@ -63,10 +64,12 @@ mod long_file;
 mod long_function;
 mod long_line;
 mod long_parameter_list;
+mod loop_runs_once;
 mod lost_cancel;
 mod mergeable_cases;
 mod mismatched_unlock;
 mod negated_equality;
+mod nil_check_after_use;
 mod nil_context;
 mod nil_dereference;
 mod old_tls_version;
@@ -75,6 +78,7 @@ mod predictable_random_secret;
 mod printf;
 mod profiling_endpoint_import;
 mod receiver_name_mismatch;
+mod recursive_string_method;
 mod redundant_break;
 mod redundant_return;
 mod reflect_value_equality;
@@ -109,10 +113,12 @@ mod trim_cutset_repeats;
 mod unbounded_decompression;
 mod unbuffered_signal_channel;
 mod unchecked_close_write;
+mod unconditional_recursion;
 mod underscore_name;
 mod unescaped_template_content;
 mod ungrouped_parameters;
 mod unreachable_code;
+mod unread_error;
 mod use_after_close;
 mod waitgroup_add_in_goroutine;
 mod weak_cipher;
@@ -210,6 +216,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(unbounded_decompression::UnboundedDecompression::new()),
         Box::new(unescaped_template_content::UnescapedTemplateContent::new()),
         Box::new(world_writable_file::WorldWritableFile::new()),
+        Box::new(append_after_make_length::AppendAfterMakeLength::new()),
         Box::new(blank_range_variable::BlankRangeVariable::new()),
         Box::new(compare_for_equality::CompareForEquality::new()),
         Box::new(complex_condition::ComplexCondition::new()),
@@ -229,9 +236,12 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(long_function::LongFunction::new()),
         Box::new(long_line::LongLine::new()),
         Box::new(long_parameter_list::LongParameterList::new()),
+        Box::new(loop_runs_once::LoopRunsOnce::new()),
         Box::new(negated_equality::NegatedEquality::new()),
+        Box::new(nil_check_after_use::NilCheckAfterUse::new()),
         Box::new(parenthesized_condition::ParenthesizedCondition::new()),
         Box::new(receiver_name_mismatch::ReceiverNameMismatch::new()),
+        Box::new(recursive_string_method::RecursiveStringMethod::new()),
         Box::new(redundant_return::RedundantReturn::new()),
         Box::new(repeated_string_literal::RepeatedStringLiteral::new()),
         Box::new(shadowed_builtin::ShadowedBuiltin::new()),
@@ -240,8 +250,10 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(switch_in_case::SwitchInCase::new()),
         Box::new(task_comment::TaskComment::new()),
         Box::new(too_many_returns::TooManyReturns::new()),
+        Box::new(unconditional_recursion::UnconditionalRecursion::new()),
         Box::new(underscore_name::UnderscoreName::new()),
         Box::new(ungrouped_parameters::UngroupedParameters::new()),
+        Box::new(unread_error::UnreadError::new()),
     ]
 }
 
