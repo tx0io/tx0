@@ -32,6 +32,7 @@ mod check_after_dereference;
 mod check_then_open;
 mod chroot_without_chdir;
 mod code_before_first_case;
+mod cognitive_complexity;
 mod collapsible_if;
 mod comma_in_condition;
 mod comment_opens_inside_comment;
@@ -39,6 +40,7 @@ mod commented_out_code;
 mod compare_result_as_condition;
 mod comparison_outside_type_range;
 mod comparison_result_as_one;
+mod conditional_directive_depth;
 mod constant_assignment_condition;
 mod constant_if_condition;
 mod constant_index_out_of_bounds;
@@ -57,6 +59,7 @@ mod duplicate_case;
 mod duplicate_condition;
 mod duplicate_include;
 mod else_after_jump;
+mod else_if_without_else;
 mod empty_block;
 mod empty_if_body;
 mod empty_loop_body;
@@ -95,7 +98,9 @@ mod invalid_open_mode;
 mod large_stack_array;
 mod leak_on_early_return;
 mod line_comment_continued;
+mod line_length;
 mod local_address_in_global;
+mod local_variable_count;
 mod loop_counter_assigned;
 mod loop_counter_wrong_direction;
 mod loop_past_array_end;
@@ -124,12 +129,15 @@ mod nested_sizeof;
 mod nesting_depth;
 mod non_reentrant_function;
 mod not_precedence;
+mod null_check_before_free;
 mod null_dereference;
 mod null_on_some_path;
 mod obsolete_posix_function;
+mod octal_literal;
 mod old_style_definition;
 mod open_create_without_mode;
 mod parameter_count;
+mod parameter_reassigned;
 mod parts;
 mod pointer_ordered_with_zero;
 mod pointer_to_narrow_integer;
@@ -141,6 +149,7 @@ mod redundant_boolean_conditional;
 mod register_storage;
 mod release_mismatch;
 mod remainder_by_one;
+mod reserved_identifier;
 mod return_count;
 mod return_freed_pointer;
 mod return_local_address;
@@ -156,14 +165,17 @@ mod shift_into_sign_bit;
 mod shift_range;
 mod signal_handler_unsafe_call;
 mod signed_one_bit_field;
+mod single_case_switch;
 mod sizeof_array_parameter;
 mod sizeof_division_mismatch;
 mod sizeof_literal;
 mod sizeof_pointer_allocation;
 mod sizeof_pointer_length;
 mod sizeof_side_effect;
+mod source_file_included;
 mod sprintf_reads_destination;
 mod sscanf_unbounded_string;
+mod static_function_in_header;
 mod stray_semicolon;
 mod stream_character_in_char;
 mod stream_not_closed;
@@ -171,16 +183,20 @@ mod string_comparison;
 mod string_list_missing_comma;
 mod string_literal_pointer;
 mod string_literal_write;
+mod strlen_emptiness_test;
 mod strlen_in_loop_condition;
 mod strlen_offset_allocation;
 mod strncat_size;
 mod strncmp_short_length;
 mod strncpy_source_length;
+mod struct_field_count;
+mod switch_case_count;
 mod switch_missing_enumerator;
 mod switch_without_default;
 mod time_in_narrow_integer;
 mod tls_verification_disabled;
 mod todo_comment;
+mod trigraph_in_string;
 mod unbounded_sprintf;
 mod unbounded_string_copy;
 mod unchecked_allocation_use;
@@ -188,12 +204,17 @@ mod unchecked_number_parse;
 mod uninitialized_read;
 mod unreachable_code;
 mod unsequenced_modification;
+mod unsigned_negation;
 mod unsigned_zero_comparison;
 mod unused_label;
 mod unused_local_variable;
+mod unused_macro;
+mod unused_parameter;
 mod unused_static_function;
+mod unused_static_variable;
 mod use_after_close;
 mod use_after_free;
+mod variable_length_array;
 mod vfork_call;
 mod void_main;
 mod weak_cryptography;
@@ -390,6 +411,27 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(group_dropped_after_user::GroupDroppedAfterUser::new()),
         Box::new(hardcoded_ip_address::HardcodedIpAddress::new()),
         Box::new(obsolete_posix_function::ObsoletePosixFunction::new()),
+        Box::new(octal_literal::OctalLiteral::new()),
+        Box::new(variable_length_array::VariableLengthArray::new()),
+        Box::new(unused_static_variable::UnusedStaticVariable::new()),
+        Box::new(unused_macro::UnusedMacro::new()),
+        Box::new(source_file_included::SourceFileIncluded::new()),
+        Box::new(reserved_identifier::ReservedIdentifier::new()),
+        Box::new(null_check_before_free::NullCheckBeforeFree::new()),
+        Box::new(single_case_switch::SingleCaseSwitch::new()),
+        Box::new(else_if_without_else::ElseIfWithoutElse::new()),
+        Box::new(strlen_emptiness_test::StrlenEmptinessTest::new()),
+        Box::new(unsigned_negation::UnsignedNegation::new()),
+        Box::new(trigraph_in_string::TrigraphInString::new()),
+        Box::new(static_function_in_header::StaticFunctionInHeader::new()),
+        Box::new(cognitive_complexity::CognitiveComplexity::new()),
+        Box::new(line_length::LineLength::new()),
+        Box::new(conditional_directive_depth::ConditionalDirectiveDepth::new()),
+        Box::new(struct_field_count::StructFieldCount::new()),
+        Box::new(switch_case_count::SwitchCaseCount::new()),
+        Box::new(local_variable_count::LocalVariableCount::new()),
+        Box::new(unused_parameter::UnusedParameter::new()),
+        Box::new(parameter_reassigned::ParameterReassigned::new()),
     ]
 }
 
