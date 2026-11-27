@@ -7,7 +7,9 @@ use super::info_with;
 /// A line longer than the parameter `max` characters, 120 by default, has to be scrolled
 /// or wrapped to be read, and side-by-side diffs cut it. Characters are counted, not
 /// bytes, and a tab counts as one; lines that are only a string literal or a comment with
-/// a link are counted like any other. Each long line is reported once.
+/// a link are counted like any other. A file is reported once, at its first long line,
+/// with the number of long lines it has, so that a generated table does not bury other
+/// findings.
 pub(crate) struct LineLength(RuleInfo);
 
 impl LineLength {
@@ -38,22 +40,33 @@ impl Rule for LineLength {
         let text = cx.text();
         let tree = cx.tree();
         let mut start = 0usize;
-        let mut found = Vec::new();
+        let mut first: Option<(Span, usize)> = None;
+        let mut count = 0usize;
         for line in text.split_inclusive('\n') {
             let content = line.trim_end_matches(['\n', '\r']);
-            let length = content.chars().count();
-            if length > max {
-                let begin = u32::try_from(start).unwrap_or(u32::MAX);
-                let end = u32::try_from(start + content.len()).unwrap_or(u32::MAX);
-                found.push((Span::new(begin, end), length));
+            // Only lines with more bytes than the limit can have more characters.
+            if content.len() > max {
+                let length = content.chars().count();
+                if length > max {
+                    count += 1;
+                    if first.is_none() {
+                        let begin = u32::try_from(start).unwrap_or(u32::MAX);
+                        let end = u32::try_from(start + content.len()).unwrap_or(u32::MAX);
+                        first = Some((Span::new(begin, end), length));
+                    }
+                }
             }
             start += line.len();
         }
-        for (span, length) in found {
-            let symbol = symbol_at(tree, span.start);
-            cx.report_span(span, symbol, format!("this line has {length} characters, more than {max}"))
-                .emit();
-        }
+        let Some((span, length)) = first else { return };
+        let symbol = symbol_at(tree, span.start);
+        let more = match count {
+            1 => String::new(),
+            2 => "; 1 more line is too long".to_owned(),
+            n => format!("; {} more lines are too long", n - 1),
+        };
+        cx.report_span(span, symbol, format!("this line has {length} characters, more than {max}{more}"))
+            .emit();
     }
 }
 

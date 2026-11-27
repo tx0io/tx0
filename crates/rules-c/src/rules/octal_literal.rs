@@ -1,4 +1,4 @@
-use tx0_c::kind::{ARG_LIST, ASSIGN_EXPR, INIT_DECLARATOR, INT_LITERAL, LITERAL, NAME_REF};
+use tx0_c::kind::{ARG_LIST, ASSIGN_EXPR, INIT_DECLARATOR, INT_LITERAL, LITERAL};
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxNode;
@@ -13,6 +13,7 @@ use crate::syntax::Call;
 /// File permissions are octal by convention and are left alone: literals given to
 /// functions whose name holds `mod`, `open`, `mkdir`, `umask`, `creat`, `mkfifo` or
 /// `mknod`, and literals stored in or compared with names that hold `mode` or `perm`.
+/// Literals from `00` to `07` mean the same in decimal and are left alone too.
 pub(crate) struct OctalLiteral(RuleInfo);
 
 impl OctalLiteral {
@@ -47,11 +48,13 @@ impl Rule for OctalLiteral {
             let octal = digits.len() > 1
                 && digits[0] == b'0'
                 && digits[1..].iter().all(|b| (b'0'..=b'7').contains(b));
-            if !octal || permission(literal) {
+            let value =
+                i64::from_str_radix(&String::from_utf8_lossy(digits.get(1..).unwrap_or(&[])), 8).unwrap_or(0);
+            // `00` to `07` mean the same in octal and decimal.
+            if !octal || value < 8 || permission(literal) {
                 continue;
             }
             let shown = String::from_utf8_lossy(text).into_owned();
-            let value = i64::from_str_radix(&String::from_utf8_lossy(&digits[1..]), 8).unwrap_or(0);
             cx.report(literal, format!("`{shown}` is octal, the number {value}")).emit();
         }
     }
@@ -70,17 +73,22 @@ fn permission(literal: SyntaxNode<'_>) -> bool {
                 .iter()
                 .any(|w| name.contains(w));
         }
-        if kind == ASSIGN_EXPR || kind == INIT_DECLARATOR || kind == tx0_c::kind::BINARY_EXPR {
-            let named = parent
-                .descendants()
-                .filter(|n| n.kind() == NAME_REF || n.kind() == tx0_c::kind::NAME)
-                .any(|n| {
-                    let name = String::from_utf8_lossy(n.text()).to_ascii_lowercase();
-                    name.contains("mode") || name.contains("perm")
-                });
-            if named {
-                return true;
-            }
+        // The name the value is stored in or compared with: the left side of an
+        // assignment, the declared name, or the other operand.
+        let other = if kind == ASSIGN_EXPR || kind == INIT_DECLARATOR {
+            parent.first_child().filter(|c| *c != node)
+        } else if kind == tx0_c::kind::BINARY_EXPR {
+            parent.children().find(|c| *c != node)
+        } else {
+            None
+        };
+        if other.is_some_and(|o| {
+            o.tokens().filter(|t| t.kind() == tx0_c::kind::IDENT).any(|t| {
+                let name = String::from_utf8_lossy(t.text()).to_ascii_lowercase();
+                name.contains("mode") || name.contains("perm")
+            })
+        }) {
+            return true;
         }
         if crate::syntax::is_statement(kind) || kind == tx0_c::kind::DECLARATION {
             return false;

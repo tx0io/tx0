@@ -259,6 +259,10 @@ fn line_length() {
     let found = findings_at("line-length", "a.c", &long);
     assert_eq!(found.len(), 1, "{found:?}");
     assert!(found[0].message.contains("this line has 137 characters, more than 120"));
+    let twice = format!("{long}{long}");
+    let found = findings_at("line-length", "a.c", &twice);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert!(found[0].message.ends_with("; 1 more line is too long"), "{}", found[0].message);
 }
 
 #[test]
