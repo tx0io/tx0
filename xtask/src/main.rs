@@ -15,6 +15,9 @@
 //!
 //! `cargo xtask bench <dir>...` measures `tx0 status` on real trees and checks the
 //! latency budgets.
+//!
+//! `cargo xtask pgo [--target TRIPLE] [--train DIR]...` builds `tx0` with profile-guided
+//! optimization, trained on the source samples in this repository.
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -23,6 +26,7 @@ use std::process::ExitCode;
 
 mod bench;
 mod docs;
+mod pgo;
 
 fn main() -> ExitCode {
     let root =
@@ -36,13 +40,14 @@ fn main() -> ExitCode {
     }
 }
 
-const USAGE: &str = "usage: cargo xtask policy | cargo xtask docs [--check] | cargo xtask bench <dir>...";
+const USAGE: &str = "usage: cargo xtask policy | cargo xtask docs [--check] | cargo xtask bench <dir>... | cargo xtask pgo [--target TRIPLE] [--train DIR]...";
 
 /// Runs a task and returns its problems, or `None` if the arguments name no task.
 fn run(root: &Path, args: &[String]) -> Option<Vec<String>> {
     match args.split_first() {
         Some((command, [])) if command == "policy" => Some(policy(root)),
         Some((command, dirs)) if command == "bench" && !dirs.is_empty() => Some(bench::run(root, dirs)),
+        Some((command, rest)) if command == "pgo" => Some(pgo::run(root, rest)),
         Some((command, rest)) if command == "docs" && (rest.is_empty() || rest == ["--check"]) => {
             Some(docs::run(root, !rest.is_empty()))
         }
