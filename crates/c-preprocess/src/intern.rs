@@ -66,7 +66,9 @@ impl Hasher for FxHasher {
 
     #[inline]
     fn finish(&self) -> u64 {
-        self.0
+        // The multiplication only carries upwards; the table takes its index from the low
+        // bits, so the well-mixed high bits are moved there.
+        self.0.rotate_left(26)
     }
 }
 

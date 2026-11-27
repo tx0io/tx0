@@ -153,79 +153,85 @@ impl Token {
     }
 }
 
-/// Punctuators by spelling, longest first within each starting byte, digraphs included.
-pub(crate) const PUNCTUATORS: &[(&str, Kind)] = &[
-    ("%:%:", Kind::HashHash),
-    ("...", Kind::Ellipsis),
-    ("<<=", Kind::ShlEq),
-    (">>=", Kind::ShrEq),
-    ("->", Kind::Arrow),
-    ("++", Kind::PlusPlus),
-    ("--", Kind::MinusMinus),
-    ("<<", Kind::Shl),
-    (">>", Kind::Shr),
-    ("<=", Kind::Le),
-    (">=", Kind::Ge),
-    ("==", Kind::EqEq),
-    ("!=", Kind::Ne),
-    ("&&", Kind::AmpAmp),
-    ("||", Kind::PipePipe),
-    ("::", Kind::ColonColon),
-    ("*=", Kind::StarEq),
-    ("/=", Kind::SlashEq),
-    ("%=", Kind::PercentEq),
-    ("+=", Kind::PlusEq),
-    ("-=", Kind::MinusEq),
-    ("&=", Kind::AmpEq),
-    ("^=", Kind::CaretEq),
-    ("|=", Kind::PipeEq),
-    ("##", Kind::HashHash),
-    ("<:", Kind::LBracket),
-    (":>", Kind::RBracket),
-    ("<%", Kind::LBrace),
-    ("%>", Kind::RBrace),
-    ("%:", Kind::Hash),
-    ("[", Kind::LBracket),
-    ("]", Kind::RBracket),
-    ("(", Kind::LParen),
-    (")", Kind::RParen),
-    ("{", Kind::LBrace),
-    ("}", Kind::RBrace),
-    (".", Kind::Dot),
-    ("&", Kind::Amp),
-    ("*", Kind::Star),
-    ("+", Kind::Plus),
-    ("-", Kind::Minus),
-    ("~", Kind::Tilde),
-    ("!", Kind::Bang),
-    ("/", Kind::Slash),
-    ("%", Kind::Percent),
-    ("<", Kind::Lt),
-    (">", Kind::Gt),
-    ("^", Kind::Caret),
-    ("|", Kind::Pipe),
-    ("?", Kind::Question),
-    (":", Kind::Colon),
-    (";", Kind::Semi),
-    ("=", Kind::Eq),
-    (",", Kind::Comma),
-    ("#", Kind::Hash),
-];
-
-/// The punctuator at the start of `text`, if any: its length and kind. `::` counts only
-/// when `c23` is set, and digraphs only when `digraphs` is.
+/// The punctuator at the start of `text`, if any: its length and kind, the longest that
+/// fits. `::` counts only when `c23` is set, and digraphs only when `digraphs` is.
 pub(crate) fn punctuator(text: &[u8], c23: bool, digraphs: bool) -> Option<(usize, Kind)> {
-    let first = *text.first()?;
-    for &(spelling, kind) in PUNCTUATORS {
-        let s = spelling.as_bytes();
-        if s[0] == first && text.starts_with(s) {
-            if kind == Kind::ColonColon && !c23
-                || !digraphs && matches!(s, b"<:" | b":>" | b"<%" | b"%>" | b"%:" | b"%:%:")
-            {
-                continue;
-            }
-            return Some((s.len(), kind));
-        }
-    }
-    None
+    #[allow(clippy::enum_glob_use, reason = "a table of all punctuators")]
+    use Kind::*;
+    let at = |i: usize| text.get(i).copied().unwrap_or(0);
+    let (b1, b2) = (at(1), at(2));
+    Some(match at(0) {
+        b'[' => (1, LBracket),
+        b']' => (1, RBracket),
+        b'(' => (1, LParen),
+        b')' => (1, RParen),
+        b'{' => (1, LBrace),
+        b'}' => (1, RBrace),
+        b'~' => (1, Tilde),
+        b'?' => (1, Question),
+        b';' => (1, Semi),
+        b',' => (1, Comma),
+        b'.' if b1 == b'.' && b2 == b'.' => (3, Ellipsis),
+        b'.' => (1, Dot),
+        b'-' => match b1 {
+            b'>' => (2, Arrow),
+            b'-' => (2, MinusMinus),
+            b'=' => (2, MinusEq),
+            _ => (1, Minus),
+        },
+        b'+' => match b1 {
+            b'+' => (2, PlusPlus),
+            b'=' => (2, PlusEq),
+            _ => (1, Plus),
+        },
+        b'&' => match b1 {
+            b'&' => (2, AmpAmp),
+            b'=' => (2, AmpEq),
+            _ => (1, Amp),
+        },
+        b'|' => match b1 {
+            b'|' => (2, PipePipe),
+            b'=' => (2, PipeEq),
+            _ => (1, Pipe),
+        },
+        b'*' if b1 == b'=' => (2, StarEq),
+        b'*' => (1, Star),
+        b'!' if b1 == b'=' => (2, Ne),
+        b'!' => (1, Bang),
+        b'/' if b1 == b'=' => (2, SlashEq),
+        b'/' => (1, Slash),
+        b'=' if b1 == b'=' => (2, EqEq),
+        b'=' => (1, Eq),
+        b'^' if b1 == b'=' => (2, CaretEq),
+        b'^' => (1, Caret),
+        b'#' if b1 == b'#' => (2, HashHash),
+        b'#' => (1, Hash),
+        b'%' => match b1 {
+            b'=' => (2, PercentEq),
+            b'>' if digraphs => (2, RBrace),
+            b':' if digraphs && b2 == b'%' && at(3) == b':' => (4, HashHash),
+            b':' if digraphs => (2, Hash),
+            _ => (1, Percent),
+        },
+        b'<' => match b1 {
+            b'<' if b2 == b'=' => (3, ShlEq),
+            b'<' => (2, Shl),
+            b'=' => (2, Le),
+            b':' if digraphs => (2, LBracket),
+            b'%' if digraphs => (2, LBrace),
+            _ => (1, Lt),
+        },
+        b'>' => match b1 {
+            b'>' if b2 == b'=' => (3, ShrEq),
+            b'>' => (2, Shr),
+            b'=' => (2, Ge),
+            _ => (1, Gt),
+        },
+        b':' => match b1 {
+            b':' if c23 => (2, ColonColon),
+            b'>' if digraphs => (2, RBracket),
+            _ => (1, Colon),
+        },
+        _ => return None,
+    })
 }
