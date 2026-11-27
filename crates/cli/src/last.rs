@@ -14,7 +14,6 @@ use tx0_fingerprint::Fingerprint;
 use tx0_json::Writer;
 
 use crate::check::Checked;
-use crate::within;
 
 const HEADER: &str = "tx0 last v1 ";
 
@@ -44,9 +43,9 @@ pub(crate) fn load(path: &Path) -> Option<Vec<Entry>> {
 /// The record only helps later checks, so failing to write it is not an error.
 pub(crate) fn save(path: &Path, checked: &Checked) {
     let mut entries: Vec<Entry> = entries(checked);
-    if !checked.scope.is_empty() {
+    if checked.is_partial() {
         let old = load(path).unwrap_or_default();
-        entries.extend(old.into_iter().filter(|e| !within(&checked.scope, &e.gone.path)));
+        entries.extend(old.into_iter().filter(|e| !checked.contains_path(&e.gone.path)));
         entries.sort_by(|a, b| {
             (&a.gone.path, a.gone.line, a.gone.column, &a.gone.rule, &a.key).cmp(&(
                 &b.gone.path,
