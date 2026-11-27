@@ -27,6 +27,15 @@ class Days {
     }
   }
 
+  void shape(Object o) {
+    switch (o) {
+      case Integer i -> System.out.println(i);
+      case String s -> System.out.println(s);
+      case null -> System.out.println("none");
+      case Object other -> System.out.println(other);
+    }
+  }
+
   void tiny(int d) {
     switch (d) { // want "fewer than three labels"
       case 1:

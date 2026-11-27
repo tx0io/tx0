@@ -1,4 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
+use tx0_java::kind::{ARRAY_INIT, NEW_ARRAY_EXPR};
 use tx0_rule::{Context, Rule};
 
 use super::info;
@@ -16,7 +17,9 @@ use crate::types::names_class;
 /// or later are the usual replacements.
 ///
 /// The algorithm must be a string literal given to `getInstance` of `MessageDigest`,
-/// `Cipher` or `SSLContext`.
+/// `Cipher`, `KeyGenerator` or `SSLContext`, or a protocol in the array given to
+/// `setEnabledProtocols`. The MD5 and SHA-1 methods of Commons Codec's `DigestUtils` and
+/// Guava's `Hashing` count as asking for those digests.
 pub(crate) struct WeakCryptoAlgorithm(RuleInfo);
 
 impl WeakCryptoAlgorithm {
@@ -52,6 +55,8 @@ impl Rule for WeakCryptoAlgorithm {
                 digest(&name)
             } else if names_class(&scopes, receiver, "javax.crypto.Cipher") {
                 cipher(&name)
+            } else if names_class(&scopes, receiver, "javax.crypto.KeyGenerator") {
+                weak_cipher(name.split('/').next().unwrap_or(""))
             } else if names_class(&scopes, receiver, "javax.net.ssl.SSLContext") {
                 protocol(&name)
             } else {
@@ -60,13 +65,59 @@ impl Rule for WeakCryptoAlgorithm {
             let Some(problem) = problem else { continue };
             cx.report(arg, format!("`{name}` {problem}")).emit();
         }
+        for (expr, call) in calls_named(cx, &DIGEST_METHODS) {
+            let Some(receiver) = call.receiver else { continue };
+            let library = names_class(&scopes, receiver, "org.apache.commons.codec.digest.DigestUtils")
+                || (call.arg_count() == 0
+                    && names_class(&scopes, receiver, "com.google.common.hash.Hashing"));
+            if library {
+                let name = String::from_utf8_lossy(call.name.text());
+                cx.report(expr, format!("`{name}` {WEAK_DIGEST}")).emit();
+            }
+        }
+        for (_, call) in calls_named(cx, &["setEnabledProtocols"]) {
+            let Some(array) = call.arguments().next().filter(|_| call.arg_count() == 1) else { continue };
+            let init = if array.kind() == NEW_ARRAY_EXPR { array.child(ARRAY_INIT) } else { Some(array) };
+            for element in
+                init.filter(|i| i.kind() == ARRAY_INIT).into_iter().flat_map(tx0_syntax::SyntaxNode::children)
+            {
+                let Some(name) = literal(element) else { continue };
+                if let Some(problem) = protocol(&name) {
+                    cx.report(element, format!("`{name}` {problem}")).emit();
+                }
+            }
+        }
     }
 }
 
+/// The weak digests of Commons Codec's `DigestUtils` and Guava's `Hashing`.
+const DIGEST_METHODS: [&str; 12] = [
+    "md2",
+    "md2Hex",
+    "md5",
+    "md5Hex",
+    "sha",
+    "shaHex",
+    "sha1",
+    "sha1Hex",
+    "md5Digest",
+    "sha1Digest",
+    "getMd5Digest",
+    "getSha1Digest",
+];
+
+const WEAK_DIGEST: &str = "is a digest whose collisions can be computed; SHA-256 or stronger resists that";
+
 fn digest(name: &str) -> Option<&'static str> {
     let upper = name.to_ascii_uppercase();
-    matches!(upper.as_str(), "MD2" | "MD4" | "MD5" | "SHA" | "SHA1" | "SHA-1")
-        .then_some("is a digest whose collisions can be computed; SHA-256 or stronger resists that")
+    matches!(upper.as_str(), "MD2" | "MD4" | "MD5" | "SHA" | "SHA1" | "SHA-1").then_some(WEAK_DIGEST)
+}
+
+fn weak_cipher(algorithm: &str) -> Option<&'static str> {
+    let upper = algorithm.to_ascii_uppercase();
+    ["DES", "DESEDE", "TRIPLEDES", "RC2", "RC4", "ARCFOUR", "BLOWFISH"]
+        .contains(&upper.as_str())
+        .then_some("is a cipher whose keys or output can be recovered; AES in GCM mode is the usual choice")
 }
 
 fn cipher(name: &str) -> Option<&'static str> {
@@ -75,11 +126,10 @@ fn cipher(name: &str) -> Option<&'static str> {
     let algorithm = parts.next().unwrap_or("");
     let mode = parts.next();
     let padding = parts.next();
-    if ["DES", "DESEDE", "TRIPLEDES", "RC2", "RC4", "ARCFOUR", "BLOWFISH"].contains(&algorithm) {
-        return Some(
-            "is a cipher whose keys or output can be recovered; AES in GCM mode is the usual choice",
-        );
+    if let Some(problem) = weak_cipher(algorithm) {
+        return Some(problem);
     }
+
     if mode == Some("ECB") && algorithm != "RSA" || (algorithm == "AES" && mode.is_none()) {
         return Some("uses ECB mode, which shows patterns of the plain text; GCM mode does not");
     }

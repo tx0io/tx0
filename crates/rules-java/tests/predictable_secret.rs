@@ -8,6 +8,7 @@ fn predictable_secret() {
         "predictable-secret",
         r#"
 import java.util.Random;
+import java.util.concurrent.ThreadLocalRandom;
 
 class Tokens {
   private final Random random = new Random();
@@ -23,6 +24,12 @@ class Tokens {
 
   int dice() {
     return random.nextInt(6);
+  }
+
+  void session() {
+    long csrfToken = ThreadLocalRandom.current().nextLong(); // want "`csrfToken` gets a value that can be predicted"
+    int notPresent = random.nextInt();
+    double footprint = Math.random();
   }
 }
 "#,

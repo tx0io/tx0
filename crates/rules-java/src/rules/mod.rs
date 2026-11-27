@@ -148,8 +148,89 @@ mod world_writable_file;
 mod wrong_loop_direction;
 mod zero_core_threads;
 
+// Smells, metrics, conventions and security patterns.
+mod bare_block;
+mod boolean_return_if;
+mod class_fan_out;
+mod class_literal_is_instance;
+mod cleartext_url;
+mod commented_out_code;
+mod concat_in_append;
+mod console_output;
+mod constant_interface;
+mod constant_naming;
+mod csrf_disabled;
+mod cyclomatic_complexity;
+mod deep_nesting;
+mod default_value_initializer;
+mod empty_method;
+mod exception_name_mismatch;
+mod explicit_gc;
+mod field_naming;
+mod float_counter;
+mod for_as_while;
+mod hardcoded_ip;
+mod internal_api_import;
+mod keyword_as_name;
+mod lambda_param_parens;
+mod lambda_return_block;
+mod ldap_unsafe_options;
+mod legacy_synchronized_class;
+mod local_naming;
+mod long_anonymous_class;
+mod long_case;
+mod long_condition;
+mod long_file;
+mod long_lambda;
+mod long_line;
+mod long_method;
+mod loop_exits;
+mod loop_inequality;
+mod magic_number;
+mod member_names_differ_by_case;
+mod method_naming;
+mod metrics;
+mod missing_braces;
+mod modifier_order;
+mod needless_import;
+mod negated_equality;
+mod nested_switch;
+mod nested_try;
+mod null_check_before_instanceof;
+mod optional_parameter;
+mod package_naming;
+mod pattern;
+mod process_exit;
+mod raw_empty_collection;
+mod raw_type;
+mod redundant_modifier;
+mod regex_replace_literal;
+mod repeated_string;
+mod return_fresh_local;
+mod shared_temp_file;
+mod stray_semicolon;
+mod string_to_string;
+mod support;
+mod task_comment;
+mod too_many_fields;
+mod too_many_methods;
+mod too_many_parameters;
+mod too_many_returns;
+mod type_naming;
+mod type_parameter_naming;
+mod unused_import;
+mod unused_label;
+mod unused_local;
+mod unused_parameter;
+mod unused_private_field;
+mod unused_private_method;
+mod unused_private_type;
+mod weighted_complexity;
+mod wildcard_import;
+
 /// Every rule of the pack.
 #[must_use]
+#[allow(clippy::too_many_lines, reason = "one line per rule")]
 pub fn all() -> Vec<Box<dyn Rule>> {
     let mut rules = Vec::new();
     rules.extend(basics());
@@ -159,6 +240,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
     rules.extend(security());
     rules.extend(design());
     rules.extend(api_misuse());
+    rules.extend(smells_and_conventions());
     rules
 }
 
@@ -212,6 +294,87 @@ fn basics() -> Vec<Box<dyn Rule>> {
         Box::new(accessor_wrong_field::AccessorWrongField::new()),
         Box::new(octal_literal::OctalLiteral::new()),
         Box::new(early_thread_start::EarlyThreadStart::new()),
+    ]
+}
+
+/// Smells, metrics, names, conventions and security patterns.
+fn smells_and_conventions() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(csrf_disabled::CsrfDisabled::new()),
+        Box::new(ldap_unsafe_options::LdapUnsafeOptions::new()),
+        Box::new(shared_temp_file::SharedTempFile::new()),
+        Box::new(cleartext_url::CleartextUrl::new()),
+        Box::new(long_method::LongMethod::new()),
+        Box::new(too_many_parameters::TooManyParameters::new()),
+        Box::new(deep_nesting::DeepNesting::new()),
+        Box::new(cyclomatic_complexity::CyclomaticComplexity::new()),
+        Box::new(weighted_complexity::WeightedComplexity::new()),
+        Box::new(long_condition::LongCondition::new()),
+        Box::new(too_many_returns::TooManyReturns::new()),
+        Box::new(long_file::LongFile::new()),
+        Box::new(too_many_fields::TooManyFields::new()),
+        Box::new(too_many_methods::TooManyMethods::new()),
+        Box::new(long_lambda::LongLambda::new()),
+        Box::new(long_anonymous_class::LongAnonymousClass::new()),
+        Box::new(long_case::LongCase::new()),
+        Box::new(class_fan_out::ClassFanOut::new()),
+        Box::new(long_line::LongLine::new()),
+        Box::new(nested_switch::NestedSwitch::new()),
+        Box::new(nested_try::NestedTry::new()),
+        Box::new(loop_exits::LoopExits::new()),
+        Box::new(method_naming::MethodNaming::new()),
+        Box::new(type_naming::TypeNaming::new()),
+        Box::new(constant_naming::ConstantNaming::new()),
+        Box::new(field_naming::FieldNaming::new()),
+        Box::new(local_naming::LocalNaming::new()),
+        Box::new(type_parameter_naming::TypeParameterNaming::new()),
+        Box::new(package_naming::PackageNaming::new()),
+        Box::new(member_names_differ_by_case::MemberNamesDifferByCase::new()),
+        Box::new(keyword_as_name::KeywordAsName::new()),
+        Box::new(exception_name_mismatch::ExceptionNameMismatch::new()),
+        Box::new(modifier_order::ModifierOrder::new()),
+        Box::new(redundant_modifier::RedundantModifier::new()),
+        Box::new(unused_import::UnusedImport::new()),
+        Box::new(needless_import::NeedlessImport::new()),
+        Box::new(wildcard_import::WildcardImport::new()),
+        Box::new(internal_api_import::InternalApiImport::new()),
+        Box::new(unused_private_field::UnusedPrivateField::new()),
+        Box::new(unused_private_method::UnusedPrivateMethod::new()),
+        Box::new(unused_private_type::UnusedPrivateType::new()),
+        Box::new(unused_local::UnusedLocal::new()),
+        Box::new(unused_parameter::UnusedParameter::new()),
+        Box::new(unused_label::UnusedLabel::new()),
+        Box::new(empty_method::EmptyMethod::new()),
+        Box::new(stray_semicolon::StraySemicolon::new()),
+        Box::new(bare_block::BareBlock::new()),
+        Box::new(missing_braces::MissingBraces::new()),
+        Box::new(negated_equality::NegatedEquality::new()),
+        Box::new(boolean_return_if::BooleanReturnIf::new()),
+        Box::new(return_fresh_local::ReturnFreshLocal::new()),
+        Box::new(string_to_string::StringToString::new()),
+        Box::new(concat_in_append::ConcatInAppend::new()),
+        Box::new(legacy_synchronized_class::LegacySynchronizedClass::new()),
+        Box::new(process_exit::ProcessExit::new()),
+        Box::new(explicit_gc::ExplicitGc::new()),
+        Box::new(console_output::ConsoleOutput::new()),
+        Box::new(magic_number::MagicNumber::new()),
+        Box::new(repeated_string::RepeatedString::new()),
+        Box::new(hardcoded_ip::HardcodedIp::new()),
+        Box::new(task_comment::TaskComment::new()),
+        Box::new(commented_out_code::CommentedOutCode::new()),
+        Box::new(float_counter::FloatCounter::new()),
+        Box::new(loop_inequality::LoopInequality::new()),
+        Box::new(for_as_while::ForAsWhile::new()),
+        Box::new(lambda_return_block::LambdaReturnBlock::new()),
+        Box::new(lambda_param_parens::LambdaParamParens::new()),
+        Box::new(class_literal_is_instance::ClassLiteralIsInstance::new()),
+        Box::new(null_check_before_instanceof::NullCheckBeforeInstanceof::new()),
+        Box::new(regex_replace_literal::RegexReplaceLiteral::new()),
+        Box::new(raw_type::RawType::new()),
+        Box::new(optional_parameter::OptionalParameter::new()),
+        Box::new(constant_interface::ConstantInterface::new()),
+        Box::new(raw_empty_collection::RawEmptyCollection::new()),
+        Box::new(default_value_initializer::DefaultValueInitializer::new()),
     ]
 }
 /// Exceptions and the contracts of `Object` methods.

@@ -7,7 +7,7 @@
 //! shared cache, on any other. Suppressions are applied after the cache, because whether
 //! they have expired depends on the date.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::HashMap;
 use std::fs;
 use std::io;
 use std::path::Path;
@@ -15,7 +15,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
 
-use tx0_config::{Catalog, Config, Effective, ParamValue, resolve};
+use tx0_config::{Catalog, Config, Effective, ParamValue, resolve_where};
 use tx0_diagnostics::Finding;
 use tx0_diagnostics::suppress::Date;
 use tx0_fingerprint::{Fingerprint, StableHasher};
@@ -31,6 +31,8 @@ mod tests;
 #[derive(Debug)]
 pub struct Checker {
     packs: Vec<LanguagePack>,
+    /// For each pack, its rules by id, as positions in its list.
+    rule_index: Vec<HashMap<String, usize>>,
     catalog: Catalog,
     /// Analyses of this process, by cache key. A long-running server checks the same files
     /// again and again; this spares it reading and decoding them from the store each time.
@@ -86,7 +88,11 @@ impl Checker {
                 catalog.add_rule(rule.info().clone());
             }
         }
-        Self { packs, catalog, memory: Mutex::new(HashMap::new()) }
+        let rule_index = packs
+            .iter()
+            .map(|pack| pack.rules.iter().enumerate().map(|(i, rule)| (rule.info().id.clone(), i)).collect())
+            .collect();
+        Self { packs, rule_index, catalog, memory: Mutex::new(HashMap::new()) }
     }
 
     #[must_use]
@@ -163,9 +169,10 @@ impl Checker {
     /// of a file are checked.
     #[must_use]
     pub fn check_text(&self, request: &Request<'_>, path: &str, text: &str) -> Option<FileReport> {
-        let pack = self.packs.iter().find(|p| p.handles(path))?;
-        let effective = resolve(&self.catalog, request.config, path);
-        let rules = rules_of(pack, &effective);
+        let at = self.packs.iter().position(|p| p.handles(path))?;
+        let (pack, index) = (&self.packs[at], &self.rule_index[at]);
+        let effective = resolve_where(&self.catalog, request.config, path, |r| index.contains_key(&r.id));
+        let rules = rules_of(pack, index, &effective);
         if rules.is_empty() {
             return None;
         }
@@ -202,9 +209,11 @@ impl Checker {
     }
 
     fn check_one(&self, request: &Request<'_>, entry: &Entry) -> io::Result<Option<FileOutcome>> {
-        let Some(pack) = self.packs.iter().find(|p| p.handles(&entry.path)) else { return Ok(None) };
-        let effective = resolve(&self.catalog, request.config, &entry.path);
-        let rules = rules_of(pack, &effective);
+        let Some(at) = self.packs.iter().position(|p| p.handles(&entry.path)) else { return Ok(None) };
+        let (pack, index) = (&self.packs[at], &self.rule_index[at]);
+        let effective =
+            resolve_where(&self.catalog, request.config, &entry.path, |r| index.contains_key(&r.id));
+        let rules = rules_of(pack, index, &effective);
         if rules.is_empty() {
             return Ok(None);
         }
@@ -287,13 +296,11 @@ fn cache_key(
     hasher.finish()
 }
 
-/// The rules of `pack` that the configuration enables for a file.
+/// The rules of `pack` that the configuration enables for a file; `index` finds them by id.
 fn rules_of<'p, 'e>(
     pack: &'p LanguagePack,
+    index: &HashMap<String, usize>,
     effective: &'e [Effective],
 ) -> Vec<(&'p dyn Rule, &'e Effective)> {
-    // Looked up by id rather than by scanning the pack for each rule, which costs the square of
-    // the number of rules on every file.
-    let by_id: BTreeMap<&str, &Effective> = effective.iter().map(|e| (e.rule.as_str(), e)).collect();
-    pack.rules.iter().filter_map(|r| by_id.get(r.info().id.as_str()).map(|e| (r.as_ref(), *e))).collect()
+    effective.iter().filter_map(|e| index.get(&e.rule).map(|&i| (pack.rules[i].as_ref(), e))).collect()
 }
