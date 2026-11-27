@@ -1,0 +1,45 @@
+# Changelog
+
+Notable changes to tx0 are listed here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions will follow
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html) once there is a release.
+
+## Unreleased
+
+Nothing has been released yet. This is what exists in the repository today.
+
+### Added
+
+- Language packs for Go, Python, JavaScript, TypeScript (with JSX), Java and C, each with its
+  own lexer and parser, name resolution and rules. The C pack includes a preprocessor that
+  maps expanded tokens back to the source.
+- 545 rules in four tiers: 211 in `default`, 199 more in `recommended`, 135 more in `strict`,
+  and `all`. They are listed in [docs/rules.md](docs/rules.md), which is generated from the
+  rules.
+- A shared syntax tree, control flow graphs in SSA form and dataflow analyses (constants,
+  liveness, definite assignment, nullness, function summaries) for all languages.
+- `tx0 check` with human, agent, JSON and SARIF output; `--changed`, `--since`, `--new` with
+  a baseline from `tx0 baseline`, and `--delta`; filters by level and tier; a gate in
+  `tx0.toml`; exit codes 0 to 3.
+- Short finding ids that stay the same when unrelated code changes, used by `tx0 explain`,
+  `tx0 fix --finding` and `tx0 suppress`.
+- `tx0 fix` for fixes that keep behaviour, with `--unsafe`, `--dry-run` and `--diff`.
+- Suppression comments that need a reason and can expire; expired and unused suppressions
+  are reported.
+- `tx0.toml` with tiers, excludes, rule levels, overrides by path and a gate. Mistakes are
+  reported by line, with the likely meant name for typos. `tx0 init` writes a commented
+  file.
+- `tx0 lsp`, a language server that checks the editor's buffer as you type and offers fixes
+  as quick fixes.
+- `tx0 mcp`, a Model Context Protocol server with the tools `check`, `check_text`, `fix`,
+  `explain`, `suppress`, `rules` and `status`.
+- `tx0 hook` for the post-edit hooks of coding agents, and `tx0 init --agents` with
+  configuration for several clients and a section for AGENTS.md.
+- `tx0 rules` and `tx0 explain` to list the rules and say why one runs on a file.
+- `tx0 status`, `tx0 tree`, `tx0 diff` and `tx0 watch` (Linux for now) for the file index.
+- An incremental engine with early cutoff, BLAKE3 fingerprints in named domains,
+  content-addressed stores and a file index that reads only changed files.
+- Byte-identical output for the same inputs, with any number of threads; incremental
+  results are tested against computations from scratch on random histories.
+- `cargo xtask policy`, `cargo xtask docs` and `cargo xtask bench` for repository checks,
+  the rules reference and latency measurements.
