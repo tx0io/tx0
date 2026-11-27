@@ -4,10 +4,10 @@
 //! least-recently-used eviction. Reads must not cost a write, so a mark is one bit in memory
 //! per record, set with an atomic OR. Marks reach the disk in batches: every [`FLUSH_EVERY`]
 //! new marks and when a store is closed, a process replaces its own file under `marks/` with
-//! all marks it holds. The writer merges every marks file when it opens and before it
-//! collects, then replaces the files it merged with its own.
+//! all marks it holds. A collection first merges every marks file, then replaces the files it
+//! merged with its own.
 //!
-//! Marks are hints. A crash loses at most one batch, a reader flushing while the writer
+//! Marks are hints. A crash loses at most one batch, a process flushing while a collection
 //! merges can lose one batch, and a damaged file is ignored. The cost of a lost mark is an
 //! object collected earlier than it would have been, never a wrong answer.
 
@@ -19,7 +19,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, RwLock};
 
 use super::format::{self, Marks};
-use super::{State, disk, lock, read};
+use super::{Catalog, disk, lock, read, write};
 
 /// New marks after which a process writes out its marks file.
 pub(crate) const FLUSH_EVERY: u64 = 1024;
@@ -87,18 +87,17 @@ impl MarkLog {
     }
 
     /// Writes all marks this process holds to its marks file.
-    pub(crate) fn flush(&self, state: &RwLock<State>) -> io::Result<()> {
+    pub(crate) fn flush(&self, state: &RwLock<Catalog>) -> io::Result<()> {
         let mut own = lock(&self.own);
         self.flush_locked(&mut own, state)
     }
 
-    fn flush_locked(&self, own: &mut Option<PathBuf>, state: &RwLock<State>) -> io::Result<()> {
+    fn flush_locked(&self, own: &mut Option<PathBuf>, state: &RwLock<Catalog>) -> io::Result<()> {
         self.pending.store(0, Ordering::Relaxed);
         let marks: Vec<Marks> = read(state)
-            .segments
+            .reads
             .iter()
-            .filter_map(|(&segment, s)| {
-                let reads = s.reads.as_ref()?;
+            .filter_map(|(&segment, reads)| {
                 let words = reads.snapshot();
                 words.iter().any(|&word| word != 0).then_some(Marks {
                     segment,
@@ -134,7 +133,7 @@ impl MarkLog {
 
     /// Merges the marks of every process into `state`, then replaces the files merged with
     /// this process's own file.
-    pub(crate) fn consolidate(&self, state: &RwLock<State>) -> io::Result<()> {
+    pub(crate) fn consolidate(&self, state: &RwLock<Catalog>) -> io::Result<()> {
         let mut own = lock(&self.own);
         let mut merged = Vec::new();
         for item in fs::read_dir(&self.dir)? {
@@ -154,7 +153,8 @@ impl MarkLog {
                 Err(error) => return Err(error),
             };
             for marks in format::decode_marks(&bytes).unwrap_or_default() {
-                if let Some(reads) = read(state).segments.get(&marks.segment).and_then(|s| s.reads.as_ref())
+                let reads = write(state).read_set(marks.segment);
+                if let Some(reads) = reads
                     && reads.records == marks.records
                 {
                     reads.merge(&marks.words);

@@ -13,7 +13,7 @@ use tx0_diagnostics::suppress::Baseline;
 use tx0_diagnostics::{Finding, finding_ids};
 use tx0_json::Value;
 use tx0_rule::FileReport;
-use tx0_store::{Config as StoreConfig, SegmentStore};
+use tx0_store::{Cache, Config as StoreConfig};
 
 use crate::report::{self, Options};
 use crate::{Context, Error, Target, refreshed, timed, within};
@@ -31,13 +31,87 @@ pub(crate) fn checker() -> Checker {
     Checker::new(packs)
 }
 
-/// A tree with its configuration and, when no other process holds it, the cache.
+/// The packs and rules that ship with tx0, for a server that checks the same files again
+/// and again: analyses are kept in memory up to this many bytes.
+pub(crate) fn server_checker() -> Checker {
+    let mut packs =
+        vec![tx0_go_rules::pack(), tx0_python_rules::pack(), tx0_java_rules::pack(), tx0_c_rules::pack()];
+    packs.extend(tx0_ts_rules::packs());
+    Checker::with_memory(packs, SERVER_MEMORY)
+}
+
+/// What a long-running server keeps of analyses in memory, at most.
+const SERVER_MEMORY: usize = 64 << 20;
+
+/// The store of the cache, if it is used: written where possible, read where the directory
+/// cannot be written, and absent where it cannot be read or `--no-cache` says so.
+pub(crate) fn open_cache(context: &Context) -> Option<Cache> {
+    if context.no_cache {
+        return None;
+    }
+    Cache::open(&context.cache.join("store"), store_config(context))
+}
+
+fn store_config(context: &Context) -> StoreConfig {
+    let default = StoreConfig::default();
+    StoreConfig { budget: context.cache_budget.unwrap_or(default.budget), ..default }
+}
+
+/// `tx0 cache stats`: where the cache is and how large.
+pub(crate) fn cache_stats(context: &Context) -> String {
+    let dir = context.cache.join("store");
+    let stats = tx0_store::SegmentReader::open(&dir).map(|r| r.stats()).unwrap_or_default();
+    format!(
+        "{}\n{} objects in {} segments, {} of {}\n",
+        context.cache.display(),
+        stats.objects,
+        stats.segments,
+        human_size(stats.bytes),
+        human_size(store_config(context).budget),
+    )
+}
+
+/// `tx0 cache prune`: shrinks the store to the budget, keeping what was read since its
+/// segments were written, and removes what crashes left behind.
+pub(crate) fn cache_prune(context: &Context, budget: Option<u64>, out: &mut dyn Write) -> Result<(), Error> {
+    let dir = context.cache.join("store");
+    let io = |e| Error::Io(dir.clone(), e);
+    let store = tx0_store::SegmentStore::open(&dir, store_config(context)).map_err(io)?;
+    let before = store.stats();
+    let budget = budget.unwrap_or(store_config(context).budget);
+    store.verify().map_err(io)?;
+    let collected = store.collect(budget).map_err(io)?;
+    let after = store.stats();
+    writeln!(
+        out,
+        "{} -> {}: removed {} segments and {} objects, kept {} that were used",
+        human_size(before.bytes),
+        human_size(after.bytes),
+        collected.segments,
+        collected.dropped,
+        collected.kept
+    )
+    .map_err(|e| Error::Io(PathBuf::from("<output>"), e))
+}
+
+fn human_size(bytes: u64) -> String {
+    #[allow(clippy::cast_precision_loss)]
+    let value = bytes as f64;
+    match bytes {
+        0..1024 => format!("{bytes} B"),
+        1024..1_048_576 => format!("{:.1} KiB", value / 1024.0),
+        1_048_576..1_073_741_824 => format!("{:.1} MiB", value / 1_048_576.0),
+        _ => format!("{:.1} GiB", value / 1_073_741_824.0),
+    }
+}
+
+/// A tree with its configuration and the cache.
 pub(crate) struct Tree<'a> {
     pub(crate) root: PathBuf,
     pub(crate) config: Config,
     pub(crate) checker: &'a Checker,
     pub(crate) context: &'a Context,
-    cache: Option<SegmentStore>,
+    cache: Option<Cache>,
 }
 
 impl<'a> Tree<'a> {
@@ -53,8 +127,7 @@ impl<'a> Tree<'a> {
             config.tier = tier;
             config.tier_at = None;
         }
-        // One process at a time may write the cache. If another holds it, check without it.
-        let cache = SegmentStore::open(&context.cache.join("store"), StoreConfig::default()).ok();
+        let cache = open_cache(context);
         Ok(Self { root: root.to_owned(), config, checker, context, cache })
     }
 

@@ -21,7 +21,7 @@ use tx0_diagnostics::{
 use tx0_json::{Number, Value};
 use tx0_rpc::{Error as RpcError, LineReader, Message, codes, write_line_framed};
 
-use crate::check::{Tree, checker};
+use crate::check::{Tree, server_checker};
 use crate::report::{Format, Options, Since};
 use crate::{Context, Error, State, Target};
 
@@ -42,7 +42,7 @@ pub fn serve(
 ) -> Result<(), Error> {
     let root = std::fs::canonicalize(root).map_err(|e| Error::Io(root.to_owned(), e))?;
     let io = |e| Error::Io(PathBuf::from("<mcp>"), e);
-    let server = Server { root, context, checker: checker() };
+    let server = Server { root, context, checker: server_checker() };
     let mut reader = LineReader::new(input);
     while let Some(line) = reader.read().map_err(io)? {
         let reply = match Message::parse(&line) {
@@ -379,7 +379,7 @@ impl Server<'_> {
 
     fn status(&self) -> Result<Reply, String> {
         let tree = self.tree()?;
-        let state = State::for_root(&self.root, self.context).map_err(|e| describe(&e))?;
+        let state = State::for_root(&self.root, self.context);
         let last = crate::last::load(&state.last);
         let count =
             |level: Severity| last.as_ref().map_or(0, |l| l.iter().filter(|e| e.severity == level).count());

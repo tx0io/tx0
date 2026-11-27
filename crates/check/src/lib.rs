@@ -10,6 +10,7 @@
 use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::io;
+use std::mem;
 use std::path::Path;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -21,7 +22,7 @@ use tx0_diagnostics::suppress::Date;
 use tx0_fingerprint::{Fingerprint, StableHasher};
 use tx0_index::Entry;
 use tx0_rule::{Analysis, FileReport, LanguagePack, Rule, analyze, finish};
-use tx0_store::SegmentStore;
+use tx0_store::Cache;
 
 mod encode;
 #[cfg(test)]
@@ -32,13 +33,62 @@ mod tests;
 pub struct Checker {
     packs: Vec<LanguagePack>,
     catalog: Catalog,
-    /// Analyses of this process, by cache key. A long-running server checks the same files
-    /// again and again; this spares it reading and decoding them from the store each time.
-    memory: Mutex<HashMap<Fingerprint, Analysis>>,
+    /// Analyses of this process, by cache key, for long-running servers, which check the
+    /// same files again and again; this spares them reading and decoding them from the store
+    /// each time. A one-shot run keeps none.
+    memory: Option<Memory>,
 }
 
-/// Analyses kept in memory before the memory starts over.
-const MEMORY_LIMIT: usize = 200_000;
+/// Recently used analyses within a budget of bytes, in two generations: new and used ones go
+/// into the current one, and when it holds half the budget, it becomes the previous one and
+/// the previous one is dropped. What is used keeps moving into the current generation.
+#[derive(Debug)]
+struct Memory {
+    budget: usize,
+    generations: Mutex<Generations>,
+}
+
+#[derive(Debug, Default)]
+struct Generations {
+    current: HashMap<Fingerprint, (Analysis, usize)>,
+    previous: HashMap<Fingerprint, (Analysis, usize)>,
+    bytes: usize,
+}
+
+impl Memory {
+    fn get(&self, key: Fingerprint) -> Option<Analysis> {
+        let mut g = self.generations.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some((analysis, _)) = g.current.get(&key) {
+            return Some(analysis.clone());
+        }
+        let (analysis, weight) = g.previous.remove(&key)?;
+        let copy = analysis.clone();
+        self.insert_locked(&mut g, key, analysis, weight);
+        Some(copy)
+    }
+
+    fn insert(&self, key: Fingerprint, analysis: Analysis, weight: usize) {
+        let mut g = self.generations.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        self.insert_locked(&mut g, key, analysis, weight);
+    }
+
+    fn insert_locked(&self, g: &mut Generations, key: Fingerprint, analysis: Analysis, weight: usize) {
+        if weight > self.budget / 2 {
+            return;
+        }
+        if g.bytes + weight > self.budget / 2 {
+            g.previous = mem::take(&mut g.current);
+            g.bytes = 0;
+        }
+        g.bytes += weight;
+        g.current.insert(key, (analysis, weight));
+    }
+}
+
+/// An estimate of the memory an analysis takes, from the size of its encoding.
+fn weight(encoded_len: usize) -> usize {
+    256 + encoded_len * 4
+}
 
 /// What to check and how.
 #[derive(Debug)]
@@ -46,7 +96,7 @@ pub struct Request<'a> {
     pub root: &'a Path,
     pub files: &'a [Entry],
     pub config: &'a Config,
-    pub cache: Option<&'a SegmentStore>,
+    pub cache: Option<&'a Cache>,
     pub today: Date,
     pub threads: usize,
     /// Part of every cache key, so a new version of the tool never reuses old results.
@@ -86,7 +136,14 @@ impl Checker {
                 catalog.add_rule(rule.info().clone());
             }
         }
-        Self { packs, catalog, memory: Mutex::new(HashMap::new()) }
+        Self { packs, catalog, memory: None }
+    }
+
+    /// A checker that keeps analyses in memory, up to about `budget` bytes, for a server
+    /// that checks the same files again and again.
+    #[must_use]
+    pub fn with_memory(packs: Vec<LanguagePack>, budget: usize) -> Self {
+        Self { memory: Some(Memory { budget, generations: Mutex::default() }), ..Self::new(packs) }
     }
 
     #[must_use]
@@ -188,20 +245,33 @@ impl Checker {
 
     /// An analysis from memory or from the store.
     fn cached(&self, request: &Request<'_>, key: Fingerprint) -> Option<Analysis> {
-        if let Some(analysis) = self.memory.lock().expect("memory lock").get(&key).cloned() {
+        if let Some(analysis) = self.memory.as_ref().and_then(|m| m.get(key)) {
             return Some(analysis);
         }
-        let analysis =
-            request.cache.and_then(|c| c.get(key).ok().flatten()).and_then(|bytes| encode::decode(&bytes))?;
-        self.remember(key, &analysis);
+        // Decoded straight from the store's read buffer.
+        let (analysis, len) = request
+            .cache
+            .and_then(|c| {
+                c.get_with(key, |bytes| encode::decode(bytes).map(|a| (a, bytes.len()))).ok().flatten()
+            })
+            .flatten()?;
+        if let Some(memory) = &self.memory {
+            memory.insert(key, analysis.clone(), weight(len));
+        }
         Some(analysis)
     }
 
     fn store(&self, request: &Request<'_>, key: Fingerprint, analysis: &Analysis) {
-        self.remember(key, analysis);
+        if request.cache.is_none() && self.memory.is_none() {
+            return;
+        }
+        let encoded = encode::analysis(analysis);
+        if let Some(memory) = &self.memory {
+            memory.insert(key, analysis.clone(), weight(encoded.len()));
+        }
         if let Some(cache) = request.cache {
             // A cache that cannot be written is not a reason to fail the check.
-            let _ = cache.insert(key, &encode::analysis(analysis));
+            let _ = cache.insert(key, &encoded);
         }
     }
 
@@ -266,18 +336,6 @@ impl Checker {
             unreadable: false,
             analysis: Some(analysis),
         }))
-    }
-}
-
-impl Checker {
-    fn remember(&self, key: Fingerprint, analysis: &Analysis) {
-        let mut memory = self.memory.lock().expect("memory lock");
-        if memory.len() >= MEMORY_LIMIT {
-            // Every entry is keyed by all its inputs, and one that is dropped is read from the
-            // store again, so starting over is always correct.
-            memory.clear();
-        }
-        memory.insert(key, analysis.clone());
     }
 }
 

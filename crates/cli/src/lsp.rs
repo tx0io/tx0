@@ -15,7 +15,7 @@ use tx0_json::{Number, Value};
 use tx0_rpc::{Error as RpcError, HeaderReader, Message, codes, write_header_framed};
 use tx0_rule::{Rule, analyze, finish};
 
-use crate::check::{CONFIG_FILE, checker, load_config};
+use crate::check::{CONFIG_FILE, load_config, server_checker};
 use crate::{Context, Error};
 
 struct Document {
@@ -47,7 +47,7 @@ pub fn serve(
     let io = |e| Error::Io(PathBuf::from("<lsp>"), e);
     let mut server = Server {
         context,
-        checker: checker(),
+        checker: server_checker(),
         root: root.to_owned(),
         config: Config::default(),
         documents: BTreeMap::new(),

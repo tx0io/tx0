@@ -1,0 +1,105 @@
+//! A store as a cache: written where possible, read where not.
+
+use std::io;
+use std::path::Path;
+
+use tx0_fingerprint::Fingerprint;
+
+use crate::{Collected, Config, SegmentReader, SegmentStore, Stats};
+
+/// A segment store opened for writing, or, where the directory cannot be written, for
+/// reading only. A cache that cannot be used at all is no cache: callers hold an
+/// `Option<Cache>` and work without one.
+#[derive(Debug)]
+// A process holds one or two of these; boxing the larger would only add an indirection.
+#[allow(clippy::large_enum_variant)]
+pub enum Cache {
+    Write(SegmentStore),
+    Read(SegmentReader),
+}
+
+impl Cache {
+    /// Opens the store at `root` for writing, or for reading if it cannot be written, or
+    /// gives `None` if it cannot be read either. A missing store that cannot be created is
+    /// read as an empty one, so nothing is ever written elsewhere instead.
+    #[must_use]
+    pub fn open(root: &Path, config: Config) -> Option<Self> {
+        match SegmentStore::open(root, config) {
+            Ok(store) => Some(Self::Write(store)),
+            Err(_) => SegmentReader::open(root).ok().map(Self::Read),
+        }
+    }
+
+    /// Reads an object and hands its bytes to `f`.
+    ///
+    /// # Errors
+    ///
+    /// On file system errors.
+    pub fn get_with<R>(&self, name: Fingerprint, f: impl FnOnce(&[u8]) -> R) -> io::Result<Option<R>> {
+        match self {
+            Self::Write(store) => store.get_with(name, f),
+            Self::Read(reader) => reader.get_with(name, f),
+        }
+    }
+
+    /// Stores an object; a cache opened for reading drops it.
+    ///
+    /// # Errors
+    ///
+    /// On file system errors.
+    pub fn insert(&self, name: Fingerprint, bytes: &[u8]) -> io::Result<()> {
+        match self {
+            Self::Write(store) => store.insert(name, bytes),
+            Self::Read(_) => Ok(()),
+        }
+    }
+
+    /// Writes buffered objects out; see [`SegmentStore::sync`].
+    ///
+    /// # Errors
+    ///
+    /// On file system errors.
+    pub fn sync(&self) -> io::Result<()> {
+        match self {
+            Self::Write(store) => store.sync(),
+            Self::Read(_) => Ok(()),
+        }
+    }
+
+    /// Catches up with other processes.
+    ///
+    /// # Errors
+    ///
+    /// On file system errors.
+    pub fn refresh(&self) -> io::Result<()> {
+        match self {
+            Self::Write(store) => store.refresh(),
+            Self::Read(reader) => reader.refresh(),
+        }
+    }
+
+    /// Collects down to `budget` bytes; a cache opened for reading does nothing.
+    ///
+    /// # Errors
+    ///
+    /// On file system errors.
+    pub fn collect(&self, budget: u64) -> io::Result<Collected> {
+        match self {
+            Self::Write(store) => store.collect(budget),
+            Self::Read(_) => Ok(Collected::default()),
+        }
+    }
+
+    #[must_use]
+    pub fn writable(&self) -> bool {
+        matches!(self, Self::Write(_))
+    }
+
+    #[must_use]
+    pub fn stats(&self) -> Stats {
+        match self {
+            Self::Write(store) => store.stats(),
+            Self::Read(reader) => reader.stats(),
+        }
+    }
+}

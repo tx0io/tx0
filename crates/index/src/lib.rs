@@ -9,7 +9,9 @@
 //!
 //! The scan clock is the modification time of a probe file written at the start of each
 //! refresh, so it has the granularity of the file system, not of the system clock. The
-//! probe must be on the same file system as the files.
+//! probe must be on the same file system as the files. Without a probe that can be written
+//! (an empty path, or a read-only directory), the scan clock is the system clock less
+//! [`CLOCK_MARGIN_NS`], so files changed shortly before a scan are read again on the next.
 //!
 //! Paths are relative to the root, separated by `/` and sorted bytewise. Directories named
 //! `.git` and symbolic links are not followed, and by default files excluded by `.gitignore`
@@ -142,7 +144,7 @@ impl Index {
     ///
     /// On file system errors. The index is unchanged in that case.
     pub fn refresh_with(&mut self, root: &Path, clock_probe: &Path, options: Options) -> io::Result<Changes> {
-        let scanned_at_ns = probe_clock(clock_probe)?;
+        let scanned_at_ns = probe_clock(clock_probe);
         let mut changes = Changes::default();
         let walk::Walked { mut files, skipped } = walk::walk(root, options)?;
         files.sort_unstable_by(|a, b| a.0.cmp(&b.0));
@@ -365,9 +367,17 @@ pub fn fingerprint_file(path: &Path) -> io::Result<Fingerprint> {
     }
 }
 
-fn probe_clock(probe: &Path) -> io::Result<i64> {
-    fs::write(probe, b"tx0")?;
-    Ok(stat_of(&fs::metadata(probe)?).mtime_ns)
+/// How much earlier than the system clock the scan clock is taken without a probe.
+pub const CLOCK_MARGIN_NS: i64 = 2_000_000_000;
+
+fn probe_clock(probe: &Path) -> i64 {
+    if !probe.as_os_str().is_empty()
+        && let Ok(meta) = fs::write(probe, b"tx0").and_then(|()| fs::metadata(probe))
+    {
+        return stat_of(&meta).mtime_ns;
+    }
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
+    i64::try_from(now.as_nanos()).unwrap_or(i64::MAX).saturating_sub(CLOCK_MARGIN_NS)
 }
 
 #[cfg(unix)]

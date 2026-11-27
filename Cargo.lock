@@ -311,6 +311,7 @@ name = "tx0-store"
 version = "0.0.0"
 dependencies = [
  "tx0-fingerprint",
+ "tx0-sys",
  "tx0-testkit",
 ]
 

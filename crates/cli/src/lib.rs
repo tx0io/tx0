@@ -72,10 +72,16 @@ commands:
   watch [PATH]           keep the index of PATH current and show changes as they happen
   lsp [PATH]             run a language server that shows findings in the editor as you type
   mcp [PATH]             serve tools for coding agents over stdio (Model Context Protocol)
+  cache [stats|prune] [--budget SIZE]
+                         show the size of the cache, or shrink it to SIZE (such as 500M or
+                         2G; by default TX0_CACHE_BUDGET or 20G), keeping what was used
   help                   show this text
 
 options:
   --timings              print how long each step took, on standard error
+  --no-cache             analyse every file again, without reading or storing analyses
+
+environment: TX0_CACHE is the cache directory, TX0_CACHE_BUDGET its size (default 20G).
 
 exit codes: 0 success; 1 findings fail the gate; 2 usage or configuration error;
 3 tx0 could not run. `tx0 hook` exits with 2 when it reports findings and 1 when it fails.
@@ -85,6 +91,10 @@ exit codes: 0 success; 1 findings fail the gate; 2 usage or configuration error;
 #[derive(Clone, Debug)]
 pub struct Context {
     pub cache: PathBuf,
+    /// Analyse every file again, without reading or storing analyses.
+    pub no_cache: bool,
+    /// The size the cache is kept within, in bytes; the store's default if `None`.
+    pub cache_budget: Option<u64>,
     pub timings: bool,
     /// The date suppressions are measured against.
     pub today: Date,
@@ -146,7 +156,8 @@ pub fn exit_code(error: &Error) -> u8 {
 pub fn run(args: &[String], context: &Context, out: &mut dyn Write) -> Result<(), Error> {
     let mut args: Vec<&str> = args.iter().map(String::as_str).collect();
     let timings = take_flag(&mut args, "--timings") || context.timings;
-    let context = Context { timings, ..context.clone() };
+    let no_cache = take_flag(&mut args, "--no-cache") || context.no_cache;
+    let context = Context { no_cache, timings, ..context.clone() };
     let start = Instant::now();
     let result = command(&args, &context, out);
     if timings {
@@ -269,8 +280,38 @@ fn command(args: &[&str], context: &Context, out: &mut dyn Write) -> Result<(), 
         ["watch", rest @ ..] => watch(&one_path(rest)?, &context, out, None),
         ["lsp", rest @ ..] => lsp::serve(&canonical(&one_path(rest)?)?, &context, io::stdin().lock(), out),
         ["mcp", rest @ ..] => mcp::serve(&one_path(rest)?, &context, io::stdin().lock(), out),
+        ["cache", rest @ ..] => cache(rest, &context, out),
         [command, ..] => Err(Error::Usage(format!("unknown command or arguments: {command}"))),
     }
+}
+
+/// `tx0 cache [stats|prune] [--budget SIZE]`.
+fn cache(args: &[&str], context: &Context, out: &mut dyn Write) -> Result<(), Error> {
+    let mut rest = args.to_vec();
+    let budget = take_text(&mut rest, "--budget")?
+        .map(|text| parse_size(text).ok_or_else(|| Error::Usage(format!("not a size: {text}"))))
+        .transpose()?;
+    match rest.as_slice() {
+        [] | ["stats"] if budget.is_none() => out
+            .write_all(check::cache_stats(context).as_bytes())
+            .map_err(|e| Error::Io(PathBuf::from("<output>"), e)),
+        ["prune"] => check::cache_prune(context, budget, out),
+        _ => Err(Error::Usage("cache takes stats, or prune with an optional --budget".into())),
+    }
+}
+
+/// A size in bytes, with an optional suffix K, M, G or T (powers of 1024).
+#[must_use]
+pub fn parse_size(text: &str) -> Option<u64> {
+    let text = text.trim();
+    let (digits, shift) = match text.char_indices().last()? {
+        (i, 'k' | 'K') => (&text[..i], 10),
+        (i, 'm' | 'M') => (&text[..i], 20),
+        (i, 'g' | 'G') => (&text[..i], 30),
+        (i, 't' | 'T') => (&text[..i], 40),
+        _ => (text, 0),
+    };
+    digits.trim().parse::<u64>().ok()?.checked_mul(1 << shift)
 }
 
 pub(crate) fn take_flag(args: &mut Vec<&str>, flag: &str) -> bool {
@@ -400,7 +441,9 @@ pub(crate) fn timed<T>(context: &Context, step: &str, f: impl FnOnce() -> T) -> 
 /// The state kept for one root: its index file and the probe that gives the scan clock.
 ///
 /// The probe has to be on the same file system as the files. It lives next to the index when
-/// the cache is on that file system, and in the repository's `.git` directory otherwise.
+/// the cache is on that file system; otherwise there is none, and the index takes the system
+/// clock with a margin. Nothing is ever written into the tree. A cache directory that cannot
+/// be written leaves the index in memory for one run.
 pub(crate) struct State {
     pub(crate) index: PathBuf,
     /// The findings of the last check, for comparing with the next one.
@@ -409,26 +452,38 @@ pub(crate) struct State {
 }
 
 impl State {
-    pub(crate) fn for_root(root: &Path, context: &Context) -> Result<Self, Error> {
+    pub(crate) fn for_root(root: &Path, context: &Context) -> Self {
         let key = Fingerprint::of("tx0 cli root v1", &root.to_string_lossy().into_owned());
         let dir = context.cache.join("roots").join(&key.to_hex()[..20]);
-        fs::create_dir_all(&dir).map_err(|e| Error::Io(dir.clone(), e))?;
-        let git = root.join(".git");
-        let probe =
-            if same_device(root, &dir) || !git.is_dir() { dir.join("clock") } else { git.join("tx0-clock") };
-        Ok(Self { index: dir.join("index"), last: dir.join("last"), probe })
+        let writable = fs::create_dir_all(&dir).is_ok();
+        let probe = if writable && same_device(root, &dir) { dir.join("clock") } else { PathBuf::new() };
+        Self { index: dir.join("index"), last: dir.join("last"), probe }
     }
 
     fn load(&self) -> Index {
         fs::read(&self.index).ok().and_then(|bytes| Index::decode(&bytes).ok()).unwrap_or_default()
     }
 
-    fn save(&self, index: &Index) -> Result<(), Error> {
-        let temp = self.index.with_extension("new");
-        fs::write(&temp, index.encode())
-            .and_then(|()| fs::rename(&temp, &self.index))
-            .map_err(|e| Error::Io(self.index.clone(), e))
+    /// Saves the index. It is a cache, so a failure only costs the next run time, and several
+    /// processes may save at once: each writes its own temporary file and renames it.
+    fn save(&self, index: &Index) {
+        let _ = replace_file(&self.index, &index.encode());
     }
+}
+
+/// Replaces `path` with `bytes` through a temporary file of this process and a rename, so
+/// that readers and other writers see the old content or the new one, whole.
+pub(crate) fn replace_file(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let mut name = path.as_os_str().to_owned();
+    name.push(format!(".{}-{n}.new", std::process::id()));
+    let temp = PathBuf::from(name);
+    let result = fs::write(&temp, bytes).and_then(|()| fs::rename(&temp, path));
+    if result.is_err() {
+        let _ = fs::remove_file(&temp);
+    }
+    result
 }
 
 #[cfg(unix)]
@@ -450,12 +505,12 @@ fn canonical(path: &Path) -> Result<PathBuf, Error> {
 }
 
 pub(crate) fn refreshed(root: &Path, context: &Context) -> Result<(Index, Changes), Error> {
-    let state = State::for_root(root, context)?;
+    let state = State::for_root(root, context);
     let mut index = timed(context, "load index", || state.load());
     let changes = timed(context, "refresh", || index.refresh(root, &state.probe))
         .map_err(|e| Error::Io(root.to_owned(), e))?;
     if !changes.is_empty() || changes.read > 0 {
-        timed(context, "save index", || state.save(&index))?;
+        timed(context, "save index", || state.save(&index));
     }
     Ok((index, changes))
 }
@@ -531,12 +586,12 @@ pub fn watch(
     batches: Option<usize>,
 ) -> Result<(), Error> {
     let root = canonical(path)?;
-    let state = State::for_root(&root, context)?;
+    let state = State::for_root(&root, context);
     let io_error = |e| Error::Io(root.clone(), e);
     let options = Options::default();
     let mut index = state.load();
     index.refresh_with(&root, &state.probe, options).map_err(io_error)?;
-    state.save(&index)?;
+    state.save(&index);
     let mut scope = Scope::new(&root, options);
     let mut watcher = Watcher::new(&root).map_err(io_error)?;
     watch_below(&mut watcher, &mut scope, "").map_err(io_error)?;
@@ -579,7 +634,7 @@ pub fn watch(
         }
         writeln!(out, "  index updated in {:.2} ms", elapsed.as_secs_f64() * 1000.0).map_err(output)?;
         out.flush().map_err(output)?;
-        state.save(&index)?;
+        state.save(&index);
         remaining = remaining.map(|n| n - 1);
     }
     Ok(())

@@ -268,6 +268,36 @@ cold and warm `tx0 check` on your own trees, `cargo xtask bench <dir>...` measur
 `tx0 status`, and `cargo xtask bench` checks the budgets of single stages on the sample
 files of the repository, as CI does.
 
+## Caching in CI
+
+The cache lives in `TX0_CACHE` (by default `~/.cache/tx0`). Its keys and contents hold
+paths relative to the tree only, so a cache saved on one machine or checkout path works on
+another. The analyses are in `store/`: a few large segment files of up to 64 MiB, sorted
+index files and read marks. `roots/` holds the file index of each checkout; it is cheap to
+rebuild and may be left out.
+
+The cache is kept within `TX0_CACHE_BUDGET` (default `20G`). `tx0 cache prune [--budget SIZE]`
+shrinks it now and keeps what recent runs read; `tx0 cache stats` shows its size. A cache
+directory that cannot be written is only read, and a missing one is ignored; tx0 never
+writes into the checkout instead. `--no-cache` analyses every file again.
+
+With GitHub Actions:
+
+```yaml
+- uses: actions/cache@v4
+  with:
+    path: ~/.cache/tx0/store
+    key: tx0-${{ runner.os }}-${{ env.TX0_VERSION }}-${{ github.run_id }}
+    restore-keys: tx0-${{ runner.os }}-${{ env.TX0_VERSION }}-
+- run: tx0 check
+- if: always()
+  run: tx0 cache prune --budget 2G
+```
+
+Each run saves a new entry and restores the newest one with the same prefix. Pruning before
+the save keeps the entry small; analyses from another tx0 version are never reused, so the
+version belongs in the key.
+
 ## Principles
 
 - **Fast by design.** The budget is 100 ms for every interactive answer and 10 ms per edit
