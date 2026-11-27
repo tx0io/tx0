@@ -13,7 +13,8 @@ use super::{info, shape};
 ///
 /// A block that declares something with `let`, `const`, `using`, `class` or `function`
 /// creates a scope for it, which is a reason to write it, and is left alone; so is a block
-/// with a label, which `break` can leave, and the body of a `case` clause.
+/// with a label, which `break` can leave, and the body of a `case` clause. An empty block
+/// is left to `empty-block`.
 pub(crate) struct BareBlock(RuleInfo);
 
 impl BareBlock {
@@ -51,7 +52,7 @@ impl Rule for BareBlock {
             let in_list = [BLOCK, SOURCE_FILE, MODULE_BLOCK].contains(&kind)
                 || ((kind == CASE_CLAUSE || kind == DEFAULT_CLAUSE)
                     && parent.children().nth(usize::from(kind == CASE_CLAUSE)) != Some(block));
-            if !in_list || declares(block) {
+            if !in_list || declares(block) || block.first_child().is_none() {
                 continue;
             }
             let Some(brace) = block.first_token() else { continue };

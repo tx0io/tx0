@@ -154,6 +154,9 @@ export function sum() {
 export function named(...args: number[]) {
   return args.length;
 }
+export function legacy() {
+  return arguments.callee;
+}
 "#,
     );
 }

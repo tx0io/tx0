@@ -266,7 +266,6 @@ mod triple_slash_reference;
 mod typeof_on_declared_name;
 mod undefined_initializer;
 mod unread_private_member;
-mod useless_constructor;
 mod var_redeclared;
 mod variable_naming;
 mod weak_key_size;
@@ -466,7 +465,6 @@ fn structure() -> Vec<Box<dyn Rule>> {
         Box::new(bare_block::BareBlock::new()),
         Box::new(pointless_final_jump::PointlessFinalJump::new()),
         Box::new(undefined_initializer::UndefinedInitializer::new()),
-        Box::new(useless_constructor::UselessConstructor::new()),
     ]
 }
 
