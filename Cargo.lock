@@ -340,5 +340,6 @@ dependencies = [
  "tx0-java-rules",
  "tx0-python-rules",
  "tx0-rule",
+ "tx0-testkit",
  "tx0-ts-rules",
 ]

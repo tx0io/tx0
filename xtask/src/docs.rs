@@ -58,3 +58,54 @@ fn render() -> String {
     }
     out
 }
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+
+    use tx0_testkit::TempDir;
+
+    use super::{PATH, render, run};
+
+    #[test]
+    fn the_reference_lists_every_rule_once_in_a_table() {
+        let text = render();
+        let packs = [
+            tx0_go_rules::rules(),
+            tx0_python_rules::rules(),
+            tx0_ts_rules::rules(),
+            tx0_java_rules::rules(),
+            tx0_c_rules::rules(),
+        ];
+        for rule in packs.iter().flatten() {
+            let info = rule.info();
+            let row = format!("| `{}` | {} | {} |", info.id, info.tier.as_str(), info.level.as_str());
+            assert_eq!(text.matches(&row).count(), 1, "{row}");
+        }
+        let rows = text.lines().filter(|l| l.starts_with("| `")).count();
+        assert_eq!(rows, packs.iter().map(Vec::len).sum::<usize>());
+        assert_eq!(text.matches("\n## ").count(), 5);
+    }
+
+    #[test]
+    fn writing_then_checking_agrees_and_drift_is_found() {
+        let dir = TempDir::new();
+        assert_eq!(run(dir.path(), true), [format!("{PATH} is out of date; run `cargo xtask docs`")]);
+        assert!(run(dir.path(), false).is_empty());
+        assert!(run(dir.path(), true).is_empty());
+        let path = dir.path().join(PATH);
+        fs::write(&path, fs::read_to_string(&path).unwrap() + "\nedited by hand\n").unwrap();
+        assert_eq!(run(dir.path(), true).len(), 1);
+        assert!(run(dir.path(), false).is_empty());
+        assert!(run(dir.path(), true).is_empty());
+    }
+
+    #[test]
+    fn a_reference_that_cannot_be_written_is_reported() {
+        let dir = TempDir::new();
+        fs::write(dir.path().join("docs"), "a file where the directory belongs").unwrap();
+        let problems = run(dir.path(), false);
+        assert_eq!(problems.len(), 1);
+        assert!(problems[0].starts_with(&format!("cannot write {PATH}: ")), "{problems:?}");
+    }
+}

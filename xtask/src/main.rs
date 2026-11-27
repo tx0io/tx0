@@ -25,14 +25,25 @@ fn main() -> ExitCode {
     let root =
         Path::new(env!("CARGO_MANIFEST_DIR")).parent().expect("xtask lives in the workspace").to_owned();
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if let Some(problems) = run(&root, &args) {
+        report(&problems)
+    } else {
+        eprintln!("{USAGE}");
+        ExitCode::FAILURE
+    }
+}
+
+const USAGE: &str = "usage: cargo xtask policy | cargo xtask docs [--check] | cargo xtask bench <dir>...";
+
+/// Runs a task and returns its problems, or `None` if the arguments name no task.
+fn run(root: &Path, args: &[String]) -> Option<Vec<String>> {
     match args.split_first() {
-        Some((command, [])) if command == "policy" => report(&policy(&root)),
-        Some((command, dirs)) if command == "bench" && !dirs.is_empty() => report(&bench::run(&root, dirs)),
-        Some((command, rest)) if command == "docs" => report(&docs::run(&root, rest == ["--check"])),
-        _ => {
-            eprintln!("usage: cargo xtask policy | cargo xtask docs [--check] | cargo xtask bench <dir>...");
-            ExitCode::FAILURE
+        Some((command, [])) if command == "policy" => Some(policy(root)),
+        Some((command, dirs)) if command == "bench" && !dirs.is_empty() => Some(bench::run(root, dirs)),
+        Some((command, rest)) if command == "docs" && (rest.is_empty() || rest == ["--check"]) => {
+            Some(docs::run(root, !rest.is_empty()))
         }
+        _ => None,
     }
 }
 
@@ -130,4 +141,100 @@ fn crate_manifests(root: &Path) -> Vec<PathBuf> {
         manifests.extend(crates);
     }
     manifests
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+    use std::path::Path;
+
+    use tx0_testkit::TempDir;
+
+    use super::{external_packages, policy, run, sections};
+
+    const MANIFEST: &str =
+        "[package]\nname = \"x\"\ndescription = \"A crate.\"\n\n[lints]\nworkspace = true\n";
+
+    const LOCK: &str = "version = 4\n\n[[package]]\nname = \"blake3\"\nversion = \"1.8.0\"\nsource = \"registry+https://github.com/rust-lang/crates.io-index\"\n\n[[package]]\nname = \"tx0-sys\"\nversion = \"0.0.0\"\n\n[[package]]\nname = \"gitdep\"\nversion = \"0.1.0\"\nsource = \"git+https://example.com/gitdep\"\n";
+
+    fn write(root: &Path, path: &str, text: &str) {
+        let path = root.join(path);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
+    }
+
+    /// A workspace that passes the policy.
+    fn workspace() -> TempDir {
+        let dir = TempDir::new();
+        let root = dir.path();
+        write(root, "Cargo.lock", LOCK);
+        write(root, "dependencies.toml", "# why\n\n[blake3]\nreason = \"x\"\n\n[gitdep]\nreason = \"y\"\n");
+        write(root, "xtask/Cargo.toml", MANIFEST);
+        write(root, "crates/a/Cargo.toml", MANIFEST);
+        write(root, "crates/a/src/lib.rs", "pub fn f() {}\n");
+        write(root, "crates/sys/Cargo.toml", MANIFEST);
+        write(root, "crates/sys/src/lib.rs", concat!("#![allow(", "unsafe_code)]\n"));
+        fs::create_dir_all(root.join("crates/not-a-crate")).unwrap();
+        dir
+    }
+
+    #[test]
+    fn lock_files_and_lists_are_read() {
+        let packages: Vec<String> = external_packages(LOCK).into_iter().collect();
+        assert_eq!(packages, ["blake3", "gitdep"], "path packages have no source");
+        let listed: Vec<String> = sections("[a]\nx = 1\n[b-c]\n# [d]\n [e]\n").into_iter().collect();
+        assert_eq!(listed, ["a", "b-c"]);
+    }
+
+    #[test]
+    fn a_workspace_that_follows_the_rules_passes() {
+        let dir = workspace();
+        assert_eq!(policy(dir.path()), Vec::<String>::new());
+    }
+
+    #[test]
+    fn this_workspace_passes() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+        assert_eq!(policy(root), Vec::<String>::new());
+    }
+
+    #[test]
+    fn every_kind_of_violation_is_reported() {
+        let dir = workspace();
+        let root = dir.path();
+        write(root, "dependencies.toml", "[blake3]\nreason = \"x\"\n\n[unused]\nreason = \"z\"\n");
+        write(root, "crates/a/Cargo.toml", "[package]\nname = \"a\"\n");
+        write(root, "crates/a/src/deep/inner.rs", concat!("#![allow(", "unsafe_code)]\n"));
+        write(root, "xtask/src/main.rs", "fn main() {}\n");
+        let problems = policy(root);
+        assert_eq!(
+            problems,
+            [
+                "`gitdep` is not listed in dependencies.toml",
+                "`unused` is listed in dependencies.toml but no longer used",
+                "crates/a/Cargo.toml does not inherit the workspace lints",
+                "crates/a/Cargo.toml has no description",
+                "crates/a/src/deep/inner.rs allows unsafe code, which only crates/sys/ may",
+            ]
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "cannot read")]
+    fn a_missing_lock_file_is_reported() {
+        let dir = TempDir::new();
+        let _ = policy(dir.path());
+    }
+
+    #[test]
+    fn arguments_choose_the_task() {
+        let dir = workspace();
+        let args = |list: &[&str]| -> Vec<String> { list.iter().map(|s| (*s).to_owned()).collect() };
+        assert_eq!(run(dir.path(), &args(&["policy"])), Some(Vec::new()));
+        for wrong in [&[][..], &["policy", "extra"], &["bench"], &["docs", "--chek"], &["frobnicate"]] {
+            assert_eq!(run(dir.path(), &args(wrong)), None, "{wrong:?}");
+        }
+        assert_eq!(run(dir.path(), &args(&["docs"])), Some(Vec::new()));
+        assert_eq!(run(dir.path(), &args(&["docs", "--check"])), Some(Vec::new()));
+    }
 }

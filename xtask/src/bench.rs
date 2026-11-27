@@ -28,15 +28,22 @@ pub(crate) fn run(root: &Path, dirs: &[String]) -> Vec<String> {
     if !status.is_ok_and(|s| s.success()) {
         return vec!["building tx0 failed".into()];
     }
-    let binary = root.join("target/release/tx0");
     let cache = env::temp_dir().join(format!("tx0-bench-{}", std::process::id()));
+    let problems = measure_all(&root.join("target/release/tx0"), &cache, dirs);
+    let _ = fs::remove_dir_all(&cache);
+    problems
+}
+
+/// Measures each tree with `binary`, keeping its cache in `cache`, prints the table and
+/// returns the trees that failed or exceeded their budget.
+fn measure_all(binary: &Path, cache: &Path, dirs: &[String]) -> Vec<String> {
     let mut problems = Vec::new();
     println!(
         "{:<40} {:>9} {:>11} {:>11} {:>11} {:>11}",
         "tree", "files", "cold p50", "cold max", "warm p50", "warm p99"
     );
     for dir in dirs {
-        match measure(&binary, &cache, Path::new(dir)) {
+        match measure(binary, cache, Path::new(dir)) {
             Ok(m) => {
                 println!(
                     "{:<40} {:>9} {:>11} {:>11} {:>11} {:>11}",
@@ -56,7 +63,6 @@ pub(crate) fn run(root: &Path, dirs: &[String]) -> Vec<String> {
             Err(error) => problems.push(format!("{dir}: {error}")),
         }
     }
-    let _ = fs::remove_dir_all(&cache);
     problems
 }
 
@@ -119,5 +125,65 @@ fn shorten(dir: &str) -> String {
         dir.to_owned()
     } else {
         format!("...{}", chars[chars.len() - 37..].iter().collect::<String>())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use super::{count_files, ms, percentile, shorten};
+
+    #[test]
+    fn percentiles_pick_ranks_from_sorted_samples() {
+        let samples: Vec<Duration> = (1..=10).map(Duration::from_millis).collect();
+        assert_eq!(percentile(&samples, 50), Duration::from_millis(5));
+        assert_eq!(percentile(&samples, 99), Duration::from_millis(10));
+        assert_eq!(percentile(&samples, 100), Duration::from_millis(10));
+        assert_eq!(percentile(&samples, 0), Duration::from_millis(1), "the rank is at least one");
+        assert_eq!(percentile(&samples[..1], 50), Duration::from_millis(1));
+    }
+
+    #[test]
+    fn output_is_read_and_written() {
+        assert_eq!(count_files("A x\n1234 files, 1 added, 0 modified, 0 removed, 1 read\n"), 1234);
+        assert_eq!(count_files(""), 0);
+        assert_eq!(count_files("no number here"), 0);
+        assert_eq!(ms(Duration::from_micros(1250)), "1.2 ms");
+        assert_eq!(shorten("short"), "short");
+        let long = "é".repeat(50);
+        let shortened = shorten(&long);
+        assert_eq!(shortened.chars().count(), 40);
+        assert!(shortened.starts_with("...é"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn trees_are_measured_with_the_given_binary() {
+        use std::fs;
+        use std::os::unix::fs::PermissionsExt;
+
+        let dir = tx0_testkit::TempDir::new();
+        let script = |name: &str, body: &str| {
+            let path = dir.path().join(name);
+            fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
+            fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+            path
+        };
+        let good = script("good", "echo 'A a'; echo '3 files, 1 added, 0 modified, 0 removed, 1 read'");
+        let bad = script("bad", "echo 'no such tree' >&2; exit 1");
+        let tree = dir.path().to_string_lossy().into_owned();
+        let measurement = super::measure(&good, &dir.path().join("cache"), dir.path()).unwrap();
+        assert_eq!(measurement.files, 3);
+        assert_eq!((measurement.cold.len(), measurement.warm.len()), (super::COLD_RUNS, super::WARM_RUNS));
+        assert!(measurement.warm.is_sorted());
+        let long_name = format!("{tree}/{}", "x".repeat(40));
+        fs::create_dir_all(&long_name).unwrap();
+        assert!(super::measure_all(&good, &dir.path().join("cache"), &[long_name]).is_empty());
+
+        let problems = super::measure_all(&bad, &dir.path().join("cache"), std::slice::from_ref(&tree));
+        assert_eq!(problems, [format!("{tree}: no such tree\n")]);
+        let missing = super::measure_all(&dir.path().join("missing"), &dir.path().join("cache"), &[tree]);
+        assert!(missing[0].contains("cannot run tx0"), "{missing:?}");
     }
 }

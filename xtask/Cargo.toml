@@ -15,5 +15,8 @@ tx0-python-rules.workspace = true
 tx0-ts-rules.workspace = true
 tx0-rule.workspace = true
 
+[dev-dependencies]
+tx0-testkit.workspace = true
+
 [lints]
 workspace = true
