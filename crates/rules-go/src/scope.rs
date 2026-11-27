@@ -33,7 +33,7 @@ use tx0_syntax::{NodeId, SyntaxKind, SyntaxNode, SyntaxToken, SyntaxTree, TokenI
 use crate::syntax::{operator, string_value, unparen};
 
 /// The predeclared identifiers of the universe block.
-const BUILTINS: [&str; 44] = [
+pub(crate) const BUILTINS: [&str; 44] = [
     "any",
     "append",
     "bool",

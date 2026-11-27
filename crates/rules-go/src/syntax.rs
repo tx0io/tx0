@@ -1,11 +1,15 @@
 //! Questions about Go syntax that several rules ask.
 
 use tx0_go::kind::{
-    AMP, ARROW, ASSIGN_STMT, BLOCK, CALL_EXPR, EXPR_LIST, INC_DEC_STMT, INT, MINUS_EQ, MINUS_MINUS, NAME,
-    PAREN_EXPR, PLUS_EQ, PLUS_PLUS, RANGE_CLAUSE, SEMICOLON, SHORT_VAR_DECL, UNARY_EXPR,
+    AMP, ARG_LIST, ARROW, ASSIGN_STMT, BLOCK, CALL_EXPR, CASE_CLAUSE, COLON, COMM_CLAUSE, DEFER_STMT, DOT,
+    ELLIPSIS, EXPR_LIST, EXPR_STMT, FUNC_DECL, FUNC_LIT, GO_STMT, IDENT, IMPORT_DECL, IMPORT_SPEC,
+    INC_DEC_STMT, INT, LITERAL, MINUS_EQ, MINUS_MINUS, NAME, PAREN_EXPR, PLUS_EQ, PLUS_PLUS, RANGE_CLAUSE,
+    SELECTOR_EXPR, SEMICOLON, SHORT_VAR_DECL, STRING, UNARY_EXPR,
 };
 use tx0_rule::Context;
 use tx0_syntax::{Element, SyntaxKind, SyntaxNode, SyntaxToken, TriviaClass};
+
+use crate::scope::{Scopes, Target};
 
 /// Whether two nodes consist of the same tokens, ignoring whitespace and comments.
 pub(crate) fn same_tokens(a: SyntaxNode<'_>, b: SyntaxNode<'_>) -> bool {
@@ -203,6 +207,143 @@ pub(crate) fn string_value(literal: &[u8]) -> Option<Vec<u8>> {
         }
     }
     Some(value)
+}
+
+/// The arguments of a call, in order.
+pub(crate) fn arguments(call: SyntaxNode<'_>) -> Vec<SyntaxNode<'_>> {
+    call.child(ARG_LIST).map(|a| a.children().collect()).unwrap_or_default()
+}
+
+/// Whether a call passes a slice as its variadic arguments, as in `f(args...)`.
+pub(crate) fn spreads(call: SyntaxNode<'_>) -> bool {
+    call.child(ARG_LIST).is_some_and(|a| a.child_token(ELLIPSIS).is_some())
+}
+
+/// The function of an imported package that a call calls, as `(b"strings", b"Trim")`.
+pub(crate) fn called<'a>(scopes: &Scopes<'a>, call: SyntaxNode<'_>) -> Option<(&'a [u8], &'a [u8])> {
+    if call.kind() != CALL_EXPR {
+        return None;
+    }
+    scopes.imported(unparen(call.first_child()?))
+}
+
+/// The receiver and method name of a call through a selector, as `w` and `Write` in
+/// `w.Write(p)`. The receiver may be a package, a value or a field.
+pub(crate) fn method_call(call: SyntaxNode<'_>) -> Option<(SyntaxNode<'_>, &[u8])> {
+    if call.kind() != CALL_EXPR {
+        return None;
+    }
+    let selector = unparen(call.first_child()?);
+    if selector.kind() != SELECTOR_EXPR {
+        return None;
+    }
+    Some((selector.first_child()?, selector.child_token(IDENT)?.text()))
+}
+
+/// The function declaration or literal that a node is inside of.
+pub(crate) fn enclosing_function(node: SyntaxNode<'_>) -> Option<SyntaxNode<'_>> {
+    node.ancestors().find(|n| n.kind() == FUNC_DECL || n.kind() == FUNC_LIT)
+}
+
+/// The value of an integer literal, in any base and with underscores, unless it does not
+/// fit 64 bits.
+pub(crate) fn int_value(node: SyntaxNode<'_>) -> Option<u64> {
+    let node = unparen(node);
+    if node.kind() != LITERAL {
+        return None;
+    }
+    let token = node.first_token().filter(|t| t.kind() == INT)?;
+    let text: String = String::from_utf8_lossy(token.text()).chars().filter(|&c| c != '_').collect();
+    let lower = text.to_ascii_lowercase();
+    let (digits, radix) = if let Some(hex) = lower.strip_prefix("0x") {
+        (hex, 16)
+    } else if let Some(binary) = lower.strip_prefix("0b") {
+        (binary, 2)
+    } else if let Some(octal) = lower.strip_prefix("0o") {
+        (octal, 8)
+    } else if lower.len() > 1 && lower.starts_with('0') {
+        (&lower[1..], 8)
+    } else {
+        (lower.as_str(), 10)
+    };
+    u64::from_str_radix(digits, radix).ok()
+}
+
+/// Whether an expression is the predeclared `nil`.
+pub(crate) fn is_nil(scopes: &Scopes<'_>, expr: SyntaxNode<'_>) -> bool {
+    let expr = unparen(expr);
+    expr.kind() == NAME && expr.text() == b"nil" && scopes.resolve(expr) == Target::Builtin("nil")
+}
+
+/// Whether an expression is a call of the builtin `name`, such as `len`.
+pub(crate) fn is_builtin_call(scopes: &Scopes<'_>, expr: SyntaxNode<'_>, name: &str) -> bool {
+    let expr = unparen(expr);
+    expr.kind() == CALL_EXPR
+        && expr
+            .first_child()
+            .is_some_and(|f| f.kind() == NAME && scopes.resolve(f) == Target::Builtin(builtin_name(name)))
+}
+
+fn builtin_name(name: &str) -> &'static str {
+    crate::scope::BUILTINS.iter().copied().find(|b| *b == name).unwrap_or("")
+}
+
+/// The statements of a block or a case clause, in order.
+pub(crate) fn statements(list: SyntaxNode<'_>) -> Vec<SyntaxNode<'_>> {
+    let kind = list.kind();
+    if kind == BLOCK {
+        list.children().collect()
+    } else if kind == CASE_CLAUSE || kind == COMM_CLAUSE {
+        // The case expressions or the communication come before the colon.
+        let mut after_colon = false;
+        list.elements()
+            .filter_map(|e| match e {
+                Element::Token(t) if t.kind() == COLON => {
+                    after_colon = true;
+                    None
+                }
+                Element::Node(n) if after_colon => Some(n),
+                _ => None,
+            })
+            .collect()
+    } else {
+        Vec::new()
+    }
+}
+
+/// The call of an expression statement, `defer` or `go`, if it is one.
+pub(crate) fn statement_call(stmt: SyntaxNode<'_>) -> Option<SyntaxNode<'_>> {
+    let kind = stmt.kind();
+    if kind != EXPR_STMT && kind != DEFER_STMT && kind != GO_STMT {
+        return None;
+    }
+    stmt.children().map(unparen).find(|n| n.kind() == CALL_EXPR)
+}
+
+/// Whether a name is used as a variable holding an error by convention: `err`, or a name
+/// ending in `Err` or `err`.
+pub(crate) fn error_like(name: &[u8]) -> bool {
+    name == b"err" || name.ends_with(b"Err") || name.ends_with(b"err")
+}
+
+/// The name under which a file imports the package with the given path, when it imports it
+/// once, without a dot or blank name. Without an explicit name, that is the last element
+/// of the path.
+pub(crate) fn import_name(tree: &tx0_syntax::SyntaxTree, path: &[u8]) -> Option<String> {
+    let quoted = [b"\"", path, b"\""].concat();
+    let mut specs =
+        tree.root().children().filter(|n| n.kind() == IMPORT_DECL).flat_map(SyntaxNode::children).filter(
+            |spec| spec.kind() == IMPORT_SPEC && spec.child_token(STRING).is_some_and(|s| s.text() == quoted),
+        );
+    let spec = specs.next()?;
+    if specs.next().is_some() || spec.child_token(DOT).is_some() {
+        return None;
+    }
+    let name = match spec.child_token(IDENT) {
+        Some(ident) => ident.text(),
+        None => path.rsplit(|&b| b == b'/').next()?,
+    };
+    (name != b"_").then(|| String::from_utf8_lossy(name).into_owned())
 }
 
 #[cfg(test)]
