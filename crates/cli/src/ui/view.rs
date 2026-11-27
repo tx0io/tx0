@@ -279,7 +279,8 @@ fn draw_chips(app: &mut App, buffer: &mut Buffer, area: Rect) {
     }
     // A message leaves room for the first chips; those that do not fit wait.
     let right_width = (right.width() as u16).min(area.width.saturating_sub(30));
-    let chips_area = Rect { x: area.x + 1, width: area.width.saturating_sub(right_width + 2), ..area };
+    // A gap keeps a message from reading as the value of the last chip.
+    let chips_area = Rect { x: area.x + 1, width: area.width.saturating_sub(right_width + 5), ..area };
     if right_width > 0 {
         right.render(buffer, area.right() - right_width, area.y, right_width, 0);
     }
