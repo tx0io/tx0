@@ -32,11 +32,17 @@ mod case_only_name_clash;
 mod class_attribute_name_style;
 mod class_name_style;
 mod complex_class;
+mod constant_iv;
 mod constant_key_comprehension;
+mod constant_salt;
+mod cookie_without_flags;
 mod copying_comprehension;
+mod cors_any_origin;
+mod csrf_check_off;
 mod default_fixture_scope;
 mod defaultdict_factory_keyword;
 mod deprecated_logger_warn;
+mod django_debug_setting;
 mod django_form_all_fields;
 mod django_locals_context;
 mod django_model_without_str;
@@ -50,11 +56,14 @@ mod exact_type_test;
 mod exception_name_suffix;
 mod fstring_in_fstring;
 mod function_name_style;
+mod hardcoded_ip_address;
 mod if_return_bool;
 mod lambda_assignment;
 mod long_line;
 mod loop_yield_delegation;
+mod lxml_entity_expansion;
 mod many_instance_attributes;
+mod mark_safe_formatted;
 mod member_named_after_class;
 mod method_name_style;
 mod mock_check_without_assert;
@@ -80,8 +89,10 @@ mod removed_stdlib_module;
 mod removed_unittest_alias;
 mod repeated_prefix_test;
 mod skip_without_reason;
+mod ssh_unknown_host_accepted;
 mod subprocess_run_unchecked;
 mod tangled_function;
+mod tar_extract_without_filter;
 mod too_many_locals;
 mod type_variable_name_mismatch;
 mod undocumented_class;
@@ -183,6 +194,17 @@ fn quality() -> Vec<Box<dyn Rule>> {
         Box::new(regex_repeated_spaces::RegexRepeatedSpaces::new()),
         Box::new(regex_char_alternation::RegexCharAlternation::new()),
         Box::new(regex_plain_substitution::RegexPlainSubstitution::new()),
+        Box::new(lxml_entity_expansion::LxmlEntityExpansion::new()),
+        Box::new(cookie_without_flags::CookieWithoutFlags::new()),
+        Box::new(cors_any_origin::CorsAnyOrigin::new()),
+        Box::new(csrf_check_off::CsrfCheckOff::new()),
+        Box::new(tar_extract_without_filter::TarExtractWithoutFilter::new()),
+        Box::new(constant_salt::ConstantSalt::new()),
+        Box::new(constant_iv::ConstantIv::new()),
+        Box::new(hardcoded_ip_address::HardcodedIpAddress::new()),
+        Box::new(ssh_unknown_host_accepted::SshUnknownHostAccepted::new()),
+        Box::new(mark_safe_formatted::MarkSafeFormatted::new()),
+        Box::new(django_debug_setting::DjangoDebugSetting::new()),
     ]
 }
 
