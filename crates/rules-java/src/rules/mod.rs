@@ -8,16 +8,29 @@ use tx0_rule::Rule;
 
 mod abs_of_hash;
 mod array_equals;
+mod array_to_string;
 mod bigdecimal_double;
+mod bool_literal_comparison;
+mod boxed_identity;
+mod boxing_constructor;
+mod compare_to_constant;
 mod constant_overflow;
+mod diamond;
 mod duplicate_condition;
+mod equals_null;
+mod equals_without_hashcode;
 mod finally_jump;
 mod format_arguments;
 mod identical_operands;
 mod ignored_result;
+mod integer_division;
+mod nan_check;
+mod reference_comparison;
 mod self_assignment;
 mod shift_range;
 mod split_metacharacter;
+mod string_identity;
+mod swallowed_interrupt;
 mod thread_run;
 
 /// Every rule of the pack.
@@ -27,6 +40,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(self_assignment::SelfAssignment::new()),
         Box::new(identical_operands::IdenticalOperands::new()),
         Box::new(duplicate_condition::DuplicateCondition::new()),
+        Box::new(equals_null::EqualsNull::new()),
         Box::new(array_equals::ArrayEquals::new()),
         Box::new(ignored_result::IgnoredResult::new()),
         Box::new(thread_run::ThreadRun::new()),
@@ -37,6 +51,17 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(finally_jump::FinallyJump::new()),
         Box::new(format_arguments::FormatArguments::new()),
         Box::new(split_metacharacter::SplitMetacharacter::new()),
+        Box::new(boxed_identity::BoxedIdentity::new()),
+        Box::new(string_identity::StringIdentity::new()),
+        Box::new(equals_without_hashcode::EqualsWithoutHashcode::new()),
+        Box::new(swallowed_interrupt::SwallowedInterrupt::new()),
+        Box::new(integer_division::IntegerDivision::new()),
+        Box::new(array_to_string::ArrayToString::new()),
+        Box::new(compare_to_constant::CompareToConstant::new()),
+        Box::new(boxing_constructor::BoxingConstructor::new()),
+        Box::new(nan_check::NanCheck::new()),
+        Box::new(bool_literal_comparison::BoolLiteralComparison::new()),
+        Box::new(diamond::Diamond::new()),
     ]
 }
 

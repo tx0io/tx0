@@ -1,3 +1,4 @@
+use tx0_config::Tier;
 use tx0_java_rules::{pack, pack_with, rules};
 use tx0_rule::Rule;
 use tx0_rule::testing::run;
@@ -16,6 +17,9 @@ fn every_rule_has_an_id_in_the_java_package_and_a_summary() {
     let count = ids.len();
     ids.dedup();
     assert_eq!(ids.len(), count, "rule ids are unique");
+    for tier in [Tier::Default, Tier::Recommended, Tier::Strict] {
+        assert!(rules.iter().any(|r| r.info().tier == tier), "{tier:?}");
+    }
 }
 
 #[test]
