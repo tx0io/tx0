@@ -13,7 +13,7 @@ use tx0_testkit::{Gen, TempDir, check};
 
 const NAMES: &[&str] = &["A", "B", "C", "f", "g", "h"];
 const PARAMS: &[&str] = &["x", "y", "z"];
-const PLAIN: &[&str] = &["1", "2", "+", "*", "(", ")", ",", "a", "b", "-", "<", "."];
+const PLAIN: &[&str] = &["1", "2", "+", "*", "(", ")", ",", "a", "b", "-", "<", ".", "__COUNTER__"];
 
 /// A macro body: tokens over the names, the parameters and some punctuation, with `#`
 /// before parameters and `##` between tokens.

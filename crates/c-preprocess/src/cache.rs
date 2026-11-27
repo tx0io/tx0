@@ -14,8 +14,10 @@
 //! once however many headers include it. Macro locations inside a segment are numbered
 //! from the segment's start and moved to the end of the unit's map when replayed.
 //!
-//! A header that uses `__COUNTER__`, `__INCLUDE_LEVEL__`, `__BASE_FILE__` or
-//! `#pragma push_macro` is read every time, as are the headers that include it.
+//! A header whose tokens depend on `__COUNTER__` is reused only where the counter has the
+//! value it had, and moves it on as reading would. One that uses `__INCLUDE_LEVEL__`,
+//! `__BASE_FILE__` or `#pragma push_macro` is read every time, as are the headers that
+//! include it.
 
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -51,6 +53,9 @@ pub(crate) struct CacheEntry {
     /// The definitions afterwards of the macros the header defined or removed.
     effects: Vec<(Sym, Option<Arc<Macro>>)>,
     once_marks: Vec<FileId>,
+    /// If the header used `__COUNTER__`: the value it needs at the start, and how far it
+    /// moves it.
+    counter: Option<(u64, u64)>,
     /// The headers it included, at any depth.
     files: Vec<FileId>,
     file: FileId,
@@ -99,16 +104,36 @@ pub(crate) struct Recorder {
     pub(crate) once_marks: BTreeSet<FileId>,
     files: BTreeSet<FileId>,
     pub(crate) poisoned: bool,
+    /// `__COUNTER__` was used, by the header or one it included.
+    pub(crate) uses_counter: bool,
+    counter_start: u64,
     pub(crate) segments: Vec<Segment>,
     pub(crate) start: Marks,
     file: FileId,
+}
+
+/// The entries of one key, and the macros whose definitions told them apart so far,
+/// which a lookup compares first: most variants differ in one of a few macros.
+#[derive(Debug, Default)]
+struct Variants {
+    ids: Vec<u32>,
+    telling: Vec<Sym>,
+}
+
+/// Macros kept per key for telling variants apart.
+const MAX_TELLING: usize = 16;
+
+/// What an entry noted for `sym`, if it noted it.
+fn noted(entry: &CacheEntry, sym: Sym) -> Option<&(Sym, Option<Arc<Macro>>)> {
+    let at = entry.deps.binary_search_by_key(&sym, |(s, _)| *s).ok()?;
+    Some(&entry.deps[at])
 }
 
 /// The cache of headers of a session.
 #[derive(Debug, Default)]
 pub(crate) struct Cache {
     entries: Vec<Arc<CacheEntry>>,
-    by_key: FxMap<CacheKey, Vec<u32>>,
+    by_key: FxMap<CacheKey, Variants>,
 }
 
 impl Cache {
@@ -183,6 +208,8 @@ impl Pp<'_> {
             once_marks: BTreeSet::new(),
             files: BTreeSet::new(),
             poisoned: false,
+            uses_counter: false,
+            counter_start: self.counter,
             segments: Vec::new(),
             start: marks,
             file,
@@ -212,6 +239,7 @@ impl Pp<'_> {
         let recorder = self.recorders.pop().expect("a recorder");
         if recorder.poisoned {
             self.poison();
+            self.unit.stats.uncacheable += 1;
             return None;
         }
         let mut deps: Vec<(Sym, Option<Arc<Macro>>)> = recorder.deps.into_iter().collect();
@@ -234,18 +262,41 @@ impl Pp<'_> {
             once_deps: recorder.once_deps,
             effects,
             once_marks: recorder.once_marks.into_iter().collect(),
+            counter: recorder
+                .uses_counter
+                .then(|| (recorder.counter_start, self.counter - recorder.counter_start)),
             files: recorder.files.into_iter().collect(),
             file: recorder.file,
             segments: recorder.segments,
             tokens,
         };
-        let variants = self.s.cache.by_key.entry(recorder.key).or_default();
-        if variants.len() >= MAX_VARIANTS {
+        let cache = &mut self.s.cache;
+        let variants = cache.by_key.entry(recorder.key).or_default();
+        if variants.ids.len() >= MAX_VARIANTS {
             self.poison();
             return None;
         }
-        let id = small(self.s.cache.entries.len());
-        variants.push(id);
+        // The macros on which the new entry differs from the others.
+        for &other in &variants.ids {
+            let other = &cache.entries[other as usize];
+            let (mut i, mut j) = (0, 0);
+            while i < entry.deps.len() && j < other.deps.len() && variants.telling.len() < MAX_TELLING {
+                let (a, b) = (&entry.deps[i], &other.deps[j]);
+                match a.0.cmp(&b.0) {
+                    std::cmp::Ordering::Less => i += 1,
+                    std::cmp::Ordering::Greater => j += 1,
+                    std::cmp::Ordering::Equal => {
+                        if !same(a.1.as_ref(), b.1.as_ref()) && !variants.telling.contains(&a.0) {
+                            variants.telling.push(a.0);
+                        }
+                        i += 1;
+                        j += 1;
+                    }
+                }
+            }
+        }
+        let id = small(cache.entries.len());
+        variants.ids.push(id);
         let entry = Arc::new(entry);
         self.s.cache.entries.push(entry.clone());
         self.merge_into_parent(&entry);
@@ -269,6 +320,7 @@ impl Pp<'_> {
             }
         }
         parent.once_marks.extend(entry.once_marks.iter().copied());
+        parent.uses_counter |= entry.counter.is_some();
         parent.files.insert(entry.file);
         parent.files.extend(entry.files.iter().copied());
     }
@@ -276,12 +328,23 @@ impl Pp<'_> {
     /// An entry for `key` whose noted macros all have the definitions they had.
     pub(crate) fn cache_lookup(&mut self, key: &CacheKey) -> Option<u32> {
         let variants = self.s.cache.by_key.get(key)?;
-        'variants: for &id in variants {
+        let current = |sym: Sym| self.defs.get(sym.index()).and_then(Option::as_ref);
+        'variants: for &id in &variants.ids {
             let entry = &self.s.cache.entries[id as usize];
+            for &sym in &variants.telling {
+                if let Some((_, def)) = noted(entry, sym)
+                    && !same(current(sym), def.as_ref())
+                {
+                    continue 'variants;
+                }
+            }
             for (sym, def) in &entry.deps {
                 if !same(self.defs.get(sym.index()).and_then(Option::as_ref), def.as_ref()) {
                     continue 'variants;
                 }
+            }
+            if entry.counter.is_some_and(|(start, _)| start != self.counter) {
+                continue 'variants;
             }
             for (file, once) in &entry.once_deps {
                 if self.once.contains(file) != *once {
@@ -327,6 +390,9 @@ impl Pp<'_> {
             }
             for &file in &entry.once_marks {
                 self.mark_once(file);
+            }
+            if let Some((_, moved)) = entry.counter {
+                self.counter += moved;
             }
             self.unit.files.push(entry.file);
             self.unit.files.extend(entry.files.iter().copied());

@@ -59,13 +59,14 @@ fn main() -> ExitCode {
     session.set_caching(!no_cache);
     let mut failed = false;
     let start = Instant::now();
-    let (mut tokens, mut entries, mut hits, mut read) = (0usize, 0usize, 0u32, 0u32);
+    let (mut tokens, mut entries, mut hits, mut read, mut uncacheable) = (0usize, 0usize, 0u32, 0u32, 0u32);
     for file in &files {
         let unit = session.preprocess(&config, file);
         tokens += unit.tokens.len();
         entries += unit.map.entry_count();
         hits += unit.stats.cache_hits;
         read += unit.stats.headers_read;
+        uncacheable += unit.stats.uncacheable;
         for d in &unit.diagnostics {
             if d.severity >= Severity::Error {
                 failed = true;
@@ -81,7 +82,7 @@ fn main() -> ExitCode {
     if stats {
         let elapsed = start.elapsed();
         eprintln!(
-            "{} files, {tokens} tokens, {entries} macro locations, {} MB read, {:.1} ms, headers read {read}, from cache {hits}",
+            "{} files, {tokens} tokens, {entries} macro locations, {} MB read, {:.1} ms, headers read {read} ({uncacheable} not cacheable), from cache {hits}",
             files.len(),
             session.bytes_read() / 1_000_000,
             elapsed.as_secs_f64() * 1000.0

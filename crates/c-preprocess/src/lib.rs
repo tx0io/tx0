@@ -67,8 +67,9 @@
 //! same configuration, where all recorded names have the same definitions, copies the
 //! recorded tokens and applies the recorded definitions instead of reading the header. A
 //! header's entry refers to the entries of the headers it included, so tokens are stored
-//! once. A header that uses `__COUNTER__`, `__INCLUDE_LEVEL__`, `__BASE_FILE__` or
-//! `#pragma push_macro` is not cached, nor are those that include it.
+//! once. A header that uses `__COUNTER__` is reused only where the counter has the value it
+//! had. One that uses `__INCLUDE_LEVEL__`, `__BASE_FILE__` or `#pragma push_macro` is not
+//! cached, nor are those that include it.
 
 // Directive and expansion code refers to many token kinds by name.
 #![allow(clippy::wildcard_imports)]
@@ -136,6 +137,9 @@ pub struct Stats {
     pub headers_read: u32,
     /// Headers whose output came from the cache.
     pub cache_hits: u32,
+    /// Headers read that could not be cached, because they or a header they included
+    /// used `__INCLUDE_LEVEL__`, `__BASE_FILE__` or `#pragma push_macro`.
+    pub uncacheable: u32,
     /// Inclusions skipped because the file's guard macro was defined.
     pub guard_skips: u32,
     /// Inclusions skipped because of `#pragma once` or `#import`.

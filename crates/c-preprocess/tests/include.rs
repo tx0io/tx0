@@ -166,15 +166,19 @@ fn a_header_is_read_again_when_a_macro_it_tested_differs() {
 }
 
 #[test]
-fn headers_using_the_counter_are_not_cached() {
+fn headers_using_the_counter_are_reused_only_at_the_same_count() {
     let mut session = Session::new();
     session.add_file("/c/c.h", "int v = __COUNTER__;\n");
-    session.add_file("/c/main.c", "__COUNTER__\n#include \"c.h\"\n");
-    let first = session.preprocess(&config("gnu17"), "/c/main.c".as_ref());
-    let second = session.preprocess(&config("gnu17"), "/c/main.c".as_ref());
-    assert_eq!(first.text(&session), "0 int v = 1 ;");
-    assert_eq!(second.text(&session), first.text(&session));
-    assert_eq!(second.stats.cache_hits, 0);
+    session.add_file("/c/one.c", "__COUNTER__\n#include \"c.h\"\n__COUNTER__\n");
+    session.add_file("/c/two.c", "#include \"c.h\"\n__COUNTER__\n");
+    let first = session.preprocess(&config("gnu17"), "/c/one.c".as_ref());
+    let again = session.preprocess(&config("gnu17"), "/c/one.c".as_ref());
+    let other = session.preprocess(&config("gnu17"), "/c/two.c".as_ref());
+    assert_eq!(first.text(&session), "0 int v = 1 ; 2");
+    assert_eq!(again.text(&session), first.text(&session));
+    assert_eq!(again.stats.cache_hits, 1);
+    assert_eq!(other.text(&session), "int v = 0 ; 1");
+    assert_eq!(other.stats.cache_hits, 0);
 }
 
 #[test]

@@ -458,7 +458,9 @@ impl Pp<'_> {
             }
             Builtin::Line => (Kind::Number, self.presumed_line(t.loc).to_string().into_bytes()),
             Builtin::Counter => {
-                self.poison();
+                if let Some(recorder) = self.recorders.last_mut() {
+                    recorder.uses_counter = true;
+                }
                 self.counter += 1;
                 (Kind::Number, (self.counter - 1).to_string().into_bytes())
             }
