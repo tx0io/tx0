@@ -6,7 +6,7 @@ use tx0_ts::kind::{
 };
 
 use super::info;
-use crate::syntax::{in_nested_function, is_async_function, token_span};
+use crate::syntax::{is_async_function, own_descendants, token_span};
 
 /// `async function total(items) { return sum(items); }`: a function marked `async` that
 /// never awaits anything runs to its end at once and wraps its result in a promise. The
@@ -51,13 +51,12 @@ impl Rule for AsyncWithoutAwait {
                 if body.kind() == BLOCK && body.children().next().is_none() {
                     continue;
                 }
-                let awaits = body.descendants().any(|n| {
-                    !in_nested_function(n, function)
-                        && (n.kind() == AWAIT_EXPR
-                            || (n.kind() == FOR_OF_STMT && n.child_token(AWAIT_KW).is_some())
-                            || (n.kind() == VAR_DECL
-                                && n.child_token(USING_KW).is_some()
-                                && n.child_token(AWAIT_KW).is_some()))
+                let awaits = own_descendants(body).into_iter().any(|n| {
+                    n.kind() == AWAIT_EXPR
+                        || (n.kind() == FOR_OF_STMT && n.child_token(AWAIT_KW).is_some())
+                        || (n.kind() == VAR_DECL
+                            && n.child_token(USING_KW).is_some()
+                            && n.child_token(AWAIT_KW).is_some())
                 });
                 if awaits || body.kind() == AWAIT_EXPR {
                     continue;

@@ -48,9 +48,10 @@ fn capacity(function: SyntaxNode<'_>) -> Option<usize> {
     if params.iter().any(|p| p.child_token(DOT3).is_some()) {
         return None;
     }
-    let uses_arguments = function
-        .descendants()
-        .any(|n| n.kind() == NAME_REF && n.text() == b"arguments" && !in_nested_function(n, function));
+    let uses_arguments = function.text().windows(9).any(|w| w == b"arguments")
+        && function
+            .descendants()
+            .any(|n| n.kind() == NAME_REF && n.text() == b"arguments" && !in_nested_function(n, function));
     if uses_arguments {
         return None;
     }
@@ -71,6 +72,10 @@ impl Rule for ExtraCallArguments {
             return;
         }
         let mut scopes = None;
+        // The parameters each function takes, by the id of its first node, worked out once:
+        // a function of a large file can be called thousands of times.
+        let mut capacities: std::collections::BTreeMap<u32, Option<usize>> =
+            std::collections::BTreeMap::new();
         for call in cx.nodes_of(CALL_EXPR) {
             let Some(target) = callee(call).filter(|c| c.kind() == NAME_REF) else { continue };
             let args = arguments(call);
@@ -81,9 +86,6 @@ impl Rule for ExtraCallArguments {
             let Target::Variable(var) = scopes.resolve(target) else { continue };
             let mut bindings = scopes.bindings(var);
             let (Some(binding), None) = (bindings.next(), bindings.next()) else { continue };
-            if scopes.references(var).any(|r| r.access.writes()) {
-                continue;
-            }
             let function = match binding.kind {
                 BindingKind::Function if binding.node.kind() == FUNCTION_DECL => binding.node,
                 BindingKind::Const => match binding.node.children().last().map(unparen) {
@@ -96,8 +98,10 @@ impl Rule for ExtraCallArguments {
             if function.kind() == FUNCTION_DECL && function.child(tx0_ts::kind::BLOCK).is_none() {
                 continue;
             }
-            let Some(limit) = capacity(function) else { continue };
-            if args.len() <= limit || recovered(call) {
+            let Some(limit) = *capacities.entry(function.id().0).or_insert_with(|| capacity(function)) else {
+                continue;
+            };
+            if args.len() <= limit || scopes.references(var).any(|r| r.access.writes()) || recovered(call) {
                 continue;
             }
             let name = String::from_utf8_lossy(target.text());

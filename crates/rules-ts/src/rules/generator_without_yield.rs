@@ -3,7 +3,7 @@ use tx0_rule::{Context, Rule};
 use tx0_ts::kind::{BLOCK, FUNCTION_DECL, FUNCTION_EXPR, METHOD, STAR, YIELD_EXPR};
 
 use super::info;
-use crate::syntax::{in_nested_function, token_span};
+use crate::syntax::{own_descendants, token_span};
 
 /// `function* ids() { return [1, 2, 3]; }`: a generator that never yields produces an
 /// iterator with no values. What it returns goes to the `value` of the final result,
@@ -45,8 +45,7 @@ impl Rule for GeneratorWithoutYield {
                 if body.children().next().is_none() {
                     continue;
                 }
-                let yields =
-                    body.descendants().any(|n| n.kind() == YIELD_EXPR && !in_nested_function(n, body));
+                let yields = own_descendants(body).into_iter().any(|n| n.kind() == YIELD_EXPR);
                 if yields || body.descendants().any(|n| n.kind() == tx0_syntax::SyntaxKind::ERROR) {
                     continue;
                 }

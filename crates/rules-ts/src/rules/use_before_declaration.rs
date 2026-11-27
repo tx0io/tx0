@@ -53,6 +53,10 @@ impl Rule for UseBeforeDeclaration {
         let mut scopes = None;
         for name in cx.nodes_of(NAME_REF) {
             let Some(token) = name.first_token() else { continue };
+            let scopes = scopes.get_or_insert_with(|| Scopes::of(cx));
+            if !scopes.before_initialization(token) {
+                continue;
+            }
             let type_or_ambient = name.ancestors().any(|a| {
                 [TYPE_QUERY, PROPERTY_DECL, IMPLEMENTS_CLAUSE, INTERFACE_DECL, TYPE_ALIAS_DECL]
                     .contains(&a.kind())
@@ -61,11 +65,7 @@ impl Rule for UseBeforeDeclaration {
             if type_or_ambient {
                 continue;
             }
-            let scopes = scopes.get_or_insert_with(|| Scopes::of(cx));
-            if !scopes.before_initialization(token)
-                || earlier_in_same_declaration(scopes, name)
-                || recovered(name)
-            {
+            if earlier_in_same_declaration(scopes, name) || recovered(name) {
                 continue;
             }
             let shown = crate::syntax::token_str(token);

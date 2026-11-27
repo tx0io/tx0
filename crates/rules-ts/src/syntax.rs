@@ -194,6 +194,10 @@ pub(crate) fn holes(array: SyntaxNode<'_>) -> Vec<usize> {
 /// contains a syntax error or comes right after one. Such a statement may not be what the
 /// author wrote, as when a syntax the parser does not know is read as several statements.
 pub(crate) fn recovered(node: SyntaxNode<'_>) -> bool {
+    // The parser records an error for every error node, so a tree without errors has none.
+    if node.tree().errors().is_empty() {
+        return false;
+    }
     let lists = [BLOCK, SOURCE_FILE, MODULE_BLOCK, CASE_CLAUSE, DEFAULT_CLAUSE];
     let statement = std::iter::once(node)
         .chain(node.ancestors())
@@ -595,6 +599,24 @@ pub(crate) fn type_query_names<'a>(cx: &tx0_rule::Context<'a>) -> Vec<&'a [u8]> 
     names
 }
 
+/// The nodes inside a function body, or another node, that run as part of it: its
+/// descendants without those of nested functions, which run on their own.
+pub(crate) fn own_descendants(node: SyntaxNode<'_>) -> Vec<SyntaxNode<'_>> {
+    let mut out = Vec::new();
+    let mut stack: Vec<SyntaxNode<'_>> = node.children().collect();
+    stack.reverse();
+    while let Some(current) = stack.pop() {
+        out.push(current);
+        if FUNCTIONS.contains(&current.kind()) {
+            continue;
+        }
+        let first = stack.len();
+        stack.extend(current.children());
+        stack[first..].reverse();
+    }
+    out
+}
+
 /// The innermost function around a node, as listed in [`FUNCTIONS`].
 pub(crate) fn enclosing_function(node: SyntaxNode<'_>) -> Option<SyntaxNode<'_>> {
     node.ancestors().find(|a| FUNCTIONS.contains(&a.kind()))
@@ -632,10 +654,7 @@ pub(crate) fn calls_local_async(scopes: &Scopes<'_>, call: SyntaxNode<'_>) -> bo
         let Target::Variable(var) = scopes.resolve(callee) else { return false };
         let mut bindings = scopes.bindings(var);
         let (Some(binding), None) = (bindings.next(), bindings.next()) else { return false };
-        if scopes.references(var).any(|r| r.access.writes()) {
-            return false;
-        }
-        return match binding.kind {
+        let asynchronous = match binding.kind {
             BindingKind::Function => is_async_function(binding.node),
             BindingKind::Const => {
                 binding.node.first_child().is_some_and(|n| n.kind() == NAME)
@@ -643,6 +662,8 @@ pub(crate) fn calls_local_async(scopes: &Scopes<'_>, call: SyntaxNode<'_>) -> bo
             }
             _ => false,
         };
+        // Checked last: a function called often has many references.
+        return asynchronous && !scopes.references(var).any(|r| r.access.writes());
     }
     let Some((object, name)) = member(callee) else { return false };
     if unparen(object).kind() != THIS_EXPR {

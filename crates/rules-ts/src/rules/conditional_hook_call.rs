@@ -47,6 +47,9 @@ fn hook_name(name: &str) -> bool {
 /// The name of the hook a call calls, if it calls one.
 fn hook(call: SyntaxNode<'_>) -> Option<String> {
     let target = callee(call)?;
+    if !target.last_token().is_some_and(|t| t.text().starts_with(b"use")) {
+        return None;
+    }
     let name = if target.kind() == NAME_REF {
         String::from_utf8_lossy(target.text()).into_owned()
     } else {
