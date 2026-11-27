@@ -11,21 +11,30 @@ use tx0_syntax::SyntaxNode;
 use crate::scope::{Decl, Scopes, Target};
 use crate::syntax::{has_directive, in_macro_use, recovered};
 
+mod abs_argument_type;
+mod address_as_condition;
 mod alloca_call;
 mod allocation_size_product;
 mod array_drops_terminator;
 mod assert_side_effect;
+mod assert_string_literal;
 mod assignment_in_condition;
 mod bitwise_precedence;
 mod boolean_expression_complexity;
 mod boolean_literal_comparison;
+mod chained_comparison;
+mod char_array_index;
 mod char_compared_with_eof;
+mod character_compared_with_null;
 mod check_after_dereference;
 mod check_then_open;
 mod chroot_without_chdir;
+mod code_before_first_case;
 mod collapsible_if;
 mod comma_in_condition;
+mod comment_opens_inside_comment;
 mod commented_out_code;
+mod comparison_outside_type_range;
 mod comparison_result_as_one;
 mod constant_assignment_condition;
 mod constant_if_condition;
@@ -70,27 +79,35 @@ mod identical_branches;
 mod identical_operands;
 mod ignored_privilege_change;
 mod impossible_condition;
+mod impossible_mask_comparison;
 mod infinite_recursion;
 mod insecure_temporary_file;
 mod integer_division_to_floating;
+mod invalid_open_mode;
 mod leak_on_early_return;
+mod line_comment_continued;
 mod local_address_in_global;
 mod loop_counter_assigned;
+mod loop_counter_wrong_direction;
 mod loop_past_array_end;
+mod loop_steps_other_variable;
 mod lowercase_long_suffix;
 mod macro_body_unparenthesized;
 mod macro_parameter_unparenthesized;
 mod macro_repeats_side_effect;
 mod malloc_strlen;
 mod maybe_uninitialized_read;
+mod memset_character_zero;
 mod memset_swapped;
 mod memset_value_truncated;
 mod misleading_indentation;
 mod missing_include_guard;
 mod missing_return_value;
 mod mixed_declarators;
+mod multi_character_constant;
 mod negative_left_shift;
 mod nested_conditional;
+mod nested_loop_same_counter;
 mod nested_sizeof;
 mod nesting_depth;
 mod non_reentrant_function;
@@ -100,6 +117,9 @@ mod null_on_some_path;
 mod old_style_definition;
 mod open_create_without_mode;
 mod parameter_count;
+mod parts;
+mod pointer_ordered_with_zero;
+mod pointer_to_narrow_integer;
 mod predictable_random_secret;
 mod printf_writes_count;
 mod putenv_local_buffer;
@@ -121,8 +141,11 @@ mod shift_into_sign_bit;
 mod shift_range;
 mod signed_one_bit_field;
 mod sizeof_array_parameter;
+mod sizeof_division_mismatch;
+mod sizeof_literal;
 mod sizeof_pointer_allocation;
 mod sizeof_pointer_length;
+mod sizeof_side_effect;
 mod sprintf_reads_destination;
 mod sscanf_unbounded_string;
 mod stray_semicolon;
@@ -131,6 +154,7 @@ mod string_comparison;
 mod string_literal_pointer;
 mod string_literal_write;
 mod strlen_in_loop_condition;
+mod strlen_offset_allocation;
 mod strncat_size;
 mod strncmp_short_length;
 mod strncpy_source_length;
@@ -301,6 +325,29 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(dead_store::DeadStore::new()),
         Box::new(infinite_recursion::InfiniteRecursion::new()),
         Box::new(missing_return_value::MissingReturnValue::new()),
+        Box::new(sizeof_side_effect::SizeofSideEffect::new()),
+        Box::new(pointer_to_narrow_integer::PointerToNarrowInteger::new()),
+        Box::new(char_array_index::CharArrayIndex::new()),
+        Box::new(abs_argument_type::AbsArgumentType::new()),
+        Box::new(loop_steps_other_variable::LoopStepsOtherVariable::new()),
+        Box::new(loop_counter_wrong_direction::LoopCounterWrongDirection::new()),
+        Box::new(nested_loop_same_counter::NestedLoopSameCounter::new()),
+        Box::new(strlen_offset_allocation::StrlenOffsetAllocation::new()),
+        Box::new(memset_character_zero::MemsetCharacterZero::new()),
+        Box::new(address_as_condition::AddressAsCondition::new()),
+        Box::new(assert_string_literal::AssertStringLiteral::new()),
+        Box::new(multi_character_constant::MultiCharacterConstant::new()),
+        Box::new(comment_opens_inside_comment::CommentOpensInsideComment::new()),
+        Box::new(line_comment_continued::LineCommentContinued::new()),
+        Box::new(comparison_outside_type_range::ComparisonOutsideTypeRange::new()),
+        Box::new(sizeof_division_mismatch::SizeofDivisionMismatch::new()),
+        Box::new(sizeof_literal::SizeofLiteral::new()),
+        Box::new(invalid_open_mode::InvalidOpenMode::new()),
+        Box::new(chained_comparison::ChainedComparison::new()),
+        Box::new(code_before_first_case::CodeBeforeFirstCase::new()),
+        Box::new(pointer_ordered_with_zero::PointerOrderedWithZero::new()),
+        Box::new(character_compared_with_null::CharacterComparedWithNull::new()),
+        Box::new(impossible_mask_comparison::ImpossibleMaskComparison::new()),
     ]
 }
 

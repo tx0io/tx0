@@ -445,9 +445,16 @@ finds and why it is precise.
 
 | Rule | Tier | Level | Tags | Finds |
 |---|---|---|---|---|
+| `tx0/c:abs-argument-type` | default | warning | bug, cwe-681 | `abs` is given a value wider than `int` or a floating value, which it truncates |
+| `tx0/c:address-as-condition` | default | warning | bug, cwe-571 | a condition tests the address of an array, function or variable, which is never NULL |
+| `tx0/c:assert-string-literal` | default | warning | bug, cwe-571 | `assert` is given only a string literal, so it always holds |
 | `tx0/c:bitwise-precedence` | default | warning | bug | a comparison is an operand of a bitwise operator without parentheses |
+| `tx0/c:chained-comparison` | default | warning | bug | a comparison is compared again as in mathematics, but C compares its 0 or 1 result |
 | `tx0/c:char-compared-with-eof` | default | warning | bug, cwe-197 | a `char` variable is compared with `EOF`, which a `char` cannot tell apart from a real character |
+| `tx0/c:character-compared-with-null` | default | warning | bug | a character is compared with `NULL` where the null character was meant |
 | `tx0/c:check-after-dereference` | default | warning | bug, cwe-476 | a pointer is tested for NULL after it was already dereferenced |
+| `tx0/c:code-before-first-case` | default | warning | bug, cwe-561 | a statement in a `switch` comes before its first label and never runs |
+| `tx0/c:comparison-outside-type-range` | default | warning | bug, cwe-570 | a small integer variable is compared with a constant outside the range of its type |
 | `tx0/c:comparison-result-as-one` | default | warning | bug | the result of `strcmp` or `memcmp` is compared with 1 or -1, though only its sign is defined |
 | `tx0/c:constant-assignment-condition` | default | warning | bug | a condition assigns a constant where a comparison was meant |
 | `tx0/c:constant-index-out-of-bounds` | default | warning | bug, cwe-787 | an array is indexed with a constant outside its bounds |
@@ -470,16 +477,23 @@ finds and why it is precise.
 | `tx0/c:getwd` | default | warning | security, cwe-242 | `getwd` is called |
 | `tx0/c:identical-operands` | default | warning | bug | both operands of an operator are the same |
 | `tx0/c:impossible-condition` | default | warning | bug, cwe-570 | two comparisons of the same value with constants make a condition that is always false or always true |
+| `tx0/c:impossible-mask-comparison` | default | warning | bug, cwe-570 | the result of `&` or `|` with a constant is compared with a value it can never equal |
 | `tx0/c:infinite-recursion` | default | warning | bug, cwe-674 | a function calls itself on every path, so it never returns |
 | `tx0/c:insecure-temporary-file` | default | warning | security, cwe-377 | a temporary file name is made with a function that leaves time for another process to take the name |
+| `tx0/c:invalid-open-mode` | default | warning | bug | a stream is opened with a mode string that the C library does not define |
+| `tx0/c:line-comment-continued` | default | warning | bug | a `//` comment ends in a backslash, which makes the next line part of the comment |
+| `tx0/c:loop-counter-wrong-direction` | default | warning | bug, cwe-835 | a `for` loop steps its counter away from the bound its condition tests |
 | `tx0/c:loop-past-array-end` | default | warning | bug, cwe-193 | a loop over an array runs one step past its end because its condition uses `<=` |
+| `tx0/c:loop-steps-other-variable` | default | warning | bug, cwe-835 | a `for` loop tests one variable and steps another, so its condition never changes |
 | `tx0/c:macro-repeats-side-effect` | default | warning | bug | an argument with a side effect is evaluated more than once by the macro it is given to |
 | `tx0/c:memset-swapped` | default | warning | bug | `memset` is called with a length of zero, its last two arguments swapped |
 | `tx0/c:memset-value-truncated` | default | warning | bug | `memset` is given a fill value that does not fit in a byte |
 | `tx0/c:misleading-indentation` | default | warning | bug | a statement is indented as if it belonged to the body of an `if` or loop without braces, but runs after it |
+| `tx0/c:nested-loop-same-counter` | default | warning | bug | a loop nested in another one counts with the same variable and starts it over |
 | `tx0/c:nested-sizeof` | default | warning | bug | `sizeof` is applied to the result of another `sizeof` |
 | `tx0/c:null-dereference` | default | warning | bug, cwe-476 | a pointer is dereferenced where it is NULL on every path |
 | `tx0/c:open-create-without-mode` | default | warning | bug, cwe-732 | `open` is asked to create a file but is not given the permissions for it |
+| `tx0/c:pointer-ordered-with-zero` | default | warning | bug | a pointer is compared with zero by `<`, `<=`, `>` or `>=` instead of being tested for NULL |
 | `tx0/c:release-mismatch` | default | warning | bug, cwe-762 | a resource is released with the function for another kind of resource |
 | `tx0/c:remainder-by-one` | default | warning | bug | the remainder of a division by one is taken, which is always zero |
 | `tx0/c:return-freed-pointer` | default | warning | bug, cwe-416 | a function returns a pointer to memory it has freed |
@@ -489,11 +503,14 @@ finds and why it is precise.
 | `tx0/c:self-assignment` | default | warning | bug | a value is assigned to itself |
 | `tx0/c:shift-range` | default | warning | bug | a shift count is negative or not less than the width of the value |
 | `tx0/c:sizeof-array-parameter` | default | warning | bug | `sizeof` is applied to a parameter declared as an array, which is a pointer |
+| `tx0/c:sizeof-literal` | default | warning | bug | `sizeof` is applied to a character or integer constant, which gives the size of its type |
 | `tx0/c:sizeof-pointer-allocation` | default | warning | bug, cwe-131 | memory for what a pointer points to is allocated with the size of the pointer itself |
 | `tx0/c:sizeof-pointer-length` | default | warning | bug | the length passed with a buffer is the size of the pointer to it |
+| `tx0/c:sizeof-side-effect` | default | warning | bug | the operand of `sizeof` changes a variable, which never happens since it is not evaluated |
 | `tx0/c:sprintf-reads-destination` | default | warning | bug | `sprintf` reads from the buffer it writes to |
 | `tx0/c:string-comparison` | default | warning | bug | strings are compared with `==` or `!=`, which compares their addresses |
 | `tx0/c:string-literal-write` | default | warning | bug | memory of a string literal is written through a pointer to it |
+| `tx0/c:strlen-offset-allocation` | default | warning | bug, cwe-131 | the size of an allocation adds to the string given to `strlen` instead of to its length |
 | `tx0/c:strncat-size` | default | warning | bug, security | `strncat` is given the size of its destination as the number of characters to append |
 | `tx0/c:uninitialized-read` | default | warning | bug, cwe-457 | a local variable is read before any value is assigned to it |
 | `tx0/c:unsequenced-modification` | default | warning | bug | a variable is changed twice, or changed and read, in one expression without a sequence point between |
@@ -504,8 +521,10 @@ finds and why it is precise.
 | `tx0/c:array-drops-terminator` | recommended | warning | bug, cwe-170 | a character array is initialized with a string exactly as long as the array, leaving out the terminating zero |
 | `tx0/c:assert-side-effect` | recommended | warning | bug | the condition of `assert` changes a variable, which does not happen when assertions are off |
 | `tx0/c:assignment-in-condition` | recommended | warning | bug | a condition is an assignment without parentheses that mark it as meant |
+| `tx0/c:char-array-index` | recommended | warning | bug, cwe-129 | an array is indexed with a plain `char`, which is negative for some characters where `char` is signed |
 | `tx0/c:check-then-open` | recommended | warning | security, cwe-367 | a file is checked with `access` and opened by name afterwards, so it may have changed in between |
 | `tx0/c:chroot-without-chdir` | recommended | warning | security, cwe-243 | `chroot` is called without a `chdir` after it, so the working directory stays outside the jail |
+| `tx0/c:comment-opens-inside-comment` | recommended | warning | bug | a block comment holds another `/*`, which does not start a nested comment |
 | `tx0/c:dead-store` | recommended | warning | smell, cwe-563 | a value assigned to a local variable is never read |
 | `tx0/c:duplicate-include` | recommended | warning | smell | a header is included twice in the same file |
 | `tx0/c:erased-before-free` | recommended | warning | security, cwe-14 | memory is cleared with `memset` right before it is freed, which the compiler may drop |
@@ -521,7 +540,9 @@ finds and why it is precise.
 | `tx0/c:leak-on-early-return` | recommended | warning | bug, cwe-401 | a function returns without freeing memory it allocated and still holds only in a local variable |
 | `tx0/c:malloc-strlen` | recommended | warning | bug | memory for a copy of a string is allocated without room for its terminating zero |
 | `tx0/c:maybe-uninitialized-read` | recommended | warning | bug, cwe-457 | a local variable is read where some path to the read never assigned it |
+| `tx0/c:memset-character-zero` | recommended | warning | bug | `memset` fills memory with the character `'0'` where the byte zero was probably meant |
 | `tx0/c:missing-return-value` | recommended | warning | bug | a function that returns a value can reach its end without a return statement |
+| `tx0/c:multi-character-constant` | recommended | warning | bug | a character constant holds several characters, which gives a value the compiler chooses |
 | `tx0/c:not-precedence` | recommended | warning | bug | a negation with `!` is compared with a value that is not a truth value |
 | `tx0/c:predictable-random-secret` | recommended | warning | security, cwe-338 | a value that looks like a secret is made with `rand`, whose output can be predicted |
 | `tx0/c:printf-writes-count` | recommended | warning | security, cwe-134 | a format of `printf` has the `%n` conversion, which writes to memory |
@@ -529,6 +550,7 @@ finds and why it is precise.
 | `tx0/c:realloc-same-pointer` | recommended | warning | bug, cwe-401 | the result of `realloc` is assigned to the pointer it was given, which is lost if it fails |
 | `tx0/c:shell-command-from-variable` | recommended | warning | security, cwe-78 | a shell command is run from a string that is not a literal |
 | `tx0/c:signed-one-bit-field` | recommended | warning | bug | a bit-field of one bit has a signed type, so it holds 0 and -1 rather than 0 and 1 |
+| `tx0/c:sizeof-division-mismatch` | recommended | warning | bug | the size of one array is divided by the size of an element of another array |
 | `tx0/c:sscanf-unbounded-string` | recommended | warning | security, cwe-120 | `sscanf` copies a word of its input into a buffer with no limit on its length |
 | `tx0/c:stream-not-closed` | recommended | warning | bug, cwe-775 | a function returns while a stream or directory it opened is still open |
 | `tx0/c:strncmp-short-length` | recommended | warning | bug | `strncmp` compares fewer characters than the string literal it is given has |
@@ -571,6 +593,7 @@ finds and why it is precise.
 | `tx0/c:null-on-some-path` | strict | warning | bug, cwe-476 | a pointer that a test found NULL on some path is dereferenced on that path |
 | `tx0/c:old-style-definition` | strict | warning | style | a function is defined in the old style, with the types of its parameters declared after the parentheses |
 | `tx0/c:parameter-count` | strict | warning | maintainability | a function takes more parameters than the configured maximum |
+| `tx0/c:pointer-to-narrow-integer` | strict | warning | bug, cwe-704 | a pointer is cast to an integer type that may be narrower than a pointer |
 | `tx0/c:redundant-boolean-conditional` | strict | warning | style | a conditional expression chooses between `true` and `false` |
 | `tx0/c:register-storage` | strict | warning | style | a local variable is declared `register` |
 | `tx0/c:return-count` | strict | warning | maintainability | a function has more `return` statements than the configured maximum |

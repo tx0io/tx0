@@ -142,6 +142,16 @@ pub(crate) fn refers_to(scopes: &Scopes<'_>, node: SyntaxNode<'_>, decl: Decl<'_
     node.kind() == NAME_REF && matches!(scopes.resolve(node), Target::Decl(d) if d == decl)
 }
 
+/// Whether a node mentions a variable: some name in it resolves to the declaration or is
+/// spelled like it, as a macro that stands for it might be.
+pub(crate) fn mentions(scopes: &Scopes<'_>, node: SyntaxNode<'_>, decl: Decl<'_>) -> bool {
+    node.descendants().any(|n| {
+        (n.kind() == NAME_REF && (refers_to(scopes, n, decl) || n.text() == decl.name.text()))
+            || (n.kind() == tx0_c::kind::TOKEN_TREE || n.kind() == tx0_c::kind::MACRO_ARG)
+                && n.tokens().any(|t| t.text() == decl.name.text())
+    })
+}
+
 /// The first place in a node that reads memory through a pointer variable: `*p`, `p->x`
 /// or `p[i]`, outside `sizeof` and outside an address taken with `&`, as in `&p->x`.
 pub(crate) fn dereference<'a>(
