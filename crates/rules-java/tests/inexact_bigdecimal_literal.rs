@@ -3,9 +3,9 @@ mod common;
 use common::example;
 
 #[test]
-fn bigdecimal_double() {
+fn inexact_bigdecimal_literal() {
     example(
-        "bigdecimal-double",
+        "inexact-bigdecimal-literal",
         r#"
 import java.math.BigDecimal;
 import java.math.MathContext;
@@ -33,10 +33,10 @@ class Money {
 mod fixes;
 
 #[test]
-fn bigdecimal_double_fixes() {
+fn inexact_bigdecimal_literal_fixes() {
     use tx0_diagnostics::Applicability::Unsafe;
     let text = "class A {\n  Object a = new java.math.BigDecimal(0.1);\n  Object b = new java.math.BigDecimal(-1_0.3d);\n}\n";
-    let (out, applicabilities) = fixes::fixed("bigdecimal-double", text);
+    let (out, applicabilities) = fixes::fixed("inexact-bigdecimal-literal", text);
     assert_eq!(
         out,
         "class A {\n  Object a = new java.math.BigDecimal(\"0.1\");\n  Object b = new java.math.BigDecimal(\"-10.3\");\n}\n"
