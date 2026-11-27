@@ -357,6 +357,12 @@ impl<'a> Scopes<'a> {
         Self { tree: cx.tree(), data: cx.shared(|tree| Collector::new(tree).run()) }
     }
 
+    /// The tree whose names these are.
+    #[must_use]
+    pub fn tree(&self) -> &'a SyntaxTree {
+        self.tree
+    }
+
     /// What a `NAME_REF` or `NAME` node refers to.
     #[must_use]
     pub fn resolve(&self, name: SyntaxNode<'_>) -> Target<'a> {
@@ -1107,6 +1113,25 @@ fn names_type(name: SyntaxNode<'_>) -> bool {
         }
         _ => false,
     }
+}
+
+/// The references that change a variable which only bindings of one of `kinds` declare,
+/// with the binding that declares it. Files with a `with` statement or with syntax errors
+/// give none, since what their names refer to is not certain.
+pub(crate) fn writes_to<'a>(scopes: &Scopes<'a>, kinds: &[BindingKind]) -> Vec<(Binding<'a>, Reference<'a>)> {
+    if !scopes.data.with_bodies.is_empty() || !scopes.tree.errors().is_empty() {
+        return Vec::new();
+    }
+    let mut out = Vec::new();
+    for var in scopes.variables() {
+        let mut bindings = scopes.bindings(var);
+        let (Some(binding), None) = (bindings.next(), bindings.next()) else { continue };
+        if !kinds.contains(&binding.kind) {
+            continue;
+        }
+        out.extend(scopes.references(var).filter(|r| r.access.writes()).map(|r| (binding, r)));
+    }
+    out
 }
 
 /// How the expression `node` is used as a target: a `NAME_REF`, shorthand property or

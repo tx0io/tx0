@@ -7,7 +7,7 @@
 //! shared cache, on any other. Suppressions are applied after the cache, because whether
 //! they have expired depends on the date.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::io;
 use std::path::Path;
@@ -292,8 +292,8 @@ fn rules_of<'p, 'e>(
     pack: &'p LanguagePack,
     effective: &'e [Effective],
 ) -> Vec<(&'p dyn Rule, &'e Effective)> {
-    effective
-        .iter()
-        .filter_map(|e| pack.rules.iter().find(|r| r.info().id == e.rule).map(|r| (r.as_ref(), e)))
-        .collect()
+    // Looked up by id rather than by scanning the pack for each rule, which costs the square of
+    // the number of rules on every file.
+    let by_id: BTreeMap<&str, &Effective> = effective.iter().map(|e| (e.rule.as_str(), e)).collect();
+    pack.rules.iter().filter_map(|r| by_id.get(r.info().id.as_str()).map(|e| (r.as_ref(), *e))).collect()
 }

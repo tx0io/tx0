@@ -3,9 +3,9 @@ mod common;
 use common::example;
 
 #[test]
-fn nan_comparison() {
+fn nan_equality_test() {
     example(
-        "nan-comparison",
+        "nan-equality-test",
         r#"
 function check(value: number) {
   if (value === NaN) { // want "comparing with `NaN` is always false"
@@ -31,10 +31,10 @@ function shadowed(NaN: number, value: number) {
 mod fixes;
 
 #[test]
-fn nan_comparison_fixes() {
+fn nan_equality_test_fixes() {
     use tx0_diagnostics::Applicability::Unsafe;
     let (out, applicabilities) =
-        fixes::fixed("nan-comparison", "const a = x == NaN;\nconst b = x !== NaN;\n");
+        fixes::fixed("nan-equality-test", "const a = x == NaN;\nconst b = x !== NaN;\n");
     assert_eq!(out, "const a = Number.isNaN(x);\nconst b = !Number.isNaN(x);\n");
     assert_eq!(applicabilities, [Unsafe, Unsafe]);
 }

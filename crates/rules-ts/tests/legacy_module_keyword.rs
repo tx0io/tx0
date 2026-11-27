@@ -1,0 +1,29 @@
+mod common;
+
+use common::example;
+
+#[test]
+fn legacy_module_keyword() {
+    example(
+        "legacy-module-keyword",
+        r#"
+module Shapes { // want "`module` here declares a namespace"
+  export const sides = 4;
+}
+namespace Colors {
+  export const red = "red";
+}
+declare module "lib" {
+  export const x: number;
+}
+"#,
+    );
+}
+
+mod fixes;
+
+#[test]
+fn legacy_module_keyword_fixes() {
+    let (out, _) = fixes::fixed("legacy-module-keyword", "module A {}\n");
+    assert_eq!(out, "namespace A {}\n");
+}

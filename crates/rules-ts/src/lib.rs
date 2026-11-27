@@ -17,6 +17,8 @@ use tx0_ts::kind::{
     NAME, OBJECT_EXPR, PROPERTY, PROPERTY_DECL, SET_ACCESSOR, SOURCE_FILE, STRING, VAR_DECL,
 };
 
+mod jsx;
+mod regex;
 mod rules;
 pub mod scope;
 mod syntax;
