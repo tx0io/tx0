@@ -56,6 +56,17 @@ pub(crate) struct Frame {
     pub(crate) inclusion: usize,
     /// Tokens from this file are dropped, as for `-imacros`.
     pub(crate) discard: bool,
+    /// A system header: found in a system directory, or so marked by
+    /// `#pragma GCC system_header` or a line marker. It may have `//` comments in C89.
+    pub(crate) system: bool,
+}
+
+/// How a file is read: see the fields of the same names in [`Frame`].
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Reading {
+    pub(crate) recording: bool,
+    pub(crate) discard: bool,
+    pub(crate) system: bool,
 }
 
 /// The preprocessor of one translation unit.
@@ -68,6 +79,9 @@ pub(crate) struct Pp<'a> {
     pub(crate) gnu: bool,
     pub(crate) search: Vec<PathBuf>,
     pub(crate) angle_start: usize,
+    /// The index in `search` from which on directories hold system headers.
+    pub(crate) system_start: usize,
+    pub(crate) trigraphs: bool,
     pub(crate) config_fingerprint: Fingerprint,
     pub(crate) defs: Vec<Option<Arc<Macro>>>,
     pub(crate) hides: HideSets,
@@ -105,20 +119,18 @@ const MAX_INCLUDE_DEPTH: usize = 200;
 
 impl<'a> Pp<'a> {
     pub(crate) fn new(s: &'a mut Session, config: &'a Config) -> Self {
-        let (search, angle_start) = config.search_path();
+        let (search, angle_start, system_start) = config.search_path();
         let mut pp = Self {
             config_fingerprint: config.fingerprint(),
             s,
             config,
             c23: config.std.c23(),
-            dialect: Dialect {
-                c23: config.std.c23(),
-                digraphs: config.std.gnu || config.std.year >= 1994,
-                c99: config.std.gnu || config.std.year >= 1999,
-            },
+            dialect: config.dialect(),
             gnu: config.std.gnu,
             search,
             angle_start,
+            system_start,
+            trigraphs: config.replaces_trigraphs(),
             defs: Vec::new(),
             hides: HideSets::new(),
             pending: Vec::new(),
@@ -126,7 +138,7 @@ impl<'a> Pp<'a> {
             ready: Vec::new(),
             carry: 0,
             frames: Vec::new(),
-            unit: Unit::default(),
+            unit: Unit { dialect: config.dialect(), ..Unit::default() },
             once: BTreeSet::new(),
             counter: 0,
             in_if: false,
@@ -218,7 +230,8 @@ impl<'a> Pp<'a> {
     /// Reads a file that is not included by another, such as the main file.
     fn run_file(&mut self, file: FileId, path: PathBuf, dir_index: Option<usize>, discard: bool) {
         let depth = self.frames.len();
-        self.push_frame(file, path, dir_index, None, false, discard);
+        let how = Reading { recording: false, discard, system: false };
+        self.push_frame(file, path, dir_index, None, how);
         self.run(depth);
     }
 
@@ -228,11 +241,19 @@ impl<'a> Pp<'a> {
         path: PathBuf,
         dir_index: Option<usize>,
         from: Option<Loc>,
-        recording: bool,
-        discard: bool,
+        how: Reading,
     ) {
+        let Reading { recording, discard, system } = how;
         let source = self.s.files.get(file);
-        let lexer = Lexer::new(source.text.clone(), source.base, self.dialect);
+        let dialect = self.frame_dialect(system);
+        let lexer = if self.trigraphs && !source.trigraphs().is_empty() {
+            Lexer::with_trigraphs(source.replaced_text(), source.text.clone(), source.base, dialect)
+        } else {
+            Lexer::new(source.text.clone(), source.base, dialect)
+        };
+        if !self.trigraphs && !source.trigraphs().is_empty() {
+            self.warn_trigraphs(file, system);
+        }
         let presumed = self.s.interner.intern(path.as_os_str().as_encoded_bytes());
         let start = small(self.unit.tokens.len());
         self.unit.map.inclusions.push(crate::map::Inclusion {
@@ -253,7 +274,35 @@ impl<'a> Pp<'a> {
             recording,
             inclusion: self.unit.map.inclusions.len() - 1,
             discard,
+            system,
         });
+    }
+
+    /// The dialect of a file: system headers may have `//` comments whatever the standard.
+    pub(crate) fn frame_dialect(&self, system: bool) -> Dialect {
+        Dialect { line_comments: self.dialect.line_comments || system, ..self.dialect }
+    }
+
+    /// Marks the file on top of the stack as a system header, or not, from here on.
+    pub(crate) fn set_system(&mut self, system: bool) {
+        let dialect = self.frame_dialect(system);
+        if let Some(frame) = self.frames.last_mut() {
+            frame.system = system;
+            frame.lexer.set_dialect(dialect);
+        }
+    }
+
+    /// GCC's warnings about trigraphs that are not replaced, outside comments.
+    fn warn_trigraphs(&mut self, file: FileId, system: bool) {
+        let source = self.s.files.get(file);
+        let line_comments = self.frame_dialect(system).line_comments;
+        let sites = crate::text::trigraphs_outside_comments(&source.text, source.trigraphs(), line_comments);
+        let base = source.base;
+        for site in sites {
+            let c = char::from(self.s.files.get(file).text[site as usize + 2]);
+            let message = format!("trigraph ??{c} ignored, use -trigraphs to enable");
+            self.diagnose(Loc(base + site), Severity::Warning, message);
+        }
     }
 
     /// Reads until the file at depth `depth` has ended.
@@ -451,15 +500,22 @@ impl<'a> Pp<'a> {
         }
         self.unit.files.push(file);
         let path_sym = self.s.interner.intern(path.as_os_str().as_encoded_bytes());
+        // A header found beside the including file is a system header if that one is.
+        let system = match dir_index {
+            Some(i) => i >= self.system_start,
+            None => self.frames.last().is_some_and(|f| f.system),
+        };
         let key = CacheKey {
             content: self.s.files.get(file).fingerprint,
             path: path_sym,
             dir: dir_index.map_or(u32::MAX, small),
             config: self.config_fingerprint,
+            system,
         };
         if !self.s.caching {
             self.unit.stats.headers_read += 1;
-            self.push_frame(file, path, dir_index, from, false, false);
+            let how = Reading { recording: false, discard: false, system };
+            self.push_frame(file, path, dir_index, from, how);
             return;
         }
         self.close_segment();
@@ -471,7 +527,7 @@ impl<'a> Pp<'a> {
         }
         self.unit.stats.headers_read += 1;
         self.start_recorder(key, file);
-        self.push_frame(file, path, dir_index, from, true, false);
+        self.push_frame(file, path, dir_index, from, Reading { recording: true, discard: false, system });
     }
 
     /// After an included file has been read or replayed: the parent's recorder refers to

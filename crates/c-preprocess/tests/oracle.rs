@@ -71,16 +71,11 @@ const UNSUPPORTED: &[&str] = &[
     "-dI",
     "-dU",
     "-dN",
-    "-trigraphs",
-    "-ftrigraphs",
     "-undef",
     "-lang-asm",
-    "-fno-dollars-in-identifiers",
     "-finput-charset",
     "-fexec-charset",
     "-fwide-exec-charset",
-    "-fextended-identifiers",
-    "-fno-extended-identifiers",
     "-save-temps",
     "-H",
     "-M",
@@ -118,9 +113,7 @@ fn dg_options(text: &str) -> Option<Vec<String>> {
             out.push(option);
         }
     }
-    let trigraph =
-        ["??=", "??/", "??'", "??(", "??)", "??!", "??<", "??>", "??-"].iter().any(|t| text.contains(t));
-    if text.contains("dg-do compile { target c++") || trigraph || text.contains("dg-additional-options") {
+    if text.contains("dg-do compile { target c++") || text.contains("dg-additional-options") {
         return None;
     }
     Some(out)

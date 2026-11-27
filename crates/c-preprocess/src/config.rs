@@ -8,6 +8,7 @@ use std::sync::Arc;
 use tx0_fingerprint::{Fingerprint, StableHasher};
 
 use crate::files::normalize;
+use crate::lex::Dialect;
 use crate::profile::Profile;
 
 /// A language standard: the year of the C standard and whether GNU extensions are on.
@@ -110,6 +111,14 @@ pub struct Config {
     pub embed: EmbedMode,
     /// The directory relative paths are taken from.
     pub directory: PathBuf,
+    /// `-trigraphs`: trigraphs are replaced whatever the standard. Without it they are
+    /// replaced in the ISO modes before C23, as GCC does, and only warned about otherwise.
+    pub trigraphs: bool,
+    /// `$` in identifiers; `-fno-dollars-in-identifiers` turns it off.
+    pub dollars: bool,
+    /// `-fextended-identifiers` or `-fno-extended-identifiers`; by default identifiers
+    /// may contain universal character names and UTF-8 from C99 on.
+    pub extended_identifiers: Option<bool>,
 }
 
 impl Config {
@@ -132,6 +141,28 @@ impl Config {
             flags: Vec::new(),
             embed: EmbedMode::Tokens,
             directory: PathBuf::new(),
+            trigraphs: false,
+            dollars: true,
+            extended_identifiers: None,
+        }
+    }
+
+    /// Whether trigraphs are replaced.
+    #[must_use]
+    pub fn replaces_trigraphs(&self) -> bool {
+        self.trigraphs || !self.std.gnu && self.std.year < 2023
+    }
+
+    /// How files are lexed; `//` comments may still be turned on in system headers.
+    pub(crate) fn dialect(&self) -> Dialect {
+        let std = self.std;
+        Dialect {
+            c23: std.c23(),
+            digraphs: std.gnu || std.year >= 1994,
+            c99: std.gnu || std.year >= 1999,
+            line_comments: std.gnu || std.year >= 1999,
+            extended: self.extended_identifiers.unwrap_or(std.year >= 1999),
+            dollars: self.dollars,
         }
     }
 
@@ -182,6 +213,12 @@ impl Config {
                 if let Some(name) = value("-U") {
                     config.macros.push(CommandMacro::Undef(name));
                 }
+            } else if matches!(arg, "-trigraphs" | "--trigraphs") {
+                config.trigraphs = true;
+            } else if matches!(arg, "-fdollars-in-identifiers" | "-fno-dollars-in-identifiers") {
+                config.dollars = arg == "-fdollars-in-identifiers";
+            } else if matches!(arg, "-fextended-identifiers" | "-fno-extended-identifiers") {
+                config.extended_identifiers = Some(arg == "-fextended-identifiers");
             } else if let Some(name) = arg.strip_prefix("-std=") {
                 if let Some(std) = Std::parse(name) {
                     config.std = std;
@@ -206,11 +243,12 @@ impl Config {
         Self::from_args(profile, command.arguments.get(1..).unwrap_or(&[]), &command.directory)
     }
 
-    /// The directories searched for `#include "..."` after the including file's own, and
-    /// the index in it where the angle-bracket search starts. Duplicates are removed, as
-    /// GCC does: a directory given twice is searched where it first appears, and one
-    /// given both as a user and as a system directory is searched as a system directory.
-    pub(crate) fn search_path(&self) -> (Vec<PathBuf>, usize) {
+    /// The directories searched for `#include "..."` after the including file's own, the
+    /// index in it where the angle-bracket search starts, and the index from which on the
+    /// directories hold system headers. Duplicates are removed, as GCC does: a directory
+    /// given twice is searched where it first appears, and one given both as a user and as
+    /// a system directory is searched as a system directory.
+    pub(crate) fn search_path(&self) -> (Vec<PathBuf>, usize, usize) {
         let mut system: Vec<PathBuf> = self.system_dirs.iter().map(|p| normalize(p)).collect();
         if !self.no_std_inc {
             system.extend(self.profile.system_dirs.iter().map(|p| normalize(p)));
@@ -221,6 +259,7 @@ impl Config {
                 angle.push(dir);
             }
         }
+        let user = angle.len();
         for dir in system.into_iter().chain(self.after_dirs.iter().map(|p| normalize(p))) {
             if !angle.contains(&dir) {
                 angle.push(dir);
@@ -235,7 +274,7 @@ impl Config {
         }
         let start = quote.len();
         quote.extend(angle);
-        (quote, start)
+        (quote, start, start + user)
     }
 
     /// The text that defines the predefined macros of the profile.
@@ -276,17 +315,21 @@ impl Config {
     /// A fingerprint of everything in the configuration that can change how a header
     /// reads, other than macros: the cache of headers is keyed by it.
     pub(crate) fn fingerprint(&self) -> Fingerprint {
-        let mut hasher = StableHasher::new("tx0 c preprocess config v1");
-        let (path, start) = self.search_path();
+        let mut hasher = StableHasher::new("tx0 c preprocess config v2");
+        let (path, start, system) = self.search_path();
         hasher.write(&(path.len() as u64));
         for dir in &path {
             hasher.write(&dir.to_string_lossy().into_owned());
         }
         hasher.write(&(start as u64));
+        hasher.write(&(system as u64));
         hasher.write(&self.std.year);
         hasher.write(&self.std.gnu);
         hasher.write(&self.profile.to_text());
         hasher.write(&matches!(self.embed, EmbedMode::Opaque));
+        hasher.write(&self.replaces_trigraphs());
+        hasher.write(&self.dollars);
+        hasher.write(&self.dialect().extended);
         hasher.finish()
     }
 }

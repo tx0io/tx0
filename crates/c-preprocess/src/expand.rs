@@ -381,7 +381,8 @@ impl Pp<'_> {
             if k > 0 && t.flags & (SPACE | LINE_START) != 0 {
                 text.push(b' ');
             }
-            let spelling = self.s.interner.get(t.sym);
+            let written = self.written(t);
+            let spelling = written.as_deref().unwrap_or_else(|| self.s.interner.get(t.sym));
             if matches!(t.kind, Kind::String | Kind::Char) {
                 for &c in spelling {
                     if c == b'"' || c == b'\\' {
@@ -403,6 +404,24 @@ impl Pp<'_> {
         self.made_token(Kind::String, &text, op.flags & SPACE, expansion)
     }
 
+    /// The spelling of an identifier as written in its file, where that differs from the
+    /// spelling of its symbol: for identifiers with characters outside ASCII, which `#`
+    /// keeps as written, as GCC does.
+    fn written(&self, t: &Token) -> Option<Vec<u8>> {
+        if t.kind != Kind::Ident || !self.spelling(t.sym).contains(&b'\\') {
+            return None;
+        }
+        let loc = self.unit.map.spelling(t.loc);
+        if !loc.is_file() {
+            return None;
+        }
+        let (file, offset) = self.s.files.locate(loc);
+        let text = &self.s.files.get(file).text;
+        let len = if t.len == u16::MAX { lex::raw_len(text, offset as usize) } else { u32::from(t.len) };
+        let raw = text.get(offset as usize..(offset + len) as usize)?;
+        Some(lex::without_splices(raw))
+    }
+
     /// A token spelled in the scratch text.
     fn made_token(&mut self, kind: Kind, text: &[u8], flags: u8, expansion: u32) -> Token {
         let sym = self.s.interner.intern(text);
@@ -416,8 +435,10 @@ impl Pp<'_> {
     fn paste(&mut self, lhs: Token, rhs: Token, expansion: u32) -> Vec<Token> {
         let mut text = self.s.interner.get(lhs.sym).to_vec();
         text.extend_from_slice(self.s.interner.get(rhs.sym));
-        if let Some((kind, _)) = lex::single_token(&text, self.dialect, &mut self.s.interner) {
+        if let Some((kind, sym)) = lex::single_token(&text, self.dialect, &mut self.s.interner) {
             let mut t = self.made_token(kind, &text, lhs.flags, expansion);
+            // An identifier's symbol has the spelling all its spellings share.
+            t.sym = sym;
             t.hide = self.hides.intersect(lhs.hide, rhs.hide);
             return vec![t];
         }
@@ -437,7 +458,8 @@ impl Pp<'_> {
             return 0;
         }
         let delta = self.frames.last().map_or(0, |f| f.line_delta);
-        i64::from(self.physical_line(point)) + delta
+        // Line numbers are 32 bits wide, as in GCC.
+        (i64::from(self.physical_line(point)) + delta).rem_euclid(1 << 32)
     }
 
     fn builtin(&mut self, builtin: Builtin, t: Token) -> Token {
@@ -682,7 +704,14 @@ impl Pp<'_> {
                 return None;
             }
             Some(sym::GCC) => match word(1) {
-                Some(sym::POISON | sym::SYSTEM_HEADER | sym::DEPENDENCY) => return None,
+                Some(sym::POISON | sym::DEPENDENCY) => return None,
+                Some(sym::SYSTEM_HEADER) => {
+                    // GCC ignores it in the main file.
+                    if self.frames.len() > 1 {
+                        self.set_system(true);
+                    }
+                    return None;
+                }
                 Some(w @ (sym::WARNING | sym::ERROR)) => {
                     let severity = if w == sym::ERROR { Severity::Error } else { Severity::Warning };
                     let message: String = operands[2..].iter().map(|t| self.name_text(t.sym)).collect();

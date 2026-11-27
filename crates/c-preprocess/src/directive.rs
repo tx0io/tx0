@@ -104,7 +104,7 @@ impl Pp<'_> {
             // GCC's line markers, `# 33 "file" 1`.
             let mut tokens = vec![name];
             tokens.extend(self.rest_of_line());
-            self.do_line(hash, &tokens);
+            self.do_line(hash, &tokens, true);
             return;
         }
         if name.kind != Kind::Ident {
@@ -136,7 +136,7 @@ impl Pp<'_> {
             b"line" => {
                 let tokens = self.rest_of_line();
                 let tokens = self.expand_isolated(tokens);
-                self.do_line(hash, &tokens);
+                self.do_line(hash, &tokens, false);
             }
             b"error" | b"warning" => {
                 let tokens = self.rest_of_line();
@@ -483,16 +483,19 @@ impl Pp<'_> {
         self.enter_include(file, path, dir_index, Some(hash.loc), kind == IncludeKind::Import);
     }
 
-    fn do_line(&mut self, hash: Token, tokens: &[Token]) {
+    /// `#line`, or with `marker` a line marker `# 33 "file" 1 3`, whose flag 3 says
+    /// that a system header follows.
+    fn do_line(&mut self, hash: Token, tokens: &[Token], marker: bool) {
+        // GCC keeps line numbers in 32 bits; a larger one wraps, with a warning.
         let number = tokens.first().filter(|t| t.kind == Kind::Number).and_then(|t| {
             let s = self.spelling(t.sym);
-            if s.iter().all(u8::is_ascii_digit) {
-                std::str::from_utf8(s).ok()?.parse::<u32>().ok()
-            } else {
-                None
-            }
+            let digits = s.iter().all(u8::is_ascii_digit).then_some(s)?;
+            let wide =
+                digits.iter().fold(0u64, |n, d| n.saturating_mul(10).saturating_add(u64::from(d - b'0')));
+            let line = digits.iter().fold(0u32, |n, d| n.wrapping_mul(10).wrapping_add(u32::from(d - b'0')));
+            Some((line, wide != u64::from(line)))
         });
-        let Some(line) = number else {
+        let Some((line, wrapped)) = number else {
             self.diagnose(
                 hash.loc,
                 Severity::Error,
@@ -500,6 +503,9 @@ impl Pp<'_> {
             );
             return;
         };
+        if wrapped {
+            self.diagnose(hash.loc, Severity::Warning, "line number out of range".into());
+        }
         let name = tokens.get(1).filter(|t| t.kind == Kind::String).map(|t| {
             let s = self.spelling(t.sym);
             let inner = &s[1..s.len().saturating_sub(1).max(1)];
@@ -522,6 +528,11 @@ impl Pp<'_> {
             frame.presumed = name;
         }
         self.unit.map.line_marks.push(LineMark { at: hash.loc, line, name });
+        if marker {
+            let system =
+                tokens.iter().skip(2).any(|t| t.kind == Kind::Number && self.spelling(t.sym) == b"3");
+            self.set_system(system);
+        }
     }
 
     /// `#embed`: the bytes of a resource as integer constants separated by commas.

@@ -8,6 +8,7 @@ use std::sync::{Arc, OnceLock};
 use tx0_fingerprint::Fingerprint;
 
 use crate::intern::{FxMap, Sym};
+use crate::text;
 use crate::token::{ENTRY_BASE, Loc, small};
 
 /// A file of a session, by identity: two paths that name the same file give the same id.
@@ -27,6 +28,8 @@ pub(crate) struct SourceFile {
     pub(crate) guard: Option<Sym>,
     /// Set once a full reading has shown that no macro guards the file.
     pub(crate) unguarded: bool,
+    trigraphs: OnceLock<Vec<u32>>,
+    replaced: OnceLock<Arc<[u8]>>,
 }
 
 impl SourceFile {
@@ -41,6 +44,16 @@ impl SourceFile {
             }
             starts
         })
+    }
+
+    /// The offsets of the trigraphs in the text.
+    pub(crate) fn trigraphs(&self) -> &[u32] {
+        self.trigraphs.get_or_init(|| text::trigraphs(&self.text))
+    }
+
+    /// The text with trigraphs replaced, at the same length.
+    pub(crate) fn replaced_text(&self) -> Arc<[u8]> {
+        self.replaced.get_or_init(|| text::replace_trigraphs(&self.text, self.trigraphs())).clone()
     }
 
     /// The line, from 1, and column, from 1 in bytes, of `offset`.
@@ -116,6 +129,8 @@ impl Files {
             lines: OnceLock::new(),
             guard: None,
             unguarded: false,
+            trigraphs: OnceLock::new(),
+            replaced: OnceLock::new(),
         });
         self.next_base = end;
         self.by_identity.insert(identity, id);

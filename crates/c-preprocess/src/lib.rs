@@ -36,6 +36,14 @@
 //!   clock.
 //! - Directives that the preprocessor does not carry out, `#pragma` and `#ident`, are
 //!   kept in the output as tokens with the [`DIRECTIVE`] flag, as `gcc -E` keeps them.
+//! - Lexing as the standard and GCC's options have it. Trigraphs are replaced in the ISO
+//!   modes before C23 and with `-trigraphs`, and a token's location still covers the
+//!   characters as written; in the other modes they are left alone, with GCC's warning.
+//!   From C99 on, identifiers may contain universal character names and UTF-8 in the
+//!   ranges of C11; every spelling of one identifier is the same name, written in the
+//!   output as GCC writes it, with `\U` and eight digits for each such character, while
+//!   `#` keeps the spelling as written. System headers may have `//` comments in C89, and
+//!   `-fno-dollars-in-identifiers` takes `$` out of identifiers.
 //!
 //! Configuration comes from a [`Config`], built by hand or from a `compile_commands.json`
 //! entry ([`read_compile_commands`]), and a toolchain [`Profile`]: a built-in one for GCC
@@ -87,6 +95,7 @@ mod map;
 mod pp;
 pub mod profile;
 mod render;
+mod text;
 mod token;
 
 use std::ops::Range;
@@ -268,6 +277,8 @@ pub struct Unit {
     pub stats: Stats,
     /// The main file, if it could be read.
     pub main: Option<FileId>,
+    /// How the main file was lexed, which rendering follows.
+    pub(crate) dialect: lex::Dialect,
 }
 
 impl Unit {
@@ -355,6 +366,12 @@ impl Unit {
     /// number it, at the outermost macro use that put it in place.
     #[must_use]
     pub fn presumed_line(&self, session: &Session, index: usize) -> Option<(FileId, u32)> {
+        // The tokens of a directive kept in the output are on the line of its `#`.
+        let index = if self.tokens[index].flags & DIRECTIVE == 0 {
+            index
+        } else {
+            (0..=index).rev().find(|&k| self.tokens[k].flags & LINE_START != 0).unwrap_or(index)
+        };
         let point = self.map.expansion_point(self.tokens[index].loc);
         let (file, offset) = session.locate(point)?;
         let line = session.line_column(file, offset).0;
@@ -367,7 +384,7 @@ impl Unit {
         Some(match mark {
             Some(mark) => {
                 let at = session.line_column(file, session.locate(mark.at).map_or(0, |(_, o)| o)).0;
-                (file, mark.line + line.saturating_sub(at + 1))
+                (file, mark.line.wrapping_add(line.saturating_sub(at + 1)))
             }
             None => (file, line),
         })
