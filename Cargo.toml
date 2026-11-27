@@ -12,6 +12,7 @@ publish = false
 [workspace.dependencies]
 blake3 = "1.8"
 tx0-c = { path = "crates/lang-c" }
+tx0-c-preprocess = { path = "crates/c-preprocess" }
 tx0-c-rules = { path = "crates/rules-c" }
 tx0-check = { path = "crates/check" }
 tx0-config = { path = "crates/config" }

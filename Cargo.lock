@@ -102,6 +102,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "tx0-c-preprocess"
+version = "0.0.0"
+dependencies = [
+ "tx0-c",
+ "tx0-fingerprint",
+ "tx0-json",
+ "tx0-syntax",
+ "tx0-testkit",
+]
+
+[[package]]
 name = "tx0-c-rules"
 version = "0.0.0"
 dependencies = [
