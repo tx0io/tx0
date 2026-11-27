@@ -55,6 +55,7 @@ pub fn serve(
     };
     let mut reader = HeaderReader::new(input);
     while let Some(text) = reader.read().map_err(io)? {
+        let started = std::time::Instant::now();
         let mut outgoing = Vec::new();
         let done = match Message::parse(&text) {
             Err(error) => {
@@ -79,6 +80,7 @@ pub fn serve(
         for message in outgoing {
             write_header_framed(&mut &mut *output, &message.to_json()).map_err(io)?;
         }
+        crate::release_after(started);
         if done {
             break;
         }

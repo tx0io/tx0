@@ -422,6 +422,15 @@ pub(crate) fn within(scope: &[String], path: &str) -> bool {
         })
 }
 
+/// After a message that took long to handle, and so likely freed much memory, gives free
+/// memory back to the system, so that a waiting server stays small. Quick messages, such as
+/// the edits of a typing user, skip it.
+pub(crate) fn release_after(started: Instant) {
+    if started.elapsed() >= std::time::Duration::from_millis(20) {
+        tx0_sys::heap::release_free_memory();
+    }
+}
+
 /// Times a step and reports it on standard error if asked to.
 /// With the processor time, which a busy machine does not inflate as much as the elapsed time.
 pub(crate) fn timed<T>(context: &Context, step: &str, f: impl FnOnce() -> T) -> T {
@@ -599,6 +608,9 @@ pub fn watch(
     writeln!(out, "watching {} files in {} directories", index.entries().len(), watcher.len())
         .map_err(output)?;
     out.flush().map_err(output)?;
+    // The scan read and hashed every file on all cores; what it freed is not needed while
+    // waiting.
+    tx0_sys::heap::release_free_memory();
 
     let mut remaining = batches;
     while remaining != Some(0) {
@@ -612,7 +624,9 @@ pub fn watch(
             // New directories, moved trees or changed rules: look at everything again.
             scope = Scope::new(&root, options);
             watch_below(&mut watcher, &mut scope, "").map_err(io_error)?;
-            index.refresh_with(&root, &state.probe, options).map_err(io_error)?
+            let changes = index.refresh_with(&root, &state.probe, options).map_err(io_error)?;
+            tx0_sys::heap::release_free_memory();
+            changes
         } else {
             let paths: Vec<String> = events
                 .into_iter()
@@ -635,6 +649,7 @@ pub fn watch(
         writeln!(out, "  index updated in {:.2} ms", elapsed.as_secs_f64() * 1000.0).map_err(output)?;
         out.flush().map_err(output)?;
         state.save(&index);
+        tx0_sys::heap::release_free_memory();
         remaining = remaining.map(|n| n - 1);
     }
     Ok(())

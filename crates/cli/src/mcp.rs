@@ -45,6 +45,7 @@ pub fn serve(
     let server = Server { root, context, checker: server_checker() };
     let mut reader = LineReader::new(input);
     while let Some(line) = reader.read().map_err(io)? {
+        let started = std::time::Instant::now();
         let reply = match Message::parse(&line) {
             Err(error) => Some(Message::Response { id: None, result: Err(error) }),
             Ok(Message::Request { id, method, params }) => {
@@ -56,6 +57,7 @@ pub fn serve(
         if let Some(reply) = reply {
             write_line_framed(&mut &mut *output, &reply.to_json()).map_err(io)?;
         }
+        crate::release_after(started);
     }
     Ok(())
 }

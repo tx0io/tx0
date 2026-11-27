@@ -12,8 +12,8 @@ use std::fs;
 use std::io;
 use std::mem;
 use std::path::Path;
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Mutex, mpsc};
 use std::thread;
 
 use tx0_config::{Catalog, Config, Effective, ParamValue, path_class, resolve};
@@ -85,6 +85,12 @@ impl Memory {
     }
 }
 
+/// Encoded analyses on their way to the thread that writes the cache.
+type Sink = mpsc::SyncSender<(Fingerprint, Vec<u8>)>;
+
+/// Encoded analyses that may wait for the writing thread before checking threads wait too.
+const WRITE_QUEUE: usize = 4096;
+
 /// An estimate of the memory an analysis takes, from the size of its encoding.
 fn weight(encoded_len: usize) -> usize {
     256 + encoded_len * 4
@@ -125,6 +131,8 @@ struct FileOutcome {
     cached: bool,
     unreadable: bool,
     analysis: Option<Analysis>,
+    /// The key and weight under which to keep the analysis in memory, if it is kept.
+    remember: Option<(Fingerprint, usize)>,
 }
 
 impl Checker {
@@ -174,9 +182,23 @@ impl Checker {
         let mut order: Vec<usize> = (0..request.files.len()).collect();
         order.sort_by_key(|&i| std::cmp::Reverse(request.files[i].stat.size));
         let parts: Vec<io::Result<Vec<(usize, FileOutcome)>>> = thread::scope(|scope| {
+            // One thread writes the cache. The checking threads hand it what they encoded, so
+            // they never wait for each other on the store, and what the store keeps grows in
+            // one place rather than among the freed memory of every checking thread.
+            let (sink, received) = mpsc::sync_channel::<(Fingerprint, Vec<u8>)>(WRITE_QUEUE);
+            if let Some(cache) = request.cache {
+                scope.spawn(move || {
+                    for (key, encoded) in received {
+                        // A cache that cannot be written is not a reason to fail the check.
+                        let _ = cache.insert(key, &encoded);
+                    }
+                });
+            }
             let handles: Vec<_> = (0..threads)
                 .map(|_| {
-                    scope.spawn(|| {
+                    let sink = request.cache.is_some().then(|| sink.clone());
+                    let (order, next) = (&order, &next);
+                    scope.spawn(move || {
                         let mut done = Vec::new();
                         let mut plans = Plans::new();
                         loop {
@@ -184,13 +206,16 @@ impl Checker {
                                 return Ok(done);
                             };
                             let entry = &request.files[i];
-                            if let Some(outcome) = self.check_one(request, &mut plans, entry)? {
+                            if let Some(outcome) =
+                                self.check_one(request, &mut plans, entry, sink.as_ref())?
+                            {
                                 done.push((i, outcome));
                             }
                         }
                     })
                 })
                 .collect();
+            drop(sink);
             handles.into_iter().map(|h| h.join().expect("checking threads do not panic")).collect()
         });
         let mut outcomes = Vec::new();
@@ -206,6 +231,12 @@ impl Checker {
                 continue;
             }
             let Some(analysis) = outcome.analysis else { continue };
+            // Kept here rather than on the checking threads: copies made there would lie
+            // among the freed memory of their parses, which then could not go back to the
+            // system while a server waits.
+            if let (Some(memory), Some((key, weight))) = (&self.memory, outcome.remember) {
+                memory.insert(key, analysis.clone(), weight);
+            }
             report.checked += 1;
             report.cached += usize::from(outcome.cached);
             if analysis.syntax_errors > 0 {
@@ -235,18 +266,22 @@ impl Checker {
         let mut content = StableHasher::new(tx0_index::CONTENT_DOMAIN);
         content.write_raw(text.as_bytes());
         let key = file_key(request, pack, path, content.finish(), plan.key);
-        let analysis = self.cached(request, key).unwrap_or_else(|| {
+        let (analysis, remember) = self.cached(request, key).unwrap_or_else(|| {
             let analysis = analyze(pack, &plan.rules_of(pack), path, text);
-            self.store(request, key, &analysis);
-            analysis
+            let weight = self.store(request, key, &analysis, None);
+            (analysis, weight)
         });
+        if let (Some(memory), Some(weight)) = (&self.memory, remember) {
+            memory.insert(key, analysis.clone(), weight);
+        }
         Some(finish(analysis, path, request.today))
     }
 
-    /// An analysis from memory or from the store.
-    fn cached(&self, request: &Request<'_>, key: Fingerprint) -> Option<Analysis> {
+    /// An analysis from memory or from the store, with the weight to keep it in memory under
+    /// if it came from the store and a memory is kept.
+    fn cached(&self, request: &Request<'_>, key: Fingerprint) -> Option<(Analysis, Option<usize>)> {
         if let Some(analysis) = self.memory.as_ref().and_then(|m| m.get(key)) {
-            return Some(analysis);
+            return Some((analysis, None));
         }
         // Decoded straight from the store's read buffer.
         let (analysis, len) = request
@@ -255,24 +290,31 @@ impl Checker {
                 c.get_with(key, |bytes| encode::decode(bytes).map(|a| (a, bytes.len()))).ok().flatten()
             })
             .flatten()?;
-        if let Some(memory) = &self.memory {
-            memory.insert(key, analysis.clone(), weight(len));
-        }
-        Some(analysis)
+        Some((analysis, self.memory.is_some().then(|| weight(len))))
     }
 
-    fn store(&self, request: &Request<'_>, key: Fingerprint, analysis: &Analysis) {
+    /// Stores an analysis in the cache, through `sink` if given, and gives the weight to keep
+    /// it in memory under if a memory is kept.
+    fn store(
+        &self,
+        request: &Request<'_>,
+        key: Fingerprint,
+        analysis: &Analysis,
+        sink: Option<&Sink>,
+    ) -> Option<usize> {
         if request.cache.is_none() && self.memory.is_none() {
-            return;
+            return None;
         }
         let encoded = encode::analysis(analysis);
-        if let Some(memory) = &self.memory {
-            memory.insert(key, analysis.clone(), weight(encoded.len()));
-        }
-        if let Some(cache) = request.cache {
+        let weight = self.memory.is_some().then(|| weight(encoded.len()));
+        match (sink, request.cache) {
+            // The writing thread only ends after the checking threads.
+            (Some(sink), _) => drop(sink.send((key, encoded))),
             // A cache that cannot be written is not a reason to fail the check.
-            let _ = cache.insert(key, &encoded);
+            (None, Some(cache)) => drop(cache.insert(key, &encoded)),
+            (None, None) => {}
         }
+        weight
     }
 
     /// The rules that run on `path` with pack `p`, with the part of the cache key they make.
@@ -296,6 +338,7 @@ impl Checker {
         request: &Request<'_>,
         plans: &mut Plans,
         entry: &Entry,
+        sink: Option<&Sink>,
     ) -> io::Result<Option<FileOutcome>> {
         let Some(p) = self.packs.iter().position(|p| p.handles(&entry.path)) else { return Ok(None) };
         let pack = &self.packs[p];
@@ -306,12 +349,13 @@ impl Checker {
             return Ok(None);
         }
         let key = file_key(request, pack, &entry.path, entry.content, plan.key);
-        if let Some(analysis) = self.cached(request, key) {
+        if let Some((analysis, weight)) = self.cached(request, key) {
             return Ok(Some(FileOutcome {
                 path: entry.path.clone(),
                 cached: true,
                 unreadable: false,
                 analysis: Some(analysis),
+                remember: weight.map(|w| (key, w)),
             }));
         }
         let bytes = match fs::read(request.root.join(&entry.path)) {
@@ -326,15 +370,17 @@ impl Checker {
                 cached: false,
                 unreadable: true,
                 analysis: None,
+                remember: None,
             }));
         };
         let analysis = analyze(pack, &plan.rules_of(pack), &entry.path, &text);
-        self.store(request, key, &analysis);
+        let weight = self.store(request, key, &analysis, sink);
         Ok(Some(FileOutcome {
             path: entry.path.clone(),
             cached: false,
             unreadable: false,
             analysis: Some(analysis),
+            remember: weight.map(|w| (key, w)),
         }))
     }
 }
