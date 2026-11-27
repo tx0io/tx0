@@ -2,6 +2,7 @@
 
 pub(crate) mod corpus;
 pub(crate) mod generate;
+pub(crate) mod reference;
 
 use tx0_syntax::{SyntaxKind, SyntaxTree};
 
