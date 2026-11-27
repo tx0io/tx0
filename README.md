@@ -211,47 +211,71 @@ A hook for Claude Code, in `.claude/settings.json`:
 
 ## In the terminal
 
-`tx0 ui` shows the findings of a tree in the terminal and acts on them: files with their
-counts, the findings of the selected file, and the source around a finding with its span,
-labels and message. Below the source are the rule as `tx0 explain` describes it, the fix as
-a diff, and the finding's details.
+`tx0 ui` shows the findings of a tree in the terminal and lets you act on them without
+leaving it. On the left are the files with findings, then the findings of the file you
+pick, and on the right the selected finding: what it is, why it matters and what its fix
+does, in plain words, above the source around it.
 
 ```
- tx0  repo  files                                       0 errors  3 warnings  0 notes  tier default
-╭ Files ──────────────────────────────── 2 ─╮╭ api/order.go:16:2 ─────────────────────── cbc3f329 ─╮
-│▌api/order.go                            2 ││  14 │        total += it.Price                      │
-│ jobs/retry.py                           1 ││  15 │    }                                          │
-│                                           ││  16 ┃    total = total                              │
-╰───────────────────────────────────────────╯│     │    ^^^^^ `total` is assigned to itself        │
-╭ Findings ───────────────────────────── 2 ─╮│  17 │    return total                               │
-│     16:2 ▲ self-assignment `total` is assi││  18 │}                                              │
-│    21:11 ▲ lost-cancel the cancel function│╰─────────────────────────────────────────────────────╯
-│                                           │╭─────────────────────────────────────────────────────╮
-│                                           ││  Rule   Fix · none   Details                        │
-│                                           ││                                                     │
-│                                           ││ tx0/go:self-assignment                              │
-│                                           ││ finds: a value is assigned to itself                │
-╰───────────────────────────────────────────╯╰─────────────────────────────────────────────────────╯
- ? keys  / search  f fix  s suppress  e edit  q quit               check 4.4 ms · 2 files, 0 cached
+ tx0  shop  3 findings in 2 files · 1 new            Checked 2 files in 4.4 ms · watching
+ [o] Group: files ▾  [L] Level: all ▾  [d] Show: all findings ▾  [/] Search
+╭ Files ─────────────────────────── 2 ─╮╭ ▲ Warning: Self assignment ────────────────────╮
+│ Files with findings. Pick one to see ││ `x` is assigned to itself.                     │
+│ them.                                ││ Why it matters: The code probably does not do  │
+│▌main.go                           1▲ ││   what it was meant to do. tx0 reports it by   │
+│ p.go                            2▲ + ││   default.                                     │
+│                                      ││ Fix: No automatic fix. Change the code, or     │
+│                                      ││   suppress the finding with a reason.          │
+│                                      │╰────────────────────────────────────────────────╯
+│                                      │╭ main.go, line 5 ──────────────── id 40KHC6V09 ─╮
+╰──────────────────────────────────────╯│   3 │func main() {                             │
+╭ Findings in main.go ───────────── 1 ─╮│   4 │    x := 1                                │
+│ ● error ▲ warning ◆ note + new       ││   5 ┃    x = x                                 │
+│      5:2 ▲ self-assignment `x` is ass││     │    ^^^^^ `x` is assigned to itself       │
+│                                      ││   6 │    _ = x                                 │
+│                                      ││   7 │}                                         │
+│                                      ││   8 │                                          │
+│                                      ││                                                │
+│                                      │╰────────────────────────────────────────────────╯
+│                                      │╭────────────────────────────────────────────────╮
+│                                      ││  [1] Rule   [2] Fix: none   [3] Details        │
+│                                      ││                                                │
+│                                      ││ Self assignment                                │
+│                                      ││ tx0/go:self-assignment · Go · warning          │
+│                                      ││                                                │
+│                                      ││ What it finds                                  │
+│                                      ││   A value is assigned to itself.               │
+╰──────────────────────────────────────╯╰────────────────────────────────────────────────╯
+ [s] Suppress…  [e] Open in editor                    [:] All actions  [?] Keys  [q] Quit
 ```
+
+The buttons at the bottom are the actions that apply to the selected finding, such as
+`[f] Apply fix (safe)`, `[s] Suppress…` and `[e] Open in editor`. The chips at the top
+group and filter the findings and open a menu when clicked. `:` or Ctrl-P opens a palette
+that lists every action by name with its key, so no key has to be remembered. Each button
+and chip shows its key in brackets, and a click does the same. A fix that may change
+behaviour asks first, and a suppression asks for its reason.
 
 The view follows the files. After a save, only the changed file is checked again, its
-findings replace the old ones, and the selection stays on the same finding.
+findings replace the old ones, and the selection stays on the same finding. A change of
+`tx0.toml` or of the baseline is read at once, and `r` reads both again. Where the system
+cannot watch the files, `tx0 ui` looks for changes every 2 seconds and says so in the
+header.
 
 | Key | Does |
 |---|---|
 | `j` `k`, `n` `N` | next and previous row; next and previous finding |
-| `/` | search the rows as you type |
-| `o`, `L`, `d` | group by file, rule, language, level, tier, or new and existing; lowest level; new findings only |
+| `/`, `x` | search the rows as you type; clear the search and the filters |
+| `o`, `L`, `d` | group by file, rule, language, level, tier, or new and known; lowest level; new findings only |
 | `f` | apply the fix; a fix that may change behaviour asks first |
 | `s` | write a suppression comment with the reason you type |
 | `e`, `y` | open the file in `$EDITOR` at the line; copy the finding's id |
 | `t`, `r` | next tier; check everything again |
-| `?` | all keys |
+| `:`, `?` | all actions by name; all keys |
 
-The mouse selects and scrolls. Colors use 24-bit, 256 or 16 colors as the terminal
-supports, none with `NO_COLOR`, on a light or dark ground as the terminal reports it.
-`tx0 ui --help` lists the options.
+The mouse clicks buttons, selects and scrolls; Shift-drag selects text. Colors use 24-bit,
+256 or 16 colors as the terminal supports, none with `NO_COLOR`, on a light or dark ground
+as the terminal reports it. `tx0 ui --help` lists the options.
 
 ## Configuration
 

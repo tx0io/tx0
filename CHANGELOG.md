@@ -26,7 +26,10 @@ Nothing has been released yet. This is what exists in the repository today.
 - `tx0 fix` for fixes that keep behaviour, with `--unsafe`, `--dry-run` and `--diff`.
 - `tx0 ui`, a terminal interface for browsing findings by file, rule, language, level,
   tier or delta, with the source, the rule and the fix of each, actions for fixing,
-  suppressing and editing, and updates as files are saved.
+  suppressing and editing, and updates as files are saved. Its actions are labelled buttons
+  and clickable filter chips, a palette lists every action by name, the selected finding
+  is explained in plain words, and it rereads `tx0.toml` and the baseline when they change.
+  Where files cannot be watched, it polls every 2 seconds and says so.
 - Suppression comments that need a reason and can expire; expired and unused suppressions
   are reported.
 - `tx0.toml` with tiers, excludes, rule levels, overrides by path and a gate. Mistakes are
