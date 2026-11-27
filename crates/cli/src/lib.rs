@@ -244,7 +244,7 @@ pub fn run(args: &[String], context: &Context, out: &mut dyn Write) -> Result<()
         ["ui", rest @ ..] => ui_command(rest, &context),
         ["watch", rest @ ..] => watch(&one_path(rest)?, &context, out, None),
         ["lsp", rest @ ..] => lsp::serve(&canonical(&one_path(rest)?)?, &context, io::stdin().lock(), out),
-        ["mcp", rest @ ..] => mcp::serve(&one_path(rest)?, &context, io::stdin().lock(), out),
+        ["mcp", rest @ ..] => mcp::serve(&mcp_root(rest)?, &context, io::stdin().lock(), out),
         [command, ..] => Err(Error::Usage(format!("unknown command or arguments: {command}"))),
     }
 }
@@ -306,6 +306,25 @@ fn paths<'a>(args: &[&'a str]) -> Result<Vec<&'a str>, Error> {
         return Err(Error::Usage(format!("unknown option `{option}`")));
     }
     Ok(args.to_vec())
+}
+
+/// The root of `tx0 mcp`: the path given, else found from the current directory as for the
+/// other commands, so that the tools use the same configuration as the CLI and the hook.
+/// Clients do not promise a current directory, and some start servers in `/` or the home
+/// directory, where a check would walk everything; those are refused.
+fn mcp_root(args: &[&str]) -> Result<PathBuf, Error> {
+    if !paths(args)?.is_empty() {
+        return one_path(args);
+    }
+    let root = Target::find(&[], None)?.root;
+    let home = std::env::var_os("HOME").and_then(|home| fs::canonicalize(home).ok());
+    if root.parent().is_none() || home.as_deref() == Some(root.as_path()) {
+        return Err(Error::Invalid(format!(
+            "{} is not a project; start `tx0 mcp /path/to/project`, or start it in the project",
+            root.display()
+        )));
+    }
+    Ok(root)
 }
 
 /// The one optional path of a command.
