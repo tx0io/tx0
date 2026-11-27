@@ -35,7 +35,31 @@ cases.
 A short summary line in the imperative mood, a blank line, then what changed and why, wrapped
 at 72 columns.
 
+## Independent implementation
+
+tx0 is written from scratch. Its rules, texts, examples and code are the project's own work,
+so that everyone can use them under MIT or Apache-2.0.
+
+When you contribute:
+
+- Do not copy or paraphrase code, rule descriptions, documentation or examples from other
+  analyzers, whatever their license. Concepts are fine; wording and code are not.
+- Do not consult the source code, rule pages or documentation of analyzers under licenses
+  that restrict competing use, and do not run such analyzers while working on tx0.
+- Write rule summaries that describe what happens in the code, in your own words, and
+  examples you made up or reduced from real code you are allowed to use.
+- When a rule follows a well-known concept, name a public source for it in the pull request:
+  a language specification, CWE, or the documentation of a permissively licensed tool.
+- Do not use identifiers from other tools' rule catalogs in code, docs or commit messages.
+  `cargo xtask policy` checks for the common forms.
+
+AI-assisted contributions follow the same rules. You are responsible for what you submit:
+check that generated text and code are not reproduced from other projects, and do not point
+the tool at the material listed above. If you are unsure whether something may be used, ask
+in the pull request before you add it.
+
 ## License
 
-By contributing, you agree that your contribution is licensed under the MIT license and the
-Apache License 2.0, as the rest of the project.
+By contributing, you confirm that you wrote the contribution yourself or have the right to
+submit it, and you agree that it is licensed under the MIT license and the Apache License
+2.0, as the rest of the project.
