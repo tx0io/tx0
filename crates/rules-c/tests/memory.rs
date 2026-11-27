@@ -474,6 +474,14 @@ int assigned(int n)
     return 0;
   return p->len; // want "`p` is dereferenced where it is NULL"
 }
+
+struct wide { struct { char data[8]; } body; };
+
+long offset(char *end)
+{
+  struct wide *w = (void *)0;
+  return end - w->body.data;
+}
 "#,
     );
 }

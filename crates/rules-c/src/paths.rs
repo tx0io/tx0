@@ -826,20 +826,44 @@ fn offset_of_null(body: &Body, base: ValueId, inst: &Inst) -> bool {
     if !matches!(body.def_inst(base), Some(Inst::Const { value: Constant::Null | Constant::Int(0), .. })) {
         return false;
     }
-    let mut uses = 0;
-    let mut arithmetic = 0;
+    only_offsets(body, *dst, 0)
+}
+
+/// Whether a value loaded through a null constant is used only in address arithmetic,
+/// directly or as the base of further members, as `null_ptr->a.b.c` is.
+fn only_offsets(body: &Body, value: ValueId, depth: u32) -> bool {
+    if depth > 8 {
+        return false;
+    }
+    let mut used = false;
     for block in &body.blocks {
         for inst in &block.insts {
-            let mut here = 0;
-            inst.uses(|v| here += usize::from(v == *dst));
-            uses += here;
-            if here > 0 && matches!(inst, Inst::Op { op: OpKind::Add | OpKind::Sub, .. }) {
-                arithmetic += here;
+            let mut here = false;
+            inst.uses(|v| here |= v == value);
+            if !here {
+                continue;
+            }
+            used = true;
+            let fine = match inst {
+                Inst::Op { op: OpKind::Add | OpKind::Sub, .. } => true,
+                Inst::Load { dst, place }
+                    if dereferenced(inst) == Some(value) && place.dereferenced().is_some() =>
+                {
+                    only_offsets(body, *dst, depth + 1)
+                }
+                _ => false,
+            };
+            if !fine {
+                return false;
             }
         }
-        block.term.uses(|v| uses += usize::from(v == *dst));
+        let mut in_term = false;
+        block.term.uses(|v| in_term |= v == value);
+        if in_term {
+            return false;
+        }
     }
-    uses > 0 && uses == arithmetic
+    used
 }
 
 /// The name of the variable a value was assigned to.
