@@ -191,10 +191,13 @@ fn skip_decorator_expression(p: &mut P<'_, '_>) {
 
 /// Whether the tokens from here on start a declaration, as the TypeScript compiler judges
 /// it: contextual keywords such as `type` or `namespace` count only if a name follows on
-/// the same line, since otherwise they are ordinary identifiers.
+/// the same line, since otherwise they are ordinary identifiers. Modifiers are looked past
+/// up to a limit, which no declaration reaches, so that a long run of them costs no more
+/// than a constant per statement.
 pub(super) fn at_declaration_start(p: &mut P<'_, '_>) -> bool {
+    const MAX_MODIFIERS: usize = 32;
     let mut n = 0;
-    loop {
+    while n <= MAX_MODIFIERS {
         match p.nth(n) {
             VAR_KW | LET_KW | CONST_KW | FUNCTION_KW | CLASS_KW | ENUM_KW => return true,
             USING_KW => return using_ahead(p, n),
@@ -233,6 +236,7 @@ pub(super) fn at_declaration_start(p: &mut P<'_, '_>) -> bool {
             _ => return false,
         }
     }
+    false
 }
 
 /// Whether `using` at `n` tokens ahead starts a declaration: a name or `{` follows on the

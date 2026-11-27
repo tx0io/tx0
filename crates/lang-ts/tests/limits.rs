@@ -100,7 +100,7 @@ fn steps(text: &str, dialect: Dialect) -> u64 {
 #[test]
 fn work_grows_linearly() {
     type Shape = (Dialect, fn(usize) -> String);
-    let shapes: [Shape; 12] = [
+    let shapes: [Shape; 16] = [
         (Dialect::TYPESCRIPT, |n| "x = y + z * 2;\n".repeat(n)),
         (Dialect::TYPESCRIPT, |n| "(".repeat(n)),
         (Dialect::TYPESCRIPT, |n| "{".repeat(n)),
@@ -113,6 +113,10 @@ fn work_grows_linearly() {
         (Dialect::TSX, |n| format!("x = {}", "<a b={".repeat(n))),
         (Dialect::JAVASCRIPT, |n| "x = a / b / c; y = /re/g;\n".repeat(n)),
         (Dialect::TYPESCRIPT, |n| "x ] ) } { ( , ; => 0x '\n".repeat(n)),
+        (Dialect::TYPESCRIPT, |n| "static ".repeat(n)),
+        (Dialect::TYPESCRIPT, |n| format!("class C {{ {}", "async ".repeat(n))),
+        (Dialect::TYPESCRIPT, |n| format!("let x: {{ {}", "readonly ".repeat(n))),
+        (Dialect::TYPESCRIPT, |n| format!("x = {}", "a ? (b): c => d ".repeat(n))),
     ];
     for (index, (dialect, shape)) in shapes.iter().enumerate() {
         let small = steps(&shape(2_000), *dialect);
