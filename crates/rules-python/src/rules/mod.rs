@@ -27,11 +27,13 @@ mod unreachable_code;
 
 // Code smells, maintainability metrics, conventions and security patterns.
 mod ambiguous_name;
+mod any_annotation;
 mod bool_literal_comparison;
 mod case_only_name_clash;
 mod class_attribute_name_style;
 mod class_name_style;
 mod complex_class;
+mod consecutive_appends;
 mod constant_iv;
 mod constant_key_comprehension;
 mod constant_salt;
@@ -55,16 +57,23 @@ mod duplicate_string_literal;
 mod eager_any_all;
 mod eager_log_formatting;
 mod empty_collection_call;
+mod environ_copy_still_live;
+mod eq_without_hash;
 mod error_log_without_traceback;
 mod exact_type_test;
 mod exception_name_suffix;
+mod explicit_super_arguments;
 mod fstring_in_fstring;
 mod function_name_style;
 mod global_statement;
 mod hardcoded_ip_address;
 mod if_return_bool;
+mod incomplete_ordering;
 mod lambda_assignment;
 mod late_module_import;
+mod legacy_typing_generic;
+mod legacy_union_syntax;
+mod length_test_against_zero;
 mod long_line;
 mod loop_yield_delegation;
 mod lxml_entity_expansion;
@@ -74,6 +83,8 @@ mod member_named_after_class;
 mod method_could_be_static;
 mod method_name_style;
 mod missing_final_newline;
+mod missing_parameter_annotation;
+mod missing_return_annotation;
 mod mock_check_without_assert;
 mod module_name_style;
 mod multiple_imports_per_line;
@@ -98,6 +109,7 @@ mod removed_numpy_alias;
 mod removed_stdlib_module;
 mod removed_unittest_alias;
 mod repeated_prefix_test;
+mod silent_exception_handler;
 mod skip_without_reason;
 mod ssh_unknown_host_accepted;
 mod subprocess_run_unchecked;
@@ -113,6 +125,8 @@ mod unlisted_star_import;
 mod vague_test_assertion;
 mod variable_name_style;
 mod whitespace_at_line_end;
+mod write_only_private_field;
+mod zip_without_strict;
 
 /// Every rule of the pack.
 #[must_use]
@@ -142,6 +156,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
 }
 
 /// The rules for code smells, maintainability metrics, conventions and security patterns.
+#[allow(clippy::too_many_lines, reason = "a list with one line per rule")]
 fn quality() -> Vec<Box<dyn Rule>> {
     vec![
         Box::new(tangled_function::TangledFunction::new()),
@@ -231,6 +246,20 @@ fn quality() -> Vec<Box<dyn Rule>> {
         Box::new(global_statement::GlobalStatement::new()),
         Box::new(method_could_be_static::MethodCouldBeStatic::new()),
         Box::new(duplicate_function_body::DuplicateFunctionBody::new()),
+        Box::new(write_only_private_field::WriteOnlyPrivateField::new()),
+        Box::new(legacy_union_syntax::LegacyUnionSyntax::new()),
+        Box::new(legacy_typing_generic::LegacyTypingGeneric::new()),
+        Box::new(any_annotation::AnyAnnotation::new()),
+        Box::new(missing_return_annotation::MissingReturnAnnotation::new()),
+        Box::new(missing_parameter_annotation::MissingParameterAnnotation::new()),
+        Box::new(silent_exception_handler::SilentExceptionHandler::new()),
+        Box::new(eq_without_hash::EqWithoutHash::new()),
+        Box::new(incomplete_ordering::IncompleteOrdering::new()),
+        Box::new(environ_copy_still_live::EnvironCopyStillLive::new()),
+        Box::new(zip_without_strict::ZipWithoutStrict::new()),
+        Box::new(explicit_super_arguments::ExplicitSuperArguments::new()),
+        Box::new(length_test_against_zero::LengthTestAgainstZero::new()),
+        Box::new(consecutive_appends::ConsecutiveAppends::new()),
     ]
 }
 

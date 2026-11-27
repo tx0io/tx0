@@ -3,7 +3,7 @@
 
 use tx0_python::kind::{
     ANN_ASSIGN_STMT, ASSIGN_STMT, ATTRIBUTE_EXPR, BLOCK, CALL_EXPR, CLASS_DEF, DECORATOR, FUNCTION_DEF,
-    IDENT, MODULE, NAME,
+    IDENT, MODULE, NAME, PARAM,
 };
 use tx0_syntax::{SyntaxNode, SyntaxToken};
 
@@ -70,6 +70,36 @@ pub(crate) fn is_public(def: SyntaxNode<'_>) -> bool {
             None => return false,
         }
     }
+}
+
+/// Whether an expression is part of an annotation: of a parameter, after the `->` of a
+/// function, or of an annotated assignment.
+pub(crate) fn in_annotation(node: SyntaxNode<'_>) -> bool {
+    let mut child = node;
+    for parent in node.ancestors() {
+        let kind = parent.kind();
+        if kind == PARAM {
+            // `name: annotation = default`: the annotation is the first node of the parameter.
+            return parent.child_token(tx0_python::kind::COLON).is_some()
+                && parent.first_child() == Some(child);
+        }
+        if kind == FUNCTION_DEF {
+            return parent.child_token(tx0_python::kind::ARROW).is_some()
+                && parent.children().find(|c| {
+                    c.kind() != DECORATOR
+                        && c.kind() != tx0_python::kind::PARAMETERS
+                        && c.kind() != tx0_python::kind::TYPE_PARAMS
+                }) == Some(child);
+        }
+        if kind == ANN_ASSIGN_STMT {
+            return parent.children().nth(1) == Some(child);
+        }
+        if kind == BLOCK || kind == MODULE || kind == tx0_python::kind::LAMBDA_EXPR {
+            return false;
+        }
+        child = parent;
+    }
+    false
 }
 
 /// Whether a path is that of a stub, whose names and signatures are those of the code it
