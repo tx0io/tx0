@@ -1,0 +1,382 @@
+//! `tx0 daemon`: a process per tree that keeps the tree's index current in memory, so that
+//! checks, hooks and lookups by id need not look at every file of the tree first.
+//!
+//! The daemon reads the index once, refreshes it, and from then on follows change
+//! notifications. It listens on a Unix socket next to the index. The `tx0` command asks it
+//! first and does the work itself when no daemon answers, so the daemon is never needed:
+//! it only makes answers faster on large trees.
+//!
+//! Each request is answered in a child process forked from the daemon. The child has the
+//! index as it was in the daemon's memory, changes to the requesting command's directory,
+//! runs the command as `tx0` would, and sends back its output and exit code. Requests
+//! therefore run side by side without sharing anything, and whatever a request allocates
+//! is gone when it ends, which keeps the daemon itself small.
+//!
+//! Notifications of a change are queued by the system before the change returns to the
+//! program that made it. Before each request the daemon takes every queued notification,
+//! so a request sees every change made before it was sent.
+//!
+//! The daemon ends after a time without requests. With `TX0_DAEMON=1`, `tx0` starts one
+//! when none answers; with `TX0_DAEMON=0` it never asks one.
+
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+
+use tx0_index::Index;
+
+/// The index of a tree as a daemon keeps it, given to the request it answers.
+#[derive(Debug)]
+pub(crate) struct Warm {
+    pub(crate) root: PathBuf,
+    pub(crate) index: Index,
+}
+
+static WARM: Mutex<Option<Arc<Warm>>> = Mutex::new(None);
+
+/// The current index of `root`, when this process answers a request of a daemon of it.
+pub(crate) fn warm(root: &Path) -> Option<Arc<Warm>> {
+    WARM.lock().ok()?.as_ref().filter(|w| w.root == root).cloned()
+}
+
+/// Unix socket paths are limited to about this many bytes.
+const SOCKET_PATH_LIMIT: usize = 100;
+
+/// The socket of the daemon of the tree whose state is in `dir`: next to the state, or,
+/// where that path is too long for a socket, under a short name in the runtime directory.
+#[cfg_attr(not(unix), allow(dead_code))]
+fn socket(dir: &Path) -> PathBuf {
+    let path = dir.join("daemon");
+    if path.as_os_str().len() <= SOCKET_PATH_LIMIT {
+        return path;
+    }
+    let base = std::env::var_os("XDG_RUNTIME_DIR").map_or_else(std::env::temp_dir, PathBuf::from);
+    let name = tx0_fingerprint::Fingerprint::of("tx0 daemon socket", &path.to_string_lossy().into_owned());
+    base.join(format!("tx0-{}", &name.to_hex()[..20]))
+}
+
+/// Commands a daemon answers.
+#[cfg_attr(not(unix), allow(dead_code))]
+const SERVED: [&str; 6] = ["check", "hook", "fix", "suppress", "explain", "baseline"];
+
+/// Options of the served commands that take a value.
+#[cfg_attr(not(unix), allow(dead_code))]
+const WITH_VALUE: [&str; 11] = [
+    "--format",
+    "--since",
+    "--baseline",
+    "--level",
+    "--tier",
+    "--max-findings",
+    "--root",
+    "--finding",
+    "--reason",
+    "--until",
+    "--output",
+];
+
+#[cfg(unix)]
+pub use unix::{client, serve};
+
+/// Answers a command line through the daemon of its tree; never on this system.
+#[cfg(not(unix))]
+#[must_use]
+pub fn client(_: &[String], _: &crate::Context) -> Option<u8> {
+    None
+}
+
+/// Serves a tree; not on this system.
+///
+/// # Errors
+///
+/// Always.
+#[cfg(not(unix))]
+pub fn serve(_: &Path, _: std::time::Duration, _: bool, _: &crate::Context) -> Result<(), crate::Error> {
+    Err(crate::Error::Invalid("the daemon is not supported on this system".into()))
+}
+
+#[cfg(unix)]
+mod unix {
+    use std::fs;
+    use std::io::{self, IsTerminal, Read, Seek, Write};
+    use std::os::fd::AsRawFd;
+    use std::os::unix::fs::PermissionsExt;
+    use std::os::unix::net::{UnixListener, UnixStream};
+    use std::path::{Path, PathBuf};
+    use std::process::{Command, Stdio};
+    use std::sync::Arc;
+    use std::time::{Duration, Instant};
+
+    use tx0_index::{Index, Options, Scope};
+    use tx0_json::{Value, Writer};
+    use tx0_sys::process::{self, Forked};
+    use tx0_sys::watch::Watcher;
+
+    use super::{SERVED, WARM, WITH_VALUE, Warm, socket};
+    use crate::{
+        Context, Error, State, Target, apply_events, error_text, exit_code, run, today, watch_below,
+    };
+
+    const REQUEST: &str = "tx0 request v1";
+
+    /// Answers a command line through the daemon of its tree, if one runs. Returns the exit
+    /// code when the daemon answered; its output is written to standard output and error.
+    #[must_use]
+    pub fn client(args: &[String], context: &Context) -> Option<u8> {
+        let mode = std::env::var("TX0_DAEMON").unwrap_or_default();
+        if mode == "0" {
+            return None;
+        }
+        let words: Vec<&str> = args.iter().map(String::as_str).collect();
+        let command = *words.first()?;
+        if !SERVED.contains(&command) {
+            return None;
+        }
+        // The tree as `tx0` would find it; the daemon finds it again from the same words.
+        let mut root = None;
+        let mut first = None;
+        let mut rest = words[1..].iter();
+        while let Some(word) = rest.next() {
+            if *word == "--root" {
+                root = rest.next().copied();
+            } else if WITH_VALUE.contains(word) {
+                rest.next();
+            } else if !word.starts_with('-')
+                && first.is_none()
+                && command != "explain"
+                && command != "suppress"
+            {
+                first = Some(*word);
+            }
+        }
+        let target = Target::find(&first.into_iter().collect::<Vec<_>>(), root).ok()?;
+        let state = State::for_root(&target.root, context).ok()?;
+        let path = socket(state.index.parent()?);
+        let Ok(stream) = UnixStream::connect(&path) else {
+            if mode == "1" {
+                start(&target.root);
+            }
+            return None;
+        };
+        // Standard input matters only to a hook given no files.
+        let input = if command == "hook" && !words[1..].iter().any(|w| !w.starts_with('-')) {
+            if io::stdin().is_terminal() {
+                return None;
+            }
+            let mut text = String::new();
+            io::stdin().read_to_string(&mut text).ok()?;
+            Some(text)
+        } else {
+            None
+        };
+        let started = Instant::now();
+        let (code, stdout, stderr) = ask(stream, args, input.as_deref()).ok()?;
+        let _ = io::stdout().write_all(&stdout);
+        let _ = io::stdout().flush();
+        let _ = io::stderr().write_all(&stderr);
+        if args.iter().any(|a| a == "--timings") {
+            eprintln!("answered by the daemon: {:.1} ms", started.elapsed().as_secs_f64() * 1000.0);
+        }
+        Some(code)
+    }
+
+    /// Starts a daemon for `root` in the background, for the next command.
+    fn start(root: &Path) {
+        let Ok(program) = std::env::current_exe() else { return };
+        let _ = Command::new(program)
+            .args(["daemon", "--detach"])
+            .arg(root)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn();
+    }
+
+    /// Sends a request and reads the answer: exit code, standard output and error.
+    fn ask(
+        mut stream: UnixStream,
+        args: &[String],
+        input: Option<&str>,
+    ) -> io::Result<(u8, Vec<u8>, Vec<u8>)> {
+        let cwd = std::env::current_dir()?;
+        let mut w = Writer::new();
+        w.begin_object().field("cwd", &cwd.to_string_lossy());
+        w.key("args").begin_array();
+        for arg in args {
+            w.string(arg);
+        }
+        w.end_array();
+        if let Some(input) = input {
+            w.field("stdin", input);
+        }
+        w.end_object();
+        stream.write_all(format!("{REQUEST}\n{}\n", w.finish()).as_bytes())?;
+        stream.shutdown(std::net::Shutdown::Write)?;
+        let mut reply = Vec::new();
+        stream.read_to_end(&mut reply)?;
+        let bad = || io::Error::other("malformed answer of the daemon");
+        let end = reply.iter().position(|b| *b == b'\n').ok_or_else(bad)?;
+        let head = std::str::from_utf8(&reply[..end]).map_err(|_| bad())?;
+        let mut numbers = head.split(' ').map(str::parse::<usize>);
+        let (Some(Ok(code)), Some(Ok(out)), Some(Ok(err))) = (numbers.next(), numbers.next(), numbers.next())
+        else {
+            return Err(bad());
+        };
+        let body = &reply[end + 1..];
+        if body.len() != out + err {
+            return Err(bad());
+        }
+        Ok((u8::try_from(code).map_err(|_| bad())?, body[..out].to_vec(), body[out..].to_vec()))
+    }
+
+    /// Serves the tree at `root` until no request came for `idle`.
+    ///
+    /// # Errors
+    ///
+    /// If another daemon serves the tree, the socket cannot be created, or the system offers
+    /// no change notifications.
+    pub fn serve(root: &Path, idle: Duration, detach: bool, context: &Context) -> Result<(), Error> {
+        let root = fs::canonicalize(root).map_err(|e| Error::Io(root.to_owned(), e))?;
+        let io_error = |e| Error::Io(root.clone(), e);
+        let state = State::for_root(&root, context)?;
+        let path = socket(state.index.parent().unwrap_or(&root));
+        if UnixStream::connect(&path).is_ok() {
+            return Err(Error::Invalid(format!("a daemon already serves {}", root.display())));
+        }
+        if detach {
+            let _ = process::new_session();
+        }
+        let options = Options::default();
+        let mut index = state.load();
+        index.refresh_with(&root, &state.probe, options).map_err(io_error)?;
+        let mut scope = Scope::new(&root, options);
+        let mut watcher = Watcher::new(&root).map_err(io_error)?;
+        watch_below(&mut watcher, &mut scope, "").map_err(io_error)?;
+        let notifications = watcher.descriptor();
+        // What the refresh needed for a moment is not needed while the daemon waits.
+        process::trim_memory();
+
+        let _ = fs::remove_file(&path);
+        let listener = UnixListener::bind(&path).map_err(|e| Error::Io(path.clone(), e))?;
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o600))
+            .map_err(|e| Error::Io(path.clone(), e))?;
+        // One copy of the index: a forked child sees the parent's memory as it was, so the
+        // parent can change it in place afterwards.
+        let mut warm = Arc::new(Warm { root: root.clone(), index });
+        let mut last = Instant::now();
+        let mut running = 0usize;
+        loop {
+            running = running.saturating_sub(process::reap());
+            let left = idle.saturating_sub(last.elapsed());
+            if left.is_zero() && running == 0 {
+                break;
+            }
+            // While children run, wake up now and then to collect them.
+            let wait = if running > 0 { left.min(Duration::from_secs(1)) } else { left };
+            let ready = process::wait_readable(&[listener.as_raw_fd(), notifications], Some(wait))
+                .map_err(io_error)?;
+            if ready[0] || ready[1] {
+                // Every change made before a request was queued before the request arrived.
+                if let Some(held) = Arc::get_mut(&mut warm) {
+                    drain(&mut watcher, &mut held.index, &mut scope, &root, &state.probe, options)
+                        .map_err(io_error)?;
+                } else {
+                    let mut index = warm.index.clone();
+                    drain(&mut watcher, &mut index, &mut scope, &root, &state.probe, options)
+                        .map_err(io_error)?;
+                    warm = Arc::new(Warm { root: root.clone(), index });
+                }
+            }
+            if !ready[0] {
+                continue;
+            }
+            let Ok((stream, _)) = listener.accept() else { continue };
+            last = Instant::now();
+            match process::fork().map_err(io_error)? {
+                Forked::Child => {
+                    drop(listener);
+                    if let Ok(mut slot) = WARM.lock() {
+                        *slot = Some(Arc::clone(&warm));
+                    }
+                    let code = i32::from(answer(stream, context).is_err());
+                    process::exit_now(code);
+                }
+                Forked::Parent(_) => running += 1,
+            }
+        }
+        let _ = fs::remove_file(&path);
+        // The next command without a daemon starts from what the daemon saw.
+        let _ = state.save(&warm.index);
+        Ok(())
+    }
+
+    /// Applies every queued notification to the index.
+    fn drain(
+        watcher: &mut Watcher,
+        index: &mut Index,
+        scope: &mut Scope,
+        root: &Path,
+        probe: &Path,
+        options: Options,
+    ) -> io::Result<()> {
+        while process::wait_readable(&[watcher.descriptor()], Some(Duration::ZERO))?[0] {
+            let events = watcher.wait()?;
+            apply_events(watcher, scope, index, root, probe, options, events)?;
+        }
+        Ok(())
+    }
+
+    /// Answers one request, in the child process.
+    fn answer(mut stream: UnixStream, context: &Context) -> io::Result<()> {
+        let mut request = String::new();
+        stream.read_to_string(&mut request)?;
+        let bad = || io::Error::other("malformed request");
+        let body = request.strip_prefix(REQUEST).and_then(|r| r.strip_prefix('\n')).ok_or_else(bad)?;
+        let value = tx0_json::parse(body.trim_end()).map_err(|_| bad())?;
+        let cwd = value.get("cwd").and_then(Value::as_str).ok_or_else(bad)?;
+        let args: Vec<String> = value
+            .get("args")
+            .and_then(Value::as_array)
+            .ok_or_else(bad)?
+            .iter()
+            .map(|a| a.as_str().map(str::to_owned))
+            .collect::<Option<_>>()
+            .ok_or_else(bad)?;
+        std::env::set_current_dir(cwd)?;
+        // Standard input and error of the command are files of this process, which the
+        // answer carries back.
+        let dir = std::env::temp_dir();
+        let input = scratch(&dir, "in")?;
+        if let Some(text) = value.get("stdin").and_then(Value::as_str) {
+            (&input).write_all(text.as_bytes())?;
+            (&input).rewind()?;
+        }
+        process::redirect(input.as_raw_fd(), 0)?;
+        let errors = scratch(&dir, "err")?;
+        process::redirect(errors.as_raw_fd(), 2)?;
+
+        let context = Context { today: today(), ..context.clone() };
+        let mut out = Vec::new();
+        let code = match run(&args, &context, &mut out) {
+            Ok(()) => 0,
+            Err(error) => {
+                eprint!("{}", error_text(&error));
+                exit_code(&error)
+            }
+        };
+        let mut err = Vec::new();
+        (&errors).rewind()?;
+        (&errors).read_to_end(&mut err)?;
+        stream.write_all(format!("{code} {} {}\n", out.len(), err.len()).as_bytes())?;
+        stream.write_all(&out)?;
+        stream.write_all(&err)?;
+        stream.flush()
+    }
+
+    /// A file that exists only as long as it is open.
+    fn scratch(dir: &Path, name: &str) -> io::Result<fs::File> {
+        let path: PathBuf = dir.join(format!("tx0-daemon-{}-{name}", std::process::id()));
+        let file = fs::OpenOptions::new().read(true).write(true).create_new(true).open(&path)?;
+        fs::remove_file(&path)?;
+        Ok(file)
+    }
+}

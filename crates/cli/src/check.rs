@@ -104,10 +104,20 @@ impl<'a> Tree<'a> {
     /// The files within `scope` (all for an empty scope), from the refreshed index.
     ///
     /// A scope of files, as a hook or an editor gives, looks only at those files: the tree is
-    /// not walked and the index is neither read nor written.
+    /// not walked and the index is neither read nor written. In a process that answers for a
+    /// daemon, the daemon's index is current and nothing is looked at.
     pub(crate) fn files(&self, scope: &[String]) -> Result<Files, Error> {
+        if let Some(warm) = crate::daemon::warm(&self.root) {
+            // A daemon keeps the index current: nothing needs to be looked at.
+            let scoped = (!scope.is_empty()).then(|| {
+                let mut sorted = scope.to_vec();
+                sorted.sort();
+                warm.index.entries().iter().filter(|e| within_sorted(&sorted, &e.path)).cloned().collect()
+            });
+            return Ok(Files { warm: Some(warm), index: None, scoped });
+        }
         if let Some(entries) = timed(self.context, "look at files", || self.files_alone(scope))? {
-            return Ok(Files { index: None, scoped: Some(entries) });
+            return Ok(Files { warm: None, index: None, scoped: Some(entries) });
         }
         let index = refreshed(&self.root, self.context)?.0;
         let scoped = (!scope.is_empty()).then(|| {
@@ -115,7 +125,7 @@ impl<'a> Tree<'a> {
             sorted.sort();
             index.entries().iter().filter(|e| within_sorted(&sorted, &e.path)).cloned().collect()
         });
-        Ok(Files { index: Some(index), scoped })
+        Ok(Files { warm: None, index: Some(index), scoped })
     }
 
     /// The entries of a scope that names only files, made without the index; `None` for
@@ -212,6 +222,7 @@ fn within_sorted(scope: &[String], path: &str) -> bool {
 
 /// The files a check looks at.
 pub(crate) struct Files {
+    warm: Option<std::sync::Arc<crate::daemon::Warm>>,
     index: Option<tx0_index::Index>,
     /// The entries within the scope, when there is one.
     scoped: Option<Vec<tx0_index::Entry>>,
@@ -219,10 +230,11 @@ pub(crate) struct Files {
 
 impl Files {
     pub(crate) fn entries(&self) -> &[tx0_index::Entry] {
-        match (&self.scoped, &self.index) {
-            (Some(scoped), _) => scoped,
-            (None, Some(index)) => index.entries(),
-            (None, None) => &[],
+        match (&self.scoped, &self.index, &self.warm) {
+            (Some(scoped), _, _) => scoped,
+            (None, Some(index), _) => index.entries(),
+            (None, None, Some(warm)) => warm.index.entries(),
+            (None, None, None) => &[],
         }
     }
 }

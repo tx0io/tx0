@@ -7,11 +7,12 @@ use std::fmt;
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 mod agents;
 mod changes;
 mod check;
+pub mod daemon;
 mod explain;
 mod fix;
 mod last;
@@ -77,6 +78,12 @@ commands:
     --tier T             use tier T instead of the one in tx0.toml
   lsp [PATH]             run a language server that shows findings in the editor as you type
   mcp [PATH]             serve tools for coding agents over stdio (Model Context Protocol)
+  daemon [PATH] [--idle DURATION]
+                         keep the index of PATH in memory and answer check, hook, fix,
+                         suppress and explain for it, until no request came for DURATION
+                         (such as 30s or 10m; 10m by default); `tx0` asks a running daemon
+                         and works alone otherwise. TX0_DAEMON=1 starts one on demand,
+                         TX0_DAEMON=0 never asks one
   help                   show this text
 
 options:
@@ -132,6 +139,44 @@ impl fmt::Display for Error {
 }
 
 impl std::error::Error for Error {}
+
+/// What the `tx0` command prints on standard error for an error.
+#[must_use]
+pub fn error_text(error: &Error) -> String {
+    match error {
+        // The report on standard output already says why.
+        Error::Gate(_) => String::new(),
+        Error::Config(..) | Error::Feedback(_) => error.to_string(),
+        Error::Usage(_) => format!("{error}\n"),
+        Error::Invalid(_) | Error::Io(..) | Error::Hook(_) => format!("tx0: {error}\n"),
+    }
+}
+
+/// The current date in UTC, the only place where the clock is read for suppressions.
+#[must_use]
+pub fn today() -> Date {
+    let seconds =
+        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+    civil_date(i64::try_from(seconds / 86_400).unwrap_or(0))
+}
+
+/// The proleptic Gregorian date of a day counted from 1970-01-01.
+fn civil_date(days: i64) -> Date {
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = yoe + era * 400 + i64::from(month <= 2);
+    Date {
+        year: u16::try_from(year).unwrap_or(u16::MAX),
+        month: u8::try_from(month).unwrap_or(1),
+        day: u8::try_from(day).unwrap_or(1),
+    }
+}
 
 /// The exit code for an error, as documented in [`USAGE`].
 #[must_use]
@@ -245,6 +290,7 @@ pub fn run(args: &[String], context: &Context, out: &mut dyn Write) -> Result<()
         ["watch", rest @ ..] => watch(&one_path(rest)?, &context, out, None),
         ["lsp", rest @ ..] => lsp::serve(&canonical(&one_path(rest)?)?, &context, io::stdin().lock(), out),
         ["mcp", rest @ ..] => mcp::serve(&one_path(rest)?, &context, io::stdin().lock(), out),
+        ["daemon", rest @ ..] => daemon_command(rest, &context),
         [command, ..] => Err(Error::Usage(format!("unknown command or arguments: {command}"))),
     }
 }
@@ -296,6 +342,33 @@ pub(crate) fn take_value(args: &mut Vec<&str>, name: &str) -> Result<Option<usiz
     let parsed = value.parse().map_err(|_| Error::Usage(format!("{name} needs a number, not {value}")))?;
     args.drain(position..=position + 1);
     Ok(Some(parsed))
+}
+
+/// `tx0 daemon [PATH] [--idle DURATION]`.
+fn daemon_command(args: &[&str], context: &Context) -> Result<(), Error> {
+    let mut rest = args.to_vec();
+    let detach = take_flag(&mut rest, "--detach");
+    let idle = take_text(&mut rest, "--idle")?.map_or(Ok(Duration::from_secs(600)), duration)?;
+    let target = Target::find(&paths(&rest)?, None)?;
+    daemon::serve(&target.root, idle, detach, context)
+}
+
+/// A duration such as `30s`, `10m` or `1h`; a bare number counts minutes.
+fn duration(text: &str) -> Result<Duration, Error> {
+    let (number, unit) = match text.char_indices().find(|(_, c)| !c.is_ascii_digit()) {
+        Some((i, _)) => text.split_at(i),
+        None => (text, "m"),
+    };
+    let seconds = match unit {
+        "s" => 1,
+        "m" => 60,
+        "h" => 3600,
+        _ => 0,
+    };
+    match number.parse::<u64>() {
+        Ok(n) if seconds > 0 => Ok(Duration::from_secs(n * seconds)),
+        _ => Err(Error::Usage(format!("`{text}` is not a duration such as 30s, 10m or 1h"))),
+    }
 }
 
 /// The arguments that remain after the options were taken. Anything that looks like an
@@ -534,25 +607,9 @@ pub fn watch(
     while remaining != Some(0) {
         let events = watcher.wait().map_err(io_error)?;
         let start = Instant::now();
-        let structural = events.iter().any(|event| match event {
-            Event::Rescan => true,
-            Event::Changed { path, is_dir } => *is_dir || path.rsplit('/').next() == Some(".gitignore"),
-        });
-        let changes = if structural {
-            // New directories, moved trees or changed rules: look at everything again.
-            scope = Scope::new(&root, options);
-            watch_below(&mut watcher, &mut scope, "").map_err(io_error)?;
-            index.refresh_with(&root, &state.probe, options).map_err(io_error)?
-        } else {
-            let paths: Vec<String> = events
-                .into_iter()
-                .filter_map(|event| match event {
-                    Event::Changed { path, .. } => Some(path),
-                    Event::Rescan => None,
-                })
-                .collect();
-            index.refresh_paths(&mut scope, &paths).map_err(io_error)?
-        };
+        let changes =
+            apply_events(&mut watcher, &mut scope, &mut index, &root, &state.probe, options, events)
+                .map_err(io_error)?;
         let elapsed = start.elapsed();
         if changes.is_empty() {
             continue;
@@ -568,6 +625,36 @@ pub fn watch(
         remaining = remaining.map(|n| n - 1);
     }
     Ok(())
+}
+
+/// Brings the index up to date with a batch of change notifications.
+pub(crate) fn apply_events(
+    watcher: &mut Watcher,
+    scope: &mut Scope,
+    index: &mut Index,
+    root: &Path,
+    probe: &Path,
+    options: Options,
+    events: Vec<Event>,
+) -> io::Result<Changes> {
+    let structural = events.iter().any(|event| match event {
+        Event::Rescan => true,
+        Event::Changed { path, is_dir } => *is_dir || path.rsplit('/').next() == Some(".gitignore"),
+    });
+    if structural {
+        // New directories, moved trees or changed rules: look at everything again.
+        *scope = Scope::new(root, options);
+        watch_below(watcher, scope, "")?;
+        return index.refresh_with(root, probe, options);
+    }
+    let paths: Vec<String> = events
+        .into_iter()
+        .filter_map(|event| match event {
+            Event::Changed { path, .. } => Some(path),
+            Event::Rescan => None,
+        })
+        .collect();
+    index.refresh_paths(scope, &paths)
 }
 
 /// Watches `dir` and every directory below it that belongs to the tree.
@@ -632,4 +719,17 @@ fn init(root: &Path, out: &mut dyn Write) -> Result<(), Error> {
         "\nnext:\n  tx0 check                  check the tree\n  tx0 check --since main     only findings that are new since main\n\neditors: run `tx0 lsp` as the language server\nagents:  add `tx0 mcp` as a tool server, for example `claude mcp add tx0 -- tx0 mcp`;\n         `tx0 init --agents` prints hooks and configuration for more clients\n"
     )
     .map_err(output)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::civil_date;
+    use tx0_diagnostics::suppress::Date;
+
+    #[test]
+    fn days_become_dates() {
+        assert_eq!(civil_date(0), Date { year: 1970, month: 1, day: 1 });
+        assert_eq!(civil_date(11_016), Date { year: 2000, month: 2, day: 29 });
+        assert_eq!(civil_date(20_783), Date { year: 2026, month: 11, day: 26 });
+    }
 }
