@@ -179,6 +179,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "tx0-java-rules"
+version = "0.0.0"
+dependencies = [
+ "tx0-config",
+ "tx0-diagnostics",
+ "tx0-java",
+ "tx0-rule",
+ "tx0-syntax",
+]
+
+[[package]]
 name = "tx0-json"
 version = "0.0.0"
 dependencies = [
