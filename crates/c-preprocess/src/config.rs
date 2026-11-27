@@ -83,10 +83,23 @@ pub enum CommandMacro {
     Define(String),
     /// `-U name`.
     Undef(String),
+    /// `-A pred=answer` or `-A pred(answer)`.
+    Assert(String),
+    /// `-A -pred=answer`, or `-A -pred` for all answers; without the `-`.
+    Unassert(String),
+}
+
+/// The operand of `#assert` or `#unassert` for an assertion given as `pred=answer`.
+fn assertion_operand(assertion: &str) -> String {
+    match assertion.split_once('=') {
+        Some((pred, answer)) => format!("{pred}({answer})"),
+        None => assertion.to_owned(),
+    }
 }
 
 /// What a translation unit is preprocessed with.
 #[derive(Clone, Debug)]
+#[allow(clippy::struct_excessive_bools, reason = "independent options of the command line")]
 pub struct Config {
     pub profile: Arc<Profile>,
     pub std: Std,
@@ -119,6 +132,8 @@ pub struct Config {
     /// `-fextended-identifiers` or `-fno-extended-identifiers`; by default identifiers
     /// may contain universal character names and UTF-8 from C99 on.
     pub extended_identifiers: Option<bool>,
+    /// `-undef`: only the standard macros are predefined, and no assertions.
+    pub undef: bool,
 }
 
 impl Config {
@@ -144,6 +159,7 @@ impl Config {
             trigraphs: false,
             dollars: true,
             extended_identifiers: None,
+            undef: false,
         }
     }
 
@@ -213,6 +229,15 @@ impl Config {
                 if let Some(name) = value("-U") {
                     config.macros.push(CommandMacro::Undef(name));
                 }
+            } else if arg.starts_with("-A") {
+                if let Some(assertion) = value("-A") {
+                    config.macros.push(match assertion.strip_prefix('-') {
+                        Some(rest) => CommandMacro::Unassert(rest.to_owned()),
+                        None => CommandMacro::Assert(assertion),
+                    });
+                }
+            } else if arg == "-undef" {
+                config.undef = true;
             } else if matches!(arg, "-trigraphs" | "--trigraphs") {
                 config.trigraphs = true;
             } else if matches!(arg, "-fdollars-in-identifiers" | "-fno-dollars-in-identifiers") {
@@ -277,20 +302,28 @@ impl Config {
         (quote, start, start + user)
     }
 
-    /// The text that defines the predefined macros of the profile.
+    /// The text that defines the predefined macros and assertions of the profile.
     pub(crate) fn builtin_text(&self) -> String {
         let mut flags = vec![format!("-std={}", self.std.name())];
         flags.extend(self.flags.iter().cloned());
+        if self.undef {
+            flags.push("-undef".to_owned());
+        }
         let mut text = String::new();
         for define in self.profile.predefined(&flags) {
             text.push_str("#define ");
             text.push_str(&define);
             text.push('\n');
         }
+        for assertion in self.profile.predefined_assertions(&flags) {
+            text.push_str("#assert ");
+            text.push_str(&assertion_operand(&assertion));
+            text.push('\n');
+        }
         text
     }
 
-    /// The text that applies `-D`, `-U`, `-imacros` and `-include`.
+    /// The text that applies `-D`, `-U` and `-A`.
     pub(crate) fn command_line_text(&self) -> String {
         let mut text = String::new();
         for m in &self.macros {
@@ -305,6 +338,14 @@ impl Config {
                 CommandMacro::Undef(name) => {
                     text.push_str("#undef ");
                     text.push_str(name);
+                }
+                CommandMacro::Assert(assertion) => {
+                    text.push_str("#assert ");
+                    text.push_str(&assertion_operand(assertion));
+                }
+                CommandMacro::Unassert(assertion) => {
+                    text.push_str("#unassert ");
+                    text.push_str(&assertion_operand(assertion));
                 }
             }
             text.push('\n');

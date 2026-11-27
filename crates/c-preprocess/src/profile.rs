@@ -11,6 +11,10 @@
 //! define __GNUC__ 15
 //! flag opt -O2 define __OPTIMIZE__ 1
 //! flag pic -fno-PIE undef __PIE__
+//! assert cpu=x86_64
+//! flag m32 -m32 unassert cpu=x86_64
+//! flag m32 -m32 assert cpu=i386
+//! standard __STDC_VERSION__
 //! attribute packed 1
 //! c-attribute nodiscard 202003
 //! builtin __builtin_expect 1
@@ -19,6 +23,10 @@
 //! `define` lines are as `gcc -dM` prints them, without `#define`. A `flag` line says how
 //! one command-line flag changes the predefined macros; of the flags of one group, such as
 //! the optimization levels or the language standards, the last on a command line counts.
+//! `assert` lines are the assertions GCC predefines for `#if #cpu(x86_64)` and the like,
+//! which no compiler option lists; [`Profile::capture`] finds them by asking about the
+//! predicates `system`, `cpu` and `machine` with known answers. `standard` lines name
+//! the predefined macros that `-undef` keeps.
 //! [`Profile::capture`] records a profile from an installed compiler by running it a few
 //! times; this happens once, at setup, and never while analysing.
 
@@ -41,6 +49,10 @@ pub struct Profile {
     pub quote_dirs: Vec<PathBuf>,
     /// Predefined macros, as `gcc -dM` prints them without `#define`.
     pub defines: Vec<String>,
+    /// Predefined assertions, as `predicate=answer`.
+    pub assertions: Vec<String>,
+    /// The predefined macros that `-undef` keeps.
+    pub standard: Vec<String>,
     pub flags: Vec<FlagEffect>,
     /// `__has_attribute`, by attribute name.
     pub attributes: BTreeMap<String, u64>,
@@ -64,6 +76,10 @@ pub struct FlagEffect {
     pub defines: Vec<String>,
     /// Macros the flag removes.
     pub undefs: Vec<String>,
+    /// Assertions the flag adds, as `predicate=answer`.
+    pub asserts: Vec<String>,
+    /// Assertions the flag removes.
+    pub unasserts: Vec<String>,
 }
 
 /// The name of the macro of a `define` line.
@@ -112,6 +128,8 @@ impl Profile {
                 "system" => profile.system_dirs.push(PathBuf::from(rest)),
                 "quote" => profile.quote_dirs.push(PathBuf::from(rest)),
                 "define" => profile.defines.push(rest.to_owned()),
+                "assert" => profile.assertions.push(rest.to_owned()),
+                "standard" => profile.standard.push(rest.to_owned()),
                 "flag" => {
                     let mut parts = rest.splitn(4, ' ');
                     let (Some(group), Some(flag), Some(action)) = (parts.next(), parts.next(), parts.next())
@@ -120,18 +138,15 @@ impl Profile {
                     };
                     let operand = parts.next().unwrap_or("");
                     let index = profile.flags.iter().rposition(|f| f.flag == flag).unwrap_or_else(|| {
-                        profile.flags.push(FlagEffect {
-                            group: group.to_owned(),
-                            flag: flag.to_owned(),
-                            defines: Vec::new(),
-                            undefs: Vec::new(),
-                        });
+                        profile.flags.push(FlagEffect::new(group, flag));
                         profile.flags.len() - 1
                     });
                     let effect = &mut profile.flags[index];
                     match action {
                         "define" => effect.defines.push(operand.to_owned()),
                         "undef" => effect.undefs.push(operand.to_owned()),
+                        "assert" => effect.asserts.push(operand.to_owned()),
+                        "unassert" => effect.unasserts.push(operand.to_owned()),
                         "none" => {}
                         _ => return Err(bad()),
                     }
@@ -168,8 +183,18 @@ impl Profile {
         for define in &self.defines {
             let _ = writeln!(out, "define {define}");
         }
+        for assertion in &self.assertions {
+            let _ = writeln!(out, "assert {assertion}");
+        }
+        for name in &self.standard {
+            let _ = writeln!(out, "standard {name}");
+        }
         for effect in &self.flags {
-            if effect.defines.is_empty() && effect.undefs.is_empty() {
+            if effect.defines.is_empty()
+                && effect.undefs.is_empty()
+                && effect.asserts.is_empty()
+                && effect.unasserts.is_empty()
+            {
                 let _ = writeln!(out, "flag {} {} none", effect.group, effect.flag);
             }
             for define in &effect.defines {
@@ -177,6 +202,12 @@ impl Profile {
             }
             for undef in &effect.undefs {
                 let _ = writeln!(out, "flag {} {} undef {undef}", effect.group, effect.flag);
+            }
+            for assertion in &effect.asserts {
+                let _ = writeln!(out, "flag {} {} assert {assertion}", effect.group, effect.flag);
+            }
+            for assertion in &effect.unasserts {
+                let _ = writeln!(out, "flag {} {} unassert {assertion}", effect.group, effect.flag);
             }
         }
         for (word, map) in [
@@ -200,23 +231,25 @@ impl Profile {
         self.flags.iter().find(|f| f.flag == flag).map(|f| f.group.as_str())
     }
 
-    /// The predefined macros with the given flags in effect, as `define` lines, in a
-    /// stable order.
-    #[must_use]
-    pub fn predefined(&self, flags: &[String]) -> Vec<String> {
-        let mut macros: BTreeMap<String, String> =
-            self.defines.iter().map(|d| (define_name(d).to_owned(), d.clone())).collect();
-        // Of each group, the last flag given counts; groups apply in the profile's order.
+    /// The effects of the flags given: of each group, the last flag counts, and groups
+    /// apply in the profile's order.
+    fn effects<'a>(&'a self, flags: &'a [String]) -> impl Iterator<Item = &'a FlagEffect> {
         let mut chosen: BTreeMap<&str, &str> = BTreeMap::new();
         for flag in flags {
             if let Some(group) = self.flag_group(flag) {
                 chosen.insert(group, flag);
             }
         }
-        for effect in &self.flags {
-            if chosen.get(effect.group.as_str()) != Some(&effect.flag.as_str()) {
-                continue;
-            }
+        self.flags.iter().filter(move |e| chosen.get(e.group.as_str()) == Some(&e.flag.as_str()))
+    }
+
+    /// The predefined macros with the given flags in effect, as `define` lines, in a
+    /// stable order. With `-undef` among the flags, only the standard ones.
+    #[must_use]
+    pub fn predefined(&self, flags: &[String]) -> Vec<String> {
+        let mut macros: BTreeMap<String, String> =
+            self.defines.iter().map(|d| (define_name(d).to_owned(), d.clone())).collect();
+        for effect in self.effects(flags) {
             for undef in &effect.undefs {
                 macros.remove(undef);
             }
@@ -224,7 +257,29 @@ impl Profile {
                 macros.insert(define_name(define).to_owned(), define.clone());
             }
         }
+        if flags.iter().any(|f| f == "-undef") {
+            macros.retain(|name, _| self.standard.contains(name));
+        }
         macros.into_values().collect()
+    }
+
+    /// The predefined assertions with the given flags in effect, as `predicate=answer`.
+    /// With `-undef` among the flags, none.
+    #[must_use]
+    pub fn predefined_assertions(&self, flags: &[String]) -> Vec<String> {
+        if flags.iter().any(|f| f == "-undef") {
+            return Vec::new();
+        }
+        let mut out = self.assertions.clone();
+        for effect in self.effects(flags) {
+            out.retain(|a| !effect.unasserts.contains(a));
+            for assertion in &effect.asserts {
+                if !out.contains(assertion) {
+                    out.push(assertion.clone());
+                }
+            }
+        }
+        out
     }
 
     /// The answer to `__has_attribute(name)`; `name` may carry the scope `gnu::`.
@@ -260,6 +315,9 @@ impl Profile {
             defines: defines.values().cloned().collect(),
             ..Self::default()
         };
+        let base_assertions = probe_assertions(compiler, &[])?;
+        profile.assertions.clone_from(&base_assertions);
+        profile.standard = dump_macros(compiler, &["-undef"])?.into_keys().collect();
         let (quote, system) = include_dirs(compiler)?;
         profile.quote_dirs = quote;
         profile.system_dirs = system;
@@ -275,8 +333,7 @@ impl Profile {
             .chain(PROBED_FLAGS.iter().map(|(group, flag)| (*group, (*flag).to_owned())));
         for (group, flag) in groups {
             let Ok(with) = dump_macros(compiler, &[flag.as_str()]) else { continue };
-            let mut effect =
-                FlagEffect { group: group.to_owned(), flag, defines: Vec::new(), undefs: Vec::new() };
+            let mut effect = FlagEffect::new(group, &flag);
             for (name, define) in &with {
                 if defines.get(name) != Some(define) {
                     effect.defines.push(define.clone());
@@ -287,11 +344,78 @@ impl Profile {
                     effect.undefs.push(name.clone());
                 }
             }
+            if ASSERTION_FLAGS.contains(&effect.flag.as_str()) {
+                let with = probe_assertions(compiler, &[effect.flag.as_str()])?;
+                effect.asserts = with.iter().filter(|a| !base_assertions.contains(a)).cloned().collect();
+                effect.unasserts = base_assertions.iter().filter(|a| !with.contains(a)).cloned().collect();
+            }
             profile.flags.push(effect);
         }
         probe(compiler, &mut profile)?;
         Ok(profile)
     }
+}
+
+impl FlagEffect {
+    fn new(group: &str, flag: &str) -> Self {
+        Self {
+            group: group.to_owned(),
+            flag: flag.to_owned(),
+            defines: Vec::new(),
+            undefs: Vec::new(),
+            asserts: Vec::new(),
+            unasserts: Vec::new(),
+        }
+    }
+}
+
+/// Targets asked about for the predicates `cpu` and `machine`.
+const TARGETS: &[&str] = &[
+    "x86_64",
+    "i386",
+    "aarch64",
+    "arm",
+    "riscv",
+    "powerpc",
+    "powerpc64",
+    "mips",
+    "s390",
+    "sparc",
+    "sparc64",
+    "ia64",
+    "m68k",
+    "alpha",
+    "loongarch",
+];
+
+/// Systems asked about for the predicate `system`.
+const SYSTEMS: &[&str] = &[
+    "linux", "unix", "posix", "gnu", "bsd", "freebsd", "netbsd", "openbsd", "darwin", "mach", "hurd",
+    "windows", "winnt", "svr4", "solaris",
+];
+
+/// Flags whose effect on the predefined assertions is recorded: those that change the
+/// target.
+const ASSERTION_FLAGS: &[&str] = &["-m32", "-mx32", "-m64"];
+
+/// The predefined assertions among the known answers, as `predicate=answer`.
+fn probe_assertions(compiler: &str, flags: &[&str]) -> Result<Vec<String>, String> {
+    let mut input = String::new();
+    let questions = SYSTEMS
+        .iter()
+        .map(|s| ("system", *s))
+        .chain(TARGETS.iter().flat_map(|t| [("cpu", *t), ("machine", *t)]));
+    for (predicate, answer) in questions {
+        let _ = writeln!(input, "#if #{predicate}({answer})\n\"{predicate}={answer}\"\n#endif");
+    }
+    let mut args = flags.to_vec();
+    args.extend(["-w", "-E", "-P", "-x", "c", "-"]);
+    let text = run(compiler, &args, input.as_bytes())?;
+    Ok(text
+        .lines()
+        .filter_map(|l| l.trim().strip_prefix('"')?.strip_suffix('"'))
+        .map(str::to_owned)
+        .collect())
 }
 
 fn value_of(define_value: &str) -> &str {

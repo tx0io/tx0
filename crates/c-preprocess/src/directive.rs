@@ -162,7 +162,10 @@ impl Pp<'_> {
                 }
             }
             b"embed" => self.do_embed(hash),
-            b"assert" | b"unassert" => self.skip_rest_of_line(),
+            b"assert" | b"unassert" => {
+                let tokens = self.rest_of_line();
+                self.do_assert(hash, &tokens, spelling == b"assert");
+            }
             _ => {
                 let message =
                     format!("invalid preprocessing directive #{}", String::from_utf8_lossy(&spelling));

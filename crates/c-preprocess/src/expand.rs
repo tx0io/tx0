@@ -83,6 +83,10 @@ impl Pp<'_> {
                 return t;
             }
             let t = self.next_raw();
+            if t.kind == Kind::Hash && self.in_if {
+                let value = self.assertion_operator(t);
+                return self.number(value, t);
+            }
             if t.kind != Kind::Ident {
                 if t.kind == Kind::Placemarker {
                     continue;

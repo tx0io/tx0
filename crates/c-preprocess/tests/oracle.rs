@@ -71,7 +71,6 @@ const UNSUPPORTED: &[&str] = &[
     "-dI",
     "-dU",
     "-dN",
-    "-undef",
     "-lang-asm",
     "-finput-charset",
     "-fexec-charset",

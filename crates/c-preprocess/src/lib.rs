@@ -36,6 +36,9 @@
 //!   clock.
 //! - Directives that the preprocessor does not carry out, `#pragma` and `#ident`, are
 //!   kept in the output as tokens with the [`DIRECTIVE`] flag, as `gcc -E` keeps them.
+//! - GCC's assertions: `#assert`, `#unassert`, `#pred(answer)` and `#pred` in `#if`, the
+//!   ones the profile predefines for the target, such as `#cpu(x86_64)`, and `-A`. With
+//!   `-undef`, only the standard macros are predefined, and no assertions.
 //! - Lexing as the standard and GCC's options have it. Trigraphs are replaced in the ISO
 //!   modes before C23 and with `-trigraphs`, and a token's location still covers the
 //!   characters as written; in the other modes they are left alone, with GCC's warning.
@@ -82,6 +85,7 @@
 // Directive and expansion code refers to many token kinds by name.
 #![allow(clippy::wildcard_imports)]
 
+mod assertion;
 mod cache;
 mod config;
 mod directive;

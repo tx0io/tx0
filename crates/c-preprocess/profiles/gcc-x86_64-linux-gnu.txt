@@ -419,6 +419,25 @@ define __x86_64 1
 define __x86_64__ 1
 define linux 1
 define unix 1
+assert system=linux
+assert system=unix
+assert system=posix
+assert cpu=x86_64
+assert machine=x86_64
+standard _STDC_PREDEF_H
+standard __STDC_EMBED_EMPTY__
+standard __STDC_EMBED_FOUND__
+standard __STDC_EMBED_NOT_FOUND__
+standard __STDC_HOSTED__
+standard __STDC_IEC_559_COMPLEX__
+standard __STDC_IEC_559__
+standard __STDC_IEC_60559_BFP__
+standard __STDC_IEC_60559_COMPLEX__
+standard __STDC_ISO_10646__
+standard __STDC_UTF_16__
+standard __STDC_UTF_32__
+standard __STDC_VERSION__
+standard __STDC__
 flag std -std=c89 define __GNUC_GNU_INLINE__ 1
 flag std -std=c89 define __STRICT_ANSI__ 1
 flag std -std=c89 undef __CHAR8_TYPE__
@@ -867,6 +886,10 @@ flag m32 -m32 undef __k8
 flag m32 -m32 undef __k8__
 flag m32 -m32 undef __x86_64
 flag m32 -m32 undef __x86_64__
+flag m32 -m32 assert cpu=i386
+flag m32 -m32 assert machine=i386
+flag m32 -m32 unassert cpu=x86_64
+flag m32 -m32 unassert machine=x86_64
 flag mx32 -mx32 define _ILP32 1
 flag mx32 -mx32 define __ILP32__ 1
 flag mx32 -mx32 define __INT64_C(c) c ## LL
