@@ -130,21 +130,22 @@ pub struct SegmentStore {
     flushed: AtomicU64,
     /// Whether this handle looked for what crashes left; once is enough.
     tidied: AtomicBool,
+    /// Why the store could not be written, once it could not: a store on a read-only file
+    /// system, or of another user, is not tried again for every object.
+    refused: Mutex<Option<ErrorKind>>,
     config: Config,
 }
 
 impl SegmentStore {
-    /// Opens the store at `root`, creating it if needed. This reads the list of files and the
-    /// sidecars of unsealed segments, and nothing else: no index is loaded, and no file is
-    /// written until something is stored.
+    /// Opens the store at `root`. This reads the list of files and the sidecars of unsealed
+    /// segments, and nothing else: no index is loaded, and no directory or file is created
+    /// until something is stored.
     ///
     /// # Errors
     ///
-    /// On file system errors, such as a root that cannot be created.
+    /// On file system errors other than a missing store.
     pub fn open(root: &Path, config: Config) -> io::Result<Self> {
         let view = View::new(root);
-        fs::create_dir_all(&view.dir)?;
-        fs::create_dir_all(view.marks.dir())?;
         view.refresh()?;
         let config =
             Config { segment_size: config.segment_size.clamp(SEGMENT_HEADER + 1, MAX_SEGMENT), ..config };
@@ -155,6 +156,7 @@ impl SegmentStore {
             own: AtomicU64::new(0),
             flushed: AtomicU64::new(0),
             tidied: AtomicBool::new(false),
+            refused: Mutex::new(None),
             config,
         })
     }
@@ -200,10 +202,18 @@ impl SegmentStore {
     /// one.
     fn writer<'w>(&self, guard: &'w mut Option<Writer>) -> io::Result<&'w mut Writer> {
         if guard.is_none() {
-            let writer = match Writer::adopt(self)? {
-                Some(writer) => writer,
-                None => Writer::claim(self)?,
-            };
+            if let Some(kind) = *lock(&self.refused) {
+                return Err(kind.into());
+            }
+            let made = fs::create_dir_all(&self.view.dir).and_then(|()| match Writer::adopt(self)? {
+                Some(writer) => Ok(writer),
+                None => Writer::claim(self),
+            });
+            let writer = made.inspect_err(|error| {
+                if matches!(error.kind(), ErrorKind::PermissionDenied | ErrorKind::ReadOnlyFilesystem) {
+                    *lock(&self.refused) = Some(error.kind());
+                }
+            })?;
             *guard = Some(writer);
         }
         Ok(guard.as_mut().expect("just made"))

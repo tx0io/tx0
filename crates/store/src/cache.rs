@@ -19,9 +19,9 @@ pub enum Cache {
 }
 
 impl Cache {
-    /// Opens the store at `root` for writing, or for reading if it cannot be written, or
-    /// gives `None` if it cannot be read either. A missing store that cannot be created is
-    /// read as an empty one, so nothing is ever written elsewhere instead.
+    /// Opens the store at `root` for writing, or for reading if that fails, or gives `None` if
+    /// it cannot be read either. A store that turns out not to be writable when something is
+    /// stored is then only read; nothing is ever written elsewhere instead.
     #[must_use]
     pub fn open(root: &Path, config: Config) -> Option<Self> {
         match SegmentStore::open(root, config) {

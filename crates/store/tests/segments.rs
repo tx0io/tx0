@@ -38,7 +38,8 @@ fn content(i: usize) -> Vec<u8> {
 fn files(root: &Path) -> Vec<PathBuf> {
     let mut out = Vec::new();
     for dir in ["segments", "marks"] {
-        for item in fs::read_dir(root.join(dir)).unwrap() {
+        let Ok(items) = fs::read_dir(root.join(dir)) else { continue };
+        for item in items {
             out.push(Path::new(dir).join(item.unwrap().file_name()));
         }
     }

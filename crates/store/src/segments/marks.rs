@@ -13,7 +13,7 @@
 
 use std::fs;
 use std::io::{self, ErrorKind};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, RwLock};
@@ -77,10 +77,6 @@ impl MarkLog {
         Self { dir, pending: AtomicU64::new(0), own: Mutex::new(None) }
     }
 
-    pub(crate) fn dir(&self) -> &Path {
-        &self.dir
-    }
-
     /// Counts a new mark. Returns whether a flush is due.
     pub(crate) fn count(&self) -> bool {
         self.pending.fetch_add(1, Ordering::Relaxed) + 1 >= FLUSH_EVERY
@@ -120,6 +116,7 @@ impl MarkLog {
 
     /// Picks a file name no other process uses: process ids are reused over time.
     fn claim(&self) -> io::Result<PathBuf> {
+        fs::create_dir_all(&self.dir)?;
         let id = process::id();
         let mut n = 0u64;
         loop {
@@ -136,7 +133,12 @@ impl MarkLog {
     pub(crate) fn consolidate(&self, state: &RwLock<Catalog>) -> io::Result<()> {
         let mut own = lock(&self.own);
         let mut merged = Vec::new();
-        for item in fs::read_dir(&self.dir)? {
+        let items = match fs::read_dir(&self.dir) {
+            Ok(items) => items,
+            Err(error) if error.kind() == ErrorKind::NotFound => return self.flush_locked(&mut own, state),
+            Err(error) => return Err(error),
+        };
+        for item in items {
             let item = item?;
             let path = item.path();
             let named_like_marks = item
