@@ -94,6 +94,12 @@ impl Imports {
         Self(names)
     }
 
+    /// The dotted name an import binds to `name`, if one does.
+    fn lookup(&self, name: &[u8]) -> Option<&str> {
+        let at = self.0.partition_point(|(n, _)| n.as_slice() < name);
+        self.0.get(at).filter(|(n, _)| n == name).map(|(_, path)| path.as_str())
+    }
+
     /// The dotted name an expression may stand for: the import of its first name, if any
     /// import binds that name, else the name itself, which may be a builtin.
     fn guess(&self, expr: SyntaxNode<'_>) -> Option<String> {
@@ -107,11 +113,7 @@ impl Imports {
             return None;
         }
         let name = expr.first_token()?.text();
-        let at = self.0.partition_point(|(n, _)| n.as_slice() < name);
-        match self.0.get(at) {
-            Some((n, path)) if n == name => Some(path.clone()),
-            _ => Some(text(name)),
-        }
+        Some(self.lookup(name).map_or_else(|| text(name), str::to_owned))
     }
 }
 
@@ -315,8 +317,15 @@ pub(crate) fn calls_named<'a>(
             continue;
         }
         let imports = imports.get_or_insert_with(|| cx.shared(Imports::of));
-        let guess = call.first_child().and_then(|c| imports.guess(c));
-        if !guess.is_some_and(|g| names.contains(&g.as_str())) {
+        let Some(target) = call.first_child() else { continue };
+        // A name no import binds stands for itself, which needs no new string.
+        let plain = unparen(target);
+        let may_match = if plain.kind() == NAME && imports.lookup(plain.text()).is_none() {
+            std::str::from_utf8(plain.text()).is_ok_and(|n| names.contains(&n))
+        } else {
+            imports.guess(target).is_some_and(|g| names.contains(&g.as_str()))
+        };
+        if !may_match {
             continue;
         }
         let scopes = scopes.get_or_insert_with(|| Scopes::of(cx));

@@ -63,7 +63,9 @@ impl Rule for CoroutineNotAwaited {
                 continue;
             };
             let Some(target) = call.first_child() else { continue };
-            let library = guess(cx, target).is_some_and(|g| COROUTINES.contains(&g.as_str()));
+            let last = crate::api::callee_last(call);
+            let library = matches!(last, Some(b"sleep" | b"wait_for" | b"wait" | b"open_connection"))
+                && guess(cx, target).is_some_and(|g| COROUTINES.contains(&g.as_str()));
             let local = target.kind() == NAME;
             if !library && !local {
                 continue;

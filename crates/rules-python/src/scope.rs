@@ -292,6 +292,8 @@ pub struct Resolution {
     refs: Vec<(TokenId, Ref)>,
     /// How many identifiers refer to each variable without binding it.
     reads: Vec<u32>,
+    /// The identifiers that are used but refer to nothing, sorted.
+    unknown: Vec<TokenId>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -399,6 +401,13 @@ impl<'a> Scopes<'a> {
             .iter()
             .filter(move |&&(_, r)| r == Ref::Var(var.id))
             .map(|&(token, _)| self.tree.token(token))
+    }
+
+    /// The identifiers that are used but refer to nothing this file binds and no builtin,
+    /// in text order. In a module with a star import, names that are not builtins are
+    /// among them too.
+    pub fn unresolved(&self) -> impl Iterator<Item = SyntaxToken<'a>> + '_ {
+        self.data.unknown.iter().map(|&token| self.tree.token(token))
     }
 
     /// How many identifiers refer to a variable without binding it: its uses, and the
@@ -780,11 +789,21 @@ impl<'a> Collector<'a> {
             }
         }
         bindings.sort_by_key(|b| (b.var, b.name));
+        let mut unknown = Vec::new();
         let mut refs: Vec<(TokenId, Ref)> = self
             .uses
             .iter()
-            .filter_map(|&(ident, scope)| Some((ident.id(), self.lookup(&vars, scope, ident.text())?)))
+            .filter_map(|&(ident, scope)| {
+                if let Some(found) = self.lookup(&vars, scope, ident.text()) {
+                    Some((ident.id(), found))
+                } else {
+                    unknown.push(ident.id());
+                    None
+                }
+            })
             .collect();
+        unknown.sort_unstable();
+        unknown.dedup();
         refs.sort_by_key(|&(token, _)| token);
         refs.dedup_by_key(|&mut (token, _)| token);
         let mut bound_names: Vec<TokenId> = bindings.iter().map(|b| b.name).collect();
@@ -797,7 +816,15 @@ impl<'a> Collector<'a> {
                 reads[var as usize] += 1;
             }
         }
-        Resolution { scopes: self.scopes, regions: self.regions, vars: records, bindings, refs, reads }
+        Resolution {
+            scopes: self.scopes,
+            regions: self.regions,
+            vars: records,
+            bindings,
+            refs,
+            reads,
+            unknown,
+        }
     }
 
     /// What `name` refers to when evaluated in `scope`.

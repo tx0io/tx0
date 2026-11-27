@@ -85,17 +85,16 @@ impl Rule for TlsVerifyDisabled {
             }
         }
         for stmt in cx.nodes_of(ASSIGN_STMT) {
-            let parts: Vec<_> = stmt.children().collect();
-            let [target, value] = parts.as_slice() else { continue };
+            let Some((target, value)) = crate::syntax::two_children(stmt) else { continue };
             if target.kind() != ATTRIBUTE_EXPR {
                 continue;
             }
             let Some(attr) = target.child_token(IDENT) else { continue };
             let off = match attr.text() {
-                b"check_hostname" => keyword_constant(*value) == Some(Keyword::False),
-                b"verify_mode" if crate::api::guess(cx, *value).is_some_and(|g| g.ends_with("CERT_NONE")) => {
+                b"check_hostname" => keyword_constant(value) == Some(Keyword::False),
+                b"verify_mode" if crate::api::guess(cx, value).is_some_and(|g| g.ends_with("CERT_NONE")) => {
                     let scopes = scopes.get_or_insert_with(|| Scopes::of(cx));
-                    is_cert_none(scopes, *value)
+                    is_cert_none(scopes, value)
                 }
                 _ => false,
             };

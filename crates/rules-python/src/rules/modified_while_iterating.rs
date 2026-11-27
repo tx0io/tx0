@@ -1,7 +1,7 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{
     ATTRIBUTE_EXPR, BLOCK, BREAK_STMT, CALL_EXPR, CLASS_DEF, DEL_STMT, EXPR_STMT, FOR_STMT, FUNCTION_DEF,
-    LAMBDA_EXPR, NAME, RAISE_STMT, RETURN_STMT, SUBSCRIPT_EXPR,
+    NAME, RAISE_STMT, RETURN_STMT, SUBSCRIPT_EXPR,
 };
 use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxNode;
@@ -108,19 +108,16 @@ impl Rule for ModifiedWhileIterating {
                         }
                         continue;
                     }
-                    for nested in inner.descendants().filter(|n| n.kind() == BLOCK) {
-                        let in_scope = !nested
-                            .ancestors()
-                            .take_while(|a| a != inner)
-                            .any(|a| [FUNCTION_DEF, CLASS_DEF, LAMBDA_EXPR].contains(&a.kind()));
-                        let direct = nested
-                            .ancestors()
-                            .take_while(|a| a != inner)
-                            .filter(|a| a.kind() == BLOCK)
-                            .count()
-                            == 0;
-                        if in_scope && direct && ![FUNCTION_DEF, CLASS_DEF].contains(&inner.kind()) {
-                            blocks.push(nested);
+                    if [FUNCTION_DEF, CLASS_DEF].contains(&inner.kind()) {
+                        continue;
+                    }
+                    // The blocks of a compound statement are its children, or children of
+                    // its clauses.
+                    for child in inner.children() {
+                        if child.kind() == BLOCK {
+                            blocks.push(child);
+                        } else {
+                            blocks.extend(child.children().filter(|c| c.kind() == BLOCK));
                         }
                     }
                 }

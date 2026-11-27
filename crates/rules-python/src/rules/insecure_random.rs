@@ -1,7 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{ASSIGN_STMT, ATTRIBUTE_EXPR, CALL_EXPR, IDENT, NAME};
 use tx0_rule::{Context, Rule};
-use tx0_syntax::SyntaxNode;
 
 use super::info;
 use crate::api::{callee, callee_last};
@@ -55,19 +54,21 @@ impl Rule for InsecureRandom {
     fn check(&self, cx: &mut Context<'_>) {
         let mut scopes = None;
         for stmt in cx.nodes_of(ASSIGN_STMT) {
-            let parts: Vec<SyntaxNode<'_>> = stmt.children().collect();
-            let [target, value] = parts.as_slice() else { continue };
+            let Some((target, value)) = crate::syntax::two_children(stmt) else { continue };
             let name = match target.kind() {
                 k if k == NAME => target.first_token(),
                 k if k == ATTRIBUTE_EXPR => target.child_token(IDENT),
                 _ => None,
             };
             let Some(name) = name else { continue };
-            let lower = String::from_utf8_lossy(name.text()).to_ascii_lowercase();
-            if !lower.split('_').any(|part| WORDS.contains(&part)) {
+            let secret = name
+                .text()
+                .split(|b| *b == b'_')
+                .any(|part| WORDS.iter().any(|w| part.eq_ignore_ascii_case(w.as_bytes())));
+            if !secret {
                 continue;
             }
-            let calls = std::iter::once(*value).chain(value.descendants()).filter(|n| n.kind() == CALL_EXPR);
+            let calls = std::iter::once(value).chain(value.descendants()).filter(|n| n.kind() == CALL_EXPR);
             for call in calls {
                 if !callee_last(call).is_some_and(|l| FUNCTIONS.contains(&l)) {
                     continue;

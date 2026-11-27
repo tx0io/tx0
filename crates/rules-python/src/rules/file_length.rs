@@ -41,7 +41,9 @@ impl Rule for FileLength {
             return;
         }
         let limit = usize::try_from(cx.integer("max")).unwrap_or(usize::MAX);
-        if cx.text().lines().count() <= limit {
+        // A line of code takes at least two bytes, a character and the line end.
+        let lines = cx.text().as_bytes().split(|b| *b == b'\n').count();
+        if lines <= limit {
             return;
         }
         let root = cx.tree().root();

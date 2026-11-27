@@ -40,9 +40,8 @@ impl Default for SlotsConflict {
 fn defined(stmt: SyntaxNode<'_>) -> Option<(&[u8], SyntaxNode<'_>)> {
     let kind = stmt.kind();
     if kind == ASSIGN_STMT {
-        let parts: Vec<_> = stmt.children().collect();
-        let [target, _] = parts.as_slice() else { return None };
-        return (target.kind() == NAME).then(|| (target.text(), *target));
+        let (target, _) = crate::syntax::two_children(stmt)?;
+        return (target.kind() == NAME).then(|| (target.text(), target));
     }
     if kind == ANN_ASSIGN_STMT && stmt.child_token(EQ).is_some() {
         let target = stmt.first_child().filter(|t| t.kind() == NAME)?;

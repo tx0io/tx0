@@ -5,7 +5,7 @@ use tx0_python::kind::{CALL_EXPR, FROM_KW, IMPORT_FROM_STMT, IMPORT_KW, NAME, ST
 use tx0_rule::{Context, Rule};
 
 use super::info;
-use crate::scope::{Scopes, Target};
+use crate::scope::Scopes;
 
 /// `return reslt` where only `result` exists: a name that the file binds nowhere, and that
 /// is not a builtin, raises `NameError` when the line runs. Usually it is a typo, a
@@ -108,15 +108,13 @@ impl Rule for UndefinedName {
         }
         let scopes = Scopes::of(cx);
         let mut reported: BTreeSet<&[u8]> = BTreeSet::new();
-        for name in cx.nodes_of(NAME) {
-            let text = name.text();
-            if IMPLICIT.contains(&text) || reported.contains(text) {
+        let unknown: Vec<_> = scopes.unresolved().filter(|t| t.parent().kind() == NAME).collect();
+        for token in unknown {
+            let name = token.parent();
+            let text = token.text();
+            if IMPLICIT.contains(&text) || !reported.insert(text) {
                 continue;
             }
-            if scopes.resolve(name) != Target::Unknown {
-                continue;
-            }
-            reported.insert(text);
             let shown = String::from_utf8_lossy(text).into_owned();
             cx.report(
                 name,

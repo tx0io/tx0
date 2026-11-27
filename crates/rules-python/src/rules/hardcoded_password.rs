@@ -47,15 +47,14 @@ impl Rule for HardcodedPassword {
 
     fn check(&self, cx: &mut Context<'_>) {
         for stmt in cx.nodes_of(ASSIGN_STMT) {
-            let parts: Vec<SyntaxNode<'_>> = stmt.children().collect();
-            let [target, value] = parts.as_slice() else { continue };
+            let Some((target, value)) = crate::syntax::two_children(stmt) else { continue };
             let name = match target.kind() {
                 k if k == NAME => target.first_token(),
                 k if k == ATTRIBUTE_EXPR => target.child_token(IDENT),
                 _ => None,
             };
             if let Some(name) = name {
-                Self::consider(cx, name.text(), *value);
+                Self::consider(cx, name.text(), value);
             }
         }
         for arg in cx.nodes_of(KEYWORD_ARG) {
@@ -74,10 +73,13 @@ impl Rule for HardcodedPassword {
 
 impl HardcodedPassword {
     fn consider(cx: &mut Context<'_>, name: &[u8], value: SyntaxNode<'_>) {
-        let lower = String::from_utf8_lossy(name).to_ascii_lowercase();
-        if !SUFFIXES.iter().any(|s| lower.ends_with(s)) {
+        let suffix = |s: &str| {
+            name.len() >= s.len() && name[name.len() - s.len()..].eq_ignore_ascii_case(s.as_bytes())
+        };
+        if !SUFFIXES.iter().any(|s| suffix(s)) {
             return;
         }
+        let lower = String::from_utf8_lossy(name).to_ascii_lowercase();
         let value = unparen(value);
         let Some(text) = string_value(value).filter(|v| !v.bytes) else { return };
         let Ok(text) = String::from_utf8(text.value) else { return };

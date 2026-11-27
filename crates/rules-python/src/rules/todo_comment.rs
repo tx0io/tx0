@@ -45,6 +45,9 @@ impl Rule for TodoComment {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
+        if !MARKERS.iter().any(|m| cx.text().contains(m)) {
+            return;
+        }
         let root = cx.tree().root();
         let mut found = Vec::new();
         for token in root.tokens() {

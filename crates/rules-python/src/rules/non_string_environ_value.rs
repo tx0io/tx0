@@ -41,9 +41,8 @@ impl Rule for NonStringEnvironValue {
     fn check(&self, cx: &mut Context<'_>) {
         let mut scopes = None;
         for stmt in cx.nodes_of(ASSIGN_STMT) {
-            let parts: Vec<_> = stmt.children().collect();
-            let [target, value] = parts.as_slice() else { continue };
-            if target.kind() != SUBSCRIPT_EXPR || unparen(*value).kind() != LITERAL {
+            let Some((target, value)) = crate::syntax::two_children(stmt) else { continue };
+            if target.kind() != SUBSCRIPT_EXPR || unparen(value).kind() != LITERAL {
                 continue;
             }
             let Some(mapping) = target.first_child() else { continue };
@@ -54,9 +53,9 @@ impl Rule for NonStringEnvironValue {
             if qualified(scopes, mapping).as_deref() != Some("os.environ") {
                 continue;
             }
-            let shown = one_line(cx, *value);
+            let shown = one_line(cx, value);
             cx.report(
-                *value,
+                value,
                 format!("`os.environ` only holds strings, so assigning `{shown}` raises `TypeError`"),
             )
             .emit();

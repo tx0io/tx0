@@ -36,8 +36,7 @@ impl Default for ClassAttributeRedefined {
 fn assigned(stmt: SyntaxNode<'_>) -> Option<&[u8]> {
     let kind = stmt.kind();
     if kind == ASSIGN_STMT {
-        let parts: Vec<_> = stmt.children().collect();
-        let [target, _] = parts.as_slice() else { return None };
+        let (target, _) = crate::syntax::two_children(stmt)?;
         return (target.kind() == NAME).then(|| target.text());
     }
     if kind == ANN_ASSIGN_STMT && stmt.child_token(EQ).is_some() {

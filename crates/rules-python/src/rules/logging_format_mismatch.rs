@@ -14,8 +14,9 @@ use crate::syntax::{string_value, unparen};
 /// `--- Logging error ---` with a traceback instead of the message, so the line is lost.
 ///
 /// Checked are calls of `debug`, `info`, `warning`, `error`, `critical`, `exception` and
-/// `log` on the `logging` module, on a variable bound once to `logging.getLogger(...)`, or
-/// on a receiver named `logger`, `log`, `_logger`, `_log`, `LOGGER` or `LOG`, whose message
+/// `log` on the name of the `logging` module, of a variable bound once to
+/// `logging.getLogger(...)`, or
+/// a name such as `logger`, `log`, `_logger`, `_log`, `LOGGER` or `LOG`, whose message
 /// is a string literal and that pass arguments to fill it.
 pub(crate) struct LoggingFormatMismatch(RuleInfo);
 
@@ -73,6 +74,10 @@ impl Rule for LoggingFormatMismatch {
             else {
                 continue;
             };
+            // A logger is a name, or `logging`; the arguments are read only then.
+            if unparen(receiver).kind() != NAME {
+                continue;
+            }
             let Some(args) = Args::of(call) else { continue };
             if args.unpacked {
                 continue;

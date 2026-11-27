@@ -42,8 +42,14 @@ impl Rule for FunctionLength {
         for def in cx.nodes_of(FUNCTION_DEF) {
             // A function cannot have more lines of code than lines.
             let span = def.text_range();
-            let lines =
-                cx.text().get(span.start as usize..span.end as usize).map_or(0, |t| t.lines().count());
+            if ((span.end - span.start) / 2) as usize <= limit {
+                continue;
+            }
+            let lines = cx
+                .text()
+                .as_bytes()
+                .get(span.start as usize..span.end as usize)
+                .map_or(0, |t| t.split(|b| *b == b'\n').count());
             if lines <= limit {
                 continue;
             }

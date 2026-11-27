@@ -53,12 +53,11 @@ impl Rule for DunderAllEntry {
                 if stmt.parent().is_none_or(|p| p.kind() != MODULE) {
                     continue;
                 }
-                let parts: Vec<SyntaxNode<'_>> = stmt.children().collect();
-                let [target, value] = parts.as_slice() else { continue };
+                let Some((target, value)) = crate::syntax::two_children(stmt) else { continue };
                 if target.kind() != NAME || target.text() != b"__all__" {
                     continue;
                 }
-                let value = unparen(*value);
+                let value = unparen(value);
                 if value.kind() == LIST_EXPR || value.kind() == TUPLE_EXPR {
                     lists.push(value);
                 }

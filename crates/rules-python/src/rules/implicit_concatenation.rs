@@ -54,7 +54,9 @@ impl Rule for ImplicitConcatenation {
         let text = cx.text().as_bytes();
         for literal in cx.nodes_of(STRING_LIT) {
             let Some(parent) = literal.parent() else { continue };
-            if ![LIST_EXPR, TUPLE_EXPR, SET_EXPR, ARG_LIST].contains(&parent.kind()) {
+            if ![LIST_EXPR, TUPLE_EXPR, SET_EXPR, ARG_LIST].contains(&parent.kind())
+                || literal.elements().nth(1).is_none()
+            {
                 continue;
             }
             let parts = parts(literal);
