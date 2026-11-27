@@ -104,7 +104,11 @@ pub(super) fn declaration(p: &mut P<'_, '_>, place: Place) {
         m.complete(p, DECLARATION);
         return;
     }
-    let scope = if matches!(place, Place::Block | Place::For | Place::Condition) { Scope::Block } else { Scope::Outside };
+    let scope = if matches!(place, Place::Block | Place::For | Place::Condition) {
+        Scope::Block
+    } else {
+        Scope::Outside
+    };
     let d = p.start();
     if place == Place::Member && p.at(COLON) && specs.typed {
         // An unnamed bit-field, as in `unsigned : 4;`.
@@ -264,15 +268,17 @@ pub(super) fn macro_invocation_ahead(p: &P<'_, '_>) -> bool {
         SEMICOLON | R_BRACE => return true,
         kind if kind == SyntaxKind::EOF => return true,
         // A name alone on its line before another declaration or the end of a list.
-        _ => return p.newline_before(at + 1) && (declaration_start_at(p, at + 1) || macro_line_at(p, at + 1)),
+        _ => {
+            return p.newline_before(at + 1) && (declaration_start_at(p, at + 1) || macro_line_at(p, at + 1));
+        }
     };
     match p.kind_at(after) {
         SEMICOLON | R_BRACE => true,
         kind if kind == SyntaxKind::EOF => true,
         // Calls on what a macro made, as in `BENCHMARK(f)->Range(1, 8);`.
         ARROW | DOT => p.kind_at(after + 1) == IDENT && p.kind_at(after + 2) == L_PAREN,
-        COMMA | EQ | L_BRACK | L_PAREN | L_BRACE | ATTRIBUTE_KW | ASM_KW | COLON | CONST_KW
-        | NOEXCEPT_KW | TRY_KW | THROW_KW | VOLATILE_KW | AMP | AMP2 => false,
+        COMMA | EQ | L_BRACK | L_PAREN | L_BRACE | ATTRIBUTE_KW | ASM_KW | COLON | CONST_KW | NOEXCEPT_KW
+        | TRY_KW | THROW_KW | VOLATILE_KW | AMP | AMP2 => false,
         IDENT if lookahead::is_virt_specifier(p, after) => false,
         _ => p.newline_before(after),
     }
@@ -283,7 +289,8 @@ pub(super) fn macro_invocation_ahead(p: &P<'_, '_>) -> bool {
 fn declaration_start_at(p: &P<'_, '_>, at: usize) -> bool {
     match p.kind_at(at) {
         IDENT => {
-            matches!(p.kind_at(at + 1), IDENT | STAR | AMP | COLON2 | LT) && !matches!(p.kind_at(at + 2), L_PAREN)
+            matches!(p.kind_at(at + 1), IDENT | STAR | AMP | COLON2 | LT)
+                && !matches!(p.kind_at(at + 2), L_PAREN)
         }
         R_BRACE | STATIC_ASSERT_KW | NAMESPACE_KW | TEMPLATE_KW | USING_KW | PUBLIC_KW | PRIVATE_KW
         | PROTECTED_KW | TILDE => true,

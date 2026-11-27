@@ -58,6 +58,9 @@ fn spellings_count() {
     // Alternative tokens mean the same operator; keywords with several spellings keep
     // their text.
     assert_eq!(fingerprint("bool b = x && y;\n"), fingerprint("bool b = x and y;\n"));
-    assert_ne!(fingerprint("auto p = static_cast<T*>(q);\n"), fingerprint("auto p = reinterpret_cast<T*>(q);\n"));
+    assert_ne!(
+        fingerprint("auto p = static_cast<T*>(q);\n"),
+        fingerprint("auto p = reinterpret_cast<T*>(q);\n")
+    );
     assert_ne!(fingerprint("wchar_t c;\n"), fingerprint("char16_t c;\n"));
 }

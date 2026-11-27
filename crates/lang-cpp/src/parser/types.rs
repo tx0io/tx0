@@ -131,11 +131,7 @@ pub(super) fn specifiers(p: &mut P<'_, '_>, spec: Spec) -> Specs {
             }
             IDENT | COLON2 => {
                 let at = p.pos();
-                let role = if kind == IDENT
-                    && after_body
-                    && !specs.typedef
-                    && attribute_after_body(p, at)
-                {
+                let role = if kind == IDENT && after_body && !specs.typedef && attribute_after_body(p, at) {
                     Role::Macro
                 } else {
                     lookahead::name_role(p, at, specs.typed, spec)
@@ -178,7 +174,9 @@ fn named_specifier(p: &mut P<'_, '_>, role: Role, typed: bool) -> bool {
     if role == Role::Type {
         // A name used as the type of a declaration is a type from then on, also where it
         // was used as a variable before, as `Expr` can be in `Expr *Expr`.
-        if p.at(IDENT) && !lookahead::looks_like_attribute(p, p.pos()) && matches!(p.nth(1), IDENT | STAR | AMP | AMP2)
+        if p.at(IDENT)
+            && !lookahead::looks_like_attribute(p, p.pos())
+            && matches!(p.nth(1), IDENT | STAR | AMP | AMP2)
         {
             p.add_type(p.pos());
         }
@@ -203,7 +201,8 @@ fn named_specifier(p: &mut P<'_, '_>, role: Role, typed: bool) -> bool {
 /// if it is a plain one, or the `TEMPLATE_ID` or `QUALIFIED_NAME`.
 pub(super) fn type_path(p: &mut P<'_, '_>) -> Done {
     let m = p.start();
-    let plain = p.at(IDENT) && !p.nth_at(1, COLON2) && names::template_args_at(p, p.pos(), Ctx::Type).is_none();
+    let plain =
+        p.at(IDENT) && !p.nth_at(1, COLON2) && names::template_args_at(p, p.pos(), Ctx::Type).is_none();
     if plain {
         p.bump();
     } else if names::name(p, Ctx::Type, Last::Type).is_none() {
@@ -754,7 +753,8 @@ fn direct_declarator(p: &mut P<'_, '_>, mode: Mode, scope: Scope) -> Info {
             };
             info.plain = true;
             let done = names::name(p, Ctx::Type, Last::Declared);
-            if done.is_some_and(|done| matches!(done.kind(), DESTRUCTOR_NAME | OPERATOR_NAME | CONVERSION_NAME))
+            if done
+                .is_some_and(|done| matches!(done.kind(), DESTRUCTOR_NAME | OPERATOR_NAME | CONVERSION_NAME))
                 && info.name.is_none()
             {
                 info.name = Some(p.pos() - 1);
@@ -950,9 +950,7 @@ fn paren_declarator_ahead(p: &P<'_, '_>, mode: Mode) -> bool {
                 Mode::Either => {
                     !lookahead::is_type_name(p, at) && matches!(p.nth(2), R_PAREN | L_BRACK | L_PAREN)
                 }
-                Mode::Abstract => {
-                    matches!(p.nth(2), STAR | IDENT) && lookahead::looks_like_attribute(p, at)
-                }
+                Mode::Abstract => matches!(p.nth(2), STAR | IDENT) && lookahead::looks_like_attribute(p, at),
             }
         }
         TILDE | OPERATOR_KW => mode != Mode::Abstract,

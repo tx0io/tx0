@@ -184,7 +184,8 @@ pub(crate) fn definitions(tree: &SyntaxTree) -> Vec<Definition> {
     for node in tree.root().descendants() {
         let (what, body) = match node.kind() {
             FUNCTION_DEF => {
-                let body = node.children().find(|c| matches!(c.kind(), COMPOUND_STMT | TRY_STMT | DEFAULT_BODY));
+                let body =
+                    node.children().find(|c| matches!(c.kind(), COMPOUND_STMT | TRY_STMT | DEFAULT_BODY));
                 (What::Function, body)
             }
             CLASS_SPEC => (What::Class, node.child(MEMBER_LIST)),
@@ -228,7 +229,9 @@ pub(crate) fn compare(verdict: &Verdict, ours: &[Definition]) -> (Comparison, Ve
         let found = ours
             .iter()
             .enumerate()
-            .find(|(index, def)| !used[*index] && def.what == *what && (def.first_line..=def.body_line).contains(line))
+            .find(|(index, def)| {
+                !used[*index] && def.what == *what && (def.first_line..=def.body_line).contains(line)
+            })
             .map(|(index, _)| index);
         if let Some(index) = found {
             used[index] = true;

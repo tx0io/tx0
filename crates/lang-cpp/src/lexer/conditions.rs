@@ -314,7 +314,8 @@ impl Eval<'_> {
     /// Comparisons and arithmetic, whose value is not known.
     fn compare(&mut self) -> Option<bool> {
         const OPERATORS: tx0_syntax::TokenSet = tx0_syntax::TokenSet::new(&[
-            EQ2, NEQ, LT, GT, LT_EQ, GT_EQ, PLUS, MINUS, STAR, SLASH, PERCENT, LT2, AMP, PIPE, CARET, SPACESHIP,
+            EQ2, NEQ, LT, GT, LT_EQ, GT_EQ, PLUS, MINUS, STAR, SLASH, PERCENT, LT2, AMP, PIPE, CARET,
+            SPACESHIP,
         ]);
         let mut value = self.unary();
         while OPERATORS.contains(self.peek()) && !self.failed {

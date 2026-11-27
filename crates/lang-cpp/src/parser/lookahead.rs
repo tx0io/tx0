@@ -106,8 +106,14 @@ pub(super) fn looks_like_attribute(p: &P<'_, '_>, index: usize) -> bool {
 }
 
 /// Macros and keywords of nullability, which stand where qualifiers do.
-const QUALIFIER_MACROS: [&[u8]; 6] =
-    [b"absl_nonnull", b"absl_nullable", b"absl_nullability_unknown", b"_Nonnull", b"_Nullable", b"_Null_unspecified"];
+const QUALIFIER_MACROS: [&[u8]; 6] = [
+    b"absl_nonnull",
+    b"absl_nullable",
+    b"absl_nullability_unknown",
+    b"_Nonnull",
+    b"_Nullable",
+    b"_Null_unspecified",
+];
 
 /// Whether the name at `index` is a macro or keyword of nullability, see
 /// [`QUALIFIER_MACROS`].
@@ -225,7 +231,10 @@ pub(super) fn name_role(p: &P<'_, '_>, index: usize, typed: bool, spec: Spec) ->
                 Role::Macro
             }
         }
-        _ if QUALIFIERS.contains(next) || STORAGE.contains(next) || matches!(next, ATTRIBUTE_KW | DECLSPEC_KW) => {
+        _ if QUALIFIERS.contains(next)
+            || STORAGE.contains(next)
+            || matches!(next, ATTRIBUTE_KW | DECLSPEC_KW) =>
+        {
             Role::Type
         }
         _ => Role::Declarator,
@@ -306,7 +315,8 @@ fn simple_role(p: &P<'_, '_>, index: usize, typed: bool, abstract_only: bool) ->
                 return Role::Macro;
             }
             let specifier_after = matches!(after, IDENT | STAR | AMP | AMP2 | COLON2)
-                || SPECIFIER_START.contains(after) && !matches!(after, ATTRIBUTE_KW | DECLSPEC_KW | CONST_KW | VOLATILE_KW);
+                || SPECIFIER_START.contains(after)
+                    && !matches!(after, ATTRIBUTE_KW | DECLSPEC_KW | CONST_KW | VOLATILE_KW);
             // Nothing follows a function declarator but qualifiers and attributes, so a
             // star or a plain name after the parenthesis makes it a macro.
             if after == STAR
@@ -439,7 +449,15 @@ pub(super) fn parens_after_declarator(p: &P<'_, '_>, open: usize) -> Parens {
     let after = p.kind_at(closer + 1);
     let only_after_params = matches!(
         after,
-        L_BRACE | CONST_KW | VOLATILE_KW | NOEXCEPT_KW | ARROW | THROW_KW | REQUIRES_KW | TRY_KW | ATTRIBUTE_KW
+        L_BRACE
+            | CONST_KW
+            | VOLATILE_KW
+            | NOEXCEPT_KW
+            | ARROW
+            | THROW_KW
+            | REQUIRES_KW
+            | TRY_KW
+            | ATTRIBUTE_KW
     ) || is_virt_specifier(p, closer + 1)
         || after == EQ && matches!(p.kind_at(closer + 2), DEFAULT_KW | DELETE_KW)
         || after == EQ && p.kind_at(closer + 2) == INT_LITERAL && p.kind_at(closer + 3) == SEMICOLON
@@ -485,9 +503,9 @@ fn holds_expression(p: &P<'_, '_>, open: usize, closer: usize) -> bool {
             COMMA => default = false,
             EQ => default = true,
             _ if default => {}
-            INT_LITERAL | FLOAT_LITERAL | CHAR_LITERAL | STRING_LITERAL | TRUE_KW | FALSE_KW | NULLPTR_KW | DOT
-            | ARROW | PLUS | MINUS | BANG | TILDE | SLASH | PERCENT | QUESTION | EQ2 | NEQ | PIPE | PIPE2 | CARET
-            | PLUS2 | MINUS2 | NEW_KW | SIZEOF_KW | CAST_KW | THIS_KW => return true,
+            INT_LITERAL | FLOAT_LITERAL | CHAR_LITERAL | STRING_LITERAL | TRUE_KW | FALSE_KW | NULLPTR_KW
+            | DOT | ARROW | PLUS | MINUS | BANG | TILDE | SLASH | PERCENT | QUESTION | EQ2 | NEQ | PIPE
+            | PIPE2 | CARET | PLUS2 | MINUS2 | NEW_KW | SIZEOF_KW | CAST_KW | THIS_KW => return true,
             _ => {}
         }
         at += 1;
@@ -573,7 +591,9 @@ fn declaration_at(p: &P<'_, '_>, at: usize) -> bool {
     if kind == DECLTYPE_KW {
         // `decltype(x) y;`, or `decltype(x)::f();`.
         return p.closer(at + 1).is_some_and(|closer| match p.kind_at(closer + 1) {
-            COLON2 => names::scan_name(p, at, Ctx::Expr).is_some_and(|scan| declarator_after_type(p, scan.end)),
+            COLON2 => {
+                names::scan_name(p, at, Ctx::Expr).is_some_and(|scan| declarator_after_type(p, scan.end))
+            }
             kind => matches!(kind, IDENT | STAR | AMP | AMP2 | L_BRACK) || QUALIFIERS.contains(kind),
         });
     }
@@ -689,8 +709,10 @@ fn declarator_after_type(p: &P<'_, '_>, mut at: usize) -> bool {
             if operators {
                 // `a && f(x)` is a conjunction; a reference is not initialized with
                 // parentheses in practice, while a pointer may be, as in `T* p(new T)`.
-                matches!(next, SEMICOLON | EQ | COMMA | L_BRACK | L_BRACE | COLON | R_PAREN | ATTRIBUTE_KW | ASM_KW)
-                    || next == L_PAREN && !reference
+                matches!(
+                    next,
+                    SEMICOLON | EQ | COMMA | L_BRACK | L_BRACE | COLON | R_PAREN | ATTRIBUTE_KW | ASM_KW
+                ) || next == L_PAREN && !reference
                     || next == IDENT && looks_like_attribute(p, at + 1)
             } else {
                 !matches!(next, COLON2 | DOT | ARROW)
@@ -773,9 +795,7 @@ pub(super) fn type_in_parens(p: &P<'_, '_>, open: usize, operand_follows: bool) 
                 // A cast before another, as in `(i64)(int)n`.
                 || after == L_PAREN && type_in_parens(p, closer + 1, false)
         }
-        STAR | AMP | AMP2 | IDENT => {
-            only_type_tokens(p, scan.end, closer)
-        }
+        STAR | AMP | AMP2 | IDENT => only_type_tokens(p, scan.end, closer),
         L_PAREN => p.closer(scan.end).is_some_and(|inner| {
             if inner + 1 == closer {
                 // A macro that makes a type, as in `(BS_VEC(int, 16)){}`.
@@ -810,7 +830,9 @@ fn only_type_tokens(p: &P<'_, '_>, mut at: usize, end: usize) -> bool {
             kind if QUALIFIERS.contains(kind) || TYPE_KEYWORDS.contains(kind) => {}
             // Parameters or a size in an abstract declarator, as in `(T *(*)(int))`.
             L_PAREN | L_BRACK
-                if (stars || p.kind_at(at) == L_PAREN && matches!(p.kind_at(at + 1), STAR | AMP | AMP2 | CARET))
+                if (stars
+                    || p.kind_at(at) == L_PAREN
+                        && matches!(p.kind_at(at + 1), STAR | AMP | AMP2 | CARET))
                     && abstract_group(p, at) =>
             {
                 match p.closer(at) {
@@ -883,7 +905,9 @@ pub(super) fn type_argument_ahead(p: &P<'_, '_>, template: bool) -> bool {
             if known_type {
                 return true;
             }
-            !(is_value(p, scan.last) || looks_like_constant(p, scan.last) || single && is_lowercase(p, scan.last))
+            !(is_value(p, scan.last)
+                || looks_like_constant(p, scan.last)
+                || single && is_lowercase(p, scan.last))
         }
         STAR | AMP | AMP2 => {
             let mut at = scan.end;
@@ -981,8 +1005,8 @@ const NOT_AN_OPERAND: TokenSet = TokenSet::new(&[
 /// Tokens that cannot end an expression.
 const NOT_AN_END: TokenSet = TokenSet::new(&[
     SLASH, PERCENT, LT2, LT, LT_EQ, GT_EQ, EQ2, NEQ, CARET, PIPE, PIPE2, AMP2, QUESTION, COLON, EQ, STAR_EQ,
-    SLASH_EQ, PERCENT_EQ, PLUS_EQ, MINUS_EQ, LT2_EQ, AMP_EQ, CARET_EQ, PIPE_EQ, DOT, ARROW, PLUS, MINUS, STAR,
-    AMP, TILDE, BANG, COMMA, COLON2,
+    SLASH_EQ, PERCENT_EQ, PLUS_EQ, MINUS_EQ, LT2_EQ, AMP_EQ, CARET_EQ, PIPE_EQ, DOT, ARROW, PLUS, MINUS,
+    STAR, AMP, TILDE, BANG, COMMA, COLON2,
 ]);
 
 /// What the argument of a macro call that starts at the current token can be.
@@ -1031,8 +1055,9 @@ pub(super) fn argument_ahead(p: &P<'_, '_>) -> Argument {
                 }
                 None => return Argument::Plain,
             },
-            SEMICOLON | R_BRACE | R_BRACK | HASH | HASH2 | TRY_KW | RETURN_KW | IF_KW | ELSE_KW | WHILE_KW | FOR_KW
-            | DO_KW | SWITCH_KW | CASE_KW | BREAK_KW | CONTINUE_KW | GOTO_KW | TYPEDEF_KW => {
+            SEMICOLON | R_BRACE | R_BRACK | HASH | HASH2 | TRY_KW | RETURN_KW | IF_KW | ELSE_KW
+            | WHILE_KW | FOR_KW | DO_KW | SWITCH_KW | CASE_KW | BREAK_KW | CONTINUE_KW | GOTO_KW
+            | TYPEDEF_KW => {
                 return Argument::Raw;
             }
             _ if kind == SyntaxKind::EOF => return Argument::Plain,

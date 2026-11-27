@@ -201,7 +201,9 @@ pub(super) fn match_angles(kinds: &[SyntaxKind]) -> Vec<u32> {
         match kind {
             // Template arguments follow a name, `template` or a named cast; `operator<`
             // and `a() < b` compare.
-            LT if matches!(previous, IDENT | TEMPLATE_KW | CAST_KW) => open.push((index_u32(index), depth, false)),
+            LT if matches!(previous, IDENT | TEMPLATE_KW | CAST_KW) => {
+                open.push((index_u32(index), depth, false))
+            }
             GT if previous != OPERATOR_KW && !(previous == GT && is_operator_shift(kinds, index)) => {
                 if let Some(&(lt, level, strong)) = open.last()
                     && level == depth
@@ -440,7 +442,9 @@ pub(super) fn name(p: &mut P<'_, '_>, ctx: Ctx, last: Last) -> Option<Done> {
                 }
             }
             DECLTYPE_KW if segments == 0 => Some(types::decltype_spec(p)),
-            TILDE if last != Last::Type && matches!(p.nth(1), IDENT | DECLTYPE_KW) => Some(destructor_name(p)),
+            TILDE if last != Last::Type && matches!(p.nth(1), IDENT | DECLTYPE_KW) => {
+                Some(destructor_name(p))
+            }
             OPERATOR_KW if last != Last::Type => Some(operator_name(p, last == Last::Declared)),
             _ => None,
         };
@@ -493,9 +497,42 @@ fn destructor_name(p: &mut P<'_, '_>) -> Done {
 
 /// Operators that `operator` can name, by their first token.
 const OVERLOADABLE: tx0_syntax::TokenSet = tx0_syntax::TokenSet::new(&[
-    PLUS, MINUS, STAR, SLASH, PERCENT, CARET, AMP, PIPE, TILDE, BANG, EQ, LT, GT, PLUS_EQ, MINUS_EQ, STAR_EQ,
-    SLASH_EQ, PERCENT_EQ, CARET_EQ, AMP_EQ, PIPE_EQ, LT2, LT2_EQ, EQ2, NEQ, LT_EQ, GT_EQ, SPACESHIP, AMP2,
-    PIPE2, PLUS2, MINUS2, COMMA, ARROW_STAR, ARROW, CO_AWAIT_KW,
+    PLUS,
+    MINUS,
+    STAR,
+    SLASH,
+    PERCENT,
+    CARET,
+    AMP,
+    PIPE,
+    TILDE,
+    BANG,
+    EQ,
+    LT,
+    GT,
+    PLUS_EQ,
+    MINUS_EQ,
+    STAR_EQ,
+    SLASH_EQ,
+    PERCENT_EQ,
+    CARET_EQ,
+    AMP_EQ,
+    PIPE_EQ,
+    LT2,
+    LT2_EQ,
+    EQ2,
+    NEQ,
+    LT_EQ,
+    GT_EQ,
+    SPACESHIP,
+    AMP2,
+    PIPE2,
+    PLUS2,
+    MINUS2,
+    COMMA,
+    ARROW_STAR,
+    ARROW,
+    CO_AWAIT_KW,
 ]);
 
 /// `operator` and what it names: an operator, `()`, `[]`, `new`, `delete`, a literal

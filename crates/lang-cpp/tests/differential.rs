@@ -60,7 +60,9 @@ fn corpus_agrees_with_clang() {
         return;
     }
     let mut flags = reference::default_flags();
-    flags.extend(std::env::var("TX0_CPP_CLANG_FLAGS").unwrap_or_default().split_whitespace().map(str::to_owned));
+    flags.extend(
+        std::env::var("TX0_CPP_CLANG_FLAGS").unwrap_or_default().split_whitespace().map(str::to_owned),
+    );
     let every: usize = std::env::var("TX0_CPP_EVERY").ok().and_then(|n| n.parse().ok()).unwrap_or(1).max(1);
     let show: usize = std::env::var("TX0_CPP_SHOW").ok().and_then(|n| n.parse().ok()).unwrap_or(0);
     for root in corpus::roots("TX0_CPP_ORACLE") {
@@ -92,7 +94,11 @@ fn corpus_agrees_with_clang() {
         }
         #[allow(clippy::cast_precision_loss)]
         let percent = |part: usize, whole: usize| part as f64 * 100.0 / whole.max(1) as f64;
-        println!("{}: {} files, {parsed} parsed by clang, {clean_files} without errors", root.display(), paths.len());
+        println!(
+            "{}: {} files, {parsed} parsed by clang, {clean_files} without errors",
+            root.display(),
+            paths.len()
+        );
         for (label, c) in [("all files", all), ("files clang parsed without errors", clean)] {
             println!(
                 "  {label}: functions {} of {} ({:.2} %), classes {} of {} ({:.2} %)",

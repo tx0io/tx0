@@ -35,9 +35,8 @@ fn binary_op(p: &P<'_, '_>) -> Option<(u8, usize)> {
     Some(op)
 }
 
-const ASSIGN_OPERATORS: TokenSet = TokenSet::new(&[
-    EQ, STAR_EQ, SLASH_EQ, PERCENT_EQ, PLUS_EQ, MINUS_EQ, LT2_EQ, AMP_EQ, CARET_EQ, PIPE_EQ,
-]);
+const ASSIGN_OPERATORS: TokenSet =
+    TokenSet::new(&[EQ, STAR_EQ, SLASH_EQ, PERCENT_EQ, PLUS_EQ, MINUS_EQ, LT2_EQ, AMP_EQ, CARET_EQ, PIPE_EQ]);
 
 /// The assignment operator at the current token and its number of tokens, `>>=` being
 /// `>` and `>=`.
@@ -296,8 +295,8 @@ fn new_expr(p: &mut P<'_, '_>) -> Done {
     match p.current() {
         L_PAREN => arg_list(p, false),
         L_BRACE => {
-                decls::initializer_list(p);
-            }
+            decls::initializer_list(p);
+        }
         _ => {}
     }
     m.complete(p, NEW_EXPR)
@@ -425,8 +424,8 @@ fn cast_operand(p: &mut P<'_, '_>) {
     match p.current() {
         L_PAREN => arg_list(p, false),
         L_BRACE => {
-                decls::initializer_list(p);
-            }
+            decls::initializer_list(p);
+        }
         _ => p.error("`(` or `{` expected"),
     }
 }
@@ -568,7 +567,8 @@ fn postfix(p: &mut P<'_, '_>, mut lhs: Done) -> Done {
             L_PAREN => {
                 let macro_like = lhs.kind() == NAME_REF
                     && p.pos() > 0
-                    && (lookahead::looks_like_attribute(p, p.pos() - 1) || p.text_at(p.pos() - 1) == b"offsetof");
+                    && (lookahead::looks_like_attribute(p, p.pos() - 1)
+                        || p.text_at(p.pos() - 1) == b"offsetof");
                 let m = lhs.precede(p);
                 arg_list(p, macro_like);
                 m.complete(p, CALL_EXPR)
@@ -659,7 +659,8 @@ fn argument(p: &mut P<'_, '_>, macro_like: bool) {
     let declaration =
         macro_like && lookahead::TYPE_START.contains(p.current()) && lookahead::declaration_argument(p);
     // A functional cast, as in `EXPECT_DEATH(void(f()), "")`, is no type.
-    let cast = p.at_set(TYPE_KEYWORDS) && matches!(p.nth(1), L_PAREN | L_BRACE) && !matches!(p.nth(2), STAR | AMP);
+    let cast =
+        p.at_set(TYPE_KEYWORDS) && matches!(p.nth(1), L_PAREN | L_BRACE) && !matches!(p.nth(2), STAR | AMP);
     if macro_like
         && shape != lookahead::Argument::Raw
         && !declaration
@@ -821,8 +822,8 @@ fn capture(p: &mut P<'_, '_>) {
                     decls::initializer(p);
                 }
                 L_BRACE => {
-                decls::initializer_list(p);
-            }
+                    decls::initializer_list(p);
+                }
                 L_PAREN => arg_list(p, false),
                 _ => {}
             }

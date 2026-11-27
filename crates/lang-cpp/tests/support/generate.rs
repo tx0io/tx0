@@ -48,7 +48,10 @@ const FRAGMENTS: &[Fragment] = &[
         text: "enum class @0 : unsigned { a, b = #, c };\nusing @1 = std::unique_ptr<int[]>;\ntypedef int (*@2)(int);\n",
         defines: &[],
     },
-    Fragment { text: "extern \"C\" {\nint @0(void);\n}\nstatic_assert(sizeof(int) > 0, \"int\");\n", defines: &[] },
+    Fragment {
+        text: "extern \"C\" {\nint @0(void);\n}\nstatic_assert(sizeof(int) > 0, \"int\");\n",
+        defines: &[],
+    },
     Fragment {
         text: "template <typename... Ts>\nauto @0(Ts... ts) {\n  return (ts + ... + 0);\n}\n",
         defines: &[0],
@@ -92,7 +95,9 @@ impl Program {
     /// The text and the names of what it defines with a body, once per definition.
     pub(crate) fn render_with_definitions(&self, seed: u64) -> (String, Vec<String>) {
         let mut rng = Rng::new(seed ^ 0x9e37_79b9_7f4a_7c15);
-        let mut out = String::from("#include <concepts>\n#include <cstddef>\n#include <map>\n#include <memory>\n#include <stdexcept>\n#include <string>\n#include <vector>\n");
+        let mut out = String::from(
+            "#include <concepts>\n#include <cstddef>\n#include <map>\n#include <memory>\n#include <stdexcept>\n#include <string>\n#include <vector>\n",
+        );
         let mut defined = Vec::new();
         let mut counter = 0usize;
         for &index in &self.fragments {
