@@ -43,9 +43,7 @@ impl Pattern {
     /// Whether the whole of `text` matches.
     pub(crate) fn matches(&self, text: &str) -> bool {
         let chars: Vec<char> = text.chars().collect();
-        let mut starts = vec![false; chars.len() + 1];
-        starts[0] = true;
-        ends(&self.root, &chars, &starts)[chars.len()]
+        ends(&self.root, &chars, &[0]).last() == Some(&chars.len())
     }
 }
 
@@ -167,67 +165,68 @@ fn repetition(chars: &[char], pos: &mut usize, atom: Node) -> Option<Node> {
 }
 
 /// The positions where a match of `node` can end, for a match that starts at any of the
-/// positions in `starts`. Working on sets of positions keeps the time polynomial and the
-/// recursion as deep as the pattern, however long the name.
-fn ends(node: &Node, text: &[char], starts: &[bool]) -> Vec<bool> {
-    let mut out = vec![false; starts.len()];
+/// positions in `starts`, both sorted and without repeats. Working on sets of positions keeps
+/// the recursion as deep as the pattern, however long the name, and a repetition only
+/// follows positions it has not reached before, so a long name costs time in proportion
+/// to its length.
+fn ends(node: &Node, text: &[char], starts: &[usize]) -> Vec<usize> {
     match node {
-        Node::Char(_) | Node::Any | Node::Class(..) => {
-            for (at, _) in starts.iter().enumerate().filter(|(_, s)| **s) {
-                let Some(c) = text.get(at) else { continue };
-                let hit = match node {
+        Node::Char(_) | Node::Any | Node::Class(..) => starts
+            .iter()
+            .filter(|&&at| {
+                text.get(at).is_some_and(|c| match node {
                     Node::Char(want) => c == want,
                     Node::Class(ranges, negated) => {
                         ranges.iter().any(|(lo, hi)| lo <= c && c <= hi) != *negated
                     }
                     _ => true,
-                };
-                if hit {
-                    out[at + 1] = true;
-                }
-            }
-        }
+                })
+            })
+            .map(|at| at + 1)
+            .collect(),
         Node::Concat(items) => {
-            out = starts.to_vec();
+            let mut out = starts.to_vec();
             for item in items {
-                out = ends(item, text, &out);
-            }
-        }
-        Node::Alt(options) => {
-            for option in options {
-                for (o, e) in out.iter_mut().zip(ends(option, text, starts)) {
-                    *o |= e;
-                }
-            }
-        }
-        Node::Repeat(inner, min, max) => {
-            let mut current = starts.to_vec();
-            let mut seen = starts.to_vec();
-            if *min == 0 {
-                out.clone_from(&current);
-            }
-            let mut count = 0;
-            while max.is_none_or(|m| count < m) {
-                current = ends(inner, text, &current);
-                count += 1;
-                if count >= *min {
-                    for (o, c) in out.iter_mut().zip(&current) {
-                        *o |= *c;
-                    }
-                }
-                // Past the minimum, positions seen before lead nowhere new.
-                let mut fresh = false;
-                for (s, c) in seen.iter_mut().zip(&current) {
-                    fresh |= *c && !*s;
-                    *s |= *c;
-                }
-                if !current.contains(&true) || (count >= *min && !fresh) {
+                if out.is_empty() {
                     break;
                 }
+                out = ends(item, text, &out);
             }
+            out
+        }
+        Node::Alt(options) => {
+            let mut out: Vec<usize> = options.iter().flat_map(|o| ends(o, text, starts)).collect();
+            out.sort_unstable();
+            out.dedup();
+            out
+        }
+        Node::Repeat(inner, min, max) => {
+            // Positions reached after each number of repetitions; past the minimum, a
+            // position reached before leads nowhere new and is not followed again.
+            let mut out: Vec<usize> = if *min == 0 { starts.to_vec() } else { Vec::new() };
+            let mut seen = vec![false; text.len() + 1];
+            for &p in starts {
+                seen[p] = true;
+            }
+            let mut frontier = starts.to_vec();
+            let mut count = 0;
+            while !frontier.is_empty() && max.is_none_or(|m| count < m) {
+                let next = ends(inner, text, &frontier);
+                count += 1;
+                if count >= *min {
+                    out.extend(&next);
+                    let fresh: Vec<usize> =
+                        next.into_iter().filter(|&p| !std::mem::replace(&mut seen[p], true)).collect();
+                    frontier = fresh;
+                } else {
+                    frontier = next;
+                }
+            }
+            out.sort_unstable();
+            out.dedup();
+            out
         }
     }
-    out
 }
 
 #[cfg(test)]
