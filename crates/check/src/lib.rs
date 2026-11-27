@@ -185,10 +185,8 @@ impl Checker {
         if let Some(analysis) = self.memory.lock().expect("memory lock").get(&key).cloned() {
             return Some(analysis);
         }
-        let analysis = request.cache.and_then(|c| c.get(key).ok().flatten()).and_then(|bytes| {
-            let json = String::from_utf8(bytes).ok()?;
-            encode::decode(&json)
-        })?;
+        let analysis =
+            request.cache.and_then(|c| c.get(key).ok().flatten()).and_then(|bytes| encode::decode(&bytes))?;
         self.remember(key, &analysis);
         Some(analysis)
     }
@@ -197,7 +195,7 @@ impl Checker {
         self.remember(key, analysis);
         if let Some(cache) = request.cache {
             // A cache that cannot be written is not a reason to fail the check.
-            let _ = cache.insert(key, encode::analysis(analysis).as_bytes());
+            let _ = cache.insert(key, &encode::analysis(analysis));
         }
     }
 
