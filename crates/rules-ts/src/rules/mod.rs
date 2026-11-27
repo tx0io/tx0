@@ -30,7 +30,7 @@ mod identical_operands;
 mod instance_replaced_by_return;
 mod leftover_debugger;
 mod loss_of_precision;
-mod nan_comparison;
+mod nan_equality_test;
 mod negative_zero_comparison;
 mod new_non_constructor;
 mod no_var;
@@ -66,7 +66,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(duplicate_condition::DuplicateCondition::new()),
         Box::new(duplicate_key::DuplicateKey::new()),
         Box::new(duplicate_class_member::DuplicateClassMember::new()),
-        Box::new(nan_comparison::NanComparison::new()),
+        Box::new(nan_equality_test::NanEqualityTest::new()),
         Box::new(typeof_comparison::TypeofComparison::new()),
         Box::new(negative_zero_comparison::NegativeZeroComparison::new()),
         Box::new(unsafe_finally::UnsafeFinally::new()),

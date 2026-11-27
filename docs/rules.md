@@ -83,7 +83,7 @@ finds and why it is precise.
 | `tx0/ts:identical-branches` | default | warning | bug | every branch of an if-else or conditional expression is the same |
 | `tx0/ts:identical-operands` | default | warning | bug | both operands of an operator are the same |
 | `tx0/ts:loss-of-precision` | default | warning | bug | a number literal has more precision than a double holds |
-| `tx0/ts:nan-comparison` | default | warning | bug | a value is compared with NaN, which equals nothing |
+| `tx0/ts:nan-equality-test` | default | warning | bug | a value is compared with NaN, which equals nothing |
 | `tx0/ts:negative-zero-comparison` | default | warning | bug | a value is compared with `-0`, which comparisons do not tell from `0` |
 | `tx0/ts:new-non-constructor` | default | warning | bug | `new` is applied to `Symbol` or `BigInt`, which throws |
 | `tx0/ts:pattern-binds-nothing` | default | warning | bug | an empty `{}` or `[]` in a declaration binds no name |

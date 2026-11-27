@@ -14,21 +14,24 @@ use crate::syntax::{one_line, operation, recovered, unparen};
 /// `NaN` counts when it is the global one, as `NaN`, `Number.NaN` or `globalThis.NaN`. The
 /// fix to `Number.isNaN(x)` does what was meant but changes what the code does, so it is
 /// offered as unsafe.
-pub(crate) struct NanComparison(RuleInfo);
+pub(crate) struct NanEqualityTest(RuleInfo);
 
-impl NanComparison {
+impl NanEqualityTest {
     pub(crate) fn new() -> Self {
-        Self(info(
-            "nan-comparison",
+        // Version 2: renamed from `nan-comparison`.
+        let mut info = info(
+            "nan-equality-test",
             Tier::Default,
             Level::Warning,
             &["bug"],
             "a value is compared with NaN, which equals nothing",
-        ))
+        );
+        info.version = 2;
+        Self(info)
     }
 }
 
-impl Default for NanComparison {
+impl Default for NanEqualityTest {
     fn default() -> Self {
         Self::new()
     }
@@ -36,7 +39,7 @@ impl Default for NanComparison {
 
 const COMPARISONS: [&str; 8] = ["===", "!==", "==", "!=", "<", "<=", ">", ">="];
 
-impl Rule for NanComparison {
+impl Rule for NanEqualityTest {
     fn info(&self) -> &RuleInfo {
         &self.0
     }
