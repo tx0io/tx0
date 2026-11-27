@@ -61,6 +61,7 @@ finds and why it is precise.
 | `tx0/python:pytz-tzinfo-argument` | default | warning | bug | a `pytz` time zone is passed as `tzinfo`, which gives the zone's historical local mean time offset |
 | `tx0/python:raise-not-implemented` | default | warning | bug | `NotImplemented` is raised instead of `NotImplementedError` |
 | `tx0/python:redefined-function` | default | warning | bug | a function or class is defined again before the first definition is used |
+| `tx0/python:regex-case-range-gap` | default | warning | bug | a character class of a regular expression has the range `A-z`, which also takes in six punctuation characters |
 | `tx0/python:removed-numpy-alias` | default | warning | bug | a NumPy alias of a builtin type, such as `np.int`, is used, which NumPy removed |
 | `tx0/python:removed-unittest-alias` | default | warning | bug | a test calls an old alias of a `unittest` assertion, such as `assertEquals`, which Python 3.12 removed |
 | `tx0/python:self-assignment` | default | warning | bug | a variable is assigned to itself |
@@ -75,6 +76,9 @@ finds and why it is precise.
 | `tx0/python:identical-branches` | recommended | warning | bug | every branch of an if-else or conditional expression is the same |
 | `tx0/python:mutable-default-argument` | recommended | warning | bug | a parameter's default is a list, dict or set shared by all calls |
 | `tx0/python:pytest-yield-fixture` | recommended | warning | smell | a fixture is declared with `pytest.yield_fixture`, an alias that pytest deprecated and removed |
+| `tx0/python:regex-duplicate-class-member` | recommended | warning | bug | a bracket set in a pattern names the same character twice |
+| `tx0/python:regex-empty-alternative` | recommended | warning | bug | `||` or a `|` at either end of a pattern adds a choice that matches nothing at all |
+| `tx0/python:regex-empty-group` | recommended | warning | bug | a pattern has parentheses with nothing between them |
 | `tx0/python:removed-stdlib-module` | recommended | warning | bug | a module that the standard library removed in Python 3.12 or 3.13 is imported |
 | `tx0/python:tangled-function` | recommended | warning | maintainability | a function's branches and loops, weighted by how deep they nest, exceed the configured limit |
 | `tx0/python:ambiguous-name` | strict | warning | style | a variable, parameter, function or class is named `l`, `O` or `I` |
@@ -110,6 +114,11 @@ finds and why it is precise.
 | `tx0/python:open-without-encoding` | strict | note | bug | a file is opened in text mode without an encoding, so it is read with the platform's default |
 | `tx0/python:parameter-name-style` | strict | note | style | a parameter's name does not follow the configured case style |
 | `tx0/python:parenthesized-condition` | strict | note | style | the condition of `if`, `elif` or `while`, or the value of `return`, is wrapped in parentheses that do nothing |
+| `tx0/python:regex-char-alternation` | strict | warning | performance | a group of a regular expression chooses between single characters with `|` |
+| `tx0/python:regex-plain-substitution` | strict | note | performance | `re.sub` replaces a pattern without special characters, which `str.replace` does without a regular expression |
+| `tx0/python:regex-repeated-spaces` | strict | warning | style | a pattern holds a run of spaces that is hard to count |
+| `tx0/python:regex-single-char-class` | strict | warning | style | brackets in a pattern wrap one letter or digit, which matches the same without them |
+| `tx0/python:regex-verbose-quantifier` | strict | warning | style | a quantifier of a regular expression is written in a longer form than needed, or does nothing |
 | `tx0/python:repeated-prefix-test` | strict | note | style | `startswith` or `endswith` is called several times on one value, joined with `or` |
 | `tx0/python:skip-without-reason` | strict | note | style | a test is skipped or marked as an expected failure without a reason |
 | `tx0/python:subprocess-run-unchecked` | strict | note | bug | `subprocess.run` is called without `check`, so a failing command goes unnoticed |

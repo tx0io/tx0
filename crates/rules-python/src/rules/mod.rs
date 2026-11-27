@@ -66,6 +66,15 @@ mod parameter_name_style;
 mod parenthesized_condition;
 mod pytest_yield_fixture;
 mod pytz_tzinfo_argument;
+mod regex_case_range_gap;
+mod regex_char_alternation;
+mod regex_duplicate_class_member;
+mod regex_empty_alternative;
+mod regex_empty_group;
+mod regex_plain_substitution;
+mod regex_repeated_spaces;
+mod regex_single_char_class;
+mod regex_verbose_quantifier;
 mod removed_numpy_alias;
 mod removed_stdlib_module;
 mod removed_unittest_alias;
@@ -165,6 +174,15 @@ fn quality() -> Vec<Box<dyn Rule>> {
         Box::new(django_locals_context::DjangoLocalsContext::new()),
         Box::new(django_form_all_fields::DjangoFormAllFields::new()),
         Box::new(django_model_without_str::DjangoModelWithoutStr::new()),
+        Box::new(regex_empty_group::RegexEmptyGroup::new()),
+        Box::new(regex_empty_alternative::RegexEmptyAlternative::new()),
+        Box::new(regex_duplicate_class_member::RegexDuplicateClassMember::new()),
+        Box::new(regex_case_range_gap::RegexCaseRangeGap::new()),
+        Box::new(regex_single_char_class::RegexSingleCharClass::new()),
+        Box::new(regex_verbose_quantifier::RegexVerboseQuantifier::new()),
+        Box::new(regex_repeated_spaces::RegexRepeatedSpaces::new()),
+        Box::new(regex_char_alternation::RegexCharAlternation::new()),
+        Box::new(regex_plain_substitution::RegexPlainSubstitution::new()),
     ]
 }
 
