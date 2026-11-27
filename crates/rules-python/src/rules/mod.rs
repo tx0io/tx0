@@ -7,20 +7,29 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_rule::Rule;
 
 mod assert_tuple;
+mod async_without_await;
 mod bare_except;
 mod bare_raise_in_finally;
+mod blocking_call_in_async;
 mod boolean_complexity;
+mod cached_method;
 mod catch_all_error_thrown;
+mod class_attribute_redefined;
 mod class_skips_exception_base;
 mod collapsible_if;
+mod comprehension_key_never_varies;
 mod conditional_inside_conditional;
 mod cyclomatic_complexity;
 mod dataclass_mutable_default;
+mod datetime_out_of_range;
 mod debugger_call;
 mod decimal_file_mode;
+mod defaultdict_factory_keyword;
+mod deprecated_api;
 mod discarded_result;
 mod double_negation;
 mod dunder_all_entry;
+mod duplicate_base_class;
 mod duplicate_condition;
 mod duplicate_dict_key;
 mod duplicate_set_item;
@@ -44,6 +53,7 @@ mod inconsistent_return;
 mod insecure_random;
 mod invalid_escape;
 mod is_literal;
+mod isclose_without_abs_tol;
 mod jump_at_block_end;
 mod length_sign_test;
 mod listen_on_any_address;
@@ -53,18 +63,22 @@ mod loop_runs_once;
 mod loop_variable_closure;
 mod method_without_self;
 mod mutable_default_argument;
+mod naive_utc_datetime;
 mod nan_equality;
 mod needless_pass;
+mod nested_loop_reuses_variable;
 mod nesting_depth;
 mod none_comparison;
 mod not_an_exception;
 mod not_implemented_truth;
+mod numpy_removed_alias;
 mod object_base_class;
 mod open_mode;
 mod operator_raises_not_implemented;
 mod os_system;
 mod percent_format;
 mod property_accessor_arity;
+mod pytz_tzinfo_argument;
 mod raise_not_implemented;
 mod raises_context_unused;
 mod redefined_function;
@@ -97,15 +111,19 @@ mod unsafe_deserialization;
 mod unused_import;
 mod unused_variable;
 mod useless_reraise;
+mod wasteful_idiom;
 mod weak_cipher;
 mod weak_hash;
 mod weak_key_size;
 mod weak_tls_version;
 mod world_writable_mode;
 mod yaml_unsafe_load;
+mod yield_without_finally;
 
 /// Every rule of the pack.
 #[must_use]
+// One line per rule, which is as long as the pack is large.
+#[allow(clippy::too_many_lines)]
 pub fn all() -> Vec<Box<dyn Rule>> {
     vec![
         Box::new(is_literal::IsLiteral::new()),
@@ -205,6 +223,22 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(fixed_truth_condition::FixedTruthCondition::new()),
         Box::new(implicit_concatenation::ImplicitConcatenation::new()),
         Box::new(shadowed_builtin::ShadowedBuiltin::new()),
+        Box::new(nested_loop_reuses_variable::NestedLoopReusesVariable::new()),
+        Box::new(duplicate_base_class::DuplicateBaseClass::new()),
+        Box::new(class_attribute_redefined::ClassAttributeRedefined::new()),
+        Box::new(wasteful_idiom::WastefulIdiom::new()),
+        Box::new(cached_method::CachedMethod::new()),
+        Box::new(naive_utc_datetime::NaiveUtcDatetime::new()),
+        Box::new(yield_without_finally::YieldWithoutFinally::new()),
+        Box::new(async_without_await::AsyncWithoutAwait::new()),
+        Box::new(comprehension_key_never_varies::ComprehensionKeyNeverVaries::new()),
+        Box::new(defaultdict_factory_keyword::DefaultdictFactoryKeyword::new()),
+        Box::new(numpy_removed_alias::NumpyRemovedAlias::new()),
+        Box::new(datetime_out_of_range::DatetimeOutOfRange::new()),
+        Box::new(pytz_tzinfo_argument::PytzTzinfoArgument::new()),
+        Box::new(deprecated_api::DeprecatedApi::new()),
+        Box::new(isclose_without_abs_tol::IscloseWithoutAbsTol::new()),
+        Box::new(blocking_call_in_async::BlockingCallInAsync::new()),
     ]
 }
 

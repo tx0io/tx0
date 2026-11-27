@@ -118,23 +118,30 @@ impl Imports {
 /// The calls of a file by the last name of their callee, so that a rule looking for a few
 /// functions visits only the calls that may be theirs.
 #[derive(Debug, Default)]
-pub(crate) struct CallIndex(Vec<(Vec<u8>, tx0_syntax::NodeId)>);
+pub(crate) struct CallIndex(Vec<(u64, tx0_syntax::NodeId)>);
+
+/// A hash of a name, which keeps the index free of allocations. Calls found by it are
+/// checked against the name itself.
+fn name_hash(name: &[u8]) -> u64 {
+    name.iter()
+        .fold(0xcbf2_9ce4_8422_2325, |hash, byte| (hash ^ u64::from(*byte)).wrapping_mul(0x0100_0000_01b3))
+}
 
 impl CallIndex {
     fn of(cx: &tx0_rule::Context<'_>) -> Self {
-        let mut calls: Vec<(Vec<u8>, tx0_syntax::NodeId)> = cx
+        let mut calls: Vec<(u64, tx0_syntax::NodeId)> = cx
             .nodes_of(CALL_EXPR)
-            .filter_map(|call| Some((callee_last(call)?.to_vec(), call.id())))
+            .filter_map(|call| Some((name_hash(callee_last(call)?), call.id())))
             .collect();
-        calls.sort();
+        calls.sort_unstable();
         Self(calls)
     }
 
-    /// The calls whose callee's last name is `last`, in text order.
-    pub(crate) fn calls<'s>(&'s self, last: &[u8]) -> impl Iterator<Item = tx0_syntax::NodeId> + 's {
-        let start = self.0.partition_point(|(n, _)| n.as_slice() < last);
-        let last = last.to_vec();
-        self.0[start..].iter().take_while(move |(n, _)| *n == last).map(|(_, id)| *id)
+    /// The calls whose callee's last name may be `last`, in text order.
+    pub(crate) fn calls(&self, last: &[u8]) -> impl Iterator<Item = tx0_syntax::NodeId> + '_ {
+        let hash = name_hash(last);
+        let start = self.0.partition_point(|(h, _)| *h < hash);
+        self.0[start..].iter().take_while(move |(h, _)| *h == hash).map(|(_, id)| *id)
     }
 }
 
@@ -304,6 +311,9 @@ pub(crate) fn calls_named<'a>(
         lasts.iter().flat_map(|last| index.calls(last)).map(|id| tree.node(id)).collect();
     calls.sort_unstable_by_key(|c| c.id());
     for call in calls {
+        if !callee_last(call).is_some_and(|l| lasts.contains(&l)) {
+            continue;
+        }
         let imports = imports.get_or_insert_with(|| cx.shared(Imports::of));
         let guess = call.first_child().and_then(|c| imports.guess(c));
         if !guess.is_some_and(|g| names.contains(&g.as_str())) {
