@@ -38,19 +38,19 @@ use std::rc::Rc;
 use tx0_rule::Context;
 use tx0_syntax::{Element, NodeId, SyntaxNode, SyntaxToken, SyntaxTree, TokenId};
 use tx0_ts::kind::{
-    ARRAY_EXPR, ARRAY_PATTERN, ARROW_FUNCTION, AS_EXPR, ASSIGN_EXPR, AWAIT_KW, BINDING_ELEMENT, BLOCK,
+    ARRAY_EXPR, ARRAY_PATTERN, ARROW_FUNCTION, AS_EXPR, AS_KW, ASSIGN_EXPR, AWAIT_KW, BINDING_ELEMENT, BLOCK,
     BREAK_STMT, CALL_SIGNATURE, CASE_CLAUSE, CATCH_CLAUSE, CLASS_BODY, CLASS_DECL, CLASS_EXPR,
     CONDITIONAL_TYPE, CONST_KW, CONSTRUCT_SIGNATURE, CONSTRUCTOR, CONSTRUCTOR_TYPE, CONTINUE_STMT,
     DECLARATOR, DEFAULT_CLAUSE, ENTITY_NAME, ENUM_DECL, ENUM_MEMBER, EQ, EXPORT_DECL, EXPORT_SPECIFIER,
     EXTENDS_CLAUSE, FOR_IN_STMT, FOR_OF_STMT, FOR_STMT, FROM_KW, FUNCTION_DECL, FUNCTION_EXPR, FUNCTION_TYPE,
     GET_ACCESSOR, HERITAGE_TYPE, IDENT, IMPLEMENTS_CLAUSE, IMPORT_CLAUSE, IMPORT_DECL, IMPORT_EQUALS_DECL,
     IMPORT_SPECIFIER, INTERFACE_DECL, JSX_CLOSING_ELEMENT, JSX_MEMBER_NAME, JSX_OPENING_ELEMENT,
-    JSX_SELF_CLOSING_ELEMENT, LET_KW, MAPPED_TYPE, METHOD, METHOD_SIGNATURE, MINUS2, MODULE_BLOCK,
-    MODULE_DECL, NAME, NAME_REF, NAMESPACE_IMPORT, NON_NULL_EXPR, OBJECT_EXPR, OBJECT_PATTERN, PARAM,
-    PARAM_LIST, PAREN_EXPR, PLUS2, POSTFIX_EXPR, PREFIX_EXPR, PROPERTY, SATISFIES_EXPR, SET_ACCESSOR,
-    SHORTHAND_PROPERTY, SPREAD_ELEMENT, STATIC_BLOCK, SWITCH_STMT, THIS_KW, TYPE_ALIAS_DECL, TYPE_ANNOTATION,
-    TYPE_ASSERTION, TYPE_KW, TYPE_PARAM, TYPE_PARAMS, TYPE_QUERY, TYPE_REF, USING_KW, VAR_DECL, VAR_KW,
-    WITH_STMT,
+    JSX_SELF_CLOSING_ELEMENT, LET_KW, LT, MAPPED_TYPE, MEMBER_EXPR, METHOD, METHOD_SIGNATURE, MINUS2,
+    MODULE_BLOCK, MODULE_DECL, NAME, NAME_REF, NAMESPACE_IMPORT, NON_NULL_EXPR, OBJECT_EXPR, OBJECT_PATTERN,
+    PARAM, PARAM_LIST, PAREN_EXPR, PLUS2, POSTFIX_EXPR, PREFIX_EXPR, PROPERTY, SATISFIES_EXPR, SET_ACCESSOR,
+    SHORTHAND_PROPERTY, SLASH, SPREAD_ELEMENT, STATIC_BLOCK, SWITCH_STMT, THIS_KW, TYPE_ALIAS_DECL,
+    TYPE_ANNOTATION, TYPE_ASSERTION, TYPE_KW, TYPE_PARAM, TYPE_PARAMS, TYPE_QUERY, TYPE_REF, USING_KW,
+    VAR_DECL, VAR_KW, WITH_STMT,
 };
 
 /// Global variables that every JavaScript environment, or one of the common ones, provides,
@@ -781,7 +781,7 @@ impl<'a> Collector<'a> {
         }
         let tokens: Vec<SyntaxToken<'a>> = node.child_tokens().collect();
         let local = match tokens.as_slice() {
-            [modifier, name, ..] if modifier.kind() == TYPE_KW && name.kind() != tx0_ts::kind::AS_KW => *name,
+            [modifier, name, ..] if modifier.kind() == TYPE_KW && name.kind() != AS_KW => *name,
             [name, ..] => *name,
             [] => return,
         };
@@ -792,9 +792,7 @@ impl<'a> Collector<'a> {
     /// the start of a member name, as `<ui.Button>`; lowercase tags are elements of the
     /// platform.
     fn jsx_name(&mut self, node: SyntaxNode<'a>, scope: u32) {
-        let Some(first) =
-            node.child_tokens().find(|t| t.kind() != tx0_ts::kind::LT && t.kind() != tx0_ts::kind::SLASH)
-        else {
+        let Some(first) = node.child_tokens().find(|t| t.kind() != LT && t.kind() != SLASH) else {
             return;
         };
         if node.kind() != JSX_MEMBER_NAME {
@@ -813,7 +811,7 @@ impl<'a> Collector<'a> {
     fn var_decl(&mut self, node: SyntaxNode<'a>, mut scope: u32) {
         let tokens = node.child_tokens();
         let kind = tokens
-            .map(tx0_syntax::SyntaxToken::kind)
+            .map(SyntaxToken::kind)
             .find_map(|k| match k {
                 k if k == VAR_KW => Some(BindingKind::Var),
                 k if k == LET_KW => Some(BindingKind::Let),
@@ -1096,7 +1094,7 @@ impl<'a> Collector<'a> {
 /// Whether a `NAME_REF` names a type: the base type of an `implements` clause or of an
 /// interface's `extends` clause, or the namespace that qualifies one.
 fn names_type(name: SyntaxNode<'_>) -> bool {
-    let Some(heritage) = name.ancestors().find(|a| a.kind() != tx0_ts::kind::MEMBER_EXPR) else {
+    let Some(heritage) = name.ancestors().find(|a| a.kind() != MEMBER_EXPR) else {
         return false;
     };
     if heritage.kind() != HERITAGE_TYPE {

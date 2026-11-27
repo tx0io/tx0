@@ -4,13 +4,14 @@ use tx0_rule::Context;
 use tx0_syntax::{Element, SyntaxKind, SyntaxNode, SyntaxToken};
 use tx0_ts::kind::{
     ARRAY_EXPR, ARROW_FUNCTION, ASSIGN_EXPR, AWAIT_EXPR, BANG, BIGINT, BINARY_EXPR, BLOCK, BREAK_STMT,
-    CALL_EXPR, CASE_CLAUSE, CLASS_EXPR, COLON, COMMA, CONSTRUCTOR, CONTINUE_STMT, DEFAULT_CLAUSE, DELETE_KW,
-    DO_STMT, EQ, EXPR_STMT, FALSE_KW, FINALLY_CLAUSE, FOR_IN_STMT, FOR_OF_STMT, FOR_STMT, FUNCTION_DECL,
-    FUNCTION_EXPR, GET_ACCESSOR, IDENT, IF_STMT, IMPORT_CALL, LABELED_STMT, LITERAL, MEMBER_EXPR, METHOD,
-    MINUS, MINUS2, MODULE_BLOCK, NAME_REF, NEW_EXPR, NO_SUBST_TEMPLATE, NULL_KW, NUMBER, OBJECT_EXPR,
-    PARAM_LIST, PAREN_EXPR, PLUS2, POSTFIX_EXPR, PREFIX_EXPR, PROPERTY_DECL, QUESTION, REGEX, RETURN_STMT,
-    SEMICOLON, SET_ACCESSOR, SOURCE_FILE, STAR, STATIC_BLOCK, STRING, SWITCH_STMT, TAGGED_TEMPLATE_EXPR,
-    TEMPLATE_EXPR, THROW_STMT, TRUE_KW, TRY_STMT, TYPE_ANNOTATION, TYPE_PARAMS, WHILE_STMT, YIELD_EXPR,
+    CALL_EXPR, CASE_CLAUSE, CATCH_CLAUSE, CLASS_EXPR, COLON, COMMA, COMPUTED_NAME, CONSTRUCTOR,
+    CONTINUE_STMT, DEFAULT_CLAUSE, DELETE_KW, DO_STMT, EQ, EXPR_STMT, FALSE_KW, FINALLY_CLAUSE, FOR_IN_STMT,
+    FOR_OF_STMT, FOR_STMT, FUNCTION_DECL, FUNCTION_EXPR, GET_ACCESSOR, IDENT, IF_STMT, IMPORT_CALL,
+    LABELED_STMT, LITERAL, MEMBER_EXPR, METHOD, MINUS, MINUS2, MODULE_BLOCK, NAME_REF, NEW_EXPR,
+    NO_SUBST_TEMPLATE, NULL_KW, NUMBER, OBJECT_EXPR, PARAM_LIST, PAREN_EXPR, PLUS2, POSTFIX_EXPR,
+    PREFIX_EXPR, PROPERTY_DECL, QUESTION, REGEX, RETURN_STMT, SEMICOLON, SET_ACCESSOR, SOURCE_FILE, STAR,
+    STATIC_BLOCK, STRING, SWITCH_STMT, TAGGED_TEMPLATE_EXPR, TEMPLATE_EXPR, THROW_STMT, TRUE_KW, TRY_STMT,
+    TYPE_ANNOTATION, TYPE_PARAMS, WHILE_STMT, YIELD_EXPR,
 };
 
 /// Nodes whose body runs as a function of its own, later or never, rather than as part of
@@ -135,7 +136,7 @@ pub(crate) fn member_name_token(member: SyntaxNode<'_>) -> Option<SyntaxToken<'_
             {
                 break;
             }
-            Element::Node(node) if node.kind() == tx0_ts::kind::COMPUTED_NAME => return None,
+            Element::Node(node) if node.kind() == COMPUTED_NAME => return None,
             Element::Node(_) => {}
             Element::Token(token) if [QUESTION, BANG, EQ, SEMICOLON, COLON].contains(&token.kind()) => break,
             Element::Token(token) if token.kind() == STAR => {}
@@ -393,7 +394,7 @@ pub(crate) fn completes(stmt: SyntaxNode<'_>) -> bool {
         let try_block = stmt.child(BLOCK).is_none_or(completes);
         let catch = stmt
             .children()
-            .filter(|c| c.kind() == tx0_ts::kind::CATCH_CLAUSE)
+            .filter(|c| c.kind() == CATCH_CLAUSE)
             .any(|c| c.child(BLOCK).is_none_or(completes));
         return try_block || catch;
     }
@@ -426,8 +427,7 @@ pub(crate) fn completes(stmt: SyntaxNode<'_>) -> bool {
 pub(crate) fn never_returns(expr: SyntaxNode<'_>) -> bool {
     let expr = unparen(expr);
     let Some(callee) = expr.first_child().filter(|_| expr.kind() == CALL_EXPR) else { return false };
-    let Some(name) = callee.last_token().filter(|t| t.kind() == IDENT).map(tx0_syntax::SyntaxToken::text)
-    else {
+    let Some(name) = callee.last_token().filter(|t| t.kind() == IDENT).map(SyntaxToken::text) else {
         return false;
     };
     if callee.kind() == MEMBER_EXPR && name == b"exit" {

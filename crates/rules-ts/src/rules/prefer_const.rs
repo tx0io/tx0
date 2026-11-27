@@ -3,8 +3,8 @@ use tx0_diagnostics::{Applicability, Edit, Span};
 use tx0_rule::{Context, Rule};
 use tx0_syntax::{SyntaxNode, SyntaxToken};
 use tx0_ts::kind::{
-    BINDING_ELEMENT, CALL_EXPR, DECLARATOR, DECLARE_KW, EQ, FOR_IN_STMT, FOR_OF_STMT, LET_KW, NAME, NAME_REF,
-    VAR_DECL, WITH_STMT,
+    ARRAY_PATTERN, BINDING_ELEMENT, CALL_EXPR, DECLARATOR, DECLARE_KW, EQ, FOR_IN_STMT, FOR_OF_STMT, LET_KW,
+    NAME, NAME_REF, OBJECT_PATTERN, VAR_DECL, WITH_STMT,
 };
 
 use super::info;
@@ -115,7 +115,7 @@ fn binds(name: SyntaxNode<'_>, declarator: SyntaxNode<'_>) -> bool {
         if ancestor == declarator {
             return declarator.first_child() == Some(child);
         }
-        let pattern = [tx0_ts::kind::OBJECT_PATTERN, tx0_ts::kind::ARRAY_PATTERN].contains(&ancestor.kind());
+        let pattern = [OBJECT_PATTERN, ARRAY_PATTERN].contains(&ancestor.kind());
         let element = ancestor.kind() == BINDING_ELEMENT && !after_default(ancestor, child);
         if !pattern && !element {
             return false;

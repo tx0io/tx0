@@ -9,7 +9,7 @@
 //! their rules.
 
 use tx0_rule::{LanguagePack, Rule};
-use tx0_syntax::{SyntaxNode, SyntaxToken};
+use tx0_syntax::{Language, SyntaxNode, SyntaxToken, SyntaxTree};
 use tx0_ts::Dialect;
 use tx0_ts::kind::{
     ARROW_FUNCTION, CLASS_BODY, CLASS_DECL, CLASS_EXPR, COMPUTED_NAME, CONST_KW, CONSTRUCTOR, DECLARATOR,
@@ -33,17 +33,27 @@ pub fn packs() -> Vec<LanguagePack> {
 /// TypeScript, whose grammar they share.
 #[must_use]
 pub fn pack(dialect: Dialect) -> LanguagePack {
-    let (language, extensions, parse): (_, &'static [&'static str], fn(&[u8]) -> _) =
+    let (language, extensions, parse): (&'static Language, &'static [&'static str], Parse) =
         match (dialect.typescript, dialect.jsx) {
-            (false, _) => (&tx0_ts::JAVASCRIPT, &["js", "mjs", "cjs", "jsx"], |text| {
-                tx0_ts::parse(text, Dialect::JAVASCRIPT)
-            }),
-            (true, false) => {
-                (&tx0_ts::TYPESCRIPT, &["ts", "mts", "cts"], |text| tx0_ts::parse(text, Dialect::TYPESCRIPT))
-            }
-            (true, true) => (&tx0_ts::TSX, &["tsx"], |text| tx0_ts::parse(text, Dialect::TSX)),
+            (false, _) => (&tx0_ts::JAVASCRIPT, &["js", "mjs", "cjs", "jsx"], parse_javascript),
+            (true, false) => (&tx0_ts::TYPESCRIPT, &["ts", "mts", "cts"], parse_typescript),
+            (true, true) => (&tx0_ts::TSX, &["tsx"], parse_tsx),
         };
     LanguagePack { language, extensions, parse, symbol, comment_body, skips, generated, rules: rules::all() }
+}
+
+type Parse = fn(&[u8]) -> SyntaxTree;
+
+fn parse_javascript(text: &[u8]) -> SyntaxTree {
+    tx0_ts::parse(text, Dialect::JAVASCRIPT)
+}
+
+fn parse_typescript(text: &[u8]) -> SyntaxTree {
+    tx0_ts::parse(text, Dialect::TYPESCRIPT)
+}
+
+fn parse_tsx(text: &[u8]) -> SyntaxTree {
+    tx0_ts::parse(text, Dialect::TSX)
 }
 
 /// The pack of a dialect with only the given rules, for tests.

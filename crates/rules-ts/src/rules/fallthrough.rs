@@ -1,7 +1,7 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::Span;
 use tx0_rule::{Context, Rule};
-use tx0_syntax::{SyntaxNode, TriviaClass};
+use tx0_syntax::{SyntaxNode, SyntaxToken, TriviaClass};
 use tx0_ts::kind::{CASE_CLAUSE, COLON, DEFAULT_CLAUSE, R_BRACE, SWITCH_STMT};
 
 use super::info;
@@ -78,15 +78,14 @@ fn marked(clause: SyntaxNode<'_>, next: SyntaxNode<'_>) -> bool {
     let closing =
         std::iter::successors(clause.last_token(), |t| t.prev_token()).take_while(|t| t.kind() == R_BRACE);
     let tokens = next.first_token().into_iter().chain(closing);
-    tokens
-        .flat_map(tx0_syntax::SyntaxToken::leading_trivia)
-        .filter(|p| p.class() == TriviaClass::Comment)
-        .any(|comment| {
+    tokens.flat_map(SyntaxToken::leading_trivia).filter(|p| p.class() == TriviaClass::Comment).any(
+        |comment| {
             let text: String = String::from_utf8_lossy(comment.text())
                 .to_ascii_lowercase()
                 .chars()
                 .filter(char::is_ascii_alphabetic)
                 .collect();
             text.contains("fallthrough") || text.contains("fallsthrough")
-        })
+        },
+    )
 }
