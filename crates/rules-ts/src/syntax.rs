@@ -1,17 +1,19 @@
 //! Questions about JavaScript and TypeScript syntax that several rules ask.
 
 use tx0_rule::Context;
+
+use crate::scope::{BindingKind, Scopes, Target};
 use tx0_syntax::{Element, SyntaxKind, SyntaxNode, SyntaxToken};
 use tx0_ts::kind::{
-    ARG_LIST, ARRAY_EXPR, ARROW_FUNCTION, ASSIGN_EXPR, AWAIT_EXPR, BANG, BIGINT, BINARY_EXPR, BLOCK,
-    BREAK_STMT, CALL_EXPR, CASE_CLAUSE, CATCH_CLAUSE, CLASS_EXPR, COLON, COMMA, COMPUTED_NAME, CONSTRUCTOR,
-    CONTINUE_STMT, DEFAULT_CLAUSE, DELETE_KW, DO_STMT, EQ, EXPR_STMT, FALSE_KW, FINALLY_CLAUSE, FOR_IN_STMT,
-    FOR_OF_STMT, FOR_STMT, FUNCTION_DECL, FUNCTION_EXPR, GET_ACCESSOR, IDENT, IF_STMT, IMPORT_CALL,
-    LABELED_STMT, LITERAL, MEMBER_EXPR, METHOD, MINUS, MINUS2, MODULE_BLOCK, NAME_REF, NEW_EXPR,
-    NO_SUBST_TEMPLATE, NULL_KW, NUMBER, OBJECT_EXPR, PARAM_LIST, PAREN_EXPR, PLUS2, POSTFIX_EXPR,
-    PREFIX_EXPR, PROPERTY_DECL, QUESTION, REGEX, RETURN_STMT, SEMICOLON, SET_ACCESSOR, SOURCE_FILE, STAR,
-    STATIC_BLOCK, STRING, SWITCH_STMT, TAGGED_TEMPLATE_EXPR, TEMPLATE_EXPR, THROW_STMT, TRUE_KW, TRY_STMT,
-    TYPE_ANNOTATION, TYPE_PARAMS, WHILE_STMT, YIELD_EXPR,
+    ARG_LIST, ARRAY_EXPR, ARROW_FUNCTION, ASSIGN_EXPR, ASYNC_KW, AWAIT_EXPR, BANG, BIGINT, BINARY_EXPR,
+    BLOCK, BREAK_STMT, CALL_EXPR, CASE_CLAUSE, CATCH_CLAUSE, CLASS_BODY, CLASS_EXPR, COLON, COMMA,
+    COMPUTED_NAME, CONSTRUCTOR, CONTINUE_STMT, DEFAULT_CLAUSE, DELETE_KW, DO_STMT, EQ, EXPR_STMT, FALSE_KW,
+    FINALLY_CLAUSE, FOR_IN_STMT, FOR_OF_STMT, FOR_STMT, FUNCTION_DECL, FUNCTION_EXPR, GET_ACCESSOR, IDENT,
+    IF_STMT, IMPORT_CALL, LABELED_STMT, LITERAL, MEMBER_EXPR, METHOD, MINUS, MINUS2, MODULE_BLOCK, NAME,
+    NAME_REF, NEW_EXPR, NO_SUBST_TEMPLATE, NULL_KW, NUMBER, OBJECT_EXPR, PARAM_LIST, PAREN_EXPR, PLUS2,
+    POSTFIX_EXPR, PREFIX_EXPR, PROPERTY_DECL, QUESTION, QUESTION_DOT, REGEX, RETURN_STMT, SEMICOLON,
+    SET_ACCESSOR, SOURCE_FILE, STAR, STATIC_BLOCK, STRING, SWITCH_STMT, TAGGED_TEMPLATE_EXPR, TEMPLATE_EXPR,
+    THIS_EXPR, THROW_STMT, TRUE_KW, TRY_STMT, TYPE_ANNOTATION, TYPE_PARAMS, WHILE_STMT, YIELD_EXPR,
 };
 
 /// Nodes whose body runs as a function of its own, later or never, rather than as part of
@@ -507,6 +509,95 @@ pub(crate) fn contains_comment(node: SyntaxNode<'_>) -> bool {
     node.tokens()
         .skip(1)
         .any(|t| t.leading_trivia().any(|p| p.class() != tx0_syntax::TriviaClass::Whitespace))
+}
+
+/// The name a call or `new` expression calls: the identifier of a plain name, or the last
+/// name of a member access, as `log` in `console.log(x)`.
+pub(crate) fn callee_name(call: SyntaxNode<'_>) -> Option<&str> {
+    let callee = callee(call)?;
+    match callee.kind() {
+        k if k == NAME_REF || k == MEMBER_EXPR => {
+            callee.last_token().filter(|t| is_name_token(*t)).map(token_str)
+        }
+        _ => None,
+    }
+}
+
+/// Whether a token can be a name, as any keyword after `.` can.
+pub(crate) fn is_name_token(token: SyntaxToken<'_>) -> bool {
+    token.kind() == IDENT || tx0_ts::kind::KEYWORDS.contains(token.kind())
+}
+
+/// The object and the member name of a member access `object.name` or `object?.name`, or
+/// `None` for other expressions and private names.
+pub(crate) fn member(expr: SyntaxNode<'_>) -> Option<(SyntaxNode<'_>, &str)> {
+    let expr = unparen(expr);
+    if expr.kind() != MEMBER_EXPR {
+        return None;
+    }
+    let name = expr.last_token().filter(|t| is_name_token(*t))?;
+    Some((expr.first_child()?, token_str(name)))
+}
+
+/// The innermost function around a node, as listed in [`FUNCTIONS`].
+pub(crate) fn enclosing_function(node: SyntaxNode<'_>) -> Option<SyntaxNode<'_>> {
+    node.ancestors().find(|a| FUNCTIONS.contains(&a.kind()))
+}
+
+/// Whether a call certainly returns a promise, because it calls an async function of this
+/// file: a function declaration or a `const` initialized with a function expression or
+/// arrow function, declared `async`, or an async method of the enclosing class called on
+/// `this`. Async generators return iterators and do not count.
+pub(crate) fn calls_local_async(scopes: &Scopes<'_>, call: SyntaxNode<'_>) -> bool {
+    if call.kind() != CALL_EXPR || call.child_token(QUESTION_DOT).is_some() {
+        return false;
+    }
+    let Some(callee) = callee(call) else { return false };
+    if callee.kind() == NAME_REF {
+        let Target::Variable(var) = scopes.resolve(callee) else { return false };
+        let mut bindings = scopes.bindings(var);
+        let (Some(binding), None) = (bindings.next(), bindings.next()) else { return false };
+        if scopes.references(var).any(|r| r.access.writes()) {
+            return false;
+        }
+        return match binding.kind {
+            BindingKind::Function => is_async_function(binding.node),
+            BindingKind::Const => {
+                binding.node.first_child().is_some_and(|n| n.kind() == NAME)
+                    && binding.node.children().last().map(unparen).is_some_and(is_async_function)
+            }
+            _ => false,
+        };
+    }
+    let Some((object, name)) = member(callee) else { return false };
+    if unparen(object).kind() != THIS_EXPR {
+        return false;
+    }
+    let Some(class_body) = this_class_body(callee) else { return false };
+    let mut methods =
+        class_body.children().filter(|m| member_name_token(*m).is_some_and(|t| token_str(t) == name));
+    match (methods.next(), methods.next()) {
+        (Some(method), None) => method.kind() == METHOD && is_async_function(method),
+        _ => false,
+    }
+}
+
+/// Whether a function declaration, expression, arrow function or method is `async` and not
+/// a generator.
+pub(crate) fn is_async_function(node: SyntaxNode<'_>) -> bool {
+    [FUNCTION_DECL, FUNCTION_EXPR, ARROW_FUNCTION, METHOD].contains(&node.kind())
+        && node.child_token(ASYNC_KW).is_some()
+        && node.child_token(STAR).is_none()
+}
+
+/// The body of the class whose instance `this` is at a node: the class around the nearest
+/// enclosing function that has its own `this`, if that function is a method, accessor,
+/// constructor, field initializer or static block of a class.
+pub(crate) fn this_class_body(node: SyntaxNode<'_>) -> Option<SyntaxNode<'_>> {
+    let function = node.ancestors().find(|a| FUNCTIONS.contains(&a.kind()) && a.kind() != ARROW_FUNCTION)?;
+    let body = function.parent()?;
+    (body.kind() == CLASS_BODY && function.kind() != FUNCTION_DECL && function.kind() != FUNCTION_EXPR)
+        .then_some(body)
 }
 
 #[cfg(test)]
