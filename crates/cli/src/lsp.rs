@@ -13,7 +13,7 @@ use tx0_config::{Config, Effective, resolve};
 use tx0_diagnostics::{Finding, LineIndex, Severity, Span};
 use tx0_json::{Number, Value};
 use tx0_rpc::{Error as RpcError, HeaderReader, Message, codes, write_header_framed};
-use tx0_rule::{Rule, analyze, finish};
+use tx0_rule::{Rule, analyze_in, finish};
 
 use crate::check::{CONFIG_FILE, checker, load_config};
 use crate::{Context, Error};
@@ -196,7 +196,9 @@ impl Server<'_> {
             .iter()
             .filter_map(|e| pack.rules.iter().find(|r| r.info().id == e.rule).map(|r| (r.as_ref(), e)))
             .collect();
-        let report = finish(analyze(pack, &rules, &path, &document.text), &path, self.context.today);
+        let facts = tx0_check::project_facts(&self.root, &path, &rules);
+        let report =
+            finish(analyze_in(pack, &rules, &path, &document.text, &facts), &path, self.context.today);
         let mut findings = report.findings;
         findings.extend(report.problems);
         tx0_diagnostics::sort_findings(&mut findings);
