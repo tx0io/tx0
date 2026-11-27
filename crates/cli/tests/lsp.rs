@@ -273,7 +273,7 @@ fn changes_saves_and_closes_update_the_diagnostics() {
 #[test]
 fn documents_outside_the_root_or_of_no_language_are_left_alone() {
     let project = Project::new();
-    let outside = format!("file://{}", project.outside("elsewhere/main.go").display());
+    let outside = common::file_uri(&project.outside("elsewhere/main.go"));
     let messages = Session::default()
         .initialize(&project)
         .open(&outside, "go", "package main\n\nfunc main() {\n\tx := 1\n\tx = x\n}\n")

@@ -132,8 +132,16 @@ impl Project {
     }
 
     pub(crate) fn uri(&self, rel: &str) -> String {
-        format!("file://{}", self.root().join(rel).display())
+        file_uri(&self.root().join(rel))
     }
+}
+
+/// The `file://` URI of an absolute path, as editors send it: `file:///home/x` on Unix and
+/// `file:///C:/Users/x` on Windows, without the `\\?\` of canonical Windows paths.
+pub(crate) fn file_uri(path: &std::path::Path) -> String {
+    let text = path.display().to_string();
+    let text = text.strip_prefix(r"\\?\").unwrap_or(&text).replace('\\', "/");
+    if text.starts_with('/') { format!("file://{text}") } else { format!("file:///{text}") }
 }
 
 /// Whether `git` can be run.
