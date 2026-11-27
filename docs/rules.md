@@ -301,12 +301,16 @@ finds and why it is precise.
 | Rule | Tier | Level | Tags | Finds |
 |---|---|---|---|---|
 | `tx0/java:abs-of-hash` | default | warning | bug | `Math.abs` of a hash code or random number, which can still be negative |
+| `tx0/java:ambiguous-injection-constructors` | default | error | bug | more than one constructor of a class is marked @Autowired, which Spring rejects |
 | `tx0/java:append-object-stream` | default | error | bug | an ObjectOutputStream appends to a file, adding a second stream header that readers reject |
 | `tx0/java:arithmetic-comparator` | default | error | bug | a reference to max, min or sum is passed where a comparator is expected |
 | `tx0/java:array-equals` | default | warning | bug | arrays are compared with `equals`, which compares references |
+| `tx0/java:assertion-type-mismatch` | default | error | bug | an assertion compares a string with a number or truth value, which are never equal |
 | `tx0/java:atomic-equals` | default | warning | bug | `equals` is called on an atomic number, which compares identity rather than values |
+| `tx0/java:cache-put-and-cacheable` | default | error | bug | a method is both @Cacheable and @CachePut, which ask for opposite things |
 | `tx0/java:char-as-capacity` | default | warning | bug | a character passed to a string builder's constructor sets its capacity, not its content |
 | `tx0/java:compare-min-value` | default | warning | bug | a comparison method returns `Integer.MIN_VALUE`, which stays negative when negated |
+| `tx0/java:competing-test-annotations` | default | error | bug | a test method carries @Test together with another annotation that makes it a test |
 | `tx0/java:constant-overflow` | default | warning | bug | arithmetic on `int` constants overflows before the result is widened |
 | `tx0/java:dereference-of-null` | default | error | bug | a variable is dereferenced right where a test has shown it to be null |
 | `tx0/java:doubled-unary` | default | warning | bug | a unary `!`, `-` or `+` is applied twice in a row and cancels out |
@@ -315,6 +319,9 @@ finds and why it is precise.
 | `tx0/java:duration-unit-mismatch` | default | error | bug | an amount converted to one time unit is passed together with another TimeUnit |
 | `tx0/java:equals-swapped-fields` | default | error | bug | equals compares a field of this object with a differently named field of the other |
 | `tx0/java:equals-unrelated-type` | default | warning | bug | `equals` compares a string or box with a value of another type, which is never equal |
+| `tx0/java:final-proxied-class` | default | error | bug | a class that the framework subclasses at run time is final, or an entity has final methods |
+| `tx0/java:finalize-overload` | default | warning | bug | a method named finalize has parameters or a result, so the runtime never calls it |
+| `tx0/java:finalizers-on-exit` | default | error | bug | runFinalizersOnExit is called, which is unsafe and no longer exists in current JDKs |
 | `tx0/java:finally-jump` | default | warning | bug | `return`, `break` or `continue` leaves a `finally` block |
 | `tx0/java:format-arguments` | default | warning | bug | a format string and its arguments do not match |
 | `tx0/java:frozen-loop-condition` | default | error | bug | a loop tests only local variables that the loop never changes, so once entered it never ends |
@@ -347,6 +354,8 @@ finds and why it is precise.
 | `tx0/java:monitor-call-on-condition` | default | warning | bug, concurrency | `wait` or `notify` is called on a lock `Condition`, where `await` or `signal` was meant |
 | `tx0/java:monitor-on-thread` | default | warning | bug, concurrency | `wait`, `notify` or `notifyAll` is called on a `Thread`, whose monitor the runtime uses |
 | `tx0/java:negative-size-check` | default | warning | bug | a size or length is compared with 0 in a way that is always true or always false |
+| `tx0/java:nested-test-class-unmarked` | default | error | bug | an inner class with JUnit 5 tests lacks @Nested, so its tests never run |
+| `tx0/java:null-into-non-null` | default | error | bug | null is assigned to, or returned from, something annotated as never null |
 | `tx0/java:null-where-empty-expected` | default | warning | bug | `null` is passed to `Optional.of` or returned where an `Optional` is declared |
 | `tx0/java:out-of-range-comparison` | default | error | bug | a byte, short or char is compared with a constant outside its range, so the result never changes |
 | `tx0/java:out-of-range-date-field` | default | error | bug | a month, day, hour, minute or second is set to a number outside its range |
@@ -359,13 +368,19 @@ finds and why it is precise.
 | `tx0/java:regex-unmatchable-anchor` | default | error | bug | a ^ or $ in a regular expression stands where it can never match, so the pattern never matches |
 | `tx0/java:regex-unmatched-backreference` | default | error | bug | a pattern refers back to a capture that does not exist yet at that point |
 | `tx0/java:reused-stream` | default | error | bug | a stream kept in a variable is operated on a second time, which throws |
+| `tx0/java:same-value-assertion` | default | error | bug | an assertion compares a value with itself, so it can never fail |
+| `tx0/java:scheduled-pool-max-size` | default | warning | bug | the maximum pool size of a ScheduledThreadPoolExecutor is set, which has no effect |
 | `tx0/java:seeded-secure-random` | default | warning | security, cwe-336 | a `SecureRandom` gets a seed written in the source |
 | `tx0/java:self-assignment` | default | warning | bug | a variable is assigned to itself |
 | `tx0/java:self-bulk-operation` | default | warning | bug | a collection is passed to its own `addAll`, `removeAll`, `retainAll` or `containsAll` |
 | `tx0/java:shared-iterator-state` | default | warning | bug | each call of `iterator()` hands out the same object, so all loops share one position |
 | `tx0/java:shift-range` | default | warning | bug | a shift distance is outside the range of the shifted type |
 | `tx0/java:signed-byte-read` | default | warning | bug | `read()` of an input stream returns a signed byte, so bytes above 127 look like the end |
+| `tx0/java:skipped-junit-test` | default | error | bug | a JUnit 5 test method is private, static or returns a value, so JUnit silently skips it |
 | `tx0/java:split-metacharacter` | default | warning | bug | a string is split at a single regular expression metacharacter |
+| `tx0/java:spring-app-default-package` | default | error | bug | a Spring Boot application class is in the default package, so component scanning reads every class on the class path |
+| `tx0/java:spring-callback-shape` | default | error | bug | a method that Spring calls has a signature that Spring rejects or cannot use |
+| `tx0/java:static-member-annotation` | default | error | bug | an injection or validation annotation sits on a static field, where it is ignored |
 | `tx0/java:stray-semicolon-body` | default | warning | bug | the body of an `if`, `else` or loop is a lone `;` right after its head |
 | `tx0/java:swapped-assign-operator` | default | warning | bug | `=+`, `=-` or `=!` is written where `+=`, `-=` or `!=` was likely meant |
 | `tx0/java:thread-run` | default | warning | bug, concurrency | `Thread.run` is called where `start` was meant |
@@ -373,17 +388,20 @@ finds and why it is precise.
 | `tx0/java:unchecked-read-cast` | default | warning | bug | the result of `read()` is cast to `char` or `byte` before the end of input is checked |
 | `tx0/java:unclosed-resource` | default | warning | bug, cwe-772 | a file, socket or archive is opened into a local variable and never closed nor handed on |
 | `tx0/java:unconditional-self-call` | default | error | bug | a method calls itself before anything else runs, so it never returns |
+| `tx0/java:unfinished-test-check` | default | error | bug | an assertion or mock setup is started but never completed, so it checks or does nothing |
 | `tx0/java:unknown-path-variable` | default | error | bug | a path variable parameter names a variable that the path template does not have |
 | `tx0/java:unproxied-annotation` | default | warning | bug | a transaction, async or cache annotation sits on a private or static method, where a proxy cannot apply it |
 | `tx0/java:unsafe-lazy-init` | default | warning | bug, concurrency | a field is initialized lazily with a check outside the lock, but is not `volatile` |
 | `tx0/java:unthrown-exception` | default | warning | bug | an exception is created and dropped instead of thrown |
 | `tx0/java:untyped-to-array-cast` | default | warning | bug | the `Object[]` from `toArray()` is cast to a more specific array type |
 | `tx0/java:unused-stream` | default | warning | bug | a stream pipeline ends without a terminal operation, so none of its steps run |
+| `tx0/java:value-based-identity` | default | error | bug | values of a value-based class such as LocalDate or Optional are compared with == or != |
 | `tx0/java:week-year-pattern` | default | warning | bug | a date pattern with month and day uses `Y`, the week-based year, which is off by one around New Year |
 | `tx0/java:wrong-loop-direction` | default | warning | bug | a loop steps its counter away from the bound of its condition |
 | `tx0/java:zero-core-threads` | default | warning | bug, concurrency | a scheduled executor is built with a core pool size of 0, so its delayed tasks lack a thread |
 | `tx0/java:zero-divisor` | default | error | bug | an integer is divided by the literal 0, which throws an ArithmeticException |
 | `tx0/java:accessor-wrong-field` | recommended | warning | bug | a getter or setter reads or writes a different field than the one its name says |
+| `tx0/java:anonymous-collection-subclass` | recommended | warning | bug | a collection is filled in an anonymous subclass with an initializer block |
 | `tx0/java:any-origin-allowed` | recommended | warning | security, cwe-942 | cross-origin requests are allowed from every web site with `*` |
 | `tx0/java:array-to-string` | recommended | warning | bug | an array is turned into a string or hash code by identity |
 | `tx0/java:assert-side-effect` | recommended | warning | bug | the condition of an `assert` changes state, which happens only when assertions are enabled |
@@ -398,12 +416,14 @@ finds and why it is precise.
 | `tx0/java:command-from-strings` | recommended | warning | security, cwe-78 | an operating system command is built by joining strings at run time |
 | `tx0/java:compare-subtraction` | recommended | warning | bug | a comparison method returns a difference of two numbers, which can overflow and flip the sign |
 | `tx0/java:compare-to-constant` | recommended | warning | bug | the result of `compareTo` or `compare` is compared with 1 or -1 |
+| `tx0/java:compare-to-wrong-type` | recommended | warning | bug | compareTo takes another type than the class compares itself with, so Comparable never calls it |
 | `tx0/java:constant-iv` | recommended | warning | security, cwe-329 | an initialization vector is a constant or an array of zeros |
 | `tx0/java:cookie-protection-off` | recommended | warning | security, cwe-614, cwe-1004 | a cookie's `Secure` or `HttpOnly` flag is switched off or never switched on |
 | `tx0/java:dead-local-variable` | recommended | warning | smell | a local variable is never read or written after its declaration |
 | `tx0/java:dead-private-field` | recommended | warning | smell | nothing in its file reads or writes a private field |
 | `tx0/java:dead-private-type` | recommended | warning | smell | nothing in its file refers to a private nested type |
 | `tx0/java:default-typing-enabled` | recommended | warning | security, cwe-502 | JSON input is allowed to name the Java class it is turned into |
+| `tx0/java:duplicate-lifecycle-method` | recommended | warning | bug | a test class has two setup or teardown methods of the same kind, which run in no fixed order |
 | `tx0/java:empty-block` | recommended | warning | smell | a block of an `if`, `else`, `try`, `finally`, `synchronized` or initializer is empty |
 | `tx0/java:empty-catch` | recommended | warning | smell, cwe-390 | an exception is caught and ignored without a comment |
 | `tx0/java:equals-null` | recommended | warning | bug | `equals` is called with `null` |
@@ -420,16 +440,20 @@ finds and why it is precise.
 | `tx0/java:float-equality` | recommended | warning | bug | floating-point values are compared with `==` or `!=`, which rounding makes unreliable |
 | `tx0/java:float-increment` | recommended | warning | smell | a floating-point variable is changed with `++` or `--` |
 | `tx0/java:forgery-protection-off` | recommended | warning | security, cwe-352 | the protection against cross-site request forgery is switched off |
+| `tx0/java:fresh-get-instance` | recommended | warning | bug | a static getInstance() creates a new object on every call |
 | `tx0/java:hardcoded-credential` | recommended | warning | security, cwe-798 | a password or secret is written in the source as a string literal |
 | `tx0/java:hash-field-not-in-equals` | recommended | warning | bug | hashCode mixes in a field that equals ignores, so equal objects can hash differently |
 | `tx0/java:hashcode-without-equals` | recommended | warning | bug | a class overrides `hashCode` but not `equals` |
 | `tx0/java:identical-branches` | recommended | warning | bug | every branch of an if-else or conditional expression is the same |
 | `tx0/java:identity-map-value-key` | recommended | warning | bug | an IdentityHashMap is keyed by boxed numbers or strings, which are equal without being the same object |
 | `tx0/java:ignored-private-parameter` | recommended | warning | smell | a private method ignores one of its parameters |
+| `tx0/java:ignored-status-result` | recommended | warning | bug | a method that reports failure through its result is called and the result is dropped |
 | `tx0/java:incomplete-copy-constructor` | recommended | warning | bug | a copy constructor leaves out a field of its class |
 | `tx0/java:instanceof-covers-null` | recommended | warning | style | a value is compared with `null` right before an `instanceof` test that covers it |
+| `tx0/java:int-product-widened` | recommended | warning | bug | two ints are multiplied and the result is stored in a long, after it may already have overflowed |
 | `tx0/java:integer-division` | recommended | warning | bug | an integer division is converted to a floating-point number after the fraction is lost |
 | `tx0/java:internal-api-import` | recommended | warning | smell | a class of the JDK's internal packages is imported |
+| `tx0/java:iterator-next-without-end` | recommended | warning | bug | next() of an iterator neither checks for the end nor delegates, so it fails with the wrong exception |
 | `tx0/java:lock-on-get-class` | recommended | warning | bug, concurrency | a `synchronized` block locks `getClass()`, which differs between subclasses |
 | `tx0/java:modified-while-iterating` | recommended | warning | bug | a collection is changed inside an enhanced `for` loop over it |
 | `tx0/java:monitor-without-lock` | recommended | warning | bug, concurrency | `wait`, `notify` or `notifyAll` is called outside `synchronized` code |
@@ -456,6 +480,7 @@ finds and why it is precise.
 | `tx0/java:regex-replace-literal` | recommended | warning | performance | `replaceAll` is given a pattern with no regular expression syntax |
 | `tx0/java:regex-unicode-case-missing` | recommended | warning | bug | a regular expression ignores case for letters beyond ASCII without the flag that makes it do so |
 | `tx0/java:scale-sensitive-equals` | recommended | warning | bug | `BigDecimal.equals` is used, which also compares the scale, so `2.0` and `2.00` differ |
+| `tx0/java:shared-servlet-state` | recommended | warning | bug, security, cwe-362 | a servlet keeps per-request data in a mutable field that every thread sees |
 | `tx0/java:shared-unsafe-instance` | recommended | warning | bug, concurrency | a `static` field holds a formatter, calendar, digest or matcher, which is not thread-safe |
 | `tx0/java:short-crypto-key` | recommended | warning | security, cwe-326 | a key generator is set to a key size that can be broken |
 | `tx0/java:sign-extended-byte` | recommended | warning | bug | a signed byte is combined with shifted bits without a mask, so its sign bits overwrite them |
@@ -466,14 +491,17 @@ finds and why it is precise.
 | `tx0/java:string-to-string` | recommended | warning | style | a `String` is converted to a `String` with `toString()` |
 | `tx0/java:swallowed-interrupt` | recommended | warning | bug, concurrency | an `InterruptedException` is caught and the interrupt is lost |
 | `tx0/java:switch-fallthrough` | recommended | warning | bug | a `case` runs on into the next one without a comment saying it is meant |
+| `tx0/java:thread-as-runnable` | recommended | warning | bug | a Thread object is passed where only a Runnable task is needed |
 | `tx0/java:thread-without-task` | recommended | warning | bug, concurrency | a subclass of `Thread` neither overrides `run()` nor passes a task to its constructor |
 | `tx0/java:trust-all-certificates` | recommended | warning | security, cwe-295 | a certificate or host name check accepts everything |
 | `tx0/java:uncalled-private-method` | recommended | warning | smell | nothing in its file calls a private method |
 | `tx0/java:unchecked-optional-get` | recommended | warning | bug | the value of an `Optional` is taken with `get()` without checking that it is there |
 | `tx0/java:unhardened-xml-parser` | recommended | warning | security, cwe-611 | an XML parser factory is created without any setting that limits external entities |
 | `tx0/java:unlock-outside-finally` | recommended | warning | bug, concurrency | a lock is released outside a `finally` block, so an exception leaves it held |
+| `tx0/java:unsynchronized-getter` | recommended | warning | bug | a setter is synchronized but the matching getter is not, so readers may see stale values |
 | `tx0/java:unused-import` | recommended | warning | style | an imported name is not used in the file |
 | `tx0/java:volatile-compound` | recommended | warning | bug, concurrency | a `volatile` field is updated with `++`, `--` or a compound assignment, which is not atomic |
+| `tx0/java:wait-holding-two-locks` | recommended | warning | bug | wait() is called while two monitors are held, so the outer one stays locked while waiting |
 | `tx0/java:wait-outside-loop` | recommended | warning | bug, concurrency | `wait()` is called without a loop that checks the condition again |
 | `tx0/java:weak-crypto-algorithm` | recommended | warning | security, cwe-327, cwe-328 | a digest, cipher or protocol known to be broken is requested by name |
 | `tx0/java:world-writable-file` | recommended | warning | security, cwe-732 | a file is given permissions that let every user of the machine change or read it |
@@ -506,6 +534,7 @@ finds and why it is precise.
 | `tx0/java:hardcoded-ip-address` | strict | warning | smell | an IP address is written in the code as a string |
 | `tx0/java:implied-modifier` | strict | warning | style | a modifier states what the language already implies |
 | `tx0/java:import-on-demand` | strict | warning | style | every class of a package is imported with `*` |
+| `tx0/java:index-of-positive` | strict | warning | bug | the result of indexOf is compared with > 0, which misses a match at the start |
 | `tx0/java:inline-numeric-literal` | strict | warning | maintainability | a numeric literal other than a small common one is written inline instead of named |
 | `tx0/java:instantiable-utility-class` | strict | warning | smell | a class with only static members has an implicit public constructor |
 | `tx0/java:key-set-lookup` | strict | warning | performance | a loop over a map's keys looks each value up again with `get` |
@@ -551,6 +580,7 @@ finds and why it is precise.
 | `tx0/java:repeated-string-literal` | strict | warning | maintainability | the same string literal is written several times in a file |
 | `tx0/java:return-count` | strict | warning | maintainability | the number of `return` statements in a method is above the limit |
 | `tx0/java:return-fresh-local` | strict | warning | style | a local variable is returned or thrown right after it is declared |
+| `tx0/java:serializable-inner-class` | strict | warning | bug | a serializable inner class is not static, so serializing it also serializes its outer object |
 | `tx0/java:shared-temp-file` | strict | warning | security, cwe-377 | a temporary file is created with the default permissions of the process |
 | `tx0/java:stray-semicolon` | strict | warning | style | a semicolon stands alone where it does nothing |
 | `tx0/java:switch-shape` | strict | warning | style | a `switch` statement lacks a `default`, has it before other labels, or has fewer than three labels |

@@ -15,6 +15,7 @@ mod arithmetic_comparator;
 mod array_equals;
 mod array_to_string;
 mod assert_side_effect;
+mod assertion_type_mismatch;
 mod assignment_as_condition;
 mod atomic_equals;
 mod bare_block;
@@ -24,6 +25,7 @@ mod boolean_ternary;
 mod boxed_identity;
 mod boxing_constructor;
 mod broad_throw;
+mod cache_put_and_cacheable;
 mod catch_null_pointer;
 mod catch_rethrow;
 mod catch_throwable;
@@ -39,6 +41,8 @@ mod commented_out_code;
 mod compare_min_value;
 mod compare_subtraction;
 mod compare_to_constant;
+mod compare_to_overload;
+mod competing_test_annotations;
 mod concat_in_append;
 mod console_output;
 mod constant_interface;
@@ -53,9 +57,11 @@ mod default_typing_enabled;
 mod default_value_initializer;
 mod dereference_of_null;
 mod diamond;
+mod double_brace_initialization;
 mod doubled_unary;
 mod duplicate_condition;
 mod duplicate_factory_element;
+mod duplicate_lifecycle_method;
 mod duration_unit_mismatch;
 mod early_thread_start;
 mod empty_block;
@@ -73,14 +79,18 @@ mod exposed_static_state;
 mod externalizable_without_no_arg;
 mod facts;
 mod field_naming;
+mod final_proxied_class;
 mod finalize_call;
+mod finalize_overload;
 mod finalize_override;
 mod finalize_without_super;
+mod finalizers_on_exit;
 mod finally_jump;
 mod float_counter;
 mod float_equality;
 mod for_as_while;
 mod format_arguments;
+mod fresh_get_instance;
 mod generic_throws;
 mod hardcoded_credential;
 mod hardcoded_ip;
@@ -94,17 +104,21 @@ mod ignored_read_count;
 mod ignored_result;
 mod ignored_serial_version;
 mod ignored_serialization_hook;
+mod ignored_status_result;
 mod immutable_collection_mutation;
 mod impossible_mask;
 mod incomplete_copy_constructor;
+mod index_of_positive;
 mod inexact_bigdecimal_literal;
 mod instantiable_utility_class;
 mod int_bits_to_double;
+mod int_product_widened;
 mod integer_division;
 mod internal_api_import;
 mod invalid_regex;
 mod inverted_clamp;
 mod invisible_annotation_lookup;
+mod iterator_next_without_end;
 mod jdbc_index_zero;
 mod key_set_lookup;
 mod keyword_as_name;
@@ -129,6 +143,7 @@ mod loop_inequality;
 mod loop_never_entered;
 mod lost_exception_cause;
 mod magic_number;
+mod many_autowired_constructors;
 mod mask_with_zero;
 mod member_names_differ_by_case;
 mod method_named_like_class;
@@ -152,11 +167,13 @@ mod negated_equality;
 mod negative_size_check;
 mod nested_conditional;
 mod nested_switch;
+mod nested_test_class_unmarked;
 mod nested_try;
 mod notify_one;
 mod null_check_before_instanceof;
 mod null_from_compute;
 mod null_from_to_string;
+mod null_into_non_null;
 mod null_where_empty_expected;
 mod octal_literal;
 mod odd_remainder;
@@ -205,10 +222,14 @@ mod remove_in_ascending_loop;
 mod repeated_string;
 mod return_fresh_local;
 mod reused_stream;
+mod same_value_assertion;
 mod scale_sensitive_equals;
+mod scheduled_pool_max_size;
 mod seeded_secure_random;
 mod self_assignment;
 mod self_bulk_operation;
+mod serializable_inner_class;
+mod servlet_instance_field;
 mod shared_iterator_state;
 mod shared_temp_file;
 mod shared_unsafe_instance;
@@ -218,8 +239,12 @@ mod sign_extended_byte;
 mod signed_byte_read;
 mod single_pass_loop;
 mod single_use_random;
+mod skipped_junit_test;
 mod sleep_while_locked;
 mod split_metacharacter;
+mod spring_app_default_package;
+mod spring_handler_signature;
+mod static_member_annotation;
 mod stray_semicolon;
 mod stray_semicolon_body;
 mod string_identity;
@@ -230,6 +255,7 @@ mod swapped_assign_operator;
 mod switch_fallthrough;
 mod switch_shape;
 mod task_comment;
+mod thread_as_runnable;
 mod thread_run;
 mod thread_without_task;
 mod throw_in_finally;
@@ -245,12 +271,14 @@ mod unchecked_optional_get;
 mod unchecked_read_cast;
 mod unclosed_resource;
 mod unconditional_self_call;
+mod unfinished_test_check;
 mod unhardened_xml_parser;
 mod unknown_path_variable;
 mod unlock_outside_finally;
 mod unproxied_annotation;
 mod unsafe_lazy_init;
 mod unsupported_temporal_unit;
+mod unsynchronized_getter;
 mod unthrown_exception;
 mod untyped_to_array_cast;
 mod unused_import;
@@ -261,7 +289,9 @@ mod unused_private_field;
 mod unused_private_method;
 mod unused_private_type;
 mod unused_stream;
+mod value_based_identity;
 mod volatile_compound;
+mod wait_holding_two_locks;
 mod wait_outside_loop;
 mod weak_crypto_algorithm;
 mod week_year_pattern;
@@ -285,6 +315,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
     rules.extend(design());
     rules.extend(api_misuse());
     rules.extend(smells_and_conventions());
+    rules.extend(frameworks_and_tests());
     rules.extend(regular_expressions());
     rules.extend(local_bugs());
     rules
@@ -603,6 +634,41 @@ fn regular_expressions() -> Vec<Box<dyn Rule>> {
     ]
 }
 
+/// Framework and test code: Spring, JPA and `JUnit` annotations, concurrency contracts and API results.
+fn frameworks_and_tests() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(spring_handler_signature::SpringHandlerSignature::new()),
+        Box::new(cache_put_and_cacheable::CachePutAndCacheable::new()),
+        Box::new(static_member_annotation::StaticMemberAnnotation::new()),
+        Box::new(final_proxied_class::FinalProxiedClass::new()),
+        Box::new(same_value_assertion::SameValueAssertion::new()),
+        Box::new(unfinished_test_check::UnfinishedTestCheck::new()),
+        Box::new(assertion_type_mismatch::AssertionTypeMismatch::new()),
+        Box::new(ignored_status_result::IgnoredStatusResult::new()),
+        Box::new(iterator_next_without_end::IteratorNextWithoutEnd::new()),
+        Box::new(servlet_instance_field::ServletInstanceField::new()),
+        Box::new(wait_holding_two_locks::WaitHoldingTwoLocks::new()),
+        Box::new(unsynchronized_getter::UnsynchronizedGetter::new()),
+        Box::new(value_based_identity::ValueBasedIdentity::new()),
+        Box::new(serializable_inner_class::SerializableInnerClass::new()),
+        Box::new(compare_to_overload::CompareToOverload::new()),
+        Box::new(finalizers_on_exit::FinalizersOnExit::new()),
+        Box::new(finalize_overload::FinalizeOverload::new()),
+        Box::new(scheduled_pool_max_size::ScheduledPoolMaxSize::new()),
+        Box::new(fresh_get_instance::FreshGetInstance::new()),
+        Box::new(null_into_non_null::NullIntoNonNull::new()),
+        Box::new(competing_test_annotations::CompetingTestAnnotations::new()),
+        Box::new(skipped_junit_test::SkippedJunitTest::new()),
+        Box::new(duplicate_lifecycle_method::DuplicateLifecycleMethod::new()),
+        Box::new(nested_test_class_unmarked::NestedTestClassUnmarked::new()),
+        Box::new(spring_app_default_package::SpringAppDefaultPackage::new()),
+        Box::new(double_brace_initialization::DoubleBraceInitialization::new()),
+        Box::new(int_product_widened::IntProductWidened::new()),
+        Box::new(thread_as_runnable::ThreadAsRunnable::new()),
+        Box::new(index_of_positive::IndexOfPositive::new()),
+        Box::new(many_autowired_constructors::ManyAutowiredConstructors::new()),
+    ]
+}
 
 
 
