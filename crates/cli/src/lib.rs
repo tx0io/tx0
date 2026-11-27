@@ -157,7 +157,13 @@ fn take_value(args: &mut Vec<&str>, name: &str) -> Result<Option<usize>, Error> 
     Ok(Some(parsed))
 }
 
+/// The one optional path of a command. Anything that looks like an option is not a path: a
+/// mistyped option would otherwise be reported as a missing file. A path that starts with
+/// `-` can be written as `./-name`.
 fn one_path(args: &[&str]) -> Result<PathBuf, Error> {
+    if let Some(option) = args.iter().find(|a| a.starts_with('-')) {
+        return Err(Error::Usage(format!("unknown option `{option}`")));
+    }
     match args {
         [] => Ok(PathBuf::from(".")),
         [path] => Ok(PathBuf::from(path)),

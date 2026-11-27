@@ -82,9 +82,15 @@ fn tree_shows_directory_fingerprints() {
 #[test]
 fn malformed_command_lines_are_usage_errors() {
     let fx = Fixture::new();
-    for args in
-        [&["frobnicate"][..], &["diff", "only-one"], &["tree", ".", "--depth"], &["tree", "--depth", "x"]]
-    {
+    for args in [
+        &["frobnicate"][..],
+        &["diff", "only-one"],
+        &["tree", ".", "--depth"],
+        &["tree", "--depth", "x"],
+        &["check", "--formt", "json"],
+        &["fix", "--usafe"],
+        &["status", "-v"],
+    ] {
         assert!(matches!(fx.run(args), Err(Error::Usage(_))), "{args:?}");
     }
     assert!(fx.run(&["help"]).unwrap().starts_with("usage: tx0"));
