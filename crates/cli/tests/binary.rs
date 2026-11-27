@@ -321,11 +321,12 @@ fn since_reports_only_changed_lines_and_untracked_files() {
         .collect();
     assert_eq!(found, [("main.go".to_owned(), 8), ("new.go".to_owned(), 3)]);
 
+    // Only the changed files are checked: main.go and new.go, not old.go.
     let human = project.tx0(&["check", "--since", "HEAD"]);
     assert!(
         human
             .stdout
-            .ends_with("2 findings in 2 files; 3 files checked, 3 from the cache, 0 findings suppressed\n"),
+            .ends_with("2 findings in 2 files; 2 files checked, 2 from the cache, 0 findings suppressed\n"),
         "{}",
         human.stdout
     );

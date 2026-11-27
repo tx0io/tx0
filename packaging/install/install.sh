@@ -19,23 +19,39 @@ say() { printf 'tx0: %s\n' "$*" >&2; }
 fail() { say "$*"; exit 1; }
 has() { command -v "$1" > /dev/null 2>&1; }
 
-# download URL FILE
+# download DIR URL...: saves each URL in DIR under its last path segment. One process
+# fetches all of them, so the connections (and the redirect to the asset host) are set up
+# once; curl 7.66 and later fetch them side by side, over one HTTP/2 connection where the
+# server offers it.
 download() {
+  to=$1
+  shift
   if has curl; then
-    curl --proto '=https' --tlsv1.2 -fsSL "$1" -o "$2"
+    set -- "$@" --
+    while [ "$1" != -- ]; do
+      set -- "$@" "$1" -o "$to/${1##*/}"
+      shift
+    done
+    shift
+    parallel=
+    case $(curl --version | sed -n '1s/^curl \([0-9]*\)\.\([0-9]*\).*/\1 \2/p') in
+      [8-9]\ * | [1-9][0-9]\ * | 7\ 6[6-9] | 7\ [7-9][0-9]) parallel=--parallel ;;
+    esac
+    curl --proto '=https' --tlsv1.2 -fsSL $parallel "$@"
   elif has wget; then
-    wget --https-only -q "$1" -O "$2"
+    wget --https-only -q -P "$to" "$@"
   else
     fail "needs curl or wget to download"
   fi
 }
 
-# the tag of the latest release, from where github.com/.../releases/latest redirects to
+# the tag of the latest release, from where github.com/.../releases/latest redirects to;
+# the redirect is read, not followed, which saves loading the release page
 latest() {
   if has curl; then
-    url=$(curl --proto '=https' --tlsv1.2 -fsSLI -o /dev/null -w '%{url_effective}' "$repo/releases/latest")
+    url=$(curl --proto '=https' --tlsv1.2 -fsSI -o /dev/null -w '%{redirect_url}' "$repo/releases/latest")
   else
-    url=$(wget --https-only -q -S --spider "$repo/releases/latest" 2>&1 | sed -n 's/^ *[Ll]ocation: *//p' | tail -n 1)
+    url=$(wget --https-only -q -S --spider --max-redirect=0 "$repo/releases/latest" 2>&1 | sed -n 's/^ *[Ll]ocation: *//p' | tail -n 1)
   fi
   tag=${url##*/tag/}
   case $tag in v[0-9]*) printf '%s\n' "$tag" ;; *) fail "could not find the latest release at $repo/releases" ;; esac
@@ -81,8 +97,9 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT INT TERM
 
 say "downloading tx0 ${tag#v} for $target"
-download "$base/$name.tar.gz" "$tmp/$name.tar.gz" || fail "could not download $name.tar.gz from $base"
-download "$base/$name.tar.gz.sha256" "$tmp/$name.tar.gz.sha256" || fail "could not download the SHA-256 sum of $name.tar.gz"
+download "$tmp" "$base/$name.tar.gz" "$base/$name.tar.gz.sha256" ||
+  fail "could not download $name.tar.gz and its SHA-256 sum from $base"
+[ -s "$tmp/$name.tar.gz.sha256" ] || fail "could not download the SHA-256 sum of $name.tar.gz"
 
 want=$(cut -d ' ' -f 1 < "$tmp/$name.tar.gz.sha256")
 got=$(sha256 "$tmp/$name.tar.gz")

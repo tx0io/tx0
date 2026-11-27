@@ -15,6 +15,7 @@ use tx0_json::Value;
 use tx0_rule::FileReport;
 use tx0_store::{Config as StoreConfig, SegmentStore};
 
+use crate::changes::Base;
 use crate::report::{self, Options};
 use crate::{Context, Error, Target, refreshed, timed, within};
 
@@ -73,6 +74,11 @@ impl<'a> Tree<'a> {
     /// Refreshes the index and checks the files within `scope` (all for an empty scope).
     pub(crate) fn check(&self, scope: &[String]) -> Result<Checked, Error> {
         let (index, _) = refreshed(&self.root, self.context)?;
+        self.check_index(&index, scope)
+    }
+
+    /// Checks the files of an index that are within `scope` (all for an empty scope).
+    pub(crate) fn check_index(&self, index: &tx0_index::Index, scope: &[String]) -> Result<Checked, Error> {
         let scoped: Vec<tx0_index::Entry>;
         let files = if scope.is_empty() {
             index.entries()
@@ -92,7 +98,7 @@ impl<'a> Tree<'a> {
             .filter_map(|path| Some((path.to_owned(), fs::read_to_string(self.root.join(path)).ok()?)))
             .collect();
         let ids = finding_ids(&all);
-        Ok(Checked { report, all, ids, texts, scope: scope.to_vec() })
+        Ok(Checked { report, all, ids, texts, scope: scope.to_vec(), since: None })
     }
 
     /// Checks `text` as the content of `path`, through the cache.
@@ -118,6 +124,9 @@ pub(crate) struct Checked {
     pub(crate) texts: BTreeMap<String, String>,
     /// What was checked; empty for the whole tree.
     pub(crate) scope: Vec<String>,
+    /// With `--since` or `--changed`, the changed files, which alone were checked, and what
+    /// they were at the revision.
+    pub(crate) since: Option<Base>,
 }
 
 impl Checked {
@@ -127,7 +136,12 @@ impl Checked {
 
     /// Whether a path was part of this check.
     pub(crate) fn contains_path(&self, path: &str) -> bool {
-        within(&self.scope, path)
+        within(&self.scope, path) && self.since.as_ref().is_none_or(|base| base.changed().contains(path))
+    }
+
+    /// Whether only part of the tree was checked.
+    pub(crate) fn is_partial(&self) -> bool {
+        !self.scope.is_empty() || self.since.is_some()
     }
 
     /// The finding with an id given on the command line or in a tool call.
@@ -155,7 +169,7 @@ pub(crate) fn run(
 ) -> Result<(), Error> {
     let rules = checker();
     let tree = Tree::open(&target.root, &rules, context, options.tier)?;
-    let checked = tree.check(&target.scope)?;
+    let checked = report::check(&tree, &target.scope, options)?;
     let outcome = report::select(&tree, &checked, options)?;
     let rendered = report::render(&tree, &checked, &outcome, options.format);
     out.write_all(rendered.as_bytes()).map_err(|e| Error::Io(PathBuf::from("<output>"), e))?;
