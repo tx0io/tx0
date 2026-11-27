@@ -680,15 +680,6 @@ impl Analysis for PathAnalysis<'_, '_> {
             for &param in params {
                 d.remove(param);
             }
-            // An allocation passed on to a parameter is owned through the parameter from
-            // here on, so that facts lost when paths are merged in a loop lose the
-            // allocation rather than leave it with a value nothing frees any more.
-            for &a in &target.args {
-                if params.contains(&a) {
-                    continue;
-                }
-                d.remove_tag(a, Tag::Owned);
-            }
             for (i, facts) in passed.into_iter().enumerate() {
                 let Some(&param) = params.get(i + offset) else { continue };
                 for (tag, payload) in facts {
@@ -818,6 +809,36 @@ pub(crate) fn worth_solving(body: &Body) -> bool {
     })
 }
 
+/// The values passed into a loop: arguments of edges that go back to a block at or before
+/// their source in reverse postorder. Facts about them are merged at every turn of the
+/// loop, so an allocation held by one of them is not reported as lost: the merge may have
+/// dropped what released it, as when a loop rotates its buffers.
+fn loop_carried(body: &Body) -> Vec<ValueId> {
+    let mut out = Vec::new();
+    for id in body.block_ids() {
+        for (edge, _) in body.block(id).term.edges() {
+            if edge.block <= id {
+                out.extend(edge.args.iter().copied());
+            }
+        }
+    }
+    // Values that enter a loop header from before the loop are carried as well.
+    let headers: Vec<BlockId> = body
+        .block_ids()
+        .flat_map(|id| body.block(id).term.edges().filter(move |(e, _)| e.block <= id).map(|(e, _)| e.block))
+        .collect();
+    for id in body.block_ids() {
+        for (edge, _) in body.block(id).term.edges() {
+            if headers.contains(&edge.block) {
+                out.extend(edge.args.iter().copied());
+            }
+        }
+    }
+    out.sort_unstable();
+    out.dedup();
+    out
+}
+
 /// Whether a load through a null constant only computes an offset, as
 /// `data - null_ptr->member` does with an array member: its value is used in address
 /// arithmetic and nothing else.
@@ -894,6 +915,7 @@ impl<'b> Paths<'b> {
         let mut out = Vec::new();
         let mut undefined_seen: Vec<ValueId> = Vec::new();
         let mut leaked_sites: Vec<u32> = Vec::new();
+        let looped = loop_carried(body);
         let released_in =
             |disjuncts: &[Disjunct], value: ValueId| disjuncts.iter().find_map(|d| Facts::released(d, value));
         self.visit(body, |point, disjuncts| {
@@ -956,7 +978,11 @@ impl<'b> Paths<'b> {
                         }
                         for d in disjuncts {
                             for (value, site, resource) in leaked(facts, d, values) {
-                                if leaked_sites.contains(&site) {
+                                let carried = d
+                                    .owners(pack(site, resource))
+                                    .iter()
+                                    .any(|o| looped.binary_search(o).is_ok());
+                                if leaked_sites.contains(&site) || carried {
                                     continue;
                                 }
                                 let Some(name) = name_of(body, value) else { continue };

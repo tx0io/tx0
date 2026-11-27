@@ -66,8 +66,15 @@ impl Rule for MacroRepeatsSideEffect {
                     })
                 })
                 .collect();
+            let (start, end) = repeated.origin;
+            // A macro of the file defined with the operator in its body is not given it.
+            let in_definition = covering(cx.tree().root(), start, end).is_some_and(|n| {
+                std::iter::once(n).chain(n.ancestors()).any(|a| a.kind() == tx0_c::kind::DEFINE_DIRECTIVE)
+            });
+            if in_definition {
+                continue;
+            }
             if let [first, _, ..] = copies.as_slice() {
-                let (start, end) = repeated.origin;
                 let operator = cx.text().get(start as usize..end as usize).unwrap_or("").to_owned();
                 found.push((*first, repeated.macro_name.clone(), operator, copies.len()));
             }
