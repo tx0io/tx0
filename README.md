@@ -263,8 +263,10 @@ The chart above shows `tx0 check` with a release build and a fresh cache, measur
 Go ran with the default configuration, then 16 rules, on a ThinkPad T14s (Ryzen 7 PRO
 4750U) with other builds running; Python ran with tier `all`. Times will change as rules
 are added.
-`tx0 check --timings` prints where the time goes, and `cargo xtask bench <dir>...` measures
-`tx0 status` on your own trees.
+`tx0 check --timings` prints where the time goes. `cargo xtask bench check <dir>...` measures
+cold and warm `tx0 check` on your own trees, `cargo xtask bench <dir>...` measures
+`tx0 status`, and `cargo xtask bench` checks the budgets of single stages on the sample
+files of the repository, as CI does.
 
 ## Principles
 
