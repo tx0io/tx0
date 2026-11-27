@@ -77,6 +77,7 @@ mod loop_past_array_end;
 mod lowercase_long_suffix;
 mod macro_body_unparenthesized;
 mod macro_parameter_unparenthesized;
+mod macro_repeats_side_effect;
 mod malloc_strlen;
 mod memset_swapped;
 mod memset_value_truncated;
@@ -281,6 +282,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(string_literal_pointer::StringLiteralPointer::new()),
         Box::new(mixed_declarators::MixedDeclarators::new()),
         Box::new(setjmp_longjmp::SetjmpLongjmp::new()),
+        Box::new(macro_repeats_side_effect::MacroRepeatsSideEffect::new()),
     ]
 }
 
@@ -482,6 +484,6 @@ fn defined_name(def: SyntaxNode<'_>) -> Option<(String, SyntaxNode<'_>)> {
 }
 
 /// Whether a path ends in the extension, in any case.
-fn has_extension(path: &str, extension: &str) -> bool {
+pub(crate) fn has_extension(path: &str, extension: &str) -> bool {
     std::path::Path::new(path).extension().is_some_and(|e| e.eq_ignore_ascii_case(extension))
 }
