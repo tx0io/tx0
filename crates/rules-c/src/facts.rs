@@ -289,6 +289,20 @@ impl Calls {
         ids.sort();
         ids.into_iter().filter_map(|id| Call::of(tree.node(id))).collect()
     }
+
+    /// The calls of a file to names that start with any of the prefixes, in text order.
+    pub(crate) fn prefixed<'a>(cx: &Context<'a>, prefixes: &[&[u8]]) -> Vec<Call<'a>> {
+        let calls = cx.shared(Self::new);
+        let tree = cx.tree();
+        let mut ids: Vec<NodeId> = Vec::new();
+        for prefix in prefixes {
+            let start = calls.by_name.partition_point(|(n, _)| n.as_slice() < *prefix);
+            ids.extend(calls.by_name[start..].iter().take_while(|(n, _)| n.starts_with(prefix)).map(|e| e.1));
+        }
+        ids.sort();
+        ids.dedup();
+        ids.into_iter().filter_map(|id| Call::of(tree.node(id))).collect()
+    }
 }
 
 #[cfg(test)]

@@ -83,6 +83,13 @@ pub(crate) fn uses(tree: &tx0_syntax::SyntaxTree, names: &[&[u8]]) -> Vec<u32> {
     counts
 }
 
+/// How often each of the names occurs in the code of a node, as [`uses`] counts.
+pub(crate) fn uses_in(node: tx0_syntax::SyntaxNode<'_>, names: &[&[u8]]) -> Vec<u32> {
+    let mut counts = vec![0; names.len()];
+    count_in(node, names, &mut counts);
+    counts
+}
+
 fn count_in(node: tx0_syntax::SyntaxNode<'_>, names: &[&[u8]], counts: &mut [u32]) {
     let tree = node.tree();
     let text = tree.text();

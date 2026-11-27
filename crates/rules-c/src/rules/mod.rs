@@ -14,18 +14,27 @@ use crate::syntax::{has_directive, in_macro_use, recovered};
 mod alloca_call;
 mod allocation_size_product;
 mod array_drops_terminator;
+mod assert_side_effect;
 mod assignment_in_condition;
 mod bitwise_precedence;
+mod boolean_expression_complexity;
 mod boolean_literal_comparison;
+mod char_compared_with_eof;
 mod check_after_dereference;
+mod check_then_open;
+mod chroot_without_chdir;
 mod collapsible_if;
 mod comma_in_condition;
+mod commented_out_code;
+mod comparison_result_as_one;
 mod constant_assignment_condition;
 mod constant_if_condition;
 mod constant_index_out_of_bounds;
 mod constant_overflow;
 mod constant_size_exceeds_array;
 mod copy_onto_itself;
+mod ctype_plain_char;
+mod cyclomatic_complexity;
 mod default_not_last;
 mod discarded_allocation;
 mod division_by_zero;
@@ -39,40 +48,67 @@ mod empty_if_body;
 mod empty_loop_body;
 mod empty_parameter_list;
 mod erased_before_free;
+mod errno_not_cleared;
 mod expression_without_effect;
 mod fallthrough;
+mod feof_loop;
+mod file_length;
 mod floating_equality;
 mod floating_loop_counter;
 mod format_arguments;
+mod format_from_variable;
 mod free_non_heap;
 mod free_pointer_offset;
+mod function_length;
 mod gets;
+mod getwd;
 mod goto_into_block;
+mod hardcoded_password;
 mod identical_branches;
 mod identical_operands;
+mod ignored_privilege_change;
 mod impossible_condition;
+mod insecure_temporary_file;
 mod integer_division_to_floating;
 mod leak_on_early_return;
 mod local_address_in_global;
 mod loop_counter_assigned;
 mod loop_past_array_end;
 mod lowercase_long_suffix;
+mod macro_body_unparenthesized;
+mod macro_parameter_unparenthesized;
 mod malloc_strlen;
 mod memset_swapped;
+mod memset_value_truncated;
 mod misleading_indentation;
+mod missing_include_guard;
+mod mixed_declarators;
 mod negative_left_shift;
 mod nested_conditional;
 mod nested_sizeof;
+mod nesting_depth;
+mod non_reentrant_function;
 mod not_precedence;
 mod null_dereference;
+mod old_style_definition;
+mod open_create_without_mode;
+mod parameter_count;
+mod predictable_random_secret;
+mod printf_writes_count;
+mod putenv_local_buffer;
 mod realloc_same_pointer;
 mod redundant_boolean_conditional;
+mod register_storage;
 mod release_mismatch;
 mod remainder_by_one;
+mod return_count;
 mod return_local_address;
 mod reversed_compound_assignment;
 mod scanf_unbounded_string;
 mod self_assignment;
+mod setjmp_longjmp;
+mod shadowed_variable;
+mod shell_command_from_variable;
 mod shift_into_sign_bit;
 mod shift_range;
 mod signed_one_bit_field;
@@ -81,21 +117,32 @@ mod sizeof_pointer_allocation;
 mod sizeof_pointer_length;
 mod sprintf_reads_destination;
 mod sscanf_unbounded_string;
+mod stray_semicolon;
 mod string_comparison;
+mod string_literal_pointer;
 mod string_literal_write;
+mod strlen_in_loop_condition;
 mod strncat_size;
+mod strncmp_short_length;
 mod strncpy_source_length;
 mod switch_without_default;
+mod tls_verification_disabled;
+mod todo_comment;
 mod unbounded_sprintf;
 mod unbounded_string_copy;
 mod unchecked_allocation_use;
+mod unchecked_number_parse;
 mod uninitialized_read;
 mod unreachable_code;
 mod unsequenced_modification;
 mod unsigned_zero_comparison;
 mod unused_label;
+mod unused_local_variable;
+mod unused_static_function;
 mod use_after_free;
 mod void_main;
+mod weak_cryptography;
+mod world_writable_mode;
 
 /// Every rule of the pack.
 #[must_use]
@@ -187,6 +234,53 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(loop_counter_assigned::LoopCounterAssigned::new()),
         Box::new(misleading_indentation::MisleadingIndentation::new()),
         Box::new(signed_one_bit_field::SignedOneBitField::new()),
+        Box::new(comparison_result_as_one::ComparisonResultAsOne::new()),
+        Box::new(char_compared_with_eof::CharComparedWithEof::new()),
+        Box::new(feof_loop::FeofLoop::new()),
+        Box::new(ctype_plain_char::CtypePlainChar::new()),
+        Box::new(assert_side_effect::AssertSideEffect::new()),
+        Box::new(errno_not_cleared::ErrnoNotCleared::new()),
+        Box::new(ignored_privilege_change::IgnoredPrivilegeChange::new()),
+        Box::new(chroot_without_chdir::ChrootWithoutChdir::new()),
+        Box::new(shell_command_from_variable::ShellCommandFromVariable::new()),
+        Box::new(insecure_temporary_file::InsecureTemporaryFile::new()),
+        Box::new(predictable_random_secret::PredictableRandomSecret::new()),
+        Box::new(weak_cryptography::WeakCryptography::new()),
+        Box::new(tls_verification_disabled::TlsVerificationDisabled::new()),
+        Box::new(hardcoded_password::HardcodedPassword::new()),
+        Box::new(world_writable_mode::WorldWritableMode::new()),
+        Box::new(check_then_open::CheckThenOpen::new()),
+        Box::new(getwd::Getwd::new()),
+        Box::new(non_reentrant_function::NonReentrantFunction::new()),
+        Box::new(unchecked_number_parse::UncheckedNumberParse::new()),
+        Box::new(format_from_variable::FormatFromVariable::new()),
+        Box::new(printf_writes_count::PrintfWritesCount::new()),
+        Box::new(strncmp_short_length::StrncmpShortLength::new()),
+        Box::new(open_create_without_mode::OpenCreateWithoutMode::new()),
+        Box::new(memset_value_truncated::MemsetValueTruncated::new()),
+        Box::new(putenv_local_buffer::PutenvLocalBuffer::new()),
+        Box::new(strlen_in_loop_condition::StrlenInLoopCondition::new()),
+        Box::new(function_length::FunctionLength::new()),
+        Box::new(parameter_count::ParameterCount::new()),
+        Box::new(nesting_depth::NestingDepth::new()),
+        Box::new(cyclomatic_complexity::CyclomaticComplexity::new()),
+        Box::new(boolean_expression_complexity::BooleanExpressionComplexity::new()),
+        Box::new(file_length::FileLength::new()),
+        Box::new(return_count::ReturnCount::new()),
+        Box::new(todo_comment::TodoComment::new()),
+        Box::new(commented_out_code::CommentedOutCode::new()),
+        Box::new(unused_static_function::UnusedStaticFunction::new()),
+        Box::new(unused_local_variable::UnusedLocalVariable::new()),
+        Box::new(shadowed_variable::ShadowedVariable::new()),
+        Box::new(old_style_definition::OldStyleDefinition::new()),
+        Box::new(register_storage::RegisterStorage::new()),
+        Box::new(stray_semicolon::StraySemicolon::new()),
+        Box::new(macro_body_unparenthesized::MacroBodyUnparenthesized::new()),
+        Box::new(macro_parameter_unparenthesized::MacroParameterUnparenthesized::new()),
+        Box::new(missing_include_guard::MissingIncludeGuard::new()),
+        Box::new(string_literal_pointer::StringLiteralPointer::new()),
+        Box::new(mixed_declarators::MixedDeclarators::new()),
+        Box::new(setjmp_longjmp::SetjmpLongjmp::new()),
     ]
 }
 
@@ -343,4 +437,51 @@ fn is_null(scopes: &Scopes<'_>, expr: SyntaxNode<'_>) -> bool {
     }
     (expr.kind() == tx0_c::kind::NAME_REF && expr.text() == b"NULL" && !scopes.mentions(b"NULL"))
         || crate::facts::constant(expr) == Some(0) && expr.kind() == tx0_c::kind::LITERAL
+}
+
+/// Metadata of a rule with integer parameters, given as name, default and description.
+fn info_with(name: &str, tier: Tier, tags: &[&str], summary: &str, params: &[(&str, i64, &str)]) -> RuleInfo {
+    let mut info = info(name, tier, Level::Warning, tags, summary);
+    info.params = params
+        .iter()
+        .map(|(name, default, description)| tx0_config::Param {
+            name: (*name).to_owned(),
+            default: tx0_config::ParamValue::Integer(*default),
+            description: (*description).to_owned(),
+        })
+        .collect();
+    info
+}
+
+/// The number of lines that hold code in a node: lines on which a token starts.
+fn code_lines(text: &str, node: SyntaxNode<'_>) -> usize {
+    let bytes = text.as_bytes();
+    let tokens = node.tree().tokens();
+    let mut lines = 0;
+    let mut previous: Option<usize> = None;
+    for i in node.token_ids() {
+        let start = tokens[i as usize].start as usize;
+        if start >= bytes.len() || tokens.get(i as usize + 1).is_some_and(|next| next.start as usize == start)
+        {
+            // An empty token, such as the end of the file.
+            continue;
+        }
+        if previous.is_none_or(|p| bytes[p..start].contains(&b'\n')) {
+            lines += 1;
+        }
+        previous = Some(start);
+    }
+    lines
+}
+
+/// The name of the function a definition defines, and its node, for reports.
+fn defined_name(def: SyntaxNode<'_>) -> Option<(String, SyntaxNode<'_>)> {
+    let declarator = def.children().find(|c| crate::syntax::DECLARATORS.contains(&c.kind()))?;
+    let name = crate::syntax::declarator_name_node(declarator)?;
+    Some((String::from_utf8_lossy(name.text()).into_owned(), name))
+}
+
+/// Whether a path ends in the extension, in any case.
+fn has_extension(path: &str, extension: &str) -> bool {
+    std::path::Path::new(path).extension().is_some_and(|e| e.eq_ignore_ascii_case(extension))
 }
