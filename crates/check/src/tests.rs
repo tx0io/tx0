@@ -19,8 +19,10 @@ fn span(g: &mut Gen) -> Span {
     Span::new(start, end)
 }
 
+/// A day that exists: the cache only ever holds dates that `Date::parse` accepted.
 fn date(g: &mut Gen) -> Date {
-    Date { year: g.int_in(0..=9999), month: g.int_in(1..=12), day: g.int_in(1..=31) }
+    let (year, month, day): (u16, u8, u8) = (g.int_in(0..=9999), g.int_in(1..=12), g.int_in(1..=31));
+    Date::parse(&format!("{year:04}-{month:02}-{day:02}")).unwrap_or(Date { year, month, day: 28 })
 }
 
 fn finding(g: &mut Gen) -> Finding {
