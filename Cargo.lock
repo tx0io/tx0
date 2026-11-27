@@ -184,6 +184,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "tx0-python-rules"
+version = "0.0.0"
+dependencies = [
+ "tx0-config",
+ "tx0-diagnostics",
+ "tx0-python",
+ "tx0-rule",
+ "tx0-syntax",
+ "tx0-testkit",
+]
+
+[[package]]
 name = "tx0-query"
 version = "0.0.0"
 dependencies = [
