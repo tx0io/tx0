@@ -42,8 +42,11 @@ mod wrong_loop_direction;
 
 // Smells, metrics, conventions and security patterns.
 mod accessibility_override;
+mod bare_block;
+mod boolean_return_if;
 mod class_fan_out;
 mod cleartext_url;
+mod collapsible_if;
 mod command_concatenation;
 mod constant_naming;
 mod cookie_not_secure;
@@ -53,6 +56,8 @@ mod csrf_disabled;
 mod cyclomatic_complexity;
 mod deep_nesting;
 mod dynamic_class_loading;
+mod empty_block;
+mod empty_method;
 mod exception_name_mismatch;
 mod field_naming;
 mod fixed_seed;
@@ -75,8 +80,10 @@ mod member_names_differ_by_case;
 mod method_named_like_class;
 mod method_naming;
 mod metrics;
+mod missing_braces;
 mod modifier_order;
 mod needless_import;
+mod negated_equality;
 mod nested_conditional;
 mod nested_switch;
 mod nested_try;
@@ -86,11 +93,15 @@ mod pattern;
 mod polymorphic_typing;
 mod predictable_secret;
 mod redundant_modifier;
+mod return_fresh_local;
 mod shared_temp_file;
 mod small_key;
 mod sql_concatenation;
 mod static_iv;
+mod stray_semicolon;
 mod support;
+mod switch_fallthrough;
+mod switch_shape;
 mod too_many_fields;
 mod too_many_methods;
 mod too_many_parameters;
@@ -219,6 +230,17 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(unused_local::UnusedLocal::new()),
         Box::new(unused_parameter::UnusedParameter::new()),
         Box::new(unused_label::UnusedLabel::new()),
+        Box::new(empty_block::EmptyBlock::new()),
+        Box::new(empty_method::EmptyMethod::new()),
+        Box::new(stray_semicolon::StraySemicolon::new()),
+        Box::new(bare_block::BareBlock::new()),
+        Box::new(missing_braces::MissingBraces::new()),
+        Box::new(collapsible_if::CollapsibleIf::new()),
+        Box::new(switch_shape::SwitchShape::new()),
+        Box::new(switch_fallthrough::SwitchFallthrough::new()),
+        Box::new(negated_equality::NegatedEquality::new()),
+        Box::new(boolean_return_if::BooleanReturnIf::new()),
+        Box::new(return_fresh_local::ReturnFreshLocal::new()),
     ]
 }
 
