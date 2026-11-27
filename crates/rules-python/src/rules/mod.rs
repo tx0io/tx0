@@ -3,47 +3,83 @@
 //! A rule is added by writing its module, with its example in the tests, and listing it in
 //! [`all`].
 
-use tx0_config::{Level, RuleInfo, Tier};
+use tx0_config::{Level, Param, ParamValue, RuleInfo, Tier};
 use tx0_rule::Rule;
 
+mod ambiguous_name;
+mod any_annotation;
 mod assert_always_true;
 mod assert_tuple;
 mod async_without_await;
 mod bare_except;
 mod bare_raise_in_finally;
 mod blocking_call_in_async;
+mod bool_literal_comparison;
 mod boolean_complexity;
 mod cached_method;
 mod call_arguments_mismatch;
 mod callback_arity_mismatch;
+mod case_only_name_clash;
 mod catch_all_error_thrown;
+mod class_attribute_name_style;
 mod class_attribute_redefined;
+mod class_name_style;
 mod class_skips_exception_base;
 mod collapsible_if;
 mod command_string_without_shell;
+mod complex_class;
 mod comprehension_key_never_varies;
 mod conditional_inside_conditional;
+mod consecutive_appends;
+mod constant_iv;
+mod constant_key_comprehension;
+mod constant_salt;
+mod cookie_without_flags;
+mod copying_comprehension;
 mod coroutine_not_awaited;
+mod cors_any_origin;
+mod csrf_check_off;
 mod cyclomatic_complexity;
 mod dataclass_mutable_default;
 mod datetime_out_of_range;
 mod debugger_call;
 mod decimal_file_mode;
 mod decorator_order;
+mod default_fixture_scope;
 mod defaultdict_factory_keyword;
 mod deprecated_api;
+mod deprecated_logger_warn;
+mod disabled_code_comment;
 mod discarded_result;
+mod django_debug_setting;
+mod django_form_all_fields;
+mod django_locals_context;
+mod django_model_without_str;
+mod django_nullable_text_field;
 mod double_negation;
 mod dunder_all_entry;
 mod duplicate_base_class;
 mod duplicate_condition;
 mod duplicate_dict_key;
+mod duplicate_function_body;
+mod duplicate_import;
+mod duplicate_parametrize_case;
 mod duplicate_set_item;
+mod duplicate_string_literal;
+mod eager_any_all;
+mod eager_log_formatting;
+mod empty_collection_call;
 mod empty_membership;
 mod enum_with_generated_methods;
+mod environ_copy_still_live;
+mod eq_without_hash;
+mod error_log_without_traceback;
 mod eval_exec;
+mod exact_type_test;
 mod except_joined_types;
 mod except_shadowed;
+mod exception_name_suffix;
+mod explicit_super_arguments;
 mod file_length;
 mod file_not_closed;
 mod finally_control_flow;
@@ -51,13 +87,19 @@ mod fixed_truth_condition;
 mod flask_debug;
 mod format_call_mismatch;
 mod fromkeys_shared_value;
+mod fstring_in_fstring;
 mod fstring_without_placeholders;
 mod function_length;
+mod function_name_style;
+mod global_statement;
+mod hardcoded_ip_address;
 mod hardcoded_password;
 mod identical_branches;
 mod identical_operands;
+mod if_return_bool;
 mod implicit_concatenation;
 mod incompatible_literal_operands;
+mod incomplete_ordering;
 mod inconsistent_return;
 mod insecure_random;
 mod invalid_escape;
@@ -68,19 +110,41 @@ mod isinstance_bad_class;
 mod iter_method_returns_collection;
 mod join_non_strings;
 mod jump_at_block_end;
+mod lambda_assignment;
+mod late_module_import;
+mod legacy_typing_generic;
+mod legacy_union_syntax;
 mod length_sign_test;
+mod length_test_against_zero;
 mod listen_on_any_address;
 mod literal_misuse;
 mod logging_format_mismatch;
+mod long_line;
 mod loop_else_without_break;
 mod loop_runs_once;
 mod loop_variable_closure;
+mod loop_yield_delegation;
+mod lxml_entity_expansion;
+mod many_instance_attributes;
+mod mark_safe_formatted;
+mod member_named_after_class;
+mod method_could_be_static;
+mod method_name_style;
 mod method_without_self;
+mod missing_final_newline;
+mod missing_parameter_annotation;
+mod missing_return_annotation;
+mod mock_check_without_assert;
 mod modified_while_iterating;
+mod module_name_style;
+mod multiple_imports_per_line;
+mod multiple_statements_per_line;
 mod mutable_default_argument;
+mod naive_datetime_now;
 mod naive_utc_datetime;
 mod nan_equality;
 mod needless_pass;
+mod negated_comparison;
 mod nested_event_loop;
 mod nested_loop_reuses_variable;
 mod nesting_depth;
@@ -91,41 +155,71 @@ mod not_implemented_truth;
 mod numpy_removed_alias;
 mod object_base_class;
 mod open_mode;
+mod open_without_encoding;
 mod operator_raises_not_implemented;
 mod os_system;
+mod parameter_name_style;
+mod parenthesized_condition;
 mod percent_format;
 mod print_redirect;
 mod property_accessor_arity;
+mod pytest_yield_fixture;
 mod pytz_tzinfo_argument;
 mod raise_not_implemented;
 mod raises_context_unused;
 mod redefined_function;
+mod regex_case_range_gap;
+mod regex_char_alternation;
+mod regex_duplicate_class_member;
+mod regex_empty_alternative;
+mod regex_empty_group;
 mod regex_flag_as_count;
+mod regex_plain_substitution;
+mod regex_repeated_spaces;
+mod regex_single_char_class;
+mod regex_verbose_quantifier;
+mod removed_numpy_alias;
+mod removed_stdlib_module;
+mod removed_unittest_alias;
+mod repeated_prefix_test;
 mod request_without_timeout;
 mod return_in_init;
 mod self_assignment;
 mod shadowed_builtin;
+mod silent_exception_handler;
+mod skip_without_reason;
 mod slots_conflict;
 mod special_method_arity;
 mod sql_formatting;
+mod ssh_unknown_host_accepted;
 mod star_handler_group_type;
 mod stop_iteration_in_generator;
+mod subprocess_run_unchecked;
 mod subprocess_shell;
 mod swapped_augmented_operator;
+mod tab_indentation;
+mod tangled_function;
+mod tar_extract_without_filter;
 mod task_reference_dropped;
 mod tempfile_mktemp;
 mod template_autoescape_off;
 mod tls_verify_disabled;
 mod todo_comment;
 mod token_signature_ignored;
+mod too_many_locals;
 mod too_many_parameters;
 mod too_many_returns;
 mod torch_load_unrestricted;
+mod type_variable_name_mismatch;
 mod typevar_two_variances;
 mod uncalled_private_method;
 mod undefined_name;
+mod undocumented_class;
+mod undocumented_function;
+mod undocumented_module;
 mod unencrypted_connection;
 mod unhashable_literal;
+mod unlisted_star_import;
 mod unparsable_number_literal;
 mod unraised_exception;
 mod unreachable_code;
@@ -133,171 +227,273 @@ mod unsafe_deserialization;
 mod unused_import;
 mod unused_variable;
 mod useless_reraise;
+mod vague_test_assertion;
+mod variable_name_style;
 mod wasteful_idiom;
 mod weak_cipher;
 mod weak_hash;
 mod weak_key_size;
 mod weak_tls_version;
+mod whitespace_at_line_end;
 mod world_writable_mode;
+mod write_only_private_field;
 mod yaml_unsafe_load;
 mod yield_without_finally;
+mod zip_without_strict;
 
 /// Every rule of the pack.
 #[must_use]
-// One line per rule, which is as long as the pack is large.
-#[allow(clippy::too_many_lines)]
+#[allow(clippy::too_many_lines, reason = "a list with one line per rule")]
 pub fn all() -> Vec<Box<dyn Rule>> {
     vec![
-        Box::new(is_literal::IsLiteral::new()),
+        Box::new(ambiguous_name::AmbiguousName::new()),
+        Box::new(any_annotation::AnyAnnotation::new()),
+        Box::new(assert_always_true::AssertAlwaysTrue::new()),
         Box::new(assert_tuple::AssertTuple::new()),
-        Box::new(duplicate_dict_key::DuplicateDictKey::new()),
-        Box::new(finally_control_flow::FinallyControlFlow::new()),
-        Box::new(percent_format::PercentFormat::new()),
-        Box::new(raise_not_implemented::RaiseNotImplemented::new()),
-        Box::new(self_assignment::SelfAssignment::new()),
-        Box::new(identical_operands::IdenticalOperands::new()),
-        Box::new(unreachable_code::UnreachableCode::new()),
-        Box::new(redefined_function::RedefinedFunction::new()),
-        Box::new(duplicate_condition::DuplicateCondition::new()),
-        Box::new(identical_branches::IdenticalBranches::new()),
-        Box::new(unraised_exception::UnraisedException::new()),
-        Box::new(return_in_init::ReturnInInit::new()),
-        Box::new(mutable_default_argument::MutableDefaultArgument::new()),
+        Box::new(async_without_await::AsyncWithoutAwait::new()),
         Box::new(bare_except::BareExcept::new()),
-        Box::new(fstring_without_placeholders::FstringWithoutPlaceholders::new()),
-        Box::new(none_comparison::NoneComparison::new()),
-        Box::new(eval_exec::EvalExec::new()),
-        Box::new(unsafe_deserialization::UnsafeDeserialization::new()),
-        Box::new(yaml_unsafe_load::YamlUnsafeLoad::new()),
-        Box::new(subprocess_shell::SubprocessShell::new()),
-        Box::new(os_system::OsSystem::new()),
-        Box::new(tempfile_mktemp::TempfileMktemp::new()),
-        Box::new(weak_hash::WeakHash::new()),
-        Box::new(tls_verify_disabled::TlsVerifyDisabled::new()),
-        Box::new(request_without_timeout::RequestWithoutTimeout::new()),
-        Box::new(weak_tls_version::WeakTlsVersion::new()),
-        Box::new(weak_cipher::WeakCipher::new()),
-        Box::new(template_autoescape_off::TemplateAutoescapeOff::new()),
-        Box::new(flask_debug::FlaskDebug::new()),
-        Box::new(world_writable_mode::WorldWritableMode::new()),
-        Box::new(decimal_file_mode::DecimalFileMode::new()),
-        Box::new(sql_formatting::SqlFormatting::new()),
-        Box::new(hardcoded_password::HardcodedPassword::new()),
-        Box::new(insecure_random::InsecureRandom::new()),
-        Box::new(listen_on_any_address::ListenOnAnyAddress::new()),
-        Box::new(unencrypted_connection::UnencryptedConnection::new()),
-        Box::new(weak_key_size::WeakKeySize::new()),
-        Box::new(torch_load_unrestricted::TorchLoadUnrestricted::new()),
-        Box::new(token_signature_ignored::TokenSignatureIgnored::new()),
+        Box::new(bare_raise_in_finally::BareRaiseInFinally::new()),
+        Box::new(blocking_call_in_async::BlockingCallInAsync::new()),
+        Box::new(bool_literal_comparison::BoolLiteralComparison::new()),
+        Box::new(boolean_complexity::BooleanComplexity::new()),
+        Box::new(cached_method::CachedMethod::new()),
+        Box::new(call_arguments_mismatch::CallArgumentsMismatch::new()),
+        Box::new(callback_arity_mismatch::CallbackArityMismatch::new()),
+        Box::new(case_only_name_clash::CaseOnlyNameClash::new()),
+        Box::new(catch_all_error_thrown::CatchAllErrorThrown::new()),
+        Box::new(class_attribute_name_style::ClassAttributeNameStyle::new()),
+        Box::new(class_attribute_redefined::ClassAttributeRedefined::new()),
+        Box::new(class_name_style::ClassNameStyle::new()),
+        Box::new(class_skips_exception_base::ClassSkipsExceptionBase::new()),
+        Box::new(collapsible_if::CollapsibleIf::new()),
+        Box::new(command_string_without_shell::CommandStringWithoutShell::new()),
+        Box::new(complex_class::ComplexClass::new()),
+        Box::new(comprehension_key_never_varies::ComprehensionKeyNeverVaries::new()),
+        Box::new(conditional_inside_conditional::ConditionalInsideConditional::new()),
+        Box::new(consecutive_appends::ConsecutiveAppends::new()),
+        Box::new(constant_iv::ConstantIv::new()),
+        Box::new(constant_key_comprehension::ConstantKeyComprehension::new()),
+        Box::new(constant_salt::ConstantSalt::new()),
+        Box::new(cookie_without_flags::CookieWithoutFlags::new()),
+        Box::new(copying_comprehension::CopyingComprehension::new()),
+        Box::new(coroutine_not_awaited::CoroutineNotAwaited::new()),
+        Box::new(cors_any_origin::CorsAnyOrigin::new()),
+        Box::new(csrf_check_off::CsrfCheckOff::new()),
+        Box::new(cyclomatic_complexity::CyclomaticComplexity::new()),
+        Box::new(dataclass_mutable_default::DataclassMutableDefault::new()),
+        Box::new(datetime_out_of_range::DatetimeOutOfRange::new()),
         Box::new(debugger_call::DebuggerCall::new()),
+        Box::new(decimal_file_mode::DecimalFileMode::new()),
+        Box::new(decorator_order::DecoratorOrder::new()),
+        Box::new(default_fixture_scope::DefaultFixtureScope::new()),
+        Box::new(defaultdict_factory_keyword::DefaultdictFactoryKeyword::new()),
+        Box::new(deprecated_api::DeprecatedApi::new()),
+        Box::new(deprecated_logger_warn::DeprecatedLoggerWarn::new()),
+        Box::new(disabled_code_comment::DisabledCodeComment::new()),
+        Box::new(discarded_result::DiscardedResult::new()),
+        Box::new(django_debug_setting::DjangoDebugSetting::new()),
+        Box::new(django_form_all_fields::DjangoFormAllFields::new()),
+        Box::new(django_locals_context::DjangoLocalsContext::new()),
+        Box::new(django_model_without_str::DjangoModelWithoutStr::new()),
+        Box::new(django_nullable_text_field::DjangoNullableTextField::new()),
+        Box::new(double_negation::DoubleNegation::new()),
+        Box::new(dunder_all_entry::DunderAllEntry::new()),
+        Box::new(duplicate_base_class::DuplicateBaseClass::new()),
+        Box::new(duplicate_condition::DuplicateCondition::new()),
+        Box::new(duplicate_dict_key::DuplicateDictKey::new()),
+        Box::new(duplicate_function_body::DuplicateFunctionBody::new()),
+        Box::new(duplicate_import::DuplicateImport::new()),
+        Box::new(duplicate_parametrize_case::DuplicateParametrizeCase::new()),
+        Box::new(duplicate_set_item::DuplicateSetItem::new()),
+        Box::new(duplicate_string_literal::DuplicateStringLiteral::new()),
+        Box::new(eager_any_all::EagerAnyAll::new()),
+        Box::new(eager_log_formatting::EagerLogFormatting::new()),
+        Box::new(empty_collection_call::EmptyCollectionCall::new()),
+        Box::new(empty_membership::EmptyMembership::new()),
+        Box::new(enum_with_generated_methods::EnumWithGeneratedMethods::new()),
+        Box::new(environ_copy_still_live::EnvironCopyStillLive::new()),
+        Box::new(eq_without_hash::EqWithoutHash::new()),
+        Box::new(error_log_without_traceback::ErrorLogWithoutTraceback::new()),
+        Box::new(eval_exec::EvalExec::new()),
+        Box::new(exact_type_test::ExactTypeTest::new()),
         Box::new(except_joined_types::ExceptJoinedTypes::new()),
         Box::new(except_shadowed::ExceptShadowed::new()),
-        Box::new(not_an_exception::NotAnException::new()),
-        Box::new(stop_iteration_in_generator::StopIterationInGenerator::new()),
-        Box::new(special_method_arity::SpecialMethodArity::new()),
-        Box::new(method_without_self::MethodWithoutSelf::new()),
-        Box::new(property_accessor_arity::PropertyAccessorArity::new()),
-        Box::new(not_implemented_truth::NotImplementedTruth::new()),
-        Box::new(length_sign_test::LengthSignTest::new()),
-        Box::new(open_mode::OpenMode::new()),
-        Box::new(task_reference_dropped::TaskReferenceDropped::new()),
-        Box::new(loop_runs_once::LoopRunsOnce::new()),
-        Box::new(star_handler_group_type::StarHandlerGroupType::new()),
-        Box::new(unhashable_literal::UnhashableLiteral::new()),
-        Box::new(nan_equality::NanEquality::new()),
-        Box::new(literal_misuse::LiteralMisuse::new()),
-        Box::new(empty_membership::EmptyMembership::new()),
-        Box::new(fromkeys_shared_value::FromkeysSharedValue::new()),
-        Box::new(dataclass_mutable_default::DataclassMutableDefault::new()),
-        Box::new(enum_with_generated_methods::EnumWithGeneratedMethods::new()),
-        Box::new(typevar_two_variances::TypevarTwoVariances::new()),
-        Box::new(raises_context_unused::RaisesContextUnused::new()),
-        Box::new(discarded_result::DiscardedResult::new()),
-        Box::new(invalid_escape::InvalidEscape::new()),
-        Box::new(swapped_augmented_operator::SwappedAugmentedOperator::new()),
-        Box::new(dunder_all_entry::DunderAllEntry::new()),
-        Box::new(cyclomatic_complexity::CyclomaticComplexity::new()),
-        Box::new(too_many_parameters::TooManyParameters::new()),
-        Box::new(nesting_depth::NestingDepth::new()),
-        Box::new(function_length::FunctionLength::new()),
+        Box::new(exception_name_suffix::ExceptionNameSuffix::new()),
+        Box::new(explicit_super_arguments::ExplicitSuperArguments::new()),
         Box::new(file_length::FileLength::new()),
+        Box::new(file_not_closed::FileNotClosed::new()),
+        Box::new(finally_control_flow::FinallyControlFlow::new()),
+        Box::new(fixed_truth_condition::FixedTruthCondition::new()),
+        Box::new(flask_debug::FlaskDebug::new()),
+        Box::new(format_call_mismatch::FormatCallMismatch::new()),
+        Box::new(fromkeys_shared_value::FromkeysSharedValue::new()),
+        Box::new(fstring_in_fstring::FstringInFstring::new()),
+        Box::new(fstring_without_placeholders::FstringWithoutPlaceholders::new()),
+        Box::new(function_length::FunctionLength::new()),
+        Box::new(function_name_style::FunctionNameStyle::new()),
+        Box::new(global_statement::GlobalStatement::new()),
+        Box::new(hardcoded_ip_address::HardcodedIpAddress::new()),
+        Box::new(hardcoded_password::HardcodedPassword::new()),
+        Box::new(identical_branches::IdenticalBranches::new()),
+        Box::new(identical_operands::IdenticalOperands::new()),
+        Box::new(if_return_bool::IfReturnBool::new()),
+        Box::new(implicit_concatenation::ImplicitConcatenation::new()),
+        Box::new(incompatible_literal_operands::IncompatibleLiteralOperands::new()),
+        Box::new(incomplete_ordering::IncompleteOrdering::new()),
+        Box::new(inconsistent_return::InconsistentReturn::new()),
+        Box::new(insecure_random::InsecureRandom::new()),
+        Box::new(invalid_escape::InvalidEscape::new()),
+        Box::new(invalid_regex::InvalidRegex::new()),
+        Box::new(is_literal::IsLiteral::new()),
+        Box::new(isclose_without_abs_tol::IscloseWithoutAbsTol::new()),
+        Box::new(isinstance_bad_class::IsinstanceBadClass::new()),
+        Box::new(iter_method_returns_collection::IterMethodReturnsCollection::new()),
+        Box::new(join_non_strings::JoinNonStrings::new()),
+        Box::new(jump_at_block_end::JumpAtBlockEnd::new()),
+        Box::new(lambda_assignment::LambdaAssignment::new()),
+        Box::new(late_module_import::LateModuleImport::new()),
+        Box::new(legacy_typing_generic::LegacyTypingGeneric::new()),
+        Box::new(legacy_union_syntax::LegacyUnionSyntax::new()),
+        Box::new(length_sign_test::LengthSignTest::new()),
+        Box::new(length_test_against_zero::LengthTestAgainstZero::new()),
+        Box::new(listen_on_any_address::ListenOnAnyAddress::new()),
+        Box::new(literal_misuse::LiteralMisuse::new()),
+        Box::new(logging_format_mismatch::LoggingFormatMismatch::new()),
+        Box::new(long_line::LongLine::new()),
+        Box::new(loop_else_without_break::LoopElseWithoutBreak::new()),
+        Box::new(loop_runs_once::LoopRunsOnce::new()),
+        Box::new(loop_variable_closure::LoopVariableClosure::new()),
+        Box::new(loop_yield_delegation::LoopYieldDelegation::new()),
+        Box::new(lxml_entity_expansion::LxmlEntityExpansion::new()),
+        Box::new(many_instance_attributes::ManyInstanceAttributes::new()),
+        Box::new(mark_safe_formatted::MarkSafeFormatted::new()),
+        Box::new(member_named_after_class::MemberNamedAfterClass::new()),
+        Box::new(method_could_be_static::MethodCouldBeStatic::new()),
+        Box::new(method_name_style::MethodNameStyle::new()),
+        Box::new(method_without_self::MethodWithoutSelf::new()),
+        Box::new(missing_final_newline::MissingFinalNewline::new()),
+        Box::new(missing_parameter_annotation::MissingParameterAnnotation::new()),
+        Box::new(missing_return_annotation::MissingReturnAnnotation::new()),
+        Box::new(mock_check_without_assert::MockCheckWithoutAssert::new()),
+        Box::new(modified_while_iterating::ModifiedWhileIterating::new()),
+        Box::new(module_name_style::ModuleNameStyle::new()),
+        Box::new(multiple_imports_per_line::MultipleImportsPerLine::new()),
+        Box::new(multiple_statements_per_line::MultipleStatementsPerLine::new()),
+        Box::new(mutable_default_argument::MutableDefaultArgument::new()),
+        Box::new(naive_datetime_now::NaiveDatetimeNow::new()),
+        Box::new(naive_utc_datetime::NaiveUtcDatetime::new()),
+        Box::new(nan_equality::NanEquality::new()),
+        Box::new(needless_pass::NeedlessPass::new()),
+        Box::new(negated_comparison::NegatedComparison::new()),
+        Box::new(nested_event_loop::NestedEventLoop::new()),
+        Box::new(nested_loop_reuses_variable::NestedLoopReusesVariable::new()),
+        Box::new(nesting_depth::NestingDepth::new()),
+        Box::new(non_string_environ_value::NonStringEnvironValue::new()),
+        Box::new(none_comparison::NoneComparison::new()),
+        Box::new(not_an_exception::NotAnException::new()),
+        Box::new(not_implemented_truth::NotImplementedTruth::new()),
+        Box::new(numpy_removed_alias::NumpyRemovedAlias::new()),
+        Box::new(object_base_class::ObjectBaseClass::new()),
+        Box::new(open_mode::OpenMode::new()),
+        Box::new(open_without_encoding::OpenWithoutEncoding::new()),
+        Box::new(operator_raises_not_implemented::OperatorRaisesNotImplemented::new()),
+        Box::new(os_system::OsSystem::new()),
+        Box::new(parameter_name_style::ParameterNameStyle::new()),
+        Box::new(parenthesized_condition::ParenthesizedCondition::new()),
+        Box::new(percent_format::PercentFormat::new()),
+        Box::new(print_redirect::PrintRedirect::new()),
+        Box::new(property_accessor_arity::PropertyAccessorArity::new()),
+        Box::new(pytest_yield_fixture::PytestYieldFixture::new()),
+        Box::new(pytz_tzinfo_argument::PytzTzinfoArgument::new()),
+        Box::new(raise_not_implemented::RaiseNotImplemented::new()),
+        Box::new(raises_context_unused::RaisesContextUnused::new()),
+        Box::new(redefined_function::RedefinedFunction::new()),
+        Box::new(regex_case_range_gap::RegexCaseRangeGap::new()),
+        Box::new(regex_char_alternation::RegexCharAlternation::new()),
+        Box::new(regex_duplicate_class_member::RegexDuplicateClassMember::new()),
+        Box::new(regex_empty_alternative::RegexEmptyAlternative::new()),
+        Box::new(regex_empty_group::RegexEmptyGroup::new()),
+        Box::new(regex_flag_as_count::RegexFlagAsCount::new()),
+        Box::new(regex_plain_substitution::RegexPlainSubstitution::new()),
+        Box::new(regex_repeated_spaces::RegexRepeatedSpaces::new()),
+        Box::new(regex_single_char_class::RegexSingleCharClass::new()),
+        Box::new(regex_verbose_quantifier::RegexVerboseQuantifier::new()),
+        Box::new(removed_numpy_alias::RemovedNumpyAlias::new()),
+        Box::new(removed_stdlib_module::RemovedStdlibModule::new()),
+        Box::new(removed_unittest_alias::RemovedUnittestAlias::new()),
+        Box::new(repeated_prefix_test::RepeatedPrefixTest::new()),
+        Box::new(request_without_timeout::RequestWithoutTimeout::new()),
+        Box::new(return_in_init::ReturnInInit::new()),
+        Box::new(self_assignment::SelfAssignment::new()),
+        Box::new(shadowed_builtin::ShadowedBuiltin::new()),
+        Box::new(silent_exception_handler::SilentExceptionHandler::new()),
+        Box::new(skip_without_reason::SkipWithoutReason::new()),
+        Box::new(slots_conflict::SlotsConflict::new()),
+        Box::new(special_method_arity::SpecialMethodArity::new()),
+        Box::new(sql_formatting::SqlFormatting::new()),
+        Box::new(ssh_unknown_host_accepted::SshUnknownHostAccepted::new()),
+        Box::new(star_handler_group_type::StarHandlerGroupType::new()),
+        Box::new(stop_iteration_in_generator::StopIterationInGenerator::new()),
+        Box::new(subprocess_run_unchecked::SubprocessRunUnchecked::new()),
+        Box::new(subprocess_shell::SubprocessShell::new()),
+        Box::new(swapped_augmented_operator::SwappedAugmentedOperator::new()),
+        Box::new(tab_indentation::TabIndentation::new()),
+        Box::new(tangled_function::TangledFunction::new()),
+        Box::new(tar_extract_without_filter::TarExtractWithoutFilter::new()),
+        Box::new(task_reference_dropped::TaskReferenceDropped::new()),
+        Box::new(tempfile_mktemp::TempfileMktemp::new()),
+        Box::new(template_autoescape_off::TemplateAutoescapeOff::new()),
+        Box::new(tls_verify_disabled::TlsVerifyDisabled::new()),
+        Box::new(todo_comment::TodoComment::new()),
+        Box::new(token_signature_ignored::TokenSignatureIgnored::new()),
+        Box::new(too_many_locals::TooManyLocals::new()),
+        Box::new(too_many_parameters::TooManyParameters::new()),
         Box::new(too_many_returns::TooManyReturns::new()),
-        Box::new(boolean_complexity::BooleanComplexity::new()),
+        Box::new(torch_load_unrestricted::TorchLoadUnrestricted::new()),
+        Box::new(type_variable_name_mismatch::TypeVariableNameMismatch::new()),
+        Box::new(typevar_two_variances::TypevarTwoVariances::new()),
+        Box::new(uncalled_private_method::UncalledPrivateMethod::new()),
+        Box::new(undefined_name::UndefinedName::new()),
+        Box::new(undocumented_class::UndocumentedClass::new()),
+        Box::new(undocumented_function::UndocumentedFunction::new()),
+        Box::new(undocumented_module::UndocumentedModule::new()),
+        Box::new(unencrypted_connection::UnencryptedConnection::new()),
+        Box::new(unhashable_literal::UnhashableLiteral::new()),
+        Box::new(unlisted_star_import::UnlistedStarImport::new()),
+        Box::new(unparsable_number_literal::UnparsableNumberLiteral::new()),
+        Box::new(unraised_exception::UnraisedException::new()),
+        Box::new(unreachable_code::UnreachableCode::new()),
+        Box::new(unsafe_deserialization::UnsafeDeserialization::new()),
         Box::new(unused_import::UnusedImport::new()),
         Box::new(unused_variable::UnusedVariable::new()),
-        Box::new(collapsible_if::CollapsibleIf::new()),
-        Box::new(catch_all_error_thrown::CatchAllErrorThrown::new()),
-        Box::new(todo_comment::TodoComment::new()),
-        Box::new(uncalled_private_method::UncalledPrivateMethod::new()),
-        Box::new(loop_variable_closure::LoopVariableClosure::new()),
-        Box::new(object_base_class::ObjectBaseClass::new()),
-        Box::new(double_negation::DoubleNegation::new()),
-        Box::new(needless_pass::NeedlessPass::new()),
-        Box::new(loop_else_without_break::LoopElseWithoutBreak::new()),
-        Box::new(conditional_inside_conditional::ConditionalInsideConditional::new()),
-        Box::new(jump_at_block_end::JumpAtBlockEnd::new()),
-        Box::new(inconsistent_return::InconsistentReturn::new()),
         Box::new(useless_reraise::UselessReraise::new()),
-        Box::new(bare_raise_in_finally::BareRaiseInFinally::new()),
-        Box::new(class_skips_exception_base::ClassSkipsExceptionBase::new()),
-        Box::new(operator_raises_not_implemented::OperatorRaisesNotImplemented::new()),
-        Box::new(duplicate_set_item::DuplicateSetItem::new()),
-        Box::new(fixed_truth_condition::FixedTruthCondition::new()),
-        Box::new(implicit_concatenation::ImplicitConcatenation::new()),
-        Box::new(shadowed_builtin::ShadowedBuiltin::new()),
-        Box::new(nested_loop_reuses_variable::NestedLoopReusesVariable::new()),
-        Box::new(duplicate_base_class::DuplicateBaseClass::new()),
-        Box::new(class_attribute_redefined::ClassAttributeRedefined::new()),
+        Box::new(vague_test_assertion::VagueTestAssertion::new()),
+        Box::new(variable_name_style::VariableNameStyle::new()),
         Box::new(wasteful_idiom::WastefulIdiom::new()),
-        Box::new(cached_method::CachedMethod::new()),
-        Box::new(naive_utc_datetime::NaiveUtcDatetime::new()),
+        Box::new(weak_cipher::WeakCipher::new()),
+        Box::new(weak_hash::WeakHash::new()),
+        Box::new(weak_key_size::WeakKeySize::new()),
+        Box::new(weak_tls_version::WeakTlsVersion::new()),
+        Box::new(whitespace_at_line_end::WhitespaceAtLineEnd::new()),
+        Box::new(world_writable_mode::WorldWritableMode::new()),
+        Box::new(write_only_private_field::WriteOnlyPrivateField::new()),
+        Box::new(yaml_unsafe_load::YamlUnsafeLoad::new()),
         Box::new(yield_without_finally::YieldWithoutFinally::new()),
-        Box::new(async_without_await::AsyncWithoutAwait::new()),
-        Box::new(comprehension_key_never_varies::ComprehensionKeyNeverVaries::new()),
-        Box::new(defaultdict_factory_keyword::DefaultdictFactoryKeyword::new()),
-        Box::new(numpy_removed_alias::NumpyRemovedAlias::new()),
-        Box::new(datetime_out_of_range::DatetimeOutOfRange::new()),
-        Box::new(pytz_tzinfo_argument::PytzTzinfoArgument::new()),
-        Box::new(deprecated_api::DeprecatedApi::new()),
-        Box::new(isclose_without_abs_tol::IscloseWithoutAbsTol::new()),
-        Box::new(blocking_call_in_async::BlockingCallInAsync::new()),
-        Box::new(invalid_regex::InvalidRegex::new()),
-        Box::new(regex_flag_as_count::RegexFlagAsCount::new()),
-        Box::new(format_call_mismatch::FormatCallMismatch::new()),
-        Box::new(call_arguments_mismatch::CallArgumentsMismatch::new()),
-        Box::new(coroutine_not_awaited::CoroutineNotAwaited::new()),
-        Box::new(decorator_order::DecoratorOrder::new()),
-        Box::new(iter_method_returns_collection::IterMethodReturnsCollection::new()),
-        Box::new(print_redirect::PrintRedirect::new()),
-        Box::new(slots_conflict::SlotsConflict::new()),
-        Box::new(modified_while_iterating::ModifiedWhileIterating::new()),
-        Box::new(undefined_name::UndefinedName::new()),
-        Box::new(file_not_closed::FileNotClosed::new()),
-        Box::new(command_string_without_shell::CommandStringWithoutShell::new()),
-        Box::new(callback_arity_mismatch::CallbackArityMismatch::new()),
-        Box::new(isinstance_bad_class::IsinstanceBadClass::new()),
-        Box::new(incompatible_literal_operands::IncompatibleLiteralOperands::new()),
-        Box::new(non_string_environ_value::NonStringEnvironValue::new()),
-        Box::new(join_non_strings::JoinNonStrings::new()),
-        Box::new(unparsable_number_literal::UnparsableNumberLiteral::new()),
-        Box::new(logging_format_mismatch::LoggingFormatMismatch::new()),
-        Box::new(nested_event_loop::NestedEventLoop::new()),
-        Box::new(assert_always_true::AssertAlwaysTrue::new()),
+        Box::new(zip_without_strict::ZipWithoutStrict::new()),
     ]
 }
 
 /// Metadata of a rule with one integer parameter, the limit a measure may reach.
 fn limited(name: &str, tier: Tier, summary: &str, param: &str, default: i64, description: &str) -> RuleInfo {
-    RuleInfo {
-        params: vec![tx0_config::Param {
-            name: param.to_owned(),
-            default: tx0_config::ParamValue::Integer(default),
-            description: description.to_owned(),
-        }],
-        ..info(name, tier, Level::Warning, &["maintainability"], summary)
-    }
+    info_with(
+        name,
+        tier,
+        Level::Warning,
+        &["maintainability"],
+        summary,
+        &[(param, ParamValue::Integer(default), description)],
+    )
 }
-
 /// Metadata of a rule in the `tx0/python` package, at version 1 and without parameters.
 fn info(name: &str, tier: Tier, level: Level, tags: &[&str], summary: &str) -> RuleInfo {
     RuleInfo {
@@ -308,5 +504,27 @@ fn info(name: &str, tier: Tier, level: Level, tags: &[&str], summary: &str) -> R
         params: Vec::new(),
         summary: summary.to_owned(),
         version: 1,
+    }
+}
+
+/// Metadata of a rule with parameters, each given as name, default and description.
+fn info_with(
+    name: &str,
+    tier: Tier,
+    level: Level,
+    tags: &[&str],
+    summary: &str,
+    params: &[(&str, ParamValue, &str)],
+) -> RuleInfo {
+    RuleInfo {
+        params: params
+            .iter()
+            .map(|(name, default, description)| Param {
+                name: (*name).to_owned(),
+                default: default.clone(),
+                description: (*description).to_owned(),
+            })
+            .collect(),
+        ..info(name, tier, level, tags, summary)
     }
 }

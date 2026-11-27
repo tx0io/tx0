@@ -7,8 +7,8 @@ use crate::metrics::{Functions, name_of, name_span};
 /// A function with many branches has many paths through it, each of which needs to be
 /// understood and tested. The cyclomatic complexity counts them: one, plus one for each
 /// `if`, `elif`, `for`, `while`, `except` and `case`, each `and` and `or`, each
-/// conditional expression, and each `for` and `if` of a comprehension. Nested functions
-/// and classes are counted on their own.
+/// conditional expression, and each `for` and `if` of a comprehension, lambdas included.
+/// Nested functions and classes are counted on their own.
 ///
 /// The limit is the parameter `max`, 20 by default.
 pub(crate) struct CyclomaticComplexity(RuleInfo);
@@ -38,7 +38,7 @@ impl Rule for CyclomaticComplexity {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let limit = usize::try_from(cx.integer("max")).unwrap_or(usize::MAX);
+        let limit = u32::try_from(cx.integer("max")).unwrap_or(u32::MAX);
         let functions = Functions::of(cx);
         for facts in functions.iter().filter(|f| f.complexity > limit) {
             let def = cx.tree().node(facts.def);
