@@ -5,6 +5,7 @@
 
 mod support;
 
+use std::fmt::Write as _;
 use std::fs;
 
 use support::gcc;
@@ -139,6 +140,68 @@ fn generated_macros_expand_deterministically_and_as_gcc_does() {
                     gcc::tokens(&theirs),
                     "differs from gcc:\n{defs}{uses}"
                 );
+            }
+        }
+    });
+    if with_gcc {
+        println!("{compared} cases compared with gcc");
+    }
+}
+
+/// Macros that expand to nothing or around their argument, as in GCC's test of spacing in
+/// stringizing after empty expansions.
+const SPACING: &str = "#define s(x) #x\n#define v(x) s(x)\n#define EOA\n#define EFA()\n\
+    #define EOB EFA()EFA()\n#define ARG(x) x\n#define SBa(x) EOA x\n#define SAa(x) x EOA\n\
+    #define SFA() EOA EOA\n#define F(x) [x]\n#define G(x) x|\n";
+
+/// An argument over those macros, with whitespace here and there.
+fn spacing_arg(g: &mut Gen, depth: u32) -> String {
+    let mut out = String::new();
+    for _ in 0..g.int_in(1..=4usize) {
+        if g.bool() {
+            out.push(' ');
+        }
+        let choice = g.below(if depth < 2 { 10 } else { 6 });
+        match choice {
+            0 | 1 => out.push('|'),
+            2 => out.push_str("EOA"),
+            3 => out.push_str("EFA()"),
+            4 => out.push_str("EOB"),
+            5 => out.push_str("SFA()"),
+            _ => {
+                out.push_str(g.pick(&["ARG(", "SBa(", "SAa(", "F(", "G("]));
+                out.push_str(&spacing_arg(g, depth + 1));
+                out.push(')');
+            }
+        }
+    }
+    if g.bool() {
+        out.push(' ');
+    }
+    out
+}
+
+#[test]
+fn stringizing_after_empty_expansions_spaces_as_gcc_does() {
+    let with_gcc = gcc::available();
+    let dir = TempDir::new();
+    let mut compared = 0;
+    check("stringizing_spacing", 300, |g| {
+        let lines: Vec<String> = g.draw(|g| g.vec(1..=4, |g| spacing_arg(g, 0)));
+        let mut source = String::from(SPACING);
+        for line in &lines {
+            let _ = writeln!(source, "v({line}) s({line})");
+        }
+        let mut session = Session::new();
+        session.add_file("/g/main.c", &source);
+        let unit = run(&mut session, "gnu17");
+        let rendered = unit.render(&session);
+        if with_gcc {
+            let path = dir.path().join("spacing.c");
+            fs::write(&path, &source).expect("write");
+            if let Some(theirs) = gcc::preprocess(&["-std=gnu17".to_owned()], &path, false, false) {
+                compared += 1;
+                assert_eq!(gcc::tokens(&rendered.text), gcc::tokens(&theirs), "differs from gcc:\n{source}");
             }
         }
     });

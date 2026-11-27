@@ -70,6 +70,12 @@
 //! standard's rules, which GCC and clang implement with other means and the same results
 //! on real code.
 //!
+//! Whether a space comes before a token that macro replacement put in place, which `#`
+//! writes into its string, follows GCC's model of padding: a mark before each expansion,
+//! one before each argument in place of a parameter, and one after each, read in order
+//! before the next token (see `Run` in the source). So `#` gives what GCC gives even
+//! after arguments and macros that expand to nothing.
+//!
 //! # The cache of headers
 //!
 //! While a header is read for the first time, every macro name it looks up before

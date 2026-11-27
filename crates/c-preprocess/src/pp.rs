@@ -12,7 +12,7 @@ use crate::files::FileId;
 use crate::intern::{FxMap, Sym, sym};
 use crate::lex::{Dialect, Lexer};
 use crate::macros::{Builtin, HideSets, Macro};
-use crate::token::{Kind, LINE_START, Loc, Token, small};
+use crate::token::{Kind, LINE_START, Loc, RUN, Run, SPACE, Token, small, spaced};
 use crate::{Diagnostic, Session, Severity, Unit};
 
 /// What is known about whether a file is guarded as a whole by `#ifndef X` ... `#endif`.
@@ -92,8 +92,10 @@ pub(crate) struct Pp<'a> {
     pub(crate) floor: Option<usize>,
     /// Tokens that are finished, such as those of `_Pragma`, returned before anything else.
     pub(crate) ready: Vec<Token>,
-    /// Flags of a macro use that expanded to nothing, given to the next token.
+    /// `LINE_START` of a macro use that expanded to nothing, given to the next token.
     pub(crate) carry: u8,
+    /// Padding read since the last token returned, put before the next one.
+    pub(crate) carry_run: Run,
     pub(crate) frames: Vec<Frame>,
     pub(crate) unit: Unit,
     pub(crate) once: BTreeSet<FileId>,
@@ -139,6 +141,7 @@ impl<'a> Pp<'a> {
             floor: None,
             ready: Vec::new(),
             carry: 0,
+            carry_run: Run::NONE,
             frames: Vec::new(),
             unit: Unit { dialect: config.dialect(), ..Unit::default() },
             once: BTreeSet::new(),
@@ -328,6 +331,10 @@ impl<'a> Pp<'a> {
             return;
         }
         t.hide = 0;
+        if t.flags & RUN != 0 {
+            let space = if spaced(&t) { SPACE } else { 0 };
+            t.flags = (t.flags & !(RUN | SPACE)) | space;
+        }
         self.unit.tokens.push(t);
     }
 
@@ -379,9 +386,22 @@ impl<'a> Pp<'a> {
         }
     }
 
-    /// The next token before expansion: from `pending`, else from the file.
+    /// The next token before expansion: from `pending`, else from the file. Padding is
+    /// added to the padding before the next token returned.
     #[inline]
     pub(crate) fn next_raw(&mut self) -> Token {
+        loop {
+            let t = self.next_any();
+            if t.kind != Kind::Padding {
+                return t;
+            }
+            self.carry_run = self.carry_run.then(Run::of(t.flags));
+        }
+    }
+
+    /// The next token before expansion, padding included.
+    #[inline]
+    pub(crate) fn next_any(&mut self) -> Token {
         if self.pending.len() > self.floor.unwrap_or(0) {
             return self.pending.pop().expect("a pending token");
         }

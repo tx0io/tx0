@@ -71,6 +71,9 @@ pub enum Kind {
     Eof,
     /// An empty operand of `##`. Never in an output.
     Placemarker,
+    /// Where macro replacement decides the spacing of the token that follows, which its
+    /// flags hold as a [`Run`]. Never in an output.
+    Padding,
 }
 
 /// Flag of a token: whitespace precedes it.
@@ -80,6 +83,115 @@ pub const LINE_START: u8 = 2;
 /// Flag of an output token: it belongs to a directive kept in the output, `#pragma` or
 /// `#ident`, which takes a line of its own.
 pub const DIRECTIVE: u8 = 4;
+
+/// The bits of a token's flags that hold its [`Run`].
+pub(crate) const RUN: u8 = 0b0111_1000;
+
+/// The spacing state while padding is read before a token, in GCC's model of spacing:
+/// nothing decided yet, so the token's own whitespace counts; no space; or a space.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Spacing {
+    Open,
+    Tight,
+    Spaced,
+}
+
+/// The padding before a token: where macro replacement decides whether a space comes
+/// before it, which is what `#` writes and what output shows. GCC puts a padding mark
+/// before each expansion, whose source is the macro's name, one before each argument put
+/// in place of a parameter, whose source is the parameter, and one without a source after
+/// each. Read in order before a token, the first mark with a source decides by the
+/// source's own whitespace; a mark without a source after one whose source had none opens
+/// the decision again; and once a space is decided, it stays. A run of marks is a
+/// function of the state it starts in, kept as its results for [`Spacing::Open`] and
+/// [`Spacing::Tight`], since a space stays.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) struct Run {
+    open: Spacing,
+    tight: Spacing,
+}
+
+impl Run {
+    /// No padding.
+    pub(crate) const NONE: Self = Self { open: Spacing::Open, tight: Spacing::Tight };
+    /// A mark without a source.
+    pub(crate) const END: Self = Self { open: Spacing::Open, tight: Spacing::Open };
+
+    /// A mark whose source has whitespace before it, or not.
+    pub(crate) const fn mark(space: bool) -> Self {
+        if space {
+            Self { open: Spacing::Spaced, tight: Spacing::Tight }
+        } else {
+            Self { open: Spacing::Tight, tight: Spacing::Tight }
+        }
+    }
+
+    const fn apply(self, state: Spacing) -> Spacing {
+        match state {
+            Spacing::Open => self.open,
+            Spacing::Tight => self.tight,
+            Spacing::Spaced => Spacing::Spaced,
+        }
+    }
+
+    /// This run followed by `next`.
+    pub(crate) const fn then(self, next: Self) -> Self {
+        Self { open: next.apply(self.open), tight: next.apply(self.tight) }
+    }
+
+    /// Whether a token with this run before it has a space before it, given its own
+    /// whitespace.
+    pub(crate) const fn space(self, own: bool) -> bool {
+        match self.open {
+            Spacing::Open => own,
+            Spacing::Tight => false,
+            Spacing::Spaced => true,
+        }
+    }
+
+    const fn code(state: Spacing) -> u8 {
+        match state {
+            Spacing::Open => 0,
+            Spacing::Tight => 1,
+            Spacing::Spaced => 2,
+        }
+    }
+
+    const fn state(code: u8) -> Spacing {
+        match code {
+            0 => Spacing::Open,
+            1 => Spacing::Tight,
+            _ => Spacing::Spaced,
+        }
+    }
+
+    /// The run of a token's flags.
+    pub(crate) const fn of(flags: u8) -> Self {
+        let bits = (flags & RUN) >> 3;
+        // Stored so that no padding is zero: `tight` is kept as Tight 0, Open 1, Spaced 2.
+        let tight = match bits >> 2 {
+            0 => Spacing::Tight,
+            1 => Spacing::Open,
+            _ => Spacing::Spaced,
+        };
+        Self { open: Self::state(bits & 3), tight }
+    }
+
+    /// `flags` with this run.
+    pub(crate) const fn into_flags(self, flags: u8) -> u8 {
+        let tight = match self.tight {
+            Spacing::Tight => 0,
+            Spacing::Open => 1,
+            Spacing::Spaced => 2,
+        };
+        (flags & !RUN) | ((Self::code(self.open) | tight << 2) << 3)
+    }
+}
+
+/// Whether a token has a space before it, its padding taken into account.
+pub(crate) const fn spaced(t: &Token) -> bool {
+    Run::of(t.flags).space(t.flags & SPACE != 0)
+}
 
 /// Where a token comes from. See [`ExpansionMap`](crate::ExpansionMap) for how to resolve
 /// one.
