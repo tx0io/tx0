@@ -42,6 +42,14 @@ impl Rule for DuplicateImport {
             if body.kind() != MODULE && body.kind() != BLOCK {
                 continue;
             }
+            if body
+                .children()
+                .filter(|s| s.kind() == IMPORT_STMT || s.kind() == IMPORT_FROM_STMT)
+                .nth(1)
+                .is_none()
+            {
+                continue;
+            }
             let mut seen: Vec<String> = Vec::new();
             for stmt in body.children().filter(|s| s.kind() == IMPORT_STMT || s.kind() == IMPORT_FROM_STMT) {
                 let module = if stmt.kind() == IMPORT_FROM_STMT {

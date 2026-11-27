@@ -3,15 +3,13 @@ use tx0_python::kind::{DICT_ENTRY, EXPR_STMT, STRING_LIT, SUBSCRIPT_EXPR};
 use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxNode;
 
-use crate::syntax::string_value;
-
 use super::info_with;
 
 /// A message, key or path written out in several places has to be changed in all of them,
 /// and a typo in one copy goes unnoticed; a constant gives it one place. Counted are plain
-/// string literals of at least `min-length` characters that are not docstrings, keys of
-/// dict displays, subscripts or arguments named like `__all__` entries; the finding is placed
-/// on the first occurrence once a string appears `min-count` times.
+/// string literals of at least `min-length` characters, compared as written, except
+/// docstrings, keys of dict displays and subscripts; the finding is placed on the first
+/// occurrence once a string appears `min-count` times.
 pub(crate) struct DuplicateStringLiteral(RuleInfo);
 
 impl DuplicateStringLiteral {
@@ -44,31 +42,30 @@ impl Rule for DuplicateStringLiteral {
     fn check(&self, cx: &mut Context<'_>) {
         let min_count = usize::try_from(cx.integer("min-count")).unwrap_or(usize::MAX);
         let min_length = usize::try_from(cx.integer("min-length")).unwrap_or(usize::MAX);
-        let mut counts: Vec<(Vec<u8>, SyntaxNode<'_>, usize)> = Vec::new();
-        let mut index: std::collections::HashMap<Vec<u8>, usize> = std::collections::HashMap::new();
+        let mut counts: Vec<(SyntaxNode<'_>, usize)> = Vec::new();
+        let mut index: std::collections::HashMap<&[u8], usize> = std::collections::HashMap::new();
         for literal in cx.nodes_of(STRING_LIT) {
-            if literal.text().len() < min_length {
+            let text = literal.text();
+            // The quotes and prefix take at least two bytes.
+            if text.len() < min_length + 2 || literal.first_child().is_some() {
                 continue;
             }
             let Some(parent) = literal.parent() else { continue };
             if parent.kind() == EXPR_STMT
                 || (parent.kind() == DICT_ENTRY && parent.first_child() == Some(literal))
                 || parent.kind() == SUBSCRIPT_EXPR
+                || !text.iter().any(u8::is_ascii_alphabetic)
             {
                 continue;
             }
-            let Some(value) = string_value(literal) else { continue };
-            if value.value.len() < min_length || !value.value.iter().any(u8::is_ascii_alphabetic) {
-                continue;
-            }
-            if let Some(&at) = index.get(&value.value) {
-                counts[at].2 += 1;
+            if let Some(&at) = index.get(text) {
+                counts[at].1 += 1;
             } else {
-                index.insert(value.value.clone(), counts.len());
-                counts.push((value.value, literal, 1));
+                index.insert(text, counts.len());
+                counts.push((literal, 1));
             }
         }
-        for (_, first, count) in counts {
+        for (first, count) in counts {
             if count >= min_count {
                 let text = crate::syntax::one_line(cx, first);
                 cx.report(first, format!("the string {text} is written {count} times in this file")).emit();

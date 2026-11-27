@@ -1,15 +1,20 @@
 use tx0_config::{Level, ParamValue, RuleInfo, Tier};
-use tx0_python::kind::{FUNCTION_DEF, IDENT};
+use tx0_python::kind::{
+    ANN_ASSIGN_STMT, ASSIGN_STMT, AUG_ASSIGN_STMT, BLOCK, CLASS_DEF, DOTTED_NAME, EQ, EXCEPT_CLAUSE,
+    FOR_STMT, FUNCTION_DEF, GLOBAL_STMT, IDENT, IMPORT_ALIAS, LIST_EXPR, NAME, NAMED_EXPR, NEWLINE,
+    NONLOCAL_STMT, PARAMETERS, PAREN_EXPR, STARRED_EXPR, TUPLE_EXPR, WITH_ITEM,
+};
 use tx0_rule::{Context, Rule};
+use tx0_syntax::SyntaxNode;
 
-use crate::metrics::name_span;
-use crate::scope::{BindingKind, ScopeKind, Scopes};
+use crate::metrics::{name_span, own_nodes};
 
 use super::info_with;
 
 /// Each local variable is a piece of state a reader has to keep in mind. Counted are the
 /// names a function binds in its own scope by assignment, `for`, `with`, `except`, `import`,
-/// `def`, `class` or a pattern; parameters are not counted.
+/// `def` or `class`; parameters and names declared `global` or `nonlocal` are not counted,
+/// and neither are the names that comprehensions and functions inside bind.
 pub(crate) struct TooManyLocals(RuleInfo);
 
 impl TooManyLocals {
@@ -37,40 +42,22 @@ impl Rule for TooManyLocals {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let max = cx.integer("max");
-        let scopes = Scopes::of(cx);
-        let mut ids: Vec<tx0_syntax::NodeId> = Vec::new();
-        for var in scopes.variables() {
-            if var.scope.kind != ScopeKind::Function {
+        let max = usize::try_from(cx.integer("max")).unwrap_or(usize::MAX);
+        for function in cx.nodes_of(FUNCTION_DEF) {
+            // A function needs more than `max` statements to bind more than `max` names.
+            let Some(body) = function.child(BLOCK) else { continue };
+            if body.tokens().filter(|t| t.kind() == NEWLINE).nth(max).is_none() {
                 continue;
             }
-            if scopes.bindings(var).any(|b| b.kind == BindingKind::Parameter)
-                || scopes.bindings(var).next().is_none()
-            {
-                continue;
-            }
-            ids.push(var.scope.node.id());
-        }
-        ids.sort();
-        let mut counts: Vec<(tx0_syntax::NodeId, u32)> = Vec::new();
-        for id in ids {
-            match counts.last_mut() {
-                Some((last, count)) if *last == id => *count += 1,
-                _ => counts.push((id, 1)),
-            }
-        }
-        for (id, value) in counts {
-            if i64::from(value) <= max {
-                continue;
-            }
-            let function = cx.tree().node(id);
-            if function.kind() != FUNCTION_DEF {
+            let names = local_names(function);
+            if names.len() <= max {
                 continue;
             }
             let Some(span) = name_span(function) else { continue };
             let name = function
                 .child_token(IDENT)
                 .map_or(String::new(), |t| String::from_utf8_lossy(t.text()).into_owned());
+            let value = names.len();
             cx.report_span(
                 span,
                 crate::symbol(function),
@@ -79,4 +66,54 @@ impl Rule for TooManyLocals {
             .emit();
         }
     }
+}
+
+/// The distinct names a function binds in its own scope, without its parameters and the
+/// names it declares `global` or `nonlocal`.
+fn local_names(function: SyntaxNode<'_>) -> Vec<&[u8]> {
+    let mut names: Vec<&[u8]> = Vec::new();
+    let mut excluded: Vec<&[u8]> = Vec::new();
+    if let Some(params) = function.child(PARAMETERS) {
+        excluded.extend(
+            params.children().filter_map(|p| p.child_token(IDENT)).map(tx0_syntax::SyntaxToken::text),
+        );
+    }
+    let mut targets: Vec<SyntaxNode<'_>> = Vec::new();
+    for node in own_nodes(function) {
+        let kind = node.kind();
+        if kind == ASSIGN_STMT {
+            let parts: Vec<_> = node.children().collect();
+            targets.extend(&parts[..parts.len().saturating_sub(1)]);
+        } else if kind == AUG_ASSIGN_STMT
+            || kind == FOR_STMT
+            || kind == NAMED_EXPR
+            || (kind == ANN_ASSIGN_STMT && node.child_token(EQ).is_some())
+        {
+            targets.extend(node.first_child());
+        } else if kind == WITH_ITEM {
+            targets.extend(node.children().nth(1));
+        } else if kind == EXCEPT_CLAUSE || kind == FUNCTION_DEF || kind == CLASS_DEF {
+            names.extend(node.child_token(IDENT).map(tx0_syntax::SyntaxToken::text));
+        } else if kind == IMPORT_ALIAS {
+            let own = node.child_tokens().filter(|t| t.kind() == IDENT).last();
+            let first = node.child(DOTTED_NAME).and_then(tx0_syntax::SyntaxNode::first_token);
+            names.extend(own.or(first).map(tx0_syntax::SyntaxToken::text));
+        } else if kind == GLOBAL_STMT || kind == NONLOCAL_STMT {
+            excluded
+                .extend(node.child_tokens().filter(|t| t.kind() == IDENT).map(tx0_syntax::SyntaxToken::text));
+        }
+    }
+    while let Some(target) = targets.pop() {
+        match target.kind() {
+            k if k == NAME => names.push(target.text()),
+            k if [TUPLE_EXPR, LIST_EXPR, PAREN_EXPR, STARRED_EXPR].contains(&k) => {
+                targets.extend(target.children());
+            }
+            _ => {}
+        }
+    }
+    names.sort_unstable();
+    names.dedup();
+    names.retain(|n| !excluded.contains(n));
+    names
 }

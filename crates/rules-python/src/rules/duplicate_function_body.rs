@@ -41,28 +41,28 @@ impl Rule for DuplicateFunctionBody {
 
     fn check(&self, cx: &mut Context<'_>) {
         let min = usize::try_from(cx.integer("min-lines")).unwrap_or(usize::MAX);
-        let mut groups: Vec<(Option<tx0_syntax::NodeId>, Vec<SyntaxNode<'_>>)> = Vec::new();
+        // Functions are grouped by where they are defined and the number of tokens of their
+        // body, so that only bodies of the same size are compared token by token.
+        let mut keyed: Vec<(Option<tx0_syntax::NodeId>, usize, SyntaxNode<'_>)> = Vec::new();
         for function in cx.nodes_of(FUNCTION_DEF) {
             let Some(body) = function.child(BLOCK) else { continue };
-            let statements = body.children().count();
-            if statements < min {
+            if body.children().count() < min {
                 continue;
             }
-            let owner =
-                function.parent().and_then(tx0_syntax::SyntaxNode::parent).map(tx0_syntax::SyntaxNode::id);
-            match groups.iter_mut().find(|(o, _)| *o == owner) {
-                Some((_, list)) => list.push(function),
-                None => groups.push((owner, vec![function])),
-            }
+            let owner = function.parent().and_then(SyntaxNode::parent).map(SyntaxNode::id);
+            keyed.push((owner, body.token_ids().len(), function));
         }
+        keyed.sort_by_key(|(owner, size, function)| (*owner, *size, function.id()));
         let mut found = Vec::new();
-        for (_, functions) in &groups {
-            for (at, later) in functions.iter().enumerate() {
+        for group in keyed.chunk_by(|a, b| a.0 == b.0 && a.1 == b.1) {
+            for (at, (_, _, later)) in group.iter().enumerate() {
                 let Some(body) = later.child(BLOCK) else { continue };
-                let earlier =
-                    functions[..at].iter().find(|e| e.child(BLOCK).is_some_and(|b| same_statements(b, body)));
+                let earlier = group[..at]
+                    .iter()
+                    .map(|(_, _, f)| *f)
+                    .find(|e| e.child(BLOCK).is_some_and(|b| same_statements(b, body)));
                 if let Some(earlier) = earlier {
-                    found.push((*later, *earlier));
+                    found.push((*later, earlier));
                 }
             }
         }
