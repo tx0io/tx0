@@ -6,7 +6,6 @@ use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
-use std::thread;
 
 use tx0_check::{Checker, Report, Request};
 use tx0_config::{Config, ParamValue, Reason, Tier, resolve_rule};
@@ -78,7 +77,7 @@ impl<'a> Tree<'a> {
             config: &self.config,
             cache: self.cache(),
             today: self.context.today,
-            threads: thread::available_parallelism().map_or(1, usize::from),
+            threads: tx0_index::parallelism().min(files.len()).max(1),
             tool_version: env!("CARGO_PKG_VERSION"),
         }
     }

@@ -27,10 +27,21 @@ pub struct Options {
 
 impl Default for Options {
     fn default() -> Self {
-        let threads = thread::available_parallelism().map_or(1, usize::from).min(32);
-        Self { ignore_files: true, threads }
+        Self { ignore_files: true, threads: parallelism().min(32) }
     }
 }
+
+/// The number of threads that can run at once, asked of the system once per process: the
+/// answer reads the process's control group files on Linux.
+#[must_use]
+pub fn parallelism() -> usize {
+    static THREADS: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    *THREADS.get_or_init(|| thread::available_parallelism().map_or(1, usize::from))
+}
+
+/// Directories listed on the calling thread before helpers are started: a small tree is
+/// done before starting threads would pay off, and an empty one starts none.
+const ALONE: usize = 64;
 
 /// Ignore rules that apply to a directory, from the root down. Each set is paired with the
 /// length of the path prefix of the directory it belongs to.
@@ -88,13 +99,25 @@ pub(crate) fn walk(root: &Path, options: Options) -> io::Result<Walked> {
         if options.ignore_files { crate::git::tracked_paths(root).unwrap_or_default() } else { Vec::new() };
     let filter = Filter { tracked };
     let first = Job { dir: root.to_owned(), prefix: String::new(), chain: Arc::new(chain), excluded: false };
-    let shared = (Mutex::new(Queue { jobs: vec![first], busy: 0, error: None }), Condvar::new());
+    let mut walked = Walked::default();
+    let mut jobs = vec![first];
+    let mut visited = 0;
+    while visited < ALONE || options.threads <= 1 {
+        let Some(job) = jobs.pop() else { return Ok(walked) };
+        let mut found = Vec::new();
+        visit(&job, &filter, options, &mut walked, &mut found)?;
+        jobs.extend(found);
+        visited += 1;
+    }
+    if jobs.is_empty() {
+        return Ok(walked);
+    }
+    let shared = (Mutex::new(Queue { jobs, busy: 0, error: None }), Condvar::new());
     let results: Vec<io::Result<Walked>> = thread::scope(|scope| {
         let handles: Vec<_> =
             (0..options.threads.max(1)).map(|_| scope.spawn(|| worker(&shared, &filter, options))).collect();
         handles.into_iter().map(|h| h.join().expect("walker threads do not panic")).collect()
     });
-    let mut walked = Walked::default();
     for result in results {
         let part = result?;
         walked.files.extend(part.files);
@@ -229,9 +252,20 @@ pub(crate) fn fingerprint_all(
     paths: &[&str],
     threads: usize,
 ) -> io::Result<Vec<Option<Fingerprint>>> {
+    if paths.len() <= 1 || threads <= 1 {
+        // Not worth a thread.
+        return paths
+            .iter()
+            .map(|path| match fingerprint_file(&root.join(path)) {
+                Ok(fp) => Ok(Some(fp)),
+                Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
+                Err(error) => Err(error),
+            })
+            .collect();
+    }
     let next = AtomicUsize::new(0);
     let parts: Vec<io::Result<Hashed>> = thread::scope(|scope| {
-        let handles: Vec<_> = (0..threads.clamp(1, paths.len().max(1)))
+        let handles: Vec<_> = (0..threads.clamp(1, paths.len()))
             .map(|_| {
                 scope.spawn(|| {
                     let mut done = Vec::new();

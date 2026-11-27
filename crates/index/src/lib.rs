@@ -32,7 +32,7 @@ mod walk;
 
 pub use scope::Scope;
 pub use tree::{Tree, TreeDiff};
-pub use walk::Options;
+pub use walk::{Options, parallelism};
 
 /// Domain of content fingerprints. Changing it invalidates every cache.
 pub const CONTENT_DOMAIN: &str = "tx0 file content v1";
