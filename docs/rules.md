@@ -156,11 +156,30 @@ finds and why it is precise.
 | `tx0/java:xml-external-entities` | recommended | warning | security, cwe-611 | an XML parser is created without turning off external entities |
 | `tx0/java:accessibility-override` | strict | warning | security, smell | reflection is told to ignore the access modifiers of a member |
 | `tx0/java:bool-literal-comparison` | strict | warning | style | a value is compared with `true` or `false` |
+| `tx0/java:class-fan-out` | strict | warning | maintainability | a class refers to more distinct types than the limit |
 | `tx0/java:cookie-script-readable` | strict | warning | security, cwe-1004 | a cookie is created that scripts in the page can read |
+| `tx0/java:cyclomatic-complexity` | strict | warning | maintainability | a method has more independent paths through it than the limit |
+| `tx0/java:deep-nesting` | strict | warning | maintainability | control statements are nested deeper than the limit |
 | `tx0/java:diamond` | strict | warning | style | the type arguments of an instance creation repeat those of the declared type |
 | `tx0/java:dynamic-class-loading` | strict | warning | security, cwe-470 | a class is loaded by a name computed at run time |
+| `tx0/java:field-count` | strict | warning | maintainability | the number of fields of a class is above the limit |
+| `tx0/java:long-anonymous-class` | strict | warning | maintainability | an anonymous class has more lines of code than the limit |
+| `tx0/java:long-boolean-expression` | strict | warning | maintainability | a boolean expression joins more conditions with `&&` and `||` than the limit |
+| `tx0/java:long-case` | strict | warning | maintainability | a `case` of a `switch` has more lines of code than the limit |
+| `tx0/java:long-file` | strict | warning | maintainability | a file has more lines of code than the limit |
+| `tx0/java:long-lambda` | strict | warning | maintainability | a lambda body has more lines of code than the limit |
+| `tx0/java:long-line` | strict | warning | style | a line has more characters than the limit |
+| `tx0/java:long-method` | strict | warning | maintainability | a method body has more lines of code than the limit |
+| `tx0/java:long-parameter-list` | strict | warning | maintainability | the parameter list of a method or constructor is longer than the limit |
+| `tx0/java:many-loop-jumps` | strict | warning | maintainability | a loop has more exits and restarts than the limit allows |
+| `tx0/java:method-count` | strict | warning | maintainability | the number of methods of a type is above the limit |
 | `tx0/java:nan-check` | strict | warning | style | a number is compared with itself to test for NaN |
+| `tx0/java:nested-conditional` | strict | warning | style | a conditional expression `?:` is nested in another one |
+| `tx0/java:nested-switch` | strict | warning | style | a `switch` is nested inside another `switch` |
+| `tx0/java:nested-try` | strict | warning | style | a `try` with handlers is nested in the block of another one |
+| `tx0/java:nesting-weighted-complexity` | strict | warning | maintainability | a method's branches, weighted by how deep they are nested, add up past the limit |
 | `tx0/java:optional-null-comparison` | strict | warning | style | an `Optional` is compared with `null` |
+| `tx0/java:return-count` | strict | warning | maintainability | the number of `return` statements in a method is above the limit |
 | `tx0/java:shared-temp-file` | strict | warning | security, cwe-377 | a temporary file is created with the default permissions of the process |
 | `tx0/java:unencrypted-url` | strict | warning | security, cwe-319 | a connection address uses a protocol without encryption |
 | `tx0/java:unfiltered-deserialization` | strict | warning | security, cwe-502 | objects are deserialized from a stream without a filter on their classes |

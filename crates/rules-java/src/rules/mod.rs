@@ -42,18 +42,33 @@ mod wrong_loop_direction;
 
 // Smells, metrics, conventions and security patterns.
 mod accessibility_override;
+mod class_fan_out;
 mod cleartext_url;
 mod command_concatenation;
 mod cookie_not_secure;
 mod cookie_script_readable;
 mod cors_any_origin;
 mod csrf_disabled;
+mod cyclomatic_complexity;
+mod deep_nesting;
 mod dynamic_class_loading;
 mod fixed_seed;
 mod hardcoded_password;
 mod hostname_unchecked;
 mod insecure_cipher_mode;
 mod ldap_unsafe_options;
+mod long_anonymous_class;
+mod long_case;
+mod long_condition;
+mod long_file;
+mod long_lambda;
+mod long_line;
+mod long_method;
+mod loop_exits;
+mod metrics;
+mod nested_conditional;
+mod nested_switch;
+mod nested_try;
 mod old_tls;
 mod polymorphic_typing;
 mod predictable_secret;
@@ -62,10 +77,15 @@ mod small_key;
 mod sql_concatenation;
 mod static_iv;
 mod support;
+mod too_many_fields;
+mod too_many_methods;
+mod too_many_parameters;
+mod too_many_returns;
 mod trust_all_certificates;
 mod unfiltered_deserialization;
 mod weak_cipher;
 mod weak_hash;
+mod weighted_complexity;
 mod world_writable;
 mod xml_external_entities;
 
@@ -133,6 +153,25 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(accessibility_override::AccessibilityOverride::new()),
         Box::new(dynamic_class_loading::DynamicClassLoading::new()),
         Box::new(cleartext_url::CleartextUrl::new()),
+        Box::new(long_method::LongMethod::new()),
+        Box::new(too_many_parameters::TooManyParameters::new()),
+        Box::new(deep_nesting::DeepNesting::new()),
+        Box::new(cyclomatic_complexity::CyclomaticComplexity::new()),
+        Box::new(weighted_complexity::WeightedComplexity::new()),
+        Box::new(long_condition::LongCondition::new()),
+        Box::new(too_many_returns::TooManyReturns::new()),
+        Box::new(long_file::LongFile::new()),
+        Box::new(too_many_fields::TooManyFields::new()),
+        Box::new(too_many_methods::TooManyMethods::new()),
+        Box::new(long_lambda::LongLambda::new()),
+        Box::new(long_anonymous_class::LongAnonymousClass::new()),
+        Box::new(long_case::LongCase::new()),
+        Box::new(class_fan_out::ClassFanOut::new()),
+        Box::new(long_line::LongLine::new()),
+        Box::new(nested_conditional::NestedConditional::new()),
+        Box::new(nested_switch::NestedSwitch::new()),
+        Box::new(nested_try::NestedTry::new()),
+        Box::new(loop_exits::LoopExits::new()),
     ]
 }
 
