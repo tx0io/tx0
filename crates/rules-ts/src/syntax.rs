@@ -1,0 +1,520 @@
+//! Questions about JavaScript and TypeScript syntax that several rules ask.
+
+use tx0_rule::Context;
+use tx0_syntax::{Element, SyntaxKind, SyntaxNode, SyntaxToken};
+use tx0_ts::kind::{
+    ARRAY_EXPR, ARROW_FUNCTION, ASSIGN_EXPR, AWAIT_EXPR, BANG, BIGINT, BINARY_EXPR, BLOCK, BREAK_STMT,
+    CALL_EXPR, CASE_CLAUSE, CATCH_CLAUSE, CLASS_EXPR, COLON, COMMA, COMPUTED_NAME, CONSTRUCTOR,
+    CONTINUE_STMT, DEFAULT_CLAUSE, DELETE_KW, DO_STMT, EQ, EXPR_STMT, FALSE_KW, FINALLY_CLAUSE, FOR_IN_STMT,
+    FOR_OF_STMT, FOR_STMT, FUNCTION_DECL, FUNCTION_EXPR, GET_ACCESSOR, IDENT, IF_STMT, IMPORT_CALL,
+    LABELED_STMT, LITERAL, MEMBER_EXPR, METHOD, MINUS, MINUS2, MODULE_BLOCK, NAME_REF, NEW_EXPR,
+    NO_SUBST_TEMPLATE, NULL_KW, NUMBER, OBJECT_EXPR, PARAM_LIST, PAREN_EXPR, PLUS2, POSTFIX_EXPR,
+    PREFIX_EXPR, PROPERTY_DECL, QUESTION, REGEX, RETURN_STMT, SEMICOLON, SET_ACCESSOR, SOURCE_FILE, STAR,
+    STATIC_BLOCK, STRING, SWITCH_STMT, TAGGED_TEMPLATE_EXPR, TEMPLATE_EXPR, THROW_STMT, TRUE_KW, TRY_STMT,
+    TYPE_ANNOTATION, TYPE_PARAMS, WHILE_STMT, YIELD_EXPR,
+};
+
+/// Nodes whose body runs as a function of its own, later or never, rather than as part of
+/// the code around it. Class field initializers and static blocks count, since they run
+/// when the class is instantiated or defined.
+pub(crate) const FUNCTIONS: [SyntaxKind; 9] = [
+    FUNCTION_DECL,
+    FUNCTION_EXPR,
+    ARROW_FUNCTION,
+    METHOD,
+    CONSTRUCTOR,
+    GET_ACCESSOR,
+    SET_ACCESSOR,
+    STATIC_BLOCK,
+    PROPERTY_DECL,
+];
+
+/// Statements that repeat their body.
+pub(crate) const LOOPS: [SyntaxKind; 5] = [FOR_STMT, FOR_IN_STMT, FOR_OF_STMT, WHILE_STMT, DO_STMT];
+
+/// Whether two nodes consist of the same tokens, ignoring whitespace and comments.
+pub(crate) fn same_tokens(a: SyntaxNode<'_>, b: SyntaxNode<'_>) -> bool {
+    fn significant(n: SyntaxNode<'_>) -> impl Iterator<Item = (SyntaxKind, &[u8])> {
+        n.tokens().filter(|t| !t.text().is_empty()).map(|t| (t.kind(), t.text()))
+    }
+    significant(a).eq(significant(b))
+}
+
+/// Whether evaluating the expression twice may give two different values or have effects:
+/// it calls, constructs, awaits, yields, assigns, increments or deletes something, or
+/// creates a new object, array, function, class or regular expression, which is never the
+/// same as one created before.
+pub(crate) fn may_vary(expr: SyntaxNode<'_>) -> bool {
+    expr.descendants().any(|n| {
+        let kind = n.kind();
+        [
+            CALL_EXPR,
+            NEW_EXPR,
+            AWAIT_EXPR,
+            YIELD_EXPR,
+            ASSIGN_EXPR,
+            TAGGED_TEMPLATE_EXPR,
+            IMPORT_CALL,
+            OBJECT_EXPR,
+            ARRAY_EXPR,
+            FUNCTION_EXPR,
+            ARROW_FUNCTION,
+            CLASS_EXPR,
+        ]
+        .contains(&kind)
+            || (kind == LITERAL && n.child_token(REGEX).is_some())
+            || ((kind == PREFIX_EXPR || kind == POSTFIX_EXPR)
+                && n.child_tokens().any(|t| [PLUS2, MINUS2, DELETE_KW].contains(&t.kind())))
+    })
+}
+
+/// Whether the expression reads a variable, as opposed to being made of constants only.
+pub(crate) fn has_name(expr: SyntaxNode<'_>) -> bool {
+    expr.descendants().any(|n| n.kind() == NAME_REF)
+}
+
+/// The node without enclosing parentheses.
+pub(crate) fn unparen(mut node: SyntaxNode<'_>) -> SyntaxNode<'_> {
+    while node.kind() == PAREN_EXPR {
+        match node.first_child() {
+            Some(inner) => node = inner,
+            None => break,
+        }
+    }
+    node
+}
+
+/// The source text of a node on one line, for messages.
+pub(crate) fn one_line(cx: &Context<'_>, node: SyntaxNode<'_>) -> String {
+    cx.text_of(node).split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// A binary expression or an assignment, taken apart. The operator can be several adjacent
+/// tokens, as `>` `>` `=` for `>>=`, and is given as its text.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Operation<'a> {
+    pub(crate) left: SyntaxNode<'a>,
+    pub(crate) operator: &'a str,
+    /// The first token of the operator.
+    pub(crate) token: SyntaxToken<'a>,
+    pub(crate) right: SyntaxNode<'a>,
+}
+
+/// The parts of a `BINARY_EXPR` or `ASSIGN_EXPR`.
+pub(crate) fn operation(expr: SyntaxNode<'_>) -> Option<Operation<'_>> {
+    if expr.kind() != BINARY_EXPR && expr.kind() != ASSIGN_EXPR {
+        return None;
+    }
+    let mut elements = expr.elements();
+    let left = elements.next()?.into_node()?;
+    let first = elements.next()?.into_token()?;
+    let mut last = first;
+    let right = loop {
+        match elements.next()? {
+            Element::Token(token) => last = token,
+            Element::Node(node) => break node,
+        }
+    };
+    if elements.next().is_some() {
+        return None;
+    }
+    let tree = expr.tree();
+    let range = first.text_range().start as usize..last.text_range().end as usize;
+    let operator = std::str::from_utf8(tree.text().get(range)?).ok()?;
+    Some(Operation { left, operator, token: first, right })
+}
+
+/// The name token of a class member, object literal member or property: the last token
+/// before its parameters, type, value or end, after any modifiers. `None` for a computed
+/// name.
+pub(crate) fn member_name_token(member: SyntaxNode<'_>) -> Option<SyntaxToken<'_>> {
+    let mut name = None;
+    for element in member.elements() {
+        match element {
+            Element::Node(node)
+                if [PARAM_LIST, TYPE_PARAMS, TYPE_ANNOTATION, BLOCK].contains(&node.kind()) =>
+            {
+                break;
+            }
+            Element::Node(node) if node.kind() == COMPUTED_NAME => return None,
+            Element::Node(_) => {}
+            Element::Token(token) if [QUESTION, BANG, EQ, SEMICOLON, COLON].contains(&token.kind()) => break,
+            Element::Token(token) if token.kind() == STAR => {}
+            Element::Token(token) => name = Some(token),
+        }
+    }
+    name
+}
+
+/// A property name as the key it stands for: names and strings by their text, and
+/// integers by their digits. `None` for other numbers, whose conversion to a key is not
+/// computed here.
+pub(crate) fn key_text(name: SyntaxToken<'_>) -> Option<String> {
+    let text = name.text();
+    match name.kind() {
+        k if k == STRING => string_value(text),
+        k if k == NUMBER => {
+            let value = number_value(text)?;
+            if value.fract() != 0.0 || value.abs() >= 1e21 {
+                return None;
+            }
+            Some(if value == 0.0 { "0".to_owned() } else { format!("{value}") })
+        }
+        _ => String::from_utf8(text.to_vec()).ok(),
+    }
+}
+
+/// The positions of the holes in an array literal, which shift the elements after them.
+pub(crate) fn holes(array: SyntaxNode<'_>) -> Vec<usize> {
+    let mut out = Vec::new();
+    let mut index = 0;
+    let mut expect_element = true;
+    for element in array.elements() {
+        match element {
+            Element::Node(_) => {
+                index += 1;
+                expect_element = false;
+            }
+            Element::Token(t) if t.kind() == COMMA => {
+                if expect_element {
+                    out.push(index);
+                    index += 1;
+                }
+                expect_element = true;
+            }
+            Element::Token(_) => {}
+        }
+    }
+    out
+}
+
+/// Whether a node is part of a statement the parser had to recover around: one that
+/// contains a syntax error or comes right after one. Such a statement may not be what the
+/// author wrote, as when a syntax the parser does not know is read as several statements.
+pub(crate) fn recovered(node: SyntaxNode<'_>) -> bool {
+    let lists = [BLOCK, SOURCE_FILE, MODULE_BLOCK, CASE_CLAUSE, DEFAULT_CLAUSE];
+    let statement = std::iter::once(node)
+        .chain(node.ancestors())
+        .find(|n| n.parent().is_some_and(|p| lists.contains(&p.kind())));
+    let Some(statement) = statement else { return false };
+    if statement.descendants().any(|d| d.kind() == SyntaxKind::ERROR) {
+        return true;
+    }
+    let parent = statement.parent().expect("a statement has a parent");
+    parent.children().take_while(|c| *c != statement).last().is_some_and(|c| c.kind() == SyntaxKind::ERROR)
+}
+
+/// The statements directly in a block, file, namespace body or `case` clause.
+pub(crate) fn statements(node: SyntaxNode<'_>) -> impl Iterator<Item = SyntaxNode<'_>> {
+    let skip = usize::from(node.kind() == CASE_CLAUSE);
+    let list = [BLOCK, SOURCE_FILE, MODULE_BLOCK, CASE_CLAUSE, DEFAULT_CLAUSE].contains(&node.kind());
+    node.children().skip(skip).filter(move |_| list)
+}
+
+/// The value of a literal that is the same wherever it appears.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum Constant {
+    Number(f64),
+    String(String),
+    /// A bigint, as its decimal digits.
+    BigInt(String),
+    Bool(bool),
+    Null,
+}
+
+impl Constant {
+    /// The name of the type, as `typeof` gives it.
+    pub(crate) fn type_name(&self) -> &'static str {
+        match self {
+            Self::Number(_) => "number",
+            Self::String(_) => "string",
+            Self::BigInt(_) => "bigint",
+            Self::Bool(_) => "boolean",
+            Self::Null => "object",
+        }
+    }
+}
+
+/// The value of a number, string, bigint, boolean or `null` literal, of a template without
+/// substitutions, or of a negated number. `None` for anything else, and for literals whose
+/// value is not known here, such as strings with malformed escapes.
+pub(crate) fn constant(expr: SyntaxNode<'_>) -> Option<Constant> {
+    let expr = unparen(expr);
+    let kind = expr.kind();
+    if kind == PREFIX_EXPR {
+        let mut elements = expr.elements();
+        let minus = elements.next()?.into_token()?.kind() == MINUS;
+        let operand = unparen(elements.next()?.into_node()?);
+        return match (minus, constant(operand)?) {
+            (true, Constant::Number(n)) if operand.kind() == LITERAL => Some(Constant::Number(-n)),
+            _ => None,
+        };
+    }
+    if kind == TEMPLATE_EXPR {
+        let token = expr.first_token().filter(|t| t.kind() == NO_SUBST_TEMPLATE)?;
+        return string_value(token.text()).map(Constant::String);
+    }
+    if kind != LITERAL {
+        return None;
+    }
+    let token = expr.first_token()?;
+    match token.kind() {
+        k if k == NUMBER => number_value(token.text()).map(Constant::Number),
+        k if k == STRING => string_value(token.text()).map(Constant::String),
+        k if k == BIGINT => bigint_value(token.text()).map(Constant::BigInt),
+        k if k == TRUE_KW => Some(Constant::Bool(true)),
+        k if k == FALSE_KW => Some(Constant::Bool(false)),
+        k if k == NULL_KW => Some(Constant::Null),
+        _ => None,
+    }
+}
+
+/// The digits of a numeric literal without separators, and its radix. Legacy octal
+/// literals such as `017` have radix 8.
+pub(crate) fn number_digits(text: &[u8]) -> (String, u32) {
+    let text: String = String::from_utf8_lossy(text).chars().filter(|&c| c != '_').collect();
+    let lower = text.to_ascii_lowercase();
+    match lower.get(..2) {
+        Some("0x") => (lower[2..].to_owned(), 16),
+        Some("0o") => (lower[2..].to_owned(), 8),
+        Some("0b") => (lower[2..].to_owned(), 2),
+        _ if lower.len() > 1
+            && lower.starts_with('0')
+            && lower.bytes().all(|b| (b'0'..=b'7').contains(&b)) =>
+        {
+            (lower[1..].to_owned(), 8)
+        }
+        _ => (lower, 10),
+    }
+}
+
+/// The value of a numeric literal, rounded to a double as JavaScript rounds it.
+pub(crate) fn number_value(text: &[u8]) -> Option<f64> {
+    let (digits, radix) = number_digits(text);
+    if radix == 10 {
+        return digits.parse().ok();
+    }
+    // Rounding the leading 64 bits and scaling is exact for every literal below 2^64 and
+    // close enough above it for comparisons of values, which is all this is used for.
+    let mut value = 0f64;
+    for digit in digits.chars() {
+        value = value * f64::from(radix) + f64::from(digit.to_digit(radix)?);
+    }
+    Some(value)
+}
+
+fn bigint_value(text: &[u8]) -> Option<String> {
+    let text = text.strip_suffix(b"n")?;
+    let (digits, radix) = number_digits(text);
+    if radix == 10 {
+        let trimmed = digits.trim_start_matches('0');
+        return Some(if trimmed.is_empty() { "0".to_owned() } else { trimmed.to_owned() });
+    }
+    u128::from_str_radix(&digits, radix).ok().map(|n| n.to_string())
+}
+
+/// The value of a string literal or of a template without substitutions, given with its
+/// quotes, with escapes interpreted. `None` if an escape is malformed or stands for half
+/// of a surrogate pair.
+pub(crate) fn string_value(token: &[u8]) -> Option<String> {
+    let text = std::str::from_utf8(token).ok()?;
+    let body = text.get(1..text.len().checked_sub(1)?)?;
+    let mut out = String::with_capacity(body.len());
+    let mut chars = body.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c != '\\' {
+            out.push(c);
+            continue;
+        }
+        let escape = chars.next()?;
+        let value = match escape {
+            'n' => '\n',
+            't' => '\t',
+            'r' => '\r',
+            'b' => '\u{8}',
+            'f' => '\u{c}',
+            'v' => '\u{b}',
+            '0' if !chars.peek().is_some_and(char::is_ascii_digit) => '\0',
+            '0'..='9' => return None,
+            // A backslash before a line end continues the string on the next line.
+            '\r' => {
+                if chars.peek() == Some(&'\n') {
+                    chars.next();
+                }
+                continue;
+            }
+            '\n' | '\u{2028}' | '\u{2029}' => continue,
+            'x' => {
+                let digits: String = [chars.next()?, chars.next()?].iter().collect();
+                char::from_u32(u32::from_str_radix(&digits, 16).ok()?)?
+            }
+            'u' => {
+                let code = if chars.peek() == Some(&'{') {
+                    chars.next();
+                    let digits: String = chars.by_ref().take_while(|&c| c != '}').collect();
+                    u32::from_str_radix(&digits, 16).ok()?
+                } else {
+                    let digits: String = (0..4).filter_map(|_| chars.next()).collect();
+                    if digits.len() != 4 {
+                        return None;
+                    }
+                    u32::from_str_radix(&digits, 16).ok()?
+                };
+                char::from_u32(code)?
+            }
+            other => other,
+        };
+        out.push(value);
+    }
+    Some(out)
+}
+
+/// Whether running a statement can end other than by leaving it with `return`, `throw`,
+/// `break` or `continue`, so that the code after it runs. Calls are assumed to return,
+/// except those of functions named for not returning: see [`never_returns`].
+pub(crate) fn completes(stmt: SyntaxNode<'_>) -> bool {
+    let kind = stmt.kind();
+    if [RETURN_STMT, THROW_STMT, BREAK_STMT, CONTINUE_STMT].contains(&kind) {
+        return false;
+    }
+    if kind == EXPR_STMT {
+        return !stmt.first_child().is_some_and(never_returns);
+    }
+    if kind == BLOCK {
+        return statements(stmt).all(completes);
+    }
+    if kind == IF_STMT {
+        let branches: Vec<SyntaxNode<'_>> = stmt.children().skip(1).collect();
+        return branches.len() < 2 || branches.iter().any(|b| completes(*b));
+    }
+    if kind == TRY_STMT {
+        if stmt.child(FINALLY_CLAUSE).and_then(|f| f.child(BLOCK)).is_some_and(|b| !completes(b)) {
+            return false;
+        }
+        let try_block = stmt.child(BLOCK).is_none_or(completes);
+        let catch = stmt
+            .children()
+            .filter(|c| c.kind() == CATCH_CLAUSE)
+            .any(|c| c.child(BLOCK).is_none_or(completes));
+        return try_block || catch;
+    }
+    if kind == SWITCH_STMT {
+        let clauses: Vec<SyntaxNode<'_>> =
+            stmt.children().filter(|c| c.kind() == CASE_CLAUSE || c.kind() == DEFAULT_CLAUSE).collect();
+        let has_default = clauses.iter().any(|c| c.kind() == DEFAULT_CLAUSE);
+        let last_ends = clauses.last().is_some_and(|c| !statements(*c).all(completes));
+        return !has_default || !last_ends || breaks_out_of(stmt, None);
+    }
+    if kind == LABELED_STMT {
+        let label = stmt.first_child().map(tx0_syntax::SyntaxNode::text);
+        let body = stmt.children().nth(1);
+        return body.is_none_or(completes) || label.is_some_and(|l| breaks_out_of(stmt, Some(l)));
+    }
+    if kind == WHILE_STMT || kind == FOR_STMT {
+        let forever = if kind == WHILE_STMT {
+            stmt.first_child().is_some_and(|c| constant(c) == Some(Constant::Bool(true)))
+        } else {
+            for_without_condition(stmt)
+        };
+        return !forever || breaks_out_of(stmt, None);
+    }
+    true
+}
+
+/// Whether an expression is a call of a function whose name says that it never returns:
+/// one starting with `throw`, as `throwError`, the conventional `fail`, `unreachable`,
+/// `assertNever`, `assertExhaustive` and `assertUnreachable`, and `process.exit`.
+pub(crate) fn never_returns(expr: SyntaxNode<'_>) -> bool {
+    let expr = unparen(expr);
+    let Some(callee) = expr.first_child().filter(|_| expr.kind() == CALL_EXPR) else { return false };
+    let Some(name) = callee.last_token().filter(|t| t.kind() == IDENT).map(SyntaxToken::text) else {
+        return false;
+    };
+    if callee.kind() == MEMBER_EXPR && name == b"exit" {
+        return callee.first_child().is_some_and(|o| o.kind() == NAME_REF && o.text() == b"process");
+    }
+    name.starts_with(b"throw")
+        || [&b"fail"[..], b"unreachable", b"assertNever", b"assertExhaustive", b"assertUnreachable"]
+            .contains(&name)
+}
+
+/// Whether a `for` statement has no condition, as in `for (;;)`.
+fn for_without_condition(stmt: SyntaxNode<'_>) -> bool {
+    let mut semicolons = 0;
+    for element in stmt.elements() {
+        match element {
+            Element::Token(t) if t.kind() == SEMICOLON => {
+                semicolons += 1;
+                if semicolons == 2 {
+                    return true;
+                }
+            }
+            Element::Node(_) if semicolons == 1 => return false,
+            _ => {}
+        }
+    }
+    false
+}
+
+/// Whether a `break` inside `target` leaves it: an unlabeled one that is not inside a
+/// nested loop or `switch`, or one with the given label.
+fn breaks_out_of(target: SyntaxNode<'_>, label: Option<&[u8]>) -> bool {
+    target.descendants().filter(|n| n.kind() == BREAK_STMT).any(|brk| {
+        let own = brk.first_child().map(tx0_syntax::SyntaxNode::text);
+        let mut inside = brk.ancestors().take_while(|a| *a != target);
+        match (own, label) {
+            (Some(own), Some(label)) => own == label && !inside.any(|a| FUNCTIONS.contains(&a.kind())),
+            (None, None) => !inside.any(|a| {
+                FUNCTIONS.contains(&a.kind()) || LOOPS.contains(&a.kind()) || a.kind() == SWITCH_STMT
+            }),
+            _ => false,
+        }
+    })
+}
+
+/// Whether `node` is inside a function nested in `outer`, which then is not the code that
+/// runs it.
+pub(crate) fn in_nested_function(node: SyntaxNode<'_>, outer: SyntaxNode<'_>) -> bool {
+    node.ancestors().take_while(|a| *a != outer).any(|a| FUNCTIONS.contains(&a.kind()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{number_value, string_value};
+
+    #[test]
+    fn string_values() {
+        let cases: [(&str, Option<&str>); 9] = [
+            ("'plain'", Some("plain")),
+            (r#""a\tb\n\\\"""#, Some("a\tb\n\\\"")),
+            (r"'\x41B\u{1F600}'", Some("AB\u{1F600}")),
+            ("'line \\\ncontinued'", Some("line continued")),
+            (r"'\a\q'", Some("aq")),
+            (r"'\0'", Some("\0")),
+            (r"'\07'", None),
+            (r"'\ud800'", None),
+            ("`tpl`", Some("tpl")),
+        ];
+        for (literal, value) in cases {
+            assert_eq!(string_value(literal.as_bytes()).as_deref(), value, "{literal}");
+        }
+    }
+
+    #[test]
+    fn number_values() {
+        let cases: [(&str, f64); 9] = [
+            ("0", 0.0),
+            ("1_000", 1000.0),
+            (".5", 0.5),
+            ("5.", 5.0),
+            ("1e3", 1000.0),
+            ("0x1F", 31.0),
+            ("0o17", 15.0),
+            ("0b101", 5.0),
+            ("017", 15.0),
+        ];
+        for (literal, value) in cases {
+            assert_eq!(number_value(literal.as_bytes()), Some(value), "{literal}");
+        }
+    }
+}

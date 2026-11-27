@@ -23,7 +23,9 @@ pub(crate) const CONFIG_FILE: &str = "tx0.toml";
 
 /// The packs and rules that ship with tx0.
 pub(crate) fn checker() -> Checker {
-    Checker::new(vec![tx0_go_rules::pack(), tx0_python_rules::pack()])
+    let mut packs = vec![tx0_go_rules::pack(), tx0_python_rules::pack()];
+    packs.extend(tx0_ts_rules::packs());
+    Checker::new(packs)
 }
 
 /// Everything a check of a tree produced, with the texts of the files that have findings.

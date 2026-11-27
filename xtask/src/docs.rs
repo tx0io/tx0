@@ -32,10 +32,15 @@ fn render() -> String {
          code they were measured on; see each rule's documentation in the source for what it\n\
          finds and why it is precise.\n",
     );
-    for (language, pack) in [("Go", tx0_go_rules::pack()), ("Python", tx0_python_rules::pack())] {
+    let packs = [
+        ("Go", tx0_go_rules::rules()),
+        ("Python", tx0_python_rules::rules()),
+        ("JavaScript and TypeScript", tx0_ts_rules::rules()),
+    ];
+    for (language, rules) in packs {
         let _ =
             write!(out, "\n## {language}\n\n| Rule | Tier | Level | Tags | Finds |\n|---|---|---|---|---|\n");
-        let mut infos: Vec<_> = pack.rules.iter().map(|r| r.info().clone()).collect();
+        let mut infos: Vec<_> = rules.iter().map(|r| r.info().clone()).collect();
         infos.sort_by(|a, b| (a.tier, &a.id).cmp(&(b.tier, &b.id)));
         for info in infos {
             let _ = writeln!(

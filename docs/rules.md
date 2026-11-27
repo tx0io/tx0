@@ -55,3 +55,32 @@ finds and why it is precise.
 | `tx0/python:mutable-default-argument` | recommended | warning | bug | a parameter's default is a list, dict or set shared by all calls |
 | `tx0/python:fstring-without-placeholders` | strict | warning | style | an f-string has no replacement fields |
 | `tx0/python:none-comparison` | strict | warning | style | a value is compared with `None` using `==` or `!=` |
+
+## JavaScript and TypeScript
+
+| Rule | Tier | Level | Tags | Finds |
+|---|---|---|---|---|
+| `tx0/ts:async-promise-executor` | default | warning | bug | the executor of a new promise is an async function |
+| `tx0/ts:constant-binary-expression` | default | warning | bug | an operation has the same outcome whatever the values involved |
+| `tx0/ts:duplicate-case` | default | warning | bug | a case of a switch repeats an earlier one |
+| `tx0/ts:duplicate-class-member` | default | warning | bug | a class defines a member twice |
+| `tx0/ts:duplicate-condition` | default | warning | bug | a condition of an if-else chain repeats an earlier one |
+| `tx0/ts:duplicate-key` | default | warning | bug | an object literal gives the same key twice |
+| `tx0/ts:identical-operands` | default | warning | bug | both operands of an operator are the same |
+| `tx0/ts:loss-of-precision` | default | warning | bug | a number literal has more precision than a double holds |
+| `tx0/ts:nan-comparison` | default | warning | bug | a value is compared with NaN, which equals nothing |
+| `tx0/ts:negative-zero-comparison` | default | warning | bug | a value is compared with `-0`, which comparisons do not tell from `0` |
+| `tx0/ts:self-assignment` | default | warning | bug | a variable is assigned to itself |
+| `tx0/ts:typeof-comparison` | default | warning | bug | the result of `typeof` is compared with a value it never has |
+| `tx0/ts:unreachable-code` | default | warning | bug | code that can never run |
+| `tx0/ts:unsafe-finally` | default | warning | bug | `return`, `break` or `continue` leaves a `finally` block |
+| `tx0/ts:unsafe-negation` | default | warning | bug | `!` negates the left operand of `in` or `instanceof` instead of the test |
+| `tx0/ts:array-callback-return` | recommended | warning | bug | the callback of an array method that uses its result never returns one |
+| `tx0/ts:await-in-loop` | recommended | warning | performance | `await` inside a loop runs the iterations one after another |
+| `tx0/ts:cond-assign` | recommended | warning | bug | a condition is an assignment, which may be a mistyped comparison |
+| `tx0/ts:fallthrough` | recommended | warning | bug | a case of a switch runs on into the next without a comment saying so |
+| `tx0/ts:sparse-array` | recommended | warning | bug | an array literal has a hole between two elements |
+| `tx0/ts:eqeqeq` | strict | warning | style | `==` or `!=` compares with type conversion |
+| `tx0/ts:no-var` | strict | warning | style | a variable is declared with `var` |
+| `tx0/ts:prefer-const` | strict | warning | style | a variable declared with `let` is never assigned again |
+| `tx0/ts:self-comparison` | strict | warning | style | a value is compared with itself to test for NaN |
