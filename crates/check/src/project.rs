@@ -283,9 +283,14 @@ fn check_files(
                         let Some(index) = project.file_of(file.path) else { continue };
                         let pack = &checker.packs[file.input.pack];
                         let key = outcome_key(request, pack, file, project.summary(index));
-                        if let Some(outcome) = cached_outcome(checker, request, key)
-                            && tx0_project::still_valid(project, &outcome, memo)
-                        {
+                        let remembered = checker.project.get_outcome(key);
+                        let valid = |o: &Arc<Outcome>| tx0_project::still_valid(project, o, memo);
+                        let found = remembered.filter(valid).or_else(|| {
+                            let stored = stored_outcome(request, key, project, memo).filter(valid)?;
+                            checker.project.put_outcome(key, &stored);
+                            Some(stored)
+                        });
+                        if let Some(outcome) = found {
                             reused.fetch_add(1, Ordering::Relaxed);
                             done.push((n, outcome));
                             continue;
@@ -302,9 +307,7 @@ fn check_files(
                         let outcome = Arc::new(tx0_project::check_file(project, index, &rules));
                         rechecked.fetch_add(1, Ordering::Relaxed);
                         checker.project.put_outcome(key, &outcome);
-                        if let Some(cache) = request.cache {
-                            let _ = cache.insert(key, &outcome.encode());
-                        }
+                        store_outcome(request, key, project, memo, &outcome);
                         done.push((n, outcome));
                     }
                 })
@@ -319,14 +322,56 @@ fn check_files(
     all.into_iter().map(|(_, o)| o).collect()
 }
 
-fn cached_outcome(checker: &Checker, request: &Request<'_>, key: Fingerprint) -> Option<Arc<Outcome>> {
-    if let Some(outcome) = checker.project.get_outcome(key) {
-        return Some(outcome);
+// The store never replaces an entry, so an outcome cannot live under its key alone: a file
+// whose summary is unchanged gets a new outcome when something it read changed. The key
+// holds a manifest instead, the questions the file's rules asked the first time, and the
+// outcome lives under the key and the current answers to those questions. Whatever is found
+// there is still checked against the dependencies it recorded itself.
+
+fn manifest_key(key: Fingerprint) -> Fingerprint {
+    let mut h = StableHasher::new("tx0 check second phase manifest v1");
+    h.write(&key);
+    h.finish()
+}
+
+fn answers_key(key: Fingerprint, manifest: &Outcome, project: &Project, memo: &DepMemo) -> Fingerprint {
+    let mut h = StableHasher::new("tx0 check second phase answers v1");
+    h.write(&key);
+    h.write(&manifest.deps.len());
+    for (dep, _) in &manifest.deps {
+        h.write(&memo.print(project, dep));
     }
-    let bytes = request.cache?.get(key).ok().flatten()?;
-    let outcome = Arc::new(Outcome::decode(&bytes)?);
-    checker.project.put_outcome(key, &outcome);
-    Some(outcome)
+    h.finish()
+}
+
+fn stored_outcome(
+    request: &Request<'_>,
+    key: Fingerprint,
+    project: &Project,
+    memo: &DepMemo,
+) -> Option<Arc<Outcome>> {
+    let cache = request.cache?;
+    let manifest = Outcome::decode(&cache.get(manifest_key(key)).ok().flatten()?)?;
+    let at = answers_key(key, &manifest, project, memo);
+    Some(Arc::new(Outcome::decode(&cache.get(at).ok().flatten()?)?))
+}
+
+fn store_outcome(
+    request: &Request<'_>,
+    key: Fingerprint,
+    project: &Project,
+    memo: &DepMemo,
+    outcome: &Outcome,
+) {
+    let Some(cache) = request.cache else { return };
+    let stored = cache.get(manifest_key(key)).ok().flatten().and_then(|b| Outcome::decode(&b));
+    let manifest = stored.unwrap_or_else(|| {
+        let manifest = Outcome { deps: outcome.deps.clone(), findings: Vec::new() };
+        // A cache that cannot be written only makes the next check slower.
+        let _ = cache.insert(manifest_key(key), &manifest.encode());
+        manifest
+    });
+    let _ = cache.insert(answers_key(key, &manifest, project, memo), &outcome.encode());
 }
 
 /// The key of a file's outcome: its summary, positions left out, and its rules.

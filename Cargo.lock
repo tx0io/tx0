@@ -132,12 +132,15 @@ dependencies = [
  "tx0-fingerprint",
  "tx0-go-rules",
  "tx0-index",
+ "tx0-java-rules",
  "tx0-json",
  "tx0-project",
  "tx0-rule",
  "tx0-store",
  "tx0-syntax",
  "tx0-testkit",
+ "tx0-ts",
+ "tx0-ts-rules",
 ]
 
 [[package]]
