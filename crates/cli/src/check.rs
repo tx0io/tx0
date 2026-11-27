@@ -82,16 +82,21 @@ impl<'a> Tree<'a> {
         };
         let report = timed(self.context, "check", || self.checker.check(&self.request(files)))
             .map_err(|e| Error::Io(self.root.clone(), e))?;
-        self.sync();
-        let mut all = report.findings.clone();
-        all.extend(report.problems.iter().cloned());
-        tx0_diagnostics::sort_findings(&mut all);
-        let paths: BTreeSet<&str> = all.iter().map(|f| f.path.as_str()).collect();
-        let texts = paths
-            .into_iter()
-            .filter_map(|path| Some((path.to_owned(), fs::read_to_string(self.root.join(path)).ok()?)))
-            .collect();
-        let ids = finding_ids(&all);
+        timed(self.context, "sync cache", || self.sync());
+        let all = timed(self.context, "merge findings", || {
+            let mut all = report.findings.clone();
+            all.extend(report.problems.iter().cloned());
+            tx0_diagnostics::sort_findings(&mut all);
+            all
+        });
+        let texts = timed(self.context, "read sources", || {
+            let paths: BTreeSet<&str> = all.iter().map(|f| f.path.as_str()).collect();
+            paths
+                .into_iter()
+                .filter_map(|path| Some((path.to_owned(), fs::read_to_string(self.root.join(path)).ok()?)))
+                .collect()
+        });
+        let ids = timed(self.context, "finding ids", || finding_ids(&all));
         Ok(Checked { report, all, ids, texts, scope: scope.to_vec() })
     }
 
@@ -146,9 +151,10 @@ pub(crate) fn run(
     let rules = checker();
     let tree = Tree::open(&target.root, &rules, context, options.tier)?;
     let checked = tree.check(&target.scope)?;
-    let outcome = report::select(&tree, &checked, options)?;
-    let rendered = report::render(&tree, &checked, &outcome, options.format);
-    out.write_all(rendered.as_bytes()).map_err(|e| Error::Io(PathBuf::from("<output>"), e))?;
+    let outcome = timed(context, "select", || report::select(&tree, &checked, options))?;
+    let rendered = timed(context, "render", || report::render(&tree, &checked, &outcome, options.format));
+    timed(context, "write", || out.write_all(rendered.as_bytes()))
+        .map_err(|e| Error::Io(PathBuf::from("<output>"), e))?;
     if outcome.summary.passed() { Ok(()) } else { Err(Error::Gate(outcome.summary.gate.unwrap_or_default())) }
 }
 
