@@ -16,6 +16,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
+use support::declarations;
 use support::php::{self, Verdict};
 use tx0_syntax::SyntaxKind;
 use tx0_testkit::TempDir;
@@ -93,6 +94,7 @@ fn corpus() {
     #[allow(clippy::cast_precision_loss)]
     let share = error_tokens as f64 / tokens.max(1) as f64 * 100.0;
     println!("{error_tokens} of {tokens} tokens in ERROR nodes ({share:.4} %)");
+    compare_declarations(&files, &texts, scratch.path());
     if verdicts.is_none() {
         println!("no PHP 8.3 or later: agreement not checked");
         return;
@@ -105,4 +107,41 @@ fn corpus() {
         disagreements.len()
     );
     assert!(disagreements.is_empty());
+}
+
+/// With `TX0_PHP_PARSER` set, compares the declarations found here with those the
+/// PHP-Parser library finds, per kind: how many of the library's are found here, and how
+/// many files differ in some count.
+fn compare_declarations(files: &[PathBuf], texts: &[Vec<u8>], scratch: &Path) {
+    let Some(reference) = declarations::reference(files, scratch) else {
+        println!("no TX0_PHP_PARSER: declarations not compared");
+        return;
+    };
+    let (mut theirs, mut found, mut extra) = ([0usize; 9], [0usize; 9], [0usize; 9]);
+    let mut differing = Vec::new();
+    for ((path, text), counts) in files.iter().zip(texts).zip(&reference) {
+        let Some(counts) = counts else { continue };
+        let ours = declarations::ours(&tx0_php::parse(text));
+        for kind in 0..9 {
+            theirs[kind] += counts[kind];
+            found[kind] += ours[kind].min(counts[kind]);
+            extra[kind] += ours[kind].saturating_sub(counts[kind]);
+        }
+        if ours != *counts {
+            differing.push(path.display().to_string());
+        }
+    }
+    for kind in 0..9 {
+        println!(
+            "{:>16}: {} of {} found, {} more",
+            declarations::NAMES[kind],
+            found[kind],
+            theirs[kind],
+            extra[kind]
+        );
+    }
+    println!("files with different counts: {}", differing.len());
+    for path in differing.iter().take(20) {
+        println!("  {path}");
+    }
 }
