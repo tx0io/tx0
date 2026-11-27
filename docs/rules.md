@@ -36,3 +36,22 @@ finds and why it is precise.
 | `tx0/go:mergeable-cases` | strict | warning | style | adjacent cases of a switch have the same body |
 | `tx0/go:redundant-break` | strict | warning | style | a `break` ends a case that would end anyway |
 | `tx0/go:time-sub-now` | strict | warning | style | a difference with `time.Now()` can be written with `time.Since` or `time.Until` |
+
+## Python
+
+| Rule | Tier | Level | Tags | Finds |
+|---|---|---|---|---|
+| `tx0/python:assert-tuple` | default | warning | bug | an assertion tests a tuple, which is always true |
+| `tx0/python:duplicate-dict-key` | default | warning | bug | a dict display gives the same key twice |
+| `tx0/python:finally-control-flow` | default | warning | bug | `return`, `break` or `continue` leaves a `finally` block |
+| `tx0/python:identical-operands` | default | warning | bug | both operands of an operator are the same |
+| `tx0/python:is-literal` | default | warning | bug | `is` or `is not` compares with a literal |
+| `tx0/python:percent-format` | default | warning | bug | a `%` format and its values do not match |
+| `tx0/python:raise-not-implemented` | default | warning | bug | `NotImplemented` is raised instead of `NotImplementedError` |
+| `tx0/python:redefined-function` | default | warning | bug | a function or class is defined again before the first definition is used |
+| `tx0/python:self-assignment` | default | warning | bug | a variable is assigned to itself |
+| `tx0/python:unreachable-code` | default | warning | bug | code that can never run |
+| `tx0/python:bare-except` | recommended | warning | bug | `except:` without a type also catches `KeyboardInterrupt` and `SystemExit` |
+| `tx0/python:mutable-default-argument` | recommended | warning | bug | a parameter's default is a list, dict or set shared by all calls |
+| `tx0/python:fstring-without-placeholders` | strict | warning | style | an f-string has no replacement fields |
+| `tx0/python:none-comparison` | strict | warning | style | a value is compared with `None` using `==` or `!=` |
