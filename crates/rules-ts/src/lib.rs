@@ -1,0 +1,231 @@
+//! The JavaScript and TypeScript language pack: parsing, symbols and rules.
+//!
+//! The rules here look at the syntax of one file and at what its names refer to, as
+//! [`scope`] resolves them. Each one is precise enough to be right without knowing types:
+//! when a case can only be decided with types, or with other files, the rule stays silent.
+//!
+//! The same text can parse differently as JavaScript, TypeScript and TypeScript with JSX,
+//! so there is one pack for each, chosen by the extension of a file, and all three share
+//! their rules.
+
+use tx0_rule::{LanguagePack, Rule};
+use tx0_syntax::{SyntaxNode, SyntaxToken};
+use tx0_ts::Dialect;
+use tx0_ts::kind::{
+    ARROW_FUNCTION, CLASS_BODY, CLASS_DECL, CLASS_EXPR, COMPUTED_NAME, CONST_KW, CONSTRUCTOR, DECLARATOR,
+    ENUM_DECL, FUNCTION_DECL, FUNCTION_EXPR, GET_ACCESSOR, INTERFACE_DECL, METHOD, MODULE_BLOCK, MODULE_DECL,
+    NAME, OBJECT_EXPR, PROPERTY, PROPERTY_DECL, SET_ACCESSOR, SOURCE_FILE, STRING, VAR_DECL,
+};
+
+mod rules;
+pub mod scope;
+mod syntax;
+
+pub use rules::all as rules;
+
+/// The packs for JavaScript, TypeScript and TypeScript with JSX, with all their rules.
+#[must_use]
+pub fn packs() -> Vec<LanguagePack> {
+    [Dialect::JAVASCRIPT, Dialect::TYPESCRIPT, Dialect::TSX].into_iter().map(pack).collect()
+}
+
+/// The pack for the files of a dialect, with all rules. Declaration files are parsed as
+/// TypeScript, whose grammar they share.
+#[must_use]
+pub fn pack(dialect: Dialect) -> LanguagePack {
+    let (language, extensions, parse): (_, &'static [&'static str], fn(&[u8]) -> _) =
+        match (dialect.typescript, dialect.jsx) {
+            (false, _) => (&tx0_ts::JAVASCRIPT, &["js", "mjs", "cjs", "jsx"], |text| {
+                tx0_ts::parse(text, Dialect::JAVASCRIPT)
+            }),
+            (true, false) => {
+                (&tx0_ts::TYPESCRIPT, &["ts", "mts", "cts"], |text| tx0_ts::parse(text, Dialect::TYPESCRIPT))
+            }
+            (true, true) => (&tx0_ts::TSX, &["tsx"], |text| tx0_ts::parse(text, Dialect::TSX)),
+        };
+    LanguagePack { language, extensions, parse, symbol, comment_body, skips, generated, rules: rules::all() }
+}
+
+/// The pack of a dialect with only the given rules, for tests.
+#[must_use]
+pub fn pack_with(dialect: Dialect, rules: Vec<Box<dyn Rule>>) -> LanguagePack {
+    LanguagePack { rules, ..pack(dialect) }
+}
+
+/// The names of the declarations around a node, outermost first, joined with dots:
+/// `Class.method`, `function.helper`, `namespace.function`, and an empty path at the top
+/// level. Functions and classes count, also when they are the value of a variable or
+/// property, and so do class members, object literal methods and constants declared at the
+/// top level of a file or namespace.
+pub(crate) fn symbol(node: SyntaxNode<'_>) -> String {
+    let mut names: Vec<String> =
+        std::iter::once(node).chain(node.ancestors()).filter_map(declared_name).collect();
+    names.reverse();
+    names.join(".")
+}
+
+/// The name a node contributes to a symbol path, if any.
+fn declared_name(node: SyntaxNode<'_>) -> Option<String> {
+    let kind = node.kind();
+    if [FUNCTION_DECL, CLASS_DECL, INTERFACE_DECL, ENUM_DECL, FUNCTION_EXPR, CLASS_EXPR].contains(&kind) {
+        let name = node.child(NAME).map(|n| lossy(n.text()));
+        let anonymous = || (kind == FUNCTION_DECL || kind == CLASS_DECL).then(|| "default".to_owned());
+        return name.or_else(anonymous);
+    }
+    if kind == MODULE_DECL {
+        let parts: Vec<String> =
+            node.children().filter(|n| n.kind() == NAME).map(|n| lossy(n.text())).collect();
+        return (!parts.is_empty()).then(|| parts.join("."));
+    }
+    if [METHOD, GET_ACCESSOR, SET_ACCESSOR, CONSTRUCTOR, PROPERTY_DECL].contains(&kind) {
+        let owner = node.parent()?.kind();
+        if owner != CLASS_BODY && owner != OBJECT_EXPR {
+            return None;
+        }
+        return member_name(node);
+    }
+    if kind == PROPERTY && node.children().last().is_some_and(is_function) {
+        return member_name(node);
+    }
+    if kind == DECLARATOR {
+        let name = node.first_child().filter(|n| n.kind() == NAME)?;
+        let decl = node.parent().filter(|d| d.kind() == VAR_DECL)?;
+        let top_const = decl.child_token(CONST_KW).is_some()
+            && decl.parent().is_some_and(|p| p.kind() == SOURCE_FILE || p.kind() == MODULE_BLOCK);
+        let function = node.children().last().is_some_and(is_function);
+        return (top_const || function).then(|| lossy(name.text()));
+    }
+    None
+}
+
+fn is_function(node: SyntaxNode<'_>) -> bool {
+    let node = syntax::unparen(node);
+    [FUNCTION_EXPR, ARROW_FUNCTION, CLASS_EXPR].contains(&node.kind())
+}
+
+/// The name of a class member or object property as written, without quotes for a string.
+fn member_name(member: SyntaxNode<'_>) -> Option<String> {
+    if member.kind() == CONSTRUCTOR {
+        return Some("constructor".to_owned());
+    }
+    if let Some(computed) = member.child(COMPUTED_NAME) {
+        return Some(lossy(computed.text()));
+    }
+    let name: SyntaxToken<'_> = syntax::member_name_token(member)?;
+    let text = name.text();
+    if name.kind() == STRING && text.len() >= 2 {
+        return Some(lossy(&text[1..text.len() - 1]));
+    }
+    Some(lossy(text))
+}
+
+fn lossy(bytes: &[u8]) -> String {
+    String::from_utf8_lossy(bytes).into_owned()
+}
+
+fn comment_body(comment: &str) -> &str {
+    comment
+        .strip_prefix("//")
+        .or_else(|| comment.strip_prefix("/*").map(|c| c.strip_suffix("*/").unwrap_or(c)))
+        .unwrap_or(comment)
+}
+
+/// Installed packages, build output, coverage reports and vendored code, which are not the
+/// project's own source, and bundles and minified files by their conventional names.
+fn skips(path: &str) -> bool {
+    let mut parts = path.split('/');
+    let name = parts.next_back().unwrap_or(path);
+    let directory = parts.any(|part| {
+        matches!(part, "node_modules" | "dist" | "build" | "out" | "coverage" | ".next" | "vendor")
+    });
+    // The part before the extension, as `min` in `app.min.js`.
+    let infix = name.rsplit('.').nth(1).filter(|_| name.matches('.').count() >= 2);
+    directory || infix.is_some_and(|i| i.eq_ignore_ascii_case("min") || i.eq_ignore_ascii_case("bundle"))
+}
+
+/// Files longer than this on a single line are taken to be minified.
+const MINIFIED_LINE: usize = 2000;
+
+/// Whether a file says that a tool wrote it, with `@generated`, `DO NOT EDIT` or a comment
+/// that starts with `Code generated`, in the comments before its first line of code; or
+/// whether it is all on one line longer than any written by hand, as minified code is.
+/// A mention further down does not hide a file.
+fn generated(text: &str) -> bool {
+    let code = text.trim();
+    if code.len() > MINIFIED_LINE && !code.contains('\n') {
+        return true;
+    }
+    let mut in_block = false;
+    for line in text.lines().map(str::trim) {
+        let comment = if in_block {
+            in_block = !line.contains("*/");
+            line
+        } else if let Some(rest) = line.strip_prefix("//") {
+            rest
+        } else if let Some(rest) = line.strip_prefix("/*") {
+            in_block = !rest.contains("*/");
+            rest
+        } else if line.is_empty() || line.starts_with("#!") {
+            continue;
+        } else {
+            return false;
+        };
+        let body = comment.trim_start_matches(['*', '/', '!', ' ', '\t']);
+        if comment.contains("@generated")
+            || comment.contains("DO NOT EDIT")
+            || body.to_ascii_lowercase().starts_with("code generated")
+        {
+            return true;
+        }
+    }
+    false
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{generated, skips};
+
+    #[test]
+    fn skipped_paths() {
+        for path in [
+            "node_modules/react/index.js",
+            "packages/a/dist/index.js",
+            "build/gulpfile.js",
+            "src/out/main.js",
+            "coverage/lcov-report/prettify.js",
+            ".next/server/page.js",
+            "vendor/jquery.js",
+            "static/app.min.js",
+            "static/app.bundle.js",
+            "lib/x.min.mjs",
+        ] {
+            assert!(skips(path), "{path}");
+        }
+        for path in ["src/index.ts", "src/builder.ts", "lib/minimal.js", "src/output/x.ts", "distance.js"] {
+            assert!(!skips(path), "{path}");
+        }
+    }
+
+    #[test]
+    fn generated_markers() {
+        let marked = [
+            "// Code generated by protoc-gen-ts. DO NOT EDIT.\nexport const x = 1;\n",
+            "/**\n * Copyright 2024\n *\n * @generated SignedSource<<abc>>\n */\nexport {};\n",
+            "#!/usr/bin/env node\n// DO NOT EDIT: written by gen.js\n",
+            "/* eslint-disable */\n// code generated from schema.json\nlet a;\n",
+            &format!("var a={};", "1,".repeat(1500)),
+        ];
+        for text in marked {
+            assert!(generated(text), "{text}");
+        }
+        let unmarked = [
+            "import x from 'y';\n// DO NOT EDIT below this line\n",
+            "// The parser below is generated at build time.\nexport {};\n",
+            "/* Copyright 2024 */\nconst a = 1;\n/* @generated */\n",
+            &format!("var a = [\n{}\n];\n", "1,\n".repeat(1500)),
+        ];
+        for text in unmarked {
+            assert!(!generated(text), "{text}");
+        }
+    }
+}

@@ -1,0 +1,400 @@
+//! Questions about JavaScript and TypeScript syntax that several rules ask.
+
+use tx0_rule::Context;
+use tx0_syntax::{Element, SyntaxKind, SyntaxNode, SyntaxToken};
+use tx0_ts::kind::{
+    ARRAY_EXPR, ARROW_FUNCTION, ASSIGN_EXPR, AWAIT_EXPR, BANG, BIGINT, BINARY_EXPR, BLOCK, CALL_EXPR,
+    CASE_CLAUSE, CLASS_EXPR, COLON, COMMA, CONSTRUCTOR, DEFAULT_CLAUSE, DELETE_KW, DO_STMT, EQ, FALSE_KW,
+    FOR_IN_STMT, FOR_OF_STMT, FOR_STMT, FUNCTION_DECL, FUNCTION_EXPR, GET_ACCESSOR, IMPORT_CALL, LITERAL,
+    METHOD, MINUS, MINUS2, MODULE_BLOCK, NAME_REF, NEW_EXPR, NO_SUBST_TEMPLATE, NULL_KW, NUMBER, OBJECT_EXPR,
+    PARAM_LIST, PAREN_EXPR, PLUS2, POSTFIX_EXPR, PREFIX_EXPR, PROPERTY_DECL, QUESTION, REGEX, SEMICOLON,
+    SET_ACCESSOR, SOURCE_FILE, STAR, STATIC_BLOCK, STRING, TAGGED_TEMPLATE_EXPR, TEMPLATE_EXPR, TRUE_KW,
+    TYPE_ANNOTATION, TYPE_PARAMS, WHILE_STMT, YIELD_EXPR,
+};
+
+/// Nodes whose body runs as a function of its own, later or never, rather than as part of
+/// the code around it. Class field initializers and static blocks count, since they run
+/// when the class is instantiated or defined.
+pub(crate) const FUNCTIONS: [SyntaxKind; 9] = [
+    FUNCTION_DECL,
+    FUNCTION_EXPR,
+    ARROW_FUNCTION,
+    METHOD,
+    CONSTRUCTOR,
+    GET_ACCESSOR,
+    SET_ACCESSOR,
+    STATIC_BLOCK,
+    PROPERTY_DECL,
+];
+
+/// Statements that repeat their body.
+pub(crate) const LOOPS: [SyntaxKind; 5] = [FOR_STMT, FOR_IN_STMT, FOR_OF_STMT, WHILE_STMT, DO_STMT];
+
+/// Whether two nodes consist of the same tokens, ignoring whitespace and comments.
+pub(crate) fn same_tokens(a: SyntaxNode<'_>, b: SyntaxNode<'_>) -> bool {
+    fn significant(n: SyntaxNode<'_>) -> impl Iterator<Item = (SyntaxKind, &[u8])> {
+        n.tokens().filter(|t| !t.text().is_empty()).map(|t| (t.kind(), t.text()))
+    }
+    significant(a).eq(significant(b))
+}
+
+/// Whether evaluating the expression twice may give two different values or have effects:
+/// it calls, constructs, awaits, yields, assigns, increments or deletes something, or
+/// creates a new object, array, function, class or regular expression, which is never the
+/// same as one created before.
+pub(crate) fn may_vary(expr: SyntaxNode<'_>) -> bool {
+    expr.descendants().any(|n| {
+        let kind = n.kind();
+        [
+            CALL_EXPR,
+            NEW_EXPR,
+            AWAIT_EXPR,
+            YIELD_EXPR,
+            ASSIGN_EXPR,
+            TAGGED_TEMPLATE_EXPR,
+            IMPORT_CALL,
+            OBJECT_EXPR,
+            ARRAY_EXPR,
+            FUNCTION_EXPR,
+            ARROW_FUNCTION,
+            CLASS_EXPR,
+        ]
+        .contains(&kind)
+            || (kind == LITERAL && n.child_token(REGEX).is_some())
+            || ((kind == PREFIX_EXPR || kind == POSTFIX_EXPR)
+                && n.child_tokens().any(|t| [PLUS2, MINUS2, DELETE_KW].contains(&t.kind())))
+    })
+}
+
+/// Whether the expression reads a variable, as opposed to being made of constants only.
+pub(crate) fn has_name(expr: SyntaxNode<'_>) -> bool {
+    expr.descendants().any(|n| n.kind() == NAME_REF)
+}
+
+/// The node without enclosing parentheses.
+pub(crate) fn unparen(mut node: SyntaxNode<'_>) -> SyntaxNode<'_> {
+    while node.kind() == PAREN_EXPR {
+        match node.first_child() {
+            Some(inner) => node = inner,
+            None => break,
+        }
+    }
+    node
+}
+
+/// The source text of a node on one line, for messages.
+pub(crate) fn one_line(cx: &Context<'_>, node: SyntaxNode<'_>) -> String {
+    cx.text_of(node).split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// A binary expression or an assignment, taken apart. The operator can be several adjacent
+/// tokens, as `>` `>` `=` for `>>=`, and is given as its text.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Operation<'a> {
+    pub(crate) left: SyntaxNode<'a>,
+    pub(crate) operator: &'a str,
+    pub(crate) right: SyntaxNode<'a>,
+}
+
+/// The parts of a `BINARY_EXPR` or `ASSIGN_EXPR`.
+pub(crate) fn operation(expr: SyntaxNode<'_>) -> Option<Operation<'_>> {
+    if expr.kind() != BINARY_EXPR && expr.kind() != ASSIGN_EXPR {
+        return None;
+    }
+    let mut elements = expr.elements();
+    let left = elements.next()?.into_node()?;
+    let first = elements.next()?.into_token()?;
+    let mut last = first;
+    let right = loop {
+        match elements.next()? {
+            Element::Token(token) => last = token,
+            Element::Node(node) => break node,
+        }
+    };
+    if elements.next().is_some() {
+        return None;
+    }
+    let tree = expr.tree();
+    let range = first.text_range().start as usize..last.text_range().end as usize;
+    let operator = std::str::from_utf8(tree.text().get(range)?).ok()?;
+    Some(Operation { left, operator, right })
+}
+
+/// The name token of a class member, object literal member or property: the last token
+/// before its parameters, type, value or end, after any modifiers. `None` for a computed
+/// name.
+pub(crate) fn member_name_token(member: SyntaxNode<'_>) -> Option<SyntaxToken<'_>> {
+    let mut name = None;
+    for element in member.elements() {
+        match element {
+            Element::Node(node)
+                if [PARAM_LIST, TYPE_PARAMS, TYPE_ANNOTATION, BLOCK].contains(&node.kind()) =>
+            {
+                break;
+            }
+            Element::Node(node) if node.kind() == tx0_ts::kind::COMPUTED_NAME => return None,
+            Element::Node(_) => {}
+            Element::Token(token) if [QUESTION, BANG, EQ, SEMICOLON, COLON].contains(&token.kind()) => break,
+            Element::Token(token) if token.kind() == STAR => {}
+            Element::Token(token) => name = Some(token),
+        }
+    }
+    name
+}
+
+/// A property name as the key it stands for: names and strings by their text, and
+/// integers by their digits. `None` for other numbers, whose conversion to a key is not
+/// computed here.
+pub(crate) fn key_text(name: SyntaxToken<'_>) -> Option<String> {
+    let text = name.text();
+    match name.kind() {
+        k if k == STRING => string_value(text),
+        k if k == NUMBER => {
+            let value = number_value(text)?;
+            if value.fract() != 0.0 || value.abs() >= 1e21 {
+                return None;
+            }
+            Some(if value == 0.0 { "0".to_owned() } else { format!("{value}") })
+        }
+        _ => String::from_utf8(text.to_vec()).ok(),
+    }
+}
+
+/// The positions of the holes in an array literal, which shift the elements after them.
+pub(crate) fn holes(array: SyntaxNode<'_>) -> Vec<usize> {
+    let mut out = Vec::new();
+    let mut index = 0;
+    let mut expect_element = true;
+    for element in array.elements() {
+        match element {
+            Element::Node(_) => {
+                index += 1;
+                expect_element = false;
+            }
+            Element::Token(t) if t.kind() == COMMA => {
+                if expect_element {
+                    out.push(index);
+                    index += 1;
+                }
+                expect_element = true;
+            }
+            Element::Token(_) => {}
+        }
+    }
+    out
+}
+
+/// Whether a node is part of a statement the parser had to recover around: one that
+/// contains a syntax error or comes right after one. Such a statement may not be what the
+/// author wrote, as when a syntax the parser does not know is read as several statements.
+pub(crate) fn recovered(node: SyntaxNode<'_>) -> bool {
+    let lists = [BLOCK, SOURCE_FILE, MODULE_BLOCK, CASE_CLAUSE, DEFAULT_CLAUSE];
+    let statement = std::iter::once(node)
+        .chain(node.ancestors())
+        .find(|n| n.parent().is_some_and(|p| lists.contains(&p.kind())));
+    let Some(statement) = statement else { return false };
+    if statement.descendants().any(|d| d.kind() == SyntaxKind::ERROR) {
+        return true;
+    }
+    let parent = statement.parent().expect("a statement has a parent");
+    parent.children().take_while(|c| *c != statement).last().is_some_and(|c| c.kind() == SyntaxKind::ERROR)
+}
+
+/// The statements directly in a block, file, namespace body or `case` clause.
+pub(crate) fn statements(node: SyntaxNode<'_>) -> impl Iterator<Item = SyntaxNode<'_>> {
+    let skip = usize::from(node.kind() == CASE_CLAUSE);
+    let list = [BLOCK, SOURCE_FILE, MODULE_BLOCK, CASE_CLAUSE, DEFAULT_CLAUSE].contains(&node.kind());
+    node.children().skip(skip).filter(move |_| list)
+}
+
+/// The value of a literal that is the same wherever it appears.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum Constant {
+    Number(f64),
+    String(String),
+    /// A bigint, as its decimal digits.
+    BigInt(String),
+    Bool(bool),
+    Null,
+}
+
+/// The value of a number, string, bigint, boolean or `null` literal, of a template without
+/// substitutions, or of a negated number. `None` for anything else, and for literals whose
+/// value is not known here, such as strings with malformed escapes.
+pub(crate) fn constant(expr: SyntaxNode<'_>) -> Option<Constant> {
+    let expr = unparen(expr);
+    let kind = expr.kind();
+    if kind == PREFIX_EXPR {
+        let mut elements = expr.elements();
+        let minus = elements.next()?.into_token()?.kind() == MINUS;
+        let operand = unparen(elements.next()?.into_node()?);
+        return match (minus, constant(operand)?) {
+            (true, Constant::Number(n)) if operand.kind() == LITERAL => Some(Constant::Number(-n)),
+            _ => None,
+        };
+    }
+    if kind == TEMPLATE_EXPR {
+        let token = expr.first_token().filter(|t| t.kind() == NO_SUBST_TEMPLATE)?;
+        return string_value(token.text()).map(Constant::String);
+    }
+    if kind != LITERAL {
+        return None;
+    }
+    let token = expr.first_token()?;
+    match token.kind() {
+        k if k == NUMBER => number_value(token.text()).map(Constant::Number),
+        k if k == STRING => string_value(token.text()).map(Constant::String),
+        k if k == BIGINT => bigint_value(token.text()).map(Constant::BigInt),
+        k if k == TRUE_KW => Some(Constant::Bool(true)),
+        k if k == FALSE_KW => Some(Constant::Bool(false)),
+        k if k == NULL_KW => Some(Constant::Null),
+        _ => None,
+    }
+}
+
+/// The digits of a numeric literal without separators, and its radix. Legacy octal
+/// literals such as `017` have radix 8.
+pub(crate) fn number_digits(text: &[u8]) -> (String, u32) {
+    let text: String = String::from_utf8_lossy(text).chars().filter(|&c| c != '_').collect();
+    let lower = text.to_ascii_lowercase();
+    match lower.get(..2) {
+        Some("0x") => (lower[2..].to_owned(), 16),
+        Some("0o") => (lower[2..].to_owned(), 8),
+        Some("0b") => (lower[2..].to_owned(), 2),
+        _ if lower.len() > 1
+            && lower.starts_with('0')
+            && lower.bytes().all(|b| (b'0'..=b'7').contains(&b)) =>
+        {
+            (lower[1..].to_owned(), 8)
+        }
+        _ => (lower, 10),
+    }
+}
+
+/// The value of a numeric literal, rounded to a double as JavaScript rounds it.
+pub(crate) fn number_value(text: &[u8]) -> Option<f64> {
+    let (digits, radix) = number_digits(text);
+    if radix == 10 {
+        return digits.parse().ok();
+    }
+    // Rounding the leading 64 bits and scaling is exact for every literal below 2^64 and
+    // close enough above it for comparisons of values, which is all this is used for.
+    let mut value = 0f64;
+    for digit in digits.chars() {
+        value = value * f64::from(radix) + f64::from(digit.to_digit(radix)?);
+    }
+    Some(value)
+}
+
+fn bigint_value(text: &[u8]) -> Option<String> {
+    let text = text.strip_suffix(b"n")?;
+    let (digits, radix) = number_digits(text);
+    if radix == 10 {
+        let trimmed = digits.trim_start_matches('0');
+        return Some(if trimmed.is_empty() { "0".to_owned() } else { trimmed.to_owned() });
+    }
+    u128::from_str_radix(&digits, radix).ok().map(|n| n.to_string())
+}
+
+/// The value of a string literal or of a template without substitutions, given with its
+/// quotes, with escapes interpreted. `None` if an escape is malformed or stands for half
+/// of a surrogate pair.
+pub(crate) fn string_value(token: &[u8]) -> Option<String> {
+    let text = std::str::from_utf8(token).ok()?;
+    let body = text.get(1..text.len().checked_sub(1)?)?;
+    let mut out = String::with_capacity(body.len());
+    let mut chars = body.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c != '\\' {
+            out.push(c);
+            continue;
+        }
+        let escape = chars.next()?;
+        let value = match escape {
+            'n' => '\n',
+            't' => '\t',
+            'r' => '\r',
+            'b' => '\u{8}',
+            'f' => '\u{c}',
+            'v' => '\u{b}',
+            '0' if !chars.peek().is_some_and(char::is_ascii_digit) => '\0',
+            '0'..='9' => return None,
+            // A backslash before a line end continues the string on the next line.
+            '\r' => {
+                if chars.peek() == Some(&'\n') {
+                    chars.next();
+                }
+                continue;
+            }
+            '\n' | '\u{2028}' | '\u{2029}' => continue,
+            'x' => {
+                let digits: String = [chars.next()?, chars.next()?].iter().collect();
+                char::from_u32(u32::from_str_radix(&digits, 16).ok()?)?
+            }
+            'u' => {
+                let code = if chars.peek() == Some(&'{') {
+                    chars.next();
+                    let digits: String = chars.by_ref().take_while(|&c| c != '}').collect();
+                    u32::from_str_radix(&digits, 16).ok()?
+                } else {
+                    let digits: String = (0..4).filter_map(|_| chars.next()).collect();
+                    if digits.len() != 4 {
+                        return None;
+                    }
+                    u32::from_str_radix(&digits, 16).ok()?
+                };
+                char::from_u32(code)?
+            }
+            other => other,
+        };
+        out.push(value);
+    }
+    Some(out)
+}
+
+/// Whether `node` is inside a function nested in `outer`, which then is not the code that
+/// runs it.
+pub(crate) fn in_nested_function(node: SyntaxNode<'_>, outer: SyntaxNode<'_>) -> bool {
+    node.ancestors().take_while(|a| *a != outer).any(|a| FUNCTIONS.contains(&a.kind()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{number_value, string_value};
+
+    #[test]
+    fn string_values() {
+        let cases: [(&str, Option<&str>); 9] = [
+            ("'plain'", Some("plain")),
+            (r#""a\tb\n\\\"""#, Some("a\tb\n\\\"")),
+            (r"'\x41B\u{1F600}'", Some("AB\u{1F600}")),
+            ("'line \\\ncontinued'", Some("line continued")),
+            (r"'\a\q'", Some("aq")),
+            (r"'\0'", Some("\0")),
+            (r"'\07'", None),
+            (r"'\ud800'", None),
+            ("`tpl`", Some("tpl")),
+        ];
+        for (literal, value) in cases {
+            assert_eq!(string_value(literal.as_bytes()).as_deref(), value, "{literal}");
+        }
+    }
+
+    #[test]
+    fn number_values() {
+        let cases: [(&str, f64); 9] = [
+            ("0", 0.0),
+            ("1_000", 1000.0),
+            (".5", 0.5),
+            ("5.", 5.0),
+            ("1e3", 1000.0),
+            ("0x1F", 31.0),
+            ("0o17", 15.0),
+            ("0b101", 5.0),
+            ("017", 15.0),
+        ];
+        for (literal, value) in cases {
+            assert_eq!(number_value(literal.as_bytes()), Some(value), "{literal}");
+        }
+    }
+}
