@@ -20,10 +20,13 @@ use tx0_diagnostics::Finding;
 use tx0_diagnostics::suppress::Date;
 use tx0_fingerprint::{Fingerprint, StableHasher};
 use tx0_index::Entry;
-use tx0_rule::{Analysis, FileReport, LanguagePack, Rule, analyze, finish};
+use tx0_rule::{Analysis, FileReport, LanguagePack, Rule, analyze, analyze_and_summarize, finish};
 use tx0_store::SegmentStore;
 
 mod encode;
+mod project;
+
+pub use project::SecondPhase;
 #[cfg(test)]
 mod tests;
 
@@ -35,6 +38,8 @@ pub struct Checker {
     /// Analyses of this process, by cache key. A long-running server checks the same files
     /// again and again; this spares it reading and decoding them from the store each time.
     memory: Mutex<HashMap<Fingerprint, Analysis>>,
+    /// Summaries and outcomes of the second phase, see [`project`].
+    project: project::Memory,
 }
 
 /// Analyses kept in memory before the memory starts over.
@@ -68,6 +73,8 @@ pub struct Report {
     pub unreadable: Vec<String>,
     /// Files with syntax errors, whose findings may be incomplete.
     pub with_syntax_errors: Vec<String>,
+    /// What the second phase did.
+    pub second_phase: SecondPhase,
 }
 
 struct FileOutcome {
@@ -75,6 +82,8 @@ struct FileOutcome {
     cached: bool,
     unreadable: bool,
     analysis: Option<Analysis>,
+    /// For files of packs with rules of the second phase.
+    project: Option<project::Input>,
 }
 
 impl Checker {
@@ -86,7 +95,7 @@ impl Checker {
                 catalog.add_rule(rule.info().clone());
             }
         }
-        Self { packs, catalog, memory: Mutex::new(HashMap::new()) }
+        Self { packs, catalog, memory: Mutex::new(HashMap::new()), project: project::Memory::default() }
     }
 
     #[must_use]
@@ -136,6 +145,15 @@ impl Checker {
         outcomes.sort_by_key(|(i, _)| *i);
 
         let mut report = Report::default();
+        let mut second: Vec<project::File<'_>> = outcomes
+            .iter_mut()
+            .filter_map(|(_, o)| {
+                let input = o.project.as_ref()?;
+                Some(project::File { path: &o.path, input, analysis: o.analysis.as_mut()? })
+            })
+            .collect();
+        report.second_phase = project::run(self, request, &mut second);
+        drop(second);
         for (_, outcome) in outcomes {
             if outcome.unreadable {
                 report.unreadable.push(outcome.path);
@@ -209,12 +227,29 @@ impl Checker {
             return Ok(None);
         }
         let key = cache_key(request, pack, &entry.path, entry.content, &rules);
+        let pack_index = self.packs.iter().position(|p| std::ptr::eq(p, pack)).unwrap_or(0);
+        let input = |summary| {
+            pack.summarize.map(|_| project::Input {
+                pack: pack_index,
+                content: entry.content,
+                summary,
+                rules: rules
+                    .iter()
+                    .filter(|(r, _)| r.project().is_some())
+                    .filter_map(|(r, e)| {
+                        let index = pack.rules.iter().position(|x| std::ptr::eq(x.info(), r.info()))?;
+                        Some((index, (*e).clone()))
+                    })
+                    .collect(),
+            })
+        };
         if let Some(analysis) = self.cached(request, key) {
             return Ok(Some(FileOutcome {
                 path: entry.path.clone(),
                 cached: true,
                 unreadable: false,
                 analysis: Some(analysis),
+                project: input(None),
             }));
         }
         let bytes = match fs::read(request.root.join(&entry.path)) {
@@ -229,15 +264,23 @@ impl Checker {
                 cached: false,
                 unreadable: true,
                 analysis: None,
+                project: None,
             }));
         };
-        let analysis = analyze(pack, &rules, &entry.path, &text);
+        let (analysis, summary) = analyze_and_summarize(pack, &rules, &entry.path, &text);
         self.store(request, key, &analysis);
+        let summary = summary.map(|s| {
+            let s = std::sync::Arc::new(s);
+            let summary_key = project::summary_key(request, pack, &entry.path, entry.content);
+            project::remember_summary(self, request, summary_key, &s);
+            s
+        });
         Ok(Some(FileOutcome {
             path: entry.path.clone(),
             cached: false,
             unreadable: false,
             analysis: Some(analysis),
+            project: input(summary),
         }))
     }
 }

@@ -13,6 +13,7 @@ tx0-diagnostics.workspace = true
 tx0-fingerprint.workspace = true
 tx0-index.workspace = true
 tx0-json.workspace = true
+tx0-project.workspace = true
 tx0-rule.workspace = true
 tx0-store.workspace = true
 

@@ -43,6 +43,7 @@ fn pack() -> LanguagePack {
         skips: |_| false,
         generated: |_| false,
         rules: Vec::new(),
+        summarize: None,
     }
 }
 

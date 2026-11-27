@@ -1,0 +1,261 @@
+use std::sync::Arc;
+
+use tx0_testkit::{Gen, check};
+
+use crate::summary::{ExportKind, MemberKind, NewMember, RefKind, SuperKind, TypeKind, flag};
+use crate::{Builder, Family, NONE, Outcome, Project, ProjectFile, Resolved, Summary};
+
+fn java(module: &str, build: impl FnOnce(&mut Builder)) -> Summary {
+    let mut b = Builder::new(Family::Java, module, "");
+    build(&mut b);
+    b.finish()
+}
+
+fn file(path: &str, summary: Summary) -> ProjectFile {
+    ProjectFile { path: path.into(), summary: Arc::new(summary) }
+}
+
+fn class(b: &mut Builder, name: &str, outer: u32, supers: &[(&str, SuperKind)]) -> u32 {
+    let a = b.anchor(0, 1, name);
+    let t = b.type_decl(name, outer, TypeKind::Class, flag::PUBLIC, a);
+    for (s, k) in supers {
+        b.supertype(t, s, *k);
+    }
+    t
+}
+
+fn method(b: &mut Builder, ty: u32, name: &str, params: &[&str]) {
+    let a = b.anchor(0, 1, name);
+    b.member(
+        ty,
+        &NewMember {
+            name,
+            kind: MemberKind::Method,
+            flags: flag::PUBLIC,
+            ty: "void",
+            params: params.iter().map(|p| (*p).to_owned()).collect(),
+            anchor: a,
+        },
+    );
+}
+
+fn random_summary(g: &mut Gen) -> Summary {
+    let names = ["a", "B", "c.D", "", "élan", "x.y.Z", "default", "*"];
+    let mut b = Builder::new(Family::Java, g.pick(&names), "line one\nline two\n");
+    for _ in 0..g.int_in(0usize..=4) {
+        let anchor = b.anchor(g.int_in(0u32..=20), g.int_in(0u32..=20), g.pick(&names));
+        let outer = if b.type_count() > 0 && g.bool() { 0 } else { NONE };
+        let t = b.type_decl(g.pick(&names), outer, TypeKind::Interface, g.int(), anchor);
+        for _ in 0..g.int_in(0usize..=2) {
+            b.supertype(t, g.pick(&names), SuperKind::Implements);
+        }
+        for _ in 0..g.int_in(0usize..=3) {
+            let params = g.vec(0..=2, |g| (*g.pick(&names)).to_owned());
+            b.member(
+                t,
+                &NewMember {
+                    name: g.pick(&names),
+                    kind: MemberKind::Field,
+                    flags: g.int(),
+                    ty: "",
+                    params,
+                    anchor,
+                },
+            );
+        }
+    }
+    for _ in 0..g.int_in(0usize..=3) {
+        b.import(g.pick(&names), g.pick(&names), g.pick(&names), g.int(), 0);
+        b.export(g.pick(&names), g.pick(&names), g.pick(&names), ExportKind::Reexport, g.int(), 0);
+        b.reference(RefKind::Call, NONE, g.pick(&names), g.pick(&names), g.int(), 0);
+    }
+    b.finish()
+}
+
+#[test]
+fn summaries_survive_encoding() {
+    check("summaries_survive_encoding", 300, |g| {
+        let s = random_summary(g);
+        let bytes = s.encode();
+        assert_eq!(Summary::decode(&bytes).as_ref(), Some(&s));
+        // Damaged bytes decode to nothing or to something, but never panic.
+        let cut = g.index(bytes.len());
+        let _ = Summary::decode(&bytes[..cut]);
+        let mut flipped = bytes.clone();
+        let at = g.index(flipped.len());
+        flipped[at] ^= 0x5a;
+        let _ = Summary::decode(&flipped);
+    });
+}
+
+#[test]
+fn positions_do_not_change_fingerprints() {
+    let before = java("p", |b| {
+        let t = class(b, "A", NONE, &[]);
+        method(b, t, "run", &[]);
+    });
+    let mut builder = Builder::new(Family::Java, "p", "\n\n\nmoved down\n");
+    let class_anchor = builder.anchor(30, 31, "A");
+    let ty = builder.type_decl("A", NONE, TypeKind::Class, flag::PUBLIC, class_anchor);
+    let method_anchor = builder.anchor(40, 43, "run");
+    builder.member(
+        ty,
+        &NewMember {
+            name: "run",
+            kind: MemberKind::Method,
+            flags: flag::PUBLIC,
+            ty: "void",
+            params: vec![],
+            anchor: method_anchor,
+        },
+    );
+    let after = builder.finish();
+    assert_eq!(before.interface_print(), after.interface_print());
+    assert_eq!(before.print(), after.print());
+    assert_ne!(before.anchors, after.anchors);
+}
+
+#[test]
+fn type_names_resolve_by_scope_imports_and_package() {
+    let base = java("lib", |b| {
+        let t = class(b, "Base", NONE, &[]);
+        class(b, "Inner", t, &[]);
+    });
+    let user = java("app", |b| {
+        b.import("lib.Base", "Base", "Base", 0, 0);
+        b.import("java.util", "*", "*", flag::ON_DEMAND, 0);
+        let t = class(b, "User", NONE, &[("Base", SuperKind::Extends)]);
+        class(b, "Nested", t, &[("Inner", SuperKind::Extends)]);
+    });
+    let sibling = java("app", |b| {
+        class(b, "Sibling", NONE, &[("User", SuperKind::Extends), ("Cloneable", SuperKind::Implements)]);
+    });
+    let project = Project::new(
+        Family::Java,
+        vec![file("app/User.java", user), file("lib/Base.java", base), file("app/Sibling.java", sibling)],
+    );
+    let user = project.file_of("app/User.java").unwrap();
+    let base = project.file_of("lib/Base.java").unwrap();
+    let sibling = project.file_of("app/Sibling.java").unwrap();
+    let user_t = crate::TypeId { file: user, decl: 0 };
+    let base_t = crate::TypeId { file: base, decl: 0 };
+    assert_eq!(project.supertypes(user_t), &[Resolved::Type(base_t)]);
+    // `Inner` is a member type `User` inherits from `Base`.
+    let nested = crate::TypeId { file: user, decl: 1 };
+    assert_eq!(project.supertypes(nested), &[Resolved::Type(crate::TypeId { file: base, decl: 1 })]);
+    let sib = crate::TypeId { file: sibling, decl: 0 };
+    assert_eq!(
+        project.supertypes(sib),
+        &[Resolved::Type(user_t), Resolved::External("java.lang.Cloneable".into())]
+    );
+    assert_eq!(project.subtypes(base_t), &[user_t]);
+    assert_eq!(project.resolve(user, NONE, "List"), Resolved::Unknown);
+    assert_eq!(project.resolve(user, NONE, "java.util.List"), Resolved::External("java.util.List".into()));
+    assert_eq!(
+        project.resolve(user, NONE, "lib.Base.Inner"),
+        Resolved::Type(crate::TypeId { file: base, decl: 1 })
+    );
+}
+
+#[test]
+fn duplicate_types_resolve_to_the_nearest_copy_or_to_nothing() {
+    let copy = || {
+        java("p", |b| {
+            class(b, "Dup", NONE, &[]);
+        })
+    };
+    let user = || {
+        java("p", |b| {
+            class(b, "User", NONE, &[("Dup", SuperKind::Extends)]);
+        })
+    };
+    let project = Project::new(
+        Family::Java,
+        vec![
+            file("one/p/Dup.java", copy()),
+            file("two/p/Dup.java", copy()),
+            file("one/p/User.java", user()),
+            file("three/p/User.java", user()),
+        ],
+    );
+    let near = project.file_of("one/p/User.java").unwrap();
+    let far = project.file_of("three/p/User.java").unwrap();
+    let dup = project.file_of("one/p/Dup.java").unwrap();
+    assert_eq!(
+        project.supertypes(crate::TypeId { file: near, decl: 0 }),
+        &[Resolved::Type(crate::TypeId { file: dup, decl: 0 })]
+    );
+    assert_eq!(project.supertypes(crate::TypeId { file: far, decl: 0 }), &[Resolved::Unknown]);
+}
+
+fn ecma(path: &str, build: impl FnOnce(&mut Builder)) -> ProjectFile {
+    let mut b = Builder::new(Family::Ecma, path, "");
+    build(&mut b);
+    file(path, b.finish())
+}
+
+#[test]
+fn modules_resolve_export_and_cycle() {
+    let project = Project::new(
+        Family::Ecma,
+        vec![
+            ecma("src/a.ts", |b| {
+                b.import("./b.js", "b", "b", 0, 0);
+                b.export("a", "a", "", ExportKind::Local, 0, 0);
+            }),
+            ecma("src/b.ts", |b| {
+                b.import("./c", "*", "c", 0, 0);
+                b.export("", "", "./c", ExportKind::ReexportAll, 0, 0);
+                b.export("b", "b", "", ExportKind::Local, 0, 0);
+            }),
+            ecma("src/c/index.ts", |b| {
+                b.import("../a", "a", "a", 0, 0);
+                b.export("c", "c", "", ExportKind::Local, 0, 0);
+                b.export("default", "x", "", ExportKind::Local, 0, 0);
+            }),
+            ecma("src/d.js", |b| {
+                b.import("./a", "a", "a", flag::TYPE_ONLY, 0);
+                b.import("lib/d", "*", "d", 0, 0);
+            }),
+        ],
+    );
+    let a = project.file_of("src/a.ts").unwrap();
+    let b = project.file_of("src/b.ts").unwrap();
+    let c = project.file_of("src/c/index.ts").unwrap();
+    let d = project.file_of("src/d.js").unwrap();
+    assert_eq!(project.import_targets(a, 0), &[b]);
+    assert_eq!(project.import_targets(b, 0), &[c]);
+    let exports = project.exports(b);
+    assert!(!exports.open);
+    assert_eq!(exports.names.iter().map(|n| &**n).collect::<Vec<_>>(), ["b", "c"]);
+    // A script without exports may assign them to `module.exports`.
+    assert!(project.exports(d).open);
+    assert_eq!(project.cycle(a), Some(&[a, b, c][..]));
+    assert_eq!(project.cycle(d), None);
+    assert_eq!(project.import_path(b, a), Some(vec![b, c, a]));
+    assert!(project.possibly_aliased(d));
+    assert!(!project.possibly_aliased(a));
+}
+
+#[test]
+fn outcomes_survive_encoding() {
+    let outcome = Outcome {
+        deps: vec![(
+            crate::DepKey {
+                kind: crate::DepKind::Supers,
+                path: "a/B.java".into(),
+                index: 3,
+                name: "x".into(),
+            },
+            tx0_fingerprint::Fingerprint::of_bytes("t", b"x"),
+        )],
+        findings: vec![crate::Pending {
+            rule: "tx0/java:r".into(),
+            anchor: 7,
+            message: "m".into(),
+            notes: vec!["n".into(), "ö".into()],
+        }],
+    };
+    assert_eq!(Outcome::decode(&outcome.encode()), Some(outcome));
+    assert_eq!(Outcome::decode(b"tx0o"), None);
+}

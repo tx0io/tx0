@@ -133,6 +133,7 @@ dependencies = [
  "tx0-go-rules",
  "tx0-index",
  "tx0-json",
+ "tx0-project",
  "tx0-rule",
  "tx0-store",
  "tx0-syntax",
@@ -238,6 +239,7 @@ dependencies = [
  "tx0-config",
  "tx0-diagnostics",
  "tx0-java",
+ "tx0-project",
  "tx0-rule",
  "tx0-syntax",
 ]
@@ -246,6 +248,16 @@ dependencies = [
 name = "tx0-json"
 version = "0.0.0"
 dependencies = [
+ "tx0-testkit",
+]
+
+[[package]]
+name = "tx0-project"
+version = "0.0.0"
+dependencies = [
+ "tx0-config",
+ "tx0-diagnostics",
+ "tx0-fingerprint",
  "tx0-testkit",
 ]
 
@@ -303,6 +315,7 @@ dependencies = [
  "tx0-diagnostics",
  "tx0-fingerprint",
  "tx0-go",
+ "tx0-project",
  "tx0-syntax",
 ]
 
@@ -356,6 +369,7 @@ version = "0.0.0"
 dependencies = [
  "tx0-config",
  "tx0-diagnostics",
+ "tx0-project",
  "tx0-rule",
  "tx0-syntax",
  "tx0-ts",

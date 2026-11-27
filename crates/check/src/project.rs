@@ -1,0 +1,399 @@
+//! The second phase of a check: rules that read the declarations of the whole project.
+//!
+//! After every file has been analyzed, the summaries of the files whose packs extract them
+//! are gathered: from the first phase when it ran, else from memory or the store, and only
+//! as a last resort by parsing the file again. They are merged per family into a
+//! [`Project`], and the rules of the second phase run on each file that enables any. The
+//! outcome of a file is stored under its own summary and its rules; it is reused while
+//! every dependency it recorded has the same fingerprint in the new view, so an edit inside
+//! a body checks no other file again.
+
+use std::collections::HashMap;
+use std::fs;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+use std::thread;
+
+use tx0_config::{Effective, Level, ParamValue};
+use tx0_diagnostics::{Finding, Severity};
+use tx0_fingerprint::{Fingerprint, StableHasher};
+use tx0_project::{DepMemo, Family, Outcome, Project, ProjectFile, Summary};
+use tx0_rule::{Analysis, LanguagePack};
+
+use crate::{Checker, Request};
+
+const SUMMARY_DOMAIN: &str = "tx0 check summary v1";
+const OUTCOME_DOMAIN: &str = "tx0 check second phase v1";
+
+/// Entries kept in memory before the memory starts over, as for analyses.
+const MEMORY_LIMIT: usize = 200_000;
+
+/// Summaries and outcomes of this process, by cache key.
+#[derive(Debug, Default)]
+pub(crate) struct Memory {
+    summaries: Mutex<HashMap<Fingerprint, Arc<Summary>>>,
+    outcomes: Mutex<HashMap<Fingerprint, Arc<Outcome>>>,
+}
+
+/// What the second phase needs to know about a file the first phase checked.
+#[derive(Debug)]
+pub(crate) struct Input {
+    pub(crate) pack: usize,
+    pub(crate) content: Fingerprint,
+    /// The summary, if the first phase extracted it.
+    pub(crate) summary: Option<Arc<Summary>>,
+    /// The rules of the second phase enabled for the file, by index in the pack.
+    pub(crate) rules: Vec<(usize, Effective)>,
+}
+
+/// Counts of the second phase, for `--timings` and tests.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct SecondPhase {
+    /// Files in the project views.
+    pub files: usize,
+    /// Summaries extracted by the first phase of this check.
+    pub extracted: usize,
+    /// Summaries read from memory or the store.
+    pub cached: usize,
+    /// Summaries that needed the file to be parsed again.
+    pub reparsed: usize,
+    /// Files whose rules of the second phase ran.
+    pub rechecked: usize,
+    /// Files whose outcome was reused.
+    pub reused: usize,
+    /// Type declarations in the views.
+    pub types: usize,
+    /// Memory of the summaries and the views, in bytes, roughly.
+    pub bytes: usize,
+}
+
+impl Memory {
+    fn get_summary(&self, key: Fingerprint) -> Option<Arc<Summary>> {
+        self.summaries.lock().expect("summary memory").get(&key).cloned()
+    }
+
+    fn put_summary(&self, key: Fingerprint, summary: &Arc<Summary>) {
+        let mut memory = self.summaries.lock().expect("summary memory");
+        if memory.len() >= MEMORY_LIMIT {
+            memory.clear();
+        }
+        memory.insert(key, Arc::clone(summary));
+    }
+
+    fn get_outcome(&self, key: Fingerprint) -> Option<Arc<Outcome>> {
+        self.outcomes.lock().expect("outcome memory").get(&key).cloned()
+    }
+
+    fn put_outcome(&self, key: Fingerprint, outcome: &Arc<Outcome>) {
+        let mut memory = self.outcomes.lock().expect("outcome memory");
+        if memory.len() >= MEMORY_LIMIT {
+            memory.clear();
+        }
+        memory.insert(key, Arc::clone(outcome));
+    }
+}
+
+/// The key of a file's summary: it depends on the content and the pack, not on the rules.
+pub(crate) fn summary_key(
+    request: &Request<'_>,
+    pack: &LanguagePack,
+    path: &str,
+    content: Fingerprint,
+) -> Fingerprint {
+    let mut h = StableHasher::new(SUMMARY_DOMAIN);
+    h.write(request.tool_version);
+    h.write(pack.language.name);
+    h.write(&pack.language.version);
+    h.write(&tx0_project::ENCODING_VERSION);
+    h.write(path);
+    h.write(&content);
+    h.finish()
+}
+
+/// Keeps a summary the first phase extracted.
+pub(crate) fn remember_summary(
+    checker: &Checker,
+    request: &Request<'_>,
+    key: Fingerprint,
+    summary: &Arc<Summary>,
+) {
+    checker.project.put_summary(key, summary);
+    if let Some(cache) = request.cache {
+        let _ = cache.insert(key, &summary.encode());
+    }
+}
+
+/// A file as the second phase sees it.
+pub(crate) struct File<'o> {
+    pub(crate) path: &'o str,
+    pub(crate) input: &'o Input,
+    pub(crate) analysis: &'o mut Analysis,
+}
+
+/// Runs the second phase and adds its findings to the analyses of the files.
+pub(crate) fn run(checker: &Checker, request: &Request<'_>, files: &mut [File<'_>]) -> SecondPhase {
+    let mut stats = SecondPhase::default();
+    let families: Vec<Family> = {
+        let mut f: Vec<Family> = files
+            .iter()
+            .filter(|f| !f.input.rules.is_empty())
+            .filter_map(|f| family_of(&checker.packs[f.input.pack]))
+            .collect();
+        f.sort_unstable();
+        f.dedup();
+        f
+    };
+    if families.is_empty() {
+        return stats;
+    }
+    let summaries = gather(checker, request, files, &families, &mut stats);
+    for family in families {
+        let members: Vec<ProjectFile> = summaries
+            .iter()
+            .filter(|(_, s)| s.family == family)
+            .map(|(path, s)| ProjectFile { path: Arc::clone(path), summary: Arc::clone(s) })
+            .collect();
+        stats.bytes += members.iter().map(|m| m.summary.heap_size()).sum::<usize>();
+        let project = Project::new(family, members);
+        stats.files += project.files().len();
+        stats.types += project.type_count();
+        stats.bytes += project.heap_size();
+        let memo = DepMemo::new();
+        let todo: Vec<usize> = (0..files.len())
+            .filter(|&i| {
+                !files[i].input.rules.is_empty()
+                    && family_of(&checker.packs[files[i].input.pack]) == Some(family)
+                    && project.file_of(files[i].path).is_some()
+            })
+            .collect();
+        let outcomes = check_files(checker, request, files, &todo, &project, &memo, &mut stats);
+        for (i, outcome) in todo.into_iter().zip(outcomes) {
+            let file = &mut files[i];
+            let Some(index) = project.file_of(file.path) else { continue };
+            add_findings(checker, file, project.summary(index), &outcome);
+        }
+    }
+    stats
+}
+
+fn family_of(pack: &LanguagePack) -> Option<Family> {
+    pack.summarize?;
+    let name = pack.language.name;
+    Some(match name {
+        "java" => Family::Java,
+        "go" => Family::Go,
+        "python" => Family::Python,
+        "c" => Family::C,
+        _ => Family::Ecma,
+    })
+}
+
+/// The summaries of every file of the given families, in the order of `files`.
+fn gather(
+    checker: &Checker,
+    request: &Request<'_>,
+    files: &[File<'_>],
+    families: &[Family],
+    stats: &mut SecondPhase,
+) -> Vec<(Arc<str>, Arc<Summary>)> {
+    let wanted: Vec<usize> = (0..files.len())
+        .filter(|&i| family_of(&checker.packs[files[i].input.pack]).is_some_and(|f| families.contains(&f)))
+        .collect();
+    let next = AtomicUsize::new(0);
+    let extracted = AtomicUsize::new(0);
+    let cached = AtomicUsize::new(0);
+    let reparsed = AtomicUsize::new(0);
+    let threads = request.threads.clamp(1, wanted.len().max(1));
+    let parts: Vec<Vec<(usize, Arc<Summary>)>> = thread::scope(|scope| {
+        let handles: Vec<_> = (0..threads)
+            .map(|_| {
+                scope.spawn(|| {
+                    let mut done = Vec::new();
+                    loop {
+                        let n = next.fetch_add(1, Ordering::Relaxed);
+                        let Some(&i) = wanted.get(n) else { return done };
+                        let file = &files[i];
+                        if let Some(summary) = &file.input.summary {
+                            extracted.fetch_add(1, Ordering::Relaxed);
+                            done.push((i, Arc::clone(summary)));
+                            continue;
+                        }
+                        let pack = &checker.packs[file.input.pack];
+                        let key = summary_key(request, pack, file.path, file.input.content);
+                        if let Some(summary) = cached_summary(checker, request, key) {
+                            cached.fetch_add(1, Ordering::Relaxed);
+                            done.push((i, summary));
+                            continue;
+                        }
+                        let Ok(text) = fs::read_to_string(request.root.join(file.path)) else { continue };
+                        if let Some(summary) = tx0_rule::summarize(pack, file.path, &text) {
+                            reparsed.fetch_add(1, Ordering::Relaxed);
+                            let summary = Arc::new(summary);
+                            remember_summary(checker, request, key, &summary);
+                            done.push((i, summary));
+                        }
+                    }
+                })
+            })
+            .collect();
+        handles.into_iter().map(|h| h.join().expect("summary threads do not panic")).collect()
+    });
+    let mut all: Vec<(usize, Arc<Summary>)> = parts.into_iter().flatten().collect();
+    all.sort_by_key(|(i, _)| *i);
+    stats.extracted += extracted.into_inner();
+    stats.cached += cached.into_inner();
+    stats.reparsed += reparsed.into_inner();
+    all.into_iter().map(|(i, s)| (Arc::from(files[i].path), s)).collect()
+}
+
+fn cached_summary(checker: &Checker, request: &Request<'_>, key: Fingerprint) -> Option<Arc<Summary>> {
+    if let Some(summary) = checker.project.get_summary(key) {
+        return Some(summary);
+    }
+    let bytes = request.cache?.get(key).ok().flatten()?;
+    let summary = Arc::new(Summary::decode(&bytes)?);
+    checker.project.put_summary(key, &summary);
+    Some(summary)
+}
+
+/// The outcomes of the files `todo`, reused where their dependencies are unchanged.
+#[allow(clippy::too_many_arguments)]
+fn check_files(
+    checker: &Checker,
+    request: &Request<'_>,
+    files: &[File<'_>],
+    todo: &[usize],
+    project: &Project,
+    memo: &DepMemo,
+    stats: &mut SecondPhase,
+) -> Vec<Arc<Outcome>> {
+    let next = AtomicUsize::new(0);
+    let reused = AtomicUsize::new(0);
+    let rechecked = AtomicUsize::new(0);
+    let threads = request.threads.clamp(1, todo.len().max(1));
+    let parts: Vec<Vec<(usize, Arc<Outcome>)>> = thread::scope(|scope| {
+        let handles: Vec<_> = (0..threads)
+            .map(|_| {
+                scope.spawn(|| {
+                    let mut done = Vec::new();
+                    loop {
+                        let n = next.fetch_add(1, Ordering::Relaxed);
+                        let Some(&i) = todo.get(n) else { return done };
+                        let file = &files[i];
+                        let Some(index) = project.file_of(file.path) else { continue };
+                        let pack = &checker.packs[file.input.pack];
+                        let key = outcome_key(request, pack, file, project.summary(index));
+                        if let Some(outcome) = cached_outcome(checker, request, key)
+                            && tx0_project::still_valid(project, &outcome, memo)
+                        {
+                            reused.fetch_add(1, Ordering::Relaxed);
+                            done.push((n, outcome));
+                            continue;
+                        }
+                        let rules: Vec<tx0_project::Configured<'_>> = file
+                            .input
+                            .rules
+                            .iter()
+                            .filter_map(|(r, e)| {
+                                let rule = pack.rules.get(*r)?;
+                                Some((rule.project()?, rule.info(), &e.params))
+                            })
+                            .collect();
+                        let outcome = Arc::new(tx0_project::check_file(project, index, &rules));
+                        rechecked.fetch_add(1, Ordering::Relaxed);
+                        checker.project.put_outcome(key, &outcome);
+                        if let Some(cache) = request.cache {
+                            let _ = cache.insert(key, &outcome.encode());
+                        }
+                        done.push((n, outcome));
+                    }
+                })
+            })
+            .collect();
+        handles.into_iter().map(|h| h.join().expect("second phase threads do not panic")).collect()
+    });
+    let mut all: Vec<(usize, Arc<Outcome>)> = parts.into_iter().flatten().collect();
+    all.sort_by_key(|(n, _)| *n);
+    stats.reused += reused.into_inner();
+    stats.rechecked += rechecked.into_inner();
+    all.into_iter().map(|(_, o)| o).collect()
+}
+
+fn cached_outcome(checker: &Checker, request: &Request<'_>, key: Fingerprint) -> Option<Arc<Outcome>> {
+    if let Some(outcome) = checker.project.get_outcome(key) {
+        return Some(outcome);
+    }
+    let bytes = request.cache?.get(key).ok().flatten()?;
+    let outcome = Arc::new(Outcome::decode(&bytes)?);
+    checker.project.put_outcome(key, &outcome);
+    Some(outcome)
+}
+
+/// The key of a file's outcome: its summary, positions left out, and its rules.
+fn outcome_key(
+    request: &Request<'_>,
+    pack: &LanguagePack,
+    file: &File<'_>,
+    summary: &Summary,
+) -> Fingerprint {
+    let mut h = StableHasher::new(OUTCOME_DOMAIN);
+    h.write(request.tool_version);
+    h.write(pack.language.name);
+    h.write(&pack.language.version);
+    h.write(file.path);
+    h.write(&summary.print());
+    h.write(&file.input.rules.len());
+    for (r, effective) in &file.input.rules {
+        let Some(rule) = pack.rules.get(*r) else { continue };
+        h.write(effective.rule.as_str());
+        h.write(&rule.info().version);
+        h.write(effective.level.as_str());
+        h.write(&effective.params.len());
+        for (name, value) in &effective.params {
+            h.write(name);
+            match value {
+                ParamValue::Integer(n) => h.write(&(0u8, *n)),
+                ParamValue::Bool(b) => h.write(&(1u8, *b)),
+                ParamValue::String(s) => h.write(&(2u8, s)),
+                ParamValue::List(items) => h.write(&(3u8, items)),
+            }
+        }
+    }
+    h.finish()
+}
+
+/// Adds the findings of an outcome to the analysis of its file, keeping findings and their
+/// lines in the order of findings.
+fn add_findings(checker: &Checker, file: &mut File<'_>, summary: &Summary, outcome: &Outcome) {
+    if outcome.findings.is_empty() {
+        return;
+    }
+    let pack = &checker.packs[file.input.pack];
+    let severity_of = |rule: &str| -> Option<Severity> {
+        let (_, effective) =
+            file.input.rules.iter().find(|(r, _)| pack.rules.get(*r).is_some_and(|x| x.info().id == rule))?;
+        match effective.level {
+            Level::Off => None,
+            Level::Note => Some(Severity::Note),
+            Level::Warning => Some(Severity::Warning),
+            Level::Error => Some(Severity::Error),
+        }
+    };
+    let rendered = tx0_project::render(summary, file.path, outcome, severity_of);
+    let analysis = &mut *file.analysis;
+    let mut pairs: Vec<(Finding, u32)> =
+        std::mem::take(&mut analysis.findings).into_iter().zip(std::mem::take(&mut analysis.lines)).collect();
+    pairs.extend(rendered);
+    pairs.sort_by(|a, b| {
+        (a.0.path.as_str(), a.0.span, a.0.rule.as_str(), a.0.identity).cmp(&(
+            b.0.path.as_str(),
+            b.0.span,
+            b.0.rule.as_str(),
+            b.0.identity,
+        ))
+    });
+    for (finding, line) in pairs {
+        analysis.findings.push(finding);
+        analysis.lines.push(line);
+    }
+}

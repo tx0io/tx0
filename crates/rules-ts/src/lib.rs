@@ -41,7 +41,17 @@ pub fn pack(dialect: Dialect) -> LanguagePack {
             (true, false) => (&tx0_ts::TYPESCRIPT, &["ts", "mts", "cts"], parse_typescript),
             (true, true) => (&tx0_ts::TSX, &["tsx"], parse_tsx),
         };
-    LanguagePack { language, extensions, parse, symbol, comment_body, skips, generated, rules: rules::all() }
+    LanguagePack {
+        language,
+        extensions,
+        parse,
+        symbol,
+        comment_body,
+        skips,
+        generated,
+        rules: rules::all(),
+        summarize: None,
+    }
 }
 
 type Parse = fn(&[u8]) -> SyntaxTree;

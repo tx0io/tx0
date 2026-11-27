@@ -82,6 +82,21 @@ impl<'a> Tree<'a> {
         };
         let report = timed(self.context, "check", || self.checker.check(&self.request(files)))
             .map_err(|e| Error::Io(self.root.clone(), e))?;
+        if self.context.timings && report.second_phase.files > 0 {
+            let s = report.second_phase;
+            eprintln!(
+                "second phase: {} files, {} types, {} KiB; summaries {} extracted, {} cached, {} parsed again; \
+                 {} files checked, {} reused",
+                s.files,
+                s.types,
+                s.bytes / 1024,
+                s.extracted,
+                s.cached,
+                s.reparsed,
+                s.rechecked,
+                s.reused
+            );
+        }
         self.sync();
         let mut all = report.findings.clone();
         all.extend(report.problems.iter().cloned());

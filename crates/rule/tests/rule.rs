@@ -108,6 +108,7 @@ fn pack(rules: Vec<Box<dyn Rule>>) -> LanguagePack {
         skips: |path| path.starts_with("testdata/"),
         generated: |text| text.starts_with("// Code generated"),
         rules,
+        summarize: None,
     }
 }
 

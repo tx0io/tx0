@@ -1,0 +1,791 @@
+//! What one file declares and what it uses from other files, without its bodies.
+//!
+//! A [`Summary`] is extracted by a language pack in the same pass that runs the file's
+//! rules, from the same tree. It holds plain records: types with their supertypes and
+//! members, top-level functions, imports, exports and the few uses inside bodies that rules
+//! of the second phase check against other files, such as calls on a variable of a declared
+//! type. Every name is an index into the summary's own string table, so a summary is a
+//! handful of flat arrays of integers and one block of text.
+//!
+//! Positions are kept apart from the records, in [`Anchor`]s. The fingerprints of a summary
+//! leave them out, so moving code or editing a body changes the anchors but not the
+//! fingerprints, and nothing that depends on the summary has to be checked again.
+
+use std::collections::HashMap;
+
+use tx0_fingerprint::{Fingerprint, StableHasher};
+
+/// A name in a summary's string table.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Str(pub(crate) u32);
+
+/// Marks the absence of an index, such as the enclosing type of a top-level type.
+pub const NONE: u32 = u32::MAX;
+
+/// The languages whose files share one project view. Files of different families never see
+/// each other's declarations.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Family {
+    Java = 1,
+    /// JavaScript and TypeScript, in all their dialects.
+    Ecma = 2,
+    Go = 3,
+    Python = 4,
+    C = 5,
+}
+
+impl Family {
+    pub(crate) fn from_u32(n: u32) -> Option<Self> {
+        Some(match n {
+            1 => Self::Java,
+            2 => Self::Ecma,
+            3 => Self::Go,
+            4 => Self::Python,
+            5 => Self::C,
+            _ => return None,
+        })
+    }
+
+    #[must_use]
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Java => "java",
+            Self::Ecma => "ecma",
+            Self::Go => "go",
+            Self::Python => "python",
+            Self::C => "c",
+        }
+    }
+}
+
+/// The kind of a type declaration.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum TypeKind {
+    Class = 1,
+    Interface = 2,
+    Enum = 3,
+    Record = 4,
+    Annotation = 5,
+    /// A C or Go struct.
+    Struct = 6,
+    /// A type alias or `typedef`.
+    Alias = 7,
+    /// A TypeScript namespace.
+    Namespace = 8,
+}
+
+impl TypeKind {
+    pub(crate) fn from_u32(n: u32) -> Option<Self> {
+        Some(match n {
+            1 => Self::Class,
+            2 => Self::Interface,
+            3 => Self::Enum,
+            4 => Self::Record,
+            5 => Self::Annotation,
+            6 => Self::Struct,
+            7 => Self::Alias,
+            8 => Self::Namespace,
+            _ => return None,
+        })
+    }
+}
+
+/// The kind of a member, or of a top-level function or variable.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum MemberKind {
+    Method = 1,
+    Constructor = 2,
+    Field = 3,
+    EnumConstant = 4,
+    Function = 5,
+    Variable = 6,
+}
+
+impl MemberKind {
+    pub(crate) fn from_u32(n: u32) -> Option<Self> {
+        Some(match n {
+            1 => Self::Method,
+            2 => Self::Constructor,
+            3 => Self::Field,
+            4 => Self::EnumConstant,
+            5 => Self::Function,
+            6 => Self::Variable,
+            _ => return None,
+        })
+    }
+}
+
+/// How a type names a supertype.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum SuperKind {
+    Extends = 1,
+    Implements = 2,
+}
+
+/// What an export makes visible.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum ExportKind {
+    /// A declaration with an export modifier, or `export { local as name }`.
+    Local = 1,
+    /// `export { name } from "m"` or `export { orig as name } from "m"`: `local` is the
+    /// name in the other module.
+    Reexport = 2,
+    /// `export * from "m"`: every name of the other module but its default.
+    ReexportAll = 3,
+    /// `export * as name from "m"`.
+    Namespace = 4,
+}
+
+impl ExportKind {
+    pub(crate) fn from_u32(n: u32) -> Option<Self> {
+        Some(match n {
+            1 => Self::Local,
+            2 => Self::Reexport,
+            3 => Self::ReexportAll,
+            4 => Self::Namespace,
+            _ => return None,
+        })
+    }
+}
+
+/// A use inside a body that the second phase can check.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum RefKind {
+    /// `x.name(...)` where `x` has the declared type `owner`, a type name as written.
+    Call = 1,
+    /// `name(...)` without a receiver, inside the type `ctx`.
+    LocalCall = 2,
+    /// `Owner.name(...)` where `Owner` is a type name as written.
+    StaticCall = 3,
+    /// `super.name(...)` inside the type `ctx`.
+    SuperCall = 4,
+}
+
+impl RefKind {
+    pub(crate) fn from_u32(n: u32) -> Option<Self> {
+        Some(match n {
+            1 => Self::Call,
+            2 => Self::LocalCall,
+            3 => Self::StaticCall,
+            4 => Self::SuperCall,
+            _ => return None,
+        })
+    }
+}
+
+/// Flags of declarations, imports and files. Which ones apply depends on the record.
+pub mod flag {
+    // Declarations.
+    pub const PUBLIC: u32 = 1;
+    pub const PROTECTED: u32 = 1 << 1;
+    pub const PRIVATE: u32 = 1 << 2;
+    pub const STATIC: u32 = 1 << 3;
+    pub const ABSTRACT: u32 = 1 << 4;
+    pub const FINAL: u32 = 1 << 5;
+    /// An interface method with a body.
+    pub const DEFAULT: u32 = 1 << 6;
+    /// Says that it overrides, as Java's `@Override`.
+    pub const OVERRIDE: u32 = 1 << 7;
+    /// The body calls the member of the same name of the superclass, as `super.equals(o)`.
+    pub const CALLS_SUPER: u32 = 1 << 8;
+    pub const VARARGS: u32 = 1 << 9;
+    /// A tool adds members the source does not show, as Lombok's annotations do.
+    pub const GENERATED_MEMBERS: u32 = 1 << 10;
+    /// A member the language declares implicitly, as the accessor of a record component.
+    pub const IMPLICIT: u32 = 1 << 11;
+    /// An enum whose constants have bodies of their own.
+    pub const CONSTANT_BODIES: u32 = 1 << 12;
+    pub const SEALED: u32 = 1 << 13;
+    /// Declared in a test source.
+    pub const TEST: u32 = 1 << 14;
+    /// A member that is a type-level name only, such as an exported interface.
+    pub const TYPE_ONLY: u32 = 1 << 15;
+    pub const TRANSIENT: u32 = 1 << 16;
+
+    // Imports.
+    /// Java `import static`.
+    pub const IMPORT_STATIC: u32 = 1 << 20;
+    /// Java `import p.*`.
+    pub const ON_DEMAND: u32 = 1 << 21;
+    /// `export ... from`: the import exists to pass names on.
+    pub const REEXPORT: u32 = 1 << 22;
+    /// `import("m")`.
+    pub const DYNAMIC: u32 = 1 << 23;
+    /// `require("m")` or `import x = require("m")`.
+    pub const REQUIRE: u32 = 1 << 24;
+    /// `declare module "m" { ... }`, which adds to the exports of `m`.
+    pub const AUGMENT: u32 = 1 << 25;
+
+    // Files.
+    /// The file has syntax errors: what it declares may be incomplete.
+    pub const INCOMPLETE: u32 = 1;
+    /// The file's exports cannot be listed from its syntax, as with `module.exports`.
+    pub const OPEN_EXPORTS: u32 = 1 << 1;
+    /// The file is a test source.
+    pub const TEST_FILE: u32 = 1 << 2;
+    /// A declaration file, which describes code that lives elsewhere.
+    pub const DECLARATION_FILE: u32 = 1 << 3;
+}
+
+/// A type declaration.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TypeDecl {
+    pub name: Str,
+    /// The index of the enclosing type in [`Summary::types`], or [`NONE`].
+    pub outer: u32,
+    pub kind: TypeKind,
+    pub flags: u32,
+    /// The range of its supertypes in [`Summary::supers`].
+    pub supers: (u32, u32),
+    /// The range of its members in [`Summary::members`].
+    pub members: (u32, u32),
+    pub anchor: u32,
+}
+
+/// A supertype as written in the source, such as `Map.Entry` or `java.io.Serializable`,
+/// without type arguments. The project view resolves it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Super {
+    pub name: Str,
+    pub kind: SuperKind,
+}
+
+/// A member of a type, or a top-level function or variable.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Member {
+    pub name: Str,
+    pub kind: MemberKind,
+    pub flags: u32,
+    /// The declared type or return type as written, or empty.
+    pub ty: Str,
+    /// The range of its parameter types in [`Summary::params`].
+    pub params: (u32, u32),
+    pub anchor: u32,
+}
+
+/// One imported name. `name` is the name in the other module: `*` for the whole module, as
+/// a namespace import, `require` or a Java import on demand, empty for an import only for
+/// its effects, `default` for a default import. `local` is the name it gets in this file.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Import {
+    /// The module or package as written: `./util`, `java.util.List`, `java.util`.
+    pub module: Str,
+    pub name: Str,
+    pub local: Str,
+    pub flags: u32,
+    pub anchor: u32,
+}
+
+/// One exported name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Export {
+    /// The name other modules import, `default` for a default export, empty for
+    /// `export *`.
+    pub name: Str,
+    /// The name in this module or, for a re-export, in the other module.
+    pub local: Str,
+    /// For re-exports, the module as written.
+    pub from: Str,
+    pub kind: ExportKind,
+    pub flags: u32,
+    pub anchor: u32,
+}
+
+/// A use inside a body, see [`RefKind`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Ref {
+    pub kind: RefKind,
+    /// The innermost type around the use, in [`Summary::types`], or [`NONE`].
+    pub ctx: u32,
+    /// The type name as written, for [`RefKind::Call`] and [`RefKind::StaticCall`].
+    pub owner: Str,
+    pub name: Str,
+    pub arity: u32,
+    pub anchor: u32,
+}
+
+/// Where a record is in the file: the span to report and the symbol around it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Anchor {
+    pub start: u32,
+    pub end: u32,
+    /// Zero-based.
+    pub line: u32,
+    pub symbol: Str,
+}
+
+/// The text of a summary's names: one block, cut at the given ends.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Strings {
+    pub(crate) text: String,
+    pub(crate) ends: Vec<u32>,
+}
+
+impl Strings {
+    pub(crate) fn get(&self, s: Str) -> &str {
+        let i = s.0 as usize;
+        let start = if i == 0 { 0 } else { self.ends.get(i - 1).copied().unwrap_or(0) as usize };
+        let end = self.ends.get(i).copied().unwrap_or(0) as usize;
+        self.text.get(start..end).unwrap_or("")
+    }
+}
+
+/// See the [module documentation](self).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Summary {
+    pub family: Family,
+    /// File flags, see [`flag`].
+    pub flags: u32,
+    /// The Java package, or the path of an ECMAScript module.
+    pub module: Str,
+    pub(crate) strings: Strings,
+    pub types: Vec<TypeDecl>,
+    pub supers: Vec<Super>,
+    pub members: Vec<Member>,
+    /// The range of top-level functions and variables in `members`.
+    pub top: (u32, u32),
+    pub params: Vec<Str>,
+    pub imports: Vec<Import>,
+    pub exports: Vec<Export>,
+    pub refs: Vec<Ref>,
+    pub anchors: Vec<Anchor>,
+    pub(crate) prints: Prints,
+}
+
+/// The fingerprints of the parts of a summary, positions left out.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Prints {
+    /// What other files can see: types, members, top-level functions and exports.
+    pub(crate) interface: Fingerprint,
+    pub(crate) imports: Fingerprint,
+    pub(crate) refs: Fingerprint,
+}
+
+impl Summary {
+    /// The text of a name.
+    #[must_use]
+    pub fn str(&self, s: Str) -> &str {
+        self.strings.get(s)
+    }
+
+    /// The members of a type.
+    #[must_use]
+    pub fn members_of(&self, ty: &TypeDecl) -> &[Member] {
+        self.members.get(ty.members.0 as usize..ty.members.1 as usize).unwrap_or(&[])
+    }
+
+    /// The supertypes of a type, as written.
+    #[must_use]
+    pub fn supers_of(&self, ty: &TypeDecl) -> &[Super] {
+        self.supers.get(ty.supers.0 as usize..ty.supers.1 as usize).unwrap_or(&[])
+    }
+
+    /// The parameter types of a member, as written.
+    #[must_use]
+    pub fn params_of(&self, member: &Member) -> &[Str] {
+        self.params.get(member.params.0 as usize..member.params.1 as usize).unwrap_or(&[])
+    }
+
+    /// The top-level functions and variables.
+    #[must_use]
+    pub fn top_members(&self) -> &[Member] {
+        self.members.get(self.top.0 as usize..self.top.1 as usize).unwrap_or(&[])
+    }
+
+    #[must_use]
+    pub fn anchor(&self, i: u32) -> Option<&Anchor> {
+        self.anchors.get(i as usize)
+    }
+
+    /// The name of a type with the names of the types around it, as `Outer.Inner`.
+    #[must_use]
+    pub fn nested_name(&self, ty: u32) -> String {
+        let mut names = Vec::new();
+        let mut at = ty;
+        while let Some(decl) = self.types.get(at as usize) {
+            names.push(self.str(decl.name));
+            at = decl.outer;
+            if names.len() > self.types.len() {
+                break;
+            }
+        }
+        names.reverse();
+        names.join(".")
+    }
+
+    /// The fully qualified name of a type: the module, if any, and the nested name.
+    #[must_use]
+    pub fn qualified_name(&self, ty: u32) -> String {
+        let module = self.str(self.module);
+        let nested = self.nested_name(ty);
+        if module.is_empty() { nested } else { format!("{module}.{nested}") }
+    }
+
+    /// Whether the file has this flag, see [`flag`].
+    #[must_use]
+    pub fn has(&self, file_flag: u32) -> bool {
+        self.flags & file_flag != 0
+    }
+
+    /// What other files can see of this one. It changes only when a declaration changes.
+    #[must_use]
+    pub fn interface_print(&self) -> Fingerprint {
+        self.prints.interface
+    }
+
+    /// The imports of the file.
+    #[must_use]
+    pub fn imports_print(&self) -> Fingerprint {
+        self.prints.imports
+    }
+
+    /// The uses inside bodies that the second phase checks.
+    #[must_use]
+    pub fn refs_print(&self) -> Fingerprint {
+        self.prints.refs
+    }
+
+    /// Everything the second phase can read of this file, positions left out.
+    #[must_use]
+    pub fn print(&self) -> Fingerprint {
+        let mut h = StableHasher::new("tx0 project summary v1");
+        h.write(&self.prints.interface);
+        h.write(&self.prints.imports);
+        h.write(&self.prints.refs);
+        h.finish()
+    }
+
+    /// A fingerprint of one type declaration with its supertypes as written and its
+    /// members, positions left out.
+    #[must_use]
+    pub fn type_print(&self, ty: u32) -> Fingerprint {
+        let mut h = StableHasher::new("tx0 project type v1");
+        if let Some(decl) = self.types.get(ty as usize) {
+            self.hash_type(&mut h, ty, decl);
+        }
+        h.finish()
+    }
+
+    fn hash_type(&self, h: &mut StableHasher, index: u32, decl: &TypeDecl) {
+        h.write(self.str(decl.name));
+        h.write(&decl.outer);
+        h.write(&(decl.kind as u32));
+        h.write(&decl.flags);
+        let _ = index;
+        h.write(&self.supers_of(decl).len());
+        for s in self.supers_of(decl) {
+            h.write(self.str(s.name));
+            h.write(&(s.kind as u32));
+        }
+        let members = self.members_of(decl);
+        h.write(&members.len());
+        for m in members {
+            self.hash_member(h, m);
+        }
+    }
+
+    fn hash_member(&self, h: &mut StableHasher, m: &Member) {
+        h.write(self.str(m.name));
+        h.write(&(m.kind as u32));
+        h.write(&m.flags);
+        h.write(self.str(m.ty));
+        let params = self.params_of(m);
+        h.write(&params.len());
+        for p in params {
+            h.write(self.str(*p));
+        }
+    }
+
+    pub(crate) fn compute_prints(&self) -> Prints {
+        let mut h = StableHasher::new("tx0 project interface v1");
+        h.write(&(self.family as u32));
+        h.write(&self.flags);
+        h.write(self.str(self.module));
+        h.write(&self.types.len());
+        for (i, decl) in (0u32..).zip(&self.types) {
+            self.hash_type(&mut h, i, decl);
+        }
+        let top = self.top_members();
+        h.write(&top.len());
+        for m in top {
+            self.hash_member(&mut h, m);
+        }
+        h.write(&self.exports.len());
+        for e in &self.exports {
+            h.write(self.str(e.name));
+            h.write(self.str(e.local));
+            h.write(self.str(e.from));
+            h.write(&(e.kind as u32));
+            h.write(&e.flags);
+        }
+        let interface = h.finish();
+
+        let mut h = StableHasher::new("tx0 project imports v1");
+        h.write(&self.imports.len());
+        for i in &self.imports {
+            h.write(self.str(i.module));
+            h.write(self.str(i.name));
+            h.write(self.str(i.local));
+            h.write(&i.flags);
+        }
+        let imports = h.finish();
+
+        let mut h = StableHasher::new("tx0 project refs v1");
+        h.write(&self.refs.len());
+        for r in &self.refs {
+            h.write(&(r.kind as u32));
+            h.write(&r.ctx);
+            h.write(self.str(r.owner));
+            h.write(self.str(r.name));
+            h.write(&r.arity);
+        }
+        let refs = h.finish();
+        Prints { interface, imports, refs }
+    }
+
+    /// The memory the summary holds, in bytes, for measurements.
+    #[must_use]
+    pub fn heap_size(&self) -> usize {
+        use std::mem::size_of;
+        self.strings.text.capacity()
+            + self.strings.ends.capacity() * 4
+            + self.types.capacity() * size_of::<TypeDecl>()
+            + self.supers.capacity() * size_of::<Super>()
+            + self.members.capacity() * size_of::<Member>()
+            + self.params.capacity() * 4
+            + self.imports.capacity() * size_of::<Import>()
+            + self.exports.capacity() * size_of::<Export>()
+            + self.refs.capacity() * size_of::<Ref>()
+            + self.anchors.capacity() * size_of::<Anchor>()
+    }
+}
+
+/// Builds a [`Summary`] while a language pack walks a file.
+#[derive(Debug)]
+pub struct Builder {
+    family: Family,
+    flags: u32,
+    module: Str,
+    text: String,
+    ends: Vec<u32>,
+    interned: HashMap<String, u32>,
+    types: Vec<PendingType>,
+    top: Vec<Member>,
+    params: Vec<Str>,
+    imports: Vec<Import>,
+    exports: Vec<Export>,
+    refs: Vec<Ref>,
+    anchors: Vec<Anchor>,
+    lines: Vec<u32>,
+}
+
+#[derive(Debug)]
+struct PendingType {
+    decl: TypeDecl,
+    supers: Vec<Super>,
+    members: Vec<Member>,
+}
+
+/// A member to add, see [`Builder::member`].
+#[derive(Clone, Debug)]
+pub struct NewMember<'a> {
+    pub name: &'a str,
+    pub kind: MemberKind,
+    pub flags: u32,
+    pub ty: &'a str,
+    pub params: Vec<String>,
+    pub anchor: u32,
+}
+
+impl Builder {
+    /// Starts the summary of a file of `text`, whose package or module is `module`.
+    #[must_use]
+    pub fn new(family: Family, module: &str, text: &str) -> Self {
+        let mut lines = Vec::new();
+        for (i, b) in text.bytes().enumerate() {
+            if b == b'\n' {
+                lines.push(u32::try_from(i).unwrap_or(u32::MAX));
+            }
+        }
+        let mut builder = Self {
+            family,
+            flags: 0,
+            module: Str(0),
+            text: String::new(),
+            ends: Vec::new(),
+            interned: HashMap::new(),
+            types: Vec::new(),
+            top: Vec::new(),
+            params: Vec::new(),
+            imports: Vec::new(),
+            exports: Vec::new(),
+            refs: Vec::new(),
+            anchors: Vec::new(),
+            lines,
+        };
+        builder.intern("");
+        builder.module = builder.intern(module);
+        builder
+    }
+
+    /// Adds file flags, see [`flag`].
+    pub fn set_flags(&mut self, flags: u32) {
+        self.flags |= flags;
+    }
+
+    /// The index of a name in the string table, adding it if it is new.
+    pub fn intern(&mut self, s: &str) -> Str {
+        if let Some(&i) = self.interned.get(s) {
+            return Str(i);
+        }
+        let i = u32::try_from(self.ends.len()).unwrap_or(u32::MAX);
+        self.text.push_str(s);
+        self.ends.push(u32::try_from(self.text.len()).unwrap_or(u32::MAX));
+        self.interned.insert(s.to_owned(), i);
+        Str(i)
+    }
+
+    /// Records a position, for a record added next.
+    pub fn anchor(&mut self, start: u32, end: u32, symbol: &str) -> u32 {
+        let line = u32::try_from(self.lines.partition_point(|&nl| nl < start)).unwrap_or(u32::MAX);
+        let symbol = self.intern(symbol);
+        let i = u32::try_from(self.anchors.len()).unwrap_or(u32::MAX);
+        self.anchors.push(Anchor { start, end, line, symbol });
+        i
+    }
+
+    /// Adds a type declared inside `outer`, or at the top level with [`NONE`].
+    pub fn type_decl(&mut self, name: &str, outer: u32, kind: TypeKind, flags: u32, anchor: u32) -> u32 {
+        let name = self.intern(name);
+        let i = u32::try_from(self.types.len()).unwrap_or(u32::MAX);
+        self.types.push(PendingType {
+            decl: TypeDecl { name, outer, kind, flags, supers: (0, 0), members: (0, 0), anchor },
+            supers: Vec::new(),
+            members: Vec::new(),
+        });
+        i
+    }
+
+    /// Adds flags to a type added before.
+    pub fn add_type_flags(&mut self, ty: u32, flags: u32) {
+        if let Some(t) = self.types.get_mut(ty as usize) {
+            t.decl.flags |= flags;
+        }
+    }
+
+    pub fn supertype(&mut self, ty: u32, name: &str, kind: SuperKind) {
+        let name = self.intern(name);
+        if let Some(t) = self.types.get_mut(ty as usize) {
+            t.supers.push(Super { name, kind });
+        }
+    }
+
+    /// Adds a member to the type `ty`, or a top-level function or variable with [`NONE`].
+    pub fn member(&mut self, ty: u32, member: &NewMember<'_>) {
+        let name = self.intern(member.name);
+        let declared = self.intern(member.ty);
+        let start = u32::try_from(self.params.len()).unwrap_or(u32::MAX);
+        for p in &member.params {
+            let p = self.intern(p);
+            self.params.push(p);
+        }
+        let end = u32::try_from(self.params.len()).unwrap_or(u32::MAX);
+        let record = Member {
+            name,
+            kind: member.kind,
+            flags: member.flags,
+            ty: declared,
+            params: (start, end),
+            anchor: member.anchor,
+        };
+        match self.types.get_mut(ty as usize) {
+            Some(t) => t.members.push(record),
+            None => self.top.push(record),
+        }
+    }
+
+    pub fn import(&mut self, module: &str, name: &str, local: &str, flags: u32, anchor: u32) {
+        let module = self.intern(module);
+        let name = self.intern(name);
+        let local = self.intern(local);
+        self.imports.push(Import { module, name, local, flags, anchor });
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn export(&mut self, name: &str, local: &str, from: &str, kind: ExportKind, flags: u32, anchor: u32) {
+        let name = self.intern(name);
+        let local = self.intern(local);
+        let from = self.intern(from);
+        self.exports.push(Export { name, local, from, kind, flags, anchor });
+    }
+
+    pub fn reference(&mut self, kind: RefKind, ctx: u32, owner: &str, name: &str, arity: u32, anchor: u32) {
+        let owner = self.intern(owner);
+        let name = self.intern(name);
+        self.refs.push(Ref { kind, ctx, owner, name, arity, anchor });
+    }
+
+    /// The number of types added so far.
+    #[must_use]
+    pub fn type_count(&self) -> u32 {
+        u32::try_from(self.types.len()).unwrap_or(u32::MAX)
+    }
+
+    #[must_use]
+    pub fn finish(self) -> Summary {
+        let mut types = Vec::with_capacity(self.types.len());
+        let mut supers = Vec::new();
+        let mut members = Vec::new();
+        for pending in self.types {
+            let mut decl = pending.decl;
+            let s0 = u32::try_from(supers.len()).unwrap_or(u32::MAX);
+            supers.extend(pending.supers);
+            let m0 = u32::try_from(members.len()).unwrap_or(u32::MAX);
+            members.extend(pending.members);
+            decl.supers = (s0, u32::try_from(supers.len()).unwrap_or(u32::MAX));
+            decl.members = (m0, u32::try_from(members.len()).unwrap_or(u32::MAX));
+            types.push(decl);
+        }
+        let t0 = u32::try_from(members.len()).unwrap_or(u32::MAX);
+        members.extend(self.top);
+        let top = (t0, u32::try_from(members.len()).unwrap_or(u32::MAX));
+        let mut summary = Summary {
+            family: self.family,
+            flags: self.flags,
+            module: self.module,
+            strings: Strings { text: self.text, ends: self.ends },
+            types,
+            supers,
+            members,
+            top,
+            params: self.params,
+            imports: self.imports,
+            exports: self.exports,
+            refs: self.refs,
+            anchors: self.anchors,
+            prints: Prints {
+                interface: Fingerprint::from_bytes([0; 32]),
+                imports: Fingerprint::from_bytes([0; 32]),
+                refs: Fingerprint::from_bytes([0; 32]),
+            },
+        };
+        summary.shrink();
+        summary.prints = summary.compute_prints();
+        summary
+    }
+}
+
+impl Summary {
+    fn shrink(&mut self) {
+        self.strings.text.shrink_to_fit();
+        self.strings.ends.shrink_to_fit();
+        self.types.shrink_to_fit();
+        self.supers.shrink_to_fit();
+        self.members.shrink_to_fit();
+        self.params.shrink_to_fit();
+        self.imports.shrink_to_fit();
+        self.exports.shrink_to_fit();
+        self.refs.shrink_to_fit();
+        self.anchors.shrink_to_fit();
+    }
+}
