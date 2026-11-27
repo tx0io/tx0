@@ -42,6 +42,8 @@ pub(crate) struct Modules {
     cycle_of: Vec<u32>,
     cycles: Vec<Vec<u32>>,
     aliased: Vec<bool>,
+    /// The files of each path without its extension, best extension first.
+    stems: HashMap<Box<str>, Vec<u32>>,
 }
 
 const SOURCE_EXTENSIONS: [&str; 9] = [".ts", ".tsx", ".d.ts", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"];
@@ -93,8 +95,17 @@ impl Modules {
             cycle_of: vec![NONE; n],
             cycles: Vec::new(),
             aliased: vec![false; n],
+            stems: HashMap::new(),
         };
+        for file in 0..u32::try_from(n).unwrap_or(0) {
+            modules.stems.entry(stem(project.path(file)).into()).or_default().push(file);
+        }
+        for files in modules.stems.values_mut() {
+            files.sort_by_key(|&f| (extension_rank(project.path(f)), f));
+        }
         let mut tails: HashSet<String> = HashSet::new();
+        // Files of one directory import the same modules: resolve each specifier once there.
+        let mut resolved: HashMap<(&str, &str), Vec<u32>> = HashMap::new();
         for file in 0..u32::try_from(n).unwrap_or(0) {
             let summary = project.summary(file);
             let mut ranges = Vec::with_capacity(summary.imports.len());
@@ -102,7 +113,12 @@ impl Modules {
                 let spec = summary.str(import.module);
                 let start = u32::try_from(modules.targets.len()).unwrap_or(u32::MAX);
                 if is_relative(spec) {
-                    for t in resolve(project, file, spec) {
+                    let path: &str = project.path(file);
+                    let dir = path.rsplit_once('/').map_or("", |(d, _)| d);
+                    let targets = resolved
+                        .entry((dir, spec))
+                        .or_insert_with(|| resolve(project, &modules.stems, file, spec));
+                    for &t in targets.iter() {
                         modules.targets.push(t);
                         modules.importers[t as usize].push((file, i));
                     }
@@ -257,12 +273,18 @@ impl Modules {
             self.exports.iter().map(|e| e.names.iter().map(|n| n.len() + 16).sum::<usize>() + 32).sum();
         let importers: usize = self.importers.iter().map(|r| r.capacity() * 8 + 24).sum();
         let cycles: usize = self.cycles.iter().map(|c| c.capacity() * 4 + 24).sum();
-        ranges + self.targets.capacity() * 4 + exports + importers + cycles + self.cycle_of.len() * 5
+        let stems: usize = self.stems.iter().map(|(k, v)| k.len() + v.capacity() * 4 + 48).sum();
+        ranges + self.targets.capacity() * 4 + exports + importers + cycles + self.cycle_of.len() * 5 + stems
     }
 }
 
 /// The files a relative specifier may mean, see the [module documentation](self).
-pub(crate) fn resolve(project: &Project, from: u32, spec: &str) -> Vec<u32> {
+pub(crate) fn resolve(
+    project: &Project,
+    stems: &HashMap<Box<str>, Vec<u32>>,
+    from: u32,
+    spec: &str,
+) -> Vec<u32> {
     let Some(base) = join(project.path(from), spec) else { return Vec::new() };
     let mut found = Vec::new();
     let try_path = |p: &str, found: &mut Vec<u32>| {
@@ -291,29 +313,31 @@ pub(crate) fn resolve(project: &Project, from: u32, spec: &str) -> Vec<u32> {
         try_path(&base, &mut found);
         return found;
     }
-    for ext in SOURCE_EXTENSIONS {
-        try_path(&format!("{base}{ext}"), &mut found);
+    if let Some(files) = stems.get(base.as_str()) {
+        return files.clone();
     }
-    if found.is_empty() {
-        for ext in SOURCE_EXTENSIONS {
-            try_path(&format!("{base}/index{ext}"), &mut found);
-        }
-    }
-    found
+    stems.get(format!("{base}/index").as_str()).cloned().unwrap_or_default()
 }
 
+/// The order in which TypeScript tries extensions: sources before scripts.
+fn extension_rank(path: &str) -> usize {
+    if path.ends_with(".d.ts") {
+        return 2;
+    }
+    SOURCE_EXTENSIONS.iter().position(|e| path.ends_with(e)).unwrap_or(SOURCE_EXTENSIONS.len())
+}
+
+/// Lists what `file` exports into `done`, first the modules it passes on. A module met again
+/// while its own list is being made, through a cycle of `export *`, counts as open.
 fn export_set(
     project: &Project,
     modules: &Modules,
     file: u32,
     done: &mut Vec<Option<ExportSet>>,
     busy: &mut Vec<bool>,
-) -> ExportSet {
-    if let Some(set) = &done[file as usize] {
-        return set.clone();
-    }
-    if busy[file as usize] {
-        return ExportSet { names: Vec::new(), open: true };
+) {
+    if done[file as usize].is_some() || busy[file as usize] {
+        return;
     }
     busy[file as usize] = true;
     let summary = project.summary(file);
@@ -336,22 +360,26 @@ fn export_set(
             }
             ExportKind::ReexportAll => {
                 let spec = summary.str(export.from);
-                let targets = if is_relative(spec) { resolve(project, file, spec) } else { Vec::new() };
+                let targets =
+                    if is_relative(spec) { resolve(project, &modules.stems, file, spec) } else { Vec::new() };
                 if targets.is_empty() {
                     open = true;
                 }
                 for t in targets {
-                    let sub = export_set(project, modules, t, done, busy);
-                    open |= sub.open;
-                    names.extend(sub.names.into_iter().filter(|n| &**n != "default"));
+                    export_set(project, modules, t, done, busy);
+                    match &done[t as usize] {
+                        Some(sub) => {
+                            open |= sub.open;
+                            names.extend(sub.names.iter().filter(|n| &***n != "default").cloned());
+                        }
+                        None => open = true,
+                    }
                 }
             }
         }
     }
     busy[file as usize] = false;
-    let set = ExportSet { names: names.into_iter().collect(), open };
-    done[file as usize] = Some(set.clone());
-    set
+    done[file as usize] = Some(ExportSet { names: names.into_iter().collect(), open });
 }
 
 impl Project {
@@ -370,7 +398,7 @@ impl Project {
     /// The files a relative specifier written in `file` may mean.
     #[must_use]
     pub fn resolve_module(&self, file: u32, spec: &str) -> Vec<u32> {
-        if is_relative(spec) { resolve(self, file, spec) } else { Vec::new() }
+        if is_relative(spec) { resolve(self, &self.modules().stems, file, spec) } else { Vec::new() }
     }
 
     /// What a module exports, with the names it passes on from other modules.
