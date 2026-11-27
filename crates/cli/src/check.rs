@@ -169,8 +169,11 @@ pub(crate) fn run(
     let tree = Tree::open(&target.root, &rules, context, options.tier)?;
     let checked = tree.check(&target.scope)?;
     let outcome = report::select(&tree, &checked, options)?;
-    let rendered = report::render(&tree, &checked, &outcome, options.format);
-    out.write_all(rendered.as_bytes()).map_err(|e| Error::Io(PathBuf::from("<output>"), e))?;
+    let mut stream = report::Stream { inner: out, error: None };
+    if report::render_to(&mut stream, &tree, &checked, &outcome, options.format).is_err() {
+        let error = stream.error.unwrap_or_else(|| std::io::Error::other("formatting failed"));
+        return Err(Error::Io(PathBuf::from("<output>"), error));
+    }
     if outcome.summary.passed() { Ok(()) } else { Err(Error::Gate(outcome.summary.gate.unwrap_or_default())) }
 }
 

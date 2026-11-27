@@ -1,12 +1,12 @@
 //! What a check reports: which findings, compared with what, whether they pass the gate,
 //! and how they are written.
 
-use std::fmt::Write as _;
+use std::fmt;
 use std::fs;
 
 use tx0_config::Tier;
 use tx0_diagnostics::suppress::Baseline;
-use tx0_diagnostics::{AgentReport, Finding, Gone, RuleMeta, Severity, Status, Summary};
+use tx0_diagnostics::{AgentRefs, Finding, Gone, RuleMeta, Severity, Status, Summary};
 use tx0_json::Writer;
 
 use crate::changes;
@@ -163,8 +163,7 @@ pub(crate) fn select(tree: &Tree<'_>, checked: &Checked, options: &Options) -> R
         kept.retain(|&i| checked.all[i].severity <= level);
     }
 
-    let reported: Vec<Finding> = kept.iter().map(|&i| checked.all[i].clone()).collect();
-    let mut summary = Summary::of(&reported);
+    let mut summary = Summary::counting(kept.iter().map(|&i| &checked.all[i]));
     summary.known = known;
     summary.gate = Some(tree.config.gate.failures(summary.errors, summary.warnings, summary.notes));
 
@@ -217,34 +216,50 @@ fn load_baseline(tree: &Tree<'_>, file: Option<&str>) -> Result<Baseline, Error>
 
 /// The report in a format.
 pub(crate) fn render(tree: &Tree<'_>, checked: &Checked, outcome: &Outcome, format: Format) -> String {
-    let findings: Vec<Finding> = outcome.shown.iter().map(|&i| checked.all[i].clone()).collect();
-    let ids: Vec<String> = outcome.shown.iter().map(|&i| checked.ids[i].clone()).collect();
+    let mut out = String::new();
+    let _ = render_to(&mut out, tree, checked, outcome, format);
+    out
+}
+
+/// Writes the report in a format to `out` as it is formatted, finding by finding.
+pub(crate) fn render_to(
+    out: &mut dyn fmt::Write,
+    tree: &Tree<'_>,
+    checked: &Checked,
+    outcome: &Outcome,
+    format: Format,
+) -> fmt::Result {
+    let findings: Vec<&Finding> = outcome.shown.iter().map(|&i| &checked.all[i]).collect();
+    let ids: Vec<&str> = outcome.shown.iter().map(|&i| checked.ids[i].as_str()).collect();
     let sources = checked.sources();
     match format {
         Format::Agent => {
-            let mut out = tx0_diagnostics::agent(&AgentReport {
-                summary: &outcome.summary,
-                findings: &findings,
-                ids: &ids,
-                status: outcome.status.as_deref(),
-                gone: &outcome.gone,
-                sources: &sources,
-            });
+            tx0_diagnostics::write_agent(
+                out,
+                &AgentRefs {
+                    summary: &outcome.summary,
+                    findings: &findings,
+                    ids: &ids,
+                    status: outcome.status.as_deref(),
+                    gone: &outcome.gone,
+                    sources: &sources,
+                },
+            )?;
             // Syntax errors matter where the agent looks: files it named or that have findings.
             for path in &checked.report.with_syntax_errors {
                 if checked.scope.contains(path) || findings.iter().any(|f| &f.path == path) {
-                    let _ = writeln!(out, "note: {path} has syntax errors; its findings may be incomplete");
+                    writeln!(out, "note: {path} has syntax errors; its findings may be incomplete")?;
                 }
             }
-            out
+            Ok(())
         }
         Format::Json => {
-            let mut out = tx0_diagnostics::json_lines(&findings, &ids, outcome.status.as_deref(), &sources);
+            tx0_diagnostics::write_json_lines(out, &findings, &ids, outcome.status.as_deref(), &sources)?;
             for gone in &outcome.gone {
-                out.push_str(&gone_json(gone));
-                out.push('\n');
+                out.write_str(&gone_json(gone))?;
+                out.write_char('\n')?;
             }
-            out
+            Ok(())
         }
         Format::Sarif => {
             let rules: Vec<RuleMeta<'_>> = tree
@@ -259,22 +274,25 @@ pub(crate) fn render(tree: &Tree<'_>, checked: &Checked, outcome: &Outcome, form
                     tags: &r.tags,
                 })
                 .collect();
-            tx0_diagnostics::sarif(&findings, &ids, &sources, env!("CARGO_PKG_VERSION"), &rules) + "\n"
+            tx0_diagnostics::write_sarif(out, &findings, &ids, &sources, env!("CARGO_PKG_VERSION"), &rules)?;
+            out.write_char('\n')
         }
-        Format::Human => human(tree, checked, outcome, &findings, &ids),
+        Format::Human => human(out, tree, checked, outcome, &findings, &ids, &sources),
     }
 }
 
 fn human(
+    out: &mut dyn fmt::Write,
     tree: &Tree<'_>,
     checked: &Checked,
     outcome: &Outcome,
-    findings: &[Finding],
-    ids: &[String],
-) -> String {
-    let mut out = tx0_diagnostics::human(findings, ids, &checked.sources());
+    findings: &[&Finding],
+    ids: &[&str],
+    sources: &tx0_diagnostics::Sources<'_>,
+) -> fmt::Result {
+    tx0_diagnostics::write_human(out, findings, ids, sources)?;
     let (summary, report) = (&outcome.summary, &checked.report);
-    let _ = writeln!(
+    writeln!(
         out,
         "{} findings in {} files; {} files checked, {} from the cache, {} findings suppressed",
         summary.total(),
@@ -282,40 +300,53 @@ fn human(
         report.checked,
         report.cached,
         report.suppressed
-    );
+    )?;
     if summary.omitted > 0 {
-        let _ =
-            writeln!(out, "{} more findings not shown (--max-findings {})", summary.omitted, summary.limit);
+        writeln!(out, "{} more findings not shown (--max-findings {})", summary.omitted, summary.limit)?;
     }
     if let Some(known) = summary.known.filter(|n| *n > 0) {
-        let _ = writeln!(out, "{known} more findings are in the baseline");
+        writeln!(out, "{known} more findings are in the baseline")?;
     }
     if let (Some(new), Some(fixed)) = (summary.new, summary.fixed) {
-        let _ = writeln!(out, "since the last run: {new} new, {fixed} fixed");
+        writeln!(out, "since the last run: {new} new, {fixed} fixed")?;
         for gone in &outcome.gone {
-            let _ = writeln!(
+            writeln!(
                 out,
                 "  fixed: {}:{}:{} {} {}  {}",
                 gone.path, gone.line, gone.column, gone.rule, gone.message, gone.id
-            );
+            )?;
         }
     }
     for path in &report.with_syntax_errors {
-        let _ = writeln!(out, "note: {path} has syntax errors; its findings may be incomplete");
+        writeln!(out, "note: {path} has syntax errors; its findings may be incomplete")?;
     }
     for path in &report.unreadable {
-        let _ = writeln!(out, "note: {path} is not valid UTF-8 and was not checked");
+        writeln!(out, "note: {path} is not valid UTF-8 and was not checked")?;
     }
     // Without a [gate] table the verdict is the number of findings, said above.
     if tree.config.gate.at.is_some() {
         match &summary.gate {
-            Some(failed) if !failed.is_empty() => {
-                let _ = writeln!(out, "gate failed: {}", failed.join(", "));
-            }
-            _ => out.push_str("gate passed\n"),
+            Some(failed) if !failed.is_empty() => writeln!(out, "gate failed: {}", failed.join(", "))?,
+            _ => out.write_str("gate passed\n")?,
         }
     }
-    out
+    Ok(())
+}
+
+/// Text written to a byte stream: the first error of the stream is kept, since formatting
+/// can only say that something failed.
+pub(crate) struct Stream<'a> {
+    pub(crate) inner: &'a mut dyn std::io::Write,
+    pub(crate) error: Option<std::io::Error>,
+}
+
+impl fmt::Write for Stream<'_> {
+    fn write_str(&mut self, text: &str) -> fmt::Result {
+        self.inner.write_all(text.as_bytes()).map_err(|error| {
+            self.error.get_or_insert(error);
+            fmt::Error
+        })
+    }
 }
 
 fn gone_json(gone: &Gone) -> String {
