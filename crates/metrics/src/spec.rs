@@ -57,6 +57,8 @@ struct Spec {
     anonymous_functions: &'static [&'static str],
     names_function: &'static [&'static str],
     decisions: &'static [&'static str],
+    /// The kinds of `if`, and nodes that hold an `if` after `else`, for recognizing `else if`.
+    ifs: &'static [&'static str],
     cases: &'static [&'static str],
     nesting: &'static [&'static str],
     param_lists: &'static [&'static str],
@@ -75,6 +77,7 @@ const GO: Spec = Spec {
     anonymous_functions: &["FUNC_LIT"],
     names_function: &[],
     decisions: &["IF_STMT", "FOR_STMT", "CASE_CLAUSE", "COMM_CLAUSE"],
+    ifs: &["IF_STMT"],
     cases: &["CASE_CLAUSE", "COMM_CLAUSE"],
     nesting: &["IF_STMT", "FOR_STMT", "CASE_CLAUSE", "COMM_CLAUSE"],
     param_lists: &["PARAM_LIST"],
@@ -103,6 +106,7 @@ const PYTHON: Spec = Spec {
         "COMP_FOR",
         "COMP_IF",
     ],
+    ifs: &["IF_STMT"],
     cases: &[],
     nesting: &["IF_STMT", "WHILE_STMT", "FOR_STMT", "EXCEPT_CLAUSE", "CASE_CLAUSE", "CONDITIONAL_EXPR"],
     param_lists: &["PARAMETERS"],
@@ -130,6 +134,7 @@ const JAVA: Spec = Spec {
         "CONDITIONAL_EXPR",
         "SWITCH_LABEL",
     ],
+    ifs: &["IF_STMT"],
     cases: &["SWITCH_LABEL"],
     nesting: &[
         "IF_STMT",
@@ -168,6 +173,7 @@ const TS: Spec = Spec {
         "CATCH_CLAUSE",
         "CONDITIONAL_EXPR",
     ],
+    ifs: &["IF_STMT"],
     cases: &[],
     nesting: &[
         "IF_STMT",
@@ -197,6 +203,7 @@ const C: Spec = Spec {
     anonymous_functions: &[],
     names_function: &[],
     decisions: &["IF_STMT", "WHILE_STMT", "DO_STMT", "FOR_STMT", "CASE_LABEL", "CONDITIONAL_EXPR"],
+    ifs: &["IF_STMT"],
     cases: &[],
     nesting: &["IF_STMT", "WHILE_STMT", "DO_STMT", "FOR_STMT", "SWITCH_STMT", "CONDITIONAL_EXPR"],
     param_lists: &["PARAM_LIST"],
@@ -210,12 +217,54 @@ const C: Spec = Spec {
     layout: &[],
 };
 
+const PHP: Spec = Spec {
+    named_functions: &["FUNCTION_DECL", "METHOD_DECL"],
+    anonymous_functions: &["CLOSURE", "ARROW_FN"],
+    names_function: &[],
+    decisions: &[
+        "IF_STMT",
+        "ELSEIF_CLAUSE",
+        "WHILE_STMT",
+        "DO_STMT",
+        "FOR_STMT",
+        "FOREACH_STMT",
+        "CASE_CLAUSE",
+        "MATCH_ARM",
+        "CATCH_CLAUSE",
+        "CONDITIONAL_EXPR",
+    ],
+    // An `else if` written in two words is an `if` inside the `else` clause.
+    ifs: &["IF_STMT", "ELSE_CLAUSE"],
+    cases: &["CASE_CLAUSE", "MATCH_ARM"],
+    nesting: &[
+        "IF_STMT",
+        "WHILE_STMT",
+        "DO_STMT",
+        "FOR_STMT",
+        "FOREACH_STMT",
+        "CASE_CLAUSE",
+        "MATCH_ARM",
+        "CATCH_CLAUSE",
+        "CONDITIONAL_EXPR",
+    ],
+    param_lists: &["PARAM_LIST"],
+    params: &["PARAM"],
+    param_groups: &[],
+    bare_params: &[],
+    not_params: &["BLOCK", "CLOSURE_USE", "RETURN_TYPE"],
+    not_duplicated: &["USE_DECL"],
+    boolean_operators: &["AMP2", "PIPE2", "AND_KW", "OR_KW", "QUESTION2"],
+    identifiers: &["IDENT", "VAR_NAME"],
+    layout: &[],
+};
+
 fn spec(language: &Language) -> &'static Spec {
     match language.name {
         "go" => &GO,
         "python" => &PYTHON,
         "java" => &JAVA,
         "c" => &C,
+        "php" => &PHP,
         // JavaScript, TypeScript and TSX share their kinds.
         _ => &TS,
     }
@@ -232,7 +281,7 @@ fn build(language: &Language) -> Table {
         (spec.decisions, DECISION),
         (spec.cases, CASE),
         (spec.nesting, NESTING),
-        (&["IF_STMT"], IF),
+        (spec.ifs, IF),
         (spec.param_lists, PARAM_LIST),
         (spec.params, PARAM),
         (spec.param_groups, PARAM_GROUP),

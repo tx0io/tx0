@@ -38,6 +38,7 @@ pub(crate) fn sentence(text: &str) -> String {
 pub(crate) fn language_name(name: &str) -> String {
     match name {
         "c" => "C".into(),
+        "php" => "PHP".into(),
         "go" => "Go".into(),
         "java" => "Java".into(),
         "python" => "Python".into(),

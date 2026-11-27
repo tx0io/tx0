@@ -25,6 +25,11 @@ fn c(text: &str) -> FileMeasures {
     measure(&(pack.parse)(text.as_bytes()), &pack.symbol)
 }
 
+fn php(text: &str) -> FileMeasures {
+    let pack = tx0_php_rules::pack();
+    measure(&(pack.parse)(text.as_bytes()), &pack.symbol)
+}
+
 fn summary(f: &Function) -> (&str, u32, u32, u32, u32, u32) {
     (f.name.as_str(), f.line, f.length, f.params, f.complexity, f.nesting)
 }
@@ -152,6 +157,26 @@ int g(void) { return 0; }
     let functions: Vec<_> =
         m.metrics.functions.iter().map(|f| (f.name.as_str(), f.params, f.complexity)).collect();
     assert_eq!(functions, [("f", 2, 5), ("g", 0, 1)]);
+}
+
+#[test]
+fn php_counts_elseif_match_arms_and_closures_inside_methods() {
+    let m = php("<?php
+use A\\B;
+
+class C {
+    public function m($a, $b = 1) {
+        if ($a && $b) {
+        } elseif ($b) {
+        } else if ($a) {
+        }
+        $f = function ($x) use ($a) { return $x ?: $a; };
+        return match ($a) { 1 => 'one', default => 'other' };
+    }
+}
+");
+    let functions: Vec<_> = m.metrics.functions.iter().map(summary).collect();
+    assert_eq!(functions, [("C.m", 5, 8, 2, 7, 8)]);
 }
 
 #[test]

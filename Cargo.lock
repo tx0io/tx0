@@ -83,6 +83,7 @@ dependencies = [
  "tx0-index",
  "tx0-java-rules",
  "tx0-json",
+ "tx0-php-rules",
  "tx0-python-rules",
  "tx0-quality",
  "tx0-rpc",
@@ -265,11 +266,32 @@ dependencies = [
  "tx0-fingerprint",
  "tx0-go-rules",
  "tx0-java-rules",
+ "tx0-php-rules",
  "tx0-python-rules",
  "tx0-syntax",
  "tx0-testkit",
  "tx0-ts",
  "tx0-ts-rules",
+]
+
+[[package]]
+name = "tx0-php"
+version = "0.0.0"
+dependencies = [
+ "tx0-fingerprint",
+ "tx0-syntax",
+ "tx0-testkit",
+]
+
+[[package]]
+name = "tx0-php-rules"
+version = "0.0.0"
+dependencies = [
+ "tx0-config",
+ "tx0-diagnostics",
+ "tx0-php",
+ "tx0-rule",
+ "tx0-syntax",
 ]
 
 [[package]]
@@ -418,6 +440,7 @@ dependencies = [
  "tx0-c-rules",
  "tx0-go-rules",
  "tx0-java-rules",
+ "tx0-php-rules",
  "tx0-python-rules",
  "tx0-rule",
  "tx0-testkit",

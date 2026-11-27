@@ -12,7 +12,7 @@ const GO_BAD: &str = "package main\n\nfunc main() {\n\tx := 1\n\tx = x\n\t_ = x\
 const GO_GOOD: &str = "package main\n\nfunc main() {}\n";
 
 /// One file per language pack, each with one finding of the default tier.
-const EVERY_LANGUAGE: [(&str, &str, &str); 7] = [
+const EVERY_LANGUAGE: [(&str, &str, &str); 8] = [
     ("a.go", GO_BAD, "tx0/go:self-assignment"),
     ("a.py", "def f(x):\n    x = x\n    return x\n", "tx0/python:self-assignment"),
     ("a.js", "function f(x) {\n  x = x;\n  return x;\n}\n", "tx0/ts:self-assignment"),
@@ -24,6 +24,7 @@ const EVERY_LANGUAGE: [(&str, &str, &str); 7] = [
         "tx0/java:self-assignment",
     ),
     ("a.c", "#include <stdio.h>\n\nvoid f(void) {\n  char b[8];\n  gets(b);\n}\n", "tx0/c:gets"),
+    ("a.php", "<?php\nfunction f($x)\n{\n    $x = $x;\n    return $x;\n}\n", "tx0/php:self-assignment"),
 ];
 
 #[test]
@@ -390,7 +391,7 @@ fn rules_lists_every_pack_and_what_runs_on_a_path() {
     let run = project.tx0(&["rules"]);
     assert_eq!(run.code, Some(0));
     let ids: Vec<&str> = run.stdout.lines().map(|l| l.split_whitespace().next().unwrap()).collect();
-    for pack in ["tx0/go:", "tx0/python:", "tx0/ts:", "tx0/java:", "tx0/c:"] {
+    for pack in ["tx0/go:", "tx0/python:", "tx0/ts:", "tx0/java:", "tx0/c:", "tx0/php:"] {
         assert!(ids.iter().any(|id| id.starts_with(pack)), "{pack}");
     }
     let mut sorted = ids.clone();
@@ -514,24 +515,24 @@ fn a_second_run_reads_from_the_cache() {
     assert!(
         first
             .stdout
-            .ends_with("7 findings in 7 files; 7 files checked, 0 from the cache, 0 findings suppressed\n"),
+            .ends_with("8 findings in 8 files; 8 files checked, 0 from the cache, 0 findings suppressed\n"),
         "{}",
         first.stdout
     );
     let second = project.tx0(&["check"]);
     assert!(
-        second.stdout.ends_with("7 files checked, 7 from the cache, 0 findings suppressed\n"),
+        second.stdout.ends_with("8 files checked, 8 from the cache, 0 findings suppressed\n"),
         "{}",
         second.stdout
     );
-    assert_eq!(first.stdout, second.stdout.replace("7 from the cache", "0 from the cache"));
+    assert_eq!(first.stdout, second.stdout.replace("8 from the cache", "0 from the cache"));
 
     project.write("a.go", GO_GOOD);
     let third = project.tx0(&["check"]);
     assert!(
         third
             .stdout
-            .ends_with("6 findings in 6 files; 7 files checked, 6 from the cache, 0 findings suppressed\n"),
+            .ends_with("7 findings in 7 files; 8 files checked, 7 from the cache, 0 findings suppressed\n"),
         "{}",
         third.stdout
     );
