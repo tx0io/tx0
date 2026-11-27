@@ -137,3 +137,35 @@ finds and why it is precise.
 | `tx0/java:diamond` | strict | warning | style | the type arguments of an instance creation repeat those of the declared type |
 | `tx0/java:nan-check` | strict | warning | style | a number is compared with itself to test for NaN |
 | `tx0/java:optional-null-comparison` | strict | warning | style | an `Optional` is compared with `null` |
+
+## C
+
+| Rule | Tier | Level | Tags | Finds |
+|---|---|---|---|---|
+| `tx0/c:bitwise-precedence` | default | warning | bug | a comparison is an operand of a bitwise operator without parentheses |
+| `tx0/c:constant-assignment-condition` | default | warning | bug | a condition assigns a constant where a comparison was meant |
+| `tx0/c:double-free` | default | warning | bug | memory is freed twice in a row |
+| `tx0/c:duplicate-case` | default | warning | bug | two case labels have the same value |
+| `tx0/c:duplicate-condition` | default | warning | bug | a condition of an if-else chain repeats an earlier one |
+| `tx0/c:empty-if-body` | default | warning | bug | a semicolon right after the condition of an `if` is its whole body |
+| `tx0/c:format-arguments` | default | warning | bug | a format string of `printf` and its arguments do not match |
+| `tx0/c:free-non-heap` | default | warning | bug | `free` is given memory that was not allocated on the heap |
+| `tx0/c:gets` | default | warning | bug, security | `gets` is called |
+| `tx0/c:identical-operands` | default | warning | bug | both operands of an operator are the same |
+| `tx0/c:memset-swapped` | default | warning | bug | `memset` is called with a length of zero, its last two arguments swapped |
+| `tx0/c:return-local-address` | default | warning | bug | a function returns the address of one of its local variables |
+| `tx0/c:self-assignment` | default | warning | bug | a value is assigned to itself |
+| `tx0/c:shift-range` | default | warning | bug | a shift count is negative or not less than the width of the value |
+| `tx0/c:sizeof-array-parameter` | default | warning | bug | `sizeof` is applied to a parameter declared as an array, which is a pointer |
+| `tx0/c:sizeof-pointer-length` | default | warning | bug | the length passed with a buffer is the size of the pointer to it |
+| `tx0/c:string-comparison` | default | warning | bug | strings are compared with `==` or `!=`, which compares their addresses |
+| `tx0/c:strncat-size` | default | warning | bug, security | `strncat` is given the size of its destination as the number of characters to append |
+| `tx0/c:unsigned-zero-comparison` | default | warning | bug | an unsigned value is tested for being negative |
+| `tx0/c:assignment-in-condition` | recommended | warning | bug | a condition is an assignment without parentheses that mark it as meant |
+| `tx0/c:fallthrough` | recommended | warning | bug | a case of a switch falls through into the next one without saying so |
+| `tx0/c:identical-branches` | recommended | warning | bug | both branches of an if-else or a conditional expression are the same |
+| `tx0/c:malloc-strlen` | recommended | warning | bug | memory for a copy of a string is allocated without room for its terminating zero |
+| `tx0/c:not-precedence` | recommended | warning | bug | a negation with `!` is compared with a value that is not a truth value |
+| `tx0/c:strncpy-source-length` | recommended | warning | bug, security | the limit of `strncpy` is the length of its source |
+| `tx0/c:empty-parameter-list` | strict | warning | style | a function definition has empty parentheses instead of `(void)` |
+| `tx0/c:lowercase-long-suffix` | strict | warning | style | a literal has the suffix `l`, which looks like the digit `1` |
