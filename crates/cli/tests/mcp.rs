@@ -223,6 +223,31 @@ fn the_edit_loop_checks_fixes_and_suppresses_by_id() {
 }
 
 #[test]
+fn a_check_sees_files_changed_since_the_last_call() {
+    let project = Project::new();
+    project.write("tx0.toml", "tier = \"strict\"\n");
+    let go =
+        "package p\n\nfunc f(x int) int {\n\tswitch x {\n\tcase 1:\n\t\tx++\n\t\tbreak\n\t}\n\treturn x\n}\n";
+    project.write("p.go", go);
+    project.write("q.go", "package p\n");
+    let replies = session(
+        &project,
+        &["mcp"],
+        &[
+            &call(1, "check", "{}"),
+            &call(2, "fix", r#"{"paths":["p.go"],"apply":true}"#),
+            &call(3, "check", "{}"),
+            &call(4, "check", r#"{"paths":["p.go"]}"#),
+        ],
+    );
+    let count = |i: usize| u64_at(&replies[i], "result.structuredContent.summary.findings");
+    assert_eq!(count(0), 1, "{}", result_text(&replies[0]).0);
+    assert!(!project.read("p.go").contains("break"));
+    assert_eq!(count(2), 0, "the fix written between the calls is seen: {}", result_text(&replies[2]).0);
+    assert_eq!(count(3), 0, "{}", result_text(&replies[3]).0);
+}
+
+#[test]
 fn bad_calls_are_answered_with_errors() {
     let project = Project::new();
     project.write("main.go", GO_BAD);

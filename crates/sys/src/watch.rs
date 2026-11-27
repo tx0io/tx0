@@ -78,6 +78,27 @@ impl Watcher {
     pub fn wait(&mut self) -> io::Result<Vec<Event>> {
         let len = self.inner.read(&mut self.buffer)?;
         let mut events = Vec::new();
+        self.decode(len, &mut events);
+        Ok(events)
+    }
+
+    /// What changed since the last call, without waiting; empty when nothing did. A change
+    /// made before this call is always among the events, so a caller that changed a file
+    /// and then asks sees its own change.
+    ///
+    /// # Errors
+    ///
+    /// If reading from the system fails.
+    pub fn pending(&mut self) -> io::Result<Vec<Event>> {
+        let mut events = Vec::new();
+        while self.inner.readable()? {
+            let len = self.inner.read(&mut self.buffer)?;
+            self.decode(len, &mut events);
+        }
+        Ok(events)
+    }
+
+    fn decode(&mut self, len: usize, events: &mut Vec<Event>) {
         for raw in imp::parse(&self.buffer[..len]) {
             if raw.overflow {
                 events.push(Event::Rescan);
@@ -97,7 +118,6 @@ impl Watcher {
                 events.push(Event::Changed { path: format!("{prefix}{name}"), is_dir: raw.is_dir });
             }
         }
-        Ok(events)
     }
 }
 
@@ -171,6 +191,11 @@ mod imp {
             Ok(descriptor)
         }
 
+        /// Whether events wait to be read.
+        pub(super) fn readable(&self) -> io::Result<bool> {
+            Ok(crate::unix::wait_readable(&[self.fd], Some(std::time::Duration::ZERO))?[0])
+        }
+
         pub(super) fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
             loop {
                 match self.file.read(buffer) {
@@ -227,6 +252,10 @@ mod imp {
         }
 
         pub(super) fn add(&self, _: &Path) -> io::Result<i32> {
+            unreachable!("no watcher can be created on this system")
+        }
+
+        pub(super) fn readable(&self) -> io::Result<bool> {
             unreachable!("no watcher can be created on this system")
         }
 
