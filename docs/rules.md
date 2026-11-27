@@ -301,41 +301,58 @@ finds and why it is precise.
 | Rule | Tier | Level | Tags | Finds |
 |---|---|---|---|---|
 | `tx0/java:abs-of-hash` | default | warning | bug | `Math.abs` of a hash code or random number, which can still be negative |
+| `tx0/java:append-object-stream` | default | error | bug | an ObjectOutputStream appends to a file, adding a second stream header that readers reject |
+| `tx0/java:arithmetic-comparator` | default | error | bug | a reference to max, min or sum is passed where a comparator is expected |
 | `tx0/java:array-equals` | default | warning | bug | arrays are compared with `equals`, which compares references |
 | `tx0/java:atomic-equals` | default | warning | bug | `equals` is called on an atomic number, which compares identity rather than values |
 | `tx0/java:char-as-capacity` | default | warning | bug | a character passed to a string builder's constructor sets its capacity, not its content |
 | `tx0/java:compare-min-value` | default | warning | bug | a comparison method returns `Integer.MIN_VALUE`, which stays negative when negated |
 | `tx0/java:constant-overflow` | default | warning | bug | arithmetic on `int` constants overflows before the result is widened |
+| `tx0/java:dereference-of-null` | default | error | bug | a variable is dereferenced right where a test has shown it to be null |
 | `tx0/java:doubled-unary` | default | warning | bug | a unary `!`, `-` or `+` is applied twice in a row and cancels out |
 | `tx0/java:duplicate-condition` | default | warning | bug | a condition of an if-else chain repeats an earlier one |
 | `tx0/java:duplicate-factory-element` | default | warning | bug | `Set.of` or `Map.of` gets the same element or key twice and throws when it runs |
+| `tx0/java:duration-unit-mismatch` | default | error | bug | an amount converted to one time unit is passed together with another TimeUnit |
+| `tx0/java:equals-swapped-fields` | default | error | bug | equals compares a field of this object with a differently named field of the other |
 | `tx0/java:equals-unrelated-type` | default | warning | bug | `equals` compares a string or box with a value of another type, which is never equal |
 | `tx0/java:finally-jump` | default | warning | bug | `return`, `break` or `continue` leaves a `finally` block |
 | `tx0/java:format-arguments` | default | warning | bug | a format string and its arguments do not match |
+| `tx0/java:frozen-loop-condition` | default | error | bug | a loop tests only local variables that the loop never changes, so once entered it never ends |
 | `tx0/java:has-next-calls-next` | default | warning | bug | `hasNext()` of an iterator calls its own `next()` |
 | `tx0/java:identical-operands` | default | warning | bug | both operands of an operator or comparison are the same |
 | `tx0/java:ignored-read-count` | default | warning | bug, cwe-252 | the count returned by reading into an array is dropped, so partial reads go unnoticed |
 | `tx0/java:ignored-result` | default | warning | bug | the result of a method of an immutable value is not used |
 | `tx0/java:ignored-serial-version` | default | warning | bug | a `serialVersionUID` field is not `static final long`, so serialization ignores it |
 | `tx0/java:ignored-serialization-hook` | default | warning | bug | a `writeObject`, `readObject` or `readObjectNoData` method has a signature serialization does not call |
+| `tx0/java:immutable-collection-mutation` | default | error | bug | a collection from an unmodifiable or fixed-size factory is changed, which throws |
 | `tx0/java:impossible-mask` | default | warning | bug | a masked value is compared with a constant it can never equal, or always equals |
+| `tx0/java:index-removal-skips-element` | default | error | bug | elements are removed by index in a loop counting up, so the element after each removed one is skipped |
 | `tx0/java:inexact-bigdecimal-literal` | default | warning | bug | a `BigDecimal` is made from a floating-point literal it cannot hold exactly |
 | `tx0/java:int-bits-to-double` | default | warning | bug | `Double.longBitsToDouble` gets a 32-bit value, which it widens before decoding |
+| `tx0/java:invalid-chrono-unit` | default | error | bug | a date or time value is given a ChronoUnit it does not support, which throws |
 | `tx0/java:inverted-clamp` | default | warning | bug | nested `Math.min` and `Math.max` have their bounds swapped and always give the same value |
+| `tx0/java:invisible-annotation-lookup` | default | error | bug | reflection looks for an annotation that is not retained at run time, so it is never found |
+| `tx0/java:jdbc-index-zero` | default | error | bug | a JDBC parameter or column is addressed with index 0 or less, but they are numbered from 1 |
 | `tx0/java:label-never-targeted` | default | warning | smell | a statement label is never the target of a `break` or `continue` |
 | `tx0/java:ldap-unsafe-options` | default | warning | security, cwe-502, cwe-287 | an LDAP search turns entries into objects, or a connection binds anonymously |
 | `tx0/java:lock-on-lock-object` | default | warning | bug, concurrency | a `synchronized` block takes the monitor of a `java.util.concurrent` lock instead of the lock |
 | `tx0/java:lock-on-value` | default | warning | bug, concurrency | a `synchronized` block locks a string or a boxed primitive, which other code may share |
+| `tx0/java:loop-never-entered` | default | error | bug | a for loop starts its counter where its condition is already false, so its body never runs |
+| `tx0/java:mask-with-zero` | default | error | bug | a value is masked with & 0, which is always 0 |
 | `tx0/java:method-named-like-class` | default | warning | bug | a `void` method is named like its class, so it is not the constructor it looks like |
 | `tx0/java:mismatched-lookup-type` | default | warning | bug | a collection is searched for a value of a type its elements or keys can never have |
 | `tx0/java:misspelled-object-method` | default | warning | bug | a method named like `hashCode`, `toString` or `equals` but spelled differently |
+| `tx0/java:mixed-box-conditional` | default | error | bug | a conditional expression mixes different numeric boxes, so both are unboxed and converted |
 | `tx0/java:monitor-call-on-condition` | default | warning | bug, concurrency | `wait` or `notify` is called on a lock `Condition`, where `await` or `signal` was meant |
 | `tx0/java:monitor-on-thread` | default | warning | bug, concurrency | `wait`, `notify` or `notifyAll` is called on a `Thread`, whose monitor the runtime uses |
 | `tx0/java:negative-size-check` | default | warning | bug | a size or length is compared with 0 in a way that is always true or always false |
 | `tx0/java:null-where-empty-expected` | default | warning | bug | `null` is passed to `Optional.of` or returned where an `Optional` is declared |
+| `tx0/java:out-of-range-comparison` | default | error | bug | a byte, short or char is compared with a constant outside its range, so the result never changes |
+| `tx0/java:out-of-range-date-field` | default | error | bug | a month, day, hour, minute or second is set to a number outside its range |
 | `tx0/java:overwritten-entry` | default | warning | bug | a map entry or array element is written twice in a row, losing the first value |
 | `tx0/java:overwritten-increment` | default | warning | bug | a variable is assigned its own postfix increment or decrement, which leaves it unchanged |
 | `tx0/java:primitive-array-as-list` | default | warning | bug | an array of primitives passed to `Arrays.asList` becomes the single element of the list |
+| `tx0/java:reused-stream` | default | error | bug | a stream kept in a variable is operated on a second time, which throws |
 | `tx0/java:seeded-secure-random` | default | warning | security, cwe-336 | a `SecureRandom` gets a seed written in the source |
 | `tx0/java:self-assignment` | default | warning | bug | a variable is assigned to itself |
 | `tx0/java:self-bulk-operation` | default | warning | bug | a collection is passed to its own `addAll`, `removeAll`, `retainAll` or `containsAll` |
@@ -349,6 +366,9 @@ finds and why it is precise.
 | `tx0/java:truncated-random` | default | warning | bug | a random fraction below 1 is cast to an integer type, which always gives 0 |
 | `tx0/java:unchecked-read-cast` | default | warning | bug | the result of `read()` is cast to `char` or `byte` before the end of input is checked |
 | `tx0/java:unclosed-resource` | default | warning | bug, cwe-772 | a file, socket or archive is opened into a local variable and never closed nor handed on |
+| `tx0/java:unconditional-self-call` | default | error | bug | a method calls itself before anything else runs, so it never returns |
+| `tx0/java:unknown-path-variable` | default | error | bug | a path variable parameter names a variable that the path template does not have |
+| `tx0/java:unproxied-annotation` | default | warning | bug | a transaction, async or cache annotation sits on a private or static method, where a proxy cannot apply it |
 | `tx0/java:unsafe-lazy-init` | default | warning | bug, concurrency | a field is initialized lazily with a check outside the lock, but is not `volatile` |
 | `tx0/java:unthrown-exception` | default | warning | bug | an exception is created and dropped instead of thrown |
 | `tx0/java:untyped-to-array-cast` | default | warning | bug | the `Object[]` from `toArray()` is cast to a more specific array type |
@@ -356,6 +376,7 @@ finds and why it is precise.
 | `tx0/java:week-year-pattern` | default | warning | bug | a date pattern with month and day uses `Y`, the week-based year, which is off by one around New Year |
 | `tx0/java:wrong-loop-direction` | default | warning | bug | a loop steps its counter away from the bound of its condition |
 | `tx0/java:zero-core-threads` | default | warning | bug, concurrency | a scheduled executor is built with a core pool size of 0, so its delayed tasks lack a thread |
+| `tx0/java:zero-divisor` | default | error | bug | an integer is divided by the literal 0, which throws an ArithmeticException |
 | `tx0/java:accessor-wrong-field` | recommended | warning | bug | a getter or setter reads or writes a different field than the one its name says |
 | `tx0/java:any-origin-allowed` | recommended | warning | security, cwe-942 | cross-origin requests are allowed from every web site with `*` |
 | `tx0/java:array-to-string` | recommended | warning | bug | an array is turned into a string or hash code by identity |
@@ -394,9 +415,12 @@ finds and why it is precise.
 | `tx0/java:float-increment` | recommended | warning | smell | a floating-point variable is changed with `++` or `--` |
 | `tx0/java:forgery-protection-off` | recommended | warning | security, cwe-352 | the protection against cross-site request forgery is switched off |
 | `tx0/java:hardcoded-credential` | recommended | warning | security, cwe-798 | a password or secret is written in the source as a string literal |
+| `tx0/java:hash-field-not-in-equals` | recommended | warning | bug | hashCode mixes in a field that equals ignores, so equal objects can hash differently |
 | `tx0/java:hashcode-without-equals` | recommended | warning | bug | a class overrides `hashCode` but not `equals` |
 | `tx0/java:identical-branches` | recommended | warning | bug | every branch of an if-else or conditional expression is the same |
+| `tx0/java:identity-map-value-key` | recommended | warning | bug | an IdentityHashMap is keyed by boxed numbers or strings, which are equal without being the same object |
 | `tx0/java:ignored-private-parameter` | recommended | warning | smell | a private method ignores one of its parameters |
+| `tx0/java:incomplete-copy-constructor` | recommended | warning | bug | a copy constructor leaves out a field of its class |
 | `tx0/java:instanceof-covers-null` | recommended | warning | style | a value is compared with `null` right before an `instanceof` test that covers it |
 | `tx0/java:integer-division` | recommended | warning | bug | an integer division is converted to a floating-point number after the fraction is lost |
 | `tx0/java:internal-api-import` | recommended | warning | smell | a class of the JDK's internal packages is imported |
@@ -415,11 +439,13 @@ finds and why it is precise.
 | `tx0/java:quadratic-string-building` | recommended | warning | performance | a string is extended with `+` on every pass of a loop, copying it each time |
 | `tx0/java:query-from-strings` | recommended | warning | security, cwe-89 | a database query is built by joining strings at run time |
 | `tx0/java:raw-empty-collection` | recommended | warning | smell | an empty collection constant of raw type is used instead of its typed factory method |
+| `tx0/java:reassigned-lock-field` | recommended | warning | bug | a synchronized block locks a field that other code assigns, so threads can hold different locks |
 | `tx0/java:record-array-component` | recommended | warning | bug | a record holds an array, which its generated `equals` and `hashCode` compare by identity |
 | `tx0/java:regex-replace-literal` | recommended | warning | performance | `replaceAll` is given a pattern with no regular expression syntax |
 | `tx0/java:scale-sensitive-equals` | recommended | warning | bug | `BigDecimal.equals` is used, which also compares the scale, so `2.0` and `2.00` differ |
 | `tx0/java:shared-unsafe-instance` | recommended | warning | bug, concurrency | a `static` field holds a formatter, calendar, digest or matcher, which is not thread-safe |
 | `tx0/java:short-crypto-key` | recommended | warning | security, cwe-326 | a key generator is set to a key size that can be broken |
+| `tx0/java:sign-extended-byte` | recommended | warning | bug | a signed byte is combined with shifted bits without a mask, so its sign bits overwrite them |
 | `tx0/java:single-pass-loop` | recommended | warning | bug | a loop body always ends in `break`, `return` or `throw`, so it runs at most once |
 | `tx0/java:single-use-random` | recommended | warning | smell, performance | a `Random` is created to produce a single value and then dropped |
 | `tx0/java:sleep-while-locked` | recommended | warning | bug, concurrency, performance | `Thread.sleep` is called while a monitor is held |
