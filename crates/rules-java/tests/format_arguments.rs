@@ -114,3 +114,19 @@ class Broken {
 "#;
     tx0_rule::testing::check_example(&pack, common::rule("format-arguments").as_ref(), text);
 }
+
+#[test]
+fn format_arguments_with_characters_beyond_ascii() {
+    example(
+        "format-arguments",
+        r#"
+class Unicode {
+  void print(String name, Object when) {
+    String a = String.format("é %s %s", name); // want "asks for 2 arguments but gets 1"
+    String b = String.format("%tä", when); // want "`%tä` is not a date conversion"
+    String c = String.format("%-ä", name); // want "`%-ä` is not a format conversion"
+  }
+}
+"#,
+    );
+}
