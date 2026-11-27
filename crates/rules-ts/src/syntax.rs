@@ -539,9 +539,55 @@ pub(crate) fn member(expr: SyntaxNode<'_>) -> Option<(SyntaxNode<'_>, &str)> {
     Some((expr.first_child()?, token_str(name)))
 }
 
+/// Whether a file is annotated for Flow with `@flow` in a comment before its first line of
+/// code. Flow's type arguments, as in `useRef<Node | null>(null)`, read as comparisons
+/// when such a file is parsed as JavaScript.
+pub(crate) fn flow_file(text: &str) -> bool {
+    let code = text.trim_start();
+    let header_end = code.find(|c: char| !c.is_whitespace()).map_or(0, |_| {
+        let mut end = 0;
+        let mut rest = code;
+        loop {
+            let trimmed = rest.trim_start();
+            end += rest.len() - trimmed.len();
+            if let Some(after) = trimmed.strip_prefix("/*") {
+                let close = after.find("*/").map_or(after.len(), |i| i + 2);
+                end += 2 + close;
+                rest = &after[close..];
+            } else if trimmed.starts_with("//") {
+                let line = trimmed.find('\n').map_or(trimmed.len(), |i| i + 1);
+                end += line;
+                rest = &trimmed[line..];
+            } else {
+                break end;
+            }
+        }
+    });
+    code[..header_end].contains("@flow")
+}
+
 /// The innermost function around a node, as listed in [`FUNCTIONS`].
 pub(crate) fn enclosing_function(node: SyntaxNode<'_>) -> Option<SyntaxNode<'_>> {
     node.ancestors().find(|a| FUNCTIONS.contains(&a.kind()))
+}
+
+/// Whether the value of an expression is thrown away, because it is a statement of its
+/// own, possibly in parentheses.
+pub(crate) fn discarded(expr: SyntaxNode<'_>) -> bool {
+    let mut node = expr;
+    while let Some(parent) = node.parent().filter(|p| p.kind() == PAREN_EXPR) {
+        node = parent;
+    }
+    node.parent().is_some_and(|p| p.kind() == EXPR_STMT)
+}
+
+/// The value of a string literal or template without substitutions, if the expression is
+/// one.
+pub(crate) fn string_constant(expr: SyntaxNode<'_>) -> Option<String> {
+    match constant(expr)? {
+        Constant::String(s) => Some(s),
+        _ => None,
+    }
 }
 
 /// Whether a call certainly returns a promise, because it calls an async function of this
