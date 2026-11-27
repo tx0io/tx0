@@ -138,6 +138,16 @@ impl Drop for Terminal {
     }
 }
 
+/// Restores the settings from before raw mode, if a [`Terminal`] changed them. For panic
+/// hooks, which run before the terminal value is dropped.
+///
+/// # Errors
+///
+/// If the settings cannot be written back.
+pub fn restore_saved() -> io::Result<()> {
+    imp::restore_saved()
+}
+
 /// Whether standard input and standard output are both terminals.
 #[must_use]
 pub fn is_interactive() -> bool {
@@ -148,8 +158,8 @@ pub fn is_interactive() -> bool {
 mod imp {
     use std::ffi::c_int;
     use std::io;
-    use std::sync::OnceLock;
     use std::sync::atomic::{AtomicI32, Ordering};
+    use std::sync::{Mutex, OnceLock};
     use std::time::{Duration, Instant};
 
     use super::{Size, Wake};
@@ -217,9 +227,20 @@ mod imp {
         }
     }
 
+    /// The settings from before raw mode. Kept outside the terminal value so that a panic
+    /// hook can restore them before the message is printed.
+    static SAVED: Mutex<Option<unix::Termios>> = Mutex::new(None);
+
+    pub(super) fn restore_saved() -> io::Result<()> {
+        let mut saved = SAVED.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some(settings) = saved.take() {
+            unix::set_termios(INPUT, &settings)?;
+        }
+        Ok(())
+    }
+
     #[derive(Debug)]
     pub(super) struct Terminal {
-        saved: Option<unix::Termios>,
         resize: c_int,
     }
 
@@ -228,23 +249,23 @@ mod imp {
             if !unix::is_terminal(INPUT) {
                 return Err(io::Error::other("standard input is not a terminal"));
             }
-            Ok(Self { saved: None, resize: resize_pipe()? })
+            Ok(Self { resize: resize_pipe()? })
         }
 
+        #[allow(clippy::unused_self)]
         pub(super) fn enable_raw(&mut self) -> io::Result<()> {
-            if self.saved.is_none() {
-                let saved = unix::get_termios(INPUT)?;
-                unix::set_termios(INPUT, &unix::make_raw(saved))?;
-                self.saved = Some(saved);
+            let mut saved = SAVED.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            if saved.is_none() {
+                let settings = unix::get_termios(INPUT)?;
+                unix::set_termios(INPUT, &unix::make_raw(settings))?;
+                *saved = Some(settings);
             }
             Ok(())
         }
 
+        #[allow(clippy::unused_self)]
         pub(super) fn restore(&mut self) -> io::Result<()> {
-            if let Some(saved) = self.saved.take() {
-                unix::set_termios(INPUT, &saved)?;
-            }
-            Ok(())
+            restore_saved()
         }
 
         #[allow(clippy::unused_self)]
@@ -350,5 +371,9 @@ mod imp {
 
     pub(super) fn is_interactive() -> bool {
         false
+    }
+
+    pub(super) fn restore_saved() -> io::Result<()> {
+        Ok(())
     }
 }
