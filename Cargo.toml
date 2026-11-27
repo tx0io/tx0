@@ -55,6 +55,7 @@ module_name_repetitions = "allow"
 lto = "fat"
 codegen-units = 1
 debug = "line-tables-only"
+strip = true
 
 [profile.test]
 opt-level = 1

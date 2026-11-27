@@ -1,0 +1,36 @@
+ tx0  shop  3 findings in 2 files: 3 warnings · 1 new                              Checked 2 files in 4.4 ms · watching for changes
+ [o] Group: files ▾  [L] Level: all ▾  [d] Show: all findings ▾  [t] Tier: strict ▾  [/] Search
+╭ Files ────────────────── 2 ─╮╭ Findings in p.go ─────────────── 2 ─╮╭ ▲ Warning: Bool literal comparison ────────────────── new ─╮
+│ Files with findings. Pick   ││ ● error ▲ warning ◆ note + new      ││ The comparison with `true` can be left out.                │
+│ one to see them.            ││      7:3 ▲ redundant-break this `bre││ Why it matters: A matter of consistent style; the code     │
+│ main.go                  1▲ ││▌     9:5 ▲+bool-literal-comparison t││   works either way. Some teams turn this check off.        │
+│ p.go                   2▲ + ││                                     ││ Fix: Write `ok`. It may change what the code does, so tx0  │
+│                             ││                                     ││   asks first.                                              │
+│                             ││                                     │╰────────────────────────────────────────────────────────────╯
+│                             ││                                     │╭ p.go, line 9 ─────────────────────────────── id B1MCM4JBQ ─╮
+│                             ││                                     ││   6 │        x++                                           │
+│                             ││                                     ││   7 │        break                                         │
+│                             ││                                     ││   8 │    }                                                 │
+│                             ││                                     ││   9 ┃    if ok == true {                                   │
+│                             ││                                     ││     │       ^^^^^^^^^^ the comparison with `true` can be   │
+│                             ││                                     ││     │                  left out                            │
+│                             ││                                     ││  10 │        return 1                                      │
+│                             ││                                     ││  11 │    }                                                 │
+│                             ││                                     ││  12 │    return x                                          │
+│                             ││                                     ││  13 │}                                                     │
+│                             ││                                     ││  14 │                                                      │
+│                             ││                                     │╰────────────────────────────────────────────────────────────╯
+│                             ││                                     │╭────────────────────────────────────────────────────────────╮
+│                             ││                                     ││  [1] Rule   [2] Fix: unsafe   [3] Details                  │
+│                             ││                                     ││                                                            │
+│                             ││                                     ││ Write `ok`.                                                │
+│                             ││                                     ││ @@ -8,3 +8,3 @@                                            │
+│                             ││                                     ││     }                                                      │
+│                             ││                                     ││ -   if ok == true {                                        │
+│                             ││                                     ││ +   if ok {                                                │
+│                             ││                                     ││         return 1                                           │
+│                             ││                                     ││ It may change what the code does. Press f and tx0 asks     │
+│                             ││                                     ││   before it writes the file.                               │
+╰─────────────────────────────╯╰─────────────────────────────────────╯╰────────────────────────────────────────────────────────────╯
+ Apply the fix to p.go? It may change what the code does; the change is shown above.
+ [Enter] Apply the fix  [Esc] Cancel

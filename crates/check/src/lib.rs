@@ -20,7 +20,7 @@ use tx0_diagnostics::Finding;
 use tx0_diagnostics::suppress::Date;
 use tx0_fingerprint::{Fingerprint, StableHasher};
 use tx0_index::Entry;
-use tx0_rule::{Analysis, FileReport, LanguagePack, Rule, analyze, finish};
+use tx0_rule::{Analysis, FileReport, LanguagePack, Rule, analyze_in, finish};
 use tx0_store::SegmentStore;
 
 mod encode;
@@ -151,6 +151,7 @@ impl Checker {
     /// that cannot be read or written only makes the check slower.
     pub fn check(&self, request: &Request<'_>) -> io::Result<Report> {
         let next = AtomicUsize::new(0);
+        let projects = ProjectFiles::default();
         let threads = request.threads.clamp(1, request.files.len().max(1));
         let selections: Selections = self.packs.iter().map(|_| Mutex::default()).collect();
         let parts: Vec<io::Result<Vec<(usize, FileOutcome)>>> = thread::scope(|scope| {
@@ -161,7 +162,7 @@ impl Checker {
                         loop {
                             let i = next.fetch_add(1, Ordering::Relaxed);
                             let Some(entry) = request.files.get(i) else { return Ok(done) };
-                            if let Some(outcome) = self.check_one(request, &selections, entry)? {
+                            if let Some(outcome) = self.check_one(request, &selections, entry, &projects)? {
                                 done.push((i, outcome));
                             }
                         }
@@ -213,9 +214,10 @@ impl Checker {
         }
         let mut content = StableHasher::new(tx0_index::CONTENT_DOMAIN);
         content.write_raw(text.as_bytes());
-        let key = cache_key(request, pack, path, content.finish(), selection.key);
+        let facts = project_facts(request.root, path, &rules);
+        let key = cache_key(request, pack, path, content.finish(), selection.key, &facts);
         let analysis = self.cached(request, key).unwrap_or_else(|| {
-            let analysis = analyze(pack, &rules, path, text);
+            let analysis = analyze_in(pack, &rules, path, text, &facts);
             self.store(request, key, &analysis);
             analysis
         });
@@ -270,6 +272,7 @@ impl Checker {
         request: &Request<'_>,
         selections: &Selections,
         entry: &Entry,
+        projects: &ProjectFiles,
     ) -> io::Result<Option<FileOutcome>> {
         let Some(at) = self.packs.iter().position(|p| p.handles(&entry.path)) else { return Ok(None) };
         let pack = &self.packs[at];
@@ -278,7 +281,8 @@ impl Checker {
         if rules.is_empty() {
             return Ok(None);
         }
-        let key = cache_key(request, pack, &entry.path, entry.content, selection.key);
+        let facts = projects.facts(request.root, &entry.path, &rules);
+        let key = cache_key(request, pack, &entry.path, entry.content, selection.key, &facts);
         if let Some(analysis) = self.cached(request, key) {
             return Ok(Some(FileOutcome {
                 path: entry.path.clone(),
@@ -301,7 +305,7 @@ impl Checker {
                 analysis: None,
             }));
         };
-        let analysis = analyze(pack, &rules, &entry.path, &text);
+        let analysis = analyze_in(pack, &rules, &entry.path, &text, &facts);
         self.store(request, key, &analysis);
         Ok(Some(FileOutcome {
             path: entry.path.clone(),
@@ -331,6 +335,7 @@ fn cache_key(
     path: &str,
     content: Fingerprint,
     rules: Fingerprint,
+    facts: &[Option<String>],
 ) -> Fingerprint {
     let mut hasher = StableHasher::new(encode::DOMAIN);
     hasher.write(request.tool_version);
@@ -339,6 +344,13 @@ fn cache_key(
     hasher.write(path);
     hasher.write(&content);
     hasher.write(&rules);
+    hasher.write(&facts.len());
+    for fact in facts {
+        match fact {
+            Some(fact) => hasher.write(&(1u8, fact)),
+            None => hasher.write(&0u8),
+        }
+    }
     hasher.finish()
 }
 
@@ -362,4 +374,51 @@ fn rules_key(rules: &[(&dyn Rule, &Effective)]) -> Fingerprint {
         }
     }
     hasher.finish()
+}
+
+/// The fact of each rule's project file for the file `path` of the tree under `root`, in
+/// the order of the rules. It is read from the nearest file of that name in the directory
+/// of the file or one above it, up to `root`, and is `None` for rules without a project
+/// file and where there is no such file.
+#[must_use]
+pub fn project_facts(root: &Path, path: &str, rules: &[(&dyn Rule, &Effective)]) -> Vec<Option<String>> {
+    ProjectFiles::default().facts(root, path, rules)
+}
+
+/// The project files found during one check, by directory, so that each is read once.
+#[derive(Default)]
+struct ProjectFiles {
+    /// The content of the nearest file of a name, by directory relative to the root.
+    found: Mutex<HashMap<ProjectKey, Option<Arc<str>>>>,
+}
+
+/// A directory relative to the root, and the name of a project file.
+type ProjectKey = (String, &'static str);
+
+impl ProjectFiles {
+    fn facts(&self, root: &Path, path: &str, rules: &[(&dyn Rule, &Effective)]) -> Vec<Option<String>> {
+        let directory = path.rsplit_once('/').map_or("", |(directory, _)| directory);
+        rules
+            .iter()
+            .map(|(rule, _)| {
+                let file = rule.project_file()?;
+                self.content(root, directory, file.name).map(|content| (file.fact)(&content))
+            })
+            .collect()
+    }
+
+    /// The content of the file `name` in `directory` or the nearest directory above it.
+    fn content(&self, root: &Path, directory: &str, name: &'static str) -> Option<Arc<str>> {
+        let key = (directory.to_owned(), name);
+        if let Some(known) = self.found.lock().expect("project files lock").get(&key) {
+            return known.clone();
+        }
+        let found = match fs::read_to_string(root.join(directory).join(name)) {
+            Ok(text) => Some(Arc::from(text)),
+            Err(_) if directory.is_empty() => None,
+            Err(_) => self.content(root, directory.rsplit_once('/').map_or("", |(parent, _)| parent), name),
+        };
+        self.found.lock().expect("project files lock").insert(key, found.clone());
+        found
+    }
 }

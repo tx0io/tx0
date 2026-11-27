@@ -37,6 +37,8 @@ fn gcc() -> String {
 /// Whether the compiler can be run.
 pub(crate) fn available() -> Result<(), String> {
     match Command::new(gcc()).arg("--version").output() {
+        // On macOS, `gcc` is Clang under another name, which has no `-aux-info`.
+        Ok(output) if output.stdout.windows(5).any(|w| w == b"clang") => Err("gcc is Clang".to_owned()),
         Ok(output) if output.status.success() => Ok(()),
         Ok(_) => Err("gcc --version failed".to_owned()),
         Err(error) => Err(format!("cannot run gcc: {error}")),

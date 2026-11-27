@@ -479,6 +479,10 @@ fn files_that_are_not_utf8_are_noted_not_checked() {
     assert_eq!(run.code, Some(0), "{run:?}");
     assert!(run.stdout.contains("note: bad.go is not valid UTF-8 and was not checked\n"), "{}", run.stdout);
 
+    // The file systems of macOS refuse names that are not UTF-8.
+    if cfg!(target_os = "macos") {
+        return;
+    }
     fs::write(project.root().join(OsStr::from_bytes(b"name-\xff.go")), "package main\n").unwrap();
     let status = project.tx0(&["status"]);
     assert_eq!(status.code, Some(0));

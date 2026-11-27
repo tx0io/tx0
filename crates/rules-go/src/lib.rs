@@ -10,11 +10,15 @@ use tx0_go::kind::{FUNC_DECL, IDENT, RECEIVER, TYPE_NAME, TYPE_SPEC};
 use tx0_rule::{LanguagePack, Rule};
 use tx0_syntax::SyntaxNode;
 
+mod comparison;
 pub mod lower;
+mod paths;
+mod request;
 mod resource;
 mod rules;
 pub mod scope;
 mod syntax;
+mod version;
 
 pub use rules::all as rules;
 

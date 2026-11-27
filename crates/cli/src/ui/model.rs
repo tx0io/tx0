@@ -136,8 +136,9 @@ pub(crate) struct Model {
     searched: String,
     pub(crate) rows_state: ListState,
     pub(crate) findings_state: ListState,
-    /// Findings that pass the filters.
+    /// Findings that pass the filters, and the files they are in.
     pub(crate) shown: usize,
+    pub(crate) shown_files: usize,
 }
 
 /// The grouping, with a default for `Default`.
@@ -164,6 +165,17 @@ impl Model {
         if let Some(id) = selected {
             self.select_id(&id);
         }
+    }
+
+    /// Whether a search or a filter hides findings.
+    pub(crate) fn filters_active(&self) -> bool {
+        self.filters.level.is_some() || self.filters.only_new || !self.filters.query.trim().is_empty()
+    }
+
+    /// Removes the search and the filters.
+    pub(crate) fn clear_filters(&mut self) {
+        self.filters = Filters::default();
+        self.rebuild();
     }
 
     pub(crate) fn selected_row(&self) -> Option<&Row> {
@@ -211,6 +223,8 @@ impl Model {
         let mut rows: Vec<Row> = Vec::new();
         let mut by_key: HashMap<&str, usize> = HashMap::new();
         let mut shown = 0;
+        let mut shown_files = 0;
+        let mut last_path: Option<&str> = None;
         let new_row = |item: &Item| Row {
             key: group.key(item).to_owned(),
             label: group.label(item),
@@ -224,6 +238,11 @@ impl Model {
                 continue;
             }
             shown += 1;
+            // Items come sorted by path, so a new path is a new file.
+            if last_path != Some(item.finding.path.as_str()) {
+                shown_files += 1;
+                last_path = Some(item.finding.path.as_str());
+            }
             let key = group.key(item);
             // Items come sorted by path, so file rows only ever extend the last row.
             let index = if group == Group::File {
@@ -249,6 +268,7 @@ impl Model {
             rows.sort_by(|a, b| a.key.cmp(&b.key));
         }
         self.shown = shown;
+        self.shown_files = shown_files;
         self.all_rows = rows;
         self.searched.clear();
         self.apply_query((row_key, id, position));

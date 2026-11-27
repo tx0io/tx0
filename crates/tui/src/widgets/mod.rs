@@ -5,6 +5,7 @@
 //! in, such as a [`ListState`], so a frame is a pure function of the program's state.
 
 mod block;
+mod buttons;
 mod help;
 mod input_line;
 mod list;
@@ -12,6 +13,7 @@ mod tabs;
 mod text;
 
 pub use block::{Block, Borders};
+pub use buttons::{ButtonSpec, ButtonStyles, buttons, buttons_width};
 pub use help::{Help, HelpSection};
 pub use input_line::{InputAction, InputLine};
 pub use list::{ListState, list};
