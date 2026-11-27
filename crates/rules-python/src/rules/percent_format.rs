@@ -131,21 +131,21 @@ fn mismatch(needed: usize, given: usize) -> String {
 
 /// A conversion of a `%` format, other than `%%`.
 #[derive(Debug, PartialEq, Eq)]
-struct Conversion {
+pub(crate) struct Conversion {
     /// The name in `%(name)s`.
-    key: Option<Vec<u8>>,
+    pub(crate) key: Option<Vec<u8>>,
     /// How many values the width and precision take, written as `*`.
-    stars: usize,
+    pub(crate) stars: usize,
 }
 
 #[derive(Debug, PartialEq, Eq)]
-enum Malformed {
+pub(crate) enum Malformed {
     Unsupported(u8),
     Incomplete,
 }
 
 /// The conversions of a format, as `printf`-style formatting reads them.
-fn parse(format: &[u8], bytes: bool) -> Result<Vec<Conversion>, Malformed> {
+pub(crate) fn parse(format: &[u8], bytes: bool) -> Result<Vec<Conversion>, Malformed> {
     let mut conversions = Vec::new();
     let mut rest = format;
     while let Some(at) = rest.iter().position(|&b| b == b'%') {

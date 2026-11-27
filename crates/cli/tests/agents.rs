@@ -19,7 +19,7 @@ fn ids(agent: &str) -> Vec<String> {
             let mut words = line.strip_prefix("  ")?.split(' ');
             let first = words.next()?;
             let id = if first == "new" { words.next()? } else { first };
-            (id.len() == 8 && id.bytes().all(|b| b.is_ascii_hexdigit())).then(|| id.to_owned())
+            tx0_diagnostics::is_well_formed(id).then(|| id.to_owned())
         })
         .collect()
 }
@@ -192,6 +192,42 @@ fn delta_shows_the_effect_of_an_edit() {
     );
     let whole = project.tx0(&["check", "--format", "agent", "--delta"]);
     assert!(whole.stdout.contains("0 new, 1 fixed"), "{}", whole.stdout);
+}
+
+#[test]
+fn a_renamed_file_keeps_its_ids_and_a_copy_is_new() {
+    let project = Project::new();
+    project.write("a.go", GO_BAD);
+    let first = project.tx0(&["check", "--format", "agent", "--delta"]);
+    let id = ids(&first.stdout).remove(0);
+
+    std::fs::rename(project.root().join("a.go"), project.root().join("moved.go")).unwrap();
+    let renamed = project.tx0(&["check", "--format", "agent", "--delta"]);
+    assert!(renamed.stdout.contains("since the last run 0 new, 0 fixed"), "{}", renamed.stdout);
+    assert_eq!(ids(&renamed.stdout), std::slice::from_ref(&id));
+
+    // A copy in another file gives both copies longer ids that start like the old one, and
+    // the old id names both.
+    project.write("copy.go", GO_BAD);
+    let copied = project.tx0(&["check", "--format", "agent", "--delta"]);
+    assert!(copied.stdout.contains("since the last run 1 new, 0 fixed"), "{}", copied.stdout);
+    let both = ids(&copied.stdout);
+    assert_eq!(both.len(), 2);
+    assert!(both.iter().all(|b| b.len() > id.len() && b[..8] == id[..8]), "{both:?}");
+    assert!(copied.stdout.contains(&format!("  new {} ", both[0])), "{}", copied.stdout);
+    let explain = project.tx0(&["explain", &id]);
+    assert!(explain.stderr.contains("matches several findings"), "{}", explain.stderr);
+    assert!(
+        explain.stderr.contains(&format!("{} (tx0/go:self-assignment in copy.go)", both[0])),
+        "{}",
+        explain.stderr
+    );
+    let lowercase = project.tx0(&["explain", &both[1].to_lowercase()]);
+    assert!(
+        lowercase.stdout.starts_with(&format!("finding {} in moved.go\n", both[1])),
+        "{}",
+        lowercase.stdout
+    );
 }
 
 #[test]
@@ -393,8 +429,10 @@ fn hooks_report_new_findings_of_edited_files() {
     committed(&project);
     let payload = |path: &str| {
         format!(
-            r#"{{"session_id":"s","cwd":"{}","hook_event_name":"PostToolUse","tool_name":"Edit","tool_input":{{"file_path":"{path}","old_string":"a","new_string":"b"}}}}"#,
-            project.root().display()
+            r#"{{"session_id":"s","cwd":"{}","hook_event_name":"PostToolUse","tool_name":"Edit","tool_input":{{"file_path":"{}","old_string":"a","new_string":"b"}}}}"#,
+            // Strings in JSON: Windows paths have backslashes, which need escaping.
+            project.root().display().to_string().replace('\\', "\\\\"),
+            path.replace('\\', "\\\\")
         )
     };
     let old = project.tx0_with_input(&["hook"], payload("old.go").as_bytes());
@@ -501,6 +539,11 @@ fn ids_survive_unrelated_edits() {
         project.write("main.go", &edited);
         let after = ids(&project.tx0(&["check", "--format", "agent"]).stdout);
         assert_eq!(before, after, "seed {seed}:\n{edited}");
+        // Renaming the file keeps them too.
+        std::fs::rename(project.root().join("main.go"), project.root().join("renamed.go")).unwrap();
+        let renamed = ids(&project.tx0(&["check", "--format", "agent"]).stdout);
+        std::fs::remove_file(project.root().join("renamed.go")).unwrap();
+        assert_eq!(before, renamed, "seed {seed}");
     });
 }
 

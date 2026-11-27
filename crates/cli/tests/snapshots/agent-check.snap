@@ -1,22 +1,34 @@
-tx0: 4 findings (4 warnings) in 3 files; gate failed: findings 4 > 0
+tx0: 8 findings (4 warnings, 4 notes) in 3 files; gate failed: findings 8 > 0
 lib/a.py
-  f5c92248 2:5 warning tx0/python:self-assignment `x` is assigned to itself
+  ZR3ZW816T 1:1 note tx0/python:undocumented-module this module has no docstring
+    1 | def f(x):
+      | ^
+  Z2Z79W4Q5 1:5 note tx0/python:missing-return-annotation this public function does not say what it returns
+    1 | def f(x):
+      |     ^
+  NNXX3C6HM 1:5 note tx0/python:undocumented-function this public function has no docstring
+    1 | def f(x):
+      |     ^
+  7E9J566S0 1:7 note tx0/python:missing-parameter-annotation the parameter `x` of this public function has no annotation
+    1 | def f(x):
+      |       ^
+  MB6FV575F 2:5 warning tx0/python:self-assignment `x` is assigned to itself
     2 |     x = x
       |     ^
     note: an assignment of a variable to itself has no effect
 src/main.go
-  189c65b8 5:2 warning tx0/go:self-assignment `x` is assigned to itself
+  40KHC6V09 5:2 warning tx0/go:self-assignment `x` is assigned to itself
     5 | 	x = x
       | 	^
     note: an assignment of a value to itself has no effect
 src/p.go
-  5273ee1b 7:3 warning tx0/go:redundant-break this `break` is redundant: a case ends by itself
+  CHSTR2TCF 7:3 warning tx0/go:redundant-break this `break` is redundant: a case ends by itself
     7 | 		break
       | 		^^^^^
     fix (safe): remove the `break`
     @@ -7 +6,0 @@
     -		break
-  a0736164 9:5 warning tx0/go:bool-literal-comparison the comparison with `true` can be left out
+  B1MCM4JBQ 9:5 warning tx0/go:bool-literal-comparison the comparison with `true` can be left out
     9 | 	if ok == true {
       | 	   ^^^^^^^^^^
     fix (unsafe): write `ok`

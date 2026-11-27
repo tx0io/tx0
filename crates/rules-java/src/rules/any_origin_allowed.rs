@@ -7,8 +7,8 @@ use crate::strings::literal;
 use crate::syntax::calls_named;
 
 /// `response.setHeader("Access-Control-Allow-Origin", "*")`, `allowedOrigins("*")` and
-/// `@CrossOrigin(origins = "*")` let scripts of every web site read the responses of this
-/// one in the visitor's browser (CWE-942). Naming the origins that need access keeps other
+/// `@CrossOrigin(origins = "*")`, and the same with origin patterns, let scripts of every
+/// web site read the responses of this one in the visitor's browser (CWE-942). Naming the origins that need access keeps other
 /// sites out.
 pub(crate) struct AnyOriginAllowed(RuleInfo);
 
@@ -37,26 +37,18 @@ impl Rule for AnyOriginAllowed {
 
     fn check(&self, cx: &mut Context<'_>) {
         let mut found = Vec::new();
-        for (expr, call) in calls_named(
-            cx,
-            &[
-                "setHeader",
-                "addHeader",
-                "header",
-                "allowedOrigins",
-                "allowedOriginPatterns",
-                "addAllowedOrigin",
-            ],
-        ) {
+        let names: Vec<&str> =
+            ["setHeader", "addHeader", "header"].into_iter().chain(ORIGIN_SETTERS).collect();
+        for (expr, call) in calls_named(cx, &names) {
             let args: Vec<_> = call.arguments().collect();
             let header = (call.named("setHeader") || call.named("addHeader") || call.named("header"))
                 && args.len() == 2
                 && literal(args[0]).is_some_and(|h| h.eq_ignore_ascii_case("Access-Control-Allow-Origin"))
                 && literal(args[1]).as_deref() == Some("*");
-            let origins = (call.named("allowedOrigins")
-                || call.named("allowedOriginPatterns")
-                || call.named("addAllowedOrigin"))
-                && args.iter().any(|a| literal(*a).as_deref() == Some("*"));
+            let origins = ORIGIN_SETTERS.iter().any(|m| call.named(m))
+                && args.iter().any(|a| {
+                    std::iter::once(*a).chain(a.descendants()).any(|n| literal(n).as_deref() == Some("*"))
+                });
             if header || origins {
                 found.push(expr);
             }
@@ -65,7 +57,9 @@ impl Rule for AnyOriginAllowed {
             let in_cross_origin = pair.ancestors().find(|a| a.kind() == ANNOTATION).is_some_and(|a| {
                 a.child(tx0_java::kind::QUALIFIED_NAME).is_some_and(|q| q.text().ends_with(b"CrossOrigin"))
             });
-            let origins = pair.first_token().is_some_and(|t| t.text() == b"origins" || t.text() == b"value");
+            let origins = pair.first_token().is_some_and(|t| {
+                t.text() == b"origins" || t.text() == b"originPatterns" || t.text() == b"value"
+            });
             let star = pair.descendants().any(|n| literal(n).as_deref() == Some("*"));
             if in_cross_origin && origins && star {
                 found.push(pair);
@@ -79,3 +73,13 @@ impl Rule for AnyOriginAllowed {
         }
     }
 }
+
+/// The methods of Spring's CORS configuration that take allowed origins.
+const ORIGIN_SETTERS: [&str; 6] = [
+    "allowedOrigins",
+    "allowedOriginPatterns",
+    "addAllowedOrigin",
+    "addAllowedOriginPattern",
+    "setAllowedOrigins",
+    "setAllowedOriginPatterns",
+];

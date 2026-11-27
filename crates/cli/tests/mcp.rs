@@ -30,7 +30,7 @@ fn result_text(reply: &Value) -> (String, bool) {
 }
 
 fn is_id(text: &str) -> bool {
-    text.len() == 8 && text.bytes().all(|b| b.is_ascii_hexdigit())
+    tx0_diagnostics::is_well_formed(text)
 }
 
 #[test]

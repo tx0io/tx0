@@ -23,3 +23,28 @@ class Users {
 "#,
     );
 }
+
+#[test]
+fn query_from_strings_sql_concatenation() {
+    example(
+        "query-from-strings",
+        r#"
+import java.sql.Connection;
+import java.sql.Statement;
+
+class Users {
+  private static final String TABLE = "users";
+
+  void find(Connection connection, Statement statement, String name, int id) throws Exception {
+    statement.executeQuery("SELECT * FROM users WHERE name = '" + name + "'"); // want "the query is put together from strings at run time"
+    statement.executeQuery("SELECT * FROM " + TABLE);
+    String sql = "DELETE FROM users WHERE id = " + id;
+    statement.executeUpdate(sql); // want "the query is put together"
+    connection.prepareStatement(String.format("select * from %s where id = ?", name)); // want "the query is put together"
+    connection.prepareStatement("SELECT * FROM users WHERE id = ?");
+    statement.execute("echo " + name);
+  }
+}
+"#,
+    );
+}

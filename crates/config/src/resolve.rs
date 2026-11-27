@@ -62,15 +62,17 @@ pub fn resolve(catalog: &Catalog, config: &Config, path: &str) -> Vec<Effective>
     catalog.rules().map(|rule| decide(catalog, config, path, rule)).filter(Effective::enabled).collect()
 }
 
-/// What of the configuration depends on the path: whether `path` is excluded, then for each
-/// override whether its paths match. Paths with equal classes resolve to equal rules, so
-/// a check can resolve once per class instead of once per file.
+/// The parts of the configuration that apply to `path`: whether it is excluded, and which
+/// `[[overrides]]` entries match it. Paths with the same key resolve to the same rules, so
+/// a caller that resolves many paths can resolve each key once.
 #[must_use]
-pub fn path_class(config: &Config, path: &str) -> Vec<bool> {
+pub fn resolve_key(config: &Config, path: &str) -> Vec<bool> {
     let excluded = config.exclude.iter().any(|glob| matches_path(glob, path));
-    let overrides =
-        config.overrides.iter().map(|o| !excluded && o.paths.iter().any(|g| matches_path(g, path)));
-    std::iter::once(excluded).chain(overrides).collect()
+    std::iter::once(excluded)
+        .chain(
+            config.overrides.iter().map(|o| !excluded && o.paths.iter().any(|glob| matches_path(glob, path))),
+        )
+        .collect()
 }
 
 /// What applies to one rule on `path`, enabled or not, with every reason. This is what

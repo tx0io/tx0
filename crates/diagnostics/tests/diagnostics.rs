@@ -192,6 +192,21 @@ fn machine_outputs_are_valid_and_complete() {
     assert_eq!(get(region, "startColumn"), Value::Num(2));
 }
 
+#[test]
+fn sarif_paths_are_uri_references() {
+    let path = "src/odd dir #1/größe 100%.go";
+    let mut f = finding("a/x:y", 0, 4);
+    f.path = path.into();
+    let sources = BTreeMap::from([(path, SOURCE)]);
+    let doc = parse(&sarif(&[f], &["00000000".to_owned()], &sources, "0.0.0", &[]));
+    let result = get(&get(&get(&doc, "runs"), 0), "results");
+    let location = get(&get(&get(&result, 0), "locations"), 0);
+    let uri = get(&get(&location, "physicalLocation"), "artifactLocation");
+    assert_eq!(get(&uri, "uri"), Value::Str("src/odd%20dir%20%231/gr%C3%B6%C3%9Fe%20100%25.go".into()));
+    let change = get(&get(&get(&get(&result, 0), "fixes"), 0), "artifactChanges");
+    assert_eq!(get(&get(&get(&change, 0), "artifactLocation"), "uri"), get(&uri, "uri"));
+}
+
 /// A strict JSON parser, enough to check what the writers produce.
 #[derive(Clone, Debug, PartialEq)]
 enum Value {

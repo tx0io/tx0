@@ -10,11 +10,12 @@ use std::thread;
 use tx0_check::{Checker, Report, Request};
 use tx0_config::{Config, ParamValue, Reason, Tier, resolve_rule};
 use tx0_diagnostics::suppress::Baseline;
-use tx0_diagnostics::{Finding, Position, Positions, finding_ids};
+use tx0_diagnostics::{Finding, IdError, Position, Positions, finding_ids};
 use tx0_json::Value;
 use tx0_rule::FileReport;
 use tx0_store::{Cache, Config as StoreConfig};
 
+use crate::changes::Base;
 use crate::report::{self, Options};
 use crate::{Context, Error, Target, refreshed, timed, within};
 
@@ -131,7 +132,7 @@ impl<'a> Tree<'a> {
         Ok(Self { root: root.to_owned(), config, checker, context, cache })
     }
 
-    fn request<'r>(&'r self, files: &'r [tx0_index::Entry]) -> Request<'r> {
+    pub(crate) fn request<'r>(&'r self, files: &'r [tx0_index::Entry]) -> Request<'r> {
         Request {
             root: &self.root,
             files,
@@ -146,6 +147,11 @@ impl<'a> Tree<'a> {
     /// Refreshes the index and checks the files within `scope` (all for an empty scope).
     pub(crate) fn check(&self, scope: &[String]) -> Result<Checked, Error> {
         let (index, _) = refreshed(&self.root, self.context)?;
+        self.check_index(&index, scope)
+    }
+
+    /// Checks the files of an index that are within `scope` (all for an empty scope).
+    pub(crate) fn check_index(&self, index: &tx0_index::Index, scope: &[String]) -> Result<Checked, Error> {
         let scoped: Vec<tx0_index::Entry>;
         let files = if scope.is_empty() {
             index.entries()
@@ -164,7 +170,15 @@ impl<'a> Tree<'a> {
         });
         let ids = timed(self.context, "finding ids", || finding_ids(&all));
         let positions = timed(self.context, "find positions", || find_positions(&self.root, &all));
-        Ok(Checked { report, all, ids, root: self.root.clone(), positions, scope: scope.to_vec() })
+        Ok(Checked {
+            report,
+            all,
+            ids,
+            root: self.root.clone(),
+            positions,
+            scope: scope.to_vec(),
+            since: None,
+        })
     }
 
     /// Checks `text` as the content of `path`, through the cache.
@@ -263,6 +277,9 @@ pub(crate) struct Checked {
     positions: PositionTables,
     /// What was checked; empty for the whole tree.
     pub(crate) scope: Vec<String>,
+    /// With `--since` or `--changed`, the changed files, which alone were checked, and what
+    /// they were at the revision.
+    pub(crate) since: Option<Base>,
 }
 
 impl Checked {
@@ -277,12 +294,27 @@ impl Checked {
 
     /// Whether a path was part of this check.
     pub(crate) fn contains_path(&self, path: &str) -> bool {
-        within(&self.scope, path)
+        within(&self.scope, path) && self.since.as_ref().is_none_or(|base| base.changed().contains(path))
+    }
+
+    /// Whether only part of the tree was checked.
+    pub(crate) fn is_partial(&self) -> bool {
+        !self.scope.is_empty() || self.since.is_some()
     }
 
     /// The finding with an id given on the command line or in a tool call.
     pub(crate) fn find(&self, id: &str) -> Result<usize, Error> {
-        tx0_diagnostics::resolve_id(id, &self.ids).map_err(|e| Error::Invalid(e.to_string()))
+        tx0_diagnostics::resolve_id(id, &self.ids).map_err(|e| match e {
+            IdError::Ambiguous(input, ids) => {
+                let candidates: Vec<String> = ids
+                    .iter()
+                    .filter_map(|id| self.ids.iter().position(|i| i == id))
+                    .map(|i| format!("{} ({} in {})", self.ids[i], self.all[i].rule, self.all[i].path))
+                    .collect();
+                Error::Invalid(format!("`{input}` matches several findings: {}", candidates.join(", ")))
+            }
+            e => Error::Invalid(e.to_string()),
+        })
     }
 }
 
@@ -295,7 +327,7 @@ pub(crate) fn run(
 ) -> Result<(), Error> {
     let rules = checker();
     let tree = Tree::open(&target.root, &rules, context, options.tier)?;
-    let checked = tree.check(&target.scope)?;
+    let checked = report::check(&tree, &target.scope, options)?;
     let outcome = timed(context, "select", || report::select(&tree, &checked, options))?;
     let rendered = timed(context, "render", || report::render(&tree, &checked, &outcome, options.format));
     timed(context, "write", || out.write_all(rendered.as_bytes()))

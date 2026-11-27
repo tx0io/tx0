@@ -19,6 +19,7 @@ pub mod lsp;
 pub mod mcp;
 mod report;
 mod suppress;
+mod ui;
 
 use tx0_diagnostics::suppress::Date;
 use tx0_fingerprint::Fingerprint;
@@ -70,6 +71,9 @@ commands:
                          show the fingerprints of PATH and its directories
   diff A B               list the files that differ between two directories
   watch [PATH]           keep the index of PATH current and show changes as they happen
+  ui [PATH...]           browse the findings in the terminal and act on them; they follow
+                         the files as they change (`tx0 ui --help` lists the keys)
+    --tier T             use tier T instead of the one in tx0.toml
   lsp [PATH]             run a language server that shows findings in the editor as you type
   mcp [PATH]             serve tools for coding agents over stdio (Model Context Protocol)
   cache [stats|prune] [--budget SIZE]
@@ -277,6 +281,10 @@ fn command(args: &[&str], context: &Context, out: &mut dyn Write) -> Result<(), 
             tree(&one_path(&rest)?, depth, &context, out)
         }
         ["diff", a, b] => diff(Path::new(a), Path::new(b), &context, out),
+        ["ui", rest @ ..] if rest.iter().any(|a| matches!(*a, "--help" | "-h")) => {
+            write(out.write_all(ui::HELP.as_bytes()))
+        }
+        ["ui", rest @ ..] => ui_command(rest, &context),
         ["watch", rest @ ..] => watch(&one_path(rest)?, &context, out, None),
         ["lsp", rest @ ..] => lsp::serve(&canonical(&one_path(rest)?)?, &context, io::stdin().lock(), out),
         ["mcp", rest @ ..] => mcp::serve(&one_path(rest)?, &context, io::stdin().lock(), out),
@@ -312,6 +320,21 @@ pub fn parse_size(text: &str) -> Option<u64> {
         _ => (text, 0),
     };
     digits.trim().parse::<u64>().ok()?.checked_mul(1 << shift)
+}
+
+/// `tx0 ui` with its options.
+fn ui_command(rest: &[&str], context: &Context) -> Result<(), Error> {
+    let mut rest = rest.to_vec();
+    let tier = take_text(&mut rest, "--tier")?
+        .map(|name| {
+            tx0_config::Tier::parse(name).ok_or_else(|| {
+                Error::Usage(format!("unknown tier `{name}`, expected default, recommended, strict or all"))
+            })
+        })
+        .transpose()?;
+    let root = take_text(&mut rest, "--root")?;
+    let target = Target::find(&paths(&rest)?, root)?;
+    ui::run(&target, &ui::Options { tier }, context)
 }
 
 pub(crate) fn take_flag(args: &mut Vec<&str>, flag: &str) -> bool {
@@ -427,7 +450,7 @@ pub(crate) fn within(scope: &[String], path: &str) -> bool {
 /// the edits of a typing user, skip it.
 pub(crate) fn release_after(started: Instant) {
     if started.elapsed() >= std::time::Duration::from_millis(20) {
-        tx0_sys::heap::release_free_memory();
+        tx0_sys::alloc::trim();
     }
 }
 
@@ -469,13 +492,13 @@ impl State {
         Self { index: dir.join("index"), last: dir.join("last"), probe }
     }
 
-    fn load(&self) -> Index {
+    pub(crate) fn load(&self) -> Index {
         fs::read(&self.index).ok().and_then(|bytes| Index::decode(&bytes).ok()).unwrap_or_default()
     }
 
     /// Saves the index. It is a cache, so a failure only costs the next run time, and several
     /// processes may save at once: each writes its own temporary file and renames it.
-    fn save(&self, index: &Index) {
+    pub(crate) fn save(&self, index: &Index) {
         let _ = replace_file(&self.index, &index.encode());
     }
 }
@@ -610,7 +633,7 @@ pub fn watch(
     out.flush().map_err(output)?;
     // The scan read and hashed every file on all cores; what it freed is not needed while
     // waiting.
-    tx0_sys::heap::release_free_memory();
+    tx0_sys::alloc::trim();
 
     let mut remaining = batches;
     while remaining != Some(0) {
@@ -625,7 +648,7 @@ pub fn watch(
             scope = Scope::new(&root, options);
             watch_below(&mut watcher, &mut scope, "").map_err(io_error)?;
             let changes = index.refresh_with(&root, &state.probe, options).map_err(io_error)?;
-            tx0_sys::heap::release_free_memory();
+            tx0_sys::alloc::trim();
             changes
         } else {
             let paths: Vec<String> = events
@@ -649,14 +672,14 @@ pub fn watch(
         writeln!(out, "  index updated in {:.2} ms", elapsed.as_secs_f64() * 1000.0).map_err(output)?;
         out.flush().map_err(output)?;
         state.save(&index);
-        tx0_sys::heap::release_free_memory();
+        tx0_sys::alloc::trim();
         remaining = remaining.map(|n| n - 1);
     }
     Ok(())
 }
 
 /// Watches `dir` and every directory below it that belongs to the tree.
-fn watch_below(watcher: &mut Watcher, scope: &mut Scope, dir: &str) -> io::Result<()> {
+pub(crate) fn watch_below(watcher: &mut Watcher, scope: &mut Scope, dir: &str) -> io::Result<()> {
     watcher.watch(dir)?;
     let full = if dir.is_empty() { scope.root().to_owned() } else { scope.root().join(dir) };
     let Ok(entries) = fs::read_dir(full) else { return Ok(()) };

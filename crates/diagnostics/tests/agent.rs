@@ -5,10 +5,10 @@
 use std::collections::BTreeMap;
 
 use tx0_diagnostics::{
-    AgentReport, Applicability, Edit, Finding, Fix, Gone, IdError, Label, Severity, Sources, Span, Status,
-    Summary, agent, finding_ids, identity, resolve_id, sort_findings,
+    AgentReport, Applicability, Edit, Finding, Fix, Gone, Label, Severity, Sources, Span, Status, Summary,
+    agent, finding_ids, identity, sort_findings,
 };
-use tx0_testkit::{Rng, for_each_seed, snapshot};
+use tx0_testkit::snapshot;
 
 const GO: &str = "package main\n\nfunc main() {\n\tx := 1\n\tx = x\n\tif ok == true {\n\t\treturn\n\t}\n}\n";
 const PY: &str = "def f(x):\n    return x is 1\n";
@@ -173,59 +173,4 @@ fn long_lines_are_cut_around_the_finding() {
     assert!(out.contains("    3 | \t\tx = x;\n      | \t\t^^^^^\n"), "{out}");
     assert!(out.contains("    1 | ...") && out.contains(", ...\n"), "{out}");
     assert!(out.contains("lines too long to show"), "{out}");
-}
-
-#[test]
-fn ids_are_short_unique_and_resolve_by_prefix() {
-    for_each_seed(300, |seed| {
-        let mut rng = Rng::new(seed);
-        let findings: Vec<Finding> = (0..rng.below(300))
-            .map(|i| {
-                let path = format!("f{}.go", rng.below(5));
-                let mut f = finding(&path, "tx0/go:r", Severity::Warning, Span::new(0, 1), "m");
-                f.identity = identity("tx0/go:r", "s", "x", u32::try_from(i).unwrap());
-                f
-            })
-            .collect();
-        let ids = finding_ids(&findings);
-        let mut sorted = ids.clone();
-        sorted.sort();
-        sorted.dedup();
-        assert_eq!(sorted.len(), ids.len(), "ids are unique");
-        for (i, id) in ids.iter().enumerate() {
-            assert!(id.len() >= 8 && id.bytes().all(|b| b.is_ascii_hexdigit()));
-            assert_eq!(resolve_id(id, &ids), Ok(i));
-            assert_eq!(resolve_id(&id.to_uppercase(), &ids), Ok(i));
-        }
-        // Ids do not depend on which other findings are reported, unless prefixes collide.
-        if let Some(first) = findings.first() {
-            let alone = finding_ids(std::slice::from_ref(first));
-            assert!(ids[0].starts_with(&alone[0]));
-        }
-    });
-}
-
-#[test]
-fn bad_ids_say_what_is_wrong() {
-    let ids = vec!["abcd1234".to_owned(), "abce5678".to_owned()];
-    assert_eq!(resolve_id("abc", &ids), Err(IdError::Malformed("abc".into())));
-    assert_eq!(resolve_id("xyz12", &ids), Err(IdError::Malformed("xyz12".into())));
-    assert_eq!(resolve_id("ffff", &ids), Err(IdError::NotFound("ffff".into())));
-    assert!(matches!(resolve_id("abc1", &ids), Err(IdError::NotFound(_))));
-    assert_eq!(resolve_id("abcd", &ids), Ok(0));
-    let ambiguous = vec!["abcd1234".to_owned(), "abcd5678".to_owned()];
-    assert_eq!(resolve_id("abcd", &ambiguous), Err(IdError::Ambiguous("abcd".into(), ambiguous.clone())));
-}
-
-#[test]
-fn ids_survive_moves_and_change_with_the_path() {
-    let findings = sample();
-    let mut moved = findings.clone();
-    for f in &mut moved {
-        f.span = Span::new(f.span.start + 1, f.span.end + 1);
-    }
-    assert_eq!(finding_ids(&findings), finding_ids(&moved));
-    let mut renamed = findings.clone();
-    renamed[0].path = "other.py".into();
-    assert_ne!(finding_ids(&findings)[0], finding_ids(&renamed)[0]);
 }

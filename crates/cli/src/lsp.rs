@@ -13,7 +13,7 @@ use tx0_config::{Config, Effective, resolve};
 use tx0_diagnostics::{Finding, LineIndex, Severity, Span};
 use tx0_json::{Number, Value};
 use tx0_rpc::{Error as RpcError, HeaderReader, Message, codes, write_header_framed};
-use tx0_rule::{Rule, analyze, finish};
+use tx0_rule::{Rule, analyze_in, finish};
 
 use crate::check::{CONFIG_FILE, load_config, server_checker};
 use crate::{Context, Error};
@@ -198,7 +198,9 @@ impl Server<'_> {
             .iter()
             .filter_map(|e| pack.rules.iter().find(|r| r.info().id == e.rule).map(|r| (r.as_ref(), e)))
             .collect();
-        let report = finish(analyze(pack, &rules, &path, &document.text), &path, self.context.today);
+        let facts = tx0_check::project_facts(&self.root, &path, &rules);
+        let report =
+            finish(analyze_in(pack, &rules, &path, &document.text, &facts), &path, self.context.today);
         let mut findings = report.findings;
         findings.extend(report.problems);
         tx0_diagnostics::sort_findings(&mut findings);
@@ -340,7 +342,13 @@ fn file_path(uri: &str) -> Option<PathBuf> {
             i += 1;
         }
     }
-    Some(PathBuf::from(String::from_utf8(out).ok()?))
+    let path = String::from_utf8(out).ok()?;
+    // `file:///C:/dir` names `C:/dir` on Windows; the slash before the drive is the URI's.
+    let drive = path.as_bytes().get(1).is_some_and(u8::is_ascii_alphabetic) && path.get(2..3) == Some(":");
+    if cfg!(windows) && path.starts_with('/') && drive {
+        return Some(PathBuf::from(&path[1..]));
+    }
+    Some(PathBuf::from(path))
 }
 
 /// The path of a document relative to the root, separated by `/`.

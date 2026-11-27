@@ -1,0 +1,436 @@
+//! Security patterns that show in the syntax: weak cryptography, disabled protections,
+//! secrets in the source and markup or statements built from values.
+
+mod common;
+
+use common::{example, rule};
+use tx0_rule::testing::check_example;
+use tx0_ts::Dialect;
+use tx0_ts_rules::pack_with;
+
+/// Checks a rule on an annotated example in TSX, for examples with JSX.
+fn tsx_example(name: &str, text: &str) {
+    let pack = pack_with(Dialect::TSX, Vec::new());
+    assert!(tx0_ts::parse(text.as_bytes(), Dialect::TSX).errors().is_empty(), "the example is not valid TSX");
+    check_example(&pack, rule(name).as_ref(), text);
+}
+
+#[test]
+fn hostname_check_disabled() {
+    example(
+        "hostname-check-disabled",
+        r#"
+import tls from "tls";
+export function connect(host: string) {
+  const a = tls.connect({ host, checkServerIdentity: () => undefined }); // want "accepts a certificate for any host"
+  const b = tls.connect({ host, checkServerIdentity: function () {} }); // want "accepts a certificate for any host"
+  const c = tls.connect({ host, checkServerIdentity: (name, cert) => tls.checkServerIdentity(name, cert) });
+  return [a, b, c];
+}
+"#,
+    );
+}
+
+#[test]
+fn weak_tls_version() {
+    example(
+        "weak-tls-version",
+        r#"
+import tls from "tls";
+export const a = tls.createSecureContext({ minVersion: "TLSv1" }); // want "`TLSv1` allows a protocol version"
+export const b = tls.createSecureContext({ secureProtocol: "SSLv3_method" }); // want "`SSLv3_method` allows"
+export const c = tls.createSecureContext({ minVersion: "TLSv1.2" });
+"#,
+    );
+}
+
+#[test]
+fn weak_key_size() {
+    example(
+        "weak-key-size",
+        r#"
+import { generateKeyPairSync } from "crypto";
+export const weak = generateKeyPairSync("rsa", { modulusLength: 1024 }); // want "a key of 1024 bits is too short"
+export const strong = generateKeyPairSync("rsa", { modulusLength: 4096 });
+export const curve = generateKeyPairSync("ec", { namedCurve: "P-256" });
+"#,
+    );
+}
+
+#[test]
+fn private_key_literal() {
+    example(
+        "private-key-literal",
+        r#"
+export const key = "-----BEGIN RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEAu1SU1LfVLPHCozMxH2Mo4lgOEePzNm0tRgeLezV6ffAt0gunVTLw\n-----END RSA PRIVATE KEY-----"; // want "contains a private key"
+export const header = "-----BEGIN PRIVATE KEY-----";
+export const certificate = "-----BEGIN CERTIFICATE-----\nMIIEowIBAAKCAQEAu1SU1LfVLPHCozMxH2Mo4lgOEePzNm0tRgeLezV6ffAt0gunVTLw\n-----END CERTIFICATE-----";
+"#,
+    );
+}
+
+#[test]
+fn message_origin_unchecked() {
+    example(
+        "message-origin-unchecked",
+        r#"
+export function listen(handle: (data: unknown) => void) {
+  window.addEventListener("message", (event) => { // want "never checks `event.origin`"
+    handle(event.data);
+  });
+  window.addEventListener("message", (event) => {
+    if (event.origin !== "https://app.example.org") return;
+    handle(event.data);
+  });
+  window.onmessage = function (event) { // want "never checks `event.origin`"
+    handle(event.data);
+  };
+  self.addEventListener("message", (event) => handle(event.data));
+}
+"#,
+    );
+}
+
+#[test]
+fn cookie_without_secure() {
+    example(
+        "cookie-without-secure",
+        r#"
+export function setCookies(res: { cookie(n: string, v: string, o?: object): void }, options: object) {
+  res.cookie("session", "abc", { httpOnly: true }); // want "do not set `secure: true`"
+  res.cookie("session", "abc", { secure: false }); // want "`secure: false` lets the cookie travel"
+  res.cookie("session", "abc", { secure: true, httpOnly: true });
+  res.cookie("session", "abc", { ...options });
+  res.cookie("theme", "dark");
+  document.cookie = "theme=dark; path=/"; // want "set without `Secure`"
+  document.cookie = "theme=dark; path=/; Secure";
+}
+"#,
+    );
+}
+
+#[test]
+fn cookie_without_http_only() {
+    example(
+        "cookie-without-http-only",
+        r#"
+export const sessionOptions = { cookie: { httpOnly: false, secure: true } }; // want "lets every script in the page read"
+export const fine = { cookie: { httpOnly: true } };
+"#,
+    );
+}
+
+#[test]
+fn cleartext_request() {
+    example(
+        "cleartext-request",
+        r#"
+import axios from "axios";
+export async function load(path: string) {
+  await fetch("http://api.weather.io/v1/today"); // want "`http://api.weather.io` is reached without encryption"
+  await axios.get(`http://cdn.shop.io/${path}`); // want "`http://cdn.shop.io` is reached without encryption"
+  const socket = new WebSocket("ws://live.chat.io/feed"); // want "`ws://live.chat.io` is reached without encryption"
+  await fetch("https://api.weather.io/v1/today");
+  await fetch("http://localhost:3000/api");
+  await fetch("http://127.0.0.1/api");
+  await fetch("http://example.com/docs");
+  const xhr = new XMLHttpRequest();
+  xhr.open("GET", "http://legacy.bank.io/rates"); // want "`http://legacy.bank.io` is reached"
+  return socket;
+}
+"#,
+    );
+}
+
+#[test]
+fn cors_any_origin() {
+    example(
+        "cors-any-origin",
+        r#"
+import cors from "cors";
+export function setup(app: { use(m: unknown): void }, res: { setHeader(n: string, v: string): void }) {
+  app.use(cors({ origin: "*" })); // want "lets every website read the responses"
+  app.use(cors({ origin: "https://app.example.org" }));
+  res.setHeader("Access-Control-Allow-Origin", "*"); // want "lets every website read the responses"
+  res.setHeader("Access-Control-Allow-Origin", "https://app.example.org");
+  return { headers: { "Access-Control-Allow-Origin": "*" } }; // want "lets every website read the responses"
+}
+"#,
+    );
+}
+
+#[test]
+fn jwt_none_algorithm() {
+    example(
+        "jwt-none-algorithm",
+        r#"
+import jwt from "jsonwebtoken";
+export function tokens(payload: object, token: string, key: string) {
+  const a = jwt.sign(payload, key, { algorithm: "none" }); // want "the algorithm `none` means"
+  const b = jwt.verify(token, key, { algorithms: ["HS256", "none"] }); // want "the algorithm `none` means"
+  const c = jwt.sign(payload, key, { algorithm: "RS256" });
+  return [a, b, c];
+}
+"#,
+    );
+}
+
+#[test]
+fn xml_external_entities() {
+    example(
+        "xml-external-entities",
+        r#"
+import libxmljs from "libxmljs";
+export function parse(xml: string) {
+  const a = libxmljs.parseXmlString(xml, { noent: true }); // want "expands external entities"
+  const b = libxmljs.parseXmlString(xml, { noent: false });
+  return [a, b];
+}
+"#,
+    );
+}
+
+#[test]
+fn sanitizer_bypass() {
+    example(
+        "sanitizer-bypass",
+        r#"
+export class Widget {
+  constructor(private readonly sanitizer: { bypassSecurityTrustHtml(v: string): unknown }) {}
+  render(html: string) {
+    const a = this.sanitizer.bypassSecurityTrustHtml(html); // want "skips Angular's sanitizer"
+    const b = this.sanitizer.bypassSecurityTrustHtml("<b>fixed</b>");
+    return [a, b];
+  }
+}
+"#,
+    );
+}
+
+#[test]
+fn csp_unsafe_source() {
+    example(
+        "csp-unsafe-source",
+        r#"
+import helmet from "helmet";
+export const policy = helmet({
+  contentSecurityPolicy: {
+    directives: {
+      scriptSrc: ["'self'", "'unsafe-inline'"], // want "'unsafe-inline' allows the script"
+      styleSrc: ["'self'", "'unsafe-inline'"],
+    },
+  },
+});
+export const headers = { "Content-Security-Policy": "default-src 'self'; script-src 'self' 'unsafe-eval'" }; // want "this policy allows `eval`"
+"#,
+    );
+}
+
+#[test]
+fn security_header_disabled() {
+    example(
+        "security-header-disabled",
+        r#"
+import helmet from "helmet";
+export const a = helmet({ contentSecurityPolicy: false, hsts: true }); // want "turning off `contentSecurityPolicy`"
+export const b = helmet({ frameguard: { action: "deny" } });
+"#,
+    );
+}
+
+#[test]
+fn dotfiles_served() {
+    example(
+        "dotfiles-served",
+        r#"
+import express from "express";
+export const a = express.static("public", { dotfiles: "allow" }); // want "`.env` and `.git` can be downloaded"
+export const b = express.static("public", { dotfiles: "ignore" });
+"#,
+    );
+}
+
+#[test]
+fn broken_hash_function() {
+    example(
+        "broken-hash-function",
+        r#"
+import crypto from "crypto";
+export function digests(data: string, key: string) {
+  const a = crypto.createHash("md5").update(data).digest("hex"); // want "`md5` has known collision attacks"
+  const b = crypto.createHmac("SHA1", key); // want "`SHA1` has known collision attacks"
+  const c = crypto.createHash("sha256");
+  const d = globalThis.crypto.subtle.digest("SHA-1", new Uint8Array()); // want "`SHA-1` has known collision attacks"
+  const e = hash.digest("sha1");
+  return [a, b, c, d, e];
+}
+declare const hash: { digest(name: string): string };
+"#,
+    );
+}
+
+#[test]
+fn broken_cipher() {
+    example(
+        "broken-cipher",
+        r#"
+import { createCipheriv, createDecipheriv } from "crypto";
+export function ciphers(key: Buffer, iv: Buffer) {
+  const a = createCipheriv("des-ede3-cbc", key, iv); // want "`des-ede3-cbc` does not keep data confidential"
+  const b = createDecipheriv("aes-128-ecb", key, null); // want "`aes-128-ecb` does not keep data confidential"
+  const c = createCipheriv("rc4", key, ""); // want "`rc4` does not keep data confidential"
+  const d = createCipheriv("aes-256-gcm", key, iv);
+  const e = createCipheriv("bf-cbc", key, iv); // want "`bf-cbc` does not keep data confidential"
+  return [a, b, c, d, e];
+}
+"#,
+    );
+}
+
+#[test]
+fn cipher_without_iv() {
+    example(
+        "cipher-without-iv",
+        r#"
+import * as crypto from "crypto";
+export function encrypt(password: string) {
+  const a = crypto.createCipher("aes-256-cbc", password); // want "derived from the password without salt"
+  const b = other.createCipher("x", password);
+  return [a, b];
+}
+declare const other: { createCipher(a: string, b: string): unknown };
+"#,
+    );
+}
+
+#[test]
+fn tls_verification_disabled() {
+    example(
+        "tls-verification-disabled",
+        r#"
+import https from "https";
+export function connect() {
+  process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0"; // want "turns off certificate verification"
+  const agent = new https.Agent({ rejectUnauthorized: false }); // want "accepts any certificate"
+  const safe = new https.Agent({ rejectUnauthorized: true });
+  process.env.NODE_TLS_REJECT_UNAUTHORIZED = "1";
+  return [agent, safe];
+}
+"#,
+    );
+}
+
+#[test]
+fn hardcoded_credential() {
+    example(
+        "hardcoded-credential",
+        r#"
+export const dbPassword = "s3cr3t-Pa55"; // want "looks like a secret"
+export const config = {
+  apiKey: "AKIA4F7X9Q2LMN8B", // want "looks like a secret"
+  passwordLabel: "Password",
+  clientSecret: "",
+  secretName: "prod-db",
+  password: process.env.DB_PASSWORD,
+  ACCESS_KEY: "sandbox.allowDevToolAccess",
+};
+export function login(user: { password: string }) {
+  if (user.password === "hunter2!") { // want "looks like a secret"
+    return true;
+  }
+  const authToken = "${TOKEN}";
+  const placeholder = { password: "your-password-here" };
+  const env = { password: "DB_PASSWORD" };
+  return [authToken, placeholder, env];
+}
+"#,
+    );
+}
+
+#[test]
+fn post_message_any_origin() {
+    example(
+        "post-message-any-origin",
+        r#"
+export function send(frame: Window, worker: Worker, data: unknown) {
+  frame.postMessage(data, "*"); // want "lets any origin receive this message"
+  frame.postMessage(data, "https://app.example.org");
+  worker.postMessage(data, []);
+}
+"#,
+    );
+}
+
+#[test]
+fn sql_string_building() {
+    example(
+        "sql-string-building",
+        r#"
+export async function find(db: { query(q: string, p?: unknown[]): Promise<unknown> }, id: string, table: string) {
+  await db.query(`SELECT * FROM users WHERE id = ${id}`); // want "values are written into this SQL statement"
+  await db.query("DELETE FROM sessions WHERE user = '" + id + "'"); // want "values are written into this SQL statement"
+  await db.query("SELECT * FROM users WHERE id = $1", [id]);
+  await db.query(`select ${table}`);
+  await db.query(`Hello ${id}, see the FROM field`);
+  await db.query(`SELECT * FROM t LIMIT ${MAX_ROWS}`);
+}
+declare const MAX_ROWS: number;
+"#,
+    );
+}
+
+#[test]
+fn react_raw_html() {
+    tsx_example(
+        "react-raw-html",
+        r#"
+import DOMPurify from "dompurify";
+export function View(props: { html: string }) {
+  return (
+    <div>
+      <p dangerouslySetInnerHTML={{ __html: props.html }} /> // want "inserted without escaping"
+      <p dangerouslySetInnerHTML={{ __html: "<b>fixed</b>" }} />
+      <p dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(props.html) }} />
+    </div>
+  );
+}
+"#,
+    );
+}
+
+#[test]
+fn world_writable_mode() {
+    example(
+        "world-writable-mode",
+        r#"
+import fs from "fs";
+export function prepare(dir: string, file: string) {
+  fs.chmodSync(file, 0o777); // want "lets every user write the file"
+  fs.mkdirSync(dir, { mode: 0o766, recursive: true }); // want "lets every user write the file"
+  fs.writeFileSync(file, "x", { mode: "666" }); // want "lets every user write the file"
+  fs.chmodSync(file, 0o755);
+  fs.mkdirSync(dir, { recursive: true });
+  process.umask(0); // want "`umask(0)` lets everyone write"
+}
+"#,
+    );
+}
+
+#[test]
+fn link_target_blank() {
+    tsx_example(
+        "link-target-blank",
+        r#"
+export function Links(props: { url: string }) {
+  return (
+    <div>
+      <a href={props.url} target="_blank">out</a> // want "opens a new tab"
+      <a href="https://example.org" target="_blank" rel="noopener noreferrer">ok</a>
+      <a href="/local" target="_blank">local</a>
+      <a href={props.url}>same tab</a>
+    </div>
+  );
+}
+"#,
+    );
+}

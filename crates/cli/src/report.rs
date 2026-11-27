@@ -1,19 +1,18 @@
 //! What a check reports: which findings, compared with what, whether they pass the gate,
 //! and how they are written.
 
-use std::borrow::Cow;
-use std::collections::BTreeSet;
 use std::fmt::Write as _;
 use std::fs;
 
 use tx0_config::Tier;
 use tx0_diagnostics::suppress::Baseline;
 use tx0_diagnostics::{AgentReport, Finding, Gone, RuleMeta, Severity, Status, Summary};
+use tx0_index::{Index, Options as IndexOptions, Scope};
 use tx0_json::Writer;
 
 use crate::changes;
 use crate::check::{BASELINE_FILE, Checked, Tree};
-use crate::{Error, State, take_flag, take_text, take_value};
+use crate::{Error, State, take_flag, take_text, take_value, timed};
 
 /// Findings shown by the agent format unless `--max-findings` says otherwise.
 pub(crate) const AGENT_LIMIT: usize = 50;
@@ -44,6 +43,16 @@ pub(crate) enum Since {
     /// The last commit, or nothing when there is none yet.
     Head,
     Revision(String),
+}
+
+impl Since {
+    /// The revision, and the flag that named it, for messages.
+    fn revision(&self) -> (&str, &'static str) {
+        match self {
+            Self::Head => ("HEAD", "--changed"),
+            Self::Revision(revision) => (revision.as_str(), "--since"),
+        }
+    }
 }
 
 /// How a check selects and writes its findings.
@@ -138,20 +147,45 @@ pub(crate) struct Outcome {
     pub(crate) summary: Summary,
 }
 
+/// Checks the tree within `scope`. With `--since` or `--changed`, only the files changed
+/// since the revision are looked at: git lists them, and only they are read and checked,
+/// so the cost follows the size of the change rather than the size of the tree.
+pub(crate) fn check(tree: &Tree<'_>, scope: &[String], options: &Options) -> Result<Checked, Error> {
+    let Some(since) = &options.since else { return tree.check(scope) };
+    let (revision, flag) = since.revision();
+    let usage = |e: String| Error::Usage(format!("{flag} {revision}: {e}"));
+    let changed = timed(tree.context, "changes", || {
+        changes::Pending::start(&tree.root, revision, *since == Since::Head)?.finish()
+    })
+    .map_err(usage)?;
+    // The same files a full refresh would index, decided path by path without a walk.
+    let mut index = Index::default();
+    let paths: Vec<String> = changed.all().iter().cloned().collect();
+    let mut walk = Scope::new(&tree.root, IndexOptions::default());
+    timed(tree.context, "refresh changed", || index.refresh_paths(&mut walk, &paths))
+        .map_err(|e| Error::Io(tree.root.clone(), e))?;
+    let mut checked = tree.check_index(&index, scope)?;
+    checked.since = Some(timed(tree.context, "base", || changes::base(tree, changed)).map_err(usage)?);
+    Ok(checked)
+}
+
 /// Selects the findings to report, records them for the next delta, and evaluates the gate.
 pub(crate) fn select(tree: &Tree<'_>, checked: &Checked, options: &Options) -> Result<Outcome, Error> {
     let state = State::for_root(&tree.root, tree.context);
     let previous = if options.delta { crate::last::load(&state.last) } else { None };
-    crate::timed(tree.context, "save last run", || crate::last::save(&state.last, checked));
+    crate::last::save(&state.last, checked);
 
     let mut kept: Vec<usize> = (0..checked.all.len()).collect();
     if let Some(since) = &options.since {
-        let (revision, flag) = match since {
-            Since::Head => ("HEAD", "--changed"),
-            Since::Revision(revision) => (revision.as_str(), "--since"),
+        let computed;
+        let base = if let Some(base) = &checked.since {
+            base
+        } else {
+            let (revision, flag) = since.revision();
+            computed = changes::since(tree, revision, *since == Since::Head)
+                .map_err(|e| Error::Usage(format!("{flag} {revision}: {e}")))?;
+            &computed
         };
-        let base = changes::since(tree, revision, *since == Since::Head)
-            .map_err(|e| Error::Usage(format!("{flag} {revision}: {e}")))?;
         kept.retain(|&i| base.is_new(&checked.all[i]));
     }
     let mut known = None;
@@ -165,7 +199,8 @@ pub(crate) fn select(tree: &Tree<'_>, checked: &Checked, options: &Options) -> R
         kept.retain(|&i| checked.all[i].severity <= level);
     }
 
-    let mut summary = Summary::of(kept.iter().map(|&i| &checked.all[i]));
+    let reported: Vec<Finding> = kept.iter().map(|&i| checked.all[i].clone()).collect();
+    let mut summary = Summary::of(&reported);
     summary.known = known;
     summary.gate = Some(tree.config.gate.failures(summary.errors, summary.warnings, summary.notes));
 
@@ -173,21 +208,14 @@ pub(crate) fn select(tree: &Tree<'_>, checked: &Checked, options: &Options) -> R
     let mut gone = Vec::new();
     if options.delta {
         let previous = previous.unwrap_or_default();
-        let before: BTreeSet<&str> = previous.iter().map(|e| e.key.as_str()).collect();
-        let now: BTreeSet<String> = checked.all.iter().map(crate::last::key).collect();
-        let marks: Vec<Status> = kept
-            .iter()
-            .map(|&i| {
-                if before.contains(crate::last::key(&checked.all[i]).as_str()) {
-                    Status::Open
-                } else {
-                    Status::New
-                }
-            })
-            .collect();
+        let (found, matched) = crate::last::matched(&previous, &checked.all, &checked.scope);
+        let marks: Vec<Status> =
+            kept.iter().map(|&i| if found[i] { Status::Open } else { Status::New }).collect();
         gone = previous
             .into_iter()
-            .filter(|e| !now.contains(&e.key) && checked.contains_path(&e.gone.path))
+            .zip(matched)
+            .filter(|(e, matched)| !matched && checked.contains_path(&e.gone.path))
+            .map(|(e, _)| e)
             .filter(|e| options.level.is_none_or(|level| e.severity <= level))
             .map(|e| e.gone)
             .collect();
@@ -225,17 +253,8 @@ fn load_baseline(tree: &Tree<'_>, file: Option<&str>) -> Result<Baseline, Error>
 
 /// The report in a format.
 pub(crate) fn render(tree: &Tree<'_>, checked: &Checked, outcome: &Outcome, format: Format) -> String {
-    // Usually every finding is shown, in order, and nothing needs to be copied.
-    let everything =
-        outcome.shown.len() == checked.all.len() && outcome.shown.iter().enumerate().all(|(k, &i)| k == i);
-    let (findings, ids): (Cow<'_, [Finding]>, Cow<'_, [String]>) = if everything {
-        (Cow::Borrowed(&checked.all), Cow::Borrowed(&checked.ids))
-    } else {
-        (
-            outcome.shown.iter().map(|&i| checked.all[i].clone()).collect(),
-            outcome.shown.iter().map(|&i| checked.ids[i].clone()).collect(),
-        )
-    };
+    let findings: Vec<Finding> = outcome.shown.iter().map(|&i| checked.all[i].clone()).collect();
+    let ids: Vec<String> = outcome.shown.iter().map(|&i| checked.ids[i].clone()).collect();
     let sources = checked.sources();
     match format {
         Format::Agent => {

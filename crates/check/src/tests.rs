@@ -11,7 +11,7 @@ use tx0_index::{Entry, Stat};
 use tx0_rule::{Analysis, Context, LanguagePack, Rule};
 use tx0_testkit::{Gen, check};
 
-use super::{Request, cache_key, encode};
+use super::{Request, cache_key, encode, rules_key};
 
 fn span(g: &mut Gen) -> Span {
     let start = g.int::<u32>();
@@ -19,8 +19,10 @@ fn span(g: &mut Gen) -> Span {
     Span::new(start, end)
 }
 
+/// A day that exists: the cache only ever holds dates that `Date::parse` accepted.
 fn date(g: &mut Gen) -> Date {
-    Date { year: g.int_in(0..=9999), month: g.int_in(1..=12), day: g.int_in(1..=31) }
+    let (year, month, day): (u16, u8, u8) = (g.int_in(0..=9999), g.int_in(1..=12), g.int_in(1..=31));
+    Date::parse(&format!("{year:04}-{month:02}-{day:02}")).unwrap_or(Date { year, month, day: 28 })
 }
 
 fn finding(g: &mut Gen) -> Finding {
@@ -189,6 +191,8 @@ struct Inputs {
     path: &'static str,
     content: u8,
     rules: Vec<RuleInputs>,
+    /// The fact of the project file of each rule.
+    facts: Vec<Option<&'static str>>,
 }
 
 fn key(inputs: &Inputs) -> Fingerprint {
@@ -227,7 +231,8 @@ fn key(inputs: &Inputs) -> Fingerprint {
         threads: 1,
         tool_version: inputs.tool,
     };
-    cache_key(&request, &pack, &entry.path, entry.content, &rules)
+    let facts: Vec<Option<String>> = inputs.facts.iter().map(|f| f.map(str::to_owned)).collect();
+    cache_key(&request, &pack, &entry.path, entry.content, rules_key(&rules), &facts)
 }
 
 #[test]
@@ -239,6 +244,7 @@ fn every_input_of_an_analysis_changes_its_cache_key() {
         path: "a.go",
         content: 1,
         rules: vec![("tx0/go:a", 1, Level::Warning, params(ParamValue::Integer(3)))],
+        facts: vec![None],
     };
     let with_rule = |change: &dyn Fn(&mut RuleInputs)| {
         let mut inputs = base.clone();
@@ -250,7 +256,10 @@ fn every_input_of_an_analysis_changes_its_cache_key() {
         ("language version", Inputs { language_version: 2, ..base.clone() }),
         ("path", Inputs { path: "b.go", ..base.clone() }),
         ("content", Inputs { content: 2, ..base.clone() }),
-        ("no rules", Inputs { rules: Vec::new(), ..base.clone() }),
+        ("no rules", Inputs { rules: Vec::new(), facts: Vec::new(), ..base.clone() }),
+        ("project fact", Inputs { facts: vec![Some("1.21")], ..base.clone() }),
+        ("other project fact", Inputs { facts: vec![Some("1.22")], ..base.clone() }),
+        ("empty project fact", Inputs { facts: vec![Some("")], ..base.clone() }),
         ("rule id", with_rule(&|r| r.0 = "tx0/go:b")),
         ("rule version", with_rule(&|r| r.1 = 2)),
         ("level", with_rule(&|r| r.2 = Level::Error)),
@@ -329,4 +338,39 @@ fn memory_stays_within_its_budget_and_keeps_what_is_used() {
     assert!(memory.get(key(1)).is_none(), "an old entry was dropped");
     memory.insert(key(200), Analysis::default(), 600);
     assert!(memory.get(key(200)).is_none(), "an entry larger than half the budget is not kept");
+}
+
+/// A rule that reads the trimmed content of the nearest `version.txt`.
+struct Versioned(RuleInfo);
+
+impl Rule for Versioned {
+    fn info(&self) -> &RuleInfo {
+        &self.0
+    }
+
+    fn check(&self, _: &mut Context<'_>) {}
+
+    fn project_file(&self) -> Option<tx0_rule::ProjectFile> {
+        Some(tx0_rule::ProjectFile { name: "version.txt", fact: |content| content.trim().to_owned() })
+    }
+}
+
+#[test]
+fn project_facts_come_from_the_nearest_file_up_to_the_root() {
+    let dir = tx0_testkit::TempDir::new();
+    std::fs::create_dir_all(dir.path().join("a/b/c")).unwrap();
+    std::fs::write(dir.path().join("version.txt"), "1\n").unwrap();
+    std::fs::write(dir.path().join("a/b/version.txt"), " 2 ").unwrap();
+    let versioned = Versioned(probe("tx0/go:versioned", 1).0);
+    let plain = probe("tx0/go:plain", 1);
+    let effective =
+        Effective { rule: "x".into(), level: Level::Warning, params: BTreeMap::new(), because: Vec::new() };
+    let rules: Vec<(&dyn Rule, &Effective)> = vec![(&versioned, &effective), (&plain, &effective)];
+    let facts = |path: &str| crate::project_facts(dir.path(), path, &rules);
+    assert_eq!(facts("a/b/c/x.go"), [Some("2".to_owned()), None]);
+    assert_eq!(facts("a/b/x.go"), [Some("2".to_owned()), None]);
+    assert_eq!(facts("a/x.go"), [Some("1".to_owned()), None]);
+    assert_eq!(facts("x.go"), [Some("1".to_owned()), None]);
+    std::fs::remove_file(dir.path().join("version.txt")).unwrap();
+    assert_eq!(facts("a/x.go"), [None, None], "nothing above the root is read");
 }

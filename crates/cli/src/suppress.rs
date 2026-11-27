@@ -57,6 +57,18 @@ pub(crate) fn suppress(
     reason: &str,
     until: Option<&str>,
 ) -> Result<Suppressed, Error> {
+    suppress_in(tree, &[], id, reason, until)
+}
+
+/// As [`suppress`], with the finding looked up among the findings of `scope` only, which
+/// spares checking the whole tree when the caller knows the finding's file.
+pub(crate) fn suppress_in(
+    tree: &Tree<'_>,
+    scope: &[String],
+    id: &str,
+    reason: &str,
+    until: Option<&str>,
+) -> Result<Suppressed, Error> {
     let reason = reason.trim();
     if reason.is_empty() || reason.contains(['"', '\n', '\r']) {
         return Err(Error::Invalid("a reason is needed, on one line and without double quotes".into()));
@@ -66,7 +78,7 @@ pub(crate) fn suppress(
     {
         return Err(Error::Invalid(format!("`{until}` is not a date written as YYYY-MM-DD")));
     }
-    let checked = tree.check(&[])?;
+    let checked = tree.check(scope)?;
     let index = checked.find(id)?;
     let (finding, id) = (&checked.all[index], checked.ids[index].clone());
     if finding.rule == tx0_rule::SUPPRESSION_RULE {

@@ -244,12 +244,16 @@ fn mcp_serves_tools_to_agents() {
 fn lsp_reports_findings_for_unsaved_buffers() {
     let fx = Fixture::new();
     let root = fx.path("a");
-    let uri = format!("file://{}/src/main.go", root.display());
+    // `file:///C:/...` on Windows.
+    let root_uri = {
+        let text = root.display().to_string().replace('\\', "/");
+        if text.starts_with('/') { format!("file://{text}") } else { format!("file:///{text}") }
+    };
+    let uri = format!("{root_uri}/src/main.go");
     let frame = |json: String| format!("Content-Length: {}\r\n\r\n{json}", json.len());
     let messages = [
         format!(
-            r#"{{"jsonrpc":"2.0","id":1,"method":"initialize","params":{{"rootUri":"file://{}","capabilities":{{}}}}}}"#,
-            root.display()
+            r#"{{"jsonrpc":"2.0","id":1,"method":"initialize","params":{{"rootUri":"{root_uri}","capabilities":{{}}}}}}"#
         ),
         r#"{"jsonrpc":"2.0","method":"initialized","params":{}}"#.to_owned(),
         format!(

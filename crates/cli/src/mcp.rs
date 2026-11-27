@@ -210,7 +210,7 @@ impl Server<'_> {
         };
         let tree = self.tree()?;
         let target = Target { root: self.root.clone(), scope };
-        let checked = tree.check(&target.scope).map_err(|e| describe(&e))?;
+        let checked = crate::report::check(&tree, &target.scope, &options).map_err(|e| describe(&e))?;
         let outcome = crate::report::select(&tree, &checked, &options).map_err(|e| describe(&e))?;
         let report = crate::report::render(&tree, &checked, &outcome, Format::Agent);
         let shown: Vec<&Finding> = outcome.shown.iter().map(|&i| &checked.all[i]).collect();

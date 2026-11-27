@@ -19,7 +19,12 @@ pub mod suppress;
 pub use agent::{AgentReport, Gone, Status, Summary, agent, agent_finding};
 pub use diff::{edit_hunks, unified_diff};
 pub use edit::{EditError, apply_edits};
-pub use finding::{Applicability, Edit, Finding, Fix, Label, Severity, Span, identity, sort_findings};
-pub use id::{ID_LENGTH, IdError, MIN_PREFIX, finding_fingerprint, finding_ids, resolve_id};
+pub use finding::{
+    Applicability, Edit, Finding, Fix, IdentityParts, Label, Severity, Span, identity, sort_findings,
+};
+pub use id::{
+    ALPHABET, BODY_LENGTH, ID_LENGTH, IdError, MIN_PREFIX, finding_ids, id_hash, ids_of_hashes,
+    is_well_formed, resolve_id,
+};
 pub use line_index::{LineIndex, Position, positions_of};
 pub use render::{Positions, RuleMeta, SourceTexts, Sources, human, json_lines, offsets_of, sarif};

@@ -18,7 +18,7 @@ use tx0_config::{Effective, Level};
 use tx0_diagnostics::LineIndex;
 use tx0_diagnostics::suppress::Date;
 
-use crate::{FileReport, LanguagePack, Rule, check_file};
+use crate::{FileReport, LanguagePack, Rule, analyze_in, finish};
 
 /// A change of source text that keeps its meaning, with a name for failure messages.
 pub type Variant = (&'static str, fn(&str) -> String);
@@ -28,6 +28,13 @@ const TODAY: Date = Date { year: 2026, month: 1, day: 1 };
 /// Runs one rule on `text` with its default parameters.
 #[must_use]
 pub fn run(pack: &LanguagePack, rule: &dyn Rule, text: &str) -> FileReport {
+    run_in(pack, rule, text, None)
+}
+
+/// Runs one rule on `text` with its default parameters and the given fact of its
+/// [`ProjectFile`](crate::ProjectFile).
+#[must_use]
+pub fn run_in(pack: &LanguagePack, rule: &dyn Rule, text: &str, project: Option<&str>) -> FileReport {
     let info = rule.info();
     let effective = Effective {
         rule: info.id.clone(),
@@ -35,7 +42,8 @@ pub fn run(pack: &LanguagePack, rule: &dyn Rule, text: &str) -> FileReport {
         params: info.params.iter().map(|p| (p.name.clone(), p.default.clone())).collect(),
         because: Vec::new(),
     };
-    check_file(pack, &[(rule, &effective)], "example", text, TODAY)
+    let projects = [project.map(str::to_owned)];
+    finish(analyze_in(pack, &[(rule, &effective)], "example", text, &projects), "example", TODAY)
 }
 
 /// Checks the findings of `rule` on an annotated example.
@@ -44,6 +52,16 @@ pub fn run(pack: &LanguagePack, rule: &dyn Rule, text: &str) -> FileReport {
 ///
 /// With a list of every missing, unexpected or mismatched finding.
 pub fn check_example(pack: &LanguagePack, rule: &dyn Rule, text: &str) {
+    check_example_in(pack, rule, text, None);
+}
+
+/// Checks the findings of `rule` on an annotated example, with the given fact of its
+/// [`ProjectFile`](crate::ProjectFile).
+///
+/// # Panics
+///
+/// With a list of every missing, unexpected or mismatched finding.
+pub fn check_example_in(pack: &LanguagePack, rule: &dyn Rule, text: &str, project: Option<&str>) {
     let lines = LineIndex::new(text);
     let mut wanted: BTreeMap<u32, String> = BTreeMap::new();
     for (number, line) in text.lines().enumerate() {
@@ -52,7 +70,7 @@ pub fn check_example(pack: &LanguagePack, rule: &dyn Rule, text: &str) {
             wanted.insert(u32::try_from(number).unwrap_or(u32::MAX), expected.to_owned());
         }
     }
-    let report = run(pack, rule, text);
+    let report = run_in(pack, rule, text, project);
     let mut found: BTreeMap<u32, Vec<String>> = BTreeMap::new();
     for finding in &report.findings {
         found.entry(lines.position(text, finding.span.start).line).or_default().push(finding.message.clone());

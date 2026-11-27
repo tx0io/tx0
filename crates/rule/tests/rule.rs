@@ -182,6 +182,79 @@ fn facts_are_computed_once_per_file_and_parameters_are_read() {
     assert_eq!(report.findings[0].span, Span::new(0, 7));
 }
 
+/// Reports calls whose callee is spelled as its string parameter.
+struct NamedCall(RuleInfo);
+
+impl Rule for NamedCall {
+    fn info(&self) -> &RuleInfo {
+        &self.0
+    }
+
+    fn check(&self, cx: &mut Context<'_>) {
+        let name = cx.string("name");
+        for call in cx.nodes_of(CALL_EXPR) {
+            if call.first_child().is_some_and(|c| c.text() == name.as_bytes()) {
+                cx.report(call, format!("call of {name}")).emit();
+            }
+        }
+    }
+}
+
+#[test]
+fn string_parameters_are_read() {
+    let pack = pack(Vec::new());
+    let param =
+        Param { name: "name".into(), default: ParamValue::String("bad".into()), description: String::new() };
+    let rule = NamedCall(info("named", vec![param]));
+    let mut effective = effective(&rule, Level::Warning);
+    assert_eq!(check_file(&pack, &[(&rule, &effective)], "x.go", SOURCE, TODAY).findings.len(), 3);
+    effective.params.insert("name".into(), ParamValue::String("ok".into()));
+    let report = check_file(&pack, &[(&rule, &effective)], "x.go", SOURCE, TODAY);
+    assert_eq!(report.findings.len(), 1);
+    assert_eq!(report.findings[0].message, "call of ok");
+}
+
+/// Reports calls whose callee is one of the names of its list parameter.
+struct ListedCall(RuleInfo);
+
+impl Rule for ListedCall {
+    fn info(&self) -> &RuleInfo {
+        &self.0
+    }
+
+    fn check(&self, cx: &mut Context<'_>) {
+        let names = cx.list("names");
+        for call in cx.nodes_of(CALL_EXPR) {
+            if call.first_child().is_some_and(|c| names.iter().any(|n| c.text() == n.as_bytes())) {
+                cx.report(call, "listed call").emit();
+            }
+        }
+    }
+}
+
+#[test]
+fn list_parameters_are_read() {
+    let pack = pack(Vec::new());
+    let param =
+        Param { name: "names".into(), default: ParamValue::List(Vec::new()), description: String::new() };
+    let rule = ListedCall(info("listed", vec![param]));
+    let mut effective = effective(&rule, Level::Warning);
+    assert!(check_file(&pack, &[(&rule, &effective)], "x.go", SOURCE, TODAY).findings.is_empty());
+    effective.params.insert("names".into(), ParamValue::List(vec!["ok".into(), "bad".into()]));
+    assert_eq!(check_file(&pack, &[(&rule, &effective)], "x.go", SOURCE, TODAY).findings.len(), 4);
+}
+
+#[test]
+#[should_panic(expected = "rule tx0/test:listed has no list parameter `names`")]
+fn a_list_parameter_of_another_type_is_a_bug_in_the_rule() {
+    let pack = pack(Vec::new());
+    let param =
+        Param { name: "names".into(), default: ParamValue::String("ok".into()), description: String::new() };
+    let rule = ListedCall(info("listed", vec![param]));
+    let effective = effective(&rule, Level::Warning);
+    let _ = check_file(&pack, &[(&rule, &effective)], "x.go", SOURCE, TODAY);
+}
+
 #[test]
 #[should_panic(expected = "rule tx0/test:limit has no integer parameter `max`")]
 fn a_missing_parameter_is_a_bug_in_the_rule() {
@@ -311,4 +384,43 @@ fn off_rules_run_at_warning_in_examples() {
     let mut rule = BadCall::new();
     rule.0.level = Level::Off;
     assert_eq!(run(&pack, &rule, SOURCE).findings[0].severity, Severity::Warning);
+}
+
+/// Reports the file once, with the configured greeting as its message.
+struct Greeting(RuleInfo);
+
+impl Rule for Greeting {
+    fn info(&self) -> &RuleInfo {
+        &self.0
+    }
+
+    fn check(&self, cx: &mut Context<'_>) {
+        let message = cx.string("text").to_owned();
+        cx.report_span(Span::new(0, 7), "file".into(), message).emit();
+    }
+}
+
+#[test]
+fn string_parameters_are_read_with_their_default_or_configured_value() {
+    let pack = pack(Vec::new());
+    let text = Param {
+        name: "text".into(),
+        default: ParamValue::String("hello".into()),
+        description: String::new(),
+    };
+    let rule = Greeting(info("greeting", vec![text]));
+    assert_eq!(run(&pack, &rule, SOURCE).findings[0].message, "hello");
+    let mut configured = effective(&rule, Level::Warning);
+    configured.params.insert("text".into(), ParamValue::String("goodbye".into()));
+    let report = check_file(&pack, &[(&rule, &configured)], "x.go", SOURCE, TODAY);
+    assert_eq!(report.findings[0].message, "goodbye");
+}
+
+#[test]
+#[should_panic(expected = "rule tx0/test:greeting has no string parameter `text`")]
+fn a_string_parameter_of_another_type_is_a_bug_in_the_rule() {
+    let pack = pack(Vec::new());
+    let text = Param { name: "text".into(), default: ParamValue::Integer(1), description: String::new() };
+    let rule = Greeting(info("greeting", vec![text]));
+    let _ = run(&pack, &rule, SOURCE);
 }
