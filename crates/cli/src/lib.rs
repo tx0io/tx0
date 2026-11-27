@@ -18,6 +18,7 @@ mod last;
 pub mod lsp;
 pub mod mcp;
 mod report;
+mod reuse;
 mod suppress;
 mod ui;
 

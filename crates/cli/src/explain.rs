@@ -34,7 +34,7 @@ pub(crate) fn card(target: &Target, subject: &str, context: &Context) -> Result<
 }
 
 pub(crate) fn finding_card(tree: &Tree<'_>, id: &str) -> Result<String, Error> {
-    let checked = tree.check(&[])?;
+    let checked = tree.check_ids(&[id], &[])?;
     let index = checked.find(id)?;
     let finding = &checked.all[index];
     let mut out = format!("finding {} in {}\n", checked.ids[index], finding.path);

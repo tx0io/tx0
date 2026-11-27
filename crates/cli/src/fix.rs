@@ -101,7 +101,11 @@ pub(crate) fn write(tree: &Tree<'_>, fixed: &Fixed) -> Result<(), Error> {
 
 /// The fixes of a run, applied in memory.
 pub(crate) fn compute(tree: &Tree<'_>, target: &Target, options: &Options<'_>) -> Result<Fixed, Error> {
-    let checked = tree.check(&target.scope)?;
+    let checked = if options.ids.is_empty() {
+        tree.check(&target.scope)?
+    } else {
+        tree.check_ids(&options.ids, &target.scope)?
+    };
     let mut fixed = Fixed::default();
     // Named findings, by path and identity, which survive the edits of other fixes.
     let mut named: BTreeMap<(String, Fingerprint), String> = BTreeMap::new();

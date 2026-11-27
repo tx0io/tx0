@@ -1,0 +1,181 @@
+//! Reports kept for reuse: when nothing a check depends on has changed, its report is
+//! written again as it was, without looking up and decoding the analysis of every file.
+//!
+//! A report is keyed by everything it depends on: the tool, the root, `tx0.toml`, the
+//! options, the date (suppressions expire), the scope, and the path and content of every
+//! file checked. It is reused only while the last-run record is still the one the report
+//! left, so the record stays what a check would have written. Checks that compare with git
+//! or with the previous run are not kept, because their answer depends on more than this.
+
+use std::fs;
+use std::io::Read;
+use std::path::{Path, PathBuf};
+
+use tx0_fingerprint::{Fingerprint, StableHasher};
+use tx0_index::Entry;
+
+use crate::State;
+use crate::check::{BASELINE_FILE, CONFIG_FILE, Tree};
+use crate::report::{Format, Options};
+
+const HEADER: &str = "tx0 report v1 ";
+
+/// Reports kept per root; the oldest are removed.
+const KEPT: usize = 4;
+
+/// Reports larger than this are not kept.
+const MAX_SIZE: usize = 64 << 20;
+
+/// A report as it was written, with the verdict of the gate.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Stored {
+    pub(crate) output: Vec<u8>,
+    /// The failed conditions of the gate; `None` when it passed.
+    pub(crate) failed: Option<Vec<String>>,
+}
+
+/// The key of a check, or `None` when its report is not kept.
+pub(crate) fn key(
+    tree: &Tree<'_>,
+    files: &[Entry],
+    scope: &[String],
+    options: &Options,
+) -> Option<Fingerprint> {
+    if options.since.is_some() || options.delta {
+        return None;
+    }
+    let mut hasher = StableHasher::new("tx0 report key v1");
+    hasher.write(env!("CARGO_PKG_VERSION"));
+    hasher.write(&tree.root.to_string_lossy().into_owned());
+    hasher.write(&fs::read(tree.root.join(CONFIG_FILE)).ok());
+    let format = match options.format {
+        Format::Human => 0u8,
+        Format::Agent => 1,
+        Format::Json => 2,
+        Format::Sarif => 3,
+    };
+    hasher.write(&format);
+    hasher.write(&options.level.map(tx0_diagnostics::Severity::as_str));
+    hasher.write(&options.tier.map(tx0_config::Tier::as_str));
+    hasher.write(&options.max);
+    hasher.write(&options.new);
+    if options.new {
+        let path = options.baseline.as_ref().map_or_else(
+            || tree.root.join(tree.config.baseline.as_deref().unwrap_or(BASELINE_FILE)),
+            PathBuf::from,
+        );
+        hasher.write(&path.to_string_lossy().into_owned());
+        hasher.write(&fs::read(&path).ok());
+    }
+    let today = tree.context.today;
+    hasher.write(&(today.year, today.month, today.day));
+    hasher.write(scope);
+    hasher.write(&files.len());
+    for entry in files {
+        hasher.write(entry.path.as_str());
+        hasher.write(&entry.content);
+    }
+    Some(hasher.finish())
+}
+
+fn file(state: &State, key: Fingerprint) -> PathBuf {
+    reports(state).join(&key.to_hex()[..16])
+}
+
+fn reports(state: &State) -> PathBuf {
+    state.last.with_file_name("reports")
+}
+
+/// The report kept under `key`, if the last-run record is still the one it left.
+pub(crate) fn load(state: &State, key: Fingerprint) -> Option<Stored> {
+    let bytes = fs::read(file(state, key)).ok()?;
+    let (head, rest) = split_line(&bytes)?;
+    let head = std::str::from_utf8(head).ok()?.strip_prefix(HEADER)?;
+    let (stored_key, record) = head.split_once(' ')?;
+    if stored_key != key.to_hex() || record != record_header(state)? {
+        return None;
+    }
+    let (verdict, output) = split_line(rest)?;
+    let failed = match std::str::from_utf8(verdict).ok()? {
+        "passed" => None,
+        verdict => {
+            let value = tx0_json::parse(verdict.strip_prefix("failed ")?).ok()?;
+            Some(value.as_array()?.iter().map(|v| v.as_str().map(str::to_owned)).collect::<Option<_>>()?)
+        }
+    };
+    Some(Stored { output: output.to_vec(), failed })
+}
+
+/// Keeps a report under `key`. Failing to keep it is not an error.
+pub(crate) fn save(state: &State, key: Fingerprint, stored: &Stored) {
+    if stored.output.len() > MAX_SIZE {
+        return;
+    }
+    let Some(record) = record_header(state) else { return };
+    let dir = reports(state);
+    if fs::create_dir_all(&dir).is_err() {
+        return;
+    }
+    let verdict = match &stored.failed {
+        None => "passed".to_owned(),
+        Some(failed) => {
+            let mut w = tx0_json::Writer::new();
+            w.begin_array();
+            for condition in failed {
+                w.string(condition);
+            }
+            w.end_array();
+            format!("failed {}", w.finish())
+        }
+    };
+    let mut bytes = format!("{HEADER}{} {record}\n{verdict}\n", key.to_hex()).into_bytes();
+    bytes.extend_from_slice(&stored.output);
+    let path = file(state, key);
+    let temp = path.with_extension("new");
+    if fs::write(&temp, bytes).is_ok() {
+        let _ = fs::rename(&temp, &path);
+    }
+    prune(&dir);
+}
+
+/// Removes all but the newest kept reports.
+fn prune(dir: &Path) {
+    let Ok(entries) = fs::read_dir(dir) else { return };
+    let mut files: Vec<(std::time::SystemTime, PathBuf)> = entries
+        .filter_map(Result::ok)
+        .filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path())))
+        .collect();
+    if files.len() <= KEPT {
+        return;
+    }
+    files.sort_by_key(|f| std::cmp::Reverse(f.0));
+    for (_, path) in files.into_iter().skip(KEPT) {
+        let _ = fs::remove_file(path);
+    }
+}
+
+/// The first line of the last-run record, which names its content, when the record is
+/// complete (no checked parts are kept beside it).
+fn record_header(state: &State) -> Option<String> {
+    if crate::last::part_path(&state.last).exists() {
+        return None;
+    }
+    let mut file = fs::File::open(&state.last).ok()?;
+    let mut buffer = [0u8; 128];
+    let mut filled = 0;
+    while filled < buffer.len() {
+        match file.read(&mut buffer[filled..]) {
+            Ok(0) => break,
+            Ok(n) => filled += n,
+            Err(_) => return None,
+        }
+    }
+    let (line, _) = split_line(&buffer[..filled])?;
+    let hash = std::str::from_utf8(line).ok()?.strip_prefix(crate::last::HEADER)?;
+    (!hash.is_empty() && !hash.contains(' ')).then(|| hash.to_owned())
+}
+
+fn split_line(bytes: &[u8]) -> Option<(&[u8], &[u8])> {
+    let end = bytes.iter().position(|b| *b == b'\n')?;
+    Some((&bytes[..end], &bytes[end + 1..]))
+}

@@ -78,7 +78,7 @@ pub(crate) fn suppress_in(
     {
         return Err(Error::Invalid(format!("`{until}` is not a date written as YYYY-MM-DD")));
     }
-    let checked = tree.check(scope)?;
+    let checked = tree.check_ids(&[id], scope)?;
     let index = checked.find(id)?;
     let (finding, id) = (&checked.all[index], checked.ids[index].clone());
     if finding.rule == tx0_rule::SUPPRESSION_RULE {
