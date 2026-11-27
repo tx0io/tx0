@@ -9,7 +9,7 @@ use tx0_rule::Rule;
 mod abs_of_hash;
 mod array_equals;
 mod array_to_string;
-mod bigdecimal_double;
+mod atomic_equals;
 mod bool_literal_comparison;
 mod boxed_identity;
 mod boxing_constructor;
@@ -39,25 +39,40 @@ mod hashcode_without_equals;
 mod identical_branches;
 mod identical_operands;
 mod ignored_result;
+mod inexact_bigdecimal_literal;
 mod integer_division;
+mod lock_on_get_class;
+mod lock_on_lock_object;
+mod lock_on_value;
 mod lost_exception_cause;
 mod misspelled_object_method;
+mod monitor_on_thread;
+mod monitor_without_lock;
 mod nan_check;
 mod negative_size_check;
+mod notify_one;
 mod null_from_to_string;
 mod optional_null_comparison;
 mod print_stack_trace;
 mod reference_comparison;
 mod self_assignment;
+mod shared_unsafe_instance;
 mod shift_range;
+mod sleep_while_locked;
 mod split_metacharacter;
 mod string_identity;
 mod swallowed_interrupt;
 mod swapped_assign_operator;
 mod thread_run;
+mod thread_without_task;
 mod throw_in_finally;
+mod unlock_outside_finally;
+mod unsafe_lazy_init;
 mod unthrown_exception;
+mod volatile_compound;
+mod wait_outside_loop;
 mod wrong_loop_direction;
+mod zero_core_threads;
 
 /// Every rule of the pack.
 #[must_use]
@@ -77,7 +92,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(array_equals::ArrayEquals::new()),
         Box::new(ignored_result::IgnoredResult::new()),
         Box::new(thread_run::ThreadRun::new()),
-        Box::new(bigdecimal_double::BigDecimalDouble::new()),
+        Box::new(inexact_bigdecimal_literal::InexactBigdecimalLiteral::new()),
         Box::new(abs_of_hash::AbsOfHash::new()),
         Box::new(shift_range::ShiftRange::new()),
         Box::new(constant_overflow::ConstantOverflow::new()),
@@ -114,6 +129,21 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(null_from_to_string::NullFromToString::new()),
         Box::new(has_next_calls_next::HasNextCallsNext::new()),
         Box::new(char_as_capacity::CharAsCapacity::new()),
+        Box::new(lock_on_value::LockOnValue::new()),
+        Box::new(lock_on_get_class::LockOnGetClass::new()),
+        Box::new(lock_on_lock_object::LockOnLockObject::new()),
+        Box::new(unsafe_lazy_init::UnsafeLazyInit::new()),
+        Box::new(wait_outside_loop::WaitOutsideLoop::new()),
+        Box::new(monitor_without_lock::MonitorWithoutLock::new()),
+        Box::new(notify_one::NotifyOne::new()),
+        Box::new(sleep_while_locked::SleepWhileLocked::new()),
+        Box::new(volatile_compound::VolatileCompound::new()),
+        Box::new(monitor_on_thread::MonitorOnThread::new()),
+        Box::new(shared_unsafe_instance::SharedUnsafeInstance::new()),
+        Box::new(unlock_outside_finally::UnlockOutsideFinally::new()),
+        Box::new(thread_without_task::ThreadWithoutTask::new()),
+        Box::new(zero_core_threads::ZeroCoreThreads::new()),
+        Box::new(atomic_equals::AtomicEquals::new()),
     ]
 }
 

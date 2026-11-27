@@ -428,3 +428,34 @@ pub fn declared_type(scopes: &Scopes<'_>, ty: SyntaxNode<'_>) -> Option<Type> {
     };
     Some(KNOWN.iter().find(|q| known(q)).map_or(Type::Reference, |q| Type::Class(q)))
 }
+
+/// The class type an expression is declared with: the declared type of the variable it
+/// names, the type of the `var` initializer that creates it, or the class an instance
+/// creation names. `None` for arrays, primitives and anything else.
+#[must_use]
+pub fn class_type_of<'a>(scopes: &Scopes<'a>, expr: SyntaxNode<'a>) -> Option<SyntaxNode<'a>> {
+    let expr = crate::syntax::unparen(expr);
+    if expr.kind() == NEW_EXPR {
+        return expr.child(CLASS_TYPE).filter(|_| expr.child(tx0_java::kind::CLASS_BODY).is_none());
+    }
+    let var = scopes.variable_of(expr)?;
+    if var.array {
+        return None;
+    }
+    let ty = var.ty?;
+    if ty.kind() == CLASS_TYPE {
+        return Some(ty);
+    }
+    if ty.kind() != VAR_TYPE {
+        return None;
+    }
+    let init = var.node.children().filter(|c| c.kind() == NEW_EXPR).last()?;
+    init.child(CLASS_TYPE).filter(|_| init.child(tx0_java::kind::CLASS_BODY).is_none())
+}
+
+/// Whether an expression is declared with the class `qualified`, as [`class_type_of`]
+/// finds it.
+#[must_use]
+pub fn is_class(scopes: &Scopes<'_>, expr: SyntaxNode<'_>, qualified: &str) -> bool {
+    class_type_of(scopes, expr).is_some_and(|ty| crate::decl::names_type(scopes, ty, qualified))
+}

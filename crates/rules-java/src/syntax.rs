@@ -314,3 +314,24 @@ pub(crate) fn int_literal(text: &[u8]) -> Option<(i64, bool)> {
         }
     }
 }
+
+/// The ancestors of a node up to the body of the method, constructor, initializer or
+/// lambda it is in.
+pub(crate) fn enclosing(node: SyntaxNode<'_>) -> impl Iterator<Item = SyntaxNode<'_>> {
+    node.ancestors().take_while(|a| !is_body(*a))
+}
+
+/// Whether a node runs while a monitor is held: inside a `synchronized` block or a
+/// `synchronized` method, within the same body.
+pub(crate) fn holds_monitor(node: SyntaxNode<'_>) -> bool {
+    enclosing(node).any(|a| {
+        a.kind() == tx0_java::kind::SYNCHRONIZED_STMT
+            || (a.kind() == tx0_java::kind::METHOD_DECL
+                && crate::decl::has_modifier(a, tx0_java::kind::SYNCHRONIZED_KW))
+    })
+}
+
+/// Whether a node is inside a loop within the same body.
+pub(crate) fn in_loop(node: SyntaxNode<'_>) -> bool {
+    enclosing(node).any(|a| LOOPS.contains(&a.kind()))
+}

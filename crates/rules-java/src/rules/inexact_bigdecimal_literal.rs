@@ -18,27 +18,29 @@ use crate::types::{Type, declared_type};
 /// Only literals whose value a `double`, or a `float` for literals with an `f`, cannot hold
 /// exactly are reported: `new BigDecimal(0.5)` is exact. The fix writes the literal as a
 /// string, which changes the value to the one written, so it is offered as unsafe.
-pub(crate) struct BigDecimalDouble(RuleInfo);
+pub(crate) struct InexactBigdecimalLiteral(RuleInfo);
 
-impl BigDecimalDouble {
+impl InexactBigdecimalLiteral {
     pub(crate) fn new() -> Self {
-        Self(info(
-            "bigdecimal-double",
+        let mut info = info(
+            "inexact-bigdecimal-literal",
             Tier::Default,
             Level::Warning,
             &["bug"],
             "a `BigDecimal` is made from a floating-point literal it cannot hold exactly",
-        ))
+        );
+        info.version = 2;
+        Self(info)
     }
 }
 
-impl Default for BigDecimalDouble {
+impl Default for InexactBigdecimalLiteral {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl Rule for BigDecimalDouble {
+impl Rule for InexactBigdecimalLiteral {
     fn info(&self) -> &RuleInfo {
         &self.0
     }
