@@ -48,10 +48,13 @@ finds and why it is precise.
 | Rule | Tier | Level | Tags | Finds |
 |---|---|---|---|---|
 | `tx0/python:assert-tuple` | default | warning | bug | an assertion tests a tuple, which is always true |
+| `tx0/python:call-arguments-mismatch` | default | warning | bug | a call does not fit the parameters of a function defined in the same file |
 | `tx0/python:comprehension-key-never-varies` | default | warning | bug | a dict comprehension uses the same literal key for every element |
+| `tx0/python:coroutine-not-awaited` | default | warning | bug | a coroutine is created by a call and dropped without being awaited |
 | `tx0/python:dataclass-mutable-default` | default | warning | bug | a dataclass field defaults to a list, dict or set, and defining the class raises `ValueError` |
 | `tx0/python:datetime-out-of-range` | default | warning | bug | a date or time is built from a literal field outside its range |
 | `tx0/python:decimal-file-mode` | default | warning | bug | file permissions are written in decimal where octal was meant |
+| `tx0/python:decorator-order` | default | warning | bug | a method's decorators are stacked in an order that fails or no longer works |
 | `tx0/python:defaultdict-factory-keyword` | default | warning | bug | `defaultdict` gets its factory as `default_factory=`, which becomes a dict entry |
 | `tx0/python:discarded-result` | default | warning | bug | the result of a call that has no other effect is dropped |
 | `tx0/python:duplicate-base-class` | default | warning | bug | a class lists the same base twice |
@@ -63,25 +66,32 @@ finds and why it is precise.
 | `tx0/python:except-joined-types` | default | warning | bug | a handler's types are joined with `or` or `and`, so one class is matched |
 | `tx0/python:except-shadowed` | default | warning | bug | an exception type is already caught by an earlier `except` clause |
 | `tx0/python:finally-control-flow` | default | warning | bug | a `finally` block jumps away with `return`, `break` or `continue` and drops any pending exception |
+| `tx0/python:format-call-mismatch` | default | warning | bug | a literal `str.format` template and its arguments do not fit together |
 | `tx0/python:fromkeys-shared-value` | default | warning | bug | every key of `dict.fromkeys` or every context of a `ContextVar` gets the same mutable object |
 | `tx0/python:identical-operands` | default | warning | bug | both operands of an operator are the same |
 | `tx0/python:invalid-escape` | default | warning | bug | a backslash in a string starts no escape sequence |
+| `tx0/python:invalid-regex` | default | warning | bug | a literal regular expression or replacement is one that `re` refuses |
 | `tx0/python:is-literal` | default | warning | bug | `is` or `is not` compares with a literal |
+| `tx0/python:iter-method-returns-collection` | default | warning | bug | `__iter__` returns a collection or literal, which is not an iterator |
 | `tx0/python:length-sign-test` | default | warning | bug | the result of `len` is tested for being negative, which it never is |
 | `tx0/python:literal-misuse` | default | warning | bug | a literal is called, searched with `in` or indexed, which its type does not support |
+| `tx0/python:modified-while-iterating` | default | warning | bug | a loop adds to or removes from the collection it is walking |
 | `tx0/python:nan-equality` | default | warning | bug | a value is compared with NaN using `==` or `!=` |
 | `tx0/python:not-an-exception` | default | warning | bug | a value that is not an exception is raised, caught or given as a cause |
 | `tx0/python:not-implemented-truth` | default | warning | bug | the truth value of `NotImplemented` is taken |
 | `tx0/python:numpy-removed-alias` | default | warning | bug | a NumPy alias of a builtin type that NumPy 1.24 removed is used |
 | `tx0/python:open-mode` | default | warning | bug | a file is opened with a mode or arguments that `open` refuses |
 | `tx0/python:percent-format` | default | warning | bug | a `%` format and its values do not match |
+| `tx0/python:print-redirect` | default | warning | bug | `print >> file` is written as in Python 2 |
 | `tx0/python:property-accessor-arity` | default | warning | bug | a property accessor takes the wrong arguments, or its getter returns nothing |
 | `tx0/python:pytz-tzinfo-argument` | default | warning | bug | a `pytz` time zone is passed as `tzinfo`, which gives a wrong offset |
 | `tx0/python:raise-not-implemented` | default | warning | bug | `NotImplemented` is raised instead of `NotImplementedError` |
 | `tx0/python:raises-context-unused` | default | warning | bug | `pytest.raises` is called as a statement, so it checks nothing |
 | `tx0/python:redefined-function` | default | warning | bug | a function or class is defined again before the first definition is used |
+| `tx0/python:regex-flag-as-count` | default | warning | bug | an `re` flag is passed where `re.sub` or `re.split` take a count |
 | `tx0/python:return-in-init` | default | warning | bug | `__init__` hands back a value, and creating the object raises `TypeError` |
 | `tx0/python:self-assignment` | default | warning | bug | an assignment stores a name's value back into the same name |
+| `tx0/python:slots-conflict` | default | warning | bug | a name in `__slots__` is also a class attribute, and defining the class raises `ValueError` |
 | `tx0/python:special-method-arity` | default | warning | bug | a special method takes a different number of arguments than Python passes it |
 | `tx0/python:star-handler-group-type` | default | warning | bug | a star handler is written for a whole exception group type |
 | `tx0/python:stop-iteration-in-generator` | default | warning | bug | a generator raises `StopIteration`, which Python turns into `RuntimeError` |
@@ -102,6 +112,7 @@ finds and why it is precise.
 | `tx0/python:deprecated-api` | recommended | warning | bug | a module or function that newer Python or pytest versions removed is used |
 | `tx0/python:dunder-all-entry` | recommended | warning | bug | an entry of `__all__` is not a string, or names nothing the module defines |
 | `tx0/python:eval-exec` | recommended | warning | security, cwe-95 | `eval` or `exec` runs code that is not a literal |
+| `tx0/python:file-not-closed` | recommended | warning | bug | a file is opened and used in one expression, so nothing closes it |
 | `tx0/python:fixed-truth-condition` | recommended | warning | bug | an `if` or ternary tests a literal, so the same branch runs every time |
 | `tx0/python:flask-debug` | recommended | warning | security, cwe-489 | a Flask application is run in debug mode |
 | `tx0/python:hardcoded-password` | recommended | warning | security, cwe-798 | a password or secret key is written in the source |
@@ -128,6 +139,7 @@ finds and why it is precise.
 | `tx0/python:token-signature-ignored` | recommended | warning | security, cwe-347 | `jwt.decode` is told to skip the signature check |
 | `tx0/python:torch-load-unrestricted` | recommended | warning | security, cwe-502 | `torch.load` may unpickle code from the file |
 | `tx0/python:uncalled-private-method` | recommended | warning | maintainability | nothing calls a method whose name is mangled private |
+| `tx0/python:undefined-name` | recommended | warning | bug | a name is used that the file never binds and that is not a builtin |
 | `tx0/python:unsafe-deserialization` | recommended | warning | security, cwe-502 | data is read with `pickle` or a format that can run code |
 | `tx0/python:unused-import` | recommended | warning | maintainability | an imported name is never used |
 | `tx0/python:unused-variable` | recommended | warning | maintainability | a local variable is assigned but never read |

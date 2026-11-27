@@ -12,6 +12,7 @@ mod api;
 mod defs;
 mod exceptions;
 mod metrics;
+mod regex;
 mod rules;
 pub mod scope;
 mod syntax;

@@ -13,17 +13,20 @@ mod bare_raise_in_finally;
 mod blocking_call_in_async;
 mod boolean_complexity;
 mod cached_method;
+mod call_arguments_mismatch;
 mod catch_all_error_thrown;
 mod class_attribute_redefined;
 mod class_skips_exception_base;
 mod collapsible_if;
 mod comprehension_key_never_varies;
 mod conditional_inside_conditional;
+mod coroutine_not_awaited;
 mod cyclomatic_complexity;
 mod dataclass_mutable_default;
 mod datetime_out_of_range;
 mod debugger_call;
 mod decimal_file_mode;
+mod decorator_order;
 mod defaultdict_factory_keyword;
 mod deprecated_api;
 mod discarded_result;
@@ -39,9 +42,11 @@ mod eval_exec;
 mod except_joined_types;
 mod except_shadowed;
 mod file_length;
+mod file_not_closed;
 mod finally_control_flow;
 mod fixed_truth_condition;
 mod flask_debug;
+mod format_call_mismatch;
 mod fromkeys_shared_value;
 mod fstring_without_placeholders;
 mod function_length;
@@ -52,8 +57,10 @@ mod implicit_concatenation;
 mod inconsistent_return;
 mod insecure_random;
 mod invalid_escape;
+mod invalid_regex;
 mod is_literal;
 mod isclose_without_abs_tol;
+mod iter_method_returns_collection;
 mod jump_at_block_end;
 mod length_sign_test;
 mod listen_on_any_address;
@@ -62,6 +69,7 @@ mod loop_else_without_break;
 mod loop_runs_once;
 mod loop_variable_closure;
 mod method_without_self;
+mod modified_while_iterating;
 mod mutable_default_argument;
 mod naive_utc_datetime;
 mod nan_equality;
@@ -77,15 +85,18 @@ mod open_mode;
 mod operator_raises_not_implemented;
 mod os_system;
 mod percent_format;
+mod print_redirect;
 mod property_accessor_arity;
 mod pytz_tzinfo_argument;
 mod raise_not_implemented;
 mod raises_context_unused;
 mod redefined_function;
+mod regex_flag_as_count;
 mod request_without_timeout;
 mod return_in_init;
 mod self_assignment;
 mod shadowed_builtin;
+mod slots_conflict;
 mod special_method_arity;
 mod sql_formatting;
 mod star_handler_group_type;
@@ -103,6 +114,7 @@ mod too_many_returns;
 mod torch_load_unrestricted;
 mod typevar_two_variances;
 mod uncalled_private_method;
+mod undefined_name;
 mod unencrypted_connection;
 mod unhashable_literal;
 mod unraised_exception;
@@ -239,6 +251,18 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(deprecated_api::DeprecatedApi::new()),
         Box::new(isclose_without_abs_tol::IscloseWithoutAbsTol::new()),
         Box::new(blocking_call_in_async::BlockingCallInAsync::new()),
+        Box::new(invalid_regex::InvalidRegex::new()),
+        Box::new(regex_flag_as_count::RegexFlagAsCount::new()),
+        Box::new(format_call_mismatch::FormatCallMismatch::new()),
+        Box::new(call_arguments_mismatch::CallArgumentsMismatch::new()),
+        Box::new(coroutine_not_awaited::CoroutineNotAwaited::new()),
+        Box::new(decorator_order::DecoratorOrder::new()),
+        Box::new(iter_method_returns_collection::IterMethodReturnsCollection::new()),
+        Box::new(print_redirect::PrintRedirect::new()),
+        Box::new(slots_conflict::SlotsConflict::new()),
+        Box::new(modified_while_iterating::ModifiedWhileIterating::new()),
+        Box::new(undefined_name::UndefinedName::new()),
+        Box::new(file_not_closed::FileNotClosed::new()),
     ]
 }
 
