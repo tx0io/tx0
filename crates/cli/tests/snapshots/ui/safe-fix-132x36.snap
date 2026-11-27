@@ -1,0 +1,36 @@
+ tx0  shop  3 findings in 2 files: 3 warnings · 1 new                              Checked 2 files in 4.4 ms · watching for changes
+ [o] Group: files ▾  [L] Level: all ▾  [d] Show: all findings ▾  [t] Tier: strict ▾  [/] Search
+╭ Files ────────────────── 2 ─╮╭ Findings in p.go ─────────────── 2 ─╮╭ ▲ Warning: Redundant break ────────────────────────────────╮
+│ Files with findings. Pick   ││ ● error ▲ warning ◆ note + new      ││ This `break` is redundant: a case ends by itself.          │
+│ one to see them.            ││▌     7:3 ▲ redundant-break this `bre││ Why it matters: A matter of consistent style; the code     │
+│ main.go                  1▲ ││      9:5 ▲+bool-literal-comparison t││   works either way. Some teams turn this check off.        │
+│ p.go                   2▲ + ││                                     ││ Fix: Remove the `break`. Safe: it does not change what the │
+│                             ││                                     ││   code does.                                               │
+│                             ││                                     │╰────────────────────────────────────────────────────────────╯
+│                             ││                                     │╭ p.go, line 7 ─────────────────────────────── id CHSTR2TCF ─╮
+│                             ││                                     ││   3 │func f(x int, ok bool) int {                          │
+│                             ││                                     ││   4 │    switch x {                                        │
+│                             ││                                     ││   5 │    case 1:                                           │
+│                             ││                                     ││   6 │        x++                                           │
+│                             ││                                     ││   7 ┃        break                                         │
+│                             ││                                     ││     │        ^^^^^ this `break` is redundant: a case ends  │
+│                             ││                                     ││     │              by itself                               │
+│                             ││                                     ││   8 │    }                                                 │
+│                             ││                                     ││   9 │    if ok == true {                                   │
+│                             ││                                     ││  10 │        return 1                                      │
+│                             ││                                     ││  11 │    }                                                 │
+│                             ││                                     ││  12 │    return x                                          │
+│                             ││                                     │╰────────────────────────────────────────────────────────────╯
+│                             ││                                     │╭────────────────────────────────────────────────────────────╮
+│                             ││                                     ││  [1] Rule   [2] Fix: safe   [3] Details                    │
+│                             ││                                     ││                                                            │
+│                             ││                                     ││ Redundant break                                            │
+│                             ││                                     ││ tx0/go:redundant-break · Go · warning                      │
+│                             ││                                     ││                                                            │
+│                             ││                                     ││ What it finds                                              │
+│                             ││                                     ││   A `break` ends a case that would end anyway.             │
+│                             ││                                     ││ Why it matters                                             │
+│                             ││                                     ││   A matter of consistent style; the code works either way. │
+│                             ││                                     ││   Some teams turn this check off.                          │
+╰─────────────────────────────╯╰─────────────────────────────────────╯╰────────────────────────────────────────────────────────────╯
+ [f] Apply fix (safe)  [s] Suppress…  [e] Open in editor  [n] Next finding                      [:] All actions  [?] Keys  [q] Quit

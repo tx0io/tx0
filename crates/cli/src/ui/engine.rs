@@ -7,14 +7,22 @@
 //! files with their ids. The interface applies the same replacements to its
 //! own copy, so a save in a large tree costs the work of one file. Writing the index and
 //! the cache waits until the update is sent.
+//!
+//! A change of `tx0.toml` or of the baseline is read at once, and `r` reads both again
+//! too. Where the system cannot watch the tree, the engine looks for changes every
+//! [`POLL`] while the terminal has the focus, and says so.
 
 use std::collections::HashSet;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 /// How long the engine waits for more changes before it writes its state.
 const QUIET: Duration = Duration::from_millis(150);
+/// How long a change of `tx0.toml` or the baseline may take to be written completely.
+const SETTLE: Duration = Duration::from_millis(60);
+/// How often the tree is looked at for changes where it cannot be watched.
+pub(crate) const POLL: Duration = Duration::from_secs(2);
 
 use tx0_config::Tier;
 use tx0_diagnostics::suppress::Baseline;
@@ -23,7 +31,7 @@ use tx0_index::{Index, Options, Scope};
 use tx0_sys::term::Waker;
 use tx0_sys::watch::{Event, Watcher};
 
-use crate::check::{BASELINE_FILE, Tree, checker};
+use crate::check::{BASELINE_FILE, CONFIG_FILE, Tree, checker, load_config};
 use crate::{Context, Error, State, Target, fix, last, suppress, watch_below, within};
 
 /// What the interface asks for.
@@ -39,6 +47,21 @@ pub(crate) enum Request {
     Suppress { id: String, path: String, reason: String },
     /// Paths changed on disk; `structural` when directories or ignore files did.
     Changed { paths: Vec<String>, structural: bool },
+    /// Whether the tree is watched; when it cannot be, why, and the engine polls instead.
+    Watching(Result<(), String>),
+    /// Whether the terminal has the focus, which polling waits for.
+    Focus(bool),
+}
+
+/// How the interface learns about changes on disk.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Watch {
+    /// Not known yet.
+    #[default]
+    Starting,
+    Watching,
+    /// The system cannot watch the tree, for the reason given; the engine polls.
+    Polling(String),
 }
 
 /// How long a check took and how much of it came from the cache.
@@ -62,6 +85,8 @@ pub(crate) enum Update {
         fresh: Vec<bool>,
         timing: Timing,
         files: usize,
+        /// The tier the findings were checked with, from `tx0.toml` unless chosen.
+        tier: Tier,
     },
     /// The findings of some files replace theirs, with whether each is new and their ids.
     Files {
@@ -74,6 +99,10 @@ pub(crate) enum Update {
     Busy(&'static str),
     /// A message for the status bar.
     Note(String),
+    /// How changes on disk are noticed.
+    Watch(Watch),
+    /// `tx0.toml` cannot be read, with the error, or it can again (`None`).
+    Config(Option<String>),
     Failed(String),
 }
 
@@ -102,15 +131,31 @@ pub(crate) fn spawn(
     (requests, updates)
 }
 
-/// Watches the tree and turns batches of changes into requests. Ends quietly when the
-/// system has no watching; the interface then updates on `r` only.
+/// Watches the tree and turns batches of changes into requests. When the system cannot
+/// watch it, or `TX0_UI_POLL` asks for polling, says why and ends; the engine then polls.
 fn watch(root: &std::path::Path, requests: &Sender<Request>, waker: &Waker) {
     let options = Options::default();
     let mut scope = Scope::new(root, options);
-    let Ok(mut watcher) = Watcher::new(root) else { return };
-    if watch_below(&mut watcher, &mut scope, "").is_err() {
+    let started = if std::env::var_os("TX0_UI_POLL").is_some_and(|v| !v.is_empty() && v != "0") {
+        Err("TX0_UI_POLL is set".to_owned())
+    } else {
+        Watcher::new(root).map_err(|e| e.to_string()).and_then(|mut watcher| {
+            watch_below(&mut watcher, &mut scope, "").map_err(|e| e.to_string())?;
+            Ok(watcher)
+        })
+    };
+    let mut watcher = match started {
+        Ok(watcher) => watcher,
+        Err(why) => {
+            let _ = requests.send(Request::Watching(Err(why)));
+            waker.wake();
+            return;
+        }
+    };
+    if requests.send(Request::Watching(Ok(()))).is_err() {
         return;
     }
+    waker.wake();
     while let Ok(events) = watcher.wait() {
         let structural = events.iter().any(|event| match event {
             Event::Rescan => true,
@@ -149,6 +194,16 @@ struct Engine<'a> {
     /// Keys of the findings of the last recorded check, and the baseline if there is one.
     known: HashSet<String>,
     baseline: Option<Baseline>,
+    /// The tier chosen in the interface, which a reread `tx0.toml` does not change.
+    tier: Option<Tier>,
+    /// The error of the last reading of `tx0.toml`, if it failed.
+    config_error: Option<String>,
+    /// When `tx0.toml` and the baseline last changed, as they were last read.
+    settings_stamp: (Option<SystemTime>, Option<SystemTime>),
+    /// When the tree was last looked at, while it cannot be watched.
+    polling: Option<Instant>,
+    /// Whether the terminal has the focus; polling waits for it.
+    focused: bool,
 }
 
 fn serve(
@@ -161,10 +216,6 @@ fn serve(
     let checker = checker();
     let tree = Tree::open(&target.root, &checker, context, tier)?;
     let state = State::for_root(&target.root, context)?;
-    let known: HashSet<String> =
-        last::load(&state.last).unwrap_or_default().into_iter().map(|entry| entry.identity).collect();
-    let baseline_file = target.root.join(tree.config.baseline.as_deref().unwrap_or(BASELINE_FILE));
-    let baseline = std::fs::read_to_string(baseline_file).ok().and_then(|text| Baseline::decode(&text).ok());
     let index = state.load();
     let scope = Scope::new(&target.root, Options::default());
     let mut engine = Engine {
@@ -177,31 +228,82 @@ fn serve(
         fresh: Vec::new(),
         ids: Vec::new(),
         unsaved: false,
-        known,
-        baseline,
+        known: HashSet::new(),
+        baseline: None,
+        tier,
+        config_error: None,
+        settings_stamp: (None, None),
+        polling: None,
+        focused: true,
     };
+    engine.read_records();
     send(Update::Busy("checking"));
     send(engine.check_all()?);
     // Writing the index and computing all ids waits for a quiet moment, so a burst of
-    // saves is answered at once.
+    // saves is answered at once. Without watching, the tree is looked at every `POLL`
+    // while the terminal has the focus.
     let mut unsettled = false;
     loop {
-        let request = if unsettled {
-            match incoming.recv_timeout(QUIET) {
+        let poll_in = engine.polling.map(|at| POLL.saturating_sub(at.elapsed())).filter(|_| engine.focused);
+        let wait = match (unsettled.then_some(QUIET), poll_in) {
+            (Some(a), Some(b)) => Some(a.min(b)),
+            (a, b) => a.or(b),
+        };
+        let request = match wait {
+            Some(wait) => match incoming.recv_timeout(wait) {
                 Ok(request) => request,
                 Err(RecvTimeoutError::Timeout) => {
-                    engine.settle(send)?;
-                    unsettled = false;
+                    if unsettled {
+                        engine.settle(send)?;
+                        unsettled = false;
+                    }
+                    unsettled |= engine.poll(send)?;
                     continue;
                 }
                 Err(RecvTimeoutError::Disconnected) => break,
-            }
-        } else {
-            match incoming.recv() {
+            },
+            None => match incoming.recv() {
                 Ok(request) => request,
                 Err(_) => break,
-            }
+            },
         };
+        unsettled |= engine.answer(request, incoming, send)?;
+    }
+    Ok(())
+}
+
+impl Engine<'_> {
+    /// Looks at the tree when it cannot be watched and the time has come; returns whether
+    /// something was sent that needs settling.
+    fn poll(&mut self, send: &dyn Fn(Update)) -> Result<bool, Error> {
+        let Some(at) = self.polling else { return Ok(false) };
+        if !self.focused || at.elapsed() < POLL {
+            return Ok(false);
+        }
+        self.polling = Some(Instant::now());
+        if self.settings_changed() {
+            send(Update::Busy("checking"));
+            self.reread(send);
+            send(self.check_all()?);
+            return Ok(false);
+        }
+        Ok(match self.check_changed(&[], true)? {
+            Some(update) => {
+                send(update);
+                true
+            }
+            None => false,
+        })
+    }
+
+    /// Answers a request of the interface or the watcher; returns whether something was
+    /// sent that needs settling.
+    fn answer(
+        &mut self,
+        request: Request,
+        incoming: &Receiver<Request>,
+        send: &dyn Fn(Update),
+    ) -> Result<bool, Error> {
         match request {
             Request::Changed { mut paths, mut structural } => {
                 // Take every change that is already waiting, so a burst is one check.
@@ -209,56 +311,136 @@ fn serve(
                     paths.extend(more);
                     structural |= s;
                 }
-                if let Some(update) = engine.check_changed(&paths, structural)? {
+                if self.names_settings(&paths) {
+                    // Other rules or another baseline: everything is checked again. A file
+                    // being written can be seen empty, so the writing gets a moment to end,
+                    // and the changes that came meanwhile are part of this check.
+                    send(Update::Busy("checking"));
+                    std::thread::sleep(SETTLE);
+                    while let Ok(Request::Changed { .. }) = incoming.try_recv() {}
+                    self.reread(send);
+                    send(self.check_all()?);
+                    return Ok(false);
+                }
+                if let Some(update) = self.check_changed(&paths, structural)? {
                     send(update);
-                    unsettled = true;
+                    return Ok(true);
                 }
             }
             Request::Rerun => {
                 send(Update::Busy("checking"));
-                send(engine.check_all()?);
+                self.reread(send);
+                send(self.check_all()?);
             }
             Request::Tier(tier) => {
                 send(Update::Busy("checking"));
-                engine.tree.config.tier = tier;
-                engine.tree.config.tier_at = None;
-                send(engine.check_all()?);
-                send(Update::Note(format!("tier {}", tier.as_str())));
+                self.tier = Some(tier);
+                self.tree.config.tier = tier;
+                self.tree.config.tier_at = None;
+                send(self.check_all()?);
+                send(Update::Note(format!("Checked with tier {}.", tier.as_str())));
+            }
+            Request::Watching(Ok(())) => send(Update::Watch(Watch::Watching)),
+            Request::Watching(Err(why)) => {
+                self.polling = Some(Instant::now());
+                send(Update::Watch(Watch::Polling(why)));
+            }
+            Request::Focus(now) => {
+                // Coming back to the terminal looks at once.
+                if now && !self.focused && self.polling.is_some() {
+                    self.polling = Instant::now().checked_sub(POLL);
+                    self.polling.get_or_insert_with(Instant::now);
+                }
+                self.focused = now;
             }
             Request::Fix { id, path, unsafe_too } => {
-                let note = match engine.fix(&id, &path, unsafe_too) {
+                let note = match self.fix(&id, &path, unsafe_too) {
                     Ok(note) => note,
-                    Err(error) => format!("not fixed: {error}"),
+                    Err(error) => format!("Not fixed: {error}"),
                 };
-                if let Some(update) = engine.check_changed(&[path], false)? {
+                if let Some(update) = self.check_changed(&[path], false)? {
                     send(update);
                 }
                 send(Update::Note(note));
-                unsettled = true;
+                return Ok(true);
             }
             Request::Suppress { id, path, reason } => {
-                let note = match suppress::suppress_in(
-                    &engine.tree,
-                    std::slice::from_ref(&path),
-                    &id,
-                    &reason,
-                    None,
-                ) {
-                    Ok(done) => format!("suppressed {} at {}:{}", done.id, done.path, done.line),
-                    Err(error) => format!("not suppressed: {error}"),
+                let paths = std::slice::from_ref(&path);
+                let note = match suppress::suppress_in(&self.tree, paths, &id, &reason, None) {
+                    Ok(done) => {
+                        format!(
+                            "Suppressed {} with a comment above line {} of {}.",
+                            done.id, done.line, done.path
+                        )
+                    }
+                    Err(error) => format!("Not suppressed: {error}"),
                 };
-                if let Some(update) = engine.check_changed(&[path], false)? {
+                if let Some(update) = self.check_changed(&[path], false)? {
                     send(update);
                 }
                 send(Update::Note(note));
-                unsettled = true;
+                return Ok(true);
             }
         }
+        Ok(false)
     }
-    Ok(())
-}
+    /// The baseline's path relative to the root.
+    fn baseline_path(&self) -> String {
+        self.tree.config.baseline.clone().unwrap_or_else(|| BASELINE_FILE.to_owned())
+    }
 
-impl Engine<'_> {
+    /// Whether `paths` name `tx0.toml` or the baseline.
+    fn names_settings(&self, paths: &[String]) -> bool {
+        let baseline = self.baseline_path();
+        paths.iter().any(|p| p == CONFIG_FILE || *p == baseline)
+    }
+
+    /// When `tx0.toml` and the baseline last changed.
+    fn stamp(&self) -> (Option<SystemTime>, Option<SystemTime>) {
+        let root = &self.target.root;
+        let stamp = |name: &str| std::fs::metadata(root.join(name)).and_then(|m| m.modified()).ok();
+        (stamp(CONFIG_FILE), stamp(&self.baseline_path()))
+    }
+
+    /// Whether `tx0.toml` or the baseline changed since they were read, for polling.
+    fn settings_changed(&self) -> bool {
+        self.stamp() != self.settings_stamp
+    }
+
+    /// Reads the last recorded check and the baseline, which tell new findings.
+    fn read_records(&mut self) {
+        self.known =
+            last::load(&self.state.last).unwrap_or_default().into_iter().map(|e| e.identity).collect();
+        let file = self.target.root.join(self.baseline_path());
+        self.baseline = std::fs::read_to_string(file).ok().and_then(|text| Baseline::decode(&text).ok());
+        self.settings_stamp = self.stamp();
+    }
+
+    /// Reads `tx0.toml` and the baseline again. A configuration with an error is reported
+    /// and the last good one stays in use.
+    fn reread(&mut self, send: &dyn Fn(Update)) {
+        match load_config(&self.target.root, self.tree.checker) {
+            Ok(mut config) => {
+                if let Some(tier) = self.tier {
+                    config.tier = tier;
+                    config.tier_at = None;
+                }
+                self.tree.config = config;
+                if self.config_error.take().is_some() {
+                    send(Update::Config(None));
+                }
+            }
+            Err(error) => {
+                // Paths in the error are shown relative to the root, as everywhere else.
+                let root = format!("{}{}", self.target.root.display(), std::path::MAIN_SEPARATOR);
+                let text = error.to_string().replace(&root, "");
+                self.config_error = Some(text.clone());
+                send(Update::Config(Some(text)));
+            }
+        }
+        self.read_records();
+    }
+
     fn is_fresh(&self, finding: &Finding) -> bool {
         if self.baseline.as_ref().is_some_and(|b| b.contains(finding)) {
             return false;
@@ -294,7 +476,8 @@ impl Engine<'_> {
             ids: self.ids.clone(),
             fresh: self.fresh.clone(),
             timing,
-            files: files.len(),
+            files: report.checked,
+            tier: self.tree.config.tier,
         })
     }
 
@@ -373,7 +556,7 @@ impl Engine<'_> {
             return Err(Error::Invalid(reason.clone()));
         }
         fix::write(&self.tree, &fixed)?;
-        Ok(format!("fixed {id} in {path}"))
+        Ok(format!("Fixed {id} in {path}."))
     }
 }
 

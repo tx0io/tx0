@@ -1,19 +1,28 @@
 //! `tx0 ui`: an interactive terminal interface for browsing findings and acting on them.
 //!
-//! The interface runs on the main thread and only draws and reacts to keys. Checking,
-//! watching and writing files happen in the [`engine`], which sends findings as they
-//! change. Frames are drawn only when something changed: while nothing happens, the
+//! The interface runs on the main thread and only draws and reacts to keys and clicks.
+//! Checking, watching and writing files happen in the [`engine`], which sends findings as
+//! they change. Frames are drawn only when something changed: while nothing happens, the
 //! process waits in the kernel and uses no time at all.
+//!
+//! Every action has a name ([`action`]): the buttons at the bottom show those that apply
+//! to the selected finding, the chips at the top the filters, and the command palette all
+//! of them, with their keys. Nothing needs to be known beforehand.
 
 // Cell positions are `u16`, as terminals count them; values are limited to the screen
 // before they are narrowed.
 #![allow(clippy::cast_possible_truncation)]
 
+mod action;
 mod engine;
 mod highlight;
 mod model;
 mod theme;
 mod view;
+mod words;
+
+#[cfg(test)]
+mod frames;
 
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::env;
@@ -32,7 +41,8 @@ use tx0_tui::{ColorEnv, ColorMode, Event, Key, KeyCode, Mods, Mouse, MouseKind, 
 
 use crate::check::{Tree, checker};
 use crate::{Context, Error, Target};
-use engine::{Request, Timing, Update};
+use action::{Action, Picked, Picker};
+use engine::{Request, Timing, Update, Watch};
 use highlight::Highlighted;
 use model::{Item, Model};
 use theme::Theme;
@@ -46,21 +56,29 @@ files: a save shows its findings at once. PATHs limit it to some files and direc
   --root DIR    the root of the tree, as for `tx0 check`
   --tier T      use tier T instead of the one in tx0.toml
 
+The buttons at the bottom act on the selected finding, the chips at the top filter and
+group the findings, and : (or ctrl-p) opens a palette of every action, searched by name.
+Each button and chip shows its key in brackets; a click does the same.
+
 keys:
   j k, down up    next and previous row          tab, shift-tab   next and previous pane
   n N             next and previous finding      g G, home end    first and last row
   enter, l        open the selected row          esc, h           back towards the left
   /               search the rows                o                group by file, rule,
   L               lowest level shown                              language, level, tier,
-  d               new findings only, or all                       or new and existing
+  d               new findings only, or all                       or new and known
+  x               clear the search and filters   t                next tier
   f               apply the fix                  s                suppress, with a reason
   e               open in $EDITOR at the line    y                copy the finding's id
-  t               next tier                      r                check everything again
-  1 2 3           rule, fix and details          ?                all keys
-  q               quit                           mouse            select and scroll
+  r               check again, reread tx0.toml   1 2 3            rule, fix and details
+  : ctrl-p        all actions, by name           ?                all keys
+  q               quit                           mouse            click, select, scroll
 
-A fix that may change behaviour asks before it is applied. With --timings, frame and update
-times and the peak memory are printed when the interface ends.
+A fix that may change behaviour asks before it is applied. A change of tx0.toml or of the
+baseline is read at once. Where the system cannot watch the files, tx0 ui looks for
+changes every 2 seconds and says so; TX0_UI_POLL=1 asks for that, for file systems
+where watching does not work. With --timings, frame and update times and the peak
+memory are printed when the interface ends.
 
 Colors follow NO_COLOR, COLORTERM and TERM. A finding is new when it is neither in the
 baseline nor in the last check that `tx0 check --delta` recorded.
@@ -78,16 +96,18 @@ const KEYS: &[tx0_tui::widgets::HelpSection<'static>] = &[
             ("tab", "next pane"),
             ("enter l", "open the row"),
             ("esc h", "back"),
-            ("mouse", "select, scroll"),
+            ("mouse", "click, select, scroll"),
+            ("shift-drag", "select text"),
         ],
     },
     tx0_tui::widgets::HelpSection {
         title: "Show",
         keys: &[
             ("/", "search the rows"),
-            ("o", "group by file, rule, language, level, tier, delta"),
+            ("o", "group by file, rule, language, level, tier, new"),
             ("L", "lowest level shown"),
             ("d", "new findings only"),
+            ("x", "clear search and filters"),
             ("t", "next tier"),
             ("1 2 3", "rule, fix, details"),
         ],
@@ -100,6 +120,7 @@ const KEYS: &[tx0_tui::widgets::HelpSection<'static>] = &[
             ("e", "open in $EDITOR"),
             ("y", "copy the id"),
             ("r", "check again"),
+            (": ctrl-p", "all actions, by name"),
             ("q", "quit"),
         ],
     },
@@ -131,9 +152,11 @@ pub(crate) enum Mode {
     Normal,
     Search(InputLine),
     Reason(InputLine),
-    /// Waiting for y or n before applying an unsafe fix.
+    /// Waiting for a yes before applying a fix that may change behaviour.
     Confirm,
     Help,
+    /// The command palette or the menu of a chip.
+    Picker(Picker),
 }
 
 /// A file's text with what the views need of it.
@@ -150,6 +173,13 @@ pub(crate) struct Hits {
     pub(crate) findings: Rect,
     pub(crate) detail: Rect,
     pub(crate) tabs: Vec<Rect>,
+    /// Buttons and chips, with what a click on them does.
+    pub(crate) buttons: Vec<(Rect, Action)>,
+    /// The open picker, and the region of each of its shown entries.
+    pub(crate) picker: Rect,
+    pub(crate) picker_rows: Vec<(Rect, usize)>,
+    /// The first-run hint.
+    pub(crate) hint: Rect,
 }
 
 /// The status of checking, for the status bar.
@@ -160,6 +190,9 @@ pub(crate) struct Status {
     pub(crate) busy: Option<(&'static str, Instant)>,
     pub(crate) note: Option<(String, Instant)>,
     pub(crate) failed: Option<String>,
+    pub(crate) watch: Watch,
+    /// Why `tx0.toml` cannot be read, while it cannot.
+    pub(crate) config: Option<String>,
     pub(crate) frame: Option<Duration>,
     pub(crate) bytes: usize,
 }
@@ -177,12 +210,14 @@ pub(crate) struct App {
     pub(crate) status: Status,
     pub(crate) hits: Hits,
     pub(crate) show_timings: bool,
+    /// Whether the first-run hint is shown, and the file that remembers it was read.
+    pub(crate) hint: bool,
+    hint_file: Option<PathBuf>,
     sources: HashMap<String, Source>,
     /// Paths of `sources`, oldest first.
     source_order: VecDeque<String>,
-    cards: HashMap<String, String>,
     requests: Sender<Request>,
-    pending_fix: Option<(String, String)>,
+    pub(crate) pending_fix: Option<(String, String)>,
     quit: bool,
     /// Until when changed findings are highlighted.
     flash_until: Option<Instant>,
@@ -197,6 +232,8 @@ pub(crate) const FLASH: Duration = Duration::from_millis(900);
 const NOTE: Duration = Duration::from_secs(4);
 /// Sources kept in memory.
 const SOURCES: usize = 256;
+/// The file in the cache directory whose presence means the first-run hint was read.
+const HINT_FILE: &str = "ui-hint-read";
 
 /// Runs the interface until the user quits.
 pub(crate) fn run(target: &Target, options: &Options, context: &Context) -> Result<(), Error> {
@@ -225,29 +262,11 @@ pub(crate) fn run(target: &Target, options: &Options, context: &Context) -> Resu
     let checker = checker();
     let tier = Tree::open(&target.root, &checker, context, options.tier)?.config.tier;
     let (requests, updates) = engine::spawn(target.clone(), context.clone(), options.tier, session.waker());
-    let mut app = App {
-        model: Model::default(),
-        theme: Theme::new(dark, mode),
-        checker,
-        root: target.root.clone(),
-        tier,
-        focus: Pane::Rows,
-        tab: Tab::Rule,
-        detail_scroll: 0,
-        mode: Mode::Normal,
-        status: Status::default(),
-        hits: Hits::default(),
-        show_timings: context.timings,
-        sources: HashMap::new(),
-        source_order: VecDeque::new(),
-        cards: HashMap::new(),
-        requests,
-        pending_fix: None,
-        quit: false,
-        flash_until: None,
-        frame_times: Vec::new(),
-        update_times: Vec::new(),
-    };
+    let mut app = App::new(checker, Theme::new(dark, mode), target.root.clone(), tier, requests);
+    app.show_timings = context.timings;
+    let hint_file = context.cache.join(HINT_FILE);
+    app.hint = !hint_file.exists();
+    app.hint_file = Some(hint_file);
     let result = app.event_loop(&mut session, &updates).map_err(io);
     drop(session);
     if context.timings {
@@ -264,6 +283,39 @@ enum Effect {
 }
 
 impl App {
+    pub(crate) fn new(
+        checker: Checker,
+        theme: Theme,
+        root: PathBuf,
+        tier: Tier,
+        requests: Sender<Request>,
+    ) -> Self {
+        Self {
+            model: Model::default(),
+            theme,
+            checker,
+            root,
+            tier,
+            focus: Pane::Rows,
+            tab: Tab::Rule,
+            detail_scroll: 0,
+            mode: Mode::Normal,
+            status: Status::default(),
+            hits: Hits::default(),
+            show_timings: false,
+            hint: false,
+            hint_file: None,
+            sources: HashMap::new(),
+            source_order: VecDeque::new(),
+            requests,
+            pending_fix: None,
+            quit: false,
+            flash_until: None,
+            frame_times: Vec::new(),
+            update_times: Vec::new(),
+        }
+    }
+
     fn event_loop(&mut self, session: &mut Session, updates: &Receiver<Update>) -> std::io::Result<()> {
         let mut dirty = true;
         loop {
@@ -292,7 +344,7 @@ impl App {
                     Effect::None => {}
                     Effect::Copy(text) => {
                         session.write_raw(&osc52(&text))?;
-                        self.note(format!("copied {text}"));
+                        self.note(format!("Sent {text} to the terminal's clipboard."));
                     }
                     Effect::Edit(path, line, column) => {
                         session.suspend()?;
@@ -353,6 +405,11 @@ impl App {
         self.status.note = Some((text, Instant::now()));
     }
 
+    /// The message shown now, if one is still fresh.
+    pub(crate) fn current_note(&self) -> Option<&str> {
+        self.status.note.as_ref().filter(|(_, at)| at.elapsed() < NOTE).map(|(text, _)| text.as_str())
+    }
+
     fn item(&self, finding: tx0_diagnostics::Finding, id: String, fresh: bool) -> Item {
         let language = self
             .checker
@@ -366,7 +423,7 @@ impl App {
 
     fn apply(&mut self, update: Update) {
         match update {
-            Update::All { findings, ids, fresh, timing, files } => {
+            Update::All { findings, ids, fresh, timing, files, tier } => {
                 let first = self.model.items.is_empty() && self.status.timing.is_none();
                 let before: HashSet<String> = self.model.items.iter().map(|i| i.id.clone()).collect();
                 let now = Instant::now();
@@ -392,6 +449,7 @@ impl App {
                 self.status.timing = Some(timing);
                 self.status.files = files;
                 self.status.busy = None;
+                self.tier = tier;
             }
             Update::Files { replaced, timing } => {
                 self.update_times.push(timing.millis);
@@ -434,6 +492,13 @@ impl App {
                 self.status.busy = None;
                 self.note(text);
             }
+            Update::Watch(watch) => self.status.watch = watch,
+            Update::Config(error) => {
+                if error.is_none() && self.status.config.is_some() {
+                    self.note("tx0.toml reads again; its settings are in use.".into());
+                }
+                self.status.config = error;
+            }
             Update::Failed(text) => {
                 self.status.busy = None;
                 self.status.failed = Some(text);
@@ -462,19 +527,6 @@ impl App {
         self.sources.get(path)
     }
 
-    /// The rule card of `explain`, kept per rule.
-    pub(crate) fn card(&mut self, rule: &str) -> &str {
-        if !self.cards.contains_key(rule) {
-            let text = if rule == tx0_rule::SUPPRESSION_RULE {
-                "tx0/core:suppression\nfinds: suppression comments that cannot be read, give no reason, have expired or match no finding\nfix: correct or remove the comment\n".to_owned()
-            } else {
-                crate::explain::rule_card(&self.checker, rule).unwrap_or_else(|e| e.to_string())
-            };
-            self.cards.insert(rule.to_owned(), text);
-        }
-        &self.cards[rule]
-    }
-
     fn send(&mut self, request: Request) {
         if let Request::Rerun | Request::Tier(_) = request {
             self.status.busy = Some(("checking", Instant::now()));
@@ -487,20 +539,30 @@ impl App {
     fn handle(&mut self, event: &Event) -> Effect {
         match event {
             Event::Key(key) => self.key(*key),
-            Event::Mouse(mouse) => {
-                self.mouse(*mouse);
-                Effect::None
-            }
+            Event::Mouse(mouse) => self.mouse(*mouse),
             Event::Paste(text) => {
-                if let Mode::Search(line) | Mode::Reason(line) = &mut self.mode {
-                    line.insert(text);
-                    if matches!(self.mode, Mode::Search(_)) {
-                        self.search_changed();
+                match &mut self.mode {
+                    Mode::Search(line) | Mode::Reason(line) => {
+                        line.insert(text);
+                        if matches!(self.mode, Mode::Search(_)) {
+                            self.search_changed();
+                        }
                     }
+                    Mode::Picker(picker) => {
+                        if let Some(line) = &mut picker.query {
+                            line.insert(text);
+                            picker.filter();
+                        }
+                    }
+                    _ => {}
                 }
                 Effect::None
             }
-            Event::Focus(_) | Event::Reply(_) => Effect::None,
+            Event::Focus(focused) => {
+                self.send(Request::Focus(*focused));
+                Effect::None
+            }
+            Event::Reply(_) => Effect::None,
         }
     }
 
@@ -515,25 +577,37 @@ impl App {
     }
 
     fn key(&mut self, key: Key) -> Effect {
-        if self.modal_key(key) {
-            return Effect::None;
+        if self.hint {
+            self.dismiss_hint();
+            // The keys that answer the hint do nothing else; any other key goes on.
+            if matches!(key.code, KeyCode::Enter | KeyCode::Esc | KeyCode::Char(' ')) {
+                return Effect::None;
+            }
+        }
+        if let Some(effect) = self.modal_key(key) {
+            return effect;
         }
         self.normal_key(key)
     }
 
-    /// Keys while typing, confirming or reading the help; true when the key was taken.
-    fn modal_key(&mut self, key: Key) -> bool {
+    /// Hides the first-run hint for good.
+    fn dismiss_hint(&mut self) {
+        self.hint = false;
+        if let Some(file) = &self.hint_file {
+            if let Some(dir) = file.parent() {
+                let _ = std::fs::create_dir_all(dir);
+            }
+            let _ = std::fs::write(file, "The first-run hint of tx0 ui was read.\n");
+        }
+    }
+
+    /// Keys while typing, confirming, choosing or reading the help; `None` when the key is
+    /// for the normal mode.
+    fn modal_key(&mut self, key: Key) -> Option<Effect> {
         match &mut self.mode {
             Mode::Search(line) => match line.handle(key) {
-                InputAction::Submit => {
-                    self.mode = Mode::Normal;
-                    self.focus = Pane::Rows;
-                }
-                InputAction::Cancel => {
-                    self.mode = Mode::Normal;
-                    self.model.filters.query.clear();
-                    self.model.rebuild();
-                }
+                InputAction::Submit => return Some(self.run(Action::Submit)),
+                InputAction::Cancel => return Some(self.run(Action::Cancel)),
                 InputAction::Changed => self.search_changed(),
                 InputAction::Moved => {}
                 InputAction::Ignored => match key.code {
@@ -543,69 +617,64 @@ impl App {
                 },
             },
             Mode::Reason(line) => match line.handle(key) {
-                InputAction::Submit => {
-                    let reason = line.text.trim().to_owned();
-                    self.mode = Mode::Normal;
-                    if reason.is_empty() {
-                        self.note("a suppression needs a reason".into());
-                    } else if let Some(item) = self.model.selected_item() {
-                        let (id, path) = (item.id.clone(), item.finding.path.clone());
-                        self.send(Request::Suppress { id, path, reason });
-                    }
-                }
-                InputAction::Cancel => self.mode = Mode::Normal,
+                InputAction::Submit => return Some(self.run(Action::Submit)),
+                InputAction::Cancel => return Some(self.run(Action::Cancel)),
                 _ => {}
             },
             Mode::Confirm => {
-                if key.is_char('y') {
-                    if let Some((id, path)) = self.pending_fix.take() {
-                        self.send(Request::Fix { id, path, unsafe_too: true });
-                    }
+                return Some(if key.code == KeyCode::Enter || key.is_char('y') {
+                    self.run(Action::Confirm)
                 } else {
-                    self.pending_fix = None;
-                    self.note("not fixed".into());
-                }
-                self.mode = Mode::Normal;
+                    self.run(Action::Cancel)
+                });
             }
             Mode::Help => {
                 if key.code == KeyCode::Esc || key.is_char('?') || key.is_char('q') {
                     self.mode = Mode::Normal;
                 }
             }
-            Mode::Normal => return false,
+            Mode::Picker(picker) => match picker.key(key) {
+                Picked::Run(action) => {
+                    self.mode = Mode::Normal;
+                    return Some(self.run(action));
+                }
+                Picked::Close => self.mode = Mode::Normal,
+                Picked::Stay => {}
+            },
+            Mode::Normal => return None,
         }
-        true
+        Some(Effect::None)
     }
 
     /// Keys of the normal mode: moving, showing and acting.
     fn normal_key(&mut self, key: Key) -> Effect {
-        if key.is_ctrl('c') || key.is_char('q') {
-            self.quit = true;
-            return Effect::None;
+        if key.is_ctrl('c') {
+            return self.run(Action::Quit);
+        }
+        if key.is_ctrl('p') {
+            return self.run(Action::Palette);
         }
         let page = isize::try_from(usize::from(self.list_height()) / 2).unwrap_or(10).max(1);
-        match key.code {
-            KeyCode::Char('?') => self.mode = Mode::Help,
-            KeyCode::Char('/') => {
-                self.mode = Mode::Search(InputLine::new(&self.model.filters.query));
-                self.focus = Pane::Rows;
+        let action = match key.code {
+            KeyCode::Char('q') => Action::Quit,
+            KeyCode::Char('?') => Action::Help,
+            KeyCode::Char(':') => Action::Palette,
+            KeyCode::Char('/') => Action::Search,
+            KeyCode::Char('x') => Action::ClearFilters,
+            KeyCode::Tab => Action::NextPane,
+            KeyCode::BackTab => {
+                self.focus = self.next_pane(false);
+                return Effect::None;
             }
-            KeyCode::Tab => self.focus = self.next_pane(true),
-            KeyCode::BackTab => self.focus = self.next_pane(false),
-            KeyCode::Char('j') | KeyCode::Down => self.move_selection(1),
-            KeyCode::Char('k') | KeyCode::Up => self.move_selection(-1),
-            KeyCode::Char('d') if key.mods.contains(Mods::CTRL) => self.move_selection(page),
-            KeyCode::Char('u') if key.mods.contains(Mods::CTRL) => self.move_selection(-page),
-            KeyCode::PageDown => self.move_selection(page * 2),
-            KeyCode::PageUp => self.move_selection(-page * 2),
-            KeyCode::Char('g') | KeyCode::Home => self.move_selection(isize::MIN / 2),
-            KeyCode::Char('G') | KeyCode::End => self.move_selection(isize::MAX / 2),
-            KeyCode::Enter | KeyCode::Char('l') | KeyCode::Right => {
-                self.focus = match self.focus {
-                    Pane::Rows => Pane::Findings,
-                    Pane::Findings | Pane::Detail => Pane::Detail,
-                };
-            }
+            KeyCode::Char('j') | KeyCode::Down => return self.moved(1),
+            KeyCode::Char('k') | KeyCode::Up => return self.moved(-1),
+            KeyCode::Char('d') if key.mods.contains(Mods::CTRL) => return self.moved(page),
+            KeyCode::Char('u') if key.mods.contains(Mods::CTRL) => return self.moved(-page),
+            KeyCode::PageDown => return self.moved(page * 2),
+            KeyCode::PageUp => return self.moved(-page * 2),
+            KeyCode::Char('g') | KeyCode::Home => return self.moved(isize::MIN / 2),
+            KeyCode::Char('G') | KeyCode::End => return self.moved(isize::MAX / 2),
+            KeyCode::Enter | KeyCode::Char('l') | KeyCode::Right => Action::Open,
             KeyCode::Esc | KeyCode::Char('h') | KeyCode::Left => {
                 if self.focus == Pane::Rows && !self.model.filters.query.is_empty() {
                     self.model.filters.query.clear();
@@ -615,58 +684,126 @@ impl App {
                     Pane::Detail => Pane::Findings,
                     Pane::Findings | Pane::Rows => Pane::Rows,
                 };
+                return Effect::None;
             }
-            KeyCode::Char('n') => self.step(true),
-            KeyCode::Char('N') => self.step(false),
-            KeyCode::Char('o') => {
+            KeyCode::Char('n') => Action::NextFinding,
+            KeyCode::Char('N') => Action::PreviousFinding,
+            KeyCode::Char('o') => Action::CycleGroup,
+            KeyCode::Char('L') => Action::CycleLevel,
+            KeyCode::Char('d') => Action::ToggleNew,
+            KeyCode::Char('t') => Action::CycleTier,
+            KeyCode::Char('r') => Action::Rerun,
+            KeyCode::Char('1') => Action::Tab(Tab::Rule),
+            KeyCode::Char('2') => Action::Tab(Tab::Fix),
+            KeyCode::Char('3') => Action::Tab(Tab::Details),
+            KeyCode::Char('f') => Action::Fix,
+            KeyCode::Char('s') => Action::Suppress,
+            KeyCode::Char('y') => Action::CopyId,
+            KeyCode::Char('e') => Action::Edit,
+            _ => return Effect::None,
+        };
+        self.run(action)
+    }
+
+    fn moved(&mut self, delta: isize) -> Effect {
+        self.move_selection(delta);
+        Effect::None
+    }
+
+    /// Does what an action says, from a key, a button, a menu or the palette.
+    #[allow(clippy::too_many_lines)]
+    fn run(&mut self, action: Action) -> Effect {
+        match action {
+            Action::Quit => self.quit = true,
+            Action::Help => self.mode = Mode::Help,
+            Action::Palette => self.mode = Mode::Picker(Picker::palette(action::palette_entries(self))),
+            Action::Search => {
+                self.mode = Mode::Search(InputLine::new(&self.model.filters.query));
+                self.focus = Pane::Rows;
+            }
+            Action::ClearFilters => {
+                if self.model.filters_active() {
+                    self.model.clear_filters();
+                    self.note("Showing all findings: the search and the filters are cleared.".into());
+                }
+            }
+            Action::NextPane => self.focus = self.next_pane(true),
+            Action::Open => {
+                self.focus = match self.focus {
+                    Pane::Rows => Pane::Findings,
+                    Pane::Findings | Pane::Detail => Pane::Detail,
+                };
+            }
+            Action::NextFinding => self.step(true),
+            Action::PreviousFinding => self.step(false),
+            Action::CycleGroup => {
                 let next = self.model.group().next();
-                self.model.set_group(next);
-                self.note(format!("grouped by {}", next.title().to_lowercase()));
+                self.run(Action::Group(next));
+                let after = action::group_noun(next.next());
+                self.note(format!(
+                    "Grouped by {}. Press o again to group by {after}.",
+                    action::group_noun(next)
+                ));
             }
-            KeyCode::Char('L') => {
-                self.model.filters.level = match self.model.filters.level {
+            Action::Group(group) => {
+                self.model.set_group(group);
+                self.note(format!("Grouped by {}.", action::group_noun(group)));
+            }
+            Action::GroupMenu => self.open_menu("Group findings by", action::group_entries(self), action),
+            Action::CycleLevel => {
+                let next = match self.model.filters.level {
                     None => Some(Severity::Warning),
                     Some(Severity::Warning) => Some(Severity::Error),
                     Some(_) => None,
                 };
-                self.model.rebuild();
-                let shown = self.model.filters.level.map_or("all levels", Severity::as_str);
-                self.note(format!(
-                    "showing {shown}{}",
-                    if shown == "all levels" { "" } else { " and above" }
-                ));
+                self.run(Action::Level(next));
             }
-            KeyCode::Char('d') => {
-                self.model.filters.only_new = !self.model.filters.only_new;
+            Action::Level(level) => {
+                self.model.filters.level = level;
                 self.model.rebuild();
-                self.note(if self.model.filters.only_new {
-                    "new findings only".into()
+                self.note(format!("Level: showing {}.", action::level_words(level)));
+            }
+            Action::LevelMenu => {
+                self.open_menu("Show findings of level", action::level_entries(self), action);
+            }
+            Action::ToggleNew => {
+                self.run(Action::OnlyNew(!self.model.filters.only_new));
+            }
+            Action::OnlyNew(only) => {
+                self.model.filters.only_new = only;
+                self.model.rebuild();
+                self.note(if only {
+                    "Showing only new findings: not in the baseline or the last recorded check.".into()
                 } else {
-                    "all findings".into()
+                    "Showing all findings, new and known.".into()
                 });
             }
-            KeyCode::Char('t') => {
+            Action::NewMenu => self.open_menu("Show", action::new_entries(self), action),
+            Action::CycleTier => {
                 let i = Tier::ALL.iter().position(|t| *t == self.tier).unwrap_or(0);
-                self.tier = Tier::ALL[(i + 1) % Tier::ALL.len()];
-                let tier = self.tier;
+                self.run(Action::Tier(Tier::ALL[(i + 1) % Tier::ALL.len()]));
+            }
+            Action::Tier(tier) => {
+                self.tier = tier;
                 self.send(Request::Tier(tier));
             }
-            KeyCode::Char('r') => self.send(Request::Rerun),
-            KeyCode::Char('1') => self.set_tab(Tab::Rule),
-            KeyCode::Char('2') => self.set_tab(Tab::Fix),
-            KeyCode::Char('3') => self.set_tab(Tab::Details),
-            KeyCode::Char('f') => self.fix(),
-            KeyCode::Char('s') => {
+            Action::TierMenu => {
+                self.open_menu("Check with the rules of tier", action::tier_entries(self), action);
+            }
+            Action::Rerun => self.send(Request::Rerun),
+            Action::Tab(tab) => self.set_tab(tab),
+            Action::Fix => self.fix(),
+            Action::Suppress => {
                 if self.model.selected_item().is_some() {
                     self.mode = Mode::Reason(InputLine::default());
                 }
             }
-            KeyCode::Char('y') => {
+            Action::CopyId => {
                 if let Some(item) = self.model.selected_item() {
                     return Effect::Copy(item.id.clone());
                 }
             }
-            KeyCode::Char('e') => {
+            Action::Edit => {
                 if let Some(item) = self.model.selected_item() {
                     let (path, start) = (item.finding.path.clone(), item.finding.span.start);
                     let (line, column) = self.source(&path, false).map_or((1, 1), |s| {
@@ -676,9 +813,45 @@ impl App {
                     return Effect::Edit(path, line, column);
                 }
             }
-            _ => {}
+            Action::Confirm => {
+                self.mode = Mode::Normal;
+                if let Some((id, path)) = self.pending_fix.take() {
+                    self.send(Request::Fix { id, path, unsafe_too: true });
+                }
+            }
+            Action::Submit => match std::mem::replace(&mut self.mode, Mode::Normal) {
+                Mode::Search(_) => self.focus = Pane::Rows,
+                Mode::Reason(line) => {
+                    let reason = line.text.trim().to_owned();
+                    if reason.is_empty() {
+                        self.note("Not suppressed: a suppression needs a reason, so others know why.".into());
+                    } else if let Some(item) = self.model.selected_item() {
+                        let (id, path) = (item.id.clone(), item.finding.path.clone());
+                        self.send(Request::Suppress { id, path, reason });
+                    }
+                }
+                other => self.mode = other,
+            },
+            Action::Cancel => match std::mem::replace(&mut self.mode, Mode::Normal) {
+                Mode::Search(_) => {
+                    self.model.filters.query.clear();
+                    self.model.rebuild();
+                }
+                Mode::Confirm => {
+                    self.pending_fix = None;
+                    self.note("Not fixed; the file is unchanged.".into());
+                }
+                Mode::Reason(_) => self.note("Not suppressed.".into()),
+                _ => {}
+            },
+            Action::DismissHint => self.dismiss_hint(),
         }
         Effect::None
+    }
+
+    fn open_menu(&mut self, title: &str, entries: Vec<action::Entry>, chip: Action) {
+        let anchor = self.hits.buttons.iter().find(|(_, a)| *a == chip).map(|(r, _)| *r);
+        self.mode = Mode::Picker(Picker::menu(title, entries, anchor));
     }
 
     fn set_tab(&mut self, tab: Tab) {
@@ -698,10 +871,13 @@ impl App {
         let Some(item) = self.model.selected_item() else { return };
         let (id, path) = (item.id.clone(), item.finding.path.clone());
         match item.finding.fix.as_ref().map(|f| f.applicability) {
-            None => self.note("this finding has no fix; see the rule (1) for what to do".into()),
+            None => {
+                self.set_tab(Tab::Rule);
+                self.note("This finding has no automatic fix; the Rule tab says what to do.".into());
+            }
             Some(Applicability::Suggestion) => {
                 self.set_tab(Tab::Fix);
-                self.note("the fix is a suggestion to complete by hand".into());
+                self.note("The fix is a suggestion to finish by hand; the Fix tab shows it.".into());
             }
             Some(Applicability::Safe) => self.send(Request::Fix { id, path, unsafe_too: false }),
             Some(Applicability::Unsafe) => {
@@ -743,13 +919,33 @@ impl App {
         self.detail_scroll = 0;
     }
 
-    fn mouse(&mut self, mouse: Mouse) {
+    fn mouse(&mut self, mouse: Mouse) -> Effect {
         let Mouse { kind, x, y, .. } = mouse;
         let scroll = match kind {
             MouseKind::ScrollDown => 3,
             MouseKind::ScrollUp => -3,
             _ => 0,
         };
+        if let Mode::Picker(picker) = &mut self.mode {
+            if scroll != 0 {
+                picker.state.move_by(scroll, picker.shown.len());
+                return Effect::None;
+            }
+            if kind != MouseKind::Down(Button::Left) {
+                return Effect::None;
+            }
+            let hit = self.hits.picker_rows.iter().find(|(r, _)| r.contains(x, y)).map(|(_, i)| *i);
+            if let Some(action) =
+                hit.and_then(|i| picker.shown.get(i)).map(|(e, _)| picker.entries[*e].action)
+            {
+                self.mode = Mode::Normal;
+                return self.run(action);
+            }
+            if !self.hits.picker.contains(x, y) {
+                self.mode = Mode::Normal;
+            }
+            return Effect::None;
+        }
         let (rows, findings, detail) = (self.hits.rows, self.hits.findings, self.hits.detail);
         if scroll != 0 {
             if rows.contains(x, y) {
@@ -761,10 +957,23 @@ impl App {
             } else if detail.contains(x, y) {
                 self.detail_scroll = self.detail_scroll.saturating_add_signed(scroll);
             }
-            return;
+            return Effect::None;
         }
         if kind != MouseKind::Down(Button::Left) {
-            return;
+            return Effect::None;
+        }
+        if self.hint {
+            self.dismiss_hint();
+            if self.hits.hint.contains(x, y) {
+                return Effect::None;
+            }
+        }
+        if let Some(action) = self.hits.buttons.iter().find(|(r, _)| r.contains(x, y)).map(|(_, a)| *a) {
+            // A click on a prompt's buttons answers the prompt; elsewhere it leaves it.
+            return self.run(action);
+        }
+        if !matches!(self.mode, Mode::Normal) {
+            return Effect::None;
         }
         if let Some(i) = self.hits.tabs.iter().position(|r| r.contains(x, y)) {
             self.set_tab([Tab::Rule, Tab::Fix, Tab::Details][i.min(2)]);
@@ -786,6 +995,7 @@ impl App {
         } else if detail.contains(x, y) {
             self.focus = Pane::Detail;
         }
+        Effect::None
     }
 }
 
