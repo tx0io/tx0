@@ -39,9 +39,8 @@ impl Rule for IdenticalBranches {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
         let scopes = Scopes::of(cx);
-        for node in tree.root().descendants() {
+        for node in crate::syntax::nodes_of_kinds(cx, &[IF_STMT, CONDITIONAL_EXPR]) {
             let (at, then, otherwise) = match node.kind() {
                 k if k == IF_STMT => {
                     let parts: Vec<_> = node.children().filter(|c| !is_directive(c.kind())).collect();

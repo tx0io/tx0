@@ -44,9 +44,8 @@ impl Rule for ConstantAssignmentCondition {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
         let scopes = Scopes::of(cx);
-        for stmt in tree.root().descendants() {
+        for stmt in crate::syntax::nodes_of_kinds(cx, &[IF_STMT, WHILE_STMT, DO_STMT, FOR_STMT]) {
             let Some(condition) = condition_of(stmt) else { continue };
             let Some(op) = operation(condition).filter(|o| o.op() == EQ) else { continue };
             if !constant(op.right) || !as_written(&scopes, condition) {

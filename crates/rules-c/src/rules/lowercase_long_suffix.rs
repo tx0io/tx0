@@ -34,8 +34,9 @@ impl Rule for LowercaseLongSuffix {
 
     fn check(&self, cx: &mut Context<'_>) {
         let tree = cx.tree();
-        let count = u32::try_from(tree.tokens().len()).unwrap_or(u32::MAX);
-        for id in 0..count {
+        let literals =
+            (0u32..).zip(tree.tokens()).filter(|(_, t)| t.kind == INT_LITERAL || t.kind == FLOAT_LITERAL);
+        for (id, _) in literals {
             let token = tree.token(tx0_syntax::TokenId(id));
             let text = token.text();
             let suffix_chars: &[u8] = match token.kind() {
