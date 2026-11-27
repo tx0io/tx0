@@ -268,7 +268,12 @@ impl Lexer<'_> {
     /// End of the line that contains `from`, before its line break.
     fn line_end(&self, from: usize) -> usize {
         let mut at = from;
-        while at < self.text.len() && line_break_len(self.text, at) == 0 {
+        while let Some(&byte) = self.text.get(at) {
+            // Only these bytes can start a line terminator: LF, CR and the lead byte of
+            // U+2028 and U+2029.
+            if matches!(byte, b'\n' | b'\r' | 0xe2) && line_break_len(self.text, at) > 0 {
+                break;
+            }
             at += 1;
         }
         at
@@ -315,6 +320,19 @@ impl Lexer<'_> {
 
     fn skip_whitespace(&mut self, newline: &mut bool) {
         while self.pos < self.text.len() {
+            // Most whitespace is ASCII; the general checks below handle the rest.
+            match self.text[self.pos] {
+                b' ' | b'\t' => {
+                    self.pos += 1;
+                    continue;
+                }
+                b'\n' => {
+                    *newline = true;
+                    self.pos += 1;
+                    continue;
+                }
+                _ => {}
+            }
             let breaks = line_break_len(self.text, self.pos);
             if breaks > 0 {
                 *newline = true;
