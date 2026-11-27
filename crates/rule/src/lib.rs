@@ -16,7 +16,7 @@ pub mod testing;
 use tx0_config::{Effective, Level, ParamValue, RuleInfo};
 use tx0_diagnostics::suppress::{self, Comment, Date, Directive, Problem};
 use tx0_diagnostics::{Applicability, Edit, Finding, Fix, Label, LineIndex, Severity, Span, identity};
-use tx0_syntax::{Language, NodeId, SyntaxKind, SyntaxNode, SyntaxTree, TriviaClass};
+use tx0_syntax::{Language, NodeId, SyntaxKind, SyntaxNode, SyntaxToken, SyntaxTree, TriviaClass};
 
 /// A check that looks at one file at a time.
 pub trait Rule: Send + Sync {
@@ -112,6 +112,14 @@ impl<'a> Context<'a> {
     #[must_use]
     pub fn text_of(&self, node: SyntaxNode<'_>) -> &'a str {
         let range = node.text_range();
+        self.text.get(range.start as usize..range.end as usize).unwrap_or("")
+    }
+
+    /// The source text of a token, as a string slice of the file without copying, where
+    /// [`SyntaxToken::text`](tx0_syntax::SyntaxToken::text) gives bytes.
+    #[must_use]
+    pub fn token_text(&self, token: SyntaxToken<'_>) -> &'a str {
+        let range = token.text_range();
         self.text.get(range.start as usize..range.end as usize).unwrap_or("")
     }
 
