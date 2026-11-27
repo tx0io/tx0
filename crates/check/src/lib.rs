@@ -7,7 +7,7 @@
 //! shared cache, on any other. Suppressions are applied after the cache, because whether
 //! they have expired depends on the date.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::io;
 use std::path::Path;
@@ -160,9 +160,13 @@ impl Checker {
     fn check_one(&self, request: &Request<'_>, entry: &Entry) -> io::Result<Option<FileOutcome>> {
         let Some(pack) = self.packs.iter().find(|p| p.handles(&entry.path)) else { return Ok(None) };
         let effective = resolve(&self.catalog, request.config, &entry.path);
-        let rules: Vec<(&dyn Rule, &Effective)> = effective
+        // Looked up by id rather than by scanning the pack for each rule, which costs the
+        // square of the number of rules on every file.
+        let by_id: BTreeMap<&str, &Effective> = effective.iter().map(|e| (e.rule.as_str(), e)).collect();
+        let rules: Vec<(&dyn Rule, &Effective)> = pack
+            .rules
             .iter()
-            .filter_map(|e| pack.rules.iter().find(|r| r.info().id == e.rule).map(|r| (r.as_ref(), e)))
+            .filter_map(|r| by_id.get(r.info().id.as_str()).map(|e| (r.as_ref(), *e)))
             .collect();
         if rules.is_empty() {
             return Ok(None);
