@@ -1,0 +1,114 @@
+SOURCE_FILE 0..186
+  CLASS_DECL 0..152
+    CLASS_KW 0..5 "class"
+    NAME 6..13
+      IDENT 6..13 "Garbage"
+    CLASS_BODY 14..152
+      L_BRACE 14..15 "{"
+      METHOD_DECL 20..146
+        PRIMITIVE_TYPE 20..24
+          VOID_KW 20..24 "void"
+        NAME 25..26
+          IDENT 25..26 "f"
+        PARAM_LIST 26..28
+          L_PAREN 26..27 "("
+          R_PAREN 27..28 ")"
+        BLOCK 29..146
+          L_BRACE 29..30 "{"
+          LOCAL_VAR_DECL 39..48
+            PRIMITIVE_TYPE 39..42
+              INT_KW 39..42 "int"
+            DECLARATOR 43..48
+              NAME 43..44
+                IDENT 43..44 "x"
+              EQ 45..46 "="
+              LITERAL 47..48
+                INT_LITERAL 47..48 "1"
+          ERROR 49..50
+            R_PAREN 49..50 ")"
+          ERROR 51..52
+            R_BRACK 51..52 "]"
+          EMPTY_STMT 53..54
+            SEMICOLON 53..54 ";"
+          ERROR 63..64
+            UNKNOWN 63..64 "#"
+          ERROR 65..66
+            UNKNOWN 65..66 "`"
+          ERROR 67..68
+            UNKNOWN 67..68 "\\"
+          ERROR 69..71
+            UNKNOWN 69..71 "§"
+          EXPR_STMT 80..85
+            ASSIGN_EXPR 80..83
+              NAME_REF 80..81
+                IDENT 80..81 "x"
+              EQ 82..83 "="
+            SEMICOLON 84..85 ";"
+          EXPR_STMT 94..99
+            METHOD_CALL 94..98
+              IDENT 94..95 "g"
+              ARG_LIST 95..98
+                L_PAREN 95..96 "("
+                COMMA 96..97 ","
+                R_PAREN 97..98 ")"
+            SEMICOLON 98..99 ";"
+          EXPR_STMT 108..112
+            NEW_EXPR 108..111
+              NEW_KW 108..111 "new"
+              CLASS_TYPE 111..111
+            SEMICOLON 111..112 ";"
+          LOCAL_VAR_DECL 121..140
+            CLASS_TYPE 121..127
+              IDENT 121..127 "Object"
+            DECLARATOR 128..139
+              NAME 128..129
+                IDENT 128..129 "o"
+              EQ 130..131 "="
+              PAREN_EXPR 132..139
+                L_PAREN 132..133 "("
+                NAME_REF 133..139
+                  IDENT 133..139 "String"
+            SEMICOLON 139..140 ";"
+          R_BRACE 145..146 "}"
+      R_BRACE 151..152 "}"
+  ERROR 153..154
+    R_BRACE 153..154 "}"
+  ERROR 155..156
+    R_BRACK 155..156 "]"
+  ERROR 157..158
+    R_BRACE 157..158 "}"
+  ERROR 159..166
+    MODIFIERS 159..166
+      ANNOTATION 159..166
+        AT 159..160 "@"
+        QUALIFIED_NAME 161..166
+          CLASS_KW 161..166 "class"
+  ERROR 167..168
+    IDENT 167..168 "A"
+  ERROR 169..185
+    L_BRACE 169..170 "{"
+    VOID_KW 171..175 "void"
+    IDENT 176..178 "ok"
+    L_PAREN 178..179 "("
+    R_PAREN 179..180 ")"
+    L_BRACE 181..182 "{"
+    R_BRACE 182..183 "}"
+    R_BRACE 184..185 "}"
+  EOF 186..186 ""
+error 49..50: expected `;`
+error 51..52: statement expected
+error 63..64: illegal character
+error 65..66: illegal character
+error 67..68: illegal character
+error 69..71: illegal character
+error 84..85: expression expected
+error 96..97: expression expected
+error 97..98: element expected
+error 111..112: type expected
+error 139..140: expected `)`
+error 153..154: class, interface, enum or record expected
+error 155..156: class, interface, enum or record expected
+error 157..158: class, interface, enum or record expected
+error 161..166: identifier expected; this is a reserved word
+error 167..168: class, interface, enum or record expected
+error 169..170: class, interface, enum or record expected

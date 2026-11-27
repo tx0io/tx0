@@ -1,0 +1,296 @@
+SOURCE_FILE 0..582
+  CLASS_DECL 0..379
+    CLASS_KW 0..5 "class"
+    NAME 6..16
+      IDENT 6..16 "Statements"
+    CLASS_BODY 17..379
+      L_BRACE 17..18 "{"
+      METHOD_DECL 23..348
+        PRIMITIVE_TYPE 23..27
+          VOID_KW 23..27 "void"
+        NAME 28..31
+          IDENT 28..31 "run"
+        PARAM_LIST 31..33
+          L_PAREN 31..32 "("
+          R_PAREN 32..33 ")"
+        BLOCK 34..348
+          L_BRACE 34..35 "{"
+          EXPR_STMT 44..50
+            BINARY_EXPR 44..49
+              NAME_REF 44..45
+                IDENT 44..45 "a"
+              PLUS 46..47 "+"
+              LITERAL 48..49
+                INT_LITERAL 48..49 "1"
+            SEMICOLON 49..50 ";"
+          EXPR_STMT 59..61
+            NAME_REF 59..60
+              IDENT 59..60 "x"
+            SEMICOLON 60..61 ";"
+          IF_STMT 70..104
+            IF_KW 70..72 "if"
+            L_PAREN 73..74 "("
+            NAME_REF 74..75
+              IDENT 74..75 "x"
+            R_PAREN 75..76 ")"
+            LOCAL_VAR_DECL 77..87
+              PRIMITIVE_TYPE 77..80
+                INT_KW 77..80 "int"
+              DECLARATOR 81..86
+                NAME 81..82
+                  IDENT 81..82 "y"
+                EQ 83..84 "="
+                LITERAL 85..86
+                  INT_LITERAL 85..86 "1"
+              SEMICOLON 86..87 ";"
+            ELSE_KW 96..100 "else"
+            BLOCK 101..104
+              L_BRACE 101..102 "{"
+              R_BRACE 103..104 "}"
+          ERROR 113..121
+            ELSE_KW 113..117 "else"
+            BLOCK 118..121
+              L_BRACE 118..119 "{"
+              R_BRACE 120..121 "}"
+          ERROR 130..152
+            CATCH_KW 130..135 "catch"
+            L_PAREN 136..137 "("
+            IDENT 137..146 "Exception"
+            IDENT 147..148 "e"
+            R_PAREN 148..149 ")"
+            BLOCK 150..152
+              L_BRACE 150..151 "{"
+              R_BRACE 151..152 "}"
+          TRY_STMT 161..168
+            TRY_KW 161..164 "try"
+            BLOCK 165..168
+              L_BRACE 165..166 "{"
+              R_BRACE 167..168 "}"
+          ERROR 177..181
+            CASE_KW 177..181 "case"
+          EXPR_STMT 182..183
+            LITERAL 182..183
+              INT_LITERAL 182..183 "1"
+          ERROR 183..184
+            COLON 183..184 ":"
+          SWITCH_STMT 193..232
+            SWITCH_KW 193..199 "switch"
+            L_PAREN 200..201 "("
+            NAME_REF 201..202
+              IDENT 201..202 "x"
+            R_PAREN 202..203 ")"
+            SWITCH_BLOCK 204..232
+              L_BRACE 204..205 "{"
+              ERROR 206..209
+                INT_KW 206..209 "int"
+              ERROR 210..211
+                IDENT 210..211 "y"
+              ERROR 211..212
+                SEMICOLON 211..212 ";"
+              SWITCH_RULE 213..230
+                SWITCH_LABEL 213..219
+                  CASE_KW 213..217 "case"
+                  LITERAL 218..219
+                    INT_LITERAL 218..219 "1"
+                ARROW 220..222 "->"
+                RETURN_STMT 223..230
+                  RETURN_KW 223..229 "return"
+                  SEMICOLON 229..230 ";"
+              R_BRACE 231..232 "}"
+          YIELD_STMT 241..250
+            YIELD_KW 241..246 "yield"
+            PAREN_EXPR 246..249
+              L_PAREN 246..247 "("
+              LITERAL 247..248
+                INT_LITERAL 247..248 "1"
+              R_PAREN 248..249 ")"
+            SEMICOLON 249..250 ";"
+          LOCAL_VAR_DECL 259..276
+            VAR_TYPE 259..262
+              VAR_KW 259..262 "var"
+            DECLARATOR 263..268
+              NAME 263..264
+                IDENT 263..264 "a"
+              EQ 265..266 "="
+              LITERAL 267..268
+                INT_LITERAL 267..268 "1"
+            COMMA 268..269 ","
+            DECLARATOR 270..275
+              NAME 270..271
+                IDENT 270..271 "b"
+              EQ 272..273 "="
+              LITERAL 274..275
+                INT_LITERAL 274..275 "2"
+            SEMICOLON 275..276 ";"
+          LOCAL_VAR_DECL 285..305
+            ARRAY_TYPE 285..290
+              VAR_TYPE 285..288
+                VAR_KW 285..288 "var"
+              DIMS 288..290
+                L_BRACK 288..289 "["
+                R_BRACK 289..290 "]"
+            DECLARATOR 291..304
+              NAME 291..297
+                IDENT 291..297 "arrays"
+              EQ 298..299 "="
+              LITERAL 300..304
+                NULL_KW 300..304 "null"
+            SEMICOLON 304..305 ";"
+          LOCAL_VAR_DECL 314..320
+            PRIMITIVE_TYPE 314..317
+              INT_KW 314..317 "int"
+            DECLARATOR 318..319
+              NAME 318..319
+                UNDERSCORE 318..319 "_"
+            SEMICOLON 319..320 ";"
+          ERROR 329..335
+            STATIC_KW 329..335 "static"
+          LOCAL_VAR_DECL 336..342
+            PRIMITIVE_TYPE 336..339
+              INT_KW 336..339 "int"
+            DECLARATOR 340..341
+              NAME 340..341
+                IDENT 340..341 "z"
+            SEMICOLON 341..342 ";"
+          R_BRACE 347..348 "}"
+      FIELD_DECL 354..363
+        PRIMITIVE_TYPE 354..357
+          INT_KW 354..357 "int"
+        DECLARATOR 358..363
+          NAME 358..363
+            IDENT 358..363 "field"
+      ERROR 368..377
+        IF_STMT 368..377
+          IF_KW 368..370 "if"
+          L_PAREN 371..372 "("
+          NAME_REF 372..373
+            IDENT 372..373 "x"
+          R_PAREN 373..374 ")"
+          BLOCK 375..377
+            L_BRACE 375..376 "{"
+            R_BRACE 376..377 "}"
+      R_BRACE 378..379 "}"
+  CLASS_DECL 381..455
+    MODIFIERS 381..387
+      SEALED_KW 381..387 "sealed"
+    CLASS_KW 388..393 "class"
+    NAME 394..399
+      IDENT 394..399 "Local"
+    CLASS_BODY 400..455
+      L_BRACE 400..401 "{"
+      METHOD_DECL 406..453
+        PRIMITIVE_TYPE 406..410
+          VOID_KW 406..410 "void"
+        NAME 411..412
+          IDENT 411..412 "f"
+        PARAM_LIST 412..414
+          L_PAREN 412..413 "("
+          R_PAREN 413..414 ")"
+        BLOCK 415..453
+          L_BRACE 415..416 "{"
+          CLASS_DECL 425..447
+            MODIFIERS 425..431
+              SEALED_KW 425..431 "sealed"
+            CLASS_KW 432..437 "class"
+            NAME 438..444
+              IDENT 438..444 "Nested"
+            CLASS_BODY 445..447
+              L_BRACE 445..446 "{"
+              R_BRACE 446..447 "}"
+          R_BRACE 452..453 "}"
+      R_BRACE 454..455 "}"
+  CLASS_DECL 457..483
+    CLASS_KW 457..462 "class"
+    NAME 463..470
+      IDENT 463..470 "Permits"
+    PERMITS_CLAUSE 471..480
+      PERMITS_KW 471..478 "permits"
+      CLASS_TYPE 479..480
+        IDENT 479..480 "A"
+    CLASS_BODY 481..483
+      L_BRACE 481..482 "{"
+      R_BRACE 482..483 "}"
+  RECORD_DECL 485..522
+    RECORD_KW 485..491 "record"
+    NAME 492..493
+      IDENT 492..493 "R"
+    RECORD_HEADER 493..500
+      L_PAREN 493..494 "("
+      RECORD_COMPONENT 494..499
+        PRIMITIVE_TYPE 494..497
+          INT_KW 494..497 "int"
+        NAME 498..499
+          IDENT 498..499 "x"
+      R_PAREN 499..500 ")"
+    CLASS_BODY 501..522
+      L_BRACE 501..502 "{"
+      FIELD_DECL 507..513
+        PRIMITIVE_TYPE 507..510
+          INT_KW 507..510 "int"
+        DECLARATOR 511..512
+          NAME 511..512
+            IDENT 511..512 "y"
+        SEMICOLON 512..513 ";"
+      INITIALIZER 518..520
+        BLOCK 518..520
+          L_BRACE 518..519 "{"
+          R_BRACE 519..520 "}"
+      R_BRACE 521..522 "}"
+  INTERFACE_DECL 524..564
+    INTERFACE_KW 524..533 "interface"
+    NAME 534..535
+      IDENT 534..535 "I"
+    CLASS_BODY 536..564
+      L_BRACE 536..537 "{"
+      FIELD_DECL 542..555
+        PRIMITIVE_TYPE 542..545
+          INT_KW 542..545 "int"
+        DECLARATOR 546..554
+          NAME 546..554
+            IDENT 546..554 "CONSTANT"
+        SEMICOLON 554..555 ";"
+      INITIALIZER 560..562
+        BLOCK 560..562
+          L_BRACE 560..561 "{"
+          R_BRACE 561..562 "}"
+      R_BRACE 563..564 "}"
+  ENUM_DECL 566..581
+    ENUM_KW 566..570 "enum"
+    NAME 571..572
+      IDENT 571..572 "E"
+    TYPE_PARAMS 572..575
+      LT 572..573 "<"
+      TYPE_PARAM 573..574
+        NAME 573..574
+          IDENT 573..574 "T"
+      GT 574..575 ">"
+    ENUM_BODY 576..581
+      L_BRACE 576..577 "{"
+      ENUM_CONSTANT 578..579
+        NAME 578..579
+          IDENT 578..579 "A"
+      R_BRACE 580..581 "}"
+  EOF 582..582 ""
+error 49..50: not a statement
+error 60..61: not a statement
+error 96..100: declarations are not allowed here; use a block
+error 113..117: `else` without `if`
+error 130..135: `catch` without `try`
+error 177..181: `try` without `catch`, `finally` or resource declarations
+error 183..184: not a statement
+error 206..209: `case`, `default` or `}` expected
+error 210..211: `case`, `default` or `}` expected
+error 211..212: `case`, `default` or `}` expected
+error 223..229: unexpected statement in a switch rule: expected an expression, a block or `throw`
+error 275..276: `var` is not allowed in a compound declaration
+error 288..289: `var` is not allowed as the element type of an array
+error 319..320: `=` expected
+error 329..335: statement expected
+error 368..370: expected `;`
+error 425..431: sealed or non-sealed local classes are not allowed
+error 471..478: a `permits` clause needs a sealed class or interface
+error 512..513: records cannot declare instance fields
+error 518..519: instance initializers are not allowed in records
+error 554..555: `=` expected
+error 560..561: initializers are not allowed in interfaces
+error 572..573: an enum cannot be generic

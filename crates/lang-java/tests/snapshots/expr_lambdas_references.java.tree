@@ -1,0 +1,752 @@
+SOURCE_FILE 0..1527
+  CLASS_DECL 0..1526
+    CLASS_KW 0..5 "class"
+    NAME 6..13
+      IDENT 6..13 "Lambdas"
+    CLASS_BODY 14..1526
+      L_BRACE 14..15 "{"
+      METHOD_DECL 20..1524
+        PRIMITIVE_TYPE 20..24
+          VOID_KW 20..24 "void"
+        NAME 25..28
+          IDENT 25..28 "all"
+        PARAM_LIST 28..30
+          L_PAREN 28..29 "("
+          R_PAREN 29..30 ")"
+        BLOCK 31..1524
+          L_BRACE 31..32 "{"
+          LOCAL_VAR_DECL 41..63
+            CLASS_TYPE 41..49
+              IDENT 41..49 "Runnable"
+            DECLARATOR 50..62
+              NAME 50..51
+                IDENT 50..51 "r"
+              EQ 52..53 "="
+              LAMBDA_EXPR 54..62
+                PARAM_LIST 54..56
+                  L_PAREN 54..55 "("
+                  R_PAREN 55..56 ")"
+                ARROW 57..59 "->"
+                BLOCK 60..62
+                  L_BRACE 60..61 "{"
+                  R_BRACE 61..62 "}"
+            SEMICOLON 62..63 ";"
+          LOCAL_VAR_DECL 72..112
+            CLASS_TYPE 72..80
+              IDENT 72..80 "Runnable"
+            DECLARATOR 81..111
+              NAME 81..82
+                IDENT 81..82 "s"
+              EQ 83..84 "="
+              LAMBDA_EXPR 85..111
+                PARAM_LIST 85..87
+                  L_PAREN 85..86 "("
+                  R_PAREN 86..87 ")"
+                ARROW 88..90 "->"
+                METHOD_CALL 91..111
+                  FIELD_ACCESS 91..101
+                    NAME_REF 91..97
+                      IDENT 91..97 "System"
+                    DOT 97..98 "."
+                    IDENT 98..101 "out"
+                  DOT 101..102 "."
+                  IDENT 102..109 "println"
+                  ARG_LIST 109..111
+                    L_PAREN 109..110 "("
+                    R_PAREN 110..111 ")"
+            SEMICOLON 111..112 ";"
+          LOCAL_VAR_DECL 121..167
+            CLASS_TYPE 121..146
+              IDENT 121..129 "Function"
+              TYPE_ARGS 129..146
+                LT 129..130 "<"
+                CLASS_TYPE 130..136
+                  IDENT 130..136 "String"
+                COMMA 136..137 ","
+                CLASS_TYPE 138..145
+                  IDENT 138..145 "Integer"
+                GT 145..146 ">"
+            DECLARATOR 147..166
+              NAME 147..148
+                IDENT 147..148 "f"
+              EQ 149..150 "="
+              LAMBDA_EXPR 151..166
+                PARAM 151..152
+                  NAME 151..152
+                    IDENT 151..152 "x"
+                ARROW 153..155 "->"
+                METHOD_CALL 156..166
+                  NAME_REF 156..157
+                    IDENT 156..157 "x"
+                  DOT 157..158 "."
+                  IDENT 158..164 "length"
+                  ARG_LIST 164..166
+                    L_PAREN 164..165 "("
+                    R_PAREN 165..166 ")"
+            SEMICOLON 166..167 ";"
+          LOCAL_VAR_DECL 176..224
+            CLASS_TYPE 176..201
+              IDENT 176..184 "Function"
+              TYPE_ARGS 184..201
+                LT 184..185 "<"
+                CLASS_TYPE 185..191
+                  IDENT 185..191 "String"
+                COMMA 191..192 ","
+                CLASS_TYPE 193..200
+                  IDENT 193..200 "Integer"
+                GT 200..201 ">"
+            DECLARATOR 202..223
+              NAME 202..203
+                IDENT 202..203 "g"
+              EQ 204..205 "="
+              LAMBDA_EXPR 206..223
+                PARAM_LIST 206..209
+                  L_PAREN 206..207 "("
+                  PARAM 207..208
+                    NAME 207..208
+                      IDENT 207..208 "x"
+                  R_PAREN 208..209 ")"
+                ARROW 210..212 "->"
+                METHOD_CALL 213..223
+                  NAME_REF 213..214
+                    IDENT 213..214 "x"
+                  DOT 214..215 "."
+                  IDENT 215..221 "length"
+                  ARG_LIST 221..223
+                    L_PAREN 221..222 "("
+                    R_PAREN 222..223 ")"
+            SEMICOLON 223..224 ";"
+          LOCAL_VAR_DECL 233..279
+            CLASS_TYPE 233..256
+              IDENT 233..247 "BinaryOperator"
+              TYPE_ARGS 247..256
+                LT 247..248 "<"
+                CLASS_TYPE 248..255
+                  IDENT 248..255 "Integer"
+                GT 255..256 ">"
+            DECLARATOR 257..278
+              NAME 257..260
+                IDENT 257..260 "add"
+              EQ 261..262 "="
+              LAMBDA_EXPR 263..278
+                PARAM_LIST 263..269
+                  L_PAREN 263..264 "("
+                  PARAM 264..265
+                    NAME 264..265
+                      IDENT 264..265 "x"
+                  COMMA 265..266 ","
+                  PARAM 267..268
+                    NAME 267..268
+                      IDENT 267..268 "y"
+                  R_PAREN 268..269 ")"
+                ARROW 270..272 "->"
+                BINARY_EXPR 273..278
+                  NAME_REF 273..274
+                    IDENT 273..274 "x"
+                  PLUS 275..276 "+"
+                  NAME_REF 277..278
+                    IDENT 277..278 "y"
+            SEMICOLON 278..279 ";"
+          LOCAL_VAR_DECL 288..364
+            CLASS_TYPE 288..311
+              IDENT 288..302 "BinaryOperator"
+              TYPE_ARGS 302..311
+                LT 302..303 "<"
+                CLASS_TYPE 303..310
+                  IDENT 303..310 "Integer"
+                GT 310..311 ">"
+            DECLARATOR 312..363
+              NAME 312..317
+                IDENT 312..317 "typed"
+              EQ 318..319 "="
+              LAMBDA_EXPR 320..363
+                PARAM_LIST 320..342
+                  L_PAREN 320..321 "("
+                  PARAM 321..330
+                    CLASS_TYPE 321..328
+                      IDENT 321..328 "Integer"
+                    NAME 329..330
+                      IDENT 329..330 "x"
+                  COMMA 330..331 ","
+                  PARAM 332..341
+                    CLASS_TYPE 332..339
+                      IDENT 332..339 "Integer"
+                    NAME 340..341
+                      IDENT 340..341 "y"
+                  R_PAREN 341..342 ")"
+                ARROW 343..345 "->"
+                BLOCK 346..363
+                  L_BRACE 346..347 "{"
+                  RETURN_STMT 348..361
+                    RETURN_KW 348..354 "return"
+                    BINARY_EXPR 355..360
+                      NAME_REF 355..356
+                        IDENT 355..356 "x"
+                      PLUS 357..358 "+"
+                      NAME_REF 359..360
+                        IDENT 359..360 "y"
+                    SEMICOLON 360..361 ";"
+                  R_BRACE 362..363 "}"
+            SEMICOLON 363..364 ";"
+          LOCAL_VAR_DECL 373..432
+            CLASS_TYPE 373..396
+              IDENT 373..387 "BinaryOperator"
+              TYPE_ARGS 387..396
+                LT 387..388 "<"
+                CLASS_TYPE 388..395
+                  IDENT 388..395 "Integer"
+                GT 395..396 ">"
+            DECLARATOR 397..431
+              NAME 397..405
+                IDENT 397..405 "inferred"
+              EQ 406..407 "="
+              LAMBDA_EXPR 408..431
+                PARAM_LIST 408..422
+                  L_PAREN 408..409 "("
+                  PARAM 409..414
+                    VAR_TYPE 409..412
+                      VAR_KW 409..412 "var"
+                    NAME 413..414
+                      IDENT 413..414 "x"
+                  COMMA 414..415 ","
+                  PARAM 416..421
+                    VAR_TYPE 416..419
+                      VAR_KW 416..419 "var"
+                    NAME 420..421
+                      IDENT 420..421 "y"
+                  R_PAREN 421..422 ")"
+                ARROW 423..425 "->"
+                BINARY_EXPR 426..431
+                  NAME_REF 426..427
+                    IDENT 426..427 "x"
+                  STAR 428..429 "*"
+                  NAME_REF 430..431
+                    IDENT 430..431 "y"
+            SEMICOLON 431..432 ";"
+          LOCAL_VAR_DECL 441..492
+            CLASS_TYPE 441..468
+              IDENT 441..451 "BiConsumer"
+              TYPE_ARGS 451..468
+                LT 451..452 "<"
+                CLASS_TYPE 452..458
+                  IDENT 452..458 "String"
+                COMMA 458..459 ","
+                CLASS_TYPE 460..467
+                  IDENT 460..467 "Integer"
+                GT 467..468 ">"
+            DECLARATOR 469..491
+              NAME 469..476
+                IDENT 469..476 "unnamed"
+              EQ 477..478 "="
+              LAMBDA_EXPR 479..491
+                PARAM_LIST 479..485
+                  L_PAREN 479..480 "("
+                  PARAM 480..481
+                    NAME 480..481
+                      UNDERSCORE 480..481 "_"
+                  COMMA 481..482 ","
+                  PARAM 483..484
+                    NAME 483..484
+                      UNDERSCORE 483..484 "_"
+                  R_PAREN 484..485 ")"
+                ARROW 486..488 "->"
+                BLOCK 489..491
+                  L_BRACE 489..490 "{"
+                  R_BRACE 490..491 "}"
+            SEMICOLON 491..492 ";"
+          LOCAL_VAR_DECL 501..542
+            CLASS_TYPE 501..516
+              IDENT 501..509 "Consumer"
+              TYPE_ARGS 509..516
+                LT 509..510 "<"
+                ARRAY_TYPE 510..515
+                  PRIMITIVE_TYPE 510..513
+                    INT_KW 510..513 "int"
+                  DIMS 513..515
+                    L_BRACK 513..514 "["
+                    R_BRACK 514..515 "]"
+                GT 515..516 ">"
+            DECLARATOR 517..541
+              NAME 517..523
+                IDENT 517..523 "arrays"
+              EQ 524..525 "="
+              LAMBDA_EXPR 526..541
+                PARAM_LIST 526..535
+                  L_PAREN 526..527 "("
+                  PARAM 527..534
+                    ARRAY_TYPE 527..532
+                      PRIMITIVE_TYPE 527..530
+                        INT_KW 527..530 "int"
+                      DIMS 530..532
+                        L_BRACK 530..531 "["
+                        R_BRACK 531..532 "]"
+                    NAME 533..534
+                      IDENT 533..534 "a"
+                  R_PAREN 534..535 ")"
+                ARROW 536..538 "->"
+                BLOCK 539..541
+                  L_BRACE 539..540 "{"
+                  R_BRACE 540..541 "}"
+            SEMICOLON 541..542 ";"
+          LOCAL_VAR_DECL 551..610
+            CLASS_TYPE 551..569
+              IDENT 551..559 "Consumer"
+              TYPE_ARGS 559..569
+                LT 559..560 "<"
+                ARRAY_TYPE 560..568
+                  CLASS_TYPE 560..566
+                    IDENT 560..566 "String"
+                  DIMS 566..568
+                    L_BRACK 566..567 "["
+                    R_BRACK 567..568 "]"
+                GT 568..569 ">"
+            DECLARATOR 570..609
+              NAME 570..577
+                IDENT 570..577 "varargs"
+              EQ 578..579 "="
+              LAMBDA_EXPR 580..609
+                PARAM_LIST 580..603
+                  L_PAREN 580..581 "("
+                  PARAM 581..602
+                    MODIFIERS 581..586
+                      FINAL_KW 581..586 "final"
+                    CLASS_TYPE 587..593
+                      IDENT 587..593 "String"
+                    DOT3 593..596 "..."
+                    NAME 597..602
+                      IDENT 597..602 "names"
+                  R_PAREN 602..603 ")"
+                ARROW 604..606 "->"
+                BLOCK 607..609
+                  L_BRACE 607..608 "{"
+                  R_BRACE 608..609 "}"
+            SEMICOLON 609..610 ";"
+          LOCAL_VAR_DECL 619..691
+            CLASS_TYPE 619..664
+              IDENT 619..627 "Function"
+              TYPE_ARGS 627..664
+                LT 627..628 "<"
+                CLASS_TYPE 628..635
+                  IDENT 628..635 "Integer"
+                COMMA 635..636 ","
+                CLASS_TYPE 637..663
+                  IDENT 637..645 "Function"
+                  TYPE_ARGS 645..663
+                    LT 645..646 "<"
+                    CLASS_TYPE 646..653
+                      IDENT 646..653 "Integer"
+                    COMMA 653..654 ","
+                    CLASS_TYPE 655..662
+                      IDENT 655..662 "Integer"
+                    GT 662..663 ">"
+                GT 663..664 ">"
+            DECLARATOR 665..690
+              NAME 665..672
+                IDENT 665..672 "curried"
+              EQ 673..674 "="
+              LAMBDA_EXPR 675..690
+                PARAM 675..676
+                  NAME 675..676
+                    IDENT 675..676 "a"
+                ARROW 677..679 "->"
+                LAMBDA_EXPR 680..690
+                  PARAM 680..681
+                    NAME 680..681
+                      IDENT 680..681 "b"
+                  ARROW 682..684 "->"
+                  BINARY_EXPR 685..690
+                    NAME_REF 685..686
+                      IDENT 685..686 "a"
+                    PLUS 687..688 "+"
+                    NAME_REF 689..690
+                      IDENT 689..690 "b"
+            SEMICOLON 690..691 ";"
+          LOCAL_VAR_DECL 700..751
+            CLASS_TYPE 700..708
+              IDENT 700..708 "Runnable"
+            DECLARATOR 709..750
+              NAME 709..713
+                IDENT 709..713 "cast"
+              EQ 714..715 "="
+              CAST_EXPR 716..750
+                L_PAREN 716..717 "("
+                INTERSECTION_TYPE 717..740
+                  CLASS_TYPE 717..725
+                    IDENT 717..725 "Runnable"
+                  AMP 726..727 "&"
+                  CLASS_TYPE 728..740
+                    IDENT 728..740 "Serializable"
+                R_PAREN 740..741 ")"
+                LAMBDA_EXPR 742..750
+                  PARAM_LIST 742..744
+                    L_PAREN 742..743 "("
+                    R_PAREN 743..744 ")"
+                  ARROW 745..747 "->"
+                  BLOCK 748..750
+                    L_BRACE 748..749 "{"
+                    R_BRACE 749..750 "}"
+            SEMICOLON 750..751 ";"
+          LOCAL_VAR_DECL 760..812
+            CLASS_TYPE 760..786
+              IDENT 760..768 "Supplier"
+              TYPE_ARGS 768..786
+                LT 768..769 "<"
+                CLASS_TYPE 769..785
+                  IDENT 769..777 "Supplier"
+                  TYPE_ARGS 777..785
+                    LT 777..778 "<"
+                    CLASS_TYPE 778..784
+                      IDENT 778..784 "String"
+                    GT 784..785 ">"
+                GT 785..786 ">"
+            DECLARATOR 787..811
+              NAME 787..793
+                IDENT 787..793 "nested"
+              EQ 794..795 "="
+              LAMBDA_EXPR 796..811
+                PARAM_LIST 796..798
+                  L_PAREN 796..797 "("
+                  R_PAREN 797..798 ")"
+                ARROW 799..801 "->"
+                LAMBDA_EXPR 802..811
+                  PARAM_LIST 802..804
+                    L_PAREN 802..803 "("
+                    R_PAREN 803..804 ")"
+                  ARROW 805..807 "->"
+                  LITERAL 808..811
+                    STRING_LITERAL 808..811 "\"x\""
+            SEMICOLON 811..812 ";"
+          LOCAL_VAR_DECL 821..864
+            CLASS_TYPE 821..845
+              IDENT 821..829 "Function"
+              TYPE_ARGS 829..845
+                LT 829..830 "<"
+                CLASS_TYPE 830..836
+                  IDENT 830..836 "String"
+                COMMA 836..837 ","
+                CLASS_TYPE 838..844
+                  IDENT 838..844 "String"
+                GT 844..845 ">"
+            DECLARATOR 846..863
+              NAME 846..848
+                IDENT 846..848 "m1"
+              EQ 849..850 "="
+              METHOD_REF 851..863
+                NAME_REF 851..857
+                  IDENT 851..857 "String"
+                COLON2 857..859 "::"
+                IDENT 859..863 "trim"
+            SEMICOLON 863..864 ";"
+          LOCAL_VAR_DECL 873..916
+            CLASS_TYPE 873..895
+              IDENT 873..881 "Supplier"
+              TYPE_ARGS 881..895
+                LT 881..882 "<"
+                CLASS_TYPE 882..894
+                  IDENT 882..886 "List"
+                  TYPE_ARGS 886..894
+                    LT 886..887 "<"
+                    CLASS_TYPE 887..893
+                      IDENT 887..893 "String"
+                    GT 893..894 ">"
+                GT 894..895 ">"
+            DECLARATOR 896..915
+              NAME 896..898
+                IDENT 896..898 "m2"
+              EQ 899..900 "="
+              METHOD_REF 901..915
+                NAME_REF 901..910
+                  IDENT 901..910 "ArrayList"
+                COLON2 910..912 "::"
+                NEW_KW 912..915 "new"
+            SEMICOLON 915..916 ";"
+          LOCAL_VAR_DECL 925..976
+            CLASS_TYPE 925..947
+              IDENT 925..933 "Supplier"
+              TYPE_ARGS 933..947
+                LT 933..934 "<"
+                CLASS_TYPE 934..946
+                  IDENT 934..938 "List"
+                  TYPE_ARGS 938..946
+                    LT 938..939 "<"
+                    CLASS_TYPE 939..945
+                      IDENT 939..945 "String"
+                    GT 945..946 ">"
+                GT 946..947 ">"
+            DECLARATOR 948..975
+              NAME 948..950
+                IDENT 948..950 "m3"
+              EQ 951..952 "="
+              METHOD_REF 953..975
+                CLASS_TYPE 953..970
+                  IDENT 953..962 "ArrayList"
+                  TYPE_ARGS 962..970
+                    LT 962..963 "<"
+                    CLASS_TYPE 963..969
+                      IDENT 963..969 "String"
+                    GT 969..970 ">"
+                COLON2 970..972 "::"
+                NEW_KW 972..975 "new"
+            SEMICOLON 975..976 ";"
+          LOCAL_VAR_DECL 985..1026
+            CLASS_TYPE 985..1009
+              IDENT 985..993 "Function"
+              TYPE_ARGS 993..1009
+                LT 993..994 "<"
+                CLASS_TYPE 994..1001
+                  IDENT 994..1001 "Integer"
+                COMMA 1001..1002 ","
+                ARRAY_TYPE 1003..1008
+                  PRIMITIVE_TYPE 1003..1006
+                    INT_KW 1003..1006 "int"
+                  DIMS 1006..1008
+                    L_BRACK 1006..1007 "["
+                    R_BRACK 1007..1008 "]"
+                GT 1008..1009 ">"
+            DECLARATOR 1010..1025
+              NAME 1010..1012
+                IDENT 1010..1012 "m4"
+              EQ 1013..1014 "="
+              METHOD_REF 1015..1025
+                ARRAY_TYPE 1015..1020
+                  PRIMITIVE_TYPE 1015..1018
+                    INT_KW 1015..1018 "int"
+                  DIMS 1018..1020
+                    L_BRACK 1018..1019 "["
+                    R_BRACK 1019..1020 "]"
+                COLON2 1020..1022 "::"
+                NEW_KW 1022..1025 "new"
+            SEMICOLON 1025..1026 ";"
+          LOCAL_VAR_DECL 1035..1086
+            CLASS_TYPE 1035..1064
+              IDENT 1035..1043 "Function"
+              TYPE_ARGS 1043..1064
+                LT 1043..1044 "<"
+                CLASS_TYPE 1044..1051
+                  IDENT 1044..1051 "Integer"
+                COMMA 1051..1052 ","
+                ARRAY_TYPE 1053..1063
+                  CLASS_TYPE 1053..1059
+                    IDENT 1053..1059 "String"
+                  DIMS 1059..1063
+                    L_BRACK 1059..1060 "["
+                    R_BRACK 1060..1061 "]"
+                    L_BRACK 1061..1062 "["
+                    R_BRACK 1062..1063 "]"
+                GT 1063..1064 ">"
+            DECLARATOR 1065..1085
+              NAME 1065..1067
+                IDENT 1065..1067 "m5"
+              EQ 1068..1069 "="
+              METHOD_REF 1070..1085
+                ARRAY_TYPE 1070..1080
+                  CLASS_TYPE 1070..1076
+                    IDENT 1070..1076 "String"
+                  DIMS 1076..1080
+                    L_BRACK 1076..1077 "["
+                    R_BRACK 1077..1078 "]"
+                    L_BRACK 1078..1079 "["
+                    R_BRACK 1079..1080 "]"
+                COLON2 1080..1082 "::"
+                NEW_KW 1082..1085 "new"
+            SEMICOLON 1085..1086 ";"
+          LOCAL_VAR_DECL 1095..1133
+            CLASS_TYPE 1095..1111
+              IDENT 1095..1103 "Supplier"
+              TYPE_ARGS 1103..1111
+                LT 1103..1104 "<"
+                CLASS_TYPE 1104..1110
+                  IDENT 1104..1110 "String"
+                GT 1110..1111 ">"
+            DECLARATOR 1112..1132
+              NAME 1112..1114
+                IDENT 1112..1114 "m6"
+              EQ 1115..1116 "="
+              METHOD_REF 1117..1132
+                SUPER_EXPR 1117..1122
+                  SUPER_KW 1117..1122 "super"
+                COLON2 1122..1124 "::"
+                IDENT 1124..1132 "toString"
+            SEMICOLON 1132..1133 ";"
+          LOCAL_VAR_DECL 1142..1186
+            CLASS_TYPE 1142..1158
+              IDENT 1142..1150 "Supplier"
+              TYPE_ARGS 1150..1158
+                LT 1150..1151 "<"
+                CLASS_TYPE 1151..1157
+                  IDENT 1151..1157 "String"
+                GT 1157..1158 ">"
+            DECLARATOR 1159..1185
+              NAME 1159..1161
+                IDENT 1159..1161 "m7"
+              EQ 1162..1163 "="
+              METHOD_REF 1164..1185
+                THIS_EXPR 1164..1168
+                  THIS_KW 1164..1168 "this"
+                COLON2 1168..1170 "::"
+                TYPE_ARGS 1170..1178
+                  LT 1170..1171 "<"
+                  CLASS_TYPE 1171..1177
+                    IDENT 1171..1177 "String"
+                  GT 1177..1178 ">"
+                IDENT 1178..1185 "generic"
+            SEMICOLON 1185..1186 ";"
+          LOCAL_VAR_DECL 1195..1280
+            CLASS_TYPE 1195..1239
+              IDENT 1195..1203 "Function"
+              TYPE_ARGS 1203..1239
+                LT 1203..1204 "<"
+                CLASS_TYPE 1204..1230
+                  IDENT 1204..1207 "Map"
+                  DOT 1207..1208 "."
+                  IDENT 1208..1213 "Entry"
+                  TYPE_ARGS 1213..1230
+                    LT 1213..1214 "<"
+                    CLASS_TYPE 1214..1220
+                      IDENT 1214..1220 "String"
+                    COMMA 1220..1221 ","
+                    CLASS_TYPE 1222..1229
+                      IDENT 1222..1229 "Integer"
+                    GT 1229..1230 ">"
+                COMMA 1230..1231 ","
+                CLASS_TYPE 1232..1238
+                  IDENT 1232..1238 "String"
+                GT 1238..1239 ">"
+            DECLARATOR 1240..1279
+              NAME 1240..1242
+                IDENT 1240..1242 "m8"
+              EQ 1243..1244 "="
+              METHOD_REF 1245..1279
+                CLASS_TYPE 1245..1271
+                  IDENT 1245..1248 "Map"
+                  DOT 1248..1249 "."
+                  IDENT 1249..1254 "Entry"
+                  TYPE_ARGS 1254..1271
+                    LT 1254..1255 "<"
+                    CLASS_TYPE 1255..1261
+                      IDENT 1255..1261 "String"
+                    COMMA 1261..1262 ","
+                    CLASS_TYPE 1263..1270
+                      IDENT 1263..1270 "Integer"
+                    GT 1270..1271 ">"
+                COLON2 1271..1273 "::"
+                IDENT 1273..1279 "getKey"
+            SEMICOLON 1279..1280 ";"
+          LOCAL_VAR_DECL 1289..1333
+            CLASS_TYPE 1289..1305
+              IDENT 1289..1297 "Supplier"
+              TYPE_ARGS 1297..1305
+                LT 1297..1298 "<"
+                CLASS_TYPE 1298..1304
+                  IDENT 1298..1304 "String"
+                GT 1304..1305 ">"
+            DECLARATOR 1306..1332
+              NAME 1306..1308
+                IDENT 1306..1308 "m9"
+              EQ 1309..1310 "="
+              METHOD_REF 1311..1332
+                SUPER_EXPR 1311..1322
+                  NAME_REF 1311..1316
+                    IDENT 1311..1316 "Outer"
+                  DOT 1316..1317 "."
+                  SUPER_KW 1317..1322 "super"
+                COLON2 1322..1324 "::"
+                IDENT 1324..1332 "toString"
+            SEMICOLON 1332..1333 ";"
+          LOCAL_VAR_DECL 1342..1377
+            CLASS_TYPE 1342..1358
+              IDENT 1342..1350 "Supplier"
+              TYPE_ARGS 1350..1358
+                LT 1350..1351 "<"
+                CLASS_TYPE 1351..1357
+                  IDENT 1351..1357 "String"
+                GT 1357..1358 ">"
+            DECLARATOR 1359..1376
+              NAME 1359..1362
+                IDENT 1359..1362 "m10"
+              EQ 1363..1364 "="
+              METHOD_REF 1365..1376
+                LITERAL 1365..1370
+                  STRING_LITERAL 1365..1370 "\"abc\""
+                COLON2 1370..1372 "::"
+                IDENT 1372..1376 "trim"
+            SEMICOLON 1376..1377 ";"
+          LOCAL_VAR_DECL 1386..1468
+            CLASS_TYPE 1386..1404
+              IDENT 1386..1396 "Comparator"
+              TYPE_ARGS 1396..1404
+                LT 1396..1397 "<"
+                CLASS_TYPE 1397..1403
+                  IDENT 1397..1403 "String"
+                GT 1403..1404 ">"
+            DECLARATOR 1405..1467
+              NAME 1405..1406
+                IDENT 1405..1406 "c"
+              EQ 1407..1408 "="
+              METHOD_CALL 1409..1467
+                METHOD_CALL 1409..1445
+                  NAME_REF 1409..1419
+                    IDENT 1409..1419 "Comparator"
+                  DOT 1419..1420 "."
+                  IDENT 1420..1429 "comparing"
+                  ARG_LIST 1429..1445
+                    L_PAREN 1429..1430 "("
+                    METHOD_REF 1430..1444
+                      NAME_REF 1430..1436
+                        IDENT 1430..1436 "String"
+                      COLON2 1436..1438 "::"
+                      IDENT 1438..1444 "length"
+                    R_PAREN 1444..1445 ")"
+                DOT 1445..1446 "."
+                IDENT 1446..1459 "thenComparing"
+                ARG_LIST 1459..1467
+                  L_PAREN 1459..1460 "("
+                  LAMBDA_EXPR 1460..1466
+                    PARAM 1460..1461
+                      NAME 1460..1461
+                        IDENT 1460..1461 "x"
+                    ARROW 1462..1464 "->"
+                    NAME_REF 1465..1466
+                      IDENT 1465..1466 "x"
+                  R_PAREN 1466..1467 ")"
+            SEMICOLON 1467..1468 ";"
+          EXPR_STMT 1477..1518
+            METHOD_CALL 1477..1517
+              IDENT 1477..1484 "process"
+              ARG_LIST 1484..1517
+                L_PAREN 1484..1485 "("
+                LAMBDA_EXPR 1485..1491
+                  PARAM 1485..1486
+                    NAME 1485..1486
+                      IDENT 1485..1486 "x"
+                  ARROW 1487..1489 "->"
+                  NAME_REF 1490..1491
+                    IDENT 1490..1491 "x"
+                COMMA 1491..1492 ","
+                LAMBDA_EXPR 1493..1504
+                  PARAM_LIST 1493..1499
+                    L_PAREN 1493..1494 "("
+                    PARAM 1494..1495
+                      NAME 1494..1495
+                        IDENT 1494..1495 "a"
+                    COMMA 1495..1496 ","
+                    PARAM 1497..1498
+                      NAME 1497..1498
+                        IDENT 1497..1498 "b"
+                    R_PAREN 1498..1499 ")"
+                  ARROW 1500..1502 "->"
+                  NAME_REF 1503..1504
+                    IDENT 1503..1504 "a"
+                COMMA 1504..1505 ","
+                LAMBDA_EXPR 1506..1516
+                  PARAM_LIST 1506..1508
+                    L_PAREN 1506..1507 "("
+                    R_PAREN 1507..1508 ")"
+                  ARROW 1509..1511 "->"
+                  LITERAL 1512..1516
+                    NULL_KW 1512..1516 "null"
+                R_PAREN 1516..1517 ")"
+            SEMICOLON 1517..1518 ";"
+          R_BRACE 1523..1524 "}"
+      R_BRACE 1525..1526 "}"
+  EOF 1527..1527 ""

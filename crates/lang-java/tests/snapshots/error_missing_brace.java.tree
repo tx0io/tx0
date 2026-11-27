@@ -1,0 +1,111 @@
+SOURCE_FILE 0..248
+  CLASS_DECL 0..156
+    CLASS_KW 0..5 "class"
+    NAME 6..13
+      IDENT 6..13 "Service"
+    CLASS_BODY 14..156
+      L_BRACE 14..15 "{"
+      FIELD_DECL 20..38
+        MODIFIERS 20..27
+          PRIVATE_KW 20..27 "private"
+        PRIMITIVE_TYPE 28..31
+          INT_KW 28..31 "int"
+        DECLARATOR 32..37
+          NAME 32..37
+            IDENT 32..37 "count"
+        SEMICOLON 37..38 ";"
+      METHOD_DECL 44..110
+        PRIMITIVE_TYPE 44..48
+          VOID_KW 44..48 "void"
+        NAME 49..54
+          IDENT 49..54 "first"
+        PARAM_LIST 54..56
+          L_PAREN 54..55 "("
+          R_PAREN 55..56 ")"
+        BLOCK 57..110
+          L_BRACE 57..58 "{"
+          IF_STMT 67..110
+            IF_KW 67..69 "if"
+            L_PAREN 70..71 "("
+            BINARY_EXPR 71..80
+              NAME_REF 71..76
+                IDENT 71..76 "count"
+              GT 77..78 ">"
+              LITERAL 79..80
+                INT_LITERAL 79..80 "0"
+            R_PAREN 80..81 ")"
+            BLOCK 82..110
+              L_BRACE 82..83 "{"
+              EXPR_STMT 96..104
+                POSTFIX_EXPR 96..103
+                  NAME_REF 96..101
+                    IDENT 96..101 "count"
+                  MINUS2 101..103 "--"
+                SEMICOLON 103..104 ";"
+              R_BRACE 109..110 "}"
+      METHOD_DECL 116..154
+        PRIMITIVE_TYPE 116..120
+          VOID_KW 116..120 "void"
+        NAME 121..127
+          IDENT 121..127 "second"
+        PARAM_LIST 127..129
+          L_PAREN 127..128 "("
+          R_PAREN 128..129 ")"
+        BLOCK 130..154
+          L_BRACE 130..131 "{"
+          EXPR_STMT 140..148
+            POSTFIX_EXPR 140..147
+              NAME_REF 140..145
+                IDENT 140..145 "count"
+              PLUS2 145..147 "++"
+            SEMICOLON 147..148 ";"
+          R_BRACE 153..154 "}"
+      R_BRACE 155..156 "}"
+  CLASS_DECL 158..232
+    CLASS_KW 158..163 "class"
+    NAME 164..168
+      IDENT 164..168 "Next"
+    CLASS_BODY 169..232
+      L_BRACE 169..170 "{"
+      METHOD_DECL 175..208
+        PRIMITIVE_TYPE 175..179
+          VOID_KW 175..179 "void"
+        NAME 180..185
+          IDENT 180..185 "third"
+        PARAM_LIST 185..187
+          L_PAREN 185..186 "("
+          R_PAREN 186..187 ")"
+        BLOCK 188..208
+          L_BRACE 188..189 "{"
+          LOCAL_VAR_DECL 198..208
+            PRIMITIVE_TYPE 198..201
+              INT_KW 198..201 "int"
+            DECLARATOR 202..207
+              NAME 202..203
+                IDENT 202..203 "x"
+              EQ 204..205 "="
+              LITERAL 206..207
+                INT_LITERAL 206..207 "1"
+            SEMICOLON 207..208 ";"
+      METHOD_DECL 214..230
+        PRIMITIVE_TYPE 214..218
+          VOID_KW 214..218 "void"
+        NAME 219..225
+          IDENT 219..225 "fourth"
+        PARAM_LIST 225..227
+          L_PAREN 225..226 "("
+          R_PAREN 226..227 ")"
+        BLOCK 228..230
+          L_BRACE 228..229 "{"
+          R_BRACE 229..230 "}"
+      R_BRACE 231..232 "}"
+  CLASS_DECL 234..247
+    CLASS_KW 234..239 "class"
+    NAME 240..244
+      IDENT 240..244 "Last"
+    CLASS_BODY 245..247
+      L_BRACE 245..246 "{"
+      R_BRACE 246..247 "}"
+  EOF 248..248 ""
+error 116..120: expected `}`
+error 214..218: expected `}`

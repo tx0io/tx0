@@ -1,0 +1,584 @@
+SOURCE_FILE 0..1561
+  PACKAGE_DECL 0..27
+    PACKAGE_KW 0..7 "package"
+    QUALIFIED_NAME 8..26
+      IDENT 8..11 "com"
+      DOT 11..12 "."
+      IDENT 12..19 "example"
+      DOT 19..20 "."
+      IDENT 20..26 "shapes"
+    SEMICOLON 26..27 ";"
+  IMPORT_DECL 29..51
+    IMPORT_KW 29..35 "import"
+    QUALIFIED_NAME 36..50
+      IDENT 36..40 "java"
+      DOT 40..41 "."
+      IDENT 41..45 "util"
+      DOT 45..46 "."
+      IDENT 46..50 "List"
+    SEMICOLON 50..51 ";"
+  IMPORT_DECL 52..71
+    IMPORT_KW 52..58 "import"
+    QUALIFIED_NAME 59..68
+      IDENT 59..63 "java"
+      DOT 63..64 "."
+      IDENT 64..68 "util"
+    DOT 68..69 "."
+    STAR 69..70 "*"
+    SEMICOLON 70..71 ";"
+  IMPORT_DECL 72..105
+    IMPORT_KW 72..78 "import"
+    STATIC_KW 79..85 "static"
+    QUALIFIED_NAME 86..104
+      IDENT 86..90 "java"
+      DOT 90..91 "."
+      IDENT 91..95 "lang"
+      DOT 95..96 "."
+      IDENT 96..100 "Math"
+      DOT 100..101 "."
+      IDENT 101..104 "max"
+    SEMICOLON 104..105 ";"
+  IMPORT_DECL 106..136
+    IMPORT_KW 106..112 "import"
+    STATIC_KW 113..119 "static"
+    QUALIFIED_NAME 120..133
+      IDENT 120..124 "java"
+      DOT 124..125 "."
+      IDENT 125..129 "util"
+      DOT 129..130 "."
+      IDENT 130..133 "Map"
+    DOT 133..134 "."
+    STAR 134..135 "*"
+    SEMICOLON 135..136 ";"
+  CLASS_DECL 154..718
+    MODIFIERS 154..176
+      DOC_COMMENT 138..153 "/** A shape. */"
+      PUBLIC_KW 154..160 "public"
+      ABSTRACT_KW 161..169 "abstract"
+      SEALED_KW 170..176 "sealed"
+    CLASS_KW 177..182 "class"
+    NAME 183..188
+      IDENT 183..188 "Shape"
+    PERMITS_CLAUSE 189..224
+      PERMITS_KW 189..196 "permits"
+      CLASS_TYPE 197..203
+        IDENT 197..203 "Circle"
+      COMMA 203..204 ","
+      CLASS_TYPE 205..211
+        IDENT 205..211 "Square"
+      COMMA 211..212 ","
+      CLASS_TYPE 213..224
+        IDENT 213..218 "Shape"
+        DOT 218..219 "."
+        IDENT 219..224 "Other"
+    CLASS_BODY 225..718
+      L_BRACE 225..226 "{"
+      FIELD_DECL 231..294
+        MODIFIERS 231..253
+          PROTECTED_KW 231..240 "protected"
+          STATIC_KW 241..247 "static"
+          FINAL_KW 248..253 "final"
+        PRIMITIVE_TYPE 254..260
+          DOUBLE_KW 254..260 "double"
+        DECLARATOR 261..275
+          NAME 261..268
+            IDENT 261..268 "EPSILON"
+          EQ 269..270 "="
+          LITERAL 271..275
+            FLOAT_LITERAL 271..275 "1e-9"
+        COMMA 275..276 ","
+        DECLARATOR 277..293
+          NAME 277..282
+            IDENT 277..282 "LIMIT"
+          DIMS 282..284
+            L_BRACK 282..283 "["
+            R_BRACK 283..284 "]"
+          EQ 285..286 "="
+          ARRAY_INIT 287..293
+            L_BRACE 287..288 "{"
+            LITERAL 288..289
+              INT_LITERAL 288..289 "1"
+            COMMA 289..290 ","
+            LITERAL 291..292
+              INT_LITERAL 291..292 "2"
+            R_BRACE 292..293 "}"
+        SEMICOLON 293..294 ";"
+      FIELD_DECL 299..335
+        MODIFIERS 299..325
+          PRIVATE_KW 299..306 "private"
+          TRANSIENT_KW 307..316 "transient"
+          VOLATILE_KW 317..325 "volatile"
+        PRIMITIVE_TYPE 326..329
+          INT_KW 326..329 "int"
+        DECLARATOR 330..334
+          NAME 330..334
+            IDENT 330..334 "hash"
+        SEMICOLON 334..335 ";"
+      CONSTRUCTOR_DECL 341..361
+        MODIFIERS 341..350
+          PROTECTED_KW 341..350 "protected"
+        NAME 351..356
+          IDENT 351..356 "Shape"
+        PARAM_LIST 356..358
+          L_PAREN 356..357 "("
+          R_PAREN 357..358 ")"
+        BLOCK 359..361
+          L_BRACE 359..360 "{"
+          R_BRACE 360..361 "}"
+      METHOD_DECL 367..397
+        MODIFIERS 367..382
+          PUBLIC_KW 367..373 "public"
+          ABSTRACT_KW 374..382 "abstract"
+        PRIMITIVE_TYPE 383..389
+          DOUBLE_KW 383..389 "double"
+        NAME 390..394
+          IDENT 390..394 "area"
+        PARAM_LIST 394..396
+          L_PAREN 394..395 "("
+          R_PAREN 395..396 ")"
+        SEMICOLON 396..397 ";"
+      METHOD_DECL 403..513
+        MODIFIERS 403..423
+          ANNOTATION 403..412
+            AT 403..404 "@"
+            QUALIFIED_NAME 404..412
+              IDENT 404..412 "Override"
+          PUBLIC_KW 417..423 "public"
+        CLASS_TYPE 424..430
+          IDENT 424..430 "String"
+        NAME 431..439
+          IDENT 431..439 "toString"
+        PARAM_LIST 439..441
+          L_PAREN 439..440 "("
+          R_PAREN 440..441 ")"
+        BLOCK 442..513
+          L_BRACE 442..443 "{"
+          RETURN_STMT 452..507
+            RETURN_KW 452..458 "return"
+            BINARY_EXPR 459..506
+              BINARY_EXPR 459..500
+                BINARY_EXPR 459..491
+                  METHOD_CALL 459..485
+                    METHOD_CALL 459..469
+                      IDENT 459..467 "getClass"
+                      ARG_LIST 467..469
+                        L_PAREN 467..468 "("
+                        R_PAREN 468..469 ")"
+                    DOT 469..470 "."
+                    IDENT 470..483 "getSimpleName"
+                    ARG_LIST 483..485
+                      L_PAREN 483..484 "("
+                      R_PAREN 484..485 ")"
+                  PLUS 486..487 "+"
+                  LITERAL 488..491
+                    STRING_LITERAL 488..491 "\"[\""
+                PLUS 492..493 "+"
+                METHOD_CALL 494..500
+                  IDENT 494..498 "area"
+                  ARG_LIST 498..500
+                    L_PAREN 498..499 "("
+                    R_PAREN 499..500 ")"
+              PLUS 501..502 "+"
+              LITERAL 503..506
+                STRING_LITERAL 503..506 "\"]\""
+            SEMICOLON 506..507 ";"
+          R_BRACE 512..513 "}"
+      INITIALIZER 519..571
+        MODIFIERS 519..525
+          STATIC_KW 519..525 "static"
+        BLOCK 526..571
+          L_BRACE 526..527 "{"
+          EXPR_STMT 536..565
+            METHOD_CALL 536..564
+              NAME_REF 536..542
+                IDENT 536..542 "System"
+              DOT 542..543 "."
+              IDENT 543..554 "loadLibrary"
+              ARG_LIST 554..564
+                L_PAREN 554..555 "("
+                LITERAL 555..563
+                  STRING_LITERAL 555..563 "\"shapes\""
+                R_PAREN 563..564 ")"
+            SEMICOLON 564..565 ";"
+          R_BRACE 570..571 "}"
+      INITIALIZER 577..602
+        BLOCK 577..602
+          L_BRACE 577..578 "{"
+          EXPR_STMT 587..596
+            ASSIGN_EXPR 587..595
+              NAME_REF 587..591
+                IDENT 587..591 "hash"
+              EQ 592..593 "="
+              LITERAL 594..595
+                INT_LITERAL 594..595 "0"
+            SEMICOLON 595..596 ";"
+          R_BRACE 601..602 "}"
+      SEMICOLON 608..609 ";"
+      CLASS_DECL 615..716
+        MODIFIERS 615..639
+          PUBLIC_KW 615..621 "public"
+          STATIC_KW 622..628 "static"
+          IDENT 629..632 "non"
+          MINUS 632..633 "-"
+          SEALED_KW 633..639 "sealed"
+        CLASS_KW 640..645 "class"
+        NAME 646..651
+          IDENT 646..651 "Other"
+        EXTENDS_CLAUSE 652..665
+          EXTENDS_KW 652..659 "extends"
+          CLASS_TYPE 660..665
+            IDENT 660..665 "Shape"
+        CLASS_BODY 666..716
+          L_BRACE 666..667 "{"
+          METHOD_DECL 676..710
+            MODIFIERS 676..682
+              PUBLIC_KW 676..682 "public"
+            PRIMITIVE_TYPE 683..689
+              DOUBLE_KW 683..689 "double"
+            NAME 690..694
+              IDENT 690..694 "area"
+            PARAM_LIST 694..696
+              L_PAREN 694..695 "("
+              R_PAREN 695..696 ")"
+            BLOCK 697..710
+              L_BRACE 697..698 "{"
+              RETURN_STMT 699..708
+                RETURN_KW 699..705 "return"
+                LITERAL 706..707
+                  INT_LITERAL 706..707 "0"
+                SEMICOLON 707..708 ";"
+              R_BRACE 709..710 "}"
+          R_BRACE 715..716 "}"
+      R_BRACE 717..718 "}"
+  CLASS_DECL 720..1483
+    MODIFIERS 720..725
+      FINAL_KW 720..725 "final"
+    CLASS_KW 726..731 "class"
+    NAME 732..738
+      IDENT 732..738 "Circle"
+    EXTENDS_CLAUSE 739..752
+      EXTENDS_KW 739..746 "extends"
+      CLASS_TYPE 747..752
+        IDENT 747..752 "Shape"
+    IMPLEMENTS_CLAUSE 753..804
+      IMPLEMENTS_KW 753..763 "implements"
+      CLASS_TYPE 764..782
+        IDENT 764..774 "Comparable"
+        TYPE_ARGS 774..782
+          LT 774..775 "<"
+          CLASS_TYPE 775..781
+            IDENT 775..781 "Circle"
+          GT 781..782 ">"
+      COMMA 782..783 ","
+      CLASS_TYPE 784..804
+        IDENT 784..788 "java"
+        DOT 788..789 "."
+        IDENT 789..791 "io"
+        DOT 791..792 "."
+        IDENT 792..804 "Serializable"
+    CLASS_BODY 805..1483
+      L_BRACE 805..806 "{"
+      FIELD_DECL 811..839
+        MODIFIERS 811..824
+          PRIVATE_KW 811..818 "private"
+          FINAL_KW 819..824 "final"
+        PRIMITIVE_TYPE 825..831
+          DOUBLE_KW 825..831 "double"
+        DECLARATOR 832..838
+          NAME 832..838
+            IDENT 832..838 "radius"
+        SEMICOLON 838..839 ";"
+      CONSTRUCTOR_DECL 845..1039
+        NAME 845..851
+          IDENT 845..851 "Circle"
+        PARAM_LIST 851..866
+          L_PAREN 851..852 "("
+          PARAM 852..865
+            PRIMITIVE_TYPE 852..858
+              DOUBLE_KW 852..858 "double"
+            NAME 859..865
+              IDENT 859..865 "radius"
+          R_PAREN 865..866 ")"
+        THROWS_CLAUSE 867..898
+          THROWS_KW 867..873 "throws"
+          CLASS_TYPE 874..898
+            IDENT 874..898 "IllegalArgumentException"
+        BLOCK 899..1039
+          L_BRACE 899..900 "{"
+          IF_STMT 909..986
+            IF_KW 909..911 "if"
+            L_PAREN 912..913 "("
+            BINARY_EXPR 913..923
+              NAME_REF 913..919
+                IDENT 913..919 "radius"
+              LT 920..921 "<"
+              LITERAL 922..923
+                INT_LITERAL 922..923 "0"
+            R_PAREN 923..924 ")"
+            BLOCK 925..986
+              L_BRACE 925..926 "{"
+              THROW_STMT 939..976
+                THROW_KW 939..944 "throw"
+                NEW_EXPR 945..975
+                  NEW_KW 945..948 "new"
+                  CLASS_TYPE 949..973
+                    IDENT 949..973 "IllegalArgumentException"
+                  ARG_LIST 973..975
+                    L_PAREN 973..974 "("
+                    R_PAREN 974..975 ")"
+                SEMICOLON 975..976 ";"
+              R_BRACE 985..986 "}"
+          EXPR_STMT 995..1003
+            METHOD_CALL 995..1002
+              SUPER_KW 995..1000 "super"
+              ARG_LIST 1000..1002
+                L_PAREN 1000..1001 "("
+                R_PAREN 1001..1002 ")"
+            SEMICOLON 1002..1003 ";"
+          EXPR_STMT 1012..1033
+            ASSIGN_EXPR 1012..1032
+              FIELD_ACCESS 1012..1023
+                THIS_EXPR 1012..1016
+                  THIS_KW 1012..1016 "this"
+                DOT 1016..1017 "."
+                IDENT 1017..1023 "radius"
+              EQ 1024..1025 "="
+              NAME_REF 1026..1032
+                IDENT 1026..1032 "radius"
+            SEMICOLON 1032..1033 ";"
+          R_BRACE 1038..1039 "}"
+      METHOD_DECL 1045..1103
+        MODIFIERS 1045..1051
+          PUBLIC_KW 1045..1051 "public"
+        PRIMITIVE_TYPE 1052..1058
+          DOUBLE_KW 1052..1058 "double"
+        NAME 1059..1063
+          IDENT 1059..1063 "area"
+        PARAM_LIST 1063..1065
+          L_PAREN 1063..1064 "("
+          R_PAREN 1064..1065 ")"
+        BLOCK 1066..1103
+          L_BRACE 1066..1067 "{"
+          RETURN_STMT 1068..1101
+            RETURN_KW 1068..1074 "return"
+            BINARY_EXPR 1075..1100
+              BINARY_EXPR 1075..1091
+                FIELD_ACCESS 1075..1082
+                  NAME_REF 1075..1079
+                    IDENT 1075..1079 "Math"
+                  DOT 1079..1080 "."
+                  IDENT 1080..1082 "PI"
+                STAR 1083..1084 "*"
+                NAME_REF 1085..1091
+                  IDENT 1085..1091 "radius"
+              STAR 1092..1093 "*"
+              NAME_REF 1094..1100
+                IDENT 1094..1100 "radius"
+            SEMICOLON 1100..1101 ";"
+          R_BRACE 1102..1103 "}"
+      METHOD_DECL 1109..1192
+        MODIFIERS 1109..1115
+          PUBLIC_KW 1109..1115 "public"
+        PRIMITIVE_TYPE 1116..1119
+          INT_KW 1116..1119 "int"
+        NAME 1120..1129
+          IDENT 1120..1129 "compareTo"
+        PARAM_LIST 1129..1143
+          L_PAREN 1129..1130 "("
+          PARAM 1130..1142
+            CLASS_TYPE 1130..1136
+              IDENT 1130..1136 "Circle"
+            NAME 1137..1142
+              IDENT 1137..1142 "other"
+          R_PAREN 1142..1143 ")"
+        BLOCK 1144..1192
+          L_BRACE 1144..1145 "{"
+          RETURN_STMT 1146..1190
+            RETURN_KW 1146..1152 "return"
+            METHOD_CALL 1153..1189
+              NAME_REF 1153..1159
+                IDENT 1153..1159 "Double"
+              DOT 1159..1160 "."
+              IDENT 1160..1167 "compare"
+              ARG_LIST 1167..1189
+                L_PAREN 1167..1168 "("
+                METHOD_CALL 1168..1174
+                  IDENT 1168..1172 "area"
+                  ARG_LIST 1172..1174
+                    L_PAREN 1172..1173 "("
+                    R_PAREN 1173..1174 ")"
+                COMMA 1174..1175 ","
+                METHOD_CALL 1176..1188
+                  NAME_REF 1176..1181
+                    IDENT 1176..1181 "other"
+                  DOT 1181..1182 "."
+                  IDENT 1182..1186 "area"
+                  ARG_LIST 1186..1188
+                    L_PAREN 1186..1187 "("
+                    R_PAREN 1187..1188 ")"
+                R_PAREN 1188..1189 ")"
+            SEMICOLON 1189..1190 ";"
+          R_BRACE 1191..1192 "}"
+      METHOD_DECL 1198..1242
+        MODIFIERS 1198..1217
+          SYNCHRONIZED_KW 1198..1210 "synchronized"
+          NATIVE_KW 1211..1217 "native"
+        PRIMITIVE_TYPE 1218..1222
+          VOID_KW 1218..1222 "void"
+        NAME 1223..1227
+          IDENT 1223..1227 "draw"
+        PARAM_LIST 1227..1241
+          L_PAREN 1227..1228 "("
+          PARAM 1228..1233
+            PRIMITIVE_TYPE 1228..1231
+              INT_KW 1228..1231 "int"
+            NAME 1232..1233
+              IDENT 1232..1233 "x"
+          COMMA 1233..1234 ","
+          PARAM 1235..1240
+            PRIMITIVE_TYPE 1235..1238
+              INT_KW 1235..1238 "int"
+            NAME 1239..1240
+              IDENT 1239..1240 "y"
+          R_PAREN 1240..1241 ")"
+        SEMICOLON 1241..1242 ";"
+      METHOD_DECL 1248..1335
+        MODIFIERS 1248..1256
+          STRICTFP_KW 1248..1256 "strictfp"
+        PRIMITIVE_TYPE 1257..1263
+          DOUBLE_KW 1257..1263 "double"
+        NAME 1264..1270
+          IDENT 1264..1270 "scaled"
+        PARAM_LIST 1270..1307
+          L_PAREN 1270..1271 "("
+          PARAM 1271..1290
+            MODIFIERS 1271..1276
+              FINAL_KW 1271..1276 "final"
+            PRIMITIVE_TYPE 1277..1283
+              DOUBLE_KW 1277..1283 "double"
+            NAME 1284..1290
+              IDENT 1284..1290 "factor"
+          COMMA 1290..1291 ","
+          PARAM 1292..1306
+            PRIMITIVE_TYPE 1292..1298
+              DOUBLE_KW 1292..1298 "double"
+            DOT3 1298..1301 "..."
+            NAME 1302..1306
+              IDENT 1302..1306 "more"
+          R_PAREN 1306..1307 ")"
+        BLOCK 1308..1335
+          L_BRACE 1308..1309 "{"
+          RETURN_STMT 1310..1333
+            RETURN_KW 1310..1316 "return"
+            BINARY_EXPR 1317..1332
+              NAME_REF 1317..1323
+                IDENT 1317..1323 "radius"
+              STAR 1324..1325 "*"
+              NAME_REF 1326..1332
+                IDENT 1326..1332 "factor"
+            SEMICOLON 1332..1333 ";"
+          R_BRACE 1334..1335 "}"
+      METHOD_DECL 1341..1372
+        ARRAY_TYPE 1341..1346
+          PRIMITIVE_TYPE 1341..1344
+            INT_KW 1341..1344 "int"
+          DIMS 1344..1346
+            L_BRACK 1344..1345 "["
+            R_BRACK 1345..1346 "]"
+        NAME 1347..1351
+          IDENT 1347..1351 "dims"
+        PARAM_LIST 1351..1353
+          L_PAREN 1351..1352 "("
+          R_PAREN 1352..1353 ")"
+        DIMS 1353..1355
+          L_BRACK 1353..1354 "["
+          R_BRACK 1354..1355 "]"
+        BLOCK 1356..1372
+          L_BRACE 1356..1357 "{"
+          RETURN_STMT 1358..1370
+            RETURN_KW 1358..1364 "return"
+            LITERAL 1365..1369
+              NULL_KW 1365..1369 "null"
+            SEMICOLON 1369..1370 ";"
+          R_BRACE 1371..1372 "}"
+      METHOD_DECL 1378..1419
+        PRIMITIVE_TYPE 1378..1382
+          VOID_KW 1378..1382 "void"
+        NAME 1383..1391
+          IDENT 1383..1391 "receiver"
+        PARAM_LIST 1391..1416
+          L_PAREN 1391..1392 "("
+          RECEIVER_PARAM 1392..1408
+            MODIFIERS 1392..1396
+              ANNOTATION 1392..1396
+                AT 1392..1393 "@"
+                QUALIFIED_NAME 1393..1396
+                  IDENT 1393..1396 "Ann"
+            CLASS_TYPE 1397..1403
+              IDENT 1397..1403 "Circle"
+            THIS_KW 1404..1408 "this"
+          COMMA 1408..1409 ","
+          PARAM 1410..1415
+            PRIMITIVE_TYPE 1410..1413
+              INT_KW 1410..1413 "int"
+            NAME 1414..1415
+              IDENT 1414..1415 "x"
+          R_PAREN 1415..1416 ")"
+        BLOCK 1417..1419
+          L_BRACE 1417..1418 "{"
+          R_BRACE 1418..1419 "}"
+      CLASS_DECL 1425..1481
+        CLASS_KW 1425..1430 "class"
+        NAME 1431..1436
+          IDENT 1431..1436 "Inner"
+        CLASS_BODY 1437..1481
+          L_BRACE 1437..1438 "{"
+          CONSTRUCTOR_DECL 1447..1475
+            NAME 1447..1452
+              IDENT 1447..1452 "Inner"
+            PARAM_LIST 1452..1472
+              L_PAREN 1452..1453 "("
+              RECEIVER_PARAM 1453..1471
+                CLASS_TYPE 1453..1459
+                  IDENT 1453..1459 "Circle"
+                IDENT 1460..1466 "Circle"
+                DOT 1466..1467 "."
+                THIS_KW 1467..1471 "this"
+              R_PAREN 1471..1472 ")"
+            BLOCK 1473..1475
+              L_BRACE 1473..1474 "{"
+              R_BRACE 1474..1475 "}"
+          R_BRACE 1480..1481 "}"
+      R_BRACE 1482..1483 "}"
+  CLASS_DECL 1485..1560
+    MODIFIERS 1485..1490
+      FINAL_KW 1485..1490 "final"
+    CLASS_KW 1491..1496 "class"
+    NAME 1497..1503
+      IDENT 1497..1503 "Square"
+    EXTENDS_CLAUSE 1504..1517
+      EXTENDS_KW 1504..1511 "extends"
+      CLASS_TYPE 1512..1517
+        IDENT 1512..1517 "Shape"
+    CLASS_BODY 1518..1560
+      L_BRACE 1518..1519 "{"
+      METHOD_DECL 1524..1558
+        MODIFIERS 1524..1530
+          PUBLIC_KW 1524..1530 "public"
+        PRIMITIVE_TYPE 1531..1537
+          DOUBLE_KW 1531..1537 "double"
+        NAME 1538..1542
+          IDENT 1538..1542 "area"
+        PARAM_LIST 1542..1544
+          L_PAREN 1542..1543 "("
+          R_PAREN 1543..1544 ")"
+        BLOCK 1545..1558
+          L_BRACE 1545..1546 "{"
+          RETURN_STMT 1547..1556
+            RETURN_KW 1547..1553 "return"
+            LITERAL 1554..1555
+              INT_LITERAL 1554..1555 "1"
+            SEMICOLON 1555..1556 ";"
+          R_BRACE 1557..1558 "}"
+      R_BRACE 1559..1560 "}"
+  EOF 1561..1561 ""

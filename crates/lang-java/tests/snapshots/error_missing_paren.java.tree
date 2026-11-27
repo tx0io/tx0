@@ -1,0 +1,110 @@
+SOURCE_FILE 0..211
+  CLASS_DECL 0..210
+    CLASS_KW 0..5 "class"
+    NAME 6..11
+      IDENT 6..11 "Calls"
+    CLASS_BODY 12..210
+      L_BRACE 12..13 "{"
+      METHOD_DECL 18..163
+        PRIMITIVE_TYPE 18..22
+          VOID_KW 18..22 "void"
+        NAME 23..26
+          IDENT 23..26 "run"
+        PARAM_LIST 26..28
+          L_PAREN 26..27 "("
+          R_PAREN 27..28 ")"
+        BLOCK 29..163
+          L_BRACE 29..30 "{"
+          EXPR_STMT 39..52
+            METHOD_CALL 39..51
+              IDENT 39..46 "process"
+              ARG_LIST 46..51
+                L_PAREN 46..47 "("
+                NAME_REF 47..48
+                  IDENT 47..48 "a"
+                COMMA 48..49 ","
+                NAME_REF 50..51
+                  IDENT 50..51 "b"
+            SEMICOLON 51..52 ";"
+          IF_STMT 61..100
+            IF_KW 61..63 "if"
+            L_PAREN 64..65 "("
+            NAME_REF 65..70
+              IDENT 65..70 "ready"
+            BLOCK 71..100
+              L_BRACE 71..72 "{"
+              EXPR_STMT 85..90
+                METHOD_CALL 85..89
+                  IDENT 85..87 "go"
+                  ARG_LIST 87..89
+                    L_PAREN 87..88 "("
+                    R_PAREN 88..89 ")"
+                SEMICOLON 89..90 ";"
+              R_BRACE 99..100 "}"
+          LOCAL_VAR_DECL 109..124
+            PRIMITIVE_TYPE 109..112
+              INT_KW 109..112 "int"
+            DECLARATOR 113..123
+              NAME 113..114
+                IDENT 113..114 "x"
+              EQ 115..116 "="
+              PAREN_EXPR 117..123
+                L_PAREN 117..118 "("
+                BINARY_EXPR 118..123
+                  LITERAL 118..119
+                    INT_LITERAL 118..119 "1"
+                  PLUS 120..121 "+"
+                  LITERAL 122..123
+                    INT_LITERAL 122..123 "2"
+            SEMICOLON 123..124 ";"
+          EXPR_STMT 133..157
+            METHOD_CALL 133..156
+              NAME_REF 133..137
+                IDENT 133..137 "list"
+              DOT 137..138 "."
+              IDENT 138..141 "add"
+              ARG_LIST 141..156
+                L_PAREN 141..142 "("
+                NEW_EXPR 142..156
+                  NEW_KW 142..145 "new"
+                  CLASS_TYPE 146..150
+                    IDENT 146..150 "Item"
+                  ARG_LIST 150..156
+                    L_PAREN 150..151 "("
+                    LITERAL 151..152
+                      INT_LITERAL 151..152 "1"
+                    COMMA 152..153 ","
+                    LITERAL 154..155
+                      INT_LITERAL 154..155 "2"
+                    R_PAREN 155..156 ")"
+            SEMICOLON 156..157 ";"
+          R_BRACE 162..163 "}"
+      METHOD_DECL 169..208
+        PRIMITIVE_TYPE 169..173
+          VOID_KW 169..173 "void"
+        NAME 174..178
+          IDENT 174..178 "next"
+        PARAM_LIST 178..184
+          L_PAREN 178..179 "("
+          PARAM 179..184
+            PRIMITIVE_TYPE 179..182
+              INT_KW 179..182 "int"
+            NAME 183..184
+              IDENT 183..184 "a"
+        BLOCK 185..208
+          L_BRACE 185..186 "{"
+          EXPR_STMT 195..202
+            METHOD_CALL 195..201
+              IDENT 195..199 "done"
+              ARG_LIST 199..201
+                L_PAREN 199..200 "("
+                R_PAREN 200..201 ")"
+            SEMICOLON 201..202 ";"
+          R_BRACE 207..208 "}"
+      R_BRACE 209..210 "}"
+  EOF 211..211 ""
+error 51..52: expected `)`
+error 71..72: expected `)`
+error 123..124: expected `)`
+error 156..157: expected `)`
+error 185..186: expected `)`

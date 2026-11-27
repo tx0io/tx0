@@ -1,0 +1,550 @@
+SOURCE_FILE 0..1143
+  INTERFACE_DECL 0..389
+    MODIFIERS 0..27
+      ANNOTATION 0..20
+        AT 0..1 "@"
+        QUALIFIED_NAME 1..20
+          IDENT 1..20 "FunctionalInterface"
+      PUBLIC_KW 21..27 "public"
+    INTERFACE_KW 28..37 "interface"
+    NAME 38..45
+      IDENT 38..45 "Visitor"
+    TYPE_PARAMS 45..69
+      LT 45..46 "<"
+      TYPE_PARAM 46..47
+        NAME 46..47
+          IDENT 46..47 "R"
+      COMMA 47..48 ","
+      TYPE_PARAM 49..68
+        NAME 49..50
+          IDENT 49..50 "E"
+        EXTENDS_KW 51..58 "extends"
+        CLASS_TYPE 59..68
+          IDENT 59..68 "Exception"
+      GT 68..69 ">"
+    EXTENDS_CLAUSE 70..92
+      EXTENDS_KW 70..77 "extends"
+      CLASS_TYPE 78..82
+        IDENT 78..82 "Base"
+      COMMA 82..83 ","
+      CLASS_TYPE 84..92
+        IDENT 84..89 "Other"
+        TYPE_ARGS 89..92
+          LT 89..90 "<"
+          CLASS_TYPE 90..91
+            IDENT 90..91 "R"
+          GT 91..92 ">"
+    CLASS_BODY 93..389
+      L_BRACE 93..94 "{"
+      FIELD_DECL 99..115
+        PRIMITIVE_TYPE 99..102
+          INT_KW 99..102 "int"
+        DECLARATOR 103..114
+          NAME 103..110
+            IDENT 103..110 "VERSION"
+          EQ 111..112 "="
+          LITERAL 113..114
+            INT_LITERAL 113..114 "2"
+        SEMICOLON 114..115 ";"
+      METHOD_DECL 121..149
+        CLASS_TYPE 121..122
+          IDENT 121..122 "R"
+        NAME 123..128
+          IDENT 123..128 "visit"
+        PARAM_LIST 128..139
+          L_PAREN 128..129 "("
+          PARAM 129..138
+            CLASS_TYPE 129..133
+              IDENT 129..133 "Node"
+            NAME 134..138
+              IDENT 134..138 "node"
+          R_PAREN 138..139 ")"
+        THROWS_CLAUSE 140..148
+          THROWS_KW 140..146 "throws"
+          CLASS_TYPE 147..148
+            IDENT 147..148 "E"
+        SEMICOLON 148..149 ";"
+      METHOD_DECL 155..239
+        MODIFIERS 155..162
+          DEFAULT_KW 155..162 "default"
+        CLASS_TYPE 163..164
+          IDENT 163..164 "R"
+        NAME 165..173
+          IDENT 165..173 "visitAll"
+        PARAM_LIST 173..201
+          L_PAREN 173..174 "("
+          PARAM 174..200
+            CLASS_TYPE 174..194
+              IDENT 174..178 "List"
+              TYPE_ARGS 178..194
+                LT 178..179 "<"
+                WILDCARD 179..193
+                  QUESTION 179..180 "?"
+                  EXTENDS_KW 181..188 "extends"
+                  CLASS_TYPE 189..193
+                    IDENT 189..193 "Node"
+                GT 193..194 ">"
+            NAME 195..200
+              IDENT 195..200 "nodes"
+          R_PAREN 200..201 ")"
+        THROWS_CLAUSE 202..210
+          THROWS_KW 202..208 "throws"
+          CLASS_TYPE 209..210
+            IDENT 209..210 "E"
+        BLOCK 211..239
+          L_BRACE 211..212 "{"
+          RETURN_STMT 221..233
+            RETURN_KW 221..227 "return"
+            LITERAL 228..232
+              NULL_KW 228..232 "null"
+            SEMICOLON 232..233 ";"
+          R_BRACE 238..239 "}"
+      METHOD_DECL 245..309
+        MODIFIERS 245..251
+          STATIC_KW 245..251 "static"
+        TYPE_PARAMS 252..255
+          LT 252..253 "<"
+          TYPE_PARAM 253..254
+            NAME 253..254
+              IDENT 253..254 "T"
+          GT 254..255 ">"
+        CLASS_TYPE 256..284
+          IDENT 256..263 "Visitor"
+          TYPE_ARGS 263..284
+            LT 263..264 "<"
+            CLASS_TYPE 264..265
+              IDENT 264..265 "T"
+            COMMA 265..266 ","
+            CLASS_TYPE 267..283
+              IDENT 267..283 "RuntimeException"
+            GT 283..284 ">"
+        NAME 285..290
+          IDENT 285..290 "empty"
+        PARAM_LIST 290..292
+          L_PAREN 290..291 "("
+          R_PAREN 291..292 ")"
+        BLOCK 293..309
+          L_BRACE 293..294 "{"
+          RETURN_STMT 295..307
+            RETURN_KW 295..301 "return"
+            LITERAL 302..306
+              NULL_KW 302..306 "null"
+            SEMICOLON 306..307 ";"
+          R_BRACE 308..309 "}"
+      METHOD_DECL 315..339
+        MODIFIERS 315..322
+          PRIVATE_KW 315..322 "private"
+        PRIMITIVE_TYPE 323..327
+          VOID_KW 323..327 "void"
+        NAME 328..334
+          IDENT 328..334 "helper"
+        PARAM_LIST 334..336
+          L_PAREN 334..335 "("
+          R_PAREN 335..336 ")"
+        BLOCK 337..339
+          L_BRACE 337..338 "{"
+          R_BRACE 338..339 "}"
+      INTERFACE_DECL 345..387
+        MODIFIERS 345..351
+          SEALED_KW 345..351 "sealed"
+        INTERFACE_KW 352..361 "interface"
+        NAME 362..368
+          IDENT 362..368 "Result"
+        PERMITS_CLAUSE 369..384
+          PERMITS_KW 369..376 "permits"
+          CLASS_TYPE 377..379
+            IDENT 377..379 "Ok"
+          COMMA 379..380 ","
+          CLASS_TYPE 381..384
+            IDENT 381..384 "Err"
+        CLASS_BODY 385..387
+          L_BRACE 385..386 "{"
+          R_BRACE 386..387 "}"
+      R_BRACE 388..389 "}"
+  ANNOTATION_TYPE_DECL 391..736
+    MODIFIERS 391..475
+      ANNOTATION 391..426
+        AT 391..392 "@"
+        QUALIFIED_NAME 392..401
+          IDENT 392..401 "Retention"
+        ANNOTATION_ARGS 401..426
+          L_PAREN 401..402 "("
+          FIELD_ACCESS 402..425
+            NAME_REF 402..417
+              IDENT 402..417 "RetentionPolicy"
+            DOT 417..418 "."
+            IDENT 418..425 "RUNTIME"
+          R_PAREN 425..426 ")"
+      ANNOTATION 427..475
+        AT 427..428 "@"
+        QUALIFIED_NAME 428..434
+          IDENT 428..434 "Target"
+        ANNOTATION_ARGS 434..475
+          L_PAREN 434..435 "("
+          ELEMENT_VALUE_ARRAY 435..474
+            L_BRACE 435..436 "{"
+            FIELD_ACCESS 436..452
+              NAME_REF 436..447
+                IDENT 436..447 "ElementType"
+              DOT 447..448 "."
+              IDENT 448..452 "TYPE"
+            COMMA 452..453 ","
+            FIELD_ACCESS 454..472
+              NAME_REF 454..465
+                IDENT 454..465 "ElementType"
+              DOT 465..466 "."
+              IDENT 466..472 "METHOD"
+            COMMA 472..473 ","
+            R_BRACE 473..474 "}"
+          R_PAREN 474..475 ")"
+    AT 476..477 "@"
+    INTERFACE_KW 477..486 "interface"
+    NAME 487..493
+      IDENT 487..493 "Config"
+    CLASS_BODY 494..736
+      L_BRACE 494..495 "{"
+      METHOD_DECL 500..525
+        CLASS_TYPE 500..506
+          IDENT 500..506 "String"
+        NAME 507..511
+          IDENT 507..511 "name"
+        PARAM_LIST 511..513
+          L_PAREN 511..512 "("
+          R_PAREN 512..513 ")"
+        DEFAULT_VALUE 514..524
+          DEFAULT_KW 514..521 "default"
+          LITERAL 522..524
+            STRING_LITERAL 522..524 "\"\""
+        SEMICOLON 524..525 ";"
+      METHOD_DECL 530..562
+        ARRAY_TYPE 530..535
+          PRIMITIVE_TYPE 530..533
+            INT_KW 530..533 "int"
+          DIMS 533..535
+            L_BRACK 533..534 "["
+            R_BRACK 534..535 "]"
+        NAME 536..541
+          IDENT 536..541 "sizes"
+        PARAM_LIST 541..543
+          L_PAREN 541..542 "("
+          R_PAREN 542..543 ")"
+        DEFAULT_VALUE 544..561
+          DEFAULT_KW 544..551 "default"
+          ELEMENT_VALUE_ARRAY 552..561
+            L_BRACE 552..553 "{"
+            LITERAL 553..554
+              INT_LITERAL 553..554 "1"
+            COMMA 554..555 ","
+            LITERAL 556..557
+              INT_LITERAL 556..557 "2"
+            COMMA 557..558 ","
+            LITERAL 559..560
+              INT_LITERAL 559..560 "3"
+            R_BRACE 560..561 "}"
+        SEMICOLON 561..562 ";"
+      METHOD_DECL 567..604
+        CLASS_TYPE 567..575
+          IDENT 567..572 "Class"
+          TYPE_ARGS 572..575
+            LT 572..573 "<"
+            WILDCARD 573..574
+              QUESTION 573..574 "?"
+            GT 574..575 ">"
+        NAME 576..580
+          IDENT 576..580 "type"
+        PARAM_LIST 580..582
+          L_PAREN 580..581 "("
+          R_PAREN 581..582 ")"
+        DEFAULT_VALUE 583..603
+          DEFAULT_KW 583..590 "default"
+          CLASS_LITERAL 591..603
+            NAME_REF 591..597
+              IDENT 591..597 "Object"
+            DOT 597..598 "."
+            CLASS_KW 598..603 "class"
+        SEMICOLON 603..604 ";"
+      METHOD_DECL 609..668
+        CLASS_TYPE 609..614
+          IDENT 609..614 "Level"
+        NAME 615..620
+          IDENT 615..620 "level"
+        PARAM_LIST 620..622
+          L_PAREN 620..621 "("
+          R_PAREN 621..622 ")"
+        DEFAULT_VALUE 623..667
+          DEFAULT_KW 623..630 "default"
+          ANNOTATION 631..667
+            AT 631..632 "@"
+            QUALIFIED_NAME 632..637
+              IDENT 632..637 "Level"
+            ANNOTATION_ARGS 637..667
+              L_PAREN 637..638 "("
+              ELEMENT_VALUE_PAIR 638..647
+                IDENT 638..643 "value"
+                EQ 644..645 "="
+                LITERAL 646..647
+                  INT_LITERAL 646..647 "1"
+              COMMA 647..648 ","
+              ELEMENT_VALUE_PAIR 649..666
+                IDENT 649..653 "tags"
+                EQ 654..655 "="
+                ELEMENT_VALUE_ARRAY 656..666
+                  L_BRACE 656..657 "{"
+                  LITERAL 657..660
+                    STRING_LITERAL 657..660 "\"a\""
+                  COMMA 660..661 ","
+                  LITERAL 662..665
+                    STRING_LITERAL 662..665 "\"b\""
+                  R_BRACE 665..666 "}"
+              R_PAREN 666..667 ")"
+        SEMICOLON 667..668 ";"
+      METHOD_DECL 673..701
+        ARRAY_TYPE 673..681
+          CLASS_TYPE 673..679
+            IDENT 673..679 "String"
+          DIMS 679..681
+            L_BRACK 679..680 "["
+            R_BRACK 680..681 "]"
+        NAME 682..687
+          IDENT 682..687 "empty"
+        PARAM_LIST 687..689
+          L_PAREN 687..688 "("
+          R_PAREN 688..689 ")"
+        DEFAULT_VALUE 690..700
+          DEFAULT_KW 690..697 "default"
+          ELEMENT_VALUE_ARRAY 698..700
+            L_BRACE 698..699 "{"
+            R_BRACE 699..700 "}"
+        SEMICOLON 700..701 ";"
+      METHOD_DECL 706..734
+        PRIMITIVE_TYPE 706..710
+          LONG_KW 706..710 "long"
+        NAME 711..714
+          IDENT 711..714 "big"
+        PARAM_LIST 714..716
+          L_PAREN 714..715 "("
+          R_PAREN 715..716 ")"
+        DEFAULT_VALUE 717..733
+          DEFAULT_KW 717..724 "default"
+          BINARY_EXPR 725..733
+            LITERAL 725..727
+              INT_LITERAL 725..727 "1L"
+            LT2 728..730 "<<"
+            LITERAL 731..733
+              INT_LITERAL 731..733 "40"
+        SEMICOLON 733..734 ";"
+      R_BRACE 735..736 "}"
+  CLASS_DECL 738..1142
+    MODIFIERS 738..836
+      ANNOTATION 738..782
+        AT 738..739 "@"
+        QUALIFIED_NAME 739..755
+          IDENT 739..755 "SuppressWarnings"
+        ANNOTATION_ARGS 755..782
+          L_PAREN 755..756 "("
+          ELEMENT_VALUE_ARRAY 756..781
+            L_BRACE 756..757 "{"
+            LITERAL 757..768
+              STRING_LITERAL 757..768 "\"unchecked\""
+            COMMA 768..769 ","
+            LITERAL 770..780
+              STRING_LITERAL 770..780 "\"rawtypes\""
+            R_BRACE 780..781 "}"
+          R_PAREN 781..782 ")"
+      ANNOTATION 783..836
+        AT 783..784 "@"
+        QUALIFIED_NAME 784..797
+          IDENT 784..785 "a"
+          DOT 785..786 "."
+          IDENT 786..787 "b"
+          DOT 787..788 "."
+          IDENT 788..797 "Qualified"
+        ANNOTATION_ARGS 797..836
+          L_PAREN 797..798 "("
+          ELEMENT_VALUE_PAIR 798..804
+            IDENT 798..799 "x"
+            EQ 800..801 "="
+            PREFIX_EXPR 802..804
+              MINUS 802..803 "-"
+              LITERAL 803..804
+                INT_LITERAL 803..804 "1"
+          COMMA 804..805 ","
+          ELEMENT_VALUE_PAIR 806..822
+            IDENT 806..807 "y"
+            EQ 808..809 "="
+            CLASS_LITERAL 810..822
+              NAME_REF 810..816
+                IDENT 810..816 "Config"
+              DOT 816..817 "."
+              CLASS_KW 817..822 "class"
+          COMMA 822..823 ","
+          ELEMENT_VALUE_PAIR 824..835
+            IDENT 824..825 "z"
+            EQ 826..827 "="
+            BINARY_EXPR 828..835
+              LITERAL 828..831
+                CHAR_LITERAL 828..831 "'c'"
+              PLUS 832..833 "+"
+              LITERAL 834..835
+                INT_LITERAL 834..835 "1"
+          R_PAREN 835..836 ")"
+    CLASS_KW 837..842 "class"
+    NAME 843..852
+      IDENT 843..852 "Annotated"
+    TYPE_PARAMS 852..860
+      LT 852..853 "<"
+      TYPE_PARAM 853..859
+        MODIFIERS 853..857
+          ANNOTATION 853..857
+            AT 853..854 "@"
+            QUALIFIED_NAME 854..857
+              IDENT 854..857 "Ann"
+        NAME 858..859
+          IDENT 858..859 "T"
+      GT 859..860 ">"
+    CLASS_BODY 861..1142
+      L_BRACE 861..862 "{"
+      FIELD_DECL 867..905
+        MODIFIERS 867..892
+          ANNOTATION 867..874
+            AT 867..868 "@"
+            QUALIFIED_NAME 868..874
+              IDENT 868..874 "Inject"
+          PRIVATE_KW 875..882 "private"
+          ANNOTATION 883..892
+            AT 883..884 "@"
+            QUALIFIED_NAME 884..892
+              IDENT 884..892 "Nullable"
+        CLASS_TYPE 893..899
+          IDENT 893..899 "String"
+        DECLARATOR 900..904
+          NAME 900..904
+            IDENT 900..904 "name"
+        SEMICOLON 904..905 ";"
+      FIELD_DECL 910..948
+        CLASS_TYPE 910..942
+          IDENT 910..914 "java"
+          DOT 914..915 "."
+          IDENT 915..919 "util"
+          DOT 919..920 "."
+          ANNOTATION 920..924
+            AT 920..921 "@"
+            QUALIFIED_NAME 921..924
+              IDENT 921..924 "Ann"
+          IDENT 925..929 "List"
+          TYPE_ARGS 929..942
+            LT 929..930 "<"
+            CLASS_TYPE 930..941
+              ANNOTATION 930..934
+                AT 930..931 "@"
+                QUALIFIED_NAME 931..934
+                  IDENT 931..934 "Ann"
+              IDENT 935..941 "String"
+            GT 941..942 ">"
+        DECLARATOR 943..947
+          NAME 943..947
+            IDENT 943..947 "list"
+        SEMICOLON 947..948 ";"
+      FIELD_DECL 953..985
+        ARRAY_TYPE 953..977
+          CLASS_TYPE 953..959
+            IDENT 953..959 "String"
+          DIMS 960..977
+            ANNOTATION 960..964
+              AT 960..961 "@"
+              QUALIFIED_NAME 961..964
+                IDENT 961..964 "Ann"
+            L_BRACK 965..966 "["
+            R_BRACK 966..967 "]"
+            ANNOTATION 968..974
+              AT 968..969 "@"
+              QUALIFIED_NAME 969..974
+                IDENT 969..974 "Other"
+            L_BRACK 975..976 "["
+            R_BRACK 976..977 "]"
+        DECLARATOR 978..984
+          NAME 978..984
+            IDENT 978..984 "matrix"
+        SEMICOLON 984..985 ";"
+      METHOD_DECL 991..1140
+        TYPE_PARAMS 991..999
+          LT 991..992 "<"
+          TYPE_PARAM 992..998
+            MODIFIERS 992..996
+              ANNOTATION 992..996
+                AT 992..993 "@"
+                QUALIFIED_NAME 993..996
+                  IDENT 993..996 "Ann"
+            NAME 997..998
+              IDENT 997..998 "U"
+          GT 998..999 ">"
+        PRIMITIVE_TYPE 1000..1004
+          VOID_KW 1000..1004 "void"
+        NAME 1005..1011
+          IDENT 1005..1011 "method"
+        PARAM_LIST 1011..1051
+          L_PAREN 1011..1012 "("
+          PARAM 1012..1028
+            MODIFIERS 1012..1022
+              ANNOTATION 1012..1016
+                AT 1012..1013 "@"
+                QUALIFIED_NAME 1013..1016
+                  IDENT 1013..1016 "Ann"
+              FINAL_KW 1017..1022 "final"
+            PRIMITIVE_TYPE 1023..1026
+              INT_KW 1023..1026 "int"
+            NAME 1027..1028
+              IDENT 1027..1028 "x"
+          COMMA 1028..1029 ","
+          PARAM 1030..1050
+            CLASS_TYPE 1030..1036
+              IDENT 1030..1036 "String"
+            ANNOTATION 1037..1041
+              AT 1037..1038 "@"
+              QUALIFIED_NAME 1038..1041
+                IDENT 1038..1041 "Ann"
+            DOT3 1042..1045 "..."
+            NAME 1046..1050
+              IDENT 1046..1050 "rest"
+          R_PAREN 1050..1051 ")"
+        BLOCK 1052..1140
+          L_BRACE 1052..1053 "{"
+          LOCAL_VAR_DECL 1062..1092
+            CLASS_TYPE 1062..1068
+              IDENT 1062..1068 "Object"
+            DECLARATOR 1069..1091
+              NAME 1069..1070
+                IDENT 1069..1070 "o"
+              EQ 1071..1072 "="
+              CAST_EXPR 1073..1091
+                L_PAREN 1073..1074 "("
+                CLASS_TYPE 1074..1085
+                  ANNOTATION 1074..1078
+                    AT 1074..1075 "@"
+                    QUALIFIED_NAME 1075..1078
+                      IDENT 1075..1078 "Ann"
+                  IDENT 1079..1085 "String"
+                R_PAREN 1085..1086 ")"
+                NAME_REF 1087..1091
+                  IDENT 1087..1091 "name"
+            SEMICOLON 1091..1092 ";"
+          LOCAL_VAR_DECL 1101..1134
+            CLASS_TYPE 1101..1109
+              IDENT 1101..1109 "Runnable"
+            DECLARATOR 1110..1133
+              NAME 1110..1111
+                IDENT 1110..1111 "r"
+              EQ 1112..1113 "="
+              METHOD_REF 1114..1133
+                CLASS_TYPE 1114..1128
+                  ANNOTATION 1114..1118
+                    AT 1114..1115 "@"
+                    QUALIFIED_NAME 1115..1118
+                      IDENT 1115..1118 "Ann"
+                  IDENT 1119..1128 "Annotated"
+                COLON2 1128..1130 "::"
+                NEW_KW 1130..1133 "new"
+            SEMICOLON 1133..1134 ";"
+          R_BRACE 1139..1140 "}"
+      R_BRACE 1141..1142 "}"
+  EOF 1143..1143 ""
