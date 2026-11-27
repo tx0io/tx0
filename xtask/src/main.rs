@@ -13,6 +13,9 @@
 //! `cargo xtask docs [--check]` writes `docs/rules.md` from the rule catalog, or checks that
 //! it is current.
 //!
+//! `cargo xtask release <version>` sets the workspace version in `Cargo.toml` and
+//! `Cargo.lock` and opens a section for it in `CHANGELOG.md`.
+//!
 //! `cargo xtask bench <dir>...` measures `tx0 status` on real trees and checks the
 //! latency budgets.
 
@@ -23,6 +26,7 @@ use std::process::ExitCode;
 
 mod bench;
 mod docs;
+mod release;
 
 fn main() -> ExitCode {
     let root =
@@ -36,12 +40,13 @@ fn main() -> ExitCode {
     }
 }
 
-const USAGE: &str = "usage: cargo xtask policy | cargo xtask docs [--check] | cargo xtask bench <dir>...";
+const USAGE: &str = "usage: cargo xtask policy | cargo xtask docs [--check] | cargo xtask release <version> | cargo xtask bench <dir>...";
 
 /// Runs a task and returns its problems, or `None` if the arguments name no task.
 fn run(root: &Path, args: &[String]) -> Option<Vec<String>> {
     match args.split_first() {
         Some((command, [])) if command == "policy" => Some(policy(root)),
+        Some((command, [version])) if command == "release" => Some(release::run(root, version)),
         Some((command, dirs)) if command == "bench" && !dirs.is_empty() => Some(bench::run(root, dirs)),
         Some((command, rest)) if command == "docs" && (rest.is_empty() || rest == ["--check"]) => {
             Some(docs::run(root, !rest.is_empty()))
@@ -344,7 +349,9 @@ mod tests {
         let dir = workspace();
         let args = |list: &[&str]| -> Vec<String> { list.iter().map(|s| (*s).to_owned()).collect() };
         assert_eq!(run(dir.path(), &args(&["policy"])), Some(Vec::new()));
-        for wrong in [&[][..], &["policy", "extra"], &["bench"], &["docs", "--chek"], &["frobnicate"]] {
+        for wrong in
+            [&[][..], &["policy", "extra"], &["bench"], &["docs", "--chek"], &["frobnicate"], &["release"]]
+        {
             assert_eq!(run(dir.path(), &args(wrong)), None, "{wrong:?}");
         }
         assert_eq!(run(dir.path(), &args(&["docs"])), Some(Vec::new()));
