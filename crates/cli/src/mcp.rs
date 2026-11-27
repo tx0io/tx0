@@ -276,14 +276,15 @@ impl Server<'_> {
 
     fn fix(&self, args: &Args<'_>) -> Result<Reply, String> {
         let ids = args.strings("ids")?;
-        let mut scope = Vec::new();
-        for path in args.strings("paths")? {
-            scope.push(self.relative(&path)?);
+        // Fixing everything rewrites files the agent has not looked at; that is a command a
+        // person runs on purpose (`tx0 fix`), not a tool call.
+        if ids.is_empty() {
+            return Err("name the findings to fix: `ids` takes one or more ids from `check`".into());
         }
-        scope.retain(|p| !p.is_empty());
+        let scope = Vec::new();
         let apply = args.bool("apply")?;
         let options = crate::fix::Options {
-            unsafe_too: args.bool("unsafe")?,
+            unsafe_too: false,
             dry_run: !apply,
             diff: true,
             ids: ids.iter().map(String::as_str).collect(),
@@ -606,8 +607,8 @@ fn tools() -> Value {
         ),
         tool(
             "fix",
-            "Preview or apply fixes. With `ids`, the fixes of those findings (safe or unsafe); without, every safe fix in `paths` (and unsafe ones with `unsafe: true`). Nothing is written unless `apply` is true; the result always includes the diff.",
-            r#"{"type":"object","properties":{"ids":{"type":"array","items":{"type":"string"},"description":"ids of findings, as `check` reports them"},"paths":{"type":"array","items":{"type":"string"},"description":"files or directories to fix, when no ids are given"},"unsafe":{"type":"boolean","description":"also fixes that may change behaviour, when no ids are given"},"apply":{"type":"boolean","description":"write the changes; false or missing only previews them"}}}"#,
+            "Preview or apply the fixes of findings named by id, safe or unsafe. Nothing is written unless `apply` is true; the result always includes the diff.",
+            r#"{"type":"object","properties":{"ids":{"type":"array","items":{"type":"string"},"minItems":1,"description":"ids of findings, as `check` reports them"},"apply":{"type":"boolean","description":"write the changes; false or missing only previews them"}},"required":["ids"]}"#,
             Some(FIX_OUTPUT),
         ),
         tool(
