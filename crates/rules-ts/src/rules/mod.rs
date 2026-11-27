@@ -39,6 +39,7 @@ mod unthrown_error;
 mod wrong_loop_direction;
 
 // Maintainability, conventions and security patterns.
+mod anonymous_default_export;
 mod bare_block;
 mod boolean_return_wrapped;
 mod boolean_ternary;
@@ -50,6 +51,7 @@ mod case_count;
 mod cipher_without_iv;
 mod class_member_count;
 mod cleartext_request;
+mod closure_over_loop_variable;
 mod collapsible_if;
 mod comma_sequence;
 mod cookie_without_http_only;
@@ -58,9 +60,14 @@ mod cors_any_origin;
 mod csp_unsafe_source;
 mod deep_function_nesting;
 mod default_before_case;
+mod default_parameter_before_required;
 mod dotfiles_served;
+mod duplicate_import_source;
 mod else_if_without_else;
+mod empty_import_list;
+mod exported_let;
 mod file_length;
+mod for_counter_changed_in_body;
 mod hardcoded_credential;
 mod hostname_check_disabled;
 mod jwt_none_algorithm;
@@ -75,16 +82,21 @@ mod negated_if_with_else;
 mod nested_conditional_expression;
 mod nesting_depth;
 mod nesting_weighted_complexity;
+mod new_on_lowercase_name;
 mod parameter_count;
+mod parameter_reassigned;
 mod pointless_final_jump;
 mod post_message_any_origin;
 mod private_key_literal;
 mod react_raw_html;
 mod redundant_boolean_cast;
+mod restricted_name_shadowed;
 mod return_count;
 mod return_of_fresh_variable;
 mod sanitizer_bypass;
 mod security_header_disabled;
+mod self_import;
+mod shadowed_variable;
 mod shape;
 mod sql_string_building;
 mod switch_in_switch;
@@ -93,7 +105,9 @@ mod template_in_template;
 mod tiny_switch;
 mod tls_verification_disabled;
 mod undefined_initializer;
+mod unread_private_member;
 mod useless_constructor;
+mod var_redeclared;
 mod weak_key_size;
 mod weak_tls_version;
 mod world_writable_mode;
@@ -199,6 +213,20 @@ fn maintainability() -> Vec<Box<dyn Rule>> {
         Box::new(react_raw_html::ReactRawHtml::new()),
         Box::new(world_writable_mode::WorldWritableMode::new()),
         Box::new(link_target_blank::LinkTargetBlank::new()),
+        Box::new(parameter_reassigned::ParameterReassigned::new()),
+        Box::new(restricted_name_shadowed::RestrictedNameShadowed::new()),
+        Box::new(var_redeclared::VarRedeclared::new()),
+        Box::new(shadowed_variable::ShadowedVariable::new()),
+        Box::new(exported_let::ExportedLet::new()),
+        Box::new(default_parameter_before_required::DefaultParameterBeforeRequired::new()),
+        Box::new(duplicate_import_source::DuplicateImportSource::new()),
+        Box::new(self_import::SelfImport::new()),
+        Box::new(empty_import_list::EmptyImportList::new()),
+        Box::new(new_on_lowercase_name::NewOnLowercaseName::new()),
+        Box::new(for_counter_changed_in_body::ForCounterChangedInBody::new()),
+        Box::new(closure_over_loop_variable::ClosureOverLoopVariable::new()),
+        Box::new(unread_private_member::UnreadPrivateMember::new()),
+        Box::new(anonymous_default_export::AnonymousDefaultExport::new()),
     ]
 }
 
