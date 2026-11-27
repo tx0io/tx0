@@ -456,7 +456,8 @@ finds and why it is precise.
 | `tx0/c:copy-onto-itself` | default | warning | bug | a buffer is copied onto itself with a function that requires them apart |
 | `tx0/c:discarded-allocation` | default | warning | bug, cwe-401 | the result of a function that allocates is discarded, so it can never be released |
 | `tx0/c:division-by-zero` | default | warning | bug, cwe-369 | an integer is divided by a constant zero |
-| `tx0/c:double-free` | default | warning | bug | memory is freed twice in a row |
+| `tx0/c:double-close` | default | warning | bug, cwe-1341 | a stream or directory is closed twice |
+| `tx0/c:double-free` | default | warning | bug, cwe-415 | memory is freed twice |
 | `tx0/c:duplicate-case` | default | warning | bug | two case labels have the same value |
 | `tx0/c:duplicate-condition` | default | warning | bug | a condition of an if-else chain repeats an earlier one |
 | `tx0/c:empty-if-body` | default | warning | bug | a semicolon right after the condition of an `if` is its whole body |
@@ -469,6 +470,7 @@ finds and why it is precise.
 | `tx0/c:getwd` | default | warning | security, cwe-242 | `getwd` is called |
 | `tx0/c:identical-operands` | default | warning | bug | both operands of an operator are the same |
 | `tx0/c:impossible-condition` | default | warning | bug, cwe-570 | two comparisons of the same value with constants make a condition that is always false or always true |
+| `tx0/c:infinite-recursion` | default | warning | bug, cwe-674 | a function calls itself on every path, so it never returns |
 | `tx0/c:insecure-temporary-file` | default | warning | security, cwe-377 | a temporary file name is made with a function that leaves time for another process to take the name |
 | `tx0/c:loop-past-array-end` | default | warning | bug, cwe-193 | a loop over an array runs one step past its end because its condition uses `<=` |
 | `tx0/c:macro-repeats-side-effect` | default | warning | bug | an argument with a side effect is evaluated more than once by the macro it is given to |
@@ -476,10 +478,11 @@ finds and why it is precise.
 | `tx0/c:memset-value-truncated` | default | warning | bug | `memset` is given a fill value that does not fit in a byte |
 | `tx0/c:misleading-indentation` | default | warning | bug | a statement is indented as if it belonged to the body of an `if` or loop without braces, but runs after it |
 | `tx0/c:nested-sizeof` | default | warning | bug | `sizeof` is applied to the result of another `sizeof` |
-| `tx0/c:null-dereference` | default | warning | bug, cwe-476 | a pointer is dereferenced where it is known to be NULL |
+| `tx0/c:null-dereference` | default | warning | bug, cwe-476 | a pointer is dereferenced where it is NULL on every path |
 | `tx0/c:open-create-without-mode` | default | warning | bug, cwe-732 | `open` is asked to create a file but is not given the permissions for it |
 | `tx0/c:release-mismatch` | default | warning | bug, cwe-762 | a resource is released with the function for another kind of resource |
 | `tx0/c:remainder-by-one` | default | warning | bug | the remainder of a division by one is taken, which is always zero |
+| `tx0/c:return-freed-pointer` | default | warning | bug, cwe-416 | a function returns a pointer to memory it has freed |
 | `tx0/c:return-local-address` | default | warning | bug | a function returns the address of one of its local variables |
 | `tx0/c:reversed-compound-assignment` | default | warning | bug | an assignment is written `=+` or `=-` where `+=` or `-=` was probably meant |
 | `tx0/c:scanf-unbounded-string` | default | warning | bug, security, cwe-120 | `scanf` reads a string into a buffer with no limit on its length |
@@ -495,6 +498,7 @@ finds and why it is precise.
 | `tx0/c:uninitialized-read` | default | warning | bug, cwe-457 | a local variable is read before any value is assigned to it |
 | `tx0/c:unsequenced-modification` | default | warning | bug | a variable is changed twice, or changed and read, in one expression without a sequence point between |
 | `tx0/c:unsigned-zero-comparison` | default | warning | bug | an unsigned value is tested for being negative |
+| `tx0/c:use-after-close` | default | warning | bug, cwe-672 | a stream or directory is used after it was closed |
 | `tx0/c:use-after-free` | default | warning | bug, cwe-416 | memory is used through a pointer after the pointer was freed |
 | `tx0/c:alloca-call` | recommended | warning | security, cwe-770 | memory is taken from the stack with `alloca`, which cannot report failure |
 | `tx0/c:array-drops-terminator` | recommended | warning | bug, cwe-170 | a character array is initialized with a string exactly as long as the array, leaving out the terminating zero |
@@ -502,6 +506,7 @@ finds and why it is precise.
 | `tx0/c:assignment-in-condition` | recommended | warning | bug | a condition is an assignment without parentheses that mark it as meant |
 | `tx0/c:check-then-open` | recommended | warning | security, cwe-367 | a file is checked with `access` and opened by name afterwards, so it may have changed in between |
 | `tx0/c:chroot-without-chdir` | recommended | warning | security, cwe-243 | `chroot` is called without a `chdir` after it, so the working directory stays outside the jail |
+| `tx0/c:dead-store` | recommended | warning | smell, cwe-563 | a value assigned to a local variable is never read |
 | `tx0/c:duplicate-include` | recommended | warning | smell | a header is included twice in the same file |
 | `tx0/c:erased-before-free` | recommended | warning | security, cwe-14 | memory is cleared with `memset` right before it is freed, which the compiler may drop |
 | `tx0/c:errno-not-cleared` | recommended | warning | bug | `errno` is tested after a conversion function without being set to zero before the call |
@@ -515,6 +520,8 @@ finds and why it is precise.
 | `tx0/c:integer-division-to-floating` | recommended | warning | bug, cwe-682 | an integer division is stored in a floating variable, after its fraction is already lost |
 | `tx0/c:leak-on-early-return` | recommended | warning | bug, cwe-401 | a function returns without freeing memory it allocated and still holds only in a local variable |
 | `tx0/c:malloc-strlen` | recommended | warning | bug | memory for a copy of a string is allocated without room for its terminating zero |
+| `tx0/c:maybe-uninitialized-read` | recommended | warning | bug, cwe-457 | a local variable is read where some path to the read never assigned it |
+| `tx0/c:missing-return-value` | recommended | warning | bug | a function that returns a value can reach its end without a return statement |
 | `tx0/c:not-precedence` | recommended | warning | bug | a negation with `!` is compared with a value that is not a truth value |
 | `tx0/c:predictable-random-secret` | recommended | warning | security, cwe-338 | a value that looks like a secret is made with `rand`, whose output can be predicted |
 | `tx0/c:printf-writes-count` | recommended | warning | security, cwe-134 | a format of `printf` has the `%n` conversion, which writes to memory |
@@ -523,6 +530,7 @@ finds and why it is precise.
 | `tx0/c:shell-command-from-variable` | recommended | warning | security, cwe-78 | a shell command is run from a string that is not a literal |
 | `tx0/c:signed-one-bit-field` | recommended | warning | bug | a bit-field of one bit has a signed type, so it holds 0 and -1 rather than 0 and 1 |
 | `tx0/c:sscanf-unbounded-string` | recommended | warning | security, cwe-120 | `sscanf` copies a word of its input into a buffer with no limit on its length |
+| `tx0/c:stream-not-closed` | recommended | warning | bug, cwe-775 | a function returns while a stream or directory it opened is still open |
 | `tx0/c:strncmp-short-length` | recommended | warning | bug | `strncmp` compares fewer characters than the string literal it is given has |
 | `tx0/c:strncpy-source-length` | recommended | warning | bug, security | the limit of `strncpy` is the length of its source |
 | `tx0/c:tls-verification-disabled` | recommended | warning | security, cwe-295 | the verification of TLS certificates is turned off |
@@ -560,6 +568,7 @@ finds and why it is precise.
 | `tx0/c:nested-conditional` | strict | warning | smell | a conditional expression is nested in another one |
 | `tx0/c:nesting-depth` | strict | warning | maintainability | control statements are nested deeper than the configured maximum |
 | `tx0/c:non-reentrant-function` | strict | warning | smell | a library function that returns a pointer to shared static storage is called |
+| `tx0/c:null-on-some-path` | strict | warning | bug, cwe-476 | a pointer that a test found NULL on some path is dereferenced on that path |
 | `tx0/c:old-style-definition` | strict | warning | style | a function is defined in the old style, with the types of its parameters declared after the parentheses |
 | `tx0/c:parameter-count` | strict | warning | maintainability | a function takes more parameters than the configured maximum |
 | `tx0/c:redundant-boolean-conditional` | strict | warning | style | a conditional expression chooses between `true` and `false` |

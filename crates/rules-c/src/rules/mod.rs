@@ -35,9 +35,11 @@ mod constant_size_exceeds_array;
 mod copy_onto_itself;
 mod ctype_plain_char;
 mod cyclomatic_complexity;
+mod dead_store;
 mod default_not_last;
 mod discarded_allocation;
 mod division_by_zero;
+mod double_close;
 mod double_free;
 mod duplicate_case;
 mod duplicate_condition;
@@ -68,6 +70,7 @@ mod identical_branches;
 mod identical_operands;
 mod ignored_privilege_change;
 mod impossible_condition;
+mod infinite_recursion;
 mod insecure_temporary_file;
 mod integer_division_to_floating;
 mod leak_on_early_return;
@@ -79,10 +82,12 @@ mod macro_body_unparenthesized;
 mod macro_parameter_unparenthesized;
 mod macro_repeats_side_effect;
 mod malloc_strlen;
+mod maybe_uninitialized_read;
 mod memset_swapped;
 mod memset_value_truncated;
 mod misleading_indentation;
 mod missing_include_guard;
+mod missing_return_value;
 mod mixed_declarators;
 mod negative_left_shift;
 mod nested_conditional;
@@ -91,6 +96,7 @@ mod nesting_depth;
 mod non_reentrant_function;
 mod not_precedence;
 mod null_dereference;
+mod null_on_some_path;
 mod old_style_definition;
 mod open_create_without_mode;
 mod parameter_count;
@@ -103,6 +109,7 @@ mod register_storage;
 mod release_mismatch;
 mod remainder_by_one;
 mod return_count;
+mod return_freed_pointer;
 mod return_local_address;
 mod reversed_compound_assignment;
 mod scanf_unbounded_string;
@@ -119,6 +126,7 @@ mod sizeof_pointer_length;
 mod sprintf_reads_destination;
 mod sscanf_unbounded_string;
 mod stray_semicolon;
+mod stream_not_closed;
 mod string_comparison;
 mod string_literal_pointer;
 mod string_literal_write;
@@ -140,6 +148,7 @@ mod unsigned_zero_comparison;
 mod unused_label;
 mod unused_local_variable;
 mod unused_static_function;
+mod use_after_close;
 mod use_after_free;
 mod void_main;
 mod weak_cryptography;
@@ -282,7 +291,16 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(string_literal_pointer::StringLiteralPointer::new()),
         Box::new(mixed_declarators::MixedDeclarators::new()),
         Box::new(setjmp_longjmp::SetjmpLongjmp::new()),
+        Box::new(double_close::DoubleClose::new()),
+        Box::new(stream_not_closed::StreamNotClosed::new()),
+        Box::new(null_on_some_path::NullOnSomePath::new()),
+        Box::new(maybe_uninitialized_read::MaybeUninitializedRead::new()),
+        Box::new(use_after_close::UseAfterClose::new()),
+        Box::new(return_freed_pointer::ReturnFreedPointer::new()),
         Box::new(macro_repeats_side_effect::MacroRepeatsSideEffect::new()),
+        Box::new(dead_store::DeadStore::new()),
+        Box::new(infinite_recursion::InfiniteRecursion::new()),
+        Box::new(missing_return_value::MissingReturnValue::new()),
     ]
 }
 

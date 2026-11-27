@@ -1,0 +1,107 @@
+
+#include <stdlib.h>
+
+struct node { struct node *next; int value; };
+
+int walk(struct node *n, int k)
+{
+  if (!n || n->value < 0)
+    return -1;
+  for (int i = 0; i < k; i++) {
+    if (i == 3)
+      continue;
+    if (n->next == NULL)
+      break;
+    n = n->next;
+  }
+  switch (k) {
+  case 0:
+    k = 1;
+  case 1:
+    k++;
+    break;
+  default:
+    goto out;
+  }
+  do {
+    k--;
+  } while (k > 0);
+  if (k < -5)
+    exit(1);
+out:
+  return k ? n->value : 0;
+}
+
+----
+
+Function walk(n, k)
+b0(v0 n, v1 k):
+  branch v0, b1, b19
+b1:
+  v2 = load v0.value
+  v3 = const 0
+  v4 = lt v2, v3
+  branch v4, b19, b2
+b2:
+  v5 = const 0  // i
+  goto b3(v5, v0)
+b3(v6 i, v7 n):
+  v8 = lt v6, v1
+  branch v8, b4, b7
+b4:
+  v9 = const 3
+  v10 = eq v6, v9
+  branch v10, b18(v7), b5
+b5:
+  v11 = load v7.next
+  v12 = const null
+  v13 = eq v11, v12
+  branch v13, b7, b6
+b6:
+  v14 = load v7.next  // n
+  goto b18(v14)
+b7:
+  switch v1 [0: b8, 1: b9(v1)] default b13(v1)
+b8:
+  v15 = const 1  // k
+  goto b9(v15)
+b9(v16 k):
+  v17 = const 1
+  v18 = add v16, v17  // k
+  goto b10(v18)
+b10(v19 k):
+  v20 = const 1
+  v21 = sub v19, v20  // k
+  goto b11
+b11:
+  v22 = const 0
+  v23 = gt v21, v22
+  branch v23, b10(v21), b12
+b12:
+  v24 = const 5
+  v25 = neg v24
+  v26 = lt v21, v25
+  branch v26, b17, b13(v21)
+b13(v27 k):
+  branch v27, b15, b14
+b14:
+  v28 = const 0  // 
+  goto b16(v28)
+b15:
+  v29 = load v7.value  // 
+  goto b16(v29)
+b16(v30 ):
+  return v30
+b17:
+  v31 = const 1
+  v32 = call exit(v31)
+  unreachable
+b18(v33 n):
+  v34 = const 1
+  v35 = add v6, v34  // i
+  goto b3(v35, v33)
+b19:
+  v36 = const 1
+  v37 = neg v36
+  return v37
+

@@ -221,6 +221,8 @@ pub(crate) struct UnitView {
     origins: Vec<(u32, u32)>,
     /// Whether macro replacement put each token in place.
     expanded: Vec<bool>,
+    /// The functions that declarations anywhere in the unit say do not return.
+    pub(crate) noreturn: Vec<Vec<u8>>,
     /// Operators with side effects that macros put in place more than once.
     pub(crate) repeated: Vec<Repeated>,
 }
@@ -234,6 +236,7 @@ impl UnitView {
     ) -> Self {
         let in_main = |loc| session.locate(loc).is_some_and(|(file, _)| file == main);
         let tokens = std::mem::take(&mut unit.tokens);
+        let noreturn = crate::lower::noreturn_names(tokens.iter().map(|t| session.spelling(t.sym)));
         // The tokens of the main file are its inclusion's range without the ranges of the
         // files it includes; only tokens at the edges need their expansion point looked up.
         let mut keep = vec![false; tokens.len()];
@@ -306,6 +309,7 @@ impl UnitView {
             starts: rendered.starts,
             origins,
             expanded,
+            noreturn,
             repeated,
         }
     }
@@ -376,9 +380,15 @@ impl<'a> Expanded<'a> {
         first..last.max(first)
     }
 
-    /// Where a byte range of the expanded text stands in the file: the range from the
-    /// first to the last place its tokens stand at, and whether macro replacement put any
-    /// of them in place.
+    /// Where a node of the expanded tree stands in the file: the range from the first to
+    /// the last place its tokens stand at, and whether macro replacement put any of them in
+    /// place.
+    pub(crate) fn origin(&self, node: SyntaxNode<'_>) -> Option<(u32, u32, bool)> {
+        let range = node.text_range();
+        self.origin_of(range.start, range.end)
+    }
+
+    /// Where a byte range of the expanded text stands in the file, as [`Expanded::origin`].
     pub(crate) fn origin_of(&self, start: u32, end: u32) -> Option<(u32, u32, bool)> {
         let tokens = self.tokens(start, end);
         let origins = self.view.origins.get(tokens.clone())?;
@@ -405,6 +415,13 @@ impl<'a> Expanded<'a> {
         let around = covering(cx.tree().root(), start, end)?;
         let symbol = crate::symbol(around);
         Some(cx.report_span(tx0_diagnostics::Span::new(start, end), symbol, message))
+    }
+
+    /// The node of the file's tree around the place in the file of a node of the
+    /// expanded tree.
+    pub(crate) fn file_node<'t>(&self, file: &'t SyntaxTree, node: SyntaxNode<'_>) -> Option<SyntaxNode<'t>> {
+        let (start, end, _) = self.origin(node)?;
+        covering(file.root(), start, end)
     }
 }
 

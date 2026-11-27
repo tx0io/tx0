@@ -40,15 +40,39 @@ fn lines(root: &Path, path: &str, name: &str) -> Vec<(u32, String)> {
     analysis.lines.iter().zip(&analysis.findings).map(|(l, f)| (l + 1, f.message.clone())).collect()
 }
 
-const HEADER: &str = "#define TWICE(x) ((x) + (x))\n";
+const HEADER: &str = "\
+#include <stdlib.h>
+#define DROP(p) free(p)
+#define VALUE(p) ((p)->value)
+";
 
-const SOURCE: &str = "#include \"util.h\"\nint twice(int n) { return TWICE(n++); }\n";
+const SOURCE: &str = "\
+#include \"util.h\"
+
+struct node { int value; };
+
+int last(struct node *n)
+{
+  DROP(n);
+  return VALUE(n);
+}
+";
+
+#[test]
+fn macros_from_headers_are_expanded() {
+    let root = tree(
+        "expanded",
+        &[("compile_flags.txt", "-Iinclude\n"), ("include/util.h", HEADER), ("main.c", SOURCE)],
+    );
+    let found = lines(&root, "main.c", "use-after-free");
+    assert_eq!(found, vec![(8, "`n` is used after it was freed".to_owned())]);
+}
 
 #[test]
 fn without_flags_the_file_is_read_as_written() {
     let root = tree("written", &[("include/util.h", HEADER), ("main.c", SOURCE)]);
     assert!(tx0_c_rules::environment(&root).is_none());
-    assert!(lines(&root, "main.c", "macro-repeats-side-effect").is_empty());
+    assert!(lines(&root, "main.c", "use-after-free").is_empty());
 }
 
 #[test]
@@ -57,7 +81,7 @@ fn a_missing_header_falls_back_to_the_file() {
     let environment = tx0_c_rules::environment(&root).expect("flags");
     let view = environment.view("main.c", SOURCE).expect("a view");
     assert!(!tx0_c_rules::unit::is_unit(&view));
-    assert!(lines(&root, "main.c", "macro-repeats-side-effect").is_empty());
+    assert!(lines(&root, "main.c", "use-after-free").is_empty());
 }
 
 #[test]
@@ -71,8 +95,8 @@ fn compile_commands_name_the_files() {
     assert!(environment.covers("main.c"));
     assert!(!environment.covers("other.c"));
     assert!(!environment.covers("include/util.h"));
-    assert_eq!(lines(&root, "main.c", "macro-repeats-side-effect").len(), 1);
-    assert!(lines(&root, "other.c", "macro-repeats-side-effect").is_empty());
+    assert_eq!(lines(&root, "main.c", "use-after-free").len(), 1);
+    assert!(lines(&root, "other.c", "use-after-free").is_empty());
 }
 
 #[test]
