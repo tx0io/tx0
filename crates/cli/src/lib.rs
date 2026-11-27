@@ -415,11 +415,26 @@ pub(crate) struct State {
 impl State {
     pub(crate) fn for_root(root: &Path, context: &Context) -> Result<Self, Error> {
         let key = Fingerprint::of("tx0 cli root v1", &root.to_string_lossy().into_owned());
-        let dir = context.cache.join("roots").join(&key.to_hex()[..20]);
-        fs::create_dir_all(&dir).map_err(|e| Error::Io(dir.clone(), e))?;
+        let name = &key.to_hex()[..20];
+        // Sandboxes of coding agents and read-only home directories in CI often allow
+        // writing only the workspace and the temporary directory. The state is a cache, so
+        // it moves there rather than failing the command.
+        let primary = context.cache.join("roots").join(name);
+        let dir = match writable(&primary, "clock") {
+            Ok(()) => primary,
+            Err(error) => {
+                let user = std::env::var("USER").or_else(|_| std::env::var("USERNAME")).unwrap_or_default();
+                let fallback = std::env::temp_dir().join(format!("tx0-{user}")).join("roots").join(name);
+                writable(&fallback, "clock").map_err(|_| Error::Io(primary, error))?;
+                fallback
+            }
+        };
         let git = root.join(".git");
-        let probe =
-            if same_device(root, &dir) || !git.is_dir() { dir.join("clock") } else { git.join("tx0-clock") };
+        let probe = if same_device(root, &dir) || !git.is_dir() || writable(&git, "tx0-clock").is_err() {
+            dir.join("clock")
+        } else {
+            git.join("tx0-clock")
+        };
         Ok(Self { index: dir.join("index"), last: dir.join("last"), probe })
     }
 
@@ -432,6 +447,13 @@ impl State {
     pub(crate) fn save(&self, index: &Index) -> Result<(), Error> {
         atomic::replace(&self.index, &index.encode(), false).map_err(|e| Error::Io(self.index.clone(), e))
     }
+}
+
+/// Whether the file `name` can be written in `dir`, which is created if need be. The file
+/// is opened to append, so neither its content nor its time changes.
+fn writable(dir: &Path, name: &str) -> io::Result<()> {
+    fs::create_dir_all(dir)?;
+    fs::OpenOptions::new().create(true).append(true).open(dir.join(name)).map(drop)
 }
 
 #[cfg(unix)]
