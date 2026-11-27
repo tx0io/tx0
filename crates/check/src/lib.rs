@@ -24,6 +24,8 @@ use tx0_rule::{Analysis, LanguagePack, Rule, analyze, finish};
 use tx0_store::SegmentStore;
 
 mod encode;
+#[cfg(test)]
+mod tests;
 
 /// The installed language packs and the catalog of their rules.
 #[derive(Debug)]

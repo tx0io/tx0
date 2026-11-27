@@ -124,6 +124,7 @@ dependencies = [
  "tx0-json",
  "tx0-rule",
  "tx0-store",
+ "tx0-syntax",
  "tx0-testkit",
 ]
 
