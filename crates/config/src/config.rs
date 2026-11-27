@@ -3,7 +3,7 @@ use std::fmt;
 
 use tx0_toml::{Document, Item, Position, Value};
 
-use crate::{Catalog, CoverageReports, Duplicates, ParamValue, Tier, closest};
+use crate::{Catalog, Conditions, CoverageReports, Duplicates, ParamValue, Tier, closest};
 
 /// How a finding is reported, or that the rule does not run.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -80,6 +80,10 @@ pub struct Gate {
     pub findings: Option<u64>,
     /// Where `[gate]` is, if it is there.
     pub at: Option<Position>,
+    /// Conditions on new code, from `[gate.new]`, for `tx0 gate`.
+    pub new: Conditions,
+    /// Conditions on the whole tree, from `[gate.overall]`, for `tx0 gate`.
+    pub overall: Conditions,
 }
 
 impl Gate {
@@ -160,7 +164,7 @@ impl ConfigError {
         Self::new(message, Some(item.position()))
     }
 
-    fn suggest(mut self, suggestion: Option<&str>) -> Self {
+    pub(crate) fn suggest(mut self, suggestion: Option<&str>) -> Self {
         self.suggestion = suggestion.map(str::to_owned);
         self
     }
@@ -187,7 +191,7 @@ impl From<tx0_toml::Error> for ConfigError {
 
 const TOP_LEVEL: [&str; 9] =
     ["tier", "presets", "exclude", "baseline", "gate", "duplicates", "coverage", "rules", "overrides"];
-const GATE_KEYS: [&str; 4] = ["errors", "warnings", "notes", "findings"];
+const GATE_KEYS: [&str; 6] = ["errors", "warnings", "notes", "findings", "new", "overall"];
 const OVERRIDE_KEYS: [&str; 2] = ["paths", "rules"];
 
 impl Config {
@@ -349,6 +353,15 @@ fn gate(table: &Item<'_>, errors: &mut Vec<ConfigError>) -> Gate {
         }
     };
     for (key, item) in entries {
+        if key == "new" || key == "overall" {
+            let conditions = crate::quality::conditions(&item, key, errors);
+            if key == "new" {
+                gate.new = conditions;
+            } else {
+                gate.overall = conditions;
+            }
+            continue;
+        }
         let slot = match key {
             "errors" => &mut gate.errors,
             "warnings" => &mut gate.warnings,

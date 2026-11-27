@@ -20,6 +20,7 @@ use tx0_store::SegmentStore;
 
 pub mod coverage;
 pub mod duplication;
+pub mod gate;
 pub mod json;
 pub mod metrics_report;
 

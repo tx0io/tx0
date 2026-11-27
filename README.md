@@ -125,6 +125,7 @@ tx0 explain tx0/go:self-assignment
 tx0 rules --path src/main.go    # the rules, and whether each runs on a file
 tx0 metrics                     # lines, complexity, nesting and duplicated code
 tx0 coverage --since main       # line coverage from test reports, also of new lines
+tx0 gate --since origin/main    # conditions on new code and the whole tree, for CI
 tx0 help                        # every command and option
 ```
 
@@ -149,7 +150,7 @@ error and 3 when tx0 could not run. Without a gate, any finding fails it.
   and offers fixes as quick fixes.
 - `tx0 mcp` is a tool server for coding agents, speaking the Model Context Protocol over
   standard input and output, with the tools `check`, `check_text` (for content not saved
-  yet), `fix`, `explain`, `suppress`, `rules`, `status` and the read-only `metrics` and `coverage`.
+  yet), `fix`, `explain`, `suppress`, `rules`, `status` and the read-only `metrics`, `coverage` and `gate`.
   Results come as structured content and as text in the agent format. For Claude Code,
   for example: `claude mcp add tx0 -- tx0 mcp`.
 - `tx0 hook` is meant for the post-edit hooks of coding agents. It checks the edited files,
@@ -220,6 +221,9 @@ rules = { "tx0/go:identical-operands" = "off" }
 [gate]                        # at most this many reported findings
 errors = 0
 warnings = 20
+
+[gate.new]                    # for tx0 gate: conditions on new code
+coverage = 80
 ```
 
 Mistakes in it are reported with their line and, for likely typos, the name that was meant.
@@ -258,6 +262,11 @@ finding; [docs/duplication.md](docs/duplication.md) describes the search.
 `tx0 coverage` reads line coverage from lcov, Cobertura and JaCoCo reports, maps their
 paths to the files of the tree and shows the coverage of the lines changed since a
 revision ([docs/coverage.md](docs/coverage.md)).
+
+`tx0 gate` evaluates conditions from `tx0.toml` on new code and on the whole tree: findings
+by level, duplication, function complexity and coverage. It exits with 1 when one fails
+and works in CI with `--since origin/main`; [docs/gate.md](docs/gate.md) lists the
+conditions.
 
 ## Speed
 
@@ -330,7 +339,7 @@ are added.
 | [`tx0-store`](crates/store) | Content-addressed stores: append-only segments with collection to a budget, and a plain directory layout |
 | [`tx0-index`](crates/index) | File index that reads only changed files, git-compatible ignore rules, a Merkle tree |
 | [`tx0-metrics`](crates/metrics) | Measures of files and functions, and token streams for finding duplicated code |
-| [`tx0-quality`](crates/quality) | Metrics, duplication and coverage of a tree, and their reports |
+| [`tx0-quality`](crates/quality) | Metrics, duplication, coverage and the quality gate of a tree, and their reports |
 | [`tx0-coverage`](crates/coverage) | Line coverage from lcov, Cobertura and JaCoCo reports, mapped to the files of a tree |
 | [`tx0-config`](crates/config) | The rule catalog, `tx0.toml`, and which rules apply to a file and why |
 | [`tx0-diagnostics`](crates/diagnostics) | Findings and fixes, written for people, as JSON lines and as SARIF |

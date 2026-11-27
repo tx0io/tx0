@@ -15,6 +15,7 @@ mod check;
 mod coverage;
 mod explain;
 mod fix;
+mod gate;
 mod last;
 pub mod lsp;
 pub mod mcp;
@@ -60,6 +61,12 @@ commands:
     --top N              list the N functions that rank highest (default 10)
     --sort S             rank by complexity (default), nesting, length or params
     --files              list every file (human format)
+  gate [PATH]            evaluate the conditions of [gate] in tx0.toml on new code and on
+                         the whole tree: findings, duplication, complexity, coverage
+    --changed, --since REV
+                         new code is what changed since REV, such as origin/main
+    --coverage FILE      a coverage report; may be repeated
+    --format F           human (default), agent or json
   coverage               line coverage from lcov, Cobertura or JaCoCo reports
     --coverage FILE      a report; may be repeated; by default [coverage] reports
     --changed, --since REV
@@ -175,6 +182,7 @@ pub fn run(args: &[String], context: &Context, out: &mut dyn Write) -> Result<()
         }
         ["metrics", rest @ ..] => quality::metrics(rest, &context, out),
         ["coverage", rest @ ..] => coverage::run(rest, &context, out),
+        ["gate", rest @ ..] => gate::run(rest, &context, out),
         ["fix", rest @ ..] => {
             let mut rest = rest.to_vec();
             let options = fix::Options {

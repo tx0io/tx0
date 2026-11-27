@@ -62,4 +62,4 @@ reports = ["coverage/lcov.info", "build/reports/jacoco/test/jacocoTestReport.xml
 
 The lines changed since a revision come from `git diff` against it, and untracked files
 that are not ignored count as new throughout. Coverage of new code counts the coverable
-lines among them.
+lines among them. The [quality gate](gate.md) can require a minimum for it.

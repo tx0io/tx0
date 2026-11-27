@@ -2,8 +2,8 @@
 
 use tx0_toml::{Item, Position};
 
-use crate::Level;
 use crate::config::{ConfigError, level, strings, unknown_keys};
+use crate::{Level, closest};
 
 /// How duplicated code is searched for, from `[duplicates]`.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -83,4 +83,107 @@ pub(crate) fn coverage(table: &Item<'_>, errors: &mut Vec<ConfigError>) -> Cover
         }
     }
     out
+}
+
+/// Conditions of the gate on new code (`[gate.new]`) or on the whole tree
+/// (`[gate.overall]`).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Conditions {
+    /// The most findings of each level, and in total.
+    pub errors: Option<u64>,
+    pub warnings: Option<u64>,
+    pub notes: Option<u64>,
+    pub findings: Option<u64>,
+    /// The largest share of duplicated lines of code, in hundredths of a percent.
+    pub duplication: Option<u32>,
+    /// The highest complexity of a function.
+    pub complexity: Option<u32>,
+    /// The smallest share of covered lines, in hundredths of a percent.
+    pub coverage: Option<u32>,
+    pub at: Option<Position>,
+}
+
+impl Conditions {
+    /// Whether any condition is set.
+    #[must_use]
+    pub fn any(&self) -> bool {
+        self.errors.is_some()
+            || self.warnings.is_some()
+            || self.notes.is_some()
+            || self.findings.is_some()
+            || self.duplication.is_some()
+            || self.complexity.is_some()
+            || self.coverage.is_some()
+    }
+}
+
+const CONDITION_KEYS: [&str; 7] =
+    ["errors", "warnings", "notes", "findings", "duplication", "complexity", "coverage"];
+
+pub(crate) fn conditions(table: &Item<'_>, name: &str, errors: &mut Vec<ConfigError>) -> Conditions {
+    let mut out = Conditions { at: Some(table.position()), ..Conditions::default() };
+    let place = format!("[gate.{name}]");
+    let entries = match table.entries() {
+        Ok(entries) => entries,
+        Err(e) => {
+            errors.push(e.into());
+            return out;
+        }
+    };
+    for (key, item) in entries {
+        let result =
+            match key {
+                "errors" | "warnings" | "notes" | "findings" => count(&item, key, &place).map(|n| {
+                    let slot = match key {
+                        "errors" => &mut out.errors,
+                        "warnings" => &mut out.warnings,
+                        "notes" => &mut out.notes,
+                        _ => &mut out.findings,
+                    };
+                    *slot = Some(n);
+                }),
+                "complexity" => count(&item, key, &place).and_then(|n| {
+                    let n = u32::try_from(n)
+                        .map_err(|_| ConfigError::at(&item, format!("`{key}` in {place} is too large")))?;
+                    out.complexity = Some(n);
+                    Ok(())
+                }),
+                "duplication" => hundredths(&item, key, &place).map(|n| out.duplication = Some(n)),
+                "coverage" => hundredths(&item, key, &place).map(|n| out.coverage = Some(n)),
+                _ => Err(ConfigError::at(&item, format!("unknown key `{key}`"))
+                    .suggest(closest(key, CONDITION_KEYS))),
+            };
+        if let Err(e) = result {
+            errors.push(e);
+        }
+    }
+    out
+}
+
+fn count(item: &Item<'_>, key: &str, place: &str) -> Result<u64, ConfigError> {
+    let n = item.as_integer()?;
+    u64::try_from(n).map_err(|_| ConfigError::at(item, format!("`{key}` in {place} cannot be negative")))
+}
+
+/// A percentage in hundredths: `12.5` is 1250.
+fn hundredths(item: &Item<'_>, key: &str, place: &str) -> Result<u32, ConfigError> {
+    let out_of_range =
+        || ConfigError::at(item, format!("`{key}` in {place} must be a percentage from 0 to 100"));
+    let value = match item.value() {
+        tx0_toml::Value::Integer(n) => n.checked_mul(100).ok_or_else(out_of_range)?,
+        tx0_toml::Value::Float(f) if (0.0..=100.0).contains(f) => {
+            // In range, so the rounded value fits.
+            #[allow(clippy::cast_possible_truncation)]
+            let n = (f * 100.0).round() as i64;
+            n
+        }
+        tx0_toml::Value::Float(_) => return Err(out_of_range()),
+        other => {
+            return Err(ConfigError::at(
+                item,
+                format!("`{key}` in {place} must be a number, not {}", other.type_name()),
+            ));
+        }
+    };
+    u32::try_from(value).ok().filter(|n| *n <= 10_000).ok_or_else(out_of_range)
 }
