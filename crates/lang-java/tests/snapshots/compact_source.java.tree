@@ -1,0 +1,167 @@
+SOURCE_FILE 0..331
+  IMPORT_DECL 0..24
+    IMPORT_KW 0..6 "import"
+    MODULE_KW 7..13 "module"
+    QUALIFIED_NAME 14..23
+      IDENT 14..18 "java"
+      DOT 18..19 "."
+      IDENT 19..23 "base"
+    SEMICOLON 23..24 ";"
+  IMPORT_DECL 25..47
+    IMPORT_KW 25..31 "import"
+    QUALIFIED_NAME 32..46
+      IDENT 32..36 "java"
+      DOT 36..37 "."
+      IDENT 37..41 "util"
+      DOT 41..42 "."
+      IDENT 42..46 "List"
+    SEMICOLON 46..47 ";"
+  FIELD_DECL 49..81
+    MODIFIERS 49..54
+      FINAL_KW 49..54 "final"
+    CLASS_TYPE 55..61
+      IDENT 55..61 "String"
+    DECLARATOR 62..80
+      NAME 62..70
+        IDENT 62..70 "greeting"
+      EQ 71..72 "="
+      LITERAL 73..80
+        STRING_LITERAL 73..80 "\"Hello\""
+    SEMICOLON 80..81 ";"
+  FIELD_DECL 82..99
+    MODIFIERS 82..88
+      STATIC_KW 82..88 "static"
+    PRIMITIVE_TYPE 89..92
+      INT_KW 89..92 "int"
+    DECLARATOR 93..98
+      NAME 93..98
+        IDENT 93..98 "count"
+    SEMICOLON 98..99 ";"
+  METHOD_DECL 101..230
+    PRIMITIVE_TYPE 101..105
+      VOID_KW 101..105 "void"
+    NAME 106..110
+      IDENT 106..110 "main"
+    PARAM_LIST 110..112
+      L_PAREN 110..111 "("
+      R_PAREN 111..112 ")"
+    BLOCK 113..230
+      L_BRACE 113..114 "{"
+      LOCAL_VAR_DECL 119..149
+        VAR_TYPE 119..122
+          VAR_KW 119..122 "var"
+        DECLARATOR 123..148
+          NAME 123..128
+            IDENT 123..128 "names"
+          EQ 129..130 "="
+          METHOD_CALL 131..148
+            NAME_REF 131..135
+              IDENT 131..135 "List"
+            DOT 135..136 "."
+            IDENT 136..138 "of"
+            ARG_LIST 138..148
+              L_PAREN 138..139 "("
+              LITERAL 139..142
+                STRING_LITERAL 139..142 "\"a\""
+              COMMA 142..143 ","
+              LITERAL 144..147
+                STRING_LITERAL 144..147 "\"b\""
+              R_PAREN 147..148 ")"
+        SEMICOLON 148..149 ";"
+      FOREACH_STMT 154..228
+        FOR_KW 154..157 "for"
+        L_PAREN 158..159 "("
+        LOCAL_VAR_DECL 159..167
+          VAR_TYPE 159..162
+            VAR_KW 159..162 "var"
+          DECLARATOR 163..167
+            NAME 163..167
+              IDENT 163..167 "name"
+        COLON 168..169 ":"
+        NAME_REF 170..175
+          IDENT 170..175 "names"
+        R_PAREN 175..176 ")"
+        BLOCK 177..228
+          L_BRACE 177..178 "{"
+          EXPR_STMT 187..222
+            METHOD_CALL 187..221
+              NAME_REF 187..189
+                IDENT 187..189 "IO"
+              DOT 189..190 "."
+              IDENT 190..197 "println"
+              ARG_LIST 197..221
+                L_PAREN 197..198 "("
+                BINARY_EXPR 198..220
+                  BINARY_EXPR 198..213
+                    NAME_REF 198..206
+                      IDENT 198..206 "greeting"
+                    PLUS 207..208 "+"
+                    LITERAL 209..213
+                      STRING_LITERAL 209..213 "\", \""
+                  PLUS 214..215 "+"
+                  NAME_REF 216..220
+                    IDENT 216..220 "name"
+                R_PAREN 220..221 ")"
+            SEMICOLON 221..222 ";"
+          R_BRACE 227..228 "}"
+      R_BRACE 229..230 "}"
+  METHOD_DECL 232..287
+    TYPE_PARAMS 232..235
+      LT 232..233 "<"
+      TYPE_PARAM 233..234
+        NAME 233..234
+          IDENT 233..234 "T"
+      GT 234..235 ">"
+    CLASS_TYPE 236..237
+      IDENT 236..237 "T"
+    NAME 238..243
+      IDENT 238..243 "first"
+    PARAM_LIST 243..258
+      L_PAREN 243..244 "("
+      PARAM 244..257
+        CLASS_TYPE 244..251
+          IDENT 244..248 "List"
+          TYPE_ARGS 248..251
+            LT 248..249 "<"
+            CLASS_TYPE 249..250
+              IDENT 249..250 "T"
+            GT 250..251 ">"
+        NAME 252..257
+          IDENT 252..257 "items"
+      R_PAREN 257..258 ")"
+    BLOCK 259..287
+      L_BRACE 259..260 "{"
+      RETURN_STMT 261..285
+        RETURN_KW 261..267 "return"
+        METHOD_CALL 268..284
+          NAME_REF 268..273
+            IDENT 268..273 "items"
+          DOT 273..274 "."
+          IDENT 274..282 "getFirst"
+          ARG_LIST 282..284
+            L_PAREN 282..283 "("
+            R_PAREN 283..284 ")"
+        SEMICOLON 284..285 ";"
+      R_BRACE 286..287 "}"
+  RECORD_DECL 289..330
+    RECORD_KW 289..295 "record"
+    NAME 296..300
+      IDENT 296..300 "Pair"
+    RECORD_HEADER 300..327
+      L_PAREN 300..301 "("
+      RECORD_COMPONENT 301..312
+        CLASS_TYPE 301..307
+          IDENT 301..307 "String"
+        NAME 308..312
+          IDENT 308..312 "left"
+      COMMA 312..313 ","
+      RECORD_COMPONENT 314..326
+        CLASS_TYPE 314..320
+          IDENT 314..320 "String"
+        NAME 321..326
+          IDENT 321..326 "right"
+      R_PAREN 326..327 ")"
+    CLASS_BODY 328..330
+      L_BRACE 328..329 "{"
+      R_BRACE 329..330 "}"
+  EOF 331..331 ""

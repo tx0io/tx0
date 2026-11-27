@@ -1,0 +1,74 @@
+SOURCE_FILE 0..204
+  CLASS_DECL 0..203
+    CLASS_KW 0..5 "class"
+    NAME 6..13
+      IDENT 6..13 "Escapes"
+    CLASS_BODY 14..203
+      L_BRACE 14..15 "{"
+      FIELD_DECL 55..76
+        PRIMITIVE_TYPE 55..58
+          LINE_COMMENT 20..48 "// A comment that ends here:"
+          INT_KW 55..58 "int"
+        DECLARATOR 59..75
+          NAME 59..71
+            IDENT 59..71 "afterComment"
+          EQ 72..73 "="
+          LITERAL 74..75
+            INT_LITERAL 74..75 "1"
+        SEMICOLON 75..76 ";"
+      FIELD_DECL 81..113
+        CLASS_TYPE 81..87
+          IDENT 81..87 "String"
+        DECLARATOR 88..112
+          NAME 88..89
+            IDENT 88..89 "s"
+          EQ 90..91 "="
+          LITERAL 92..112
+            STRING_LITERAL 92..112 "\"Aé😀 \\\\u0041 \\\\\""
+        SEMICOLON 112..113 ";"
+      FIELD_DECL 118..132
+        PRIMITIVE_TYPE 118..122
+          CHAR_KW 118..122 "char"
+        DECLARATOR 123..131
+          NAME 123..124
+            IDENT 123..124 "c"
+          EQ 125..126 "="
+          LITERAL 127..131
+            CHAR_LITERAL 127..131 "'\\''"
+        SEMICOLON 131..132 ";"
+      FIELD_DECL 137..161
+        PRIMITIVE_TYPE 137..141
+          CHAR_KW 137..141 "char"
+        DECLARATOR 142..160
+          NAME 142..147
+            IDENT 142..147 "quote"
+          EQ 148..149 "="
+          LITERAL 150..160
+            CHAR_LITERAL 150..160 "'\\uuu0022'"
+        SEMICOLON 160..161 ";"
+      FIELD_DECL 166..178
+        PRIMITIVE_TYPE 166..169
+          INT_KW 166..169 "int"
+        DECLARATOR 170..177
+          NAME 170..173
+            IDENT 170..173 "abc"
+          EQ 174..175 "="
+          LITERAL 176..177
+            INT_LITERAL 176..177 "1"
+        SEMICOLON 177..178 ";"
+      FIELD_DECL 183..201
+        PRIMITIVE_TYPE 183..190
+          BOOLEAN_KW 183..190 "boolean"
+        DECLARATOR 191..200
+          NAME 191..192
+            IDENT 191..192 "b"
+          EQ 193..194 "="
+          BINARY_EXPR 195..200
+            LITERAL 195..196
+              INT_LITERAL 195..196 "1"
+            LT 197..198 "<"
+            LITERAL 199..200
+              INT_LITERAL 199..200 "2"
+        SEMICOLON 200..201 ";"
+      R_BRACE 202..203 "}"
+  EOF 204..204 ""

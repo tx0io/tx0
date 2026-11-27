@@ -1,0 +1,130 @@
+SOURCE_FILE 0..315
+  CLASS_DECL 0..288
+    CLASS_KW 0..5 "class"
+    NAME 6..13
+      IDENT 6..13 "Lexical"
+    CLASS_BODY 14..288
+      L_BRACE 14..15 "{"
+      FIELD_DECL 20..43
+        CLASS_TYPE 20..26
+          IDENT 20..26 "String"
+        DECLARATOR 27..43
+          NAME 27..35
+            IDENT 27..35 "unclosed"
+          EQ 36..37 "="
+          LITERAL 38..43
+            STRING_LITERAL 38..43 "\"abc;"
+      FIELD_DECL 48..64
+        PRIMITIVE_TYPE 48..52
+          CHAR_KW 48..52 "char"
+        DECLARATOR 53..63
+          NAME 53..58
+            IDENT 53..58 "empty"
+          EQ 59..60 "="
+          LITERAL 61..63
+            CHAR_LITERAL 61..63 "''"
+        SEMICOLON 63..64 ";"
+      FIELD_DECL 69..83
+        PRIMITIVE_TYPE 69..73
+          CHAR_KW 69..73 "char"
+        DECLARATOR 74..83
+          NAME 74..78
+            IDENT 74..78 "wide"
+          EQ 79..80 "="
+          LITERAL 81..83
+            CHAR_LITERAL 81..83 "'a"
+      ERROR 83..84
+        CLASS_TYPE 83..84
+          IDENT 83..84 "b"
+      ERROR 84..84
+      ERROR 84..86
+        CHAR_LITERAL 84..86 "';"
+      FIELD_DECL 91..106
+        PRIMITIVE_TYPE 91..94
+          INT_KW 91..94 "int"
+        DECLARATOR 95..105
+          NAME 95..100
+            IDENT 95..100 "octal"
+          EQ 101..102 "="
+          LITERAL 103..105
+            INT_LITERAL 103..105 "09"
+        SEMICOLON 105..106 ";"
+      FIELD_DECL 111..131
+        PRIMITIVE_TYPE 111..114
+          INT_KW 111..114 "int"
+        DECLARATOR 115..130
+          NAME 115..125
+            IDENT 115..125 "underscore"
+          EQ 126..127 "="
+          LITERAL 128..130
+            INT_LITERAL 128..130 "1_"
+        SEMICOLON 130..131 ";"
+      FIELD_DECL 136..169
+        PRIMITIVE_TYPE 136..140
+          LONG_KW 136..140 "long"
+        DECLARATOR 141..168
+          NAME 141..144
+            IDENT 141..144 "big"
+          EQ 145..146 "="
+          LITERAL 147..168
+            INT_LITERAL 147..168 "99999999999999999999L"
+        SEMICOLON 168..169 ";"
+      FIELD_DECL 174..194
+        PRIMITIVE_TYPE 174..180
+          DOUBLE_KW 174..180 "double"
+        DECLARATOR 181..193
+          NAME 181..185
+            IDENT 181..185 "huge"
+          EQ 186..187 "="
+          LITERAL 188..193
+            FLOAT_LITERAL 188..193 "1e999"
+        SEMICOLON 193..194 ";"
+      FIELD_DECL 199..220
+        CLASS_TYPE 199..205
+          IDENT 199..205 "String"
+        DECLARATOR 206..219
+          NAME 206..212
+            IDENT 206..212 "escape"
+          EQ 213..214 "="
+          LITERAL 215..219
+            STRING_LITERAL 215..219 "\"\\q\""
+        SEMICOLON 219..220 ";"
+      FIELD_DECL 225..251
+        CLASS_TYPE 225..231
+          IDENT 225..231 "String"
+        DECLARATOR 232..250
+          NAME 232..239
+            IDENT 232..239 "unicode"
+          EQ 240..241 "="
+          LITERAL 242..250
+            STRING_LITERAL 242..250 "\"\\u00G0\""
+        SEMICOLON 250..251 ";"
+      FIELD_DECL 256..288
+        CLASS_TYPE 256..262
+          IDENT 256..262 "String"
+        DECLARATOR 263..287
+          NAME 263..268
+            IDENT 263..268 "block"
+          EQ 269..270 "="
+          LITERAL 271..287
+            TEXT_BLOCK 271..287 "\"\"\"no newline\"\"\""
+        SEMICOLON 287..288 ";"
+  BLOCK_COMMENT 293..315 "/* unclosed comment\n}\n"
+  EOF 315..315 ""
+error 38..43: unclosed string literal
+error 48..52: expected `;`
+error 61..63: empty character literal
+error 81..83: unclosed character literal
+error 83..84: expected `;`
+error 84..86: unclosed character literal
+error 84..86: identifier expected
+error 103..105: illegal digit in an octal literal
+error 128..130: illegal underscore
+error 147..168: integer number too large
+error 188..193: floating-point number too large
+error 216..217: illegal escape character
+error 243..244: illegal escape character
+error 243..247: illegal unicode escape
+error 271..274: illegal text block open delimiter sequence, missing line terminator
+error 293..315: unclosed comment
+error 315..315: expected `}`

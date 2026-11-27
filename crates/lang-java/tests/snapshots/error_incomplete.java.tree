@@ -1,0 +1,66 @@
+SOURCE_FILE 0..194
+  PACKAGE_DECL 0..19
+    PACKAGE_KW 0..7 "package"
+    QUALIFIED_NAME 8..19
+      IDENT 8..11 "com"
+      DOT 11..12 "."
+      IDENT 12..19 "example"
+  IMPORT_DECL 21..45
+    IMPORT_KW 21..27 "import"
+    QUALIFIED_NAME 28..45
+      IDENT 28..32 "java"
+      DOT 32..33 "."
+      IDENT 33..37 "util"
+      DOT 37..38 "."
+      CLASS_KW 40..45 "class"
+  ERROR 46..56
+    IDENT 46..56 "Incomplete"
+  ERROR 57..64
+    EXTENDS_KW 57..64 "extends"
+  ERROR 65..159
+    L_BRACE 65..66 "{"
+    INT_KW 71..74 "int"
+    IDENT 75..76 "x"
+    EQ 77..78 "="
+    IDENT 83..89 "String"
+    IDENT 90..94 "name"
+    VOID_KW 99..103 "void"
+    IDENT 104..110 "method"
+    L_PAREN 110..111 "("
+    IDENT 116..120 "List"
+    LT 120..121 "<"
+    IDENT 121..127 "String"
+    IDENT 128..133 "names"
+    SEMICOLON 133..134 ";"
+    IDENT 139..142 "Map"
+    LT 142..143 "<"
+    IDENT 143..149 "String"
+    COMMA 149..150 ","
+    GT 151..152 ">"
+    IDENT 153..156 "map"
+    SEMICOLON 156..157 ";"
+    R_BRACE 158..159 "}"
+  CLASS_DECL 161..193
+    CLASS_KW 161..166 "class"
+    NAME 167..172
+      IDENT 167..172 "After"
+    CLASS_BODY 173..193
+      L_BRACE 173..174 "{"
+      METHOD_DECL 179..191
+        PRIMITIVE_TYPE 179..183
+          VOID_KW 179..183 "void"
+        NAME 184..186
+          IDENT 184..186 "ok"
+        PARAM_LIST 186..188
+          L_PAREN 186..187 "("
+          R_PAREN 187..188 ")"
+        BLOCK 189..191
+          L_BRACE 189..190 "{"
+          R_BRACE 190..191 "}"
+      R_BRACE 192..193 "}"
+  EOF 194..194 ""
+error 21..27: expected `;`
+error 40..45: identifier expected; this is a reserved word
+error 46..56: expected `;`
+error 57..64: class, interface, enum or record expected
+error 65..66: class, interface, enum or record expected

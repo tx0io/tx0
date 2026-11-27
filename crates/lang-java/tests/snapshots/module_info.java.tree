@@ -1,0 +1,152 @@
+SOURCE_FILE 0..543
+  IMPORT_DECL 0..34
+    IMPORT_KW 0..6 "import"
+    QUALIFIED_NAME 7..33
+      IDENT 7..11 "java"
+      DOT 11..12 "."
+      IDENT 12..16 "util"
+      DOT 16..17 "."
+      IDENT 17..20 "spi"
+      DOT 20..21 "."
+      IDENT 21..33 "ToolProvider"
+    SEMICOLON 33..34 ";"
+  MODULE_DECL 55..542
+    MODIFIERS 55..66
+      ANNOTATION 55..66
+        DOC_COMMENT 36..54 "/** The module. */"
+        AT 55..56 "@"
+        QUALIFIED_NAME 56..66
+          IDENT 56..66 "Deprecated"
+    OPEN_KW 67..71 "open"
+    MODULE_KW 72..78 "module"
+    QUALIFIED_NAME 79..94
+      IDENT 79..82 "com"
+      DOT 82..83 "."
+      IDENT 83..90 "example"
+      DOT 90..91 "."
+      IDENT 91..94 "app"
+    L_BRACE 95..96 "{"
+    REQUIRES_DIRECTIVE 101..120
+      REQUIRES_KW 101..109 "requires"
+      QUALIFIED_NAME 110..119
+        IDENT 110..114 "java"
+        DOT 114..115 "."
+        IDENT 115..119 "base"
+      SEMICOLON 119..120 ";"
+    REQUIRES_DIRECTIVE 125..154
+      REQUIRES_KW 125..133 "requires"
+      TRANSITIVE_KW 134..144 "transitive"
+      QUALIFIED_NAME 145..153
+        IDENT 145..149 "java"
+        DOT 149..150 "."
+        IDENT 150..153 "sql"
+      SEMICOLON 153..154 ";"
+    REQUIRES_DIRECTIVE 159..189
+      REQUIRES_KW 159..167 "requires"
+      STATIC_KW 168..174 "static"
+      QUALIFIED_NAME 175..188
+        IDENT 175..179 "java"
+        DOT 179..180 "."
+        IDENT 180..188 "compiler"
+      SEMICOLON 188..189 ";"
+    REQUIRES_DIRECTIVE 194..231
+      REQUIRES_KW 194..202 "requires"
+      STATIC_KW 203..209 "static"
+      TRANSITIVE_KW 210..220 "transitive"
+      QUALIFIED_NAME 221..230
+        IDENT 221..224 "org"
+        DOT 224..225 "."
+        IDENT 225..230 "slf4j"
+      SEMICOLON 230..231 ";"
+    REQUIRES_DIRECTIVE 236..256
+      REQUIRES_KW 236..244 "requires"
+      QUALIFIED_NAME 245..255
+        TRANSITIVE_KW 245..255 "transitive"
+      SEMICOLON 255..256 ";"
+    EXPORTS_DIRECTIVE 261..285
+      EXPORTS_KW 261..268 "exports"
+      QUALIFIED_NAME 269..284
+        IDENT 269..272 "com"
+        DOT 272..273 "."
+        IDENT 273..280 "example"
+        DOT 280..281 "."
+        IDENT 281..284 "api"
+      SEMICOLON 284..285 ";"
+    EXPORTS_DIRECTIVE 290..358
+      EXPORTS_KW 290..297 "exports"
+      QUALIFIED_NAME 298..318
+        IDENT 298..301 "com"
+        DOT 301..302 "."
+        IDENT 302..309 "example"
+        DOT 309..310 "."
+        IDENT 310..318 "internal"
+      TO_KW 319..321 "to"
+      QUALIFIED_NAME 322..338
+        IDENT 322..325 "com"
+        DOT 325..326 "."
+        IDENT 326..333 "example"
+        DOT 333..334 "."
+        IDENT 334..338 "test"
+      COMMA 338..339 ","
+      QUALIFIED_NAME 340..357
+        IDENT 340..343 "com"
+        DOT 343..344 "."
+        IDENT 344..351 "example"
+        DOT 351..352 "."
+        IDENT 352..357 "tools"
+      SEMICOLON 357..358 ";"
+    OPENS_DIRECTIVE 363..387
+      OPENS_KW 363..368 "opens"
+      QUALIFIED_NAME 369..386
+        IDENT 369..372 "com"
+        DOT 372..373 "."
+        IDENT 373..380 "example"
+        DOT 380..381 "."
+        IDENT 381..386 "model"
+      SEMICOLON 386..387 ";"
+    OPENS_DIRECTIVE 392..435
+      OPENS_KW 392..397 "opens"
+      QUALIFIED_NAME 398..414
+        IDENT 398..401 "com"
+        DOT 401..402 "."
+        IDENT 402..409 "example"
+        DOT 409..410 "."
+        IDENT 410..414 "impl"
+      TO_KW 415..417 "to"
+      QUALIFIED_NAME 418..434
+        IDENT 418..422 "java"
+        DOT 422..423 "."
+        IDENT 423..434 "persistence"
+      SEMICOLON 434..435 ";"
+    USES_DIRECTIVE 440..468
+      USES_KW 440..444 "uses"
+      QUALIFIED_NAME 445..467
+        IDENT 445..448 "com"
+        DOT 448..449 "."
+        IDENT 449..456 "example"
+        DOT 456..457 "."
+        IDENT 457..460 "spi"
+        DOT 460..461 "."
+        IDENT 461..467 "Plugin"
+      SEMICOLON 467..468 ";"
+    PROVIDES_DIRECTIVE 473..540
+      PROVIDES_KW 473..481 "provides"
+      QUALIFIED_NAME 482..494
+        IDENT 482..494 "ToolProvider"
+      WITH_KW 495..499 "with"
+      QUALIFIED_NAME 500..516
+        IDENT 500..503 "com"
+        DOT 503..504 "."
+        IDENT 504..511 "example"
+        DOT 511..512 "."
+        IDENT 512..516 "Tool"
+      COMMA 516..517 ","
+      QUALIFIED_NAME 518..539
+        IDENT 518..521 "com"
+        DOT 521..522 "."
+        IDENT 522..529 "example"
+        DOT 529..530 "."
+        IDENT 530..539 "OtherTool"
+      SEMICOLON 539..540 ";"
+    R_BRACE 541..542 "}"
+  EOF 543..543 ""

@@ -1,0 +1,9 @@
+# Files on which tx0 and the Java compiler's parser are known to disagree: the end of the
+# file's path, then `#` and the reason. Every entry needs a reason, and every disagreement
+# found should be fixed before it is listed here.
+#
+# The reference is the compiler of JDK 25; the corpus may hold tests of later fixes.
+
+ImplicitClassBad-Filename.java # The compiler rejects a compact source file whose name is not an identifier; tx0 parses text without a file name.
+unicode/UnicodeEscapeDigits.java # JDK 25 accepts non-ASCII digits in unicode escapes; the specification and later JDKs do not, nor does tx0.
+unicode/UnicodeSurrogateBackslash.java # JDK 25 reads `\ud800\\u1234` as two escapes; the specification and later JDKs read one escape, a backslash and text, as tx0 does.

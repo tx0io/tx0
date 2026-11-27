@@ -170,6 +170,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "tx0-java"
+version = "0.0.0"
+dependencies = [
+ "tx0-fingerprint",
+ "tx0-syntax",
+ "tx0-testkit",
+]
+
+[[package]]
 name = "tx0-json"
 version = "0.0.0"
 dependencies = [
