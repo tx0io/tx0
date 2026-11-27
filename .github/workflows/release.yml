@@ -123,12 +123,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { target: x86_64-unknown-linux-musl, os: ubuntu-24.04 }
-          - { target: aarch64-unknown-linux-musl, os: ubuntu-24.04-arm }
-          - { target: x86_64-apple-darwin, os: macos-15-intel }
-          - { target: aarch64-apple-darwin, os: macos-15 }
-          - { target: x86_64-pc-windows-msvc, os: windows-2025 }
-          - { target: aarch64-pc-windows-msvc, os: windows-11-arm }
+          - { target: x86_64-unknown-linux-musl, os: ubuntu-24.04, pgo: true }
+          - { target: aarch64-unknown-linux-musl, os: ubuntu-24.04-arm, pgo: true }
+          - { target: x86_64-apple-darwin, os: macos-15-intel, pgo: true }
+          - { target: aarch64-apple-darwin, os: macos-15, pgo: true }
+          - { target: x86_64-pc-windows-msvc, os: windows-2025, pgo: false }
+          - { target: aarch64-pc-windows-msvc, os: windows-11-arm, pgo: false }
     runs-on: ${{ matrix.os }}
     permissions:
       contents: read
@@ -157,13 +157,27 @@ jobs:
 
       - name: Install the toolchain and the target
         shell: bash
+        env:
+          PGO: ${{ matrix.pgo }}
         run: |
           rustup toolchain install --profile minimal
           rustup target add "${TARGET}"
+          if [ "${PGO}" = true ]; then rustup component add llvm-tools; fi
 
+      # The shipped profile is dist (whole-program LTO, no debug information). Where the
+      # runner can run the target, the build is trained on the snapshot inputs first.
       - name: Build
         shell: bash
-        run: cargo build --release --locked --bin tx0 --target "${TARGET}"
+        env:
+          PGO: ${{ matrix.pgo }}
+        run: |
+          if [ "${PGO}" = true ]; then
+            cargo xtask pgo --target "${TARGET}"
+            mkdir -p "target/${TARGET}/dist"
+            cp target/pgo/${TARGET}/dist/tx0* "target/${TARGET}/dist/"
+          else
+            cargo build --profile dist --locked --bin tx0 --target "${TARGET}"
+          fi
 
       - name: Package
         shell: bash
@@ -172,11 +186,11 @@ jobs:
           cp README.md LICENSE-MIT LICENSE-APACHE "dist/${NAME}/"
           cd dist
           if [ "${RUNNER_OS}" = Windows ]; then
-            cp "../target/${TARGET}/release/tx0.exe" "${NAME}/"
+            cp "../target/${TARGET}/dist/tx0.exe" "${NAME}/"
             7z a -tzip "${NAME}.zip" "${NAME}" > /dev/null
             archive="${NAME}.zip"
           else
-            cp "../target/${TARGET}/release/tx0" "${NAME}/"
+            cp "../target/${TARGET}/dist/tx0" "${NAME}/"
             tar -czf "${NAME}.tar.gz" "${NAME}"
             archive="${NAME}.tar.gz"
           fi
