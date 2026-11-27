@@ -138,7 +138,7 @@ fn diagnostics_use_utf16_columns_and_quick_fixes_edit_correctly() {
     assert_eq!(u64_at(&first[0], "severity"), 2);
     assert_eq!(str_at(&first[0], "source"), "tx0");
     let id = str_at(&first[0], "data.id");
-    assert!(id.len() == 8 && id.bytes().all(|b| b.is_ascii_hexdigit()), "the id that tx0 check prints: {id}");
+    assert!(tx0_diagnostics::is_well_formed(id), "the id that tx0 check prints: {id}");
     assert_eq!(u64_at(diagnostics[0], "params.version"), 1);
 
     // The emoji is four bytes, one character and two UTF-16 code units.

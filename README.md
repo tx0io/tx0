@@ -32,10 +32,19 @@ tx0 explain tx0/go:self-assignment
 tx0 rules --path src/main.go    # the rules, and whether each runs on a file
 ```
 
-Every finding has a short id, such as `3fa9c2e1`, that stays the same when unrelated code
-changes. Commands take it: `tx0 explain ID` shows the finding with its fix, `tx0 fix
+Every finding has a short id, such as `MB6FV575F`. It is computed from the rule, the
+enclosing function or class and the flagged code, so it stays the same on every machine and
+when unrelated code changes, when the code is reformatted or moved, and when its file is
+renamed. Commands take it: `tx0 explain ID` shows the finding with its fix, `tx0 fix
 --finding ID` applies one fix, and `tx0 suppress ID --reason "..."` writes the suppression
 comment in the syntax of the file.
+
+Ids use Crockford's base32 digits and letters, without `I`, `L`, `O` and `U`. Case and
+hyphens are ignored, and `I`, `L` and `O` are read as `1`, `1` and `0`. The last symbol is a
+check symbol: an id with one wrong or two swapped symbols is rejected rather than taken for
+another finding. A prefix of 4 to 8 symbols works too, as long as it names one finding. The
+same code with the same problem in several files gets one longer id per file, which starts
+like the shared one.
 
 A finding counts as new when its file changed and the same finding, compared by rule and
 identity rather than by line, was not there before. Code that was moved or reformatted keeps

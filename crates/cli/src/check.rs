@@ -10,7 +10,7 @@ use std::thread;
 use tx0_check::{Checker, Report, Request};
 use tx0_config::{Config, ParamValue, Reason, Tier, resolve_rule};
 use tx0_diagnostics::suppress::Baseline;
-use tx0_diagnostics::{Finding, finding_ids};
+use tx0_diagnostics::{Finding, IdError, finding_ids};
 use tx0_json::Value;
 use tx0_rule::FileReport;
 use tx0_store::{Config as StoreConfig, SegmentStore};
@@ -132,7 +132,17 @@ impl Checked {
 
     /// The finding with an id given on the command line or in a tool call.
     pub(crate) fn find(&self, id: &str) -> Result<usize, Error> {
-        tx0_diagnostics::resolve_id(id, &self.ids).map_err(|e| Error::Invalid(e.to_string()))
+        tx0_diagnostics::resolve_id(id, &self.ids).map_err(|e| match e {
+            IdError::Ambiguous(input, ids) => {
+                let candidates: Vec<String> = ids
+                    .iter()
+                    .filter_map(|id| self.ids.iter().position(|i| i == id))
+                    .map(|i| format!("{} ({} in {})", self.ids[i], self.all[i].rule, self.all[i].path))
+                    .collect();
+                Error::Invalid(format!("`{input}` matches several findings: {}", candidates.join(", ")))
+            }
+            e => Error::Invalid(e.to_string()),
+        })
     }
 }
 

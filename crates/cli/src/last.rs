@@ -6,7 +6,7 @@
 //! replaces the entries of that part and keeps the others.
 //!
 //! Findings are matched with the entries by identity, which leaves out the path, so code
-//! that moved to another file keeps its status.
+//! that moved to another file keeps its status, as it keeps its id.
 
 use std::fs;
 use std::io::{BufRead, BufReader};
