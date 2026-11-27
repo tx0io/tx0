@@ -34,7 +34,8 @@ pub(crate) struct Functions(Vec<FunctionFacts>);
 #[derive(Debug)]
 pub(crate) struct FunctionFacts {
     pub(crate) def: NodeId,
-    /// The cyclomatic complexity, as [`cyclomatic`] counts it.
+    /// The cyclomatic complexity: the decision points of the function's own code, as
+    /// [`decisions`] counts them, plus one.
     pub(crate) complexity: u32,
     pub(crate) returns: usize,
     /// `return` statements with a value.
@@ -93,37 +94,13 @@ pub(crate) fn nests(kind: SyntaxKind) -> bool {
     [IF_STMT, FOR_STMT, WHILE_STMT, TRY_STMT, WITH_STMT, MATCH_STMT].contains(&kind)
 }
 
-/// The number of lines of a node that hold code, not counting blank lines and lines
-/// with only comments.
-pub(crate) fn code_lines(cx: &Context<'_>, node: SyntaxNode<'_>) -> usize {
-    let text = cx.text().as_bytes();
-    let mut lines = 0;
-    let mut previous: Option<usize> = None;
-    for token in node.tokens() {
-        if token.text().is_empty() {
-            continue;
-        }
-        let start = token.text_range().start as usize;
-        let new_line =
-            previous.is_none_or(|p| text.get(p..start).is_some_and(|between| between.contains(&b'\n')));
-        lines += usize::from(new_line);
-        previous = Some(start);
-    }
-    lines
-}
-
 /// The nodes below a function in text order, without the functions and classes defined in
 /// it, whose code is measured on its own.
 pub(crate) fn own_nodes(node: SyntaxNode<'_>) -> impl Iterator<Item = SyntaxNode<'_>> + '_ {
     crate::defs::nodes_within(node, &[FUNCTION_DEF, CLASS_DEF])
 }
 
-/// The cyclomatic complexity of a function: the decision points of its own code, plus one.
-pub(crate) fn cyclomatic(function: SyntaxNode<'_>) -> u32 {
-    1 + own_nodes(function).map(decisions).sum::<u32>()
-}
-
-/// The decision points a single node adds to the cyclomatic complexity: one for each `if`,
+/// The decision points a node adds to the cyclomatic complexity: one for each `if`,
 /// `elif`, `for`, `while`, `except`, `case`, conditional expression, comprehension `for`
 /// and `if`, and one for each `and` and `or`.
 pub(crate) fn decisions(node: SyntaxNode<'_>) -> u32 {

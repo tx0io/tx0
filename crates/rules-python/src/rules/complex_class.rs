@@ -1,8 +1,8 @@
 use tx0_config::{Level, ParamValue, RuleInfo, Tier};
-use tx0_python::kind::{BLOCK, CLASS_DEF, FUNCTION_DEF, IDENT};
+use tx0_python::kind::{CLASS_DEF, IDENT};
 use tx0_rule::{Context, Rule};
 
-use crate::metrics::{cyclomatic, name_span};
+use crate::metrics::{Functions, name_span};
 
 use super::info_with;
 
@@ -37,15 +37,24 @@ impl Rule for ComplexClass {
 
     fn check(&self, cx: &mut Context<'_>) {
         let max = cx.integer("max");
+        if cx.nodes_of(CLASS_DEF).next().is_none() {
+            return;
+        }
+        let tree = cx.tree();
+        // The total of the methods of each class, by the class's id: a function counts for
+        // the nearest class around it.
+        let mut totals: Vec<(tx0_syntax::NodeId, u32)> = Vec::new();
+        for facts in Functions::of(cx).iter() {
+            let def = tree.node(facts.def);
+            if let Some(class) = def.ancestors().find(|a| a.kind() == CLASS_DEF) {
+                totals.push((class.id(), facts.complexity));
+            }
+        }
+        totals.sort_unstable_by_key(|(class, _)| *class);
         for class in cx.nodes_of(CLASS_DEF) {
-            let Some(body) = class.child(BLOCK) else { continue };
-            let value: u32 = body
-                .descendants()
-                .filter(|n| {
-                    n.kind() == FUNCTION_DEF && n.ancestors().find(|a| a.kind() == CLASS_DEF) == Some(class)
-                })
-                .map(cyclomatic)
-                .sum();
+            let start = totals.partition_point(|(c, _)| *c < class.id());
+            let value: u32 =
+                totals[start..].iter().take_while(|(c, _)| *c == class.id()).map(|(_, v)| v).sum();
             if i64::from(value) <= max {
                 continue;
             }

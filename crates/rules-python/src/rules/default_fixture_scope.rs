@@ -1,9 +1,8 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_python::kind::{CALL_EXPR, STRING_LIT};
+use tx0_python::kind::STRING_LIT;
 use tx0_rule::{Context, Rule};
 
-use crate::api::{callee, keyword};
-use crate::scope::Scopes;
+use crate::api::{calls_named, keyword};
 use crate::syntax::string_value;
 
 use super::info;
@@ -37,13 +36,9 @@ impl Rule for DefaultFixtureScope {
 
     fn check(&self, cx: &mut Context<'_>) {
         let mut scopes = None;
-        for call in cx.nodes_of(CALL_EXPR) {
+        for (call, _) in calls_named(cx, &mut scopes, &["pytest.fixture"]) {
             let Some(scope) = keyword(call, b"scope").filter(|s| s.kind() == STRING_LIT) else { continue };
-            if string_value(scope).is_none_or(|v| v.value != b"function") {
-                continue;
-            }
-            let scopes = scopes.get_or_insert_with(|| Scopes::of(cx));
-            if callee(scopes, call).as_deref() == Some("pytest.fixture") {
+            if string_value(scope).is_some_and(|v| v.value == b"function") {
                 cx.report(scope, "`scope=\"function\"` is the default scope of a fixture").emit();
             }
         }

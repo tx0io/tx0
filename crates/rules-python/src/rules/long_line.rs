@@ -2,6 +2,8 @@ use tx0_config::{Level, ParamValue, RuleInfo, Tier};
 use tx0_diagnostics::Span;
 use tx0_rule::{Context, Rule};
 
+use crate::text::Lines;
+
 use super::info_with;
 
 /// Wide lines have to be scrolled or wrapped in editors and side-by-side diffs. Characters are
@@ -37,15 +39,17 @@ impl Rule for LongLine {
     fn check(&self, cx: &mut Context<'_>) {
         let max = usize::try_from(cx.integer("max")).unwrap_or(usize::MAX);
         let text = cx.text();
-        let mut offset = 0;
+        if text.len() <= max {
+            return;
+        }
+        let lines = Lines::of(cx);
         let mut found = Vec::new();
-        for line in text.split_inclusive('\n') {
-            let start = offset;
-            offset += line.len();
-            if line.len() <= max {
+        for at in 0..lines.count() {
+            let (start, end) = lines.line(text, at);
+            if end - start <= max {
                 continue;
             }
-            let line = line.trim_end_matches(['\n', '\r']);
+            let line = &text[start..end];
             let width = line.chars().count();
             let last_word = line.rsplit(' ').next().unwrap_or("");
             if width <= max

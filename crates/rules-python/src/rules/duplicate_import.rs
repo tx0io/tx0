@@ -36,8 +36,22 @@ impl Rule for DuplicateImport {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let mut bodies: Vec<SyntaxNode<'_>> = vec![cx.tree().root()];
-        bodies.extend(cx.nodes_of(BLOCK).filter(|b| b.parent().is_some_and(|p| matches!(p.kind(), k if k == tx0_python::kind::FUNCTION_DEF || k == tx0_python::kind::CLASS_DEF))));
+        // The bodies that hold two imports or more, found from the imports.
+        let mut parents: Vec<SyntaxNode<'_>> = cx
+            .nodes_of(IMPORT_STMT)
+            .chain(cx.nodes_of(IMPORT_FROM_STMT))
+            .filter_map(SyntaxNode::parent)
+            .collect();
+        parents.sort_unstable_by_key(|p| p.id());
+        let mut bodies: Vec<SyntaxNode<'_>> =
+            parents.windows(2).filter(|w| w[0] == w[1]).map(|w| w[0]).collect();
+        bodies.dedup();
+        bodies.retain(|b| {
+            b.kind() == MODULE
+                || b.parent().is_some_and(|p| {
+                    p.kind() == tx0_python::kind::FUNCTION_DEF || p.kind() == tx0_python::kind::CLASS_DEF
+                })
+        });
         for body in bodies {
             if body.kind() != MODULE && body.kind() != BLOCK {
                 continue;

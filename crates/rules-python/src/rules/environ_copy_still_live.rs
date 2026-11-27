@@ -1,9 +1,7 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_python::kind::CALL_EXPR;
 use tx0_rule::{Context, Rule};
 
-use crate::api::{callee, only_argument, qualified};
-use crate::scope::Scopes;
+use crate::api::{calls_named, only_argument, qualified};
 
 use super::info;
 
@@ -38,15 +36,10 @@ impl Rule for EnvironCopyStillLive {
 
     fn check(&self, cx: &mut Context<'_>) {
         let mut scopes = None;
-        for call in cx.nodes_of(CALL_EXPR) {
-            let Some(arg) = only_argument(call) else { continue };
-            if !arg.text().ends_with(b"environ") {
-                continue;
-            }
-            let scopes = scopes.get_or_insert_with(|| Scopes::of(cx));
-            if callee(scopes, call).as_deref() == Some("copy.copy")
-                && qualified(scopes, arg).as_deref() == Some("os.environ")
-            {
+        for (call, _) in calls_named(cx, &mut scopes, &["copy.copy"]) {
+            let Some(arg) = only_argument(call).filter(|a| a.text().ends_with(b"environ")) else { continue };
+            let Some(scopes) = scopes.as_ref() else { continue };
+            if qualified(scopes, arg).as_deref() == Some("os.environ") {
                 cx.report(
                     call,
                     "the copy still writes to the real environment; `os.environ.copy()` returns a plain dict",

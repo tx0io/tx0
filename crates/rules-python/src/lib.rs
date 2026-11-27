@@ -17,6 +17,7 @@ mod regex;
 mod rules;
 pub mod scope;
 mod syntax;
+mod text;
 
 pub use rules::all as rules;
 

@@ -3,7 +3,8 @@ use tx0_python::kind::FUNCTION_DEF;
 use tx0_rule::{Context, Rule};
 
 use super::limited;
-use crate::metrics::{code_lines, name_of, name_span};
+use crate::metrics::{name_of, name_span};
+use crate::text::Lines;
 
 /// A long function does many things, and is hard to read, name and test as one. Its
 /// length is the number of lines that hold code, from the `def` line to the end of the
@@ -39,21 +40,19 @@ impl Rule for FunctionLength {
 
     fn check(&self, cx: &mut Context<'_>) {
         let limit = usize::try_from(cx.integer("max")).unwrap_or(usize::MAX);
+        let mut lines = None;
         for def in cx.nodes_of(FUNCTION_DEF) {
-            // A function cannot have more lines of code than lines.
+            // A function cannot have more lines of code than lines, and a line of code takes
+            // at least two bytes, a character and the line end.
             let span = def.text_range();
             if ((span.end - span.start) / 2) as usize <= limit {
                 continue;
             }
-            let lines = cx
-                .text()
-                .as_bytes()
-                .get(span.start as usize..span.end as usize)
-                .map_or(0, |t| t.split(|b| *b == b'\n').count());
-            if lines <= limit {
+            let lines = lines.get_or_insert_with(|| Lines::of(cx));
+            if lines.line_of(span.end.saturating_sub(1)) - lines.line_of(span.start) < limit {
                 continue;
             }
-            let length = code_lines(cx, def);
+            let length = lines.code_lines(span.start, span.end);
             if length <= limit {
                 continue;
             }

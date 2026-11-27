@@ -1,7 +1,8 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::Span;
 use tx0_rule::{Context, Rule};
-use tx0_syntax::TriviaClass;
+
+use crate::text::Lines;
 
 use super::info;
 
@@ -48,15 +49,13 @@ impl Rule for TodoComment {
         if !MARKERS.iter().any(|m| cx.text().contains(m)) {
             return;
         }
-        let root = cx.tree().root();
+        let lines = Lines::of(cx);
+        let tree = cx.tree();
         let mut found = Vec::new();
-        for token in root.tokens() {
-            for piece in token.leading_trivia().filter(|p| p.class() == TriviaClass::Comment) {
-                let text = String::from_utf8_lossy(piece.text());
-                if let Some(marker) = marker(&text) {
-                    let range = piece.text_range();
-                    found.push((Span::new(range.start, range.end), marker, token));
-                }
+        for comment in lines.comments() {
+            let text = cx.text().get(comment.start as usize..comment.end as usize).unwrap_or("");
+            if let Some(marker) = marker(text) {
+                found.push((Span::new(comment.start, comment.end), marker, tree.token(comment.token)));
             }
         }
         for (span, marker, token) in found {

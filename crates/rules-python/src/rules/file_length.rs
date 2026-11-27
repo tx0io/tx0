@@ -3,7 +3,7 @@ use tx0_diagnostics::Span;
 use tx0_rule::{Context, Rule};
 
 use super::limited;
-use crate::metrics::code_lines;
+use crate::text::Lines;
 
 /// A very long module mixes many concerns and is hard to find one's way in. Its length is
 /// the number of lines that hold code, without blank lines and lines with only comments.
@@ -41,13 +41,12 @@ impl Rule for FileLength {
             return;
         }
         let limit = usize::try_from(cx.integer("max")).unwrap_or(usize::MAX);
-        // A line of code takes at least two bytes, a character and the line end.
-        let lines = cx.text().as_bytes().split(|b| *b == b'\n').count();
-        if lines <= limit {
+        // A file cannot have more lines of code than lines.
+        let lines = Lines::of(cx);
+        if lines.count() <= limit {
             return;
         }
-        let root = cx.tree().root();
-        let length = code_lines(cx, root);
+        let length = lines.code_lines(0, u32::try_from(cx.text().len()).unwrap_or(u32::MAX));
         if length <= limit {
             return;
         }

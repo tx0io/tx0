@@ -36,6 +36,9 @@ impl Default for WeakCipher {
 const BROKEN: &[&str] = &["DES", "DES3", "ARC2", "ARC4", "Blowfish", "XOR", "CAST"];
 const HAZMAT: &[&str] = &["ARC4", "TripleDES", "Blowfish", "IDEA", "CAST5", "SEED"];
 
+/// The names of the broken ciphers and modes, made once.
+static NAMES: std::sync::LazyLock<Vec<String>> = std::sync::LazyLock::new(names);
+
 fn names() -> Vec<String> {
     let mut names = Vec::new();
     for package in ["Crypto", "Cryptodome"] {
@@ -57,8 +60,7 @@ impl Rule for WeakCipher {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let names = names();
-        let names: Vec<&str> = names.iter().map(String::as_str).collect();
+        let names: Vec<&str> = NAMES.iter().map(String::as_str).collect();
         let mut scopes = None;
         for (call, name) in calls_named(cx, &mut scopes, &names) {
             let what = name.trim_end_matches(".new").rsplit('.').next().unwrap_or(&name).to_owned();

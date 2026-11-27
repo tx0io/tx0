@@ -2,6 +2,8 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::Span;
 use tx0_rule::{Context, Rule};
 
+use crate::text::Lines;
+
 use super::info;
 
 /// Code left in comments is not run, not tested and not updated when the code around it
@@ -36,44 +38,27 @@ impl Rule for DisabledCodeComment {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
         let text = cx.text();
-        // Whether the lines since the last comment holding code were all comments or blank.
-        let mut in_run = false;
-        let mut offset = 0usize;
+        let lines = Lines::of(cx);
+        // The line of the last comment that held code: a run of such comments, with only
+        // comments and blank lines between them, is reported once.
+        let mut last: Option<usize> = None;
         let mut found = Vec::new();
-        for line in text.split_inclusive('\n') {
-            let start = offset;
-            offset += line.len();
-            let trimmed = line.trim();
-            if trimmed.is_empty() {
-                continue;
-            }
-            if !trimmed.starts_with('#') {
-                in_run = false;
-                continue;
-            }
-            let body = trimmed.trim_start_matches('#').trim();
+        for comment in lines.comments().iter().filter(|c| c.own_line) {
+            let raw = text.get(comment.start as usize..comment.end as usize).unwrap_or("").trim_end();
+            let body = raw.trim_start_matches('#').trim();
             // A comment after the code in the comment is not part of it.
             let body = body.split_once("  #").map_or(body, |(code, _)| code).trim_end();
             if !looks_like_code(body) {
                 continue;
             }
-            let column = line.len() - line.trim_start().len();
-            let (Ok(from), Ok(to)) =
-                (u32::try_from(start + column), u32::try_from(start + line.trim_end().len()))
-            else {
-                continue;
-            };
-            // A line that looks like a comment inside a multi-line string is part of the string.
-            let token = tree.token_at_offset(from);
-            if token.text_range().start <= from && from < token.text_range().end {
-                continue;
-            }
+            let line = lines.line_of(comment.start);
+            let in_run = last.is_some_and(|l| lines.code_in(l + 1, line) == 0);
             if !in_run {
-                found.push(Span::new(from, to));
+                let end = comment.start + u32::try_from(raw.len()).unwrap_or(0);
+                found.push(Span::new(comment.start, end));
             }
-            in_run = true;
+            last = Some(line);
         }
         for span in found {
             cx.report_span(span, String::new(), "this comment holds code that does not run").emit();
