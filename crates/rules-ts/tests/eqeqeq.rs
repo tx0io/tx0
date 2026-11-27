@@ -36,3 +36,24 @@ fn eqeqeq_fixes() {
     );
     assert_eq!(applicabilities, [Safe, Safe, Unsafe, Unsafe]);
 }
+
+#[test]
+fn eqeqeq_fixes_are_safe_only_for_literals_of_one_type() {
+    use tx0_diagnostics::Applicability::{Safe, Unsafe};
+    let cases = [
+        ("1n == 0x2n", Safe),
+        ("true != false", Safe),
+        ("-1 == (2)", Safe),
+        ("`a` == 'a'", Safe),
+        ("`a${x}` == 'a'", Unsafe),
+        ("-x == 1", Unsafe),
+        ("+1 == 1", Unsafe),
+        ("-(-1) == 1", Unsafe),
+        ("/a/ == x", Unsafe),
+        ("1n == 1", Unsafe),
+    ];
+    for (expr, applicability) in cases {
+        let (_, applicabilities) = fixes::fixed("eqeqeq", &format!("const a = {expr};\n"));
+        assert_eq!(applicabilities, [applicability], "{expr}");
+    }
+}
