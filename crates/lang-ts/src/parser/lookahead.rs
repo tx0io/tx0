@@ -33,7 +33,7 @@ impl P<'_, '_> {
     /// arguments and are closed by `>`.
     fn type_args_end(&mut self, start: usize) -> Option<usize> {
         let (closed, end) = self.speculate_at(start, types::type_args);
-        closed.then_some(end)
+        end.filter(|_| closed)
     }
 }
 
@@ -105,7 +105,7 @@ pub(super) fn paren_arrow_ahead(p: &mut P<'_, '_>, return_type: bool) -> bool {
             }
             let start = p.pos() + n;
             let ((), end) = p.speculate_at(start, types::type_params_opt);
-            p.kind_at(end) == L_PAREN && arrow_after_params(p, end, return_type)
+            end.is_some_and(|end| p.kind_at(end) == L_PAREN && arrow_after_params(p, end, return_type))
         }
         _ => false,
     }
@@ -158,6 +158,7 @@ fn arrow_after_params(p: &mut P<'_, '_>, open: usize, return_type: bool) -> bool
         ARROW | L_BRACE => true,
         COLON => {
             let (_, end) = p.speculate_at(after + 1, types::type_or_predicate);
+            let Some(end) = end else { return false };
             match p.kind_at(end) {
                 // In the first branch of a conditional, `a ? (b): c => d : e` is an arrow
                 // function only if a `:` follows its body.

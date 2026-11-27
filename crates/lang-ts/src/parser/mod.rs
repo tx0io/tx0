@@ -270,15 +270,16 @@ impl<'p, 't> P<'p, 't> {
     }
 
     /// Runs `f` without building anything, from the token at index `start`, and returns
-    /// its result together with the index where it stopped.
-    /// An error ends the speculation: the tokens after it read as the end of the file, so
-    /// that recovery does not carry the speculation past what it was meant to look at.
-    fn speculate_at<T>(&mut self, start: usize, f: impl FnOnce(&mut Self) -> T) -> (T, usize) {
+    /// its result together with the index where it stopped, or `None` there if it met an
+    /// error. An error ends the speculation: the tokens after it read as the end of the
+    /// file, so that recovery does not carry the speculation past what it was meant to
+    /// look at.
+    fn speculate_at<T>(&mut self, start: usize, f: impl FnOnce(&mut Self) -> T) -> (T, Option<usize>) {
         let saved = (self.spec, self.spec_failed);
         self.spec = Some(start);
         self.spec_failed = false;
         let result = f(self);
-        let end = self.pos();
+        let end = (!self.spec_failed).then(|| self.pos());
         (self.spec, self.spec_failed) = saved;
         (result, end)
     }

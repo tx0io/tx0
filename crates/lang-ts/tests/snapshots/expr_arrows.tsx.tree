@@ -1,4 +1,4 @@
-SOURCE_FILE 0..373
+SOURCE_FILE 0..439
   EXPR_STMT 0..15
     ASSIGN_EXPR 0..14
       NAME_REF 0..1
@@ -302,4 +302,56 @@ SOURCE_FILE 0..373
           LITERAL 363..371
             STRING 363..371 "\"string\""
     SEMICOLON 371..372 ";"
-  EOF 373..373 ""
+  EXPR_STMT 373..438
+    ASSIGN_EXPR 373..437
+      NAME_REF 373..374
+        IDENT 373..374 "g"
+      EQ 375..376 "="
+      CONDITIONAL_EXPR 377..437
+        NAME_REF 377..381
+          IDENT 377..381 "cond"
+        QUESTION 382..383 "?"
+        PAREN_EXPR 384..405
+          L_PAREN 384..385 "("
+          OBJECT_EXPR 385..404
+            L_BRACE 385..386 "{"
+            PROPERTY 387..402
+              STRING 387..390 "'a'"
+              COLON 390..391 ":"
+              OBJECT_EXPR 392..402
+                L_BRACE 392..393 "{"
+                PROPERTY 394..400
+                  STRING 394..397 "'b'"
+                  COLON 397..398 ":"
+                  LITERAL 399..400
+                    NUMBER 399..400 "1"
+                R_BRACE 401..402 "}"
+            R_BRACE 403..404 "}"
+          R_PAREN 404..405 ")"
+        COLON 406..407 ":"
+        PAREN_EXPR 408..437
+          L_PAREN 408..409 "("
+          CONDITIONAL_EXPR 409..436
+            NAME_REF 409..410
+              IDENT 409..410 "c"
+            QUESTION 411..412 "?"
+            OBJECT_EXPR 413..423
+              L_BRACE 413..414 "{"
+              PROPERTY 415..421
+                STRING 415..418 "'d'"
+                COLON 418..419 ":"
+                LITERAL 420..421
+                  NUMBER 420..421 "1"
+              R_BRACE 422..423 "}"
+            COLON 424..425 ":"
+            OBJECT_EXPR 426..436
+              L_BRACE 426..427 "{"
+              PROPERTY 428..434
+                STRING 428..431 "'e'"
+                COLON 431..432 ":"
+                LITERAL 433..434
+                  NUMBER 433..434 "1"
+              R_BRACE 435..436 "}"
+          R_PAREN 436..437 ")"
+    SEMICOLON 437..438 ";"
+  EOF 439..439 ""
