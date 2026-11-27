@@ -37,6 +37,7 @@ fn render() -> String {
         ("Python", tx0_python_rules::rules()),
         ("JavaScript and TypeScript", tx0_ts_rules::rules()),
         ("Java", tx0_java_rules::rules()),
+        ("C", tx0_c_rules::rules()),
     ];
     for (language, rules) in packs {
         let _ =
