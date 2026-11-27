@@ -41,6 +41,8 @@
 //!   ends the arguments with an error.
 //! - Directives that the preprocessor does not carry out, `#pragma` and `#ident`, are
 //!   kept in the output as tokens with the [`DIRECTIVE`] flag, as `gcc -E` keeps them.
+//! - What `gcc -E` prints for `-dD`, `-dN`, `-dM` and `-dI` ([`MacroDump`]) and for
+//!   `-g3`: definitions and inclusions as directive lines in the output.
 //! - GCC's assertions: `#assert`, `#unassert`, `#pred(answer)` and `#pred` in `#if`, the
 //!   ones the profile predefines for the target, such as `#cpu(x86_64)`, and `-A`. With
 //!   `-undef`, only the standard macros are predefined, and no assertions.
@@ -121,7 +123,7 @@ use tx0_fingerprint::{Fingerprint, StableHasher};
 use tx0_syntax::SyntaxTree;
 
 pub use config::{
-    CommandMacro, CompileCommand, Config, EmbedMode, Std, read_compile_commands, split_command,
+    CommandMacro, CompileCommand, Config, EmbedMode, MacroDump, Std, read_compile_commands, split_command,
 };
 pub use files::FileId;
 pub use intern::Sym;

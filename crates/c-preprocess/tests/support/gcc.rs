@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Arc;
 
-use tx0_c_preprocess::{Config, Kind, Profile, Session, tokenize};
+use tx0_c_preprocess::{Config, Kind, MacroDump, Profile, Session, tokenize};
 
 /// Whether `gcc` can be run.
 pub(crate) fn available() -> bool {
@@ -87,6 +87,26 @@ fn decode_ucns(s: &str) -> String {
         out.push(u32::from_str_radix(&hex, 16).ok().and_then(char::from_u32).unwrap_or('?'));
     }
     out
+}
+
+/// The tokens of each line of a text.
+fn tokens_by_line(text: &[u8]) -> Vec<Vec<String>> {
+    text.split(|&b| b == b'\n').map(tokens).filter(|line| !line.is_empty()).collect()
+}
+
+/// The tokens of a text by lines, flattened, with definitions sorted where GCC's order is
+/// its own: `-dM` prints all macros in the order of its hash table, and `-dD` and `-dN`
+/// print the predefined ones first in the order GCC defines them, which a profile does not
+/// record. Each such run of `#define` lines is compared sorted.
+fn dump_order(mut lines: Vec<Vec<String>>, dump: MacroDump) -> Vec<String> {
+    let define = |line: &Vec<String>| line.len() > 1 && line[0] == "#" && line[1] == "define";
+    let sorted = match dump {
+        MacroDump::Only => lines.len(),
+        MacroDump::Definitions | MacroDump::Names => lines.iter().take_while(|l| define(l)).count(),
+        MacroDump::None => 0,
+    };
+    lines[..sorted].sort();
+    lines.concat()
 }
 
 /// GCC writes long `#embed` data as `#embed "." __gnu__::__base64__("...")`; this writes
@@ -258,8 +278,8 @@ pub(crate) fn compare(
         config.source_date_epoch = epoch;
         let unit = session.preprocess(&config, file);
         let rendered = unit.render(session);
-        let ours = tokens(&rendered.text);
-        let theirs = tokens(&expand_base64_embeds(&gcc));
+        let ours = dump_order(tokens_by_line(&rendered.text), config.macro_dump);
+        let theirs = dump_order(tokens_by_line(&expand_base64_embeds(&gcc)), config.macro_dump);
         report.tokens += theirs.len().max(ours.len());
         if ours == theirs {
             report.equal += 1;
@@ -276,7 +296,11 @@ pub(crate) fn compare(
             }
             continue;
         }
-        if !markers || ours.len() != unit.tokens.len() || args.iter().any(|a| a == "-P") {
+        if !markers
+            || config.macro_dump != MacroDump::None
+            || ours.len() != unit.tokens.len()
+            || args.iter().any(|a| a == "-P")
+        {
             continue;
         }
         let Some(with_markers) = preprocess(args, file, true, allow_errors) else { continue };

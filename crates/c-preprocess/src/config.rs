@@ -76,6 +76,21 @@ pub enum EmbedMode {
     Opaque,
 }
 
+/// Which macro definitions the output shows, as GCC's `-d` options ask.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum MacroDump {
+    #[default]
+    None,
+    /// `-dN`: `#define` and `#undef` directives where they stand, with names only.
+    Names,
+    /// `-dD`, or `-g3`: `#define` and `#undef` directives where they stand, the predefined
+    /// macros first.
+    Definitions,
+    /// `-dM`: only the definitions of all macros at the end, sorted by name, instead of the
+    /// tokens.
+    Only,
+}
+
 /// A macro given on the command line.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum CommandMacro {
@@ -139,6 +154,10 @@ pub struct Config {
     /// process's environment. Without it, they are fixed strings of question marks, so
     /// that output does not depend on the clock.
     pub source_date_epoch: Option<String>,
+    /// `-dD`, `-dN` or `-dM`.
+    pub macro_dump: MacroDump,
+    /// `-dI`: `#include` directives are kept in the output, before what they include.
+    pub dump_includes: bool,
 }
 
 impl Config {
@@ -166,6 +185,8 @@ impl Config {
             extended_identifiers: None,
             undef: false,
             source_date_epoch: None,
+            macro_dump: MacroDump::None,
+            dump_includes: false,
         }
     }
 
@@ -199,6 +220,7 @@ impl Config {
             let p = Path::new(p);
             if p.is_absolute() { p.to_path_buf() } else { normalize(&directory.join(p)) }
         };
+        let mut debug_macros = false;
         let mut i = 0;
         while i < args.len() {
             let arg = args[i].as_str();
@@ -242,6 +264,25 @@ impl Config {
                         None => CommandMacro::Assert(assertion),
                     });
                 }
+            } else if let Some(letters) =
+                arg.strip_prefix("-d").filter(|l| !l.is_empty() && l.bytes().all(|b| b.is_ascii_uppercase()))
+            {
+                for letter in letters.bytes() {
+                    match letter {
+                        b'D' => config.macro_dump = MacroDump::Definitions,
+                        b'N' => config.macro_dump = MacroDump::Names,
+                        b'M' => config.macro_dump = MacroDump::Only,
+                        b'I' => config.dump_includes = true,
+                        _ => {}
+                    }
+                }
+            } else if let Some(level) = arg
+                .strip_prefix("-ggdb")
+                .or_else(|| arg.strip_prefix("-g"))
+                .filter(|l| l.is_empty() || l.len() == 1 && l.as_bytes()[0].is_ascii_digit())
+            {
+                // With -E, the last debugging level of 3 keeps definitions, as -dD does.
+                debug_macros = level == "3";
             } else if arg == "-undef" {
                 config.undef = true;
             } else if matches!(arg, "-trigraphs" | "--trigraphs") {
@@ -264,6 +305,9 @@ impl Config {
                 config.flags.push(arg.to_owned());
             }
             i += 1;
+        }
+        if debug_macros && config.macro_dump == MacroDump::None {
+            config.macro_dump = MacroDump::Definitions;
         }
         config
     }
@@ -378,6 +422,8 @@ impl Config {
         hasher.write(&self.dollars);
         hasher.write(&self.dialect().extended);
         hasher.write(&self.source_date_epoch.as_deref().unwrap_or("\0"));
+        hasher.write(&(self.macro_dump as u8));
+        hasher.write(&self.dump_includes);
         hasher.finish()
     }
 }

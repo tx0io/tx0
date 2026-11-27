@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use crate::config::EmbedMode;
+use crate::config::{EmbedMode, MacroDump};
 use crate::expr;
 use crate::intern::sym;
 use crate::macros::{Macro, NOT_PARAM, Shape};
@@ -122,7 +122,12 @@ impl Pp<'_> {
             b"undef" => {
                 let tokens = self.rest_of_line();
                 match tokens.first() {
-                    Some(t) if t.kind == Kind::Ident => self.set_macro(t.sym, None),
+                    Some(t) if t.kind == Kind::Ident => {
+                        self.set_macro(t.sym, None);
+                        if matches!(self.config.macro_dump, MacroDump::Names | MacroDump::Definitions) {
+                            self.dump_directive(hash, b"undef", vec![*t]);
+                        }
+                    }
                     _ => self.diagnose(
                         hash.loc,
                         Severity::Error,
@@ -462,7 +467,55 @@ impl Pp<'_> {
             }
         }
         let def = Macro { name: name.sym, shape, body, params: param_index, loc: name.loc };
+        if matches!(self.config.macro_dump, MacroDump::Names | MacroDump::Definitions) {
+            let names_only = self.config.macro_dump == MacroDump::Names;
+            let tokens = self.definition_tokens(&def, names_only);
+            self.dump_directive(name, b"define", tokens);
+        }
         self.set_macro(name.sym, Some(Arc::new(def)));
+    }
+
+    /// The tokens of a definition after `#define`: the name, the parameters and the body.
+    pub(crate) fn definition_tokens(&mut self, def: &Macro, names_only: bool) -> Vec<Token> {
+        let at = def.loc;
+        let mut out = vec![Token::new(Kind::Ident, def.name, at, 0)];
+        if names_only {
+            return out;
+        }
+        if let Shape::Function { params, variadic } = &def.shape {
+            let punct =
+                |pp: &mut Self, text: &[u8], kind: Kind| Token::new(kind, pp.s.interner.intern(text), at, 0);
+            out.push(punct(self, b"(", Kind::LParen));
+            for (k, &param) in params.iter().enumerate() {
+                if k > 0 {
+                    out.push(punct(self, b",", Kind::Comma));
+                }
+                if param != sym::VA_ARGS {
+                    out.push(Token::new(Kind::Ident, param, at, 0));
+                }
+                if *variadic && k + 1 == params.len() {
+                    out.push(punct(self, b"...", Kind::Ellipsis));
+                }
+            }
+            out.push(punct(self, b")", Kind::RParen));
+        }
+        for (k, t) in def.body.iter().enumerate() {
+            let space = if k == 0 { SPACE } else { t.flags & SPACE };
+            out.push(Token { flags: space, hide: 0, ..*t });
+        }
+        out
+    }
+
+    /// Puts `#name operands` in the output as a line of its own, also while the
+    /// predefined macros are read, as GCC's `-d` options show them.
+    pub(crate) fn dump_directive(&mut self, at: Token, name: &[u8], operands: Vec<Token>) {
+        let keyword = self.s.interner.intern(name);
+        self.unit.tokens.push(Token::new(Kind::Hash, sym::HASH, at.loc, LINE_START | DIRECTIVE));
+        self.unit.tokens.push(Token::new(Kind::Ident, keyword, at.loc, DIRECTIVE));
+        for (k, t) in operands.into_iter().enumerate() {
+            let space = if k == 0 { SPACE } else { t.flags & SPACE };
+            self.unit.tokens.push(Token { flags: space | DIRECTIVE, hide: 0, ..t });
+        }
     }
 
     fn do_include(&mut self, hash: Token, kind: IncludeKind) {
@@ -479,6 +532,24 @@ impl Pp<'_> {
             self.diagnose(hash.loc, Severity::Fatal, message);
             return;
         };
+        if self.config.dump_includes && !self.frames.last().is_some_and(|f| f.discard) {
+            let mut spelled = Vec::with_capacity(name.len() + 2);
+            spelled.push(if angle { b'<' } else { b'"' });
+            spelled.extend_from_slice(&name);
+            spelled.push(if angle { b'>' } else { b'"' });
+            let header = Token::new(
+                if angle { Kind::HeaderName } else { Kind::String },
+                self.s.interner.intern(&spelled),
+                hash.loc,
+                0,
+            );
+            let keyword = match kind {
+                IncludeKind::Include => &b"include"[..],
+                IncludeKind::Next => b"include_next",
+                IncludeKind::Import => b"import",
+            };
+            self.dump_directive(hash, keyword, vec![header]);
+        }
         if self.collecting > 0 {
             self.include_in_arguments(file, path, dir_index, hash.loc, kind == IncludeKind::Import);
         } else {

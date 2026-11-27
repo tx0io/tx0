@@ -7,11 +7,12 @@ use std::sync::Arc;
 use tx0_fingerprint::Fingerprint;
 
 use crate::cache::{CacheKey, Recorder, Segment};
+use crate::config::MacroDump;
 use crate::config::{Config, EmbedMode};
 use crate::files::FileId;
 use crate::intern::{FxMap, Sym, sym};
 use crate::lex::{Dialect, Lexer};
-use crate::macros::{Builtin, HideSets, Macro};
+use crate::macros::{Builtin, HideSets, Macro, Shape};
 use crate::token::{Kind, LINE_START, Loc, RUN, Run, SPACE, Token, small, spaced};
 use crate::{Diagnostic, Session, Severity, Unit};
 
@@ -206,11 +207,26 @@ impl<'a> Pp<'a> {
             self.forced_include(&path, false);
         }
         self.run_file(main_file, main.to_path_buf(), None, false);
+        if self.config.macro_dump == MacroDump::Only {
+            self.dump_all_macros();
+        }
         let mut files: Vec<FileId> = self.unit.files.clone();
         files.sort_unstable();
         files.dedup();
         self.unit.files = files;
         self.unit
+    }
+
+    /// `-dM`: the definitions of all macros, sorted by name.
+    fn dump_all_macros(&mut self) {
+        let mut defs: Vec<Arc<Macro>> =
+            self.defs.iter().flatten().filter(|m| !matches!(m.shape, Shape::Builtin(_))).cloned().collect();
+        defs.sort_by(|a, b| self.s.interner.get(a.name).cmp(self.s.interner.get(b.name)));
+        for def in defs {
+            let tokens = self.definition_tokens(&def, false);
+            let at = Token::new(Kind::Ident, def.name, def.loc, 0);
+            self.dump_directive(at, b"define", tokens);
+        }
     }
 
     /// `-include` and `-imacros`: searched in the working directory first, then as
@@ -330,7 +346,7 @@ impl<'a> Pp<'a> {
     }
 
     pub(crate) fn emit(&mut self, mut t: Token) {
-        if self.frames.last().is_some_and(|f| f.discard) {
+        if self.frames.last().is_some_and(|f| f.discard) || self.config.macro_dump == MacroDump::Only {
             return;
         }
         t.hide = 0;

@@ -66,21 +66,14 @@ const UNSUPPORTED: &[&str] = &[
     "-fdirectives-only",
     "-C",
     "-CC",
-    "-dD",
-    "-dM",
-    "-dI",
     "-dU",
-    "-dN",
     "-lang-asm",
     "-finput-charset",
     "-fexec-charset",
     "-fwide-exec-charset",
-    "-save-temps",
-    "-H",
     "-M",
     "-MM",
     "-fworking-directory",
-    "-g3",
     "-fdebug-cpp",
 ];
 
@@ -96,9 +89,11 @@ fn dg_options(text: &str) -> Option<Vec<String>> {
             if UNSUPPORTED.iter().any(|u| option == *u || option.starts_with(&format!("{u}="))) {
                 return None;
             }
+            // Of the dumps, those of macros and includes are implemented.
             let dump = option.len() > 2
                 && option.starts_with("-d")
-                && option[2..].chars().all(|c| c.is_ascii_uppercase());
+                && option[2..].chars().all(|c| c.is_ascii_uppercase())
+                && !option[2..].chars().all(|c| matches!(c, 'D' | 'N' | 'M' | 'I'));
             if dump
                 || option.starts_with("-x")
                 || option.starts_with("-std=c++")
