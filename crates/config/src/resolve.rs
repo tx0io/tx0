@@ -56,10 +56,27 @@ impl Effective {
 /// `/`.
 #[must_use]
 pub fn resolve(catalog: &Catalog, config: &Config, path: &str) -> Vec<Effective> {
+    resolve_where(catalog, config, path, |_| true)
+}
+
+/// [`resolve`] for the rules that `keep` selects, such as those of the language pack that
+/// handles `path`, so that the others cost nothing.
+#[must_use]
+pub fn resolve_where(
+    catalog: &Catalog,
+    config: &Config,
+    path: &str,
+    keep: impl Fn(&RuleInfo) -> bool,
+) -> Vec<Effective> {
     if config.exclude.iter().any(|glob| matches_path(glob, path)) {
         return Vec::new();
     }
-    catalog.rules().map(|rule| decide(catalog, config, path, rule)).filter(Effective::enabled).collect()
+    catalog
+        .rules()
+        .filter(|rule| keep(rule))
+        .map(|rule| decide(catalog, config, path, rule))
+        .filter(Effective::enabled)
+        .collect()
 }
 
 /// What applies to one rule on `path`, enabled or not, with every reason. This is what
