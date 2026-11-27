@@ -97,6 +97,7 @@ reported itself.
 | [`tx0-go-rules`](crates/rules-go) | The Go pack: parsing, name resolution and rules |
 | [`tx0-go`](crates/lang-go) | Go lexer and parser |
 | [`tx0-python`](crates/lang-python) | Python lexer and parser for the 3.14 grammar |
+| [`tx0-ts`](crates/lang-ts) | JavaScript and TypeScript lexer and parser, including JSX |
 | [`tx0-python-rules`](crates/rules-python) | The Python pack: parsing, name resolution and rules |
 | [`tx0-syntax`](crates/syntax) | Lossless syntax trees shared by all languages |
 | [`tx0-query-reference`](crates/query-reference) | The single-threaded engine, kept as the reference the parallel one is tested against |
