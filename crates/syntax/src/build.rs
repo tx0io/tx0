@@ -24,7 +24,8 @@ impl SyntaxTree {
     }
 
     /// Like [`SyntaxTree::parse`], and also returns how many token lookups the grammar
-    /// made, which tests use to check that parsing takes linear time.
+    /// made, which tests use to check that parsing takes linear time. Lookups are counted
+    /// only in builds with debug assertions.
     pub fn parse_counting(
         language: &'static Language,
         text: &[u8],
