@@ -488,6 +488,21 @@ impl<'b> Facts<'b> {
         if !self.is_comparison(c) {
             return self.null(d, c).map(|null| null == negated);
         }
+        // An ordering of two integer constants, as in the first test of `for (i = 0; i < 6;`.
+        if let Some(Inst::Op { op, args, .. }) = self.body.def_inst(c)
+            && let [a, b] = args.as_slice()
+            && let (Some(Constant::Int(x)), Some(Constant::Int(y))) =
+                (self.body.constant(*a), self.body.constant(*b))
+        {
+            let holds = match op {
+                OpKind::Lt => x < y,
+                OpKind::Le => x <= y,
+                OpKind::Gt => x > y,
+                OpKind::Ge => x >= y,
+                _ => return None,
+            };
+            return Some(holds != negated);
+        }
         None
     }
 

@@ -543,7 +543,6 @@ finds and why it is precise.
 | `tx0/c:large-stack-array` | recommended | warning | bug, cwe-770 | a local array is larger than the configured number of bytes, so it may overflow the stack |
 | `tx0/c:leak-on-early-return` | recommended | warning | bug, cwe-401 | a function returns without freeing memory it allocated and still holds only in a local variable |
 | `tx0/c:malloc-strlen` | recommended | warning | bug | memory for a copy of a string is allocated without room for its terminating zero |
-| `tx0/c:maybe-uninitialized-read` | recommended | warning | bug, cwe-457 | a local variable is read where some path to the read never assigned it |
 | `tx0/c:memset-character-zero` | recommended | warning | bug | `memset` fills memory with the character `'0'` where the byte zero was probably meant |
 | `tx0/c:missing-return-value` | recommended | warning | bug | a function that returns a value can reach its end without a return statement |
 | `tx0/c:multi-character-constant` | recommended | warning | bug | a character constant holds several characters, which gives a value the compiler chooses |
@@ -614,6 +613,7 @@ finds and why it is precise.
 | `tx0/c:macro-parameter-unparenthesized` | strict | warning | bug | a parameter of a macro is used next to an operator without parentheses around it |
 | `tx0/c:macro-statements-unwrapped` | strict | warning | bug | a macro expands to several statements that are not wrapped into one |
 | `tx0/c:macro-trailing-semicolon` | strict | warning | smell | the body of a macro ends in a semicolon, which uses add another of their own |
+| `tx0/c:maybe-uninitialized-read` | strict | warning | bug, cwe-457 | a local variable is read where some path to the read never assigned it |
 | `tx0/c:missing-include-guard` | strict | warning | maintainability | a header has no include guard and no `#pragma once` |
 | `tx0/c:mixed-declarators` | strict | warning | style | one declaration declares pointers and non-pointers together |
 | `tx0/c:negative-left-shift` | strict | warning | bug | a negative value is shifted left |
