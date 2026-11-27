@@ -154,31 +154,22 @@ mod boolean_return_if;
 mod class_fan_out;
 mod class_literal_is_instance;
 mod cleartext_url;
-mod command_concatenation;
 mod commented_out_code;
 mod concat_in_append;
 mod console_output;
 mod constant_interface;
 mod constant_naming;
-mod cookie_not_secure;
-mod cookie_script_readable;
-mod cors_any_origin;
 mod csrf_disabled;
 mod cyclomatic_complexity;
 mod deep_nesting;
 mod default_value_initializer;
-mod dynamic_class_loading;
 mod empty_method;
 mod exception_name_mismatch;
 mod explicit_gc;
 mod field_naming;
-mod fixed_seed;
 mod float_counter;
 mod for_as_while;
 mod hardcoded_ip;
-mod hardcoded_password;
-mod hostname_unchecked;
-mod insecure_cipher_mode;
 mod internal_api_import;
 mod keyword_as_name;
 mod lambda_param_parens;
@@ -206,11 +197,9 @@ mod negated_equality;
 mod nested_switch;
 mod nested_try;
 mod null_check_before_instanceof;
-mod old_tls;
 mod optional_parameter;
 mod package_naming;
 mod pattern;
-mod polymorphic_typing;
 mod process_exit;
 mod raw_empty_collection;
 mod raw_type;
@@ -219,9 +208,6 @@ mod regex_replace_literal;
 mod repeated_string;
 mod return_fresh_local;
 mod shared_temp_file;
-mod small_key;
-mod sql_concatenation;
-mod static_iv;
 mod stray_semicolon;
 mod string_to_string;
 mod support;
@@ -232,7 +218,6 @@ mod too_many_parameters;
 mod too_many_returns;
 mod type_naming;
 mod type_parameter_naming;
-mod unfiltered_deserialization;
 mod unused_import;
 mod unused_label;
 mod unused_local;
@@ -240,13 +225,8 @@ mod unused_parameter;
 mod unused_private_field;
 mod unused_private_method;
 mod unused_private_type;
-mod utility_class_constructor;
-mod weak_cipher;
-mod weak_hash;
 mod weighted_complexity;
 mod wildcard_import;
-mod world_writable;
-mod xml_external_entities;
 
 /// Every rule of the pack.
 #[must_use]
@@ -320,28 +300,9 @@ fn basics() -> Vec<Box<dyn Rule>> {
 /// Smells, metrics, names, conventions and security patterns.
 fn smells_and_conventions() -> Vec<Box<dyn Rule>> {
     vec![
-        Box::new(weak_hash::WeakHash::new()),
-        Box::new(weak_cipher::WeakCipher::new()),
-        Box::new(insecure_cipher_mode::InsecureCipherMode::new()),
-        Box::new(static_iv::StaticIv::new()),
-        Box::new(fixed_seed::FixedSeed::new()),
-        Box::new(small_key::SmallKey::new()),
-        Box::new(old_tls::OldTls::new()),
-        Box::new(hostname_unchecked::HostnameUnchecked::new()),
-        Box::new(xml_external_entities::XmlExternalEntities::new()),
-        Box::new(unfiltered_deserialization::UnfilteredDeserialization::new()),
-        Box::new(sql_concatenation::SqlConcatenation::new()),
-        Box::new(command_concatenation::CommandConcatenation::new()),
-        Box::new(hardcoded_password::HardcodedPassword::new()),
-        Box::new(world_writable::WorldWritable::new()),
-        Box::new(cookie_not_secure::CookieNotSecure::new()),
-        Box::new(cookie_script_readable::CookieScriptReadable::new()),
         Box::new(csrf_disabled::CsrfDisabled::new()),
-        Box::new(cors_any_origin::CorsAnyOrigin::new()),
-        Box::new(polymorphic_typing::PolymorphicTyping::new()),
         Box::new(ldap_unsafe_options::LdapUnsafeOptions::new()),
         Box::new(shared_temp_file::SharedTempFile::new()),
-        Box::new(dynamic_class_loading::DynamicClassLoading::new()),
         Box::new(cleartext_url::CleartextUrl::new()),
         Box::new(long_method::LongMethod::new()),
         Box::new(too_many_parameters::TooManyParameters::new()),
@@ -414,7 +375,6 @@ fn smells_and_conventions() -> Vec<Box<dyn Rule>> {
         Box::new(constant_interface::ConstantInterface::new()),
         Box::new(raw_empty_collection::RawEmptyCollection::new()),
         Box::new(default_value_initializer::DefaultValueInitializer::new()),
-        Box::new(utility_class_constructor::UtilityClassConstructor::new()),
     ]
 }
 /// Exceptions and the contracts of `Object` methods.

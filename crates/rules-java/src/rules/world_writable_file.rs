@@ -1,12 +1,12 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_java::kind::{FALSE_KW, LITERAL, TRUE_KW};
+use tx0_java::kind::{ARG_LIST, FALSE_KW, FIELD_ACCESS, LITERAL, NAME_REF, TRUE_KW};
 use tx0_rule::{Context, Rule};
 use tx0_syntax::{SyntaxKind, SyntaxNode};
 
 use super::info;
 use crate::scope::Scopes;
 use crate::strings::literal;
-use crate::syntax::{calls_named, unparen};
+use crate::syntax::{Call, calls_named, unparen};
 use crate::types::names_class;
 
 /// `PosixFilePermissions.fromString("rwxrwxrwx")` and `file.setWritable(true, false)` let
@@ -14,8 +14,10 @@ use crate::types::names_class;
 /// with secrets in the file lets them read it (CWE-732). Permissions for the owner, and
 /// the group where needed, are usually enough.
 ///
-/// Reported are permission strings that give others write access, and `setWritable`,
-/// `setReadable` and `setExecutable` with `true` and `ownerOnly` set to `false`.
+/// Reported are permission strings that give others write access, the constant
+/// `PosixFilePermission.OTHERS_WRITE` among the elements of `Set.of` or `EnumSet.of`, and
+/// `setWritable`, `setReadable` and `setExecutable` with `true` and `ownerOnly` set to
+/// `false`.
 pub(crate) struct WorldWritableFile(RuleInfo);
 
 impl WorldWritableFile {
@@ -72,7 +74,38 @@ impl Rule for WorldWritableFile {
                     .emit();
             }
         }
+        let mut others_write = Vec::new();
+        for access in cx.nodes_of(FIELD_ACCESS) {
+            if access.last_token().is_some_and(|t| t.text() == b"OTHERS_WRITE") && in_set_of(access) {
+                others_write.push(access);
+            }
+        }
+        let imported = scopes.imports().iter().any(|i| i.is_static && i.path.contains("PosixFilePermission"));
+        for name in cx.nodes_of(NAME_REF) {
+            if imported
+                && name.text() == b"OTHERS_WRITE"
+                && in_set_of(name)
+                && scopes.resolve(name) == crate::scope::Target::Unknown
+            {
+                others_write.push(name);
+            }
+        }
+        others_write.sort_by_key(|n| n.text_range().start);
+        for node in others_write {
+            cx.report(node, "`OTHERS_WRITE` lets every user of the machine change the file")
+                .note("drop the write permission for others")
+                .emit();
+        }
     }
+}
+
+/// Whether an expression is an element of a set built with `of`.
+fn in_set_of(expr: SyntaxNode<'_>) -> bool {
+    expr.parent()
+        .filter(|p| p.kind() == ARG_LIST)
+        .and_then(SyntaxNode::parent)
+        .and_then(Call::of)
+        .is_some_and(|c| c.named("of"))
 }
 
 fn keyword(expr: SyntaxNode<'_>, kind: SyntaxKind) -> bool {

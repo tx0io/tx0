@@ -365,11 +365,10 @@ pub(crate) fn initializer(decl: SyntaxNode<'_>) -> Option<SyntaxNode<'_>> {
 }
 
 /// The cookies a file creates with `new Cookie(...)` of the servlet API or `new
-/// HttpCookie(...)` of `java.net` whose flag set
-/// by `setter`, such as `setSecure`, is never turned on in the code that creates them. A
-/// cookie in a local variable counts as turned on after a call `cookie.setter(x)` with `x`
-/// anything but `false`; one that is returned or passed to a method other than `addCookie`
-/// may be set up there and is left alone.
+/// HttpCookie(...)` of `java.net` whose flag set by `setter`, such as `setSecure`, is never
+/// set in the code that creates them. A cookie in a local variable counts as set after any
+/// call `cookie.setter(x)`; one that is returned or passed to a method other than
+/// `addCookie` may be set up there and is left alone.
 pub(crate) fn cookies_without<'a>(
     cx: &tx0_rule::Context<'a>,
     scopes: &crate::scope::Scopes<'a>,
@@ -414,7 +413,7 @@ pub(crate) fn cookies_without<'a>(
         for name in uses {
             let Some(parent) = name.parent() else { continue };
             if let Some(call) = Call::of(parent).filter(|c| c.receiver == Some(name)) {
-                if call.named(setter) && !call.arguments().next().is_some_and(is_false) {
+                if call.named(setter) {
                     turned_on = true;
                 }
                 continue;
@@ -433,11 +432,6 @@ pub(crate) fn cookies_without<'a>(
         }
     }
     found
-}
-
-fn is_false(expr: SyntaxNode<'_>) -> bool {
-    let expr = unparen(expr);
-    expr.kind() == LITERAL && expr.first_token().is_some_and(|t| t.kind() == tx0_java::kind::FALSE_KW)
 }
 
 /// Reports each name that does not match the pattern in the rule's parameter `pattern`.

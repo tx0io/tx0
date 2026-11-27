@@ -517,27 +517,3 @@ fn default_value_initializer_fixes() {
     assert_eq!(out, "class A {\n  int a;\n}\n");
     assert_eq!(applicabilities, [Unsafe]);
 }
-
-#[test]
-fn utility_class_constructor() {
-    example(
-        "static-holder-instantiable",
-        r#"
-class Strings { // want "`Strings` has only static members but a public default constructor"
-  static final String EMPTY = "";
-
-  static boolean blank(String s) {
-    return s.trim().isEmpty();
-  }
-}
-
-final class Paths {
-  private Paths() {}
-
-  static String join(String a, String b) {
-    return a + "/" + b;
-  }
-}
-"#,
-    );
-}

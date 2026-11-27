@@ -33,3 +33,31 @@ class Trusting implements X509TrustManager {
 "#,
     );
 }
+
+#[test]
+fn trust_all_certificates_hostname_unchecked() {
+    example(
+        "trust-all-certificates",
+        r#"
+import javax.net.ssl.HostnameVerifier;
+import javax.net.ssl.HttpsURLConnection;
+import javax.net.ssl.SSLSession;
+import org.apache.http.conn.ssl.NoopHostnameVerifier;
+
+class Connections {
+  void open(HttpsURLConnection connection) {
+    connection.setHostnameVerifier((host, session) -> true); // want "this hostname verifier accepts every host name"
+    connection.setHostnameVerifier((host, session) -> host.equals("api.internal"));
+    HttpsURLConnection.setDefaultHostnameVerifier(NoopHostnameVerifier.INSTANCE); // want "accepts every host"
+    Object noop = new NoopHostnameVerifier(); // want "accepts every host"
+  }
+}
+
+class AnyHost implements HostnameVerifier {
+  public boolean verify(String host, SSLSession session) { // want "accepts every host"
+    return true;
+  }
+}
+"#,
+    );
+}
