@@ -112,7 +112,6 @@ fn foreign_rule_key(text: &str) -> Option<String> {
         concat!("ask yourself ", "whether"),
         concat!("sensitive ", "code example"),
         concat!("recommended secure ", "coding practices"),
-        concat!("rsp", "ec"),
     ] {
         if lower.contains(phrase) {
             return Some(phrase.to_owned());
@@ -120,6 +119,15 @@ fn foreign_rule_key(text: &str) -> Option<String> {
     }
     let bytes = text.as_bytes();
     let word = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
+    // The catalog's name in any case, but only as a word of its own: `ParameterSpec` is fine.
+    let catalog = concat!("rsp", "ec");
+    for (i, _) in lower.match_indices(catalog) {
+        let before = i.checked_sub(1).map(|j| lower.as_bytes()[j]);
+        let after = lower.as_bytes().get(i + catalog.len()).copied();
+        if !before.is_some_and(word) && !after.is_some_and(word) {
+            return Some(catalog.to_owned());
+        }
+    }
     for (i, &b) in bytes.iter().enumerate() {
         if b != b'S' || (i > 0 && word(bytes[i - 1])) {
             continue;
