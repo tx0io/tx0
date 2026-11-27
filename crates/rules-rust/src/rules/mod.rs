@@ -47,16 +47,20 @@ macro_rules! declare {
     };
 }
 
+mod allocating_fallback;
 mod approximate_constant;
 mod assert_same_arguments;
+mod blocking_call_in_async;
 mod bool_assert_comparison;
 mod bool_literal_comparison;
 mod cleartext_url;
 mod collapsible_if;
+mod collect_then_count;
 mod const_to_mut_cast;
 mod constant_assertion;
 mod dangling_cstring_pointer;
 mod debug_assert_side_effect;
+mod derive_with_manual_counterpart;
 mod discarded_error;
 mod double_negation;
 mod drop_of_reference;
@@ -65,6 +69,7 @@ mod eager_expect_message;
 mod empty_loop;
 mod exit_in_library;
 mod expect_outside_tests;
+mod filter_then_next;
 mod fixed_temp_path;
 mod float_literal_equality;
 mod guard_dropped_at_once;
@@ -72,23 +77,33 @@ mod hardcoded_credential;
 mod identical_branches;
 mod identical_match_arms;
 mod identical_operands;
+mod identity_map;
 mod identity_operation;
 mod impossible_length_check;
 mod index_outside_tests;
+mod infinite_iterator_consumed;
 mod leading_zero_literal;
 mod leftover_dbg;
 mod leftover_placeholder;
 mod len_zero_comparison;
+mod lock_held_across_await;
+mod loop_over_option;
 mod match_on_bool;
+mod mismatched_shared_cell;
 mod missing_else;
 mod missing_safety_doc;
+mod mutex_of_primitive;
 mod nan_comparison;
 mod needless_bool_if;
 mod needless_question_mark;
 mod negated_condition_with_else;
+mod newline_in_format;
 mod panic_outside_tests;
 mod print_in_library;
+mod recursive_display;
+mod regex_in_loop;
 mod remainder_by_one;
+mod replace_with_default;
 mod reversed_assign_operator;
 mod reversed_range;
 mod self_assignment;
@@ -99,6 +114,7 @@ mod sql_built_with_format;
 mod static_mut;
 mod step_by_zero;
 mod tls_verification_disabled;
+mod to_string_in_format;
 mod transmute_call;
 mod undocumented_unsafe_block;
 mod undocumented_unsafe_impl;
@@ -107,10 +123,12 @@ mod unit_error_type;
 mod unwrap_after_check;
 mod unwrap_after_failed_check;
 mod unwrap_outside_tests;
+mod useless_format;
 mod weak_cipher;
 mod weak_hash;
 mod world_writable_permissions;
 mod xor_as_power;
+mod zero_index_method;
 
 /// Every rule of the pack.
 #[must_use]
@@ -120,6 +138,8 @@ pub fn all() -> Vec<Box<dyn Rule>> {
     rules.extend(panics_and_errors());
     rules.extend(unsafe_code());
     rules.extend(security());
+    rules.extend(concurrency());
+    rules.extend(api_misuse());
     rules
 }
 
@@ -208,6 +228,36 @@ fn security() -> Vec<Box<dyn Rule>> {
         Box::new(world_writable_permissions::WorldWritablePermissions::new()),
         Box::new(fixed_temp_path::FixedTempPath::new()),
         Box::new(cleartext_url::CleartextUrl::new()),
+    ]
+}
+
+/// Locks, async code and shared state.
+fn concurrency() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(lock_held_across_await::LockHeldAcrossAwait::new()),
+        Box::new(blocking_call_in_async::BlockingCallInAsync::new()),
+        Box::new(mismatched_shared_cell::MismatchedSharedCell::new()),
+        Box::new(mutex_of_primitive::MutexOfPrimitive::new()),
+    ]
+}
+
+/// Misused standard library APIs, iterators and formatting.
+fn api_misuse() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(infinite_iterator_consumed::InfiniteIteratorConsumed::new()),
+        Box::new(loop_over_option::LoopOverOption::new()),
+        Box::new(recursive_display::RecursiveDisplay::new()),
+        Box::new(derive_with_manual_counterpart::DeriveWithManualCounterpart::new()),
+        Box::new(regex_in_loop::RegexInLoop::new()),
+        Box::new(replace_with_default::ReplaceWithDefault::new()),
+        Box::new(identity_map::IdentityMap::new()),
+        Box::new(filter_then_next::FilterThenNext::new()),
+        Box::new(collect_then_count::CollectThenCount::new()),
+        Box::new(allocating_fallback::AllocatingFallback::new()),
+        Box::new(zero_index_method::ZeroIndexMethod::new()),
+        Box::new(useless_format::UselessFormat::new()),
+        Box::new(to_string_in_format::ToStringInFormat::new()),
+        Box::new(newline_in_format::NewlineInFormat::new()),
     ]
 }
 

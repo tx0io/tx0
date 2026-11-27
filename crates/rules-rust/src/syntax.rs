@@ -23,6 +23,9 @@ pub(crate) const TYPES: [SyntaxKind; 14] = [
     MACRO_TYPE,
 ];
 
+/// Loop expressions.
+pub(crate) const LOOPS: [SyntaxKind; 3] = [LOOP_EXPR, WHILE_EXPR, FOR_EXPR];
+
 pub(crate) fn is_type(kind: SyntaxKind) -> bool {
     TYPES.contains(&kind)
 }
@@ -357,6 +360,21 @@ pub(crate) fn library_file(path: &str) -> bool {
     !(file == "main.rs"
         || file == "build.rs"
         || parts.iter().any(|d| matches!(*d, "bin" | "examples" | "benches" | "xtask" | "tests" | "fuzz")))
+}
+
+/// The function, closure or async block whose body holds the node, if any.
+pub(crate) fn enclosing_body(node: SyntaxNode<'_>) -> Option<SyntaxNode<'_>> {
+    node.ancestors().find(|a| matches!(a.kind(), FN | CLOSURE_EXPR) || is_async_block(*a))
+}
+
+pub(crate) fn is_async_block(node: SyntaxNode<'_>) -> bool {
+    node.kind() == BLOCK_EXPR && node.child_token(ASYNC_KW).is_some()
+}
+
+/// Whether the node runs in an async context: the body of an `async fn`, an async block or
+/// an async closure.
+pub(crate) fn in_async(node: SyntaxNode<'_>) -> bool {
+    enclosing_body(node).is_some_and(|b| b.child_token(ASYNC_KW).is_some())
 }
 
 /// The comments in the trivia before a token, joined.
