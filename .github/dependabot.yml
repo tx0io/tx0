@@ -1,0 +1,12 @@
+# The workspace has no crates from outside the repository besides those in
+# dependencies.toml, which are updated by hand. Only the actions of the workflows are
+# kept current here.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
