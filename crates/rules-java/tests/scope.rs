@@ -9,6 +9,8 @@
 //! A name listed once must resolve so wherever it occurs on the line as a `NAME_REF`; a
 //! name listed several times must occur that many times, and the targets apply in order.
 
+use std::fmt::Write as _;
+
 use tx0_java::kind::NAME_REF;
 use tx0_java_rules::scope::{Scopes, Target, VarKind};
 use tx0_java_rules::types::{STRING, Type, type_of};
@@ -225,6 +227,167 @@ class A {
 }
 
 #[test]
+fn pattern_variables_after_an_if_whose_branches_leave() {
+    check(
+        r"
+class A {
+  String s;
+  void bothLeave(Object o, boolean k) {
+    if (!(o instanceof String s)) {
+      if (k) {
+        return;
+      } else {
+        throw new IllegalStateException();
+      }
+    }
+    use(s); // s:5
+  }
+  void oneCompletes(Object o, boolean k) {
+    if (!(o instanceof String s)) {
+      if (k) {
+        return;
+      } else {
+        use(o);
+      }
+    }
+    use(s); // s:3
+  }
+  void noElse(Object o, boolean k) {
+    if (!(o instanceof String s)) {
+      if (k) return;
+    }
+    use(s); // s:3
+  }
+  void unsure(Object o, int k) {
+    if (!(o instanceof String s)) {
+      if (k > 0) {
+        return;
+      } else {
+        switch (k) {
+          default -> throw new IllegalStateException();
+        }
+      }
+    }
+    use(s); // s:unknown
+  }
+  void use(Object value) {}
+}
+",
+    );
+}
+
+#[test]
+fn pattern_variables_after_an_if_that_loops_forever() {
+    check(
+        r"
+class A {
+  String s;
+  void forever(Object o) {
+    if (!(o instanceof String s)) {
+      while (true) {}
+    }
+    use(s); // s:5
+  }
+  void untilBreak(Object o, boolean k) {
+    if (!(o instanceof String s)) {
+      while ((true)) {
+        if (k) break;
+      }
+    }
+    use(s); // s:3
+  }
+  void noCondition(Object o) {
+    if (!(o instanceof String s)) {
+      for (;;) {}
+    }
+    use(s); // s:19
+  }
+  void noConditionWithInit(Object o) {
+    if (!(o instanceof String s)) {
+      for (int i = 0; ; i++) {}
+    }
+    use(s); // s:25
+  }
+  void condition(Object o) {
+    if (!(o instanceof String s)) {
+      for (int i = 0; i < 3; i++) {}
+    }
+    use(s); // s:3
+  }
+  void doForever(Object o) {
+    if (!(o instanceof String s)) {
+      do {} while (true);
+    }
+    use(s); // s:37
+  }
+  void doWhile(Object o, boolean k) {
+    if (!(o instanceof String s)) {
+      do {} while (k);
+    }
+    use(s); // s:3
+  }
+  void whileCondition(Object o, boolean k) {
+    if (!(o instanceof String s)) {
+      while (k) {}
+    }
+    use(s); // s:3
+  }
+  void use(Object value) {}
+}
+",
+    );
+}
+
+#[test]
+fn pattern_variables_after_a_loop_that_breaks_out() {
+    check(
+        r"
+class A {
+  String s;
+  void nestedBreaks(Object o, int k) {
+    while (!(o instanceof String s)) {
+      for (int i = 0; i < k; i++) {
+        break;
+      }
+      switch (k) {
+        default:
+          break;
+      }
+      inner: for (;;) {
+        break inner;
+      }
+      Runnable r = () -> {
+        while (true) break;
+      };
+      o = next();
+    }
+    use(s); // s:5
+  }
+  void ownBreak(Object o) {
+    while (!(o instanceof String s)) {
+      if (o == null) break;
+      o = next();
+    }
+    use(s); // s:3
+  }
+  void labeledBreak(Object o) {
+    outer: while (!(o instanceof String s)) {
+      for (;;) {
+        break outer;
+      }
+    }
+    use(s); // s:3
+  }
+  Object next() {
+    return null;
+  }
+  void use(Object value) {}
+}
+",
+    );
+}
+
+#[test]
 fn switch_patterns_and_case_labels() {
     check(
         r"
@@ -403,18 +566,133 @@ class A {
         ("null", Some(Type::Null)),
         ("inferred + 1", Some(STRING)),
     ];
-    for (expr, expected) in body {
+    check_types(text, &body);
+}
+
+#[test]
+fn types_of_operators_and_calls() {
+    let text = r"
+import java.math.BigInteger;
+
+class A {
+  int count;
+  long f(int i, long l, float fl, double d, boolean b, byte by, String s, Integer boxed,
+      Boolean flag, int[] a, Object obj, java.util.List<String> list) {
+    var none = null;
+    for (var item : list) {
+      return 0;
+    }
+  }
+}
+";
+    let body = [
+        ("a.length", Some(Type::Int)),
+        ("s.length", None),
+        ("count", Some(Type::Int)),
+        ("a[0]", None),
+        ("-by", Some(Type::Int)),
+        ("~l", Some(Type::Long)),
+        ("+boxed", Some(Type::Int)),
+        ("-s", None),
+        ("!b", Some(Type::Boolean)),
+        ("++i", Some(Type::Int)),
+        ("i--", Some(Type::Int)),
+        ("i = 2", Some(Type::Int)),
+        ("b ? i : 1", Some(Type::Int)),
+        ("b ? i : l", None),
+        ("b ? i : obj.get()", None),
+        ("obj instanceof String", Some(Type::Boolean)),
+        ("A.class", Some(Type::Reference)),
+        ("this", Some(Type::Reference)),
+        ("new int[3]", Some(Type::Array)),
+        ("new String()", Some(STRING)),
+        ("new BigInteger(s)", Some(Type::Class("java.math.BigInteger"))),
+        ("new java.util.ArrayList<String>()", Some(Type::Reference)),
+        ("(java.lang.Long) obj", Some(Type::Class("java.lang.Long"))),
+        ("(int[]) obj", Some(Type::Array)),
+        ("b & flag", Some(Type::Boolean)),
+        ("i & 3", Some(Type::Int)),
+        ("s - 1", None),
+        ("fl * i", Some(Type::Float)),
+        ("d + fl", Some(Type::Double)),
+        ("fl << 1", None),
+        ("by >> 1", Some(Type::Int)),
+        ("1L", Some(Type::Long)),
+        ("1.0", Some(Type::Double)),
+        ("true", Some(Type::Boolean)),
+        ("String.valueOf(i)", Some(STRING)),
+        ("java.lang.String.join(s, s)", Some(STRING)),
+        ("String.CASE_INSENSITIVE_ORDER.compare(s, s)", None),
+        ("String.chars(s)", None),
+        ("obj.x.valueOf(i)", None),
+        ("s.trim().x.valueOf(i)", None),
+        ("s.charAt(0)", Some(Type::Char)),
+        ("s.isEmpty()", Some(Type::Boolean)),
+        ("s.indexOf(s)", Some(Type::Int)),
+        ("s.chars()", None),
+        ("obj.toString()", Some(STRING)),
+        ("obj.hashCode()", Some(Type::Int)),
+        ("obj.equals(s)", None),
+        ("toString()", None),
+        ("none", None),
+        ("item", None),
+    ];
+    check_types(text, &body);
+}
+
+#[test]
+fn types_of_long_chains_are_not_followed() {
+    let text = "class A {\n  void f(int i) {\n    return 0;\n  }\n}\n";
+    let short = vec!["i"; 30].join(" + ");
+    let long = vec!["i"; 80].join(" + ");
+    check_types(text, &[(short.as_str(), Some(Type::Int)), (long.as_str(), None)]);
+    let mut vars = String::new();
+    for n in 1..40 {
+        let _ = writeln!(vars, "var v{n} = v{};", n - 1);
+    }
+    let text = format!("class A {{\n  void f(int v0) {{\n{vars}    return 0;\n  }}\n}}\n");
+    check_types(&text, &[("v10", Some(Type::Int)), ("v39", None)]);
+}
+
+#[test]
+fn type_classifications() {
+    let all = [
+        Type::Boolean,
+        Type::Byte,
+        Type::Short,
+        Type::Char,
+        Type::Int,
+        Type::Long,
+        Type::Float,
+        Type::Double,
+        STRING,
+        Type::Class("java.lang.Integer"),
+        Type::Reference,
+        Type::Array,
+        Type::Null,
+    ];
+    let pick = |f: fn(Type) -> bool| -> Vec<Type> { all.iter().copied().filter(|t| f(*t)).collect() };
+    assert_eq!(pick(Type::is_numeric), all[1..8]);
+    assert_eq!(pick(Type::is_int_like), all[1..5]);
+    assert_eq!(pick(Type::is_floating), all[6..8]);
+    assert_eq!(pick(Type::is_boxed), [Type::Class("java.lang.Integer")]);
+    assert_eq!(pick(Type::is_reference), all[8..]);
+}
+
+/// Checks the type of each expression put in place of `return 0;` in `text`.
+fn check_types(text: &str, cases: &[(&str, Option<Type>)]) {
+    for (expr, expected) in cases {
         let source = text.replace("return 0;", &format!("Object o = {expr};"));
         let tree = parse(&source);
         let scopes = Scopes::new(&tree);
-        let start = u32::try_from(source.find(expr).expect("the expression is in the text")).unwrap();
+        let start = u32::try_from(source.rfind(expr).expect("the expression is in the text")).unwrap();
         let end = start + u32::try_from(expr.len()).unwrap();
         let node = tree
             .root()
             .descendants()
             .find(|n| n.text_range().start == start && n.text_range().end == end)
             .expect("a node covers the expression");
-        assert_eq!(type_of(&scopes, node), expected, "{expr}");
+        assert_eq!(type_of(&scopes, node), *expected, "{expr}");
     }
 }
 

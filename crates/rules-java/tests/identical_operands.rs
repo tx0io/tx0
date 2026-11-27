@@ -44,3 +44,21 @@ class Ranges {
 "#,
     );
 }
+
+#[test]
+fn identical_operands_with_effects() {
+    example(
+        "identical-operands",
+        r#"
+class Counters {
+  boolean check(int a, boolean flag) {
+    boolean r = a++ == a++;
+    r = --a < --a;
+    r = -a < -a; // want "both operands of `<` are `-a`"
+    r = !flag || !flag; // want "both operands of `||` are `!flag`"
+    return r;
+  }
+}
+"#,
+    );
+}
