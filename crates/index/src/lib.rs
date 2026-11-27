@@ -274,6 +274,42 @@ impl Index {
         Ok(changes)
     }
 
+    /// The entries a full refresh would make for the given files, read from the file system
+    /// without an index: only these files are looked at. Paths that are not files of the
+    /// tree (missing, ignored, directories, symbolic links) are left out. The result is
+    /// sorted.
+    ///
+    /// This is how a check of a few named files avoids walking the tree. Reading a file to
+    /// fingerprint it costs less than loading the index of a large tree.
+    ///
+    /// # Errors
+    ///
+    /// On file system errors other than a file that no longer exists.
+    pub fn entries_of(scope: &mut Scope, paths: &[String]) -> io::Result<Vec<Entry>> {
+        let mut paths: Vec<&str> = paths.iter().map(String::as_str).collect();
+        paths.sort_unstable();
+        paths.dedup();
+        let mut entries = Vec::with_capacity(paths.len());
+        for path in paths {
+            let full = scope.root().join(path);
+            let meta = match fs::symlink_metadata(&full) {
+                Ok(meta) => meta,
+                Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
+                Err(error) => return Err(error),
+            };
+            if !meta.is_file() || !scope.includes(path, false) {
+                continue;
+            }
+            let content = match fingerprint_file(&full) {
+                Ok(content) => content,
+                Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
+                Err(error) => return Err(error),
+            };
+            entries.push(Entry { path: path.to_owned(), stat: stat_of(&meta), content });
+        }
+        Ok(entries)
+    }
+
     /// An entry can be trusted if it was last modified strictly before the scan that
     /// recorded it began.
     fn trusted(&self, entry: &Entry) -> bool {
