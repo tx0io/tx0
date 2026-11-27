@@ -1,6 +1,9 @@
 mod common;
+mod fixes;
 
 use common::example;
+use fixes::fixed;
+use tx0_diagnostics::Applicability;
 
 #[test]
 fn wasteful_idiom() {
@@ -17,5 +20,22 @@ def stats(values, items, lists, mapping, key):
     backwards = sorted(values, reverse=True)[0]
     return low, high, first, flat, found, ordered, backwards, sum(values), key in mapping
 "#,
+    );
+}
+
+#[test]
+fn wasteful_idiom_eager_any_all() {
+    example(
+        "wasteful-idiom",
+        r#"
+def check(items):
+    if any([x > 0 for x in items]):  # want "`any` builds this whole list before it tests the first item"
+        return all([x for x in items])  # want "`all` builds this whole list"
+    return any(x > 0 for x in items) or any(items)
+"#,
+    );
+    assert_eq!(
+        fixed("wasteful-idiom", "ok = all([x for x in y])\n"),
+        ("ok = all(x for x in y)\n".to_owned(), vec![Applicability::Unsafe])
     );
 }

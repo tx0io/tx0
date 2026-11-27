@@ -31,20 +31,6 @@ def copy(items, pairs):
 }
 
 #[test]
-fn eager_any_all() {
-    example(
-        "eager-any-all",
-        r#"
-def check(items):
-    if any([x > 0 for x in items]):  # want "`any` builds this whole list before it tests the first item"
-        return all([x for x in items])  # want "`all` builds this whole list"
-    return any(x > 0 for x in items) or any(items)
-"#,
-    );
-    fixes("eager-any-all", &[("ok = all([x for x in y])", "ok = all(x for x in y)")], Applicability::Unsafe);
-}
-
-#[test]
 fn empty_collection_call() {
     example(
         "empty-collection-call",
@@ -61,21 +47,6 @@ def shadowed(list):
 "#,
     );
     fixes("empty-collection-call", &[("x = tuple()", "x = ()")], Applicability::Safe);
-}
-
-#[test]
-fn constant_key_comprehension() {
-    example(
-        "constant-key-comprehension",
-        r#"
-def index(users):
-    a = {"name": u for u in users}  # want "every item is stored under the key"
-    b = {u.name: u for u in users}
-    c = {1: u for u in users}  # want "every item is stored under the key `1`"
-    d = {f"{u}": u for u in users}
-    return a, b, c, d
-"#,
-    );
 }
 
 #[test]

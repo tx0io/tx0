@@ -32,7 +32,6 @@ mod comprehension_key_never_varies;
 mod conditional_inside_conditional;
 mod consecutive_appends;
 mod constant_iv;
-mod constant_key_comprehension;
 mod constant_salt;
 mod cookie_without_flags;
 mod copying_comprehension;
@@ -65,7 +64,6 @@ mod duplicate_import;
 mod duplicate_parametrize_case;
 mod duplicate_set_item;
 mod duplicate_string_literal;
-mod eager_any_all;
 mod eager_log_formatting;
 mod empty_collection_call;
 mod empty_membership;
@@ -270,7 +268,6 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(conditional_inside_conditional::ConditionalInsideConditional::new()),
         Box::new(consecutive_appends::ConsecutiveAppends::new()),
         Box::new(constant_iv::ConstantIv::new()),
-        Box::new(constant_key_comprehension::ConstantKeyComprehension::new()),
         Box::new(constant_salt::ConstantSalt::new()),
         Box::new(cookie_without_flags::CookieWithoutFlags::new()),
         Box::new(copying_comprehension::CopyingComprehension::new()),
@@ -303,7 +300,6 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(duplicate_parametrize_case::DuplicateParametrizeCase::new()),
         Box::new(duplicate_set_item::DuplicateSetItem::new()),
         Box::new(duplicate_string_literal::DuplicateStringLiteral::new()),
-        Box::new(eager_any_all::EagerAnyAll::new()),
         Box::new(eager_log_formatting::EagerLogFormatting::new()),
         Box::new(empty_collection_call::EmptyCollectionCall::new()),
         Box::new(empty_membership::EmptyMembership::new()),

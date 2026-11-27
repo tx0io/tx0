@@ -144,7 +144,6 @@ finds and why it is precise.
 | `tx0/python:callback-arity-mismatch` | default | warning | bug | a lambda takes a different number of arguments than the builtin calls it with |
 | `tx0/python:command-string-without-shell` | default | warning | bug | `subprocess` gets a command line as one string without `shell=True` |
 | `tx0/python:comprehension-key-never-varies` | default | warning | bug | a dict comprehension uses the same literal key for every element |
-| `tx0/python:constant-key-comprehension` | default | warning | bug | a dict comprehension uses the same constant key for every item, so only the last value is kept |
 | `tx0/python:coroutine-not-awaited` | default | warning | bug | a coroutine is created by a call and dropped without being awaited |
 | `tx0/python:dataclass-mutable-default` | default | warning | bug | a dataclass field defaults to a list, dict or set, and defining the class raises `ValueError` |
 | `tx0/python:datetime-out-of-range` | default | warning | bug | a date or time is built from a literal field outside its range |
@@ -303,7 +302,6 @@ finds and why it is precise.
 | `tx0/python:double-negation` | strict | warning | style | `not` or `~` is applied twice in a row |
 | `tx0/python:duplicate-function-body` | strict | warning | maintainability | two functions of a file have the same body |
 | `tx0/python:duplicate-string-literal` | strict | note | maintainability | the same string literal is written several times in one file |
-| `tx0/python:eager-any-all` | strict | warning | performance | `any` or `all` is given a list comprehension, which is built in full before the test |
 | `tx0/python:eager-log-formatting` | strict | note | performance | a log message is formatted before the call, even when the level is turned off |
 | `tx0/python:empty-collection-call` | strict | note | style | `dict()`, `list()` or `tuple()` is called without arguments where a display is shorter |
 | `tx0/python:eq-without-hash` | strict | warning | bug | a class defines `__eq__` but not `__hash__`, so its instances cannot be put in sets or used as dict keys |

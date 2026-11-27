@@ -1,8 +1,9 @@
 use tx0_config::{Level, RuleInfo, Tier};
+use tx0_diagnostics::Applicability;
 use tx0_python::kind::{
-    CALL_EXPR, COMPARE_EXPR, IN_KW, LIST_EXPR, LITERAL, MINUS, SUBSCRIPT_EXPR, UNARY_EXPR,
+    CALL_EXPR, COMPARE_EXPR, IN_KW, LIST_COMP, LIST_EXPR, LITERAL, MINUS, SUBSCRIPT_EXPR, UNARY_EXPR,
 };
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, replace};
 use tx0_syntax::{Element, SyntaxNode};
 
 use super::info;
@@ -18,7 +19,11 @@ use crate::syntax::unparen;
 ///   reads only that;
 /// - `sum(lists, [])` makes a new list for every addition, which takes quadratic time,
 ///   where `itertools.chain.from_iterable` or a comprehension does not;
-/// - `key in d.keys()` builds a view to search where `key in d` asks the dict directly.
+/// - `key in d.keys()` builds a view to search where `key in d` asks the dict directly;
+/// - `any([...])` and `all([...])` compute every item of a list comprehension before the
+///   test, where a generator stops as soon as the result is known. The fix removes the
+///   brackets; it is unsafe, because items after the deciding one are then no longer
+///   computed, which matters if computing them has effects.
 pub(crate) struct WastefulIdiom(RuleInfo);
 
 impl WastefulIdiom {
@@ -49,6 +54,29 @@ fn index(node: SyntaxNode<'_>) -> Option<i32> {
     (negative && node.first_child().is_some_and(|n| n.text() == b"1")).then_some(-1)
 }
 
+/// The `.keys()` calls that a comparison searches with `in`.
+fn keys_searched(compare: SyntaxNode<'_>) -> impl Iterator<Item = SyntaxNode<'_>> + '_ {
+    let elements: Vec<Element<'_>> = compare.elements().collect();
+    let mut found = Vec::new();
+    for (at, element) in elements.iter().enumerate() {
+        let Element::Token(op) = *element else { continue };
+        if op.kind() != IN_KW {
+            continue;
+        }
+        let Some(right) = elements[at + 1..].iter().find_map(|e| e.into_node()).map(unparen) else {
+            continue;
+        };
+        let keys = right.kind() == CALL_EXPR
+            && callee_last(right) == Some(b"keys")
+            && Args::of(right).is_some_and(|a| a.positional.is_empty() && a.keywords.is_empty())
+            && right.first_child().is_some_and(|c| c.kind() == tx0_python::kind::ATTRIBUTE_EXPR);
+        if keys {
+            found.push(right);
+        }
+    }
+    found.into_iter()
+}
+
 impl Rule for WastefulIdiom {
     fn info(&self) -> &RuleInfo {
         &self.0
@@ -57,6 +85,7 @@ impl Rule for WastefulIdiom {
     fn check(&self, cx: &mut Context<'_>) {
         let mut scopes = None;
         let mut found: Vec<(SyntaxNode<'_>, String)> = Vec::new();
+        let mut fixes: Vec<(SyntaxNode<'_>, String)> = Vec::new();
         for subscript in cx.nodes_of(SUBSCRIPT_EXPR) {
             let mut parts = subscript.children();
             let (Some(base), Some(at)) = (parts.next().map(unparen), parts.next()) else { continue };
@@ -86,8 +115,24 @@ impl Rule for WastefulIdiom {
             };
             found.push((subscript, message));
         }
+        let mut eager = Vec::new();
         for call in cx.nodes_of(CALL_EXPR) {
-            if callee_last(call) != Some(b"sum") {
+            let last = callee_last(call);
+            if matches!(last, Some(b"any" | b"all")) {
+                let Some(args) = Args::of(call) else { continue };
+                let [arg] = args.positional.as_slice() else { continue };
+                if arg.kind() != LIST_COMP || !args.keywords.is_empty() || args.unpacked {
+                    continue;
+                }
+                let scopes = scopes.get_or_insert_with(|| Scopes::of(cx));
+                if let Some(name) =
+                    call.first_child().and_then(|c| scopes.builtin(c)).filter(|n| *n == "any" || *n == "all")
+                {
+                    eager.push((*arg, name));
+                }
+                continue;
+            }
+            if last != Some(b"sum") {
                 continue;
             }
             let Some(args) = Args::of(call) else { continue };
@@ -104,31 +149,30 @@ impl Rule for WastefulIdiom {
             }
         }
         for compare in cx.nodes_of(COMPARE_EXPR) {
-            let elements: Vec<Element<'_>> = compare.elements().collect();
-            for (at, element) in elements.iter().enumerate() {
-                let Element::Token(op) = *element else { continue };
-                if op.kind() != IN_KW {
-                    continue;
-                }
-                let Some(right) = elements[at + 1..].iter().find_map(|e| e.into_node()).map(unparen) else {
-                    continue;
-                };
-                let keys = right.kind() == CALL_EXPR
-                    && callee_last(right) == Some(b"keys")
-                    && Args::of(right).is_some_and(|a| a.positional.is_empty() && a.keywords.is_empty())
-                    && right.first_child().is_some_and(|c| c.kind() == tx0_python::kind::ATTRIBUTE_EXPR);
-                if keys {
-                    found.push((
-                        right,
-                        "`in` on `.keys()` builds a view to search; `in` on the mapping asks it directly"
-                            .to_owned(),
-                    ));
-                }
-            }
+            found.extend(keys_searched(compare).map(|right| {
+                (
+                    right,
+                    "`in` on `.keys()` builds a view to search; `in` on the mapping asks it directly"
+                        .to_owned(),
+                )
+            }));
+        }
+        for (arg, name) in eager {
+            let text = cx.text_of(arg);
+            let inner = text.get(1..text.len().saturating_sub(1)).unwrap_or("").to_owned();
+            found.push((arg, format!("`{name}` builds this whole list before it tests the first item")));
+            fixes.push((arg, inner));
         }
         found.sort_by_key(|(n, _)| n.id());
         for (node, message) in found {
-            cx.report(node, message).emit();
+            let fix = fixes.iter().find(|(n, _)| *n == node).map(|(_, inner)| inner.clone());
+            let report = cx.report(node, message);
+            match fix {
+                Some(inner) => report
+                    .fix(Applicability::Unsafe, "pass a generator instead", vec![replace(node, inner)])
+                    .emit(),
+                None => report.emit(),
+            }
         }
     }
 }
