@@ -171,6 +171,17 @@ pub(crate) fn pieces(text: &str) -> Vec<Piece> {
 }
 
 impl Template {
+    /// The length of the shortest text that matches.
+    pub(crate) fn min_len(&self) -> usize {
+        self.pieces
+            .iter()
+            .map(|piece| match piece {
+                Piece::Literal(l) => l.len(),
+                Piece::Run { min, .. } => *min,
+            })
+            .sum()
+    }
+
     pub(crate) fn anchor_text(&self) -> &[u8] {
         match &self.pieces[self.anchor] {
             Piece::Literal(l) => l,

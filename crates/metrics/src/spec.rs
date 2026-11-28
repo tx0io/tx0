@@ -353,10 +353,31 @@ fn spec(language: &Language) -> &'static Spec {
         "rust" => &RUST,
         "csharp" => &CSHARP,
         "kotlin" => &KOTLIN,
+        // Configuration languages have no functions and no branches: only lines count.
+        "dockerfile" | "yaml" | "hcl" | "text" => &DATA,
         // JavaScript, TypeScript and TSX share their kinds.
         _ => &TS,
     }
 }
+
+const DATA: Spec = Spec {
+    named_functions: &[],
+    anonymous_functions: &[],
+    names_function: &[],
+    decisions: &[],
+    ifs: &[],
+    cases: &[],
+    nesting: &[],
+    param_lists: &[],
+    params: &[],
+    param_groups: &[],
+    bare_params: &[],
+    not_params: &[],
+    not_duplicated: &[],
+    boolean_operators: &[],
+    identifiers: &[],
+    layout: &[],
+};
 
 fn build(language: &Language) -> Table {
     let spec = spec(language);

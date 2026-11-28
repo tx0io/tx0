@@ -69,18 +69,23 @@ pub(crate) fn rule_card(checker: &Checker, id: &str) -> Result<String, Error> {
 fn describe(checker: &Checker, rule: &RuleInfo) -> String {
     let packs: Vec<_> =
         checker.packs().iter().filter(|p| p.rules.iter().any(|r| r.info().id == rule.id)).collect();
-    let languages: Vec<String> = packs
+    let mut languages: Vec<String> = packs
         .iter()
         .map(|p| {
-            format!(
-                "{} ({})",
-                p.language.name,
-                p.extensions.iter().map(|e| format!(".{e}")).collect::<Vec<_>>().join(" ")
-            )
+            // Entries that start with an uppercase letter are file names, such as Dockerfile.
+            let patterns: Vec<String> = p
+                .extensions
+                .iter()
+                .map(|e| if e.starts_with(char::is_uppercase) { (*e).to_owned() } else { format!(".{e}") })
+                .collect();
+            format!("{} ({})", p.language.name, patterns.join(" "))
         })
         .collect();
-    let marker =
-        if packs.iter().all(|p| p.language.name == "python") && !packs.is_empty() { "#" } else { "//" };
+    if checker.overlays().iter().any(|o| o.rules.iter().any(|r| r.info().id == rule.id)) {
+        languages.push("every text file".to_owned());
+    }
+    let hash = !packs.is_empty() && packs.iter().all(|p| crate::suppress::marker(p.language.name) == "#");
+    let marker = if hash { "#" } else { "//" };
     let mut out = String::new();
     let _ = writeln!(out, "{}", rule.id);
     let _ = writeln!(out, "finds: {}", rule.summary);

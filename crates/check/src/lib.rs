@@ -429,13 +429,14 @@ impl Checker {
         }
     }
 
-    /// What runs on `path`, with the selection of each slot from `select`, or `None` if no
-    /// rule does.
-    fn plan(&self, path: &str, select: impl Fn(usize) -> Arc<Selection>) -> Option<Plan<'_>> {
+    /// What runs on `path`, a file of `size` bytes, with the selection of each slot from
+    /// `select`, or `None` if no rule does.
+    fn plan(&self, path: &str, size: u64, select: impl Fn(usize) -> Arc<Selection>) -> Option<Plan<'_>> {
         let language = self.packs.iter().position(|p| p.handles(path));
         let selection = language.map(&select).filter(|s| !s.rules.is_empty());
         let overlays: Vec<(usize, Arc<Selection>)> = (0..self.overlays.len())
             .filter(|&at| (self.overlays[at].handles)(path))
+            .filter(|&at| language.is_some() || size <= self.overlays[at].largest)
             .map(|at| (at, select(self.packs.len() + at)))
             .filter(|(_, s)| !s.rules.is_empty())
             .collect();
@@ -650,7 +651,8 @@ impl Checker {
     /// of a file are checked.
     #[must_use]
     pub fn check_text(&self, request: &Request<'_>, path: &str, text: &str) -> Option<FileReport> {
-        let plan = self.plan(path, |slot| Arc::new(self.select(request.config, slot, path)))?;
+        let size = u64::try_from(text.len()).unwrap_or(u64::MAX);
+        let plan = self.plan(path, size, |slot| Arc::new(self.select(request.config, slot, path)))?;
         let pack = plan.pack;
         let facts = project_facts(request.root, path, &plan.pack_rules());
         let environment = plan.language.and_then(|at| self.environments(request.root).swap_remove(at));
@@ -741,9 +743,9 @@ impl Checker {
         projects: &ProjectFiles,
         sink: Option<&Sink>,
     ) -> io::Result<Option<FileOutcome>> {
-        let Some(plan) =
-            self.plan(&entry.path, |slot| self.selection(selections, request.config, slot, &entry.path))
-        else {
+        let Some(plan) = self.plan(&entry.path, entry.stat.size, |slot| {
+            self.selection(selections, request.config, slot, &entry.path)
+        }) else {
             return Ok(None);
         };
         let pack = plan.pack;
