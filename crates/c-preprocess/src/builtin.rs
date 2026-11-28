@@ -37,7 +37,7 @@ pub const MUSL_INCLUDE: &str = "<tx0>/musl";
 pub const LIBCXX_INCLUDE: &str = "<tx0>/c++/v1";
 
 /// The compiler's own headers, by name.
-pub const HEADERS: &[(&str, &str)] = &[
+pub static HEADERS: &[(&str, &str)] = &[
     ("float.h", include_str!("../headers/float.h")),
     ("iso646.h", include_str!("../headers/iso646.h")),
     ("limits.h", include_str!("../headers/limits.h")),
@@ -64,7 +64,7 @@ pub struct Bundle {
 }
 
 /// The bundled libraries.
-pub const BUNDLES: &[Bundle] = &[
+pub static BUNDLES: &[Bundle] = &[
     Bundle {
         name: "musl",
         version: "1.2.5",
