@@ -17,6 +17,7 @@ tx0-config.workspace = true
 tx0-diagnostics.workspace = true
 tx0-c-rules.workspace = true
 tx0-php-rules.workspace = true
+tx0-cpp-rules.workspace = true
 tx0-go-rules.workspace = true
 tx0-java-rules.workspace = true
 tx0-rust-rules.workspace = true

@@ -44,6 +44,7 @@ pub(crate) fn language_name(name: &str) -> String {
         "go" => "Go".into(),
         "java" => "Java".into(),
         "kotlin" => "Kotlin".into(),
+        "cpp" => "C++".into(),
         "python" => "Python".into(),
         "javascript" => "JavaScript".into(),
         "typescript" | "tsx" => "TypeScript".into(),

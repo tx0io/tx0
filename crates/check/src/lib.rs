@@ -189,6 +189,16 @@ impl Plan<'_> {
 /// selection is made once per check rather than once per file.
 type Selections = Vec<Mutex<HashMap<Vec<bool>, Arc<Selection>>>>;
 
+/// What the files of one check share: the selections of rules, the environments of the
+/// packs, the project files read so far and how many files each pack alone handles.
+#[derive(Clone, Copy)]
+struct Run<'r> {
+    selections: &'r Selections,
+    environments: &'r [Option<Box<dyn Environment>>],
+    projects: &'r ProjectFiles,
+    shares: &'r [usize],
+}
+
 /// Recently used analyses within a budget of bytes, in two generations: new and used ones go
 /// into the current one, and when it holds half the budget, it becomes the previous one and
 /// the previous one is dropped. What is used keeps moving into the current generation.
@@ -434,8 +444,13 @@ impl Checker {
 
     /// What runs on `path`, with the selection of each slot from `select`, or `None` if no
     /// rule does.
-    fn plan(&self, path: &str, select: impl Fn(usize) -> Arc<Selection>) -> Option<Plan<'_>> {
-        let language = self.packs.iter().position(|p| p.handles(path));
+    /// `language` is the language pack that checks `path`, if any (see [`Checker::pack_at`]).
+    fn plan(
+        &self,
+        path: &str,
+        language: Option<usize>,
+        select: impl Fn(usize) -> Arc<Selection>,
+    ) -> Option<Plan<'_>> {
         let selection = language.map(&select).filter(|s| !s.rules.is_empty());
         let overlays: Vec<(usize, Arc<Selection>)> = (0..self.overlays.len())
             .filter(|&at| (self.overlays[at].handles)(path))
@@ -548,6 +563,7 @@ impl Checker {
         }
         let next = AtomicUsize::new(0);
         let projects = ProjectFiles::default();
+        let shares = self.shares(request.files);
         let threads = request.threads.clamp(1, request.files.len().max(1));
         let selections: Selections = self.rule_index.iter().map(|_| Mutex::default()).collect();
         // Largest files first, so that no thread is still busy with a large file when the
@@ -555,6 +571,12 @@ impl Checker {
         let mut order: Vec<usize> = (0..request.files.len()).collect();
         order.sort_by_key(|&i| std::cmp::Reverse(request.files[i].stat.size));
         let environments = self.environments(request.root);
+        let run = Run {
+            selections: &selections,
+            environments: &environments,
+            projects: &projects,
+            shares: &shares,
+        };
         let parts: Vec<io::Result<Vec<(usize, FileOutcome)>>> = thread::scope(|scope| {
             // One thread writes the cache. The checking threads hand it what they encoded, so
             // they never wait for each other on the store, and what the store keeps grows in
@@ -572,7 +594,7 @@ impl Checker {
                 .map(|_| {
                     let sink = request.cache.is_some().then(|| sink.clone());
                     let (order, next) = (&order, &next);
-                    let (selections, environments, projects) = (&selections, &environments, &projects);
+                    let run = &run;
                     scope.spawn(move || {
                         let mut done = Vec::new();
                         let mut counts = Counts::default();
@@ -582,14 +604,7 @@ impl Checker {
                                 return Ok(done);
                             };
                             let entry = &request.files[i];
-                            let outcome = self.check_one(
-                                request,
-                                selections,
-                                environments,
-                                entry,
-                                projects,
-                                sink.as_ref(),
-                            )?;
+                            let outcome = self.check_one(request, run, entry, sink.as_ref())?;
                             if progress.is_some() {
                                 counts.add(outcome.as_ref().is_some_and(|o| o.cached), progress);
                             }
@@ -654,7 +669,9 @@ impl Checker {
     /// of a file are checked.
     #[must_use]
     pub fn check_text(&self, request: &Request<'_>, path: &str, text: &str) -> Option<FileReport> {
-        let plan = self.plan(path, |slot| Arc::new(self.select(request.config, slot, path)))?;
+        let plan = self.plan(path, self.pack_at(path, &self.shares(request.files)), |slot| {
+            Arc::new(self.select(request.config, slot, path))
+        })?;
         let pack = plan.pack;
         let facts = project_facts(request.root, path, &plan.pack_rules());
         let environment = plan.language.and_then(|at| self.environments(request.root).swap_remove(at));
@@ -739,15 +756,14 @@ impl Checker {
     fn check_one(
         &self,
         request: &Request<'_>,
-        selections: &Selections,
-        environments: &[Option<Box<dyn Environment>>],
+        run: &Run<'_>,
         entry: &Entry,
-        projects: &ProjectFiles,
         sink: Option<&Sink>,
     ) -> io::Result<Option<FileOutcome>> {
-        let Some(plan) =
-            self.plan(&entry.path, |slot| self.selection(selections, request.config, slot, &entry.path))
-        else {
+        let Run { selections, environments, projects, shares } = *run;
+        let Some(plan) = self.plan(&entry.path, self.pack_at(&entry.path, shares), |slot| {
+            self.selection(selections, request.config, slot, &entry.path)
+        }) else {
             return Ok(None);
         };
         let pack = plan.pack;
@@ -831,6 +847,47 @@ impl Checker {
             project: input(content, summary),
             remember: weight.map(|w| (key, w)),
         }))
+    }
+}
+
+impl Checker {
+    /// For each pack, the number of files among `files` that it alone handles.
+    fn shares(&self, files: &[Entry]) -> Vec<usize> {
+        let mut shares = vec![0; self.packs.len()];
+        let mut handling = Vec::new();
+        for entry in files {
+            handling.clear();
+            handling.extend(
+                self.packs.iter().enumerate().filter(|(_, p)| p.handles(&entry.path)).map(|(i, _)| i),
+            );
+            if let [only] = handling[..] {
+                shares[only] += 1;
+            }
+        }
+        shares
+    }
+
+    /// The pack that checks `path`. Where several handle it, as the C and the C++ packs
+    /// both handle `.h` headers, the one with the most files of its own in the tree, as
+    /// `shares` counts them, takes it; on a tie, the first.
+    #[cfg(test)]
+    fn pack_for(&self, path: &str, shares: &[usize]) -> Option<&LanguagePack> {
+        self.pack_at(path, shares).map(|at| &self.packs[at])
+    }
+
+    /// The position of [`Checker::pack_for`] among the packs.
+    fn pack_at(&self, path: &str, shares: &[usize]) -> Option<usize> {
+        let mut best: Option<(usize, usize)> = None;
+        for (index, pack) in self.packs.iter().enumerate() {
+            if !pack.handles(path) {
+                continue;
+            }
+            let share = shares.get(index).copied().unwrap_or(0);
+            if best.is_none_or(|(most, _)| share > most) {
+                best = Some((share, index));
+            }
+        }
+        best.map(|(_, index)| index)
     }
 }
 

@@ -1,0 +1,255 @@
+TRANSLATION_UNIT 0..678
+  INCLUDE_DIRECTIVE 0..29
+    HASH 0..1 "#"
+    IDENT 1..8 "include"
+    STRING_LITERAL 9..29 "\"absl/base/macros.h\""
+  MACRO_INVOCATION 31..50
+    IDENT 31..50 "FMT_BEGIN_NAMESPACE"
+  MACRO_INVOCATION 51..71
+    IDENT 51..71 "ABSL_NAMESPACE_BEGIN"
+  MACRO_INVOCATION 73..83
+    IDENT 73..83 "FMT_EXPORT"
+  TEMPLATE_DECL 84..122
+    TEMPLATE_KW 84..92 "template"
+    TEMPLATE_PARAM_LIST 93..105
+      LT 93..94 "<"
+      TYPE_PARAM 94..104
+        TYPENAME_KW 94..102 "typename"
+        NAME 103..104
+          IDENT 103..104 "T"
+      GT 104..105 ">"
+    DECLARATION 106..122
+      SPECIFIERS 106..121
+        CLASS_SPEC 106..121
+          CLASS_KW 106..111 "class"
+          NAME 112..121
+            IDENT 112..121 "formatter"
+      SEMICOLON 121..122 ";"
+  DECLARATION 124..367
+    SPECIFIERS 124..366
+      CLASS_SPEC 124..366
+        CLASS_KW 124..129 "class"
+        MACRO_SPECIFIER 130..150
+          IDENT 130..150 "ABSL_MUST_USE_RESULT"
+        NAME 151..157
+          IDENT 151..157 "Status"
+        MEMBER_LIST 158..366
+          L_BRACE 158..159 "{"
+          ACCESS_SPEC 161..168
+            PUBLIC_KW 161..167 "public"
+            COLON 167..168 ":"
+          FUNCTION_DEF 171..232
+            SPECIFIERS 171..204
+              MACRO_SPECIFIER 171..199
+                IDENT 171..199 "ABSL_ATTRIBUTE_ALWAYS_INLINE"
+              BOOL_KW 200..204 "bool"
+            FUNCTION_DECLARATOR 205..215
+              NAME 205..207
+                IDENT 205..207 "ok"
+              PARAM_LIST 207..209
+                L_PAREN 207..208 "("
+                R_PAREN 208..209 ")"
+              CONST_KW 210..215 "const"
+            COMPOUND_STMT 216..232
+              L_BRACE 216..217 "{"
+              RETURN_STMT 218..230
+                RETURN_KW 218..224 "return"
+                LITERAL 225..229
+                  TRUE_KW 225..229 "true"
+                SEMICOLON 229..230 ";"
+              R_BRACE 231..232 "}"
+          DECLARATION 235..270
+            SPECIFIERS 235..256
+              MACRO_SPECIFIER 235..251
+                IDENT 235..251 "LLVM_DUMP_METHOD"
+              VOID_KW 252..256 "void"
+            INIT_DECLARATOR 257..269
+              FUNCTION_DECLARATOR 257..269
+                NAME 257..261
+                  IDENT 257..261 "dump"
+                PARAM_LIST 261..263
+                  L_PAREN 261..262 "("
+                  R_PAREN 262..263 ")"
+                CONST_KW 264..269 "const"
+            SEMICOLON 269..270 ";"
+          DECLARATION 273..328
+            SPECIFIERS 273..276
+              INT_KW 273..276 "int"
+            INIT_DECLARATOR 276..327
+              POINTER_DECLARATOR 276..297
+                STAR 276..277 "*"
+                MACRO_SPECIFIER 278..290
+                  IDENT 278..290 "absl_nonnull"
+                FUNCTION_DECLARATOR 291..297
+                  NAME 291..295
+                    IDENT 291..295 "data"
+                  PARAM_LIST 295..297
+                    L_PAREN 295..296 "("
+                    R_PAREN 296..297 ")"
+              MACRO_SPECIFIER 298..327
+                IDENT 298..327 "ABSL_ATTRIBUTE_LIFETIME_BOUND"
+            SEMICOLON 327..328 ";"
+          MACRO_INVOCATION 331..364
+            IDENT 331..355 "DISALLOW_COPY_AND_ASSIGN"
+            TOKEN_TREE 355..363
+              L_PAREN 355..356 "("
+              IDENT 356..362 "Status"
+              R_PAREN 362..363 ")"
+            SEMICOLON 363..364 ";"
+          R_BRACE 365..366 "}"
+    SEMICOLON 366..367 ";"
+  FUNCTION_DEF 369..534
+    FUNCTION_DECLARATOR 369..389
+      NAME 369..373
+        IDENT 369..373 "TEST"
+      PARAM_LIST 373..389
+        L_PAREN 373..374 "("
+        PARAM 374..384
+          SPECIFIERS 374..384
+            TYPEDEF_NAME 374..384
+              IDENT 374..384 "StatusTest"
+        COMMA 384..385 ","
+        PARAM 386..388
+          SPECIFIERS 386..388
+            TYPEDEF_NAME 386..388
+              IDENT 386..388 "Ok"
+        R_PAREN 388..389 ")"
+    COMPOUND_STMT 390..534
+      L_BRACE 390..391 "{"
+      EXPR_STMT 394..421
+        CALL_EXPR 394..420
+          NAME_REF 394..405
+            IDENT 394..405 "EXPECT_TRUE"
+          ARG_LIST 405..420
+            L_PAREN 405..406 "("
+            CALL_EXPR 406..419
+              FIELD_EXPR 406..417
+                CALL_EXPR 406..414
+                  NAME_REF 406..412
+                    IDENT 406..412 "Status"
+                  ARG_LIST 412..414
+                    L_PAREN 412..413 "("
+                    R_PAREN 413..414 ")"
+                DOT 414..415 "."
+                NAME 415..417
+                  IDENT 415..417 "ok"
+              ARG_LIST 417..419
+                L_PAREN 417..418 "("
+                R_PAREN 418..419 ")"
+            R_PAREN 419..420 ")"
+        SEMICOLON 420..421 ";"
+      EXPR_STMT 424..455
+        CALL_EXPR 424..454
+          NAME_REF 424..436
+            IDENT 424..436 "EXPECT_DEATH"
+          ARG_LIST 436..454
+            L_PAREN 436..437 "("
+            MACRO_ARG 437..449
+              L_BRACE 437..438 "{"
+              IDENT 439..444 "abort"
+              L_PAREN 444..445 "("
+              R_PAREN 445..446 ")"
+              SEMICOLON 446..447 ";"
+              R_BRACE 448..449 "}"
+            COMMA 449..450 ","
+            LITERAL 451..453
+              STRING_LITERAL 451..453 "\"\""
+            R_PAREN 453..454 ")"
+        SEMICOLON 454..455 ";"
+      MACRO_STMT 458..483
+        NAME_REF 458..468
+          IDENT 458..468 "SCOPE_EXIT"
+        COMPOUND_STMT 469..483
+          L_BRACE 469..470 "{"
+          EXPR_STMT 471..481
+            CALL_EXPR 471..480
+              NAME_REF 471..478
+                IDENT 471..478 "cleanup"
+              ARG_LIST 478..480
+                L_PAREN 478..479 "("
+                R_PAREN 479..480 ")"
+            SEMICOLON 480..481 ";"
+          R_BRACE 482..483 "}"
+      EMPTY_STMT 483..484
+        SEMICOLON 483..484 ";"
+      EXPR_STMT 487..532
+        CALL_EXPR 487..531
+          NAME_REF 487..497
+            IDENT 487..497 "LLVM_DEBUG"
+          ARG_LIST 497..531
+            L_PAREN 497..498 "("
+            BINARY_EXPR 498..530
+              BINARY_EXPR 498..522
+                BINARY_EXPR 498..516
+                  CALL_EXPR 498..504
+                    NAME_REF 498..502
+                      IDENT 498..502 "dbgs"
+                    ARG_LIST 502..504
+                      L_PAREN 502..503 "("
+                      R_PAREN 503..504 ")"
+                  LT2 505..507 "<<"
+                  LITERAL 508..516
+                    STRING_LITERAL 508..516 "\"value \""
+                LT2 517..519 "<<"
+                LITERAL 520..522
+                  INT_LITERAL 520..522 "42"
+              LT2 523..525 "<<"
+              LITERAL 526..530
+                STRING_LITERAL 526..530 "\"\\n\""
+            R_PAREN 530..531 ")"
+        SEMICOLON 531..532 ";"
+      R_BRACE 533..534 "}"
+  MACRO_INVOCATION 536..572
+    IDENT 536..545 "BENCHMARK"
+    TOKEN_TREE 545..556
+      L_PAREN 545..546 "("
+      IDENT 546..555 "BM_Format"
+      R_PAREN 555..556 ")"
+    ARROW 556..558 "->"
+    IDENT 558..563 "Range"
+    TOKEN_TREE 563..571
+      L_PAREN 563..564 "("
+      INT_LITERAL 564..565 "8"
+      COMMA 565..566 ","
+      INT_LITERAL 567..570 "512"
+      R_PAREN 570..571 ")"
+    SEMICOLON 571..572 ";"
+  IFDEF_DIRECTIVE 574..592
+    HASH 574..575 "#"
+    IDENT 575..580 "ifdef"
+    NAME 581..592
+      IDENT 581..592 "__cplusplus"
+  LINKAGE_SPEC 593..650
+    EXTERN_KW 593..599 "extern"
+    STRING_LITERAL 600..603 "\"C\""
+    DECLARATION_LIST 604..650
+      L_BRACE 604..605 "{"
+      ENDIF_DIRECTIVE 606..612
+        HASH 606..607 "#"
+        IDENT 607..612 "endif"
+      DECLARATION 613..629
+        SPECIFIERS 613..616
+          INT_KW 613..616 "int"
+        INIT_DECLARATOR 617..628
+          FUNCTION_DECLARATOR 617..628
+            NAME 617..622
+              IDENT 617..622 "c_api"
+            PARAM_LIST 622..628
+              L_PAREN 622..623 "("
+              PARAM 623..627
+                SPECIFIERS 623..627
+                  VOID_KW 623..627 "void"
+              R_PAREN 627..628 ")"
+        SEMICOLON 628..629 ";"
+      IFDEF_DIRECTIVE 630..648
+        HASH 630..631 "#"
+        IDENT 631..636 "ifdef"
+        NAME 637..648
+          IDENT 637..648 "__cplusplus"
+      R_BRACE 649..650 "}"
+  ENDIF_DIRECTIVE 651..657
+    HASH 651..652 "#"
+    IDENT 652..657 "endif"
+  MACRO_INVOCATION 659..677
+    IDENT 659..677 "ABSL_NAMESPACE_END"
+  EOF 678..678 ""

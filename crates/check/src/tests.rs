@@ -457,3 +457,24 @@ fn memory_stays_within_its_budget_and_keeps_what_is_used() {
     memory.insert(key(200), Analysis::default(), 600);
     assert!(memory.get(key(200)).is_none(), "an entry larger than half the budget is not kept");
 }
+
+#[test]
+fn a_shared_extension_goes_to_the_pack_with_more_files_of_its_own() {
+    let go = tx0_go_rules::pack;
+    let first = LanguagePack { extensions: &["a", "h"], rules: Vec::new(), ..go() };
+    let second = LanguagePack { extensions: &["b", "h"], rules: Vec::new(), ..go() };
+    let checker = crate::Checker::new(vec![first, second]);
+    let entry = |path: &str| Entry {
+        path: path.into(),
+        stat: Stat { size: 0, mtime_ns: 0, ctime_ns: 0, inode: 0 },
+        content: Fingerprint::from_bytes([0; 32]),
+    };
+    let chosen = |files: &[Entry]| {
+        let shares = checker.shares(files);
+        checker.pack_for("x.h", &shares).unwrap().extensions[0]
+    };
+    assert_eq!(chosen(&[]), "a", "the first on a tie");
+    assert_eq!(chosen(&[entry("1.b"), entry("2.b"), entry("3.a"), entry("x.h")]), "b");
+    assert_eq!(chosen(&[entry("1.a"), entry("2.b"), entry("3.a")]), "a");
+    assert!(checker.pack_for("x.c", &[0, 0]).is_none());
+}
