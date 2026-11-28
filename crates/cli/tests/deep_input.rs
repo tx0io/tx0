@@ -4,6 +4,7 @@
 //! that compares every operand with every other takes time that grows with the square of
 //! the chain, which on generated code is as bad as a hang.
 
+use std::fmt::Write as _;
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -353,7 +354,13 @@ fn secret_rules_survive_long_lines() {
     survives(&tx0_secrets_rules::pack_with(tx0_secrets_rules::rules()), "a.env", |n| {
         vec![
             ("long line".into(), format!("KEY={}\n", "a".repeat(n * 4))),
-            ("many assignments".into(), (0..n).map(|i| format!("TOKEN_{i}=x{i}\n")).collect()),
+            (
+                "many assignments".into(),
+                (0..n).fold(String::new(), |mut s, i| {
+                    let _ = writeln!(s, "TOKEN_{i}=x{i}");
+                    s
+                }),
+            ),
         ]
     });
 }
