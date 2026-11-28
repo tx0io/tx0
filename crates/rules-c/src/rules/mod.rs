@@ -27,9 +27,11 @@ mod auto_storage_class;
 mod bit_field_of_narrow_type;
 mod bitwise_operator_on_truth_values;
 mod bitwise_precedence;
+mod block_address_escapes;
 mod boolean_expression_complexity;
 mod boolean_literal_comparison;
 mod boolean_returned_through_if;
+mod build_time_macro;
 mod calloc_size_first;
 mod case_label_in_nested_block;
 mod case_range;
@@ -54,6 +56,8 @@ mod comparison_outside_type_range;
 mod comparison_result_as_one;
 mod conditional_directive_depth;
 mod conditional_without_middle;
+mod confusable_name;
+mod const_value_parameter_in_declaration;
 mod constant_assignment_condition;
 mod constant_if_condition;
 mod constant_index_out_of_bounds;
@@ -68,6 +72,7 @@ mod dead_store;
 mod deep_pointer_nesting;
 mod default_not_last;
 mod defined_in_macro_body;
+mod diagnostic_pragma_not_restored;
 mod direct_recursion;
 mod directive_extra_tokens;
 mod directive_in_macro_arguments;
@@ -85,12 +90,14 @@ mod empty_function_body;
 mod empty_if_body;
 mod empty_loop_body;
 mod empty_parameter_list;
+mod empty_struct;
 mod endif_comment_mismatch;
 mod enum_partly_initialized;
 mod enumerator_value_repeated;
 mod erased_before_free;
 mod errno_declared_by_hand;
 mod errno_not_cleared;
+mod exit_status_out_of_range;
 mod expression_without_effect;
 mod extern_declaration_in_source;
 mod extern_in_block;
@@ -102,6 +109,7 @@ mod fixed_temporary_path;
 mod floating_equality;
 mod floating_loop_counter;
 mod flush_input_stream;
+mod for_without_init_or_step;
 mod format_arguments;
 mod format_from_variable;
 mod free_non_heap;
@@ -110,6 +118,7 @@ mod function_count;
 mod function_declared_in_block;
 mod function_declared_twice;
 mod function_length;
+mod function_like_macro;
 mod gets;
 mod getwd;
 mod goto_backward;
@@ -123,6 +132,7 @@ mod header_name_undefined_character;
 mod hex_escape_swallows_digits;
 mod identical_branches;
 mod identical_operands;
+mod ignored_error_result;
 mod ignored_privilege_change;
 mod implicit_int_function;
 mod impossible_condition;
@@ -132,6 +142,7 @@ mod include_after_code;
 mod include_guard_defines_other_name;
 mod index_at_array_size;
 mod infinite_recursion;
+mod inline_assembly;
 mod inline_without_storage_class;
 mod insecure_temporary_file;
 mod integer_division_to_floating;
@@ -162,6 +173,7 @@ mod macro_redefined;
 mod macro_repeats_side_effect;
 mod macro_statements_unwrapped;
 mod macro_trailing_semicolon;
+mod magic_number;
 mod main_parameters_unusual;
 mod malloc_strlen;
 mod maybe_uninitialized_read;
@@ -175,11 +187,13 @@ mod missing_return_value;
 mod mixed_declarators;
 mod mixed_logical_operators;
 mod multi_character_constant;
+mod narrow_loop_counter;
 mod narrow_product_widened;
 mod negative_left_shift;
 mod nested_conditional;
 mod nested_loop_same_counter;
 mod nested_sizeof;
+mod nested_switch;
 mod nesting_depth;
 mod neutral_arithmetic;
 mod non_reentrant_function;
@@ -195,6 +209,7 @@ mod old_style_definition;
 mod one_element_trailing_array;
 mod open_create_without_mode;
 mod outdated_tls_protocol;
+mod overflow_check_relies_on_wrap;
 mod pack_pragma_not_restored;
 mod parameter_count;
 mod parameter_names_differ;
@@ -238,6 +253,7 @@ mod short_asymmetric_key;
 mod signal_function;
 mod signal_handler_unsafe_call;
 mod signed_one_bit_field;
+mod signed_unsigned_comparison;
 mod single_case_switch;
 mod size_of_larger_buffer;
 mod sizeof_array_parameter;
@@ -624,6 +640,22 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(pack_pragma_not_restored::PackPragmaNotRestored::new()),
         Box::new(hex_escape_swallows_digits::HexEscapeSwallowsDigits::new()),
         Box::new(unknown_escape_sequence::UnknownEscapeSequence::new()),
+        Box::new(function_like_macro::FunctionLikeMacro::new()),
+        Box::new(magic_number::MagicNumber::new()),
+        Box::new(nested_switch::NestedSwitch::new()),
+        Box::new(for_without_init_or_step::ForWithoutInitOrStep::new()),
+        Box::new(build_time_macro::BuildTimeMacro::new()),
+        Box::new(inline_assembly::InlineAssembly::new()),
+        Box::new(diagnostic_pragma_not_restored::DiagnosticPragmaNotRestored::new()),
+        Box::new(confusable_name::ConfusableName::new()),
+        Box::new(exit_status_out_of_range::ExitStatusOutOfRange::new()),
+        Box::new(ignored_error_result::IgnoredErrorResult::new()),
+        Box::new(overflow_check_relies_on_wrap::OverflowCheckReliesOnWrap::new()),
+        Box::new(narrow_loop_counter::NarrowLoopCounter::new()),
+        Box::new(signed_unsigned_comparison::SignedUnsignedComparison::new()),
+        Box::new(block_address_escapes::BlockAddressEscapes::new()),
+        Box::new(empty_struct::EmptyStruct::new()),
+        Box::new(const_value_parameter_in_declaration::ConstValueParameterInDeclaration::new()),
     ]
 }
 
