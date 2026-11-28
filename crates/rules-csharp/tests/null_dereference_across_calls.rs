@@ -144,7 +144,7 @@ public static class Text
 fn overloads_nullable_values_and_iterators() {
     example(
         "null-dereference-across-calls",
-        r#"
+        r"
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -209,6 +209,6 @@ public class Package
 {
     public List<string> Versions { get; set; }
 }
-"#,
+",
     );
 }
