@@ -255,6 +255,29 @@ impl Checker {
         &self.packs
     }
 
+    /// The one file of `request`, checked on this thread, without starting any, which costs
+    /// more than the check on a busy machine. Its one analysis to store waits in the queue
+    /// until the check is done.
+    fn check_alone(
+        &self,
+        request: &Request<'_>,
+        selections: &Selections,
+        environments: &[Option<Box<dyn Environment>>],
+        projects: &ProjectFiles,
+    ) -> io::Result<Vec<(usize, FileOutcome)>> {
+        let (sink, received) = mpsc::sync_channel::<(Fingerprint, Vec<u8>)>(WRITE_QUEUE);
+        let sink = request.cache.is_some().then_some(sink);
+        let outcome =
+            self.check_one(request, selections, environments, &request.files[0], projects, sink.as_ref());
+        drop(sink);
+        if let Some(cache) = request.cache {
+            for (key, encoded) in received.try_iter() {
+                let _ = cache.insert(key, &encoded);
+            }
+        }
+        outcome.map(|outcome| outcome.map(|o| vec![(0, o)]).unwrap_or_default())
+    }
+
     /// Checks the files of a request.
     ///
     /// # Panics
@@ -275,48 +298,57 @@ impl Checker {
         let mut order: Vec<usize> = (0..request.files.len()).collect();
         order.sort_by_key(|&i| std::cmp::Reverse(request.files[i].stat.size));
         let environments = self.environments(request.root);
-        let parts: Vec<io::Result<Vec<(usize, FileOutcome)>>> = thread::scope(|scope| {
-            // One thread writes the cache. The checking threads hand it what they encoded, so
-            // they never wait for each other on the store, and what the store keeps grows in
-            // one place rather than among the freed memory of every checking thread.
-            let (sink, received) = mpsc::sync_channel::<(Fingerprint, Vec<u8>)>(WRITE_QUEUE);
-            if let Some(cache) = request.cache {
-                scope.spawn(move || {
-                    for (key, encoded) in received {
-                        // A cache that cannot be written is not a reason to fail the check.
-                        let _ = cache.insert(key, &encoded);
-                    }
-                });
-            }
-            let handles: Vec<_> = (0..threads)
-                .map(|_| {
-                    let sink = request.cache.is_some().then(|| sink.clone());
-                    let (order, next) = (&order, &next);
-                    let (selections, environments, projects) = (&selections, &environments, &projects);
+        // One file, as a hook or an editor asks: checked on this thread, without starting
+        // any, which costs more than the check on a busy machine. Its one analysis to store
+        // waits in the queue until the check is done.
+        let inline = (threads == 1 && request.files.len() == 1)
+            .then(|| self.check_alone(request, &selections, &environments, &projects));
+        let parts: Vec<io::Result<Vec<(usize, FileOutcome)>>> = if let Some(part) = inline {
+            vec![part]
+        } else {
+            thread::scope(|scope| {
+                // One thread writes the cache. The checking threads hand it what they encoded, so
+                // they never wait for each other on the store, and what the store keeps grows in
+                // one place rather than among the freed memory of every checking thread.
+                let (sink, received) = mpsc::sync_channel::<(Fingerprint, Vec<u8>)>(WRITE_QUEUE);
+                if let Some(cache) = request.cache {
                     scope.spawn(move || {
-                        let mut done = Vec::new();
-                        loop {
-                            let Some(&i) = order.get(next.fetch_add(1, Ordering::Relaxed)) else {
-                                return Ok(done);
-                            };
-                            let entry = &request.files[i];
-                            if let Some(outcome) = self.check_one(
-                                request,
-                                selections,
-                                environments,
-                                entry,
-                                projects,
-                                sink.as_ref(),
-                            )? {
-                                done.push((i, outcome));
-                            }
+                        for (key, encoded) in received {
+                            // A cache that cannot be written is not a reason to fail the check.
+                            let _ = cache.insert(key, &encoded);
                         }
+                    });
+                }
+                let handles: Vec<_> = (0..threads)
+                    .map(|_| {
+                        let sink = request.cache.is_some().then(|| sink.clone());
+                        let (order, next) = (&order, &next);
+                        let (selections, environments, projects) = (&selections, &environments, &projects);
+                        scope.spawn(move || {
+                            let mut done = Vec::new();
+                            loop {
+                                let Some(&i) = order.get(next.fetch_add(1, Ordering::Relaxed)) else {
+                                    return Ok(done);
+                                };
+                                let entry = &request.files[i];
+                                if let Some(outcome) = self.check_one(
+                                    request,
+                                    selections,
+                                    environments,
+                                    entry,
+                                    projects,
+                                    sink.as_ref(),
+                                )? {
+                                    done.push((i, outcome));
+                                }
+                            }
+                        })
                     })
-                })
-                .collect();
-            drop(sink);
-            handles.into_iter().map(|h| h.join().expect("checking threads do not panic")).collect()
-        });
+                    .collect();
+                drop(sink);
+                handles.into_iter().map(|h| h.join().expect("checking threads do not panic")).collect()
+            })
+        };
         let mut outcomes = Vec::new();
         for part in parts {
             outcomes.extend(part?);
