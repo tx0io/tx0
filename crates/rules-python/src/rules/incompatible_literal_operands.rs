@@ -3,7 +3,7 @@ use tx0_python::kind::{
     BINARY_EXPR, DICT_EXPR, FLOAT, INT, LIST_EXPR, LITERAL, MINUS, PLUS, SET_EXPR, SLASH, STAR, STRING_LIT,
     TUPLE_EXPR,
 };
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -100,6 +100,10 @@ fn supported(op: tx0_syntax::SyntaxKind, a: Kind, b: Kind) -> bool {
 impl Rule for IncompatibleLiteralOperands {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[BINARY_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{CONDITIONAL_EXPR, IF_KW};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::syntax::unparen;
@@ -31,6 +31,10 @@ impl Default for ConditionalInsideConditional {
 impl Rule for ConditionalInsideConditional {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[CONDITIONAL_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

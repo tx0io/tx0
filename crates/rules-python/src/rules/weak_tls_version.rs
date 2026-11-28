@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::ATTRIBUTE_EXPR;
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::api::qualified;
@@ -49,6 +49,10 @@ const WEAK: &[&str] = &[
 impl Rule for WeakTlsVersion {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[ATTRIBUTE_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

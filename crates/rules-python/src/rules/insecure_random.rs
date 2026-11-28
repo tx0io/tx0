@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{ASSIGN_STMT, ATTRIBUTE_EXPR, CALL_EXPR, IDENT, NAME};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::api::{callee, callee_last};
@@ -49,6 +49,10 @@ const FUNCTIONS: &[&[u8]] = &[
 impl Rule for InsecureRandom {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[ASSIGN_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

@@ -3,7 +3,7 @@ use tx0_python::kind::{
     ANN_ASSIGN_STMT, BLOCK, CALL_EXPR, CLASS_DEF, DICT_COMP, DICT_EXPR, EQ, LIST_COMP, LIST_EXPR, SET_COMP,
     SET_EXPR,
 };
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::{Element, SyntaxNode};
 
 use super::info;
@@ -47,6 +47,10 @@ pub(crate) fn is_dataclass(scopes: &Scopes<'_>, class: SyntaxNode<'_>) -> bool {
 impl Rule for DataclassMutableDefault {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[CLASS_DEF])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

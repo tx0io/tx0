@@ -4,7 +4,7 @@ use tx0_python::kind::{
     COMPARE_EXPR, DICT_COMP, DICT_EXPR, FLOAT, IMAG, INT, IS_KW, LIST_COMP, LIST_EXPR, LITERAL, MINUS,
     NOT_KW, PLUS, SET_COMP, SET_EXPR, STRING_LIT, TUPLE_EXPR, UNARY_EXPR,
 };
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::{Element, SyntaxNode};
 
 use super::info;
@@ -41,6 +41,10 @@ impl Default for IsLiteral {
 impl Rule for IsLiteral {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[COMPARE_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

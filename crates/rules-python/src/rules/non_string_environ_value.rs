@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{ASSIGN_STMT, LITERAL, SUBSCRIPT_EXPR};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::api::{guess, qualified};
@@ -36,6 +36,10 @@ impl Default for NonStringEnvironValue {
 impl Rule for NonStringEnvironValue {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[ASSIGN_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

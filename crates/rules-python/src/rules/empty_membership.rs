@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{COMPARE_EXPR, DICT_EXPR, IN_KW, LIST_EXPR, NOT_KW, TUPLE_EXPR};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::{Element, SyntaxNode};
 
 use super::info;
@@ -37,6 +37,10 @@ fn empty_display(node: SyntaxNode<'_>) -> bool {
 impl Rule for EmptyMembership {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[COMPARE_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

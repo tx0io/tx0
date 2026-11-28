@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{AND_KW, BINARY_EXPR, EXCEPT_CLAUSE, OR_KW};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::syntax::{one_line, unparen};
@@ -31,6 +31,10 @@ impl Default for ExceptJoinedTypes {
 impl Rule for ExceptJoinedTypes {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[EXCEPT_CLAUSE])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

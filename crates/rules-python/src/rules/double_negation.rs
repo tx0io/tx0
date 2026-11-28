@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{NOT_KW, TILDE, UNARY_EXPR};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::syntax::unparen;
@@ -30,6 +30,10 @@ impl Default for DoubleNegation {
 impl Rule for DoubleNegation {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[UNARY_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

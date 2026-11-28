@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{ASSERT_STMT, DICT_EXPR, LIST_EXPR, SET_EXPR, STRING_LIT};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::syntax::{string_value, unparen};
@@ -34,6 +34,10 @@ impl Default for AssertAlwaysTrue {
 impl Rule for AssertAlwaysTrue {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[ASSERT_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {
