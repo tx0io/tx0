@@ -110,6 +110,15 @@ class Statics {
 }
 ",
             ),
+        ],
+    );
+}
+
+#[test]
+fn stubs_and_static_imports_are_left_alone() {
+    project_example(
+        "undeclared-method-call",
+        &[
             // A stub of a JDK type lists only what the project compiles against.
             (
                 "stub/java/lang/invoke/MethodHandle.java",

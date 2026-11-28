@@ -1813,10 +1813,9 @@ fn ending_in_noreturn(tokens: &[&[u8]], known: &[Vec<u8>]) -> Vec<Vec<u8>> {
                 if parens == 0
                     && i > 0
                     && tokens[i - 1].first().is_some_and(|c| c.is_ascii_alphabetic() || *c == b'_')
+                    && !tokens[i - 1].starts_with(b"__attribute")
                 {
-                    if !tokens[i - 1].starts_with(b"__attribute") {
-                        name.get_or_insert(tokens[i - 1]);
-                    }
+                    name.get_or_insert(tokens[i - 1]);
                 }
                 parens += 1;
             }
