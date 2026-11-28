@@ -21,11 +21,12 @@
 
 mod catalog;
 mod config;
+pub mod edit;
 mod quality;
 mod resolve;
 mod suggest;
 
-pub use catalog::{Catalog, Param, ParamValue, Preset, RuleInfo, Tier};
+pub use catalog::{Area, Catalog, Param, ParamValue, Preset, RuleInfo, Tier};
 pub use config::{Config, ConfigError, Gate, Level, Override, RuleSetting, Setting};
 pub use quality::{Conditions, CoverageReports, Duplicates};
 pub use resolve::{Effective, Reason, matches_any, resolve, resolve_key, resolve_rule};
