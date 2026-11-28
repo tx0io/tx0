@@ -21,8 +21,8 @@ fn regex_polynomial_backtracking() {
     example(
         "regex-polynomial-backtracking",
         r#"
-const a = /\s+$/; // want "quadratic time"
-const b = /^\s+$/;
+const a = /x\s*\s*$/; // want "quadratic time"
+const b = /\s+$/;
 "#,
     );
 }

@@ -115,7 +115,8 @@ fn found(cx: &Context<'_>) -> std::rc::Rc<Vec<Found>> {
 fn subjects<'a>(cx: &Context<'a>, pattern: SyntaxNode<'a>) -> Vec<SyntaxNode<'a>> {
     let mut uses = vec![pattern];
     if let Some(declarator) = pattern.parent().filter(|p| p.kind() == DECLARATOR)
-        && let Some(name) = declarator.first_child().filter(|n| n.kind() != pattern.kind()).map(|n| n.text())
+        && let Some(name) =
+            declarator.first_child().filter(|n| n.kind() != pattern.kind()).map(SyntaxNode::text)
     {
         uses.extend(cx.nodes_of(NAME_REF).filter(|r| r.text() == name));
     }

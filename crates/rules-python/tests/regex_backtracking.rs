@@ -24,7 +24,7 @@ fn regex_polynomial_backtracking() {
         r#"
 import re
 
-a = re.search(r"\s+$", text)  # want "quadratic time"
+a = re.search(r"x\s*\s*$", text)  # want "quadratic time"
 b = re.match(r"\s+$", text)
 "#,
     );

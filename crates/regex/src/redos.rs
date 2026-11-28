@@ -178,7 +178,15 @@ pub fn analyze(pattern: &Node, dialect: Dialect, options: Options, semantics: Se
         }
         tried += 1;
         if let Some(slow) = confirm(&program, semantics, &candidate, false) {
-            return Some(slow);
+            // A search tries every start position, which makes any pattern that scans to
+            // the end before failing quadratic, as `\s+$` and `.*x` are. Reported is only
+            // growth the pattern has from one position too, or of degree three or more.
+            let inherent = semantics != Semantics::Search
+                || matches!(slow.growth, Growth::Polynomial(d) if d >= 3)
+                || confirm(&program, Semantics::Prefix, &candidate, false).is_some();
+            if inherent {
+                return Some(slow);
+            }
         }
     }
     None
@@ -897,7 +905,7 @@ mod tests {
     #[test]
     fn polynomial_patterns() {
         for (pattern, semantics) in
-            [("a*a*b", Semantics::Full), ("\\s+$", Semantics::Search), (".*a.*b", Semantics::Full)]
+            [("a*a*b", Semantics::Full), ("x\\s*\\s*$", Semantics::Search), (".*a.*b", Semantics::Full)]
         {
             assert!(
                 matches!(growth(pattern, semantics), Some(Growth::Polynomial(_))),
@@ -922,6 +930,8 @@ mod tests {
         ] {
             assert_eq!(growth(pattern, Semantics::Full).filter(|_| pattern != "(a+)+"), None, "{pattern}");
         }
+        // Quadratic only through the start positions a search tries: not reported.
+        assert_eq!(growth("\\s+$", Semantics::Search), None);
         // Found at once on any input, so never slow.
         assert_eq!(growth("(a+)+", Semantics::Search), None);
         assert_eq!(growth("(a+)+", Semantics::Prefix), None);

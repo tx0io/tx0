@@ -110,7 +110,9 @@ impl Walker<'_> {
                 self.walk(m, held);
             }
             if let Some(lock) = &lock {
-                self.method.direct.push((lock.clone(), held.clone(), node.id()));
+                // Reported at the monitor, whose text does not change with the block.
+                let at = monitor.map_or(node.id(), SyntaxNode::id);
+                self.method.direct.push((lock.clone(), held.clone(), at));
                 held.push(lock.clone());
             }
             if let Some(block) = node.child(BLOCK) {
@@ -195,12 +197,13 @@ fn acquisitions(class: SyntaxNode<'_>, class_name: &str) -> Vec<Acquire> {
             method: Method::default(),
             by_name: &by_name,
         };
-        w.method.name = name_of(*m).unwrap_or("the constructor").to_owned();
+        name_of(*m).unwrap_or("the constructor").clone_into(&mut w.method.name);
         let mut held = Vec::new();
         if m.kind() == METHOD_DECL && has_modifier(*m, SYNCHRONIZED_KW) {
             let lock =
                 if has_modifier(*m, STATIC_KW) { format!("{class_name}.class") } else { "this".to_owned() };
-            w.method.direct.push((lock.clone(), Vec::new(), m.id()));
+            let at = m.child(tx0_java::kind::NAME).map_or(m.id(), SyntaxNode::id);
+            w.method.direct.push((lock.clone(), Vec::new(), at));
             held.push(lock);
         }
         if let Some(body) = m.child(BLOCK) {

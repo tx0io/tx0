@@ -129,10 +129,10 @@ fn usage<'a>(cx: &Context<'a>, call: SyntaxNode<'a>, function: &str) -> (Semanti
     if let Some(assign) = call.parent().filter(|p| p.kind() == ASSIGN_STMT)
         && let Some(target) = assign.first_child().filter(|t| t.kind() == NAME || t.kind() == ATTRIBUTE_EXPR)
     {
-        let name = target.last_token().map(|t| t.text()).unwrap_or_default();
+        let name = target.last_token().map(tx0_syntax::SyntaxToken::text).unwrap_or_default();
         receivers.extend(
             cx.nodes_of(ATTRIBUTE_EXPR)
-                .filter_map(|a| a.first_child())
+                .filter_map(SyntaxNode::first_child)
                 .filter(|r| r.kind() == NAME || r.kind() == ATTRIBUTE_EXPR)
                 .filter(|r| r.last_token().is_some_and(|t| t.text() == name))
                 .filter(|r| r.text() == target.text() || target.kind() == ATTRIBUTE_EXPR),
@@ -158,7 +158,7 @@ fn usage<'a>(cx: &Context<'a>, call: SyntaxNode<'a>, function: &str) -> (Semanti
     (semantics.unwrap_or(Semantics::Prefix), subjects)
 }
 
-/// Text that reads request input in Flask, Django, FastAPI and the standard library.
+/// Text that reads request input in Flask, Django and `FastAPI`.
 const INPUT: [&str; 14] = [
     "request.args",
     "request.form",

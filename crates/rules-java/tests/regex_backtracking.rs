@@ -27,7 +27,7 @@ fn regex_polynomial_backtracking() {
 import java.util.regex.Pattern;
 
 class Slow {
-  boolean a(String s) { return Pattern.compile("\\s+$").matcher(s).find(); } // want "quadratic time"
+  boolean a(String s) { return Pattern.compile("x\\s*\\s*$").matcher(s).find(); } // want "quadratic time"
   boolean b(String s) { return Pattern.compile("^\\s+$").matcher(s).find(); }
   boolean c(String s) { return s.matches("(a+)+b"); } // want "time"
 }
