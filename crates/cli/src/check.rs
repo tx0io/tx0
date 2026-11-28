@@ -660,8 +660,6 @@ impl tx0_diagnostics::SourceTexts for FileTexts<'_> {
     }
 }
 
-/// The text of the file at `path` below `root`, if it is still the one with the fingerprint
-/// the check recorded in `contents`.
 /// The spans of the findings that point at secrets, by path.
 pub(crate) type SecretSpans = BTreeMap<String, Vec<tx0_diagnostics::Span>>;
 
@@ -674,6 +672,8 @@ pub(crate) fn secret_spans(findings: &[Finding]) -> SecretSpans {
     spans
 }
 
+/// The text of the file at `path` below `root`, if it is still the one with the fingerprint
+/// the check recorded in `contents`.
 fn read_unchanged(
     root: &Path,
     path: &str,
