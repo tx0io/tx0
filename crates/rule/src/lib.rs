@@ -14,9 +14,11 @@ use std::path::Path;
 use std::rc::Rc;
 
 mod dispatch;
+mod names;
 pub mod testing;
 
 pub use dispatch::{Plan, Triggers};
+pub use names::NameIndex;
 
 use tx0_config::{Effective, Level, ParamValue, RuleInfo};
 use tx0_diagnostics::suppress::{self, Comment, Date, Directive, Problem};

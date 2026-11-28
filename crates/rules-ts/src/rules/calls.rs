@@ -1,8 +1,8 @@
 //! Calls of named functions, with their literal arguments and object options, as the
 //! convention and security rules look for them.
 
-use tx0_rule::Context;
-use tx0_syntax::{NodeId, SyntaxNode};
+use tx0_rule::{Context, NameIndex};
+use tx0_syntax::SyntaxNode;
 use tx0_ts::kind::{
     ARG_LIST, CALL_EXPR, INDEX_EXPR, MEMBER_EXPR, NAME_REF, NEW_EXPR, OBJECT_EXPR, PROPERTY,
     SHORTHAND_PROPERTY, STRING, THIS_EXPR,
@@ -12,20 +12,12 @@ use crate::syntax::{Constant, constant, member_name_token, unparen};
 
 /// The calls and `new` expressions of a file by the last name of their callee, so that a
 /// rule looking for `createHash` pays only for the calls of that name.
-pub(super) struct CallIndex {
-    /// Sorted by name.
-    calls: Vec<(Box<[u8]>, NodeId)>,
-}
+pub(super) struct CallIndex(NameIndex);
 
 impl CallIndex {
     fn new(cx: &Context<'_>) -> Self {
-        let mut calls: Vec<(Box<[u8]>, NodeId)> = cx
-            .nodes_of(CALL_EXPR)
-            .chain(cx.nodes_of(NEW_EXPR))
-            .filter_map(|call| Some((name(call)?.into(), call.id())))
-            .collect();
-        calls.sort();
-        Self { calls }
+        let calls = cx.nodes_of(CALL_EXPR).chain(cx.nodes_of(NEW_EXPR));
+        Self(NameIndex::new(calls.filter_map(|call| Some((name(call)?, call.id())))))
     }
 }
 
@@ -33,19 +25,9 @@ impl CallIndex {
 /// text order.
 pub(super) fn named<'a>(cx: &Context<'a>, names: &[&str]) -> Vec<SyntaxNode<'a>> {
     let index = cx.shared(|_| CallIndex::new(cx));
+    let names: Vec<&[u8]> = names.iter().map(|n| n.as_bytes()).collect();
     let tree = cx.tree();
-    let mut out = Vec::new();
-    for name in names {
-        let start = index.calls.partition_point(|(n, _)| &**n < name.as_bytes());
-        out.extend(
-            index.calls[start..]
-                .iter()
-                .take_while(|(n, _)| &**n == name.as_bytes())
-                .map(|(_, id)| tree.node(*id)),
-        );
-    }
-    out.sort_by_key(|n| n.id().0);
-    out
+    index.0.named(&names).into_iter().map(|id| tree.node(id)).collect()
 }
 
 /// The last name of the callee of a call or `new` expression, as `createHash` in
