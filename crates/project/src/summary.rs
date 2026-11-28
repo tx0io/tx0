@@ -869,12 +869,9 @@ impl Builder {
     /// Starts the summary of a file of `text`, whose package or module is `module`.
     #[must_use]
     pub fn new(family: Family, module: &str, text: &str) -> Self {
-        let mut lines = Vec::new();
-        for (i, b) in text.bytes().enumerate() {
-            if b == b'\n' {
-                lines.push(u32::try_from(i).unwrap_or(u32::MAX));
-            }
-        }
+        // Searching for a character uses the vectorized byte search of the standard library.
+        let lines: Vec<u32> =
+            text.match_indices('\n').map(|(i, _)| u32::try_from(i).unwrap_or(u32::MAX)).collect();
         let mut builder = Self {
             family,
             flags: 0,

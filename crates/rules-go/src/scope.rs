@@ -16,8 +16,8 @@
 //! a function named like a builtin, as older code did with `min` and `max`, so a rule
 //! that relies on a builtin answer should be one where that would be harmless.
 
-use std::collections::HashMap;
 use std::rc::Rc;
+use tx0_syntax::FastMap;
 
 use tx0_go::kind::{
     ALIAS_SPEC, BINARY_EXPR, BLOCK, BREAK_STMT, CASE_CLAUSE, COLON_EQ, COMM_CLAUSE, CONST_DECL, CONST_SPEC,
@@ -368,7 +368,7 @@ struct Walker<'a> {
     out: Resolution,
     /// For each name, its visible declarations, innermost last, with the depth of the
     /// block that declares each.
-    bindings: HashMap<&'a [u8], Vec<(usize, Ref)>>,
+    bindings: FastMap<&'a [u8], Vec<(usize, Ref)>>,
     /// The names declared by each open block; the file and package blocks are the first.
     blocks: Vec<Vec<&'a [u8]>>,
     labels: Vec<LabelFrame<'a>>,
@@ -382,7 +382,7 @@ impl<'a> Walker<'a> {
         Self {
             tree,
             out: Resolution::default(),
-            bindings: HashMap::new(),
+            bindings: FastMap::default(),
             blocks: vec![Vec::new()],
             labels: Vec::new(),
             universe: true,

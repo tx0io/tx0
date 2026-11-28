@@ -87,16 +87,19 @@ pub(crate) fn summarize(cx: &Context<'_>) -> Summary {
             b.import(&spec, "*", "", flag::AUGMENT, anchor);
         }
     }
-    for call in cx.nodes_of(CALL_EXPR) {
-        let callee = call.first_child();
-        if callee.is_some_and(|c| c.kind() == NAME_REF && c.text() == b"require")
-            && let Some(spec) = first_string_argument(call)
-        {
-            let anchor = anchor(cx, &mut b, call);
-            b.import(&spec, "*", "", flag::REQUIRE, anchor);
-        }
-        if callee.is_some_and(|c| c.kind() == NAME_REF && c.text() == b"define") {
-            b.set_flags(flag::OPEN_EXPORTS);
+    // Most files call neither, and searching the text is cheaper than looking at every call.
+    if cx.text().contains("require") || cx.text().contains("define") {
+        for call in cx.nodes_of(CALL_EXPR) {
+            let callee = call.first_child();
+            if callee.is_some_and(|c| c.kind() == NAME_REF && c.text() == b"require")
+                && let Some(spec) = first_string_argument(call)
+            {
+                let anchor = anchor(cx, &mut b, call);
+                b.import(&spec, "*", "", flag::REQUIRE, anchor);
+            }
+            if callee.is_some_and(|c| c.kind() == NAME_REF && c.text() == b"define") {
+                b.set_flags(flag::OPEN_EXPORTS);
+            }
         }
     }
     for call in cx.nodes_of(IMPORT_CALL) {
@@ -105,11 +108,13 @@ pub(crate) fn summarize(cx: &Context<'_>) -> Summary {
             b.import(&spec, "*", "", flag::DYNAMIC, anchor);
         }
     }
-    let commonjs = cx.nodes_of(NAME_REF).any(|n| n.text() == b"exports")
-        || cx.nodes_of(MEMBER_EXPR).any(|m| {
-            m.first_child().is_some_and(|o| o.kind() == NAME_REF && o.text() == b"module")
-                && m.last_token().is_some_and(|t| t.text() == b"exports")
-        });
+    // Both need a token `exports`, which most files do not have.
+    let commonjs = cx.text().contains("exports")
+        && (cx.nodes_of(NAME_REF).any(|n| n.text() == b"exports")
+            || cx.nodes_of(MEMBER_EXPR).any(|m| {
+                m.first_child().is_some_and(|o| o.kind() == NAME_REF && o.text() == b"module")
+                    && m.last_token().is_some_and(|t| t.text() == b"exports")
+            }));
     if commonjs {
         b.set_flags(flag::OPEN_EXPORTS);
     }
