@@ -27,7 +27,7 @@ impl LoopConditionNeverChanges {
     pub(crate) fn new() -> Self {
         Self(info(
             "frozen-loop-condition",
-            Tier::Default,
+            Tier::Strict,
             Level::Error,
             &["bug"],
             "a loop tests only local variables that the loop never changes, so once entered it never ends",

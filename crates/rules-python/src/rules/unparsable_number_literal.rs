@@ -18,7 +18,7 @@ impl UnparsableNumberLiteral {
     pub(crate) fn new() -> Self {
         Self(info(
             "unparsable-number-literal",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "`int` or `float` is given a string literal it cannot read as a number",

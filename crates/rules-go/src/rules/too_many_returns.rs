@@ -1,6 +1,6 @@
 use tx0_config::{Level, Param, ParamValue, RuleInfo, Tier};
 use tx0_go::kind::{BLOCK, FUNC_DECL, IDENT, RETURN_STMT};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::syntax::enclosing_function;
@@ -41,6 +41,10 @@ impl Default for TooManyReturns {
 impl Rule for TooManyReturns {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[FUNC_DECL])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

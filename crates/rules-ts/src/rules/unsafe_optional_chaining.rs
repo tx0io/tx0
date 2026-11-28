@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 use tx0_ts::kind::{
     ARG_LIST, ARRAY_EXPR, ARRAY_PATTERN, CALL_EXPR, DECLARATOR, EQ, FOR_OF_STMT, HERITAGE_TYPE, INDEX_EXPR,
@@ -25,7 +25,7 @@ impl UnsafeOptionalChaining {
     pub(crate) fn new() -> Self {
         Self(info(
             "unsafe-optional-chaining",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "a `?.` chain ends where `undefined` throws a `TypeError`",
@@ -42,6 +42,10 @@ impl Default for UnsafeOptionalChaining {
 impl Rule for UnsafeOptionalChaining {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::ALWAYS.text(&["?."])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

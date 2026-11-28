@@ -1,6 +1,6 @@
 use tx0_c::kind::{CALL_EXPR, NAME_REF};
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::{as_written, info, known_function, library_function};
@@ -24,7 +24,7 @@ impl FormatArguments {
     pub(crate) fn new() -> Self {
         Self(info(
             "format-arguments",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "a format string of `printf` and its arguments do not match",
@@ -45,6 +45,10 @@ const FUNCTIONS: [(&str, usize); 5] =
 impl Rule for FormatArguments {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[tx0_c::kind::CALL_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

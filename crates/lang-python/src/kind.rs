@@ -63,6 +63,7 @@
 //! YIELD_EXPR     = 'yield' ['from' Expr | Expr]
 //! ```
 
+use tx0_syntax::scan::Keywords;
 use tx0_syntax::{SyntaxKind, TokenSet};
 
 tx0_syntax::kinds! {
@@ -286,48 +287,46 @@ pub(crate) const TEXT_KINDS: TokenSet = TokenSet::new(&[
     SyntaxKind::UNKNOWN,
 ]);
 
+/// The keywords by spelling.
+static KEYWORD_TABLE: Keywords<35> = Keywords::new([
+    (b"False", FALSE_KW),
+    (b"None", NONE_KW),
+    (b"True", TRUE_KW),
+    (b"and", AND_KW),
+    (b"as", AS_KW),
+    (b"assert", ASSERT_KW),
+    (b"async", ASYNC_KW),
+    (b"await", AWAIT_KW),
+    (b"break", BREAK_KW),
+    (b"class", CLASS_KW),
+    (b"continue", CONTINUE_KW),
+    (b"def", DEF_KW),
+    (b"del", DEL_KW),
+    (b"elif", ELIF_KW),
+    (b"else", ELSE_KW),
+    (b"except", EXCEPT_KW),
+    (b"finally", FINALLY_KW),
+    (b"for", FOR_KW),
+    (b"from", FROM_KW),
+    (b"global", GLOBAL_KW),
+    (b"if", IF_KW),
+    (b"import", IMPORT_KW),
+    (b"in", IN_KW),
+    (b"is", IS_KW),
+    (b"lambda", LAMBDA_KW),
+    (b"nonlocal", NONLOCAL_KW),
+    (b"not", NOT_KW),
+    (b"or", OR_KW),
+    (b"pass", PASS_KW),
+    (b"raise", RAISE_KW),
+    (b"return", RETURN_KW),
+    (b"try", TRY_KW),
+    (b"while", WHILE_KW),
+    (b"with", WITH_KW),
+    (b"yield", YIELD_KW),
+]);
+
+/// The keyword spelled `word`, if any.
 pub(crate) fn keyword(word: &[u8]) -> Option<SyntaxKind> {
-    // Keywords are two to eight bytes long and start with a letter that is lowercase,
-    // except for the three constants.
-    if !(2..=8).contains(&word.len()) || !(word[0].is_ascii_lowercase() || b"FNT".contains(&word[0])) {
-        return None;
-    }
-    Some(match word {
-        b"False" => FALSE_KW,
-        b"None" => NONE_KW,
-        b"True" => TRUE_KW,
-        b"and" => AND_KW,
-        b"as" => AS_KW,
-        b"assert" => ASSERT_KW,
-        b"async" => ASYNC_KW,
-        b"await" => AWAIT_KW,
-        b"break" => BREAK_KW,
-        b"class" => CLASS_KW,
-        b"continue" => CONTINUE_KW,
-        b"def" => DEF_KW,
-        b"del" => DEL_KW,
-        b"elif" => ELIF_KW,
-        b"else" => ELSE_KW,
-        b"except" => EXCEPT_KW,
-        b"finally" => FINALLY_KW,
-        b"for" => FOR_KW,
-        b"from" => FROM_KW,
-        b"global" => GLOBAL_KW,
-        b"if" => IF_KW,
-        b"import" => IMPORT_KW,
-        b"in" => IN_KW,
-        b"is" => IS_KW,
-        b"lambda" => LAMBDA_KW,
-        b"nonlocal" => NONLOCAL_KW,
-        b"not" => NOT_KW,
-        b"or" => OR_KW,
-        b"pass" => PASS_KW,
-        b"raise" => RAISE_KW,
-        b"return" => RETURN_KW,
-        b"try" => TRY_KW,
-        b"while" => WHILE_KW,
-        b"with" => WITH_KW,
-        b"yield" => YIELD_KW,
-        _ => return None,
-    })
+    KEYWORD_TABLE.get(word)
 }

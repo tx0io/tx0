@@ -106,19 +106,40 @@ fn build(root: &Path, options: &Options) -> Result<PathBuf, String> {
     }
 
     eprintln!("pgo: building the optimized binary");
-    cargo_build(
-        root,
-        &options.target,
-        &work.join("optimized"),
-        &format!("-Cprofile-use={}", merged.display()),
+    // Cargo does not see a change of the profiles it is given, so a build left from other
+    // profiles would be reused; the optimized build always starts from nothing.
+    let optimized = work.join("optimized");
+    let _ = fs::remove_dir_all(&optimized);
+    cargo_build(root, &options.target, &optimized, &format!("-Cprofile-use={}", merged.display())).and_then(
+        |built| {
+            let out = work.join(&options.target).join("dist");
+            fs::create_dir_all(&out).map_err(|e| format!("{}: {e}", out.display()))?;
+            let dest = out.join(built.file_name().unwrap_or_default());
+            fs::copy(&built, &dest).map_err(|e| format!("{}: {e}", dest.display()))?;
+            strip(&dest, &options.target)?;
+            Ok(dest)
+        },
     )
-    .and_then(|built| {
-        let out = work.join(&options.target).join("dist");
-        fs::create_dir_all(&out).map_err(|e| format!("{}: {e}", out.display()))?;
-        let dest = out.join(built.file_name().unwrap_or_default());
-        fs::copy(&built, &dest).map_err(|e| format!("{}: {e}", dest.display()))?;
-        Ok(dest)
-    })
+}
+
+/// Removes the symbols of a finished binary, which the dist profile leaves in (see its
+/// comment in Cargo.toml): `llvm-strip` from the `llvm-tools` component for Linux, the
+/// system's `strip -x` for macOS, before any signing. Windows binaries carry no debug
+/// information to remove.
+fn strip(binary: &Path, target: &str) -> Result<(), String> {
+    let mut command = if target.contains("linux") {
+        let mut command = Command::new(llvm_tool("llvm-strip")?);
+        command.arg("--strip-all");
+        command
+    } else if target.contains("apple") {
+        let mut command = Command::new("strip");
+        command.arg("-x");
+        command
+    } else {
+        return Ok(());
+    };
+    let status = command.arg(binary).status().map_err(|e| format!("strip: {e}"))?;
+    if status.success() { Ok(()) } else { Err(format!("stripping {} failed", binary.display())) }
 }
 
 /// Builds `tx0` with the dist profile and extra compiler flags, and returns the binary.
@@ -180,12 +201,17 @@ fn host() -> Result<String, String> {
 
 /// `llvm-profdata` of the active toolchain, from the `llvm-tools` component.
 fn llvm_profdata() -> Result<PathBuf, String> {
+    llvm_tool("llvm-profdata")
+}
+
+/// A tool of the `llvm-tools` component of the active toolchain.
+fn llvm_tool(name: &str) -> Result<PathBuf, String> {
     let sysroot = rustc(&["--print", "sysroot"])?;
     let path = Path::new(&sysroot)
         .join("lib/rustlib")
         .join(host()?)
         .join("bin")
-        .join(format!("llvm-profdata{}", env::consts::EXE_SUFFIX));
+        .join(format!("{name}{}", env::consts::EXE_SUFFIX));
     if path.is_file() {
         Ok(path)
     } else {

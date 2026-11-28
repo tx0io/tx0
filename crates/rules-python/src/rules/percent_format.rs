@@ -3,7 +3,7 @@ use tx0_python::kind::{
     BINARY_EXPR, DICT_ENTRY, DICT_EXPR, LIST_EXPR, LITERAL, PERCENT, SET_EXPR, STARRED_EXPR, STRING_LIT,
     TUPLE_EXPR,
 };
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -42,6 +42,10 @@ impl Default for PercentFormat {
 impl Rule for PercentFormat {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[BINARY_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

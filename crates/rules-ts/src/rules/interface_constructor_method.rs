@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_ts::kind::{CONSTRUCTOR_KW, METHOD_SIGNATURE, OBJECT_TYPE};
 
 use super::info;
@@ -34,6 +34,10 @@ impl Default for InterfaceConstructorMethod {
 impl Rule for InterfaceConstructorMethod {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[METHOD_SIGNATURE])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

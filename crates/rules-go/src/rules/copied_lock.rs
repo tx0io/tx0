@@ -5,7 +5,7 @@ use tx0_go::kind::{
     RANGE_CLAUSE, RECEIVER, SELECTOR_EXPR, SHORT_VAR_DECL, SLICE_TYPE, STAR, STRUCT_TYPE, TYPE_NAME,
     TYPE_PARAMS, TYPE_SPEC, UNARY_EXPR, VAR_SPEC,
 };
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::{SyntaxNode, SyntaxToken};
 
 use super::info;
@@ -55,6 +55,10 @@ const MAX_DEPTH: u8 = 8;
 impl Rule for CopiedLock {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::ALWAYS.imports(&["sync"])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

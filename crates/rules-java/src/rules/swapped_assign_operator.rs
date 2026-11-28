@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{ASSIGN_EXPR, BANG, EQ, MINUS, PLUS, PREFIX_EXPR};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::syntax::{one_line, operation};
@@ -33,6 +33,10 @@ impl Default for SwappedAssignOperator {
 impl Rule for SwappedAssignOperator {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[ASSIGN_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

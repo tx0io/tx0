@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_go::kind::{FUNC_DECL, PARAM_DECL, PARAM_LIST, POINTER_TYPE, TYPE_NAME};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::scope::{self, Scopes};
@@ -36,6 +36,10 @@ impl Default for ContextNotFirst {
 impl Rule for ContextNotFirst {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[FUNC_DECL]).imports(&["context"])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

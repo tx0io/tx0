@@ -92,6 +92,18 @@ class Service {
 }
 "#,
     );
+    // `@NotNull` of a nullness checker is valid on a static field.
+    example(
+        "static-member-annotation",
+        "
+import org.example.annotations.NotNull;
+
+class Holder {
+  @NotNull
+  private static final Object LOCK = new Object();
+}
+",
+    );
 }
 
 #[test]

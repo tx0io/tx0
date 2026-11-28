@@ -2,7 +2,7 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{
     ARRAY_TYPE, DECLARATOR, FIELD_DECL, FINAL_KW, INTERFACE_DECL, NAME, PUBLIC_KW, STATIC_KW,
 };
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::decl::{has_modifier, owner_type};
@@ -37,6 +37,10 @@ impl Default for ExposedStaticState {
 impl Rule for ExposedStaticState {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[FIELD_DECL])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

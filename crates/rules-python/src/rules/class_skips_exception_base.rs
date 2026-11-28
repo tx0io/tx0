@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{ARG_LIST, CLASS_DEF, KEYWORD_ARG};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::metrics::{name_of, name_span};
@@ -34,6 +34,10 @@ impl Default for ClassSkipsExceptionBase {
 impl Rule for ClassSkipsExceptionBase {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[CLASS_DEF])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

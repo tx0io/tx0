@@ -1,7 +1,7 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::Applicability;
 use tx0_go::kind::{BANG_EQ, BINARY_EXPR, EQ_EQ, GT_EQ, LT, MINUS, UNARY_EXPR};
-use tx0_rule::{Context, Rule, replace};
+use tx0_rule::{Context, Rule, Triggers, replace};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -39,6 +39,10 @@ impl Default for IndexForContains {
 impl Rule for IndexForContains {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[BINARY_EXPR]).imports(&["strings", "bytes"])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

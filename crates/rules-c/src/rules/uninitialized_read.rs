@@ -29,7 +29,7 @@ impl UninitializedRead {
     pub(crate) fn new() -> Self {
         let mut info = info(
             "uninitialized-read",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug", "cwe-457"],
             "a local variable is read before any value is assigned to it",

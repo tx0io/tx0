@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 use tx0_ts::kind::{BINARY_EXPR, CALL_EXPR, IDENT, MEMBER_EXPR, NAME_REF};
 
@@ -24,7 +24,7 @@ impl IdenticalOperands {
     pub(crate) fn new() -> Self {
         Self(info(
             "identical-operands",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "both operands of an operator are the same",
@@ -43,6 +43,10 @@ const OPERATORS: [&str; 11] = ["&&", "||", "??", "<", "<=", ">", ">=", "-", "/",
 impl Rule for IdenticalOperands {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[BINARY_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

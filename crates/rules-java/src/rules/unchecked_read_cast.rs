@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{BYTE_KW, CAST_EXPR, CHAR_KW, PRIMITIVE_TYPE};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::syntax::{Call, one_line, unparen};
@@ -17,7 +17,7 @@ impl UncheckedReadCast {
     pub(crate) fn new() -> Self {
         Self(info(
             "unchecked-read-cast",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "the result of `read()` is cast to `char` or `byte` before the end of input is checked",
@@ -34,6 +34,10 @@ impl Default for UncheckedReadCast {
 impl Rule for UncheckedReadCast {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[CAST_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

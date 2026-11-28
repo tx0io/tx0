@@ -3,7 +3,7 @@ use tx0_python::kind::{
     DICT_COMP, DICT_EXPR, FUNCTION_DEF, LIST_COMP, LIST_EXPR, LITERAL, RETURN_STMT, SET_COMP, SET_EXPR,
     STRING_LIT, TUPLE_EXPR,
 };
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::defs::{class_of, own_nodes};
@@ -36,6 +36,10 @@ impl Default for IterMethodReturnsCollection {
 impl Rule for IterMethodReturnsCollection {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[FUNCTION_DEF])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

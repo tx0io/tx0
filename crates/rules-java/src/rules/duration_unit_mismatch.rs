@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::ARG_LIST;
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::facts::constant_of;
 use super::info;
@@ -48,6 +48,10 @@ const CONVERSIONS: [(&str, &str); 7] = [
 impl Rule for DurationUnitMismatch {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[ARG_LIST])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

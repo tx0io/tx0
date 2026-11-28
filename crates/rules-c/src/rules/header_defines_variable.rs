@@ -2,7 +2,7 @@ use tx0_c::kind::{
     DECLARATION, EQ, EXTERN_KW, INIT_DECLARATOR, SPECIFIERS, STATIC_KW, TRANSLATION_UNIT, TYPEDEF_KW,
 };
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::{has_extension, info};
 use crate::syntax::declarator_name;
@@ -39,6 +39,10 @@ impl Default for HeaderDefinesVariable {
 impl Rule for HeaderDefinesVariable {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[DECLARATION])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

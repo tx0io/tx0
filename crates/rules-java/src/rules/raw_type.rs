@@ -3,7 +3,7 @@ use tx0_java::kind::{
     CAST_EXPR, CLASS_LITERAL, CLASS_TYPE, EXTENDS_CLAUSE, IMPLEMENTS_CLAUSE, INSTANCEOF_EXPR, METHOD_REF,
     NAME_TOKENS, NEW_EXPR, TYPE_ARGS,
 };
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::scope::Scopes;
@@ -64,6 +64,10 @@ const GENERIC: [&str; 22] = [
 impl Rule for RawType {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[CLASS_TYPE])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

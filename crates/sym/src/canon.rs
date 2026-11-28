@@ -8,7 +8,7 @@ use crate::term::{Op, Sort, TermId, Terms, apply, mask};
 
 /// Sums with more summands than this are kept as they are built, so that building a long
 /// sum one summand at a time stays linear.
-const MAX_SUMMANDS: usize = 32;
+const MAX_SUMMANDS: usize = 8;
 
 impl Terms {
     pub(crate) fn canonical(&mut self, op: Op, sort: Sort, args: &[TermId]) -> TermId {
@@ -108,6 +108,17 @@ impl Terms {
     /// summands sorted by id, equal summands combined, the constant last.
     fn linear(&mut self, op: Op, sort: Sort, args: &[TermId]) -> TermId {
         let m = sort.mask();
+        // The common `x + k` and `x + y` of two atoms of a sum: already linear forms.
+        if op == Op::Add {
+            let atom = |t: TermId| !matches!(self.op(t), Op::Add | Op::Mul | Op::Const(..));
+            let (a, b) = self.ordered(args[0], args[1]);
+            match self.as_const(b) {
+                Some(0) => return a,
+                Some(_) if atom(a) => return self.intern(Op::Add, sort, &[a, b]),
+                None if atom(a) && atom(b) && a != b => return self.intern(Op::Add, sort, &[a, b]),
+                _ => {}
+            }
+        }
         let mut out = std::mem::take(&mut self.scratch);
         out.clear();
         let mut konst = 0u64;

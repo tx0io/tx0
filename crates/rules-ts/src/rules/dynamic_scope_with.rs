@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_ts::kind::{WITH_KW, WITH_STMT};
 
 use super::info;
@@ -31,6 +31,10 @@ impl Default for DynamicScopeWith {
 impl Rule for DynamicScopeWith {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[WITH_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

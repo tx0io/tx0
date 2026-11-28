@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::{Applicability, Edit};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 use tx0_ts::kind::{AWAIT_EXPR, AWAIT_KW, BLOCK, CATCH_CLAUSE, FINALLY_CLAUSE, RETURN_STMT, TRY_STMT};
 
@@ -37,6 +37,10 @@ impl Default for RedundantReturnAwait {
 impl Rule for RedundantReturnAwait {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[RETURN_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

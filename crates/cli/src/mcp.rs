@@ -1,13 +1,19 @@
 //! `tx0 mcp`: a tool server for coding agents, speaking the Model Context Protocol over
 //! standard input and output.
 //!
-//! The tools work on the tree the server was started for: `check` reports findings,
-//! `check_text` checks content that is not saved yet, `fix` previews or applies fixes by
-//! finding id, `explain` describes a rule or a finding, `suppress` writes a suppression
-//! comment, `rules` lists the rules and `status` summarizes the last check. When a tx0 server
-//! and a token are configured, `server_status` says what the server holds for the project.
-//! Results come as
-//! structured content and as text in the agent format, which is what clients show the model.
+//! The tools work on the tree the server was started for: `check_changed` reports what the
+//! agent introduced since the server started (its session) or since a git revision,
+//! `check` reports findings, `check_text` checks content that is not saved yet, `fix`
+//! applies or previews fixes by finding id, `explain` says why a finding matters and shows
+//! the corrected code, `suppress` writes a suppression comment, `rules_for` lists the rules
+//! that run on a file, `rules` lists all rules and `status` summarizes the last check and
+//! the session. When a tx0 server and a token are configured, `server_status` says what
+//! the server holds for the project. Results come as structured content and as text in the agent format, which is
+//! what clients show the model.
+//!
+//! When the server starts, it records the commit the tree is at and the files that are
+//! already changed, with their findings, so that `check_changed` leaves out what was there
+//! before the agent began. That runs beside the first requests.
 //! Every call works on the current state of the files; the checker stays in memory between
 //! calls, and unchanged files come from the cache, so an agent can call `check` after every
 //! edit.
@@ -20,10 +26,12 @@
 //! contents of files with findings are kept, up to a budget, while they do not change.
 
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write as _;
 use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::thread::JoinHandle;
 
 use tx0_check::Checker;
 use tx0_config::Config;
@@ -31,13 +39,16 @@ use tx0_diagnostics::{
     AgentReport, Finding, LineIndex, Severity, SourceTexts, Sources, Status, Summary, edit_hunks, finding_ids,
 };
 use tx0_fingerprint::Fingerprint;
-use tx0_index::{Entry, Index, Options as IndexOptions, Scope};
+use tx0_index::{Entry, Index, Scope};
 use tx0_json::{Number, Value};
 use tx0_rpc::{Error as RpcError, LineReader, Message, codes, write_line_framed};
 use tx0_sys::watch::{Event, Watcher};
 
+use crate::certainty::{self, Certainty};
 use crate::check::{Checked, Tree, server_checker};
+use crate::introduced::{self, Introduced};
 use crate::report::{Format, Options, Since};
+use crate::session::{FileBase, Session, Source};
 use crate::{Context, Error, State, Target, watch_below, within};
 
 /// Files without an analysis in memory above which a call opens the cache on disk.
@@ -45,7 +56,11 @@ const UNSEEN_FOR_STORE: usize = 16;
 
 const PROTOCOL_VERSIONS: [&str; 3] = ["2025-06-18", "2025-03-26", "2024-11-05"];
 
-const INSTRUCTIONS: &str = "tx0 is a static analyzer. Call `check` with `changed: true` after editing files: it reports the findings that are new in the uncommitted changes, each with an id, and a fix where one is known. Findings that existed before your change are not yours to fix unless asked. Apply a fix with `fix` (ids, apply: true), read about a finding with `explain`, and if a finding is wrong or intended, call `suppress` with a reason instead of writing suppression comments yourself. For content not saved yet, use `check_text`.";
+const INSTRUCTIONS: &str = "tx0 is a static analyzer. After editing files, call `check_changed`: it reports the problems your changes introduced in this session, each with an id, a one-line why and a fix where one is known; problems that were there before are left out and are not yours to fix unless asked. Findings under hints are less certain. Apply a fix with `fix` (id), see why and the corrected code with `explain` (id), and if a finding is wrong or intended, call `suppress` (id, reason) instead of writing suppression comments yourself. `rules_for` lists the rules that run on a file. For content not saved yet, use `check_text`.";
+
+/// Files already changed when the server starts whose findings it records, at most; the
+/// others are compared with the commit.
+const SNAPSHOT_LIMIT: usize = 500;
 
 /// Serves requests until the input ends.
 ///
@@ -61,6 +76,11 @@ pub fn serve(
     let root = tx0_sys::path::canonicalize(root).map_err(|e| Error::Io(root.to_owned(), e))?;
     let io = |e| Error::Io(PathBuf::from("<mcp>"), e);
     let remote = crate::remote::Status::configured(&root);
+    let state = State::for_root(&root, context);
+    let started =
+        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos());
+    let session = Session::open(&state, &format!("mcp {} {started}", std::process::id()));
+    let snapshot = start_snapshot(&root, context, &session);
     let server = Server {
         root,
         context,
@@ -68,6 +88,8 @@ pub fn serve(
         live: RefCell::new(None),
         seen: RefCell::default(),
         remote,
+        session,
+        snapshot: Mutex::new(Some(snapshot)),
     };
     let mut reader = LineReader::new(input);
     while let Some(line) = reader.read().map_err(io)? {
@@ -92,6 +114,9 @@ struct Server<'a> {
     root: PathBuf,
     context: &'a Context,
     checker: Checker,
+    session: Session,
+    /// The recording of the session's start, until a tool waits for it.
+    snapshot: Mutex<Option<JoinHandle<()>>>,
     /// The index kept current between calls, from the first call on.
     live: RefCell<Option<Live>>,
     seen: RefCell<Seen>,
@@ -172,6 +197,8 @@ impl Server<'_> {
                 }
                 let args = Args(arguments);
                 let outcome = match name {
+                    "check_changed" => self.check_changed(&args),
+                    "rules_for" => self.rules_for(&args),
                     "check" => self.check(&args),
                     "check_text" => self.check_text(&args),
                     "fix" => self.fix(&args),
@@ -206,6 +233,14 @@ impl Server<'_> {
         }
     }
 
+    /// Waits until the start of the session is recorded.
+    fn wait_for_snapshot(&self) {
+        let handle = self.snapshot.lock().ok().and_then(|mut slot| slot.take());
+        if let Some(handle) = handle {
+            let _ = handle.join();
+        }
+    }
+
     fn tree(&self) -> Result<Tree<'_>, String> {
         Tree::open(&self.root, &self.checker, self.context, None).map_err(|e| describe(&e))
     }
@@ -220,7 +255,7 @@ impl Server<'_> {
     /// with the files the system reported as changed.
     fn refresh(&self, live: &mut Option<Live>) -> Result<(), String> {
         let io = |e: std::io::Error| format!("{}: {e}", self.root.display());
-        let options = IndexOptions::default();
+        let options = crate::check::index_options();
         let Some(current) = live else {
             let state = State::for_root(&self.root, self.context);
             let mut scope = Scope::new(&self.root, options);
@@ -305,8 +340,10 @@ impl Server<'_> {
         tx0_diagnostics::sort_findings(&mut report.findings);
         tree.sync();
         seen.files.extend(files.iter().map(|e| (e.path.clone(), e.content)));
-        let mut all = report.findings.clone();
-        all.extend(report.problems.iter().cloned());
+        // As in a check from the command line, the findings move into `all` rather than
+        // being copied: nothing reads them from the report afterwards.
+        let mut all = std::mem::take(&mut report.findings);
+        all.append(&mut report.problems);
         tx0_diagnostics::sort_findings(&mut all);
         let checked = tree.checked(report, all, scope);
         Ok((tree, checked))
@@ -334,6 +371,130 @@ impl Server<'_> {
             return Err(format!("{text}: paths may not leave the tree"));
         }
         Ok(parts.join("/"))
+    }
+
+    /// `check_changed`: what the agent introduced in the files changed since the session
+    /// started (or since `since`).
+    fn check_changed(&self, args: &Args<'_>) -> Result<Reply, String> {
+        self.wait_for_snapshot();
+        let since = args.string("since")?;
+        let block = match args.string("block")? {
+            Some(level) => Certainty::parse(&level)
+                .ok_or_else(|| format!("unknown certainty `{level}`, expected high, medium or low"))?,
+            None => Certainty::High,
+        };
+        let budget = args.integer("budget")?.unwrap_or(introduced::BUDGET);
+        let filter = self.scope(args)?;
+        let session_mode = since.is_none();
+        let revision = since.clone().or_else(|| self.session.head()).unwrap_or_else(|| "HEAD".to_owned());
+        let changed = crate::changes::Pending::start(&self.root, &revision, true)
+            .and_then(crate::changes::Pending::finish)
+            .map_err(|e| {
+                format!("{e}; check_changed compares with git, so outside a repository call `check` instead")
+            })?;
+        let mut bases: BTreeMap<String, FileBase> = BTreeMap::new();
+        let mut scope: Vec<String> = Vec::new();
+        for path in changed.all() {
+            if !crate::within(&filter, path)
+                || !self.checker.packs().iter().any(|pack| pack.handles(path))
+                || !self.root.join(path).is_file()
+            {
+                continue;
+            }
+            if session_mode && let Some(base) = self.session.get(path) {
+                let now =
+                    std::fs::read(self.root.join(path)).ok().map(|b| tx0_check::content_fingerprint(&b));
+                if base.fingerprint.is_some() && base.fingerprint == now {
+                    continue;
+                }
+                bases.insert(path.clone(), base);
+            }
+            scope.push(path.clone());
+        }
+        let tree = self.tree()?;
+        if scope.is_empty() {
+            let text = if session_mode {
+                "tx0: no files changed since the session started\n".to_owned()
+            } else {
+                format!("tx0: no files changed since {revision}\n")
+            };
+            return Ok(Reply {
+                text,
+                structured: Some(changed_json(&tree, &[], &[], &Introduced::default(), 0, 0)),
+            });
+        }
+        let checked = tree.check(&scope).map_err(|e| describe(&e))?;
+        let missing: Vec<String> = scope.iter().filter(|p| !bases.contains_key(*p)).cloned().collect();
+        for (path, base) in crate::changes::bases_at(&tree, &revision, &missing) {
+            let base = if session_mode { self.session.put(&path, base) } else { base };
+            bases.insert(path, base);
+        }
+        let found = Introduced::of(
+            &self.checker,
+            &checked.all,
+            |f| bases.get(&f.path).is_none_or(|base| !base.had(f)),
+            block,
+        );
+        let rendered = introduced::render(
+            &self.checker,
+            &checked.all,
+            &checked.ids,
+            &found,
+            &checked.sources(),
+            budget,
+            "check_changed with a larger budget",
+        );
+        let structured = changed_json(&tree, &checked.all, &checked.ids, &found, rendered.shown, scope.len());
+        Ok(Reply { text: rendered.text, structured: Some(structured) })
+    }
+
+    /// `rules_for`: the rules that run on a file, briefly.
+    fn rules_for(&self, args: &Args<'_>) -> Result<Reply, String> {
+        let path = self.relative(&args.required("path")?)?;
+        let tree = self.tree()?;
+        let pack = self.checker.packs().iter().find(|pack| pack.handles(&path));
+        let mut text = String::new();
+        let mut items = Vec::new();
+        if let Some(pack) = pack {
+            for rule in &pack.rules {
+                let info = rule.info();
+                let Some(effective) =
+                    tx0_config::resolve_rule(self.checker.catalog(), &tree.config, &path, &info.id)
+                else {
+                    continue;
+                };
+                if !effective.enabled() {
+                    continue;
+                }
+                let certainty = certainty::of_rule(&self.checker, &info.id).0;
+                let _ = writeln!(
+                    text,
+                    "{} {} {} {}",
+                    info.id,
+                    effective.level.as_str(),
+                    certainty.as_str(),
+                    info.summary
+                );
+                items.push(obj(vec![
+                    ("id", text_value(&info.id)),
+                    ("level", text_value(effective.level.as_str())),
+                    ("certainty", text_value(certainty.as_str())),
+                ]));
+            }
+        }
+        let header = match pack {
+            None => format!("no rule runs on {path}: tx0 does not check its language\n"),
+            Some(pack) => format!(
+                "{} rules run on {path} ({}, tier {}); id level certainty summary:\n",
+                items.len(),
+                pack.language.name,
+                tree.config.tier.as_str()
+            ),
+        };
+        Ok(Reply {
+            text: header + &text,
+            structured: Some(obj(vec![("path", text_value(&path)), ("rules", Value::Array(items))])),
+        })
     }
 
     fn check(&self, args: &Args<'_>) -> Result<Reply, String> {
@@ -428,7 +589,9 @@ impl Server<'_> {
         findings.extend(report.problems);
         tx0_diagnostics::sort_findings(&mut findings);
         let ids = finding_ids(&findings);
-        let sources: Sources<'_> = [(path.as_str(), content.as_str())].into_iter().collect();
+        let masked = tx0_diagnostics::mask_secrets(&content, &findings);
+        let shown = masked.as_deref().unwrap_or(&content);
+        let sources: Sources<'_> = [(path.as_str(), shown)].into_iter().collect();
         let summary = Summary::of(&findings);
         let mut out = tx0_diagnostics::agent(&AgentReport {
             summary: &summary,
@@ -451,19 +614,21 @@ impl Server<'_> {
     }
 
     fn fix(&self, args: &Args<'_>) -> Result<Reply, String> {
-        let ids = args.strings("ids")?;
+        let mut ids = args.strings("ids")?;
+        ids.extend(args.string("id")?);
         // Fixing everything rewrites files the agent has not looked at; that is a command a
         // person runs on purpose (`tx0 fix`), not a tool call.
         if ids.is_empty() {
-            return Err("name the findings to fix: `ids` takes one or more ids from `check`".into());
+            return Err("name the finding to fix: `id` takes an id from `check_changed` or `check`".into());
         }
         let scope = Vec::new();
-        let apply = args.bool("apply")?;
+        let apply = args.bool_or("apply", true)?;
         let options = crate::fix::Options {
             unsafe_too: false,
             dry_run: !apply,
             diff: true,
             ids: ids.iter().map(String::as_str).collect(),
+            named_safe_only: !args.bool("unsafe")?,
         };
         let tree = self.tree()?;
         let target = Target { root: self.root.clone(), scope };
@@ -473,7 +638,7 @@ impl Server<'_> {
         }
         let diff = fixed.diff();
         let verb =
-            if apply { "applied" } else { "would be applied; call again with apply: true to write them" };
+            if apply { "applied" } else { "would be applied; call again without apply: false to write them" };
         let mut out = format!("{} fixes {verb} in {} files\n", fixed.total(), fixed.counts.len());
         for (id, reason) in &fixed.skipped {
             let _ = writeln!(out, "not fixed: {id}: {reason}");
@@ -524,7 +689,12 @@ impl Server<'_> {
             }
             (None, Some(id), _) => {
                 let tree = self.tree()?;
-                Ok(Reply::text(crate::explain::finding_card(&tree, &id).map_err(|e| describe(&e))?))
+                if args.bool("verbose")? {
+                    return Ok(Reply::text(
+                        crate::explain::finding_card(&tree, &id).map_err(|e| describe(&e))?,
+                    ));
+                }
+                Ok(Reply::text(crate::explain::short_card(&tree, &id).map_err(|e| describe(&e))?))
             }
             (None, None, _) => {
                 Err("give `rule` (such as tx0/go:self-assignment) or `id` (of a finding)".into())
@@ -630,9 +800,16 @@ impl Server<'_> {
                 );
             }
         }
+        let head = self.session.head();
+        let _ = writeln!(
+            out,
+            "session: since the server started{}; check_changed blocks on high certainty",
+            head.as_deref().map_or(String::new(), |h| format!(", at commit {}", &h[..h.len().min(12)]))
+        );
         Ok(Reply {
             text: out,
             structured: Some(obj(vec![
+                ("session_head", head.as_deref().map_or(Value::Null, text)),
                 ("version", text(env!("CARGO_PKG_VERSION"))),
                 ("root", text(&self.root.to_string_lossy())),
                 ("configured", Value::Bool(config.is_file())),
@@ -663,6 +840,49 @@ fn since(args: &Args<'_>) -> Result<Option<(String, bool)>, String> {
         (true, None) => Ok(Some(("HEAD".to_owned(), true))),
         (false, revision) => Ok(revision.map(|r| (r, false))),
     }
+}
+
+fn text_value(s: &str) -> Value {
+    text(s)
+}
+
+/// The structured content of `check_changed`: counts and the findings shown, small.
+fn changed_json(
+    tree: &Tree<'_>,
+    findings: &[Finding],
+    ids: &[String],
+    found: &Introduced,
+    shown: usize,
+    files: usize,
+) -> Value {
+    let blocking = found.blocking();
+    let items = found.items[..shown.min(found.items.len())].iter().map(|item| {
+        let f = &findings[item.index];
+        obj(vec![
+            ("id", text(&ids[item.index])),
+            ("rule", text(&f.rule)),
+            ("level", text(f.severity.as_str())),
+            ("certainty", text(item.certainty.as_str())),
+            ("blocking", Value::Bool(item.blocking)),
+            ("path", text(&f.path)),
+            ("message", text(&f.message)),
+            ("why", text(&introduced::why(tree.checker, f))),
+            ("fixable", Value::Bool(f.fix.is_some())),
+        ])
+    });
+    obj(vec![
+        (
+            "summary",
+            obj(vec![
+                ("files", count(files)),
+                ("blocking", count(blocking)),
+                ("hints", count(found.items.len() - blocking)),
+                ("existing", count(found.existing)),
+                ("omitted", count(found.items.len() - shown.min(found.items.len()))),
+            ]),
+        ),
+        ("findings", Value::Array(items.collect())),
+    ])
 }
 
 fn count_value(n: usize) -> Value {
@@ -789,6 +1009,14 @@ impl Args<'_> {
         }
     }
 
+    fn bool_or(&self, name: &str, default: bool) -> Result<bool, String> {
+        match self.0.get(name) {
+            None | Some(Value::Null) => Ok(default),
+            Some(Value::Bool(b)) => Ok(*b),
+            Some(_) => Err(format!("`{name}` must be true or false")),
+        }
+    }
+
     fn integer(&self, name: &str) -> Result<Option<usize>, String> {
         match self.0.get(name) {
             None | Some(Value::Null) => Ok(None),
@@ -835,6 +1063,20 @@ fn tools(server: bool) -> Value {
     };
     let mut tools = vec![
         tool(
+            "check_changed",
+            "Report what your changes introduced: findings in the files changed since this session started (or since the git revision `since`) that those files did not have before. Ranked, blocking findings first and less certain ones as hints; each with an id, line, a one-line why and the fix as a diff when known. Call it after editing.",
+            CHECK_CHANGED_INPUT,
+            Some(CHECK_CHANGED_OUTPUT),
+        ),
+        tool(
+            "rules_for",
+            "List the rules that run on a file, one line each: id, level, certainty, what it finds.",
+            r#"{"type":"object","properties":{"path":{"type":"string","description":"a file relative to the root"}},"required":["path"],"additionalProperties":false}"#,
+            Some(
+                r#"{"type":"object","properties":{"path":{"type":"string"},"rules":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"level":{"type":"string"},"certainty":{"type":"string","enum":["high","medium","low"]}},"required":["id","level","certainty"]}}},"required":["path","rules"]}"#,
+            ),
+        ),
+        tool(
             "check",
             "Check the tree and report findings: a summary line, then findings grouped by file, each with an id, line:column, level, rule, message, the source line, and its fix as a diff when one is known. Use `changed: true` after editing to see only what your uncommitted changes introduced.",
             CHECK_INPUT,
@@ -848,20 +1090,20 @@ fn tools(server: bool) -> Value {
         ),
         tool(
             "fix",
-            "Preview or apply the fixes of findings named by id, safe or unsafe. Nothing is written unless `apply` is true; the result always includes the diff.",
-            r#"{"type":"object","properties":{"ids":{"type":"array","items":{"type":"string"},"minItems":1,"description":"ids of findings, as `check` reports them"},"apply":{"type":"boolean","description":"write the changes; false or missing only previews them"}},"required":["ids"]}"#,
+            "Apply the safe fix of a finding named by id and return the diff. A fix that may change behaviour is applied only with `unsafe: true`; `apply: false` only previews.",
+            r#"{"type":"object","properties":{"id":{"type":"string","description":"the id of a finding, as check_changed or check reports it"},"ids":{"type":"array","items":{"type":"string"},"description":"several ids instead of one"},"apply":{"type":"boolean","description":"false only previews the diff; true by default"},"unsafe":{"type":"boolean","description":"also apply a fix that may change behaviour"}},"additionalProperties":false}"#,
             Some(FIX_OUTPUT),
         ),
         tool(
             "explain",
-            "Describe a rule (what it finds, its tier and level, how to configure and suppress it) or a finding by id (the finding, its fix, and the card of its rule). With `rule` and `path`, also say why the rule runs on that file or not.",
-            r#"{"type":"object","properties":{"rule":{"type":"string","description":"a rule id such as tx0/go:self-assignment"},"id":{"type":"string","description":"the id of a finding"},"path":{"type":"string","description":"a file relative to the root, with `rule`"}}}"#,
+            "Explain a finding by id: why it matters in one line, the corrected code as a diff when there is a fix, and how to suppress it; `verbose` adds the card of its rule. Or describe a rule: what it finds, tier, level, certainty, configuration. With `rule` and `path`, also say why the rule runs on that file or not.",
+            r#"{"type":"object","properties":{"id":{"type":"string","description":"the id of a finding"},"rule":{"type":"string","description":"a rule id such as tx0/go:self-assignment"},"path":{"type":"string","description":"a file relative to the root, with `rule`"},"verbose":{"type":"boolean","description":"with `id`, also the card of the rule"}},"additionalProperties":false}"#,
             None,
         ),
         tool(
             "suppress",
             "Suppress one finding with a comment in the syntax of its file, placed and checked so that it suppresses only that finding. Use it when a finding is wrong or intended; the reason is kept in the code.",
-            r#"{"type":"object","properties":{"id":{"type":"string","description":"the id of the finding"},"reason":{"type":"string","description":"why the finding is wrong or intended, on one line without double quotes"},"until":{"type":"string","description":"a date YYYY-MM-DD after which the suppression expires and the finding returns"}},"required":["id","reason"]}"#,
+            r#"{"type":"object","properties":{"id":{"type":"string","description":"the id of the finding"},"reason":{"type":"string","minLength":1,"description":"why the finding is wrong or intended, on one line without double quotes"},"until":{"type":"string","pattern":"^[0-9]{4}-[0-9]{2}-[0-9]{2}$","description":"a date YYYY-MM-DD after which the suppression expires and the finding returns"}},"required":["id","reason"],"additionalProperties":false}"#,
             None,
         ),
         tool(
@@ -872,8 +1114,8 @@ fn tools(server: bool) -> Value {
         ),
         tool(
             "status",
-            "Say which tree and configuration the server uses, and the counts and gate of the last check.",
-            r#"{"type":"object","properties":{}}"#,
+            "Say which tree and configuration the server uses, the counts and gate of the last check, and where the session started.",
+            r#"{"type":"object","properties":{},"additionalProperties":false}"#,
             None,
         ),
         tool(
@@ -906,6 +1148,16 @@ fn tools(server: bool) -> Value {
     Value::Array(tools)
 }
 
+const CHECK_CHANGED_INPUT: &str = r#"{"type":"object","properties":{
+"since":{"type":"string","description":"a git revision such as main; by default the start of this session"},
+"paths":{"type":"array","items":{"type":"string"},"description":"only changed files within these files or directories, relative to the root"},
+"budget":{"type":"integer","minimum":100,"description":"tokens the text may take (default 1500); the rest is counted on one line"},
+"block":{"type":"string","enum":["high","medium","low"],"description":"the least certainty that counts as blocking (default high)"}},"additionalProperties":false}"#;
+
+const CHECK_CHANGED_OUTPUT: &str = r#"{"type":"object","properties":{
+"summary":{"type":"object","properties":{"files":{"type":"integer"},"blocking":{"type":"integer"},"hints":{"type":"integer"},"existing":{"type":"integer"},"omitted":{"type":"integer"}},"required":["files","blocking","hints","existing","omitted"]},
+"findings":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"rule":{"type":"string"},"level":{"type":"string","enum":["error","warning","note"]},"certainty":{"type":"string","enum":["high","medium","low"]},"blocking":{"type":"boolean"},"path":{"type":"string"},"message":{"type":"string"},"why":{"type":"string"},"fixable":{"type":"boolean"}},"required":["id","rule","level","certainty","blocking","path","message","why","fixable"]}}},"required":["summary","findings"]}"#;
+
 const CHECK_INPUT: &str = r#"{"type":"object","properties":{
 "paths":{"type":"array","items":{"type":"string"},"description":"files or directories to check, relative to the root; all when missing"},
 "changed":{"type":"boolean","description":"only findings that are new in the changes not yet committed"},
@@ -922,3 +1174,33 @@ const REPORT_OUTPUT: &str = r#"{"type":"object","properties":{
 "fixed":{"type":"array","items":{"type":"object"}}},"required":["summary","findings"]}"#;
 
 const FIX_OUTPUT: &str = r#"{"type":"object","properties":{"applied":{"type":"boolean"},"fixes":{"type":"integer"},"files":{"type":"array","items":{"type":"object","properties":{"path":{"type":"string"},"fixes":{"type":"integer"}}}},"ids":{"type":"array","items":{"type":"string"}},"skipped":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"reason":{"type":"string"}}}},"diff":{"type":"string"}},"required":["applied","fixes","files","ids","skipped","diff"]}"#;
+
+/// Records the commit the tree is at and the bases of the files that are changed already,
+/// in a thread of its own.
+fn start_snapshot(root: &Path, context: &Context, session: &Session) -> JoinHandle<()> {
+    let (root, context, session) = (root.to_owned(), context.clone(), session.clone());
+    std::thread::spawn(move || {
+        let Ok(head) = crate::changes::head(&root) else { return };
+        session.set_head(&head);
+        let Ok(changed) =
+            crate::changes::Pending::start(&root, &head, true).and_then(crate::changes::Pending::finish)
+        else {
+            return;
+        };
+        let checker = crate::check::checker();
+        let Ok(tree) = Tree::open(&root, &checker, &context, None) else { return };
+        let handled = changed.all().iter().filter(|p| checker.packs().iter().any(|pack| pack.handles(p)));
+        for path in handled.take(SNAPSHOT_LIMIT) {
+            let base = match std::fs::read(root.join(path)) {
+                Ok(bytes) => {
+                    let text = String::from_utf8_lossy(&bytes);
+                    let report = tree.check_text(path, &text);
+                    FileBase::of(tx0_check::content_fingerprint(&bytes), Source::Before, report.as_ref())
+                }
+                Err(_) => FileBase::absent(),
+            };
+            session.put(path, base);
+        }
+        tree.sync();
+    })
+}

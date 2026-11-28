@@ -1,6 +1,6 @@
 use tx0_c::kind::{SIZEOF_EXPR, TYPE_NAME};
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::{as_written, info, library_function};
@@ -21,7 +21,7 @@ impl SizeofPointerLength {
     pub(crate) fn new() -> Self {
         Self(info(
             "sizeof-pointer-length",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "the length passed with a buffer is the size of the pointer to it",
@@ -56,6 +56,10 @@ const FUNCTIONS: [(&str, &[usize], usize); 13] = [
 impl Rule for SizeofPointerLength {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[tx0_c::kind::CALL_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

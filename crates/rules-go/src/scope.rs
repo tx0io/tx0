@@ -16,8 +16,8 @@
 //! a function named like a builtin, as older code did with `min` and `max`, so a rule
 //! that relies on a builtin answer should be one where that would be harmless.
 
-use std::collections::HashMap;
 use std::rc::Rc;
+use tx0_syntax::FastMap;
 
 use tx0_go::kind::{
     ALIAS_SPEC, BINARY_EXPR, BLOCK, BREAK_STMT, CASE_CLAUSE, COLON_EQ, COMM_CLAUSE, CONST_DECL, CONST_SPEC,
@@ -297,6 +297,18 @@ impl<'a> Scopes<'a> {
     }
 }
 
+/// The paths of the imports of a file, as [`imports`] reads them, for the triggers of rules.
+#[must_use]
+pub fn import_paths(tree: &SyntaxTree) -> Vec<Vec<u8>> {
+    tree.root()
+        .children()
+        .filter(|n| n.kind() == IMPORT_DECL)
+        .flat_map(SyntaxNode::children)
+        .filter(|spec| spec.kind() == IMPORT_SPEC)
+        .filter_map(|spec| import_path(spec).map(<[u8]>::to_vec))
+        .collect()
+}
+
 /// Whether a file imports the package with the given path, under any name. Rules about one
 /// package ask this before they resolve names, which most files then do not need.
 #[must_use]
@@ -368,7 +380,7 @@ struct Walker<'a> {
     out: Resolution,
     /// For each name, its visible declarations, innermost last, with the depth of the
     /// block that declares each.
-    bindings: HashMap<&'a [u8], Vec<(usize, Ref)>>,
+    bindings: FastMap<&'a [u8], Vec<(usize, Ref)>>,
     /// The names declared by each open block; the file and package blocks are the first.
     blocks: Vec<Vec<&'a [u8]>>,
     labels: Vec<LabelFrame<'a>>,
@@ -382,7 +394,7 @@ impl<'a> Walker<'a> {
         Self {
             tree,
             out: Resolution::default(),
-            bindings: HashMap::new(),
+            bindings: FastMap::default(),
             blocks: vec![Vec::new()],
             labels: Vec::new(),
             universe: true,

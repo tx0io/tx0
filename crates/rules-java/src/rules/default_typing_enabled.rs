@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{ANNOTATION, ANNOTATION_ARGS, ELEMENT_VALUE_PAIR};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use super::support::{annotation_name, calls_named};
@@ -31,6 +31,10 @@ impl Default for DefaultTypingEnabled {
 impl Rule for DefaultTypingEnabled {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[tx0_java::kind::METHOD_CALL, ANNOTATION])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

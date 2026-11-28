@@ -3,7 +3,7 @@ use tx0_java::kind::{
     CLASS_BODY, CLASS_DECL, CLASS_TYPE, EXPR_STMT, EXTENDS_CLAUSE, IDENT, NAME, NEW_EXPR, SWITCH_EXPR,
     SWITCH_RULE, TRY_STMT, TYPE_ARGS,
 };
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::{SyntaxNode, SyntaxTree};
 
 use super::info;
@@ -81,6 +81,10 @@ const KNOWN: [&str; 36] = [
 impl Rule for UnthrownException {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[EXPR_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

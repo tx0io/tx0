@@ -28,7 +28,7 @@ impl Rule for UnserializeFromRequest {
 
     fn check(&self, cx: &mut Context<'_>) {
         let sinks: Vec<_> = calls(cx)
-            .filter(|c| c.name() == "unserialize")
+            .filter(|c| matches!(c.name(), "unserialize" | "maybe_unserialize"))
             .filter_map(|c| Some((c.node, c.arg(0)?)))
             .collect();
         for (call, arg) in sinks {

@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::CLASS_BODY;
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use super::support::news_of;
@@ -40,6 +40,10 @@ const CLASSES: [(&str, &str, &str); 4] = [
 impl Rule for LegacySynchronizedClass {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[tx0_java::kind::NEW_EXPR]).tokens(&["Vector", "Hashtable", "Stack", "StringBuffer"])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

@@ -38,8 +38,11 @@ impl Rule for CyclomaticComplexity {
     fn check(&self, cx: &mut Context<'_>) {
         let max = usize::try_from(cx.integer("max")).unwrap_or(usize::MAX);
         let mut found = Vec::new();
-        for (decl, name, body) in measured_functions(cx) {
-            let decisions = body.descendants().filter(|n| decision(*n) && owned_by(*n, decl)).count();
+        for (_, name, body) in measured_functions(cx) {
+            let decisions = std::iter::once(body)
+                .chain(descendants_within(body, |n| !nested(n)))
+                .filter(|n| decision(*n) && !nested(*n))
+                .count();
             let complexity = decisions + 1;
             if complexity > max {
                 found.push((name, complexity));
@@ -63,11 +66,10 @@ fn measured_functions<'a>(
     cx.nodes_of(FUN_DECL).filter_map(|decl| Some((decl, decl.child(NAME)?, function_body(decl)?)))
 }
 
-/// Whether `node` belongs to `function` itself and not to a function or class nested in it.
-fn owned_by(node: SyntaxNode<'_>, function: SyntaxNode<'_>) -> bool {
-    node.ancestors()
-        .find(|a| matches!(a.kind(), FUN_DECL | CLASS_BODY | OBJECT_LITERAL))
-        .is_some_and(|a| a.id() == function.id())
+/// Whether a node is a function or class nested in the measured one, whose decisions are
+/// its own.
+fn nested(node: SyntaxNode<'_>) -> bool {
+    matches!(node.kind(), FUN_DECL | CLASS_BODY | OBJECT_LITERAL)
 }
 
 /// Whether a node is a decision: a branch, a loop, a catch or a short-circuit operator.

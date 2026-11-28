@@ -469,18 +469,32 @@ impl Terms {
     }
 
     /// The value of `t` with leaves (variables, applications, lengths) valued by `leaf`.
-    /// Values are zero-extended to 64 bits; booleans are 0 or 1.
+    /// Values are zero-extended to 64 bits; booleans are 0 or 1. Each distinct subterm is
+    /// evaluated once, without recursion, so deep and shared terms cost their size.
     pub fn eval(&self, t: TermId, leaf: &mut impl FnMut(TermId) -> u64) -> u64 {
-        let node = *self.nodes.get(t.0);
-        if !node.op.is_interpreted() {
-            return leaf(t) & node.sort.mask();
+        let mut done: std::collections::HashMap<TermId, u64> = std::collections::HashMap::new();
+        let mut stack = vec![(t, false)];
+        while let Some((u, expanded)) = stack.pop() {
+            if done.contains_key(&u) {
+                continue;
+            }
+            let node = *self.nodes.get(u.0);
+            if !node.op.is_interpreted() {
+                done.insert(u, leaf(u) & node.sort.mask());
+                continue;
+            }
+            let args = self.args(u);
+            if !expanded {
+                stack.push((u, true));
+                stack.extend(args.iter().map(|&a| (a, false)));
+                continue;
+            }
+            let x = args.first().map_or(0, |a| done[a]);
+            let y = args.get(1).map_or(0, |a| done[a]);
+            let arg_sort = args.first().map_or(node.sort, |&a| self.sort(a));
+            done.insert(u, apply(node.op, node.sort, arg_sort, x, y));
         }
-        let mut values = [0u64; 2];
-        for (i, &a) in self.args(t).iter().enumerate() {
-            values[i] = self.eval(a, leaf);
-        }
-        let arg_sort = self.args(t).first().map_or(node.sort, |&a| self.sort(a));
-        apply(node.op, node.sort, arg_sort, values[0], values[1])
+        done[&t]
     }
 
     /// The term in SMT-LIB syntax, with variables named `v<name>_<sort>` and applications

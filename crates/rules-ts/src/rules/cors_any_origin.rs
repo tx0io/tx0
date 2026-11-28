@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_ts::kind::PROPERTY;
 
 use super::{calls, info};
@@ -37,6 +37,10 @@ const HEADER: &str = "access-control-allow-origin";
 impl Rule for CorsAnyOrigin {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[tx0_ts::kind::CALL_EXPR, tx0_ts::kind::NEW_EXPR, PROPERTY])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{BLOCK, ELLIPSIS, EXCEPT_CLAUSE, EXPR_STMT, NAME, PASS_STMT};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 
@@ -32,6 +32,10 @@ impl Default for SilentExceptionHandler {
 impl Rule for SilentExceptionHandler {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[EXCEPT_CLAUSE])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

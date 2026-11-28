@@ -1,6 +1,6 @@
 use tx0_c::kind::{COMPOUND_STMT, DO_STMT, FOR_STMT, IF_STMT, WHILE_STMT};
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::TriviaClass;
 
 use super::{as_written, info};
@@ -31,6 +31,10 @@ impl Default for EmptyBlock {
 impl Rule for EmptyBlock {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[COMPOUND_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{ARG_LIST, ASSIGN_STMT, ATTRIBUTE_EXPR, CALL_EXPR, IDENT, NAME, STRING_LIT};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use crate::syntax::string_value;
 
@@ -32,6 +32,10 @@ impl Default for TypeVariableNameMismatch {
 impl Rule for TypeVariableNameMismatch {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[ASSIGN_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

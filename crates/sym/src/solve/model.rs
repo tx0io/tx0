@@ -30,6 +30,7 @@ const TRIES: usize = 8;
 
 impl Engine {
     pub(super) fn build_model(&mut self) -> Result<Option<Model>, Stop> {
+        self.blame = NONE;
         for pick in [Pick::Low, Pick::NearZero, Pick::High] {
             if let Some(values) = self.try_model(pick)? {
                 return Ok(Some(self.model_from(&values)));
@@ -41,18 +42,38 @@ impl Engine {
     fn try_model(&mut self, pick: Pick) -> Result<Option<Vec<u64>>, Stop> {
         let n = self.nodes.len();
         let mut val: Vec<Option<u64>> = vec![None; n];
+        let mut free = Vec::new();
         loop {
             if !self.evaluate(&mut val)? {
                 return Ok(None);
             }
-            let Some(r) = self.free_class(&val) else { break };
-            match self.choose(r, &val, pick)? {
-                Some(v) => val[r as usize] = Some(v),
-                None => return Ok(None),
+            // All free classes at once, in index order, each seeing the earlier choices;
+            // a class in a cycle of interpreted terms only when no free class is left.
+            free.clear();
+            let fallback = self.free_classes(&val, &mut free);
+            if free.is_empty() {
+                match fallback {
+                    Some(r) => free.push(r),
+                    None => break,
+                }
+            }
+            for &r in &free {
+                let Some(v) = self.choose(r, &val, pick)? else {
+                    self.blame_once(r);
+                    return Ok(None);
+                };
+                val[r as usize] = Some(v);
             }
         }
         let values: Vec<u64> = val.iter().map(|v| v.unwrap_or(0)).collect();
         Ok(self.verify(&values)?.then_some(values))
+    }
+
+    /// Remembers the first node a model attempt failed at, to branch near it.
+    fn blame_once(&mut self, n: u32) {
+        if self.blame == NONE {
+            self.blame = n;
+        }
     }
 
     /// Computes the classes whose value follows from valued arguments; false on a clash.
@@ -72,7 +93,10 @@ impl Engine {
                         val[r] = Some(v);
                         changed = true;
                     }
-                    Some(x) if x != v => return Ok(false),
+                    Some(x) if x != v => {
+                        self.blame_once(i as u32);
+                        return Ok(false);
+                    }
                     Some(_) => {}
                 }
             }
@@ -94,31 +118,19 @@ impl Engine {
         Some(apply(node.op, node.sort, arg_sort, xs[0], xs[1]))
     }
 
-    /// An unvalued class, preferring one without interpreted members, whose value would
-    /// otherwise be computed later and might clash with a choice.
-    fn free_class(&self, val: &[Option<u64>]) -> Option<u32> {
+    /// The unvalued classes without interpreted members into `out`, and the first unvalued
+    /// class with one, whose value would otherwise be computed.
+    fn free_classes(&self, val: &[Option<u64>], out: &mut Vec<u32>) -> Option<u32> {
         let mut fallback = None;
         for i in 0..self.nodes.len() as u32 {
             if self.find(i) != i || val[i as usize].is_some() {
                 continue;
             }
-            let mut computed = false;
-            let mut m = i;
-            loop {
-                let node = &self.nodes[m as usize];
-                if node.op.is_interpreted() {
-                    computed = true;
-                    break;
-                }
-                m = node.next;
-                if m == i {
-                    break;
-                }
+            if self.is_free(i) {
+                out.push(i);
+            } else {
+                fallback.get_or_insert(i);
             }
-            if !computed {
-                return Some(i);
-            }
-            fallback.get_or_insert(i);
         }
         fallback
     }
@@ -225,12 +237,13 @@ impl Engine {
             self.charge(1)?;
             let node = self.nodes[i as usize];
             let v = values[self.find(i) as usize];
-            let args: Vec<u64> = self.arg_list(i).iter().map(|&a| values[self.find(a) as usize]).collect();
+            let args = self.arg_list(i);
             if node.op.is_interpreted() {
-                let arg_sort = self.arg_list(i).first().map_or(node.sort, |&a| self.nodes[a as usize].sort);
-                let x = args.first().copied().unwrap_or(0);
-                let y = args.get(1).copied().unwrap_or(0);
+                let arg_sort = args.first().map_or(node.sort, |&a| self.nodes[a as usize].sort);
+                let x = args.first().map_or(0, |&a| values[self.find(a) as usize]);
+                let y = args.get(1).map_or(0, |&a| values[self.find(a) as usize]);
                 if apply(node.op, node.sort, arg_sort, x, y) != v {
+                    self.blame_once(i);
                     return Ok(false);
                 }
                 continue;
@@ -238,16 +251,23 @@ impl Engine {
             if let Op::Len(w) = node.op
                 && signed(v, u32::from(w)) < 0
             {
+                self.blame_once(i);
                 return Ok(false);
             }
-            if matches!(node.op, Op::App(..) | Op::Len(_))
-                && let Some(&other) = functions.get(&(node.op, args.clone()))
-            {
-                if other != v {
+            if args.is_empty() {
+                continue;
+            }
+            // Applications and lengths are functions of their arguments' values.
+            let key = (node.op, args.iter().map(|&a| values[self.find(a) as usize]).collect());
+            match functions.get(&key) {
+                Some(&other) if other != v => {
+                    self.blame_once(i);
                     return Ok(false);
                 }
-            } else if matches!(node.op, Op::App(..) | Op::Len(_)) {
-                functions.insert((node.op, args), v);
+                Some(_) => {}
+                None => {
+                    functions.insert(key, v);
+                }
             }
         }
         Ok(true)

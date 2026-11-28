@@ -15,7 +15,7 @@ impl ParameterCount {
     pub(crate) fn new() -> Self {
         Self(info_with(
             "parameter-count",
-            Tier::Strict,
+            Tier::All,
             &["maintainability"],
             "a function has more parameters than the configured maximum",
             &[("max", 7, "the most parameters a function may have")],

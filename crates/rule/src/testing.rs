@@ -18,7 +18,7 @@ use tx0_config::{Effective, Level};
 use tx0_diagnostics::LineIndex;
 use tx0_diagnostics::suppress::Date;
 
-use crate::{FileReport, LanguagePack, Rule, analyze_in, finish};
+use crate::{FileReport, LanguagePack, ProjectFile, Rule, Triggers, analyze_in, finish};
 
 /// A change of source text that keeps its meaning, with a name for failure messages.
 pub type Variant = (&'static str, fn(&str) -> String);
@@ -33,6 +33,11 @@ pub fn run(pack: &LanguagePack, rule: &dyn Rule, text: &str) -> FileReport {
 
 /// Runs one rule on `text` with its default parameters and the given fact of its
 /// [`ProjectFile`](crate::ProjectFile).
+///
+/// # Panics
+///
+/// If the rule states triggers and finds something else without them, as the triggers may
+/// only spare work.
 #[must_use]
 pub fn run_in(pack: &LanguagePack, rule: &dyn Rule, text: &str, project: Option<&str>) -> FileReport {
     let info = rule.info();
@@ -43,7 +48,41 @@ pub fn run_in(pack: &LanguagePack, rule: &dyn Rule, text: &str, project: Option<
         because: Vec::new(),
     };
     let projects = [project.map(str::to_owned)];
-    finish(analyze_in(pack, &[(rule, &effective)], "example", text, &projects), "example", TODAY)
+    let report =
+        finish(analyze_in(pack, &[(rule, &effective)], "example", text, &projects), "example", TODAY);
+    // Triggers may only spare work: without them the rule must find the same.
+    if rule.triggers() != Triggers::ALWAYS {
+        let always = Untriggered(rule);
+        let untriggered =
+            finish(analyze_in(pack, &[(&always, &effective)], "example", text, &projects), "example", TODAY);
+        assert_eq!(
+            report, untriggered,
+            "the triggers of {} keep it from findings it makes without them on this example:\n{text}",
+            info.id
+        );
+    }
+    report
+}
+
+/// A rule as it is, but run on every file whatever its triggers say.
+struct Untriggered<'r>(&'r dyn Rule);
+
+impl Rule for Untriggered<'_> {
+    fn info(&self) -> &tx0_config::RuleInfo {
+        self.0.info()
+    }
+
+    fn check(&self, cx: &mut crate::Context<'_>) {
+        self.0.check(cx);
+    }
+
+    fn project(&self) -> Option<&dyn tx0_project::ProjectRule> {
+        self.0.project()
+    }
+
+    fn project_file(&self) -> Option<ProjectFile> {
+        self.0.project_file()
+    }
 }
 
 /// Checks the findings of `rule` on an annotated example.

@@ -18,7 +18,7 @@
 //! is rendered. An outcome thus stays valid when code above a declaration moves.
 
 use std::collections::{BTreeMap, HashMap};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, RwLock};
 
 use tx0_config::{ParamValue, RuleInfo};
 use tx0_diagnostics::{Finding, Label, Severity, Span, identity};
@@ -62,6 +62,8 @@ pub enum DepKind {
     /// The flow records with the key `name`, wherever they are: `path` is the file that
     /// asked.
     Flows = 11,
+    /// The imports of the file.
+    Imports = 12,
 }
 
 impl DepKind {
@@ -78,6 +80,7 @@ impl DepKind {
             9 => Self::Aliased,
             10 => Self::Interface,
             11 => Self::Flows,
+            12 => Self::Imports,
             _ => return None,
         })
     }
@@ -169,6 +172,27 @@ impl<'a> ProjectContext<'a> {
             self.record(DepKind::Interface, file, 0, "");
         }
         self.project.summary(file)
+    }
+
+    /// The declarations and imports of any file: what other files can see of it and what
+    /// it imports, as a type resolver needs them.
+    pub fn summary_in(&mut self, file: u32) -> &'a Summary {
+        if file != self.file {
+            self.record(DepKind::Interface, file, 0, "");
+            self.record(DepKind::Imports, file, 0, "");
+        }
+        self.project.summary(file)
+    }
+
+    /// The files an import of another file may mean.
+    pub fn import_targets_in(&mut self, file: u32, import: u32) -> &'a [u32] {
+        self.record(DepKind::Targets, file, import, "");
+        self.project.import_targets(file, import)
+    }
+
+    /// The project view, for questions whose answers the caller records itself.
+    pub(crate) fn view(&self) -> &'a Project {
+        self.project
     }
 
     /// An integer parameter of the rule, as configured or by default.
@@ -432,8 +456,22 @@ pub fn check_file(project: &Project, file: u32, rules: &[Configured<'_>]) -> Out
 }
 
 /// Fingerprints of dependencies, computed once per view and shared by all files.
-#[derive(Debug, Default)]
-pub struct DepMemo(Mutex<HashMap<DepKey, Fingerprint>>);
+///
+/// Every thread that checks files of the second phase looks up each dependency of each
+/// outcome here, so a single lock over the map made the threads queue for it: on a tree of
+/// 28,000 Java files, most of a check's processor time went to waiting on that lock. The map
+/// is split into shards by the key's hash, each behind a lock that readers share.
+#[derive(Debug)]
+pub struct DepMemo(Box<[RwLock<HashMap<DepKey, Fingerprint>>]>);
+
+/// Shards of a [`DepMemo`]: enough that threads rarely meet on one.
+const MEMO_SHARDS: usize = 64;
+
+impl Default for DepMemo {
+    fn default() -> Self {
+        Self((0..MEMO_SHARDS).map(|_| RwLock::default()).collect())
+    }
+}
 
 impl DepMemo {
     #[must_use]
@@ -448,13 +486,22 @@ impl DepMemo {
     /// If another thread panicked while it held the memo.
     #[must_use]
     pub fn print(&self, project: &Project, key: &DepKey) -> Fingerprint {
-        if let Some(known) = self.0.lock().expect("dependency memo").get(key) {
+        let shard = &self.0[shard_of(key)];
+        if let Some(known) = shard.read().expect("dependency memo").get(key) {
             return *known;
         }
         let now = dep_print(project, key);
-        self.0.lock().expect("dependency memo").insert(key.clone(), now);
+        shard.write().expect("dependency memo").insert(key.clone(), now);
         now
     }
+}
+
+/// The shard of a [`DepMemo`] that holds `key`.
+#[allow(clippy::cast_possible_truncation)]
+fn shard_of(key: &DepKey) -> usize {
+    use std::hash::{BuildHasher, BuildHasherDefault, DefaultHasher};
+    // The hash only spreads keys over shards, so a fixed one serves.
+    (BuildHasherDefault::<DefaultHasher>::default().hash_one(key) as usize) % MEMO_SHARDS
 }
 
 /// Whether every dependency of an outcome still has the fingerprint it was recorded with.
@@ -617,6 +664,7 @@ pub(crate) fn dep_print(project: &Project, dep: &DepKey) -> Fingerprint {
         DepKind::Aliased => h.write(&project.possibly_aliased(file)),
         DepKind::Interface => h.write(&summary.interface_print()),
         DepKind::Flows => {}
+        DepKind::Imports => h.write(&summary.imports_print()),
     }
     h.finish()
 }

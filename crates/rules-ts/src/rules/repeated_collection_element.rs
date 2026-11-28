@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_ts::kind::{ARRAY_EXPR, NEW_EXPR};
 
 use super::info;
@@ -35,6 +35,10 @@ impl Default for RepeatedCollectionElement {
 impl Rule for RepeatedCollectionElement {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[NEW_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

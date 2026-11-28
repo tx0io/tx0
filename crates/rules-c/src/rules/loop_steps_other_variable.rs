@@ -1,6 +1,6 @@
 use tx0_c::kind::{FOR_STMT, NAME_REF, NEQ};
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::parts::{for_parts, relational, stepped, text};
 use super::{as_written, info};
@@ -39,6 +39,10 @@ impl Default for LoopStepsOtherVariable {
 impl Rule for LoopStepsOtherVariable {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[FOR_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

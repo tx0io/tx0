@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_go::kind::{ASSIGN_STMT, CALL_EXPR, EXPR_LIST, IDENT, NAME, SHORT_VAR_DECL, VAR_SPEC};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::{SyntaxNode, SyntaxToken};
 
 use super::info;
@@ -19,7 +19,7 @@ impl LostCancel {
     pub(crate) fn new() -> Self {
         Self(info(
             "lost-cancel",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug", "resources"],
             "the cancel function of a derived context is discarded",
@@ -40,6 +40,10 @@ const WITH_CANCEL: [&str; 6] =
 impl Rule for LostCancel {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::ALWAYS.imports(&["context"])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

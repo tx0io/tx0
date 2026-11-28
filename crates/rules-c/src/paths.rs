@@ -141,12 +141,33 @@ impl Disjunct {
         }
     }
 
+    /// The facts of both. Both lists are sorted by value and tag, with each pair once, so
+    /// one pass over them finds the shared facts.
     fn common(&self, other: &Self) -> Self {
-        Self(self.0.iter().filter(|&&(v, t, p)| other.get(v, t) == Some(p)).copied().collect())
+        let mut out = Vec::with_capacity(self.0.len().min(other.0.len()));
+        let mut theirs = other.0.iter().peekable();
+        for &(v, t, p) in &self.0 {
+            while theirs.next_if(|&&(ov, ot, _)| (ov, ot) < (v, t)).is_some() {}
+            if theirs.peek().is_some_and(|&&(ov, ot, op)| (ov, ot, op) == (v, t, p)) {
+                out.push((v, t, p));
+            }
+        }
+        Self(out)
     }
 
+    /// Whether every fact of this disjunct holds in `other`, in one pass as in
+    /// [`Disjunct::common`].
     fn subsumes(&self, other: &Self) -> bool {
-        self.0.iter().all(|&(v, t, p)| other.get(v, t) == Some(p))
+        if self.0.len() > other.0.len() {
+            return false;
+        }
+        let mut theirs = other.0.iter();
+        self.0.iter().all(|&(v, t, p)| {
+            theirs
+                .by_ref()
+                .find(|&&(ov, ot, _)| (ov, ot) >= (v, t))
+                .is_some_and(|&(ov, ot, op)| (ov, ot, op) == (v, t, p))
+        })
     }
 
     /// The values that own the allocation of a site.
@@ -1357,5 +1378,39 @@ impl<'b> Paths<'b> {
             });
         }
         out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Disjunct, Tag, ValueId};
+
+    const TAGS: [Tag; 5] = [Tag::Null, Tag::Truth, Tag::Undefined, Tag::Released, Tag::Owned];
+
+    /// A disjunct from a seed, with values and payloads from a small range so that two
+    /// disjuncts share facts often.
+    fn disjunct(mut seed: u64) -> Disjunct {
+        let mut d = Disjunct::default();
+        for _ in 0..(seed % 9) {
+            seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
+            let bits = seed >> 33;
+            let tag = TAGS[usize::try_from(bits % 5).unwrap_or(0)];
+            let value = ValueId(u32::try_from((bits >> 3) % 6).unwrap_or(0));
+            d.set(value, tag, u32::try_from((bits >> 8) % 2).unwrap_or(0));
+        }
+        d
+    }
+
+    #[test]
+    fn common_and_subsumes_agree_with_lookups() {
+        for a in 0..300u64 {
+            for b in 0..60u64 {
+                let (x, y) = (disjunct(a * 7919 + 1), disjunct(b * 104_729 + 3));
+                let common = x.0.iter().filter(|&&(v, t, p)| y.get(v, t) == Some(p)).copied().collect();
+                assert_eq!(x.common(&y), Disjunct(common), "{x:?} {y:?}");
+                let subsumes = x.0.iter().all(|&(v, t, p)| y.get(v, t) == Some(p));
+                assert_eq!(x.subsumes(&y), subsumes, "{x:?} {y:?}");
+            }
+        }
     }
 }

@@ -357,6 +357,17 @@ impl Parser<'_> {
                 return Err(format!("unsupported operation `{name}`"));
             }
         };
+        if op == Op::Eq
+            && let [a, b] = *args
+        {
+            // References are written as 64-bit vectors; a constant compared with one is null.
+            let fix = |p: &mut Self, x: TermId, other: TermId| match (p.terms.sort(other), p.terms.op(x)) {
+                (Sort::Ref, Op::Const(Sort::Int(64), v)) => p.terms.konst(Sort::Ref, v),
+                _ => x,
+            };
+            let (a, b) = (fix(self, a, b), fix(self, b, a));
+            return Ok(self.terms.mk(op, &[a, b]));
+        }
         Ok(self.terms.mk(op, args))
     }
 }

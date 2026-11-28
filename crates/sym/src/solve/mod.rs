@@ -137,7 +137,22 @@ impl Solver {
 
     /// Decides the conjunction of the atoms on the stack within `budget`.
     pub fn check(&mut self, terms: &Terms, budget: Budget) -> Check {
-        self.engine.check(terms, budget)
+        self.engine.check(terms, budget, true)
+    }
+
+    /// Tries only to refute the atoms on the stack: [`Check::Unsat`], or [`Check::Unknown`]
+    /// without looking for a model. Cheaper than [`Solver::check`]; enough to prune a path
+    /// and to prove that a condition holds (refute its negation).
+    pub fn refute(&mut self, terms: &Terms, budget: Budget) -> Check {
+        self.engine.check(terms, budget, false)
+    }
+
+    /// [`Solver::refute`] with `atom` added, leaving the stack as it was.
+    pub fn refute_with(&mut self, terms: &Terms, atom: Atom, budget: Budget) -> Check {
+        self.push(atom);
+        let answer = self.refute(terms, budget);
+        self.pop();
+        answer
     }
 
     /// Decides the atoms on the stack together with `atom`, leaving the stack as it was.

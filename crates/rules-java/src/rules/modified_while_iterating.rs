@@ -2,7 +2,7 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{
     BLOCK, BREAK_STMT, FIELD_ACCESS, FOREACH_STMT, METHOD_CALL, NAME_REF, RETURN_STMT, THIS_EXPR, THROW_STMT,
 };
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -47,6 +47,10 @@ const CHANGES: [&str; 8] = ["add", "addAll", "remove", "removeAll", "removeIf", 
 impl Rule for ModifiedWhileIterating {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[FOREACH_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

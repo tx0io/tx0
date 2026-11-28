@@ -1,6 +1,6 @@
 mod common;
 
-use common::{example, example_where_comments_matter, fixed};
+use common::{example, example_where_comments_matter, example_where_lines_matter, fixed};
 
 #[test]
 fn unused_variable() {
@@ -452,6 +452,643 @@ fun save(user: User?, name: String) {
     name.let { value -> value.trim() } // want "`let` only calls a member"
     user?.let { store(it) }
     user?.let { it.copy(name = it.name) }
+}
+"#,
+    );
+}
+
+#[test]
+fn exception_name_suffix() {
+    example(
+        "exception-name-suffix",
+        r#"
+class Timeout(message: String) : RuntimeException(message) // want "the exception class `Timeout` does not end in `Exception` or `Error`"
+class TimeoutException(message: String) : RuntimeException(message)
+class Broken : IllegalStateException() // want "the exception class `Broken`"
+class Plain : Base()
+"#,
+    );
+}
+
+#[test]
+fn parameter_naming() {
+    example(
+        "parameter-naming",
+        r#"
+fun send(
+    user_id: Int, // want "the parameter `user_id` is not in lower camel case"
+    Count: Int, // want "the parameter `Count`"
+    retries: Int,
+) {}
+
+class Point(val x_pos: Int, val y: Int) // want "the parameter `x_pos`"
+
+class Child : Base() {
+    override fun send(user_id: Int) {}
+}
+"#,
+    );
+}
+
+#[test]
+fn local_variable_naming() {
+    example(
+        "local-variable-naming",
+        r#"
+fun total(items: List<Int>): Int {
+    val item_count = items.size // want "the variable `item_count` is not in lower camel case"
+    val Sum = items.sum() // want "the variable `Sum`"
+    val (first, _) = Pair(1, 2)
+    val ok = item_count + Sum
+    return ok + first
+}
+"#,
+    );
+}
+
+#[test]
+fn property_naming() {
+    example(
+        "property-naming",
+        r#"
+class State {
+    private val _items = mutableListOf<Int>()
+    val items: List<Int> get() = _items
+    var Count = 0 // want "the property `Count` is not in lower camel case"
+    val max_size = 10 // want "the property `max_size`"
+    companion object {
+        val DEFAULT_SIZE = 10
+    }
+}
+
+object Defaults {
+    val MAX = 3
+}
+"#,
+    );
+}
+
+#[test]
+fn enum_entry_naming() {
+    example(
+        "enum-entry-naming",
+        r#"
+enum class Color {
+    RED,
+    DarkGreen,
+    light_blue, // want "the enum entry `light_blue`"
+    Blue_ish, // want "the enum entry `Blue_ish`"
+}
+"#,
+    );
+}
+
+#[test]
+fn package_naming() {
+    example(
+        "package-naming",
+        r#"
+package org.example.My_Project // want "the package `org.example.My_Project` is not all lower case"
+
+class A
+"#,
+    );
+    example("package-naming", "package org.example.project\n\nclass A\n");
+}
+
+#[test]
+fn wildcard_import() {
+    example(
+        "star-import",
+        r#"
+import kotlinx.coroutines.* // want "every name of `kotlinx.coroutines` is imported"
+import java.io.File
+
+val f = File("a")
+"#,
+    );
+}
+
+#[test]
+fn abstract_class_without_abstract_member() {
+    example(
+        "abstract-class-without-abstract-member",
+        r#"
+abstract class Helper { // want "`Helper` is abstract but declares no abstract member"
+    fun help() = 1
+}
+
+abstract class Shape {
+    abstract fun area(): Double
+}
+
+abstract class Screen : View() {
+    fun draw() {}
+}
+"#,
+    );
+}
+
+#[test]
+fn empty_class_body() {
+    example(
+        "empty-class-body",
+        r#"
+class Marker {} // want "the body is empty"
+object Token { } // want "the body is empty"
+class Filled {
+    val x = 1
+}
+class Plain
+"#,
+    );
+    let (text, _) = fixed("empty-class-body", "class Marker {}\n");
+    assert_eq!(text, "class Marker\n");
+}
+
+#[test]
+fn override_only_calls_super() {
+    example(
+        "override-only-calls-super",
+        r#"
+class Child : Base() {
+    override fun start() = super.start() // want "`start` only calls the function it overrides"
+
+    override fun stop(force: Boolean) { // want "`stop` only calls the function it overrides"
+        super.stop(force)
+    }
+
+    override fun pause(force: Boolean) {
+        super.pause(!force)
+    }
+
+    override fun resume() {
+        log("resume")
+        super.resume()
+    }
+
+    @CallSuper
+    override fun reset() = super.reset()
+}
+"#,
+    );
+}
+
+#[test]
+fn function_returns_constant() {
+    example(
+        "function-only-returns-literal",
+        r#"
+fun maxRetries() = 3 // want "`maxRetries` only returns `3`"
+fun name(): String { // want "`name` only returns"
+    return "service"
+}
+override fun id() = 4
+fun now() = System.currentTimeMillis()
+"#,
+    );
+}
+
+#[test]
+fn val_could_be_const() {
+    example(
+        "val-could-be-const",
+        r#"
+val TIMEOUT = 30 // want "`TIMEOUT` holds a literal and could be `const`"
+const val LIMIT = 10
+val label = "x" // want "`label` holds a literal"
+val list = listOf(1)
+object Config {
+    val PORT = 8080 // want "`PORT` holds a literal"
+    @JvmField val HOST = "h"
+}
+class Holder {
+    val size = 3
+}
+"#,
+    );
+    let (text, _) = fixed("val-could-be-const", "val TIMEOUT = 30\n");
+    assert_eq!(text, "const val TIMEOUT = 30\n");
+}
+
+#[test]
+fn get_or_set_call_for_index() {
+    example(
+        "get-or-set-call-for-index",
+        r#"
+fun use(map: MutableMap<String, Int>, list: List<Int>, field: java.lang.reflect.Field, obj: Any) {
+    val a = map.get("a") // want "`get` reads more naturally as `[key]`"
+    map.set("b", 2) // want "`set` reads more naturally as `[key] = value`"
+    val b = list.get(0) // want "`get` reads more naturally"
+    val c = field.get(obj)
+    val d = map["a"]
+}
+"#,
+    );
+}
+
+#[test]
+fn array_call_in_annotation() {
+    example(
+        "array-call-in-annotation",
+        r#"
+@Suppress(arrayOf("unused", "deprecation")) // want "`[...]` is the array literal of annotations"
+fun a() {}
+
+@Suppress(["unused"])
+fun b() {}
+"#,
+    );
+    let (text, _) = fixed("array-call-in-annotation", "@Ann(names = arrayOf(\"a\", \"b\"))\nfun a() {}\n");
+    assert_eq!(text, "@Ann(names = [\"a\", \"b\"])\nfun a() {}\n");
+}
+
+#[test]
+fn undocumented_public_declaration() {
+    // Every variant that adds a class adds an undocumented one, so only layout changes apply.
+    example_where_lines_matter(
+        "undocumented-public-declaration",
+        r#"
+/** A user of the service. */
+class User {
+    fun name() = "n" // want "the public `name` has no documentation comment"
+
+    /** The age in years. */
+    fun age() = 3
+
+    private fun secret() = 1
+
+    override fun toString() = "User"
+}
+
+class Account // want "the public `Account` has no documentation comment"
+
+internal class Hidden {
+    fun hidden() = 1
+}
+
+private fun helper() = 1
+"#,
+    );
+}
+
+#[test]
+fn documented_parameter_missing() {
+    example_where_comments_matter(
+        "documented-parameter-missing",
+        r#"
+/**
+ * Sends a message.
+ *
+ * @param to the receiver
+ * @param body the text
+ * @param retries how often to try
+ */
+fun send(to: String, body: String) {} // want "the documentation describes a parameter `retries` that is not declared"
+
+/**
+ * @param T the element type
+ * @param items the items
+ */
+fun <T> keep(items: List<T>) {}
+"#,
+    );
+}
+
+#[test]
+fn deprecated_without_replacement() {
+    example(
+        "deprecated-without-replacement",
+        r#"
+@Deprecated("Use start") // want "the deprecation does not say what to use instead"
+fun begin() {}
+
+@Deprecated("Use start", ReplaceWith("start()"))
+fun open() {}
+
+@Deprecated("Gone", level = DeprecationLevel.HIDDEN)
+fun old() {}
+"#,
+    );
+}
+
+#[test]
+fn string_concatenation_in_loop() {
+    example(
+        "string-grown-in-loop",
+        r#"
+fun join(items: List<String>): String {
+    var text = ""
+    for (item in items) {
+        text += item // want "`text` is copied in full on every pass of the loop"
+    }
+    var other: String = "start"
+    items.forEach { other += it } // want "`other` is copied in full"
+    var count = 0
+    for (item in items) {
+        count += item.length
+    }
+    var once = ""
+    once += "x"
+    return text + other + count + once
+}
+"#,
+    );
+}
+
+#[test]
+fn regex_compiled_in_loop() {
+    example(
+        "regex-compiled-in-loop",
+        r#"
+private val digits = Regex("[0-9]+")
+
+fun count(lines: List<String>, pattern: String): Int {
+    var n = 0
+    for (line in lines) {
+        if (Regex("[a-z]+").matches(line)) n++ // want "the pattern is compiled again on every pass of the loop"
+        if (pattern.toRegex().matches(line)) n++
+        if (digits.matches(line)) n++
+    }
+    return lines.count { "x+".toRegex().matches(it) } // want "the pattern is compiled again"
+}
+"#,
+    );
+}
+
+#[test]
+fn console_output() {
+    example(
+        "console-output",
+        r#"
+class Service {
+    fun start() {
+        println("starting") // want "`println` writes to the console"
+        System.err.println("oops") // want "`System.err.println` writes to the console"
+        logger.info("starting")
+    }
+}
+"#,
+    );
+    example(
+        "console-output",
+        r#"
+fun main() {
+    println("hello")
+}
+"#,
+    );
+}
+
+#[test]
+fn filter_then_size() {
+    example(
+        "filter-then-size",
+        r#"
+fun done(items: List<Task>): Int {
+    val a = items.filter { it.done }.size // want "`filter` builds a list only to count it"
+    return a + items.count { it.done } + items.size
+}
+"#,
+    );
+}
+
+#[test]
+fn negated_is_empty() {
+    example(
+        "negated-emptiness-check",
+        r#"
+fun check(items: List<Int>, text: String): Boolean {
+    if (!items.isEmpty()) return true // want "`isNotEmpty()` says this without the negation"
+    return !text.isBlank() // want "`isNotBlank()` says this"
+}
+"#,
+    );
+    let (text, _) = fixed("negated-emptiness-check", "val a = !items.isEmpty()\n");
+    assert_eq!(text, "val a = items.isNotEmpty()\n");
+}
+
+#[test]
+fn commented_out_code() {
+    let text = r#"
+fun start() {
+    // val retries = config.retries()
+    // connect(retries)
+    connect(3)
+    // The server needs a moment (see the docs).
+    // TODO: connect(5)
+    run()
+
+    // log.debug("started")
+    stop()
+}
+"#;
+    let rule = common::rule("code-in-comment");
+    let pack = tx0_kotlin_rules::pack_with(Vec::new());
+    let report = tx0_rule::testing::run(&pack, rule.as_ref(), text);
+    let lines: Vec<usize> =
+        report.findings.iter().map(|f| f.span.start).map(|s| text[..s as usize].lines().count()).collect();
+    assert_eq!(lines, vec![3, 10], "{:?}", report.findings);
+}
+
+#[test]
+fn let_returns_argument() {
+    example(
+        "let-returns-argument",
+        r#"
+fun pick(name: String?): String? {
+    val a = name?.let { it } // want "gives back its argument unchanged"
+    val b = name?.let { n -> n } // want "gives back its argument unchanged"
+    val c = name?.let { it.trim() }
+    return a ?: b ?: c
+}
+"#,
+    );
+}
+
+#[test]
+fn nested_implicit_it() {
+    example(
+        "nested-implicit-it",
+        r#"
+fun visible(groups: List<Group>): List<List<Item>> {
+    val a = groups.map { it.items.filter { it.visible && it.size > 0 } } // want "this `it` hides the `it` of the enclosing lambda"
+    val b = groups.map { group -> group.items.filter { it.visible } }
+    val c = groups.map { listOf(1).map { it + 1 } }
+    return a + b
+}
+"#,
+    );
+}
+
+#[test]
+fn local_shadows_outer_name() {
+    example(
+        "local-shadows-outer-name",
+        r#"
+fun clean(value: String, items: List<String>): String {
+    val value = value.trim() // want "`value` hides a variable of the same name declared before it"
+    val count = items.size
+    items.forEach { count -> log(count) } // want "`count` hides a variable"
+    items.forEach { item -> log(item) }
+    return value
+}
+
+fun other(value: String) {
+    val copy = value
+}
+"#,
+    );
+}
+
+#[test]
+fn empty_function_body() {
+    example_where_comments_matter(
+        "empty-function-body",
+        r#"
+class Handler {
+    fun start() {} // want "`start` has an empty body"
+
+    fun stop() {
+        // Nothing to release.
+    }
+
+    override fun close() {}
+
+    open fun hook() {}
+}
+"#,
+    );
+}
+
+#[test]
+fn public_mutable_collection() {
+    example(
+        "public-mutable-collection",
+        r#"
+class Cart {
+    val items = mutableListOf<String>() // want "the public `items` lets callers change the collection"
+    val prices: MutableMap<String, Int> = HashMap() // want "the public `prices` lets callers"
+    private val hidden = mutableListOf<String>()
+    val view: List<String> = hidden
+}
+"#,
+    );
+}
+
+#[test]
+fn mutable_collection_in_var() {
+    example(
+        "mutable-collection-in-var",
+        r#"
+class Cart {
+    var items = mutableListOf<String>() // want "`items` is a `var` holding a mutable collection"
+    val fixed = mutableListOf<String>()
+    var replaced = listOf<String>()
+}
+"#,
+    );
+}
+
+#[test]
+fn object_for_single_method_interface() {
+    example(
+        "object-instead-of-lambda",
+        r#"
+val task = object : Runnable { // want "this `Runnable` can be a lambda"
+    override fun run() {
+        work()
+    }
+}
+val other = object : Runnable {
+    val count = 1
+    override fun run() {}
+}
+"#,
+    );
+}
+
+#[test]
+fn for_each_over_range() {
+    example(
+        "for-each-over-range",
+        r#"
+fun run(n: Int) {
+    (0 until n).forEach { work(it) } // want "a `for` loop over the range avoids creating it"
+    (1..n).forEach { work(it) } // want "a `for` loop over the range"
+    listOf(1, 2).forEach { work(it) }
+}
+"#,
+    );
+}
+
+#[test]
+fn sequence_converted_back_at_once() {
+    example(
+        "sequence-converted-back-at-once",
+        r#"
+fun copy(items: List<Int>): List<Int> {
+    val a = items.asSequence().toList() // want "`asSequence()` is followed directly by a conversion back"
+    return items.asSequence().filter { it > 0 }.toList() + a
+}
+"#,
+    );
+}
+
+#[test]
+fn indexed_loop_ignores_index() {
+    example(
+        "indexed-loop-ignores-index",
+        r#"
+fun show(items: List<String>) {
+    items.forEachIndexed { _, item -> log(item) } // want "the index is ignored; `forEach` does the same"
+    items.forEachIndexed { i, item -> log("$i $item") }
+}
+"#,
+    );
+}
+
+#[test]
+fn legacy_date_api() {
+    example(
+        "legacy-date-api",
+        r#"
+import java.util.Calendar
+import java.util.Date
+
+fun now(): Long {
+    val a = Date() // want "`Date` is a legacy date type"
+    val b = Calendar.getInstance() // want "`Calendar.getInstance` is a legacy date type"
+    return a.time + b.timeInMillis + java.time.Instant.now().toEpochMilli()
+}
+"#,
+    );
+}
+
+#[test]
+fn enum_values_call() {
+    example(
+        "enum-values-copy",
+        r#"
+enum class Color { RED, GREEN }
+
+fun names() = Color.values().map { it.name } // want "`Color.values()` copies the entries"
+
+fun other() = Other.values()
+"#,
+    );
+}
+
+#[test]
+fn number_format_without_locale() {
+    example(
+        "number-format-without-locale",
+        r#"
+fun show(price: Double, name: String) {
+    val a = "%.2f".format(price) // want "numbers are formatted in the default locale of the device"
+    val b = String.format("%d items", 3) // want "numbers are formatted in the default locale"
+    val c = String.format(Locale.ROOT, "%d items", 3)
+    val d = "%s".format(name)
 }
 "#,
     );

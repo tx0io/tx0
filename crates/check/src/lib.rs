@@ -11,6 +11,12 @@
 //! text, such as the translation unit of a C file. For a file it covers, the file is read
 //! and the view made before the cache is asked, and the view's fingerprint is part of the
 //! key; the keys of other files are unchanged.
+//!
+//! An [`Overlay`] brings rules that run on files whatever their language. On a file of a
+//! language pack they run in the same analysis as the pack's rules, on the text and tree
+//! read once, and their selection is part of the file's cache key; a file no rule of an
+//! overlay runs on keeps the key it had without overlays. Files only an overlay handles are
+//! read with its plain pack, and skipped rather than reported when they are not text.
 
 use std::collections::{BTreeMap, HashMap};
 use std::fs;
@@ -19,7 +25,7 @@ use std::mem;
 use std::panic::{self, AssertUnwindSafe};
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, mpsc};
+use std::sync::{Arc, Condvar, Mutex, mpsc};
 use std::thread;
 
 use tx0_config::{Catalog, Config, Effective, ParamValue, resolve, resolve_key};
@@ -28,7 +34,8 @@ use tx0_diagnostics::suppress::Date;
 use tx0_fingerprint::{Fingerprint, StableHasher};
 use tx0_index::Entry;
 use tx0_rule::{
-    Analysis, Environment, EnvironmentFor, FileReport, LanguagePack, Rule, View, analyze_with_view, finish,
+    Analysis, Environment, EnvironmentFor, FileReport, LanguagePack, Overlay, Plan as Dispatch, Rule, View,
+    analyze_planned, finish,
 };
 use tx0_store::Cache;
 
@@ -43,13 +50,17 @@ mod tests;
 #[derive(Debug)]
 pub struct Checker {
     packs: Vec<LanguagePack>,
-    /// For each pack, its rules by id, as positions in its list.
+    /// Rules for files whatever their language, run besides the files' language packs.
+    overlays: Vec<Overlay>,
+    /// For each pack, then each overlay, its rules by id, as positions in its list. The
+    /// position of a pack or overlay in this and the other lists by pack is its slot.
     rule_index: Vec<HashMap<String, usize>>,
     /// How to make the environment of a tree, by the name of a pack's language.
     environments: Vec<(&'static str, EnvironmentFor)>,
     catalog: Catalog,
-    /// For each pack, a catalog of its own rules and every preset. Only the rules of a file's
-    /// own pack can run on it, so the configuration is decided for those alone.
+    /// For each pack, then each overlay, a catalog of its own rules and every preset. Only the
+    /// rules of a file's own pack and its overlays can run on it, so the configuration is
+    /// decided for those alone.
     pack_catalogs: Vec<Catalog>,
     /// Analyses of this process, by cache key, for long-running servers, which check the
     /// same files again and again; this spares them reading and decoding them from the store
@@ -64,11 +75,123 @@ pub struct Checker {
 struct Selection {
     rules: Vec<(usize, Effective)>,
     key: Fingerprint,
+    /// Which of the rules can find something in a file, by what is in it.
+    dispatch: Dispatch,
 }
 
 impl Selection {
-    fn rules<'p>(&'p self, pack: &'p LanguagePack) -> Vec<(&'p dyn Rule, &'p Effective)> {
-        self.rules.iter().map(|(i, e)| (pack.rules[*i].as_ref(), e)).collect()
+    fn rules<'p>(
+        &'p self,
+        rules: &'p [Box<dyn Rule>],
+    ) -> impl Iterator<Item = (&'p dyn Rule, &'p Effective)> {
+        self.rules.iter().map(|(i, e)| (rules[*i].as_ref(), e))
+    }
+}
+
+/// The rules that run on a file and their configuration, as part of its cache key.
+#[derive(Clone, Copy)]
+struct RulesKey {
+    /// The rules of the language pack.
+    pack: Fingerprint,
+    /// The rules of the overlays, if any run; without, the key is the one of a checker
+    /// without overlays.
+    overlays: Option<Fingerprint>,
+}
+
+/// What runs on one file: the rules of its language pack, if it has one, and those of the
+/// overlays that handle it.
+struct Plan<'c> {
+    /// The language pack, or for a file no language pack handles the plain pack of its first
+    /// overlay. It parses the file and reads its comments.
+    pack: &'c LanguagePack,
+    /// The slot of the language pack, if the file has one.
+    language: Option<usize>,
+    /// The rules of the language pack, if any run.
+    selection: Option<Arc<Selection>>,
+    /// The overlays with rules that run, by position, with those rules.
+    overlays: Vec<(usize, Arc<Selection>)>,
+}
+
+impl Plan<'_> {
+    /// The rules of the language pack.
+    fn pack_rules(&self) -> Vec<(&dyn Rule, &Effective)> {
+        self.selection.as_ref().map(|s| s.rules(&self.pack.rules).collect()).unwrap_or_default()
+    }
+
+    /// Which of `rules`, as [`Plan::rules`] gives them, can find something in a file: the
+    /// language pack's made once per selection when no overlay adds rules.
+    fn dispatch(&self, rules: &[(&dyn Rule, &Effective)]) -> std::borrow::Cow<'_, Dispatch> {
+        match &self.selection {
+            Some(selection) if self.overlays.is_empty() => std::borrow::Cow::Borrowed(&selection.dispatch),
+            _ => std::borrow::Cow::Owned(Dispatch::new(rules)),
+        }
+    }
+
+    /// All rules that run: the language pack's first, so that the facts of their project
+    /// files keep their positions, then the overlays'.
+    fn rules<'s>(&'s self, checker: &'s Checker) -> Vec<(&'s dyn Rule, &'s Effective)> {
+        let mut rules = self.pack_rules();
+        for (at, selection) in &self.overlays {
+            rules.extend(selection.rules(&checker.overlays[*at].rules));
+        }
+        rules
+    }
+
+    /// The part of the cache key for the rules.
+    fn key(&self, checker: &Checker) -> RulesKey {
+        RulesKey {
+            pack: self.selection.as_ref().map_or_else(|| rules_key(&[]), |s| s.key),
+            overlays: self.overlays_key(checker),
+        }
+    }
+
+    /// Whether the summary of the file for the second phase is extracted: only for a
+    /// language pack that extracts summaries and has rules for the file.
+    fn summarizes(&self) -> bool {
+        self.language.is_some() && self.selection.is_some() && self.pack.summarize.is_some()
+    }
+
+    /// What the second phase needs of the file, if its pack extracts summaries.
+    fn project_input(
+        &self,
+        content: Fingerprint,
+        summary: Option<Arc<tx0_project::Summary>>,
+    ) -> Option<project::Input> {
+        let selection = self.selection.as_ref().filter(|_| self.summarizes())?;
+        Some(project::Input {
+            pack: self.language.unwrap_or(0),
+            content,
+            summary,
+            rules: selection
+                .rules
+                .iter()
+                .filter(|(i, _)| self.pack.rules[*i].project().is_some())
+                .cloned()
+                .collect(),
+        })
+    }
+
+    /// The part of the cache key for the overlays, or `None` when none runs, so that the
+    /// keys of such files are the ones they had without overlays.
+    fn overlays_key(&self, checker: &Checker) -> Option<Fingerprint> {
+        if self.overlays.is_empty() {
+            return None;
+        }
+        let mut hasher = StableHasher::new(encode::DOMAIN);
+        hasher.write(&self.overlays.len());
+        for (at, selection) in &self.overlays {
+            let overlay = &checker.overlays[*at];
+            hasher.write(overlay.name);
+            hasher.write(&overlay.version);
+            hasher.write(&selection.key);
+        }
+        Some(hasher.finish())
+    }
+
+    /// Whether the file is worth a mention when it is not text: only when its language pack
+    /// has rules for it. Overlays take files by name, which binary files can share.
+    fn reports_unreadable(&self) -> bool {
+        self.selection.is_some()
     }
 }
 
@@ -76,6 +199,16 @@ impl Selection {
 /// to a path, as [`resolve_key`] gives them. Most files of a project share these, so each
 /// selection is made once per check rather than once per file.
 type Selections = Vec<Mutex<HashMap<Vec<bool>, Arc<Selection>>>>;
+
+/// What the files of one check share: the selections of rules, the environments of the
+/// packs, the project files read so far and how many files each pack alone handles.
+#[derive(Clone, Copy)]
+struct Run<'r> {
+    selections: &'r Selections,
+    environments: &'r [Option<Box<dyn Environment>>],
+    projects: &'r ProjectFiles,
+    shares: &'r [usize],
+}
 
 /// Recently used analyses within a budget of bytes, in two generations: new and used ones go
 /// into the current one, and when it holds half the budget, it becomes the previous one and
@@ -129,6 +262,88 @@ type Sink = mpsc::SyncSender<(Fingerprint, Vec<u8>)>;
 /// Encoded analyses that may wait for the writing thread before checking threads wait too.
 const WRITE_QUEUE: usize = 4096;
 
+/// Files at least this large count against [`LARGE_FILES_AT_ONCE`].
+const LARGE_FILE: u64 = 128 << 10;
+
+/// The bytes of large files analysed at the same time, at most, unless one file alone is
+/// larger. A file takes several times its size in memory while it is analysed, so a tree
+/// with many large files, such as generated register headers, would otherwise have one in
+/// every thread at once.
+const LARGE_FILES_AT_ONCE: u64 = 16 << 20;
+
+/// Hands out the files of a check: the largest first, so that no thread is still busy with
+/// a large file when the others have run out of work, but no more large files at once than
+/// [`LARGE_FILES_AT_ONCE`] allows. A thread that would exceed it takes the smallest file
+/// left instead, and waits only when nothing but large files is left.
+struct Schedule<'a> {
+    files: &'a [Entry],
+    /// Positions in `files`, largest first.
+    order: Vec<usize>,
+    window: Mutex<Window>,
+    released: Condvar,
+}
+
+/// The files of [`Schedule::order`] not handed out yet, `front..back`, and the bytes of the
+/// large files being analysed.
+struct Window {
+    front: usize,
+    back: usize,
+    large: u64,
+}
+
+/// A file handed out by a [`Schedule`]; its bytes count against the budget until dropped.
+struct Claim<'s> {
+    index: usize,
+    large: u64,
+    schedule: &'s Schedule<'s>,
+}
+
+impl<'a> Schedule<'a> {
+    fn new(files: &'a [Entry]) -> Self {
+        let mut order: Vec<usize> = (0..files.len()).collect();
+        order.sort_by_key(|&i| std::cmp::Reverse(files[i].stat.size));
+        let window = Window { front: 0, back: order.len(), large: 0 };
+        Self { files, order, window: Mutex::new(window), released: Condvar::new() }
+    }
+
+    fn next(&self) -> Option<Claim<'_>> {
+        let mut window = self.window.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        loop {
+            if window.front == window.back {
+                return None;
+            }
+            let first = self.order[window.front];
+            let size = self.files[first].stat.size;
+            if size < LARGE_FILE {
+                window.front += 1;
+                return Some(Claim { index: first, large: 0, schedule: self });
+            }
+            if window.large == 0 || window.large + size <= LARGE_FILES_AT_ONCE {
+                window.front += 1;
+                window.large += size;
+                return Some(Claim { index: first, large: size, schedule: self });
+            }
+            let last = self.order[window.back - 1];
+            if self.files[last].stat.size < LARGE_FILE {
+                window.back -= 1;
+                return Some(Claim { index: last, large: 0, schedule: self });
+            }
+            window = self.released.wait(window).unwrap_or_else(std::sync::PoisonError::into_inner);
+        }
+    }
+}
+
+impl Drop for Claim<'_> {
+    fn drop(&mut self) {
+        if self.large > 0 {
+            let mut window = self.schedule.window.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            window.large -= self.large;
+            drop(window);
+            self.schedule.released.notify_all();
+        }
+    }
+}
+
 /// An estimate of the memory an analysis takes, from the size of its encoding.
 fn weight(encoded_len: usize) -> usize {
     256 + encoded_len * 4
@@ -143,8 +358,15 @@ pub struct Request<'a> {
     pub cache: Option<&'a Cache>,
     pub today: Date,
     pub threads: usize,
-    /// Part of every cache key, so a new version of the tool never reuses old results.
-    pub tool_version: &'a str,
+    /// Identifies the build of the tool: its version and a fingerprint of the sources it was
+    /// built from. It is part of every cache key, so a rebuilt tool never reuses the results
+    /// of another build, even where a rule changed without a new version.
+    pub build: &'a str,
+    /// Whether to measure the files analyzed (lines, complexity, the tokens for duplicated
+    /// code) and cache the measures beside the analyses. Measuring costs a walk of every
+    /// tree; it pays only when the same run needs the measures, as when duplicated code is
+    /// reported. Commands that need them later measure what the cache lacks.
+    pub measures: bool,
 }
 
 /// The outcome of a check. Findings are sorted by path, position and rule.
@@ -165,6 +387,10 @@ pub struct Report {
     /// For each checked file, the fingerprint of the content its findings were made from.
     /// The file may have changed since; spans apply only to a text with this fingerprint.
     pub contents: BTreeMap<String, Fingerprint>,
+    /// For each checked file with findings, the positions its analysis recorded of the offsets
+    /// they point at (see [`tx0_rule::Analysis::positions`]). Findings of the second phase may
+    /// point elsewhere.
+    pub positions: HashMap<String, Vec<(u32, tx0_diagnostics::Position)>>,
     /// What the second phase did.
     pub second_phase: SecondPhase,
 }
@@ -255,21 +481,49 @@ struct FileOutcome {
 impl Checker {
     #[must_use]
     pub fn new(packs: Vec<LanguagePack>) -> Self {
-        let mut catalog = Catalog::new();
-        for pack in &packs {
-            for rule in &pack.rules {
-                catalog.add_rule(rule.info().clone());
-            }
-        }
-        let rule_index = packs
+        let mut checker = Self {
+            packs,
+            overlays: Vec::new(),
+            rule_index: Vec::new(),
+            environments: Vec::new(),
+            catalog: Catalog::new(),
+            pack_catalogs: Vec::new(),
+            memory: None,
+            project: project::Memory::default(),
+        };
+        checker.index_rules();
+        checker
+    }
+
+    /// Adds an overlay, whose rules run on the files it handles besides their language packs.
+    #[must_use]
+    pub fn with_overlay(mut self, overlay: Overlay) -> Self {
+        self.overlays.push(overlay);
+        self.index_rules();
+        self
+    }
+
+    /// Makes the catalogs and the indexes of the rules of the packs and overlays.
+    fn index_rules(&mut self) {
+        let slots: Vec<&[Box<dyn Rule>]> = self
+            .packs
             .iter()
-            .map(|pack| pack.rules.iter().enumerate().map(|(i, rule)| (rule.info().id.clone(), i)).collect())
+            .map(|p| p.rules.as_slice())
+            .chain(self.overlays.iter().map(|o| o.rules.as_slice()))
             .collect();
-        let pack_catalogs = packs
+        let mut catalog = Catalog::new();
+        for rule in slots.iter().copied().flatten() {
+            catalog.add_rule(rule.info().clone());
+        }
+        self.rule_index = slots
             .iter()
-            .map(|pack| {
+            .map(|rules| rules.iter().enumerate().map(|(i, rule)| (rule.info().id.clone(), i)).collect())
+            .collect();
+        self.pack_catalogs = slots
+            .iter()
+            .map(|rules| {
                 let mut own = Catalog::new();
-                for rule in &pack.rules {
+                for rule in *rules {
                     own.add_rule(rule.info().clone());
                 }
                 for preset in catalog.presets() {
@@ -278,15 +532,39 @@ impl Checker {
                 own
             })
             .collect();
-        Self {
-            packs,
-            rule_index,
-            environments: Vec::new(),
-            catalog,
-            pack_catalogs,
-            memory: None,
-            project: project::Memory::default(),
+        self.catalog = catalog;
+    }
+
+    /// The rules of the pack or overlay in `slot`.
+    fn rules_at(&self, slot: usize) -> &[Box<dyn Rule>] {
+        match self.packs.get(slot) {
+            Some(pack) => &pack.rules,
+            None => &self.overlays[slot - self.packs.len()].rules,
         }
+    }
+
+    /// What runs on `path`, with the selection of each slot from `select`, or `None` if no
+    /// rule does.
+    /// `language` is the language pack that checks `path`, if any (see [`Checker::pack_at`]).
+    fn plan(
+        &self,
+        path: &str,
+        language: Option<usize>,
+        select: impl Fn(usize) -> Arc<Selection>,
+    ) -> Option<Plan<'_>> {
+        let selection = language.map(&select).filter(|s| !s.rules.is_empty());
+        let overlays: Vec<(usize, Arc<Selection>)> = (0..self.overlays.len())
+            .filter(|&at| (self.overlays[at].handles)(path))
+            .map(|at| (at, select(self.packs.len() + at)))
+            .filter(|(_, s)| !s.rules.is_empty())
+            .collect();
+        let pack = match (language, overlays.first()) {
+            (_, None) if selection.is_none() => return None,
+            (Some(at), _) => &self.packs[at],
+            (None, Some((at, _))) => &self.overlays[*at].plain,
+            (None, None) => return None,
+        };
+        Some(Plan { pack, language, selection, overlays })
     }
 
     /// A checker that keeps analyses in memory, up to about `budget` bytes, for a server
@@ -325,6 +603,58 @@ impl Checker {
         &self.packs
     }
 
+    /// The overlays, whose rules run on files whatever their language.
+    #[must_use]
+    pub fn overlays(&self) -> &[Overlay] {
+        &self.overlays
+    }
+
+    /// Whether some rule of a language pack or an overlay may run on the file `path`.
+    #[must_use]
+    pub fn handles(&self, path: &str) -> bool {
+        self.packs.iter().any(|p| p.handles(path)) || self.overlays.iter().any(|o| (o.handles)(path))
+    }
+
+    /// Whether the rule `id` belongs to the language pack of `path` or to an overlay that
+    /// handles it, which it must to run there.
+    #[must_use]
+    pub fn may_run(&self, id: &str, path: &str) -> bool {
+        let own = |rules: &[Box<dyn Rule>]| rules.iter().any(|r| r.info().id == id);
+        self.packs.iter().find(|p| p.handles(path)).is_some_and(|p| own(&p.rules))
+            || self.overlays.iter().any(|o| (o.handles)(path) && own(&o.rules))
+    }
+
+    /// The pack that reads the file `path`: its language pack, or for a file only an
+    /// overlay handles, that overlay's plain pack.
+    #[must_use]
+    pub fn reader(&self, path: &str) -> Option<&LanguagePack> {
+        self.packs
+            .iter()
+            .find(|p| p.handles(path))
+            .or_else(|| self.overlays.iter().find(|o| (o.handles)(path)).map(|o| &o.plain))
+    }
+
+    /// The pack that checks a file: the first that handles its path, or, where the
+    /// configuration names a dialect for the pack's language family, the pack of that
+    /// dialect. A family is the part of a language name before `-`, so `[sql] dialect =
+    /// "tsql"` makes the pack of `sql-tsql` check every file of the `sql` family.
+    #[must_use]
+    pub fn pack_for(&self, path: &str, config: &Config) -> Option<&LanguagePack> {
+        self.pack_at(path, &[], config).map(|at| &self.packs[at])
+    }
+
+    /// [`Checker::pack_for`] by position, where several packs that handle a path, as the C
+    /// and the C++ packs both handle `.h` headers, are decided by `shares`.
+    fn pack_at(&self, path: &str, shares: &[usize], config: &Config) -> Option<usize> {
+        let at = self.shared_pack(path, shares)?;
+        let family = self.packs[at].language.name.split('-').next().unwrap_or_default();
+        let chosen = config.dialects.get(family).and_then(|dialect| {
+            let name = format!("{family}-{dialect}");
+            self.packs.iter().position(|p| p.language.name == name)
+        });
+        Some(chosen.unwrap_or(at))
+    }
+
     /// Checks the files of a request.
     ///
     /// # Panics
@@ -339,6 +669,32 @@ impl Checker {
         self.check_with(request, None)
     }
 
+    /// The one file of `request`, checked on this thread. Its one analysis to store waits in
+    /// the queue until the check is done.
+    fn check_alone(
+        &self,
+        request: &Request<'_>,
+        run: &Run<'_>,
+        progress: Option<&Progress>,
+    ) -> io::Result<Vec<(usize, FileOutcome)>> {
+        let (sink, received) = mpsc::sync_channel::<(Fingerprint, Vec<u8>)>(WRITE_QUEUE);
+        let sink = request.cache.is_some().then_some(sink);
+        let outcome = self.check_one(request, run, &request.files[0], sink.as_ref());
+        drop(sink);
+        if let Some(cache) = request.cache {
+            for (key, encoded) in received.try_iter() {
+                let _ = cache.insert(key, &encoded);
+            }
+        }
+        let outcome = outcome?;
+        let mut counts = Counts::default();
+        if progress.is_some() {
+            counts.add(outcome.as_ref().is_some_and(|o| o.cached), progress);
+            counts.flush(progress);
+        }
+        Ok(outcome.map(|o| vec![(0, o)]).unwrap_or_default())
+    }
+
     /// [`Checker::check`], counting the files done in `progress` as it goes, for a display
     /// that reads the counts from another thread.
     ///
@@ -349,67 +705,82 @@ impl Checker {
     /// # Errors
     ///
     /// As [`Checker::check`].
+    #[allow(
+        clippy::too_many_lines,
+        reason = "the one place that hands files to threads and gathers their outcomes"
+    )]
+    #[allow(
+        clippy::too_many_lines,
+        reason = "the one place that hands files to threads and gathers their outcomes"
+    )]
     pub fn check_with(&self, request: &Request<'_>, progress: Option<&Progress>) -> io::Result<Report> {
         if let Some(progress) = progress {
             progress.add_total(request.files.len());
         }
-        let next = AtomicUsize::new(0);
         let projects = ProjectFiles::default();
+        let shares = self.shares(request.files);
         let threads = request.threads.clamp(1, request.files.len().max(1));
-        let selections: Selections = self.packs.iter().map(|_| Mutex::default()).collect();
-        // Largest files first, so that no thread is still busy with a large file when the
-        // others have run out of work. The report is ordered by position again below.
-        let mut order: Vec<usize> = (0..request.files.len()).collect();
-        order.sort_by_key(|&i| std::cmp::Reverse(request.files[i].stat.size));
+        let selections: Selections = self.rule_index.iter().map(|_| Mutex::default()).collect();
+        // The report is ordered by position again below.
+        let schedule = Schedule::new(request.files);
         let environments = self.environments(request.root);
-        let parts: Vec<io::Result<Vec<(usize, FileOutcome)>>> = thread::scope(|scope| {
-            // One thread writes the cache. The checking threads hand it what they encoded, so
-            // they never wait for each other on the store, and what the store keeps grows in
-            // one place rather than among the freed memory of every checking thread.
-            let (sink, received) = mpsc::sync_channel::<(Fingerprint, Vec<u8>)>(WRITE_QUEUE);
-            if let Some(cache) = request.cache {
-                scope.spawn(move || {
-                    for (key, encoded) in received {
-                        // A cache that cannot be written is not a reason to fail the check.
-                        let _ = cache.insert(key, &encoded);
-                    }
-                });
-            }
-            let handles: Vec<_> = (0..threads)
-                .map(|_| {
-                    let sink = request.cache.is_some().then(|| sink.clone());
-                    let (order, next) = (&order, &next);
-                    let (selections, environments, projects) = (&selections, &environments, &projects);
+        let run = Run {
+            selections: &selections,
+            environments: &environments,
+            projects: &projects,
+            shares: &shares,
+        };
+        // One file, as a hook or an editor asks: checked on this thread, without starting
+        // any, which costs more than the check on a busy machine.
+        let inline =
+            (threads == 1 && request.files.len() == 1).then(|| self.check_alone(request, &run, progress));
+        let parts: Vec<io::Result<Vec<(usize, FileOutcome)>>> = if let Some(part) = inline {
+            vec![part]
+        } else {
+            thread::scope(|scope| {
+                // One thread writes the cache. The checking threads hand it what they encoded, so
+                // they never wait for each other on the store, and what the store keeps grows in
+                // one place rather than among the freed memory of every checking thread.
+                let (sink, received) = mpsc::sync_channel::<(Fingerprint, Vec<u8>)>(WRITE_QUEUE);
+                if let Some(cache) = request.cache {
                     scope.spawn(move || {
-                        let mut done = Vec::new();
-                        let mut counts = Counts::default();
-                        loop {
-                            let Some(&i) = order.get(next.fetch_add(1, Ordering::Relaxed)) else {
-                                counts.flush(progress);
-                                return Ok(done);
-                            };
-                            let entry = &request.files[i];
-                            let outcome = self.check_one(
-                                request,
-                                selections,
-                                environments,
-                                entry,
-                                projects,
-                                sink.as_ref(),
-                            )?;
-                            if progress.is_some() {
-                                counts.add(outcome.as_ref().is_some_and(|o| o.cached), progress);
-                            }
-                            if let Some(outcome) = outcome {
-                                done.push((i, outcome));
-                            }
+                        for (key, encoded) in received {
+                            // A cache that cannot be written is not a reason to fail the check.
+                            let _ = cache.insert(key, &encoded);
                         }
+                    });
+                }
+                let handles: Vec<_> = (0..threads)
+                    .map(|_| {
+                        let sink = request.cache.is_some().then(|| sink.clone());
+                        let schedule = &schedule;
+                        let run = &run;
+                        scope.spawn(move || {
+                            let mut done = Vec::new();
+                            let mut counts = Counts::default();
+                            loop {
+                                let Some(claim) = schedule.next() else {
+                                    counts.flush(progress);
+                                    return Ok(done);
+                                };
+                                let i = claim.index;
+                                let entry = &request.files[i];
+                                let outcome = self.check_one(request, run, entry, sink.as_ref())?;
+                                drop(claim);
+                                if progress.is_some() {
+                                    counts.add(outcome.as_ref().is_some_and(|o| o.cached), progress);
+                                }
+                                if let Some(outcome) = outcome {
+                                    done.push((i, outcome));
+                                }
+                            }
+                        })
                     })
-                })
-                .collect();
-            drop(sink);
-            handles.into_iter().map(|h| h.join().expect("checking threads do not panic")).collect()
-        });
+                    .collect();
+                drop(sink);
+                handles.into_iter().map(|h| h.join().expect("checking threads do not panic")).collect()
+            })
+        };
         let mut outcomes = Vec::new();
         for part in parts {
             outcomes.extend(part?);
@@ -431,7 +802,7 @@ impl Checker {
                 report.unreadable.push(outcome.path);
                 continue;
             }
-            let Some(analysis) = outcome.analysis else { continue };
+            let Some(mut analysis) = outcome.analysis else { continue };
             // Kept here rather than on the checking threads: copies made there would lie
             // among the freed memory of their parses, which then could not go back to the
             // system while a server waits.
@@ -443,6 +814,9 @@ impl Checker {
             report.contents.insert(outcome.path.clone(), outcome.content);
             if analysis.syntax_errors > 0 {
                 report.with_syntax_errors.push(outcome.path.clone());
+            }
+            if !analysis.positions.is_empty() {
+                report.positions.insert(outcome.path.clone(), std::mem::take(&mut analysis.positions));
             }
             let file = finish(analysis, &outcome.path, request.today);
             report.suppressed += file.suppressed;
@@ -460,20 +834,20 @@ impl Checker {
     /// of a file are checked.
     #[must_use]
     pub fn check_text(&self, request: &Request<'_>, path: &str, text: &str) -> Option<FileReport> {
-        let at = self.packs.iter().position(|p| p.handles(path))?;
-        let pack = &self.packs[at];
-        let selection = self.select(request.config, at, path);
-        let rules = selection.rules(pack);
-        if rules.is_empty() {
-            return None;
-        }
-        let facts = project_facts(request.root, path, &rules);
-        let environment = self.environments(request.root).swap_remove(at);
+        let plan =
+            self.plan(path, self.pack_at(path, &self.shares(request.files), request.config), |slot| {
+                Arc::new(self.select(request.config, slot, path))
+            })?;
+        let pack = plan.pack;
+        let facts = project_facts(request.root, path, &plan.pack_rules());
+        let environment = plan.language.and_then(|at| self.environments(request.root).swap_remove(at));
         let view = environment.filter(|e| e.covers(path)).and_then(|e| e.view(path, text));
         let content = content_fingerprint(text.as_bytes());
-        let key = cache_key(request, pack, path, content, view.as_ref(), selection.key, &facts);
+        let key = cache_key(request, pack, path, content, view.as_ref(), plan.key(self), &facts);
         let (analysis, remember) = self.cached(request, key).unwrap_or_else(|| {
-            let analysis = analyze_guarded(pack, &rules, path, text, &facts, view.as_ref());
+            let rules = plan.rules(self);
+            let dispatch = plan.dispatch(&rules);
+            let analysis = analyze_guarded(pack, &rules, &dispatch, path, text, &facts, view.as_ref());
             let weight = self.store(request, key, &analysis, None);
             (analysis, weight)
         });
@@ -483,16 +857,19 @@ impl Checker {
         Some(finish(analysis, path, request.today))
     }
 
-    /// The rules of the pack at `at` that run on `path`. Only the rules of a file's own pack
-    /// can run on it, so the configuration is decided for those alone.
+    /// The rules of the pack or overlay in slot `at` that run on `path`. Only the rules of a
+    /// file's own pack and overlays can run on it, so the configuration is decided for those
+    /// alone.
     fn select(&self, config: &Config, at: usize, path: &str) -> Selection {
-        let (pack, index) = (&self.packs[at], &self.rule_index[at]);
+        let (own, index) = (self.rules_at(at), &self.rule_index[at]);
         let rules: Vec<(usize, Effective)> = resolve(&self.pack_catalogs[at], config, path)
             .into_iter()
             .filter_map(|e| index.get(&e.rule).map(|&i| (i, e)))
             .collect();
-        let key = rules_key(&rules.iter().map(|(i, e)| (pack.rules[*i].as_ref(), e)).collect::<Vec<_>>());
-        Selection { rules, key }
+        let listed: Vec<_> = rules.iter().map(|(i, e)| (own[*i].as_ref(), e)).collect();
+        let key = rules_key(&listed);
+        let dispatch = Dispatch::new(&listed);
+        Selection { rules, key, dispatch }
     }
 
     /// [`Checker::select`], made once per check for the paths that share a key.
@@ -535,71 +912,65 @@ impl Checker {
         }
         let encoded = encode::analysis(analysis);
         let weight = self.memory.is_some().then(|| weight(encoded.len()));
-        match (sink, request.cache) {
-            // The writing thread only ends after the checking threads.
-            (Some(sink), _) => drop(sink.send((key, encoded))),
-            // A cache that cannot be written is not a reason to fail the check.
-            (None, Some(cache)) => drop(cache.insert(key, &encoded)),
-            (None, None) => {}
-        }
+        put(request, sink, key, encoded);
         weight
     }
 
+    #[allow(
+        clippy::too_many_lines,
+        reason = "every step of one file's check, from the cache to the second phase's input"
+    )]
     fn check_one(
         &self,
         request: &Request<'_>,
-        selections: &Selections,
-        environments: &[Option<Box<dyn Environment>>],
+        run: &Run<'_>,
         entry: &Entry,
-        projects: &ProjectFiles,
         sink: Option<&Sink>,
     ) -> io::Result<Option<FileOutcome>> {
-        let Some(at) = self.packs.iter().position(|p| p.handles(&entry.path)) else { return Ok(None) };
-        let pack = &self.packs[at];
-        let selection = self.selection(selections, request.config, at, &entry.path);
-        let rules = selection.rules(pack);
-        if rules.is_empty() {
+        let Run { selections, environments, projects, shares } = *run;
+        let Some(plan) = self.plan(&entry.path, self.pack_at(&entry.path, shares, request.config), |slot| {
+            self.selection(selections, request.config, slot, &entry.path)
+        }) else {
             return Ok(None);
-        }
-        let facts = projects.facts(request.root, &entry.path, &rules);
-        let environment = environments[at].as_deref().filter(|e| e.covers(&entry.path));
+        };
+        let pack = plan.pack;
+        let pack_rules = plan.pack_rules();
+        let facts = projects.facts(request.root, &entry.path, &pack_rules);
+        let unreadable = || plan.reports_unreadable().then(|| FileOutcome::unreadable(entry));
+        let environment =
+            plan.language.and_then(|at| environments[at].as_deref()).filter(|e| e.covers(&entry.path));
         let mut text = None;
         let mut view = None;
-        if let Some(environment) = environment {
+        // An entry the index left for the check to hash (see `tx0_index::Options::hash_later`)
+        // is hashed here, from the text that is read for the analysis anyway, so that each
+        // file is read once.
+        let unhashed = entry.content == tx0_index::metadata_fingerprint(&entry.path, &entry.stat);
+        if environment.is_some() || unhashed {
             match read_text(request, entry)? {
-                Read::Text(t) => {
-                    view = environment.view(&entry.path, &t);
-                    text = Some(t);
-                }
+                Read::Text(t) => text = Some(t),
                 Read::Gone => return Ok(None),
-                Read::Unreadable => return Ok(Some(FileOutcome::unreadable(entry))),
+                Read::Unreadable => return Ok(unreadable()),
             }
         }
-        let key = cache_key(request, pack, &entry.path, entry.content, view.as_ref(), selection.key, &facts);
-        let pack_index = self.packs.iter().position(|p| std::ptr::eq(p, pack)).unwrap_or(0);
-        let input = |content: Fingerprint, summary| {
-            pack.summarize.map(|_| project::Input {
-                pack: pack_index,
-                content,
-                summary,
-                rules: rules
-                    .iter()
-                    .filter(|(r, _)| r.project().is_some())
-                    .filter_map(|(r, e)| {
-                        let index = pack.rules.iter().position(|x| std::ptr::eq(x.info(), r.info()))?;
-                        Some((index, (*e).clone()))
-                    })
-                    .collect(),
-            })
+        if let (Some(environment), Some(text)) = (environment, &text) {
+            view = environment.view(&entry.path, text);
+        }
+        let indexed = match &text {
+            Some(text) if unhashed => content_fingerprint(text.as_bytes()),
+            _ => entry.content,
         };
+        let rules_key = plan.key(self);
+        let key = cache_key(request, pack, &entry.path, indexed, view.as_ref(), rules_key, &facts);
+        let summarize = plan.summarizes();
+        let input = |content: Fingerprint, summary| plan.project_input(content, summary);
         if let Some((analysis, weight)) = self.cached(request, key) {
             return Ok(Some(FileOutcome {
                 path: entry.path.clone(),
                 cached: true,
                 unreadable: false,
                 analysis: Some(analysis),
-                content: entry.content,
-                project: input(entry.content, None),
+                content: indexed,
+                project: input(indexed, None),
                 remember: weight.map(|w| (key, w)),
             }));
         }
@@ -608,33 +979,53 @@ impl Checker {
             None => match read_text(request, entry)? {
                 Read::Text(t) => t,
                 Read::Gone => return Ok(None),
-                Read::Unreadable => return Ok(Some(FileOutcome::unreadable(entry))),
+                Read::Unreadable => return Ok(unreadable()),
             },
         };
         // The file may have changed since the index was refreshed. The analysis is stored
         // under the content it was made from, never under the fingerprint in the index.
         let content = content_fingerprint(text.as_bytes());
-        let key = if content == entry.content {
+        let key = if content == indexed {
             key
         } else {
-            cache_key(request, pack, &entry.path, content, view.as_ref(), selection.key, &facts)
+            cache_key(request, pack, &entry.path, content, view.as_ref(), rules_key, &facts)
         };
+        let rules = plan.rules(self);
+        let dispatch = plan.dispatch(&rules);
         // The measures of the file come from the same parse and are cached beside the analysis.
-        // The summary serves only the rules of the second phase; without one among the
-        // file's rules it is not made, and made later from the file if another file needs it.
-        let wants_summary = pack.summarize.is_some() && rules.iter().any(|(r, _)| r.project().is_some());
-        let (analysis, measures, summary) =
-            analyze_guarded_measured(pack, &rules, &entry.path, &text, &facts, view.as_ref(), wants_summary);
+        // A file only overlays check has no language whose measures would count. The summary
+        // serves only the rules of the second phase; without one among the file's rules it is
+        // not made, and made later from the file if another file needs it.
+        let wants_summary = summarize && pack_rules.iter().any(|(r, _)| r.project().is_some());
+        let (analysis, measures, summary) = if plan.language.is_some() {
+            analyze_guarded_measured(
+                pack,
+                &rules,
+                &dispatch,
+                &entry.path,
+                &text,
+                &facts,
+                view.as_ref(),
+                request.measures,
+                wants_summary,
+            )
+        } else {
+            (analyze_guarded(pack, &rules, &dispatch, &entry.path, &text, &facts, None), None, None)
+        };
         let weight = self.store(request, key, &analysis, sink);
-        if let (Some(cache), Some(measures)) = (request.cache, measures) {
-            for (key, bytes) in tx0_metrics::cache::entries(pack.language, &content, &measures) {
-                let _ = cache.insert(key, &bytes);
+        if let (Some(_), Some(measures)) = (request.cache, measures) {
+            for (key, bytes) in tx0_metrics::cache::entries(request.build, pack.language, &content, &measures)
+            {
+                put(request, sink, key, bytes);
             }
         }
         let summary = summary.map(|s| {
             let s = std::sync::Arc::new(s);
             let summary_key = project::summary_key(request, pack, &entry.path, content);
-            project::remember_summary(self, request, summary_key, &s);
+            self.project.put_summary(summary_key, &s);
+            if request.cache.is_some() {
+                put(request, sink, summary_key, s.encode());
+            }
             s
         });
         Ok(Some(FileOutcome {
@@ -646,6 +1037,60 @@ impl Checker {
             project: input(content, summary),
             remember: weight.map(|w| (key, w)),
         }))
+    }
+}
+
+impl Checker {
+    /// For each pack, the number of files among `files` that it alone handles.
+    fn shares(&self, files: &[Entry]) -> Vec<usize> {
+        let mut shares = vec![0; self.packs.len()];
+        let mut handling = Vec::new();
+        for entry in files {
+            handling.clear();
+            handling.extend(
+                self.packs.iter().enumerate().filter(|(_, p)| p.handles(&entry.path)).map(|(i, _)| i),
+            );
+            if let [only] = handling[..] {
+                shares[only] += 1;
+            }
+        }
+        shares
+    }
+
+    /// The pack that checks `path`. Where several handle it, as the C and the C++ packs
+    /// both handle `.h` headers, the one with the most files of its own in the tree, as
+    /// `shares` counts them, takes it; on a tie, the first.
+    #[cfg(test)]
+    fn pack_shared(&self, path: &str, shares: &[usize]) -> Option<&LanguagePack> {
+        self.shared_pack(path, shares).map(|at| &self.packs[at])
+    }
+
+    /// The position of the pack that checks `path`: of those that handle it, the one with
+    /// the most files of its own in the tree, as `shares` counts them; on a tie, the first.
+    fn shared_pack(&self, path: &str, shares: &[usize]) -> Option<usize> {
+        let mut best: Option<(usize, usize)> = None;
+        for (index, pack) in self.packs.iter().enumerate() {
+            if !pack.handles(path) {
+                continue;
+            }
+            let share = shares.get(index).copied().unwrap_or(0);
+            if best.is_none_or(|(most, _)| share > most) {
+                best = Some((share, index));
+            }
+        }
+        best.map(|(_, index)| index)
+    }
+}
+
+/// Stores an object in the cache: through `sink`, the one thread that writes the cache during
+/// a check, if given, so that the checking threads never wait on the store's lock.
+fn put(request: &Request<'_>, sink: Option<&Sink>, key: Fingerprint, bytes: Vec<u8>) {
+    match (sink, request.cache) {
+        // The writing thread only ends after the checking threads.
+        (Some(sink), _) => drop(sink.send((key, bytes))),
+        // A cache that cannot be written is not a reason to fail the check.
+        (None, Some(cache)) => drop(cache.insert(key, &bytes)),
+        (None, None) => {}
     }
 }
 
@@ -681,17 +1126,18 @@ impl FileOutcome {
     }
 }
 
-/// [`analyze_with_view`], with a panic outside the rules, which it catches itself, as
+/// [`analyze_planned`], with a panic outside the rules, which it catches itself, as
 /// in a parser, reported as a finding of the file instead of ending the check.
 fn analyze_guarded(
     pack: &LanguagePack,
     rules: &[(&dyn Rule, &Effective)],
+    plan: &Dispatch,
     path: &str,
     text: &str,
     facts: &[Option<String>],
     view: Option<&View>,
 ) -> Analysis {
-    panic::catch_unwind(AssertUnwindSafe(|| analyze_with_view(pack, rules, path, text, facts, view)))
+    panic::catch_unwind(AssertUnwindSafe(|| analyze_planned(pack, rules, plan, path, text, facts, view)))
         .unwrap_or_else(|payload| Analysis {
             findings: vec![tx0_rule::failure(path, "the analysis", &*payload)],
             lines: vec![0],
@@ -701,17 +1147,30 @@ fn analyze_guarded(
 
 /// [`analyze_guarded`], with the measures of the file and its summary for the second phase
 /// from the same parse.
+#[allow(clippy::too_many_arguments, reason = "everything one analysis of a file depends on")]
 fn analyze_guarded_measured(
     pack: &LanguagePack,
     rules: &[(&dyn Rule, &Effective)],
+    plan: &Dispatch,
     path: &str,
     text: &str,
     facts: &[Option<String>],
     view: Option<&View>,
+    with_measures: bool,
     with_summary: bool,
 ) -> (Analysis, Option<tx0_metrics::FileMeasures>, Option<tx0_project::Summary>) {
     panic::catch_unwind(AssertUnwindSafe(|| {
-        let analyzed = tx0_rule::analyze_measured(pack, rules, path, text, facts, view, with_summary);
+        let analyzed = tx0_rule::analyze_planned_measured(
+            pack,
+            rules,
+            plan,
+            path,
+            text,
+            facts,
+            view,
+            with_measures,
+            with_summary,
+        );
         (analyzed.analysis, analyzed.measures, analyzed.summary)
     }))
     .unwrap_or_else(|payload| {
@@ -739,11 +1198,11 @@ fn cache_key(
     path: &str,
     content: Fingerprint,
     view: Option<&View>,
-    rules: Fingerprint,
+    rules: RulesKey,
     facts: &[Option<String>],
 ) -> Fingerprint {
     let mut hasher = StableHasher::new(encode::DOMAIN);
-    hasher.write(request.tool_version);
+    hasher.write(request.build);
     hasher.write(pack.language.name);
     hasher.write(&pack.language.version);
     hasher.write(path);
@@ -752,13 +1211,17 @@ fn cache_key(
     if let Some(view) = view {
         hasher.write(&(1u8, view.fingerprint));
     }
-    hasher.write(&rules);
+    hasher.write(&rules.pack);
     hasher.write(&facts.len());
     for fact in facts {
         match fact {
             Some(fact) => hasher.write(&(1u8, fact)),
             None => hasher.write(&0u8),
         }
+    }
+    // Likewise nothing without overlays.
+    if let Some(overlays) = rules.overlays {
+        hasher.write(&(2u8, overlays));
     }
     hasher.finish()
 }

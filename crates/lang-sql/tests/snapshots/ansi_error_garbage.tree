@@ -1,0 +1,40 @@
+SOURCE_FILE 0..75
+  SELECT_STMT 0..22
+    QUERY_SPEC 0..22
+      SELECT_KW 0..6 "SELECT"
+      SELECT_LIST 7..9
+        SELECT_ITEM 7..8
+          NAME_REF 7..8
+            IDENT 7..8 "a"
+        COMMA 8..9 ","
+      FROM_CLAUSE 10..16
+        FROM_KW 10..14 "FROM"
+        TABLE_REF 15..16
+          OBJECT_NAME 15..16
+            IDENT 15..16 "t"
+      WHERE_CLAUSE 17..22
+        WHERE_KW 17..22 "WHERE"
+  SEMICOLON 23..24 ";"
+  SELECT_STMT 25..31
+    QUERY_SPEC 25..31
+      SELECT_KW 25..31 "SELECT"
+      SELECT_LIST 32..32
+  ERROR 32..33
+    R_PAREN 32..33 ")"
+  GENERIC_STMT 34..74
+    FROM_KW 34..38 "FROM"
+    L_PAREN 39..40 "("
+    SEMICOLON 40..41 ";"
+    INSERT_KW 42..48 "INSERT"
+    INTO_KW 49..53 "INTO"
+    VALUES_KW 54..60 "VALUES"
+    L_PAREN 61..62 "("
+    INT 62..63 "1"
+    SEMICOLON 63..64 ";"
+    SELECT_KW 65..71 "SELECT"
+    INT 72..73 "1"
+    SEMICOLON 73..74 ";"
+  EOF 75..75 ""
+error 10..14: expected an expression
+error 23..24: expected a condition
+error 32..33: unexpected closing bracket

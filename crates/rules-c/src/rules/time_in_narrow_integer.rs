@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::parts::stored_width;
 use super::{as_written, info, library_function};
@@ -37,6 +37,10 @@ impl Default for TimeInNarrowInteger {
 impl Rule for TimeInNarrowInteger {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[tx0_c::kind::CALL_EXPR]).tokens(&["time"])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

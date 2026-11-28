@@ -1,7 +1,7 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::Span;
 use tx0_go::kind::{STRUCT_KW, STRUCT_TYPE};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 
@@ -36,6 +36,10 @@ impl Default for NestedAnonymousStruct {
 impl Rule for NestedAnonymousStruct {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[STRUCT_TYPE])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

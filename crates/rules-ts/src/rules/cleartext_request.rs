@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 use tx0_ts::kind::{NEW_EXPR, TEMPLATE_EXPR, TEMPLATE_HEAD};
 
@@ -41,6 +41,10 @@ const METHODS: [&str; 8] = ["get", "post", "put", "patch", "delete", "head", "re
 impl Rule for CleartextRequest {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[tx0_ts::kind::CALL_EXPR, tx0_ts::kind::NEW_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

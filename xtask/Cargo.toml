@@ -11,17 +11,27 @@ default-run = "xtask"
 [dependencies]
 tx0-c-rules.workspace = true
 tx0-php-rules.workspace = true
+tx0-cpp-rules.workspace = true
+tx0-html-rules.workspace = true
+tx0-css-rules.workspace = true
+tx0-xml-rules.workspace = true
 tx0-go-rules.workspace = true
 tx0-java-rules.workspace = true
 tx0-rust-rules.workspace = true
 tx0-csharp-rules.workspace = true
 tx0-kotlin-rules.workspace = true
 tx0-python-rules.workspace = true
+tx0-sql-rules.workspace = true
 tx0-ts-rules.workspace = true
+tx0-secrets-rules.workspace = true
 tx0-rule.workspace = true
 tx0-config.workspace = true
+tx0-fingerprint.workspace = true
+tx0-json.workspace = true
 tx0-diagnostics.workspace = true
 tx0-sys.workspace = true
+tx0-syntax.workspace = true
+tx0-metrics.workspace = true
 
 [dev-dependencies]
 tx0-testkit.workspace = true

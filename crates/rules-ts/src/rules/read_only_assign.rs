@@ -21,7 +21,7 @@ impl ReadOnlyAssign {
     pub(crate) fn new() -> Self {
         Self(info(
             "read-only-assign",
-            Tier::Default,
+            Tier::Strict,
             Level::Error,
             &["bug"],
             "a constant or an imported binding is assigned, which throws when it runs",

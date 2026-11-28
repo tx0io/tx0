@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::parts::stored_width;
 use super::{as_written, info, library_function};
@@ -19,7 +19,7 @@ impl StreamCharacterInChar {
     pub(crate) fn new() -> Self {
         Self(info(
             "stream-character-in-char",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug", "cwe-197"],
             "the result of `getchar`, `getc` or `fgetc` is stored in a `char`, where `EOF` cannot be told apart",
@@ -36,6 +36,10 @@ impl Default for StreamCharacterInChar {
 impl Rule for StreamCharacterInChar {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[tx0_c::kind::CALL_EXPR]).tokens(&["getchar", "getc", "fgetc"])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

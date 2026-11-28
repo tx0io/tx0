@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{BLOCK, CATCH_CLAUSE, PARAM, THROW_STMT, TRY_STMT};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -35,6 +35,10 @@ impl Default for CatchRethrow {
 impl Rule for CatchRethrow {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[TRY_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

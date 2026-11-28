@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::Applicability;
-use tx0_rule::{Context, Rule, replace};
+use tx0_rule::{Context, Rule, Triggers, replace};
 use tx0_ts::kind::{NO_SUBST_TEMPLATE, TAGGED_TEMPLATE_EXPR, TEMPLATE_EXPR};
 
 use super::info;
@@ -35,6 +35,10 @@ impl Default for BacktickStringWithoutPlaceholder {
 impl Rule for BacktickStringWithoutPlaceholder {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[TEMPLATE_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

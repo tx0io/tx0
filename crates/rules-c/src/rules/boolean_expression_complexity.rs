@@ -1,6 +1,6 @@
 use tx0_c::kind::{AMP2, BINARY_EXPR, PAREN_EXPR, PIPE2, PREFIX_EXPR};
 use tx0_config::{RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::{as_written, info_with};
@@ -34,6 +34,10 @@ impl Default for BooleanExpressionComplexity {
 impl Rule for BooleanExpressionComplexity {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[BINARY_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

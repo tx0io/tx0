@@ -3,7 +3,7 @@ use tx0_diagnostics::Applicability;
 use tx0_go::kind::{
     AMP_AMP, BANG, BANG_EQ, BINARY_EXPR, EQ_EQ, GT, GT_EQ, LT, LT_EQ, NAME, PIPE_PIPE, UNARY_EXPR,
 };
-use tx0_rule::{Context, Rule, replace};
+use tx0_rule::{Context, Rule, Triggers, replace};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -39,6 +39,10 @@ impl Default for BoolLiteralComparison {
 impl Rule for BoolLiteralComparison {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[BINARY_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

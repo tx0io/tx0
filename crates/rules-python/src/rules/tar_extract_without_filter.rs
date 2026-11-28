@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{ASSIGN_STMT, CALL_EXPR, NAME, WITH_ITEM};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use crate::api::{has_unpacked_keywords, keyword, method_call};
 use crate::scope::{Scopes, Target};
@@ -36,6 +36,10 @@ impl Default for TarExtractWithoutFilter {
 impl Rule for TarExtractWithoutFilter {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[CALL_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

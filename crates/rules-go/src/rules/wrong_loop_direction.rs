@@ -3,7 +3,7 @@ use tx0_go::kind::{
     BINARY_EXPR, BLOCK, CALL_EXPR, FOR_CLAUSE, GT, GT_EQ, INT, LITERAL, LT, LT_EQ, MINUS, NAME, PLUS,
     SHORT_VAR_DECL, UNARY_EXPR,
 };
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -41,6 +41,10 @@ impl Default for WrongLoopDirection {
 impl Rule for WrongLoopDirection {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[FOR_CLAUSE])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

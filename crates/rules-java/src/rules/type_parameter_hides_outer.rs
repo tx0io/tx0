@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use tx0_java::kind::{CLASS_DECL, INTERFACE_DECL, METHOD_DECL, RECORD_DECL, TYPE_PARAM, TYPE_PARAMS};
@@ -35,6 +35,10 @@ impl Default for TypeParameterHidesOuter {
 impl Rule for TypeParameterHidesOuter {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[METHOD_DECL])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

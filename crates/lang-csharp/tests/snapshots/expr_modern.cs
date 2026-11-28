@@ -52,6 +52,8 @@ unsafe
     int* pointer = stackalloc int[4];
     delegate*<int, void> callback = null;
     pointer[0] = sizeof(int);
+    var product = (pointer[0] * scale) + (width * height);
+    (int* first, int second) = (pointer, 2);
 }
 await Task.Delay(TimeSpan.FromMilliseconds(1));
 await foreach (var item in Stream()) { }

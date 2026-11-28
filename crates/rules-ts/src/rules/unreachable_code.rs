@@ -23,7 +23,7 @@ pub(crate) struct UnreachableCode(RuleInfo);
 
 impl UnreachableCode {
     pub(crate) fn new() -> Self {
-        Self(info("unreachable-code", Tier::Default, Level::Warning, &["bug"], "code that can never run"))
+        Self(info("unreachable-code", Tier::Strict, Level::Warning, &["bug"], "code that can never run"))
     }
 }
 
