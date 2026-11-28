@@ -252,21 +252,26 @@ impl NullFlow<'_> {
                     Some(base)
                 }
                 Place::Field { field, .. } if self.lang.dunder_safe && is_dunder(body.symbol(field)) => None,
+                Place::Field { field, .. } if self.lang.null_safe.contains(&body.symbol(field)) => None,
                 ref place => place.dereferenced(),
             },
             Inst::Store { place, .. } => match *body.place(*place) {
                 Place::Index { base, .. } | Place::Dynamic { base, .. } => Some(base),
                 ref place => place.dereferenced(),
             },
-            Inst::Call(call) => self.receiver(call),
+            Inst::Call(call) => self.receiver(body, call),
             _ => None,
         }
     }
 
     /// The receiver a call dereferences, if the language throws on a call through null.
-    pub(crate) fn receiver(&self, call: &Call<Pooled>) -> Option<ValueId> {
+    pub(crate) fn receiver(&self, body: &Body, call: &Call<Pooled>) -> Option<ValueId> {
         match call.callee {
-            Callee::Virtual { receiver, .. } if self.lang.receiver_deref => Some(receiver),
+            Callee::Virtual { receiver, selector }
+                if self.lang.receiver_deref && !self.lang.null_safe.contains(&body.symbol(selector)) =>
+            {
+                Some(receiver)
+            }
             _ => None,
         }
     }
@@ -396,7 +401,9 @@ impl NullFlow<'_> {
             }
         }
         if let Terminator::Call { call, .. } = &body.block(block).term {
-            current.retain_mut(|d| self.receiver(call).is_none_or(|r| self.assume_null(body, d, r, false)));
+            current.retain_mut(|d| {
+                self.receiver(body, call).is_none_or(|r| self.assume_null(body, d, r, false))
+            });
         }
         state.disjuncts = current;
         state.normalize();

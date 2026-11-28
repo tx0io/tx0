@@ -139,3 +139,76 @@ public static class Text
 "#,
     );
 }
+
+#[test]
+fn overloads_nullable_values_and_iterators() {
+    example(
+        "null-dereference-across-calls",
+        r#"
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+
+public class Images
+{
+    public Info Get(int type, int index)
+    {
+        if (type == 0)
+        {
+            return null;
+        }
+        return new Info();
+    }
+
+    public Info Get(FileInfo file, int type)
+    {
+        return new Info();
+    }
+
+    public DateTime Modified(FileInfo file)
+    {
+        return Get(file, 1).Date;
+    }
+
+    public static bool Supported(int? width, int? height)
+    {
+        return width.HasValue && height.GetValueOrDefault() > 0;
+    }
+
+    public static bool Caller()
+    {
+        return Supported(null, null);
+    }
+
+    public static bool Sibling(string path, string parent)
+    {
+        return Path.GetDirectoryName(path.AsSpan()).Equals(parent, StringComparison.Ordinal);
+    }
+
+    public static IEnumerable<string> Versions(IEnumerable<Package> packages)
+    {
+        var package = packages.FirstOrDefault();
+        if (package is null)
+        {
+            yield break;
+        }
+        foreach (var v in package.Versions)
+        {
+            yield return v;
+        }
+    }
+}
+
+public class Info
+{
+    public DateTime Date { get; set; }
+}
+
+public class Package
+{
+    public List<string> Versions { get; set; }
+}
+"#,
+    );
+}

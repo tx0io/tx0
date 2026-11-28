@@ -108,6 +108,8 @@ pub struct LoweredBody {
     pub signature: Signature,
     /// The sites of calls whose result is awaited.
     pub awaited: HashSet<u32>,
+    /// The type declares more methods of this name, which calls are not told apart from.
+    pub overloaded: bool,
 }
 
 impl Lowered {
@@ -138,6 +140,8 @@ pub(crate) struct TypeInfo {
     pub(crate) fields: HashMap<Vec<u8>, bool>,
     /// Methods, with whether they are static.
     pub(crate) methods: HashMap<Vec<u8>, bool>,
+    /// Methods declared more than once, with or without a body.
+    pub(crate) overloaded: HashSet<Vec<u8>>,
 }
 
 const TYPES: [tx0_syntax::SyntaxKind; 4] = [CLASS_DECL, STRUCT_DECL, RECORD_DECL, INTERFACE_DECL];
@@ -210,6 +214,9 @@ pub(crate) fn type_info(ty: SyntaxNode<'_>) -> TypeInfo {
         } else if k == METHOD_DECL
             && let Some(n) = member.child(NAME)
         {
+            if info.methods.contains_key(n.text()) {
+                info.overloaded.insert(n.text().to_vec());
+            }
             let e = info.methods.entry(n.text().to_vec()).or_insert(static_);
             *e = *e && static_;
         }
@@ -307,6 +314,8 @@ fn lower_member(
                 context,
             },
             awaited,
+            overloaded: k == METHOD_DECL
+                && info.overloaded.contains(crate::syntax::name_text(member).as_bytes()),
         });
     };
     let ret = declared(type_node(member), context);
@@ -637,6 +646,13 @@ impl<'s, 'a> Fn<'s, 'a> {
         } else if k == YIELD_STMT {
             if let Some(e) = stmt.first_child() {
                 self.expr(e);
+            }
+            // `yield break` ends the iterator.
+            if stmt.child_tokens().any(|t| t.kind() == BREAK_KW) {
+                if !self.b.is_terminated(self.block) {
+                    self.b.terminate(self.block, Terminator::Return(Vec::new()), at);
+                }
+                self.dead(at);
             }
         } else if k == TRY_STMT {
             self.try_stmt(stmt);

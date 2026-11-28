@@ -17,6 +17,7 @@ const LANG: Lang = Lang {
     assertions: &[],
     dunder_safe: false,
     awaits: &[],
+    null_safe: &[],
 };
 
 fn key(package: &str, path: &str) -> FuncKey {

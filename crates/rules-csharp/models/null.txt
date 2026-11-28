@@ -15,7 +15,6 @@ nullable   *.SingleOrDefault                   return
 nullable   *.ElementAtOrDefault                return
 nullable   *.GetValueOrDefault                 return   args=1
 nullable   *.GetMethod                         return
-nullable   *.GetProperty                       return
 nullable   *.GetField                          return
 nullable   *.GetCustomAttribute                return
 nullable   *.SelectSingleNode                  return

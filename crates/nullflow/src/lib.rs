@@ -70,6 +70,9 @@ pub struct Lang {
     /// Names of intrinsics that await their argument: their result is what the callee
     /// whose call made the argument returns when awaited ([`CallInfo::awaited`]).
     pub awaits: &'static [&'static str],
+    /// Members that reading or calling on null does not fail for: C#'s `HasValue` on a
+    /// nullable value, or extension methods such as `AsSpan` that accept null.
+    pub null_safe: &'static [&'static str],
 }
 
 /// What a callee returns, joined over its possible targets.
@@ -398,7 +401,7 @@ fn latent_derefs(body: &Body, flow: &state::NullFlow<'_>) -> Vec<(u16, u8)> {
         if let Terminator::Call { call, .. } = &body.block(b).term
             && !in_try
         {
-            if let Some(v) = flow.receiver(call) {
+            if let Some(v) = flow.receiver(body, call) {
                 note(v, 0, &mut out);
             }
             passed_to_deref(body, flow, call, &mut |v, l| note(v, l, &mut out));
@@ -607,7 +610,7 @@ fn findings(body: &Body, flow: &state::NullFlow<'_>, start: &[State]) -> Vec<Fin
             && !current.is_empty()
             && unwind.is_none()
         {
-            if let Some(r) = flow.receiver(call) {
+            if let Some(r) = flow.receiver(body, call) {
                 check_deref(r, block.term_span, &current, &mut out);
             }
             check_args(call, block.term_span, &current, &mut out);

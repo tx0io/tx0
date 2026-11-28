@@ -24,7 +24,9 @@ use crate::lower::{Lowered, LoweredBody};
 /// callee dereferences on every path before any test. Conditional access, `??`, patterns,
 /// `string.IsNullOrEmpty`, `ArgumentNullException.ThrowIfNull` and the null-forgiving
 /// operator `!` are understood. Findings inside a `try` with a handler for the call are
-/// left out.
+/// left out. Calls of a method with overloads are not followed, because the overload is
+/// not known; `HasValue`, `GetValueOrDefault` and extension methods that accept null,
+/// such as `AsSpan` and `IsNullOrEmpty`, are no dereference.
 pub(crate) struct NullDereferenceAcrossCalls(RuleInfo);
 
 impl NullDereferenceAcrossCalls {
@@ -59,6 +61,14 @@ pub(crate) const LANG: Lang = Lang {
     index_deref: true,
     assertions: &["cs.nonnull"],
     awaits: &[],
+    null_safe: &[
+        "HasValue",
+        "GetValueOrDefault",
+        "AsSpan",
+        "AsMemory",
+        "IsNullOrEmpty",
+        "IsNullOrWhiteSpace",
+    ],
     dunder_safe: false,
 };
 
@@ -140,7 +150,7 @@ fn same_file(
         .into_iter()
         .flatten()
         .copied()
-        .filter(|&i| bodies[i].signature.params.len() == arity)
+        .filter(|&i| bodies[i].signature.params.len() == arity && !bodies[i].overloaded)
         .collect()
 }
 
@@ -179,6 +189,9 @@ fn targets(
             if text.ends_with(".<init>") {
                 return model(text, arity);
             }
+            if span_overload(body, call, text) {
+                return Vec::new();
+            }
             let found = same_file(by_path, bodies, text, arity);
             if !found.is_empty() {
                 return local(found);
@@ -203,6 +216,26 @@ fn targets(
         }
         Callee::Value(_) | Callee::Unknown(_) => Vec::new(),
     }
+}
+
+/// `Path.GetDirectoryName(path.AsSpan())`: the overload for spans returns a span.
+fn span_overload(body: &Body, call: &Call<Pooled>, selector: &str) -> bool {
+    matches!(selector, "Path.GetDirectoryName" | "System.IO.Path.GetDirectoryName")
+        && body.list(call.args).first().is_some_and(|&a| {
+            let inner = match body.value(a).def {
+                tx0_ir::Def::Inst { .. } => match body.def_inst(a) {
+                    Some(tx0_ir::Inst::Call(inner)) => inner,
+                    _ => return false,
+                },
+                tx0_ir::Def::CallResult { block, .. } => match &body.block(block).term {
+                    tx0_ir::Terminator::Call { call, .. } => call,
+                    _ => return false,
+                },
+                tx0_ir::Def::Param { .. } => return false,
+            };
+            matches!(inner.callee, Callee::Virtual { selector, .. }
+                if matches!(body.symbol(selector), "AsSpan" | "AsMemory"))
+        })
 }
 
 fn model(selector: &str, arity: usize) -> Vec<Target> {
