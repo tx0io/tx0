@@ -559,7 +559,7 @@ class A
 #[test]
 fn wildcard_import() {
     example(
-        "wildcard-import",
+        "star-import",
         r#"
 import kotlinx.coroutines.* // want "every name of `kotlinx.coroutines` is imported"
 import java.io.File
@@ -637,7 +637,7 @@ class Child : Base() {
 #[test]
 fn function_returns_constant() {
     example(
-        "function-returns-constant",
+        "function-only-returns-literal",
         r#"
 fun maxRetries() = 3 // want "`maxRetries` only returns `3`"
 fun name(): String { // want "`name` only returns"
@@ -768,6 +768,140 @@ fun open() {}
 
 @Deprecated("Gone", level = DeprecationLevel.HIDDEN)
 fun old() {}
+"#,
+    );
+}
+
+#[test]
+fn string_concatenation_in_loop() {
+    example(
+        "string-grown-in-loop",
+        r#"
+fun join(items: List<String>): String {
+    var text = ""
+    for (item in items) {
+        text += item // want "`text` is copied in full on every pass of the loop"
+    }
+    var other: String = "start"
+    items.forEach { other += it } // want "`other` is copied in full"
+    var count = 0
+    for (item in items) {
+        count += item.length
+    }
+    var once = ""
+    once += "x"
+    return text + other + count + once
+}
+"#,
+    );
+}
+
+#[test]
+fn regex_compiled_in_loop() {
+    example(
+        "regex-compiled-in-loop",
+        r#"
+private val digits = Regex("[0-9]+")
+
+fun count(lines: List<String>, pattern: String): Int {
+    var n = 0
+    for (line in lines) {
+        if (Regex("[a-z]+").matches(line)) n++ // want "the pattern is compiled again on every pass of the loop"
+        if (pattern.toRegex().matches(line)) n++
+        if (digits.matches(line)) n++
+    }
+    return lines.count { "x+".toRegex().matches(it) } // want "the pattern is compiled again"
+}
+"#,
+    );
+}
+
+#[test]
+fn console_output() {
+    example(
+        "console-output",
+        r#"
+class Service {
+    fun start() {
+        println("starting") // want "`println` writes to the console"
+        System.err.println("oops") // want "`System.err.println` writes to the console"
+        logger.info("starting")
+    }
+}
+"#,
+    );
+    example(
+        "console-output",
+        r#"
+fun main() {
+    println("hello")
+}
+"#,
+    );
+}
+
+#[test]
+fn filter_then_size() {
+    example(
+        "filter-then-size",
+        r#"
+fun done(items: List<Task>): Int {
+    val a = items.filter { it.done }.size // want "`filter` builds a list only to count it"
+    return a + items.count { it.done } + items.size
+}
+"#,
+    );
+}
+
+#[test]
+fn negated_is_empty() {
+    example(
+        "negated-emptiness-check",
+        r#"
+fun check(items: List<Int>, text: String): Boolean {
+    if (!items.isEmpty()) return true // want "`isNotEmpty()` says this without the negation"
+    return !text.isBlank() // want "`isNotBlank()` says this"
+}
+"#,
+    );
+    let (text, _) = fixed("negated-emptiness-check", "val a = !items.isEmpty()\n");
+    assert_eq!(text, "val a = items.isNotEmpty()\n");
+}
+
+#[test]
+fn commented_out_code() {
+    let text = r#"
+fun start() {
+    // val retries = config.retries()
+    // connect(retries)
+    connect(3)
+    // The server needs a moment (see the docs).
+    // TODO: connect(5)
+    run()
+
+    // log.debug("started")
+    stop()
+}
+"#;
+    let rule = common::rule("code-in-comment");
+    let pack = tx0_kotlin_rules::pack_with(Vec::new());
+    let report = tx0_rule::testing::run(&pack, rule.as_ref(), text);
+    let lines: Vec<usize> =
+        report.findings.iter().map(|f| f.span.start).map(|s| text[..s as usize].lines().count()).collect();
+    assert_eq!(lines, vec![3, 10], "{:?}", report.findings);
+}
+
+#[test]
+fn let_returns_argument() {
+    example(
+        "let-returns-argument",
+        r#"
+fun pick(name: String?): String? {
+    val a = name?.let { it } // want "gives back its argument unchanged"
+    val b = name?.let { n -> n } // want "gives back its argument unchanged"
+    val c = name?.let { it.trim() }
+    return a ?: b ?: c
+}
 "#,
     );
 }

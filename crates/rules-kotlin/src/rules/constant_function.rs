@@ -12,7 +12,7 @@ pub(crate) struct ConstantFunction(RuleInfo);
 impl ConstantFunction {
     pub(crate) fn new() -> Self {
         Self(info(
-            "function-returns-constant",
+            "function-only-returns-literal",
             Tier::Strict,
             Level::Warning,
             &["style"],

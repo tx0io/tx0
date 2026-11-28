@@ -12,7 +12,7 @@ pub(crate) struct WildcardImport(RuleInfo);
 impl WildcardImport {
     pub(crate) fn new() -> Self {
         Self(info(
-            "wildcard-import",
+            "star-import",
             Tier::Strict,
             Level::Warning,
             &["style"],

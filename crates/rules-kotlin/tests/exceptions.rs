@@ -478,3 +478,16 @@ fun state(ready: Boolean) {
         fixed("throw-state-exception", "fun f(): Nothing = throw IllegalStateException(\"no $x\")\n");
     assert_eq!(text, "fun f(): Nothing = error(\"no $x\")\n");
 }
+
+#[test]
+fn jvm_assert_call() {
+    example(
+        "jvm-assert-call",
+        r#"
+fun check(x: Int) {
+    assert(x > 0) // want "`assert` does nothing unless the JVM runs with `-ea`"
+    require(x > 0)
+}
+"#,
+    );
+}

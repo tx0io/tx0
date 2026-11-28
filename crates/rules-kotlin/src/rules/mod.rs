@@ -11,6 +11,11 @@ mod abstract_without_abstract;
 mod array_equality;
 mod array_in_annotation;
 mod array_to_string;
+mod assert_arguments_swapped;
+mod assert_boolean_literal;
+mod assert_in_production;
+mod assert_same_arguments;
+mod assert_true_equality;
 mod async_await_at_once;
 mod async_task;
 mod atomic_read_then_write;
@@ -25,10 +30,13 @@ mod catch_throwable;
 mod char_to_code;
 mod class_naming;
 mod cleartext_url;
+mod cognitive_complexity;
 mod collapsible_if;
 mod command_from_strings;
+mod commented_out_code;
 mod compare_to_sign;
 mod concurrent_map_check_then_act;
+mod console_output;
 mod constant_condition;
 mod constant_function;
 mod constant_iv;
@@ -50,6 +58,7 @@ mod deprecated_without_replacement;
 mod discarded_comparison;
 mod discarded_unary;
 mod division_by_zero;
+mod draw_allocation;
 mod dropped_deferred;
 mod duplicate_if_condition;
 mod duplicate_when_body;
@@ -80,6 +89,7 @@ mod exposed_mutable_state;
 mod external_storage;
 mod file_length;
 mod file_name_mismatch;
+mod filter_then_size;
 mod filter_then_terminal;
 mod float_equality;
 mod format_arguments;
@@ -97,10 +107,13 @@ mod hardcoded_key;
 mod has_next_calls_next;
 mod identical_if_branches;
 mod identical_operands;
+mod identity_let;
 mod identity_on_literal;
+mod ignored_without_reason;
 mod impossible_literal_cast;
 mod increment_assigned_back;
 mod inexact_bigdecimal;
+mod inflate_without_parent;
 mod inline_without_lambda;
 mod insecure_temp_file;
 mod interrupt_status_lost;
@@ -112,6 +125,8 @@ mod keys_contains;
 mod large_class;
 mod local_variable_naming;
 mod lock_without_finally;
+mod long_lambda;
+mod long_line;
 mod loop_exits_first_pass;
 mod lost_exception_cause;
 mod map_then_filter_not_null;
@@ -122,6 +137,7 @@ mod mutable_data_class;
 mod mutable_object_state;
 mod mutable_pending_intent;
 mod nan_comparison;
+mod negated_is_empty;
 mod negated_type_check;
 mod nesting_depth;
 mod not_null_assertion;
@@ -137,6 +153,7 @@ mod parameter_count;
 mod parameter_naming;
 mod permissive_hostname_verifier;
 mod predictable_seed;
+mod preferences_commit;
 mod prefs_edit_not_applied;
 mod print_stack_trace;
 mod property_naming;
@@ -153,6 +170,7 @@ mod redundant_semicolon;
 mod redundant_template_braces;
 mod redundant_tostring_template;
 mod redundant_unit_return;
+mod regex_in_loop;
 mod repeated_conversion;
 mod rethrow_only_catch;
 mod return_count;
@@ -168,10 +186,12 @@ mod shared_date_format;
 mod single_branch_when;
 mod size_zero_check;
 mod sleep_in_coroutine;
+mod sleep_in_test;
 mod small_rsa_key;
 mod sort_for_extreme;
 mod ssl_error_proceeds;
 mod static_context;
+mod string_concat_in_loop;
 mod suspend_returns_flow;
 mod suspend_scope_extension;
 mod suspend_without_suspension;
@@ -191,6 +211,7 @@ mod transaction_not_committed;
 mod truncating_literal_division;
 mod trust_all_certificates;
 mod type_check_in_catch;
+mod typed_array_not_recycled;
 mod unconditional_self_call;
 mod unconfined_dispatcher;
 mod undocumented_public_api;
@@ -231,6 +252,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
     rules.extend(android());
     rules.extend(design());
     rules.extend(metrics());
+    rules.extend(tests());
     rules
 }
 
@@ -308,6 +330,8 @@ fn nulls_and_values() -> Vec<Box<dyn Rule>> {
         Box::new(truncating_literal_division::TruncatingLiteralDivision::new()),
         Box::new(random_per_call::RandomPerCall::new()),
         Box::new(increment_assigned_back::IncrementAssignedBack::new()),
+        Box::new(filter_then_size::FilterThenSize::new()),
+        Box::new(negated_is_empty::NegatedIsEmpty::new()),
     ]
 }
 
@@ -365,6 +389,7 @@ fn exceptions_and_contracts() -> Vec<Box<dyn Rule>> {
         Box::new(exception_without_message::ExceptionWithoutMessage::new()),
         Box::new(type_check_in_catch::TypeCheckInCatch::new()),
         Box::new(throw_could_be_error::ThrowCouldBeError::new()),
+        Box::new(assert_in_production::AssertInProduction::new()),
     ]
 }
 
@@ -425,6 +450,10 @@ fn android() -> Vec<Box<dyn Rule>> {
         Box::new(wake_lock_timeout::WakeLockTimeout::new()),
         Box::new(fragment_lifecycle_owner::FragmentLifecycleOwner::new()),
         Box::new(receiver_without_export_flag::ReceiverWithoutExportFlag::new()),
+        Box::new(draw_allocation::DrawAllocation::new()),
+        Box::new(typed_array_not_recycled::TypedArrayNotRecycled::new()),
+        Box::new(inflate_without_parent::InflateWithoutParent::new()),
+        Box::new(preferences_commit::PreferencesCommit::new()),
     ]
 }
 
@@ -477,6 +506,11 @@ fn design() -> Vec<Box<dyn Rule>> {
         Box::new(undocumented_public_api::UndocumentedPublicApi::new()),
         Box::new(kdoc_unknown_param::KdocUnknownParam::new()),
         Box::new(deprecated_without_replacement::DeprecatedWithoutReplacement::new()),
+        Box::new(string_concat_in_loop::StringConcatInLoop::new()),
+        Box::new(regex_in_loop::RegexInLoop::new()),
+        Box::new(console_output::ConsoleOutput::new()),
+        Box::new(commented_out_code::CommentedOutCode::new()),
+        Box::new(identity_let::IdentityLet::new()),
     ]
 }
 
@@ -491,6 +525,21 @@ fn metrics() -> Vec<Box<dyn Rule>> {
         Box::new(file_length::FileLength::new()),
         Box::new(return_count::ReturnCount::new()),
         Box::new(large_class::LargeClass::new()),
+        Box::new(cognitive_complexity::CognitiveComplexity::new()),
+        Box::new(long_lambda::LongLambda::new()),
+        Box::new(long_line::LongLine::new()),
+    ]
+}
+
+/// Assertions and the shape of tests.
+fn tests() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(assert_arguments_swapped::AssertArgumentsSwapped::new()),
+        Box::new(assert_boolean_literal::AssertBooleanLiteral::new()),
+        Box::new(assert_same_arguments::AssertSameArguments::new()),
+        Box::new(assert_true_equality::AssertTrueEquality::new()),
+        Box::new(ignored_without_reason::IgnoredWithoutReason::new()),
+        Box::new(sleep_in_test::SleepInTest::new()),
     ]
 }
 

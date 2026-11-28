@@ -15,7 +15,7 @@ impl LocalVariableNaming {
             Tier::Strict,
             Level::Warning,
             &["style"],
-            "a local variable is not named in lower camel case",
+            "the name of a local `val` or `var` starts in upper case or contains underscores",
         ))
     }
 }
