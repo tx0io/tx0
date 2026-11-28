@@ -277,10 +277,7 @@ fn analyse(
     };
     // No result: every rule is off for this document.
     let Some(report) = checker.check_text(&request, &job.path, &job.text) else { return Some(Vec::new()) };
-    let mut findings = report.findings;
-    findings.extend(report.problems);
-    tx0_diagnostics::sort_findings(&mut findings);
-    Some(findings)
+    Some(crate::check::merged(report.findings, report.problems))
 }
 
 fn obj(members: Vec<(&str, Value)>) -> Value {

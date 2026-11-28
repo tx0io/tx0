@@ -487,10 +487,7 @@ impl<'a> Tree<'a> {
         }
         timed(self.context, "sync cache", || self.sync());
         let all = timed(self.context, "merge findings", || {
-            let mut all = std::mem::take(&mut report.findings);
-            all.append(&mut report.problems);
-            tx0_diagnostics::sort_findings(&mut all);
-            all
+            merged(std::mem::take(&mut report.findings), std::mem::take(&mut report.problems))
         });
         // The files a check of the whole tree saw, for telling later whether its findings are
         // still current.
@@ -538,6 +535,13 @@ impl<'a> Tree<'a> {
             cache.offer_sync();
         }
     }
+}
+
+/// The findings and the problems of a check together, in the order every output uses.
+pub(crate) fn merged(mut findings: Vec<Finding>, problems: Vec<Finding>) -> Vec<Finding> {
+    findings.extend(problems);
+    tx0_diagnostics::sort_findings(&mut findings);
+    findings
 }
 
 /// Positions of the offsets that findings use, by path, each table sorted by offset.

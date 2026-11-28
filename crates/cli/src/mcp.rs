@@ -321,14 +321,12 @@ impl Server<'_> {
         report.findings.extend(
             crate::quality::duplicate_findings(&tree, index.entries(), &scope).map_err(|e| describe(&e))?,
         );
-        tx0_diagnostics::sort_findings(&mut report.findings);
         tree.sync();
         seen.files.extend(files.iter().map(|e| (e.path.clone(), e.content)));
         // As in a check from the command line, the findings move into `all` rather than
         // being copied: nothing reads them from the report afterwards.
-        let mut all = std::mem::take(&mut report.findings);
-        all.append(&mut report.problems);
-        tx0_diagnostics::sort_findings(&mut all);
+        let all =
+            crate::check::merged(std::mem::take(&mut report.findings), std::mem::take(&mut report.problems));
         let checked = tree.checked(report, all, scope);
         Ok((tree, checked))
     }
@@ -569,9 +567,7 @@ impl Server<'_> {
             });
         };
         tree.sync();
-        let mut findings = report.findings;
-        findings.extend(report.problems);
-        tx0_diagnostics::sort_findings(&mut findings);
+        let findings = crate::check::merged(report.findings, report.problems);
         let ids = finding_ids(&findings);
         let masked = tx0_diagnostics::mask_secrets(&content, &findings);
         let shown = masked.as_deref().unwrap_or(&content);
