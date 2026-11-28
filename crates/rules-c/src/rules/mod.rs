@@ -15,6 +15,7 @@ mod abs_argument_type;
 mod address_as_condition;
 mod alloca_call;
 mod allocation_of_zero_bytes;
+mod allocation_result_cast;
 mod allocation_size_product;
 mod array_compared_with_null;
 mod array_drops_terminator;
@@ -40,6 +41,7 @@ mod chained_assignment;
 mod chained_comparison;
 mod char_array_index;
 mod char_compared_with_eof;
+mod char_literal_as_pointer;
 mod character_compared_with_null;
 mod check_after_dereference;
 mod check_then_open;
@@ -51,7 +53,9 @@ mod comma_in_condition;
 mod comma_operator;
 mod comment_opens_inside_comment;
 mod commented_out_code;
+mod comparator_subtracts;
 mod compare_result_as_condition;
+mod compare_with_empty_string;
 mod comparison_outside_type_range;
 mod comparison_result_as_one;
 mod conditional_directive_depth;
@@ -72,6 +76,7 @@ mod dead_store;
 mod deep_pointer_nesting;
 mod default_not_last;
 mod defined_in_macro_body;
+mod descriptor_tested_positive;
 mod diagnostic_pragma_not_restored;
 mod direct_recursion;
 mod directive_extra_tokens;
@@ -129,6 +134,7 @@ mod goto_statement;
 mod group_dropped_after_user;
 mod hardcoded_ip_address;
 mod hardcoded_password;
+mod header_defines_function;
 mod header_defines_variable;
 mod header_name_undefined_character;
 mod hex_escape_swallows_digits;
@@ -196,6 +202,8 @@ mod mixed_declarators;
 mod mixed_logical_operators;
 mod multi_character_constant;
 mod mutable_global_variable;
+mod mutex_locked_twice;
+mod mutex_never_unlocked;
 mod narrow_loop_counter;
 mod narrow_product_widened;
 mod negative_left_shift;
@@ -232,6 +240,7 @@ mod pointer_ordered_with_zero;
 mod pointer_parameter_could_be_const;
 mod pointer_to_narrow_integer;
 mod predictable_random_secret;
+mod printf_of_plain_string;
 mod printf_writes_count;
 mod putenv_local_buffer;
 mod qualified_return_type;
@@ -278,6 +287,7 @@ mod sizeof_literal;
 mod sizeof_pointer_allocation;
 mod sizeof_pointer_length;
 mod sizeof_side_effect;
+mod snprintf_result_accumulated;
 mod source_file_included;
 mod sprintf_reads_destination;
 mod sscanf_unbounded_string;
@@ -291,6 +301,7 @@ mod stream_not_closed;
 mod string_comparison;
 mod string_copy_overlaps;
 mod string_list_missing_comma;
+mod string_literal_as_character;
 mod string_literal_pointer;
 mod string_literal_write;
 mod stringize_with_paste;
@@ -692,6 +703,17 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(signal_handler_writes_plain_global::SignalHandlerWritesPlainGlobal::new()),
         Box::new(mutable_global_variable::MutableGlobalVariable::new()),
         Box::new(pointer_parameter_could_be_const::PointerParameterCouldBeConst::new()),
+        Box::new(mutex_locked_twice::MutexLockedTwice::new()),
+        Box::new(mutex_never_unlocked::MutexNeverUnlocked::new()),
+        Box::new(descriptor_tested_positive::DescriptorTestedPositive::new()),
+        Box::new(snprintf_result_accumulated::SnprintfResultAccumulated::new()),
+        Box::new(comparator_subtracts::ComparatorSubtracts::new()),
+        Box::new(header_defines_function::HeaderDefinesFunction::new()),
+        Box::new(char_literal_as_pointer::CharLiteralAsPointer::new()),
+        Box::new(string_literal_as_character::StringLiteralAsCharacter::new()),
+        Box::new(allocation_result_cast::AllocationResultCast::new()),
+        Box::new(compare_with_empty_string::CompareWithEmptyString::new()),
+        Box::new(printf_of_plain_string::PrintfOfPlainString::new()),
     ]
 }
 

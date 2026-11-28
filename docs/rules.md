@@ -501,6 +501,7 @@ finds and why it is precise.
 | `tx0/c:memset-swapped` | default | warning | bug | `memset` is called with a length of zero, its last two arguments swapped |
 | `tx0/c:memset-value-truncated` | default | warning | bug | `memset` is given a fill value that does not fit in a byte |
 | `tx0/c:misleading-indentation` | default | warning | bug | a statement is indented as if it belonged to the body of an `if` or loop without braces, but runs after it |
+| `tx0/c:mutex-locked-twice` | default | warning | bug, cwe-764 | a mutex is locked a second time in the same block without being unlocked in between |
 | `tx0/c:nested-loop-same-counter` | default | warning | bug | a loop nested in another one counts with the same variable and starts it over |
 | `tx0/c:nested-sizeof` | default | warning | bug | `sizeof` is applied to the result of another `sizeof` |
 | `tx0/c:null-dereference` | default | warning | bug, cwe-476 | a pointer is dereferenced where it is NULL on every path |
@@ -527,6 +528,7 @@ finds and why it is precise.
 | `tx0/c:stream-character-in-char` | default | warning | bug, cwe-197 | the result of `getchar`, `getc` or `fgetc` is stored in a `char`, where `EOF` cannot be told apart |
 | `tx0/c:string-comparison` | default | warning | bug | strings are compared with `==` or `!=`, which compares their addresses |
 | `tx0/c:string-copy-overlaps` | default | warning | bug | a string is copied or appended within the same buffer, so source and destination overlap |
+| `tx0/c:string-literal-as-character` | default | warning | bug | a character variable is compared with or assigned a string literal rather than a character literal |
 | `tx0/c:string-literal-write` | default | warning | bug | memory of a string literal is written through a pointer to it |
 | `tx0/c:strlen-offset-allocation` | default | warning | bug, cwe-131 | the size of an allocation adds to the string given to `strlen` instead of to its length |
 | `tx0/c:strncat-size` | default | warning | bug, security | `strncat` is given the size of its destination as the number of characters to append |
@@ -547,10 +549,13 @@ finds and why it is precise.
 | `tx0/c:block-address-escapes` | recommended | warning | bug, cwe-562 | the address of a variable of an inner block is stored in a pointer that is used after the block ends |
 | `tx0/c:case-label-in-nested-block` | recommended | warning | smell | a `case` or `default` label of a `switch` stands inside a nested block or statement |
 | `tx0/c:char-array-index` | recommended | warning | bug, cwe-129 | an array is indexed with a plain `char`, which is negative for some characters where `char` is signed |
+| `tx0/c:char-literal-as-pointer` | recommended | warning | bug | a pointer is assigned or compared with a character literal, where the character it points to was meant |
 | `tx0/c:check-then-open` | recommended | warning | security, cwe-367 | a file is checked with `access` and opened by name afterwards, so it may have changed in between |
 | `tx0/c:chroot-without-chdir` | recommended | warning | security, cwe-243 | `chroot` is called without a `chdir` after it, so the working directory stays outside the jail |
 | `tx0/c:comment-opens-inside-comment` | recommended | warning | bug | a block comment holds another `/*`, which does not start a nested comment |
+| `tx0/c:comparator-subtracts` | recommended | warning | bug, cwe-190 | a comparison function given to `qsort` or `bsearch` returns the difference of two values, which can overflow |
 | `tx0/c:defined-in-macro-body` | recommended | warning | bug | a macro body uses `defined`, whose meaning after expansion in `#if` is undefined |
+| `tx0/c:descriptor-tested-positive` | recommended | warning | bug, cwe-253 | a file descriptor from `open`, `socket` or the like is tested with `> 0`, which treats descriptor 0 as a failure |
 | `tx0/c:diagnostic-pragma-not-restored` | recommended | warning | smell | a header turns a compiler warning off with a pragma and does not restore it |
 | `tx0/c:duplicate-include` | recommended | warning | smell | a header is included twice in the same file |
 | `tx0/c:ecb-cipher-mode` | recommended | warning | security, cwe-327 | a block cipher is used in ECB mode, which encrypts equal blocks to equal ciphertext |
@@ -565,6 +570,7 @@ finds and why it is precise.
 | `tx0/c:floating-loop-counter` | recommended | warning | bug | a loop counts with a floating variable, so rounding changes how often it runs |
 | `tx0/c:format-from-variable` | recommended | warning | security, cwe-134 | a variable is used as the format of `printf` without other arguments |
 | `tx0/c:hardcoded-password` | recommended | warning | security, cwe-798 | a password or secret is written into the source as a string literal |
+| `tx0/c:header-defines-function` | recommended | warning | bug | a header defines a function that is neither `static` nor `inline`, so every file that includes it defines the function again |
 | `tx0/c:identical-branches` | recommended | warning | bug | both branches of an if-else or a conditional expression are the same |
 | `tx0/c:ignored-privilege-change` | recommended | warning | security, cwe-252 | the result of a call that drops privileges is ignored, so a failure leaves them in place |
 | `tx0/c:implicit-int-function` | recommended | warning | smell | a function is defined without a return type, which C99 no longer allows |
@@ -580,6 +586,7 @@ finds and why it is precise.
 | `tx0/c:memset-character-zero` | recommended | warning | bug | `memset` fills memory with the character `'0'` where the byte zero was probably meant |
 | `tx0/c:missing-return-value` | recommended | warning | bug | a function that returns a value can reach its end without a return statement |
 | `tx0/c:multi-character-constant` | recommended | warning | bug | a character constant holds several characters, which gives a value the compiler chooses |
+| `tx0/c:mutex-never-unlocked` | recommended | warning | bug, cwe-667 | a function locks a mutex that nothing in the function unlocks |
 | `tx0/c:narrow-loop-counter` | recommended | warning | bug | a loop counter of type `char` or `short` is compared with a bound of a wider type, which it may never reach |
 | `tx0/c:narrow-product-widened` | recommended | warning | bug, cwe-190 | a product of `int` values is stored in a wider type after it may already have overflowed |
 | `tx0/c:not-precedence` | recommended | warning | bug | a negation with `!` is compared with a value that is not a truth value |
@@ -606,6 +613,7 @@ finds and why it is precise.
 | `tx0/c:signal-handler-writes-plain-global` | recommended | warning | bug, cwe-662 | a signal handler assigns a variable at file scope that is not `volatile sig_atomic_t` |
 | `tx0/c:signed-one-bit-field` | recommended | warning | bug | a bit-field of one bit has a signed type, so it holds 0 and -1 rather than 0 and 1 |
 | `tx0/c:sizeof-division-mismatch` | recommended | warning | bug | the size of one array is divided by the size of an element of another array |
+| `tx0/c:snprintf-result-accumulated` | recommended | warning | bug, cwe-787 | the result of `snprintf` is added to an offset or pointer without a check, though it is the length the output would have had |
 | `tx0/c:sscanf-unbounded-string` | recommended | warning | security, cwe-120 | `sscanf` copies a word of its input into a buffer with no limit on its length |
 | `tx0/c:stream-not-closed` | recommended | warning | bug, cwe-775 | a function returns while a stream or directory it opened is still open |
 | `tx0/c:string-list-missing-comma` | recommended | warning | bug | two string literals in a list of strings are joined into one element, probably for want of a comma |
@@ -632,6 +640,7 @@ finds and why it is precise.
 | `tx0/c:void-main` | recommended | warning | bug | `main` is defined to return `void` instead of `int` |
 | `tx0/c:weak-cryptography` | recommended | warning | security, cwe-327 | a hash or cipher that is broken for security purposes is used |
 | `tx0/c:world-writable-mode` | recommended | warning | security, cwe-732 | a file is given permissions that let every user write to it |
+| `tx0/c:allocation-result-cast` | strict | warning | style | the result of `malloc`, `calloc` or `realloc` is cast, which C does not need |
 | `tx0/c:allocation-size-product` | strict | warning | security, cwe-190 | the size given to `malloc` or `realloc` is a product that may overflow unchecked |
 | `tx0/c:array-parameter-with-size` | strict | warning | smell | a parameter is declared as an array with a length, which the compiler ignores |
 | `tx0/c:assignment-in-argument` | strict | warning | style | an argument of a call is an assignment |
@@ -652,6 +661,7 @@ finds and why it is precise.
 | `tx0/c:comma-operator` | strict | warning | style | two expressions are joined with the comma operator outside the head of a `for` |
 | `tx0/c:commented-out-code` | strict | warning | maintainability | a comment holds code that was switched off |
 | `tx0/c:compare-result-as-condition` | strict | warning | style | the result of `strcmp` or `memcmp` is used as a truth value, which is true when the operands differ |
+| `tx0/c:compare-with-empty-string` | strict | warning | performance | a string is compared with `""` through `strcmp`, where testing its first character says the same |
 | `tx0/c:conditional-directive-depth` | strict | warning | maintainability | conditional directives are nested deeper than the configured maximum |
 | `tx0/c:conditional-without-middle` | strict | warning | style | a conditional expression leaves out its middle operand, `a ?: b`, an extension of GNU C |
 | `tx0/c:confusable-name` | strict | warning | style | a variable or parameter is named `l`, `O` or `I`, which read like the digits 1 and 0 |
@@ -737,6 +747,7 @@ finds and why it is precise.
 | `tx0/c:plain-int-bit-field` | strict | warning | smell | a bit-field is declared plain `int`, whose signedness the compiler chooses |
 | `tx0/c:pointer-parameter-could-be-const` | strict | warning | smell | a pointer parameter is only read through, so it could point to `const` |
 | `tx0/c:pointer-to-narrow-integer` | strict | warning | bug, cwe-704 | a pointer is cast to an integer type that may be narrower than a pointer |
+| `tx0/c:printf-of-plain-string` | strict | warning | performance | `printf` prints a single string through `"%s"`, which `fputs` or `puts` does without parsing a format |
 | `tx0/c:range-designator` | strict | warning | style | an initializer names a range of array elements with `[a ... b]`, an extension of GNU C |
 | `tx0/c:redundant-boolean-conditional` | strict | warning | style | a conditional expression chooses between `true` and `false` |
 | `tx0/c:redundant-continue` | strict | warning | style | a `continue` is the last statement of a loop body, where the next pass starts anyway |
