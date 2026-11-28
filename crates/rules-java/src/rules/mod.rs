@@ -673,7 +673,6 @@ mod zero_divisor;
 
 /// Every rule of the pack.
 #[must_use]
-#[allow(clippy::too_many_lines, reason = "one line per rule")]
 pub fn all() -> Vec<Box<dyn Rule>> {
     let mut rules = Vec::new();
     rules.extend(basics());

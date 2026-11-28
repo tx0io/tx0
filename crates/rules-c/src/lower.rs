@@ -995,7 +995,6 @@ impl<'a, 's> Fn<'a, 's> {
 
     // Expressions.
 
-    #[allow(clippy::too_many_lines, reason = "one arm per kind of expression")]
     fn expr(&mut self, node: SyntaxNode<'a>) -> ValueId {
         let at = span(node);
         if self.depth > MAX_DEPTH {
