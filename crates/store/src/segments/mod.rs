@@ -491,12 +491,21 @@ impl SegmentStore {
 impl Drop for SegmentStore {
     fn drop(&mut self) {
         // Errors cannot be reported here; `sync` is the way to see them.
-        if let Some(writer) = lock(&self.writer).as_mut() {
+        if let Some(mut writer) = lock(&self.writer).take() {
             let _ = writer.flush(self);
+            // Every handle opened later reads the sidecar of an unsealed segment into memory,
+            // so one that holds many records is sealed now, and only its run, which is looked
+            // up in place, is read from then on.
+            if writer.records.len() >= SEAL_ON_CLOSE && !writer.sealing && writer.seal_last(self).is_ok() {
+                let _ = self.view.merge_runs_if_free();
+            }
         }
         let _ = self.view.marks.flush(&self.view.catalog);
     }
 }
+
+/// A handle that ends with at least this many records in its unsealed segment seals it.
+const SEAL_ON_CLOSE: usize = 4096;
 
 impl fmt::Debug for SegmentStore {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -757,6 +766,13 @@ impl View {
             Err(TryLockError::WouldBlock) => Ok(None),
             Err(TryLockError::Error(error)) => Err(error),
         }
+    }
+
+    /// Merges runs as sealing does, if no other handle holds the store lock.
+    fn merge_runs_if_free(&self) -> io::Result<()> {
+        let Some(_lock) = self.lock_maintenance(false)? else { return Ok(()) };
+        self.refresh()?;
+        self.merge_runs()
     }
 
     /// Moves a segment that was just sealed from the unsealed segments to the sealed ones, with
@@ -1225,6 +1241,16 @@ impl Writer {
 
     /// Seals the segment: syncs it, writes its run, removes its sidecar, and claims the next.
     fn seal(&mut self, store: &SegmentStore) -> io::Result<()> {
+        self.seal_last(store)?;
+        let sealed = std::mem::take(&mut self.sealed);
+        *self = Self::claim(store)?;
+        self.sealed = sealed;
+        Ok(())
+    }
+
+    /// Seals the segment without claiming the next, for a writer that ends: syncs it, writes
+    /// its run and removes its sidecar.
+    fn seal_last(&mut self, store: &SegmentStore) -> io::Result<()> {
         let view = &store.view;
         self.sealing = true;
         self.flush(store)?;
@@ -1242,10 +1268,7 @@ impl Writer {
         let row = write_run_of(&view.dir, self.id, self.len, &entries)?;
         disk::remove(&catalog::segment_path(&view.dir, self.id, SIDECAR))?;
         view.publish_sealed(row)?;
-        let mut sealed = std::mem::take(&mut self.sealed);
-        sealed.push(self.id);
-        *self = Self::claim(store)?;
-        self.sealed = sealed;
+        self.sealed.push(self.id);
         Ok(())
     }
 }
