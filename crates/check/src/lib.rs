@@ -540,13 +540,7 @@ impl Checker {
         }
         let encoded = encode::analysis(analysis);
         let weight = self.memory.is_some().then(|| weight(encoded.len()));
-        match (sink, request.cache) {
-            // The writing thread only ends after the checking threads.
-            (Some(sink), _) => drop(sink.send((key, encoded))),
-            // A cache that cannot be written is not a reason to fail the check.
-            (None, Some(cache)) => drop(cache.insert(key, &encoded)),
-            (None, None) => {}
-        }
+        put(request, sink, key, encoded);
         weight
     }
 
@@ -636,15 +630,18 @@ impl Checker {
             pack.summarize.is_some(),
         );
         let weight = self.store(request, key, &analysis, sink);
-        if let (Some(cache), Some(measures)) = (request.cache, measures) {
+        if let (Some(_), Some(measures)) = (request.cache, measures) {
             for (key, bytes) in tx0_metrics::cache::entries(pack.language, &content, &measures) {
-                let _ = cache.insert(key, &bytes);
+                put(request, sink, key, bytes);
             }
         }
         let summary = summary.map(|s| {
             let s = std::sync::Arc::new(s);
             let summary_key = project::summary_key(request, pack, &entry.path, content);
-            project::remember_summary(self, request, summary_key, &s);
+            self.project.put_summary(summary_key, &s);
+            if request.cache.is_some() {
+                put(request, sink, summary_key, s.encode());
+            }
             s
         });
         Ok(Some(FileOutcome {
@@ -656,6 +653,18 @@ impl Checker {
             project: input(content, summary),
             remember: weight.map(|w| (key, w)),
         }))
+    }
+}
+
+/// Stores an object in the cache: through `sink`, the one thread that writes the cache during
+/// a check, if given, so that the checking threads never wait on the store's lock.
+fn put(request: &Request<'_>, sink: Option<&Sink>, key: Fingerprint, bytes: Vec<u8>) {
+    match (sink, request.cache) {
+        // The writing thread only ends after the checking threads.
+        (Some(sink), _) => drop(sink.send((key, bytes))),
+        // A cache that cannot be written is not a reason to fail the check.
+        (None, Some(cache)) => drop(cache.insert(key, &bytes)),
+        (None, None) => {}
     }
 }
 
