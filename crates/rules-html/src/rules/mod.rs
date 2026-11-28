@@ -100,6 +100,7 @@ mod img_without_alt;
 mod inline_event_handler;
 mod inline_script_syntax_error;
 mod inline_style_attribute;
+mod inline_style_syntax_error;
 mod input_attribute_without_effect;
 mod integrity_without_crossorigin;
 mod invalid_aria_value;
@@ -238,6 +239,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(inline_event_handler::InlineEventHandler::new()),
         Box::new(inline_script_syntax_error::InlineScriptSyntaxError::new()),
         Box::new(inline_style_attribute::InlineStyleAttribute::new()),
+        Box::new(inline_style_syntax_error::InlineStyleSyntaxError::new()),
         Box::new(input_attribute_without_effect::InputAttributeWithoutEffect::new()),
         Box::new(integrity_without_crossorigin::IntegrityWithoutCrossorigin::new()),
         Box::new(invalid_aria_value::InvalidAriaValue::new()),

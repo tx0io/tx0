@@ -46,6 +46,7 @@ pub(crate) fn language_name(name: &str) -> String {
         "html" => "HTML".into(),
         "css" => "CSS".into(),
         "scss" => "SCSS".into(),
+        "less" => "Less".into(),
         "xml" => "XML".into(),
         other => {
             let mut chars = other.chars();

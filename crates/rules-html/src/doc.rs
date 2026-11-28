@@ -320,8 +320,10 @@ impl<'a> Doc<'a> {
                 }
                 out.push_str(&decode(&String::from_utf8_lossy(token.text())));
             } else if kind == RAW_TEXT {
-                let raw_name = token
-                    .parent()
+                let raw_name = self
+                    .node(element)
+                    .token_parent(token.id())
+                    .unwrap_or_else(|| self.node(element))
                     .child(START_TAG)
                     .and_then(|t| t.child_token(TAG_NAME))
                     .map(|t| t.text().to_ascii_lowercase());
@@ -330,7 +332,7 @@ impl<'a> Doc<'a> {
                     out.push_str(&decode(&String::from_utf8_lossy(token.text())));
                 }
             } else if kind == TAG_NAME && token.text().eq_ignore_ascii_case(b"template") {
-                let template = token.parent().parent();
+                let template = self.node(element).token_parent(token.id()).and_then(SyntaxNode::parent);
                 if let Some(template) = template.filter(|p| p.kind() == ELEMENT && p.id() != element.node) {
                     skip_until = template.token_ids().end;
                 }

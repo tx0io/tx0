@@ -1230,6 +1230,7 @@ finds and why it is precise.
 | `tx0/html:image-button-without-alt` | default | warning | bug, accessibility | an image button has no text alternative |
 | `tx0/html:img-without-alt` | default | warning | bug, accessibility | an image has no text alternative |
 | `tx0/html:inline-script-syntax-error` | default | warning | bug | an inline script has a syntax error |
+| `tx0/html:inline-style-syntax-error` | default | warning | bug | an inline style sheet or style attribute has a syntax error |
 | `tx0/html:integrity-without-crossorigin` | default | warning | bug, security | a cross-origin file with an integrity hash is fetched without CORS, so the check fails |
 | `tx0/html:invalid-aria-value` | default | warning | bug, accessibility | an aria attribute has a value it does not accept |
 | `tx0/html:invalid-character-reference` | default | warning | bug | a numeric character reference names a code point that cannot appear in a document |
@@ -1350,3 +1351,91 @@ finds and why it is precise.
 | `tx0/html:uppercase-tag-name` | strict | warning | style | a tag name is written in uppercase |
 | `tx0/html:vague-link-text` | strict | warning | accessibility | the text of a link does not say where it leads |
 | `tx0/html:video-without-captions` | strict | warning | accessibility | a video has no captions track |
+
+## CSS, SCSS and Less
+
+| Rule | Tier | Level | Tags | Finds |
+|---|---|---|---|---|
+| `tx0/css:color-function-arguments` | default | warning | bug | a color function has the wrong number of components |
+| `tx0/css:css-expression` | default | warning | security, cwe-79 | a value runs script through expression() |
+| `tx0/css:double-slash-comment` | default | warning | bug | a line comment in plain CSS breaks the rule after it |
+| `tx0/css:duplicate-declaration` | default | warning | smell | a block repeats a declaration with the same value |
+| `tx0/css:duplicate-selector-in-list` | default | warning | smell | a selector list repeats a selector |
+| `tx0/css:empty-selector-in-list` | default | warning | bug | a selector list has an empty entry |
+| `tx0/css:empty-value` | default | warning | bug | a declaration has no value |
+| `tx0/css:font-face-missing-descriptor` | default | warning | bug | an @font-face lacks font-family or src |
+| `tx0/css:fractional-z-index` | default | warning | bug | a z-index is not an integer |
+| `tx0/css:grid-areas-not-rectangular` | default | warning | bug | grid template areas are not a rectangle of rectangular areas |
+| `tx0/css:important-in-keyframes` | default | warning | bug | a declaration in a keyframe is marked important and ignored |
+| `tx0/css:invalid-hex-color` | default | warning | bug | a hex color has the wrong number of digits or a letter that is not a digit |
+| `tx0/css:invalid-keyframe-selector` | default | warning | bug | a keyframe selector is not from, to or a percentage |
+| `tx0/css:late-charset` | default | warning | bug | an @charset is not at the start of the file and is ignored |
+| `tx0/css:late-import` | default | warning | bug | an @import comes after other rules and is ignored |
+| `tx0/css:legacy-gradient-direction` | default | warning | bug | a linear gradient gives its direction without to |
+| `tx0/css:malformed-charset` | default | warning | bug | an @charset is not written in the one form browsers read |
+| `tx0/css:media-query-missing-space` | default | warning | bug | a media query writes a keyword directly before a parenthesis |
+| `tx0/css:missing-semicolon` | default | warning | bug | a declaration runs into the next because a semicolon is missing |
+| `tx0/css:negative-value-not-allowed` | default | warning | bug | a property that takes no negative values is set to one |
+| `tx0/css:parent-selector-at-root` | default | warning | bug | a top-level SCSS rule refers to a parent selector |
+| `tx0/css:script-url-in-css` | default | warning | security, cwe-79 | a url() in a stylesheet holds a javascript: URL |
+| `tx0/css:unitless-length` | default | warning | bug | a length is given as a number without a unit |
+| `tx0/css:unitless-time` | default | warning | bug | a duration or delay has no unit |
+| `tx0/css:unknown-annotation` | default | warning | bug | a declaration has a ! annotation that does not exist |
+| `tx0/css:unknown-unit` | default | warning | bug | a value uses a unit that does not exist |
+| `tx0/css:unspaced-calc-operator` | default | warning | bug | an operator in a math function has no spaces around it |
+| `tx0/css:var-without-dashes` | default | warning | bug | var() names a property that is not a custom property |
+| `tx0/css:content-on-element` | recommended | warning | bug | content with text is set on a rule that targets no pseudo-element |
+| `tx0/css:custom-property-without-var` | recommended | warning | bug | a custom property is used as a value without var() |
+| `tx0/css:debug-directive` | recommended | warning | smell | an SCSS file prints with @debug |
+| `tx0/css:deep-combinator` | recommended | warning | bug | a selector uses a piercing combinator that browsers removed |
+| `tx0/css:duplicate-font-name` | recommended | warning | smell | a font family list names a font twice |
+| `tx0/css:duplicate-import` | recommended | warning | smell | a stylesheet imports the same file twice |
+| `tx0/css:duplicate-keyframes` | recommended | warning | bug | two keyframe animations have the same name |
+| `tx0/css:duplicate-selector` | recommended | warning | smell | a selector is written as a rule twice at the same level |
+| `tx0/css:empty-block` | recommended | warning | smell | a rule has an empty block |
+| `tx0/css:float-with-absolute-position` | recommended | warning | bug | a float has no effect on an absolutely positioned element |
+| `tx0/css:focus-outline-removed` | recommended | warning | accessibility | the focus outline is removed with nothing to replace it |
+| `tx0/css:ignored-by-display` | recommended | warning | bug | a property has no effect with the display value of the same rule |
+| `tx0/css:insecure-url-in-css` | recommended | warning | security, cwe-319 | a stylesheet loads a resource over unencrypted HTTP |
+| `tx0/css:invalid-keyword-value` | recommended | warning | bug | a property is set to a keyword it does not accept |
+| `tx0/css:legacy-ie-filter` | recommended | warning | maintainability | a declaration uses a filter or behavior of old Internet Explorer |
+| `tx0/css:legacy-ie-hack` | recommended | warning | maintainability | a stylesheet uses a hack for old Internet Explorer |
+| `tx0/css:prefixed-without-standard` | recommended | warning | bug | a vendor-prefixed property has no standard property beside it |
+| `tx0/css:property-set-twice` | recommended | warning | bug | a block sets a property twice, apart, to different values |
+| `tx0/css:sass-import-deprecated` | recommended | warning | maintainability | an SCSS file loads another with the deprecated @import |
+| `tx0/css:shorthand-overrides-longhand` | recommended | warning | bug | a shorthand property resets a longhand set before it |
+| `tx0/css:standard-before-prefixed` | recommended | warning | bug | a standard property comes before its vendor-prefixed form |
+| `tx0/css:unknown-at-rule` | recommended | warning | bug | a stylesheet uses an at-rule that does not exist |
+| `tx0/css:unknown-color-name` | recommended | warning | bug | a color property is set to a name that is not a color |
+| `tx0/css:unknown-function` | recommended | warning | bug | a value calls a function that does not exist |
+| `tx0/css:unknown-media-feature` | recommended | warning | bug | a media query tests a feature that does not exist |
+| `tx0/css:unknown-property` | recommended | warning | bug | a declaration uses a property that does not exist |
+| `tx0/css:unknown-pseudo-class` | recommended | warning | bug | a selector uses a pseudo-class that does not exist |
+| `tx0/css:unknown-pseudo-element` | recommended | warning | bug | a selector uses a pseudo-element that does not exist |
+| `tx0/css:box-model-size` | strict | warning | smell | a size is set together with padding or border without box-sizing |
+| `tx0/css:calc-single-value` | strict | warning | style | calc() wraps a single value |
+| `tx0/css:deprecated-property` | strict | warning | maintainability | a declaration uses a property that CSS replaced |
+| `tx0/css:empty-comment` | strict | warning | style | a comment is empty |
+| `tx0/css:file-length` | strict | warning | maintainability | a stylesheet has more lines of code than the configured maximum |
+| `tx0/css:font-face-without-display` | strict | warning | performance | an @font-face does not set font-display |
+| `tx0/css:font-family-without-generic` | strict | warning | smell | a font family list has no generic family to fall back to |
+| `tx0/css:id-selector` | strict | warning | maintainability | a selector uses an id |
+| `tx0/css:import-in-css` | strict | warning | performance | a stylesheet loads another with @import |
+| `tx0/css:important-declaration` | strict | warning | maintainability | a declaration is marked important |
+| `tx0/css:important-overuse` | strict | warning | maintainability | a stylesheet marks more declarations important than the configured maximum |
+| `tx0/css:large-z-index` | strict | warning | maintainability | a z-index is larger than the configured maximum |
+| `tx0/css:long-hex-color` | strict | warning | style | a hex color is written long where a short form exists |
+| `tx0/css:longhands-to-shorthand` | strict | warning | style | a block sets all four sides with longhand properties |
+| `tx0/css:nesting-depth` | strict | warning | maintainability | rules are nested deeper than the configured maximum |
+| `tx0/css:obsolete-vendor-prefix` | strict | warning | maintainability | a property has a prefix of a browser engine that is gone |
+| `tx0/css:qualified-class-selector` | strict | warning | maintainability | a class selector is qualified with an element name |
+| `tx0/css:qualified-id-selector` | strict | warning | maintainability | an id selector is qualified with an element name |
+| `tx0/css:redundant-shorthand-values` | strict | warning | style | a box shorthand repeats values it could leave out |
+| `tx0/css:selector-depth` | strict | warning | maintainability | a selector has more compound parts than the configured maximum |
+| `tx0/css:single-colon-pseudo-element` | strict | warning | style | a pseudo-element is written with a single colon |
+| `tx0/css:todo-comment` | strict | warning | maintainability | a comment marks unfinished work |
+| `tx0/css:transition-all` | strict | warning | performance | a transition animates every property |
+| `tx0/css:universal-key-selector` | strict | warning | performance | a selector ends in the universal selector after a combinator |
+| `tx0/css:unneeded-vendor-prefix` | strict | warning | maintainability | a property has a vendor prefix that browsers no longer need |
+| `tx0/css:uppercase-hex-color` | strict | warning | style | a hex color is written in uppercase |
+| `tx0/css:zero-with-unit` | strict | warning | style | a zero length has a unit |

@@ -77,6 +77,7 @@ dependencies = [
  "tx0-c-rules",
  "tx0-check",
  "tx0-config",
+ "tx0-css-rules",
  "tx0-diagnostics",
  "tx0-fingerprint",
  "tx0-go-rules",
@@ -159,6 +160,25 @@ name = "tx0-coverage"
 version = "0.1.0-alpha.3"
 
 [[package]]
+name = "tx0-css"
+version = "0.1.0-alpha.3"
+dependencies = [
+ "tx0-syntax",
+ "tx0-testkit",
+]
+
+[[package]]
+name = "tx0-css-rules"
+version = "0.1.0-alpha.3"
+dependencies = [
+ "tx0-config",
+ "tx0-css",
+ "tx0-diagnostics",
+ "tx0-rule",
+ "tx0-syntax",
+]
+
+[[package]]
 name = "tx0-dataflow"
 version = "0.1.0-alpha.3"
 dependencies = [
@@ -228,6 +248,7 @@ name = "tx0-html-rules"
 version = "0.1.0-alpha.3"
 dependencies = [
  "tx0-config",
+ "tx0-css",
  "tx0-diagnostics",
  "tx0-html",
  "tx0-json",
@@ -439,6 +460,7 @@ name = "xtask"
 version = "0.1.0-alpha.3"
 dependencies = [
  "tx0-c-rules",
+ "tx0-css-rules",
  "tx0-go-rules",
  "tx0-html-rules",
  "tx0-java-rules",

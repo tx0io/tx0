@@ -39,6 +39,7 @@ fn render() -> String {
         ("Java", tx0_java_rules::rules()),
         ("C", tx0_c_rules::rules()),
         ("HTML", tx0_html_rules::rules()),
+        ("CSS, SCSS and Less", tx0_css_rules::rules()),
     ];
     for (language, rules) in packs {
         let _ =
@@ -78,6 +79,7 @@ mod tests {
             tx0_java_rules::rules(),
             tx0_c_rules::rules(),
             tx0_html_rules::rules(),
+            tx0_css_rules::rules(),
         ];
         for rule in packs.iter().flatten() {
             let info = rule.info();
@@ -86,7 +88,7 @@ mod tests {
         }
         let rows = text.lines().filter(|l| l.starts_with("| `")).count();
         assert_eq!(rows, packs.iter().map(Vec::len).sum::<usize>());
-        assert_eq!(text.matches("\n## ").count(), 6);
+        assert_eq!(text.matches("\n## ").count(), 7);
     }
 
     #[test]

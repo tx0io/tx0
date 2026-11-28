@@ -208,6 +208,23 @@ fn inline_script_syntax_error() {
 }
 
 #[test]
+fn inline_style_syntax_error() {
+    example(
+        "inline-style-syntax-error",
+        r#"
+<style>
+  .a { color: red; }
+  .b { color } /* // want "the CSS does not parse"
+  */
+</style>
+<p style="color: red; margin 0">x</p> <!-- want "the CSS does not parse" -->
+<p style="color: red; margin: 0">y</p>
+<p style="{{ styles }}">z</p>
+"#,
+    );
+}
+
+#[test]
 fn json_script_syntax_error() {
     example(
         "json-script-syntax-error",
