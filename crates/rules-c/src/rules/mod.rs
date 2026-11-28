@@ -16,6 +16,7 @@ mod address_as_condition;
 mod alloca_call;
 mod allocation_of_zero_bytes;
 mod allocation_size_product;
+mod array_compared_with_null;
 mod array_drops_terminator;
 mod array_parameter_with_size;
 mod assert_side_effect;
@@ -60,6 +61,7 @@ mod constant_overflow;
 mod constant_size_exceeds_array;
 mod continue_statement;
 mod copy_onto_itself;
+mod cplusplus_keyword_as_name;
 mod ctype_plain_char;
 mod cyclomatic_complexity;
 mod dead_store;
@@ -106,6 +108,7 @@ mod free_non_heap;
 mod free_pointer_offset;
 mod function_count;
 mod function_declared_in_block;
+mod function_declared_twice;
 mod function_length;
 mod gets;
 mod getwd;
@@ -117,6 +120,7 @@ mod hardcoded_ip_address;
 mod hardcoded_password;
 mod header_defines_variable;
 mod header_name_undefined_character;
+mod hex_escape_swallows_digits;
 mod identical_branches;
 mod identical_operands;
 mod ignored_privilege_change;
@@ -134,9 +138,11 @@ mod integer_division_to_floating;
 mod invalid_open_mode;
 mod large_stack_array;
 mod leak_on_early_return;
+mod library_function_defined;
 mod line_comment_continued;
 mod line_length;
 mod local_address_in_global;
+mod local_hides_global;
 mod local_variable_count;
 mod logical_operator_with_constant;
 mod loop_counter_assigned;
@@ -189,7 +195,9 @@ mod old_style_definition;
 mod one_element_trailing_array;
 mod open_create_without_mode;
 mod outdated_tls_protocol;
+mod pack_pragma_not_restored;
 mod parameter_count;
+mod parameter_names_differ;
 mod parameter_reassigned;
 mod parts;
 mod plain_int_bit_field;
@@ -212,6 +220,7 @@ mod result_only_call_discarded;
 mod return_count;
 mod return_freed_pointer;
 mod return_local_address;
+mod return_value_in_void_function;
 mod reversed_compound_assignment;
 mod scanf_result_ignored;
 mod scanf_unbounded_string;
@@ -220,11 +229,13 @@ mod self_initialization;
 mod setjmp_longjmp;
 mod several_declarators;
 mod shadowed_variable;
+mod shell_command_call;
 mod shell_command_from_variable;
 mod shift_into_sign_bit;
 mod shift_mixed_with_arithmetic;
 mod shift_range;
 mod short_asymmetric_key;
+mod signal_function;
 mod signal_handler_unsafe_call;
 mod signed_one_bit_field;
 mod single_case_switch;
@@ -241,6 +252,7 @@ mod sprintf_reads_destination;
 mod sscanf_unbounded_string;
 mod statement_expression;
 mod statements_on_one_line;
+mod static_declared_defined_without;
 mod static_function_in_header;
 mod stray_semicolon;
 mod stream_character_in_char;
@@ -281,11 +293,13 @@ mod unchecked_number_parse;
 mod undef_directive;
 mod uninitialized_const_local;
 mod uninitialized_read;
+mod unknown_escape_sequence;
 mod unreachable_code;
 mod unsequenced_modification;
 mod unsigned_negation;
 mod unsigned_zero_comparison;
 mod unused_label;
+mod unused_local_typedef;
 mod unused_local_variable;
 mod unused_macro;
 mod unused_parameter;
@@ -596,6 +610,20 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(sizeof_char_factor::SizeofCharFactor::new()),
         Box::new(fgets_result_ignored::FgetsResultIgnored::new()),
         Box::new(size_of_larger_buffer::SizeOfLargerBuffer::new()),
+        Box::new(cplusplus_keyword_as_name::CplusplusKeywordAsName::new()),
+        Box::new(library_function_defined::LibraryFunctionDefined::new()),
+        Box::new(parameter_names_differ::ParameterNamesDiffer::new()),
+        Box::new(function_declared_twice::FunctionDeclaredTwice::new()),
+        Box::new(static_declared_defined_without::StaticDeclaredDefinedWithout::new()),
+        Box::new(local_hides_global::LocalHidesGlobal::new()),
+        Box::new(unused_local_typedef::UnusedLocalTypedef::new()),
+        Box::new(signal_function::SignalFunction::new()),
+        Box::new(shell_command_call::ShellCommandCall::new()),
+        Box::new(return_value_in_void_function::ReturnValueInVoidFunction::new()),
+        Box::new(array_compared_with_null::ArrayComparedWithNull::new()),
+        Box::new(pack_pragma_not_restored::PackPragmaNotRestored::new()),
+        Box::new(hex_escape_swallows_digits::HexEscapeSwallowsDigits::new()),
+        Box::new(unknown_escape_sequence::UnknownEscapeSequence::new()),
     ]
 }
 
