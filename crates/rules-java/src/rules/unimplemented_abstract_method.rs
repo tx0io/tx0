@@ -23,7 +23,7 @@ impl UnimplementedAbstractMethod {
     pub(crate) fn new() -> Self {
         Self(info(
             "unimplemented-abstract-method",
-            Tier::Strict,
+            Tier::Default,
             Level::Error,
             &["bug"],
             "a concrete class lacks a method that one of its supertypes leaves abstract",

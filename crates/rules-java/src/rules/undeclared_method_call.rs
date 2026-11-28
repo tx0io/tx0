@@ -23,7 +23,7 @@ impl UndeclaredMethodCall {
     pub(crate) fn new() -> Self {
         Self(info(
             "undeclared-method-call",
-            Tier::Strict,
+            Tier::Default,
             Level::Error,
             &["bug"],
             "a call names a method that its receiver's type and supertypes do not declare",

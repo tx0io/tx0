@@ -23,7 +23,7 @@ impl OutOfRangeComparison {
     pub(crate) fn new() -> Self {
         Self(info(
             "out-of-range-comparison",
-            Tier::Recommended,
+            Tier::Default,
             Level::Error,
             &["bug"],
             "a byte, short or char is compared with a constant outside its range, so the result never changes",

@@ -23,7 +23,7 @@ impl FormatArguments {
     pub(crate) fn new() -> Self {
         Self(info(
             "format-arguments",
-            Tier::Recommended,
+            Tier::Default,
             Level::Warning,
             &["bug"],
             "a format string and its arguments do not match",

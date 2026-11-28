@@ -741,6 +741,7 @@ finds and why it is precise.
 | `tx0/java:equals-swapped-fields` | default | error | bug | equals compares a field of this object with a differently named field of the other |
 | `tx0/java:equals-unrelated-type` | default | warning | bug | `equals` compares a string or box with a value of another type, which is never equal |
 | `tx0/java:finalizers-on-exit` | default | error | bug | runFinalizersOnExit is called, which is unsafe and no longer exists in current JDKs |
+| `tx0/java:format-arguments` | default | warning | bug | a format string and its arguments do not match |
 | `tx0/java:has-next-calls-next` | default | warning | bug | `hasNext()` of an iterator calls its own `next()` |
 | `tx0/java:identical-operands` | default | warning | bug | both operands of an operator or comparison are the same |
 | `tx0/java:ignored-result` | default | warning | bug | the result of a method of an immutable value is not used |
@@ -759,6 +760,7 @@ finds and why it is precise.
 | `tx0/java:lock-on-lock-object` | default | warning | bug, concurrency | a `synchronized` block takes the monitor of a `java.util.concurrent` lock instead of the lock |
 | `tx0/java:lookup-of-unrelated-type` | default | warning | bug | a collection is searched for a value of a type unrelated to its elements or keys |
 | `tx0/java:loop-never-entered` | default | error | bug | a for loop starts its counter where its condition is already false, so its body never runs |
+| `tx0/java:loop-value-never-read` | default | warning | smell | a variable is updated on each pass of a loop, but only its own updates ever read it |
 | `tx0/java:mask-with-zero` | default | error | bug | a value is masked with & 0, which is always 0 |
 | `tx0/java:mismatched-lookup-type` | default | warning | bug | a collection is searched for a value of a type its elements or keys can never have |
 | `tx0/java:misspelled-object-method` | default | warning | bug | a method named like `hashCode`, `toString` or `equals` but spelled differently |
@@ -766,8 +768,11 @@ finds and why it is precise.
 | `tx0/java:monitor-on-thread` | default | warning | bug, concurrency | `wait`, `notify` or `notifyAll` is called on a `Thread`, whose monitor the runtime uses |
 | `tx0/java:negative-size-check` | default | warning | bug | a size or length is compared with 0 in a way that is always true or always false |
 | `tx0/java:nested-test-class-unmarked` | default | error | bug | an inner class with JUnit 5 tests lacks @Nested, so its tests never run |
+| `tx0/java:null-into-non-null` | default | error | bug | null is assigned to, or returned from, something annotated as never null |
+| `tx0/java:out-of-range-comparison` | default | error | bug | a byte, short or char is compared with a constant outside its range, so the result never changes |
 | `tx0/java:out-of-range-date-field` | default | error | bug | a month, day, hour, minute or second is set to a number outside its range |
 | `tx0/java:override-weaker-access` | default | error | bug | an overriding method is less visible than the method it overrides |
+| `tx0/java:override-without-supermethod` | default | error | bug | a method marked `@Override` matches no method of its supertypes |
 | `tx0/java:overwritten-increment` | default | warning | bug | a variable is assigned its own postfix increment or decrement, which leaves it unchanged |
 | `tx0/java:primitive-array-as-list` | default | warning | bug | an array of primitives passed to `Arrays.asList` becomes the single element of the list |
 | `tx0/java:regex-duplicate-alternative` | default | warning | bug | an alternative of a regular expression repeats an earlier one, so it can never be the one that matches |
@@ -797,6 +802,8 @@ finds and why it is precise.
 | `tx0/java:trust-all-packages` | default | error | security, cwe-502 | an ActiveMQ connection factory is allowed to deserialize objects of every class |
 | `tx0/java:unclosed-resource` | default | warning | bug, cwe-772 | a file, socket or archive is opened into a local variable and never closed nor handed on |
 | `tx0/java:unconditional-self-call` | default | error | bug | a method calls itself before anything else runs, so it never returns |
+| `tx0/java:undeclared-method-call` | default | error | bug | a call names a method that its receiver's type and supertypes do not declare |
+| `tx0/java:unimplemented-abstract-method` | default | error | bug | a concrete class lacks a method that one of its supertypes leaves abstract |
 | `tx0/java:unknown-path-variable` | default | error | bug | a path variable parameter names a variable that the path template does not have |
 | `tx0/java:unproxied-annotation` | default | warning | bug | a transaction, async or cache annotation sits on a private or static method, where a proxy cannot apply it |
 | `tx0/java:unreadable-serialized-subclass` | default | error | bug | a serializable class extends a non-serializable class that has no constructor without parameters |
@@ -868,7 +875,6 @@ finds and why it is precise.
 | `tx0/java:float-equality` | recommended | warning | bug | floating-point values are compared with `==` or `!=`, which rounding makes unreliable |
 | `tx0/java:float-increment` | recommended | warning | smell | a floating-point variable is changed with `++` or `--` |
 | `tx0/java:forgery-protection-off` | recommended | warning | security, cwe-352 | the protection against cross-site request forgery is switched off |
-| `tx0/java:format-arguments` | recommended | warning | bug | a format string and its arguments do not match |
 | `tx0/java:fresh-get-instance` | recommended | warning | bug | a static getInstance() creates a new object on every call |
 | `tx0/java:hardcoded-credential` | recommended | warning | security, cwe-798 | a password or secret is written in the source as a string literal |
 | `tx0/java:hash-field-not-in-equals` | recommended | warning | bug | hashCode mixes in a field that equals ignores, so equal objects can hash differently |
@@ -892,7 +898,6 @@ finds and why it is precise.
 | `tx0/java:lock-held-on-return` | recommended | warning | bug, concurrency, cwe-667 | a lock the method releases on some paths is still held on a path that returns |
 | `tx0/java:lock-on-get-class` | recommended | warning | bug, concurrency | a `synchronized` block locks `getClass()`, which differs between subclasses |
 | `tx0/java:log-and-rethrow` | recommended | warning | smell | a caught exception is logged and then thrown again, so it is logged twice or more |
-| `tx0/java:loop-value-never-read` | recommended | warning | smell | a variable is updated on each pass of a loop, but only its own updates ever read it |
 | `tx0/java:method-misses-override` | recommended | warning | bug | a method has the name and arity of an inherited method but does not override it |
 | `tx0/java:modified-while-iterating` | recommended | warning | bug | a collection is changed inside an enhanced `for` loop over it |
 | `tx0/java:monitor-without-lock` | recommended | warning | bug, concurrency | `wait`, `notify` or `notifyAll` is called outside `synchronized` code |
@@ -904,10 +909,8 @@ finds and why it is precise.
 | `tx0/java:null-check-after-dereference` | recommended | warning | bug, cwe-476 | a variable is compared with null after every path to the check has dereferenced it |
 | `tx0/java:null-from-compute` | recommended | warning | bug | a map's mapping function returns `null`, which stores nothing or removes the entry |
 | `tx0/java:null-from-to-string` | recommended | warning | bug | a method callers rely on for a description or a copy hands back `null` |
-| `tx0/java:null-into-non-null` | recommended | error | bug | null is assigned to, or returned from, something annotated as never null |
 | `tx0/java:octal-literal` | recommended | warning | bug | an integer literal starts with `0`, which makes it octal |
 | `tx0/java:odd-remainder` | recommended | warning | bug | an odd check compares `% 2` with 1, which fails for negative numbers |
-| `tx0/java:out-of-range-comparison` | recommended | error | bug | a byte, short or char is compared with a constant outside its range, so the result never changes |
 | `tx0/java:overridable-call-in-constructor` | recommended | warning | bug | a constructor calls a method that a subclass can override before the subclass is set up |
 | `tx0/java:override-drops-synchronized` | recommended | warning | bug, concurrency | a method overrides a `synchronized` method without being `synchronized` itself |
 | `tx0/java:overwritten-entry` | recommended | warning | bug | a map entry or array element is written twice in a row, losing the first value |
@@ -1073,7 +1076,6 @@ finds and why it is precise.
 | `tx0/java:optional-null-comparison` | strict | warning | style | an `Optional` is compared with `null` |
 | `tx0/java:optional-wrapped-container` | strict | warning | smell | a method hands back an Optional around a collection, map or array |
 | `tx0/java:overlapping-throws` | strict | warning | style | a throws clause lists an exception twice, or one that another listed exception covers |
-| `tx0/java:override-without-supermethod` | strict | error | bug | a method marked `@Override` matches no method of its supertypes |
 | `tx0/java:package-naming` | strict | warning | style | the name of a package does not match the configured pattern |
 | `tx0/java:pass-through-override` | strict | warning | smell | a method overrides another only to call it with the same arguments |
 | `tx0/java:platform-charset` | strict | warning | bug | text is converted to or from bytes with the platform default charset |
@@ -1111,10 +1113,8 @@ finds and why it is precise.
 | `tx0/java:type-parameter-hides-outer` | strict | warning | smell | a method declares a type parameter with the name of a type parameter of its class |
 | `tx0/java:type-parameter-naming` | strict | warning | style | the name of a type parameter does not match the configured pattern |
 | `tx0/java:unchecked-read-cast` | strict | warning | bug | the result of `read()` is cast to `char` or `byte` before the end of input is checked |
-| `tx0/java:undeclared-method-call` | strict | error | bug | a call names a method that its receiver's type and supertypes do not declare |
 | `tx0/java:unencrypted-url` | strict | warning | security, cwe-319 | a connection address uses a protocol without encryption |
 | `tx0/java:unfinished-test-check` | strict | error | bug | an assertion or mock setup is started but never completed, so it checks or does nothing |
-| `tx0/java:unimplemented-abstract-method` | strict | error | bug | a concrete class lacks a method that one of its supertypes leaves abstract |
 | `tx0/java:value-based-identity` | strict | error | bug | values of a value-based class such as LocalDate or Optional are compared with == or != |
 | `tx0/java:webview-javascript-enabled` | strict | warning | security, cwe-79 | JavaScript is switched on for a WebView |
 | `tx0/java:wrong-loop-direction` | strict | warning | bug | a loop steps its counter away from the bound of its condition |

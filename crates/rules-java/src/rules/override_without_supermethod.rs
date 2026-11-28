@@ -20,7 +20,7 @@ impl OverrideWithoutSupermethod {
     pub(crate) fn new() -> Self {
         Self(info(
             "override-without-supermethod",
-            Tier::Strict,
+            Tier::Default,
             Level::Error,
             &["bug"],
             "a method marked `@Override` matches no method of its supertypes",
