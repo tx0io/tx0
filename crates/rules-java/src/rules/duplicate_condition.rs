@@ -41,16 +41,11 @@ impl Rule for DuplicateCondition {
     fn check(&self, cx: &mut Context<'_>) {
         let heads = cx.nodes_of(IF_STMT).filter(|n| !is_else_if(*n));
         for head in heads {
-            // Every link of a chain lies in the statement of its head, so whether the parser
-            // recovered around it is the same for all links and is asked once per chain.
-            if recovered(head) {
-                continue;
-            }
             let mut seen: Vec<SyntaxNode<'_>> = Vec::new();
             let mut link = Some(head);
             while let Some(stmt) = link {
                 let Some(condition) = stmt.first_child().map(unparen) else { break };
-                if may_vary(condition) {
+                if may_vary(condition) || recovered(stmt) {
                     break;
                 }
                 if let Some(&earlier) = seen.iter().find(|earlier| same_tokens(**earlier, condition)) {

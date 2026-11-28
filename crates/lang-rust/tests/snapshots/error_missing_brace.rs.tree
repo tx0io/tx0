@@ -1,0 +1,53 @@
+SOURCE_FILE 0..78
+  FN 0..37
+    FN_KW 0..2 "fn"
+    NAME 3..9
+      IDENT 3..9 "broken"
+    PARAM_LIST 9..11
+      L_PAREN 9..10 "("
+      R_PAREN 10..11 ")"
+    BLOCK 12..37
+      L_BRACE 12..13 "{"
+      EXPR_STMT 18..37
+        IF_EXPR 18..37
+          IF_KW 18..20 "if"
+          PATH_EXPR 21..22
+            PATH 21..22
+              IDENT 21..22 "x"
+          BLOCK 23..37
+            L_BRACE 23..24 "{"
+            EXPR_STMT 33..37
+              CALL_EXPR 33..36
+                PATH_EXPR 33..34
+                  PATH 33..34
+                    IDENT 33..34 "y"
+                ARG_LIST 34..36
+                  L_PAREN 34..35 "("
+                  R_PAREN 35..36 ")"
+              SEMICOLON 36..37 ";"
+  FN 39..63
+    FN_KW 39..41 "fn"
+    NAME 42..48
+      IDENT 42..48 "intact"
+    PARAM_LIST 48..50
+      L_PAREN 48..49 "("
+      R_PAREN 49..50 ")"
+    BLOCK 51..63
+      L_BRACE 51..52 "{"
+      EXPR_STMT 57..61
+        CALL_EXPR 57..60
+          PATH_EXPR 57..58
+            PATH 57..58
+              IDENT 57..58 "z"
+          ARG_LIST 58..60
+            L_PAREN 58..59 "("
+            R_PAREN 59..60 ")"
+        SEMICOLON 60..61 ";"
+      R_BRACE 62..63 "}"
+  STRUCT 65..77
+    STRUCT_KW 65..71 "struct"
+    NAME 72..76
+      IDENT 72..76 "Kept"
+    SEMICOLON 76..77 ";"
+  EOF 78..78 ""
+error 39..41: expected `}`

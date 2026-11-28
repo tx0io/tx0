@@ -1,0 +1,396 @@
+# Taint models of Python's builtins and standard library, and of common libraries.
+#
+# Names are as imports write them: a module is its own type, so `subprocess.run` is both
+# `import subprocess; subprocess.run(...)` and `from subprocess import run`. Rows on `*`
+# match a method of any value, which in Python is most of them.
+
+# Builtins that make values whose text the input does not choose.
+clean        builtins.int
+clean        builtins.float
+clean        builtins.bool
+clean        builtins.len
+clean        builtins.isinstance
+clean        builtins.issubclass
+clean        builtins.hasattr
+clean        builtins.callable
+clean        builtins.hash
+clean        builtins.id
+clean        builtins.abs
+clean        builtins.round
+clean        builtins.ord
+clean        builtins.type
+clean        builtins.open
+clean        builtins.print
+clean        builtins.range
+clean        builtins.enumerate
+clean        builtins.any
+clean        builtins.all
+clean        builtins.sum
+propagate    builtins.str                  args -> return
+propagate    builtins.bytes                args -> return
+propagate    builtins.bytearray            args -> return
+propagate    builtins.repr                 args -> return
+propagate    builtins.format               args -> return
+propagate    builtins.list                 args -> return
+propagate    builtins.tuple                args -> return
+propagate    builtins.set                  args -> return
+propagate    builtins.frozenset            args -> return
+propagate    builtins.dict                 args -> return
+propagate    builtins.sorted               args -> return
+propagate    builtins.reversed             args -> return
+propagate    builtins.iter                 args -> return
+propagate    builtins.next                 args -> return
+propagate    builtins.getattr              arg0 -> return
+propagate    builtins.min                  args -> return
+propagate    builtins.max                  args -> return
+propagate    builtins.zip                  args -> return
+propagate    builtins.map                  args1 -> return
+propagate    builtins.filter               args1 -> return
+propagate    builtins.vars                 args -> return
+
+# Methods of strings, bytes, lists and dicts.
+propagate    *.strip                       receiver args -> return
+propagate    *.lstrip                      receiver -> return
+propagate    *.rstrip                      receiver -> return
+propagate    *.lower                       receiver -> return
+propagate    *.upper                       receiver -> return
+propagate    *.title                       receiver -> return
+propagate    *.capitalize                  receiver -> return
+propagate    *.casefold                    receiver -> return
+propagate    *.swapcase                    receiver -> return
+propagate    *.replace                     receiver args -> return
+sanitize     *.replace                     log,header  when=\n,\r
+propagate    *.format                      receiver args -> return
+propagate    *.format_map                  receiver args -> return
+propagate    *.join                        receiver args -> return
+propagate    *.split                       receiver -> return
+propagate    *.rsplit                      receiver -> return
+propagate    *.splitlines                  receiver -> return
+propagate    *.partition                   receiver -> return
+propagate    *.rpartition                  receiver -> return
+propagate    *.encode                      receiver -> return
+propagate    *.decode                      receiver -> return
+propagate    *.ljust                       receiver -> return
+propagate    *.rjust                       receiver -> return
+propagate    *.center                      receiver -> return
+propagate    *.zfill                       receiver -> return
+propagate    *.expandtabs                  receiver -> return
+propagate    *.translate                   receiver -> return
+propagate    *.removeprefix                receiver -> return
+propagate    *.removesuffix                receiver -> return
+propagate    *.get                         receiver -> return
+propagate    *.getlist                     receiver -> return
+propagate    *.pop                         receiver -> return
+propagate    *.popitem                     receiver -> return
+propagate    *.setdefault                  receiver args -> return
+propagate    *.values                      receiver -> return
+propagate    *.items                       receiver -> return
+propagate    *.keys                        receiver -> return
+propagate    *.copy                        receiver -> return
+propagate    *.to_dict                     receiver -> return
+propagate    *.dict                        receiver -> return
+propagate    *.model_dump                  receiver -> return
+propagate    *.read                        receiver -> return
+propagate    *.readline                    receiver -> return
+propagate    *.readlines                   receiver -> return
+propagate    *.getvalue                    receiver -> return
+propagate    *.append                      args -> receiver
+propagate    *.extend                      args -> receiver
+propagate    *.insert                      args1 -> receiver
+propagate    *.update                      args -> receiver
+propagate    *.add                         args -> receiver
+clean        *.isdigit
+clean        *.isdecimal
+clean        *.isnumeric
+clean        *.isalnum
+clean        *.isalpha
+clean        *.isidentifier
+clean        *.startswith
+clean        *.endswith
+clean        *.count
+clean        *.find
+clean        *.rfind
+clean        *.index
+clean        *.rindex
+guard        *.isdigit                     receiver all
+guard        *.isdecimal                   receiver all
+guard        *.isnumeric                   receiver all
+guard        *.isalnum                     receiver all
+guard        *.isalpha                     receiver all
+guard        *.isidentifier                receiver all
+guard        *.startswith                  receiver path,url,redirect
+guard        *.fullmatch                   arg0 all
+guard        re.fullmatch                  arg1 all
+guard        re.match                      arg1 all
+
+# Text and encodings.
+propagate    json.loads                    arg0 -> return
+propagate    json.load                     arg0 -> return
+propagate    json.dumps                    arg0 -> return
+propagate    base64.b64decode              arg0 -> return
+propagate    base64.b64encode              arg0 -> return
+propagate    base64.urlsafe_b64decode      arg0 -> return
+propagate    base64.urlsafe_b64encode      arg0 -> return
+propagate    binascii.unhexlify            arg0 -> return
+propagate    codecs.decode                 arg0 -> return
+propagate    copy.copy                     arg0 -> return
+propagate    copy.deepcopy                 arg0 -> return
+propagate    string.Template               arg0 -> return
+propagate    textwrap.dedent               arg0 -> return
+propagate    urllib.parse.unquote          arg0 -> return
+propagate    urllib.parse.unquote_plus     arg0 -> return
+propagate    urllib.parse.urljoin          args -> return
+propagate    urllib.parse.urlparse         arg0 -> return
+propagate    urllib.parse.urlsplit         arg0 -> return
+propagate    urllib.parse.urlunparse       arg0 -> return
+propagate    urllib.parse.parse_qs         arg0 -> return
+propagate    urllib.parse.parse_qsl        arg0 -> return
+sanitize     urllib.parse.quote            sql,command,html,header,log,ldap,xpath,code,nosql
+sanitize     urllib.parse.quote_plus       sql,command,html,header,log,ldap,xpath,code,nosql,path
+sanitize     urllib.parse.urlencode        sql,command,html,header,log,ldap,xpath,code,nosql,path
+sanitize     html.escape                   html
+sanitize     cgi.escape                    html
+sanitize     xml.sax.saxutils.escape       html
+sanitize     shlex.quote                   command
+propagate    shlex.split                   arg0 -> return
+propagate    shlex.join                    arg0 -> return
+sanitize     hashlib.sha256                all
+sanitize     hashlib.sha1                  all
+sanitize     hashlib.md5                   all
+sanitize     uuid.UUID                     all
+
+# Files and paths.
+propagate    os.path.join                  args -> return
+propagate    os.path.normpath              arg0 -> return
+propagate    os.path.abspath               arg0 -> return
+propagate    os.path.realpath              arg0 -> return
+propagate    os.path.expanduser            arg0 -> return
+propagate    os.path.splitext              arg0 -> return
+propagate    os.path.dirname               arg0 -> return
+propagate    os.fspath                     arg0 -> return
+sanitize     os.path.basename              path
+clean        os.path.exists
+clean        os.path.isfile
+clean        os.path.isdir
+clean        os.path.getsize
+clean        os.path.isabs
+guard        os.path.commonpath            args path
+guard        os.path.commonprefix          args path
+propagate    pathlib.Path                  args -> return
+propagate    pathlib.PurePath              args -> return
+propagate    pathlib.PosixPath             args -> return
+returns      pathlib.Path                  pathlib.Path
+propagate    pathlib.Path.*                receiver args -> return
+sanitize     pathlib.Path.name             path
+clean        pathlib.Path.exists
+clean        pathlib.Path.is_file
+clean        pathlib.Path.is_dir
+guard        pathlib.Path.is_relative_to   receiver path
+guard        *.is_relative_to              receiver path
+sink         pathlib.Path.open             receiver path
+sink         pathlib.Path.read_text        receiver path
+sink         pathlib.Path.read_bytes       receiver path
+sink         pathlib.Path.write_text       receiver path
+sink         pathlib.Path.write_bytes      receiver path
+sink         pathlib.Path.unlink           receiver path
+sink         pathlib.Path.rmdir            receiver path
+sink         pathlib.Path.mkdir            receiver path
+sink         pathlib.Path.touch            receiver path
+sink         pathlib.Path.rename           receiver path
+sink         *.read_text                   receiver path
+sink         *.write_text                  receiver path
+sink         *.read_bytes                  receiver path
+sink         *.write_bytes                 receiver path
+sink         builtins.open                 arg0 path
+sink         io.open                       arg0 path
+sink         codecs.open                   arg0 path
+sink         os.open                       arg0 path
+sink         os.remove                     arg0 path
+sink         os.unlink                     arg0 path
+sink         os.rmdir                      arg0 path
+sink         os.removedirs                 arg0 path
+sink         os.mkdir                      arg0 path
+sink         os.makedirs                   arg0 path
+sink         os.rename                     args path
+sink         os.replace                    args path
+sink         os.listdir                    arg0 path
+sink         os.scandir                    arg0 path
+sink         os.chmod                      arg0 path
+sink         os.chown                      arg0 path
+sink         os.symlink                    args path
+sink         os.link                       args path
+sink         shutil.copy                   args path
+sink         shutil.copy2                  args path
+sink         shutil.copyfile               args path
+sink         shutil.copytree               args path
+sink         shutil.move                   args path
+sink         shutil.rmtree                 arg0 path
+sink         shutil.make_archive           arg0 path
+sink         tarfile.open                  arg0 path
+sink         zipfile.ZipFile               arg0 path
+sink         tempfile.NamedTemporaryFile   args path
+
+# Commands.
+sink         os.system                     arg0 command
+sink         os.popen                      arg0 command
+sink         os.execl                      args command
+sink         os.execlp                     args command
+sink         os.execv                      args command
+sink         os.execvp                     args command
+sink         os.execve                     args command
+sink         os.spawnl                     args1 command
+sink         os.spawnlp                    args1 command
+sink         os.spawnv                     args1 command
+sink         os.spawnvp                    args1 command
+sink         os.posix_spawn                args command
+sink         subprocess.run                arg0 command
+sink         subprocess.call               arg0 command
+sink         subprocess.check_call         arg0 command
+sink         subprocess.check_output       arg0 command
+sink         subprocess.Popen              arg0 command
+sink         subprocess.getoutput          arg0 command
+sink         subprocess.getstatusoutput    arg0 command
+sink         commands.getoutput            arg0 command
+sink         commands.getstatusoutput      arg0 command
+sink         asyncio.create_subprocess_shell arg0 command
+sink         asyncio.create_subprocess_exec args command
+sink         pty.spawn                     arg0 command
+clean        subprocess.run
+clean        subprocess.call
+clean        subprocess.check_call
+
+# SQL text.
+sink         *.execute                     arg0 sql
+sink         *.executemany                 arg0 sql
+sink         *.executescript               arg0 sql
+sink         *.exec_driver_sql             arg0 sql
+sink         *.raw                         arg0 sql
+sink         sqlalchemy.text               arg0 sql
+sink         sqlalchemy.sql.text           arg0 sql
+sink         sqlalchemy.sql.expression.text arg0 sql
+sink         sqlalchemy.literal_column     arg0 sql
+sink         psycopg2.sql.SQL              arg0 sql
+sink         psycopg.sql.SQL               arg0 sql
+sink         pandas.read_sql               arg0 sql
+sink         pandas.read_sql_query         arg0 sql
+
+# Outgoing requests.
+sink         requests.get                  arg0 url
+sink         requests.post                 arg0 url
+sink         requests.put                  arg0 url
+sink         requests.patch                arg0 url
+sink         requests.delete               arg0 url
+sink         requests.head                 arg0 url
+sink         requests.options              arg0 url
+sink         requests.request              arg1 url
+returns      requests.Session              requests.Session
+returns      requests.session              requests.Session
+sink         requests.Session.get          arg0 url
+sink         requests.Session.post         arg0 url
+sink         requests.Session.put          arg0 url
+sink         requests.Session.patch        arg0 url
+sink         requests.Session.delete       arg0 url
+sink         requests.Session.head         arg0 url
+sink         requests.Session.request      arg1 url
+sink         httpx.get                     arg0 url
+sink         httpx.post                    arg0 url
+sink         httpx.put                     arg0 url
+sink         httpx.patch                   arg0 url
+sink         httpx.delete                  arg0 url
+sink         httpx.head                    arg0 url
+sink         httpx.stream                  arg1 url
+sink         httpx.request                 arg1 url
+returns      httpx.Client                  httpx.Client
+returns      httpx.AsyncClient             httpx.AsyncClient
+sink         httpx.Client.get              arg0 url
+sink         httpx.Client.post             arg0 url
+sink         httpx.Client.put              arg0 url
+sink         httpx.Client.delete           arg0 url
+sink         httpx.Client.request          arg1 url
+sink         httpx.AsyncClient.get         arg0 url
+sink         httpx.AsyncClient.post        arg0 url
+sink         httpx.AsyncClient.put         arg0 url
+sink         httpx.AsyncClient.delete      arg0 url
+sink         httpx.AsyncClient.request     arg1 url
+returns      aiohttp.ClientSession         aiohttp.ClientSession
+sink         aiohttp.ClientSession.get     arg0 url
+sink         aiohttp.ClientSession.post    arg0 url
+sink         aiohttp.ClientSession.request arg1 url
+sink         urllib.request.urlopen        arg0 url
+sink         urllib.request.Request        arg0 url
+sink         urllib.request.urlretrieve    arg0 url
+sink         urllib.urlopen                arg0 url
+sink         urllib2.urlopen               arg0 url
+sink         urllib2.Request               arg0 url
+sink         http.client.HTTPConnection    arg0 url
+sink         http.client.HTTPSConnection   arg0 url
+clean        requests.get
+clean        requests.post
+clean        requests.put
+clean        requests.patch
+clean        requests.delete
+clean        requests.head
+clean        requests.request
+clean        urllib.request.urlopen
+
+# Deserialization.
+sink         pickle.loads                  arg0 deserialize
+sink         pickle.load                   arg0 deserialize
+sink         pickle.Unpickler              arg0 deserialize
+sink         cPickle.loads                 arg0 deserialize
+sink         _pickle.loads                 arg0 deserialize
+sink         dill.loads                    arg0 deserialize
+sink         jsonpickle.decode             arg0 deserialize
+sink         marshal.loads                 arg0 deserialize
+sink         shelve.open                   arg0 deserialize
+sink         yaml.load/1                   arg0 deserialize
+sink         yaml.load_all/1               arg0 deserialize
+sink         yaml.unsafe_load              arg0 deserialize
+sink         yaml.unsafe_load_all          arg0 deserialize
+sink         yaml.full_load                arg0 deserialize
+sink         pandas.read_pickle            arg0 deserialize
+
+# XPath.
+sink         *.xpath                       arg0 xpath
+sink         lxml.etree.XPath              arg0 xpath
+sink         lxml.etree.ETXPath            arg0 xpath
+
+# LDAP.
+sink         *.search_s                    arg2 ldap
+sink         *.search_st                   arg2 ldap
+sink         *.search_ext                  arg2 ldap
+sink         *.search_ext_s                arg2 ldap
+returns      ldap3.Connection              ldap3.Connection
+sink         ldap3.Connection.search       arg1 ldap
+sanitize     ldap3.utils.conv.escape_filter_chars ldap
+sanitize     ldap.filter.escape_filter_chars ldap
+sanitize     ldap.filter.filter_format     ldap
+sanitize     ldap3.utils.dn.escape_rdn     ldap
+
+# Code that runs text.
+sink         builtins.eval                 arg0 code
+sink         builtins.exec                 arg0 code
+sink         builtins.compile              arg0 code
+sink         jinja2.Template               arg0 code
+sink         jinja2.Environment.from_string arg0 code
+sink         *.from_string                 arg0 code
+sink         mako.template.Template        arg0 code
+
+# Logs.
+sink         logging.debug                 args log
+sink         logging.info                  args log
+sink         logging.warning               args log
+sink         logging.warn                  args log
+sink         logging.error                 args log
+sink         logging.critical              args log
+sink         logging.exception             args log
+sink         logging.log                   args1 log
+returns      logging.getLogger             logging.Logger
+sink         logging.Logger.debug          args log
+sink         logging.Logger.info           args log
+sink         logging.Logger.warning        args log
+sink         logging.Logger.warn           args log
+sink         logging.Logger.error          args log
+sink         logging.Logger.critical       args log
+sink         logging.Logger.exception      args log
+sink         logging.Logger.log            args1 log

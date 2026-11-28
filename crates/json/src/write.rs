@@ -153,6 +153,14 @@ impl Writer {
         }
     }
 
+    /// A value that is already JSON, such as the output of another writer. It is written as
+    /// it is, so it must be one valid JSON value.
+    pub fn raw(&mut self, json: &str) -> &mut Self {
+        self.separate();
+        self.out.push_str(json);
+        self
+    }
+
     pub fn signed(&mut self, value: i64) -> &mut Self {
         self.separate();
         let _ = write!(self.out, "{value}");

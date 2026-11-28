@@ -296,6 +296,16 @@ pub fn json_lines(
     out
 }
 
+/// The 64 hexadecimal digits of an identity, without allocating.
+fn hex<'b>(identity: &tx0_fingerprint::Fingerprint, buffer: &'b mut [u8; 64]) -> &'b str {
+    const DIGITS: &[u8; 16] = b"0123456789abcdef";
+    for (i, byte) in identity.as_bytes().iter().enumerate() {
+        buffer[2 * i] = DIGITS[usize::from(byte >> 4)];
+        buffer[2 * i + 1] = DIGITS[usize::from(byte & 0x0f)];
+    }
+    std::str::from_utf8(buffer).unwrap_or_default()
+}
+
 /// [`json_lines`], written to `out`.
 ///
 /// # Errors
@@ -324,7 +334,7 @@ pub fn write_json_lines(
         w.field("rule", &finding.rule)
             .field("severity", finding.severity.as_str())
             .field("path", &finding.path);
-        w.field("message", &finding.message).field("identity", finding.identity.hex_into(&mut digits));
+        w.field("message", &finding.message).field("identity", hex(&finding.identity, &mut digits));
         if let Some(status) = status.and_then(|s| s.get(i)) {
             w.field("status", status.as_str());
         }
@@ -472,7 +482,7 @@ pub fn write_sarif(
         let mut digits = [0; 64];
         w.key("partialFingerprints")
             .begin_object()
-            .field("tx0/v1", finding.identity.hex_into(&mut digits))
+            .field("tx0/v1", hex(&finding.identity, &mut digits))
             .end_object();
         if let Some(fix) = &finding.fix {
             w.key("fixes").begin_array().begin_object();

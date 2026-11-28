@@ -304,6 +304,17 @@ pub struct Ref {
     pub anchor: u32,
 }
 
+/// The flow record of one function, for taint analysis: its key and two parts of opaque
+/// bytes, the interface other files read and the local part with anchors of this file.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FlowEntry {
+    /// How the language pack names the function for resolution.
+    pub key: Str,
+    /// Ranges in [`Summary::flow_bytes`].
+    pub interface: (u32, u32),
+    pub local: (u32, u32),
+}
+
 /// Where a record is in the file: the span to report and the symbol around it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Anchor {
@@ -349,6 +360,9 @@ pub struct Summary {
     pub exports: Vec<Export>,
     pub refs: Vec<Ref>,
     pub anchors: Vec<Anchor>,
+    /// Flow records of the file's functions, see [`FlowEntry`].
+    pub flows: Vec<FlowEntry>,
+    pub flow_bytes: Vec<u8>,
     pub(crate) prints: Prints,
 }
 
@@ -359,6 +373,8 @@ pub(crate) struct Prints {
     pub(crate) interface: Fingerprint,
     pub(crate) imports: Fingerprint,
     pub(crate) refs: Fingerprint,
+    /// The flow records, anchors included but not their positions.
+    pub(crate) flows: Fingerprint,
 }
 
 impl Summary {
@@ -448,11 +464,30 @@ impl Summary {
     /// Everything the second phase can read of this file, positions left out.
     #[must_use]
     pub fn print(&self) -> Fingerprint {
-        let mut h = StableHasher::new("tx0 project summary v1");
+        let mut h = StableHasher::new("tx0 project summary v2");
         h.write(&self.prints.interface);
         h.write(&self.prints.imports);
         h.write(&self.prints.refs);
+        h.write(&self.prints.flows);
         h.finish()
+    }
+
+    /// The key of a flow record.
+    #[must_use]
+    pub fn flow_key(&self, flow: &FlowEntry) -> &str {
+        self.str(flow.key)
+    }
+
+    /// The interface part of a flow record.
+    #[must_use]
+    pub fn flow_interface(&self, flow: &FlowEntry) -> &[u8] {
+        self.flow_bytes.get(flow.interface.0 as usize..flow.interface.1 as usize).unwrap_or(&[])
+    }
+
+    /// The local part of a flow record.
+    #[must_use]
+    pub fn flow_local(&self, flow: &FlowEntry) -> &[u8] {
+        self.flow_bytes.get(flow.local.0 as usize..flow.local.1 as usize).unwrap_or(&[])
     }
 
     /// A fingerprint of one type declaration with its supertypes as written and its
@@ -542,7 +577,16 @@ impl Summary {
             c.u32(r.arity);
         }
         let refs = Fingerprint::of_bytes("tx0 project refs v2", &c.0);
-        Prints { interface, imports, refs }
+
+        c.0.clear();
+        c.len(self.flows.len());
+        for f in &self.flows {
+            c.str(self.str(f.key));
+            c.bytes(self.flow_interface(f));
+            c.bytes(self.flow_local(f));
+        }
+        let flows = Fingerprint::of_bytes("tx0 project flows v1", &c.0);
+        Prints { interface, imports, refs, flows }
     }
 
     /// The memory each part of the summary holds, in bytes, for measurements.
@@ -579,6 +623,8 @@ impl Summary {
             + self.exports.capacity() * size_of::<Export>()
             + self.refs.capacity() * size_of::<Ref>()
             + self.anchors.capacity() * size_of::<Anchor>()
+            + self.flows.capacity() * size_of::<FlowEntry>()
+            + self.flow_bytes.capacity()
     }
 }
 
@@ -599,6 +645,11 @@ impl Canon {
     fn str(&mut self, s: &str) {
         self.len(s.len());
         self.0.extend_from_slice(s.as_bytes());
+    }
+
+    fn bytes(&mut self, b: &[u8]) {
+        self.len(b.len());
+        self.0.extend_from_slice(b);
     }
 }
 
@@ -643,6 +694,8 @@ pub struct Builder {
     exports: Vec<Export>,
     refs: Vec<Ref>,
     anchors: Vec<Anchor>,
+    flows: Vec<FlowEntry>,
+    flow_bytes: Vec<u8>,
     lines: Vec<u32>,
 }
 
@@ -668,12 +721,9 @@ impl Builder {
     /// Starts the summary of a file of `text`, whose package or module is `module`.
     #[must_use]
     pub fn new(family: Family, module: &str, text: &str) -> Self {
-        let mut lines = Vec::new();
-        for (i, b) in text.bytes().enumerate() {
-            if b == b'\n' {
-                lines.push(u32::try_from(i).unwrap_or(u32::MAX));
-            }
-        }
+        // Searching for a character uses the vectorized byte search of the standard library.
+        let lines: Vec<u32> =
+            text.match_indices('\n').map(|(i, _)| u32::try_from(i).unwrap_or(u32::MAX)).collect();
         let mut builder = Self {
             family,
             flags: 0,
@@ -688,6 +738,8 @@ impl Builder {
             exports: Vec::new(),
             refs: Vec::new(),
             anchors: Vec::new(),
+            flows: Vec::new(),
+            flow_bytes: Vec::new(),
             lines,
         };
         builder.intern("");
@@ -792,6 +844,18 @@ impl Builder {
         self.refs.push(Ref { kind, ctx, owner, name, arity, anchor });
     }
 
+    /// Adds the flow record of a function, see [`FlowEntry`].
+    pub fn flow(&mut self, key: &str, interface: &[u8], local: &[u8]) {
+        let key = self.intern(key);
+        let at = |b: &Vec<u8>| u32::try_from(b.len()).unwrap_or(u32::MAX);
+        let i0 = at(&self.flow_bytes);
+        self.flow_bytes.extend_from_slice(interface);
+        let i1 = at(&self.flow_bytes);
+        self.flow_bytes.extend_from_slice(local);
+        let l1 = at(&self.flow_bytes);
+        self.flows.push(FlowEntry { key, interface: (i0, i1), local: (i1, l1) });
+    }
+
     /// The number of types added so far.
     #[must_use]
     pub fn type_count(&self) -> u32 {
@@ -830,10 +894,13 @@ impl Builder {
             exports: self.exports,
             refs: self.refs,
             anchors: self.anchors,
+            flows: self.flows,
+            flow_bytes: self.flow_bytes,
             prints: Prints {
                 interface: Fingerprint::from_bytes([0; 32]),
                 imports: Fingerprint::from_bytes([0; 32]),
                 refs: Fingerprint::from_bytes([0; 32]),
+                flows: Fingerprint::from_bytes([0; 32]),
             },
         };
         summary.shrink();
@@ -854,5 +921,7 @@ impl Summary {
         self.exports.shrink_to_fit();
         self.refs.shrink_to_fit();
         self.anchors.shrink_to_fit();
+        self.flows.shrink_to_fit();
+        self.flow_bytes.shrink_to_fit();
     }
 }

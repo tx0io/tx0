@@ -4,12 +4,12 @@
 //! so after a change only the changed files are fingerprinted again. Token streams are read
 //! only for files that share a fingerprint with another file.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::BTreeSet;
 use std::fs;
 use std::io;
 
 use tx0_config::matches_any;
-use tx0_diagnostics::{Finding, LineIndex, Severity, Span, identity};
+use tx0_diagnostics::{Finding, Severity, Span, identity};
 use tx0_fingerprint::{Fingerprint, StableHasher};
 use tx0_metrics::clones::{self, Options};
 use tx0_metrics::{TokenStream, cache};
@@ -113,10 +113,9 @@ impl Project<'_> {
             options,
             ..Duplication::default()
         };
-        let places = clones::places_by_file(&found, files.len());
         for &i in &needed {
             let Some(stream) = &streams[i as usize] else { continue };
-            let lines = clones::duplicated_lines(&places[i as usize], stream);
+            let lines = clones::duplicated_lines(i, &found, stream);
             if !lines.is_empty() {
                 out.duplicated += lines.len() as u64;
                 out.files.push(DuplicatedFile { path: files[i as usize].path.clone(), lines });
@@ -187,24 +186,19 @@ pub fn findings(
     scope: &[String],
 ) -> Vec<Finding> {
     let mut out = Vec::new();
-    let mut text: Option<(&str, String, LineIndex)> = None;
-    // The number of earlier copies of the same run in the same file, by path and hash.
-    let mut seen: HashMap<(&str, u64), u32> = HashMap::new();
+    let mut text: Option<(String, String)> = None;
+    let mut seen: Vec<(String, u64)> = Vec::new();
     for d in &duplication.duplicates {
         if !crate::within(scope, &d.copy.path) {
             continue;
         }
-        if text.as_ref().is_none_or(|(path, _, _)| *path != d.copy.path) {
-            text = fs::read_to_string(root.join(&d.copy.path)).ok().map(|c| {
-                let lines = LineIndex::new(&c);
-                (d.copy.path.as_str(), c, lines)
-            });
+        if text.as_ref().is_none_or(|(path, _)| *path != d.copy.path) {
+            text = fs::read_to_string(root.join(&d.copy.path)).ok().map(|c| (d.copy.path.clone(), c));
         }
-        let Some((_, content, lines)) = &text else { continue };
-        let span = line_span(content, lines, d.copy.first_line);
-        let count = seen.entry((d.copy.path.as_str(), d.hash)).or_insert(0);
-        let occurrence = *count;
-        *count += 1;
+        let Some((_, content)) = &text else { continue };
+        let span = line_span(content, d.copy.first_line);
+        let occurrence = seen.iter().filter(|(p, h)| *p == d.copy.path && *h == d.hash).count();
+        seen.push((d.copy.path.clone(), d.hash));
         let other = if d.original.path == d.copy.path {
             "earlier in this file".to_owned()
         } else {
@@ -225,23 +219,31 @@ pub fn findings(
                 d.tokens
             )],
             fix: None,
-            identity: identity(DUPLICATE_RULE, "", &format!("{:016x}", d.hash), occurrence),
+            identity: identity(
+                DUPLICATE_RULE,
+                "",
+                &format!("{:016x}", d.hash),
+                u32::try_from(occurrence).unwrap_or(u32::MAX),
+            ),
         });
     }
     tx0_diagnostics::sort_findings(&mut out);
     out
 }
 
-/// The span of the text of a 1-based line, without its indentation; past the last line, the
-/// last line. `lines` indexes `text`, so finding the line is a binary search rather than a
-/// scan from the start of the file for each duplicate.
-fn line_span(text: &str, lines: &LineIndex, line: u32) -> Span {
-    let line = line.saturating_sub(1).min(lines.line_count() - 1);
-    let (start, end) = lines.line_range(line).unwrap_or((0, 0));
-    let content = &text[start as usize..end as usize];
-    let indent = content.len() - content.trim_start().len();
+/// The span of the text of a 1-based line, without its indentation.
+fn line_span(text: &str, line: u32) -> Span {
+    let mut start = 0;
+    for _ in 1..line {
+        match text[start..].find('\n') {
+            Some(i) => start += i + 1,
+            None => break,
+        }
+    }
+    let end = text[start..].find('\n').map_or(text.len(), |i| start + i);
+    let indent = text[start..end].len() - text[start..end].trim_start().len();
     let to_u32 = |n: usize| u32::try_from(n).unwrap_or(u32::MAX);
-    Span::new(start + to_u32(indent), end.max(start + to_u32(indent)))
+    Span::new(to_u32(start + indent), to_u32(end.max(start + indent)))
 }
 
 fn put(out: &mut Vec<u8>, mut n: u64) {
@@ -323,35 +325,4 @@ fn decode(mut bytes: &[u8], files: &[&crate::MeasuredFile], options: Options) ->
         d.files.push(DuplicatedFile { path, lines });
     }
     b.is_empty().then_some(d)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// The span of a line found by walking from the start of the text, line by line.
-    fn walked(text: &str, line: u32) -> Span {
-        let mut start = 0;
-        for _ in 1..line {
-            match text[start..].find('\n') {
-                Some(i) => start += i + 1,
-                None => break,
-            }
-        }
-        let end = text[start..].find('\n').map_or(text.len(), |i| start + i);
-        let indent = text[start..end].len() - text[start..end].trim_start().len();
-        let to_u32 = |n: usize| u32::try_from(n).unwrap_or(u32::MAX);
-        Span::new(to_u32(start + indent), to_u32(end.max(start + indent)))
-    }
-
-    #[test]
-    fn line_spans_from_the_index_are_those_of_a_walk_through_the_text() {
-        tx0_testkit::check("line spans", 500, |g| {
-            let text = g.string_of(0..=60, "ab \t\r\n\n");
-            let lines = LineIndex::new(&text);
-            for line in 0..=lines.line_count() + 2 {
-                assert_eq!(line_span(&text, &lines, line), walked(&text, line), "{text:?} line {line}");
-            }
-        });
-    }
 }

@@ -1,5 +1,8 @@
 //! Character classes and byte searches.
 
+use tx0_syntax::scan::ByteSet;
+pub(super) use tx0_syntax::scan::find_byte as memchr;
+
 use super::unicode;
 
 /// The character starting at `at`, if the bytes there are valid UTF-8.
@@ -22,40 +25,13 @@ pub(super) fn is_java_part(c: char) -> bool {
 
 /// Whether the ASCII byte `byte` can continue an identifier. Control characters other than
 /// whitespace are ignored inside identifiers, and so belong to them.
-pub(super) fn is_ascii_part(byte: u8) -> bool {
-    ASCII_PART[usize::from(byte)]
+/// The end of the run of ASCII identifier parts that starts at `from`.
+pub(super) fn ascii_part_run(text: &[u8], from: usize) -> usize {
+    ASCII_PART.run(text, from)
 }
 
-static ASCII_PART: [bool; 256] = {
-    let mut table = [false; 256];
-    let mut byte: u8 = 0;
-    while byte < 128 {
-        table[byte as usize] =
-            byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'$' | 0x00..=0x08 | 0x0e..=0x1b | 0x7f);
-        byte += 1;
-    }
-    table
-};
-
-/// The first `needle` at or after `from`. Comments and strings can be long, so this looks
-/// at eight bytes at a time: after XOR with the needle repeated, a matching byte is zero,
-/// and `(x - 0x01..) & !x & 0x80..` flags the first zero byte of a word.
-pub(super) fn memchr(needle: u8, text: &[u8], from: usize) -> Option<usize> {
-    const ONES: u64 = u64::from_ne_bytes([0x01; 8]);
-    const HIGHS: u64 = u64::from_ne_bytes([0x80; 8]);
-    let pattern = ONES * u64::from(needle);
-    let rest = text.get(from..)?;
-    let (words, tail) = rest.as_chunks::<8>();
-    for (index, word) in words.iter().enumerate() {
-        let x = u64::from_le_bytes(*word) ^ pattern;
-        let zeros = x.wrapping_sub(ONES) & !x & HIGHS;
-        if zeros != 0 {
-            return Some(from + index * 8 + zeros.trailing_zeros() as usize / 8);
-        }
-    }
-    let base = from + words.len() * 8;
-    tail.iter().position(|&byte| byte == needle).map(|i| base + i)
-}
+static ASCII_PART: ByteSet =
+    ByteSet::new(b"_$\x7f", &[(b'a', b'z'), (b'A', b'Z'), (b'0', b'9'), (0x00, 0x08), (0x0e, 0x1b)]);
 
 /// Offset of the first `*` at or after `from` that is followed by `/`.
 pub(super) fn comment_end(text: &[u8], mut from: usize) -> Option<usize> {

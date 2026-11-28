@@ -1,5 +1,3 @@
-use std::collections::HashSet;
-
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_project::summary::{ExportKind, flag};
 use tx0_project::{ProjectContext, ProjectRule};
@@ -70,13 +68,13 @@ impl ProjectRule for ExportNeverImported {
         if importers.is_empty() {
             return;
         }
-        let mut used: HashSet<&str> = HashSet::new();
+        let mut used: Vec<&str> = Vec::new();
         for (file, import) in &importers {
             let name = cx.str_of(*file, import.name);
             if name == "*" || import.flags & flag::AUGMENT != 0 {
                 return;
             }
-            used.insert(name);
+            used.push(name);
         }
         for export in &summary.exports {
             let name = summary.str(export.name);

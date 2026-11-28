@@ -1,0 +1,13 @@
+DOCUMENT 0..51
+  ELEMENT 0..51
+    START_TAG 0..51
+      L_ANGLE 0..1 "<"
+      TAG_NAME 1..4 "div"
+      ATTRIBUTE 5..51
+        ATTR_NAME 5..10 "class"
+        EQ 10..11 "="
+        ATTR_VALUE 11..51 "\"a\n<p>never closed\n<!-- also not closed\n"
+  EOF 51..51 ""
+error 11..51: the attribute value is not closed
+error 51..51: the tag is not closed with `>`
+error 51..51: expected `>`

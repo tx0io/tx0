@@ -69,12 +69,12 @@ fn suppressions_apply_expire_and_go_stale() {
             finding_at("tx0/go:other", "f()"),
         ]
     };
-    let now = apply(findings(), &found, &lines, date("2026-11-27"));
+    let now = apply(findings(), &found, TEXT, &lines, date("2026-11-27"));
     assert_eq!(now.kept.len(), 1);
     assert_eq!(now.suppressed.len(), 2);
     assert!(matches!(now.problems.as_slice(), [Problem::Unused { .. }]), "{:?}", now.problems);
 
-    let later = apply(findings(), &found, &lines, date("2027-01-01"));
+    let later = apply(findings(), &found, TEXT, &lines, date("2027-01-01"));
     assert_eq!(later.kept.len(), 2, "the expired suppression no longer applies");
     assert!(later.problems.iter().any(|p| matches!(p, Problem::Expired { .. })));
 }

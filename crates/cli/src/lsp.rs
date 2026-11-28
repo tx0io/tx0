@@ -261,7 +261,7 @@ fn analyse(
     config: &Config,
     job: &Job,
 ) -> Option<Vec<Finding>> {
-    if !checker.packs().iter().any(|p| p.handles(&job.path)) {
+    if !checker.handles(&job.path) {
         return None;
     }
     let request = Request {
@@ -273,6 +273,7 @@ fn analyse(
         today: context.today,
         threads: 1,
         tool_version: env!("CARGO_PKG_VERSION"),
+        measures: false,
     };
     // No result: every rule is off for this document.
     let Some(report) = checker.check_text(&request, &job.path, &job.text) else { return Some(Vec::new()) };

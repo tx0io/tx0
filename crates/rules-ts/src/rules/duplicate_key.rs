@@ -1,5 +1,3 @@
-use std::collections::HashMap;
-
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::Span;
 use tx0_rule::{Context, Rule};
@@ -60,12 +58,8 @@ impl Rule for DuplicateKey {
         let objects = cx.nodes_of(OBJECT_EXPR);
         // A key can repeat only among two members or more.
         for object in objects.filter(|o| o.children().nth(1).is_some() && !access(*o).writes()) {
-            // By key, the first member that defines each part, with its place among the
-            // members: a member conflicts with the earliest of the parts it cannot pair with.
-            // A map rather than a list of the members seen, since data-like literals have
-            // thousands of keys.
-            let mut seen: HashMap<String, [Option<(usize, SyntaxNode<'_>)>; 3]> = HashMap::new();
-            for (place, member) in object.children().enumerate() {
+            let mut seen: Vec<(String, Part, SyntaxNode<'_>)> = Vec::new();
+            for member in object.children() {
                 if member.kind() == SPREAD_ELEMENT {
                     seen.clear();
                     continue;
@@ -74,17 +68,12 @@ impl Rule for DuplicateKey {
                 if key == "__proto__" {
                     continue;
                 }
-                let firsts = seen.entry(key).or_default();
+                let earlier = seen.iter().filter(|(k, _, _)| *k == key);
                 let accessor_pair = |p: Part| {
                     (part == Part::Getter && p == Part::Setter) || (part == Part::Setter && p == Part::Getter)
                 };
-                let first = [Part::Value, Part::Getter, Part::Setter]
-                    .into_iter()
-                    .filter(|p| !accessor_pair(*p))
-                    .filter_map(|p| firsts[p as usize])
-                    .min_by_key(|(place, _)| *place)
-                    .map(|(_, node)| node);
-                if let Some(first) = first.filter(|_| !recovered(member)) {
+                let conflicting: Vec<_> = earlier.filter(|(_, p, _)| !accessor_pair(*p)).collect();
+                if let Some(&&(_, _, first)) = conflicting.first().filter(|_| !recovered(member)) {
                     let text = String::from_utf8_lossy(token.text()).into_owned();
                     let range = token.text_range();
                     cx.report_span(
@@ -95,7 +84,7 @@ impl Rule for DuplicateKey {
                     .label(first, "first given here")
                     .emit();
                 }
-                firsts[part as usize].get_or_insert((place, member));
+                seen.push((key, part, member));
             }
         }
     }

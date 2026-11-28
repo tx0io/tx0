@@ -111,19 +111,14 @@ pub(crate) fn hook(
     let paths: Vec<&str> = existing.iter().map(String::as_str).collect();
     let target = Target::find(&paths, root)?;
     let rules = checker();
-    let scope: Vec<String> = target
-        .scope
-        .iter()
-        .filter(|path| rules.packs().iter().any(|pack| pack.handles(path)))
-        .cloned()
-        .collect();
+    let scope: Vec<String> = target.scope.iter().filter(|path| rules.handles(path)).cloned().collect();
     if scope.is_empty() {
         return Ok(());
     }
     let tree = Tree::open(&target.root, &rules, context, None)?;
     let checked = tree.check(&scope)?;
     let state = State::for_root(&tree.root, context);
-    timed(context, "save last run", || last::save(&state.last, &checked));
+    timed(context, "save last run", || last::save(&state.last, &checked, &tree.config_digest));
     let base = timed(context, "check at HEAD", || changes::at_head(&tree, &scope));
     let new: Vec<usize> = (0..checked.all.len()).filter(|&i| base.is_new(&checked.all[i])).collect();
     if new.is_empty() {

@@ -557,6 +557,7 @@ mod synchronized_in_virtual_thread;
 mod synchronized_read_object;
 mod synchronous_lambda_invoke;
 mod tab_indentation;
+mod taint_flows;
 mod task_comment;
 mod template_escaping_off;
 mod test_assertion_in_production;
@@ -679,6 +680,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
     rules.extend(test_code_rules());
     rules.extend(platform_rules());
     rules.extend(time_regex_and_more());
+    rules.extend(taint_flows::rules());
     rules
 }
 

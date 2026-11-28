@@ -28,9 +28,9 @@ them where a fix is safe. Analysis results are cached by the fingerprints of eve
 depend on, so most answers are lookups and a change costs time in proportion to what it
 touches.
 
-**Status:** early. The engine and the Go,
-Python, JavaScript, TypeScript, Java and C packs work end to end, in the terminal, in editors
-and for coding agents, with 1258 rules so far. Other languages and most rules are still to
+**Status:** early. The engine and the Go, Python, JavaScript, TypeScript, Java, C, C++,
+PHP, Rust, C# and Kotlin packs work end to end, in the terminal, in editors and for coding
+agents, with 1258 rules so far. Other languages and most rules are still to
 come. Releases are alphas for now.
 
 <p align="center">
@@ -59,8 +59,9 @@ come. Releases are alphas for now.
 - One binary serves the terminal, [editors and coding agents](#editors-and-coding-agents)
   (a language server, a Model Context Protocol server and a post-edit hook), and CI with
   SARIF, JSON and exit codes.
-- Go, Python, JavaScript, TypeScript (with JSX), Java and C, each with its own parser in
-  this repository. The rules are listed in [docs/rules.md](docs/rules.md).
+- Go, Python, JavaScript, TypeScript (with JSX), Java, C, PHP, Rust, C# and Kotlin, each
+  with its own parser in this repository. The rules are listed in
+  [docs/rules.md](docs/rules.md).
 - Optional configuration in one `tx0.toml`, with mistakes reported by line.
 
 ## What it looks like
@@ -406,6 +407,29 @@ if x <= x {
 A suppression needs a reason. One that has expired or no longer matches anything is
 reported itself.
 
+## Team server
+
+Checks run on your machine and in CI. A tx0 server collects their reports for a team: the
+state of each branch and pull request, the history of findings, and the review of findings
+in a web console. `tx0` sends it reports and never source code, unless both the project's
+policy on the server and `tx0.toml` allow excerpts.
+
+```sh
+tx0 login https://app.tx0.io    # in the browser; the token goes to the system keychain
+tx0 push --dry-run              # what would be sent
+tx0 check --push                # check, then send the findings
+```
+
+```toml
+[server]
+url = "https://app.tx0.io"
+project = "acme/payments"
+```
+
+A push after a commit is usually a delta of a few findings against the previous push. CI
+sets `TX0_SERVER` and `TX0_TOKEN`, or the GitHub Action takes `server-url` and
+`server-token`. [docs/server.md](docs/server.md) describes what is sent and how.
+
 ## Metrics
 
 `tx0 metrics` reports lines of code, comment lines, complexity, a nesting-weighted
@@ -505,9 +529,9 @@ version belongs in the key.
 - **Open to extension.** Languages, rules, library models and presets are packages. Anyone
   can write and publish them.
 - **Built here.** The parsers, the engine, the formats and the test harness are written in
-  this repository. Outside code is limited to reference implementations of cryptographic
-  primitives and the terminal library that `tx0 ui` draws with, which no other command
-  loads ([dependencies.toml](dependencies.toml)).
+  this repository. Outside code is limited to cryptography (reference implementations of
+  primitives, and TLS for talking to a tx0 server) and the terminal library that `tx0 ui`
+  draws with, which no other command loads ([dependencies.toml](dependencies.toml)).
 
 ## Repository layout
 
@@ -524,7 +548,17 @@ version belongs in the key.
 | [`tx0-c`](crates/lang-c) | C lexer and parser for C23 and GNU C, with preprocessor directives in the tree |
 | [`tx0-c-preprocess`](crates/c-preprocess) | C preprocessor: the expanded tokens of a translation unit, with an expansion map back to the source |
 | [`tx0-c-rules`](crates/rules-c) | The C pack: name resolution and rules |
+| [`tx0-cpp`](crates/lang-cpp) | C++ lexer and parser for C++23 and GNU C++, with preprocessor directives in the tree |
+| [`tx0-cpp-rules`](crates/rules-cpp) | The C++ pack: files, symbols and a first rule |
 | [`tx0-java-rules`](crates/rules-java) | The Java pack: name resolution and rules |
+| [`tx0-php`](crates/lang-php) | PHP lexer and parser, including inline HTML and interpolated strings |
+| [`tx0-php-rules`](crates/rules-php) | The PHP pack: variables, request input and rules |
+| [`tx0-rust`](crates/lang-rust) | Rust lexer and parser, with the input of the standard macros parsed as expressions |
+| [`tx0-rust-rules`](crates/rules-rust) | The Rust pack: name resolution and rules |
+| [`tx0-csharp`](crates/lang-csharp) | C# lexer and parser |
+| [`tx0-csharp-rules`](crates/rules-csharp) | The C# pack: symbols and rules |
+| [`tx0-kotlin`](crates/lang-kotlin) | Kotlin lexer and parser |
+| [`tx0-kotlin-rules`](crates/rules-kotlin) | The Kotlin pack: symbols, name resolution and rules |
 | [`tx0-python-rules`](crates/rules-python) | The Python pack: parsing, name resolution and rules |
 | [`tx0-ts-rules`](crates/rules-ts) | The JavaScript and TypeScript packs: name resolution and rules |
 | [`tx0-syntax`](crates/syntax) | Lossless syntax trees shared by all languages |
@@ -533,6 +567,7 @@ version belongs in the key.
 | [`tx0-query-reference`](crates/query-reference) | The single-threaded engine, kept as the reference the parallel one is tested against |
 | [`tx0-format`](crates/format) | Versioned binary format for artifacts, read without copying and validated once |
 | [`tx0-json`](crates/json) | Strict JSON reader and byte-stable writer |
+| [`tx0-net`](crates/net) | A small HTTP/1.1 client over TLS, and the digests and signatures of reports |
 | [`tx0-rpc`](crates/rpc) | JSON-RPC 2.0 messages, framed for language servers and for tool servers |
 | [`tx0-toml`](crates/toml) | Strict TOML 1.0 reader with located errors, and a canonical writer |
 | [`tx0-fingerprint`](crates/fingerprint) | BLAKE3 fingerprints in named domains, and a fixed encoding for hashing values |

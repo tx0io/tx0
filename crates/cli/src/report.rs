@@ -177,7 +177,9 @@ pub(crate) fn check(tree: &Tree<'_>, scope: &[String], options: &Options) -> Res
 pub(crate) fn select(tree: &Tree<'_>, checked: &Checked, options: &Options) -> Result<Outcome, Error> {
     let state = State::for_root(&tree.root, tree.context);
     let previous = if options.delta { crate::last::load(&state.last) } else { None };
-    crate::timed(tree.context, "save last run", || crate::last::save(&state.last, checked));
+    crate::timed(tree.context, "save last run", || {
+        crate::last::save(&state.last, checked, &tree.config_digest);
+    });
 
     let mut kept: Vec<usize> = (0..checked.all.len()).collect();
     if let Some(since) = &options.since {

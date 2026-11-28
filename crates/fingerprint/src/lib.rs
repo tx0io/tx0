@@ -45,18 +45,13 @@ impl Fingerprint {
     /// Lowercase hexadecimal, 64 characters.
     #[must_use]
     pub fn to_hex(&self) -> String {
-        self.hex_into(&mut [0; 64]).to_owned()
-    }
-
-    /// [`Fingerprint::to_hex`] written into `buffer`, for callers that write many
-    /// fingerprints and need not allocate for each.
-    pub fn hex_into<'b>(&self, buffer: &'b mut [u8; 64]) -> &'b str {
         const DIGITS: &[u8; 16] = b"0123456789abcdef";
-        for (i, byte) in self.0.iter().enumerate() {
-            buffer[2 * i] = DIGITS[usize::from(byte >> 4)];
-            buffer[2 * i + 1] = DIGITS[usize::from(byte & 0x0f)];
+        let mut out = String::with_capacity(64);
+        for byte in self.0 {
+            out.push(char::from(DIGITS[usize::from(byte >> 4)]));
+            out.push(char::from(DIGITS[usize::from(byte & 0x0f)]));
         }
-        std::str::from_utf8(buffer).unwrap_or_default()
+        out
     }
 
     /// Parses the output of [`Fingerprint::to_hex`]. Uppercase is rejected, so every

@@ -101,6 +101,38 @@ impl LanguagePack {
     }
 }
 
+/// Rules that look at files whatever their language, such as the ones that find credentials
+/// written into any text file.
+///
+/// An overlay runs on every file it handles besides the file's language pack, if any. On a
+/// file of a language pack its rules run in the same analysis as the pack's: on the text
+/// already read and the tree already parsed, with the pack's comments for suppressions, and
+/// under one cache entry. Files no language pack handles are read with the overlay's
+/// `plain` pack, whose tree gives positions and suppression comments.
+pub struct Overlay {
+    /// The name of the overlay, part of the cache key of every file it checks.
+    pub name: &'static str,
+    /// Raised when the overlay changes what its rules see, which the versions of the rules
+    /// do not cover.
+    pub version: u32,
+    /// Whether the overlay checks the file at a path. Binary files and files that hold
+    /// nothing anyone wrote, such as lock files, are best left out here: a file only an
+    /// overlay handles is read for it alone.
+    pub handles: fn(&str) -> bool,
+    /// Reads the files no language pack handles. Its own rules are not run.
+    pub plain: LanguagePack,
+    pub rules: Vec<Box<dyn Rule>>,
+}
+
+impl std::fmt::Debug for Overlay {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Overlay")
+            .field("name", &self.name)
+            .field("rules", &self.rules.len())
+            .finish_non_exhaustive()
+    }
+}
+
 /// What a pack knows of the files of a tree beyond their text, such as the translation unit
 /// a C file is compiled in, with its headers and flags. One is made for each check of a tree
 /// and shared by the threads that check its files.
@@ -296,6 +328,7 @@ impl<'a> Context<'a> {
             labels: Vec::new(),
             notes: Vec::new(),
             fix: None,
+            identity_text: None,
         }
     }
 }
@@ -310,6 +343,7 @@ pub struct Report<'c, 'a> {
     labels: Vec<Label>,
     notes: Vec<String>,
     fix: Option<Fix>,
+    identity_text: Option<String>,
 }
 
 impl std::fmt::Debug for Report<'_, '_> {
@@ -343,9 +377,20 @@ impl Report<'_, '_> {
         self
     }
 
+    /// Takes `text` in place of the reported code for the finding's identity. A rule whose
+    /// span covers a secret gives a text without it, since an identity is printed and a hash
+    /// of a short secret can be reversed by trying candidates.
+    pub fn identity_text(mut self, text: impl Into<String>) -> Self {
+        self.identity_text = Some(text.into());
+        self
+    }
+
     pub fn emit(self) {
         let cx = self.cx;
-        let snippet = cx.text.get(self.span.start as usize..self.span.end as usize).unwrap_or("");
+        let snippet = match &self.identity_text {
+            Some(text) => text.as_str(),
+            None => cx.text.get(self.span.start as usize..self.span.end as usize).unwrap_or(""),
+        };
         let parts = IdentityParts::new(&cx.rule.id, &self.symbol, snippet);
         let occurrence = cx.occurrences.entry(parts.key()).or_insert(0);
         let id = parts.identity(*occurrence);
@@ -461,15 +506,17 @@ pub fn analyze_with_view(
 #[derive(Debug, Default)]
 pub struct Analyzed {
     pub analysis: Analysis,
-    /// The measures of the file; generated files have none.
+    /// The measures of the file, if asked for; generated files have none.
     pub measures: Option<tx0_metrics::FileMeasures>,
     /// The summary for the second phase, if asked for and the pack extracts summaries.
     pub summary: Option<Summary>,
 }
 
-/// [`analyze_with_view`], with the measures of the file from the same syntax tree and, with
-/// `with_summary`, its summary for the second phase. Generated files have neither.
+/// [`analyze_with_view`], with, from the same syntax tree, the measures of the file if
+/// `with_measures` and its summary for the second phase if `with_summary`. Generated files
+/// have neither.
 #[must_use]
+#[allow(clippy::too_many_arguments, reason = "everything one analysis of a file depends on")]
 pub fn analyze_measured(
     pack: &LanguagePack,
     rules: &[(&dyn Rule, &Effective)],
@@ -477,15 +524,16 @@ pub fn analyze_measured(
     text: &str,
     projects: &[Option<String>],
     view: Option<&View>,
+    with_measures: bool,
     with_summary: bool,
 ) -> Analyzed {
     if (pack.generated)(text) {
         return Analyzed::default();
     }
     let tree = (pack.parse)(text.as_bytes());
-    let measures = tx0_metrics::measure(&tree, &pack.symbol);
+    let measures = with_measures.then(|| tx0_metrics::measure(&tree, &pack.symbol));
     let (analysis, summary) = analyze_tree(pack, rules, path, text, &tree, projects, view, with_summary);
-    Analyzed { analysis, measures: Some(measures), summary }
+    Analyzed { analysis, measures, summary }
 }
 
 /// [`analyze`], and the summary of the file for the second phase from the same tree and the
@@ -611,7 +659,7 @@ fn analyze_tree(
         })
         .collect();
     let (directives, problems) = suppress::directives(&comments, text, &index);
-    let lines = findings.iter().map(|f| index.line_column(f.span.start).0).collect();
+    let lines = findings.iter().map(|f| index.position(text, f.span.start).line).collect();
     let summary = if with_summary { summary_of(pack, path, text, tree, &facts) } else { None };
     (Analysis { findings, lines, directives, problems, syntax_errors: tree.errors().len() }, summary)
 }

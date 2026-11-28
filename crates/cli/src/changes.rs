@@ -148,8 +148,7 @@ pub(crate) fn at_head(tree: &Tree<'_>, files: &[String]) -> Base {
 
 /// The findings of `files` as they were at `revision`.
 fn of_files(tree: &Tree<'_>, revision: &str, files: &[String]) -> Result<Base, String> {
-    let checked: Vec<&String> =
-        files.iter().filter(|path| tree.checker.packs().iter().any(|pack| pack.handles(path))).collect();
+    let checked: Vec<&String> = files.iter().filter(|path| tree.checker.handles(path)).collect();
     let mut base = Base::default();
     for (path, text) in contents_at(&tree.root, revision, &checked)? {
         let Some(report) = tree.check_text(&path, &text) else { continue };

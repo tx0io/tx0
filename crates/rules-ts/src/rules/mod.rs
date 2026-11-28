@@ -145,6 +145,8 @@ mod wrapper_type_annotation;
 mod wrong_loop_direction;
 
 // Maintainability, conventions and security patterns.
+mod a11y;
+mod angular;
 mod anonymous_default_export;
 mod apply_for_spread;
 mod arguments_object;
@@ -239,6 +241,7 @@ mod private_key_literal;
 mod promise_all_single;
 mod promise_wrap_in_async;
 mod quoted_member_access;
+mod react;
 mod react_raw_html;
 mod redundant_boolean_cast;
 mod redundant_computed_key;
@@ -260,7 +263,9 @@ mod string_escapes;
 mod substr_call;
 mod switch_in_switch;
 mod switch_without_default;
+mod taint_flows;
 mod template_in_template;
+mod testing;
 mod tiny_switch;
 mod tls_verification_disabled;
 mod todo_comment;
@@ -271,10 +276,282 @@ mod undefined_initializer;
 mod unread_private_member;
 mod var_redeclared;
 mod variable_naming;
+mod vue;
 mod weak_key_size;
 mod weak_tls_version;
 mod world_writable_mode;
 mod xml_external_entities;
+
+// Frameworks, test libraries, accessibility and further patterns.
+mod absolute_import_path;
+mod access_key_attribute;
+mod action_in_wait_for;
+mod active_descendant_not_focusable;
+mod admin_port_open_to_world;
+mod alias_of_single_type;
+mod alt_text_says_image;
+mod alternatives_of_one_char;
+mod api_without_authorization;
+mod aria_on_hidden_element;
+mod aria_value_mismatch;
+mod arithmetic_on_non_number;
+mod arrow_block_with_only_return;
+mod arrow_option_uses_this;
+mod asi_dependent_statement;
+mod asks_device_permission;
+mod assertion_compares_value_to_itself;
+mod assertion_outside_test;
+mod async_callback_in_throw_assertion;
+mod async_computed;
+mod async_describe_callback;
+mod async_effect_callback;
+mod awaited_sync_query;
+mod axios_legacy_helper;
+mod bare_program_name;
+mod bitwise_truncation;
+mod block_scoped_function_declaration;
+mod body_left_empty;
+mod boolean_flag_picks_branch;
+mod bucket_allows_plain_http;
+mod builtin_constructed_by_call;
+mod button_without_type;
+mod cdn_asset_without_hash;
+mod children_prop;
+mod class_style_vue_component;
+mod click_without_key_handler;
+mod code_after_done;
+mod code_unit_string_method;
+mod combined_assertion;
+mod comment_after_code;
+mod comparison_with_non_number;
+mod comparison_wrapped_in_matcher;
+mod component_data_object;
+mod component_defined_in_render;
+mod component_field_clash;
+mod component_function_reads_this;
+mod component_name_not_pascal_case;
+mod computed_enum_member;
+mod computed_with_side_effect;
+mod consecutive_push_calls;
+mod constructor_called_both_ways;
+mod constructor_starts_async_work;
+mod content_role_on_control;
+mod continue_statement;
+mod conversion_wrapped_in_arrow;
+mod crowded_line;
+mod data_attribute_via_get_attribute;
+mod date_clone_through_timestamp;
+mod debounce_recreated_each_render;
+mod debug_error_handler;
+mod degenerate_intersection;
+mod delete_leaves_array_hole;
+mod distracting_element;
+mod done_callback_with_promise;
+mod double_act_wrapping;
+mod doubled_backslashes_in_string;
+mod doubled_parentheses;
+mod duplicate_test_table_row;
+mod duplicate_test_title;
+mod early_return_in_test;
+mod effect_without_dependencies_sets_state;
+mod emit_without_declaration;
+mod empty_class;
+mod empty_heading;
+mod empty_lifecycle_hook;
+mod empty_link;
+mod empty_repetition;
+mod empty_test_title;
+mod enum_mixes_explicit_and_implicit;
+mod error_without_message;
+mod every_return_same_literal;
+mod expect_without_matcher;
+mod expected_value_first;
+mod explicit_undefined_store;
+mod file_reader_for_blob;
+mod find_dom_node_call;
+mod find_index_of_value;
+mod fire_event_on_promise;
+mod float_equality;
+mod fluent_method_names_class;
+mod focus_taken_on_load;
+mod focusable_content_element;
+mod focused_test;
+mod for_in_over_array;
+mod for_loop_equality_test;
+mod forced_ui_action;
+mod get_request_with_body;
+mod global_regex_in_query;
+mod handler_on_content_element;
+mod handler_on_generic_element;
+mod hidden_focusable_element;
+mod hook_after_test;
+mod hook_in_nested_callback;
+mod hook_in_plain_function;
+mod hover_handler_without_focus;
+mod html_without_lang;
+mod if_after_closing_brace;
+mod img_without_alt;
+mod inconsistent_return;
+mod increment_inside_expression;
+mod index_from_length;
+mod input_public_name_differs;
+mod inputs_metadata_property;
+mod interactive_role_not_focusable;
+mod interactive_role_on_content_element;
+mod interface_with_only_call_signature;
+mod interpolated_inline_snapshot;
+mod invalid_button_type;
+mod invisible_line_end_spaces;
+mod is_mounted_call;
+mod jquery_utility_call;
+mod jsx_prop_new_function;
+mod label_in_switch;
+mod label_without_control;
+mod labeled_statement;
+mod large_request_body_limit;
+mod lazy_quantifier_at_end;
+mod legacy_browser_sql_store;
+mod legacy_dom_insertion;
+mod length_guard_before_some;
+mod lifecycle_hook_in_service;
+mod lifecycle_hook_without_interface;
+mod link_used_as_button;
+mod literal_asserted_as_itself;
+mod literal_only_assertion;
+mod lodash_native_equivalent;
+mod loop_with_several_exits;
+mod lowercase_tag_names_local_component;
+mod manual_array_flatten;
+mod match_used_as_boolean;
+mod math_call_with_array;
+mod memo_without_dependencies;
+mod memoize_ignores_extra_arguments;
+mod method_taken_from_literal;
+mod misleading_indentation;
+mod mnemonic_phrase_literal;
+mod mock_call_not_at_top_level;
+mod multi_code_point_in_class;
+mod mutable_public_static_field;
+mod mutating_method_result_assigned;
+mod named_index_on_array;
+mod namespace_import;
+mod needless_spread;
+mod negated_assertion_with_detail;
+mod no_newline_at_end;
+mod non_standalone_component;
+mod nullish_ternary;
+mod number_before_jsx_and;
+mod number_literal_trailing_zeros;
+mod object_without_fallback;
+mod obsolete_node_call;
+mod one_member_char_set;
+mod output_on_prefix;
+mod output_public_name_differs;
+mod output_shadows_dom_event;
+mod outputs_metadata_property;
+mod oversized_test_timeout;
+mod overwritten_element;
+mod parameter_defaulted_in_body;
+mod parse_int_as_callback;
+mod pipe_missing_interface;
+mod policy_allows_all_actions;
+mod policy_on_all_resources;
+mod policy_public_principal;
+mod polyfill_import;
+mod positive_tab_index;
+mod prefix_test_by_hand;
+mod prop_mutation;
+mod property_copied_to_same_name;
+mod property_escape_without_unicode_flag;
+mod props_destructured_in_setup;
+mod prototype_method_assignment;
+mod proxy_forwards_client_ip;
+mod public_storage_bucket;
+mod public_temp_path;
+mod publicly_accessible_resource;
+mod pure_component_update_check;
+mod query_presence_mismatch;
+mod quiet_network_wait;
+mod random_key;
+mod react_api_gone_in_v19;
+mod read_of_empty_collection;
+mod readonly_candidate_field;
+mod realm_sensitive_instanceof;
+mod redundant_union_member;
+mod ref_used_without_value;
+mod ref_without_type;
+mod regex_complexity;
+mod regexp_constructor_with_literal;
+mod remove_through_parent;
+mod render_result_used;
+mod render_without_return;
+mod replace_with_global_regex;
+mod replacement_group_missing;
+mod required_prop_with_default;
+mod role_instead_of_element;
+mod role_missing_required_state;
+mod role_repeats_implicit;
+mod role_value_not_in_aria;
+mod scattered_overloads;
+mod scope_on_non_header_cell;
+mod secret_logged;
+mod session_before_static;
+mod set_state_reads_state;
+mod shallow_clone_nested_write;
+mod skipped_test;
+mod snapshot_in_wait_for;
+mod spread_fallback_object;
+mod state_set_during_render;
+mod state_set_to_itself;
+mod state_setter_naming;
+mod state_write_in_updated_hook;
+mod stateful_global_regex_test;
+mod swapped_arguments;
+mod tab_indentation;
+mod template_autoescape_off;
+mod template_compiled_from_variable;
+mod test_checks_nothing;
+mod test_sleeps_fixed_time;
+mod test_table_without_rows;
+mod thenable_object;
+mod this_argument_ignored_by_arrow;
+mod three_state_flag_parameter;
+mod throw_assertion_without_error;
+mod top_level_this;
+mod trailing_undefined_argument;
+mod type_guard_throws_plain_error;
+mod ui_test_debug_call;
+mod unawaited_async_assertion;
+mod unawaited_find_query;
+mod unawaited_user_event;
+mod unencrypted_cloud_storage;
+mod unencrypted_messaging;
+mod unfiltered_for_in;
+mod unindented_conditional_body;
+mod unknown_aria_attribute;
+mod unknown_autocomplete_token;
+mod unsafe_referrer_policy;
+mod unsafe_will_lifecycle;
+mod unstable_context_value;
+mod untitled_iframe;
+mod untyped_props;
+mod unused_component_method;
+mod unused_trailing_parameter;
+mod unversioned_bucket;
+mod upload_without_size_limit;
+mod uses_ternary;
+mod var_escapes_block;
+mod var_read_before_declared;
+mod verbose_regex_quantifier;
+mod video_without_captions;
+mod void_discards_value;
+mod vue_mixins_option;
+mod vue_prop_type_as_string;
+mod wait_for_instead_of_find;
+mod whole_library_import;
+mod whole_object_fallback_argument;
+mod wide_union_type;
+mod write_only_collection;
 
 /// Every rule of the pack.
 #[must_use]
@@ -420,6 +697,8 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(import_cycle::ImportCycle::new()),
     ];
     rules.extend(maintainability());
+    rules.extend(taint_flows::rules());
+    rules.extend(frameworks());
     rules
 }
 
@@ -598,6 +877,367 @@ fn style() -> Vec<Box<dyn Rule>> {
     ]
 }
 
+/// The rules for frameworks, test libraries, accessibility and further patterns, by family.
+fn frameworks() -> Vec<Box<dyn Rule>> {
+    [
+        accessibility(),
+        react(),
+        tests(),
+        libraries(),
+        web(),
+        vue(),
+        angular(),
+        cloud(),
+        patterns(),
+        types(),
+        language(),
+        idioms(),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
+}
+
+/// Accessibility of HTML elements written in JSX: text alternatives, roles, states, labels and keyboard use.
+fn accessibility() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(img_without_alt::ImgWithoutAlt::new()),
+        Box::new(hover_handler_without_focus::HoverHandlerWithoutFocus::new()),
+        Box::new(click_without_key_handler::ClickWithoutKeyHandler::new()),
+        Box::new(untitled_iframe::UntitledIframe::new()),
+        Box::new(empty_link::EmptyLink::new()),
+        Box::new(empty_heading::EmptyHeading::new()),
+        Box::new(alt_text_says_image::AltTextSaysImage::new()),
+        Box::new(positive_tab_index::PositiveTabIndex::new()),
+        Box::new(access_key_attribute::AccessKeyAttribute::new()),
+        Box::new(focus_taken_on_load::FocusTakenOnLoad::new()),
+        Box::new(hidden_focusable_element::HiddenFocusableElement::new()),
+        Box::new(role_value_not_in_aria::RoleValueNotInAria::new()),
+        Box::new(aria_value_mismatch::AriaValueMismatch::new()),
+        Box::new(unknown_aria_attribute::UnknownAriaAttribute::new()),
+        Box::new(role_repeats_implicit::RoleRepeatsImplicit::new()),
+        Box::new(role_instead_of_element::RoleInsteadOfElement::new()),
+        Box::new(aria_on_hidden_element::AriaOnHiddenElement::new()),
+        Box::new(role_missing_required_state::RoleMissingRequiredState::new()),
+        Box::new(active_descendant_not_focusable::ActiveDescendantNotFocusable::new()),
+        Box::new(interactive_role_not_focusable::InteractiveRoleNotFocusable::new()),
+        Box::new(interactive_role_on_content_element::InteractiveRoleOnContentElement::new()),
+        Box::new(content_role_on_control::ContentRoleOnControl::new()),
+        Box::new(link_used_as_button::LinkUsedAsButton::new()),
+        Box::new(focusable_content_element::FocusableContentElement::new()),
+        Box::new(handler_on_content_element::HandlerOnContentElement::new()),
+        Box::new(handler_on_generic_element::HandlerOnGenericElement::new()),
+        Box::new(label_without_control::LabelWithoutControl::new()),
+        Box::new(unknown_autocomplete_token::UnknownAutocompleteToken::new()),
+        Box::new(html_without_lang::HtmlWithoutLang::new()),
+        Box::new(object_without_fallback::ObjectWithoutFallback::new()),
+        Box::new(video_without_captions::VideoWithoutCaptions::new()),
+        Box::new(scope_on_non_header_cell::ScopeOnNonHeaderCell::new()),
+        Box::new(invalid_button_type::InvalidButtonType::new()),
+        Box::new(button_without_type::ButtonWithoutType::new()),
+        Box::new(distracting_element::DistractingElement::new()),
+    ]
+}
+
+/// React components, hooks and state, and APIs that React has deprecated or removed.
+fn react() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(state_set_during_render::StateSetDuringRender::new()),
+        Box::new(state_set_to_itself::StateSetToItself::new()),
+        Box::new(random_key::RandomKey::new()),
+        Box::new(render_result_used::RenderResultUsed::new()),
+        Box::new(state_setter_naming::StateSetterNaming::new()),
+        Box::new(set_state_reads_state::SetStateReadsState::new()),
+        Box::new(component_function_reads_this::ComponentFunctionReadsThis::new()),
+        Box::new(pure_component_update_check::PureComponentUpdateCheck::new()),
+        Box::new(find_dom_node_call::FindDomNodeCall::new()),
+        Box::new(is_mounted_call::IsMountedCall::new()),
+        Box::new(unsafe_will_lifecycle::UnsafeWillLifecycle::new()),
+        Box::new(react_api_gone_in_v19::ReactApiGoneInV19::new()),
+        Box::new(render_without_return::RenderWithoutReturn::new()),
+        Box::new(number_before_jsx_and::NumberBeforeJsxAnd::new()),
+        Box::new(children_prop::ChildrenProp::new()),
+        Box::new(unstable_context_value::UnstableContextValue::new()),
+        Box::new(jsx_prop_new_function::JsxPropNewFunction::new()),
+        Box::new(component_defined_in_render::ComponentDefinedInRender::new()),
+        Box::new(component_name_not_pascal_case::ComponentNameNotPascalCase::new()),
+        Box::new(lowercase_tag_names_local_component::LowercaseTagNamesLocalComponent::new()),
+        Box::new(async_effect_callback::AsyncEffectCallback::new()),
+        Box::new(hook_in_plain_function::HookInPlainFunction::new()),
+        Box::new(hook_in_nested_callback::HookInNestedCallback::new()),
+        Box::new(effect_without_dependencies_sets_state::EffectWithoutDependenciesSetsState::new()),
+        Box::new(memo_without_dependencies::MemoWithoutDependencies::new()),
+        Box::new(debounce_recreated_each_render::DebounceRecreatedEachRender::new()),
+        Box::new(unused_component_method::UnusedComponentMethod::new()),
+    ]
+}
+
+/// Tests written with Jest, Vitest, Mocha, Chai, Testing Library, Cypress and Playwright.
+fn tests() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(focused_test::FocusedTest::new()),
+        Box::new(skipped_test::SkippedTest::new()),
+        Box::new(early_return_in_test::EarlyReturnInTest::new()),
+        Box::new(test_checks_nothing::TestChecksNothing::new()),
+        Box::new(test_sleeps_fixed_time::TestSleepsFixedTime::new()),
+        Box::new(expect_without_matcher::ExpectWithoutMatcher::new()),
+        Box::new(expected_value_first::ExpectedValueFirst::new()),
+        Box::new(assertion_compares_value_to_itself::AssertionComparesValueToItself::new()),
+        Box::new(literal_only_assertion::LiteralOnlyAssertion::new()),
+        Box::new(comparison_wrapped_in_matcher::ComparisonWrappedInMatcher::new()),
+        Box::new(throw_assertion_without_error::ThrowAssertionWithoutError::new()),
+        Box::new(code_after_done::CodeAfterDone::new()),
+        Box::new(oversized_test_timeout::OversizedTestTimeout::new()),
+        Box::new(negated_assertion_with_detail::NegatedAssertionWithDetail::new()),
+        Box::new(duplicate_test_title::DuplicateTestTitle::new()),
+        Box::new(empty_test_title::EmptyTestTitle::new()),
+        Box::new(hook_after_test::HookAfterTest::new()),
+        Box::new(forced_ui_action::ForcedUiAction::new()),
+        Box::new(assertion_outside_test::AssertionOutsideTest::new()),
+        Box::new(async_describe_callback::AsyncDescribeCallback::new()),
+        Box::new(unawaited_async_assertion::UnawaitedAsyncAssertion::new()),
+        Box::new(done_callback_with_promise::DoneCallbackWithPromise::new()),
+        Box::new(interpolated_inline_snapshot::InterpolatedInlineSnapshot::new()),
+        Box::new(test_table_without_rows::TestTableWithoutRows::new()),
+        Box::new(duplicate_test_table_row::DuplicateTestTableRow::new()),
+        Box::new(ui_test_debug_call::UiTestDebugCall::new()),
+        Box::new(double_act_wrapping::DoubleActWrapping::new()),
+        Box::new(global_regex_in_query::GlobalRegexInQuery::new()),
+        Box::new(action_in_wait_for::ActionInWaitFor::new()),
+        Box::new(fire_event_on_promise::FireEventOnPromise::new()),
+        Box::new(snapshot_in_wait_for::SnapshotInWaitFor::new()),
+        Box::new(wait_for_instead_of_find::WaitForInsteadOfFind::new()),
+        Box::new(unawaited_find_query::UnawaitedFindQuery::new()),
+        Box::new(query_presence_mismatch::QueryPresenceMismatch::new()),
+        Box::new(unawaited_user_event::UnawaitedUserEvent::new()),
+        Box::new(awaited_sync_query::AwaitedSyncQuery::new()),
+        Box::new(async_callback_in_throw_assertion::AsyncCallbackInThrowAssertion::new()),
+        Box::new(combined_assertion::CombinedAssertion::new()),
+        Box::new(mock_call_not_at_top_level::MockCallNotAtTopLevel::new()),
+        Box::new(quiet_network_wait::QuietNetworkWait::new()),
+    ]
+}
+
+/// Utility libraries such as Lodash, Underscore, jQuery and Axios, used where the language or a safer call does the job.
+fn libraries() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(memoize_ignores_extra_arguments::MemoizeIgnoresExtraArguments::new()),
+        Box::new(whole_library_import::WholeLibraryImport::new()),
+        Box::new(lodash_native_equivalent::LodashNativeEquivalent::new()),
+        Box::new(shallow_clone_nested_write::ShallowCloneNestedWrite::new()),
+        Box::new(jquery_utility_call::JqueryUtilityCall::new()),
+        Box::new(axios_legacy_helper::AxiosLegacyHelper::new()),
+    ]
+}
+
+/// Browser and DOM APIs, and Node and Express servers: legacy calls, risky configuration and data that leaks.
+fn web() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(data_attribute_via_get_attribute::DataAttributeViaGetAttribute::new()),
+        Box::new(remove_through_parent::RemoveThroughParent::new()),
+        Box::new(legacy_dom_insertion::LegacyDomInsertion::new()),
+        Box::new(file_reader_for_blob::FileReaderForBlob::new()),
+        Box::new(legacy_browser_sql_store::LegacyBrowserSqlStore::new()),
+        Box::new(get_request_with_body::GetRequestWithBody::new()),
+        Box::new(asks_device_permission::AsksDevicePermission::new()),
+        Box::new(cdn_asset_without_hash::CdnAssetWithoutHash::new()),
+        Box::new(public_temp_path::PublicTempPath::new()),
+        Box::new(bare_program_name::BareProgramName::new()),
+        Box::new(secret_logged::SecretLogged::new()),
+        Box::new(template_autoescape_off::TemplateAutoescapeOff::new()),
+        Box::new(template_compiled_from_variable::TemplateCompiledFromVariable::new()),
+        Box::new(debug_error_handler::DebugErrorHandler::new()),
+        Box::new(large_request_body_limit::LargeRequestBodyLimit::new()),
+        Box::new(upload_without_size_limit::UploadWithoutSizeLimit::new()),
+        Box::new(unsafe_referrer_policy::UnsafeReferrerPolicy::new()),
+        Box::new(proxy_forwards_client_ip::ProxyForwardsClientIp::new()),
+        Box::new(session_before_static::SessionBeforeStatic::new()),
+        Box::new(mnemonic_phrase_literal::MnemonicPhraseLiteral::new()),
+        Box::new(absolute_import_path::AbsoluteImportPath::new()),
+        Box::new(obsolete_node_call::ObsoleteNodeCall::new()),
+        Box::new(polyfill_import::PolyfillImport::new()),
+    ]
+}
+
+/// Vue components written with the options API and the composition API.
+fn vue() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(required_prop_with_default::RequiredPropWithDefault::new()),
+        Box::new(prop_mutation::PropMutation::new()),
+        Box::new(untyped_props::UntypedProps::new()),
+        Box::new(emit_without_declaration::EmitWithoutDeclaration::new()),
+        Box::new(async_computed::AsyncComputed::new()),
+        Box::new(computed_with_side_effect::ComputedWithSideEffect::new()),
+        Box::new(ref_used_without_value::RefUsedWithoutValue::new()),
+        Box::new(vue_prop_type_as_string::VuePropTypeAsString::new()),
+        Box::new(component_field_clash::ComponentFieldClash::new()),
+        Box::new(class_style_vue_component::ClassStyleVueComponent::new()),
+        Box::new(vue_mixins_option::VueMixinsOption::new()),
+        Box::new(state_write_in_updated_hook::StateWriteInUpdatedHook::new()),
+        Box::new(ref_without_type::RefWithoutType::new()),
+        Box::new(component_data_object::ComponentDataObject::new()),
+        Box::new(props_destructured_in_setup::PropsDestructuredInSetup::new()),
+        Box::new(arrow_option_uses_this::ArrowOptionUsesThis::new()),
+    ]
+}
+
+/// Angular components, directives, pipes and services: lifecycle hooks, inputs and outputs.
+fn angular() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(empty_lifecycle_hook::EmptyLifecycleHook::new()),
+        Box::new(lifecycle_hook_without_interface::LifecycleHookWithoutInterface::new()),
+        Box::new(pipe_missing_interface::PipeMissingInterface::new()),
+        Box::new(input_public_name_differs::InputPublicNameDiffers::new()),
+        Box::new(output_public_name_differs::OutputPublicNameDiffers::new()),
+        Box::new(inputs_metadata_property::InputsMetadataProperty::new()),
+        Box::new(outputs_metadata_property::OutputsMetadataProperty::new()),
+        Box::new(output_shadows_dom_event::OutputShadowsDomEvent::new()),
+        Box::new(output_on_prefix::OutputOnPrefix::new()),
+        Box::new(lifecycle_hook_in_service::LifecycleHookInService::new()),
+        Box::new(non_standalone_component::NonStandaloneComponent::new()),
+    ]
+}
+
+/// Cloud resources defined with the AWS Cloud Development Kit that are public, unencrypted or too permissive.
+fn cloud() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(public_storage_bucket::PublicStorageBucket::new()),
+        Box::new(bucket_allows_plain_http::BucketAllowsPlainHttp::new()),
+        Box::new(unversioned_bucket::UnversionedBucket::new()),
+        Box::new(unencrypted_cloud_storage::UnencryptedCloudStorage::new()),
+        Box::new(unencrypted_messaging::UnencryptedMessaging::new()),
+        Box::new(api_without_authorization::ApiWithoutAuthorization::new()),
+        Box::new(policy_allows_all_actions::PolicyAllowsAllActions::new()),
+        Box::new(policy_on_all_resources::PolicyOnAllResources::new()),
+        Box::new(policy_public_principal::PolicyPublicPrincipal::new()),
+        Box::new(admin_port_open_to_world::AdminPortOpenToWorld::new()),
+        Box::new(publicly_accessible_resource::PubliclyAccessibleResource::new()),
+    ]
+}
+
+/// Regular expressions whose flags, quantifiers, groups or replacements do not do what they appear to.
+fn patterns() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(property_escape_without_unicode_flag::PropertyEscapeWithoutUnicodeFlag::new()),
+        Box::new(multi_code_point_in_class::MultiCodePointInClass::new()),
+        Box::new(lazy_quantifier_at_end::LazyQuantifierAtEnd::new()),
+        Box::new(alternatives_of_one_char::AlternativesOfOneChar::new()),
+        Box::new(regexp_constructor_with_literal::RegexpConstructorWithLiteral::new()),
+        Box::new(replacement_group_missing::ReplacementGroupMissing::new()),
+        Box::new(stateful_global_regex_test::StatefulGlobalRegexTest::new()),
+        Box::new(verbose_regex_quantifier::VerboseRegexQuantifier::new()),
+        Box::new(one_member_char_set::OneMemberCharSet::new()),
+        Box::new(empty_repetition::EmptyRepetition::new()),
+        Box::new(regex_complexity::RegexComplexity::new()),
+        Box::new(replace_with_global_regex::ReplaceWithGlobalRegex::new()),
+        Box::new(match_used_as_boolean::MatchUsedAsBoolean::new()),
+    ]
+}
+
+/// TypeScript types, enums and class members whose declarations say less or other than they could.
+fn types() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(computed_enum_member::ComputedEnumMember::new()),
+        Box::new(enum_mixes_explicit_and_implicit::EnumMixesExplicitAndImplicit::new()),
+        Box::new(mutable_public_static_field::MutablePublicStaticField::new()),
+        Box::new(readonly_candidate_field::ReadonlyCandidateField::new()),
+        Box::new(scattered_overloads::ScatteredOverloads::new()),
+        Box::new(degenerate_intersection::DegenerateIntersection::new()),
+        Box::new(wide_union_type::WideUnionType::new()),
+        Box::new(trailing_undefined_argument::TrailingUndefinedArgument::new()),
+        Box::new(three_state_flag_parameter::ThreeStateFlagParameter::new()),
+        Box::new(alias_of_single_type::AliasOfSingleType::new()),
+        Box::new(redundant_union_member::RedundantUnionMember::new()),
+        Box::new(literal_asserted_as_itself::LiteralAssertedAsItself::new()),
+        Box::new(interface_with_only_call_signature::InterfaceWithOnlyCallSignature::new()),
+        Box::new(fluent_method_names_class::FluentMethodNamesClass::new()),
+        Box::new(nullish_ternary::NullishTernary::new()),
+    ]
+}
+
+/// Operators, literals, loops, labels and built-in objects of the language used in ways that misbehave or read poorly.
+fn language() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(label_in_switch::LabelInSwitch::new()),
+        Box::new(labeled_statement::LabeledStatement::new()),
+        Box::new(float_equality::FloatEquality::new()),
+        Box::new(block_scoped_function_declaration::BlockScopedFunctionDeclaration::new()),
+        Box::new(unfiltered_for_in::UnfilteredForIn::new()),
+        Box::new(empty_class::EmptyClass::new()),
+        Box::new(explicit_undefined_store::ExplicitUndefinedStore::new()),
+        Box::new(namespace_import::NamespaceImport::new()),
+        Box::new(swapped_arguments::SwappedArguments::new()),
+        Box::new(misleading_indentation::MisleadingIndentation::new()),
+        Box::new(if_after_closing_brace::IfAfterClosingBrace::new()),
+        Box::new(unindented_conditional_body::UnindentedConditionalBody::new()),
+        Box::new(delete_leaves_array_hole::DeleteLeavesArrayHole::new()),
+        Box::new(top_level_this::TopLevelThis::new()),
+        Box::new(every_return_same_literal::EveryReturnSameLiteral::new()),
+        Box::new(arrow_block_with_only_return::ArrowBlockWithOnlyReturn::new()),
+        Box::new(prototype_method_assignment::PrototypeMethodAssignment::new()),
+        Box::new(named_index_on_array::NamedIndexOnArray::new()),
+        Box::new(constructor_called_both_ways::ConstructorCalledBothWays::new()),
+        Box::new(void_discards_value::VoidDiscardsValue::new()),
+        Box::new(arithmetic_on_non_number::ArithmeticOnNonNumber::new()),
+        Box::new(comparison_with_non_number::ComparisonWithNonNumber::new()),
+        Box::new(math_call_with_array::MathCallWithArray::new()),
+        Box::new(inconsistent_return::InconsistentReturn::new()),
+        Box::new(write_only_collection::WriteOnlyCollection::new()),
+        Box::new(mutating_method_result_assigned::MutatingMethodResultAssigned::new()),
+        Box::new(for_in_over_array::ForInOverArray::new()),
+        Box::new(overwritten_element::OverwrittenElement::new()),
+        Box::new(read_of_empty_collection::ReadOfEmptyCollection::new()),
+        Box::new(increment_inside_expression::IncrementInsideExpression::new()),
+        Box::new(for_loop_equality_test::ForLoopEqualityTest::new()),
+        Box::new(continue_statement::ContinueStatement::new()),
+        Box::new(loop_with_several_exits::LoopWithSeveralExits::new()),
+        Box::new(doubled_parentheses::DoubledParentheses::new()),
+        Box::new(builtin_constructed_by_call::BuiltinConstructedByCall::new()),
+        Box::new(parse_int_as_callback::ParseIntAsCallback::new()),
+        Box::new(this_argument_ignored_by_arrow::ThisArgumentIgnoredByArrow::new()),
+        Box::new(realm_sensitive_instanceof::RealmSensitiveInstanceof::new()),
+        Box::new(thenable_object::ThenableObject::new()),
+        Box::new(error_without_message::ErrorWithoutMessage::new()),
+        Box::new(date_clone_through_timestamp::DateCloneThroughTimestamp::new()),
+        Box::new(spread_fallback_object::SpreadFallbackObject::new()),
+        Box::new(needless_spread::NeedlessSpread::new()),
+        Box::new(number_literal_trailing_zeros::NumberLiteralTrailingZeros::new()),
+        Box::new(bitwise_truncation::BitwiseTruncation::new()),
+        Box::new(consecutive_push_calls::ConsecutivePushCalls::new()),
+    ]
+}
+
+/// Code written the long way where the language has a shorter or clearer form, and layout that hides structure.
+fn idioms() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(body_left_empty::BodyLeftEmpty::new()),
+        Box::new(unused_trailing_parameter::UnusedTrailingParameter::new()),
+        Box::new(var_read_before_declared::VarReadBeforeDeclared::new()),
+        Box::new(prefix_test_by_hand::PrefixTestByHand::new()),
+        Box::new(constructor_starts_async_work::ConstructorStartsAsyncWork::new()),
+        Box::new(whole_object_fallback_argument::WholeObjectFallbackArgument::new()),
+        Box::new(length_guard_before_some::LengthGuardBeforeSome::new()),
+        Box::new(manual_array_flatten::ManualArrayFlatten::new()),
+        Box::new(find_index_of_value::FindIndexOfValue::new()),
+        Box::new(index_from_length::IndexFromLength::new()),
+        Box::new(code_unit_string_method::CodeUnitStringMethod::new()),
+        Box::new(parameter_defaulted_in_body::ParameterDefaultedInBody::new()),
+        Box::new(conversion_wrapped_in_arrow::ConversionWrappedInArrow::new()),
+        Box::new(method_taken_from_literal::MethodTakenFromLiteral::new()),
+        Box::new(doubled_backslashes_in_string::DoubledBackslashesInString::new()),
+        Box::new(type_guard_throws_plain_error::TypeGuardThrowsPlainError::new()),
+        Box::new(property_copied_to_same_name::PropertyCopiedToSameName::new()),
+        Box::new(uses_ternary::UsesTernary::new()),
+        Box::new(boolean_flag_picks_branch::BooleanFlagPicksBranch::new()),
+        Box::new(var_escapes_block::VarEscapesBlock::new()),
+        Box::new(invisible_line_end_spaces::InvisibleLineEndSpaces::new()),
+        Box::new(tab_indentation::TabIndentation::new()),
+        Box::new(no_newline_at_end::NoNewlineAtEnd::new()),
+        Box::new(crowded_line::CrowdedLine::new()),
+        Box::new(comment_after_code::CommentAfterCode::new()),
+        Box::new(asi_dependent_statement::AsiDependentStatement::new()),
+    ]
+}
 /// Metadata of a rule in the `tx0/ts` package, at version 1 and without parameters.
 fn info(name: &str, tier: Tier, level: Level, tags: &[&str], summary: &str) -> RuleInfo {
     RuleInfo {

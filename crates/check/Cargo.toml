@@ -22,6 +22,7 @@ tx0-store.workspace = true
 tx0-go.workspace = true
 tx0-go-rules.workspace = true
 tx0-java-rules.workspace = true
+tx0-secrets-rules.workspace = true
 tx0-syntax.workspace = true
 tx0-testkit.workspace = true
 tx0-ts.workspace = true

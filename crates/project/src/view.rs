@@ -99,6 +99,8 @@ pub struct Project {
     supers: Vec<Vec<Resolved>>,
     subtypes: Vec<Vec<TypeId>>,
     pub(crate) modules: Option<Modules>,
+    /// The flow records of all files by key: file and index in the file's summary.
+    flows: HashMap<Box<str>, Vec<(u32, u32)>>,
 }
 
 /// Public types of `java.lang`, which every Java file sees without an import.
@@ -210,7 +212,13 @@ impl Project {
             supers: vec![Vec::new(); count],
             subtypes: vec![Vec::new(); count],
             modules: None,
+            flows: HashMap::new(),
         };
+        for (file, f) in (0u32..).zip(&project.files) {
+            for (i, flow) in (0u32..).zip(&f.summary.flows) {
+                project.flows.entry(f.summary.flow_key(flow).into()).or_default().push((file, i));
+            }
+        }
         if family == Family::Ecma {
             project.modules = Some(Modules::new(&project));
         } else {
@@ -271,6 +279,12 @@ impl Project {
     #[must_use]
     pub fn summary(&self, file: u32) -> &Summary {
         &self.files[file as usize].summary
+    }
+
+    /// The flow records with this key, by file and index, in the order of the files.
+    #[must_use]
+    pub fn flows(&self, key: &str) -> &[(u32, u32)] {
+        self.flows.get(key).map_or(&[], Vec::as_slice)
     }
 
     /// The number of type declarations in the project.

@@ -1,8 +1,9 @@
 # Every crate from outside this repository, including transitive ones, must be listed here
 # with the reason it is needed. `cargo xtask policy` fails on anything else.
 #
-# The rule: we write our own code, except for reference implementations of cryptographic
-# primitives, where our own code would add risk and nothing else, and the terminal interface
+# The rule: we write our own code, except for cryptography, where our own code would add
+# risk and nothing else: reference implementations of primitives, and TLS for talking to a
+# tx0 server (the HTTP client around TLS is our own, crates/net); and the terminal interface
 # of `tx0 ui`, which draws with ratatui and crossterm and which no other command loads.
 
 [blake3]
@@ -229,3 +230,66 @@ reason = "Dependency of windows-targets on Windows."
 
 [windows_x86_64_msvc]
 reason = "Dependency of windows-targets on Windows."
+
+[rustls]
+reason = "TLS 1.2 and 1.3 for `tx0 login` and `tx0 push`, which talk to a tx0 server over HTTPS."
+
+[ring]
+reason = "Cryptographic provider of rustls; also SHA-256, HMAC-SHA256 and Ed25519 for report digests and signatures."
+
+[rustls-webpki]
+reason = "Dependency of rustls: verifies the server's certificate chain."
+
+[rustls-pki-types]
+reason = "Dependency of rustls: types for certificates and keys."
+
+[webpki-roots]
+reason = "The Mozilla root certificates, so verification does not depend on how a machine is set up."
+
+[untrusted]
+reason = "Dependency of ring and rustls-webpki: bounds-checked parsing of untrusted input."
+
+[subtle]
+reason = "Dependency of rustls: constant-time comparisons."
+
+[zeroize]
+reason = "Dependency of rustls: clears secrets from memory."
+
+[once_cell]
+reason = "Dependency of rustls."
+
+[getrandom]
+reason = "Dependency of ring: random numbers from the operating system."
+
+[wasi]
+reason = "Dependency of getrandom on WASI targets; not built for the platforms tx0 ships on."
+
+[windows-sys]
+reason = "Dependency of ring on Windows: bindings to the system API."
+
+[windows-targets]
+reason = "Dependency of windows-sys."
+
+[windows_aarch64_gnullvm]
+reason = "Dependency of windows-targets: import library for one Windows target."
+
+[windows_aarch64_msvc]
+reason = "Dependency of windows-targets: import library for one Windows target."
+
+[windows_i686_gnu]
+reason = "Dependency of windows-targets: import library for one Windows target."
+
+[windows_i686_gnullvm]
+reason = "Dependency of windows-targets: import library for one Windows target."
+
+[windows_i686_msvc]
+reason = "Dependency of windows-targets: import library for one Windows target."
+
+[windows_x86_64_gnu]
+reason = "Dependency of windows-targets: import library for one Windows target."
+
+[windows_x86_64_gnullvm]
+reason = "Dependency of windows-targets: import library for one Windows target."
+
+[windows_x86_64_msvc]
+reason = "Dependency of windows-targets: import library for one Windows target."
