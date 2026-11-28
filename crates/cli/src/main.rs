@@ -3,6 +3,7 @@ use std::io::{self, Write};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
+use tx0::console::Console;
 use tx0::{Context, Error, exit_code, run};
 use tx0_diagnostics::suppress::Date;
 
@@ -13,7 +14,7 @@ static ALLOCATOR: tx0_sys::alloc::Allocator = tx0_sys::alloc::Allocator;
 
 fn main() -> ExitCode {
     let args: Vec<String> = env::args().skip(1).collect();
-    let context = Context { cache: cache_dir(), timings: false, today: today() };
+    let context = Context { cache: cache_dir(), timings: false, today: today(), console: Console::detect() };
     // One buffer for all output: a report is written in a few large writes rather than one
     // per line. Commands that talk to a peer or show progress flush after each message.
     let mut out = io::BufWriter::with_capacity(64 * 1024, io::stdout().lock());

@@ -5,10 +5,11 @@
 //! code 2, which hook runners such as Claude Code's feed back to the model. With nothing
 //! new it prints nothing and exits with 0.
 
+use std::fmt::Write as _;
 use std::io::{BufRead, IsTerminal};
 use std::path::{Path, PathBuf};
 
-use tx0_diagnostics::{AgentReport, Finding, Summary};
+use tx0_diagnostics::{AgentReport, Finding, Look, Summary};
 use tx0_json::Value;
 
 use crate::check::{Tree, checker};
@@ -81,6 +82,8 @@ Add this section to the AGENTS.md (or CLAUDE.md) of the repository:
       3 tx0 could not run.
 "#;
 
+const HOOK_TITLE: &str = "tx0 found new problems in the edited files";
+
 /// Checks the files an agent edited: those given, or those named in the hook's JSON on
 /// standard input.
 pub(crate) fn hook(
@@ -137,6 +140,23 @@ pub(crate) fn hook(
         summary.omitted = new.len() - shown.len();
         summary.limit = HOOK_LIMIT;
     }
+    let console = &context.console;
+    if console.progress() {
+        // A person ran the hook in a terminal: the report as `tx0 check` draws it.
+        let look = Look { color: console.stderr_color(), width: console.width(), links: None };
+        let mut text = String::new();
+        let _ = tx0_diagnostics::paint(&mut text, &look, tx0_diagnostics::Paint::Bold, HOOK_TITLE);
+        text.push_str("\n\n");
+        let refs: Vec<&Finding> = findings.iter().collect();
+        let id_refs: Vec<&str> = ids.iter().map(String::as_str).collect();
+        let _ = tx0_diagnostics::write_terminal(&mut text, &refs, &id_refs, &checked.sources(), &look);
+        let _ = crate::report::counts_line(&mut text, &look, &summary);
+        text.push('\n');
+        if summary.omitted > 0 {
+            let _ = writeln!(text, "{} more not shown", crate::console::count(summary.omitted));
+        }
+        return Err(Error::Feedback(text));
+    }
     let text = tx0_diagnostics::agent(&AgentReport {
         summary: &summary,
         findings: &findings,
@@ -145,7 +165,7 @@ pub(crate) fn hook(
         gone: &[],
         sources: &checked.sources(),
     });
-    Err(Error::Feedback(text.replacen("tx0: ", "tx0 found new problems in the edited files: ", 1)))
+    Err(Error::Feedback(text.replacen("tx0: ", &format!("{HOOK_TITLE}: "), 1)))
 }
 
 /// The paths in a hook's JSON: `tool_input.file_path` and the like, relative to `cwd`.

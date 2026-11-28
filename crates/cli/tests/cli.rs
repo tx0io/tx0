@@ -1,6 +1,7 @@
 use std::fs;
 use std::path::Path;
 
+use tx0::console::Console;
 use tx0::{Context, Error, run};
 use tx0_diagnostics::suppress::Date;
 use tx0_testkit::TempDir;
@@ -30,6 +31,7 @@ impl Fixture {
             cache: self.path("cache"),
             timings: false,
             today: Date { year: 2026, month: 6, day: 1 },
+            console: Console::default(),
         };
         let args: Vec<String> = args.iter().map(|a| (*a).to_owned()).collect();
         let mut out = Vec::new();
@@ -112,8 +114,12 @@ fn watch_reports_changes_as_they_happen() {
     let fx = Fixture::new();
     fx.write("a/src/main.go", "package main");
     let root = fx.path("a");
-    let context =
-        Context { cache: fx.path("cache"), timings: false, today: Date { year: 2026, month: 6, day: 1 } };
+    let context = Context {
+        cache: fx.path("cache"),
+        timings: false,
+        today: Date { year: 2026, month: 6, day: 1 },
+        console: Console::default(),
+    };
     let handle = std::thread::spawn(move || {
         let mut out = Vec::new();
         tx0::watch(&root, &context, &mut out, Some(1)).unwrap();
@@ -145,8 +151,12 @@ fn check_reports_findings_and_uses_the_cache() {
         "{first:?}"
     );
 
-    let context =
-        Context { cache: fx.path("cache"), timings: false, today: Date { year: 2026, month: 6, day: 1 } };
+    let context = Context {
+        cache: fx.path("cache"),
+        timings: false,
+        today: Date { year: 2026, month: 6, day: 1 },
+        console: Console::default(),
+    };
     let mut out = Vec::new();
     let _ = run(&["check".into(), fx.arg("a")], &context, &mut out);
     let out = String::from_utf8(out).unwrap();
@@ -190,8 +200,12 @@ fn mcp_serves_tools_to_agents() {
         "not json",
     ];
     let input = requests.join("\n") + "\n";
-    let context =
-        Context { cache: fx.path("cache"), timings: false, today: Date { year: 2026, month: 6, day: 1 } };
+    let context = Context {
+        cache: fx.path("cache"),
+        timings: false,
+        today: Date { year: 2026, month: 6, day: 1 },
+        console: Console::default(),
+    };
     let mut out = Vec::new();
     tx0::mcp::serve(&fx.path("a"), &context, input.as_bytes(), &mut out).unwrap();
     let replies: Vec<tx0_json::Value> =
@@ -254,8 +268,12 @@ fn lsp_reports_findings_for_unsaved_buffers() {
         r#"{"jsonrpc":"2.0","method":"exit"}"#.to_owned(),
     ];
     let input: String = messages.into_iter().map(frame).collect();
-    let context =
-        Context { cache: fx.path("cache"), timings: false, today: Date { year: 2026, month: 6, day: 1 } };
+    let context = Context {
+        cache: fx.path("cache"),
+        timings: false,
+        today: Date { year: 2026, month: 6, day: 1 },
+        console: Console::default(),
+    };
     let mut out = Vec::new();
     tx0::lsp::serve(&root, &context, std::io::Cursor::new(input.into_bytes()), &mut out).unwrap();
 
@@ -302,8 +320,12 @@ fn check_since_reports_only_new_code() {
     assert!(
         matches!(fx.run(&["check", &fx.arg("a")]), Err(Error::Gate(ref failed)) if failed == &["findings 3 > 0".to_owned()])
     );
-    let context =
-        Context { cache: fx.path("cache"), timings: false, today: Date { year: 2026, month: 6, day: 1 } };
+    let context = Context {
+        cache: fx.path("cache"),
+        timings: false,
+        today: Date { year: 2026, month: 6, day: 1 },
+        console: Console::default(),
+    };
     let mut out = Vec::new();
     let result = run(&["check".into(), fx.arg("a"), "--since".into(), "HEAD".into()], &context, &mut out);
     assert!(

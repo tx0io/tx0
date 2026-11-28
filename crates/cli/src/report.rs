@@ -2,16 +2,20 @@
 //! and how they are written.
 
 use std::fmt;
+use std::fmt::Write as _;
 use std::fs;
 
 use tx0_config::Tier;
 use tx0_diagnostics::suppress::Baseline;
-use tx0_diagnostics::{AgentRefs, Finding, Gone, RuleMeta, Severity, Status, Summary};
+use tx0_diagnostics::{
+    AgentRefs, Finding, Gone, Look, Paint, RuleMeta, Severity, Status, Summary, paint, symbol,
+};
 use tx0_index::{Index, Options as IndexOptions, Scope};
 use tx0_json::Writer;
 
 use crate::changes;
 use crate::check::{BASELINE_FILE, Checked, Tree};
+use crate::console::{count, duration, plural};
 use crate::{Error, State, take_flag, take_text, take_value, timed};
 
 /// Findings shown by the agent format unless `--max-findings` says otherwise.
@@ -367,6 +371,140 @@ fn human(
         }
     }
     Ok(())
+}
+
+/// Findings above which a report on a terminal suggests ways to see fewer.
+const MANY: usize = 100;
+
+/// Areas of rules, in the order the summary names them; a rule counts in the first of its
+/// tags that is one of them.
+const AREAS: [&str; 5] = ["security", "bug", "performance", "maintainability", "style"];
+
+/// The report for a terminal: findings under a header per file, then a summary with the
+/// counts by level and area and how long the check took, and hints where they help.
+pub(crate) fn terminal(
+    out: &mut dyn fmt::Write,
+    tree: &Tree<'_>,
+    checked: &Checked,
+    outcome: &Outcome,
+    look: &Look<'_>,
+    elapsed: std::time::Duration,
+) -> fmt::Result {
+    let findings: Vec<&Finding> = outcome.shown.iter().map(|&i| &checked.all[i]).collect();
+    let ids: Vec<&str> = outcome.shown.iter().map(|&i| checked.ids[i].as_str()).collect();
+    tx0_diagnostics::write_terminal(out, &findings, &ids, &checked.sources(), look)?;
+    let (summary, report) = (&outcome.summary, &checked.report);
+    counts_line(out, look, summary)?;
+    if summary.total() > 0 {
+        let mut areas = [0usize; AREAS.len()];
+        for &i in &outcome.shown {
+            let tags = tree.checker.catalog().rule(&checked.all[i].rule).map(|r| r.tags.as_slice());
+            if let Some(at) = tags.and_then(|t| AREAS.iter().position(|a| t.iter().any(|tag| tag == a))) {
+                areas[at] += 1;
+            }
+        }
+        let named: Vec<String> = AREAS
+            .iter()
+            .zip(areas)
+            .filter(|(_, n)| *n > 0)
+            .map(|(a, n)| format!("{a} {}", count(n)))
+            .collect();
+        if !named.is_empty() {
+            out.write_str("  ")?;
+            paint(out, look, Paint::Dim, &named.join(" · "))?;
+        }
+    }
+    out.write_char('\n')?;
+    let mut line = format!("{} checked in {}", plural(report.checked, "file", "files"), duration(elapsed));
+    if report.cached > 0 {
+        let _ = write!(line, ", {} from the cache", count(report.cached));
+    }
+    if report.suppressed > 0 {
+        let _ = write!(line, ", {} suppressed", count(report.suppressed));
+    }
+    paint(out, look, Paint::Dim, &line)?;
+    out.write_char('\n')?;
+    if summary.omitted > 0 {
+        let text =
+            format!("{} more findings not shown (--max-findings {})", count(summary.omitted), summary.limit);
+        note(out, look, &text)?;
+    }
+    if let Some(known) = summary.known.filter(|n| *n > 0) {
+        note(out, look, &format!("{} more findings are in the baseline", count(known)))?;
+    }
+    if let (Some(new), Some(fixed)) = (summary.new, summary.fixed) {
+        note(out, look, &format!("since the last run: {} new, {} fixed", count(new), count(fixed)))?;
+        for gone in &outcome.gone {
+            out.write_str("  ")?;
+            paint(out, look, Paint::Green, "-")?;
+            write!(out, " {}:{}:{}  {}  ", gone.path, gone.line, gone.column, gone.message)?;
+            paint(out, look, Paint::Dim, &gone.id)?;
+            out.write_char('\n')?;
+        }
+    }
+    for path in &report.with_syntax_errors {
+        note(out, look, &format!("{path} has syntax errors; its findings may be incomplete"))?;
+    }
+    for path in &report.unreadable {
+        note(out, look, &format!("{path} is not valid UTF-8 and was not checked"))?;
+    }
+    if tree.config.gate.at.is_some() {
+        match &summary.gate {
+            Some(failed) if !failed.is_empty() => {
+                paint(out, look, Paint::BoldRed, "gate failed")?;
+                writeln!(out, ": {}", failed.join(", "))?;
+            }
+            _ => {
+                paint(out, look, Paint::BoldGreen, "gate passed")?;
+                out.write_char('\n')?;
+            }
+        }
+    }
+    // Hints for a first run, on one line each.
+    if tree.config.tier == Tier::Default && !tree.root.join(crate::check::CONFIG_FILE).exists() {
+        hint(out, look, "no tx0.toml here, so the default rules run; `tx0 init` writes one to change them")?;
+    }
+    if summary.total() > MANY {
+        let fewer = if tree.config.tier == Tier::Default { "`--level error`" } else { "`--tier default`" };
+        hint(out, look, &format!("`tx0 ui` browses these findings; {fewer} shows fewer"))?;
+    }
+    Ok(())
+}
+
+/// The counts by level, such as `✖ 2 errors  ▲ 5 warnings  in 4 files`, or that there are
+/// none; without a line break.
+pub(crate) fn counts_line(out: &mut dyn fmt::Write, look: &Look<'_>, summary: &Summary) -> fmt::Result {
+    if summary.total() == 0 {
+        return paint(out, look, Paint::BoldGreen, "✔ no findings");
+    }
+    let mut first = true;
+    for (severity, n, one, many) in [
+        (Severity::Error, summary.errors, "error", "errors"),
+        (Severity::Warning, summary.warnings, "warning", "warnings"),
+        (Severity::Note, summary.notes, "note", "notes"),
+    ] {
+        if n == 0 {
+            continue;
+        }
+        if !first {
+            out.write_str("  ")?;
+        }
+        first = false;
+        paint(out, look, Paint::of(severity), &format!("{} {}", symbol(severity), plural(n, one, many)))?;
+    }
+    write!(out, "  in {}", plural(summary.files, "file", "files"))
+}
+
+fn note(out: &mut dyn fmt::Write, look: &Look<'_>, text: &str) -> fmt::Result {
+    paint(out, look, Paint::Bold, "note")?;
+    writeln!(out, ": {text}")
+}
+
+pub(crate) fn hint(out: &mut dyn fmt::Write, look: &Look<'_>, text: &str) -> fmt::Result {
+    paint(out, look, Paint::Cyan, "hint")?;
+    out.write_str(": ")?;
+    paint(out, look, Paint::Dim, text)?;
+    out.write_char('\n')
 }
 
 /// Text written to a byte stream: the first error of the stream is kept, since formatting

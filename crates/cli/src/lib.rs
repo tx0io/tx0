@@ -13,14 +13,17 @@ mod agents;
 mod atomic;
 mod changes;
 mod check;
+pub mod console;
 mod coverage;
 mod explain;
 mod fix;
 mod gate;
 mod last;
+mod live;
 pub mod lsp;
 pub mod mcp;
 mod newcode;
+mod progress;
 mod quality;
 mod report;
 mod suppress;
@@ -93,7 +96,10 @@ commands:
   tree [PATH] [--depth N]
                          show the fingerprints of PATH and its directories
   diff A B               list the files that differ between two directories
-  watch [PATH]           keep the index of PATH current and show changes as they happen
+  watch [PATH]           keep the findings of PATH current and show changes as they happen;
+                         in a terminal, keys act on them (q quit, r recheck, c clear,
+                         f fix safe, o open in $EDITOR, u switch to tx0 ui)
+    --live               show all current findings on the whole screen
   ui [PATH...]           browse the findings in the terminal and act on them; they follow
                          the files as they change (`tx0 ui --help` lists the keys)
     --tier T             use tier T instead of the one in tx0.toml
@@ -103,6 +109,8 @@ commands:
 
 options:
   --timings              print how long each step took, on standard error
+  --color WHEN           auto (default), always or never; auto uses colors and a line of
+                         progress in a terminal, and follows NO_COLOR and CLICOLOR_FORCE
 
 exit codes: 0 success; 1 findings fail the gate; 2 usage or configuration error;
 3 tx0 could not run. `tx0 hook` exits with 2 when it reports findings and 1 when it fails.
@@ -115,6 +123,8 @@ pub struct Context {
     pub timings: bool,
     /// The date suppressions are measured against.
     pub today: Date,
+    /// What the terminal can show; the default is no terminal, and plain output.
+    pub console: console::Console,
 }
 
 #[derive(Debug)]
@@ -173,7 +183,12 @@ pub fn exit_code(error: &Error) -> u8 {
 pub fn run(args: &[String], context: &Context, out: &mut dyn Write) -> Result<(), Error> {
     let mut args: Vec<&str> = args.iter().map(String::as_str).collect();
     let timings = take_flag(&mut args, "--timings") || context.timings;
-    let context = Context { timings, ..context.clone() };
+    let mut context = Context { timings, ..context.clone() };
+    if let Some(name) = take_text(&mut args, "--color")? {
+        context.console.choice = console::ColorChoice::parse(name).ok_or_else(|| {
+            Error::Usage(format!("unknown color choice `{name}`, expected auto, always or never"))
+        })?;
+    }
     let write = |r: io::Result<()>| r.map_err(|e| Error::Io(PathBuf::from("<output>"), e));
     match args.as_slice() {
         [] | ["help" | "--help" | "-h"] => write(out.write_all(USAGE.as_bytes())),
@@ -255,7 +270,7 @@ pub fn run(args: &[String], context: &Context, out: &mut dyn Write) -> Result<()
             write(out.write_all(ui::HELP.as_bytes()))
         }
         ["ui", rest @ ..] => ui_command(rest, &context),
-        ["watch", rest @ ..] => watch(&one_path(rest)?, &context, out, None),
+        ["watch", rest @ ..] => watch_command(rest, &context, out),
         ["lsp", rest @ ..] => {
             lsp::serve(&canonical(&one_path(rest)?)?, &context, BufReader::new(io::stdin()), out)
         }
@@ -277,6 +292,18 @@ fn suppress_command(rest: &[&str], context: &Context, out: &mut dyn Write) -> Re
     };
     let target = Target::find(&[], root)?;
     suppress::run(&target, id, reason, until, context, out)
+}
+
+/// `tx0 watch [--live]`: the views with keys in a terminal, else the log of index changes.
+fn watch_command(rest: &[&str], context: &Context, out: &mut dyn Write) -> Result<(), Error> {
+    let mut rest = rest.to_vec();
+    let live = take_flag(&mut rest, "--live");
+    let path = one_path(&rest)?;
+    if context.console.interactive() {
+        live::run(&path, live, context)
+    } else {
+        watch(&path, context, out, None)
+    }
 }
 
 /// `tx0 ui` with its options.
@@ -513,7 +540,7 @@ fn same_device(_: &Path, _: &Path) -> bool {
     false
 }
 
-fn canonical(path: &Path) -> Result<PathBuf, Error> {
+pub(crate) fn canonical(path: &Path) -> Result<PathBuf, Error> {
     fs::canonicalize(path).map_err(|e| Error::Io(path.to_owned(), e))
 }
 

@@ -18,7 +18,7 @@ use tx0_json::Writer;
 /// Source texts by path, for excerpts and line numbers.
 pub type Sources<'a> = BTreeMap<&'a str, &'a str>;
 
-const TAB_WIDTH: usize = 4;
+pub(crate) const TAB_WIDTH: usize = 4;
 
 pub(crate) struct Located<'a> {
     pub(crate) text: &'a str,
@@ -156,7 +156,7 @@ fn repeat(out: &mut dyn fmt::Write, c: char, n: usize) -> fmt::Result {
 /// What an excerpt of a span shows: the zero-based line number, the line, the width of
 /// the text before the span and the width of the span on its first line, tabs counted as
 /// [`TAB_WIDTH`]. `None` when the span cannot be shown.
-fn excerpt_parts<'a>(located: &Located<'a>, span: Span) -> Option<(u32, &'a str, usize, usize)> {
+pub(crate) fn excerpt_parts<'a>(located: &Located<'a>, span: Span) -> Option<(u32, &'a str, usize, usize)> {
     let start = located.index.position(located.text, span.start);
     let (line_start, line_end) = located.index.line_range(start.line)?;
     let line = located.text.get(line_start as usize..line_end as usize)?;

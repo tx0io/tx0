@@ -6,8 +6,11 @@ use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::thread;
+use std::time::Instant;
 
-use tx0_check::{Checker, Report, Request};
+use std::sync::Arc;
+
+use tx0_check::{Checker, Progress, Report, Request};
 use tx0_config::{Config, ParamValue, Reason, Tier, resolve_rule};
 use tx0_diagnostics::suppress::Baseline;
 use tx0_diagnostics::{Finding, IdError, finding_ids};
@@ -16,7 +19,8 @@ use tx0_rule::FileReport;
 use tx0_store::{Config as StoreConfig, SegmentStore};
 
 use crate::changes::Base;
-use crate::report::{self, Options};
+use crate::progress::Spinner;
+use crate::report::{self, Format, Options};
 use crate::{Context, Error, Target, refreshed, timed, within};
 
 pub(crate) const CONFIG_FILE: &str = "tx0.toml";
@@ -39,6 +43,8 @@ pub(crate) struct Tree<'a> {
     pub(crate) checker: &'a Checker,
     pub(crate) context: &'a Context,
     cache: Option<SegmentStore>,
+    /// Where checks count the files they are done with, for a line of progress.
+    pub(crate) progress: Option<Arc<Progress>>,
 }
 
 impl<'a> Tree<'a> {
@@ -68,7 +74,7 @@ impl<'a> Tree<'a> {
             config.tier = tier;
             config.tier_at = None;
         }
-        Ok(Self { root: root.to_owned(), config, checker, context, cache: None })
+        Ok(Self { root: root.to_owned(), config, checker, context, cache: None, progress: None })
     }
 
     pub(crate) fn request<'r>(&'r self, files: &'r [tx0_index::Entry]) -> Request<'r> {
@@ -98,8 +104,10 @@ impl<'a> Tree<'a> {
             scoped = index.entries().iter().filter(|e| within(scope, &e.path)).cloned().collect();
             &scoped
         };
-        let mut report = timed(self.context, "check", || self.checker.check(&self.request(files)))
-            .map_err(|e| Error::Io(self.root.clone(), e))?;
+        let progress = self.progress.as_deref();
+        let mut report =
+            timed(self.context, "check", || self.checker.check_with(&self.request(files), progress))
+                .map_err(|e| Error::Io(self.root.clone(), e))?;
         report.findings.extend(crate::quality::duplicate_findings(self, index.entries(), scope)?);
         tx0_diagnostics::sort_findings(&mut report.findings);
         self.sync();
@@ -198,12 +206,25 @@ pub(crate) fn run(
     context: &Context,
     out: &mut dyn Write,
 ) -> Result<(), Error> {
+    let start = Instant::now();
+    let human = options.format == Format::Human;
+    let console = &context.console;
     let rules = checker();
-    let tree = Tree::open(&target.root, &rules, context, options.tier)?;
+    let mut tree = Tree::open(&target.root, &rules, context, options.tier)?;
+    let spinner = (human && console.progress()).then(|| Spinner::start(console, "checking"));
+    tree.progress = spinner.as_ref().map(Spinner::progress);
     let checked = report::check(&tree, &target.scope, options)?;
     let outcome = report::select(&tree, &checked, options)?;
+    drop(spinner);
     let mut stream = report::Stream { inner: out, error: None };
-    if report::render_to(&mut stream, &tree, &checked, &outcome, options.format).is_err() {
+    let written = if human && console.rich() {
+        let links = console.links(&tree.root);
+        let look = console.look(links.as_deref());
+        report::terminal(&mut stream, &tree, &checked, &outcome, &look, start.elapsed())
+    } else {
+        report::render_to(&mut stream, &tree, &checked, &outcome, options.format)
+    };
+    if written.is_err() {
         let error = stream.error.unwrap_or_else(|| std::io::Error::other("formatting failed"));
         return Err(Error::Io(PathBuf::from("<output>"), error));
     }
@@ -217,17 +238,31 @@ pub(crate) fn baseline(
     context: &Context,
     out: &mut dyn Write,
 ) -> Result<(), Error> {
+    let console = &context.console;
     let rules = checker();
-    let tree = Tree::open(&target.root, &rules, context, None)?;
+    let mut tree = Tree::open(&target.root, &rules, context, None)?;
+    let spinner = console.progress().then(|| Spinner::start(console, "checking"));
+    tree.progress = spinner.as_ref().map(Spinner::progress);
     let checked = tree.check(&target.scope)?;
+    drop(spinner);
     let file = output.map_or_else(
         || target.root.join(tree.config.baseline.as_deref().unwrap_or(BASELINE_FILE)),
         PathBuf::from,
     );
     let baseline = Baseline::of(&checked.all);
     fs::write(&file, baseline.encode()).map_err(|e| Error::Io(file.clone(), e))?;
-    writeln!(out, "wrote {} findings to {}", baseline.len(), file.display())
-        .map_err(|e| Error::Io(PathBuf::from("<output>"), e))
+    if !console.rich() {
+        return writeln!(out, "wrote {} findings to {}", baseline.len(), file.display())
+            .map_err(|e| Error::Io(PathBuf::from("<output>"), e));
+    }
+    let look = console.look(None);
+    let mut text = String::new();
+    let _ = tx0_diagnostics::paint(&mut text, &look, tx0_diagnostics::Paint::BoldGreen, "✔");
+    let shown = file.strip_prefix(&tree.root).unwrap_or(&file).display().to_string();
+    let _ =
+        writeln!(text, " wrote {} to {shown}", crate::console::plural(baseline.len(), "finding", "findings"));
+    let _ = report::hint(&mut text, &look, "`tx0 check --new` reports only the findings that are not in it");
+    out.write_all(text.as_bytes()).map_err(|e| Error::Io(PathBuf::from("<output>"), e))
 }
 
 pub(crate) fn load_config(root: &Path, checker: &Checker) -> Result<Config, Error> {
