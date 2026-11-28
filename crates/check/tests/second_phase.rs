@@ -15,7 +15,9 @@ const TODAY: Date = Date { year: 2026, month: 6, day: 1 };
 fn run(checker: &Checker, root: &Path, cache: Option<&SegmentStore>) -> Report {
     let mut index = Index::default();
     index.refresh_with(root, &root.join(".git-probe"), Options { ignore_files: true, threads: 2 }).unwrap();
-    let config = Config::default();
+    // The rule is outside the default tier; the test turns it on.
+    let config =
+        Config::parse("[rules]\n\"tx0/java:unimplemented-abstract-method\" = \"warning\"\n").unwrap();
     let request = Request {
         root,
         files: index.entries(),

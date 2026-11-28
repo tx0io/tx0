@@ -14,16 +14,16 @@ const GO_GOOD: &str = "package main\n\nfunc main() {}\n";
 /// One file per language pack, each with one finding of the default tier.
 const EVERY_LANGUAGE: [(&str, &str, &str); 7] = [
     ("a.go", GO_BAD, "tx0/go:self-assignment"),
-    ("a.py", "def f(x):\n    x = x\n    return x\n", "tx0/python:self-assignment"),
+    ("a.py", "def f(x):\n    return x or x\n", "tx0/python:identical-operands"),
     ("a.js", "function f(x) {\n  x = x;\n  return x;\n}\n", "tx0/ts:self-assignment"),
     ("a.ts", "function f(x: number): number {\n  x = x;\n  return x;\n}\n", "tx0/ts:self-assignment"),
     ("a.tsx", "function F(x: number) {\n  x = x;\n  return <div>{x}</div>;\n}\n", "tx0/ts:self-assignment"),
     (
         "A.java",
-        "class A {\n  int f(int x) {\n    x = x;\n    return x;\n  }\n}\n",
-        "tx0/java:self-assignment",
+        "class A {\n  boolean f(int x) {\n    return x > 0 && x > 0;\n  }\n}\n",
+        "tx0/java:identical-operands",
     ),
-    ("a.c", "#include <stdio.h>\n\nvoid f(void) {\n  char b[8];\n  gets(b);\n}\n", "tx0/c:gets"),
+    ("a.c", "int f(int x) {\n  return x % 1;\n}\n", "tx0/c:remainder-by-one"),
 ];
 
 #[test]
@@ -94,7 +94,7 @@ fn json_lines_have_a_stable_shape() {
 fn sarif_is_one_valid_document() {
     let project = Project::new();
     project.write("main.go", GO_BAD);
-    project.write("lib/b.py", "def f(x):\n    x = x\n    return x\n");
+    project.write("lib/b.py", "def f(x):\n    return x or x\n");
     let run = project.tx0(&["check", "--format", "sarif"]);
     assert_eq!(run.code, Some(1), "{run:?}");
     let sarif = json(&run.stdout);
@@ -103,7 +103,7 @@ fn sarif_is_one_valid_document() {
     assert_eq!(str_at(&sarif, "runs.0.columnKind"), "utf16CodeUnits");
     let rules: Vec<&str> =
         array_at(&sarif, "runs.0.tool.driver.rules").iter().map(|r| str_at(r, "id")).collect();
-    assert_eq!(rules, ["tx0/go:self-assignment", "tx0/python:self-assignment"]);
+    assert_eq!(rules, ["tx0/go:self-assignment", "tx0/python:identical-operands"]);
     let results = array_at(&sarif, "runs.0.results");
     assert_eq!(results.len(), 2);
     let uris: Vec<&str> =
@@ -404,9 +404,9 @@ fn rules_lists_every_pack_and_what_runs_on_a_path() {
     let line =
         |id: &str| on_path.stdout.lines().find(|l| l.starts_with(&format!("{id} "))).unwrap().to_owned();
     assert!(line("tx0/go:self-assignment").contains("  off "), "{}", line("tx0/go:self-assignment"));
-    assert!(line("tx0/go:unreachable-code").contains("  runs "));
+    assert!(line("tx0/go:identical-operands").contains("  runs "));
     assert!(line("tx0/go:redundant-break").contains("  off "), "not in the default tier");
-    assert!(line("tx0/python:self-assignment").contains("  off "), "a Python rule does not run on Go");
+    assert!(line("tx0/python:identical-operands").contains("  off "), "a Python rule does not run on Go");
 
     let python = project.tx0(&["rules", "--path", "lib/a.py"]);
     let runs: Vec<&str> = python
