@@ -862,19 +862,27 @@ pub(crate) fn run(
     let outcome = timed(context, "select", || report::select(&tree, &checked, options))?;
     drop(spinner);
     if let Some(key) = key {
-        // Kept for the next run, so formatted in full first.
-        let rendered = timed(context, "render", || report::render(&tree, &checked, &outcome, options.format));
-        timed(context, "write", || out.write_all(rendered.as_bytes()))
-            .map_err(|e| Error::Io(PathBuf::from("<output>"), e))?;
+        // Written as it is formatted, and kept for the next run unless it is too large to keep,
+        // so a large report is neither held in full nor copied.
+        let mut stream = report::Stream { inner: out, error: None };
+        let limit = reuse::limit(store_config(context).budget);
+        let mut keeping = report::Keeping { out: &mut stream, kept: Some(String::new()), limit };
+        let written = timed(context, "render", || {
+            report::render_to(&mut keeping, &tree, &checked, &outcome, options.format)
+        });
+        let kept = keeping.kept;
+        if written.is_err() {
+            let error = stream.error.unwrap_or_else(|| std::io::Error::other("formatting failed"));
+            return Err(Error::Io(PathBuf::from("<output>"), error));
+        }
         // The human format says how many files came from the cache; a report that says fewer
         // than all would not be what the next run says.
         let complete = !human || checked.report.cached == checked.report.checked;
-        if complete {
+        if let (true, Some(kept)) = (complete, kept) {
             let failed =
                 (!outcome.summary.passed()).then(|| outcome.summary.gate.clone().unwrap_or_default());
             timed(context, "save report", || {
-                let limit = reuse::limit(store_config(context).budget);
-                reuse::save(&state, key, &reuse::Stored { output: rendered.into_bytes(), failed }, limit);
+                reuse::save(&state, key, &reuse::Stored { output: kept.into_bytes(), failed }, limit);
             });
         }
     } else {
