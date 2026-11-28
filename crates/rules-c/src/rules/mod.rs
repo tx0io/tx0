@@ -83,6 +83,7 @@ mod double_free;
 mod duplicate_case;
 mod duplicate_condition;
 mod duplicate_include;
+mod ecb_cipher_mode;
 mod else_after_jump;
 mod else_if_without_else;
 mod empty_block;
@@ -92,6 +93,7 @@ mod empty_loop_body;
 mod empty_parameter_list;
 mod empty_struct;
 mod endif_comment_mismatch;
+mod enum_compared_with_other_enum;
 mod enum_partly_initialized;
 mod enumerator_value_repeated;
 mod erased_before_free;
@@ -156,6 +158,7 @@ mod leak_on_early_return;
 mod library_function_defined;
 mod line_comment_continued;
 mod line_length;
+mod literal_cryptographic_key;
 mod local_address_in_global;
 mod local_hides_global;
 mod local_variable_count;
@@ -192,6 +195,7 @@ mod missing_return_value;
 mod mixed_declarators;
 mod mixed_logical_operators;
 mod multi_character_constant;
+mod mutable_global_variable;
 mod narrow_loop_counter;
 mod narrow_product_widened;
 mod negative_left_shift;
@@ -225,6 +229,7 @@ mod parameter_reassigned;
 mod parts;
 mod plain_int_bit_field;
 mod pointer_ordered_with_zero;
+mod pointer_parameter_could_be_const;
 mod pointer_to_narrow_integer;
 mod predictable_random_secret;
 mod printf_writes_count;
@@ -261,6 +266,7 @@ mod shift_range;
 mod short_asymmetric_key;
 mod signal_function;
 mod signal_handler_unsafe_call;
+mod signal_handler_writes_plain_global;
 mod signed_one_bit_field;
 mod signed_unsigned_comparison;
 mod single_case_switch;
@@ -680,6 +686,12 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(include_count::IncludeCount::new()),
         Box::new(integer_cast_to_pointer::IntegerCastToPointer::new()),
         Box::new(negative_to_unsigned::NegativeToUnsigned::new()),
+        Box::new(enum_compared_with_other_enum::EnumComparedWithOtherEnum::new()),
+        Box::new(literal_cryptographic_key::LiteralCryptographicKey::new()),
+        Box::new(ecb_cipher_mode::EcbCipherMode::new()),
+        Box::new(signal_handler_writes_plain_global::SignalHandlerWritesPlainGlobal::new()),
+        Box::new(mutable_global_variable::MutableGlobalVariable::new()),
+        Box::new(pointer_parameter_could_be_const::PointerParameterCouldBeConst::new()),
     ]
 }
 

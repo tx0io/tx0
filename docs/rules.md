@@ -553,7 +553,9 @@ finds and why it is precise.
 | `tx0/c:defined-in-macro-body` | recommended | warning | bug | a macro body uses `defined`, whose meaning after expansion in `#if` is undefined |
 | `tx0/c:diagnostic-pragma-not-restored` | recommended | warning | smell | a header turns a compiler warning off with a pragma and does not restore it |
 | `tx0/c:duplicate-include` | recommended | warning | smell | a header is included twice in the same file |
+| `tx0/c:ecb-cipher-mode` | recommended | warning | security, cwe-327 | a block cipher is used in ECB mode, which encrypts equal blocks to equal ciphertext |
 | `tx0/c:endif-comment-mismatch` | recommended | warning | smell | the comment after an `#endif` or `#else` names a macro that the group's condition does not test |
+| `tx0/c:enum-compared-with-other-enum` | recommended | warning | bug | a variable of one enum type is compared with an enumerator of another enum |
 | `tx0/c:erased-before-free` | recommended | warning | security, cwe-14 | memory is cleared with `memset` right before it is freed, which the compiler may drop |
 | `tx0/c:errno-not-cleared` | recommended | warning | bug | `errno` is tested after a conversion function without being set to zero before the call |
 | `tx0/c:fallthrough` | recommended | warning | bug | a case of a switch falls through into the next one without saying so |
@@ -569,6 +571,7 @@ finds and why it is precise.
 | `tx0/c:integer-division-to-floating` | recommended | warning | bug, cwe-682 | an integer division is stored in a floating variable, after its fraction is already lost |
 | `tx0/c:large-stack-array` | recommended | warning | bug, cwe-770 | a local array is larger than the configured number of bytes, so it may overflow the stack |
 | `tx0/c:leak-on-early-return` | recommended | warning | bug, cwe-401 | a function returns without freeing memory it allocated and still holds only in a local variable |
+| `tx0/c:literal-cryptographic-key` | recommended | warning | security, cwe-321 | a cryptographic key or initialization vector is given as a string literal |
 | `tx0/c:loop-condition-never-changes` | recommended | warning | bug, cwe-835 | the variables a loop's condition tests never change in the loop, which has no other way out |
 | `tx0/c:loop-runs-once` | recommended | warning | bug | the body of a `for` or `while` loop always leaves the loop at its end, so it runs at most once |
 | `tx0/c:macro-parameter-unused` | recommended | warning | smell | a function-like macro uses some of its parameters in its body but not all |
@@ -600,6 +603,7 @@ finds and why it is precise.
 | `tx0/c:shift-mixed-with-arithmetic` | recommended | warning | bug | a shift has an unparenthesized `+` or `-` as an operand, which binds tighter than the shift |
 | `tx0/c:short-asymmetric-key` | recommended | warning | security, cwe-326 | an RSA, DSA or Diffie-Hellman key or group is generated with fewer than 2048 bits |
 | `tx0/c:signal-handler-unsafe-call` | recommended | warning | bug, cwe-479 | a signal handler calls a function that is not safe to call while a signal interrupts the program |
+| `tx0/c:signal-handler-writes-plain-global` | recommended | warning | bug, cwe-662 | a signal handler assigns a variable at file scope that is not `volatile sig_atomic_t` |
 | `tx0/c:signed-one-bit-field` | recommended | warning | bug | a bit-field of one bit has a signed type, so it holds 0 and -1 rather than 0 and 1 |
 | `tx0/c:sizeof-division-mismatch` | recommended | warning | bug | the size of one array is divided by the size of an element of another array |
 | `tx0/c:sscanf-unbounded-string` | recommended | warning | security, cwe-120 | `sscanf` copies a word of its input into a buffer with no limit on its length |
@@ -715,6 +719,7 @@ finds and why it is precise.
 | `tx0/c:missing-include-guard` | strict | warning | maintainability | a header has no include guard and no `#pragma once` |
 | `tx0/c:mixed-declarators` | strict | warning | style | one declaration declares pointers and non-pointers together |
 | `tx0/c:mixed-logical-operators` | strict | warning | style | `&&` and `||` are mixed without parentheses |
+| `tx0/c:mutable-global-variable` | strict | warning | maintainability | a variable is defined at file scope without `const`, so any code that sees it can change it |
 | `tx0/c:negative-left-shift` | strict | warning | bug | a negative value is shifted left |
 | `tx0/c:negative-to-unsigned` | strict | warning | smell | a negative constant is assigned to or initializes an unsigned variable |
 | `tx0/c:nested-conditional` | strict | warning | smell | a conditional expression is nested in another one |
@@ -730,6 +735,7 @@ finds and why it is precise.
 | `tx0/c:parameter-count` | strict | warning | maintainability | a function takes more parameters than the configured maximum |
 | `tx0/c:parameter-reassigned` | strict | warning | style | a parameter is assigned a new value in the body of its function |
 | `tx0/c:plain-int-bit-field` | strict | warning | smell | a bit-field is declared plain `int`, whose signedness the compiler chooses |
+| `tx0/c:pointer-parameter-could-be-const` | strict | warning | smell | a pointer parameter is only read through, so it could point to `const` |
 | `tx0/c:pointer-to-narrow-integer` | strict | warning | bug, cwe-704 | a pointer is cast to an integer type that may be narrower than a pointer |
 | `tx0/c:range-designator` | strict | warning | style | an initializer names a range of array elements with `[a ... b]`, an extension of GNU C |
 | `tx0/c:redundant-boolean-conditional` | strict | warning | style | a conditional expression chooses between `true` and `false` |
