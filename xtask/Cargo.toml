@@ -16,6 +16,8 @@ tx0-python-rules.workspace = true
 tx0-ts-rules.workspace = true
 tx0-rule.workspace = true
 tx0-config.workspace = true
+tx0-fingerprint.workspace = true
+tx0-json.workspace = true
 tx0-diagnostics.workspace = true
 tx0-sys.workspace = true
 
