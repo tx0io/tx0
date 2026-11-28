@@ -120,6 +120,9 @@ pub struct Config {
     pub gate: Gate,
     pub rules: Vec<RuleSetting>,
     pub overrides: Vec<Override>,
+    /// The dialect of each language family that has several, such as `sql`, from a
+    /// table of that name: `[sql] dialect = "postgresql"`. Names are canonical.
+    pub dialects: BTreeMap<String, String>,
 }
 
 impl Default for Config {
@@ -133,6 +136,7 @@ impl Default for Config {
             gate: Gate::default(),
             rules: Vec::new(),
             overrides: Vec::new(),
+            dialects: BTreeMap::new(),
         }
     }
 }
@@ -179,7 +183,17 @@ impl From<tx0_toml::Error> for ConfigError {
     }
 }
 
-const TOP_LEVEL: [&str; 7] = ["tier", "presets", "exclude", "baseline", "gate", "rules", "overrides"];
+const TOP_LEVEL: [&str; 8] = ["tier", "presets", "exclude", "baseline", "gate", "rules", "overrides", "sql"];
+
+/// The dialects of SQL, each with the other names it is known by.
+const SQL_DIALECTS: [(&str, &[&str]); 6] = [
+    ("ansi", &["sql", "standard"]),
+    ("postgresql", &["postgres", "pgsql", "plpgsql"]),
+    ("mysql", &["mariadb"]),
+    ("sqlite", &["sqlite3"]),
+    ("tsql", &["t-sql", "mssql", "sqlserver", "sql-server"]),
+    ("plsql", &["pl/sql", "oracle"]),
+];
 const GATE_KEYS: [&str; 4] = ["errors", "warnings", "notes", "findings"];
 const OVERRIDE_KEYS: [&str; 2] = ["paths", "rules"];
 
@@ -323,7 +337,41 @@ fn read(document: &Document, errors: &mut Vec<ConfigError>) -> Config {
             Err(e) => errors.push(e.into()),
         }
     }
+    if let Ok(Some(item)) = root.optional("sql")
+        && let Some(dialect) = sql_dialect(&item, errors)
+    {
+        config.dialects.insert("sql".to_owned(), dialect);
+    }
     config
+}
+
+/// The canonical name of the dialect in `[sql]`, if it names a known one.
+fn sql_dialect(table: &Item<'_>, errors: &mut Vec<ConfigError>) -> Option<String> {
+    unknown_keys(table, &["dialect"], errors);
+    let item = table.optional("dialect").ok().flatten()?;
+    let name = match item.as_str() {
+        Ok(name) => name,
+        Err(e) => {
+            errors.push(e.into());
+            return None;
+        }
+    };
+    let lower = name.to_ascii_lowercase();
+    let found = SQL_DIALECTS
+        .iter()
+        .find(|(canonical, aliases)| *canonical == lower || aliases.contains(&lower.as_str()))
+        .map(|(canonical, _)| (*canonical).to_owned());
+    if found.is_none() {
+        let names = SQL_DIALECTS.map(|(name, _)| name);
+        errors.push(
+            ConfigError::at(
+                &item,
+                format!("unknown SQL dialect `{name}`, expected one of {}", names.join(", ")),
+            )
+            .suggest(closest(name, names)),
+        );
+    }
+    found
 }
 
 fn gate(table: &Item<'_>, errors: &mut Vec<ConfigError>) -> Gate {

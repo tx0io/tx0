@@ -193,3 +193,23 @@ fn tiers_only_add_rules() {
         assert_eq!(previous.len(), catalog.rules().count(), "`all` enables every rule");
     });
 }
+
+#[test]
+fn sql_dialects_are_read_by_any_of_their_names() {
+    for (text, expected) in [
+        ("[sql]\ndialect = \"postgresql\"\n", "postgresql"),
+        ("[sql]\ndialect = \"MariaDB\"\n", "mysql"),
+        ("[sql]\ndialect = \"mssql\"\n", "tsql"),
+        ("[sql]\ndialect = \"oracle\"\n", "plsql"),
+    ] {
+        let config = Config::parse(text).unwrap();
+        assert_eq!(config.dialects.get("sql").map(String::as_str), Some(expected), "{text}");
+    }
+    assert!(Config::parse("tier = \"default\"\n").unwrap().dialects.is_empty());
+    let errors = Config::parse("[sql]\ndialect = \"postgress\"\n").unwrap_err();
+    assert_eq!(errors.len(), 1);
+    assert!(errors[0].message.contains("unknown SQL dialect"), "{}", errors[0]);
+    assert_eq!(errors[0].suggestion.as_deref(), Some("postgresql"));
+    let errors = Config::parse("[sql]\nflavor = \"tsql\"\n").unwrap_err();
+    assert!(errors[0].message.contains("unknown key `flavor`"), "{}", errors[0]);
+}

@@ -99,6 +99,21 @@ impl Checker {
         &self.packs
     }
 
+    /// The pack that checks a file: the first that handles its path, or, where the
+    /// configuration names a dialect for the pack's language family, the pack of that
+    /// dialect. A family is the part of a language name before `-`, so `[sql] dialect =
+    /// "tsql"` makes the pack of `sql-tsql` check every file of the `sql` family.
+    #[must_use]
+    pub fn pack_for(&self, path: &str, config: &Config) -> Option<&LanguagePack> {
+        let pack = self.packs.iter().find(|p| p.handles(path))?;
+        let family = pack.language.name.split('-').next().unwrap_or_default();
+        let chosen = config.dialects.get(family).and_then(|dialect| {
+            let name = format!("{family}-{dialect}");
+            self.packs.iter().find(|p| p.language.name == name)
+        });
+        Some(chosen.unwrap_or(pack))
+    }
+
     /// Checks the files of a request.
     ///
     /// # Panics
@@ -163,7 +178,7 @@ impl Checker {
     /// of a file are checked.
     #[must_use]
     pub fn check_text(&self, request: &Request<'_>, path: &str, text: &str) -> Option<FileReport> {
-        let pack = self.packs.iter().find(|p| p.handles(path))?;
+        let pack = self.pack_for(path, request.config)?;
         let effective = resolve(&self.catalog, request.config, path);
         let rules = rules_of(pack, &effective);
         if rules.is_empty() {
@@ -202,7 +217,7 @@ impl Checker {
     }
 
     fn check_one(&self, request: &Request<'_>, entry: &Entry) -> io::Result<Option<FileOutcome>> {
-        let Some(pack) = self.packs.iter().find(|p| p.handles(&entry.path)) else { return Ok(None) };
+        let Some(pack) = self.pack_for(&entry.path, request.config) else { return Ok(None) };
         let effective = resolve(&self.catalog, request.config, &entry.path);
         let rules = rules_of(pack, &effective);
         if rules.is_empty() {
