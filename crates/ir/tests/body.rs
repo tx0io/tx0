@@ -73,7 +73,8 @@ fn fingerprints_ignore_positions_and_names() {
     assert_eq!(a.fingerprint(), sample(false, "x").fingerprint());
     assert_eq!(a.fingerprint(), sample(true, "renamed").fingerprint());
     let mut changed = a.clone();
-    changed.blocks[4].insts[0] = tx0_ir::Inst::Const { dst: tx0_ir::ValueId(6), value: Constant::Int(3) };
+    let first = changed.blocks[4].first as usize;
+    changed.insts[first] = tx0_ir::Inst::Const { dst: tx0_ir::ValueId(6), value: Constant::Int(3) };
     assert_ne!(a.fingerprint(), changed.fingerprint());
 }
 
@@ -87,20 +88,23 @@ fn the_verifier_finds_broken_invariants() {
 
     let mut missing_arg = good.clone();
     let Terminator::Goto(edge) = &mut missing_arg.blocks[3].term else { panic!() };
-    edge.args.clear();
+    edge.args = tx0_ir::List::EMPTY;
     expect(&missing_arg, "passes 0 arguments for 1 parameters");
 
     let mut use_before_def = good.clone();
-    let tx0_ir::Inst::Op { args, .. } = &mut use_before_def.blocks[4].insts[1] else { panic!() };
-    args[1] = tx0_ir::ValueId(7);
+    let second = use_before_def.blocks[4].first as usize + 1;
+    let tx0_ir::Inst::Op { args, .. } = use_before_def.insts[second] else { panic!() };
+    use_before_def.operands[args.start as usize + 1] = tx0_ir::ValueId(7);
     expect(&use_before_def, "does not dominate");
 
     let mut not_dominated = good.clone();
-    not_dominated.blocks[4].term = Terminator::Return(vec![tx0_ir::ValueId(3)]);
+    not_dominated.operands.push(tx0_ir::ValueId(3));
+    let start = u32::try_from(not_dominated.operands.len() - 1).unwrap();
+    not_dominated.blocks[4].term = Terminator::Return(tx0_ir::List { start, len: 1 });
     expect(&not_dominated, "does not dominate");
 
     let mut unreachable = good.clone();
-    unreachable.blocks[0].term = Terminator::Return(vec![]);
+    unreachable.blocks[0].term = Terminator::Return(tx0_ir::List::EMPTY);
     expect(&unreachable, "unreachable");
 
     let mut to_entry = good;

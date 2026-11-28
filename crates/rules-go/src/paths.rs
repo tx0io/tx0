@@ -12,7 +12,9 @@
 //! intrinsic `go.method.<Name>` from its receiver. A deferred release therefore ends every
 //! path that passes the `defer` statement, which is when it takes effect.
 
-use tx0_ir::{BlockId, Body, Callee, Constant, Edge, Inst, OpKind, Span, Terminator, ValueId};
+use tx0_ir::{
+    BlockId, Body, Call, Callee, Constant, Edge, Inst, OpKind, Place, Pooled, Span, Terminator, ValueId,
+};
 
 /// What an instruction or a call does to the resource being followed.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -35,7 +37,7 @@ pub(crate) fn open_returns(
     block: BlockId,
     start: usize,
     tracked: &[ValueId],
-    effect: &dyn Fn(&Inst) -> Effect,
+    effect: &dyn Fn(&Inst<Pooled>) -> Effect,
     failed: &dyn Fn(ValueId) -> Option<bool>,
 ) -> Vec<Span> {
     let mut seen = vec![false; body.blocks.len()];
@@ -45,7 +47,7 @@ pub(crate) fn open_returns(
     let mut stack = vec![(block, start, body.block(block).span)];
     while let Some((id, from, jumped)) = stack.pop() {
         let current = body.block(id);
-        if current.insts.iter().skip(from).any(|inst| effect(inst) == Effect::Ends) {
+        if body.insts_of(id).iter().skip(from).any(|inst| effect(inst) == Effect::Ends) {
             continue;
         }
         let at = if current.term_span == body.span || current.term_span == Span::default() {
@@ -53,8 +55,8 @@ pub(crate) fn open_returns(
         } else {
             current.term_span
         };
-        let mut next = |edge: &Edge| {
-            if edge.args.iter().any(|a| tracked.contains(a)) {
+        let mut next = |edge: &Edge<Pooled>| {
+            if body.list(edge.args).iter().any(|a| tracked.contains(a)) {
                 return;
             }
             let target = edge.block.index();
@@ -65,7 +67,7 @@ pub(crate) fn open_returns(
         };
         match &current.term {
             Terminator::Return(values) => {
-                if !values.iter().any(|v| tracked.contains(v)) {
+                if !body.list(*values).iter().any(|v| tracked.contains(v)) {
                     found.push(at);
                 }
             }
@@ -103,9 +105,10 @@ pub(crate) fn open_returns(
 pub(crate) fn is_null(body: &Body, value: ValueId) -> bool {
     match body.def_inst(value) {
         Some(Inst::Const { value: Constant::Null, .. }) => true,
-        Some(Inst::Load { place: tx0_ir::Place::Global(sym), .. }) => {
-            body.symbol(*sym).rsplit('.').next() == Some("nil")
-        }
+        Some(Inst::Load { place, .. }) => match body.place(*place) {
+            Place::Global(sym) => body.symbol(*sym).rsplit('.').next() == Some("nil"),
+            _ => false,
+        },
         _ => false,
     }
 }
@@ -114,7 +117,7 @@ pub(crate) fn is_null(body: &Body, value: ValueId) -> bool {
 /// (`Some(false)`) for the given error value.
 pub(crate) fn tests_error(body: &Body, cond: ValueId, err: ValueId) -> Option<bool> {
     let Some(Inst::Op { op, args, .. }) = body.def_inst(cond) else { return None };
-    let [a, b] = args.as_slice() else { return None };
+    let [a, b] = body.list(*args) else { return None };
     let is_err = |v: ValueId| v == err || stored_error(body, v, err);
     let compares = (is_err(*a) && is_null(body, *b)) || (is_err(*b) && is_null(body, *a));
     match op {
@@ -128,21 +131,20 @@ pub(crate) fn tests_error(body: &Body, cond: ValueId, err: ValueId) -> Option<bo
 /// Whether a value is read from the cell that the error was stored in. An error variable
 /// that a deferred function literal assigns, such as a named result, lives in a cell.
 fn stored_error(body: &Body, value: ValueId, err: ValueId) -> bool {
-    let Some(Inst::Load { place: tx0_ir::Place::Cell(cell), .. }) = body.def_inst(value) else {
-        return false;
-    };
-    body.blocks.iter().flat_map(|b| &b.insts).any(|inst| {
-        matches!(inst, Inst::Store { place: tx0_ir::Place::Cell(c), value } if c == cell && *value == err)
+    let Some(Inst::Load { place, .. }) = body.def_inst(value) else { return false };
+    let Place::Cell(cell) = *body.place(*place) else { return false };
+    body.insts.iter().any(|inst| {
+        matches!(inst, Inst::Store { place, value } if *body.place(*place) == Place::Cell(cell) && *value == err)
     })
 }
 
 /// Where the results of the calls of a body are defined: the block and the index of the
 /// first instruction after the call, with the call itself.
-pub(crate) fn calls(body: &Body) -> Vec<(BlockId, usize, &tx0_ir::Call)> {
+pub(crate) fn calls(body: &Body) -> Vec<(BlockId, usize, &Call<Pooled>)> {
     let mut out = Vec::new();
     for id in body.block_ids() {
         let block = body.block(id);
-        for (i, inst) in block.insts.iter().enumerate() {
+        for (i, inst) in body.insts_of(id).iter().enumerate() {
             if let Inst::Call(call) = inst {
                 out.push((id, i + 1, call));
             }
@@ -156,6 +158,6 @@ pub(crate) fn calls(body: &Body) -> Vec<(BlockId, usize, &tx0_ir::Call)> {
 
 /// Whether a call goes to the function of an imported package with the given path, as
 /// `os.Open`.
-pub(crate) fn calls_static(body: &Body, call: &tx0_ir::Call, functions: &[&str]) -> bool {
+pub(crate) fn calls_static(body: &Body, call: &Call<Pooled>, functions: &[&str]) -> bool {
     matches!(call.callee, Callee::Static(sym) if functions.contains(&body.symbol(sym)))
 }

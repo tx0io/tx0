@@ -65,14 +65,23 @@ pub(crate) struct If<'a> {
 impl<'a> If<'a> {
     /// The parts of an `IF_STMT`, or `None` if it is incomplete.
     pub(crate) fn of(stmt: SyntaxNode<'a>) -> Option<Self> {
-        let children: Vec<SyntaxNode<'a>> = stmt.children().collect();
-        let at = children.iter().position(|n| n.kind() == BLOCK)?;
-        let (init, condition) = match children[..at] {
-            [condition] => (None, condition),
-            [init, condition] => (Some(init), condition),
+        let mut children = stmt.children();
+        let mut before = [None; 2];
+        let mut count = 0;
+        let then = loop {
+            let child = children.next()?;
+            if child.kind() == BLOCK {
+                break child;
+            }
+            *before.get_mut(count)? = Some(child);
+            count += 1;
+        };
+        let (init, condition) = match before {
+            [Some(condition), None] => (None, condition),
+            [Some(init), Some(condition)] => (Some(init), condition),
             _ => return None,
         };
-        Some(Self { init, condition, then: children[at], otherwise: children.get(at + 1).copied() })
+        Some(Self { init, condition, then, otherwise: children.next() })
     }
 }
 

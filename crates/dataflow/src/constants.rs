@@ -6,8 +6,9 @@
 //! other side unreachable and its definitions out of the joins. Blocks are evaluated in
 //! reverse postorder, round after round, until nothing changes.
 
-use tx0_ir::{BlockId, Body, Constant, Inst, OpKind, Terminator, ValueId};
+use tx0_ir::{BlockId, Body, Constant, Inst, OpKind, Pooled, Terminator, ValueId};
 
+use crate::graph::Preds;
 use crate::solver::Lattice;
 
 /// The most strings a fact holds before it becomes [`Value::Unknown`].
@@ -124,10 +125,10 @@ pub fn constants(body: &Body, max_steps: u64) -> Constants {
         return Constants { values, reachable, complete: true };
     }
     reachable[0] = true;
-    for &param in &body.blocks[0].params {
+    for &param in body.params_of(BlockId::ENTRY) {
         values[param.index()] = Value::Unknown;
     }
-    let preds = body.predecessors();
+    let preds = Preds::new(body);
     let mut steps = 0u64;
     let mut changed = true;
     while changed {
@@ -137,25 +138,25 @@ pub fn constants(body: &Body, max_steps: u64) -> Constants {
                 continue;
             }
             let block = body.block(id);
-            steps += 1 + block.insts.len() as u64;
+            steps += 1 + u64::from(block.len);
             if steps > max_steps {
                 return Constants { values, reachable, complete: false };
             }
             if id != BlockId::ENTRY {
-                changed |= join_params(body, id, &preds[id.index()], &taken, &mut values);
+                changed |= join_params(body, id, preds.of(id), &taken, &mut values);
             }
-            for inst in &block.insts {
+            for inst in body.insts_of(id) {
                 if let Inst::Call(call) = inst {
-                    for &dst in &call.dsts {
+                    for &dst in body.list(call.dsts) {
                         changed |= values[dst.index()].join(&Value::Unknown);
                     }
-                } else if let Some(dst) = inst.def() {
+                } else if let Some(dst) = inst.single_def() {
                     let value = evaluate(body, inst, &values);
                     changed |= values[dst.index()].join(&value);
                 }
             }
             if let Terminator::Call { call, .. } = &block.term {
-                for &dst in &call.dsts {
+                for &dst in body.list(call.dsts) {
                     changed |= values[dst.index()].join(&Value::Unknown);
                 }
             }
@@ -179,7 +180,7 @@ fn join_params(
     taken: &[Vec<bool>],
     values: &mut [Value],
 ) -> bool {
-    let params = &body.block(block).params;
+    let params = body.params_of(block);
     let mut changed = false;
     let mut last = None;
     for &pred in preds {
@@ -195,7 +196,7 @@ fn join_params(
             if offset == 1 {
                 changed |= values[params[0].index()].join(&Value::Unknown);
             }
-            for (j, &arg) in edge.args.iter().enumerate() {
+            for (j, &arg) in body.list(edge.args).iter().enumerate() {
                 let value = values[arg.index()].clone();
                 changed |= values[params[j + offset].index()].join(&value);
             }
@@ -204,7 +205,7 @@ fn join_params(
     changed
 }
 
-fn can_take(body: &Body, term: &Terminator, edge: usize, values: &[Value]) -> bool {
+fn can_take(body: &Body, term: &Terminator<Pooled>, edge: usize, values: &[Value]) -> bool {
     match term {
         Terminator::Branch { cond, .. } => match &values[cond.index()] {
             Value::Bool(b) => *b == (edge == 0),
@@ -229,20 +230,17 @@ fn can_take(body: &Body, term: &Terminator, edge: usize, values: &[Value]) -> bo
     }
 }
 
-fn evaluate(body: &Body, inst: &Inst, values: &[Value]) -> Value {
+fn evaluate(body: &Body, inst: &Inst<Pooled>, values: &[Value]) -> Value {
     match inst {
         Inst::Const { value, .. } => Value::of_constant(value),
         Inst::Op { op, args, .. } => {
-            let operands: Vec<&Value> = args.iter().map(|a| &values[a.index()]).collect();
+            let operands: Vec<&Value> = body.list(*args).iter().map(|a| &values[a.index()]).collect();
             if operands.iter().any(|v| **v == Value::Unreached) {
                 return Value::Unreached;
             }
             operation(*op, &operands)
         }
-        _ => {
-            let _ = body;
-            Value::Unknown
-        }
+        _ => Value::Unknown,
     }
 }
 

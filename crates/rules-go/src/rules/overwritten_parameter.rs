@@ -7,7 +7,7 @@ use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
-use crate::lower::Lowered;
+use crate::lower::Lowering;
 use crate::scope::{Decl, DeclKind, Scopes, Target};
 
 /// ```go
@@ -51,10 +51,10 @@ impl Rule for OverwrittenParameter {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let lowered = Lowered::of(cx);
+        let lowered = Lowering::all(cx);
         let scopes = Scopes::of(cx);
         let mut found = Vec::new();
-        for lowered in &lowered.bodies {
+        for lowered in lowered.iter().flat_map(|f| f.iter()) {
             let body = &lowered.body;
             if body.flags.contains(BodyFlags::OPAQUE) {
                 continue;
