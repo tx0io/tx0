@@ -1,0 +1,22 @@
+[package]
+name = "tx0-deep"
+description = "Checks across calls on per-function records: values that reach a division or an index, and memory that callees free or allocate."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+tx0-config.workspace = true
+tx0-fingerprint.workspace = true
+tx0-interproc.workspace = true
+tx0-ir.workspace = true
+tx0-project.workspace = true
+tx0-rule.workspace = true
+tx0-summary.workspace = true
+tx0-sym.workspace = true
+tx0-taint.workspace = true
+
+[lints]
+workspace = true

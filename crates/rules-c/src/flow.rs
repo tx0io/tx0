@@ -87,6 +87,20 @@ impl<'a> Flow<'a> {
         covering(self.tree(cx).root(), span.start, span.end)
     }
 
+    /// The place in the file of a span of a body, with the symbol around it, or `None`
+    /// if the span is not in the file.
+    pub(crate) fn file_span(&self, cx: &Context<'a>, span: Span) -> Option<(Span, String)> {
+        let (start, end) = match &self.expanded {
+            Some(view) => {
+                let (start, end, _) = view.origin_of(span.start, span.end)?;
+                (start, end)
+            }
+            None => (span.start, span.end),
+        };
+        let node = covering(cx.tree().root(), start, end)?;
+        Some((Span { start, end }, crate::symbol(node)))
+    }
+
     /// Starts a finding at a span of a body, in the file.
     pub(crate) fn report<'c>(
         &self,

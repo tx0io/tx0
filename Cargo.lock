@@ -633,11 +633,14 @@ dependencies = [
  "tx0-c-preprocess",
  "tx0-config",
  "tx0-dataflow",
+ "tx0-deep",
  "tx0-diagnostics",
  "tx0-fingerprint",
  "tx0-ir",
+ "tx0-project",
  "tx0-rule",
  "tx0-syntax",
+ "tx0-taint",
  "tx0-testkit",
 ]
 
@@ -703,6 +706,21 @@ dependencies = [
  "tx0-fingerprint",
  "tx0-ir",
  "tx0-testkit",
+]
+
+[[package]]
+name = "tx0-deep"
+version = "0.1.0-alpha.3"
+dependencies = [
+ "tx0-config",
+ "tx0-fingerprint",
+ "tx0-interproc",
+ "tx0-ir",
+ "tx0-project",
+ "tx0-rule",
+ "tx0-summary",
+ "tx0-sym",
+ "tx0-taint",
 ]
 
 [[package]]

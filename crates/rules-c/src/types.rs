@@ -196,6 +196,20 @@ fn decl_type_at<'a>(scopes: &Scopes<'a>, decl: &Decl<'a>, depth: u32) -> Option<
     Some(ty)
 }
 
+/// The type that specifiers and a declarator give together, as in a parameter or a
+/// function definition, where the file shows it.
+pub(crate) fn declared_type<'a>(
+    scopes: &Scopes<'a>,
+    specifiers: SyntaxNode<'a>,
+    declarator: SyntaxNode<'a>,
+) -> Option<Type<'a>> {
+    let mut derived = derivations(declarator)?;
+    let mut ty = specifiers_type(scopes, specifiers, 0)?;
+    derived.append(&mut ty.derived);
+    ty.derived = derived;
+    Some(ty)
+}
+
 /// The type that specifiers name.
 fn specifiers_type<'a>(scopes: &Scopes<'a>, specifiers: SyntaxNode<'a>, depth: u32) -> Option<Type<'a>> {
     let mut volatile = false;

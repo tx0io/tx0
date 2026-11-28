@@ -22,6 +22,7 @@ use tx0_c::kind::{ENUM_SPEC, FUNCTION_DEF, INIT_DECLARATOR, STRUCT_SPEC, TRANSLA
 use tx0_rule::{LanguagePack, Rule};
 use tx0_syntax::SyntaxNode;
 
+mod deep;
 mod directives;
 mod facts;
 mod flow;
@@ -54,7 +55,7 @@ pub fn pack_with(rules: Vec<Box<dyn Rule>>) -> LanguagePack {
         skips,
         generated: left_alone,
         rules,
-        summarize: None,
+        summarize: Some(deep::summarize),
     }
 }
 

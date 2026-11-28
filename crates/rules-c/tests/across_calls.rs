@@ -1,0 +1,319 @@
+//! The checks across calls and files, on small projects.
+
+use tx0_c_rules::{pack_with, rules};
+use tx0_rule::Rule;
+use tx0_rule::testing::check_project_example;
+
+fn rule(name: &str) -> Box<dyn Rule> {
+    rules().into_iter().find(|r| r.info().id == format!("tx0/c:{name}")).expect("rule exists")
+}
+
+fn project(name: &str, files: &[(&str, &str)]) {
+    let rule = rule(name);
+    check_project_example(&[pack_with(Vec::new())], rule.as_ref(), files);
+}
+
+const NODES: &str = r"#include <stdlib.h>
+
+struct node { struct node *next; int value; };
+
+void node_free(struct node *n)
+{
+    if (!n)
+        return;
+    free(n);
+}
+
+void node_drop(struct node *n)
+{
+    node_free(n);
+}
+
+void node_reset(struct node *n)
+{
+    n->value = 0;
+}
+
+struct node *node_new(int value)
+{
+    struct node *n = malloc(sizeof *n);
+    if (!n)
+        return NULL;
+    n->value = value;
+    n->next = NULL;
+    return n;
+}
+
+struct node *node_dup(struct node *from)
+{
+    return node_new(from->value);
+}
+";
+
+#[test]
+fn use_after_free_across_calls() {
+    project(
+        "use-after-free-across-calls",
+        &[
+            ("src/node.c", NODES),
+            (
+                "src/list.c",
+                r#"#include <string.h>
+struct node { struct node *next; int value; };
+void node_free(struct node *n);
+void node_drop(struct node *n);
+void node_reset(struct node *n);
+
+int pop(struct node *head)
+{
+    node_free(head);
+    return head->value; // want "`head` is used after `node_free` freed it"
+}
+
+int pop_deep(struct node *head)
+{
+    node_drop(head);
+    return head->value; // want "`head` is used after `node_drop` freed it"
+}
+
+int keep(struct node *head)
+{
+    node_reset(head);
+    return head->value;
+}
+
+int maybe(struct node *head, int done)
+{
+    if (done)
+        node_free(head);
+    if (!done)
+        return head->value;
+    return 0;
+}
+
+int unknown(struct node *head)
+{
+    release_somewhere(head);
+    return head->value;
+}
+"#,
+            ),
+        ],
+    );
+}
+
+#[test]
+fn static_functions_of_the_file_come_first() {
+    project(
+        "use-after-free-across-calls",
+        &[
+            ("src/node.c", NODES),
+            (
+                "src/other.c",
+                r"struct node { struct node *next; int value; };
+static void node_free(struct node *n)
+{
+    n->value = 0;
+}
+
+int pop(struct node *head)
+{
+    node_free(head);
+    return head->value;
+}
+",
+            ),
+        ],
+    );
+}
+
+#[test]
+fn double_free_across_calls() {
+    project(
+        "double-free-across-calls",
+        &[
+            ("src/node.c", NODES),
+            (
+                "src/list.c",
+                r#"#include <stdlib.h>
+struct node;
+void node_free(struct node *n);
+void node_reset(struct node *n);
+
+void twice(struct node *a)
+{
+    node_free(a);
+    free(a); // want "`a` is freed again after `node_free` freed it"
+}
+
+void other_way(struct node *a)
+{
+    free(a);
+    node_free(a); // want "`a` is freed again after `node_free` freed it"
+}
+
+void both(struct node *a)
+{
+    node_free(a);
+    node_free(a); // want "`a` is freed again after `node_free` freed it"
+}
+
+void fine(struct node *a)
+{
+    node_reset(a);
+    free(a);
+}
+"#,
+            ),
+        ],
+    );
+}
+
+#[test]
+fn leak_across_calls() {
+    project(
+        "leak-across-calls",
+        &[
+            ("src/node.c", NODES),
+            (
+                "src/use.c",
+                r#"struct node { struct node *next; int value; };
+struct node *node_new(int value);
+struct node *node_dup(struct node *from);
+void node_free(struct node *n);
+void keep_node(struct node *n);
+
+int lost(int v)
+{
+    struct node *n = node_new(v);
+    if (!n)
+        return -1;
+    if (v > 10)
+        return 1; // want "the memory `node_new` allocated for `n` is not freed on this path"
+    node_free(n);
+    return 0;
+}
+
+int lost_deep(struct node *from)
+{
+    struct node *copy = node_dup(from);
+    if (!copy)
+        return -1;
+    return copy->value; // want "the memory `node_dup` allocated for `copy` is not freed on this path"
+}
+
+struct node *returned(int v)
+{
+    struct node *n = node_new(v);
+    return n;
+}
+
+void stored(int v)
+{
+    struct node *n = node_new(v);
+    keep_node(n);
+}
+
+int main(void)
+{
+    struct node *n = node_new(1);
+    return n ? 0 : 1;
+}
+"#,
+            ),
+        ],
+    );
+}
+
+#[test]
+fn division_by_zero_across_calls() {
+    project(
+        "division-by-zero-across-calls",
+        &[
+            (
+                "src/stats.c",
+                r"int average(int total, int count)
+{
+    return total / count;
+}
+
+int average_checked(int total, int count)
+{
+    if (count == 0)
+        return 0;
+    return total / count;
+}
+
+int scaled(int total, int count)
+{
+    return average(total, count) * 2;
+}
+
+int ratio(double a, double b);
+
+int none(void)
+{
+    return 0;
+}
+",
+            ),
+            (
+                "src/report.c",
+                r#"int average(int total, int count);
+int average_checked(int total, int count);
+int scaled(int total, int count);
+int none(void);
+
+int report(int total)
+{
+    int a = average(total, 0); // want "`average` divides by its second argument, which is 0 here"
+    int b = average_checked(total, 0);
+    int c = scaled(total, 0); // want "`scaled` divides by its second argument, which is 0 here"
+    int d = average(total, 3);
+    int n = none();
+    int e = total / n; // want "`n` divides here, and `none` can return 0"
+    int m = none();
+    if (m != 0)
+        e += total / m;
+    return a + b + c + d + e;
+}
+"#,
+            ),
+        ],
+    );
+}
+
+#[test]
+fn index_out_of_bounds_across_calls() {
+    project(
+        "index-out-of-bounds-across-calls",
+        &[(
+            "src/find.c",
+            r#"static int find(const char *s, char c)
+{
+    for (int i = 0; s[i]; i++)
+        if (s[i] == c)
+            return i;
+    return -1;
+}
+
+static int at(const int *values, int i)
+{
+    return values[i];
+}
+
+int first_field(const char *line, int *values)
+{
+    int colon = find(line, ':');
+    int x = values[colon]; // want "`colon` is used as an index here, and `find` can return -1"
+    int y = at(values, -1); // want "`at` uses its second argument as an index, and it is negative here"
+    int z = at(values, 2);
+    int k = find(line, ',');
+    if (k >= 0)
+        z += values[k];
+    return x + y + z;
+}
+"#,
+        )],
+    );
+}
