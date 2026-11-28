@@ -63,6 +63,9 @@ fn comment_body(comment: &str) -> &str {
 /// Directories of caches, virtual environments, installed packages and build output,
 /// which hold code that is not the project's own.
 fn skips(path: &str) -> bool {
+    if tx0_rule::vendored::path(path) {
+        return true;
+    }
     let parts: Vec<&str> = path.split('/').collect();
     parts.iter().any(|part| {
         matches!(*part, "__pycache__" | ".venv" | "venv" | "site-packages" | "node_modules" | ".tox")
@@ -74,6 +77,9 @@ fn skips(path: &str) -> bool {
 /// `# Code generated`, `DO NOT EDIT` or `@generated`. Only comments before the first line of
 /// code count, so a mention further down does not hide a file.
 fn generated(text: &str) -> bool {
+    if tx0_rule::vendored::text(text) {
+        return true;
+    }
     text.lines()
         .take(10)
         .map(str::trim)

@@ -14,6 +14,7 @@ use std::path::Path;
 use std::rc::Rc;
 
 pub mod testing;
+pub mod vendored;
 
 use tx0_config::{Effective, Level, ParamValue, RuleInfo};
 use tx0_diagnostics::suppress::{self, Comment, Date, Directive, Problem};

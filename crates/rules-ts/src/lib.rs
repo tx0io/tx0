@@ -158,6 +158,9 @@ fn comment_body(comment: &str) -> &str {
 /// minified and generated files by their conventional names, as `app.min.js`,
 /// `swagger-ui-bundle.js` and `dom.generated.d.ts`.
 fn skips(path: &str) -> bool {
+    if tx0_rule::vendored::path(path) {
+        return true;
+    }
     let mut parts = path.split('/');
     let name = parts.next_back().unwrap_or(path);
     let directory = parts.any(|part| {
@@ -210,6 +213,9 @@ fn markup(text: &str) -> bool {
 /// write, by marking `exports` with `__esModule`. A mention further down does not hide a
 /// file.
 fn generated(text: &str) -> bool {
+    if tx0_rule::vendored::text(text) {
+        return true;
+    }
     let code = text.trim();
     if code.len() > MINIFIED_LINE && !code.contains('\n') {
         return true;

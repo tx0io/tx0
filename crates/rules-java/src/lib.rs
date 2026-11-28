@@ -90,6 +90,9 @@ fn comment_body(comment: &str) -> &str {
 /// the inputs of an annotation processor's tests. Directories named like build output count
 /// only outside a source tree, where they could be a package such as `com.example.build`.
 fn skips(path: &str) -> bool {
+    if tx0_rule::vendored::path(path) {
+        return true;
+    }
     let parts: Vec<&str> = path.split('/').collect();
     let directories = &parts[..parts.len().saturating_sub(1)];
     let mut in_sources = false;
@@ -118,6 +121,9 @@ fn skips(path: &str) -> bool {
 /// a `@Generated` annotation on a type before its first type declaration. A mention further
 /// down does not hide a file.
 fn generated(text: &str) -> bool {
+    if tx0_rule::vendored::text(text) {
+        return true;
+    }
     let mut in_block = false;
     let mut in_header = true;
     for line in text.lines().map(str::trim) {
