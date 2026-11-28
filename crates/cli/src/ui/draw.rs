@@ -308,6 +308,11 @@ fn busy_text(app: &App, what: &str) -> String {
             }
             Some(text)
         }
+        Phase::Summaries => {
+            let (done, total) = counts.step();
+            Some(format!("cross-file pass: reading summaries {}/{}", num(done), num(total)))
+        }
+        Phase::Linking => Some("cross-file pass: linking types".to_owned()),
         Phase::CrossFile => Some(match counts.step() {
             (done, total) if total > 0 => format!("cross-file pass {}/{} files", num(done), num(total)),
             _ => "cross-file pass".to_owned(),

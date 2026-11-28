@@ -99,9 +99,12 @@ warning[tx0/python:duplicate-condition]: `status == 429` is tested earlier in th
 
 A second run without changes ends with `8 files checked, 8 from the cache`.
 
-That is the output in a pipe, in CI (with `CI` set) and with `TERM=dumb`. In a terminal,
-`tx0 check` shows one line of progress on standard error while it runs (files done of all,
-how many came from the cache, the time so far and the rate) and clears it before the report.
+That is the output in a pipe, in CI (with `CI` set) and with `TERM=dumb`; there, a run
+that takes longer than a few seconds also prints a plain line of progress on standard error
+every few seconds. In a terminal, `tx0 check` shows one line of progress on standard error
+while it runs (the step it is in, files done of all with the rate and the time left, the
+file that takes long if one does) and clears it before the report. `--quiet` turns progress
+off; the hook for coding agents never shows any.
 The report groups the findings under a header per file, in color, shows fixes as the lines
 they change, and ends with the counts by level and area and the time the check took:
 
@@ -136,7 +139,8 @@ hint: no tx0.toml here, so the default rules run; `tx0 init` writes one to chang
 `NO_COLOR` turns the colors off, `CLICOLOR_FORCE` turns them on in a pipe, and
 `--color auto|always|never` decides over both. In terminals that show hyperlinks, paths link
 to their files. The JSON, SARIF and agent formats are the same everywhere. `tx0 fix` and
-`tx0 baseline` show the same line of progress, and `tx0 fix --diff` colors the diff in a
+`tx0 baseline` show the same line of progress, as do the other commands that can take a
+while, and `tx0 fix --diff` colors the diff in a
 terminal.
 
 ## Installation

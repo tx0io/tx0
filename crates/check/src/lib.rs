@@ -18,7 +18,7 @@ use std::io;
 use std::mem;
 use std::panic::{self, AssertUnwindSafe};
 use std::path::Path;
-use std::sync::atomic::{AtomicU8, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU8, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 use std::thread;
 
@@ -177,9 +177,15 @@ pub enum Phase {
     Starting,
     /// The tree is listed and changed files are read; [`Progress::scan`] counts.
     Scanning,
-    /// Files are analysed; [`Progress::total`] and [`Progress::done`] count.
+    /// Files are analysed; [`Progress::total`] and [`Progress::done`] count, and
+    /// [`Progress::bytes`] counts their sizes.
     Analysing,
-    /// Rules that look across files run; [`Progress::step`] counts the files, once known.
+    /// The summaries for the rules that look across files are gathered; [`Progress::step`]
+    /// counts the files.
+    Summaries,
+    /// The summaries are linked into one view of the project.
+    Linking,
+    /// Rules that look across files run; [`Progress::step`] counts the files.
     CrossFile,
     /// Duplicated code is searched for.
     Duplicates,
@@ -190,10 +196,12 @@ pub enum Phase {
 }
 
 impl Phase {
-    const ALL: [Self; 7] = [
+    const ALL: [Self; 9] = [
         Self::Starting,
         Self::Scanning,
         Self::Analysing,
+        Self::Summaries,
+        Self::Linking,
         Self::CrossFile,
         Self::Duplicates,
         Self::Report,
@@ -213,6 +221,10 @@ pub struct Progress {
     planned: AtomicUsize,
     done: AtomicUsize,
     cached: AtomicUsize,
+    /// Bytes of the files given and done, which tell the time left better than files do:
+    /// files are checked largest first.
+    bytes_total: AtomicU64,
+    bytes_done: AtomicU64,
     phase: AtomicU8,
     step_done: AtomicUsize,
     step_total: AtomicUsize,
@@ -246,6 +258,19 @@ impl Progress {
         self.cached.fetch_add(cached, Ordering::Relaxed);
     }
 
+    /// Bytes of the files done and given.
+    #[must_use]
+    pub fn bytes(&self) -> (u64, u64) {
+        let total = self.bytes_total.load(Ordering::Relaxed);
+        (self.bytes_done.load(Ordering::Relaxed).min(total), total)
+    }
+
+    /// Adds bytes given and done, for work that is counted outside a check.
+    pub fn add_bytes(&self, done: u64, total: u64) {
+        self.bytes_done.fetch_add(done, Ordering::Relaxed);
+        self.bytes_total.fetch_add(total, Ordering::Relaxed);
+    }
+
     /// The files done, checked or not.
     #[must_use]
     pub fn done(&self) -> usize {
@@ -264,6 +289,8 @@ impl Progress {
         self.planned.store(0, Ordering::Relaxed);
         self.done.store(0, Ordering::Relaxed);
         self.cached.store(0, Ordering::Relaxed);
+        self.bytes_total.store(0, Ordering::Relaxed);
+        self.bytes_done.store(0, Ordering::Relaxed);
         self.set_phase(Phase::Starting);
     }
 
@@ -360,15 +387,17 @@ fn watch_slow(progress: &Progress, busy: &[Busy], files: &[Entry], stop: &(Mutex
 struct Counts {
     done: usize,
     cached: usize,
+    bytes: u64,
 }
 
 impl Counts {
     /// Files a thread counts before it adds them to the shared counts.
     const BATCH: usize = 32;
 
-    fn add(&mut self, cached: bool, progress: Option<&Progress>) {
+    fn add(&mut self, cached: bool, bytes: u64, progress: Option<&Progress>) {
         self.done += 1;
         self.cached += usize::from(cached);
+        self.bytes += bytes;
         if self.done == Self::BATCH {
             self.flush(progress);
         }
@@ -377,6 +406,7 @@ impl Counts {
     fn flush(&mut self, progress: Option<&Progress>) {
         if let Some(progress) = progress.filter(|_| self.done > 0) {
             progress.add_done(self.done, self.cached);
+            progress.add_bytes(self.bytes, 0);
         }
         *self = Self::default();
     }
@@ -495,6 +525,7 @@ impl Checker {
     pub fn check_with(&self, request: &Request<'_>, progress: Option<&Progress>) -> io::Result<Report> {
         if let Some(progress) = progress {
             progress.add_total(request.files.len());
+            progress.add_bytes(0, request.files.iter().map(|e| e.stat.size).sum());
             progress.set_phase(Phase::Analysing);
         }
         let next = AtomicUsize::new(0);
@@ -554,7 +585,11 @@ impl Checker {
                                 sink.as_ref(),
                             )?;
                             if progress.is_some() {
-                                counts.add(outcome.as_ref().is_some_and(|o| o.cached), progress);
+                                counts.add(
+                                    outcome.as_ref().is_some_and(|o| o.cached),
+                                    entry.stat.size,
+                                    progress,
+                                );
                             }
                             if let Some(outcome) = outcome {
                                 done.push((i, outcome));
@@ -594,9 +629,6 @@ impl Checker {
                 Some(project::File { path: &o.path, input, analysis: o.analysis.as_mut()? })
             })
             .collect();
-        if let Some(progress) = progress.filter(|_| !second.is_empty()) {
-            progress.set_phase(Phase::CrossFile);
-        }
         report.second_phase = project::run(self, request, &mut second, progress);
         drop(second);
         if let Some(progress) = progress {

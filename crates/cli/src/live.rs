@@ -869,6 +869,11 @@ impl View {
                 }
                 text
             }
+            (Phase::Summaries, _) => {
+                let (done, total) = progress.step();
+                format!("cross-file pass: reading summaries {}/{}", count(done), count(total))
+            }
+            (Phase::Linking, _) => "cross-file pass: linking types".to_owned(),
             (Phase::CrossFile, _) => match progress.step() {
                 (done, total) if total > 0 => {
                     format!("cross-file pass {}/{} files", count(done), count(total))

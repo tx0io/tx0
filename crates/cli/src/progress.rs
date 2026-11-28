@@ -270,9 +270,10 @@ struct Clock {
     phase: Option<(Phase, Instant)>,
     /// When the first file was analysed, and how many were done then, for the rate.
     analysing: Option<(Instant, usize)>,
-    /// The files done at the frames of the last seconds, for the time left: files are
-    /// checked largest first, so the recent rate says more than the rate since the start.
-    recent: std::collections::VecDeque<(Instant, usize)>,
+    /// The work done at the frames of the last seconds, in bytes when they are counted, else
+    /// in files, for the time left: files are checked largest first, so the recent rate of
+    /// bytes says more than the rate of files since the start.
+    recent: std::collections::VecDeque<(Instant, u64)>,
 }
 
 impl Clock {
@@ -285,17 +286,20 @@ impl Clock {
             if self.analysing.is_none() {
                 self.analysing = Some((now, progress.done()));
             }
-            self.recent.push_back((now, progress.done()));
+            self.recent.push_back((now, work(progress).0));
             while self.recent.len() > 1 && self.recent.front().is_some_and(|(at, _)| now - *at > RECENT) {
                 self.recent.pop_front();
             }
         }
     }
 
-    /// Files per second over the last seconds, if they span long enough to tell.
-    fn recent_rate(&self, done: usize, now: Instant) -> Option<usize> {
+    /// Work per second over the last seconds, if they span long enough to tell.
+    fn recent_rate(&self, done: u64, now: Instant) -> Option<u64> {
         let &(at, before) = self.recent.front()?;
-        (now - at >= RECENT / 4).then(|| rate(done.saturating_sub(before), now - at))
+        (now - at >= RECENT / 4).then(|| {
+            let millis = (now - at).as_millis().max(1);
+            u64::try_from(u128::from(done.saturating_sub(before)) * 1000 / millis).unwrap_or(u64::MAX)
+        })
     }
 
     fn in_phase(&self, now: Instant) -> Duration {
@@ -365,6 +369,14 @@ fn plain(progress: &Progress, shared: &Mutex<Shared>, stopped: &mpsc::Receiver<(
     }
 }
 
+/// The work of the analysis done and in all: bytes when the check counts them, else files.
+fn work(progress: &Progress) -> (u64, u64) {
+    match progress.bytes() {
+        (done, total) if total > 0 => (done, total),
+        _ => (progress.done().min(progress.total()) as u64, progress.total() as u64),
+    }
+}
+
 /// The name of a phase as the line shows it.
 fn phase_name<'a>(progress: &Progress, label: &'a str) -> Cow<'a, str> {
     Cow::Borrowed(match progress.phase() {
@@ -374,6 +386,8 @@ fn phase_name<'a>(progress: &Progress, label: &'a str) -> Cow<'a, str> {
             Some(_) => "reading changed files",
         },
         Phase::Analysing => "analysing",
+        Phase::Summaries => "cross-file pass: reading summaries",
+        Phase::Linking => "cross-file pass: linking types",
         Phase::CrossFile => "cross-file pass",
         Phase::Duplicates => "finding duplicated code",
         Phase::Report => "building the report",
@@ -430,7 +444,9 @@ fn draw(
         },
         Phase::Analysing => {
             let (total, done) = (progress.total(), progress.done().min(progress.total()));
-            bar = Some((done * 20).checked_div(total).unwrap_or(0));
+            // The bar follows the bytes, which the time follows more closely than files.
+            let (work_done, work_total) = work(progress);
+            bar = Some(usize::try_from((work_done * 20).checked_div(work_total).unwrap_or(0)).unwrap_or(20));
             parts.push((format!("{}/{} files", count(done), count(total)), ""));
             if let Some(slow) = progress.slow_file() {
                 parts.push((format!("at {slow}"), "33"));
@@ -441,21 +457,28 @@ fn draw(
                 let spent = now - since;
                 let speed = rate(done.saturating_sub(before), spent);
                 parts.push((format!("{}/s", count(speed)), "2"));
-                let recent = clock.recent_rate(done, now).unwrap_or(speed);
-                if spent >= Duration::from_secs(1) && recent > 0 && done < total {
-                    let left = Duration::from_secs(((total - done) / recent) as u64 + 1);
+                // Said once the rate can be told: after two seconds and a twentieth of the work.
+                let recent = clock.recent_rate(work_done, now).unwrap_or(0);
+                if spent >= Duration::from_secs(2)
+                    && recent > 0
+                    && work_done < work_total
+                    && work_done * 20 >= work_total
+                {
+                    let left = Duration::from_secs((work_total - work_done) / recent + 1);
                     parts.push((format!("about {} left", duration(left)), "2"));
                 }
             }
         }
-        Phase::CrossFile => {
+        Phase::Summaries | Phase::CrossFile => {
             let (done, total) = progress.step();
             if total > 0 {
                 parts.push((format!("{}/{} files", count(done), count(total)), ""));
             }
             parts.push(time);
         }
-        Phase::Starting | Phase::Duplicates | Phase::Report | Phase::Other => parts.push(time),
+        Phase::Starting | Phase::Linking | Phase::Duplicates | Phase::Report | Phase::Other => {
+            parts.push(time);
+        }
     }
     let fits = |used: usize, part: usize| used + 2 + part <= room;
     if let Some(filled) = bar.filter(|_| look.is_some()) {
