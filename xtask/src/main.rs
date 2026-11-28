@@ -78,6 +78,7 @@ const USAGE: &str = "usage: cargo xtask policy | cargo xtask lint-architecture |
                      cargo xtask bench check [--binary PATH]... [--tier T]... [--runs N] DIR... | \
                      cargo xtask bench hook [--binary PATH] [--runs N] DIR[=FILE]... | \
                      cargo xtask bench rules [--jobs N] [--top N] [--out FILE] [--budget PERCENT] DIR... | \
+                     cargo xtask bench parse [--rounds N] [--per-file] DIR... | \
                      cargo xtask bench warm DIR [--runs N] [--budget-ms MS] | \
                      cargo xtask unicode <dir> | \
                      cargo xtask triggers [--write] [DIR...] | \
@@ -93,6 +94,19 @@ fn rule_costs(root: &Path, args: &[String]) -> Vec<String> {
         Ok(status) if status.success() => Vec::new(),
         Ok(_) => vec!["rules above their budget, or the measurement failed".into()],
         Err(error) => vec![format!("cannot run the rule cost benchmark: {error}")],
+    }
+}
+
+/// Builds the `parsecost` binary and runs it with `args`: parsing alone on real trees, with
+/// a hash of the trees it makes.
+fn parse_costs(root: &Path, args: &[String]) -> Vec<String> {
+    if !bench::build(root, &["xtask"]) {
+        return vec!["building the parse benchmark failed".into()];
+    }
+    match std::process::Command::new(root.join("target/release/parsecost")).args(args).status() {
+        Ok(status) if status.success() => Vec::new(),
+        Ok(_) => vec!["the parse measurement failed".into()],
+        Err(error) => vec![format!("cannot run the parse benchmark: {error}")],
     }
 }
 
@@ -112,6 +126,9 @@ fn run(root: &Path, args: &[String]) -> Option<Vec<String>> {
         Some((command, [])) if command == "bench" => Some(budgets::run(root)),
         Some((command, [sub, rest @ ..])) if command == "bench" && sub == "rules" && !rest.is_empty() => {
             Some(rule_costs(root, rest))
+        }
+        Some((command, [sub, rest @ ..])) if command == "bench" && sub == "parse" && !rest.is_empty() => {
+            Some(parse_costs(root, rest))
         }
         Some((command, [sub, rest @ ..])) if command == "bench" && sub == "hook" => {
             hookbench::parse(rest).map(|options| hookbench::run(root, &options))
