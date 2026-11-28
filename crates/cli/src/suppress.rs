@@ -46,7 +46,7 @@ pub(crate) fn run(
 /// The comment marker of a file's language.
 fn marker(language: &str) -> &'static str {
     match language {
-        "python" => "#",
+        "python" | "text" => "#",
         _ => "//",
     }
 }
@@ -94,7 +94,7 @@ pub(crate) fn suppress_in(
             finding.path
         )));
     };
-    let pack = tree.checker.packs().iter().find(|p| p.handles(&finding.path));
+    let pack = tree.checker.reader(&finding.path);
     let marker = marker(pack.map_or("", |p| p.language.name));
     let until = until.map_or(String::new(), |d| format!(" until={d}"));
     let directive = format!("tx0: ignore[{}] reason=\"{reason}\"{until}", finding.rule);

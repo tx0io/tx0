@@ -383,5 +383,9 @@ fn rules_run_only_on_files_of_their_language() {
     let running: Vec<&str> =
         listing.lines().filter(|l| l.contains("  runs ")).map(|l| l.split(' ').next().unwrap()).collect();
     assert!(running.contains(&"tx0/python:self-assignment"), "{listing}");
-    assert!(running.iter().all(|id| id.starts_with("tx0/python:")), "{running:?}");
+    // The rules that look at every text file run too.
+    assert!(
+        running.iter().all(|id| id.starts_with("tx0/python:") || id.starts_with("tx0/secrets:")),
+        "{running:?}"
+    );
 }

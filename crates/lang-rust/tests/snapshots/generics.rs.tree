@@ -1,0 +1,863 @@
+SOURCE_FILE 0..1095
+  FN 0..67
+    FN_KW 0..2 "fn"
+    NAME 3..10
+      IDENT 3..10 "largest"
+    GENERIC_PARAMS 10..32
+      LT 10..11 "<"
+      TYPE_PARAM 11..31
+        NAME 11..12
+          IDENT 11..12 "T"
+        COLON 12..13 ":"
+        TYPE_BOUND_LIST 14..31
+          TYPE_BOUND 14..24
+            PATH_TYPE 14..24
+              PATH 14..24
+                IDENT 14..24 "PartialOrd"
+          PLUS 25..26 "+"
+          TYPE_BOUND 27..31
+            PATH_TYPE 27..31
+              PATH 27..31
+                IDENT 27..31 "Copy"
+      GT 31..32 ">"
+    PARAM_LIST 32..45
+      L_PAREN 32..33 "("
+      PARAM 33..44
+        IDENT_PAT 33..38
+          NAME 33..38
+            IDENT 33..38 "items"
+        COLON 38..39 ":"
+        REF_TYPE 40..44
+          AMP 40..41 "&"
+          SLICE_TYPE 41..44
+            L_BRACK 41..42 "["
+            PATH_TYPE 42..43
+              PATH 42..43
+                IDENT 42..43 "T"
+            R_BRACK 43..44 "]"
+      R_PAREN 44..45 ")"
+    RET_TYPE 46..50
+      THIN_ARROW 46..48 "->"
+      PATH_TYPE 49..50
+        PATH 49..50
+          IDENT 49..50 "T"
+    BLOCK 51..67
+      L_BRACE 51..52 "{"
+      INDEX_EXPR 57..65
+        PATH_EXPR 57..62
+          PATH 57..62
+            IDENT 57..62 "items"
+        L_BRACK 62..63 "["
+        LITERAL 63..64
+          INT 63..64 "0"
+        R_BRACK 64..65 "]"
+      R_BRACE 66..67 "}"
+  FN 69..250
+    FN_KW 69..71 "fn"
+    NAME 72..79
+      IDENT 72..79 "bounded"
+    GENERIC_PARAMS 79..110
+      LT 79..80 "<"
+      LIFETIME_PARAM 80..82
+        LIFETIME 80..82 "'a"
+      COMMA 82..83 ","
+      LIFETIME_PARAM 84..90
+        LIFETIME 84..86 "'b"
+        COLON 86..87 ":"
+        TYPE_BOUND_LIST 88..90
+          TYPE_BOUND 88..90
+            LIFETIME 88..90 "'a"
+      COMMA 90..91 ","
+      TYPE_PARAM 92..93
+        NAME 92..93
+          IDENT 92..93 "T"
+      COMMA 93..94 ","
+      CONST_PARAM 95..109
+        CONST_KW 95..100 "const"
+        NAME 101..102
+          IDENT 101..102 "N"
+        COLON 102..103 ":"
+        PATH_TYPE 104..109
+          PATH 104..109
+            IDENT 104..109 "usize"
+      GT 109..110 ">"
+    PARAM_LIST 110..135
+      L_PAREN 110..111 "("
+      PARAM 111..124
+        IDENT_PAT 111..112
+          NAME 111..112
+            IDENT 111..112 "x"
+        COLON 112..113 ":"
+        REF_TYPE 114..124
+          AMP 114..115 "&"
+          LIFETIME 115..117 "'a"
+          ARRAY_TYPE 118..124
+            L_BRACK 118..119 "["
+            PATH_TYPE 119..120
+              PATH 119..120
+                IDENT 119..120 "T"
+            SEMICOLON 120..121 ";"
+            PATH_EXPR 122..123
+              PATH 122..123
+                IDENT 122..123 "N"
+            R_BRACK 123..124 "]"
+      COMMA 124..125 ","
+      PARAM 126..134
+        IDENT_PAT 126..127
+          NAME 126..127
+            IDENT 126..127 "y"
+        COLON 127..128 ":"
+        REF_TYPE 129..134
+          AMP 129..130 "&"
+          LIFETIME 130..132 "'b"
+          PATH_TYPE 133..134
+            PATH 133..134
+              IDENT 133..134 "T"
+      R_PAREN 134..135 ")"
+    RET_TYPE 136..171
+      THIN_ARROW 136..138 "->"
+      IMPL_TRAIT_TYPE 139..171
+        IMPL_KW 139..143 "impl"
+        TYPE_BOUND_LIST 144..171
+          TYPE_BOUND 144..166
+            PATH_TYPE 144..166
+              PATH 144..166
+                IDENT 144..152 "Iterator"
+                GENERIC_ARGS 152..166
+                  LT 152..153 "<"
+                  ASSOC_TYPE_ARG 153..165
+                    NAME 153..157
+                      IDENT 153..157 "Item"
+                    EQ 158..159 "="
+                    REF_TYPE 160..165
+                      AMP 160..161 "&"
+                      LIFETIME 161..163 "'a"
+                      PATH_TYPE 164..165
+                        PATH 164..165
+                          IDENT 164..165 "T"
+                  GT 165..166 ">"
+          PLUS 167..168 "+"
+          TYPE_BOUND 169..171
+            LIFETIME 169..171 "'a"
+    WHERE_CLAUSE 172..233
+      WHERE_KW 172..177 "where"
+      WHERE_PRED 182..199
+        PATH_TYPE 182..183
+          PATH 182..183
+            IDENT 182..183 "T"
+        COLON 183..184 ":"
+        TYPE_BOUND_LIST 185..199
+          TYPE_BOUND 185..190
+            PATH_TYPE 185..190
+              PATH 185..190
+                IDENT 185..190 "Clone"
+          PLUS 191..192 "+"
+          TYPE_BOUND 193..199
+            QUESTION 193..194 "?"
+            PATH_TYPE 194..199
+              PATH 194..199
+                IDENT 194..199 "Sized"
+      COMMA 199..200 ","
+      WHERE_PRED 205..232
+        FOR_BINDER 205..212
+          FOR_KW 205..208 "for"
+          GENERIC_PARAMS 208..212
+            LT 208..209 "<"
+            LIFETIME_PARAM 209..211
+              LIFETIME 209..211 "'c"
+            GT 211..212 ">"
+        REF_TYPE 213..218
+          AMP 213..214 "&"
+          LIFETIME 214..216 "'c"
+          PATH_TYPE 217..218
+            PATH 217..218
+              IDENT 217..218 "T"
+        COLON 218..219 ":"
+        TYPE_BOUND_LIST 220..232
+          TYPE_BOUND 220..232
+            PATH_TYPE 220..232
+              PATH 220..232
+                IDENT 220..232 "IntoIterator"
+      COMMA 232..233 ","
+    BLOCK 234..250
+      L_BRACE 234..235 "{"
+      METHOD_CALL_EXPR 240..248
+        PATH_EXPR 240..241
+          PATH 240..241
+            IDENT 240..241 "x"
+        DOT 241..242 "."
+        IDENT 242..246 "iter"
+        ARG_LIST 246..248
+          L_PAREN 246..247 "("
+          R_PAREN 247..248 ")"
+      R_BRACE 249..250 "}"
+  STRUCT 252..316
+    STRUCT_KW 252..258 "struct"
+    NAME 259..265
+      IDENT 259..265 "Buffer"
+    GENERIC_PARAMS 265..294
+      LT 265..266 "<"
+      CONST_PARAM 266..285
+        CONST_KW 266..271 "const"
+        NAME 272..273
+          IDENT 272..273 "N"
+        COLON 273..274 ":"
+        PATH_TYPE 275..280
+          PATH 275..280
+            IDENT 275..280 "usize"
+        EQ 281..282 "="
+        LITERAL 283..285
+          INT 283..285 "16"
+      COMMA 285..286 ","
+      TYPE_PARAM 287..293
+        NAME 287..288
+          IDENT 287..288 "T"
+        EQ 289..290 "="
+        PATH_TYPE 291..293
+          PATH 291..293
+            IDENT 291..293 "u8"
+      GT 293..294 ">"
+    RECORD_FIELD_LIST 295..316
+      L_BRACE 295..296 "{"
+      RECORD_FIELD 301..313
+        NAME 301..305
+          IDENT 301..305 "data"
+        COLON 305..306 ":"
+        ARRAY_TYPE 307..313
+          L_BRACK 307..308 "["
+          PATH_TYPE 308..309
+            PATH 308..309
+              IDENT 308..309 "T"
+          SEMICOLON 309..310 ";"
+          PATH_EXPR 311..312
+            PATH 311..312
+              IDENT 311..312 "N"
+          R_BRACK 312..313 "]"
+      COMMA 313..314 ","
+      R_BRACE 315..316 "}"
+  FN 318..391
+    FN_KW 318..320 "fn"
+    NAME 321..327
+      IDENT 321..327 "nested"
+    PARAM_LIST 327..329
+      L_PAREN 327..328 "("
+      R_PAREN 328..329 ")"
+    RET_TYPE 330..353
+      THIN_ARROW 330..332 "->"
+      PATH_TYPE 333..353
+        PATH 333..353
+          IDENT 333..336 "Vec"
+          GENERIC_ARGS 336..353
+            LT 336..337 "<"
+            TYPE_ARG 337..352
+              PATH_TYPE 337..352
+                PATH 337..352
+                  IDENT 337..340 "Vec"
+                  GENERIC_ARGS 340..352
+                    LT 340..341 "<"
+                    TYPE_ARG 341..351
+                      PATH_TYPE 341..351
+                        PATH 341..351
+                          IDENT 341..347 "Option"
+                          GENERIC_ARGS 347..351
+                            LT 347..348 "<"
+                            TYPE_ARG 348..350
+                              PATH_TYPE 348..350
+                                PATH 348..350
+                                  IDENT 348..350 "u8"
+                            GT 350..351 ">"
+                    GT 351..352 ">"
+            GT 352..353 ">"
+    BLOCK 354..391
+      L_BRACE 354..355 "{"
+      CALL_EXPR 360..389
+        PATH_EXPR 360..387
+          PATH 360..387
+            IDENT 360..363 "Vec"
+            COLON2 363..365 "::"
+            GENERIC_ARGS 365..382
+              LT 365..366 "<"
+              TYPE_ARG 366..381
+                PATH_TYPE 366..381
+                  PATH 366..381
+                    IDENT 366..369 "Vec"
+                    GENERIC_ARGS 369..381
+                      LT 369..370 "<"
+                      TYPE_ARG 370..380
+                        PATH_TYPE 370..380
+                          PATH 370..380
+                            IDENT 370..376 "Option"
+                            GENERIC_ARGS 376..380
+                              LT 376..377 "<"
+                              TYPE_ARG 377..379
+                                PATH_TYPE 377..379
+                                  PATH 377..379
+                                    IDENT 377..379 "u8"
+                              GT 379..380 ">"
+                      GT 380..381 ">"
+              GT 381..382 ">"
+            COLON2 382..384 "::"
+            IDENT 384..387 "new"
+        ARG_LIST 387..389
+          L_PAREN 387..388 "("
+          R_PAREN 388..389 ")"
+      R_BRACE 390..391 "}"
+  FN 393..519
+    FN_KW 393..395 "fn"
+    NAME 396..404
+      IDENT 396..404 "closures"
+    GENERIC_PARAMS 404..407
+      LT 404..405 "<"
+      TYPE_PARAM 405..406
+        NAME 405..406
+          IDENT 405..406 "F"
+      GT 406..407 ">"
+    PARAM_LIST 407..413
+      L_PAREN 407..408 "("
+      PARAM 408..412
+        IDENT_PAT 408..409
+          NAME 408..409
+            IDENT 408..409 "f"
+        COLON 409..410 ":"
+        PATH_TYPE 411..412
+          PATH 411..412
+            IDENT 411..412 "F"
+      R_PAREN 412..413 ")"
+    RET_TYPE 414..455
+      THIN_ARROW 414..416 "->"
+      PATH_TYPE 417..455
+        PATH 417..455
+          IDENT 417..420 "Box"
+          GENERIC_ARGS 420..455
+            LT 420..421 "<"
+            TYPE_ARG 421..454
+              DYN_TRAIT_TYPE 421..454
+                DYN_KW 421..424 "dyn"
+                TYPE_BOUND_LIST 425..454
+                  TYPE_BOUND 425..454
+                    PATH_TYPE 425..454
+                      PATH 425..454
+                        IDENT 425..427 "Fn"
+                        PAREN_ARGS 427..431
+                          L_PAREN 427..428 "("
+                          PATH_TYPE 428..430
+                            PATH 428..430
+                              IDENT 428..430 "u8"
+                          R_PAREN 430..431 ")"
+                        RET_TYPE 432..454
+                          THIN_ARROW 432..434 "->"
+                          DYN_TRAIT_TYPE 435..454
+                            PATH_TYPE 435..437
+                              PATH 435..437
+                                IDENT 435..437 "u8"
+                            PLUS 438..439 "+"
+                            TYPE_BOUND 440..444
+                              PATH_TYPE 440..444
+                                PATH 440..444
+                                  IDENT 440..444 "Send"
+                            PLUS 445..446 "+"
+                            TYPE_BOUND 447..454
+                              LIFETIME 447..454 "'static"
+            GT 454..455 ">"
+    WHERE_CLAUSE 456..484
+      WHERE_KW 456..461 "where"
+      WHERE_PRED 466..483
+        PATH_TYPE 466..467
+          PATH 466..467
+            IDENT 466..467 "F"
+        COLON 467..468 ":"
+        TYPE_BOUND_LIST 469..483
+          TYPE_BOUND 469..483
+            PATH_TYPE 469..483
+              PATH 469..483
+                IDENT 469..475 "FnOnce"
+                PAREN_ARGS 475..477
+                  L_PAREN 475..476 "("
+                  R_PAREN 476..477 ")"
+                RET_TYPE 478..483
+                  THIN_ARROW 478..480 "->"
+                  PATH_TYPE 481..483
+                    PATH 481..483
+                      IDENT 481..483 "u8"
+      COMMA 483..484 ","
+    BLOCK 485..519
+      L_BRACE 485..486 "{"
+      CALL_EXPR 491..517
+        PATH_EXPR 491..499
+          PATH 491..499
+            IDENT 491..494 "Box"
+            COLON2 494..496 "::"
+            IDENT 496..499 "new"
+        ARG_LIST 499..517
+          L_PAREN 499..500 "("
+          CLOSURE_EXPR 500..516
+            MOVE_KW 500..504 "move"
+            CLOSURE_PARAMS 505..508
+              PIPE 505..506 "|"
+              PARAM 506..507
+                IDENT_PAT 506..507
+                  NAME 506..507
+                    IDENT 506..507 "x"
+              PIPE 507..508 "|"
+            BIN_EXPR 509..516
+              PATH_EXPR 509..510
+                PATH 509..510
+                  IDENT 509..510 "x"
+              PLUS 511..512 "+"
+              CALL_EXPR 513..516
+                PATH_EXPR 513..514
+                  PATH 513..514
+                    IDENT 513..514 "f"
+                ARG_LIST 514..516
+                  L_PAREN 514..515 "("
+                  R_PAREN 515..516 ")"
+          R_PAREN 516..517 ")"
+      R_BRACE 518..519 "}"
+  FN 521..589
+    FN_KW 521..523 "fn"
+    NAME 524..533
+      IDENT 524..533 "qualified"
+    GENERIC_PARAMS 533..546
+      LT 533..534 "<"
+      TYPE_PARAM 534..545
+        NAME 534..535
+          IDENT 534..535 "I"
+        COLON 535..536 ":"
+        TYPE_BOUND_LIST 537..545
+          TYPE_BOUND 537..545
+            PATH_TYPE 537..545
+              PATH 537..545
+                IDENT 537..545 "Iterator"
+      GT 545..546 ">"
+    PARAM_LIST 546..548
+      L_PAREN 546..547 "("
+      R_PAREN 547..548 ")"
+    RET_TYPE 549..573
+      THIN_ARROW 549..551 "->"
+      PATH_TYPE 552..573
+        PATH 552..573
+          QUALIFIER 552..567
+            LT 552..553 "<"
+            PATH_TYPE 553..554
+              PATH 553..554
+                IDENT 553..554 "I"
+            AS_KW 555..557 "as"
+            PATH 558..566
+              IDENT 558..566 "Iterator"
+            GT 566..567 ">"
+          COLON2 567..569 "::"
+          IDENT 569..573 "Item"
+    BLOCK 574..589
+      L_BRACE 574..575 "{"
+      MACRO_CALL 580..587
+        PATH 580..584
+          IDENT 580..584 "todo"
+        BANG 584..585 "!"
+        MACRO_ARGS 585..587
+          L_PAREN 585..586 "("
+          R_PAREN 586..587 ")"
+      R_BRACE 588..589 "}"
+  FN 591..673
+    FN_KW 591..593 "fn"
+    NAME 594..599
+      IDENT 594..599 "assoc"
+    GENERIC_PARAMS 599..625
+      LT 599..600 "<"
+      TYPE_PARAM 600..624
+        NAME 600..601
+          IDENT 600..601 "T"
+        COLON 601..602 ":"
+        TYPE_BOUND_LIST 603..624
+          TYPE_BOUND 603..624
+            PATH_TYPE 603..624
+              PATH 603..624
+                IDENT 603..611 "Iterator"
+                GENERIC_ARGS 611..624
+                  LT 611..612 "<"
+                  ASSOC_TYPE_ARG 612..623
+                    NAME 612..616
+                      IDENT 612..616 "Item"
+                    COLON 616..617 ":"
+                    TYPE_BOUND_LIST 618..623
+                      TYPE_BOUND 618..623
+                        PATH_TYPE 618..623
+                          PATH 618..623
+                            IDENT 618..623 "Clone"
+                  GT 623..624 ">"
+      GT 624..625 ">"
+    PARAM_LIST 625..631
+      L_PAREN 625..626 "("
+      PARAM 626..630
+        IDENT_PAT 626..627
+          NAME 626..627
+            IDENT 626..627 "t"
+        COLON 627..628 ":"
+        PATH_TYPE 629..630
+          PATH 629..630
+            IDENT 629..630 "T"
+      R_PAREN 630..631 ")"
+    RET_TYPE 632..640
+      THIN_ARROW 632..634 "->"
+      PATH_TYPE 635..640
+        PATH 635..640
+          IDENT 635..640 "usize"
+    WHERE_CLAUSE 641..663
+      WHERE_KW 641..646 "where"
+      WHERE_PRED 647..663
+        PATH_TYPE 647..654
+          PATH 647..654
+            IDENT 647..648 "T"
+            COLON2 648..650 "::"
+            IDENT 650..654 "Item"
+        COLON 654..655 ":"
+        TYPE_BOUND_LIST 656..663
+          TYPE_BOUND 656..663
+            PATH_TYPE 656..663
+              PATH 656..663
+                IDENT 656..663 "Default"
+    BLOCK 664..673
+      L_BRACE 664..665 "{"
+      LITERAL 670..671
+        INT 670..671 "0"
+      R_BRACE 672..673 "}"
+  FN 675..936
+    FN_KW 675..677 "fn"
+    NAME 678..687
+      IDENT 678..687 "turbofish"
+    PARAM_LIST 687..689
+      L_PAREN 687..688 "("
+      R_PAREN 688..689 ")"
+    BLOCK 690..936
+      L_BRACE 690..691 "{"
+      LET_STMT 696..731
+        LET_KW 696..699 "let"
+        IDENT_PAT 700..701
+          NAME 700..701
+            IDENT 700..701 "v"
+        EQ 702..703 "="
+        METHOD_CALL_EXPR 704..730
+          METHOD_CALL_EXPR 704..721
+            LITERAL 704..707
+              STRING 704..707 "\"1\""
+            DOT 707..708 "."
+            IDENT 708..713 "parse"
+            COLON2 713..715 "::"
+            GENERIC_ARGS 715..719
+              LT 715..716 "<"
+              TYPE_ARG 716..718
+                PATH_TYPE 716..718
+                  PATH 716..718
+                    IDENT 716..718 "u8"
+              GT 718..719 ">"
+            ARG_LIST 719..721
+              L_PAREN 719..720 "("
+              R_PAREN 720..721 ")"
+          DOT 721..722 "."
+          IDENT 722..728 "unwrap"
+          ARG_LIST 728..730
+            L_PAREN 728..729 "("
+            R_PAREN 729..730 ")"
+        SEMICOLON 730..731 ";"
+      LET_STMT 736..779
+        LET_KW 736..739 "let"
+        IDENT_PAT 740..741
+          NAME 740..741
+            IDENT 740..741 "c"
+        COLON 741..742 ":"
+        PATH_TYPE 743..749
+          PATH 743..749
+            IDENT 743..746 "Vec"
+            GENERIC_ARGS 746..749
+              LT 746..747 "<"
+              TYPE_ARG 747..748
+                INFER_TYPE 747..748
+                  UNDERSCORE 747..748 "_"
+              GT 748..749 ">"
+        EQ 750..751 "="
+        METHOD_CALL_EXPR 752..778
+          PAREN_EXPR 752..758
+            L_PAREN 752..753 "("
+            RANGE_EXPR 753..757
+              LITERAL 753..754
+                INT 753..754 "0"
+              DOT2 754..756 ".."
+              LITERAL 756..757
+                INT 756..757 "3"
+            R_PAREN 757..758 ")"
+          DOT 758..759 "."
+          IDENT 759..766 "collect"
+          COLON2 766..768 "::"
+          GENERIC_ARGS 768..776
+            LT 768..769 "<"
+            TYPE_ARG 769..775
+              PATH_TYPE 769..775
+                PATH 769..775
+                  IDENT 769..772 "Vec"
+                  GENERIC_ARGS 772..775
+                    LT 772..773 "<"
+                    TYPE_ARG 773..774
+                      INFER_TYPE 773..774
+                        UNDERSCORE 773..774 "_"
+                    GT 774..775 ">"
+            GT 775..776 ">"
+          ARG_LIST 776..778
+            L_PAREN 776..777 "("
+            R_PAREN 777..778 ")"
+        SEMICOLON 778..779 ";"
+      LET_STMT 784..813
+        LET_KW 784..787 "let"
+        IDENT_PAT 788..789
+          NAME 788..789
+            IDENT 788..789 "s"
+        EQ 790..791 "="
+        CALL_EXPR 792..812
+          PATH_EXPR 792..810
+            PATH 792..810
+              IDENT 792..799 "size_of"
+              COLON2 799..801 "::"
+              GENERIC_ARGS 801..810
+                LT 801..802 "<"
+                TYPE_ARG 802..809
+                  ARRAY_TYPE 802..809
+                    L_BRACK 802..803 "["
+                    PATH_TYPE 803..805
+                      PATH 803..805
+                        IDENT 803..805 "u8"
+                    SEMICOLON 805..806 ";"
+                    LITERAL 807..808
+                      INT 807..808 "4"
+                    R_BRACK 808..809 "]"
+                GT 809..810 ">"
+          ARG_LIST 810..812
+            L_PAREN 810..811 "("
+            R_PAREN 811..812 ")"
+        SEMICOLON 812..813 ";"
+      LET_STMT 818..857
+        LET_KW 818..821 "let"
+        IDENT_PAT 822..823
+          NAME 822..823
+            IDENT 822..823 "b"
+        COLON 823..824 ":"
+        PATH_TYPE 825..842
+          PATH 825..842
+            IDENT 825..831 "Buffer"
+            GENERIC_ARGS 831..842
+              LT 831..832 "<"
+              CONST_ARG 832..841
+                BLOCK 832..841
+                  L_BRACE 832..833 "{"
+                  BIN_EXPR 834..839
+                    LITERAL 834..835
+                      INT 834..835 "4"
+                    PLUS 836..837 "+"
+                    LITERAL 838..839
+                      INT 838..839 "4"
+                  R_BRACE 840..841 "}"
+              GT 841..842 ">"
+        EQ 843..844 "="
+        CALL_EXPR 845..856
+          PATH_EXPR 845..854
+            PATH 845..854
+              IDENT 845..849 "make"
+              COLON2 849..851 "::"
+              GENERIC_ARGS 851..854
+                LT 851..852 "<"
+                CONST_ARG 852..853
+                  LITERAL 852..853
+                    INT 852..853 "8"
+                GT 853..854 ">"
+          ARG_LIST 854..856
+            L_PAREN 854..855 "("
+            R_PAREN 855..856 ")"
+        SEMICOLON 856..857 ";"
+      LET_STMT 862..889
+        LET_KW 862..865 "let"
+        IDENT_PAT 866..867
+          NAME 866..867
+            IDENT 866..867 "x"
+        COLON 867..868 ":"
+        PATH_TYPE 869..876
+          PATH 869..876
+            IDENT 869..872 "Vec"
+            GENERIC_ARGS 872..876
+              LT 872..873 "<"
+              TYPE_ARG 873..875
+                PATH_TYPE 873..875
+                  PATH 873..875
+                    IDENT 873..875 "u8"
+              GT 875..876 ">"
+        EQ 876..877 "="
+        CALL_EXPR 878..888
+          PATH_EXPR 878..886
+            PATH 878..886
+              IDENT 878..881 "Vec"
+              COLON2 881..883 "::"
+              IDENT 883..886 "new"
+          ARG_LIST 886..888
+            L_PAREN 886..887 "("
+            R_PAREN 887..888 ")"
+        SEMICOLON 888..889 ";"
+      LET_STMT 894..934
+        LET_KW 894..897 "let"
+        IDENT_PAT 898..899
+          NAME 898..899
+            IDENT 898..899 "n"
+        EQ 900..901 "="
+        CALL_EXPR 902..933
+          PATH_EXPR 902..931
+            PATH 902..931
+              QUALIFIER 902..922
+                LT 902..903 "<"
+                PATH_TYPE 903..910
+                  PATH 903..910
+                    IDENT 903..906 "Vec"
+                    GENERIC_ARGS 906..910
+                      LT 906..907 "<"
+                      TYPE_ARG 907..909
+                        PATH_TYPE 907..909
+                          PATH 907..909
+                            IDENT 907..909 "u8"
+                      GT 909..910 ">"
+                AS_KW 911..913 "as"
+                PATH 914..921
+                  IDENT 914..921 "Default"
+                GT 921..922 ">"
+              COLON2 922..924 "::"
+              IDENT 924..931 "default"
+          ARG_LIST 931..933
+            L_PAREN 931..932 "("
+            R_PAREN 932..933 ")"
+        SEMICOLON 933..934 ";"
+      R_BRACE 935..936 "}"
+  FN 938..1033
+    FN_KW 938..940 "fn"
+    NAME 941..945
+      IDENT 941..945 "ptrs"
+    PARAM_LIST 945..1030
+      L_PAREN 945..946 "("
+      PARAM 946..961
+        IDENT_PAT 946..947
+          NAME 946..947
+            IDENT 946..947 "f"
+        COLON 947..948 ":"
+        FN_PTR_TYPE 949..961
+          FN_KW 949..951 "fn"
+          PARAM_LIST 951..955
+            L_PAREN 951..952 "("
+            PARAM 952..954
+              PATH_TYPE 952..954
+                PATH 952..954
+                  IDENT 952..954 "u8"
+            R_PAREN 954..955 ")"
+          RET_TYPE 956..961
+            THIN_ARROW 956..958 "->"
+            PATH_TYPE 959..961
+              PATH 959..961
+                IDENT 959..961 "u8"
+      COMMA 961..962 ","
+      PARAM 963..1006
+        IDENT_PAT 963..964
+          NAME 963..964
+            IDENT 963..964 "g"
+        COLON 964..965 ":"
+        FN_PTR_TYPE 966..1006
+          UNSAFE_KW 966..972 "unsafe"
+          ABI 973..983
+            EXTERN_KW 973..979 "extern"
+            STRING 980..983 "\"C\""
+          FN_KW 984..986 "fn"
+          PARAM_LIST 986..1006
+            L_PAREN 986..987 "("
+            PARAM 987..996
+              PTR_TYPE 987..996
+                STAR 987..988 "*"
+                CONST_KW 988..993 "const"
+                PATH_TYPE 994..996
+                  PATH 994..996
+                    IDENT 994..996 "u8"
+            COMMA 996..997 ","
+            PARAM 998..1005
+              PTR_TYPE 998..1005
+                STAR 998..999 "*"
+                MUT_KW 999..1002 "mut"
+                PATH_TYPE 1003..1005
+                  PATH 1003..1005
+                    IDENT 1003..1005 "u8"
+            R_PAREN 1005..1006 ")"
+      COMMA 1006..1007 ","
+      PARAM 1008..1029
+        IDENT_PAT 1008..1009
+          NAME 1008..1009
+            IDENT 1008..1009 "h"
+        COLON 1009..1010 ":"
+        FOR_TYPE 1011..1029
+          FOR_BINDER 1011..1018
+            FOR_KW 1011..1014 "for"
+            GENERIC_PARAMS 1014..1018
+              LT 1014..1015 "<"
+              LIFETIME_PARAM 1015..1017
+                LIFETIME 1015..1017 "'a"
+              GT 1017..1018 ">"
+          FN_PTR_TYPE 1019..1029
+            FN_KW 1019..1021 "fn"
+            PARAM_LIST 1021..1029
+              L_PAREN 1021..1022 "("
+              PARAM 1022..1028
+                REF_TYPE 1022..1028
+                  AMP 1022..1023 "&"
+                  LIFETIME 1023..1025 "'a"
+                  PATH_TYPE 1026..1028
+                    PATH 1026..1028
+                      IDENT 1026..1028 "u8"
+              R_PAREN 1028..1029 ")"
+      R_PAREN 1029..1030 ")"
+    BLOCK 1031..1033
+      L_BRACE 1031..1032 "{"
+      R_BRACE 1032..1033 "}"
+  FN 1035..1094
+    FN_KW 1035..1037 "fn"
+    NAME 1038..1045
+      IDENT 1038..1045 "precise"
+    GENERIC_PARAMS 1045..1049
+      LT 1045..1046 "<"
+      LIFETIME_PARAM 1046..1048
+        LIFETIME 1046..1048 "'a"
+      GT 1048..1049 ">"
+    PARAM_LIST 1049..1060
+      L_PAREN 1049..1050 "("
+      PARAM 1050..1059
+        IDENT_PAT 1050..1051
+          NAME 1050..1051
+            IDENT 1050..1051 "x"
+        COLON 1051..1052 ":"
+        REF_TYPE 1053..1059
+          AMP 1053..1054 "&"
+          LIFETIME 1054..1056 "'a"
+          PATH_TYPE 1057..1059
+            PATH 1057..1059
+              IDENT 1057..1059 "u8"
+      R_PAREN 1059..1060 ")"
+    RET_TYPE 1061..1084
+      THIN_ARROW 1061..1063 "->"
+      IMPL_TRAIT_TYPE 1064..1084
+        IMPL_KW 1064..1068 "impl"
+        TYPE_BOUND_LIST 1069..1084
+          TYPE_BOUND 1069..1074
+            PATH_TYPE 1069..1074
+              PATH 1069..1074
+                IDENT 1069..1074 "Sized"
+          PLUS 1075..1076 "+"
+          TYPE_BOUND 1077..1084
+            USE_KW 1077..1080 "use"
+            GENERIC_ARGS 1080..1084
+              LT 1080..1081 "<"
+              LIFETIME_ARG 1081..1083
+                LIFETIME 1081..1083 "'a"
+              GT 1083..1084 ">"
+    BLOCK 1085..1094
+      L_BRACE 1085..1086 "{"
+      PATH_EXPR 1091..1092
+        PATH 1091..1092
+          IDENT 1091..1092 "x"
+      R_BRACE 1093..1094 "}"
+  EOF 1095..1095 ""

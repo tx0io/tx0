@@ -1,0 +1,543 @@
+SOURCE_FILE 0..1573
+  INLINE_HTML_STMT 0..5
+    OPEN_TAG 0..5 "<?php"
+  DECLARE_STMT 6..30
+    DECLARE_KW 6..13 "declare"
+    L_PAREN 13..14 "("
+    DECLARE_ITEM 14..28
+      IDENT 14..26 "strict_types"
+      EQ 26..27 "="
+      LITERAL 27..28
+        INT 27..28 "1"
+    R_PAREN 28..29 ")"
+    SEMICOLON 29..30 ";"
+  NAMESPACE_DECL 32..52
+    NAMESPACE_KW 32..41 "namespace"
+    QUALIFIED_NAME 42..51 "App\\Model"
+    SEMICOLON 51..52 ";"
+  USE_DECL 54..102
+    USE_KW 54..57 "use"
+    USE_GROUP 58..101
+      QUALIFIED_NAME 58..71 "App\\Contracts"
+      BACKSLASH 71..72 "\\"
+      L_BRACE 72..73 "{"
+      USE_ITEM 73..82
+        IDENT 73..82 "Arrayable"
+      COMMA 82..83 ","
+      USE_ITEM 84..100
+        IDENT 84..92 "Jsonable"
+        AS_KW 93..95 "as"
+        NAME 96..100
+          IDENT 96..100 "Json"
+      R_BRACE 100..101 "}"
+    SEMICOLON 101..102 ";"
+  USE_DECL 103..123
+    USE_KW 103..106 "use"
+    FUNCTION_KW 107..115 "function"
+    USE_ITEM 116..122
+      IDENT 116..122 "strlen"
+    SEMICOLON 122..123 ";"
+  USE_DECL 124..142
+    USE_KW 124..127 "use"
+    CONST_KW 128..133 "const"
+    USE_ITEM 134..141
+      IDENT 134..141 "PHP_EOL"
+    SEMICOLON 141..142 ";"
+  CLASS_DECL 144..983
+    ATTRIBUTE_LIST 144..183
+      ATTR_OPEN 144..146 "#["
+      ATTRIBUTE 146..182
+        QUALIFIED_NAME 146..156 "\\Attribute"
+        ARG_LIST 156..182
+          L_PAREN 156..157 "("
+          CLASS_CONST 157..181
+            NAME_EXPR 157..167
+              QUALIFIED_NAME 157..167 "\\Attribute"
+            COLON2 167..169 "::"
+            IDENT 169..181 "TARGET_CLASS"
+          R_PAREN 181..182 ")"
+      R_BRACK 182..183 "]"
+    MODIFIERS 184..198
+      FINAL_KW 184..189 "final"
+      READONLY_KW 190..198 "readonly"
+    CLASS_KW 199..204 "class"
+    NAME 205..209
+      IDENT 205..209 "User"
+    EXTENDS_CLAUSE 210..222
+      EXTENDS_KW 210..217 "extends"
+      NAMED_TYPE 218..222
+        IDENT 218..222 "Base"
+    IMPLEMENTS_CLAUSE 223..255
+      IMPLEMENTS_KW 223..233 "implements"
+      NAMED_TYPE 234..243
+        IDENT 234..243 "Arrayable"
+      COMMA 243..244 ","
+      NAMED_TYPE 245..255
+        QUALIFIED_NAME 245..255 "\\Countable"
+    CLASS_BODY 256..983
+      L_BRACE 256..257 "{"
+      TRAIT_USE 262..381
+        USE_KW 262..265 "use"
+        NAMED_TYPE 266..275
+          IDENT 266..275 "HasEvents"
+        COMMA 275..276 ","
+        NAMED_TYPE 277..285
+          IDENT 277..285 "Loggable"
+        L_BRACE 286..287 "{"
+        TRAIT_RULE 296..330
+          IDENT 296..305 "HasEvents"
+          COLON2 305..307 "::"
+          IDENT 307..310 "log"
+          INSTEADOF_KW 311..320 "insteadof"
+          IDENT 321..329 "Loggable"
+          SEMICOLON 329..330 ";"
+        TRAIT_RULE 339..375
+          IDENT 339..347 "Loggable"
+          COLON2 347..349 "::"
+          IDENT 349..352 "log"
+          AS_KW 353..355 "as"
+          PROTECTED_KW 356..365 "protected"
+          IDENT 366..374 "writeLog"
+          SEMICOLON 374..375 ";"
+        R_BRACE 380..381 "}"
+      CONST_DECL 387..423
+        MODIFIERS 387..393
+          PUBLIC_KW 387..393 "public"
+        CONST_KW 394..399 "const"
+        NAMED_TYPE 400..406
+          IDENT 400..406 "string"
+        CONST_ITEM 407..422
+          NAME 407..412
+            IDENT 407..412 "TABLE"
+          EQ 413..414 "="
+          LITERAL 415..422
+            STRING 415..422 "'users'"
+        SEMICOLON 422..423 ";"
+      PROPERTY_DECL 428..466
+        MODIFIERS 428..442
+          PRIVATE_KW 428..435 "private"
+          STATIC_KW 436..442 "static"
+        NULLABLE_TYPE 443..448
+          QUESTION 443..444 "?"
+          NAMED_TYPE 444..448
+            IDENT 444..448 "self"
+        PROPERTY_ITEM 449..465
+          VARIABLE 449..458
+            VAR_NAME 449..458 "$instance"
+          EQ 459..460 "="
+          LITERAL 461..465
+            NULL_KW 461..465 "null"
+        SEMICOLON 465..466 ";"
+      PROPERTY_DECL 471..508
+        MODIFIERS 471..490
+          PUBLIC_KW 471..477 "public"
+          PRIVATE_KW 478..485 "private"
+          L_PAREN 485..486 "("
+          IDENT 486..489 "set"
+          R_PAREN 489..490 ")"
+        NAMED_TYPE 491..494
+          IDENT 491..494 "int"
+        PROPERTY_ITEM 495..507
+          VARIABLE 495..503
+            VAR_NAME 495..503 "$version"
+          EQ 504..505 "="
+          LITERAL 506..507
+            INT 506..507 "1"
+        SEMICOLON 507..508 ";"
+      PROPERTY_DECL 513..642
+        MODIFIERS 513..519
+          PUBLIC_KW 513..519 "public"
+        NAMED_TYPE 520..526
+          IDENT 520..526 "string"
+        PROPERTY_ITEM 527..642
+          VARIABLE 527..533
+            VAR_NAME 527..533 "$label"
+          PROPERTY_HOOKS 534..642
+            L_BRACE 534..535 "{"
+            PROPERTY_HOOK 544..576
+              IDENT 544..547 "get"
+              FAT_ARROW 548..550 "=>"
+              CALL_EXPR 551..575
+                NAME_EXPR 551..561
+                  IDENT 551..561 "strtoupper"
+                ARG_LIST 561..575
+                  L_PAREN 561..562 "("
+                  PROPERTY_FETCH 562..574
+                    VARIABLE 562..567
+                      VAR_NAME 562..567 "$this"
+                    ARROW 567..569 "->"
+                    IDENT 569..574 "label"
+                  R_PAREN 574..575 ")"
+              SEMICOLON 575..576 ";"
+            PROPERTY_HOOK 585..636
+              IDENT 585..588 "set"
+              PARAM_LIST 588..603
+                L_PAREN 588..589 "("
+                PARAM 589..602
+                  NAMED_TYPE 589..595
+                    IDENT 589..595 "string"
+                  VARIABLE 596..602
+                    VAR_NAME 596..602 "$value"
+                R_PAREN 602..603 ")"
+              BLOCK 604..636
+                L_BRACE 604..605 "{"
+                EXPR_STMT 606..634
+                  ASSIGN_EXPR 606..633
+                    PROPERTY_FETCH 606..618
+                      VARIABLE 606..611
+                        VAR_NAME 606..611 "$this"
+                      ARROW 611..613 "->"
+                      IDENT 613..618 "label"
+                    EQ 619..620 "="
+                    CALL_EXPR 621..633
+                      NAME_EXPR 621..625
+                        IDENT 621..625 "trim"
+                      ARG_LIST 625..633
+                        L_PAREN 625..626 "("
+                        VARIABLE 626..632
+                          VAR_NAME 626..632 "$value"
+                        R_PAREN 632..633 ")"
+                  SEMICOLON 633..634 ";"
+                R_BRACE 635..636 "}"
+            R_BRACE 641..642 "}"
+      METHOD_DECL 648..801
+        MODIFIERS 648..654
+          PUBLIC_KW 648..654 "public"
+        FUNCTION_KW 655..663 "function"
+        NAME 664..675
+          IDENT 664..675 "__construct"
+        PARAM_LIST 675..798
+          L_PAREN 675..676 "("
+          PARAM 685..700
+            MODIFIERS 685..692
+              PRIVATE_KW 685..692 "private"
+            NAMED_TYPE 693..696
+              IDENT 693..696 "int"
+            VARIABLE 697..700
+              VAR_NAME 697..700 "$id"
+          COMMA 700..701 ","
+          PARAM 710..762
+            ATTRIBUTE_LIST 710..732
+              ATTR_OPEN 710..712 "#["
+              ATTRIBUTE 712..731
+                QUALIFIED_NAME 712..731 "\\SensitiveParameter"
+              R_BRACK 731..732 "]"
+            MODIFIERS 733..742
+              PROTECTED_KW 733..742 "protected"
+            NAMED_TYPE 743..749
+              IDENT 743..749 "string"
+            VARIABLE 750..757
+              VAR_NAME 750..757 "$secret"
+            EQ 758..759 "="
+            LITERAL 760..762
+              STRING 760..762 "''"
+          COMMA 762..763 ","
+          PARAM 772..791
+            UNION_TYPE 772..782
+              NAMED_TYPE 772..775
+                IDENT 772..775 "int"
+              PIPE 775..776 "|"
+              NAMED_TYPE 776..782
+                IDENT 776..782 "string"
+            DOT3 783..786 "..."
+            VARIABLE 786..791
+              VAR_NAME 786..791 "$tags"
+          COMMA 791..792 ","
+          R_PAREN 797..798 ")"
+        BLOCK 799..801
+          L_BRACE 799..800 "{"
+          R_BRACE 800..801 "}"
+      METHOD_DECL 807..850
+        MODIFIERS 807..825
+          ABSTRACT_KW 807..815 "abstract"
+          PROTECTED_KW 816..825 "protected"
+        FUNCTION_KW 826..834 "function"
+        NAME 835..839
+          LIST_KW 835..839 "list"
+        PARAM_LIST 839..841
+          L_PAREN 839..840 "("
+          R_PAREN 840..841 ")"
+        RETURN_TYPE 841..849
+          COLON 841..842 ":"
+          NAMED_TYPE 843..849
+            STATIC_KW 843..849 "static"
+        SEMICOLON 849..850 ";"
+      METHOD_DECL 856..981
+        MODIFIERS 856..869
+          PUBLIC_KW 856..862 "public"
+          STATIC_KW 863..869 "static"
+        FUNCTION_KW 870..878 "function"
+        AMP 879..880 "&"
+        NAME 880..883
+          NEW_KW 880..883 "new"
+        PARAM_LIST 883..925
+          L_PAREN 883..884 "("
+          PARAM 884..896
+            NULLABLE_TYPE 884..890
+              QUESTION 884..885 "?"
+              NAMED_TYPE 885..890
+                ARRAY_KW 885..890 "array"
+            VARIABLE 891..896
+              VAR_NAME 891..896 "$data"
+          COMMA 896..897 ","
+          PARAM 898..907
+            INTERSECTION_TYPE 898..901
+              NAMED_TYPE 898..899
+                IDENT 898..899 "A"
+              AMP 899..900 "&"
+              NAMED_TYPE 900..901
+                IDENT 900..901 "B"
+            VARIABLE 902..907
+              VAR_NAME 902..907 "$both"
+          COMMA 907..908 ","
+          PARAM 909..924
+            UNION_TYPE 909..919
+              PAREN_TYPE 909..914
+                L_PAREN 909..910 "("
+                INTERSECTION_TYPE 910..913
+                  NAMED_TYPE 910..911
+                    IDENT 910..911 "A"
+                  AMP 911..912 "&"
+                  NAMED_TYPE 912..913
+                    IDENT 912..913 "B"
+                R_PAREN 913..914 ")"
+              PIPE 914..915 "|"
+              NAMED_TYPE 915..919
+                NULL_KW 915..919 "null"
+            VARIABLE 920..924
+              VAR_NAME 920..924 "$dnf"
+          R_PAREN 924..925 ")"
+        RETURN_TYPE 925..932
+          COLON 925..926 ":"
+          NAMED_TYPE 927..932
+            IDENT 927..932 "never"
+        BLOCK 937..981
+          L_BRACE 937..938 "{"
+          EXPR_STMT 947..975
+            THROW_EXPR 947..974
+              THROW_KW 947..952 "throw"
+              NEW_EXPR 953..974
+                NEW_KW 953..956 "new"
+                NAME_EXPR 957..972
+                  QUALIFIED_NAME 957..972 "\\LogicException"
+                ARG_LIST 972..974
+                  L_PAREN 972..973 "("
+                  R_PAREN 973..974 ")"
+            SEMICOLON 974..975 ";"
+          R_BRACE 980..981 "}"
+      R_BRACE 982..983 "}"
+  INTERFACE_DECL 985..1079
+    INTERFACE_KW 985..994 "interface"
+    NAME 995..1000
+      IDENT 995..1000 "Shape"
+    EXTENDS_CLAUSE 1001..1019
+      EXTENDS_KW 1001..1008 "extends"
+      NAMED_TYPE 1009..1019
+        QUALIFIED_NAME 1009..1019 "\\Countable"
+    CLASS_BODY 1020..1079
+      L_BRACE 1020..1021 "{"
+      CONST_DECL 1026..1042
+        CONST_KW 1026..1031 "const"
+        CONST_ITEM 1032..1041
+          NAME 1032..1037
+            IDENT 1032..1037 "SIDES"
+          EQ 1038..1039 "="
+          LITERAL 1040..1041
+            INT 1040..1041 "0"
+        SEMICOLON 1041..1042 ";"
+      METHOD_DECL 1047..1077
+        MODIFIERS 1047..1053
+          PUBLIC_KW 1047..1053 "public"
+        FUNCTION_KW 1054..1062 "function"
+        NAME 1063..1067
+          IDENT 1063..1067 "area"
+        PARAM_LIST 1067..1069
+          L_PAREN 1067..1068 "("
+          R_PAREN 1068..1069 ")"
+        RETURN_TYPE 1069..1076
+          COLON 1069..1070 ":"
+          NAMED_TYPE 1071..1076
+            IDENT 1071..1076 "float"
+        SEMICOLON 1076..1077 ";"
+      R_BRACE 1078..1079 "}"
+  TRAIT_DECL 1081..1150
+    TRAIT_KW 1081..1086 "trait"
+    NAME 1087..1093
+      IDENT 1087..1093 "Greets"
+    CLASS_BODY 1094..1150
+      L_BRACE 1094..1095 "{"
+      METHOD_DECL 1100..1148
+        MODIFIERS 1100..1106
+          PUBLIC_KW 1100..1106 "public"
+        FUNCTION_KW 1107..1115 "function"
+        NAME 1116..1121
+          IDENT 1116..1121 "hello"
+        PARAM_LIST 1121..1123
+          L_PAREN 1121..1122 "("
+          R_PAREN 1122..1123 ")"
+        RETURN_TYPE 1123..1131
+          COLON 1123..1124 ":"
+          NAMED_TYPE 1125..1131
+            IDENT 1125..1131 "string"
+        BLOCK 1132..1148
+          L_BRACE 1132..1133 "{"
+          RETURN_STMT 1134..1146
+            RETURN_KW 1134..1140 "return"
+            LITERAL 1141..1145
+              STRING 1141..1145 "'hi'"
+            SEMICOLON 1145..1146 ";"
+          R_BRACE 1147..1148 "}"
+      R_BRACE 1149..1150 "}"
+  ENUM_DECL 1152..1402
+    IDENT 1152..1156 "enum"
+    NAME 1157..1161
+      IDENT 1157..1161 "Suit"
+    COLON 1161..1162 ":"
+    NAMED_TYPE 1163..1169
+      IDENT 1163..1169 "string"
+    IMPLEMENTS_CLAUSE 1170..1189
+      IMPLEMENTS_KW 1170..1180 "implements"
+      NAMED_TYPE 1181..1189
+        IDENT 1181..1189 "HasLabel"
+    CLASS_BODY 1190..1402
+      L_BRACE 1190..1191 "{"
+      ENUM_CASE 1196..1214
+        CASE_KW 1196..1200 "case"
+        NAME 1201..1207
+          IDENT 1201..1207 "Hearts"
+        EQ 1208..1209 "="
+        LITERAL 1210..1213
+          STRING 1210..1213 "'H'"
+        SEMICOLON 1213..1214 ";"
+      ENUM_CASE 1219..1237
+        CASE_KW 1219..1223 "case"
+        NAME 1224..1230
+          IDENT 1224..1230 "Spades"
+        EQ 1231..1232 "="
+        LITERAL 1233..1236
+          STRING 1233..1236 "'S'"
+        SEMICOLON 1236..1237 ";"
+      METHOD_DECL 1243..1400
+        MODIFIERS 1243..1249
+          PUBLIC_KW 1243..1249 "public"
+        FUNCTION_KW 1250..1258 "function"
+        NAME 1259..1264
+          IDENT 1259..1264 "color"
+        PARAM_LIST 1264..1266
+          L_PAREN 1264..1265 "("
+          R_PAREN 1265..1266 ")"
+        RETURN_TYPE 1266..1274
+          COLON 1266..1267 ":"
+          NAMED_TYPE 1268..1274
+            IDENT 1268..1274 "string"
+        BLOCK 1279..1400
+          L_BRACE 1279..1280 "{"
+          RETURN_STMT 1289..1394
+            RETURN_KW 1289..1295 "return"
+            MATCH_EXPR 1296..1393
+              MATCH_KW 1296..1301 "match"
+              L_PAREN 1302..1303 "("
+              VARIABLE 1303..1308
+                VAR_NAME 1303..1308 "$this"
+              R_PAREN 1308..1309 ")"
+              L_BRACE 1310..1311 "{"
+              MATCH_ARM 1324..1345
+                CLASS_CONST 1324..1336
+                  NAME_EXPR 1324..1328
+                    IDENT 1324..1328 "self"
+                  COLON2 1328..1330 "::"
+                  IDENT 1330..1336 "Hearts"
+                FAT_ARROW 1337..1339 "=>"
+                LITERAL 1340..1345
+                  STRING 1340..1345 "'Red'"
+              COMMA 1345..1346 ","
+              MATCH_ARM 1359..1382
+                CLASS_CONST 1359..1371
+                  NAME_EXPR 1359..1363
+                    IDENT 1359..1363 "self"
+                  COLON2 1363..1365 "::"
+                  IDENT 1365..1371 "Spades"
+                FAT_ARROW 1372..1374 "=>"
+                LITERAL 1375..1382
+                  STRING 1375..1382 "'Black'"
+              COMMA 1382..1383 ","
+              R_BRACE 1392..1393 "}"
+            SEMICOLON 1393..1394 ";"
+          R_BRACE 1399..1400 "}"
+      R_BRACE 1401..1402 "}"
+  FUNCTION_DECL 1404..1534
+    FUNCTION_KW 1404..1412 "function"
+    AMP 1413..1414 "&"
+    NAME 1414..1418
+      IDENT 1414..1418 "refs"
+    PARAM_LIST 1418..1452
+      L_PAREN 1418..1419 "("
+      PARAM 1419..1431
+        NAMED_TYPE 1419..1424
+          ARRAY_KW 1419..1424 "array"
+        AMP 1425..1426 "&"
+        VARIABLE 1426..1431
+          VAR_NAME 1426..1431 "$list"
+      COMMA 1431..1432 ","
+      PARAM 1433..1451
+        NAMED_TYPE 1433..1441
+          CALLABLE_KW 1433..1441 "callable"
+        VARIABLE 1442..1444
+          VAR_NAME 1442..1444 "$f"
+        EQ 1445..1446 "="
+        LITERAL 1447..1451
+          NULL_KW 1447..1451 "null"
+      R_PAREN 1451..1452 ")"
+    RETURN_TYPE 1452..1463
+      COLON 1452..1453 ":"
+      NULLABLE_TYPE 1454..1463
+        QUESTION 1454..1455 "?"
+        NAMED_TYPE 1455..1463
+          IDENT 1455..1463 "iterable"
+    BLOCK 1464..1534
+      L_BRACE 1464..1465 "{"
+      STATIC_STMT 1470..1494
+        STATIC_KW 1470..1476 "static"
+        STATIC_VAR 1477..1487
+          VARIABLE 1477..1483
+            VAR_NAME 1477..1483 "$calls"
+          EQ 1484..1485 "="
+          LITERAL 1486..1487
+            INT 1486..1487 "0"
+        COMMA 1487..1488 ","
+        STATIC_VAR 1489..1493
+          VARIABLE 1489..1493
+            VAR_NAME 1489..1493 "$max"
+        SEMICOLON 1493..1494 ";"
+      GLOBAL_STMT 1499..1514
+        GLOBAL_KW 1499..1505 "global"
+        VARIABLE 1506..1513
+          VAR_NAME 1506..1513 "$config"
+        SEMICOLON 1513..1514 ";"
+      RETURN_STMT 1519..1532
+        RETURN_KW 1519..1525 "return"
+        VARIABLE 1526..1531
+          VAR_NAME 1526..1531 "$list"
+        SEMICOLON 1531..1532 ";"
+      R_BRACE 1533..1534 "}"
+  CONST_DECL 1536..1572
+    CONST_KW 1536..1541 "const"
+    CONST_ITEM 1542..1552
+      NAME 1542..1547
+        IDENT 1542..1547 "LIMIT"
+      EQ 1548..1549 "="
+      LITERAL 1550..1552
+        INT 1550..1552 "10"
+    COMMA 1552..1553 ","
+    CONST_ITEM 1554..1571
+      NAME 1554..1559
+        IDENT 1554..1559 "OTHER"
+      EQ 1560..1561 "="
+      BINARY_EXPR 1562..1571
+        NAME_EXPR 1562..1567
+          IDENT 1562..1567 "LIMIT"
+        STAR 1568..1569 "*"
+        LITERAL 1570..1571
+          INT 1570..1571 "2"
+    SEMICOLON 1571..1572 ";"
+  EOF 1573..1573 ""

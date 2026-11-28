@@ -18,11 +18,13 @@ use tx0_ts::kind::{
 };
 
 mod jsx;
+mod lower;
 mod regex;
 mod rules;
 pub mod scope;
 mod summary;
 mod syntax;
+mod taint;
 
 pub use rules::all as rules;
 

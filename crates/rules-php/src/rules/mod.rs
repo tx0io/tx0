@@ -1,0 +1,295 @@
+//! The rules of the PHP pack, one module per rule.
+//!
+//! A rule is added by writing its module, with its example in the tests, and listing it in
+//! [`all`].
+
+use std::rc::Rc;
+
+use tx0_config::{Level, Param, ParamValue, RuleInfo, Tier};
+use tx0_rule::{Context, Rule};
+use tx0_syntax::SyntaxNode;
+
+use crate::scope::{self, Scopes};
+use crate::syntax::one_line;
+
+mod abstract_method_in_concrete_class;
+mod any_origin_allowed;
+mod assert_string_code;
+mod boolean_expression_complexity;
+mod boolean_literal_comparison;
+mod class_named_method;
+mod closing_tag_at_end;
+mod code_from_request;
+mod collapsible_if;
+mod command_from_request;
+mod commented_out_code;
+mod comparison_result_as_one;
+mod constant_assignment_condition;
+mod constant_condition;
+mod constructor_return_value;
+mod cookie_without_protection;
+mod count_in_loop_condition;
+mod cyclomatic_complexity;
+mod debug_output;
+mod dollar_brace_interpolation;
+mod duplicate_array_key;
+mod duplicate_case;
+mod duplicate_condition;
+mod duplicate_import;
+mod echo_request_input;
+mod else_after_jump;
+mod empty_block;
+mod empty_catch;
+mod error_suppression;
+mod errors_displayed;
+mod eval_call;
+mod exit_in_function;
+mod file_length;
+mod finally_jump;
+mod format_arguments;
+mod function_length;
+mod global_statement;
+mod goto_statement;
+mod hardcoded_credential;
+mod identical_branches;
+mod identical_operands;
+mod ignored_result;
+mod implode_argument_order;
+mod imports;
+mod impossible_length_check;
+mod include_from_request;
+mod long_array_syntax;
+mod loose_equality;
+mod loose_search;
+mod low_precedence_assignment;
+mod method_count;
+mod metrics;
+mod nested_conditional;
+mod nesting_depth;
+mod optional_before_required;
+mod parameter_count;
+mod parse_str_without_result;
+mod path_from_request;
+mod position_as_boolean;
+mod predictable_secret;
+mod redirect_from_request;
+mod redundant_boolean_conditional;
+mod regex_delimiter;
+mod regex_eval_modifier;
+mod regex_from_request;
+mod removed_function;
+mod rethrow_only_catch;
+mod return_count;
+mod self_assignment;
+mod sort_result_used;
+mod sql_from_request;
+mod stray_semicolon_body;
+mod string_arithmetic;
+mod switch_fallthrough;
+mod switch_without_default;
+mod this_in_static_method;
+mod tls_verification_disabled;
+mod todo_comment;
+mod undefined_variable;
+mod unreachable_catch;
+mod unreachable_code;
+mod unserialize_from_request;
+mod unthrown_exception;
+mod unused_import;
+mod unused_private_member;
+mod unused_private_method;
+mod unused_private_property;
+mod unused_variable;
+mod uppercase_literal;
+mod var_property;
+mod variables_from_request;
+mod weak_cipher;
+mod weak_password_hash;
+mod world_writable_permission;
+mod wrong_loop_direction;
+mod xml_external_entities;
+
+/// Every rule of the pack.
+#[must_use]
+pub fn all() -> Vec<Box<dyn Rule>> {
+    let mut rules = Vec::new();
+    rules.extend(basics());
+    rules.extend(library());
+    rules.extend(declarations());
+    rules.extend(security());
+    rules.extend(smells());
+    rules.extend(metrics());
+    rules
+}
+
+/// Operands, conditions and control flow that cannot be what was meant.
+fn basics() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(self_assignment::SelfAssignment::new()),
+        Box::new(identical_operands::IdenticalOperands::new()),
+        Box::new(duplicate_condition::DuplicateCondition::new()),
+        Box::new(identical_branches::IdenticalBranches::new()),
+        Box::new(duplicate_array_key::DuplicateArrayKey::new()),
+        Box::new(duplicate_case::DuplicateCase::new()),
+        Box::new(constant_assignment_condition::ConstantAssignmentCondition::new()),
+        Box::new(unreachable_code::UnreachableCode::new()),
+        Box::new(stray_semicolon_body::StraySemicolonBody::new()),
+        Box::new(wrong_loop_direction::WrongLoopDirection::new()),
+        Box::new(low_precedence_assignment::LowPrecedenceAssignment::new()),
+        Box::new(string_arithmetic::StringArithmetic::new()),
+        Box::new(switch_fallthrough::SwitchFallthrough::new()),
+    ]
+}
+
+/// Calls of PHP functions whose results or arguments are easy to get wrong.
+fn library() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(position_as_boolean::PositionAsBoolean::new()),
+        Box::new(comparison_result_as_one::ComparisonResultAsOne::new()),
+        Box::new(impossible_length_check::ImpossibleLengthCheck::new()),
+        Box::new(ignored_result::IgnoredResult::new()),
+        Box::new(sort_result_used::SortResultUsed::new()),
+        Box::new(removed_function::RemovedFunction::new()),
+        Box::new(parse_str_without_result::ParseStrWithoutResult::new()),
+        Box::new(implode_argument_order::ImplodeArgumentOrder::new()),
+        Box::new(format_arguments::FormatArguments::new()),
+        Box::new(regex_delimiter::RegexDelimiter::new()),
+        Box::new(regex_eval_modifier::RegexEvalModifier::new()),
+        Box::new(assert_string_code::AssertStringCode::new()),
+    ]
+}
+
+/// Classes, functions and their variables.
+fn declarations() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(this_in_static_method::ThisInStaticMethod::new()),
+        Box::new(abstract_method_in_concrete_class::AbstractMethodInConcreteClass::new()),
+        Box::new(unthrown_exception::UnthrownException::new()),
+        Box::new(finally_jump::FinallyJump::new()),
+        Box::new(unreachable_catch::UnreachableCatch::new()),
+        Box::new(constructor_return_value::ConstructorReturnValue::new()),
+        Box::new(class_named_method::ClassNamedMethod::new()),
+        Box::new(optional_before_required::OptionalBeforeRequired::new()),
+        Box::new(undefined_variable::UndefinedVariable::new()),
+        Box::new(unused_variable::UnusedVariable::new()),
+        Box::new(unused_private_method::UnusedPrivateMethod::new()),
+        Box::new(unused_private_property::UnusedPrivateProperty::new()),
+        Box::new(duplicate_import::DuplicateImport::new()),
+        Box::new(unused_import::UnusedImport::new()),
+    ]
+}
+
+/// Request input reaching dangerous calls, and settings that weaken security.
+fn security() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(sql_from_request::SqlFromRequest::new()),
+        Box::new(command_from_request::CommandFromRequest::new()),
+        Box::new(code_from_request::CodeFromRequest::new()),
+        Box::new(include_from_request::IncludeFromRequest::new()),
+        Box::new(unserialize_from_request::UnserializeFromRequest::new()),
+        Box::new(echo_request_input::EchoRequestInput::new()),
+        Box::new(redirect_from_request::RedirectFromRequest::new()),
+        Box::new(path_from_request::PathFromRequest::new()),
+        Box::new(regex_from_request::RegexFromRequest::new()),
+        Box::new(variables_from_request::VariablesFromRequest::new()),
+        Box::new(tls_verification_disabled::TlsVerificationDisabled::new()),
+        Box::new(weak_password_hash::WeakPasswordHash::new()),
+        Box::new(weak_cipher::WeakCipher::new()),
+        Box::new(predictable_secret::PredictableSecret::new()),
+        Box::new(hardcoded_credential::HardcodedCredential::new()),
+        Box::new(xml_external_entities::XmlExternalEntities::new()),
+        Box::new(world_writable_permission::WorldWritablePermission::new()),
+        Box::new(debug_output::DebugOutput::new()),
+        Box::new(errors_displayed::ErrorsDisplayed::new()),
+        Box::new(any_origin_allowed::AnyOriginAllowed::new()),
+        Box::new(eval_call::EvalCall::new()),
+        Box::new(cookie_without_protection::CookieWithoutProtection::new()),
+    ]
+}
+
+/// Code that works but is harder to read, change or trust than it needs to be.
+fn smells() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(error_suppression::ErrorSuppression::new()),
+        Box::new(switch_without_default::SwitchWithoutDefault::new()),
+        Box::new(empty_catch::EmptyCatch::new()),
+        Box::new(rethrow_only_catch::RethrowOnlyCatch::new()),
+        Box::new(redundant_boolean_conditional::RedundantBooleanConditional::new()),
+        Box::new(boolean_literal_comparison::BooleanLiteralComparison::new()),
+        Box::new(collapsible_if::CollapsibleIf::new()),
+        Box::new(else_after_jump::ElseAfterJump::new()),
+        Box::new(nested_conditional::NestedConditional::new()),
+        Box::new(loose_equality::LooseEquality::new()),
+        Box::new(loose_search::LooseSearch::new()),
+        Box::new(global_statement::GlobalStatement::new()),
+        Box::new(goto_statement::GotoStatement::new()),
+        Box::new(exit_in_function::ExitInFunction::new()),
+        Box::new(var_property::VarProperty::new()),
+        Box::new(long_array_syntax::LongArraySyntax::new()),
+        Box::new(uppercase_literal::UppercaseLiteral::new()),
+        Box::new(closing_tag_at_end::ClosingTagAtEnd::new()),
+        Box::new(dollar_brace_interpolation::DollarBraceInterpolation::new()),
+        Box::new(count_in_loop_condition::CountInLoopCondition::new()),
+        Box::new(empty_block::EmptyBlock::new()),
+        Box::new(constant_condition::ConstantCondition::new()),
+        Box::new(todo_comment::TodoComment::new()),
+        Box::new(commented_out_code::CommentedOutCode::new()),
+    ]
+}
+
+/// Maintainability metrics with configurable maximums.
+fn metrics() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(function_length::FunctionLength::new()),
+        Box::new(parameter_count::ParameterCount::new()),
+        Box::new(nesting_depth::NestingDepth::new()),
+        Box::new(cyclomatic_complexity::CyclomaticComplexity::new()),
+        Box::new(boolean_expression_complexity::BooleanExpressionComplexity::new()),
+        Box::new(file_length::FileLength::new()),
+        Box::new(return_count::ReturnCount::new()),
+        Box::new(method_count::MethodCount::new()),
+    ]
+}
+
+fn info(name: &str, tier: Tier, level: Level, tags: &[&str], summary: &str) -> RuleInfo {
+    RuleInfo {
+        id: format!("tx0/php:{name}"),
+        tier,
+        level,
+        tags: tags.iter().map(|t| (*t).to_owned()).collect(),
+        params: Vec::new(),
+        summary: summary.to_owned(),
+        version: 1,
+    }
+}
+
+fn info_with(name: &str, tier: Tier, tags: &[&str], summary: &str, params: &[(&str, i64, &str)]) -> RuleInfo {
+    let mut info = info(name, tier, Level::Warning, tags, summary);
+    info.params = params
+        .iter()
+        .map(|(name, default, description)| Param {
+            name: (*name).to_owned(),
+            default: ParamValue::Integer(*default),
+            description: (*description).to_owned(),
+        })
+        .collect();
+    info
+}
+
+/// The variables of every function of the file, shared by the rules that ask.
+fn scopes(cx: &Context<'_>) -> Rc<Scopes> {
+    let functions: Vec<_> =
+        scope::KINDS.into_iter().flat_map(|k| cx.nodes_of(k)).map(tx0_syntax::SyntaxNode::id).collect();
+    cx.shared(|tree| scope::build(tree, functions))
+}
+
+/// Reports request input that reaches `expr`, an argument of `sink`, naming what it
+/// reaches.
+fn report_input(cx: &mut Context<'_>, sink: SyntaxNode<'_>, expr: SyntaxNode<'_>, what: &str, advice: &str) {
+    let Some(source) = crate::taint::input(cx, expr) else { return };
+    let text = one_line(cx, source);
+    cx.report(sink, format!("request input from `{text}` reaches {what}"))
+        .label(source, "the input")
+        .note(advice.to_owned())
+        .emit();
+}

@@ -231,7 +231,11 @@ impl Walk<'_> {
             match event {
                 WalkEvent::Enter(node) => self.enter(node),
                 WalkEvent::Token(token) => {
-                    if self.table.get(token.kind()) & BOOLEAN_OPERATOR != 0 {
+                    // A `||` that is the empty parameter list of a closure is no operator.
+                    let parent = self.entered.last().map_or(0, |(_, f)| *f);
+                    if self.table.get(token.kind()) & BOOLEAN_OPERATOR != 0
+                        && parent & ANONYMOUS_FUNCTION == 0
+                    {
                         let frame = self.frame();
                         frame.decisions += 1;
                         frame.nesting += 1;
@@ -258,7 +262,8 @@ impl Walk<'_> {
             undo |= DEEPER;
         }
         if flags & (DECISION | NESTING) != 0 {
-            let default = flags & CASE != 0 && node.first_token().is_some_and(|t| t.text() == b"default");
+            let default = flags & CASE != 0
+                && node.first_token().is_some_and(|t| matches!(t.text(), b"default" | b"_" | b"else"));
             let else_if = flags & IF != 0
                 && parent & IF != 0
                 && node

@@ -1,0 +1,1173 @@
+COMPILATION_UNIT 32..3261
+  EXTERN_ALIAS 32..52
+    DIRECTIVE 0..16 "#define TRACE_ON" directive
+    DIRECTIVE 17..31 "#region Header" directive
+    EXTERN_KW 32..38 "extern"
+    IDENT 39..44 "alias"
+    NAME 45..51
+      IDENT 45..51 "Legacy"
+    SEMICOLON 51..52 ";"
+  USING_DIRECTIVE 53..66
+    USING_KW 53..58 "using"
+    NAMED_TYPE 59..65
+      IDENT 59..65 "System"
+    SEMICOLON 65..66 ";"
+  ATTRIBUTE_LIST 79..110
+    DIRECTIVE 67..77 "#endregion" directive
+    L_BRACK 79..80 "["
+    IDENT 80..88 "assembly"
+    COLON 88..89 ":"
+    ATTRIBUTE 90..109
+      NAMED_TYPE 90..102
+        IDENT 90..102 "CLSCompliant"
+      ATTRIBUTE_ARGS 102..109
+        L_PAREN 102..103 "("
+        ATTRIBUTE_ARG 103..108
+          LITERAL 103..108
+            FALSE_KW 103..108 "false"
+        R_PAREN 108..109 ")"
+    R_BRACK 109..110 "]"
+  NAMESPACE_DECL 112..3260
+    NAMESPACE_KW 112..121 "namespace"
+    QUALIFIED_NAME 122..133
+      IDENT 122..128 "Shapes"
+      DOT 128..129 "."
+      IDENT 129..133 "Core"
+    NAMESPACE_BODY 134..3260
+      L_BRACE 134..135 "{"
+      INTERFACE_DECL 140..413
+        MODIFIERS 140..146
+          PUBLIC_KW 140..146 "public"
+        INTERFACE_KW 147..156 "interface"
+        NAME 157..163
+          IDENT 157..163 "IShape"
+        TYPE_PARAMS 163..189
+          LT 163..164 "<"
+          TYPE_PARAM 164..175
+            IN_KW 164..166 "in"
+            NAME 167..175
+              IDENT 167..175 "TContext"
+          COMMA 175..176 ","
+          TYPE_PARAM 177..188
+            OUT_KW 177..180 "out"
+            NAME 181..188
+              IDENT 181..188 "TResult"
+          GT 188..189 ">"
+        CONSTRAINT_CLAUSE 190..220
+          IDENT 190..195 "where"
+          NAME_REF 196..204
+            IDENT 196..204 "TContext"
+          COLON 205..206 ":"
+          CONSTRAINT 207..213
+            CLASS_KW 207..212 "class"
+            QUESTION 212..213 "?"
+          COMMA 213..214 ","
+          CONSTRAINT 215..220
+            NEW_KW 215..218 "new"
+            L_PAREN 218..219 "("
+            R_PAREN 219..220 ")"
+        CONSTRAINT_CLAUSE 221..243
+          IDENT 221..226 "where"
+          NAME_REF 227..234
+            IDENT 227..234 "TResult"
+          COLON 235..236 ":"
+          CONSTRAINT 237..243
+            STRUCT_KW 237..243 "struct"
+        TYPE_BODY 248..413
+          L_BRACE 248..249 "{"
+          PROPERTY_DECL 258..295
+            MODIFIERS 258..273
+              STATIC_KW 258..264 "static"
+              ABSTRACT_KW 265..273 "abstract"
+            NAMED_TYPE 274..281
+              IDENT 274..281 "TResult"
+            NAME 282..286
+              IDENT 282..286 "Zero"
+            ACCESSOR_LIST 287..295
+              L_BRACE 287..288 "{"
+              ACCESSOR 289..293
+                IDENT 289..292 "get"
+                SEMICOLON 292..293 ";"
+              R_BRACE 294..295 "}"
+          METHOD_DECL 304..334
+            PREDEFINED_TYPE 304..310
+              DOUBLE_KW 304..310 "double"
+            NAME 311..315
+              IDENT 311..315 "Area"
+            PARAM_LIST 315..333
+              L_PAREN 315..316 "("
+              PARAM 316..332
+                NAMED_TYPE 316..324
+                  IDENT 316..324 "TContext"
+                NAME 325..332
+                  IDENT 325..332 "context"
+              R_PAREN 332..333 ")"
+            SEMICOLON 333..334 ";"
+          EVENT_FIELD_DECL 343..370
+            EVENT_KW 343..348 "event"
+            NAMED_TYPE 349..361
+              IDENT 349..361 "EventHandler"
+            VAR_DECLARATOR 362..369
+              NAME 362..369
+                IDENT 362..369 "Changed"
+            SEMICOLON 369..370 ";"
+          INDEXER_DECL 379..407
+            PREDEFINED_TYPE 379..382
+              INT_KW 379..382 "int"
+            THIS_KW 383..387 "this"
+            BRACKETED_PARAM_LIST 387..398
+              L_BRACK 387..388 "["
+              PARAM 388..397
+                PREDEFINED_TYPE 388..391
+                  INT_KW 388..391 "int"
+                NAME 392..397
+                  IDENT 392..397 "index"
+              R_BRACK 397..398 "]"
+            ACCESSOR_LIST 399..407
+              L_BRACE 399..400 "{"
+              ACCESSOR 401..405
+                IDENT 401..404 "get"
+                SEMICOLON 404..405 ";"
+              R_BRACE 406..407 "}"
+          R_BRACE 412..413 "}"
+      CLASS_DECL 419..2606
+        MODIFIERS 419..499
+          ATTRIBUTE_LIST 419..471
+            L_BRACK 419..420 "["
+            ATTRIBUTE 420..432
+              NAMED_TYPE 420..432
+                IDENT 420..432 "Serializable"
+            COMMA 432..433 ","
+            ATTRIBUTE 434..470
+              NAMED_TYPE 434..442
+                IDENT 434..442 "Obsolete"
+              ATTRIBUTE_ARGS 442..470
+                L_PAREN 442..443 "("
+                ATTRIBUTE_ARG 443..455
+                  LITERAL 443..455
+                    STRING_LITERAL 443..455 "\"use Shape2\""
+                COMMA 455..456 ","
+                ATTRIBUTE_ARG 457..469
+                  IDENT 457..462 "error"
+                  COLON 462..463 ":"
+                  LITERAL 464..469
+                    FALSE_KW 464..469 "false"
+                R_PAREN 469..470 ")"
+            R_BRACK 470..471 "]"
+          PUBLIC_KW 476..482 "public"
+          ABSTRACT_KW 483..491 "abstract"
+          IDENT 492..499 "partial"
+        CLASS_KW 500..505 "class"
+        NAME 506..511
+          IDENT 506..511 "Shape"
+        BASE_LIST 512..545
+          COLON 512..513 ":"
+          BASE_TYPE 514..532
+            NAMED_TYPE 514..532
+              IDENT 514..525 "IComparable"
+              TYPE_ARGS 525..532
+                LT 525..526 "<"
+                NAMED_TYPE 526..531
+                  IDENT 526..531 "Shape"
+                GT 531..532 ">"
+          COMMA 532..533 ","
+          BASE_TYPE 534..545
+            NAMED_TYPE 534..545
+              IDENT 534..545 "IDisposable"
+        TYPE_BODY 550..2606
+          L_BRACE 550..551 "{"
+          FIELD_DECL 560..606
+            MODIFIERS 560..583
+              PRIVATE_KW 560..567 "private"
+              PROTECTED_KW 568..577 "protected"
+              CONST_KW 578..583 "const"
+            PREDEFINED_TYPE 584..590
+              DOUBLE_KW 584..590 "double"
+            VAR_DECLARATOR 591..605
+              NAME 591..598
+                IDENT 591..598 "Epsilon"
+              EQ 599..600 "="
+              LITERAL 601..605
+                REAL_LITERAL 601..605 "1e-9"
+            SEMICOLON 605..606 ";"
+          FIELD_DECL 615..670
+            MODIFIERS 615..649
+              PROTECTED_KW 615..624 "protected"
+              INTERNAL_KW 625..633 "internal"
+              STATIC_KW 634..640 "static"
+              READONLY_KW 641..649 "readonly"
+            NAMED_TYPE 650..655
+              IDENT 650..655 "Shape"
+            VAR_DECLARATOR 656..669
+              NAME 656..661
+                IDENT 656..661 "Empty"
+              EQ 662..663 "="
+              POSTFIX_EXPR 664..669
+                LITERAL 664..668
+                  NULL_KW 664..668 "null"
+                BANG 668..669 "!"
+            SEMICOLON 669..670 ";"
+          FIELD_DECL 679..709
+            MODIFIERS 679..695
+              PRIVATE_KW 679..686 "private"
+              VOLATILE_KW 687..695 "volatile"
+            PREDEFINED_TYPE 696..699
+              INT_KW 696..699 "int"
+            VAR_DECLARATOR 700..708
+              NAME 700..708
+                IDENT 700..708 "_version"
+            SEMICOLON 708..709 ";"
+          FIELD_DECL 718..749
+            MODIFIERS 718..731
+              PRIVATE_KW 718..725 "private"
+              FIXED_KW 726..731 "fixed"
+            PREDEFINED_TYPE 732..736
+              BYTE_KW 732..736 "byte"
+            VAR_DECLARATOR 737..748
+              NAME 737..745
+                IDENT 737..745 "_ignored"
+              BRACKETED_ARG_LIST 745..748
+                L_BRACK 745..746 "["
+                ARG 746..747
+                  LITERAL 746..747
+                    INT_LITERAL 746..747 "4"
+                R_BRACK 747..748 "]"
+            SEMICOLON 748..749 ";"
+          FIELD_DECL 758..789
+            MODIFIERS 758..765
+              PRIVATE_KW 758..765 "private"
+            NULLABLE_TYPE 766..779
+              NAMED_TYPE 766..778
+                IDENT 766..778 "EventHandler"
+              QUESTION 778..779 "?"
+            VAR_DECLARATOR 780..788
+              NAME 780..788
+                IDENT 780..788 "_changed"
+            SEMICOLON 788..789 ";"
+          CONSTRUCTOR_DECL 799..830
+            MODIFIERS 799..808
+              PROTECTED_KW 799..808 "protected"
+            NAME 809..814
+              IDENT 809..814 "Shape"
+            PARAM_LIST 814..816
+              L_PAREN 814..815 "("
+              R_PAREN 815..816 ")"
+            CTOR_INITIALIZER 817..826
+              COLON 817..818 ":"
+              THIS_KW 819..823 "this"
+              ARG_LIST 823..826
+                L_PAREN 823..824 "("
+                ARG 824..825
+                  LITERAL 824..825
+                    INT_LITERAL 824..825 "0"
+                R_PAREN 825..826 ")"
+            BLOCK 827..830
+              L_BRACE 827..828 "{"
+              R_BRACE 829..830 "}"
+          CONSTRUCTOR_DECL 839..890
+            MODIFIERS 839..848
+              PROTECTED_KW 839..848 "protected"
+            NAME 849..854
+              IDENT 849..854 "Shape"
+            PARAM_LIST 854..867
+              L_PAREN 854..855 "("
+              PARAM 855..866
+                PREDEFINED_TYPE 855..858
+                  INT_KW 855..858 "int"
+                NAME 859..866
+                  IDENT 859..866 "version"
+              R_PAREN 866..867 ")"
+            ARROW_BODY 868..889
+              FAT_ARROW 868..870 "=>"
+              ASSIGN_EXPR 871..889
+                NAME_REF 871..879
+                  IDENT 871..879 "_version"
+                EQ 880..881 "="
+                NAME_REF 882..889
+                  IDENT 882..889 "version"
+            SEMICOLON 889..890 ";"
+          DESTRUCTOR_DECL 899..922
+            TILDE 899..900 "~"
+            NAME 900..905
+              IDENT 900..905 "Shape"
+            PARAM_LIST 905..907
+              L_PAREN 905..906 "("
+              R_PAREN 906..907 ")"
+            BLOCK 908..922
+              L_BRACE 908..909 "{"
+              EXPR_STMT 910..920
+                INVOCATION_EXPR 910..919
+                  NAME_REF 910..917
+                    IDENT 910..917 "Dispose"
+                  ARG_LIST 917..919
+                    L_PAREN 917..918 "("
+                    R_PAREN 918..919 ")"
+                SEMICOLON 919..920 ";"
+              R_BRACE 921..922 "}"
+          EVENT_DECL 932..1065
+            MODIFIERS 932..938
+              PUBLIC_KW 932..938 "public"
+            EVENT_KW 939..944 "event"
+            NAMED_TYPE 945..957
+              IDENT 945..957 "EventHandler"
+            NAME 958..965
+              IDENT 958..965 "Changed"
+            ACCESSOR_LIST 974..1065
+              L_BRACE 974..975 "{"
+              ACCESSOR 988..1014
+                IDENT 988..991 "add"
+                BLOCK 992..1014
+                  L_BRACE 992..993 "{"
+                  EXPR_STMT 994..1012
+                    ASSIGN_EXPR 994..1011
+                      NAME_REF 994..1002
+                        IDENT 994..1002 "_changed"
+                      PLUS_EQ 1003..1005 "+="
+                      NAME_REF 1006..1011
+                        IDENT 1006..1011 "value"
+                    SEMICOLON 1011..1012 ";"
+                  R_BRACE 1013..1014 "}"
+              ACCESSOR 1027..1055
+                IDENT 1027..1033 "remove"
+                ARROW_BODY 1034..1054
+                  FAT_ARROW 1034..1036 "=>"
+                  ASSIGN_EXPR 1037..1054
+                    NAME_REF 1037..1045
+                      IDENT 1037..1045 "_changed"
+                    MINUS_EQ 1046..1048 "-="
+                    NAME_REF 1049..1054
+                      IDENT 1049..1054 "value"
+                SEMICOLON 1054..1055 ";"
+              R_BRACE 1064..1065 "}"
+          PROPERTY_DECL 1075..1128
+            MODIFIERS 1075..1090
+              PUBLIC_KW 1075..1081 "public"
+              IDENT 1082..1090 "required"
+            PREDEFINED_TYPE 1091..1097
+              STRING_KW 1091..1097 "string"
+            NAME 1098..1102
+              IDENT 1098..1102 "Name"
+            ACCESSOR_LIST 1103..1117
+              L_BRACE 1103..1104 "{"
+              ACCESSOR 1105..1109
+                IDENT 1105..1108 "get"
+                SEMICOLON 1108..1109 ";"
+              ACCESSOR 1110..1115
+                IDENT 1110..1114 "init"
+                SEMICOLON 1114..1115 ";"
+              R_BRACE 1116..1117 "}"
+            EQ 1118..1119 "="
+            LITERAL 1120..1127
+              STRING_LITERAL 1120..1127 "\"shape\""
+            SEMICOLON 1127..1128 ";"
+          PROPERTY_DECL 1137..1210
+            MODIFIERS 1137..1143
+              PUBLIC_KW 1137..1143 "public"
+            PREDEFINED_TYPE 1144..1147
+              INT_KW 1144..1147 "int"
+            NAME 1148..1155
+              IDENT 1148..1155 "Version"
+            ACCESSOR_LIST 1156..1210
+              L_BRACE 1156..1157 "{"
+              ACCESSOR 1158..1174
+                IDENT 1158..1161 "get"
+                ARROW_BODY 1162..1173
+                  FAT_ARROW 1162..1164 "=>"
+                  NAME_REF 1165..1173
+                    IDENT 1165..1173 "_version"
+                SEMICOLON 1173..1174 ";"
+              ACCESSOR 1175..1208
+                MODIFIERS 1175..1182
+                  PRIVATE_KW 1175..1182 "private"
+                IDENT 1183..1186 "set"
+                BLOCK 1187..1208
+                  L_BRACE 1187..1188 "{"
+                  EXPR_STMT 1189..1206
+                    ASSIGN_EXPR 1189..1205
+                      NAME_REF 1189..1197
+                        IDENT 1189..1197 "_version"
+                      EQ 1198..1199 "="
+                      NAME_REF 1200..1205
+                        IDENT 1200..1205 "value"
+                    SEMICOLON 1205..1206 ";"
+                  R_BRACE 1207..1208 "}"
+              R_BRACE 1209..1210 "}"
+          INDEXER_DECL 1219..1288
+            MODIFIERS 1219..1233
+              PUBLIC_KW 1219..1225 "public"
+              VIRTUAL_KW 1226..1233 "virtual"
+            PREDEFINED_TYPE 1234..1240
+              DOUBLE_KW 1234..1240 "double"
+            THIS_KW 1241..1245 "this"
+            BRACKETED_PARAM_LIST 1245..1277
+              L_BRACK 1245..1246 "["
+              PARAM 1246..1256
+                PREDEFINED_TYPE 1246..1249
+                  INT_KW 1246..1249 "int"
+                NAME 1250..1256
+                  IDENT 1250..1256 "corner"
+              COMMA 1256..1257 ","
+              PARAM 1258..1276
+                PREDEFINED_TYPE 1258..1262
+                  BOOL_KW 1258..1262 "bool"
+                NAME 1263..1268
+                  IDENT 1263..1268 "outer"
+                EQ 1269..1270 "="
+                LITERAL 1271..1276
+                  FALSE_KW 1271..1276 "false"
+              R_BRACK 1276..1277 "]"
+            ARROW_BODY 1278..1287
+              FAT_ARROW 1278..1280 "=>"
+              NAME_REF 1281..1287
+                IDENT 1281..1287 "corner"
+            SEMICOLON 1287..1288 ";"
+          METHOD_DECL 1298..1328
+            MODIFIERS 1298..1313
+              PUBLIC_KW 1298..1304 "public"
+              ABSTRACT_KW 1305..1313 "abstract"
+            PREDEFINED_TYPE 1314..1320
+              DOUBLE_KW 1314..1320 "double"
+            NAME 1321..1325
+              IDENT 1321..1325 "Area"
+            PARAM_LIST 1325..1327
+              L_PAREN 1325..1326 "("
+              R_PAREN 1326..1327 ")"
+            SEMICOLON 1327..1328 ";"
+          METHOD_DECL 1337..1412
+            MODIFIERS 1337..1343
+              PUBLIC_KW 1337..1343 "public"
+            PREDEFINED_TYPE 1344..1347
+              INT_KW 1344..1347 "int"
+            NAME 1348..1357
+              IDENT 1348..1357 "CompareTo"
+            PARAM_LIST 1357..1371
+              L_PAREN 1357..1358 "("
+              PARAM 1358..1370
+                NULLABLE_TYPE 1358..1364
+                  NAMED_TYPE 1358..1363
+                    IDENT 1358..1363 "Shape"
+                  QUESTION 1363..1364 "?"
+                NAME 1365..1370
+                  IDENT 1365..1370 "other"
+              R_PAREN 1370..1371 ")"
+            ARROW_BODY 1372..1411
+              FAT_ARROW 1372..1374 "=>"
+              INVOCATION_EXPR 1375..1411
+                MEMBER_ACCESS 1375..1391
+                  INVOCATION_EXPR 1375..1381
+                    NAME_REF 1375..1379
+                      IDENT 1375..1379 "Area"
+                    ARG_LIST 1379..1381
+                      L_PAREN 1379..1380 "("
+                      R_PAREN 1380..1381 ")"
+                  DOT 1381..1382 "."
+                  IDENT 1382..1391 "CompareTo"
+                ARG_LIST 1391..1411
+                  L_PAREN 1391..1392 "("
+                  ARG 1392..1410
+                    BINARY_EXPR 1392..1410
+                      INVOCATION_EXPR 1392..1405
+                        CONDITIONAL_ACCESS 1392..1403
+                          NAME_REF 1392..1397
+                            IDENT 1392..1397 "other"
+                          QUESTION 1397..1398 "?"
+                          DOT 1398..1399 "."
+                          IDENT 1399..1403 "Area"
+                        ARG_LIST 1403..1405
+                          L_PAREN 1403..1404 "("
+                          R_PAREN 1404..1405 ")"
+                      QUESTION2 1406..1408 "??"
+                      LITERAL 1409..1410
+                        INT_LITERAL 1409..1410 "0"
+                  R_PAREN 1410..1411 ")"
+            SEMICOLON 1411..1412 ";"
+          METHOD_DECL 1421..1451
+            PREDEFINED_TYPE 1421..1425
+              VOID_KW 1421..1425 "void"
+            EXPLICIT_INTERFACE 1426..1438
+              NAMED_TYPE 1426..1437
+                IDENT 1426..1437 "IDisposable"
+              DOT 1437..1438 "."
+            NAME 1438..1445
+              IDENT 1438..1445 "Dispose"
+            PARAM_LIST 1445..1447
+              L_PAREN 1445..1446 "("
+              R_PAREN 1446..1447 ")"
+            BLOCK 1448..1451
+              L_BRACE 1448..1449 "{"
+              R_BRACE 1450..1451 "}"
+          METHOD_DECL 1460..1511
+            MODIFIERS 1460..1466
+              PUBLIC_KW 1460..1466 "public"
+            PREDEFINED_TYPE 1467..1471
+              VOID_KW 1467..1471 "void"
+            NAME 1472..1479
+              IDENT 1472..1479 "Dispose"
+            PARAM_LIST 1479..1481
+              L_PAREN 1479..1480 "("
+              R_PAREN 1480..1481 ")"
+            ARROW_BODY 1482..1510
+              FAT_ARROW 1482..1484 "=>"
+              INVOCATION_EXPR 1485..1510
+                MEMBER_ACCESS 1485..1504
+                  NAME_REF 1485..1487
+                    IDENT 1485..1487 "GC"
+                  DOT 1487..1488 "."
+                  IDENT 1488..1504 "SuppressFinalize"
+                ARG_LIST 1504..1510
+                  L_PAREN 1504..1505 "("
+                  ARG 1505..1509
+                    THIS_EXPR 1505..1509
+                      THIS_KW 1505..1509 "this"
+                  R_PAREN 1509..1510 ")"
+            SEMICOLON 1510..1511 ";"
+          OPERATOR_DECL 1521..1585
+            MODIFIERS 1521..1534
+              PUBLIC_KW 1521..1527 "public"
+              STATIC_KW 1528..1534 "static"
+            NAMED_TYPE 1535..1540
+              IDENT 1535..1540 "Shape"
+            OPERATOR_KW 1541..1549 "operator"
+            PLUS 1550..1551 "+"
+            PARAM_LIST 1551..1576
+              L_PAREN 1551..1552 "("
+              PARAM 1552..1562
+                NAMED_TYPE 1552..1557
+                  IDENT 1552..1557 "Shape"
+                NAME 1558..1562
+                  IDENT 1558..1562 "left"
+              COMMA 1562..1563 ","
+              PARAM 1564..1575
+                NAMED_TYPE 1564..1569
+                  IDENT 1564..1569 "Shape"
+                NAME 1570..1575
+                  IDENT 1570..1575 "right"
+              R_PAREN 1575..1576 ")"
+            ARROW_BODY 1577..1584
+              FAT_ARROW 1577..1579 "=>"
+              NAME_REF 1580..1584
+                IDENT 1580..1584 "left"
+            SEMICOLON 1584..1585 ";"
+          OPERATOR_DECL 1594..1670
+            MODIFIERS 1594..1607
+              PUBLIC_KW 1594..1600 "public"
+              STATIC_KW 1601..1607 "static"
+            PREDEFINED_TYPE 1608..1612
+              BOOL_KW 1608..1612 "bool"
+            OPERATOR_KW 1613..1621 "operator"
+            EQ2 1622..1624 "=="
+            PARAM_LIST 1624..1644
+              L_PAREN 1624..1625 "("
+              PARAM 1625..1633
+                NULLABLE_TYPE 1625..1631
+                  NAMED_TYPE 1625..1630
+                    IDENT 1625..1630 "Shape"
+                  QUESTION 1630..1631 "?"
+                NAME 1632..1633
+                  IDENT 1632..1633 "a"
+              COMMA 1633..1634 ","
+              PARAM 1635..1643
+                NULLABLE_TYPE 1635..1641
+                  NAMED_TYPE 1635..1640
+                    IDENT 1635..1640 "Shape"
+                  QUESTION 1640..1641 "?"
+                NAME 1642..1643
+                  IDENT 1642..1643 "b"
+              R_PAREN 1643..1644 ")"
+            ARROW_BODY 1645..1669
+              FAT_ARROW 1645..1647 "=>"
+              INVOCATION_EXPR 1648..1669
+                NAME_REF 1648..1663
+                  IDENT 1648..1663 "ReferenceEquals"
+                ARG_LIST 1663..1669
+                  L_PAREN 1663..1664 "("
+                  ARG 1664..1665
+                    NAME_REF 1664..1665
+                      IDENT 1664..1665 "a"
+                  COMMA 1665..1666 ","
+                  ARG 1667..1668
+                    NAME_REF 1667..1668
+                      IDENT 1667..1668 "b"
+                  R_PAREN 1668..1669 ")"
+            SEMICOLON 1669..1670 ";"
+          OPERATOR_DECL 1679..1743
+            MODIFIERS 1679..1692
+              PUBLIC_KW 1679..1685 "public"
+              STATIC_KW 1686..1692 "static"
+            PREDEFINED_TYPE 1693..1697
+              BOOL_KW 1693..1697 "bool"
+            OPERATOR_KW 1698..1706 "operator"
+            NEQ 1707..1709 "!="
+            PARAM_LIST 1709..1729
+              L_PAREN 1709..1710 "("
+              PARAM 1710..1718
+                NULLABLE_TYPE 1710..1716
+                  NAMED_TYPE 1710..1715
+                    IDENT 1710..1715 "Shape"
+                  QUESTION 1715..1716 "?"
+                NAME 1717..1718
+                  IDENT 1717..1718 "a"
+              COMMA 1718..1719 ","
+              PARAM 1720..1728
+                NULLABLE_TYPE 1720..1726
+                  NAMED_TYPE 1720..1725
+                    IDENT 1720..1725 "Shape"
+                  QUESTION 1725..1726 "?"
+                NAME 1727..1728
+                  IDENT 1727..1728 "b"
+              R_PAREN 1728..1729 ")"
+            ARROW_BODY 1730..1742
+              FAT_ARROW 1730..1732 "=>"
+              PREFIX_EXPR 1733..1742
+                BANG 1733..1734 "!"
+                PAREN_EXPR 1734..1742
+                  L_PAREN 1734..1735 "("
+                  BINARY_EXPR 1735..1741
+                    NAME_REF 1735..1736
+                      IDENT 1735..1736 "a"
+                    EQ2 1737..1739 "=="
+                    NAME_REF 1740..1741
+                      IDENT 1740..1741 "b"
+                  R_PAREN 1741..1742 ")"
+            SEMICOLON 1742..1743 ";"
+          CONVERSION_DECL 1752..1812
+            MODIFIERS 1752..1765
+              PUBLIC_KW 1752..1758 "public"
+              STATIC_KW 1759..1765 "static"
+            EXPLICIT_KW 1766..1774 "explicit"
+            OPERATOR_KW 1775..1783 "operator"
+            PREDEFINED_TYPE 1784..1790
+              DOUBLE_KW 1784..1790 "double"
+            PARAM_LIST 1790..1799
+              L_PAREN 1790..1791 "("
+              PARAM 1791..1798
+                NAMED_TYPE 1791..1796
+                  IDENT 1791..1796 "Shape"
+                NAME 1797..1798
+                  IDENT 1797..1798 "s"
+              R_PAREN 1798..1799 ")"
+            ARROW_BODY 1800..1811
+              FAT_ARROW 1800..1802 "=>"
+              INVOCATION_EXPR 1803..1811
+                MEMBER_ACCESS 1803..1809
+                  NAME_REF 1803..1804
+                    IDENT 1803..1804 "s"
+                  DOT 1804..1805 "."
+                  IDENT 1805..1809 "Area"
+                ARG_LIST 1809..1811
+                  L_PAREN 1809..1810 "("
+                  R_PAREN 1810..1811 ")"
+            SEMICOLON 1811..1812 ";"
+          CONVERSION_DECL 1821..1878
+            MODIFIERS 1821..1834
+              PUBLIC_KW 1821..1827 "public"
+              STATIC_KW 1828..1834 "static"
+            IMPLICIT_KW 1835..1843 "implicit"
+            OPERATOR_KW 1844..1852 "operator"
+            NAMED_TYPE 1853..1858
+              IDENT 1853..1858 "Shape"
+            PARAM_LIST 1858..1868
+              L_PAREN 1858..1859 "("
+              PARAM 1859..1867
+                PREDEFINED_TYPE 1859..1865
+                  DOUBLE_KW 1859..1865 "double"
+                NAME 1866..1867
+                  IDENT 1866..1867 "d"
+              R_PAREN 1867..1868 ")"
+            ARROW_BODY 1869..1877
+              FAT_ARROW 1869..1871 "=>"
+              NAME_REF 1872..1877
+                IDENT 1872..1877 "Empty"
+            SEMICOLON 1877..1878 ";"
+          METHOD_DECL 1887..1959
+            MODIFIERS 1887..1902
+              PUBLIC_KW 1887..1893 "public"
+              OVERRIDE_KW 1894..1902 "override"
+            PREDEFINED_TYPE 1903..1907
+              BOOL_KW 1903..1907 "bool"
+            NAME 1908..1914
+              IDENT 1908..1914 "Equals"
+            PARAM_LIST 1914..1927
+              L_PAREN 1914..1915 "("
+              PARAM 1915..1926
+                NULLABLE_TYPE 1915..1922
+                  PREDEFINED_TYPE 1915..1921
+                    OBJECT_KW 1915..1921 "object"
+                  QUESTION 1921..1922 "?"
+                NAME 1923..1926
+                  IDENT 1923..1926 "obj"
+              R_PAREN 1926..1927 ")"
+            ARROW_BODY 1928..1958
+              FAT_ARROW 1928..1930 "=>"
+              BINARY_EXPR 1931..1958
+                IS_EXPR 1931..1945
+                  NAME_REF 1931..1934
+                    IDENT 1931..1934 "obj"
+                  IS_KW 1935..1937 "is"
+                  DECLARATION_PATTERN 1938..1945
+                    NAMED_TYPE 1938..1943
+                      IDENT 1938..1943 "Shape"
+                    NAME 1944..1945
+                      IDENT 1944..1945 "s"
+                AMP2 1946..1948 "&&"
+                BINARY_EXPR 1949..1958
+                  NAME_REF 1949..1950
+                    IDENT 1949..1950 "s"
+                  EQ2 1951..1953 "=="
+                  THIS_EXPR 1954..1958
+                    THIS_KW 1954..1958 "this"
+            SEMICOLON 1958..1959 ";"
+          METHOD_DECL 1968..2014
+            MODIFIERS 1968..1983
+              PUBLIC_KW 1968..1974 "public"
+              OVERRIDE_KW 1975..1983 "override"
+            PREDEFINED_TYPE 1984..1987
+              INT_KW 1984..1987 "int"
+            NAME 1988..1999
+              IDENT 1988..1999 "GetHashCode"
+            PARAM_LIST 1999..2001
+              L_PAREN 1999..2000 "("
+              R_PAREN 2000..2001 ")"
+            ARROW_BODY 2002..2013
+              FAT_ARROW 2002..2004 "=>"
+              NAME_REF 2005..2013
+                IDENT 2005..2013 "_version"
+            SEMICOLON 2013..2014 ";"
+          METHOD_DECL 2024..2354
+            MODIFIERS 2024..2030
+              PUBLIC_KW 2024..2030 "public"
+            NAMED_TYPE 2031..2032
+              IDENT 2031..2032 "T"
+            NAME 2033..2040
+              IDENT 2033..2040 "Convert"
+            TYPE_PARAMS 2040..2043
+              LT 2040..2041 "<"
+              TYPE_PARAM 2041..2042
+                NAME 2041..2042
+                  IDENT 2041..2042 "T"
+              GT 2042..2043 ">"
+            PARAM_LIST 2043..2069
+              L_PAREN 2043..2044 "("
+              PARAM 2044..2068
+                NAMED_TYPE 2044..2058
+                  IDENT 2044..2048 "Func"
+                  TYPE_ARGS 2048..2058
+                    LT 2048..2049 "<"
+                    NAMED_TYPE 2049..2054
+                      IDENT 2049..2054 "Shape"
+                    COMMA 2054..2055 ","
+                    NAMED_TYPE 2056..2057
+                      IDENT 2056..2057 "T"
+                    GT 2057..2058 ">"
+                NAME 2059..2068
+                  IDENT 2059..2068 "converter"
+              R_PAREN 2068..2069 ")"
+            CONSTRAINT_CLAUSE 2070..2087
+              IDENT 2070..2075 "where"
+              NAME_REF 2076..2077
+                IDENT 2076..2077 "T"
+              COLON 2078..2079 ":"
+              CONSTRAINT 2080..2087
+                NAMED_TYPE 2080..2087
+                  IDENT 2080..2087 "notnull"
+            BLOCK 2096..2354
+              L_BRACE 2096..2097 "{"
+              EXPR_STMT 2123..2151
+                INVOCATION_EXPR 2123..2150
+                  MEMBER_ACCESS 2123..2140
+                    NAME_REF 2123..2130
+                      DIRECTIVE 2098..2110 "#if TRACE_ON" directive
+                      IDENT 2123..2130 "Console"
+                    DOT 2130..2131 "."
+                    IDENT 2131..2140 "WriteLine"
+                  ARG_LIST 2140..2150
+                    L_PAREN 2140..2141 "("
+                    ARG 2141..2149
+                      LITERAL 2141..2149
+                        STRING_LITERAL 2141..2149 "\"traced\""
+                    R_PAREN 2149..2150 ")"
+                SEMICOLON 2150..2151 ";"
+              RETURN_STMT 2321..2344
+                DIRECTIVE 2152..2163 "#elif DEBUG" directive
+                INACTIVE 2164..2204 "            Console.WriteLine(\"debug\");\n"
+                DIRECTIVE 2204..2209 "#else" directive
+                INACTIVE 2210..2250 "            Console.WriteLine(\"plain\");\n"
+                DIRECTIVE 2250..2256 "#endif" directive
+                DIRECTIVE 2257..2266 "#if false" directive
+                INACTIVE 2267..2302 "            this is never read { {\n"
+                DIRECTIVE 2302..2308 "#endif" directive
+                RETURN_KW 2321..2327 "return"
+                INVOCATION_EXPR 2328..2343
+                  NAME_REF 2328..2337
+                    IDENT 2328..2337 "converter"
+                  ARG_LIST 2337..2343
+                    L_PAREN 2337..2338 "("
+                    ARG 2338..2342
+                      THIS_EXPR 2338..2342
+                        THIS_KW 2338..2342 "this"
+                    R_PAREN 2342..2343 ")"
+                SEMICOLON 2343..2344 ";"
+              R_BRACE 2353..2354 "}"
+          DELEGATE_DECL 2364..2449
+            MODIFIERS 2364..2373
+              PROTECTED_KW 2364..2373 "protected"
+            DELEGATE_KW 2374..2382 "delegate"
+            PREDEFINED_TYPE 2383..2387
+              VOID_KW 2383..2387 "void"
+            NAME 2388..2395
+              IDENT 2388..2395 "Visitor"
+            TYPE_PARAMS 2395..2398
+              LT 2395..2396 "<"
+              TYPE_PARAM 2396..2397
+                NAME 2396..2397
+                  IDENT 2396..2397 "T"
+              GT 2397..2398 ">"
+            PARAM_LIST 2398..2448
+              L_PAREN 2398..2399 "("
+              PARAM 2399..2410
+                MODIFIERS 2399..2402
+                  REF_KW 2399..2402 "ref"
+                NAMED_TYPE 2403..2404
+                  IDENT 2403..2404 "T"
+                NAME 2405..2410
+                  IDENT 2405..2410 "shape"
+              COMMA 2410..2411 ","
+              PARAM 2412..2425
+                MODIFIERS 2412..2415
+                  OUT_KW 2412..2415 "out"
+                PREDEFINED_TYPE 2416..2419
+                  INT_KW 2416..2419 "int"
+                NAME 2420..2425
+                  IDENT 2420..2425 "count"
+              COMMA 2425..2426 ","
+              PARAM 2427..2447
+                MODIFIERS 2427..2433
+                  PARAMS_KW 2427..2433 "params"
+                ARRAY_TYPE 2434..2442
+                  PREDEFINED_TYPE 2434..2440
+                    OBJECT_KW 2434..2440 "object"
+                  RANK_SPEC 2440..2442
+                    L_BRACK 2440..2441 "["
+                    R_BRACK 2441..2442 "]"
+                NAME 2443..2447
+                  IDENT 2443..2447 "rest"
+              R_PAREN 2447..2448 ")"
+            SEMICOLON 2448..2449 ";"
+          CLASS_DECL 2459..2600
+            MODIFIERS 2459..2472
+              PUBLIC_KW 2459..2465 "public"
+              SEALED_KW 2466..2472 "sealed"
+            CLASS_KW 2473..2478 "class"
+            NAME 2479..2485
+              IDENT 2479..2485 "Circle"
+            PARAM_LIST 2485..2500
+              L_PAREN 2485..2486 "("
+              PARAM 2486..2499
+                PREDEFINED_TYPE 2486..2492
+                  DOUBLE_KW 2486..2492 "double"
+                NAME 2493..2499
+                  IDENT 2493..2499 "radius"
+              R_PAREN 2499..2500 ")"
+            BASE_LIST 2501..2508
+              COLON 2501..2502 ":"
+              BASE_TYPE 2503..2508
+                NAMED_TYPE 2503..2508
+                  IDENT 2503..2508 "Shape"
+            TYPE_BODY 2517..2600
+              L_BRACE 2517..2518 "{"
+              METHOD_DECL 2531..2590
+                MODIFIERS 2531..2546
+                  PUBLIC_KW 2531..2537 "public"
+                  OVERRIDE_KW 2538..2546 "override"
+                PREDEFINED_TYPE 2547..2553
+                  DOUBLE_KW 2547..2553 "double"
+                NAME 2554..2558
+                  IDENT 2554..2558 "Area"
+                PARAM_LIST 2558..2560
+                  L_PAREN 2558..2559 "("
+                  R_PAREN 2559..2560 ")"
+                ARROW_BODY 2561..2589
+                  FAT_ARROW 2561..2563 "=>"
+                  BINARY_EXPR 2564..2589
+                    BINARY_EXPR 2564..2580
+                      MEMBER_ACCESS 2564..2571
+                        NAME_REF 2564..2568
+                          IDENT 2564..2568 "Math"
+                        DOT 2568..2569 "."
+                        IDENT 2569..2571 "PI"
+                      STAR 2572..2573 "*"
+                      NAME_REF 2574..2580
+                        IDENT 2574..2580 "radius"
+                    STAR 2581..2582 "*"
+                    NAME_REF 2583..2589
+                      IDENT 2583..2589 "radius"
+                SEMICOLON 2589..2590 ";"
+              R_BRACE 2599..2600 "}"
+          R_BRACE 2605..2606 "}"
+      STRUCT_DECL 2612..2723
+        MODIFIERS 2612..2631
+          PUBLIC_KW 2612..2618 "public"
+          READONLY_KW 2619..2627 "readonly"
+          REF_KW 2628..2631 "ref"
+        STRUCT_KW 2632..2638 "struct"
+        NAME 2639..2644
+          IDENT 2639..2644 "Span2"
+        TYPE_PARAMS 2644..2647
+          LT 2644..2645 "<"
+          TYPE_PARAM 2645..2646
+            NAME 2645..2646
+              IDENT 2645..2646 "T"
+          GT 2646..2647 ">"
+        PARAM_LIST 2647..2660
+          L_PAREN 2647..2648 "("
+          PARAM 2648..2659
+            MODIFIERS 2648..2651
+              REF_KW 2648..2651 "ref"
+            NAMED_TYPE 2652..2653
+              IDENT 2652..2653 "T"
+            NAME 2654..2659
+              IDENT 2654..2659 "first"
+          R_PAREN 2659..2660 ")"
+        TYPE_BODY 2665..2723
+          L_BRACE 2665..2666 "{"
+          FIELD_DECL 2675..2717
+            MODIFIERS 2675..2691
+              PRIVATE_KW 2675..2682 "private"
+              READONLY_KW 2683..2691 "readonly"
+            REF_TYPE 2692..2697
+              REF_KW 2692..2695 "ref"
+              NAMED_TYPE 2696..2697
+                IDENT 2696..2697 "T"
+            VAR_DECLARATOR 2698..2716
+              NAME 2698..2704
+                IDENT 2698..2704 "_first"
+              EQ 2705..2706 "="
+              REF_EXPR 2707..2716
+                REF_KW 2707..2710 "ref"
+                NAME_REF 2711..2716
+                  IDENT 2711..2716 "first"
+            SEMICOLON 2716..2717 ";"
+          R_BRACE 2722..2723 "}"
+      ENUM_DECL 2729..2848
+        MODIFIERS 2729..2749
+          ATTRIBUTE_LIST 2729..2736
+            L_BRACK 2729..2730 "["
+            ATTRIBUTE 2730..2735
+              NAMED_TYPE 2730..2735
+                IDENT 2730..2735 "Flags"
+            R_BRACK 2735..2736 "]"
+          INTERNAL_KW 2741..2749 "internal"
+        ENUM_KW 2750..2754 "enum"
+        NAME 2755..2762
+          IDENT 2755..2762 "Corners"
+        BASE_LIST 2763..2771
+          COLON 2763..2764 ":"
+          BASE_TYPE 2765..2771
+            PREDEFINED_TYPE 2765..2771
+              USHORT_KW 2765..2771 "ushort"
+        ENUM_BODY 2772..2848
+          L_BRACE 2772..2773 "{"
+          ENUM_MEMBER 2774..2782
+            NAME 2774..2778
+              IDENT 2774..2778 "None"
+            EQ 2779..2780 "="
+            LITERAL 2781..2782
+              INT_LITERAL 2781..2782 "0"
+          COMMA 2782..2783 ","
+          ENUM_MEMBER 2784..2800
+            NAME 2784..2791
+              IDENT 2784..2791 "TopLeft"
+            EQ 2792..2793 "="
+            BINARY_EXPR 2794..2800
+              LITERAL 2794..2795
+                INT_LITERAL 2794..2795 "1"
+              LT2 2796..2798 "<<"
+              LITERAL 2799..2800
+                INT_LITERAL 2799..2800 "0"
+          COMMA 2800..2801 ","
+          ENUM_MEMBER 2802..2819
+            NAME 2802..2810
+              IDENT 2802..2810 "TopRight"
+            EQ 2811..2812 "="
+            BINARY_EXPR 2813..2819
+              LITERAL 2813..2814
+                INT_LITERAL 2813..2814 "1"
+              LT2 2815..2817 "<<"
+              LITERAL 2818..2819
+                INT_LITERAL 2818..2819 "1"
+          COMMA 2819..2820 ","
+          ENUM_MEMBER 2821..2845
+            NAME 2821..2824
+              IDENT 2821..2824 "All"
+            EQ 2825..2826 "="
+            BINARY_EXPR 2827..2845
+              NAME_REF 2827..2834
+                IDENT 2827..2834 "TopLeft"
+              PIPE 2835..2836 "|"
+              NAME_REF 2837..2845
+                IDENT 2837..2845 "TopRight"
+          COMMA 2845..2846 ","
+          R_BRACE 2847..2848 "}"
+      RECORD_DECL 2854..2901
+        MODIFIERS 2854..2860
+          PUBLIC_KW 2854..2860 "public"
+        IDENT 2861..2867 "record"
+        CLASS_KW 2868..2873 "class"
+        NAME 2874..2878
+          IDENT 2874..2878 "Line"
+        PARAM_LIST 2878..2900
+          L_PAREN 2878..2879 "("
+          PARAM 2879..2889
+            NAMED_TYPE 2879..2884
+              IDENT 2879..2884 "Point"
+            NAME 2885..2889
+              IDENT 2885..2889 "From"
+          COMMA 2889..2890 ","
+          PARAM 2891..2899
+            NAMED_TYPE 2891..2896
+              IDENT 2891..2896 "Point"
+            NAME 2897..2899
+              IDENT 2897..2899 "To"
+          R_PAREN 2899..2900 ")"
+        SEMICOLON 2900..2901 ";"
+      RECORD_DECL 2906..3031
+        MODIFIERS 2906..2912
+          PUBLIC_KW 2906..2912 "public"
+        IDENT 2913..2919 "record"
+        STRUCT_KW 2920..2926 "struct"
+        NAME 2927..2932
+          IDENT 2927..2932 "Point"
+        PARAM_LIST 2932..2952
+          L_PAREN 2932..2933 "("
+          PARAM 2933..2941
+            PREDEFINED_TYPE 2933..2939
+              DOUBLE_KW 2933..2939 "double"
+            NAME 2940..2941
+              IDENT 2940..2941 "X"
+          COMMA 2941..2942 ","
+          PARAM 2943..2951
+            PREDEFINED_TYPE 2943..2949
+              DOUBLE_KW 2943..2949 "double"
+            NAME 2950..2951
+              IDENT 2950..2951 "Y"
+          R_PAREN 2951..2952 ")"
+        TYPE_BODY 2957..3031
+          L_BRACE 2957..2958 "{"
+          PROPERTY_DECL 2967..3025
+            MODIFIERS 2967..2982
+              PUBLIC_KW 2967..2973 "public"
+              READONLY_KW 2974..2982 "readonly"
+            PREDEFINED_TYPE 2983..2989
+              DOUBLE_KW 2983..2989 "double"
+            NAME 2990..2996
+              IDENT 2990..2996 "Length"
+            ARROW_BODY 2997..3024
+              FAT_ARROW 2997..2999 "=>"
+              INVOCATION_EXPR 3000..3024
+                MEMBER_ACCESS 3000..3009
+                  NAME_REF 3000..3004
+                    IDENT 3000..3004 "Math"
+                  DOT 3004..3005 "."
+                  IDENT 3005..3009 "Sqrt"
+                ARG_LIST 3009..3024
+                  L_PAREN 3009..3010 "("
+                  ARG 3010..3023
+                    BINARY_EXPR 3010..3023
+                      BINARY_EXPR 3010..3015
+                        NAME_REF 3010..3011
+                          IDENT 3010..3011 "X"
+                        STAR 3012..3013 "*"
+                        NAME_REF 3014..3015
+                          IDENT 3014..3015 "X"
+                      PLUS 3016..3017 "+"
+                      BINARY_EXPR 3018..3023
+                        NAME_REF 3018..3019
+                          IDENT 3018..3019 "Y"
+                        STAR 3020..3021 "*"
+                        NAME_REF 3022..3023
+                          IDENT 3022..3023 "Y"
+                  R_PAREN 3023..3024 ")"
+            SEMICOLON 3024..3025 ";"
+          R_BRACE 3030..3031 "}"
+      CLASS_DECL 3037..3258
+        MODIFIERS 3037..3050
+          PUBLIC_KW 3037..3043 "public"
+          STATIC_KW 3044..3050 "static"
+        CLASS_KW 3051..3056 "class"
+        NAME 3057..3067
+          IDENT 3057..3067 "Extensions"
+        TYPE_BODY 3072..3258
+          L_BRACE 3072..3073 "{"
+          METHOD_DECL 3082..3147
+            MODIFIERS 3082..3095
+              PUBLIC_KW 3082..3088 "public"
+              STATIC_KW 3089..3095 "static"
+            PREDEFINED_TYPE 3096..3100
+              BOOL_KW 3096..3100 "bool"
+            NAME 3101..3106
+              IDENT 3101..3106 "IsBig"
+            PARAM_LIST 3106..3124
+              L_PAREN 3106..3107 "("
+              PARAM 3107..3123
+                MODIFIERS 3107..3111
+                  THIS_KW 3107..3111 "this"
+                NAMED_TYPE 3112..3117
+                  IDENT 3112..3117 "Shape"
+                NAME 3118..3123
+                  IDENT 3118..3123 "shape"
+              R_PAREN 3123..3124 ")"
+            ARROW_BODY 3125..3146
+              FAT_ARROW 3125..3127 "=>"
+              BINARY_EXPR 3128..3146
+                INVOCATION_EXPR 3128..3140
+                  MEMBER_ACCESS 3128..3138
+                    NAME_REF 3128..3133
+                      IDENT 3128..3133 "shape"
+                    DOT 3133..3134 "."
+                    IDENT 3134..3138 "Area"
+                  ARG_LIST 3138..3140
+                    L_PAREN 3138..3139 "("
+                    R_PAREN 3139..3140 ")"
+                GT 3141..3142 ">"
+                LITERAL 3143..3146
+                  INT_LITERAL 3143..3146 "100"
+            SEMICOLON 3146..3147 ";"
+          EXTENSION_DECL 3157..3252
+            IDENT 3157..3166 "extension"
+            PARAM_LIST 3166..3179
+              L_PAREN 3166..3167 "("
+              PARAM 3167..3178
+                NAMED_TYPE 3167..3172
+                  IDENT 3167..3172 "Shape"
+                NAME 3173..3178
+                  IDENT 3173..3178 "shape"
+              R_PAREN 3178..3179 ")"
+            TYPE_BODY 3188..3252
+              L_BRACE 3188..3189 "{"
+              PROPERTY_DECL 3202..3242
+                MODIFIERS 3202..3208
+                  PUBLIC_KW 3202..3208 "public"
+                PREDEFINED_TYPE 3209..3213
+                  BOOL_KW 3209..3213 "bool"
+                NAME 3214..3221
+                  IDENT 3214..3221 "IsSmall"
+                ARROW_BODY 3222..3241
+                  FAT_ARROW 3222..3224 "=>"
+                  BINARY_EXPR 3225..3241
+                    INVOCATION_EXPR 3225..3237
+                      MEMBER_ACCESS 3225..3235
+                        NAME_REF 3225..3230
+                          IDENT 3225..3230 "shape"
+                        DOT 3230..3231 "."
+                        IDENT 3231..3235 "Area"
+                      ARG_LIST 3235..3237
+                        L_PAREN 3235..3236 "("
+                        R_PAREN 3236..3237 ")"
+                    LT 3238..3239 "<"
+                    LITERAL 3240..3241
+                      INT_LITERAL 3240..3241 "1"
+                SEMICOLON 3241..3242 ";"
+              R_BRACE 3251..3252 "}"
+          R_BRACE 3257..3258 "}"
+      R_BRACE 3259..3260 "}"
+  EOF 3261..3261 ""

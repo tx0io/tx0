@@ -1,0 +1,288 @@
+mod common;
+
+use common::project_example;
+
+#[test]
+fn request_value_in_command() {
+    project_example(
+        "request-value-in-command",
+        &[
+            (
+                "api/convert.go",
+                r#"package api
+
+import (
+	"net/http"
+	"os/exec"
+
+	"example.com/app/internal/tools"
+)
+
+func convert(w http.ResponseWriter, r *http.Request) {
+	file := r.FormValue("file")
+	exec.Command("convert", file, "out.png").Run() // want "input reaches a command through `exec.Command`"
+	exec.Command("convert", "in.png", "out.png").Run()
+	resize(file)
+	tools.Thumbnail(r.URL.Query().Get("src")) // want "input reaches a command through `exec.Command`"
+	tools.Thumbnail("logo.png")
+}
+
+func resize(name string) {
+	exec.Command("mogrify", "-resize", "50%", name).Run() // want "input reaches a command through `exec.Command`"
+}
+"#,
+            ),
+            (
+                "internal/tools/thumb.go",
+                r#"package tools
+
+import "os/exec"
+
+func Thumbnail(src string) error {
+	return run("convert", src, "-thumbnail", "64x64", "thumb.png")
+}
+
+func run(name string, args ...string) error {
+	return exec.Command(name, args...).Run()
+}
+"#,
+            ),
+        ],
+    );
+}
+
+#[test]
+fn request_path_in_file_access() {
+    project_example(
+        "request-path-in-file-access",
+        &[(
+            "files/serve.go",
+            r#"package files
+
+import (
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+func serve(w http.ResponseWriter, r *http.Request) {
+	name := r.URL.Query().Get("name")
+	data, _ := os.ReadFile(filepath.Join("/srv/files", name)) // want "input reaches a file path through `os.ReadFile`"
+	w.Write(data)
+	http.ServeFile(w, r, r.FormValue("file")) // want "input reaches a file path through `http.ServeFile`"
+	checked := r.FormValue("doc")
+	if !filepath.IsLocal(checked) {
+		return
+	}
+	os.Remove(filepath.Join("/srv", checked))
+	os.Remove(filepath.Join("/srv", filepath.Base(r.FormValue("x"))))
+	p := filepath.Join("/srv", r.FormValue("y"))
+	if !strings.HasPrefix(filepath.Clean(p), "/srv/") {
+		return
+	}
+	os.Remove(p)
+}
+"#,
+        )],
+    );
+}
+
+#[test]
+fn open_redirect() {
+    project_example(
+        "open-redirect",
+        &[(
+            "web/login.go",
+            r#"package web
+
+import (
+	"net/http"
+	"strings"
+)
+
+func login(w http.ResponseWriter, r *http.Request) {
+	next := r.URL.Query().Get("next")
+	if next == "" {
+		next = "/"
+	}
+	http.Redirect(w, r, next, http.StatusFound) // want "input reaches a redirect target through `http.Redirect`"
+}
+
+func back(w http.ResponseWriter, r *http.Request) {
+	to := r.FormValue("to")
+	if !strings.HasPrefix(to, "/") {
+		to = "/"
+	}
+	http.Redirect(w, r, to, http.StatusFound)
+	http.Redirect(w, r, "/home", http.StatusFound)
+	http.Redirect(w, r, "/search?q="+r.FormValue("q"), http.StatusFound)
+}
+"#,
+        )],
+    );
+}
+
+#[test]
+fn request_url_fetched() {
+    project_example(
+        "request-url-fetched",
+        &[(
+            "proxy/proxy.go",
+            r#"package proxy
+
+import "net/http"
+
+func proxy(w http.ResponseWriter, r *http.Request) {
+	resp, err := http.Get(target(r)) // want "input reaches the address of an outgoing request through `http.Get`"
+	if err != nil {
+		return
+	}
+	defer resp.Body.Close()
+	fixed := "https://api.example.com/items/" + r.FormValue("id")
+	req, _ := http.NewRequest("GET", fixed, nil)
+	_ = req
+}
+
+func target(r *http.Request) string {
+	return r.URL.Query().Get("url")
+}
+"#,
+        )],
+    );
+}
+
+#[test]
+fn sql_query_from_request() {
+    project_example(
+        "sql-query-from-request",
+        &[
+            (
+                "api/users.go",
+                r#"package api
+
+import (
+	"database/sql"
+	"net/http"
+	"strconv"
+
+	"example.com/app/store"
+)
+
+type Server struct {
+	db    *sql.DB
+	users *store.Users
+}
+
+func (s *Server) user(w http.ResponseWriter, r *http.Request) {
+	id := r.URL.Query().Get("id")
+	s.db.Query("SELECT name FROM users WHERE id = " + id) // want "input reaches the text of an SQL query through `sql.DB.Query`"
+	s.db.Query("SELECT name FROM users WHERE id = $1", id)
+	n, _ := strconv.Atoi(id)
+	s.db.Query("SELECT name FROM users LIMIT " + strconv.Itoa(n))
+	store.Find(s.db, r.FormValue("name")) // want "input reaches the text of an SQL query through `sql.DB.QueryRow`"
+	store.FindSafely(s.db, r.FormValue("name"))
+}
+"#,
+            ),
+            (
+                "store/users.go",
+                r#"package store
+
+import (
+	"database/sql"
+	"fmt"
+)
+
+type Users struct{}
+
+func Find(db *sql.DB, name string) *sql.Row {
+	return db.QueryRow(fmt.Sprintf("SELECT id FROM users WHERE name = '%s'", name))
+}
+
+func FindSafely(db *sql.DB, name string) *sql.Row {
+	return db.QueryRow("SELECT id FROM users WHERE name = $1", name)
+}
+"#,
+            ),
+        ],
+    );
+}
+
+#[test]
+fn request_value_in_page() {
+    project_example(
+        "request-value-in-page",
+        &[(
+            "web/hello.go",
+            r#"package web
+
+import (
+	"fmt"
+	"html"
+	"html/template"
+	"net/http"
+)
+
+func hello(w http.ResponseWriter, r *http.Request) {
+	name := r.FormValue("name")
+	fmt.Fprintf(w, "<p>Hello, %s</p>", name) // want "input reaches an HTML response through `fmt.Fprintf`"
+	fmt.Fprintf(w, "<p>Hello, %s</p>", html.EscapeString(name))
+	page := template.HTML("<b>" + name + "</b>") // want "input reaches an HTML response through `template.HTML`"
+	_ = page
+	w.Write([]byte(fmt.Sprint(len(name))))
+}
+"#,
+        )],
+    );
+}
+
+#[test]
+fn ldap_filter_from_request() {
+    project_example(
+        "ldap-filter-from-request",
+        &[(
+            "auth/ldap.go",
+            r#"package auth
+
+import (
+	"fmt"
+	"net/http"
+
+	"github.com/go-ldap/ldap/v3"
+)
+
+func lookup(w http.ResponseWriter, r *http.Request) {
+	user := r.FormValue("user")
+	_ = ldap.NewSearchRequest("dc=example,dc=com", ldap.ScopeWholeSubtree, ldap.NeverDerefAliases, 0, 0, false, fmt.Sprintf("(uid=%s)", user), nil, nil) // want "input reaches an LDAP filter through `ldap.NewSearchRequest`"
+	_ = ldap.NewSearchRequest("dc=example,dc=com", ldap.ScopeWholeSubtree, ldap.NeverDerefAliases, 0, 0, false, fmt.Sprintf("(uid=%s)", ldap.EscapeFilter(user)), nil, nil)
+}
+"#,
+        )],
+    );
+}
+
+#[test]
+fn request_value_logged() {
+    project_example(
+        "request-value-logged",
+        &[(
+            "web/login.go",
+            r#"package web
+
+import (
+	"log"
+	"net/http"
+	"strings"
+)
+
+func handle(w http.ResponseWriter, r *http.Request) {
+	user := r.FormValue("user")
+	log.Printf("login failed for %s", user) // want "input reaches a log line through `log.Printf`"
+	log.Printf("login failed for %d", len(user))
+	log.Printf("login failed for %s", strings.ReplaceAll(user, "\n", ""))
+}
+"#,
+        )],
+    );
+}

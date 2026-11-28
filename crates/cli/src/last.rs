@@ -1,9 +1,12 @@
-//! The findings of the last check of a tree, so the next one can say what changed, and so
-//! a finding can be found by its id without checking the whole tree.
+//! The findings of the last check of a tree, so the next one can say what changed, so a
+//! finding can be found by its id without checking the whole tree, and so `tx0 push` can
+//! send them.
 //!
 //! The record is kept next to the index of the root: a header line with a fingerprint of
-//! the rest, then one JSON object per finding. It is rewritten only when its content
-//! changes, so an unchanged tree costs reading one line.
+//! the rest, a line that says which tool and configuration made it and, after a check of
+//! the whole tree, the tree it was made from, then one finding per line as `tx0 check
+//! --format json` writes it. It is rewritten only when its content changes, so an unchanged
+//! tree costs reading one line.
 //!
 //! A check of part of the tree, such as a hook after an edit, does not rewrite the record:
 //! it writes the entries of its part to a small second file, together with the part. The
@@ -20,17 +23,17 @@ use std::path::{Path, PathBuf};
 
 use std::collections::BTreeMap;
 
-use tx0_diagnostics::{Finding, Gone, Positions, Severity, SourceTexts};
+use tx0_diagnostics::{Finding, Gone, Severity};
 use tx0_fingerprint::Fingerprint;
 use tx0_json::Writer;
 
 use crate::check::Checked;
 use crate::within;
 
-pub(crate) const HEADER: &str = "tx0 last v2 ";
+pub(crate) const HEADER: &str = "tx0 last v3 ";
 
 /// The first line of the file with the entries of checked parts.
-const PART_HEADER: &str = "tx0 last part v2";
+const PART_HEADER: &str = "tx0 last part v3";
 
 /// Lines of the second file beyond which it is merged into the record.
 const PART_LIMIT: usize = 4096;
@@ -42,6 +45,19 @@ pub(crate) struct Entry {
     pub(crate) identity: String,
     pub(crate) severity: Severity,
     pub(crate) gone: Gone,
+    /// The finding as one line of `tx0 check --format json`.
+    pub(crate) json: String,
+}
+
+/// What made a record.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Made {
+    pub(crate) tool: String,
+    /// The digest of the configuration, see [`crate::check::Tree::config_digest`].
+    pub(crate) config: String,
+    /// The root fingerprint and file count of the tree the findings were made from, when they
+    /// are those of the whole tree at that moment.
+    pub(crate) tree: Option<(String, u64)>,
 }
 
 /// Pairs the findings of a check with the entries of the previous one that are within
@@ -91,12 +107,30 @@ pub(crate) fn load(path: &Path) -> Option<Vec<Entry>> {
     }
 }
 
+/// The record with what made it. With entries of checked parts, the findings are no longer
+/// those of one tree, so no tree is given.
+pub(crate) fn load_record(path: &Path) -> Option<(Made, Vec<Entry>)> {
+    let (mut made, base) = load_made_base(path)?;
+    match load_part(path) {
+        None => Some((made, base)),
+        Some(part) => {
+            made.tree = None;
+            Some((made, merge(base, part)))
+        }
+    }
+}
+
 /// The entries of the record file alone.
 fn load_base(path: &Path) -> Option<Vec<Entry>> {
+    load_made_base(path).map(|(_, entries)| entries)
+}
+
+fn load_made_base(path: &Path) -> Option<(Made, Vec<Entry>)> {
     let text = fs::read_to_string(path).ok()?;
     let mut lines = text.lines();
     lines.next()?.strip_prefix(HEADER)?;
-    lines.map(read_entry).collect()
+    let made = read_made(lines.next()?)?;
+    Some((made, lines.map(read_entry).collect::<Option<_>>()?))
 }
 
 /// The checked parts and their entries.
@@ -152,9 +186,13 @@ fn sort_entries(entries: &mut [Entry]) {
 
 /// Records the findings of a check, merged with the record when only part of the tree was
 /// checked. The record only helps later checks, so failing to write it is not an error.
-pub(crate) fn save(path: &Path, checked: &Checked) {
+pub(crate) fn save(path: &Path, checked: &Checked, config: &str) {
     if !checked.is_partial() {
-        write_record(path, &body_of(checked));
+        let tree = checked
+            .tree
+            .map(|(root, files)| (format!("b3:{}", root.to_hex()), u64::try_from(files).unwrap_or(u64::MAX)));
+        let made = Made { tool: env!("CARGO_PKG_VERSION").to_owned(), config: config.to_owned(), tree };
+        write_record(path, &made, &body_of(checked));
         let _ = fs::remove_file(part_path(path));
         return;
     }
@@ -170,7 +208,8 @@ pub(crate) fn save(path: &Path, checked: &Checked) {
     part.scope.sort();
     if part.entries.len() + part.scope.len() > PART_LIMIT {
         // Merged into the record, which is then complete again.
-        write_record(path, &body(&merge(load_base(path).unwrap_or_default(), part)));
+        let made = Made { tool: env!("CARGO_PKG_VERSION").to_owned(), config: config.to_owned(), tree: None };
+        write_record(path, &made, &body(&merge(load_base(path).unwrap_or_default(), part)));
         let _ = fs::remove_file(part_path(path));
         return;
     }
@@ -184,7 +223,7 @@ pub(crate) fn save(path: &Path, checked: &Checked) {
     }
     for entry in &part.entries {
         text.push_str("E ");
-        text.push_str(&write_entry(entry));
+        text.push_str(&entry.json);
         text.push('\n');
     }
     let _ = crate::atomic::replace(&part_path(path), text.as_bytes(), false);
@@ -193,14 +232,18 @@ pub(crate) fn save(path: &Path, checked: &Checked) {
 fn body(entries: &[Entry]) -> String {
     let mut body = String::new();
     for entry in entries {
-        body.push_str(&write_entry(entry));
+        body.push_str(&entry.json);
         body.push('\n');
     }
     body
 }
 
 /// Writes the record file with `body`, unless it already holds it.
-fn write_record(path: &Path, body: &str) {
+fn write_record(path: &Path, made: &Made, entries: &str) {
+    let mut body = write_made(made);
+    body.push('\n');
+    body.push_str(entries);
+    let body = body.as_str();
     let header = format!("{HEADER}{}", Fingerprint::of_bytes("tx0 last record v1", body.as_bytes()).to_hex());
     let current = fs::File::open(path).ok().and_then(|file| {
         let mut line = String::new();
@@ -214,32 +257,9 @@ fn write_record(path: &Path, body: &str) {
     let _ = crate::atomic::replace(path, format!("{header}\n{body}").as_bytes(), false);
 }
 
-/// The record of a check of the whole tree, written straight from its findings.
+/// The entries of a check of the whole tree, written straight from its findings.
 fn body_of(checked: &Checked) -> String {
-    let mut body = String::new();
-    let sources = checked.sources();
-    let mut index: Option<(&str, Option<Positions<'_>>)> = None;
-    for (finding, id) in checked.all.iter().zip(&checked.ids) {
-        if index.as_ref().is_none_or(|(path, _)| *path != finding.path) {
-            index = Some((&finding.path, sources.positions(&finding.path)));
-        }
-        let (line, column) = index
-            .as_ref()
-            .and_then(|(_, p)| p.as_ref())
-            .map_or((0, 0), |positions| positions.line_column(finding.span.start));
-        let mut w = Writer::appending(std::mem::take(&mut body));
-        w.begin_object()
-            .field("identity", &finding.identity.to_hex())
-            .field("id", id)
-            .field("severity", finding.severity.as_str())
-            .field("rule", &finding.rule)
-            .field("path", &finding.path);
-        w.field_number("line", u64::from(line) + 1).field_number("column", u64::from(column) + 1);
-        w.field("message", &finding.message).end_object();
-        body = w.finish();
-        body.push('\n');
-    }
-    body
+    tx0_diagnostics::json_lines(&checked.all, &checked.ids, None, &checked.sources())
 }
 
 /// A recorded finding found by its id.
@@ -265,6 +285,7 @@ pub(crate) fn find(path: &Path, input: &str) -> Option<Found> {
     if let Some(text) = &text {
         let mut all = text.lines();
         all.next()?.strip_prefix(HEADER)?;
+        all.next()?;
         for line in all {
             let id = id_of(line)?;
             let file = path_of(line)?;
@@ -285,11 +306,13 @@ pub(crate) fn find(path: &Path, input: &str) -> Option<Found> {
     Some(Found { identity: entry.identity, id: entry.gone.id, path: entry.gone.path })
 }
 
-/// The value of a string field of a record line as written by [`write_entry`], whose ids
-/// and paths come before any text that could contain the field's name.
+/// The value of a string field of a record line as `tx0 check --format json` writes it,
+/// whose ids and paths come before any text that could contain the field's name.
 fn field<'a>(line: &'a str, name: &str) -> Option<&'a str> {
-    let marker = format!(",\"{name}\":\"");
-    let start = line.find(&marker)? + marker.len();
+    let marker = format!("\"{name}\":\"");
+    let at =
+        line.match_indices(&marker).find(|(i, _)| *i > 0 && matches!(line.as_bytes()[i - 1], b'{' | b','))?.0;
+    let start = at + marker.len();
     let rest = &line[start..];
     let end = rest.find('"')?;
     // An escaped character means the value must be decoded.
@@ -304,54 +327,34 @@ fn path_of(line: &str) -> Option<&str> {
     field(line, "path")
 }
 
-fn entries(checked: &Checked) -> Vec<Entry> {
-    let sources = checked.sources();
-    let mut current: Option<(&str, Option<Positions<'_>>)> = None;
-    checked
-        .all
-        .iter()
-        .zip(&checked.ids)
-        .map(|(finding, id)| {
-            if current.as_ref().is_none_or(|(path, ..)| *path != finding.path) {
-                current = Some((&finding.path, sources.positions(&finding.path)));
-            }
-            let position = current.as_ref().and_then(|(_, p)| p.as_ref()).map_or(
-                tx0_diagnostics::Position { line: 0, column_utf8: 0, column_utf16: 0 },
-                |positions| positions.position(finding.span.start),
-            );
-            Entry {
-                identity: finding.identity.to_hex(),
-                severity: finding.severity,
-                gone: Gone {
-                    id: id.clone(),
-                    rule: finding.rule.clone(),
-                    path: finding.path.clone(),
-                    line: position.line + 1,
-                    column: position.column_utf8 + 1,
-                    message: finding.message.clone(),
-                },
-            }
-        })
-        .collect()
+/// The findings of a check as entries.
+pub(crate) fn entries(checked: &Checked) -> Vec<Entry> {
+    let lines = tx0_diagnostics::json_lines(&checked.all, &checked.ids, None, &checked.sources());
+    lines.lines().filter_map(read_entry).collect()
 }
 
-fn write_entry(entry: &Entry) -> String {
+fn write_made(made: &Made) -> String {
     let mut w = Writer::new();
-    w.begin_object()
-        .field("identity", &entry.identity)
-        .field("id", &entry.gone.id)
-        .field("severity", entry.severity.as_str())
-        .field("rule", &entry.gone.rule)
-        .field("path", &entry.gone.path);
-    w.field_number("line", entry.gone.line.into()).field_number("column", entry.gone.column.into());
-    w.field("message", &entry.gone.message).end_object();
+    w.begin_object().field("tool", &made.tool).field("config", &made.config);
+    if let Some((root, files)) = &made.tree {
+        w.field("tree", root).field_number("files", *files);
+    }
+    w.end_object();
     w.finish()
+}
+
+fn read_made(line: &str) -> Option<Made> {
+    let value = tx0_json::parse(line).ok()?;
+    let text = |key: &str| value.get(key)?.as_str().map(str::to_owned);
+    let tree = text("tree").and_then(|root| Some((root, value.get("files")?.as_u64()?)));
+    Some(Made { tool: text("tool")?, config: text("config")?, tree })
 }
 
 fn read_entry(line: &str) -> Option<Entry> {
     let value = tx0_json::parse(line).ok()?;
     let text = |key: &str| value.get(key)?.as_str().map(str::to_owned);
-    let number = |key: &str| u32::try_from(value.get(key)?.as_u64()?).ok();
+    let range = value.get("range")?;
+    let number = |key: &str| u32::try_from(range.get(key)?.as_u64()?).ok();
     let severity = match value.get("severity")?.as_str()? {
         "error" => Severity::Error,
         "warning" => Severity::Warning,
@@ -365,9 +368,10 @@ fn read_entry(line: &str) -> Option<Entry> {
             id: text("id")?,
             rule: text("rule")?,
             path: text("path")?,
-            line: number("line")?,
-            column: number("column")?,
+            line: number("start_line")?,
+            column: number("start_column")?,
             message: text("message")?,
         },
+        json: line.to_owned(),
     })
 }

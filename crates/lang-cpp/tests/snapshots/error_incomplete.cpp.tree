@@ -1,0 +1,136 @@
+TRANSLATION_UNIT 0..186
+  TEMPLATE_DECL 0..84
+    TEMPLATE_KW 0..8 "template"
+    TEMPLATE_PARAM_LIST 9..20
+      LT 9..10 "<"
+      TYPE_PARAM 10..20
+        TYPENAME_KW 10..18 "typename"
+        NAME 19..20
+          IDENT 19..20 "T"
+    DECLARATION 21..84
+      SPECIFIERS 21..83
+        CLASS_SPEC 21..83
+          CLASS_KW 21..26 "class"
+          NAME 27..33
+            IDENT 27..33 "Broken"
+          BASE_CLAUSE 34..42
+            COLON 34..35 ":"
+            BASE_SPEC 36..42
+              PUBLIC_KW 36..42 "public"
+          MEMBER_LIST 43..83
+            L_BRACE 43..44 "{"
+            DECLARATION 47..69
+              SPECIFIERS 47..51
+                VOID_KW 47..51 "void"
+              INIT_DECLARATOR 52..68
+                FUNCTION_DECLARATOR 52..68
+                  NAME 52..53
+                    IDENT 52..53 "f"
+                  PARAM_LIST 53..62
+                    L_PAREN 53..54 "("
+                    PARAM 54..59
+                      SPECIFIERS 54..57
+                        INT_KW 54..57 "int"
+                      NAME 58..59
+                        IDENT 58..59 "a"
+                    COMMA 59..60 ","
+                    R_PAREN 61..62 ")"
+                  CONST_KW 63..68 "const"
+              SEMICOLON 68..69 ";"
+            DECLARATION 72..81
+              SPECIFIERS 72..75
+                INT_KW 72..75 "int"
+              INIT_DECLARATOR 76..79
+                NAME 76..77
+                  IDENT 76..77 "x"
+                EQ 78..79 "="
+              SEMICOLON 80..81 ";"
+            R_BRACE 82..83 "}"
+      SEMICOLON 83..84 ";"
+  FUNCTION_DEF 86..159
+    SPECIFIERS 86..90
+      VOID_KW 86..90 "void"
+    FUNCTION_DECLARATOR 91..94
+      NAME 91..92
+        IDENT 91..92 "g"
+      PARAM_LIST 92..94
+        L_PAREN 92..93 "("
+        R_PAREN 93..94 ")"
+    COMPOUND_STMT 95..159
+      L_BRACE 95..96 "{"
+      DECLARATION 99..159
+        SPECIFIERS 99..103
+          AUTO_KW 99..103 "auto"
+        INIT_DECLARATOR 104..159
+          NAME 104..105
+            IDENT 104..105 "l"
+          EQ 106..107 "="
+          LAMBDA_EXPR 108..159
+            LAMBDA_CAPTURE 108..111
+              L_BRACK 108..109 "["
+              CAPTURE 109..110
+                AMP 109..110 "&"
+              R_BRACK 110..111 "]"
+            PARAM_LIST 111..116
+              L_PAREN 111..112 "("
+              PARAM 112..115
+                SPECIFIERS 112..115
+                  INT_KW 112..115 "int"
+              R_PAREN 115..116 ")"
+            COMPOUND_STMT 117..159
+              L_BRACE 117..118 "{"
+              RETURN_STMT 119..127
+                RETURN_KW 119..125 "return"
+                SEMICOLON 126..127 ";"
+              EMPTY_STMT 128..129
+                SEMICOLON 128..129 ";"
+              EXPR_STMT 132..150
+                BINARY_EXPR 132..147
+                  QUALIFIED_NAME 132..143
+                    NAME_REF 132..135
+                      IDENT 132..135 "std"
+                    COLON2 135..137 "::"
+                    NAME_REF 137..143
+                      IDENT 137..143 "vector"
+                  LT 143..144 "<"
+                  FUNCTIONAL_CAST 144..147
+                    TYPE_NAME 144..147
+                      SPECIFIERS 144..147
+                        INT_KW 144..147 "int"
+                ERROR 148..149
+                  IDENT 148..149 "v"
+                SEMICOLON 149..150 ";"
+              EXPR_STMT 153..157
+                FIELD_EXPR 153..156
+                  NAME_REF 153..154
+                    IDENT 153..154 "x"
+                  ARROW 154..156 "->"
+                SEMICOLON 156..157 ";"
+              R_BRACE 158..159 "}"
+  FUNCTION_DEF 161..185
+    SPECIFIERS 161..164
+      INT_KW 161..164 "int"
+    FUNCTION_DECLARATOR 165..168
+      NAME 165..166
+        IDENT 165..166 "h"
+      PARAM_LIST 166..168
+        L_PAREN 166..167 "("
+        R_PAREN 167..168 ")"
+    COMPOUND_STMT 169..185
+      L_BRACE 169..170 "{"
+      RETURN_STMT 171..183
+        RETURN_KW 171..177 "return"
+        BINARY_EXPR 178..181
+          LITERAL 178..179
+            INT_LITERAL 178..179 "1"
+          PLUS 180..181 "+"
+        SEMICOLON 182..183 ";"
+      R_BRACE 184..185 "}"
+  EOF 186..186 ""
+error 21..26: expected `>`
+error 43..44: base class expected
+error 80..81: initializer expected
+error 148..149: `(` or `{` expected
+error 156..157: member name expected
+error 161..164: `;` expected
+error 182..183: expression expected
