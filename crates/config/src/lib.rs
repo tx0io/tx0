@@ -22,13 +22,18 @@
 mod catalog;
 mod config;
 pub mod edit;
+pub mod packs;
 mod quality;
 mod resolve;
 mod server;
 mod suggest;
 
 pub use catalog::{Area, Catalog, Param, ParamValue, Preset, RuleInfo, Tier};
-pub use config::{Config, ConfigError, Gate, Level, Override, RuleSetting, Setting};
+pub use config::{
+    Config, ConfigError, DepthRule, DepthSetting, Gate, Level, Origin, Override, PackSetting, RuleSetting,
+    Setting,
+};
+pub use packs::{Depth, Pack, Profile, Selection, Theme};
 pub use quality::{Conditions, CoverageReports, Duplicates};
 pub use resolve::{Effective, Reason, matches_any, resolve, resolve_key, resolve_rule};
 pub use server::{Server, SnippetLevel};

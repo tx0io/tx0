@@ -161,6 +161,7 @@ mod tests {
             params: Vec::new(),
             summary: "s".into(),
             version: 1,
+            depth: tx0_config::Depth::Fast,
         };
         assert_eq!(
             why_it_matters(Some(&rule), Severity::Warning),

@@ -13,6 +13,7 @@ fn rule(id: &str, tier: Tier, tags: &[&str]) -> RuleInfo {
         params: Vec::new(),
         summary: String::new(),
         version: 1,
+        depth: tx0_config::Depth::Fast,
     }
 }
 
@@ -32,6 +33,7 @@ fn catalog() -> Catalog {
     catalog.add_preset(Preset {
         name: "owasp".into(),
         tag_prefixes: vec!["owasp-".into()],
+        tags: Vec::new(),
         description: String::new(),
     });
     catalog
@@ -119,6 +121,9 @@ fn explanations_name_every_step() {
             Reason::Rule { .. } => "rule",
             Reason::Override { .. } => "override",
             Reason::Excluded { .. } => "excluded",
+            Reason::ProfileTier { .. } => "profile",
+            Reason::Pack { .. } => "pack",
+            Reason::DepthLevel { .. } | Reason::DepthCap { .. } => "depth",
         })
         .collect();
     assert_eq!(kinds, ["tier", "rule", "rule", "override"]);

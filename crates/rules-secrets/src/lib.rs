@@ -146,6 +146,7 @@ impl Detector {
             params: Vec::new(),
             summary: capitalize(&summary),
             version: 1,
+            depth: tx0_config::Depth::Fast,
         };
         Self { index, spec, info }
     }
