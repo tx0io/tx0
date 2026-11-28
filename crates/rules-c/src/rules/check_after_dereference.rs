@@ -22,7 +22,7 @@ impl CheckAfterDereference {
     pub(crate) fn new() -> Self {
         Self(info(
             "check-after-dereference",
-            Tier::Recommended,
+            Tier::Default,
             Level::Warning,
             &["bug", "cwe-476"],
             "a pointer is tested for NULL after it was already dereferenced",

@@ -20,7 +20,7 @@ impl PointerOrderedWithZero {
     pub(crate) fn new() -> Self {
         Self(info(
             "pointer-ordered-with-zero",
-            Tier::Recommended,
+            Tier::Default,
             Level::Warning,
             &["bug"],
             "a pointer is compared with zero by `<`, `<=`, `>` or `>=` instead of being tested for NULL",

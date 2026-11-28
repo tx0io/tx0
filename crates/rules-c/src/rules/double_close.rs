@@ -24,7 +24,7 @@ impl DoubleClose {
     pub(crate) fn new() -> Self {
         Self(info(
             "double-close",
-            Tier::Recommended,
+            Tier::Default,
             Level::Warning,
             &["bug", "cwe-1341"],
             "a stream or directory is closed twice",

@@ -29,7 +29,7 @@ impl IdenticalOperands {
     pub(crate) fn new() -> Self {
         Self(info(
             "identical-operands",
-            Tier::Strict,
+            Tier::Default,
             Level::Warning,
             &["bug"],
             "both operands of an operator are the same",
