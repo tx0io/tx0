@@ -1477,100 +1477,217 @@ finds and why it is precise.
 | Rule | Tier | Level | Tags | Finds |
 |---|---|---|---|---|
 | `tx0/rust:assert-same-arguments` | default | warning | bug | `assert_eq!` or `assert_ne!` compares an expression with itself |
+| `tx0/rust:assignment-looks-like-compound` | default | warning | bug | `a =- b`, `a =! b` or `a =* b` assigns a negated or dereferenced value where `-=`, `!=` or `*=` was likely meant |
+| `tx0/rust:async-block-never-awaited` | default | warning | bug, async | an `async` block is a statement of its own, so the future it makes is dropped and its code never runs |
+| `tx0/rust:bit-mask-comparison-constant` | default | warning | bug | a value masked with `&` or `|` is compared with a constant that the mask makes impossible |
 | `tx0/rust:dangling-cstring-pointer` | default | error | bug, security | `as_ptr` is called on a temporary `CString`, whose memory is freed at once |
 | `tx0/rust:drop-of-reference` | default | warning | bug | `drop` or `mem::forget` is called with a reference, which does nothing |
 | `tx0/rust:duplicate-condition` | default | warning | bug | a condition in an `else if` chain repeats an earlier one |
+| `tx0/rust:escape-zero-then-digit` | default | warning | bug | a string has `\0` followed by a digit, which Rust reads as a NUL character and a digit, not as an octal escape |
 | `tx0/rust:guard-dropped-at-once` | default | warning | bug, concurrency | the guard of a lock is bound to `_` and released at once |
 | `tx0/rust:identical-branches` | default | warning | bug | both branches of an `if` are the same |
 | `tx0/rust:identical-operands` | default | warning | bug | both operands of a binary operator are the same expression |
 | `tx0/rust:impossible-length-check` | default | warning | bug | a length is compared with zero in a way whose outcome is fixed |
 | `tx0/rust:infinite-iterator-consumed` | default | error | bug | an endless iterator is consumed by a method that never returns |
+| `tx0/rust:lazy-iterator-dropped` | default | warning | bug | an iterator adapter such as `map` or `filter` is called as a statement, so its closure never runs |
 | `tx0/rust:leftover-dbg` | default | warning | smell | a `dbg!` invocation is left in the code |
+| `tx0/rust:literal-cast-out-of-range` | default | warning | bug | an integer literal is cast with `as` to a type too small for it, so the value silently changes |
 | `tx0/rust:loop-over-option` | default | warning | bug | a `for` loop iterates over the `Option` of `next()` or `ok()` |
+| `tx0/rust:mutable-from-shared-reference` | default | error | bug, unsafe | a function takes only shared references and returns a mutable one, which lets two `&mut` to the same data exist |
 | `tx0/rust:nan-comparison` | default | warning | bug | a value is compared with NaN, which no comparison matches |
+| `tx0/rust:pointer-to-temporary` | default | error | bug, unsafe | a raw pointer is taken from a temporary value that is dropped at the end of the statement |
 | `tx0/rust:recursive-display` | default | error | bug | a `Display` or `Debug` implementation formats `self` with itself |
 | `tx0/rust:reversed-assign-operator` | default | warning | bug | `=-`, `=!` or `=*` is written where a compound assignment was likely meant |
 | `tx0/rust:reversed-range` | default | warning | bug | a range of literals starts after it ends, so it is empty |
+| `tx0/rust:rng-seeded-with-constant` | default | warning | security, cwe-336 | a random generator is seeded with a constant, so it produces the same numbers every run |
+| `tx0/rust:same-lock-taken-twice` | default | error | bug, concurrency | a statement locks the same mutex twice, which deadlocks because the first guard is still alive |
 | `tx0/rust:self-assignment` | default | warning | bug | a place is assigned to itself |
+| `tx0/rust:serde-duplicate-name` | default | warning | bug, serde | two fields of a struct are renamed by `serde` to the same name, so one of them cannot be read or written |
+| `tx0/rust:serde-flatten-with-deny-unknown-fields` | default | warning | bug, serde | a struct uses `#[serde(flatten)]` together with `deny_unknown_fields`, which `serde` does not support |
 | `tx0/rust:step-by-zero` | default | error | bug | `step_by(0)` is called, which panics |
+| `tx0/rust:swap-loses-value` | default | warning | bug | `a = b; b = a;` tries to swap two values but sets both to the value of `b` |
 | `tx0/rust:tls-verification-disabled` | default | error | security, cwe-295 | TLS certificate or host name verification is turned off |
+| `tx0/rust:token-signature-not-checked` | default | error | security, cwe-347 | a JSON web token is decoded without checking its signature |
 | `tx0/rust:uninitialized-memory` | default | error | bug, security | a value is made from uninitialized memory |
 | `tx0/rust:unwrap-after-failed-check` | default | error | bug | a value is unwrapped in the branch where it was found to be empty or an error |
 | `tx0/rust:xor-as-power` | default | warning | bug | `2 ^ n` or `10 ^ n` is written, which is exclusive or and not a power |
+| `tx0/rust:zero-divided-by-zero` | default | warning | bug | `0.0 / 0.0` is written to get NaN, which reads like a mistake |
 | `tx0/rust:approximate-constant` | recommended | warning | bug | a float literal approximates a constant that `std::f64::consts` provides |
+| `tx0/rust:arc-around-single-thread-cell` | recommended | warning | bug, concurrency | an `Arc` holds a `RefCell`, `Cell` or `Rc`, which cannot be shared between threads |
+| `tx0/rust:atomic-load-then-store` | recommended | warning | bug, concurrency | an atomic is stored with a value computed from its own `load`, which loses updates made in between |
+| `tx0/rust:block-on-in-async` | recommended | warning | bug, async | an async function blocks on another future with `block_on`, which can stall or deadlock the executor |
 | `tx0/rust:blocking-call-in-async` | recommended | warning | bug, concurrency, performance | an async body calls `thread::sleep` or `block_on`, which block the executor |
 | `tx0/rust:bool-literal-comparison` | recommended | warning | style | a boolean is compared with `true` or `false` |
+| `tx0/rust:chars-nth-in-loop` | recommended | warning | performance | `s.chars().nth(i)` is called in a loop, which walks the string from the start on every pass |
 | `tx0/rust:complex-condition` | recommended | warning | maintainability | a boolean expression has more `&&` and `||` operators than the configured maximum |
+| `tx0/rust:condvar-wait-outside-loop` | recommended | warning | bug, concurrency | `Condvar::wait` is called outside a loop, so a spurious wakeup continues as if the condition held |
 | `tx0/rust:const-to-mut-cast` | recommended | warning | bug, security | a shared reference or `*const` pointer is cast to `*mut` |
 | `tx0/rust:constant-assertion` | recommended | warning | smell | an assertion's condition is the literal `true` or `false` |
 | `tx0/rust:debug-assert-side-effect` | recommended | warning | bug | the condition of a `debug_assert!` changes state, which release builds skip |
 | `tx0/rust:deep-nesting` | recommended | warning | maintainability | control flow is nested deeper than the configured maximum |
 | `tx0/rust:derive-with-manual-counterpart` | recommended | warning | bug | `Hash` or `Ord` is derived while `PartialEq` or `PartialOrd` is written by hand |
+| `tx0/rust:derived-debug-shows-secret` | recommended | warning | security, cwe-532 | a struct derives `Debug` and has a field named like a password, key or token, which `{:?}` prints in clear text |
 | `tx0/rust:double-negation` | recommended | warning | smell | a negation is applied directly to a negation |
 | `tx0/rust:empty-loop` | recommended | warning | bug, performance | a `loop` has an empty body and spins forever |
+| `tx0/rust:environment-changed-at-run-time` | recommended | warning | concurrency, cwe-362 | `std::env::set_var` or `remove_var` changes the environment, which races with every other thread that reads it |
 | `tx0/rust:exit-in-library` | recommended | warning | smell | library code calls `std::process::exit` |
 | `tx0/rust:fixed-temp-path` | recommended | warning | security, cwe-377 | a fixed path in the shared temporary directory is used |
+| `tx0/rust:float-literal-cast-to-integer` | recommended | warning | bug | a float literal with a fraction is cast to an integer type, which drops the fraction |
+| `tx0/rust:format-inside-format` | recommended | warning | performance | the argument of a formatting macro is built with `format!`, which allocates a string only to format it again |
 | `tx0/rust:hardcoded-credential` | recommended | warning | security, cwe-798 | a secret such as a password or token is written into the source |
 | `tx0/rust:high-complexity` | recommended | warning | maintainability | a function has more decision points than the configured maximum |
+| `tx0/rust:inherent-to-string` | recommended | warning | smell | a type defines its own `to_string` method instead of implementing `Display` |
+| `tx0/rust:invisible-character-in-literal` | recommended | warning | security, cwe-1007 | a string or character literal holds an invisible or direction-changing character |
+| `tx0/rust:large-array-on-stack` | recommended | warning | bug, performance | a local array of more than 512 KiB is created on the stack, which can overflow it |
 | `tx0/rust:leading-zero-literal` | recommended | warning | bug | a decimal integer literal starts with a zero |
 | `tx0/rust:leftover-placeholder` | recommended | warning | smell | a `todo!` placeholder is left in the code |
 | `tx0/rust:lock-held-across-await` | recommended | warning | bug, concurrency | a lock guard or `RefCell` borrow is held across an `.await` |
 | `tx0/rust:long-file` | recommended | warning | maintainability | a file has more lines than the configured maximum |
 | `tx0/rust:long-function` | recommended | warning | maintainability | a function has more lines than the configured maximum |
 | `tx0/rust:long-parameter-list` | recommended | warning | maintainability | a function takes more parameters than the configured maximum |
+| `tx0/rust:mem-forget` | recommended | warning | smell, resource | `std::mem::forget` drops a value without running its destructor, which leaks it |
+| `tx0/rust:midpoint-overflow` | recommended | warning | bug, cwe-190 | `(low + high) / 2` can overflow for large bounds |
 | `tx0/rust:mismatched-shared-cell` | recommended | warning | smell, concurrency | `Rc` holds a lock, or `Arc` holds a `RefCell` or `Cell` |
 | `tx0/rust:missing-else` | recommended | warning | bug | an `if` starts on the line where the previous `if` ends, without `else` |
 | `tx0/rust:missing-safety-doc` | recommended | warning | security | a public `unsafe fn` has no `# Safety` section in its documentation |
 | `tx0/rust:needless-bool-if` | recommended | warning | style | an `if` returns `true` in one branch and `false` in the other |
+| `tx0/rust:panic-in-function-returning-result` | recommended | warning | smell | a function that returns `Result` panics, though it has a way to report the error to its caller |
+| `tx0/rust:partial-cmp-unwrap` | recommended | warning | bug | `partial_cmp(..).unwrap()` panics when a float is NaN, where `total_cmp` orders every value |
+| `tx0/rust:partial-read-write-ignored` | recommended | warning | bug | the count returned by `read` or `write` is dropped, so a partial read or write goes unnoticed |
+| `tx0/rust:path-join-absolute` | recommended | warning | bug | a path is joined with a string that starts with `/`, which replaces the path instead of extending it |
+| `tx0/rust:pointer-in-pointer` | recommended | warning | performance | a `Box`, `Rc` or `Arc` holds another box, adding an allocation and an indirection for nothing |
 | `tx0/rust:regex-in-loop` | recommended | warning | performance | a regular expression is compiled inside a loop |
 | `tx0/rust:remainder-by-one` | recommended | warning | bug | an integer remainder by one is computed, which is always zero |
+| `tx0/rust:secret-in-log-macro` | recommended | warning | security, cwe-532 | a variable named like a password, token or secret is written with a logging macro |
+| `tx0/rust:set-len-on-uninitialized` | recommended | warning | bug, unsafe | a vector made with `with_capacity` gets its length set with `set_len` before its elements are written |
+| `tx0/rust:set-readonly-false` | recommended | warning | security, cwe-732 | `set_readonly(false)` makes a file writable for every user on Unix |
 | `tx0/rust:shell-command-built` | recommended | warning | security, cwe-78 | a shell runs a command string that is not a literal |
 | `tx0/rust:shift-precedence` | recommended | warning | bug | an arithmetic operation is an unparenthesized operand of a shift |
 | `tx0/rust:sql-built-with-format` | recommended | warning | security, cwe-89 | a SQL query is built with `format!` from values |
 | `tx0/rust:static-mut` | recommended | warning | security, concurrency | a `static mut` is declared |
+| `tx0/rust:unchecked-utf8-conversion` | recommended | warning | unsafe | bytes are turned into a string with `from_utf8_unchecked`, which is undefined behaviour if they are not valid UTF-8 |
 | `tx0/rust:undocumented-unsafe-block` | recommended | warning | security | an `unsafe` block has no `// SAFETY:` comment |
 | `tx0/rust:undocumented-unsafe-impl` | recommended | warning | security | an `unsafe impl` has no `// SAFETY:` comment |
 | `tx0/rust:unwrap-outside-tests` | recommended | note | smell | `unwrap()` is called outside tests |
+| `tx0/rust:vec-repeat-shares-pointer` | recommended | warning | bug | `vec![Rc::new(x); n]` clones the pointer, so every element shares one value |
 | `tx0/rust:weak-cipher` | recommended | warning | security, cwe-327 | a broken cipher or the ECB mode is used |
 | `tx0/rust:weak-hash` | recommended | warning | security, cwe-328 | MD5 or SHA-1 is used |
+| `tx0/rust:wildcard-in-or-pattern` | recommended | warning | smell | a `|` pattern lists alternatives next to `_`, which matches everything anyway |
 | `tx0/rust:world-writable-permissions` | recommended | warning | security, cwe-732 | a file mode lets every user write |
 | `tx0/rust:allocating-fallback` | strict | note | performance | the fallback of `unwrap_or` or a similar method allocates even when unused |
+| `tx0/rust:any-for-contains` | strict | warning | style | `.iter().any(|x| *x == y)` searches a slice for a value, which `contains(&y)` says |
+| `tx0/rust:as-deref-by-hand` | strict | warning | style | `.as_ref().map(|s| s.as_str())` spells out `.as_deref()` |
+| `tx0/rust:assert-is-ok` | strict | warning | test | `assert!(x.is_ok())` fails without showing the error, which `x.unwrap()` would print |
+| `tx0/rust:binding-to-wildcard` | strict | warning | style | a pattern `name @ _` binds a name to a wildcard, which a plain name does |
 | `tx0/rust:bool-assert-comparison` | strict | note | style | `assert_eq!` or `assert_ne!` compares with a boolean literal |
+| `tx0/rust:box-new-default` | strict | warning | style | `Box::new(Default::default())` or `Box::new(T::new())` without arguments is `Box::default()` |
 | `tx0/rust:boxed-collection` | strict | note | performance | a heap-allocated collection is boxed |
+| `tx0/rust:boxed-error-in-public-api` | strict | warning | maintainability | a public function of a library returns `Box<dyn Error>`, which its callers cannot match on |
+| `tx0/rust:bytes-count` | strict | warning | performance | `s.bytes().count()` walks the string to count what `s.len()` knows |
+| `tx0/rust:char-literal-cast-to-byte` | strict | warning | style | a character literal is cast to `u8`, where a byte literal says the same |
 | `tx0/rust:cleartext-url` | strict | note | security, cwe-319 | an `http://` URL to a remote host is written in the code |
+| `tx0/rust:cmp-compared-with-ordering` | strict | warning | style | `a.cmp(&b) == Ordering::Less` spells out `a < b` |
 | `tx0/rust:collapsible-if` | strict | warning | style | an `if` is the only content of another `if` or `else` and could be merged with it |
 | `tx0/rust:collect-then-count` | strict | note | performance | an iterator is collected only to take the length of the result |
+| `tx0/rust:collect-to-check-empty` | strict | warning | performance | an iterator is collected only to ask whether the result is empty |
+| `tx0/rust:compared-with-none` | strict | warning | style | an `Option` is compared with `None` using `==` or `!=`, where `is_none()` and `is_some()` say it without needing `PartialEq` |
+| `tx0/rust:comparison-with-plus-one` | strict | warning | style | `x >= y + 1` or `x - 1 >= y` adds one only to turn `>` into `>=` |
+| `tx0/rust:default-by-closure` | strict | warning | style | `unwrap_or_else(Vec::new)` or `or_insert_with(Default::default)` spells out `unwrap_or_default()` or `or_default()` |
+| `tx0/rust:deny-warnings-in-source` | strict | warning | maintainability | `#![deny(warnings)]` in the source makes the crate fail to build whenever a new compiler adds a warning |
 | `tx0/rust:discarded-error` | strict | note | smell | `.ok()` is called on a result only to throw the error away |
 | `tx0/rust:eager-expect-message` | strict | note | performance | the message of `expect` is formatted even when it is not needed |
+| `tx0/rust:else-after-early-exit` | strict | warning | style | an `if` branch ends with `return`, `break` or `continue` and is still followed by `else` |
+| `tx0/rust:empty-doc-comment` | strict | warning | maintainability | a documentation comment is empty |
+| `tx0/rust:empty-string-by-conversion` | strict | warning | style | an empty `String` is made from `""` with `to_string`, `to_owned` or `String::from`, where `String::new()` says it |
+| `tx0/rust:err-with-question-mark` | strict | warning | style | `Err(e)?` returns an error through `?`, where `return Err(e.into())` says it directly |
+| `tx0/rust:error-cause-discarded` | strict | warning | maintainability | `map_err(|_| ...)` replaces an error with another and drops the original, with its message and source |
 | `tx0/rust:expect-outside-tests` | strict | note | smell | `expect()` is called outside tests |
+| `tx0/rust:expect-without-message` | strict | warning | maintainability | `expect("")` panics with an empty message, which says less than `unwrap()` |
+| `tx0/rust:explicit-iter-in-for` | strict | warning | style | a `for` loop calls `.iter()` or `.iter_mut()` where `&x` or `&mut x` iterates the same |
+| `tx0/rust:extend-from-cloned-iter` | strict | warning | performance | `v.extend(s.iter().cloned())` copies a slice element by element where `extend_from_slice` copies it at once |
+| `tx0/rust:extern-crate-item` | strict | warning | style | `extern crate` declares a dependency that the 2018 edition and later find without it |
+| `tx0/rust:filter-map-then-next` | strict | warning | style | `.filter_map(f).next()` is what `.find_map(f)` does |
+| `tx0/rust:filter-some-then-unwrap` | strict | warning | style | `.filter(|x| x.is_some()).map(|x| x.unwrap())` is what `.flatten()` does |
 | `tx0/rust:filter-then-next` | strict | note | style | `filter(..).next()` is called, which `find` does in one step |
+| `tx0/rust:first-char-compared` | strict | warning | style | `s.chars().next() == Some(c)` checks a prefix, which `s.starts_with(c)` says directly |
+| `tx0/rust:flatten-by-identity-closure` | strict | warning | style | `filter_map(|x| x)` or `flat_map(|x| x)` passes each element through, which `flatten()` does |
 | `tx0/rust:float-literal-equality` | strict | warning | bug | a float is compared for equality with an inexact literal |
+| `tx0/rust:float-literal-too-precise` | strict | warning | style | a float literal has more digits than its type can hold, so the extra ones are lost |
+| `tx0/rust:get-then-is-some` | strict | warning | style | `map.get(&k).is_some()` asks for a value only to check that the key exists, which `contains_key` says |
 | `tx0/rust:identical-match-arms` | strict | warning | smell | two arms of a `match` have the same body |
 | `tx0/rust:identity-map` | strict | note | smell | `map` is called with a closure that returns its argument |
 | `tx0/rust:identity-operation` | strict | warning | smell | an arithmetic or bitwise operation with its identity element |
+| `tx0/rust:if-then-panic` | strict | warning | style | `if cond { panic!(...) }` spells out what `assert!(!cond, ...)` does |
+| `tx0/rust:ignored-test-without-reason` | strict | warning | test, maintainability | a test is marked `#[ignore]` without a reason |
+| `tx0/rust:inconsistent-digit-grouping` | strict | warning | style | the underscores of a number literal split its digits into groups of different sizes |
 | `tx0/rust:index-outside-tests` | strict | note | smell | an index or slice expression, which can panic, is used outside tests |
+| `tx0/rust:inline-always` | strict | warning | performance | `#[inline(always)]` overrides the compiler's inlining decisions, which usually makes code larger and not faster |
+| `tx0/rust:is-digit-radix-ten` | strict | warning | style | `c.is_digit(10)` checks for an ASCII digit, which `is_ascii_digit()` says by name |
+| `tx0/rust:iter-cloned-collect` | strict | warning | performance | `.iter().cloned().collect::<Vec<_>>()` copies a slice element by element where `to_vec()` does it at once |
+| `tx0/rust:iter-count-for-len` | strict | warning | performance | `.iter().count()` walks a collection to count what `.len()` knows |
+| `tx0/rust:iter-nth-for-get` | strict | warning | style | `.iter().nth(i)` looks up an element where `.get(i)` indexes directly |
+| `tx0/rust:len-without-is-empty` | strict | warning | style | a public type has a public `len()` but no `is_empty()` |
 | `tx0/rust:len-zero-comparison` | strict | warning | style | a length is compared with zero or one instead of calling `is_empty` |
+| `tx0/rust:let-then-return` | strict | warning | style | a block binds a value with `let` only to return it on the next line |
+| `tx0/rust:linked-list` | strict | warning | performance | a `LinkedList` is used, which is slower than `Vec` or `VecDeque` for almost every use |
+| `tx0/rust:listen-on-all-interfaces` | strict | warning | security, cwe-1327 | a server binds to `0.0.0.0` or `[::]`, which accepts connections from every network |
+| `tx0/rust:literal-format-argument` | strict | warning | style | a formatting macro is given a literal as an argument, which could be part of the format string |
+| `tx0/rust:long-literal-without-separators` | strict | warning | style | a long integer literal has no `_` separators, so its magnitude is hard to read |
+| `tx0/rust:loop-over-indices` | strict | warning | style | a loop runs over `0..v.len()` and only uses the index to read `v[i]` |
 | `tx0/rust:many-bool-fields` | strict | note | smell | a struct has more `bool` fields than the configured maximum |
+| `tx0/rust:many-bool-parameters` | strict | warning | maintainability | a function takes three or more `bool` parameters, which callers pass as unnamed `true` and `false` |
+| `tx0/rust:map-err-identity` | strict | warning | style | `map_err(|e| e)` maps an error to itself |
+| `tx0/rust:map-or-with-bool` | strict | warning | style | `map_or(false, f)` or `map_or(true, f)` spells out `is_some_and(f)` or `is_none_or(f)` |
+| `tx0/rust:map-then-flatten` | strict | warning | style | `.map(f).flatten()` is what `.flat_map(f)` or `.filter_map(f)` does in one step |
+| `tx0/rust:map-to-clone` | strict | warning | style | `.map(|x| x.clone())` clones each element where `.cloned()` says it |
 | `tx0/rust:match-on-bool` | strict | note | style | a `match` on a boolean has arms for `true` and `false` |
+| `tx0/rust:mixed-case-hex-literal` | strict | warning | style | a hexadecimal literal mixes upper- and lowercase digits |
+| `tx0/rust:module-named-like-parent` | strict | warning | style | a module contains a module of the same name, as `foo::foo` |
+| `tx0/rust:multiply-by-minus-one` | strict | warning | style | a value is multiplied by -1 where the negation operator says it directly |
 | `tx0/rust:mutex-of-primitive` | strict | note | performance, concurrency | a `Mutex` guards a single boolean or integer |
 | `tx0/rust:needless-question-mark` | strict | note | style | `Ok(x?)` or `Some(x?)` is returned where `x` would do |
 | `tx0/rust:needless-return` | strict | note | style | a function ends with `return` where its last expression would do |
 | `tx0/rust:negated-condition-with-else` | strict | note | style | an `if` with an `else` branch tests a negated condition |
+| `tx0/rust:negated-equality` | strict | warning | style | `!(a == b)` or `!(a != b)` negates a comparison that has a negated form |
 | `tx0/rust:nested-option` | strict | note | smell | an `Option` holds another `Option` |
+| `tx0/rust:new-without-default` | strict | warning | style | a public type has `new()` without arguments but does not implement `Default` |
 | `tx0/rust:newline-in-format` | strict | note | style | a line ending is written by hand where the `ln` form of the macro does it |
+| `tx0/rust:ok-then-unwrap` | strict | warning | style | `.ok().unwrap()` or `.ok().expect()` throws away the error that `unwrap` would show |
+| `tx0/rust:one-char-string-pattern` | strict | warning | performance | a string method is given a one-character string as pattern, where a `char` is faster |
 | `tx0/rust:owned-type-reference-param` | strict | note | style | a parameter takes `&Vec`, `&String` or `&PathBuf` where a slice type would accept more |
 | `tx0/rust:panic-outside-tests` | strict | note | smell | `panic!` or `unimplemented!` is invoked outside tests |
+| `tx0/rust:partial-eq-defines-ne` | strict | warning | smell | a `PartialEq` implementation defines `ne`, which can then disagree with `eq` |
+| `tx0/rust:pattern-match-only-checks` | strict | warning | style | `if let Some(_) = x` matches only to test the variant, which `x.is_some()` says |
 | `tx0/rust:print-in-library` | strict | note | smell | library code prints to standard output or standard error |
+| `tx0/rust:println-of-empty-string` | strict | warning | style | `println!("")` prints an empty string where `println!()` says it |
+| `tx0/rust:push-formatted-string` | strict | warning | performance | `push_str(&format!(...))` allocates a temporary string where `write!` appends directly |
+| `tx0/rust:push-str-one-char` | strict | warning | performance | `push_str` appends a one-character string literal, where `push` with a `char` does it directly |
+| `tx0/rust:range-check-by-hand` | strict | warning | style | `x >= a && x < b` checks a range by hand, which `(a..b).contains(&x)` says directly |
 | `tx0/rust:redundant-closure` | strict | note | style | a closure only calls a function with its own argument |
+| `tx0/rust:redundant-field-name` | strict | warning | style | a struct literal writes `name: name` where the shorthand `name` says the same |
+| `tx0/rust:replace-option-with-none` | strict | warning | style | `mem::replace(&mut x, None)` is what `x.take()` does |
 | `tx0/rust:replace-with-default` | strict | note | style | `mem::replace` puts a default value in place, which `mem::take` does |
+| `tx0/rust:search-then-is-some` | strict | warning | performance | `.find(p).is_some()` or `.position(p).is_some()` asks for an element only to check that one exists |
+| `tx0/rust:shared-owned-buffer` | strict | warning | performance | an `Rc` or `Arc` holds a `String` or `Vec`, adding a second allocation where `Rc<str>` or `Rc<[T]>` has one |
 | `tx0/rust:single-arm-match` | strict | note | style | a `match` has one arm and an empty catch-all arm |
+| `tx0/rust:skip-then-next` | strict | warning | style | `.skip(n).next()` is what `.nth(n)` does |
+| `tx0/rust:spawned-thread-detached` | strict | warning | concurrency | a thread or task is spawned and its handle dropped, so its result and panics are never seen |
+| `tx0/rust:static-lifetime-in-const` | strict | warning | style | a `const` or `static` spells out `'static` on a reference, which is implied there |
+| `tx0/rust:string-literal-as-bytes` | strict | warning | style | `"text".as_bytes()` converts a literal at run time where `b"text"` is a byte literal |
 | `tx0/rust:task-comment` | strict | note | maintainability | a comment marks unfinished work |
 | `tx0/rust:to-string-in-format` | strict | note | performance | an argument of a formatting macro is converted with `to_string()` first |
 | `tx0/rust:too-many-returns` | strict | warning | maintainability | a function has more `return` expressions than the configured maximum |
 | `tx0/rust:transmute-call` | strict | note | security | `mem::transmute` is called |
+| `tx0/rust:trim-before-split-whitespace` | strict | warning | style | a string is trimmed before `split_whitespace`, which skips leading and trailing whitespace anyway |
+| `tx0/rust:undocumented-errors` | strict | warning | maintainability | a documented public function returns `Result` but its documentation has no `# Errors` section |
 | `tx0/rust:unit-error-type` | strict | note | smell | a public function returns a `Result` whose error type is `()` |
+| `tx0/rust:unit-return-type` | strict | warning | style | a function declares `-> ()`, which is the default return type |
 | `tx0/rust:unused-async` | strict | note | smell | an `async fn` contains no `.await` |
 | `tx0/rust:unwrap-after-check` | strict | note | smell | a value is unwrapped right after a check that it is present |
+| `tx0/rust:unwrap-or-else-panic` | strict | warning | style | `unwrap_or_else(|_| panic!(..))` spells out what `expect(..)` does |
+| `tx0/rust:upper-case-acronym-in-name` | strict | warning | style | a type name writes an acronym in capitals, as `HTTPServer`, against Rust's camel case convention |
 | `tx0/rust:useless-format` | strict | note | style | `format!` is called with a literal and no arguments |
+| `tx0/rust:while-let-on-iterator` | strict | warning | style | `while let Some(x) = iter.next()` is what a `for` loop over the iterator does |
+| `tx0/rust:while-true` | strict | warning | style | `while true` is written for an endless loop, which `loop` says |
 | `tx0/rust:wildcard-import` | strict | note | style | a `use` imports every name of a module with `*` |
 | `tx0/rust:zero-index-method` | strict | note | style | `nth(0)` or `get(0)` is called where `next()` or `first()` says it |
