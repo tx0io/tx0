@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::{calls, info};
 use crate::syntax::{Constant, constant};
@@ -32,6 +32,14 @@ impl Default for XmlExternalEntities {
 impl Rule for XmlExternalEntities {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[tx0_ts::kind::CALL_EXPR, tx0_ts::kind::NEW_EXPR]).tokens(&[
+            "parseXml",
+            "parseXmlString",
+            "parseXmlAsync",
+        ])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

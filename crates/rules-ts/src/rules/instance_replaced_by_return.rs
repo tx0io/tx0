@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_ts::kind::{BLOCK, CONSTRUCTOR, RETURN_STMT, THIS_EXPR};
 
 use super::info;
@@ -36,6 +36,10 @@ impl Default for InstanceReplacedByReturn {
 impl Rule for InstanceReplacedByReturn {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[CONSTRUCTOR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

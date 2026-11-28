@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::{Element, SyntaxNode};
 use tx0_ts::kind::{
     AWAIT_EXPR, AWAIT_KW, BREAK_STMT, FOR_IN_STMT, FOR_OF_STMT, FOR_STMT, RETURN_STMT, SEMICOLON, SWITCH_STMT,
@@ -44,6 +44,10 @@ impl Default for AwaitInLoop {
 impl Rule for AwaitInLoop {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[AWAIT_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {
