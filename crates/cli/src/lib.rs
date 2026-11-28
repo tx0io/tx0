@@ -127,6 +127,9 @@ commands:
   cache [stats|prune] [--budget SIZE]
                          show the size of the cache, or shrink it to SIZE (such as 500M or
                          2G; by default TX0_CACHE_BUDGET or 20G), keeping what was used
+  cache export FILE      write the cached analyses to one file (- for standard output)
+  cache import FILE      add the analyses of an exported file to the cache; it is checked
+                         first, and a file of another tx0 version is refused
   daemon [PATH] [--idle DURATION]
                          keep the index of PATH in memory and answer check, hook, fix,
                          suppress and explain for it, until no request came for DURATION
@@ -522,7 +525,7 @@ fn ui_command(rest: &[&str], context: &Context) -> Result<(), Error> {
     ui::run(&target, &ui::Options { choice }, context)
 }
 
-/// `tx0 cache [stats|prune] [--budget SIZE]`.
+/// `tx0 cache [stats|prune|export FILE|import FILE] [--budget SIZE]`.
 fn cache(args: &[&str], context: &Context, out: &mut dyn Write) -> Result<(), Error> {
     let mut rest = args.to_vec();
     let budget = take_text(&mut rest, "--budget")?
@@ -533,7 +536,11 @@ fn cache(args: &[&str], context: &Context, out: &mut dyn Write) -> Result<(), Er
             .write_all(check::cache_stats(context).as_bytes())
             .map_err(|e| Error::Io(PathBuf::from("<output>"), e)),
         ["prune"] => check::cache_prune(context, budget, out),
-        _ => Err(Error::Usage("cache takes stats, or prune with an optional --budget".into())),
+        ["export", file] if budget.is_none() => check::cache_export(context, file, out),
+        ["import", file] if budget.is_none() => check::cache_import(context, file, out),
+        _ => Err(Error::Usage(
+            "cache takes stats, prune with an optional --budget, export FILE or import FILE".into(),
+        )),
     }
 }
 

@@ -25,7 +25,7 @@ use std::mem;
 use std::panic::{self, AssertUnwindSafe};
 use std::path::Path;
 use std::sync::atomic::{AtomicU8, AtomicU64, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, mpsc};
+use std::sync::{Arc, Condvar, Mutex, mpsc};
 use std::thread;
 
 use tx0_config::{Catalog, Config, Effective, ParamValue, resolve, resolve_key};
@@ -262,6 +262,88 @@ type Sink = mpsc::SyncSender<(Fingerprint, Vec<u8>)>;
 /// Encoded analyses that may wait for the writing thread before checking threads wait too.
 const WRITE_QUEUE: usize = 4096;
 
+/// Files at least this large count against [`LARGE_FILES_AT_ONCE`].
+const LARGE_FILE: u64 = 128 << 10;
+
+/// The bytes of large files analysed at the same time, at most, unless one file alone is
+/// larger. A file takes several times its size in memory while it is analysed, so a tree
+/// with many large files, such as generated register headers, would otherwise have one in
+/// every thread at once.
+const LARGE_FILES_AT_ONCE: u64 = 16 << 20;
+
+/// Hands out the files of a check: the largest first, so that no thread is still busy with
+/// a large file when the others have run out of work, but no more large files at once than
+/// [`LARGE_FILES_AT_ONCE`] allows. A thread that would exceed it takes the smallest file
+/// left instead, and waits only when nothing but large files is left.
+struct Schedule<'a> {
+    files: &'a [Entry],
+    /// Positions in `files`, largest first.
+    order: Vec<usize>,
+    window: Mutex<Window>,
+    released: Condvar,
+}
+
+/// The files of [`Schedule::order`] not handed out yet, `front..back`, and the bytes of the
+/// large files being analysed.
+struct Window {
+    front: usize,
+    back: usize,
+    large: u64,
+}
+
+/// A file handed out by a [`Schedule`]; its bytes count against the budget until dropped.
+struct Claim<'s> {
+    index: usize,
+    large: u64,
+    schedule: &'s Schedule<'s>,
+}
+
+impl<'a> Schedule<'a> {
+    fn new(files: &'a [Entry]) -> Self {
+        let mut order: Vec<usize> = (0..files.len()).collect();
+        order.sort_by_key(|&i| std::cmp::Reverse(files[i].stat.size));
+        let window = Window { front: 0, back: order.len(), large: 0 };
+        Self { files, order, window: Mutex::new(window), released: Condvar::new() }
+    }
+
+    fn next(&self) -> Option<Claim<'_>> {
+        let mut window = self.window.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        loop {
+            if window.front == window.back {
+                return None;
+            }
+            let first = self.order[window.front];
+            let size = self.files[first].stat.size;
+            if size < LARGE_FILE {
+                window.front += 1;
+                return Some(Claim { index: first, large: 0, schedule: self });
+            }
+            if window.large == 0 || window.large + size <= LARGE_FILES_AT_ONCE {
+                window.front += 1;
+                window.large += size;
+                return Some(Claim { index: first, large: size, schedule: self });
+            }
+            let last = self.order[window.back - 1];
+            if self.files[last].stat.size < LARGE_FILE {
+                window.back -= 1;
+                return Some(Claim { index: last, large: 0, schedule: self });
+            }
+            window = self.released.wait(window).unwrap_or_else(std::sync::PoisonError::into_inner);
+        }
+    }
+}
+
+impl Drop for Claim<'_> {
+    fn drop(&mut self) {
+        if self.large > 0 {
+            let mut window = self.schedule.window.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            window.large -= self.large;
+            drop(window);
+            self.schedule.released.notify_all();
+        }
+    }
+}
+
 /// An estimate of the memory an analysis takes, from the size of its encoding.
 fn weight(encoded_len: usize) -> usize {
     256 + encoded_len * 4
@@ -303,6 +385,10 @@ pub struct Report {
     /// For each checked file, the fingerprint of the content its findings were made from.
     /// The file may have changed since; spans apply only to a text with this fingerprint.
     pub contents: BTreeMap<String, Fingerprint>,
+    /// For each checked file with findings, the positions its analysis recorded of the offsets
+    /// they point at (see [`tx0_rule::Analysis::positions`]). Findings of the second phase may
+    /// point elsewhere.
+    pub positions: HashMap<String, Vec<(u32, tx0_diagnostics::Position)>>,
     /// What the second phase did.
     pub second_phase: SecondPhase,
 }
@@ -771,15 +857,12 @@ impl Checker {
             progress.add_bytes(0, request.files.iter().map(|e| e.stat.size).sum());
             progress.set_phase(Phase::Analysing);
         }
-        let next = AtomicUsize::new(0);
         let projects = ProjectFiles::default();
         let shares = self.shares(request.files);
         let threads = request.threads.clamp(1, request.files.len().max(1));
         let selections: Selections = self.rule_index.iter().map(|_| Mutex::default()).collect();
-        // Largest files first, so that no thread is still busy with a large file when the
-        // others have run out of work. The report is ordered by position again below.
-        let mut order: Vec<usize> = (0..request.files.len()).collect();
-        order.sort_by_key(|&i| std::cmp::Reverse(request.files[i].stat.size));
+        // The report is ordered by position again below.
+        let schedule = Schedule::new(request.files);
         let environments = self.environments(request.root);
         let run = Run {
             selections: &selections,
@@ -812,21 +895,23 @@ impl Checker {
                 .map(|thread| {
                     let slot = busy.get(thread).map(|b| &b.0);
                     let sink = request.cache.is_some().then(|| sink.clone());
-                    let (order, next) = (&order, &next);
+                    let schedule = &schedule;
                     let run = &run;
                     scope.spawn(move || {
                         let mut done = Vec::new();
                         let mut counts = Counts::default();
                         loop {
-                            let Some(&i) = order.get(next.fetch_add(1, Ordering::Relaxed)) else {
+                            let Some(claim) = schedule.next() else {
                                 counts.flush(progress);
                                 return Ok(done);
                             };
+                            let i = claim.index;
                             let entry = &request.files[i];
                             if let Some(slot) = slot {
                                 slot.store(i + 1, Ordering::Relaxed);
                             }
                             let outcome = self.check_one(request, run, entry, sink.as_ref())?;
+                            drop(claim);
                             if progress.is_some() {
                                 counts.add(
                                     outcome.as_ref().is_some_and(|o| o.cached),
@@ -882,7 +967,7 @@ impl Checker {
                 report.unreadable.push(outcome.path);
                 continue;
             }
-            let Some(analysis) = outcome.analysis else { continue };
+            let Some(mut analysis) = outcome.analysis else { continue };
             // Kept here rather than on the checking threads: copies made there would lie
             // among the freed memory of their parses, which then could not go back to the
             // system while a server waits.
@@ -894,6 +979,9 @@ impl Checker {
             report.contents.insert(outcome.path.clone(), outcome.content);
             if analysis.syntax_errors > 0 {
                 report.with_syntax_errors.push(outcome.path.clone());
+            }
+            if !analysis.positions.is_empty() {
+                report.positions.insert(outcome.path.clone(), std::mem::take(&mut analysis.positions));
             }
             let file = finish(analysis, &outcome.path, request.today);
             report.suppressed += file.suppressed;

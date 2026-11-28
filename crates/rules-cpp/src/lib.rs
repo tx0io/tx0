@@ -44,6 +44,7 @@ pub fn pack_with(rules: Vec<Box<dyn Rule>>) -> LanguagePack {
         generated,
         rules,
         summarize: None,
+        imports: None,
     }
 }
 

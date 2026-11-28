@@ -72,6 +72,11 @@ fn analysis(g: &mut Gen) -> Analysis {
         directives: g.vec(0..=3, directive),
         problems: g.vec(0..=3, problem),
         syntax_errors: g.int_in(0..=usize::MAX),
+        positions: g.vec(0..=4, |g| {
+            let position =
+                tx0_diagnostics::Position { line: g.int(), column_utf8: g.int(), column_utf16: g.int() };
+            (g.int(), position)
+        }),
     }
 }
 
@@ -131,6 +136,7 @@ fn entries_of_another_format_are_rejected() {
             until: Date { year: 2026, month: 1, day: 2 },
         }],
         syntax_errors: 0,
+        positions: Vec::new(),
     });
     assert!(encode::decode(&good).is_some());
     let mut other_version = good.clone();

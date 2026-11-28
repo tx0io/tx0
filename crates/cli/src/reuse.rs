@@ -23,8 +23,15 @@ const HEADER: &str = "tx0 report v1 ";
 /// Reports kept per root; the oldest are removed.
 const KEPT: usize = 4;
 
-/// Reports larger than this are not kept.
-const MAX_SIZE: usize = 64 << 20;
+/// Reports larger than this are never kept, whatever the cache's budget.
+const MAX_SIZE: u64 = 1 << 30;
+
+/// The largest report kept for a cache of `budget` bytes: a quarter of the budget, and no
+/// more than [`MAX_SIZE`]. A large tree's report is what makes its unchanged checks fast, so
+/// it is kept as long as the cache can hold it beside the analyses it stands for.
+pub(crate) fn limit(budget: u64) -> usize {
+    usize::try_from((budget / 4).min(MAX_SIZE)).unwrap_or(usize::MAX)
+}
 
 /// A report as it was written, with the verdict of the gate.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -112,9 +119,10 @@ pub(crate) fn load(state: &State, key: Fingerprint) -> Option<Stored> {
     Some(Stored { output: output.to_vec(), failed })
 }
 
-/// Keeps a report under `key`. Failing to keep it is not an error.
-pub(crate) fn save(state: &State, key: Fingerprint, stored: &Stored) {
-    if stored.output.len() > MAX_SIZE {
+/// Keeps a report under `key`, unless it is larger than `limit` bytes (see [`limit`]).
+/// Failing to keep it is not an error.
+pub(crate) fn save(state: &State, key: Fingerprint, stored: &Stored, limit: usize) {
+    if stored.output.len() > limit {
         return;
     }
     let Some(record) = record_header(state) else { return };
