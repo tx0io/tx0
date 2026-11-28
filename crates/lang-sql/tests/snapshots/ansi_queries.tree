@@ -1,0 +1,422 @@
+SOURCE_FILE 78..961
+  SELECT_STMT 78..653
+    WITH_CLAUSE 78..236
+      LINE_COMMENT 0..77 "-- Queries with joins, grouping, set operations and common table expressions."
+      WITH_KW 78..82 "WITH"
+      CTE 83..236
+        IDENT 83..89 "recent"
+        AS_KW 90..92 "AS"
+        SUBQUERY 93..236
+          L_PAREN 93..94 "("
+          SELECT_STMT 99..234
+            QUERY_SPEC 99..234
+              SELECT_KW 99..105 "SELECT"
+              SELECT_LIST 106..134
+                SELECT_ITEM 106..110
+                  NAME_REF 106..110
+                    IDENT 106..107 "o"
+                    DOT 107..108 "."
+                    IDENT 108..110 "id"
+                COMMA 110..111 ","
+                SELECT_ITEM 112..125
+                  NAME_REF 112..125
+                    IDENT 112..113 "o"
+                    DOT 113..114 "."
+                    IDENT 114..125 "customer_id"
+                COMMA 125..126 ","
+                SELECT_ITEM 127..134
+                  NAME_REF 127..134
+                    IDENT 127..128 "o"
+                    DOT 128..129 "."
+                    IDENT 129..134 "total"
+              FROM_CLAUSE 139..155
+                FROM_KW 139..143 "FROM"
+                TABLE_REF 144..155
+                  OBJECT_NAME 144..150
+                    IDENT 144..150 "orders"
+                  ALIAS 151..155
+                    AS_KW 151..153 "AS"
+                    IDENT 154..155 "o"
+              WHERE_CLAUSE 160..234
+                WHERE_KW 160..165 "WHERE"
+                BINARY_EXPR 166..234
+                  BINARY_EXPR 166..198
+                    NAME_REF 166..178
+                      IDENT 166..167 "o"
+                      DOT 167..168 "."
+                      IDENT 168..178 "created_at"
+                    GT 179..180 ">"
+                    LITERAL 181..198
+                      IDENT 181..185 "DATE"
+                      STRING 186..198 "'2024-01-01'"
+                  AND_KW 199..202 "AND"
+                  IN_EXPR 203..234
+                    NAME_REF 203..211
+                      IDENT 203..204 "o"
+                      DOT 204..205 "."
+                      IDENT 205..211 "status"
+                    IN_KW 212..214 "IN"
+                    EXPR_LIST 215..234
+                      L_PAREN 215..216 "("
+                      LITERAL 216..222
+                        STRING 216..222 "'paid'"
+                      COMMA 222..223 ","
+                      LITERAL 224..233
+                        STRING 224..233 "'shipped'"
+                      R_PAREN 233..234 ")"
+          R_PAREN 235..236 ")"
+    QUERY_SPEC 237..593
+      SELECT_KW 237..243 "SELECT"
+      SELECT_LIST 244..285
+        SELECT_ITEM 244..250
+          NAME_REF 244..250
+            IDENT 244..245 "c"
+            DOT 245..246 "."
+            IDENT 246..250 "name"
+        COMMA 250..251 ","
+        SELECT_ITEM 252..265
+          CALL_EXPR 252..260
+            NAME_REF 252..257
+              IDENT 252..257 "COUNT"
+            ARG_LIST 257..260
+              L_PAREN 257..258 "("
+              STAR_EXPR 258..259
+                STAR 258..259 "*"
+              R_PAREN 259..260 ")"
+          ALIAS 261..265
+            AS_KW 261..263 "AS"
+            IDENT 264..265 "n"
+        COMMA 265..266 ","
+        SELECT_ITEM 267..285
+          CALL_EXPR 267..279
+            NAME_REF 267..270
+              IDENT 267..270 "SUM"
+            ARG_LIST 270..279
+              L_PAREN 270..271 "("
+              NAME_REF 271..278
+                IDENT 271..272 "r"
+                DOT 272..273 "."
+                IDENT 273..278 "total"
+              R_PAREN 278..279 ")"
+          ALIAS 280..285
+            IDENT 280..285 "total"
+      FROM_CLAUSE 286..384
+        FROM_KW 286..290 "FROM"
+        JOIN_EXPR 291..384
+          JOIN_EXPR 291..340
+            TABLE_REF 291..302
+              OBJECT_NAME 291..300
+                IDENT 291..300 "customers"
+              ALIAS 301..302
+                IDENT 301..302 "c"
+            JOIN_KW 303..307 "JOIN"
+            TABLE_REF 308..316
+              OBJECT_NAME 308..314
+                IDENT 308..314 "recent"
+              ALIAS 315..316
+                IDENT 315..316 "r"
+            JOIN_CONDITION 317..340
+              ON_KW 317..319 "ON"
+              BINARY_EXPR 320..340
+                NAME_REF 320..333
+                  IDENT 320..321 "r"
+                  DOT 321..322 "."
+                  IDENT 322..333 "customer_id"
+                EQ 334..335 "="
+                NAME_REF 336..340
+                  IDENT 336..337 "c"
+                  DOT 337..338 "."
+                  IDENT 338..340 "id"
+          LEFT_KW 341..345 "LEFT"
+          OUTER_KW 346..351 "OUTER"
+          JOIN_KW 352..356 "JOIN"
+          TABLE_REF 357..366
+            OBJECT_NAME 357..364
+              IDENT 357..364 "regions"
+            ALIAS 365..366
+              IDENT 365..366 "g"
+          USING_CLAUSE 367..384
+            USING_KW 367..372 "USING"
+            COLUMN_LIST 373..384
+              L_PAREN 373..374 "("
+              NAME_REF 374..383
+                IDENT 374..383 "region_id"
+              R_PAREN 383..384 ")"
+      WHERE_CLAUSE 385..557
+        WHERE_KW 385..390 "WHERE"
+        BINARY_EXPR 391..557
+          BINARY_EXPR 391..511
+            BINARY_EXPR 391..480
+              IS_EXPR 391..411
+                NAME_REF 391..403
+                  IDENT 391..392 "c"
+                  DOT 392..393 "."
+                  IDENT 393..403 "deleted_at"
+                IS_KW 404..406 "IS"
+                NULL_KW 407..411 "NULL"
+              AND_KW 414..417 "AND"
+              PREFIX_EXPR 418..480
+                NOT_KW 418..421 "NOT"
+                EXISTS_EXPR 422..480
+                  EXISTS_KW 422..428 "EXISTS"
+                  SUBQUERY 429..480
+                    L_PAREN 429..430 "("
+                    SELECT_STMT 430..479
+                      QUERY_SPEC 430..479
+                        SELECT_KW 430..436 "SELECT"
+                        SELECT_LIST 437..438
+                          SELECT_ITEM 437..438
+                            LITERAL 437..438
+                              INT 437..438 "1"
+                        FROM_CLAUSE 439..452
+                          FROM_KW 439..443 "FROM"
+                          TABLE_REF 444..452
+                            OBJECT_NAME 444..450
+                              IDENT 444..450 "blocks"
+                            ALIAS 451..452
+                              IDENT 451..452 "b"
+                        WHERE_CLAUSE 453..479
+                          WHERE_KW 453..458 "WHERE"
+                          BINARY_EXPR 459..479
+                            NAME_REF 459..472
+                              IDENT 459..460 "b"
+                              DOT 460..461 "."
+                              IDENT 461..472 "customer_id"
+                            EQ 473..474 "="
+                            NAME_REF 475..479
+                              IDENT 475..476 "c"
+                              DOT 476..477 "."
+                              IDENT 477..479 "id"
+                    R_PAREN 479..480 ")"
+            AND_KW 483..486 "AND"
+            BETWEEN_EXPR 487..511
+              NAME_REF 487..494
+                IDENT 487..488 "c"
+                DOT 488..489 "."
+                IDENT 489..494 "score"
+              BETWEEN_KW 495..502 "BETWEEN"
+              LITERAL 503..504
+                INT 503..504 "1"
+              AND_KW 505..508 "AND"
+              LITERAL 509..511
+                INT 509..511 "10"
+          AND_KW 514..517 "AND"
+          LIKE_EXPR 518..557
+            NAME_REF 518..525
+              IDENT 518..519 "c"
+              DOT 519..520 "."
+              IDENT 520..525 "email"
+            LIKE_KW 526..530 "LIKE"
+            LITERAL 531..546
+              STRING 531..546 "'%@example.com'"
+            ESCAPE_KW 547..553 "ESCAPE"
+            LITERAL 554..557
+              STRING 554..557 "'!'"
+      GROUP_BY_CLAUSE 558..573
+        GROUP_KW 558..563 "GROUP"
+        BY_KW 564..566 "BY"
+        NAME_REF 567..573
+          IDENT 567..568 "c"
+          DOT 568..569 "."
+          IDENT 569..573 "name"
+      HAVING_CLAUSE 574..593
+        HAVING_KW 574..580 "HAVING"
+        BINARY_EXPR 581..593
+          CALL_EXPR 581..589
+            NAME_REF 581..586
+              IDENT 581..586 "COUNT"
+            ARG_LIST 586..589
+              L_PAREN 586..587 "("
+              STAR_EXPR 587..588
+                STAR 587..588 "*"
+              R_PAREN 588..589 ")"
+          GT 590..591 ">"
+          LITERAL 592..593
+            INT 592..593 "2"
+    ORDER_BY_CLAUSE 594..628
+      ORDER_KW 594..599 "ORDER"
+      BY_KW 600..602 "BY"
+      ORDER_ITEM 603..620
+        NAME_REF 603..604
+          IDENT 603..604 "n"
+        DESC_KW 605..609 "DESC"
+        NULLS_KW 610..615 "NULLS"
+        IDENT 616..620 "LAST"
+      COMMA 620..621 ","
+      ORDER_ITEM 622..628
+        NAME_REF 622..628
+          IDENT 622..623 "c"
+          DOT 623..624 "."
+          IDENT 624..628 "name"
+    LIMIT_CLAUSE 629..653
+      FETCH_KW 629..634 "FETCH"
+      IDENT 635..640 "FIRST"
+      LITERAL 641..643
+        INT 641..643 "10"
+      IDENT 644..648 "ROWS"
+      IDENT 649..653 "ONLY"
+  SEMICOLON 653..654 ";"
+  SELECT_STMT 656..723
+    COMPOUND_QUERY 656..723
+      COMPOUND_QUERY 656..699
+        QUERY_SPEC 656..672
+          SELECT_KW 656..662 "SELECT"
+          SELECT_LIST 663..664
+            SELECT_ITEM 663..664
+              NAME_REF 663..664
+                IDENT 663..664 "a"
+          FROM_CLAUSE 665..672
+            FROM_KW 665..669 "FROM"
+            TABLE_REF 670..672
+              OBJECT_NAME 670..672
+                IDENT 670..672 "t1"
+        UNION_KW 673..678 "UNION"
+        ALL_KW 679..682 "ALL"
+        QUERY_SPEC 683..699
+          SELECT_KW 683..689 "SELECT"
+          SELECT_LIST 690..691
+            SELECT_ITEM 690..691
+              NAME_REF 690..691
+                IDENT 690..691 "b"
+          FROM_CLAUSE 692..699
+            FROM_KW 692..696 "FROM"
+            TABLE_REF 697..699
+              OBJECT_NAME 697..699
+                IDENT 697..699 "t2"
+      EXCEPT_KW 700..706 "EXCEPT"
+      QUERY_SPEC 707..723
+        SELECT_KW 707..713 "SELECT"
+        SELECT_LIST 714..715
+          SELECT_ITEM 714..715
+            NAME_REF 714..715
+              IDENT 714..715 "c"
+        FROM_CLAUSE 716..723
+          FROM_KW 716..720 "FROM"
+          TABLE_REF 721..723
+            OBJECT_NAME 721..723
+              IDENT 721..723 "t3"
+  SEMICOLON 723..724 ";"
+  SELECT_STMT 726..959
+    QUERY_SPEC 726..959
+      SELECT_KW 726..732 "SELECT"
+      SELECT_LIST 733..952
+        SELECT_ITEM 733..805
+          CASE_EXPR 733..797
+            CASE_KW 733..737 "CASE"
+            WHEN_CLAUSE 738..759
+              WHEN_KW 738..742 "WHEN"
+              BINARY_EXPR 743..748
+                NAME_REF 743..744
+                  IDENT 743..744 "x"
+                GT 745..746 ">"
+                LITERAL 747..748
+                  INT 747..748 "0"
+              THEN_KW 749..753 "THEN"
+              LITERAL 754..759
+                STRING 754..759 "'pos'"
+            WHEN_CLAUSE 760..781
+              WHEN_KW 760..764 "WHEN"
+              BINARY_EXPR 765..770
+                NAME_REF 765..766
+                  IDENT 765..766 "x"
+                LT 767..768 "<"
+                LITERAL 769..770
+                  INT 769..770 "0"
+              THEN_KW 771..775 "THEN"
+              LITERAL 776..781
+                STRING 776..781 "'neg'"
+            ELSE_CLAUSE 782..793
+              ELSE_KW 782..786 "ELSE"
+              LITERAL 787..793
+                STRING 787..793 "'zero'"
+            END_KW 794..797 "END"
+          ALIAS 798..805
+            AS_KW 798..800 "AS"
+            IDENT 801..805 "sign"
+        COMMA 805..806 ","
+        SELECT_ITEM 814..839
+          CAST_EXPR 814..839
+            CAST_KW 814..818 "CAST"
+            L_PAREN 818..819 "("
+            NAME_REF 819..820
+              IDENT 819..820 "y"
+            AS_KW 821..823 "AS"
+            DATA_TYPE 824..838
+              IDENT 824..831 "DECIMAL"
+              L_PAREN 831..832 "("
+              INT 832..834 "10"
+              COMMA 834..835 ","
+              INT 836..837 "2"
+              R_PAREN 837..838 ")"
+            R_PAREN 838..839 ")"
+        COMMA 839..840 ","
+        SELECT_ITEM 848..887
+          BINARY_EXPR 848..887
+            CALL_EXPR 848..862
+              NAME_REF 848..856
+                IDENT 848..856 "COALESCE"
+              ARG_LIST 856..862
+                L_PAREN 856..857 "("
+                NAME_REF 857..858
+                  IDENT 857..858 "z"
+                COMMA 858..859 ","
+                LITERAL 860..861
+                  INT 860..861 "0"
+                R_PAREN 861..862 ")"
+            PLUS 863..864 "+"
+            SUBQUERY 865..887
+              L_PAREN 865..866 "("
+              SELECT_STMT 866..886
+                QUERY_SPEC 866..886
+                  SELECT_KW 866..872 "SELECT"
+                  SELECT_LIST 873..879
+                    SELECT_ITEM 873..879
+                      CALL_EXPR 873..879
+                        NAME_REF 873..876
+                          IDENT 873..876 "MAX"
+                        ARG_LIST 876..879
+                          L_PAREN 876..877 "("
+                          NAME_REF 877..878
+                            IDENT 877..878 "v"
+                          R_PAREN 878..879 ")"
+                  FROM_CLAUSE 880..886
+                    FROM_KW 880..884 "FROM"
+                    TABLE_REF 885..886
+                      OBJECT_NAME 885..886
+                        IDENT 885..886 "w"
+              R_PAREN 886..887 ")"
+        COMMA 887..888 ","
+        SELECT_ITEM 896..952
+          CALL_EXPR 896..946
+            CALL_EXPR 896..908
+              NAME_REF 896..906
+                IDENT 896..906 "ROW_NUMBER"
+              ARG_LIST 906..908
+                L_PAREN 906..907 "("
+                R_PAREN 907..908 ")"
+            OVER_CLAUSE 909..946
+              OVER_KW 909..913 "OVER"
+              WINDOW_SPEC 914..946
+                L_PAREN 914..915 "("
+                PARTITION_KW 915..924 "PARTITION"
+                BY_KW 925..927 "BY"
+                NAME_REF 928..929
+                  IDENT 928..929 "k"
+                ORDER_BY_CLAUSE 930..945
+                  ORDER_KW 930..935 "ORDER"
+                  BY_KW 936..938 "BY"
+                  ORDER_ITEM 939..945
+                    NAME_REF 939..940
+                      IDENT 939..940 "v"
+                    DESC_KW 941..945 "DESC"
+                R_PAREN 945..946 ")"
+          ALIAS 947..952
+            AS_KW 947..949 "AS"
+            IDENT 950..952 "rn"
+      FROM_CLAUSE 953..959
+        FROM_KW 953..957 "FROM"
+        TABLE_REF 958..959
+          OBJECT_NAME 958..959
+            IDENT 958..959 "t"
+  SEMICOLON 959..960 ";"
+  EOF 961..961 ""

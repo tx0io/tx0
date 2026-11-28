@@ -14,6 +14,7 @@ mod finding;
 mod id;
 mod line_index;
 mod render;
+mod secret;
 pub mod suppress;
 mod terminal;
 
@@ -32,4 +33,5 @@ pub use render::{
     Positions, RuleMeta, SourceTexts, Sources, human, json_lines, offsets_of, sarif, write_human,
     write_json_lines, write_sarif,
 };
+pub use secret::{SECRET_RULES, covers_secret, mask, mask_secrets, mask_spans};
 pub use terminal::{Look, Paint, link, paint, symbol, terminal, uri_path, write_terminal};

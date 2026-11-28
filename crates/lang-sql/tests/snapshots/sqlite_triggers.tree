@@ -1,0 +1,147 @@
+SOURCE_FILE 0..375
+  CREATE_TABLE_STMT 0..93
+    CREATE_KW 0..6 "CREATE"
+    TABLE_KW 7..12 "TABLE"
+    IF_KW 13..15 "IF"
+    NOT_KW 16..19 "NOT"
+    EXISTS_KW 20..26 "EXISTS"
+    OBJECT_NAME 27..30
+      IDENT 27..30 "log"
+    TABLE_ELEMENTS 31..79
+      L_PAREN 31..32 "("
+      COLUMN_DEF 32..68
+        IDENT 32..34 "id"
+        DATA_TYPE 35..42
+          IDENT 35..42 "INTEGER"
+        COLUMN_CONSTRAINT 43..54
+          PRIMARY_KW 43..50 "PRIMARY"
+          KEY_KW 51..54 "KEY"
+        IDENT 55..68 "AUTOINCREMENT"
+      COMMA 68..69 ","
+      COLUMN_DEF 70..78
+        IDENT 70..73 "msg"
+        DATA_TYPE 74..78
+          IDENT 74..78 "TEXT"
+      R_PAREN 78..79 ")"
+    TABLE_OPTION 80..93
+      IDENT 80..87 "WITHOUT"
+      IDENT 88..93 "ROWID"
+  SEMICOLON 93..94 ";"
+  CREATE_TRIGGER_STMT 95..282
+    CREATE_KW 95..101 "CREATE"
+    TRIGGER_KW 102..109 "TRIGGER"
+    IF_KW 110..112 "IF"
+    NOT_KW 113..116 "NOT"
+    EXISTS_KW 117..123 "EXISTS"
+    OBJECT_NAME 124..134
+      IDENT 124..134 "log_insert"
+    TRIGGER_EVENT 135..186
+      IDENT 135..140 "AFTER"
+      INSERT_KW 141..147 "INSERT"
+      ON_KW 148..150 "ON"
+      OBJECT_NAME 151..156
+        IDENT 151..156 "items"
+      FOR_KW 157..160 "FOR"
+      IDENT 161..165 "EACH"
+      IDENT 166..169 "ROW"
+      WHEN_KW 170..174 "WHEN"
+      BINARY_EXPR 175..186
+        NAME_REF 175..182
+          IDENT 175..178 "NEW"
+          DOT 178..179 "."
+          IDENT 179..182 "qty"
+        GT 183..184 ">"
+        LITERAL 185..186
+          INT 185..186 "0"
+    ROUTINE_BODY 187..282
+      BLOCK 187..282
+        BEGIN_KW 187..192 "BEGIN"
+        STMT_LIST 195..278
+          INSERT_STMT 195..246
+            INSERT_KW 195..201 "INSERT"
+            INTO_KW 202..206 "INTO"
+            OBJECT_NAME 207..210
+              IDENT 207..210 "log"
+            COLUMN_LIST 211..216
+              L_PAREN 211..212 "("
+              NAME_REF 212..215
+                IDENT 212..215 "msg"
+              R_PAREN 215..216 ")"
+            VALUES_CLAUSE 217..246
+              VALUES_KW 217..223 "VALUES"
+              ROW_EXPR 224..246
+                L_PAREN 224..225 "("
+                BINARY_EXPR 225..245
+                  LITERAL 225..233
+                    STRING 225..233 "'added '"
+                  PIPE2 234..236 "||"
+                  NAME_REF 237..245
+                    IDENT 237..240 "NEW"
+                    DOT 240..241 "."
+                    IDENT 241..245 "name"
+                R_PAREN 245..246 ")"
+          SEMICOLON 246..247 ";"
+          UPDATE_STMT 250..277
+            UPDATE_KW 250..256 "UPDATE"
+            TABLE_REF 257..263
+              OBJECT_NAME 257..263
+                IDENT 257..263 "totals"
+            SET_CLAUSE 264..277
+              SET_KW 264..267 "SET"
+              ASSIGNMENT 268..277
+                NAME_REF 268..269
+                  IDENT 268..269 "n"
+                EQ 270..271 "="
+                BINARY_EXPR 272..277
+                  NAME_REF 272..273
+                    IDENT 272..273 "n"
+                  PLUS 274..275 "+"
+                  LITERAL 276..277
+                    INT 276..277 "1"
+          SEMICOLON 277..278 ";"
+        END_KW 279..282 "END"
+  SEMICOLON 282..283 ";"
+  INSERT_STMT 284..329
+    INSERT_KW 284..290 "INSERT"
+    OR_KW 291..293 "OR"
+    REPLACE_KW 294..301 "REPLACE"
+    INTO_KW 302..306 "INTO"
+    OBJECT_NAME 307..309
+      IDENT 307..309 "kv"
+    VALUES_CLAUSE 310..329
+      VALUES_KW 310..316 "VALUES"
+      ROW_EXPR 317..329
+        L_PAREN 317..318 "("
+        VARIABLE_REF 318..320
+          VARIABLE 318..320 "?1"
+        COMMA 320..321 ","
+        VARIABLE_REF 322..328
+          VARIABLE 322..328 ":value"
+        R_PAREN 328..329 ")"
+  SEMICOLON 329..330 ";"
+  SELECT_STMT 331..373
+    QUERY_SPEC 331..373
+      SELECT_KW 331..337 "SELECT"
+      SELECT_LIST 338..348
+        SELECT_ITEM 338..343
+          NAME_REF 338..343
+            QUOTED_IDENT 338..343 "[a b]"
+        COMMA 343..344 ","
+        SELECT_ITEM 345..348
+          NAME_REF 345..348
+            QUOTED_IDENT 345..348 "\"c\""
+      FROM_CLAUSE 349..355
+        FROM_KW 349..353 "FROM"
+        TABLE_REF 354..355
+          OBJECT_NAME 354..355
+            IDENT 354..355 "t"
+      WHERE_CLAUSE 356..373
+        WHERE_KW 356..361 "WHERE"
+        LIKE_EXPR 362..373
+          NAME_REF 362..363
+            IDENT 362..363 "x"
+          IDENT 364..368 "GLOB"
+          LITERAL 369..373
+            STRING 369..373 "'a*'"
+  SEMICOLON 373..374 ";"
+  EOF 375..375 ""

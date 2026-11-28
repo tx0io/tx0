@@ -144,3 +144,31 @@ fn javascript_and_typescript_rules_survive_long_chains() {
         survives(pack, path, texts);
     }
 }
+
+#[test]
+fn kotlin_rules_survive_long_chains() {
+    let wrap = |e: &str| format!("fun f(a: Int): Any {{\n    return {e}\n}}\n");
+    let mut texts = binary_chains(&["+", "-", "*", "==", "&&", "||", "?:", "or"], wrap);
+    texts.push(("literal sum".into(), wrap(&chain("1", "+"))));
+    texts.push(("string sum".into(), wrap(&chain("\"s\"", "+"))));
+    texts.push(("calls".into(), wrap(&postfix_chain("a", "()"))));
+    texts.push(("members".into(), wrap(&postfix_chain("a", ".b"))));
+    texts.push(("safe members".into(), wrap(&postfix_chain("a", "?.b"))));
+    texts.push(("method calls".into(), wrap(&postfix_chain("a", ".b()"))));
+    texts.push(("indexes".into(), wrap(&postfix_chain("a", "[0]"))));
+    texts.push(("assertions".into(), wrap(&postfix_chain("a", "!!"))));
+    survives(&tx0_kotlin_rules::pack(), "a.kt", texts);
+}
+
+#[test]
+fn rust_rules_survive_long_chains() {
+    let wrap = |e: &str| format!("fn f(a: i32) -> i32 {{\n    {e}\n}}\n");
+    let mut texts = binary_chains(&["+", "-", "*", "<<", "==", "|", "&&", "||"], wrap);
+    texts.push(("literal sum".into(), wrap(&chain("1", "+"))));
+    texts.push(("calls".into(), wrap(&postfix_chain("a", "()"))));
+    texts.push(("fields".into(), wrap(&postfix_chain("a", ".b"))));
+    texts.push(("method calls".into(), wrap(&postfix_chain("a", ".b()"))));
+    texts.push(("indexes".into(), wrap(&postfix_chain("a", "[0]"))));
+    texts.push(("tries".into(), wrap(&postfix_chain("a", "?"))));
+    survives(&tx0_rust_rules::pack(), "a.rs", texts);
+}
