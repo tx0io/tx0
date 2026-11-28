@@ -1124,6 +1124,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "tx0-sym"
+version = "0.1.0-alpha.3"
+dependencies = [
+ "tx0-sys",
+ "tx0-testkit",
+]
+
+[[package]]
 name = "tx0-syntax"
 version = "0.1.0-alpha.3"
 dependencies = [
@@ -1396,9 +1404,11 @@ dependencies = [
  "tx0-csharp-rules",
  "tx0-css-rules",
  "tx0-diagnostics",
+ "tx0-fingerprint",
  "tx0-go-rules",
  "tx0-html-rules",
  "tx0-java-rules",
+ "tx0-json",
  "tx0-kotlin-rules",
  "tx0-metrics",
  "tx0-php-rules",
