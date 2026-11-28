@@ -1,0 +1,361 @@
+//! The rules of the Kotlin pack, one module per rule.
+//!
+//! A rule is added by writing its module, with its example in the tests, and listing it in
+//! [`all`].
+
+use tx0_config::{Level, RuleInfo, Tier};
+use tx0_rule::Rule;
+
+mod abs_of_random;
+mod array_equality;
+mod array_to_string;
+mod async_task;
+mod blocking_in_coroutine;
+mod boolean_complexity;
+mod boolean_literal_branches;
+mod boxed_array;
+mod catch_generic_exception;
+mod catch_programming_error;
+mod catch_throwable;
+mod class_naming;
+mod cleartext_url;
+mod collapsible_if;
+mod command_from_strings;
+mod constant_condition;
+mod constant_iv;
+mod constant_naming;
+mod cyclomatic_complexity;
+mod data_class_array;
+mod date_format_locale;
+mod deprecated_case_conversion;
+mod deprecated_lifecycle_launch;
+mod dropped_deferred;
+mod duplicate_if_condition;
+mod duplicate_when_condition;
+mod duplicated_string;
+mod elvis_null;
+mod emit_from_other_context;
+mod empty_block;
+mod empty_catch;
+mod empty_primary_constructor;
+mod empty_range;
+mod equals_hashcode;
+mod equals_null_call;
+mod equals_overload;
+mod exception_not_thrown;
+mod exit_process;
+mod explicit_gc;
+mod explicit_it;
+mod external_storage;
+mod file_length;
+mod filter_then_terminal;
+mod float_equality;
+mod format_arguments;
+mod function_length;
+mod function_naming;
+mod generic_exception_thrown;
+mod global_scope_coroutine;
+mod handler_without_looper;
+mod hardcoded_credential;
+mod hardcoded_dispatcher;
+mod hardcoded_key;
+mod has_next_calls_next;
+mod identical_if_branches;
+mod identical_operands;
+mod identity_on_literal;
+mod inexact_bigdecimal;
+mod inline_without_lambda;
+mod javascript_interface;
+mod job_in_builder;
+mod jump_in_finally;
+mod large_class;
+mod lost_exception_cause;
+mod map_then_filter_not_null;
+mod modified_while_iterating;
+mod mutable_data_class;
+mod mutable_object_state;
+mod mutable_pending_intent;
+mod nan_comparison;
+mod nesting_depth;
+mod not_null_assertion;
+mod notify_data_set_changed;
+mod null_check_same_value;
+mod object_deserialization;
+mod odd_remainder;
+mod parameter_count;
+mod permissive_hostname_verifier;
+mod predictable_seed;
+mod prefs_edit_not_applied;
+mod print_stack_trace;
+mod protected_in_final;
+mod query_from_strings;
+mod range_past_last_index;
+mod recursive_accessor;
+mod redundant_not_null_assertion;
+mod redundant_safe_call;
+mod redundant_semicolon;
+mod redundant_template_braces;
+mod redundant_tostring_template;
+mod redundant_unit_return;
+mod rethrow_only_catch;
+mod return_count;
+mod safe_call_then_assert;
+mod self_assignment;
+mod self_recursive_member;
+mod single_branch_when;
+mod size_zero_check;
+mod sleep_in_coroutine;
+mod small_rsa_key;
+mod static_context;
+mod suspend_returns_flow;
+mod suspend_scope_extension;
+mod swallowed_cancellation;
+mod thread_never_started;
+mod thread_run_call;
+mod throw_in_finally;
+mod throw_instead_of_require;
+mod toast_not_shown;
+mod todo_call;
+mod todo_comment;
+mod transaction_not_committed;
+mod trust_all_certificates;
+mod unnecessary_let;
+mod unreachable_code;
+mod unscoped_coroutine_scope;
+mod unused_import;
+mod unused_parameter;
+mod unused_private_member;
+mod unused_variable;
+mod var_could_be_val;
+mod volatile_compound_update;
+mod wake_lock_timeout;
+mod weak_cipher;
+mod weak_hash;
+mod weak_tls;
+mod webview_debugging;
+mod webview_file_access;
+mod webview_javascript;
+mod world_accessible_file;
+mod xml_external_entities;
+
+/// Every rule of the pack.
+#[must_use]
+pub fn all() -> Vec<Box<dyn Rule>> {
+    let mut rules = Vec::new();
+    rules.extend(coroutines());
+    rules.extend(nulls_and_values());
+    rules.extend(control_flow());
+    rules.extend(exceptions_and_contracts());
+    rules.extend(security());
+    rules.extend(android());
+    rules.extend(design());
+    rules.extend(metrics());
+    rules
+}
+
+/// Coroutines, threads and shared state.
+fn coroutines() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(global_scope_coroutine::GlobalScopeCoroutine::new()),
+        Box::new(blocking_in_coroutine::BlockingInCoroutine::new()),
+        Box::new(sleep_in_coroutine::SleepInCoroutine::new()),
+        Box::new(suspend_returns_flow::SuspendReturnsFlow::new()),
+        Box::new(suspend_scope_extension::SuspendScopeExtension::new()),
+        Box::new(job_in_builder::JobInBuilder::new()),
+        Box::new(swallowed_cancellation::SwallowedCancellation::new()),
+        Box::new(emit_from_other_context::EmitFromOtherContext::new()),
+        Box::new(unscoped_coroutine_scope::UnscopedCoroutineScope::new()),
+        Box::new(dropped_deferred::DroppedDeferred::new()),
+        Box::new(hardcoded_dispatcher::HardcodedDispatcher::new()),
+        Box::new(deprecated_lifecycle_launch::DeprecatedLifecycleLaunch::new()),
+        Box::new(volatile_compound_update::VolatileCompoundUpdate::new()),
+        Box::new(thread_never_started::ThreadNeverStarted::new()),
+        Box::new(thread_run_call::ThreadRunCall::new()),
+    ]
+}
+
+/// Null safety, comparisons, operands and values.
+fn nulls_and_values() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(not_null_assertion::NotNullAssertion::new()),
+        Box::new(redundant_not_null_assertion::RedundantNotNullAssertion::new()),
+        Box::new(safe_call_then_assert::SafeCallThenAssert::new()),
+        Box::new(redundant_safe_call::RedundantSafeCall::new()),
+        Box::new(elvis_null::ElvisNull::new()),
+        Box::new(null_check_same_value::NullCheckSameValue::new()),
+        Box::new(equals_null_call::EqualsNullCall::new()),
+        Box::new(nan_comparison::NanComparison::new()),
+        Box::new(float_equality::FloatEquality::new()),
+        Box::new(identity_on_literal::IdentityOnLiteral::new()),
+        Box::new(self_assignment::SelfAssignment::new()),
+        Box::new(identical_operands::IdenticalOperands::new()),
+        Box::new(abs_of_random::AbsOfRandom::new()),
+        Box::new(odd_remainder::OddRemainder::new()),
+        Box::new(inexact_bigdecimal::InexactBigDecimal::new()),
+        Box::new(format_arguments::FormatArguments::new()),
+    ]
+}
+
+/// Conditions, loops, branches and code that cannot run.
+fn control_flow() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(duplicate_if_condition::DuplicateIfCondition::new()),
+        Box::new(duplicate_when_condition::DuplicateWhenCondition::new()),
+        Box::new(identical_if_branches::IdenticalIfBranches::new()),
+        Box::new(constant_condition::ConstantCondition::new()),
+        Box::new(empty_range::EmptyRange::new()),
+        Box::new(range_past_last_index::RangePastLastIndex::new()),
+        Box::new(unreachable_code::UnreachableCode::new()),
+        Box::new(jump_in_finally::JumpInFinally::new()),
+        Box::new(throw_in_finally::ThrowInFinally::new()),
+        Box::new(single_branch_when::SingleBranchWhen::new()),
+        Box::new(collapsible_if::CollapsibleIf::new()),
+        Box::new(boolean_literal_branches::BooleanLiteralBranches::new()),
+        Box::new(modified_while_iterating::ModifiedWhileIterating::new()),
+    ]
+}
+
+/// Exceptions, and the contracts of `equals`, `hashCode` and `toString`.
+fn exceptions_and_contracts() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(empty_catch::EmptyCatch::new()),
+        Box::new(catch_throwable::CatchThrowable::new()),
+        Box::new(catch_generic_exception::CatchGenericException::new()),
+        Box::new(catch_programming_error::CatchProgrammingError::new()),
+        Box::new(generic_exception_thrown::GenericExceptionThrown::new()),
+        Box::new(rethrow_only_catch::RethrowOnlyCatch::new()),
+        Box::new(lost_exception_cause::LostExceptionCause::new()),
+        Box::new(print_stack_trace::PrintStackTrace::new()),
+        Box::new(exception_not_thrown::ExceptionNotThrown::new()),
+        Box::new(todo_call::TodoCall::new()),
+        Box::new(exit_process::ExitProcess::new()),
+        Box::new(explicit_gc::ExplicitGc::new()),
+        Box::new(equals_hashcode::EqualsHashcode::new()),
+        Box::new(equals_overload::EqualsOverload::new()),
+        Box::new(self_recursive_member::SelfRecursiveMember::new()),
+        Box::new(recursive_accessor::RecursiveAccessor::new()),
+        Box::new(has_next_calls_next::HasNextCallsNext::new()),
+        Box::new(data_class_array::DataClassArray::new()),
+        Box::new(array_to_string::ArrayToString::new()),
+        Box::new(array_equality::ArrayEquality::new()),
+    ]
+}
+
+/// Security patterns: cryptography, certificates, injection and permissions.
+fn security() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(weak_hash::WeakHash::new()),
+        Box::new(weak_cipher::WeakCipher::new()),
+        Box::new(constant_iv::ConstantIv::new()),
+        Box::new(hardcoded_key::HardcodedKey::new()),
+        Box::new(trust_all_certificates::TrustAllCertificates::new()),
+        Box::new(permissive_hostname_verifier::PermissiveHostnameVerifier::new()),
+        Box::new(weak_tls::WeakTls::new()),
+        Box::new(command_from_strings::CommandFromStrings::new()),
+        Box::new(query_from_strings::QueryFromStrings::new()),
+        Box::new(hardcoded_credential::HardcodedCredential::new()),
+        Box::new(predictable_seed::PredictableSeed::new()),
+        Box::new(small_rsa_key::SmallRsaKey::new()),
+        Box::new(world_accessible_file::WorldAccessibleFile::new()),
+        Box::new(webview_javascript::WebviewJavascript::new()),
+        Box::new(webview_file_access::WebviewFileAccess::new()),
+        Box::new(webview_debugging::WebviewDebugging::new()),
+        Box::new(javascript_interface::JavascriptInterface::new()),
+        Box::new(mutable_pending_intent::MutablePendingIntent::new()),
+        Box::new(object_deserialization::ObjectDeserialization::new()),
+        Box::new(cleartext_url::CleartextUrl::new()),
+        Box::new(xml_external_entities::XmlExternalEntities::new()),
+        Box::new(external_storage::ExternalStorage::new()),
+    ]
+}
+
+/// Android APIs used in ways the platform documents as wrong.
+fn android() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(toast_not_shown::ToastNotShown::new()),
+        Box::new(prefs_edit_not_applied::PrefsEditNotApplied::new()),
+        Box::new(transaction_not_committed::TransactionNotCommitted::new()),
+        Box::new(static_context::StaticContext::new()),
+        Box::new(handler_without_looper::HandlerWithoutLooper::new()),
+        Box::new(async_task::AsyncTaskUse::new()),
+        Box::new(date_format_locale::DateFormatLocale::new()),
+        Box::new(notify_data_set_changed::NotifyDataSetChanged::new()),
+        Box::new(wake_lock_timeout::WakeLockTimeout::new()),
+    ]
+}
+
+/// Unused code, declarations and idioms.
+fn design() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(unused_variable::UnusedVariable::new()),
+        Box::new(unused_private_member::UnusedPrivateMember::new()),
+        Box::new(unused_import::UnusedImport::new()),
+        Box::new(var_could_be_val::VarCouldBeVal::new()),
+        Box::new(unused_parameter::UnusedParameter::new()),
+        Box::new(redundant_unit_return::RedundantUnitReturn::new()),
+        Box::new(empty_primary_constructor::EmptyPrimaryConstructor::new()),
+        Box::new(redundant_semicolon::RedundantSemicolon::new()),
+        Box::new(deprecated_case_conversion::DeprecatedCaseConversion::new()),
+        Box::new(redundant_tostring_template::RedundantTostringTemplate::new()),
+        Box::new(redundant_template_braces::RedundantTemplateBraces::new()),
+        Box::new(explicit_it::ExplicitIt::new()),
+        Box::new(size_zero_check::SizeZeroCheck::new()),
+        Box::new(filter_then_terminal::FilterThenTerminal::new()),
+        Box::new(map_then_filter_not_null::MapThenFilterNotNull::new()),
+        Box::new(boxed_array::BoxedArray::new()),
+        Box::new(inline_without_lambda::InlineWithoutLambda::new()),
+        Box::new(protected_in_final::ProtectedInFinal::new()),
+        Box::new(mutable_data_class::MutableDataClass::new()),
+        Box::new(mutable_object_state::MutableObjectState::new()),
+        Box::new(class_naming::ClassNaming::new()),
+        Box::new(function_naming::FunctionNaming::new()),
+        Box::new(constant_naming::ConstantNaming::new()),
+        Box::new(todo_comment::TodoComment::new()),
+        Box::new(empty_block::EmptyBlock::new()),
+        Box::new(duplicated_string::DuplicatedString::new()),
+        Box::new(throw_instead_of_require::ThrowInsteadOfRequire::new()),
+        Box::new(unnecessary_let::UnnecessaryLet::new()),
+    ]
+}
+
+/// Size and complexity, with configurable limits.
+fn metrics() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(function_length::FunctionLength::new()),
+        Box::new(parameter_count::ParameterCount::new()),
+        Box::new(nesting_depth::NestingDepth::new()),
+        Box::new(cyclomatic_complexity::CyclomaticComplexity::new()),
+        Box::new(boolean_complexity::BooleanComplexity::new()),
+        Box::new(file_length::FileLength::new()),
+        Box::new(return_count::ReturnCount::new()),
+        Box::new(large_class::LargeClass::new()),
+    ]
+}
+
+/// Metadata of a rule in the `tx0/kotlin` package, at version 1 and without parameters.
+fn info(name: &str, tier: Tier, level: Level, tags: &[&str], summary: &str) -> RuleInfo {
+    RuleInfo {
+        id: format!("tx0/kotlin:{name}"),
+        tier,
+        level,
+        tags: tags.iter().map(|t| (*t).to_owned()).collect(),
+        params: Vec::new(),
+        summary: summary.to_owned(),
+        version: 1,
+    }
+}
+
+/// Metadata of a rule with integer parameters, given as name, default and description.
+#[allow(dead_code)]
+fn info_with(name: &str, tier: Tier, tags: &[&str], summary: &str, params: &[(&str, i64, &str)]) -> RuleInfo {
+    let mut info = info(name, tier, Level::Warning, tags, summary);
+    info.params = params
+        .iter()
+        .map(|(name, default, description)| tx0_config::Param {
+            name: (*name).to_owned(),
+            default: tx0_config::ParamValue::Integer(*default),
+            description: (*description).to_owned(),
+        })
+        .collect();
+    info
+}

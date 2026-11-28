@@ -15,7 +15,7 @@ impl ElseIfWithoutElse {
     pub(crate) fn new() -> Self {
         Self(info(
             "else-if-without-else",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a chain of `else if` ends without a final `else`",

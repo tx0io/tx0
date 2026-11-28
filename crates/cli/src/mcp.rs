@@ -4,7 +4,9 @@
 //! The tools work on the tree the server was started for: `check` reports findings,
 //! `check_text` checks content that is not saved yet, `fix` previews or applies fixes by
 //! finding id, `explain` describes a rule or a finding, `suppress` writes a suppression
-//! comment, `rules` lists the rules and `status` summarizes the last check. Results come as
+//! comment, `rules` lists the rules and `status` summarizes the last check. When a tx0 server
+//! and a token are configured, `server_status` says what the server holds for the project.
+//! Results come as
 //! structured content and as text in the agent format, which is what clients show the model.
 //! Every call works on the current state of the files; the checker stays in memory between
 //! calls, and unchanged files come from the cache, so an agent can call `check` after every
@@ -58,12 +60,14 @@ pub fn serve(
 ) -> Result<(), Error> {
     let root = tx0_sys::path::canonicalize(root).map_err(|e| Error::Io(root.to_owned(), e))?;
     let io = |e| Error::Io(PathBuf::from("<mcp>"), e);
+    let remote = crate::remote::Status::configured(&root);
     let server = Server {
         root,
         context,
         checker: server_checker(),
         live: RefCell::new(None),
         seen: RefCell::default(),
+        remote,
     };
     let mut reader = LineReader::new(input);
     while let Some(line) = reader.read().map_err(io)? {
@@ -91,6 +95,8 @@ struct Server<'a> {
     /// The index kept current between calls, from the first call on.
     live: RefCell<Option<Live>>,
     seen: RefCell<Seen>,
+    /// The tx0 server of the project, when one and a token are configured.
+    remote: Option<crate::remote::Status>,
 }
 
 /// The index of the tree in memory, and how it learns about changes.
@@ -155,7 +161,7 @@ impl Server<'_> {
                 ]))
             }
             "ping" => Ok(obj(Vec::new())),
-            "tools/list" => Ok(obj(vec![("tools", tools())])),
+            "tools/list" => Ok(obj(vec![("tools", tools(self.remote.is_some()))])),
             "tools/call" => {
                 let params = params.ok_or_else(|| RpcError::new(codes::INVALID_PARAMS, "missing params"))?;
                 let name = params.get("name").and_then(Value::as_str).unwrap_or("");
@@ -176,6 +182,7 @@ impl Server<'_> {
                     "metrics" => self.metrics(&args),
                     "coverage" => self.coverage(&args),
                     "gate" => self.gate(&args),
+                    "server_status" if self.remote.is_some() => self.server_status(&args),
                     _ => return Err(RpcError::new(codes::INVALID_PARAMS, format!("unknown tool `{name}`"))),
                 };
                 // Failures of a tool are results the agent should see, not protocol errors.
@@ -640,6 +647,15 @@ impl Server<'_> {
     }
 }
 
+impl Server<'_> {
+    fn server_status(&self, args: &Args<'_>) -> Result<Reply, String> {
+        let remote = self.remote.as_ref().ok_or("no tx0 server is configured")?;
+        let branch = args.string("branch")?;
+        let (text, structured) = remote.call(&self.root, branch.as_deref())?;
+        Ok(Reply { text, structured: Some(structured) })
+    }
+}
+
 /// `changed` or `since` of a tool call, as `--changed` and `--since` take them.
 fn since(args: &Args<'_>) -> Result<Option<(String, bool)>, String> {
     match (args.bool("changed")?, args.string("since")?) {
@@ -807,7 +823,7 @@ fn describe(error: &Error) -> String {
 }
 
 /// The tools with their input and output schemas.
-fn tools() -> Value {
+fn tools(server: bool) -> Value {
     let parse = |schema: &str| tx0_json::parse(schema).expect("the schemas are valid JSON");
     let tool = |name: &str, description: &str, input: &str, output: Option<&str>| {
         let mut members =
@@ -817,7 +833,7 @@ fn tools() -> Value {
         }
         obj(members)
     };
-    Value::Array(vec![
+    let mut tools = vec![
         tool(
             "check",
             "Check the tree and report findings: a summary line, then findings grouped by file, each with an id, line:column, level, rule, message, the source line, and its fix as a diff when one is known. Use `changed: true` after editing to see only what your uncommitted changes introduced.",
@@ -878,7 +894,16 @@ fn tools() -> Value {
             crate::gate::GATE_INPUT,
             None,
         ),
-    ])
+    ];
+    if server {
+        tools.push(tool(
+            "server_status",
+            "What the team's tx0 server holds for this project: the last pushed analysis of the current branch (or `branch`), its findings by level and area, and its gate. Read-only.",
+            r#"{"type":"object","properties":{"branch":{"type":"string","description":"a branch name; the current branch when missing"}}}"#,
+            None,
+        ));
+    }
+    Value::Array(tools)
 }
 
 const CHECK_INPUT: &str = r#"{"type":"object","properties":{

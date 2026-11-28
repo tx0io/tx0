@@ -14,8 +14,15 @@
 //!   with.
 //!
 //! The toolchain is the preprocessor's built-in GCC profile for x86-64 Linux, which also
-//! gives the system include directories. Without either file there is no environment,
-//! and every file is read as written only. Headers are never viewed as units.
+//! gives the system include directories. tx0 needs no compiler installed: the compiler's
+//! own headers, such as `stddef.h` and `limits.h`, are [built
+//! in](tx0_c_preprocess::builtin) and searched where GCC's own directory stands. An
+//! installed GCC's directory is searched before them, the profile's version or else the
+//! newest installed, for headers such as the intrinsics that are not built in. The C
+//! library's headers are those of the system; where they are missing, as on Windows
+//! without an SDK, a unit that includes one fails and its file is read as written.
+//! Without either file there is no environment, and every file is read as written only.
+//! Headers are never viewed as units.
 //!
 //! # What the rules get
 //!
@@ -60,6 +67,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::{Arc, Condvar, Mutex};
 
+use tx0_c_preprocess::builtin::BUILTIN_INCLUDE;
 use tx0_c_preprocess::{Config, Profile, Session, Severity, read_compile_commands};
 use tx0_fingerprint::{Fingerprint, StableHasher};
 use tx0_rule::{Context, Environment, Report, View};
@@ -75,7 +83,9 @@ const UNITS_PER_SESSION: u32 = 16;
 /// The environment of a tree, if it has `compile_commands.json` or `compile_flags.txt`.
 #[must_use]
 pub fn environment(root: &Path) -> Option<Box<dyn Environment>> {
-    let profile = Arc::new(Profile::gcc());
+    let mut profile = Profile::gcc();
+    profile.system_dirs = system_dirs(&profile.system_dirs, Path::new("/"));
+    let profile = Arc::new(profile);
     let profile_text = profile.to_text();
     let mut units = Units {
         root: root.to_owned(),
@@ -112,6 +122,46 @@ pub fn environment(root: &Path) -> Option<Box<dyn Environment>> {
         units.flags = Some(Setup { config, fingerprint: hasher.finish() });
     }
     Some(Box::new(units))
+}
+
+/// The system directories, with the built-in compiler headers where GCC's own directory,
+/// `/usr/lib/gcc/<machine>/<version>/include`, stands. That directory stays in front of
+/// them if it exists under `root`; if it does not, the one of the newest version installed
+/// there takes its place, if any. Without such a directory the built-in headers come first.
+fn system_dirs(dirs: &[PathBuf], root: &Path) -> Vec<PathBuf> {
+    let under = |dir: &Path| root.join(dir.strip_prefix("/").unwrap_or(dir));
+    let builtin = PathBuf::from(BUILTIN_INCLUDE);
+    let mut out = Vec::new();
+    for dir in dirs {
+        let parts: Vec<_> = dir.components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect();
+        let gcc = matches!(parts.as_slice(), [_, usr, lib, gcc, _, _, include]
+            if usr == "usr" && lib == "lib" && gcc == "gcc" && include == "include");
+        if !gcc {
+            out.push(dir.clone());
+            continue;
+        }
+        if under(dir).is_dir() {
+            out.push(dir.clone());
+        } else if let Some(versions) = dir.parent().and_then(Path::parent)
+            && let Ok(entries) = std::fs::read_dir(under(versions))
+        {
+            let newest = entries
+                .filter_map(Result::ok)
+                .filter(|e| e.path().join("include").is_dir())
+                .filter_map(|e| {
+                    let name = e.file_name().to_string_lossy().into_owned();
+                    let key: Vec<u32> = name.split('.').map(str::parse).collect::<Result<_, _>>().ok()?;
+                    Some((key, name))
+                })
+                .max();
+            out.extend(newest.map(|(_, name)| versions.join(name).join("include")));
+        }
+        out.push(builtin.clone());
+    }
+    if !out.contains(&builtin) {
+        out.insert(0, builtin);
+    }
+    out
 }
 
 /// The path of a file relative to the root, with `/` between parts, if it is inside.
@@ -450,4 +500,36 @@ pub fn is_unit(view: &View) -> bool {
 #[must_use]
 pub fn expanded_text(view: &View) -> Option<&str> {
     view.data.downcast_ref::<UnitView>().map(|u| u.text.as_str())
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::{Path, PathBuf};
+
+    use tx0_c_preprocess::builtin::BUILTIN_INCLUDE;
+
+    use super::system_dirs;
+
+    #[test]
+    fn the_built_in_headers_stand_behind_an_installed_gcc() {
+        let root = std::env::temp_dir().join(format!("tx0-gcc-dirs-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        for version in ["9", "12", "13", "13.2"] {
+            std::fs::create_dir_all(root.join("usr/lib/gcc/x86_64-linux-gnu").join(version).join("include"))
+                .expect("create");
+        }
+        std::fs::create_dir_all(root.join("usr/lib/gcc/x86_64-linux-gnu/14")).expect("create");
+        let gcc = PathBuf::from("/usr/lib/gcc/x86_64-linux-gnu/15/include");
+        let dirs = [gcc.clone(), PathBuf::from("/usr/local/include"), PathBuf::from("/usr/include")];
+        let builtin = PathBuf::from(BUILTIN_INCLUDE);
+        let newest = PathBuf::from("/usr/lib/gcc/x86_64-linux-gnu/13.2/include");
+        assert_eq!(system_dirs(&dirs, &root), [newest, builtin.clone(), dirs[1].clone(), dirs[2].clone()]);
+        std::fs::create_dir_all(root.join("usr/lib/gcc/x86_64-linux-gnu/15/include")).expect("create");
+        assert_eq!(system_dirs(&dirs, &root), [gcc, builtin.clone(), dirs[1].clone(), dirs[2].clone()]);
+        let without_gcc = root.join("none");
+        assert_eq!(system_dirs(&dirs, &without_gcc), [builtin.clone(), dirs[1].clone(), dirs[2].clone()]);
+        assert_eq!(system_dirs(&dirs[1..], &root), [builtin, dirs[1].clone(), dirs[2].clone()]);
+        assert_eq!(system_dirs(&[], Path::new("/")).len(), 1);
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }

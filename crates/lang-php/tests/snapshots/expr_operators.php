@@ -1,0 +1,35 @@
+<?php
+$a = $b + $c * $d ** -$e . 'x' << 2;
+$f = !$g instanceof Foo && $h || $i ?? $j;
+$k = $l ? $m : ($n ?: $o);
+$p = $q and $r or $s xor $t;
+if (!$u = find()) { $v .= "x"; }
+$w = (int) $x + (string)$y - ( float ) $z;
+$a ??= @$b['key'] <=> $c?->d?->e();
+[$x, , [$y, 'k' => $z]] = $pairs;
+list('a' => $one, 'b' => list($two)) = $map;
+$copy = &$source;
+$r = $value |> trim(...) |> strtoupper(...);
+$neg = -$x++ + --$y;
+$s = print 'x' . 'y';
+$gen = fn() => yield $key => $value;
+$from = function () { yield from inner(); };
+$static = static fn(int $x): int => $x * 2;
+$closure = function (&$a) use (&$total, $rate): void { $total += $a * $rate; };
+$obj = new class($arg) extends Base implements I { public $p = 1; };
+$made = new $this->classes[$key]($arg);
+$made2 = new (trim($name))();
+$made3 = new Foo()->bar();
+$m = $obj->{$name}(...$args) + $obj::$prop + Foo::{$method}() + Foo::CONST + $obj::class;
+$call = strlen(...);
+$named = array_fill(start_index: 0, count: 100, value: null);
+$arr = array(1, 2 => 'two', ...$rest, 'ref' => &$ref);
+$ok = isset($a, $b['x']) && !empty($c) || eval('return 1;');
+$out = `ls -la $dir`;
+exit(1);
+die;
+throw new RuntimeException('bad') ?? null;
+$$name = ${'var' . $i};
+$cl = clone $obj->child;
+$res = include __DIR__ . '/config.php';
+require_once 'vendor/autoload.php';

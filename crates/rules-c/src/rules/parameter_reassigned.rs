@@ -20,7 +20,7 @@ impl ParameterReassigned {
     pub(crate) fn new() -> Self {
         Self(info(
             "parameter-reassigned",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a parameter is assigned a new value in the body of its function",

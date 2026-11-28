@@ -16,7 +16,8 @@ pub(crate) const ANONYMOUS_FUNCTION: u32 = 1 << 1;
 pub(crate) const NAMES_FUNCTION: u32 = 1 << 2;
 /// A point where control flow branches.
 pub(crate) const DECISION: u32 = 1 << 3;
-/// A decision unless its first token is `default`.
+/// A decision unless it is the default case: its first token is `default`, or `_` or `else`
+/// in languages whose catch-all arm is written so.
 pub(crate) const CASE: u32 = 1 << 4;
 /// A node whose contents are one level deeper.
 pub(crate) const NESTING: u32 = 1 << 5;
@@ -57,6 +58,8 @@ struct Spec {
     anonymous_functions: &'static [&'static str],
     names_function: &'static [&'static str],
     decisions: &'static [&'static str],
+    /// The kinds of `if`, and nodes that hold an `if` after `else`, for recognizing `else if`.
+    ifs: &'static [&'static str],
     cases: &'static [&'static str],
     nesting: &'static [&'static str],
     param_lists: &'static [&'static str],
@@ -75,6 +78,7 @@ const GO: Spec = Spec {
     anonymous_functions: &["FUNC_LIT"],
     names_function: &[],
     decisions: &["IF_STMT", "FOR_STMT", "CASE_CLAUSE", "COMM_CLAUSE"],
+    ifs: &["IF_STMT"],
     cases: &["CASE_CLAUSE", "COMM_CLAUSE"],
     nesting: &["IF_STMT", "FOR_STMT", "CASE_CLAUSE", "COMM_CLAUSE"],
     param_lists: &["PARAM_LIST"],
@@ -103,6 +107,7 @@ const PYTHON: Spec = Spec {
         "COMP_FOR",
         "COMP_IF",
     ],
+    ifs: &["IF_STMT"],
     cases: &[],
     nesting: &["IF_STMT", "WHILE_STMT", "FOR_STMT", "EXCEPT_CLAUSE", "CASE_CLAUSE", "CONDITIONAL_EXPR"],
     param_lists: &["PARAMETERS"],
@@ -130,6 +135,7 @@ const JAVA: Spec = Spec {
         "CONDITIONAL_EXPR",
         "SWITCH_LABEL",
     ],
+    ifs: &["IF_STMT"],
     cases: &["SWITCH_LABEL"],
     nesting: &[
         "IF_STMT",
@@ -168,6 +174,7 @@ const TS: Spec = Spec {
         "CATCH_CLAUSE",
         "CONDITIONAL_EXPR",
     ],
+    ifs: &["IF_STMT"],
     cases: &[],
     nesting: &[
         "IF_STMT",
@@ -197,6 +204,7 @@ const C: Spec = Spec {
     anonymous_functions: &[],
     names_function: &[],
     decisions: &["IF_STMT", "WHILE_STMT", "DO_STMT", "FOR_STMT", "CASE_LABEL", "CONDITIONAL_EXPR"],
+    ifs: &["IF_STMT"],
     cases: &[],
     nesting: &["IF_STMT", "WHILE_STMT", "DO_STMT", "FOR_STMT", "SWITCH_STMT", "CONDITIONAL_EXPR"],
     param_lists: &["PARAM_LIST"],
@@ -210,12 +218,141 @@ const C: Spec = Spec {
     layout: &[],
 };
 
+const PHP: Spec = Spec {
+    named_functions: &["FUNCTION_DECL", "METHOD_DECL"],
+    anonymous_functions: &["CLOSURE", "ARROW_FN"],
+    names_function: &[],
+    decisions: &[
+        "IF_STMT",
+        "ELSEIF_CLAUSE",
+        "WHILE_STMT",
+        "DO_STMT",
+        "FOR_STMT",
+        "FOREACH_STMT",
+        "CASE_CLAUSE",
+        "MATCH_ARM",
+        "CATCH_CLAUSE",
+        "CONDITIONAL_EXPR",
+    ],
+    // An `else if` written in two words is an `if` inside the `else` clause.
+    ifs: &["IF_STMT", "ELSE_CLAUSE"],
+    cases: &["CASE_CLAUSE", "MATCH_ARM"],
+    nesting: &[
+        "IF_STMT",
+        "WHILE_STMT",
+        "DO_STMT",
+        "FOR_STMT",
+        "FOREACH_STMT",
+        "CASE_CLAUSE",
+        "MATCH_ARM",
+        "CATCH_CLAUSE",
+        "CONDITIONAL_EXPR",
+    ],
+    param_lists: &["PARAM_LIST"],
+    params: &["PARAM"],
+    param_groups: &[],
+    bare_params: &[],
+    not_params: &["BLOCK", "CLOSURE_USE", "RETURN_TYPE"],
+    not_duplicated: &["USE_DECL"],
+    boolean_operators: &["AMP2", "PIPE2", "AND_KW", "OR_KW", "QUESTION2"],
+    identifiers: &["IDENT", "VAR_NAME"],
+    layout: &[],
+};
+
+const RUST: Spec = Spec {
+    named_functions: &["FN"],
+    anonymous_functions: &["CLOSURE_EXPR"],
+    names_function: &[],
+    decisions: &["IF_EXPR", "WHILE_EXPR", "FOR_EXPR", "MATCH_ARM", "LET_ELSE"],
+    ifs: &["IF_EXPR"],
+    cases: &["MATCH_ARM"],
+    nesting: &["IF_EXPR", "WHILE_EXPR", "FOR_EXPR", "LOOP_EXPR", "MATCH_ARM", "LET_ELSE"],
+    param_lists: &["PARAM_LIST", "CLOSURE_PARAMS"],
+    params: &["PARAM"],
+    param_groups: &[],
+    bare_params: &[],
+    not_params: &["BLOCK", "RET_TYPE", "GENERIC_PARAMS", "WHERE_CLAUSE", "ATTR"],
+    not_duplicated: &["USE"],
+    boolean_operators: &["AMP2", "PIPE2"],
+    identifiers: &["IDENT"],
+    layout: &[],
+};
+
+const CSHARP: Spec = Spec {
+    named_functions: &[
+        "METHOD_DECL",
+        "CONSTRUCTOR_DECL",
+        "DESTRUCTOR_DECL",
+        "OPERATOR_DECL",
+        "CONVERSION_DECL",
+        "LOCAL_FUNCTION",
+    ],
+    anonymous_functions: &["LAMBDA_EXPR", "ANONYMOUS_METHOD"],
+    names_function: &[],
+    decisions: &[
+        "IF_STMT",
+        "WHILE_STMT",
+        "DO_STMT",
+        "FOR_STMT",
+        "FOREACH_STMT",
+        "CASE_LABEL",
+        "SWITCH_ARM",
+        "CATCH_CLAUSE",
+        "CONDITIONAL_EXPR",
+    ],
+    ifs: &["IF_STMT"],
+    cases: &["SWITCH_ARM"],
+    nesting: &[
+        "IF_STMT",
+        "WHILE_STMT",
+        "DO_STMT",
+        "FOR_STMT",
+        "FOREACH_STMT",
+        "SWITCH_SECTION",
+        "SWITCH_ARM",
+        "CATCH_CLAUSE",
+        "CONDITIONAL_EXPR",
+    ],
+    param_lists: &["PARAM_LIST"],
+    params: &["PARAM"],
+    param_groups: &[],
+    bare_params: &["PARAM"],
+    not_params: &["BLOCK", "ARROW_BODY", "TYPE_PARAMS"],
+    not_duplicated: &["USING_DIRECTIVE"],
+    boolean_operators: &["AMP2", "PIPE2", "QUESTION2"],
+    identifiers: &["IDENT"],
+    layout: &[],
+};
+
+const KOTLIN: Spec = Spec {
+    named_functions: &["FUN_DECL", "SECONDARY_CONSTRUCTOR"],
+    anonymous_functions: &["LAMBDA_EXPR", "ANON_FUN"],
+    names_function: &[],
+    decisions: &["IF_EXPR", "WHILE_STMT", "DO_WHILE_STMT", "FOR_STMT", "WHEN_ENTRY", "CATCH_CLAUSE"],
+    ifs: &["IF_EXPR"],
+    cases: &["WHEN_ENTRY"],
+    nesting: &["IF_EXPR", "WHILE_STMT", "DO_WHILE_STMT", "FOR_STMT", "WHEN_ENTRY", "CATCH_CLAUSE"],
+    param_lists: &["PARAM_LIST", "LAMBDA_PARAMS"],
+    params: &["PARAM"],
+    param_groups: &[],
+    bare_params: &[],
+    not_params: &["BLOCK", "MODIFIERS", "TYPE_PARAMS", "RECEIVER_TYPE"],
+    not_duplicated: &["PACKAGE_HEADER", "IMPORT_DIRECTIVE"],
+    boolean_operators: &["AMP2", "PIPE2", "ELVIS"],
+    identifiers: &["IDENT"],
+    layout: &[],
+};
+
 fn spec(language: &Language) -> &'static Spec {
     match language.name {
         "go" => &GO,
         "python" => &PYTHON,
         "java" => &JAVA,
         "c" => &C,
+        "php" => &PHP,
+        "rust" => &RUST,
+        "csharp" => &CSHARP,
+        "kotlin" => &KOTLIN,
         // JavaScript, TypeScript and TSX share their kinds.
         _ => &TS,
     }
@@ -232,7 +369,7 @@ fn build(language: &Language) -> Table {
         (spec.decisions, DECISION),
         (spec.cases, CASE),
         (spec.nesting, NESTING),
-        (&["IF_STMT"], IF),
+        (spec.ifs, IF),
         (spec.param_lists, PARAM_LIST),
         (spec.params, PARAM),
         (spec.param_groups, PARAM_GROUP),

@@ -6,6 +6,15 @@ Notable changes to tx0 are listed here. The format follows
 
 ## Unreleased
 
+### Added
+
+- `tx0 login`, `tx0 logout`, `tx0 whoami`, `tx0 push` and `tx0 check --push` send the
+  findings of a tree to a tx0 server: signed, as a delta against the previous push when the
+  server has it, and without source code unless the server's policy and `[server]` in
+  `tx0.toml` both allow excerpts. `--dry-run` prints what would be sent.
+- The GitHub Action pushes after the check with `server-url` and `server-token`.
+- `tx0 mcp` offers `server_status` when a server is configured.
+
 ## 0.1.0-alpha.3 - 2026-11-28
 
 The first release built for every supported system. It has 1183 rules in four tiers: 353 in
@@ -80,9 +89,9 @@ and 132 for C.
 
 ### Added
 
-- Language packs for Go, Python, JavaScript, TypeScript (with JSX), Java and C, each with its
-  own lexer and parser, name resolution and rules. The C pack includes a preprocessor that
-  maps expanded tokens back to the source.
+- Language packs for Go, Python, JavaScript, TypeScript (with JSX), Java, C, PHP, Rust, C#
+  and Kotlin, each with its own lexer and parser, name resolution and rules. The C pack
+  includes a preprocessor that maps expanded tokens back to the source.
 - Rules in four tiers, `default`, `recommended`, `strict` and `all`, listed in
   [docs/rules.md](docs/rules.md), which is generated from the rules.
 - A shared syntax tree, control flow graphs in SSA form and dataflow analyses (constants,
