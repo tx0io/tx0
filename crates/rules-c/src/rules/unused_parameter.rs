@@ -48,6 +48,7 @@ impl Rule for UnusedParameter {
         if !super::has_extension(cx.path(), "c") {
             return;
         }
+        let mut candidates = Vec::new();
         for def in cx.nodes_of(FUNCTION_DEF) {
             if def.parent().is_none_or(|p| p.kind() != TRANSLATION_UNIT)
                 || !def.child(SPECIFIERS).is_some_and(|s| s.child_tokens().any(|t| t.kind() == STATIC_KW))
@@ -70,19 +71,29 @@ impl Rule for UnusedParameter {
             if names.is_empty() {
                 continue;
             }
-            let Some(function) = declarator_name_node(declarator) else { continue };
-            if !only_called(cx.tree(), function.text()) {
-                continue;
-            }
             let mut sorted: Vec<&[u8]> = names.iter().map(|n| n.text()).collect();
             sorted.sort_unstable();
             sorted.dedup();
             let counts = super::unused_label::uses_in(body, &sorted);
-            for name in names {
-                let Ok(index) = sorted.binary_search(&name.text()) else { continue };
-                if counts[index] > 0 {
-                    continue;
-                }
+            let unused: Vec<_> = names
+                .into_iter()
+                .filter(|n| sorted.binary_search(&n.text()).is_ok_and(|i| counts[i] == 0))
+                .collect();
+            if unused.is_empty() {
+                continue;
+            }
+            let Some(function) = declarator_name_node(declarator) else { continue };
+            candidates.push((function.text(), unused));
+        }
+        if candidates.is_empty() {
+            return;
+        }
+        let called = only_called(cx.tree(), candidates.iter().map(|c| c.0).collect());
+        for (function, unused) in candidates {
+            if called.binary_search(&function).is_err() {
+                continue;
+            }
+            for name in unused {
                 let text = String::from_utf8_lossy(name.text()).into_owned();
                 cx.report(name, format!("the parameter `{text}` is never used")).emit();
             }
@@ -90,25 +101,39 @@ impl Rule for UnusedParameter {
     }
 }
 
-/// Whether every occurrence of the name in the text of the file is an identifier followed by
-/// `(`: a call, a prototype or the definition. Any other occurrence, in code, a macro, a
-/// comment or a branch that is not read, may take the address of the function.
-fn only_called(tree: &tx0_syntax::SyntaxTree, name: &[u8]) -> bool {
+/// The names, sorted, whose every occurrence in the text of the file is an identifier
+/// followed by `(`: a call, a prototype or the definition. Any other occurrence, in code, a
+/// macro, a comment or a branch that is not read, may take the address of the function.
+fn only_called<'a>(tree: &tx0_syntax::SyntaxTree, mut names: Vec<&'a [u8]>) -> Vec<&'a [u8]> {
+    names.sort_unstable();
+    names.dedup();
     let text = tree.text();
     let word = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
-    let whole = |start: usize| {
-        text[start..].starts_with(name)
-            && (start == 0 || !word(text[start - 1]))
-            && text.get(start + name.len()).is_none_or(|&b| !word(b))
-    };
-    let Some(&first) = name.first() else { return false };
-    let words =
-        (0..text.len().saturating_sub(name.len() - 1)).filter(|&i| text[i] == first && whole(i)).count();
+    let mut words = vec![0_u32; names.len()];
+    let mut i = 0;
+    while i < text.len() {
+        if !word(text[i]) {
+            i += 1;
+            continue;
+        }
+        let start = i;
+        while i < text.len() && word(text[i]) {
+            i += 1;
+        }
+        if let Ok(found) = names.binary_search(&&text[start..i]) {
+            words[found] += 1;
+        }
+    }
+    let mut calls = vec![0_u32; names.len()];
     let tokens = tree.tokens();
-    let calls = tokens
-        .iter()
-        .zip(tokens.iter().skip(1))
-        .filter(|(t, next)| t.kind == IDENT && next.kind == L_PAREN && whole(t.start as usize))
-        .count();
-    calls == words
+    for (index, token) in tokens.iter().enumerate() {
+        if token.kind != IDENT || tokens.get(index + 1).is_none_or(|next| next.kind != L_PAREN) {
+            continue;
+        }
+        let Ok(id) = u32::try_from(index) else { break };
+        if let Ok(found) = names.binary_search(&tree.token(tx0_syntax::TokenId(id)).text()) {
+            calls[found] += 1;
+        }
+    }
+    names.into_iter().zip(words.into_iter().zip(calls)).filter(|(_, (w, c))| w == c).map(|(n, _)| n).collect()
 }
