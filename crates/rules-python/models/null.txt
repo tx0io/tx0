@@ -20,7 +20,6 @@ nullable   inspect.currentframe             return
 nullable   sys.modules.get                  return   args=1
 nullable   mimetypes.guess_extension        return
 nullable   ctypes.util.find_library         return
-nullable   sysconfig.get_config_var         return
 nullable   dict.get                         return   args=1
 nullable   xml.etree.ElementTree.Element.find  return
 

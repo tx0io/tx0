@@ -5,7 +5,9 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::Span;
 use tx0_ir::{Body, Call, Callee, Inst, Pooled};
 use tx0_nullflow::{CallInfo, Finding, Kind, Lang, ModelTable, Ret, Source, Target, qualified, solve_file};
-use tx0_python::kind::{ARG_LIST, BLOCK, CLASS_DEF, EXCEPT_CLAUSE, NAME, TRY_STMT};
+use tx0_python::kind::{
+    ARG_LIST, BLOCK, CLASS_DEF, EXCEPT_CLAUSE, FUNCTION_DEF, LAMBDA_EXPR, NAME, TRY_STMT, YIELD_EXPR,
+};
 use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxTree;
 
@@ -61,6 +63,7 @@ pub(crate) const LANG: Lang = Lang {
     index_deref: true,
     assertions: &[],
     awaits: &[],
+    null_safe: &[],
     dunder_safe: true,
 };
 
@@ -206,6 +209,8 @@ struct FileIndex {
     /// file.
     bases: HashMap<String, Vec<String>>,
     classes: Vec<String>,
+    /// Bodies that are generator functions: a call gives a generator, never `None`.
+    generators: Vec<bool>,
 }
 
 impl FileIndex {
@@ -235,7 +240,14 @@ impl FileIndex {
             }
             bases.insert(path.to_owned(), list);
         }
-        Self { by_path, bases, classes }
+        let generators = bodies.iter().map(|b| is_generator(tree.node(b.node))).collect();
+        Self { by_path, bases, classes, generators }
+    }
+
+    /// Where a call to body `i` goes: the body, or for a generator function a value
+    /// that is not `None`.
+    fn body(&self, i: usize, path: &str) -> Target {
+        if self.generators[i] { Target::Known(nonnull(path)) } else { Target::Body(i) }
     }
 
     /// The method `name` as class `class` has it: its own, or from the first base of the
@@ -275,7 +287,7 @@ impl FileIndex {
                 let text = body.symbol(sym);
                 if let Some(path) = text.strip_prefix(':') {
                     if let Some(&i) = self.by_path.get(path) {
-                        return vec![Target::Body(i)];
+                        return vec![self.body(i, path)];
                     }
                     if self.classes.iter().any(|c| c == path) {
                         return vec![Target::Known(nonnull(path))];
@@ -290,7 +302,7 @@ impl FileIndex {
                 // `self.m()`: the method of the class, and overrides in its subclasses.
                 if let (Some(class), true) = (&from.class, is_receiver(body, receiver)) {
                     let Some(own) = self.lookup(class, sel, 0) else { return Vec::new() };
-                    let mut out = vec![Target::Body(own)];
+                    let mut out = vec![self.body(own, sel)];
                     // Overrides in subclasses, unless the subclass also overrides the
                     // calling method, whose receiver then is never of that subclass.
                     let caller = from.path.rsplit('.').next().unwrap_or("");
@@ -300,7 +312,7 @@ impl FileIndex {
                             && !self.by_path.contains_key(&format!("{c}.{caller}"))
                             && let Some(&i) = self.by_path.get(&format!("{c}.{sel}"))
                         {
-                            out.push(Target::Body(i));
+                            out.push(self.body(i, sel));
                         }
                     }
                     return out;
@@ -324,6 +336,16 @@ impl FileIndex {
             Callee::Value(_) | Callee::Unknown(_) => Vec::new(),
         }
     }
+}
+
+/// Whether a `def` yields: a `yield` in it that is not in a nested function or lambda.
+fn is_generator(def: tx0_syntax::SyntaxNode<'_>) -> bool {
+    def.descendants().filter(|n| n.kind() == YIELD_EXPR).any(|y| {
+        y.ancestors()
+            .find(|a| a.kind() == FUNCTION_DEF || a.kind() == LAMBDA_EXPR)
+            .map(tx0_syntax::SyntaxNode::id)
+            == Some(def.id())
+    })
 }
 
 fn nonnull(name: &str) -> CallInfo {

@@ -201,3 +201,22 @@ def caller(text):
 "#,
     );
 }
+
+#[test]
+fn generator_functions() {
+    example(
+        "none-dereference-across-calls",
+        r#"
+class Network:
+    def subnets(self):
+        if self.prefix == 32:
+            return
+        yield self.low()
+        yield self.high()
+
+    def halves(self):
+        low, high = self.subnets()
+        return low.address, high.address
+"#,
+    );
+}
