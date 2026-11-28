@@ -33,6 +33,7 @@ tx0-query = { path = "crates/query" }
 tx0-query-reference = { path = "crates/query-reference" }
 tx0-rpc = { path = "crates/rpc" }
 tx0-rule = { path = "crates/rule" }
+tx0-sql = { path = "crates/lang-sql" }
 tx0-store = { path = "crates/store" }
 tx0-sys = { path = "crates/sys" }
 tx0-syntax = { path = "crates/syntax" }
