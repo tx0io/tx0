@@ -33,6 +33,7 @@ pub fn pack() -> LanguagePack {
         comment_body,
         skips,
         generated,
+        imports: Some(scope::import_paths),
         rules: rules::all(),
         summarize: None,
     }

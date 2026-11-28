@@ -18,6 +18,7 @@ tx0-rule.workspace = true
 tx0-config.workspace = true
 tx0-diagnostics.workspace = true
 tx0-sys.workspace = true
+tx0-syntax.workspace = true
 
 [dev-dependencies]
 tx0-testkit.workspace = true

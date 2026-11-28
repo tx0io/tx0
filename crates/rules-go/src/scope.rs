@@ -297,6 +297,18 @@ impl<'a> Scopes<'a> {
     }
 }
 
+/// The paths of the imports of a file, as [`imports`] reads them, for the triggers of rules.
+#[must_use]
+pub fn import_paths(tree: &SyntaxTree) -> Vec<Vec<u8>> {
+    tree.root()
+        .children()
+        .filter(|n| n.kind() == IMPORT_DECL)
+        .flat_map(SyntaxNode::children)
+        .filter(|spec| spec.kind() == IMPORT_SPEC)
+        .filter_map(|spec| import_path(spec).map(<[u8]>::to_vec))
+        .collect()
+}
+
 /// Whether a file imports the package with the given path, under any name. Rules about one
 /// package ask this before they resolve names, which most files then do not need.
 #[must_use]

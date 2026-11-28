@@ -27,7 +27,8 @@ use tx0_diagnostics::suppress::Date;
 use tx0_fingerprint::{Fingerprint, StableHasher};
 use tx0_index::Entry;
 use tx0_rule::{
-    Analysis, Environment, EnvironmentFor, FileReport, LanguagePack, Rule, View, analyze_with_view, finish,
+    Analysis, Environment, EnvironmentFor, FileReport, LanguagePack, Plan, Rule, View, analyze_planned,
+    finish,
 };
 use tx0_store::SegmentStore;
 
@@ -62,6 +63,8 @@ pub struct Checker {
 struct Selection {
     rules: Vec<(usize, Effective)>,
     key: Fingerprint,
+    /// Which of the rules can find something in a file, by what is in it.
+    plan: Plan,
 }
 
 impl Selection {
@@ -288,7 +291,7 @@ impl Checker {
         let content = content_fingerprint(text.as_bytes());
         let key = cache_key(request, pack, path, content, view.as_ref(), selection.key, &facts);
         let analysis = self.cached(request, key).unwrap_or_else(|| {
-            let analysis = analyze_guarded(pack, &rules, path, text, &facts, view.as_ref());
+            let analysis = analyze_guarded(pack, &rules, &selection.plan, path, text, &facts, view.as_ref());
             self.store(request, key, &analysis);
             analysis
         });
@@ -303,8 +306,10 @@ impl Checker {
             .into_iter()
             .filter_map(|e| index.get(&e.rule).map(|&i| (i, e)))
             .collect();
-        let key = rules_key(&rules.iter().map(|(i, e)| (pack.rules[*i].as_ref(), e)).collect::<Vec<_>>());
-        Selection { rules, key }
+        let listed: Vec<_> = rules.iter().map(|(i, e)| (pack.rules[*i].as_ref(), e)).collect();
+        let key = rules_key(&listed);
+        let plan = Plan::new(&listed);
+        Selection { rules, key, plan }
     }
 
     /// [`Checker::select`], made once per check for the paths that share a key.
@@ -412,6 +417,7 @@ impl Checker {
         let (analysis, measures, summary) = analyze_guarded_measured(
             pack,
             &rules,
+            &selection.plan,
             &entry.path,
             &text,
             &facts,
@@ -484,17 +490,18 @@ impl Checker {
     }
 }
 
-/// [`analyze_with_view`], with a panic outside the rules, which it catches itself, as
+/// [`analyze_planned`], with a panic outside the rules, which it catches itself, as
 /// in a parser, reported as a finding of the file instead of ending the check.
 fn analyze_guarded(
     pack: &LanguagePack,
     rules: &[(&dyn Rule, &Effective)],
+    plan: &Plan,
     path: &str,
     text: &str,
     facts: &[Option<String>],
     view: Option<&View>,
 ) -> Analysis {
-    panic::catch_unwind(AssertUnwindSafe(|| analyze_with_view(pack, rules, path, text, facts, view)))
+    panic::catch_unwind(AssertUnwindSafe(|| analyze_planned(pack, rules, plan, path, text, facts, view)))
         .unwrap_or_else(|payload| Analysis {
             findings: vec![tx0_rule::failure(path, "the analysis", &*payload)],
             lines: vec![0],
@@ -504,9 +511,11 @@ fn analyze_guarded(
 
 /// [`analyze_guarded`], with the measures of the file and its summary for the second phase
 /// from the same parse.
+#[allow(clippy::too_many_arguments, reason = "everything one analysis of a file depends on")]
 fn analyze_guarded_measured(
     pack: &LanguagePack,
     rules: &[(&dyn Rule, &Effective)],
+    plan: &Plan,
     path: &str,
     text: &str,
     facts: &[Option<String>],
@@ -514,7 +523,8 @@ fn analyze_guarded_measured(
     with_summary: bool,
 ) -> (Analysis, Option<tx0_metrics::FileMeasures>, Option<tx0_project::Summary>) {
     panic::catch_unwind(AssertUnwindSafe(|| {
-        let analyzed = tx0_rule::analyze_measured(pack, rules, path, text, facts, view, with_summary);
+        let analyzed =
+            tx0_rule::analyze_planned_measured(pack, rules, plan, path, text, facts, view, with_summary);
         (analyzed.analysis, analyzed.measures, analyzed.summary)
     }))
     .unwrap_or_else(|payload| {
