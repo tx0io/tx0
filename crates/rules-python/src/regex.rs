@@ -530,6 +530,8 @@ pub(crate) struct Pattern<'a> {
     pub(crate) verbose: bool,
     /// What [`read`] finds in the pattern; nothing for one in verbose mode.
     pub(crate) findings: Vec<Finding>,
+    /// The flags given to the call, by their inline letters: `i`, `m`, `s`.
+    pub(crate) flags: String,
 }
 
 /// The pattern literals of a file, found and read once for all regular expression rules.
@@ -543,6 +545,7 @@ struct Found {
     bytes: bool,
     verbose: bool,
     findings: Vec<Finding>,
+    flags: String,
 }
 
 /// The string literals of a file given as the pattern of a function of `re`, except where
@@ -561,6 +564,7 @@ pub(crate) fn patterns<'a>(cx: &Context<'a>) -> Vec<Pattern<'a>> {
             bytes: f.bytes,
             verbose: f.verbose,
             findings: f.findings.clone(),
+            flags: f.flags.clone(),
         })
         .collect()
 }
@@ -582,6 +586,7 @@ impl Patterns {
             let Ok(value) = String::from_utf8(pattern.value) else { continue };
             let verbose = has_inline_verbose(&value);
             let findings = if verbose { Vec::new() } else { read(&value) };
+            let flags = args.get(flags_at, "flags").map(|f| flag_letters(scopes, f)).unwrap_or_default();
             out.push(Found {
                 call: call.id(),
                 literal: literal.id(),
@@ -590,6 +595,7 @@ impl Patterns {
                 bytes: pattern.bytes,
                 verbose,
                 findings,
+                flags,
             });
         }
         Self(out)
@@ -623,6 +629,24 @@ fn flags_unknown(scopes: &Scopes<'_>, flags: SyntaxNode<'_>) -> bool {
         }
         None => !(flags.kind() == tx0_python::kind::LITERAL && flags.text() == b"0"),
     }
+}
+
+/// The inline letters of the known flags of a call that change what a pattern matches.
+fn flag_letters(scopes: &Scopes<'_>, flags: SyntaxNode<'_>) -> String {
+    let flags = unparen(flags);
+    if flags.kind() == tx0_python::kind::BINARY_EXPR {
+        return flags.children().map(|f| flag_letters(scopes, f)).collect();
+    }
+    let Some(name) = qualified(scopes, flags) else { return String::new() };
+    let short = name.strip_prefix("re.").unwrap_or("?");
+    let short = short.strip_prefix("RegexFlag.").unwrap_or(short);
+    match short {
+        "I" | "IGNORECASE" => "i",
+        "M" | "MULTILINE" => "m",
+        "S" | "DOTALL" => "s",
+        _ => "",
+    }
+    .to_owned()
 }
 
 /// Whether a pattern turns on verbose mode with `(?x)` or a flag group holding `x`.

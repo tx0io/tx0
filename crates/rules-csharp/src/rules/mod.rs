@@ -206,6 +206,7 @@ mod recursive_property;
 mod redundant_empty_constructor;
 mod redundant_to_string;
 mod reference_equals_value_type;
+mod regex_backtracking;
 mod regex_built_in_loop;
 mod regex_without_timeout;
 mod region_directive;
@@ -637,6 +638,9 @@ fn security_settings() -> Vec<Box<dyn Rule>> {
         Box::new(xpath_from_strings::XpathFromStrings::new()),
         Box::new(ldap_filter_from_strings::LdapFilterFromStrings::new()),
         Box::new(regex_without_timeout::RegexWithoutTimeout::new()),
+        Box::new(regex_backtracking::RegexExponentialBacktracking::new()),
+        Box::new(regex_backtracking::RegexPolynomialBacktracking::new()),
+        Box::new(regex_backtracking::RegexBacktrackingOnInput::new()),
         Box::new(cors_any_origin::CorsAnyOrigin::new()),
         Box::new(antiforgery_disabled::AntiforgeryDisabled::new()),
         Box::new(request_validation_disabled::RequestValidationDisabled::new()),

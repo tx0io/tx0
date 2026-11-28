@@ -244,7 +244,36 @@ fn compile_group(rows: &[&Row]) -> Compiled {
                 }
                 transfers(r, &mut summary.effects.taint.transfers);
             }
-            Rule::Taint(_) => {}
+            Rule::Transition { protocol, from, to, .. } => {
+                let pre = Conj {
+                    atoms: vec![tx0_summary::Atom::State {
+                        path: AccessPath::root(Root::Receiver),
+                        state: from.as_str().into(),
+                    }],
+                };
+                match to {
+                    Some(to) => {
+                        let mut post = Post::default();
+                        post.res.push(ResEdit {
+                            path: AccessPath::root(Root::Receiver),
+                            kind: protocol.as_str().into(),
+                            op: ResOp::ToState(to.as_str().into()),
+                        });
+                        splits.push(Spec { pre, post, ..Spec::default() });
+                    }
+                    None => splits.push(Spec {
+                        pre,
+                        latent: vec![Latent {
+                            kind: tx0_summary::IssueKind::TypestateViolation,
+                            when: Conj::default(),
+                            level: 0,
+                            trace: TraceKey::default(),
+                        }],
+                        ..Spec::default()
+                    }),
+                }
+            }
+            Rule::Taint(_) | Rule::Protocol(_) => {}
         }
     }
     let base_empty = base == Post::default();

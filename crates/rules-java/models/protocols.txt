@@ -1,0 +1,70 @@
+# Protocols of JDK types: the states of an object and the calls that are wrong in them.
+# A call not listed for a state leaves the state as it is. See tx0_models::Protocol.
+package jdk-protocols 21
+lang java
+provenance written
+
+# A cipher, a MAC or a key agreement must be initialised before it processes data.
+protocol javax.crypto.Cipher  states: New Init  start: New  new: getInstance
+         New -init-> Init   Init -init-> Init
+         error: New -update|updateAAD|doFinal|wrap|unwrap->
+protocol javax.crypto.Mac  states: New Init  start: New  new: getInstance
+         New -init-> Init   Init -init-> Init
+         error: New -update|doFinal->
+protocol java.security.Signature  states: New Sign Verify  start: New  new: getInstance
+         New -initSign-> Sign   New -initVerify-> Verify
+         Sign -initSign-> Sign   Sign -initVerify-> Verify   Verify -initVerify-> Verify   Verify -initSign-> Sign
+         error: New -update|sign|verify->
+         error: Sign -verify->
+         error: Verify -sign->
+
+# JDBC: nothing is used after it is closed.
+protocol java.sql.Connection  states: Open Closed  start: Open  new: DriverManager.getConnection,.getConnection
+         Open -close-> Closed   Closed -close-> Closed
+         error: Closed -createStatement|prepareStatement|prepareCall|commit|rollback|setAutoCommit|getMetaData->
+protocol java.sql.Statement  states: Open Closed  start: Open  new: .createStatement
+         Open -close-> Closed   Closed -close-> Closed
+         error: Closed -execute|executeQuery|executeUpdate|executeLargeUpdate|executeBatch|addBatch|getResultSet->
+protocol java.sql.PreparedStatement  states: Open Closed  start: Open  new: .prepareStatement,.prepareCall
+         Open -close-> Closed   Closed -close-> Closed
+         error: Closed -execute|executeQuery|executeUpdate|executeLargeUpdate|executeBatch|addBatch|set*->
+protocol java.sql.ResultSet  states: Open Closed  start: Open  new: .executeQuery,.getResultSet
+         Open -close-> Closed   Closed -close-> Closed
+         error: Closed -next|previous|first|last|absolute|relative|get*|wasNull|update*->
+
+# A stream is used once: each intermediate or terminal operation consumes it.
+protocol java.util.stream.Stream  states: Live Used  start: Live  new: .stream,.parallelStream,of,Stream.of,Arrays.stream
+         Live -filter|map|flatMap|mapMulti|distinct|sorted|peek|limit|skip|takeWhile|dropWhile|forEach|forEachOrdered|toArray|reduce|collect|toList|min|max|count|anyMatch|allMatch|noneMatch|findFirst|findAny|iterator|spliterator|mapToInt|mapToLong|mapToDouble|mapToObj|flatMapToInt|boxed-> Used
+         error: Used -filter|map|flatMap|mapMulti|distinct|sorted|peek|limit|skip|takeWhile|dropWhile|forEach|forEachOrdered|toArray|reduce|collect|toList|min|max|count|anyMatch|allMatch|noneMatch|findFirst|findAny|iterator|spliterator|mapToInt|mapToLong|mapToDouble|mapToObj|flatMapToInt|boxed->
+
+# An iterator removes at most once per `next`, and not before the first.
+protocol java.util.Iterator  states: Fresh Ready Removed  start: Fresh  new: .iterator,.listIterator
+         Fresh -next-> Ready   Ready -next-> Ready   Ready -remove-> Removed   Removed -next-> Ready
+         error: Fresh -remove->
+         error: Removed -remove->
+
+# Files and readers are not read or written after they are closed.
+protocol java.io.FileInputStream  states: Open Closed  start: Open
+         Open -close-> Closed   Closed -close-> Closed
+         error: Closed -read|readAllBytes|readNBytes|skip|available|transferTo|getChannel->
+protocol java.io.FileOutputStream  states: Open Closed  start: Open
+         Open -close-> Closed   Closed -close-> Closed
+         error: Closed -write|flush|getChannel->
+protocol java.io.BufferedReader  states: Open Closed  start: Open  new: Files.newBufferedReader
+         Open -close-> Closed   Closed -close-> Closed
+         error: Closed -read|readLine|lines|ready|skip|mark|reset|transferTo->
+protocol java.io.BufferedWriter  states: Open Closed  start: Open  new: Files.newBufferedWriter
+         Open -close-> Closed   Closed -close-> Closed
+         error: Closed -write|newLine|append|flush->
+protocol java.io.FileReader  states: Open Closed  start: Open
+         Open -close-> Closed   Closed -close-> Closed
+         error: Closed -read|ready|skip|transferTo->
+protocol java.io.FileWriter  states: Open Closed  start: Open
+         Open -close-> Closed   Closed -close-> Closed
+         error: Closed -write|append|flush->
+protocol java.io.RandomAccessFile  states: Open Closed  start: Open
+         Open -close-> Closed   Closed -close-> Closed
+         error: Closed -read*|write*|seek|length|setLength|getFilePointer|getChannel->
+protocol java.util.zip.ZipFile  states: Open Closed  start: Open
+         Open -close-> Closed   Closed -close-> Closed
+         error: Closed -getEntry|getInputStream|entries|stream|size->

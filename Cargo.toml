@@ -41,6 +41,7 @@ tx0-xml-rules = { path = "crates/rules-xml" }
 tx0-go-rules = { path = "crates/rules-go" }
 tx0-index = { path = "crates/index" }
 tx0-interproc = { path = "crates/interproc" }
+tx0-typestate = { path = "crates/typestate" }
 tx0-metrics = { path = "crates/metrics" }
 tx0-models = { path = "crates/models" }
 tx0-net = { path = "crates/net" }
@@ -58,6 +59,7 @@ tx0-python = { path = "crates/lang-python" }
 tx0-python-rules = { path = "crates/rules-python" }
 tx0-query = { path = "crates/query" }
 tx0-query-reference = { path = "crates/query-reference" }
+tx0-regex = { path = "crates/regex" }
 tx0-rpc = { path = "crates/rpc" }
 tx0-rule = { path = "crates/rule" }
 tx0-rust = { path = "crates/lang-rust" }

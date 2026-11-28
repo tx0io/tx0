@@ -256,6 +256,7 @@ mod raw_query_fragment_concatenation;
 mod redirect_from_request;
 mod redirect_without_exit;
 mod redundant_boolean_conditional;
+mod regex_backtracking;
 mod regex_delimiter;
 mod regex_eval_modifier;
 mod regex_for_literal;
@@ -459,6 +460,9 @@ fn security() -> Vec<Box<dyn Rule>> {
         Box::new(redirect_from_request::RedirectFromRequest::new()),
         Box::new(path_from_request::PathFromRequest::new()),
         Box::new(regex_from_request::RegexFromRequest::new()),
+        Box::new(regex_backtracking::RegexExponentialBacktracking::new()),
+        Box::new(regex_backtracking::RegexPolynomialBacktracking::new()),
+        Box::new(regex_backtracking::RegexBacktrackingOnInput::new()),
         Box::new(variables_from_request::VariablesFromRequest::new()),
         Box::new(tls_verification_disabled::TlsVerificationDisabled::new()),
         Box::new(weak_password_hash::WeakPasswordHash::new()),

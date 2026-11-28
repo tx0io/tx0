@@ -565,6 +565,7 @@ version belongs in the key.
 | [`tx0-ir`](crates/ir) | Function bodies as control flow graphs in SSA form, shared by all languages |
 | [`tx0-dataflow`](crates/dataflow) | Dataflow analyses over the IR: constants, liveness, definite assignment, nullness; function summaries |
 | [`tx0-summary`](crates/summary) | Function summaries as specs with preconditions and latent issues, in a canonical encoding with fingerprints per component |
+| [`tx0-regex`](crates/regex) | Regular expressions of the backtracking engines in one syntax tree, and the search for patterns that take super-linear time |
 | [`tx0-interproc`](crates/interproc) | Runs analyses bottom-up over the call graph, in parallel and incrementally with early cutoff |
 | [`tx0-query-reference`](crates/query-reference) | The single-threaded engine, kept as the reference the parallel one is tested against |
 | [`tx0-format`](crates/format) | Versioned binary format for artifacts, read without copying and validated once |

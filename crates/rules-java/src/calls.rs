@@ -173,7 +173,17 @@ impl Recorder<'_> {
         counters: &mut (u32, u32),
         skip_body: bool,
     ) {
-        for child in node.children() {
+        // Expressions nest as deep as they are long (`"a" + "a" + ...`), so plain nodes are
+        // walked with a stack of the next sibling to visit at each level, in the same order
+        // as a recursive walk.
+        let mut stack: Vec<(Option<SyntaxNode<'_>>, bool)> = vec![(node.first_child(), skip_body)];
+        while let Some((next, skip_body)) = stack.last_mut() {
+            let Some(child) = *next else {
+                stack.pop();
+                continue;
+            };
+            *next = child.next_sibling();
+            let skip_body = *skip_body;
             let k = child.kind();
             if skip_body && k == CLASS_BODY {
                 continue;
@@ -234,7 +244,7 @@ impl Recorder<'_> {
                 b.use_of(uses::JAVA_METHOD_REF, self.ctx(child), &name, &[], anchor);
                 self.code(b, child, path, counters, false);
             } else {
-                self.code(b, child, path, counters, false);
+                stack.push((child.first_child(), false));
             }
         }
     }
