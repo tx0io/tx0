@@ -30,6 +30,11 @@ fn php(text: &str) -> FileMeasures {
     measure(&(pack.parse)(text.as_bytes()), &pack.symbol)
 }
 
+fn rust(text: &str) -> FileMeasures {
+    let pack = tx0_rust_rules::pack();
+    measure(&(pack.parse)(text.as_bytes()), &pack.symbol)
+}
+
 fn summary(f: &Function) -> (&str, u32, u32, u32, u32, u32) {
     (f.name.as_str(), f.line, f.length, f.params, f.complexity, f.nesting)
 }
@@ -177,6 +182,29 @@ class C {
 ");
     let functions: Vec<_> = m.metrics.functions.iter().map(summary).collect();
     assert_eq!(functions, [("C.m", 5, 8, 2, 7, 8)]);
+}
+
+#[test]
+fn rust_counts_match_arms_without_the_catch_all_and_empty_closure_lists() {
+    let m = rust(
+        "use std::fmt;
+
+impl S {
+    fn f<F: Fn(u8)>(&self, a: u8, b: bool) -> u8 {
+        if a > 0 || b {
+        } else if b {
+        }
+        let g = || a;
+        match a {
+            1 => 1,
+            _ => g(),
+        }
+    }
+}
+",
+    );
+    let functions: Vec<_> = m.metrics.functions.iter().map(summary).collect();
+    assert_eq!(functions, [("S::f", 4, 10, 2, 5, 4)]);
 }
 
 #[test]

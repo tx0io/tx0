@@ -88,6 +88,7 @@ dependencies = [
  "tx0-quality",
  "tx0-rpc",
  "tx0-rule",
+ "tx0-rust-rules",
  "tx0-store",
  "tx0-syntax",
  "tx0-sys",
@@ -268,6 +269,7 @@ dependencies = [
  "tx0-java-rules",
  "tx0-php-rules",
  "tx0-python-rules",
+ "tx0-rust-rules",
  "tx0-syntax",
  "tx0-testkit",
  "tx0-ts",
@@ -371,6 +373,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "tx0-rust"
+version = "0.0.0"
+dependencies = [
+ "tx0-fingerprint",
+ "tx0-syntax",
+ "tx0-testkit",
+]
+
+[[package]]
+name = "tx0-rust-rules"
+version = "0.0.0"
+dependencies = [
+ "tx0-config",
+ "tx0-diagnostics",
+ "tx0-rule",
+ "tx0-rust",
+ "tx0-syntax",
+]
+
+[[package]]
 name = "tx0-store"
 version = "0.0.0"
 dependencies = [
@@ -443,6 +465,7 @@ dependencies = [
  "tx0-php-rules",
  "tx0-python-rules",
  "tx0-rule",
+ "tx0-rust-rules",
  "tx0-testkit",
  "tx0-ts-rules",
 ]

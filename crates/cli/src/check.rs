@@ -32,6 +32,7 @@ pub(crate) fn checker() -> Checker {
         tx0_java_rules::pack(),
         tx0_c_rules::pack(),
         tx0_php_rules::pack(),
+        tx0_rust_rules::pack(),
     ];
     packs.extend(tx0_ts_rules::packs());
     Checker::new(packs)

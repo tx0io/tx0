@@ -1,0 +1,128 @@
+SOURCE_FILE 0..154
+  FN 0..83
+    FN_KW 0..2 "fn"
+    NAME 3..13
+      IDENT 3..13 "incomplete"
+    PARAM_LIST 13..22
+      L_PAREN 13..14 "("
+      PARAM 14..19
+        IDENT_PAT 14..15
+          NAME 14..15
+            IDENT 14..15 "a"
+        COLON 15..16 ":"
+        PATH_TYPE 17..19
+          PATH 17..19
+            IDENT 17..19 "u8"
+      COMMA 19..20 ","
+      R_PAREN 21..22 ")"
+    RET_TYPE 23..25
+      THIN_ARROW 23..25 "->"
+    BLOCK 26..83
+      L_BRACE 26..27 "{"
+      LET_STMT 32..41
+        LET_KW 32..35 "let"
+        IDENT_PAT 36..37
+          NAME 36..37
+            IDENT 36..37 "x"
+        EQ 38..39 "="
+        SEMICOLON 40..41 ";"
+      LET_STMT 46..58
+        LET_KW 46..49 "let"
+        IDENT_PAT 50..51
+          NAME 50..51
+            IDENT 50..51 "y"
+        EQ 52..53 "="
+        BIN_EXPR 54..57
+          PATH_EXPR 54..55
+            PATH 54..55
+              IDENT 54..55 "a"
+          PLUS 56..57 "+"
+        SEMICOLON 57..58 ";"
+      EXPR_STMT 63..74
+        CALL_EXPR 63..73
+          PATH_EXPR 63..66
+            PATH 63..66
+              IDENT 63..66 "foo"
+          ARG_LIST 66..73
+            L_PAREN 66..67 "("
+            PATH_EXPR 67..68
+              PATH 67..68
+                IDENT 67..68 "a"
+            COMMA 68..69 ","
+            COMMA 69..70 ","
+            PATH_EXPR 71..72
+              PATH 71..72
+                IDENT 71..72 "b"
+            R_PAREN 72..73 ")"
+        SEMICOLON 73..74 ";"
+      FIELD_EXPR 79..81
+        PATH_EXPR 79..80
+          PATH 79..80
+            IDENT 79..80 "x"
+        DOT 80..81 "."
+      R_BRACE 82..83 "}"
+  STRUCT 85..108
+    STRUCT_KW 85..91 "struct"
+    NAME 92..93
+      IDENT 92..93 "S"
+    RECORD_FIELD_LIST 94..108
+      L_BRACE 94..95 "{"
+      RECORD_FIELD 96..98
+        NAME 96..97
+          IDENT 96..97 "a"
+        COLON 97..98 ":"
+      COMMA 99..100 ","
+      RECORD_FIELD 101..106
+        NAME 101..102
+          IDENT 101..102 "b"
+        COLON 102..103 ":"
+        PATH_TYPE 104..106
+          PATH 104..106
+            IDENT 104..106 "u8"
+      R_BRACE 107..108 "}"
+  IMPL 110..135
+    IMPL_KW 110..114 "impl"
+    PATH_TYPE 115..116
+      PATH 115..116
+        IDENT 115..116 "S"
+    ASSOC_ITEM_LIST 117..135
+      L_BRACE 117..118 "{"
+      FN 123..133
+        FN_KW 123..125 "fn"
+        NAME 126..127
+          IDENT 126..127 "f"
+        PARAM_LIST 127..133
+          L_PAREN 127..128 "("
+          SELF_PARAM 128..133
+            AMP 128..129 "&"
+            NAME 129..133
+              SELF_KW 129..133 "self"
+      R_BRACE 134..135 "}"
+  ENUM 137..153
+    ENUM_KW 137..141 "enum"
+    NAME 142..143
+      IDENT 142..143 "E"
+    VARIANT_LIST 144..153
+      L_BRACE 144..145 "{"
+      VARIANT 146..151
+        NAME 146..147
+          IDENT 146..147 "A"
+        TUPLE_FIELD_LIST 147..151
+          L_PAREN 147..148 "("
+          TUPLE_FIELD 148..148
+          COMMA 148..149 ","
+          TUPLE_FIELD 150..151
+            PATH_TYPE 150..151
+              PATH 150..151
+                IDENT 150..151 "B"
+      R_BRACE 152..153 "}"
+  EOF 154..154 ""
+error 26..27: type expected
+error 40..41: expression expected
+error 57..58: expression expected
+error 69..70: expression expected
+error 82..83: field or method name expected
+error 99..100: type expected
+error 134..135: expected `)`
+error 148..149: type expected
+error 152..153: expected `)`

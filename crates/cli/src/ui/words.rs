@@ -39,6 +39,7 @@ pub(crate) fn language_name(name: &str) -> String {
     match name {
         "c" => "C".into(),
         "php" => "PHP".into(),
+        "rust" => "Rust".into(),
         "go" => "Go".into(),
         "java" => "Java".into(),
         "python" => "Python".into(),

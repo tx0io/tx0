@@ -16,7 +16,8 @@ pub(crate) const ANONYMOUS_FUNCTION: u32 = 1 << 1;
 pub(crate) const NAMES_FUNCTION: u32 = 1 << 2;
 /// A point where control flow branches.
 pub(crate) const DECISION: u32 = 1 << 3;
-/// A decision unless its first token is `default`.
+/// A decision unless it is the default case: its first token is `default`, or `_` or `else`
+/// in languages whose catch-all arm is written so.
 pub(crate) const CASE: u32 = 1 << 4;
 /// A node whose contents are one level deeper.
 pub(crate) const NESTING: u32 = 1 << 5;
@@ -258,6 +259,25 @@ const PHP: Spec = Spec {
     layout: &[],
 };
 
+const RUST: Spec = Spec {
+    named_functions: &["FN"],
+    anonymous_functions: &["CLOSURE_EXPR"],
+    names_function: &[],
+    decisions: &["IF_EXPR", "WHILE_EXPR", "FOR_EXPR", "MATCH_ARM", "LET_ELSE"],
+    ifs: &["IF_EXPR"],
+    cases: &["MATCH_ARM"],
+    nesting: &["IF_EXPR", "WHILE_EXPR", "FOR_EXPR", "LOOP_EXPR", "MATCH_ARM", "LET_ELSE"],
+    param_lists: &["PARAM_LIST", "CLOSURE_PARAMS"],
+    params: &["PARAM"],
+    param_groups: &[],
+    bare_params: &[],
+    not_params: &["BLOCK", "RET_TYPE", "GENERIC_PARAMS", "WHERE_CLAUSE", "ATTR"],
+    not_duplicated: &["USE"],
+    boolean_operators: &["AMP2", "PIPE2"],
+    identifiers: &["IDENT"],
+    layout: &[],
+};
+
 fn spec(language: &Language) -> &'static Spec {
     match language.name {
         "go" => &GO,
@@ -265,6 +285,7 @@ fn spec(language: &Language) -> &'static Spec {
         "java" => &JAVA,
         "c" => &C,
         "php" => &PHP,
+        "rust" => &RUST,
         // JavaScript, TypeScript and TSX share their kinds.
         _ => &TS,
     }

@@ -1,0 +1,21 @@
+SOURCE_FILE 0..95
+  FN 0..95
+    FN_KW 0..2 "fn"
+    NAME 3..10
+      IDENT 3..10 "lexical"
+    PARAM_LIST 10..12
+      L_PAREN 10..11 "("
+      R_PAREN 11..12 ")"
+    BLOCK 13..95
+      L_BRACE 13..14 "{"
+      LET_STMT 19..95
+        LET_KW 19..22 "let"
+        IDENT_PAT 23..24
+          NAME 23..24
+            IDENT 23..24 "s"
+        EQ 25..26 "="
+        LITERAL 27..95
+          STRING 27..95 "\"unclosed;\n}\nfn after() { let c = 'ab'; let n = 0x; let u = € ; }\n"
+  EOF 95..95 ""
+error 27..95: unclosed string literal
+error 95..95: expected `;`
