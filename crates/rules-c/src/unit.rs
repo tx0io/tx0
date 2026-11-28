@@ -74,13 +74,14 @@
 //!
 //! # Speed
 //!
-//! Of the headers, the view needs only their macros and what they declare not to return;
-//! their tokens are not kept ([`tx0_c_preprocess::Config::main_tokens_only`]), which
-//! spares copying the tens of thousands of tokens of a C++ standard library for each unit.
-//! The check threads share four preprocessing sessions, each with its cache of headers,
-//! so a header is read and expanded once per session and copied into later units that
-//! include it with the same macros defined. A session starts over after 16 units,
-//! which bounds the memory it holds. Making the view costs preprocessing even when
+//! Of the headers, the view needs only their macros and what they declare not to return:
+//! their directives are carried out, their text is not expanded and their tokens are not
+//! kept ([`tx0_c_preprocess::Config::main_tokens_only`]), which spares expanding and
+//! copying the tens of thousands of tokens of a C++ standard library for each unit. The
+//! check threads share four preprocessing sessions, each with its cache of headers, so a
+//! header is read once per session and replayed for later units that include it with the
+//! same macros defined. A session starts over after 256 units, which bounds the memory
+//! it holds. Making the view costs preprocessing even when
 //! the cache of analyses holds the file, since the fingerprint needs to know what the unit
 //! read; parsing the expanded text and running rules on it happen only on a miss.
 
@@ -101,7 +102,7 @@ const SESSIONS: usize = 4;
 
 /// Units a session preprocesses before it starts over, which bounds the memory its files
 /// and cache of headers hold.
-const UNITS_PER_SESSION: u32 = 16;
+const UNITS_PER_SESSION: u32 = 256;
 
 /// The language of the units an environment views.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

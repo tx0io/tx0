@@ -119,6 +119,11 @@ pub(crate) struct Pp<'a> {
     /// Answers of each asserted predicate.
     pub(crate) assertions: BTreeMap<Sym, Vec<crate::assertion::Answer>>,
     pub(crate) openmp: bool,
+    /// With `main_tokens_only`: what the text of headers declares not to return, read
+    /// without expanding it, and the names found since the current segment of the header
+    /// cache began.
+    pub(crate) skimmed: crate::NoreturnScanner,
+    pub(crate) skimmed_names: Vec<Vec<u8>>,
     /// Whether the unit is C++, which `__has_builtin` and `__has_cpp_attribute` answer for.
     pub(crate) cplusplus: bool,
 }
@@ -162,6 +167,8 @@ impl<'a> Pp<'a> {
             date_time: None,
             assertions: BTreeMap::new(),
             openmp: config.flags.iter().any(|f| f == "-fopenmp"),
+            skimmed: crate::NoreturnScanner::unexpanded(),
+            skimmed_names: Vec::new(),
             cplusplus: config.is_cplusplus(),
         };
         for (name, builtin) in [
@@ -336,6 +343,21 @@ impl<'a> Pp<'a> {
     /// Reads until the file at depth `depth` has ended.
     pub(crate) fn run(&mut self, depth: usize) {
         loop {
+            if self.config.main_tokens_only && self.frames.len() > 1 && self.pending.is_empty() {
+                // A header: only its directives count, so its text is not expanded.
+                let t = self.lex_file();
+                if t.kind == Kind::Eof {
+                    self.leave_file();
+                    if self.frames.len() <= depth {
+                        return;
+                    }
+                    continue;
+                }
+                if !self.frames.last().is_some_and(|f| f.discard) {
+                    self.skim(t);
+                }
+                continue;
+            }
             let t = self.expand_next();
             if t.kind == Kind::Eof {
                 self.leave_file();
@@ -352,12 +374,30 @@ impl<'a> Pp<'a> {
         if self.frames.last().is_some_and(|f| f.discard) || self.config.macro_dump == MacroDump::Only {
             return;
         }
+        if self.config.main_tokens_only && self.frames.len() > 1 {
+            // The first token of a header comes this way, from the directive that
+            // included it.
+            self.skim(t);
+            return;
+        }
         t.hide = 0;
         if t.flags & RUN != 0 {
             let space = if spaced(&t) { SPACE } else { 0 };
             t.flags = (t.flags & !(RUN | SPACE)) | space;
         }
         self.unit.tokens.push(t);
+    }
+
+    /// Notes a token of a header's text that is not kept, for what it declares not to
+    /// return.
+    fn skim(&mut self, t: Token) {
+        self.skimmed.feed(self.s.interner.get(t.sym));
+        for name in self.skimmed.take() {
+            if !self.unit.noreturn.contains(&name) {
+                self.unit.noreturn.push(name.clone());
+            }
+            self.skimmed_names.push(name);
+        }
     }
 
     /// Ends the file on top of the stack.

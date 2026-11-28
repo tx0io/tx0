@@ -182,23 +182,25 @@ impl Pp<'_> {
                 && now.entries == start.entries
                 && now.lines == start.lines
                 && now.diagnostics == start.diagnostics
+                && self.skimmed_names.is_empty()
         {
+            if recorder.poisoned {
+                self.skimmed_names.clear();
+            }
             return;
         }
         let map = &self.unit.map;
         let main_only = self.config.main_tokens_only;
-        let noreturn = if main_only {
-            crate::noreturn_names(self.unit.tokens[start.tokens..].iter().map(|t| self.s.interner.get(t.sym)))
-        } else {
-            Vec::new()
-        };
+        let noreturn = if main_only { std::mem::take(&mut self.skimmed_names) } else { Vec::new() };
+        // Without tokens, a segment's map is never replayed either.
+        let keep = !main_only;
         recorder.segments.push(Segment::Own(Box::new(Own {
-            tokens: if main_only { Vec::new() } else { self.unit.tokens[start.tokens..].to_vec() },
+            tokens: if keep { self.unit.tokens[start.tokens..].to_vec() } else { Vec::new() },
             noreturn,
-            entries: map.entries[start.entries..].to_vec(),
-            expansions: map.expansions[start.expansions..].to_vec(),
-            scratch: map.scratch[start.scratch..].to_vec(),
-            line_marks: map.line_marks[start.lines..].to_vec(),
+            entries: if keep { map.entries[start.entries..].to_vec() } else { Vec::new() },
+            expansions: if keep { map.expansions[start.expansions..].to_vec() } else { Vec::new() },
+            scratch: if keep { map.scratch[start.scratch..].to_vec() } else { Vec::new() },
+            line_marks: if keep { map.line_marks[start.lines..].to_vec() } else { Vec::new() },
             diagnostics: self.unit.diagnostics[start.diagnostics..].to_vec(),
             entry_base: start.entries,
             expansion_base: start.expansions,

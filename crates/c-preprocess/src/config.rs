@@ -159,10 +159,11 @@ pub struct Config {
     /// `-dI`: `#include` directives are kept in the output, before what they include.
     pub dump_includes: bool,
     /// Keep only the tokens of the main file in the output, and the expansions of the
-    /// macros used there: headers are read for their macros and declarations, and their
-    /// tokens dropped, which saves copying them for a caller that looks only at the main
-    /// file. The functions the headers declare not to return are kept in
-    /// [`crate::Unit::noreturn`].
+    /// macros used there: the directives of headers are carried out, but their text is
+    /// neither expanded nor kept, which saves both for a caller that looks only at the
+    /// main file. The functions the text of the headers declares not to return, read as
+    /// written, with any identifier containing `noreturn` taken for the attribute, are
+    /// kept in [`crate::Unit::noreturn`].
     pub main_tokens_only: bool,
 }
 

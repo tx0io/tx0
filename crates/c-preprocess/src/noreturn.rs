@@ -13,6 +13,9 @@ pub struct NoreturnScanner {
     marked: bool,
     name: Option<Vec<u8>>,
     previous: Option<Vec<u8>>,
+    /// Whether the tokens are not macro-expanded, so that a name such as
+    /// `ABSL_ATTRIBUTE_NORETURN` marks a declaration as `noreturn` would.
+    loose: bool,
 }
 
 const NOT_NAMES: &[&[u8]] = &[
@@ -34,6 +37,18 @@ const NOT_NAMES: &[&[u8]] = &[
 ];
 
 impl NoreturnScanner {
+    /// A scanner for tokens that macros have not replaced, which takes any identifier
+    /// with `noreturn` in it, in any case, for the attribute.
+    #[must_use]
+    pub fn unexpanded() -> Self {
+        Self { loose: true, ..Self::default() }
+    }
+
+    /// The names found since the last call.
+    pub fn take(&mut self) -> Vec<Vec<u8>> {
+        std::mem::take(&mut self.found)
+    }
+
     fn finish(&mut self) {
         if self.marked
             && let Some(n) = self.name.take()
@@ -76,6 +91,13 @@ impl NoreturnScanner {
             }
             b";" if self.parens == 0 && self.braces == 0 => self.finish(),
             b"noreturn" | b"__noreturn__" | b"_Noreturn" | b"__noreturn" if self.braces == 0 => {
+                self.marked = true;
+            }
+            _ if self.loose
+                && self.braces == 0
+                && token.len() >= 8
+                && token.windows(8).any(|w| w.eq_ignore_ascii_case(b"noreturn")) =>
+            {
                 self.marked = true;
             }
             _ => {}
