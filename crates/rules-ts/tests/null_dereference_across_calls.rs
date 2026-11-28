@@ -199,7 +199,7 @@ export class Store {
 fn default_parameters() {
     example(
         "null-dereference-across-calls",
-        r#"
+        r"
 export class Reporter {
   show(message: string, actions: string[] = []) {
     return message + actions.length;
@@ -209,6 +209,6 @@ export class Reporter {
     return this.show(message, undefined);
   }
 }
-"#,
+",
     );
 }

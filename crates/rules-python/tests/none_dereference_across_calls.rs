@@ -206,7 +206,7 @@ def caller(text):
 fn generator_functions() {
     example(
         "none-dereference-across-calls",
-        r#"
+        r"
 class Network:
     def subnets(self):
         if self.prefix == 32:
@@ -217,6 +217,6 @@ class Network:
     def halves(self):
         low, high = self.subnets()
         return low.address, high.address
-"#,
+",
     );
 }
