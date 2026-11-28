@@ -16,9 +16,11 @@ let mixed: string | number = 1;
 }
 
 mod fixes;
+use tx0_diagnostics::Applicability;
 
 #[test]
 fn let_annotation_repeats_literal_fixes() {
-    let (out, _) = fixes::fixed("let-annotation-repeats-literal", "let a: boolean = true;\n");
+    let (out, applicabilities) = fixes::fixed("let-annotation-repeats-literal", "let a: boolean = true;\n");
+    assert!(applicabilities.iter().all(|a| *a == Applicability::Safe), "{applicabilities:?}");
     assert_eq!(out, "let a = true;\n");
 }

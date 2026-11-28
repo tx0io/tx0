@@ -17,12 +17,12 @@ use crate::syntax::{operation, unparen};
 /// literal parts read as SQL: they start with
 /// `SELECT`, `INSERT`, `UPDATE`, `DELETE`, `REPLACE`, `MERGE`, `CREATE`, `ALTER` or `DROP`
 /// followed by a clause that belongs to it.
-pub(crate) struct SqlStringBuilding(RuleInfo);
+pub(crate) struct SqlBuiltFromStrings(RuleInfo);
 
-impl SqlStringBuilding {
+impl SqlBuiltFromStrings {
     pub(crate) fn new() -> Self {
         Self(info(
-            "sql-string-building",
+            "sql-built-from-strings",
             Tier::Recommended,
             Level::Warning,
             &["security", "cwe-89"],
@@ -31,13 +31,13 @@ impl SqlStringBuilding {
     }
 }
 
-impl Default for SqlStringBuilding {
+impl Default for SqlBuiltFromStrings {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl Rule for SqlStringBuilding {
+impl Rule for SqlBuiltFromStrings {
     fn info(&self) -> &RuleInfo {
         &self.0
     }

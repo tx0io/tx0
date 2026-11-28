@@ -18,7 +18,7 @@ impl BacktickStringWithoutPlaceholder {
     pub(crate) fn new() -> Self {
         Self(info(
             "backtick-string-without-placeholder",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a template literal has no substitution, so a string would do",

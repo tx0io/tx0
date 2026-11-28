@@ -515,13 +515,13 @@ ordered by tier.
 | recommended | `tx0/ts:script-url` | warning | security, cwe-79 | a `javascript:` URL runs its text as code when it is followed |
 | recommended | `tx0/ts:security-header-disabled` | warning | security, cwe-693 | a protective response header of helmet is turned off |
 | recommended | `tx0/ts:shell-command-string` | warning | security, cwe-78 | a command line built from values is run through a shell by `child_process` |
-| recommended | `tx0/ts:sql-string-building` | warning | security, cwe-89 | an SQL statement is built from a template or concatenation with values |
+| recommended | `tx0/ts:sql-built-from-strings` | warning | security, cwe-89 | an SQL statement is built from a template or concatenation with values |
 | recommended | `tx0/ts:tls-verification-disabled` | warning | security, cwe-295 | certificate verification of a TLS connection is turned off |
 | recommended | `tx0/ts:weak-key-size` | warning | security, cwe-326 | an RSA or DSA key pair is generated with fewer than 2048 bits |
 | recommended | `tx0/ts:weak-tls-version` | warning | security, cwe-326 | a TLS connection allows SSL 3.0, TLS 1.0 or TLS 1.1 |
 | recommended | `tx0/ts:world-writable-mode` | warning | security, cwe-732 | a file mode lets any user of the machine modify the file |
 | recommended | `tx0/ts:xml-external-entities` | warning | security, cwe-611 | an XML parser is configured to expand external entities |
-| strict | `tx0/ts:hardcoded-ip-address` | warning | security | a string literal is an IP address of a particular machine |
+| strict | `tx0/ts:hardcoded-ip-address` | warning | security, cwe-547 | an IP address is written into the source as a string literal |
 | strict | `tx0/ts:link-target-blank` | warning | security, cwe-1022 | a link opens a new tab without `rel="noopener"` |
 
 ### Reliability
@@ -546,6 +546,7 @@ ordered by tier.
 | default | `tx0/ts:duplicate-parameter` | warning | bug | a function has two parameters of the same name |
 | default | `tx0/ts:element-content-conflict` | error | bug | a JSX element has children together with `dangerouslySetInnerHTML`, or is a void element with children |
 | default | `tx0/ts:empty-if-body` | warning | bug | an `if` or `else` branch is a lone `;`, so the code after it runs unconditionally |
+| default | `tx0/ts:finally-jump` | warning | bug | `return`, `break` or `continue` leaves a `finally` block |
 | default | `tx0/ts:getter-without-return` | warning | bug | a getter has no `return`, so reading the property gives `undefined` |
 | default | `tx0/ts:global-assign` | warning | bug | a built-in global is assigned another value |
 | default | `tx0/ts:identical-branches` | warning | bug | every branch of an if-else or conditional expression is the same |
@@ -576,7 +577,6 @@ ordered by tier.
 | default | `tx0/ts:typeof-comparison` | warning | bug | the result of `typeof` is compared with a value it never has |
 | default | `tx0/ts:unexpected-multiline` | warning | bug | a line starting with `(`, `[` or a template continues the expression above |
 | default | `tx0/ts:unreachable-code` | warning | bug | code that can never run |
-| default | `tx0/ts:unsafe-finally` | warning | bug | `return`, `break` or `continue` leaves a `finally` block |
 | default | `tx0/ts:unsafe-negation` | warning | bug | `!` negates the left operand of `in` or `instanceof` instead of the test |
 | default | `tx0/ts:unsafe-optional-chaining` | warning | bug | a `?.` chain ends where `undefined` throws a `TypeError` |
 | default | `tx0/ts:unthrown-error` | warning | bug | an error is created and dropped instead of thrown |
@@ -631,13 +631,8 @@ ordered by tier.
 | default | `tx0/ts:useless-catch` | warning | smell | a `catch` clause only throws the error it caught again |
 | recommended | `tx0/ts:arrow-bind` | warning | smell | `bind` is called on an arrow function, whose `this` cannot change |
 | recommended | `tx0/ts:bare-block` | warning | smell | a block stands inside another block without a reason |
-| recommended | `tx0/ts:branch-count` | warning | maintainability | a function has more decision points than the configured maximum |
 | recommended | `tx0/ts:builtin-prototype-change` | warning | smell | the prototype of a built-in such as `Array` gains or changes a member for the whole program |
-| recommended | `tx0/ts:case-count` | warning | maintainability | a switch has more cases than the configured maximum |
 | recommended | `tx0/ts:constructor-adds-nothing` | warning | smell | a constructor does only what the implicit one would |
-| recommended | `tx0/ts:deep-function-nesting` | warning | maintainability | functions are nested inside each other deeper than the configured maximum |
-| recommended | `tx0/ts:default-before-case` | warning | style | a `default` clause is followed by a `case` clause |
-| recommended | `tx0/ts:duplicate-import-source` | warning | style | two import declarations read the same module |
 | recommended | `tx0/ts:dynamic-scope-with` | warning | smell | names inside `with (obj)` resolve against an object at run time |
 | recommended | `tx0/ts:empty-block` | warning | smell | a block is empty |
 | recommended | `tx0/ts:empty-catch` | warning | smell, cwe-390 | a `catch` block ignores the error without saying why |
@@ -646,21 +641,13 @@ ordered by tier.
 | recommended | `tx0/ts:label-on-non-loop` | warning | smell | a label marks a statement that is not a loop, switch or block |
 | recommended | `tx0/ts:leftover-debugger` | warning | smell | execution pauses at a `debugger` keyword left in the code |
 | recommended | `tx0/ts:legacy-introspection` | warning | smell | code reaches for `__proto__`, `arguments.callee` or another pre-standard property |
-| recommended | `tx0/ts:legacy-module-keyword` | warning | style | a namespace is declared with the old keyword `module` |
 | recommended | `tx0/ts:legacy-octal-escape` | warning | smell | a string uses a legacy octal escape or escapes a digit |
 | recommended | `tx0/ts:legacy-octal-number` | warning | smell | a number literal starts with `0` and another digit, which reads as octal |
 | recommended | `tx0/ts:literal-widening-assertion` | warning | smell | a literal is asserted with `as` to the primitive type it already has |
-| recommended | `tx0/ts:logical-operator-count` | warning | maintainability | an expression chains more `&&`, `\|\|` and `??` operators than the configured maximum |
-| recommended | `tx0/ts:long-function-body` | warning | maintainability | a function body spans more lines than the configured maximum |
 | recommended | `tx0/ts:needless-non-null` | warning | smell | a `!` is applied to a value that can never be `null` or `undefined` |
-| recommended | `tx0/ts:nesting-depth` | warning | maintainability | control statements are nested deeper than the configured maximum |
-| recommended | `tx0/ts:nesting-weighted-complexity` | warning | maintainability | a function's branches, weighted by how deeply they are nested, add up to more than the configured maximum |
-| recommended | `tx0/ts:parameter-count` | warning | maintainability | a function takes more parameters than the configured maximum |
 | recommended | `tx0/ts:pattern-control-code` | warning | smell | a pattern matches a control code below U+0020 other than tab or a line break |
 | recommended | `tx0/ts:pointless-final-jump` | warning | smell | a `return` or `continue` at the end of its body changes nothing |
-| recommended | `tx0/ts:redundant-boolean-cast` | warning | style | a value is converted to a boolean where it is tested as one already |
 | recommended | `tx0/ts:reject-with-non-error` | warning | smell | a literal is thrown or used to reject a promise, so it carries no stack trace |
-| recommended | `tx0/ts:rename-to-same-name` | warning | style | an import, export or pattern spells out a rename whose target equals its source |
 | recommended | `tx0/ts:repeated-collection-element` | warning | smell | the initial values of a `Set` list the same literal twice |
 | recommended | `tx0/ts:repeated-type-member` | warning | smell | a union or intersection type lists the same type twice |
 | recommended | `tx0/ts:restricted-name-shadowed` | warning | smell | a declaration hides `undefined`, `NaN`, `Infinity`, `eval` or `arguments` |
@@ -668,106 +655,119 @@ ordered by tier.
 | recommended | `tx0/ts:unused-import` | warning | smell | an imported name is never used in the file |
 | recommended | `tx0/ts:unused-local` | warning | smell | a local variable, function or class is declared but never read |
 | recommended | `tx0/ts:wrapper-type-annotation` | warning | smell | a type is written as `String`, `Number` or another wrapper object instead of the primitive |
-| strict | `tx0/ts:angle-bracket-assertion` | warning | style | a type assertion is written `<T>value` instead of `value as T` |
-| strict | `tx0/ts:anonymous-default-export` | warning | style | the default export is a function or class without a name |
-| strict | `tx0/ts:apply-for-spread` | warning | style | `.apply` passes an array of arguments where spread syntax would |
-| strict | `tx0/ts:arguments-object` | warning | style | a function reads the `arguments` object instead of a rest parameter |
-| strict | `tx0/ts:array-literal-candidate` | warning | style | an array is built by calling `Array` where a literal says the same |
 | strict | `tx0/ts:async-without-await` | warning | smell | an async function contains no `await` |
-| strict | `tx0/ts:backtick-string-without-placeholder` | warning | style | a template literal has no substitution, so a string would do |
 | strict | `tx0/ts:blanket-lint-disable` | warning | maintainability | a comment turns off every lint rule at once instead of naming one |
 | strict | `tx0/ts:blocking-dialog` | warning | smell | `alert`, `confirm` or `prompt` opens a dialog that blocks the page |
-| strict | `tx0/ts:boolean-return-wrapped` | warning | style | an if statement returns `true` in one branch and `false` in the other |
-| strict | `tx0/ts:boolean-ternary` | warning | style | a conditional expression picks between `true` and `false` |
-| strict | `tx0/ts:call-with-same-this` | warning | style | `.call` or `.apply` passes the same `this` that a plain call would |
 | strict | `tx0/ts:cast-through-unknown` | warning | smell | a value is cast to `unknown` or `any` and then to another type, bypassing the check |
-| strict | `tx0/ts:chained-assignment` | warning | style | the value of an assignment or declaration is another assignment |
-| strict | `tx0/ts:class-member-count` | warning | maintainability | a class declares more members than the configured maximum |
-| strict | `tx0/ts:class-naming` | warning | style | a class or type name does not follow the configured case style |
-| strict | `tx0/ts:collapsible-if` | warning | style | an if statement without else is the only statement of another |
-| strict | `tx0/ts:comma-sequence` | warning | style | the comma operator joins expressions outside a for head |
-| strict | `tx0/ts:compare-to-true-false` | warning | style | an expression is tested against `true` or `false` with an equality operator |
-| strict | `tx0/ts:compound-assignment-candidate` | warning | style | a variable is assigned the result of an operation on itself, written out in full |
-| strict | `tx0/ts:concat-instead-of-template` | warning | style | strings are joined with values by `+` where a template literal would read better |
+| strict | `tx0/ts:commented-out-code` | warning | maintainability | a comment holds code that was switched off |
 | strict | `tx0/ts:console-call` | warning | smell | `console.log` or a sibling writes output directly |
-| strict | `tx0/ts:date-for-timestamp` | warning | style | a `Date` object is created only to read the current time as a number |
 | strict | `tx0/ts:default-parameter-before-required` | warning | smell | a parameter with a default value comes before one without |
-| strict | `tx0/ts:disabled-code-comment` | warning | maintainability | a comment holds code that was switched off |
-| strict | `tx0/ts:duplicate-string` | warning | maintainability | the same string literal is written more often than the configured maximum in a file |
-| strict | `tx0/ts:else-after-return` | warning | style | an `else` follows a branch that always leaves, so it only adds nesting |
-| strict | `tx0/ts:else-if-without-else` | warning | style | an if-else-if chain has no final else |
-| strict | `tx0/ts:empty-interface` | warning | style | an interface declares no members of its own |
-| strict | `tx0/ts:environment-specific-global` | warning | style | a member is read from a name for the global object that only some environments define |
-| strict | `tx0/ts:eqeqeq` | warning | style | `==` or `!=` compares with type conversion |
-| strict | `tx0/ts:explicit-any` | warning | style | a type is written as `any`, which switches off type checking for the value |
 | strict | `tx0/ts:export-never-imported` | warning | smell, maintainability | a module exports a name that no other module of the project imports |
 | strict | `tx0/ts:exported-let` | warning | smell | a module exports a binding that can be reassigned |
-| strict | `tx0/ts:file-length` | warning | maintainability | a file has more lines of code than the configured maximum |
-| strict | `tx0/ts:for-as-while` | warning | style | a for loop has a condition but neither initializer nor update |
-| strict | `tx0/ts:function-naming` | warning | style | a function or method name does not follow the configured case style |
-| strict | `tx0/ts:global-number-function` | warning | style | `parseInt` or `parseFloat` is called through the global scope instead of `Number` |
-| strict | `tx0/ts:glued-quoted-strings` | warning | style | two quoted strings on one line are glued with `+` |
-| strict | `tx0/ts:has-own-property-call` | warning | style | `hasOwnProperty` is borrowed from the prototype of `Object` and called |
-| strict | `tx0/ts:identical-function-bodies` | warning | maintainability | two functions in a file have the same body |
+| strict | `tx0/ts:identical-functions` | warning | maintainability | two functions in a file have the same body |
 | strict | `tx0/ts:import-cycle` | warning | smell, maintainability | a module imports, directly or through other modules, a module that imports it |
 | strict | `tx0/ts:index-as-key` | warning | smell | a list element's `key` is its index in the array |
-| strict | `tx0/ts:index-of-existence` | warning | style | the position from `indexOf` is compared only to learn whether an element is present |
 | strict | `tx0/ts:json-deep-clone` | warning | smell | an object is copied by printing it as JSON and parsing it again |
-| strict | `tx0/ts:let-annotation-repeats-literal` | warning | style | a `let` initialized with a literal is annotated with the type it would get anyway |
-| strict | `tx0/ts:line-continuation-string` | warning | style | a string literal continues on the next line after a backslash |
-| strict | `tx0/ts:line-length` | warning | style | a line is longer than the configured maximum |
-| strict | `tx0/ts:lonely-if-in-else` | warning | style | an else block holds a single if statement |
-| strict | `tx0/ts:math-pow-call` | warning | style | `Math.pow` raises a number to a power where `**` would |
 | strict | `tx0/ts:method-without-this` | warning | smell | a class method never uses `this`, so it does not need an instance |
-| strict | `tx0/ts:min-max-ternary` | warning | style | a conditional expression picks the smaller or larger of two values by hand |
-| strict | `tx0/ts:missing-braces` | warning | style | the body of a control statement is a single statement without braces |
-| strict | `tx0/ts:namespace-declaration` | warning | style | a TypeScript namespace groups code that modules could hold |
-| strict | `tx0/ts:needless-fragment` | warning | style | a JSX fragment wraps a single element or sits directly inside another element |
-| strict | `tx0/ts:negated-if-with-else` | warning | style | an if statement with an else branch tests a negated condition |
-| strict | `tx0/ts:nested-conditional-expression` | warning | style | a conditional expression is an operand of another |
-| strict | `tx0/ts:new-on-lowercase-name` | warning | style | `new` is applied to a name starting with a lower-case letter |
-| strict | `tx0/ts:no-var` | warning | style | a variable is declared with `var` |
-| strict | `tx0/ts:node-builtin-without-protocol` | warning | style | a module that Node has built in is loaded by its bare name, without `node:` |
-| strict | `tx0/ts:object-assign-copy` | warning | style | `Object.assign` copies into an object literal where a spread would |
-| strict | `tx0/ts:object-constructor-call` | warning | style | an empty object is built by calling `Object` instead of writing `{}` |
-| strict | `tx0/ts:object-shorthand` | warning | style | an object property repeats the name of the variable that gives its value |
-| strict | `tx0/ts:optional-also-undefined` | warning | style | a parameter or property marked `?` also lists `undefined` in its type |
-| strict | `tx0/ts:optional-chain-candidate` | warning | style | `a && a.b` tests an object before reading from it where `?.` would |
-| strict | `tx0/ts:parameter-reassigned` | warning | style | a function body gives one of its parameters a new value |
-| strict | `tx0/ts:parse-int-without-radix` | warning | style | `parseInt` is called without a radix |
-| strict | `tx0/ts:pattern-space-run` | warning | style | a `/.../` literal contains a run of spaces |
-| strict | `tx0/ts:prefer-const` | warning | style | a variable declared with `let` is never assigned again |
-| strict | `tx0/ts:promise-all-single` | warning | style | `Promise.all` or a sibling combines a list of only one promise |
-| strict | `tx0/ts:promise-wrap-in-async` | warning | style | an async function returns `Promise.resolve` or `Promise.reject` of a value |
-| strict | `tx0/ts:quoted-member-access` | warning | style | a property with a plain name is read with brackets and a string |
+| strict | `tx0/ts:nested-switch` | warning | maintainability | a switch is inside a case of another switch |
 | strict | `tx0/ts:reduce-without-initial` | warning | smell | `reduce` is called without an initial value and throws on an empty array |
-| strict | `tx0/ts:redundant-computed-key` | warning | style | a computed property name is a literal written in brackets |
-| strict | `tx0/ts:redundant-escape` | warning | style | a backslash escapes a character that means the same without it |
-| strict | `tx0/ts:redundant-return-await` | warning | style | `return await` outside a `try` waits for a promise the async function would return anyway |
-| strict | `tx0/ts:require-in-module` | warning | style | `require` loads a module in a file that uses `import` and `export` |
-| strict | `tx0/ts:return-count` | warning | maintainability | a function has more `return` statements than the configured maximum |
-| strict | `tx0/ts:return-of-fresh-variable` | warning | style | a value is stored in a variable only to be returned or thrown right after |
-| strict | `tx0/ts:reversed-equality-operands` | warning | style | an equality comparison puts the literal before the value it tests |
-| strict | `tx0/ts:self-comparison` | warning | style | a value is compared with itself to test for NaN |
 | strict | `tx0/ts:setter-without-getter` | warning | smell | a property has a setter but no getter, so reading it gives `undefined` |
 | strict | `tx0/ts:shadowed-variable` | warning | smell | a declaration hides a variable of an enclosing scope |
 | strict | `tx0/ts:sort-without-comparator` | warning | smell | `sort` or `toSorted` is called without a compare function and orders elements as strings |
-| strict | `tx0/ts:substr-call` | warning | style | the legacy string method `substr` is called |
-| strict | `tx0/ts:switch-in-switch` | warning | maintainability | a switch is inside a case of another switch |
-| strict | `tx0/ts:switch-without-default` | warning | style | a switch handles only listed cases and none for other values |
-| strict | `tx0/ts:template-in-template` | warning | style | a template literal is inside a substitution of another |
-| strict | `tx0/ts:this-alias` | warning | style | `this` is copied into a variable |
-| strict | `tx0/ts:tiny-switch` | warning | style | a switch has fewer than three clauses |
 | strict | `tx0/ts:todo-comment` | note | maintainability | a comment marks unfinished work with TODO, FIXME or XXX |
-| strict | `tx0/ts:trim-left-right` | warning | style | the legacy names `trimLeft` or `trimRight` are called |
-| strict | `tx0/ts:triple-slash-reference` | warning | style | a `/// <reference path>` comment includes another file instead of an import |
-| strict | `tx0/ts:trivial-type-constraint` | warning | style | a type parameter is constrained to `unknown` or `any`, which every type satisfies |
 | strict | `tx0/ts:ts-ignore-comment` | warning | smell | a `@ts-ignore` or `@ts-nocheck` comment hides compiler errors without naming one |
-| strict | `tx0/ts:typeof-on-declared-name` | warning | style | `typeof` tests a declared variable or a property against `"undefined"` |
-| strict | `tx0/ts:unchecked-bang` | warning | style | a `!` claims without a check that a value is neither `null` nor `undefined` |
-| strict | `tx0/ts:undefined-initializer` | warning | style | a variable is declared with `undefined` as its initial value |
 | strict | `tx0/ts:var-redeclared` | warning | smell | the same name is declared twice with `var` in one function |
-| strict | `tx0/ts:variable-naming` | warning | style | a variable or parameter name does not follow the configured case style |
+| all | `tx0/ts:angle-bracket-assertion` | warning | style | a type assertion is written `<T>value` instead of `value as T` |
+| all | `tx0/ts:anonymous-default-export` | warning | style | the default export is a function or class without a name |
+| all | `tx0/ts:apply-for-spread` | warning | style | `.apply` passes an array of arguments where spread syntax would |
+| all | `tx0/ts:arguments-object` | warning | style | a function reads the `arguments` object instead of a rest parameter |
+| all | `tx0/ts:array-literal-candidate` | warning | style | an array is built by calling `Array` where a literal says the same |
+| all | `tx0/ts:backtick-string-without-placeholder` | warning | style | a template literal has no substitution, so a string would do |
+| all | `tx0/ts:bool-literal-comparison` | warning | style | an expression is tested against `true` or `false` with an equality operator |
+| all | `tx0/ts:boolean-return-if` | warning | style | an if statement returns `true` in one branch and `false` in the other |
+| all | `tx0/ts:boolean-ternary` | warning | style | a conditional expression picks between `true` and `false` |
+| all | `tx0/ts:call-with-same-this` | warning | style | `.call` or `.apply` passes the same `this` that a plain call would |
+| all | `tx0/ts:chained-assignment` | warning | style | the value of an assignment or declaration is another assignment |
+| all | `tx0/ts:class-naming` | warning | style | a class or type name does not follow the configured case style |
+| all | `tx0/ts:collapsible-if` | warning | style | an if statement without else is the only statement of another |
+| all | `tx0/ts:comma-sequence` | warning | style | the comma operator joins expressions outside a for head |
+| all | `tx0/ts:complex-condition` | warning | maintainability | an expression chains more `&&`, `\|\|` and `??` operators than the configured maximum |
+| all | `tx0/ts:compound-assignment-candidate` | warning | style | a variable is assigned the result of an operation on itself, written out in full |
+| all | `tx0/ts:concat-instead-of-template` | warning | style | strings are joined with values by `+` where a template literal would read better |
+| all | `tx0/ts:cyclomatic-complexity` | warning | maintainability | a function has more decision points than the configured maximum |
+| all | `tx0/ts:date-for-timestamp` | warning | style | a `Date` object is created only to read the current time as a number |
+| all | `tx0/ts:deep-function-nesting` | warning | maintainability | functions are nested inside each other deeper than the configured maximum |
+| all | `tx0/ts:deep-nesting` | warning | maintainability | control statements are nested deeper than the configured maximum |
+| all | `tx0/ts:default-before-case` | warning | style | a `default` clause is followed by a `case` clause |
+| all | `tx0/ts:duplicate-import` | warning | style | two import declarations read the same module |
+| all | `tx0/ts:else-after-return` | warning | style | an `else` follows a branch that always leaves, so it only adds nesting |
+| all | `tx0/ts:else-if-without-else` | warning | style | an if-else-if chain has no final else |
+| all | `tx0/ts:empty-interface` | warning | style | an interface declares no members of its own |
+| all | `tx0/ts:environment-specific-global` | warning | style | a member is read from a name for the global object that only some environments define |
+| all | `tx0/ts:eqeqeq` | warning | style | `==` or `!=` compares with type conversion |
+| all | `tx0/ts:explicit-any` | warning | style | a type is written as `any`, which switches off type checking for the value |
+| all | `tx0/ts:for-as-while` | warning | style | a for loop has a condition but neither initializer nor update |
+| all | `tx0/ts:function-naming` | warning | style | a function or method name does not follow the configured case style |
+| all | `tx0/ts:global-number-function` | warning | style | `parseInt` or `parseFloat` is called through the global scope instead of `Number` |
+| all | `tx0/ts:glued-quoted-strings` | warning | style | two quoted strings on one line are glued with `+` |
+| all | `tx0/ts:has-own-property-call` | warning | style | `hasOwnProperty` is borrowed from the prototype of `Object` and called |
+| all | `tx0/ts:index-of-existence` | warning | style | the position from `indexOf` is compared only to learn whether an element is present |
+| all | `tx0/ts:legacy-module-keyword` | warning | style | a namespace is declared with the old keyword `module` |
+| all | `tx0/ts:let-annotation-repeats-literal` | warning | style | a `let` initialized with a literal is annotated with the type it would get anyway |
+| all | `tx0/ts:line-continuation-string` | warning | style | a string literal continues on the next line after a backslash |
+| all | `tx0/ts:lonely-if-in-else` | warning | style | an else block holds a single if statement |
+| all | `tx0/ts:long-file` | warning | maintainability | a file has more lines of code than the configured maximum |
+| all | `tx0/ts:long-function` | warning | maintainability | a function body spans more lines than the configured maximum |
+| all | `tx0/ts:long-line` | warning | style | a line is longer than the configured maximum |
+| all | `tx0/ts:math-pow-call` | warning | style | `Math.pow` raises a number to a power where `**` would |
+| all | `tx0/ts:min-max-ternary` | warning | style | a conditional expression picks the smaller or larger of two values by hand |
+| all | `tx0/ts:missing-braces` | warning | style | the body of a control statement is a single statement without braces |
+| all | `tx0/ts:namespace-declaration` | warning | style | a TypeScript namespace groups code that modules could hold |
+| all | `tx0/ts:needless-fragment` | warning | style | a JSX fragment wraps a single element or sits directly inside another element |
+| all | `tx0/ts:negated-if-with-else` | warning | style | an if statement with an else branch tests a negated condition |
+| all | `tx0/ts:nested-conditional-expression` | warning | style | a conditional expression is an operand of another |
+| all | `tx0/ts:nesting-weighted-complexity` | warning | maintainability | a function's branches, weighted by how deeply they are nested, add up to more than the configured maximum |
+| all | `tx0/ts:new-on-lowercase-name` | warning | style | `new` is applied to a name starting with a lower-case letter |
+| all | `tx0/ts:no-var` | warning | style | a variable is declared with `var` |
+| all | `tx0/ts:node-builtin-without-protocol` | warning | style | a module that Node has built in is loaded by its bare name, without `node:` |
+| all | `tx0/ts:object-assign-copy` | warning | style | `Object.assign` copies into an object literal where a spread would |
+| all | `tx0/ts:object-constructor-call` | warning | style | an empty object is built by calling `Object` instead of writing `{}` |
+| all | `tx0/ts:object-shorthand` | warning | style | an object property repeats the name of the variable that gives its value |
+| all | `tx0/ts:optional-also-undefined` | warning | style | a parameter or property marked `?` also lists `undefined` in its type |
+| all | `tx0/ts:optional-chain-candidate` | warning | style | `a && a.b` tests an object before reading from it where `?.` would |
+| all | `tx0/ts:parameter-reassigned` | warning | style | a function body gives one of its parameters a new value |
+| all | `tx0/ts:parse-int-without-radix` | warning | style | `parseInt` is called without a radix |
+| all | `tx0/ts:pattern-space-run` | warning | style | a `/.../` literal contains a run of spaces |
+| all | `tx0/ts:prefer-const` | warning | style | a variable declared with `let` is never assigned again |
+| all | `tx0/ts:promise-all-single` | warning | style | `Promise.all` or a sibling combines a list of only one promise |
+| all | `tx0/ts:promise-wrap-in-async` | warning | style | an async function returns `Promise.resolve` or `Promise.reject` of a value |
+| all | `tx0/ts:quoted-member-access` | warning | style | a property with a plain name is read with brackets and a string |
+| all | `tx0/ts:redundant-boolean-cast` | warning | style | a value is converted to a boolean where it is tested as one already |
+| all | `tx0/ts:redundant-computed-key` | warning | style | a computed property name is a literal written in brackets |
+| all | `tx0/ts:redundant-escape` | warning | style | a backslash escapes a character that means the same without it |
+| all | `tx0/ts:redundant-return-await` | warning | style | `return await` outside a `try` waits for a promise the async function would return anyway |
+| all | `tx0/ts:rename-to-same-name` | warning | style | an import, export or pattern spells out a rename whose target equals its source |
+| all | `tx0/ts:repeated-string-literal` | warning | maintainability | the same string literal is written more often than the configured maximum in a file |
+| all | `tx0/ts:require-in-module` | warning | style | `require` loads a module in a file that uses `import` and `export` |
+| all | `tx0/ts:return-of-fresh-variable` | warning | style | a value is stored in a variable only to be returned or thrown right after |
+| all | `tx0/ts:reversed-equality-operands` | warning | style | an equality comparison puts the literal before the value it tests |
+| all | `tx0/ts:self-comparison-for-nan` | warning | style | a value is compared with itself to test for NaN |
+| all | `tx0/ts:substr-call` | warning | style | the legacy string method `substr` is called |
+| all | `tx0/ts:switch-without-default` | warning | style | a switch handles only listed cases and none for other values |
+| all | `tx0/ts:template-in-template` | warning | style | a template literal is inside a substitution of another |
+| all | `tx0/ts:this-alias` | warning | style | `this` is copied into a variable |
+| all | `tx0/ts:tiny-switch` | warning | style | a switch has fewer than three clauses |
+| all | `tx0/ts:too-many-cases` | warning | maintainability | a switch has more cases than the configured maximum |
+| all | `tx0/ts:too-many-members` | warning | maintainability | a class declares more members than the configured maximum |
+| all | `tx0/ts:too-many-parameters` | warning | maintainability | a function takes more parameters than the configured maximum |
+| all | `tx0/ts:too-many-returns` | warning | maintainability | a function has more `return` statements than the configured maximum |
+| all | `tx0/ts:trim-left-right` | warning | style | the legacy names `trimLeft` or `trimRight` are called |
+| all | `tx0/ts:triple-slash-reference` | warning | style | a `/// <reference path>` comment includes another file instead of an import |
+| all | `tx0/ts:trivial-type-constraint` | warning | style | a type parameter is constrained to `unknown` or `any`, which every type satisfies |
+| all | `tx0/ts:typeof-on-declared-name` | warning | style | `typeof` tests a declared variable or a property against `"undefined"` |
+| all | `tx0/ts:unchecked-bang` | warning | style | a `!` claims without a check that a value is neither `null` nor `undefined` |
+| all | `tx0/ts:undefined-initializer` | warning | style | a variable is declared with `undefined` as its initial value |
+| all | `tx0/ts:variable-naming` | warning | style | a variable or parameter name does not follow the configured case style |
 
 ## Java
 
@@ -798,11 +798,11 @@ ordered by tier.
 | recommended | `tx0/java:javascript-interface` | warning | security, cwe-749 | a Java object is exposed to the scripts of a WebView |
 | recommended | `tx0/java:predictable-secret` | warning | security, cwe-330, cwe-338 | a secret such as a token or salt comes from a generator whose output can be predicted |
 | recommended | `tx0/java:public-temp-path` | warning | security, cwe-377 | a file is created at a fixed path in a directory that every user can write to |
-| recommended | `tx0/java:query-from-strings` | warning | security, cwe-89 | a database query is built by joining strings at run time |
 | recommended | `tx0/java:regex-nested-quantifier` | warning | bug, security, cwe-1333 | a repeated part of a regular expression contains another unbounded repetition, which can take exponential time |
 | recommended | `tx0/java:requested-session-id` | warning | security, cwe-807 | the session id that the client sent is read and may be trusted |
 | recommended | `tx0/java:shared-servlet-state` | warning | bug, security, cwe-362 | a servlet keeps per-request data in a mutable field that every thread sees |
 | recommended | `tx0/java:short-crypto-key` | warning | security, cwe-326 | a key generator is set to a key size that can be broken |
+| recommended | `tx0/java:sql-built-from-strings` | warning | security, cwe-89 | a database query is built by joining strings at run time |
 | recommended | `tx0/java:trust-all-certificates` | warning | security, cwe-295 | a certificate or host name check accepts everything |
 | recommended | `tx0/java:unhardened-xml-parser` | warning | security, cwe-611 | an XML parser factory is created without any setting that limits external entities |
 | recommended | `tx0/java:weak-crypto-algorithm` | warning | security, cwe-327, cwe-328 | a digest, cipher or protocol known to be broken is requested by name |
@@ -1025,7 +1025,7 @@ ordered by tier.
 | strict | `tx0/java:key-set-lookup` | warning | performance | a loop over a map's keys looks each value up again with `get` |
 | strict | `tx0/java:legacy-synchronized-class` | warning | performance | a collection or buffer that locks on every call is created |
 | strict | `tx0/java:manual-array-copy` | warning | performance | an array is copied element by element in a loop |
-| strict | `tx0/java:regex-char-alternation` | warning | style, performance | a choice between single characters in a regular expression is written with \| instead of a class |
+| all | `tx0/java:regex-char-alternation` | warning | style, performance | a choice between single characters in a regular expression is written with \| instead of a class |
 
 ### Maintainability
 
@@ -1034,13 +1034,11 @@ ordered by tier.
 | default | `tx0/java:label-never-targeted` | warning | smell | a statement label is never the target of a `break` or `continue` |
 | default | `tx0/java:loop-value-never-read` | warning | smell | a variable is updated on each pass of a loop, but only its own updates ever read it |
 | recommended | `tx0/java:approximate-math-constant` | warning | smell | pi or e is written as a literal approximation instead of Math.PI or Math.E |
-| recommended | `tx0/java:boolean-return-if` | warning | style | an `if` returns `true` in one branch and `false` in the other instead of returning its condition |
 | recommended | `tx0/java:catch-null-pointer` | warning | smell, cwe-395 | a `NullPointerException` is caught instead of checking for `null` |
 | recommended | `tx0/java:catch-rethrow` | warning | smell | a `catch` clause only rethrows the exception it caught |
 | recommended | `tx0/java:class-name-comparison` | warning | smell | a class is identified by comparing its name with a string literal |
 | recommended | `tx0/java:cloneable-without-override` | warning | smell | a class implements Cloneable but does not override clone() |
 | recommended | `tx0/java:close-in-resource-block` | warning | smell | a resource of try-with-resources is also closed by hand inside the block |
-| recommended | `tx0/java:dead-local-variable` | warning | smell | a local variable is never read or written after its declaration |
 | recommended | `tx0/java:dead-private-field` | warning | smell | nothing in its file reads or writes a private field |
 | recommended | `tx0/java:dead-private-type` | warning | smell | nothing in its file refers to a private nested type |
 | recommended | `tx0/java:dead-store` | warning | smell | a value is assigned to a local variable, and every path overwrites it or ends before reading it |
@@ -1053,122 +1051,124 @@ ordered by tier.
 | recommended | `tx0/java:float-increment` | warning | smell | a floating-point variable is changed with `++` or `--` |
 | recommended | `tx0/java:idle-type-parameter` | warning | smell | a method declares a type parameter that it never uses |
 | recommended | `tx0/java:ignored-private-parameter` | warning | smell | a private method ignores one of its parameters |
-| recommended | `tx0/java:instanceof-covers-null` | warning | style | a value is compared with `null` right before an `instanceof` test that covers it |
 | recommended | `tx0/java:internal-api-import` | warning | smell | a class of the JDK's internal packages is imported |
 | recommended | `tx0/java:jdbc-driver-load` | warning | smell | a JDBC driver is loaded with Class.forName, which JDBC 4 does by itself |
 | recommended | `tx0/java:log-and-rethrow` | warning | smell | a caught exception is logged and then thrown again, so it is logged twice or more |
-| recommended | `tx0/java:needless-final-jump` | warning | style | a return or continue is the last statement of its body and changes nothing |
-| recommended | `tx0/java:needless-import` | warning | style | an import repeats another or names a class the file sees anyway |
-| recommended | `tx0/java:not-of-equality` | warning | style | an equality comparison is negated with `!` instead of using the opposite operator |
 | recommended | `tx0/java:pointless-finalizer-cleanup` | warning | smell | finalize() sets fields to null, which does not help the garbage collector |
 | recommended | `tx0/java:raw-empty-collection` | warning | smell | an empty collection constant of raw type is used instead of its typed factory method |
 | recommended | `tx0/java:regex-duplicate-class-member` | warning | smell | a bracket expression in a pattern names one character more than once |
 | recommended | `tx0/java:regex-empty-group` | warning | smell | a group of a regular expression is empty, so it matches nothing |
-| recommended | `tx0/java:string-to-string` | warning | style | a `String` is converted to a `String` with `toString()` |
 | recommended | `tx0/java:synchronized-read-object` | warning | smell | readObject is synchronized, although no other thread can see the object it reads |
 | recommended | `tx0/java:uncalled-private-method` | warning | smell | nothing in its file calls a private method |
-| recommended | `tx0/java:unused-import` | warning | style | an imported name is not used in the file |
-| strict | `tx0/java:bare-block` | warning | style | a block stands among statements without a statement that owns it |
-| strict | `tx0/java:bool-literal-comparison` | warning | style | a value is compared with `true` or `false` |
-| strict | `tx0/java:boolean-ternary` | warning | style | a conditional expression chooses between `true` and `false` |
+| recommended | `tx0/java:unused-variable` | warning | smell | a local variable is never read or written after its declaration |
 | strict | `tx0/java:broad-throw` | warning | smell, cwe-397 | a `throw` creates an instance of a broad base class that callers cannot single out |
-| strict | `tx0/java:c-style-array` | warning | style | array brackets follow the name of a variable or the parameters of a method instead of the type |
 | strict | `tx0/java:catch-throwable` | warning | smell | a handler for every throwable, or for fatal errors, lets the program go on after them |
-| strict | `tx0/java:class-fan-out` | warning | maintainability | a class refers to more distinct types than the limit |
-| strict | `tx0/java:class-literal-is-instance` | warning | style | `isInstance` is called on a class literal instead of using `instanceof` |
-| strict | `tx0/java:code-in-comment` | warning | maintainability | a comment holds code that was switched off |
-| strict | `tx0/java:collapsible-if` | warning | style | an `if` contains only another `if`, and neither has an `else` |
+| strict | `tx0/java:commented-out-code` | warning | maintainability | a comment holds code that was switched off |
 | strict | `tx0/java:console-output` | warning | smell | output is written to standard output or standard error directly |
 | strict | `tx0/java:constant-interface` | warning | smell | an interface declares only constants |
-| strict | `tx0/java:constant-naming` | warning | style | the name of a constant does not match the configured pattern |
 | strict | `tx0/java:contextual-keyword-name` | warning | smell | a declaration is named with a word that later Java versions made a keyword |
-| strict | `tx0/java:cyclomatic-complexity` | warning | maintainability | a method has more independent paths through it than the limit |
-| strict | `tx0/java:deep-nesting` | warning | maintainability | control statements are nested deeper than the limit |
-| strict | `tx0/java:default-value-initializer` | warning | style | a field initializer repeats the value the field has before it runs |
-| strict | `tx0/java:diamond` | warning | style | the type arguments of an instance creation repeat those of the declared type |
-| strict | `tx0/java:embedded-assignment` | warning | style | the value of an assignment feeds into a larger expression |
 | strict | `tx0/java:empty-class` | warning | smell | a class declares nothing and extends nothing |
 | strict | `tx0/java:empty-method` | warning | smell | a method has an empty body without a comment |
-| strict | `tx0/java:empty-string-conversion` | warning | style | a literal is turned into a string by adding it to an empty string |
 | strict | `tx0/java:error-subclass` | warning | smell | a class extends Error, which is meant for failures of the virtual machine |
-| strict | `tx0/java:explicit-array-initializer` | warning | style | an array variable is initialized with new and a type that its declaration already gives |
-| strict | `tx0/java:field-count` | warning | maintainability | the number of fields of a class is above the limit |
-| strict | `tx0/java:field-naming` | warning | style | the name of a field does not match the configured pattern |
-| strict | `tx0/java:float-literal-cast` | warning | style | a double literal is cast to float instead of being written as a float literal |
-| strict | `tx0/java:for-as-while` | warning | style | a `for` loop has only a condition, like a `while` loop |
 | strict | `tx0/java:generic-throws` | warning | smell, cwe-397 | a method declares `throws Exception` or `throws Throwable` |
 | strict | `tx0/java:generic-without-arguments` | warning | smell | a generic JDK type is used without type arguments |
 | strict | `tx0/java:hardcoded-ip-address` | warning | smell | an IP address is written in the code as a string |
-| strict | `tx0/java:if-chain-without-else` | warning | style | an if-else-if chain ends without an else |
-| strict | `tx0/java:implied-modifier` | warning | style | a modifier states what the language already implies |
-| strict | `tx0/java:import-on-demand` | warning | style | every class of a package is imported with `*` |
 | strict | `tx0/java:inline-numeric-literal` | warning | maintainability | a numeric literal other than a small common one is written inline instead of named |
-| strict | `tx0/java:instance-initializer` | warning | style | a named class has an instance initializer block |
 | strict | `tx0/java:instanceof-on-caught` | warning | smell | a caught exception is tested with instanceof instead of being caught by its own type |
 | strict | `tx0/java:instantiable-utility-class` | warning | smell | a class with only static members has an implicit public constructor |
-| strict | `tx0/java:labeled-statement` | warning | style | a statement carries a label for a break or continue that jumps out of nested loops |
-| strict | `tx0/java:lambda-block-body` | warning | style | a lambda body is a block with a single statement where an expression would do |
-| strict | `tx0/java:lambda-param-parens` | warning | style | the single untyped parameter of a lambda is put in parentheses |
 | strict | `tx0/java:legacy-date-api` | warning | smell | dates are handled with Date, Calendar or SimpleDateFormat instead of java.time |
 | strict | `tx0/java:legacy-thread-grouping` | warning | smell | a ThreadGroup is created, whose operations are mostly deprecated and unsafe |
 | strict | `tx0/java:local-hides-field` | warning | smell | a local variable has the name of a field of its class, which it hides |
-| strict | `tx0/java:local-naming` | warning | style | the name of a local variable or parameter does not match the configured pattern |
-| strict | `tx0/java:long-anonymous-class` | warning | maintainability | an anonymous class has more lines of code than the limit |
-| strict | `tx0/java:long-boolean-expression` | warning | maintainability | a boolean expression joins more conditions with `&&` and `\|\|` than the limit |
-| strict | `tx0/java:long-case` | warning | maintainability | a `case` of a `switch` has more lines of code than the limit |
-| strict | `tx0/java:long-file` | warning | maintainability | a file has more lines of code than the limit |
-| strict | `tx0/java:long-lambda` | warning | maintainability | a lambda body has more lines of code than the limit |
-| strict | `tx0/java:long-line` | warning | style | a line has more characters than the limit |
-| strict | `tx0/java:long-method` | warning | maintainability | a method body has more lines of code than the limit |
-| strict | `tx0/java:long-parameter-list` | warning | maintainability | the parameter list of a method or constructor is longer than the limit |
 | strict | `tx0/java:loop-inequality` | warning | smell | a counting loop ends on `!=` instead of `<` or `>` |
 | strict | `tx0/java:lost-exception-cause` | warning | smell | an exception is thrown from a `catch` block without the caught exception as its cause |
-| strict | `tx0/java:lowercase-literal-suffix` | warning | style | a numeric literal ends in a lower case l, f or d, and l looks like the digit 1 |
-| strict | `tx0/java:many-loop-jumps` | warning | maintainability | a loop has more exits and restarts than the limit allows |
-| strict | `tx0/java:mergeable-catches` | warning | style | two catch clauses of one try have the same body and could be one multi-catch |
-| strict | `tx0/java:method-count` | warning | maintainability | the number of methods of a type is above the limit |
-| strict | `tx0/java:method-naming` | warning | style | a method name does not match the configured pattern |
-| strict | `tx0/java:missing-braces` | warning | style | the body of an `if`, `else` or loop is a single statement without braces |
-| strict | `tx0/java:missing-override-annotation` | warning | style | a method that overrides a method of Object lacks @Override |
 | strict | `tx0/java:missing-serial-version` | warning | smell | a serializable class leaves its stream version to be computed from its shape |
-| strict | `tx0/java:modifier-order` | warning | style | modifiers are written in another order than the one the language specification recommends |
-| strict | `tx0/java:multiple-declarators` | warning | style | several variables are declared in one declaration |
 | strict | `tx0/java:names-differ-by-case` | warning | smell | a field name differs from a method name only in case |
-| strict | `tx0/java:nan-check` | warning | style | a number is compared with itself to test for NaN |
-| strict | `tx0/java:negated-ternary-condition` | warning | style | the condition of a conditional expression is negated, where swapping the branches reads plainer |
 | strict | `tx0/java:nested-conditional` | warning | maintainability | a conditional expression is nested inside another one |
-| strict | `tx0/java:nested-switch` | warning | style | a `switch` is nested inside another `switch` |
-| strict | `tx0/java:nested-try` | warning | style | a `try` with handlers is nested in the block of another one |
-| strict | `tx0/java:nesting-weighted-complexity` | warning | maintainability | a method's branches, weighted by how deep they are nested, add up past the limit |
 | strict | `tx0/java:no-op-arithmetic` | warning | smell | an arithmetic or bit operation leaves its operand unchanged, as x * 1 or x \| 0 |
 | strict | `tx0/java:optional-in-signature` | warning | smell | a method or constructor takes an `Optional` parameter |
-| strict | `tx0/java:optional-null-comparison` | warning | style | an `Optional` is compared with `null` |
 | strict | `tx0/java:optional-wrapped-container` | warning | smell | a method hands back an Optional around a collection, map or array |
-| strict | `tx0/java:overlapping-throws` | warning | style | a throws clause lists an exception twice, or one that another listed exception covers |
-| strict | `tx0/java:package-naming` | warning | style | the name of a package does not match the configured pattern |
 | strict | `tx0/java:pass-through-override` | warning | smell | a method overrides another only to call it with the same arguments |
 | strict | `tx0/java:print-stack-trace` | warning | smell, cwe-209 | an exception is printed to standard error with `printStackTrace()` |
 | strict | `tx0/java:process-exit` | warning | smell | the virtual machine is stopped outside a `main` method |
 | strict | `tx0/java:public-finalize` | warning | smell | finalize() is overridden as public, so any code can call it |
 | strict | `tx0/java:public-instance-field` | warning | smell | a class has a public field that is neither static nor final |
-| strict | `tx0/java:regex-redundant-group` | warning | style | a non-capturing group of a regular expression neither holds a choice nor is repeated, so it changes nothing |
-| strict | `tx0/java:regex-redundant-quantifier` | warning | style | a regular expression has a quantifier {1}, which changes nothing, or {0}, which removes its part |
-| strict | `tx0/java:regex-repeated-spaces` | warning | style | a regular expression holds several spaces in a row, which are hard to count |
-| strict | `tx0/java:regex-single-member-class` | warning | style | a bracket expression in a pattern contains just one letter or digit |
-| strict | `tx0/java:repeated-string-literal` | warning | maintainability | the same string literal is written several times in a file |
-| strict | `tx0/java:return-count` | warning | maintainability | the number of `return` statements in a method is above the limit |
-| strict | `tx0/java:return-fresh-local` | warning | style | a local variable is returned or thrown right after it is declared |
-| strict | `tx0/java:size-compared-for-emptiness` | warning | style | emptiness is tested by comparing a size or length with 0 or by equality with an empty string |
-| strict | `tx0/java:stray-semicolon` | warning | style | a semicolon stands alone where it does nothing |
-| strict | `tx0/java:stream-for-each` | warning | style | a stream is created only to call forEach, which the collection has itself |
 | strict | `tx0/java:suppressed-warnings` | warning | smell | compiler warnings are switched off with @SuppressWarnings |
-| strict | `tx0/java:switch-shape` | warning | style | a `switch` statement lacks a `default`, has it before other labels, or has fewer than three labels |
-| strict | `tx0/java:task-comment` | note | maintainability | a comment marks work left to do with `TODO`, `FIXME` or `XXX` |
 | strict | `tx0/java:throw-in-finally` | warning | smell | an exception is thrown from a `finally` block, replacing any exception being thrown |
+| strict | `tx0/java:todo-comment` | note | maintainability | a comment marks work left to do with `TODO`, `FIXME` or `XXX` |
 | strict | `tx0/java:transient-without-serialization` | warning | smell | a field is transient in a class that cannot be serializable |
-| strict | `tx0/java:type-naming` | warning | style | a class, interface, enum or record name does not match the configured pattern |
 | strict | `tx0/java:type-parameter-hides-outer` | warning | smell | a method declares a type parameter with the name of a type parameter of its class |
-| strict | `tx0/java:type-parameter-naming` | warning | style | the name of a type parameter does not match the configured pattern |
+| all | `tx0/java:bare-block` | warning | style | a block stands among statements without a statement that owns it |
+| all | `tx0/java:bool-literal-comparison` | warning | style | a value is compared with `true` or `false` |
+| all | `tx0/java:boolean-return-if` | warning | style | an `if` returns `true` in one branch and `false` in the other instead of returning its condition |
+| all | `tx0/java:boolean-ternary` | warning | style | a conditional expression chooses between `true` and `false` |
+| all | `tx0/java:c-style-array` | warning | style | array brackets follow the name of a variable or the parameters of a method instead of the type |
+| all | `tx0/java:class-fan-out` | warning | maintainability | a class refers to more distinct types than the limit |
+| all | `tx0/java:class-literal-is-instance` | warning | style | `isInstance` is called on a class literal instead of using `instanceof` |
+| all | `tx0/java:collapsible-if` | warning | style | an `if` contains only another `if`, and neither has an `else` |
+| all | `tx0/java:complex-condition` | warning | maintainability | a boolean expression joins more conditions with `&&` and `\|\|` than the limit |
+| all | `tx0/java:constant-naming` | warning | style | the name of a constant does not match the configured pattern |
+| all | `tx0/java:cyclomatic-complexity` | warning | maintainability | a method has more independent paths through it than the limit |
+| all | `tx0/java:deep-nesting` | warning | maintainability | control statements are nested deeper than the limit |
+| all | `tx0/java:default-value-initializer` | warning | style | a field initializer repeats the value the field has before it runs |
+| all | `tx0/java:diamond` | warning | style | the type arguments of an instance creation repeat those of the declared type |
+| all | `tx0/java:else-if-without-else` | warning | style | an if-else-if chain ends without an else |
+| all | `tx0/java:embedded-assignment` | warning | style | the value of an assignment feeds into a larger expression |
+| all | `tx0/java:empty-string-conversion` | warning | style | a literal is turned into a string by adding it to an empty string |
+| all | `tx0/java:explicit-array-initializer` | warning | style | an array variable is initialized with new and a type that its declaration already gives |
+| all | `tx0/java:field-naming` | warning | style | the name of a field does not match the configured pattern |
+| all | `tx0/java:float-literal-cast` | warning | style | a double literal is cast to float instead of being written as a float literal |
+| all | `tx0/java:for-as-while` | warning | style | a `for` loop has only a condition, like a `while` loop |
+| all | `tx0/java:implied-modifier` | warning | style | a modifier states what the language already implies |
+| all | `tx0/java:import-on-demand` | warning | style | every class of a package is imported with `*` |
+| all | `tx0/java:instance-initializer` | warning | style | a named class has an instance initializer block |
+| all | `tx0/java:instanceof-covers-null` | warning | style | a value is compared with `null` right before an `instanceof` test that covers it |
+| all | `tx0/java:labeled-statement` | warning | style | a statement carries a label for a break or continue that jumps out of nested loops |
+| all | `tx0/java:lambda-block-body` | warning | style | a lambda body is a block with a single statement where an expression would do |
+| all | `tx0/java:lambda-param-parens` | warning | style | the single untyped parameter of a lambda is put in parentheses |
+| all | `tx0/java:long-anonymous-class` | warning | maintainability | an anonymous class has more lines of code than the limit |
+| all | `tx0/java:long-case-clause` | warning | maintainability | a `case` of a `switch` has more lines of code than the limit |
+| all | `tx0/java:long-file` | warning | maintainability | a file has more lines of code than the limit |
+| all | `tx0/java:long-function` | warning | maintainability | a method body has more lines of code than the limit |
+| all | `tx0/java:long-lambda` | warning | maintainability | a lambda body has more lines of code than the limit |
+| all | `tx0/java:long-line` | warning | style | a line has more characters than the limit |
+| all | `tx0/java:lowercase-literal-suffix` | warning | style | a numeric literal ends in a lower case l, f or d, and l looks like the digit 1 |
+| all | `tx0/java:many-loop-jumps` | warning | maintainability | a loop has more exits and restarts than the limit allows |
+| all | `tx0/java:mergeable-catches` | warning | style | two catch clauses of one try have the same body and could be one multi-catch |
+| all | `tx0/java:method-naming` | warning | style | a method name does not match the configured pattern |
+| all | `tx0/java:missing-braces` | warning | style | the body of an `if`, `else` or loop is a single statement without braces |
+| all | `tx0/java:missing-override-annotation` | warning | style | a method that overrides a method of Object lacks @Override |
+| all | `tx0/java:modifier-order` | warning | style | modifiers are written in another order than the one the language specification recommends |
+| all | `tx0/java:multiple-declarators` | warning | style | several variables are declared in one declaration |
+| all | `tx0/java:nan-check` | warning | style | a number is compared with itself to test for NaN |
+| all | `tx0/java:needless-final-jump` | warning | style | a return or continue is the last statement of its body and changes nothing |
+| all | `tx0/java:needless-import` | warning | style | an import repeats another or names a class the file sees anyway |
+| all | `tx0/java:negated-ternary-condition` | warning | style | the condition of a conditional expression is negated, where swapping the branches reads plainer |
+| all | `tx0/java:nested-switch` | warning | style | a `switch` is nested inside another `switch` |
+| all | `tx0/java:nested-try` | warning | style | a `try` with handlers is nested in the block of another one |
+| all | `tx0/java:nesting-weighted-complexity` | warning | maintainability | a method's branches, weighted by how deep they are nested, add up past the limit |
+| all | `tx0/java:not-of-equality` | warning | style | an equality comparison is negated with `!` instead of using the opposite operator |
+| all | `tx0/java:optional-null-comparison` | warning | style | an `Optional` is compared with `null` |
+| all | `tx0/java:overlapping-throws` | warning | style | a throws clause lists an exception twice, or one that another listed exception covers |
+| all | `tx0/java:package-naming` | warning | style | the name of a package does not match the configured pattern |
+| all | `tx0/java:regex-redundant-group` | warning | style | a non-capturing group of a regular expression neither holds a choice nor is repeated, so it changes nothing |
+| all | `tx0/java:regex-redundant-quantifier` | warning | style | a regular expression has a quantifier {1}, which changes nothing, or {0}, which removes its part |
+| all | `tx0/java:regex-repeated-spaces` | warning | style | a regular expression holds several spaces in a row, which are hard to count |
+| all | `tx0/java:regex-single-member-class` | warning | style | a bracket expression in a pattern contains just one letter or digit |
+| all | `tx0/java:repeated-string-literal` | warning | maintainability | the same string literal is written several times in a file |
+| all | `tx0/java:return-fresh-local` | warning | style | a local variable is returned or thrown right after it is declared |
+| all | `tx0/java:size-compared-for-emptiness` | warning | style | emptiness is tested by comparing a size or length with 0 or by equality with an empty string |
+| all | `tx0/java:stray-semicolon` | warning | style | a semicolon stands alone where it does nothing |
+| all | `tx0/java:stream-for-each` | warning | style | a stream is created only to call forEach, which the collection has itself |
+| all | `tx0/java:string-to-string` | warning | style | a `String` is converted to a `String` with `toString()` |
+| all | `tx0/java:switch-shape` | warning | style | a `switch` statement lacks a `default`, has it before other labels, or has fewer than three labels |
+| all | `tx0/java:too-many-fields` | warning | maintainability | the number of fields of a class is above the limit |
+| all | `tx0/java:too-many-methods` | warning | maintainability | the number of methods of a type is above the limit |
+| all | `tx0/java:too-many-parameters` | warning | maintainability | the parameter list of a method or constructor is longer than the limit |
+| all | `tx0/java:too-many-returns` | warning | maintainability | the number of `return` statements in a method is above the limit |
+| all | `tx0/java:type-naming` | warning | style | a class, interface, enum or record name does not match the configured pattern |
+| all | `tx0/java:type-parameter-naming` | warning | style | the name of a type parameter does not match the configured pattern |
+| all | `tx0/java:unused-import` | warning | style | an imported name is not used in the file |
+| all | `tx0/java:variable-naming` | warning | style | the name of a local variable or parameter does not match the configured pattern |
 
 ## C
 

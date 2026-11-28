@@ -18,7 +18,7 @@ impl ObjectConstructorCall {
     pub(crate) fn new() -> Self {
         Self(info(
             "object-constructor-call",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "an empty object is built by calling `Object` instead of writing `{}`",

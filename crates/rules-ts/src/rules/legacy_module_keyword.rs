@@ -18,7 +18,7 @@ impl LegacyModuleKeyword {
     pub(crate) fn new() -> Self {
         Self(info(
             "legacy-module-keyword",
-            Tier::Recommended,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a namespace is declared with the old keyword `module`",

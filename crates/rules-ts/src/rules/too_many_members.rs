@@ -13,13 +13,13 @@ use super::{info, shape};
 /// Fields, methods, accessors, the constructor, index signatures and static blocks count;
 /// overload signatures of a method count once each, as they are written. The limit is the
 /// parameter `max` (40 by default).
-pub(crate) struct ClassMemberCount(RuleInfo);
+pub(crate) struct TooManyMembers(RuleInfo);
 
-impl ClassMemberCount {
+impl TooManyMembers {
     pub(crate) fn new() -> Self {
         let mut info = info(
-            "class-member-count",
-            Tier::Strict,
+            "too-many-members",
+            Tier::All,
             Level::Warning,
             &["maintainability"],
             "a class declares more members than the configured maximum",
@@ -29,13 +29,13 @@ impl ClassMemberCount {
     }
 }
 
-impl Default for ClassMemberCount {
+impl Default for TooManyMembers {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl Rule for ClassMemberCount {
+impl Rule for TooManyMembers {
     fn info(&self) -> &RuleInfo {
         &self.0
     }

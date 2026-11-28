@@ -17,6 +17,7 @@ mod await_in_loop;
 mod await_plain_value;
 mod bang_after_optional_chain;
 mod bitwise_logic;
+mod bool_literal_comparison;
 mod boxed_primitive;
 mod builtin_prototype_change;
 mod call_of_non_function;
@@ -26,7 +27,6 @@ mod case_scoped_declaration;
 mod case_with_logical_operator;
 mod cast_through_unknown;
 mod comment_in_jsx_text;
-mod compare_to_true_false;
 mod cond_assign;
 mod conditional_hook_call;
 mod constant_binary_expression;
@@ -54,6 +54,7 @@ mod explicit_any;
 mod export_never_imported;
 mod extra_call_arguments;
 mod fallthrough;
+mod finally_jump;
 mod foreach_result_used;
 mod generator_without_yield;
 mod getter_without_return;
@@ -115,7 +116,7 @@ mod repeated_type_member;
 mod return_skips_catch;
 mod script_url;
 mod self_assignment;
-mod self_comparison;
+mod self_comparison_for_nan;
 mod set_lists_character_twice;
 mod setter_value_discarded;
 mod shell_command_string;
@@ -132,7 +133,6 @@ mod unawaited_async_call;
 mod unchecked_bang;
 mod unexpected_multiline;
 mod unreachable_code;
-mod unsafe_finally;
 mod unsafe_negation;
 mod unsafe_optional_chaining;
 mod unthrown_error;
@@ -153,23 +153,22 @@ mod backtick_string_without_placeholder;
 mod bare_block;
 mod blanket_lint_disable;
 mod blocking_dialog;
-mod boolean_return_wrapped;
+mod boolean_return_if;
 mod boolean_ternary;
-mod branch_count;
 mod broken_cipher;
 mod broken_hash_function;
 mod call_with_same_this;
 mod calls;
-mod case_count;
 mod chained_assignment;
 mod cipher_without_iv;
-mod class_member_count;
 mod class_naming;
 mod cleartext_request;
 mod closure_over_loop_variable;
 mod collapsible_if;
 mod comma_sequence;
+mod commented_out_code;
 mod comments;
+mod complex_condition;
 mod compound_assignment_candidate;
 mod concat_instead_of_template;
 mod console_call;
@@ -177,20 +176,19 @@ mod cookie_without_http_only;
 mod cookie_without_secure;
 mod cors_any_origin;
 mod csp_unsafe_source;
+mod cyclomatic_complexity;
 mod date_for_timestamp;
 mod deep_function_nesting;
+mod deep_nesting;
 mod default_before_case;
 mod default_parameter_before_required;
-mod disabled_code_comment;
 mod dotfiles_served;
-mod duplicate_import_source;
-mod duplicate_string;
+mod duplicate_import;
 mod else_after_return;
 mod else_if_without_else;
 mod empty_import_list;
 mod environment_specific_global;
 mod exported_let;
-mod file_length;
 mod filter_for_existence;
 mod for_as_while;
 mod for_counter_changed_in_body;
@@ -200,7 +198,7 @@ mod hardcoded_credential;
 mod hardcoded_ip_address;
 mod has_own_property_call;
 mod hostname_check_disabled;
-mod identical_function_bodies;
+mod identical_functions;
 mod index_of_existence;
 mod json_deep_clone;
 mod jwt_none_algorithm;
@@ -208,11 +206,11 @@ mod label_on_non_loop;
 mod legacy_octal_escape;
 mod legacy_octal_number;
 mod line_continuation_string;
-mod line_length;
 mod link_target_blank;
-mod logical_operator_count;
 mod lonely_if_in_else;
-mod long_function_body;
+mod long_file;
+mod long_function;
+mod long_line;
 mod map_then_flat;
 mod math_pow_call;
 mod message_origin_unchecked;
@@ -223,7 +221,7 @@ mod namespace_declaration;
 mod naming;
 mod negated_if_with_else;
 mod nested_conditional_expression;
-mod nesting_depth;
+mod nested_switch;
 mod nesting_weighted_complexity;
 mod new_on_lowercase_name;
 mod node_builtin_without_protocol;
@@ -231,7 +229,6 @@ mod object_assign_copy;
 mod object_constructor_call;
 mod object_shorthand;
 mod optional_chain_candidate;
-mod parameter_count;
 mod parameter_reassigned;
 mod pointless_final_jump;
 mod post_message_any_origin;
@@ -244,9 +241,9 @@ mod redundant_boolean_cast;
 mod redundant_computed_key;
 mod redundant_escape;
 mod rename_to_same_name;
+mod repeated_string_literal;
 mod require_in_module;
 mod restricted_name_shadowed;
-mod return_count;
 mod return_of_fresh_variable;
 mod reversed_equality_operands;
 mod sanitizer_bypass;
@@ -255,15 +252,18 @@ mod self_import;
 mod setter_without_getter;
 mod shadowed_variable;
 mod shape;
-mod sql_string_building;
+mod sql_built_from_strings;
 mod string_escapes;
 mod substr_call;
-mod switch_in_switch;
 mod switch_without_default;
 mod template_in_template;
 mod tiny_switch;
 mod tls_verification_disabled;
 mod todo_comment;
+mod too_many_cases;
+mod too_many_members;
+mod too_many_parameters;
+mod too_many_returns;
 mod trim_left_right;
 mod triple_slash_reference;
 mod typeof_on_declared_name;
@@ -291,7 +291,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(nan_equality_test::NanEqualityTest::new()),
         Box::new(typeof_comparison::TypeofComparison::new()),
         Box::new(negative_zero_comparison::NegativeZeroComparison::new()),
-        Box::new(unsafe_finally::UnsafeFinally::new()),
+        Box::new(finally_jump::FinallyJump::new()),
         Box::new(unsafe_negation::UnsafeNegation::new()),
         Box::new(async_promise_executor::AsyncPromiseExecutor::new()),
         Box::new(loss_of_precision::LossOfPrecision::new()),
@@ -308,7 +308,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(cond_assign::CondAssign::new()),
         Box::new(fallthrough::Fallthrough::new()),
         Box::new(array_callback_return::ArrayCallbackReturn::new()),
-        Box::new(self_comparison::SelfComparison::new()),
+        Box::new(self_comparison_for_nan::SelfComparisonForNan::new()),
         Box::new(prefer_const::PreferConst::new()),
         Box::new(no_var::NoVar::new()),
         Box::new(eqeqeq::Eqeqeq::new()),
@@ -369,7 +369,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(bitwise_logic::BitwiseLogic::new()),
         Box::new(sort_without_comparator::SortWithoutComparator::new()),
         Box::new(reduce_without_initial::ReduceWithoutInitial::new()),
-        Box::new(compare_to_true_false::CompareToTrueFalse::new()),
+        Box::new(bool_literal_comparison::BoolLiteralComparison::new()),
         Box::new(glued_quoted_strings::GluedQuotedStrings::new()),
         Box::new(bang_after_optional_chain::BangAfterOptionalChain::new()),
         Box::new(explicit_any::ExplicitAny::new()),
@@ -434,18 +434,18 @@ fn maintainability() -> Vec<Box<dyn Rule>> {
 /// Limits on the size and shape of functions, classes and files.
 fn metrics() -> Vec<Box<dyn Rule>> {
     vec![
-        Box::new(long_function_body::LongFunctionBody::new()),
-        Box::new(parameter_count::ParameterCount::new()),
-        Box::new(nesting_depth::NestingDepth::new()),
-        Box::new(branch_count::BranchCount::new()),
+        Box::new(long_function::LongFunction::new()),
+        Box::new(too_many_parameters::TooManyParameters::new()),
+        Box::new(deep_nesting::DeepNesting::new()),
+        Box::new(cyclomatic_complexity::CyclomaticComplexity::new()),
         Box::new(nesting_weighted_complexity::NestingWeightedComplexity::new()),
-        Box::new(logical_operator_count::LogicalOperatorCount::new()),
-        Box::new(return_count::ReturnCount::new()),
-        Box::new(file_length::FileLength::new()),
-        Box::new(case_count::CaseCount::new()),
+        Box::new(complex_condition::ComplexCondition::new()),
+        Box::new(too_many_returns::TooManyReturns::new()),
+        Box::new(long_file::LongFile::new()),
+        Box::new(too_many_cases::TooManyCases::new()),
         Box::new(deep_function_nesting::DeepFunctionNesting::new()),
-        Box::new(line_length::LineLength::new()),
-        Box::new(class_member_count::ClassMemberCount::new()),
+        Box::new(long_line::LongLine::new()),
+        Box::new(too_many_members::TooManyMembers::new()),
     ]
 }
 
@@ -453,7 +453,7 @@ fn metrics() -> Vec<Box<dyn Rule>> {
 fn structure() -> Vec<Box<dyn Rule>> {
     vec![
         Box::new(nested_conditional_expression::NestedConditionalExpression::new()),
-        Box::new(switch_in_switch::SwitchInSwitch::new()),
+        Box::new(nested_switch::NestedSwitch::new()),
         Box::new(template_in_template::TemplateInTemplate::new()),
         Box::new(collapsible_if::CollapsibleIf::new()),
         Box::new(lonely_if_in_else::LonelyIfInElse::new()),
@@ -461,7 +461,7 @@ fn structure() -> Vec<Box<dyn Rule>> {
         Box::new(switch_without_default::SwitchWithoutDefault::new()),
         Box::new(default_before_case::DefaultBeforeCase::new()),
         Box::new(tiny_switch::TinySwitch::new()),
-        Box::new(boolean_return_wrapped::BooleanReturnWrapped::new()),
+        Box::new(boolean_return_if::BooleanReturnIf::new()),
         Box::new(boolean_ternary::BooleanTernary::new()),
         Box::new(negated_if_with_else::NegatedIfWithElse::new()),
         Box::new(redundant_boolean_cast::RedundantBooleanCast::new()),
@@ -498,7 +498,7 @@ fn security() -> Vec<Box<dyn Rule>> {
         Box::new(tls_verification_disabled::TlsVerificationDisabled::new()),
         Box::new(hardcoded_credential::HardcodedCredential::new()),
         Box::new(post_message_any_origin::PostMessageAnyOrigin::new()),
-        Box::new(sql_string_building::SqlStringBuilding::new()),
+        Box::new(sql_built_from_strings::SqlBuiltFromStrings::new()),
         Box::new(react_raw_html::ReactRawHtml::new()),
         Box::new(world_writable_mode::WorldWritableMode::new()),
         Box::new(link_target_blank::LinkTargetBlank::new()),
@@ -515,7 +515,7 @@ fn declarations() -> Vec<Box<dyn Rule>> {
         Box::new(shadowed_variable::ShadowedVariable::new()),
         Box::new(exported_let::ExportedLet::new()),
         Box::new(default_parameter_before_required::DefaultParameterBeforeRequired::new()),
-        Box::new(duplicate_import_source::DuplicateImportSource::new()),
+        Box::new(duplicate_import::DuplicateImport::new()),
         Box::new(self_import::SelfImport::new()),
         Box::new(empty_import_list::EmptyImportList::new()),
         Box::new(new_on_lowercase_name::NewOnLowercaseName::new()),
@@ -534,12 +534,12 @@ fn conventions() -> Vec<Box<dyn Rule>> {
         Box::new(variable_naming::VariableNaming::new()),
         Box::new(todo_comment::TodoComment::new()),
         Box::new(blanket_lint_disable::BlanketLintDisable::new()),
-        Box::new(disabled_code_comment::DisabledCodeComment::new()),
+        Box::new(commented_out_code::CommentedOutCode::new()),
         Box::new(triple_slash_reference::TripleSlashReference::new()),
         Box::new(namespace_declaration::NamespaceDeclaration::new()),
         Box::new(require_in_module::RequireInModule::new()),
-        Box::new(duplicate_string::DuplicateString::new()),
-        Box::new(identical_function_bodies::IdenticalFunctionBodies::new()),
+        Box::new(repeated_string_literal::RepeatedStringLiteral::new()),
+        Box::new(identical_functions::IdenticalFunctions::new()),
         Box::new(concat_instead_of_template::ConcatInsteadOfTemplate::new()),
         Box::new(blocking_dialog::BlockingDialog::new()),
     ]

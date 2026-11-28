@@ -10,13 +10,13 @@ use super::{info, shape};
 /// one, that hold code: blank lines and lines with only comments do not count. A nested function counts toward the length of the function around
 /// it, since it is part of what a reader has to go through, and is also measured on its
 /// own. The limit is the parameter `max` (80 lines by default).
-pub(crate) struct LongFunctionBody(RuleInfo);
+pub(crate) struct LongFunction(RuleInfo);
 
-impl LongFunctionBody {
+impl LongFunction {
     pub(crate) fn new() -> Self {
         let mut info = info(
-            "long-function-body",
-            Tier::Recommended,
+            "long-function",
+            Tier::All,
             Level::Warning,
             &["maintainability"],
             "a function body spans more lines than the configured maximum",
@@ -27,13 +27,13 @@ impl LongFunctionBody {
     }
 }
 
-impl Default for LongFunctionBody {
+impl Default for LongFunction {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl Rule for LongFunctionBody {
+impl Rule for LongFunction {
     fn info(&self) -> &RuleInfo {
         &self.0
     }

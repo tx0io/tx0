@@ -14,13 +14,13 @@ use super::{info, shape};
 /// is inside a string, template, regular expression, JSX text or comment, which often
 /// cannot be broken without changing it, as for a URL; and so are import declarations. The
 /// limit is the parameter `max` (180 characters by default).
-pub(crate) struct LineLength(RuleInfo);
+pub(crate) struct LongLine(RuleInfo);
 
-impl LineLength {
+impl LongLine {
     pub(crate) fn new() -> Self {
         let mut info = info(
-            "line-length",
-            Tier::Strict,
+            "long-line",
+            Tier::All,
             Level::Warning,
             &["style"],
             "a line is longer than the configured maximum",
@@ -30,7 +30,7 @@ impl LineLength {
     }
 }
 
-impl Default for LineLength {
+impl Default for LongLine {
     fn default() -> Self {
         Self::new()
     }
@@ -39,7 +39,7 @@ impl Default for LineLength {
 const LITERALS: [tx0_syntax::SyntaxKind; 7] =
     [STRING, NO_SUBST_TEMPLATE, TEMPLATE_HEAD, TEMPLATE_MIDDLE, TEMPLATE_TAIL, REGEX, JSX_TEXT];
 
-impl Rule for LineLength {
+impl Rule for LongLine {
     fn info(&self) -> &RuleInfo {
         &self.0
     }

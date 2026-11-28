@@ -13,13 +13,13 @@ use super::{info, shape};
 /// (c && d)` has three. Operators inside a call argument, a function or any other operand
 /// start a chain of their own. The chain is reported once, where it starts. The limit is
 /// the parameter `max` (4 by default).
-pub(crate) struct LogicalOperatorCount(RuleInfo);
+pub(crate) struct ComplexCondition(RuleInfo);
 
-impl LogicalOperatorCount {
+impl ComplexCondition {
     pub(crate) fn new() -> Self {
         let mut info = info(
-            "logical-operator-count",
-            Tier::Recommended,
+            "complex-condition",
+            Tier::All,
             Level::Warning,
             &["maintainability"],
             "an expression chains more `&&`, `||` and `??` operators than the configured maximum",
@@ -29,13 +29,13 @@ impl LogicalOperatorCount {
     }
 }
 
-impl Default for LogicalOperatorCount {
+impl Default for ComplexCondition {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl Rule for LogicalOperatorCount {
+impl Rule for ComplexCondition {
     fn info(&self) -> &RuleInfo {
         &self.0
     }

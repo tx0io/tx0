@@ -16,7 +16,7 @@ impl DefaultBeforeCase {
     pub(crate) fn new() -> Self {
         Self(info(
             "default-before-case",
-            Tier::Recommended,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a `default` clause is followed by a `case` clause",

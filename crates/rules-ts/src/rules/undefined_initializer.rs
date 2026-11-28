@@ -20,7 +20,7 @@ impl UndefinedInitializer {
     pub(crate) fn new() -> Self {
         Self(info(
             "undefined-initializer",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a variable is declared with `undefined` as its initial value",

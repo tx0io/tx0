@@ -52,8 +52,10 @@ impl Rule for IdenticalOperands {
                 continue;
             }
             let (left, right) = (unparen(op.left), unparen(op.right));
-            if !has_name(left)
-                || !same_tokens(left, right)
+            // Comparing the tokens stops at the first difference, so it goes first: in a long
+            // chain the left operand is the whole chain before it.
+            if !same_tokens(left, right)
+                || !has_name(left)
                 || may_vary(left)
                 || asserted(expr)
                 || recovered(expr)

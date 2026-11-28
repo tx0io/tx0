@@ -10,12 +10,12 @@ use super::{info, shape};
 ///
 /// The inner switch is reported when it is in the same function as the outer one; a
 /// switch in a callback inside a case is left alone.
-pub(crate) struct SwitchInSwitch(RuleInfo);
+pub(crate) struct NestedSwitch(RuleInfo);
 
-impl SwitchInSwitch {
+impl NestedSwitch {
     pub(crate) fn new() -> Self {
         Self(info(
-            "switch-in-switch",
+            "nested-switch",
             Tier::Strict,
             Level::Warning,
             &["maintainability"],
@@ -24,13 +24,13 @@ impl SwitchInSwitch {
     }
 }
 
-impl Default for SwitchInSwitch {
+impl Default for NestedSwitch {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl Rule for SwitchInSwitch {
+impl Rule for NestedSwitch {
     fn info(&self) -> &RuleInfo {
         &self.0
     }

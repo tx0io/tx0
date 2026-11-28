@@ -18,12 +18,12 @@ const MAX_TOKENS: usize = 2000;
 /// apart from comments and spacing, are compared within a file. Each function after the
 /// first of a group is reported, pointing at the first. Bodies of more than 2000 tokens are
 /// not compared, which keeps the cost linear in practice.
-pub(crate) struct IdenticalFunctionBodies(RuleInfo);
+pub(crate) struct IdenticalFunctions(RuleInfo);
 
-impl IdenticalFunctionBodies {
+impl IdenticalFunctions {
     pub(crate) fn new() -> Self {
         Self(info(
-            "identical-function-bodies",
+            "identical-functions",
             Tier::Strict,
             Level::Warning,
             &["maintainability"],
@@ -32,13 +32,13 @@ impl IdenticalFunctionBodies {
     }
 }
 
-impl Default for IdenticalFunctionBodies {
+impl Default for IdenticalFunctions {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl Rule for IdenticalFunctionBodies {
+impl Rule for IdenticalFunctions {
     fn info(&self) -> &RuleInfo {
         &self.0
     }

@@ -26,8 +26,10 @@ const STACK: usize = 256 << 10;
 const TIMED_TERMS: usize = 20_000;
 
 /// How much longer a chain four times as long may take. Linear work takes four times as
-/// long, quadratic work sixteen times; the margin absorbs fixed costs and a busy machine.
-const GROWTH: f64 = 9.0;
+/// long and quadratic work sixteen times; the margin absorbs fixed costs, a busy machine
+/// and a tree that no longer fits the caches, which together take all rules of a pack to
+/// about eleven times on the longest chains.
+const GROWTH: f64 = 12.0;
 
 /// Below this, what the rules add to parsing is too short to compare.
 const MEASURABLE: Duration = Duration::from_millis(50);

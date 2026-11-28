@@ -22,7 +22,7 @@ impl CallWithSameThis {
     pub(crate) fn new() -> Self {
         Self(info(
             "call-with-same-this",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "`.call` or `.apply` passes the same `this` that a plain call would",

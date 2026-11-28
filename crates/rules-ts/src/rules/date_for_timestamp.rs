@@ -19,7 +19,7 @@ impl DateForTimestamp {
     pub(crate) fn new() -> Self {
         Self(info(
             "date-for-timestamp",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a `Date` object is created only to read the current time as a number",

@@ -16,7 +16,7 @@ impl CommaSequence {
     pub(crate) fn new() -> Self {
         Self(info(
             "comma-sequence",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "the comma operator joins expressions outside a for head",

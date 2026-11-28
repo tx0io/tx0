@@ -11,13 +11,13 @@ use super::{info, shape};
 /// Guard clauses at the top of a function are a common and readable style, which is why
 /// this is a strict rule and the limit is generous. The limit is the parameter `max` (5 by
 /// default).
-pub(crate) struct ReturnCount(RuleInfo);
+pub(crate) struct TooManyReturns(RuleInfo);
 
-impl ReturnCount {
+impl TooManyReturns {
     pub(crate) fn new() -> Self {
         let mut info = info(
-            "return-count",
-            Tier::Strict,
+            "too-many-returns",
+            Tier::All,
             Level::Warning,
             &["maintainability"],
             "a function has more `return` statements than the configured maximum",
@@ -27,13 +27,13 @@ impl ReturnCount {
     }
 }
 
-impl Default for ReturnCount {
+impl Default for TooManyReturns {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl Rule for ReturnCount {
+impl Rule for TooManyReturns {
     fn info(&self) -> &RuleInfo {
         &self.0
     }

@@ -18,7 +18,7 @@ impl ReversedEqualityOperands {
     pub(crate) fn new() -> Self {
         Self(info(
             "reversed-equality-operands",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "an equality comparison puts the literal before the value it tests",

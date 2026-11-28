@@ -10,13 +10,13 @@ use super::{info, shape};
 /// The length is the number of lines that hold code: blank lines and lines with only
 /// comments do not count. The finding points at the start of the file. The limit is the
 /// parameter `max` (1000 lines by default).
-pub(crate) struct FileLength(RuleInfo);
+pub(crate) struct LongFile(RuleInfo);
 
-impl FileLength {
+impl LongFile {
     pub(crate) fn new() -> Self {
         let mut info = info(
-            "file-length",
-            Tier::Strict,
+            "long-file",
+            Tier::All,
             Level::Warning,
             &["maintainability"],
             "a file has more lines of code than the configured maximum",
@@ -26,13 +26,13 @@ impl FileLength {
     }
 }
 
-impl Default for FileLength {
+impl Default for LongFile {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl Rule for FileLength {
+impl Rule for LongFile {
     fn info(&self) -> &RuleInfo {
         &self.0
     }

@@ -3,9 +3,9 @@ mod common;
 use common::example;
 
 #[test]
-fn compare_to_true_false() {
+fn bool_literal_comparison() {
     example(
-        "compare-to-true-false",
+        "bool-literal-comparison",
         r#"
 function check(done: boolean, visible: boolean) {
   if (done === true) { // want "comparing with `true` restates the value"

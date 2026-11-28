@@ -106,9 +106,9 @@ export function optional(a = 1, b?: number) {
 }
 
 #[test]
-fn duplicate_import_source() {
+fn duplicate_import() {
     example(
-        "duplicate-import-source",
+        "duplicate-import",
         r#"
 import { readFile } from "fs";
 import { writeFile } from "fs"; // want "`fs` is already imported above"
@@ -273,4 +273,13 @@ export default () => value; // want "this default export has no name"
 "#,
     );
     example("anonymous-default-export", "export default function named() {\n  return 1;\n}\n");
+}
+
+#[test]
+fn self_import_example() {
+    common::example_at(
+        "self-import",
+        "src/widget.ts",
+        "import { a } from \"./widget\"; // want \"this module imports itself\"\nimport { c } from \"./other\";\nexport const d = a + c;\n",
+    );
 }

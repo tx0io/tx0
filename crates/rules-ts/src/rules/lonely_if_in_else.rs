@@ -17,7 +17,7 @@ impl LonelyIfInElse {
     pub(crate) fn new() -> Self {
         Self(info(
             "lonely-if-in-else",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "an else block holds a single if statement",

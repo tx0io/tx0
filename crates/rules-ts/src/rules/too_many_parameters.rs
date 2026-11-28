@@ -13,13 +13,13 @@ use super::{info, shape};
 /// decorator, which a dependency injection framework passes rather than a caller. Overload signatures
 /// and declarations without a body are not reported, only the implementation. The limit
 /// is the parameter `max` (7 by default).
-pub(crate) struct ParameterCount(RuleInfo);
+pub(crate) struct TooManyParameters(RuleInfo);
 
-impl ParameterCount {
+impl TooManyParameters {
     pub(crate) fn new() -> Self {
         let mut info = info(
-            "parameter-count",
-            Tier::Recommended,
+            "too-many-parameters",
+            Tier::All,
             Level::Warning,
             &["maintainability"],
             "a function takes more parameters than the configured maximum",
@@ -29,13 +29,13 @@ impl ParameterCount {
     }
 }
 
-impl Default for ParameterCount {
+impl Default for TooManyParameters {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl Rule for ParameterCount {
+impl Rule for TooManyParameters {
     fn info(&self) -> &RuleInfo {
         &self.0
     }

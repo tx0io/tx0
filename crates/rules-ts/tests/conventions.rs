@@ -114,9 +114,9 @@ console.log(2); // eslint-disable-line -- noisy // want "turns off every rule"
 }
 
 #[test]
-fn disabled_code_comment() {
+fn commented_out_code() {
     example(
-        "disabled-code-comment",
+        "commented-out-code",
         r#"
 export function f(items: number[]) {
   // const old = items.map((x) => x * 2); // want "holds code that was switched off"
@@ -187,9 +187,9 @@ export const both = [path, fs];
 }
 
 #[test]
-fn duplicate_string() {
+fn repeated_string_literal() {
     example(
-        "duplicate-string",
+        "repeated-string-literal",
         r#"
 export function events(on: (name: string) => void) {
   on("user-signed-in"); // want "this string is written 3 times"
@@ -204,9 +204,9 @@ export function events(on: (name: string) => void) {
 }
 
 #[test]
-fn identical_function_bodies() {
+fn identical_functions() {
     example(
-        "identical-function-bodies",
+        "identical-functions",
         r#"
 export function first(items: number[]) {
   const sorted = items.slice();

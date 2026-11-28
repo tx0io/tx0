@@ -94,11 +94,16 @@ fn opener(expr: SyntaxNode<'_>) -> Option<SyntaxToken<'_>> {
 /// Whether only whitespace and comments come between the start of a token's line and the
 /// token, with a line break in its leading trivia.
 fn starts_line(text: &str, token: SyntaxToken<'_>) -> bool {
+    // The line break in the trivia is looked for first: on one long line, searching back for
+    // the start of the line from every token would take time in the square of its length.
+    let gap: Vec<u8> = token.leading_trivia().flat_map(|p| p.text().iter().copied()).collect();
+    if !gap.contains(&b'\n') {
+        return false;
+    }
     let start = token.text_range().start as usize;
     let before = &text.as_bytes()[..start];
     let line_start = before.iter().rposition(|&b| b == b'\n').map_or(0, |i| i + 1);
-    let gap: Vec<u8> = token.leading_trivia().flat_map(|p| p.text().iter().copied()).collect();
-    gap.contains(&b'\n') && before[line_start..].iter().all(u8::is_ascii_whitespace)
+    before[line_start..].iter().all(u8::is_ascii_whitespace)
 }
 
 /// Whether the line of `opener` is indented deeper than the line where `expr` starts.

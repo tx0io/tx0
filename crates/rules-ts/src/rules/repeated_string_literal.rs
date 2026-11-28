@@ -15,13 +15,13 @@ use crate::syntax::string_value;
 /// imports and exports, literal types and JSX attribute values. A string that appears more
 /// often than the parameter `max` allows (2 by default) is reported once, at its first
 /// occurrence.
-pub(crate) struct DuplicateString(RuleInfo);
+pub(crate) struct RepeatedStringLiteral(RuleInfo);
 
-impl DuplicateString {
+impl RepeatedStringLiteral {
     pub(crate) fn new() -> Self {
         let mut info = info(
-            "duplicate-string",
-            Tier::Strict,
+            "repeated-string-literal",
+            Tier::All,
             Level::Warning,
             &["maintainability"],
             "the same string literal is written more often than the configured maximum in a file",
@@ -32,13 +32,13 @@ impl DuplicateString {
     }
 }
 
-impl Default for DuplicateString {
+impl Default for RepeatedStringLiteral {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl Rule for DuplicateString {
+impl Rule for RepeatedStringLiteral {
     fn info(&self) -> &RuleInfo {
         &self.0
     }

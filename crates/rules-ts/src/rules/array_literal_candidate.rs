@@ -21,7 +21,7 @@ impl ArrayLiteralCandidate {
     pub(crate) fn new() -> Self {
         Self(info(
             "array-literal-candidate",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "an array is built by calling `Array` where a literal says the same",

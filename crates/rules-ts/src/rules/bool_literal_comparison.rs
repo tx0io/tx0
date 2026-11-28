@@ -11,13 +11,13 @@ use crate::syntax::{Constant, constant, operation, recovered};
 ///
 /// Comparisons with `===` or `!==` are a way in TypeScript to tell `true` from other
 /// values of a union, as `undefined`, which is why the rule is strict.
-pub(crate) struct CompareToTrueFalse(RuleInfo);
+pub(crate) struct BoolLiteralComparison(RuleInfo);
 
-impl CompareToTrueFalse {
+impl BoolLiteralComparison {
     pub(crate) fn new() -> Self {
         Self(info(
-            "compare-to-true-false",
-            Tier::Strict,
+            "bool-literal-comparison",
+            Tier::All,
             Level::Warning,
             &["style"],
             "an expression is tested against `true` or `false` with an equality operator",
@@ -25,13 +25,13 @@ impl CompareToTrueFalse {
     }
 }
 
-impl Default for CompareToTrueFalse {
+impl Default for BoolLiteralComparison {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl Rule for CompareToTrueFalse {
+impl Rule for BoolLiteralComparison {
     fn info(&self) -> &RuleInfo {
         &self.0
     }

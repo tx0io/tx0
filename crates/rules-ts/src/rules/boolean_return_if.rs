@@ -13,13 +13,13 @@ use crate::syntax::{Constant, constant};
 /// Both forms are found: with an `else`, and with the second `return` as the statement
 /// right after the `if`. Each branch must be a single `return` of `true` or `false`,
 /// directly or as the only statement of a block, and the two values must differ.
-pub(crate) struct BooleanReturnWrapped(RuleInfo);
+pub(crate) struct BooleanReturnIf(RuleInfo);
 
-impl BooleanReturnWrapped {
+impl BooleanReturnIf {
     pub(crate) fn new() -> Self {
         Self(info(
-            "boolean-return-wrapped",
-            Tier::Strict,
+            "boolean-return-if",
+            Tier::All,
             Level::Warning,
             &["style"],
             "an if statement returns `true` in one branch and `false` in the other",
@@ -27,13 +27,13 @@ impl BooleanReturnWrapped {
     }
 }
 
-impl Default for BooleanReturnWrapped {
+impl Default for BooleanReturnIf {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl Rule for BooleanReturnWrapped {
+impl Rule for BooleanReturnIf {
     fn info(&self) -> &RuleInfo {
         &self.0
     }

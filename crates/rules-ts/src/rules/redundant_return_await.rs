@@ -20,7 +20,7 @@ impl RedundantReturnAwait {
     pub(crate) fn new() -> Self {
         Self(info(
             "redundant-return-await",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "`return await` outside a `try` waits for a promise the async function would return anyway",

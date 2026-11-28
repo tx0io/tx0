@@ -12,12 +12,12 @@ use super::{comments, info};
 /// lone closing brace. Prose rarely has that shape. Block comments, which also hold
 /// documentation with code examples, are left alone, and so are comments with a lint or
 /// compiler directive.
-pub(crate) struct DisabledCodeComment(RuleInfo);
+pub(crate) struct CommentedOutCode(RuleInfo);
 
-impl DisabledCodeComment {
+impl CommentedOutCode {
     pub(crate) fn new() -> Self {
         Self(info(
-            "disabled-code-comment",
+            "commented-out-code",
             Tier::Strict,
             Level::Warning,
             &["maintainability"],
@@ -26,7 +26,7 @@ impl DisabledCodeComment {
     }
 }
 
-impl Default for DisabledCodeComment {
+impl Default for CommentedOutCode {
     fn default() -> Self {
         Self::new()
     }
@@ -58,7 +58,7 @@ fn reads_as_code(body: &str) -> bool {
     keyword || call || assignment
 }
 
-impl Rule for DisabledCodeComment {
+impl Rule for CommentedOutCode {
     fn info(&self) -> &RuleInfo {
         &self.0
     }

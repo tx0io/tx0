@@ -19,7 +19,7 @@ impl NeedlessFragment {
     pub(crate) fn new() -> Self {
         Self(info(
             "needless-fragment",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a JSX fragment wraps a single element or sits directly inside another element",

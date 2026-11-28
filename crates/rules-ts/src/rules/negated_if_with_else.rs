@@ -17,7 +17,7 @@ impl NegatedIfWithElse {
     pub(crate) fn new() -> Self {
         Self(info(
             "negated-if-with-else",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "an if statement with an else branch tests a negated condition",

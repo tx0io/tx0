@@ -18,7 +18,7 @@ impl ElseAfterReturn {
     pub(crate) fn new() -> Self {
         Self(info(
             "else-after-return",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "an `else` follows a branch that always leaves, so it only adds nesting",

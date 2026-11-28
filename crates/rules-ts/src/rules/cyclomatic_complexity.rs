@@ -18,13 +18,13 @@ use super::{info, shape};
 /// and an `else` do not add a path of their own. Nested functions are counted on their own
 /// and not toward the function around them. The limit is the parameter `max` (20 by
 /// default).
-pub(crate) struct BranchCount(RuleInfo);
+pub(crate) struct CyclomaticComplexity(RuleInfo);
 
-impl BranchCount {
+impl CyclomaticComplexity {
     pub(crate) fn new() -> Self {
         let mut info = info(
-            "branch-count",
-            Tier::Recommended,
+            "cyclomatic-complexity",
+            Tier::All,
             Level::Warning,
             &["maintainability"],
             "a function has more decision points than the configured maximum",
@@ -34,13 +34,13 @@ impl BranchCount {
     }
 }
 
-impl Default for BranchCount {
+impl Default for CyclomaticComplexity {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl Rule for BranchCount {
+impl Rule for CyclomaticComplexity {
     fn info(&self) -> &RuleInfo {
         &self.0
     }

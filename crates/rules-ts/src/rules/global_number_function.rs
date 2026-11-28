@@ -19,7 +19,7 @@ impl GlobalNumberFunction {
     pub(crate) fn new() -> Self {
         Self(info(
             "global-number-function",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "`parseInt` or `parseFloat` is called through the global scope instead of `Number`",

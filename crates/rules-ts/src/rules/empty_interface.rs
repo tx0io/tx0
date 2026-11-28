@@ -17,7 +17,7 @@ impl EmptyInterface {
     pub(crate) fn new() -> Self {
         Self(info(
             "empty-interface",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "an interface declares no members of its own",

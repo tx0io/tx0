@@ -16,12 +16,12 @@ use crate::syntax::{LOOPS, in_nested_function, recovered};
 /// in it, or anything in a function defined in it. A `throw` replaces an exception too,
 /// but still reports an error, as an assertion in a `finally` block does on purpose, and
 /// is left alone.
-pub(crate) struct UnsafeFinally(RuleInfo);
+pub(crate) struct FinallyJump(RuleInfo);
 
-impl UnsafeFinally {
+impl FinallyJump {
     pub(crate) fn new() -> Self {
         Self(info(
-            "unsafe-finally",
+            "finally-jump",
             Tier::Default,
             Level::Warning,
             &["bug"],
@@ -30,13 +30,13 @@ impl UnsafeFinally {
     }
 }
 
-impl Default for UnsafeFinally {
+impl Default for FinallyJump {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl Rule for UnsafeFinally {
+impl Rule for FinallyJump {
     fn info(&self) -> &RuleInfo {
         &self.0
     }

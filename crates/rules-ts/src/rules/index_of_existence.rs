@@ -18,7 +18,7 @@ impl IndexOfExistence {
     pub(crate) fn new() -> Self {
         Self(info(
             "index-of-existence",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "the position from `indexOf` is compared only to learn whether an element is present",

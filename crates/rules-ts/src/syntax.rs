@@ -203,7 +203,12 @@ pub(crate) fn recovered(node: SyntaxNode<'_>) -> bool {
         .chain(node.ancestors())
         .find(|n| n.parent().is_some_and(|p| lists.contains(&p.kind())));
     let Some(statement) = statement else { return false };
-    if statement.descendants().any(|d| d.kind() == SyntaxKind::ERROR) {
+    // The errors of the tree are looked up by their place rather than by walking the
+    // statement: rules ask this of every node, and walking a long statement for each of
+    // its nodes would take time in the square of its length.
+    let range = statement.text_range();
+    let inside = |at: u32| range.start <= at && at < range.end.max(range.start + 1);
+    if node.tree().errors().iter().any(|e| inside(e.range.start)) {
         return true;
     }
     let parent = statement.parent().expect("a statement has a parent");
@@ -317,6 +322,37 @@ fn bigint_value(text: &[u8]) -> Option<String> {
         return Some(if trimmed.is_empty() { "0".to_owned() } else { trimmed.to_owned() });
     }
     u128::from_str_radix(&digits, radix).ok().map(|n| n.to_string())
+}
+
+/// Whether the file imports a module that `wanted` accepts, by its specifier: with
+/// `import`, `export ... from` or `require`. Rules for a framework check this first, so
+/// that code of the same shape for another library is left alone.
+pub(crate) fn imports_module(cx: &Context<'_>, wanted: impl Fn(&str) -> bool) -> bool {
+    use tx0_ts::kind::{EXPORT_DECL, IMPORT_DECL, STRING};
+    let declared = cx
+        .nodes_of(IMPORT_DECL)
+        .chain(cx.nodes_of(EXPORT_DECL))
+        .filter_map(|d| d.child_token(STRING))
+        .any(|s| string_value(s.text()).is_some_and(|spec| wanted(&spec)));
+    declared
+        || cx.nodes_of(CALL_EXPR).any(|call| {
+            call.first_child().is_some_and(|callee| callee.text() == b"require")
+                && call
+                    .child(ARG_LIST)
+                    .and_then(tx0_syntax::SyntaxNode::first_child)
+                    .and_then(tx0_syntax::SyntaxNode::first_token)
+                    .is_some_and(|t| {
+                        t.kind() == STRING && string_value(t.text()).is_some_and(|spec| wanted(&spec))
+                    })
+        })
+}
+
+/// Whether a module specifier names React or a library built on it, such as `react`,
+/// `react-dom/client` or `preact/hooks`.
+pub(crate) fn react_module(spec: &str) -> bool {
+    let package = spec.split('/').next().unwrap_or("");
+    matches!(package, "react" | "react-dom" | "react-native" | "preact" | "next")
+        || package.starts_with("react-")
 }
 
 /// The value of a string literal or of a template without substitutions, given with its

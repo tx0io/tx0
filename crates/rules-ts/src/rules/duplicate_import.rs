@@ -13,13 +13,13 @@ use crate::syntax::string_value;
 /// string and the two could be merged: both import values or both only types with `import
 /// type`, and neither is a namespace import, which other names cannot join. Imports for
 /// side effects only, without names, and those inside `declare module` are left alone.
-pub(crate) struct DuplicateImportSource(RuleInfo);
+pub(crate) struct DuplicateImport(RuleInfo);
 
-impl DuplicateImportSource {
+impl DuplicateImport {
     pub(crate) fn new() -> Self {
         Self(info(
-            "duplicate-import-source",
-            Tier::Recommended,
+            "duplicate-import",
+            Tier::All,
             Level::Warning,
             &["style"],
             "two import declarations read the same module",
@@ -27,7 +27,7 @@ impl DuplicateImportSource {
     }
 }
 
-impl Default for DuplicateImportSource {
+impl Default for DuplicateImport {
     fn default() -> Self {
         Self::new()
     }
@@ -40,7 +40,7 @@ struct Key {
     namespace: bool,
 }
 
-impl Rule for DuplicateImportSource {
+impl Rule for DuplicateImport {
     fn info(&self) -> &RuleInfo {
         &self.0
     }

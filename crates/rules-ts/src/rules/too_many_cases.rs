@@ -9,13 +9,13 @@ use super::{info, shape};
 ///
 /// Each `case` label counts, also when several share one body; the `default` clause does
 /// not. The limit is the parameter `max` (30 by default).
-pub(crate) struct CaseCount(RuleInfo);
+pub(crate) struct TooManyCases(RuleInfo);
 
-impl CaseCount {
+impl TooManyCases {
     pub(crate) fn new() -> Self {
         let mut info = info(
-            "case-count",
-            Tier::Recommended,
+            "too-many-cases",
+            Tier::All,
             Level::Warning,
             &["maintainability"],
             "a switch has more cases than the configured maximum",
@@ -25,13 +25,13 @@ impl CaseCount {
     }
 }
 
-impl Default for CaseCount {
+impl Default for TooManyCases {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl Rule for CaseCount {
+impl Rule for TooManyCases {
     fn info(&self) -> &RuleInfo {
         &self.0
     }

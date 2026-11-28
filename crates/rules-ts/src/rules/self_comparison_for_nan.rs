@@ -17,13 +17,13 @@ use crate::syntax::{has_name, may_vary, one_line, operation, recovered, same_tok
 /// variable, which is read once instead of twice, and `Number` is the global one. Operands
 /// that call, construct, await or assign anything may give different values each time and
 /// are left alone, and so are comparisons in assertions.
-pub(crate) struct SelfComparison(RuleInfo);
+pub(crate) struct SelfComparisonForNan(RuleInfo);
 
-impl SelfComparison {
+impl SelfComparisonForNan {
     pub(crate) fn new() -> Self {
         Self(info(
-            "self-comparison",
-            Tier::Strict,
+            "self-comparison-for-nan",
+            Tier::All,
             Level::Warning,
             &["style"],
             "a value is compared with itself to test for NaN",
@@ -31,13 +31,13 @@ impl SelfComparison {
     }
 }
 
-impl Default for SelfComparison {
+impl Default for SelfComparisonForNan {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl Rule for SelfComparison {
+impl Rule for SelfComparisonForNan {
     fn info(&self) -> &RuleInfo {
         &self.0
     }

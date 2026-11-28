@@ -18,7 +18,7 @@ impl ParseIntWithoutRadix {
     pub(crate) fn new() -> Self {
         Self(info(
             "parse-int-without-radix",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "`parseInt` is called without a radix",

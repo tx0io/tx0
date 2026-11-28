@@ -14,7 +14,7 @@ pub(crate) struct ThisAlias(RuleInfo);
 
 impl ThisAlias {
     pub(crate) fn new() -> Self {
-        Self(info("this-alias", Tier::Strict, Level::Warning, &["style"], "`this` is copied into a variable"))
+        Self(info("this-alias", Tier::All, Level::Warning, &["style"], "`this` is copied into a variable"))
     }
 }
 

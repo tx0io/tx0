@@ -17,7 +17,7 @@ impl NewOnLowercaseName {
     pub(crate) fn new() -> Self {
         Self(info(
             "new-on-lowercase-name",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "`new` is applied to a name starting with a lower-case letter",

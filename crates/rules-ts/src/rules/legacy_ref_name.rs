@@ -37,6 +37,9 @@ impl Rule for LegacyRefName {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
+        if !crate::syntax::imports_module(cx, crate::syntax::react_module) {
+            return;
+        }
         for attr in cx.nodes_of(JSX_ATTRIBUTE) {
             if attribute_name(attr).as_deref() != Some("ref")
                 || string_value(attr).is_none()

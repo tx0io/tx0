@@ -17,7 +17,7 @@ impl ChainedAssignment {
     pub(crate) fn new() -> Self {
         Self(info(
             "chained-assignment",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "the value of an assignment or declaration is another assignment",

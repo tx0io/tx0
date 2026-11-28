@@ -18,7 +18,7 @@ impl PromiseWrapInAsync {
     pub(crate) fn new() -> Self {
         Self(info(
             "promise-wrap-in-async",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "an async function returns `Promise.resolve` or `Promise.reject` of a value",

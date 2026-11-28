@@ -3,9 +3,9 @@ mod common;
 use common::example;
 
 #[test]
-fn unsafe_finally() {
+fn finally_jump() {
     example(
-        "unsafe-finally",
+        "finally-jump",
         r#"
 function read(open: () => string, close: () => void) {
   try {

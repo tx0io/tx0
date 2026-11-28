@@ -27,7 +27,7 @@ impl PreferConst {
     pub(crate) fn new() -> Self {
         Self(info(
             "prefer-const",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a variable declared with `let` is never assigned again",

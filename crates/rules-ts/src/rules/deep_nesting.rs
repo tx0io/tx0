@@ -17,13 +17,13 @@ use super::{info, shape};
 /// rather than nesting. The statement that first goes past the limit is reported, and the
 /// ones inside it are not, so one deep spot gives one finding. The limit is the parameter
 /// `max` (4 by default).
-pub(crate) struct NestingDepth(RuleInfo);
+pub(crate) struct DeepNesting(RuleInfo);
 
-impl NestingDepth {
+impl DeepNesting {
     pub(crate) fn new() -> Self {
         let mut info = info(
-            "nesting-depth",
-            Tier::Recommended,
+            "deep-nesting",
+            Tier::All,
             Level::Warning,
             &["maintainability"],
             "control statements are nested deeper than the configured maximum",
@@ -34,7 +34,7 @@ impl NestingDepth {
     }
 }
 
-impl Default for NestingDepth {
+impl Default for DeepNesting {
     fn default() -> Self {
         Self::new()
     }
@@ -43,7 +43,7 @@ impl Default for NestingDepth {
 const CONTROL: [tx0_syntax::SyntaxKind; 8] =
     [IF_STMT, FOR_STMT, FOR_IN_STMT, FOR_OF_STMT, WHILE_STMT, DO_STMT, SWITCH_STMT, TRY_STMT];
 
-impl Rule for NestingDepth {
+impl Rule for DeepNesting {
     fn info(&self) -> &RuleInfo {
         &self.0
     }

@@ -20,7 +20,7 @@ impl EnvironmentSpecificGlobal {
     pub(crate) fn new() -> Self {
         Self(info(
             "environment-specific-global",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a member is read from a name for the global object that only some environments define",
