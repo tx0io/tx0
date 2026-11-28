@@ -1,6 +1,6 @@
 //! Dense views of a body's graph: predecessors, and where edge arguments go.
 
-use tx0_ir::{BlockId, Body, EdgeKind, ValueId};
+use tx0_ir::{BlockId, Body, ValueId};
 
 /// The distinct predecessors of every block, in block order, as ranges of one array.
 #[derive(Debug, Default)]
@@ -74,10 +74,8 @@ pub(crate) struct Incoming {
 fn each_pass(body: &Body, mut f: impl FnMut(ValueId, ValueId)) {
     for block in &body.blocks {
         for (edge, kind) in block.term.edges() {
-            let offset = usize::from(kind == EdgeKind::Unwind);
-            let params = body.params_of(edge.block);
-            for (i, &arg) in body.list(edge.args).iter().enumerate() {
-                f(arg, params[i + offset]);
+            for (param, arg) in body.bindings(edge, kind) {
+                f(arg, param);
             }
         }
     }

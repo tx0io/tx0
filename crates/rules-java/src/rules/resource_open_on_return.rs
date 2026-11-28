@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_dataflow::{Analysis, Direction, Lattice, Limits, solve};
-use tx0_ir::{BlockId, Body, Call, Callee, EdgeKind, Inst, OpKind, Pooled, Span, Terminator, ValueId};
+use tx0_ir::{BlockId, Body, Call, Callee, Inst, OpKind, Pooled, Span, Terminator, ValueId};
 use tx0_java::kind::{CLASS_TYPE, NEW_EXPR, RETURN_STMT};
 use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxTree;
@@ -237,11 +237,8 @@ fn resources(body: &Body, tree: &SyntaxTree, scopes: &Scopes<'_>) -> Option<Reso
         let mut changed = false;
         for id in body.block_ids() {
             for (edge, kind) in body.block(id).term.edges() {
-                let params = body.params_of(edge.block);
-                let offset = usize::from(kind == EdgeKind::Unwind);
-                for (i, arg) in body.list(edge.args).iter().enumerate() {
-                    let Some(groups) = holds.get(arg).cloned() else { continue };
-                    let Some(&param) = params.get(i + offset) else { continue };
+                for (param, arg) in body.bindings(edge, kind) {
+                    let Some(groups) = holds.get(&arg).cloned() else { continue };
                     let entry = holds.entry(param).or_default();
                     for g in groups {
                         if !entry.contains(&g) {
