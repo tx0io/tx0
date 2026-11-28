@@ -42,7 +42,11 @@ EXE = "tx0.exe" if WINDOWS else "tx0"
 # The project: one or two findings per language, two of them with safe fixes, and a
 # directory whose name needs percent-encoding in URIs.
 SAMPLE = {
-    "tx0.toml": 'tier = "strict"\n',
+    # The strict tier, without the Python rules on docstrings and annotations, which would
+    # report every function of the sample.
+    "tx0.toml": 'tier = "strict"\n\n[rules]\n"tx0/python:undocumented-module" = "off"\n'
+    '"tx0/python:undocumented-function" = "off"\n"tx0/python:missing-parameter-annotation" = "off"\n'
+    '"tx0/python:missing-return-annotation" = "off"\n',
     "src/main.go": "package main\n\nfunc f(x int) int {\n\tswitch x {\n\tcase 1:\n\t\tx++\n\t\tbreak\n\t}\n"
     "\treturn x\n}\n\nfunc main() {\n\tx := 1\n\tx = x\n\t_ = f(x)\n}\n",
     "src/app.py": "def f(x):\n    x = x\n    return x\n\n\ndef g(a):\n    if a == None:\n        return 1\n"
@@ -74,7 +78,8 @@ AFTER_FIX = (EXPECTED - {
     ("tx0/ts:no-var", "src/util.js", 3),
 }) | {("tx0/go:self-assignment", "src/main.go", 13)}
 
-MCP_TOOLS = {"check", "check_text", "fix", "explain", "suppress", "rules", "status"}
+MCP_TOOLS = {"check", "check_text", "coverage", "explain", "fix", "gate", "metrics", "rules", "status",
+             "suppress"}
 
 failures = []
 
