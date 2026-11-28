@@ -35,7 +35,6 @@
 //! optimization, trained on the source samples in this repository.
 //!
 //! `cargo xtask bench warm <dir>` times `tx0 check` with nothing changed, on any system.
-//!
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -52,7 +51,6 @@ mod measure;
 mod pgo;
 mod release;
 mod samples;
-mod tools;
 mod triggers;
 mod unicode;
 mod warm;
@@ -75,7 +73,6 @@ const USAGE: &str = "usage: cargo xtask policy | cargo xtask docs [--check] | ca
                      cargo xtask bench hook [--binary PATH] [--runs N] DIR[=FILE]... | \
                      cargo xtask bench rules [--jobs N] [--top N] [--out FILE] [--budget PERCENT] DIR... | \
                      cargo xtask bench warm DIR [--runs N] [--budget-ms MS] | \
-                     cargo xtask bench tools [--runs N] [--only CASE|TOOL,...] [--tx0 PATH] | \
                      cargo xtask unicode <dir> | \
                      cargo xtask triggers [--write] [DIR...] | \
                      cargo xtask calibrate fetch|run|sample|record|report|certainty [options] | \
@@ -101,9 +98,6 @@ fn run(root: &Path, args: &[String]) -> Option<Vec<String>> {
         Some((command, [version])) if command == "release" => Some(release::run(root, version)),
         Some((command, [sub, rest @ ..])) if command == "bench" && sub == "warm" => {
             Some(warm::run_check(root, rest))
-        }
-        Some((command, [sub, rest @ ..])) if command == "bench" && sub == "tools" => {
-            Some(tools::run_all(root, rest))
         }
         Some((command, [dir])) if command == "unicode" => Some(unicode::run(root, Path::new(dir))),
         Some((command, rest)) if command == "pgo" => Some(pgo::run(root, rest)),
