@@ -356,9 +356,9 @@ def loaders(train, test):
 }
 
 #[test]
-fn einops_pattern_invalid() {
+fn einops_expression_malformed() {
     example(
-        "einops-pattern-invalid",
+        "einops-expression-malformed",
         r#"
 from einops import rearrange, reduce, repeat
 

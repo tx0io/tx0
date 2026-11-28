@@ -13,6 +13,7 @@ mod defs;
 mod exceptions;
 mod metrics;
 mod naming;
+mod pytest;
 mod regex;
 mod rules;
 pub mod scope;

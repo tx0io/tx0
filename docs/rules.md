@@ -219,6 +219,9 @@ finds and why it is precise.
 | `tx0/python:array-from-generator` | default | warning | bug | `numpy.array` is given a generator, which makes a zero-dimensional object array instead of an array of the items |
 | `tx0/python:assert-always-true` | default | warning | bug | an assertion tests a non-empty string or display, which is always true |
 | `tx0/python:assert-tuple` | default | warning | bug | an assertion tests a tuple, which is always true |
+| `tx0/python:assertion-after-raising-call` | default | warning | bug | an assertion is the last statement of a block that expects an exception, so it never runs |
+| `tx0/python:assertion-in-try-caught` | default | warning | bug | a test asserts inside a `try` whose handler catches `AssertionError`, so the assertion can never fail the test |
+| `tx0/python:assertion-literal-type-mismatch` | default | warning | bug | a test compares a string literal with a number literal, or text with bytes, which are never equal |
 | `tx0/python:busday-weekmask-invalid` | default | warning | bug | a NumPy business-day function is given a week mask that is not seven days long or names an unknown day |
 | `tx0/python:call-arguments-mismatch` | default | warning | bug | a call does not fit the parameters of a function defined in the same file |
 | `tx0/python:callback-arity-mismatch` | default | warning | bug | a lambda takes a different number of arguments than the builtin calls it with |
@@ -235,13 +238,15 @@ finds and why it is precise.
 | `tx0/python:duplicate-condition` | default | warning | bug | a condition of an if-elif chain repeats an earlier one |
 | `tx0/python:duplicate-dict-key` | default | warning | bug | a dict display gives the same key twice |
 | `tx0/python:duplicate-set-item` | default | warning | bug | a set display lists the same member twice |
-| `tx0/python:einops-pattern-invalid` | default | warning | bug | an `einops` pattern is malformed or its axes do not match between input and output |
+| `tx0/python:einops-expression-malformed` | default | warning | bug | an `einops` pattern is malformed or its axes do not match between input and output |
 | `tx0/python:empty-membership` | default | warning | bug | a value is looked up with `in` in an empty display |
 | `tx0/python:enum-with-generated-methods` | default | warning | bug | generated `__init__`, `__eq__` and `__repr__` replace those of an `Enum` subclass |
 | `tx0/python:environ-copy-still-live` | default | warning | bug | `copy.copy(os.environ)` makes an object that still changes the real environment |
 | `tx0/python:except-joined-types` | default | warning | bug | a handler's types are joined with `or` or `and`, so one class is matched |
 | `tx0/python:except-shadowed` | default | warning | bug | an exception type is already caught by an earlier `except` clause |
 | `tx0/python:finally-control-flow` | default | warning | bug | a `finally` block jumps away with `return`, `break` or `continue` and drops any pending exception |
+| `tx0/python:fixture-positional-options` | default | warning | bug | `pytest.fixture` is given its scope as a positional string, which pytest 8 no longer accepts |
+| `tx0/python:fixture-yields-twice` | default | warning | bug | a pytest fixture can reach a second `yield` after the first, which pytest rejects |
 | `tx0/python:format-call-mismatch` | default | warning | bug | a literal `str.format` template and its arguments do not fit together |
 | `tx0/python:fromkeys-shared-value` | default | warning | bug | every key of `dict.fromkeys` or every context of a `ContextVar` gets the same mutable object |
 | `tx0/python:identical-operands` | default | warning | bug | both operands of an operator are the same |
@@ -255,6 +260,7 @@ finds and why it is precise.
 | `tx0/python:length-sign-test` | default | warning | bug | the result of `len` is tested for being negative, which it never is |
 | `tx0/python:literal-misuse` | default | warning | bug | a literal is called, searched with `in` or indexed, which its type does not support |
 | `tx0/python:logging-format-mismatch` | default | warning | bug | a logging call's `%` format and its arguments do not fit together |
+| `tx0/python:mark-on-fixture` | default | warning | bug | a pytest mark is applied to a fixture, where marks have no effect |
 | `tx0/python:mock-check-without-assert` | default | warning | bug | a mock check such as `called_once_with` is written without `assert_`, so it checks nothing |
 | `tx0/python:modified-while-iterating` | default | warning | bug | a loop adds to or removes from the collection it is walking |
 | `tx0/python:module-init-without-super` | default | warning | bug | a `torch.nn.Module` subclass defines `__init__` without calling the base initializer |
@@ -264,6 +270,7 @@ finds and why it is precise.
 | `tx0/python:not-an-exception` | default | warning | bug | a value that is not an exception is raised, caught or given as a cause |
 | `tx0/python:not-implemented-truth` | default | warning | bug | the truth value of `NotImplemented` is taken |
 | `tx0/python:open-mode` | default | warning | bug | a file is opened with a mode or arguments that `open` refuses |
+| `tx0/python:parametrize-without-cases` | default | warning | bug | `pytest.mark.parametrize` is given an empty list of cases, so the test never runs |
 | `tx0/python:percent-format` | default | warning | bug | a `%` format and its values do not match |
 | `tx0/python:print-redirect` | default | warning | bug | `print >> file` is written as in Python 2 |
 | `tx0/python:property-accessor-arity` | default | warning | bug | a property accessor takes the wrong arguments, or its getter returns nothing |
@@ -290,6 +297,7 @@ finds and why it is precise.
 | `tx0/python:unparsable-number-literal` | default | warning | bug | `int` or `float` is given a string literal it cannot read as a number |
 | `tx0/python:unraised-exception` | default | warning | bug | an exception object is built as a statement of its own and thrown away |
 | `tx0/python:unreachable-code` | default | warning | bug | code that can never run |
+| `tx0/python:autouse-fixture-with-params` | recommended | warning | maintainability | a pytest fixture is both `autouse` and parametrized, so every test in its scope runs once per parameter without saying so |
 | `tx0/python:bare-except` | recommended | warning | bug | `except:` without a type also catches `KeyboardInterrupt` and `SystemExit` |
 | `tx0/python:bare-raise-in-finally` | recommended | warning | bug | a bare `raise` stands in a `finally` block, which also runs without an exception |
 | `tx0/python:blocking-call-in-async` | recommended | warning | bug, performance | an `async` function makes a call that blocks the event loop |
@@ -333,11 +341,14 @@ finds and why it is precise.
 | `tx0/python:os-system` | recommended | warning | security, cwe-78 | `os.system` or `os.popen` runs a command built at run time |
 | `tx0/python:print-in-tf-function` | recommended | warning | bug | a function compiled with `tf.function` calls `print`, which runs while tracing and not on each call |
 | `tx0/python:pytest-yield-fixture` | recommended | warning | smell | a fixture is declared with `pytest.yield_fixture`, an alias that pytest deprecated and removed |
+| `tx0/python:raises-broad-exception` | recommended | warning | bug | a test expects `Exception` or `BaseException` to be raised, which any error satisfies |
 | `tx0/python:regex-duplicate-class-member` | recommended | warning | bug | a bracket set in a pattern names the same character twice |
 | `tx0/python:regex-empty-alternative` | recommended | warning | bug | `||` or a `|` at either end of a pattern adds a choice that matches nothing at all |
 | `tx0/python:regex-empty-group` | recommended | warning | bug | a pattern has parentheses with nothing between them |
 | `tx0/python:removed-stdlib-api` | recommended | warning | bug | a module or function that the standard library removed in Python 3.11 to 3.13 is used |
 | `tx0/python:request-without-timeout` | recommended | warning | bug, cwe-400 | an HTTP request with `requests` has no timeout |
+| `tx0/python:self-comparing-assertion` | recommended | warning | bug | a `unittest` assertion is given the same expression twice, so it checks nothing |
+| `tx0/python:several-calls-in-raises-block` | recommended | warning | maintainability | a block that expects an exception or a warning holds several statements, so it is unclear which one is meant to raise |
 | `tx0/python:silent-exception-handler` | recommended | warning | smell | an `except` clause for `Exception` or `BaseException` does nothing but `pass` |
 | `tx0/python:sql-formatting` | recommended | warning | security, cwe-89 | an SQL query is built by formatting values into its text |
 | `tx0/python:ssh-unknown-host-accepted` | recommended | warning | security, cwe-295 | a `paramiko` SSH client accepts servers whose host key it does not know |
@@ -346,6 +357,8 @@ finds and why it is precise.
 | `tx0/python:tar-extract-without-filter` | recommended | warning | security, cwe-22 | a tar archive is extracted without a `filter`, so its members can write outside the target directory |
 | `tx0/python:task-reference-dropped` | recommended | warning | bug | the task `asyncio.create_task` returns is not kept anywhere |
 | `tx0/python:template-autoescape-off` | recommended | warning | security, cwe-79 | a Jinja environment does not escape the values put into templates |
+| `tx0/python:test-class-collects-nothing` | recommended | warning | bug | a `unittest.TestCase` subclass defines no test method and nothing in the file derives from it |
+| `tx0/python:test-parameter-default` | recommended | warning | bug | a test function gives a parameter a default value, so pytest neither injects a fixture for it nor parametrizes it |
 | `tx0/python:tf-gather-validate-indices` | recommended | warning | maintainability | `tf.gather` is given `validate_indices`, an argument TensorFlow deprecated and ignores |
 | `tx0/python:tls-verify-disabled` | recommended | warning | security, cwe-295 | the certificate or host name of a TLS server is not checked |
 | `tx0/python:token-signature-ignored` | recommended | warning | security, cwe-347 | `jwt.decode` is told to skip the signature check |
@@ -359,6 +372,7 @@ finds and why it is precise.
 | `tx0/python:unused-variable` | recommended | warning | maintainability | a local variable is assigned but never read |
 | `tx0/python:useless-reraise` | recommended | warning | smell | every `except` clause of a `try` raises the caught exception again unchanged |
 | `tx0/python:variable-in-tf-function` | recommended | warning | bug | a function compiled with `tf.function` creates a `tf.Variable` on every call |
+| `tx0/python:warns-broad-warning` | recommended | warning | bug | a test expects the base class `Warning`, which any warning satisfies |
 | `tx0/python:weak-cipher` | recommended | warning | security, cwe-327 | a broken cipher or the ECB mode encrypts data |
 | `tx0/python:weak-hash` | recommended | warning | security, cwe-328 | MD5 or SHA-1 is used without `usedforsecurity=False` |
 | `tx0/python:weak-key-size` | recommended | warning | security, cwe-326 | an RSA or DSA key is made shorter than 2048 bits |
@@ -369,7 +383,10 @@ finds and why it is precise.
 | `tx0/python:yield-without-finally` | recommended | warning | bug | a generator context manager's cleanup after `yield` is skipped when the block raises |
 | `tx0/python:ambiguous-name` | strict | warning | style | a variable, parameter, function or class is named `l`, `O` or `I` |
 | `tx0/python:any-annotation` | strict | note | style | a parameter or return value is annotated with `Any`, which turns type checking off for it |
+| `tx0/python:assert-false-in-test` | strict | note | maintainability | a test fails on purpose with `assert False`, where `pytest.fail` or `self.fail` says so with a reason |
+| `tx0/python:assert-joined-conditions` | strict | note | maintainability | a test asserts several conditions joined with `and`, so a failure does not say which one was false |
 | `tx0/python:async-without-await` | strict | warning | smell | an `async` function never awaits anything |
+| `tx0/python:bare-pytest-helper-names` | strict | note | style | names are imported from `pytest` one by one, where `pytest.raises` and `pytest.fixture` read as pytest's at the call |
 | `tx0/python:bool-literal-comparison` | strict | note | style | a value is compared with `True` or `False` using `==` or `!=` |
 | `tx0/python:boolean-complexity` | strict | warning | maintainability | an expression joins more conditions with `and` and `or` than the limit |
 | `tx0/python:case-only-name-clash` | strict | warning | smell | two members of a class have names that are equal apart from upper and lower case |
@@ -393,16 +410,22 @@ finds and why it is precise.
 | `tx0/python:duplicate-function-body` | strict | warning | maintainability | two functions of a file have the same body |
 | `tx0/python:duplicate-string-literal` | strict | note | maintainability | the same string literal is written several times in one file |
 | `tx0/python:eager-log-formatting` | strict | note | performance | a log message is formatted before the call, even when the level is turned off |
+| `tx0/python:early-return-in-test` | strict | note | maintainability | a test starts by returning early under a condition, so it passes silently instead of being reported as skipped |
 | `tx0/python:empty-collection-call` | strict | note | style | `dict()`, `list()` or `tuple()` is called without arguments where a display is shorter |
+| `tx0/python:environ-changed-in-test` | strict | note | maintainability | a test changes `os.environ` directly, so the change leaks into the tests that run after it |
 | `tx0/python:eq-without-hash` | strict | warning | bug | a class defines `__eq__` but not `__hash__`, so its instances cannot be put in sets or used as dict keys |
 | `tx0/python:error-log-without-traceback` | strict | note | smell | an `except` block logs with `error`, which drops the traceback that `exception` would record |
 | `tx0/python:exception-name-suffix` | strict | note | style | an exception class's name does not end in `Error`, `Exception` or `Warning` |
 | `tx0/python:explicit-super-arguments` | strict | note | style | `super` is given the class and instance that Python 3 fills in on its own |
 | `tx0/python:file-length` | strict | warning | maintainability | a module has more lines of code than the limit |
+| `tx0/python:fixture-addfinalizer` | strict | note | maintainability | a pytest fixture registers its teardown with `request.addfinalizer`, where code after `yield` reads in order |
+| `tx0/python:fixture-parentheses-mixed` | strict | note | style | a file writes `@pytest.fixture` both with and without empty parentheses |
 | `tx0/python:fstring-in-fstring` | strict | warning | maintainability | an f-string is written inside a replacement field of another f-string |
 | `tx0/python:fstring-without-placeholders` | strict | warning | style | an f-string has no replacement fields |
 | `tx0/python:function-length` | strict | warning | maintainability | a function exceeds the configured count of code lines |
 | `tx0/python:function-name-style` | strict | note | style | the name of a function does not follow the configured case style |
+| `tx0/python:generator-fixture-without-cleanup` | strict | note | style | a pytest fixture ends with `yield` and has no teardown after it, where `return` says the same |
+| `tx0/python:getfixturevalue-literal` | strict | note | maintainability | `request.getfixturevalue` is called with a fixed name, where the fixture could be a parameter |
 | `tx0/python:global-statement` | strict | note | smell | a function rebinds a module variable through `global` |
 | `tx0/python:hardcoded-ip-address` | strict | note | security | an IP address is written in the source |
 | `tx0/python:if-return-bool` | strict | note | style | an `if` returns `True` in one branch and `False` in the other, instead of returning the condition |
@@ -438,7 +461,10 @@ finds and why it is precise.
 | `tx0/python:pandas-inplace` | strict | note | maintainability | a pandas method is called with `inplace=True`, which returns `None` instead of the result |
 | `tx0/python:parameter-name-style` | strict | note | style | a parameter's name does not follow the configured case style |
 | `tx0/python:parenthesized-condition` | strict | note | style | the condition of `if`, `elif` or `while`, or the value of `return`, is wrapped in parentheses that do nothing |
+| `tx0/python:patch-with-constant-lambda` | strict | note | maintainability | `mock.patch` replaces a function with a lambda that returns a fixed value, where `return_value=` says the same |
+| `tx0/python:patch-without-spec` | strict | note | maintainability | `mock.patch` replaces an object with a mock that accepts any call, because neither `autospec` nor `spec` is given |
 | `tx0/python:pipeline-without-memory` | strict | note | performance | a scikit-learn pipeline is built without `memory`, so its transformers are fitted again on every search step |
+| `tx0/python:plugins-outside-conftest` | strict | note | maintainability | `pytest_plugins` is set in a module that is not a `conftest.py`, where pytest no longer reads it reliably |
 | `tx0/python:read-csv-without-dtype` | strict | note | maintainability | a table is read with `pandas.read_csv` or `read_table` without `dtype`, so column types are guessed |
 | `tx0/python:reduction-without-axis` | strict | note | maintainability | a TensorFlow reduction is called without `axis`, so it reduces over every dimension |
 | `tx0/python:regex-char-alternation` | strict | warning | performance | a group of a regular expression chooses between single characters with `|` |
@@ -452,10 +478,12 @@ finds and why it is precise.
 | `tx0/python:state-loaded-without-mode` | strict | note | bug | a model's weights are loaded with `load_state_dict` and the function never picks `eval()` or `train()` mode |
 | `tx0/python:subprocess-run-unchecked` | strict | note | bug | `subprocess.run` is called without `check`, so a failing command goes unnoticed |
 | `tx0/python:tab-indentation` | strict | note | style | a line is indented with tabs |
+| `tx0/python:temp-factory-in-test` | strict | note | maintainability | a test asks for `tmp_path_factory` or `tmpdir_factory`, the session-wide fixtures, where `tmp_path` gives it its own directory |
 | `tx0/python:todo-comment` | strict | note | maintainability | a comment marks unfinished work with `TODO`, `FIXME` or `XXX` |
 | `tx0/python:too-many-locals` | strict | warning | maintainability | a function binds more local variables than the configured limit |
 | `tx0/python:too-many-parameters` | strict | warning | maintainability | a function takes more parameters than the limit |
 | `tx0/python:too-many-returns` | strict | warning | maintainability | a function has more `return` statements than the limit |
+| `tx0/python:try-fail-instead-of-raises` | strict | note | maintainability | a test checks for an exception with `try`, a `fail` call and an `except`, where `pytest.raises` or `assertRaises` says it directly |
 | `tx0/python:undocumented-class` | strict | note | style | a public class has no docstring |
 | `tx0/python:undocumented-function` | strict | note | style | a public function or method has no docstring |
 | `tx0/python:undocumented-module` | strict | note | style | a module has no docstring |

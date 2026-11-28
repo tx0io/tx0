@@ -10,12 +10,12 @@ use super::info;
 /// `->`, parentheses that are not nested, and no axis twice on one side; `rearrange` keeps the
 /// same axes on both sides, `reduce` only drops axes and `repeat` only adds them. A literal
 /// that breaks this raises an error when the call runs.
-pub(crate) struct EinopsPatternInvalid(RuleInfo);
+pub(crate) struct EinopsExpressionMalformed(RuleInfo);
 
-impl EinopsPatternInvalid {
+impl EinopsExpressionMalformed {
     pub(crate) fn new() -> Self {
         Self(info(
-            "einops-pattern-invalid",
+            "einops-expression-malformed",
             Tier::Default,
             Level::Warning,
             &["bug"],
@@ -24,13 +24,13 @@ impl EinopsPatternInvalid {
     }
 }
 
-impl Default for EinopsPatternInvalid {
+impl Default for EinopsExpressionMalformed {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl Rule for EinopsPatternInvalid {
+impl Rule for EinopsExpressionMalformed {
     fn info(&self) -> &RuleInfo {
         &self.0
     }
