@@ -239,7 +239,7 @@ fn the_edit_loop_checks_fixes_and_suppresses_by_id() {
 #[test]
 fn a_check_sees_files_changed_since_the_last_call() {
     let project = Project::new();
-    project.write("tx0.toml", "tier = \"strict\"\n");
+    project.write("tx0.toml", common::ALL_TIER);
     let go =
         "package p\n\nfunc f(x int) int {\n\tswitch x {\n\tcase 1:\n\t\tx++\n\t\tbreak\n\t}\n\treturn x\n}\n";
     project.write("p.go", go);

@@ -113,7 +113,7 @@ fn quiet_code(spec: &Spec, line: &str, structure: bool) -> bool {
 /// also runs the variants, and a test of every fix that names its applicability.
 fn tests(rule: &Audited<'_>) -> Vec<Problem> {
     let mut out = Vec::new();
-    if rule.spec.from_table() {
+    if rule.spec.is_table_row() {
         return out;
     }
     let mut add = |message: String| out.push(Problem::new(rule.id(), "tests", message));

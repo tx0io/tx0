@@ -310,7 +310,7 @@ impl Spec {
     /// Whether the rules of the pack are rows of one table rather than one type each, as
     /// the detectors of secrets are. Their definition and documentation are the table, and
     /// a corpus test runs them all.
-    pub(crate) fn from_table(&self) -> bool {
+    pub(crate) fn is_table_row(&self) -> bool {
         self.key == "secrets"
     }
 }

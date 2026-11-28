@@ -389,7 +389,7 @@ fn unused_macro_example() {
 #define _GNU_SOURCE
 #include <stdio.h>
 #define USED 1
-#define UNUSED_ONE 2 // want "`UNUSED_ONE` is never used"
+#define UNUSED_ONE puts("x") // want "`UNUSED_ONE` is never used"
 
 int value(void)
 {

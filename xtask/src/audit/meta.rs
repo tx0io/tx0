@@ -111,7 +111,7 @@ pub(crate) fn check(rule: &Audited<'_>) -> Vec<Problem> {
         add(problem);
     }
     match &rule.definition {
-        None if rule.spec.from_table() => {}
+        None if rule.spec.is_table_row() => {}
         None => add("no `info(` call names the rule in the source of its pack".into()),
         Some(definition) => {
             if let Some(problem) = doc_problem(&definition.doc) {
