@@ -10,7 +10,11 @@ mod abs_of_hash_code;
 mod argument_exception_name;
 mod array_equals_reference;
 mod array_to_string;
+mod async_lambda_as_action;
+mod async_suffix_on_sync_method;
 mod async_void;
+mod async_without_await;
+mod await_without_configure;
 mod blocking_in_async;
 mod blocking_wait_all_in_async;
 mod bool_assigned_in_condition;
@@ -20,6 +24,7 @@ mod boolean_ternary;
 mod case_conversion_comparison;
 mod cast_after_as;
 mod catch_null_reference;
+mod cause_dropped_in_catch;
 mod certificate_validation_disabled;
 mod char_array_iteration;
 mod char_as_builder_capacity;
@@ -36,9 +41,14 @@ mod debug_assert_effect;
 mod deep_nesting;
 mod delegate_begin_invoke;
 mod discarded_iterator_call;
+mod disposable_field_not_disposed;
 mod disposable_not_disposed;
+mod disposable_owner_not_disposable;
 mod dispose_without_base_call;
+mod disposed_object_returned;
+mod double_checked_lock_not_volatile;
 mod doubled_unary;
+mod dropped_delay;
 mod dtd_processing_enabled;
 mod duplicate_condition;
 mod eager_boolean_operator;
@@ -47,13 +57,20 @@ mod empty_array_allocation;
 mod empty_block;
 mod empty_catch;
 mod empty_finalizer;
+mod empty_finally;
 mod empty_guid_created;
 mod empty_interface;
+mod equality_operator_without_equals;
+mod equals_casts_unchecked;
 mod equals_null;
+mod equals_without_get_hash_code;
 mod event_raised_without_subscribers_check;
+mod exception_name_suffix;
 mod exception_not_thrown;
+mod exception_without_standard_constructors;
 mod exposed_static_array;
 mod few_key_iterations;
+mod finalizer_not_suppressed;
 mod flags_enum_values;
 mod floating_point_equality;
 mod format_arguments;
@@ -80,6 +97,7 @@ mod integer_division;
 mod interpolated_log_message;
 mod interpolation_without_holes;
 mod lambda_unsubscribe;
+mod lock_on_mutable_field;
 mod lock_on_new_object;
 mod lock_on_weak_identity;
 mod log_template_arguments;
@@ -100,6 +118,7 @@ mod negative_hash_index;
 mod negative_size_check;
 mod nested_conditional;
 mod new_http_client;
+mod not_implemented_thrown;
 mod null_check_wrong_operator;
 mod null_dereferenced_when_null;
 mod null_task_returned;
@@ -107,6 +126,7 @@ mod nullable_value_unchecked;
 mod odd_test_with_one;
 mod overwritten_before_read;
 mod overwritten_increment;
+mod parallel_loop_shared_collection;
 mod parameter_overwritten_unread;
 mod process_exit_in_library;
 mod public_abstract_constructor;
@@ -128,22 +148,38 @@ mod setter_ignores_value;
 mod shift_range;
 mod short_rsa_key;
 mod sql_from_strings;
+mod start_new_async_lambda;
+mod static_field_set_by_instance;
 mod static_holder_class;
 mod stray_semicolon_body;
 mod string_concat_in_loop;
+mod suppress_finalize_other_object;
+mod swapped_argument_exception_arguments;
+mod sync_over_async;
 mod task_comment;
+mod task_method_without_async_suffix;
+mod task_returned_from_using;
+mod task_without_scheduler;
 mod thread_abort;
 mod thread_static_misuse;
 mod throw_in_finally;
+mod throw_in_getter;
+mod throw_in_identity_member;
 mod throwing_finalizer;
+mod to_string_returns_null;
 mod token_none_despite_parameter;
 mod type_check_then_cast;
 mod type_name_handling;
 mod type_of_type;
+mod type_tested_in_catch;
+mod unawaited_async_call;
+mod unprotected_semaphore_release;
 mod unreachable_statement;
 mod unsafe_type_resolver;
 mod unsigned_sign_test;
+mod unused_cancellation_token;
 mod useless_catch;
+mod using_variable_disposed;
 mod virtual_call_in_constructor;
 mod volatile_compound;
 mod weak_cipher;
@@ -162,6 +198,8 @@ pub fn all() -> Vec<Box<dyn Rule>> {
     rules.extend(design());
     rules.extend(metrics_and_performance());
     rules.extend(values_and_conditions());
+    rules.extend(async_and_threads());
+    rules.extend(exceptions_and_disposal());
     rules
 }
 
@@ -353,6 +391,54 @@ fn values_and_conditions() -> Vec<Box<dyn Rule>> {
         Box::new(rooted_path_combined::RootedPathCombined::new()),
         Box::new(midpoint_rounding_default::MidpointRoundingDefault::new()),
         Box::new(delegate_begin_invoke::DelegateBeginInvoke::new()),
+    ]
+}
+
+/// Tasks that are dropped or blocked on, and state shared between threads.
+fn async_and_threads() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(dropped_delay::DroppedDelay::new()),
+        Box::new(unawaited_async_call::UnawaitedAsyncCall::new()),
+        Box::new(async_lambda_as_action::AsyncLambdaAsAction::new()),
+        Box::new(async_without_await::AsyncWithoutAwait::new()),
+        Box::new(async_suffix_on_sync_method::AsyncSuffixOnSyncMethod::new()),
+        Box::new(task_method_without_async_suffix::TaskMethodWithoutAsyncSuffix::new()),
+        Box::new(sync_over_async::SyncOverAsync::new()),
+        Box::new(await_without_configure::AwaitWithoutConfigure::new()),
+        Box::new(task_without_scheduler::TaskWithoutScheduler::new()),
+        Box::new(start_new_async_lambda::StartNewAsyncLambda::new()),
+        Box::new(lock_on_mutable_field::LockOnMutableField::new()),
+        Box::new(double_checked_lock_not_volatile::DoubleCheckedLockNotVolatile::new()),
+        Box::new(static_field_set_by_instance::StaticFieldSetByInstance::new()),
+        Box::new(unprotected_semaphore_release::UnprotectedSemaphoreRelease::new()),
+        Box::new(task_returned_from_using::TaskReturnedFromUsing::new()),
+        Box::new(parallel_loop_shared_collection::ParallelLoopSharedCollection::new()),
+        Box::new(unused_cancellation_token::UnusedCancellationToken::new()),
+    ]
+}
+
+/// Exceptions that lose information or appear where callers do not expect them, and resources that are disposed wrongly.
+fn exceptions_and_disposal() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(throw_in_getter::ThrowInGetter::new()),
+        Box::new(throw_in_identity_member::ThrowInIdentityMember::new()),
+        Box::new(cause_dropped_in_catch::CauseDroppedInCatch::new()),
+        Box::new(swapped_argument_exception_arguments::SwappedArgumentExceptionArguments::new()),
+        Box::new(exception_name_suffix::ExceptionNameSuffix::new()),
+        Box::new(exception_without_standard_constructors::ExceptionWithoutStandardConstructors::new()),
+        Box::new(not_implemented_thrown::NotImplementedThrown::new()),
+        Box::new(type_tested_in_catch::TypeTestedInCatch::new()),
+        Box::new(empty_finally::EmptyFinally::new()),
+        Box::new(finalizer_not_suppressed::FinalizerNotSuppressed::new()),
+        Box::new(suppress_finalize_other_object::SuppressFinalizeOtherObject::new()),
+        Box::new(disposed_object_returned::DisposedObjectReturned::new()),
+        Box::new(using_variable_disposed::UsingVariableDisposed::new()),
+        Box::new(disposable_owner_not_disposable::DisposableOwnerNotDisposable::new()),
+        Box::new(disposable_field_not_disposed::DisposableFieldNotDisposed::new()),
+        Box::new(equals_without_get_hash_code::EqualsWithoutGetHashCode::new()),
+        Box::new(equality_operator_without_equals::EqualityOperatorWithoutEquals::new()),
+        Box::new(to_string_returns_null::ToStringReturnsNull::new()),
+        Box::new(equals_casts_unchecked::EqualsCastsUnchecked::new()),
     ]
 }
 
