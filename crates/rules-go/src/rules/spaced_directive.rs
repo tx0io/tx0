@@ -21,7 +21,7 @@ impl SpacedDirective {
     pub(crate) fn new() -> Self {
         Self(info(
             "spaced-directive",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "a `go:` directive has a space after the slashes, which turns it into a plain comment",

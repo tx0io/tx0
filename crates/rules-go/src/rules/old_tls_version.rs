@@ -21,7 +21,7 @@ impl OldTlsVersion {
     pub(crate) fn new() -> Self {
         Self(info(
             "old-tls-version",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["security", "cwe-326"],
             "a TLS configuration allows SSL 3.0, TLS 1.0 or TLS 1.1",
