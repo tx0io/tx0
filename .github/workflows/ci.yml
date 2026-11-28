@@ -63,3 +63,9 @@ jobs:
       - run: cargo test --locked --workspace --release
         env:
           TX0_CASES: "4096"
+
+  bench:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo xtask bench

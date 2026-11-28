@@ -6,7 +6,7 @@ use tx0_syntax::SyntaxNode;
 use super::info;
 use crate::scope::Scopes;
 use crate::syntax::{
-    Call, asserted, has_name, may_vary, one_line, operation, recovered, same_tokens, unparen,
+    Call, asserted, calls_named, has_name, may_vary, one_line, operation, recovered, same_tokens, unparen,
 };
 use crate::types::{Type, names_class, type_of, unbox};
 
@@ -53,9 +53,14 @@ impl Rule for IdenticalOperands {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
         let scopes = Scopes::of(cx);
-        for expr in tree.root().descendants() {
+        // The binary operations and the calls of `equals`, in the order of a walk.
+        let mut exprs: Vec<SyntaxNode<'_>> = cx
+            .nodes_of(BINARY_EXPR)
+            .chain(calls_named(cx, &["equals"]).into_iter().map(|(node, _)| node))
+            .collect();
+        exprs.sort_unstable_by_key(|n| n.id().0);
+        for expr in exprs {
             if expr.kind() == BINARY_EXPR {
                 let Some(op) = operation(expr) else { continue };
                 let any = ANY_TYPE.contains(&op.operator);

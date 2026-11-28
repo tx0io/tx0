@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::Span;
 use tx0_python::kind::{BLOCK, CLASS_DEF, DECORATOR, FUNCTION_DEF, IDENT, MODULE};
@@ -44,18 +46,30 @@ impl Rule for RedefinedFunction {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
         let mut scopes = None;
-        for list in tree.root().descendants().filter(|n| n.kind() == BLOCK || n.kind() == MODULE) {
-            let definitions: Vec<(SyntaxNode<'_>, SyntaxToken<'_>)> =
-                list.children().filter_map(|n| Some((n, definition(n)?))).collect();
+        let mut lists: Vec<SyntaxNode<'_>> = cx.nodes_of(MODULE).chain(cx.nodes_of(BLOCK)).collect();
+        lists.sort_unstable_by_key(|n| n.id().0);
+        let mut definitions: Vec<(SyntaxNode<'_>, SyntaxToken<'_>)> = Vec::new();
+        // For each definition, the next one of the same name.
+        let mut next: Vec<Option<usize>> = Vec::new();
+        let mut last: HashMap<&[u8], usize> = HashMap::new();
+        for list in lists {
+            definitions.clear();
+            definitions.extend(list.children().filter_map(|n| Some((n, definition(n)?))));
+            if definitions.len() < 2 {
+                continue;
+            }
+            next.clear();
+            next.resize(definitions.len(), None);
+            last.clear();
+            for (at, (_, name)) in definitions.iter().enumerate().rev() {
+                next[at] = last.insert(name.text(), at);
+            }
             for (at, &(first, name)) in definitions.iter().enumerate() {
                 if first.child(DECORATOR).is_some() || name.text() == b"_" {
                     continue;
                 }
-                let Some(&(second, again)) =
-                    definitions[at + 1..].iter().find(|(_, n)| n.text() == name.text())
-                else {
+                let Some((second, again)) = next[at].map(|i| definitions[i]) else {
                     continue;
                 };
                 let scopes = scopes.get_or_insert_with(|| Scopes::of(cx));

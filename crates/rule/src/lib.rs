@@ -10,6 +10,7 @@ use std::any::{Any, TypeId};
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::panic::{self, AssertUnwindSafe};
+use std::path::Path;
 use std::rc::Rc;
 
 pub mod testing;
@@ -20,7 +21,7 @@ use tx0_diagnostics::{
     Applicability, Edit, Finding, Fix, IdentityParts, Label, LineIndex, Severity, Span, identity,
 };
 use tx0_fingerprint::Fingerprint;
-use tx0_syntax::{Language, NodeId, SyntaxKind, SyntaxNode, SyntaxTree, TriviaClass};
+use tx0_syntax::{Language, NodeId, SyntaxKind, SyntaxNode, SyntaxToken, SyntaxTree, TriviaClass};
 
 /// A check that looks at one file at a time.
 pub trait Rule: Send + Sync {
@@ -84,6 +85,38 @@ impl LanguagePack {
     }
 }
 
+/// What a pack knows of the files of a tree beyond their text, such as the translation unit
+/// a C file is compiled in, with its headers and flags. One is made for each check of a tree
+/// and shared by the threads that check its files.
+pub trait Environment: Send + Sync {
+    /// Whether [`Environment::view`] may give a view of the file, so that the text of files it
+    /// does not cover is read only when the cache does not hold their analysis.
+    fn covers(&self, path: &str) -> bool;
+
+    /// The view of a file that its rules are given besides its text, or `None` if they see
+    /// only the text. The view's fingerprint becomes part of the file's cache key, so it must
+    /// cover everything the view was made from other than the text.
+    fn view(&self, path: &str, text: &str) -> Option<View>;
+}
+
+/// Makes the [`Environment`] of a tree from its root, or `None` if the tree has nothing
+/// for the pack to use.
+pub type EnvironmentFor = fn(&Path) -> Option<Box<dyn Environment>>;
+
+/// What an [`Environment`] adds to the analysis of one file.
+pub struct View {
+    /// Everything the view depends on besides the file's text.
+    pub fingerprint: Fingerprint,
+    /// What the rules get from [`Context::view`]; only the pack that made it knows its type.
+    pub data: Box<dyn Any + Send>,
+}
+
+impl std::fmt::Debug for View {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("View").field("fingerprint", &self.fingerprint).finish_non_exhaustive()
+    }
+}
+
 /// What a rule sees while it checks one file.
 pub struct Context<'a> {
     path: &'a str,
@@ -98,6 +131,7 @@ pub struct Context<'a> {
     occurrences: BTreeMap<Fingerprint, u32>,
     facts: &'a Facts,
     project: Option<&'a str>,
+    view: Option<&'a (dyn Any + Send)>,
 }
 
 /// Facts about one file that several rules need, such as what its names refer to. Each is
@@ -139,10 +173,24 @@ impl<'a> Context<'a> {
         self.project
     }
 
+    /// What the pack's [`Environment`] knows of the file besides its text, if anything.
+    #[must_use]
+    pub fn view(&self) -> Option<&'a (dyn Any + Send)> {
+        self.view
+    }
+
     /// The source text of a node.
     #[must_use]
     pub fn text_of(&self, node: SyntaxNode<'_>) -> &'a str {
         let range = node.text_range();
+        self.text.get(range.start as usize..range.end as usize).unwrap_or("")
+    }
+
+    /// The source text of a token, as a string slice of the file without copying, where
+    /// [`SyntaxToken::text`](tx0_syntax::SyntaxToken::text) gives bytes.
+    #[must_use]
+    pub fn token_text(&self, token: SyntaxToken<'_>) -> &'a str {
+        let range = token.text_range();
         self.text.get(range.start as usize..range.end as usize).unwrap_or("")
     }
 
@@ -157,7 +205,7 @@ impl<'a> Context<'a> {
     }
 
     /// A fact about the file, computed by `make` the first time any rule asks for a fact of
-    /// this type. `make` must depend only on the tree.
+    /// this type. `make` must depend only on the tree and on the [`Context::view`].
     pub fn shared<T: 'static>(&self, make: impl FnOnce(&'a SyntaxTree) -> T) -> Rc<T> {
         let id = TypeId::of::<T>();
         let known = self.facts.computed.borrow().iter().find(|(t, _)| *t == id).map(|(_, f)| Rc::clone(f));
@@ -367,15 +415,28 @@ pub fn analyze_in(
     text: &str,
     projects: &[Option<String>],
 ) -> Analysis {
+    analyze_with_view(pack, rules, path, text, projects, None)
+}
+
+/// [`analyze_in`] with the view an [`Environment`] gives of the file.
+#[must_use]
+pub fn analyze_with_view(
+    pack: &LanguagePack,
+    rules: &[(&dyn Rule, &Effective)],
+    path: &str,
+    text: &str,
+    projects: &[Option<String>],
+    view: Option<&View>,
+) -> Analysis {
     if (pack.generated)(text) {
         return Analysis::default();
     }
     let tree = (pack.parse)(text.as_bytes());
-    analyze_tree(pack, rules, path, text, &tree, projects)
+    analyze_tree(pack, rules, path, text, &tree, projects, view)
 }
 
-/// [`analyze_in`], and the measures of the file from the same syntax tree. Generated files
-/// have no measures.
+/// [`analyze_with_view`], and the measures of the file from the same syntax tree. Generated
+/// files have no measures.
 #[must_use]
 pub fn analyze_measured(
     pack: &LanguagePack,
@@ -383,13 +444,14 @@ pub fn analyze_measured(
     path: &str,
     text: &str,
     projects: &[Option<String>],
+    view: Option<&View>,
 ) -> (Analysis, Option<tx0_metrics::FileMeasures>) {
     if (pack.generated)(text) {
         return (Analysis::default(), None);
     }
     let tree = (pack.parse)(text.as_bytes());
     let measures = tx0_metrics::measure(&tree, &pack.symbol);
-    (analyze_tree(pack, rules, path, text, &tree, projects), Some(measures))
+    (analyze_tree(pack, rules, path, text, &tree, projects, view), Some(measures))
 }
 
 fn analyze_tree(
@@ -399,6 +461,7 @@ fn analyze_tree(
     text: &str,
     tree: &SyntaxTree,
     projects: &[Option<String>],
+    view: Option<&View>,
 ) -> Analysis {
     let facts = Facts::default();
     let mut findings = Vec::new();
@@ -421,6 +484,7 @@ fn analyze_tree(
             occurrences: BTreeMap::new(),
             facts: &facts,
             project: projects.get(i).and_then(Option::as_deref),
+            view: view.map(|v| v.data.as_ref()),
         };
         // A rule that panics loses its findings in this file, not the check: the others
         // keep theirs, and the failure is reported where it happened.

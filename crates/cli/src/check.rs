@@ -29,7 +29,7 @@ pub(crate) fn checker() -> Checker {
     let mut packs =
         vec![tx0_go_rules::pack(), tx0_python_rules::pack(), tx0_java_rules::pack(), tx0_c_rules::pack()];
     packs.extend(tx0_ts_rules::packs());
-    Checker::new(packs)
+    Checker::new(packs).with_environment("c", tx0_c_rules::environment)
 }
 
 /// A tree with its configuration and, when no other process holds it, the cache.
@@ -89,27 +89,18 @@ impl<'a> Tree<'a> {
         let mut report = timed(self.context, "check", || self.checker.check(&self.request(files)))
             .map_err(|e| Error::Io(self.root.clone(), e))?;
         report.findings.extend(crate::quality::duplicate_findings(self, index.entries(), scope)?);
-        tx0_diagnostics::sort_findings(&mut report.findings);
-        self.sync();
-        let mut all = report.findings.clone();
-        all.extend(report.problems.iter().cloned());
-        tx0_diagnostics::sort_findings(&mut all);
-        let paths: BTreeSet<&str> = all.iter().map(|f| f.path.as_str()).collect();
-        // A text is kept only if it is the one the findings were made from: a file that has
-        // changed since would put their spans in the wrong places.
-        let mut texts = BTreeMap::new();
-        let mut changed = BTreeSet::new();
-        for path in paths {
-            let Ok(bytes) = fs::read(self.root.join(path)) else { continue };
-            if report.contents.get(path) != Some(&tx0_check::content_fingerprint(&bytes)) {
-                changed.insert(path.to_owned());
-                continue;
-            }
-            if let Ok(text) = String::from_utf8(bytes) {
-                texts.insert(path.to_owned(), text);
-            }
-        }
-        let ids = finding_ids(&all);
+        timed(self.context, "sync cache", || self.sync());
+        let all = timed(self.context, "merge findings", || {
+            let mut all = std::mem::take(&mut report.findings);
+            all.append(&mut report.problems);
+            tx0_diagnostics::sort_findings(&mut all);
+            all
+        });
+        let (texts, changed) = timed(self.context, "read sources", || {
+            let paths: BTreeSet<&str> = all.iter().map(|f| f.path.as_str()).collect();
+            read_all(&self.root, &paths.into_iter().collect::<Vec<_>>(), &report.contents)
+        });
+        let ids = timed(self.context, "finding ids", || finding_ids(&all));
         Ok(Checked { report, all, ids, texts, changed, scope: scope.to_vec(), since: None })
     }
 
@@ -131,8 +122,50 @@ impl<'a> Tree<'a> {
     }
 }
 
+/// Reads the files at `paths` below `root` on all cores; files that cannot be read as text
+/// are left out. A text is kept only if it is the one the findings were made from, by its
+/// fingerprint in `contents`: a file that has changed since would put their spans in the
+/// wrong places, and is listed apart.
+fn read_all(
+    root: &Path,
+    paths: &[&str],
+    contents: &BTreeMap<String, tx0_fingerprint::Fingerprint>,
+) -> (BTreeMap<String, String>, BTreeSet<String>) {
+    let threads = thread::available_parallelism().map_or(1, usize::from).min(paths.len().div_ceil(64)).max(1);
+    let chunk = paths.len().div_ceil(threads).max(1);
+    thread::scope(|scope| {
+        let parts: Vec<_> = paths
+            .chunks(chunk)
+            .map(|part| {
+                scope.spawn(move || {
+                    let mut texts = Vec::new();
+                    let mut changed = Vec::new();
+                    for path in part {
+                        let Ok(bytes) = fs::read(root.join(path)) else { continue };
+                        if contents.get(*path) != Some(&tx0_check::content_fingerprint(&bytes)) {
+                            changed.push((*path).to_owned());
+                        } else if let Ok(text) = String::from_utf8(bytes) {
+                            texts.push(((*path).to_owned(), text));
+                        }
+                    }
+                    (texts, changed)
+                })
+            })
+            .collect();
+        let mut texts = BTreeMap::new();
+        let mut changed = BTreeSet::new();
+        for part in parts {
+            let (t, c) = part.join().expect("reading threads do not panic");
+            texts.extend(t);
+            changed.extend(c);
+        }
+        (texts, changed)
+    })
+}
+
 /// Everything a check of a tree produced, with the texts of the files that have findings.
 pub(crate) struct Checked {
+    /// The counts and file lists of the check; its findings and problems are in `all`.
     pub(crate) report: Report,
     /// Findings and problems with suppressions, sorted.
     pub(crate) all: Vec<Finding>,
@@ -189,9 +222,10 @@ pub(crate) fn run(
     let rules = checker();
     let tree = Tree::open(&target.root, &rules, context, options.tier)?;
     let checked = report::check(&tree, &target.scope, options)?;
-    let outcome = report::select(&tree, &checked, options)?;
-    let rendered = report::render(&tree, &checked, &outcome, options.format);
-    out.write_all(rendered.as_bytes()).map_err(|e| Error::Io(PathBuf::from("<output>"), e))?;
+    let outcome = timed(context, "select", || report::select(&tree, &checked, options))?;
+    let rendered = timed(context, "render", || report::render(&tree, &checked, &outcome, options.format));
+    timed(context, "write", || out.write_all(rendered.as_bytes()))
+        .map_err(|e| Error::Io(PathBuf::from("<output>"), e))?;
     if outcome.summary.passed() { Ok(()) } else { Err(Error::Gate(outcome.summary.gate.unwrap_or_default())) }
 }
 

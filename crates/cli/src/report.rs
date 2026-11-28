@@ -1,6 +1,7 @@
 //! What a check reports: which findings, compared with what, whether they pass the gate,
 //! and how they are written.
 
+use std::borrow::Cow;
 use std::fmt::Write as _;
 use std::fs;
 
@@ -173,7 +174,7 @@ pub(crate) fn check(tree: &Tree<'_>, scope: &[String], options: &Options) -> Res
 pub(crate) fn select(tree: &Tree<'_>, checked: &Checked, options: &Options) -> Result<Outcome, Error> {
     let state = State::for_root(&tree.root, tree.context)?;
     let previous = if options.delta { crate::last::load(&state.last) } else { None };
-    crate::last::save(&state.last, checked);
+    crate::timed(tree.context, "save last run", || crate::last::save(&state.last, checked));
 
     let mut kept: Vec<usize> = (0..checked.all.len()).collect();
     if let Some(since) = &options.since {
@@ -199,8 +200,7 @@ pub(crate) fn select(tree: &Tree<'_>, checked: &Checked, options: &Options) -> R
         kept.retain(|&i| checked.all[i].severity <= level);
     }
 
-    let reported: Vec<Finding> = kept.iter().map(|&i| checked.all[i].clone()).collect();
-    let mut summary = Summary::of(&reported);
+    let mut summary = Summary::of(kept.iter().map(|&i| &checked.all[i]));
     summary.known = known;
     summary.gate = Some(tree.config.gate.failures(summary.errors, summary.warnings, summary.notes));
 
@@ -253,8 +253,17 @@ fn load_baseline(tree: &Tree<'_>, file: Option<&str>) -> Result<Baseline, Error>
 
 /// The report in a format.
 pub(crate) fn render(tree: &Tree<'_>, checked: &Checked, outcome: &Outcome, format: Format) -> String {
-    let findings: Vec<Finding> = outcome.shown.iter().map(|&i| checked.all[i].clone()).collect();
-    let ids: Vec<String> = outcome.shown.iter().map(|&i| checked.ids[i].clone()).collect();
+    // Usually every finding is shown, in order, and nothing needs to be copied.
+    let everything =
+        outcome.shown.len() == checked.all.len() && outcome.shown.iter().enumerate().all(|(k, &i)| k == i);
+    let (findings, ids): (Cow<'_, [Finding]>, Cow<'_, [String]>) = if everything {
+        (Cow::Borrowed(&checked.all), Cow::Borrowed(&checked.ids))
+    } else {
+        (
+            outcome.shown.iter().map(|&i| checked.all[i].clone()).collect(),
+            outcome.shown.iter().map(|&i| checked.ids[i].clone()).collect(),
+        )
+    };
     let sources = checked.sources();
     match format {
         Format::Agent => {

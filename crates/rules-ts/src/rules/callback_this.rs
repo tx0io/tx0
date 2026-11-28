@@ -54,6 +54,11 @@ impl Rule for CallbackThis {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
+        // Only callbacks written with `function` have a `this` of their own.
+        let text = cx.text();
+        if !text.contains("function") {
+            return;
+        }
         for call in cx.nodes_of(CALL_EXPR) {
             if !callee_name(call).is_some_and(|m| METHODS.contains(&m))
                 || call.first_child().and_then(member).is_none()

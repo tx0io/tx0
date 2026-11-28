@@ -40,7 +40,7 @@ pub use body::{
     Block, BlockId, Body, BodyFlags, BodyKind, Call, Callee, Capture, Constant, Def, Edge, EdgeKind, FuncKey,
     Inst, OpKind, Param, ParamKind, Place, Span, Sym, Terminator, ValueId, ValueInfo,
 };
-pub use builder::{BuildError, Builder, Var};
+pub use builder::{BuildError, Builder, STEP_LIMIT, Var};
 pub use dom::{Dominators, reverse_postorder};
 pub use hash::BODY_DOMAIN;
 pub use verify::{VerifyError, verify};

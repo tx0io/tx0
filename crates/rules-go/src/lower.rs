@@ -34,6 +34,7 @@
 // Lowering names most node kinds; importing them all reads better than listing them.
 #![allow(clippy::wildcard_imports)]
 
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
@@ -101,13 +102,21 @@ fn lower_file(tree: &SyntaxTree, scopes: &Scopes<'_>) -> Lowered {
         .and_then(|p| p.child_token(IDENT))
         .map(|t| String::from_utf8_lossy(t.text()).into_owned())
         .unwrap_or_default();
-    let mut shared = Shared { scopes, package, cells: HashSet::new(), out: Vec::new() };
+    let mut shared = Shared {
+        scopes,
+        package,
+        cells: HashSet::new(),
+        errors: Vec::new(),
+        defers: Vec::new(),
+        out: Vec::new(),
+    };
     let mut inits = 0;
     for item in root.children().filter(|n| n.kind() == FUNC_DECL) {
         if item.child(BLOCK).is_none() {
             continue;
         }
         shared.cells = cells(scopes, item);
+        (shared.errors, shared.defers) = scan(item);
         let mut path = function_path(item);
         if path == "init" {
             inits += 1;
@@ -163,13 +172,8 @@ fn is_local(kind: DeclKind) -> bool {
 /// is taken, and those captured by a literal and assigned besides their declaration, or
 /// named results that a literal captures, which every `return` assigns.
 fn cells(scopes: &Scopes<'_>, func: SyntaxNode<'_>) -> HashSet<TokenId> {
-    let functions: Vec<std::ops::Range<u32>> = func
-        .descendants()
-        .filter(|n| n.kind() == FUNC_DECL || n.kind() == FUNC_LIT)
-        .map(SyntaxNode::token_ids)
-        .collect();
-    // The innermost function containing a token: the one that starts last.
-    let owner = |token: TokenId| functions.iter().rposition(|r| r.contains(&token.0));
+    let owners = Owners::new(func);
+    let owner = |token: TokenId| owners.of(token);
     let (mut captured, mut written, mut cells) = (HashSet::new(), HashSet::new(), HashSet::new());
     for name in func.descendants().filter(|n| n.kind() == NAME) {
         let Target::Decl(decl) = scopes.resolve(name) else { continue };
@@ -212,12 +216,86 @@ fn cells(scopes: &Scopes<'_>, func: SyntaxNode<'_>) -> HashSet<TokenId> {
     cells
 }
 
+/// The innermost function or literal that contains each token of a function, found in
+/// one sweep over its tokens.
+struct Owners {
+    start: u32,
+    /// For each token, the position of its innermost function in preorder, or `u32::MAX`.
+    owner: Vec<u32>,
+}
+
+impl Owners {
+    fn new(func: SyntaxNode<'_>) -> Self {
+        let tokens = func.token_ids();
+        let mut owner = vec![u32::MAX; tokens.len()];
+        let functions: Vec<std::ops::Range<u32>> = func
+            .descendants()
+            .filter(|n| n.kind() == FUNC_DECL || n.kind() == FUNC_LIT)
+            .map(SyntaxNode::token_ids)
+            .collect();
+        // Functions in preorder start in token order; a stack holds those that are open.
+        let mut open: Vec<(u32, u32)> = Vec::new();
+        let mut next = 0;
+        for token in tokens.clone() {
+            while open.last().is_some_and(|&(end, _)| end <= token) {
+                open.pop();
+            }
+            while next < functions.len() && functions[next].start <= token {
+                if functions[next].end > token {
+                    open.push((functions[next].end, u32::try_from(next).unwrap_or(u32::MAX)));
+                }
+                next += 1;
+            }
+            if let Some(&(_, index)) = open.last() {
+                owner[(token - tokens.start) as usize] = index;
+            }
+        }
+        Self { start: tokens.start, owner }
+    }
+
+    fn of(&self, token: TokenId) -> Option<u32> {
+        let index = token.0.checked_sub(self.start)? as usize;
+        self.owner.get(index).copied().filter(|&o| o != u32::MAX)
+    }
+}
+
+/// The `ERROR` nodes of a function, and its `defer` statements with the function or
+/// literal each belongs to, sorted by that, from one walk over its nodes.
+fn scan(func: SyntaxNode<'_>) -> (Vec<u32>, Vec<(u32, NodeId)>) {
+    let nodes = func.tree().nodes();
+    let (mut errors, mut defers) = (Vec::new(), Vec::new());
+    // The functions around the current node: their ids and where their subtrees end.
+    let mut open: Vec<(u32, u32)> = Vec::new();
+    for node in func.descendants() {
+        let id = node.id().0;
+        while open.last().is_some_and(|&(_, end)| end <= id) {
+            open.pop();
+        }
+        let kind = node.kind();
+        if kind == SyntaxKind::ERROR {
+            errors.push(id);
+        } else if kind == DEFER_STMT {
+            if let Some(&(owner, _)) = open.last() {
+                defers.push((owner, node.id()));
+            }
+        } else if kind == FUNC_DECL || kind == FUNC_LIT {
+            open.push((id, nodes[node.id().index()].subtree_end));
+        }
+    }
+    defers.sort_by_key(|&(owner, _)| owner);
+    (errors, defers)
+}
+
 /// What all bodies of a file share while they are lowered.
 struct Shared<'a, 'r> {
     scopes: &'r Scopes<'a>,
     package: String,
     /// The variables that need cells, for the function being lowered and its literals.
     cells: HashSet<TokenId>,
+    /// The `ERROR` nodes of that function, in preorder.
+    errors: Vec<u32>,
+    /// Its `defer` statements, by the function or literal they belong to.
+    defers: Vec<(u32, NodeId)>,
     out: Vec<LoweredBody>,
 }
 
@@ -274,6 +352,8 @@ struct Fn<'a, 'r, 's> {
     closures: u32,
     fallthrough: Option<BlockId>,
     depth: u32,
+    /// A buffer for symbol texts.
+    scratch: String,
 }
 
 impl<'a, 'r, 's> Fn<'a, 'r, 's> {
@@ -302,11 +382,14 @@ impl<'a, 'r, 's> Fn<'a, 'r, 's> {
             closures: 0,
             fallthrough: None,
             depth: 0,
+            scratch: String::new(),
         };
         f.cur = f.b.entry();
         let tokens = node.token_ids().len();
         f.b.reserve(tokens / 2, tokens / 16);
-        if node.descendants().any(|n| n.kind() == SyntaxKind::ERROR) {
+        let subtree = node.id().0..node.tree().nodes()[node.id().index()].subtree_end;
+        let first_error = f.shared.errors.partition_point(|&e| e < subtree.start);
+        if f.shared.errors.get(first_error).is_some_and(|e| subtree.contains(e)) {
             f.b.set_flag(BodyFlags::SYNTAX_ERRORS);
             f.b.set_flag(BodyFlags::OPAQUE);
         }
@@ -364,15 +447,14 @@ impl<'a, 'r, 's> Fn<'a, 'r, 's> {
         self.b.constant(self.cur, value, at)
     }
 
-    fn token_name(&self, token: TokenId) -> String {
-        String::from_utf8_lossy(self.node.tree().token(token).text()).into_owned()
+    fn token_name(&self, token: TokenId) -> Cow<'a, str> {
+        String::from_utf8_lossy(self.node.tree().token(token).text())
     }
 
     fn declare_local(&mut self, token: TokenId, value: ValueId, at: Span) {
-        let name = self.token_name(token);
         let var = match self.slots.get(&token) {
             Some(Slot::Value(var) | Slot::Cell(var)) => *var,
-            None => self.b.new_var(&name),
+            None => self.b.new_var(&self.token_name(token)),
         };
         if self.shared.cells.contains(&token) {
             let cell = self.b.alloc(self.cur, None, at);
@@ -444,7 +526,7 @@ impl<'a, 'r, 's> Fn<'a, 'r, 's> {
                     self.b.add_param("_", kind, span(decl));
                 }
                 for name in names {
-                    let text = String::from_utf8_lossy(name.text()).into_owned();
+                    let text = String::from_utf8_lossy(name.text());
                     let value = self.b.add_param(&text, kind, span(decl));
                     if text != "_" {
                         self.declare_local(name.id(), value, span(decl));
@@ -481,16 +563,16 @@ impl<'a, 'r, 's> Fn<'a, 'r, 's> {
     }
 
     /// The `defer` statements of this body, not of literals inside it.
-    fn defers(&self) -> Vec<SyntaxNode<'a>> {
+    fn defers(&self) -> impl Iterator<Item = SyntaxNode<'a>> + use<'a, '_> {
         let node = self.node;
-        node.descendants()
-            .filter(|n| n.kind() == DEFER_STMT)
-            .filter(|n| n.ancestors().find(|a| a.kind() == FUNC_LIT || a.kind() == FUNC_DECL) == Some(node))
-            .collect()
+        let defers = &self.shared.defers;
+        let start = defers.partition_point(|&(owner, _)| owner < node.id().0);
+        let end = defers.partition_point(|&(owner, _)| owner <= node.id().0);
+        defers[start..end].iter().map(move |&(_, id)| node.tree().node(id))
     }
 
     fn prepare_defers(&mut self) {
-        if self.defers().is_empty() {
+        if self.defers().next().is_none() {
             return;
         }
         let node = self.node;
@@ -502,7 +584,7 @@ impl<'a, 'r, 's> Fn<'a, 'r, 's> {
     /// or a function named by a plain identifier, which may. Method calls, functions of
     /// other packages and builtins are taken not to.
     fn may_recover(&self) -> bool {
-        self.defers().into_iter().any(|stmt| {
+        self.defers().any(|stmt| {
             let Some(callee) =
                 stmt.child(CALL_EXPR).and_then(tx0_syntax::SyntaxNode::first_child).map(unparen)
             else {
@@ -596,6 +678,10 @@ impl<'a> Fn<'a, '_, '_> {
     }
 
     fn statement(&mut self, stmt: SyntaxNode<'a>, label: Option<NodeId>) {
+        if self.b.exhausted() {
+            // The body is too large; finishing it fails and it is lowered as opaque.
+            return;
+        }
         if self.depth >= MAX_DEPTH {
             self.reads(stmt);
             return;
@@ -1459,18 +1545,34 @@ impl<'a> Fn<'a, '_, '_> {
 
     /// The symbol of a package-level name of this package.
     fn global(&mut self, name: SyntaxNode<'_>) -> tx0_ir::Sym {
-        let text = format!("{}.{}", self.shared.package, String::from_utf8_lossy(name.text()));
-        self.b.intern(&text)
+        let package = std::mem::take(&mut self.shared.package);
+        let sym = self.qualified(package.as_bytes(), name.text());
+        self.shared.package = package;
+        sym
     }
 
     /// The symbol of `pkg.Member` when `pkg` is an import, with the import path.
     fn imported(&mut self, selector: SyntaxNode<'_>) -> Option<tx0_ir::Sym> {
         let (path, member) = self.shared.scopes.imported(selector)?;
-        let text = format!("{}.{}", String::from_utf8_lossy(path), String::from_utf8_lossy(member));
-        Some(self.b.intern(&text))
+        Some(self.qualified(path, member))
+    }
+
+    /// The symbol `qualifier.name`, built in a buffer that is kept between calls.
+    fn qualified(&mut self, qualifier: &[u8], name: &[u8]) -> tx0_ir::Sym {
+        let mut text = std::mem::take(&mut self.scratch);
+        text.clear();
+        text.push_str(&String::from_utf8_lossy(qualifier));
+        text.push('.');
+        text.push_str(&String::from_utf8_lossy(name));
+        let sym = self.b.intern(&text);
+        self.scratch = text;
+        sym
     }
 
     fn expr(&mut self, node: SyntaxNode<'a>) -> ValueId {
+        if self.b.exhausted() {
+            return self.opaque("expression", Vec::new(), span(node));
+        }
         if self.depth >= MAX_DEPTH {
             return self.reads(node);
         }

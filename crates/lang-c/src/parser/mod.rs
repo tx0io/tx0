@@ -116,6 +116,7 @@ impl<'p> P<'p, '_> {
 
     /// The kind of the grammar token at `index`; EOF past the end.
     fn kind_at(&self, index: usize) -> SyntaxKind {
+        #[cfg(debug_assertions)]
         self.scanned.set(self.scanned.get() + 1);
         self.tokens.kinds.get(index).copied().unwrap_or(SyntaxKind::EOF)
     }

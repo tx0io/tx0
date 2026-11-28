@@ -30,7 +30,7 @@ touches.
 
 **Status:** early. The engine and the Go,
 Python, JavaScript, TypeScript, Java and C packs work end to end, in the terminal, in editors
-and for coding agents, with 1183 rules so far. Other languages and most rules are still to
+and for coding agents, with 1258 rules so far. Other languages and most rules are still to
 come. Releases are alphas for now.
 
 <p align="center">
@@ -309,10 +309,10 @@ Each tier includes the ones before it. Without a `tx0.toml`, the `default` tier 
 
 | Tier | Rules | What it adds |
 |---|---|---|
-| `default` | 353 | Bugs with measured precision |
-| `recommended` | +401 | Likely bugs, resource and performance problems |
-| `strict` | +426 | Code that can be written more plainly |
-| `all` | 1183 | Every rule, with 3 that only this tier adds |
+| `default` | 378 | Bugs with measured precision |
+| `recommended` | +423 | Likely bugs, resource and performance problems |
+| `strict` | +454 | Code that can be written more plainly |
+| `all` | 1258 | Every rule, with 3 that only this tier adds |
 
 The rules, their tiers and what each finds are listed in [docs/rules.md](docs/rules.md).
 
@@ -375,8 +375,10 @@ happens, it writes nothing and uses no processor time. The process peaked at 422
 are numbers from a release build on the laptop above, with a load average around 17 from
 other work; `tx0 --timings ui` prints them for your own trees when it ends.
 
-`tx0 check --timings` prints where the time goes, and `cargo xtask bench <dir>...` measures
-`tx0 status` on your own trees.
+`tx0 check --timings` prints where the time goes. `cargo xtask bench check <dir>...` measures
+cold and warm `tx0 check` on your own trees, `cargo xtask bench <dir>...` measures
+`tx0 status`, and `cargo xtask bench` checks the budgets of single stages on the sample
+files of the repository, as CI does.
 
 ## Principles
 

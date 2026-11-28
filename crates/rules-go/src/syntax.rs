@@ -333,8 +333,7 @@ pub(crate) fn code_lines(text: &str, node: SyntaxNode<'_>) -> usize {
     let text = text.as_bytes();
     let mut lines = 0;
     let mut previous_end: Option<usize> = None;
-    for token in node.tokens().filter(|t| !t.text().is_empty()) {
-        let range = token.text_range();
+    for range in node.tokens().map(tx0_syntax::SyntaxToken::text_range).filter(|r| r.start != r.end) {
         let (start, end) = (range.start as usize, range.end as usize);
         match previous_end {
             None => lines = 1,
@@ -514,6 +513,16 @@ pub(crate) fn changed_besides(function: SyntaxNode<'_>, name: &[u8], declared: u
             parent.parent().is_some_and(|p| p.kind() == SHORT_VAR_DECL) && n.text_range().start == declared;
         changes && !declaration
     })
+}
+
+/// The nodes of several kinds, in text order with parents before their children, as a walk
+/// of the whole tree would meet them, from the kind index.
+pub(crate) fn nodes_of_kinds<'a>(cx: &Context<'a>, kinds: &[SyntaxKind]) -> Vec<SyntaxNode<'a>> {
+    let mut nodes: Vec<SyntaxNode<'a>> = kinds.iter().flat_map(|&k| cx.nodes_of(k)).collect();
+    if kinds.len() > 1 {
+        nodes.sort_unstable_by_key(|n| n.id().0);
+    }
+    nodes
 }
 
 #[cfg(test)]

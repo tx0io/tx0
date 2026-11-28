@@ -77,7 +77,7 @@ impl Rule for HardcodedCredential {
             }
         }
         for (name, value) in found {
-            if !credential_name(name) || !credential_value(value) {
+            if !string_literal(value) || !credential_name(name) || !credential_value(value) {
                 continue;
             }
             let name = String::from_utf8_lossy(name);
@@ -101,6 +101,12 @@ fn credential_name(name: &[u8]) -> bool {
         "length", "len", "flag", "param", "chars", "magic", "setting", "kind",
     ];
     WORDS.iter().any(|w| lower.contains(w)) && !about.iter().any(|a| lower.ends_with(a))
+}
+
+/// Whether a value is a string literal, the first thing [`credential_value`] asks.
+fn string_literal(value: SyntaxNode<'_>) -> bool {
+    let value = unparen(value);
+    value.kind() == LITERAL && value.child_token(STRING).is_some()
 }
 
 /// Whether a value is a string literal that could be a real credential.
