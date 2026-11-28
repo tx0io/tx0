@@ -451,6 +451,7 @@ finds and why it is precise.
 
 | Rule | Tier | Level | Tags | Finds |
 |---|---|---|---|---|
+| `tx0/ts:absolute-import-path` | default | warning | bug | a module is imported by an absolute path of one machine, such as `/home/...` or `C:\...` |
 | `tx0/ts:accessor-recursion` | default | error | bug | a getter reads or a setter writes its own property, which recurses without end |
 | `tx0/ts:action-in-wait-for` | default | warning | bug | a callback of `waitFor` fires events, which it repeats every time it retries |
 | `tx0/ts:assertion-compares-value-to-itself` | default | warning | bug | an assertion compares a value with itself, so it always passes |
@@ -483,6 +484,7 @@ finds and why it is precise.
 | `tx0/ts:expect-without-matcher` | default | warning | bug | an `expect(...)` chain ends without a matcher, so it asserts nothing |
 | `tx0/ts:fire-event-on-promise` | default | warning | bug | `fireEvent` is given the promise of a `findBy` query instead of the element |
 | `tx0/ts:focused-test` | default | warning | bug | a test or suite is marked with `.only`, so the other tests of the file do not run |
+| `tx0/ts:get-request-with-body` | default | warning | bug | `fetch` or `Request` is given a body for a GET or HEAD request, which throws |
 | `tx0/ts:getter-without-return` | default | warning | bug | a getter has no `return`, so reading the property gives `undefined` |
 | `tx0/ts:global-assign` | default | warning | bug | a built-in global is assigned another value |
 | `tx0/ts:global-regex-in-query` | default | warning | bug | a Testing Library query is given a regular expression with the `g` flag, which matches only every other time |
@@ -498,6 +500,8 @@ finds and why it is precise.
 | `tx0/ts:lowercase-tag-names-local-component` | default | warning | bug | a JSX tag in lower case has the name of a component of the file, but renders an HTML element of that name |
 | `tx0/ts:membership-test-misuse` | default | warning | bug | the right side of `in` or `instanceof` is a value the operator cannot test against |
 | `tx0/ts:memo-without-dependencies` | default | warning | bug | `useMemo` or `useCallback` is called without a dependency list, so it recomputes on every render |
+| `tx0/ts:memoize-ignores-extra-arguments` | default | warning | bug | a function with several parameters is memoized by Lodash or Underscore without a resolver, so only the first argument is the cache key |
+| `tx0/ts:mnemonic-phrase-literal` | default | error | security | a wallet recovery phrase is written into the source |
 | `tx0/ts:namespace-object-call` | default | error | bug | a built-in namespace object such as `Math` or `JSON` is called like a function, which throws |
 | `tx0/ts:nan-equality-test` | default | warning | bug | a value is compared with NaN, which equals nothing |
 | `tx0/ts:negative-zero-comparison` | default | warning | bug | a value is compared with `-0`, which comparisons do not tell from `0` |
@@ -534,6 +538,7 @@ finds and why it is precise.
 | `tx0/ts:unsafe-finally` | default | warning | bug | `return`, `break` or `continue` leaves a `finally` block |
 | `tx0/ts:unsafe-negation` | default | warning | bug | `!` negates the left operand of `in` or `instanceof` instead of the test |
 | `tx0/ts:unsafe-optional-chaining` | default | warning | bug | a `?.` chain ends where `undefined` throws a `TypeError` |
+| `tx0/ts:unsafe-referrer-policy` | default | warning | security | the referrer policy sends the full URL of pages to other sites, also over plain HTTP |
 | `tx0/ts:unthrown-error` | default | warning | bug | an error is created and dropped instead of thrown |
 | `tx0/ts:use-before-declaration` | default | error | bug | a `let`, `const` or class is used before its declaration runs, which throws |
 | `tx0/ts:useless-catch` | default | warning | smell | a `catch` clause only throws the error it caught again |
@@ -557,6 +562,7 @@ finds and why it is precise.
 | `tx0/ts:callback-this` | recommended | warning | bug | a function expression given to an array method uses `this`, which is `undefined` there |
 | `tx0/ts:case-count` | recommended | warning | maintainability | a switch has more cases than the configured maximum |
 | `tx0/ts:case-scoped-declaration` | recommended | warning | bug | a `let`, `const`, function or class is declared directly in a `case` and is visible in every other one |
+| `tx0/ts:cdn-asset-without-hash` | recommended | warning | security | a script or stylesheet is loaded from another site without an `integrity` hash |
 | `tx0/ts:children-prop` | recommended | warning | smell | children are passed through a `children` attribute instead of between the tags |
 | `tx0/ts:cipher-without-iv` | recommended | warning | security, cwe-329 | `createCipher` derives key and IV from a password, without salt |
 | `tx0/ts:cleartext-request` | recommended | warning | security, cwe-319 | a request is sent to an `http://` or `ws://` address |
@@ -573,6 +579,7 @@ finds and why it is precise.
 | `tx0/ts:cors-any-origin` | recommended | warning | security, cwe-942 | the CORS policy lets every website read the responses |
 | `tx0/ts:csp-unsafe-source` | recommended | warning | security, cwe-693 | a content security policy allows inline script or `eval` |
 | `tx0/ts:debounce-recreated-each-render` | recommended | warning | bug | a component creates a debounced or throttled function on every render, so the delay never takes effect |
+| `tx0/ts:debug-error-handler` | recommended | warning | security | an Express app installs the development error handler, which sends stack traces to clients |
 | `tx0/ts:declaration-reassign` | recommended | warning | bug | the name of a function or class declaration is assigned another value |
 | `tx0/ts:deep-function-nesting` | recommended | warning | maintainability | functions are nested inside each other deeper than the configured maximum |
 | `tx0/ts:default-before-case` | recommended | warning | style | a `default` clause is followed by a `case` clause |
@@ -616,7 +623,9 @@ finds and why it is precise.
 | `tx0/ts:jwt-none-algorithm` | recommended | warning | security, cwe-347 | a JSON web token is issued or accepted unsigned, with the algorithm `none` |
 | `tx0/ts:label-on-non-loop` | recommended | warning | smell | a label marks a statement that is not a loop, switch or block |
 | `tx0/ts:label-without-control` | recommended | warning | bug | a `<label>` neither names a control with `htmlFor` nor contains one, or has no text |
+| `tx0/ts:large-request-body-limit` | recommended | warning | security | a body parser accepts request bodies larger than 10 MB, which lets clients exhaust memory |
 | `tx0/ts:leftover-debugger` | recommended | warning | smell | execution pauses at a `debugger` keyword left in the code |
+| `tx0/ts:legacy-browser-sql-store` | recommended | warning | security | a Web SQL database is opened with `openDatabase`, an API that browsers have removed |
 | `tx0/ts:legacy-introspection` | recommended | warning | smell | code reaches for `__proto__`, `arguments.callee` or another pre-standard property |
 | `tx0/ts:legacy-module-keyword` | recommended | warning | style | a namespace is declared with the old keyword `module` |
 | `tx0/ts:legacy-octal-escape` | recommended | warning | smell | a string uses a legacy octal escape or escapes a digit |
@@ -636,6 +645,7 @@ finds and why it is precise.
 | `tx0/ts:nesting-depth` | recommended | warning | maintainability | control statements are nested deeper than the configured maximum |
 | `tx0/ts:nesting-weighted-complexity` | recommended | warning | maintainability | a function's branches, weighted by how deeply they are nested, add up to more than the configured maximum |
 | `tx0/ts:object-without-fallback` | recommended | warning | bug | an `<object>` has neither content to fall back on nor a label |
+| `tx0/ts:obsolete-node-call` | recommended | warning | bug | code calls a Node API that Node has deprecated, such as `new Buffer()`, `url.parse` or `fs.exists` |
 | `tx0/ts:oversized-test-timeout` | recommended | warning | bug | a test timeout is set above the largest value timers accept, which Mocha takes to mean no timeout |
 | `tx0/ts:parameter-count` | recommended | warning | maintainability | a function takes more parameters than the configured maximum |
 | `tx0/ts:pattern-control-code` | recommended | warning | smell | a pattern matches a control code below U+0020 other than tab or a line break |
@@ -644,6 +654,8 @@ finds and why it is precise.
 | `tx0/ts:post-message-any-origin` | recommended | warning | security, cwe-345 | `postMessage` sends data to whatever origin the target window has, with `"*"` |
 | `tx0/ts:predictable-secret` | recommended | warning | security, cwe-338 | `Math.random` produces a value that is named as a token, password or other secret |
 | `tx0/ts:private-key-literal` | recommended | warning | security, cwe-321 | a string literal contains a PEM private key |
+| `tx0/ts:proxy-forwards-client-ip` | recommended | warning | security | a proxy is configured to forward the client's IP address to the server behind it |
+| `tx0/ts:public-temp-path` | recommended | warning | security | a file is created at a fixed path in a shared temporary directory such as `/tmp` |
 | `tx0/ts:query-presence-mismatch` | recommended | warning | bug | a Testing Library query that throws or returns `null` is used against the kind of presence check it cannot serve |
 | `tx0/ts:quiet-network-wait` | recommended | warning | smell | a Playwright test waits for the network to be idle, which is slow and unreliable |
 | `tx0/ts:react-api-gone-in-v19` | recommended | warning | bug | code calls a React API that React 18 deprecated or React 19 removed |
@@ -663,12 +675,17 @@ finds and why it is precise.
 | `tx0/ts:sanitizer-bypass` | recommended | warning | security, cwe-79 | a computed value is marked as trusted, so Angular's sanitizer passes it through |
 | `tx0/ts:scope-on-non-header-cell` | recommended | warning | bug | the `scope` attribute is set on an element other than a table header cell |
 | `tx0/ts:script-url` | recommended | warning | security, cwe-79 | a `javascript:` URL runs its text as code when it is followed |
+| `tx0/ts:secret-logged` | recommended | warning | security | a password, token or other secret is written to a log |
 | `tx0/ts:security-header-disabled` | recommended | warning | security, cwe-693 | a protective response header of helmet is turned off |
+| `tx0/ts:session-before-static` | recommended | warning | performance | session middleware is installed before the static file handler, so every asset request carries a session |
 | `tx0/ts:set-lists-character-twice` | recommended | warning | smell | a `[...]` set in a pattern lists one character twice |
+| `tx0/ts:shallow-clone-nested-write` | recommended | warning | bug | a nested property of a shallow copy is changed, which changes the original object as well |
 | `tx0/ts:shell-command-string` | recommended | warning | security, cwe-78 | a command line built from values is run through a shell by `child_process` |
 | `tx0/ts:sparse-array` | recommended | warning | bug | an array literal has a hole between two elements |
 | `tx0/ts:sql-string-building` | recommended | warning | security, cwe-89 | an SQL statement is built from a template or concatenation with values |
 | `tx0/ts:state-write-without-render` | recommended | warning | bug | a class component writes `this.state` outside the constructor, which does not render |
+| `tx0/ts:template-autoescape-off` | recommended | warning | security | a template engine is configured not to escape HTML, so values inserted into pages can inject markup |
+| `tx0/ts:template-compiled-from-variable` | recommended | warning | security | a template is compiled from a string built with values, so those values can inject template code |
 | `tx0/ts:test-checks-nothing` | recommended | warning | smell | a test runs no code at all, so it passes without checking anything |
 | `tx0/ts:test-sleeps-fixed-time` | recommended | warning | smell | a test waits for a fixed time instead of for the condition it needs |
 | `tx0/ts:tls-verification-disabled` | recommended | warning | security, cwe-295 | certificate verification of a TLS connection is turned off |
@@ -682,6 +699,7 @@ finds and why it is precise.
 | `tx0/ts:unused-component-method` | recommended | warning | smell | a method of a class component is never called or passed anywhere in the file |
 | `tx0/ts:unused-import` | recommended | warning | smell | an imported name is never used in the file |
 | `tx0/ts:unused-local` | recommended | warning | smell | a local variable, function or class is declared but never read |
+| `tx0/ts:upload-without-size-limit` | recommended | warning | security | a file upload handler is created without a limit on the size of files |
 | `tx0/ts:useless-expression` | recommended | warning | bug | an expression statement has no effect |
 | `tx0/ts:video-without-captions` | recommended | warning | bug | a `<video>` or `<audio>` element offers no `<track>` of captions |
 | `tx0/ts:weak-key-size` | recommended | warning | security, cwe-326 | an RSA or DSA key pair is generated with fewer than 2048 bits |
@@ -695,8 +713,11 @@ finds and why it is precise.
 | `tx0/ts:apply-for-spread` | strict | warning | style | `.apply` passes an array of arguments where spread syntax would |
 | `tx0/ts:arguments-object` | strict | warning | style | a function reads the `arguments` object instead of a rest parameter |
 | `tx0/ts:array-literal-candidate` | strict | warning | style | an array is built by calling `Array` where a literal says the same |
+| `tx0/ts:asks-device-permission` | strict | warning | security | the page asks for the user's location, camera, microphone or permission to notify |
 | `tx0/ts:async-without-await` | strict | warning | smell | an async function contains no `await` |
+| `tx0/ts:axios-legacy-helper` | strict | warning | style | `axios.all` or `axios.spread` is called, helpers that Axios deprecated for `Promise.all` and destructuring |
 | `tx0/ts:backtick-string-without-placeholder` | strict | warning | style | a template literal has no substitution, so a string would do |
+| `tx0/ts:bare-program-name` | strict | warning | security | a program is started by its bare name, so whichever file of that name comes first on `PATH` runs |
 | `tx0/ts:blanket-lint-disable` | strict | warning | maintainability | a comment turns off every lint rule at once instead of naming one |
 | `tx0/ts:blocking-dialog` | strict | warning | smell | `alert`, `confirm` or `prompt` opens a dialog that blocks the page |
 | `tx0/ts:boolean-return-wrapped` | strict | warning | style | an if statement returns `true` in one branch and `false` in the other |
@@ -717,6 +738,7 @@ finds and why it is precise.
 | `tx0/ts:compound-assignment-candidate` | strict | warning | style | a variable is assigned the result of an operation on itself, written out in full |
 | `tx0/ts:concat-instead-of-template` | strict | warning | style | strings are joined with values by `+` where a template literal would read better |
 | `tx0/ts:console-call` | strict | warning | smell | `console.log` or a sibling writes output directly |
+| `tx0/ts:data-attribute-via-get-attribute` | strict | warning | style | a `data-` attribute is read or written through `getAttribute` or `setAttribute` instead of `dataset` |
 | `tx0/ts:date-for-timestamp` | strict | warning | style | a `Date` object is created only to read the current time as a number |
 | `tx0/ts:default-parameter-before-required` | strict | warning | smell | a parameter with a default value comes before one without |
 | `tx0/ts:disabled-code-comment` | strict | warning | maintainability | a comment holds code that was switched off |
@@ -729,6 +751,7 @@ finds and why it is precise.
 | `tx0/ts:explicit-any` | strict | warning | style | a type is written as `any`, which switches off type checking for the value |
 | `tx0/ts:exported-let` | strict | warning | smell | a module exports a binding that can be reassigned |
 | `tx0/ts:file-length` | strict | warning | maintainability | a file has more lines of code than the configured maximum |
+| `tx0/ts:file-reader-for-blob` | strict | warning | style | a `FileReader` reads a blob through events where `blob.text()` or `arrayBuffer()` returns a promise |
 | `tx0/ts:filter-for-existence` | strict | warning | performance | an array is filtered whole only to test for a match or take the first one |
 | `tx0/ts:focus-taken-on-load` | strict | warning | smell | an element takes focus by itself when the page loads, with `autoFocus` |
 | `tx0/ts:focusable-content-element` | strict | warning | smell | an element that is not a control is put into the keyboard order with `tabIndex` |
@@ -745,12 +768,15 @@ finds and why it is precise.
 | `tx0/ts:index-as-key` | strict | warning | smell | a list element's `key` is its index in the array |
 | `tx0/ts:index-of-existence` | strict | warning | style | the position from `indexOf` is compared only to learn whether an element is present |
 | `tx0/ts:instance-replaced-by-return` | strict | warning | bug | a `return` with a value in a constructor replaces or drops the new instance |
+| `tx0/ts:jquery-utility-call` | strict | warning | style | a jQuery helper is called for what the language does built in, as `$.each`, `$.trim` or `$.isArray` |
 | `tx0/ts:json-deep-clone` | strict | warning | smell | an object is copied by printing it as JSON and parsing it again |
 | `tx0/ts:jsx-prop-new-function` | strict | warning | performance | a JSX attribute is given a function created during render, with an arrow, `function` or `bind` |
+| `tx0/ts:legacy-dom-insertion` | strict | warning | style | a node is inserted with `appendChild`, `insertBefore` or `replaceChild` where the newer DOM methods are simpler |
 | `tx0/ts:let-annotation-repeats-literal` | strict | warning | style | a `let` initialized with a literal is annotated with the type it would get anyway |
 | `tx0/ts:line-continuation-string` | strict | warning | style | a string literal continues on the next line after a backslash |
 | `tx0/ts:line-length` | strict | warning | style | a line is longer than the configured maximum |
 | `tx0/ts:link-target-blank` | strict | warning | security, cwe-1022 | a link opens a new tab without `rel="noopener"` |
+| `tx0/ts:lodash-native-equivalent` | strict | warning | style | a Lodash or Underscore function is called where a built-in method of the language does the same |
 | `tx0/ts:lonely-if-in-else` | strict | warning | style | an else block holds a single if statement |
 | `tx0/ts:map-then-flat` | strict | warning | performance | `.map(...).flat()` maps and flattens in two passes |
 | `tx0/ts:math-pow-call` | strict | warning | style | `Math.pow` raises a number to a power where `**` would |
@@ -772,6 +798,7 @@ finds and why it is precise.
 | `tx0/ts:parameter-reassigned` | strict | warning | style | a function body gives one of its parameters a new value |
 | `tx0/ts:parse-int-without-radix` | strict | warning | style | `parseInt` is called without a radix |
 | `tx0/ts:pattern-space-run` | strict | warning | style | a `/.../` literal contains a run of spaces |
+| `tx0/ts:polyfill-import` | strict | warning | performance | a polyfill package is imported for features that current browsers and Node have built in |
 | `tx0/ts:prefer-const` | strict | warning | style | a variable declared with `let` is never assigned again |
 | `tx0/ts:promise-all-single` | strict | warning | style | `Promise.all` or a sibling combines a list of only one promise |
 | `tx0/ts:promise-wrap-in-async` | strict | warning | style | an async function returns `Promise.resolve` or `Promise.reject` of a value |
@@ -780,6 +807,7 @@ finds and why it is precise.
 | `tx0/ts:redundant-computed-key` | strict | warning | style | a computed property name is a literal written in brackets |
 | `tx0/ts:redundant-escape` | strict | warning | style | a backslash escapes a character that means the same without it |
 | `tx0/ts:redundant-return-await` | strict | warning | style | `return await` outside a `try` waits for a promise the async function would return anyway |
+| `tx0/ts:remove-through-parent` | strict | warning | style | a node is removed with `node.parentNode.removeChild(node)` where `node.remove()` does it |
 | `tx0/ts:require-in-module` | strict | warning | style | `require` loads a module in a file that uses `import` and `export` |
 | `tx0/ts:return-count` | strict | warning | maintainability | a function has more `return` statements than the configured maximum |
 | `tx0/ts:return-of-fresh-variable` | strict | warning | style | a value is stored in a variable only to be returned or thrown right after |
@@ -812,6 +840,7 @@ finds and why it is precise.
 | `tx0/ts:var-redeclared` | strict | warning | smell | the same name is declared twice with `var` in one function |
 | `tx0/ts:variable-naming` | strict | warning | style | a variable or parameter name does not follow the configured case style |
 | `tx0/ts:wait-for-instead-of-find` | strict | warning | style | `waitFor` only retries a `getBy` query, which a `findBy` query does by itself |
+| `tx0/ts:whole-library-import` | strict | warning | performance | all of Lodash or Underscore is imported where single functions would do |
 
 ## Java
 

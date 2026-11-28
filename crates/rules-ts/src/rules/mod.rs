@@ -277,19 +277,24 @@ mod world_writable_mode;
 mod xml_external_entities;
 
 // Frameworks, test libraries, accessibility and further patterns.
+mod absolute_import_path;
 mod access_key_attribute;
 mod action_in_wait_for;
 mod active_descendant_not_focusable;
 mod alt_text_says_image;
 mod aria_on_hidden_element;
 mod aria_value_mismatch;
+mod asks_device_permission;
 mod assertion_compares_value_to_itself;
 mod assertion_outside_test;
 mod async_callback_in_throw_assertion;
 mod async_describe_callback;
 mod async_effect_callback;
 mod awaited_sync_query;
+mod axios_legacy_helper;
+mod bare_program_name;
 mod button_without_type;
+mod cdn_asset_without_hash;
 mod children_prop;
 mod click_without_key_handler;
 mod code_after_done;
@@ -299,7 +304,9 @@ mod component_defined_in_render;
 mod component_function_reads_this;
 mod component_name_not_pascal_case;
 mod content_role_on_control;
+mod data_attribute_via_get_attribute;
 mod debounce_recreated_each_render;
+mod debug_error_handler;
 mod distracting_element;
 mod done_callback_with_promise;
 mod double_act_wrapping;
@@ -312,12 +319,14 @@ mod empty_link;
 mod empty_test_title;
 mod expect_without_matcher;
 mod expected_value_first;
+mod file_reader_for_blob;
 mod find_dom_node_call;
 mod fire_event_on_promise;
 mod focus_taken_on_load;
 mod focusable_content_element;
 mod focused_test;
 mod forced_ui_action;
+mod get_request_with_body;
 mod global_regex_in_query;
 mod handler_on_content_element;
 mod handler_on_generic_element;
@@ -333,23 +342,35 @@ mod interactive_role_on_content_element;
 mod interpolated_inline_snapshot;
 mod invalid_button_type;
 mod is_mounted_call;
+mod jquery_utility_call;
 mod jsx_prop_new_function;
 mod label_without_control;
+mod large_request_body_limit;
+mod legacy_browser_sql_store;
+mod legacy_dom_insertion;
 mod link_used_as_button;
 mod literal_only_assertion;
+mod lodash_native_equivalent;
 mod lowercase_tag_names_local_component;
 mod memo_without_dependencies;
+mod memoize_ignores_extra_arguments;
+mod mnemonic_phrase_literal;
 mod mock_call_not_at_top_level;
 mod negated_assertion_with_detail;
 mod number_before_jsx_and;
 mod object_without_fallback;
+mod obsolete_node_call;
 mod oversized_test_timeout;
+mod polyfill_import;
 mod positive_tab_index;
+mod proxy_forwards_client_ip;
+mod public_temp_path;
 mod pure_component_update_check;
 mod query_presence_mismatch;
 mod quiet_network_wait;
 mod random_key;
 mod react_api_gone_in_v19;
+mod remove_through_parent;
 mod render_result_used;
 mod render_without_return;
 mod role_instead_of_element;
@@ -357,12 +378,17 @@ mod role_missing_required_state;
 mod role_repeats_implicit;
 mod role_value_not_in_aria;
 mod scope_on_non_header_cell;
+mod secret_logged;
+mod session_before_static;
 mod set_state_reads_state;
+mod shallow_clone_nested_write;
 mod skipped_test;
 mod snapshot_in_wait_for;
 mod state_set_during_render;
 mod state_set_to_itself;
 mod state_setter_naming;
+mod template_autoescape_off;
+mod template_compiled_from_variable;
 mod test_checks_nothing;
 mod test_sleeps_fixed_time;
 mod test_table_without_rows;
@@ -373,12 +399,15 @@ mod unawaited_find_query;
 mod unawaited_user_event;
 mod unknown_aria_attribute;
 mod unknown_autocomplete_token;
+mod unsafe_referrer_policy;
 mod unsafe_will_lifecycle;
 mod unstable_context_value;
 mod untitled_iframe;
 mod unused_component_method;
+mod upload_without_size_limit;
 mod video_without_captions;
 mod wait_for_instead_of_find;
+mod whole_library_import;
 
 /// Every rule of the pack.
 #[must_use]
@@ -702,7 +731,7 @@ fn style() -> Vec<Box<dyn Rule>> {
 
 /// The rules for frameworks, test libraries, accessibility and further patterns, by family.
 fn frameworks() -> Vec<Box<dyn Rule>> {
-    [accessibility(), react(), tests()].into_iter().flatten().collect()
+    [accessibility(), react(), tests(), libraries(), web()].into_iter().flatten().collect()
 }
 
 /// Accessibility of HTML elements written in JSX: text alternatives, roles, states, labels and keyboard use.
@@ -822,6 +851,47 @@ fn tests() -> Vec<Box<dyn Rule>> {
         Box::new(combined_assertion::CombinedAssertion::new()),
         Box::new(mock_call_not_at_top_level::MockCallNotAtTopLevel::new()),
         Box::new(quiet_network_wait::QuietNetworkWait::new()),
+    ]
+}
+
+/// Utility libraries such as Lodash, Underscore, jQuery and Axios, used where the language or a safer call does the job.
+fn libraries() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(memoize_ignores_extra_arguments::MemoizeIgnoresExtraArguments::new()),
+        Box::new(whole_library_import::WholeLibraryImport::new()),
+        Box::new(lodash_native_equivalent::LodashNativeEquivalent::new()),
+        Box::new(shallow_clone_nested_write::ShallowCloneNestedWrite::new()),
+        Box::new(jquery_utility_call::JqueryUtilityCall::new()),
+        Box::new(axios_legacy_helper::AxiosLegacyHelper::new()),
+    ]
+}
+
+/// Browser and DOM APIs, and Node and Express servers: legacy calls, risky configuration and data that leaks.
+fn web() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(data_attribute_via_get_attribute::DataAttributeViaGetAttribute::new()),
+        Box::new(remove_through_parent::RemoveThroughParent::new()),
+        Box::new(legacy_dom_insertion::LegacyDomInsertion::new()),
+        Box::new(file_reader_for_blob::FileReaderForBlob::new()),
+        Box::new(legacy_browser_sql_store::LegacyBrowserSqlStore::new()),
+        Box::new(get_request_with_body::GetRequestWithBody::new()),
+        Box::new(asks_device_permission::AsksDevicePermission::new()),
+        Box::new(cdn_asset_without_hash::CdnAssetWithoutHash::new()),
+        Box::new(public_temp_path::PublicTempPath::new()),
+        Box::new(bare_program_name::BareProgramName::new()),
+        Box::new(secret_logged::SecretLogged::new()),
+        Box::new(template_autoescape_off::TemplateAutoescapeOff::new()),
+        Box::new(template_compiled_from_variable::TemplateCompiledFromVariable::new()),
+        Box::new(debug_error_handler::DebugErrorHandler::new()),
+        Box::new(large_request_body_limit::LargeRequestBodyLimit::new()),
+        Box::new(upload_without_size_limit::UploadWithoutSizeLimit::new()),
+        Box::new(unsafe_referrer_policy::UnsafeReferrerPolicy::new()),
+        Box::new(proxy_forwards_client_ip::ProxyForwardsClientIp::new()),
+        Box::new(session_before_static::SessionBeforeStatic::new()),
+        Box::new(mnemonic_phrase_literal::MnemonicPhraseLiteral::new()),
+        Box::new(absolute_import_path::AbsoluteImportPath::new()),
+        Box::new(obsolete_node_call::ObsoleteNodeCall::new()),
+        Box::new(polyfill_import::PolyfillImport::new()),
     ]
 }
 /// Metadata of a rule in the `tx0/ts` package, at version 1 and without parameters.
