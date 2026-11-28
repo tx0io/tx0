@@ -611,7 +611,7 @@ fn analyze_tree(
         })
         .collect();
     let (directives, problems) = suppress::directives(&comments, text, &index);
-    let lines = findings.iter().map(|f| index.position(text, f.span.start).line).collect();
+    let lines = findings.iter().map(|f| index.line_column(f.span.start).0).collect();
     let summary = if with_summary { summary_of(pack, path, text, tree, &facts) } else { None };
     (Analysis { findings, lines, directives, problems, syntax_errors: tree.errors().len() }, summary)
 }
