@@ -318,14 +318,14 @@ fn initialize(binary: &Path, root: &Path) -> Result<usize, String> {
     }
 }
 
-/// Runs the hook on a Python file with a self-assignment in a temporary tree.
+/// Runs the hook on a Python file with an assertion that is always true, in a temporary tree.
 fn hook(binary: &Path, cache: &Path) -> Result<(), String> {
     let dir = std::env::temp_dir().join(format!("tx0-doctor-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let result = (|| {
         fs::write(dir.join("tx0.toml"), "").map_err(|e| e.to_string())?;
-        fs::write(dir.join("edited.py"), "def f(x):\n    x = x\n    return x\n")
+        fs::write(dir.join("edited.py"), "def f(x):\n    assert (x, \"x is set\")\n    return x\n")
             .map_err(|e| e.to_string())?;
         let mut child = Command::new(binary)
             .args(["hook", "edited.py"])
@@ -351,7 +351,7 @@ fn hook(binary: &Path, cache: &Path) -> Result<(), String> {
             return Err("it did not finish".to_owned());
         };
         let status = child.wait().map_err(|e| e.to_string())?;
-        if status.code() == Some(2) && text.contains("self-assignment") {
+        if status.code() == Some(2) && text.contains("assert-tuple") {
             Ok(())
         } else {
             Err(format!("exit code {:?}: {}", status.code(), text.trim()))
