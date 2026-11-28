@@ -14,9 +14,10 @@ mod escapes;
 mod literals;
 mod unicode;
 
+use tx0_syntax::scan::blank_run;
 use tx0_syntax::{Lexed, SyntaxKind, TokenSet, TriviaClass, scratch};
 
-use self::chars::{decode, is_ascii_part, is_java_part, is_java_start};
+use self::chars::{decode, is_java_part, is_java_start};
 use self::escapes::Source;
 use crate::kind::*;
 
@@ -257,12 +258,13 @@ impl Lexer<'_> {
             let start = self.pos;
             match byte {
                 b' ' | b'\t' | b'\n' | b'\r' | 0x0c => {
-                    let rest = &self.src[start..];
-                    let len = rest
-                        .iter()
-                        .position(|&b| !matches!(b, b' ' | b'\t' | b'\n' | b'\r' | 0x0c))
-                        .unwrap_or(rest.len());
-                    self.pos += len;
+                    loop {
+                        self.pos = blank_run(self.src, self.pos);
+                        if !matches!(self.src.get(self.pos), Some(b'\n' | b'\r' | 0x0c)) {
+                            break;
+                        }
+                        self.pos += 1;
+                    }
                     self.trivia_piece(WHITESPACE, TriviaClass::Whitespace, start);
                 }
                 b'/' if self.peek(1) == b'/' => {
@@ -363,12 +365,11 @@ impl Lexer<'_> {
 
     fn identifier(&mut self, start: usize) -> (SyntaxKind, u8) {
         let mut ascii = true;
-        while let Some(&byte) = self.src.get(self.pos) {
+        loop {
+            self.pos = chars::ascii_part_run(self.src, self.pos);
+            let Some(&byte) = self.src.get(self.pos) else { break };
             if byte < 0x80 {
-                if !is_ascii_part(byte) {
-                    break;
-                }
-                self.pos += 1;
+                break;
             } else if let Some((c, len)) = decode(self.src, self.pos)
                 && is_java_part(c)
             {

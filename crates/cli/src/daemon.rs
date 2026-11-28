@@ -245,7 +245,7 @@ mod unix {
         if detach {
             let _ = process::new_session();
         }
-        let options = Options::default();
+        let options = crate::check::index_options();
         let mut index = state.load();
         index.refresh_with(&root, &state.probe, options).map_err(io_error)?;
         let mut scope = Scope::new(&root, options);

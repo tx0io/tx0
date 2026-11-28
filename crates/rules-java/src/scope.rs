@@ -39,8 +39,8 @@
 //! class of `java.lang` or one imported on demand: a file is taken to mean
 //! `java.lang.String` by `String` unless it declares or imports another `String` itself.
 
-use std::collections::HashMap;
 use std::rc::Rc;
+use tx0_syntax::FastMap;
 
 use tx0_java::kind::{
     AMP2, ANNOTATION_TYPE_DECL, ARRAY_TYPE, BINARY_EXPR, BLOCK, CATCH_CLAUSE, CLASS_BODY, CLASS_DECL,
@@ -749,7 +749,7 @@ impl<'a> Collector<'a> {
 
     fn resolve(mut self) -> Resolution {
         let tree = self.tree;
-        let mut by_name: HashMap<&'a [u8], Vec<usize>> = HashMap::new();
+        let mut by_name: FastMap<&'a [u8], Vec<usize>> = FastMap::default();
         for (i, decl) in self.decls.iter().enumerate() {
             let name = tree.token(self.vars[decl.var as usize].name).text();
             by_name.entry(name).or_default().push(i);

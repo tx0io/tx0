@@ -150,10 +150,12 @@ struct Lines {
 impl Lines {
     fn new(text: &[u8]) -> Self {
         let mut starts = vec![0];
-        for (i, b) in text.iter().enumerate() {
-            if *b == b'\n' && i + 1 < text.len() {
+        let mut from = 0;
+        while let Some(i) = tx0_syntax::scan::find_byte(b'\n', text, from) {
+            if i + 1 < text.len() {
                 starts.push(u32::try_from(i + 1).unwrap_or(u32::MAX));
             }
+            from = i + 1;
         }
         if text.is_empty() {
             starts.clear();

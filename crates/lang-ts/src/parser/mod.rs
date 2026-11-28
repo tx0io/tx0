@@ -148,10 +148,12 @@ impl<'p, 't> P<'p, 't> {
     }
 
     fn nth(&mut self, n: usize) -> SyntaxKind {
-        if self.relex.is_some() || self.spec_failed {
-            return SyntaxKind::EOF;
-        }
+        // Outside speculation, which is where most lookups are, `spec_failed` is always
+        // false: it is only set while speculating and restored afterwards.
         match self.spec {
+            None if self.relex.is_none() => self.inner.nth(n),
+            None => SyntaxKind::EOF,
+            Some(_) if self.relex.is_some() || self.spec_failed => SyntaxKind::EOF,
             Some(pos) => {
                 #[cfg(debug_assertions)]
                 {
@@ -165,7 +167,6 @@ impl<'p, 't> P<'p, 't> {
                 let kinds = &self.tokens.kinds;
                 kinds.get(pos + n).copied().unwrap_or(SyntaxKind::EOF)
             }
-            None => self.inner.nth(n),
         }
     }
 
