@@ -12,7 +12,7 @@ impl StatementsOnOneLine {
     pub(crate) fn new() -> Self {
         Self(info(
             "statements-on-one-line",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "two statements start on the same line",

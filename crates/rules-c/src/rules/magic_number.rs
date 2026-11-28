@@ -8,13 +8,14 @@ use tx0_rule::{Context, Rule};
 use super::info;
 use crate::scope::Scopes;
 
-/// `if (len > 1472)` or `timeout = 86400;`: a bare number says nothing about what it
+/// `if (len > 1472)`: a bare number says nothing about what it
 /// stands for, and when it is used in several places they have to be found and changed
 /// together. A named constant, an enumerator or a macro says both.
 ///
 /// Literals in the initializer of a declaration, in enumerators, array lengths, bit-field
 /// widths, `case` labels, macros and the index of an array are left alone, and so are
-/// powers of two.
+/// powers of two. Only decimal literals that a value is compared with count, as in
+/// conditions and limits.
 pub(crate) struct MagicNumber(RuleInfo);
 
 impl MagicNumber {
@@ -24,7 +25,7 @@ impl MagicNumber {
             Tier::Strict,
             Level::Warning,
             &["maintainability"],
-            "a numeric literal other than 0, 1 or 2 appears in code without a name that says what it is",
+            "a value is compared with a numeric literal other than 0, 1 or 2 that has no name saying what it is",
         ))
     }
 }
@@ -59,6 +60,31 @@ impl Rule for MagicNumber {
                 if [0.0, 0.5, 1.0, 2.0, 10.0, 100.0].contains(&value) {
                     continue;
                 }
+            }
+            // Hexadecimal and octal literals are usually masks and modes.
+            if token.text().len() > 1 && token.text()[0] == b'0' && token.kind() == INT_LITERAL {
+                continue;
+            }
+            let mut place = literal;
+            while let Some(p) = place.parent().filter(|p| p.kind() == tx0_c::kind::PAREN_EXPR) {
+                place = p;
+            }
+            let compared = place.parent().is_some_and(|p| {
+                crate::syntax::operation(p).is_some_and(|o| {
+                    p.kind() == tx0_c::kind::BINARY_EXPR
+                        && [
+                            tx0_c::kind::EQ2,
+                            tx0_c::kind::NEQ,
+                            tx0_c::kind::LT,
+                            tx0_c::kind::GT,
+                            tx0_c::kind::LT_EQ,
+                            tx0_c::kind::GT_EQ,
+                        ]
+                        .contains(&o.op())
+                })
+            });
+            if !compared {
+                continue;
             }
             let named = literal.ancestors().any(|a| {
                 [INIT_DECLARATOR, ENUMERATOR, ARRAY_DECLARATOR, FIELD_DECLARATOR, CASE_LABEL, STATIC_ASSERT]

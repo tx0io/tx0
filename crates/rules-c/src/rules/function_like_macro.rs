@@ -19,7 +19,7 @@ impl FunctionLikeMacro {
     pub(crate) fn new() -> Self {
         Self(info(
             "function-like-macro",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["maintainability"],
             "a function-like macro computes a value that a function could compute",

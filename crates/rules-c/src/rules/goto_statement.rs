@@ -13,7 +13,7 @@ impl GotoStatement {
     pub(crate) fn new() -> Self {
         Self(info(
             "goto-statement",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "control jumps to a label with `goto`",

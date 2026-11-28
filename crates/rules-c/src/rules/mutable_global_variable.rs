@@ -16,7 +16,7 @@ impl MutableGlobalVariable {
     pub(crate) fn new() -> Self {
         Self(info(
             "mutable-global-variable",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["maintainability"],
             "a variable is defined at file scope without `const`, so any code that sees it can change it",

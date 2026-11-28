@@ -72,7 +72,10 @@ fn unbraced_body() {
 int clamp(int x)
 {
   if (x < 0)
-    x = 0; // want "this body has no braces"
+    x = // want "this body has no braces"
+      0;
+  if (x > 9)
+    x = 9;
   for (int i = 0; i < 3; i++) {
     x++;
   }

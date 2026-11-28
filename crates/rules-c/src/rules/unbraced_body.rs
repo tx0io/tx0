@@ -8,7 +8,9 @@ use super::info;
 /// `if (err) log(err); return err;` on two lines: without braces, a statement added under
 /// the body runs whatever the condition, though the indentation says otherwise.
 /// `else if` is left alone, and so are bodies on the line of their statement, as in
-/// `if (!p) return;`, which a statement added below cannot be mistaken for.
+/// `if (!p) return;`, which a statement added below cannot be mistaken for. Only
+/// bodies that run over more than one line count, where the missing braces are easiest
+/// to overlook.
 pub(crate) struct UnbracedBody(RuleInfo);
 
 impl UnbracedBody {
@@ -58,7 +60,9 @@ impl Rule for UnbracedBody {
                                 [t.text_range().end as usize..body.text_range().start as usize]
                                 .contains(&b'\n')
                         });
+                    let multi_line = cx.text_of(body).trim_end().contains('\n');
                     if own_line
+                        && multi_line
                         && body.kind() != COMPOUND_STMT
                         && body.kind() != EMPTY_STMT
                         && crate::syntax::is_statement(body.kind())
@@ -70,7 +74,14 @@ impl Rule for UnbracedBody {
         }
         found.sort_by_key(|b| b.text_range().start);
         for body in found {
-            cx.report(body, "this body has no braces").emit();
+            let Some(first) = body.first_token() else { continue };
+            let range = first.text_range();
+            cx.report_span(
+                tx0_diagnostics::Span::new(range.start, range.end),
+                crate::symbol(body),
+                "this body has no braces",
+            )
+            .emit();
         }
     }
 }
