@@ -1,4 +1,4 @@
-#![cfg(target_os = "linux")]
+#![cfg(any(target_os = "linux", target_os = "macos", windows))]
 
 use std::fs;
 use std::sync::mpsc;
@@ -44,7 +44,7 @@ fn removed_directories_stop_being_watched() {
     watcher.watch("").unwrap();
     watcher.watch("gone/").unwrap();
     fs::remove_dir(dir.path().join("gone")).unwrap();
-    // The removal is seen from the root, and the kernel drops the watch of `gone`.
+    // The removal is seen from the root, and the watch of `gone` is dropped.
     let mut events = Vec::new();
     while watcher.len() == 2 {
         let (next, batch) = next_events(watcher);
@@ -55,6 +55,8 @@ fn removed_directories_stop_being_watched() {
     assert_eq!(watcher.len(), 1);
 }
 
+// Other systems refuse such names, or have none.
+#[cfg(target_os = "linux")]
 #[test]
 fn names_that_are_not_utf8_ask_for_a_rescan() {
     use std::ffi::OsStr;
