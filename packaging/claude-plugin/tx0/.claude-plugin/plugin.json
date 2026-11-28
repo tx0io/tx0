@@ -1,0 +1,9 @@
+{
+  "name": "tx0",
+  "description": "Static analysis with tx0: findings after every edit, fixes and suppressions by id",
+  "author": { "name": "Ole Meyer" },
+  "homepage": "https://tx0.io",
+  "repository": "https://github.com/tx0io/tx0",
+  "license": "MIT OR Apache-2.0",
+  "keywords": ["static-analysis", "linter", "security", "mcp"]
+}

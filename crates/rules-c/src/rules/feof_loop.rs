@@ -1,6 +1,6 @@
 use tx0_c::kind::{BANG, PREFIX_EXPR, WHILE_STMT};
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::{as_written, info, library_function};
 use crate::scope::Scopes;
@@ -32,6 +32,10 @@ impl Default for FeofLoop {
 impl Rule for FeofLoop {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[WHILE_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

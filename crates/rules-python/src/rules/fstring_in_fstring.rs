@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{FSTRING, REPLACEMENT_FIELD, STRING_LIT};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 
@@ -31,6 +31,10 @@ impl Default for FstringInFstring {
 impl Rule for FstringInFstring {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[FSTRING])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

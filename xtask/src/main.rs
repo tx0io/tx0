@@ -25,6 +25,9 @@
 //! `cargo xtask bench <dir>...` measures `tx0 status` on real trees and checks the latency
 //! budgets.
 //!
+//! `cargo xtask triggers [--write]` proposes the triggers of rules from their source, and
+//! writes them with `--write`.
+//!
 //! `cargo xtask pgo [--target TRIPLE] [--train DIR]...` builds `tx0` with profile-guided
 //! optimization, trained on the source samples in this repository.
 //!
@@ -40,11 +43,13 @@ mod bench;
 mod budgets;
 mod corpus;
 mod docs;
+mod hookbench;
 mod measure;
 mod pgo;
 mod release;
 mod samples;
 mod tools;
+mod triggers;
 mod unicode;
 mod warm;
 
@@ -63,10 +68,12 @@ fn main() -> ExitCode {
 const USAGE: &str = "usage: cargo xtask policy | cargo xtask docs [--check] | cargo xtask release <version> | \
                      cargo xtask bench [<dir>...] | \
                      cargo xtask bench check [--binary PATH]... [--tier T]... [--runs N] DIR... | \
+                     cargo xtask bench hook [--binary PATH] [--runs N] DIR[=FILE]... | \
                      cargo xtask bench rules [--jobs N] [--top N] [--out FILE] [--budget PERCENT] DIR... | \
                      cargo xtask bench warm DIR [--runs N] [--budget-ms MS] | \
                      cargo xtask bench tools [--runs N] [--only CASE|TOOL,...] [--tx0 PATH] | \
                      cargo xtask unicode <dir> | \
+                     cargo xtask triggers [--write] [DIR...] | \
                      cargo xtask pgo [--target TRIPLE] [--train DIR]...";
 
 /// Builds the `rulecost` binary and runs it with `args`: the cost of each rule on real trees.
@@ -95,9 +102,13 @@ fn run(root: &Path, args: &[String]) -> Option<Vec<String>> {
         }
         Some((command, [dir])) if command == "unicode" => Some(unicode::run(root, Path::new(dir))),
         Some((command, rest)) if command == "pgo" => Some(pgo::run(root, rest)),
+        Some((command, rest)) if command == "triggers" => Some(triggers::run(root, rest)),
         Some((command, [])) if command == "bench" => Some(budgets::run(root)),
         Some((command, [sub, rest @ ..])) if command == "bench" && sub == "rules" && !rest.is_empty() => {
             Some(rule_costs(root, rest))
+        }
+        Some((command, [sub, rest @ ..])) if command == "bench" && sub == "hook" => {
+            hookbench::parse(rest).map(|options| hookbench::run(root, &options))
         }
         Some((command, [sub, rest @ ..])) if command == "bench" && sub == "check" => {
             corpus::parse(rest).map(|options| corpus::run(root, options))

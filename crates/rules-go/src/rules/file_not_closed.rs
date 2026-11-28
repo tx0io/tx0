@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::resource::{acquisitions, uses};
@@ -38,6 +38,10 @@ impl Default for FileNotClosed {
 impl Rule for FileNotClosed {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::ALWAYS.imports(&["os"])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

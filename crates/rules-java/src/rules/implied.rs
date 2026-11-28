@@ -40,6 +40,15 @@ impl Test {
             Self::Is(v, _) | Self::Truth(v) => *v == value,
         }
     }
+
+    /// Whether the test mentions any of the `sorted` values.
+    fn mentions_any(&self, sorted: &[ValueId]) -> bool {
+        let is = |o: &Operand| matches!(o, Operand::Value(v) if sorted.binary_search(v).is_ok());
+        match self {
+            Self::Eq(a, b) | Self::Lt(a, b) | Self::Le(a, b) => is(a) || is(b),
+            Self::Is(v, _) | Self::Truth(v) => sorted.binary_search(v).is_ok(),
+        }
+    }
 }
 
 fn operand(body: &Body, value: ValueId) -> Operand {
@@ -116,19 +125,24 @@ pub(crate) struct Fact {
 pub(crate) struct Facts(Vec<Fact>);
 
 impl Lattice for Facts {
+    /// Keeps the facts both sides hold, each from the earlier span. Both lists are sorted
+    /// by test with each test once, so they are intersected in one merge, linear in their
+    /// lengths rather than a search of the other list per fact.
     fn join(&mut self, other: &Self) -> bool {
         let before = self.0.len();
         let mut changed = false;
+        let mut others = other.0.iter().peekable();
         self.0.retain_mut(|fact| {
-            match other.0.iter().find(|o| o.test == fact.test && o.truth == fact.truth) {
-                Some(o) => {
+            while others.next_if(|o| o.test < fact.test).is_some() {}
+            match others.peek() {
+                Some(o) if o.test == fact.test && o.truth == fact.truth => {
                     if o.from < fact.from {
                         fact.from = o.from;
                         changed = true;
                     }
                     true
                 }
-                None => false,
+                _ => false,
             }
         });
         changed || self.0.len() != before
@@ -138,8 +152,8 @@ impl Lattice for Facts {
 impl Facts {
     /// What the facts say about a test: its truth and where it was established.
     pub(crate) fn decide(&self, test: &Test) -> Option<(bool, Span)> {
-        if let Some(fact) = self.0.iter().find(|f| f.test == *test) {
-            return Some((fact.truth, fact.from));
+        if let Ok(i) = self.0.binary_search_by(|f| f.test.cmp(test)) {
+            return Some((self.0[i].truth, self.0[i].from));
         }
         // `x == c` is false where `x == d` holds for another constant `d`.
         if let Test::Eq(a, b) = test {
@@ -188,11 +202,18 @@ impl Analysis for Implied<'_> {
     }
 
     fn transfer_block(&self, body: &Body, block: BlockId, state: &mut Facts) {
-        for inst in body.insts_of(block) {
-            for &dst in body.defs(inst) {
-                state.0.retain(|f| !f.test.mentions(dst));
-            }
+        // The facts on the values the block defines are dropped in one pass over the
+        // facts, rather than one pass per defined value.
+        if state.0.is_empty() {
+            return;
         }
+        let mut defined: Vec<ValueId> =
+            body.insts_of(block).iter().flat_map(|inst| body.defs(inst).iter().copied()).collect();
+        if defined.is_empty() {
+            return;
+        }
+        defined.sort_unstable();
+        state.0.retain(|f| !f.test.mentions_any(&defined));
     }
 
     fn transfer_edge(&self, body: &Body, from: BlockId, edge: usize, state: &Facts) -> Option<Facts> {

@@ -20,16 +20,41 @@ pub(crate) fn replace(path: &Path, bytes: &[u8], durable: bool) -> io::Result<()
     written
 }
 
+/// [`replace`], with the new content written by `write` as it goes, for content too large to
+/// hold in memory. Nothing replaces `path` if `write` fails.
+pub(crate) fn replace_with<T>(
+    path: &Path,
+    durable: bool,
+    write: impl FnOnce(&mut fs::File) -> io::Result<T>,
+) -> io::Result<T> {
+    let temp = temp_name(path);
+    let written =
+        write_new_with(&temp, path, durable, write).and_then(|value| fs::rename(&temp, path).map(|()| value));
+    if written.is_err() {
+        let _ = fs::remove_file(&temp);
+    }
+    written
+}
+
 fn write_new(temp: &Path, path: &Path, bytes: &[u8], durable: bool) -> io::Result<()> {
+    write_new_with(temp, path, durable, |file| file.write_all(bytes))
+}
+
+fn write_new_with<T>(
+    temp: &Path,
+    path: &Path,
+    durable: bool,
+    write: impl FnOnce(&mut fs::File) -> io::Result<T>,
+) -> io::Result<T> {
     let mut file = OpenOptions::new().write(true).create_new(true).open(temp)?;
     if let Ok(metadata) = fs::metadata(path) {
         file.set_permissions(metadata.permissions())?;
     }
-    file.write_all(bytes)?;
+    let value = write(&mut file)?;
     if durable {
         file.sync_all()?;
     }
-    Ok(())
+    Ok(value)
 }
 
 /// A name in the directory of `path` that starts with a dot, so tools that skip hidden

@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{ANN_ASSIGN_STMT, ASSIGN_STMT, BLOCK, CLASS_DEF, EQ, NAME};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -48,6 +48,10 @@ fn assigned(stmt: SyntaxNode<'_>) -> Option<&[u8]> {
 impl Rule for ClassAttributeRedefined {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[CLASS_DEF])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

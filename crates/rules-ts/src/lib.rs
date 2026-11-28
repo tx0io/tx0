@@ -52,6 +52,7 @@ pub fn pack(dialect: Dialect) -> LanguagePack {
         comment_body,
         skips,
         generated,
+        imports: None,
         rules: rules::all(),
         summarize: Some(summary::summarize),
     }

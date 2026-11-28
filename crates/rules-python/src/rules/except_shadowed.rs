@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{EXCEPT_CLAUSE, STAR, TRY_STMT, TUPLE_EXPR};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -38,6 +38,10 @@ impl Default for ExceptShadowed {
 impl Rule for ExceptShadowed {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[TRY_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

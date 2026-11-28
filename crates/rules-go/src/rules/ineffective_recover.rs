@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_go::kind::{CALL_EXPR, DEFER_STMT, EXPR_STMT, FUNC_LIT, GO_STMT};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::scope::Scopes;
@@ -37,6 +37,10 @@ impl Default for IneffectiveRecover {
 impl Rule for IneffectiveRecover {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[CALL_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

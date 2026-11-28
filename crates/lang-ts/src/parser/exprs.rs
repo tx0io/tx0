@@ -316,6 +316,9 @@ fn binary(p: &mut P<'_, '_>, min: u8) -> Option<Done> {
 
 /// A unary expression. An exponentiation cannot have a unary expression on its left.
 fn unary(p: &mut P<'_, '_>) -> Option<Done> {
+    if let Some(kind) = plain_operand(p) {
+        return Some(p.bump_node(kind));
+    }
     let operator = p.current();
     let simple = matches!(operator, PLUS | MINUS | TILDE | BANG | DELETE_KW | TYPEOF_KW | VOID_KW | AWAIT_KW)
         || operator == LT && !p.dialect.jsx;
@@ -324,6 +327,55 @@ fn unary(p: &mut P<'_, '_>) -> Option<Done> {
         p.error("a unary expression is not allowed on the left of `**`; consider parentheses");
     }
     Some(done)
+}
+
+/// The kind of node of the current token if it is an operand by itself, an identifier, a
+/// literal or `this`, and the next token neither continues it, as `.`, `(` or `++` would,
+/// nor could: the commonest operands, which then skip the levels of the grammar between
+/// here and [`primary`], with the same result.
+fn plain_operand(p: &mut P<'_, '_>) -> Option<SyntaxKind> {
+    /// Tokens after which nothing in [`update`] and below adds to an operand.
+    const ENDS_OPERAND: TokenSet = TokenSet::new(&[
+        COMMA,
+        R_PAREN,
+        R_BRACK,
+        R_BRACE,
+        SEMICOLON,
+        COLON,
+        QUESTION,
+        EQ,
+        EQ2,
+        EQ3,
+        NEQ,
+        NEQ2,
+        PLUS,
+        MINUS,
+        STAR,
+        SLASH,
+        PERCENT,
+        STAR2,
+        GT,
+        AMP,
+        PIPE,
+        CARET,
+        AMP2,
+        PIPE2,
+        QUESTION2,
+        PLUS_EQ,
+        MINUS_EQ,
+        STAR_EQ,
+        IN_KW,
+        INSTANCEOF_KW,
+        AS_KW,
+        SATISFIES_KW,
+    ]);
+    let kind = match p.current() {
+        IDENT => NAME_REF,
+        NUMBER | BIGINT | STRING | TRUE_KW | FALSE_KW | NULL_KW => LITERAL,
+        THIS_KW => THIS_EXPR,
+        _ => return None,
+    };
+    p.nth_at_set(1, ENDS_OPERAND).then_some(kind)
 }
 
 fn simple_unary(p: &mut P<'_, '_>) -> Option<Done> {

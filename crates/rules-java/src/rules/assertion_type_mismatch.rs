@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use tx0_syntax::SyntaxNode;
@@ -39,6 +39,15 @@ impl Default for AssertionTypeMismatch {
 impl Rule for AssertionTypeMismatch {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[tx0_java::kind::METHOD_CALL]).tokens(&[
+            "assertEquals",
+            "assertNotEquals",
+            "isEqualTo",
+            "isNotEqualTo",
+        ])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

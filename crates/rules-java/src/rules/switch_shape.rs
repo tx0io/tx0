@@ -4,7 +4,7 @@ use tx0_java::kind::{
     DEFAULT_KW, LITERAL, NULL_KW, RECORD_PATTERN, SWITCH_BLOCK, SWITCH_GROUP, SWITCH_LABEL, SWITCH_RULE,
     SWITCH_STMT, TYPE_PATTERN,
 };
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -39,6 +39,10 @@ impl Default for SwitchShape {
 impl Rule for SwitchShape {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[SWITCH_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

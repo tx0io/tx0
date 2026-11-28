@@ -60,6 +60,7 @@ pub fn pack_with(dialect: Dialect, rules: Vec<Box<dyn Rule>>) -> LanguagePack {
         generated,
         rules,
         summarize: None,
+        imports: None,
     }
 }
 

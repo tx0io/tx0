@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{NAME, RETURN_STMT, THIS_EXPR};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::decl::{has_supertype, is_method, owner_type};
@@ -35,6 +35,10 @@ impl Default for SharedIteratorState {
 impl Rule for SharedIteratorState {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[RETURN_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{ATTRIBUTE_EXPR, NAME};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use crate::api::qualified;
 use crate::scope::Scopes;
@@ -34,6 +34,10 @@ impl Default for LegacyTypingGeneric {
 impl Rule for LegacyTypingGeneric {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::ALWAYS.text(&["typing"])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

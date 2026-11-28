@@ -1,7 +1,7 @@
 use tx0_config::{Level, ParamValue, RuleInfo, Tier};
 use tx0_diagnostics::Span;
 use tx0_python::kind::{CLASS_DEF, IDENT};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use crate::naming::{Style, ignored};
 
@@ -46,6 +46,10 @@ impl Default for ClassNameStyle {
 impl Rule for ClassNameStyle {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[CLASS_DEF])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

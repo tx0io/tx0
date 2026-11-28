@@ -1,6 +1,6 @@
 use tx0_c::kind::{COMPOUND_STMT, CONDITIONAL_EXPR, EMPTY_STMT, IF_STMT};
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::{as_written, info};
@@ -36,6 +36,10 @@ impl Default for IdenticalBranches {
 impl Rule for IdenticalBranches {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[IF_STMT, CONDITIONAL_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

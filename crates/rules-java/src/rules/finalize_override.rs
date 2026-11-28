@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{METHOD_DECL, NAME, STATIC_KW};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::decl::{has_modifier, is_method, returns_void};
@@ -32,6 +32,10 @@ impl Default for FinalizeOverride {
 impl Rule for FinalizeOverride {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[METHOD_DECL])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

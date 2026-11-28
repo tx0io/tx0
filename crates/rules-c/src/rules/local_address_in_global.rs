@@ -1,6 +1,6 @@
 use tx0_c::kind::{AMP, ASSIGN_EXPR, EQ, PREFIX_EXPR};
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::{as_written, info};
 use crate::facts::{array_length, function_of, name_of};
@@ -35,6 +35,10 @@ impl Default for LocalAddressInGlobal {
 impl Rule for LocalAddressInGlobal {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[ASSIGN_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

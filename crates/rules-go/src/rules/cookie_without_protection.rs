@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_go::kind::{COMPOSITE_LIT, KEYED_ELEMENT, LITERAL_VALUE, NAME};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::scope::{self, Scopes};
@@ -37,6 +37,10 @@ impl Default for CookieWithoutProtection {
 impl Rule for CookieWithoutProtection {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[COMPOSITE_LIT]).imports(&["net/http"])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

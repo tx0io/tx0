@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 use tx0_ts::kind::{
     ARRAY_EXPR, ARROW_FUNCTION, BINARY_EXPR, CLASS_EXPR, FUNCTION_EXPR, LITERAL, NULL_KW, OBJECT_EXPR,
@@ -43,6 +43,10 @@ impl Default for ConstantBinaryExpression {
 impl Rule for ConstantBinaryExpression {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[BINARY_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

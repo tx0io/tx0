@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::Applicability;
-use tx0_rule::{Context, Rule, replace};
+use tx0_rule::{Context, Rule, Triggers, replace};
 
 use super::{as_written, info, library_function};
 use crate::facts::Calls;
@@ -35,6 +35,10 @@ impl Default for MemsetCharacterZero {
 impl Rule for MemsetCharacterZero {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[tx0_c::kind::CALL_EXPR]).tokens(&["memset"])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

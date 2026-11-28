@@ -3,7 +3,7 @@ use tx0_python::kind::{
     CALL_EXPR, COMPARE_EXPR, DICT_COMP, DICT_EXPR, FALSE_KW, FLOAT, IMAG, IN_KW, INT, LIST_COMP, LIST_EXPR,
     LITERAL, NONE_KW, SET_COMP, SET_EXPR, STRING_LIT, SUBSCRIPT_EXPR, TRUE_KW, TUPLE_EXPR,
 };
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::{Element, SyntaxNode};
 
 use super::info;
@@ -70,6 +70,10 @@ fn scalar(node: SyntaxNode<'_>) -> Option<&'static str> {
 impl Rule for LiteralMisuse {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[CALL_EXPR, COMPARE_EXPR, SUBSCRIPT_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

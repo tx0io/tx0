@@ -1,6 +1,6 @@
 use tx0_c::kind::{COMPOUND_STMT, DECLARATION, EQ, GOTO_STMT, INIT_DECLARATOR, LABEL, LABELED_STMT, NAME};
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::{as_written, info};
 use crate::facts::function_of;
@@ -35,6 +35,10 @@ impl Default for GotoIntoBlock {
 impl Rule for GotoIntoBlock {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[LABEL])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

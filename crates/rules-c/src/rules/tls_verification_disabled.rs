@@ -1,6 +1,6 @@
 use tx0_c::kind::NAME_REF;
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::{as_written, info};
 use crate::facts::{Calls, constant};
@@ -33,6 +33,14 @@ impl Default for TlsVerificationDisabled {
 impl Rule for TlsVerificationDisabled {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[tx0_c::kind::CALL_EXPR]).tokens(&[
+            "SSL_CTX_set_verify",
+            "SSL_set_verify",
+            "curl_easy_setopt",
+        ])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

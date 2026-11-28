@@ -1,6 +1,6 @@
 use tx0_c::kind::{FUNCTION_DEF, SPECIFIERS};
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::{as_written, defined_name, info};
 use crate::scope::Scopes;
@@ -36,6 +36,10 @@ impl Default for ImplicitIntFunction {
 impl Rule for ImplicitIntFunction {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[FUNCTION_DEF])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

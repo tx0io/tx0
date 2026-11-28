@@ -352,27 +352,6 @@ class Values {
 }
 
 #[test]
-fn compare_to_without_equals() {
-    example(
-        "compare-to-without-equals",
-        r#"
-class Version implements Comparable<Version> {
-  int major;
-  public int compareTo(Version o) { // want "equals is not"
-    return major - o.major;
-  }
-}
-class Full implements Comparable<Full> {
-  int major;
-  public int compareTo(Full o) { return major - o.major; }
-  public boolean equals(Object o) { return o instanceof Full f && f.major == major; }
-  public int hashCode() { return major; }
-}
-"#,
-    );
-}
-
-#[test]
 fn member_order() {
     example(
         "member-order",

@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::Applicability;
-use tx0_rule::{Context, Rule, replace};
+use tx0_rule::{Context, Rule, Triggers, replace};
 use tx0_syntax::SyntaxNode;
 use tx0_ts::kind::{BINARY_EXPR, CASE_CLAUSE, IDENT, MEMBER_EXPR, SWITCH_STMT};
 
@@ -42,6 +42,10 @@ const COMPARISONS: [&str; 8] = ["===", "!==", "==", "!=", "<", "<=", ">", ">="];
 impl Rule for NanEqualityTest {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::ALWAYS.text(&["NaN"])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

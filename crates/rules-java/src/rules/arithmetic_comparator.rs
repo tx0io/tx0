@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{ARG_LIST, METHOD_REF, NAME_TOKENS, NEW_EXPR};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::scope::Scopes;
@@ -52,6 +52,10 @@ const ORDERED: [&[u8]; 4] = [b"TreeMap", b"TreeSet", b"PriorityQueue", b"Priorit
 impl Rule for ArithmeticComparator {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[METHOD_REF])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

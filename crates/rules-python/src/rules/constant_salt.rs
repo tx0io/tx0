@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{CALL_EXPR, KEYWORD_ARG, STRING_LIT};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use crate::api::{arguments, keyword};
 use crate::scope::Scopes;
@@ -34,6 +34,10 @@ impl Default for ConstantSalt {
 impl Rule for ConstantSalt {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[CALL_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

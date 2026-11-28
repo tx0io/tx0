@@ -48,6 +48,9 @@ tx0-tui.workspace = true
 crossterm.workspace = true
 ratatui.workspace = true
 
+[build-dependencies]
+tx0-fingerprint.workspace = true
+
 [dev-dependencies]
 tx0-sys.workspace = true
 tx0-tui.workspace = true
@@ -56,6 +59,7 @@ tx0-json.workspace = true
 tx0-rpc.workspace = true
 tx0-store.workspace = true
 tx0-testkit.workspace = true
+tx0-toml.workspace = true
 
 [lints]
 workspace = true

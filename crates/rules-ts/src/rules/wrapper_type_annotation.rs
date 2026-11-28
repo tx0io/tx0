@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::Applicability;
-use tx0_rule::{Context, Rule, replace};
+use tx0_rule::{Context, Rule, Triggers, replace};
 use tx0_ts::kind::TYPE_REF;
 
 use super::info;
@@ -38,6 +38,10 @@ impl Default for WrapperTypeAnnotation {
 impl Rule for WrapperTypeAnnotation {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[TYPE_REF])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

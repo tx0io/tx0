@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_go::kind::{ASSIGN_STMT, BINARY_EXPR, PERCENT, PERCENT_EQ};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::syntax::{int_value, operator};
@@ -32,6 +32,10 @@ impl Default for ModuloOne {
 impl Rule for ModuloOne {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[BINARY_EXPR, ASSIGN_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

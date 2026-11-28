@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{BLOCK, CLASS_DEF, FOR_STMT, FUNCTION_DEF, LAMBDA_EXPR, NAME};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -43,6 +43,10 @@ fn targets(stmt: SyntaxNode<'_>) -> BTreeSet<&[u8]> {
 impl Rule for NestedLoopReusesVariable {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[FOR_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

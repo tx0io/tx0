@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::Applicability;
-use tx0_rule::{Context, Rule, replace};
+use tx0_rule::{Context, Rule, Triggers, replace};
 use tx0_ts::kind::{BLOCK, DEBUGGER_STMT, MODULE_BLOCK, SOURCE_FILE};
 
 use super::info;
@@ -33,6 +33,10 @@ impl Default for LeftoverDebugger {
 impl Rule for LeftoverDebugger {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[DEBUGGER_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

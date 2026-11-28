@@ -1,7 +1,7 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::Applicability;
 use tx0_python::kind::{CALL_EXPR, RAISE_STMT};
-use tx0_rule::{Context, Rule, replace};
+use tx0_rule::{Context, Rule, Triggers, replace};
 
 use super::info;
 use crate::scope::Scopes;
@@ -37,6 +37,10 @@ impl Default for RaiseNotImplemented {
 impl Rule for RaiseNotImplemented {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[RAISE_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

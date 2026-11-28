@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 use tx0_ts::kind::{
     DECLARE_KW, IMPLEMENTS_CLAUSE, INTERFACE_DECL, NAME_REF, PROPERTY_DECL, TYPE_ALIAS_DECL, TYPE_QUERY,
@@ -44,6 +44,10 @@ impl Default for UseBeforeDeclaration {
 impl Rule for UseBeforeDeclaration {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[NAME_REF])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

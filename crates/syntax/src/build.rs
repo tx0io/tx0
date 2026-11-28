@@ -1,11 +1,15 @@
 //! Turning parser events into the tree arrays, in one pass.
 
 use std::mem;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::parser::{Event, TOMBSTONE};
 use crate::scratch;
 use crate::tree::index_u32;
 use crate::{Language, Lexed, Node, Parser, SyntaxKind, SyntaxTree};
+
+/// The id of the next tree built, see [`SyntaxTree::id`].
+static NEXT_ID: AtomicU64 = AtomicU64::new(1);
 
 impl SyntaxTree {
     /// Parses lexed text with `grammar` and builds the tree.
@@ -55,7 +59,8 @@ impl SyntaxTree {
         let (nodes, parents) = build_nodes(events, index_u32(lexed.tokens.len()));
         let tokens = scratch::exact(mem::take(&mut lexed.tokens));
         let trivia = scratch::exact(mem::take(&mut lexed.trivia));
-        let tree = Self { language, text: text.into(), tokens, trivia, nodes, parents, errors };
+        let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
+        let tree = Self { language, id, text: text.into(), tokens, trivia, nodes, parents, errors };
         (tree, steps)
     }
 }
@@ -76,7 +81,9 @@ fn build_nodes(mut events: Vec<Event>, token_count: u32) -> (Vec<Node>, Vec<u32>
     builder.parents.reserve(events.len() / 2);
     let mut chain = Vec::new();
     for i in 0..events.len() {
-        match mem::replace(&mut events[i], Event::Nothing) {
+        // Events are read in place; only the `Start` events of a chain of forward parents,
+        // which come later, are cleared, so that they are not opened again.
+        match events[i] {
             Event::Start { kind, forward_parent: 0, token } => {
                 if kind != TOMBSTONE {
                     builder.open(kind, token);

@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{BLOCK, EXPR_STMT, FINALLY_CLAUSE, FUNCTION_DEF, TRY_STMT, WITH_STMT, YIELD_EXPR};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -46,6 +46,10 @@ fn protected(yield_expr: SyntaxNode<'_>, def: SyntaxNode<'_>) -> bool {
 impl Rule for YieldWithoutFinally {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[FUNCTION_DEF])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

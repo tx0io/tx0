@@ -2,7 +2,7 @@ use tx0_c::kind::{
     COLON, FIELD_DECL, FIELD_DECLARATOR, INT_KW, SHORT_KW, SIGNED_KW, SPECIFIERS, UNSIGNED_KW,
 };
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::{as_written, info};
 use crate::facts::constant;
@@ -34,6 +34,10 @@ impl Default for SignedOneBitField {
 impl Rule for SignedOneBitField {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[FIELD_DECLARATOR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

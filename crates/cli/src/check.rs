@@ -24,7 +24,7 @@ use crate::changes::Base;
 use crate::progress::Spinner;
 use crate::report::{self, Format, Options};
 use crate::reuse;
-use crate::{Context, Error, State, Target, timed, within};
+use crate::{Context, Error, State, Target, timed, within, within_sorted};
 
 pub(crate) const CONFIG_FILE: &str = "tx0.toml";
 
@@ -34,6 +34,13 @@ pub(crate) const BASELINE_FILE: &str = "tx0-baseline.txt";
 /// The packs and rules that ship with tx0.
 pub(crate) fn checker() -> Checker {
     with_overlays(Checker::new(packs())).with_environment("c", tx0_c_rules::environment)
+}
+
+/// The packs and rules that ship with tx0, built once per process. A daemon builds them
+/// before it serves, so the requests it forks start with them.
+pub(crate) fn shared_checker() -> &'static Checker {
+    static SHARED: OnceLock<Checker> = OnceLock::new();
+    SHARED.get_or_init(checker)
 }
 
 /// The packs and rules that ship with tx0, for a server that checks the same files again
@@ -144,6 +151,82 @@ pub(crate) fn cache_prune(context: &Context, budget: Option<u64>, out: &mut dyn 
     .map_err(|e| Error::Io(PathBuf::from("<output>"), e))
 }
 
+/// What archives of the cache are labelled with: analyses are keyed by the version of tx0,
+/// so those of another version would never be used.
+fn archive_label() -> String {
+    format!("tx0 {}", env!("CARGO_PKG_VERSION"))
+}
+
+/// `tx0 cache export FILE`: every object of the store in one archive, written to FILE, or
+/// to standard output for `-`. The store is read front to back and not changed; reading
+/// it this way does not count as use for pruning.
+pub(crate) fn cache_export(context: &Context, file: &str, out: &mut dyn Write) -> Result<(), Error> {
+    let dir = context.cache.join("store");
+    let reader = tx0_store::SegmentReader::open(&dir).map_err(|e| Error::Io(dir.clone(), e))?;
+    let write = |sink: &mut dyn Write| -> std::io::Result<tx0_store::Summary> {
+        let mut archive = tx0_store::ArchiveWriter::new(
+            std::io::BufWriter::with_capacity(1 << 20, sink),
+            &archive_label(),
+        )?;
+        reader.for_each(|name, bytes| archive.add(name, bytes).map(drop))?;
+        archive.finish().map(|(_, summary)| summary)
+    };
+    if file == "-" {
+        return write(out).map(drop).map_err(|e| Error::Io(PathBuf::from("<output>"), e));
+    }
+    let path = PathBuf::from(file);
+    let summary =
+        crate::atomic::replace_with(&path, false, |f| write(f)).map_err(|e| Error::Io(path.clone(), e))?;
+    writeln!(out, "exported {} objects, {}, to {file}", summary.objects, human_size(summary.bytes))
+        .map_err(|e| Error::Io(PathBuf::from("<output>"), e))
+}
+
+/// `tx0 cache import FILE`: adds the objects of an archive to the store. The archive is
+/// read twice: first to check all of it, so that a damaged or foreign file adds nothing,
+/// then to add what the store lacks.
+pub(crate) fn cache_import(context: &Context, file: &str, out: &mut dyn Write) -> Result<(), Error> {
+    let path = PathBuf::from(file);
+    let label = archive_label();
+    let open = || fs::File::open(&path).map(|f| std::io::BufReader::with_capacity(1 << 20, f));
+    let accept = |found: &str| {
+        if found == label {
+            Ok(())
+        } else {
+            Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                format!("the archive was made by {found}, this is {label}; its analyses would not be used"),
+            ))
+        }
+    };
+    let io = |e| Error::Io(path.clone(), e);
+    let checked = tx0_store::read_archive(open().map_err(io)?, accept, |_, _| Ok(())).map_err(io)?;
+    let dir = context.cache.join("store");
+    let store =
+        tx0_store::SegmentStore::open(&dir, store_config(context)).map_err(|e| Error::Io(dir.clone(), e))?;
+    let mut added = 0u64;
+    let read = tx0_store::read_archive(open().map_err(io)?, accept, |name, bytes| {
+        if !store.contains(name) {
+            store.insert(name, bytes)?;
+            added += 1;
+        }
+        Ok(())
+    });
+    // What was added before a failure is whole and stays.
+    store.sync().map_err(|e| Error::Io(dir.clone(), e))?;
+    let read = read.map_err(io)?;
+    if read != checked {
+        return Err(Error::Invalid(format!("{file} changed while it was imported")));
+    }
+    writeln!(
+        out,
+        "imported {} objects, {}, from {file}: {added} new, {} already in the cache",
+        read.objects,
+        human_size(read.bytes),
+        read.objects - added
+    )
+    .map_err(|e| Error::Io(PathBuf::from("<output>"), e))
+}
+
 fn human_size(bytes: u64) -> String {
     #[allow(clippy::cast_precision_loss)]
     let value = bytes as f64;
@@ -227,7 +310,7 @@ impl<'a> Tree<'a> {
             cache: self.cache(),
             today: self.context.today,
             threads: tx0_index::parallelism().min(files.len()).max(1),
-            tool_version: env!("CARGO_PKG_VERSION"),
+            build: crate::BUILD,
             measures: self.config.duplicates.reported(),
         }
     }
@@ -253,9 +336,14 @@ impl<'a> Tree<'a> {
     /// The files within `scope` (all for an empty scope), from the refreshed index.
     ///
     /// A scope of files, as a hook or an editor gives, looks only at those files: the tree is
-    /// not walked and the index is neither read nor written. In a process that answers for a
-    /// daemon, the daemon's index is current and nothing is looked at.
+    /// not walked and the index is neither read nor written. Otherwise, in a process that
+    /// answers for a daemon, the daemon's index is current and nothing is looked at.
     pub(crate) fn files(&self, scope: &[String]) -> Result<Files, Error> {
+        // A few named files are looked at directly, even with a daemon: filtering its index
+        // of the whole tree for them costs more.
+        if let Some(entries) = timed(self.context, "look at files", || self.files_alone(scope))? {
+            return Ok(Files { warm: None, index: None, scoped: Some(entries) });
+        }
         if let Some(warm) = crate::daemon::warm(&self.root) {
             // A daemon keeps the index current: nothing needs to be looked at.
             let scoped = (!scope.is_empty()).then(|| {
@@ -264,9 +352,6 @@ impl<'a> Tree<'a> {
                 warm.index.entries().iter().filter(|e| within_sorted(&sorted, &e.path)).cloned().collect()
             });
             return Ok(Files { warm: Some(warm), index: None, scoped });
-        }
-        if let Some(entries) = timed(self.context, "look at files", || self.files_alone(scope))? {
-            return Ok(Files { warm: None, index: None, scoped: Some(entries) });
         }
         // The check reads the files it analyzes, so it hashes those the index has not; the
         // search for duplicated code keys its cache by content before reading, so it needs
@@ -376,11 +461,12 @@ impl<'a> Tree<'a> {
             timed(self.context, "record contents", || self.record_contents(&report.contents));
         }
         report.findings.extend(crate::quality::duplicate_findings(self, all, scope)?);
-        if self.context.timings && report.second_phase.files > 0 {
+        if self.context.timings && (report.second_phase.files > 0 || report.second_phase.reused > 0) {
             let s = report.second_phase;
             eprintln!(
                 "second phase: {} files, {} types, {} KiB; summaries {} extracted, {} cached, {} parsed again; \
-                 {} files checked, {} reused",
+                 {} files checked, {} reused; {:.1} ms summaries, {:.1} ms views, {:.1} ms outcomes, \
+                 {:.1} ms findings",
                 s.files,
                 s.types,
                 s.bytes / 1024,
@@ -388,7 +474,11 @@ impl<'a> Tree<'a> {
                 s.cached,
                 s.reparsed,
                 s.rechecked,
-                s.reused
+                s.reused,
+                s.summaries_time.as_secs_f64() * 1e3,
+                s.views_time.as_secs_f64() * 1e3,
+                s.outcomes_time.as_secs_f64() * 1e3,
+                s.findings_time.as_secs_f64() * 1e3,
             );
         }
         timed(self.context, "sync cache", || self.sync());
@@ -412,10 +502,12 @@ impl<'a> Tree<'a> {
 
     /// What a check produced, with ids and the positions its findings use. `all` holds the
     /// findings and problems of `report`, sorted.
-    pub(crate) fn checked(&self, report: Report, all: Vec<Finding>, scope: Vec<String>) -> Checked {
+    pub(crate) fn checked(&self, mut report: Report, all: Vec<Finding>, scope: Vec<String>) -> Checked {
         let ids = timed(self.context, "finding ids", || finding_ids(&all));
-        let (positions, changed) =
-            timed(self.context, "find positions", || find_positions(&self.root, &all, &report.contents));
+        let known = std::mem::take(&mut report.positions);
+        let (positions, changed) = timed(self.context, "find positions", || {
+            find_positions(&self.root, &all, &report.contents, known)
+        });
         let secrets = secret_spans(&all);
         Checked {
             report,
@@ -450,13 +542,17 @@ type PositionTables = HashMap<String, Vec<(u32, Position)>>;
 /// Threads that read files to find positions.
 const POSITION_THREADS: usize = 4;
 
-/// Reads the files with findings on all cores, once, and keeps of each only the positions of
-/// the offsets its findings use. Outputs that need lines and columns but no excerpts then
-/// need no texts, and none is held longer than it takes to find them.
+/// The positions of the offsets the findings use, by file: from the positions the analyses
+/// recorded (`known`), and where those do not cover a file's findings, as for findings of
+/// the second phase, by reading the file. Files are read on all cores, once, and of each only
+/// the positions of the offsets its findings use are kept. Outputs that need lines and
+/// columns but no excerpts then need no texts, and none is held longer than it takes to find
+/// them.
 fn find_positions(
     root: &Path,
     findings: &[Finding],
     contents: &BTreeMap<String, tx0_fingerprint::Fingerprint>,
+    mut known: HashMap<String, Vec<(u32, Position)>>,
 ) -> (PositionTables, BTreeSet<String>) {
     // Findings are sorted by path: one group per file.
     let mut groups: Vec<(&str, Vec<u32>)> = Vec::new();
@@ -466,55 +562,65 @@ fn find_positions(
         }
         groups.last_mut().expect("pushed above").1.extend(tx0_diagnostics::offsets_of(finding));
     }
+    let mut tables = PositionTables::new();
+    groups.retain(|(path, offsets)| {
+        let Some(table) = known.remove(*path) else { return true };
+        let covered = offsets.iter().all(|o| table.binary_search_by_key(o, |(offset, _)| *offset).is_ok());
+        if covered {
+            tables.insert((*path).to_owned(), table);
+        }
+        !covered
+    });
+    drop(known);
     // Each thread holds one file at a time, in a buffer it reuses; a few threads keep up with
     // the disk, and the largest files of a tree stay out of memory but for a few at once.
     let threads = thread::available_parallelism().map_or(1, usize::from).min(POSITION_THREADS);
     let threads = threads.min(groups.len().div_ceil(64)).max(1);
     let next = std::sync::atomic::AtomicUsize::new(0);
-    thread::scope(|scope| {
-        let workers: Vec<_> = (0..threads)
-            .map(|_| {
-                scope.spawn(|| {
-                    let mut found = Vec::new();
-                    let mut buffer = Vec::new();
-                    while let Some((path, offsets)) =
-                        groups.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
-                    {
-                        buffer.clear();
-                        let read = fs::File::open(root.join(path))
-                            .and_then(|mut file| std::io::Read::read_to_end(&mut file, &mut buffer));
-                        if read.is_err() {
-                            continue;
-                        }
-                        if contents.get(*path) != Some(&tx0_check::content_fingerprint(&buffer)) {
-                            found.push(((*path).to_owned(), None));
-                            continue;
-                        }
-                        let Ok(text) = std::str::from_utf8(&buffer) else { continue };
-                        found.push(((*path).to_owned(), Some(tx0_diagnostics::positions_of(text, offsets))));
-                        if buffer.capacity() > 16 << 20 {
-                            buffer = Vec::new();
-                        }
-                    }
-                    found
-                })
-            })
-            .collect();
-        let mut tables = PositionTables::new();
-        let mut changed = BTreeSet::new();
-        for (path, table) in workers.into_iter().flat_map(|w| w.join().expect("reading threads do not panic"))
+    let work = || {
+        let mut found = Vec::new();
+        let mut buffer = Vec::new();
+        while let Some((path, offsets)) = groups.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
         {
-            match table {
-                Some(table) => {
-                    tables.insert(path, table);
-                }
-                None => {
-                    changed.insert(path);
-                }
+            buffer.clear();
+            let read = fs::File::open(root.join(path))
+                .and_then(|mut file| std::io::Read::read_to_end(&mut file, &mut buffer));
+            if read.is_err() {
+                continue;
+            }
+            if contents.get(*path) != Some(&tx0_check::content_fingerprint(&buffer)) {
+                found.push(((*path).to_owned(), None));
+                continue;
+            }
+            let Ok(text) = std::str::from_utf8(&buffer) else { continue };
+            found.push(((*path).to_owned(), Some(tx0_diagnostics::positions_of(text, offsets))));
+            if buffer.capacity() > 16 << 20 {
+                buffer = Vec::new();
             }
         }
-        (tables, changed)
-    })
+        found
+    };
+    // A few files, as after a hook, are read on this thread: starting one costs more.
+    let found: Vec<_> = if threads == 1 {
+        work()
+    } else {
+        thread::scope(|scope| {
+            let workers: Vec<_> = (0..threads).map(|_| scope.spawn(work)).collect();
+            workers.into_iter().flat_map(|w| w.join().expect("reading threads do not panic")).collect()
+        })
+    };
+    let mut changed = BTreeSet::new();
+    for (path, table) in found {
+        match table {
+            Some(table) => {
+                tables.insert(path, table);
+            }
+            None => {
+                changed.insert(path);
+            }
+        }
+    }
+    (tables, changed)
 }
 
 /// The texts of the files of a tree, read when asked for. Outputs ask for one file at a time,
@@ -572,15 +678,6 @@ fn read_unchanged(
     String::from_utf8(bytes).ok()
 }
 
-/// Everything a check of a tree produced. The texts of files are read again when an output
-/// needs them, rather than held.
-/// Whether `path` is one of the sorted `scope` or below one of them, in time logarithmic in
-/// the size of the scope.
-fn within_sorted(scope: &[String], path: &str) -> bool {
-    let found = |prefix: &str| scope.binary_search_by(|s| s.as_str().cmp(prefix)).is_ok();
-    found(path) || path.match_indices('/').any(|(i, _)| found(&path[..i]))
-}
-
 /// The files a check looks at.
 pub(crate) struct Files {
     warm: Option<std::sync::Arc<crate::daemon::Warm>>,
@@ -610,6 +707,8 @@ impl Files {
     }
 }
 
+/// Everything a check of a tree produced. The texts of files are read again when an output
+/// needs them, rather than held.
 pub(crate) struct Checked {
     /// The counts and file lists of the check; its findings and problems are in `all`.
     pub(crate) report: Report,
@@ -763,18 +862,27 @@ pub(crate) fn run(
     let outcome = timed(context, "select", || report::select(&tree, &checked, options))?;
     drop(spinner);
     if let Some(key) = key {
-        // Kept for the next run, so formatted in full first.
-        let rendered = timed(context, "render", || report::render(&tree, &checked, &outcome, options.format));
-        timed(context, "write", || out.write_all(rendered.as_bytes()))
-            .map_err(|e| Error::Io(PathBuf::from("<output>"), e))?;
+        // Written as it is formatted, and kept for the next run unless it is too large to keep,
+        // so a large report is neither held in full nor copied.
+        let mut stream = report::Stream { inner: out, error: None };
+        let limit = reuse::limit(store_config(context).budget);
+        let mut keeping = report::Keeping { out: &mut stream, kept: Some(String::new()), limit };
+        let written = timed(context, "render", || {
+            report::render_to(&mut keeping, &tree, &checked, &outcome, options.format)
+        });
+        let kept = keeping.kept;
+        if written.is_err() {
+            let error = stream.error.unwrap_or_else(|| std::io::Error::other("formatting failed"));
+            return Err(Error::Io(PathBuf::from("<output>"), error));
+        }
         // The human format says how many files came from the cache; a report that says fewer
         // than all would not be what the next run says.
         let complete = !human || checked.report.cached == checked.report.checked;
-        if complete {
+        if let (true, Some(kept)) = (complete, kept) {
             let failed =
                 (!outcome.summary.passed()).then(|| outcome.summary.gate.clone().unwrap_or_default());
             timed(context, "save report", || {
-                reuse::save(&state, key, &reuse::Stored { output: rendered.into_bytes(), failed });
+                reuse::save(&state, key, &reuse::Stored { output: kept.into_bytes(), failed }, limit);
             });
         }
     } else {

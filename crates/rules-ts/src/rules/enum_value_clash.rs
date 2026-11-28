@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_ts::kind::{ENUM_DECL, ENUM_MEMBER, EQ};
 
 use super::info;
@@ -39,6 +39,10 @@ impl Default for EnumValueClash {
 impl Rule for EnumValueClash {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[ENUM_DECL])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

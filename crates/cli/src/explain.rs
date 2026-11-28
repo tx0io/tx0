@@ -57,6 +57,38 @@ pub(crate) fn finding_card(tree: &Tree<'_>, id: &str) -> Result<String, Error> {
     Ok(out)
 }
 
+/// A finding for an agent, briefly: the finding with its line, one line of why, the
+/// corrected code as a diff when it has a fix, and how to suppress it.
+pub(crate) fn short_card(tree: &Tree<'_>, id: &str) -> Result<String, Error> {
+    let checked = tree.check_ids(&[id], &[])?;
+    let index = checked.find(id)?;
+    let finding = &checked.all[index];
+    let id = &checked.ids[index];
+    let mut out = format!("{}\n", finding.path);
+    out.push_str(&crate::introduced::finding_text(tree.checker, finding, id, &checked.sources()));
+    let (certainty, _) = crate::certainty::of_rule(tree.checker, &finding.rule);
+    match &finding.fix {
+        Some(fix) if fix.applicability == tx0_diagnostics::Applicability::Safe => {
+            out.push_str("corrected: the diff above, a safe fix; apply it with `fix`\n");
+        }
+        Some(_) => out.push_str(
+            "corrected: the diff above, a fix that may change behaviour; check it, then `fix` with unsafe: true\n",
+        ),
+        None => out.push_str("no automatic fix: change the code so that the why no longer holds\n"),
+    }
+    let python = std::path::Path::new(&finding.path)
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("py") || e.eq_ignore_ascii_case("pyi"));
+    let marker = if python { "#" } else { "//" };
+    let _ = writeln!(
+        out,
+        "certainty: {}; if it is wrong or intended, `suppress` with a reason writes `{marker} tx0: ignore[{}] reason=\"...\"`",
+        certainty.as_str(),
+        finding.rule
+    );
+    Ok(out)
+}
+
 pub(crate) fn rule_card(checker: &Checker, id: &str) -> Result<String, Error> {
     let rule = checker.catalog().rule(id).ok_or_else(|| {
         let suggestion = tx0_config::closest(id, checker.catalog().rules().map(|r| r.id.as_str()));
@@ -92,6 +124,8 @@ fn describe(checker: &Checker, rule: &RuleInfo) -> String {
     let _ = writeln!(out, "languages: {}", languages.join(", "));
     let _ = writeln!(out, "tier: {} ({})", rule.tier.as_str(), tier_text(rule.tier));
     let _ = writeln!(out, "level: {}", rule.level.as_str());
+    let (certainty, basis) = crate::certainty::of_rule(checker, &rule.id);
+    let _ = writeln!(out, "certainty: {} ({})", certainty.as_str(), basis.describe());
     if !rule.tags.is_empty() {
         let _ = writeln!(out, "tags: {}", rule.tags.join(", "));
     }

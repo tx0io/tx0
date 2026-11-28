@@ -4,7 +4,7 @@ use tx0_python::kind::{
     FOR_STMT, FUNCTION_DEF, GLOBAL_STMT, IDENT, IMPORT_ALIAS, LIST_EXPR, NAME, NAMED_EXPR, NEWLINE,
     NONLOCAL_STMT, PARAMETERS, PAREN_EXPR, STARRED_EXPR, TUPLE_EXPR, WITH_ITEM,
 };
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use crate::metrics::{name_span, own_nodes};
@@ -39,6 +39,10 @@ impl Default for TooManyLocals {
 impl Rule for TooManyLocals {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[FUNCTION_DEF])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

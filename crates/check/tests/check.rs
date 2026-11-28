@@ -32,7 +32,7 @@ fn run(root: &Path, config: &Config, cache: Option<&Cache>, today: Date) -> Repo
         cache,
         today,
         threads: 3,
-        tool_version: "test",
+        build: "test",
         measures: true,
     };
     checker().check(&request).unwrap()
@@ -143,7 +143,7 @@ fn request<'a>(root: &'a Path, index: &'a Index, config: &'a Config) -> Request<
         cache: None,
         today: TODAY,
         threads: 2,
-        tool_version: "test",
+        build: "test",
         measures: true,
     }
 }

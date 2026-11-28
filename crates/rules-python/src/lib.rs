@@ -38,6 +38,7 @@ pub fn pack() -> LanguagePack {
         comment_body,
         skips,
         generated,
+        imports: None,
         rules: rules::all(),
         summarize: Some(taint::summarize),
     }

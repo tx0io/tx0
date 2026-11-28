@@ -1,6 +1,6 @@
 use tx0_c::kind::{BREAK_STMT, COMPOUND_STMT, CONTINUE_STMT, ELSE_KW, GOTO_STMT, IF_STMT, RETURN_STMT};
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::{as_written, info};
 use crate::scope::Scopes;
@@ -31,6 +31,10 @@ impl Default for ElseAfterJump {
 impl Rule for ElseAfterJump {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[IF_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {
