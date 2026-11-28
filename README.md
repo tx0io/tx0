@@ -98,6 +98,46 @@ warning[tx0/python:duplicate-condition]: `status == 429` is tested earlier in th
 
 A second run without changes ends with `8 files checked, 8 from the cache`.
 
+That is the output in a pipe, in CI (with `CI` set) and with `TERM=dumb`. In a terminal,
+`tx0 check` shows one line of progress on standard error while it runs (files done of all,
+how many came from the cache, the time so far and the rate) and clears it before the report.
+The report groups the findings under a header per file, in color, shows fixes as the lines
+they change, and ends with the counts by level and area and the time the check took:
+
+```
+$ tx0 check
+api/order.go  2 findings
+ ▲ warning  `total` is assigned to itself  tx0/go:self-assignment
+    ╭─ 14:2  WQ9WMD91C
+ 14 │     total = total
+    │     ^^^^^
+    · note: an assignment of a value to itself has no effect
+ ▲ warning  the cancel function of `context.WithTimeout` is discarded  tx0/go:lost-cancel
+    ╭─ 19:11  7778HC4RC
+ 19 │     ctx, _ = context.WithTimeout(ctx, 2*time.Second)
+    │              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    · note: call it when the work is done, usually with `defer`, to release the context
+
+jobs/retry.py
+ ▲ warning  `status == 429` is tested earlier in this chain, so this branch never runs
+    tx0/python:duplicate-condition
+    ╭─ 6:10  74RVF0NHX
+  6 │     elif status == 429:
+    │          ^^^^^^^^^^^^^
+  2 │     if status == 429:
+    │        ^^^^^^^^^^^^^ first tested here
+
+▲ 3 warnings  in 2 files  bug 3
+8 files checked in TIMING, 8 from the cache
+hint: no tx0.toml here, so the default rules run; `tx0 init` writes one to change them
+```
+
+`NO_COLOR` turns the colors off, `CLICOLOR_FORCE` turns them on in a pipe, and
+`--color auto|always|never` decides over both. In terminals that show hyperlinks, paths link
+to their files. The JSON, SARIF and agent formats are the same everywhere. `tx0 fix` and
+`tx0 baseline` show the same line of progress, and `tx0 fix --diff` colors the diff in a
+terminal.
+
 ## Installation
 
 tx0 is built from source for now. With a Rust toolchain installed through
@@ -173,7 +213,13 @@ error and 3 when tx0 could not run. Without a gate, any finding fails it.
   the gate first, then findings grouped by file, each with its id, the source line and its
   fix as a diff. It shows at most 50 findings unless told otherwise, and says how many it
   left out.
-- `tx0 watch` keeps the index of a tree current from change notifications (Linux for now).
+- `tx0 watch` keeps the findings of a tree current from change notifications (Linux for
+  now). In a terminal it adds a line for each change with the findings that came (`+`) and
+  went (`-`), above a status line with the keys: `r` checks everything again, `f` applies
+  the safe fixes, `o` opens the latest finding in `$EDITOR`, `u` switches to `tx0 ui`, `c`
+  clears the screen and `q` quits. `tx0 watch --live` shows all current findings on the
+  whole screen instead. In a pipe it prints each change to the index and the time it took.
+  It uses no CPU while nothing changes.
 
 The same sample in the agent format:
 

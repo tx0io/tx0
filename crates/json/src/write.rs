@@ -41,6 +41,19 @@ impl Writer {
         self.out
     }
 
+    /// Hands the text written since the last call to `out` and forgets it; containers that
+    /// are open stay open. A large document goes to a stream this way piece by piece, and
+    /// one writer serves many small documents without allocating for each.
+    ///
+    /// # Errors
+    ///
+    /// Errors of `out`.
+    pub fn drain_to(&mut self, out: &mut dyn std::fmt::Write) -> std::fmt::Result {
+        out.write_str(&self.out)?;
+        self.out.clear();
+        Ok(())
+    }
+
     /// Writes a comma if the element being started is not the first of its container.
     fn separate(&mut self) {
         if let Some(slot) = self.open.last_mut() {
@@ -142,7 +155,7 @@ impl Writer {
 
     pub fn signed(&mut self, value: i64) -> &mut Self {
         self.separate();
-        self.out.push_str(&value.to_string());
+        let _ = write!(self.out, "{value}");
         self
     }
 

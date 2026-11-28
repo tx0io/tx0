@@ -268,3 +268,30 @@ fn a_reread_configuration_with_an_error_is_reported() {
     let screen = frame(&mut app, 132, 36);
     assert!(screen.contains("tx0.toml reads again"), "{screen}");
 }
+
+#[test]
+fn the_first_check_shows_findings_as_they_come_and_flashes_none() {
+    let tree = Tree::new("parts");
+    let (requests, _incoming) = channel();
+    let theme = Theme::new(true, ColorMode::TrueColor);
+    let mut app = App::new(crate::check::checker(), theme, tree.0.clone(), Tier::Strict, requests);
+    app.apply(Update::Busy("checking"));
+    let mut found = findings();
+    let later = found.split_off(1);
+    app.apply(Update::Part { findings: found.clone(), ids: vec!["40KHC6V09".into()], fresh: vec![false] });
+    assert_eq!(app.model.items.len(), 1);
+    assert!(frame(&mut app, 132, 36).contains("`x` is assigned to itself"));
+    let part_ids = vec!["CHST".into(), "B1MC".into()];
+    app.apply(Update::Part { findings: later.clone(), ids: part_ids, fresh: vec![false, false] });
+    assert_eq!(app.model.items.len(), 3);
+    assert!(app.status.busy.is_some(), "still checking");
+    found.extend(later);
+    let timing = Timing { millis: 4.4, files: 2, cached: 0 };
+    let ids = vec!["40KHC6V09".to_owned(), "CHSTR2TCF".to_owned(), "B1MCM4JBQ".to_owned()];
+    let fresh = vec![false; 3];
+    app.apply(Update::All { findings: found, ids, fresh, timing, files: 2, tier: Tier::Strict });
+    assert_eq!(app.model.items.len(), 3);
+    assert!(app.status.busy.is_none());
+    assert!(app.flash_until.is_none(), "the end of the first check flashes nothing");
+    assert_eq!(app.model.items[2].id, "B1MCM4JBQ", "the ids of the whole check replace those of the parts");
+}

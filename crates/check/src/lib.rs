@@ -169,6 +169,76 @@ pub struct Report {
     pub second_phase: SecondPhase,
 }
 
+/// How far a check has come, counted by the checking threads and read by any other.
+///
+/// The threads count in batches of their own and add them here now and then, so counting
+/// costs a few atomic additions per thread and second, and the counts may trail the work
+/// by a few files until the check ends.
+#[derive(Debug, Default)]
+pub struct Progress {
+    total: AtomicUsize,
+    done: AtomicUsize,
+    cached: AtomicUsize,
+}
+
+impl Progress {
+    /// The files given to the checks that counted here.
+    #[must_use]
+    pub fn total(&self) -> usize {
+        self.total.load(Ordering::Relaxed)
+    }
+
+    /// Adds `files` to the total, for work that is counted outside a check.
+    pub fn add_total(&self, files: usize) {
+        self.total.fetch_add(files, Ordering::Relaxed);
+    }
+
+    /// Adds `files` done, `cached` of them from the cache.
+    pub fn add_done(&self, files: usize, cached: usize) {
+        self.done.fetch_add(files, Ordering::Relaxed);
+        self.cached.fetch_add(cached, Ordering::Relaxed);
+    }
+
+    /// The files done, checked or not.
+    #[must_use]
+    pub fn done(&self) -> usize {
+        self.done.load(Ordering::Relaxed)
+    }
+
+    /// Of those, the files whose analysis came from the cache.
+    #[must_use]
+    pub fn cached(&self) -> usize {
+        self.cached.load(Ordering::Relaxed)
+    }
+}
+
+/// The counts of one thread that are not yet added to the [`Progress`].
+#[derive(Default)]
+struct Counts {
+    done: usize,
+    cached: usize,
+}
+
+impl Counts {
+    /// Files a thread counts before it adds them to the shared counts.
+    const BATCH: usize = 32;
+
+    fn add(&mut self, cached: bool, progress: Option<&Progress>) {
+        self.done += 1;
+        self.cached += usize::from(cached);
+        if self.done == Self::BATCH {
+            self.flush(progress);
+        }
+    }
+
+    fn flush(&mut self, progress: Option<&Progress>) {
+        if let Some(progress) = progress.filter(|_| self.done > 0) {
+            progress.add_done(self.done, self.cached);
+        }
+        *self = Self::default();
+    }
+}
+
 struct FileOutcome {
     path: String,
     cached: bool,
@@ -266,6 +336,23 @@ impl Checker {
     /// If a file cannot be read. Errors of the cache are not errors of the check: a cache
     /// that cannot be read or written only makes the check slower.
     pub fn check(&self, request: &Request<'_>) -> io::Result<Report> {
+        self.check_with(request, None)
+    }
+
+    /// [`Checker::check`], counting the files done in `progress` as it goes, for a display
+    /// that reads the counts from another thread.
+    ///
+    /// # Panics
+    ///
+    /// If a rule panics.
+    ///
+    /// # Errors
+    ///
+    /// As [`Checker::check`].
+    pub fn check_with(&self, request: &Request<'_>, progress: Option<&Progress>) -> io::Result<Report> {
+        if let Some(progress) = progress {
+            progress.add_total(request.files.len());
+        }
         let next = AtomicUsize::new(0);
         let projects = ProjectFiles::default();
         let threads = request.threads.clamp(1, request.files.len().max(1));
@@ -295,19 +382,25 @@ impl Checker {
                     let (selections, environments, projects) = (&selections, &environments, &projects);
                     scope.spawn(move || {
                         let mut done = Vec::new();
+                        let mut counts = Counts::default();
                         loop {
                             let Some(&i) = order.get(next.fetch_add(1, Ordering::Relaxed)) else {
+                                counts.flush(progress);
                                 return Ok(done);
                             };
                             let entry = &request.files[i];
-                            if let Some(outcome) = self.check_one(
+                            let outcome = self.check_one(
                                 request,
                                 selections,
                                 environments,
                                 entry,
                                 projects,
                                 sink.as_ref(),
-                            )? {
+                            )?;
+                            if progress.is_some() {
+                                counts.add(outcome.as_ref().is_some_and(|o| o.cached), progress);
+                            }
+                            if let Some(outcome) = outcome {
                                 done.push((i, outcome));
                             }
                         }
