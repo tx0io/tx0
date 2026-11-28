@@ -16,7 +16,12 @@ use tx0_cpp::kind::{
 use tx0_rule::{LanguagePack, Rule};
 use tx0_syntax::SyntaxNode;
 
+mod cxx;
+mod facts;
 mod rules;
+pub mod scope;
+mod syntax;
+pub mod types;
 
 pub use rules::all as rules;
 

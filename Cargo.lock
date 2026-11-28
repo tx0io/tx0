@@ -164,6 +164,7 @@ version = "0.0.0"
 dependencies = [
  "tx0-config",
  "tx0-cpp",
+ "tx0-diagnostics",
  "tx0-rule",
  "tx0-syntax",
 ]

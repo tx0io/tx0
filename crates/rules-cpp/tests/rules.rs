@@ -1,5 +1,7 @@
 //! The rules of the C++ pack on their examples, and what the pack handles.
 
+mod cases;
+
 use tx0_cpp_rules::{pack, pack_with, rules};
 use tx0_rule::Rule;
 use tx0_rule::testing::{Variant, check_example, check_variants, run};
