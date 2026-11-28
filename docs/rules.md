@@ -315,7 +315,9 @@ finds and why it is precise.
 | `tx0/go:unused-receiver` | strict | warning | style | a method names its receiver but never uses it |
 | `tx0/go:weak-hash` | strict | warning | security, cwe-328 | MD5 or SHA-1 is used, whose collisions can be produced at will |
 | `tx0/go:yoda-condition` | strict | warning | style | a comparison puts the constant before the value it tests |
+| `tx0/go:division-by-zero-across-calls` | all | warning | bug, cwe-369 | an integer divisor is zero through a call: 0 passed to a parameter that divides, or a result that can be 0 |
 | `tx0/go:else-if-without-else` | all | warning | maintainability | an if-else-if chain has no final `else` for the case where no condition holds |
+| `tx0/go:index-out-of-bounds-across-calls` | all | warning | bug, cwe-129 | an index is out of range through a call: the length or a negative number passed to a parameter that indexes, or a result that can be -1 |
 | `tx0/go:missing-license-header` | all | note | maintainability | a file has no copyright or license notice before its package clause |
 | `tx0/go:switch-without-default` | all | warning | maintainability | a switch has no `default` case for values that no case lists |
 
@@ -1489,6 +1491,8 @@ finds and why it is precise.
 | `tx0/java:webview-javascript-enabled` | strict | warning | security, cwe-79 | JavaScript is switched on for a WebView |
 | `tx0/java:wide-checked-throws` | strict | warning | maintainability | a public method declares more than one checked exception, so every caller has to handle each |
 | `tx0/java:wrapped-repeated-annotation` | strict | warning | style | repeated annotations are wrapped in their container by hand, where they can be written one after another |
+| `tx0/java:division-by-zero-across-calls` | all | warning | bug, cwe-369 | an integer divisor is zero through a call: 0 passed to a parameter that divides, or a result that can be 0 |
+| `tx0/java:index-out-of-bounds-across-calls` | all | warning | bug, cwe-129 | an index is out of range through a call: the length or a negative number passed to a parameter that indexes, or a result that can be -1 |
 
 ## Kotlin
 
@@ -1971,9 +1975,13 @@ finds and why it is precise.
 | `tx0/c:zero-as-null-pointer` | strict | warning | style | the literal `0` is assigned to or compared with a pointer, where `NULL` says it is a pointer |
 | `tx0/c:zero-length-array` | strict | warning | style | an array is declared with length zero, an extension of GNU C |
 | `tx0/c:continue-statement` | all | warning | style | a loop skips to its next pass with `continue` |
+| `tx0/c:division-by-zero-across-calls` | all | warning | bug, cwe-369 | a divisor is zero through a call: 0 passed to a parameter that divides, or a result that can be 0 |
+| `tx0/c:double-free-across-calls` | all | warning | bug, cwe-415 | memory is freed again after a function the code calls freed it, or the other way round |
 | `tx0/c:else-if-without-else` | all | warning | style | a chain of `else if` ends without a final `else` |
 | `tx0/c:function-like-macro` | all | warning | maintainability | a function-like macro computes a value that a function could compute |
 | `tx0/c:goto-statement` | all | warning | style | control jumps to a label with `goto` |
+| `tx0/c:index-out-of-bounds-across-calls` | all | warning | bug, cwe-129 | an index is out of bounds through a call: a negative number passed to a parameter that indexes, or a result that can be -1 |
+| `tx0/c:leak-across-calls` | all | warning | bug, cwe-401 | a new allocation returned by a function the code calls is lost when the caller returns |
 | `tx0/c:magic-number` | all | warning | maintainability | a value is compared with a numeric literal other than 0, 1 or 2 that has no name saying what it is |
 | `tx0/c:mutable-global-variable` | all | warning | maintainability | a variable is defined at file scope without `const`, so any code that sees it can change it |
 | `tx0/c:parameter-reassigned` | all | warning | style | a parameter is assigned a new value in the body of its function |
@@ -1981,6 +1989,7 @@ finds and why it is precise.
 | `tx0/c:several-declarators` | all | warning | style | one declaration declares several names |
 | `tx0/c:statements-on-one-line` | all | warning | style | two statements start on the same line |
 | `tx0/c:unbraced-body` | all | warning | style | the body of an `if`, `else`, `for`, `while` or `do` is a single statement without braces |
+| `tx0/c:use-after-free-across-calls` | all | warning | bug, cwe-416 | memory is used after a function the code calls freed it |
 
 ## PHP
 
