@@ -375,7 +375,7 @@ pub(crate) fn hints(app: &App) -> Vec<(&'static str, &'static str, KeyEvent)> {
     match view.kind {
         Kind::Overview => {
             out.push(("enter", "open", enter));
-            out.push(("1-4", "area", key('1')));
+            out.push(("1-7", "theme", key('1')));
             out.push(("tab", "pane", tab));
             out.push(("d", if app.model.filters.only_new { "all findings" } else { "new only" }, key('d')));
             out.push(("F", "fixable", key('F')));
@@ -644,24 +644,34 @@ fn overview(app: &mut App, frame: &mut Frame<'_>, body: Rect) {
     ])
     .areas(body);
     let view = app.view().overview.clone();
+    // One tile for each theme: in one row, or in two on a narrow screen.
+    let themes = tx0_config::packs::THEMES.len();
     let tile_rects: Vec<Rect> = if narrow {
+        let first = themes.div_ceil(2);
         let [top, bottom] = Layout::vertical([Constraint::Length(tile_height); 2]).areas(tiles_area);
-        let [a, b] = Layout::horizontal([Constraint::Ratio(1, 2); 2]).areas(top);
-        let [c, d] = Layout::horizontal([Constraint::Ratio(1, 2); 2]).areas(bottom);
-        vec![a, b, c, d]
+        let row = |rect: Rect, n: usize| {
+            Layout::horizontal(vec![Constraint::Ratio(1, first as u32); n]).split(rect).to_vec()
+        };
+        let mut rects = row(top, first);
+        rects.extend(row(bottom, themes - first));
+        rects
     } else {
-        Layout::horizontal([Constraint::Ratio(1, 4); 4]).split(tiles_area).to_vec()
+        Layout::horizontal(vec![Constraint::Ratio(1, themes as u32); themes]).split(tiles_area).to_vec()
     };
     let total = stats.total.max(1);
-    for (i, area) in Area::ALL.into_iter().enumerate() {
+    for i in 0..themes {
         let rect = tile_rects[i];
-        let counts = stats.by_area[i];
+        let area = super::model::theme_area(i as u8);
+        let counts = stats.by_theme.get(i).copied().unwrap_or_default();
         let n: usize = counts.iter().sum();
         let selected = view.pane == OverviewPane::Areas && view.area == i;
         let name = Line::from(vec![
             Span::styled(" ", theme.text()),
             Span::styled(theme.sym.error, theme.area(area)),
-            Span::styled(format!(" {} ", area.title()), if selected { theme.strong() } else { theme.text() }),
+            Span::styled(
+                format!(" {} ", super::model::theme_title(i as u8)),
+                if selected { theme.strong() } else { theme.text() },
+            ),
         ]);
         let mut tile = block(&theme, name, selected)
             .title_bottom(Line::from(Span::styled(format!(" {} ", i + 1), theme.faint())).right_aligned());
@@ -675,7 +685,8 @@ fn overview(app: &mut App, frame: &mut Frame<'_>, body: Rect) {
         if selected && theme.rich() {
             frame.buffer_mut().set_style(inner, theme.selected(false));
         }
-        let fresh = stats.fresh_by_area[i];
+        let fresh = stats.fresh_by_theme.get(i).copied().unwrap_or(0);
+        let fixable = stats.fixable_by_theme.get(i).copied().unwrap_or(0);
         let mut first = vec![Span::styled(
             num(n),
             if n == 0 { theme.faint() } else { theme.strong().add_modifier(Modifier::BOLD) },
@@ -696,11 +707,7 @@ fn overview(app: &mut App, frame: &mut Frame<'_>, body: Rect) {
                 Span::styled(format!(" {share:>2}%"), theme.muted()),
             ]),
             Line::from(Span::styled(
-                if stats.fixable_by_area[i] > 0 {
-                    format!("{} with a fix", num(stats.fixable_by_area[i]))
-                } else {
-                    String::new()
-                },
+                if fixable > 0 { format!("{} with a fix", num(fixable)) } else { String::new() },
                 theme.muted(),
             )),
         ];
@@ -930,10 +937,11 @@ fn groups(app: &mut App, frame: &mut Frame<'_>, body: Rect, key: Key) {
         let used: usize = spans.iter().map(Span::width).sum();
         let pad = usize::from(inner.width).saturating_sub(used + bar_width + 1);
         spans.push(Span::raw(" ".repeat(pad)));
-        let color = if key == Key::Area {
-            theme.area(Area::ALL[group.value as usize % 4])
-        } else {
-            theme.area(group.area)
+        let color = match key {
+            Key::Area => theme.area(Area::ALL[group.value as usize % 4]),
+            Key::Theme => theme.area(super::model::theme_area(group.value as u8)),
+            Key::Pack => theme.area(super::model::theme_area(super::model::theme_of(group.value as u8))),
+            _ => theme.area(group.area),
         };
         spans.push(Span::styled(bar(&theme, group.total(), max, bar_width), color));
         frame.buffer_mut().set_line(inner.x, y, &Line::from(spans), inner.width);

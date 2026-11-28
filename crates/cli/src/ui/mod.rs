@@ -1,6 +1,6 @@
 //! `tx0 ui`: a terminal application for the findings of a tree, on ratatui and crossterm.
 //!
-//! The overview counts the findings by quality area; from there a stack of views goes down
+//! The overview counts the findings by theme; from there a stack of views goes down
 //! to a rule, a file and a finding shown in its code, and Esc goes back. Keys are listed in
 //! a bar at the top that changes with the view, `:` takes commands by name, `/` filters the
 //! list in view, and `?` lists everything.
@@ -56,17 +56,21 @@ use engine::{Request, Update};
 use theme::Theme;
 
 pub(crate) const HELP: &str = "\
-usage: tx0 ui [PATH...] [--root DIR] [--tier T]
+usage: tx0 ui [PATH...] [--root DIR] [--tier T] [--profile P] [--use LIST]
 
 Browse the findings of the tree in the terminal and act on them. The view follows the
 files: a save shows its findings at once. PATHs limit it to some files and directories.
 
   --root DIR    the root of the tree, as for `tx0 check`
   --tier T      use tier T instead of the one in tx0.toml
+  --profile P   use the profile agent, ci or audit, or none
+  --use LIST    choose packs and depth over tx0.toml, as for `tx0 check`
 
-The overview counts the findings by area: security, reliability, maintainability and
-performance. Enter opens an area, then a rule, a file and a finding in its code; Esc goes
-back. The bar at the top lists the keys that apply, and a click on one does the same.
+The overview counts the findings by theme: security, reliability, performance,
+maintainability, style, accessibility and frameworks. Enter (or 1 to 7) opens a theme by
+pack, then a pack by rule, a file and a finding in its code; Esc goes back. o groups a list
+by theme, pack, rule, file, area, language, level, tier, depth or new; :pack and :depth
+open the findings of a pack or a theme, or of the rules of one depth. The bar at the top lists the keys that apply, and a click on one does the same.
 
 keys:
   enter, esc      open; back one level            j k, ↓ ↑        move
@@ -82,7 +86,7 @@ keys:
   ?               all keys                        q               quit
 
 The settings show every setting of tx0.toml with its value, where it comes from and what it
-does, and the catalogue of rules. A change is shown as a diff of tx0.toml before it is
+does, the tier and depth of every pack, and the catalogue of rules. A change is shown as a diff of tx0.toml before it is
 written; comments and formatting stay as they were.
 
 A fix that may change behaviour asks before it is applied. A change of tx0.toml or of the

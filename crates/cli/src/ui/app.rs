@@ -154,6 +154,9 @@ pub(crate) enum Effect {
     Copy(String),
 }
 
+/// How many tiles the overview has: one for each theme.
+const THEME_COUNT: usize = tx0_config::packs::THEMES.len();
+
 pub(crate) struct App {
     pub(crate) model: Model,
     pub(crate) theme: Theme,
@@ -192,6 +195,8 @@ pub(crate) struct App {
     pub(crate) slowest: Vec<(f64, String)>,
     /// The ids of the rules of the catalog, for completion.
     catalog_rules: Vec<String>,
+    /// The pack of each interned rule, worked out once per rule.
+    rule_packs: Vec<Option<u8>>,
 }
 
 impl App {
@@ -231,6 +236,7 @@ impl App {
             input_latency: Vec::new(),
             slowest: Vec::new(),
             catalog_rules,
+            rule_packs: Vec::new(),
         }
     }
 
@@ -288,10 +294,17 @@ impl App {
             .iter()
             .find(|p| p.handles(&finding.path))
             .map_or("other", |p| p.language.name);
+        let depth = info.map_or(tx0_config::Depth::Fast, |r| r.depth);
         let rule = self.model.rules.intern(&finding.rule);
+        if self.rule_packs.len() <= rule as usize {
+            self.rule_packs.resize(rule as usize + 1, None);
+        }
+        let pack = *self.rule_packs[rule as usize].get_or_insert_with(|| {
+            super::model::pack_index(info.map_or("reliability/logic", |r| r.pack().id))
+        });
         let file = self.model.files.intern(&finding.path);
         let language = self.model.languages.intern(language);
-        Item { finding, id, fresh, area, rule, file, language, tier, appeared: None }
+        Item { finding, id, fresh, area, rule, file, language, tier, pack, depth, appeared: None }
     }
 
     #[allow(clippy::too_many_lines)]
@@ -595,6 +608,12 @@ impl App {
                     self.model.label(Key::Language, language)
                 } else if let Some(level) = scope.level {
                     super::words::level(level).to_owned()
+                } else if let Some(pack) = scope.pack {
+                    self.model.label(Key::Pack, u32::from(pack))
+                } else if let Some(theme) = scope.theme {
+                    self.model.label(Key::Theme, u32::from(theme))
+                } else if let Some(depth) = scope.depth {
+                    format!("depth {}", depth.as_str())
                 } else if let Some(tier) = scope.tier {
                     format!("tier {}", tier.as_str())
                 } else if let Some(fresh) = scope.fresh {
@@ -618,6 +637,29 @@ impl App {
         self.go_to(0);
         let scope = Scope { area: Some(area), ..Scope::default() };
         self.push(View::new(Kind::Groups(Key::Rule), scope));
+    }
+
+    /// The findings of a theme by pack, as a tile of the overview opens them.
+    pub(crate) fn open_theme(&mut self, theme: u8) {
+        self.go_to(0);
+        let scope = Scope { theme: Some(theme), ..Scope::default() };
+        self.push(View::new(Kind::Groups(Key::Pack), scope));
+    }
+
+    /// The findings of packs: a theme by pack, or one pack by rule.
+    fn open_packs(&mut self, pattern: &str) -> bool {
+        let pattern = pattern.trim().trim_end_matches("/*");
+        if let Some(theme) = super::model::theme_index(pattern) {
+            self.open_theme(theme);
+            return true;
+        }
+        if tx0_config::packs::pack_named(pattern).is_none() {
+            return false;
+        }
+        self.go_to(0);
+        let scope = Scope { pack: Some(super::model::pack_index(pattern)), ..Scope::default() };
+        self.push(View::new(Kind::Groups(Key::Rule), scope));
+        true
     }
 
     fn open_groups(&mut self, key: Key) {
@@ -680,7 +722,7 @@ impl App {
         let view = self.view();
         match view.kind {
             Kind::Overview => match view.overview.pane {
-                OverviewPane::Areas => self.open_area(Area::ALL[view.overview.area.min(3)]),
+                OverviewPane::Areas => self.open_theme(view.overview.area.min(THEME_COUNT - 1) as u8),
                 OverviewPane::Rules => {
                     if let Some(group) = model.stats.top_rules.get(view.overview.rules.selected) {
                         let scope = Scope { rule: Some(group.value), ..Scope::default() };
@@ -1149,15 +1191,14 @@ impl App {
                     OverviewPane::Files => OverviewPane::Rules,
                 };
             }
-            KeyCode::Char(c @ '1'..='4') => {
-                let area = Area::ALL[(c as usize) - ('1' as usize)];
-                self.open_area(area);
+            KeyCode::Char(c @ '1'..='9') if (c as usize) - ('1' as usize) < THEME_COUNT => {
+                self.open_theme(((c as usize) - ('1' as usize)) as u8);
             }
             KeyCode::Enter | KeyCode::Char('l') | KeyCode::Right if overview.pane != OverviewPane::Areas => {
                 self.open();
             }
             KeyCode::Enter => self.open(),
-            KeyCode::Char('l') | KeyCode::Right => overview.area = (overview.area + 1).min(3),
+            KeyCode::Char('l') | KeyCode::Right => overview.area = (overview.area + 1).min(THEME_COUNT - 1),
             KeyCode::Char('h') | KeyCode::Left => {
                 if overview.pane == OverviewPane::Areas {
                     overview.area = overview.area.saturating_sub(1);
@@ -1643,6 +1684,8 @@ impl App {
             "maintainability" => self.open_area(Area::Maintainability),
             "performance" => self.open_area(Area::Performance),
             "rules" => self.open_groups(Key::Rule),
+            "packs" => self.open_groups(Key::Pack),
+            "themes" => self.open_groups(Key::Theme),
             "files" => self.open_groups(Key::File),
             "findings" => self.open_all_findings(),
             "rule" => {
@@ -1673,6 +1716,21 @@ impl App {
             },
             "new" => self.toggle_new(),
             "fixable" => self.toggle_fixable(),
+            "pack" => {
+                if !self.open_packs(argument) {
+                    self.note(format!(
+                        "No pack {argument}: a theme such as security, or a pack such as security/injection."
+                    ));
+                }
+            }
+            "depth" => match tx0_config::Depth::parse(argument) {
+                Some(depth) => {
+                    self.go_to(0);
+                    let scope = Scope { depth: Some(depth), ..Scope::default() };
+                    self.push(View::new(Kind::Groups(Key::Rule), scope));
+                }
+                None => self.note(format!("No depth {argument}: fast, project or deep.")),
+            },
             "level" => match argument {
                 "all" | "note" | "notes" => self.set_level(None),
                 "warning" | "warnings" => self.set_level(Some(Severity::Warning)),
