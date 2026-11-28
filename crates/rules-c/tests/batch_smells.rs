@@ -77,10 +77,11 @@ fn unused_static_variable() {
 
 #[test]
 fn unused_macro() {
-    let text = "#define _GNU_SOURCE\n#include <stdio.h>\n#define USED 1\n#define UNUSED_ONE 2\nint f(void)\n{\n  return USED;\n}\n";
+    let text = "#define _GNU_SOURCE\n#include <stdio.h>\n#define USED 1\n#define UNUSED_ONE puts(\"x\")\n#define REG_CTRL 0x04\n#define IRQ_MASK (BIT(3) | 0x10UL)\n#define TWICE(x) ((x) * 2)\nint f(void)\n{\n  return USED;\n}\n";
     let found = findings_at("unused-macro", "a.c", text);
-    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found.len(), 2, "{found:?}");
     assert!(found[0].message.contains("`UNUSED_ONE` is never used"));
+    assert!(found[1].message.contains("`TWICE` is never used"));
     assert!(findings_at("unused-macro", "a.h", text).is_empty());
 }
 
@@ -302,24 +303,43 @@ fn local_variable_count() {
 
 #[test]
 fn unused_parameter() {
-    example(
-        "unused-parameter",
-        r#"
-int scale(int value, int factor) // want "the parameter `factor` is never used"
+    let text = r"
+static int scale(int value, int factor)
 {
   return value * 2;
 }
 
-int stub(int ignored)
+static int stub(int ignored)
 {
 }
 
-int marked(int value, int flags __attribute__((unused)))
+static int marked(int value, int flags __attribute__((unused)))
 {
   return value;
 }
-"#,
-    );
+
+static int callback(int value, int spare)
+{
+  return value;
+}
+
+int exported(int value, int extra)
+{
+  return value;
+}
+
+struct ops { int (*run)(int, int); };
+static const struct ops table = { .run = callback };
+
+int use(void)
+{
+  return scale(1, 2) + stub(3) + marked(4, 5);
+}
+";
+    let found = findings_at("unused-parameter", "a.c", text);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert!(found[0].message.contains("the parameter `factor` is never used"));
+    assert!(findings_at("unused-parameter", "a.h", text).is_empty());
 }
 
 #[test]

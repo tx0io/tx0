@@ -17,7 +17,7 @@ impl UnbracedBody {
     pub(crate) fn new() -> Self {
         Self(info(
             "unbraced-body",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "the body of an `if`, `else`, `for`, `while` or `do` is a single statement without braces",

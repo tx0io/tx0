@@ -1,4 +1,4 @@
-use tx0_c::kind::{FUNCTION_DEF, PARAM};
+use tx0_c::kind::{FUNCTION_DEF, IDENT, L_PAREN, PARAM, SPECIFIERS, STATIC_KW, TRANSLATION_UNIT};
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_rule::{Context, Rule};
 
@@ -14,6 +14,11 @@ use crate::types::definition_params;
 /// The name must occur nowhere in the body, also not in macros or branches of conditional
 /// directives that are not read. Empty bodies are left alone, since stubs take parameters
 /// by design.
+///
+/// Only `static` functions of a source file count whose name occurs in it only where they
+/// are called. A function whose address is taken, stored in a table of callbacks or passed
+/// to a macro, or one that other files can call, likely has its signature given by its
+/// callers, and the parameter is there for them.
 pub(crate) struct UnusedParameter(RuleInfo);
 
 impl UnusedParameter {
@@ -40,7 +45,15 @@ impl Rule for UnusedParameter {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
+        if !super::has_extension(cx.path(), "c") {
+            return;
+        }
         for def in cx.nodes_of(FUNCTION_DEF) {
+            if def.parent().is_none_or(|p| p.kind() != TRANSLATION_UNIT)
+                || !def.child(SPECIFIERS).is_some_and(|s| s.child_tokens().any(|t| t.kind() == STATIC_KW))
+            {
+                continue;
+            }
             let Some(body) = def.children().last() else { continue };
             if body.children().next().is_none() {
                 continue;
@@ -57,6 +70,10 @@ impl Rule for UnusedParameter {
             if names.is_empty() {
                 continue;
             }
+            let Some(function) = declarator_name_node(declarator) else { continue };
+            if !only_called(cx.tree(), function.text()) {
+                continue;
+            }
             let mut sorted: Vec<&[u8]> = names.iter().map(|n| n.text()).collect();
             sorted.sort_unstable();
             sorted.dedup();
@@ -71,4 +88,27 @@ impl Rule for UnusedParameter {
             }
         }
     }
+}
+
+/// Whether every occurrence of the name in the text of the file is an identifier followed by
+/// `(`: a call, a prototype or the definition. Any other occurrence, in code, a macro, a
+/// comment or a branch that is not read, may take the address of the function.
+fn only_called(tree: &tx0_syntax::SyntaxTree, name: &[u8]) -> bool {
+    let text = tree.text();
+    let word = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
+    let whole = |start: usize| {
+        text[start..].starts_with(name)
+            && (start == 0 || !word(text[start - 1]))
+            && text.get(start + name.len()).is_none_or(|&b| !word(b))
+    };
+    let Some(&first) = name.first() else { return false };
+    let words =
+        (0..text.len().saturating_sub(name.len() - 1)).filter(|&i| text[i] == first && whole(i)).count();
+    let tokens = tree.tokens();
+    let calls = tokens
+        .iter()
+        .zip(tokens.iter().skip(1))
+        .filter(|(t, next)| t.kind == IDENT && next.kind == L_PAREN && whole(t.start as usize))
+        .count();
+    calls == words
 }

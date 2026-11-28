@@ -22,7 +22,7 @@ impl MagicNumber {
     pub(crate) fn new() -> Self {
         Self(info(
             "magic-number",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["maintainability"],
             "a value is compared with a numeric literal other than 0, 1 or 2 that has no name saying what it is",

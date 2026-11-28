@@ -1315,7 +1315,6 @@ finds and why it is precise.
 | `tx0/c:confusable-name` | strict | warning | style | a variable or parameter is named `l`, `O` or `I`, which read like the digits 1 and 0 |
 | `tx0/c:const-value-parameter-in-declaration` | strict | warning | style | a parameter passed by value is declared `const` in a prototype, where the qualifier means nothing |
 | `tx0/c:constant-if-condition` | strict | warning | smell | the condition of an `if` is a constant, so one branch never runs |
-| `tx0/c:continue-statement` | strict | warning | style | a loop skips to its next pass with `continue` |
 | `tx0/c:cplusplus-keyword-as-name` | strict | warning | maintainability | a variable, parameter, field or function is named with a keyword of C++ |
 | `tx0/c:ctype-plain-char` | strict | warning | bug | a plain `char` is passed to a function of `ctype.h`, which is undefined for negative values |
 | `tx0/c:cyclomatic-complexity` | strict | warning | maintainability | a function has more independent paths than the configured maximum |
@@ -1324,7 +1323,6 @@ finds and why it is precise.
 | `tx0/c:default-not-last` | strict | warning | style | the `default` case of a `switch` is not its last case |
 | `tx0/c:direct-recursion` | strict | warning | maintainability | a function calls itself |
 | `tx0/c:else-after-jump` | strict | warning | style | an `else` follows a branch that always returns or jumps |
-| `tx0/c:else-if-without-else` | strict | warning | style | a chain of `else if` ends without a final `else` |
 | `tx0/c:empty-block` | strict | warning | smell | the body of an `if`, `else` or loop is an empty block without a comment |
 | `tx0/c:empty-function-body` | strict | warning | smell | a function is defined with an empty body and no comment that says why |
 | `tx0/c:empty-parameter-list` | strict | warning | style | a function definition has empty parentheses instead of `(void)` |
@@ -1342,10 +1340,8 @@ finds and why it is precise.
 | `tx0/c:function-declared-in-block` | strict | warning | maintainability | a function is declared inside a block rather than at file scope |
 | `tx0/c:function-declared-twice` | strict | warning | smell | a function is declared twice at file scope with the same text |
 | `tx0/c:function-length` | strict | warning | maintainability | a function body has more lines of code than the configured maximum |
-| `tx0/c:function-like-macro` | strict | warning | maintainability | a function-like macro computes a value that a function could compute |
 | `tx0/c:goto-backward` | strict | warning | maintainability | a `goto` jumps back to a label above it, making a loop out of jumps |
 | `tx0/c:goto-into-block` | strict | warning | bug | a `goto` jumps into a block past declarations that initialize variables |
-| `tx0/c:goto-statement` | strict | warning | style | control jumps to a label with `goto` |
 | `tx0/c:hardcoded-ip-address` | strict | warning | security | an IP address is written into the source as a string literal |
 | `tx0/c:header-defines-function` | strict | warning | bug | a header defines a function that is neither `static` nor `inline`, so every file that includes it defines the function again |
 | `tx0/c:header-defines-variable` | strict | warning | bug | a header defines a variable with external linkage, which every file including it defines again |
@@ -1373,13 +1369,11 @@ finds and why it is precise.
 | `tx0/c:macro-parameter-unparenthesized` | strict | warning | bug | a parameter of a macro is used next to an operator without parentheses around it |
 | `tx0/c:macro-statements-unwrapped` | strict | warning | bug | a macro expands to several statements that are not wrapped into one |
 | `tx0/c:macro-trailing-semicolon` | strict | warning | smell | the body of a macro ends in a semicolon, which uses add another of their own |
-| `tx0/c:magic-number` | strict | warning | maintainability | a numeric literal other than 0, 1 or 2 appears in code without a name that says what it is |
 | `tx0/c:maybe-uninitialized-read` | strict | warning | bug, cwe-457 | a local variable is read where some path to the read never assigned it |
 | `tx0/c:missing-final-newline` | strict | warning | style | a source file does not end with a newline |
 | `tx0/c:missing-include-guard` | strict | warning | maintainability | a header has no include guard and no `#pragma once` |
 | `tx0/c:mixed-declarators` | strict | warning | style | one declaration declares pointers and non-pointers together |
 | `tx0/c:mixed-logical-operators` | strict | warning | style | `&&` and `||` are mixed without parentheses |
-| `tx0/c:mutable-global-variable` | strict | warning | maintainability | a variable is defined at file scope without `const`, so any code that sees it can change it |
 | `tx0/c:negative-left-shift` | strict | warning | bug | a negative value is shifted left |
 | `tx0/c:negative-to-unsigned` | strict | warning | smell | a negative constant is assigned to or initializes an unsigned variable |
 | `tx0/c:nested-conditional` | strict | warning | smell | a conditional expression is nested in another one |
@@ -1393,7 +1387,6 @@ finds and why it is precise.
 | `tx0/c:old-style-definition` | strict | warning | style | a function is defined in the old style, with the types of its parameters declared after the parentheses |
 | `tx0/c:one-element-trailing-array` | strict | warning | smell | a struct ends with an array of one element, used as an old form of flexible array |
 | `tx0/c:parameter-count` | strict | warning | maintainability | a function takes more parameters than the configured maximum |
-| `tx0/c:parameter-reassigned` | strict | warning | style | a parameter is assigned a new value in the body of its function |
 | `tx0/c:plain-int-bit-field` | strict | warning | smell | a bit-field is declared plain `int`, whose signedness the compiler chooses |
 | `tx0/c:pointer-parameter-could-be-const` | strict | warning | smell | a pointer parameter is only read through, so it could point to `const` |
 | `tx0/c:pointer-to-narrow-integer` | strict | warning | bug, cwe-704 | a pointer is cast to an integer type that may be narrower than a pointer |
@@ -1403,10 +1396,8 @@ finds and why it is precise.
 | `tx0/c:redundant-continue` | strict | warning | style | a `continue` is the last statement of a loop body, where the next pass starts anyway |
 | `tx0/c:redundant-return` | strict | warning | style | a `return` without a value is the last statement of a function, which returns there anyway |
 | `tx0/c:register-storage` | strict | warning | style | a local variable is declared `register` |
-| `tx0/c:reserved-identifier` | strict | warning | maintainability, cwe-710 | a name that starts with two underscores or an underscore and a capital letter is declared |
 | `tx0/c:return-count` | strict | warning | maintainability | a function has more `return` statements than the configured maximum |
 | `tx0/c:setjmp-longjmp` | strict | warning | maintainability | control is transferred with `setjmp` and `longjmp` |
-| `tx0/c:several-declarators` | strict | warning | style | one declaration declares several names |
 | `tx0/c:shadowed-variable` | strict | warning | smell | a local variable has the name of a variable or parameter of an enclosing scope in the same function |
 | `tx0/c:shell-command-call` | strict | warning | security, cwe-78 | a command is run through the shell with `system` or `popen` |
 | `tx0/c:shift-into-sign-bit` | strict | warning | bug | a constant `int` is shifted left into or past its sign bit |
@@ -1416,7 +1407,6 @@ finds and why it is precise.
 | `tx0/c:sizeof-char-factor` | strict | warning | style | a size is multiplied by `sizeof(char)`, which is 1 by definition |
 | `tx0/c:source-file-included` | strict | warning | maintainability | a `.c` source file is included into another file |
 | `tx0/c:statement-expression` | strict | warning | style | a block is used as an expression, `({ ... })`, an extension of GNU C |
-| `tx0/c:statements-on-one-line` | strict | warning | style | two statements start on the same line |
 | `tx0/c:static-declared-defined-without` | strict | warning | smell | a function declared `static` is defined later without `static`, which keeps it internal but reads as external |
 | `tx0/c:static-function-in-header` | strict | warning | maintainability | a header defines a `static` function that is not `inline`, so every including file gets a copy |
 | `tx0/c:stray-semicolon` | strict | warning | style | a second semicolon after a statement makes an empty statement |
@@ -1431,7 +1421,6 @@ finds and why it is precise.
 | `tx0/c:typedef-hides-pointer` | strict | warning | style | a `typedef` names a pointer to an object type, hiding the pointer |
 | `tx0/c:unbounded-sprintf` | strict | warning | security, cwe-120 | `sprintf` writes formatted text into a buffer whose size it does not know |
 | `tx0/c:unbounded-string-copy` | strict | warning | security, cwe-120 | a string is copied or appended with a function that does not know the size of the destination |
-| `tx0/c:unbraced-body` | strict | warning | style | the body of an `if`, `else`, `for`, `while` or `do` is a single statement without braces |
 | `tx0/c:unchecked-number-parse` | strict | warning | smell | a number is parsed with `atoi` or `atof`, which cannot report invalid input |
 | `tx0/c:undef-directive` | strict | warning | style | a macro definition is removed with `#undef` |
 | `tx0/c:unsigned-negation` | strict | warning | bug, cwe-191 | an unsigned value is negated, which gives a large positive number |
@@ -1443,3 +1432,14 @@ finds and why it is precise.
 | `tx0/c:void-pointer-arithmetic` | strict | warning | style | arithmetic is done on a `void *`, an extension of GNU C |
 | `tx0/c:zero-as-null-pointer` | strict | warning | style | the literal `0` is assigned to or compared with a pointer, where `NULL` says it is a pointer |
 | `tx0/c:zero-length-array` | strict | warning | style | an array is declared with length zero, an extension of GNU C |
+| `tx0/c:continue-statement` | all | warning | style | a loop skips to its next pass with `continue` |
+| `tx0/c:else-if-without-else` | all | warning | style | a chain of `else if` ends without a final `else` |
+| `tx0/c:function-like-macro` | all | warning | maintainability | a function-like macro computes a value that a function could compute |
+| `tx0/c:goto-statement` | all | warning | style | control jumps to a label with `goto` |
+| `tx0/c:magic-number` | all | warning | maintainability | a value is compared with a numeric literal other than 0, 1 or 2 that has no name saying what it is |
+| `tx0/c:mutable-global-variable` | all | warning | maintainability | a variable is defined at file scope without `const`, so any code that sees it can change it |
+| `tx0/c:parameter-reassigned` | all | warning | style | a parameter is assigned a new value in the body of its function |
+| `tx0/c:reserved-identifier` | all | warning | maintainability, cwe-710 | a name that starts with two underscores or an underscore and a capital letter is declared |
+| `tx0/c:several-declarators` | all | warning | style | one declaration declares several names |
+| `tx0/c:statements-on-one-line` | all | warning | style | two statements start on the same line |
+| `tx0/c:unbraced-body` | all | warning | style | the body of an `if`, `else`, `for`, `while` or `do` is a single statement without braces |
