@@ -3,8 +3,8 @@
 //! through their `skips` and `generated` functions, since their findings could not be
 //! fixed where they are.
 
-/// Directories that hold copies of other projects by convention.
-const VENDOR_DIRECTORIES: [&str; 11] = [
+/// Directories that hold copies of other projects, or generated code, by convention.
+const VENDOR_DIRECTORIES: [&str; 12] = [
     "vendor",
     "vendored",
     "third_party",
@@ -16,6 +16,8 @@ const VENDOR_DIRECTORIES: [&str; 11] = [
     "deps",
     "node_modules",
     "bower_components",
+    // Output of code generators kept in the tree, as `src/main/generated`.
+    "generated",
 ];
 
 /// Whether a path, relative to the root, is a copy of another project or a minified file:
@@ -109,6 +111,7 @@ mod tests {
             "static/jquery.min.js",
             "lib/jquery-min.js",
             "dist/app.min.bundle.js",
+            "x-pack/esql/src/main/generated/org/A.java",
         ] {
             assert!(path(p), "{p}");
         }

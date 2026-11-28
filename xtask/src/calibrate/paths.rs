@@ -32,8 +32,9 @@ pub(crate) fn excluded(path: &str) -> bool {
 }
 
 /// Directories whose code is tests, fixtures or test data.
-const TEST_DIRS: [&str; 24] = [
+const TEST_DIRS: [&str; 25] = [
     "test",
+    "testcode",
     "testsuite",
     "testdir",
     "regress",
