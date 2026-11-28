@@ -3,7 +3,7 @@ use tx0_go::kind::{
     ARROW, CALL_EXPR, CHAN_TYPE, COMM_CLAUSE, FOR_STMT, FUNC_LIT, GO_STMT, NAME, SELECT_STMT, SEND_STMT,
     SHORT_VAR_DECL, UNARY_EXPR,
 };
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -53,6 +53,10 @@ impl Default for GoroutineStuckSending {
 impl Rule for GoroutineStuckSending {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[SHORT_VAR_DECL])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

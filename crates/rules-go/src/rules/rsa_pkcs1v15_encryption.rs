@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_go::kind::CALL_EXPR;
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::scope::{self, Scopes};
@@ -37,6 +37,10 @@ impl Default for RsaPkcs1v15Encryption {
 impl Rule for RsaPkcs1v15Encryption {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[CALL_EXPR]).imports(&["crypto/rsa"])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

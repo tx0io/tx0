@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_go::kind::{BINARY_EXPR, CALL_EXPR, NAME, PLUS};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -42,6 +42,10 @@ impl Default for OpenRedirect {
 impl Rule for OpenRedirect {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[CALL_EXPR]).imports(&["net/http"])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

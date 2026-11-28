@@ -2,7 +2,7 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_go::kind::{
     ARRAY_TYPE, CALL_EXPR, COMPOSITE_LIT, MAP_TYPE, NAME, SLICE_TYPE, STRUCT_TYPE, TYPE_NAME, TYPE_SPEC,
 };
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -45,6 +45,10 @@ const PACKAGES: [&[u8]; 3] = [b"encoding/json", b"encoding/xml", b"encoding/gob"
 impl Rule for UnmarshalNonPointer {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[CALL_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {
