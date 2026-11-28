@@ -332,13 +332,13 @@ impl Settings {
         for theme in packs::THEMES {
             rows.push(Row::heading(theme.name, theme.description));
             let all = format!("{}/*", theme.name);
-            let mut row = self.pack_row(&config, &format!("{} (all)", theme.name), &all, None);
+            let mut row = Self::pack_row(&config, &format!("{} (all)", theme.name), &all, None);
             row.help = format!("Every pack of {}: {}", theme.name, theme.description);
             rows.push(row);
             for pack in packs::PACKS.iter().filter(|p| p.theme() == theme.name) {
                 let name = pack.id.split_once('/').map_or(pack.id, |(_, n)| n);
                 let count = counts.get(pack.id).copied().unwrap_or(0);
-                rows.push(self.pack_row(&config, &format!("  {name}"), pack.id, Some((pack, count))));
+                rows.push(Self::pack_row(&config, &format!("  {name}"), pack.id, Some((pack, count))));
             }
         }
         rows
@@ -346,7 +346,6 @@ impl Settings {
 
     /// A row for the entry of `pattern`: the tier and depth the configuration gives it.
     fn pack_row(
-        &self,
         config: &Config,
         label: &str,
         pattern: &str,

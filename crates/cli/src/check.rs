@@ -1063,19 +1063,15 @@ pub(crate) fn packs_listing(root: &Path, choice: &Choice, json: bool) -> Result<
             if json {
                 let counts = |names: &[&str], values: &[usize]| {
                     Value::Object(
-                        names
-                            .iter()
-                            .zip(values)
-                            .map(|(n, v)| ((*n).to_owned(), Value::Number(tx0_json::Number::from(*v as i64))))
-                            .collect(),
+                        names.iter().zip(values).map(|(n, v)| ((*n).to_owned(), count(*v))).collect(),
                     )
                 };
                 let members = vec![
                     ("pack".to_owned(), Value::String(pack.id.into())),
                     ("theme".to_owned(), Value::String(theme.name.into())),
                     ("description".to_owned(), Value::String(pack.description.into())),
-                    ("rules".to_owned(), Value::Number(tx0_json::Number::from(rules.len() as i64))),
-                    ("runs".to_owned(), Value::Number(tx0_json::Number::from(runs as i64))),
+                    ("rules".to_owned(), count(rules.len())),
+                    ("runs".to_owned(), count(runs)),
                     ("tier".to_owned(), Value::String(state.tier.clone())),
                     ("tier_from".to_owned(), Value::String(state.tier_from.clone())),
                     ("depth".to_owned(), Value::String(depth.into())),
@@ -1084,14 +1080,7 @@ pub(crate) fn packs_listing(root: &Path, choice: &Choice, json: bool) -> Result<
                     ("by_depth".to_owned(), counts(&Depth::ALL.map(Depth::as_str), &depths)),
                     (
                         "by_language".to_owned(),
-                        Value::Object(
-                            languages
-                                .iter()
-                                .map(|(l, n)| {
-                                    ((*l).to_owned(), Value::Number(tx0_json::Number::from(*n as i64)))
-                                })
-                                .collect(),
-                        ),
+                        Value::Object(languages.iter().map(|(l, n)| ((*l).to_owned(), count(*n))).collect()),
                     ),
                 ];
                 let _ = writeln!(out, "{}", Value::Object(members).to_json());
@@ -1126,6 +1115,11 @@ pub(crate) fn packs_listing(root: &Path, choice: &Choice, json: bool) -> Result<
         );
     }
     Ok(out)
+}
+
+/// A count as a JSON number.
+fn count(n: usize) -> Value {
+    Value::Number(tx0_json::Number::from(i64::try_from(n).unwrap_or(i64::MAX)))
 }
 
 /// The language of a rule, from its id: `go` for `tx0/go:x`.

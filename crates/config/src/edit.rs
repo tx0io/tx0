@@ -1026,20 +1026,21 @@ errors = 0 # never
     #[test]
     fn pack_entries_in_both_forms() {
         let text = "tier = \"recommended\"\n";
-        let a = set_pack(text, "security/*", PackField::Tier, Some("all")).unwrap();
-        assert_eq!(a, "tier = \"recommended\"\n\n[packs]\n\"security/*\" = \"all\"\n");
-        let b = set_pack(&a, "security/*", PackField::Depth, Some("deep")).unwrap();
-        assert!(b.ends_with("\"security/*\" = { tier = \"all\", depth = \"deep\" }\n"), "{b}");
-        let c = set_pack(&b, "security/*", PackField::Tier, None).unwrap();
-        assert!(c.ends_with("\"security/*\" = { depth = \"deep\" }\n"), "{c}");
-        let d = set_pack(&c, "security/*", PackField::Depth, None).unwrap();
-        assert_eq!(d, "tier = \"recommended\"\n\n[packs]\n");
+        let all = set_pack(text, "security/*", PackField::Tier, Some("all")).unwrap();
+        assert_eq!(all, "tier = \"recommended\"\n\n[packs]\n\"security/*\" = \"all\"\n");
+        let deep = set_pack(&all, "security/*", PackField::Depth, Some("deep")).unwrap();
+        assert!(deep.ends_with("\"security/*\" = { tier = \"all\", depth = \"deep\" }\n"), "{deep}");
+        let depth_only = set_pack(&deep, "security/*", PackField::Tier, None).unwrap();
+        assert!(depth_only.ends_with("\"security/*\" = { depth = \"deep\" }\n"), "{depth_only}");
+        let emptied = set_pack(&depth_only, "security/*", PackField::Depth, None).unwrap();
+        assert_eq!(emptied, "tier = \"recommended\"\n\n[packs]\n");
         // The theme alone is the entry of its packs, and comments stay.
-        let e = "[packs]\nsecurity = \"all\" # for the audit\n\"style/naming\" = \"off\"\n";
-        let f = set_pack(e, "security/*", PackField::Tier, Some("strict")).unwrap();
-        assert_eq!(f, "[packs]\nsecurity = \"strict\" # for the audit\n\"style/naming\" = \"off\"\n");
-        let g = set_pack(&f, "reliability/null-safety", PackField::Depth, Some("project")).unwrap();
-        let config = config(&g);
+        let themed = "[packs]\nsecurity = \"all\" # for the audit\n\"style/naming\" = \"off\"\n";
+        let stricter = set_pack(themed, "security/*", PackField::Tier, Some("strict")).unwrap();
+        assert_eq!(stricter, "[packs]\nsecurity = \"strict\" # for the audit\n\"style/naming\" = \"off\"\n");
+        let capped =
+            set_pack(&stricter, "reliability/null-safety", PackField::Depth, Some("project")).unwrap();
+        let config = config(&capped);
         let entry = config.packs.iter().find(|p| p.pattern == "reliability/null-safety").unwrap();
         assert_eq!(entry.depth, Some(crate::Depth::Project));
         assert_eq!(entry.selection, None);

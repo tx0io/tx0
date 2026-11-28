@@ -87,6 +87,8 @@ fn describe(checker: &Checker, rule: &RuleInfo) -> String {
     let _ = writeln!(out, "languages: {}", languages.join(", "));
     let _ = writeln!(out, "tier: {} ({})", rule.tier.as_str(), tier_text(rule.tier));
     let _ = writeln!(out, "level: {}", rule.level.as_str());
+    let _ = writeln!(out, "pack: {} ({})", rule.pack().id, rule.pack().description);
+    let _ = writeln!(out, "depth: {}", rule.depth.as_str());
     if !rule.tags.is_empty() {
         let _ = writeln!(out, "tags: {}", rule.tags.join(", "));
     }

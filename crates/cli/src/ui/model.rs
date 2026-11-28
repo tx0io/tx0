@@ -506,11 +506,10 @@ impl Model {
             Key::Area | Key::Tier => 4,
             Key::Theme => THEMES.len(),
             Key::Pack => PACKS.len(),
-            Key::Depth => 3,
             Key::Rule => self.rules.len(),
             Key::File => self.files.len(),
             Key::Language => self.languages.len(),
-            Key::Level => 3,
+            Key::Level | Key::Depth => 3,
             Key::Delta => 2,
         };
         let mut groups = Groups::new(size);

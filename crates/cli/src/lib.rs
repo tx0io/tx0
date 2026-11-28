@@ -410,28 +410,8 @@ fn command(args: &[&str], context: &Context, out: &mut dyn Write) -> Result<(), 
                 other => Error::Hook(Box::new(other)),
             })
         }
-        ["rules", rest @ ..] => {
-            let mut rest = rest.to_vec();
-            let path = take_text(&mut rest, "--path")?;
-            let filter = check::RuleFilter::parse(&mut rest)?;
-            let choice = check::Choice::parse(&mut rest)?;
-            let root = canonical(&one_path(&rest)?)?;
-            let listing = check::rules_listing(&root, path, &filter, &choice, false)?;
-            write(out.write_all(listing.as_bytes()))
-        }
-        ["packs", rest @ ..] => {
-            let mut rest = rest.to_vec();
-            let json = match take_text(&mut rest, "--format")? {
-                None | Some("human") => false,
-                Some("json") => true,
-                Some(other) => {
-                    return Err(Error::Usage(format!("unknown format `{other}`, expected human or json")));
-                }
-            };
-            let choice = check::Choice::parse(&mut rest)?;
-            let listing = check::packs_listing(&canonical(&one_path(&rest)?)?, &choice, json)?;
-            write(out.write_all(listing.as_bytes()))
-        }
+        ["rules", rest @ ..] => rules_command(rest, out),
+        ["packs", rest @ ..] => packs_command(rest, out),
         ["init", rest @ ..] => {
             let mut rest = rest.to_vec();
             if take_flag(&mut rest, "--agents") {
@@ -507,6 +487,30 @@ fn watch_command(rest: &[&str], context: &Context, out: &mut dyn Write) -> Resul
     } else {
         watch(&path, context, out, None)
     }
+}
+
+/// `tx0 rules` with its options.
+fn rules_command(rest: &[&str], out: &mut dyn Write) -> Result<(), Error> {
+    let mut rest = rest.to_vec();
+    let path = take_text(&mut rest, "--path")?;
+    let filter = check::RuleFilter::parse(&mut rest)?;
+    let choice = check::Choice::parse(&mut rest)?;
+    let root = canonical(&one_path(&rest)?)?;
+    let listing = check::rules_listing(&root, path, &filter, &choice, false)?;
+    out.write_all(listing.as_bytes()).map_err(|e| Error::Io(PathBuf::from("<output>"), e))
+}
+
+/// `tx0 packs` with its options.
+fn packs_command(rest: &[&str], out: &mut dyn Write) -> Result<(), Error> {
+    let mut rest = rest.to_vec();
+    let json = match take_text(&mut rest, "--format")? {
+        None | Some("human") => false,
+        Some("json") => true,
+        Some(other) => return Err(Error::Usage(format!("unknown format `{other}`, expected human or json"))),
+    };
+    let choice = check::Choice::parse(&mut rest)?;
+    let listing = check::packs_listing(&canonical(&one_path(&rest)?)?, &choice, json)?;
+    out.write_all(listing.as_bytes()).map_err(|e| Error::Io(PathBuf::from("<output>"), e))
 }
 
 /// `tx0 ui` with its options.

@@ -660,8 +660,7 @@ fn overview(app: &mut App, frame: &mut Frame<'_>, body: Rect) {
         Layout::horizontal(vec![Constraint::Ratio(1, themes as u32); themes]).split(tiles_area).to_vec()
     };
     let total = stats.total.max(1);
-    for i in 0..themes {
-        let rect = tile_rects[i];
+    for (i, rect) in tile_rects.iter().copied().enumerate().take(themes) {
         let area = super::model::theme_area(i as u8);
         let counts = stats.by_theme.get(i).copied().unwrap_or_default();
         let n: usize = counts.iter().sum();
