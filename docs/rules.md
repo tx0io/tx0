@@ -810,9 +810,9 @@ finds and why it is precise.
 | `tx0/ts:negated-equality-operand` | recommended | warning | bug | `!a === b` negates the left operand instead of the comparison |
 | `tx0/ts:nesting-depth` | recommended | warning | maintainability | control statements are nested deeper than the configured maximum |
 | `tx0/ts:nesting-weighted-complexity` | recommended | warning | maintainability | a function's branches, weighted by how deeply they are nested, add up to more than the configured maximum |
-| `tx0/ts:open-redirect` | recommended | warning | security, cwe-601 | a handler redirects to a location taken from the request without a check |
 | `tx0/ts:object-without-fallback` | recommended | warning | bug | an `<object>` has neither content to fall back on nor a label |
 | `tx0/ts:obsolete-node-call` | recommended | warning | bug | code calls a Node API that Node has deprecated, such as `new Buffer()`, `url.parse` or `fs.exists` |
+| `tx0/ts:open-redirect` | recommended | warning | security, cwe-601 | a handler redirects to a location taken from the request without a check |
 | `tx0/ts:output-on-prefix` | recommended | warning | style | an Angular output is named with the prefix `on`, which templates reserve for handlers |
 | `tx0/ts:output-public-name-differs` | recommended | warning | smell | an Angular output is bound under another name than its property |
 | `tx0/ts:output-shadows-dom-event` | recommended | warning | bug | an Angular output has the name of a native DOM event such as `click` or `change` |
@@ -950,8 +950,8 @@ finds and why it is precise.
 | `tx0/ts:error-without-message` | strict | warning | smell | `new Error()` gets no text that explains the failure |
 | `tx0/ts:every-return-same-literal` | strict | warning | smell | every `return` of a function returns the same literal, so the result says nothing |
 | `tx0/ts:explicit-any` | strict | warning | style | a type is written as `any`, which switches off type checking for the value |
-| `tx0/ts:export-never-imported` | strict | warning | smell, maintainability | a module exports a name that no other module of the project imports |
 | `tx0/ts:explicit-undefined-store` | strict | warning | smell | a variable or property is assigned `undefined` explicitly |
+| `tx0/ts:export-never-imported` | strict | warning | smell, maintainability | a module exports a name that no other module of the project imports |
 | `tx0/ts:exported-let` | strict | warning | smell | a module exports a binding that can be reassigned |
 | `tx0/ts:file-length` | strict | warning | maintainability | a file has more lines of code than the configured maximum |
 | `tx0/ts:filter-for-existence` | strict | warning | performance | an array is filtered whole only to test for a match or take the first one |
@@ -1014,8 +1014,8 @@ finds and why it is precise.
 | `tx0/ts:redundant-computed-key` | strict | warning | style | a computed property name is a literal written in brackets |
 | `tx0/ts:redundant-escape` | strict | warning | style | a backslash escapes a character that means the same without it |
 | `tx0/ts:redundant-return-await` | strict | warning | style | `return await` outside a `try` waits for a promise the async function would return anyway |
-| `tx0/ts:request-value-logged` | strict | warning | security, cwe-117 | a value taken from an HTTP request is written to a log as it is |
 | `tx0/ts:redundant-union-member` | strict | warning | bug | a union type includes `any` or `unknown`, or a literal next to its own primitive type, which makes members pointless |
+| `tx0/ts:request-value-logged` | strict | warning | security, cwe-117 | a value taken from an HTTP request is written to a log as it is |
 | `tx0/ts:require-in-module` | strict | warning | style | `require` loads a module in a file that uses `import` and `export` |
 | `tx0/ts:return-count` | strict | warning | maintainability | a function has more `return` statements than the configured maximum |
 | `tx0/ts:return-of-fresh-variable` | strict | warning | style | a value is stored in a variable only to be returned or thrown right after |
