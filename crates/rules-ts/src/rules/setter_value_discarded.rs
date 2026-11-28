@@ -14,7 +14,7 @@ impl SetterValueDiscarded {
     pub(crate) fn new() -> Self {
         Self(info(
             "setter-value-discarded",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "a value returned from a setter is discarded by every assignment",

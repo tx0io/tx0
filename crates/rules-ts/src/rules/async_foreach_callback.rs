@@ -18,7 +18,7 @@ impl AsyncForeachCallback {
     pub(crate) fn new() -> Self {
         Self(info(
             "async-foreach-callback",
-            Tier::Default,
+            Tier::Recommended,
             Level::Warning,
             &["bug"],
             "an async function passed to `forEach` runs without anyone awaiting its promise",

@@ -20,7 +20,7 @@ impl ImpossibleLengthCheck {
     pub(crate) fn new() -> Self {
         Self(info(
             "impossible-length-check",
-            Tier::Default,
+            Tier::Recommended,
             Level::Warning,
             &["bug"],
             "a length or size is tested for being at least 0, which always holds",

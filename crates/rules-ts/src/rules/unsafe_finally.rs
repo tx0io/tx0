@@ -22,7 +22,7 @@ impl UnsafeFinally {
     pub(crate) fn new() -> Self {
         Self(info(
             "unsafe-finally",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "`return`, `break` or `continue` leaves a `finally` block",

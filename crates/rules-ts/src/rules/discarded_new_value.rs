@@ -22,7 +22,7 @@ impl DiscardedNewValue {
     pub(crate) fn new() -> Self {
         Self(info(
             "discarded-new-value",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "a method that returns a new string, number or array is called as a statement and its result is lost",

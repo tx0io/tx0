@@ -25,7 +25,7 @@ impl LossOfPrecision {
     pub(crate) fn new() -> Self {
         Self(info(
             "loss-of-precision",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "a number literal has more precision than a double holds",

@@ -20,7 +20,7 @@ impl GlobalAssign {
     pub(crate) fn new() -> Self {
         Self(info(
             "global-assign",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "a built-in global is assigned another value",

@@ -18,7 +18,7 @@ impl SelfImport {
     pub(crate) fn new() -> Self {
         Self(info(
             "self-import",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["smell"],
             "an import names the file it is written in",

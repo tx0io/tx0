@@ -26,7 +26,7 @@ impl UnreadPrivateMember {
     pub(crate) fn new() -> Self {
         Self(info(
             "unread-private-member",
-            Tier::Default,
+            Tier::Recommended,
             Level::Warning,
             &["smell"],
             "a private field or method is never referenced inside its class",

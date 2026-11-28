@@ -27,7 +27,7 @@ impl ReturnSkipsCatch {
     pub(crate) fn new() -> Self {
         Self(info(
             "return-skips-catch",
-            Tier::Default,
+            Tier::Recommended,
             Level::Warning,
             &["bug"],
             "a promise returned from a `try` block without `await` escapes its `catch` and `finally`",
