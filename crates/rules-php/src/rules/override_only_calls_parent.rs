@@ -55,8 +55,12 @@ fn check(cx: &mut Context<'_>) {
         }
         let declared: Vec<&str> =
             params.children().filter_map(|p| p.child(VARIABLE)).filter_map(variable_name).collect();
-        let passed: Vec<Option<&str>> =
-            call.child(ARG_LIST).into_iter().flat_map(|a| a.children()).map(variable_name).collect();
+        let passed: Vec<Option<&str>> = call
+            .child(ARG_LIST)
+            .into_iter()
+            .flat_map(tx0_syntax::SyntaxNode::children)
+            .map(variable_name)
+            .collect();
         if passed.len() == declared.len() && passed.iter().zip(&declared).all(|(p, d)| *p == Some(*d)) {
             found.push(name);
         }

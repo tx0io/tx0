@@ -104,7 +104,7 @@ pub fn input<'a>(cx: &Context<'a>, expr: SyntaxNode<'a>) -> Option<SyntaxNode<'a
     let conditions: Vec<NodeId> = [IF_STMT, ELSEIF_CLAUSE, CONDITIONAL_EXPR]
         .into_iter()
         .flat_map(|k| cx.nodes_of(k))
-        .map(|n| n.id())
+        .map(tx0_syntax::SyntaxNode::id)
         .collect();
     let guards = cx.shared(move |tree| Guards::of(conditions.into_iter().map(|id| tree.node(id))));
     let search = Search { assignments: &assignments, guards: &guards, steps: Cell::new(STEPS) };
@@ -165,7 +165,7 @@ impl Guards {
                     .map_or(u32::MAX, |f| f.text_range().end);
                 ranges.push((statement.text_range().end, scope_end));
             }
-            let subjects = subjects.into_iter().map(|s| s.id()).collect();
+            let subjects = subjects.into_iter().map(tx0_syntax::SyntaxNode::id).collect();
             by_scope.entry(scope_of(node)).or_default().push(Guard { subjects, ranges });
         }
         Self { by_scope }

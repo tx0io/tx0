@@ -22,8 +22,7 @@ fn allows_null(ty: SyntaxNode<'_>) -> bool {
     match ty.kind() {
         NULLABLE_TYPE => true,
         NAMED_TYPE => matches!(ty.text().to_ascii_lowercase().as_slice(), b"mixed" | b"null"),
-        UNION_TYPE => ty.children().any(allows_null),
-        PAREN_TYPE => ty.children().any(allows_null),
+        UNION_TYPE | PAREN_TYPE => ty.children().any(allows_null),
         _ => false,
     }
 }

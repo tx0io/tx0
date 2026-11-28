@@ -29,6 +29,7 @@ pub(crate) struct Property {
 
 /// A class, interface, trait, enum or anonymous class and its members.
 #[derive(Debug)]
+#[allow(clippy::struct_excessive_bools, reason = "each flag is one fact about the declaration")]
 pub(crate) struct Class {
     pub(crate) node: NodeId,
     pub(crate) kind: tx0_syntax::SyntaxKind,
@@ -79,7 +80,7 @@ impl Classes {
             .iter()
             .filter(|n| n.kind() != INTERFACE_DECL)
             .filter_map(|n| n.child(EXTENDS_CLAUSE))
-            .flat_map(|c| c.children())
+            .flat_map(tx0_syntax::SyntaxNode::children)
             .map(|t| {
                 String::from_utf8_lossy(t.text()).rsplit('\\').next().unwrap_or_default().to_ascii_lowercase()
             })
@@ -106,7 +107,7 @@ fn class(node: SyntaxNode<'_>) -> Class {
         .child(IMPLEMENTS_CLAUSE)
         .into_iter()
         .chain(node.child(EXTENDS_CLAUSE).filter(|_| node.kind() == INTERFACE_DECL))
-        .flat_map(|c| c.children())
+        .flat_map(tx0_syntax::SyntaxNode::children)
         .map(|t| {
             let text = String::from_utf8_lossy(t.text()).into_owned();
             text.rsplit('\\').next().unwrap_or_default().to_owned()
@@ -133,7 +134,8 @@ fn class(node: SyntaxNode<'_>) -> Class {
                 let Some(name) = member.child(NAME) else { continue };
                 let lower = String::from_utf8_lossy(name.text()).to_ascii_lowercase();
                 if lower == "__construct" {
-                    let params = member.child(PARAM_LIST).into_iter().flat_map(|l| l.children());
+                    let params =
+                        member.child(PARAM_LIST).into_iter().flat_map(tx0_syntax::SyntaxNode::children);
                     for param in params.filter(|p| p.child(MODIFIERS).is_some()) {
                         if let Some(var) = param.child(VARIABLE).and_then(variable_name) {
                             class.properties.push(Property { name: var.to_owned(), is_static: false });
@@ -182,7 +184,10 @@ pub(crate) fn rebindable(node: SyntaxNode<'_>) -> bool {
 
 /// The classes of the file, shared by the rules that ask.
 pub(crate) fn classes(cx: &tx0_rule::Context<'_>) -> std::rc::Rc<Classes> {
-    let nodes: Vec<NodeId> =
-        crate::syntax::CLASSES.into_iter().flat_map(|k| cx.nodes_of(k)).map(|n| n.id()).collect();
+    let nodes: Vec<NodeId> = crate::syntax::CLASSES
+        .into_iter()
+        .flat_map(|k| cx.nodes_of(k))
+        .map(tx0_syntax::SyntaxNode::id)
+        .collect();
     cx.shared(move |tree| Classes::of(nodes.into_iter().map(|id| tree.node(id))))
 }

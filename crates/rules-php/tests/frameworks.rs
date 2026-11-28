@@ -1,4 +1,4 @@
-//! The rules about misuse of WordPress, Laravel and Symfony APIs.
+//! The rules about misuse of `WordPress`, Laravel and Symfony APIs.
 
 mod common;
 

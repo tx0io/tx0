@@ -50,7 +50,8 @@ fn check(cx: &mut Context<'_>) {
             _ => None,
         };
         let Some(name) = name else { continue };
-        let args: Vec<_> = expr.child(ARG_LIST).into_iter().flat_map(|a| a.children()).collect();
+        let args: Vec<_> =
+            expr.child(ARG_LIST).into_iter().flat_map(tx0_syntax::SyntaxNode::children).collect();
         let ignored = CHECKS.contains(&name.as_str())
             || name == "hash::check"
             || name == "check"

@@ -20,17 +20,17 @@ fn check(cx: &mut Context<'_>) {
     let mut found = Vec::new();
     for list in cx.nodes_of(ARG_LIST) {
         let mut names: Vec<Vec<u8>> = Vec::new();
-        let mut named = false;
+        let mut after_named = false;
         for arg in list.children() {
             if arg.kind() == NAMED_ARG {
-                named = true;
+                after_named = true;
                 let Some(name) = arg.child(NAME) else { continue };
                 let text = name.text().to_vec();
                 if names.contains(&text) {
                     found.push((arg, format!("`{}` is passed twice", String::from_utf8_lossy(&text))));
                 }
                 names.push(text);
-            } else if named && arg.kind() != SPREAD_ARG {
+            } else if after_named && arg.kind() != SPREAD_ARG {
                 found.push((arg, "a positional argument follows a named one".to_owned()));
             }
         }

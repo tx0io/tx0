@@ -15,7 +15,9 @@ rule! {
 }
 
 fn op(node: tx0_syntax::SyntaxNode<'_>) -> Option<tx0_syntax::SyntaxKind> {
-    (node.kind() == BINARY_EXPR).then(|| node.child_tokens().next().map(|t| t.kind())).flatten()
+    (node.kind() == BINARY_EXPR)
+        .then(|| node.child_tokens().next().map(tx0_syntax::SyntaxToken::kind))
+        .flatten()
 }
 
 fn check(cx: &mut Context<'_>) {

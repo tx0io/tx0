@@ -36,10 +36,11 @@ fn check(cx: &mut Context<'_>) {
             found.push((expr, op.op.text_range()));
         }
     }
+    let mut symbols = crate::syntax::Symbols::default();
     for (expr, range) in found {
         cx.report_span(
             tx0_diagnostics::Span::new(range.start, range.end),
-            crate::symbol(expr),
+            symbols.of(expr),
             "a hash is compared loosely",
         )
         .note("hex digests starting with `0e` compare as numbers; use `hash_equals`")

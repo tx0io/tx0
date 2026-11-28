@@ -6,7 +6,7 @@ use crate::syntax::{calls, string_value, unparen};
 
 rule! {
     /// `register_rest_route('shop/v1', '/orders', ['callback' => ...])` without a
-    /// `permission_callback`: the endpoint answers anyone who calls it, and WordPress warns
+    /// `permission_callback`: the endpoint answers anyone who calls it, and `WordPress` warns
     /// about the registration since 5.5. Endpoints meant to be public say so with
     /// `'permission_callback' => '__return_true'`.
     RestRouteWithoutPermission,

@@ -21,7 +21,7 @@ fn thrown(cx: &Context<'_>, name: &str) -> bool {
     cx.nodes_of(tx0_php::kind::THROW_EXPR).any(|t| {
         t.first_child()
             .filter(|n| n.kind() == tx0_php::kind::NEW_EXPR)
-            .and_then(|n| n.first_child())
+            .and_then(tx0_syntax::SyntaxNode::first_child)
             .and_then(crate::syntax::plain_name)
             .is_some_and(|n| n.rsplit('\\').next().is_some_and(|last| last.eq_ignore_ascii_case(name)))
     })

@@ -22,13 +22,12 @@ fn check(cx: &mut Context<'_>) {
     let mut found = Vec::new();
     for call in calls(cx) {
         let key = match call.name() {
-            "openssl_encrypt" | "openssl_decrypt" => call.arg(2),
+            "openssl_encrypt" | "openssl_decrypt" | "hash_hmac" => call.arg(2),
             "sodium_crypto_secretbox"
             | "sodium_crypto_secretbox_open"
             | "sodium_crypto_aead_xchacha20poly1305_ietf_encrypt" => {
                 call.arg(call.arg_count().saturating_sub(1))
             }
-            "hash_hmac" => call.arg(2),
             _ => None,
         };
         if let Some(key) = key.filter(|k| string_value(*k).is_some_and(|s| s.len() >= 4)) {

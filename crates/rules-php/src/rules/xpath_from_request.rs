@@ -4,10 +4,10 @@ use super::report_input;
 use crate::syntax::{call_args, method_calls, variable_name};
 
 rule! {
-    /// `$xpath->query("//user[name='" . $_GET['name'] . "']")`: an XPath expression built
+    /// `$xpath->query("//user[name='" . $_GET['name'] . "']")`: an `XPath` expression built
     /// from what the request sent lets the sender change it, as with `' or '1'='1`, and
     /// select other nodes of the document. `DOMXPath::query` and `evaluate` on a variable
-    /// named like an XPath object, and `SimpleXMLElement::xpath`, are checked.
+    /// named like an `XPath` object, and `SimpleXMLElement::xpath`, are checked.
     XpathFromRequest,
     "xpath-from-request",
     Default,

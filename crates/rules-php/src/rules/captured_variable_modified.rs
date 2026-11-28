@@ -55,7 +55,7 @@ fn check(cx: &mut Context<'_>) {
         let captured: Vec<&str> = closure
             .child(CLOSURE_USE)
             .into_iter()
-            .flat_map(|u| u.children())
+            .flat_map(tx0_syntax::SyntaxNode::children)
             .filter(|v| v.child_token(AMP).is_none())
             .filter_map(|v| v.child(VARIABLE).and_then(variable_name))
             .collect();
@@ -67,7 +67,7 @@ fn check(cx: &mut Context<'_>) {
         let returned: Vec<&str> = body
             .descendants()
             .filter(|d| d.kind() == RETURN_STMT && own(d))
-            .flat_map(|r| r.descendants())
+            .flat_map(tx0_syntax::SyntaxNode::descendants)
             .filter_map(variable_name)
             .collect();
         let mut reported: Vec<&str> = Vec::new();

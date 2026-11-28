@@ -458,7 +458,7 @@ pub(crate) fn lower_method_name(call: SyntaxNode<'_>) -> Option<Name<'_>> {
 
 /// The arguments of a call of any kind, in order.
 pub(crate) fn call_args(call: SyntaxNode<'_>) -> impl Iterator<Item = SyntaxNode<'_>> {
-    call.child(ARG_LIST).into_iter().flat_map(|a| a.children())
+    call.child(ARG_LIST).into_iter().flat_map(tx0_syntax::SyntaxNode::children)
 }
 
 /// The text of a token or node as a string, lossily.

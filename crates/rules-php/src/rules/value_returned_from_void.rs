@@ -22,7 +22,9 @@ fn check(cx: &mut Context<'_>) {
     let mut found = Vec::new();
     for stmt in cx.nodes_of(RETURN_STMT) {
         let Some(function) = stmt.ancestors().find(|a| FUNCTIONS.contains(&a.kind())) else { continue };
-        let Some(ty) = function.child(RETURN_TYPE).and_then(|r| r.first_child()) else { continue };
+        let Some(ty) = function.child(RETURN_TYPE).and_then(tx0_syntax::SyntaxNode::first_child) else {
+            continue;
+        };
         if ty.kind() != NAMED_TYPE {
             continue;
         }

@@ -52,8 +52,7 @@ fn check(cx: &mut Context<'_>) {
             continue;
         }
         let call = body.descendants().find(|d| {
-            let own = d.ancestors().find(|a| FUNCTIONS.contains(&a.kind())) == Some(function);
-            own && match d.kind() {
+            let calls_itself = match d.kind() {
                 CALL_EXPR if function.kind() == FUNCTION_DECL => {
                     Call::of(*d).is_some_and(|c| c.name() == lower)
                 }
@@ -66,7 +65,8 @@ fn check(cx: &mut Context<'_>) {
                         && method_name(*d).as_deref() == Some(lower.as_str())
                 }
                 _ => false,
-            }
+            };
+            calls_itself && d.ancestors().find(|a| FUNCTIONS.contains(&a.kind())) == Some(function)
         });
         if let Some(call) = call {
             found.push((call, crate::syntax::text(name)));

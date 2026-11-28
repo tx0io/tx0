@@ -32,12 +32,11 @@ fn check(cx: &mut Context<'_>) {
                     found.push(call.node);
                 }
             }
-            "env" | "getenv" => {
+            "env" | "getenv"
                 if call.arg(0).and_then(string_value).as_deref() == Some("APP_DEBUG")
-                    && call.arg(1).and_then(literal_keyword) == Some(TRUE_KW)
-                {
-                    found.push(call.node);
-                }
+                    && call.arg(1).and_then(literal_keyword) == Some(TRUE_KW) =>
+            {
+                found.push(call.node);
             }
             _ => {}
         }
@@ -46,7 +45,10 @@ fn check(cx: &mut Context<'_>) {
         for element in cx.nodes_of(ARRAY_ELEMENT) {
             let mut parts = element.children();
             let (Some(key), Some(value)) = (parts.next(), parts.next()) else { continue };
-            let top = element.parent().and_then(|a| a.parent()).is_some_and(|r| r.kind() == RETURN_STMT);
+            let top = element
+                .parent()
+                .and_then(tx0_syntax::SyntaxNode::parent)
+                .is_some_and(|r| r.kind() == RETURN_STMT);
             if top && string_value(key).as_deref() == Some("debug") && literal_keyword(value) == Some(TRUE_KW)
             {
                 found.push(element);

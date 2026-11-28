@@ -31,9 +31,10 @@ fn check(cx: &mut Context<'_>) {
             found.push((expr, op.op.text_range(), always));
         }
     }
+    let mut symbols = crate::syntax::Symbols::default();
     for (expr, range, always) in found {
         let span = tx0_diagnostics::Span::new(range.start, range.end);
-        cx.report_span(span, crate::symbol(expr), format!("a comparison with `NAN` is always {always}"))
+        cx.report_span(span, symbols.of(expr), format!("a comparison with `NAN` is always {always}"))
             .note("use `is_nan()`")
             .emit();
     }

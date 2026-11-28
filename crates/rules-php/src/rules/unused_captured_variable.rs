@@ -28,8 +28,11 @@ fn check(cx: &mut Context<'_>) {
         if node.kind() != CLOSURE || function.dynamic {
             continue;
         }
-        for var in
-            node.child(CLOSURE_USE).into_iter().flat_map(|u| u.children()).filter_map(|c| c.child(VARIABLE))
+        for var in node
+            .child(CLOSURE_USE)
+            .into_iter()
+            .flat_map(tx0_syntax::SyntaxNode::children)
+            .filter_map(|c| c.child(VARIABLE))
         {
             let Some(name) = variable_name(var) else { continue };
             let unused = function

@@ -32,22 +32,13 @@ fn address(text: &str) -> Option<[u8; 4]> {
 }
 
 fn reported(ip: [u8; 4]) -> bool {
-    !matches!(
-        ip,
-        [127, ..]
-            | [0, ..]
-            | [255, ..]
-            | [192, 0, 2, _]
-            | [198, 51, 100, _]
-            | [203, 0, 113, _]
-            | [224..=239, ..]
-    )
+    !matches!(ip, [127 | 0 | 255 | 224..=239, ..] | [192, 0, 2, _] | [198, 51, 100, _] | [203, 0, 113, _])
 }
 
 fn check(cx: &mut Context<'_>) {
     let found: Vec<_> = cx
         .nodes_of(LITERAL)
-        .filter(|l| l.text().len() <= 17 && l.text().iter().filter(|b| **b == b'.').count() == 3)
+        .filter(|l| l.text().len() <= 17 && l.text().split(|b| *b == b'.').count() == 4)
         .filter_map(|l| Some((l, string_value(l)?)))
         .filter(|(_, s)| address(s).is_some_and(reported))
         .collect();

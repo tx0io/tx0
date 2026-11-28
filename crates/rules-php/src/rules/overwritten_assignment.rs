@@ -66,7 +66,7 @@ fn check(cx: &mut Context<'_>) {
                         n.kind() == VARIABLE_VARIABLE
                             || n.kind() == CALL_EXPR && n.text().starts_with(b"compact")
                     });
-            let placeholder = matches!(crate::syntax::literal_keyword(value), Some(_))
+            let placeholder = crate::syntax::literal_keyword(value).is_some()
                 || value.kind() == ARRAY_EXPR && value.children().next().is_none()
                 || crate::syntax::string_value(value).is_some_and(|s| s.is_empty())
                 || crate::syntax::int_value(value).is_some();

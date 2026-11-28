@@ -44,7 +44,7 @@ fn check(cx: &mut Context<'_>) {
         if class.extends || class.uses_traits || !class.implements.is_empty() || class.kind == TRAIT_DECL {
             continue;
         }
-        if !class.constants.iter().any(|c| *c == name) {
+        if !class.constants.contains(&name) {
             found.push((access, name));
         }
     }

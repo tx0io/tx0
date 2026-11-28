@@ -63,10 +63,11 @@ fn check(cx: &mut Context<'_>) {
             found.push((expr, op.op.text_range(), n));
         }
     }
+    let mut symbols = crate::syntax::Symbols::default();
     for (expr, range, n) in found {
         cx.report_span(
             tx0_diagnostics::Span::new(range.start, range.end),
-            crate::symbol(expr),
+            symbols.of(expr),
             format!("`{n}` is compared in time that depends on the input"),
         )
         .note("compare secrets with `hash_equals`")

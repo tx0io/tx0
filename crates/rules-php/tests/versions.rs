@@ -21,7 +21,7 @@ function label($s, $ch)
     );
     example(
         "deprecated-function",
-        r#"<?php
+        r"<?php
 if (!function_exists('utf8_decode')) {
     function utf8_decode($s)
     {
@@ -29,7 +29,7 @@ if (!function_exists('utf8_decode')) {
     }
 }
 $x = utf8_decode('a');
-"#,
+",
     );
 }
 

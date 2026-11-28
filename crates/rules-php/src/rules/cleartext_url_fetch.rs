@@ -22,9 +22,9 @@ fn plain_http(url: &str) -> bool {
         || host.starts_with("127.")
         || host.starts_with("192.168.")
         || host.starts_with("10.")
-        || host.ends_with(".local")
-        || host.ends_with(".test")
-        || host.ends_with(".localhost")
+        || [".local", ".test", ".localhost"]
+            .iter()
+            .any(|tld| host.rsplit_once('.').is_some_and(|(_, t)| format!(".{t}") == *tld))
         || host == "example.com"
         || host.ends_with(".example.com")
         || host.ends_with(".example.org")

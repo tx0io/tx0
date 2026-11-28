@@ -25,7 +25,7 @@ fn check(cx: &mut Context<'_>) {
             .parent()
             .and_then(|c| c.child(PARAM_LIST))
             .into_iter()
-            .flat_map(|l| l.children())
+            .flat_map(tx0_syntax::SyntaxNode::children)
             .filter(|p| p.kind() == PARAM)
             .filter_map(|p| p.child(VARIABLE).and_then(variable_name))
             .collect();

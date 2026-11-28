@@ -46,6 +46,7 @@ fn php_rules_survive_long_chains() {
     texts.push(("appends".into(), assign));
     texts.push(("method calls".into(), format!("<?php\n$x = $a{};\n", "->b()".repeat(TERMS))));
     texts.push(("indexes".into(), format!("<?php\n$x = $a{};\n", "[0]".repeat(TERMS))));
+    let mut slow = Vec::new();
     for rule in &pack.rules {
         let effective = effective(rule.as_ref());
         let rules = [(rule.as_ref(), &effective)];
@@ -61,7 +62,10 @@ fn php_rules_survive_long_chains() {
                 assert!(worker.join().is_ok(), "{}: {name}", rule.info().id);
             });
             let took = start.elapsed();
-            assert!(took < Duration::from_secs(5), "{}: {name} took {took:?}", rule.info().id);
+            if took >= Duration::from_secs(5) {
+                slow.push(format!("{}: {name} took {took:?}", rule.info().id));
+            }
         }
     }
+    assert!(slow.is_empty(), "{}", slow.join("\n"));
 }

@@ -6,7 +6,7 @@ use crate::syntax::{call_args, method_calls, string_value, unparen, variable_nam
 rule! {
     /// `$wpdb->prepare("SELECT * FROM t WHERE id = $id")`: `prepare` only escapes the
     /// values it receives as arguments for `%s`, `%d` and `%f`; a query without
-    /// placeholders, or with the value pasted in, passes through unchanged, and WordPress
+    /// placeholders, or with the value pasted in, passes through unchanged, and `WordPress`
     /// warns about the call. Write placeholders and pass the values after the query.
     PrepareWithoutPlaceholders,
     "prepare-without-placeholders",
