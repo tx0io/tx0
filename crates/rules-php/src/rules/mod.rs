@@ -73,29 +73,39 @@ mod assignment_in_condition;
 mod autoload_function;
 mod backtick_shell_operator;
 mod boolean_expression_complexity;
+mod boolean_flag_parameter;
 mod boolean_literal_comparison;
+mod call_user_func_literal;
 mod captured_variable_modified;
 mod case_terminated_by_semicolon;
 mod catch_generic_exception;
 mod check_result_ignored;
+mod class_dependency_count;
+mod class_file_name_mismatch;
 mod class_from_request;
+mod class_length;
+mod class_name_case;
 mod class_name_without_argument;
 mod class_named_method;
 mod cleartext_ftp;
 mod cleartext_url_fetch;
 mod closing_tag_at_end;
 mod code_from_request;
+mod cognitive_complexity;
 mod collapsible_if;
 mod column_name_from_request;
 mod command_from_request;
 mod commented_out_code;
 mod comparison_result_as_one;
+mod compound_assignment;
 mod concatenation_with_arithmetic;
 mod constant_assignment_condition;
 mod constant_condition;
+mod constant_name_case;
 mod constant_random_seed;
 mod constructor_return_value;
 mod continue_targets_switch;
+mod control_without_braces;
 mod cookie_without_protection;
 mod cors_origin_from_request;
 mod count_in_loop_condition;
@@ -108,6 +118,7 @@ mod debug_output;
 mod deprecated_constant;
 mod deprecated_function;
 mod dollar_brace_interpolation;
+mod double_quotes_without_interpolation;
 mod duplicate_array_key;
 mod duplicate_captured_variable;
 mod duplicate_case;
@@ -121,8 +132,11 @@ mod dynamic_include;
 mod dynamic_property_creation;
 mod echo_request_input;
 mod else_after_jump;
+mod else_if_spacing;
 mod empty_block;
 mod empty_catch;
+mod empty_function_body;
+mod empty_statement;
 mod enum_property;
 mod env_outside_config;
 mod error_suppression;
@@ -145,8 +159,11 @@ mod foreach_reference_reused;
 mod format_arguments;
 mod format_without_placeholder;
 mod forwarded_ip_trusted;
+mod func_get_args_call;
+mod function_alias;
 mod function_length;
 mod global_statement;
+mod globals_array_access;
 mod goto_statement;
 mod hardcoded_credential;
 mod hardcoded_encryption_key;
@@ -167,11 +184,17 @@ mod invalid_interface_method;
 mod invalid_literal_argument;
 mod invalid_named_arguments;
 mod invalid_readonly_property;
+mod is_null_call;
 mod iso_year_with_month;
+mod isset_ternary;
 mod jump_outside_loop;
+mod keyword_case;
+mod layout;
 mod ldap_anonymous_bind;
 mod ldap_filter_from_request;
 mod legacy_octal_literal;
+mod line_length;
+mod list_syntax;
 mod literal_concatenation;
 mod log_from_request;
 mod long_array_syntax;
@@ -184,14 +207,26 @@ mod loose_null_comparison;
 mod loose_search;
 mod low_precedence_assignment;
 mod magic_method_signature;
+mod magic_number;
 mod mail_header_from_request;
 mod main_query_replaced;
 mod mass_assignment_from_request;
+mod member_without_visibility;
 mod method_count;
 mod method_from_request;
+mod method_name_case;
 mod metrics;
+mod missing_final_newline;
+mod missing_parameter_type;
+mod missing_parent_constructor_call;
+mod missing_property_type;
+mod missing_return_type;
+mod missing_strict_types;
 mod mktime_without_arguments;
 mod model_unguarded;
+mod multiple_classes_per_file;
+mod multiple_statements_per_line;
+mod naming;
 mod nan_comparison;
 mod negation_before_comparison;
 mod nested_conditional;
@@ -203,16 +238,19 @@ mod optional_before_required;
 mod override_only_calls_parent;
 mod overwritten_assignment;
 mod parameter_count;
+mod parameter_reassigned;
 mod parent_without_parent_class;
 mod parse_str_without_result;
 mod path_from_request;
 mod permissive_umask;
 mod position_as_boolean;
+mod position_check_for_contains;
 mod postfix_self_assignment;
 mod predictable_secret;
 mod predictable_temp_file;
 mod preg_quote_without_delimiter;
 mod prepare_without_placeholders;
+mod property_count;
 mod query_in_loop;
 mod raw_query_fragment_concatenation;
 mod redirect_from_request;
@@ -225,6 +263,7 @@ mod regex_from_request;
 mod remote_include_enabled;
 mod removed_cast;
 mod removed_function;
+mod repeated_string_literal;
 mod response_from_request;
 mod rest_route_without_permission;
 mod rethrow_only_catch;
@@ -241,6 +280,7 @@ mod session_id_in_url;
 mod setting_from_request;
 mod settings;
 mod shell_command_call;
+mod short_ternary;
 mod sort_result_used;
 mod sql_built_by_concatenation;
 mod sql_from_request;
@@ -250,7 +290,9 @@ mod stray_semicolon_body;
 mod strict_types_not_first;
 mod string_arithmetic;
 mod switch_fallthrough;
+mod switch_too_few_cases;
 mod switch_without_default;
+mod tab_indentation;
 mod this_in_static_closure;
 mod this_in_static_method;
 mod throw_generic_exception;
@@ -258,6 +300,7 @@ mod throw_in_destructor;
 mod throw_in_finally;
 mod tls_verification_disabled;
 mod todo_comment;
+mod trailing_whitespace;
 mod twelve_hour_without_meridiem;
 mod unbounded_posts_query;
 mod unconditional_recursion;
@@ -283,6 +326,7 @@ mod unused_private_property;
 mod unused_variable;
 mod upload_client_name;
 mod uppercase_literal;
+mod useless_return;
 mod value_returned_from_void;
 mod var_property;
 mod variable_variable;
@@ -297,6 +341,7 @@ mod world_writable_permission;
 mod wrong_loop_direction;
 mod xml_external_entities;
 mod xpath_from_request;
+mod yoda_condition;
 
 /// Every rule of the pack.
 #[must_use]
@@ -316,6 +361,8 @@ pub fn all() -> Vec<Box<dyn Rule>> {
     rules.extend(settings());
     rules.extend(frameworks());
     rules.extend(errors());
+    rules.extend(style());
+    rules.extend(sizes());
     rules
 }
 
@@ -633,6 +680,61 @@ fn errors() -> Vec<Box<dyn Rule>> {
         Box::new(unused_catch_variable::UnusedCatchVariable::new()),
         Box::new(unqualified_catch_in_namespace::UnqualifiedCatchInNamespace::new()),
         Box::new(throw_in_finally::ThrowInFinally::new()),
+    ]
+}
+
+/// Naming, layout and idioms, for teams that want one way of writing PHP.
+fn style() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(member_without_visibility::MemberWithoutVisibility::new()),
+        Box::new(class_name_case::ClassNameCase::new()),
+        Box::new(method_name_case::MethodNameCase::new()),
+        Box::new(constant_name_case::ConstantNameCase::new()),
+        Box::new(multiple_classes_per_file::MultipleClassesPerFile::new()),
+        Box::new(class_file_name_mismatch::ClassFileNameMismatch::new()),
+        Box::new(trailing_whitespace::TrailingWhitespace::new()),
+        Box::new(tab_indentation::TabIndentation::new()),
+        Box::new(line_length::LineLength::new()),
+        Box::new(missing_final_newline::MissingFinalNewline::new()),
+        Box::new(multiple_statements_per_line::MultipleStatementsPerLine::new()),
+        Box::new(control_without_braces::ControlWithoutBraces::new()),
+        Box::new(keyword_case::KeywordCase::new()),
+        Box::new(empty_statement::EmptyStatement::new()),
+        Box::new(short_ternary::ShortTernary::new()),
+        Box::new(useless_return::UselessReturn::new()),
+        Box::new(function_alias::FunctionAlias::new()),
+        Box::new(isset_ternary::IssetTernary::new()),
+        Box::new(compound_assignment::CompoundAssignment::new()),
+        Box::new(is_null_call::IsNullCall::new()),
+        Box::new(call_user_func_literal::CallUserFuncLiteral::new()),
+        Box::new(func_get_args_call::FuncGetArgsCall::new()),
+        Box::new(list_syntax::ListSyntax::new()),
+        Box::new(missing_strict_types::MissingStrictTypes::new()),
+        Box::new(position_check_for_contains::PositionCheckForContains::new()),
+        Box::new(globals_array_access::GlobalsArrayAccess::new()),
+        Box::new(switch_too_few_cases::SwitchTooFewCases::new()),
+        Box::new(else_if_spacing::ElseIfSpacing::new()),
+        Box::new(missing_return_type::MissingReturnType::new()),
+        Box::new(missing_parameter_type::MissingParameterType::new()),
+        Box::new(missing_property_type::MissingPropertyType::new()),
+        Box::new(boolean_flag_parameter::BooleanFlagParameter::new()),
+        Box::new(yoda_condition::YodaCondition::new()),
+        Box::new(magic_number::MagicNumber::new()),
+        Box::new(repeated_string_literal::RepeatedStringLiteral::new()),
+        Box::new(parameter_reassigned::ParameterReassigned::new()),
+        Box::new(missing_parent_constructor_call::MissingParentConstructorCall::new()),
+        Box::new(empty_function_body::EmptyFunctionBody::new()),
+        Box::new(double_quotes_without_interpolation::DoubleQuotesWithoutInterpolation::new()),
+    ]
+}
+
+/// More maintainability metrics with configurable maximums.
+fn sizes() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(class_length::ClassLength::new()),
+        Box::new(property_count::PropertyCount::new()),
+        Box::new(cognitive_complexity::CognitiveComplexity::new()),
+        Box::new(class_dependency_count::ClassDependencyCount::new()),
     ]
 }
 
