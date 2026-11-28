@@ -3,7 +3,7 @@ use tx0_rule::{Context, Rule};
 use tx0_rust::kind::*;
 
 use super::info;
-use crate::syntax::item_name;
+use crate::syntax::{descendants_within, item_name};
 
 /// A function with many decisions has many paths, each of which needs to be understood and
 /// tested. The complexity counted here is one, plus one for each `if`, `while`, `for`,
@@ -45,10 +45,7 @@ impl Rule for HighComplexity {
         let max = usize::try_from(cx.integer("max_complexity")).unwrap_or(usize::MAX);
         for function in cx.nodes_of(FN) {
             let mut complexity = 1usize;
-            for d in function.descendants() {
-                if d.ancestors().take_while(|a| *a != function).any(|a| a.kind() == FN) {
-                    continue;
-                }
+            for d in descendants_within(function, |n| n.kind() != FN) {
                 complexity += match d.kind() {
                     IF_EXPR | WHILE_EXPR | FOR_EXPR | LOOP_EXPR | TRY_EXPR => 1,
                     MATCH_ARM_LIST => {

@@ -51,7 +51,40 @@ pub(crate) fn unparen(mut node: SyntaxNode<'_>) -> SyntaxNode<'_> {
 
 /// The source text of a node on one line, for messages.
 pub(crate) fn one_line(cx: &Context<'_>, node: SyntaxNode<'_>) -> String {
-    cx.text_of(node).split_whitespace().collect::<Vec<_>>().join(" ")
+    // A long node is cut, so that the cost and the message do not grow with its size.
+    const READ: usize = 1024;
+    let text = cx.text_of(node);
+    if text.len() <= READ {
+        return text.split_whitespace().collect::<Vec<_>>().join(" ");
+    }
+    let mut end = READ;
+    while !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    let mut out = text[..end].split_whitespace().take(64).collect::<Vec<_>>().join(" ");
+    out.push_str(" ...");
+    out
+}
+
+/// The nodes under `root` in preorder, without `root` itself; the children of a node are left
+/// out when `enter` is false for it. Walks with a stack of its own, so deep trees are fine.
+pub(crate) fn descendants_within<'a>(
+    root: SyntaxNode<'a>,
+    enter: impl Fn(SyntaxNode<'a>) -> bool,
+) -> impl Iterator<Item = SyntaxNode<'a>> {
+    let mut stack: Vec<SyntaxNode<'a>> = root.first_child().into_iter().collect();
+    std::iter::from_fn(move || {
+        let node = stack.pop()?;
+        if let Some(next) = node.next_sibling() {
+            stack.push(next);
+        }
+        if enter(node)
+            && let Some(child) = node.first_child()
+        {
+            stack.push(child);
+        }
+        Some(node)
+    })
 }
 
 /// The text of a token as a string.
@@ -319,7 +352,31 @@ fn is_cfg_test(attr: SyntaxNode<'_>) -> bool {
 /// `tests.rs` or `test_*.rs`, in a function marked as a test or benchmark, or in an item
 /// under `#[cfg(test)]`.
 pub(crate) fn in_test(cx: &Context<'_>, node: SyntaxNode<'_>) -> bool {
-    test_path(cx.path()) || std::iter::once(node).chain(node.ancestors()).any(test_item)
+    if test_path(cx.path()) {
+        return true;
+    }
+    let tests = cx.shared(TestItems::of);
+    let at = node.text_range().start;
+    tests.0.iter().any(|r| r.start <= at && at < r.end.max(r.start + 1))
+}
+
+/// The ranges of the test functions and test-only items of a file, found once per file so
+/// that asking about a node does not walk its ancestors.
+struct TestItems(Vec<tx0_syntax::TextRange>);
+
+impl TestItems {
+    fn of(tree: &tx0_syntax::SyntaxTree) -> Self {
+        let root = tree.root();
+        if test_item(root) {
+            return Self(vec![root.text_range()]);
+        }
+        Self(
+            root.descendants()
+                .filter(|n| ITEMS.contains(&n.kind()) && test_item(*n))
+                .map(SyntaxNode::text_range)
+                .collect(),
+        )
+    }
 }
 
 pub(crate) fn test_path(path: &str) -> bool {
