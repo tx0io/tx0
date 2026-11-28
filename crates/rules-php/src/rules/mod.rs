@@ -77,6 +77,8 @@ mod check_result_ignored;
 mod class_from_request;
 mod class_name_without_argument;
 mod class_named_method;
+mod cleartext_ftp;
+mod cleartext_url_fetch;
 mod closing_tag_at_end;
 mod code_from_request;
 mod collapsible_if;
@@ -87,13 +89,17 @@ mod comparison_result_as_one;
 mod concatenation_with_arithmetic;
 mod constant_assignment_condition;
 mod constant_condition;
+mod constant_random_seed;
 mod constructor_return_value;
 mod continue_targets_switch;
 mod cookie_without_protection;
+mod cors_origin_from_request;
 mod count_in_loop_condition;
 mod crypt_without_salt;
+mod csrf_protection_disabled;
 mod cyclomatic_complexity;
 mod date_format;
+mod debug_mode_enabled;
 mod debug_output;
 mod deprecated_constant;
 mod deprecated_function;
@@ -107,6 +113,7 @@ mod duplicate_import;
 mod duplicate_match_arm;
 mod duplicate_member;
 mod duplicate_parameter;
+mod dynamic_include;
 mod dynamic_property_creation;
 mod echo_request_input;
 mod else_after_jump;
@@ -115,9 +122,11 @@ mod empty_catch;
 mod enum_property;
 mod error_suppression;
 mod errors_displayed;
+mod errors_silenced_globally;
 mod eval_call;
 mod exception_class_without_base;
 mod exit_in_function;
+mod extract_call;
 mod fatal_user_error;
 mod fetch_url_from_request;
 mod file_length;
@@ -128,10 +137,13 @@ mod for_counter_modified_in_body;
 mod foreach_reference_reused;
 mod format_arguments;
 mod format_without_placeholder;
+mod forwarded_ip_trusted;
 mod function_length;
 mod global_statement;
 mod goto_statement;
 mod hardcoded_credential;
+mod hardcoded_encryption_key;
+mod hardcoded_ip_address;
 mod haystack_not_array;
 mod identical_branches;
 mod identical_operands;
@@ -150,6 +162,7 @@ mod invalid_named_arguments;
 mod invalid_readonly_property;
 mod iso_year_with_month;
 mod jump_outside_loop;
+mod ldap_anonymous_bind;
 mod ldap_filter_from_request;
 mod legacy_octal_literal;
 mod literal_concatenation;
@@ -184,9 +197,11 @@ mod parameter_count;
 mod parent_without_parent_class;
 mod parse_str_without_result;
 mod path_from_request;
+mod permissive_umask;
 mod position_as_boolean;
 mod postfix_self_assignment;
 mod predictable_secret;
+mod predictable_temp_file;
 mod preg_quote_without_delimiter;
 mod query_in_loop;
 mod redirect_from_request;
@@ -195,19 +210,28 @@ mod regex_delimiter;
 mod regex_eval_modifier;
 mod regex_for_literal;
 mod regex_from_request;
+mod remote_include_enabled;
 mod removed_cast;
 mod removed_function;
 mod response_from_request;
 mod rethrow_only_catch;
 mod return_count;
+mod rsa_without_oaep;
 mod search_in_array_keys;
+mod secret_compared_with_equals;
 mod self_assignment;
 mod self_outside_class;
 mod serializable_without_magic_methods;
+mod session_cookie_flag_disabled;
 mod session_id_from_request;
+mod session_id_in_url;
 mod setting_from_request;
+mod settings;
+mod shell_command_call;
 mod sort_result_used;
+mod sql_built_by_concatenation;
 mod sql_from_request;
+mod static_initialization_vector;
 mod static_property_via_instance;
 mod stray_semicolon_body;
 mod strict_types_not_first;
@@ -225,8 +249,10 @@ mod undeclared_property_read;
 mod undefined_class_constant;
 mod undefined_method_on_this;
 mod undefined_variable;
+mod unescaped_shell_argument;
 mod unreachable_catch;
 mod unreachable_code;
+mod unrestricted_unserialize;
 mod unserialize_from_request;
 mod unthrown_exception;
 mod unused_captured_variable;
@@ -241,9 +267,14 @@ mod upload_client_name;
 mod uppercase_literal;
 mod value_returned_from_void;
 mod var_property;
+mod variable_variable;
 mod variables_from_request;
 mod weak_cipher;
+mod weak_hash_function;
+mod weak_password_cost;
 mod weak_password_hash;
+mod weak_rsa_key;
+mod weak_tls_version;
 mod world_writable_permission;
 mod wrong_loop_direction;
 mod xml_external_entities;
@@ -264,6 +295,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
     rules.extend(values());
     rules.extend(flow());
     rules.extend(inputs());
+    rules.extend(settings());
     rules
 }
 
@@ -515,6 +547,42 @@ fn inputs() -> Vec<Box<dyn Rule>> {
         Box::new(option_name_from_request::OptionNameFromRequest::new()),
         Box::new(response_from_request::ResponseFromRequest::new()),
         Box::new(setting_from_request::SettingFromRequest::new()),
+    ]
+}
+
+/// Cryptography, sessions, cookies and settings that weaken security.
+fn settings() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(session_cookie_flag_disabled::SessionCookieFlagDisabled::new()),
+        Box::new(session_id_in_url::SessionIdInUrl::new()),
+        Box::new(remote_include_enabled::RemoteIncludeEnabled::new()),
+        Box::new(errors_silenced_globally::ErrorsSilencedGlobally::new()),
+        Box::new(weak_hash_function::WeakHashFunction::new()),
+        Box::new(static_initialization_vector::StaticInitializationVector::new()),
+        Box::new(hardcoded_encryption_key::HardcodedEncryptionKey::new()),
+        Box::new(weak_rsa_key::WeakRsaKey::new()),
+        Box::new(rsa_without_oaep::RsaWithoutOaep::new()),
+        Box::new(weak_tls_version::WeakTlsVersion::new()),
+        Box::new(weak_password_cost::WeakPasswordCost::new()),
+        Box::new(cleartext_url_fetch::CleartextUrlFetch::new()),
+        Box::new(cleartext_ftp::CleartextFtp::new()),
+        Box::new(ldap_anonymous_bind::LdapAnonymousBind::new()),
+        Box::new(csrf_protection_disabled::CsrfProtectionDisabled::new()),
+        Box::new(permissive_umask::PermissiveUmask::new()),
+        Box::new(predictable_temp_file::PredictableTempFile::new()),
+        Box::new(unrestricted_unserialize::UnrestrictedUnserialize::new()),
+        Box::new(dynamic_include::DynamicInclude::new()),
+        Box::new(shell_command_call::ShellCommandCall::new()),
+        Box::new(unescaped_shell_argument::UnescapedShellArgument::new()),
+        Box::new(sql_built_by_concatenation::SqlBuiltByConcatenation::new()),
+        Box::new(secret_compared_with_equals::SecretComparedWithEquals::new()),
+        Box::new(constant_random_seed::ConstantRandomSeed::new()),
+        Box::new(forwarded_ip_trusted::ForwardedIpTrusted::new()),
+        Box::new(extract_call::ExtractCall::new()),
+        Box::new(variable_variable::VariableVariable::new()),
+        Box::new(hardcoded_ip_address::HardcodedIpAddress::new()),
+        Box::new(debug_mode_enabled::DebugModeEnabled::new()),
+        Box::new(cors_origin_from_request::CorsOriginFromRequest::new()),
     ]
 }
 
