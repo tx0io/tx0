@@ -19,14 +19,16 @@ pub(crate) struct CloneWithoutCloneable(RuleInfo);
 
 impl CloneWithoutCloneable {
     pub(crate) fn new() -> Self {
-        Self(info(
-            "clone-without-cloneable",
-            Tier::Recommended,
-            Level::Warning,
-            &["bug"],
-            "`clone` calls `super.clone()` in a class that never implements `Cloneable`",
+        Self(
+            info(
+                "clone-without-cloneable",
+                Tier::Recommended,
+                Level::Warning,
+                &["bug"],
+                "`clone` calls `super.clone()` in a class that never implements `Cloneable`",
+            )
+            .at_depth(tx0_config::Depth::Project),
         )
-        .at_depth(tx0_config::Depth::Project))
     }
 }
 

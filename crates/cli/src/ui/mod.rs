@@ -47,7 +47,6 @@ use crossterm::event::{self, Event, KeyEventKind};
 use crossterm::{cursor, execute, terminal};
 use ratatui::Terminal;
 use ratatui::backend::CrosstermBackend;
-use tx0_config::Tier;
 use tx0_tui::{ColorEnv, ColorMode};
 
 use crate::check::{Tree, checker};
@@ -100,7 +99,7 @@ check that `tx0 check --delta` recorded.
 /// The options of `tx0 ui`.
 #[derive(Clone, Debug)]
 pub(crate) struct Options {
-    pub(crate) tier: Option<Tier>,
+    pub(crate) choice: crate::check::Choice,
 }
 
 /// The file in the cache directory whose presence means the first-run popup was read.
@@ -144,14 +143,14 @@ pub(crate) fn run(target: &Target, options: &Options, context: &Context) -> Resu
         .unwrap_or(true);
 
     let checker = checker();
-    let tier = Tree::open(&target.root, &checker, context, options.tier)?.config.tier;
+    let tier = Tree::open(&target.root, &checker, context, &options.choice)?.config.tier;
     let (sender, messages) = channel();
     let updates = sender.clone();
     let counts = std::sync::Arc::new(tx0_check::Progress::default());
     let requests = engine::spawn(
         target.clone(),
         context.clone(),
-        options.tier,
+        options.choice.clone(),
         std::sync::Arc::clone(&counts),
         move |update| {
             let _ = updates.send(Message::Update(update));
@@ -160,7 +159,7 @@ pub(crate) fn run(target: &Target, options: &Options, context: &Context) -> Resu
     let mut app =
         App::new(checker, Theme::new(dark, mode, unicode), target.root.clone(), tier, requests.clone());
     app.status.counts = Some(counts);
-    app.flag_tier = options.tier;
+    app.flag_tier = options.choice.tier;
     app.highlighter = Some(spawn_reader(target.root.clone(), sender.clone()));
     let hint_file = context.cache.join(HINT_FILE);
     if !hint_file.exists() {

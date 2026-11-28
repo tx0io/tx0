@@ -149,7 +149,9 @@ impl Choice {
         let tier = crate::take_text(args, "--tier")?
             .map(|name| {
                 Tier::parse(name).ok_or_else(|| {
-                    Error::Usage(format!("unknown tier `{name}`, expected default, recommended, strict or all"))
+                    Error::Usage(format!(
+                        "unknown tier `{name}`, expected default, recommended, strict or all"
+                    ))
                 })
             })
             .transpose()?;
@@ -878,8 +880,9 @@ impl RuleFilter {
             .transpose()?;
         let depth = crate::take_text(args, "--depth")?
             .map(|d| {
-                Depth::parse(d)
-                    .ok_or_else(|| Error::Usage(format!("unknown depth `{d}`, expected fast, project or deep")))
+                Depth::parse(d).ok_or_else(|| {
+                    Error::Usage(format!("unknown depth `{d}`, expected fast, project or deep"))
+                })
             })
             .transpose()?;
         Ok(Self { pack, depth })
@@ -1060,7 +1063,11 @@ pub(crate) fn packs_listing(root: &Path, choice: &Choice, json: bool) -> Result<
             if json {
                 let counts = |names: &[&str], values: &[usize]| {
                     Value::Object(
-                        names.iter().zip(values).map(|(n, v)| ((*n).to_owned(), Value::Number(tx0_json::Number::from(*v as i64)))).collect(),
+                        names
+                            .iter()
+                            .zip(values)
+                            .map(|(n, v)| ((*n).to_owned(), Value::Number(tx0_json::Number::from(*v as i64))))
+                            .collect(),
                     )
                 };
                 let members = vec![
@@ -1078,7 +1085,12 @@ pub(crate) fn packs_listing(root: &Path, choice: &Choice, json: bool) -> Result<
                     (
                         "by_language".to_owned(),
                         Value::Object(
-                            languages.iter().map(|(l, n)| ((*l).to_owned(), Value::Number(tx0_json::Number::from(*n as i64)))).collect(),
+                            languages
+                                .iter()
+                                .map(|(l, n)| {
+                                    ((*l).to_owned(), Value::Number(tx0_json::Number::from(*n as i64)))
+                                })
+                                .collect(),
                         ),
                     ),
                 ];
@@ -1147,8 +1159,10 @@ pub(crate) fn reason_text(reason: &Reason) -> String {
     let included = |yes: bool| if yes { "includes" } else { "leaves out" };
     match reason {
         Reason::Tier { rule_tier, configured, at } => {
-            let place =
-                at.map_or_else(|| "by default".to_owned(), |at| format!("at line {} of {CONFIG_FILE}", at.line));
+            let place = at.map_or_else(
+                || "by default".to_owned(),
+                |at| format!("at line {} of {CONFIG_FILE}", at.line),
+            );
             format!("the rule is in tier `{rule_tier}`, the project uses `{configured}` ({place})")
         }
         Reason::ProfileTier { rule_tier, configured, profile } => {

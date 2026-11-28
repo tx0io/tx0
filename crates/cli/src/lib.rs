@@ -424,7 +424,9 @@ fn command(args: &[&str], context: &Context, out: &mut dyn Write) -> Result<(), 
             let json = match take_text(&mut rest, "--format")? {
                 None | Some("human") => false,
                 Some("json") => true,
-                Some(other) => return Err(Error::Usage(format!("unknown format `{other}`, expected human or json"))),
+                Some(other) => {
+                    return Err(Error::Usage(format!("unknown format `{other}`, expected human or json")));
+                }
             };
             let choice = check::Choice::parse(&mut rest)?;
             let listing = check::packs_listing(&canonical(&one_path(&rest)?)?, &choice, json)?;

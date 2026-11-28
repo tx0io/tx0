@@ -20,14 +20,16 @@ pub(crate) struct ExportNeverImported(RuleInfo);
 
 impl ExportNeverImported {
     pub(crate) fn new() -> Self {
-        Self(info(
-            "export-never-imported",
-            Tier::Strict,
-            Level::Warning,
-            &["smell", "maintainability"],
-            "a module exports a name that no other module of the project imports",
+        Self(
+            info(
+                "export-never-imported",
+                Tier::Strict,
+                Level::Warning,
+                &["smell", "maintainability"],
+                "a module exports a name that no other module of the project imports",
+            )
+            .at_depth(tx0_config::Depth::Project),
         )
-        .at_depth(tx0_config::Depth::Project))
     }
 }
 

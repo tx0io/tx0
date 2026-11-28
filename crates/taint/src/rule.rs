@@ -84,7 +84,13 @@ impl TaintRule {
     #[must_use]
     pub fn new(info: RuleInfo, kind: Kinds, what: &'static str, resolve: &'static dyn Resolve) -> Self {
         // Values are followed across functions and files: the deepest analysis.
-        Self { info: info.at_depth(tx0_config::Depth::Deep), kind, what, resolve, options: Options::default() }
+        Self {
+            info: info.at_depth(tx0_config::Depth::Deep),
+            kind,
+            what,
+            resolve,
+            options: Options::default(),
+        }
     }
 
     /// Also follows values through calls nobody describes.

@@ -21,14 +21,16 @@ pub(crate) struct ImportNameNotExported(RuleInfo);
 
 impl ImportNameNotExported {
     pub(crate) fn new() -> Self {
-        Self(info(
-            "import-name-not-exported",
-            Tier::Default,
-            Level::Error,
-            &["bug"],
-            "an import names a binding that the imported module of the project does not export",
+        Self(
+            info(
+                "import-name-not-exported",
+                Tier::Default,
+                Level::Error,
+                &["bug"],
+                "an import names a binding that the imported module of the project does not export",
+            )
+            .at_depth(tx0_config::Depth::Project),
         )
-        .at_depth(tx0_config::Depth::Project))
     }
 }
 

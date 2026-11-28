@@ -1365,6 +1365,7 @@ impl App {
             let label = match edit {
                 Edit::Choice { key, .. } => key.clone(),
                 Edit::Level { rule, .. } => short_rule(rule).to_owned(),
+                Edit::PackField { pattern, .. } | Edit::Pack { pattern } => pattern.clone(),
                 _ => String::new(),
             };
             let edit = edit.clone();
@@ -1757,7 +1758,7 @@ impl App {
         match key.code {
             KeyCode::Tab | KeyCode::BackTab => settings.in_sections = true,
             KeyCode::Char('h') | KeyCode::Left
-                if !matches!(row.as_ref().map(|r| &r.edit), Some(Edit::Level { .. }))
+                if !matches!(row.as_ref().map(|r| &r.edit), Some(Edit::Level { .. } | Edit::Pack { .. }))
                     || settings.section() == Section::General =>
             {
                 self.back();
@@ -1870,6 +1871,44 @@ impl App {
                         if up { (selected + 1).min(options.len() - 1) } else { selected.saturating_sub(1) };
                     let value = Value::from(options[next].as_str());
                     self.change_setting(&row.edit, Some(&value), &label);
+                }
+            }
+            Edit::Pack { pattern } => {
+                let current = settings::pack_tier(&row.value).to_owned();
+                if matches!(code, KeyCode::Enter | KeyCode::Char(' ')) {
+                    let field = |field| Edit::PackField { pattern: pattern.clone(), field };
+                    let tiers = std::iter::once(settings::INHERIT).chain(tx0_config::Selection::NAMES);
+                    let mut entries: Vec<MenuEntry> = tiers
+                        .enumerate()
+                        .map(|(i, name)| MenuEntry {
+                            key: char::from(b'1' + i as u8),
+                            label: format!("tier {name}"),
+                            action: MenuAction::Choose(
+                                field(tx0_config::edit::PackField::Tier),
+                                name.to_owned(),
+                            ),
+                        })
+                        .collect();
+                    for (key, name) in
+                        [('f', "fast"), ('p', "project"), ('d', "deep"), ('n', settings::INHERIT)]
+                    {
+                        entries.push(MenuEntry {
+                            key,
+                            label: format!("depth {name}"),
+                            action: MenuAction::Choose(
+                                field(tx0_config::edit::PackField::Depth),
+                                name.to_owned(),
+                            ),
+                        });
+                    }
+                    let selected =
+                        tx0_config::Selection::NAMES.iter().position(|n| *n == current).map_or(0, |i| i + 1);
+                    self.mode =
+                        Mode::Menu(Menu { title: format!("Tier and depth of {pattern}"), entries, selected });
+                } else {
+                    let up = matches!(code, KeyCode::Right | KeyCode::Char('+' | 'l'));
+                    let next = settings::step_selection(&current, up);
+                    self.change_setting(&row.edit, Some(&Value::from(next)), &label);
                 }
             }
             Edit::Param { default: tx0_config::ParamValue::Bool(_), .. } if code == KeyCode::Char(' ') => {

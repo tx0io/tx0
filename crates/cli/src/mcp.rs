@@ -207,13 +207,15 @@ impl Server<'_> {
     }
 
     fn tree(&self) -> Result<Tree<'_>, String> {
-        Tree::open(&self.root, &self.checker, self.context, &crate::check::Choice::default()).map_err(|e| describe(&e))
+        Tree::open(&self.root, &self.checker, self.context, &crate::check::Choice::default())
+            .map_err(|e| describe(&e))
     }
 
     /// The tree without the cache on disk, for calls whose analyses are in memory or that
     /// need the configuration only.
     fn tree_in_memory(&self) -> Result<Tree<'_>, String> {
-        Tree::open_in_memory(&self.root, &self.checker, self.context, &crate::check::Choice::default()).map_err(|e| describe(&e))
+        Tree::open_in_memory(&self.root, &self.checker, self.context, &crate::check::Choice::default())
+            .map_err(|e| describe(&e))
     }
 
     /// Brings the index in memory up to date: on the first call by reading the tree, later
@@ -562,8 +564,8 @@ impl Server<'_> {
             &crate::check::Choice::default(),
             true,
         )
-            .map(Reply::text)
-            .map_err(|e| describe(&e))
+        .map(Reply::text)
+        .map_err(|e| describe(&e))
     }
 
     fn metrics(&self, args: &Args<'_>) -> Result<Reply, String> {

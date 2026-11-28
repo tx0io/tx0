@@ -37,7 +37,7 @@ use tx0_diagnostics::{Finding, finding_ids};
 use tx0_index::{Index, Options, Scope};
 use tx0_sys::watch::{Event, Watcher};
 
-use crate::check::{BASELINE_FILE, CONFIG_FILE, Tree, checker, load_config};
+use crate::check::{BASELINE_FILE, CONFIG_FILE, Choice, Tree, checker, load_config};
 use crate::{Context, Error, State, Target, fix, last, suppress, watch_below, within};
 
 /// What the interface asks for.
@@ -128,7 +128,7 @@ pub(crate) enum Update {
 pub(crate) fn spawn(
     target: Target,
     context: Context,
-    tier: Option<Tier>,
+    choice: Choice,
     progress: Arc<Progress>,
     deliver: impl Fn(Update) + Send + 'static,
 ) -> Sender<Request> {
@@ -137,7 +137,7 @@ pub(crate) fn spawn(
     let root = target.root.clone();
     thread::spawn(move || watch(&root, &watcher_requests));
     thread::spawn(move || {
-        if let Err(error) = serve(&target, &context, tier, progress, &incoming, &deliver) {
+        if let Err(error) = serve(&target, &context, choice, progress, &incoming, &deliver) {
             deliver(Update::Failed(error.to_string()));
         }
     });
@@ -206,6 +206,8 @@ struct Engine<'a> {
     baseline: Option<Baseline>,
     /// The tier chosen in the interface, which a reread `tx0.toml` does not change.
     tier: Option<Tier>,
+    /// What the command line chose besides `tx0.toml`, applied again when it is reread.
+    choice: Choice,
     /// The error of the last reading of `tx0.toml`, if it failed.
     config_error: Option<String>,
     /// When `tx0.toml` and the baseline last changed, as they were last read.
@@ -219,13 +221,13 @@ struct Engine<'a> {
 fn serve(
     target: &Target,
     context: &Context,
-    tier: Option<Tier>,
+    choice: Choice,
     progress: Arc<Progress>,
     incoming: &Receiver<Request>,
     send: &dyn Fn(Update),
 ) -> Result<(), Error> {
     let checker = checker();
-    let mut tree = Tree::open(&target.root, &checker, context, tier)?;
+    let mut tree = Tree::open(&target.root, &checker, context, &choice)?;
     // The interface reads what the checks count, for its status line.
     tree.progress = Some(progress);
     let state = State::for_root(&target.root, context);
@@ -243,7 +245,8 @@ fn serve(
         unsaved: false,
         known: HashSet::new(),
         baseline: None,
-        tier,
+        tier: choice.tier,
+        choice,
         config_error: None,
         settings_stamp: (None, None),
         polling: None,
@@ -437,6 +440,8 @@ impl Engine<'_> {
     fn reread(&mut self, send: &dyn Fn(Update)) {
         match load_config(&self.target.root, self.tree.checker) {
             Ok(mut config) => {
+                // The choice was checked when the interface started.
+                let _ = self.choice.apply(&mut config);
                 if let Some(tier) = self.tier {
                     config.tier = tier;
                     config.tier_at = None;

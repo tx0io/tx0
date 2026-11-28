@@ -171,7 +171,18 @@ pub(super) const SECURITY: &[Stage] = &[
     },
     Stage {
         pack: "security/xss",
-        words: &["html", "xss", "escape", "escaping", "autoescape", "sanitizer", "raw-html", "script-url", "javascript-url", "event-handler"],
+        words: &[
+            "html",
+            "xss",
+            "escape",
+            "escaping",
+            "autoescape",
+            "sanitizer",
+            "raw-html",
+            "script-url",
+            "javascript-url",
+            "event-handler",
+        ],
     },
     Stage {
         pack: "security/injection",
