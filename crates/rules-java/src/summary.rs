@@ -77,7 +77,8 @@ pub(crate) fn summarize(cx: &Context<'_>) -> Summary {
         b.set_flags(flag::INCOMPLETE);
     }
     let path = cx.path();
-    if path.contains("/test/") || path.contains("/tests/") || path.starts_with("test/") {
+    let test = path.contains("/test/") || path.contains("/tests/") || path.starts_with("test/");
+    if test {
         b.set_flags(flag::TEST_FILE);
     }
     let mut lombok = false;
@@ -119,6 +120,9 @@ pub(crate) fn summarize(cx: &Context<'_>) -> Summary {
         walker.type_decl(top, NONE, &[]);
     }
     walker.calls();
+    if !test {
+        crate::taint::add_flows(cx, &mut walker.b);
+    }
     walker.b.finish()
 }
 

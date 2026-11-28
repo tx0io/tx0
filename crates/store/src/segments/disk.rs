@@ -9,6 +9,7 @@ use std::ffi::OsString;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, ErrorKind, Write};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 /// Opens a file for appending. This changes nothing, so it is not a step.
 pub(crate) fn open_append(path: &Path) -> io::Result<File> {
@@ -53,11 +54,35 @@ pub(crate) fn claim(path: &Path) -> io::Result<bool> {
     }
 }
 
-/// Creates `path` with `bytes`, replacing any file there, and makes both durable.
-pub(crate) fn create(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    let mut file = create_truncated(path)?;
+/// Creates `path` holding `bytes` unless a file of that name exists, and returns it opened
+/// for appending. Nothing is synced: a file that a crash leaves incomplete is recognized as
+/// such by its content.
+pub(crate) fn create_new(path: &Path, bytes: &[u8]) -> io::Result<Option<File>> {
+    if killed() {
+        return Err(kill_error());
+    }
+    let mut file = match OpenOptions::new().append(true).create_new(true).open(path) {
+        Ok(file) => file,
+        Err(error) if error.kind() == ErrorKind::AlreadyExists => return Ok(None),
+        Err(error) => return Err(error),
+    };
     write(&mut file, bytes)?;
-    sync(&file)?;
+    Ok(Some(file))
+}
+
+/// Creates a temporary file next to `path` for [`commit`].
+pub(crate) fn temporary(path: &Path) -> io::Result<(PathBuf, File)> {
+    let temp = temp_path(path);
+    Ok((temp.clone(), create_truncated(&temp)?))
+}
+
+/// Makes a temporary file durable and renames it to `path`, durably.
+pub(crate) fn commit(temp: &Path, file: &File, path: &Path) -> io::Result<()> {
+    sync(file)?;
+    if killed() {
+        return Err(kill_error());
+    }
+    fs::rename(temp, path)?;
     sync_parent(path)
 }
 
@@ -79,9 +104,12 @@ pub(crate) fn replace(path: &Path, bytes: &[u8], durable: bool) -> io::Result<()
     if durable { sync_parent(path) } else { Ok(()) }
 }
 
+/// A temporary name next to `path`, unique to this process: several processes write to a
+/// store at once.
 pub(crate) fn temp_path(path: &Path) -> PathBuf {
+    static NEXT: AtomicU64 = AtomicU64::new(0);
     let mut name = OsString::from(path.as_os_str());
-    name.push(".tmp");
+    name.push(format!(".{}-{}.tmp", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)));
     PathBuf::from(name)
 }
 

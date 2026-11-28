@@ -1,0 +1,326 @@
+SOURCE_FILE 0..665
+  INLINE_HTML_STMT 0..5
+    OPEN_TAG 0..5 "<?php"
+  IF_STMT 6..75
+    IF_KW 6..8 "if"
+    L_PAREN 9..10 "("
+    VARIABLE 10..12
+      VAR_NAME 10..12 "$a"
+    R_PAREN 12..13 ")"
+    ECHO_STMT 14..21
+      ECHO_KW 14..18 "echo"
+      LITERAL 19..20
+        INT 19..20 "1"
+      SEMICOLON 20..21 ";"
+    ELSEIF_CLAUSE 22..41
+      ELSEIF_KW 22..28 "elseif"
+      L_PAREN 29..30 "("
+      VARIABLE 30..32
+        VAR_NAME 30..32 "$b"
+      R_PAREN 32..33 ")"
+      ECHO_STMT 34..41
+        ECHO_KW 34..38 "echo"
+        LITERAL 39..40
+          INT 39..40 "2"
+        SEMICOLON 40..41 ";"
+    ELSE_CLAUSE 42..75
+      ELSE_KW 42..46 "else"
+      IF_STMT 47..75
+        IF_KW 47..49 "if"
+        L_PAREN 50..51 "("
+        VARIABLE 51..53
+          VAR_NAME 51..53 "$c"
+        R_PAREN 53..54 ")"
+        ECHO_STMT 55..62
+          ECHO_KW 55..59 "echo"
+          LITERAL 60..61
+            INT 60..61 "3"
+          SEMICOLON 61..62 ";"
+        ELSE_CLAUSE 63..75
+          ELSE_KW 63..67 "else"
+          ECHO_STMT 68..75
+            ECHO_KW 68..72 "echo"
+            LITERAL 73..74
+              INT 73..74 "4"
+            SEMICOLON 74..75 ";"
+  WHILE_STMT 76..124
+    WHILE_KW 76..81 "while"
+    L_PAREN 82..83 "("
+    LITERAL 83..87
+      TRUE_KW 83..87 "true"
+    R_PAREN 87..88 ")"
+    BLOCK 89..124
+      L_BRACE 89..90 "{"
+      IF_STMT 91..122
+        IF_KW 91..93 "if"
+        L_PAREN 94..95 "("
+        VARIABLE 95..97
+          VAR_NAME 95..97 "$x"
+        R_PAREN 97..98 ")"
+        BREAK_STMT 99..105
+          BREAK_KW 99..104 "break"
+          SEMICOLON 104..105 ";"
+        ELSE_CLAUSE 106..122
+          ELSE_KW 106..110 "else"
+          CONTINUE_STMT 111..122
+            CONTINUE_KW 111..119 "continue"
+            LITERAL 120..121
+              INT 120..121 "2"
+            SEMICOLON 121..122 ";"
+      R_BRACE 123..124 "}"
+  DO_STMT 125..153
+    DO_KW 125..127 "do"
+    BLOCK 128..137
+      L_BRACE 128..129 "{"
+      EXPR_STMT 130..135
+        POSTFIX_EXPR 130..134
+          VARIABLE 130..132
+            VAR_NAME 130..132 "$i"
+          MINUS2 132..134 "--"
+        SEMICOLON 134..135 ";"
+      R_BRACE 136..137 "}"
+    WHILE_KW 138..143 "while"
+    L_PAREN 144..145 "("
+    BINARY_EXPR 145..151
+      VARIABLE 145..147
+        VAR_NAME 145..147 "$i"
+      GT 148..149 ">"
+      LITERAL 150..151
+        INT 150..151 "0"
+    R_PAREN 151..152 ")"
+    SEMICOLON 152..153 ";"
+  FOR_STMT 154..198
+    FOR_KW 154..157 "for"
+    L_PAREN 158..159 "("
+    FOR_INIT 159..174
+      ASSIGN_EXPR 159..165
+        VARIABLE 159..161
+          VAR_NAME 159..161 "$i"
+        EQ 162..163 "="
+        LITERAL 164..165
+          INT 164..165 "0"
+      COMMA 165..166 ","
+      ASSIGN_EXPR 167..174
+        VARIABLE 167..169
+          VAR_NAME 167..169 "$j"
+        EQ 170..171 "="
+        LITERAL 172..174
+          INT 172..174 "10"
+    SEMICOLON 174..175 ";"
+    FOR_COND 176..183
+      BINARY_EXPR 176..183
+        VARIABLE 176..178
+          VAR_NAME 176..178 "$i"
+        LT 179..180 "<"
+        VARIABLE 181..183
+          VAR_NAME 181..183 "$j"
+    SEMICOLON 183..184 ";"
+    FOR_UPDATE 185..195
+      POSTFIX_EXPR 185..189
+        VARIABLE 185..187
+          VAR_NAME 185..187 "$i"
+        PLUS2 187..189 "++"
+      COMMA 189..190 ","
+      POSTFIX_EXPR 191..195
+        VARIABLE 191..193
+          VAR_NAME 191..193 "$j"
+        MINUS2 193..195 "--"
+    R_PAREN 195..196 ")"
+    EMPTY_STMT 197..198
+      SEMICOLON 197..198 ";"
+  FOR_STMT 199..218
+    FOR_KW 199..202 "for"
+    L_PAREN 203..204 "("
+    SEMICOLON 204..205 ";"
+    SEMICOLON 205..206 ";"
+    R_PAREN 206..207 ")"
+    BLOCK 208..218
+      L_BRACE 208..209 "{"
+      BREAK_STMT 210..216
+        BREAK_KW 210..215 "break"
+        SEMICOLON 215..216 ";"
+      R_BRACE 217..218 "}"
+  FOREACH_STMT 219..264
+    FOREACH_KW 219..226 "foreach"
+    L_PAREN 227..228 "("
+    VARIABLE 228..233
+      VAR_NAME 228..233 "$list"
+    AS_KW 234..236 "as"
+    AMP 237..238 "&"
+    VARIABLE 238..244
+      VAR_NAME 238..244 "$value"
+    R_PAREN 244..245 ")"
+    BLOCK 246..264
+      L_BRACE 246..247 "{"
+      UNSET_STMT 248..262
+        UNSET_KW 248..253 "unset"
+        L_PAREN 253..254 "("
+        VARIABLE 254..260
+          VAR_NAME 254..260 "$value"
+        R_PAREN 260..261 ")"
+        SEMICOLON 261..262 ";"
+      R_BRACE 263..264 "}"
+  FOREACH_STMT 265..302
+    FOREACH_KW 265..272 "foreach"
+    L_PAREN 273..274 "("
+    VARIABLE 274..278
+      VAR_NAME 274..278 "$map"
+    AS_KW 279..281 "as"
+    VARIABLE 282..286
+      VAR_NAME 282..286 "$key"
+    FAT_ARROW 287..289 "=>"
+    ARRAY_EXPR 290..298
+      L_BRACK 290..291 "["
+      ARRAY_ELEMENT 291..293
+        VARIABLE 291..293
+          VAR_NAME 291..293 "$x"
+      COMMA 293..294 ","
+      ARRAY_ELEMENT 295..297
+        VARIABLE 295..297
+          VAR_NAME 295..297 "$y"
+      R_BRACK 297..298 "]"
+    R_PAREN 298..299 ")"
+    BLOCK 300..302
+      L_BRACE 300..301 "{"
+      R_BRACE 301..302 "}"
+  SWITCH_STMT 303..412
+    SWITCH_KW 303..309 "switch"
+    L_PAREN 310..311 "("
+    VARIABLE 311..313
+      VAR_NAME 311..313 "$v"
+    R_PAREN 313..314 ")"
+    SWITCH_BODY 315..412
+      L_BRACE 315..316 "{"
+      CASE_CLAUSE 321..328
+        CASE_KW 321..325 "case"
+        LITERAL 326..327
+          INT 326..327 "1"
+        SEMICOLON 327..328 ";"
+      CASE_CLAUSE 333..375
+        CASE_KW 333..337 "case"
+        LITERAL 338..339
+          INT 338..339 "2"
+        COLON 339..340 ":"
+        ECHO_STMT 349..360
+          ECHO_KW 349..353 "echo"
+          LITERAL 354..359
+            STRING 354..359 "'low'"
+          SEMICOLON 359..360 ";"
+        BREAK_STMT 369..375
+          BREAK_KW 369..374 "break"
+          SEMICOLON 374..375 ";"
+      CASE_CLAUSE 380..410
+        DEFAULT_KW 380..387 "default"
+        COLON 387..388 ":"
+        ECHO_STMT 397..410
+          ECHO_KW 397..401 "echo"
+          LITERAL 402..409
+            STRING 402..409 "'other'"
+          SEMICOLON 409..410 ";"
+      R_BRACE 411..412 "}"
+  TRY_STMT 413..545
+    TRY_KW 413..416 "try"
+    BLOCK 417..433
+      L_BRACE 417..418 "{"
+      EXPR_STMT 423..431
+        CALL_EXPR 423..430
+          NAME_EXPR 423..428
+            IDENT 423..428 "risky"
+          ARG_LIST 428..430
+            L_PAREN 428..429 "("
+            R_PAREN 429..430 ")"
+        SEMICOLON 430..431 ";"
+      R_BRACE 432..433 "}"
+    CATCH_CLAUSE 434..496
+      CATCH_KW 434..439 "catch"
+      L_PAREN 440..441 "("
+      NAMED_TYPE 441..455
+        IDENT 441..455 "FirstException"
+      PIPE 456..457 "|"
+      NAMED_TYPE 458..475
+        QUALIFIED_NAME 458..475 "\\Second\\Exception"
+      VARIABLE 476..478
+        VAR_NAME 476..478 "$e"
+      R_PAREN 478..479 ")"
+      BLOCK 480..496
+        L_BRACE 480..481 "{"
+        EXPR_STMT 486..494
+          CALL_EXPR 486..493
+            NAME_EXPR 486..489
+              IDENT 486..489 "log"
+            ARG_LIST 489..493
+              L_PAREN 489..490 "("
+              VARIABLE 490..492
+                VAR_NAME 490..492 "$e"
+              R_PAREN 492..493 ")"
+          SEMICOLON 493..494 ";"
+        R_BRACE 495..496 "}"
+    CATCH_CLAUSE 497..518
+      CATCH_KW 497..502 "catch"
+      L_PAREN 503..504 "("
+      NAMED_TYPE 504..513
+        IDENT 504..513 "Throwable"
+      R_PAREN 513..514 ")"
+      BLOCK 515..518
+        L_BRACE 515..516 "{"
+        R_BRACE 517..518 "}"
+    FINALLY_CLAUSE 519..545
+      FINALLY_KW 519..526 "finally"
+      BLOCK 527..545
+        L_BRACE 527..528 "{"
+        EXPR_STMT 533..543
+          CALL_EXPR 533..542
+            NAME_EXPR 533..540
+              IDENT 533..540 "cleanup"
+            ARG_LIST 540..542
+              L_PAREN 540..541 "("
+              R_PAREN 541..542 ")"
+          SEMICOLON 542..543 ";"
+        R_BRACE 544..545 "}"
+  LABEL_STMT 546..552
+    NAME 546..551
+      IDENT 546..551 "start"
+    COLON 551..552 ":"
+  GOTO_STMT 553..564
+    GOTO_KW 553..557 "goto"
+    NAME 558..563
+      IDENT 558..563 "start"
+    SEMICOLON 563..564 ";"
+  DECLARE_STMT 565..593
+    DECLARE_KW 565..572 "declare"
+    L_PAREN 572..573 "("
+    DECLARE_ITEM 573..580
+      IDENT 573..578 "ticks"
+      EQ 578..579 "="
+      LITERAL 579..580
+        INT 579..580 "1"
+    R_PAREN 580..581 ")"
+    BLOCK 582..593
+      L_BRACE 582..583 "{"
+      EXPR_STMT 584..591
+        CALL_EXPR 584..590
+          NAME_EXPR 584..588
+            IDENT 584..588 "tick"
+          ARG_LIST 588..590
+            L_PAREN 588..589 "("
+            R_PAREN 589..590 ")"
+        SEMICOLON 590..591 ";"
+      R_BRACE 592..593 "}"
+  ECHO_STMT 594..608
+    ECHO_KW 594..598 "echo"
+    LITERAL 599..602
+      STRING 599..602 "'a'"
+    COMMA 602..603 ","
+    LITERAL 604..607
+      STRING 604..607 "'b'"
+    SEMICOLON 607..608 ";"
+  RETURN_STMT 609..616
+    RETURN_KW 609..615 "return"
+    SEMICOLON 615..616 ";"
+  HALT_STMT 617..665
+    HALT_COMPILER_KW 617..632 "__halt_compiler"
+    L_PAREN 632..633 "("
+    R_PAREN 633..634 ")"
+    SEMICOLON 634..635 ";"
+    INLINE_HTML 635..665 " raw data ?> <?php not parsed\n"
+  EOF 665..665 ""

@@ -1,0 +1,94 @@
+COMPILATION_UNIT 0..310
+  NAMESPACE_DECL 0..309
+    NAMESPACE_KW 0..9 "namespace"
+    QUALIFIED_NAME 10..16
+      IDENT 10..16 "Broken"
+    NAMESPACE_BODY 17..309
+      L_BRACE 17..18 "{"
+      CLASS_DECL 23..231
+        MODIFIERS 23..29
+          PUBLIC_KW 23..29 "public"
+        CLASS_KW 30..35 "class"
+        NAME 36..41
+          IDENT 36..41 "First"
+        TYPE_BODY 46..231
+          L_BRACE 46..47 "{"
+          METHOD_DECL 56..156
+            MODIFIERS 56..62
+              PUBLIC_KW 56..62 "public"
+            PREDEFINED_TYPE 63..67
+              VOID_KW 63..67 "void"
+            NAME 68..72
+              IDENT 68..72 "Open"
+            PARAM_LIST 72..74
+              L_PAREN 72..73 "("
+              R_PAREN 73..74 ")"
+            BLOCK 83..156
+              L_BRACE 83..84 "{"
+              IF_STMT 97..156
+                IF_KW 97..99 "if"
+                L_PAREN 100..101 "("
+                NAME_REF 101..106
+                  IDENT 101..106 "ready"
+                R_PAREN 106..107 ")"
+                BLOCK 120..156
+                  L_BRACE 120..121 "{"
+                  EXPR_STMT 138..146
+                    INVOCATION_EXPR 138..145
+                      NAME_REF 138..143
+                        IDENT 138..143 "Start"
+                      ARG_LIST 143..145
+                        L_PAREN 143..144 "("
+                        R_PAREN 144..145 ")"
+                    SEMICOLON 145..146 ";"
+                  R_BRACE 155..156 "}"
+          METHOD_DECL 166..225
+            MODIFIERS 166..172
+              PUBLIC_KW 166..172 "public"
+            PREDEFINED_TYPE 173..177
+              VOID_KW 173..177 "void"
+            NAME 178..183
+              IDENT 178..183 "Close"
+            PARAM_LIST 183..185
+              L_PAREN 183..184 "("
+              R_PAREN 184..185 ")"
+            BLOCK 194..225
+              L_BRACE 194..195 "{"
+              EXPR_STMT 208..215
+                INVOCATION_EXPR 208..214
+                  NAME_REF 208..212
+                    IDENT 208..212 "Stop"
+                  ARG_LIST 212..214
+                    L_PAREN 212..213 "("
+                    R_PAREN 213..214 ")"
+                SEMICOLON 214..215 ";"
+              R_BRACE 224..225 "}"
+          R_BRACE 230..231 "}"
+      CLASS_DECL 237..307
+        MODIFIERS 237..243
+          PUBLIC_KW 237..243 "public"
+        CLASS_KW 244..249 "class"
+        NAME 250..256
+          IDENT 250..256 "Second"
+        TYPE_BODY 261..307
+          L_BRACE 261..262 "{"
+          PROPERTY_DECL 271..301
+            MODIFIERS 271..277
+              PUBLIC_KW 271..277 "public"
+            PREDEFINED_TYPE 278..281
+              INT_KW 278..281 "int"
+            NAME 282..287
+              IDENT 282..287 "Value"
+            ACCESSOR_LIST 288..301
+              L_BRACE 288..289 "{"
+              ACCESSOR 290..294
+                IDENT 290..293 "get"
+                SEMICOLON 293..294 ";"
+              ACCESSOR 295..299
+                IDENT 295..298 "set"
+                SEMICOLON 298..299 ";"
+              R_BRACE 300..301 "}"
+          R_BRACE 306..307 "}"
+      R_BRACE 308..309 "}"
+  EOF 310..310 ""
+error 166..172: expected `}`

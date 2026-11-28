@@ -1,0 +1,30 @@
+ tx0  shop tier strict  · ▲ 3  3 findings in 2 files · 1 new                             ● watching
+ <esc> back           <f> apply fix        <e> editor           <?> help
+ <n N> next, previous <s> suppress         <a> actions          <q> quit
+╭ p.go  1 of 2 in the file ────────────────────────────────────╮╭ Rule ────────────────────────────╮
+│  1 │ package p                                               ││ Redundant break                  │
+│  2 │                                                         ││ go:redundant-break ·             │
+│  3 │ func f(x int, ok bool) int {                            ││ Maintainability · tier strict ·  │
+│  4 │     switch x {                                          ││ warning                          │
+│  5 │     case 1:                                             ││                                  │
+│  6 │         x++                                             ││ What it finds                    │
+│  7 ▲         break                                           ││ A `break` ends a case that would │
+│    │         ^^^^^ ▲ this `break` is redundant: a case ends b││ end anyway.                      │
+│    │ fix (safe): remove the `break`                          ││                                  │
+│    -         break                                           ││ Why it matters                   │
+│  8 │     }                                                   ││ A matter of consistent style;    │
+│  9 ▲     if ok == true {   ▲ the comparison with `true` can b││ the code works either way. Some  │
+│ 10 │         return 1                                        ││ teams turn this check off.       │
+│ 11 │     }                                                   ││                                  │
+│ 12 │     return x                                            ││ style                            │
+│ 13 │ }                                                       ││                                  │
+│ 14 │                                                         ││ This finding                     │
+│                                                              ││ ▲ Warning · id CHSTR2TCF         │
+│                                                              ││ Safe automatic fix: it does not  │
+│                                                              ││ change what the code does.       │
+│                                                              ││                                  │
+│                                                              ││ a for more: turn the rule off    │
+│                                                              ││ here, lower its level.           │
+│                                                              ││                                  │
+╰──────────────────────────────────────────────────────────────╯╰──────────────────────────────────╯
+ Overview › Maintainability › p.go › p.go:7

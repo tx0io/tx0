@@ -18,7 +18,7 @@ impl ReservedIdentifier {
     pub(crate) fn new() -> Self {
         Self(info(
             "reserved-identifier",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["maintainability", "cwe-710"],
             "a name that starts with two underscores or an underscore and a capital letter is declared",

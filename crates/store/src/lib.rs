@@ -8,12 +8,16 @@
 //!
 //! - [`Store`] keeps one file per object. It needs no coordination between writers and suits
 //!   shared directories.
-//! - [`SegmentStore`] packs objects into append-only segment files with one writing process
-//!   and any number of readers ([`SegmentReader`]). It is the local cache: compact on disk,
-//!   fast to open, and kept within a size budget by a collection that retains what was read.
+//! - [`SegmentStore`] packs objects into append-only segment files that any number of
+//!   processes write at once, each to a segment of its own, with sorted, memory-mapped index
+//!   files; [`SegmentReader`] reads stores it cannot write. It is the local cache: compact on
+//!   disk, opened in the same time at any size, and kept within a size budget by a collection
+//!   that retains what was read.
 
+mod cache;
 mod directory;
 mod segments;
 
+pub use cache::Cache;
 pub use directory::Store;
 pub use segments::{Collected, Config, SegmentReader, SegmentStore, Stats};

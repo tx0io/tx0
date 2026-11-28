@@ -45,18 +45,28 @@ floor for the speed of the whole analysis.
 
 <!-- counts: written by `cargo xtask rules-audit --write` -->
 
-| Pack | Rules | Areas (sec / rel / perf / maint) | Tiers (def / rec / strict / all) | With fixes | metadata | tests | organization | examples |
+| Pack | Rules | Areas (sec / rel / maint / perf) | Tiers (def / rec / strict / all) | With fixes | metadata | tests | organization | examples |
 |---|---:|---|---|---:|---:|---:|---:|---:|
-| Go | 199 | 39 / 99 / 4 / 57 | 70 / 60 / 22 / 47 | 29 | 0 | 0 | 0 | 0 |
-| Python | 230 | 34 / 102 / 5 / 89 | 69 / 69 / 29 / 63 | 21 | 0 | 0 | 0 | 0 |
-| JavaScript and TypeScript | 262 | 32 / 85 / 3 / 142 | 57 / 86 / 28 / 91 | 52 | 0 | 0 | 0 | 0 |
-| Java | 379 | 42 / 183 / 16 / 138 | 115 / 131 / 60 / 73 | 34 | 0 | 0 | 0 | 0 |
-| C | 207 | 27 / 117 / 2 / 61 | 75 / 58 / 46 / 28 | 11 | 0 | 0 | 0 | 0 |
+| Go | 306 | 58 / 142 / 95 / 11 | 95 / 103 / 61 / 47 | 37 | 42 | 20 | 2 | 0 |
+| Python | 428 | 66 / 176 / 165 / 21 | 108 / 137 / 83 / 100 | 23 | 30 | 15 | 6 | 0 |
+| JavaScript and TypeScript | 541 | 67 / 210 / 256 / 8 | 122 / 194 / 81 / 144 | 52 | 36 | 26 | 14 | 0 |
+| Java | 643 | 71 / 226 / 306 / 40 | 137 / 198 / 235 / 73 | 58 | 128 | 29 | 12 | 0 |
+| C | 351 | 34 / 171 / 142 / 4 | 98 / 98 / 118 / 37 | 13 | 41 | 32 | 1 | 0 |
+| Kotlin | 251 | 38 / 86 / 105 / 22 | 45 / 100 / 79 / 27 | 24 | 93 | 37 | 11 | 0 |
+| PHP | 93 | 24 / 32 / 36 / 1 | 35 / 29 / 29 / 0 | 4 | 17 | 13 | 31 | 0 |
+| Rust | 215 | 24 / 53 / 113 / 25 | 36 / 62 / 60 / 57 | 0 | 255 | 30 | 15 | 1 |
+| C# | 302 | 40 / 126 / 100 / 36 | 69 / 120 / 77 / 36 | 0 | 27 | 4 | 20 | 0 |
+| C++ | 269 | 25 / 142 / 87 / 15 | 95 / 76 / 61 / 37 | 27 | 13 | 44 | 49 | 0 |
+| SQL | 201 | 14 / 108 / 59 / 20 | 59 / 53 / 89 / 0 | 2 | 45 | 52 | 33 | 0 |
+| Secrets | 313 | 313 / 0 / 0 / 0 | 141 / 166 / 6 / 0 | 0 | 627 | 0 | 118 | 0 |
 
 <!-- end of counts -->
 
-The columns after "With fixes" count the problems the audit finds, by group. They are all
-zero; a rule that falls short fails CI.
+The columns after "With fixes" count the problems the audit finds, by group. A pack whose
+count is zero is strict: a rule of it that falls short fails CI. The packs are made strict
+one at a time, in `STRICT` in `xtask/src/audit/mod.rs`; until then the audit lists their
+problems without failing. Many rules were added to every pack after the first audit, so
+the five packs it first fixed are listed again.
 
 ## What the first audit found and fixed
 

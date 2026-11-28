@@ -68,6 +68,9 @@ fn random_summary(g: &mut Gen) -> Summary {
         b.import(g.pick(&names), g.pick(&names), g.pick(&names), g.int(), 0);
         b.export(g.pick(&names), g.pick(&names), g.pick(&names), ExportKind::Reexport, g.int(), 0);
         b.reference(RefKind::Call, NONE, g.pick(&names), g.pick(&names), g.int(), 0);
+        let interface = g.vec(0..=6, Gen::int::<u8>);
+        let local = g.vec(0..=3, Gen::int::<u8>);
+        b.flow(g.pick(&names), &interface, &local);
     }
     b.finish()
 }
@@ -299,8 +302,31 @@ fn outcomes_survive_encoding() {
             anchor: 7,
             message: "m".into(),
             notes: vec!["n".into(), "ö".into()],
+            labels: vec![(3, "here".into())],
         }],
     };
     assert_eq!(Outcome::decode(&outcome.encode()), Some(outcome));
     assert_eq!(Outcome::decode(b"tx0o"), None);
+}
+
+#[test]
+fn flow_records_are_found_by_key_and_their_interface_is_a_dependency() {
+    let with = |interface: &[u8], local: &[u8]| {
+        let mut b = Builder::new(Family::Go, "p", "");
+        b.flow("a|F", interface, local);
+        b.finish()
+    };
+    let caller = with(&[], &[]);
+    let project = |callee: Summary| {
+        Project::new(Family::Go, vec![file("a/f.go", callee), file("b/g.go", caller.clone())])
+    };
+    let before = project(with(&[1, 2], &[3]));
+    assert_eq!(before.flows("a|F"), &[(0, 0), (1, 0)]);
+    let key =
+        crate::DepKey { kind: crate::DepKind::Flows, path: "b/g.go".into(), index: 0, name: "a|F".into() };
+    let print = |p: &Project| crate::rule::dep_print(p, &key);
+    // A new local part keeps the dependency, a new interface changes it.
+    assert_eq!(print(&before), print(&project(with(&[1, 2], &[9]))));
+    assert_ne!(print(&before), print(&project(with(&[1, 3], &[3]))));
+    assert_ne!(before.summary(0).print(), project(with(&[1, 2], &[9])).summary(0).print());
 }

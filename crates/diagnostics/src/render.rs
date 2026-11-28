@@ -1,39 +1,116 @@
 //! Output formats. Every format writes findings in the order of [`sort_findings`], so the
 //! same findings always give the same bytes.
 //!
+//! Each format is written to any [`fmt::Write`], piece by piece, so a caller can stream a
+//! report of any size into one buffered writer; the functions that return a `String` are
+//! the same writers into a string. Findings are taken by reference, and formatting a
+//! finding allocates nothing in the human and JSON formats.
+//!
 //! [`sort_findings`]: crate::sort_findings
 
+use std::borrow::Cow;
 use std::collections::BTreeMap;
-use std::fmt::Write as _;
+use std::fmt;
 
 use crate::agent::Status;
 use crate::{Finding, LineIndex, Position, Span};
 use tx0_json::Writer;
 
-/// Source texts by path, for excerpts and line numbers.
+/// Source texts by path, held in memory.
 pub type Sources<'a> = BTreeMap<&'a str, &'a str>;
 
-const TAB_WIDTH: usize = 4;
+/// Where outputs get source texts for excerpts and line numbers. Outputs ask for each file
+/// once per run of its findings and let go of it after, so a source that reads files when
+/// asked holds one at a time.
+pub trait SourceTexts: std::fmt::Debug {
+    /// The text of `path`, or `None` if it cannot be had.
+    fn text(&self, path: &str) -> Option<Cow<'_, str>>;
+
+    /// Lines and columns of the offsets of findings in `path`, for outputs that need no
+    /// excerpts. By default they come from the text; a source may know them already.
+    fn positions(&self, path: &str) -> Option<Positions<'_>> {
+        self.text(path).map(|text| Positions::Text { index: LineIndex::new(&text), text })
+    }
+}
+
+/// Lines and columns of offsets in one file: from its text, or from a table of the offsets
+/// that findings use, sorted by offset, made while the text was at hand.
+#[derive(Debug)]
+pub enum Positions<'a> {
+    Text { text: Cow<'a, str>, index: LineIndex },
+    Table(&'a [(u32, Position)]),
+}
+
+impl Positions<'_> {
+    /// The position of `offset`; for an offset the table lacks, the start of the file.
+    #[must_use]
+    pub fn position(&self, offset: u32) -> Position {
+        match self {
+            Self::Text { text, index } => index.position(text, offset),
+            Self::Table(table) => table
+                .binary_search_by_key(&offset, |(o, _)| *o)
+                .map_or(Position { line: 0, column_utf8: 0, column_utf16: 0 }, |i| table[i].1),
+        }
+    }
+
+    /// Line and column in UTF-8 bytes of `offset`.
+    #[must_use]
+    pub fn line_column(&self, offset: u32) -> (u32, u32) {
+        match self {
+            Self::Text { index, .. } => index.line_column(offset),
+            Self::Table(_) => {
+                let p = self.position(offset);
+                (p.line, p.column_utf8)
+            }
+        }
+    }
+}
+
+/// The offsets an output may ask positions for: of the span, labels and edits of a finding.
+pub fn offsets_of(finding: &Finding) -> impl Iterator<Item = u32> + '_ {
+    let spans = std::iter::once(finding.span)
+        .chain(finding.labels.iter().map(|l| l.span))
+        .chain(finding.fix.iter().flat_map(|fix| fix.edits.iter().map(|e| e.span)));
+    spans.flat_map(|span| [span.start, span.end])
+}
+
+impl SourceTexts for Sources<'_> {
+    fn text(&self, path: &str) -> Option<Cow<'_, str>> {
+        self.get(path).map(|text| Cow::Borrowed(*text))
+    }
+}
+
+pub(crate) const TAB_WIDTH: usize = 4;
 
 pub(crate) struct Located<'a> {
-    pub(crate) text: &'a str,
+    pub(crate) text: Cow<'a, str>,
     pub(crate) index: LineIndex,
 }
 
-pub(crate) fn locate<'a>(
-    sources: &Sources<'a>,
-    cache: &mut BTreeMap<&'a str, Located<'a>>,
-    path: &str,
-) -> Option<()> {
-    let (&key, &text) = sources.get_key_value(path)?;
-    cache.entry(key).or_insert_with(|| Located { text, index: LineIndex::new(text) });
-    Some(())
+/// The text of the file whose findings are being written: findings come sorted by path, so
+/// one is enough.
+#[derive(Default)]
+pub(crate) struct Current<'a> {
+    file: Option<(String, Option<Located<'a>>)>,
 }
 
-pub(crate) fn position(cache: &BTreeMap<&str, Located<'_>>, path: &str, offset: u32) -> Position {
-    cache
+impl<'a> Current<'a> {
+    pub(crate) fn get(&self, path: &str) -> Option<&Located<'a>> {
+        self.file.as_ref().filter(|(p, _)| p == path).and_then(|(_, located)| located.as_ref())
+    }
+}
+
+pub(crate) fn locate<'a>(sources: &'a dyn SourceTexts, current: &mut Current<'a>, path: &str) {
+    if current.file.as_ref().is_none_or(|(p, _)| p != path) {
+        let located = sources.text(path).map(|text| Located { index: LineIndex::new(&text), text });
+        current.file = Some((path.to_owned(), located));
+    }
+}
+
+pub(crate) fn position(current: &Current<'_>, path: &str, offset: u32) -> Position {
+    current
         .get(path)
-        .map_or(Position { line: 0, column_utf8: 0, column_utf16: 0 }, |l| l.index.position(l.text, offset))
+        .map_or(Position { line: 0, column_utf8: 0, column_utf16: 0 }, |l| l.index.position(&l.text, offset))
 }
 
 /// What SARIF says about a rule.
@@ -45,6 +122,10 @@ pub struct RuleMeta<'a> {
     pub level: &'a str,
     pub tier: &'a str,
     pub tags: &'a [String],
+}
+
+fn refs<'a>(findings: &'a [Finding], ids: &'a [String]) -> (Vec<&'a Finding>, Vec<&'a str>) {
+    (findings.iter().collect(), ids.iter().map(String::as_str).collect())
 }
 
 /// The format people read: a header, the location with the finding's id, the line with the
@@ -61,52 +142,97 @@ pub struct RuleMeta<'a> {
 ///    = fix (safe): check the error
 /// ```
 #[must_use]
-pub fn human(findings: &[Finding], ids: &[String], sources: &Sources<'_>) -> String {
-    let mut cache = BTreeMap::new();
+pub fn human(findings: &[Finding], ids: &[String], sources: &dyn SourceTexts) -> String {
+    let (findings, ids) = refs(findings, ids);
     let mut out = String::new();
-    for (i, finding) in findings.iter().enumerate() {
-        locate(sources, &mut cache, &finding.path);
-        let start = position(&cache, &finding.path, finding.span.start);
-        let _ = writeln!(out, "{}[{}]: {}", finding.severity, finding.rule, finding.message);
-        let lines = std::iter::once((finding.span, ""))
-            .chain(finding.labels.iter().map(|l| (l.span, l.message.as_str())));
-        let excerpts: Vec<(u32, String, String)> = lines
-            .filter_map(|(span, message)| excerpt(cache.get(finding.path.as_str())?, span, message))
-            .collect();
-        let gutter = excerpts.iter().map(|(line, ..)| (line + 1).to_string().len()).max().unwrap_or(1);
-        let pad = " ".repeat(gutter);
-        let _ = write!(out, "{pad}--> {}:{}:{}", finding.path, start.line + 1, start.column_utf8 + 1);
-        match ids.get(i) {
-            Some(id) => {
-                let _ = writeln!(out, "  {id}");
-            }
-            None => out.push('\n'),
-        }
-        if !excerpts.is_empty() {
-            let _ = writeln!(out, "{pad} |");
-            for (line, text, marker) in &excerpts {
-                let _ = writeln!(out, "{:>gutter$} | {text}", line + 1);
-                let _ = writeln!(out, "{pad} | {marker}");
-            }
-        }
-        if !finding.notes.is_empty() || finding.fix.is_some() {
-            let _ = writeln!(out, "{pad} |");
-        }
-        for note in &finding.notes {
-            let _ = writeln!(out, "{pad} = note: {note}");
-        }
-        if let Some(fix) = &finding.fix {
-            let _ = writeln!(out, "{pad} = fix ({}): {}", fix.applicability.as_str(), fix.description);
-        }
-        out.push('\n');
-    }
+    let _ = write_human(&mut out, &findings, &ids, sources);
     out
 }
 
-/// One excerpt: the line number, the line with tabs expanded, and the marker line below it.
-/// A span over several lines is underlined to the end of its first line.
-fn excerpt(located: &Located<'_>, span: Span, message: &str) -> Option<(u32, String, String)> {
-    let start = located.index.position(located.text, span.start);
+/// [`human`], written to `out`.
+///
+/// # Errors
+///
+/// Errors of `out`.
+pub fn write_human(
+    out: &mut dyn fmt::Write,
+    findings: &[&Finding],
+    ids: &[&str],
+    sources: &dyn SourceTexts,
+) -> fmt::Result {
+    let mut cache = Current::default();
+    for (i, finding) in findings.iter().enumerate() {
+        locate(sources, &mut cache, &finding.path);
+        let located = cache.get(finding.path.as_str());
+        let start = position(&cache, &finding.path, finding.span.start);
+        writeln!(out, "{}[{}]: {}", finding.severity, finding.rule, finding.message)?;
+        let lines = || {
+            std::iter::once((finding.span, ""))
+                .chain(finding.labels.iter().map(|l| (l.span, l.message.as_str())))
+        };
+        // The gutter is as wide as the largest line number shown.
+        let gutter = located.map_or(1, |l| {
+            lines().filter_map(|(span, _)| excerpt_line(l, span)).max().map_or(1, |n| digits(n + 1))
+        });
+        let shown = located.is_some_and(|l| lines().any(|(span, _)| excerpt_line(l, span).is_some()));
+        spaces(out, gutter)?;
+        write!(out, "--> {}:{}:{}", finding.path, start.line + 1, start.column_utf8 + 1)?;
+        match ids.get(i) {
+            Some(id) => writeln!(out, "  {id}")?,
+            None => out.write_char('\n')?,
+        }
+        if let (Some(located), true) = (located, shown) {
+            spaces(out, gutter)?;
+            out.write_str(" |\n")?;
+            for (span, message) in lines() {
+                excerpt(out, located, span, message, gutter)?;
+            }
+        }
+        if !finding.notes.is_empty() || finding.fix.is_some() {
+            spaces(out, gutter)?;
+            out.write_str(" |\n")?;
+        }
+        for note in &finding.notes {
+            spaces(out, gutter)?;
+            writeln!(out, " = note: {note}")?;
+        }
+        if let Some(fix) = &finding.fix {
+            spaces(out, gutter)?;
+            writeln!(out, " = fix ({}): {}", fix.applicability.as_str(), fix.description)?;
+        }
+        out.write_char('\n')?;
+    }
+    Ok(())
+}
+
+fn digits(mut n: u32) -> usize {
+    let mut count = 1;
+    while n >= 10 {
+        n /= 10;
+        count += 1;
+    }
+    count
+}
+
+fn spaces(out: &mut dyn fmt::Write, n: usize) -> fmt::Result {
+    repeat(out, ' ', n)
+}
+
+fn repeat(out: &mut dyn fmt::Write, c: char, n: usize) -> fmt::Result {
+    for _ in 0..n {
+        out.write_char(c)?;
+    }
+    Ok(())
+}
+
+/// What an excerpt of a span shows: the zero-based line number, the line, the width of
+/// the text before the span and the width of the span on its first line, tabs counted as
+/// [`TAB_WIDTH`]. `None` when the span cannot be shown.
+pub(crate) fn excerpt_parts<'l>(
+    located: &'l Located<'_>,
+    span: Span,
+) -> Option<(u32, &'l str, usize, usize)> {
+    let start = located.index.position(&located.text, span.start);
     let (line_start, line_end) = located.index.line_range(start.line)?;
     let line = located.text.get(line_start as usize..line_end as usize)?;
     let line = line.strip_suffix('\r').unwrap_or(line);
@@ -115,12 +241,43 @@ fn excerpt(located: &Located<'_>, span: Span, message: &str) -> Option<(u32, Str
     let width = |s: &str| s.chars().map(|c| if c == '\t' { TAB_WIDTH } else { 1 }).sum::<usize>();
     let indent = width(line.get(..from)?);
     let carets = width(line.get(from..to.max(from))?).max(1);
-    let mut marker = format!("{}{}", " ".repeat(indent), "^".repeat(carets));
-    if !message.is_empty() {
-        marker.push(' ');
-        marker.push_str(message);
+    Some((start.line, line, indent, carets))
+}
+
+fn excerpt_line(located: &Located<'_>, span: Span) -> Option<u32> {
+    excerpt_parts(located, span).map(|(line, ..)| line)
+}
+
+/// One excerpt: the line with tabs expanded, and the marker line below it. A span over
+/// several lines is underlined to the end of its first line.
+fn excerpt(
+    out: &mut dyn fmt::Write,
+    located: &Located<'_>,
+    span: Span,
+    message: &str,
+    gutter: usize,
+) -> fmt::Result {
+    let Some((number, line, indent, carets)) = excerpt_parts(located, span) else { return Ok(()) };
+    write!(out, "{:>gutter$} | ", number + 1)?;
+    for part in line.split_inclusive('\t') {
+        match part.strip_suffix('\t') {
+            Some(part) => {
+                out.write_str(part)?;
+                spaces(out, TAB_WIDTH)?;
+            }
+            None => out.write_str(part)?,
+        }
     }
-    Some((start.line, line.replace('\t', &" ".repeat(TAB_WIDTH)), marker))
+    out.write_char('\n')?;
+    spaces(out, gutter)?;
+    out.write_str(" | ")?;
+    spaces(out, indent)?;
+    repeat(out, '^', carets)?;
+    if !message.is_empty() {
+        out.write_char(' ')?;
+        out.write_str(message)?;
+    }
+    out.write_char('\n')
 }
 
 /// One JSON object per line and finding, with its id, byte offsets and one-based lines and
@@ -131,17 +288,45 @@ pub fn json_lines(
     findings: &[Finding],
     ids: &[String],
     status: Option<&[Status]>,
-    sources: &Sources<'_>,
+    sources: &dyn SourceTexts,
 ) -> String {
-    // Findings come sorted by path, so the line index of one file serves a run of them.
-    let mut current: Option<(&str, Option<LineIndex>)> = None;
+    let (findings, ids) = refs(findings, ids);
     let mut out = String::new();
+    let _ = write_json_lines(&mut out, &findings, &ids, status, sources);
+    out
+}
+
+/// The 64 hexadecimal digits of an identity, without allocating.
+fn hex<'b>(identity: &tx0_fingerprint::Fingerprint, buffer: &'b mut [u8; 64]) -> &'b str {
+    const DIGITS: &[u8; 16] = b"0123456789abcdef";
+    for (i, byte) in identity.as_bytes().iter().enumerate() {
+        buffer[2 * i] = DIGITS[usize::from(byte >> 4)];
+        buffer[2 * i + 1] = DIGITS[usize::from(byte & 0x0f)];
+    }
+    std::str::from_utf8(buffer).unwrap_or_default()
+}
+
+/// [`json_lines`], written to `out`.
+///
+/// # Errors
+///
+/// Errors of `out`.
+pub fn write_json_lines(
+    out: &mut dyn fmt::Write,
+    findings: &[&Finding],
+    ids: &[&str],
+    status: Option<&[Status]>,
+    sources: &dyn SourceTexts,
+) -> fmt::Result {
+    // Findings come sorted by path, so the positions of one file serve a run of them.
+    let mut current: Option<(&str, Option<Positions<'_>>)> = None;
+    let mut w = Writer::new();
+    let mut digits = [0; 64];
     for (i, finding) in findings.iter().enumerate() {
         if current.as_ref().is_none_or(|(path, _)| *path != finding.path) {
-            current = Some((&finding.path, sources.get(finding.path.as_str()).map(|t| LineIndex::new(t))));
+            current = Some((&finding.path, sources.positions(&finding.path)));
         }
         let index = current.as_ref().and_then(|(_, index)| index.as_ref());
-        let mut w = Writer::appending(std::mem::take(&mut out));
         w.begin_object();
         if let Some(id) = ids.get(i) {
             w.field("id", id);
@@ -149,7 +334,7 @@ pub fn json_lines(
         w.field("rule", &finding.rule)
             .field("severity", finding.severity.as_str())
             .field("path", &finding.path);
-        w.field("message", &finding.message).field("identity", &finding.identity.to_hex());
+        w.field("message", &finding.message).field("identity", hex(&finding.identity, &mut digits));
         if let Some(status) = status.and_then(|s| s.get(i)) {
             w.field("status", status.as_str());
         }
@@ -185,15 +370,15 @@ pub fn json_lines(
             }
         }
         w.end_object();
-        out = w.finish();
-        out.push('\n');
+        w.drain_to(out)?;
+        out.write_char('\n')?;
     }
-    out
+    Ok(())
 }
 
 /// A range with one-based lines and columns in UTF-8 bytes; without an index, which happens
 /// when the source cannot be read, lines and columns are 1.
-fn write_range(w: &mut Writer, key: &str, index: Option<&LineIndex>, span: Span) {
+fn write_range(w: &mut Writer, key: &str, index: Option<&Positions<'_>>, span: Span) {
     let at = |offset| index.map_or((0, 0), |index| index.line_column(offset));
     let (start, end) = (at(span.start), at(span.end));
     w.key(key).begin_object();
@@ -213,13 +398,33 @@ fn write_range(w: &mut Writer, key: &str, index: Option<&LineIndex>, span: Span)
 pub fn sarif(
     findings: &[Finding],
     ids: &[String],
-    sources: &Sources<'_>,
+    sources: &dyn SourceTexts,
     tool_version: &str,
     rules: &[RuleMeta<'_>],
 ) -> String {
-    let mut cache = BTreeMap::new();
+    let (findings, ids) = refs(findings, ids);
+    let mut out = String::new();
+    let _ = write_sarif(&mut out, &findings, &ids, sources, tool_version, rules);
+    out
+}
+
+/// [`sarif`], written to `out`, without a newline at the end.
+///
+/// # Errors
+///
+/// Errors of `out`.
+pub fn write_sarif(
+    out: &mut dyn fmt::Write,
+    findings: &[&Finding],
+    ids: &[&str],
+    sources: &dyn SourceTexts,
+    tool_version: &str,
+    rules: &[RuleMeta<'_>],
+) -> fmt::Result {
+    let mut current: Option<(&str, Option<Positions<'_>>)> = None;
     let used: std::collections::BTreeSet<&str> = findings.iter().map(|f| f.rule.as_str()).collect();
     let index: BTreeMap<&str, usize> = used.iter().enumerate().map(|(i, rule)| (*rule, i)).collect();
+    let meta: BTreeMap<&str, &RuleMeta<'_>> = rules.iter().rev().map(|m| (m.id, m)).collect();
     let mut w = Writer::new();
     w.begin_object();
     w.field("$schema", "https://json.schemastore.org/sarif-2.1.0.json").field("version", "2.1.0");
@@ -229,7 +434,7 @@ pub fn sarif(
     w.key("rules").begin_array();
     for rule in &used {
         w.begin_object().field("id", rule);
-        if let Some(meta) = rules.iter().find(|m| m.id == *rule) {
+        if let Some(meta) = meta.get(rule) {
             w.key("shortDescription").begin_object().field("text", meta.summary).end_object();
             w.key("defaultConfiguration").begin_object().field("level", sarif_level(meta.level)).end_object();
             w.key("properties").begin_object().field("tier", meta.tier);
@@ -244,8 +449,17 @@ pub fn sarif(
     w.end_array().end_object().end_object();
     w.field("columnKind", "utf16CodeUnits");
     w.key("results").begin_array();
+    // Findings are sorted by path, so the URI of a path is made once.
+    let mut uri_of: (&str, String) = ("", String::new());
     for (i, finding) in findings.iter().enumerate() {
-        locate(sources, &mut cache, &finding.path);
+        if current.as_ref().is_none_or(|(path, _)| *path != finding.path) {
+            current = Some((&finding.path, sources.positions(&finding.path)));
+        }
+        let cache = current.as_ref().and_then(|(_, positions)| positions.as_ref());
+        if uri_of.0 != finding.path || i == 0 {
+            uri_of = (&finding.path, uri(&finding.path));
+        }
+        let uri = uri_of.1.as_str();
         w.begin_object().field("ruleId", &finding.rule);
         if let Some(&rule_index) = index.get(finding.rule.as_str()) {
             w.field_number("ruleIndex", rule_index as u64);
@@ -253,29 +467,33 @@ pub fn sarif(
         w.field("level", finding.severity.as_str());
         w.key("message").begin_object().field("text", &finding.message).end_object();
         w.key("locations").begin_array().begin_object();
-        sarif_location(&mut w, &cache, &finding.path, finding.span);
+        sarif_location(&mut w, cache, uri, finding.span);
         w.end_object().end_array();
         if !finding.labels.is_empty() {
             w.key("relatedLocations").begin_array();
             for (n, label) in finding.labels.iter().enumerate() {
                 w.begin_object().field_number("id", n as u64 + 1);
-                sarif_location(&mut w, &cache, &finding.path, label.span);
+                sarif_location(&mut w, cache, uri, label.span);
                 w.key("message").begin_object().field("text", &label.message).end_object();
                 w.end_object();
             }
             w.end_array();
         }
-        w.key("partialFingerprints").begin_object().field("tx0/v1", &finding.identity.to_hex()).end_object();
+        let mut digits = [0; 64];
+        w.key("partialFingerprints")
+            .begin_object()
+            .field("tx0/v1", hex(&finding.identity, &mut digits))
+            .end_object();
         if let Some(fix) = &finding.fix {
             w.key("fixes").begin_array().begin_object();
             w.key("description").begin_object().field("text", &fix.description).end_object();
             w.key("artifactChanges").begin_array().begin_object();
-            w.key("artifactLocation").begin_object().field("uri", &uri(&finding.path)).end_object();
+            w.key("artifactLocation").begin_object().field("uri", uri).end_object();
             w.key("replacements").begin_array();
             for edit in &fix.edits {
                 w.begin_object();
                 w.key("deletedRegion");
-                sarif_region(&mut w, &cache, &finding.path, edit.span);
+                sarif_region(&mut w, cache, edit.span);
                 w.key("insertedContent").begin_object().field("text", &edit.replacement).end_object();
                 w.end_object();
             }
@@ -296,9 +514,10 @@ pub fn sarif(
         }
         w.end_array().end_object();
         w.end_object();
+        w.drain_to(out)?;
     }
     w.end_array().end_object().end_array().end_object();
-    w.finish()
+    w.drain_to(out)
 }
 
 /// A relative path as the URI reference SARIF asks for: every byte other than letters,
@@ -327,16 +546,19 @@ fn sarif_level(level: &str) -> &'static str {
     }
 }
 
-fn sarif_location(w: &mut Writer, cache: &BTreeMap<&str, Located<'_>>, path: &str, span: Span) {
+fn sarif_location(w: &mut Writer, positions: Option<&Positions<'_>>, uri: &str, span: Span) {
     w.key("physicalLocation").begin_object();
-    w.key("artifactLocation").begin_object().field("uri", &uri(path)).end_object();
+    w.key("artifactLocation").begin_object().field("uri", uri).end_object();
     w.key("region");
-    sarif_region(w, cache, path, span);
+    sarif_region(w, positions, span);
     w.end_object();
 }
 
-fn sarif_region(w: &mut Writer, cache: &BTreeMap<&str, Located<'_>>, path: &str, span: Span) {
-    let (start, end) = (position(cache, path, span.start), position(cache, path, span.end));
+fn sarif_region(w: &mut Writer, positions: Option<&Positions<'_>>, span: Span) {
+    let at = |offset| {
+        positions.map_or(Position { line: 0, column_utf8: 0, column_utf16: 0 }, |p| p.position(offset))
+    };
+    let (start, end) = (at(span.start), at(span.end));
     w.begin_object();
     w.field_number("startLine", u64::from(start.line) + 1)
         .field_number("startColumn", u64::from(start.column_utf16) + 1);

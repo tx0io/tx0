@@ -198,8 +198,42 @@ pub(crate) fn definitions(root: &Path, src: &Path, names: &[String]) -> Vec<Opti
                     .collect(),
             });
         }
+        // A macro that declares a rule, `declare! { /// docs  Type, "name", ... }`: the name
+        // is the first string literal after the type, and the documentation is above it.
+        for (start, _) in code.match_indices("declare!") {
+            let Some(open) = code[start..].find('{').map(|n| start + n) else { continue };
+            let end = closing_paren(&code, open).unwrap_or(code.len());
+            let Some(quote) = code[open..end].find('"').map(|n| open + n) else { continue };
+            let Some((name, _)) = string_literal(&text, quote) else { continue };
+            let Some(index) = names.iter().position(|n| *n == name) else { continue };
+            let line_start = text[..quote].rfind('\n').map_or(0, |n| n + 1);
+            out[index] = Some(Definition {
+                file: shown.clone(),
+                doc: doc_above(&text, line_start),
+                fixes: code.contains(".fix("),
+                applicabilities: ["Safe", "Unsafe", "Suggestion"]
+                    .into_iter()
+                    .filter(|a| code.contains(&format!("Applicability::{a}")))
+                    .collect(),
+            });
+        }
     }
     out
+}
+
+/// The `///` lines directly above the line that starts at `line_start`.
+fn doc_above(text: &str, line_start: usize) -> String {
+    let mut doc: Vec<&str> = Vec::new();
+    for line in text[..line_start].lines().rev() {
+        let line = line.trim();
+        if let Some(rest) = line.strip_prefix("///") {
+            doc.push(rest.strip_prefix(' ').unwrap_or(rest));
+        } else if !line.starts_with("#[") {
+            break;
+        }
+    }
+    doc.reverse();
+    doc.join("\n").trim().to_owned()
 }
 
 /// The identifier directly before the `(` at `at`.

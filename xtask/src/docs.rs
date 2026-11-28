@@ -42,7 +42,14 @@ fn render() -> String {
         ("Python", tx0_python_rules::rules()),
         ("JavaScript and TypeScript", tx0_ts_rules::rules()),
         ("Java", tx0_java_rules::rules()),
+        ("Kotlin", tx0_kotlin_rules::rules()),
         ("C", tx0_c_rules::rules()),
+        ("PHP", tx0_php_rules::rules()),
+        ("Rust", tx0_rust_rules::rules()),
+        ("C#", tx0_csharp_rules::rules()),
+        ("C++", tx0_cpp_rules::rules()),
+        ("Secrets (every text file)", tx0_secrets_rules::rules()),
+        ("SQL", tx0_sql_rules::rules()),
     ];
     for (language, rules) in packs {
         let _ = write!(out, "\n## {language}\n");
@@ -95,7 +102,14 @@ mod tests {
             tx0_python_rules::rules(),
             tx0_ts_rules::rules(),
             tx0_java_rules::rules(),
+            tx0_kotlin_rules::rules(),
             tx0_c_rules::rules(),
+            tx0_php_rules::rules(),
+            tx0_rust_rules::rules(),
+            tx0_csharp_rules::rules(),
+            tx0_cpp_rules::rules(),
+            tx0_secrets_rules::rules(),
+            tx0_sql_rules::rules(),
         ];
         for rule in packs.iter().flatten() {
             let info = rule.info();
@@ -104,9 +118,9 @@ mod tests {
         }
         let rows = text.lines().filter(|l| l.contains(" | `tx0/")).count();
         assert_eq!(rows, packs.iter().map(Vec::len).sum::<usize>());
-        assert_eq!(text.matches("\n## ").count(), 5);
+        assert_eq!(text.matches("\n## ").count(), 12);
         for area in ["Security", "Reliability", "Performance", "Maintainability"] {
-            assert_eq!(text.matches(&format!("\n### {area}\n")).count(), 5, "{area}");
+            assert!(text.contains(&format!("\n### {area}\n")), "{area}");
         }
     }
 

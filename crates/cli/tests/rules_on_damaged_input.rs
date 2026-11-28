@@ -83,7 +83,9 @@ fn survives(packs: &[LanguagePack], crate_dir: &str) {
     for_each_seed(48, |seed| {
         let mut rng = Rng::new(seed);
         let (path, text) = rng.pick(&seeds);
-        let Some(index) = packs.iter().position(|p| p.handles(path)) else { return };
+        // A pack without extensions reads every file no other pack reads.
+        let handles = |p: &LanguagePack| p.handles(path) || p.extensions.is_empty();
+        let Some(index) = packs.iter().position(handles) else { return };
         let pack = &packs[index];
         let rules: Vec<(&dyn Rule, &Effective)> =
             pack.rules.iter().map(AsRef::as_ref).zip(effective[index].iter()).collect();
@@ -122,4 +124,39 @@ fn python_rules_survive_damaged_input() {
 #[test]
 fn javascript_and_typescript_rules_survive_damaged_input() {
     survives(&tx0_ts_rules::packs(), "lang-ts");
+}
+
+#[test]
+fn kotlin_rules_survive_damaged_input() {
+    survives(&[tx0_kotlin_rules::pack()], "lang-kotlin");
+}
+
+#[test]
+fn rust_rules_survive_damaged_input() {
+    survives(&[tx0_rust_rules::pack()], "lang-rust");
+}
+
+#[test]
+fn php_rules_survive_damaged_input() {
+    survives(&[tx0_php_rules::pack()], "lang-php");
+}
+
+#[test]
+fn csharp_rules_survive_damaged_input() {
+    survives(&[tx0_csharp_rules::pack()], "lang-csharp");
+}
+
+#[test]
+fn cpp_rules_survive_damaged_input() {
+    survives(&[tx0_cpp_rules::pack()], "lang-cpp");
+}
+
+#[test]
+fn sql_rules_survive_damaged_input() {
+    survives(&tx0_sql_rules::packs(), "lang-sql");
+}
+
+#[test]
+fn secret_rules_survive_damaged_input() {
+    survives(&[tx0_secrets_rules::pack_with(tx0_secrets_rules::rules())], "lang-python");
 }

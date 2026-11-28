@@ -68,8 +68,7 @@ mod methods {
             }
             Method::Map => {
                 let file = File::open(path).expect("open");
-                let len = usize::try_from(file.metadata().expect("stat").len()).expect("size");
-                touch(&Map::new(&file, len).expect("mmap"))
+                touch(&Map::of(&file).expect("mmap"))
             }
         }
     }

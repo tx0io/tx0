@@ -406,3 +406,85 @@ pub(crate) fn method_call(call: SyntaxNode<'_>) -> Option<(SyntaxNode<'_>, &[u8]
     let callee = call.first_child().filter(|c| c.kind() == ATTRIBUTE_EXPR)?;
     Some((callee.first_child()?, callee.child_token(IDENT)?.text()))
 }
+
+/// Whether an import of the file binds a name to the module `root` or to something in it,
+/// as `import pandas as pd` and `from pandas import merge` do for `pandas`. A cheap test
+/// that a rule about a library applies to a file at all.
+pub(crate) fn imports_from(cx: &tx0_rule::Context<'_>, root: &str) -> bool {
+    if !cx.text().contains(root) {
+        return false;
+    }
+    cx.shared(Imports::of)
+        .0
+        .iter()
+        .any(|(_, path)| path.strip_prefix(root).is_some_and(|rest| rest.is_empty() || rest.starts_with('.')))
+}
+
+/// The dotted names of the bases of a class, as the file's imports give them; bases that
+/// are not imported names are left out.
+pub(crate) fn base_names(scopes: &Scopes<'_>, class: SyntaxNode<'_>) -> Vec<String> {
+    class
+        .child(ARG_LIST)
+        .into_iter()
+        .flat_map(tx0_syntax::SyntaxNode::children)
+        .filter(|b| b.kind() != KEYWORD_ARG)
+        .filter_map(|b| qualified(scopes, b))
+        .collect()
+}
+
+/// Whether a definition has a decorator whose dotted name, as the imports give it, is one
+/// of `names`; arguments of the decorator do not matter.
+pub(crate) fn decorated_with_qualified(scopes: &Scopes<'_>, def: SyntaxNode<'_>, names: &[&str]) -> bool {
+    crate::defs::decorators(def).any(|d| qualified(scopes, d).is_some_and(|q| names.contains(&q.as_str())))
+}
+
+/// The functions decorated with one of the decorators `names`, given by dotted names.
+pub(crate) fn functions_decorated<'a>(
+    cx: &tx0_rule::Context<'a>,
+    scopes: &mut Option<Scopes<'a>>,
+    names: &[&str],
+) -> Vec<SyntaxNode<'a>> {
+    let lasts: Vec<&[u8]> = names.iter().map(|n| n.rsplit('.').next().unwrap_or(n).as_bytes()).collect();
+    let mut found = Vec::new();
+    for def in cx.nodes_of(FUNCTION_DEF) {
+        if !crate::defs::decorator_names(def).any(|n| lasts.contains(&n)) {
+            continue;
+        }
+        let scopes = scopes.get_or_insert_with(|| Scopes::of(cx));
+        if decorated_with_qualified(scopes, def, names) {
+            found.push(def);
+        }
+    }
+    found
+}
+
+/// The classes that have one of the bases `names`, given by dotted names.
+pub(crate) fn classes_based_on<'a>(
+    cx: &tx0_rule::Context<'a>,
+    scopes: &mut Option<Scopes<'a>>,
+    names: &[&str],
+) -> Vec<SyntaxNode<'a>> {
+    let lasts: Vec<&[u8]> = names.iter().map(|n| n.rsplit('.').next().unwrap_or(n).as_bytes()).collect();
+    let mut found = Vec::new();
+    for class in cx.nodes_of(tx0_python::kind::CLASS_DEF) {
+        let Some(list) = class.child(ARG_LIST) else { continue };
+        if !list.children().filter_map(last_name).any(|n| lasts.contains(&n)) {
+            continue;
+        }
+        let scopes = scopes.get_or_insert_with(|| Scopes::of(cx));
+        if base_names(scopes, class).iter().any(|b| names.contains(&b.as_str())) {
+            found.push(class);
+        }
+    }
+    found
+}
+
+/// The function definition or lambda that a node is part of, nearest first.
+pub(crate) fn enclosing_function(node: SyntaxNode<'_>) -> Option<SyntaxNode<'_>> {
+    node.ancestors().find(|a| a.kind() == FUNCTION_DEF)
+}
+
+/// Whether a literal or keyword argument is the constant `True`.
+pub(crate) fn is_true(expr: SyntaxNode<'_>) -> bool {
+    keyword_constant(expr) == Some(Keyword::True)
+}

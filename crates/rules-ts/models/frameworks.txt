@@ -1,0 +1,118 @@
+# Taint models of JavaScript and TypeScript web frameworks.
+
+# Express, and Node's own server: the request of a handler `(req, res)` gets the type
+# `express.Request`, the response `express.Response`.
+input-type   express.Request
+input-type   express.request
+input-type   http.IncomingMessage
+clean        express.Request.user
+clean        express.Request.session
+clean        express.Request.sessionID
+clean        express.Request.app
+clean        express.Request.method
+clean        express.Request.ip
+clean        express.Request.ips
+clean        express.Request.secure
+clean        express.Request.xhr
+clean        express.Request.protocol
+clean        express.Request.route
+clean        express.Request.baseUrl
+clean        express.Request.isAuthenticated
+clean        express.Request.csrfToken
+clean        express.Request.flash
+clean        express.Request.t
+clean        express.Request.i18n
+clean        express.Request.logger
+clean        express.Request.log
+clean        express.Request.locals
+clean        express.Request.socket
+clean        express.Request.res
+clean        express.Request.auth
+propagate    express.Request.*             receiver -> return
+returns      express.Response.status       express.Response
+returns      express.Response.set          express.Response
+returns      express.Response.type         express.Response
+returns      express.Response.header       express.Response
+returns      express.Response.cookie       express.Response
+returns      express.Response.clearCookie  express.Response
+returns      express.Response.vary         express.Response
+returns      express.Response.append       express.Response
+returns      express.Response.location     express.Response
+returns      express.Response.contentType  express.Response
+sink         express.Response.send         arg0 html
+sink         express.Response.write        arg0 html
+sink         express.Response.end          arg0 html
+sink         express.Response.redirect     args redirect
+sink         express.Response.location     arg0 redirect
+sink         express.Response.sendFile     arg0 path
+sink         express.Response.download     arg0 path
+disarm       express.Response.type         html  if:arg0:const-without=html
+disarm       express.Response.contentType  html  if:arg0:const-without=html
+disarm       express.Response.setHeader    html  if:arg0:const=Content-Type,content-type  if:arg1:const-without=html
+disarm       express.Response.set          html  if:arg0:const=Content-Type,content-type  if:arg1:const-without=html
+disarm       express.Response.header       html  if:arg0:const=Content-Type,content-type  if:arg1:const-without=html
+sanitize     express.Response.json         all
+
+# Fastify: the reply of a handler `(request, reply)`.
+input-type   fastify.FastifyRequest
+returns      fastify.FastifyReply.code     fastify.FastifyReply
+returns      fastify.FastifyReply.status   fastify.FastifyReply
+returns      fastify.FastifyReply.header   fastify.FastifyReply
+returns      fastify.FastifyReply.type     fastify.FastifyReply
+sink         fastify.FastifyReply.redirect args redirect
+clean        fastify.FastifyRequest.server
+clean        fastify.FastifyRequest.log
+clean        fastify.FastifyRequest.user
+propagate    fastify.FastifyRequest.*      receiver -> return
+
+# Koa: the context of a middleware `(ctx, next)`.
+input-type   koa.Context
+input-type   koa.ParameterizedContext
+clean        koa.Context.state
+clean        koa.Context.session
+clean        koa.Context.app
+clean        koa.Context.method
+clean        koa.Context.ip
+clean        koa.Context.status
+clean        koa.Context.response
+clean        koa.Context.res
+clean        koa.Context.user
+clean        koa.Context.isAuthenticated
+clean        koa.Context.throw
+clean        koa.Context.assert
+sink         koa.Context.redirect          arg0 redirect
+propagate    koa.Context.*                 receiver -> return
+
+# Next.js: route handlers take a `NextRequest` or the global `Request`, API routes a
+# `NextApiRequest` and `NextApiResponse`.
+input-type   next/server.NextRequest
+input-type   next.NextApiRequest
+input-type   Request
+clean        next/server.NextRequest.method
+clean        next/server.NextRequest.geo
+clean        next.NextApiRequest.method
+clean        Request.method
+clean        Request.signal
+propagate    next/server.NextRequest.*     receiver -> return
+propagate    next.NextApiRequest.*         receiver -> return
+propagate    Request.*                     receiver -> return
+returns      next.NextApiResponse.status   next.NextApiResponse
+returns      next.NextApiResponse.setHeader next.NextApiResponse
+sink         next.NextApiResponse.send     arg0 html
+sink         next.NextApiResponse.write    arg0 html
+sink         next.NextApiResponse.end      arg0 html
+sink         next.NextApiResponse.redirect args redirect
+sanitize     next.NextApiResponse.json     all
+sink         next/server.NextResponse.redirect arg0 redirect
+sink         next/navigation.redirect      arg0 redirect
+sink         next/navigation.permanentRedirect arg0 redirect
+sanitize     next/server.NextResponse.json all
+
+# Nest: parameters filled from the request.
+input-annotation Body
+input-annotation Query
+input-annotation Param
+input-annotation Headers
+input-annotation Req
+input-annotation Request
+input-annotation UploadedFile

@@ -4,26 +4,44 @@
 //! The tools work on the tree the server was started for: `check` reports findings,
 //! `check_text` checks content that is not saved yet, `fix` previews or applies fixes by
 //! finding id, `explain` describes a rule or a finding, `suppress` writes a suppression
-//! comment, `rules` lists the rules and `status` summarizes the last check. Results come as
+//! comment, `rules` lists the rules and `status` summarizes the last check. When a tx0 server
+//! and a token are configured, `server_status` says what the server holds for the project.
+//! Results come as
 //! structured content and as text in the agent format, which is what clients show the model.
 //! Every call works on the current state of the files; the checker stays in memory between
 //! calls, and unchanged files come from the cache, so an agent can call `check` after every
 //! edit.
+//!
+//! Between calls the server keeps the index of the tree in memory and, where the system
+//! can, learns from change notifications which files changed, so a call looks at those
+//! files only instead of the whole tree. Analyses stay in the checker's memory; the cache on
+//! disk is opened only when many files have no analysis in memory, as on the first call or
+//! after switching branches, because opening it costs more than analysing a few files. The
+//! contents of files with findings are kept, up to a budget, while they do not change.
 
+use std::cell::RefCell;
+use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
 
 use tx0_check::Checker;
+use tx0_config::Config;
 use tx0_diagnostics::{
-    AgentReport, Finding, LineIndex, Severity, Sources, Status, Summary, edit_hunks, finding_ids,
+    AgentReport, Finding, LineIndex, Severity, SourceTexts, Sources, Status, Summary, edit_hunks, finding_ids,
 };
+use tx0_fingerprint::Fingerprint;
+use tx0_index::{Entry, Index, Options as IndexOptions, Scope};
 use tx0_json::{Number, Value};
 use tx0_rpc::{Error as RpcError, LineReader, Message, codes, write_line_framed};
+use tx0_sys::watch::{Event, Watcher};
 
-use crate::check::{Tree, checker};
+use crate::check::{Checked, Tree, server_checker};
 use crate::report::{Format, Options, Since};
-use crate::{Context, Error, State, Target};
+use crate::{Context, Error, State, Target, watch_below, within};
+
+/// Files without an analysis in memory above which a call opens the cache on disk.
+const UNSEEN_FOR_STORE: usize = 16;
 
 const PROTOCOL_VERSIONS: [&str; 3] = ["2025-06-18", "2025-03-26", "2024-11-05"];
 
@@ -40,11 +58,20 @@ pub fn serve(
     input: impl BufRead,
     output: &mut dyn Write,
 ) -> Result<(), Error> {
-    let root = std::fs::canonicalize(root).map_err(|e| Error::Io(root.to_owned(), e))?;
+    let root = tx0_sys::path::canonicalize(root).map_err(|e| Error::Io(root.to_owned(), e))?;
     let io = |e| Error::Io(PathBuf::from("<mcp>"), e);
-    let server = Server { root, context, checker: checker() };
+    let remote = crate::remote::Status::configured(&root);
+    let server = Server {
+        root,
+        context,
+        checker: server_checker(),
+        live: RefCell::new(None),
+        seen: RefCell::default(),
+        remote,
+    };
     let mut reader = LineReader::new(input);
     while let Some(line) = reader.read().map_err(io)? {
+        let started = std::time::Instant::now();
         let reply = match Message::parse(&line) {
             Err(error) => Some(Message::Response { id: None, result: Err(error) }),
             Ok(Message::Request { id, method, params }) => {
@@ -56,6 +83,7 @@ pub fn serve(
         if let Some(reply) = reply {
             write_line_framed(&mut &mut *output, &reply.to_json()).map_err(io)?;
         }
+        crate::release_after(started);
     }
     Ok(())
 }
@@ -64,6 +92,28 @@ struct Server<'a> {
     root: PathBuf,
     context: &'a Context,
     checker: Checker,
+    /// The index kept current between calls, from the first call on.
+    live: RefCell<Option<Live>>,
+    seen: RefCell<Seen>,
+    /// The tx0 server of the project, when one and a token are configured.
+    remote: Option<crate::remote::Status>,
+}
+
+/// The index of the tree in memory, and how it learns about changes.
+struct Live {
+    index: Index,
+    scope: Scope,
+    state: State,
+    /// `None` where the system cannot watch the tree: then every call refreshes all of it.
+    watcher: Option<Watcher>,
+}
+
+/// What the checker holds in memory: the content of each file it analysed, under the
+/// configuration it analysed them with.
+#[derive(Default)]
+struct Seen {
+    config: Option<Config>,
+    files: HashMap<String, Fingerprint>,
 }
 
 /// What a tool returns: text for the model and, for some tools, structured content.
@@ -111,7 +161,7 @@ impl Server<'_> {
                 ]))
             }
             "ping" => Ok(obj(Vec::new())),
-            "tools/list" => Ok(obj(vec![("tools", tools())])),
+            "tools/list" => Ok(obj(vec![("tools", tools(self.remote.is_some()))])),
             "tools/call" => {
                 let params = params.ok_or_else(|| RpcError::new(codes::INVALID_PARAMS, "missing params"))?;
                 let name = params.get("name").and_then(Value::as_str).unwrap_or("");
@@ -132,6 +182,7 @@ impl Server<'_> {
                     "metrics" => self.metrics(&args),
                     "coverage" => self.coverage(&args),
                     "gate" => self.gate(&args),
+                    "server_status" if self.remote.is_some() => self.server_status(&args),
                     _ => return Err(RpcError::new(codes::INVALID_PARAMS, format!("unknown tool `{name}`"))),
                 };
                 // Failures of a tool are results the agent should see, not protocol errors.
@@ -157,6 +208,108 @@ impl Server<'_> {
 
     fn tree(&self) -> Result<Tree<'_>, String> {
         Tree::open(&self.root, &self.checker, self.context, None).map_err(|e| describe(&e))
+    }
+
+    /// The tree without the cache on disk, for calls whose analyses are in memory or that
+    /// need the configuration only.
+    fn tree_in_memory(&self) -> Result<Tree<'_>, String> {
+        Tree::open_in_memory(&self.root, &self.checker, self.context, None).map_err(|e| describe(&e))
+    }
+
+    /// Brings the index in memory up to date: on the first call by reading the tree, later
+    /// with the files the system reported as changed.
+    fn refresh(&self, live: &mut Option<Live>) -> Result<(), String> {
+        let io = |e: std::io::Error| format!("{}: {e}", self.root.display());
+        let options = IndexOptions::default();
+        let Some(current) = live else {
+            let state = State::for_root(&self.root, self.context);
+            let mut scope = Scope::new(&self.root, options);
+            // Watched before the tree is read, so that no change in between is missed.
+            let watcher = Watcher::new(&self.root)
+                .ok()
+                .and_then(|mut watcher| watch_below(&mut watcher, &mut scope, "").ok().map(|()| watcher));
+            let mut index = state.load();
+            let changes = index.refresh_with(&self.root, &state.probe, options).map_err(io)?;
+            if !changes.is_empty() || changes.read > 0 {
+                state.save(&index).map_err(|e| describe(&e))?;
+            }
+            *live = Some(Live { index, scope, state, watcher });
+            return Ok(());
+        };
+        let events = current.watcher.as_mut().and_then(|watcher| watcher.pending().ok());
+        let changes = match events {
+            Some(events) if events.is_empty() => return Ok(()),
+            Some(events)
+                if !events.iter().any(|event| match event {
+                    Event::Rescan => true,
+                    Event::Changed { path, is_dir } => {
+                        *is_dir || path.rsplit('/').next() == Some(".gitignore")
+                    }
+                }) =>
+            {
+                let paths: Vec<String> = events
+                    .into_iter()
+                    .filter_map(|event| match event {
+                        Event::Changed { path, .. } => Some(path),
+                        Event::Rescan => None,
+                    })
+                    .collect();
+                current.index.refresh_paths(&mut current.scope, &paths).map_err(io)?
+            }
+            events => {
+                // New directories, moved trees, changed ignore rules, or no watcher: look at
+                // everything again.
+                if events.is_some() {
+                    current.scope = Scope::new(&self.root, options);
+                    if let Some(watcher) = &mut current.watcher {
+                        let _ = watch_below(watcher, &mut current.scope, "");
+                    }
+                }
+                current.index.refresh_with(&self.root, &current.state.probe, options).map_err(io)?
+            }
+        };
+        if !changes.is_empty() || changes.read > 0 {
+            current.state.save(&current.index).map_err(|e| describe(&e))?;
+        }
+        Ok(())
+    }
+
+    /// Checks the files within `scope` (all for an empty scope) as `tx0 check` does, from the
+    /// index in memory.
+    fn checked(&self, scope: Vec<String>) -> Result<(Tree<'_>, Checked), String> {
+        let mut live = self.live.borrow_mut();
+        self.refresh(&mut live)?;
+        let index = &live.as_ref().expect("refreshed above").index;
+        let scoped: Vec<Entry>;
+        let files = if scope.is_empty() {
+            index.entries()
+        } else {
+            scoped = index.entries().iter().filter(|e| within(&scope, &e.path)).cloned().collect();
+            &scoped
+        };
+        let mut seen = self.seen.borrow_mut();
+        let mut tree = self.tree_in_memory()?;
+        if seen.config.as_ref() != Some(&tree.config) {
+            seen.files.clear();
+            seen.config = Some(tree.config.clone());
+        }
+        let unseen = files.iter().filter(|e| seen.files.get(&e.path) != Some(&e.content)).count();
+        if unseen > UNSEEN_FOR_STORE {
+            tree = self.tree()?;
+        }
+        let mut report =
+            self.checker.check(&tree.request(files)).map_err(|e| format!("{}: {e}", self.root.display()))?;
+        report.findings.extend(
+            crate::quality::duplicate_findings(&tree, index.entries(), &scope).map_err(|e| describe(&e))?,
+        );
+        tx0_diagnostics::sort_findings(&mut report.findings);
+        tree.sync();
+        seen.files.extend(files.iter().map(|e| (e.path.clone(), e.content)));
+        let mut all = report.findings.clone();
+        all.extend(report.problems.iter().cloned());
+        tx0_diagnostics::sort_findings(&mut all);
+        let checked = tree.checked(report, all, scope);
+        Ok((tree, checked))
     }
 
     /// A path of the tree from a tool argument: relative to the root, or absolute within it.
@@ -224,9 +377,13 @@ impl Server<'_> {
             tier: None,
             max: args.integer("max_findings")?,
         };
-        let tree = self.tree()?;
-        let target = Target { root: self.root.clone(), scope };
-        let checked = crate::report::check(&tree, &target.scope, &options).map_err(|e| describe(&e))?;
+        let (tree, checked) = if options.since.is_some() {
+            let tree = self.tree()?;
+            let checked = crate::report::check(&tree, &scope, &options).map_err(|e| describe(&e))?;
+            (tree, checked)
+        } else {
+            self.checked(scope)?
+        };
         let outcome = crate::report::select(&tree, &checked, &options).map_err(|e| describe(&e))?;
         let report = crate::report::render(&tree, &checked, &outcome, Format::Agent);
         let shown: Vec<&Finding> = outcome.shown.iter().map(|&i| &checked.all[i]).collect();
@@ -254,7 +411,8 @@ impl Server<'_> {
     fn check_text(&self, args: &Args<'_>) -> Result<Reply, String> {
         let path = self.relative(&args.required("path")?)?;
         let content = args.required("text")?;
-        let tree = self.tree()?;
+        // Unsaved content is new to the cache on disk; repeated content is in memory.
+        let tree = self.tree_in_memory()?;
         let Some(report) = tree.check_text(&path, &content) else {
             let summary = Summary::default();
             return Ok(Reply {
@@ -270,7 +428,9 @@ impl Server<'_> {
         findings.extend(report.problems);
         tx0_diagnostics::sort_findings(&mut findings);
         let ids = finding_ids(&findings);
-        let sources: Sources<'_> = [(path.as_str(), content.as_str())].into_iter().collect();
+        let masked = tx0_diagnostics::mask_secrets(&content, &findings);
+        let shown = masked.as_deref().unwrap_or(&content);
+        let sources: Sources<'_> = [(path.as_str(), shown)].into_iter().collect();
         let summary = Summary::of(&findings);
         let mut out = tx0_diagnostics::agent(&AgentReport {
             summary: &summary,
@@ -357,7 +517,10 @@ impl Server<'_> {
                 let mut card = crate::explain::rule_card(&self.checker, &rule).map_err(|e| describe(&e))?;
                 if let Some(path) = path {
                     let path = self.relative(&path)?;
-                    card.push_str(&crate::check::why(&self.root, &rule, &path).map_err(|e| describe(&e))?);
+                    card.push_str(
+                        &crate::check::why_with(&self.checker, &self.root, &rule, &path)
+                            .map_err(|e| describe(&e))?,
+                    );
                 }
                 Ok(Reply::text(card))
             }
@@ -391,7 +554,7 @@ impl Server<'_> {
 
     fn rules(&self, args: &Args<'_>) -> Result<Reply, String> {
         let path = args.string("path")?.map(|p| self.relative(&p)).transpose()?;
-        crate::check::rules_listing(&self.root, path.as_deref(), true)
+        crate::check::rules_listing_with(&self.checker, &self.root, path.as_deref(), true)
             .map(Reply::text)
             .map_err(|e| describe(&e))
     }
@@ -439,8 +602,8 @@ impl Server<'_> {
     }
 
     fn status(&self) -> Result<Reply, String> {
-        let tree = self.tree()?;
-        let state = State::for_root(&self.root, self.context).map_err(|e| describe(&e))?;
+        let tree = self.tree_in_memory()?;
+        let state = State::for_root(&self.root, self.context);
         let last = crate::last::load(&state.last);
         let count =
             |level: Severity| last.as_ref().map_or(0, |l| l.iter().filter(|e| e.severity == level).count());
@@ -483,6 +646,15 @@ impl Server<'_> {
                 ("gate", gate_json(&gate)),
             ])),
         })
+    }
+}
+
+impl Server<'_> {
+    fn server_status(&self, args: &Args<'_>) -> Result<Reply, String> {
+        let remote = self.remote.as_ref().ok_or("no tx0 server is configured")?;
+        let branch = args.string("branch")?;
+        let (text, structured) = remote.call(&self.root, branch.as_deref())?;
+        Ok(Reply { text, structured: Some(structured) })
     }
 }
 
@@ -532,15 +704,17 @@ fn findings_json(
     findings: &[&Finding],
     ids: &[&str],
     status: Option<&[Status]>,
-    sources: &Sources<'_>,
+    sources: &dyn SourceTexts,
 ) -> Value {
-    let mut indexes: Vec<(&str, LineIndex)> = Vec::new();
+    // The findings shown are few; the text of one file is held at a time, for fixes' diffs.
+    let mut current: Option<(&str, String, LineIndex)> = None;
     let items = findings.iter().enumerate().map(|(i, f)| {
-        let source = sources.get(f.path.as_str()).copied().unwrap_or("");
-        if indexes.last().is_none_or(|(path, _)| *path != f.path) {
-            indexes.push((&f.path, LineIndex::new(source)));
+        if current.as_ref().is_none_or(|(path, ..)| *path != f.path) {
+            let source = sources.text(&f.path).map(std::borrow::Cow::into_owned).unwrap_or_default();
+            let index = LineIndex::new(&source);
+            current = Some((&f.path, source, index));
         }
-        let index = &indexes.last().expect("pushed above").1;
+        let (_, source, index) = current.as_ref().expect("set above");
         let at = |offset: u32| {
             let p = index.position(source, offset);
             (p.line + 1, p.column_utf8 + 1)
@@ -651,7 +825,7 @@ fn describe(error: &Error) -> String {
 }
 
 /// The tools with their input and output schemas.
-fn tools() -> Value {
+fn tools(server: bool) -> Value {
     let parse = |schema: &str| tx0_json::parse(schema).expect("the schemas are valid JSON");
     let tool = |name: &str, description: &str, input: &str, output: Option<&str>| {
         let mut members =
@@ -661,7 +835,7 @@ fn tools() -> Value {
         }
         obj(members)
     };
-    Value::Array(vec![
+    let mut tools = vec![
         tool(
             "check",
             "Check the tree and report findings: a summary line, then findings grouped by file, each with an id, line:column, level, rule, message, the source line, and its fix as a diff when one is known. Use `changed: true` after editing to see only what your uncommitted changes introduced.",
@@ -722,7 +896,16 @@ fn tools() -> Value {
             crate::gate::GATE_INPUT,
             None,
         ),
-    ])
+    ];
+    if server {
+        tools.push(tool(
+            "server_status",
+            "What the team's tx0 server holds for this project: the last pushed analysis of the current branch (or `branch`), its findings by level and area, and its gate. Read-only.",
+            r#"{"type":"object","properties":{"branch":{"type":"string","description":"a branch name; the current branch when missing"}}}"#,
+            None,
+        ));
+    }
+    Value::Array(tools)
 }
 
 const CHECK_INPUT: &str = r#"{"type":"object","properties":{

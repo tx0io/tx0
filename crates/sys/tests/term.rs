@@ -88,9 +88,9 @@ fn raw_mode_size_resize_and_wake_ups() {
     read_until(&mut pty, &mut seen, "resized 120x40");
 
     pty.write(b"q").unwrap();
-    read_until(&mut pty, &mut seen, "restored");
-    // Restored settings translate newlines again.
-    assert!(seen.contains("restored\r\n"), "{seen:?}");
+    // Restored settings translate newlines again. The line end may come in a later read
+    // than the word, so the wait is for both.
+    read_until(&mut pty, &mut seen, "restored\r\n");
 }
 
 #[test]

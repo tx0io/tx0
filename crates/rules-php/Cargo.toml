@@ -1,0 +1,18 @@
+[package]
+name = "tx0-php-rules"
+description = "The PHP language pack: parsing, variables, request input and rules."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+tx0-config.workspace = true
+tx0-diagnostics.workspace = true
+tx0-php.workspace = true
+tx0-rule.workspace = true
+tx0-syntax.workspace = true
+
+[lints]
+workspace = true

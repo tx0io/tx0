@@ -41,57 +41,6 @@ impl fmt::Display for Tier {
     }
 }
 
-/// What the findings of a rule put at risk. It is derived from the tags of a rule, in one
-/// place, so that every language pack sorts the same kind of rule into the same area.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum Area {
-    /// Code that can be attacked: injection, weak cryptography, leaked secrets.
-    Security,
-    /// Code that does the wrong thing at run time: crashes, wrong results, leaks, races.
-    Reliability,
-    /// Code that does the right thing more slowly or with more memory than it needs to.
-    Performance,
-    /// Code that is correct but harder to read, change or review than it needs to be.
-    Maintainability,
-}
-
-impl Area {
-    pub const ALL: [Self; 4] = [Self::Security, Self::Reliability, Self::Performance, Self::Maintainability];
-
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Security => "security",
-            Self::Reliability => "reliability",
-            Self::Performance => "performance",
-            Self::Maintainability => "maintainability",
-        }
-    }
-
-    /// The area of a rule with these tags: `security` wins over everything, then the tags
-    /// of wrong behaviour (`bug`, `concurrency`, `resources`), then `performance`.
-    /// Everything else, such as `style`, `smell` and `maintainability`, is maintainability.
-    #[must_use]
-    pub fn of<S: AsRef<str>>(tags: &[S]) -> Self {
-        let has = |name: &str| tags.iter().any(|t| t.as_ref() == name);
-        if has("security") {
-            Self::Security
-        } else if has("bug") || has("concurrency") || has("resources") {
-            Self::Reliability
-        } else if has("performance") {
-            Self::Performance
-        } else {
-            Self::Maintainability
-        }
-    }
-}
-
-impl fmt::Display for Area {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.as_str())
-    }
-}
-
 /// The value of a rule parameter.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ParamValue {
@@ -134,11 +83,67 @@ pub struct RuleInfo {
     pub version: u32,
 }
 
+/// The quality a finding is about, as reports group findings: security, reliability (bugs),
+/// maintainability (code smells and style) and performance.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Area {
+    Security,
+    Reliability,
+    Maintainability,
+    Performance,
+}
+
+impl Area {
+    pub const ALL: [Self; 4] = [Self::Security, Self::Reliability, Self::Maintainability, Self::Performance];
+
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Security => "security",
+            Self::Reliability => "reliability",
+            Self::Maintainability => "maintainability",
+            Self::Performance => "performance",
+        }
+    }
+
+    #[must_use]
+    pub const fn title(self) -> &'static str {
+        match self {
+            Self::Security => "Security",
+            Self::Reliability => "Reliability",
+            Self::Maintainability => "Maintainability",
+            Self::Performance => "Performance",
+        }
+    }
+
+    #[must_use]
+    pub fn parse(text: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|a| a.as_str() == text)
+    }
+
+    /// The area of a rule with these tags. Security comes first, then performance where a
+    /// rule is tagged so, then bugs, concurrency and resources as reliability; everything
+    /// else, such as smells, style and deprecations, is maintainability.
+    #[must_use]
+    pub fn of_tags(tags: &[String]) -> Self {
+        let has = |name: &str| tags.iter().any(|t| t == name);
+        if has("security") {
+            Self::Security
+        } else if has("performance") {
+            Self::Performance
+        } else if has("bug") || has("concurrency") || has("resources") {
+            Self::Reliability
+        } else {
+            Self::Maintainability
+        }
+    }
+}
+
 impl RuleInfo {
-    /// The area of the rule, derived from its tags.
+    /// The quality area of the rule's findings, from its tags.
     #[must_use]
     pub fn area(&self) -> Area {
-        Area::of(&self.tags)
+        Area::of_tags(&self.tags)
     }
 }
 
@@ -197,5 +202,21 @@ impl Catalog {
 
     pub fn presets(&self) -> impl Iterator<Item = &Preset> {
         self.presets.values()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Area;
+
+    #[test]
+    fn areas_from_tags() {
+        let tags = |list: &[&str]| list.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>();
+        assert_eq!(Area::of_tags(&tags(&["bug", "security", "cwe-89"])), Area::Security);
+        assert_eq!(Area::of_tags(&tags(&["bug", "performance"])), Area::Performance);
+        assert_eq!(Area::of_tags(&tags(&["concurrency"])), Area::Reliability);
+        assert_eq!(Area::of_tags(&tags(&["style"])), Area::Maintainability);
+        assert_eq!(Area::of_tags(&[]), Area::Maintainability);
+        assert_eq!(Area::parse("security"), Some(Area::Security));
     }
 }

@@ -46,7 +46,7 @@ pub(crate) fn run(
 /// The comment marker of a file's language.
 fn marker(language: &str) -> &'static str {
     match language {
-        "python" => "#",
+        "python" | "text" => "#",
         _ => "//",
     }
 }
@@ -78,7 +78,7 @@ pub(crate) fn suppress_in(
     {
         return Err(Error::Invalid(format!("`{until}` is not a date written as YYYY-MM-DD")));
     }
-    let checked = tree.check(scope)?;
+    let checked = tree.check_ids(&[id], scope)?;
     let index = checked.find(id)?;
     let (finding, id) = (&checked.all[index], checked.ids[index].clone());
     if finding.rule == tx0_rule::SUPPRESSION_RULE {
@@ -88,13 +88,13 @@ pub(crate) fn suppress_in(
     }
     let file = tree.root.join(&finding.path);
     // The text the finding was made from: one changed since would misplace the comment.
-    let Some(text) = checked.texts.get(&finding.path).cloned() else {
+    let Some(text) = checked.unchanged_text(&finding.path) else {
         return Err(Error::Invalid(format!(
             "{} changed after it was checked; nothing was written, suppress {id} again",
             finding.path
         )));
     };
-    let pack = tree.checker.packs().iter().find(|p| p.handles(&finding.path));
+    let pack = tree.checker.reader(&finding.path);
     let marker = marker(pack.map_or("", |p| p.language.name));
     let until = until.map_or(String::new(), |d| format!(" until={d}"));
     let directive = format!("tx0: ignore[{}] reason=\"{reason}\"{until}", finding.rule);

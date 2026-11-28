@@ -38,8 +38,13 @@ pub(crate) fn sentence(text: &str) -> String {
 pub(crate) fn language_name(name: &str) -> String {
     match name {
         "c" => "C".into(),
+        "csharp" => "C#".into(),
+        "php" => "PHP".into(),
+        "rust" => "Rust".into(),
         "go" => "Go".into(),
         "java" => "Java".into(),
+        "kotlin" => "Kotlin".into(),
+        "cpp" => "C++".into(),
         "python" => "Python".into(),
         "javascript" => "JavaScript".into(),
         "typescript" | "tsx" => "TypeScript".into(),
@@ -128,36 +133,6 @@ pub(crate) fn fix_kind(applicability: Option<Applicability>) -> &'static str {
         }
         Some(Applicability::Suggestion) => "A suggested change to finish by hand.",
         None => "No automatic fix. Change the code, or suppress the finding with a reason.",
-    }
-}
-
-/// The label of the fix button.
-pub(crate) fn fix_button(applicability: Option<Applicability>) -> Option<&'static str> {
-    match applicability {
-        Some(Applicability::Safe) => Some("Apply fix (safe)"),
-        Some(Applicability::Unsafe) => Some("Apply fix (may change behaviour)"),
-        Some(Applicability::Suggestion) => Some("See suggested fix"),
-        None => None,
-    }
-}
-
-/// When a tier's rules run, in words.
-pub(crate) fn tier_words(tier: Tier) -> &'static str {
-    match tier {
-        Tier::Default => "on unless turned off",
-        Tier::Recommended => "on with tier = \"recommended\" or above",
-        Tier::Strict => "on with tier = \"strict\" or above; right for some projects, noisy for others",
-        Tier::All => "on with tier = \"all\"",
-    }
-}
-
-/// What the tier chip says about a tier.
-pub(crate) fn tier_choice(tier: Tier) -> &'static str {
-    match tier {
-        Tier::Default => "default: bugs and security problems",
-        Tier::Recommended => "recommended: what most projects want",
-        Tier::Strict => "strict: also style and maintenance",
-        Tier::All => "all: every rule",
     }
 }
 

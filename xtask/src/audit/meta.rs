@@ -8,8 +8,10 @@ use super::{Audited, Problem};
 /// Tags that say what kind of problem a rule finds. Every rule has at least one.
 pub(crate) const KINDS: &[&str] = &["bug", "security", "performance", "style", "smell", "maintainability"];
 
-/// Tags that refine a kind.
-const REFINEMENTS: &[&str] = &["concurrency", "resources", "deprecated"];
+/// Tags that refine a kind or name the topic of a rule: a platform, a library or the
+/// part of a language it is about.
+const REFINEMENTS: &[&str] =
+    &["concurrency", "resources", "deprecated", "secrets", "android", "test", "async", "unsafe", "serde"];
 
 /// Names of other analyzers, linters and formatters, stored in ROT13 (see `rot13`). A summary
 /// says what a rule finds in its own words and does not lean on another tool's catalog.
@@ -109,6 +111,7 @@ pub(crate) fn check(rule: &Audited<'_>) -> Vec<Problem> {
         add(problem);
     }
     match &rule.definition {
+        None if rule.spec.from_table() => {}
         None => add("no `info(` call names the rule in the source of its pack".into()),
         Some(definition) => {
             if let Some(problem) = doc_problem(&definition.doc) {
@@ -222,7 +225,7 @@ pub(crate) fn tag_problems(info: &RuleInfo) -> Vec<String> {
     if area != Area::Security
         && let Some(word) = SECURITY_WORDS.iter().find(|w| text.contains(*w))
     {
-        out.push(format!("the rule speaks of `{word}` but its area is {area}, not security"));
+        out.push(format!("the rule speaks of `{word}` but its area is {}, not security", area.as_str()));
     }
     out
 }
@@ -245,17 +248,17 @@ pub(crate) fn tier_problems(info: &RuleInfo) -> Vec<String> {
         out.push(format!("{what} is in tier `{}`, not `all`", info.tier));
     }
     if matches!(area, Area::Security | Area::Reliability) && info.tier == Tier::All {
-        out.push(format!("a rule of area {area} is in tier `all`, where nobody sees it"));
+        out.push(format!("a rule of area {} is in tier `all`, where nobody sees it", area.as_str()));
     }
     match info.level {
         Level::Off => {
             out.push("the default level is `off`; a rule that is off by default belongs in a tier".into());
         }
         Level::Error if !matches!(area, Area::Security | Area::Reliability) => {
-            out.push(format!("the level is `error` for a rule of area {area}"));
+            out.push(format!("the level is `error` for a rule of area {}", area.as_str()));
         }
         Level::Note if matches!(area, Area::Security | Area::Reliability) => {
-            out.push(format!("the level is `note` for a rule of area {area}"));
+            out.push(format!("the level is `note` for a rule of area {}", area.as_str()));
         }
         _ => {}
     }

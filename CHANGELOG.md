@@ -8,11 +8,16 @@ Notable changes to tx0 are listed here. The format follows
 
 ### Added
 
+- `tx0 login`, `tx0 logout`, `tx0 whoami`, `tx0 push` and `tx0 check --push` send the
+  findings of a tree to a tx0 server: signed, as a delta against the previous push when the
+  server has it, and without source code unless the server's policy and `[server]` in
+  `tx0.toml` both allow excerpts. `--dry-run` prints what would be sent.
+- The GitHub Action pushes after the check with `server-url` and `server-token`.
+- `tx0 mcp` offers `server_status` when a server is configured.
 - `cargo xtask rules-audit` checks the metadata, tests and organization of every rule and
   runs in CI. Its findings and what was changed for them are in
   [docs/rules-audit.md](docs/rules-audit.md).
-- Every rule has an area, security, reliability, performance or maintainability, derived
-  from its tags. `docs/rules.md` lists the rules by language, area and tier.
+- `docs/rules.md` lists the rules by language, area and tier.
 - `cargo xtask bench` has a speed floor for each tier of each pack.
 
 ### Changed
@@ -99,9 +104,10 @@ and 132 for C.
 
 ### Added
 
-- Language packs for Go, Python, JavaScript, TypeScript (with JSX), Java and C, each with its
-  own lexer and parser, name resolution and rules. The C pack includes a preprocessor that
-  maps expanded tokens back to the source.
+- Language packs for Go, Python, JavaScript, TypeScript (with JSX), Java, C, C++, PHP, Rust,
+  C# and Kotlin, each with its own lexer and parser, name resolution and rules. The C pack
+  includes a preprocessor that maps expanded tokens back to the source. `.h` headers go to
+  the C or the C++ pack, whichever has more files of its own in the tree.
 - Rules in four tiers, `default`, `recommended`, `strict` and `all`, listed in
   [docs/rules.md](docs/rules.md), which is generated from the rules.
 - A shared syntax tree, control flow graphs in SSA form and dataflow analyses (constants,
@@ -112,9 +118,33 @@ and 132 for C.
 - Short finding ids that stay the same when unrelated code changes, used by `tx0 explain`,
   `tx0 fix --finding` and `tx0 suppress`.
 - `tx0 fix` for fixes that keep behaviour, with `--unsafe`, `--dry-run` and `--diff`.
-- `tx0 ui`, a terminal interface for browsing findings by file, rule, language, level,
-  tier or delta, with the source, the rule and the fix of each, actions for fixing,
-  suppressing and editing, and updates as files are saved.
+- `tx0 ui`, a terminal interface built on ratatui and crossterm. It opens on an overview of
+  the findings by area (security, reliability, maintainability, performance) and level,
+  with new and fixable counts and the top rules and files, and goes down to a rule, a file
+  and a finding shown in its code with syntax colors, the message under the line and the
+  fix as a diff; Esc goes back and the crumbs show where you are. A hint bar lists the keys
+  of each view, `:` takes commands with completion, `/` filters lists as you type, `g`
+  opens a which-key popup, and `?` lists every key. Fixes, suppressions with a reason,
+  `$EDITOR`, and turning a rule off for a file, a directory or the project are one key or
+  one menu away. Lists of a hundred thousand findings stay within a frame: only visible
+  rows are drawn and long filters run in slices between frames. It follows saves, rereads
+  `tx0.toml` and the baseline when they change, marks new findings, and polls every
+  2 seconds where files cannot be watched. Colors adapt to dark and light terminals, 256
+  and 16 colors and `NO_COLOR`, with ASCII lines where the locale is not UTF-8.
+- A settings view in `tx0 ui` with every setting of `tx0.toml`, its value, where it comes
+  from and what it does, and a searchable catalogue of rules with levels and parameters.
+  Changes show as a diff, are checked with the configuration reader, and are written in
+  place with `tx0_config::edit`, which keeps comments and formatting.
+- Quality areas for rules, derived from their tags: security, then performance, then
+  reliability for bugs, concurrency and resources, and maintainability for the rest.
+- Output for terminals: `tx0 check`, `tx0 fix` and `tx0 baseline` show a line of progress
+  on standard error, and reports group findings by file, in color, with fixes as the lines
+  they change, hyperlinks to files and a summary with counts by level and area. Pipes, CI
+  and `TERM=dumb` keep the plain output, and machine formats never change. `NO_COLOR`,
+  `CLICOLOR_FORCE` and `--color` are followed.
+- `tx0 watch` checks the files that change and, in a terminal, logs the findings that came
+  and went, with keys to check again, fix, open the editor and switch to `tx0 ui`;
+  `--live` shows all findings on the whole screen.
 - Suppression comments that need a reason and can expire; expired and unused suppressions
   are reported.
 - `tx0.toml` with tiers, excludes, rule levels, overrides by path and a gate. Mistakes are

@@ -139,18 +139,16 @@ pub(crate) fn base(tree: &Tree<'_>, changed: Changed) -> Result<Base, String> {
 /// The base of `files` at the last commit, for checking files after an edit. Outside a
 /// repository, or before the first commit, every finding of the files is new.
 pub(crate) fn at_head(tree: &Tree<'_>, files: &[String]) -> Base {
-    let mut base = git(&tree.root, &["rev-parse", "--verify", "--quiet", "HEAD^{commit}"])
-        .ok()
-        .and_then(|_| of_files(tree, "HEAD", files).ok())
-        .unwrap_or_default();
+    // One `git cat-file`: without a commit, every file is reported missing at `HEAD`, and
+    // outside a repository the command fails.
+    let mut base = of_files(tree, "HEAD", files).unwrap_or_default();
     base.changed = files.iter().cloned().collect();
     base
 }
 
 /// The findings of `files` as they were at `revision`.
 fn of_files(tree: &Tree<'_>, revision: &str, files: &[String]) -> Result<Base, String> {
-    let checked: Vec<&String> =
-        files.iter().filter(|path| tree.checker.packs().iter().any(|pack| pack.handles(path))).collect();
+    let checked: Vec<&String> = files.iter().filter(|path| tree.checker.handles(path)).collect();
     let mut base = Base::default();
     for (path, text) in contents_at(&tree.root, revision, &checked)? {
         let Some(report) = tree.check_text(&path, &text) else { continue };

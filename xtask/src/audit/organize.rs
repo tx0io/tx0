@@ -126,7 +126,8 @@ pub(crate) fn check(rules: &[Audited<'_>]) -> Vec<Problem> {
     for (i, a) in rules.iter().enumerate() {
         let wa = words(&a.rule.info().summary);
         for b in &rules[i + 1..] {
-            if a.spec.key != b.spec.key || distinct(a.id(), b.id()) {
+            // The rows of a table share the wording of their summaries by design.
+            if a.spec.key != b.spec.key || a.spec.from_table() || distinct(a.id(), b.id()) {
                 continue;
             }
             if stem(&a.name) == stem(&b.name) {

@@ -579,6 +579,67 @@ fn output_is_byte_identical_across_caches() {
     }
 }
 
+/// The steps a run with `--timings` reports.
+fn steps(run: &Run) -> Vec<&str> {
+    run.stderr.lines().filter_map(|line| line.split_once(": ").map(|(step, _)| step)).collect()
+}
+
+/// Unchanged trees reuse their report, ids find their file through the last run, and named
+/// files are checked without walking the tree; every answer is the one a full check gives.
+#[test]
+fn interactive_answers_look_only_at_what_they_need() {
+    let project = Project::new();
+    for i in 0..6 {
+        project.write(&format!("d{}/f{i}.go", i % 2), GO_BAD);
+    }
+    project.write("p.py", PY_BAD);
+    let timed = |args: &[&str]| project.tx0(&[args, &["--timings"]].concat());
+    let elsewhere = |args: &[&str]| {
+        Run::from(project.command().args(args).env("TX0_CACHE", project.outside("other")).output().unwrap())
+    };
+
+    for format in ["agent", "human", "json"] {
+        let runs: Vec<Run> = (0..3).map(|_| timed(&["check", "--format", format])).collect();
+        assert!(runs.iter().all(|r| r.stdout == runs[0].stdout && r.code == Some(1)), "{format}: {runs:?}");
+        assert!(steps(&runs[2]).contains(&"load report"), "{format}: {}", runs[2].stderr);
+        assert!(!steps(&runs[2]).contains(&"check"), "{format}: {}", runs[2].stderr);
+    }
+    project.write("tx0.toml", "tier = \"strict\"\n");
+    let strict = timed(&["check", "--format", "agent"]);
+    assert!(steps(&strict).contains(&"check"), "{}", strict.stderr);
+    assert_eq!(strict.stdout, elsewhere(&["check", "--format", "agent"]).stdout);
+    project.write("d0/f0.go", GO_GOOD);
+    let edited = timed(&["check", "--format", "agent"]);
+    assert!(steps(&edited).contains(&"check"), "{}", edited.stderr);
+    assert_eq!(edited.stdout, elsewhere(&["check", "--format", "agent"]).stdout);
+
+    let file = timed(&["check", "d1/f1.go", "--format", "agent"]);
+    assert!(!steps(&file).contains(&"refresh"), "{}", file.stderr);
+    assert_eq!(file.stdout, elsewhere(&["check", "d1/f1.go", "--format", "agent"]).stdout);
+
+    // After a check of one file, ids of other files are still found through the record.
+    let all = project.tx0(&["check", "--format", "agent"]).stdout;
+    project.tx0(&["check", "d0/f0.go"]);
+    for id in ids(&all) {
+        let explained = timed(&["explain", &id]);
+        assert_eq!(explained.code, Some(0), "{explained:?}");
+        assert!(steps(&explained).contains(&"find ids"), "{}", explained.stderr);
+        assert!(!steps(&explained).contains(&"refresh"), "{}", explained.stderr);
+        assert_eq!(explained.stdout, elsewhere(&["explain", &id]).stdout);
+        let fix = timed(&["fix", "--finding", &id, "--dry-run", "--diff"]);
+        assert!(!steps(&fix).contains(&"refresh"), "{}", fix.stderr);
+        assert_eq!(fix.stdout, elsewhere(&["fix", "--finding", &id, "--dry-run", "--diff"]).stdout);
+    }
+    let unknown = timed(&["explain", "abcdef12"]);
+    assert_eq!(unknown.code, Some(2), "{unknown:?}");
+    assert!(steps(&unknown).contains(&"refresh"), "an unknown id is looked for everywhere");
+
+    let id = ids(&all).pop().unwrap();
+    let suppressed = timed(&["suppress", &id, "--reason", "intended"]);
+    assert_eq!(suppressed.code, Some(0), "{suppressed:?}");
+    assert!(!steps(&suppressed).contains(&"refresh"), "{}", suppressed.stderr);
+}
+
 #[cfg(unix)]
 #[test]
 fn commands_work_without_a_writable_cache() {

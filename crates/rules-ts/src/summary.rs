@@ -28,14 +28,17 @@ pub(crate) fn summarize(cx: &Context<'_>) -> Summary {
     let path = cx.path();
     let mut b = Builder::new(Family::Ecma, path, cx.text());
     let tree = cx.tree();
+    let mut flows = true;
     if !tree.errors().is_empty() {
         b.set_flags(flag::INCOMPLETE);
     }
     if is_test(path) {
         b.set_flags(flag::TEST_FILE);
+        flows = false;
     }
     if path.ends_with(".d.ts") || path.ends_with(".d.mts") || path.ends_with(".d.cts") {
         b.set_flags(flag::DECLARATION_FILE);
+        flows = false;
     }
     if flow_file(cx.text()) {
         b.set_flags(flag::OPEN_EXPORTS);
@@ -98,6 +101,9 @@ pub(crate) fn summarize(cx: &Context<'_>) -> Summary {
         });
     if commonjs {
         b.set_flags(flag::OPEN_EXPORTS);
+    }
+    if flows {
+        crate::taint::add_flows(cx, &mut b);
     }
     b.finish()
 }

@@ -1,0 +1,33 @@
+lib/a.py  2 findings
+ ● note  `is` compares with a literal  tx0/python:is-literal
+    ╭─ 2:12  27V7GQD9G
+  2 │     return x is 1
+    │            ^^^^^^
+ ● note  the fallback is never used  tx0/python:long-or
+    ╭─ 5:80  4FGEJTK5B
+  5 │ …, second_argument, third_argument) or fallback_value_for_when_nothing_is_found
+    │                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+main.go  3 findings
+ ✖ error  `x` is assigned to itself  tx0/go:self-assignment
+    ╭─ 5:2  CQ3SNW36J
+  5 │     x = x
+    │     ^^^^^
+  4 │     x := 1
+    │     ^^^^^^ declared here
+    · note: an assignment of a value to itself has no effect
+    · fix (safe): remove the assignment
+    │ -     x = x
+ ▲ warning  `ok` is compared with `true`  tx0/go:bool-literal-comparison
+    ╭─ 6:5  JYCHMMT3A
+  6 │     if ok == true {
+    │        ^^^^^^^^^^
+    · fix (unsafe): use the value itself
+    │ -     if ok == true {
+    │ +     if ok {
+ ▲ warning  the error returned by Close is ignored, so a failed close that loses buffered writes goes unnoticed
+    tx0/go:unchecked-error
+    ╭─ 9:2  3YNC5KVZQ
+  9 │     conn.Close()
+    │     ^^^^^^^^^^^^
+

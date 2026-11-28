@@ -1,6 +1,7 @@
 use std::fs;
 use std::path::Path;
 
+use tx0::console::Console;
 use tx0::{Context, Error, run};
 use tx0_diagnostics::suppress::Date;
 use tx0_testkit::TempDir;
@@ -28,8 +29,11 @@ impl Fixture {
     fn run(&self, args: &[&str]) -> Result<String, Error> {
         let context = Context {
             cache: self.path("cache"),
+            no_cache: false,
+            cache_budget: None,
             timings: false,
             today: Date { year: 2026, month: 6, day: 1 },
+            console: Console::default(),
         };
         let args: Vec<String> = args.iter().map(|a| (*a).to_owned()).collect();
         let mut out = Vec::new();
@@ -112,8 +116,14 @@ fn watch_reports_changes_as_they_happen() {
     let fx = Fixture::new();
     fx.write("a/src/main.go", "package main");
     let root = fx.path("a");
-    let context =
-        Context { cache: fx.path("cache"), timings: false, today: Date { year: 2026, month: 6, day: 1 } };
+    let context = Context {
+        cache: fx.path("cache"),
+        no_cache: false,
+        cache_budget: None,
+        timings: false,
+        today: Date { year: 2026, month: 6, day: 1 },
+        console: Console::default(),
+    };
     let handle = std::thread::spawn(move || {
         let mut out = Vec::new();
         tx0::watch(&root, &context, &mut out, Some(1)).unwrap();
@@ -145,8 +155,14 @@ fn check_reports_findings_and_uses_the_cache() {
         "{first:?}"
     );
 
-    let context =
-        Context { cache: fx.path("cache"), timings: false, today: Date { year: 2026, month: 6, day: 1 } };
+    let context = Context {
+        cache: fx.path("cache"),
+        no_cache: false,
+        cache_budget: None,
+        timings: false,
+        today: Date { year: 2026, month: 6, day: 1 },
+        console: Console::default(),
+    };
     let mut out = Vec::new();
     let _ = run(&["check".into(), fx.arg("a")], &context, &mut out);
     let out = String::from_utf8(out).unwrap();
@@ -190,8 +206,14 @@ fn mcp_serves_tools_to_agents() {
         "not json",
     ];
     let input = requests.join("\n") + "\n";
-    let context =
-        Context { cache: fx.path("cache"), timings: false, today: Date { year: 2026, month: 6, day: 1 } };
+    let context = Context {
+        cache: fx.path("cache"),
+        no_cache: false,
+        cache_budget: None,
+        timings: false,
+        today: Date { year: 2026, month: 6, day: 1 },
+        console: Console::default(),
+    };
     let mut out = Vec::new();
     tx0::mcp::serve(&fx.path("a"), &context, input.as_bytes(), &mut out).unwrap();
     let replies: Vec<tx0_json::Value> =
@@ -242,6 +264,11 @@ fn lsp_reports_findings_for_unsaved_buffers() {
         format!(
             r#"{{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{{"textDocument":{{"uri":"{uri}","languageId":"go","version":1,"text":"package main\n\nfunc main() {{\n\tx := 1\n\tx = x\n\t_ = x\n}}\n"}}}}}}"#
         ),
+        // A request about the first text, so that it is analysed although the change
+        // follows at once.
+        format!(
+            r#"{{"jsonrpc":"2.0","id":3,"method":"textDocument/codeAction","params":{{"textDocument":{{"uri":"{uri}"}},"range":{{"start":{{"line":0,"character":0}},"end":{{"line":9,"character":0}}}},"context":{{"diagnostics":[]}}}}}}"#
+        ),
         format!(
             r#"{{"jsonrpc":"2.0","method":"textDocument/didChange","params":{{"textDocument":{{"uri":"{uri}","version":2}},"contentChanges":[{{"text":"package main\n\nfunc main() {{}}\n"}}]}}}}"#
         ),
@@ -249,17 +276,23 @@ fn lsp_reports_findings_for_unsaved_buffers() {
         r#"{"jsonrpc":"2.0","method":"exit"}"#.to_owned(),
     ];
     let input: String = messages.into_iter().map(frame).collect();
-    let context =
-        Context { cache: fx.path("cache"), timings: false, today: Date { year: 2026, month: 6, day: 1 } };
+    let context = Context {
+        cache: fx.path("cache"),
+        no_cache: false,
+        cache_budget: None,
+        timings: false,
+        today: Date { year: 2026, month: 6, day: 1 },
+        console: Console::default(),
+    };
     let mut out = Vec::new();
-    tx0::lsp::serve(&root, &context, input.as_bytes(), &mut out).unwrap();
+    tx0::lsp::serve(&root, &context, std::io::Cursor::new(input.into_bytes()), &mut out).unwrap();
 
     let mut reader = tx0_rpc::HeaderReader::new(&out[..]);
     let mut replies = Vec::new();
     while let Some(message) = reader.read().unwrap() {
         replies.push(tx0_json::parse(&message).unwrap());
     }
-    assert_eq!(replies.len(), 4, "initialize, two diagnostics, shutdown");
+    assert_eq!(replies.len(), 5, "initialize, two diagnostics, the code action, shutdown: {replies:?}");
     let diagnostics =
         |i: usize| replies[i].get("params").unwrap().get("diagnostics").unwrap().as_array().unwrap().to_vec();
     let first = diagnostics(1);
@@ -270,7 +303,9 @@ fn lsp_reports_findings_for_unsaved_buffers() {
         (start.get("line").unwrap().as_u64(), start.get("character").unwrap().as_u64()),
         (Some(4), Some(1))
     );
-    assert!(diagnostics(2).is_empty(), "the change removed the problem");
+    assert_eq!(replies[2].get("id").unwrap().as_i64(), Some(3), "answered with the first analysis");
+    assert!(diagnostics(3).is_empty(), "the change removed the problem");
+    assert_eq!(replies[4].get("id").unwrap().as_i64(), Some(2), "shutdown is answered last");
 }
 
 #[test]
@@ -295,8 +330,14 @@ fn check_since_reports_only_new_code() {
     assert!(
         matches!(fx.run(&["check", &fx.arg("a")]), Err(Error::Gate(ref failed)) if failed == &["findings 3 > 0".to_owned()])
     );
-    let context =
-        Context { cache: fx.path("cache"), timings: false, today: Date { year: 2026, month: 6, day: 1 } };
+    let context = Context {
+        cache: fx.path("cache"),
+        no_cache: false,
+        cache_budget: None,
+        timings: false,
+        today: Date { year: 2026, month: 6, day: 1 },
+        console: Console::default(),
+    };
     let mut out = Vec::new();
     let result = run(&["check".into(), fx.arg("a"), "--since".into(), "HEAD".into()], &context, &mut out);
     assert!(
@@ -342,5 +383,9 @@ fn rules_run_only_on_files_of_their_language() {
     let running: Vec<&str> =
         listing.lines().filter(|l| l.contains("  runs ")).map(|l| l.split(' ').next().unwrap()).collect();
     assert!(running.contains(&"tx0/python:self-assignment"), "{listing}");
-    assert!(running.iter().all(|id| id.starts_with("tx0/python:")), "{running:?}");
+    // The rules that look at every text file run too.
+    assert!(
+        running.iter().all(|id| id.starts_with("tx0/python:") || id.starts_with("tx0/secrets:")),
+        "{running:?}"
+    );
 }

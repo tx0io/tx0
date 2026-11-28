@@ -11,7 +11,7 @@ use tx0_index::{Entry, Stat};
 use tx0_rule::{Analysis, Context, LanguagePack, Rule};
 use tx0_testkit::{Gen, check};
 
-use super::{Request, cache_key, encode, rules_key};
+use super::{Request, RulesKey, cache_key, encode, rules_key};
 
 fn span(g: &mut Gen) -> Span {
     let start = g.int::<u32>();
@@ -232,7 +232,15 @@ fn key(inputs: &Inputs) -> Fingerprint {
         tool_version: inputs.tool,
     };
     let facts: Vec<Option<String>> = inputs.facts.iter().map(|f| f.map(str::to_owned)).collect();
-    cache_key(&request, &pack, &entry.path, entry.content, None, rules_key(&rules), &facts)
+    cache_key(
+        &request,
+        &pack,
+        &entry.path,
+        entry.content,
+        None,
+        RulesKey { pack: rules_key(&rules), overlays: None },
+        &facts,
+    )
 }
 
 #[test]
@@ -309,10 +317,11 @@ fn a_text_is_checked_as_the_file_would_be() {
         threads: 1,
         tool_version: "test",
     };
-    let checker = crate::Checker::new(vec![tx0_go_rules::pack()]);
+    let checker = crate::Checker::with_memory(vec![tx0_go_rules::pack()], 1 << 20);
     let from_text = checker.check_text(&request, "main.go", text).unwrap();
     assert_eq!(from_text.findings.len(), 1);
-    // The analysis of the text is remembered under the key of a file with that content.
+    // A checker with memory remembers the analysis of the text under the key of a file with
+    // that content.
     let from_file = checker.check(&request).unwrap();
     assert_eq!((from_file.checked, from_file.cached), (1, 1));
     assert_eq!(from_text.findings, from_file.findings);
@@ -430,4 +439,62 @@ fn project_facts_come_from_the_nearest_file_up_to_the_root() {
     assert_eq!(facts("x.go"), [Some("1".to_owned()), None]);
     std::fs::remove_file(dir.path().join("version.txt")).unwrap();
     assert_eq!(facts("a/x.go"), [None, None], "nothing above the root is read");
+}
+
+#[test]
+fn memory_stays_within_its_budget_and_keeps_what_is_used() {
+    let memory = crate::Memory { budget: 1000, generations: std::sync::Mutex::default() };
+    let key = |i: u8| Fingerprint::from_bytes([i; 32]);
+    for i in 0..100 {
+        memory.insert(key(i), Analysis::default(), 100);
+        // The first one is used all the time, so it stays.
+        assert!(memory.get(key(0)).is_some(), "after {i}");
+        let g = memory.generations.lock().unwrap();
+        let held: usize = g.current.values().chain(g.previous.values()).map(|(_, w)| w).sum();
+        assert!(held <= 1000, "{held} bytes held");
+    }
+    assert!(memory.get(key(1)).is_none(), "an old entry was dropped");
+    memory.insert(key(200), Analysis::default(), 600);
+    assert!(memory.get(key(200)).is_none(), "an entry larger than half the budget is not kept");
+}
+
+#[test]
+fn a_shared_extension_goes_to_the_pack_with_more_files_of_its_own() {
+    let go = tx0_go_rules::pack;
+    let first = LanguagePack { extensions: &["a", "h"], rules: Vec::new(), ..go() };
+    let second = LanguagePack { extensions: &["b", "h"], rules: Vec::new(), ..go() };
+    let checker = crate::Checker::new(vec![first, second]);
+    let entry = |path: &str| Entry {
+        path: path.into(),
+        stat: Stat { size: 0, mtime_ns: 0, ctime_ns: 0, inode: 0 },
+        content: Fingerprint::from_bytes([0; 32]),
+    };
+    let chosen = |files: &[Entry]| {
+        let shares = checker.shares(files);
+        checker.pack_shared("x.h", &shares).unwrap().extensions[0]
+    };
+    assert_eq!(chosen(&[]), "a", "the first on a tie");
+    assert_eq!(chosen(&[entry("1.b"), entry("2.b"), entry("3.a"), entry("x.h")]), "b");
+    assert_eq!(chosen(&[entry("1.a"), entry("2.b"), entry("3.a")]), "a");
+    assert!(checker.pack_shared("x.c", &[0, 0]).is_none());
+}
+
+#[test]
+fn a_configured_dialect_chooses_the_pack_of_its_family() {
+    let named = |name: &'static str, extensions: &'static [&'static str]| {
+        let go = tx0_go_rules::pack();
+        let language = Box::leak(Box::new(tx0_syntax::Language { name, ..*go.language }));
+        LanguagePack { language, extensions, rules: Vec::new(), ..go }
+    };
+    let checker = crate::Checker::new(vec![named("x", &["x"]), named("x-y", &["xy"]), named("z", &["z"])]);
+    let mut config = Config::default();
+    let chosen = |config: &Config, path: &str| checker.pack_for(path, config).map(|p| p.language.name);
+    assert_eq!(chosen(&config, "a.x"), Some("x"));
+    assert_eq!(chosen(&config, "a.xy"), Some("x-y"));
+    config.dialects.insert("x".to_owned(), "y".to_owned());
+    assert_eq!(chosen(&config, "a.x"), Some("x-y"));
+    assert_eq!(chosen(&config, "a.z"), Some("z"));
+    config.dialects.insert("x".to_owned(), "unknown".to_owned());
+    assert_eq!(chosen(&config, "a.x"), Some("x"), "an unknown dialect leaves the pack as found");
+    assert_eq!(chosen(&config, "a.md"), None);
 }

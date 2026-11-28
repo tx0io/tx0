@@ -1,0 +1,36 @@
+ tx0  shop tier strict  · ▲ 3  3 findings in 2 files · 1 new                                                             ⠸ checking
+ <enter> open the rule <← →> level           <tab> sections        <:> command           <?> help
+ <space> on, off       </> search rules      <esc> back            <g> go to             <q> quit
+╭ Settings ────────╮╭ Rules /self-assignment go 1 ─────────────────────────────────────────────────────────────────────────────────╮
+│ General          ││ Every installed rule: turn it on or off, set its level and parameters.                                       │
+│ Rules            ││                                                                                                              │
+│ Overrides        ││ ✓ go:self-assignment warning  tier default    a value is assigned to itself                                  │
+│ Duplicates       ││                                                                                                              │
+│ Gate             ││                                                                                                              │
+│ Coverage         ││                                                                                                              │
+│                  ││                                                                                                              │
+│                  ││                                                                                                              │
+│                  ││                                                                                                              │
+│                  ││                                                                                                              │
+│                  ││                                                                                                              │
+│                  ││                                                                                                              │
+│                  ││                                                                                                              │
+│                  ││                                                                                                              │
+│                  ││                                                                                                              │
+│                  ││                                                                                                              │
+│                  ││                                                                                                              │
+│                  ││                                                                                                              │
+│                  ││                                                                                                              │
+│                  ││                                                                                                              │
+│                  ││                                                                                                              │
+│                  ││                                                                                                              │
+│                  ││                                                                                                              │
+│                  ││                                                                                                              │
+│                  ││                                                                                                              │
+│                  ││                                                                                                              │
+│                  ││                                                                                                              │
+│                  ││ a value is assigned to itself                                                                                │
+│                  ││                                                                                                              │
+│ tx0.toml         ││                                                                                                              │
+╰──────────────────╯╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+ Overview › Settings                                                                     Filtered to 0 rows. Esc clears the filter.

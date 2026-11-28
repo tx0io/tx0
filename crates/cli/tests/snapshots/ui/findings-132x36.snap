@@ -1,0 +1,36 @@
+ tx0  shop tier strict  · ▲ 3  3 findings in 2 files · 1 new                      Checked 2 files in 4.4 ms  ● watching for changes
+ <enter> open </> filter   <s> suppress <a> actions  <:> command  <,> settings <?> help
+ <esc> back   <f> fix      <e> editor   <tab> code   <g> go to    <r> recheck  <q> quit
+╭ p.go 1 ──────────────────────────────────────────────────╮╭ Code ─ p.go:7 ───────────────────────────────────────────────────────╮
+│ ▲      7 go:redundant-break ✓ this `break` is redundant: ││  1 │ package p                                                       │
+│                                                          ││  2 │                                                                 │
+│                                                          ││  3 │ func f(x int, ok bool) int {                                    │
+│                                                          ││  4 │     switch x {                                                  │
+│                                                          ││  5 │     case 1:                                                     │
+│                                                          ││  6 │         x++                                                     │
+│                                                          ││  7 ▲         break                                                   │
+│                                                          ││    │         ^^^^^ ▲ this `break` is redundant: a case ends by itself│
+│                                                          ││    │ fix (safe): remove the `break`                                  │
+│                                                          ││    -         break                                                   │
+│                                                          ││  8 │     }                                                           │
+│                                                          ││  9 ▲     if ok == true {   ▲ the comparison with `true` can be left o│
+│                                                          ││ 10 │         return 1                                                │
+│                                                          ││ 11 │     }                                                           │
+│                                                          ││ 12 │     return x                                                    │
+│                                                          ││ 13 │ }                                                               │
+│                                                          ││ 14 │                                                                 │
+│                                                          ││                                                                      │
+│                                                          ││                                                                      │
+│                                                          ││                                                                      │
+│                                                          ││                                                                      │
+│                                                          ││                                                                      │
+│                                                          ││                                                                      │
+│                                                          ││                                                                      │
+│                                                          ││                                                                      │
+│                                                          ││                                                                      │
+│                                                          ││                                                                      │
+│                                                          ││                                                                      │
+│                                                          ││                                                                      │
+│                                                          ││                                                                      │
+╰──────────────────────────────────────────────────────────╯╰──────────────────────────────────────────────────────────────────────╯
+ Overview › Maintainability › p.go

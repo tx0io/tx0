@@ -1,0 +1,36 @@
+ tx0  shop tier strict  · ▲ 3  3 findings in 2 files · 1 new                      Checked 2 files in 4.4 ms  ● watching for changes
+ <↑↓> pick   <esc> close
+ <enter> run
+╭ main.go 1 ───────────────────────────────────────────────╮╭ Code ─ main.go:5 ────────────────────────────────────────────────────╮
+│ ▲      5 go:self-assignment `x` is assigned to itself    ││  1 │ package main                                                    │
+│                                                          ││  2 │                                                                 │
+│                                                          ││  3 │ func main() {                                                   │
+│                                                          ││  4 │     x := 1                                                      │
+│                                                          ││  5 ▲     x = x                                                       │
+│                                                          ││    │     ^^^^^ ▲ `x` is assigned to itself                           │
+│                                       ╭ go:self-assignment · actions ───────────────────╮                                        │
+│                                       │ s  Suppress here, with a reason                 │                                        │
+│                                       │ e  Open in $EDITOR at the line                  │                                        │
+│                                       │ y  Copy the finding's id                        │                                        │
+│                                       │ o  Turn go:self-assignment off in main.go       │                                        │
+│                                       │ p  Turn go:self-assignment off for the project  │                                        │
+│                                       │ n  Lower its level to note, for the project     │                                        │
+│                                       │ i  Show the rule in the settings                │                                        │
+│                                       ╰─────────────────────────────────────────────────╯                                        │
+│                                                          ││                                                                      │
+│                                                          ││                                                                      │
+│                                                          ││                                                                      │
+│                                                          ││                                                                      │
+│                                                          ││                                                                      │
+│                                                          ││                                                                      │
+│                                                          ││                                                                      │
+│                                                          ││                                                                      │
+│                                                          ││                                                                      │
+│                                                          ││                                                                      │
+│                                                          ││                                                                      │
+│                                                          ││                                                                      │
+│                                                          ││                                                                      │
+│                                                          ││                                                                      │
+│                                                          ││                                                                      │
+╰──────────────────────────────────────────────────────────╯╰──────────────────────────────────────────────────────────────────────╯
+ Overview › main.go

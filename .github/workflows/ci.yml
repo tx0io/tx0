@@ -70,3 +70,26 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: cargo xtask bench
+
+  # A check with nothing changed, timed on each system and written to the job summary, so
+  # that a slow path on one platform shows next to the others. The budget only catches
+  # gross regressions; runners vary too much for more.
+  platform-speed:
+    name: platform speed (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15, windows-2025]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: prometheus/prometheus
+          ref: v3.0.0
+          path: bench-tree
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo xtask bench warm bench-tree --runs 15 --budget-ms 3000

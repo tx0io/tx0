@@ -5,24 +5,30 @@
 
 use std::fmt;
 use std::fs;
-use std::io::{self, Write};
+use std::io::{self, BufReader, Write};
 use std::path::{Path, PathBuf};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 mod agents;
 mod atomic;
 mod changes;
 mod check;
+pub mod console;
 mod coverage;
+pub mod daemon;
 mod explain;
 mod fix;
 mod gate;
 mod last;
+mod live;
 pub mod lsp;
 pub mod mcp;
 mod newcode;
+mod progress;
 mod quality;
+mod remote;
 mod report;
+mod reuse;
 mod suppress;
 mod ui;
 
@@ -49,7 +55,9 @@ commands:
                          0 shows all
     --root DIR           the root of the tree; by default the nearest directory above
                          the first PATH with tx0.toml or .git
-  fix [PATH...]          apply the fixes that keep behaviour
+    --push               then push the findings of the tree to the tx0 server, as
+                         `tx0 push` does; takes its options too
+  fix [PATH...]         apply the fixes that keep behaviour
     --unsafe             also apply fixes that may change behaviour
     --finding ID         apply the fix of this finding only, safe or not; may be repeated
     --dry-run            write nothing
@@ -93,16 +101,45 @@ commands:
   tree [PATH] [--depth N]
                          show the fingerprints of PATH and its directories
   diff A B               list the files that differ between two directories
-  watch [PATH]           keep the index of PATH current and show changes as they happen
+  watch [PATH]           keep the findings of PATH current and show changes as they happen;
+                         in a terminal, keys act on them (q quit, r recheck, c clear,
+                         f fix safe, o open in $EDITOR, u switch to tx0 ui)
+    --live               show all current findings on the whole screen
   ui [PATH...]           browse the findings in the terminal and act on them; they follow
                          the files as they change (`tx0 ui --help` lists the keys)
     --tier T             use tier T instead of the one in tx0.toml
   lsp [PATH]             run a language server that shows findings in the editor as you type
   mcp [PATH]             serve tools for coding agents over stdio (Model Context Protocol)
+  cache [stats|prune] [--budget SIZE]
+                         show the size of the cache, or shrink it to SIZE (such as 500M or
+                         2G; by default TX0_CACHE_BUDGET or 20G), keeping what was used
+  daemon [PATH] [--idle DURATION]
+                         keep the index of PATH in memory and answer check, hook, fix,
+                         suppress and explain for it, until no request came for DURATION
+                         (such as 30s or 10m; 10m by default); `tx0` asks a running daemon
+                         and works alone otherwise. TX0_DAEMON=1 starts one on demand,
+                         TX0_DAEMON=0 never asks one
+  login [URL]            log in to a tx0 server (by default https://app.tx0.io) in the
+                         browser and keep the token in the system keychain
+    --no-browser         only print the address and the code
+  logout [URL]           revoke and forget the token of a server
+  whoami [URL]           show the account of the token
+  push [PATH]            send the findings of the last check to the tx0 server, as a delta
+                         when the server has the previous push; checks first if the tree
+                         changed since. Source code is sent only when both [server]
+                         snippets in tx0.toml and the server's policy allow it
+    --project ORG/NAME   the project on the server, instead of [server] project
+    --branch NAME        the branch, when git and CI do not say
+    --dry-run            print what would be sent and send nothing
   help                   show this text
 
 options:
   --timings              print how long each step took, on standard error
+  --no-cache             analyse every file again, without reading or storing analyses
+  --color WHEN           auto (default), always or never; auto uses colors and a line of
+                         progress in a terminal, and follows NO_COLOR and CLICOLOR_FORCE
+
+environment: TX0_CACHE is the cache directory, TX0_CACHE_BUDGET its size (default 20G).
 
 exit codes: 0 success; 1 findings fail the gate; 2 usage or configuration error;
 3 tx0 could not run. `tx0 hook` exits with 2 when it reports findings and 1 when it fails.
@@ -112,9 +149,15 @@ exit codes: 0 success; 1 findings fail the gate; 2 usage or configuration error;
 #[derive(Clone, Debug)]
 pub struct Context {
     pub cache: PathBuf,
+    /// Analyse every file again, without reading or storing analyses.
+    pub no_cache: bool,
+    /// The size the cache is kept within, in bytes; the store's default if `None`.
+    pub cache_budget: Option<u64>,
     pub timings: bool,
     /// The date suppressions are measured against.
     pub today: Date,
+    /// What the terminal can show; the default is no terminal, and plain output.
+    pub console: console::Console,
 }
 
 #[derive(Debug)]
@@ -155,6 +198,44 @@ impl fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
+/// What the `tx0` command prints on standard error for an error.
+#[must_use]
+pub fn error_text(error: &Error) -> String {
+    match error {
+        // The report on standard output already says why.
+        Error::Gate(_) => String::new(),
+        Error::Config(..) | Error::Feedback(_) => error.to_string(),
+        Error::Usage(_) => format!("{error}\n"),
+        Error::Invalid(_) | Error::Io(..) | Error::Hook(_) => format!("tx0: {error}\n"),
+    }
+}
+
+/// The current date in UTC, the only place where the clock is read for suppressions.
+#[must_use]
+pub fn today() -> Date {
+    let seconds =
+        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+    civil_date(i64::try_from(seconds / 86_400).unwrap_or(0))
+}
+
+/// The proleptic Gregorian date of a day counted from 1970-01-01.
+fn civil_date(days: i64) -> Date {
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = yoe + era * 400 + i64::from(month <= 2);
+    Date {
+        year: u16::try_from(year).unwrap_or(u16::MAX),
+        month: u8::try_from(month).unwrap_or(1),
+        day: u8::try_from(day).unwrap_or(1),
+    }
+}
+
 /// The exit code for an error, as documented in [`USAGE`].
 #[must_use]
 pub fn exit_code(error: &Error) -> u8 {
@@ -173,7 +254,13 @@ pub fn exit_code(error: &Error) -> u8 {
 pub fn run(args: &[String], context: &Context, out: &mut dyn Write) -> Result<(), Error> {
     let mut args: Vec<&str> = args.iter().map(String::as_str).collect();
     let timings = take_flag(&mut args, "--timings") || context.timings;
-    let context = Context { timings, ..context.clone() };
+    let no_cache = take_flag(&mut args, "--no-cache") || context.no_cache;
+    let mut context = Context { no_cache, timings, ..context.clone() };
+    if let Some(name) = take_text(&mut args, "--color")? {
+        context.console.choice = console::ColorChoice::parse(name).ok_or_else(|| {
+            Error::Usage(format!("unknown color choice `{name}`, expected auto, always or never"))
+        })?;
+    }
     let start = Instant::now();
     let result = command(&args, &context, out);
     if timings {
@@ -214,9 +301,17 @@ fn command(args: &[&str], context: &Context, out: &mut dyn Write) -> Result<(), 
         ["check", rest @ ..] => {
             let mut rest = rest.to_vec();
             let options = report::Options::parse(&mut rest)?;
+            let push = if take_flag(&mut rest, "--push") {
+                Some(remote::PushOptions::parse(&mut rest)?)
+            } else {
+                None
+            };
             let root = take_text(&mut rest, "--root")?;
             let target = Target::find(&paths(&rest)?, root)?;
-            check::run(&target, &options, &context, out)
+            check::run(&target, &options, push.as_ref(), &context, out)
+        }
+        [command @ ("login" | "logout" | "whoami" | "push"), rest @ ..] => {
+            remote_command(command, rest, &context, out)
         }
         ["metrics", rest @ ..] => quality::metrics(rest, &context, out),
         ["coverage", rest @ ..] => coverage::run(rest, &context, out),
@@ -288,10 +383,33 @@ fn command(args: &[&str], context: &Context, out: &mut dyn Write) -> Result<(), 
             write(out.write_all(ui::HELP.as_bytes()))
         }
         ["ui", rest @ ..] => ui_command(rest, &context),
-        ["watch", rest @ ..] => watch(&one_path(rest)?, &context, out, None),
-        ["lsp", rest @ ..] => lsp::serve(&canonical(&one_path(rest)?)?, &context, io::stdin().lock(), out),
+        ["watch", rest @ ..] => watch_command(rest, &context, out),
+        ["lsp", rest @ ..] => {
+            lsp::serve(&canonical(&one_path(rest)?)?, &context, BufReader::new(io::stdin()), out)
+        }
         ["mcp", rest @ ..] => mcp::serve(&mcp_root(rest)?, &context, io::stdin().lock(), out),
+        ["cache", rest @ ..] => cache(rest, &context, out),
+        ["daemon", rest @ ..] => daemon_command(rest, &context),
         [command, ..] => Err(Error::Usage(format!("unknown command or arguments: {command}"))),
+    }
+}
+
+/// The commands that talk to a tx0 server.
+fn remote_command(command: &str, rest: &[&str], context: &Context, out: &mut dyn Write) -> Result<(), Error> {
+    let mut rest = rest.to_vec();
+    match command {
+        "login" => {
+            let browser = !take_flag(&mut rest, "--no-browser");
+            remote::login(one_arg(&rest)?, browser, out)
+        }
+        "logout" => remote::logout(one_arg(&rest)?, out),
+        "whoami" => remote::whoami(one_arg(&rest)?, out),
+        _ => {
+            let options = remote::PushOptions::parse(&mut rest)?;
+            let root = take_text(&mut rest, "--root")?;
+            let target = Target::find(&[], root.or(one_arg(&rest)?))?;
+            remote::push(&target, &options, context, out)
+        }
     }
 }
 
@@ -310,6 +428,18 @@ fn suppress_command(rest: &[&str], context: &Context, out: &mut dyn Write) -> Re
     suppress::run(&target, id, reason, until, context, out)
 }
 
+/// `tx0 watch [--live]`: the views with keys in a terminal, else the log of index changes.
+fn watch_command(rest: &[&str], context: &Context, out: &mut dyn Write) -> Result<(), Error> {
+    let mut rest = rest.to_vec();
+    let live = take_flag(&mut rest, "--live");
+    let path = one_path(&rest)?;
+    if context.console.interactive() {
+        live::run(&path, live, context)
+    } else {
+        watch(&path, context, out, None)
+    }
+}
+
 /// `tx0 ui` with its options.
 fn ui_command(rest: &[&str], context: &Context) -> Result<(), Error> {
     let mut rest = rest.to_vec();
@@ -323,6 +453,35 @@ fn ui_command(rest: &[&str], context: &Context) -> Result<(), Error> {
     let root = take_text(&mut rest, "--root")?;
     let target = Target::find(&paths(&rest)?, root)?;
     ui::run(&target, &ui::Options { tier }, context)
+}
+
+/// `tx0 cache [stats|prune] [--budget SIZE]`.
+fn cache(args: &[&str], context: &Context, out: &mut dyn Write) -> Result<(), Error> {
+    let mut rest = args.to_vec();
+    let budget = take_text(&mut rest, "--budget")?
+        .map(|text| parse_size(text).ok_or_else(|| Error::Usage(format!("not a size: {text}"))))
+        .transpose()?;
+    match rest.as_slice() {
+        [] | ["stats"] if budget.is_none() => out
+            .write_all(check::cache_stats(context).as_bytes())
+            .map_err(|e| Error::Io(PathBuf::from("<output>"), e)),
+        ["prune"] => check::cache_prune(context, budget, out),
+        _ => Err(Error::Usage("cache takes stats, or prune with an optional --budget".into())),
+    }
+}
+
+/// A size in bytes, with an optional suffix K, M, G or T (powers of 1024).
+#[must_use]
+pub fn parse_size(text: &str) -> Option<u64> {
+    let text = text.trim();
+    let (digits, shift) = match text.char_indices().last()? {
+        (i, 'k' | 'K') => (&text[..i], 10),
+        (i, 'm' | 'M') => (&text[..i], 20),
+        (i, 'g' | 'G') => (&text[..i], 30),
+        (i, 't' | 'T') => (&text[..i], 40),
+        _ => (text, 0),
+    };
+    digits.trim().parse::<u64>().ok()?.checked_mul(1 << shift)
 }
 
 pub(crate) fn take_flag(args: &mut Vec<&str>, flag: &str) -> bool {
@@ -359,6 +518,33 @@ pub(crate) fn take_value(args: &mut Vec<&str>, name: &str) -> Result<Option<usiz
     Ok(Some(parsed))
 }
 
+/// `tx0 daemon [PATH] [--idle DURATION]`.
+fn daemon_command(args: &[&str], context: &Context) -> Result<(), Error> {
+    let mut rest = args.to_vec();
+    let detach = take_flag(&mut rest, "--detach");
+    let idle = take_text(&mut rest, "--idle")?.map_or(Ok(Duration::from_secs(600)), duration)?;
+    let target = Target::find(&paths(&rest)?, None)?;
+    daemon::serve(&target.root, idle, detach, context)
+}
+
+/// A duration such as `30s`, `10m` or `1h`; a bare number counts minutes.
+fn duration(text: &str) -> Result<Duration, Error> {
+    let (number, unit) = match text.char_indices().find(|(_, c)| !c.is_ascii_digit()) {
+        Some((i, _)) => text.split_at(i),
+        None => (text, "m"),
+    };
+    let seconds = match unit {
+        "s" => 1,
+        "m" => 60,
+        "h" => 3600,
+        _ => 0,
+    };
+    match number.parse::<u64>() {
+        Ok(n) if seconds > 0 => Ok(Duration::from_secs(n * seconds)),
+        _ => Err(Error::Usage(format!("`{text}` is not a duration such as 30s, 10m or 1h"))),
+    }
+}
+
 /// The arguments that remain after the options were taken. Anything that looks like an
 /// option is not a path: a mistyped option would otherwise be reported as a missing file. A
 /// path that starts with `-` can be written as `./-name`.
@@ -386,6 +572,15 @@ fn mcp_root(args: &[&str]) -> Result<PathBuf, Error> {
         )));
     }
     Ok(root)
+}
+
+/// The one optional argument of a command, such as a URL.
+fn one_arg<'a>(args: &[&'a str]) -> Result<Option<&'a str>, Error> {
+    match paths(args)?.as_slice() {
+        [] => Ok(None),
+        [arg] => Ok(Some(arg)),
+        _ => Err(Error::Usage("expected at most one argument".into())),
+    }
 }
 
 /// The one optional path of a command.
@@ -452,6 +647,15 @@ pub(crate) fn within(scope: &[String], path: &str) -> bool {
         })
 }
 
+/// After a message that took long to handle, and so likely freed much memory, gives free
+/// memory back to the system, so that a waiting server stays small. Quick messages, such as
+/// the edits of a typing user, skip it.
+pub(crate) fn release_after(started: Instant) {
+    if started.elapsed() >= std::time::Duration::from_millis(20) {
+        tx0_sys::heap::release_free_memory();
+    }
+}
+
 /// Times a step and reports it on standard error if asked to.
 /// With the processor time, which a busy machine does not inflate as much as the elapsed time.
 pub(crate) fn timed<T>(context: &Context, step: &str, f: impl FnOnce() -> T) -> T {
@@ -471,7 +675,9 @@ pub(crate) fn timed<T>(context: &Context, step: &str, f: impl FnOnce() -> T) -> 
 /// The state kept for one root: its index file and the probe that gives the scan clock.
 ///
 /// The probe has to be on the same file system as the files. It lives next to the index when
-/// the cache is on that file system, and in the repository's `.git` directory otherwise.
+/// the cache is on that file system; otherwise there is none, and the index takes the system
+/// clock with a margin. Nothing is ever written into the tree. A cache directory that cannot
+/// be written leaves the index in memory for one run.
 pub(crate) struct State {
     pub(crate) index: PathBuf,
     /// The findings of the last check, for comparing with the next one.
@@ -480,21 +686,28 @@ pub(crate) struct State {
 }
 
 impl State {
-    pub(crate) fn for_root(root: &Path, context: &Context) -> Result<Self, Error> {
+    pub(crate) fn for_root(root: &Path, context: &Context) -> Self {
         let key = Fingerprint::of("tx0 cli root v1", &root.to_string_lossy().into_owned());
         let name = &key.to_hex()[..20];
         // Sandboxes of coding agents and read-only home directories in CI often allow
         // writing only the workspace and the temporary directory. The state is a cache, so
         // it moves there rather than failing the command.
         let primary = context.cache.join("roots").join(name);
-        let dir = match writable(&primary, "clock") {
-            Ok(()) => primary,
-            Err(error) => {
-                let user = std::env::var("USER").or_else(|_| std::env::var("USERNAME")).unwrap_or_default();
-                let fallback = std::env::temp_dir().join(format!("tx0-{user}")).join("roots").join(name);
-                writable(&fallback, "clock").map_err(|_| Error::Io(primary, error))?;
-                fallback
+        let dir = if writable(&primary, "clock").is_ok() {
+            primary
+        } else {
+            let user = std::env::var("USER").or_else(|_| std::env::var("USERNAME")).unwrap_or_default();
+            let fallback = std::env::temp_dir().join(format!("tx0-{user}")).join("roots").join(name);
+            if writable(&fallback, "clock").is_err() {
+                // Nothing can be written: the index lives in memory for this run and takes
+                // the system clock.
+                return Self {
+                    index: primary.join("index"),
+                    last: primary.join("last"),
+                    probe: PathBuf::new(),
+                };
             }
+            fallback
         };
         let git = root.join(".git");
         let probe = if same_device(root, &dir) || !git.is_dir() || writable(&git, "tx0-clock").is_err() {
@@ -502,7 +715,7 @@ impl State {
         } else {
             git.join("tx0-clock")
         };
-        Ok(Self { index: dir.join("index"), last: dir.join("last"), probe })
+        Self { index: dir.join("index"), last: dir.join("last"), probe }
     }
 
     pub(crate) fn load(&self) -> Index {
@@ -512,8 +725,21 @@ impl State {
     /// Writes the index through a file of its own, so processes saving at once do not take
     /// each other's files away.
     pub(crate) fn save(&self, index: &Index) -> Result<(), Error> {
-        atomic::replace(&self.index, &index.encode(), false).map_err(|e| Error::Io(self.index.clone(), e))
+        write_index(&self.index, &index.encode())
     }
+
+    /// Writes the index on a thread of its own and returns the thread, so that a large
+    /// index being written holds up nothing else.
+    pub(crate) fn save_in_background(&self, index: &Index) -> std::thread::JoinHandle<Result<(), Error>> {
+        let (path, bytes) = (self.index.clone(), index.encode());
+        std::thread::spawn(move || write_index(&path, &bytes))
+    }
+}
+
+/// Replaces the index file through a file of its own, so readers see the old or the new and
+/// processes saving at once do not take each other's files away.
+fn write_index(path: &Path, bytes: &[u8]) -> Result<(), Error> {
+    atomic::replace(path, bytes, false).map_err(|e| Error::Io(path.to_owned(), e))
 }
 
 /// Whether the file `name` can be written in `dir`, which is created if need be. The file
@@ -537,12 +763,12 @@ fn same_device(_: &Path, _: &Path) -> bool {
     false
 }
 
-fn canonical(path: &Path) -> Result<PathBuf, Error> {
-    fs::canonicalize(path).map_err(|e| Error::Io(path.to_owned(), e))
+pub(crate) fn canonical(path: &Path) -> Result<PathBuf, Error> {
+    tx0_sys::path::canonicalize(path).map_err(|e| Error::Io(path.to_owned(), e))
 }
 
 pub(crate) fn refreshed(root: &Path, context: &Context) -> Result<(Index, Changes), Error> {
-    let state = State::for_root(root, context)?;
+    let state = State::for_root(root, context);
     let mut index = timed(context, "load index", || state.load());
     let changes = timed(context, "refresh", || index.refresh(root, &state.probe))
         .map_err(|e| Error::Io(root.to_owned(), e))?;
@@ -626,12 +852,12 @@ pub fn watch(
     batches: Option<usize>,
 ) -> Result<(), Error> {
     let root = canonical(path)?;
-    let state = State::for_root(&root, context)?;
+    let state = State::for_root(&root, context);
     let io_error = |e| Error::Io(root.clone(), e);
     let options = Options::default();
     let mut index = state.load();
     index.refresh_with(&root, &state.probe, options).map_err(io_error)?;
-    state.save(&index)?;
+    let _ = state.save(&index);
     let mut scope = Scope::new(&root, options);
     let mut watcher = Watcher::new(&root).map_err(io_error)?;
     watch_below(&mut watcher, &mut scope, "").map_err(io_error)?;
@@ -639,30 +865,33 @@ pub fn watch(
     writeln!(out, "watching {} files in {} directories", index.entries().len(), watcher.len())
         .map_err(output)?;
     out.flush().map_err(output)?;
+    // The scan read and hashed every file on all cores; what it freed is not needed while
+    // waiting.
+    tx0_sys::heap::release_free_memory();
 
     let mut remaining = batches;
+    // The index is written when the changes pause, on a thread of its own, so a burst of
+    // saves is answered at once and writing a large index never holds up the next change.
+    let mut unsaved = false;
+    let mut saving: Option<std::thread::JoinHandle<Result<(), Error>>> = None;
+    let finish = |saving: Option<std::thread::JoinHandle<Result<(), Error>>>| {
+        saving.map_or(Ok(()), |thread| thread.join().unwrap_or(Ok(())))
+    };
     while remaining != Some(0) {
-        let events = watcher.wait().map_err(io_error)?;
+        let events = if unsaved { watcher.wait_for(QUIET) } else { watcher.wait() }.map_err(io_error)?;
+        if events.is_empty() {
+            if unsaved {
+                finish(saving.take())?;
+                saving = Some(state.save_in_background(&index));
+                unsaved = false;
+                tx0_sys::heap::release_free_memory();
+            }
+            continue;
+        }
         let start = Instant::now();
-        let structural = events.iter().any(|event| match event {
-            Event::Rescan => true,
-            Event::Changed { path, is_dir } => *is_dir || path.rsplit('/').next() == Some(".gitignore"),
-        });
-        let changes = if structural {
-            // New directories, moved trees or changed rules: look at everything again.
-            scope = Scope::new(&root, options);
-            watch_below(&mut watcher, &mut scope, "").map_err(io_error)?;
-            index.refresh_with(&root, &state.probe, options).map_err(io_error)?
-        } else {
-            let paths: Vec<String> = events
-                .into_iter()
-                .filter_map(|event| match event {
-                    Event::Changed { path, .. } => Some(path),
-                    Event::Rescan => None,
-                })
-                .collect();
-            index.refresh_paths(&mut scope, &paths).map_err(io_error)?
-        };
+        let changes =
+            apply_events(&mut watcher, &mut scope, &mut index, &root, &state.probe, options, events)
+                .map_err(io_error)?;
         let elapsed = start.elapsed();
         if changes.is_empty() {
             continue;
@@ -674,11 +903,50 @@ pub fn watch(
         }
         writeln!(out, "  index updated in {:.2} ms", elapsed.as_secs_f64() * 1000.0).map_err(output)?;
         out.flush().map_err(output)?;
-        state.save(&index)?;
+        unsaved = true;
         remaining = remaining.map(|n| n - 1);
+    }
+    finish(saving)?;
+    if unsaved {
+        state.save(&index)?;
     }
     Ok(())
 }
+
+/// Brings the index up to date with a batch of change notifications.
+pub(crate) fn apply_events(
+    watcher: &mut Watcher,
+    scope: &mut Scope,
+    index: &mut Index,
+    root: &Path,
+    probe: &Path,
+    options: Options,
+    events: Vec<Event>,
+) -> io::Result<Changes> {
+    let structural = events.iter().any(|event| match event {
+        Event::Rescan => true,
+        Event::Changed { path, is_dir } => *is_dir || path.rsplit('/').next() == Some(".gitignore"),
+    });
+    if structural {
+        // New directories, moved trees or changed rules: look at everything again.
+        *scope = Scope::new(root, options);
+        watch_below(watcher, scope, "")?;
+        let changes = index.refresh_with(root, probe, options);
+        tx0_sys::heap::release_free_memory();
+        return changes;
+    }
+    let paths: Vec<String> = events
+        .into_iter()
+        .filter_map(|event| match event {
+            Event::Changed { path, .. } => Some(path),
+            Event::Rescan => None,
+        })
+        .collect();
+    index.refresh_paths(scope, &paths)
+}
+
+/// How long `tx0 watch` waits for more changes before it writes the index.
+const QUIET: std::time::Duration = std::time::Duration::from_millis(150);
 
 /// Watches `dir` and every directory below it that belongs to the tree.
 pub(crate) fn watch_below(watcher: &mut Watcher, scope: &mut Scope, dir: &str) -> io::Result<()> {
@@ -742,4 +1010,17 @@ fn init(root: &Path, out: &mut dyn Write) -> Result<(), Error> {
         "\nnext:\n  tx0 check                  check the tree\n  tx0 check --since main     only findings that are new since main\n\neditors: run `tx0 lsp` as the language server\nagents:  add `tx0 mcp` as a tool server, for example `claude mcp add tx0 -- tx0 mcp`;\n         `tx0 init --agents` prints hooks and configuration for more clients\n"
     )
     .map_err(output)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::civil_date;
+    use tx0_diagnostics::suppress::Date;
+
+    #[test]
+    fn days_become_dates() {
+        assert_eq!(civil_date(0), Date { year: 1970, month: 1, day: 1 });
+        assert_eq!(civil_date(11_016), Date { year: 2000, month: 2, day: 29 });
+        assert_eq!(civil_date(20_783), Date { year: 2026, month: 11, day: 26 });
+    }
 }

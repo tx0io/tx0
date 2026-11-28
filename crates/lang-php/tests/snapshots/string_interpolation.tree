@@ -1,0 +1,238 @@
+SOURCE_FILE 0..585
+  INLINE_HTML_STMT 0..5
+    OPEN_TAG 0..5 "<?php"
+  EXPR_STMT 6..51
+    ASSIGN_EXPR 6..50
+      VARIABLE 6..12
+        VAR_NAME 6..12 "$plain"
+      EQ 13..14 "="
+      LITERAL 15..50
+        STRING 15..50 "\"no interpolation \\$here or {here}\""
+    SEMICOLON 50..51 ";"
+  EXPR_STMT 52..79
+    ASSIGN_EXPR 52..78
+      VARIABLE 52..59
+        VAR_NAME 52..59 "$single"
+      EQ 60..61 "="
+      LITERAL 62..78
+        STRING 62..78 "'single $quoted'"
+    SEMICOLON 78..79 ";"
+  EXPR_STMT 80..176
+    ASSIGN_EXPR 80..175
+      VARIABLE 80..87
+        VAR_NAME 80..87 "$simple"
+      EQ 88..89 "="
+      INTERPOLATED_STRING 90..175
+        DQUOTE 90..91 "\""
+        STRING_FRAGMENT 91..97 "Hello "
+        VARIABLE 97..102
+          VAR_NAME 97..102 "$name"
+        STRING_FRAGMENT 102..109 ", item "
+        INDEX_EXPR 109..117
+          VARIABLE 109..114
+            VAR_NAME 109..114 "$list"
+          L_BRACK 114..115 "["
+          LITERAL 115..116
+            INT 115..116 "0"
+          R_BRACK 116..117 "]"
+        STRING_FRAGMENT 117..122 " and "
+        INDEX_EXPR 122..131
+          VARIABLE 122..126
+            VAR_NAME 122..126 "$map"
+          L_BRACK 126..127 "["
+          LITERAL 127..130
+            IDENT 127..130 "key"
+          R_BRACK 130..131 "]"
+        STRING_FRAGMENT 131..136 " and "
+        INDEX_EXPR 136..144
+          VARIABLE 136..140
+            VAR_NAME 136..140 "$map"
+          L_BRACK 140..141 "["
+          VARIABLE 141..143
+            VAR_NAME 141..143 "$k"
+          R_BRACK 143..144 "]"
+        STRING_FRAGMENT 144..149 " and "
+        INDEX_EXPR 149..158
+          VARIABLE 149..154
+            VAR_NAME 149..154 "$list"
+          L_BRACK 154..155 "["
+          PREFIX_EXPR 155..157
+            MINUS 155..156 "-"
+            LITERAL 156..157
+              INT 156..157 "1"
+          R_BRACK 157..158 "]"
+        STRING_FRAGMENT 158..163 " and "
+        PROPERTY_FETCH 163..173
+          VARIABLE 163..167
+            VAR_NAME 163..167 "$obj"
+          ARROW 167..169 "->"
+          IDENT 169..173 "prop"
+        STRING_FRAGMENT 173..174 "!"
+        DQUOTE 174..175 "\""
+    SEMICOLON 175..176 ";"
+  EXPR_STMT 177..272
+    ASSIGN_EXPR 177..271
+      VARIABLE 177..185
+        VAR_NAME 177..185 "$complex"
+      EQ 186..187 "="
+      INTERPOLATED_STRING 188..271
+        DQUOTE 188..189 "\""
+        STRING_FRAGMENT 189..196 "Total: "
+        INTERPOLATION 196..213
+          CURLY_OPEN 196..197 "{"
+          METHOD_CALL 197..212
+            VARIABLE 197..203
+              VAR_NAME 197..203 "$order"
+            ARROW 203..205 "->"
+            IDENT 205..210 "total"
+            ARG_LIST 210..212
+              L_PAREN 210..211 "("
+              R_PAREN 211..212 ")"
+          R_BRACE 212..213 "}"
+        STRING_FRAGMENT 213..218 " for "
+        INTERPOLATION 218..238
+          CURLY_OPEN 218..219 "{"
+          INDEX_EXPR 219..237
+            INDEX_EXPR 219..234
+              VARIABLE 219..225
+                VAR_NAME 219..225 "$items"
+              L_BRACK 225..226 "["
+              LITERAL 226..233
+                STRING 226..233 "'first'"
+              R_BRACK 233..234 "]"
+            L_BRACK 234..235 "["
+            LITERAL 235..236
+              INT 235..236 "0"
+            R_BRACK 236..237 "]"
+          R_BRACE 237..238 "}"
+        STRING_FRAGMENT 238..243 " and "
+        INTERPOLATION 243..252
+          DOLLAR_BRACE 243..245 "${"
+          NAME_EXPR 245..251
+            IDENT 245..251 "legacy"
+          R_BRACE 251..252 "}"
+        STRING_FRAGMENT 252..257 " and "
+        INTERPOLATION 257..270
+          DOLLAR_BRACE 257..259 "${"
+          BINARY_EXPR 259..269
+            NAME_EXPR 259..263
+              IDENT 259..263 "expr"
+            DOT 264..265 "."
+            LITERAL 266..269
+              STRING 266..269 "'x'"
+          R_BRACE 269..270 "}"
+        DQUOTE 270..271 "\""
+    SEMICOLON 271..272 ";"
+  EXPR_STMT 273..315
+    ASSIGN_EXPR 273..314
+      VARIABLE 273..280
+        VAR_NAME 273..280 "$nested"
+      EQ 281..282 "="
+      INTERPOLATED_STRING 283..314
+        DQUOTE 283..284 "\""
+        STRING_FRAGMENT 284..290 "outer "
+        INTERPOLATION 290..308
+          CURLY_OPEN 290..291 "{"
+          INDEX_EXPR 291..307
+            VARIABLE 291..293
+              VAR_NAME 291..293 "$a"
+            L_BRACK 293..294 "["
+            INTERPOLATED_STRING 294..306
+              DQUOTE 294..295 "\""
+              STRING_FRAGMENT 295..301 "inner "
+              INTERPOLATION 301..305
+                CURLY_OPEN 301..302 "{"
+                VARIABLE 302..304
+                  VAR_NAME 302..304 "$b"
+                R_BRACE 304..305 "}"
+              DQUOTE 305..306 "\""
+            R_BRACK 306..307 "]"
+          R_BRACE 307..308 "}"
+        STRING_FRAGMENT 308..313 " done"
+        DQUOTE 313..314 "\""
+    SEMICOLON 314..315 ";"
+  EXPR_STMT 316..406
+    ASSIGN_EXPR 316..405
+      VARIABLE 316..324
+        VAR_NAME 316..324 "$heredoc"
+      EQ 325..326 "="
+      HEREDOC 327..405
+        HEREDOC_START 327..334 "<<<EOT\n"
+        STRING_FRAGMENT 334..344 "    Name: "
+        VARIABLE 344..349
+          VAR_NAME 344..349 "$name"
+        STRING_FRAGMENT 349..361 "\n    Value: "
+        INTERPOLATION 361..377
+          CURLY_OPEN 361..362 "{"
+          METHOD_CALL 362..376
+            VARIABLE 362..366
+              VAR_NAME 362..366 "$obj"
+            ARROW 366..368 "->"
+            IDENT 368..371 "get"
+            ARG_LIST 371..376
+              L_PAREN 371..372 "("
+              LITERAL 372..375
+                STRING 372..375 "'x'"
+              R_PAREN 375..376 ")"
+          R_BRACE 376..377 "}"
+        STRING_FRAGMENT 377..398 "\n      Indented line\n"
+        HEREDOC_END 398..405 "    EOT"
+    SEMICOLON 405..406 ";"
+  EXPR_STMT 407..460
+    ASSIGN_EXPR 407..459
+      VARIABLE 407..414
+        VAR_NAME 407..414 "$nowdoc"
+      EQ 415..416 "="
+      HEREDOC 417..459
+        HEREDOC_START 417..426 "<<<'EOT'\n"
+        STRING_FRAGMENT 426..456 "Raw $text {$not} interpolated\n"
+        HEREDOC_END 456..459 "EOT"
+    SEMICOLON 459..460 ";"
+  EXPR_STMT 461..531
+    ASSIGN_EXPR 461..530
+      VARIABLE 461..465
+        VAR_NAME 461..465 "$sql"
+      EQ 466..467 "="
+      BINARY_EXPR 468..530
+        HEREDOC 468..517
+          HEREDOC_START 468..477 "<<<\"SQL\"\n"
+          STRING_FRAGMENT 477..508 "SELECT * FROM users WHERE id = "
+          INTERPOLATION 508..513
+            CURLY_OPEN 508..509 "{"
+            VARIABLE 509..512
+              VAR_NAME 509..512 "$id"
+            R_BRACE 512..513 "}"
+          STRING_FRAGMENT 513..514 "\n"
+          HEREDOC_END 514..517 "SQL"
+        DOT 518..519 "."
+        LITERAL 520..530
+          STRING 520..530 "' LIMIT 1'"
+    SEMICOLON 530..531 ";"
+  EXPR_STMT 532..563
+    ASSIGN_EXPR 532..562
+      VARIABLE 532..536
+        VAR_NAME 532..536 "$cmd"
+      EQ 537..538 "="
+      SHELL_EXEC 539..562
+        BACKTICK 539..540 "`"
+        STRING_FRAGMENT 540..545 "grep "
+        VARIABLE 545..553
+          VAR_NAME 545..553 "$pattern"
+        STRING_FRAGMENT 553..554 " "
+        INTERPOLATION 554..561
+          CURLY_OPEN 554..555 "{"
+          VARIABLE 555..560
+            VAR_NAME 555..560 "$file"
+          R_BRACE 560..561 "}"
+        BACKTICK 561..562 "`"
+    SEMICOLON 562..563 ";"
+  EXPR_STMT 564..584
+    ASSIGN_EXPR 564..583
+      VARIABLE 564..570
+        VAR_NAME 564..570 "$empty"
+      EQ 571..572 "="
+      HEREDOC 573..583
+        HEREDOC_START 573..580 "<<<EOT\n"
+        HEREDOC_END 580..583 "EOT"
+    SEMICOLON 583..584 ";"
+  EOF 585..585 ""

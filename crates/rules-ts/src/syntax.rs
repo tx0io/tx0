@@ -653,6 +653,11 @@ pub(crate) fn own_descendants(node: SyntaxNode<'_>) -> Vec<SyntaxNode<'_>> {
     out
 }
 
+/// The node child of the parent that comes right before a node.
+pub(crate) fn previous_sibling(node: SyntaxNode<'_>) -> Option<SyntaxNode<'_>> {
+    node.parent()?.children().take_while(|c| *c != node).last()
+}
+
 /// The innermost function around a node, as listed in [`FUNCTIONS`].
 pub(crate) fn enclosing_function(node: SyntaxNode<'_>) -> Option<SyntaxNode<'_>> {
     node.ancestors().find(|a| FUNCTIONS.contains(&a.kind()))

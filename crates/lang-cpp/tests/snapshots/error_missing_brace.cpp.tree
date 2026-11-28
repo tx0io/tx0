@@ -1,0 +1,93 @@
+TRANSLATION_UNIT 0..170
+  NAMESPACE_DEF 0..151
+    NAMESPACE_KW 0..9 "namespace"
+    NAME 10..13
+      IDENT 10..13 "app"
+    DECLARATION_LIST 14..151
+      L_BRACE 14..15 "{"
+      FUNCTION_DEF 17..79
+        SPECIFIERS 17..20
+          INT_KW 17..20 "int"
+        FUNCTION_DECLARATOR 21..33
+          NAME 21..26
+            IDENT 21..26 "first"
+          PARAM_LIST 26..33
+            L_PAREN 26..27 "("
+            PARAM 27..32
+              SPECIFIERS 27..30
+                INT_KW 27..30 "int"
+              NAME 31..32
+                IDENT 31..32 "x"
+            R_PAREN 32..33 ")"
+        COMPOUND_STMT 34..79
+          L_BRACE 34..35 "{"
+          IF_STMT 38..79
+            IF_KW 38..40 "if"
+            L_PAREN 41..42 "("
+            BINARY_EXPR 42..47
+              NAME_REF 42..43
+                IDENT 42..43 "x"
+              GT 44..45 ">"
+              LITERAL 46..47
+                INT_LITERAL 46..47 "0"
+            R_PAREN 47..48 ")"
+            COMPOUND_STMT 49..79
+              L_BRACE 49..50 "{"
+              RETURN_STMT 55..64
+                RETURN_KW 55..61 "return"
+                NAME_REF 62..63
+                  IDENT 62..63 "x"
+                SEMICOLON 63..64 ";"
+              RETURN_STMT 67..77
+                RETURN_KW 67..73 "return"
+                PREFIX_EXPR 74..76
+                  MINUS 74..75 "-"
+                  NAME_REF 75..76
+                    IDENT 75..76 "x"
+                SEMICOLON 76..77 ";"
+              R_BRACE 78..79 "}"
+      DECLARATION 81..121
+        SPECIFIERS 81..120
+          CLASS_SPEC 81..120
+            CLASS_KW 81..86 "class"
+            NAME 87..93
+              IDENT 87..93 "Second"
+            MEMBER_LIST 94..120
+              L_BRACE 94..95 "{"
+              ACCESS_SPEC 97..104
+                PUBLIC_KW 97..103 "public"
+                COLON 103..104 ":"
+              DECLARATION 107..118
+                SPECIFIERS 107..111
+                  VOID_KW 107..111 "void"
+                INIT_DECLARATOR 112..117
+                  FUNCTION_DECLARATOR 112..117
+                    NAME 112..115
+                      IDENT 112..115 "run"
+                    PARAM_LIST 115..117
+                      L_PAREN 115..116 "("
+                      R_PAREN 116..117 ")"
+                SEMICOLON 117..118 ";"
+              R_BRACE 119..120 "}"
+        SEMICOLON 120..121 ";"
+      FUNCTION_DEF 123..148
+        SPECIFIERS 123..126
+          INT_KW 123..126 "int"
+        FUNCTION_DECLARATOR 127..134
+          NAME 127..132
+            IDENT 127..132 "third"
+          PARAM_LIST 132..134
+            L_PAREN 132..133 "("
+            R_PAREN 133..134 ")"
+        COMPOUND_STMT 135..148
+          L_BRACE 135..136 "{"
+          RETURN_STMT 137..146
+            RETURN_KW 137..143 "return"
+            LITERAL 144..145
+              INT_LITERAL 144..145 "3"
+            SEMICOLON 145..146 ";"
+          R_BRACE 147..148 "}"
+      R_BRACE 150..151 "}"
+  LINE_COMMENT 153..169 "// namespace app"
+  EOF 170..170 ""
+error 81..86: expected `}`

@@ -12,7 +12,7 @@ const GO_BAD: &str = "package main\n\nfunc main() {\n\tx := 1\n\tx = x\n\t_ = x\
 const GO_GOOD: &str = "package main\n\nfunc main() {}\n";
 
 /// One file per language pack, each with one finding of the default tier.
-const EVERY_LANGUAGE: [(&str, &str, &str); 7] = [
+const EVERY_LANGUAGE: [(&str, &str, &str); 11] = [
     ("a.go", GO_BAD, "tx0/go:self-assignment"),
     ("a.py", "def f(x):\n    x = x\n    return x\n", "tx0/python:self-assignment"),
     ("a.js", "function f(x) {\n  x = x;\n  return x;\n}\n", "tx0/ts:self-assignment"),
@@ -24,6 +24,18 @@ const EVERY_LANGUAGE: [(&str, &str, &str); 7] = [
         "tx0/java:self-assignment",
     ),
     ("a.c", "#include <stdio.h>\n\nvoid f(void) {\n  char b[8];\n  gets(b);\n}\n", "tx0/c:gets"),
+    ("a.php", "<?php\nfunction f($x)\n{\n    $x = $x;\n    return $x;\n}\n", "tx0/php:self-assignment"),
+    ("a.rs", "pub fn f(mut x: i32) -> i32 {\n    x = x;\n    x\n}\n", "tx0/rust:self-assignment"),
+    (
+        "a.cs",
+        "class A\n{\n    int F(int x)\n    {\n        x = x;\n        return x;\n    }\n}\n",
+        "tx0/csharp:self-assignment",
+    ),
+    (
+        "a.kt",
+        "fun f(y: Int): Int {\n    var x = y\n    x = x\n    return x\n}\n",
+        "tx0/kotlin:self-assignment",
+    ),
 ];
 
 #[test]
@@ -390,7 +402,18 @@ fn rules_lists_every_pack_and_what_runs_on_a_path() {
     let run = project.tx0(&["rules"]);
     assert_eq!(run.code, Some(0));
     let ids: Vec<&str> = run.stdout.lines().map(|l| l.split_whitespace().next().unwrap()).collect();
-    for pack in ["tx0/go:", "tx0/python:", "tx0/ts:", "tx0/java:", "tx0/c:"] {
+    for pack in [
+        "tx0/go:",
+        "tx0/python:",
+        "tx0/ts:",
+        "tx0/java:",
+        "tx0/c:",
+        "tx0/php:",
+        "tx0/rust:",
+        "tx0/csharp:",
+        "tx0/kotlin:",
+        "tx0/secrets:",
+    ] {
         assert!(ids.iter().any(|id| id.starts_with(pack)), "{pack}");
     }
     let mut sorted = ids.clone();
@@ -415,9 +438,22 @@ fn rules_lists_every_pack_and_what_runs_on_a_path() {
         .filter(|l| l.contains("  runs "))
         .map(|l| l.split(' ').next().unwrap())
         .collect();
-    assert!(!runs.is_empty() && runs.iter().all(|id| id.starts_with("tx0/python:")), "{runs:?}");
+    assert!(runs.iter().any(|id| id.starts_with("tx0/python:")), "{runs:?}");
+    assert!(
+        runs.iter().all(|id| id.starts_with("tx0/python:") || id.starts_with("tx0/secrets:")),
+        "{runs:?}"
+    );
+    // Only the rules that look at every text file run on a file of no language.
     let other = project.tx0(&["rules", "--path", "README.md"]);
-    assert!(!other.stdout.contains("  runs "), "no rule runs on a file of no language");
+    let runs: Vec<&str> = other
+        .stdout
+        .lines()
+        .filter(|l| l.contains("  runs "))
+        .map(|l| l.split(' ').next().unwrap())
+        .collect();
+    assert!(!runs.is_empty() && runs.iter().all(|id| id.starts_with("tx0/secrets:")), "{runs:?}");
+    let image = project.tx0(&["rules", "--path", "logo.png"]);
+    assert!(!image.stdout.contains("  runs "), "no rule runs on an image");
 }
 
 #[test]
@@ -512,51 +548,67 @@ fn a_second_run_reads_from_the_cache() {
     }
     let first = project.tx0(&["check"]);
     assert!(
-        first
-            .stdout
-            .ends_with("7 findings in 7 files; 7 files checked, 0 from the cache, 0 findings suppressed\n"),
+        first.stdout.ends_with(
+            "11 findings in 11 files; 11 files checked, 0 from the cache, 0 findings suppressed\n"
+        ),
         "{}",
         first.stdout
     );
     let second = project.tx0(&["check"]);
     assert!(
-        second.stdout.ends_with("7 files checked, 7 from the cache, 0 findings suppressed\n"),
+        second.stdout.ends_with("11 files checked, 11 from the cache, 0 findings suppressed\n"),
         "{}",
         second.stdout
     );
-    assert_eq!(first.stdout, second.stdout.replace("7 from the cache", "0 from the cache"));
+    assert_eq!(first.stdout, second.stdout.replace("11 from the cache", "0 from the cache"));
 
     project.write("a.go", GO_GOOD);
     let third = project.tx0(&["check"]);
     assert!(
-        third
-            .stdout
-            .ends_with("6 findings in 6 files; 7 files checked, 6 from the cache, 0 findings suppressed\n"),
+        third.stdout.ends_with(
+            "10 findings in 10 files; 11 files checked, 10 from the cache, 0 findings suppressed\n"
+        ),
         "{}",
         third.stdout
     );
 }
 
 #[test]
-fn a_cache_held_by_another_process_is_skipped() {
+fn a_cache_another_process_writes_is_used() {
     let project = Project::new();
     project.write("main.go", GO_BAD);
     assert_eq!(project.tx0(&["check"]).code, Some(1));
     let store =
         tx0_store::SegmentStore::open(&project.cache().join("store"), tx0_store::Config::default()).unwrap();
+    store.put(b"written by another process").unwrap();
     for _ in 0..2 {
         let run = project.tx0(&["check"]);
         assert_eq!(run.code, Some(1), "{run:?}");
-        assert!(
-            run.stdout.ends_with(
-                "1 findings in 1 files; 1 files checked, 0 from the cache, 0 findings suppressed\n"
-            ),
-            "{}",
-            run.stdout
-        );
+        assert!(run.stdout.contains("1 files checked, 1 from the cache"), "{}", run.stdout);
     }
     drop(store);
-    assert!(project.tx0(&["check"]).stdout.contains("1 from the cache"));
+    let fresh = project.tx0(&["check", "--no-cache"]);
+    assert!(fresh.stdout.contains("1 files checked, 0 from the cache"), "{}", fresh.stdout);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_cache_that_cannot_be_written_is_read() {
+    use std::os::unix::fs::PermissionsExt;
+    let project = Project::new();
+    project.write("main.go", GO_BAD);
+    assert_eq!(project.tx0(&["check"]).code, Some(1));
+    let read_only = |mode| {
+        for dir in [project.cache(), project.cache().join("store"), project.cache().join("store/segments")] {
+            std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(mode)).unwrap();
+        }
+    };
+    read_only(0o555);
+    project.write("other.go", GO_BAD);
+    let run = project.tx0(&["check"]);
+    read_only(0o755);
+    assert_eq!(run.code, Some(1), "{run:?}");
+    assert!(run.stdout.contains("2 files checked, 1 from the cache"), "{}", run.stdout);
 }
 
 #[test]

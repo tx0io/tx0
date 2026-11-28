@@ -22,30 +22,48 @@ ordered by tier.
 | default | `tx0/go:old-tls-version` | warning | security, cwe-326 | a TLS configuration allows SSL 3.0, TLS 1.0 or TLS 1.1 |
 | default | `tx0/go:small-rsa-key` | warning | security, cwe-326 | an RSA key is generated with fewer than 2048 bits |
 | recommended | `tx0/go:archive-entry-path` | warning | security, cwe-22 | the name of an archive entry is joined to a directory without checking that it stays inside |
+| recommended | `tx0/go:constant-cipher-key` | warning | security, cwe-321 | a cipher or MAC is keyed with bytes written in the program |
 | recommended | `tx0/go:constant-iv` | warning | security, cwe-329 | data is encrypted with an initialization vector or nonce that is the same every time |
 | recommended | `tx0/go:constant-salt` | warning | security, cwe-760 | a password is hashed with a salt written into the program, the same for every password |
+| recommended | `tx0/go:cors-any-origin` | warning | security, cwe-942 | a response allows every origin, or the origin the request names, to read it |
+| recommended | `tx0/go:file-server-root` | warning | security, cwe-552 | files are served from the root or the working directory |
 | recommended | `tx0/go:fixed-temp-path` | warning | security, cwe-377 | a file is created under a fixed name in a shared temporary directory |
+| recommended | `tx0/go:gob-decodes-request` | warning | security, cwe-502 | the body of an HTTP request is decoded with `encoding/gob`, which is not built for untrusted input |
 | recommended | `tx0/go:goroutine-dump-in-response` | warning | security, cwe-209 | a stack trace is written into an HTTP response |
 | recommended | `tx0/go:insecure-cipher-suite` | warning | security, cwe-327 | a TLS configuration names a cipher suite that is known to be insecure |
 | recommended | `tx0/go:jwt-unverified` | warning | security, cwe-347 | a JSON Web Token is read without checking its signature, or may be unsigned |
+| recommended | `tx0/go:ldap-filter-from-request` | warning | security, cwe-90 | an LDAP search filter contains a value taken from an HTTP request without escaping |
+| recommended | `tx0/go:narrowing-parsed-int` | warning | security, cwe-190 | a parsed integer is converted to a smaller type without a bounds check, so it may wrap |
 | recommended | `tx0/go:open-redirect` | warning | security, cwe-601 | a handler redirects to a location taken from the request without a check |
 | recommended | `tx0/go:password-fast-hash` | warning | security, cwe-916 | a password is hashed with a fast general-purpose hash instead of a password hashing function |
 | recommended | `tx0/go:predictable-secret` | warning | security, cwe-338 | a token, key, password or salt is made from `math/rand`, whose output can be predicted |
+| recommended | `tx0/go:raw-block-encryption` | warning | security, cwe-327 | data is encrypted with a block cipher directly, without a mode of operation |
 | recommended | `tx0/go:request-chosen-member` | warning | security, cwe-470 | a method or field is chosen by reflection with a name taken from an HTTP request |
 | recommended | `tx0/go:request-path-in-file-access` | warning | security, cwe-22 | a file is opened, written or removed at a path taken from an HTTP request without a check |
 | recommended | `tx0/go:request-url-fetched` | warning | security, cwe-918 | a server sends a request to an address taken from an incoming request without a check |
-| recommended | `tx0/go:request-value-in-command` | warning | security, cwe-88 | a program is run with a name or argument taken from an HTTP request without a check |
+| recommended | `tx0/go:request-value-in-command` | warning | security, cwe-78, cwe-88 | a program is run with a name or argument taken from an HTTP request without a check |
 | recommended | `tx0/go:request-value-in-environment` | warning | security, cwe-15 | an environment variable of the process is set from an HTTP request |
+| recommended | `tx0/go:request-value-in-html` | warning | security, cwe-79 | a value taken from an HTTP request is written into an HTML response without escaping |
+| recommended | `tx0/go:request-value-in-page` | warning | security, cwe-79 | a value taken from an HTTP request is written into an HTML response without escaping |
+| recommended | `tx0/go:request-value-in-sql` | warning | security, cwe-89 | the text of an SQL statement contains a value taken from an HTTP request |
+| recommended | `tx0/go:request-value-in-xpath` | warning | security, cwe-643 | an `XPath` expression is built from a value taken from an HTTP request |
+| recommended | `tx0/go:request-value-parsed-as-template` | warning | security, cwe-1336 | the text of a template is taken from an HTTP request |
 | recommended | `tx0/go:secret-in-literal` | warning | security, cwe-798 | a private key or a service token is written into a string literal |
 | recommended | `tx0/go:server-without-timeouts` | warning | security, cwe-400 | an HTTP server is started without a timeout for reading requests |
 | recommended | `tx0/go:shell-command-built` | warning | security, cwe-78 | a command line built at run time is handed to a shell |
 | recommended | `tx0/go:sql-built-from-strings` | warning | security, cwe-89 | an SQL statement passed to a query method is pieced together from strings at run time |
+| recommended | `tx0/go:sql-query-from-request` | warning | security, cwe-89 | the text of an SQL query is built from a value taken from an HTTP request |
 | recommended | `tx0/go:ssh-host-key-ignored` | warning | security, cwe-322 | an SSH client accepts any host key, so it cannot tell the server from an impostor |
 | recommended | `tx0/go:stat-then-create` | warning | security, cwe-367 | a file is created after a separate check that it does not exist, leaving a gap for a race |
+| recommended | `tx0/go:timing-unsafe-mac-compare` | warning | security, cwe-208 | a MAC or signature is compared in time that depends on its content |
+| recommended | `tx0/go:tls-renegotiation` | warning | security, cwe-295 | a TLS client accepts renegotiation from the server any number of times |
 | recommended | `tx0/go:tls-verification-disabled` | warning | security, cwe-295 | a TLS configuration turns off the verification of the server's certificate |
 | recommended | `tx0/go:unbounded-decompression` | warning | security, cwe-409 | everything a decompressing reader produces is copied without a limit |
+| recommended | `tx0/go:unbounded-request-body` | warning | security, cwe-400 | the whole body of an HTTP request is read into memory without a size limit |
 | recommended | `tx0/go:unescaped-template-content` | warning | security, cwe-79 | a value computed at run time is marked as safe HTML, JavaScript or URL content for `html/template` |
 | recommended | `tx0/go:weak-cipher` | warning | security, cwe-327 | data is encrypted with DES, triple DES or RC4, which are broken or too weak |
+| recommended | `tx0/go:weak-elliptic-curve` | warning | security, cwe-326 | a key uses the elliptic curve P-224, which is weaker than current guidance asks |
+| recommended | `tx0/go:weak-password-hashing` | warning | security, cwe-916 | a password hash is computed with a cost or iteration count that makes guessing cheap |
 | recommended | `tx0/go:world-writable-file` | warning | security, cwe-732 | the mode of a file is changed to one that lets every user write to it |
 | strict | `tx0/go:command-from-path` | warning | security, cwe-426 | a program is started by a bare name, so the directories of `PATH` decide which one runs |
 | strict | `tx0/go:cookie-without-protection` | warning | security, cwe-614, cwe-1004 | a cookie is made without `Secure` or without `HttpOnly` |
@@ -55,6 +73,7 @@ ordered by tier.
 | strict | `tx0/go:profiling-endpoint-import` | warning | security, cwe-489 | `net/http/pprof` is imported for its side effect, which adds profiling endpoints to the default server |
 | strict | `tx0/go:request-value-logged` | warning | security, cwe-117 | a value taken from an HTTP request is written to a text log as it is |
 | strict | `tx0/go:rsa-pkcs1v15-encryption` | warning | security, cwe-780 | data is encrypted with RSA and PKCS #1 v1.5 padding, which leaks the plaintext to padding queries |
+| strict | `tx0/go:unauthenticated-cipher-mode` | warning | security, cwe-353 | data is encrypted with a mode that does not detect changes to the ciphertext |
 | strict | `tx0/go:unencrypted-request` | warning | security, cwe-319 | a request is sent to a fixed URL over an unencrypted protocol |
 | strict | `tx0/go:weak-hash` | warning | security, cwe-328 | MD5 or SHA-1 is used, whose collisions can be produced at will |
 
@@ -66,7 +85,10 @@ ordered by tier.
 | default | `tx0/go:always-true-inequality` | warning | bug | a value is tested to differ from one constant or another, which every value does |
 | default | `tx0/go:append-nothing` | warning | bug | `append` is called with a slice and nothing to append |
 | default | `tx0/go:atomic-result-assigned` | warning | bug, concurrency | the result of an atomic add is assigned back to the variable it updated, which is not atomic |
+| default | `tx0/go:benchmark-ignores-n` | warning | bug, test | a benchmark does its work once instead of `b.N` times, so its timing means nothing |
 | default | `tx0/go:benchmark-n-assigned` | warning | bug | a benchmark changes `b.N`, which the testing package sets and divides by |
+| default | `tx0/go:channel-closed-twice` | warning | bug, concurrency | a channel is closed again, or sent on, after it was closed, which panics |
+| default | `tx0/go:command-name-with-arguments` | warning | bug | the name of a program to run contains its arguments, so no such program is found |
 | default | `tx0/go:compare-new-error` | warning | bug | an error is compared with a newly made one, which never equals it |
 | default | `tx0/go:decimal-file-mode` | warning | bug | a file mode is written as a decimal number that reads like octal, such as `644` |
 | default | `tx0/go:defer-before-error-check` | warning | bug | a call on a result is deferred before the error of the call is checked |
@@ -78,12 +100,17 @@ ordered by tier.
 | default | `tx0/go:duplicate-case` | warning | bug | a case of a switch repeats an earlier one |
 | default | `tx0/go:duplicate-condition` | warning | bug | a condition of an if-else chain repeats an earlier one |
 | default | `tx0/go:empty-error-check` | warning | bug | an error is checked but not handled |
+| default | `tx0/go:error-with-success-status` | warning | bug | `http.Error` sends its message with a status that is not an error |
+| default | `tx0/go:errorf-multiple-wrap` | warning | bug | `fmt.Errorf` wraps more than one error in a module for a Go version that supports one |
 | default | `tx0/go:errors-as-target` | warning | bug | `errors.As` is given a target that is nil or not a pointer, and panics |
+| default | `tx0/go:errors-is-swapped` | warning | bug | the arguments of `errors.Is` are swapped, with the sentinel first |
 | default | `tx0/go:fatal-in-goroutine` | warning | bug, concurrency | a test is stopped with `Fatal`, `FailNow` or `Skip` from a goroutine it started |
+| default | `tx0/go:finalizer-keeps-object` | warning | bug | a finalizer captures its own object, which then is never collected |
 | default | `tx0/go:find-all-count-zero` | warning | bug | a `FindAll` method of a regular expression is asked for at most zero matches |
 | default | `tx0/go:foreign-time-layout` | warning | bug | a time layout is written with placeholders such as `YYYY` that Go's `time` package takes literally |
 | default | `tx0/go:format-arguments` | warning | bug | a format and its arguments do not match |
 | default | `tx0/go:function-compared-with-nil` | warning | bug | a declared function is compared with `nil`, which it never is |
+| default | `tx0/go:header-set-after-write` | warning | bug | a response header is set after the status or body was written, so it is never sent |
 | default | `tx0/go:identical-arguments` | warning | bug | a function that compares or replaces is given the same expression twice |
 | default | `tx0/go:identical-branches` | warning | bug | every branch of an if-else is the same |
 | default | `tx0/go:identical-operands` | warning | bug | both operands of an operator are the same |
@@ -91,8 +118,11 @@ ordered by tier.
 | default | `tx0/go:impossible-sign-check` | warning | bug | a length or an unsigned number is compared with zero in a way that is always true or always false |
 | default | `tx0/go:index-at-length` | warning | bug | a slice, array or string is indexed at its length, which is always out of range |
 | default | `tx0/go:ineffective-recover` | warning | bug | `recover` is called where it always returns nil and stops no panic |
+| default | `tx0/go:integer-division-to-zero` | warning | bug | two integer constants are divided, and the smaller by the larger gives 0 |
 | default | `tx0/go:invalid-regexp` | warning | bug | a constant regular expression is not valid in Go's syntax |
+| default | `tx0/go:invalid-status-code` | warning | bug | a response is given a status code that does not have three digits, which panics |
 | default | `tx0/go:invalid-strconv-size` | warning | bug | a `strconv` function is given a base or bit size it does not accept |
+| default | `tx0/go:listen-address-without-port` | warning | bug | a network address has no colon before its port, so the call fails |
 | default | `tx0/go:loop-condition-unchanged` | warning | bug | nothing in a loop changes its condition and nothing leaves it, so it never ends once entered |
 | default | `tx0/go:loop-variable-address` | warning | bug | the address of a range variable is kept beyond its iteration, before Go 1.22, so all copies point to one variable |
 | default | `tx0/go:loop-variable-captured` | warning | bug, concurrency | a goroutine or deferred function reads a loop variable that later iterations change, before Go 1.22 |
@@ -105,88 +135,149 @@ ordered by tier.
 | default | `tx0/go:nan-comparison` | warning | bug | a number is compared with `math.NaN()`, which gives the same result for every number |
 | default | `tx0/go:negative-zero-literal` | warning | bug | `-0.0` is written for negative zero, but the constant is positive zero |
 | default | `tx0/go:nil-context` | warning | bug | `nil` is passed as the parent context to a function of `context`, which panics |
+| default | `tx0/go:nil-context-key` | warning | bug | `context.WithValue` is given a nil key, which panics |
+| default | `tx0/go:nil-map-write` | warning | bug | an element is written to a map that was declared without a value and is nil, which panics |
+| default | `tx0/go:non-canonical-header-key` | warning | bug | a header is looked up in the map under a spelling that `net/http` never stores |
+| default | `tx0/go:parallel-test-sets-env` | warning | bug, test | a test calls both `t.Parallel` and `t.Setenv`, which panics |
+| default | `tx0/go:query-rows-dropped` | warning | bug, resources | the rows of a query are discarded without being closed, which leaks a connection |
 | default | `tx0/go:random-range-one` | warning | bug | a random number is drawn below 1, which always gives 0 |
 | default | `tx0/go:recursive-string-method` | warning | bug | a `String` or `Error` method formats its own receiver with `fmt`, which calls the method again |
+| default | `tx0/go:redirect-status-not-3xx` | warning | bug | `http.Redirect` is given a status code that does not redirect |
 | default | `tx0/go:reflect-value-equality` | warning | bug | two `reflect.Value`s are compared with `==`, which compares their internals rather than the values they hold |
+| default | `tx0/go:removes-system-directory` | warning | bug | a shared system directory, such as the one for temporary files, is removed with everything in it |
 | default | `tx0/go:replace-count-zero` | warning | bug | `strings.Replace` or `bytes.Replace` is told to make no replacements |
+| default | `tx0/go:replacer-odd-arguments` | warning | bug | `strings.NewReplacer` is given an odd number of strings, which panics |
 | default | `tx0/go:return-nil-error` | warning | bug | an error variable is returned in the branch where it was just found to be nil |
+| default | `tx0/go:seek-arguments-swapped` | warning | bug | `Seek` is given the origin as its offset and the offset as its origin |
+| default | `tx0/go:select-run-with-exec` | warning | bug | a `SELECT` is run with `Exec`, which discards the rows it returns |
 | default | `tx0/go:self-assignment` | warning | bug | a value is assigned to itself |
 | default | `tx0/go:shadowed-assertion-else` | warning | bug | the `else` branch of a type assertion uses the new variable, which holds a zero value there |
 | default | `tx0/go:sleep-without-unit` | warning | bug | `time.Sleep` is given a small number without a unit, which counts nanoseconds |
 | default | `tx0/go:slog-unpaired-argument` | warning | bug | a structured log call is given a key without a value |
 | default | `tx0/go:spaced-directive` | warning | bug | a `go:` directive has a space after the slashes, which turns it into a plain comment |
 | default | `tx0/go:split-count-zero` | warning | bug | `strings.SplitN` or `bytes.SplitN` is asked for zero parts and returns nil |
+| default | `tx0/go:status-written-twice` | warning | bug | the status of a response is written a second time, which has no effect |
 | default | `tx0/go:string-of-int` | warning | bug | an integer is converted to a string, which makes a character rather than its digits |
 | default | `tx0/go:struct-tag` | warning | bug | a struct tag is malformed or its fields' names conflict |
 | default | `tx0/go:swapped-assign-operator` | warning | bug | `=+`, `=-` or `=!` is written where `+=`, `-=` or `!=` was likely meant |
+| default | `tx0/go:testmain-skips-run` | warning | bug, test | `TestMain` never calls `m.Run`, so none of the package's tests run |
 | default | `tx0/go:trim-cutset-repeats` | warning | bug | the set of characters given to `Trim`, `TrimLeft` or `TrimRight` repeats a character, as a prefix or suffix would |
 | default | `tx0/go:unbuffered-signal-channel` | warning | bug, concurrency | `signal.Notify` is given a channel without a buffer, so signals that arrive while nobody receives are lost |
 | default | `tx0/go:uncatchable-signal` | warning | bug | a program asks to handle `SIGKILL` or `SIGSTOP`, which never reach it |
 | default | `tx0/go:unconditional-recursion` | warning | bug | a function calls itself before anything could stop it, so it recurses until the stack overflows |
+| default | `tx0/go:unknown-goos-value` | warning | bug | `runtime.GOOS` or `runtime.GOARCH` is compared with a value it never has |
 | default | `tx0/go:unmarshal-non-pointer` | warning | bug | data is decoded into a value that is not a pointer, which cannot receive it |
 | default | `tx0/go:unreachable-code` | warning | bug | code that can never run |
 | default | `tx0/go:use-after-close` | warning | bug, concurrency | a channel is sent to or closed again after it was closed |
+| default | `tx0/go:verb-in-errors-new` | warning | bug | the text given to `errors.New` contains a formatting verb, which is printed as it is |
 | default | `tx0/go:waitgroup-add-in-goroutine` | warning | bug, concurrency | `WaitGroup.Add` is called inside the goroutine it counts |
 | default | `tx0/go:wrong-loop-direction` | warning | bug | a loop steps its counter away from the bound of its condition |
 | default | `tx0/go:wrong-loop-variable` | warning | bug | a loop tests one variable and steps another |
 | recommended | `tx0/go:append-after-make-length` | warning | bug | a slice made with a length is appended to, so the values follow that many zero elements |
-| recommended | `tx0/go:busy-wait` | warning | bug, concurrency, performance | a loop spins on the processor while it waits, with an empty body or a `select` whose `default` does nothing |
+| recommended | `tx0/go:break-in-select-loop` | warning | bug | a `break` in a `select` inside a loop leaves only the `select`, not the loop |
 | recommended | `tx0/go:cancel-not-called-on-path` | warning | bug, resources | the cancel function of a derived context is not called on a path to a `return` |
+| recommended | `tx0/go:client-without-timeout` | warning | bug, reliability | an HTTP client is made without a timeout |
+| recommended | `tx0/go:cond-wait-outside-loop` | warning | bug, concurrency | `sync.Cond.Wait` is called without a loop that checks the condition again |
 | recommended | `tx0/go:constant-condition` | warning | bug | an `if` tests the constant `true` or `false`, so one of its branches never runs |
 | recommended | `tx0/go:context-key-basic-type` | warning | bug | a context value is stored under a key of a predeclared type, which other packages can collide with |
 | recommended | `tx0/go:copied-lock` | warning | bug, concurrency | a value that contains a lock is copied |
 | recommended | `tx0/go:dead-store` | warning | bug, maintainability | a value is assigned to a local variable and replaced or dropped before anything reads it |
-| recommended | `tx0/go:defer-in-loop` | warning | performance, resources | a `defer` inside a loop runs only when the function returns |
+| recommended | `tx0/go:default-http-client` | warning | bug, reliability | a request is sent with the default HTTP client, which never times out |
+| recommended | `tx0/go:duration-times-duration` | warning | bug | a `time.Duration` is multiplied by a unit of time, which scales it a second time |
 | recommended | `tx0/go:empty-critical-section` | warning | bug, concurrency | a lock is released right after it is taken, protecting nothing |
 | recommended | `tx0/go:error-text-comparison` | warning | bug | an error is identified by comparing its message with a constant string |
+| recommended | `tx0/go:errors-is-nil` | warning | bug | `errors.Is` is asked whether an error is nil |
 | recommended | `tx0/go:exit-skips-defer` | warning | bug, resources | the program exits from a function after a `defer`, so the deferred call never runs |
 | recommended | `tx0/go:file-not-closed` | warning | bug, resources | a file is opened and never closed |
 | recommended | `tx0/go:fresh-context-with-parameter` | warning | bug | a function that is given a context starts a new one with `context.Background()` or `context.TODO()` |
 | recommended | `tx0/go:goroutine-stuck-sending` | warning | bug, concurrency, resources | a goroutine sends its result on an unbuffered channel that the function may stop waiting for, and then blocks forever |
+| recommended | `tx0/go:host-port-sprintf` | warning | bug | a network address is formatted as host and port with a colon, which breaks for IPv6 hosts |
 | recommended | `tx0/go:http-error-without-return` | warning | bug | a handler writes an error response and then carries on as if the request had succeeded |
 | recommended | `tx0/go:ignored-error` | warning | bug | the error of a standard library call that changes files, the environment or a value is dropped |
+| recommended | `tx0/go:invisible-character-in-string` | warning | bug | a string literal contains a character that is invisible in the source |
+| recommended | `tx0/go:less-with-or-equal` | warning | bug | a sort's less function compares with `<=` or `>=`, which is not a strict order |
+| recommended | `tx0/go:listen-error-ignored` | warning | bug | the error that ends an HTTP server is dropped, so a failure to serve goes unnoticed |
 | recommended | `tx0/go:lock-held-on-return` | warning | bug, concurrency | a mutex that the function unlocks elsewhere is still locked on a path to a `return` |
 | recommended | `tx0/go:loop-runs-once` | warning | bug | a counting or conditional loop always leaves at the end of its first iteration |
 | recommended | `tx0/go:nil-check-after-use` | warning | bug | a pointer is compared with nil after a field was already read or written through it |
 | recommended | `tx0/go:nil-dereference` | warning | bug | a nil pointer, map or slice is used in a way that panics |
+| recommended | `tx0/go:nil-error-wrapped` | warning | bug | an error is wrapped in the branch where it was found to be nil |
 | recommended | `tx0/go:overwritten-parameter` | warning | bug | a parameter is assigned before its value is read, so the argument is ignored |
+| recommended | `tx0/go:placeholder-count-mismatch` | warning | bug | an SQL statement has a different number of placeholders than the values passed |
+| recommended | `tx0/go:request-context-ignored` | warning | bug | a handler starts work with a new context instead of the context of its request |
+| recommended | `tx0/go:request-without-context` | warning | bug | an outgoing request is made without the context the function was given |
 | recommended | `tx0/go:resource-open-on-return` | warning | bug, resources | a file or connection that the function closes elsewhere is left open on a path to a `return` |
 | recommended | `tx0/go:response-body-not-closed` | warning | bug, resources | the body of an HTTP response is never closed, which keeps its connection from being reused |
 | recommended | `tx0/go:rows-error-unchecked` | warning | bug | rows of a database query or lines of a scanner are read in a loop whose ending error is never checked |
 | recommended | `tx0/go:rows-not-closed` | warning | bug, resources | the rows of a database query are never closed, which holds on to the connection |
 | recommended | `tx0/go:sentinel-error-equality` | warning | bug | an error is compared with `==` to a standard sentinel error that is usually wrapped |
 | recommended | `tx0/go:strings-index-gt-zero` | warning | bug | the result of `strings.Index` is compared with `> 0`, which misses a match at the start |
+| recommended | `tx0/go:tag-on-unexported-field` | warning | bug | an unexported field has an encoding tag, which the encoders never read |
 | recommended | `tx0/go:tick-leak` | warning | bug, resources | `time.Tick` is called in a function that returns, which leaks its ticker before Go 1.23 |
 | recommended | `tx0/go:transaction-not-rolled-back` | warning | bug, resources | a database transaction is started in a function that never rolls it back |
 | recommended | `tx0/go:unchecked-close-write` | warning | bug, resources | the error of closing a file that was written is lost in a `defer` |
 | recommended | `tx0/go:unread-error` | warning | bug | an error returned by a call is stored in a variable and overwritten or dropped before anything reads it |
+| recommended | `tx0/go:value-receiver-field-write` | warning | bug | a method with a value receiver assigns a field of its copy, which the caller never sees |
 | recommended | `tx0/go:writer-not-flushed` | warning | bug, resources | a buffering or compressing writer is never flushed or closed, so its last bytes are lost |
-
-### Performance
-
-| Tier | Rule | Level | Tags | Finds |
-|---|---|---|---|---|
-| recommended | `tx0/go:regexp-in-loop` | warning | performance | a constant regular expression is compiled on every iteration of a loop |
-| strict | `tx0/go:buffer-conversion` | warning | performance | the content of a buffer is converted between string and bytes instead of read in the wanted form |
-| all | `tx0/go:compare-for-equality` | warning | style, performance | the three-way `Compare` of `strings` or `bytes` is used only to test equality |
-| all | `tx0/go:print-of-sprintf` | warning | style, performance | a string formatted with `fmt.Sprintf` is printed right away instead of formatting while printing |
+| recommended | `tx0/go:zero-time-comparison` | warning | bug | a time is compared with `time.Time{}` instead of asking `IsZero` |
+| strict | `tx0/go:omitempty-on-struct` | warning | bug | a struct field is tagged `omitempty`, which never omits a struct value |
+| strict | `tx0/go:swapped-prefix-arguments` | warning | bug | a constant is passed as the string and a variable as the prefix or suffix |
+| strict | `tx0/go:untyped-constant-in-group` | warning | bug | a constant in a group of typed constants has a value but no type, so it is untyped |
 
 ### Maintainability
 
 | Tier | Rule | Level | Tags | Finds |
 |---|---|---|---|---|
+| recommended | `tx0/go:address-dereferenced` | warning | smell | an address is dereferenced right where it is taken, or the reverse, which cancels out |
+| recommended | `tx0/go:builtin-print` | warning | smell | the builtin `print` or `println` is called, which is meant for debugging |
+| recommended | `tx0/go:bytes-compare-for-equality` | warning | smell | `bytes.Compare` is compared with zero only to test equality, which `bytes.Equal` does |
 | recommended | `tx0/go:duplicate-import` | warning | maintainability | a file imports the same package twice under different names |
+| recommended | `tx0/go:error-not-last-result` | warning | smell | a function returns an error before its other results |
+| recommended | `tx0/go:unused-type-parameter` | warning | smell | a function declares a type parameter that it never uses |
+| strict | `tx0/go:bool-return-if` | warning | style | an `if` returns `true` or `false` where the condition could be returned |
+| strict | `tx0/go:comment-without-space` | warning | style | a comment starts right after the slashes, without a space |
 | strict | `tx0/go:context-field` | warning | maintainability | a struct type keeps a `context.Context` in a field |
+| strict | `tx0/go:default-case-in-middle` | warning | style | the `default` case stands between other cases instead of first or last |
 | strict | `tx0/go:deprecated-standard-api` | warning | maintainability | a member of the standard library that its documentation marks as deprecated is used |
+| strict | `tx0/go:dot-import` | warning | style | a package is imported with `.`, which hides where its names come from |
+| strict | `tx0/go:duration-name-with-unit` | warning | style | a `time.Duration` is named after a unit, which suggests a plain number |
 | strict | `tx0/go:empty-branch` | warning | maintainability | a branch of an `if` or `else` is empty and has no comment |
 | strict | `tx0/go:empty-function` | warning | maintainability | a function has an empty body without a comment that says why |
+| strict | `tx0/go:empty-interface-spelled-out` | warning | style | the empty interface is written `interface{}` where `any` names it |
 | strict | `tx0/go:error-not-wrapped` | warning | maintainability | `fmt.Errorf` prints an error with `%v` or `%s`, so callers cannot unwrap it |
+| strict | `tx0/go:error-type-asserted` | warning | smell | an error is inspected with a type assertion, which misses wrapped errors |
+| strict | `tx0/go:error-variable-name` | warning | style | a package-level error variable is not named with the prefix `Err` or `err` |
+| strict | `tx0/go:escaped-regexp-literal` | warning | style | a regular expression is written in a quoted string with doubled backslashes |
+| strict | `tx0/go:exit-outside-main` | warning | smell | a package other than `main` ends the program instead of returning an error |
+| strict | `tx0/go:explicit-zero-value` | warning | style | a variable is declared with a type and the zero value it would have anyway |
+| strict | `tx0/go:exported-embedded-mutex` | warning | smell | an exported struct embeds a mutex, which makes `Lock` and `Unlock` part of its API |
+| strict | `tx0/go:exported-returns-unexported` | warning | smell | an exported function returns a value of an unexported type |
+| strict | `tx0/go:getter-named-get` | warning | style | a getter method is named with the prefix `Get` |
+| strict | `tx0/go:goto-statement` | warning | style | control jumps to a label with `goto` |
+| strict | `tx0/go:guarded-delete` | warning | style | a key is looked up before it is deleted, which `delete` does not need |
 | strict | `tx0/go:identical-functions` | warning | maintainability | two functions of a file have the same parameters, results and body |
+| strict | `tx0/go:increment-by-one` | warning | style | a variable is increased or decreased by 1 with an assignment where `++` or `--` says it |
+| strict | `tx0/go:initialism-case` | warning | style | an initialism in a name is written in mixed case, as `Id` instead of `ID` |
+| strict | `tx0/go:large-interface` | warning | maintainability | an interface declares more methods than the configured maximum |
+| strict | `tx0/go:large-struct` | warning | maintainability | a struct declares more fields than the configured maximum |
+| strict | `tx0/go:manual-copy-loop` | warning | style | a loop copies or appends a slice element by element, which `copy` or `append` does in one call |
+| strict | `tx0/go:manual-map-clear` | warning | style | a map is emptied key by key, which `clear` does in one call |
+| strict | `tx0/go:many-results` | warning | maintainability | a function returns more results than the configured maximum |
+| strict | `tx0/go:naked-return` | warning | maintainability | a long function returns its named results without saying which values they hold |
 | strict | `tx0/go:nested-anonymous-struct` | warning | maintainability | anonymous struct types are nested three levels deep |
 | strict | `tx0/go:nested-switch` | warning | maintainability | a switch is written inside a case of another switch |
+| strict | `tx0/go:nil-check-before-len` | warning | style | a value is checked against nil before its length, which is 0 for nil anyway |
+| strict | `tx0/go:receiver-named-self` | warning | style | a method receiver is named `this` or `self` instead of after its type |
+| strict | `tx0/go:redundant-import-alias` | warning | style | an import is given the name it has anyway |
+| strict | `tx0/go:replace-all-spelled-out` | warning | style | `Replace` is given the count -1, which `ReplaceAll` says by its name |
 | strict | `tx0/go:shadowed-builtin` | warning | maintainability | a declaration reuses the name of a predeclared function or type such as `len`, `copy` or `string` |
+| strict | `tx0/go:sort-via-wrapper-type` | warning | style | a slice is wrapped in a type of `sort` to be sorted, which a function of `sort` does directly |
+| strict | `tx0/go:sprintf-without-arguments` | warning | style | a constant string is formatted without arguments, which gives the string itself |
+| strict | `tx0/go:stuttering-name` | warning | style | an exported name repeats the name of its package |
 | strict | `tx0/go:todo-comment` | note | maintainability | a comment marks work still to be done with `TODO`, `FIXME`, `XXX` or `HACK` |
 | strict | `tx0/go:undocumented-blank-import` | warning | maintainability | a package is imported only for its side effects without a comment that says why |
+| strict | `tx0/go:undocumented-exported` | warning | maintainability | an exported function, method or type has no doc comment |
+| strict | `tx0/go:unused-receiver` | warning | style | a method names its receiver but never uses it |
 | all | `tx0/go:blank-range-variable` | warning | style | a `range` clause names a blank variable that can be left out |
 | all | `tx0/go:bool-literal-comparison` | warning | style | a value is compared with `true` or `false` |
 | all | `tx0/go:complex-condition` | warning | maintainability | a boolean expression chains more `&&` and `\|\|` operators than the configured maximum |
@@ -233,6 +324,22 @@ ordered by tier.
 | all | `tx0/go:ungrouped-parameters` | warning | style | adjacent parameters of the same type each repeat the type instead of sharing it |
 | all | `tx0/go:yoda-condition` | warning | style | a comparison puts the constant before the value it tests |
 
+### Performance
+
+| Tier | Rule | Level | Tags | Finds |
+|---|---|---|---|---|
+| recommended | `tx0/go:busy-wait` | warning | bug, concurrency, performance | a loop spins on the processor while it waits, with an empty body or a `select` whose `default` does nothing |
+| recommended | `tx0/go:defer-in-loop` | warning | performance, resources | a `defer` inside a loop runs only when the function returns |
+| recommended | `tx0/go:lowercase-comparison` | warning | performance | two strings are converted to one case to compare them, where `EqualFold` compares in place |
+| recommended | `tx0/go:range-over-rune-conversion` | warning | performance | a string is converted to runes only to range over them, which ranging over the string does |
+| recommended | `tx0/go:regexp-in-loop` | warning | performance | a constant regular expression is compiled on every iteration of a loop |
+| recommended | `tx0/go:timer-per-iteration` | warning | performance | `time.After` in a `select` inside a loop makes a new timer on every iteration |
+| strict | `tx0/go:buffer-conversion` | warning | performance | the content of a buffer is converted between string and bytes instead of read in the wanted form |
+| strict | `tx0/go:regexp-compiled-per-call` | warning | performance | a constant regular expression is compiled each time a function runs |
+| strict | `tx0/go:string-concat-in-loop` | warning | performance | a string grows by `+=` in a loop, which copies it on every iteration |
+| all | `tx0/go:compare-for-equality` | warning | style, performance | the three-way `Compare` of `strings` or `bytes` is used only to test equality |
+| all | `tx0/go:print-of-sprintf` | warning | style, performance | a string formatted with `fmt.Sprintf` is printed right away instead of formatting while printing |
+
 ## Python
 
 ### Security
@@ -240,20 +347,44 @@ ordered by tier.
 | Tier | Rule | Level | Tags | Finds |
 |---|---|---|---|---|
 | default | `tx0/python:tempfile-mktemp` | warning | security, cwe-377 | `tempfile.mktemp` returns a name another process can take first |
+| recommended | `tx0/python:admin-port-open-to-world` | warning | security, cwe-284 | an AWS CDK security group lets any address reach SSH, RDP or another administration port |
+| recommended | `tx0/python:api-gateway-without-auth` | warning | security, cwe-306 | an AWS CDK API Gateway method is declared with `AuthorizationType.NONE`, so anyone can call it |
+| recommended | `tx0/python:cdk-bucket-open-to-public-grants` | warning | security, cwe-732 | an AWS CDK S3 bucket does not block public access fully, so a later policy or ACL can make it public |
+| recommended | `tx0/python:cdk-public-network-access` | warning | security, cwe-284 | an AWS CDK resource is made reachable from the internet with `publicly_accessible` or a public IP address |
+| recommended | `tx0/python:cdk-storage-unencrypted` | warning | security, cwe-311 | an AWS CDK volume, database, file system, domain, topic, queue or notebook stores data without encryption at rest |
 | recommended | `tx0/python:constant-iv` | warning | security, cwe-329 | data is encrypted with an initialization vector or nonce written in the source |
 | recommended | `tx0/python:constant-salt` | warning | security, cwe-760 | a password is hashed with a salt written in the source |
 | recommended | `tx0/python:cors-any-origin` | warning | security, cwe-942 | cross-origin requests are allowed from every origin |
 | recommended | `tx0/python:csrf-check-off` | warning | security, cwe-352 | protection against cross-site request forgery is turned off for a view or an application |
 | recommended | `tx0/python:django-debug-setting` | warning | security, cwe-489 | a Django settings module turns `DEBUG` on, or allows every host name |
 | recommended | `tx0/python:django-form-all-fields` | warning | security, cwe-915 | a Django model form or serializer exposes every model field with `__all__` or `exclude` |
+| recommended | `tx0/python:empty-database-password` | warning | security, cwe-521 | a database connection is opened with an empty password |
 | recommended | `tx0/python:eval-exec` | warning | security, cwe-95 | `eval` or `exec` runs code that is not a literal |
 | recommended | `tx0/python:flask-debug` | warning | security, cwe-489 | a Flask application is run in debug mode |
+| recommended | `tx0/python:hardcoded-aws-key` | warning | security, cwe-798 | an AWS access key ID or secret access key is written in the source |
 | recommended | `tx0/python:hardcoded-credential` | warning | security, cwe-798 | a password or secret key is written in the source |
+| recommended | `tx0/python:hardcoded-flask-secret` | warning | security, cwe-798 | a Flask application's secret key is written in the source |
+| recommended | `tx0/python:hardcoded-jwt-secret` | warning | security, cwe-798 | a JSON Web Token is signed or checked with a key written in the source |
+| recommended | `tx0/python:ldap-anonymous-bind` | warning | security, cwe-287 | an LDAP connection binds anonymously or with an empty password, so the directory is used without authentication |
+| recommended | `tx0/python:ldap-filter-from-request` | warning | security, cwe-90 | an LDAP search filter contains a value taken from an HTTP request without escaping |
 | recommended | `tx0/python:lxml-entity-expansion` | warning | security, cwe-611 | XML is parsed with `lxml` in a way that expands entities from the document |
 | recommended | `tx0/python:mark-safe-formatted` | warning | security, cwe-79 | `mark_safe` is given a string built by formatting, so the values put into it are not escaped |
+| recommended | `tx0/python:open-redirect` | warning | security, cwe-601 | a handler redirects to a location taken from the request without a check |
 | recommended | `tx0/python:os-system` | warning | security, cwe-78 | `os.system` or `os.popen` runs a command built at run time |
+| recommended | `tx0/python:policy-allows-everything` | warning | security, cwe-732 | an IAM policy statement allows every action, every resource or every principal with `*` |
 | recommended | `tx0/python:predictable-secret` | warning | security, cwe-338 | a token, password or key is made with the predictable `random` module |
+| recommended | `tx0/python:public-temp-path` | warning | security, cwe-377 | a file is opened at a fixed path in a directory that every user can write, such as `/tmp` |
+| recommended | `tx0/python:regex-nested-repetition` | warning | security, cwe-1333, performance | a repeated group of a pattern holds a part that is itself repeated without bound and can match the same text, which backtracks exponentially |
+| recommended | `tx0/python:request-path-in-file-access` | warning | security, cwe-22 | a file is opened, written or resolved at a path taken from an HTTP request without a check |
+| recommended | `tx0/python:request-url-fetched` | warning | security, cwe-918 | a server connects to an address taken from an incoming request without a check |
+| recommended | `tx0/python:request-value-deserialized` | warning | security, cwe-502 | data taken from an HTTP request is deserialized into objects of classes it names |
+| recommended | `tx0/python:request-value-evaluated` | warning | security, cwe-94 | a value taken from an HTTP request is run as code or compiled as a template |
+| recommended | `tx0/python:request-value-in-command` | warning | security, cwe-78 | a process is started with a command taken from an HTTP request |
+| recommended | `tx0/python:request-value-in-page` | warning | security, cwe-79 | a value taken from an HTTP request is written into an HTML response without escaping |
+| recommended | `tx0/python:s3-bucket-without-ssl` | warning | security, cwe-319 | an AWS CDK S3 bucket is defined without `enforce_ssl=True`, so its objects can be read and written over plain HTTP |
+| recommended | `tx0/python:s3-public-acl` | warning | security, cwe-732 | an AWS CDK S3 bucket is given an access control list or grant that opens it to everyone or to every AWS user |
 | recommended | `tx0/python:sql-built-from-strings` | warning | security, cwe-89 | an SQL query is built by formatting values into its text |
+| recommended | `tx0/python:sql-query-from-request` | warning | security, cwe-89 | the text of an SQL query is built from a value taken from an HTTP request |
 | recommended | `tx0/python:ssh-unknown-host-accepted` | warning | security, cwe-295 | a `paramiko` SSH client accepts servers whose host key it does not know |
 | recommended | `tx0/python:subprocess-shell` | warning | security, cwe-78 | a command built at run time is run through the shell |
 | recommended | `tx0/python:tar-extract-without-filter` | warning | security, cwe-22 | a tar archive is extracted without a `filter`, so its members can write outside the target directory |
@@ -265,26 +396,44 @@ ordered by tier.
 | recommended | `tx0/python:weak-cipher` | warning | security, cwe-327 | a broken cipher or the ECB mode encrypts data |
 | recommended | `tx0/python:weak-hash` | warning | security, cwe-328 | MD5 or SHA-1 is used without `usedforsecurity=False` |
 | recommended | `tx0/python:weak-key-size` | warning | security, cwe-326 | an RSA or DSA key is made shorter than 2048 bits |
+| recommended | `tx0/python:weak-password-hasher` | warning | security, cwe-916 | new passwords are hashed with a fast or unsalted scheme such as MD5, or kept as they are |
 | recommended | `tx0/python:weak-tls-version` | warning | security, cwe-326 | an SSL or early TLS version with known attacks is used |
 | recommended | `tx0/python:world-writable-mode` | warning | security, cwe-732 | a file's permissions let every user write it |
+| recommended | `tx0/python:xpath-from-request` | warning | security, cwe-643 | an XPath expression is built from a value taken from an HTTP request |
 | recommended | `tx0/python:yaml-unsafe-load` | warning | security, cwe-502 | YAML is read with a loader that can build any object |
 | strict | `tx0/python:cookie-without-flags` | warning | security, cwe-614, cwe-1004 | a cookie is set without `secure` or without `httponly` |
 | strict | `tx0/python:django-locals-context` | warning | security, cwe-200 | `locals()` is passed as the context of a Django template |
+| strict | `tx0/python:graphiql-explorer-on` | note | security | a GraphQL view is served with its interactive explorer turned on, which publishes the whole schema |
 | strict | `tx0/python:hardcoded-ip-address` | warning | security, cwe-547 | an IP address is written into the source as a string literal |
 | strict | `tx0/python:listen-on-any-address` | warning | security, cwe-200 | a socket or server is given the address `0.0.0.0` or `::` |
+| strict | `tx0/python:request-value-logged` | warning | security, cwe-117 | a value taken from an HTTP request is written to a log as it is |
+| strict | `tx0/python:route-mixes-safe-and-unsafe-methods` | note | security, cwe-352 | one view accepts both a read method such as GET and a write method such as POST |
+| strict | `tx0/python:s3-bucket-without-versioning` | note | security | an AWS CDK S3 bucket is defined without versioning, so an overwrite or delete cannot be undone |
+| strict | `tx0/python:s3-call-without-bucket-owner` | note | security | a boto3 S3 call names a bucket without `ExpectedBucketOwner`, so it would also act on a bucket of the same name in another account |
+| strict | `tx0/python:security-group-open-egress` | note | security | an AWS CDK security group allows all outbound traffic, which lets a compromised instance reach anything |
 | strict | `tx0/python:unencrypted-connection` | warning | security, cwe-319 | a connection is opened with FTP or Telnet, which encrypt nothing |
 
 ### Reliability
 
 | Tier | Rule | Level | Tags | Finds |
 |---|---|---|---|---|
+| default | `tx0/python:array-from-generator` | warning | bug | `numpy.array` is given a generator, which makes a zero-dimensional object array instead of an array of the items |
 | default | `tx0/python:assert-always-true` | warning | bug | an assertion tests a non-empty string or display, which is always true |
 | default | `tx0/python:assert-tuple` | warning | bug | an assertion tests a tuple, which is always true |
+| default | `tx0/python:assertion-after-raising-call` | warning | bug | an assertion is the last statement of a block that expects an exception, so it never runs |
+| default | `tx0/python:assertion-in-try-caught` | warning | bug | a test asserts inside a `try` whose handler catches `AssertionError`, so the assertion can never fail the test |
+| default | `tx0/python:assertion-literal-type-mismatch` | warning | bug | a test compares a string literal with a number literal, or text with bytes, which are never equal |
+| default | `tx0/python:assignment-contradicts-annotation` | warning | bug | a variable annotated with a builtin type is assigned a literal of another type in the same statement |
+| default | `tx0/python:async-lambda-handler` | warning | bug | an AWS Lambda handler taking `event` and `context` is declared `async`, which the Python runtime does not await |
+| default | `tx0/python:busday-weekmask-invalid` | warning | bug | a NumPy business-day function is given a week mask that is not seven days long or names an unknown day |
 | default | `tx0/python:call-arguments-mismatch` | warning | bug | a call does not fit the parameters of a function defined in the same file |
 | default | `tx0/python:callback-arity-mismatch` | warning | bug | a lambda takes a different number of arguments than the builtin calls it with |
+| default | `tx0/python:cancel-scope-without-await` | warning | bug | a timeout or cancel scope wraps code that never awaits, so the timeout can never interrupt it |
+| default | `tx0/python:cloudwatch-reserved-namespace` | warning | bug | custom CloudWatch metrics are published to a namespace starting with `AWS/`, which AWS reserves and rejects |
 | default | `tx0/python:command-string-without-shell` | warning | bug | `subprocess` gets a command line as one string without `shell=True` |
 | default | `tx0/python:comprehension-key-never-varies` | warning | bug | a dict comprehension uses the same literal key for every element |
 | default | `tx0/python:coroutine-not-awaited` | warning | bug | a coroutine is created by a call and dropped without being awaited |
+| default | `tx0/python:dataclass-field-unannotated` | warning | bug | a dataclass assigns `field(...)` to a name without an annotation, which raises `TypeError` when the class is defined |
 | default | `tx0/python:dataclass-mutable-default` | warning | bug | a dataclass field defaults to a list, dict or set, and defining the class raises `ValueError` |
 | default | `tx0/python:datetime-out-of-range` | warning | bug | a date or time is built from a literal field outside its range |
 | default | `tx0/python:decimal-file-mode` | warning | bug | file permissions are written in decimal where octal was meant |
@@ -295,69 +444,105 @@ ordered by tier.
 | default | `tx0/python:duplicate-condition` | warning | bug | a condition of an if-elif chain repeats an earlier one |
 | default | `tx0/python:duplicate-key` | warning | bug | a dict display gives the same key twice |
 | default | `tx0/python:duplicate-set-item` | warning | bug | a set display lists the same member twice |
+| default | `tx0/python:einops-expression-malformed` | warning | bug | an `einops` pattern is malformed or its axes do not match between input and output |
 | default | `tx0/python:empty-membership` | warning | bug | a value is looked up with `in` in an empty display |
 | default | `tx0/python:enum-with-generated-methods` | warning | bug | generated `__init__`, `__eq__` and `__repr__` replace those of an `Enum` subclass |
 | default | `tx0/python:environ-copy-still-live` | warning | bug | `copy.copy(os.environ)` makes an object that still changes the real environment |
 | default | `tx0/python:except-joined-types` | warning | bug | a handler's types are joined with `or` or `and`, so one class is matched |
 | default | `tx0/python:except-shadowed` | warning | bug | an exception type is already caught by an earlier `except` clause |
 | default | `tx0/python:finally-jump` | warning | bug | a `finally` block jumps away with `return`, `break` or `continue` and drops any pending exception |
+| default | `tx0/python:fixture-positional-options` | warning | bug | `pytest.fixture` is given its scope as a positional string, which pytest 8 no longer accepts |
+| default | `tx0/python:fixture-yields-twice` | warning | bug | a pytest fixture can reach a second `yield` after the first, which pytest rejects |
 | default | `tx0/python:format-arguments` | warning | bug | a `%` format and its values do not match |
 | default | `tx0/python:format-call-mismatch` | warning | bug | a literal `str.format` template and its arguments do not fit together |
 | default | `tx0/python:fromkeys-shared-value` | warning | bug | every key of `dict.fromkeys` or every context of a `ContextVar` gets the same mutable object |
 | default | `tx0/python:identical-operands` | warning | bug | both operands of an operator are the same |
 | default | `tx0/python:incompatible-literal-operands` | warning | bug | an operator combines two literals of types that do not support it |
+| default | `tx0/python:inconsistent-base-order` | warning | bug | a class lists a base before one of its own subclasses, so Python cannot order the bases and raises `TypeError` |
 | default | `tx0/python:invalid-escape` | warning | bug | a backslash in a string starts no escape sequence |
 | default | `tx0/python:invalid-regex` | warning | bug | a literal regular expression or replacement is one that `re` refuses |
 | default | `tx0/python:is-literal` | warning | bug | `is` or `is not` compares with a literal |
 | default | `tx0/python:isinstance-bad-class` | warning | bug | `isinstance` or `issubclass` is given something other than classes to check against |
 | default | `tx0/python:iter-method-returns-collection` | warning | bug | `__iter__` returns a collection or literal, which is not an iterator |
+| default | `tx0/python:iterating-non-iterable` | warning | bug | a number, `None` or a boolean is iterated or unpacked, which raises `TypeError` |
 | default | `tx0/python:join-non-strings` | warning | bug | `str.join` is given literals that are not strings |
+| default | `tx0/python:json-response-non-dict` | warning | bug | Django's `JsonResponse` is given a list or tuple without `safe=False`, which raises `TypeError` |
+| default | `tx0/python:lambda-reserved-environment` | warning | bug | an AWS Lambda function sets an environment variable whose name the Lambda runtime reserves |
 | default | `tx0/python:length-sign-test` | warning | bug | the result of `len` is tested for being negative, which it never is |
 | default | `tx0/python:literal-misuse` | warning | bug | a literal is called, searched with `in` or indexed, which its type does not support |
 | default | `tx0/python:logging-format-mismatch` | warning | bug | a logging call's `%` format and its arguments do not fit together |
+| default | `tx0/python:mark-on-fixture` | warning | bug | a pytest mark is applied to a fixture, where marks have no effect |
 | default | `tx0/python:mock-check-without-assert` | warning | bug | a mock check such as `called_once_with` is written without `assert_`, so it checks nothing |
 | default | `tx0/python:modified-while-iterating` | warning | bug | a loop adds to or removes from the collection it is walking |
+| default | `tx0/python:module-init-without-super` | warning | bug | a `torch.nn.Module` subclass defines `__init__` without calling the base initializer |
 | default | `tx0/python:nan-equality` | warning | bug | a value is compared with NaN using `==` or `!=` |
 | default | `tx0/python:nested-event-loop` | warning | bug | `asyncio.run` is called inside a coroutine, where a loop is already running |
+| default | `tx0/python:no-content-with-body` | warning | bug | a route declared with status 204 returns a value, though a 204 response has no body |
 | default | `tx0/python:non-string-environ-value` | warning | bug | a value other than a string is assigned to `os.environ` |
+| default | `tx0/python:none-result-used` | warning | bug | the result of calling a function of the same file that never returns a value is used, which is always `None` |
 | default | `tx0/python:not-an-exception` | warning | bug | a value that is not an exception is raised, caught or given as a cause |
 | default | `tx0/python:not-implemented-truth` | warning | bug | the truth value of `NotImplemented` is taken |
 | default | `tx0/python:open-mode` | warning | bug | a file is opened with a mode or arguments that `open` refuses |
+| default | `tx0/python:parametrize-without-cases` | warning | bug | `pytest.mark.parametrize` is given an empty list of cases, so the test never runs |
+| default | `tx0/python:preprocess-result-ignored` | warning | bug | the value of Flask's `preprocess_request()` is dropped, though a non-`None` value is the response that must be sent |
 | default | `tx0/python:print-redirect` | warning | bug | `print >> file` is written as in Python 2 |
 | default | `tx0/python:property-accessor-arity` | warning | bug | a property accessor takes the wrong arguments, or its getter returns nothing |
 | default | `tx0/python:pytz-tzinfo-argument` | warning | bug | a `pytz` time zone is passed as `tzinfo`, which gives a wrong offset |
 | default | `tx0/python:raise-not-implemented` | warning | bug | `NotImplemented` is raised instead of `NotImplementedError` |
 | default | `tx0/python:raises-context-unused` | warning | bug | `pytest.raises` is called as a statement, so it checks nothing |
+| default | `tx0/python:recursive-tf-function` | warning | bug | a function compiled with `tf.function` calls itself, which TensorFlow cannot trace |
 | default | `tx0/python:redefined-function` | warning | bug | a function or class is defined again before the first definition is used |
 | default | `tx0/python:regex-case-range-gap` | warning | bug | a character class of a regular expression has the range `A-z`, which also takes in six punctuation characters |
+| default | `tx0/python:regex-duplicate-alternative` | warning | bug | a pattern lists the same alternative twice in one choice, so the second can never be what matches |
 | default | `tx0/python:regex-flag-as-count` | warning | bug | an `re` flag is passed where `re.sub` or `re.split` take a count |
+| default | `tx0/python:regex-unmatchable-anchor` | warning | bug | a pattern requires a character after `$` or before `^`, which can never match without multiline mode |
 | default | `tx0/python:removed-numpy-alias` | warning | bug | a NumPy alias of a builtin type that NumPy 1.24 removed is used |
 | default | `tx0/python:removed-unittest-alias` | warning | bug | a test calls an old alias of a `unittest` assertion, such as `assertEquals`, which Python 3.12 removed |
+| default | `tx0/python:repeated-unary-sign` | warning | bug | `++x` or `--x` is written, which Python reads as two signs that leave the value unchanged |
+| default | `tx0/python:return-contradicts-annotation` | warning | bug | a function returns a literal whose type contradicts its return annotation, such as a string from a function annotated `-> int` |
 | default | `tx0/python:return-in-init` | warning | bug | `__init__` hands back a value, and creating the object raises `TypeError` |
+| default | `tx0/python:reversed-unordered` | warning | bug | `reversed` is given a set or a generator, which have no order to reverse and make it raise `TypeError` |
+| default | `tx0/python:route-decorator-not-outermost` | warning | bug | a decorator is stacked above the one that registers the function as a route or signal receiver, so the registered function lacks it |
 | default | `tx0/python:self-assignment` | warning | bug | an assignment stores a name's value back into the same name |
 | default | `tx0/python:slots-conflict` | warning | bug | a name in `__slots__` is also a class attribute, and defining the class raises `ValueError` |
 | default | `tx0/python:special-method-arity` | warning | bug | a special method takes a different number of arguments than Python passes it |
+| default | `tx0/python:special-method-wrong-literal` | warning | bug | a special method returns a literal of a type Python rejects for it, such as a string from `__len__` |
 | default | `tx0/python:star-handler-group-type` | warning | bug | a star handler is written for a whole exception group type |
 | default | `tx0/python:stop-iteration-in-generator` | warning | bug | a generator raises `StopIteration`, which Python turns into `RuntimeError` |
+| default | `tx0/python:strftime-hour-marker-mismatch` | warning | bug | a date format uses the 12-hour `%I` without `%p`, or the 24-hour `%H` with `%p`, so the time reads wrong |
 | default | `tx0/python:swapped-augmented-operator` | warning | bug | `=+`, `=-` or `=~` is written where an augmented assignment was likely meant |
+| default | `tx0/python:sync-with-async-manager` | warning | bug | a plain `with` enters a context manager that only supports `async with`, which raises at run time |
+| default | `tx0/python:tstring-plus-str` | warning | bug | a t-string is concatenated with a plain string using `+`, which raises `TypeError` |
 | default | `tx0/python:type-variable-name-mismatch` | warning | bug | a `TypeVar`, `ParamSpec`, `TypeVarTuple` or `NewType` is given a name that differs from the variable it is assigned to |
 | default | `tx0/python:typevar-two-variances` | warning | bug | a type variable is declared with both variance flags set |
+| default | `tx0/python:unchecked-field-constraints` | warning | bug | a Pydantic field is marked `SkipValidation` and also given constraints, which are then never checked |
+| default | `tx0/python:unconditional-recursion` | warning | bug | a function calls itself before any condition can stop it, so every call recurses until the stack overflows |
 | default | `tx0/python:unhashable-literal` | warning | bug | a list, dict or set is written as a dict key or set member |
 | default | `tx0/python:unparsable-number-literal` | warning | bug | `int` or `float` is given a string literal it cannot read as a number |
 | default | `tx0/python:unraised-exception` | warning | bug | an exception object is built as a statement of its own and thrown away |
 | default | `tx0/python:unreachable-code` | warning | bug | code that can never run |
+| default | `tx0/python:uvicorn-reload-app-object` | warning | bug | `uvicorn.run` is given the application object together with `reload` or `workers`, which need an import string |
+| default | `tx0/python:validator-input-type-after` | warning | bug | a Pydantic `field_validator` in `after` mode is given `json_schema_input_type`, which only the other modes accept |
+| default | `tx0/python:validator-returns-nothing` | warning | bug | a Pydantic validator never returns a value, so the field is set to `None` |
 | recommended | `tx0/python:bare-except` | warning | bug | `except:` without a type also catches `KeyboardInterrupt` and `SystemExit` |
 | recommended | `tx0/python:bare-raise-in-finally` | warning | bug | a bare `raise` stands in a `finally` block, which also runs without an exception |
-| recommended | `tx0/python:blocking-call-in-async` | warning | bug, performance | an `async` function makes a call that blocks the event loop |
-| recommended | `tx0/python:cached-method` | warning | bug, performance | a method is cached with `functools.lru_cache` or `cache`, which keeps every instance alive |
+| recommended | `tx0/python:bs4-class-string-with-spaces` | warning | bug | Beautiful Soup is asked for `class_` with several space-separated names, which matches only that exact attribute text |
+| recommended | `tx0/python:bs4-find-unchecked` | warning | bug | the result of Beautiful Soup's `find` or `select_one` is used directly, though it is `None` when nothing matches |
+| recommended | `tx0/python:bs4-without-parser` | warning | bug | `BeautifulSoup` is created without naming a parser, so the result depends on which parsers are installed |
 | recommended | `tx0/python:class-attribute-redefined` | warning | bug | a class body assigns the same attribute twice |
+| recommended | `tx0/python:cors-middleware-not-last` | warning | bug | `CORSMiddleware` is added before other middleware, so their error responses go out without CORS headers |
 | recommended | `tx0/python:debugger-call` | warning | bug, cwe-489 | a call stops the program in a debugger |
 | recommended | `tx0/python:dunder-all-entry` | warning | bug | an entry of `__all__` is not a string, or names nothing the module defines |
+| recommended | `tx0/python:error-page-sent-as-ok` | warning | bug | a Flask error handler returns a body without a status code, so the error is answered with `200 OK` |
+| recommended | `tx0/python:estimator-init-sets-fitted-attribute` | warning | bug | a scikit-learn estimator's `__init__` sets an attribute ending in `_`, which marks fitted state |
 | recommended | `tx0/python:file-not-closed` | warning | bug | a file is opened and used in one expression, so nothing closes it |
 | recommended | `tx0/python:fixed-truth-condition` | warning | bug | an `if` or ternary tests a literal, so the same branch runs every time |
+| recommended | `tx0/python:float-literal-equality` | warning | bug | a value is compared with `==` or `!=` to a float literal with a fraction, which binary floating point rarely matches exactly |
+| recommended | `tx0/python:groupby-group-stored` | warning | bug | a group iterator from `itertools.groupby` is stored for later, though it is emptied when the loop moves to the next group |
 | recommended | `tx0/python:identical-branches` | warning | bug | every branch of an if-else or conditional expression is the same |
 | recommended | `tx0/python:implicit-concatenation` | warning | bug | two string literals on one line are joined into one item of a list or call |
 | recommended | `tx0/python:isclose-without-abs-tol` | warning | bug | `math.isclose` compares with zero without `abs_tol`, so only exact zero passes |
+| recommended | `tx0/python:jump-out-of-task-group` | warning | bug | `return`, `break` or `continue` leaves a task group or nursery block, which still waits for every task first |
 | recommended | `tx0/python:loop-else-without-break` | warning | bug | a loop has an `else` block but no `break`, so the block runs like code after the loop |
 | recommended | `tx0/python:loop-runs-once` | warning | bug | a loop's body always leaves the loop, so it runs at most once |
 | recommended | `tx0/python:loop-variable-closure` | warning | bug | a lambda stored in a loop reads the loop variable when called, not when made |
@@ -365,85 +550,160 @@ ordered by tier.
 | recommended | `tx0/python:mutable-default-argument` | warning | bug | a parameter's default is a list, dict or set shared by all calls |
 | recommended | `tx0/python:naive-utc-datetime` | warning | bug | `datetime.utcnow` or `utcfromtimestamp` makes a UTC time without a time zone |
 | recommended | `tx0/python:nested-loop-reuses-variable` | warning | bug | an inner `for` loop assigns the variable of an outer one |
+| recommended | `tx0/python:old-typevar-in-alias` | warning | bug | a `type` statement uses a type variable made with `TypeVar` instead of declaring it in brackets |
 | recommended | `tx0/python:operator-raises-not-implemented` | warning | bug | an operator method raises `NotImplementedError` where returning `NotImplemented` lets the other operand try |
+| recommended | `tx0/python:optional-field-without-default` | warning | bug | a Pydantic model field is annotated as optional but has no default, so it is still required |
+| recommended | `tx0/python:overwritten-item` | warning | bug | an item or attribute is assigned and then assigned again by the next statement, so the first value is lost |
+| recommended | `tx0/python:parameter-overwritten` | warning | bug | a function assigns a new value to a parameter before reading it, so the argument passed in is never used |
+| recommended | `tx0/python:print-in-tf-function` | warning | bug | a function compiled with `tf.function` calls `print`, which runs while tracing and not on each call |
+| recommended | `tx0/python:pydantic-mangled-attribute` | warning | bug | a Pydantic model declares an attribute whose name starts with two underscores, which Python renames |
+| recommended | `tx0/python:raises-broad-exception` | warning | bug | a test expects `Exception` or `BaseException` to be raised, which any error satisfies |
+| recommended | `tx0/python:regex-anchor-binds-one-alternative` | warning | bug | a pattern starts with `^` or ends with `$` around several alternatives, but the anchor applies only to the first or last of them |
+| recommended | `tx0/python:regex-combining-mark-in-class` | warning | bug | a character class of a pattern holds a combining mark, which is matched apart from the letter it decorates |
 | recommended | `tx0/python:regex-duplicate-class-member` | warning | bug | a bracket set in a pattern names the same character twice |
 | recommended | `tx0/python:regex-empty-alternative` | warning | bug | `\|\|` or a `\|` at either end of a pattern adds a choice that matches nothing at all |
 | recommended | `tx0/python:regex-empty-group` | warning | bug | a pattern has parentheses with nothing between them |
+| recommended | `tx0/python:regex-lazy-quantifier-at-end` | warning | bug | a pattern ends with a lazy quantifier, which then matches as little as possible, usually nothing |
+| recommended | `tx0/python:regex-repeated-empty` | warning | bug | a quantifier of a pattern repeats a group that can match the empty string, so the repetition adds nothing but work |
 | recommended | `tx0/python:removed-stdlib-api` | warning | bug | a module or function that the standard library removed in Python 3.11 to 3.13 is used |
 | recommended | `tx0/python:request-without-timeout` | warning | bug, cwe-400 | an HTTP request with `requests` has no timeout |
+| recommended | `tx0/python:route-parameter-not-taken` | warning | bug | a route path names a parameter that the handler function does not take |
+| recommended | `tx0/python:router-included-before-routes` | warning | bug | a FastAPI router is included before routes or child routers are added to it, so those are never served |
+| recommended | `tx0/python:self-comparing-assertion` | warning | bug | a `unittest` assertion is given the same expression twice, so it checks nothing |
+| recommended | `tx0/python:send-file-without-name` | warning | bug | Flask's `send_file` is given an in-memory file without `mimetype` or `download_name`, so it cannot tell the content type |
+| recommended | `tx0/python:sentinel-compared-by-value` | warning | bug | a value is compared with `==` to a sentinel made by `object()`, where only `is` tests for that very object |
+| recommended | `tx0/python:statement-without-effect` | warning | bug | an expression statement compares, computes or names a literal and throws the result away |
 | recommended | `tx0/python:task-reference-dropped` | warning | bug | the task `asyncio.create_task` returns is not kept anywhere |
+| recommended | `tx0/python:test-class-collects-nothing` | warning | bug | a `unittest.TestCase` subclass defines no test method and nothing in the file derives from it |
+| recommended | `tx0/python:test-parameter-default` | warning | bug | a test function gives a parameter a default value, so pytest neither injects a fixture for it nor parametrizes it |
+| recommended | `tx0/python:tstring-printed-raw` | warning | bug | a t-string is printed, logged or turned into a `str` directly, which shows the template object instead of the text |
 | recommended | `tx0/python:undefined-name` | warning | bug | a name is used that the file never binds and that is not a builtin |
+| recommended | `tx0/python:variable-in-tf-function` | warning | bug | a function compiled with `tf.function` creates a `tf.Variable` on every call |
+| recommended | `tx0/python:warns-broad-warning` | warning | bug | a test expects the base class `Warning`, which any warning satisfies |
 | recommended | `tx0/python:yield-without-finally` | warning | bug | a generator context manager's cleanup after `yield` is skipped when the block raises |
+| strict | `tx0/python:bare-raise-outside-handler` | warning | bug | a bare `raise` stands outside any `except` block, where there may be no exception to raise again |
+| strict | `tx0/python:cancellation-swallowed` | warning | bug | an `except` clause catches the cancellation exception and does not raise it again, so the task keeps running after being cancelled |
 | strict | `tx0/python:eq-without-hash` | warning | bug | a class defines `__eq__` but not `__hash__`, so its instances cannot be put in sets or used as dict keys |
 | strict | `tx0/python:incomplete-ordering` | warning | bug | a class defines some of `__lt__`, `__le__`, `__gt__` and `__ge__` but not all, and is not marked `total_ordering` |
+| strict | `tx0/python:list-call-without-pagination` | note | bug | a boto3 listing call reads one page of results and passes no continuation token, so later pages are missed |
 | strict | `tx0/python:naive-datetime-now` | warning | bug | `datetime.now()` or `datetime.today()` makes a local time without a time zone |
 | strict | `tx0/python:open-without-encoding` | warning | bug | a file is opened in text mode without an encoding, so it is read with the platform's default |
+| strict | `tx0/python:request-header-subscript` | note | bug | a request header is read with `[...]`, which fails the request when the client did not send it |
+| strict | `tx0/python:returned-tuple-lengths-differ` | warning | bug | a function returns tuples of different lengths on different paths, so unpacking its result fails on some of them |
+| strict | `tx0/python:state-loaded-without-mode` | note | bug | a model's weights are loaded with `load_state_dict` and the function never picks `eval()` or `train()` mode |
 | strict | `tx0/python:subprocess-run-unchecked` | warning | bug | `subprocess.run` is called without `check`, so a failing command goes unnoticed |
 | strict | `tx0/python:zip-without-strict` | warning | bug | `zip` is called on several iterables without `strict`, so a length mismatch is silently cut off |
-
-### Performance
-
-| Tier | Rule | Level | Tags | Finds |
-|---|---|---|---|---|
-| strict | `tx0/python:consecutive-appends` | note | performance | several `append` calls on the same list follow each other, where one `extend` or a display does the same |
-| strict | `tx0/python:eager-log-formatting` | note | performance | a log message is formatted before the call, even when the level is turned off |
-| strict | `tx0/python:regex-char-alternation` | warning | performance | a group of a regular expression chooses between single characters with `\|` |
-| strict | `tx0/python:regex-plain-substitution` | note | performance | `re.sub` replaces a pattern without special characters, which `str.replace` does without a regular expression |
-| strict | `tx0/python:wasteful-idiom` | warning | performance | a builtin is used in a way that does more work than the result needs |
 
 ### Maintainability
 
 | Tier | Rule | Level | Tags | Finds |
 |---|---|---|---|---|
+| recommended | `tx0/python:autouse-fixture-with-params` | warning | maintainability | a pytest fixture is both `autouse` and parametrized, so every test in its scope runs once per parameter without saying so |
+| recommended | `tx0/python:bs4-legacy-method` | warning | maintainability | a Beautiful Soup method is called by its old camel-case name, which is deprecated |
 | recommended | `tx0/python:class-skips-exception-base` | warning | smell | a class derives from `BaseException` directly, so `except Exception` misses it |
+| recommended | `tx0/python:dead-private-class` | warning | maintainability | a class whose name starts with an underscore is never used in its file |
 | recommended | `tx0/python:deprecated-logger-warn` | warning | smell | `warn` is called on a logger, an old alias of `warning` that is deprecated |
 | recommended | `tx0/python:duplicate-import` | warning | smell | the same module or name is imported twice in one scope |
 | recommended | `tx0/python:duplicate-parametrize-case` | warning | smell | `pytest.mark.parametrize` lists the same case twice |
 | recommended | `tx0/python:exact-type-test` | warning | smell | the type of a value is compared with `==` or `!=` |
+| recommended | `tx0/python:exit-reraises-exception` | warning | maintainability | `__exit__` raises the exception it was given, where returning a false value lets it propagate unchanged |
 | recommended | `tx0/python:pytest-yield-fixture` | warning | smell | a fixture is declared with `pytest.yield_fixture`, an alias that pytest deprecated and removed |
+| recommended | `tx0/python:repeated-branch-body` | warning | maintainability | two branches of an if-elif chain have the same body, so their conditions could be joined |
+| recommended | `tx0/python:several-calls-in-raises-block` | warning | maintainability | a block that expects an exception or a warning holds several statements, so it is unclear which one is meant to raise |
 | recommended | `tx0/python:silent-exception-handler` | warning | smell | an `except` clause for `Exception` or `BaseException` does nothing but `pass` |
+| recommended | `tx0/python:tf-gather-validate-indices` | warning | maintainability | `tf.gather` is given `validate_indices`, an argument TensorFlow deprecated and ignores |
+| recommended | `tx0/python:torch-autograd-variable` | warning | maintainability | `torch.autograd.Variable` wraps a tensor, a wrapper that has done nothing since PyTorch 0.4 |
 | recommended | `tx0/python:uncalled-private-method` | warning | maintainability | nothing calls a method whose name is mangled private |
 | recommended | `tx0/python:unlisted-star-import` | warning | smell | `from module import *` binds names that the file does not list |
 | recommended | `tx0/python:unused-import` | warning | maintainability | an imported name is never used |
+| recommended | `tx0/python:unused-local-definition` | warning | maintainability | a function or class defined inside a function is never used there |
 | recommended | `tx0/python:unused-variable` | warning | maintainability | a local variable is assigned but never read |
 | recommended | `tx0/python:useless-reraise` | warning | smell | every `except` clause of a `try` raises the caught exception again unchanged |
 | recommended | `tx0/python:write-only-private-field` | warning | smell | a class assigns a private attribute `self.__name` that nothing reads |
+| strict | `tx0/python:assert-false-in-test` | note | maintainability | a test fails on purpose with `assert False`, where `pytest.fail` or `self.fail` says so with a reason |
+| strict | `tx0/python:assert-joined-conditions` | note | maintainability | a test asserts several conditions joined with `and`, so a failure does not say which one was false |
+| strict | `tx0/python:async-timeout-parameter` | note | maintainability | an `async` function takes a `timeout` parameter, where callers can bound it with a timeout scope instead |
 | strict | `tx0/python:async-without-await` | warning | smell | an `async` function never awaits anything |
 | strict | `tx0/python:case-only-name-clash` | warning | smell | two members of a class have names that are equal apart from upper and lower case |
 | strict | `tx0/python:catch-all-error-thrown` | warning | smell | `raise` throws the root class `Exception` or `BaseException` itself |
 | strict | `tx0/python:commented-out-code` | note | smell | a comment holds code that was switched off |
+| strict | `tx0/python:compression-module-location` | note | maintainability | a compression module such as `zlib` or `lzma` is imported from its old top-level name, which Python 3.14 moved under `compression` |
+| strict | `tx0/python:dataframe-values` | note | maintainability | `.values` is read in a pandas module, where `to_numpy()` or `.array` says what comes back |
 | strict | `tx0/python:django-nullable-text-field` | note | smell | a Django text field allows `NULL`, so an empty value can be stored in two ways |
+| strict | `tx0/python:empty-block` | note | maintainability | an `if`, loop or `with` block holds only `pass` and no comment saying why |
+| strict | `tx0/python:empty-function` | note | maintainability | a function's body is only `pass`, with no docstring or comment saying why it is empty |
+| strict | `tx0/python:environ-changed-in-test` | note | maintainability | a test changes `os.environ` directly, so the change leaks into the tests that run after it |
 | strict | `tx0/python:error-log-without-traceback` | note | smell | an `except` block logs with `error`, which drops the traceback that `exception` would record |
+| strict | `tx0/python:fixture-addfinalizer` | note | maintainability | a pytest fixture registers its teardown with `request.addfinalizer`, where code after `yield` reads in order |
 | strict | `tx0/python:fstring-in-fstring` | warning | maintainability | an f-string is written inside a replacement field of another f-string |
+| strict | `tx0/python:getfixturevalue-literal` | note | maintainability | `request.getfixturevalue` is called with a fixed name, where the fixture could be a parameter |
 | strict | `tx0/python:global-statement` | note | smell | a function rebinds a module variable through `global` |
+| strict | `tx0/python:hardcoded-aws-region` | note | maintainability | a boto3 client, resource or session is created with a region written in the source |
 | strict | `tx0/python:inconsistent-return` | warning | smell | a function returns a value on some paths and nothing on others |
 | strict | `tx0/python:member-named-after-class` | warning | smell | a method or attribute of a class has the class's own name |
+| strict | `tx0/python:merge-without-validate` | note | maintainability | `pandas.merge` is called without `validate`, so duplicate keys multiply rows silently |
 | strict | `tx0/python:method-could-be-static` | note | smell | a method never uses `self`, so it does not need an instance |
+| strict | `tx0/python:numpy-legacy-random` | note | maintainability | random numbers are drawn from NumPy's legacy global state or a `RandomState` instead of a `Generator` |
+| strict | `tx0/python:pandas-inplace` | note | maintainability | a pandas method is called with `inplace=True`, which returns `None` instead of the result |
+| strict | `tx0/python:patch-with-constant-lambda` | note | maintainability | `mock.patch` replaces a function with a lambda that returns a fixed value, where `return_value=` says the same |
+| strict | `tx0/python:patch-without-spec` | note | maintainability | `mock.patch` replaces an object with a mock that accepts any call, because neither `autospec` nor `spec` is given |
+| strict | `tx0/python:plugins-outside-conftest` | note | maintainability | `pytest_plugins` is set in a module that is not a `conftest.py`, where pytest no longer reads it reliably |
+| strict | `tx0/python:pytz-timezone-used` | note | maintainability | time zones come from `pytz`, which needs `localize` and `normalize` to be correct, where the standard `zoneinfo` works with plain `datetime` |
+| strict | `tx0/python:query-args-in-post-route` | note | maintainability | a Flask route that accepts only POST, PUT or PATCH reads `request.args`, the query string, instead of the body |
+| strict | `tx0/python:read-csv-without-dtype` | note | maintainability | a table is read with `pandas.read_csv` or `read_table` without `dtype`, so column types are guessed |
+| strict | `tx0/python:reduction-without-axis` | note | maintainability | a TensorFlow reduction is called without `axis`, so it reduces over every dimension |
+| strict | `tx0/python:regex-named-group-unused` | note | maintainability | a pattern names a group that the file never refers to by that name |
+| strict | `tx0/python:regex-octal-escape` | note | maintainability | a pattern writes a character as an octal escape such as `\012`, which reads like a back reference |
+| strict | `tx0/python:same-literal-every-return` | warning | maintainability | every `return` of a function gives the same literal, so the result tells the caller nothing |
 | strict | `tx0/python:shadowed-builtin` | warning | smell | a variable hides a builtin of the same name |
+| strict | `tx0/python:temp-factory-in-test` | note | maintainability | a test asks for `tmp_path_factory` or `tmpdir_factory`, the session-wide fixtures, where `tmp_path` gives it its own directory |
+| strict | `tx0/python:test-passes-by-returning` | note | maintainability | a test starts by returning early under a condition, so it passes silently instead of being reported as skipped |
+| strict | `tx0/python:testclient-data-for-body` | note | maintainability | a Starlette or FastAPI test client sends raw bytes or text with `data=`, which is deprecated in favour of `content=` |
 | strict | `tx0/python:todo-comment` | note | maintainability | a comment marks unfinished work with `TODO`, `FIXME` or `XXX` |
+| strict | `tx0/python:try-fail-instead-of-raises` | note | maintainability | a test checks for an exception with `try`, a `fail` call and an `except`, where `pytest.raises` or `assertRaises` says it directly |
+| strict | `tx0/python:unseeded-randomness` | note | maintainability | a data split or a NumPy generator is made without a seed, so results differ between runs |
+| strict | `tx0/python:unused-parameter` | note | maintainability | a parameter of a function is never used in its body |
 | all | `tx0/python:ambiguous-name` | warning | style | a variable, parameter, function or class is named `l`, `O` or `I` |
 | all | `tx0/python:any-annotation` | note | style | a parameter or return value is annotated with `Any`, which turns type checking off for it |
+| all | `tx0/python:bare-generic-annotation` | note | maintainability | an annotation names a generic collection such as `list` or `dict` without saying what it holds |
+| all | `tx0/python:bare-pytest-helper-names` | note | style | names are imported from `pytest` one by one, where `pytest.raises` and `pytest.fixture` read as pytest's at the call |
 | all | `tx0/python:bool-literal-comparison` | note | style | a value is compared with `True` or `False` using `==` or `!=` |
 | all | `tx0/python:boolean-return-if` | note | style | an `if` returns `True` in one branch and `False` in the other, instead of returning the condition |
+| all | `tx0/python:check-before-remove` | note | style | a value is removed from a set after testing that it is there, which `discard` does in one call |
 | all | `tx0/python:class-attribute-naming` | note | style | a name assigned in a class body follows neither the configured style nor `UPPER_CASE` |
 | all | `tx0/python:class-naming` | note | style | the name of a class does not follow the configured case style |
 | all | `tx0/python:collapsible-if` | warning | style | an `if` holds only another `if`, and the two conditions can be joined |
 | all | `tx0/python:complex-class` | warning | maintainability | the methods of a class together have more paths than the configured limit |
 | all | `tx0/python:complex-condition` | warning | maintainability | an expression joins more conditions with `and` and `or` than the limit |
 | all | `tx0/python:conditional-inside-conditional` | warning | style | a ternary `x if c else y` holds another ternary |
+| all | `tx0/python:conditional-max-min` | note | style | an `if` only replaces a variable when another value is larger or smaller, which `max` or `min` says directly |
+| all | `tx0/python:consecutive-set-adds` | note | style | several `add` calls on the same set follow each other, where one `update` or a display does the same |
+| all | `tx0/python:constant-dict-comprehension` | note | style | a dict comprehension maps every key to the same immutable literal, which `dict.fromkeys` says directly |
+| all | `tx0/python:constructor-around-generator` | note | style | `list`, `set` or `dict` is called on a generator expression, where a comprehension says the same |
 | all | `tx0/python:copying-comprehension` | warning | style | a list or set comprehension only copies the items of an iterable |
 | all | `tx0/python:cyclomatic-complexity` | warning | maintainability | a function has more independent paths than the limit |
 | all | `tx0/python:deep-nesting` | warning | maintainability | control statements are nested deeper than the limit |
 | all | `tx0/python:default-fixture-scope` | note | style | a pytest fixture is given `scope="function"`, which is already the default |
+| all | `tx0/python:dependency-without-annotated` | note | style | a FastAPI parameter gets `Depends`, `Query` or a similar marker as its default instead of through `Annotated` |
 | all | `tx0/python:django-model-without-str` | note | style | a Django model defines no `__str__`, so the admin and shell show it as `Model object (1)` |
 | all | `tx0/python:double-negation` | warning | style | `not` or `~` is applied twice in a row |
+| all | `tx0/python:else-after-return` | note | style | an `if` whose branch ends in `return` or `raise` has an `else`, whose body could follow at the outer level |
 | all | `tx0/python:empty-collection-call` | note | style | `dict()`, `list()` or `tuple()` is called without arguments where a display is shorter |
+| all | `tx0/python:enumerate-index-lookup` | note | style | a loop over `enumerate(xs)` indexes `xs[i]` again, where the loop already gives the item |
+| all | `tx0/python:equality-chain-to-membership` | note | style | a value is compared with `==` to several literals joined with `or`, which a membership test says at once |
 | all | `tx0/python:exception-name-suffix` | note | style | an exception class's name does not end in `Error`, `Exception` or `Warning` |
 | all | `tx0/python:explicit-super-arguments` | note | style | `super` is given the class and instance that Python 3 fills in on its own |
+| all | `tx0/python:first-parameter-name` | note | style | the first parameter of a method is not named `self`, or that of a class method not `cls` |
+| all | `tx0/python:fixture-parentheses-mixed` | note | style | a file writes `@pytest.fixture` both with and without empty parentheses |
 | all | `tx0/python:fstring-without-placeholders` | warning | style | an f-string has no replacement fields |
 | all | `tx0/python:function-naming` | note | style | the name of a function does not follow the configured case style |
+| all | `tx0/python:generator-fixture-without-cleanup` | note | style | a pytest fixture ends with `yield` and has no teardown after it, where `return` says the same |
+| all | `tx0/python:generic-base-class` | note | style | a class becomes generic by deriving from `Generic[T]`, where Python 3.12 declares type parameters in brackets after the name |
+| all | `tx0/python:get-with-none-default` | note | style | `dict.get` is given `None` as its default, which is already what it returns for a missing key |
 | all | `tx0/python:identical-functions` | warning | maintainability | two functions of a file have the same body |
+| all | `tx0/python:isinstance-calls-mergeable` | note | style | several `isinstance` calls on the same value are joined with `or`, where one call with a tuple of types says the same |
 | all | `tx0/python:jump-at-block-end` | warning | style | a bare `return` ends a function, or `continue` ends a loop body, where control goes anyway |
+| all | `tx0/python:keys-call-in-loop` | note | style | a loop or comprehension iterates `d.keys()`, where iterating the dict gives the same keys |
 | all | `tx0/python:lambda-assignment` | note | style | a lambda is assigned to a name where a `def` would give it that name |
 | all | `tx0/python:late-module-import` | note | style | a module-level import comes after other code |
 | all | `tx0/python:legacy-typing-generic` | note | style | an annotation uses `typing.List`, `Dict` or another alias where the builtin type takes parameters |
@@ -452,7 +712,10 @@ ordered by tier.
 | all | `tx0/python:long-file` | warning | maintainability | a module has more lines of code than the limit |
 | all | `tx0/python:long-function` | warning | maintainability | a function exceeds the configured count of code lines |
 | all | `tx0/python:long-line` | note | style | a line is wider than the configured number of characters |
+| all | `tx0/python:long-sleep-instead-of-forever` | note | style | a Trio or AnyIO task sleeps for a day or more to wait indefinitely, where `sleep_forever` says so |
 | all | `tx0/python:loop-yield-delegation` | note | style | a `for` loop only yields each item of an iterable, which `yield from` does directly |
+| all | `tx0/python:map-with-lambda` | note | style | `map` or `filter` is given a lambda and its result turned into a collection, where a comprehension reads directly |
+| all | `tx0/python:mergeable-comparison-chain` | note | style | two comparisons joined with `and` share a middle operand, as in `a < b and b < c`, which `a < b < c` writes once |
 | all | `tx0/python:method-naming` | note | style | the name of a method does not follow the configured case style |
 | all | `tx0/python:missing-final-newline` | note | style | a file does not end with a line break |
 | all | `tx0/python:missing-parameter-annotation` | note | style | a parameter of a public function has no annotation |
@@ -467,23 +730,65 @@ ordered by tier.
 | all | `tx0/python:object-base-class` | warning | style | a class names `object` as its base, which every class already has |
 | all | `tx0/python:parameter-naming` | note | style | a parameter's name does not follow the configured case style |
 | all | `tx0/python:parenthesized-condition` | note | style | the condition of `if`, `elif` or `while`, or the value of `return`, is wrapped in parentheses that do nothing |
+| all | `tx0/python:range-len-loop` | note | style | a loop runs over `range(len(xs))` and uses the index only to read `xs[i]`, where iterating `xs` gives the items |
+| all | `tx0/python:redundant-response-model` | note | style | a FastAPI route gives `response_model` the same type as its return annotation, which FastAPI already uses |
+| all | `tx0/python:redundant-return-none` | note | style | a function ends with `return None` although it returns no other value, so the statement repeats what falling off the end does |
+| all | `tx0/python:regex-class-shorthand` | note | style | a pattern spells out a character class that has a shorthand, such as `[0-9]` for `\d` |
+| all | `tx0/python:regex-hard-to-read` | note | maintainability | a regular expression has more groups, alternatives, classes and quantifiers than the configured limit |
+| all | `tx0/python:regex-needless-group` | note | style | a non-capturing group of a pattern has no quantifier and no alternatives, so it groups nothing |
 | all | `tx0/python:regex-repeated-spaces` | warning | style | a pattern holds a run of spaces that is hard to count |
 | all | `tx0/python:regex-single-char-class` | warning | style | brackets in a pattern wrap one letter or digit, which matches the same without them |
 | all | `tx0/python:regex-verbose-quantifier` | warning | style | a quantifier of a regular expression is written in a longer form than needed, or does nothing |
 | all | `tx0/python:repeated-prefix-test` | note | style | `startswith` or `endswith` is called several times on one value, joined with `or` |
 | all | `tx0/python:repeated-string-literal` | note | maintainability | the same string literal is written several times in one file |
+| all | `tx0/python:router-prefix-at-include` | note | style | a FastAPI router gets its prefix where it is included, away from the routes that it applies to |
+| all | `tx0/python:single-task-group` | note | style | a task group or nursery starts only one task, which awaiting the coroutine directly does without the group |
 | all | `tx0/python:skip-without-reason` | note | style | a test is skipped or marked as an expected failure without a reason |
+| all | `tx0/python:sleep-zero-checkpoint` | note | style | `trio.sleep(0)` or `anyio.sleep(0)` is awaited to yield to other tasks, where the checkpoint function says so |
+| all | `tx0/python:slice-prefix-comparison` | note | style | a slice from the start or end of a string is compared with a literal of the same length, which `startswith` or `endswith` says directly |
+| all | `tx0/python:standalone-assignment-expression` | note | style | an assignment expression `:=` stands as a statement of its own, where a plain `=` says the same |
+| all | `tx0/python:swap-through-temporary` | note | style | two variables are swapped through a temporary in three statements, where `a, b = b, a` does it in one |
 | all | `tx0/python:tab-indentation` | note | style | a line is indented with tabs |
 | all | `tx0/python:too-many-fields` | warning | maintainability | the methods of a class assign more attributes of `self` than the configured limit |
 | all | `tx0/python:too-many-locals` | warning | maintainability | a function binds more local variables than the configured limit |
 | all | `tx0/python:too-many-parameters` | warning | maintainability | a function takes more parameters than the limit |
 | all | `tx0/python:too-many-returns` | warning | maintainability | a function has more `return` statements than the limit |
+| all | `tx0/python:type-alias-annotation` | note | style | a type alias is declared with a `TypeAlias` annotation, where Python 3.12 has the `type` statement |
+| all | `tx0/python:typevar-function-signature` | note | style | a function is made generic with a module-level `TypeVar`, where Python 3.12 declares type parameters in brackets after its name |
 | all | `tx0/python:undocumented-class` | note | style | a public class has no docstring |
 | all | `tx0/python:undocumented-function` | note | style | a public function or method has no docstring |
 | all | `tx0/python:undocumented-module` | note | style | a module has no docstring |
 | all | `tx0/python:vague-test-assertion` | note | style | `assertTrue` or `assertFalse` tests a comparison that a specific assertion would report better |
 | all | `tx0/python:variable-naming` | note | style | a local variable's name does not follow the configured case style |
+| all | `tx0/python:where-without-choices` | note | style | `numpy.where` is called with only a condition, which makes it `numpy.nonzero` under another name |
 | all | `tx0/python:whitespace-at-line-end` | note | style | a line ends in spaces or tabs |
+| all | `tx0/python:with-inside-with` | note | style | a `with` block holds only another `with`, and the two can be one statement |
+
+### Performance
+
+| Tier | Rule | Level | Tags | Finds |
+|---|---|---|---|---|
+| recommended | `tx0/python:blocking-call-in-async` | warning | bug, performance | an `async` function makes a call that blocks the event loop |
+| recommended | `tx0/python:cached-method` | warning | bug, performance | a method is cached with `functools.lru_cache` or `cache`, which keeps every instance alive |
+| recommended | `tx0/python:client-created-in-handler` | warning | performance | an AWS Lambda handler creates a boto3 client or resource on every invocation instead of once per container |
+| recommended | `tx0/python:file-io-in-async` | warning | performance | an `async` function opens or reads a file with blocking calls, which stalls the event loop while the disk works |
+| strict | `tx0/python:consecutive-appends` | note | performance | several `append` calls on the same list follow each other, where one `extend` or a display does the same |
+| strict | `tx0/python:dataloader-without-workers` | note | performance | a PyTorch `DataLoader` is made without `num_workers`, so batches are loaded in the training process |
+| strict | `tx0/python:eager-log-formatting` | note | performance | a log message is formatted before the call, even when the level is turned off |
+| strict | `tx0/python:items-part-unused` | note | performance | a loop over `dict.items()` uses only the keys or only the values |
+| strict | `tx0/python:key-loop-lookup` | note | performance | a loop over a dict's keys looks each value up again with `d[key]`, where `.items()` gives both |
+| strict | `tx0/python:literal-wrapped-in-constructor` | note | performance | a list, set, tuple or dict display or comprehension is passed to the constructor of a collection that the display could write directly |
+| strict | `tx0/python:loop-copies-items` | note | performance | a loop only appends or adds each item of an iterable to a collection, which `extend` or `update` does in one call |
+| strict | `tx0/python:order-discarded` | note | performance | an iterable is sorted or reversed and then passed to `set` or `sorted`, which ignore the order it was given |
+| strict | `tx0/python:pipeline-without-memory` | note | performance | a scikit-learn pipeline is built without `memory`, so its transformers are fitted again on every search step |
+| strict | `tx0/python:readlines-in-loop` | note | performance | a loop iterates `f.readlines()`, which reads the whole file into a list first, where iterating the file reads line by line |
+| strict | `tx0/python:redundant-nested-conversion` | note | performance | a collection is converted twice in a row, as in `list(sorted(x))` or `set(list(x))`, where the outer call alone gives the result |
+| strict | `tx0/python:regex-char-alternation` | warning | performance | a group of a regular expression chooses between single characters with `\|` |
+| strict | `tx0/python:regex-lazy-dot-before-char` | note | performance | a pattern uses a lazy `.*?` or `.+?` followed by one character, where a negated class finds the same text without backtracking |
+| strict | `tx0/python:regex-plain-substitution` | note | performance | `re.sub` replaces a pattern without special characters, which `str.replace` does without a regular expression |
+| strict | `tx0/python:reversed-sorted` | note | performance | `reversed(sorted(x))` sorts and then walks backwards, where `sorted(x, reverse=True)` gives the list in that order |
+| strict | `tx0/python:sleep-polling-in-async` | note | performance | an `async` function waits in a loop that only sleeps until a condition holds, where an event wakes it exactly when needed |
+| strict | `tx0/python:wasteful-idiom` | warning | performance | a builtin is used in a way that does more work than the result needs |
 
 ## JavaScript and TypeScript
 
@@ -491,97 +796,193 @@ ordered by tier.
 
 | Tier | Rule | Level | Tags | Finds |
 |---|---|---|---|---|
+| default | `tx0/ts:admin-port-open-to-world` | warning | security | a security group lets the whole internet reach SSH, RDP or another administration port |
+| default | `tx0/ts:mnemonic-phrase-literal` | error | security | a wallet recovery phrase is written into the source |
+| default | `tx0/ts:policy-allows-all-actions` | warning | security | an IAM policy statement allows every action with `"*"` |
+| default | `tx0/ts:public-storage-bucket` | warning | security | an S3 bucket is defined so that anyone on the internet can read it |
+| default | `tx0/ts:unencrypted-cloud-storage` | warning | security | a block volume, file system, database or search domain is defined with encryption at rest turned off |
+| default | `tx0/ts:unsafe-referrer-policy` | warning | security | the referrer policy sends the full URL of pages to other sites, also over plain HTTP |
+| recommended | `tx0/ts:api-without-authorization` | warning | security | an API Gateway method is defined without any authorization |
 | recommended | `tx0/ts:broken-cipher` | warning | security, cwe-327 | data is encrypted with DES, RC4, Blowfish or in ECB mode |
 | recommended | `tx0/ts:broken-hash-function` | warning | security, cwe-328 | a digest is computed with MD5, SHA-1 or another algorithm with known collisions |
+| recommended | `tx0/ts:bucket-allows-plain-http` | warning | security | an S3 bucket accepts requests over plain HTTP, because it does not enforce TLS |
+| recommended | `tx0/ts:cdn-asset-without-hash` | warning | security | a script or stylesheet is loaded from another site without an `integrity` hash |
 | recommended | `tx0/ts:cipher-without-iv` | warning | security, cwe-329 | `createCipher` derives key and IV from a password, without salt |
 | recommended | `tx0/ts:cleartext-request` | warning | security, cwe-319 | a request is sent to an `http://` or `ws://` address |
 | recommended | `tx0/ts:cookie-without-http-only` | warning | security, cwe-1004 | a cookie is set with `httpOnly` turned off, so scripts can read it |
 | recommended | `tx0/ts:cookie-without-secure` | warning | security, cwe-614 | a cookie is set without the `secure` attribute |
 | recommended | `tx0/ts:cors-any-origin` | warning | security, cwe-942 | the CORS policy lets every website read the responses |
 | recommended | `tx0/ts:csp-unsafe-source` | warning | security, cwe-693 | a content security policy allows inline script or `eval` |
+| recommended | `tx0/ts:debug-error-handler` | warning | security | an Express app installs the development error handler, which sends stack traces to clients |
 | recommended | `tx0/ts:dotfiles-served` | warning | security, cwe-538 | a static file server is told to serve files whose names start with a dot |
 | recommended | `tx0/ts:eval-like-call` | warning | security, cwe-95 | a string is run as code with `eval`, `Function` or a timer |
 | recommended | `tx0/ts:hardcoded-credential` | warning | security, cwe-798 | a password, API key or other secret is written into the source as a literal |
 | recommended | `tx0/ts:hostname-check-disabled` | warning | security, cwe-297 | the hostname check of a TLS connection is replaced by one that accepts every host |
 | recommended | `tx0/ts:html-string-sink` | warning | security, cwe-79 | a computed string is parsed as HTML through `innerHTML`, `insertAdjacentHTML` or `document.write` |
 | recommended | `tx0/ts:jwt-none-algorithm` | warning | security, cwe-347 | a JSON web token is issued or accepted unsigned, with the algorithm `none` |
+| recommended | `tx0/ts:large-request-body-limit` | warning | security | a body parser accepts request bodies larger than 10 MB, which lets clients exhaust memory |
+| recommended | `tx0/ts:legacy-browser-sql-store` | warning | security | a Web SQL database is opened with `openDatabase`, an API that browsers have removed |
 | recommended | `tx0/ts:message-origin-unchecked` | warning | security, cwe-346 | a window `message` handler never reads where the event came from |
+| recommended | `tx0/ts:open-redirect` | warning | security, cwe-601 | a handler redirects to a location taken from the request without a check |
+| recommended | `tx0/ts:policy-public-principal` | warning | security | a resource policy grants access to any principal, that is, to everyone |
 | recommended | `tx0/ts:post-message-any-origin` | warning | security, cwe-345 | `postMessage` sends data to whatever origin the target window has, with `"*"` |
 | recommended | `tx0/ts:predictable-secret` | warning | security, cwe-338 | `Math.random` produces a value that is named as a token, password or other secret |
 | recommended | `tx0/ts:private-key-literal` | warning | security, cwe-321 | a string literal contains a PEM private key |
+| recommended | `tx0/ts:proxy-forwards-client-ip` | warning | security | a proxy is configured to forward the client's IP address to the server behind it |
+| recommended | `tx0/ts:public-temp-path` | warning | security | a file is created at a fixed path in a shared temporary directory such as `/tmp` |
+| recommended | `tx0/ts:publicly-accessible-resource` | warning | security | a database or instance is given a public address that the internet can reach |
 | recommended | `tx0/ts:react-raw-html` | warning | security, cwe-79 | `dangerouslySetInnerHTML` is given markup that is not a literal |
 | recommended | `tx0/ts:regex-nested-repetition` | warning | security, cwe-1333 | an unbounded repetition in a regular expression contains another one, which can backtrack exponentially |
+| recommended | `tx0/ts:request-path-in-file-access` | warning | security, cwe-22 | a file is opened, written or resolved at a path taken from an HTTP request without a check |
+| recommended | `tx0/ts:request-url-fetched` | warning | security, cwe-918 | a server connects to an address taken from an incoming request without a check |
+| recommended | `tx0/ts:request-value-deserialized` | warning | security, cwe-502 | data taken from an HTTP request is deserialized into objects of classes it names |
+| recommended | `tx0/ts:request-value-evaluated` | warning | security, cwe-94 | a value taken from an HTTP request is run as code or compiled as a template |
+| recommended | `tx0/ts:request-value-in-command` | warning | security, cwe-78 | a process is started with a command taken from an HTTP request |
+| recommended | `tx0/ts:request-value-in-page` | warning | security, cwe-79 | a value taken from an HTTP request is written into an HTML response without escaping |
 | recommended | `tx0/ts:sanitizer-bypass` | warning | security, cwe-79 | a computed value is marked as trusted, so Angular's sanitizer passes it through |
 | recommended | `tx0/ts:script-url` | warning | security, cwe-79 | a `javascript:` URL runs its text as code when it is followed |
+| recommended | `tx0/ts:secret-logged` | warning | security | a password, token or other secret is written to a log |
 | recommended | `tx0/ts:security-header-disabled` | warning | security, cwe-693 | a protective response header of helmet is turned off |
 | recommended | `tx0/ts:shell-command-string` | warning | security, cwe-78 | a command line built from values is run through a shell by `child_process` |
 | recommended | `tx0/ts:sql-built-from-strings` | warning | security, cwe-89 | an SQL statement is built from a template or concatenation with values |
+| recommended | `tx0/ts:sql-query-from-request` | warning | security, cwe-89 | the text of an SQL query is built from a value taken from an HTTP request |
+| recommended | `tx0/ts:template-autoescape-off` | warning | security | a template engine is configured not to escape HTML, so values inserted into pages can inject markup |
+| recommended | `tx0/ts:template-compiled-from-variable` | warning | security | a template is compiled from a string built with values, so those values can inject template code |
 | recommended | `tx0/ts:tls-verification-disabled` | warning | security, cwe-295 | certificate verification of a TLS connection is turned off |
+| recommended | `tx0/ts:unencrypted-messaging` | warning | security | an SNS topic, SQS queue or SageMaker notebook is defined without encryption at rest |
+| recommended | `tx0/ts:upload-without-size-limit` | warning | security | a file upload handler is created without a limit on the size of files |
 | recommended | `tx0/ts:weak-key-size` | warning | security, cwe-326 | an RSA or DSA key pair is generated with fewer than 2048 bits |
 | recommended | `tx0/ts:weak-tls-version` | warning | security, cwe-326 | a TLS connection allows SSL 3.0, TLS 1.0 or TLS 1.1 |
 | recommended | `tx0/ts:world-writable-mode` | warning | security, cwe-732 | a file mode lets any user of the machine modify the file |
 | recommended | `tx0/ts:xml-external-entities` | warning | security, cwe-611 | an XML parser is configured to expand external entities |
+| recommended | `tx0/ts:xpath-from-request` | warning | security, cwe-643 | an XPath expression is built from a value taken from an HTTP request |
+| strict | `tx0/ts:asks-device-permission` | warning | security | the page asks for the user's location, camera, microphone or permission to notify |
+| strict | `tx0/ts:bare-program-name` | warning | security | a program is started by its bare name, so whichever file of that name comes first on `PATH` runs |
 | strict | `tx0/ts:hardcoded-ip-address` | warning | security, cwe-547 | an IP address is written into the source as a string literal |
 | strict | `tx0/ts:link-target-blank` | warning | security, cwe-1022 | a link opens a new tab without `rel="noopener"` |
+| strict | `tx0/ts:policy-on-all-resources` | warning | security | an IAM policy statement applies its actions to every resource with `"*"` |
+| strict | `tx0/ts:request-value-logged` | warning | security, cwe-117 | a value taken from an HTTP request is written to a log as it is |
+| strict | `tx0/ts:unversioned-bucket` | warning | security | an S3 bucket keeps no earlier versions of its objects |
 
 ### Reliability
 
 | Tier | Rule | Level | Tags | Finds |
 |---|---|---|---|---|
+| default | `tx0/ts:absolute-import-path` | warning | bug | a module is imported by an absolute path of one machine, such as `/home/...` or `C:\...` |
 | default | `tx0/ts:accessor-recursion` | error | bug | a getter reads or a setter writes its own property, which recurses without end |
+| default | `tx0/ts:action-in-wait-for` | warning | bug | a callback of `waitFor` fires events, which it repeats every time it retries |
+| default | `tx0/ts:arithmetic-on-non-number` | warning | bug | arithmetic is done with `undefined`, an object or array literal, or a string that is not a number, which gives `NaN` |
+| default | `tx0/ts:arrow-option-uses-this` | warning | bug | a Vue option is an arrow function that uses `this`, which is not the component there |
+| default | `tx0/ts:assertion-compares-value-to-itself` | warning | bug | an assertion compares a value with itself, so it always passes |
+| default | `tx0/ts:assertion-outside-test` | warning | bug | an assertion runs in the body of a suite or at the top of a test file, outside any test |
+| default | `tx0/ts:async-callback-in-throw-assertion` | warning | bug | `toThrow` is given an async function, whose errors become a rejected promise instead of a throw |
+| default | `tx0/ts:async-computed` | warning | bug | a Vue computed property is an async function, so its value is a promise |
+| default | `tx0/ts:async-describe-callback` | warning | bug | a suite callback is async, but suites are collected synchronously |
+| default | `tx0/ts:async-effect-callback` | warning | bug | an effect is given an async function, so it returns a promise where React expects a cleanup function |
 | default | `tx0/ts:async-foreach-callback` | warning | bug | an async function passed to `forEach` runs without anyone awaiting its promise |
 | default | `tx0/ts:async-promise-executor` | warning | bug | the executor of a new promise is an async function |
 | default | `tx0/ts:bitwise-logic` | warning | bug | `\|` or `&` combines two boolean conditions where `\|\|` or `&&` was meant |
+| default | `tx0/ts:builtin-constructed-by-call` | warning | bug | a built-in constructor such as `Map`, `Set` or `Promise` is called without `new`, which throws |
 | default | `tx0/ts:call-of-non-function` | error | bug | a literal is called, or `new` is used with an arrow function, which throws |
 | default | `tx0/ts:callback-over-holes` | warning | bug | an array method's callback is never run on the empty slots of `Array(n)` |
 | default | `tx0/ts:case-with-logical-operator` | warning | bug | a `case` label combines values with `\|\|`, `&&` or `,`, so it matches only one of them |
+| default | `tx0/ts:code-after-done` | warning | bug | a test runs code after calling `done`, which may run after the test is over |
+| default | `tx0/ts:comparison-with-non-number` | warning | bug | a relational comparison has `undefined`, an object or array literal or a function as an operand, so it is always false or meaningless |
+| default | `tx0/ts:component-data-object` | warning | bug | a Vue component's `data` is an object instead of a function, so all its instances share one state |
+| default | `tx0/ts:component-field-clash` | warning | bug | a Vue component defines the same name in two of `props`, `data`, `computed`, `methods` and `setup` |
 | default | `tx0/ts:constant-binary-expression` | warning | bug | an operation has the same outcome whatever the values involved |
 | default | `tx0/ts:delete-variable` | warning | bug | `delete` is applied to a variable, which it cannot remove |
 | default | `tx0/ts:derived-constructor-super` | error | bug | a constructor uses `this` before `super(...)`, omits it in a derived class or calls it without a parent |
 | default | `tx0/ts:discarded-new-value` | warning | bug | a method that returns a new string, number or array is called as a statement and its result is lost |
+| default | `tx0/ts:done-callback-with-promise` | warning | bug | a test both takes a `done` callback and is async, two ways to signal its end |
 | default | `tx0/ts:duplicate-case` | warning | bug | a case of a switch repeats an earlier one |
 | default | `tx0/ts:duplicate-class-member` | warning | bug | a class defines a member twice |
 | default | `tx0/ts:duplicate-condition` | warning | bug | a condition of an if-else chain repeats an earlier one |
 | default | `tx0/ts:duplicate-key` | warning | bug | an object literal gives the same key twice |
 | default | `tx0/ts:duplicate-parameter` | warning | bug | a function has two parameters of the same name |
+| default | `tx0/ts:duplicate-test-title` | warning | bug | two tests of the same suite have the same title |
+| default | `tx0/ts:effect-without-dependencies-sets-state` | warning | bug | an effect without a dependency list sets state, which runs it again after every render without end |
 | default | `tx0/ts:element-content-conflict` | error | bug | a JSX element has children together with `dangerouslySetInnerHTML`, or is a void element with children |
 | default | `tx0/ts:empty-if-body` | warning | bug | an `if` or `else` branch is a lone `;`, so the code after it runs unconditionally |
+| default | `tx0/ts:empty-repetition` | warning | bug | a pattern repeats a group that can match the empty string, which loops without consuming input |
+| default | `tx0/ts:expect-without-matcher` | warning | bug | an `expect(...)` chain ends without a matcher, so it asserts nothing |
 | default | `tx0/ts:finally-jump` | warning | bug | `return`, `break` or `continue` leaves a `finally` block |
+| default | `tx0/ts:fire-event-on-promise` | warning | bug | `fireEvent` is given the promise of a `findBy` query instead of the element |
+| default | `tx0/ts:focused-test` | warning | bug | a test or suite is marked with `.only`, so the other tests of the file do not run |
+| default | `tx0/ts:get-request-with-body` | warning | bug | `fetch` or `Request` is given a body for a GET or HEAD request, which throws |
 | default | `tx0/ts:getter-without-return` | warning | bug | a getter has no `return`, so reading the property gives `undefined` |
 | default | `tx0/ts:global-assign` | warning | bug | a built-in global is assigned another value |
+| default | `tx0/ts:global-regex-in-query` | warning | bug | a Testing Library query is given a regular expression with the `g` flag, which matches only every other time |
 | default | `tx0/ts:identical-branches` | warning | bug | every branch of an if-else or conditional expression is the same |
 | default | `tx0/ts:identical-operands` | warning | bug | both operands of an operator are the same |
 | default | `tx0/ts:import-name-not-exported` | error | bug | an import names a binding that the imported module of the project does not export |
 | default | `tx0/ts:impossible-length-check` | warning | bug | a length or size is tested for being at least 0, which always holds |
+| default | `tx0/ts:interpolated-inline-snapshot` | warning | bug | an inline snapshot is written as a template with substitutions, which the snapshot updater cannot keep |
+| default | `tx0/ts:invalid-button-type` | warning | bug | a `<button>` has a `type` other than `button`, `submit` or `reset` |
+| default | `tx0/ts:label-in-switch` | warning | bug | a label stands directly in a `case` of a `switch`, where it reads like another `case` |
+| default | `tx0/ts:lazy-quantifier-at-end` | warning | bug | a pattern ends with a lazy quantifier, which matches as little as it can and therefore almost nothing |
+| default | `tx0/ts:lifecycle-hook-in-service` | warning | bug | a service or pipe defines a component lifecycle hook that Angular never calls on it |
+| default | `tx0/ts:literal-only-assertion` | warning | bug | an assertion checks a literal against a literal, so its outcome never depends on the code under test |
 | default | `tx0/ts:loop-update-mismatch` | warning | bug | a `for` loop's update changes a variable that its condition does not read |
 | default | `tx0/ts:loss-of-precision` | warning | bug | a number literal has more precision than a double holds |
 | default | `tx0/ts:lost-increment` | warning | bug | a variable is assigned its own postfix increment, so it keeps its old value |
+| default | `tx0/ts:lowercase-tag-names-local-component` | warning | bug | a JSX tag in lower case has the name of a component of the file, but renders an HTML element of that name |
+| default | `tx0/ts:math-call-with-array` | warning | bug | `Math.max` or `Math.min` is given an array, which it converts to `NaN` |
 | default | `tx0/ts:membership-test-misuse` | warning | bug | the right side of `in` or `instanceof` is a value the operator cannot test against |
+| default | `tx0/ts:memo-without-dependencies` | warning | bug | `useMemo` or `useCallback` is called without a dependency list, so it recomputes on every render |
+| default | `tx0/ts:memoize-ignores-extra-arguments` | warning | bug | a function with several parameters is memoized by Lodash or Underscore without a resolver, so only the first argument is the cache key |
+| default | `tx0/ts:misleading-indentation` | warning | bug | a statement is indented as if it belonged to the body of an `if` or loop without braces, but runs after it |
+| default | `tx0/ts:multi-code-point-in-class` | warning | bug | a character class contains a character made of several code units or code points, which it splits into separate members |
 | default | `tx0/ts:namespace-object-call` | error | bug | a built-in namespace object such as `Math` or `JSON` is called like a function, which throws |
 | default | `tx0/ts:nan-equality-test` | warning | bug | a value is compared with NaN, which equals nothing |
 | default | `tx0/ts:negative-zero-comparison` | warning | bug | a value is compared with `-0`, which comparisons do not tell from `0` |
 | default | `tx0/ts:new-non-constructor` | warning | bug | `new` is applied to `Symbol` or `BigInt`, which throws |
+| default | `tx0/ts:number-before-jsx-and` | warning | bug | JSX renders `{items.length && <List />}`, which shows `0` when the list is empty |
+| default | `tx0/ts:overwritten-element` | warning | bug | an element or map entry is set twice in a row, so the first value is lost |
+| default | `tx0/ts:parse-int-as-callback` | warning | bug | `parseInt` is passed directly to `map`, which gives it the index as the radix |
 | default | `tx0/ts:parse-int-radix` | warning | bug | `parseInt` is given a radix outside 2 to 36, so it always returns NaN |
 | default | `tx0/ts:pattern-binds-nothing` | warning | bug | an empty `{}` or `[]` in a declaration binds no name |
 | default | `tx0/ts:promise-as-condition` | warning | bug | a condition tests the promise of an async call, which is always true |
 | default | `tx0/ts:promise-executor-return` | warning | bug | the executor of a promise returns a value, which does not settle the promise |
+| default | `tx0/ts:prop-mutation` | warning | bug | a Vue component assigns to one of its own props, which the parent overwrites on its next render |
+| default | `tx0/ts:property-escape-without-unicode-flag` | warning | bug | a pattern uses `\p{...}` without the `u` or `v` flag, so it matches the letters `p{...}` instead of a Unicode property |
+| default | `tx0/ts:pure-component-update-check` | warning | bug | a `PureComponent` defines `shouldComponentUpdate`, which replaces its own comparison |
+| default | `tx0/ts:random-key` | warning | bug | a list element's `key` is a random value or the time, which differs on every render |
 | default | `tx0/ts:read-only-assign` | error | bug | a constant or an imported binding is assigned, which throws when it runs |
+| default | `tx0/ts:ref-used-without-value` | warning | bug | a Vue ref is used in arithmetic or a comparison without `.value`, so the ref object is used instead of its value |
 | default | `tx0/ts:regex-never-matches` | warning | bug | a pattern contains `[]`, a set that no character fits |
 | default | `tx0/ts:regexp-bad-argument` | error | bug | `RegExp` is given a malformed pattern or unknown flags as literals, which throws |
 | default | `tx0/ts:relational-chain` | warning | bug | `a < b < c` compares the boolean result of `a < b` with `c` |
+| default | `tx0/ts:render-without-return` | warning | bug | the `render` method of a class component never returns, so it renders nothing |
 | default | `tx0/ts:repeated-jsx-attribute` | warning | bug | a JSX element sets the same attribute twice, and the first value is ignored |
+| default | `tx0/ts:replacement-group-missing` | warning | bug | a replacement string refers to a group, as `$2`, that the pattern does not have |
+| default | `tx0/ts:required-prop-with-default` | warning | bug | a Vue prop is both required and given a default value, which can never be used |
 | default | `tx0/ts:return-skips-catch` | warning | bug | a promise returned from a `try` block without `await` escapes its `catch` and `finally` |
 | default | `tx0/ts:self-assignment` | warning | bug | a variable is assigned to itself |
 | default | `tx0/ts:setter-value-discarded` | warning | bug | a value returned from a setter is discarded by every assignment |
+| default | `tx0/ts:snapshot-in-wait-for` | warning | bug | a snapshot is taken inside a callback of `waitFor`, which may write it several times |
+| default | `tx0/ts:state-set-during-render` | warning | bug | a component sets its own state unconditionally while it renders, which renders it again without end |
+| default | `tx0/ts:state-set-to-itself` | warning | bug | a state setter is called with the current value of its own state, which changes nothing |
+| default | `tx0/ts:state-write-in-updated-hook` | warning | bug | the `updated` hook of a Vue component assigns component state unconditionally, which renders again without end |
 | default | `tx0/ts:swapped-assign-operator` | warning | bug | `=+`, `=-` or `=!` is written where `+=`, `-=` or `!=` was likely meant |
+| default | `tx0/ts:test-table-without-rows` | warning | bug | a table of test cases is empty, so the tests it defines never run |
+| default | `tx0/ts:this-argument-ignored-by-arrow` | warning | bug | an array method is given a `this` argument for an arrow function, which ignores it |
+| default | `tx0/ts:top-level-this` | warning | bug | `this` is used at the top level of an ES module, where it is `undefined` |
 | default | `tx0/ts:typeof-comparison` | warning | bug | the result of `typeof` is compared with a value it never has |
+| default | `tx0/ts:unawaited-async-assertion` | warning | bug | an assertion on a promise with `resolves` or `rejects` is neither awaited nor returned |
+| default | `tx0/ts:unawaited-find-query` | warning | bug | the promise of a `findBy` query is dropped without `await` |
+| default | `tx0/ts:unawaited-user-event` | warning | bug | a method of a user event session is called without `await` |
 | default | `tx0/ts:unexpected-multiline` | warning | bug | a line starting with `(`, `[` or a template continues the expression above |
 | default | `tx0/ts:unreachable-code` | warning | bug | code that can never run |
 | default | `tx0/ts:unsafe-negation` | warning | bug | `!` negates the left operand of `in` or `instanceof` instead of the test |
 | default | `tx0/ts:unsafe-optional-chaining` | warning | bug | a `?.` chain ends where `undefined` throws a `TypeError` |
 | default | `tx0/ts:unthrown-error` | warning | bug | an error is created and dropped instead of thrown |
 | default | `tx0/ts:use-before-declaration` | error | bug | a `let`, `const` or class is used before its declaration runs, which throws |
+| default | `tx0/ts:vue-prop-type-as-string` | warning | bug | a Vue prop's `type` is a string such as `"String"` instead of the constructor `String` |
 | default | `tx0/ts:wrong-loop-direction` | warning | bug | a loop steps its counter away from the bound of its condition |
+| recommended | `tx0/ts:active-descendant-not-focusable` | warning | bug | an element names its active descendant with `aria-activedescendant` but cannot take focus |
+| recommended | `tx0/ts:aria-on-hidden-element` | warning | bug | an element that is never rendered, such as `<meta>` or `<script>`, has a role or ARIA attribute |
+| recommended | `tx0/ts:aria-value-mismatch` | warning | bug | an ARIA state or property is given a value it does not accept |
 | recommended | `tx0/ts:array-callback-return` | warning | bug | the callback of an array method that uses its result never returns one |
 | recommended | `tx0/ts:await-plain-value` | warning | bug | `await` is applied to a value that is never a promise |
 | recommended | `tx0/ts:bang-after-optional-chain` | warning | bug | `!` claims that an optional chain, which may give `undefined`, is set |
@@ -590,98 +991,219 @@ ordered by tier.
 | recommended | `tx0/ts:case-scoped-declaration` | warning | bug | a `let`, `const`, function or class is declared directly in a `case` and is visible in every other one |
 | recommended | `tx0/ts:closure-over-loop-variable` | warning | bug | a function created in a loop uses a `var` counter that the loop keeps changing |
 | recommended | `tx0/ts:comment-in-jsx-text` | warning | bug | text between JSX tags starts with `//` or `/*` and is rendered instead of being a comment |
+| recommended | `tx0/ts:component-defined-in-render` | warning | bug | a component is defined inside another component and rendered there, so it is new on every render |
+| recommended | `tx0/ts:component-function-reads-this` | warning | bug | a function component uses `this`, which is `undefined` in it |
+| recommended | `tx0/ts:computed-with-side-effect` | warning | bug | a Vue computed property changes component state while it is evaluated |
 | recommended | `tx0/ts:cond-assign` | warning | bug | a condition is an assignment, which may be a mistyped comparison |
 | recommended | `tx0/ts:conditional-hook-call` | warning | bug | a React hook is called only on some renders, behind a condition, loop or early return |
+| recommended | `tx0/ts:constructor-called-both-ways` | warning | bug | a function of this file is called with `new` in one place and without it in another |
+| recommended | `tx0/ts:content-role-on-control` | warning | bug | a link, button or form control is given the role of plain content, which hides that it is a control |
+| recommended | `tx0/ts:debounce-recreated-each-render` | warning | bug | a component creates a debounced or throttled function on every render, so the delay never takes effect |
 | recommended | `tx0/ts:declaration-reassign` | warning | bug | the name of a function or class declaration is assigned another value |
+| recommended | `tx0/ts:degenerate-intersection` | warning | bug | an intersection type includes `any`, `unknown` or `never`, which makes the other members pointless |
+| recommended | `tx0/ts:delete-leaves-array-hole` | warning | bug | `delete` removes an array element and leaves a hole, without shortening the array |
+| recommended | `tx0/ts:distracting-element` | warning | bug | a `<marquee>` or `<blink>` element moves or flashes its content |
+| recommended | `tx0/ts:empty-heading` | warning | bug | an `<h1>` to `<h6>` renders with nothing inside |
+| recommended | `tx0/ts:empty-link` | warning | bug | a link has no content, so assistive technology has nothing to announce for it |
 | recommended | `tx0/ts:endless-loop` | warning | bug | a loop with an always-true condition has no `break`, `return` or `throw` |
 | recommended | `tx0/ts:enum-value-clash` | warning | bug | two members of an enum have the same value, or the enum mixes numbers and strings |
 | recommended | `tx0/ts:extra-call-arguments` | warning | bug | a function of this file is called with more arguments than it has parameters |
 | recommended | `tx0/ts:fallthrough` | warning | bug | a case of a switch runs on into the next without a comment saying so |
+| recommended | `tx0/ts:find-dom-node-call` | warning | bug | `findDOMNode` reaches into a component for its DOM node, which React has removed |
+| recommended | `tx0/ts:float-equality` | warning | bug | a number is compared for equality with a literal that has a fraction, which floating point arithmetic rarely hits exactly |
+| recommended | `tx0/ts:for-in-over-array` | warning | bug | `for...in` iterates over an array, giving its indexes as strings and any extra properties |
+| recommended | `tx0/ts:for-loop-equality-test` | warning | bug | a `for` loop that steps by more than one tests its end with `!==`, so it can step past the end and never stop |
 | recommended | `tx0/ts:foreach-result-used` | warning | bug | the result of `forEach`, which is always `undefined`, is stored |
 | recommended | `tx0/ts:generator-without-yield` | warning | bug | a generator function contains no `yield`, so it produces no values |
+| recommended | `tx0/ts:hidden-focusable-element` | warning | bug | an element that the keyboard can focus is hidden from assistive technology with `aria-hidden` |
+| recommended | `tx0/ts:hook-in-nested-callback` | warning | bug | a React hook is called inside a callback, such as that of an effect or an array method |
+| recommended | `tx0/ts:hook-in-plain-function` | warning | bug | a React hook is called in a function that is neither a component nor a hook |
+| recommended | `tx0/ts:hover-handler-without-focus` | warning | bug | an element reacts to the mouse pointer entering or leaving it but not to keyboard focus |
+| recommended | `tx0/ts:html-without-lang` | warning | bug | the root `<html>` leaves out `lang`, so the language of the page is unknown |
+| recommended | `tx0/ts:if-after-closing-brace` | warning | bug | an `if` starts on the line where the previous block closes, which reads like a forgotten `else` |
+| recommended | `tx0/ts:img-without-alt` | warning | bug | an image element has no `alt` text, so assistive technology cannot describe it |
 | recommended | `tx0/ts:index-of-misuse` | warning | bug | `indexOf` is tested with `> 0`, which misses index 0, or searches for NaN, which it never finds |
+| recommended | `tx0/ts:interactive-role-not-focusable` | warning | bug | an element acts as a widget, with a role and a handler, but the keyboard cannot reach it |
+| recommended | `tx0/ts:interactive-role-on-content-element` | warning | bug | an element with a meaning of its own as content, such as a heading or list item, is given the role of a control |
 | recommended | `tx0/ts:interface-constructor-method` | warning | bug | an interface declares a method named `constructor` where a `new` signature was meant |
+| recommended | `tx0/ts:is-mounted-call` | warning | bug | a class component asks `this.isMounted()`, which React has removed |
+| recommended | `tx0/ts:label-without-control` | warning | bug | a `<label>` neither names a control with `htmlFor` nor contains one, or has no text |
 | recommended | `tx0/ts:legacy-ref-name` | warning | bug | a JSX `ref` is given as a plain name in quotes, which current React ignores |
+| recommended | `tx0/ts:link-used-as-button` | warning | bug | a link without a real destination is used as a button through its click handler |
 | recommended | `tx0/ts:list-item-without-key` | warning | bug | a JSX element rendered as part of a list has no `key` |
 | recommended | `tx0/ts:loop-runs-once` | warning | bug | a loop's body always leaves the loop on its first pass |
+| recommended | `tx0/ts:mock-call-not-at-top-level` | warning | bug | `jest.mock` or `vi.mock` is called inside a function, where its hoisting does not reach the imports |
+| recommended | `tx0/ts:mutating-method-result-assigned` | warning | bug | the result of `sort` or `reverse` is stored as if it were a new array, but the original array is changed too |
+| recommended | `tx0/ts:named-index-on-array` | warning | bug | an array is given a property with a non-numeric key, which array methods and JSON ignore |
+| recommended | `tx0/ts:negated-assertion-with-detail` | warning | bug | a negated Chai assertion also names a detail, so it passes for more reasons than intended |
 | recommended | `tx0/ts:negated-equality-operand` | warning | bug | `!a === b` negates the left operand instead of the comparison |
+| recommended | `tx0/ts:object-without-fallback` | warning | bug | an `<object>` has neither content to fall back on nor a label |
+| recommended | `tx0/ts:obsolete-node-call` | warning | bug | code calls a Node API that Node has deprecated, such as `new Buffer()`, `url.parse` or `fs.exists` |
+| recommended | `tx0/ts:output-shadows-dom-event` | warning | bug | an Angular output has the name of a native DOM event such as `click` or `change` |
+| recommended | `tx0/ts:oversized-test-timeout` | warning | bug | a test timeout is set above the largest value timers accept, which Mocha takes to mean no timeout |
+| recommended | `tx0/ts:positive-tab-index` | warning | bug | an element has a `tabIndex` above 0, which moves it ahead of the page order |
+| recommended | `tx0/ts:props-destructured-in-setup` | warning | bug | the props of a Vue component are destructured in `setup`, so the variables stop following the props |
+| recommended | `tx0/ts:query-presence-mismatch` | warning | bug | a Testing Library query that throws or returns `null` is used against the kind of presence check it cannot serve |
+| recommended | `tx0/ts:react-api-gone-in-v19` | warning | bug | code calls a React API that React 18 deprecated or React 19 removed |
+| recommended | `tx0/ts:read-of-empty-collection` | warning | bug | an array, set or map that stays empty is read or iterated |
 | recommended | `tx0/ts:regex-anchor-scope` | warning | bug | `^` or `$` applies to one alternative of a regular expression while it looks meant for all |
 | recommended | `tx0/ts:regex-empty-branch` | warning | bug | a regular expression has an empty alternative or an empty capturing group |
+| recommended | `tx0/ts:render-result-used` | warning | bug | code keeps what the legacy root render call returns |
+| recommended | `tx0/ts:role-missing-required-state` | warning | bug | an element with a widget role lacks a state that the role requires, such as `aria-checked` |
+| recommended | `tx0/ts:role-value-not-in-aria` | warning | bug | a `role` attribute names a role that WAI-ARIA does not define, or an abstract one |
+| recommended | `tx0/ts:scope-on-non-header-cell` | warning | bug | the `scope` attribute is set on an element other than a table header cell |
+| recommended | `tx0/ts:shallow-clone-nested-write` | warning | bug | a nested property of a shallow copy is changed, which changes the original object as well |
 | recommended | `tx0/ts:sparse-array` | warning | bug | an array literal has a hole between two elements |
 | recommended | `tx0/ts:state-write-without-render` | warning | bug | a class component writes `this.state` outside the constructor, which does not render |
+| recommended | `tx0/ts:stateful-global-regex-test` | warning | bug | a shared regular expression with the `g` or `y` flag is used with `test` or `exec`, which resume where the last match ended |
+| recommended | `tx0/ts:swapped-arguments` | warning | bug | a function of this file is called with two arguments named after its parameters, in the opposite order |
 | recommended | `tx0/ts:unawaited-async-call` | warning | bug | the promise of an async call inside an async function is dropped without `await` |
+| recommended | `tx0/ts:unindented-conditional-body` | warning | bug | the braceless body of an `if` or loop is on the next line but not indented, so it reads as the next statement |
+| recommended | `tx0/ts:unknown-aria-attribute` | warning | bug | an attribute starts with `aria-` but is not a state or property that WAI-ARIA defines |
+| recommended | `tx0/ts:unknown-autocomplete-token` | warning | bug | an `autoComplete` attribute names a value that browsers do not know |
+| recommended | `tx0/ts:unsafe-will-lifecycle` | warning | bug | a class component defines `componentWillMount`, `componentWillReceiveProps` or `componentWillUpdate` |
+| recommended | `tx0/ts:untitled-iframe` | warning | bug | an `<iframe>` has no title that tells assistive technology what it shows |
 | recommended | `tx0/ts:useless-expression` | warning | bug | an expression statement has no effect |
+| recommended | `tx0/ts:var-read-before-declared` | warning | bug | a `var` is read before its declaration in the same function, where it is still `undefined` |
+| recommended | `tx0/ts:video-without-captions` | warning | bug | a `<video>` or `<audio>` element offers no `<track>` of captions |
+| strict | `tx0/ts:bitwise-truncation` | warning | bug | a number is truncated with `~~x` or `x \| 0`, which also wraps values beyond 32 bits |
+| strict | `tx0/ts:click-without-key-handler` | warning | bug | an element that is not a control reacts to clicks but not to the keyboard |
+| strict | `tx0/ts:code-unit-string-method` | warning | bug | `charCodeAt` or `String.fromCharCode` works on UTF-16 code units, which splits characters outside the basic plane |
+| strict | `tx0/ts:constructor-starts-async-work` | warning | bug | a constructor starts asynchronous work whose result and errors nobody waits for |
+| strict | `tx0/ts:enum-mixes-explicit-and-implicit` | warning | bug | some members of an enum have explicit values and others do not |
+| strict | `tx0/ts:inconsistent-return` | warning | bug | a function returns a value on some paths and nothing on others |
 | strict | `tx0/ts:instance-replaced-by-return` | warning | bug | a `return` with a value in a constructor replaces or drops the new instance |
+| strict | `tx0/ts:realm-sensitive-instanceof` | warning | bug | `instanceof` tests for `Array` or a primitive wrapper, which fails across realms or for primitives |
+| strict | `tx0/ts:redundant-union-member` | warning | bug | a union type includes `any` or `unknown`, or a literal next to its own primitive type, which makes members pointless |
+| strict | `tx0/ts:set-state-reads-state` | warning | bug | `this.setState` computes the new state from `this.state`, which may be outdated |
 | strict | `tx0/ts:template-in-string` | warning | bug | a string with quotes contains a `${...}` placeholder, which is not replaced |
-
-### Performance
-
-| Tier | Rule | Level | Tags | Finds |
-|---|---|---|---|---|
-| recommended | `tx0/ts:await-in-loop` | warning | performance | `await` inside a loop runs the iterations one after another |
-| strict | `tx0/ts:filter-for-existence` | warning | performance | an array is filtered whole only to test for a match or take the first one |
-| strict | `tx0/ts:map-then-flat` | warning | performance | `.map(...).flat()` maps and flattens in two passes |
+| strict | `tx0/ts:thenable-object` | warning | bug | an object, class or module defines a `then` method, so `await` and promises treat it as a promise |
 
 ### Maintainability
 
 | Tier | Rule | Level | Tags | Finds |
 |---|---|---|---|---|
+| default | `tx0/ts:empty-test-title` | warning | smell | a test or suite has an empty title |
 | default | `tx0/ts:self-import` | warning | smell | an import names the file it is written in |
 | default | `tx0/ts:unread-private-member` | warning | smell | a private field or method is never referenced inside its class |
 | default | `tx0/ts:useless-catch` | warning | smell | a `catch` clause only throws the error it caught again |
+| recommended | `tx0/ts:access-key-attribute` | warning | smell | an element defines a keyboard shortcut with `accessKey` |
 | recommended | `tx0/ts:arrow-bind` | warning | smell | `bind` is called on an arrow function, whose `this` cannot change |
+| recommended | `tx0/ts:awaited-sync-query` | warning | smell | a synchronous `getBy` or `queryBy` query is awaited, as if it waited for the element |
 | recommended | `tx0/ts:bare-block` | warning | smell | a block stands inside another block without a reason |
 | recommended | `tx0/ts:builtin-prototype-change` | warning | smell | the prototype of a built-in such as `Array` gains or changes a member for the whole program |
+| recommended | `tx0/ts:children-prop` | warning | smell | children are passed through a `children` attribute instead of between the tags |
 | recommended | `tx0/ts:constructor-adds-nothing` | warning | smell | a constructor does only what the implicit one would |
+| recommended | `tx0/ts:double-act-wrapping` | warning | smell | a Testing Library call is wrapped in `act`, which Testing Library does already |
+| recommended | `tx0/ts:duplicate-test-table-row` | warning | smell | a table of test cases lists the same row twice |
 | recommended | `tx0/ts:dynamic-scope-with` | warning | smell | names inside `with (obj)` resolve against an object at run time |
+| recommended | `tx0/ts:early-return-in-test` | warning | smell | a test returns early without a value, so it passes without checking anything |
+| recommended | `tx0/ts:emit-without-declaration` | warning | smell | a Vue component emits events without declaring them in `emits` |
 | recommended | `tx0/ts:empty-block` | warning | smell | a block is empty |
 | recommended | `tx0/ts:empty-catch` | warning | smell, cwe-390 | a `catch` block ignores the error without saying why |
 | recommended | `tx0/ts:empty-import-list` | warning | smell | an import or re-export declaration lists no names |
+| recommended | `tx0/ts:empty-lifecycle-hook` | warning | smell | an Angular lifecycle hook has an empty body |
+| recommended | `tx0/ts:expected-value-first` | warning | smell | an assertion gets the expected literal where it takes the actual value, so failures read backwards |
+| recommended | `tx0/ts:fluent-method-names-class` | warning | smell | a method that returns `this` declares the class as its return type, which subclasses then lose |
 | recommended | `tx0/ts:for-counter-changed-in-body` | warning | smell | the body of a for loop assigns the counter that its head steps |
+| recommended | `tx0/ts:forced-ui-action` | warning | smell | a UI test forces an action with `{ force: true }`, skipping the checks that the element can be used |
+| recommended | `tx0/ts:input-public-name-differs` | warning | smell | an Angular input is bound under another name than its property |
+| recommended | `tx0/ts:inputs-metadata-property` | warning | smell | an Angular component or directive declares its inputs in the `inputs` list of its metadata |
 | recommended | `tx0/ts:label-on-non-loop` | warning | smell | a label marks a statement that is not a loop, switch or block |
 | recommended | `tx0/ts:leftover-debugger` | warning | smell | execution pauses at a `debugger` keyword left in the code |
 | recommended | `tx0/ts:legacy-introspection` | warning | smell | code reaches for `__proto__`, `arguments.callee` or another pre-standard property |
 | recommended | `tx0/ts:legacy-octal-escape` | warning | smell | a string uses a legacy octal escape or escapes a digit |
 | recommended | `tx0/ts:legacy-octal-number` | warning | smell | a number literal starts with `0` and another digit, which reads as octal |
+| recommended | `tx0/ts:lifecycle-hook-without-interface` | warning | smell | an Angular class defines a lifecycle hook without implementing its interface |
 | recommended | `tx0/ts:literal-widening-assertion` | warning | smell | a literal is asserted with `as` to the primitive type it already has |
 | recommended | `tx0/ts:needless-non-null` | warning | smell | a `!` is applied to a value that can never be `null` or `undefined` |
+| recommended | `tx0/ts:output-on-prefix` | warning | style | an Angular output is named with the prefix `on`, which templates reserve for handlers |
+| recommended | `tx0/ts:output-public-name-differs` | warning | smell | an Angular output is bound under another name than its property |
+| recommended | `tx0/ts:outputs-metadata-property` | warning | smell | an Angular component or directive declares its outputs in the `outputs` list of its metadata |
 | recommended | `tx0/ts:pattern-control-code` | warning | smell | a pattern matches a control code below U+0020 other than tab or a line break |
+| recommended | `tx0/ts:pipe-missing-interface` | warning | smell | an `@Pipe` class leaves `PipeTransform` out of its `implements` list |
 | recommended | `tx0/ts:pointless-final-jump` | warning | smell | a `return` or `continue` at the end of its body changes nothing |
+| recommended | `tx0/ts:quiet-network-wait` | warning | smell | a Playwright test waits for the network to be idle, which is slow and unreliable |
 | recommended | `tx0/ts:reject-with-non-error` | warning | smell | a literal is thrown or used to reject a promise, so it carries no stack trace |
 | recommended | `tx0/ts:repeated-collection-element` | warning | smell | the initial values of a `Set` list the same literal twice |
 | recommended | `tx0/ts:repeated-type-member` | warning | smell | a union or intersection type lists the same type twice |
 | recommended | `tx0/ts:restricted-name-shadowed` | warning | smell | a declaration hides `undefined`, `NaN`, `Infinity`, `eval` or `arguments` |
 | recommended | `tx0/ts:set-lists-character-twice` | warning | smell | a `[...]` set in a pattern lists one character twice |
+| recommended | `tx0/ts:test-checks-nothing` | warning | smell | a test runs no code at all, so it passes without checking anything |
+| recommended | `tx0/ts:test-sleeps-fixed-time` | warning | smell | a test waits for a fixed time instead of for the condition it needs |
+| recommended | `tx0/ts:ui-test-debug-call` | warning | smell | a UI test pauses or dumps state with a debugging call left in it |
+| recommended | `tx0/ts:untyped-props` | warning | smell | a Vue component lists its props as an array of names, without types |
+| recommended | `tx0/ts:unused-component-method` | warning | smell | a method of a class component is never called or passed anywhere in the file |
 | recommended | `tx0/ts:unused-import` | warning | smell | an imported name is never used in the file |
 | recommended | `tx0/ts:unused-local` | warning | smell | a local variable, function or class is declared but never read |
 | recommended | `tx0/ts:wrapper-type-annotation` | warning | smell | a type is written as `String`, `Number` or another wrapper object instead of the primitive |
+| recommended | `tx0/ts:write-only-collection` | warning | smell | an array, set or map is filled but never read |
+| strict | `tx0/ts:alias-of-single-type` | warning | smell | a type alias only renames another named type or a primitive |
+| strict | `tx0/ts:alt-text-says-image` | warning | smell | an `alt` text calls the image an image, photo or picture |
 | strict | `tx0/ts:async-without-await` | warning | smell | an async function contains no `await` |
 | strict | `tx0/ts:blanket-lint-disable` | warning | maintainability | a comment turns off every lint rule at once instead of naming one |
+| strict | `tx0/ts:block-scoped-function-declaration` | warning | smell | a function is declared inside a block such as an `if` or loop body |
 | strict | `tx0/ts:blocking-dialog` | warning | smell | `alert`, `confirm` or `prompt` opens a dialog that blocks the page |
+| strict | `tx0/ts:body-left-empty` | warning | smell | a function or method has an empty body without a comment that says why |
+| strict | `tx0/ts:boolean-flag-picks-branch` | warning | smell | a boolean parameter only selects which of two things a function does |
+| strict | `tx0/ts:button-without-type` | warning | smell | a `<button>` has no `type`, so it submits the form it is in |
 | strict | `tx0/ts:cast-through-unknown` | warning | smell | a value is cast to `unknown` or `any` and then to another type, bypassing the check |
+| strict | `tx0/ts:class-style-vue-component` | warning | smell | a class decorator package made for Vue 2 is imported |
+| strict | `tx0/ts:combined-assertion` | warning | smell | one assertion checks several conditions joined with `&&`, so a failure does not say which one |
 | strict | `tx0/ts:commented-out-code` | warning | maintainability | a comment holds code that was switched off |
+| strict | `tx0/ts:comparison-wrapped-in-matcher` | warning | smell | an assertion checks the boolean of a comparison where a matcher would report both values |
+| strict | `tx0/ts:computed-enum-member` | warning | smell | an enum member is initialized with a computed value instead of a literal |
 | strict | `tx0/ts:console-call` | warning | smell | `console.log` or a sibling writes output directly |
 | strict | `tx0/ts:default-parameter-before-required` | warning | smell | a parameter with a default value comes before one without |
+| strict | `tx0/ts:empty-class` | warning | smell | a class declares no members and extends nothing |
+| strict | `tx0/ts:error-without-message` | warning | smell | `new Error()` gets no text that explains the failure |
+| strict | `tx0/ts:every-return-same-literal` | warning | smell | every `return` of a function returns the same literal, so the result says nothing |
+| strict | `tx0/ts:explicit-undefined-store` | warning | smell | a variable or property is assigned `undefined` explicitly |
 | strict | `tx0/ts:export-never-imported` | warning | smell, maintainability | a module exports a name that no other module of the project imports |
 | strict | `tx0/ts:exported-let` | warning | smell | a module exports a binding that can be reassigned |
+| strict | `tx0/ts:focus-taken-on-load` | warning | smell | an element takes focus by itself when the page loads, with `autoFocus` |
+| strict | `tx0/ts:focusable-content-element` | warning | smell | an element that is not a control is put into the keyboard order with `tabIndex` |
+| strict | `tx0/ts:handler-on-content-element` | warning | smell | an element with a meaning of its own as content, such as a list item or heading, reacts to clicks or keys |
+| strict | `tx0/ts:handler-on-generic-element` | warning | smell | a `<div>` or `<span>` without a role reacts to clicks or keys |
+| strict | `tx0/ts:hook-after-test` | warning | smell | a setup or teardown hook comes after tests in its suite |
 | strict | `tx0/ts:identical-functions` | warning | maintainability | two functions in a file have the same body |
 | strict | `tx0/ts:import-cycle` | warning | smell, maintainability | a module imports, directly or through other modules, a module that imports it |
 | strict | `tx0/ts:index-as-key` | warning | smell | a list element's `key` is its index in the array |
 | strict | `tx0/ts:json-deep-clone` | warning | smell | an object is copied by printing it as JSON and parsing it again |
+| strict | `tx0/ts:loop-with-several-exits` | warning | smell | a loop body leaves the iteration or the loop with more than one `break` or `continue` |
 | strict | `tx0/ts:method-without-this` | warning | smell | a class method never uses `this`, so it does not need an instance |
+| strict | `tx0/ts:mutable-public-static-field` | warning | smell | a class has a public static field that is not `readonly`, which any code can change for every user of the class |
 | strict | `tx0/ts:nested-switch` | warning | maintainability | a switch is inside a case of another switch |
+| strict | `tx0/ts:non-standalone-component` | warning | smell | an Angular class sets `standalone: false` and depends on an `NgModule` |
+| strict | `tx0/ts:readonly-candidate-field` | warning | smell | a private field is assigned only where it is declared or in the constructor, but is not `readonly` |
 | strict | `tx0/ts:reduce-without-initial` | warning | smell | `reduce` is called without an initial value and throws on an empty array |
+| strict | `tx0/ts:role-instead-of-element` | warning | smell | a generic `<div>` or `<span>` is given a role that an HTML element provides with its behaviour |
+| strict | `tx0/ts:scattered-overloads` | warning | smell | the overload signatures of a function or method are not next to each other |
 | strict | `tx0/ts:setter-without-getter` | warning | smell | a property has a setter but no getter, so reading it gives `undefined` |
 | strict | `tx0/ts:shadowed-variable` | warning | smell | a declaration hides a variable of an enclosing scope |
+| strict | `tx0/ts:skipped-test` | warning | smell | a test or suite is skipped, so it passes without running |
 | strict | `tx0/ts:sort-without-comparator` | warning | smell | `sort` or `toSorted` is called without a compare function and orders elements as strings |
+| strict | `tx0/ts:three-state-flag-parameter` | warning | smell | a boolean parameter is optional without a default, so it can be `true`, `false` or `undefined` |
+| strict | `tx0/ts:throw-assertion-without-error` | warning | smell | an assertion that code throws accepts any error, not the one expected |
 | strict | `tx0/ts:todo-comment` | note | maintainability | a comment marks unfinished work with TODO, FIXME or XXX |
+| strict | `tx0/ts:trailing-undefined-argument` | warning | smell | a call passes `undefined` as its last argument, which leaving the argument out does |
 | strict | `tx0/ts:ts-ignore-comment` | warning | smell | a `@ts-ignore` or `@ts-nocheck` comment hides compiler errors without naming one |
+| strict | `tx0/ts:type-guard-throws-plain-error` | warning | smell | a type check throws a plain `Error` where a `TypeError` says what went wrong |
+| strict | `tx0/ts:unfiltered-for-in` | warning | smell | a `for...in` loop acts on every enumerable property, including inherited ones, without filtering |
+| strict | `tx0/ts:unused-trailing-parameter` | warning | smell | the last parameters of a function are never used in its body |
+| strict | `tx0/ts:var-escapes-block` | warning | smell | a `var` declared inside a block is used after that block, relying on function scope |
 | strict | `tx0/ts:var-redeclared` | warning | smell | the same name is declared twice with `var` in one function |
+| strict | `tx0/ts:vue-mixins-option` | warning | smell | a Vue component takes part of its behaviour from mixins |
+| strict | `tx0/ts:whole-object-fallback-argument` | warning | smell | a parameter defaults to an object literal with properties, which a caller's partial object replaces whole |
+| all | `tx0/ts:alternatives-of-one-char` | warning | style | an alternation lists single characters, as `(a\|b\|c)`, where a character class says the same |
 | all | `tx0/ts:angle-bracket-assertion` | warning | style | a type assertion is written `<T>value` instead of `value as T` |
 | all | `tx0/ts:anonymous-default-export` | warning | style | the default export is a function or class without a name |
 | all | `tx0/ts:apply-for-spread` | warning | style | `.apply` passes an array of arguments where spread syntax would |
 | all | `tx0/ts:arguments-object` | warning | style | a function reads the `arguments` object instead of a rest parameter |
 | all | `tx0/ts:array-literal-candidate` | warning | style | an array is built by calling `Array` where a literal says the same |
+| all | `tx0/ts:arrow-block-with-only-return` | warning | style | an arrow function's block body only returns an expression, which the expression body writes directly |
+| all | `tx0/ts:asi-dependent-statement` | note | style | a statement ends without a semicolon and relies on automatic semicolon insertion |
+| all | `tx0/ts:axios-legacy-helper` | warning | style | `axios.all` or `axios.spread` is called, helpers that Axios deprecated for `Promise.all` and destructuring |
 | all | `tx0/ts:backtick-string-without-placeholder` | warning | style | a template literal has no substitution, so a string would do |
 | all | `tx0/ts:bool-literal-comparison` | warning | style | an expression is tested against `true` or `false` with an equality operator |
 | all | `tx0/ts:boolean-return-if` | warning | style | an if statement returns `true` in one branch and `false` in the other |
@@ -691,14 +1213,24 @@ ordered by tier.
 | all | `tx0/ts:class-naming` | warning | style | a class or type name does not follow the configured case style |
 | all | `tx0/ts:collapsible-if` | warning | style | an if statement without else is the only statement of another |
 | all | `tx0/ts:comma-sequence` | warning | style | the comma operator joins expressions outside a for head |
+| all | `tx0/ts:comment-after-code` | note | style | a comment follows code on the same line |
 | all | `tx0/ts:complex-condition` | warning | maintainability | an expression chains more `&&`, `\|\|` and `??` operators than the configured maximum |
+| all | `tx0/ts:component-name-not-pascal-case` | warning | style | a component used in JSX is named in a case other than PascalCase, such as `My_Button` or `BUTTON` |
 | all | `tx0/ts:compound-assignment-candidate` | warning | style | a variable is assigned the result of an operation on itself, written out in full |
 | all | `tx0/ts:concat-instead-of-template` | warning | style | strings are joined with values by `+` where a template literal would read better |
+| all | `tx0/ts:consecutive-push-calls` | warning | style | several `push` calls in a row add to the same array, where one call takes all the values |
+| all | `tx0/ts:continue-statement` | warning | style | a loop skips the rest of an iteration with `continue` |
+| all | `tx0/ts:conversion-wrapped-in-arrow` | warning | style | an arrow function only passes its parameter to `Number`, `String` or `Boolean`, which can be passed directly |
+| all | `tx0/ts:crowded-line` | warning | style | two statements are written on the same line |
 | all | `tx0/ts:cyclomatic-complexity` | warning | maintainability | a function has more decision points than the configured maximum |
+| all | `tx0/ts:data-attribute-via-get-attribute` | warning | style | a `data-` attribute is read or written through `getAttribute` or `setAttribute` instead of `dataset` |
+| all | `tx0/ts:date-clone-through-timestamp` | warning | style | a date is copied with `new Date(d.getTime())`, where `new Date(d)` does the same |
 | all | `tx0/ts:date-for-timestamp` | warning | style | a `Date` object is created only to read the current time as a number |
 | all | `tx0/ts:deep-function-nesting` | warning | maintainability | functions are nested inside each other deeper than the configured maximum |
 | all | `tx0/ts:deep-nesting` | warning | maintainability | control statements are nested deeper than the configured maximum |
 | all | `tx0/ts:default-before-case` | warning | style | a `default` clause is followed by a `case` clause |
+| all | `tx0/ts:doubled-backslashes-in-string` | warning | style | a path or pattern is written with every `\\` doubled, which `String.raw` avoids |
+| all | `tx0/ts:doubled-parentheses` | warning | style | an expression is wrapped in two pairs of parentheses |
 | all | `tx0/ts:duplicate-import` | warning | style | two import declarations read the same module |
 | all | `tx0/ts:else-after-return` | warning | style | an `else` follows a branch that always leaves, so it only adds nesting |
 | all | `tx0/ts:else-if-without-else` | warning | style | an if-else-if chain has no final else |
@@ -706,54 +1238,88 @@ ordered by tier.
 | all | `tx0/ts:environment-specific-global` | warning | style | a member is read from a name for the global object that only some environments define |
 | all | `tx0/ts:eqeqeq` | warning | style | `==` or `!=` compares with type conversion |
 | all | `tx0/ts:explicit-any` | warning | style | a type is written as `any`, which switches off type checking for the value |
+| all | `tx0/ts:file-reader-for-blob` | warning | style | a `FileReader` reads a blob through events where `blob.text()` or `arrayBuffer()` returns a promise |
+| all | `tx0/ts:find-index-of-value` | warning | style | `findIndex` is given a callback that only compares with a value, which `indexOf` does |
 | all | `tx0/ts:for-as-while` | warning | style | a for loop has a condition but neither initializer nor update |
 | all | `tx0/ts:function-naming` | warning | style | a function or method name does not follow the configured case style |
 | all | `tx0/ts:global-number-function` | warning | style | `parseInt` or `parseFloat` is called through the global scope instead of `Number` |
 | all | `tx0/ts:glued-quoted-strings` | warning | style | two quoted strings on one line are glued with `+` |
 | all | `tx0/ts:has-own-property-call` | warning | style | `hasOwnProperty` is borrowed from the prototype of `Object` and called |
+| all | `tx0/ts:increment-inside-expression` | warning | style | `++` or `--` is used inside a larger expression, where its effect and value are easy to misread |
+| all | `tx0/ts:index-from-length` | warning | style | an element is read at `length - n` of the same array, where `at(-n)` says it |
 | all | `tx0/ts:index-of-existence` | warning | style | the position from `indexOf` is compared only to learn whether an element is present |
+| all | `tx0/ts:interface-with-only-call-signature` | warning | style | an interface declares only a call signature, which a function type says directly |
+| all | `tx0/ts:invisible-line-end-spaces` | note | style | a line ends with spaces or tabs |
+| all | `tx0/ts:jquery-utility-call` | warning | style | a jQuery helper is called for what the language does built in, as `$.each`, `$.trim` or `$.isArray` |
+| all | `tx0/ts:labeled-statement` | warning | smell | a statement is labeled for `break` or `continue` to jump to |
+| all | `tx0/ts:legacy-dom-insertion` | warning | style | a node is inserted with `appendChild`, `insertBefore` or `replaceChild` where the newer DOM methods are simpler |
 | all | `tx0/ts:legacy-module-keyword` | warning | style | a namespace is declared with the old keyword `module` |
+| all | `tx0/ts:length-guard-before-some` | warning | style | an array's length is checked before `some`, which already gives `false` for an empty array |
 | all | `tx0/ts:let-annotation-repeats-literal` | warning | style | a `let` initialized with a literal is annotated with the type it would get anyway |
 | all | `tx0/ts:line-continuation-string` | warning | style | a string literal continues on the next line after a backslash |
+| all | `tx0/ts:literal-asserted-as-itself` | warning | style | a literal is asserted to its own literal type, as `"a" as "a"`, where `as const` says the same |
+| all | `tx0/ts:lodash-native-equivalent` | warning | style | a Lodash or Underscore function is called where a built-in method of the language does the same |
 | all | `tx0/ts:lonely-if-in-else` | warning | style | an else block holds a single if statement |
 | all | `tx0/ts:long-file` | warning | maintainability | a file has more lines of code than the configured maximum |
 | all | `tx0/ts:long-function` | warning | maintainability | a function body spans more lines than the configured maximum |
 | all | `tx0/ts:long-line` | warning | style | a line is longer than the configured maximum |
+| all | `tx0/ts:manual-array-flatten` | warning | style | an array of arrays is flattened with `concat` and spread or `apply`, where `flat()` does it |
+| all | `tx0/ts:match-used-as-boolean` | warning | style | the result of `match` or `exec` is only tested for being truthy, where `test` says that directly |
 | all | `tx0/ts:math-pow-call` | warning | style | `Math.pow` raises a number to a power where `**` would |
+| all | `tx0/ts:method-taken-from-literal` | warning | style | a method is borrowed from a new literal, as `[].slice.call(...)`, instead of from its prototype |
 | all | `tx0/ts:min-max-ternary` | warning | style | a conditional expression picks the smaller or larger of two values by hand |
 | all | `tx0/ts:missing-braces` | warning | style | the body of a control statement is a single statement without braces |
 | all | `tx0/ts:namespace-declaration` | warning | style | a TypeScript namespace groups code that modules could hold |
+| all | `tx0/ts:namespace-import` | warning | style | everything a module exports is imported under one name with `import * as` |
 | all | `tx0/ts:needless-fragment` | warning | style | a JSX fragment wraps a single element or sits directly inside another element |
+| all | `tx0/ts:needless-spread` | warning | style | an array or object literal is spread into another literal or a call, where its elements can be written directly |
 | all | `tx0/ts:negated-if-with-else` | warning | style | an if statement with an else branch tests a negated condition |
 | all | `tx0/ts:nested-conditional-expression` | warning | style | a conditional expression is an operand of another |
 | all | `tx0/ts:nesting-weighted-complexity` | warning | maintainability | a function's branches, weighted by how deeply they are nested, add up to more than the configured maximum |
 | all | `tx0/ts:new-on-lowercase-name` | warning | style | `new` is applied to a name starting with a lower-case letter |
+| all | `tx0/ts:no-newline-at-end` | note | style | the file does not end with a line break |
 | all | `tx0/ts:no-var` | warning | style | a variable is declared with `var` |
 | all | `tx0/ts:node-builtin-without-protocol` | warning | style | a module that Node has built in is loaded by its bare name, without `node:` |
+| all | `tx0/ts:nullish-ternary` | warning | style | a conditional expression checks for `null` or `undefined` to pick a fallback, which `??` does directly |
+| all | `tx0/ts:number-literal-trailing-zeros` | warning | style | a number literal has a trailing decimal point or zeros after it, as `1.0` or `2.50` |
 | all | `tx0/ts:object-assign-copy` | warning | style | `Object.assign` copies into an object literal where a spread would |
 | all | `tx0/ts:object-constructor-call` | warning | style | an empty object is built by calling `Object` instead of writing `{}` |
 | all | `tx0/ts:object-shorthand` | warning | style | an object property repeats the name of the variable that gives its value |
+| all | `tx0/ts:one-member-char-set` | warning | style | a character class lists a single character, as `[a]`, which the character alone matches |
 | all | `tx0/ts:optional-also-undefined` | warning | style | a parameter or property marked `?` also lists `undefined` in its type |
 | all | `tx0/ts:optional-chain-candidate` | warning | style | `a && a.b` tests an object before reading from it where `?.` would |
+| all | `tx0/ts:parameter-defaulted-in-body` | warning | style | a parameter gets a fallback value at the start of the body, which a default parameter value says in the signature |
 | all | `tx0/ts:parameter-reassigned` | warning | style | a function body gives one of its parameters a new value |
 | all | `tx0/ts:parse-int-without-radix` | warning | style | `parseInt` is called without a radix |
 | all | `tx0/ts:pattern-space-run` | warning | style | a `/.../` literal contains a run of spaces |
 | all | `tx0/ts:prefer-const` | warning | style | a variable declared with `let` is never assigned again |
+| all | `tx0/ts:prefix-test-by-hand` | warning | style | a string is tested for a prefix with `indexOf(...) === 0` or a slice, where `startsWith` says it directly |
 | all | `tx0/ts:promise-all-single` | warning | style | `Promise.all` or a sibling combines a list of only one promise |
 | all | `tx0/ts:promise-wrap-in-async` | warning | style | an async function returns `Promise.resolve` or `Promise.reject` of a value |
+| all | `tx0/ts:property-copied-to-same-name` | warning | style | a variable is declared with the value of a property of the same name, which destructuring writes once |
+| all | `tx0/ts:prototype-method-assignment` | warning | style | a method is added by assigning a function to a constructor's `prototype` |
 | all | `tx0/ts:quoted-member-access` | warning | style | a property with a plain name is read with brackets and a string |
 | all | `tx0/ts:redundant-boolean-cast` | warning | style | a value is converted to a boolean where it is tested as one already |
 | all | `tx0/ts:redundant-computed-key` | warning | style | a computed property name is a literal written in brackets |
 | all | `tx0/ts:redundant-escape` | warning | style | a backslash escapes a character that means the same without it |
 | all | `tx0/ts:redundant-return-await` | warning | style | `return await` outside a `try` waits for a promise the async function would return anyway |
+| all | `tx0/ts:ref-without-type` | warning | smell | a Vue `ref` is created without a type and without a value that gives one |
+| all | `tx0/ts:regex-complexity` | warning | maintainability | a regular expression has more groups, alternatives, classes and quantifiers than the configured maximum |
+| all | `tx0/ts:regexp-constructor-with-literal` | warning | style | `new RegExp` is given a string literal where a regular expression literal says the same |
+| all | `tx0/ts:remove-through-parent` | warning | style | a node is removed with `node.parentNode.removeChild(node)` where `node.remove()` does it |
 | all | `tx0/ts:rename-to-same-name` | warning | style | an import, export or pattern spells out a rename whose target equals its source |
 | all | `tx0/ts:repeated-string-literal` | warning | maintainability | the same string literal is written more often than the configured maximum in a file |
+| all | `tx0/ts:replace-with-global-regex` | warning | style | `replace` is given a regular expression with only the `g` flag and no special characters, where `replaceAll` with a string does the same |
 | all | `tx0/ts:require-in-module` | warning | style | `require` loads a module in a file that uses `import` and `export` |
 | all | `tx0/ts:return-of-fresh-variable` | warning | style | a value is stored in a variable only to be returned or thrown right after |
 | all | `tx0/ts:reversed-equality-operands` | warning | style | an equality comparison puts the literal before the value it tests |
+| all | `tx0/ts:role-repeats-implicit` | warning | style | an element is given the role that it has already |
 | all | `tx0/ts:self-comparison-for-nan` | warning | style | a value is compared with itself to test for NaN |
+| all | `tx0/ts:spread-fallback-object` | warning | style | an object spread falls back to `{}` with `\|\|` or `??`, which spreading `null` or `undefined` does by itself |
+| all | `tx0/ts:state-setter-naming` | warning | style | the setter of a `useState` pair is not named after its state, as `value` and `setValue` |
 | all | `tx0/ts:substr-call` | warning | style | the legacy string method `substr` is called |
 | all | `tx0/ts:switch-without-default` | warning | style | a switch handles only listed cases and none for other values |
+| all | `tx0/ts:tab-indentation` | note | style | a line is indented with tab characters |
 | all | `tx0/ts:template-in-template` | warning | style | a template literal is inside a substitution of another |
 | all | `tx0/ts:this-alias` | warning | style | `this` is copied into a variable |
 | all | `tx0/ts:tiny-switch` | warning | style | a switch has fewer than three clauses |
@@ -767,7 +1333,25 @@ ordered by tier.
 | all | `tx0/ts:typeof-on-declared-name` | warning | style | `typeof` tests a declared variable or a property against `"undefined"` |
 | all | `tx0/ts:unchecked-bang` | warning | style | a `!` claims without a check that a value is neither `null` nor `undefined` |
 | all | `tx0/ts:undefined-initializer` | warning | style | a variable is declared with `undefined` as its initial value |
+| all | `tx0/ts:uses-ternary` | warning | style | a value is chosen with the conditional operator `?:` |
 | all | `tx0/ts:variable-naming` | warning | style | a variable or parameter name does not follow the configured case style |
+| all | `tx0/ts:verbose-regex-quantifier` | warning | style | a pattern writes a quantifier or class the long way, as `{0,}`, `{1,}`, `{0,1}` or `[0-9]` |
+| all | `tx0/ts:void-discards-value` | warning | style | the `void` operator discards the value of an expression |
+| all | `tx0/ts:wait-for-instead-of-find` | warning | style | `waitFor` only retries a `getBy` query, which a `findBy` query does by itself |
+| all | `tx0/ts:wide-union-type` | warning | maintainability | a union type lists more members than the configured maximum |
+
+### Performance
+
+| Tier | Rule | Level | Tags | Finds |
+|---|---|---|---|---|
+| recommended | `tx0/ts:await-in-loop` | warning | performance | `await` inside a loop runs the iterations one after another |
+| recommended | `tx0/ts:session-before-static` | warning | performance | session middleware is installed before the static file handler, so every asset request carries a session |
+| recommended | `tx0/ts:unstable-context-value` | warning | performance | a context provider is given a new object, array or function on every render |
+| strict | `tx0/ts:filter-for-existence` | warning | performance | an array is filtered whole only to test for a match or take the first one |
+| strict | `tx0/ts:jsx-prop-new-function` | warning | performance | a JSX attribute is given a function created during render, with an arrow, `function` or `bind` |
+| strict | `tx0/ts:map-then-flat` | warning | performance | `.map(...).flat()` maps and flattens in two passes |
+| strict | `tx0/ts:polyfill-import` | warning | performance | a polyfill package is imported for features that current browsers and Node have built in |
+| strict | `tx0/ts:whole-library-import` | warning | performance | all of Lodash or Underscore is imported where single functions would do |
 
 ## Java
 
@@ -775,46 +1359,75 @@ ordered by tier.
 
 | Tier | Rule | Level | Tags | Finds |
 |---|---|---|---|---|
+| default | `tx0/java:always-granting-decision` | warning | security, cwe-285 | an access decision in Spring Security grants every request, whatever it is asked about |
 | default | `tx0/java:empty-database-password` | error | security, cwe-521 | a database connection is opened with an empty password |
+| default | `tx0/java:hardcoded-database-key` | warning | security, cwe-321 | an encrypted mobile database is opened with a key written into the code, which anyone with the app can read |
 | default | `tx0/java:insecure-xml-signature` | error | security, cwe-347 | the secure validation of XML signatures is switched off |
 | default | `tx0/java:ldap-unsafe-options` | warning | security, cwe-502, cwe-287 | an LDAP search turns entries into objects, or a connection binds anonymously |
 | default | `tx0/java:rpc-object-extensions` | error | security, cwe-502 | the vendor extensions of Apache XML-RPC are switched on, which lets requests deserialize objects |
 | default | `tx0/java:security-debug-enabled` | error | security, cwe-489 | the debug mode of Spring Security is switched on |
 | default | `tx0/java:seeded-secure-random` | warning | security, cwe-336 | a `SecureRandom` gets a seed written in the source |
 | default | `tx0/java:session-fixation-off` | error | security, cwe-384 | the protection against session fixation is switched off |
+| default | `tx0/java:shadowed-request-matcher` | warning | security, cwe-284 | a security configuration matches every request before more specific rules, so those rules never apply |
 | default | `tx0/java:trust-all-packages` | error | security, cwe-502 | an ActiveMQ connection factory is allowed to deserialize objects of every class |
 | default | `tx0/java:unsigned-jwt` | error | security, cwe-347 | a JSON Web Token is created or checked with the none algorithm, which has no signature |
+| default | `tx0/java:user-not-found-revealed` | warning | security, cwe-204 | an authentication provider reports unknown user names differently from wrong passwords, which lets anyone find out which accounts exist |
 | default | `tx0/java:weak-password-encoder` | error | security, cwe-916 | a password encoder keeps passwords readable or hashes them with a quick digest |
+| default | `tx0/java:xml-comments-kept` | warning | security, cwe-287 | an XML parser pool for SAML keeps comments, which lets a comment split a signed value and change what is read |
 | recommended | `tx0/java:any-origin-allowed` | warning | security, cwe-942 | cross-origin requests are allowed from every web site with `*` |
 | recommended | `tx0/java:basic-auth-header` | warning | security, cwe-522 | credentials are sent with HTTP basic authentication, which only encodes them |
+| recommended | `tx0/java:biometric-without-crypto` | warning | security, cwe-287 | a biometric prompt authenticates without a crypto object, so its success is a flag that tampered code can fake |
+| recommended | `tx0/java:broadcast-to-any-app` | warning | security, cwe-927 | an Android broadcast is sent without naming a permission receivers must hold, so any app can receive it |
 | recommended | `tx0/java:command-from-strings` | warning | security, cwe-78 | an operating system command is built by joining strings at run time |
 | recommended | `tx0/java:constant-iv` | warning | security, cwe-329 | an initialization vector is a constant or an array of zeros |
 | recommended | `tx0/java:constant-salt` | warning | security, cwe-760 | a password is hashed with a salt written in the code |
 | recommended | `tx0/java:cookie-protection-off` | warning | security, cwe-614, cwe-1004 | a cookie's `Secure` or `HttpOnly` flag is switched off or never switched on |
 | recommended | `tx0/java:default-typing-enabled` | warning | security, cwe-502 | JSON input is allowed to name the Java class it is turned into |
+| recommended | `tx0/java:entity-as-request-body` | warning | security, cwe-915 | a request handler binds request data straight onto a JPA entity, so clients can set fields they should not, such as ids or roles |
 | recommended | `tx0/java:exposed-static-state` | warning | smell, security, cwe-500, cwe-582 | a `public static` field can be reassigned, or holds an array whose elements anyone can change |
 | recommended | `tx0/java:forgery-protection-off` | warning | security, cwe-352 | the protection against cross-site request forgery is switched off |
 | recommended | `tx0/java:hardcoded-credential` | warning | security, cwe-798 | a password or secret is written in the source as a string literal |
+| recommended | `tx0/java:hardware-identifier-read` | warning | security, cwe-359 | an Android app reads a hardware identifier that survives reinstalls, which tracks the device across apps and owners |
+| recommended | `tx0/java:homemade-crypto-class` | warning | security, cwe-327 | a class implements its own digest, cipher or signature by extending a JCA service class |
 | recommended | `tx0/java:javascript-interface` | warning | security, cwe-749 | a Java object is exposed to the scripts of a WebView |
+| recommended | `tx0/java:keystore-key-usable-unattended` | warning | security, cwe-522 | a key of the Android KeyStore is created without requiring user authentication, so any code running as the app can use it |
+| recommended | `tx0/java:ldap-filter-from-request` | warning | security, cwe-90 | an LDAP search filter contains a value taken from an HTTP request without escaping |
+| recommended | `tx0/java:open-redirect` | warning | security, cwe-601 | a handler redirects to a location taken from the request without a check |
 | recommended | `tx0/java:predictable-secret` | warning | security, cwe-330, cwe-338 | a secret such as a token or salt comes from a generator whose output can be predicted |
 | recommended | `tx0/java:public-temp-path` | warning | security, cwe-377 | a file is created at a fixed path in a directory that every user can write to |
+| recommended | `tx0/java:receiver-without-permission` | warning | security, cwe-925 | registerReceiver names no sender permission, so intents from every app on the device reach the receiver |
 | recommended | `tx0/java:regex-nested-quantifier` | warning | bug, security, cwe-1333 | a repeated part of a regular expression contains another unbounded repetition, which can take exponential time |
+| recommended | `tx0/java:request-path-in-file-access` | warning | security, cwe-22 | a file is opened, written or resolved at a path taken from an HTTP request without a check |
+| recommended | `tx0/java:request-url-fetched` | warning | security, cwe-918 | a server connects to an address taken from an incoming request without a check |
+| recommended | `tx0/java:request-value-deserialized` | warning | security, cwe-502 | data taken from an HTTP request is deserialized into objects of classes it names |
+| recommended | `tx0/java:request-value-in-command` | warning | security, cwe-78 | a process is started with a command taken from an HTTP request |
+| recommended | `tx0/java:request-value-in-page` | warning | security, cwe-79 | a value taken from an HTTP request is written into an HTML response without escaping |
 | recommended | `tx0/java:requested-session-id` | warning | security, cwe-807 | the session id that the client sent is read and may be trusted |
 | recommended | `tx0/java:shared-servlet-state` | warning | bug, security, cwe-362 | a servlet keeps per-request data in a mutable field that every thread sees |
 | recommended | `tx0/java:short-crypto-key` | warning | security, cwe-326 | a key generator is set to a key size that can be broken |
 | recommended | `tx0/java:sql-built-from-strings` | warning | security, cwe-89 | a database query is built by joining strings at run time |
+| recommended | `tx0/java:sql-query-from-request` | warning | security, cwe-89 | the text of an SQL query is built from a value taken from an HTTP request |
+| recommended | `tx0/java:static-aws-key-pair` | warning | security, cwe-798 | AWS credentials are built from a fixed access key and secret, which stay valid until someone revokes them |
+| recommended | `tx0/java:template-escaping-off` | warning | security, cwe-79 | automatic HTML escaping of a template engine is switched off, so values reach the page as markup |
 | recommended | `tx0/java:trust-all-certificates` | warning | security, cwe-295 | a certificate or host name check accepts everything |
 | recommended | `tx0/java:unhardened-xml-parser` | warning | security, cwe-611 | an XML parser factory is created without any setting that limits external entities |
+| recommended | `tx0/java:unlimited-upload-size` | warning | security, cwe-770 | the size of uploaded files or request bodies is left unlimited, so one request can fill memory or disk |
+| recommended | `tx0/java:version-header` | warning | security, cwe-200 | a response header names the server or framework, which tells attackers which known flaws to try |
 | recommended | `tx0/java:weak-crypto-algorithm` | warning | security, cwe-327, cwe-328 | a digest, cipher or protocol known to be broken is requested by name |
 | recommended | `tx0/java:webview-file-access` | warning | security, cwe-200 | a WebView is allowed to read local files, to run its debugger, or to expose Java objects to scripts |
 | recommended | `tx0/java:world-writable-file` | warning | security, cwe-732 | a file is given permissions that let every user of the machine change or read it |
+| recommended | `tx0/java:xpath-from-request` | warning | security, cwe-643 | an XPath expression is built from a value taken from an HTTP request |
 | strict | `tx0/java:accessibility-override` | warning | security, cwe-284 | reflection switches off the access checks of a member |
 | strict | `tx0/java:any-http-method-mapping` | warning | security, cwe-352 | a request handler is mapped without naming its HTTP methods, so it answers all of them |
 | strict | `tx0/java:command-path-lookup` | warning | security, cwe-426 | an operating system command is started by a bare name, found through the PATH |
 | strict | `tx0/java:external-storage` | warning | security, cwe-922 | files are kept in the external storage of an Android device, which other apps can read |
+| strict | `tx0/java:finalizer-attack-surface` | warning | security | a public class that can be extended throws from its constructor, so a subclass's finalizer can capture the half-built object |
 | strict | `tx0/java:native-deserialization` | warning | security, cwe-502 | objects are read back with Java's built-in serialization |
 | strict | `tx0/java:reflective-class-load` | warning | security, cwe-470 | a class is loaded by a name computed at run time |
+| strict | `tx0/java:request-value-in-header` | warning | security, cwe-113 | a response header is set from a value taken from an HTTP request |
+| strict | `tx0/java:request-value-logged` | warning | security, cwe-117 | a value taken from an HTTP request is written to a log as it is |
 | strict | `tx0/java:shared-temp-file` | warning | security, cwe-377 | a temporary file is created with the default permissions of the process |
+| strict | `tx0/java:unbounded-archive-entries` | warning | security, cwe-409 | archive entries are read without any check of their size or count, so a small archive can expand to fill memory or disk |
 | strict | `tx0/java:unencrypted-url` | warning | security, cwe-319 | a connection address uses a protocol without encryption |
 | strict | `tx0/java:webview-javascript-enabled` | warning | security, cwe-79 | JavaScript is switched on for a WebView |
 
@@ -823,6 +1436,7 @@ ordered by tier.
 | Tier | Rule | Level | Tags | Finds |
 |---|---|---|---|---|
 | default | `tx0/java:abs-of-hash` | warning | bug | `Math.abs` of a hash code or random number, which can still be negative |
+| default | `tx0/java:accessor-before-assignment` | warning | bug | a record's constructor calls a component accessor before the component's field is assigned, so it reads the default value |
 | default | `tx0/java:ambiguous-injection-constructors` | error | bug | more than one constructor of a class is marked @Autowired, which Spring rejects |
 | default | `tx0/java:append-object-stream` | error | bug | an ObjectOutputStream appends to a file, adding a second stream header that readers reject |
 | default | `tx0/java:arithmetic-comparator` | error | bug | a reference to max, min or sum is passed where a comparator is expected |
@@ -830,13 +1444,18 @@ ordered by tier.
 | default | `tx0/java:assertion-type-mismatch` | error | bug | an assertion compares a string with a number or truth value, which are never equal |
 | default | `tx0/java:atomic-equals` | warning | bug | `equals` is called on an atomic number, which compares identity rather than values |
 | default | `tx0/java:cache-put-and-cacheable` | error | bug | a method is both @Cacheable and @CachePut, which ask for opposite things |
+| default | `tx0/java:capacity-from-key` | warning | bug | `computeIfAbsent` on a map with integer keys is given a collection constructor, which takes the key as the new collection's capacity |
 | default | `tx0/java:char-as-capacity` | warning | bug | a character passed to a string builder's constructor sets its capacity, not its content |
 | default | `tx0/java:compare-min-value` | warning | bug | a comparison method returns `Integer.MIN_VALUE`, which stays negative when negated |
 | default | `tx0/java:competing-test-annotations` | error | bug | a test method carries @Test together with another annotation that makes it a test |
 | default | `tx0/java:constant-overflow` | warning | bug | arithmetic on `int` constants overflows before the result is widened |
+| default | `tx0/java:consumer-without-assertion` | warning | bug | an AssertJ assertion takes a consumer that asserts nothing, so it passes whatever the elements are |
 | default | `tx0/java:dereference-of-null` | error | bug | a variable is dereferenced right where a test has shown it to be null |
+| default | `tx0/java:description-after-assertion` | warning | bug | an AssertJ description or failure message is set after the assertion it was meant for, so it is never shown |
+| default | `tx0/java:discarded-scoped-binding` | warning | bug | the binding returned by `ScopedValue.where` is dropped, so the value is never bound |
 | default | `tx0/java:doubled-unary` | warning | bug | a unary `!`, `-` or `+` is applied twice in a row and cancels out |
 | default | `tx0/java:duplicate-condition` | warning | bug | a condition of an if-else chain repeats an earlier one |
+| default | `tx0/java:duplicate-data-provider` | warning | bug | two TestNG data providers of a class have the same name, so tests that ask for it get one of them |
 | default | `tx0/java:duplicate-factory-element` | warning | bug | `Set.of` or `Map.of` gets the same element or key twice and throws when it runs |
 | default | `tx0/java:duration-unit-mismatch` | error | bug | an amount converted to one time unit is passed together with another TimeUnit |
 | default | `tx0/java:equals-swapped-fields` | error | bug | equals compares a field of this object with a differently named field of the other |
@@ -847,6 +1466,7 @@ ordered by tier.
 | default | `tx0/java:finally-jump` | warning | bug | `return`, `break` or `continue` leaves a `finally` block |
 | default | `tx0/java:format-arguments` | warning | bug | a format string and its arguments do not match |
 | default | `tx0/java:frozen-loop-condition` | error | bug | a loop tests only local variables that the loop never changes, so once entered it never ends |
+| default | `tx0/java:grapheme-in-regex-class` | warning | bug | a character class of a regular expression contains a combining mark or joiner, so it matches the parts of a character separately, not the character |
 | default | `tx0/java:has-next-calls-next` | warning | bug | `hasNext()` of an iterator calls its own `next()` |
 | default | `tx0/java:identical-operands` | warning | bug | both operands of an operator or comparison are the same |
 | default | `tx0/java:ignored-read-count` | warning | bug, cwe-252 | the count returned by reading into an array is dropped, so partial reads go unnoticed |
@@ -859,10 +1479,12 @@ ordered by tier.
 | default | `tx0/java:inexact-bigdecimal-literal` | warning | bug | a `BigDecimal` is made from a floating-point literal it cannot hold exactly |
 | default | `tx0/java:int-bits-to-double` | warning | bug | `Double.longBitsToDouble` gets a 32-bit value, which it widens before decoding |
 | default | `tx0/java:invalid-chrono-unit` | error | bug | a date or time value is given a ChronoUnit it does not support, which throws |
+| default | `tx0/java:invalid-data-provider-type` | warning | bug | a TestNG data provider returns a type TestNG cannot read rows from |
 | default | `tx0/java:invalid-regex` | error | bug | a pattern string is malformed, so Pattern.compile throws |
 | default | `tx0/java:inverted-clamp` | warning | bug | nested `Math.min` and `Math.max` have their bounds swapped and always give the same value |
 | default | `tx0/java:invisible-annotation-lookup` | error | bug | reflection looks for an annotation that is not retained at run time, so it is never found |
 | default | `tx0/java:jdbc-index-zero` | error | bug | a JDBC parameter or column is addressed with index 0 or less, but they are numbered from 1 |
+| default | `tx0/java:label-in-switch` | warning | bug | a statement label stands among the cases of a `switch`, often a misspelled `default` or a `case` without its keyword |
 | default | `tx0/java:lock-on-lock-object` | warning | bug, concurrency | a `synchronized` block takes the monitor of a `java.util.concurrent` lock instead of the lock |
 | default | `tx0/java:lock-on-value` | warning | bug, concurrency | a `synchronized` block locks a string or a boxed primitive, which other code may share |
 | default | `tx0/java:loop-never-entered` | error | bug | a for loop starts its counter where its condition is already false, so its body never runs |
@@ -870,7 +1492,9 @@ ordered by tier.
 | default | `tx0/java:method-named-like-class` | warning | bug | a `void` method is named like its class, so it is not the constructor it looks like |
 | default | `tx0/java:mismatched-lookup-type` | warning | bug | a collection is searched for a value of a type its elements or keys can never have |
 | default | `tx0/java:misspelled-object-method` | warning | bug | a method named like `hashCode`, `toString` or `equals` but spelled differently |
+| default | `tx0/java:mixed-argument-matchers` | warning | bug | a stubbed or verified call mixes Mockito argument matchers with plain values, which Mockito rejects at run time |
 | default | `tx0/java:mixed-box-conditional` | error | bug | a conditional expression mixes different numeric boxes, so both are unboxed and converted |
+| default | `tx0/java:mixed-persistence-access` | warning | bug | a JPA entity puts mapping annotations on both fields and getters, so the provider ignores one of the two sets |
 | default | `tx0/java:monitor-call-on-condition` | warning | bug, concurrency | `wait` or `notify` is called on a lock `Condition`, where `await` or `signal` was meant |
 | default | `tx0/java:monitor-on-thread` | warning | bug, concurrency | `wait`, `notify` or `notifyAll` is called on a `Thread`, whose monitor the runtime uses |
 | default | `tx0/java:negative-size-check` | warning | bug | a size or length is compared with 0 in a way that is always true or always false |
@@ -886,6 +1510,9 @@ ordered by tier.
 | default | `tx0/java:overwritten-increment` | warning | bug | a variable is assigned its own postfix increment or decrement, which leaves it unchanged |
 | default | `tx0/java:parameter-overwritten-unread` | warning | bug | a parameter or loop variable is assigned before the value it came with is read |
 | default | `tx0/java:primitive-array-as-list` | warning | bug | an array of primitives passed to `Arrays.asList` becomes the single element of the list |
+| default | `tx0/java:record-field-reflection` | warning | bug | reflection makes a field of a record accessible to change it, which records never allow |
+| default | `tx0/java:record-serialization-hook-unused` | warning | bug | a record declares a serialization method or field that serialization ignores for records |
+| default | `tx0/java:regex-control-escape-range` | warning | bug | a regular expression uses `\c` with a character outside `@` to `_`, so it matches a different character than the control character meant |
 | default | `tx0/java:regex-duplicate-alternative` | warning | bug | an alternative of a regular expression repeats an earlier one, so it can never be the one that matches |
 | default | `tx0/java:regex-impossible-lookahead` | error | bug | a lookahead in a regular expression contradicts the character that follows it, so the pattern never matches |
 | default | `tx0/java:regex-possessive-starves` | error | bug | a possessive quantifier takes the characters that the next part of the regular expression needs, so it never matches |
@@ -915,12 +1542,15 @@ ordered by tier.
 | default | `tx0/java:unfinished-test-check` | error | bug | an assertion or mock setup is started but never completed, so it checks or does nothing |
 | default | `tx0/java:unimplemented-abstract-method` | error | bug | a concrete class lacks a method that one of its supertypes leaves abstract |
 | default | `tx0/java:unknown-path-variable` | error | bug | a path variable parameter names a variable that the path template does not have |
+| default | `tx0/java:unknown-time-zone-id` | warning | bug | `TimeZone.getTimeZone` is given an id it does not know, so it silently returns GMT |
+| default | `tx0/java:unordered-sorted-collection` | warning | bug | a sorted set, sorted map or priority queue is created without a comparator for elements of a class of this file that is not Comparable, so adding one throws |
 | default | `tx0/java:unproxied-annotation` | warning | bug | a transaction, async or cache annotation sits on a private or static method, where a proxy cannot apply it |
 | default | `tx0/java:unsafe-lazy-init` | warning | bug, concurrency | a field is initialized lazily with a check outside the lock, but is not `volatile` |
 | default | `tx0/java:unthrown-exception` | warning | bug | an exception is created and dropped instead of thrown |
 | default | `tx0/java:untyped-to-array-cast` | warning | bug | the `Object[]` from `toArray()` is cast to a more specific array type |
 | default | `tx0/java:unused-stream` | warning | bug | a stream pipeline ends without a terminal operation, so none of its steps run |
 | default | `tx0/java:value-based-identity` | error | bug | values of a value-based class such as LocalDate or Optional are compared with == or != |
+| default | `tx0/java:virtual-thread-daemon-change` | warning | bug | a virtual thread is asked to change its daemon flag or priority, or for its group, which it rejects or ignores |
 | default | `tx0/java:week-year-pattern` | warning | bug | a date pattern with month and day uses `Y`, the week-based year, which is off by one around New Year |
 | default | `tx0/java:wrong-loop-direction` | warning | bug | a loop steps its counter away from the bound of its condition |
 | default | `tx0/java:zero-core-threads` | warning | bug, concurrency | a scheduled executor is built with a core pool size of 0, so its delayed tasks lack a thread |
@@ -929,7 +1559,10 @@ ordered by tier.
 | recommended | `tx0/java:anonymous-collection-subclass` | warning | bug | a collection is filled in an anonymous subclass with an initializer block |
 | recommended | `tx0/java:array-to-string` | warning | bug | an array is turned into a string or hash code by identity |
 | recommended | `tx0/java:assert-side-effect` | warning | bug | the condition of an `assert` changes state, which happens only when assertions are enabled |
+| recommended | `tx0/java:assertion-caught-as-error` | warning | bug | an assertion runs in a `try` whose `catch` takes `AssertionError`, `Error` or `Throwable`, so a failing assertion is caught instead of failing the test |
+| recommended | `tx0/java:assertion-in-thread` | warning | bug | an assertion runs in code given to a new thread or an executor, where its failure never reaches the test |
 | recommended | `tx0/java:assignment-as-condition` | warning | bug | the condition of an `if`, loop or `?:` is an assignment rather than a comparison |
+| recommended | `tx0/java:boxed-boolean-condition` | warning | bug | a `Boolean` object is used directly as a condition, which throws `NullPointerException` when it is null |
 | recommended | `tx0/java:boxed-identity` | warning | bug | boxed numbers are compared with `==` or `!=`, which compare references |
 | recommended | `tx0/java:caught-monitor-state` | warning | bug | an IllegalMonitorStateException is caught, which only signals a missing synchronized block |
 | recommended | `tx0/java:clone-without-cloneable` | warning | bug | `clone` calls `super.clone()` in a class that never implements `Cloneable` |
@@ -946,13 +1579,17 @@ ordered by tier.
 | recommended | `tx0/java:equals-unchecked-cast` | warning | bug | `equals` casts its argument without checking its type, throwing instead of returning `false` |
 | recommended | `tx0/java:equals-without-hashcode` | warning | bug | a class overrides `equals` but not `hashCode` |
 | recommended | `tx0/java:equals-without-hashcode-in-hierarchy` | warning | bug | a subclass redefines `equals` while no class in its chain defines `hashCode` |
+| recommended | `tx0/java:expected-exception-mixed` | warning | bug | a test sets up an expected exception through a JUnit 4 rule and then asserts after the call that throws, so those assertions never run |
 | recommended | `tx0/java:externalizable-without-no-arg` | warning | bug | an `Externalizable` class has no public constructor without parameters, so it cannot be read back |
 | recommended | `tx0/java:finalize-call` | warning | bug | `finalize()` is called explicitly |
 | recommended | `tx0/java:finalize-without-super` | warning | bug | `finalize()` of a subclass does not call `super.finalize()` |
+| recommended | `tx0/java:float-compare-by-operators` | warning | bug | floating-point values are ordered with `<` and `>` in a three-way comparison, which treats NaN as equal to everything and -0.0 as equal to 0.0 |
 | recommended | `tx0/java:float-equality` | warning | bug | floating-point values are compared with `==` or `!=`, which rounding makes unreliable |
+| recommended | `tx0/java:float-math-into-double` | warning | bug | arithmetic on two `float` values is stored in a `double`, so it was done with float precision before the wider type could help |
 | recommended | `tx0/java:fresh-get-instance` | warning | bug | a static getInstance() creates a new object on every call |
 | recommended | `tx0/java:hash-field-not-in-equals` | warning | bug | hashCode mixes in a field that equals ignores, so equal objects can hash differently |
 | recommended | `tx0/java:hashcode-without-equals` | warning | bug | a class overrides `hashCode` but not `equals` |
+| recommended | `tx0/java:hex-byte-without-padding` | warning | bug | bytes are turned into hexadecimal with `Integer.toHexString` in a loop without padding, so bytes below 16 lose their leading zero |
 | recommended | `tx0/java:identical-branches` | warning | bug | every branch of an if-else or conditional expression is the same |
 | recommended | `tx0/java:identity-map-value-key` | warning | bug | an IdentityHashMap is keyed by boxed numbers or strings, which are equal without being the same object |
 | recommended | `tx0/java:if-after-closing-brace` | warning | bug | an if starts on the line where the previous if ends, which reads like a missing else |
@@ -961,71 +1598,69 @@ ordered by tier.
 | recommended | `tx0/java:int-product-widened` | warning | bug | two ints are multiplied and the result is stored in a long, after it may already have overflowed |
 | recommended | `tx0/java:integer-division` | warning | bug | an integer division is converted to a floating-point number after the fraction is lost |
 | recommended | `tx0/java:iterator-next-without-end` | warning | bug | next() of an iterator neither checks for the end nor delegates, so it fails with the wrong exception |
+| recommended | `tx0/java:local-time-duration` | warning | bug | a duration is measured between local date-times, which ignore daylight saving changes and come out an hour off around them |
 | recommended | `tx0/java:lock-held-on-return` | warning | bug, concurrency, cwe-667 | a lock the method releases on some paths is still held on a path that returns |
 | recommended | `tx0/java:lock-on-get-class` | warning | bug, concurrency | a `synchronized` block locks `getClass()`, which differs between subclasses |
+| recommended | `tx0/java:misleading-indentation` | warning | bug | the indentation around a body without braces suggests other statements belong to it than do |
+| recommended | `tx0/java:mixed-text-block-indent` | warning | bug | the lines of a text block are indented with tabs on some lines and spaces on others, so the indentation Java strips is not what it looks like |
 | recommended | `tx0/java:modified-while-iterating` | warning | bug | a collection is changed inside an enhanced `for` loop over it |
 | recommended | `tx0/java:monitor-without-lock` | warning | bug, concurrency | `wait`, `notify` or `notifyAll` is called outside `synchronized` code |
 | recommended | `tx0/java:mutable-enum-field` | warning | smell, concurrency | an enum has an instance field that is not `final`, making its constants shared mutable state |
 | recommended | `tx0/java:null-from-compute` | warning | bug | a map's mapping function returns `null`, which stores nothing or removes the entry |
 | recommended | `tx0/java:null-from-to-string` | warning | bug | a method callers rely on for a description or a copy hands back `null` |
+| recommended | `tx0/java:null-varargs-argument` | warning | bug | `null` alone is passed where a reflective method expects variable arguments, so it stands for the whole array rather than one null element |
+| recommended | `tx0/java:octal-escape-ambiguous-end` | warning | bug | an octal escape in a literal is followed by a digit, so it is unclear where the escape ends |
 | recommended | `tx0/java:octal-literal` | warning | bug | an integer literal starts with `0`, which makes it octal |
 | recommended | `tx0/java:odd-remainder` | warning | bug | an odd check compares `% 2` with 1, which fails for negative numbers |
 | recommended | `tx0/java:overridable-call-in-constructor` | warning | bug | a constructor calls a method that a subclass can override before the subclass is set up |
+| recommended | `tx0/java:primitive-array-stream-of` | warning | bug | `Stream.of` is given an array of a primitive type, so it makes a stream of one element, the array |
 | recommended | `tx0/java:reassigned-lock-field` | warning | bug | a synchronized block locks a field that other code assigns, so threads can hold different locks |
 | recommended | `tx0/java:record-array-component` | warning | bug | a record holds an array, which its generated `equals` and `hashCode` compare by identity |
 | recommended | `tx0/java:regex-anchor-binds-one-alternative` | warning | bug | a ^ or $ in a regular expression applies only to the first or last alternative, not to all of them |
 | recommended | `tx0/java:regex-empty-repeat` | warning | bug | an unbounded repetition in a regular expression repeats a part that can match nothing |
 | recommended | `tx0/java:regex-lazy-at-end` | warning | bug | a regular expression used to search ends in a reluctant quantifier, which then matches as little as possible: nothing |
 | recommended | `tx0/java:regex-unicode-case-missing` | warning | bug | a regular expression ignores case for letters beyond ASCII without the flag that makes it do so |
+| recommended | `tx0/java:repeated-alternation-overflow` | warning | bug | a regular expression repeats a group of single-character alternatives without bound, which recurses once per character and overflows the stack on long input |
 | recommended | `tx0/java:resource-open-on-return` | warning | bug, cwe-772 | a resource the method closes on some paths is still open on a path that returns |
 | recommended | `tx0/java:scale-sensitive-equals` | warning | bug | `BigDecimal.equals` is used, which also compares the scale, so `2.0` and `2.00` differ |
+| recommended | `tx0/java:setup-without-super` | warning | bug | a JUnit 3 test case overrides `setUp` or `tearDown` without calling the method of its superclass |
 | recommended | `tx0/java:shared-unsafe-instance` | warning | bug, concurrency | a `static` field holds a formatter, calendar, digest or matcher, which is not thread-safe |
 | recommended | `tx0/java:sign-extended-byte` | warning | bug | a signed byte is combined with shifted bits without a mask, so its sign bits overwrite them |
 | recommended | `tx0/java:single-pass-loop` | warning | bug | a loop body always ends in `break`, `return` or `throw`, so it runs at most once |
-| recommended | `tx0/java:sleep-while-locked` | warning | bug, concurrency, performance | `Thread.sleep` is called while a monitor is held |
 | recommended | `tx0/java:string-identity` | warning | bug | strings are compared with `==` or `!=`, which compare references |
 | recommended | `tx0/java:swallowed-interrupt` | warning | bug, concurrency | an `InterruptedException` is caught and the interrupt is lost |
 | recommended | `tx0/java:switch-fallthrough` | warning | bug | a `case` runs on into the next one without a comment saying it is meant |
 | recommended | `tx0/java:thread-as-runnable` | warning | bug | a Thread object is passed where only a Runnable task is needed |
+| recommended | `tx0/java:thread-in-enterprise-bean` | warning | bug | an enterprise bean starts threads, takes locks or reaches for class loaders, which its container manages for it |
 | recommended | `tx0/java:thread-without-task` | warning | bug, concurrency | a subclass of `Thread` neither overrides `run()` nor passes a task to its constructor |
+| recommended | `tx0/java:unannotated-setup` | warning | bug | a JUnit 4 or 5 test class has a `setUp` or `tearDown` method without the annotation that would make the framework call it |
 | recommended | `tx0/java:unchecked-optional-get` | warning | bug | the value of an `Optional` is taken with `get()` without checking that it is there |
+| recommended | `tx0/java:uninitialized-mocks` | warning | bug | a test class marks fields with Mockito annotations but nothing initializes them, so they stay null |
+| recommended | `tx0/java:unknown-group-name` | warning | bug | a matcher asks for a named group that none of the regular expressions of its method defines, which throws at run time |
+| recommended | `tx0/java:unlaunchable-main` | warning | bug | a static method named `main` has a signature the launcher does not accept, so the class cannot be started through it |
 | recommended | `tx0/java:unlock-outside-finally` | warning | bug, concurrency | a lock is released outside a `finally` block, so an exception leaves it held |
+| recommended | `tx0/java:unstored-scoped-value` | warning | bug | a `ScopedValue` is created somewhere other than the initializer of a static final field, so code that reads it may hold another instance |
 | recommended | `tx0/java:unsynchronized-getter` | warning | bug | a setter is synchronized but the matching getter is not, so readers may see stale values |
-| recommended | `tx0/java:url-equality` | warning | bug, performance | URL objects are compared with equals or hashCode, which resolve host names over the network |
 | recommended | `tx0/java:volatile-compound` | warning | bug, concurrency | a `volatile` field is updated with `++`, `--` or a compound assignment, which is not atomic |
 | recommended | `tx0/java:wait-holding-two-locks` | warning | bug | wait() is called while two monitors are held, so the outer one stays locked while waiting |
 | recommended | `tx0/java:wait-outside-loop` | warning | bug, concurrency | `wait()` is called without a loop that checks the condition again |
+| strict | `tx0/java:compare-to-without-equals` | warning | bug | a class defines `compareTo` but keeps the `equals` of `Object`, so sorted and hashed collections disagree about which elements are the same |
+| strict | `tx0/java:digest-in-field` | warning | bug | a `MessageDigest` is kept in an instance field, so concurrent calls on the same object mix their input |
 | strict | `tx0/java:early-thread-start` | warning | concurrency | a constructor starts a thread before the object is fully built |
 | strict | `tx0/java:index-of-positive` | warning | bug | the result of indexOf is compared with > 0, which misses a match at the start |
+| strict | `tx0/java:locale-free-case-change` | warning | bug | a string changes case without a locale, so the result depends on the default locale of the machine |
 | strict | `tx0/java:logger-of-other-class` | warning | bug | a logger is named after another class than the one it is declared in |
+| strict | `tx0/java:narrowing-compound-assignment` | warning | bug | a compound assignment stores a wider value into a narrower variable, which casts it silently, dropping fractions or high bits |
 | strict | `tx0/java:non-short-circuit-logic` | warning | bug | boolean conditions are joined with & or \| instead of && or \|\|, so both sides always run |
 | strict | `tx0/java:notify-one` | warning | smell, concurrency | `notify()` wakes a single waiting thread chosen by the runtime |
 | strict | `tx0/java:nullable-dereference` | warning | bug, cwe-476 | a local variable that is null on some path to this point is dereferenced |
 | strict | `tx0/java:platform-charset` | warning | bug | text is converted to or from bytes with the platform default charset |
+| strict | `tx0/java:posix-class-without-unicode` | warning | bug | a regular expression uses a POSIX class such as `\p{Alpha}` without `UNICODE_CHARACTER_CLASS`, so it matches ASCII only |
 | strict | `tx0/java:private-read-resolve` | warning | bug | readResolve of a class that can be extended is private, so subclasses do not inherit it |
+| strict | `tx0/java:regex-without-canonical-equivalence` | warning | bug | a regular expression contains an accented letter but is compiled without `CANON_EQ`, so the same letter written in decomposed form does not match |
 | strict | `tx0/java:serializable-inner-class` | warning | bug | a serializable inner class is not static, so serializing it also serializes its outer object |
 | strict | `tx0/java:static-written-from-instance` | warning | bug | an instance method or constructor assigns a static field, which all instances share |
-
-### Performance
-
-| Tier | Rule | Level | Tags | Finds |
-|---|---|---|---|---|
-| recommended | `tx0/java:boxing-constructor` | warning | deprecated, performance | a box is created with its deprecated constructor |
-| recommended | `tx0/java:case-folded-comparison` | warning | performance | two strings are compared after changing their case, where equalsIgnoreCase does it directly |
-| recommended | `tx0/java:class-of-new-instance` | warning | performance | an instance is built just to read its Class object |
-| recommended | `tx0/java:explicit-gc` | warning | performance | a garbage collection is requested from code |
-| recommended | `tx0/java:needless-boxing` | warning | performance | a box is created only to convert or print its value, where a static method does it directly |
-| recommended | `tx0/java:quadratic-string-building` | warning | performance | a string is extended with `+` on every pass of a loop, copying it each time |
-| recommended | `tx0/java:regex-replace-literal` | warning | performance | `replaceAll` is given a pattern with no regular expression syntax |
-| recommended | `tx0/java:repeated-statement-preparation` | warning | performance | a JDBC statement is prepared again on every pass of a loop |
-| recommended | `tx0/java:single-use-random` | warning | smell, performance | a `Random` is created to produce a single value and then dropped |
-| recommended | `tx0/java:string-copy-constructor` | warning | performance | a string is copied with new String, which only makes a duplicate |
-| strict | `tx0/java:concat-in-append` | warning | performance | the argument of `StringBuilder.append` is built with `+` |
-| strict | `tx0/java:eager-log-message` | warning | performance | a log message is built with + before the logger checks whether the level is enabled |
-| strict | `tx0/java:key-set-lookup` | warning | performance | a loop over a map's keys looks each value up again with `get` |
-| strict | `tx0/java:legacy-synchronized-class` | warning | performance | a collection or buffer that locks on every call is created |
-| strict | `tx0/java:manual-array-copy` | warning | performance | an array is copied element by element in a loop |
-| all | `tx0/java:regex-char-alternation` | warning | style, performance | a choice between single characters in a regular expression is written with \| instead of a class |
+| strict | `tx0/java:swapped-arguments` | warning | bug | the arguments of a call are variables named like the method's parameters, but in a different order |
 
 ### Maintainability
 
@@ -1034,6 +1669,10 @@ ordered by tier.
 | default | `tx0/java:label-never-targeted` | warning | smell | a statement label is never the target of a `break` or `continue` |
 | default | `tx0/java:loop-value-never-read` | warning | smell | a variable is updated on each pass of a loop, but only its own updates ever read it |
 | recommended | `tx0/java:approximate-math-constant` | warning | smell | pi or e is written as a literal approximation instead of Math.PI or Math.E |
+| recommended | `tx0/java:aws-client-without-credentials` | warning | maintainability | an AWS SDK client is built without a credentials provider, so the default chain searches for credentials on every start |
+| recommended | `tx0/java:aws-client-without-region` | warning | maintainability | an AWS SDK client is built without a region, so the region is looked up from the environment on every start |
+| recommended | `tx0/java:bare-thrown-by` | warning | smell | `assertThatThrownBy` stands alone, so the test passes whatever exception is thrown |
+| recommended | `tx0/java:cast-to-own-type` | warning | smell | a value is cast to the type it already has |
 | recommended | `tx0/java:catch-null-pointer` | warning | smell, cwe-395 | a `NullPointerException` is caught instead of checking for `null` |
 | recommended | `tx0/java:catch-rethrow` | warning | smell | a `catch` clause only rethrows the exception it caught |
 | recommended | `tx0/java:class-name-comparison` | warning | smell | a class is identified by comparing its name with a string literal |
@@ -1044,6 +1683,7 @@ ordered by tier.
 | recommended | `tx0/java:dead-store` | warning | smell | a value is assigned to a local variable, and every path overwrites it or ends before reading it |
 | recommended | `tx0/java:empty-block` | warning | smell | a block of an `if`, `else`, `try`, `finally`, `synchronized` or initializer is empty |
 | recommended | `tx0/java:empty-catch` | warning | smell, cwe-390 | an exception is caught and ignored without a comment |
+| recommended | `tx0/java:empty-source-file` | warning | maintainability | a source file declares no type, method or module, so it holds nothing to compile |
 | recommended | `tx0/java:exception-name-mismatch` | warning | smell | a class whose name ends in `Exception` is not a `Throwable` |
 | recommended | `tx0/java:exit-time-deletion` | warning | smell | a file is marked with deleteOnExit, which keeps its name in memory until the JVM stops |
 | recommended | `tx0/java:field-hides-inherited-field` | warning | smell, maintainability | an instance field reuses the name of an instance field inherited from a superclass |
@@ -1052,51 +1692,214 @@ ordered by tier.
 | recommended | `tx0/java:idle-type-parameter` | warning | smell | a method declares a type parameter that it never uses |
 | recommended | `tx0/java:ignored-private-parameter` | warning | smell | a private method ignores one of its parameters |
 | recommended | `tx0/java:internal-api-import` | warning | smell | a class of the JDK's internal packages is imported |
+| recommended | `tx0/java:invisible-char-in-literal` | warning | smell | a string or character literal holds a control character, an invisible space or a direction override as is, rather than as an escape |
 | recommended | `tx0/java:jdbc-driver-load` | warning | smell | a JDBC driver is loaded with Class.forName, which JDBC 4 does by itself |
+| recommended | `tx0/java:legacy-assertions-in-jupiter` | warning | smell | a JUnit 5 test uses the assertions of JUnit 4, whose argument order and messages differ |
 | recommended | `tx0/java:log-and-rethrow` | warning | smell | a caught exception is logged and then thrown again, so it is logged twice or more |
+| recommended | `tx0/java:lone-synchronized-write-object` | warning | smell | `writeObject` is the only synchronized code of a class, which guards serialization against changes that nothing else is guarded against |
+| recommended | `tx0/java:nullability-on-primitive` | warning | smell | a nullness annotation is put on a primitive type, which can never be null |
+| recommended | `tx0/java:overlapping-bounds` | warning | smell | two comparisons of the same variable with constants are joined so that one of them decides alone, as in `x > 5 && x > 3` |
 | recommended | `tx0/java:pointless-finalizer-cleanup` | warning | smell | finalize() sets fields to null, which does not help the garbage collector |
+| recommended | `tx0/java:predictable-string-operation` | warning | smell | a string operation is called with arguments that make its result known in advance, such as `substring(0)` or `replace` of a text with itself |
+| recommended | `tx0/java:random-double-to-int` | warning | smell | a random integer is made by scaling a random fraction and casting it, where `nextInt` gives an evenly spread value directly |
 | recommended | `tx0/java:raw-empty-collection` | warning | smell | an empty collection constant of raw type is used instead of its typed factory method |
 | recommended | `tx0/java:regex-duplicate-class-member` | warning | smell | a bracket expression in a pattern names one character more than once |
 | recommended | `tx0/java:regex-empty-group` | warning | smell | a group of a regular expression is empty, so it matches nothing |
+| recommended | `tx0/java:serial-version-without-serializable` | warning | smell | a class declares `serialVersionUID` but implements no interface and extends no class, so it cannot be serializable |
+| recommended | `tx0/java:several-calls-in-throws-check` | warning | smell | the code expected to throw in `assertThrows` makes several calls, so the test passes whichever of them throws |
+| recommended | `tx0/java:several-main-methods` | warning | smell | a class declares more than one method named `main`, so which one starts the program depends on the launcher's rules |
+| recommended | `tx0/java:static-access-via-instance` | warning | smell | a static member of a class of this file is reached through a variable, as if it belonged to the object |
+| recommended | `tx0/java:swapped-expected-actual` | warning | smell | an equality assertion gets the expected value where the actual one belongs, so a failure message says the two the wrong way round |
 | recommended | `tx0/java:synchronized-read-object` | warning | smell | readObject is synchronized, although no other thread can see the object it reads |
+| recommended | `tx0/java:test-class-without-tests` | warning | smell | a class named like a test class declares no test, so the test runner finds nothing in it |
+| recommended | `tx0/java:test-library-in-main-code` | warning | smell | code outside the tests imports the assertions of a test library |
 | recommended | `tx0/java:uncalled-private-method` | warning | smell | nothing in its file calls a private method |
 | recommended | `tx0/java:unused-variable` | warning | smell | a local variable is never read or written after its declaration |
+| recommended | `tx0/java:utility-class-instance` | warning | smell | an object is created of a class of this file that has only static members, so the object serves no purpose |
+| strict | `tx0/java:abstract-class-naming` | warning | style | the name of an abstract class does not match the naming pattern |
+| strict | `tx0/java:abstract-class-shape` | warning | maintainability | an abstract class declares no abstract method, or nothing but abstract methods, so it is a plain class or an interface in disguise |
+| strict | `tx0/java:anonymous-functional-class` | warning | style | an anonymous class implements a functional interface of the JDK with its one method, which a lambda writes without the class |
+| strict | `tx0/java:array-for-varargs` | warning | style | an array is created by hand to pass as the variable arguments of a JDK method, which builds it from the values themselves |
+| strict | `tx0/java:arrow-case-block` | warning | style | a `case ->` block holds only a `yield`, or ends in a `break` that the arrow already implies |
+| strict | `tx0/java:assert-keyword-in-test` | warning | smell | a test checks with the `assert` statement, which does nothing unless the JVM runs with assertions enabled |
+| strict | `tx0/java:assert-on-parameter` | warning | smell | a public method checks its parameters with `assert`, which is off unless the JVM runs with `-ea` |
+| strict | `tx0/java:assertj-dedicated-assertion` | warning | style | an AssertJ assertion checks a derived boolean or size where a dedicated assertion would report the values |
+| strict | `tx0/java:bare-junit-assertion` | warning | maintainability | a JUnit assertion has no message, so its failure says what differed but not what was being checked |
+| strict | `tx0/java:boolean-selector-parameter` | warning | maintainability | a public method takes a boolean only to choose between two bodies, so each call site passes a bare `true` or `false` |
+| strict | `tx0/java:brace-position` | warning | style | an opening brace is not placed where the configured brace style puts it |
+| strict | `tx0/java:brain-method` | warning | maintainability | a method is long, branches a lot and nests deeply at once, the mark of a method that does the work of several |
 | strict | `tx0/java:broad-throw` | warning | smell, cwe-397 | a `throw` creates an instance of a broad base class that callers cannot single out |
 | strict | `tx0/java:catch-throwable` | warning | smell | a handler for every throwable, or for fatal errors, lets the program go on after them |
+| strict | `tx0/java:charset-by-name` | warning | style | a standard charset is looked up by its name, where a constant of `StandardCharsets` names it without a lookup or a checked exception |
+| strict | `tx0/java:class-in-interface` | warning | maintainability | a class is declared inside an interface, which makes it public and static and couples every implementation to it |
+| strict | `tx0/java:clock-in-test` | warning | smell | a test reads the system clock, so its outcome can depend on when it runs |
+| strict | `tx0/java:clone-method-declared` | warning | maintainability | a class overrides `clone`, whose contract with `Cloneable` is easy to get wrong |
+| strict | `tx0/java:closing-brace-after-code` | warning | style | the closing brace of a body that spans several lines follows code on its line |
+| strict | `tx0/java:collectors-to-list-call` | warning | style | a stream is collected with `Collectors.toList()` where `Stream.toList()` does it directly |
 | strict | `tx0/java:commented-out-code` | warning | maintainability | a comment holds code that was switched off |
+| strict | `tx0/java:commons-date-truncate` | warning | maintainability | dates are truncated with Apache Commons `DateUtils`, where `truncatedTo` of `java.time` does it on the newer types |
+| strict | `tx0/java:complex-regex` | warning | maintainability | a regular expression has more parts than the limit, so it is hard to read and to change safely |
+| strict | `tx0/java:concatenated-lines` | warning | style | string literals that each end in a line break are joined with `+`, which a text block writes as the lines themselves |
+| strict | `tx0/java:conditional-common-call` | warning | style | both branches of a conditional expression call the same method with arguments that differ in one place, where the choice could go inside the call |
+| strict | `tx0/java:conditional-operator` | warning | style | a value is chosen with the conditional operator `?:` |
 | strict | `tx0/java:console-output` | warning | smell | output is written to standard output or standard error directly |
+| strict | `tx0/java:console-reader-boilerplate` | warning | style | a reader is wrapped around `System.in` by hand to read lines, which `IO.readln` does directly |
 | strict | `tx0/java:constant-interface` | warning | smell | an interface declares only constants |
 | strict | `tx0/java:contextual-keyword-name` | warning | smell | a declaration is named with a word that later Java versions made a keyword |
+| strict | `tx0/java:continue-statement` | warning | style | a loop is continued early with `continue`, so the rest of its body runs only under conditions stated elsewhere |
+| strict | `tx0/java:data-class-as-record` | warning | style | a final class only holds private final fields set by its constructor and read by getters, which a record declares in one line |
+| strict | `tx0/java:default-annotation-argument` | warning | style | an annotation is given a value that is the default of that element anyway |
+| strict | `tx0/java:deprecated-without-details` | warning | maintainability | `@Deprecated` is used without `since` or `forRemoval`, so readers cannot tell how old the deprecation is or whether removal is planned |
+| strict | `tx0/java:deprecation-without-doc-tag` | warning | maintainability | a declaration is marked deprecated by the annotation or by the documentation tag, but not by both |
+| strict | `tx0/java:disabled-test-without-reason` | warning | maintainability | a test is switched off with `@Disabled` or `@Ignore` without a reason |
 | strict | `tx0/java:empty-class` | warning | smell | a class declares nothing and extends nothing |
 | strict | `tx0/java:empty-method` | warning | smell | a method has an empty body without a comment |
+| strict | `tx0/java:end-of-line-comment` | warning | style | a line comment follows code on the same line |
+| strict | `tx0/java:enum-compared-with-equals` | warning | style | an enum constant is compared with `equals`, where `==` compares it as well and is checked by the compiler |
+| strict | `tx0/java:eq-wrapped-arguments` | warning | style | every argument of a stubbed or verified call is wrapped in `eq`, where the plain values match the same |
 | strict | `tx0/java:error-subclass` | warning | smell | a class extends Error, which is meant for failures of the virtual machine |
+| strict | `tx0/java:escaped-printable-char` | warning | style | a string or character literal spells a printable ASCII character as a Unicode escape |
+| strict | `tx0/java:expected-exception-attribute` | warning | style | a test expects an exception through the `expected` element of `@Test`, which passes when any line of the test throws it |
+| strict | `tx0/java:explicit-default-gatherer-part` | warning | style | a gatherer is built with an explicit default initializer, combiner or finisher, which a shorter factory method leaves out |
+| strict | `tx0/java:extra-parentheses` | warning | style | parentheses enclose an expression that needs none, such as a name, a call or another parenthesized expression |
+| strict | `tx0/java:field-named-like-class` | warning | style | a field has the name of the class that declares it, apart from case |
+| strict | `tx0/java:fields-without-constructor` | warning | smell | a class has private fields without initializers and no constructor, so every new instance starts with them at their default values |
+| strict | `tx0/java:file-delete-status` | warning | maintainability | a file is deleted with `File.delete`, which reports failure only as `false`, where `Files.delete` says why |
+| strict | `tx0/java:final-type-bound` | warning | smell | a type parameter or wildcard is bounded by a final class, so the only type it can stand for is that class |
+| strict | `tx0/java:fixed-wait-in-test` | warning | smell | a test waits with `Thread.sleep`, which makes it slow and still fails when the machine is slower than expected |
+| strict | `tx0/java:for-each-add` | warning | style | a stream adds its elements to a collection with `forEach(list::add)`, where `collect` or `toList` builds the collection |
+| strict | `tx0/java:format-newline-escape` | warning | style | a format string ends lines with `\n`, where `%n` writes the line separator of the platform |
+| strict | `tx0/java:format-passed-to-formatter` | warning | style | a string built with `String.format` is passed to `printf` or a logging call that formats its arguments itself |
+| strict | `tx0/java:format-without-arguments` | warning | style | `String.format` is called with a format that has no specifiers, or only `%s` of one argument, where the literal or `String.valueOf` says it directly |
+| strict | `tx0/java:generic-assertion-for-specific` | warning | style | `assertTrue` or `assertFalse` checks an equality, nullness or identity that a dedicated assertion reports with both values |
 | strict | `tx0/java:generic-throws` | warning | smell, cwe-397 | a method declares `throws Exception` or `throws Throwable` |
 | strict | `tx0/java:generic-without-arguments` | warning | smell | a generic JDK type is used without type arguments |
 | strict | `tx0/java:hardcoded-ip-address` | warning | smell | an IP address is written in the code as a string |
+| strict | `tx0/java:hardcoded-path` | warning | maintainability | an absolute file system path or `file:` URI is written into the code |
+| strict | `tx0/java:hardcoded-region-name` | warning | maintainability | an AWS region is given as a string literal, which ties the code to one region and is not checked until run time |
+| strict | `tx0/java:if-chain-as-switch` | warning | style | a chain of `if` and `else if` compares one variable with a different constant in each condition, which a `switch` lays out as cases |
+| strict | `tx0/java:ignored-caught-exception` | warning | style | the exception caught by a `catch` clause is named but never used, where `_` would say it is ignored on purpose |
+| strict | `tx0/java:implementation-type-in-signature` | warning | maintainability | a public method or field is declared with a concrete collection class such as `ArrayList` where the interface would do |
+| strict | `tx0/java:implicit-member-visibility` | warning | style | a field of a class has no access modifier, so it is visible to the whole package without saying so |
+| strict | `tx0/java:import-kind-order` | warning | style | imports of different kinds are interleaved, or a module import comes after other imports |
+| strict | `tx0/java:inconsistent-indentation` | warning | style | a statement or member is indented differently from the others of its block, or no deeper than the line that opens the block |
+| strict | `tx0/java:increment-in-expression` | warning | style | an increment or decrement is used inside a larger expression, so the reader has to work out whether the old or the new value is used |
+| strict | `tx0/java:inferable-local-type` | warning | style | a local variable repeats the type of the object it is initialized with, which `var` would infer |
 | strict | `tx0/java:inline-numeric-literal` | warning | maintainability | a numeric literal other than a small common one is written inline instead of named |
 | strict | `tx0/java:instanceof-on-caught` | warning | smell | a caught exception is tested with instanceof instead of being caught by its own type |
+| strict | `tx0/java:instanceof-then-cast` | warning | style | a value is tested with `instanceof` and then cast to the same type, where a type pattern binds it in one step |
 | strict | `tx0/java:instantiable-utility-class` | warning | smell | a class with only static members has an implicit public constructor |
+| strict | `tx0/java:irregular-digit-groups` | warning | smell | the underscores of a number literal split its digits into groups of different sizes |
+| strict | `tx0/java:javadoc-test-tag` | warning | maintainability | a test is configured through `@testng.` tags in a comment, which current TestNG no longer reads |
+| strict | `tx0/java:junit4-test-import` | warning | maintainability | a test uses the annotations of JUnit 4, whose successor JUnit 5 runs tests with more features and no longer develops the old ones |
+| strict | `tx0/java:keyword-after-brace` | warning | style | an `else`, `catch` or `finally` is not placed after a closing brace the way the configured style puts it |
+| strict | `tx0/java:lambda-as-method-ref` | warning | style | a lambda only passes its parameters on to one method or constructor, which a method reference names directly |
 | strict | `tx0/java:legacy-date-api` | warning | smell | dates are handled with Date, Calendar or SimpleDateFormat instead of java.time |
+| strict | `tx0/java:legacy-enumeration-class` | warning | maintainability | a class implements the legacy `Enumeration` interface, which `Iterator` replaced |
 | strict | `tx0/java:legacy-thread-grouping` | warning | smell | a ThreadGroup is created, whose operations are mostly deprecated and unsafe |
+| strict | `tx0/java:library-type-with-jdk-equivalent` | warning | maintainability | a type of Google's core libraries is imported for which the JDK has had an equivalent since Java 8 |
+| strict | `tx0/java:literal-in-assertion` | warning | style | an equality assertion compares with `true`, `false` or `null`, where a dedicated assertion says it plainly |
+| strict | `tx0/java:literal-last-in-equals` | warning | style | `equals` is called on a variable with a string literal as argument, which throws when the variable is null where the reverse order returns false |
+| strict | `tx0/java:literal-only-body` | warning | smell | a method only returns a literal, which a constant would state without a call |
 | strict | `tx0/java:local-hides-field` | warning | smell | a local variable has the name of a field of its class, which it hides |
+| strict | `tx0/java:logger-declaration` | warning | style | a logger field is not `private static final`, so it is shared, replaced or created per instance where one per class is meant |
+| strict | `tx0/java:logic-before-super-call` | warning | maintainability | a constructor runs more statements before its `super(...)` or `this(...)` call than the limit |
+| strict | `tx0/java:long-inner-class` | warning | maintainability | a nested or anonymous class has more lines of code than the limit, so it hides a class's worth of logic inside another |
+| strict | `tx0/java:long-number-without-separators` | warning | style | a long decimal number is written without underscores between groups of digits |
+| strict | `tx0/java:loop-as-replace-all` | warning | style | a loop replaces each element of a list by index, which `List.replaceAll` does with a function |
+| strict | `tx0/java:loop-as-stream` | warning | style | a loop only filters and maps elements into another collection, which a stream pipeline states directly |
 | strict | `tx0/java:loop-inequality` | warning | smell | a counting loop ends on `!=` instead of `<` or `>` |
+| strict | `tx0/java:loop-variable-wider-than-elements` | warning | style | a `for` loop declares its variable as `Object` though the collection it walks has a more specific element type |
 | strict | `tx0/java:lost-exception-cause` | warning | smell | an exception is thrown from a `catch` block without the caught exception as its cause |
+| strict | `tx0/java:main-throws` | warning | smell | the `main` method declares exceptions, so failures end the program with a raw stack trace instead of being handled |
+| strict | `tx0/java:manual-clamp` | warning | style | a value is limited to a range with nested `Math.min` and `Math.max`, which `Math.clamp` says in one call |
+| strict | `tx0/java:many-assertions-in-test` | warning | maintainability | a test method makes more assertions than the limit, so a failure says little about which behaviour broke |
+| strict | `tx0/java:map-check-then-put` | warning | style | a map is checked for a key and then written to, where `putIfAbsent` or `computeIfAbsent` does both in one call |
+| strict | `tx0/java:markdown-doc-with-html` | warning | style | a Markdown documentation comment uses HTML tags or `{@code}` where Markdown has its own syntax |
+| strict | `tx0/java:member-order` | warning | style | the members of a class are not in the usual order of static fields, instance fields, constructors and methods |
+| strict | `tx0/java:method-body-builder` | warning | style | a class file builder adds a method through `withMethod` with a lambda that only sets its code, which `withMethodBody` takes directly |
+| strict | `tx0/java:missing-final-newline` | warning | style | the file does not end with a line break, so its last line is not a complete line |
+| strict | `tx0/java:missing-license-header` | warning | maintainability | a file does not start with a comment that names its copyright or license |
 | strict | `tx0/java:missing-serial-version` | warning | smell | a serializable class leaves its stream version to be computed from its shape |
+| strict | `tx0/java:mixed-operator-precedence` | warning | style | operators of different precedence are mixed without parentheses where their order is easily misread |
+| strict | `tx0/java:mock-field-without-annotation` | warning | style | a test class run with the Mockito extension or runner creates a mock field with `mock(...)` where `@Mock` would |
+| strict | `tx0/java:mock-inside-stubbing` | warning | smell | a mock is created inside `thenReturn`, in the middle of stubbing another call |
+| strict | `tx0/java:month-as-number` | warning | style | a month or day of the week is compared with a number, where the `Month` and `DayOfWeek` constants say which one is meant |
+| strict | `tx0/java:multiline-literal-in-operand` | warning | style | a text block is an operand of a concatenation or sits inside a lambda, where its lines break up the expression |
+| strict | `tx0/java:mutable-exception-field` | warning | smell | an exception class has a field that is not final, so the exception can change while it is being handled |
 | strict | `tx0/java:names-differ-by-case` | warning | smell | a field name differs from a method name only in case |
+| strict | `tx0/java:needless-qualified-this` | warning | style | `this` is qualified with the name of the class it already refers to |
+| strict | `tx0/java:needless-text-block-escape` | warning | style | a text block escapes a quote or a line break that it could hold as is |
 | strict | `tx0/java:nested-conditional` | warning | maintainability | a conditional expression is nested inside another one |
+| strict | `tx0/java:nested-field-hides-outer` | warning | smell | a nested class declares a field with the name of a field of its enclosing class, so the simple name means different fields inside and outside |
 | strict | `tx0/java:no-op-arithmetic` | warning | smell | an arithmetic or bit operation leaves its operand unchanged, as x * 1 or x \| 0 |
+| strict | `tx0/java:now-without-zone` | warning | maintainability | the current date or time is read with `now()` and no zone or clock, so it depends on the default zone of the machine and cannot be fixed in tests |
+| strict | `tx0/java:null-safe-equals-by-hand` | warning | style | two values are compared with a null check written out, where `Objects.equals` does the same |
 | strict | `tx0/java:optional-in-signature` | warning | smell | a method or constructor takes an `Optional` parameter |
 | strict | `tx0/java:optional-wrapped-container` | warning | smell | a method hands back an Optional around a collection, map or array |
+| strict | `tx0/java:package-path-mismatch` | warning | maintainability | the package a file declares does not match the directories it is stored in |
+| strict | `tx0/java:packageless-file` | warning | maintainability | a class is declared without a package, so other packages cannot import it |
 | strict | `tx0/java:pass-through-override` | warning | smell | a method overrides another only to call it with the same arguments |
+| strict | `tx0/java:pattern-case-wrapping-if` | warning | style | the body of a pattern `case` is a single `if` without `else`, where a `when` guard on the label would state the condition |
+| strict | `tx0/java:peek-in-pipeline` | warning | smell | a stream pipeline calls `peek`, whose action runs only for the elements the rest of the pipeline happens to pull |
+| strict | `tx0/java:pending-removal` | warning | maintainability | a declaration is marked `@Deprecated`, so it is code waiting to be removed |
 | strict | `tx0/java:print-stack-trace` | warning | smell, cwe-209 | an exception is printed to standard error with `printStackTrace()` |
+| strict | `tx0/java:private-constructors-non-final` | warning | style | a class has only private constructors but is not final, though nothing outside it can extend it |
+| strict | `tx0/java:private-method-for-inner-class` | warning | maintainability | every caller of a private method sits inside one and the same nested class |
 | strict | `tx0/java:process-exit` | warning | smell | the virtual machine is stopped outside a `main` method |
+| strict | `tx0/java:prompt-then-readln` | warning | style | a prompt is printed with `IO.print` right before `IO.readln()`, which takes the prompt as its argument |
+| strict | `tx0/java:protected-in-final-class` | warning | style | a final class declares a protected member, though no subclass can exist to use it |
+| strict | `tx0/java:public-abstract-constructor` | warning | style | an abstract class has a public constructor, though only subclasses can call it |
 | strict | `tx0/java:public-finalize` | warning | smell | finalize() is overridden as public, so any code can call it |
 | strict | `tx0/java:public-instance-field` | warning | smell | a class has a public field that is neither static nor final |
+| strict | `tx0/java:public-jupiter-test` | warning | style | a JUnit 5 test method is public, which JUnit 5 does not need |
+| strict | `tx0/java:public-member-without-doc` | warning | maintainability | a public declaration that callers can see carries no `/** */` or `///` comment |
+| strict | `tx0/java:qualified-mockito-call` | warning | style | the core methods of Mockito are called through the class name, where static imports make stubbing and verification read as sentences |
+| strict | `tx0/java:qualified-type-name` | warning | style | a type is written with its package where its simple name already refers to it |
+| strict | `tx0/java:random-test-data` | warning | smell | a test uses random values, so a failure may not happen again when the test is run to investigate it |
+| strict | `tx0/java:record-pattern-candidate` | warning | style | a value matched by a type pattern of a record is used only to call its accessors, which a record pattern would bind directly |
+| strict | `tx0/java:record-serial-version` | warning | style | a record declares `serialVersionUID` as 0, the value records have anyway |
+| strict | `tx0/java:redundant-abstract-method` | warning | style | an abstract class declares again an abstract method of an interface of this file that it implements |
+| strict | `tx0/java:redundant-record-member` | warning | style | a record declares a constructor or accessor that does exactly what the record would do without it |
+| strict | `tx0/java:regex-long-form-shorthand` | warning | style | a regular expression spells out a class or quantifier that has a short form, such as `[0-9]` for `\d` or `{0,1}` for `?` |
+| strict | `tx0/java:repeated-supertype` | warning | style | a class names a supertype it has anyway, such as `extends Object` or an interface its superclass in this file already implements |
+| strict | `tx0/java:repeated-test-shape` | warning | maintainability | several test methods of a class are the same code with different literals, which one parameterized test would cover |
+| strict | `tx0/java:reverse-index-loop` | warning | style | a list is walked backwards by index only to read its elements, which a loop over `reversed()` does without indexes |
+| strict | `tx0/java:roundabout-current-time` | warning | style | the current time is built in two steps, such as `Instant.ofEpochMilli(System.currentTimeMillis())`, where one call gives it |
+| strict | `tx0/java:several-loggers` | warning | smell | a class declares more than one logger, so its messages are split across categories for no clear reason |
+| strict | `tx0/java:several-top-level-types` | warning | maintainability | a file declares more than one top-level type |
+| strict | `tx0/java:shared-statement-line` | warning | style | a statement starts on the line where the previous statement ends |
+| strict | `tx0/java:single-line-text-block` | warning | style | a text block holds a single line, which a plain string literal says more simply |
+| strict | `tx0/java:singleton-class` | warning | maintainability | a class is written as a singleton, with a private constructor and a static method that hands out its one instance |
+| strict | `tx0/java:slash-run-comment` | warning | style | a line comment starts with four or five slashes followed by text |
+| strict | `tx0/java:split-assertion-chain` | warning | style | consecutive AssertJ statements assert on the same value, where one chain would hold both checks |
+| strict | `tx0/java:stacked-case-labels` | warning | style | `case` labels without statements are stacked on top of each other, where one label can list all the values |
+| strict | `tx0/java:static-import-count` | warning | maintainability | a file has more static imports than the limit, so it is hard to tell where its unqualified names come from |
+| strict | `tx0/java:static-list-sort` | warning | style | a list is sorted with `Collections.sort`, where `List.sort` is the method of the list itself |
+| strict | `tx0/java:static-method-hides` | warning | smell | a static method has the name and parameter count of a static method of its superclass in this file, so which one runs depends on the declared type, not the object |
+| strict | `tx0/java:stream-chain-shortcut` | warning | style | a stream pipeline takes a longer way to an answer a single operation gives, such as `filter(p).findFirst().isPresent()` for `anyMatch(p)` |
+| strict | `tx0/java:subclass-handler-duplicates-parent` | warning | smell | a `catch` of an exception does the same as the `catch` of its superclass right after it, so it can be dropped |
 | strict | `tx0/java:suppressed-warnings` | warning | smell | compiler warnings are switched off with @SuppressWarnings |
+| strict | `tx0/java:switch-group-local-scope` | warning | smell | a variable declared in one `case` group of a `switch` is used in a later group, where it may not have been assigned |
+| strict | `tx0/java:tab-indentation` | warning | style | lines are indented with tab characters, which show at different widths in different editors |
+| strict | `tx0/java:test-checks-nothing` | warning | smell | a test method checks nothing: it calls no assertion, verification or helper of its class |
+| strict | `tx0/java:this-leaked-during-construction` | warning | smell | a constructor hands `this` to other code before the object is fully built |
+| strict | `tx0/java:thread-local-subclass` | warning | style | an anonymous subclass of `ThreadLocal` only overrides `initialValue`, which `ThreadLocal.withInitial` takes as a lambda |
 | strict | `tx0/java:throw-in-finally` | warning | smell | an exception is thrown from a `finally` block, replacing any exception being thrown |
 | strict | `tx0/java:todo-comment` | note | maintainability | a comment marks work left to do with `TODO`, `FIXME` or `XXX` |
+| strict | `tx0/java:top-level-collector` | warning | style | a stream is collected with a collector that only repeats a stream operation, such as `counting()` for `count()` |
 | strict | `tx0/java:transient-without-serialization` | warning | smell | a field is transient in a class that cannot be serializable |
+| strict | `tx0/java:try-fail-catch` | warning | style | a test expects an exception with `try`, `fail()` and an empty `catch`, which an assertion of the thrown exception says directly |
 | strict | `tx0/java:type-parameter-hides-outer` | warning | smell | a method declares a type parameter with the name of a type parameter of its class |
+| strict | `tx0/java:typed-unnamed-variable` | warning | style | a variable named `_` is declared with an explicit type, which says nothing since it is never used |
+| strict | `tx0/java:unused-pattern-component` | warning | style | a component of a record pattern is bound to a variable that is never used, where `_` would say it is ignored |
+| strict | `tx0/java:unused-test-rule` | warning | smell | a JUnit 4 rule that only works when the test uses it, such as a temporary folder, is declared but never used |
+| strict | `tx0/java:vacuous-element-assertion` | warning | smell | an AssertJ assertion about all elements, or about an element missing, passes on an empty collection without checking that it has elements |
+| strict | `tx0/java:value-of-in-concatenation` | warning | style | `String.valueOf` converts a value that string concatenation or `append` would convert anyway |
+| strict | `tx0/java:value-switch-statement` | warning | style | every branch of a `switch` statement assigns the same variable or returns, which a `switch` expression says once |
+| strict | `tx0/java:variable-arity-parameter` | warning | maintainability | a method or constructor ends in a `...` parameter, so callers may pass any number of values |
+| strict | `tx0/java:wide-checked-throws` | warning | maintainability | a public method declares more than one checked exception, so every caller has to handle each |
+| strict | `tx0/java:wrapped-repeated-annotation` | warning | style | repeated annotations are wrapped in their container by hand, where they can be written one after another |
 | all | `tx0/java:bare-block` | warning | style | a block stands among statements without a statement that owns it |
 | all | `tx0/java:bool-literal-comparison` | warning | style | a value is compared with `true` or `false` |
 | all | `tx0/java:boolean-return-if` | warning | style | an `if` returns `true` in one branch and `false` in the other instead of returning its condition |
@@ -1170,6 +1973,324 @@ ordered by tier.
 | all | `tx0/java:unused-import` | warning | style | an imported name is not used in the file |
 | all | `tx0/java:variable-naming` | warning | style | the name of a local variable or parameter does not match the configured pattern |
 
+### Performance
+
+| Tier | Rule | Level | Tags | Finds |
+|---|---|---|---|---|
+| recommended | `tx0/java:boxing-constructor` | warning | deprecated, performance | a box is created with its deprecated constructor |
+| recommended | `tx0/java:case-folded-comparison` | warning | performance | two strings are compared after changing their case, where equalsIgnoreCase does it directly |
+| recommended | `tx0/java:class-of-new-instance` | warning | performance | an instance is built just to read its Class object |
+| recommended | `tx0/java:client-built-per-invocation` | warning | performance | an AWS Lambda handler creates an SDK client or a database connection on every invocation instead of once per container |
+| recommended | `tx0/java:explicit-gc` | warning | performance | a garbage collection is requested from code |
+| recommended | `tx0/java:hashed-enum-collection` | warning | performance | a hash set or map holds the constants of an enum of this file, where `EnumSet` or `EnumMap` stores them as bits or an array |
+| recommended | `tx0/java:needless-boxing` | warning | performance | a box is created only to convert or print its value, where a static method does it directly |
+| recommended | `tx0/java:quadratic-string-building` | warning | performance | a string is extended with `+` on every pass of a loop, copying it each time |
+| recommended | `tx0/java:regex-compiled-in-loop` | warning | performance | a constant regular expression is compiled inside a loop, so the same pattern is parsed on every pass |
+| recommended | `tx0/java:regex-replace-literal` | warning | performance | `replaceAll` is given a pattern with no regular expression syntax |
+| recommended | `tx0/java:repeated-statement-preparation` | warning | performance | a JDBC statement is prepared again on every pass of a loop |
+| recommended | `tx0/java:sensor-without-unregister` | warning | performance | an Android sensor listener is registered in a file that never unregisters one, so the sensor keeps running |
+| recommended | `tx0/java:single-use-random` | warning | smell, performance | a `Random` is created to produce a single value and then dropped |
+| recommended | `tx0/java:sleep-while-locked` | warning | bug, concurrency, performance | `Thread.sleep` is called while a monitor is held |
+| recommended | `tx0/java:string-copy-constructor` | warning | performance | a string is copied with new String, which only makes a duplicate |
+| recommended | `tx0/java:synchronized-in-virtual-thread` | warning | performance | a task given to a virtual thread holds a monitor with `synchronized`, which pins the virtual thread to its carrier on older runtimes |
+| recommended | `tx0/java:synchronous-lambda-invoke` | warning | performance | a Lambda function invokes another function and waits for it, paying for both while one only waits |
+| recommended | `tx0/java:url-equality` | warning | bug, performance | URL objects are compared with equals or hashCode, which resolve host names over the network |
+| strict | `tx0/java:class-wide-lock-for-instance-field` | warning | performance | an instance field is changed under a lock shared by all instances, so unrelated objects wait for each other |
+| strict | `tx0/java:concat-in-append` | warning | performance | the argument of `StringBuilder.append` is built with `+` |
+| strict | `tx0/java:eager-log-message` | warning | performance | a log message is built with + before the logger checks whether the level is enabled |
+| strict | `tx0/java:file-existence-check` | warning | performance | a path is tested with `Files.exists`, `notExists`, `isDirectory` or `isRegularFile`, which answer for a moment that may have passed when the file is used |
+| strict | `tx0/java:frame-rate-above-sixty` | warning | performance | a surface asks for a frame rate above 60, which makes the display and the GPU work harder for every frame |
+| strict | `tx0/java:gyroscope-request` | warning | performance | an Android app asks for the gyroscope, one of the most power-hungry motion sensors |
+| strict | `tx0/java:hash-capacity-from-size` | warning | performance | a hash map or set is created with an element count as its capacity, which makes it resize before it holds that many |
+| strict | `tx0/java:high-priority-bluetooth` | warning | performance | a Bluetooth connection is switched to high priority, which keeps the radio busy and drains the battery |
+| strict | `tx0/java:inner-class-could-be-static` | warning | performance | an inner class never uses the instance of its enclosing class, yet every instance of it keeps a reference to one |
+| strict | `tx0/java:instance-constant-field` | warning | performance | a final instance field is initialized with a literal, so every instance carries a copy of a constant |
+| strict | `tx0/java:key-set-lookup` | warning | performance | a loop over a map's keys looks each value up again with `get` |
+| strict | `tx0/java:legacy-synchronized-class` | warning | performance | a collection or buffer that locks on every call is created |
+| strict | `tx0/java:linear-collection-access` | warning | performance | a linked list is read by index in a loop, or a concurrent queue is asked for its size, which both walk the whole collection |
+| strict | `tx0/java:manual-array-copy` | warning | performance | an array is copied element by element in a loop |
+| strict | `tx0/java:precise-alarm-wakeup` | warning | performance | an Android alarm is set to fire at an exact time, which wakes the device outside the batches the system plans |
+| strict | `tx0/java:raw-location-updates` | warning | performance | location updates are requested from the `LocationManager` directly, which keeps the chosen provider running where a fused provider would pick a cheaper one |
+| strict | `tx0/java:reluctant-any-before-delimiter` | warning | performance | a regular expression matches up to a delimiter with a reluctant `.*?`, where a negated class of the delimiter matches without backtracking |
+| strict | `tx0/java:repeated-loop-over-collection` | warning | performance | two loops in a row walk the same collection, where one loop could do the work of both |
+| strict | `tx0/java:result-set-lookahead` | warning | performance | `isLast()` is called on a JDBC result set, which may have to read ahead a row to answer |
+| strict | `tx0/java:reversed-copy` | warning | performance | a list is copied only to be reversed, where `reversed()` gives a reversed view without copying |
+| strict | `tx0/java:substring-then-search` | warning | performance | a substring is made only to search it or test its start, where the methods that take an offset search the original string |
+| all | `tx0/java:regex-char-alternation` | warning | style, performance | a choice between single characters in a regular expression is written with \| instead of a class |
+
+## Kotlin
+
+### Security
+
+| Tier | Rule | Level | Tags | Finds |
+|---|---|---|---|---|
+| default | `tx0/kotlin:accept-any-hostname` | error | security, cwe-297 | a hostname verifier accepts every host, so a certificate for any name passes |
+| default | `tx0/kotlin:cookie-readable-by-scripts` | warning | security, cwe-1004 | a cookie is marked as not `HttpOnly`, so scripts in the page can read it |
+| default | `tx0/kotlin:cookie-sent-over-http` | warning | security, cwe-614 | a cookie is marked as not secure, so it is also sent over unencrypted connections |
+| default | `tx0/kotlin:trust-all-certificates` | error | security, cwe-295 | a trust manager accepts every certificate, which turns off TLS server authentication |
+| default | `tx0/kotlin:webview-ignores-certificate-errors` | error | security, android, cwe-295 | a `WebViewClient` answers certificate errors by proceeding, which turns off TLS checking for the web view |
+| default | `tx0/kotlin:webview-mixed-content` | warning | security, android, cwe-319 | a `WebView` is allowed to load plain HTTP content into HTTPS pages |
+| default | `tx0/kotlin:world-accessible-file` | warning | security, cwe-732 | a file is made readable or writable by every user of the system |
+| recommended | `tx0/kotlin:broken-digest-algorithm` | warning | security, cwe-328 | a hash is computed with MD5 or SHA-1, which are broken for security uses |
+| recommended | `tx0/kotlin:command-built-from-strings` | warning | security, cwe-78 | a shell command is built from strings with values in them |
+| recommended | `tx0/kotlin:constant-initialization-vector` | warning | security, cwe-329 | an initialization vector is written in the code, so every encryption reuses it |
+| recommended | `tx0/kotlin:constant-salt` | warning | security, cwe-760 | a password is hashed or a key derived with a salt written in the code |
+| recommended | `tx0/kotlin:cors-allows-any-origin` | warning | security, cwe-942 | cross-origin requests are allowed from every origin |
+| recommended | `tx0/kotlin:few-key-derivation-iterations` | warning | security, cwe-916 | a password-based key is derived with fewer than 10,000 iterations |
+| recommended | `tx0/kotlin:geolocation-granted-to-every-origin` | warning | security, android, cwe-359 | a `WebView` grants location access to every page that asks |
+| recommended | `tx0/kotlin:hardcoded-credential` | warning | security, cwe-798 | a password, secret or token is written in the code |
+| recommended | `tx0/kotlin:hardcoded-crypto-key` | warning | security, cwe-321 | a secret key is built from bytes written in the code |
+| recommended | `tx0/kotlin:insecure-temp-file` | warning | security, cwe-377 | a temporary file or directory is created with `kotlin.io`'s `createTempFile` or `createTempDir`, which use default permissions |
+| recommended | `tx0/kotlin:pending-intent-without-mutability` | warning | security, android, cwe-927 | a `PendingIntent` is created without saying whether it is immutable |
+| recommended | `tx0/kotlin:predictable-random-for-secret` | warning | security, cwe-330 | a token, password or key is made from a random generator that is not cryptographically secure |
+| recommended | `tx0/kotlin:receiver-without-export-flag` | warning | security, android, cwe-925 | a broadcast receiver is registered without saying whether other apps may send to it |
+| recommended | `tx0/kotlin:rsa-without-oaep` | warning | security, cwe-780 | RSA encryption is set up without OAEP padding |
+| recommended | `tx0/kotlin:secret-written-to-log` | warning | security, cwe-532 | a password, token or secret is written to a log |
+| recommended | `tx0/kotlin:seeded-secure-random` | warning | security, cwe-336 | a `SecureRandom` is seeded with a constant, which makes its output predictable |
+| recommended | `tx0/kotlin:sha1prng-secure-random` | warning | security, cwe-338 | a `SecureRandom` is requested with the `SHA1PRNG` algorithm, whose output can be predictable when seeded |
+| recommended | `tx0/kotlin:short-rsa-key` | warning | security, cwe-326 | an RSA or DSA key pair generator is set to fewer than 2048 bits |
+| recommended | `tx0/kotlin:sql-built-from-strings` | warning | security, cwe-89 | an SQL query is built from strings with values in them |
+| recommended | `tx0/kotlin:weak-cipher` | warning | security, cwe-327 | a cipher is created with a broken algorithm or ECB mode |
+| recommended | `tx0/kotlin:weak-tls-version` | warning | security, cwe-326 | a TLS context is created for SSL or TLS 1.0 or 1.1, which are broken |
+| recommended | `tx0/kotlin:webview-debugging-enabled` | warning | security, android, cwe-489 | remote debugging of web views is turned on unconditionally |
+| recommended | `tx0/kotlin:webview-file-access` | warning | security, android, cwe-200 | a `WebView` is allowed to read local files, or to let pages read them |
+| recommended | `tx0/kotlin:xml-parser-without-hardening` | warning | security, cwe-611 | an XML parser factory is created and never configured against external entities |
+| recommended | `tx0/kotlin:zip-entry-path-traversal` | warning | security, cwe-22 | a file is created from the name of an archive entry without checking that it stays in the target directory |
+| strict | `tx0/kotlin:cleartext-http-url` | warning | security, cwe-319 | a connection goes to an `http://` URL, unencrypted |
+| strict | `tx0/kotlin:hardcoded-ip-address` | warning | security, cwe-1051 | a string literal holds a public network address |
+| strict | `tx0/kotlin:java-deserialization` | warning | security, cwe-502 | objects are read with Java serialization, which runs code chosen by the data |
+| strict | `tx0/kotlin:shared-external-storage` | warning | security, android, cwe-922 | files are put in shared external storage, where other apps can read them |
+| strict | `tx0/kotlin:webview-javascript-enabled` | warning | security, android, cwe-79 | JavaScript is enabled in a `WebView`, which runs scripts of every page it loads |
+| strict | `tx0/kotlin:webview-javascript-interface` | warning | security, android, cwe-749 | an object is exposed to the scripts of a `WebView` |
+
+### Reliability
+
+| Tier | Rule | Level | Tags | Finds |
+|---|---|---|---|---|
+| default | `tx0/kotlin:assert-on-same-expression` | warning | bug, test | an assertion compares an expression with itself, so it always passes or always fails |
+| default | `tx0/kotlin:catch-after-broader-catch` | warning | bug | a `catch` clause follows one for a supertype of its exception, so it never runs |
+| default | `tx0/kotlin:compare-to-exact-value` | warning | bug | the result of `compareTo` is tested for equality with a value other than zero |
+| default | `tx0/kotlin:compared-with-nan` | error | bug | a value is compared with `NaN`, which equals nothing, itself included |
+| default | `tx0/kotlin:comparison-result-unused` | warning | bug | a comparison or type check is a statement of its own, and its result is dropped |
+| default | `tx0/kotlin:decimal-from-binary-fraction` | warning | bug | a `BigDecimal` is made from a double literal and holds its binary approximation |
+| default | `tx0/kotlin:duplicate-if-condition` | warning | bug | a condition in an `if`-`else if` chain repeats an earlier one, so its branch never runs |
+| default | `tx0/kotlin:duplicate-key-in-literal-map` | warning | bug | `mapOf` or `setOf` lists the same literal key or element twice, so one of them is lost |
+| default | `tx0/kotlin:duplicate-when-condition` | warning | bug | a `when` condition repeats an earlier one, so its branch never runs for that value |
+| default | `tx0/kotlin:empty-range` | warning | bug | a range of literals is empty because its start is past its end |
+| default | `tx0/kotlin:equals-ignores-argument` | warning | bug | `equals` returns `true` or `false` for every argument |
+| default | `tx0/kotlin:equals-null-call` | warning | bug | `equals(null)` is false for every receiver that is not null |
+| default | `tx0/kotlin:equals-without-hashcode` | error | bug | a class overrides `equals` without `hashCode` |
+| default | `tx0/kotlin:exception-not-thrown` | error | bug | an exception object is built and discarded, and nothing raises it |
+| default | `tx0/kotlin:flow-emits-from-other-context` | error | bug, concurrency | a `flow` builder emits from inside `withContext`, which the flow fails on at run time |
+| default | `tx0/kotlin:format-argument-count` | error | bug | a format string asks for more or fewer arguments than are passed |
+| default | `tx0/kotlin:fragment-transaction-not-committed` | warning | bug, android | a fragment transaction is begun and never committed |
+| default | `tx0/kotlin:has-next-calls-next` | error | bug | an iterator's `hasNext` calls `next`, which moves the iterator instead of only looking |
+| default | `tx0/kotlin:identical-operands` | warning | bug | both operands of an operator or comparison are the same |
+| default | `tx0/kotlin:literal-cast-to-other-type` | warning | bug | a string literal is cast to a number type, or a number literal to `String`, which always fails |
+| default | `tx0/kotlin:lock-on-literal` | warning | bug, concurrency | `synchronized` locks a literal, an object that unrelated code may lock too |
+| default | `tx0/kotlin:misleading-if-indentation` | warning | bug | a statement after an `if` without braces is indented like the `if` branch, but runs unconditionally |
+| default | `tx0/kotlin:mutation-during-iteration` | error | bug | a collection is changed while a loop iterates over it, which throws `ConcurrentModificationException` |
+| default | `tx0/kotlin:postfix-increment-assigned-back` | warning | bug | `x = x++` assigns the old value back, so the increment is lost |
+| default | `tx0/kotlin:preferences-edit-not-applied` | warning | bug, android | changes to `SharedPreferences` are made in an editor that is never applied |
+| default | `tx0/kotlin:recursive-property-accessor` | error | bug | a property's getter reads the property, or its setter assigns it, instead of `field` |
+| default | `tx0/kotlin:return-in-finally` | warning | bug | a `finally` block returns or jumps, which discards an exception in flight |
+| default | `tx0/kotlin:run-blocking-in-coroutine` | warning | bug, concurrency | `runBlocking` is called in a coroutine and blocks the thread it runs on |
+| default | `tx0/kotlin:self-assignment` | warning | bug | an assignment writes back the value the variable already holds |
+| default | `tx0/kotlin:self-recursive-equals-or-tostring` | error | bug | `equals` uses `==` on `this`, or `toString` uses `this` in a string, and calls itself forever |
+| default | `tx0/kotlin:synchronized-suspend-function` | warning | bug, concurrency | a `suspend` function is marked `@Synchronized`, whose lock is released at every suspension |
+| default | `tx0/kotlin:thread-never-started` | warning | bug, concurrency | a `Thread` is created as a statement and never started |
+| default | `tx0/kotlin:toast-not-shown` | warning | bug, android | a `Toast` is made and never shown |
+| default | `tx0/kotlin:unary-operator-on-own-line` | warning | bug | a `-` or `+` expression on the line after an assignment is a statement of its own, and its value is dropped |
+| default | `tx0/kotlin:unconditional-self-call` | error | bug | a function calls itself with its own arguments before doing anything else, and never returns |
+| default | `tx0/kotlin:unreachable-code` | warning | bug | a statement follows a `return`, `throw`, `break` or `continue` and never runs |
+| recommended | `tx0/kotlin:abs-can-be-negative` | warning | bug | the absolute value of a hash code or random integer is taken, which is negative for the minimum value |
+| recommended | `tx0/kotlin:array-equality` | warning | bug | arrays are compared with `==`, which compares their identity, not their elements |
+| recommended | `tx0/kotlin:array-to-string` | warning | bug | an array is turned into a string, which shows its type and address, not its elements |
+| recommended | `tx0/kotlin:async-awaited-at-once` | warning | smell, concurrency | `async { }` is awaited right away, so nothing runs concurrently with it |
+| recommended | `tx0/kotlin:atomic-read-then-write` | warning | bug, concurrency | an atomic is set to a value computed from its own `get()`, which loses updates made in between |
+| recommended | `tx0/kotlin:char-literal-to-number` | warning | bug | a character literal is converted with `toInt()` or a similar deprecated function, which gives its code, not its digit |
+| recommended | `tx0/kotlin:concurrent-map-check-then-put` | warning | bug, concurrency | a concurrent map is checked with `containsKey` and then written, which races with other writers |
+| recommended | `tx0/kotlin:data-class-array-property` | warning | bug | a data class has an array property, which its `equals` and `hashCode` compare by identity |
+| recommended | `tx0/kotlin:date-format-without-locale` | warning | bug | a `SimpleDateFormat` is created without a locale, so the output changes with the device |
+| recommended | `tx0/kotlin:decimal-equality-with-scale` | warning | bug | `==` on a `BigDecimal` treats 2.0 and 2.00 as different values |
+| recommended | `tx0/kotlin:division-by-literal-zero` | warning | bug, cwe-369 | a value is divided by the integer literal `0` |
+| recommended | `tx0/kotlin:dropped-async-result` | warning | smell, concurrency | the `Deferred` of `async` is dropped, so its result is never awaited |
+| recommended | `tx0/kotlin:equals-with-narrow-parameter` | warning | bug | `equals` is declared with a parameter other than `Any?`, which overloads instead of overriding |
+| recommended | `tx0/kotlin:executor-never-shut-down` | warning | bug, concurrency, resource | a local thread pool is created and never shut down, so its threads outlive the function |
+| recommended | `tx0/kotlin:exposed-mutable-state-holder` | warning | smell, concurrency | a public property holds a `MutableStateFlow`, `MutableSharedFlow` or `MutableLiveData`, so any caller can change the state |
+| recommended | `tx0/kotlin:float-literal-equality` | warning | bug | a value is compared with `==` to a decimal fraction that no float or double holds exactly |
+| recommended | `tx0/kotlin:fragment-view-observed-with-fragment` | warning | bug, android | a fragment observes data for its view with itself as the lifecycle owner, which outlives the view |
+| recommended | `tx0/kotlin:global-scope-coroutine` | warning | bug | a coroutine is started in `GlobalScope`, which no caller can cancel or wait for |
+| recommended | `tx0/kotlin:handler-without-looper` | warning | bug, android | a `Handler` is created without a `Looper`, taking the current thread's implicitly |
+| recommended | `tx0/kotlin:identical-if-branches` | warning | bug | both branches of an `if` do the same thing |
+| recommended | `tx0/kotlin:identity-comparison-with-literal` | warning | bug | `===` compares identity with a literal, whose instances may or may not be shared |
+| recommended | `tx0/kotlin:integer-literal-division-truncates` | warning | bug | two integer literals are divided and the fraction is lost |
+| recommended | `tx0/kotlin:interrupt-status-lost` | warning | bug, concurrency | an `InterruptedException` is caught and neither rethrown nor the thread's interrupt flag restored |
+| recommended | `tx0/kotlin:job-passed-to-coroutine-builder` | warning | bug, concurrency | a new `Job` is passed to a coroutine builder, cutting the coroutine off from its parent |
+| recommended | `tx0/kotlin:lifecycle-launch-when` | warning | bug, android | `launchWhenStarted` and its kind pause a coroutine instead of cancelling it |
+| recommended | `tx0/kotlin:literal-boolean-condition` | warning | bug | an `if` or `while` tests the literal `true` or `false` |
+| recommended | `tx0/kotlin:locale-dependent-case-conversion` | warning | bug | `toUpperCase`, `toLowerCase`, `capitalize` or `decapitalize` converts case by the default locale |
+| recommended | `tx0/kotlin:lock-without-finally` | warning | bug, concurrency, cwe-667 | a lock is taken with `lock()` and the next statement is not a `try` that unlocks it in `finally` |
+| recommended | `tx0/kotlin:loop-ends-in-first-pass` | warning | bug | the body of a loop always ends with `return`, `break` or `throw`, so it runs at most once |
+| recommended | `tx0/kotlin:loop-past-last-index` | warning | bug | a loop runs from 0 up to and including the size, one past the last index |
+| recommended | `tx0/kotlin:odd-check-with-remainder` | warning | bug | `x % 2 == 1` is false for negative odd numbers, whose remainder is -1 |
+| recommended | `tx0/kotlin:return-from-for-each` | warning | bug | a `return` without a label in a `forEach` lambda returns from the enclosing function, not from the lambda |
+| recommended | `tx0/kotlin:run-catching-in-coroutine` | warning | bug, concurrency | `runCatching` wraps code in a coroutine and turns its cancellation into a failed result |
+| recommended | `tx0/kotlin:safe-call-then-not-null` | warning | bug | a safe call is followed by `!!`, which throws when the safe call gave `null` |
+| recommended | `tx0/kotlin:shared-date-format` | warning | bug, concurrency | a `SimpleDateFormat` or other `java.text` format is kept in a shared property, though it is not thread-safe |
+| recommended | `tx0/kotlin:suspend-coroutine-scope-extension` | warning | smell, concurrency | a `suspend` function extends `CoroutineScope`, mixing two ways to run concurrent work |
+| recommended | `tx0/kotlin:suspend-function-returns-flow` | warning | smell, concurrency | a `suspend` function returns a `Flow`, which is cold and needs no suspension to create |
+| recommended | `tx0/kotlin:suspend-without-calls` | warning | smell, concurrency | a `suspend` function calls nothing, so it can never suspend |
+| recommended | `tx0/kotlin:thread-run-instead-of-start` | warning | bug, concurrency | `run()` is called on a `Thread`, which runs the work on the calling thread |
+| recommended | `tx0/kotlin:throw-in-equals-hashcode-tostring` | warning | bug | `equals`, `hashCode` or `toString` throws, though callers such as collections and loggers expect them to return |
+| recommended | `tx0/kotlin:throw-in-finally` | warning | bug | a `finally` block throws, which replaces an exception in flight |
+| recommended | `tx0/kotlin:throwaway-coroutine-scope` | warning | bug, concurrency | a coroutine is started in a scope created on the spot, which nothing keeps to cancel |
+| recommended | `tx0/kotlin:typed-array-not-recycled` | warning | bug, android, resource | styled attributes are obtained and the `TypedArray` is never recycled |
+| recommended | `tx0/kotlin:volatile-compound-update` | warning | bug, concurrency | a `@Volatile` property is updated with `++` or `+=`, which is not atomic |
+| recommended | `tx0/kotlin:wake-lock-without-timeout` | warning | bug, android | a wake lock is acquired without a timeout, so a missed release drains the battery |
+| strict | `tx0/kotlin:hardcoded-dispatcher` | warning | maintainability, concurrency | a dispatcher is named in place, which tests cannot replace |
+| strict | `tx0/kotlin:number-format-without-locale` | warning | bug | numbers are formatted with `String.format` or `format` without a locale, so the output changes with the device |
+| strict | `tx0/kotlin:static-context-reference` | warning | bug, android | a `Context`, activity, fragment or view is kept in a static property, which leaks it |
+| strict | `tx0/kotlin:swallowed-cancellation` | warning | bug, concurrency | a `CancellationException` is caught and not thrown again, so the coroutine keeps running |
+| strict | `tx0/kotlin:unconfined-dispatcher` | warning | concurrency | `Dispatchers.Unconfined` runs a coroutine on whatever thread resumes it |
+
+### Maintainability
+
+| Tier | Rule | Level | Tags | Finds |
+|---|---|---|---|---|
+| default | `tx0/kotlin:elvis-returns-null` | warning | smell | `?: null` gives `null` when the value is already `null` |
+| recommended | `tx0/kotlin:assert-equals-with-boolean` | warning | test, style | `assertEquals` compares with `true` or `false`, which `assertTrue` and `assertFalse` say directly |
+| recommended | `tx0/kotlin:assertion-arguments-swapped` | warning | test | `assertEquals` gets the literal expected value second, so a failure reports the values the wrong way round |
+| recommended | `tx0/kotlin:async-task` | warning | smell, android | a class extends `AsyncTask`, which Android deprecated for leaking and losing work |
+| recommended | `tx0/kotlin:catch-that-only-rethrows` | warning | smell | a `catch` block only throws the caught exception again |
+| recommended | `tx0/kotlin:deprecated-coroutine-test-api` | warning | smell, test | a test uses `runBlockingTest`, `TestCoroutineDispatcher` or `TestCoroutineScope`, which the test library replaced |
+| recommended | `tx0/kotlin:documented-parameter-missing` | warning | maintainability | a documentation comment describes a `@param` that the function or class does not have |
+| recommended | `tx0/kotlin:empty-block` | warning | smell | an `if`, `else`, loop, `init`, `try` or `finally` block is empty |
+| recommended | `tx0/kotlin:empty-catch` | warning | smell | a `catch` block is empty, so the exception disappears without a trace |
+| recommended | `tx0/kotlin:if-yields-boolean-literals` | warning | style | an `if` gives `true` in one branch and `false` in the other |
+| recommended | `tx0/kotlin:nested-implicit-it` | warning | smell | a lambda uses the implicit `it` inside another lambda that has an implicit `it` too |
+| recommended | `tx0/kotlin:nesting-weighted-complexity` | warning | maintainability | a function is harder to follow than the configured maximum, counting branches by how deeply they are nested |
+| recommended | `tx0/kotlin:null-check-returns-same` | warning | smell | `if (x != null) x else null` gives back `x` in both cases |
+| recommended | `tx0/kotlin:override-only-calls-super` | warning | smell | an override only calls the overridden function with the same arguments |
+| recommended | `tx0/kotlin:print-stack-trace` | warning | smell | `printStackTrace()` writes an exception to standard error instead of a log |
+| recommended | `tx0/kotlin:private-member-never-used` | warning | smell | a private function or property is never used in its file |
+| recommended | `tx0/kotlin:protected-in-final-class` | warning | smell | a member of a final class or an object is `protected`, which acts as `private` there |
+| recommended | `tx0/kotlin:redundant-not-null-assertion` | warning | smell | `!!` is applied to a value that can never be null |
+| recommended | `tx0/kotlin:redundant-safe-call` | warning | smell | `?.` is used on a value that can never be null |
+| recommended | `tx0/kotlin:safe-cast-then-assert` | warning | smell | `(x as? T)!!` turns a failed cast into a `NullPointerException` instead of a `ClassCastException` |
+| recommended | `tx0/kotlin:todo-call` | warning | smell | `TODO()` is called, which throws `NotImplementedError` when the code runs |
+| recommended | `tx0/kotlin:unused-import` | warning | smell | an import is not used in the file |
+| recommended | `tx0/kotlin:unused-variable` | warning | smell | a local variable is declared and never read |
+| recommended | `tx0/kotlin:var-could-be-val` | warning | smell | a local `var` is never assigned after its declaration |
+| strict | `tx0/kotlin:abstract-class-without-abstract-member` | warning | smell | an abstract class declares no abstract member |
+| strict | `tx0/kotlin:arithmetic-identity` | warning | smell | a value is multiplied or divided by 1, or 0 is subtracted from it |
+| strict | `tx0/kotlin:assert-true-with-comparison` | warning | test, style | `assertTrue(a == b)` hides the two values that a failed comparison would show |
+| strict | `tx0/kotlin:catch-generic-exception` | warning | smell | a `catch` catches `Exception` or `RuntimeException` rather than the failures expected |
+| strict | `tx0/kotlin:catch-programming-error` | warning | smell | a `catch` catches an exception that signals a bug, such as `NullPointerException` |
+| strict | `tx0/kotlin:catch-throwable` | warning | smell | a `catch` catches `Throwable` or `Error`, which includes failures the program cannot handle |
+| strict | `tx0/kotlin:class-naming` | warning | style | a class, object or type alias name does not start with an uppercase letter or has underscores |
+| strict | `tx0/kotlin:code-in-comment` | warning | maintainability | a comment holds code that was switched off |
+| strict | `tx0/kotlin:collapsible-if` | warning | style | an `if` without `else` holds only another `if` without `else` |
+| strict | `tx0/kotlin:complex-boolean-expression` | warning | maintainability | a condition combines more `&&` and `\|\|` operators than the configured maximum |
+| strict | `tx0/kotlin:console-output` | warning | smell | code prints to standard output or standard error instead of using a logger |
+| strict | `tx0/kotlin:constant-naming` | warning | style | a `const val` is not named in upper case with underscores |
+| strict | `tx0/kotlin:cyclomatic-complexity` | warning | maintainability | a function has more independent paths than the configured maximum |
+| strict | `tx0/kotlin:deep-nesting` | warning | maintainability | control structures are nested deeper than the configured maximum |
+| strict | `tx0/kotlin:disabled-test-without-reason` | warning | test, maintainability | a test is disabled with `@Ignore` or `@Disabled` without saying why |
+| strict | `tx0/kotlin:duplicate-when-branch` | warning | smell | two branches of a `when` have the same body, so their conditions could be one branch |
+| strict | `tx0/kotlin:empty-function-body` | warning | smell | a function that is neither an override nor open has an empty body and no comment |
+| strict | `tx0/kotlin:empty-primary-constructor` | warning | style | a class declares an empty primary constructor `()` |
+| strict | `tx0/kotlin:exception-without-message` | warning | maintainability | a standard exception is thrown without a message |
+| strict | `tx0/kotlin:exit-outside-main` | warning | smell | the process is ended outside `main`, which skips the caller's cleanup |
+| strict | `tx0/kotlin:explicit-it-parameter` | warning | style | a lambda names its only parameter `it`, which it is called anyway |
+| strict | `tx0/kotlin:function-naming` | warning | style | a function name starts with an uppercase letter or has underscores |
+| strict | `tx0/kotlin:inflate-without-parent` | warning | android | a layout is inflated with `null` as parent, so the layout parameters of its root are dropped |
+| strict | `tx0/kotlin:inline-without-function-parameter` | warning | smell | an `inline` function takes no function and has no `reified` type parameter |
+| strict | `tx0/kotlin:jvm-assert-call` | warning | smell | `assert` is called, which the JVM skips unless assertions are enabled with `-ea` |
+| strict | `tx0/kotlin:legacy-date-api` | warning | maintainability | `java.util.Date` or `Calendar` is used where `java.time` offers immutable types |
+| strict | `tx0/kotlin:local-shadows-outer-name` | warning | smell | a local variable or lambda parameter has the name of a parameter or local variable of the enclosing function |
+| strict | `tx0/kotlin:long-file` | warning | maintainability | a file has more lines of code than the configured maximum |
+| strict | `tx0/kotlin:long-function` | warning | maintainability | a function has more lines of code than the configured maximum |
+| strict | `tx0/kotlin:lost-exception-cause` | warning | smell | a `catch` block throws a new exception without the caught one as its cause |
+| strict | `tx0/kotlin:map-index-asserted` | warning | style | `map[key]!!` asserts a missing key into a `NullPointerException`, where `getValue` says which key was missing |
+| strict | `tx0/kotlin:mutable-collection-in-var` | warning | smell | a `var` holds a mutable collection, so it can change in two ways |
+| strict | `tx0/kotlin:mutable-data-class-property` | warning | smell | a data class has a `var` property, so its equality and hash code change over time |
+| strict | `tx0/kotlin:mutable-global-state` | warning | smell | an object or the top level holds a public `var`, state that any code can change |
+| strict | `tx0/kotlin:not-null-assertion` | warning | smell | `!!` turns a possible `null` into a `NullPointerException` |
+| strict | `tx0/kotlin:npe-thrown-by-hand` | warning | smell | code raises `NullPointerException` itself instead of naming the missing value |
+| strict | `tx0/kotlin:parameter-count-limit` | warning | maintainability | a function or constructor has more parameters than the configured maximum |
+| strict | `tx0/kotlin:public-mutable-collection` | warning | smell | a public property holds a mutable collection, so callers can change it behind the class's back |
+| strict | `tx0/kotlin:redundant-semicolon` | warning | style | a `;` ends a statement that a line break ends anyway |
+| strict | `tx0/kotlin:redundant-template-braces` | warning | style | a string template puts a simple name in braces |
+| strict | `tx0/kotlin:redundant-tostring-in-template` | warning | style | `toString()` is called inside a string template, which converts to a string anyway |
+| strict | `tx0/kotlin:redundant-unit-return-type` | warning | style | a function with a block body declares `Unit` as its return type |
+| strict | `tx0/kotlin:repeated-string-literal` | warning | maintainability | the same string literal is written several times in a file |
+| strict | `tx0/kotlin:single-branch-when` | warning | style | a `when` has a single branch, which reads more simply as an `if` |
+| strict | `tx0/kotlin:size-compared-with-zero` | warning | style | `size`, `length` or `count()` is compared with zero instead of using `isEmpty()` |
+| strict | `tx0/kotlin:test-waits-with-sleep` | warning | test | a test waits with `Thread.sleep`, which makes it slow and flaky |
+| strict | `tx0/kotlin:throw-instead-of-require` | warning | style | an `if` throws `IllegalArgumentException` or `IllegalStateException`, which `require` and `check` say directly |
+| strict | `tx0/kotlin:todo-comment` | note | maintainability | a comment marks work left to do with `TODO` or `FIXME` |
+| strict | `tx0/kotlin:too-many-functions` | warning | maintainability | a class, object or file declares more functions than the configured maximum |
+| strict | `tx0/kotlin:too-many-returns` | warning | maintainability | a function has more `return` statements than the configured maximum |
+| strict | `tx0/kotlin:type-check-in-catch` | warning | smell | a `catch` block tests the type of the caught exception, which separate `catch` clauses express directly |
+| strict | `tx0/kotlin:unnecessary-let` | warning | style | `let` only calls a member on its argument, which a plain or safe call does directly |
+| strict | `tx0/kotlin:unspecific-exception-raised` | warning | smell | `Exception`, `RuntimeException`, `Throwable` or `Error` is thrown, which callers cannot tell apart |
+| strict | `tx0/kotlin:unused-parameter` | warning | smell | a parameter of a private function is never read |
+| all | `tx0/kotlin:array-call-in-annotation` | warning | style | an annotation argument uses `arrayOf(...)` where the literal `[...]` is allowed |
+| all | `tx0/kotlin:deprecated-without-replacement` | warning | maintainability | `@Deprecated` gives no `ReplaceWith`, so callers are not told what to use instead |
+| all | `tx0/kotlin:else-after-return` | warning | style | an `if` branch ends with `return`, `throw`, `break` or `continue` and is still followed by `else` |
+| all | `tx0/kotlin:elvis-empty-default` | warning | style | `?: ""` or `?: emptyList()` spells out what `orEmpty()` does |
+| all | `tx0/kotlin:empty-class-body` | warning | style | a class, object or interface has an empty body `{}` |
+| all | `tx0/kotlin:enum-entry-naming` | warning | style | an enum entry is named neither in upper case with underscores nor in upper camel case |
+| all | `tx0/kotlin:exception-name-suffix` | warning | style | a class extends an exception type but its name does not end in `Exception` or `Error` |
+| all | `tx0/kotlin:file-named-after-other-class` | warning | style | a file holds a single class or object but is named differently |
+| all | `tx0/kotlin:function-only-returns-literal` | warning | style | a function without parameters only returns a literal, which a constant says more simply |
+| all | `tx0/kotlin:get-or-set-call-for-index` | warning | style | `get(key)` or `set(key, value)` is called by name where the index operator reads more naturally |
+| all | `tx0/kotlin:indexed-loop-ignores-index` | warning | style | `forEachIndexed` or `mapIndexed` names the index `_`, which the plain function does without |
+| all | `tx0/kotlin:let-returns-argument` | warning | style | `let { it }` returns its argument unchanged |
+| all | `tx0/kotlin:local-variable-naming` | warning | style | the name of a local `val` or `var` starts in upper case or contains underscores |
+| all | `tx0/kotlin:long-lambda` | warning | maintainability | a lambda has more lines of code than the configured maximum |
+| all | `tx0/kotlin:long-line` | warning | style | a line is longer than the configured maximum |
+| all | `tx0/kotlin:negated-emptiness-check` | warning | style | `!x.isEmpty()` negates a check that has a positive form, `isNotEmpty()` |
+| all | `tx0/kotlin:negated-is-or-in` | warning | style | `!(x is T)` or `!(x in c)` negates a check that has a negated form of its own |
+| all | `tx0/kotlin:null-check-in-require` | warning | style | `require(x != null)` or `check(x != null)` is written where `requireNotNull` or `checkNotNull` also gives the value as non-null |
+| all | `tx0/kotlin:null-or-empty-by-hand` | warning | style | `x == null \|\| x.isEmpty()` spells out `isNullOrEmpty()` |
+| all | `tx0/kotlin:object-instead-of-lambda` | warning | style | an object expression implements a single-method Java interface that a lambda could implement |
+| all | `tx0/kotlin:package-naming` | warning | style | a package name has uppercase letters or underscores |
+| all | `tx0/kotlin:parameter-naming` | warning | style | a function or constructor parameter is not named in lower camel case |
+| all | `tx0/kotlin:property-naming` | warning | style | a property of a class is not named in lower camel case |
+| all | `tx0/kotlin:star-import` | warning | style | an import brings in every name of a package with `*` |
+| all | `tx0/kotlin:throw-state-exception` | warning | style | `throw IllegalStateException(message)` spells out what `error(message)` does |
+| all | `tx0/kotlin:undocumented-public-declaration` | warning | maintainability | a public class or function at the top level or in a public class has no documentation comment |
+| all | `tx0/kotlin:val-could-be-const` | warning | style | a `val` in an object or at the top level holds a literal and could be a `const val` |
+
+### Performance
+
+| Tier | Rule | Level | Tags | Finds |
+|---|---|---|---|---|
+| default | `tx0/kotlin:sleep-in-coroutine` | warning | bug, concurrency, performance | `Thread.sleep` blocks the thread of a coroutine instead of suspending it |
+| recommended | `tx0/kotlin:allocation-in-draw` | warning | performance, android | an object such as a `Paint` or `Rect` is created in `onDraw`, `onMeasure` or `onLayout`, which run for every frame |
+| recommended | `tx0/kotlin:constant-hash-code` | warning | performance | `hashCode` returns the same constant for every object, which puts all of them in one bucket of a hash table |
+| recommended | `tx0/kotlin:random-created-per-use` | warning | performance | a `Random` is created to draw a single number |
+| recommended | `tx0/kotlin:regex-compiled-in-loop` | warning | performance | a regular expression with a constant pattern is compiled inside a loop |
+| recommended | `tx0/kotlin:repeated-conversion` | warning | smell, performance | a collection is converted twice in a row with the same function, which copies the copy |
+| recommended | `tx0/kotlin:sequence-converted-back-at-once` | warning | performance | a collection is turned into a sequence and straight back into a list, which copies it for nothing |
+| recommended | `tx0/kotlin:string-grown-in-loop` | warning | performance | a string variable is extended with `+=` inside a loop, which copies the whole string each time |
+| strict | `tx0/kotlin:array-of-boxed-primitives` | warning | performance | an `Array<Int>` or similar holds boxed numbers where a primitive array would not |
+| strict | `tx0/kotlin:case-converted-for-comparison` | warning | performance | two strings are compared after converting both to the same case |
+| strict | `tx0/kotlin:contains-on-map-view` | warning | performance | `keys.contains` or `values.contains` is called where the map answers directly |
+| strict | `tx0/kotlin:dedicated-thread-context` | warning | concurrency, performance | a coroutine dispatcher with threads of its own is created, which has to be closed |
+| strict | `tx0/kotlin:enum-values-copy` | warning | performance | `values()` of an enum is called, which copies the array of entries each time, where `entries` does not |
+| strict | `tx0/kotlin:explicit-garbage-collection` | warning | performance | garbage collection is requested explicitly |
+| strict | `tx0/kotlin:filter-before-predicate-call` | warning | performance | `filter` is followed by a call that takes the same predicate itself |
+| strict | `tx0/kotlin:filter-then-size` | warning | performance | `filter { }.size` builds a list only to count it, which `count { }` does without the list |
+| strict | `tx0/kotlin:for-each-over-range` | warning | performance | `(a..b).forEach { }` creates a range object where a `for` loop does not |
+| strict | `tx0/kotlin:map-then-filter-not-null` | warning | performance | `map` is followed by `filterNotNull`, which `mapNotNull` does in one pass |
+| strict | `tx0/kotlin:map-then-flatten` | warning | performance | `map` is followed by `flatten`, which `flatMap` does without the list in between |
+| strict | `tx0/kotlin:notify-data-set-changed` | warning | performance, android | a list adapter reports that all of its data changed |
+| strict | `tx0/kotlin:preferences-commit-unused-result` | warning | performance, android | preference changes are saved with `commit()` whose result is ignored, which writes to disk on the calling thread |
+| strict | `tx0/kotlin:sort-to-take-one` | warning | performance | a collection is sorted only to take its first or last element |
+
 ## C
 
 ### Security
@@ -1185,22 +2306,29 @@ ordered by tier.
 | recommended | `tx0/c:alloca-call` | warning | security, cwe-770 | memory is taken from the stack with `alloca`, which cannot report failure |
 | recommended | `tx0/c:check-then-open` | warning | security, cwe-367 | a file is checked with `access` and opened by name afterwards, so it may have changed in between |
 | recommended | `tx0/c:chroot-without-chdir` | warning | security, cwe-243 | `chroot` is called without a `chdir` after it, so the working directory stays outside the jail |
+| recommended | `tx0/c:ecb-cipher-mode` | warning | security, cwe-327 | a block cipher is used in ECB mode, which encrypts equal blocks to equal ciphertext |
 | recommended | `tx0/c:erased-before-free` | warning | security, cwe-14 | memory is cleared with `memset` right before it is freed, which the compiler may drop |
+| recommended | `tx0/c:fixed-temporary-path` | warning | security, cwe-377 | a file under `/tmp` is opened by a fixed name, which another user can create first |
 | recommended | `tx0/c:format-from-variable` | warning | security, cwe-134 | a variable is used as the format of `printf` without other arguments |
 | recommended | `tx0/c:hardcoded-credential` | warning | security, cwe-798 | a password or secret is written into the source as a string literal |
 | recommended | `tx0/c:ignored-privilege-change` | warning | security, cwe-252 | the result of a call that drops privileges is ignored, so a failure leaves them in place |
+| recommended | `tx0/c:literal-cryptographic-key` | warning | security, cwe-321 | a cryptographic key or initialization vector is given as a string literal |
+| recommended | `tx0/c:outdated-tls-protocol` | warning | security, cwe-327 | an SSL or TLS method or minimum version older than TLS 1.2 is selected |
 | recommended | `tx0/c:predictable-secret` | warning | security, cwe-338 | a value that looks like a secret is made with `rand`, whose output can be predicted |
 | recommended | `tx0/c:printf-writes-count` | warning | security, cwe-134 | a format of `printf` has the `%n` conversion, which writes to memory |
 | recommended | `tx0/c:shell-command-from-variable` | warning | security, cwe-78 | a shell command is run from a string that is not a literal |
+| recommended | `tx0/c:short-asymmetric-key` | warning | security, cwe-326 | an RSA, DSA or Diffie-Hellman key or group is generated with fewer than 2048 bits |
 | recommended | `tx0/c:sscanf-unbounded-string` | warning | security, cwe-120 | `sscanf` copies a word of its input into a buffer with no limit on its length |
 | recommended | `tx0/c:strncpy-source-length` | warning | bug, security, cwe-805 | the limit of `strncpy` is the length of its source |
 | recommended | `tx0/c:tls-verification-disabled` | warning | security, cwe-295 | the verification of TLS certificates is turned off |
+| recommended | `tx0/c:umask-zero` | warning | security, cwe-732 | the file mode creation mask is cleared with `umask(0)`, so files are created with every permission they ask for |
 | recommended | `tx0/c:variable-length-array` | warning | security, cwe-770 | a local array has a length computed at run time, which can overflow the stack |
 | recommended | `tx0/c:vfork-call` | warning | security, cwe-662 | a process is created with `vfork`, whose child shares the parent's memory |
 | recommended | `tx0/c:weak-cryptography` | warning | security, cwe-327 | a hash or cipher that is broken for security purposes is used |
 | recommended | `tx0/c:world-writable-mode` | warning | security, cwe-732 | a file is given permissions that let every user write to it |
 | strict | `tx0/c:allocation-size-product` | warning | security, cwe-190 | the size given to `malloc` or `realloc` is a product that may overflow unchecked |
 | strict | `tx0/c:hardcoded-ip-address` | warning | security, cwe-547 | an IP address is written into the source as a string literal |
+| strict | `tx0/c:shell-command-call` | warning | security, cwe-78 | a command is run through the shell with `system` or `popen` |
 | strict | `tx0/c:unbounded-sprintf` | warning | security, cwe-120 | `sprintf` writes formatted text into a buffer whose size it does not know |
 | strict | `tx0/c:unbounded-string-copy` | warning | security, cwe-120 | a string is copied or appended with a function that does not know the size of the destination |
 
@@ -1210,6 +2338,7 @@ ordered by tier.
 |---|---|---|---|---|
 | default | `tx0/c:abs-argument-type` | warning | bug, cwe-681 | `abs` is given a value wider than `int` or a floating value, which it truncates |
 | default | `tx0/c:address-as-condition` | warning | bug, cwe-571 | a condition tests the address of an array, function or variable, which is never NULL |
+| default | `tx0/c:array-compared-with-null` | warning | bug | an array is compared with a null pointer, which its address never is |
 | default | `tx0/c:assert-string-literal` | warning | bug, cwe-571 | `assert` is given only a string literal, so it always holds |
 | default | `tx0/c:bitwise-precedence` | warning | bug | a comparison is an operand of a bitwise operator without parentheses |
 | default | `tx0/c:chained-comparison` | warning | bug | a comparison is compared again as in mathematics, but C compares its 0 or 1 result |
@@ -1224,6 +2353,7 @@ ordered by tier.
 | default | `tx0/c:constant-overflow` | warning | bug, cwe-190 | arithmetic on `int` constants overflows the range of `int` |
 | default | `tx0/c:constant-size-exceeds-array` | warning | bug, cwe-787 | a constant size given with an array is larger than the array |
 | default | `tx0/c:copy-onto-itself` | warning | bug | a buffer is copied onto itself with a function that requires them apart |
+| default | `tx0/c:directive-in-macro-arguments` | warning | bug | a preprocessor directive stands inside the arguments of a function-like macro, which is undefined |
 | default | `tx0/c:discarded-allocation` | warning | bug, cwe-401 | the result of a function that allocates is discarded, so it can never be released |
 | default | `tx0/c:division-by-zero` | warning | bug, cwe-369 | an integer is divided by a constant zero |
 | default | `tx0/c:double-close` | warning | bug, cwe-1341 | a stream or directory is closed twice |
@@ -1232,35 +2362,49 @@ ordered by tier.
 | default | `tx0/c:duplicate-condition` | warning | bug | a condition of an if-else chain repeats an earlier one |
 | default | `tx0/c:empty-if-body` | warning | bug | a semicolon right after the condition of an `if` is its whole body |
 | default | `tx0/c:empty-loop-body` | warning | bug | a semicolon right after the head of a loop is its whole body, and the block after it runs once |
+| default | `tx0/c:errno-declared-by-hand` | warning | bug | `errno` is declared in the program, though the C library defines it, usually as a macro for a per-thread value |
 | default | `tx0/c:expression-without-effect` | warning | bug | an expression statement computes a value and throws it away |
 | default | `tx0/c:flush-input-stream` | warning | bug | `fflush` is called on `stdin`, which the C standard leaves undefined |
 | default | `tx0/c:format-arguments` | warning | bug | a format string of `printf` and its arguments do not match |
 | default | `tx0/c:free-non-heap` | warning | bug | `free` is given memory that was not allocated on the heap |
 | default | `tx0/c:free-pointer-offset` | warning | bug, cwe-761 | `free` is given a pointer computed by adding to or subtracting from another pointer |
+| default | `tx0/c:header-name-undefined-character` | warning | bug | the name in an `#include` holds a backslash, a quote or a comment opener, which is undefined |
+| default | `tx0/c:hex-escape-swallows-digits` | warning | bug | a hexadecimal escape in a string is followed by more hexadecimal digits, which it takes in too |
 | default | `tx0/c:identical-operands` | warning | bug | both operands of an operator are the same |
 | default | `tx0/c:impossible-condition` | warning | bug, cwe-570 | two comparisons of the same value with constants make a condition that is always false or always true |
 | default | `tx0/c:impossible-mask-comparison` | warning | bug, cwe-570 | the result of `&` or `\|` with a constant is compared with a value it can never equal |
+| default | `tx0/c:include-guard-defines-other-name` | warning | bug | a header's guard tests one macro and then defines another, so the guard never closes |
+| default | `tx0/c:index-at-array-size` | warning | bug, cwe-193 | an array is indexed with its own size or element count, one past its last element |
 | default | `tx0/c:infinite-recursion` | warning | bug, cwe-674 | a function calls itself on every path, so it never returns |
 | default | `tx0/c:invalid-open-mode` | warning | bug | a stream is opened with a mode string that the C library does not define |
 | default | `tx0/c:line-comment-continued` | warning | bug | a `//` comment ends in a backslash, which makes the next line part of the comment |
+| default | `tx0/c:literal-copy-overflows-array` | warning | bug, cwe-787 | a string literal longer than an array is copied into it with `strcpy` or `sprintf` |
+| default | `tx0/c:literal-given-to-writing-function` | warning | bug, cwe-758 | a string literal is passed where a function writes, as to `strtok`, `mkstemp` or the destination of `strcpy` |
+| default | `tx0/c:logical-operator-with-constant` | warning | bug | `&&` or `\|\|` has an integer literal other than 0 or 1 as an operand, where a bitwise operator was likely meant |
 | default | `tx0/c:loop-past-array-end` | warning | bug, cwe-193 | a loop over an array runs one step past its end because its condition uses `<=` |
 | default | `tx0/c:loop-steps-other-variable` | warning | bug, cwe-835 | a `for` loop tests one variable and steps another, so its condition never changes |
+| default | `tx0/c:macro-redefined` | warning | bug | a macro is defined a second time with another body while the first definition is in force |
 | default | `tx0/c:macro-repeats-side-effect` | warning | bug | an argument with a side effect is evaluated more than once by the macro it is given to |
 | default | `tx0/c:memset-swapped` | warning | bug | `memset` is called with a length of zero, its last two arguments swapped |
 | default | `tx0/c:memset-value-truncated` | warning | bug | `memset` is given a fill value that does not fit in a byte |
 | default | `tx0/c:misleading-indentation` | warning | bug | a statement is indented as if it belonged to the body of an `if` or loop without braces, but runs after it |
+| default | `tx0/c:mutex-locked-twice` | warning | bug, cwe-764 | a mutex is locked a second time in the same block without being unlocked in between |
 | default | `tx0/c:nested-loop-same-counter` | warning | bug | a loop nested in another one counts with the same variable and starts it over |
 | default | `tx0/c:nested-sizeof` | warning | bug | `sizeof` is applied to the result of another `sizeof` |
 | default | `tx0/c:null-dereference` | warning | bug, cwe-476 | a pointer is dereferenced where it is NULL on every path |
 | default | `tx0/c:open-create-without-mode` | warning | bug, cwe-732 | `open` is asked to create a file but is not given the permissions for it |
+| default | `tx0/c:overflow-check-relies-on-wrap` | warning | bug, cwe-190 | an overflow is tested by comparing `a + b` with `a`, which relies on wrapping that signed integers and pointers do not do |
 | default | `tx0/c:pointer-ordered-with-zero` | warning | bug | a pointer is compared with zero by `<`, `<=`, `>` or `>=` instead of being tested for NULL |
 | default | `tx0/c:release-mismatch` | warning | bug, cwe-762 | a resource is released with the function for another kind of resource |
 | default | `tx0/c:remainder-by-one` | warning | bug | the remainder of a division by one is taken, which is always zero |
+| default | `tx0/c:result-only-call-discarded` | warning | bug | a library function whose only effect is its result is called as a statement, so the call does nothing |
 | default | `tx0/c:return-freed-pointer` | warning | bug, cwe-416 | a function returns a pointer to memory it has freed |
 | default | `tx0/c:return-local-address` | warning | bug | a function returns the address of one of its local variables |
+| default | `tx0/c:return-value-in-void-function` | warning | bug | a function declared to return `void` returns a value |
 | default | `tx0/c:reversed-compound-assignment` | warning | bug | an assignment is written `=+` or `=-` where `+=` or `-=` was probably meant |
 | default | `tx0/c:self-assignment` | warning | bug | a value is assigned to itself |
 | default | `tx0/c:shift-range` | warning | bug | a shift count is negative or not less than the width of the value |
+| default | `tx0/c:size-of-larger-buffer` | warning | bug, cwe-131 | a buffer is passed with the size of another, larger array |
 | default | `tx0/c:sizeof-array-parameter` | warning | bug | `sizeof` is applied to a parameter declared as an array, which is a pointer |
 | default | `tx0/c:sizeof-literal` | warning | bug | `sizeof` is applied to a character or integer constant, which gives the size of its type |
 | default | `tx0/c:sizeof-pointer-allocation` | warning | bug, cwe-131 | memory for what a pointer points to is allocated with the size of the pointer itself |
@@ -1269,52 +2413,89 @@ ordered by tier.
 | default | `tx0/c:sprintf-reads-destination` | warning | bug | `sprintf` reads from the buffer it writes to |
 | default | `tx0/c:stream-character-in-char` | warning | bug, cwe-197 | the result of `getchar`, `getc` or `fgetc` is stored in a `char`, where `EOF` cannot be told apart |
 | default | `tx0/c:string-comparison` | warning | bug | strings are compared with `==` or `!=`, which compares their addresses |
+| default | `tx0/c:string-copy-overlaps` | warning | bug | a string is copied or appended within the same buffer, so source and destination overlap |
+| default | `tx0/c:string-literal-as-character` | warning | bug | a character variable is compared with or assigned a string literal rather than a character literal |
 | default | `tx0/c:string-literal-write` | warning | bug | memory of a string literal is written through a pointer to it |
 | default | `tx0/c:strlen-offset-allocation` | warning | bug, cwe-131 | the size of an allocation adds to the string given to `strlen` instead of to its length |
+| default | `tx0/c:switch-on-boolean` | warning | bug | a `switch` selects on a comparison or a logical expression, which has only two values |
+| default | `tx0/c:uninitialized-const-local` | warning | bug | a `const` local variable is declared without an initializer and can never get a value |
 | default | `tx0/c:uninitialized-read` | warning | bug, cwe-457 | a local variable is read before any value is assigned to it |
 | default | `tx0/c:unsequenced-modification` | warning | bug | a variable is changed twice, or changed and read, in one expression without a sequence point between |
 | default | `tx0/c:unsigned-zero-comparison` | warning | bug | an unsigned value is tested for being negative |
 | default | `tx0/c:use-after-close` | warning | bug, cwe-672 | a stream or directory is used after it was closed |
 | default | `tx0/c:use-after-free` | warning | bug, cwe-416 | memory is used through a pointer after the pointer was freed |
+| default | `tx0/c:va-arg-promoted-type` | warning | bug | `va_arg` reads a type that default argument promotion never passes, which is undefined |
+| default | `tx0/c:va-start-not-last-parameter` | warning | bug | `va_start` is given a parameter other than the last named one, which is undefined |
 | default | `tx0/c:wrong-loop-direction` | warning | bug, cwe-835 | a `for` loop steps its counter away from the bound its condition tests |
+| recommended | `tx0/c:allocation-of-zero-bytes` | warning | bug | `malloc` or `calloc` is asked for zero bytes, and may return a null pointer or a block that must not be used |
 | recommended | `tx0/c:array-drops-terminator` | warning | bug, cwe-170 | a character array is initialized with a string exactly as long as the array, leaving out the terminating zero |
 | recommended | `tx0/c:assert-side-effect` | warning | bug | the condition of `assert` changes a variable, which does not happen when assertions are off |
 | recommended | `tx0/c:assignment-in-condition` | warning | bug | a condition is an assignment without parentheses that mark it as meant |
+| recommended | `tx0/c:block-address-escapes` | warning | bug, cwe-562 | the address of a variable of an inner block is stored in a pointer that is used after the block ends |
 | recommended | `tx0/c:char-array-index` | warning | bug, cwe-129 | an array is indexed with a plain `char`, which is negative for some characters where `char` is signed |
+| recommended | `tx0/c:char-literal-as-pointer` | warning | bug | a pointer is assigned or compared with a character literal, where the character it points to was meant |
 | recommended | `tx0/c:comment-opens-inside-comment` | warning | bug | a block comment holds another `/*`, which does not start a nested comment |
+| recommended | `tx0/c:comparator-subtracts` | warning | bug, cwe-190 | a comparison function given to `qsort` or `bsearch` returns the difference of two values, which can overflow |
+| recommended | `tx0/c:defined-in-macro-body` | warning | bug | a macro body uses `defined`, whose meaning after expansion in `#if` is undefined |
+| recommended | `tx0/c:descriptor-tested-positive` | warning | bug, cwe-253 | a file descriptor from `open`, `socket` or the like is tested with `> 0`, which treats descriptor 0 as a failure |
+| recommended | `tx0/c:enum-compared-with-other-enum` | warning | bug | a variable of one enum type is compared with an enumerator of another enum |
 | recommended | `tx0/c:errno-not-cleared` | warning | bug | `errno` is tested after a conversion function without being set to zero before the call |
 | recommended | `tx0/c:fallthrough` | warning | bug | a case of a switch falls through into the next one without saying so |
 | recommended | `tx0/c:feof-loop` | warning | bug | a loop tests `feof` before reading, so it runs once more after the last read fails |
+| recommended | `tx0/c:fgets-result-ignored` | warning | bug, cwe-252 | `fgets` is called as a statement, so an error or the end of the file leaves the buffer as it was |
 | recommended | `tx0/c:floating-loop-counter` | warning | bug | a loop counts with a floating variable, so rounding changes how often it runs |
 | recommended | `tx0/c:identical-branches` | warning | bug | both branches of an if-else or a conditional expression are the same |
 | recommended | `tx0/c:integer-division-to-floating` | warning | bug, cwe-682 | an integer division is stored in a floating variable, after its fraction is already lost |
 | recommended | `tx0/c:large-stack-array` | warning | bug, cwe-770 | a local array is larger than the configured number of bytes, so it may overflow the stack |
 | recommended | `tx0/c:leak-on-early-return` | warning | bug, cwe-401 | a function returns without freeing memory it allocated and still holds only in a local variable |
+| recommended | `tx0/c:loop-condition-never-changes` | warning | bug, cwe-835 | the variables a loop's condition tests never change in the loop, which has no other way out |
+| recommended | `tx0/c:loop-runs-once` | warning | bug | the body of a `for` or `while` loop always leaves the loop at its end, so it runs at most once |
+| recommended | `tx0/c:main-parameters-unusual` | warning | bug | `main` is defined with parameters other than none, `(int, char **)` or `(int, char **, char **)` |
 | recommended | `tx0/c:malloc-strlen` | warning | bug | memory for a copy of a string is allocated without room for its terminating zero |
 | recommended | `tx0/c:memset-character-zero` | warning | bug | `memset` fills memory with the character `'0'` where the byte zero was probably meant |
 | recommended | `tx0/c:missing-return-value` | warning | bug | a function that returns a value can reach its end without a return statement |
 | recommended | `tx0/c:multi-character-constant` | warning | bug | a character constant holds several characters, which gives a value the compiler chooses |
+| recommended | `tx0/c:mutex-never-unlocked` | warning | bug, cwe-667 | a function locks a mutex that nothing in the function unlocks |
+| recommended | `tx0/c:narrow-loop-counter` | warning | bug | a loop counter of type `char` or `short` is compared with a bound of a wider type, which it may never reach |
 | recommended | `tx0/c:narrow-product-widened` | warning | bug, cwe-190 | a product of `int` values is stored in a wider type after it may already have overflowed |
 | recommended | `tx0/c:not-precedence` | warning | bug | a negation with `!` is compared with a value that is not a truth value |
+| recommended | `tx0/c:null-as-integer` | warning | bug | `NULL` is assigned to, compared with or returned as an integer rather than a pointer |
+| recommended | `tx0/c:odd-test-on-signed` | warning | bug | `x % 2 == 1` tests a signed value for being odd, which is false for negative odd numbers |
+| recommended | `tx0/c:pack-pragma-not-restored` | warning | bug | a header changes the packing of structs with `#pragma pack` and does not restore it |
 | recommended | `tx0/c:putenv-local-buffer` | warning | bug, cwe-562 | `putenv` is given a local array, which the environment keeps using after the function returns |
 | recommended | `tx0/c:realloc-same-pointer` | warning | bug, cwe-401 | the result of `realloc` is assigned to the pointer it was given, which is lost if it fails |
+| recommended | `tx0/c:realloc-to-zero` | warning | bug | `realloc` is called with a size of zero, whose result the implementation chooses |
 | recommended | `tx0/c:scanf-result-ignored` | warning | bug, cwe-252 | the count that `scanf`, `fscanf` or `sscanf` returns is ignored, so a failed match goes unnoticed |
 | recommended | `tx0/c:self-initialization` | warning | bug, cwe-457 | a variable is initialized with its own value, which is indeterminate at that point |
+| recommended | `tx0/c:shift-mixed-with-arithmetic` | warning | bug | a shift has an unparenthesized `+` or `-` as an operand, which binds tighter than the shift |
 | recommended | `tx0/c:signal-handler-unsafe-call` | warning | bug, cwe-479 | a signal handler calls a function that is not safe to call while a signal interrupts the program |
+| recommended | `tx0/c:signal-handler-writes-plain-global` | warning | bug, cwe-662 | a signal handler assigns a variable at file scope that is not `volatile sig_atomic_t` |
 | recommended | `tx0/c:signed-one-bit-field` | warning | bug | a bit-field of one bit has a signed type, so it holds 0 and -1 rather than 0 and 1 |
 | recommended | `tx0/c:sizeof-division-mismatch` | warning | bug | the size of one array is divided by the size of an element of another array |
+| recommended | `tx0/c:snprintf-result-accumulated` | warning | bug, cwe-787 | the result of `snprintf` is added to an offset or pointer without a check, though it is the length the output would have had |
 | recommended | `tx0/c:stream-not-closed` | warning | bug, cwe-775 | a function returns while a stream or directory it opened is still open |
 | recommended | `tx0/c:string-list-missing-comma` | warning | bug | two string literals in a list of strings are joined into one element, probably for want of a comma |
 | recommended | `tx0/c:strncmp-short-length` | warning | bug | `strncmp` compares fewer characters than the string literal it is given has |
+| recommended | `tx0/c:struct-compared-bytewise` | warning | bug | two structs are compared with `memcmp`, which also compares the padding between their fields |
 | recommended | `tx0/c:switch-missing-enumerator` | warning | bug, cwe-478 | a `switch` over an enum has no `default` and no case for some of its enumerators |
 | recommended | `tx0/c:time-in-narrow-integer` | warning | bug, cwe-197 | the result of `time` is stored in an integer of 32 bits or fewer, which overflows in 2038 |
 | recommended | `tx0/c:trigraph-in-string` | warning | bug | a string holds a trigraph, which some compilers replace with another character |
 | recommended | `tx0/c:unchecked-allocation-use` | warning | bug, cwe-690 | memory from `malloc` is used right away without a test that the allocation succeeded |
+| recommended | `tx0/c:unchecked-null-result-used` | warning | bug, cwe-476 | the result of a library function that returns a null pointer on failure is dereferenced or passed on without a check |
+| recommended | `tx0/c:unknown-escape-sequence` | warning | bug | a string or character literal holds a backslash escape that the standard does not define |
+| recommended | `tx0/c:va-start-without-end` | warning | bug | a function starts reading its variable arguments with `va_start` or `va_copy` but never calls `va_end` |
 | recommended | `tx0/c:void-main` | warning | bug | `main` is defined to return `void` instead of `int` |
+| strict | `tx0/c:bitwise-operator-on-truth-values` | warning | bug | `&` or `\|` combines two comparisons or negations, where `&&` or `\|\|` was likely meant |
 | strict | `tx0/c:comma-in-condition` | warning | bug | the condition of an `if` or loop is a comma expression, so only its last part decides |
 | strict | `tx0/c:ctype-plain-char` | warning | bug | a plain `char` is passed to a function of `ctype.h`, which is undefined for negative values |
+| strict | `tx0/c:endless-loop-without-exit` | warning | bug, cwe-835 | a loop without a condition has no `break`, `return`, `goto` or call in its body, so it spins forever |
+| strict | `tx0/c:enumerator-value-repeated` | warning | bug | an enumerator without a value of its own gets the same value as another enumerator of the enum |
 | strict | `tx0/c:goto-into-block` | warning | bug | a `goto` jumps into a block past declarations that initialize variables |
+| strict | `tx0/c:header-defines-function` | warning | bug | a header defines a function that is neither `static` nor `inline`, so every file that includes it defines the function again |
 | strict | `tx0/c:header-defines-variable` | warning | bug | a header defines a variable with external linkage, which every file including it defines again |
+| strict | `tx0/c:ignored-error-result` | warning | bug, cwe-252 | the result of a call that reports failure only through it is ignored |
+| strict | `tx0/c:inline-without-storage-class` | warning | bug | a function in a `.c` file is defined `inline` without `static` or `extern`, which provides no external definition |
+| strict | `tx0/c:library-function-defined` | warning | bug, cwe-710 | a function is defined with the name of a function of the C library |
 | strict | `tx0/c:local-address-in-global` | warning | bug, cwe-562 | the address of a local variable is stored in a global variable, where it outlives the variable |
 | strict | `tx0/c:macro-body-unparenthesized` | warning | bug | a macro that stands for an expression with an operator has no parentheses around it |
 | strict | `tx0/c:macro-parameter-unparenthesized` | warning | bug | a parameter of a macro is used next to an operator without parentheses around it |
@@ -1324,77 +2505,1671 @@ ordered by tier.
 | strict | `tx0/c:null-on-some-path` | warning | bug, cwe-476 | a pointer that a test found NULL on some path is dereferenced on that path |
 | strict | `tx0/c:pointer-to-narrow-integer` | warning | bug, cwe-704 | a pointer is cast to an integer type that may be narrower than a pointer |
 | strict | `tx0/c:shift-into-sign-bit` | warning | bug | a constant `int` is shifted left into or past its sign bit |
+| strict | `tx0/c:signed-unsigned-comparison` | warning | bug | a signed variable is compared with an unsigned one, so a negative value compares as a large one |
 | strict | `tx0/c:unsigned-negation` | warning | bug, cwe-191 | an unsigned value is negated, which gives a large positive number |
-
-### Performance
-
-| Tier | Rule | Level | Tags | Finds |
-|---|---|---|---|---|
-| recommended | `tx0/c:strlen-emptiness-test` | warning | performance | `strlen` measures a whole string only to compare the length with zero |
-| strict | `tx0/c:strlen-in-loop-condition` | warning | performance | the condition of a loop calls `strlen` on a string the loop does not change, once per step |
 
 ### Maintainability
 
 | Tier | Rule | Level | Tags | Finds |
 |---|---|---|---|---|
+| default | `tx0/c:directive-extra-tokens` | warning | smell | a directive is followed by tokens it does not take, outside a comment |
+| recommended | `tx0/c:case-label-in-nested-block` | warning | smell | a `case` or `default` label of a `switch` stands inside a nested block or statement |
+| recommended | `tx0/c:diagnostic-pragma-not-restored` | warning | smell | a header turns a compiler warning off with a pragma and does not restore it |
 | recommended | `tx0/c:duplicate-include` | warning | smell | a header is included twice in the same file |
+| recommended | `tx0/c:endif-comment-mismatch` | warning | smell | the comment after an `#endif` or `#else` names a macro that the group's condition does not test |
 | recommended | `tx0/c:implicit-int-function` | warning | smell | a function is defined without a return type, which C99 no longer allows |
+| recommended | `tx0/c:macro-parameter-unused` | warning | smell | a function-like macro uses some of its parameters in its body but not all |
 | recommended | `tx0/c:null-check-before-free` | warning | smell | a pointer is tested for NULL before `free`, which accepts NULL anyway |
+| recommended | `tx0/c:obsolete-header` | warning | maintainability | a header is included that is obsolete or specific to one system, with a standard replacement |
 | recommended | `tx0/c:obsolete-posix-function` | warning | maintainability, cwe-477 | a function is called that POSIX removed or marks as obsolete |
+| recommended | `tx0/c:parameter-names-differ` | warning | smell | a function's declaration and definition in the same file give a parameter different names |
+| recommended | `tx0/c:qualified-return-type` | warning | smell | a function returns a value of a `const` or `volatile` type, a qualifier that has no effect on a returned value |
+| recommended | `tx0/c:switch-body-not-block` | warning | smell | the body of a `switch` is a single statement rather than a block |
+| recommended | `tx0/c:switch-without-case` | warning | smell | a `switch` has no `case` label, so it selects nothing |
 | recommended | `tx0/c:unreachable-code` | warning | smell | a statement follows a `return`, `break`, `continue` or `goto` in the same block and never runs |
 | recommended | `tx0/c:unused-label` | warning | smell | a label is never the target of a `goto` |
+| recommended | `tx0/c:unused-local-typedef` | warning | smell | a type declared with `typedef` inside a function is never used |
+| strict | `tx0/c:allocation-result-cast` | warning | style | the result of `malloc`, `calloc` or `realloc` is cast, which C does not need |
+| strict | `tx0/c:array-parameter-with-size` | warning | smell | a parameter is declared as an array with a length, which the compiler ignores |
+| strict | `tx0/c:assignment-in-argument` | warning | style | an argument of a call is an assignment |
+| strict | `tx0/c:auto-storage-class` | warning | style | a local variable is declared with the storage class `auto`, which every local has already |
+| strict | `tx0/c:bit-field-of-narrow-type` | warning | smell | a bit-field is declared with `char`, `short` or `long`, types the standard leaves to the implementation for bit-fields |
+| strict | `tx0/c:boolean-returned-through-if` | warning | style | an `if` returns `true` in one branch and `false` in the other, where returning the condition says the same |
+| strict | `tx0/c:build-time-macro` | warning | maintainability | the date or time of compilation is used through `__DATE__`, `__TIME__` or `__TIMESTAMP__` |
 | strict | `tx0/c:calloc-size-first` | warning | smell | `calloc` is given the size of an element first and the number of elements second |
+| strict | `tx0/c:case-range` | warning | style | a `case` label names a range with `...`, an extension of GNU C |
 | strict | `tx0/c:cast-drops-const` | warning | smell, cwe-704 | a cast turns a pointer to `const` data into a pointer through which the data can be written |
+| strict | `tx0/c:chained-assignment` | warning | style | an assignment's value is assigned again, as in `a = b = c` |
+| strict | `tx0/c:comma-operator` | warning | style | two expressions are joined with the comma operator outside the head of a `for` |
 | strict | `tx0/c:commented-out-code` | warning | maintainability | a comment holds code that was switched off |
+| strict | `tx0/c:conditional-without-middle` | warning | style | a conditional expression leaves out its middle operand, `a ?: b`, an extension of GNU C |
+| strict | `tx0/c:confusable-name` | warning | style | a variable or parameter is named `l`, `O` or `I`, which read like the digits 1 and 0 |
+| strict | `tx0/c:const-value-parameter-in-declaration` | warning | style | a parameter passed by value is declared `const` in a prototype, where the qualifier means nothing |
 | strict | `tx0/c:constant-if-condition` | warning | smell | the condition of an `if` is a constant, so one branch never runs |
+| strict | `tx0/c:cplusplus-keyword-as-name` | warning | maintainability | a variable, parameter, field or function is named with a keyword of C++ |
 | strict | `tx0/c:dead-store` | warning | smell, cwe-563 | a value assigned to a local variable is never read |
+| strict | `tx0/c:deep-pointer-nesting` | warning | maintainability | a declaration has more than two levels of pointers |
+| strict | `tx0/c:direct-recursion` | warning | maintainability | a function calls itself |
 | strict | `tx0/c:empty-block` | warning | smell | the body of an `if`, `else` or loop is an empty block without a comment |
+| strict | `tx0/c:empty-function-body` | warning | smell | a function is defined with an empty body and no comment that says why |
+| strict | `tx0/c:empty-struct` | warning | style | a struct or union is defined without members, an extension of GNU C |
+| strict | `tx0/c:enum-partly-initialized` | warning | style | some enumerators after the first are given values and others are not |
+| strict | `tx0/c:exit-status-out-of-range` | warning | smell | the program exits with a negative status or one above 255, which the system truncates |
+| strict | `tx0/c:extern-declaration-in-source` | warning | maintainability | a `.c` file declares a variable or function `extern` itself instead of including a header |
+| strict | `tx0/c:extern-in-block` | warning | maintainability | a variable is declared `extern` inside a block |
 | strict | `tx0/c:floating-equality` | warning | smell | floating values are compared for exact equality |
+| strict | `tx0/c:for-without-init-or-step` | warning | style | a `for` loop has a condition but neither an initialization nor a step, which a `while` says more plainly |
+| strict | `tx0/c:function-count` | warning | maintainability | a file defines more functions than the configured maximum |
+| strict | `tx0/c:function-declared-in-block` | warning | maintainability | a function is declared inside a block rather than at file scope |
+| strict | `tx0/c:function-declared-twice` | warning | smell | a function is declared twice at file scope with the same text |
+| strict | `tx0/c:goto-backward` | warning | maintainability | a `goto` jumps back to a label above it, making a loop out of jumps |
+| strict | `tx0/c:identical-case-bodies` | warning | smell | two `case` clauses of a `switch` run the same statements |
+| strict | `tx0/c:include-absolute-path` | warning | maintainability | an `#include` names a header by an absolute path |
+| strict | `tx0/c:include-after-code` | warning | style | an `#include` comes after the first function definition of the file |
+| strict | `tx0/c:include-count` | warning | maintainability | a file includes more headers than the configured maximum |
+| strict | `tx0/c:inline-assembly` | warning | maintainability | code is written in assembly with an `asm` statement |
+| strict | `tx0/c:integer-cast-to-pointer` | warning | smell, cwe-587 | an integer other than 0 is cast to a pointer |
+| strict | `tx0/c:label-address` | warning | style | the address of a label is taken with `&&`, for a computed `goto`, an extension of GNU C |
+| strict | `tx0/c:local-hides-global` | warning | smell | a local variable or parameter has the name of a variable or function declared at file scope |
 | strict | `tx0/c:loop-counter-assigned` | warning | smell | the counter of a `for` loop is also changed in the body of the loop |
+| strict | `tx0/c:loop-with-several-breaks` | warning | maintainability | a loop is left by more than one `break` |
+| strict | `tx0/c:lowercase-object-macro` | warning | style | a macro without parameters has a name with lowercase letters, which reads like a variable |
+| strict | `tx0/c:macro-defined-in-function` | warning | style | a macro is defined or removed inside the body of a function |
+| strict | `tx0/c:macro-named-like-keyword` | warning | smell, cwe-710 | a macro takes the name of a C keyword |
 | strict | `tx0/c:macro-trailing-semicolon` | warning | smell | the body of a macro ends in a semicolon, which uses add another of their own |
+| strict | `tx0/c:missing-final-newline` | warning | style | a source file does not end with a newline |
 | strict | `tx0/c:missing-include-guard` | warning | maintainability | a header has no include guard and no `#pragma once` |
+| strict | `tx0/c:mixed-logical-operators` | warning | style | `&&` and `\|\|` are mixed without parentheses |
+| strict | `tx0/c:negative-to-unsigned` | warning | smell | a negative constant is assigned to or initializes an unsigned variable |
 | strict | `tx0/c:nested-conditional` | warning | smell | a conditional expression is nested in another one |
+| strict | `tx0/c:nested-function` | warning | style | a function is defined inside another function, an extension of GNU C |
+| strict | `tx0/c:nested-switch` | warning | maintainability | a `switch` stands inside a `case` of another `switch` |
+| strict | `tx0/c:neutral-arithmetic` | warning | smell | an operation with a literal leaves its other operand unchanged, as `x * 1` or `x + 0` do |
 | strict | `tx0/c:non-reentrant-function` | warning | smell | a library function that returns a pointer to shared static storage is called |
 | strict | `tx0/c:octal-literal` | warning | smell | an integer literal starts with 0 and is octal, which reads like a decimal number |
-| strict | `tx0/c:reserved-identifier` | warning | maintainability, cwe-710 | a name that starts with two underscores or an underscore and a capital letter is declared |
+| strict | `tx0/c:one-element-trailing-array` | warning | smell | a struct ends with an array of one element, used as an old form of flexible array |
+| strict | `tx0/c:plain-int-bit-field` | warning | smell | a bit-field is declared plain `int`, whose signedness the compiler chooses |
+| strict | `tx0/c:pointer-parameter-could-be-const` | warning | smell | a pointer parameter is only read through, so it could point to `const` |
+| strict | `tx0/c:range-designator` | warning | style | an initializer names a range of array elements with `[a ... b]`, an extension of GNU C |
+| strict | `tx0/c:redundant-continue` | warning | style | a `continue` is the last statement of a loop body, where the next pass starts anyway |
+| strict | `tx0/c:redundant-return` | warning | style | a `return` without a value is the last statement of a function, which returns there anyway |
 | strict | `tx0/c:setjmp-longjmp` | warning | maintainability | control is transferred with `setjmp` and `longjmp` |
 | strict | `tx0/c:shadowed-variable` | warning | smell | a local variable has the name of a variable or parameter of an enclosing scope in the same function |
+| strict | `tx0/c:signal-function` | warning | smell | a signal handler is installed with `signal`, whose behaviour differs between systems |
+| strict | `tx0/c:sizeof-char-factor` | warning | style | a size is multiplied by `sizeof(char)`, which is 1 by definition |
 | strict | `tx0/c:source-file-included` | warning | maintainability | a `.c` source file is included into another file |
+| strict | `tx0/c:statement-expression` | warning | style | a block is used as an expression, `({ ... })`, an extension of GNU C |
+| strict | `tx0/c:static-declared-defined-without` | warning | smell | a function declared `static` is defined later without `static`, which keeps it internal but reads as external |
 | strict | `tx0/c:static-function-in-header` | warning | maintainability | a header defines a `static` function that is not `inline`, so every including file gets a copy |
 | strict | `tx0/c:string-literal-pointer` | warning | smell | a pointer to non-const `char` is made to point to a string literal |
+| strict | `tx0/c:stringize-with-paste` | warning | smell | a macro body applies both `#` and `##`, which the preprocessor may evaluate in either order |
 | strict | `tx0/c:switch-without-default` | warning | smell | a `switch` has no `default` case |
 | strict | `tx0/c:todo-comment` | warning | maintainability | a comment marks work left to do with `TODO`, `FIXME` or `XXX` |
+| strict | `tx0/c:trailing-whitespace` | warning | style | lines of a file end with spaces or tabs |
+| strict | `tx0/c:typedef-hides-pointer` | warning | style | a `typedef` names a pointer to an object type, hiding the pointer |
 | strict | `tx0/c:unchecked-number-parse` | warning | smell | a number is parsed with `atoi` or `atof`, which cannot report invalid input |
+| strict | `tx0/c:undef-directive` | warning | style | a macro definition is removed with `#undef` |
 | strict | `tx0/c:unused-macro` | warning | smell | a macro defined in a source file is never used in it |
 | strict | `tx0/c:unused-parameter` | warning | smell | a parameter of a function definition is never used in its body |
 | strict | `tx0/c:unused-static-function` | warning | smell | a `static` function is defined but never used in its file |
 | strict | `tx0/c:unused-static-variable` | warning | smell | a `static` variable at file scope is never used in its file |
 | strict | `tx0/c:unused-variable` | warning | smell | a local variable is declared but never used |
+| strict | `tx0/c:void-pointer-arithmetic` | warning | style | arithmetic is done on a `void *`, an extension of GNU C |
+| strict | `tx0/c:zero-as-null-pointer` | warning | style | the literal `0` is assigned to or compared with a pointer, where `NULL` says it is a pointer |
+| strict | `tx0/c:zero-length-array` | warning | style | an array is declared with length zero, an extension of GNU C |
 | all | `tx0/c:bool-literal-comparison` | warning | style | a value is compared with `true` or `false` |
 | all | `tx0/c:boolean-ternary` | warning | style | a conditional expression chooses between `true` and `false` |
 | all | `tx0/c:collapsible-if` | warning | style | an `if` without `else` holds only another `if` without `else`, which could be one condition |
 | all | `tx0/c:compare-result-as-condition` | warning | style | the result of `strcmp` or `memcmp` is used as a truth value, which is true when the operands differ |
 | all | `tx0/c:complex-condition` | warning | maintainability | a condition joins more `&&` and `\|\|` operators than the configured maximum |
 | all | `tx0/c:conditional-directive-depth` | warning | maintainability | conditional directives are nested deeper than the configured maximum |
+| all | `tx0/c:continue-statement` | warning | style | a loop skips to its next pass with `continue` |
 | all | `tx0/c:cyclomatic-complexity` | warning | maintainability | a function has more independent paths than the configured maximum |
 | all | `tx0/c:deep-nesting` | warning | maintainability | control statements are nested deeper than the configured maximum |
 | all | `tx0/c:default-not-last` | warning | style | the `default` case of a `switch` is not its last case |
 | all | `tx0/c:else-after-jump` | warning | style | an `else` follows a branch that always returns or jumps |
 | all | `tx0/c:else-if-without-else` | warning | style | a chain of `else if` ends without a final `else` |
 | all | `tx0/c:empty-parameter-list` | warning | style | a function definition has empty parentheses instead of `(void)` |
+| all | `tx0/c:function-like-macro` | warning | maintainability | a function-like macro computes a value that a function could compute |
+| all | `tx0/c:goto-statement` | warning | style | control jumps to a label with `goto` |
 | all | `tx0/c:long-file` | warning | maintainability | a file has more lines of code than the configured maximum |
 | all | `tx0/c:long-function` | warning | maintainability | a function body has more lines of code than the configured maximum |
 | all | `tx0/c:long-line` | warning | style | a line is longer than the configured number of characters |
 | all | `tx0/c:lowercase-long-suffix` | warning | style | a literal has the suffix `l`, which looks like the digit `1` |
+| all | `tx0/c:magic-number` | warning | maintainability | a value is compared with a numeric literal other than 0, 1 or 2 that has no name saying what it is |
 | all | `tx0/c:mixed-declarators` | warning | style | one declaration declares pointers and non-pointers together |
+| all | `tx0/c:mutable-global-variable` | warning | maintainability | a variable is defined at file scope without `const`, so any code that sees it can change it |
 | all | `tx0/c:nesting-weighted-complexity` | warning | maintainability | a function is harder to follow than the configured maximum, counting nesting and breaks in its flow |
 | all | `tx0/c:old-style-definition` | warning | style | a function is defined in the old style, with the types of its parameters declared after the parentheses |
 | all | `tx0/c:parameter-reassigned` | warning | style | a parameter is assigned a new value in the body of its function |
 | all | `tx0/c:register-storage` | warning | style | a local variable is declared `register` |
+| all | `tx0/c:reserved-identifier` | warning | maintainability, cwe-710 | a name that starts with two underscores or an underscore and a capital letter is declared |
+| all | `tx0/c:several-declarators` | warning | style | one declaration declares several names |
 | all | `tx0/c:single-case-switch` | warning | style | a `switch` has a single `case`, which an `if` says more plainly |
+| all | `tx0/c:statements-on-one-line` | warning | style | two statements start on the same line |
 | all | `tx0/c:stray-semicolon` | warning | style | a second semicolon after a statement makes an empty statement |
 | all | `tx0/c:too-many-cases` | warning | maintainability | a `switch` has more cases than the configured maximum |
 | all | `tx0/c:too-many-fields` | warning | maintainability | a struct has more fields than the configured maximum |
 | all | `tx0/c:too-many-locals` | warning | maintainability | a function declares more local variables than the configured maximum |
 | all | `tx0/c:too-many-parameters` | warning | maintainability | a function takes more parameters than the configured maximum |
 | all | `tx0/c:too-many-returns` | warning | maintainability | a function has more `return` statements than the configured maximum |
+| all | `tx0/c:unbraced-body` | warning | style | the body of an `if`, `else`, `for`, `while` or `do` is a single statement without braces |
+
+### Performance
+
+| Tier | Rule | Level | Tags | Finds |
+|---|---|---|---|---|
+| recommended | `tx0/c:strlen-emptiness-test` | warning | performance | `strlen` measures a whole string only to compare the length with zero |
+| strict | `tx0/c:compare-with-empty-string` | warning | performance | a string is compared with `""` through `strcmp`, where testing its first character says the same |
+| strict | `tx0/c:printf-of-plain-string` | warning | performance | `printf` prints a single string through `"%s"`, which `fputs` or `puts` does without parsing a format |
+| strict | `tx0/c:strlen-in-loop-condition` | warning | performance | the condition of a loop calls `strlen` on a string the loop does not change, once per step |
+
+## PHP
+
+### Security
+
+| Tier | Rule | Level | Tags | Finds |
+|---|---|---|---|---|
+| default | `tx0/php:code-from-request` | error | security, cwe-94 | code or a function to call is taken from request input |
+| default | `tx0/php:command-from-request` | error | security, cwe-78 | a shell command is built from request input |
+| default | `tx0/php:parse-str-without-result` | error | bug, security, cwe-621 | `parse_str` is called without the array for its result |
+| default | `tx0/php:regex-eval-modifier` | error | bug, security, cwe-95 | a preg_replace pattern uses the removed modifier that evaluates the replacement as code |
+| default | `tx0/php:tls-verification-disabled` | error | security, cwe-295 | TLS certificate or host name verification is turned off |
+| default | `tx0/php:unserialize-from-request` | error | security, cwe-502 | request input is unserialized |
+| default | `tx0/php:variables-from-request` | error | security, cwe-621 | request input chooses the names of variables |
+| default | `tx0/php:weak-cipher` | error | security, cwe-327 | data is encrypted with a broken cipher or in ECB mode |
+| recommended | `tx0/php:debug-output` | warning | security, cwe-489 | debugging output such as `var_dump` or `phpinfo` is printed |
+| recommended | `tx0/php:echo-request-input` | error | security, cwe-79 | request input is printed into the page without escaping |
+| recommended | `tx0/php:eval-call` | warning | security, cwe-95 | a string built at run time is run with `eval` |
+| recommended | `tx0/php:hardcoded-credential` | warning | security, cwe-798 | a password or secret key is written into the source as a literal |
+| recommended | `tx0/php:include-from-request` | error | security, cwe-98 | a file to include is chosen by request input |
+| recommended | `tx0/php:path-from-request` | warning | security, cwe-22 | a file path or URL is taken from request input |
+| recommended | `tx0/php:predictable-secret` | warning | security, cwe-338 | a token, password or key is made with a predictable random source |
+| recommended | `tx0/php:redirect-from-request` | warning | security, cwe-601 | a redirect target is taken from request input |
+| recommended | `tx0/php:regex-from-request` | warning | security, cwe-1333 | a regular expression is built from request input |
+| recommended | `tx0/php:sql-from-request` | error | security, cwe-89 | an SQL query is built from request input |
+| recommended | `tx0/php:weak-password-hash` | error | security, cwe-916 | a password is hashed with a fast general-purpose hash |
+| recommended | `tx0/php:world-writable-permission` | warning | security, cwe-732 | a file is made writable by every user |
+| recommended | `tx0/php:xml-external-entities` | warning | security, cwe-611 | XML parsing is set to load external entities |
+| strict | `tx0/php:any-origin-allowed` | warning | security, cwe-942 | a response allows every origin to read it across sites |
+| strict | `tx0/php:cookie-without-protection` | warning | security, cwe-614 | a cookie is set without the secure and httponly flags |
+| strict | `tx0/php:errors-displayed` | warning | security, cwe-209 | PHP is set to print error messages into the page |
+
+### Reliability
+
+| Tier | Rule | Level | Tags | Finds |
+|---|---|---|---|---|
+| default | `tx0/php:abstract-method-in-concrete-class` | error | bug | a class that is not abstract declares an abstract method |
+| default | `tx0/php:assert-string-code` | warning | bug | `assert` is given its condition as a string of code |
+| default | `tx0/php:comparison-result-as-one` | warning | bug | the result of a string comparison function is compared with 1 or -1 |
+| default | `tx0/php:constant-assignment-condition` | warning | bug | a condition assigns a literal instead of comparing with it |
+| default | `tx0/php:duplicate-array-key` | warning | bug | an array literal gives the same key twice |
+| default | `tx0/php:duplicate-case` | warning | bug | a switch or match lists the same value twice |
+| default | `tx0/php:duplicate-condition` | warning | bug | a condition in an if-elseif chain repeats an earlier one |
+| default | `tx0/php:finally-jump` | warning | bug | a finally block returns or jumps out, which discards an exception in flight |
+| default | `tx0/php:format-arguments` | warning | bug | a printf-style call has a different number of values than its format string asks for |
+| default | `tx0/php:identical-branches` | warning | bug | every branch of a conditional does the same |
+| default | `tx0/php:identical-operands` | warning | bug | a comparison or logical operator has the same operand on both sides |
+| default | `tx0/php:ignored-result` | warning | bug | the result of a function without side effects is dropped |
+| default | `tx0/php:implode-argument-order` | error | bug | `implode` gets the array first and the separator second |
+| default | `tx0/php:impossible-length-check` | warning | bug | a count or length is compared with zero in a way that is always true or always false |
+| default | `tx0/php:low-precedence-assignment` | warning | bug | an assignment is combined with `and`, `or` or `xor`, which bind more loosely than `=` |
+| default | `tx0/php:regex-delimiter` | warning | bug | a literal pattern passed to a preg function has no valid delimiters |
+| default | `tx0/php:removed-function` | error | bug | a function is called that current PHP versions no longer have |
+| default | `tx0/php:self-assignment` | warning | bug | a variable is assigned to itself |
+| default | `tx0/php:sort-result-used` | warning | bug | the boolean result of an in-place sort is used as if it were the sorted array |
+| default | `tx0/php:stray-semicolon-body` | warning | bug | an if, elseif, else or foreach has an empty statement as its body |
+| default | `tx0/php:string-arithmetic` | error | bug | a string that is not a number is an operand of `+` |
+| default | `tx0/php:this-in-static-method` | error | bug | `$this` is used in a static method |
+| default | `tx0/php:undefined-variable` | warning | bug | a variable is read in a function that never gives it a value |
+| default | `tx0/php:unreachable-catch` | warning | bug | a catch clause follows one for a parent class and is never reached |
+| default | `tx0/php:unreachable-code` | warning | bug | a statement follows a return, throw, exit, break or continue in the same block |
+| default | `tx0/php:unthrown-exception` | warning | bug | an exception is created and dropped without being thrown |
+| default | `tx0/php:wrong-loop-direction` | warning | bug | a for loop's update moves its counter away from the bound of its condition |
+| recommended | `tx0/php:class-named-method` | warning | bug | a method named like its class is no longer run as the constructor |
+| recommended | `tx0/php:constructor-return-value` | warning | bug | a constructor returns a value, which `new` drops |
+| recommended | `tx0/php:optional-before-required` | warning | bug | a parameter with a default comes before one without, so the default is never used |
+| recommended | `tx0/php:position-as-boolean` | warning | bug | a string position or array key that can be 0 is tested for truth |
+| recommended | `tx0/php:switch-fallthrough` | warning | bug | a case with statements falls through into the next case |
+
+### Maintainability
+
+| Tier | Rule | Level | Tags | Finds |
+|---|---|---|---|---|
+| recommended | `tx0/php:constant-condition` | warning | smell | an if condition is a literal |
+| recommended | `tx0/php:dollar-brace-interpolation` | warning | maintainability | a string interpolates with the deprecated `${...}` form |
+| recommended | `tx0/php:duplicate-import` | warning | smell | a name is imported twice with `use` |
+| recommended | `tx0/php:empty-block` | warning | smell | a branch or loop has an empty body |
+| recommended | `tx0/php:empty-catch` | warning | smell | a catch block is empty and says nothing about why |
+| recommended | `tx0/php:redundant-boolean-conditional` | warning | smell | a conditional expression picks between `true` and `false` |
+| recommended | `tx0/php:rethrow-only-catch` | warning | smell | a catch block only rethrows what it caught |
+| recommended | `tx0/php:unused-import` | warning | smell | a name imported with `use` is never mentioned |
+| recommended | `tx0/php:unused-private-method` | warning | smell | a private method is never called in its class |
+| recommended | `tx0/php:unused-private-property` | warning | smell | a private property is never used in its class |
+| recommended | `tx0/php:unused-variable` | warning | smell | a local variable is assigned but never read |
+| strict | `tx0/php:boolean-expression-complexity` | warning | maintainability | a boolean expression has more logical operators than the configured maximum |
+| strict | `tx0/php:boolean-literal-comparison` | warning | style | a value is compared with `true`, or loosely with `false` |
+| strict | `tx0/php:closing-tag-at-end` | warning | style | a file of only PHP code ends with a closing tag |
+| strict | `tx0/php:collapsible-if` | warning | style | an if statement holds only another if and could be joined with it |
+| strict | `tx0/php:commented-out-code` | note | maintainability | a comment holds code that was turned off |
+| strict | `tx0/php:cyclomatic-complexity` | warning | maintainability | a function has more paths through it than the configured maximum |
+| strict | `tx0/php:else-after-jump` | warning | style | an else follows a branch that always leaves |
+| strict | `tx0/php:error-suppression` | warning | smell | errors of an expression are silenced with `@` |
+| strict | `tx0/php:exit-in-function` | warning | smell | a function ends the whole program with `exit` or `die` |
+| strict | `tx0/php:file-length` | warning | maintainability | a file has more lines of code than the configured maximum |
+| strict | `tx0/php:function-length` | warning | maintainability | a function body has more lines of code than the configured maximum |
+| strict | `tx0/php:global-statement` | warning | smell | a function reaches global variables with `global` |
+| strict | `tx0/php:goto-statement` | warning | smell | a `goto` jumps to a label |
+| strict | `tx0/php:long-array-syntax` | note | style | an array is written with `array(...)` instead of `[...]` |
+| strict | `tx0/php:loose-equality` | warning | smell | values are compared with `==` or `!=`, which convert types first |
+| strict | `tx0/php:loose-search` | warning | smell | an array is searched with loose comparison |
+| strict | `tx0/php:method-count` | warning | maintainability | a class has more methods than the configured maximum |
+| strict | `tx0/php:nested-conditional` | warning | style | a conditional expression is nested in another |
+| strict | `tx0/php:nesting-depth` | warning | maintainability | control structures are nested deeper than the configured maximum |
+| strict | `tx0/php:parameter-count` | warning | maintainability | a function has more parameters than the configured maximum |
+| strict | `tx0/php:return-count` | warning | maintainability | a function has more return statements than the configured maximum |
+| strict | `tx0/php:switch-without-default` | warning | smell | a switch has no default case |
+| strict | `tx0/php:todo-comment` | note | maintainability | a comment marks unfinished work with TODO, FIXME or XXX |
+| strict | `tx0/php:uppercase-literal` | note | style | `true`, `false` or `null` is not written in lowercase |
+| strict | `tx0/php:var-property` | warning | style | a property is declared with `var` instead of a visibility |
+
+### Performance
+
+| Tier | Rule | Level | Tags | Finds |
+|---|---|---|---|---|
+| strict | `tx0/php:count-in-loop-condition` | note | performance | a for loop computes a count or length again in every iteration |
+
+## Rust
+
+### Security
+
+| Tier | Rule | Level | Tags | Finds |
+|---|---|---|---|---|
+| default | `tx0/rust:dangling-cstring-pointer` | error | bug, security | `as_ptr` is called on a temporary `CString`, whose memory is freed at once |
+| default | `tx0/rust:rng-seeded-with-constant` | warning | security, cwe-336 | a random generator is seeded with a constant, so it produces the same numbers every run |
+| default | `tx0/rust:tls-verification-disabled` | error | security, cwe-295 | TLS certificate or host name verification is turned off |
+| default | `tx0/rust:token-signature-not-checked` | error | security, cwe-347 | a JSON web token is decoded without checking its signature |
+| default | `tx0/rust:uninitialized-memory` | error | bug, security | a value is made from uninitialized memory |
+| recommended | `tx0/rust:const-to-mut-cast` | warning | bug, security | a shared reference or `*const` pointer is cast to `*mut` |
+| recommended | `tx0/rust:derived-debug-shows-secret` | warning | security, cwe-532 | a struct derives `Debug` and has a field named like a password, key or token, which `{:?}` prints in clear text |
+| recommended | `tx0/rust:fixed-temp-path` | warning | security, cwe-377 | a fixed path in the shared temporary directory is used |
+| recommended | `tx0/rust:hardcoded-credential` | warning | security, cwe-798 | a secret such as a password or token is written into the source |
+| recommended | `tx0/rust:invisible-character-in-literal` | warning | security, cwe-1007 | a string or character literal holds an invisible or direction-changing character |
+| recommended | `tx0/rust:missing-safety-doc` | warning | security | a public `unsafe fn` has no `# Safety` section in its documentation |
+| recommended | `tx0/rust:secret-in-log-macro` | warning | security, cwe-532 | a variable named like a password, token or secret is written with a logging macro |
+| recommended | `tx0/rust:set-readonly-false` | warning | security, cwe-732 | `set_readonly(false)` makes a file writable for every user on Unix |
+| recommended | `tx0/rust:shell-command-built` | warning | security, cwe-78 | a shell runs a command string that is not a literal |
+| recommended | `tx0/rust:sql-built-with-format` | warning | security, cwe-89 | a SQL query is built with `format!` from values |
+| recommended | `tx0/rust:static-mut` | warning | security, concurrency | a `static mut` is declared |
+| recommended | `tx0/rust:undocumented-unsafe-block` | warning | security | an `unsafe` block has no `// SAFETY:` comment |
+| recommended | `tx0/rust:undocumented-unsafe-impl` | warning | security | an `unsafe impl` has no `// SAFETY:` comment |
+| recommended | `tx0/rust:weak-cipher` | warning | security, cwe-327 | a broken cipher or the ECB mode is used |
+| recommended | `tx0/rust:weak-hash` | warning | security, cwe-328 | MD5 or SHA-1 is used |
+| recommended | `tx0/rust:world-writable-permissions` | warning | security, cwe-732 | a file mode lets every user write |
+| strict | `tx0/rust:cleartext-url` | note | security, cwe-319 | an `http://` URL to a remote host is written in the code |
+| strict | `tx0/rust:listen-on-all-interfaces` | warning | security, cwe-1327 | a server binds to `0.0.0.0` or `[::]`, which accepts connections from every network |
+| strict | `tx0/rust:transmute-call` | note | security | `mem::transmute` is called |
+
+### Reliability
+
+| Tier | Rule | Level | Tags | Finds |
+|---|---|---|---|---|
+| default | `tx0/rust:assert-same-arguments` | warning | bug | `assert_eq!` or `assert_ne!` compares an expression with itself |
+| default | `tx0/rust:assignment-looks-like-compound` | warning | bug | `a =- b`, `a =! b` or `a =* b` assigns a negated or dereferenced value where `-=`, `!=` or `*=` was likely meant |
+| default | `tx0/rust:async-block-never-awaited` | warning | bug, async | an `async` block is a statement of its own, so the future it makes is dropped and its code never runs |
+| default | `tx0/rust:bit-mask-comparison-constant` | warning | bug | a value masked with `&` or `\|` is compared with a constant that the mask makes impossible |
+| default | `tx0/rust:drop-of-reference` | warning | bug | `drop` or `mem::forget` is called with a reference, which does nothing |
+| default | `tx0/rust:duplicate-condition` | warning | bug | a condition in an `else if` chain repeats an earlier one |
+| default | `tx0/rust:escape-zero-then-digit` | warning | bug | a string has `\0` followed by a digit, which Rust reads as a NUL character and a digit, not as an octal escape |
+| default | `tx0/rust:guard-dropped-at-once` | warning | bug, concurrency | the guard of a lock is bound to `_` and released at once |
+| default | `tx0/rust:identical-branches` | warning | bug | both branches of an `if` are the same |
+| default | `tx0/rust:identical-operands` | warning | bug | both operands of a binary operator are the same expression |
+| default | `tx0/rust:impossible-length-check` | warning | bug | a length is compared with zero in a way whose outcome is fixed |
+| default | `tx0/rust:infinite-iterator-consumed` | error | bug | an endless iterator is consumed by a method that never returns |
+| default | `tx0/rust:lazy-iterator-dropped` | warning | bug | an iterator adapter such as `map` or `filter` is called as a statement, so its closure never runs |
+| default | `tx0/rust:literal-cast-out-of-range` | warning | bug | an integer literal is cast with `as` to a type too small for it, so the value silently changes |
+| default | `tx0/rust:loop-over-option` | warning | bug | a `for` loop iterates over the `Option` of `next()` or `ok()` |
+| default | `tx0/rust:mutable-from-shared-reference` | error | bug, unsafe | a function takes only shared references and returns a mutable one, which lets two `&mut` to the same data exist |
+| default | `tx0/rust:nan-comparison` | warning | bug | a value is compared with NaN, which no comparison matches |
+| default | `tx0/rust:pointer-to-temporary` | error | bug, unsafe | a raw pointer is taken from a temporary value that is dropped at the end of the statement |
+| default | `tx0/rust:recursive-display` | error | bug | a `Display` or `Debug` implementation formats `self` with itself |
+| default | `tx0/rust:reversed-assign-operator` | warning | bug | `=-`, `=!` or `=*` is written where a compound assignment was likely meant |
+| default | `tx0/rust:reversed-range` | warning | bug | a range of literals starts after it ends, so it is empty |
+| default | `tx0/rust:same-lock-taken-twice` | error | bug, concurrency | a statement locks the same mutex twice, which deadlocks because the first guard is still alive |
+| default | `tx0/rust:self-assignment` | warning | bug | a place is assigned to itself |
+| default | `tx0/rust:serde-duplicate-name` | warning | bug, serde | two fields of a struct are renamed by `serde` to the same name, so one of them cannot be read or written |
+| default | `tx0/rust:serde-flatten-with-deny-unknown-fields` | warning | bug, serde | a struct uses `#[serde(flatten)]` together with `deny_unknown_fields`, which `serde` does not support |
+| default | `tx0/rust:step-by-zero` | error | bug | `step_by(0)` is called, which panics |
+| default | `tx0/rust:swap-loses-value` | warning | bug | `a = b; b = a;` tries to swap two values but sets both to the value of `b` |
+| default | `tx0/rust:unwrap-after-failed-check` | error | bug | a value is unwrapped in the branch where it was found to be empty or an error |
+| default | `tx0/rust:xor-as-power` | warning | bug | `2 ^ n` or `10 ^ n` is written, which is exclusive or and not a power |
+| default | `tx0/rust:zero-divided-by-zero` | warning | bug | `0.0 / 0.0` is written to get NaN, which reads like a mistake |
+| recommended | `tx0/rust:approximate-constant` | warning | bug | a float literal approximates a constant that `std::f64::consts` provides |
+| recommended | `tx0/rust:arc-around-single-thread-cell` | warning | bug, concurrency | an `Arc` holds a `RefCell`, `Cell` or `Rc`, which cannot be shared between threads |
+| recommended | `tx0/rust:atomic-load-then-store` | warning | bug, concurrency | an atomic is stored with a value computed from its own `load`, which loses updates made in between |
+| recommended | `tx0/rust:block-on-in-async` | warning | bug, async | an async function blocks on another future with `block_on`, which can stall or deadlock the executor |
+| recommended | `tx0/rust:condvar-wait-outside-loop` | warning | bug, concurrency | `Condvar::wait` is called outside a loop, so a spurious wakeup continues as if the condition held |
+| recommended | `tx0/rust:debug-assert-side-effect` | warning | bug | the condition of a `debug_assert!` changes state, which release builds skip |
+| recommended | `tx0/rust:derive-with-manual-counterpart` | warning | bug | `Hash` or `Ord` is derived while `PartialEq` or `PartialOrd` is written by hand |
+| recommended | `tx0/rust:environment-changed-at-run-time` | warning | concurrency, cwe-362 | `std::env::set_var` or `remove_var` changes the environment, which races with every other thread that reads it |
+| recommended | `tx0/rust:float-literal-cast-to-integer` | warning | bug | a float literal with a fraction is cast to an integer type, which drops the fraction |
+| recommended | `tx0/rust:leading-zero-literal` | warning | bug | a decimal integer literal starts with a zero |
+| recommended | `tx0/rust:lock-held-across-await` | warning | bug, concurrency | a lock guard or `RefCell` borrow is held across an `.await` |
+| recommended | `tx0/rust:midpoint-overflow` | warning | bug, cwe-190 | `(low + high) / 2` can overflow for large bounds |
+| recommended | `tx0/rust:mismatched-shared-cell` | warning | smell, concurrency | `Rc` holds a lock, or `Arc` holds a `RefCell` or `Cell` |
+| recommended | `tx0/rust:missing-else` | warning | bug | an `if` starts on the line where the previous `if` ends, without `else` |
+| recommended | `tx0/rust:partial-cmp-unwrap` | warning | bug | `partial_cmp(..).unwrap()` panics when a float is NaN, where `total_cmp` orders every value |
+| recommended | `tx0/rust:partial-read-write-ignored` | warning | bug | the count returned by `read` or `write` is dropped, so a partial read or write goes unnoticed |
+| recommended | `tx0/rust:path-join-absolute` | warning | bug | a path is joined with a string that starts with `/`, which replaces the path instead of extending it |
+| recommended | `tx0/rust:remainder-by-one` | warning | bug | an integer remainder by one is computed, which is always zero |
+| recommended | `tx0/rust:set-len-on-uninitialized` | warning | bug, unsafe | a vector made with `with_capacity` gets its length set with `set_len` before its elements are written |
+| recommended | `tx0/rust:shift-precedence` | warning | bug | an arithmetic operation is an unparenthesized operand of a shift |
+| recommended | `tx0/rust:vec-repeat-shares-pointer` | warning | bug | `vec![Rc::new(x); n]` clones the pointer, so every element shares one value |
+| strict | `tx0/rust:float-literal-equality` | warning | bug | a float is compared for equality with an inexact literal |
+| strict | `tx0/rust:spawned-thread-detached` | warning | concurrency | a thread or task is spawned and its handle dropped, so its result and panics are never seen |
+
+### Maintainability
+
+| Tier | Rule | Level | Tags | Finds |
+|---|---|---|---|---|
+| default | `tx0/rust:leftover-dbg` | warning | smell | a `dbg!` invocation is left in the code |
+| recommended | `tx0/rust:bool-literal-comparison` | warning | style | a boolean is compared with `true` or `false` |
+| recommended | `tx0/rust:complex-condition` | warning | maintainability | a boolean expression has more `&&` and `\|\|` operators than the configured maximum |
+| recommended | `tx0/rust:constant-assertion` | warning | smell | an assertion's condition is the literal `true` or `false` |
+| recommended | `tx0/rust:deep-nesting` | warning | maintainability | control flow is nested deeper than the configured maximum |
+| recommended | `tx0/rust:double-negation` | warning | smell | a negation is applied directly to a negation |
+| recommended | `tx0/rust:exit-in-library` | warning | smell | library code calls `std::process::exit` |
+| recommended | `tx0/rust:high-complexity` | warning | maintainability | a function has more decision points than the configured maximum |
+| recommended | `tx0/rust:inherent-to-string` | warning | smell | a type defines its own `to_string` method instead of implementing `Display` |
+| recommended | `tx0/rust:leftover-placeholder` | warning | smell | a `todo!` placeholder is left in the code |
+| recommended | `tx0/rust:long-file` | warning | maintainability | a file has more lines than the configured maximum |
+| recommended | `tx0/rust:long-function` | warning | maintainability | a function has more lines than the configured maximum |
+| recommended | `tx0/rust:long-parameter-list` | warning | maintainability | a function takes more parameters than the configured maximum |
+| recommended | `tx0/rust:mem-forget` | warning | smell, resource | `std::mem::forget` drops a value without running its destructor, which leaks it |
+| recommended | `tx0/rust:needless-bool-if` | warning | style | an `if` returns `true` in one branch and `false` in the other |
+| recommended | `tx0/rust:panic-in-function-returning-result` | warning | smell | a function that returns `Result` panics, though it has a way to report the error to its caller |
+| recommended | `tx0/rust:unchecked-utf8-conversion` | warning | unsafe | bytes are turned into a string with `from_utf8_unchecked`, which is undefined behaviour if they are not valid UTF-8 |
+| recommended | `tx0/rust:unwrap-outside-tests` | note | smell | `unwrap()` is called outside tests |
+| recommended | `tx0/rust:wildcard-in-or-pattern` | warning | smell | a `\|` pattern lists alternatives next to `_`, which matches everything anyway |
+| strict | `tx0/rust:assert-is-ok` | warning | test | `assert!(x.is_ok())` fails without showing the error, which `x.unwrap()` would print |
+| strict | `tx0/rust:bool-assert-comparison` | note | style | `assert_eq!` or `assert_ne!` compares with a boolean literal |
+| strict | `tx0/rust:boxed-error-in-public-api` | warning | maintainability | a public function of a library returns `Box<dyn Error>`, which its callers cannot match on |
+| strict | `tx0/rust:collapsible-if` | warning | style | an `if` is the only content of another `if` or `else` and could be merged with it |
+| strict | `tx0/rust:deny-warnings-in-source` | warning | maintainability | `#![deny(warnings)]` in the source makes the crate fail to build whenever a new compiler adds a warning |
+| strict | `tx0/rust:discarded-error` | note | smell | `.ok()` is called on a result only to throw the error away |
+| strict | `tx0/rust:error-cause-discarded` | warning | maintainability | `map_err(\|_\| ...)` replaces an error with another and drops the original, with its message and source |
+| strict | `tx0/rust:expect-outside-tests` | note | smell | `expect()` is called outside tests |
+| strict | `tx0/rust:filter-then-next` | note | style | `filter(..).next()` is called, which `find` does in one step |
+| strict | `tx0/rust:identical-match-arms` | warning | smell | two arms of a `match` have the same body |
+| strict | `tx0/rust:identity-map` | note | smell | `map` is called with a closure that returns its argument |
+| strict | `tx0/rust:identity-operation` | warning | smell | an arithmetic or bitwise operation with its identity element |
+| strict | `tx0/rust:ignored-test-without-reason` | warning | test, maintainability | a test is marked `#[ignore]` without a reason |
+| strict | `tx0/rust:index-outside-tests` | note | smell | an index or slice expression, which can panic, is used outside tests |
+| strict | `tx0/rust:len-zero-comparison` | warning | style | a length is compared with zero or one instead of calling `is_empty` |
+| strict | `tx0/rust:many-bool-fields` | note | smell | a struct has more `bool` fields than the configured maximum |
+| strict | `tx0/rust:match-on-bool` | note | style | a `match` on a boolean has arms for `true` and `false` |
+| strict | `tx0/rust:needless-question-mark` | note | style | `Ok(x?)` or `Some(x?)` is returned where `x` would do |
+| strict | `tx0/rust:needless-return` | note | style | a function ends with `return` where its last expression would do |
+| strict | `tx0/rust:negated-condition-with-else` | note | style | an `if` with an `else` branch tests a negated condition |
+| strict | `tx0/rust:nested-option` | note | smell | an `Option` holds another `Option` |
+| strict | `tx0/rust:newline-in-format` | note | style | a line ending is written by hand where the `ln` form of the macro does it |
+| strict | `tx0/rust:owned-type-reference-param` | note | style | a parameter takes `&Vec`, `&String` or `&PathBuf` where a slice type would accept more |
+| strict | `tx0/rust:panic-outside-tests` | note | smell | `panic!` or `unimplemented!` is invoked outside tests |
+| strict | `tx0/rust:partial-eq-defines-ne` | warning | smell | a `PartialEq` implementation defines `ne`, which can then disagree with `eq` |
+| strict | `tx0/rust:print-in-library` | note | smell | library code prints to standard output or standard error |
+| strict | `tx0/rust:redundant-closure` | note | style | a closure only calls a function with its own argument |
+| strict | `tx0/rust:replace-with-default` | note | style | `mem::replace` puts a default value in place, which `mem::take` does |
+| strict | `tx0/rust:single-arm-match` | note | style | a `match` has one arm and an empty catch-all arm |
+| strict | `tx0/rust:task-comment` | note | maintainability | a comment marks unfinished work |
+| strict | `tx0/rust:too-many-returns` | warning | maintainability | a function has more `return` expressions than the configured maximum |
+| strict | `tx0/rust:unit-error-type` | note | smell | a public function returns a `Result` whose error type is `()` |
+| strict | `tx0/rust:unused-async` | note | smell | an `async fn` contains no `.await` |
+| strict | `tx0/rust:unwrap-after-check` | note | smell | a value is unwrapped right after a check that it is present |
+| strict | `tx0/rust:useless-format` | note | style | `format!` is called with a literal and no arguments |
+| strict | `tx0/rust:wildcard-import` | note | style | a `use` imports every name of a module with `*` |
+| strict | `tx0/rust:zero-index-method` | note | style | `nth(0)` or `get(0)` is called where `next()` or `first()` says it |
+| all | `tx0/rust:any-for-contains` | warning | style | `.iter().any(\|x\| *x == y)` searches a slice for a value, which `contains(&y)` says |
+| all | `tx0/rust:as-deref-by-hand` | warning | style | `.as_ref().map(\|s\| s.as_str())` spells out `.as_deref()` |
+| all | `tx0/rust:binding-to-wildcard` | warning | style | a pattern `name @ _` binds a name to a wildcard, which a plain name does |
+| all | `tx0/rust:box-new-default` | warning | style | `Box::new(Default::default())` or `Box::new(T::new())` without arguments is `Box::default()` |
+| all | `tx0/rust:char-literal-cast-to-byte` | warning | style | a character literal is cast to `u8`, where a byte literal says the same |
+| all | `tx0/rust:cmp-compared-with-ordering` | warning | style | `a.cmp(&b) == Ordering::Less` spells out `a < b` |
+| all | `tx0/rust:compared-with-none` | warning | style | an `Option` is compared with `None` using `==` or `!=`, where `is_none()` and `is_some()` say it without needing `PartialEq` |
+| all | `tx0/rust:comparison-with-plus-one` | warning | style | `x >= y + 1` or `x - 1 >= y` adds one only to turn `>` into `>=` |
+| all | `tx0/rust:default-by-closure` | warning | style | `unwrap_or_else(Vec::new)` or `or_insert_with(Default::default)` spells out `unwrap_or_default()` or `or_default()` |
+| all | `tx0/rust:else-after-early-exit` | warning | style | an `if` branch ends with `return`, `break` or `continue` and is still followed by `else` |
+| all | `tx0/rust:empty-doc-comment` | warning | maintainability | a documentation comment is empty |
+| all | `tx0/rust:empty-string-by-conversion` | warning | style | an empty `String` is made from `""` with `to_string`, `to_owned` or `String::from`, where `String::new()` says it |
+| all | `tx0/rust:err-with-question-mark` | warning | style | `Err(e)?` returns an error through `?`, where `return Err(e.into())` says it directly |
+| all | `tx0/rust:expect-without-message` | warning | maintainability | `expect("")` panics with an empty message, which says less than `unwrap()` |
+| all | `tx0/rust:explicit-iter-in-for` | warning | style | a `for` loop calls `.iter()` or `.iter_mut()` where `&x` or `&mut x` iterates the same |
+| all | `tx0/rust:extern-crate-item` | warning | style | `extern crate` declares a dependency that the 2018 edition and later find without it |
+| all | `tx0/rust:filter-map-then-next` | warning | style | `.filter_map(f).next()` is what `.find_map(f)` does |
+| all | `tx0/rust:filter-some-then-unwrap` | warning | style | `.filter(\|x\| x.is_some()).map(\|x\| x.unwrap())` is what `.flatten()` does |
+| all | `tx0/rust:first-char-compared` | warning | style | `s.chars().next() == Some(c)` checks a prefix, which `s.starts_with(c)` says directly |
+| all | `tx0/rust:flatten-by-identity-closure` | warning | style | `filter_map(\|x\| x)` or `flat_map(\|x\| x)` passes each element through, which `flatten()` does |
+| all | `tx0/rust:float-literal-too-precise` | warning | style | a float literal has more digits than its type can hold, so the extra ones are lost |
+| all | `tx0/rust:get-then-is-some` | warning | style | `map.get(&k).is_some()` asks for a value only to check that the key exists, which `contains_key` says |
+| all | `tx0/rust:if-then-panic` | warning | style | `if cond { panic!(...) }` spells out what `assert!(!cond, ...)` does |
+| all | `tx0/rust:inconsistent-digit-grouping` | warning | style | the underscores of a number literal split its digits into groups of different sizes |
+| all | `tx0/rust:is-digit-radix-ten` | warning | style | `c.is_digit(10)` checks for an ASCII digit, which `is_ascii_digit()` says by name |
+| all | `tx0/rust:iter-nth-for-get` | warning | style | `.iter().nth(i)` looks up an element where `.get(i)` indexes directly |
+| all | `tx0/rust:len-without-is-empty` | warning | style | a public type has a public `len()` but no `is_empty()` |
+| all | `tx0/rust:let-then-return` | warning | style | a block binds a value with `let` only to return it on the next line |
+| all | `tx0/rust:literal-format-argument` | warning | style | a formatting macro is given a literal as an argument, which could be part of the format string |
+| all | `tx0/rust:long-literal-without-separators` | warning | style | a long integer literal has no `_` separators, so its magnitude is hard to read |
+| all | `tx0/rust:loop-over-indices` | warning | style | a loop runs over `0..v.len()` and only uses the index to read `v[i]` |
+| all | `tx0/rust:many-bool-parameters` | warning | maintainability | a function takes three or more `bool` parameters, which callers pass as unnamed `true` and `false` |
+| all | `tx0/rust:map-err-identity` | warning | style | `map_err(\|e\| e)` maps an error to itself |
+| all | `tx0/rust:map-or-with-bool` | warning | style | `map_or(false, f)` or `map_or(true, f)` spells out `is_some_and(f)` or `is_none_or(f)` |
+| all | `tx0/rust:map-then-flatten` | warning | style | `.map(f).flatten()` is what `.flat_map(f)` or `.filter_map(f)` does in one step |
+| all | `tx0/rust:map-to-clone` | warning | style | `.map(\|x\| x.clone())` clones each element where `.cloned()` says it |
+| all | `tx0/rust:mixed-case-hex-literal` | warning | style | a hexadecimal literal mixes upper- and lowercase digits |
+| all | `tx0/rust:module-named-like-parent` | warning | style | a module contains a module of the same name, as `foo::foo` |
+| all | `tx0/rust:multiply-by-minus-one` | warning | style | a value is multiplied by -1 where the negation operator says it directly |
+| all | `tx0/rust:negated-equality` | warning | style | `!(a == b)` or `!(a != b)` negates a comparison that has a negated form |
+| all | `tx0/rust:new-without-default` | warning | style | a public type has `new()` without arguments but does not implement `Default` |
+| all | `tx0/rust:ok-then-unwrap` | warning | style | `.ok().unwrap()` or `.ok().expect()` throws away the error that `unwrap` would show |
+| all | `tx0/rust:pattern-match-only-checks` | warning | style | `if let Some(_) = x` matches only to test the variant, which `x.is_some()` says |
+| all | `tx0/rust:println-of-empty-string` | warning | style | `println!("")` prints an empty string where `println!()` says it |
+| all | `tx0/rust:range-check-by-hand` | warning | style | `x >= a && x < b` checks a range by hand, which `(a..b).contains(&x)` says directly |
+| all | `tx0/rust:redundant-field-name` | warning | style | a struct literal writes `name: name` where the shorthand `name` says the same |
+| all | `tx0/rust:replace-option-with-none` | warning | style | `mem::replace(&mut x, None)` is what `x.take()` does |
+| all | `tx0/rust:skip-then-next` | warning | style | `.skip(n).next()` is what `.nth(n)` does |
+| all | `tx0/rust:static-lifetime-in-const` | warning | style | a `const` or `static` spells out `'static` on a reference, which is implied there |
+| all | `tx0/rust:string-literal-as-bytes` | warning | style | `"text".as_bytes()` converts a literal at run time where `b"text"` is a byte literal |
+| all | `tx0/rust:trim-before-split-whitespace` | warning | style | a string is trimmed before `split_whitespace`, which skips leading and trailing whitespace anyway |
+| all | `tx0/rust:undocumented-errors` | warning | maintainability | a documented public function returns `Result` but its documentation has no `# Errors` section |
+| all | `tx0/rust:unit-return-type` | warning | style | a function declares `-> ()`, which is the default return type |
+| all | `tx0/rust:unwrap-or-else-panic` | warning | style | `unwrap_or_else(\|_\| panic!(..))` spells out what `expect(..)` does |
+| all | `tx0/rust:upper-case-acronym-in-name` | warning | style | a type name writes an acronym in capitals, as `HTTPServer`, against Rust's camel case convention |
+| all | `tx0/rust:while-let-on-iterator` | warning | style | `while let Some(x) = iter.next()` is what a `for` loop over the iterator does |
+| all | `tx0/rust:while-true` | warning | style | `while true` is written for an endless loop, which `loop` says |
+
+### Performance
+
+| Tier | Rule | Level | Tags | Finds |
+|---|---|---|---|---|
+| recommended | `tx0/rust:blocking-call-in-async` | warning | bug, concurrency, performance | an async body calls `thread::sleep` or `block_on`, which block the executor |
+| recommended | `tx0/rust:chars-nth-in-loop` | warning | performance | `s.chars().nth(i)` is called in a loop, which walks the string from the start on every pass |
+| recommended | `tx0/rust:empty-loop` | warning | bug, performance | a `loop` has an empty body and spins forever |
+| recommended | `tx0/rust:format-inside-format` | warning | performance | the argument of a formatting macro is built with `format!`, which allocates a string only to format it again |
+| recommended | `tx0/rust:large-array-on-stack` | warning | bug, performance | a local array of more than 512 KiB is created on the stack, which can overflow it |
+| recommended | `tx0/rust:pointer-in-pointer` | warning | performance | a `Box`, `Rc` or `Arc` holds another box, adding an allocation and an indirection for nothing |
+| recommended | `tx0/rust:regex-in-loop` | warning | performance | a regular expression is compiled inside a loop |
+| strict | `tx0/rust:allocating-fallback` | note | performance | the fallback of `unwrap_or` or a similar method allocates even when unused |
+| strict | `tx0/rust:boxed-collection` | note | performance | a heap-allocated collection is boxed |
+| strict | `tx0/rust:bytes-count` | warning | performance | `s.bytes().count()` walks the string to count what `s.len()` knows |
+| strict | `tx0/rust:collect-then-count` | note | performance | an iterator is collected only to take the length of the result |
+| strict | `tx0/rust:collect-to-check-empty` | warning | performance | an iterator is collected only to ask whether the result is empty |
+| strict | `tx0/rust:eager-expect-message` | note | performance | the message of `expect` is formatted even when it is not needed |
+| strict | `tx0/rust:extend-from-cloned-iter` | warning | performance | `v.extend(s.iter().cloned())` copies a slice element by element where `extend_from_slice` copies it at once |
+| strict | `tx0/rust:inline-always` | warning | performance | `#[inline(always)]` overrides the compiler's inlining decisions, which usually makes code larger and not faster |
+| strict | `tx0/rust:iter-cloned-collect` | warning | performance | `.iter().cloned().collect::<Vec<_>>()` copies a slice element by element where `to_vec()` does it at once |
+| strict | `tx0/rust:iter-count-for-len` | warning | performance | `.iter().count()` walks a collection to count what `.len()` knows |
+| strict | `tx0/rust:linked-list` | warning | performance | a `LinkedList` is used, which is slower than `Vec` or `VecDeque` for almost every use |
+| strict | `tx0/rust:mutex-of-primitive` | note | performance, concurrency | a `Mutex` guards a single boolean or integer |
+| strict | `tx0/rust:one-char-string-pattern` | warning | performance | a string method is given a one-character string as pattern, where a `char` is faster |
+| strict | `tx0/rust:push-formatted-string` | warning | performance | `push_str(&format!(...))` allocates a temporary string where `write!` appends directly |
+| strict | `tx0/rust:push-str-one-char` | warning | performance | `push_str` appends a one-character string literal, where `push` with a `char` does it directly |
+| strict | `tx0/rust:search-then-is-some` | warning | performance | `.find(p).is_some()` or `.position(p).is_some()` asks for an element only to check that one exists |
+| strict | `tx0/rust:shared-owned-buffer` | warning | performance | an `Rc` or `Arc` holds a `String` or `Vec`, adding a second allocation where `Rc<str>` or `Rc<[T]>` has one |
+| strict | `tx0/rust:to-string-in-format` | note | performance | an argument of a formatting macro is converted with `to_string()` first |
+
+## C#
+
+### Security
+
+| Tier | Rule | Level | Tags | Finds |
+|---|---|---|---|---|
+| default | `tx0/csharp:ecb-mode` | warning | security, cwe-327 | a block cipher is used in ECB mode, which shows patterns of the plaintext |
+| default | `tx0/csharp:short-rsa-key` | warning | security, cwe-326 | an RSA or DSA key shorter than 2048 bits is created |
+| default | `tx0/csharp:unsafe-type-resolver` | warning | security, cwe-502 | `JavaScriptSerializer` is given a `SimpleTypeResolver`, which lets the input choose types |
+| recommended | `tx0/csharp:antiforgery-disabled` | warning | security, cwe-352 | the antiforgery check is switched off for an action, controller or endpoint |
+| recommended | `tx0/csharp:archive-entry-path-traversal` | warning | security, cwe-22 | the name of an archive entry is joined to a directory without checking that the result stays inside it |
+| recommended | `tx0/csharp:certificate-validation-disabled` | error | security, cwe-295 | TLS certificate validation is switched off by a callback that accepts every certificate |
+| recommended | `tx0/csharp:constant-initialization-vector` | warning | security, cwe-329 | a cipher gets an initialization vector that is all zeros or derived from a literal, so equal messages encrypt equally |
+| recommended | `tx0/csharp:cookie-protection-off` | warning | security, cwe-614 | a cookie is set to be sent without TLS or to be readable by scripts |
+| recommended | `tx0/csharp:cors-any-origin` | warning | security, cwe-942 | a CORS policy allows every origin |
+| recommended | `tx0/csharp:dsa-signature` | warning | security, cwe-327 | DSA is used for signatures, an algorithm that current standards no longer approve |
+| recommended | `tx0/csharp:dtd-processing-enabled` | warning | security, cwe-611 | an XML reader is set to process DTDs, which can read files and exhaust memory |
+| recommended | `tx0/csharp:exception-details-in-response` | warning | security, cwe-209 | a caught exception's stack trace or full text is sent back in a response |
+| recommended | `tx0/csharp:few-key-iterations` | warning | security, cwe-916 | a key is derived from a password with fewer than 10,000 iterations |
+| recommended | `tx0/csharp:hardcoded-credential` | warning | security, cwe-798 | a password or secret is written in the code as a string literal |
+| recommended | `tx0/csharp:insecure-deserializer` | warning | security, cwe-502 | a serializer that can create any type from its input is used |
+| recommended | `tx0/csharp:key-derivation-default-hash` | warning | security, cwe-916 | `Rfc2898DeriveBytes` is created without a hash algorithm, so it uses SHA-1 |
+| recommended | `tx0/csharp:ldap-filter-from-strings` | warning | security, cwe-90 | an LDAP search filter is built by concatenating or interpolating values |
+| recommended | `tx0/csharp:literal-crypto-key` | warning | security, cwe-321 | a cryptographic key is made from a string literal in the code |
+| recommended | `tx0/csharp:obsolete-tls-version` | warning | security, cwe-327 | SSL 3.0, TLS 1.0 or TLS 1.1 is selected explicitly, protocols with known attacks |
+| recommended | `tx0/csharp:open-redirect` | warning | security, cwe-601 | an action redirects to a URL taken from its parameters without checking that it is local |
+| recommended | `tx0/csharp:predictable-random-secret` | warning | security, cwe-338 | `System.Random` produces a token, password, key, salt or nonce, which an attacker can predict |
+| recommended | `tx0/csharp:raw-html-from-value` | warning | security, cwe-79 | a value is written out as raw HTML with `Html.Raw`, `HtmlString` or `MarkupString`, without encoding |
+| recommended | `tx0/csharp:request-size-unlimited` | warning | security, cwe-770 | the limit on the size of request bodies is removed |
+| recommended | `tx0/csharp:request-validation-disabled` | warning | security, cwe-79 | ASP.NET request validation is switched off with `[ValidateInput(false)]` or `[AllowHtml]` |
+| recommended | `tx0/csharp:revocation-check-disabled` | warning | security, cwe-299 | the revocation check of certificates is switched off |
+| recommended | `tx0/csharp:rsa-pkcs1-encryption` | warning | security, cwe-780 | RSA encryption uses PKCS#1 v1.5 padding, which is open to padding oracle attacks |
+| recommended | `tx0/csharp:sql-from-strings` | warning | security, cwe-89 | SQL text is built by concatenating or interpolating values |
+| recommended | `tx0/csharp:token-validation-disabled` | warning | security, cwe-347 | a security token check is switched off: issuer, audience, lifetime, signature or HTTPS metadata |
+| recommended | `tx0/csharp:type-name-handling` | warning | security, cwe-502 | Json.NET is set to read type names from the JSON, which lets the input choose types |
+| recommended | `tx0/csharp:unguarded-developer-exception-page` | warning | security, cwe-489 | the developer exception page is enabled without checking that the app runs in development |
+| recommended | `tx0/csharp:weak-cipher` | warning | security, cwe-327 | a weak or obsolete cipher, DES, triple DES or RC2, is used |
+| recommended | `tx0/csharp:weak-cookie-policy` | warning | security, cwe-614 | a cookie policy sends cookies over plain HTTP or lets scripts read them |
+| recommended | `tx0/csharp:weak-hash` | warning | security, cwe-328 | a broken hash algorithm, MD5 or SHA-1, is used |
+| recommended | `tx0/csharp:world-writable-file-mode` | warning | security, cwe-732 | a file is given permissions that let every user write to it |
+| recommended | `tx0/csharp:xml-resolver-enabled` | warning | security, cwe-611 | an XML reader or document is given an `XmlUrlResolver`, which lets the input load external files and URLs |
+| recommended | `tx0/csharp:xpath-from-strings` | warning | security, cwe-643 | an XPath query is built by concatenating or interpolating values |
+| strict | `tx0/csharp:assembly-loaded-from-path` | warning | security, cwe-829 | an assembly is loaded from a file path, which runs whatever code is at that path |
+| strict | `tx0/csharp:command-from-strings` | warning | security, cwe-78 | a process is started with a command line built from strings |
+| strict | `tx0/csharp:predictable-temp-file` | warning | security, cwe-377 | a temporary file is created with `Path.GetTempFileName`, in a shared directory under a guessable name |
+| strict | `tx0/csharp:regex-without-timeout` | warning | security, cwe-1333 | a regular expression built from a variable pattern runs without a timeout |
+
+### Reliability
+
+| Tier | Rule | Level | Tags | Finds |
+|---|---|---|---|---|
+| default | `tx0/csharp:array-equals-reference` | warning | bug | `Equals` is called on an array, which compares references and not elements |
+| default | `tx0/csharp:async-lambda-as-action` | warning | bug | an `async` lambda is passed to `ForEach` or `Parallel.For`, which take an action and do not wait for its task |
+| default | `tx0/csharp:bool-assigned-in-condition` | warning | bug | a condition assigns a boolean with `=` where a comparison with `==` was likely meant |
+| default | `tx0/csharp:char-as-builder-capacity` | warning | bug | a `StringBuilder` is created with a `char`, which is taken as its capacity and not as its text |
+| default | `tx0/csharp:compare-to-sign` | warning | bug | the result of `CompareTo` or `Compare` is tested for being exactly 1 or -1 |
+| default | `tx0/csharp:component-parameter-not-public` | warning | bug | a Blazor `[Parameter]` property is not public, so the component cannot receive it |
+| default | `tx0/csharp:discarded-iterator-call` | warning | bug | an iterator method is called as a statement, so none of its body runs |
+| default | `tx0/csharp:disposed-object-returned` | error | bug | a method returns the variable of a `using`, which is disposed as the method returns |
+| default | `tx0/csharp:doubled-unary` | warning | bug | a unary operator is applied twice in a row, as in `!!x` or `- -x` |
+| default | `tx0/csharp:dropped-delay` | warning | bug | `Task.Delay` is called without awaiting the task, so nothing waits |
+| default | `tx0/csharp:duplicate-condition` | warning | bug | a condition of an `if`/`else if` chain repeats an earlier one |
+| default | `tx0/csharp:equals-null` | warning | bug | `Equals(null)` is called on a value, which is either false or throws |
+| default | `tx0/csharp:exception-not-thrown` | warning | bug | an exception is created and then dropped without being thrown |
+| default | `tx0/csharp:fact-with-parameters` | warning | bug | an xUnit `[Fact]` or MSTest `[TestMethod]` has parameters, which nothing supplies |
+| default | `tx0/csharp:format-arguments` | warning | bug | a composite format string refers to more arguments than are passed, or is malformed |
+| default | `tx0/csharp:identical-branches` | warning | bug | the two branches of an `if` or a conditional expression are the same |
+| default | `tx0/csharp:identical-operands` | warning | bug | both operands of a binary operator are the same expression |
+| default | `tx0/csharp:ignored-immutable-result` | warning | bug | a method of a date, time span or immutable collection is called for its result, and the result is dropped |
+| default | `tx0/csharp:ignored-pure-call` | warning | bug | a static method that only computes a value, such as `Math.Max` or `Path.Combine`, is called and its result dropped |
+| default | `tx0/csharp:ignored-read-count` | warning | bug | the number of bytes or characters a `Read` call returns is ignored |
+| default | `tx0/csharp:ignored-string-result` | warning | bug | the result of a string method is ignored, although strings never change |
+| default | `tx0/csharp:impossible-mask-test` | warning | bug | a value masked with `&` or `\|` is compared with a constant that the mask can never produce |
+| default | `tx0/csharp:impossible-range` | warning | bug | two comparisons of the same value with constants are joined so that the result is always false or always true |
+| default | `tx0/csharp:index-at-length` | warning | bug | an array or list is indexed with its own length, one past its last element |
+| default | `tx0/csharp:lambda-unsubscribe` | warning | bug | a lambda or anonymous method is removed from an event, which removes nothing |
+| default | `tx0/csharp:lock-on-new-object` | warning | bug | a `lock` takes an object created on the spot, so it excludes nobody |
+| default | `tx0/csharp:loop-condition-unchanged` | warning | bug | a `while` loop tests only local variables that its body never changes, and has no other exit |
+| default | `tx0/csharp:loop-steps-other-variable` | warning | bug | a `for` loop tests one variable and steps another, so its condition never changes |
+| default | `tx0/csharp:modified-while-iterating` | warning | bug | a collection is changed inside a `foreach` over it, which throws on the next step |
+| default | `tx0/csharp:nan-comparison` | warning | bug | a value is compared with `NaN` using `==` or `!=` |
+| default | `tx0/csharp:negative-size-check` | warning | bug | a `Count` or `Length` is tested for being negative, which it never is |
+| default | `tx0/csharp:null-check-wrong-operator` | warning | bug | a value is used on the side of `&&` or `\|\|` where it is known to be null |
+| default | `tx0/csharp:null-dereferenced-when-null` | error | bug | a variable is dereferenced in the branch where it was just tested to be null |
+| default | `tx0/csharp:null-task-returned` | warning | bug | a method that returns a task returns `null`, which throws when awaited |
+| default | `tx0/csharp:overwritten-before-read` | warning | bug | a local variable is assigned and then assigned again on the next statement, so the first value is never read |
+| default | `tx0/csharp:overwritten-increment` | warning | bug | a variable is assigned its own postfix increment or decrement, as in `i = i++` |
+| default | `tx0/csharp:recursive-equality-operator` | error | bug | an `==` or `!=` operator compares its own operands with `==` or `!=`, which calls itself until the stack overflows |
+| default | `tx0/csharp:recursive-method` | error | bug | a method calls itself with the same arguments on every path, which recurses forever |
+| default | `tx0/csharp:recursive-property` | error | bug | a property's accessor reads or assigns the property itself, which recurses until the stack overflows |
+| default | `tx0/csharp:reference-equals-value-type` | warning | bug | `ReferenceEquals` is given a value type, which is boxed into a new object, so the result is always false |
+| default | `tx0/csharp:repeated-order-by` | warning | bug | `OrderBy` follows `OrderBy`, which discards the first ordering |
+| default | `tx0/csharp:rethrow-loses-stack` | warning | bug | a caught exception is thrown again with `throw ex;`, which loses its stack trace |
+| default | `tx0/csharp:returned-postfix-increment` | warning | bug | a local variable is returned with a postfix `++` or `--`, so the change is lost |
+| default | `tx0/csharp:rooted-path-combined` | warning | bug | `Path.Combine` is given a later argument that starts with a slash or drive, which discards everything before it |
+| default | `tx0/csharp:rounded-integer-division` | warning | bug | an integer division is rounded with `Math.Ceiling`, `Floor`, `Round` or `Truncate`, after its fraction is already gone |
+| default | `tx0/csharp:same-argument-twice` | warning | bug | a method that compares or combines two values is given the same expression twice |
+| default | `tx0/csharp:self-assignment` | warning | bug | a variable, field or property is assigned to itself |
+| default | `tx0/csharp:several-unmatched-value-parameters` | error | bug | a Blazor component declares more than one parameter that captures unmatched values |
+| default | `tx0/csharp:shift-range` | warning | bug | a shift count is at least the number of bits of the shifted value |
+| default | `tx0/csharp:start-new-async-lambda` | warning | bug | an `async` lambda is started with `Task.Factory.StartNew`, whose task ends at the lambda's first `await` |
+| default | `tx0/csharp:stray-semicolon-body` | warning | bug | an `if`, `while`, `for` or `foreach` is followed directly by `;`, so its body is empty |
+| default | `tx0/csharp:suppress-finalize-other-object` | warning | bug | `GC.SuppressFinalize` is called with something other than `this` |
+| default | `tx0/csharp:swapped-argument-exception-arguments` | warning | bug | an argument exception gets a sentence where it takes the parameter name, or a parameter name where it takes the message |
+| default | `tx0/csharp:test-class-not-public` | warning | bug | an MSTest `[TestClass]` is not public, so none of its tests run |
+| default | `tx0/csharp:test-data-arity` | warning | bug | a data row of a test has a different number of values than the test has parameters |
+| default | `tx0/csharp:test-method-not-public` | warning | bug | a method marked as a test is not public, so the test framework does not run it |
+| default | `tx0/csharp:test-setup-wrong-signature` | warning | bug | an MSTest setup or cleanup method has a signature the framework does not accept, so it never runs |
+| default | `tx0/csharp:theory-without-data` | warning | bug | an xUnit `[Theory]` has no data attribute, so it has no cases to run |
+| default | `tx0/csharp:thread-static-misuse` | warning | bug | a `[ThreadStatic]` field is not static, or has an initializer that runs only once |
+| default | `tx0/csharp:to-string-returns-null` | warning | bug | an override of `ToString` returns `null` |
+| default | `tx0/csharp:type-of-type` | warning | bug | `GetType()` is called on a `Type`, which gives the type of type objects |
+| default | `tx0/csharp:unawaited-throws-assertion` | error | bug | `Assert.ThrowsAsync` is called without `await`, so the test ends before the assertion is checked |
+| default | `tx0/csharp:unity-message-wrong-case` | warning | bug | a method of a Unity script is named like a Unity message but with different letter case, so Unity never calls it |
+| default | `tx0/csharp:unity-object-created-with-new` | warning | bug | a `MonoBehaviour` or `ScriptableObject` declared in the file is created with `new`, which Unity does not support |
+| default | `tx0/csharp:unsigned-sign-test` | warning | bug | an unsigned value is tested for being negative or non-negative, which has a fixed answer |
+| default | `tx0/csharp:wrong-loop-direction` | warning | bug | a `for` loop moves its counter away from the bound of its condition |
+| recommended | `tx0/csharp:abs-of-hash-code` | warning | bug | `Math.Abs` is applied to a hash code, which throws for `int.MinValue` |
+| recommended | `tx0/csharp:argument-exception-name` | warning | bug | an argument exception names a parameter that the method does not have |
+| recommended | `tx0/csharp:array-to-string` | warning | bug | `ToString()` is called on an array, which gives its type name and not its elements |
+| recommended | `tx0/csharp:async-void` | warning | bug | an `async` method returns `void`, so its caller cannot await it or see its exceptions |
+| recommended | `tx0/csharp:body-on-get-action` | warning | bug | a GET action reads a parameter from the request body, which GET requests do not reliably carry |
+| recommended | `tx0/csharp:bool-literal-operand` | warning | bug | `true` or `false` is an operand of `&&` or `\|\|`, so the condition is fixed or the literal does nothing |
+| recommended | `tx0/csharp:cast-after-as` | warning | bug | the result of `as` is used directly, which throws `NullReferenceException` instead of a clear cast error |
+| recommended | `tx0/csharp:component-parameter-with-logic` | warning | bug | a Blazor `[Parameter]` property has code in its accessors, which runs on every render of the parent |
+| recommended | `tx0/csharp:constant-assertion` | warning | bug | an assertion checks a literal, `Assert.True(true)` or the like, so it can never fail or always fails |
+| recommended | `tx0/csharp:constant-condition` | warning | bug | an `if` or loop tests the literal `true` or `false` |
+| recommended | `tx0/csharp:debug-assert-effect` | warning | bug | the condition of `Debug.Assert` has an effect, which release builds drop |
+| recommended | `tx0/csharp:delegate-begin-invoke` | warning | bug | a delegate is called asynchronously with `BeginInvoke`, which .NET Core and later do not support |
+| recommended | `tx0/csharp:disposable-field-not-disposed` | warning | bug | a disposable class creates a resource in a field that none of its dispose methods mentions |
+| recommended | `tx0/csharp:disposable-not-disposed` | warning | bug | a stream, reader, writer or connection created in a method is never disposed |
+| recommended | `tx0/csharp:disposable-owner-not-disposable` | warning | bug | a class creates a stream, timer, connection or similar resource in a field but does not implement `IDisposable` |
+| recommended | `tx0/csharp:dispose-without-base-call` | warning | bug | an override of `Dispose(bool)` does not call the base class's `Dispose(bool)`, so the base resources are not released |
+| recommended | `tx0/csharp:duplicate-test-data` | warning | bug | a test has the same data row twice, so one case runs twice and was probably meant to be another |
+| recommended | `tx0/csharp:eager-boolean-operator` | warning | bug | two comparisons are joined with `&` or `\|`, which evaluate both sides where `&&` and `\|\|` would stop early |
+| recommended | `tx0/csharp:empty-guid-created` | warning | bug | `new Guid()` creates the all-zero GUID, where `Guid.NewGuid()` was likely meant |
+| recommended | `tx0/csharp:equality-operator-without-equals` | warning | bug | a type defines `==` but does not override `Equals`, so the two kinds of equality disagree |
+| recommended | `tx0/csharp:equals-casts-unchecked` | warning | bug | `Equals(object)` casts its argument without checking its type, so comparing with another type throws |
+| recommended | `tx0/csharp:equals-without-get-hash-code` | warning | bug | a type overrides `Equals` but not `GetHashCode`, so equal objects may hash differently |
+| recommended | `tx0/csharp:event-raised-without-subscribers-check` | warning | bug | an event is raised by calling it directly, which throws when nobody has subscribed |
+| recommended | `tx0/csharp:ignored-linq-result` | warning | bug | the result of a LINQ query method is ignored, so the query never runs |
+| recommended | `tx0/csharp:index-of-above-zero` | warning | bug | the result of `IndexOf` is tested with `> 0`, which misses a match at the first position |
+| recommended | `tx0/csharp:int-product-widened` | warning | bug | two `int` values are multiplied and the product is stored as `long`, after it may have overflowed |
+| recommended | `tx0/csharp:integer-division` | warning | bug | an integer division is stored in a floating-point variable and loses its fraction |
+| recommended | `tx0/csharp:lock-on-mutable-field` | warning | bug | a `lock` takes a field that is assigned again outside the constructors, so threads may lock different objects |
+| recommended | `tx0/csharp:lock-on-weak-identity` | warning | bug | a `lock` takes an object that other code can lock too: `this`, a type or a string |
+| recommended | `tx0/csharp:log-template-arguments` | warning | bug | a log message template has a different number of placeholders than arguments |
+| recommended | `tx0/csharp:monitor-without-finally` | warning | bug | `Monitor.Enter` is called outside a `try` whose `finally` calls `Monitor.Exit` |
+| recommended | `tx0/csharp:negative-hash-index` | warning | bug | a hash code taken modulo a size is used as an index, which is negative for negative hash codes |
+| recommended | `tx0/csharp:nullable-value-unchecked` | warning | bug | `.Value` is read from a nullable value that the method never tests for a value |
+| recommended | `tx0/csharp:odd-test-with-one` | warning | bug | a remainder by 2 is compared with 1, which is false for negative odd numbers |
+| recommended | `tx0/csharp:parallel-loop-shared-collection` | warning | bug | the body of `Parallel.For` or `Parallel.ForEach` adds to a `List`, `Dictionary` or `HashSet` declared outside it, which is not thread-safe |
+| recommended | `tx0/csharp:parameter-overwritten-unread` | warning | bug | a parameter is assigned in the first statement of its method, before its value is ever read |
+| recommended | `tx0/csharp:random-created-in-loop` | warning | bug | a `Random` is created inside a loop, so instances made in quick succession may give the same numbers |
+| recommended | `tx0/csharp:second-service-provider` | warning | bug | `BuildServiceProvider` is called while services are still being registered, which creates a second container |
+| recommended | `tx0/csharp:singleton-db-context` | warning | bug | an Entity Framework `DbContext` is registered as a singleton, though it is not thread-safe |
+| recommended | `tx0/csharp:task-returned-from-using` | warning | bug | a method that is not `async` returns a task from inside a `using`, which disposes the resource before the task ends |
+| recommended | `tx0/csharp:task-without-scheduler` | warning | bug | `ContinueWith` or `TaskFactory.StartNew` runs on whatever scheduler is current, as no scheduler is passed |
+| recommended | `tx0/csharp:thread-abort` | warning | bug | a thread is aborted, suspended or resumed, which can corrupt state or deadlock |
+| recommended | `tx0/csharp:throw-in-finally` | warning | bug | a `finally` block throws, which replaces any exception already on its way |
+| recommended | `tx0/csharp:throw-in-identity-member` | warning | bug | `Equals`, `GetHashCode`, `ToString`, `Dispose`, an equality operator, an implicit conversion or a static constructor throws |
+| recommended | `tx0/csharp:throwing-finalizer` | warning | bug | a finalizer throws an exception, which ends the process |
+| recommended | `tx0/csharp:unawaited-async-call` | warning | bug | an `async` method calls a method ending in `Async` as a statement, without awaiting or keeping its task |
+| recommended | `tx0/csharp:unity-object-null-propagation` | warning | bug | `?.` or `??` is used on a Unity object, which skips Unity's own check for destroyed objects |
+| recommended | `tx0/csharp:unprotected-semaphore-release` | warning | bug | a semaphore is released outside a `finally` block, so an exception between wait and release keeps it taken |
+| recommended | `tx0/csharp:unreachable-statement` | warning | bug | a statement follows a `return`, `throw`, `break`, `continue` or `goto` in the same block and never runs |
+| recommended | `tx0/csharp:virtual-call-in-constructor` | warning | bug | a constructor calls a virtual or abstract method of its own class |
+| recommended | `tx0/csharp:volatile-compound` | warning | bug | a `volatile` field is updated with `++`, `--` or a compound assignment, which is not atomic |
+| strict | `tx0/csharp:culture-dependent-parse` | warning | bug | a number or date is parsed with the culture of the current thread, so the same text parses differently on other machines |
+| strict | `tx0/csharp:culture-sensitive-comparison` | warning | bug | strings are compared or searched with the current culture's rules, though no `StringComparison` is given |
+| strict | `tx0/csharp:double-checked-lock-not-volatile` | warning | bug, cwe-609 | a field is initialized with double-checked locking but is not `volatile`, so another thread can see it half built |
+| strict | `tx0/csharp:flags-enum-values` | warning | bug | a `[Flags]` enum has a member whose value is neither a single bit nor a combination of others |
+| strict | `tx0/csharp:floating-point-equality` | warning | bug | a floating-point value is compared with `==` or `!=` to a fractional literal, which rounding rarely matches exactly |
+| strict | `tx0/csharp:header-added-twice-throws` | warning | bug | a response header is set with `Headers.Add`, which throws when the header is already present |
+| strict | `tx0/csharp:local-clock-read` | warning | bug | `DateTime.Now` is read, the local time, which jumps with daylight saving time and differs between servers |
+| strict | `tx0/csharp:midpoint-rounding-default` | warning | bug | `Math.Round` rounds halves to the nearest even number, as no `MidpointRounding` is given |
+| strict | `tx0/csharp:setter-ignores-value` | warning | bug | a property's setter never uses `value`, so the assigned value is lost |
+
+### Maintainability
+
+| Tier | Rule | Level | Tags | Finds |
+|---|---|---|---|---|
+| recommended | `tx0/csharp:async-without-await` | warning | smell | a method is declared `async` but never awaits, so it runs synchronously and pays for a state machine |
+| recommended | `tx0/csharp:catch-null-reference` | warning | smell, cwe-395 | a `NullReferenceException` or `IndexOutOfRangeException` is caught instead of prevented |
+| recommended | `tx0/csharp:cause-dropped-in-catch` | warning | smell | a `catch` throws a new exception without passing the caught one as its inner exception |
+| recommended | `tx0/csharp:class-name-comparison` | warning | smell | a type is tested by comparing the name of `GetType()` with a string |
+| recommended | `tx0/csharp:complex-condition` | warning | maintainability | a condition combines more `&&` and `\|\|` operators than the configured maximum |
+| recommended | `tx0/csharp:deep-nesting` | warning | maintainability | statements are nested deeper than the configured maximum |
+| recommended | `tx0/csharp:empty-block` | warning | smell | a branch or loop has an empty body without a comment |
+| recommended | `tx0/csharp:empty-catch` | warning | smell, cwe-390 | an exception is caught and ignored without a comment |
+| recommended | `tx0/csharp:empty-finally` | warning | smell | a `finally` block is empty |
+| recommended | `tx0/csharp:expected-value-second` | warning | smell | an equality assertion gets the literal expected value as its second argument, so failures report expected and actual swapped |
+| recommended | `tx0/csharp:exposed-static-array` | warning | smell | a public static readonly array can still have its elements changed by any code |
+| recommended | `tx0/csharp:high-complexity` | warning | maintainability | a method has more independent paths than the configured maximum |
+| recommended | `tx0/csharp:long-method` | warning | maintainability | a method has more lines of code than the configured maximum |
+| recommended | `tx0/csharp:long-parameter-list` | warning | maintainability | a method or constructor has more parameters than the configured maximum |
+| recommended | `tx0/csharp:loop-counter-assigned` | warning | smell | the counter of a `for` loop is also changed inside its body |
+| recommended | `tx0/csharp:mutable-static-field` | warning | smell | a public static field can be changed by any code |
+| recommended | `tx0/csharp:reserved-exception-thrown` | warning | smell | a too general or runtime-reserved exception type is thrown |
+| recommended | `tx0/csharp:test-without-assertion` | warning | smell | a test method calls no assertion, so it passes as long as nothing throws |
+| recommended | `tx0/csharp:throw-in-getter` | warning | smell | a property getter throws an exception other than the few that a getter is expected to throw |
+| recommended | `tx0/csharp:unused-local` | warning | smell | a local variable is declared and never used afterwards |
+| recommended | `tx0/csharp:unused-private-field` | warning | smell | a private field is never used |
+| recommended | `tx0/csharp:unused-private-method` | warning | smell | a private method is never called |
+| recommended | `tx0/csharp:useless-catch` | warning | smell | a `catch` clause only rethrows what it caught |
+| recommended | `tx0/csharp:using-variable-disposed` | warning | smell | a variable declared by `using` is also disposed by an explicit `Dispose()` call |
+| strict | `tx0/csharp:array-property` | warning | smell | a public property returns an array, whose elements any caller can change |
+| strict | `tx0/csharp:bool-literal-comparison` | warning | style | a boolean is compared with `true` or `false` |
+| strict | `tx0/csharp:boolean-ternary` | warning | style | a conditional expression yields `true` and `false`, which is its condition |
+| strict | `tx0/csharp:collapsible-if` | warning | style | an `if` is the only statement in another `if` without `else`, and both can be merged |
+| strict | `tx0/csharp:commented-out-code` | warning | maintainability | a line comment contains code that was switched off |
+| strict | `tx0/csharp:concrete-list-in-public-api` | warning | smell | a public member exposes `List<T>`, which ties callers to one implementation and lets them change it freely |
+| strict | `tx0/csharp:empty-interface` | warning | smell | an interface declares no members |
+| strict | `tx0/csharp:exception-without-standard-constructors` | warning | style | a public exception class lacks one of the usual constructors: none, a message, or a message and an inner exception |
+| strict | `tx0/csharp:expected-exception-attribute` | warning | smell | a test expects an exception with `[ExpectedException]`, which passes when any line of the test throws it |
+| strict | `tx0/csharp:flags-enum-without-zero` | warning | smell | a `[Flags]` enum has no member with the value 0 |
+| strict | `tx0/csharp:format-without-placeholders` | warning | style | `string.Format` is given a format string without placeholders and no arguments |
+| strict | `tx0/csharp:general-catch` | warning | smell | every exception is caught and not thrown again |
+| strict | `tx0/csharp:goto-statement` | warning | maintainability | `goto` jumps to a label |
+| strict | `tx0/csharp:include-by-string` | warning | maintainability | a navigation is loaded with `Include("Name")`, which the compiler cannot check |
+| strict | `tx0/csharp:interpolation-without-holes` | warning | style | an interpolated string has no holes |
+| strict | `tx0/csharp:local-shadows-field` | warning | smell | a local variable has the same name as a field of its type, which it hides |
+| strict | `tx0/csharp:long-file` | warning | maintainability | a file has more lines of code than the configured maximum |
+| strict | `tx0/csharp:many-returns` | warning | maintainability | a method has more `return` statements than the configured maximum |
+| strict | `tx0/csharp:many-type-parameters` | warning | maintainability | a public type or method has more than two type parameters |
+| strict | `tx0/csharp:nested-conditional` | warning | maintainability | a conditional expression is nested in another |
+| strict | `tx0/csharp:not-implemented-thrown` | warning | maintainability | `NotImplementedException` is thrown, which marks code that was never written |
+| strict | `tx0/csharp:obsolete-without-message` | warning | maintainability | `[Obsolete]` is applied without a message saying what to use instead |
+| strict | `tx0/csharp:out-parameter` | warning | smell | a public method returns a value through an `out` parameter |
+| strict | `tx0/csharp:process-exit-in-library` | warning | smell | `Environment.Exit` ends the whole process from code other than the program's entry point |
+| strict | `tx0/csharp:public-abstract-constructor` | warning | smell | an abstract class has a public constructor, which only subclasses can call |
+| strict | `tx0/csharp:public-field` | warning | maintainability | an instance field of a class is public |
+| strict | `tx0/csharp:public-nested-type` | warning | smell | a public type is declared inside another public type |
+| strict | `tx0/csharp:sealed-type-protected-member` | warning | style | a sealed class declares a new `protected` member, which no subclass can ever use |
+| strict | `tx0/csharp:settable-collection-property` | warning | smell | a public property of a collection type has a public setter, so callers can replace the whole collection |
+| strict | `tx0/csharp:skipped-test-without-reason` | warning | maintainability | a test is skipped or ignored without a reason |
+| strict | `tx0/csharp:sleep-in-test` | warning | smell | a test waits with `Thread.Sleep` or `Task.Delay`, which makes it slow and flaky |
+| strict | `tx0/csharp:static-field-set-by-instance` | warning | smell | an instance method or constructor assigns a static field, which every instance shares |
+| strict | `tx0/csharp:static-holder-class` | warning | smell | a class has only static members but is not declared `static` |
+| strict | `tx0/csharp:static-member-of-generic-type` | warning | smell | a public generic type declares a public static method, which callers must call with type arguments |
+| strict | `tx0/csharp:task-comment` | note | maintainability | a comment marks unfinished work with `TODO`, `FIXME` or `HACK` |
+| strict | `tx0/csharp:token-none-despite-parameter` | warning | smell | a method that receives a `CancellationToken` passes `CancellationToken.None` or `default` on to another call |
+| strict | `tx0/csharp:type-tested-in-catch` | warning | style | a `catch` tests the type of the caught exception with `is`, where a more specific `catch` or a filter would do |
+| strict | `tx0/csharp:unity-method-by-name` | warning | maintainability | a Unity method is invoked by its name in a string, which the compiler cannot check |
+| strict | `tx0/csharp:unused-cancellation-token` | warning | smell | a method takes a `CancellationToken` and never uses it, so cancelling has no effect |
+| strict | `tx0/csharp:unused-parameter` | warning | smell | a parameter of a private method or local function is never used |
+| strict | `tx0/csharp:write-only-property` | warning | smell | a property has a setter but no getter |
+| all | `tx0/csharp:async-suffix-on-sync-method` | warning | smell | a method is named with the suffix `Async` but returns neither a task nor an async stream |
+| all | `tx0/csharp:base-only-override` | warning | style | an override only calls the base method with the same arguments |
+| all | `tx0/csharp:boolean-assert-of-comparison` | warning | style | `Assert.True` or `Assert.IsTrue` is given an equality comparison, which hides both values when it fails |
+| all | `tx0/csharp:conditional-null-fallback` | warning | style | a conditional expression tests a value for `null` and falls back to another, which `??` says directly |
+| all | `tx0/csharp:count-asserted-zero` | warning | style | an assertion compares a collection's count with 0, where `Assert.Empty` reports the elements on failure |
+| all | `tx0/csharp:default-value-initializer` | warning | style | a field is explicitly initialized to the default value of its type, which it has anyway |
+| all | `tx0/csharp:duplicated-string-literal` | warning | maintainability | the same string literal appears more often in a file than the configured maximum |
+| all | `tx0/csharp:else-after-return` | warning | style | an `else` follows a branch that always leaves with `return`, `throw`, `break` or `continue` |
+| all | `tx0/csharp:enum-type-suffix` | warning | style | an enum's name ends in `Enum` or `Flags` |
+| all | `tx0/csharp:equality-assert-of-null-or-bool` | warning | style | an equality assertion compares with `null`, `true` or `false`, where a dedicated assertion reads better |
+| all | `tx0/csharp:exception-name-suffix` | warning | style | a class derives from an exception type but its name does not end in `Exception` |
+| all | `tx0/csharp:field-could-be-readonly` | warning | style | a private field is assigned only in its declaration or in constructors and could be `readonly` |
+| all | `tx0/csharp:identity-select` | warning | style | `Select(x => x)` returns every element unchanged |
+| all | `tx0/csharp:if-return-bool` | warning | style | an `if` returns `true` in one branch and `false` in the other, which is returning its condition |
+| all | `tx0/csharp:implicit-access-modifier` | warning | style | a member or type is declared without an access modifier and gets the default one |
+| all | `tx0/csharp:interface-without-i-prefix` | warning | style | an interface's name does not start with `I` followed by a capital letter |
+| all | `tx0/csharp:local-name-casing` | warning | style | a local variable or parameter starts with a capital letter |
+| all | `tx0/csharp:long-lambda` | warning | maintainability | a lambda or anonymous method has more lines of code than the configured maximum |
+| all | `tx0/csharp:many-methods` | warning | maintainability | a type declares more methods than the configured maximum |
+| all | `tx0/csharp:method-name-casing` | warning | style | a method's name starts with a lowercase letter |
+| all | `tx0/csharp:negated-comparison` | warning | style | a comparison is negated with `!`, where the opposite operator says it directly |
+| all | `tx0/csharp:null-or-empty-written-out` | warning | style | a string is tested for `null` and then for emptiness by hand, which `string.IsNullOrEmpty` does |
+| all | `tx0/csharp:redundant-empty-constructor` | warning | style | a class has a single public parameterless constructor with an empty body, which the compiler would generate |
+| all | `tx0/csharp:redundant-to-string` | warning | style | `ToString()` is called on something that is already a string |
+| all | `tx0/csharp:region-directive` | warning | style | code is grouped with `#region` |
+| all | `tx0/csharp:return-of-fresh-local` | warning | style | a local variable is declared and returned right away, without being used in between |
+| all | `tx0/csharp:several-declarators` | warning | style | one declaration introduces several fields or local variables |
+| all | `tx0/csharp:several-types-in-file` | warning | maintainability | a file declares more than one top-level type |
+| all | `tx0/csharp:small-switch` | warning | style | a `switch` statement has fewer than three sections and reads more simply as an `if` |
+| all | `tx0/csharp:switch-without-default` | warning | style | a `switch` statement has no `default` section |
+| all | `tx0/csharp:task-method-without-async-suffix` | warning | style | a method returns a task but its name does not end in `Async` |
+| all | `tx0/csharp:type-filter-then-cast` | warning | style | elements are filtered with `x is T` and then cast with `Cast<T>()`, which `OfType<T>()` does in one step |
+| all | `tx0/csharp:type-name-casing` | warning | style | a type's name starts with a lowercase letter |
+| all | `tx0/csharp:type-name-differs-from-file` | warning | maintainability | the only top-level type of a file has a name different from the file |
+| all | `tx0/csharp:type-parameter-without-t-prefix` | warning | style | a type parameter is named neither `T` nor `T` followed by a capitalized word |
+
+### Performance
+
+| Tier | Rule | Level | Tags | Finds |
+|---|---|---|---|---|
+| recommended | `tx0/csharp:blocking-in-async` | warning | bug, performance | an `async` method blocks on a task or sleeps instead of awaiting |
+| recommended | `tx0/csharp:blocking-wait-all-in-async` | warning | bug, performance | an `async` method waits with `Task.WaitAll` or `Task.WaitAny`, which block the thread where `WhenAll` and `WhenAny` would await |
+| recommended | `tx0/csharp:count-instead-of-any` | warning | performance | `Count()` is compared with zero where `Any()` would stop at the first element |
+| recommended | `tx0/csharp:empty-finalizer` | warning | performance | a finalizer has an empty body |
+| recommended | `tx0/csharp:finalizer-not-suppressed` | warning | performance | a class with a finalizer has a `Dispose()` that does not call `GC.SuppressFinalize` |
+| recommended | `tx0/csharp:materialized-to-count` | warning | performance | a sequence is copied into a list or array only to count it or to test it for elements |
+| recommended | `tx0/csharp:new-http-client` | warning | performance, bug | an `HttpClient` is created for a single use, which can exhaust sockets |
+| recommended | `tx0/csharp:regex-built-in-loop` | warning | performance | a `Regex` is created inside a loop, so its pattern is parsed again on every round |
+| recommended | `tx0/csharp:save-changes-in-async` | warning | performance | an `async` method calls `SaveChanges`, which blocks on the database where `SaveChangesAsync` would not |
+| recommended | `tx0/csharp:save-changes-in-loop` | warning | performance | `SaveChanges` is called inside a loop, so each round trip saves one change |
+| recommended | `tx0/csharp:unity-empty-message` | warning | performance | a Unity message such as `Update` or `Start` is declared with an empty body, which Unity still calls |
+| recommended | `tx0/csharp:unity-lookup-every-frame` | warning | performance | a Unity object or component is looked up in `Update`, `LateUpdate`, `FixedUpdate` or `OnGUI`, once per frame |
+| strict | `tx0/csharp:append-of-concatenation` | warning | performance | `StringBuilder.Append` is given a string built with `+`, which allocates the joined string first |
+| strict | `tx0/csharp:append-of-to-string` | warning | performance | `StringBuilder.Append` is given the result of `ToString()`, which allocates a string the builder did not need |
+| strict | `tx0/csharp:case-conversion-comparison` | warning | performance | strings are compared after converting both to the same case |
+| strict | `tx0/csharp:char-array-iteration` | warning | performance | a string is copied into a `char` array only to be iterated |
+| strict | `tx0/csharp:check-then-add` | warning | performance | a set or dictionary is searched with `Contains` or `ContainsKey` and then added to, where one call would do both |
+| strict | `tx0/csharp:constant-array-argument` | warning | performance | an array of constants is created anew as an argument on every call, where a static field would create it once |
+| strict | `tx0/csharp:count-method-on-collection` | warning | performance | `Count()` is called on a list, array or other collection that knows its size |
+| strict | `tx0/csharp:empty-array-allocation` | warning | performance | an empty array is allocated where `Array.Empty` would reuse one |
+| strict | `tx0/csharp:empty-string-comparison` | warning | performance | a string is compared with `""` or `string.Empty` to test whether it is empty |
+| strict | `tx0/csharp:filter-after-materializing` | warning | performance | a query is turned into a list or enumerable and then filtered, so the filter runs in memory and not in the database |
+| strict | `tx0/csharp:filter-before-terminal` | warning | performance | `Where(...)` is followed by `First`, `Single`, `Any`, `Count` or a similar call without arguments, which takes the condition itself |
+| strict | `tx0/csharp:gc-collect` | warning | performance | `GC.Collect` is called explicitly |
+| strict | `tx0/csharp:interpolated-log-message` | warning | performance, smell | a log message is built with string interpolation instead of a template |
+| strict | `tx0/csharp:keys-contains` | warning | performance | `Keys.Contains` or `Values.Contains` is called on a dictionary, where `ContainsKey` or `ContainsValue` says it directly |
+| strict | `tx0/csharp:linq-on-indexable` | warning | performance | `First()`, `Last()` or `ElementAt()` is called on a list or array, where indexing says the same |
+| strict | `tx0/csharp:lookup-then-index` | warning | performance | a dictionary is searched with `ContainsKey` and then again with its indexer |
+| strict | `tx0/csharp:readonly-static-literal` | warning | performance | a `static readonly` field of a primitive type or `string` is initialized with a literal and could be `const` |
+| strict | `tx0/csharp:single-character-string-argument` | warning | performance | a one-character string is passed where an overload takes a `char`, such as `IndexOf("x")` or `Split(",")` |
+| strict | `tx0/csharp:sort-then-reverse` | warning | performance | a sequence is sorted with `OrderBy` and then reversed, which `OrderByDescending` does in one pass |
+| strict | `tx0/csharp:string-concat-in-loop` | warning | performance | a string is built with `+=` inside a loop, which copies it every round |
+| strict | `tx0/csharp:sync-over-async` | warning | performance | a task is waited for synchronously with `Wait()`, `.Result` or `GetAwaiter().GetResult()` |
+| strict | `tx0/csharp:type-check-then-cast` | warning | performance, style | a value is tested with `is` and then cast to the same type |
+| strict | `tx0/csharp:unity-tag-compared-as-string` | warning | performance | a Unity tag is compared as a string, which allocates, where `CompareTag` does not |
+| all | `tx0/csharp:await-without-configure` | warning | performance | a task is awaited in library code without `ConfigureAwait`, so the rest of the method resumes on the caller's context |
+
+## C++
+
+### Security
+
+| Tier | Rule | Level | Tags | Finds |
+|---|---|---|---|---|
+| default | `tx0/cpp:gets` | warning | bug, security | `gets` is called |
+| default | `tx0/cpp:getwd` | warning | security, cwe-242 | `getwd` is called |
+| default | `tx0/cpp:insecure-temporary-file` | warning | security, cwe-377 | a temporary file name is made with a function that leaves time for another process to take the name |
+| default | `tx0/cpp:scanf-unbounded-string` | warning | bug, security, cwe-120 | `scanf` reads a string into a buffer with no limit on its length |
+| default | `tx0/cpp:strncat-size` | warning | bug, security | `strncat` is given the size of its destination as the number of characters to append |
+| recommended | `tx0/cpp:alloca-call` | warning | security, cwe-770 | memory is taken from the stack with `alloca`, which cannot report failure |
+| recommended | `tx0/cpp:check-then-open` | warning | security, cwe-367 | a file is checked with `access` and opened by name afterwards, so it may have changed in between |
+| recommended | `tx0/cpp:chroot-without-chdir` | warning | security, cwe-243 | `chroot` is called without a `chdir` after it, so the working directory stays outside the jail |
+| recommended | `tx0/cpp:erased-before-free` | warning | security, cwe-14 | memory is cleared with `memset` right before it is freed, which the compiler may drop |
+| recommended | `tx0/cpp:format-from-variable` | warning | security, cwe-134 | a variable is used as the format of `printf` without other arguments |
+| recommended | `tx0/cpp:hardcoded-password` | warning | security, cwe-798 | a password or secret is written into the source as a string literal |
+| recommended | `tx0/cpp:ignored-privilege-change` | warning | security, cwe-252 | the result of a call that drops privileges is ignored, so a failure leaves them in place |
+| recommended | `tx0/cpp:predictable-random-secret` | warning | security, cwe-338 | a value that looks like a secret is made with `rand`, whose output can be predicted |
+| recommended | `tx0/cpp:printf-writes-count` | warning | security, cwe-134 | a format of `printf` has the `%n` conversion, which writes to memory |
+| recommended | `tx0/cpp:random-seeded-with-time` | warning | security, cwe-337 | a random generator is seeded with the current time, which anyone can guess |
+| recommended | `tx0/cpp:shell-command-from-variable` | warning | security, cwe-78 | a shell command is run from a string that is not a literal |
+| recommended | `tx0/cpp:sscanf-unbounded-string` | warning | security, cwe-120 | `sscanf` copies a word of its input into a buffer with no limit on its length |
+| recommended | `tx0/cpp:strncpy-source-length` | warning | bug, security | the limit of `strncpy` is the length of its source |
+| recommended | `tx0/cpp:tls-verification-disabled` | warning | security, cwe-295 | the verification of TLS certificates is turned off |
+| recommended | `tx0/cpp:weak-cryptography` | warning | security, cwe-327 | a hash or cipher that is broken for security purposes is used |
+| recommended | `tx0/cpp:world-writable-mode` | warning | security, cwe-732 | a file is given permissions that let every user write to it |
+| strict | `tx0/cpp:allocation-size-product` | warning | security, cwe-190 | the size given to `malloc` or `realloc` is a product that may overflow unchecked |
+| strict | `tx0/cpp:c-random-generator` | note | security, cwe-338 | random numbers come from `rand`, whose quality and range are poor and whose state is shared |
+| strict | `tx0/cpp:unbounded-sprintf` | warning | security, cwe-120 | `sprintf` writes formatted text into a buffer whose size it does not know |
+| strict | `tx0/cpp:unbounded-string-copy` | warning | security, cwe-120 | a string is copied or appended with a function that does not know the size of the destination |
+
+### Reliability
+
+| Tier | Rule | Level | Tags | Finds |
+|---|---|---|---|---|
+| default | `tx0/cpp:accumulate-truncates-to-integer` | error | bug | `std::accumulate` over floating values starts from an integer literal, so every partial sum is converted to an integer |
+| default | `tx0/cpp:assert-always-true` | error | bug | `assert` is given a string literal alone, which is a non-null pointer and never fails |
+| default | `tx0/cpp:async-result-discarded` | warning | bug, concurrency | the future that `std::async` returns is dropped, and its destructor waits for the task, so the call runs synchronously |
+| default | `tx0/cpp:atomic-read-modify-write-split` | error | bug, concurrency | an atomic variable is updated with `x = x + ...`, a separate load and store that other threads can interleave |
+| default | `tx0/cpp:auto-ptr` | warning | bug | `std::auto_ptr` is used, whose copies silently transfer ownership and which C++17 removed |
+| default | `tx0/cpp:bitwise-precedence` | warning | bug | a comparison is an operand of a bitwise operator without parentheses |
+| default | `tx0/cpp:bool-increment` | error | bug | a `bool` variable is incremented or decremented, which C++17 removed and which never meant counting |
+| default | `tx0/cpp:chained-comparison` | error | bug | relational comparisons are chained, as in `a < b < c`, which compares the `bool` result of the first with the third |
+| default | `tx0/cpp:char-compared-with-eof` | warning | bug, cwe-197 | a `char` variable is compared with `EOF`, which a `char` cannot tell apart from a real character |
+| default | `tx0/cpp:check-after-dereference` | warning | bug, cwe-476 | a pointer is tested for NULL after it was already dereferenced |
+| default | `tx0/cpp:comparison-result-as-one` | warning | bug | the result of `strcmp` or `memcmp` is compared with 1 or -1, though only its sign is defined |
+| default | `tx0/cpp:constant-assignment-condition` | warning | bug | a condition assigns a constant where a comparison was meant |
+| default | `tx0/cpp:constant-index-out-of-bounds` | warning | bug, cwe-787 | an array is indexed with a constant outside its bounds |
+| default | `tx0/cpp:constant-overflow` | warning | bug, cwe-190 | arithmetic on `int` constants overflows the range of `int` |
+| default | `tx0/cpp:constant-size-exceeds-array` | warning | bug, cwe-787 | a constant size given with an array is larger than the array |
+| default | `tx0/cpp:container-changed-in-range-for` | error | bug | a range `for` adds or removes elements of the container it iterates, which invalidates its iterators |
+| default | `tx0/cpp:continue-in-do-while-false` | error | bug | `continue` inside `do { ... } while (false)` jumps to the condition, which ends the loop, so it acts as `break` |
+| default | `tx0/cpp:copy-onto-itself` | warning | bug | a buffer is copied onto itself with a function that requires them apart |
+| default | `tx0/cpp:delete-form-mismatch` | error | bug, cwe-762 | memory from `new[]` is freed with `delete`, or memory from `new` with `delete[]` |
+| default | `tx0/cpp:delete-of-smart-pointer-get` | error | bug, cwe-415 | the pointer from `get()` of a smart pointer is deleted, and the smart pointer deletes it again |
+| default | `tx0/cpp:delete-void-pointer` | error | bug | a `void *` is deleted, which is undefined behaviour and runs no destructor |
+| default | `tx0/cpp:discarded-allocation` | warning | bug, cwe-401 | the result of a function that allocates is discarded, so it can never be released |
+| default | `tx0/cpp:division-by-zero` | warning | bug, cwe-369 | an integer is divided by a constant zero |
+| default | `tx0/cpp:double-free` | warning | bug | memory is freed twice in a row |
+| default | `tx0/cpp:duplicate-case` | warning | bug | two case labels have the same value |
+| default | `tx0/cpp:duplicate-condition` | warning | bug | a condition of an if-else chain repeats an earlier one |
+| default | `tx0/cpp:empty-if-body` | warning | bug | a semicolon right after the condition of an `if` is its whole body |
+| default | `tx0/cpp:empty-loop-body` | warning | bug | a semicolon right after the head of a loop is its whole body, and the block after it runs once |
+| default | `tx0/cpp:empty-result-discarded` | error | bug | the result of `empty()` is dropped; the call only tests the container and changes nothing |
+| default | `tx0/cpp:erase-invalidates-loop-iterator` | error | bug | a loop erases the element its iterator points to and then increments that iterator, which is no longer valid |
+| default | `tx0/cpp:erase-one-after-remove` | error | bug | `erase` is given only the result of `std::remove`, so it erases one element instead of the removed ones |
+| default | `tx0/cpp:exception-not-thrown` | error | bug | an exception object is constructed as a statement of its own and dropped, where `throw` was probably meant |
+| default | `tx0/cpp:expression-without-effect` | warning | bug | an expression statement computes a value and throws it away |
+| default | `tx0/cpp:format-arguments` | warning | bug | a format string of `printf` and its arguments do not match |
+| default | `tx0/cpp:free-non-heap` | warning | bug | `free` is given memory that was not allocated on the heap |
+| default | `tx0/cpp:free-pointer-offset` | warning | bug, cwe-761 | `free` is given a pointer computed by adding to or subtracting from another pointer |
+| default | `tx0/cpp:identical-operands` | warning | bug | both operands of an operator are the same |
+| default | `tx0/cpp:impossible-condition` | warning | bug, cwe-570 | two comparisons of the same value with constants make a condition that is always false or always true |
+| default | `tx0/cpp:iterators-of-different-containers` | error | bug | an algorithm gets the begin of one container and the end of another as its range |
+| default | `tx0/cpp:loop-condition-never-changes` | error | bug | the condition of a `while` loop compares local variables that the loop never changes, so it runs forever or not at all |
+| default | `tx0/cpp:loop-past-array-end` | warning | bug, cwe-193 | a loop over an array runs one step past its end because its condition uses `<=` |
+| default | `tx0/cpp:member-delete-form-mismatch` | error | bug, cwe-762 | a destructor frees a member made with `new[]` using `delete`, or one made with `new` using `delete[]` |
+| default | `tx0/cpp:memset-on-class-object` | error | bug | `memset`, `memcpy` or `memmove` writes over an object of a class with virtual functions or with string or container members |
+| default | `tx0/cpp:memset-swapped` | warning | bug | `memset` is called with a length of zero, its last two arguments swapped |
+| default | `tx0/cpp:memset-value-truncated` | warning | bug | `memset` is given a fill value that does not fit in a byte |
+| default | `tx0/cpp:misleading-indentation` | warning | bug | a statement is indented as if it belonged to the body of an `if` or loop without braces, but runs after it |
+| default | `tx0/cpp:move-result-discarded` | warning | bug | `std::move(x)` stands alone as a statement and has no effect |
+| default | `tx0/cpp:nested-sizeof` | warning | bug | `sizeof` is applied to the result of another `sizeof` |
+| default | `tx0/cpp:null-dereference` | warning | bug, cwe-476 | a pointer is dereferenced where it is known to be NULL |
+| default | `tx0/cpp:open-create-without-mode` | warning | bug, cwe-732 | `open` is asked to create a file but is not given the permissions for it |
+| default | `tx0/cpp:pointer-into-temporary-string` | error | bug, cwe-416 | a pointer from `c_str()` or `data()` of a temporary string is kept, and the string is destroyed at the end of the statement |
+| default | `tx0/cpp:pointer-to-local-string-returned` | error | bug, cwe-562 | a function returns `c_str()` or `data()` of a local string or vector, or a view of a local string, which is destroyed when the function returns |
+| default | `tx0/cpp:posix-error-compared-negative` | error | bug | the result of a `pthread_` or `posix_` function is tested for a negative value, which these functions never return |
+| default | `tx0/cpp:reference-to-local-returned` | error | bug, cwe-562 | a function that returns a reference returns a local variable or by-value parameter, which is destroyed when the function returns |
+| default | `tx0/cpp:release-mismatch` | warning | bug, cwe-762 | a resource is released with the function for another kind of resource |
+| default | `tx0/cpp:remainder-by-one` | warning | bug | the remainder of a division by one is taken, which is always zero |
+| default | `tx0/cpp:remove-without-erase` | error | bug | `std::remove`, `std::remove_if` or `std::unique` is called for its effect, which leaves the container's size unchanged |
+| default | `tx0/cpp:rethrow-copy` | warning | bug | a handler throws the exception it caught by name, which throws a copy of its static type instead of the original |
+| default | `tx0/cpp:return-local-address` | warning | bug | a function returns the address of one of its local variables |
+| default | `tx0/cpp:reversed-compound-assignment` | warning | bug | an assignment is written `=+` or `=-` where `+=` or `-=` was probably meant |
+| default | `tx0/cpp:self-assignment` | warning | bug | a value is assigned to itself |
+| default | `tx0/cpp:self-move` | error | bug | a variable is assigned `std::move` of itself, which may leave it empty |
+| default | `tx0/cpp:shift-range` | warning | bug | a shift count is negative or not less than the width of the value |
+| default | `tx0/cpp:sizeof-array-parameter` | warning | bug | `sizeof` is applied to a parameter declared as an array, which is a pointer |
+| default | `tx0/cpp:sizeof-pointer-allocation` | warning | bug, cwe-131 | memory for what a pointer points to is allocated with the size of the pointer itself |
+| default | `tx0/cpp:sizeof-pointer-length` | warning | bug | the length passed with a buffer is the size of the pointer to it |
+| default | `tx0/cpp:smart-pointer-array-mismatch` | error | bug, cwe-762 | a `std::unique_ptr` or `std::shared_ptr` of a single object takes an array made with `new[]`, and frees it with `delete` |
+| default | `tx0/cpp:smart-pointer-from-get` | error | bug, cwe-415 | a smart pointer is initialized with `get()` of another smart pointer, so two owners delete the same object |
+| default | `tx0/cpp:smart-pointer-to-local` | error | bug, cwe-590 | a smart pointer takes the address of a local variable, and deletes memory that `new` did not allocate |
+| default | `tx0/cpp:sprintf-reads-destination` | warning | bug | `sprintf` reads from the buffer it writes to |
+| default | `tx0/cpp:string-compared-with-null` | error | bug, cwe-476 | a `std::string` is compared with `nullptr`, `NULL` or `0`, which constructs a string from a null pointer |
+| default | `tx0/cpp:string-comparison` | warning | bug | strings are compared with `==` or `!=`, which compares their addresses |
+| default | `tx0/cpp:string-constructor-arguments-swapped` | error | bug | a `std::string` is constructed with a character and then a number, which repeats the number's character instead |
+| default | `tx0/cpp:string-find-as-condition` | error | bug | the result of a string's `find` is used as a condition, which is true when the text is missing and false when it is at the start |
+| default | `tx0/cpp:string-from-null` | error | bug, cwe-476 | a `std::string` is constructed from `0`, `NULL` or `nullptr`, which is undefined behaviour |
+| default | `tx0/cpp:string-literal-plus-integer` | error | bug | an integer is added to a string literal, which moves the pointer into the literal instead of appending a number |
+| default | `tx0/cpp:string-literal-write` | warning | bug | memory of a string literal is written through a pointer to it |
+| default | `tx0/cpp:this-compared-with-null` | error | bug | `this` is compared with null, which the compiler may assume false since calling a member through a null pointer is undefined |
+| default | `tx0/cpp:thread-never-joined` | error | bug, concurrency | a local `std::thread` is neither joined nor detached, and its destructor ends the program |
+| default | `tx0/cpp:throw-in-destructor` | error | bug | a destructor throws an exception that leaves it, which ends the program since destructors are `noexcept` |
+| default | `tx0/cpp:throw-in-noexcept` | error | bug | a function declared `noexcept` throws an exception that leaves it, which calls `std::terminate` |
+| default | `tx0/cpp:throw-new` | warning | bug | an exception is thrown as a pointer made with `new`, which handlers for the type do not catch |
+| default | `tx0/cpp:uninitialized-read` | warning | bug, cwe-457 | a local variable is read before any value is assigned to it |
+| default | `tx0/cpp:unnamed-lock` | error | bug, concurrency | a lock object is created as a temporary, which unlocks again at the end of the statement |
+| default | `tx0/cpp:unreachable-handler` | error | bug | an exception handler comes after a handler for one of its base classes, which catches everything it would |
+| default | `tx0/cpp:unsequenced-modification` | warning | bug | a variable is changed twice, or changed and read, in one expression without a sequence point between |
+| default | `tx0/cpp:unsigned-zero-comparison` | warning | bug | an unsigned value is tested for being negative |
+| default | `tx0/cpp:use-after-free` | warning | bug, cwe-416 | memory is used through a pointer after the pointer was freed |
+| default | `tx0/cpp:view-of-temporary-string` | error | bug, cwe-416 | a `std::string_view` is initialized from a temporary string, which is destroyed at the end of the statement |
+| recommended | `tx0/cpp:allocation-function-without-pair` | warning | bug | a class or file defines `operator new` without the matching `operator delete`, or the other way round |
+| recommended | `tx0/cpp:array-drops-terminator` | warning | bug, cwe-170 | a character array is initialized with a string exactly as long as the array, leaving out the terminating zero |
+| recommended | `tx0/cpp:assert-side-effect` | warning | bug | the condition of `assert` changes a variable, which does not happen when assertions are off |
+| recommended | `tx0/cpp:assignment-in-condition` | warning | bug | a condition is an assignment without parentheses that mark it as meant |
+| recommended | `tx0/cpp:catch-by-value` | warning | bug | an exception of a class type is caught by value, which copies it and cuts off the parts of derived classes |
+| recommended | `tx0/cpp:condition-wait-without-predicate` | warning | bug, concurrency | a condition variable is waited on without a predicate or loop, so spurious and missed wake-ups go unnoticed |
+| recommended | `tx0/cpp:copy-constructor-skips-base` | warning | bug | a copy constructor of a derived class does not copy its base class, which is default-constructed instead |
+| recommended | `tx0/cpp:declaration-in-namespace-std` | error | bug | a file declares something new in namespace `std`, which the standard makes undefined behaviour |
+| recommended | `tx0/cpp:detached-thread-captures-by-reference` | warning | bug, concurrency, cwe-416 | a thread that is detached runs a lambda capturing by reference, which may outlive the variables it refers to |
+| recommended | `tx0/cpp:errno-not-cleared` | warning | bug | `errno` is tested after a conversion function without being set to zero before the call |
+| recommended | `tx0/cpp:fallthrough` | warning | bug | a case of a switch falls through into the next one without saying so |
+| recommended | `tx0/cpp:feof-loop` | warning | bug | a loop tests `feof` before reading, so it runs once more after the last read fails |
+| recommended | `tx0/cpp:floating-loop-counter` | warning | bug | a loop counts with a floating variable, so rounding changes how often it runs |
+| recommended | `tx0/cpp:function-name-in-lambda` | warning | bug | `__func__` or `__FUNCTION__` is used inside a lambda, where it names the lambda's call operator and not the enclosing function |
+| recommended | `tx0/cpp:identical-branches` | warning | bug | both branches of an if-else or a conditional expression are the same |
+| recommended | `tx0/cpp:integer-division-to-floating` | warning | bug, cwe-682 | an integer division is stored in a floating variable, after its fraction is already lost |
+| recommended | `tx0/cpp:lambda-returned-with-reference-captures` | warning | bug, cwe-562 | a function returns a lambda that captures its locals or parameters by reference, which dangle once it returns |
+| recommended | `tx0/cpp:leak-on-early-return` | warning | bug, cwe-401 | a function returns without freeing memory it allocated and still holds only in a local variable |
+| recommended | `tx0/cpp:local-mutex` | warning | bug, concurrency | a mutex is a local variable of the function that locks it, so each call locks its own mutex and nothing is protected |
+| recommended | `tx0/cpp:loop-variable-too-small` | warning | bug | a loop counter of type `char` or `short` is compared with a wider bound, so it may wrap around before reaching it |
+| recommended | `tx0/cpp:malloc-strlen` | warning | bug | memory for a copy of a string is allocated without room for its terminating zero |
+| recommended | `tx0/cpp:member-initializer-order` | warning | bug | the member initializers of a constructor are written in another order than the members are declared, which is the order that runs |
+| recommended | `tx0/cpp:move-of-forwarding-reference` | warning | bug | a forwarding reference is passed on with `std::move`, which moves from lvalues the caller still owns |
+| recommended | `tx0/cpp:not-precedence` | warning | bug | a negation with `!` is compared with a value that is not a truth value |
+| recommended | `tx0/cpp:override-not-marked` | warning | bug | a member function overrides a virtual function of a base class in the file without saying `override` |
+| recommended | `tx0/cpp:polymorphic-parameter-by-value` | warning | bug | a parameter of a class type with virtual functions is taken by value, which slices objects of derived classes |
+| recommended | `tx0/cpp:putenv-local-buffer` | warning | bug, cwe-562 | `putenv` is given a local array, which the environment keeps using after the function returns |
+| recommended | `tx0/cpp:realloc-same-pointer` | warning | bug, cwe-401 | the result of `realloc` is assigned to the pointer it was given, which is lost if it fails |
+| recommended | `tx0/cpp:shared-ptr-from-this` | warning | bug | a `std::shared_ptr` is created from `this`, which starts a second, independent owner count for the object |
+| recommended | `tx0/cpp:signed-one-bit-field` | warning | bug | a bit-field of one bit has a signed type, so it holds 0 and -1 rather than 0 and 1 |
+| recommended | `tx0/cpp:sizeof-container` | warning | bug | `sizeof` is applied to a standard container or string, which gives the size of the object and not of its elements |
+| recommended | `tx0/cpp:string-position-in-int` | warning | bug | the result of a string's `find` is stored in an `int` or `unsigned`, which cannot hold `npos` and truncates large positions |
+| recommended | `tx0/cpp:strncmp-short-length` | warning | bug | `strncmp` compares fewer characters than the string literal it is given has |
+| recommended | `tx0/cpp:switch-misses-enumerator` | warning | bug | a `switch` over a scoped enumeration of the file has no `default` and leaves out some of its enumerators |
+| recommended | `tx0/cpp:unchecked-allocation-use` | warning | bug, cwe-690 | memory from `malloc` is used right away without a test that the allocation succeeded |
+| recommended | `tx0/cpp:unique-ptr-release-discarded` | error | bug, cwe-401 | the pointer that `release()` of a `std::unique_ptr` returns is dropped, and the object is never deleted |
+| recommended | `tx0/cpp:use-after-move` | warning | bug | a local variable is read after it was passed to `std::move`, when its value is unspecified |
+| recommended | `tx0/cpp:variable-length-array` | warning | bug, cwe-770 | a local array has a length that is only known at run time, which standard C++ does not allow |
+| recommended | `tx0/cpp:virtual-call-in-constructor` | warning | bug | a constructor or destructor calls a virtual function of its class, which runs the class's own version and never an override |
+| recommended | `tx0/cpp:virtual-default-argument` | warning | bug | a virtual function has default arguments, which come from the static type of the call and not from the override that runs |
+| recommended | `tx0/cpp:virtual-functions-without-virtual-destructor` | warning | bug | a class with virtual functions has a public destructor that is not virtual, so deleting through a base pointer skips the derived destructor |
+| recommended | `tx0/cpp:void-main` | warning | bug | `main` is defined to return `void` instead of `int` |
+| strict | `tx0/cpp:auto-from-brace-list` | note | bug | a variable declared `auto` is initialized with `= {...}`, which makes it a `std::initializer_list` |
+| strict | `tx0/cpp:comma-in-condition` | warning | bug | the condition of an `if` or loop is a comma expression, so only its last part decides |
+| strict | `tx0/cpp:ctype-plain-char` | warning | bug | a plain `char` is passed to a function of `ctype.h`, which is undefined for negative values |
+| strict | `tx0/cpp:destructor-without-copy-operations` | warning | bug | a class defines a destructor but neither declares nor deletes its copy constructor and copy assignment |
+| strict | `tx0/cpp:goto-into-block` | warning | bug | a `goto` jumps into a block past declarations that initialize variables |
+| strict | `tx0/cpp:local-address-in-global` | warning | bug, cwe-562 | the address of a local variable is stored in a global variable, where it outlives the variable |
+| strict | `tx0/cpp:macro-body-unparenthesized` | warning | bug | a macro that stands for an expression with an operator has no parentheses around it |
+| strict | `tx0/cpp:macro-parameter-unparenthesized` | warning | bug | a parameter of a macro is used next to an operator without parentheses around it |
+| strict | `tx0/cpp:manual-mutex-locking` | note | concurrency | a function calls `lock()` and `unlock()` on a mutex itself, which leaves it locked when an exception or early return comes between |
+| strict | `tx0/cpp:negative-left-shift` | warning | bug | a negative value is shifted left |
+| strict | `tx0/cpp:shift-into-sign-bit` | warning | bug | a constant `int` is shifted left into or past its sign bit |
+
+### Maintainability
+
+| Tier | Rule | Level | Tags | Finds |
+|---|---|---|---|---|
+| recommended | `tx0/cpp:anonymous-namespace-in-header` | warning | smell | a header has an unnamed namespace, which gives every file that includes it a copy of its contents |
+| recommended | `tx0/cpp:assignment-operator-return-type` | warning | smell | an assignment operator returns something other than a reference to its class |
+| recommended | `tx0/cpp:duplicate-include` | warning | smell | a header is included twice in the same file |
+| recommended | `tx0/cpp:dynamic-exception-specification` | warning | smell | a function declares the exceptions it throws with `throw(...)`, a form later standards removed |
+| recommended | `tx0/cpp:empty-catch` | warning | smell | an exception handler has an empty body and no comment, so the error disappears without a trace |
+| recommended | `tx0/cpp:internal-library-header` | warning | smell | a file includes a header from the `bits/` directory of a standard library implementation, as `<bits/stdc++.h>` |
+| recommended | `tx0/cpp:null-check-after-new` | warning | smell | the result of `new` is compared with null, which never holds since `new` throws on failure |
+| recommended | `tx0/cpp:removed-library-function` | warning | smell | a function or class template is used that C++17 removed from the standard library |
+| recommended | `tx0/cpp:source-file-included` | warning | smell | a source file is included with `#include`, as `"parser.cpp"` |
+| recommended | `tx0/cpp:throw-literal` | warning | smell | a number, character or string literal is thrown instead of an exception object |
+| recommended | `tx0/cpp:unreachable-code` | warning | smell | a statement follows a `return`, `break`, `continue` or `goto` in the same block and never runs |
+| recommended | `tx0/cpp:unused-label` | warning | smell | a label is never the target of a `goto` |
+| recommended | `tx0/cpp:unused-lambda-capture` | warning | smell | a lambda captures a variable by name that its body never uses |
+| recommended | `tx0/cpp:using-namespace-in-header` | warning | smell, maintainability | a header says `using namespace` outside any function, which brings the names into every file that includes it |
+| strict | `tx0/cpp:c-memory-management` | note | maintainability | memory is managed with `malloc`, `calloc`, `realloc` or `free`, which do not run constructors or destructors |
+| strict | `tx0/cpp:c-style-cast` | note | smell | a value is converted with a C-style cast, which may do a `reinterpret_cast` or remove `const` without saying so |
+| strict | `tx0/cpp:catch-only-rethrows` | note | smell | every handler of a `try` only rethrows, so the `try` has no effect |
+| strict | `tx0/cpp:const-cast` | note | smell | `const_cast` removes `const` or `volatile` from a value |
+| strict | `tx0/cpp:constant-if-condition` | warning | smell | the condition of an `if` is a constant, so one branch never runs |
+| strict | `tx0/cpp:empty-block` | warning | smell | the body of an `if`, `else` or loop is an empty block without a comment |
+| strict | `tx0/cpp:exit-skips-destructors` | note | smell | the program ends with `exit` or `quick_exit`, which skip the destructors of local objects |
+| strict | `tx0/cpp:floating-equality` | warning | smell | floating values are compared for exact equality |
+| strict | `tx0/cpp:function-like-macro` | note | maintainability | a function-like macro is defined, where an inline function or template would check its arguments and evaluate them once |
+| strict | `tx0/cpp:generic-exception-thrown` | note | smell | `std::exception` itself is thrown, which carries no message and no type a handler can tell apart |
+| strict | `tx0/cpp:goto-statement` | note | maintainability | a function jumps with `goto` |
+| strict | `tx0/cpp:implicit-conversion-operator` | warning | smell | a conversion operator is not `explicit`, so objects convert to its type wherever a conversion fits |
+| strict | `tx0/cpp:implicit-converting-constructor` | warning | smell | a constructor that takes one argument is not `explicit`, so it converts implicitly |
+| strict | `tx0/cpp:lambda-default-capture` | note | maintainability | a lambda captures by default with `[=]` or `[&]`, which hides what it depends on |
+| strict | `tx0/cpp:loop-counter-assigned` | warning | smell | the counter of a `for` loop is also changed in the body of the loop |
+| strict | `tx0/cpp:macro-for-constant` | note | maintainability | a macro stands for a number or string, where a `constexpr` variable would have a type and a scope |
+| strict | `tx0/cpp:missing-include-guard` | warning | maintainability | a header has no include guard and no `#pragma once` |
+| strict | `tx0/cpp:multiple-inheritance` | note | maintainability | a class derives from more than one base class |
+| strict | `tx0/cpp:mutable-global-variable` | note | maintainability | a variable at namespace scope is not `const`, so any code in the program can change it |
+| strict | `tx0/cpp:nested-conditional` | warning | smell | a conditional expression is nested in another one |
+| strict | `tx0/cpp:non-reentrant-function` | warning | smell | a library function that returns a pointer to shared static storage is called |
+| strict | `tx0/cpp:overloaded-logical-operator` | warning | smell | `operator&&`, `operator\|\|` or `operator,` is overloaded, which loses the evaluation order and short-circuiting of the built-in operator |
+| strict | `tx0/cpp:owning-raw-pointer` | note | maintainability | a variable of raw pointer type is initialized with `new`, so the code has to remember to delete it |
+| strict | `tx0/cpp:printf-style-output` | note | smell | text is formatted with `printf` or a relative, whose arguments the compiler does not match against the format |
+| strict | `tx0/cpp:protected-data-member` | note | maintainability | a class has data members that are `protected`, which every derived class can change |
+| strict | `tx0/cpp:reinterpret-cast` | note | smell | a value is converted with `reinterpret_cast`, which reads its bits as another type |
+| strict | `tx0/cpp:reserved-identifier` | note | smell | a declared name or macro starts with two underscores or an underscore and a capital letter, which the implementation reserves |
+| strict | `tx0/cpp:setjmp-longjmp` | warning | maintainability | control is transferred with `setjmp` and `longjmp` |
+| strict | `tx0/cpp:shadowed-variable` | warning | smell | a local variable has the name of a variable or parameter of an enclosing scope in the same function |
+| strict | `tx0/cpp:string-literal-pointer` | warning | smell | a pointer to non-const `char` is made to point to a string literal |
+| strict | `tx0/cpp:switch-without-default` | warning | smell | a `switch` has no `default` case |
+| strict | `tx0/cpp:unchecked-number-parse` | warning | smell | a number is parsed with `atoi` or `atof`, which cannot report invalid input |
+| strict | `tx0/cpp:unscoped-enum` | note | maintainability | a named enumeration is not scoped, so its enumerators enter the surrounding scope and convert to integers |
+| strict | `tx0/cpp:unused-local-variable` | warning | smell | a local variable is declared but never used |
+| strict | `tx0/cpp:unused-parameter` | note | smell | a named parameter of a function definition is never used in its body |
+| strict | `tx0/cpp:unused-static-function` | warning | smell | a `static` function is defined but never used in its file |
+| all | `tx0/cpp:boolean-expression-complexity` | warning | maintainability | a condition joins more `&&` and `\|\|` operators than the configured maximum |
+| all | `tx0/cpp:boolean-literal-comparison` | warning | style | a value is compared with `true` or `false` |
+| all | `tx0/cpp:c-library-header` | note | style | a C library header is included by its C name, as `<stdio.h>`, instead of the C++ form `<cstdio>` |
+| all | `tx0/cpp:class-member-count` | warning | maintainability | a class declares more member functions than the limit, which suggests it does several jobs |
+| all | `tx0/cpp:collapsible-if` | warning | style | an `if` without `else` holds only another `if` without `else`, which could be one condition |
+| all | `tx0/cpp:commented-out-code` | warning | maintainability | a comment holds code that was switched off |
+| all | `tx0/cpp:const-value-parameter-in-declaration` | note | style | a function declaration that is not a definition marks a by-value parameter `const`, which means nothing to callers |
+| all | `tx0/cpp:count-for-membership` | note | style | membership in a map or set is tested with `count`, where `contains` says it directly |
+| all | `tx0/cpp:cyclomatic-complexity` | warning | maintainability | a function has more independent paths than the configured maximum |
+| all | `tx0/cpp:default-not-last` | warning | style | the `default` case of a `switch` is not its last case |
+| all | `tx0/cpp:else-after-jump` | warning | style | an `else` follows a branch that always returns or jumps |
+| all | `tx0/cpp:empty-default-constructor` | note | style | a default constructor has an empty body and no initializers, which `= default` says more plainly |
+| all | `tx0/cpp:empty-destructor` | note | style | a destructor has an empty body, which `= default` says more plainly |
+| all | `tx0/cpp:empty-string-initializer` | note | style | a `std::string` is initialized with `""`, which the default constructor already gives |
+| all | `tx0/cpp:file-length` | warning | maintainability | a file has more lines of code than the configured maximum |
+| all | `tx0/cpp:function-length` | warning | maintainability | a function body has more lines of code than the configured maximum |
+| all | `tx0/cpp:inline-member-definition` | note | style | a member function defined in its class body says `inline`, which it is already |
+| all | `tx0/cpp:lambda-length` | warning | maintainability | a lambda's body is longer than the limit, which hides a function inside an expression |
+| all | `tx0/cpp:lowercase-long-suffix` | warning | style | a literal has the suffix `l`, which looks like the digit `1` |
+| all | `tx0/cpp:mixed-declarators` | warning | style | one declaration declares pointers and non-pointers together |
+| all | `tx0/cpp:nesting-depth` | warning | maintainability | control statements are nested deeper than the configured maximum |
+| all | `tx0/cpp:null-check-before-delete` | note | style | a pointer is tested for null before `delete`, which accepts null already |
+| all | `tx0/cpp:null-macro` | note | style | the macro `NULL` is used as a null pointer, where `nullptr` has a pointer type |
+| all | `tx0/cpp:parameter-count` | warning | maintainability | a function takes more parameters than the configured maximum |
+| all | `tx0/cpp:redundant-boolean-conditional` | warning | style | a conditional expression chooses between `true` and `false` |
+| all | `tx0/cpp:register-storage` | warning | style | a local variable is declared `register` |
+| all | `tx0/cpp:return-count` | warning | maintainability | a function has more `return` statements than the configured maximum |
+| all | `tx0/cpp:size-compared-with-zero` | note | style | a container's `size()` or `length()` is compared with zero, where `empty()` says the same directly |
+| all | `tx0/cpp:smart-pointer-from-new` | note | style | a `std::unique_ptr` or `std::shared_ptr` is initialized with `new`, where `std::make_unique` or `std::make_shared` says it once |
+| all | `tx0/cpp:smart-pointer-get-tested` | note | style | a smart pointer is tested for null through `get()`, where the smart pointer itself converts to `bool` |
+| all | `tx0/cpp:static-in-anonymous-namespace` | note | style | a declaration in an unnamed namespace says `static`, which the namespace already implies |
+| all | `tx0/cpp:std-bind` | note | style | a callable is built with `std::bind`, where a lambda says the same more plainly |
+| all | `tx0/cpp:stray-semicolon` | warning | style | a second semicolon after a statement makes an empty statement |
+| all | `tx0/cpp:todo-comment` | warning | maintainability | a comment marks work left to do with `TODO`, `FIXME` or `XXX` |
+| all | `tx0/cpp:typedef-declaration` | note | style | a type alias is declared with `typedef`, where `using` reads left to right and also works for templates |
+| all | `tx0/cpp:virtual-with-override` | note | style | a member function says both `virtual` and `override` or `final`, and `virtual` adds nothing |
+| all | `tx0/cpp:void-parameter-list` | note | style | a parameter list is written `(void)`, which in C++ means the same as `()` |
+
+### Performance
+
+| Tier | Rule | Level | Tags | Finds |
+|---|---|---|---|---|
+| default | `tx0/cpp:return-std-move` | warning | performance | a local variable or by-value parameter is returned through `std::move`, which prevents copy elision |
+| recommended | `tx0/cpp:heavy-parameter-copied` | warning | performance | a string or container parameter is taken by value and only read, so every call copies it for nothing |
+| recommended | `tx0/cpp:move-of-const` | warning | performance | `std::move` is applied to a `const` object, which cannot be moved from and is copied instead |
+| recommended | `tx0/cpp:move-operation-without-noexcept` | warning | performance | a move constructor or move assignment is not `noexcept`, so containers copy elements instead of moving them |
+| recommended | `tx0/cpp:range-for-copies-element` | warning | performance | a range `for` copies each string or container element into a loop variable that is only read |
+| strict | `tx0/cpp:const-value-return` | warning | performance | a function returns a class object by `const` value, which stops the caller from moving from it |
+| strict | `tx0/cpp:emplace-of-temporary` | note | performance | `emplace_back` or `emplace` is given a pair or tuple built in place, which constructs a temporary and moves it |
+| strict | `tx0/cpp:find-with-one-character-string` | note | performance | a string is searched for a string literal of one character, where the character itself is faster |
+| strict | `tx0/cpp:linear-search-in-associative-container` | note | performance | `std::find` or `std::count` walks a set or map element by element, where its member function searches by key |
+| strict | `tx0/cpp:postfix-increment-of-iterator` | note | performance | the step of a `for` loop increments an iterator with `it++`, which copies the iterator for a value nobody uses |
+| strict | `tx0/cpp:redundant-c-str-copy` | note | performance | a `std::string` is built from `c_str()` of another string, which measures it again and drops the length |
+| strict | `tx0/cpp:stream-endl` | note | performance | `std::endl` ends a line in a stream and also flushes it, which is slow when done for every line |
+| strict | `tx0/cpp:string-append-by-concatenation` | note | performance | a string is extended with `s = s + x`, which builds a new string and copies `s` into it |
+| strict | `tx0/cpp:strlen-in-loop-condition` | warning | performance | the condition of a loop calls `strlen` on a string the loop does not change, once per step |
+| strict | `tx0/cpp:strlen-of-c-str` | note | performance | `strlen` measures `c_str()` of a string, whose length the string already knows |
+
+## Secrets (every text file)
+
+### Security
+
+| Tier | Rule | Level | Tags | Finds |
+|---|---|---|---|---|
+| default | `tx0/secrets:age-secret-key` | error | security, secrets, cwe-798 | An age secret key is written into the file |
+| default | `tx0/secrets:airtable-token` | error | security, secrets, cwe-798 | An Airtable personal access token is written into the file |
+| default | `tx0/secrets:anthropic-admin-key` | error | security, secrets, cwe-798 | An Anthropic admin key is written into the file |
+| default | `tx0/secrets:anthropic-api-key` | error | security, secrets, cwe-798 | An Anthropic API key is written into the file |
+| default | `tx0/secrets:anthropic-oauth-token` | error | security, secrets, cwe-798 | An Anthropic OAuth token is written into the file |
+| default | `tx0/secrets:atlassian-api-token` | error | security, secrets, cwe-798 | An Atlassian API token is written into the file |
+| default | `tx0/secrets:aws-access-key-id` | error | security, secrets, cwe-798 | An AWS access key ID is written into the file |
+| default | `tx0/secrets:aws-mws-key` | error | security, secrets, cwe-798 | An Amazon Marketplace Web Service key is written into the file |
+| default | `tx0/secrets:aws-session-token` | error | security, secrets, cwe-798 | An AWS session token is written into the file |
+| default | `tx0/secrets:azure-app-config-secret` | error | security, secrets, cwe-798 | An Azure App Configuration connection secret is written into the file |
+| default | `tx0/secrets:azure-client-secret` | error | security, secrets, cwe-798 | A Microsoft Entra client secret is written into the file |
+| default | `tx0/secrets:azure-shared-access-key` | error | security, secrets, cwe-798 | An Azure shared access key is written into the file |
+| default | `tx0/secrets:azure-signalr-key` | error | security, secrets, cwe-798 | An Azure SignalR access key is written into the file |
+| default | `tx0/secrets:azure-storage-key` | error | security, secrets, cwe-798 | An Azure storage account key is written into the file |
+| default | `tx0/secrets:bitbucket-app-password` | error | security, secrets, cwe-798 | A Bitbucket app password is written into the file |
+| default | `tx0/secrets:braintree-access-token` | error | security, secrets, cwe-798 | A Braintree access token is written into the file |
+| default | `tx0/secrets:brevo-api-key` | error | security, secrets, cwe-798 | A Brevo API key is written into the file |
+| default | `tx0/secrets:buildkite-token` | error | security, secrets, cwe-798 | A Buildkite API token is written into the file |
+| default | `tx0/secrets:circleci-token` | error | security, secrets, cwe-798 | A CircleCI personal API token is written into the file |
+| default | `tx0/secrets:clickup-token` | error | security, secrets, cwe-798 | A ClickUp personal token is written into the file |
+| default | `tx0/secrets:clojars-token` | error | security, secrets, cwe-798 | A Clojars deploy token is written into the file |
+| default | `tx0/secrets:cloudinary-url` | error | security, secrets, cwe-798 | A Cloudinary URL with its API secret is written into the file |
+| default | `tx0/secrets:contentful-token` | error | security, secrets, cwe-798 | A Contentful management token is written into the file |
+| default | `tx0/secrets:databricks-token` | error | security, secrets, cwe-798 | A Databricks personal access token is written into the file |
+| default | `tx0/secrets:dbt-cloud-token` | error | security, secrets, cwe-798 | A dbt Cloud token is written into the file |
+| default | `tx0/secrets:defined-networking-key` | error | security, secrets, cwe-798 | A Defined Networking API key is written into the file |
+| default | `tx0/secrets:digitalocean-token` | error | security, secrets, cwe-798 | A DigitalOcean token is written into the file |
+| default | `tx0/secrets:discord-webhook` | error | security, secrets, cwe-798 | A Discord webhook URL is written into the file |
+| default | `tx0/secrets:dockerhub-token` | error | security, secrets, cwe-798 | A Docker Hub access token is written into the file |
+| default | `tx0/secrets:doppler-token` | error | security, secrets, cwe-798 | A Doppler token is written into the file |
+| default | `tx0/secrets:dropbox-token` | error | security, secrets, cwe-798 | A Dropbox access token is written into the file |
+| default | `tx0/secrets:duffel-token` | error | security, secrets, cwe-798 | A Duffel access token is written into the file |
+| default | `tx0/secrets:dynatrace-token` | error | security, secrets, cwe-798 | A Dynatrace API token is written into the file |
+| default | `tx0/secrets:easypost-api-key` | error | security, secrets, cwe-798 | An EasyPost API key is written into the file |
+| default | `tx0/secrets:facebook-access-token` | error | security, secrets, cwe-798 | A Facebook access token is written into the file |
+| default | `tx0/secrets:figma-token` | error | security, secrets, cwe-798 | A Figma personal access token is written into the file |
+| default | `tx0/secrets:firebase-cloud-messaging-key` | error | security, secrets, cwe-798 | A Firebase Cloud Messaging server key is written into the file |
+| default | `tx0/secrets:flutterwave-secret-key` | error | security, secrets, cwe-798 | A Flutterwave secret key is written into the file |
+| default | `tx0/secrets:flyio-token` | error | security, secrets, cwe-798 | A Fly.io access token is written into the file |
+| default | `tx0/secrets:frameio-token` | error | security, secrets, cwe-798 | A Frame.io developer token is written into the file |
+| default | `tx0/secrets:gcp-api-key` | error | security, secrets, cwe-798 | A Google API key is written into the file |
+| default | `tx0/secrets:gcp-oauth-access-token` | error | security, secrets, cwe-798 | A Google OAuth access token is written into the file |
+| default | `tx0/secrets:gcp-oauth-client-secret` | error | security, secrets, cwe-798 | A Google OAuth client secret is written into the file |
+| default | `tx0/secrets:gcp-service-account-key` | error | security, secrets, cwe-798 | A Google Cloud service account key is written into the file |
+| default | `tx0/secrets:github-app-token` | error | security, secrets, cwe-798 | A GitHub app installation token is written into the file |
+| default | `tx0/secrets:github-fine-grained-token` | error | security, secrets, cwe-798 | A GitHub fine-grained access token is written into the file |
+| default | `tx0/secrets:github-oauth-token` | error | security, secrets, cwe-798 | A GitHub OAuth access token is written into the file |
+| default | `tx0/secrets:github-personal-token` | error | security, secrets, cwe-798 | A GitHub personal access token is written into the file |
+| default | `tx0/secrets:github-refresh-token` | error | security, secrets, cwe-798 | A GitHub refresh token is written into the file |
+| default | `tx0/secrets:github-user-token` | error | security, secrets, cwe-798 | A GitHub user-to-server token is written into the file |
+| default | `tx0/secrets:gitlab-agent-token` | error | security, secrets, cwe-798 | A GitLab agent token is written into the file |
+| default | `tx0/secrets:gitlab-deploy-token` | error | security, secrets, cwe-798 | A GitLab deploy token is written into the file |
+| default | `tx0/secrets:gitlab-feed-token` | error | security, secrets, cwe-798 | A GitLab feed token is written into the file |
+| default | `tx0/secrets:gitlab-flag-token` | error | security, secrets, cwe-798 | A GitLab feature flag client token is written into the file |
+| default | `tx0/secrets:gitlab-job-token` | error | security, secrets, cwe-798 | A GitLab CI job token is written into the file |
+| default | `tx0/secrets:gitlab-mail-token` | error | security, secrets, cwe-798 | A GitLab incoming mail token is written into the file |
+| default | `tx0/secrets:gitlab-oauth-secret` | error | security, secrets, cwe-798 | A GitLab OAuth application secret is written into the file |
+| default | `tx0/secrets:gitlab-personal-token` | error | security, secrets, cwe-798 | A GitLab personal access token is written into the file |
+| default | `tx0/secrets:gitlab-runner-registration-token` | error | security, secrets, cwe-798 | A GitLab runner registration token is written into the file |
+| default | `tx0/secrets:gitlab-runner-token` | error | security, secrets, cwe-798 | A GitLab runner authentication token is written into the file |
+| default | `tx0/secrets:gitlab-scim-token` | error | security, secrets, cwe-798 | A GitLab SCIM token is written into the file |
+| default | `tx0/secrets:gitlab-trigger-token` | error | security, secrets, cwe-798 | A GitLab pipeline trigger token is written into the file |
+| default | `tx0/secrets:google-chat-webhook` | error | security, secrets, cwe-798 | A Google Chat webhook URL is written into the file |
+| default | `tx0/secrets:grafana-cloud-token` | error | security, secrets, cwe-798 | A Grafana Cloud token is written into the file |
+| default | `tx0/secrets:grafana-service-account-token` | error | security, secrets, cwe-798 | A Grafana service account token is written into the file |
+| default | `tx0/secrets:groq-api-key` | error | security, secrets, cwe-798 | A Groq API key is written into the file |
+| default | `tx0/secrets:harness-token` | error | security, secrets, cwe-798 | A Harness access token is written into the file |
+| default | `tx0/secrets:heroku-api-key` | error | security, secrets, cwe-798 | A Heroku API key is written into the file |
+| default | `tx0/secrets:hubspot-token` | error | security, secrets, cwe-798 | A HubSpot private app token is written into the file |
+| default | `tx0/secrets:huggingface-token` | error | security, secrets, cwe-798 | A Hugging Face access token is written into the file |
+| default | `tx0/secrets:infracost-api-key` | error | security, secrets, cwe-798 | An Infracost API key is written into the file |
+| default | `tx0/secrets:jfrog-api-key` | error | security, secrets, cwe-798 | A JFrog API key is written into the file |
+| default | `tx0/secrets:langsmith-api-key` | error | security, secrets, cwe-798 | A LangSmith API key is written into the file |
+| default | `tx0/secrets:linear-api-key` | error | security, secrets, cwe-798 | A Linear API key is written into the file |
+| default | `tx0/secrets:linear-oauth-token` | error | security, secrets, cwe-798 | A Linear OAuth token is written into the file |
+| default | `tx0/secrets:mailchimp-api-key` | error | security, secrets, cwe-798 | A Mailchimp API key is written into the file |
+| default | `tx0/secrets:mapbox-secret-token` | error | security, secrets, cwe-798 | A Mapbox secret token is written into the file |
+| default | `tx0/secrets:neon-api-key` | error | security, secrets, cwe-798 | A Neon API key is written into the file |
+| default | `tx0/secrets:newrelic-insert-key` | error | security, secrets, cwe-798 | A New Relic insert key is written into the file |
+| default | `tx0/secrets:newrelic-user-key` | error | security, secrets, cwe-798 | A New Relic user API key is written into the file |
+| default | `tx0/secrets:notion-token` | error | security, secrets, cwe-798 | A Notion integration token is written into the file |
+| default | `tx0/secrets:npm-token` | error | security, secrets, cwe-798 | A npm access token is written into the file |
+| default | `tx0/secrets:onepassword-service-token` | error | security, secrets, cwe-798 | A 1Password service account token is written into the file |
+| default | `tx0/secrets:openai-api-key` | error | security, secrets, cwe-798 | An OpenAI API key is written into the file |
+| default | `tx0/secrets:perplexity-api-key` | error | security, secrets, cwe-798 | A Perplexity API key is written into the file |
+| default | `tx0/secrets:pinecone-api-key` | error | security, secrets, cwe-798 | A Pinecone API key is written into the file |
+| default | `tx0/secrets:plaid-access-token` | error | security, secrets, cwe-798 | A Plaid access token is written into the file |
+| default | `tx0/secrets:planetscale-password` | error | security, secrets, cwe-798 | A PlanetScale database password is written into the file |
+| default | `tx0/secrets:planetscale-token` | error | security, secrets, cwe-798 | A PlanetScale service token is written into the file |
+| default | `tx0/secrets:postman-api-key` | error | security, secrets, cwe-798 | A Postman API key is written into the file |
+| default | `tx0/secrets:prefect-api-key` | error | security, secrets, cwe-798 | A Prefect API key is written into the file |
+| default | `tx0/secrets:private-key-base64` | error | security, secrets, cwe-321 | A base64-encoded private key is written into the file |
+| default | `tx0/secrets:private-key-dsa` | error | security, secrets, cwe-321 | A DSA private key is written into the file |
+| default | `tx0/secrets:private-key-ec` | error | security, secrets, cwe-321 | An EC private key is written into the file |
+| default | `tx0/secrets:private-key-openssh` | error | security, secrets, cwe-321 | An OpenSSH private key is written into the file |
+| default | `tx0/secrets:private-key-pgp` | error | security, secrets, cwe-321 | A PGP private key block is written into the file |
+| default | `tx0/secrets:private-key-pkcs8` | error | security, secrets, cwe-321 | A PKCS #8 private key is written into the file |
+| default | `tx0/secrets:private-key-putty` | error | security, secrets, cwe-321 | A PuTTY private key is written into the file |
+| default | `tx0/secrets:private-key-rsa` | error | security, secrets, cwe-321 | An RSA private key is written into the file |
+| default | `tx0/secrets:private-key-ssh2` | error | security, secrets, cwe-321 | An SSH2 private key is written into the file |
+| default | `tx0/secrets:pulumi-token` | error | security, secrets, cwe-798 | A Pulumi access token is written into the file |
+| default | `tx0/secrets:pypi-token` | error | security, secrets, cwe-798 | A PyPI upload token is written into the file |
+| default | `tx0/secrets:razorpay-live-key` | error | security, secrets, cwe-798 | A Razorpay live key is written into the file |
+| default | `tx0/secrets:readme-api-key` | error | security, secrets, cwe-798 | A ReadMe API key is written into the file |
+| default | `tx0/secrets:render-api-key` | error | security, secrets, cwe-798 | A Render API key is written into the file |
+| default | `tx0/secrets:replicate-token` | error | security, secrets, cwe-798 | A Replicate API token is written into the file |
+| default | `tx0/secrets:rubygems-api-key` | error | security, secrets, cwe-798 | A RubyGems API key is written into the file |
+| default | `tx0/secrets:scalingo-token` | error | security, secrets, cwe-798 | A Scalingo API token is written into the file |
+| default | `tx0/secrets:sendgrid-api-key` | error | security, secrets, cwe-798 | A SendGrid API key is written into the file |
+| default | `tx0/secrets:sentry-org-token` | error | security, secrets, cwe-798 | A Sentry organization token is written into the file |
+| default | `tx0/secrets:sentry-user-token` | error | security, secrets, cwe-798 | A Sentry user token is written into the file |
+| default | `tx0/secrets:shippo-token` | error | security, secrets, cwe-798 | A Shippo API token is written into the file |
+| default | `tx0/secrets:shopify-access-token` | error | security, secrets, cwe-798 | A Shopify access token is written into the file |
+| default | `tx0/secrets:shopify-shared-secret` | error | security, secrets, cwe-798 | A Shopify shared secret is written into the file |
+| default | `tx0/secrets:slack-app-token` | error | security, secrets, cwe-798 | A Slack app-level token is written into the file |
+| default | `tx0/secrets:slack-bot-token` | error | security, secrets, cwe-798 | A Slack bot token is written into the file |
+| default | `tx0/secrets:slack-config-token` | error | security, secrets, cwe-798 | A Slack configuration token is written into the file |
+| default | `tx0/secrets:slack-legacy-token` | error | security, secrets, cwe-798 | A Slack legacy workspace token is written into the file |
+| default | `tx0/secrets:slack-refresh-token` | error | security, secrets, cwe-798 | A Slack refresh token is written into the file |
+| default | `tx0/secrets:slack-user-token` | error | security, secrets, cwe-798 | A Slack user token is written into the file |
+| default | `tx0/secrets:slack-webhook` | error | security, secrets, cwe-798 | A Slack incoming webhook URL is written into the file |
+| default | `tx0/secrets:slack-workflow-webhook` | error | security, secrets, cwe-798 | A Slack workflow webhook URL is written into the file |
+| default | `tx0/secrets:sourcegraph-token` | error | security, secrets, cwe-798 | A Sourcegraph access token is written into the file |
+| default | `tx0/secrets:square-access-token` | error | security, secrets, cwe-798 | A Square access token is written into the file |
+| default | `tx0/secrets:square-legacy-token` | error | security, secrets, cwe-798 | A Square legacy access token is written into the file |
+| default | `tx0/secrets:square-oauth-secret` | error | security, secrets, cwe-798 | A Square OAuth secret is written into the file |
+| default | `tx0/secrets:stripe-live-restricted-key` | error | security, secrets, cwe-798 | A Stripe live restricted key is written into the file |
+| default | `tx0/secrets:stripe-live-secret-key` | error | security, secrets, cwe-798 | A Stripe live secret key is written into the file |
+| default | `tx0/secrets:stripe-webhook-secret` | error | security, secrets, cwe-798 | A Stripe webhook signing secret is written into the file |
+| default | `tx0/secrets:supabase-secret-key` | error | security, secrets, cwe-798 | A Supabase secret API key is written into the file |
+| default | `tx0/secrets:supabase-token` | error | security, secrets, cwe-798 | A Supabase access token is written into the file |
+| default | `tx0/secrets:tailscale-key` | error | security, secrets, cwe-798 | A Tailscale key is written into the file |
+| default | `tx0/secrets:tavily-api-key` | error | security, secrets, cwe-798 | A Tavily API key is written into the file |
+| default | `tx0/secrets:teamcity-token` | error | security, secrets, cwe-798 | A TeamCity access token is written into the file |
+| default | `tx0/secrets:telegram-bot-token` | error | security, secrets, cwe-798 | A Telegram bot token is written into the file |
+| default | `tx0/secrets:terraform-cloud-token` | error | security, secrets, cwe-798 | A Terraform Cloud API token is written into the file |
+| default | `tx0/secrets:twitter-bearer-token` | error | security, secrets, cwe-798 | An X (Twitter) bearer token is written into the file |
+| default | `tx0/secrets:typeform-token` | error | security, secrets, cwe-798 | A Typeform personal token is written into the file |
+| default | `tx0/secrets:vault-batch-token` | error | security, secrets, cwe-798 | A HashiCorp Vault batch token is written into the file |
+| default | `tx0/secrets:vault-service-token` | error | security, secrets, cwe-798 | A HashiCorp Vault service token is written into the file |
+| default | `tx0/secrets:xai-api-key` | error | security, secrets, cwe-798 | A xAI API key is written into the file |
+| recommended | `tx0/secrets:adobe-client-secret` | error | security, secrets, cwe-798 | An Adobe client secret is written into the file |
+| recommended | `tx0/secrets:adyen-api-key` | error | security, secrets, cwe-798 | An Adyen API key is written into the file |
+| recommended | `tx0/secrets:agora-certificate` | error | security, secrets, cwe-798 | An Agora app certificate is written into the file |
+| recommended | `tx0/secrets:akamai-client-token` | error | security, secrets, cwe-798 | An Akamai EdgeGrid credential is written into the file |
+| recommended | `tx0/secrets:alchemy-api-key` | error | security, secrets, cwe-798 | An Alchemy API key is written into the file |
+| recommended | `tx0/secrets:algolia-admin-key` | error | security, secrets, cwe-798 | An Algolia admin API key is written into the file |
+| recommended | `tx0/secrets:alibaba-access-key-id` | error | security, secrets, cwe-798 | An Alibaba Cloud AccessKey ID is written into the file |
+| recommended | `tx0/secrets:amplitude-api-key` | error | security, secrets, cwe-798 | An Amplitude API key is written into the file |
+| recommended | `tx0/secrets:amqp-url-password` | error | security, secrets, cwe-798 | A password in an AMQP URL is written into the file |
+| recommended | `tx0/secrets:artifactory-api-key` | error | security, secrets, cwe-798 | An Artifactory API key is written into the file |
+| recommended | `tx0/secrets:asana-token` | error | security, secrets, cwe-798 | An Asana personal access token is written into the file |
+| recommended | `tx0/secrets:assemblyai-api-key` | error | security, secrets, cwe-798 | An AssemblyAI API key is written into the file |
+| recommended | `tx0/secrets:auth0-client-secret` | error | security, secrets, cwe-798 | An Auth0 client secret is written into the file |
+| recommended | `tx0/secrets:aws-secret-access-key` | error | security, secrets, cwe-798 | An AWS secret access key is written into the file |
+| recommended | `tx0/secrets:aws-temporary-access-key-id` | error | security, secrets, cwe-798 | An AWS temporary access key ID is written into the file |
+| recommended | `tx0/secrets:azure-container-registry-password` | error | security, secrets, cwe-798 | An Azure Container Registry password is written into the file |
+| recommended | `tx0/secrets:azure-devops-token` | error | security, secrets, cwe-798 | An Azure DevOps personal access token is written into the file |
+| recommended | `tx0/secrets:azure-openai-api-key` | error | security, secrets, cwe-798 | An Azure OpenAI API key is written into the file |
+| recommended | `tx0/secrets:azure-sas-token` | error | security, secrets, cwe-798 | An Azure shared access signature is written into the file |
+| recommended | `tx0/secrets:azure-search-admin-key` | error | security, secrets, cwe-798 | An Azure AI Search admin key is written into the file |
+| recommended | `tx0/secrets:basic-auth-header` | error | security, secrets, cwe-798 | A password in a basic authentication header is written into the file |
+| recommended | `tx0/secrets:binance-api-secret` | error | security, secrets, cwe-798 | A Binance API secret is written into the file |
+| recommended | `tx0/secrets:bing-maps-key` | error | security, secrets, cwe-798 | A Bing Maps key is written into the file |
+| recommended | `tx0/secrets:bitbucket-client-secret` | error | security, secrets, cwe-798 | A Bitbucket client secret is written into the file |
+| recommended | `tx0/secrets:bitly-token` | error | security, secrets, cwe-798 | A Bitly access token is written into the file |
+| recommended | `tx0/secrets:box-client-secret` | error | security, secrets, cwe-798 | A Box client secret is written into the file |
+| recommended | `tx0/secrets:braintree-sandbox-token` | error | security, secrets, cwe-798 | A Braintree sandbox access token is written into the file |
+| recommended | `tx0/secrets:braze-api-key` | error | security, secrets, cwe-798 | A Braze API key is written into the file |
+| recommended | `tx0/secrets:bugsnag-api-key` | error | security, secrets, cwe-798 | A Bugsnag API key is written into the file |
+| recommended | `tx0/secrets:clickhouse-url-password` | error | security, secrets, cwe-798 | A password in a ClickHouse URL is written into the file |
+| recommended | `tx0/secrets:cloudflare-api-token` | error | security, secrets, cwe-798 | A Cloudflare API token is written into the file |
+| recommended | `tx0/secrets:cloudflare-origin-ca-key` | error | security, secrets, cwe-798 | A Cloudflare origin CA key is written into the file |
+| recommended | `tx0/secrets:cloudinary-api-secret` | error | security, secrets, cwe-798 | A Cloudinary API secret is written into the file |
+| recommended | `tx0/secrets:codecov-token` | error | security, secrets, cwe-798 | A Codecov upload token is written into the file |
+| recommended | `tx0/secrets:cohere-api-key` | error | security, secrets, cwe-798 | A Cohere API key is written into the file |
+| recommended | `tx0/secrets:connection-string-password` | error | security, secrets, cwe-798 | A password in a connection string is written into the file |
+| recommended | `tx0/secrets:consul-token` | error | security, secrets, cwe-798 | A Consul ACL token is written into the file |
+| recommended | `tx0/secrets:contentful-delivery-token` | error | security, secrets, cwe-798 | A Contentful delivery token is written into the file |
+| recommended | `tx0/secrets:cratesio-token` | error | security, secrets, cwe-798 | A crates.io API token is written into the file |
+| recommended | `tx0/secrets:datadog-api-key` | error | security, secrets, cwe-798 | A Datadog API key is written into the file |
+| recommended | `tx0/secrets:datadog-app-key` | error | security, secrets, cwe-798 | A Datadog application key is written into the file |
+| recommended | `tx0/secrets:datocms-token` | error | security, secrets, cwe-798 | A DatoCMS API token is written into the file |
+| recommended | `tx0/secrets:deepgram-api-key` | error | security, secrets, cwe-798 | A Deepgram API key is written into the file |
+| recommended | `tx0/secrets:deepseek-api-key` | error | security, secrets, cwe-798 | A DeepSeek API key is written into the file |
+| recommended | `tx0/secrets:discord-bot-token` | error | security, secrets, cwe-798 | A Discord bot token is written into the file |
+| recommended | `tx0/secrets:docker-registry-auth` | error | security, secrets, cwe-798 | A registry password in a Docker client configuration is written into the file |
+| recommended | `tx0/secrets:dropbox-app-secret` | error | security, secrets, cwe-798 | A Dropbox app secret is written into the file |
+| recommended | `tx0/secrets:duo-secret-key` | error | security, secrets, cwe-798 | A Duo secret key is written into the file |
+| recommended | `tx0/secrets:etherscan-api-key` | error | security, secrets, cwe-798 | An Etherscan API key is written into the file |
+| recommended | `tx0/secrets:etsy-api-key` | error | security, secrets, cwe-798 | An Etsy API key is written into the file |
+| recommended | `tx0/secrets:facebook-app-secret` | error | security, secrets, cwe-798 | A Facebook app secret is written into the file |
+| recommended | `tx0/secrets:fastly-api-token` | error | security, secrets, cwe-798 | A Fastly API token is written into the file |
+| recommended | `tx0/secrets:fauna-secret` | error | security, secrets, cwe-798 | A Fauna secret is written into the file |
+| recommended | `tx0/secrets:firebase-database-secret` | error | security, secrets, cwe-798 | A Firebase database secret is written into the file |
+| recommended | `tx0/secrets:freshdesk-api-key` | error | security, secrets, cwe-798 | A Freshdesk API key is written into the file |
+| recommended | `tx0/secrets:ftp-url-password` | error | security, secrets, cwe-798 | A password in an FTP URL is written into the file |
+| recommended | `tx0/secrets:gcp-oauth-refresh-token` | error | security, secrets, cwe-798 | A Google OAuth refresh token is written into the file |
+| recommended | `tx0/secrets:github-client-secret` | error | security, secrets, cwe-798 | A GitHub OAuth client secret is written into the file |
+| recommended | `tx0/secrets:gitlab-legacy-token` | error | security, secrets, cwe-798 | A GitLab token is written into the file |
+| recommended | `tx0/secrets:gocardless-token` | error | security, secrets, cwe-798 | A GoCardless access token is written into the file |
+| recommended | `tx0/secrets:google-client-secret` | error | security, secrets, cwe-798 | A Google OAuth client secret of the legacy kind is written into the file |
+| recommended | `tx0/secrets:grafana-legacy-api-key` | error | security, secrets, cwe-798 | A Grafana API key is written into the file |
+| recommended | `tx0/secrets:here-api-key` | error | security, secrets, cwe-798 | A HERE API key is written into the file |
+| recommended | `tx0/secrets:heroku-legacy-key` | error | security, secrets, cwe-798 | A Heroku API key of the legacy kind is written into the file |
+| recommended | `tx0/secrets:honeycomb-api-key` | error | security, secrets, cwe-798 | A Honeycomb API key is written into the file |
+| recommended | `tx0/secrets:http-url-password` | error | security, secrets, cwe-798 | A password in an HTTP URL is written into the file |
+| recommended | `tx0/secrets:hubspot-api-key` | error | security, secrets, cwe-798 | A HubSpot API key is written into the file |
+| recommended | `tx0/secrets:infura-project-secret` | error | security, secrets, cwe-798 | An Infura project secret is written into the file |
+| recommended | `tx0/secrets:instagram-token` | error | security, secrets, cwe-798 | An Instagram access token is written into the file |
+| recommended | `tx0/secrets:intercom-token` | error | security, secrets, cwe-798 | An Intercom access token is written into the file |
+| recommended | `tx0/secrets:jdbc-password` | error | security, secrets, cwe-798 | A password in a JDBC URL is written into the file |
+| recommended | `tx0/secrets:jenkins-api-token` | error | security, secrets, cwe-798 | A Jenkins API token is written into the file |
+| recommended | `tx0/secrets:jfrog-reference-token` | error | security, secrets, cwe-798 | A JFrog reference token is written into the file |
+| recommended | `tx0/secrets:jira-api-token` | error | security, secrets, cwe-798 | A Jira API token is written into the file |
+| recommended | `tx0/secrets:jumpcloud-api-key` | error | security, secrets, cwe-798 | A JumpCloud API key is written into the file |
+| recommended | `tx0/secrets:jwt` | error | security, secrets, cwe-798 | A JSON Web Token is written into the file |
+| recommended | `tx0/secrets:kaggle-api-key` | error | security, secrets, cwe-798 | A Kaggle API key is written into the file |
+| recommended | `tx0/secrets:launchdarkly-key` | error | security, secrets, cwe-798 | A LaunchDarkly API or SDK key is written into the file |
+| recommended | `tx0/secrets:ldap-url-password` | error | security, secrets, cwe-798 | A password in an LDAP URL is written into the file |
+| recommended | `tx0/secrets:linkedin-client-secret` | error | security, secrets, cwe-798 | A LinkedIn client secret is written into the file |
+| recommended | `tx0/secrets:logdna-ingestion-key` | error | security, secrets, cwe-798 | A Mezmo ingestion key is written into the file |
+| recommended | `tx0/secrets:loggly-token` | error | security, secrets, cwe-798 | A Loggly customer token is written into the file |
+| recommended | `tx0/secrets:mailgun-api-key` | error | security, secrets, cwe-798 | A Mailgun API key is written into the file |
+| recommended | `tx0/secrets:mailgun-key` | error | security, secrets, cwe-798 | A Mailgun private API key is written into the file |
+| recommended | `tx0/secrets:mailjet-secret` | error | security, secrets, cwe-798 | A Mailjet API secret is written into the file |
+| recommended | `tx0/secrets:mandrill-api-key` | error | security, secrets, cwe-798 | A Mandrill API key is written into the file |
+| recommended | `tx0/secrets:mapbox-token` | error | security, secrets, cwe-798 | A Mapbox token is written into the file |
+| recommended | `tx0/secrets:meilisearch-master-key` | error | security, secrets, cwe-798 | A Meilisearch master key is written into the file |
+| recommended | `tx0/secrets:messagebird-api-key` | error | security, secrets, cwe-798 | A MessageBird API key is written into the file |
+| recommended | `tx0/secrets:mistral-api-key` | error | security, secrets, cwe-798 | A Mistral API key is written into the file |
+| recommended | `tx0/secrets:mixpanel-secret` | error | security, secrets, cwe-798 | A Mixpanel API secret is written into the file |
+| recommended | `tx0/secrets:mollie-api-key` | error | security, secrets, cwe-798 | A Mollie API key is written into the file |
+| recommended | `tx0/secrets:mongodb-url-password` | error | security, secrets, cwe-798 | A password in a MongoDB URL is written into the file |
+| recommended | `tx0/secrets:mqtt-url-password` | error | security, secrets, cwe-798 | A password in an MQTT URL is written into the file |
+| recommended | `tx0/secrets:mysql-url-password` | error | security, secrets, cwe-798 | A password in a MySQL URL is written into the file |
+| recommended | `tx0/secrets:nats-url-password` | error | security, secrets, cwe-798 | A password in a NATS URL is written into the file |
+| recommended | `tx0/secrets:netlify-token` | error | security, secrets, cwe-798 | A Netlify personal access token is written into the file |
+| recommended | `tx0/secrets:netrc-password` | error | security, secrets, cwe-798 | A password in a netrc entry is written into the file |
+| recommended | `tx0/secrets:newrelic-license-key` | error | security, secrets, cwe-798 | A New Relic license key is written into the file |
+| recommended | `tx0/secrets:nomad-token` | error | security, secrets, cwe-798 | A Nomad ACL token is written into the file |
+| recommended | `tx0/secrets:npm-legacy-token` | error | security, secrets, cwe-798 | A npm token is written into the file |
+| recommended | `tx0/secrets:npm-registry-auth` | error | security, secrets, cwe-798 | A npm registry credential is written into the file |
+| recommended | `tx0/secrets:nuget-api-key` | error | security, secrets, cwe-798 | A NuGet API key is written into the file |
+| recommended | `tx0/secrets:octopus-api-key` | error | security, secrets, cwe-798 | An Octopus Deploy API key is written into the file |
+| recommended | `tx0/secrets:okta-api-token` | error | security, secrets, cwe-798 | An Okta API token in an authorization header is written into the file |
+| recommended | `tx0/secrets:okta-token` | error | security, secrets, cwe-798 | An Okta API token assigned to a name is written into the file |
+| recommended | `tx0/secrets:onelogin-client-secret` | error | security, secrets, cwe-798 | An OneLogin client secret is written into the file |
+| recommended | `tx0/secrets:openweather-api-key` | error | security, secrets, cwe-798 | An OpenWeather API key is written into the file |
+| recommended | `tx0/secrets:opsgenie-api-key` | error | security, secrets, cwe-798 | An Opsgenie API key is written into the file |
+| recommended | `tx0/secrets:oracle-url-password` | error | security, secrets, cwe-798 | A password in an Oracle URL is written into the file |
+| recommended | `tx0/secrets:pagerduty-api-key` | error | security, secrets, cwe-798 | A PagerDuty API key is written into the file |
+| recommended | `tx0/secrets:paypal-client-secret` | error | security, secrets, cwe-798 | A PayPal client secret is written into the file |
+| recommended | `tx0/secrets:plaid-sandbox-token` | error | security, secrets, cwe-798 | A Plaid sandbox access token is written into the file |
+| recommended | `tx0/secrets:plivo-auth-token` | error | security, secrets, cwe-798 | A Plivo auth token is written into the file |
+| recommended | `tx0/secrets:postgres-url-password` | error | security, secrets, cwe-798 | A password in a PostgreSQL URL is written into the file |
+| recommended | `tx0/secrets:postmark-token` | error | security, secrets, cwe-798 | A Postmark server token is written into the file |
+| recommended | `tx0/secrets:private-key-encrypted` | error | security, secrets, cwe-321 | A passphrase-protected private key is written into the file |
+| recommended | `tx0/secrets:pubnub-secret-key` | error | security, secrets, cwe-798 | A PubNub secret key is written into the file |
+| recommended | `tx0/secrets:pusher-secret` | error | security, secrets, cwe-798 | A Pusher app secret is written into the file |
+| recommended | `tx0/secrets:quickbooks-client-secret` | error | security, secrets, cwe-798 | A QuickBooks client secret is written into the file |
+| recommended | `tx0/secrets:razorpay-test-key` | error | security, secrets, cwe-798 | A Razorpay test key is written into the file |
+| recommended | `tx0/secrets:recurly-api-key` | error | security, secrets, cwe-798 | A Recurly API key is written into the file |
+| recommended | `tx0/secrets:reddit-client-secret` | error | security, secrets, cwe-798 | A Reddit client secret is written into the file |
+| recommended | `tx0/secrets:redis-url-password` | error | security, secrets, cwe-798 | A password in a Redis URL is written into the file |
+| recommended | `tx0/secrets:resend-api-key` | error | security, secrets, cwe-798 | A Resend API key is written into the file |
+| recommended | `tx0/secrets:rollbar-token` | error | security, secrets, cwe-798 | A Rollbar access token is written into the file |
+| recommended | `tx0/secrets:salesforce-security-token` | error | security, secrets, cwe-798 | A Salesforce security token is written into the file |
+| recommended | `tx0/secrets:sanity-token` | error | security, secrets, cwe-798 | A Sanity API token is written into the file |
+| recommended | `tx0/secrets:scaleway-access-key` | error | security, secrets, cwe-798 | A Scaleway access key is written into the file |
+| recommended | `tx0/secrets:segment-write-key` | error | security, secrets, cwe-798 | A Segment write key is written into the file |
+| recommended | `tx0/secrets:sentry-auth-token` | error | security, secrets, cwe-798 | A Sentry auth token is written into the file |
+| recommended | `tx0/secrets:shopify-legacy-password` | error | security, secrets, cwe-798 | A Shopify private app password is written into the file |
+| recommended | `tx0/secrets:shortcut-api-token` | error | security, secrets, cwe-798 | A Shortcut API token is written into the file |
+| recommended | `tx0/secrets:slack-signing-secret` | error | security, secrets, cwe-798 | A Slack signing secret is written into the file |
+| recommended | `tx0/secrets:smtp-url-password` | error | security, secrets, cwe-798 | A password in an SMTP URL is written into the file |
+| recommended | `tx0/secrets:snowflake-url-password` | error | security, secrets, cwe-798 | A password in a Snowflake URL is written into the file |
+| recommended | `tx0/secrets:snyk-token` | error | security, secrets, cwe-798 | A Snyk API token is written into the file |
+| recommended | `tx0/secrets:sparkpost-api-key` | error | security, secrets, cwe-798 | A SparkPost API key is written into the file |
+| recommended | `tx0/secrets:splunk-hec-token` | error | security, secrets, cwe-798 | A Splunk HTTP event collector token is written into the file |
+| recommended | `tx0/secrets:spotify-client-secret` | error | security, secrets, cwe-798 | A Spotify client secret is written into the file |
+| recommended | `tx0/secrets:sqlserver-url-password` | error | security, secrets, cwe-798 | A password in a SQL Server URL is written into the file |
+| recommended | `tx0/secrets:storyblok-token` | error | security, secrets, cwe-798 | A Storyblok access token is written into the file |
+| recommended | `tx0/secrets:stripe-legacy-key` | error | security, secrets, cwe-798 | A Stripe key is written into the file |
+| recommended | `tx0/secrets:stripe-test-secret-key` | error | security, secrets, cwe-798 | A Stripe test secret key is written into the file |
+| recommended | `tx0/secrets:sumologic-access-key` | error | security, secrets, cwe-798 | A Sumo Logic access key is written into the file |
+| recommended | `tx0/secrets:teams-webhook` | error | security, secrets, cwe-798 | A Microsoft Teams webhook URL is written into the file |
+| recommended | `tx0/secrets:tencent-secret-id` | error | security, secrets, cwe-798 | A Tencent Cloud SecretId is written into the file |
+| recommended | `tx0/secrets:testpypi-token` | error | security, secrets, cwe-798 | A TestPyPI upload token is written into the file |
+| recommended | `tx0/secrets:tmdb-api-key` | error | security, secrets, cwe-798 | A TMDB API key is written into the file |
+| recommended | `tx0/secrets:together-api-key` | error | security, secrets, cwe-798 | A Together AI API key is written into the file |
+| recommended | `tx0/secrets:tomtom-api-key` | error | security, secrets, cwe-798 | A TomTom API key is written into the file |
+| recommended | `tx0/secrets:travis-token` | error | security, secrets, cwe-798 | A Travis CI token is written into the file |
+| recommended | `tx0/secrets:trello-token` | error | security, secrets, cwe-798 | A Trello API key or token is written into the file |
+| recommended | `tx0/secrets:twilio-api-key` | error | security, secrets, cwe-798 | A Twilio API key is written into the file |
+| recommended | `tx0/secrets:twilio-auth-token` | error | security, secrets, cwe-798 | A Twilio auth token is written into the file |
+| recommended | `tx0/secrets:twitch-client-secret` | error | security, secrets, cwe-798 | A Twitch client secret is written into the file |
+| recommended | `tx0/secrets:twitter-api-secret` | error | security, secrets, cwe-798 | An X (Twitter) API secret is written into the file |
+| recommended | `tx0/secrets:typesense-api-key` | error | security, secrets, cwe-798 | A Typesense API key is written into the file |
+| recommended | `tx0/secrets:vimeo-access-token` | error | security, secrets, cwe-798 | A Vimeo access token is written into the file |
+| recommended | `tx0/secrets:vonage-api-secret` | error | security, secrets, cwe-798 | A Vonage API secret is written into the file |
+| recommended | `tx0/secrets:wandb-api-key` | error | security, secrets, cwe-798 | A Weights & Biases API key is written into the file |
+| recommended | `tx0/secrets:woocommerce-key` | error | security, secrets, cwe-798 | A WooCommerce consumer key or secret is written into the file |
+| recommended | `tx0/secrets:yandex-api-key` | error | security, secrets, cwe-798 | A Yandex Cloud API key is written into the file |
+| recommended | `tx0/secrets:yelp-api-key` | error | security, secrets, cwe-798 | A Yelp API key is written into the file |
+| recommended | `tx0/secrets:zendesk-api-token` | error | security, secrets, cwe-798 | A Zendesk API token is written into the file |
+| recommended | `tx0/secrets:zoho-token` | error | security, secrets, cwe-798 | A Zoho OAuth token is written into the file |
+| strict | `tx0/secrets:bearer-token` | warning | security, secrets, cwe-798 | A bearer token in an authorization header is written into the file |
+| strict | `tx0/secrets:hardcoded-api-key` | warning | security, secrets, cwe-798 | An API key is written into the file |
+| strict | `tx0/secrets:hardcoded-password` | warning | security, secrets, cwe-798 | A password is written into the file |
+| strict | `tx0/secrets:hardcoded-private-key` | warning | security, secrets, cwe-798 | A private key value is written into the file |
+| strict | `tx0/secrets:hardcoded-secret` | warning | security, secrets, cwe-798 | A secret is written into the file |
+| strict | `tx0/secrets:hardcoded-token` | warning | security, secrets, cwe-798 | A token is written into the file |
+
+## SQL
+
+### Security
+
+| Tier | Rule | Level | Tags | Finds |
+|---|---|---|---|---|
+| recommended | `tx0/sql:dynamic-sql-injection` | error | security, cwe-89 | dynamic SQL is built by concatenating a routine parameter into the statement text |
+| recommended | `tx0/sql:format-unquoted-value` | error | security, cwe-89 | dynamic SQL built with `format` pastes a value with `%s` instead of quoting it with `%L` or `%I` |
+| recommended | `tx0/sql:grant-to-public` | warning | security, cwe-732 | a privilege is granted to `PUBLIC`, that is to every user |
+| recommended | `tx0/sql:hardcoded-password` | error | security, cwe-798 | a user, login or role is created or changed with a password written in the script |
+| recommended | `tx0/sql:security-definer-search-path` | error | security, cwe-426 | a PostgreSQL `SECURITY DEFINER` routine does not set its own `search_path` |
+| recommended | `tx0/sql:shell-command-procedure` | error | security, cwe-78 | SQL Server runs or enables operating system commands through `xp_cmdshell` |
+| recommended | `tx0/sql:trustworthy-database` | error | security, cwe-250 | a SQL Server database is marked `TRUSTWORTHY`, which lets its code act on the whole server |
+| strict | `tx0/sql:ad-hoc-remote-query` | warning | security, cwe-798 | a query connects to another data source with `OPENROWSET` or `OPENDATASOURCE` |
+| strict | `tx0/sql:automation-procedure` | warning | security, cwe-250 | T-SQL calls OLE Automation or registry procedures, which act with the server's rights |
+| strict | `tx0/sql:exec-string-variable` | warning | security, cwe-89 | `EXEC` runs a string built in a variable instead of `sp_executesql` with parameters |
+| strict | `tx0/sql:grant-all-privileges` | warning | security, cwe-250 | `GRANT ALL` gives every privilege where a few would do |
+| strict | `tx0/sql:grant-with-grant-option` | warning | security, cwe-732 | a privilege is granted with the right to grant it to others |
+| strict | `tx0/sql:plaintext-password-column` | warning | security, cwe-256 | a table has a text column named as a password, which suggests passwords stored as typed |
+| strict | `tx0/sql:weak-hash` | warning | security, cwe-328 | a value is hashed with MD5 or SHA-1 |
+
+### Reliability
+
+| Tier | Rule | Level | Tags | Finds |
+|---|---|---|---|---|
+| default | `tx0/sql:aggregate-in-where` | error | bug | an aggregate function is used in `WHERE` or a join condition |
+| default | `tx0/sql:aggregate-without-group-by` | error | bug | a select list mixes aggregates with plain columns and the query has no `GROUP BY` |
+| default | `tx0/sql:application-error-range` | error | bug | `RAISE_APPLICATION_ERROR` is given an error number outside -20999 to -20000 |
+| default | `tx0/sql:arithmetic-with-null` | error | bug | an arithmetic or concatenation operand is the literal NULL, so the result is always NULL |
+| default | `tx0/sql:between-reversed-bounds` | error | bug | the lower bound of `BETWEEN` is greater than the upper bound, so the test is never true |
+| default | `tx0/sql:case-when-null` | error | bug | a simple `CASE` has a `WHEN NULL` branch, which is never taken |
+| default | `tx0/sql:coalesce-single-argument` | error | bug | `COALESCE` is called with one argument, so it has no fallback |
+| default | `tx0/sql:commit-in-trigger` | error | bug | a trigger commits or rolls back the transaction of the statement that fired it |
+| default | `tx0/sql:constant-assigned` | error | bug | a PL/SQL constant is assigned a value |
+| default | `tx0/sql:count-in-exists` | error | bug | `EXISTS` tests a query that aggregates without grouping, which always returns a row |
+| default | `tx0/sql:declaration-order` | error | bug | a MySQL `DECLARE` comes after a statement, or out of the order variables, cursors, handlers |
+| default | `tx0/sql:division-by-zero` | error | bug | a value is divided by the constant zero |
+| default | `tx0/sql:duplicate-column-definition` | error | bug | a table defines the same column twice |
+| default | `tx0/sql:duplicate-cte-name` | error | bug | two common table expressions of one `WITH` clause have the same name |
+| default | `tx0/sql:duplicate-exception-handler` | error | bug | two handlers of one block catch the same exception |
+| default | `tx0/sql:duplicate-if-condition` | error | bug | an `ELSIF` tests the same condition as an earlier branch, so it is never taken |
+| default | `tx0/sql:duplicate-insert-column` | error | bug | the column list of an `INSERT` names a column twice |
+| default | `tx0/sql:duplicate-set-column` | error | bug | a `SET` clause assigns the same column twice |
+| default | `tx0/sql:duplicate-table-alias` | error | bug | two tables of one `FROM` clause have the same alias or name |
+| default | `tx0/sql:duplicate-when-branch` | error | bug | a `CASE` tests the same condition twice, so the later branch is never taken |
+| default | `tx0/sql:empty-string-comparison` | error | bug | a value is compared with `''`, which Oracle treats as NULL, so the comparison is never true |
+| default | `tx0/sql:end-name-mismatch` | error | bug | the name after `END` differs from the name of the subprogram or package it ends |
+| default | `tx0/sql:executesql-non-unicode` | error | bug | `sp_executesql` is given its statement as a string literal without the `N` prefix |
+| default | `tx0/sql:format-argument-count` | error | bug | a `format` call or `RAISE` message has a different number of placeholders than arguments |
+| default | `tx0/sql:function-without-return` | error | bug | a function body has no `RETURN` statement |
+| default | `tx0/sql:identical-function-arguments` | error | bug | `NULLIF`, `COALESCE`, `NVL` or `ISNULL` is given the same expression twice |
+| default | `tx0/sql:identical-if-branches` | error | bug | the branches of an `IF` and its `ELSE` are the same code |
+| default | `tx0/sql:identical-operands` | error | bug | both operands of a comparison, logical or arithmetic operator are the same expression |
+| default | `tx0/sql:in-parameter-assigned` | error | bug | a PL/SQL `IN` parameter is assigned a value |
+| default | `tx0/sql:insert-select-column-count` | error | bug | the query of an `INSERT ... SELECT` returns a different number of columns than the column list names |
+| default | `tx0/sql:insert-value-count` | error | bug | a row of an `INSERT` has a different number of values than the column list has columns |
+| default | `tx0/sql:join-without-condition` | error | bug | a join other than a cross or natural join has no `ON` or `USING` condition |
+| default | `tx0/sql:label-mismatch` | error | bug | the label after `END LOOP` differs from the label of the loop |
+| default | `tx0/sql:legacy-outer-join` | error | bug | an outer join is written with `*=` or `=*`, which SQL Server no longer accepts |
+| default | `tx0/sql:legacy-raiserror` | error | bug | `RAISERROR` is written in the old form without parentheses, which SQL Server removed |
+| default | `tx0/sql:loop-index-assigned` | error | bug | the index of a numeric `FOR` loop is assigned inside the loop |
+| default | `tx0/sql:loop-without-exit` | error | bug | a loop has no way out: no exit, return, jump or raised error, and its condition is always true |
+| default | `tx0/sql:merge-without-terminator` | error | bug | a T-SQL `MERGE` statement does not end with `;` |
+| default | `tx0/sql:nested-aggregate` | error | bug | an aggregate function is applied to another aggregate of the same query |
+| default | `tx0/sql:not-in-null-literal` | error | bug | a `NOT IN` list holds NULL, so the test is never true |
+| default | `tx0/sql:not-null-variable-without-value` | error | bug | a PL/SQL `NOT NULL` variable or constant is declared without an initial value |
+| default | `tx0/sql:null-comparison` | error | bug | a value is compared with NULL using `=` or `<>`, which is never true |
+| default | `tx0/sql:others-handler-not-last` | error | bug | a `WHEN OTHERS` handler is followed by other handlers |
+| default | `tx0/sql:reraise-outside-handler` | error | bug | a bare `RAISE` or `THROW`, which raises the current error again, is outside an error handler |
+| default | `tx0/sql:return-value-in-procedure` | error | bug | a PL/SQL or MySQL procedure returns a value |
+| default | `tx0/sql:reverse-loop-bounds` | error | bug | a numeric `FOR` loop has its lower bound above its upper bound, so it never runs |
+| default | `tx0/sql:row-reference-in-statement-trigger` | error | bug | an Oracle statement-level trigger refers to `:NEW` or `:OLD` |
+| default | `tx0/sql:rownum-before-order` | error | bug | `ROWNUM` limits rows in the same query that sorts them, so the limit applies before the sort |
+| default | `tx0/sql:rownum-never-matches` | error | bug | a test such as `ROWNUM > 1` or `ROWNUM = 2` can never be true |
+| default | `tx0/sql:select-into-count-mismatch` | error | bug | a `SELECT ... INTO` selects a different number of values than it has variables |
+| default | `tx0/sql:set-operation-column-count` | error | bug | the queries of `UNION`, `INTERSECT` or `EXCEPT` return different numbers of columns |
+| default | `tx0/sql:string-addition` | error | bug | two strings are joined with `+` in a dialect where `+` adds numbers |
+| default | `tx0/sql:subquery-column-count` | error | bug | a single value is compared with a subquery that returns several columns |
+| default | `tx0/sql:undeclared-variable` | error | bug | a T-SQL variable is used in a batch or routine that does not declare it |
+| default | `tx0/sql:unreachable-code` | error | bug | a statement follows a `RETURN`, `RAISE`, `GOTO` or `EXIT` and never runs |
+| default | `tx0/sql:unterminated-before-with` | error | bug | a T-SQL statement starting with `WITH` or `THROW` follows a statement not ended by `;` |
+| default | `tx0/sql:values-row-length` | error | bug | the rows of a `VALUES` list have different numbers of values |
+| default | `tx0/sql:when-others-then-null` | error | bug | a `WHEN OTHERS` handler does nothing, so every error is silently discarded |
+| default | `tx0/sql:window-function-in-where` | error | bug | a window function is used in `WHERE`, where it cannot be computed |
+| recommended | `tx0/sql:ambiguous-column` | error | bug | an unqualified column exists in more than one table of the query |
+| recommended | `tx0/sql:ambiguous-date-literal` | warning | bug | a date literal in day-month or month-day order is read differently by session settings |
+| recommended | `tx0/sql:ansi-nulls-off` | warning | bug | `ANSI_NULLS` or `QUOTED_IDENTIFIER` is turned off, which is deprecated and changes comparisons |
+| recommended | `tx0/sql:cascade-removal` | warning | bug | `TRUNCATE` or `DROP` with `CASCADE` also removes dependent tables or objects |
+| recommended | `tx0/sql:case-statement-without-else` | warning | bug | a `CASE` statement has no `ELSE`, so an unmatched value raises an error |
+| recommended | `tx0/sql:coalesce-null-argument` | warning | bug | a fallback function such as `COALESCE` is given NULL as a fallback |
+| recommended | `tx0/sql:conversion-without-format` | warning | bug | a string is converted to a date without a format mask, so the session's settings decide |
+| recommended | `tx0/sql:cursor-not-closed` | warning | bug | a cursor is opened in a routine that never closes it |
+| recommended | `tx0/sql:duplicate-select-alias` | warning | bug | two columns of a select list have the same alias |
+| recommended | `tx0/sql:empty-catch-block` | warning | bug | a `CATCH` block is empty, so errors are silently discarded |
+| recommended | `tx0/sql:exception-swallowed` | warning | bug | a `WHEN OTHERS` handler neither raises the error again nor records it |
+| recommended | `tx0/sql:group-by-nonaggregated` | warning | bug | a selected column is neither grouped nor aggregated in a grouped query |
+| recommended | `tx0/sql:identical-case-results` | warning | bug | every branch of a `CASE` expression gives the same result |
+| recommended | `tx0/sql:identity-global` | warning | bug | `@@IDENTITY` is read, which may return an identity made by a trigger |
+| recommended | `tx0/sql:implicit-conversion` | warning | bug | a column is compared with a literal of another type, which forces a conversion |
+| recommended | `tx0/sql:in-null-literal` | warning | bug | an `IN` list holds NULL, which matches nothing |
+| recommended | `tx0/sql:in-subquery-outer-column` | warning | bug | the subquery of `IN` selects a column of the outer query instead of its own table |
+| recommended | `tx0/sql:join-condition-one-sided` | warning | bug | the condition of a join does not refer to the table being joined |
+| recommended | `tx0/sql:left-join-filtered-in-where` | warning | bug | a `WHERE` condition on the table of a `LEFT JOIN` removes the rows the join adds |
+| recommended | `tx0/sql:like-matches-everything` | warning | bug | a `LIKE` pattern of only `%` matches every value that is not NULL |
+| recommended | `tx0/sql:limit-without-order-in-change` | warning | bug | an `UPDATE` or `DELETE` limits its rows without `ORDER BY`, so which rows change is arbitrary |
+| recommended | `tx0/sql:mysql-utf8-charset` | warning | bug | a MySQL character set or collation is `utf8`, which holds only three bytes per character |
+| recommended | `tx0/sql:nolock-hint` | warning | bug | a query reads uncommitted data through `NOLOCK` or `READ UNCOMMITTED` |
+| recommended | `tx0/sql:not-in-nullable-subquery` | warning | bug | `NOT IN` tests a subquery whose column may be NULL, which makes the test never true |
+| recommended | `tx0/sql:not-null-column-without-default` | warning | bug | a `NOT NULL` column without a default is added to an existing table |
+| recommended | `tx0/sql:null-test-on-not-null-column` | warning | bug | `IS NULL` tests a column that the file declares `NOT NULL`, so the test is never true |
+| recommended | `tx0/sql:order-by-in-subquery` | warning | bug | a subquery, view or common table expression is ordered without a row limit, so the order is lost |
+| recommended | `tx0/sql:select-without-from-oracle` | warning | bug | an Oracle query has no `FROM` clause, which versions before 23 reject |
+| recommended | `tx0/sql:self-assignment` | warning | bug | a column or variable is assigned its own value |
+| recommended | `tx0/sql:string-type-without-length` | warning | bug | a T-SQL string or binary type has no length, so values are cut to 1 or 30 characters |
+| recommended | `tx0/sql:top-percent-order` | warning | bug | a view orders its rows with `TOP 100 PERCENT ... ORDER BY`, which SQL Server ignores |
+| recommended | `tx0/sql:transaction-control-in-function` | error | bug | a function commits or rolls back a transaction |
+| recommended | `tx0/sql:transaction-not-committed` | warning | bug | a routine begins a transaction and never commits or rolls it back |
+| recommended | `tx0/sql:trigger-returns-results` | warning | bug | a T-SQL trigger returns rows to the client of the statement that fired it |
+| recommended | `tx0/sql:trigger-single-row` | warning | bug | a T-SQL trigger reads `inserted` or `deleted` into a variable, as if one row changed |
+| recommended | `tx0/sql:unguarded-rollback` | warning | bug | a `CATCH` block rolls back without checking that a transaction is open |
+| recommended | `tx0/sql:unknown-table-reference` | error | bug | a column is qualified with a name that is not a table or alias of the query |
+| recommended | `tx0/sql:view-select-star` | warning | bug | a view selects `*`, whose columns are fixed when the view is created |
+| strict | `tx0/sql:delete-without-where` | warning | bug | a `DELETE` has no `WHERE` clause and removes every row |
+| strict | `tx0/sql:float-for-money` | warning | bug | a column named as an amount of money has a floating-point type |
+| strict | `tx0/sql:foreign-keys-disabled` | warning | bug | foreign key checks are turned off |
+| strict | `tx0/sql:global-cursor` | warning | bug | a T-SQL cursor is declared without `LOCAL` and is global to the session |
+| strict | `tx0/sql:global-temp-table` | warning | bug | a global temporary table shared by all sessions is used |
+| strict | `tx0/sql:isnumeric-function` | warning | bug | `ISNUMERIC` is used, which accepts strings that do not convert to a number |
+| strict | `tx0/sql:limit-without-order` | warning | bug | a query limits its rows without `ORDER BY`, so which rows it returns is arbitrary |
+| strict | `tx0/sql:mysql-storage-engine` | warning | bug | a MySQL table uses the `MyISAM` engine, which has no transactions |
+| strict | `tx0/sql:uncorrelated-exists` | warning | bug | an `EXISTS` filter of a query does not refer to the query, so it keeps all rows or none |
+| strict | `tx0/sql:unicode-literal-without-prefix` | warning | bug | a T-SQL string literal with characters outside ASCII has no `N` prefix |
+| strict | `tx0/sql:update-without-where` | warning | bug | an `UPDATE` has no `WHERE` clause and changes every row |
+
+### Maintainability
+
+| Tier | Rule | Level | Tags | Finds |
+|---|---|---|---|---|
+| recommended | `tx0/sql:like-without-wildcard` | warning | smell | a `LIKE` pattern has no wildcard, so it tests for equality |
+| recommended | `tx0/sql:unread-variable` | warning | smell | a local variable is assigned but its value is never read |
+| recommended | `tx0/sql:unused-cte` | warning | smell | a common table expression is defined but never used |
+| recommended | `tx0/sql:unused-cursor` | warning | smell | a cursor is declared but never used |
+| recommended | `tx0/sql:unused-exception` | warning | smell | an exception is declared but never raised or handled |
+| recommended | `tx0/sql:unused-variable` | warning | smell | a local variable is declared but never used |
+| strict | `tx0/sql:boolean-expression-complexity` | warning | maintainability | a condition combines more `AND` and `OR` operators than the configured maximum |
+| strict | `tx0/sql:boolean-literal-comparison` | warning | style | a value is compared with `TRUE` or `FALSE` |
+| strict | `tx0/sql:case-without-else` | warning | style | a `CASE` expression has no `ELSE`, so unmatched values give NULL |
+| strict | `tx0/sql:char-variable` | warning | smell | a PL/SQL variable or parameter is declared as `CHAR` or `VARCHAR` instead of `VARCHAR2` |
+| strict | `tx0/sql:column-count` | warning | maintainability | a table has more columns than the configured maximum |
+| strict | `tx0/sql:column-drop-or-rename` | warning | maintainability | a migration drops or renames a column that running code may still use |
+| strict | `tx0/sql:comma-join` | warning | style | tables are joined by commas in `FROM` |
+| strict | `tx0/sql:commented-out-code` | note | maintainability | a comment holds a statement that was commented out |
+| strict | `tx0/sql:console-output` | note | maintainability | stored code writes to `DBMS_OUTPUT` |
+| strict | `tx0/sql:constant-condition` | warning | smell | a condition compares two constants |
+| strict | `tx0/sql:cross-database-reference` | warning | maintainability | a table is named with its database or server |
+| strict | `tx0/sql:cyclomatic-complexity` | warning | maintainability | a routine has more paths through it than the configured maximum |
+| strict | `tx0/sql:deprecated-large-type` | warning | maintainability | a deprecated large object type such as `text`, `image` or `LONG` is used |
+| strict | `tx0/sql:double-negation` | warning | style | a condition is negated twice |
+| strict | `tx0/sql:drop-without-if-exists` | warning | maintainability | an object is dropped without `IF EXISTS` |
+| strict | `tx0/sql:empty-then-branch` | warning | style | the `THEN` branch of an `IF` does nothing and only its `ELSE` branch acts |
+| strict | `tx0/sql:enum-column` | warning | maintainability | a column has an `ENUM` type |
+| strict | `tx0/sql:error-variable-check` | warning | maintainability | errors are handled by testing `@@ERROR` instead of `TRY ... CATCH` |
+| strict | `tx0/sql:file-length` | warning | maintainability | a file has more lines of code than the configured maximum |
+| strict | `tx0/sql:goto-statement` | warning | maintainability | a `GOTO` statement jumps to a label |
+| strict | `tx0/sql:implicit-alias` | warning | style | a column alias is written without `AS` |
+| strict | `tx0/sql:inconsistent-not-equal` | note | style | a file writes not-equal both as `<>` and as `!=` |
+| strict | `tx0/sql:index-hint` | warning | maintainability | a query forces the choice of an index |
+| strict | `tx0/sql:insert-select-star` | warning | maintainability | an `INSERT` copies rows with `SELECT *`, matching columns by position |
+| strict | `tx0/sql:insert-without-columns` | warning | maintainability | an `INSERT` has no column list and relies on the order of the table's columns |
+| strict | `tx0/sql:join-count` | warning | maintainability | a query joins more tables than the configured maximum |
+| strict | `tx0/sql:keyword-case-mixed` | note | style | keywords are written in both upper and lower case in one file |
+| strict | `tx0/sql:line-length` | warning | style | a line is longer than the configured maximum |
+| strict | `tx0/sql:missing-end-name` | note | style | a PL/SQL subprogram ends without repeating its name |
+| strict | `tx0/sql:mixed-and-or` | warning | maintainability | `AND` and `OR` are mixed without parentheses |
+| strict | `tx0/sql:multiple-statements-per-line` | note | style | a line holds more than one statement |
+| strict | `tx0/sql:mysql-display-width` | warning | maintainability | a MySQL integer type has a display width, which is deprecated and limits nothing |
+| strict | `tx0/sql:negated-comparison` | warning | style | a comparison is negated instead of inverted |
+| strict | `tx0/sql:nested-case` | warning | maintainability | `CASE` expressions are nested deeper than the configured maximum |
+| strict | `tx0/sql:nesting-depth` | warning | maintainability | control statements are nested deeper than the configured maximum |
+| strict | `tx0/sql:parameter-count` | warning | maintainability | a routine takes more parameters than the configured maximum |
+| strict | `tx0/sql:positional-reference` | warning | maintainability | `ORDER BY` or `GROUP BY` refers to a column by its position |
+| strict | `tx0/sql:postgres-type-choice` | warning | maintainability | a PostgreSQL column uses `money`, `char(n)`, `timestamp` without time zone or `serial` |
+| strict | `tx0/sql:redundant-alias` | warning | style | a table is aliased to its own name |
+| strict | `tx0/sql:redundant-boolean-case` | warning | style | a `CASE` maps a condition to `TRUE` and `FALSE`, which the condition is already |
+| strict | `tx0/sql:return-count` | warning | maintainability | a routine has more `RETURN` statements than the configured maximum |
+| strict | `tx0/sql:rewrite-rule` | warning | maintainability | a PostgreSQL rewrite rule is created |
+| strict | `tx0/sql:routine-length` | warning | maintainability | a function, procedure or trigger has more lines of code than the configured maximum |
+| strict | `tx0/sql:set-rowcount` | warning | maintainability | `SET ROWCOUNT` limits the rows of every following statement |
+| strict | `tx0/sql:single-value-in-list` | warning | style | an `IN` list holds a single value |
+| strict | `tx0/sql:statement-without-terminator` | note | style | a T-SQL statement does not end with `;` |
+| strict | `tx0/sql:string-literal-alias` | warning | style | a column alias is written as a string literal |
+| strict | `tx0/sql:subquery-depth` | warning | maintainability | subqueries are nested deeper than the configured maximum |
+| strict | `tx0/sql:table-without-primary-key` | warning | maintainability | a table is created without a primary key |
+| strict | `tx0/sql:todo-comment` | note | maintainability | a comment marks work left to do |
+| strict | `tx0/sql:unqualified-column-in-join` | warning | maintainability | a query over several tables names a column without its table |
+| strict | `tx0/sql:unused-label` | warning | smell | a label is never referred to |
+| strict | `tx0/sql:unused-parameter` | warning | smell | a routine never uses one of its parameters |
+
+### Performance
+
+| Tier | Rule | Level | Tags | Finds |
+|---|---|---|---|---|
+| recommended | `tx0/sql:commit-in-loop` | warning | performance | a transaction is committed inside a loop |
+| recommended | `tx0/sql:count-for-existence` | warning | performance | rows are counted only to test whether any exist |
+| strict | `tx0/sql:blocking-index-creation` | warning | performance | a PostgreSQL index is created without `CONCURRENTLY`, which blocks writes to the table |
+| strict | `tx0/sql:bulk-collect-without-limit` | warning | performance | a `FETCH ... BULK COLLECT` loads every row of a cursor at once, without `LIMIT` |
+| strict | `tx0/sql:cursor-loop` | warning | performance | rows are changed one at a time in a loop over a cursor or query |
+| strict | `tx0/sql:distinct-in-subquery` | warning | performance | a subquery of `IN` or `EXISTS` removes duplicates that do not matter |
+| strict | `tx0/sql:distinct-with-group-by` | warning | performance | a grouped query also removes duplicates with `DISTINCT` |
+| strict | `tx0/sql:explicit-table-lock` | warning | performance | a whole table is locked explicitly |
+| strict | `tx0/sql:function-on-column` | warning | performance | a `WHERE` condition applies a function to a column before comparing it with a constant |
+| strict | `tx0/sql:having-without-aggregate` | warning | performance | a `HAVING` condition uses no aggregate and belongs in `WHERE` |
+| strict | `tx0/sql:large-in-list` | warning | performance | an `IN` list holds more values than the configured maximum |
+| strict | `tx0/sql:leading-wildcard-like` | warning | performance | a `LIKE` pattern starts with a wildcard, so no index on the column helps |
+| strict | `tx0/sql:missing-nocount` | warning | performance | a T-SQL procedure does not turn on `NOCOUNT` |
+| strict | `tx0/sql:or-in-join-condition` | warning | performance | a join condition combines comparisons with `OR` |
+| strict | `tx0/sql:random-order` | warning | performance | rows are sorted by a random value |
+| strict | `tx0/sql:schema-unqualified-procedure-call` | warning | performance | a T-SQL procedure is called without its schema |
+| strict | `tx0/sql:select-star` | warning | performance | a query selects `*` instead of the columns it needs |
+| strict | `tx0/sql:sqlite-autoincrement` | warning | performance | a SQLite key uses `AUTOINCREMENT`, which costs on every insert |
+| strict | `tx0/sql:system-procedure-prefix` | warning | performance | a T-SQL procedure is named with the `sp_` prefix of system procedures |
+| strict | `tx0/sql:waitfor-delay` | warning | performance | a statement waits for a fixed time with `WAITFOR DELAY` or `pg_sleep` |

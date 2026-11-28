@@ -108,7 +108,8 @@ fn ratio(long: Duration, short: Duration) -> f64 {
 /// if the time the rules add to parsing grows faster than linearly with the length of a
 /// chain, and names the rules that do.
 fn survives(pack: &LanguagePack, path: &str, texts: Texts) {
-    assert!(pack.handles(path), "{path}");
+    // A pack without extensions reads every file no other pack reads.
+    assert!(pack.handles(path) || pack.extensions.is_empty(), "{path}");
     let effective: Vec<Effective> = pack.rules.iter().map(|r| effective(r.as_ref())).collect();
     let rules: Vec<(&dyn Rule, &Effective)> =
         pack.rules.iter().map(AsRef::as_ref).zip(effective.iter()).collect();
@@ -254,4 +255,105 @@ fn javascript_and_typescript_rules_survive_long_chains() {
             texts
         });
     }
+}
+
+#[test]
+fn kotlin_rules_survive_long_chains() {
+    survives(&tx0_kotlin_rules::pack(), "a.kt", |n| {
+        let wrap = |e: &str| format!("fun f(a: Int): Any {{\n    return {e}\n}}\n");
+        let mut texts = binary_chains(&["+", "-", "*", "==", "<", "&&", "||", "?:", "or"], n, wrap);
+        texts.push(("literal sum".into(), wrap(&chain("1", "+", n))));
+        texts.push(("string sum".into(), wrap(&chain("\"s\"", "+", n))));
+        texts.push(("calls".into(), wrap(&postfix_chain("a", "()", n))));
+        texts.push(("members".into(), wrap(&postfix_chain("a", ".b", n))));
+        texts.push(("safe members".into(), wrap(&postfix_chain("a", "?.b", n))));
+        texts.push(("method calls".into(), wrap(&postfix_chain("a", ".b()", n))));
+        texts.push(("indexes".into(), wrap(&postfix_chain("a", "[0]", n))));
+        texts.push(("assertions".into(), wrap(&postfix_chain("a", "!!", n))));
+        texts.push(("parentheses".into(), wrap(&nested("(", "a", ")", n.min(NESTING)))));
+        texts
+    });
+}
+
+#[test]
+fn rust_rules_survive_long_chains() {
+    survives(&tx0_rust_rules::pack(), "a.rs", |n| {
+        let wrap = |e: &str| format!("fn f(a: i32) -> i32 {{\n    {e}\n}}\n");
+        let mut texts = binary_chains(&["+", "-", "*", "<<", "==", "|", "&&", "||"], n, wrap);
+        texts.push(("literal sum".into(), wrap(&chain("1", "+", n))));
+        texts.push(("calls".into(), wrap(&postfix_chain("a", "()", n))));
+        texts.push(("fields".into(), wrap(&postfix_chain("a", ".b", n))));
+        texts.push(("method calls".into(), wrap(&postfix_chain("a", ".b()", n))));
+        texts.push(("indexes".into(), wrap(&postfix_chain("a", "[0]", n))));
+        texts.push(("tries".into(), wrap(&postfix_chain("a", "?", n))));
+        texts.push(("parentheses".into(), wrap(&nested("(", "a", ")", n.min(NESTING)))));
+        texts
+    });
+}
+
+#[test]
+fn php_rules_survive_long_chains() {
+    survives(&tx0_php_rules::pack(), "a.php", |n| {
+        let wrap = |e: &str| format!("<?php\nfunction f($a) {{\n    return {e};\n}}\n");
+        let mut texts = binary_chains(&["+", "-", "*", ".", "==", "<", "&&", "||", "??"], n, |e| {
+            wrap(&e.replace('a', "$a"))
+        });
+        texts.push(("calls".into(), wrap(&postfix_chain("$a", "()", n))));
+        texts.push(("members".into(), wrap(&postfix_chain("$a", "->b", n))));
+        texts.push(("method calls".into(), wrap(&postfix_chain("$a", "->b()", n))));
+        texts.push(("indexes".into(), wrap(&postfix_chain("$a", "[0]", n))));
+        texts.push(("parentheses".into(), wrap(&nested("(", "$a", ")", n.min(NESTING)))));
+        texts
+    });
+}
+
+#[test]
+fn csharp_rules_survive_long_chains() {
+    survives(&tx0_csharp_rules::pack(), "A.cs", |n| {
+        let wrap = |e: &str| format!("class A {{\n  object F(int a) {{\n    return {e};\n  }}\n}}\n");
+        let mut texts = binary_chains(&["+", "-", "*", "<<", "==", "|", "&&", "||", "??"], n, wrap);
+        texts.push(("string sum".into(), wrap(&chain("\"s\"", "+", n))));
+        texts.push(("method calls".into(), wrap(&postfix_chain("a", ".B()", n))));
+        texts.push(("members".into(), wrap(&postfix_chain("a", ".B", n))));
+        texts.push(("indexes".into(), wrap(&postfix_chain("a", "[0]", n))));
+        texts.push(("parentheses".into(), wrap(&nested("(", "a", ")", n.min(NESTING)))));
+        texts
+    });
+}
+
+#[test]
+fn cpp_rules_survive_long_chains() {
+    survives(&tx0_cpp_rules::pack(), "a.cpp", |n| {
+        let wrap = |e: &str| format!("int f(int a, int *p) {{ return {e}; }}\n");
+        let mut texts = binary_chains(&["+", "-", "*", "<<", "==", "|", "&&", "||", ","], n, wrap);
+        texts.push(("calls".into(), wrap(&postfix_chain("a", "()", n))));
+        texts.push(("indexes".into(), wrap(&postfix_chain("p", "[0]", n))));
+        texts.push(("members".into(), wrap(&postfix_chain("a", ".b", n))));
+        texts.push(("parentheses".into(), wrap(&nested("(", "a", ")", n.min(NESTING)))));
+        texts
+    });
+}
+
+#[test]
+fn sql_rules_survive_long_chains() {
+    for pack in &tx0_sql_rules::packs() {
+        let Some(extension) = pack.extensions.first() else { continue };
+        let path = format!("a.{extension}");
+        survives(pack, &path, |n| {
+            let wrap = |e: &str| format!("SELECT {e} FROM t;\n");
+            let mut texts = binary_chains(&["+", "-", "*", "=", "<", "AND", "OR", "||"], n, wrap);
+            texts.push(("parentheses".into(), wrap(&nested("(", "a", ")", n.min(NESTING)))));
+            texts
+        });
+    }
+}
+
+#[test]
+fn secret_rules_survive_long_lines() {
+    survives(&tx0_secrets_rules::pack_with(tx0_secrets_rules::rules()), "a.env", |n| {
+        vec![
+            ("long line".into(), format!("KEY={}\n", "a".repeat(n * 4))),
+            ("many assignments".into(), (0..n).map(|i| format!("TOKEN_{i}=x{i}\n")).collect()),
+        ]
+    });
 }

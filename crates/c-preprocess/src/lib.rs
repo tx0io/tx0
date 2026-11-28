@@ -58,7 +58,8 @@
 //! Configuration comes from a [`Config`], built by hand or from a `compile_commands.json`
 //! entry ([`read_compile_commands`]), and a toolchain [`Profile`]: a built-in one for GCC
 //! on x86-64 Linux, or one recorded from an installed compiler. The compiler is never run
-//! while preprocessing.
+//! while preprocessing. The compiler's own headers, such as `stddef.h`, are [built
+//! in](builtin), for a configuration that names their directory.
 //!
 //! A [`Session`] holds the files read and a cache of headers. A header's output is cached
 //! under its content fingerprint, its path and the configuration, together with the
@@ -99,6 +100,7 @@
 #![allow(clippy::wildcard_imports)]
 
 mod assertion;
+pub mod builtin;
 mod cache;
 mod config;
 mod directive;
@@ -192,12 +194,11 @@ impl Default for Session {
 impl Session {
     #[must_use]
     pub fn new() -> Self {
-        Self {
-            interner: intern::Interner::new(),
-            files: files::Files::default(),
-            cache: cache::Cache::default(),
-            caching: true,
+        let mut files = files::Files::default();
+        for (name, text) in builtin::HEADERS {
+            files.add_overlay(&Path::new(builtin::BUILTIN_INCLUDE).join(name), Arc::from(text.as_bytes()));
         }
+        Self { interner: intern::Interner::new(), files, cache: cache::Cache::default(), caching: true }
     }
 
     /// Gives the text of a file, which takes precedence over the file system: for buffers

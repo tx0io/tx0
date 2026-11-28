@@ -1,0 +1,41 @@
+SOURCE_FILE 0..65
+  BLOCK 0..34
+    BEGIN_KW 0..5 "BEGIN"
+    STMT_LIST 8..28
+      IF_STMT 8..27
+        IF_KW 8..10 "IF"
+        BINARY_EXPR 11..16
+          NAME_REF 11..12
+            IDENT 11..12 "x"
+          GT 13..14 ">"
+          LITERAL 15..16
+            INT 15..16 "1"
+        STMT_LIST 21..27
+          ASSIGN_STMT 21..27
+            NAME_REF 21..22
+              IDENT 21..22 "y"
+            COLON_EQ 23..25 ":="
+            LITERAL 26..27
+              INT 26..27 "2"
+      SEMICOLON 27..28 ";"
+    END_KW 31..34 "END"
+  IF_STMT 35..37
+    IF_KW 35..37 "IF"
+    STMT_LIST 37..37
+  SEMICOLON 37..38 ";"
+  ERROR 39..42
+    END_KW 39..42 "END"
+  SEMICOLON 42..43 ";"
+  SLASH_SEP 44..45 "/"
+  BLOCK 46..61
+    BEGIN_KW 46..51 "BEGIN"
+    STMT_LIST 52..57
+      NULL_STMT 52..56
+        NULL_KW 52..56 "NULL"
+      SEMICOLON 56..57 ";"
+    END_KW 58..61 "END"
+  SEMICOLON 61..62 ";"
+  SLASH_SEP 63..64 "/"
+  EOF 65..65 ""
+error 37..38: expected a condition
+error 39..42: unexpected `END`

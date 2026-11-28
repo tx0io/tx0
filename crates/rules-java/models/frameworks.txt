@@ -1,0 +1,129 @@
+# Taint models of common Java frameworks and libraries.
+
+# Spring MVC and JAX-RS: parameters bound to the request.
+input-annotation RequestParam
+input-annotation PathVariable
+input-annotation RequestHeader
+input-annotation CookieValue
+input-annotation RequestBody
+input-annotation RequestPart
+input-annotation MatrixVariable
+input-annotation QueryParam
+input-annotation PathParam
+input-annotation FormParam
+input-annotation HeaderParam
+input-annotation CookieParam
+input-annotation MatrixParam
+input-type   MultipartFile
+input-type   WebRequest
+input-type   NativeWebRequest
+input-type   ServerHttpRequest
+input-type   ServerRequest
+propagate    WebRequest.getParameter*              receiver -> return
+propagate    WebRequest.getHeader*                 receiver -> return
+clean        WebRequest.getAttribute
+clean        WebRequest.getContextPath
+clean        WebRequest.getLocale
+clean        WebRequest.getUserPrincipal
+propagate    MultipartFile.getOriginalFilename     receiver -> return
+propagate    MultipartFile.getInputStream          receiver -> return
+propagate    MultipartFile.getBytes                receiver -> return
+propagate    MultipartFile.getName                 receiver -> return
+propagate    MultipartFile.getContentType          receiver -> return
+clean        MultipartFile.getSize
+clean        MultipartFile.isEmpty
+clean        MultipartFile.transferTo
+returns      MultipartFile.getOriginalFilename     String
+sink         RedirectView.<init>                   arg0 redirect
+sink         RedirectView.setUrl                   arg0 redirect
+sink         HttpHeaders.setLocation               arg0 redirect
+
+# JdbcTemplate and friends, JPA, Hibernate: the text of a query.
+sink         JdbcTemplate.query                    arg0 sql
+sink         JdbcTemplate.queryForObject           arg0 sql
+sink         JdbcTemplate.queryForList             arg0 sql
+sink         JdbcTemplate.queryForMap              arg0 sql
+sink         JdbcTemplate.queryForRowSet           arg0 sql
+sink         JdbcTemplate.queryForStream           arg0 sql
+sink         JdbcTemplate.update                   arg0 sql
+sink         JdbcTemplate.execute                  arg0 sql
+sink         JdbcTemplate.batchUpdate              arg0 sql
+sink         JdbcOperations.query                  arg0 sql
+sink         JdbcOperations.queryForObject         arg0 sql
+sink         JdbcOperations.queryForList           arg0 sql
+sink         JdbcOperations.update                 arg0 sql
+sink         JdbcOperations.execute                arg0 sql
+sink         NamedParameterJdbcTemplate.query      arg0 sql
+sink         NamedParameterJdbcTemplate.queryForObject arg0 sql
+sink         NamedParameterJdbcTemplate.queryForList arg0 sql
+sink         NamedParameterJdbcTemplate.update     arg0 sql
+sink         NamedParameterJdbcTemplate.execute    arg0 sql
+sink         JdbcClient.sql                        arg0 sql
+sink         *.queryForObject                      arg0 sql
+sink         *.queryForList                        arg0 sql
+sink         *.queryForMap                         arg0 sql
+sink         *.queryForRowSet                      arg0 sql
+sink         EntityManager.createNativeQuery       arg0 sql
+sink         EntityManager.createQuery             arg0 sql
+sink         Session.createQuery                   arg0 sql
+sink         Session.createSQLQuery                arg0 sql
+sink         Session.createNativeQuery             arg0 sql
+sink         Session.createNativeMutationQuery     arg0 sql
+sink         Session.createMutationQuery           arg0 sql
+sink         *.createNativeQuery                   arg0 sql
+sink         *.createSQLQuery                      arg0 sql
+returns      EntityManagerFactory.createEntityManager EntityManager
+returns      SessionFactory.openSession            Session
+returns      SessionFactory.getCurrentSession      Session
+
+# Outgoing requests.
+sink         RestTemplate.getForObject             arg0 url
+sink         RestTemplate.getForEntity             arg0 url
+sink         RestTemplate.postForObject            arg0 url
+sink         RestTemplate.postForEntity            arg0 url
+sink         RestTemplate.postForLocation          arg0 url
+sink         RestTemplate.exchange                 arg0 url
+sink         RestTemplate.execute                  arg0 url
+sink         RestTemplate.put                      arg0 url
+sink         RestTemplate.delete                   arg0 url
+sink         RestTemplate.headForHeaders           arg0 url
+sink         RestOperations.getForObject           arg0 url
+sink         RestOperations.getForEntity           arg0 url
+sink         RestOperations.exchange               arg0 url
+sink         WebClient.create                      arg0 url
+sink         HttpGet.<init>                        arg0 url
+sink         HttpPost.<init>                       arg0 url
+sink         HttpPut.<init>                        arg0 url
+sink         HttpDelete.<init>                     arg0 url
+sink         HttpHead.<init>                       arg0 url
+sink         Jsoup.connect                         arg0 url
+
+# LDAP through Spring.
+sink         LdapTemplate.search                   arg1 ldap
+sink         LdapTemplate.searchForObject          arg1 ldap
+sink         LdapTemplate.authenticate             arg1 ldap
+sink         LdapTemplate.find                     arg1 ldap
+sink         LdapOperations.search                 arg1 ldap
+sink         LdapOperations.authenticate           arg1 ldap
+
+# Deserialization of objects of any class.
+sink         XStream.fromXML                       arg0 deserialize
+sink         Yaml.load                             arg0 deserialize
+sink         Yaml.loadAll                          arg0 deserialize
+sink         Kryo.readClassAndObject               arg0 deserialize
+sink         SerializationUtils.deserialize        arg0 deserialize
+
+# Logging: SLF4J, Log4j, Commons Logging. The message and its arguments are written.
+sink         Logger.trace                          args log
+sink         Logger.debug                          args log
+sink         Logger.info                           args log
+sink         Logger.warn                           args log
+sink         Logger.error                          args log
+sink         Log.trace                             args log
+sink         Log.debug                             args log
+sink         Log.info                              args log
+sink         Log.warn                              args log
+sink         Log.error                             args log
+returns      LoggerFactory.getLogger               Logger
+returns      LogManager.getLogger                  Logger
+returns      LogFactory.getLog                     Log

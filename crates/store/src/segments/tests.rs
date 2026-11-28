@@ -1,7 +1,9 @@
 //! Kills at every step. A random history of operations runs once to count its file
 //! operations, then once for each of them, stopped there as if the process had been killed.
 //! After a kill the store is reopened, sometimes with a second kill during recovery, and must
-//! hold every object it had acknowledged and kept, and nothing that is wrong.
+//! hold every object it had written out and kept, and nothing that is wrong.
+
+#![allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -58,6 +60,8 @@ fn run(root: &Path, ops: &[Op]) -> Expected {
     let Ok(mut store) = SegmentStore::open(root, CONFIG) else { return expected };
     let mut names: Vec<Fingerprint> = Vec::new();
     let mut pinned = BTreeSet::new();
+    // Stored but possibly still in the buffer, which a kill loses.
+    let mut buffered = BTreeSet::new();
     let pick = |names: &[Fingerprint], i: usize| (!names.is_empty()).then(|| names[i % names.len()]);
     for op in ops {
         match op {
@@ -68,12 +72,12 @@ fn run(root: &Path, ops: &[Op]) -> Expected {
                 if store.put(bytes).is_err() {
                     break;
                 }
-                expected.must.insert(name);
+                buffered.insert(name);
             }
             &Op::Get(i) => {
                 if let Some(name) = pick(&names, i) {
                     let got = store.get(name).unwrap();
-                    if expected.must.contains(&name) {
+                    if expected.must.contains(&name) || buffered.contains(&name) {
                         assert_eq!(got.as_ref(), Some(&expected.known[&name]));
                     }
                 }
@@ -93,6 +97,7 @@ fn run(root: &Path, ops: &[Op]) -> Expected {
             &Op::Collect(quarters) => {
                 let budget = store.stats().bytes * quarters / 4;
                 expected.must.retain(|name| pinned.contains(name));
+                buffered.clear();
                 if store.collect(budget).is_err() {
                     break;
                 }
@@ -104,8 +109,14 @@ fn run(root: &Path, ops: &[Op]) -> Expected {
                 if store.sync().is_err() {
                     break;
                 }
+                expected.must.append(&mut buffered);
             }
             Op::Reopen => {
+                // What dropping does, but with the error seen.
+                if store.sync().is_err() {
+                    break;
+                }
+                expected.must.append(&mut buffered);
                 drop(store);
                 pinned.clear();
                 match SegmentStore::open(root, CONFIG) {
@@ -119,48 +130,67 @@ fn run(root: &Path, ops: &[Op]) -> Expected {
     expected
 }
 
-/// Checks the catalog against the files: the newest segment is the active one, every sealed
-/// segment has a matching index file, and every location holds its object.
+/// Checks the catalog against the files: every segment it knows exists, runs list disjoint
+/// segments, and every location holds its object.
 fn check(store: &SegmentStore) {
-    let writer = lock(&store.writer);
-    let state = read(&store.shared.state);
-    let dir = &store.shared.dir;
-    assert_eq!(state.segments.keys().last(), Some(&writer.id));
-    assert_eq!(catalog::list(dir, SEGMENT).unwrap(), state.segments.keys().copied().collect::<Vec<_>>());
-    for (&id, segment) in &state.segments {
-        assert_eq!(segment.reads.is_some(), id != writer.id);
-        if id != writer.id {
-            let index = format::decode_index(&fs::read(catalog::path(dir, id, INDEX)).unwrap(), id).unwrap();
-            assert_eq!(index.len, segment.len);
-            assert_eq!(index.records.len(), segment.records as usize);
+    let view = &store.view;
+    let listing = catalog::list(&view.dir).unwrap();
+    let locations: Vec<(Fingerprint, Location)> = {
+        let catalog = read(&view.catalog);
+        for id in catalog.sealed.keys().chain(catalog.active.keys()) {
+            assert!(listing.segments.contains(id), "segment {id} is gone");
         }
-    }
-    for (name, location) in &state.index {
-        let file = &state.segments[&location.segment].file;
-        assert!(catalog::read_record(file, *location, *name).unwrap().is_some());
+        for id in catalog.sealed.keys() {
+            assert!(!catalog.active.contains_key(id), "segment {id} is sealed and unsealed");
+        }
+        let mut listed = BTreeSet::new();
+        for run in &catalog.runs {
+            for id in run.run.ids() {
+                assert!(listed.insert(id), "segment {id} is in two runs");
+            }
+        }
+        let mut locations: Vec<(Fingerprint, Location)> = catalog
+            .runs
+            .iter()
+            .flat_map(|r| r.run.iter())
+            .filter(|l| catalog.sealed.contains_key(&l.segment))
+            .map(|l| (l.name, Location::from(l)))
+            .collect();
+        locations.extend(catalog.active.values().flat_map(|a| a.entries.iter().map(|(n, l)| (*n, *l))));
+        locations
+    };
+    for (name, location) in locations {
+        let mut buf = Vec::new();
+        let payload = match store.read_buffered(location, name, &mut buf) {
+            Some(payload) => payload,
+            None => view.read_into(location, name, &mut buf).unwrap(),
+        };
+        assert!(matches!(payload, Record::Valid(_)), "{name} at {location:?} is not readable");
     }
 }
 
-/// After a collection, the store fits the budget, or everything outside the active segment is
-/// pinned.
+/// After a collection, the store fits the budget, or everything outside the unsealed segments
+/// is pinned.
 fn check_budget(store: &SegmentStore, budget: u64) {
-    let writer = lock(&store.writer);
-    let state = read(&store.shared.state);
-    if state.bytes() > budget {
-        for (name, location) in &state.index {
-            assert!(
-                location.segment == writer.id || writer.pins.contains(name),
-                "unpinned object kept over budget"
-            );
+    let catalog = read(&store.view.catalog);
+    if catalog.bytes() > budget {
+        let pins = lock(&store.pins);
+        for run in &catalog.runs {
+            for listed in run.run.iter().filter(|l| catalog.sealed.contains_key(&l.segment)) {
+                assert!(pins.contains(&listed.name), "unpinned object kept over budget");
+            }
         }
     }
 }
 
 fn verify_after_kill(root: &Path, expected: &Expected, rng: &mut Rng) {
     if rng.chance(1, 3) {
-        // Kill the recovery itself somewhere in its first steps.
+        // Kill the recovery itself somewhere in its first steps: taking over the segment of
+        // the killed process, or sealing it.
         kill::after(Some(rng.below(12)));
-        drop(SegmentStore::open(root, CONFIG));
+        if let Ok(store) = SegmentStore::open(root, CONFIG) {
+            let _ = store.put(b"during recovery");
+        }
     }
     kill::after(None);
     let store = SegmentStore::open(root, CONFIG).unwrap();
@@ -175,12 +205,18 @@ fn verify_after_kill(root: &Path, expected: &Expected, rng: &mut Rng) {
             None => assert!(!expected.must.contains(name), "lost {name}"),
         }
     }
-    assert_eq!(store.stats().objects, present);
+    let extra = u64::from(store.contains(Store::name_of(b"during recovery")));
+    assert_eq!(store.stats().objects, present + extra);
     let name = store.put(b"after the crash").unwrap();
     drop(store);
     let store = SegmentStore::open(root, CONFIG).unwrap();
     assert!(store.contains(name));
     check(&store);
+    store.verify().unwrap();
+    check(&store);
+    for name in &expected.must {
+        assert!(store.contains(*name), "lost {name} in maintenance");
+    }
 }
 
 #[test]
@@ -204,30 +240,55 @@ fn a_kill_at_any_step_loses_nothing_kept_and_returns_nothing_wrong() {
 }
 
 #[test]
-fn index_files_round_trip_and_reject_any_damage() {
+fn runs_round_trip_and_reject_damage() {
     for_each_seed(cases(200), |seed| {
         let mut rng = Rng::new(seed);
-        let records: Vec<(Fingerprint, u64)> = (0..rng.below(20))
-            .map(|_| {
+        let ids: BTreeSet<u64> = (0..=rng.below(4)).map(|_| 1 + rng.below(1 << 40)).collect();
+        let rows: Vec<run::Row> =
+            ids.iter().map(|&id| run::Row { id, len: rng.below(1 << 20), records: 0 }).collect();
+        let mut entries: Vec<Listed> = (0..rng.below(300))
+            .map(|i| {
                 let mut name = [0; 32];
                 rng.fill(&mut name);
-                (Fingerprint::from_bytes(name), rng.below(1000))
+                Listed {
+                    name: Fingerprint::from_bytes(name),
+                    segment: rng.pick(&rows).id,
+                    ordinal: u32::try_from(i).unwrap(),
+                    offset: rng.below(1 << 31),
+                    len: rng.below(1 << 20),
+                }
             })
             .collect();
-        let len = SEGMENT_HEADER + records.iter().map(|(_, len)| len + RECORD_OVERHEAD).sum::<u64>();
-        let id = rng.below(1 << 40);
-        let bytes = format::encode_index(id, len, &records);
-        assert_eq!(
-            format::decode_index(&bytes, id),
-            Some(format::SegmentIndex { len, records: records.clone() })
-        );
-        assert_eq!(format::decode_index(&bytes, id + 1), None);
-        assert_eq!(format::decode_index(&bytes[..rng.index(bytes.len())], id), None);
-        let mut flipped = bytes.clone();
-        flipped[rng.index(bytes.len())] ^= 1 << rng.below(8);
-        assert_eq!(format::decode_index(&flipped, id), None);
-        assert_eq!(format::decode_index(&format::encode_index(id, len + 1, &records), id), None);
+        let bytes = run::encode(&rows, &mut entries);
+        let opened = Run::from_bytes(bytes.clone()).unwrap();
+        assert!(opened.verify());
+        assert_eq!(opened.rows, rows);
+        assert_eq!(opened.iter().collect::<Vec<_>>(), entries);
+        for entry in &entries {
+            assert!(opened.find(&entry.name).any(|found| found == *entry));
+        }
+        assert!(Run::from_bytes(bytes[..rng.index(bytes.len())].to_vec()).is_none());
+        let mut flipped = bytes;
+        let at = rng.index(flipped.len());
+        flipped[at] ^= 1 << rng.below(8);
+        assert!(Run::from_bytes(flipped).is_none_or(|run| !run.verify()));
     });
+}
+
+#[test]
+fn sidecars_give_only_whole_entries() {
+    let names: Vec<Fingerprint> = (0..3u8).map(|i| Fingerprint::from_bytes([i; 32])).collect();
+    let mut bytes = Vec::new();
+    for (i, name) in names.iter().enumerate() {
+        format::encode_sidecar(&mut bytes, *name, i as u64 * 10);
+    }
+    for cut in 0..=bytes.len() {
+        let decoded: Vec<_> = format::decode_sidecar(&bytes[..cut]).collect();
+        assert_eq!(decoded.len(), cut / format::SIDECAR_ENTRY);
+        for (i, (name, len)) in decoded.into_iter().enumerate() {
+            assert_eq!((name, len), (names[i], i as u64 * 10));
+        }
+    }
 }
 
 #[test]
@@ -276,4 +337,104 @@ fn read_sets_mark_each_record_once() {
     assert!(!reads.mark(129));
     assert!(reads.is_marked(64) && !reads.is_marked(65));
     assert!(!reads.mark(130), "out of range");
+}
+
+/// Resident memory of this process in KiB, on Linux.
+fn resident_kib() -> u64 {
+    let status = fs::read_to_string("/proc/self/status").unwrap_or_default();
+    status
+        .lines()
+        .find_map(|l| l.strip_prefix("VmRSS:"))
+        .and_then(|v| v.trim().trim_end_matches(" kB").parse().ok())
+        .unwrap_or(0)
+}
+
+/// Opening costs the same at any size. Builds a store of `TX0_SCALE_MB` megabytes (default
+/// 20480) of records of `TX0_SCALE_RECORD` bytes (default 4096): segments are sparse files, so
+/// only the runs take space, laid out as merging leaves them.
+#[test]
+#[ignore = "builds a large store: TX0_SCALE_MB=20480 cargo test --release -p tx0-store -- --ignored scale --nocapture"]
+fn scale_open_cost_does_not_grow_with_the_store() {
+    let var =
+        |name: &str, default: u64| std::env::var(name).ok().and_then(|v| v.parse().ok()).unwrap_or(default);
+    let (megabytes, record) = (var("TX0_SCALE_MB", 20 << 10), var("TX0_SCALE_RECORD", 4096));
+    let segment_size: u64 = 64 << 20;
+    let segments = ((megabytes << 20) / segment_size).max(1);
+    let per_segment = (segment_size - SEGMENT_HEADER) / (record + RECORD_OVERHEAD);
+    let dir = TempDir::new();
+    let segments_dir = dir.path().join("segments");
+    fs::create_dir_all(&segments_dir).unwrap();
+    let started = std::time::Instant::now();
+    let mut id = 1u64;
+    let mut left = segments;
+    let mut sample = Vec::new();
+    // Runs of 2^k segments, largest first, as a binary counter of merges leaves them.
+    while left > 0 {
+        let size = 1u64 << left.ilog2();
+        let ids: Vec<u64> = (id..id + size).collect();
+        let rows: Vec<run::Row> = ids
+            .iter()
+            .map(|&id| run::Row { id, len: segment_size, records: u32::try_from(per_segment).unwrap() })
+            .collect();
+        let mut entries: Vec<Listed> = Vec::with_capacity((size * per_segment) as usize);
+        for &segment in &ids {
+            let file = File::create(catalog::segment_path(&segments_dir, segment, SEGMENT)).unwrap();
+            std::io::Write::write_all(&mut &file, &format::segment_header(segment)).unwrap();
+            file.set_len(segment_size).unwrap();
+            for ordinal in 0..per_segment {
+                let name = Fingerprint::of("scale", &(segment, ordinal));
+                entries.push(Listed {
+                    name,
+                    segment,
+                    ordinal: u32::try_from(ordinal).unwrap(),
+                    offset: SEGMENT_HEADER + ordinal * (record + RECORD_OVERHEAD),
+                    len: record,
+                });
+            }
+        }
+        sample.extend(entries.iter().step_by(997).map(|e| e.name));
+        entries.sort_unstable_by(run::order);
+        let path = catalog::run_path(&segments_dir, id, id + size - 1);
+        let out = std::io::BufWriter::new(File::create(&path).unwrap());
+        let mut writer = RunWriter::new(out, rows, entries.len() as u64).unwrap();
+        for entry in &entries {
+            writer.push(entry).unwrap();
+        }
+        writer.finish().unwrap();
+        id += size;
+        left -= size;
+    }
+    let run_bytes: u64 = catalog::list(&segments_dir)
+        .unwrap()
+        .runs
+        .iter()
+        .map(|name| fs::metadata(segments_dir.join(name)).unwrap().len())
+        .sum();
+    println!(
+        "built {segments} segments, {} records, {} MB of runs in {:.1} s",
+        segments * per_segment,
+        run_bytes >> 20,
+        started.elapsed().as_secs_f64()
+    );
+    for round in 0..3 {
+        let before = resident_kib();
+        let started = std::time::Instant::now();
+        let store = SegmentStore::open(dir.path(), Config::default()).unwrap();
+        let open = started.elapsed();
+        let after = resident_kib();
+        let started = std::time::Instant::now();
+        for name in &sample {
+            assert!(store.contains(*name));
+        }
+        let lookups = started.elapsed();
+        println!(
+            "round {round}: open {:.2} ms, resident +{} KiB; {} lookups {:.1} µs each, resident +{} KiB",
+            open.as_secs_f64() * 1e3,
+            after.saturating_sub(before),
+            sample.len(),
+            lookups.as_secs_f64() * 1e6 / sample.len() as f64,
+            resident_kib().saturating_sub(after),
+        );
+        assert_eq!(store.stats().segments, segments);
+    }
 }
