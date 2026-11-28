@@ -7,12 +7,15 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_rule::Rule;
 
 mod abs_of_hash_code;
+mod antiforgery_disabled;
 mod append_of_concatenation;
 mod append_of_to_string;
+mod archive_entry_path_traversal;
 mod argument_exception_name;
 mod array_equals_reference;
 mod array_property;
 mod array_to_string;
+mod assembly_loaded_from_path;
 mod async_lambda_as_action;
 mod async_suffix_on_sync_method;
 mod async_void;
@@ -43,7 +46,9 @@ mod concrete_list_in_public_api;
 mod conditional_null_fallback;
 mod constant_array_argument;
 mod constant_condition;
+mod constant_initialization_vector;
 mod cookie_protection_off;
+mod cors_any_origin;
 mod count_instead_of_any;
 mod count_method_on_collection;
 mod culture_dependent_parse;
@@ -61,6 +66,7 @@ mod disposed_object_returned;
 mod double_checked_lock_not_volatile;
 mod doubled_unary;
 mod dropped_delay;
+mod dsa_signature;
 mod dtd_processing_enabled;
 mod duplicate_condition;
 mod duplicated_string_literal;
@@ -81,6 +87,7 @@ mod equals_casts_unchecked;
 mod equals_null;
 mod equals_without_get_hash_code;
 mod event_raised_without_subscribers_check;
+mod exception_details_in_response;
 mod exception_name_suffix;
 mod exception_not_thrown;
 mod exception_without_standard_constructors;
@@ -119,9 +126,12 @@ mod integer_division;
 mod interface_without_i_prefix;
 mod interpolated_log_message;
 mod interpolation_without_holes;
+mod key_derivation_default_hash;
 mod keys_contains;
 mod lambda_unsubscribe;
+mod ldap_filter_from_strings;
 mod linq_on_indexable;
+mod literal_crypto_key;
 mod local_clock_read;
 mod local_name_casing;
 mod local_shadows_field;
@@ -158,18 +168,23 @@ mod null_dereferenced_when_null;
 mod null_or_empty_written_out;
 mod null_task_returned;
 mod nullable_value_unchecked;
+mod obsolete_tls_version;
 mod obsolete_without_message;
 mod odd_test_with_one;
+mod open_redirect;
 mod out_parameter;
 mod overwritten_before_read;
 mod overwritten_increment;
 mod parallel_loop_shared_collection;
 mod parameter_overwritten_unread;
+mod predictable_random_secret;
+mod predictable_temp_file;
 mod process_exit_in_library;
 mod public_abstract_constructor;
 mod public_field;
 mod public_nested_type;
 mod random_created_in_loop;
+mod raw_html_from_value;
 mod readonly_static_literal;
 mod recursive_equality_operator;
 mod recursive_method;
@@ -178,14 +193,19 @@ mod redundant_empty_constructor;
 mod redundant_to_string;
 mod reference_equals_value_type;
 mod regex_built_in_loop;
+mod regex_without_timeout;
 mod region_directive;
 mod repeated_order_by;
+mod request_size_unlimited;
+mod request_validation_disabled;
 mod reserved_exception_thrown;
 mod rethrow_loses_stack;
 mod return_of_fresh_local;
 mod returned_postfix_increment;
+mod revocation_check_disabled;
 mod rooted_path_combined;
 mod rounded_integer_division;
+mod rsa_pkcs1_encryption;
 mod same_argument_twice;
 mod sealed_type_protected_member;
 mod self_assignment;
@@ -221,6 +241,7 @@ mod throw_in_identity_member;
 mod throwing_finalizer;
 mod to_string_returns_null;
 mod token_none_despite_parameter;
+mod token_validation_disabled;
 mod type_check_then_cast;
 mod type_filter_then_cast;
 mod type_name_casing;
@@ -230,6 +251,7 @@ mod type_of_type;
 mod type_parameter_without_t_prefix;
 mod type_tested_in_catch;
 mod unawaited_async_call;
+mod unguarded_developer_exception_page;
 mod unprotected_semaphore_release;
 mod unreachable_statement;
 mod unsafe_type_resolver;
@@ -244,9 +266,13 @@ mod using_variable_disposed;
 mod virtual_call_in_constructor;
 mod volatile_compound;
 mod weak_cipher;
+mod weak_cookie_policy;
 mod weak_hash;
+mod world_writable_file_mode;
 mod write_only_property;
 mod wrong_loop_direction;
+mod xml_resolver_enabled;
+mod xpath_from_strings;
 
 /// Every rule of the pack.
 #[must_use]
@@ -264,6 +290,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
     rules.extend(exceptions_and_disposal());
     rules.extend(api_design());
     rules.extend(readability());
+    rules.extend(security_settings());
     rules.extend(collections_and_strings());
     rules
 }
@@ -561,6 +588,38 @@ fn readability() -> Vec<Box<dyn Rule>> {
         Box::new(else_after_return::ElseAfterReturn::new()),
         Box::new(local_shadows_field::LocalShadowsField::new()),
         Box::new(sealed_type_protected_member::SealedTypeProtectedMember::new()),
+    ]
+}
+
+/// Cryptography, transport and web settings that weaken protection, and injection built in one method.
+fn security_settings() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(obsolete_tls_version::ObsoleteTlsVersion::new()),
+        Box::new(predictable_random_secret::PredictableRandomSecret::new()),
+        Box::new(xml_resolver_enabled::XmlResolverEnabled::new()),
+        Box::new(xpath_from_strings::XpathFromStrings::new()),
+        Box::new(ldap_filter_from_strings::LdapFilterFromStrings::new()),
+        Box::new(regex_without_timeout::RegexWithoutTimeout::new()),
+        Box::new(cors_any_origin::CorsAnyOrigin::new()),
+        Box::new(antiforgery_disabled::AntiforgeryDisabled::new()),
+        Box::new(request_validation_disabled::RequestValidationDisabled::new()),
+        Box::new(raw_html_from_value::RawHtmlFromValue::new()),
+        Box::new(token_validation_disabled::TokenValidationDisabled::new()),
+        Box::new(predictable_temp_file::PredictableTempFile::new()),
+        Box::new(assembly_loaded_from_path::AssemblyLoadedFromPath::new()),
+        Box::new(rsa_pkcs1_encryption::RsaPkcs1Encryption::new()),
+        Box::new(constant_initialization_vector::ConstantInitializationVector::new()),
+        Box::new(literal_crypto_key::LiteralCryptoKey::new()),
+        Box::new(unguarded_developer_exception_page::UnguardedDeveloperExceptionPage::new()),
+        Box::new(exception_details_in_response::ExceptionDetailsInResponse::new()),
+        Box::new(request_size_unlimited::RequestSizeUnlimited::new()),
+        Box::new(weak_cookie_policy::WeakCookiePolicy::new()),
+        Box::new(archive_entry_path_traversal::ArchiveEntryPathTraversal::new()),
+        Box::new(key_derivation_default_hash::KeyDerivationDefaultHash::new()),
+        Box::new(dsa_signature::DsaSignature::new()),
+        Box::new(open_redirect::OpenRedirect::new()),
+        Box::new(revocation_check_disabled::RevocationCheckDisabled::new()),
+        Box::new(world_writable_file_mode::WorldWritableFileMode::new()),
     ]
 }
 
