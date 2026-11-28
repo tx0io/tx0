@@ -113,15 +113,18 @@ fn changed_reason() -> String {
     "the file changed after it was checked; run the fix again".into()
 }
 
-/// The fixes of a run, applied in memory.
-pub(crate) fn compute(tree: &Tree<'_>, target: &Target, options: &Options<'_>) -> Result<Fixed, Error> {
-    let checked = tree.check(&target.scope)?;
-    let mut fixed = Fixed::default();
-    // Named findings, by path and identity, which survive the edits of other fixes.
-    let mut named: BTreeMap<(String, Fingerprint), String> = BTreeMap::new();
-    for id in &options.ids {
-        let finding = &checked.all[checked.find(id)?];
-        let id = checked.ids[checked.find(id)?].clone();
+/// The named findings whose fixes may be applied, by path and identity, which survive the
+/// edits of other fixes. The others are recorded as skipped, with the reason.
+fn named_fixes(
+    checked: &Checked,
+    ids: &[&str],
+    fixed: &mut Fixed,
+) -> Result<BTreeMap<(String, Fingerprint), String>, Error> {
+    let mut named = BTreeMap::new();
+    for id in ids {
+        let at = checked.find(id)?;
+        let finding = &checked.all[at];
+        let id = checked.ids[at].clone();
         match &finding.fix {
             _ if checked.changed.contains(&finding.path) => fixed.skipped.push((id, changed_reason())),
             None => fixed.skipped.push((id, "it has no fix; `tx0 explain` it to see what to do".into())),
@@ -134,6 +137,15 @@ pub(crate) fn compute(tree: &Tree<'_>, target: &Target, options: &Options<'_>) -
             }
         }
     }
+    Ok(named)
+}
+
+/// The fixes of a run, applied in memory.
+pub(crate) fn compute(tree: &Tree<'_>, target: &Target, options: &Options<'_>) -> Result<Fixed, Error> {
+    // Without ids, the files within the scope.
+    let checked = tree.check_ids(&options.ids, &target.scope)?;
+    let mut fixed = Fixed::default();
+    let named = named_fixes(&checked, &options.ids, &mut fixed)?;
     if !options.ids.is_empty() && named.is_empty() {
         return Ok(fixed);
     }

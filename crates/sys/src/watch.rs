@@ -69,6 +69,13 @@ impl Watcher {
         self.dirs.is_empty()
     }
 
+    /// The descriptor that becomes readable when changes are waiting, for waiting on it
+    /// together with others (see [`crate::process::wait_readable`]).
+    #[must_use]
+    pub fn descriptor(&self) -> i32 {
+        self.inner.descriptor()
+    }
+
     /// Blocks until something changes and returns what changed. Events that arrived
     /// together are returned together, so a burst of writes is one batch.
     ///
@@ -171,6 +178,10 @@ mod imp {
             Ok(descriptor)
         }
 
+        pub(super) fn descriptor(&self) -> i32 {
+            self.fd
+        }
+
         pub(super) fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
             loop {
                 match self.file.read(buffer) {
@@ -227,6 +238,10 @@ mod imp {
         }
 
         pub(super) fn add(&self, _: &Path) -> io::Result<i32> {
+            unreachable!("no watcher can be created on this system")
+        }
+
+        pub(super) fn descriptor(&self) -> i32 {
             unreachable!("no watcher can be created on this system")
         }
 
