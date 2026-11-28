@@ -14,7 +14,7 @@ impl HeaderDefinesFunction {
     pub(crate) fn new() -> Self {
         Self(info(
             "header-defines-function",
-            Tier::Recommended,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "a header defines a function that is neither `static` nor `inline`, so every file that includes it defines the function again",

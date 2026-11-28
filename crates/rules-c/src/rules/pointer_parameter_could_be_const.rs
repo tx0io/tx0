@@ -59,6 +59,15 @@ impl Rule for PointerParameterCouldBeConst {
             .collect();
         escaping.sort_unstable();
         escaping.dedup();
+        // The uses of every parameter, by the token of its declared name, found in one pass.
+        let mut uses_of: Vec<(tx0_syntax::TokenId, tx0_syntax::SyntaxNode<'_>)> = cx
+            .nodes_of(NAME_REF)
+            .filter_map(|n| match scopes.resolve(n) {
+                crate::scope::Target::Decl(d) if d.kind == DeclKind::Parameter => Some((d.name.id(), n)),
+                _ => None,
+            })
+            .collect();
+        uses_of.sort_by_key(|(id, n)| (*id, n.id()));
         for def in defs {
             let Some((function, _)) = super::defined_name(def) else { continue };
             // A function whose name is used other than in a call may be stored as a callback.
@@ -95,9 +104,14 @@ impl Rule for PointerParameterCouldBeConst {
                 {
                     continue;
                 }
-                let uses: Vec<_> = scopes.references(decl).collect();
+                let start = uses_of.partition_point(|(id, _)| *id < decl.name.id());
+                let uses: Vec<_> = uses_of[start..]
+                    .iter()
+                    .take_while(|(id, _)| *id == decl.name.id())
+                    .map(|(_, n)| *n)
+                    .collect();
                 if uses.is_empty()
-                    || !uses.iter().all(|u| read_only(&scopes, u.parent()))
+                    || !uses.iter().all(|u| read_only(&scopes, *u))
                     || !as_written(&scopes, def)
                 {
                     continue;

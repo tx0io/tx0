@@ -7,7 +7,8 @@ use super::info;
 
 /// `if (err) log(err); return err;` on two lines: without braces, a statement added under
 /// the body runs whatever the condition, though the indentation says otherwise.
-/// `else if` is left alone.
+/// `else if` is left alone, and so are bodies on the line of their statement, as in
+/// `if (!p) return;`, which a statement added below cannot be mistaken for.
 pub(crate) struct UnbracedBody(RuleInfo);
 
 impl UnbracedBody {
@@ -50,7 +51,15 @@ impl Rule for UnbracedBody {
                     _ => children.last().copied().into_iter().collect(),
                 };
                 for body in bodies {
-                    if body.kind() != COMPOUND_STMT
+                    // A body on the line of its `if` or loop cannot be mistaken for the next statement.
+                    let own_line =
+                        body.first_token().and_then(tx0_syntax::SyntaxToken::prev_token).is_some_and(|t| {
+                            cx.text().as_bytes()
+                                [t.text_range().end as usize..body.text_range().start as usize]
+                                .contains(&b'\n')
+                        });
+                    if own_line
+                        && body.kind() != COMPOUND_STMT
                         && body.kind() != EMPTY_STMT
                         && crate::syntax::is_statement(body.kind())
                     {

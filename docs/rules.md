@@ -492,6 +492,8 @@ finds and why it is precise.
 | `tx0/c:insecure-temporary-file` | default | warning | security, cwe-377 | a temporary file name is made with a function that leaves time for another process to take the name |
 | `tx0/c:invalid-open-mode` | default | warning | bug | a stream is opened with a mode string that the C library does not define |
 | `tx0/c:line-comment-continued` | default | warning | bug | a `//` comment ends in a backslash, which makes the next line part of the comment |
+| `tx0/c:literal-copy-overflows-array` | default | warning | bug, cwe-787 | a string literal longer than an array is copied into it with `strcpy` or `sprintf` |
+| `tx0/c:literal-given-to-writing-function` | default | warning | bug, cwe-758 | a string literal is passed where a function writes, as to `strtok`, `mkstemp` or the destination of `strcpy` |
 | `tx0/c:logical-operator-with-constant` | default | warning | bug | `&&` or `||` has an integer literal other than 0 or 1 as an operand, where a bitwise operator was likely meant |
 | `tx0/c:loop-counter-wrong-direction` | default | warning | bug, cwe-835 | a `for` loop steps its counter away from the bound its condition tests |
 | `tx0/c:loop-past-array-end` | default | warning | bug, cwe-193 | a loop over an array runs one step past its end because its condition uses `<=` |
@@ -570,7 +572,6 @@ finds and why it is precise.
 | `tx0/c:floating-loop-counter` | recommended | warning | bug | a loop counts with a floating variable, so rounding changes how often it runs |
 | `tx0/c:format-from-variable` | recommended | warning | security, cwe-134 | a variable is used as the format of `printf` without other arguments |
 | `tx0/c:hardcoded-password` | recommended | warning | security, cwe-798 | a password or secret is written into the source as a string literal |
-| `tx0/c:header-defines-function` | recommended | warning | bug | a header defines a function that is neither `static` nor `inline`, so every file that includes it defines the function again |
 | `tx0/c:identical-branches` | recommended | warning | bug | both branches of an if-else or a conditional expression are the same |
 | `tx0/c:ignored-privilege-change` | recommended | warning | security, cwe-252 | the result of a call that drops privileges is ignored, so a failure leaves them in place |
 | `tx0/c:implicit-int-function` | recommended | warning | smell | a function is defined without a return type, which C99 no longer allows |
@@ -681,6 +682,7 @@ finds and why it is precise.
 | `tx0/c:empty-function-body` | strict | warning | smell | a function is defined with an empty body and no comment that says why |
 | `tx0/c:empty-parameter-list` | strict | warning | style | a function definition has empty parentheses instead of `(void)` |
 | `tx0/c:empty-struct` | strict | warning | style | a struct or union is defined without members, an extension of GNU C |
+| `tx0/c:endless-loop-without-exit` | strict | warning | bug, cwe-835 | a loop without a condition has no `break`, `return`, `goto` or call in its body, so it spins forever |
 | `tx0/c:enum-partly-initialized` | strict | warning | style | some enumerators after the first are given values and others are not |
 | `tx0/c:enumerator-value-repeated` | strict | warning | bug | an enumerator without a value of its own gets the same value as another enumerator of the enum |
 | `tx0/c:exit-status-out-of-range` | strict | warning | smell | the program exits with a negative status or one above 255, which the system truncates |
@@ -698,6 +700,7 @@ finds and why it is precise.
 | `tx0/c:goto-into-block` | strict | warning | bug | a `goto` jumps into a block past declarations that initialize variables |
 | `tx0/c:goto-statement` | strict | warning | style | control jumps to a label with `goto` |
 | `tx0/c:hardcoded-ip-address` | strict | warning | security | an IP address is written into the source as a string literal |
+| `tx0/c:header-defines-function` | strict | warning | bug | a header defines a function that is neither `static` nor `inline`, so every file that includes it defines the function again |
 | `tx0/c:header-defines-variable` | strict | warning | bug | a header defines a variable with external linkage, which every file including it defines again |
 | `tx0/c:identical-case-bodies` | strict | warning | smell | two `case` clauses of a `switch` run the same statements |
 | `tx0/c:ignored-error-result` | strict | warning | bug, cwe-252 | the result of a call that reports failure only through it is ignored |

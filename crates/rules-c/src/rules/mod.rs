@@ -98,6 +98,7 @@ mod empty_loop_body;
 mod empty_parameter_list;
 mod empty_struct;
 mod endif_comment_mismatch;
+mod endless_loop_without_exit;
 mod enum_compared_with_other_enum;
 mod enum_partly_initialized;
 mod enumerator_value_repeated;
@@ -164,7 +165,9 @@ mod leak_on_early_return;
 mod library_function_defined;
 mod line_comment_continued;
 mod line_length;
+mod literal_copy_overflows_array;
 mod literal_cryptographic_key;
+mod literal_given_to_writing_function;
 mod local_address_in_global;
 mod local_hides_global;
 mod local_variable_count;
@@ -714,6 +717,9 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(allocation_result_cast::AllocationResultCast::new()),
         Box::new(compare_with_empty_string::CompareWithEmptyString::new()),
         Box::new(printf_of_plain_string::PrintfOfPlainString::new()),
+        Box::new(literal_given_to_writing_function::LiteralGivenToWritingFunction::new()),
+        Box::new(endless_loop_without_exit::EndlessLoopWithoutExit::new()),
+        Box::new(literal_copy_overflows_array::LiteralCopyOverflowsArray::new()),
     ]
 }
 

@@ -195,3 +195,50 @@ void show(const char *line)
 "#,
     );
 }
+
+#[test]
+fn literal_given_to_writing_function() {
+    example(
+        "literal-given-to-writing-function",
+        r#"
+#include <stdlib.h>
+
+int temp(void)
+{
+  return mkstemp("/tmp/dataXXXXXX"); // want "`mkstemp` writes into this string literal, which may not be modified"
+}
+"#,
+    );
+}
+
+#[test]
+fn endless_loop_without_exit() {
+    example(
+        "endless-loop-without-exit",
+        r#"
+void spin(void)
+{
+  int count = 0;
+  for (;;) // want "this loop has no way out and spins forever"
+    count++;
+}
+"#,
+    );
+}
+
+#[test]
+fn literal_copy_overflows_array() {
+    example(
+        "literal-copy-overflows-array",
+        r#"
+#include <string.h>
+
+void label(void)
+{
+  char code[4];
+  strcpy(code, "ABCD"); // want "`strcpy` writes 5 bytes into `code`, which holds 4"
+  strcpy(code, "ABC");
+}
+"#,
+    );
+}
