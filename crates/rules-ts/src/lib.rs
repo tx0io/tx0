@@ -49,7 +49,7 @@ pub fn pack(dialect: Dialect) -> LanguagePack {
         symbol,
         comment_body,
         skips,
-        generated,
+        generated: not_source,
         rules: rules::all(),
         summarize: Some(summary::summarize),
     }
@@ -177,6 +177,24 @@ const MINIFIED_LINE: usize = 2000;
 /// How far into a file the marker of compiled `CommonJS` output is looked for.
 const COMPILED_MARKER_WITHIN: usize = 1000;
 
+/// Whether a file is left out: it is not JavaScript or TypeScript at all, or a tool wrote
+/// it (see [`generated`]).
+fn not_source(text: &str) -> bool {
+    markup(text) || generated(text)
+}
+
+/// Whether a file is XML rather than code, as the translations of Qt Linguist are, which
+/// share the extension `.ts` with TypeScript: it starts, after a byte order mark and
+/// whitespace, with an XML declaration or a `TS` element. No script starts with `<?` or
+/// `<!`, and `<TS ` cannot start a TypeScript file either.
+fn markup(text: &str) -> bool {
+    let start = text.trim_start_matches('\u{feff}').trim_start();
+    start.starts_with("<?xml")
+        || start.starts_with("<!DOCTYPE TS")
+        || start.starts_with("<TS ")
+        || start.starts_with("<TS>")
+}
+
 /// Whether a file says that a tool wrote it, with `@generated`, `DO NOT EDIT` or a comment
 /// that starts with `Code generated`, in the comments before its first line of code;
 /// whether it is all on one line longer than any written by hand, as minified code is; or
@@ -227,7 +245,28 @@ fn generated(text: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{generated, skips};
+    use super::{generated, markup, not_source, skips};
+
+    #[test]
+    fn translations_of_qt_linguist_are_not_typescript() {
+        let translation = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<!DOCTYPE TS>\n<TS version=\"2.1\" language=\"uk\">\n<context>\n<name>A</name>\n</context>\n</TS>\n";
+        for text in [
+            translation,
+            &format!("\u{feff}{translation}"),
+            "\n  <!DOCTYPE TS><TS version=\"2.0\"></TS>\n",
+            "<TS version=\"2.1\" language=\"de\">\n</TS>\n",
+        ] {
+            assert!(markup(text) && not_source(text), "{text}");
+        }
+        for text in [
+            "const a = 1 < 2;\n",
+            "<T,>(x: T) => x;\n",
+            "// <?xml in a comment\nexport {};\n",
+            "let TS = 1;\n",
+        ] {
+            assert!(!markup(text), "{text}");
+        }
+    }
 
     #[test]
     fn skipped_paths() {
