@@ -95,6 +95,7 @@ dependencies = [
  "tx0-testkit",
  "tx0-ts-rules",
  "tx0-tui",
+ "tx0-xml-rules",
 ]
 
 [[package]]
@@ -456,6 +457,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "tx0-xml"
+version = "0.1.0-alpha.3"
+dependencies = [
+ "tx0-syntax",
+ "tx0-testkit",
+]
+
+[[package]]
+name = "tx0-xml-rules"
+version = "0.1.0-alpha.3"
+dependencies = [
+ "tx0-config",
+ "tx0-diagnostics",
+ "tx0-rule",
+ "tx0-syntax",
+ "tx0-xml",
+]
+
+[[package]]
 name = "xtask"
 version = "0.1.0-alpha.3"
 dependencies = [
@@ -468,4 +488,5 @@ dependencies = [
  "tx0-rule",
  "tx0-testkit",
  "tx0-ts-rules",
+ "tx0-xml-rules",
 ]

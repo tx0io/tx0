@@ -27,6 +27,8 @@ tx0-html = { path = "crates/lang-html" }
 tx0-html-rules = { path = "crates/rules-html" }
 tx0-css = { path = "crates/lang-css" }
 tx0-css-rules = { path = "crates/rules-css" }
+tx0-xml = { path = "crates/lang-xml" }
+tx0-xml-rules = { path = "crates/rules-xml" }
 tx0-go-rules = { path = "crates/rules-go" }
 tx0-index = { path = "crates/index" }
 tx0-metrics = { path = "crates/metrics" }

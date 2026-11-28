@@ -4,14 +4,14 @@
 │ No files tx0 can check here.              ││ When tx0 finds something, it is explained here:     │
 │ Supported languages: C, CSS, Go, HTML,    ││ where it is, why it matters and how to fix it.      │
 │ Java, JavaScript, Less, Python, SCSS,     ││                                                     │
-│ TypeScript (.go .py .pyi .java .c .h      ││                                                     │
-│ .html .htm .js .mjs .cjs .jsx .ts .mts    ││                                                     │
-│ .cts .tsx .css .scss .less).              ││                                                     │
+│ TypeScript, XML (.go .py .pyi .java .c .h ││                                                     │
+│ .html .htm .xml .csproj .vbproj .fsproj   ││                                                     │
+│ .props .targets .nuspec .xsd .xsl .xslt   ││                                                     │
+│ .svg .xaml .resx .wsdl .plist .js .mjs    ││                                                     │
+│ .cjs .jsx .ts .mts .cts .tsx .css .scss   ││                                                     │
+│ .less).                                   ││                                                     │
 │ Start tx0 ui in a project, or name a      ││                                                     │
 │ directory: tx0 ui src                     ││                                                     │
-│                                           ││                                                     │
-│                                           ││                                                     │
-│                                           ││                                                     │
 │                                           ││                                                     │
 │                                           ││                                                     │
 │                                           ││                                                     │

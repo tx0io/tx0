@@ -1439,3 +1439,69 @@ finds and why it is precise.
 | `tx0/css:unneeded-vendor-prefix` | strict | warning | maintainability | a property has a vendor prefix that browsers no longer need |
 | `tx0/css:uppercase-hex-color` | strict | warning | style | a hex color is written in uppercase |
 | `tx0/css:zero-with-unit` | strict | warning | style | a zero length has a unit |
+
+## XML
+
+| Rule | Tier | Level | Tags | Finds |
+|---|---|---|---|---|
+| `tx0/xml:android-debuggable` | default | warning | security, cwe-489 | an Android app is built debuggable |
+| `tx0/xml:cdata-end-in-text` | default | warning | bug | text holds the end marker of a CDATA section |
+| `tx0/xml:control-character` | default | warning | bug | text holds a control character that XML does not allow |
+| `tx0/xml:declaration-not-first` | default | warning | bug | the XML declaration is not at the start of the file |
+| `tx0/xml:dotnet-duplicate-package` | default | warning | bug | a .NET project references the same package twice |
+| `tx0/xml:double-dash-in-comment` | default | warning | bug | a comment contains two hyphens in a row |
+| `tx0/xml:duplicate-attribute` | default | warning | bug | an element has the same attribute twice |
+| `tx0/xml:encoding-mismatch` | default | warning | bug | the declared encoding differs from the encoding of the file |
+| `tx0/xml:invalid-standalone` | default | warning | bug | the standalone declaration is neither yes nor no |
+| `tx0/xml:less-than-in-value` | default | warning | bug | an attribute value holds an unescaped less-than sign |
+| `tx0/xml:maven-duplicate-dependency` | default | warning | bug | a Maven dependency is declared twice in one list |
+| `tx0/xml:maven-duplicate-plugin` | default | warning | bug | a Maven plugin is declared twice in one list |
+| `tx0/xml:maven-missing-model-version` | default | warning | bug | a Maven project does not declare its model version |
+| `tx0/xml:several-root-elements` | default | warning | bug | a document has more than one root element |
+| `tx0/xml:spring-duplicate-bean` | default | warning | bug | two Spring beans in one file have the same id |
+| `tx0/xml:text-outside-root` | default | warning | bug | a document has text outside its root element |
+| `tx0/xml:undeclared-prefix` | default | warning | bug | a name uses a namespace prefix that is not declared |
+| `tx0/xml:undefined-entity` | default | warning | bug | a reference names an entity that is not defined |
+| `tx0/xml:unescaped-ampersand` | default | warning | bug | an ampersand does not start a reference |
+| `tx0/xml:web-undefined-servlet` | default | warning | bug | a web.xml mapping names a servlet or filter that is not defined |
+| `tx0/xml:android-backup-allowed` | recommended | warning | security, cwe-530 | an Android app lets its private data be backed up |
+| `tx0/xml:android-cleartext-config` | recommended | warning | security, cwe-319 | a network security configuration permits cleartext or user certificates |
+| `tx0/xml:android-cleartext-traffic` | recommended | warning | security, cwe-319 | an Android app allows unencrypted network traffic |
+| `tx0/xml:android-exported-without-permission` | recommended | warning | security, cwe-926 | an exported Android component has no permission |
+| `tx0/xml:android-implicit-export` | recommended | warning | bug, security | an Android component with an intent filter does not say whether it is exported |
+| `tx0/xml:android-normal-permission` | recommended | warning | security, cwe-280 | a custom Android permission can be granted to any app |
+| `tx0/xml:android-secret-in-manifest` | recommended | warning | security, cwe-798 | an Android manifest holds a secret in a meta-data value |
+| `tx0/xml:android-shared-user-id` | recommended | warning | security | an Android app shares its user id with other apps |
+| `tx0/xml:android-test-only` | recommended | warning | bug | an Android app is marked for tests only |
+| `tx0/xml:dotnet-absolute-hint-path` | recommended | warning | bug | a .NET reference points at an absolute path |
+| `tx0/xml:dotnet-floating-version` | recommended | warning | bug, security | a .NET package reference floats to whatever version is newest |
+| `tx0/xml:maven-dependency-without-version` | recommended | warning | bug | a Maven dependency has no version and nothing manages one |
+| `tx0/xml:maven-dynamic-version` | recommended | warning | bug, security | a Maven version is resolved anew on every build |
+| `tx0/xml:maven-insecure-repository` | recommended | warning | security, cwe-494 | a Maven repository is reached over unencrypted HTTP |
+| `tx0/xml:maven-legacy-property` | recommended | warning | maintainability | a Maven expression uses a deprecated property prefix |
+| `tx0/xml:maven-plugin-without-version` | recommended | warning | bug | a Maven build plugin has no version |
+| `tx0/xml:maven-skipped-tests` | recommended | warning | bug | a Maven project turns its tests off |
+| `tx0/xml:maven-snapshot-in-release` | recommended | warning | bug | a released Maven project depends on a snapshot |
+| `tx0/xml:maven-system-scope` | recommended | warning | maintainability | a Maven dependency uses the deprecated system scope |
+| `tx0/xml:password-in-config` | recommended | warning | security, cwe-798 | a configuration file holds a password in plain text |
+| `tx0/xml:remote-dtd` | recommended | warning | security, cwe-829 | the document type declaration loads its DTD over unencrypted HTTP |
+| `tx0/xml:spring-csrf-disabled` | recommended | warning | security, cwe-352 | a Spring Security configuration turns off protection against request forgery |
+| `tx0/xml:svg-event-handler` | recommended | warning | security, cwe-79 | an SVG image holds an event handler |
+| `tx0/xml:svg-script` | recommended | warning | security, cwe-79 | an SVG image holds a script |
+| `tx0/xml:unknown-encoding` | recommended | warning | bug | the XML declaration names an encoding that does not exist |
+| `tx0/xml:web-constraint-without-auth` | recommended | warning | security, cwe-284 | a web.xml security constraint restricts nobody |
+| `tx0/xml:web-directory-listing` | recommended | warning | security, cwe-548 | a web server lists the files of directories |
+| `tx0/xml:web-insecure-session-cookie` | recommended | warning | security, cwe-614 | the session cookie of a web application is not http-only and secure |
+| `tx0/xml:web-method-constraint` | recommended | warning | security, cwe-650 | a web.xml constraint covers only the methods it lists |
+| `tx0/xml:xslt-unescaped-output` | recommended | warning | security, cwe-79 | an XSLT stylesheet writes input text without escaping it |
+| `tx0/xml:android-backup-unset` | strict | warning | security | an Android app leaves backups of its private data on by default |
+| `tx0/xml:android-task-hijacking` | strict | warning | security, cwe-1021 | an Android activity can be joined by another app's task |
+| `tx0/xml:dotnet-end-of-life-framework` | strict | warning | security | a .NET project targets a framework that is out of support |
+| `tx0/xml:dotnet-unsafe-blocks` | strict | warning | security | a .NET project allows unsafe code |
+| `tx0/xml:external-entity` | strict | warning | security, cwe-611 | a document declares an external entity |
+| `tx0/xml:maven-missing-encoding` | strict | warning | bug | a Maven project does not set its source encoding |
+| `tx0/xml:nesting-depth` | strict | warning | maintainability | elements are nested deeper than the configured maximum |
+| `tx0/xml:todo-comment` | strict | warning | maintainability | a comment marks unfinished work |
+| `tx0/xml:web-long-session` | strict | warning | security, cwe-613 | a web application session lasts longer than the configured maximum |
+| `tx0/xml:web-missing-error-page` | strict | warning | security, cwe-209 | a web application shows the container's default error page |
+| `tx0/xml:web-transport-not-confidential` | strict | warning | security, cwe-319 | a protected web resource may be reached over unencrypted HTTP |
