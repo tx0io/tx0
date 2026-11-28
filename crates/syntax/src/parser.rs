@@ -162,6 +162,16 @@ impl<'t> Parser<'t> {
         &self.text[self.current_range().to_range()]
     }
 
+    /// The text of the token `n` places ahead; empty past the end. Markup grammars, whose
+    /// structure depends on tag names, need it before they consume a tag's opening token.
+    #[must_use]
+    pub fn nth_text(&self, n: usize) -> &'t [u8] {
+        if self.pos + n >= self.tokens.len() {
+            return &[];
+        }
+        &self.text[token_range(self.tokens, self.trivia, self.pos + n, self.text).to_range()]
+    }
+
     /// Consumes the current token. At the end of the file this does nothing.
     pub fn bump(&mut self) {
         if self.pos + 1 < self.tokens.len() {

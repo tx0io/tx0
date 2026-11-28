@@ -210,8 +210,29 @@ const C: Spec = Spec {
     layout: &[],
 };
 
+/// Markup and style sheets have no functions or decisions; only lines and the token
+/// stream for duplication are measured.
+const MARKUP: Spec = Spec {
+    named_functions: &[],
+    anonymous_functions: &[],
+    names_function: &[],
+    decisions: &[],
+    cases: &[],
+    nesting: &[],
+    param_lists: &[],
+    params: &[],
+    param_groups: &[],
+    bare_params: &[],
+    not_params: &[],
+    not_duplicated: &[],
+    boolean_operators: &[],
+    identifiers: &[],
+    layout: &[],
+};
+
 fn spec(language: &Language) -> &'static Spec {
     match language.name {
+        "html" | "css" | "scss" | "less" | "xml" => &MARKUP,
         "go" => &GO,
         "python" => &PYTHON,
         "java" => &JAVA,
