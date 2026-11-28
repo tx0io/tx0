@@ -11,13 +11,13 @@ use crate::syntax::operation;
 /// and to read; named intermediate values or a helper function say what each part means.
 /// The operators of one expression are counted through parentheses and negations, and the
 /// maximum is the parameter `max`, 4 by default.
-pub(crate) struct BooleanExpressionComplexity(RuleInfo);
+pub(crate) struct ComplexCondition(RuleInfo);
 
-impl BooleanExpressionComplexity {
+impl ComplexCondition {
     pub(crate) fn new() -> Self {
         Self(info_with(
-            "boolean-expression-complexity",
-            Tier::Strict,
+            "complex-condition",
+            Tier::All,
             &["maintainability"],
             "a condition joins more `&&` and `||` operators than the configured maximum",
             &[("max", 4, "the most `&&` and `||` operators one condition may join")],
@@ -25,13 +25,13 @@ impl BooleanExpressionComplexity {
     }
 }
 
-impl Default for BooleanExpressionComplexity {
+impl Default for ComplexCondition {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl Rule for BooleanExpressionComplexity {
+impl Rule for ComplexCondition {
     fn info(&self) -> &RuleInfo {
         &self.0
     }

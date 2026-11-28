@@ -5,15 +5,16 @@ use tx0_rule::{Context, Rule};
 
 use super::info;
 
-/// `x = 1;;`: the second semicolon is an empty statement that does nothing. The fix
-/// removes it.
+/// `x = 1;;`: the second semicolon is an empty statement that does nothing. It does no
+/// harm by itself, but it reads like the leftover of an edit and makes a reader look for
+/// a statement that is not there. The fix removes it.
 pub(crate) struct StraySemicolon(RuleInfo);
 
 impl StraySemicolon {
     pub(crate) fn new() -> Self {
         Self(info(
             "stray-semicolon",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a second semicolon after a statement makes an empty statement",

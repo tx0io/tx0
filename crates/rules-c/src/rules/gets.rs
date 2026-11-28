@@ -15,7 +15,13 @@ pub(crate) struct Gets(RuleInfo);
 
 impl Gets {
     pub(crate) fn new() -> Self {
-        Self(info("gets", Tier::Default, Level::Warning, &["bug", "security"], "`gets` is called"))
+        Self(info(
+            "gets",
+            Tier::Default,
+            Level::Warning,
+            &["bug", "security", "cwe-242"],
+            "`gets` is called, which cannot limit what it writes",
+        ))
     }
 }
 

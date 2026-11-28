@@ -12,13 +12,13 @@ use super::info_with;
 /// has to keep in mind. An `else if` continues its chain and does not add a level. The
 /// first statement deeper than the parameter `max`, 5 by default, is reported, once per
 /// function.
-pub(crate) struct NestingDepth(RuleInfo);
+pub(crate) struct DeepNesting(RuleInfo);
 
-impl NestingDepth {
+impl DeepNesting {
     pub(crate) fn new() -> Self {
         Self(info_with(
-            "nesting-depth",
-            Tier::Strict,
+            "deep-nesting",
+            Tier::All,
             &["maintainability"],
             "control statements are nested deeper than the configured maximum",
             &[("max", 5, "the deepest nesting of control statements allowed in a function")],
@@ -26,13 +26,13 @@ impl NestingDepth {
     }
 }
 
-impl Default for NestingDepth {
+impl Default for DeepNesting {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl Rule for NestingDepth {
+impl Rule for DeepNesting {
     fn info(&self) -> &RuleInfo {
         &self.0
     }

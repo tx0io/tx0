@@ -1176,31 +1176,31 @@ ordered by tier.
 
 | Tier | Rule | Level | Tags | Finds |
 |---|---|---|---|---|
-| default | `tx0/c:gets` | warning | bug, security | `gets` is called |
+| default | `tx0/c:gets` | warning | bug, security, cwe-242 | `gets` is called, which cannot limit what it writes |
 | default | `tx0/c:getwd` | warning | security, cwe-242 | `getwd` is called |
 | default | `tx0/c:group-dropped-after-user` | warning | security, cwe-696 | group privileges are dropped after the user id, when the process may no longer change them |
 | default | `tx0/c:insecure-temporary-file` | warning | security, cwe-377 | a temporary file name is made with a function that leaves time for another process to take the name |
 | default | `tx0/c:scanf-unbounded-string` | warning | bug, security, cwe-120 | `scanf` reads a string into a buffer with no limit on its length |
-| default | `tx0/c:strncat-size` | warning | bug, security | `strncat` is given the size of its destination as the number of characters to append |
+| default | `tx0/c:strncat-size` | warning | bug, security, cwe-805 | `strncat` is given the size of its destination as the number of characters to append |
 | recommended | `tx0/c:alloca-call` | warning | security, cwe-770 | memory is taken from the stack with `alloca`, which cannot report failure |
 | recommended | `tx0/c:check-then-open` | warning | security, cwe-367 | a file is checked with `access` and opened by name afterwards, so it may have changed in between |
 | recommended | `tx0/c:chroot-without-chdir` | warning | security, cwe-243 | `chroot` is called without a `chdir` after it, so the working directory stays outside the jail |
 | recommended | `tx0/c:erased-before-free` | warning | security, cwe-14 | memory is cleared with `memset` right before it is freed, which the compiler may drop |
 | recommended | `tx0/c:format-from-variable` | warning | security, cwe-134 | a variable is used as the format of `printf` without other arguments |
-| recommended | `tx0/c:hardcoded-password` | warning | security, cwe-798 | a password or secret is written into the source as a string literal |
+| recommended | `tx0/c:hardcoded-credential` | warning | security, cwe-798 | a password or secret is written into the source as a string literal |
 | recommended | `tx0/c:ignored-privilege-change` | warning | security, cwe-252 | the result of a call that drops privileges is ignored, so a failure leaves them in place |
-| recommended | `tx0/c:predictable-random-secret` | warning | security, cwe-338 | a value that looks like a secret is made with `rand`, whose output can be predicted |
+| recommended | `tx0/c:predictable-secret` | warning | security, cwe-338 | a value that looks like a secret is made with `rand`, whose output can be predicted |
 | recommended | `tx0/c:printf-writes-count` | warning | security, cwe-134 | a format of `printf` has the `%n` conversion, which writes to memory |
 | recommended | `tx0/c:shell-command-from-variable` | warning | security, cwe-78 | a shell command is run from a string that is not a literal |
 | recommended | `tx0/c:sscanf-unbounded-string` | warning | security, cwe-120 | `sscanf` copies a word of its input into a buffer with no limit on its length |
-| recommended | `tx0/c:strncpy-source-length` | warning | bug, security | the limit of `strncpy` is the length of its source |
+| recommended | `tx0/c:strncpy-source-length` | warning | bug, security, cwe-805 | the limit of `strncpy` is the length of its source |
 | recommended | `tx0/c:tls-verification-disabled` | warning | security, cwe-295 | the verification of TLS certificates is turned off |
 | recommended | `tx0/c:variable-length-array` | warning | security, cwe-770 | a local array has a length computed at run time, which can overflow the stack |
 | recommended | `tx0/c:vfork-call` | warning | security, cwe-662 | a process is created with `vfork`, whose child shares the parent's memory |
 | recommended | `tx0/c:weak-cryptography` | warning | security, cwe-327 | a hash or cipher that is broken for security purposes is used |
 | recommended | `tx0/c:world-writable-mode` | warning | security, cwe-732 | a file is given permissions that let every user write to it |
 | strict | `tx0/c:allocation-size-product` | warning | security, cwe-190 | the size given to `malloc` or `realloc` is a product that may overflow unchecked |
-| strict | `tx0/c:hardcoded-ip-address` | warning | security | an IP address is written into the source as a string literal |
+| strict | `tx0/c:hardcoded-ip-address` | warning | security, cwe-547 | an IP address is written into the source as a string literal |
 | strict | `tx0/c:unbounded-sprintf` | warning | security, cwe-120 | `sprintf` writes formatted text into a buffer whose size it does not know |
 | strict | `tx0/c:unbounded-string-copy` | warning | security, cwe-120 | a string is copied or appended with a function that does not know the size of the destination |
 
@@ -1243,7 +1243,6 @@ ordered by tier.
 | default | `tx0/c:infinite-recursion` | warning | bug, cwe-674 | a function calls itself on every path, so it never returns |
 | default | `tx0/c:invalid-open-mode` | warning | bug | a stream is opened with a mode string that the C library does not define |
 | default | `tx0/c:line-comment-continued` | warning | bug | a `//` comment ends in a backslash, which makes the next line part of the comment |
-| default | `tx0/c:loop-counter-wrong-direction` | warning | bug, cwe-835 | a `for` loop steps its counter away from the bound its condition tests |
 | default | `tx0/c:loop-past-array-end` | warning | bug, cwe-193 | a loop over an array runs one step past its end because its condition uses `<=` |
 | default | `tx0/c:loop-steps-other-variable` | warning | bug, cwe-835 | a `for` loop tests one variable and steps another, so its condition never changes |
 | default | `tx0/c:macro-repeats-side-effect` | warning | bug | an argument with a side effect is evaluated more than once by the macro it is given to |
@@ -1277,6 +1276,7 @@ ordered by tier.
 | default | `tx0/c:unsigned-zero-comparison` | warning | bug | an unsigned value is tested for being negative |
 | default | `tx0/c:use-after-close` | warning | bug, cwe-672 | a stream or directory is used after it was closed |
 | default | `tx0/c:use-after-free` | warning | bug, cwe-416 | memory is used through a pointer after the pointer was freed |
+| default | `tx0/c:wrong-loop-direction` | warning | bug, cwe-835 | a `for` loop steps its counter away from the bound its condition tests |
 | recommended | `tx0/c:array-drops-terminator` | warning | bug, cwe-170 | a character array is initialized with a string exactly as long as the array, leaving out the terminating zero |
 | recommended | `tx0/c:assert-side-effect` | warning | bug | the condition of `assert` changes a variable, which does not happen when assertions are off |
 | recommended | `tx0/c:assignment-in-condition` | warning | bug | a condition is an assignment without parentheses that mark it as meant |
@@ -1343,58 +1343,58 @@ ordered by tier.
 | recommended | `tx0/c:obsolete-posix-function` | warning | maintainability, cwe-477 | a function is called that POSIX removed or marks as obsolete |
 | recommended | `tx0/c:unreachable-code` | warning | smell | a statement follows a `return`, `break`, `continue` or `goto` in the same block and never runs |
 | recommended | `tx0/c:unused-label` | warning | smell | a label is never the target of a `goto` |
-| strict | `tx0/c:boolean-expression-complexity` | warning | maintainability | a condition joins more `&&` and `\|\|` operators than the configured maximum |
-| strict | `tx0/c:boolean-literal-comparison` | warning | style | a value is compared with `true` or `false` |
 | strict | `tx0/c:calloc-size-first` | warning | smell | `calloc` is given the size of an element first and the number of elements second |
 | strict | `tx0/c:cast-drops-const` | warning | smell, cwe-704 | a cast turns a pointer to `const` data into a pointer through which the data can be written |
-| strict | `tx0/c:cognitive-complexity` | warning | maintainability | a function is harder to follow than the configured maximum, counting nesting and breaks in its flow |
-| strict | `tx0/c:collapsible-if` | warning | style | an `if` without `else` holds only another `if` without `else`, which could be one condition |
 | strict | `tx0/c:commented-out-code` | warning | maintainability | a comment holds code that was switched off |
-| strict | `tx0/c:compare-result-as-condition` | warning | style | the result of `strcmp` or `memcmp` is used as a truth value, which is true when the operands differ |
-| strict | `tx0/c:conditional-directive-depth` | warning | maintainability | conditional directives are nested deeper than the configured maximum |
 | strict | `tx0/c:constant-if-condition` | warning | smell | the condition of an `if` is a constant, so one branch never runs |
-| strict | `tx0/c:cyclomatic-complexity` | warning | maintainability | a function has more independent paths than the configured maximum |
 | strict | `tx0/c:dead-store` | warning | smell, cwe-563 | a value assigned to a local variable is never read |
-| strict | `tx0/c:default-not-last` | warning | style | the `default` case of a `switch` is not its last case |
-| strict | `tx0/c:else-after-jump` | warning | style | an `else` follows a branch that always returns or jumps |
-| strict | `tx0/c:else-if-without-else` | warning | style | a chain of `else if` ends without a final `else` |
 | strict | `tx0/c:empty-block` | warning | smell | the body of an `if`, `else` or loop is an empty block without a comment |
-| strict | `tx0/c:empty-parameter-list` | warning | style | a function definition has empty parentheses instead of `(void)` |
-| strict | `tx0/c:file-length` | warning | maintainability | a file has more lines of code than the configured maximum |
 | strict | `tx0/c:floating-equality` | warning | smell | floating values are compared for exact equality |
-| strict | `tx0/c:function-length` | warning | maintainability | a function body has more lines of code than the configured maximum |
-| strict | `tx0/c:line-length` | warning | style | a line is longer than the configured number of characters |
-| strict | `tx0/c:local-variable-count` | warning | maintainability | a function declares more local variables than the configured maximum |
 | strict | `tx0/c:loop-counter-assigned` | warning | smell | the counter of a `for` loop is also changed in the body of the loop |
-| strict | `tx0/c:lowercase-long-suffix` | warning | style | a literal has the suffix `l`, which looks like the digit `1` |
 | strict | `tx0/c:macro-trailing-semicolon` | warning | smell | the body of a macro ends in a semicolon, which uses add another of their own |
 | strict | `tx0/c:missing-include-guard` | warning | maintainability | a header has no include guard and no `#pragma once` |
-| strict | `tx0/c:mixed-declarators` | warning | style | one declaration declares pointers and non-pointers together |
 | strict | `tx0/c:nested-conditional` | warning | smell | a conditional expression is nested in another one |
-| strict | `tx0/c:nesting-depth` | warning | maintainability | control statements are nested deeper than the configured maximum |
 | strict | `tx0/c:non-reentrant-function` | warning | smell | a library function that returns a pointer to shared static storage is called |
 | strict | `tx0/c:octal-literal` | warning | smell | an integer literal starts with 0 and is octal, which reads like a decimal number |
-| strict | `tx0/c:old-style-definition` | warning | style | a function is defined in the old style, with the types of its parameters declared after the parentheses |
-| strict | `tx0/c:parameter-count` | warning | maintainability | a function takes more parameters than the configured maximum |
-| strict | `tx0/c:parameter-reassigned` | warning | style | a parameter is assigned a new value in the body of its function |
-| strict | `tx0/c:redundant-boolean-conditional` | warning | style | a conditional expression chooses between `true` and `false` |
-| strict | `tx0/c:register-storage` | warning | style | a local variable is declared `register` |
 | strict | `tx0/c:reserved-identifier` | warning | maintainability, cwe-710 | a name that starts with two underscores or an underscore and a capital letter is declared |
-| strict | `tx0/c:return-count` | warning | maintainability | a function has more `return` statements than the configured maximum |
 | strict | `tx0/c:setjmp-longjmp` | warning | maintainability | control is transferred with `setjmp` and `longjmp` |
 | strict | `tx0/c:shadowed-variable` | warning | smell | a local variable has the name of a variable or parameter of an enclosing scope in the same function |
-| strict | `tx0/c:single-case-switch` | warning | style | a `switch` has a single `case`, which an `if` says more plainly |
 | strict | `tx0/c:source-file-included` | warning | maintainability | a `.c` source file is included into another file |
 | strict | `tx0/c:static-function-in-header` | warning | maintainability | a header defines a `static` function that is not `inline`, so every including file gets a copy |
-| strict | `tx0/c:stray-semicolon` | warning | style | a second semicolon after a statement makes an empty statement |
 | strict | `tx0/c:string-literal-pointer` | warning | smell | a pointer to non-const `char` is made to point to a string literal |
-| strict | `tx0/c:struct-field-count` | warning | maintainability | a struct has more fields than the configured maximum |
-| strict | `tx0/c:switch-case-count` | warning | maintainability | a `switch` has more cases than the configured maximum |
 | strict | `tx0/c:switch-without-default` | warning | smell | a `switch` has no `default` case |
 | strict | `tx0/c:todo-comment` | warning | maintainability | a comment marks work left to do with `TODO`, `FIXME` or `XXX` |
 | strict | `tx0/c:unchecked-number-parse` | warning | smell | a number is parsed with `atoi` or `atof`, which cannot report invalid input |
-| strict | `tx0/c:unused-local-variable` | warning | smell | a local variable is declared but never used |
 | strict | `tx0/c:unused-macro` | warning | smell | a macro defined in a source file is never used in it |
 | strict | `tx0/c:unused-parameter` | warning | smell | a parameter of a function definition is never used in its body |
 | strict | `tx0/c:unused-static-function` | warning | smell | a `static` function is defined but never used in its file |
 | strict | `tx0/c:unused-static-variable` | warning | smell | a `static` variable at file scope is never used in its file |
+| strict | `tx0/c:unused-variable` | warning | smell | a local variable is declared but never used |
+| all | `tx0/c:bool-literal-comparison` | warning | style | a value is compared with `true` or `false` |
+| all | `tx0/c:boolean-ternary` | warning | style | a conditional expression chooses between `true` and `false` |
+| all | `tx0/c:collapsible-if` | warning | style | an `if` without `else` holds only another `if` without `else`, which could be one condition |
+| all | `tx0/c:compare-result-as-condition` | warning | style | the result of `strcmp` or `memcmp` is used as a truth value, which is true when the operands differ |
+| all | `tx0/c:complex-condition` | warning | maintainability | a condition joins more `&&` and `\|\|` operators than the configured maximum |
+| all | `tx0/c:conditional-directive-depth` | warning | maintainability | conditional directives are nested deeper than the configured maximum |
+| all | `tx0/c:cyclomatic-complexity` | warning | maintainability | a function has more independent paths than the configured maximum |
+| all | `tx0/c:deep-nesting` | warning | maintainability | control statements are nested deeper than the configured maximum |
+| all | `tx0/c:default-not-last` | warning | style | the `default` case of a `switch` is not its last case |
+| all | `tx0/c:else-after-jump` | warning | style | an `else` follows a branch that always returns or jumps |
+| all | `tx0/c:else-if-without-else` | warning | style | a chain of `else if` ends without a final `else` |
+| all | `tx0/c:empty-parameter-list` | warning | style | a function definition has empty parentheses instead of `(void)` |
+| all | `tx0/c:long-file` | warning | maintainability | a file has more lines of code than the configured maximum |
+| all | `tx0/c:long-function` | warning | maintainability | a function body has more lines of code than the configured maximum |
+| all | `tx0/c:long-line` | warning | style | a line is longer than the configured number of characters |
+| all | `tx0/c:lowercase-long-suffix` | warning | style | a literal has the suffix `l`, which looks like the digit `1` |
+| all | `tx0/c:mixed-declarators` | warning | style | one declaration declares pointers and non-pointers together |
+| all | `tx0/c:nesting-weighted-complexity` | warning | maintainability | a function is harder to follow than the configured maximum, counting nesting and breaks in its flow |
+| all | `tx0/c:old-style-definition` | warning | style | a function is defined in the old style, with the types of its parameters declared after the parentheses |
+| all | `tx0/c:parameter-reassigned` | warning | style | a parameter is assigned a new value in the body of its function |
+| all | `tx0/c:register-storage` | warning | style | a local variable is declared `register` |
+| all | `tx0/c:single-case-switch` | warning | style | a `switch` has a single `case`, which an `if` says more plainly |
+| all | `tx0/c:stray-semicolon` | warning | style | a second semicolon after a statement makes an empty statement |
+| all | `tx0/c:too-many-cases` | warning | maintainability | a `switch` has more cases than the configured maximum |
+| all | `tx0/c:too-many-fields` | warning | maintainability | a struct has more fields than the configured maximum |
+| all | `tx0/c:too-many-locals` | warning | maintainability | a function declares more local variables than the configured maximum |
+| all | `tx0/c:too-many-parameters` | warning | maintainability | a function takes more parameters than the configured maximum |
+| all | `tx0/c:too-many-returns` | warning | maintainability | a function has more `return` statements than the configured maximum |

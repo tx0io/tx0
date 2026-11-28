@@ -8,13 +8,13 @@ use super::{defined_name, info_with};
 /// does several things that could be functions of their own. Variables declared anywhere in
 /// the body count, also in nested blocks and the heads of `for` loops, but not those of
 /// functions nested in it. The maximum is the parameter `max`, 20 by default.
-pub(crate) struct LocalVariableCount(RuleInfo);
+pub(crate) struct TooManyLocals(RuleInfo);
 
-impl LocalVariableCount {
+impl TooManyLocals {
     pub(crate) fn new() -> Self {
         Self(info_with(
-            "local-variable-count",
-            Tier::Strict,
+            "too-many-locals",
+            Tier::All,
             &["maintainability"],
             "a function declares more local variables than the configured maximum",
             &[("max", 20, "the most local variables a function may declare")],
@@ -22,13 +22,13 @@ impl LocalVariableCount {
     }
 }
 
-impl Default for LocalVariableCount {
+impl Default for TooManyLocals {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl Rule for LocalVariableCount {
+impl Rule for TooManyLocals {
     fn info(&self) -> &RuleInfo {
         &self.0
     }

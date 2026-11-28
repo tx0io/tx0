@@ -8,13 +8,13 @@ use super::info_with;
 /// own, and every function that takes it sees all of them. Fields are counted per
 /// declarator, so `int x, y;` counts two; fields of nested structs count for the nested
 /// struct only. The maximum is the parameter `max`, 40 by default.
-pub(crate) struct StructFieldCount(RuleInfo);
+pub(crate) struct TooManyFields(RuleInfo);
 
-impl StructFieldCount {
+impl TooManyFields {
     pub(crate) fn new() -> Self {
         Self(info_with(
-            "struct-field-count",
-            Tier::Strict,
+            "too-many-fields",
+            Tier::All,
             &["maintainability"],
             "a struct has more fields than the configured maximum",
             &[("max", 40, "the most fields a struct may have")],
@@ -22,13 +22,13 @@ impl StructFieldCount {
     }
 }
 
-impl Default for StructFieldCount {
+impl Default for TooManyFields {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl Rule for StructFieldCount {
+impl Rule for TooManyFields {
     fn info(&self) -> &RuleInfo {
         &self.0
     }

@@ -6,13 +6,13 @@ use super::info_with;
 
 /// A very long file holds many unrelated things and is hard to find one's way in. Lines
 /// that hold code count, and the maximum is the parameter `max`, 2000 by default.
-pub(crate) struct FileLength(RuleInfo);
+pub(crate) struct LongFile(RuleInfo);
 
-impl FileLength {
+impl LongFile {
     pub(crate) fn new() -> Self {
         Self(info_with(
-            "file-length",
-            Tier::Strict,
+            "long-file",
+            Tier::All,
             &["maintainability"],
             "a file has more lines of code than the configured maximum",
             &[("max", 2000, "the most lines with code a file may have")],
@@ -20,13 +20,13 @@ impl FileLength {
     }
 }
 
-impl Default for FileLength {
+impl Default for LongFile {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl Rule for FileLength {
+impl Rule for LongFile {
     fn info(&self) -> &RuleInfo {
         &self.0
     }

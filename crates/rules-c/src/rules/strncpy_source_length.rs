@@ -17,7 +17,7 @@ impl StrncpySourceLength {
             "strncpy-source-length",
             Tier::Recommended,
             Level::Warning,
-            &["bug", "security"],
+            &["bug", "security", "cwe-805"],
             "the limit of `strncpy` is the length of its source",
         ))
     }

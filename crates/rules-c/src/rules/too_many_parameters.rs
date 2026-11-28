@@ -9,13 +9,13 @@ use crate::types::definition_params;
 /// A function with many parameters is hard to call correctly, since arguments of the same
 /// type are easily swapped; a struct that groups them names each one. Only definitions are
 /// counted, and the maximum is the parameter `max`, 7 by default.
-pub(crate) struct ParameterCount(RuleInfo);
+pub(crate) struct TooManyParameters(RuleInfo);
 
-impl ParameterCount {
+impl TooManyParameters {
     pub(crate) fn new() -> Self {
         Self(info_with(
-            "parameter-count",
-            Tier::Strict,
+            "too-many-parameters",
+            Tier::All,
             &["maintainability"],
             "a function takes more parameters than the configured maximum",
             &[("max", 7, "the most parameters a function may take")],
@@ -23,13 +23,13 @@ impl ParameterCount {
     }
 }
 
-impl Default for ParameterCount {
+impl Default for TooManyParameters {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl Rule for ParameterCount {
+impl Rule for TooManyParameters {
     fn info(&self) -> &RuleInfo {
         &self.0
     }

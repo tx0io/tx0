@@ -6,14 +6,15 @@ use super::{as_written, info};
 use crate::scope::Scopes;
 
 /// `if (a) { if (b) { ... } }`: the two conditions can be joined with `&&`, which saves a
-/// level of nesting.
+/// level of nesting. Each level a reader has to keep in mind makes the body harder to
+/// follow, and the joined condition says in one place when the body runs.
 pub(crate) struct CollapsibleIf(RuleInfo);
 
 impl CollapsibleIf {
     pub(crate) fn new() -> Self {
         Self(info(
             "collapsible-if",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "an `if` without `else` holds only another `if` without `else`, which could be one condition",

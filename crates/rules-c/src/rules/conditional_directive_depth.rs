@@ -16,7 +16,7 @@ impl ConditionalDirectiveDepth {
     pub(crate) fn new() -> Self {
         Self(info_with(
             "conditional-directive-depth",
-            Tier::Strict,
+            Tier::All,
             &["maintainability"],
             "conditional directives are nested deeper than the configured maximum",
             &[("max", 4, "the deepest nesting of `#if` groups allowed")],

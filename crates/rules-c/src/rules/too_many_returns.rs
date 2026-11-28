@@ -7,13 +7,13 @@ use super::{defined_name, info_with};
 /// Many exits make it hard to see what a function leaves behind on each path and to add
 /// cleanup at the end. Returns in nested functions count for those. The maximum is the
 /// parameter `max`, 6 by default.
-pub(crate) struct ReturnCount(RuleInfo);
+pub(crate) struct TooManyReturns(RuleInfo);
 
-impl ReturnCount {
+impl TooManyReturns {
     pub(crate) fn new() -> Self {
         Self(info_with(
-            "return-count",
-            Tier::Strict,
+            "too-many-returns",
+            Tier::All,
             &["maintainability"],
             "a function has more `return` statements than the configured maximum",
             &[("max", 6, "the most return statements a function may have")],
@@ -21,13 +21,13 @@ impl ReturnCount {
     }
 }
 
-impl Default for ReturnCount {
+impl Default for TooManyReturns {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl Rule for ReturnCount {
+impl Rule for TooManyReturns {
     fn info(&self) -> &RuleInfo {
         &self.0
     }

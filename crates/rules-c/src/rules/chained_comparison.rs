@@ -48,7 +48,12 @@ impl Rule for ChainedComparison {
             // `cast <T *> (x)` in a C++ header read as C.
             let template =
                 op.op() == tx0_c::kind::GT && operation(op.left).is_some_and(|o| o.op() == tx0_c::kind::LT);
-            if !inner || template || !as_written(&scopes, expr) {
+            // A chain `a < b < c < d` is reported once, at its first two comparisons: a finding
+            // for every link of a long chain would cost time in the square of its length.
+            let longer = operation(op.left).is_some_and(|o| {
+                o.left.kind() == BINARY_EXPR && operation(o.left).is_some_and(|l| relational(l.op()))
+            });
+            if !inner || longer || template || !as_written(&scopes, expr) {
                 continue;
             }
             cx.report(expr, "the first comparison gives 0 or 1, and that is what is compared next")

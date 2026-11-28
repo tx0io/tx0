@@ -14,7 +14,7 @@ impl SingleCaseSwitch {
     pub(crate) fn new() -> Self {
         Self(info(
             "single-case-switch",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a `switch` has a single `case`, which an `if` says more plainly",

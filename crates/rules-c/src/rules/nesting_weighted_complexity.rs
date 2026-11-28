@@ -19,13 +19,13 @@ use crate::syntax::operation;
 ///   1 and `a && b || c` counts 2.
 ///
 /// The maximum is the parameter `max`, 25 by default.
-pub(crate) struct CognitiveComplexity(RuleInfo);
+pub(crate) struct NestingWeightedComplexity(RuleInfo);
 
-impl CognitiveComplexity {
+impl NestingWeightedComplexity {
     pub(crate) fn new() -> Self {
         Self(info_with(
-            "cognitive-complexity",
-            Tier::Strict,
+            "nesting-weighted-complexity",
+            Tier::All,
             &["maintainability"],
             "a function is harder to follow than the configured maximum, counting nesting and breaks in its flow",
             &[("max", 25, "the highest score a function may have")],
@@ -33,13 +33,13 @@ impl CognitiveComplexity {
     }
 }
 
-impl Default for CognitiveComplexity {
+impl Default for NestingWeightedComplexity {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl Rule for CognitiveComplexity {
+impl Rule for NestingWeightedComplexity {
     fn info(&self) -> &RuleInfo {
         &self.0
     }

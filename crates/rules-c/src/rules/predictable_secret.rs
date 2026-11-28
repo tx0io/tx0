@@ -14,12 +14,12 @@ use crate::syntax::{declarator_name, unparen};
 ///
 /// The result must be stored, directly or in an expression, in a variable or field whose
 /// name has a part such as `key`, `token`, `secret`, `nonce`, `salt` or `password`.
-pub(crate) struct PredictableRandomSecret(RuleInfo);
+pub(crate) struct PredictableSecret(RuleInfo);
 
-impl PredictableRandomSecret {
+impl PredictableSecret {
     pub(crate) fn new() -> Self {
         Self(info(
-            "predictable-random-secret",
+            "predictable-secret",
             Tier::Recommended,
             Level::Warning,
             &["security", "cwe-338"],
@@ -28,13 +28,13 @@ impl PredictableRandomSecret {
     }
 }
 
-impl Default for PredictableRandomSecret {
+impl Default for PredictableSecret {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl Rule for PredictableRandomSecret {
+impl Rule for PredictableSecret {
     fn info(&self) -> &RuleInfo {
         &self.0
     }

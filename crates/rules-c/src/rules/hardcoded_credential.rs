@@ -13,12 +13,12 @@ use crate::syntax::{declarator_name, literal_string, unparen};
 /// The variable or field must be named for a password or secret, and the literal look like
 /// one: at least four characters, without spaces, format directives or a trailing colon,
 /// which prompts and labels have.
-pub(crate) struct HardcodedPassword(RuleInfo);
+pub(crate) struct HardcodedCredential(RuleInfo);
 
-impl HardcodedPassword {
+impl HardcodedCredential {
     pub(crate) fn new() -> Self {
         Self(info(
-            "hardcoded-password",
+            "hardcoded-credential",
             Tier::Recommended,
             Level::Warning,
             &["security", "cwe-798"],
@@ -27,13 +27,13 @@ impl HardcodedPassword {
     }
 }
 
-impl Default for HardcodedPassword {
+impl Default for HardcodedCredential {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl Rule for HardcodedPassword {
+impl Rule for HardcodedCredential {
     fn info(&self) -> &RuleInfo {
         &self.0
     }

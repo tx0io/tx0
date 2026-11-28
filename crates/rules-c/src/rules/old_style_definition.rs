@@ -13,7 +13,7 @@ impl OldStyleDefinition {
     pub(crate) fn new() -> Self {
         Self(info(
             "old-style-definition",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a function is defined in the old style, with the types of its parameters declared after the parentheses",

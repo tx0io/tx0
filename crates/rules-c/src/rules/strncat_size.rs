@@ -21,7 +21,7 @@ impl StrncatSize {
             "strncat-size",
             Tier::Default,
             Level::Warning,
-            &["bug", "security"],
+            &["bug", "security", "cwe-805"],
             "`strncat` is given the size of its destination as the number of characters to append",
         ))
     }

@@ -8,13 +8,13 @@ use super::info_with;
 /// cases that a table or a function per case would hold better. `case` labels of the
 /// switch itself are counted, not those of switches nested in it. The maximum is the
 /// parameter `max`, 50 by default.
-pub(crate) struct SwitchCaseCount(RuleInfo);
+pub(crate) struct TooManyCases(RuleInfo);
 
-impl SwitchCaseCount {
+impl TooManyCases {
     pub(crate) fn new() -> Self {
         Self(info_with(
-            "switch-case-count",
-            Tier::Strict,
+            "too-many-cases",
+            Tier::All,
             &["maintainability"],
             "a `switch` has more cases than the configured maximum",
             &[("max", 50, "the most `case` labels a switch may have")],
@@ -22,13 +22,13 @@ impl SwitchCaseCount {
     }
 }
 
-impl Default for SwitchCaseCount {
+impl Default for TooManyCases {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl Rule for SwitchCaseCount {
+impl Rule for TooManyCases {
     fn info(&self) -> &RuleInfo {
         &self.0
     }

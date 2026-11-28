@@ -16,12 +16,12 @@ use crate::types::int_width;
 /// declares, compared with `<`, `<=`, `>` or `>=`, and stepped with `++`, `--`, `+=` or
 /// `-=` a positive literal; the body may not change it. Unsigned counters are left alone,
 /// since counting down past zero to stop at a bound is a known idiom with them.
-pub(crate) struct LoopCounterWrongDirection(RuleInfo);
+pub(crate) struct WrongLoopDirection(RuleInfo);
 
-impl LoopCounterWrongDirection {
+impl WrongLoopDirection {
     pub(crate) fn new() -> Self {
         Self(info(
-            "loop-counter-wrong-direction",
+            "wrong-loop-direction",
             Tier::Default,
             Level::Warning,
             &["bug", "cwe-835"],
@@ -30,13 +30,13 @@ impl LoopCounterWrongDirection {
     }
 }
 
-impl Default for LoopCounterWrongDirection {
+impl Default for WrongLoopDirection {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl Rule for LoopCounterWrongDirection {
+impl Rule for WrongLoopDirection {
     fn info(&self) -> &RuleInfo {
         &self.0
     }

@@ -12,12 +12,12 @@ use crate::syntax::recovered;
 /// The name must occur nowhere else in the function, also not in macros or in branches of
 /// conditional directives that are not read, and the declaration must not be marked as
 /// possibly unused or bound to a register.
-pub(crate) struct UnusedLocalVariable(RuleInfo);
+pub(crate) struct UnusedVariable(RuleInfo);
 
-impl UnusedLocalVariable {
+impl UnusedVariable {
     pub(crate) fn new() -> Self {
         Self(info(
-            "unused-local-variable",
+            "unused-variable",
             Tier::Strict,
             Level::Warning,
             &["smell"],
@@ -26,13 +26,13 @@ impl UnusedLocalVariable {
     }
 }
 
-impl Default for UnusedLocalVariable {
+impl Default for UnusedVariable {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl Rule for UnusedLocalVariable {
+impl Rule for UnusedVariable {
     fn info(&self) -> &RuleInfo {
         &self.0
     }

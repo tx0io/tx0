@@ -10,13 +10,13 @@ use super::info_with;
 /// a link are counted like any other. A file is reported once, at its first long line,
 /// with the number of long lines it has, so that a generated table does not bury other
 /// findings.
-pub(crate) struct LineLength(RuleInfo);
+pub(crate) struct LongLine(RuleInfo);
 
-impl LineLength {
+impl LongLine {
     pub(crate) fn new() -> Self {
         Self(info_with(
-            "line-length",
-            Tier::Strict,
+            "long-line",
+            Tier::All,
             &["style"],
             "a line is longer than the configured number of characters",
             &[("max", 120, "the most characters a line may have")],
@@ -24,13 +24,13 @@ impl LineLength {
     }
 }
 
-impl Default for LineLength {
+impl Default for LongLine {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl Rule for LineLength {
+impl Rule for LongLine {
     fn info(&self) -> &RuleInfo {
         &self.0
     }

@@ -3,7 +3,7 @@
 mod common;
 mod fixes;
 
-use common::example;
+use common::{example, example_at};
 use tx0_diagnostics::Applicability;
 
 #[test]
@@ -256,7 +256,7 @@ void install(void)
 #[test]
 fn implicit_int_function() {
     example(
-        "implicit_int_function".replace('_', "-").as_str(),
+        "implicit-int-function",
         r#"
 compute(int n) // want "`compute` is defined without a return type"
 {
@@ -432,6 +432,23 @@ void pause_and_clear(char *buf, int n)
   usleep(100); // want "`usleep` is obsolete"
   memset(buf, 0, n);
 }
+"#,
+    );
+}
+
+#[test]
+fn header_defines_variable_example() {
+    example_at(
+        "header-defines-variable",
+        "a.h",
+        r#"
+#ifndef A_H
+#define A_H
+int retries = 3; // want "`retries` is defined in a header"
+static int local = 1;
+extern int shared;
+int f(void);
+#endif
 "#,
     );
 }

@@ -8,13 +8,13 @@ use super::{defined_name, info_with};
 /// the number of lines of the body, braces included, that hold code; blank lines and
 /// lines with only comments do not count. The maximum is the parameter `max`, 100 by
 /// default.
-pub(crate) struct FunctionLength(RuleInfo);
+pub(crate) struct LongFunction(RuleInfo);
 
-impl FunctionLength {
+impl LongFunction {
     pub(crate) fn new() -> Self {
         Self(info_with(
-            "function-length",
-            Tier::Strict,
+            "long-function",
+            Tier::All,
             &["maintainability"],
             "a function body has more lines of code than the configured maximum",
             &[("max", 100, "the most lines with code a function body may have")],
@@ -22,13 +22,13 @@ impl FunctionLength {
     }
 }
 
-impl Default for FunctionLength {
+impl Default for LongFunction {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl Rule for FunctionLength {
+impl Rule for LongFunction {
     fn info(&self) -> &RuleInfo {
         &self.0
     }

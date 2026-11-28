@@ -9,13 +9,13 @@ use crate::syntax::{operation, unparen};
 
 /// `if (done == true)`: the comparison adds nothing to `if (done)`, and with a value that
 /// is not exactly 0 or 1 it is wrong, since `2 == true` is false.
-pub(crate) struct BooleanLiteralComparison(RuleInfo);
+pub(crate) struct BoolLiteralComparison(RuleInfo);
 
-impl BooleanLiteralComparison {
+impl BoolLiteralComparison {
     pub(crate) fn new() -> Self {
         Self(info(
-            "boolean-literal-comparison",
-            Tier::Strict,
+            "bool-literal-comparison",
+            Tier::All,
             Level::Warning,
             &["style"],
             "a value is compared with `true` or `false`",
@@ -23,13 +23,13 @@ impl BooleanLiteralComparison {
     }
 }
 
-impl Default for BooleanLiteralComparison {
+impl Default for BoolLiteralComparison {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl Rule for BooleanLiteralComparison {
+impl Rule for BoolLiteralComparison {
     fn info(&self) -> &RuleInfo {
         &self.0
     }

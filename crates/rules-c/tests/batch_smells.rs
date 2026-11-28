@@ -3,7 +3,7 @@
 mod common;
 mod fixes;
 
-use common::example;
+use common::{example, example_at, example_max};
 use tx0_diagnostics::Applicability;
 
 fn findings_at(name: &str, path: &str, text: &str) -> Vec<tx0_diagnostics::Finding> {
@@ -200,11 +200,12 @@ int empty(const char *name, const char **list)
 }
 "#,
     );
-    let (out, _) = fixes::fixed(
+    let (out, applicabilities) = fixes::fixed(
         "strlen-emptiness-test",
         "#include <string.h>\nint f(const char *s)\n{\n  return strlen(s) != 0;\n}\n",
     );
     assert!(out.contains("return s[0] != '\\0';"), "{out}");
+    assert_eq!(applicabilities, [Applicability::Safe]);
 }
 
 #[test]
@@ -243,24 +244,24 @@ fn static_function_in_header() {
 }
 
 #[test]
-fn cognitive_complexity() {
+fn nesting_weighted_complexity() {
     let body = lines(9, |i| format!("  if (x > {i}) {{\n    if (y && z) {{\n      n++;\n    }}\n  }}\n"));
     let text = format!("int busy(int x, int y, int z)\n{{\n  int n = 0;\n{body}  return n;\n}}\n");
-    let found = findings_at("cognitive-complexity", "a.c", &text);
+    let found = findings_at("nesting-weighted-complexity", "a.c", &text);
     assert_eq!(found.len(), 1, "{found:?}");
     assert!(found[0].message.contains("`busy` scores 36"), "{}", found[0].message);
     let small = "int calm(int x)\n{\n  if (x)\n    return 1;\n  return 0;\n}\n";
-    assert!(findings_at("cognitive-complexity", "a.c", small).is_empty());
+    assert!(findings_at("nesting-weighted-complexity", "a.c", small).is_empty());
 }
 
 #[test]
-fn line_length() {
+fn long_line() {
     let long = format!("int x = 1; /* {} */\nint y = 2;\n", "a".repeat(120));
-    let found = findings_at("line-length", "a.c", &long);
+    let found = findings_at("long-line", "a.c", &long);
     assert_eq!(found.len(), 1, "{found:?}");
     assert!(found[0].message.contains("this line has 137 characters, more than 120"));
     let twice = format!("{long}{long}");
-    let found = findings_at("line-length", "a.c", &twice);
+    let found = findings_at("long-line", "a.c", &twice);
     assert_eq!(found.len(), 1, "{found:?}");
     assert!(found[0].message.ends_with("; 1 more line is too long"), "{}", found[0].message);
 }
@@ -274,28 +275,28 @@ fn conditional_directive_depth() {
 }
 
 #[test]
-fn struct_field_count() {
+fn too_many_fields() {
     let fields: String = lines(41, |i| format!("  int f{i};\n"));
     let text = format!("struct wide {{\n{fields}}};\nstruct narrow {{\n  int a, b;\n}};\n");
-    let found = findings_at("struct-field-count", "a.c", &text);
+    let found = findings_at("too-many-fields", "a.c", &text);
     assert_eq!(found.len(), 1, "{found:?}");
     assert!(found[0].message.contains("`wide` has 41 fields, more than 40"));
 }
 
 #[test]
-fn switch_case_count() {
+fn too_many_cases() {
     let cases: String = lines(51, |i| format!("  case {i}:\n    return {i};\n"));
     let text = format!("int pick(int k)\n{{\n  switch (k) {{\n{cases}  }}\n  return -1;\n}}\n");
-    let found = findings_at("switch-case-count", "a.c", &text);
+    let found = findings_at("too-many-cases", "a.c", &text);
     assert_eq!(found.len(), 1, "{found:?}");
     assert!(found[0].message.contains("51 cases, more than 50"));
 }
 
 #[test]
-fn local_variable_count() {
+fn too_many_locals() {
     let locals: String = lines(21, |i| format!("  int v{i} = {i};\n"));
     let text = format!("int many(void)\n{{\n{locals}  return v0;\n}}\n");
-    let found = findings_at("local-variable-count", "a.c", &text);
+    let found = findings_at("too-many-locals", "a.c", &text);
     assert_eq!(found.len(), 1, "{found:?}");
     assert!(found[0].message.contains("`many` declares 21 local variables, more than 20"));
 }
@@ -336,6 +337,191 @@ int count_down(int len, int step)
     len--;
   }
   return total;
+}
+"#,
+    );
+}
+
+#[test]
+fn unused_static_variable_example() {
+    example_at(
+        "unused-static-variable",
+        "a.c",
+        r#"
+static int used_count;
+static int never_used; // want "`never_used` is never used"
+static int maybe __attribute__((unused));
+
+int count(void)
+{
+  return used_count;
+}
+"#,
+    );
+}
+
+#[test]
+fn unused_macro_example() {
+    example_at(
+        "unused-macro",
+        "a.c",
+        r#"
+#define _GNU_SOURCE
+#include <stdio.h>
+#define USED 1
+#define UNUSED_ONE 2 // want "`UNUSED_ONE` is never used"
+
+int value(void)
+{
+  return USED;
+}
+"#,
+    );
+}
+
+#[test]
+fn static_function_in_header_example() {
+    example_at(
+        "static-function-in-header",
+        "a.h",
+        r#"
+#ifndef A_H
+#define A_H
+static int helper(void) // want "`helper` is defined in a header"
+{
+  return 1;
+}
+
+static inline int fast(void)
+{
+  return 2;
+}
+#endif
+"#,
+    );
+}
+
+#[test]
+fn nesting_weighted_complexity_example() {
+    example_max(
+        "nesting-weighted-complexity",
+        3,
+        r#"
+int busy(int x, int y) // want "`busy` scores"
+{
+  if (x) {
+    if (y) {
+      while (x)
+        x--;
+    }
+  }
+  return x;
+}
+
+int calm(int x)
+{
+  if (x)
+    return 1;
+  return 0;
+}
+"#,
+    );
+}
+
+#[test]
+fn long_line_example() {
+    example_max(
+        "long-line",
+        40,
+        r#"
+int short_line(int a);
+int a_function_with_a_long_name(int first_value, int second_value); // want "characters, more than 40"
+"#,
+    );
+}
+
+#[test]
+fn conditional_directive_depth_example() {
+    example_max(
+        "conditional-directive-depth",
+        2,
+        r#"
+#ifdef A
+#ifdef B
+#ifdef C // want "nested more than 2 deep"
+int deep;
+#endif
+#endif
+int shallow;
+#endif
+"#,
+    );
+}
+
+#[test]
+fn too_many_fields_example() {
+    example_max(
+        "too-many-fields",
+        3,
+        r#"
+struct wide { // want "`wide` has 4 fields, more than 3"
+  int a;
+  int b;
+  int c;
+  int d;
+};
+
+struct narrow {
+  int a, b;
+};
+"#,
+    );
+}
+
+#[test]
+fn too_many_cases_example() {
+    example_max(
+        "too-many-cases",
+        2,
+        r#"
+int pick(int k)
+{
+  switch (k) { // want "3 cases, more than 2"
+  case 0:
+    return 1;
+  case 1:
+    return 2;
+  case 2:
+    return 3;
+  }
+  switch (k) {
+  case 0:
+    return 4;
+  }
+  return 0;
+}
+"#,
+    );
+}
+
+#[test]
+fn too_many_locals_example() {
+    example_max(
+        "too-many-locals",
+        2,
+        r#"
+int many(void) // want "`many` declares 3 local variables, more than 2"
+{
+  int a = 1;
+  int b = 2;
+  int c = 3;
+  return a + b + c;
+}
+
+int few(void)
+{
+  int a = 1;
+  return a;
 }
 "#,
     );

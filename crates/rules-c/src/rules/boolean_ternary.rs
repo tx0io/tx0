@@ -9,13 +9,13 @@ use crate::syntax::unparen;
 
 /// `ok ? true : false` is `ok` converted to a truth value, and `ok ? false : true` is
 /// `!ok`; the conditional says it in a longer way.
-pub(crate) struct RedundantBooleanConditional(RuleInfo);
+pub(crate) struct BooleanTernary(RuleInfo);
 
-impl RedundantBooleanConditional {
+impl BooleanTernary {
     pub(crate) fn new() -> Self {
         Self(info(
-            "redundant-boolean-conditional",
-            Tier::Strict,
+            "boolean-ternary",
+            Tier::All,
             Level::Warning,
             &["style"],
             "a conditional expression chooses between `true` and `false`",
@@ -23,13 +23,13 @@ impl RedundantBooleanConditional {
     }
 }
 
-impl Default for RedundantBooleanConditional {
+impl Default for BooleanTernary {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl Rule for RedundantBooleanConditional {
+impl Rule for BooleanTernary {
     fn info(&self) -> &RuleInfo {
         &self.0
     }
