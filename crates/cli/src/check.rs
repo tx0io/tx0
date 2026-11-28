@@ -60,8 +60,12 @@ fn packs() -> Vec<tx0_rule::LanguagePack> {
         tx0_rust_rules::pack(),
         tx0_csharp_rules::pack(),
         tx0_kotlin_rules::pack(),
+        tx0_html_rules::pack(),
+        tx0_xml_rules::pack(),
     ];
     packs.extend(tx0_ts_rules::packs());
+    packs.extend(tx0_sql_rules::packs());
+    packs.extend(tx0_css_rules::packs());
     packs
 }
 

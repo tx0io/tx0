@@ -1,0 +1,123 @@
+DOCUMENT 0..630
+  PI 0..38 "<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
+  ELEMENT 70..629
+    START_TAG 70..293
+      COMMENT 39..69 "<!-- A small Maven project -->"
+      L_ANGLE 70..71 "<"
+      NAME 71..78 "project"
+      ATTRIBUTE 79..120
+        NAME 79..84 "xmlns"
+        EQ 84..85 "="
+        STRING 85..120 "\"http://maven.apache.org/POM/4.0.0\""
+      ATTRIBUTE 130..183
+        NAME 130..139 "xmlns:xsi"
+        EQ 139..140 "="
+        STRING 140..183 "\"http://www.w3.org/2001/XMLSchema-instance\""
+      ATTRIBUTE 193..292
+        NAME 193..211 "xsi:schemaLocation"
+        EQ 211..212 "="
+        STRING 212..292 "\"http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd\""
+      R_ANGLE 292..293 ">"
+    ELEMENT 296..330
+      START_TAG 296..310
+        L_ANGLE 296..297 "<"
+        NAME 297..309 "modelVersion"
+        R_ANGLE 309..310 ">"
+      TEXT 310..315 "4.0.0"
+      END_TAG 315..330
+        LT_SLASH 315..317 "</"
+        NAME 317..329 "modelVersion"
+        R_ANGLE 329..330 ">"
+    ELEMENT 333..363
+      START_TAG 333..342
+        L_ANGLE 333..334 "<"
+        NAME 334..341 "groupId"
+        R_ANGLE 341..342 ">"
+      TEXT 342..353 "org.example"
+      END_TAG 353..363
+        LT_SLASH 353..355 "</"
+        NAME 355..362 "groupId"
+        R_ANGLE 362..363 ">"
+    ELEMENT 366..395
+      START_TAG 366..378
+        L_ANGLE 366..367 "<"
+        NAME 367..377 "artifactId"
+        R_ANGLE 377..378 ">"
+      TEXT 378..382 "demo"
+      END_TAG 382..395
+        LT_SLASH 382..384 "</"
+        NAME 384..394 "artifactId"
+        R_ANGLE 394..395 ">"
+    ELEMENT 398..422
+      START_TAG 398..407
+        L_ANGLE 398..399 "<"
+        NAME 399..406 "version"
+        R_ANGLE 406..407 ">"
+      TEXT 407..412 "1.0.0"
+      END_TAG 412..422
+        LT_SLASH 412..414 "</"
+        NAME 414..421 "version"
+        R_ANGLE 421..422 ">"
+    ELEMENT 425..618
+      START_TAG 425..439
+        L_ANGLE 425..426 "<"
+        NAME 426..438 "dependencies"
+        R_ANGLE 438..439 ">"
+      ELEMENT 444..600
+        START_TAG 444..456
+          L_ANGLE 444..445 "<"
+          NAME 445..455 "dependency"
+          R_ANGLE 455..456 ">"
+        ELEMENT 463..487
+          START_TAG 463..472
+            L_ANGLE 463..464 "<"
+            NAME 464..471 "groupId"
+            R_ANGLE 471..472 ">"
+          TEXT 472..477 "junit"
+          END_TAG 477..487
+            LT_SLASH 477..479 "</"
+            NAME 479..486 "groupId"
+            R_ANGLE 486..487 ">"
+        ELEMENT 494..524
+          START_TAG 494..506
+            L_ANGLE 494..495 "<"
+            NAME 495..505 "artifactId"
+            R_ANGLE 505..506 ">"
+          TEXT 506..511 "junit"
+          END_TAG 511..524
+            LT_SLASH 511..513 "</"
+            NAME 513..523 "artifactId"
+            R_ANGLE 523..524 ">"
+        ELEMENT 531..556
+          START_TAG 531..540
+            L_ANGLE 531..532 "<"
+            NAME 532..539 "version"
+            R_ANGLE 539..540 ">"
+          TEXT 540..546 "4.13.2"
+          END_TAG 546..556
+            LT_SLASH 546..548 "</"
+            NAME 548..555 "version"
+            R_ANGLE 555..556 ">"
+        ELEMENT 563..582
+          START_TAG 563..570
+            L_ANGLE 563..564 "<"
+            NAME 564..569 "scope"
+            R_ANGLE 569..570 ">"
+          TEXT 570..574 "test"
+          END_TAG 574..582
+            LT_SLASH 574..576 "</"
+            NAME 576..581 "scope"
+            R_ANGLE 581..582 ">"
+        END_TAG 587..600
+          LT_SLASH 587..589 "</"
+          NAME 589..599 "dependency"
+          R_ANGLE 599..600 ">"
+      END_TAG 603..618
+        LT_SLASH 603..605 "</"
+        NAME 605..617 "dependencies"
+        R_ANGLE 617..618 ">"
+    END_TAG 619..629
+      LT_SLASH 619..621 "</"
+      NAME 621..628 "project"
+      R_ANGLE 628..629 ">"
+  EOF 630..630 ""

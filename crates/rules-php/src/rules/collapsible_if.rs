@@ -13,7 +13,7 @@ impl CollapsibleIf {
     pub(crate) fn new() -> Self {
         Self(info(
             "collapsible-if",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "an if statement holds only another if and could be joined with it",

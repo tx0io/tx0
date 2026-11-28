@@ -1,0 +1,138 @@
+DOCUMENT 0..363
+  ELEMENT 0..231
+    START_TAG 0..35
+      L_ANGLE 0..1 "<"
+      TAG_NAME 1..5 "form"
+      ATTRIBUTE 6..20
+        ATTR_NAME 6..12 "action"
+        EQ 12..13 "="
+        ATTR_VALUE 13..20 "\"/send\""
+      ATTRIBUTE 21..34
+        ATTR_NAME 21..27 "method"
+        EQ 27..28 "="
+        ATTR_VALUE 28..34 "\"post\""
+      R_ANGLE 34..35 ">"
+    ELEMENT 38..68
+      START_TAG 38..56
+        L_ANGLE 38..39 "<"
+        TAG_NAME 39..44 "label"
+        ATTRIBUTE 45..55
+          ATTR_NAME 45..48 "for"
+          EQ 48..49 "="
+          ATTR_VALUE 49..55 "\"name\""
+        R_ANGLE 55..56 ">"
+      TEXT 56..60 "Name"
+      END_TAG 60..68
+        LT_SLASH 60..62 "</"
+        TAG_NAME 62..67 "label"
+        R_ANGLE 67..68 ">"
+    ELEMENT 71..109
+      START_TAG 71..109
+        L_ANGLE 71..72 "<"
+        TAG_NAME 72..77 "input"
+        ATTRIBUTE 78..87
+          ATTR_NAME 78..80 "id"
+          EQ 80..81 "="
+          ATTR_VALUE 81..87 "\"name\""
+        ATTRIBUTE 88..99
+          ATTR_NAME 88..92 "name"
+          EQ 92..93 "="
+          ATTR_VALUE 93..99 "\"name\""
+        ATTRIBUTE 100..108
+          ATTR_NAME 100..108 "required"
+        R_ANGLE 108..109 ">"
+    ELEMENT 112..160
+      START_TAG 112..133
+        L_ANGLE 112..113 "<"
+        TAG_NAME 113..121 "textarea"
+        ATTRIBUTE 122..132
+          ATTR_NAME 122..126 "name"
+          EQ 126..127 "="
+          ATTR_VALUE 127..132 "\"msg\""
+        R_ANGLE 132..133 ">"
+      RAW_TEXT 133..149 "<b>not a tag</b>"
+      END_TAG 149..160
+        LT_SLASH 149..151 "</"
+        TAG_NAME 151..159 "textarea"
+        R_ANGLE 159..160 ">"
+    ELEMENT 163..223
+      START_TAG 163..210
+        L_ANGLE 163..164 "<"
+        TAG_NAME 164..170 "button"
+        ATTRIBUTE 171..184
+          ATTR_NAME 171..175 "type"
+          EQ 175..176 "="
+          ATTR_VALUE 176..184 "\"submit\""
+        ATTRIBUTE 185..209
+          ATTR_NAME 185..192 "onclick"
+          EQ 192..193 "="
+          ATTR_VALUE 193..209 "\"return check()\""
+        R_ANGLE 209..210 ">"
+      TEXT 210..214 "Send"
+      END_TAG 214..223
+        LT_SLASH 214..216 "</"
+        TAG_NAME 216..222 "button"
+        R_ANGLE 222..223 ">"
+    END_TAG 224..231
+      LT_SLASH 224..226 "</"
+      TAG_NAME 226..230 "form"
+      R_ANGLE 230..231 ">"
+  ELEMENT 232..314
+    START_TAG 232..257
+      L_ANGLE 232..233 "<"
+      TAG_NAME 233..236 "svg"
+      ATTRIBUTE 237..256
+        ATTR_NAME 237..244 "viewBox"
+        EQ 244..245 "="
+        ATTR_VALUE 245..256 "\"0 0 10 10\""
+      R_ANGLE 256..257 ">"
+    ELEMENT 257..286
+      START_TAG 257..286
+        L_ANGLE 257..258 "<"
+        TAG_NAME 258..264 "circle"
+        ATTRIBUTE 265..271
+          ATTR_NAME 265..267 "cx"
+          EQ 267..268 "="
+          ATTR_VALUE 268..271 "\"5\""
+        ATTRIBUTE 272..278
+          ATTR_NAME 272..274 "cy"
+          EQ 274..275 "="
+          ATTR_VALUE 275..278 "\"5\""
+        ATTRIBUTE 279..284
+          ATTR_NAME 279..280 "r"
+          EQ 280..281 "="
+          ATTR_VALUE 281..284 "\"4\""
+        SLASH_R_ANGLE 284..286 "/>"
+    ELEMENT 286..308
+      START_TAG 286..308
+        L_ANGLE 286..287 "<"
+        TAG_NAME 287..291 "path"
+        ATTRIBUTE 292..306
+          ATTR_NAME 292..293 "d"
+          EQ 293..294 "="
+          ATTR_VALUE 294..306 "\"M0 0L10 10\""
+        SLASH_R_ANGLE 306..308 "/>"
+    END_TAG 308..314
+      LT_SLASH 308..310 "</"
+      TAG_NAME 310..313 "svg"
+      R_ANGLE 313..314 ">"
+  ELEMENT 315..338
+    START_TAG 315..338
+      L_ANGLE 315..316 "<"
+      TAG_NAME 316..325 "my-widget"
+      ATTRIBUTE 326..336
+        ATTR_NAME 326..332 "data-x"
+        EQ 332..333 "="
+        ATTR_VALUE 333..336 "\"1\""
+      SLASH_R_ANGLE 336..338 "/>"
+  ELEMENT 339..362
+    START_TAG 339..342
+      L_ANGLE 339..340 "<"
+      TAG_NAME 340..341 "p"
+      R_ANGLE 341..342 ">"
+    TEXT 342..358 "after the widget"
+    END_TAG 358..362
+      LT_SLASH 358..360 "</"
+      TAG_NAME 360..361 "p"
+      R_ANGLE 361..362 ">"
+  EOF 363..363 ""

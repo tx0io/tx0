@@ -1,0 +1,16 @@
+/* Cards */
+.card, .panel > header {
+  color: #333;
+  margin: 0 auto;
+  padding: calc(1rem + 2px) var(--gap, 4px);
+  background: url(img/bg.png) no-repeat, linear-gradient(to right, rgba(0, 0, 0, .5), transparent);
+  font: italic 12px/1.5 "Helvetica Neue", sans-serif !important;
+}
+a:not(.button):hover::after { content: "\2192"; }
+input[type="checkbox" i]:checked + label ~ span { display: none }
+ul li:nth-child(2n+1) { -webkit-transition: opacity .2s ease-in-out; }
+.nested {
+  color: red;
+  &:hover { color: blue; }
+  .child & { color: green; }
+}

@@ -2562,64 +2562,180 @@ finds and why it is precise.
 
 | Rule | Tier | Level | Tags | Finds |
 |---|---|---|---|---|
+| `tx0/php:abstract-and-final` | default | error | bug | a class or method is declared both `abstract` and `final` |
+| `tx0/php:abstract-class-instantiated` | default | error | bug | an abstract class, interface, trait or enum is instantiated with `new` |
 | `tx0/php:abstract-method-in-concrete-class` | default | error | bug | a class that is not abstract declares an abstract method |
+| `tx0/php:abstract-private-method` | default | error | bug | a method of a class is both abstract and private |
 | `tx0/php:assert-string-code` | default | warning | bug | `assert` is given its condition as a string of code |
+| `tx0/php:autoload-function` | default | error | bug | a global `__autoload` function is declared |
+| `tx0/php:check-result-ignored` | default | error | bug, security, cwe-252 | the result of a check function is not used |
+| `tx0/php:class-from-request` | default | error | security, cwe-470 | a class to instantiate or call is chosen by request input |
 | `tx0/php:code-from-request` | default | error | security, cwe-94 | code or a function to call is taken from request input |
+| `tx0/php:column-name-from-request` | default | error | security, cwe-89 | a column name in a query is taken from request input |
 | `tx0/php:command-from-request` | default | error | security, cwe-78 | a shell command is built from request input |
 | `tx0/php:comparison-result-as-one` | default | warning | bug | the result of a string comparison function is compared with 1 or -1 |
 | `tx0/php:constant-assignment-condition` | default | warning | bug | a condition assigns a literal instead of comparing with it |
+| `tx0/php:constant-random-seed` | default | error | security, cwe-336 | the random number generator is seeded with a constant |
+| `tx0/php:continue-targets-switch` | default | error | bug | `continue` in a `switch` acts as `break` |
+| `tx0/php:cors-origin-from-request` | default | error | security, cwe-942 | the allowed CORS origin is copied from the request |
+| `tx0/php:crypt-without-salt` | default | error | bug, security, cwe-759 | `crypt` is called without a salt |
 | `tx0/php:duplicate-array-key` | default | warning | bug | an array literal gives the same key twice |
+| `tx0/php:duplicate-captured-variable` | default | error | bug | a closure captures a variable twice or one named like its parameter |
 | `tx0/php:duplicate-case` | default | warning | bug | a switch or match lists the same value twice |
 | `tx0/php:duplicate-condition` | default | warning | bug | a condition in an if-elseif chain repeats an earlier one |
+| `tx0/php:duplicate-enum-value` | default | error | bug | two cases of an enum have the same value |
+| `tx0/php:duplicate-match-arm` | default | error | bug | a `match` arm repeats a condition of an earlier arm |
+| `tx0/php:duplicate-member` | default | error | bug | a class declares a member twice |
+| `tx0/php:duplicate-parameter` | default | error | bug | a function has two parameters with the same name |
+| `tx0/php:echo-request-input` | default | error | security, cwe-79 | request input is printed into the page without escaping |
+| `tx0/php:enum-property` | default | error | bug | an enum declares a property |
+| `tx0/php:exception-class-without-base` | default | error | bug | a class named as an exception extends no other class |
+| `tx0/php:fetch-url-from-request` | default | error | security, cwe-918 | the server fetches a URL taken from request input |
+| `tx0/php:final-private-method` | default | warning | smell | a private method is declared `final` |
 | `tx0/php:finally-jump` | default | warning | bug | a finally block returns or jumps out, which discards an exception in flight |
+| `tx0/php:foreach-reference-reused` | default | error | bug | a `foreach` reference variable is reused as a value variable without `unset` |
 | `tx0/php:format-arguments` | default | warning | bug | a printf-style call has a different number of values than its format string asks for |
+| `tx0/php:hardcoded-encryption-key` | default | error | security, cwe-321 | data is encrypted with a key written in the code |
+| `tx0/php:haystack-not-array` | default | error | bug | the array argument of an array search is a scalar literal |
 | `tx0/php:identical-branches` | default | warning | bug | every branch of a conditional does the same |
 | `tx0/php:identical-operands` | default | warning | bug | a comparison or logical operator has the same operand on both sides |
+| `tx0/php:identical-replacement` | default | error | bug | a replacement call replaces text with the same text |
 | `tx0/php:ignored-result` | default | warning | bug | the result of a function without side effects is dropped |
 | `tx0/php:implode-argument-order` | default | error | bug | `implode` gets the array first and the separator second |
 | `tx0/php:impossible-length-check` | default | warning | bug | a count or length is compared with zero in a way that is always true or always false |
+| `tx0/php:instance-method-called-statically` | default | error | bug | a method that is not static is called statically from a static method |
+| `tx0/php:invalid-interface-method` | default | error | bug | an interface method is declared in a way PHP does not accept |
+| `tx0/php:invalid-literal-argument` | default | error | bug | a function is called with a literal argument it always rejects |
+| `tx0/php:invalid-named-arguments` | default | error | bug | named arguments are repeated or followed by positional ones |
+| `tx0/php:invalid-readonly-property` | default | error | bug | a readonly property has no type, a default value or is static |
+| `tx0/php:iso-year-with-month` | default | error | bug | a date format combines the ISO week year with a month or day |
+| `tx0/php:jump-outside-loop` | default | error | bug | `break` or `continue` has no loop to leave at that level |
+| `tx0/php:ldap-anonymous-bind` | default | error | security, cwe-287 | an LDAP bind is made without a password |
+| `tx0/php:ldap-filter-from-request` | default | error | security, cwe-90 | an LDAP filter or base is built from request input |
+| `tx0/php:loop-condition-never-changes` | default | error | bug | nothing in a `while` loop changes the variables of its condition |
+| `tx0/php:loose-hash-comparison` | default | error | bug, security, cwe-697 | a hash is compared with `==` or `!=` |
 | `tx0/php:low-precedence-assignment` | default | warning | bug | an assignment is combined with `and`, `or` or `xor`, which bind more loosely than `=` |
+| `tx0/php:magic-method-signature` | default | error | bug | a magic method is declared with a signature PHP does not accept |
+| `tx0/php:mail-header-from-request` | default | error | security, cwe-93 | mail headers or sendmail options are built from request input |
+| `tx0/php:method-from-request` | default | error | security, cwe-470 | a method to call is chosen by request input |
+| `tx0/php:mktime-without-arguments` | default | error | bug | `mktime` or `gmmktime` is called without arguments |
+| `tx0/php:nan-comparison` | default | error | bug | a value is compared with `NAN`, which equals nothing |
+| `tx0/php:negation-before-comparison` | default | error | bug | `!` applies to the left operand of a comparison instead of the comparison |
+| `tx0/php:overwritten-assignment` | default | error | bug | a variable is assigned twice in a row without the first value being used |
+| `tx0/php:parent-without-parent-class` | default | error | bug | `parent::` is used in a class without a parent class |
 | `tx0/php:parse-str-without-result` | default | error | bug, security, cwe-621 | `parse_str` is called without the array for its result |
+| `tx0/php:postfix-self-assignment` | default | error | bug | a variable is assigned its own postfix increment or decrement |
+| `tx0/php:prepare-without-placeholders` | default | error | security, cwe-89 | `$wpdb->prepare` is called without placeholders or values |
 | `tx0/php:regex-delimiter` | default | warning | bug | a literal pattern passed to a preg function has no valid delimiters |
 | `tx0/php:regex-eval-modifier` | default | error | bug, security, cwe-95 | a preg_replace pattern uses the removed modifier that evaluates the replacement as code |
+| `tx0/php:remote-include-enabled` | default | error | security, cwe-98 | including files from URLs is turned on |
+| `tx0/php:removed-cast` | default | error | bug | a cast is used that PHP 8 removed |
 | `tx0/php:removed-function` | default | error | bug | a function is called that current PHP versions no longer have |
+| `tx0/php:response-from-request` | default | error | security, cwe-79 | a response body is built from request input without escaping |
+| `tx0/php:rest-route-without-permission` | default | error | security, cwe-862 | a REST route is registered without a permission check |
 | `tx0/php:self-assignment` | default | warning | bug | a variable is assigned to itself |
+| `tx0/php:self-outside-class` | default | error | bug | `self`, `static` or `parent` is used outside a class |
+| `tx0/php:session-cookie-flag-disabled` | default | error | security, cwe-1004 | the `httponly` or `secure` flag of the session cookie is turned off |
+| `tx0/php:session-id-in-url` | default | error | security, cwe-598 | session ids are allowed in URLs |
+| `tx0/php:setting-from-request` | default | error | security, cwe-15 | a PHP setting or environment variable is set from request input |
 | `tx0/php:sort-result-used` | default | warning | bug | the boolean result of an in-place sort is used as if it were the sorted array |
+| `tx0/php:sql-from-request` | default | error | security, cwe-89 | an SQL query is built from request input |
+| `tx0/php:static-initialization-vector` | default | error | security, cwe-329 | data is encrypted with an initialization vector fixed in the code |
+| `tx0/php:static-property-via-instance` | default | error | bug | a static property is accessed through `$this->` |
 | `tx0/php:stray-semicolon-body` | default | warning | bug | an if, elseif, else or foreach has an empty statement as its body |
+| `tx0/php:strict-types-not-first` | default | error | bug | `declare(strict_types=1)` is not the first statement |
 | `tx0/php:string-arithmetic` | default | error | bug | a string that is not a number is an operand of `+` |
+| `tx0/php:this-in-static-closure` | default | error | bug | `$this` is used in a static closure |
 | `tx0/php:this-in-static-method` | default | error | bug | `$this` is used in a static method |
 | `tx0/php:tls-verification-disabled` | default | error | security, cwe-295 | TLS certificate or host name verification is turned off |
+| `tx0/php:twelve-hour-without-meridiem` | default | error | bug | a date format has a 12-hour clock hour but no am or pm |
+| `tx0/php:unconditional-recursion` | default | error | bug | a function calls itself on every path |
+| `tx0/php:undeclared-property-read` | default | error | bug | a property is read on `$this` that the class never declares or assigns |
+| `tx0/php:undefined-class-constant` | default | error | bug | a constant of the own class is used that the class does not declare |
+| `tx0/php:undefined-method-on-this` | default | error | bug | a method is called on the own class that it does not declare |
 | `tx0/php:undefined-variable` | default | warning | bug | a variable is read in a function that never gives it a value |
 | `tx0/php:unreachable-catch` | default | warning | bug | a catch clause follows one for a parent class and is never reached |
 | `tx0/php:unreachable-code` | default | warning | bug | a statement follows a return, throw, exit, break or continue in the same block |
 | `tx0/php:unserialize-from-request` | default | error | security, cwe-502 | request input is unserialized |
 | `tx0/php:unthrown-exception` | default | warning | bug | an exception is created and dropped without being thrown |
+| `tx0/php:upload-client-name` | default | error | security, cwe-434 | an uploaded file is stored under the name the client sent |
+| `tx0/php:value-returned-from-void` | default | error | bug | a function declared `void` or `never` returns |
 | `tx0/php:variables-from-request` | default | error | security, cwe-621 | request input chooses the names of variables |
 | `tx0/php:weak-cipher` | default | error | security, cwe-327 | data is encrypted with a broken cipher or in ECB mode |
+| `tx0/php:weak-password-cost` | default | error | security, cwe-916 | a password hash is made with a low work factor |
+| `tx0/php:weak-rsa-key` | default | error | security, cwe-326 | a key pair is generated with fewer than 2048 bits |
+| `tx0/php:weak-tls-version` | default | error | security, cwe-327 | a connection is set to use SSL or TLS before 1.2 |
 | `tx0/php:wrong-loop-direction` | default | warning | bug | a for loop's update moves its counter away from the bound of its condition |
+| `tx0/php:xpath-from-request` | default | error | security, cwe-643 | an XPath expression is built from request input |
+| `tx0/php:ajax-handler-without-capability` | recommended | warning | security, cwe-862 | a WordPress AJAX handler does not check the user's capabilities |
+| `tx0/php:ajax-handler-without-nonce` | recommended | warning | security, cwe-352 | a WordPress AJAX or admin-post handler does not check a nonce |
+| `tx0/php:all-proxies-trusted` | recommended | warning | security, cwe-348 | every address is trusted as a proxy |
+| `tx0/php:array-merge-in-loop` | recommended | warning | performance | an array is rebuilt with `array_merge` on every iteration of a loop |
+| `tx0/php:backtick-shell-operator` | recommended | warning | maintainability, security | a shell command is run with backticks |
+| `tx0/php:captured-variable-modified` | recommended | warning | bug | a variable captured by value is updated inside the closure |
+| `tx0/php:case-terminated-by-semicolon` | recommended | warning | maintainability | a `case` label ends with a semicolon |
+| `tx0/php:class-name-without-argument` | recommended | warning | maintainability | `get_class` or `get_parent_class` is called without an argument |
 | `tx0/php:class-named-method` | recommended | warning | bug | a method named like its class is no longer run as the constructor |
+| `tx0/php:cleartext-ftp` | recommended | warning | security, cwe-319 | an FTP connection is opened without encryption |
+| `tx0/php:cleartext-url-fetch` | recommended | warning | security, cwe-319 | the server fetches a URL over plain HTTP |
+| `tx0/php:concatenation-with-arithmetic` | recommended | warning | bug | `.` and `+` or `-` are mixed without parentheses |
 | `tx0/php:constant-condition` | recommended | warning | smell | an if condition is a literal |
 | `tx0/php:constructor-return-value` | recommended | warning | bug | a constructor returns a value, which `new` drops |
+| `tx0/php:csrf-protection-disabled` | recommended | warning | security, cwe-352 | protection against cross-site request forgery is turned off |
+| `tx0/php:debug-mode-enabled` | recommended | warning | security, cwe-489 | debug mode is turned on in code or as a default |
 | `tx0/php:debug-output` | recommended | warning | security, cwe-489 | debugging output such as `var_dump` or `phpinfo` is printed |
+| `tx0/php:deprecated-constant` | recommended | warning | maintainability | a constant is used that PHP has deprecated or removed |
+| `tx0/php:deprecated-function` | recommended | warning | maintainability | a function is called that PHP has deprecated |
 | `tx0/php:dollar-brace-interpolation` | recommended | warning | maintainability | a string interpolates with the deprecated `${...}` form |
 | `tx0/php:duplicate-import` | recommended | warning | smell | a name is imported twice with `use` |
-| `tx0/php:echo-request-input` | recommended | error | security, cwe-79 | request input is printed into the page without escaping |
+| `tx0/php:dynamic-property-creation` | recommended | warning | bug | a property that the class does not declare is assigned on `$this` |
 | `tx0/php:empty-block` | recommended | warning | smell | a branch or loop has an empty body |
 | `tx0/php:empty-catch` | recommended | warning | smell | a catch block is empty and says nothing about why |
+| `tx0/php:env-outside-config` | recommended | warning | bug | `env()` is read outside the configuration files of a Laravel application |
 | `tx0/php:eval-call` | recommended | warning | security, cwe-95 | a string built at run time is run with `eval` |
+| `tx0/php:exception-cause-dropped` | recommended | warning | smell | a `catch` throws a new exception without the caught one |
+| `tx0/php:fatal-user-error` | recommended | warning | maintainability | `trigger_error` is called with `E_USER_ERROR` |
+| `tx0/php:for-counter-modified-in-body` | recommended | warning | smell | the counter of a `for` loop is also changed in its body |
 | `tx0/php:hardcoded-credential` | recommended | warning | security, cwe-798 | a password or secret key is written into the source as a literal |
+| `tx0/php:implicit-nullable-parameter` | recommended | warning | maintainability | a parameter's type is nullable only through its `null` default |
 | `tx0/php:include-from-request` | recommended | error | security, cwe-98 | a file to include is chosen by request input |
+| `tx0/php:infinite-loop` | recommended | warning | bug | a loop with a constant true condition has no way out |
+| `tx0/php:log-from-request` | recommended | warning | security, cwe-117 | request input is written to a log as it is |
+| `tx0/php:loop-runs-once` | recommended | warning | bug | a loop body always leaves the loop in its first iteration |
+| `tx0/php:main-query-replaced` | recommended | warning | bug, performance | the main WordPress query is replaced with `query_posts` |
+| `tx0/php:mass-assignment-from-request` | recommended | warning | security, cwe-915 | all request fields are written to a model at once |
+| `tx0/php:model-unguarded` | recommended | warning | security, cwe-915 | mass assignment protection of a model is turned off |
+| `tx0/php:nested-named-function` | recommended | warning | bug | a named function is declared inside another function |
+| `tx0/php:non-canonical-cast` | recommended | warning | maintainability | a cast is written with a long name that PHP 8.5 deprecates |
+| `tx0/php:option-name-from-request` | recommended | warning | security, cwe-15 | the name of a setting to change is taken from request input |
 | `tx0/php:optional-before-required` | recommended | warning | bug | a parameter with a default comes before one without, so the default is never used |
+| `tx0/php:override-only-calls-parent` | recommended | warning | smell | a method only calls the parent method of the same name |
 | `tx0/php:path-from-request` | recommended | warning | security, cwe-22 | a file path or URL is taken from request input |
+| `tx0/php:permissive-umask` | recommended | warning | security, cwe-732 | the file creation mask lets other users write new files |
 | `tx0/php:position-as-boolean` | recommended | warning | bug | a string position or array key that can be 0 is tested for truth |
 | `tx0/php:predictable-secret` | recommended | warning | security, cwe-338 | a token, password or key is made with a predictable random source |
+| `tx0/php:predictable-temp-file` | recommended | warning | security, cwe-377 | a file with a fixed name is created in the shared temporary directory |
+| `tx0/php:preg-quote-without-delimiter` | recommended | warning | bug | `preg_quote` without a delimiter is put into a pattern delimited by `/` |
+| `tx0/php:raw-query-fragment-concatenation` | recommended | warning | security, cwe-89 | a value is pasted into a raw query fragment |
 | `tx0/php:redirect-from-request` | recommended | warning | security, cwe-601 | a redirect target is taken from request input |
+| `tx0/php:redirect-without-exit` | recommended | warning | security, cwe-698 | a redirect is not followed by `exit` |
 | `tx0/php:redundant-boolean-conditional` | recommended | warning | smell | a conditional expression picks between `true` and `false` |
 | `tx0/php:regex-from-request` | recommended | warning | security, cwe-1333 | a regular expression is built from request input |
 | `tx0/php:rethrow-only-catch` | recommended | warning | smell | a catch block only rethrows what it caught |
-| `tx0/php:sql-from-request` | recommended | error | security, cwe-89 | an SQL query is built from request input |
+| `tx0/php:rsa-without-oaep` | recommended | warning | security, cwe-780 | RSA encryption is used without OAEP padding |
+| `tx0/php:search-in-array-keys` | recommended | warning | performance | `in_array` searches the result of `array_keys` or `array_values` |
+| `tx0/php:secret-compared-with-equals` | recommended | warning | security, cwe-208 | a token, signature or hash is compared with `==` or `===` |
+| `tx0/php:serializable-without-magic-methods` | recommended | warning | maintainability | a class implements `Serializable` without `__serialize` and `__unserialize` |
+| `tx0/php:session-id-from-request` | recommended | warning | security, cwe-384 | the session id is set from request input |
 | `tx0/php:switch-fallthrough` | recommended | warning | bug | a case with statements falls through into the next case |
+| `tx0/php:throw-in-destructor` | recommended | warning | bug | an exception is thrown from a destructor |
+| `tx0/php:throw-in-finally` | recommended | warning | bug | an exception is thrown in a `finally` block |
+| `tx0/php:unescaped-shell-argument` | recommended | warning | security, cwe-78 | a value is put into a shell command without escaping |
+| `tx0/php:unqualified-catch-in-namespace` | recommended | warning | bug | a `catch` in a namespace names a global exception class without `\` or an import |
+| `tx0/php:unused-captured-variable` | recommended | warning | smell | a variable captured by a closure's `use` is never used in it |
 | `tx0/php:unused-import` | recommended | warning | smell | a name imported with `use` is never mentioned |
+| `tx0/php:unused-parameter` | recommended | warning | smell | a parameter is never used in the function body |
+| `tx0/php:unused-private-constant` | recommended | warning | smell | a private constant is never used in its class |
 | `tx0/php:unused-private-method` | recommended | warning | smell | a private method is never called in its class |
 | `tx0/php:unused-private-property` | recommended | warning | smell | a private property is never used in its class |
 | `tx0/php:unused-variable` | recommended | warning | smell | a local variable is assigned but never read |
@@ -2627,34 +2743,101 @@ finds and why it is precise.
 | `tx0/php:world-writable-permission` | recommended | warning | security, cwe-732 | a file is made writable by every user |
 | `tx0/php:xml-external-entities` | recommended | warning | security, cwe-611 | XML parsing is set to load external entities |
 | `tx0/php:any-origin-allowed` | strict | warning | security, cwe-942 | a response allows every origin to read it across sites |
-| `tx0/php:boolean-expression-complexity` | strict | warning | maintainability | a boolean expression has more logical operators than the configured maximum |
-| `tx0/php:boolean-literal-comparison` | strict | warning | style | a value is compared with `true`, or loosely with `false` |
-| `tx0/php:closing-tag-at-end` | strict | warning | style | a file of only PHP code ends with a closing tag |
-| `tx0/php:collapsible-if` | strict | warning | style | an if statement holds only another if and could be joined with it |
+| `tx0/php:catch-generic-exception` | strict | warning | smell | a `catch` catches `Exception`, `Error` or `Throwable` as a whole |
 | `tx0/php:commented-out-code` | strict | note | maintainability | a comment holds code that was turned off |
 | `tx0/php:cookie-without-protection` | strict | warning | security, cwe-614 | a cookie is set without the secure and httponly flags |
 | `tx0/php:count-in-loop-condition` | strict | note | performance | a for loop computes a count or length again in every iteration |
-| `tx0/php:cyclomatic-complexity` | strict | warning | maintainability | a function has more paths through it than the configured maximum |
-| `tx0/php:else-after-jump` | strict | warning | style | an else follows a branch that always leaves |
+| `tx0/php:dynamic-include` | strict | warning | security, cwe-98 | a file is included from a path that depends on a variable |
 | `tx0/php:error-suppression` | strict | warning | smell | errors of an expression are silenced with `@` |
 | `tx0/php:errors-displayed` | strict | warning | security, cwe-209 | PHP is set to print error messages into the page |
+| `tx0/php:errors-silenced-globally` | strict | warning | security, cwe-778 | error reporting or logging is turned off for the whole script |
+| `tx0/php:exception-without-message` | strict | note | smell | a built-in exception is thrown without a message |
 | `tx0/php:exit-in-function` | strict | warning | smell | a function ends the whole program with `exit` or `die` |
-| `tx0/php:file-length` | strict | warning | maintainability | a file has more lines of code than the configured maximum |
-| `tx0/php:function-length` | strict | warning | maintainability | a function body has more lines of code than the configured maximum |
+| `tx0/php:extract-call` | strict | warning | security, cwe-621 | array keys are turned into local variables with `extract` |
+| `tx0/php:float-equality` | strict | warning | bug | a value is compared for equality with a floating-point literal |
+| `tx0/php:forwarded-ip-trusted` | strict | warning | security, cwe-348 | a client address is read from a header the client controls |
 | `tx0/php:global-statement` | strict | warning | smell | a function reaches global variables with `global` |
 | `tx0/php:goto-statement` | strict | warning | smell | a `goto` jumps to a label |
-| `tx0/php:long-array-syntax` | strict | note | style | an array is written with `array(...)` instead of `[...]` |
+| `tx0/php:hardcoded-ip-address` | strict | note | security, cwe-547 | an IP address is written in the code |
 | `tx0/php:loose-equality` | strict | warning | smell | values are compared with `==` or `!=`, which convert types first |
+| `tx0/php:loose-null-comparison` | strict | warning | bug | a value is compared with `null` by `==` or `!=` |
 | `tx0/php:loose-search` | strict | warning | smell | an array is searched with loose comparison |
-| `tx0/php:method-count` | strict | warning | maintainability | a class has more methods than the configured maximum |
-| `tx0/php:nested-conditional` | strict | warning | style | a conditional expression is nested in another |
-| `tx0/php:nesting-depth` | strict | warning | maintainability | control structures are nested deeper than the configured maximum |
-| `tx0/php:parameter-count` | strict | warning | maintainability | a function has more parameters than the configured maximum |
-| `tx0/php:return-count` | strict | warning | maintainability | a function has more return statements than the configured maximum |
+| `tx0/php:missing-parent-constructor-call` | strict | note | bug | a constructor of a subclass does not call the parent constructor |
+| `tx0/php:query-in-loop` | strict | note | performance | a database query runs on every iteration of a loop |
+| `tx0/php:regex-for-literal` | strict | note | performance | a regular expression matches only a fixed string |
+| `tx0/php:shell-command-call` | strict | warning | security, cwe-78 | a shell command is run |
+| `tx0/php:sql-built-by-concatenation` | strict | warning | security, cwe-89 | an SQL query is built by pasting values into its text |
 | `tx0/php:switch-without-default` | strict | warning | smell | a switch has no default case |
+| `tx0/php:throw-generic-exception` | strict | warning | smell | a plain `Exception` or `Error` is thrown |
 | `tx0/php:todo-comment` | strict | note | maintainability | a comment marks unfinished work with TODO, FIXME or XXX |
-| `tx0/php:uppercase-literal` | strict | note | style | `true`, `false` or `null` is not written in lowercase |
-| `tx0/php:var-property` | strict | warning | style | a property is declared with `var` instead of a visibility |
+| `tx0/php:unbounded-posts-query` | strict | note | performance | a WordPress query loads all matching posts without a limit |
+| `tx0/php:unrestricted-unserialize` | strict | warning | security, cwe-502 | data is unserialized without limiting the classes it may create |
+| `tx0/php:variable-variable` | strict | warning | maintainability | a variable is named by the value of another variable |
+| `tx0/php:weak-hash-function` | strict | warning | security, cwe-328 | data is hashed with MD5 or SHA-1 |
+| `tx0/php:array-push-single` | all | note | performance, style | `array_push` is called to append one value |
+| `tx0/php:assignment-in-condition` | all | note | style | a variable is assigned in the condition of an `if` |
+| `tx0/php:boolean-expression-complexity` | all | warning | maintainability | a boolean expression has more logical operators than the configured maximum |
+| `tx0/php:boolean-flag-parameter` | all | note | maintainability | a public function takes a boolean flag |
+| `tx0/php:boolean-literal-comparison` | all | warning | style | a value is compared with `true`, or loosely with `false` |
+| `tx0/php:call-user-func-literal` | all | note | style | `call_user_func` is called with a fixed function name |
+| `tx0/php:class-dependency-count` | all | warning | maintainability | a class depends on more classes than the configured maximum |
+| `tx0/php:class-file-name-mismatch` | all | note | style | a class is declared in a file of another name |
+| `tx0/php:class-length` | all | warning | maintainability | a class has more lines of code than the configured maximum |
+| `tx0/php:class-name-case` | all | note | style | a class name is not written in StudlyCaps |
+| `tx0/php:closing-tag-at-end` | all | warning | style | a file of only PHP code ends with a closing tag |
+| `tx0/php:cognitive-complexity` | all | warning | maintainability | a function is harder to follow than the configured maximum |
+| `tx0/php:collapsible-if` | all | warning | style | an if statement holds only another if and could be joined with it |
+| `tx0/php:compound-assignment` | all | note | style | an assignment repeats its target where a compound operator would do |
+| `tx0/php:constant-name-case` | all | note | style | a class constant is not written in uppercase |
+| `tx0/php:control-without-braces` | all | note | style | the body of a control structure is not in braces |
+| `tx0/php:cyclomatic-complexity` | all | warning | maintainability | a function has more paths through it than the configured maximum |
+| `tx0/php:double-quotes-without-interpolation` | all | note | style | a string in double quotes has nothing to interpolate |
+| `tx0/php:else-after-jump` | all | warning | style | an else follows a branch that always leaves |
+| `tx0/php:else-if-spacing` | all | note | style | `else if` is written as two words |
+| `tx0/php:empty-function-body` | all | note | smell | a function body is empty without a comment |
+| `tx0/php:empty-statement` | all | note | style | a statement is empty |
+| `tx0/php:file-length` | all | warning | maintainability | a file has more lines of code than the configured maximum |
+| `tx0/php:format-without-placeholder` | all | note | style | `sprintf` is called with a format that has no placeholders |
+| `tx0/php:func-get-args-call` | all | note | style | a function reads its arguments with `func_get_args` |
+| `tx0/php:function-alias` | all | note | style | a function is called by an alias of its main name |
+| `tx0/php:function-length` | all | warning | maintainability | a function body has more lines of code than the configured maximum |
+| `tx0/php:globals-array-access` | all | note | maintainability | global variables are used through `$GLOBALS` |
+| `tx0/php:is-null-call` | all | note | style | `is_null($x)` is called instead of comparing with `null` |
+| `tx0/php:isset-ternary` | all | note | style | `isset($x) ? $x : $y` is written instead of `$x ?? $y` |
+| `tx0/php:keyword-case` | all | note | style | a keyword is not written in lowercase |
+| `tx0/php:legacy-octal-literal` | all | note | style | an octal number is written with only a leading zero |
+| `tx0/php:line-length` | all | warning | style | a line is longer than the configured maximum |
+| `tx0/php:list-syntax` | all | note | style | an array is destructured with `list(...)` instead of `[...]` |
+| `tx0/php:literal-concatenation` | all | note | style | two string literals are concatenated on one line |
+| `tx0/php:long-array-syntax` | all | note | style | an array is written with `array(...)` instead of `[...]` |
+| `tx0/php:magic-number` | all | note | maintainability | a number is written in the code without a name |
+| `tx0/php:member-without-visibility` | all | note | style | a method or constant of a class has no visibility |
+| `tx0/php:method-count` | all | warning | maintainability | a class has more methods than the configured maximum |
+| `tx0/php:method-name-case` | all | note | style | a method name is not written in camelCase |
+| `tx0/php:missing-final-newline` | all | note | style | the file does not end with a line break |
+| `tx0/php:missing-parameter-type` | all | note | maintainability | a parameter has no type |
+| `tx0/php:missing-property-type` | all | note | maintainability | a property has no type |
+| `tx0/php:missing-return-type` | all | note | maintainability | a function has no return type |
+| `tx0/php:missing-strict-types` | all | note | maintainability | a file with declarations does not enable strict types |
+| `tx0/php:multiple-classes-per-file` | all | note | style | a file declares more than one class |
+| `tx0/php:multiple-statements-per-line` | all | note | style | two statements are written on one line |
+| `tx0/php:nested-conditional` | all | warning | style | a conditional expression is nested in another |
+| `tx0/php:nesting-depth` | all | warning | maintainability | control structures are nested deeper than the configured maximum |
+| `tx0/php:parameter-count` | all | warning | maintainability | a function has more parameters than the configured maximum |
+| `tx0/php:parameter-reassigned` | all | note | maintainability | a parameter is assigned a new value |
+| `tx0/php:position-check-for-contains` | all | note | style | a string search is written with `strpos` and a comparison |
+| `tx0/php:property-count` | all | warning | maintainability | a class has more properties than the configured maximum |
+| `tx0/php:repeated-string-literal` | all | note | maintainability | the same string literal is repeated in a file |
+| `tx0/php:return-count` | all | warning | maintainability | a function has more return statements than the configured maximum |
+| `tx0/php:short-ternary` | all | note | style | the short conditional operator `?:` is used |
+| `tx0/php:switch-too-few-cases` | all | note | style | a `switch` has fewer than three labels |
+| `tx0/php:tab-indentation` | all | note | style | code is indented with tabs |
+| `tx0/php:trailing-whitespace` | all | note | style | a line ends with spaces or tabs |
+| `tx0/php:unused-catch-variable` | all | note | style | the variable of a `catch` is never used |
+| `tx0/php:uppercase-literal` | all | note | style | `true`, `false` or `null` is not written in lowercase |
+| `tx0/php:useless-return` | all | note | style | a function ends with an empty `return` |
+| `tx0/php:var-property` | all | warning | style | a property is declared with `var` instead of a visibility |
+| `tx0/php:yoda-condition` | all | note | style | a comparison puts the literal before the variable |
 
 ## Rust
 
@@ -3774,3 +3957,499 @@ finds and why it is precise.
 | `tx0/secrets:hardcoded-private-key` | strict | warning | security, secrets, cwe-798 | A private key value is written into the file |
 | `tx0/secrets:hardcoded-secret` | strict | warning | security, secrets, cwe-798 | A secret is written into the file |
 | `tx0/secrets:hardcoded-token` | strict | warning | security, secrets, cwe-798 | A token is written into the file |
+
+## SQL
+
+| Rule | Tier | Level | Tags | Finds |
+|---|---|---|---|---|
+| `tx0/sql:aggregate-in-where` | default | error | bug | an aggregate function is used in `WHERE` or a join condition |
+| `tx0/sql:aggregate-without-group-by` | default | error | bug | a select list mixes aggregates with plain columns and the query has no `GROUP BY` |
+| `tx0/sql:application-error-range` | default | error | bug | `RAISE_APPLICATION_ERROR` is given an error number outside -20999 to -20000 |
+| `tx0/sql:arithmetic-with-null` | default | error | bug | an arithmetic or concatenation operand is the literal NULL, so the result is always NULL |
+| `tx0/sql:between-reversed-bounds` | default | error | bug | the lower bound of `BETWEEN` is greater than the upper bound, so the test is never true |
+| `tx0/sql:case-when-null` | default | error | bug | a simple `CASE` has a `WHEN NULL` branch, which is never taken |
+| `tx0/sql:coalesce-single-argument` | default | error | bug | `COALESCE` is called with one argument, so it has no fallback |
+| `tx0/sql:commit-in-trigger` | default | error | bug | a trigger commits or rolls back the transaction of the statement that fired it |
+| `tx0/sql:constant-assigned` | default | error | bug | a PL/SQL constant is assigned a value |
+| `tx0/sql:count-in-exists` | default | error | bug | `EXISTS` tests a query that aggregates without grouping, which always returns a row |
+| `tx0/sql:declaration-order` | default | error | bug | a MySQL `DECLARE` comes after a statement, or out of the order variables, cursors, handlers |
+| `tx0/sql:division-by-zero` | default | error | bug | a value is divided by the constant zero |
+| `tx0/sql:duplicate-column-definition` | default | error | bug | a table defines the same column twice |
+| `tx0/sql:duplicate-cte-name` | default | error | bug | two common table expressions of one `WITH` clause have the same name |
+| `tx0/sql:duplicate-exception-handler` | default | error | bug | two handlers of one block catch the same exception |
+| `tx0/sql:duplicate-if-condition` | default | error | bug | an `ELSIF` tests the same condition as an earlier branch, so it is never taken |
+| `tx0/sql:duplicate-insert-column` | default | error | bug | the column list of an `INSERT` names a column twice |
+| `tx0/sql:duplicate-set-column` | default | error | bug | a `SET` clause assigns the same column twice |
+| `tx0/sql:duplicate-table-alias` | default | error | bug | two tables of one `FROM` clause have the same alias or name |
+| `tx0/sql:duplicate-when-branch` | default | error | bug | a `CASE` tests the same condition twice, so the later branch is never taken |
+| `tx0/sql:empty-string-comparison` | default | error | bug | a value is compared with `''`, which Oracle treats as NULL, so the comparison is never true |
+| `tx0/sql:end-name-mismatch` | default | error | bug | the name after `END` differs from the name of the subprogram or package it ends |
+| `tx0/sql:executesql-non-unicode` | default | error | bug | `sp_executesql` is given its statement as a string literal without the `N` prefix |
+| `tx0/sql:format-argument-count` | default | error | bug | a `format` call or `RAISE` message has a different number of placeholders than arguments |
+| `tx0/sql:function-without-return` | default | error | bug | a function body has no `RETURN` statement |
+| `tx0/sql:identical-function-arguments` | default | error | bug | `NULLIF`, `COALESCE`, `NVL` or `ISNULL` is given the same expression twice |
+| `tx0/sql:identical-if-branches` | default | error | bug | the branches of an `IF` and its `ELSE` are the same code |
+| `tx0/sql:identical-operands` | default | error | bug | both operands of a comparison, logical or arithmetic operator are the same expression |
+| `tx0/sql:in-parameter-assigned` | default | error | bug | a PL/SQL `IN` parameter is assigned a value |
+| `tx0/sql:insert-select-column-count` | default | error | bug | the query of an `INSERT ... SELECT` returns a different number of columns than the column list names |
+| `tx0/sql:insert-value-count` | default | error | bug | a row of an `INSERT` has a different number of values than the column list has columns |
+| `tx0/sql:join-without-condition` | default | error | bug | a join other than a cross or natural join has no `ON` or `USING` condition |
+| `tx0/sql:label-mismatch` | default | error | bug | the label after `END LOOP` differs from the label of the loop |
+| `tx0/sql:legacy-outer-join` | default | error | bug | an outer join is written with `*=` or `=*`, which SQL Server no longer accepts |
+| `tx0/sql:legacy-raiserror` | default | error | bug | `RAISERROR` is written in the old form without parentheses, which SQL Server removed |
+| `tx0/sql:loop-index-assigned` | default | error | bug | the index of a numeric `FOR` loop is assigned inside the loop |
+| `tx0/sql:loop-without-exit` | default | error | bug | a loop has no way out: no exit, return, jump or raised error, and its condition is always true |
+| `tx0/sql:merge-without-terminator` | default | error | bug | a T-SQL `MERGE` statement does not end with `;` |
+| `tx0/sql:nested-aggregate` | default | error | bug | an aggregate function is applied to another aggregate of the same query |
+| `tx0/sql:not-in-null-literal` | default | error | bug | a `NOT IN` list holds NULL, so the test is never true |
+| `tx0/sql:not-null-variable-without-value` | default | error | bug | a PL/SQL `NOT NULL` variable or constant is declared without an initial value |
+| `tx0/sql:null-comparison` | default | error | bug | a value is compared with NULL using `=` or `<>`, which is never true |
+| `tx0/sql:others-handler-not-last` | default | error | bug | a `WHEN OTHERS` handler is followed by other handlers |
+| `tx0/sql:reraise-outside-handler` | default | error | bug | a bare `RAISE` or `THROW`, which raises the current error again, is outside an error handler |
+| `tx0/sql:return-value-in-procedure` | default | error | bug | a PL/SQL or MySQL procedure returns a value |
+| `tx0/sql:reverse-loop-bounds` | default | error | bug | a numeric `FOR` loop has its lower bound above its upper bound, so it never runs |
+| `tx0/sql:row-reference-in-statement-trigger` | default | error | bug | an Oracle statement-level trigger refers to `:NEW` or `:OLD` |
+| `tx0/sql:rownum-before-order` | default | error | bug | `ROWNUM` limits rows in the same query that sorts them, so the limit applies before the sort |
+| `tx0/sql:rownum-never-matches` | default | error | bug | a test such as `ROWNUM > 1` or `ROWNUM = 2` can never be true |
+| `tx0/sql:select-into-count-mismatch` | default | error | bug | a `SELECT ... INTO` selects a different number of values than it has variables |
+| `tx0/sql:set-operation-column-count` | default | error | bug | the queries of `UNION`, `INTERSECT` or `EXCEPT` return different numbers of columns |
+| `tx0/sql:string-addition` | default | error | bug | two strings are joined with `+` in a dialect where `+` adds numbers |
+| `tx0/sql:subquery-column-count` | default | error | bug | a single value is compared with a subquery that returns several columns |
+| `tx0/sql:undeclared-variable` | default | error | bug | a T-SQL variable is used in a batch or routine that does not declare it |
+| `tx0/sql:unreachable-code` | default | error | bug | a statement follows a `RETURN`, `RAISE`, `GOTO` or `EXIT` and never runs |
+| `tx0/sql:unterminated-before-with` | default | error | bug | a T-SQL statement starting with `WITH` or `THROW` follows a statement not ended by `;` |
+| `tx0/sql:values-row-length` | default | error | bug | the rows of a `VALUES` list have different numbers of values |
+| `tx0/sql:when-others-then-null` | default | error | bug | a `WHEN OTHERS` handler does nothing, so every error is silently discarded |
+| `tx0/sql:window-function-in-where` | default | error | bug | a window function is used in `WHERE`, where it cannot be computed |
+| `tx0/sql:ambiguous-column` | recommended | error | bug | an unqualified column exists in more than one table of the query |
+| `tx0/sql:ambiguous-date-literal` | recommended | warning | bug | a date literal in day-month or month-day order is read differently by session settings |
+| `tx0/sql:ansi-nulls-off` | recommended | warning | bug | `ANSI_NULLS` or `QUOTED_IDENTIFIER` is turned off, which is deprecated and changes comparisons |
+| `tx0/sql:cascade-removal` | recommended | warning | bug | `TRUNCATE` or `DROP` with `CASCADE` also removes dependent tables or objects |
+| `tx0/sql:case-statement-without-else` | recommended | warning | bug | a `CASE` statement has no `ELSE`, so an unmatched value raises an error |
+| `tx0/sql:coalesce-null-argument` | recommended | warning | bug | a fallback function such as `COALESCE` is given NULL as a fallback |
+| `tx0/sql:commit-in-loop` | recommended | warning | performance | a transaction is committed inside a loop |
+| `tx0/sql:conversion-without-format` | recommended | warning | bug | a string is converted to a date without a format mask, so the session's settings decide |
+| `tx0/sql:count-for-existence` | recommended | warning | performance | rows are counted only to test whether any exist |
+| `tx0/sql:cursor-not-closed` | recommended | warning | bug | a cursor is opened in a routine that never closes it |
+| `tx0/sql:duplicate-select-alias` | recommended | warning | bug | two columns of a select list have the same alias |
+| `tx0/sql:dynamic-sql-injection` | recommended | error | security, cwe-89 | dynamic SQL is built by concatenating a routine parameter into the statement text |
+| `tx0/sql:empty-catch-block` | recommended | warning | bug | a `CATCH` block is empty, so errors are silently discarded |
+| `tx0/sql:exception-swallowed` | recommended | warning | bug | a `WHEN OTHERS` handler neither raises the error again nor records it |
+| `tx0/sql:format-unquoted-value` | recommended | error | security, cwe-89 | dynamic SQL built with `format` pastes a value with `%s` instead of quoting it with `%L` or `%I` |
+| `tx0/sql:grant-to-public` | recommended | warning | security, cwe-732 | a privilege is granted to `PUBLIC`, that is to every user |
+| `tx0/sql:group-by-nonaggregated` | recommended | warning | bug | a selected column is neither grouped nor aggregated in a grouped query |
+| `tx0/sql:hardcoded-password` | recommended | error | security, cwe-798 | a user, login or role is created or changed with a password written in the script |
+| `tx0/sql:identical-case-results` | recommended | warning | bug | every branch of a `CASE` expression gives the same result |
+| `tx0/sql:identity-global` | recommended | warning | bug | `@@IDENTITY` is read, which may return an identity made by a trigger |
+| `tx0/sql:implicit-conversion` | recommended | warning | bug | a column is compared with a literal of another type, which forces a conversion |
+| `tx0/sql:in-null-literal` | recommended | warning | bug | an `IN` list holds NULL, which matches nothing |
+| `tx0/sql:in-subquery-outer-column` | recommended | warning | bug | the subquery of `IN` selects a column of the outer query instead of its own table |
+| `tx0/sql:join-condition-one-sided` | recommended | warning | bug | the condition of a join does not refer to the table being joined |
+| `tx0/sql:left-join-filtered-in-where` | recommended | warning | bug | a `WHERE` condition on the table of a `LEFT JOIN` removes the rows the join adds |
+| `tx0/sql:like-matches-everything` | recommended | warning | bug | a `LIKE` pattern of only `%` matches every value that is not NULL |
+| `tx0/sql:like-without-wildcard` | recommended | warning | smell | a `LIKE` pattern has no wildcard, so it tests for equality |
+| `tx0/sql:limit-without-order-in-change` | recommended | warning | bug | an `UPDATE` or `DELETE` limits its rows without `ORDER BY`, so which rows change is arbitrary |
+| `tx0/sql:mysql-utf8-charset` | recommended | warning | bug | a MySQL character set or collation is `utf8`, which holds only three bytes per character |
+| `tx0/sql:nolock-hint` | recommended | warning | bug | a query reads uncommitted data through `NOLOCK` or `READ UNCOMMITTED` |
+| `tx0/sql:not-in-nullable-subquery` | recommended | warning | bug | `NOT IN` tests a subquery whose column may be NULL, which makes the test never true |
+| `tx0/sql:not-null-column-without-default` | recommended | warning | bug | a `NOT NULL` column without a default is added to an existing table |
+| `tx0/sql:null-test-on-not-null-column` | recommended | warning | bug | `IS NULL` tests a column that the file declares `NOT NULL`, so the test is never true |
+| `tx0/sql:order-by-in-subquery` | recommended | warning | bug | a subquery, view or common table expression is ordered without a row limit, so the order is lost |
+| `tx0/sql:security-definer-search-path` | recommended | error | security, cwe-426 | a PostgreSQL `SECURITY DEFINER` routine does not set its own `search_path` |
+| `tx0/sql:select-without-from-oracle` | recommended | warning | bug | an Oracle query has no `FROM` clause, which versions before 23 reject |
+| `tx0/sql:self-assignment` | recommended | warning | bug | a column or variable is assigned its own value |
+| `tx0/sql:shell-command-procedure` | recommended | error | security, cwe-78 | SQL Server runs or enables operating system commands through `xp_cmdshell` |
+| `tx0/sql:string-type-without-length` | recommended | warning | bug | a T-SQL string or binary type has no length, so values are cut to 1 or 30 characters |
+| `tx0/sql:top-percent-order` | recommended | warning | bug | a view orders its rows with `TOP 100 PERCENT ... ORDER BY`, which SQL Server ignores |
+| `tx0/sql:transaction-control-in-function` | recommended | error | bug | a function commits or rolls back a transaction |
+| `tx0/sql:transaction-not-committed` | recommended | warning | bug | a routine begins a transaction and never commits or rolls it back |
+| `tx0/sql:trigger-returns-results` | recommended | warning | bug | a T-SQL trigger returns rows to the client of the statement that fired it |
+| `tx0/sql:trigger-single-row` | recommended | warning | bug | a T-SQL trigger reads `inserted` or `deleted` into a variable, as if one row changed |
+| `tx0/sql:trustworthy-database` | recommended | error | security, cwe-250 | a SQL Server database is marked `TRUSTWORTHY`, which lets its code act on the whole server |
+| `tx0/sql:unguarded-rollback` | recommended | warning | bug | a `CATCH` block rolls back without checking that a transaction is open |
+| `tx0/sql:unknown-table-reference` | recommended | error | bug | a column is qualified with a name that is not a table or alias of the query |
+| `tx0/sql:unread-variable` | recommended | warning | smell | a local variable is assigned but its value is never read |
+| `tx0/sql:unused-cte` | recommended | warning | smell | a common table expression is defined but never used |
+| `tx0/sql:unused-cursor` | recommended | warning | smell | a cursor is declared but never used |
+| `tx0/sql:unused-exception` | recommended | warning | smell | an exception is declared but never raised or handled |
+| `tx0/sql:unused-variable` | recommended | warning | smell | a local variable is declared but never used |
+| `tx0/sql:view-select-star` | recommended | warning | bug | a view selects `*`, whose columns are fixed when the view is created |
+| `tx0/sql:ad-hoc-remote-query` | strict | warning | security, cwe-798 | a query connects to another data source with `OPENROWSET` or `OPENDATASOURCE` |
+| `tx0/sql:automation-procedure` | strict | warning | security, cwe-250 | T-SQL calls OLE Automation or registry procedures, which act with the server's rights |
+| `tx0/sql:blocking-index-creation` | strict | warning | performance | a PostgreSQL index is created without `CONCURRENTLY`, which blocks writes to the table |
+| `tx0/sql:boolean-expression-complexity` | strict | warning | maintainability | a condition combines more `AND` and `OR` operators than the configured maximum |
+| `tx0/sql:boolean-literal-comparison` | strict | warning | style | a value is compared with `TRUE` or `FALSE` |
+| `tx0/sql:bulk-collect-without-limit` | strict | warning | performance | a `FETCH ... BULK COLLECT` loads every row of a cursor at once, without `LIMIT` |
+| `tx0/sql:case-without-else` | strict | warning | style | a `CASE` expression has no `ELSE`, so unmatched values give NULL |
+| `tx0/sql:char-variable` | strict | warning | smell | a PL/SQL variable or parameter is declared as `CHAR` or `VARCHAR` instead of `VARCHAR2` |
+| `tx0/sql:column-count` | strict | warning | maintainability | a table has more columns than the configured maximum |
+| `tx0/sql:column-drop-or-rename` | strict | warning | maintainability | a migration drops or renames a column that running code may still use |
+| `tx0/sql:comma-join` | strict | warning | style | tables are joined by commas in `FROM` |
+| `tx0/sql:commented-out-code` | strict | note | maintainability | a comment holds a statement that was commented out |
+| `tx0/sql:console-output` | strict | note | maintainability | stored code writes to `DBMS_OUTPUT` |
+| `tx0/sql:constant-condition` | strict | warning | smell | a condition compares two constants |
+| `tx0/sql:cross-database-reference` | strict | warning | maintainability | a table is named with its database or server |
+| `tx0/sql:cursor-loop` | strict | warning | performance | rows are changed one at a time in a loop over a cursor or query |
+| `tx0/sql:cyclomatic-complexity` | strict | warning | maintainability | a routine has more paths through it than the configured maximum |
+| `tx0/sql:delete-without-where` | strict | warning | bug | a `DELETE` has no `WHERE` clause and removes every row |
+| `tx0/sql:deprecated-large-type` | strict | warning | maintainability | a deprecated large object type such as `text`, `image` or `LONG` is used |
+| `tx0/sql:distinct-in-subquery` | strict | warning | performance | a subquery of `IN` or `EXISTS` removes duplicates that do not matter |
+| `tx0/sql:distinct-with-group-by` | strict | warning | performance | a grouped query also removes duplicates with `DISTINCT` |
+| `tx0/sql:double-negation` | strict | warning | style | a condition is negated twice |
+| `tx0/sql:drop-without-if-exists` | strict | warning | maintainability | an object is dropped without `IF EXISTS` |
+| `tx0/sql:empty-then-branch` | strict | warning | style | the `THEN` branch of an `IF` does nothing and only its `ELSE` branch acts |
+| `tx0/sql:enum-column` | strict | warning | maintainability | a column has an `ENUM` type |
+| `tx0/sql:error-variable-check` | strict | warning | maintainability | errors are handled by testing `@@ERROR` instead of `TRY ... CATCH` |
+| `tx0/sql:exec-string-variable` | strict | warning | security, cwe-89 | `EXEC` runs a string built in a variable instead of `sp_executesql` with parameters |
+| `tx0/sql:explicit-table-lock` | strict | warning | performance | a whole table is locked explicitly |
+| `tx0/sql:file-length` | strict | warning | maintainability | a file has more lines of code than the configured maximum |
+| `tx0/sql:float-for-money` | strict | warning | bug | a column named as an amount of money has a floating-point type |
+| `tx0/sql:foreign-keys-disabled` | strict | warning | bug | foreign key checks are turned off |
+| `tx0/sql:function-on-column` | strict | warning | performance | a `WHERE` condition applies a function to a column before comparing it with a constant |
+| `tx0/sql:global-cursor` | strict | warning | bug | a T-SQL cursor is declared without `LOCAL` and is global to the session |
+| `tx0/sql:global-temp-table` | strict | warning | bug | a global temporary table shared by all sessions is used |
+| `tx0/sql:goto-statement` | strict | warning | maintainability | a `GOTO` statement jumps to a label |
+| `tx0/sql:grant-all-privileges` | strict | warning | security, cwe-250 | `GRANT ALL` gives every privilege where a few would do |
+| `tx0/sql:grant-with-grant-option` | strict | warning | security, cwe-732 | a privilege is granted with the right to grant it to others |
+| `tx0/sql:having-without-aggregate` | strict | warning | performance | a `HAVING` condition uses no aggregate and belongs in `WHERE` |
+| `tx0/sql:implicit-alias` | strict | warning | style | a column alias is written without `AS` |
+| `tx0/sql:inconsistent-not-equal` | strict | note | style | a file writes not-equal both as `<>` and as `!=` |
+| `tx0/sql:index-hint` | strict | warning | maintainability | a query forces the choice of an index |
+| `tx0/sql:insert-select-star` | strict | warning | maintainability | an `INSERT` copies rows with `SELECT *`, matching columns by position |
+| `tx0/sql:insert-without-columns` | strict | warning | maintainability | an `INSERT` has no column list and relies on the order of the table's columns |
+| `tx0/sql:isnumeric-function` | strict | warning | bug | `ISNUMERIC` is used, which accepts strings that do not convert to a number |
+| `tx0/sql:join-count` | strict | warning | maintainability | a query joins more tables than the configured maximum |
+| `tx0/sql:keyword-case-mixed` | strict | note | style | keywords are written in both upper and lower case in one file |
+| `tx0/sql:large-in-list` | strict | warning | performance | an `IN` list holds more values than the configured maximum |
+| `tx0/sql:leading-wildcard-like` | strict | warning | performance | a `LIKE` pattern starts with a wildcard, so no index on the column helps |
+| `tx0/sql:limit-without-order` | strict | warning | bug | a query limits its rows without `ORDER BY`, so which rows it returns is arbitrary |
+| `tx0/sql:line-length` | strict | warning | style | a line is longer than the configured maximum |
+| `tx0/sql:missing-end-name` | strict | note | style | a PL/SQL subprogram ends without repeating its name |
+| `tx0/sql:missing-nocount` | strict | warning | performance | a T-SQL procedure does not turn on `NOCOUNT` |
+| `tx0/sql:mixed-and-or` | strict | warning | maintainability | `AND` and `OR` are mixed without parentheses |
+| `tx0/sql:multiple-statements-per-line` | strict | note | style | a line holds more than one statement |
+| `tx0/sql:mysql-display-width` | strict | warning | maintainability | a MySQL integer type has a display width, which is deprecated and limits nothing |
+| `tx0/sql:mysql-storage-engine` | strict | warning | bug | a MySQL table uses the `MyISAM` engine, which has no transactions |
+| `tx0/sql:negated-comparison` | strict | warning | style | a comparison is negated instead of inverted |
+| `tx0/sql:nested-case` | strict | warning | maintainability | `CASE` expressions are nested deeper than the configured maximum |
+| `tx0/sql:nesting-depth` | strict | warning | maintainability | control statements are nested deeper than the configured maximum |
+| `tx0/sql:or-in-join-condition` | strict | warning | performance | a join condition combines comparisons with `OR` |
+| `tx0/sql:parameter-count` | strict | warning | maintainability | a routine takes more parameters than the configured maximum |
+| `tx0/sql:plaintext-password-column` | strict | warning | security, cwe-256 | a table has a text column named as a password, which suggests passwords stored as typed |
+| `tx0/sql:positional-reference` | strict | warning | maintainability | `ORDER BY` or `GROUP BY` refers to a column by its position |
+| `tx0/sql:postgres-type-choice` | strict | warning | maintainability | a PostgreSQL column uses `money`, `char(n)`, `timestamp` without time zone or `serial` |
+| `tx0/sql:random-order` | strict | warning | performance | rows are sorted by a random value |
+| `tx0/sql:redundant-alias` | strict | warning | style | a table is aliased to its own name |
+| `tx0/sql:redundant-boolean-case` | strict | warning | style | a `CASE` maps a condition to `TRUE` and `FALSE`, which the condition is already |
+| `tx0/sql:return-count` | strict | warning | maintainability | a routine has more `RETURN` statements than the configured maximum |
+| `tx0/sql:rewrite-rule` | strict | warning | maintainability | a PostgreSQL rewrite rule is created |
+| `tx0/sql:routine-length` | strict | warning | maintainability | a function, procedure or trigger has more lines of code than the configured maximum |
+| `tx0/sql:schema-unqualified-procedure-call` | strict | warning | performance | a T-SQL procedure is called without its schema |
+| `tx0/sql:select-star` | strict | warning | performance | a query selects `*` instead of the columns it needs |
+| `tx0/sql:set-rowcount` | strict | warning | maintainability | `SET ROWCOUNT` limits the rows of every following statement |
+| `tx0/sql:single-value-in-list` | strict | warning | style | an `IN` list holds a single value |
+| `tx0/sql:sqlite-autoincrement` | strict | warning | performance | a SQLite key uses `AUTOINCREMENT`, which costs on every insert |
+| `tx0/sql:statement-without-terminator` | strict | note | style | a T-SQL statement does not end with `;` |
+| `tx0/sql:string-literal-alias` | strict | warning | style | a column alias is written as a string literal |
+| `tx0/sql:subquery-depth` | strict | warning | maintainability | subqueries are nested deeper than the configured maximum |
+| `tx0/sql:system-procedure-prefix` | strict | warning | performance | a T-SQL procedure is named with the `sp_` prefix of system procedures |
+| `tx0/sql:table-without-primary-key` | strict | warning | maintainability | a table is created without a primary key |
+| `tx0/sql:todo-comment` | strict | note | maintainability | a comment marks work left to do |
+| `tx0/sql:uncorrelated-exists` | strict | warning | bug | an `EXISTS` filter of a query does not refer to the query, so it keeps all rows or none |
+| `tx0/sql:unicode-literal-without-prefix` | strict | warning | bug | a T-SQL string literal with characters outside ASCII has no `N` prefix |
+| `tx0/sql:unqualified-column-in-join` | strict | warning | maintainability | a query over several tables names a column without its table |
+| `tx0/sql:unused-label` | strict | warning | smell | a label is never referred to |
+| `tx0/sql:unused-parameter` | strict | warning | smell | a routine never uses one of its parameters |
+| `tx0/sql:update-without-where` | strict | warning | bug | an `UPDATE` has no `WHERE` clause and changes every row |
+| `tx0/sql:waitfor-delay` | strict | warning | performance | a statement waits for a fixed time with `WAITFOR DELAY` or `pg_sleep` |
+| `tx0/sql:weak-hash` | strict | warning | security, cwe-328 | a value is hashed with MD5 or SHA-1 |
+
+## HTML
+
+| Rule | Tier | Level | Tags | Finds |
+|---|---|---|---|---|
+| `tx0/html:abstract-role` | default | warning | bug, accessibility | an element uses an abstract role |
+| `tx0/html:area-without-alt` | default | warning | bug, accessibility | a linked region of an image map has no text alternative |
+| `tx0/html:duplicate-attribute` | default | warning | bug | a tag has the same attribute twice |
+| `tx0/html:duplicate-id` | default | warning | bug | two elements in a page have the same id |
+| `tx0/html:empty-page-title` | default | warning | bug, accessibility | the title of a page is empty |
+| `tx0/html:false-boolean-attribute` | default | warning | bug | a boolean attribute set to false is still on |
+| `tx0/html:hidden-body` | default | warning | bug, accessibility | the body of a page is hidden from assistive technology |
+| `tx0/html:image-button-without-alt` | default | warning | bug, accessibility | an image button has no text alternative |
+| `tx0/html:img-without-alt` | default | warning | bug, accessibility | an image has no text alternative |
+| `tx0/html:inline-script-syntax-error` | default | warning | bug | an inline script has a syntax error |
+| `tx0/html:inline-style-syntax-error` | default | warning | bug | an inline style sheet or style attribute has a syntax error |
+| `tx0/html:integrity-without-crossorigin` | default | warning | bug, security | a cross-origin file with an integrity hash is fetched without CORS, so the check fails |
+| `tx0/html:invalid-aria-value` | default | warning | bug, accessibility | an aria attribute has a value it does not accept |
+| `tx0/html:invalid-character-reference` | default | warning | bug | a numeric character reference names a code point that cannot appear in a document |
+| `tx0/html:invalid-direction` | default | warning | bug, accessibility | a text direction attribute has a value that does not exist |
+| `tx0/html:invalid-header-scope` | default | warning | bug, accessibility | a table header has a scope value that does not exist |
+| `tx0/html:invalid-id` | default | warning | bug | an id is empty or holds whitespace |
+| `tx0/html:invalid-language-tag` | default | warning | bug, accessibility | a language attribute does not hold a language tag |
+| `tx0/html:json-script-syntax-error` | default | warning | bug | a JSON script block is not valid JSON |
+| `tx0/html:label-target-not-labelable` | default | warning | bug, accessibility | a label points at an element that cannot be labeled |
+| `tx0/html:malformed-attribute-name` | default | warning | bug | an attribute name holds a quote or a less-than sign |
+| `tx0/html:mixed-srcset-descriptors` | default | warning | bug | an image source set mixes width and density descriptors |
+| `tx0/html:nested-form` | default | warning | bug | a form is nested inside another form |
+| `tx0/html:nested-interactive` | default | warning | bug, accessibility | an interactive element is nested inside a link or button |
+| `tx0/html:obsolete-element` | default | warning | maintainability | an element is obsolete in HTML |
+| `tx0/html:repeated-head-element` | default | warning | bug | a page has a second title, base or encoding declaration |
+| `tx0/html:self-closing-non-void` | default | warning | bug | a non-void HTML element is written as self-closing, which leaves it open |
+| `tx0/html:several-selected-options` | default | warning | bug | a single-choice select marks several options as selected |
+| `tx0/html:unknown-aria-attribute` | default | warning | bug, accessibility | an aria attribute does not exist |
+| `tx0/html:unknown-button-type` | default | warning | bug | a button has a type that does not exist and submits the form |
+| `tx0/html:unknown-role` | default | warning | bug, accessibility | an element has a role that does not exist |
+| `tx0/html:usemap-without-hash` | default | warning | bug | an image map reference does not start with a hash sign |
+| `tx0/html:active-mixed-content` | recommended | warning | security, cwe-319 | a script, stylesheet or frame is loaded over unencrypted HTTP |
+| `tx0/html:aria-reference-missing` | recommended | warning | bug, accessibility | an aria attribute refers to an id that does not exist |
+| `tx0/html:autoplay-with-sound` | recommended | warning | accessibility | media starts playing with sound on its own |
+| `tx0/html:base-after-urls` | recommended | warning | bug | a base element comes after elements that use URLs |
+| `tx0/html:blank-target-opener` | recommended | warning | security, cwe-1022 | a link opens another site in a new tab and gives it access to the opening page |
+| `tx0/html:button-without-name` | recommended | warning | bug, accessibility | a button has no accessible name |
+| `tx0/html:cdn-without-integrity` | recommended | warning | security, cwe-829 | a script or stylesheet from a public CDN has no integrity hash |
+| `tx0/html:click-without-keyboard` | recommended | warning | accessibility | an element reacts to clicks but cannot be used from the keyboard |
+| `tx0/html:control-without-label` | recommended | warning | accessibility | a form control has no label |
+| `tx0/html:credentials-in-url` | recommended | warning | security, cwe-798 | a URL in the page holds a user name and password |
+| `tx0/html:defer-without-src` | recommended | warning | bug | an inline script is marked defer or async, which has no effect |
+| `tx0/html:details-without-summary` | recommended | warning | accessibility | a disclosure widget has no summary |
+| `tx0/html:dimension-with-unit` | recommended | warning | bug | a width or height attribute holds a unit |
+| `tx0/html:document-write` | recommended | warning | performance, bug | an inline script writes into the document while it is parsed |
+| `tx0/html:duplicate-accesskey` | recommended | warning | bug, accessibility | two elements share an access key |
+| `tx0/html:empty-aria-label` | recommended | warning | bug, accessibility | an aria label attribute is empty |
+| `tx0/html:empty-heading` | recommended | warning | accessibility | a heading has no content |
+| `tx0/html:empty-url` | recommended | warning | bug, performance | a resource URL is empty and loads the page itself |
+| `tx0/html:end-tag-with-attributes` | recommended | warning | bug | an end tag has attributes |
+| `tx0/html:form-posts-over-http` | recommended | warning | security, cwe-319 | a form submits its data over unencrypted HTTP |
+| `tx0/html:frame-without-title` | recommended | warning | accessibility | an inline frame has no title |
+| `tx0/html:head-element-in-body` | recommended | warning | bug | an element that belongs in the head is in the body |
+| `tx0/html:headers-reference-missing` | recommended | warning | bug, accessibility | a table cell refers to a header id that does not exist |
+| `tx0/html:heading-level-skipped` | recommended | warning | accessibility | a heading skips a level below the heading before it |
+| `tx0/html:hidden-focusable` | recommended | warning | bug, accessibility | an element hidden from assistive technology can take focus |
+| `tx0/html:html-without-lang` | recommended | warning | accessibility | a page does not declare its language |
+| `tx0/html:input-attribute-without-effect` | recommended | warning | bug | an input attribute does not apply to the input's type |
+| `tx0/html:invalid-autocomplete` | recommended | warning | bug, accessibility | a form field has an autocomplete value that is not an autofill token |
+| `tx0/html:javascript-url` | recommended | warning | security | a URL attribute runs script through a javascript: URL |
+| `tx0/html:label-target-missing` | recommended | warning | bug, accessibility | a label points at an id that does not exist |
+| `tx0/html:late-charset` | recommended | warning | bug | the character encoding is declared too late in the page |
+| `tx0/html:legacy-charset` | recommended | warning | bug | a page declares an encoding other than UTF-8 |
+| `tx0/html:link-without-name` | recommended | warning | accessibility | a link has no accessible name |
+| `tx0/html:list-child-not-item` | recommended | warning | bug, accessibility | a list holds an element that is not a list item |
+| `tx0/html:list-item-outside-list` | recommended | warning | bug, accessibility | a list item is not inside a list |
+| `tx0/html:main-inside-section` | recommended | warning | bug, accessibility | the main element is inside an article, aside, footer, header or nav |
+| `tx0/html:meta-without-content` | recommended | warning | bug | a meta element has a name but no content |
+| `tx0/html:missing-attribute-space` | recommended | warning | bug | two attributes are written without a space between them |
+| `tx0/html:missing-doctype` | recommended | warning | bug | a page has no doctype and renders in quirks mode |
+| `tx0/html:misspelled-attribute` | recommended | warning | bug | an attribute name is a misspelling of an HTML attribute |
+| `tx0/html:nested-comment` | recommended | warning | bug | a comment contains the start of another comment |
+| `tx0/html:object-without-alternative` | recommended | warning | accessibility | an embedded object has no fallback content or name |
+| `tx0/html:obsolete-attribute` | recommended | warning | maintainability | an element uses an obsolete attribute |
+| `tx0/html:page-without-title` | recommended | warning | accessibility | a page has no title element |
+| `tx0/html:password-in-query` | recommended | warning | security, cwe-598 | a form sends a password in the URL |
+| `tx0/html:plugin-content` | recommended | warning | security, bug | an embedded object needs a browser plugin that no longer exists |
+| `tx0/html:positive-tabindex` | recommended | warning | accessibility | an element sets a tabindex above zero |
+| `tx0/html:presentation-on-focusable` | recommended | warning | bug, accessibility | an element that takes focus is marked as presentational |
+| `tx0/html:presentational-attribute` | recommended | warning | maintainability | an element uses an obsolete presentational attribute |
+| `tx0/html:quote-in-unquoted-value` | recommended | warning | bug | an unquoted attribute value holds a quote or equals sign |
+| `tx0/html:role-missing-state` | recommended | warning | bug, accessibility | an element with a widget role lacks a state the role requires |
+| `tx0/html:sandbox-escape` | recommended | warning | security | an iframe sandbox allows scripts and the same origin together |
+| `tx0/html:script-src-with-content` | recommended | warning | bug | a script with a src attribute also holds inline code, which is ignored |
+| `tx0/html:secret-in-hidden-input` | recommended | warning | security, cwe-798 | a hidden form field holds a secret in the markup |
+| `tx0/html:several-main-landmarks` | recommended | warning | bug, accessibility | a page has more than one visible main element |
+| `tx0/html:srcset-without-sizes` | recommended | warning | performance | an image source set with width descriptors has no sizes |
+| `tx0/html:stray-end-tag` | recommended | warning | bug | an end tag closes no open element |
+| `tx0/html:string-evaluated-as-code` | recommended | warning | security, cwe-95 | an inline script runs a string as code |
+| `tx0/html:svg-image-without-name` | recommended | warning | accessibility | an SVG image has no accessible name |
+| `tx0/html:term-outside-description-list` | recommended | warning | bug, accessibility | a description list term or description is not inside a description list |
+| `tx0/html:timed-refresh` | recommended | warning | accessibility | a page refreshes or redirects itself after a delay |
+| `tx0/html:unclosed-element` | recommended | warning | bug | an element is never closed |
+| `tx0/html:uninformative-alt` | recommended | warning | accessibility | the text alternative of an image is a file name or a placeholder word |
+| `tx0/html:unknown-element` | recommended | warning | bug | an element name is not part of HTML and is not a custom element |
+| `tx0/html:unknown-input-type` | recommended | warning | bug | an input has a type that does not exist |
+| `tx0/html:unsafe-referrer-policy` | recommended | warning | security, cwe-200 | the referrer policy sends full URLs to other sites |
+| `tx0/html:viewport-blocks-zoom` | recommended | warning | accessibility | the viewport settings keep users from zooming |
+| `tx0/html:alt-says-image` | strict | warning | accessibility, style | a text alternative announces that it is an image |
+| `tx0/html:anchor-name` | strict | warning | maintainability | a link uses the obsolete name attribute as a fragment target |
+| `tx0/html:blocking-head-script` | strict | warning | performance | a script in the head blocks rendering |
+| `tx0/html:compatibility-mode-meta` | strict | warning | maintainability | a page selects a rendering mode of Internet Explorer |
+| `tx0/html:conditional-comment` | strict | warning | maintainability | a conditional comment targets Internet Explorer |
+| `tx0/html:duplicate-class` | strict | warning | style | a class is listed twice in one class attribute |
+| `tx0/html:fieldset-without-legend` | strict | warning | accessibility | a group of form controls has no legend |
+| `tx0/html:file-length` | strict | warning | maintainability | a file has more lines of markup than the configured maximum |
+| `tx0/html:hover-without-focus` | strict | warning | accessibility | a mouse hover handler has no keyboard focus counterpart |
+| `tx0/html:image-without-dimensions` | strict | warning | performance | an image has no width and height |
+| `tx0/html:inline-event-handler` | strict | warning | security, maintainability | an event handler is written inline in an attribute |
+| `tx0/html:inline-style-attribute` | strict | warning | maintainability | an element is styled with a style attribute |
+| `tx0/html:label-on-generic` | strict | warning | accessibility | a generic element is named with an aria label |
+| `tx0/html:label-several-controls` | strict | warning | accessibility | a label wraps more than one form control |
+| `tx0/html:legacy-content-type-meta` | strict | warning | style | the encoding is declared with the long http-equiv form |
+| `tx0/html:legacy-doctype` | strict | warning | style | a page declares a doctype of an old HTML version |
+| `tx0/html:long-title` | strict | warning | seo | the title of a page is longer than the configured maximum |
+| `tx0/html:nesting-depth` | strict | warning | maintainability | elements are nested deeper than the configured maximum |
+| `tx0/html:page-without-description` | strict | warning | seo | a page has no meta description |
+| `tx0/html:page-without-main` | strict | warning | accessibility | a page has no main landmark |
+| `tx0/html:page-without-viewport` | strict | warning | seo | a page has no viewport meta element |
+| `tx0/html:passive-mixed-content` | strict | warning | security, cwe-319 | an image or media file is loaded over unencrypted HTTP |
+| `tx0/html:placeholder-as-label` | strict | warning | accessibility | a form field is named only by its placeholder |
+| `tx0/html:redundant-role` | strict | warning | accessibility, style | an element repeats its own role |
+| `tx0/html:redundant-script-type` | strict | warning | style | a script declares the default JavaScript type |
+| `tx0/html:redundant-style-type` | strict | warning | style | a style element or stylesheet link declares the default CSS type |
+| `tx0/html:several-top-headings` | strict | warning | seo, accessibility | a page has more than one h1 heading |
+| `tx0/html:table-without-headers` | strict | warning | accessibility | a data table has no header cells |
+| `tx0/html:todo-comment` | strict | warning | maintainability | a comment marks unfinished work |
+| `tx0/html:uppercase-tag-name` | strict | warning | style | a tag name is written in uppercase |
+| `tx0/html:vague-link-text` | strict | warning | accessibility | the text of a link does not say where it leads |
+| `tx0/html:video-without-captions` | strict | warning | accessibility | a video has no captions track |
+
+## CSS, SCSS and Less
+
+| Rule | Tier | Level | Tags | Finds |
+|---|---|---|---|---|
+| `tx0/css:color-function-arguments` | default | warning | bug | a color function has the wrong number of components |
+| `tx0/css:css-expression` | default | warning | security, cwe-79 | a value runs script through expression() |
+| `tx0/css:double-slash-comment` | default | warning | bug | a line comment in plain CSS breaks the rule after it |
+| `tx0/css:duplicate-declaration` | default | warning | smell | a block repeats a declaration with the same value |
+| `tx0/css:duplicate-selector-in-list` | default | warning | smell | a selector list repeats a selector |
+| `tx0/css:empty-selector-in-list` | default | warning | bug | a selector list has an empty entry |
+| `tx0/css:empty-value` | default | warning | bug | a declaration has no value |
+| `tx0/css:font-face-missing-descriptor` | default | warning | bug | an @font-face lacks font-family or src |
+| `tx0/css:fractional-z-index` | default | warning | bug | a z-index is not an integer |
+| `tx0/css:grid-areas-not-rectangular` | default | warning | bug | grid template areas are not a rectangle of rectangular areas |
+| `tx0/css:important-in-keyframes` | default | warning | bug | a declaration in a keyframe is marked important and ignored |
+| `tx0/css:invalid-hex-color` | default | warning | bug | a hex color has the wrong number of digits or a letter that is not a digit |
+| `tx0/css:invalid-keyframe-selector` | default | warning | bug | a keyframe selector is not from, to or a percentage |
+| `tx0/css:late-charset` | default | warning | bug | an @charset is not at the start of the file and is ignored |
+| `tx0/css:late-import` | default | warning | bug | an @import comes after other rules and is ignored |
+| `tx0/css:legacy-gradient-direction` | default | warning | bug | a linear gradient gives its direction without to |
+| `tx0/css:malformed-charset` | default | warning | bug | an @charset is not written in the one form browsers read |
+| `tx0/css:media-query-missing-space` | default | warning | bug | a media query writes a keyword directly before a parenthesis |
+| `tx0/css:missing-semicolon` | default | warning | bug | a declaration runs into the next because a semicolon is missing |
+| `tx0/css:negative-value-not-allowed` | default | warning | bug | a property that takes no negative values is set to one |
+| `tx0/css:parent-selector-at-root` | default | warning | bug | a top-level SCSS rule refers to a parent selector |
+| `tx0/css:script-url-in-css` | default | warning | security, cwe-79 | a url() in a stylesheet holds a javascript: URL |
+| `tx0/css:unitless-length` | default | warning | bug | a length is given as a number without a unit |
+| `tx0/css:unitless-time` | default | warning | bug | a duration or delay has no unit |
+| `tx0/css:unknown-annotation` | default | warning | bug | a declaration has a ! annotation that does not exist |
+| `tx0/css:unknown-unit` | default | warning | bug | a value uses a unit that does not exist |
+| `tx0/css:unspaced-calc-operator` | default | warning | bug | an operator in a math function has no spaces around it |
+| `tx0/css:var-without-dashes` | default | warning | bug | var() names a property that is not a custom property |
+| `tx0/css:content-on-element` | recommended | warning | bug | content with text is set on a rule that targets no pseudo-element |
+| `tx0/css:custom-property-without-var` | recommended | warning | bug | a custom property is used as a value without var() |
+| `tx0/css:debug-directive` | recommended | warning | smell | an SCSS file prints with @debug |
+| `tx0/css:deep-combinator` | recommended | warning | bug | a selector uses a piercing combinator that browsers removed |
+| `tx0/css:duplicate-font-name` | recommended | warning | smell | a font family list names a font twice |
+| `tx0/css:duplicate-import` | recommended | warning | smell | a stylesheet imports the same file twice |
+| `tx0/css:duplicate-keyframes` | recommended | warning | bug | two keyframe animations have the same name |
+| `tx0/css:duplicate-selector` | recommended | warning | smell | a selector is written as a rule twice at the same level |
+| `tx0/css:empty-block` | recommended | warning | smell | a rule has an empty block |
+| `tx0/css:float-with-absolute-position` | recommended | warning | bug | a float has no effect on an absolutely positioned element |
+| `tx0/css:focus-outline-removed` | recommended | warning | accessibility | the focus outline is removed with nothing to replace it |
+| `tx0/css:ignored-by-display` | recommended | warning | bug | a property has no effect with the display value of the same rule |
+| `tx0/css:insecure-url-in-css` | recommended | warning | security, cwe-319 | a stylesheet loads a resource over unencrypted HTTP |
+| `tx0/css:invalid-keyword-value` | recommended | warning | bug | a property is set to a keyword it does not accept |
+| `tx0/css:legacy-ie-filter` | recommended | warning | maintainability | a declaration uses a filter or behavior of old Internet Explorer |
+| `tx0/css:legacy-ie-hack` | recommended | warning | maintainability | a stylesheet uses a hack for old Internet Explorer |
+| `tx0/css:prefixed-without-standard` | recommended | warning | bug | a vendor-prefixed property has no standard property beside it |
+| `tx0/css:property-set-twice` | recommended | warning | bug | a block sets a property twice, apart, to different values |
+| `tx0/css:sass-import-deprecated` | recommended | warning | maintainability | an SCSS file loads another with the deprecated @import |
+| `tx0/css:shorthand-overrides-longhand` | recommended | warning | bug | a shorthand property resets a longhand set before it |
+| `tx0/css:standard-before-prefixed` | recommended | warning | bug | a standard property comes before its vendor-prefixed form |
+| `tx0/css:unknown-at-rule` | recommended | warning | bug | a stylesheet uses an at-rule that does not exist |
+| `tx0/css:unknown-color-name` | recommended | warning | bug | a color property is set to a name that is not a color |
+| `tx0/css:unknown-function` | recommended | warning | bug | a value calls a function that does not exist |
+| `tx0/css:unknown-media-feature` | recommended | warning | bug | a media query tests a feature that does not exist |
+| `tx0/css:unknown-property` | recommended | warning | bug | a declaration uses a property that does not exist |
+| `tx0/css:unknown-pseudo-class` | recommended | warning | bug | a selector uses a pseudo-class that does not exist |
+| `tx0/css:unknown-pseudo-element` | recommended | warning | bug | a selector uses a pseudo-element that does not exist |
+| `tx0/css:box-model-size` | strict | warning | smell | a size is set together with padding or border without box-sizing |
+| `tx0/css:calc-single-value` | strict | warning | style | calc() wraps a single value |
+| `tx0/css:deprecated-property` | strict | warning | maintainability | a declaration uses a property that CSS replaced |
+| `tx0/css:empty-comment` | strict | warning | style | a comment is empty |
+| `tx0/css:file-length` | strict | warning | maintainability | a stylesheet has more lines of code than the configured maximum |
+| `tx0/css:font-face-without-display` | strict | warning | performance | an @font-face does not set font-display |
+| `tx0/css:font-family-without-generic` | strict | warning | smell | a font family list has no generic family to fall back to |
+| `tx0/css:id-selector` | strict | warning | maintainability | a selector uses an id |
+| `tx0/css:import-in-css` | strict | warning | performance | a stylesheet loads another with @import |
+| `tx0/css:important-declaration` | strict | warning | maintainability | a declaration is marked important |
+| `tx0/css:important-overuse` | strict | warning | maintainability | a stylesheet marks more declarations important than the configured maximum |
+| `tx0/css:large-z-index` | strict | warning | maintainability | a z-index is larger than the configured maximum |
+| `tx0/css:long-hex-color` | strict | warning | style | a hex color is written long where a short form exists |
+| `tx0/css:longhands-to-shorthand` | strict | warning | style | a block sets all four sides with longhand properties |
+| `tx0/css:nesting-depth` | strict | warning | maintainability | rules are nested deeper than the configured maximum |
+| `tx0/css:obsolete-vendor-prefix` | strict | warning | maintainability | a property has a prefix of a browser engine that is gone |
+| `tx0/css:qualified-class-selector` | strict | warning | maintainability | a class selector is qualified with an element name |
+| `tx0/css:qualified-id-selector` | strict | warning | maintainability | an id selector is qualified with an element name |
+| `tx0/css:redundant-shorthand-values` | strict | warning | style | a box shorthand repeats values it could leave out |
+| `tx0/css:selector-depth` | strict | warning | maintainability | a selector has more compound parts than the configured maximum |
+| `tx0/css:single-colon-pseudo-element` | strict | warning | style | a pseudo-element is written with a single colon |
+| `tx0/css:todo-comment` | strict | warning | maintainability | a comment marks unfinished work |
+| `tx0/css:transition-all` | strict | warning | performance | a transition animates every property |
+| `tx0/css:universal-key-selector` | strict | warning | performance | a selector ends in the universal selector after a combinator |
+| `tx0/css:unneeded-vendor-prefix` | strict | warning | maintainability | a property has a vendor prefix that browsers no longer need |
+| `tx0/css:uppercase-hex-color` | strict | warning | style | a hex color is written in uppercase |
+| `tx0/css:zero-with-unit` | strict | warning | style | a zero length has a unit |
+
+## XML
+
+| Rule | Tier | Level | Tags | Finds |
+|---|---|---|---|---|
+| `tx0/xml:android-debuggable` | default | warning | security, cwe-489 | an Android app is built debuggable |
+| `tx0/xml:cdata-end-in-text` | default | warning | bug | text holds the end marker of a CDATA section |
+| `tx0/xml:control-character` | default | warning | bug | text holds a control character that XML does not allow |
+| `tx0/xml:declaration-not-first` | default | warning | bug | the XML declaration is not at the start of the file |
+| `tx0/xml:dotnet-duplicate-package` | default | warning | bug | a .NET project references the same package twice |
+| `tx0/xml:double-dash-in-comment` | default | warning | bug | a comment contains two hyphens in a row |
+| `tx0/xml:duplicate-attribute` | default | warning | bug | an element has the same attribute twice |
+| `tx0/xml:encoding-mismatch` | default | warning | bug | the declared encoding differs from the encoding of the file |
+| `tx0/xml:invalid-standalone` | default | warning | bug | the standalone declaration is neither yes nor no |
+| `tx0/xml:less-than-in-value` | default | warning | bug | an attribute value holds an unescaped less-than sign |
+| `tx0/xml:maven-duplicate-dependency` | default | warning | bug | a Maven dependency is declared twice in one list |
+| `tx0/xml:maven-duplicate-plugin` | default | warning | bug | a Maven plugin is declared twice in one list |
+| `tx0/xml:maven-missing-model-version` | default | warning | bug | a Maven project does not declare its model version |
+| `tx0/xml:several-root-elements` | default | warning | bug | a document has more than one root element |
+| `tx0/xml:spring-duplicate-bean` | default | warning | bug | two Spring beans in one file have the same id |
+| `tx0/xml:text-outside-root` | default | warning | bug | a document has text outside its root element |
+| `tx0/xml:undeclared-prefix` | default | warning | bug | a name uses a namespace prefix that is not declared |
+| `tx0/xml:undefined-entity` | default | warning | bug | a reference names an entity that is not defined |
+| `tx0/xml:unescaped-ampersand` | default | warning | bug | an ampersand does not start a reference |
+| `tx0/xml:web-undefined-servlet` | default | warning | bug | a web.xml mapping names a servlet or filter that is not defined |
+| `tx0/xml:android-backup-allowed` | recommended | warning | security, cwe-530 | an Android app lets its private data be backed up |
+| `tx0/xml:android-cleartext-config` | recommended | warning | security, cwe-319 | a network security configuration permits cleartext or user certificates |
+| `tx0/xml:android-cleartext-traffic` | recommended | warning | security, cwe-319 | an Android app allows unencrypted network traffic |
+| `tx0/xml:android-exported-without-permission` | recommended | warning | security, cwe-926 | an exported Android component has no permission |
+| `tx0/xml:android-implicit-export` | recommended | warning | bug, security | an Android component with an intent filter does not say whether it is exported |
+| `tx0/xml:android-normal-permission` | recommended | warning | security, cwe-280 | a custom Android permission can be granted to any app |
+| `tx0/xml:android-secret-in-manifest` | recommended | warning | security, cwe-798 | an Android manifest holds a secret in a meta-data value |
+| `tx0/xml:android-shared-user-id` | recommended | warning | security | an Android app shares its user id with other apps |
+| `tx0/xml:android-test-only` | recommended | warning | bug | an Android app is marked for tests only |
+| `tx0/xml:dotnet-absolute-hint-path` | recommended | warning | bug | a .NET reference points at an absolute path |
+| `tx0/xml:dotnet-floating-version` | recommended | warning | bug, security | a .NET package reference floats to whatever version is newest |
+| `tx0/xml:maven-dependency-without-version` | recommended | warning | bug | a Maven dependency has no version and nothing manages one |
+| `tx0/xml:maven-dynamic-version` | recommended | warning | bug, security | a Maven version is resolved anew on every build |
+| `tx0/xml:maven-insecure-repository` | recommended | warning | security, cwe-494 | a Maven repository is reached over unencrypted HTTP |
+| `tx0/xml:maven-legacy-property` | recommended | warning | maintainability | a Maven expression uses a deprecated property prefix |
+| `tx0/xml:maven-plugin-without-version` | recommended | warning | bug | a Maven build plugin has no version |
+| `tx0/xml:maven-skipped-tests` | recommended | warning | bug | a Maven project turns its tests off |
+| `tx0/xml:maven-snapshot-in-release` | recommended | warning | bug | a released Maven project depends on a snapshot |
+| `tx0/xml:maven-system-scope` | recommended | warning | maintainability | a Maven dependency uses the deprecated system scope |
+| `tx0/xml:password-in-config` | recommended | warning | security, cwe-798 | a configuration file holds a password in plain text |
+| `tx0/xml:remote-dtd` | recommended | warning | security, cwe-829 | the document type declaration loads its DTD over unencrypted HTTP |
+| `tx0/xml:spring-csrf-disabled` | recommended | warning | security, cwe-352 | a Spring Security configuration turns off protection against request forgery |
+| `tx0/xml:svg-event-handler` | recommended | warning | security, cwe-79 | an SVG image holds an event handler |
+| `tx0/xml:svg-script` | recommended | warning | security, cwe-79 | an SVG image holds a script |
+| `tx0/xml:unknown-encoding` | recommended | warning | bug | the XML declaration names an encoding that does not exist |
+| `tx0/xml:web-constraint-without-auth` | recommended | warning | security, cwe-284 | a web.xml security constraint restricts nobody |
+| `tx0/xml:web-directory-listing` | recommended | warning | security, cwe-548 | a web server lists the files of directories |
+| `tx0/xml:web-insecure-session-cookie` | recommended | warning | security, cwe-614 | the session cookie of a web application is not http-only and secure |
+| `tx0/xml:web-method-constraint` | recommended | warning | security, cwe-650 | a web.xml constraint covers only the methods it lists |
+| `tx0/xml:xslt-unescaped-output` | recommended | warning | security, cwe-79 | an XSLT stylesheet writes input text without escaping it |
+| `tx0/xml:android-backup-unset` | strict | warning | security | an Android app leaves backups of its private data on by default |
+| `tx0/xml:android-task-hijacking` | strict | warning | security, cwe-1021 | an Android activity can be joined by another app's task |
+| `tx0/xml:dotnet-end-of-life-framework` | strict | warning | security | a .NET project targets a framework that is out of support |
+| `tx0/xml:dotnet-unsafe-blocks` | strict | warning | security | a .NET project allows unsafe code |
+| `tx0/xml:external-entity` | strict | warning | security, cwe-611 | a document declares an external entity |
+| `tx0/xml:maven-missing-encoding` | strict | warning | bug | a Maven project does not set its source encoding |
+| `tx0/xml:nesting-depth` | strict | warning | maintainability | elements are nested deeper than the configured maximum |
+| `tx0/xml:todo-comment` | strict | warning | maintainability | a comment marks unfinished work |
+| `tx0/xml:web-long-session` | strict | warning | security, cwe-613 | a web application session lasts longer than the configured maximum |
+| `tx0/xml:web-missing-error-page` | strict | warning | security, cwe-209 | a web application shows the container's default error page |
+| `tx0/xml:web-transport-not-confidential` | strict | warning | security, cwe-319 | a protected web resource may be reached over unencrypted HTTP |

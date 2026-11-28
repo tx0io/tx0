@@ -1,0 +1,25 @@
+DOCUMENT 0..288
+  PI 0..37 "<?xml version=\"1.0\" standalone=\"no\"?>"
+  DOCTYPE 38..145 "<!DOCTYPE note [\n  <!ENTITY writer \"Ada\">\n  <!-- a comment with > inside -->\n  <!ELEMENT note (#PCDATA)>\n]>"
+  PI 146..197 "<?xml-stylesheet type=\"text/xsl\" href=\"style.xsl\"?>"
+  ELEMENT 198..287
+    START_TAG 198..214
+      L_ANGLE 198..199 "<"
+      NAME 199..203 "note"
+      ATTRIBUTE 204..213
+        NAME 204..208 "lang"
+        EQ 208..209 "="
+        STRING 209..213 "'en'"
+      R_ANGLE 213..214 ">"
+    TEXT 214..248 "By &writer; &amp; friends &#x263A;"
+    CDATA 248..272 "<![CDATA[<raw> & text]]>"
+    ELEMENT 272..280
+      START_TAG 272..280
+        L_ANGLE 272..273 "<"
+        NAME 273..278 "empty"
+        SLASH_R_ANGLE 278..280 "/>"
+    END_TAG 280..287
+      LT_SLASH 280..282 "</"
+      NAME 282..286 "note"
+      R_ANGLE 286..287 ">"
+  EOF 288..288 ""

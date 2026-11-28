@@ -44,6 +44,10 @@ fn render() -> String {
         ("C#", tx0_csharp_rules::rules()),
         ("C++", tx0_cpp_rules::rules()),
         ("Secrets (every text file)", tx0_secrets_rules::rules()),
+        ("SQL", tx0_sql_rules::rules()),
+        ("HTML", tx0_html_rules::rules()),
+        ("CSS, SCSS and Less", tx0_css_rules::rules()),
+        ("XML", tx0_xml_rules::rules()),
     ];
     for (language, rules) in packs {
         let _ =
@@ -88,6 +92,10 @@ mod tests {
             tx0_csharp_rules::rules(),
             tx0_cpp_rules::rules(),
             tx0_secrets_rules::rules(),
+            tx0_sql_rules::rules(),
+            tx0_html_rules::rules(),
+            tx0_css_rules::rules(),
+            tx0_xml_rules::rules(),
         ];
         for rule in packs.iter().flatten() {
             let info = rule.info();
@@ -96,7 +104,7 @@ mod tests {
         }
         let rows = text.lines().filter(|l| l.starts_with("| `")).count();
         assert_eq!(rows, packs.iter().map(Vec::len).sum::<usize>());
-        assert_eq!(text.matches("\n## ").count(), 11);
+        assert_eq!(text.matches("\n## ").count(), 15);
     }
 
     #[test]

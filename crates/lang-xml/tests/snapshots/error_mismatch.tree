@@ -1,0 +1,45 @@
+DOCUMENT 0..58
+  ELEMENT 0..57
+    START_TAG 0..6
+      L_ANGLE 0..1 "<"
+      NAME 1..5 "root"
+      R_ANGLE 5..6 ">"
+    ELEMENT 9..23
+      START_TAG 9..12
+        L_ANGLE 9..10 "<"
+        NAME 10..11 "a"
+        R_ANGLE 11..12 ">"
+      ELEMENT 12..19
+        START_TAG 12..15
+          L_ANGLE 12..13 "<"
+          NAME 13..14 "b"
+          R_ANGLE 14..15 ">"
+        TEXT 15..19 "text"
+      END_TAG 19..23
+        LT_SLASH 19..21 "</"
+        NAME 21..22 "a"
+        R_ANGLE 22..23 ">"
+    ELEMENT 26..44
+      START_TAG 26..44
+        L_ANGLE 26..27 "<"
+        NAME 27..28 "c"
+        ATTRIBUTE 29..34
+          NAME 29..33 "attr"
+          EQ 33..34 "="
+        ATTRIBUTE 34..42
+          NAME 34..42 "unquoted"
+        SLASH_R_ANGLE 42..44 "/>"
+    ERROR 45..49
+      END_TAG 45..49
+        LT_SLASH 45..47 "</"
+        NAME 47..48 "d"
+        R_ANGLE 48..49 ">"
+    END_TAG 50..57
+      LT_SLASH 50..52 "</"
+      NAME 52..56 "root"
+      R_ANGLE 56..57 ">"
+  EOF 58..58 ""
+error 19..21: `<b>` is not closed
+error 34..42: expected quoted value
+error 42..44: expected `=`
+error 45..47: `</d>` closes no open element

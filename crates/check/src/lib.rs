@@ -531,6 +531,27 @@ impl Checker {
             .or_else(|| self.overlays.iter().find(|o| (o.handles)(path)).map(|o| &o.plain))
     }
 
+    /// The pack that checks a file: the first that handles its path, or, where the
+    /// configuration names a dialect for the pack's language family, the pack of that
+    /// dialect. A family is the part of a language name before `-`, so `[sql] dialect =
+    /// "tsql"` makes the pack of `sql-tsql` check every file of the `sql` family.
+    #[must_use]
+    pub fn pack_for(&self, path: &str, config: &Config) -> Option<&LanguagePack> {
+        self.pack_at(path, &[], config).map(|at| &self.packs[at])
+    }
+
+    /// [`Checker::pack_for`] by position, where several packs that handle a path, as the C
+    /// and the C++ packs both handle `.h` headers, are decided by `shares`.
+    fn pack_at(&self, path: &str, shares: &[usize], config: &Config) -> Option<usize> {
+        let at = self.shared_pack(path, shares)?;
+        let family = self.packs[at].language.name.split('-').next().unwrap_or_default();
+        let chosen = config.dialects.get(family).and_then(|dialect| {
+            let name = format!("{family}-{dialect}");
+            self.packs.iter().position(|p| p.language.name == name)
+        });
+        Some(chosen.unwrap_or(at))
+    }
+
     /// Checks the files of a request.
     ///
     /// # Panics
@@ -666,9 +687,10 @@ impl Checker {
     /// of a file are checked.
     #[must_use]
     pub fn check_text(&self, request: &Request<'_>, path: &str, text: &str) -> Option<FileReport> {
-        let plan = self.plan(path, self.pack_at(path, &self.shares(request.files)), |slot| {
-            Arc::new(self.select(request.config, slot, path))
-        })?;
+        let plan =
+            self.plan(path, self.pack_at(path, &self.shares(request.files), request.config), |slot| {
+                Arc::new(self.select(request.config, slot, path))
+            })?;
         let pack = plan.pack;
         let facts = project_facts(request.root, path, &plan.pack_rules());
         let environment = plan.language.and_then(|at| self.environments(request.root).swap_remove(at));
@@ -758,7 +780,7 @@ impl Checker {
         sink: Option<&Sink>,
     ) -> io::Result<Option<FileOutcome>> {
         let Run { selections, environments, projects, shares } = *run;
-        let Some(plan) = self.plan(&entry.path, self.pack_at(&entry.path, shares), |slot| {
+        let Some(plan) = self.plan(&entry.path, self.pack_at(&entry.path, shares, request.config), |slot| {
             self.selection(selections, request.config, slot, &entry.path)
         }) else {
             return Ok(None);
@@ -868,12 +890,13 @@ impl Checker {
     /// both handle `.h` headers, the one with the most files of its own in the tree, as
     /// `shares` counts them, takes it; on a tie, the first.
     #[cfg(test)]
-    fn pack_for(&self, path: &str, shares: &[usize]) -> Option<&LanguagePack> {
-        self.pack_at(path, shares).map(|at| &self.packs[at])
+    fn pack_shared(&self, path: &str, shares: &[usize]) -> Option<&LanguagePack> {
+        self.shared_pack(path, shares).map(|at| &self.packs[at])
     }
 
-    /// The position of [`Checker::pack_for`] among the packs.
-    fn pack_at(&self, path: &str, shares: &[usize]) -> Option<usize> {
+    /// The position of the pack that checks `path`: of those that handle it, the one with
+    /// the most files of its own in the tree, as `shares` counts them; on a tie, the first.
+    fn shared_pack(&self, path: &str, shares: &[usize]) -> Option<usize> {
         let mut best: Option<(usize, usize)> = None;
         for (index, pack) in self.packs.iter().enumerate() {
             if !pack.handles(path) {

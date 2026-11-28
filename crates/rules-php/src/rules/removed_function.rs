@@ -5,7 +5,7 @@ use tx0_rule::{Context, Rule};
 use super::info;
 use crate::syntax::{Call, calls, string_value};
 
-/// A call of a function that PHP 7 or PHP 8 removed, such as `each`, `create_function`,
+/// A call of a function that PHP 5.4 to PHP 8 removed, such as `each`, `create_function`,
 /// the `mysql_*` and `ereg*` families, `mcrypt_*` or `money_format`: on a current PHP the
 /// call is a fatal error. A file that declares a function of the same name, or asks
 /// `function_exists` about it, provides a replacement and is left alone.
@@ -108,8 +108,39 @@ const MYSQL: [&str; 48] = [
     "mysql_unbuffered_query",
 ];
 
+/// More removed functions with the version that removed them.
+const MORE: [(&str, &str); 24] = [
+    ("is_real", "8.0"),
+    ("ldap_sort", "8.0"),
+    ("gmp_random", "8.0"),
+    ("mbregex_encoding", "8.0"),
+    ("mbereg_replace", "8.0"),
+    ("mberegi", "8.0"),
+    ("mberegi_replace", "8.0"),
+    ("mbereg_match", "8.0"),
+    ("mbereg_search", "8.0"),
+    ("xmlrpc_encode", "8.0"),
+    ("xmlrpc_decode", "8.0"),
+    ("wddx_serialize_value", "7.4"),
+    ("wddx_deserialize", "7.4"),
+    ("recode_string", "7.4"),
+    ("session_register", "5.4"),
+    ("session_unregister", "5.4"),
+    ("session_is_registered", "5.4"),
+    ("import_request_variables", "5.4"),
+    ("define_syslog_variables", "5.4"),
+    ("php_logo_guid", "5.5"),
+    ("zend_logo_guid", "5.5"),
+    ("datefmt_set_timezone_id", "7.0"),
+    ("imagepsbbox", "7.0"),
+    ("imagepstext", "7.0"),
+];
+
 /// The version that removed the function.
 fn removed_in(name: &str) -> Option<&'static str> {
+    if let Some((_, version)) = MORE.iter().find(|(n, _)| *n == name) {
+        return Some(version);
+    }
     if MYSQL.contains(&name) {
         return Some("7.0");
     }
