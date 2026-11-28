@@ -23,6 +23,7 @@
 //! part.
 
 mod graph;
+mod hash;
 mod reverse;
 mod solve;
 

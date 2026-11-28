@@ -54,6 +54,10 @@ impl ReverseIndex {
     }
 
     pub(crate) fn set_file(&mut self, file: u32, contribution: FileContribution) {
+        // Most edits leave the calls of a file alone; then nothing is relinked.
+        if self.files.get(&file).map_or(contribution.is_empty(), |old| *old == contribution) {
+            return;
+        }
         if let Some(old) = self.files.remove(&file) {
             for &(callee, caller) in &old.pairs {
                 self.unlink(callee, caller);
@@ -84,21 +88,21 @@ impl ReverseIndex {
         }
     }
 
-    fn link(&mut self, callee: u32, caller: u32) {
+    fn link(&mut self, callee: u32, by: u32) {
         let i = callee as usize;
         if self.callers.len() <= i {
             self.callers.resize_with(i + 1, Vec::new);
         }
         let list = &mut self.callers[i];
-        if let Err(at) = list.binary_search(&caller) {
-            list.insert(at, caller);
+        if let Err(at) = list.binary_search(&by) {
+            list.insert(at, by);
             self.edges += 1;
         }
     }
 
-    fn unlink(&mut self, callee: u32, caller: u32) {
+    fn unlink(&mut self, callee: u32, by: u32) {
         if let Some(list) = self.callers.get_mut(callee as usize)
-            && let Ok(at) = list.binary_search(&caller)
+            && let Ok(at) = list.binary_search(&by)
         {
             list.remove(at);
             self.edges -= 1;

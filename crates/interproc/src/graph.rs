@@ -1,10 +1,11 @@
 //! The call graph, kept per file.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 
 use tx0_fingerprint::{Fingerprint, StableHasher};
 use tx0_ir::FuncKey;
 
+use crate::hash::FxMap;
 use crate::reverse::{FileContribution, ReverseIndex};
 
 /// Call sites with more targets than this are [`Targets::Unknown`].
@@ -88,7 +89,7 @@ pub(crate) fn write_key(h: &mut StableHasher, key: &FuncKey) {
 /// One function of the graph, by dense id.
 #[derive(Clone, Debug)]
 pub(crate) struct Node {
-    pub(crate) node: FuncNode,
+    pub(crate) func: FuncNode,
     pub(crate) file: u32,
     pub(crate) targets_fp: Fingerprint,
     /// Ids of every known target, sorted, without duplicates; may include ids of functions
@@ -103,10 +104,10 @@ pub(crate) struct Node {
 #[derive(Clone, Debug, Default)]
 pub struct CallGraph {
     keys: Vec<FuncKey>,
-    ids: HashMap<FuncKey, u32>,
+    ids: FxMap<FuncKey, u32>,
     nodes: Vec<Option<Node>>,
     files: Vec<Box<str>>,
-    file_ids: HashMap<Box<str>, u32>,
+    file_ids: FxMap<Box<str>, u32>,
     by_file: BTreeMap<u32, Vec<u32>>,
     reverse: ReverseIndex,
     generation: u64,
@@ -124,6 +125,10 @@ impl CallGraph {
     /// [`crate::update`].
     ///
     /// A function key belongs to one file; setting it in another file moves it.
+    ///
+    /// # Panics
+    ///
+    /// With 2^32 or more distinct functions or files.
     pub fn set_file(&mut self, file: &str, funcs: Vec<FuncNode>) -> Vec<FuncKey> {
         let file_id = self.file_id(file);
         let old: Vec<u32> = self.by_file.remove(&file_id).unwrap_or_default();
@@ -154,7 +159,7 @@ impl CallGraph {
                 if prev.targets_fp != targets_fp {
                     edges_changed = true;
                     changed.push(id);
-                } else if prev.node.body != func.body {
+                } else if prev.func.body != func.body {
                     changed.push(id);
                 }
             } else {
@@ -162,7 +167,7 @@ impl CallGraph {
                 changed.push(id);
                 self.live += 1;
             }
-            self.nodes[id as usize] = Some(Node { node: func, file: file_id, targets_fp, callees });
+            self.nodes[id as usize] = Some(Node { func, file: file_id, targets_fp, callees });
             new_ids.push(id);
         }
         new_ids.sort_unstable();
@@ -205,7 +210,7 @@ impl CallGraph {
     #[must_use]
     pub fn get(&self, key: &FuncKey) -> Option<&FuncNode> {
         let id = *self.ids.get(key)?;
-        self.nodes[id as usize].as_ref().map(|n| &n.node)
+        self.nodes[id as usize].as_ref().map(|n| &n.func)
     }
 
     /// The functions that call `key`, sorted by stable key.
@@ -237,7 +242,7 @@ impl CallGraph {
 
     /// Every function, in no particular order.
     pub fn funcs(&self) -> impl Iterator<Item = &FuncNode> {
-        self.nodes.iter().filter_map(|n| n.as_ref().map(|n| &n.node))
+        self.nodes.iter().filter_map(|n| n.as_ref().map(|n| &n.func))
     }
 
     /// Counts changes of edges; the components of the graph are recomputed only when it
