@@ -513,17 +513,10 @@ fn timings_report(app: &App) -> String {
     }
     out.push_str(&summary("updates after changes", &app.update_times));
     let _ = writeln!(out, "findings: {}", app.model.items.len());
-    if let Some(peak) = peak_memory() {
-        let _ = writeln!(out, "peak memory: {} MiB", peak / 1024);
+    if let Some(peak) = tx0_sys::usage::peak_memory() {
+        let _ = writeln!(out, "peak memory: {} MiB", peak >> 20);
     }
     out
-}
-
-/// The peak resident memory of the process in KiB, where the system reports it.
-fn peak_memory() -> Option<u64> {
-    let status = std::fs::read_to_string("/proc/self/status").ok()?;
-    let line = status.lines().find(|l| l.starts_with("VmHWM:"))?;
-    line.split_whitespace().nth(1)?.parse().ok()
 }
 
 /// Opens `path` at a line in the user's editor: `$VISUAL`, `$EDITOR` or `vi`.

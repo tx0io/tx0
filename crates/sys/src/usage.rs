@@ -1,4 +1,5 @@
-//! What a child process cost: wall time, processor time and peak memory.
+//! What a child process cost: wall time, processor time and peak memory; and what this
+//! process has used so far.
 //!
 //! The standard library waits for children but drops the resource usage the system reports
 //! with them. Benchmarks need it per child, including the processes that child started and
@@ -40,6 +41,28 @@ pub fn run(command: &mut Command) -> io::Result<Usage> {
     let start = Instant::now();
     let child = command.spawn()?;
     imp::wait(child, start)
+}
+
+/// The processor time this process has used so far, in user mode and in the kernel, where
+/// the system says (Linux).
+#[must_use]
+pub fn process_time() -> Option<(Duration, Duration)> {
+    // Fields 14 and 15 of /proc/self/stat, after the command name in parentheses, are the
+    // user and system time in clock ticks, which are hundredths of a second on Linux.
+    let stat = std::fs::read_to_string("/proc/self/stat").ok()?;
+    let mut fields = stat.get(stat.rfind(')')? + 2..)?.split(' ');
+    let user: u64 = fields.nth(11)?.parse().ok()?;
+    let system: u64 = fields.next()?.parse().ok()?;
+    Some((Duration::from_millis(user * 10), Duration::from_millis(system * 10)))
+}
+
+/// The largest resident set of this process so far, in bytes, where the system says
+/// (Linux).
+#[must_use]
+pub fn peak_memory() -> Option<u64> {
+    let status = std::fs::read_to_string("/proc/self/status").ok()?;
+    let kib = status.lines().find_map(|l| l.strip_prefix("VmHWM:"))?.trim().trim_end_matches(" kB");
+    Some(kib.parse::<u64>().ok()? * 1024)
 }
 
 #[cfg(any(target_os = "linux", target_os = "macos"))]
