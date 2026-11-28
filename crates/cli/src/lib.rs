@@ -23,6 +23,7 @@ pub mod mcp;
 mod newcode;
 mod quality;
 mod report;
+mod setup;
 mod suppress;
 mod ui;
 
@@ -85,6 +86,11 @@ commands:
   hook [FILE...]         check files after an edit, for the hooks of coding agents; without
                          FILE, reads the hook's JSON on standard input; prints findings that
                          are new against HEAD on standard error and exits with 2
+  setup                  set tx0 up for the agents, CI, pre-commit tools and editors found
+                         in the repository: shows a plan, then writes it
+    --yes, --dry-run     apply without asking; print the changes and write nothing
+    --undo               take back what setup wrote
+  doctor                 check the setup: binary, configuration, tool server, hook, cache
   init [PATH] [--agents] write a commented tx0.toml; with --agents, print configuration for
                          coding agents and a section for AGENTS.md instead
   rules [PATH] [--path FILE]
@@ -176,7 +182,10 @@ pub fn run(args: &[String], context: &Context, out: &mut dyn Write) -> Result<()
     let context = Context { timings, ..context.clone() };
     let write = |r: io::Result<()>| r.map_err(|e| Error::Io(PathBuf::from("<output>"), e));
     match args.as_slice() {
+        [] if setup::offer(out)? => Ok(()),
         [] | ["help" | "--help" | "-h"] => write(out.write_all(USAGE.as_bytes())),
+        ["setup", rest @ ..] => setup::run(rest, out),
+        ["doctor", rest @ ..] => setup::doctor::run(rest, &context, out),
         ["--version"] => write(writeln!(out, "tx0 {}", env!("CARGO_PKG_VERSION"))),
         ["check", rest @ ..] => {
             let mut rest = rest.to_vec();
