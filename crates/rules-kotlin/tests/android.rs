@@ -159,3 +159,18 @@ class ProfileFragment : Fragment() {
 "#,
     );
 }
+
+#[test]
+fn receiver_without_export_flag() {
+    example(
+        "receiver-without-export-flag",
+        r#"
+fun listen(context: Context, receiver: BroadcastReceiver, filter: IntentFilter) {
+    context.registerReceiver(receiver, filter) // want "the receiver is registered without `RECEIVER_EXPORTED` or `RECEIVER_NOT_EXPORTED`"
+    context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+    ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+    LocalBroadcastManager.getInstance(context).registerReceiver(receiver, filter)
+}
+"#,
+    );
+}

@@ -1087,6 +1087,8 @@ finds and why it is precise.
 | `tx0/kotlin:compare-to-exact-value` | default | warning | bug | the result of `compareTo` is tested for equality with a value other than zero |
 | `tx0/kotlin:compared-with-nan` | default | error | bug | a value is compared with `NaN`, which equals nothing, itself included |
 | `tx0/kotlin:comparison-result-unused` | default | warning | bug | a comparison or type check is a statement of its own, and its result is dropped |
+| `tx0/kotlin:cookie-readable-by-scripts` | default | warning | security, cwe-1004 | a cookie is marked as not `HttpOnly`, so scripts in the page can read it |
+| `tx0/kotlin:cookie-sent-over-http` | default | warning | security, cwe-614 | a cookie is marked as not secure, so it is also sent over unencrypted connections |
 | `tx0/kotlin:decimal-from-binary-fraction` | default | warning | bug | a `BigDecimal` is made from a double literal and holds its binary approximation |
 | `tx0/kotlin:duplicate-if-condition` | default | warning | bug | a condition in an `if`-`else if` chain repeats an earlier one, so its branch never runs |
 | `tx0/kotlin:duplicate-when-condition` | default | warning | bug | a `when` condition repeats an earlier one, so its branch never runs for that value |
@@ -1119,6 +1121,8 @@ finds and why it is precise.
 | `tx0/kotlin:unary-operator-on-own-line` | default | warning | bug | a `-` or `+` expression on the line after an assignment is a statement of its own, and its value is dropped |
 | `tx0/kotlin:unconditional-self-call` | default | error | bug | a function calls itself with its own arguments before doing anything else, and never returns |
 | `tx0/kotlin:unreachable-code` | default | warning | bug | a statement follows a `return`, `throw`, `break` or `continue` and never runs |
+| `tx0/kotlin:webview-ignores-certificate-errors` | default | error | security, android, cwe-295 | a `WebViewClient` answers certificate errors by proceeding, which turns off TLS checking for the web view |
+| `tx0/kotlin:webview-mixed-content` | default | warning | security, android, cwe-319 | a `WebView` is allowed to load plain HTTP content into HTTPS pages |
 | `tx0/kotlin:world-accessible-file` | default | warning | security, cwe-732 | a file is made readable or writable by every user of the system |
 | `tx0/kotlin:abs-can-be-negative` | recommended | warning | bug | the absolute value of a hash code or random integer is taken, which is negative for the minimum value |
 | `tx0/kotlin:array-equality` | recommended | warning | bug | arrays are compared with `==`, which compares their identity, not their elements |
@@ -1132,6 +1136,8 @@ finds and why it is precise.
 | `tx0/kotlin:command-built-from-strings` | recommended | warning | security, cwe-78 | a shell command is built from strings with values in them |
 | `tx0/kotlin:concurrent-map-check-then-put` | recommended | warning | bug, concurrency | a concurrent map is checked with `containsKey` and then written, which races with other writers |
 | `tx0/kotlin:constant-initialization-vector` | recommended | warning | security, cwe-329 | an initialization vector is written in the code, so every encryption reuses it |
+| `tx0/kotlin:constant-salt` | recommended | warning | security, cwe-760 | a password is hashed or a key derived with a salt written in the code |
+| `tx0/kotlin:cors-allows-any-origin` | recommended | warning | security, cwe-942 | cross-origin requests are allowed from every origin |
 | `tx0/kotlin:data-class-array-property` | recommended | warning | bug | a data class has an array property, which its `equals` and `hashCode` compare by identity |
 | `tx0/kotlin:date-format-without-locale` | recommended | warning | bug | a `SimpleDateFormat` is created without a locale, so the output changes with the device |
 | `tx0/kotlin:decimal-equality-with-scale` | recommended | warning | bug | `==` on a `BigDecimal` treats 2.0 and 2.00 as different values |
@@ -1143,8 +1149,10 @@ finds and why it is precise.
 | `tx0/kotlin:equals-with-narrow-parameter` | recommended | warning | bug | `equals` is declared with a parameter other than `Any?`, which overloads instead of overriding |
 | `tx0/kotlin:executor-never-shut-down` | recommended | warning | bug, concurrency, resource | a local thread pool is created and never shut down, so its threads outlive the function |
 | `tx0/kotlin:exposed-mutable-state-holder` | recommended | warning | smell, concurrency | a public property holds a `MutableStateFlow`, `MutableSharedFlow` or `MutableLiveData`, so any caller can change the state |
+| `tx0/kotlin:few-key-derivation-iterations` | recommended | warning | security, cwe-916 | a password-based key is derived with fewer than 10,000 iterations |
 | `tx0/kotlin:float-literal-equality` | recommended | warning | bug | a value is compared with `==` to a decimal fraction that no float or double holds exactly |
 | `tx0/kotlin:fragment-view-observed-with-fragment` | recommended | warning | bug, android | a fragment observes data for its view with itself as the lifecycle owner, which outlives the view |
+| `tx0/kotlin:geolocation-granted-to-every-origin` | recommended | warning | security, android, cwe-359 | a `WebView` grants location access to every page that asks |
 | `tx0/kotlin:global-scope-coroutine` | recommended | warning | bug | a coroutine is started in `GlobalScope`, which no caller can cancel or wait for |
 | `tx0/kotlin:handler-without-looper` | recommended | warning | bug, android | a `Handler` is created without a `Looper`, taking the current thread's implicitly |
 | `tx0/kotlin:hardcoded-credential` | recommended | warning | security, cwe-798 | a password, secret or token is written in the code |
@@ -1152,6 +1160,7 @@ finds and why it is precise.
 | `tx0/kotlin:identical-if-branches` | recommended | warning | bug | both branches of an `if` do the same thing |
 | `tx0/kotlin:identity-comparison-with-literal` | recommended | warning | bug | `===` compares identity with a literal, whose instances may or may not be shared |
 | `tx0/kotlin:if-yields-boolean-literals` | recommended | warning | style | an `if` gives `true` in one branch and `false` in the other |
+| `tx0/kotlin:insecure-temp-file` | recommended | warning | security, cwe-377 | a temporary file or directory is created with `kotlin.io`'s `createTempFile` or `createTempDir`, which use default permissions |
 | `tx0/kotlin:integer-literal-division-truncates` | recommended | warning | bug | two integer literals are divided and the fraction is lost |
 | `tx0/kotlin:interrupt-status-lost` | recommended | warning | bug, concurrency | an `InterruptedException` is caught and neither rethrown nor the thread's interrupt flag restored |
 | `tx0/kotlin:job-passed-to-coroutine-builder` | recommended | warning | bug, concurrency | a new `Job` is passed to a coroutine builder, cutting the coroutine off from its parent |
@@ -1164,17 +1173,22 @@ finds and why it is precise.
 | `tx0/kotlin:null-check-returns-same` | recommended | warning | smell | `if (x != null) x else null` gives back `x` in both cases |
 | `tx0/kotlin:odd-check-with-remainder` | recommended | warning | bug | `x % 2 == 1` is false for negative odd numbers, whose remainder is -1 |
 | `tx0/kotlin:pending-intent-without-mutability` | recommended | warning | security, android, cwe-927 | a `PendingIntent` is created without saying whether it is immutable |
+| `tx0/kotlin:predictable-random-for-secret` | recommended | warning | security, cwe-330 | a token, password or key is made from a random generator that is not cryptographically secure |
 | `tx0/kotlin:print-stack-trace` | recommended | warning | smell | `printStackTrace()` writes an exception to standard error instead of a log |
 | `tx0/kotlin:private-member-never-used` | recommended | warning | smell | a private function or property is never used in its file |
 | `tx0/kotlin:protected-in-final-class` | recommended | warning | smell | a member of a final class or an object is `protected`, which acts as `private` there |
 | `tx0/kotlin:random-created-per-use` | recommended | warning | performance | a `Random` is created to draw a single number |
+| `tx0/kotlin:receiver-without-export-flag` | recommended | warning | security, android, cwe-925 | a broadcast receiver is registered without saying whether other apps may send to it |
 | `tx0/kotlin:redundant-not-null-assertion` | recommended | warning | smell | `!!` is applied to a value that can never be null |
 | `tx0/kotlin:redundant-safe-call` | recommended | warning | smell | `?.` is used on a value that can never be null |
 | `tx0/kotlin:repeated-conversion` | recommended | warning | smell, performance | a collection is converted twice in a row with the same function, which copies the copy |
 | `tx0/kotlin:return-from-for-each` | recommended | warning | bug | a `return` without a label in a `forEach` lambda returns from the enclosing function, not from the lambda |
+| `tx0/kotlin:rsa-without-oaep` | recommended | warning | security, cwe-780 | RSA encryption is set up without OAEP padding |
 | `tx0/kotlin:run-catching-in-coroutine` | recommended | warning | bug, concurrency | `runCatching` wraps code in a coroutine and turns its cancellation into a failed result |
 | `tx0/kotlin:safe-call-then-not-null` | recommended | warning | bug | a safe call is followed by `!!`, which throws when the safe call gave `null` |
+| `tx0/kotlin:secret-written-to-log` | recommended | warning | security, cwe-532 | a password, token or secret is written to a log |
 | `tx0/kotlin:seeded-secure-random` | recommended | warning | security, cwe-336 | a `SecureRandom` is seeded with a constant, which makes its output predictable |
+| `tx0/kotlin:sha1prng-secure-random` | recommended | warning | security, cwe-338 | a `SecureRandom` is requested with the `SHA1PRNG` algorithm, whose output can be predictable when seeded |
 | `tx0/kotlin:shared-date-format` | recommended | warning | bug, concurrency | a `SimpleDateFormat` or other `java.text` format is kept in a shared property, though it is not thread-safe |
 | `tx0/kotlin:short-rsa-key` | recommended | warning | security, cwe-326 | an RSA or DSA key pair generator is set to fewer than 2048 bits |
 | `tx0/kotlin:sql-built-from-strings` | recommended | warning | security, cwe-89 | an SQL query is built from strings with values in them |
@@ -1196,6 +1210,7 @@ finds and why it is precise.
 | `tx0/kotlin:webview-debugging-enabled` | recommended | warning | security, android, cwe-489 | remote debugging of web views is turned on unconditionally |
 | `tx0/kotlin:webview-file-access` | recommended | warning | security, android, cwe-200 | a `WebView` is allowed to read local files, or to let pages read them |
 | `tx0/kotlin:xml-parser-without-hardening` | recommended | warning | security, cwe-611 | an XML parser factory is created and never configured against external entities |
+| `tx0/kotlin:zip-entry-path-traversal` | recommended | warning | security, cwe-22 | a file is created from the name of an archive entry without checking that it stays in the target directory |
 | `tx0/kotlin:arithmetic-identity` | strict | warning | smell | a value is multiplied or divided by 1, or 0 is subtracted from it |
 | `tx0/kotlin:array-of-boxed-primitives` | strict | warning | performance | an `Array<Int>` or similar holds boxed numbers where a primitive array would not |
 | `tx0/kotlin:case-converted-for-comparison` | strict | warning | performance | two strings are compared after converting both to the same case |
@@ -1223,6 +1238,7 @@ finds and why it is precise.
 | `tx0/kotlin:filter-before-predicate-call` | strict | warning | performance | `filter` is followed by a call that takes the same predicate itself |
 | `tx0/kotlin:function-naming` | strict | warning | style | a function name starts with an uppercase letter or has underscores |
 | `tx0/kotlin:hardcoded-dispatcher` | strict | warning | maintainability, concurrency | a dispatcher is named in place, which tests cannot replace |
+| `tx0/kotlin:hardcoded-ip-address` | strict | warning | security, cwe-1051 | a string literal holds a public network address |
 | `tx0/kotlin:inline-without-function-parameter` | strict | warning | smell | an `inline` function takes no function and has no `reified` type parameter |
 | `tx0/kotlin:java-deserialization` | strict | warning | security, cwe-502 | objects are read with Java serialization, which runs code chosen by the data |
 | `tx0/kotlin:long-file` | strict | warning | maintainability | a file has more lines of code than the configured maximum |

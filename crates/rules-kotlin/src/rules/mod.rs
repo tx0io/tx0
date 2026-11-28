@@ -30,6 +30,10 @@ mod concurrent_map_check_then_act;
 mod constant_condition;
 mod constant_iv;
 mod constant_naming;
+mod constant_salt;
+mod cookie_not_secure;
+mod cookie_script_readable;
+mod cors_any_origin;
 mod cyclomatic_complexity;
 mod data_class_array;
 mod date_format_locale;
@@ -74,10 +78,12 @@ mod fragment_lifecycle_owner;
 mod function_length;
 mod function_naming;
 mod generic_exception_thrown;
+mod geolocation_granted;
 mod global_scope_coroutine;
 mod handler_without_looper;
 mod hardcoded_credential;
 mod hardcoded_dispatcher;
+mod hardcoded_ip;
 mod hardcoded_key;
 mod has_next_calls_next;
 mod identical_if_branches;
@@ -87,6 +93,7 @@ mod impossible_literal_cast;
 mod increment_assigned_back;
 mod inexact_bigdecimal;
 mod inline_without_lambda;
+mod insecure_temp_file;
 mod interrupt_status_lost;
 mod javascript_interface;
 mod job_in_builder;
@@ -121,8 +128,10 @@ mod prefs_edit_not_applied;
 mod print_stack_trace;
 mod protected_in_final;
 mod query_from_strings;
+mod random_for_secret;
 mod random_per_call;
 mod range_past_last_index;
+mod receiver_without_export_flag;
 mod recursive_accessor;
 mod redundant_not_null_assertion;
 mod redundant_safe_call;
@@ -134,16 +143,20 @@ mod repeated_conversion;
 mod rethrow_only_catch;
 mod return_count;
 mod return_in_for_each;
+mod rsa_without_oaep;
 mod run_catching_in_coroutine;
 mod safe_call_then_assert;
+mod secret_in_log;
 mod self_assignment;
 mod self_recursive_member;
+mod sha1prng_random;
 mod shared_date_format;
 mod single_branch_when;
 mod size_zero_check;
 mod sleep_in_coroutine;
 mod small_rsa_key;
 mod sort_for_extreme;
+mod ssl_error_proceeds;
 mod static_context;
 mod suspend_returns_flow;
 mod suspend_scope_extension;
@@ -179,12 +192,15 @@ mod volatile_compound_update;
 mod wake_lock_timeout;
 mod weak_cipher;
 mod weak_hash;
+mod weak_key_derivation;
 mod weak_tls;
 mod webview_debugging;
 mod webview_file_access;
 mod webview_javascript;
+mod webview_mixed_content;
 mod world_accessible_file;
 mod xml_external_entities;
+mod zip_entry_traversal;
 
 /// Every rule of the pack.
 #[must_use]
@@ -360,6 +376,21 @@ fn security() -> Vec<Box<dyn Rule>> {
         Box::new(cleartext_url::CleartextUrl::new()),
         Box::new(xml_external_entities::XmlExternalEntities::new()),
         Box::new(external_storage::ExternalStorage::new()),
+        Box::new(cookie_not_secure::CookieNotSecure::new()),
+        Box::new(cookie_script_readable::CookieScriptReadable::new()),
+        Box::new(cors_any_origin::CorsAnyOrigin::new()),
+        Box::new(weak_key_derivation::WeakKeyDerivation::new()),
+        Box::new(constant_salt::ConstantSalt::new()),
+        Box::new(zip_entry_traversal::ZipEntryTraversal::new()),
+        Box::new(secret_in_log::SecretInLog::new()),
+        Box::new(webview_mixed_content::WebviewMixedContent::new()),
+        Box::new(ssl_error_proceeds::SslErrorProceeds::new()),
+        Box::new(geolocation_granted::GeolocationGranted::new()),
+        Box::new(insecure_temp_file::InsecureTempFile::new()),
+        Box::new(sha1prng_random::Sha1prngRandom::new()),
+        Box::new(rsa_without_oaep::RsaWithoutOaep::new()),
+        Box::new(random_for_secret::RandomForSecret::new()),
+        Box::new(hardcoded_ip::HardcodedIp::new()),
     ]
 }
 
@@ -376,6 +407,7 @@ fn android() -> Vec<Box<dyn Rule>> {
         Box::new(notify_data_set_changed::NotifyDataSetChanged::new()),
         Box::new(wake_lock_timeout::WakeLockTimeout::new()),
         Box::new(fragment_lifecycle_owner::FragmentLifecycleOwner::new()),
+        Box::new(receiver_without_export_flag::ReceiverWithoutExportFlag::new()),
     ]
 }
 
