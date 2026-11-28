@@ -110,9 +110,26 @@ cargo install --path crates/cli
 The repository pins its Rust version in [rust-toolchain.toml](rust-toolchain.toml), and
 rustup installs it on the first build. The command puts `tx0` into `~/.cargo/bin`.
 
-## Quick start
+## Get started
+
+In a repository:
 
 ```
+tx0 setup
+```
+
+It finds the languages, the git host and CI, the coding agents, editors and pre-commit
+tools in use, shows the files it will write and writes them once you confirm: tool server
+and hook entries for each agent, a Claude Code skill, a section in AGENTS.md, a CI
+workflow with code scanning, a pre-commit entry and editor configuration. Existing files
+are extended, never replaced. `tx0 doctor` checks the result and `tx0 setup --undo` takes
+it back; [docs/setup.md](docs/setup.md) lists what is written where.
+
+## Commands
+
+```
+tx0 setup                       # set tx0 up for agents, CI, pre-commit and editors
+tx0 doctor                      # check that the setup works
 tx0 init                        # write a commented tx0.toml (optional)
 tx0 check                       # check the tree in the current directory
 tx0 check src/server            # check part of it, with the tree's tx0.toml
@@ -167,8 +184,8 @@ error and 3 when tx0 could not run. Without a gate, any finding fails it.
   taken from the hook's JSON on standard input or from its arguments, and when it finds
   something new against the last commit, it prints that on standard error and exits with 2,
   which Claude Code feeds back to the model.
-- `tx0 init --agents` prints configuration for Claude Code, Codex and clients that read
-  `mcpServers` (such as Cursor and Gemini CLI), the hook, and a section for AGENTS.md.
+- `tx0 setup` writes this configuration for the agents it finds, and `tx0 init --agents`
+  prints it for setting up by hand.
 - `tx0 check --format agent` writes a compact report for coding agents: a summary line with
   the gate first, then findings grouped by file, each with its id, the source line and its
   fix as a diff. It shows at most 50 findings unless told otherwise, and says how many it

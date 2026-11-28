@@ -6,6 +6,19 @@ Notable changes to tx0 are listed here. The format follows
 
 ## Unreleased
 
+### Added
+
+- `tx0 setup` finds the languages, git host and CI, coding agents (Claude Code, Codex CLI,
+  Cursor, Gemini CLI, VS Code with Copilot, Cline, Windsurf, Zed, Aider), editors and
+  pre-commit tools of a repository and writes their configuration for tx0 after showing the
+  plan: tool server and hook entries, a Claude Code skill, a section in AGENTS.md, a GitHub
+  Actions workflow or GitLab CI job, a pre-commit entry and editor configuration. Existing
+  files are extended in place, a second run changes nothing, and `tx0 setup --undo` takes
+  back what it wrote. `tx0` without arguments offers it in a repository that has none.
+- `tx0 doctor` checks the setup: the binary on `PATH`, the configuration files, the tool
+  server, the hook and the cache, with a fix for each problem.
+- A Claude Code plugin with the skill, tool server and hook in `packaging/claude-plugin`.
+
 ## 0.1.0-alpha.3 - 2026-11-28
 
 The first release built for every supported system. It has 1183 rules in four tiers: 353 in
