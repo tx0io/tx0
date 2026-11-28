@@ -19,6 +19,7 @@ mod rules;
 pub mod scope;
 mod syntax;
 mod text;
+mod web;
 
 pub use rules::all as rules;
 
