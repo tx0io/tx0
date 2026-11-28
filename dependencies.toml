@@ -2,7 +2,8 @@
 # with the reason it is needed. `cargo xtask policy` fails on anything else.
 #
 # The rule: we write our own code, except for reference implementations of cryptographic
-# primitives, where our own code would add risk and nothing else.
+# primitives, where our own code would add risk and nothing else, and the terminal interface
+# of `tx0 ui`, which draws with ratatui and crossterm and which no other command loads.
 
 [blake3]
 reason = "Reference implementation of BLAKE3, used for every fingerprint."
@@ -30,3 +31,201 @@ reason = "Build dependency of cc."
 
 [shlex]
 reason = "Build dependency of cc."
+
+# The terminal interface of `tx0 ui`, and what it pulls in. Nothing of it runs unless
+# `tx0 ui` is started.
+
+[ratatui]
+reason = "Widgets, layout and diffed drawing for the terminal interface of `tx0 ui`. Only `tx0 ui` uses it."
+
+[crossterm]
+reason = "Terminal backend of ratatui for `tx0 ui`: raw mode, input events, mouse and resize reports."
+
+[cassowary]
+reason = "Dependency of ratatui: the constraint solver behind its layouts."
+
+[compact_str]
+reason = "Dependency of ratatui: short strings stored inline in buffer cells."
+
+[castaway]
+reason = "Dependency of compact_str."
+
+[itoa]
+reason = "Dependency of compact_str."
+
+[ryu]
+reason = "Dependency of compact_str."
+
+[static_assertions]
+reason = "Dependency of compact_str."
+
+[rustversion]
+reason = "Build-time dependency of compact_str, castaway, indoc and strum_macros: checks the compiler version."
+
+[indoc]
+reason = "Dependency of ratatui: indented string literals."
+
+[instability]
+reason = "Dependency of ratatui: marks its unstable APIs (procedural macro)."
+
+[darling]
+reason = "Dependency of instability (procedural macro)."
+
+[darling_core]
+reason = "Dependency of darling."
+
+[darling_macro]
+reason = "Dependency of darling."
+
+[ident_case]
+reason = "Dependency of darling_core."
+
+[strsim]
+reason = "Dependency of darling_core."
+
+[proc-macro2]
+reason = "Dependency of the procedural macros of ratatui's dependencies."
+
+[quote]
+reason = "Dependency of the procedural macros of ratatui's dependencies."
+
+[syn]
+reason = "Dependency of the procedural macros of ratatui's dependencies."
+
+[unicode-ident]
+reason = "Dependency of proc-macro2 and syn."
+
+[itertools]
+reason = "Dependency of ratatui."
+
+[either]
+reason = "Dependency of itertools."
+
+[lru]
+reason = "Dependency of ratatui: caches computed layouts."
+
+[hashbrown]
+reason = "Dependency of lru."
+
+[allocator-api2]
+reason = "Dependency of hashbrown."
+
+[equivalent]
+reason = "Dependency of hashbrown."
+
+[foldhash]
+reason = "Dependency of hashbrown."
+
+[paste]
+reason = "Dependency of ratatui (procedural macro)."
+
+[strum]
+reason = "Dependency of ratatui: names of enum variants."
+
+[strum_macros]
+reason = "Dependency of strum (procedural macro)."
+
+[heck]
+reason = "Dependency of strum_macros."
+
+[unicode-segmentation]
+reason = "Dependency of ratatui: splits text into graphemes."
+
+[unicode-truncate]
+reason = "Dependency of ratatui: cuts text to a display width."
+
+[unicode-width]
+reason = "Dependency of ratatui and unicode-truncate: display widths of characters."
+
+[bitflags]
+reason = "Dependency of crossterm, ratatui and rustix."
+
+[mio]
+reason = "Dependency of crossterm: waits for terminal input and signals."
+
+[log]
+reason = "Dependency of mio."
+
+[wasi]
+reason = "Dependency of mio on WASI targets."
+
+[parking_lot]
+reason = "Dependency of crossterm."
+
+[parking_lot_core]
+reason = "Dependency of parking_lot."
+
+[lock_api]
+reason = "Dependency of parking_lot."
+
+[scopeguard]
+reason = "Dependency of lock_api."
+
+[smallvec]
+reason = "Dependency of parking_lot_core."
+
+[redox_syscall]
+reason = "Dependency of parking_lot_core on Redox."
+
+[rustix]
+reason = "Dependency of crossterm: terminal modes and sizes on Unix."
+
+[linux-raw-sys]
+reason = "Dependency of rustix on Linux."
+
+[errno]
+reason = "Dependency of rustix and signal-hook-registry."
+
+[signal-hook]
+reason = "Dependency of crossterm: the resize signal."
+
+[signal-hook-mio]
+reason = "Dependency of crossterm."
+
+[signal-hook-registry]
+reason = "Dependency of signal-hook."
+
+[crossterm_winapi]
+reason = "Dependency of crossterm on Windows."
+
+[winapi]
+reason = "Dependency of crossterm on Windows."
+
+[winapi-i686-pc-windows-gnu]
+reason = "Dependency of winapi on Windows."
+
+[winapi-x86_64-pc-windows-gnu]
+reason = "Dependency of winapi on Windows."
+
+[windows-sys]
+reason = "Dependency of crossterm's dependencies on Windows."
+
+[windows-targets]
+reason = "Dependency of windows-sys on Windows."
+
+[windows-link]
+reason = "Dependency of parking_lot_core and windows-sys on Windows."
+
+[windows_aarch64_gnullvm]
+reason = "Dependency of windows-targets on Windows."
+
+[windows_aarch64_msvc]
+reason = "Dependency of windows-targets on Windows."
+
+[windows_i686_gnu]
+reason = "Dependency of windows-targets on Windows."
+
+[windows_i686_gnullvm]
+reason = "Dependency of windows-targets on Windows."
+
+[windows_i686_msvc]
+reason = "Dependency of windows-targets on Windows."
+
+[windows_x86_64_gnu]
+reason = "Dependency of windows-targets on Windows."
+
+[windows_x86_64_gnullvm]
+reason = "Dependency of windows-targets on Windows."
+
+[windows_x86_64_msvc]
+reason = "Dependency of windows-targets on Windows."

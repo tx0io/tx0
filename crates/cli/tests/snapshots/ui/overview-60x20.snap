@@ -1,0 +1,20 @@
+ tx0  shop tier strict  · ▲ 3  3 findings in 2   ● watching
+ <enter> open <tab> pane   <F> fixable  <?> help
+ <1-4> area   <d> new only <L> level    <q> quit
+╭ ● Security ────────────────╮╭ ● Reliability ─────────────╮
+│ 0  nothing found           ││ 1                          │
+│                            ││ ▲ 1                        │
+╰ enter opens ──────────── 1 ╯╰───────────────────────── 2 ╯
+╭ ● Maintainability ─────────╮╭ ● Performance ─────────────╮
+│ 2  +1 new                  ││ 0  nothing found           │
+│ ▲ 2                        ││                            │
+╰───────────────────────── 3 ╯╰───────────────────────── 4 ╯
+╭ Top rules of 3 ──────────────────────────────────────────╮
+│ ▲      1 go:self-assignment                   ██████████ │
+│ ▲      1 go:redundant-break                   ██████████ │
+╰──────────────────────────────────────────────────────────╯
+╭ Top files of 2 ──────────────────────────────────────────╮
+│ ▲      2 p.go                                 ██████████ │
+│ ▲      1 main.go                              █████░░░░░ │
+╰──────────────────────────────────────────────────────────╯
+ Overview

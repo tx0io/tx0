@@ -261,70 +261,104 @@ A hook for Claude Code, in `.claude/settings.json`:
 ## In the terminal
 
 `tx0 ui` shows the findings of a tree in the terminal and lets you act on them without
-leaving it. On the left are the files with findings, then the findings of the file you
-pick, and on the right the selected finding: what it is, why it matters and what its fix
-does, in plain words, above the source around it.
+leaving it. It opens on an overview: the findings counted by area (security, reliability,
+maintainability and performance) and by level, how many are new since the baseline, how
+many have a fix, and the rules and files with the most findings.
 
 ```
- tx0  shop  3 findings in 2 files · 1 new            Checked 2 files in 4.4 ms · watching
- [o] Group: files ▾  [L] Level: all ▾  [d] Show: all findings ▾  [/] Search
-╭ Files ─────────────────────────── 2 ─╮╭ ▲ Warning: Self assignment ────────────────────╮
-│ Files with findings. Pick one to see ││ `x` is assigned to itself.                     │
-│ them.                                ││ Why it matters: The code probably does not do  │
-│▌main.go                           1▲ ││   what it was meant to do. tx0 reports it by   │
-│ p.go                            2▲ + ││   default.                                     │
-│                                      ││ Fix: No automatic fix. Change the code, or     │
-│                                      ││   suppress the finding with a reason.          │
-│                                      │╰────────────────────────────────────────────────╯
-│                                      │╭ main.go, line 5 ──────────────── id 40KHC6V09 ─╮
-╰──────────────────────────────────────╯│   3 │func main() {                             │
-╭ Findings in main.go ───────────── 1 ─╮│   4 │    x := 1                                │
-│ ● error ▲ warning ◆ note + new       ││   5 ┃    x = x                                 │
-│      5:2 ▲ self-assignment `x` is ass││     │    ^^^^^ `x` is assigned to itself       │
-│                                      ││   6 │    _ = x                                 │
-│                                      ││   7 │}                                         │
-│                                      ││   8 │                                          │
-│                                      ││                                                │
-│                                      │╰────────────────────────────────────────────────╯
-│                                      │╭────────────────────────────────────────────────╮
-│                                      ││  [1] Rule   [2] Fix: none   [3] Details        │
-│                                      ││                                                │
-│                                      ││ Self assignment                                │
-│                                      ││ tx0/go:self-assignment · Go · warning          │
-│                                      ││                                                │
-│                                      ││ What it finds                                  │
-│                                      ││   A value is assigned to itself.               │
-╰──────────────────────────────────────╯╰────────────────────────────────────────────────╯
- [s] Suppress…  [e] Open in editor                    [:] All actions  [?] Keys  [q] Quit
+ tx0  shop tier strict  · ▲ 3  3 findings in 2 files · 1 new                             ● watching
+ <enter> open <tab> pane   <F> fixable  <t> tier     <g> go to    <r> recheck  <q> quit
+ <1-4> area   <d> new only <L> level    <:> command  <,> settings <?> help
+╭ ● Security ───────────╮╭ ● Reliability ────────╮╭ ● Maintainability ────╮╭ ● Performance ────────╮
+│ 0  nothing found      ││ 1                     ││ 2  +1 new             ││ 0  nothing found      │
+│                       ││ ▲ 1                   ││ ▲ 2                   ││                       │
+│ ░░░░░░░░░░░░░░░░  0%  ││ ██████░░░░░░░░░░ 33%  ││ ███████████░░░░░ 66%  ││ ░░░░░░░░░░░░░░░░  0%  │
+│                       ││                       ││ 2 with a fix          ││                       │
+╰ enter opens ─────── 1 ╯╰──────────────────── 2 ╯╰──────────────────── 3 ╯╰──────────────────── 4 ╯
+╭ Since the baseline ──────────────────────────────────────────────────────────────────────────────╮
+│ 1 new · 2 known  ████████░░░░░░░░░░░░░░░░   ✓ 1 safe fixes, 1 that need a look                   │
+│ Total over the checks of this session ▅  steady                                                  │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭ Top rules of 3 ────────────────────────────────╮╭ Top files of 2 ────────────────────────────────╮
+│ ▲      1 go:self-assignment          █████████ ││ ▲      2 p.go                        █████████ │
+│ ▲      1 go:redundant-break          █████████ ││ ▲      1 main.go                     █████░░░░ │
+│ ▲      1 go:bool-literal-comparison  █████████ ││                                                │
+│                                                ││                                                │
+│                                                ││                                                │
+╰────────────────────────────────────────────────╯╰────────────────────────────────────────────────╯
+ Overview
 ```
 
-The buttons at the bottom are the actions that apply to the selected finding, such as
-`[f] Apply fix (safe)`, `[s] Suppress…` and `[e] Open in editor`. The chips at the top
-group and filter the findings and open a menu when clicked. `:` or Ctrl-P opens a palette
-that lists every action by name with its key, so no key has to be remembered. Each button
-and chip shows its key in brackets, and a click does the same. A fix that may change
-behaviour asks first, and a suppression asks for its reason.
+Enter opens an area, then a rule, a file and a finding; Esc goes back one level, and the
+line at the bottom shows where you are. Lists show the code of the selected finding beside
+them. A finding opens in its file, colored by tx0's own parsers, with the span underlined,
+the message below the line and the fix as a diff. `f` applies the fix, and one that may
+change behaviour shows its diff and asks first. `s` writes a suppression comment with the
+reason you type, `e` opens the file in `$EDITOR` at the line, and `a` lists every action,
+such as turning the rule off for the file, its directory or the project.
+
+```
+ tx0  shop tier strict  · ▲ 3  3 findings in 2 files · 1 new                             ● watching
+ <esc> back           <f> apply fix        <e> editor           <?> help
+ <n N> next, previous <s> suppress         <a> actions          <q> quit
+╭ p.go  1 of 2 in the file ────────────────────────────────────╮╭ Rule ────────────────────────────╮
+│  1 │ package p                                               ││ Redundant break                  │
+│  2 │                                                         ││ go:redundant-break ·             │
+│  3 │ func f(x int, ok bool) int {                            ││ Maintainability · tier strict ·  │
+│  4 │     switch x {                                          ││ warning                          │
+│  5 │     case 1:                                             ││                                  │
+│  6 │         x++                                             ││ What it finds                    │
+│  7 ▲         break                                           ││ A `break` ends a case that would │
+│    │         ^^^^^ ▲ this `break` is redundant: a case ends b││ end anyway.                      │
+│    │ fix (safe): remove the `break`                          ││                                  │
+│    -         break                                           ││ Why it matters                   │
+│  8 │     }                                                   ││ A matter of consistent style;    │
+│  9 ▲     if ok == true {   ▲ the comparison with `true` can b││ the code works either way. Some  │
+│ 10 │         return 1                                        ││ teams turn this check off.       │
+│ 11 │     }                                                   ││                                  │
+│ 12 │     return x                                            ││ style                            │
+│ 13 │ }                                                       ││                                  │
+│ 14 │                                                         ││ This finding                     │
+│                                                              ││ ▲ Warning · id CHSTR2TCF         │
+│                                                              ││ Safe automatic fix: it does not  │
+│                                                              ││ change what the code does.       │
+╰──────────────────────────────────────────────────────────────╯╰──────────────────────────────────╯
+ Overview › Maintainability › p.go › p.go:7
+```
+
+The bar at the top lists the keys that work where you are, and a click on one does the
+same. `:` takes a command by name and completes it with Tab: `:security`,
+`:rule go:self-assignment`, `:file src/db.go`, `:new`, `:fixable`, `:settings`. `/` filters
+the list in view as you type, `g` shows where it can go, and `?` lists every key.
+
+`,` opens the settings: every setting of `tx0.toml` with its value, where the value comes
+from and what it does, and the catalogue of rules with their levels and parameters. A
+change is shown as a diff of `tx0.toml` and written after a yes, with comments and
+formatting kept, and the tree is checked again at once.
 
 The view follows the files. After a save, only the changed file is checked again, its
-findings replace the old ones, and the selection stays on the same finding. A change of
-`tx0.toml` or of the baseline is read at once, and `r` reads both again. Where the system
-cannot watch the files, `tx0 ui` looks for changes every 2 seconds and says so in the
-header.
+findings replace the old ones, the selection stays where it was, and new findings are
+marked. A change of `tx0.toml` or of the baseline is read at once, and `r` reads both
+again. Where the system cannot watch the files, `tx0 ui` looks for changes every 2 seconds
+and says so in the header. Long lists stay quick: only the visible rows are drawn, and a
+filter over many findings is applied a few milliseconds at a time between frames.
 
 | Key | Does |
 |---|---|
-| `j` `k`, `n` `N` | next and previous row; next and previous finding |
-| `/`, `x` | search the rows as you type; clear the search and the filters |
-| `o`, `L`, `d` | group by file, rule, language, level, tier, or new and known; lowest level; new findings only |
-| `f` | apply the fix; a fix that may change behaviour asks first |
-| `s` | write a suppression comment with the reason you type |
-| `e`, `y` | open the file in `$EDITOR` at the line; copy the finding's id |
-| `t`, `r` | next tier; check everything again |
-| `:`, `?` | all actions by name; all keys |
+| `enter`, `esc` | open; back one level |
+| `j` `k`, `n` `N` | next and previous row; next and previous finding in the file |
+| `:`, `/`, `g` | a command; filter the list; go to an area, all rules, files or findings |
+| `f`, `s`, `e`, `y`, `a` | fix; suppress with a reason; open in `$EDITOR`; copy the id; all actions |
+| `d`, `F`, `L`, `x` | new findings only; findings with a fix only; lowest level shown; clear the filters |
+| `o` | group the list by rule, file, area, language, level, tier, or new and known |
+| `t`, `r`, `,` | next tier for this session; check again; the settings |
+| `?`, `q` | all keys; quit |
 
-The mouse clicks buttons, selects and scrolls; Shift-drag selects text. Colors use 24-bit,
+The mouse selects, opens with a second click, scrolls the pane under it, follows the crumbs
+and drags the line between a list and its code; Shift-drag selects text. Colors use 24-bit,
 256 or 16 colors as the terminal supports, none with `NO_COLOR`, on a light or dark ground
-as the terminal reports it. `tx0 ui --help` lists the options.
+as the terminal reports it, and lines and signs fall back to ASCII where the locale is not
+UTF-8. `tx0 ui --help` lists the options.
 
 ## Configuration
 
@@ -413,13 +447,15 @@ The chart above shows `tx0 check` with a release build and a fresh cache, measur
 Go ran with the default configuration, then 16 rules, on a ThinkPad T14s (Ryzen 7 PRO
 4750U) with other builds running; Python ran with tier `all`. Times will change as rules
 are added.
-On the same kernel tree with tier `all` (141 494 findings in 25 381 files), `tx0 ui`
-draws a frame in about 1 ms (95th percentile 2.7 ms) and answers moving keys within 1 to
-4 ms; regrouping and searching take 10 to 50 ms. A new file with findings appears on screen
-60 to 100 ms after it is written, of which checking it takes about 5 ms. While nothing
-happens, it writes nothing and uses no processor time. The process peaked at 422 MiB. These
-are numbers from a release build on the laptop above, with a load average around 17 from
-other work; `tx0 --timings ui` prints them for your own trees when it ends.
+On the same kernel tree with tier `all` (152 382 findings in 25 679 files), the median
+time from a key in `tx0 ui` to the frame that shows it was 9 to 12 ms, measured through a
+pseudo-terminal from a release build while the machine ran other builds at a load average
+of 70 to 90 on 16 threads; under that load the 95th percentile was 40 to 100 ms. Turning a
+filter on or off recounts every finding and is the slowest key. Filtering all findings as
+you type runs a few milliseconds at a time between frames. While nothing happens, it
+writes nothing and uses no processor time. The process peaked at 424 MiB.
+`tx0 --timings ui` prints these numbers, and the slowest keys, for your own trees when it
+ends.
 
 `tx0 check --timings` prints where the time goes. `cargo xtask bench check <dir>...` measures
 cold and warm `tx0 check` on your own trees, `cargo xtask bench <dir>...` measures
@@ -470,7 +506,8 @@ version belongs in the key.
   can write and publish them.
 - **Built here.** The parsers, the engine, the formats and the test harness are written in
   this repository. Outside code is limited to reference implementations of cryptographic
-  primitives ([dependencies.toml](dependencies.toml)).
+  primitives and the terminal library that `tx0 ui` draws with, which no other command
+  loads ([dependencies.toml](dependencies.toml)).
 
 ## Repository layout
 
@@ -507,7 +544,7 @@ version belongs in the key.
 | [`tx0-coverage`](crates/coverage) | Line coverage from lcov, Cobertura and JaCoCo reports, mapped to the files of a tree |
 | [`tx0-config`](crates/config) | The rule catalog, `tx0.toml`, and which rules apply to a file and why |
 | [`tx0-diagnostics`](crates/diagnostics) | Findings and fixes, written for people, as JSON lines and as SARIF |
-| [`tx0-tui`](crates/tui) | Terminal interfaces: cell buffers redrawn by difference, input parsing, Unicode widths, layout and widgets |
+| [`tx0-tui`](crates/tui) | A terminal emulator for tests, input parsing, color detection and Unicode widths; `tx0 ui` draws with ratatui |
 | [`tx0-sys`](crates/sys) | Change notifications, terminals and pseudo-terminals from the operating system; the only crate with `unsafe` |
 | [`tx0-testkit`](crates/testkit) | Generated tests with shrinking to minimal cases, snapshots, replay by seed |
 

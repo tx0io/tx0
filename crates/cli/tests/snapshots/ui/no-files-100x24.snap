@@ -1,24 +1,24 @@
- tx0  shop  no findings                            Checked 2 files in 4.4 ms · watching for changes
- [o] Group: files ▾  [L] Level: all ▾  [d] Show: all findings ▾  [t] Tier: strict ▾  [/] Search
-╭ Files ──────────────────────────────── 0 ─╮╭ Selected finding ───────────────────────────────────╮
-│ No files tx0 can check here.              ││ When tx0 finds something, it is explained here:     │
-│ Supported languages: C, Go, Java,         ││ where it is, why it matters and how to fix it.      │
-│ JavaScript, Python, TypeScript (.go .py   ││                                                     │
-│ .pyi .java .c .h .js .mjs .cjs .jsx .ts   ││                                                     │
-│ .mts .cts .tsx).                          ││                                                     │
-│ Start tx0 ui in a project, or name a      ││                                                     │
-│ directory: tx0 ui src                     ││                                                     │
-│                                           ││                                                     │
-│                                           ││                                                     │
-│                                           ││                                                     │
-│                                           ││                                                     │
-│                                           ││                                                     │
-│                                           ││                                                     │
-│                                           ││                                                     │
-│                                           ││                                                     │
-│                                           ││                                                     │
-│                                           ││                                                     │
-│                                           ││                                                     │
-│                                           ││                                                     │
-╰───────────────────────────────────────────╯╰─────────────────────────────────────────────────────╯
- [r] Check again                                                [:] All actions  [?] Keys  [q] Quit
+ tx0  shop tier strict  ·   0 findings in 0 files                                        ● watching
+ <enter> open <tab> pane   <F> fixable  <t> tier     <g> go to    <r> recheck  <q> quit
+ <1-4> area   <d> new only <L> level    <:> command  <,> settings <?> help
+╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│  No files tx0 can check here.                                                                    │
+│                                                                                                  │
+│  Supported languages: C, Go, Java, JavaScript, Python, TypeScript (.go .py .pyi .java .c .h .js  │
+│.mjs .cjs .jsx .ts .mts .cts .tsx).                                                               │
+│  tx0 is watching: files you add show up here as they are saved.                                  │
+│  Run tx0 ui in a project directory, or give it a path: tx0 ui src/.                              │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+ Overview

@@ -1,0 +1,30 @@
+ tx0  shop tier strict  - W 3  3 findings in 2 files - 1 new                             E watching
+ <enter> open <tab> pane   <F> fixable  <t> tier     <g> go to    <r> recheck  <q> quit
+ <1-4> area   <d> new only <L> level    <:> command  <,> settings <?> help
++ E Security -----------++ E Reliability --------++ E Maintainability ----++ E Performance --------+
+| 0  nothing found      || 1                     || 2  +1 new             || 0  nothing found      |
+|                       || W 1                   || W 2                   ||                       |
+| ................  0%  || ######.......... 33%  || ###########..... 66%  || ................  0%  |
+|                       ||                       || 2 with a fix          ||                       |
++ enter opens ------- 1 ++-------------------- 2 ++-------------------- 3 ++-------------------- 4 +
++ Since the baseline ------------------------------------------------------------------------------+
+| 1 new - 2 known  ########................   * 1 safe fix, 1 that needs a look                    |
+| Total over the checks of this session +  steady                                                  |
++--------------------------------------------------------------------------------------------------+
++ Top rules of 3 --------------------------------++ Top files of 2 --------------------------------+
+| W      1 go:self-assignment          ######### || W      2 p.go                        ######### |
+| W      1 go:redundant-break          ######### || W      1 main.go                     #####.... |
+| W      1 go:bool-literal-comparison  ######### ||                                                |
+|                                                ||                                                |
+|                                                ||                                                |
+|                                                ||                                                |
+|                                                ||                                                |
+|                                                ||                                                |
+|                                                ||                                                |
+|                                                ||                                                |
+|                                                ||                                                |
+|                                                ||                                                |
+|                                                ||                                                |
+|                                                ||                                                |
++------------------------------------------------++------------------------------------------------+
+ Overview
