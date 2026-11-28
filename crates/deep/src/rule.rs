@@ -115,18 +115,28 @@ impl Env for ProjectEnv<'_, '_> {
     }
 }
 
-/// How a record key names a function in messages: the part after the last `|`, without
-/// a parameter count, and with the simple name of a class before `#`.
+/// How a call target or record key names a function in messages: `pkg.Function` for Go
+/// (`P|path|Function`), `Class.method` for Java (`Q|Class|method/2` or
+/// `pkg.Class#method/2`), the name alone otherwise.
 #[must_use]
 pub fn short(key: &str) -> String {
-    let name = key.rsplit(['|', '#']).next().unwrap_or(key);
-    let name = name.split('/').next().unwrap_or(name);
-    let owner =
-        key.split('#').next().filter(|_| key.contains('#')).map(|c| c.rsplit(['.', '|']).next().unwrap_or(c));
-    match owner {
-        Some(o) if name == "<init>" => format!("new {o}"),
-        Some(o) => format!("{o}.{name}"),
-        None => name.to_owned(),
+    let strip = |name: &str| name.split('/').next().unwrap_or(name).to_owned();
+    let simple = |ty: &str| ty.rsplit(['.', '$']).next().unwrap_or(ty).to_owned();
+    let parts: Vec<&str> = key.split('|').collect();
+    match parts.as_slice() {
+        ["P", path, name] if name.contains('.') => (*name).to_owned(),
+        ["P", path, name] => format!("{}.{name}", path.rsplit('/').next().unwrap_or(path)),
+        ["Q", ty, name] => match strip(name).as_str() {
+            "<init>" => format!("new {}", simple(ty)),
+            n => format!("{}.{n}", simple(ty)),
+        },
+        ["L" | "S" | "U", name] => strip(name),
+        _ => match key.rsplit_once('#') {
+            Some((class, name)) => {
+                format!("{}.{}", simple(class.rsplit('|').next().unwrap_or(class)), strip(name))
+            }
+            None => strip(key.rsplit('|').next().unwrap_or(key)),
+        },
     }
 }
 

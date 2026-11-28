@@ -11,6 +11,7 @@ use tx0_rule::{LanguagePack, Rule};
 use tx0_syntax::SyntaxNode;
 
 mod comparison;
+mod deep;
 mod http;
 pub mod lower;
 mod paths;

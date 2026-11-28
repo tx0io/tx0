@@ -10,6 +10,7 @@ publish.workspace = true
 [dependencies]
 tx0-config.workspace = true
 tx0-dataflow.workspace = true
+tx0-deep.workspace = true
 tx0-diagnostics.workspace = true
 tx0-ir.workspace = true
 tx0-java.workspace = true

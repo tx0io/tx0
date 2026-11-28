@@ -169,6 +169,29 @@ fn on_every_path(body: &Body) -> Vec<bool> {
         .collect()
 }
 
+/// Whether a parameter divides, indexes or is an argument of a call anywhere in a body.
+fn params_matter(body: &Body, params: &[Option<u16>]) -> bool {
+    let is_param = |v: ValueId| params.get(root(body, v).index()).copied().flatten().is_some();
+    if !params.iter().any(Option::is_some) {
+        return false;
+    }
+    body.block_ids().any(|id| {
+        let call_args = |call: &tx0_ir::Call<Pooled>| body.list(call.args).iter().any(|&a| is_param(a));
+        let in_term = matches!(&body.block(id).term, Terminator::Call { call, .. } if call_args(call));
+        in_term
+            || body.insts_of(id).iter().any(|inst| match inst {
+                Inst::Op { op: OpKind::Div | OpKind::Rem, args, .. } => {
+                    body.list(*args).get(1).is_some_and(|&d| is_param(d))
+                }
+                Inst::Load { place, .. } | Inst::Store { place, .. } => {
+                    matches!(*body.place(*place), Place::Index { key: Some(k), .. } if is_param(k))
+                }
+                Inst::Call(call) => call_args(call),
+                _ => false,
+            })
+    })
+}
+
 /// The parameter number of each entry parameter value, the receiver not counted.
 fn param_numbers(body: &Body) -> Vec<Option<u16>> {
     let mut out = vec![None; body.values.len()];
@@ -214,7 +237,10 @@ fn int_constant(body: &Body, v: ValueId) -> Option<i64> {
 pub fn analyze(body: &Body, lang: &dyn ValueLang, draft: &mut Draft) {
     let params = param_numbers(body);
     let guard = guarded(body);
-    let every = on_every_path(body);
+    // Whether a block is on every path matters only where a parameter divides, indexes or
+    // is passed on; most bodies have none of these, and skip the dominator tree.
+    let every =
+        if params_matter(body, &params) { on_every_path(body) } else { vec![false; body.blocks.len()] };
     let param_of = |v: ValueId| params.get(root(body, v).index()).copied().flatten();
     let unguarded = |v: ValueId| !guard.get(root(body, v).index()).copied().unwrap_or(true);
     let name_of = |v: ValueId| {
@@ -337,5 +363,90 @@ fn indexes(
     } else if let Some(site) = from_call(key) {
         let name = name_of(key).unwrap_or_default();
         draft.event(EventKind::OutOfBounds, vec![Need::Returns { site, value: -1 }], &name, span);
+    }
+}
+
+/// A [`ValueLang`] for a language whose taint analysis already names call targets: types
+/// of parameters as the pack reads them from the syntax, and targets as its
+/// [`tx0_taint::Lang`] names them.
+pub struct Named<'l> {
+    pub lang: &'l dyn tx0_taint::Lang,
+    /// Per parameter, the receiver not counted: whether its type is an integer.
+    pub int_params: Vec<bool>,
+    pub int_return: bool,
+    /// Per parameter, the receiver not counted: whether it is an array, a slice or a
+    /// string, which an index reads within bounds or fails.
+    pub sequence_params: Vec<bool>,
+    /// Every index of the language reads an array, as in Java.
+    pub all_sequences: bool,
+}
+
+impl std::fmt::Debug for Named<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Named").field("int_params", &self.int_params).finish_non_exhaustive()
+    }
+}
+
+impl Named<'_> {
+    /// The type of a receiver as the taint language names it: of a parameter, a local
+    /// variable with a declared type, or an allocation.
+    fn type_of(&self, body: &Body, v: ValueId) -> Option<String> {
+        let v = root(body, v);
+        if let Some(entry) = body.block_ids().next()
+            && let Some(i) = body.params_of(entry).iter().position(|&p| p == v)
+        {
+            return self.lang.param(i).0;
+        }
+        if let Some(Inst::Alloc { ty: Some(ty), .. }) = body.def_inst(v) {
+            return self.lang.type_named(body.symbol(*ty));
+        }
+        let name = body.value(v).name.map(|s| body.symbol(s))?;
+        self.lang.local_type(name)
+    }
+}
+
+impl ValueLang for Named<'_> {
+    fn int_param(&self, index: usize) -> bool {
+        self.int_params.get(index).copied().unwrap_or(false)
+    }
+
+    fn int_return(&self) -> bool {
+        self.int_return
+    }
+
+    fn indexes_sequence(&self, body: &Body, base: ValueId) -> bool {
+        if self.all_sequences {
+            return true;
+        }
+        let base = root(body, base);
+        let params = param_numbers(body);
+        if let Some(Some(p)) = params.get(base.index()) {
+            return self.sequence_params.get(usize::from(*p)).copied().unwrap_or(false);
+        }
+        match body.def_inst(base) {
+            Some(Inst::Alloc { ty: Some(ty), .. }) => body.symbol(*ty).starts_with('['),
+            Some(Inst::Op { op: OpKind::Slice, .. }) => true,
+            _ => false,
+        }
+    }
+
+    fn target(&self, body: &Body, callee: &Callee, arity: usize) -> Option<String> {
+        match *callee {
+            Callee::Static(sym) => {
+                let symbol = body.symbol(sym);
+                if self.lang.static_key(symbol).ends_with(".<init>") {
+                    return None;
+                }
+                self.lang.target(tx0_taint::Target::Static(symbol), arity)
+            }
+            Callee::Virtual { receiver, selector } => {
+                let ty = self.type_of(body, receiver);
+                self.lang.target(
+                    tx0_taint::Target::Virtual { ty: ty.as_deref(), selector: body.symbol(selector) },
+                    arity,
+                )
+            }
+            Callee::Value(_) | Callee::Unknown(_) => None,
+        }
     }
 }

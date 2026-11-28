@@ -12,6 +12,7 @@ mod abstract_class_shape;
 mod accessibility_override;
 mod accessor_before_assignment;
 mod accessor_wrong_field;
+mod across_calls;
 mod always_granting_decision;
 mod anonymous_functional_class;
 mod any_http_method_mapping;
@@ -681,6 +682,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
     rules.extend(platform_rules());
     rules.extend(time_regex_and_more());
     rules.extend(taint_flows::rules());
+    rules.extend(across_calls::rules());
     rules
 }
 

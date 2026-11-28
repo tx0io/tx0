@@ -198,3 +198,36 @@ impl Domain for ValueDomain<'_> {
         Summary::unknown()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use tx0_summary::{IssueKind, Latent, Spec, Summary, TraceKey};
+
+    use super::{atom, cond, latent_of};
+    use crate::record::Cond;
+
+    #[test]
+    fn conditions_round_trip_through_atoms() {
+        for c in [Cond::Zero(0), Cond::Negative(3), Cond::PastEnd { index: 1, array: 0 }] {
+            assert_eq!(cond(&atom(c)), Some(c));
+        }
+    }
+
+    #[test]
+    fn only_unconditional_specs_give_latent_issues() {
+        let latent = |c: Cond| Latent {
+            kind: IssueKind::DivZero,
+            when: tx0_summary::Conj { atoms: vec![atom(c)] },
+            level: 1,
+            trace: TraceKey::default(),
+        };
+        let open = Spec { latent: vec![latent(Cond::Zero(1))], ..Spec::default() };
+        let guarded = Spec {
+            pre: tx0_summary::Conj { atoms: vec![atom(Cond::Zero(0))] },
+            latent: vec![latent(Cond::Zero(2))],
+            ..Spec::default()
+        };
+        let summary = Summary { specs: vec![open, guarded], ..Summary::default() };
+        assert_eq!(latent_of(&summary), vec![(IssueKind::DivZero, Cond::Zero(1), 1)]);
+    }
+}

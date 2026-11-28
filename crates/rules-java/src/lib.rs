@@ -14,6 +14,7 @@ use tx0_rule::{LanguagePack, Rule};
 use tx0_syntax::SyntaxNode;
 
 mod decl;
+mod deep;
 mod hierarchy;
 pub mod lower;
 mod rules;
