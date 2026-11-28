@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{ANN_ASSIGN_STMT, ASSIGN_STMT, ATTRIBUTE_EXPR, BLOCK, CLASS_DEF, IDENT, NAME, STRING};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -34,6 +34,10 @@ impl Default for WriteOnlyPrivateField {
 impl Rule for WriteOnlyPrivateField {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[CLASS_DEF])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

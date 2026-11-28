@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::SUBSCRIPT_EXPR;
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use crate::api::qualified;
 use crate::scope::Scopes;
@@ -34,6 +34,10 @@ impl Default for LegacyUnionSyntax {
 impl Rule for LegacyUnionSyntax {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[SUBSCRIPT_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

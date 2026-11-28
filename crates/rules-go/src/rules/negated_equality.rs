@@ -1,7 +1,7 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::Applicability;
 use tx0_go::kind::{BANG, BANG_EQ, BINARY_EXPR, EQ_EQ, PAREN_EXPR, UNARY_EXPR};
-use tx0_rule::{Context, Rule, replace};
+use tx0_rule::{Context, Rule, Triggers, replace};
 
 use super::info;
 use crate::syntax::operator;
@@ -35,6 +35,10 @@ impl Default for NegatedEquality {
 impl Rule for NegatedEquality {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[UNARY_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

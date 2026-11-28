@@ -491,12 +491,21 @@ impl SegmentStore {
 impl Drop for SegmentStore {
     fn drop(&mut self) {
         // Errors cannot be reported here; `sync` is the way to see them.
-        if let Some(writer) = lock(&self.writer).as_mut() {
+        if let Some(mut writer) = lock(&self.writer).take() {
             let _ = writer.flush(self);
+            // Every handle opened later reads the sidecar of an unsealed segment into memory,
+            // so one that holds many records is sealed now, and only its run, which is looked
+            // up in place, is read from then on.
+            if writer.records.len() >= SEAL_ON_CLOSE && !writer.sealing && writer.seal_last(self).is_ok() {
+                let _ = self.view.merge_runs_if_free();
+            }
         }
         let _ = self.view.marks.flush(&self.view.catalog);
     }
 }
+
+/// A handle that ends with at least this many records in its unsealed segment seals it.
+const SEAL_ON_CLOSE: usize = 4096;
 
 impl fmt::Debug for SegmentStore {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -557,6 +566,18 @@ impl SegmentReader {
     #[must_use]
     pub fn contains(&self, name: Fingerprint) -> bool {
         read(&self.view.catalog).contains(&name)
+    }
+
+    /// Hands every object to `f` once, with its bytes, and returns how many there were. The
+    /// segments are read front to back in the order they were written, so this costs one
+    /// sequential read of the store. Damaged records are left out, and reading this way
+    /// leaves no read marks: it does not keep objects from being collected.
+    ///
+    /// # Errors
+    ///
+    /// On file system errors, and those of `f`, which end the walk.
+    pub fn for_each(&self, f: impl FnMut(Fingerprint, &[u8]) -> io::Result<()>) -> io::Result<u64> {
+        self.view.for_each(f)
     }
 
     #[must_use]
@@ -744,6 +765,37 @@ impl View {
         }
     }
 
+    /// See [`SegmentReader::for_each`]. Of several copies of an object, only the current
+    /// one counts, as in a collection.
+    fn for_each(&self, mut f: impl FnMut(Fingerprint, &[u8]) -> io::Result<()>) -> io::Result<u64> {
+        let segments: Vec<(u64, u64, Option<Arc<File>>)> = {
+            let catalog = read(&self.catalog);
+            let sealed = catalog.sealed.values().map(|row| (row.id, row.len, None));
+            let active = catalog.active.iter().map(|(id, a)| (*id, a.end, Some(Arc::clone(&a.file))));
+            sealed.chain(active).collect()
+        };
+        let mut count = 0;
+        for (id, end, file) in segments {
+            let file = match file {
+                Some(file) => file,
+                None => match self.files.get(&self.dir, id)? {
+                    Some(file) => file,
+                    None => continue,
+                },
+            };
+            catalog::scan_payloads(&file, SEGMENT_HEADER, end, |entry, payload| {
+                let current =
+                    read(&self.catalog).locate(&entry.name).into_iter().max_by_key(|l| (l.segment, l.offset));
+                if current.is_some_and(|l| l.segment == id && l.offset == entry.offset) {
+                    count += 1;
+                    f(entry.name, payload)?;
+                }
+                Ok(())
+            })?;
+        }
+        Ok(count)
+    }
+
     /// Takes the store lock, waiting for it or not.
     fn lock_maintenance(&self, wait: bool) -> io::Result<Option<File>> {
         let file =
@@ -757,6 +809,13 @@ impl View {
             Err(TryLockError::WouldBlock) => Ok(None),
             Err(TryLockError::Error(error)) => Err(error),
         }
+    }
+
+    /// Merges runs as sealing does, if no other handle holds the store lock.
+    fn merge_runs_if_free(&self) -> io::Result<()> {
+        let Some(_lock) = self.lock_maintenance(false)? else { return Ok(()) };
+        self.refresh()?;
+        self.merge_runs()
     }
 
     /// Moves a segment that was just sealed from the unsealed segments to the sealed ones, with
@@ -1225,6 +1284,16 @@ impl Writer {
 
     /// Seals the segment: syncs it, writes its run, removes its sidecar, and claims the next.
     fn seal(&mut self, store: &SegmentStore) -> io::Result<()> {
+        self.seal_last(store)?;
+        let sealed = std::mem::take(&mut self.sealed);
+        *self = Self::claim(store)?;
+        self.sealed = sealed;
+        Ok(())
+    }
+
+    /// Seals the segment without claiming the next, for a writer that ends: syncs it, writes
+    /// its run and removes its sidecar.
+    fn seal_last(&mut self, store: &SegmentStore) -> io::Result<()> {
         let view = &store.view;
         self.sealing = true;
         self.flush(store)?;
@@ -1242,10 +1311,7 @@ impl Writer {
         let row = write_run_of(&view.dir, self.id, self.len, &entries)?;
         disk::remove(&catalog::segment_path(&view.dir, self.id, SIDECAR))?;
         view.publish_sealed(row)?;
-        let mut sealed = std::mem::take(&mut self.sealed);
-        sealed.push(self.id);
-        *self = Self::claim(store)?;
-        self.sealed = sealed;
+        self.sealed.push(self.id);
         Ok(())
     }
 }

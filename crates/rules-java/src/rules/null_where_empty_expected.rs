@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{LAMBDA_EXPR, LITERAL, METHOD_DECL, NULL_KW, RETURN_STMT};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -19,7 +19,7 @@ impl NullWhereEmptyExpected {
     pub(crate) fn new() -> Self {
         Self(info(
             "null-where-empty-expected",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "`null` is passed to `Optional.of` or returned where an `Optional` is declared",
@@ -36,6 +36,10 @@ impl Default for NullWhereEmptyExpected {
 impl Rule for NullWhereEmptyExpected {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[tx0_java::kind::METHOD_CALL, RETURN_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

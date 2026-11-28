@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_go::kind::{BANG_EQ, BINARY_EXPR, EQ_EQ};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::scope::Scopes;
@@ -36,6 +36,10 @@ impl Default for ErrorTextComparison {
 impl Rule for ErrorTextComparison {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[BINARY_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

@@ -1,7 +1,7 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::Span;
 use tx0_python::kind::{BLOCK, COLON, EXCEPT_CLAUSE, EXCEPT_KW, NAME, RAISE_STMT, STAR};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -36,6 +36,10 @@ impl Default for BareExcept {
 impl Rule for BareExcept {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[EXCEPT_CLAUSE])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

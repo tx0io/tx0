@@ -29,12 +29,23 @@ pub(crate) const ENUM_METHODS: [(&str, usize); 6] = [
     ("valueOf", 2),
 ];
 
-/// A type and all its supertypes, the type first, if every one of them is known: see
-/// [`ProjectContext::ancestors`].
+/// A type and all its supertypes, the type first, if every one of them is known (see
+/// [`ProjectContext::ancestors`]) and none is a stub of a JDK type that the project declares.
 pub(crate) fn hierarchy(cx: &mut ProjectContext<'_>, t: TypeId) -> Option<Vec<TypeId>> {
     let mut all = vec![t];
     all.extend(cx.ancestors(t)?);
+    // A project that declares a type of the platform, as `java.lang.invoke.MethodHandle` or
+    // `com.sun.tools.javac.util.List`, holds a stub to compile against: it lists only what
+    // the project needs, so it says nothing about the members the real type has.
+    if all.iter().any(|&t| platform(cx.qualified(t))) {
+        return None;
+    }
     Some(all)
+}
+
+/// Whether a qualified name belongs to the packages of the JDK.
+fn platform(qualified: &str) -> bool {
+    ["java.", "javax.", "jdk.", "sun.", "com.sun."].iter().any(|p| qualified.starts_with(p))
 }
 
 /// The methods and constructors declared by the given types, with the type of each.

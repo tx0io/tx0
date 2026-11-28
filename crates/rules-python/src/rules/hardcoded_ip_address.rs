@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::STRING_LIT;
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use crate::syntax::string_value;
 
@@ -34,6 +34,10 @@ impl Default for HardcodedIpAddress {
 impl Rule for HardcodedIpAddress {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[STRING_LIT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

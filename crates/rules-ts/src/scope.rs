@@ -1242,6 +1242,6 @@ fn is_pattern_part(parent: SyntaxNode<'_>, child: SyntaxNode<'_>) -> bool {
         || (kind == ASSIGN_EXPR && parent.first_child() == Some(child))
 }
 
-fn index_u32(index: usize) -> u32 {
+pub(crate) fn index_u32(index: usize) -> u32 {
     u32::try_from(index).expect("a syntax tree has fewer than 2^32 nodes")
 }

@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{EXPR_STMT, FINALLY_CLAUSE, METHOD_CALL};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -35,6 +35,10 @@ impl Default for UnlockOutsideFinally {
 impl Rule for UnlockOutsideFinally {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[EXPR_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

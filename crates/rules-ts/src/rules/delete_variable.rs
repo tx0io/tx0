@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_ts::kind::{DELETE_KW, NAME_REF, PREFIX_EXPR};
 
 use super::info;
@@ -36,6 +36,10 @@ impl Default for DeleteVariable {
 impl Rule for DeleteVariable {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[PREFIX_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

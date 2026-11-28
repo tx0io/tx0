@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_python::kind::{LIST_EXPR, LITERAL, STRING_LIT, SUBSCRIPT_EXPR, TUPLE_EXPR};
+use tx0_python::kind::{IF_STMT, LIST_EXPR, LITERAL, STRING_LIT, SUBSCRIPT_EXPR, TUPLE_EXPR};
 use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxNode;
 
@@ -60,8 +60,22 @@ impl Rule for IsinstanceBadClass {
             let Some(classes) = Args::of(call).and_then(|a| a.positional.get(1).copied()) else { continue };
             let Some(scopes) = scopes.as_ref() else { continue };
             let Some(what) = problem(scopes, classes) else { continue };
+            if under_type_checking(call) {
+                continue;
+            }
             let shown = one_line(cx, classes);
             cx.report(classes, format!("`{name}` raises `TypeError` for `{shown}`, which is {what}")).emit();
         }
     }
+}
+
+/// Whether a node is in the body of `if TYPE_CHECKING:`, which never runs: such
+/// `isinstance` calls only narrow types for a type checker.
+fn under_type_checking(node: SyntaxNode<'_>) -> bool {
+    node.ancestors().filter(|a| a.kind() == IF_STMT).any(|stmt| {
+        stmt.children().next().is_some_and(|condition| {
+            let text = condition.text();
+            text == b"TYPE_CHECKING" || text.ends_with(b".TYPE_CHECKING")
+        })
+    })
 }

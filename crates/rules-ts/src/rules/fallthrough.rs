@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::Span;
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::{SyntaxNode, SyntaxToken, TriviaClass};
 use tx0_ts::kind::{CASE_CLAUSE, COLON, DEFAULT_CLAUSE, R_BRACE, SWITCH_STMT};
 
@@ -39,6 +39,10 @@ impl Default for Fallthrough {
 impl Rule for Fallthrough {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[SWITCH_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

@@ -19,7 +19,7 @@ impl EmptyLoopBody {
     pub(crate) fn new() -> Self {
         Self(info(
             "empty-loop-body",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "a semicolon right after the head of a loop is its whole body, and the block after it runs once",

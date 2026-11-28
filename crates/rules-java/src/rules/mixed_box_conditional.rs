@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::CONDITIONAL_EXPR;
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::scope::Scopes;
@@ -22,7 +22,7 @@ impl MixedBoxConditional {
     pub(crate) fn new() -> Self {
         Self(info(
             "mixed-box-conditional",
-            Tier::Default,
+            Tier::Strict,
             Level::Error,
             &["bug"],
             "a conditional expression mixes different numeric boxes, so both are unboxed and converted",
@@ -39,6 +39,10 @@ impl Default for MixedBoxConditional {
 impl Rule for MixedBoxConditional {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[CONDITIONAL_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

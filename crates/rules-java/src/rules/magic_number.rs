@@ -4,7 +4,7 @@ use tx0_java::kind::{
     FIELD_DECL, FINAL_KW, FLOAT_LITERAL, INT_LITERAL, LITERAL, LOCAL_VAR_DECL, METHOD_DECL, MINUS,
     NAME_TOKENS, NEW_EXPR, PREFIX_EXPR, SWITCH_LABEL,
 };
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -49,6 +49,10 @@ impl Default for MagicNumber {
 impl Rule for MagicNumber {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[LITERAL])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

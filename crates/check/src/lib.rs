@@ -25,7 +25,7 @@ use std::mem;
 use std::panic::{self, AssertUnwindSafe};
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, mpsc};
+use std::sync::{Arc, Condvar, Mutex, mpsc};
 use std::thread;
 
 use tx0_config::{Catalog, Config, Effective, ParamValue, resolve, resolve_key};
@@ -34,8 +34,8 @@ use tx0_diagnostics::suppress::Date;
 use tx0_fingerprint::{Fingerprint, StableHasher};
 use tx0_index::Entry;
 use tx0_rule::{
-    Analysis, Environment, EnvironmentFor, FileReport, LanguagePack, Overlay, Rule, View, analyze_with_view,
-    finish,
+    Analysis, Environment, EnvironmentFor, FileReport, LanguagePack, Overlay, Plan as Dispatch, Rule, View,
+    analyze_planned, finish,
 };
 use tx0_store::Cache;
 
@@ -75,6 +75,8 @@ pub struct Checker {
 struct Selection {
     rules: Vec<(usize, Effective)>,
     key: Fingerprint,
+    /// Which of the rules can find something in a file, by what is in it.
+    dispatch: Dispatch,
 }
 
 impl Selection {
@@ -114,6 +116,15 @@ impl Plan<'_> {
     /// The rules of the language pack.
     fn pack_rules(&self) -> Vec<(&dyn Rule, &Effective)> {
         self.selection.as_ref().map(|s| s.rules(&self.pack.rules).collect()).unwrap_or_default()
+    }
+
+    /// Which of `rules`, as [`Plan::rules`] gives them, can find something in a file: the
+    /// language pack's made once per selection when no overlay adds rules.
+    fn dispatch(&self, rules: &[(&dyn Rule, &Effective)]) -> std::borrow::Cow<'_, Dispatch> {
+        match &self.selection {
+            Some(selection) if self.overlays.is_empty() => std::borrow::Cow::Borrowed(&selection.dispatch),
+            _ => std::borrow::Cow::Owned(Dispatch::new(rules)),
+        }
     }
 
     /// All rules that run: the language pack's first, so that the facts of their project
@@ -251,6 +262,88 @@ type Sink = mpsc::SyncSender<(Fingerprint, Vec<u8>)>;
 /// Encoded analyses that may wait for the writing thread before checking threads wait too.
 const WRITE_QUEUE: usize = 4096;
 
+/// Files at least this large count against [`LARGE_FILES_AT_ONCE`].
+const LARGE_FILE: u64 = 128 << 10;
+
+/// The bytes of large files analysed at the same time, at most, unless one file alone is
+/// larger. A file takes several times its size in memory while it is analysed, so a tree
+/// with many large files, such as generated register headers, would otherwise have one in
+/// every thread at once.
+const LARGE_FILES_AT_ONCE: u64 = 16 << 20;
+
+/// Hands out the files of a check: the largest first, so that no thread is still busy with
+/// a large file when the others have run out of work, but no more large files at once than
+/// [`LARGE_FILES_AT_ONCE`] allows. A thread that would exceed it takes the smallest file
+/// left instead, and waits only when nothing but large files is left.
+struct Schedule<'a> {
+    files: &'a [Entry],
+    /// Positions in `files`, largest first.
+    order: Vec<usize>,
+    window: Mutex<Window>,
+    released: Condvar,
+}
+
+/// The files of [`Schedule::order`] not handed out yet, `front..back`, and the bytes of the
+/// large files being analysed.
+struct Window {
+    front: usize,
+    back: usize,
+    large: u64,
+}
+
+/// A file handed out by a [`Schedule`]; its bytes count against the budget until dropped.
+struct Claim<'s> {
+    index: usize,
+    large: u64,
+    schedule: &'s Schedule<'s>,
+}
+
+impl<'a> Schedule<'a> {
+    fn new(files: &'a [Entry]) -> Self {
+        let mut order: Vec<usize> = (0..files.len()).collect();
+        order.sort_by_key(|&i| std::cmp::Reverse(files[i].stat.size));
+        let window = Window { front: 0, back: order.len(), large: 0 };
+        Self { files, order, window: Mutex::new(window), released: Condvar::new() }
+    }
+
+    fn next(&self) -> Option<Claim<'_>> {
+        let mut window = self.window.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        loop {
+            if window.front == window.back {
+                return None;
+            }
+            let first = self.order[window.front];
+            let size = self.files[first].stat.size;
+            if size < LARGE_FILE {
+                window.front += 1;
+                return Some(Claim { index: first, large: 0, schedule: self });
+            }
+            if window.large == 0 || window.large + size <= LARGE_FILES_AT_ONCE {
+                window.front += 1;
+                window.large += size;
+                return Some(Claim { index: first, large: size, schedule: self });
+            }
+            let last = self.order[window.back - 1];
+            if self.files[last].stat.size < LARGE_FILE {
+                window.back -= 1;
+                return Some(Claim { index: last, large: 0, schedule: self });
+            }
+            window = self.released.wait(window).unwrap_or_else(std::sync::PoisonError::into_inner);
+        }
+    }
+}
+
+impl Drop for Claim<'_> {
+    fn drop(&mut self) {
+        if self.large > 0 {
+            let mut window = self.schedule.window.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            window.large -= self.large;
+            drop(window);
+            self.schedule.released.notify_all();
+        }
+    }
+}
+
 /// An estimate of the memory an analysis takes, from the size of its encoding.
 fn weight(encoded_len: usize) -> usize {
     256 + encoded_len * 4
@@ -265,8 +358,10 @@ pub struct Request<'a> {
     pub cache: Option<&'a Cache>,
     pub today: Date,
     pub threads: usize,
-    /// Part of every cache key, so a new version of the tool never reuses old results.
-    pub tool_version: &'a str,
+    /// Identifies the build of the tool: its version and a fingerprint of the sources it was
+    /// built from. It is part of every cache key, so a rebuilt tool never reuses the results
+    /// of another build, even where a rule changed without a new version.
+    pub build: &'a str,
     /// Whether to measure the files analyzed (lines, complexity, the tokens for duplicated
     /// code) and cache the measures beside the analyses. Measuring costs a walk of every
     /// tree; it pays only when the same run needs the measures, as when duplicated code is
@@ -292,6 +387,10 @@ pub struct Report {
     /// For each checked file, the fingerprint of the content its findings were made from.
     /// The file may have changed since; spans apply only to a text with this fingerprint.
     pub contents: BTreeMap<String, Fingerprint>,
+    /// For each checked file with findings, the positions its analysis recorded of the offsets
+    /// they point at (see [`tx0_rule::Analysis::positions`]). Findings of the second phase may
+    /// point elsewhere.
+    pub positions: HashMap<String, Vec<(u32, tx0_diagnostics::Position)>>,
     /// What the second phase did.
     pub second_phase: SecondPhase,
     /// What the environments of the packs had to say about the check, see
@@ -573,6 +672,32 @@ impl Checker {
         self.check_with(request, None)
     }
 
+    /// The one file of `request`, checked on this thread. Its one analysis to store waits in
+    /// the queue until the check is done.
+    fn check_alone(
+        &self,
+        request: &Request<'_>,
+        run: &Run<'_>,
+        progress: Option<&Progress>,
+    ) -> io::Result<Vec<(usize, FileOutcome)>> {
+        let (sink, received) = mpsc::sync_channel::<(Fingerprint, Vec<u8>)>(WRITE_QUEUE);
+        let sink = request.cache.is_some().then_some(sink);
+        let outcome = self.check_one(request, run, &request.files[0], sink.as_ref());
+        drop(sink);
+        if let Some(cache) = request.cache {
+            for (key, encoded) in received.try_iter() {
+                let _ = cache.insert(key, &encoded);
+            }
+        }
+        let outcome = outcome?;
+        let mut counts = Counts::default();
+        if progress.is_some() {
+            counts.add(outcome.as_ref().is_some_and(|o| o.cached), progress);
+            counts.flush(progress);
+        }
+        Ok(outcome.map(|o| vec![(0, o)]).unwrap_or_default())
+    }
+
     /// [`Checker::check`], counting the files done in `progress` as it goes, for a display
     /// that reads the counts from another thread.
     ///
@@ -583,19 +708,24 @@ impl Checker {
     /// # Errors
     ///
     /// As [`Checker::check`].
+    #[allow(
+        clippy::too_many_lines,
+        reason = "the one place that hands files to threads and gathers their outcomes"
+    )]
+    #[allow(
+        clippy::too_many_lines,
+        reason = "the one place that hands files to threads and gathers their outcomes"
+    )]
     pub fn check_with(&self, request: &Request<'_>, progress: Option<&Progress>) -> io::Result<Report> {
         if let Some(progress) = progress {
             progress.add_total(request.files.len());
         }
-        let next = AtomicUsize::new(0);
         let projects = ProjectFiles::default();
         let shares = self.shares(request.files);
         let threads = request.threads.clamp(1, request.files.len().max(1));
         let selections: Selections = self.rule_index.iter().map(|_| Mutex::default()).collect();
-        // Largest files first, so that no thread is still busy with a large file when the
-        // others have run out of work. The report is ordered by position again below.
-        let mut order: Vec<usize> = (0..request.files.len()).collect();
-        order.sort_by_key(|&i| std::cmp::Reverse(request.files[i].stat.size));
+        // The report is ordered by position again below.
+        let schedule = Schedule::new(request.files);
         let environments = self.environments(request.root);
         let run = Run {
             selections: &selections,
@@ -603,47 +733,57 @@ impl Checker {
             projects: &projects,
             shares: &shares,
         };
-        let parts: Vec<io::Result<Vec<(usize, FileOutcome)>>> = thread::scope(|scope| {
-            // One thread writes the cache. The checking threads hand it what they encoded, so
-            // they never wait for each other on the store, and what the store keeps grows in
-            // one place rather than among the freed memory of every checking thread.
-            let (sink, received) = mpsc::sync_channel::<(Fingerprint, Vec<u8>)>(WRITE_QUEUE);
-            if let Some(cache) = request.cache {
-                scope.spawn(move || {
-                    for (key, encoded) in received {
-                        // A cache that cannot be written is not a reason to fail the check.
-                        let _ = cache.insert(key, &encoded);
-                    }
-                });
-            }
-            let handles: Vec<_> = (0..threads)
-                .map(|_| {
-                    let sink = request.cache.is_some().then(|| sink.clone());
-                    let (order, next) = (&order, &next);
-                    let run = &run;
+        // One file, as a hook or an editor asks: checked on this thread, without starting
+        // any, which costs more than the check on a busy machine.
+        let inline =
+            (threads == 1 && request.files.len() == 1).then(|| self.check_alone(request, &run, progress));
+        let parts: Vec<io::Result<Vec<(usize, FileOutcome)>>> = if let Some(part) = inline {
+            vec![part]
+        } else {
+            thread::scope(|scope| {
+                // One thread writes the cache. The checking threads hand it what they encoded, so
+                // they never wait for each other on the store, and what the store keeps grows in
+                // one place rather than among the freed memory of every checking thread.
+                let (sink, received) = mpsc::sync_channel::<(Fingerprint, Vec<u8>)>(WRITE_QUEUE);
+                if let Some(cache) = request.cache {
                     scope.spawn(move || {
-                        let mut done = Vec::new();
-                        let mut counts = Counts::default();
-                        loop {
-                            let Some(&i) = order.get(next.fetch_add(1, Ordering::Relaxed)) else {
-                                counts.flush(progress);
-                                return Ok(done);
-                            };
-                            let entry = &request.files[i];
-                            let outcome = self.check_one(request, run, entry, sink.as_ref())?;
-                            if progress.is_some() {
-                                counts.add(outcome.as_ref().is_some_and(|o| o.cached), progress);
-                            }
-                            if let Some(outcome) = outcome {
-                                done.push((i, outcome));
-                            }
+                        for (key, encoded) in received {
+                            // A cache that cannot be written is not a reason to fail the check.
+                            let _ = cache.insert(key, &encoded);
                         }
+                    });
+                }
+                let handles: Vec<_> = (0..threads)
+                    .map(|_| {
+                        let sink = request.cache.is_some().then(|| sink.clone());
+                        let schedule = &schedule;
+                        let run = &run;
+                        scope.spawn(move || {
+                            let mut done = Vec::new();
+                            let mut counts = Counts::default();
+                            loop {
+                                let Some(claim) = schedule.next() else {
+                                    counts.flush(progress);
+                                    return Ok(done);
+                                };
+                                let i = claim.index;
+                                let entry = &request.files[i];
+                                let outcome = self.check_one(request, run, entry, sink.as_ref())?;
+                                drop(claim);
+                                if progress.is_some() {
+                                    counts.add(outcome.as_ref().is_some_and(|o| o.cached), progress);
+                                }
+                                if let Some(outcome) = outcome {
+                                    done.push((i, outcome));
+                                }
+                            }
+                        })
                     })
-                })
-                .collect();
-            drop(sink);
-            handles.into_iter().map(|h| h.join().expect("checking threads do not panic")).collect()
-        });
+                    .collect();
+                drop(sink);
+                handles.into_iter().map(|h| h.join().expect("checking threads do not panic")).collect()
+            })
+        };
         let mut outcomes = Vec::new();
         for part in parts {
             outcomes.extend(part?);
@@ -666,7 +806,7 @@ impl Checker {
                 report.unreadable.push(outcome.path);
                 continue;
             }
-            let Some(analysis) = outcome.analysis else { continue };
+            let Some(mut analysis) = outcome.analysis else { continue };
             // Kept here rather than on the checking threads: copies made there would lie
             // among the freed memory of their parses, which then could not go back to the
             // system while a server waits.
@@ -678,6 +818,9 @@ impl Checker {
             report.contents.insert(outcome.path.clone(), outcome.content);
             if analysis.syntax_errors > 0 {
                 report.with_syntax_errors.push(outcome.path.clone());
+            }
+            if !analysis.positions.is_empty() {
+                report.positions.insert(outcome.path.clone(), std::mem::take(&mut analysis.positions));
             }
             let file = finish(analysis, &outcome.path, request.today);
             report.suppressed += file.suppressed;
@@ -707,7 +850,8 @@ impl Checker {
         let key = cache_key(request, pack, path, content, view.as_ref(), plan.key(self), &facts);
         let (analysis, remember) = self.cached(request, key).unwrap_or_else(|| {
             let rules = plan.rules(self);
-            let analysis = analyze_guarded(pack, &rules, path, text, &facts, view.as_ref());
+            let dispatch = plan.dispatch(&rules);
+            let analysis = analyze_guarded(pack, &rules, &dispatch, path, text, &facts, view.as_ref());
             let weight = self.store(request, key, &analysis, None);
             (analysis, weight)
         });
@@ -726,8 +870,10 @@ impl Checker {
             .into_iter()
             .filter_map(|e| index.get(&e.rule).map(|&i| (i, e)))
             .collect();
-        let key = rules_key(&rules.iter().map(|(i, e)| (own[*i].as_ref(), e)).collect::<Vec<_>>());
-        Selection { rules, key }
+        let listed: Vec<_> = rules.iter().map(|(i, e)| (own[*i].as_ref(), e)).collect();
+        let key = rules_key(&listed);
+        let dispatch = Dispatch::new(&listed);
+        Selection { rules, key, dispatch }
     }
 
     /// [`Checker::select`], made once per check for the paths that share a key.
@@ -774,6 +920,10 @@ impl Checker {
         weight
     }
 
+    #[allow(
+        clippy::too_many_lines,
+        reason = "every step of one file's check, from the cache to the second phase's input"
+    )]
     fn check_one(
         &self,
         request: &Request<'_>,
@@ -845,6 +995,7 @@ impl Checker {
             cache_key(request, pack, &entry.path, content, view.as_ref(), rules_key, &facts)
         };
         let rules = plan.rules(self);
+        let dispatch = plan.dispatch(&rules);
         // The measures of the file come from the same parse and are cached beside the analysis.
         // A file only overlays check has no language whose measures would count. The summary
         // serves only the rules of the second phase; without one among the file's rules it is
@@ -854,6 +1005,7 @@ impl Checker {
             analyze_guarded_measured(
                 pack,
                 &rules,
+                &dispatch,
                 &entry.path,
                 &text,
                 &facts,
@@ -862,11 +1014,12 @@ impl Checker {
                 wants_summary,
             )
         } else {
-            (analyze_guarded(pack, &rules, &entry.path, &text, &facts, None), None, None)
+            (analyze_guarded(pack, &rules, &dispatch, &entry.path, &text, &facts, None), None, None)
         };
         let weight = self.store(request, key, &analysis, sink);
         if let (Some(_), Some(measures)) = (request.cache, measures) {
-            for (key, bytes) in tx0_metrics::cache::entries(pack.language, &content, &measures) {
+            for (key, bytes) in tx0_metrics::cache::entries(request.build, pack.language, &content, &measures)
+            {
                 put(request, sink, key, bytes);
             }
         }
@@ -977,17 +1130,18 @@ impl FileOutcome {
     }
 }
 
-/// [`analyze_with_view`], with a panic outside the rules, which it catches itself, as
+/// [`analyze_planned`], with a panic outside the rules, which it catches itself, as
 /// in a parser, reported as a finding of the file instead of ending the check.
 fn analyze_guarded(
     pack: &LanguagePack,
     rules: &[(&dyn Rule, &Effective)],
+    plan: &Dispatch,
     path: &str,
     text: &str,
     facts: &[Option<String>],
     view: Option<&View>,
 ) -> Analysis {
-    panic::catch_unwind(AssertUnwindSafe(|| analyze_with_view(pack, rules, path, text, facts, view)))
+    panic::catch_unwind(AssertUnwindSafe(|| analyze_planned(pack, rules, plan, path, text, facts, view)))
         .unwrap_or_else(|payload| Analysis {
             findings: vec![tx0_rule::failure(path, "the analysis", &*payload)],
             lines: vec![0],
@@ -1001,6 +1155,7 @@ fn analyze_guarded(
 fn analyze_guarded_measured(
     pack: &LanguagePack,
     rules: &[(&dyn Rule, &Effective)],
+    plan: &Dispatch,
     path: &str,
     text: &str,
     facts: &[Option<String>],
@@ -1009,8 +1164,17 @@ fn analyze_guarded_measured(
     with_summary: bool,
 ) -> (Analysis, Option<tx0_metrics::FileMeasures>, Option<tx0_project::Summary>) {
     panic::catch_unwind(AssertUnwindSafe(|| {
-        let analyzed =
-            tx0_rule::analyze_measured(pack, rules, path, text, facts, view, with_measures, with_summary);
+        let analyzed = tx0_rule::analyze_planned_measured(
+            pack,
+            rules,
+            plan,
+            path,
+            text,
+            facts,
+            view,
+            with_measures,
+            with_summary,
+        );
         (analyzed.analysis, analyzed.measures, analyzed.summary)
     }))
     .unwrap_or_else(|payload| {
@@ -1042,7 +1206,7 @@ fn cache_key(
     facts: &[Option<String>],
 ) -> Fingerprint {
     let mut hasher = StableHasher::new(encode::DOMAIN);
-    hasher.write(request.tool_version);
+    hasher.write(request.build);
     hasher.write(pack.language.name);
     hasher.write(&pack.language.version);
     hasher.write(path);

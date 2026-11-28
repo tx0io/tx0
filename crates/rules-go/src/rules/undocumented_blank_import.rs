@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_go::kind::{IDENT, IMPORT_SPEC, PACKAGE_CLAUSE};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::syntax::{after_comment, comments};
@@ -36,6 +36,10 @@ impl Default for UndocumentedBlankImport {
 impl Rule for UndocumentedBlankImport {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[IMPORT_SPEC])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

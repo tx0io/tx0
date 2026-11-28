@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{BLOCK, CATCH_CLAUSE, PARAM};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::decl::{caught_types, has_comment, name, simple_name};
@@ -36,6 +36,10 @@ const DELIBERATE: [&[u8]; 6] = [b"ignored", b"ignore", b"expected", b"unused", b
 impl Rule for EmptyCatch {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[CATCH_CLAUSE])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

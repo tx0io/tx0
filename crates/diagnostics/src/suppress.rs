@@ -109,14 +109,10 @@ pub fn directives(comments: &[Comment<'_>], text: &str, lines: &LineIndex) -> (V
                 let reach = if file_wide {
                     Reach::File
                 } else {
-                    let position = lines.position(text, comment.span.start);
-                    let (line_start, _) = lines.line_range(position.line).unwrap_or((0, 0));
+                    let (line, _) = lines.line_column(comment.span.start);
+                    let (line_start, _) = lines.line_range(line).unwrap_or((0, 0));
                     let before = text.get(line_start as usize..comment.span.start as usize).unwrap_or("");
-                    if before.trim().is_empty() {
-                        Reach::Line(position.line + 1)
-                    } else {
-                        Reach::Line(position.line)
-                    }
+                    if before.trim().is_empty() { Reach::Line(line + 1) } else { Reach::Line(line) }
                 };
                 if reason.is_none() {
                     problems.push(Problem::MissingReason { span: comment.span });
@@ -202,18 +198,12 @@ pub struct Outcome {
 
 /// Applies the suppressions of one file to its findings.
 #[must_use]
-pub fn apply(
-    findings: Vec<Finding>,
-    directives: &[Directive],
-    text: &str,
-    lines: &LineIndex,
-    today: Date,
-) -> Outcome {
-    let at: Vec<u32> = findings.iter().map(|f| lines.position(text, f.span.start).line).collect();
+pub fn apply(findings: Vec<Finding>, directives: &[Directive], lines: &LineIndex, today: Date) -> Outcome {
+    let at: Vec<u32> = findings.iter().map(|f| lines.line_column(f.span.start).0).collect();
     apply_at(findings, &at, directives, today)
 }
 
-/// Like [`apply`], with the zero-based line of each finding given instead of the text, so
+/// Like [`apply`], with the zero-based line of each finding given instead of the line index, so
 /// stored findings can be filtered again without reading their file.
 ///
 /// # Panics

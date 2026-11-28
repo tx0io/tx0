@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{ANNOTATION, ELEMENT_VALUE_PAIR};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::strings::literal;
@@ -33,6 +33,10 @@ impl Default for AnyOriginAllowed {
 impl Rule for AnyOriginAllowed {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[tx0_java::kind::METHOD_CALL, ELEMENT_VALUE_PAIR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

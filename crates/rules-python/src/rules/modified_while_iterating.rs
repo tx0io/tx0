@@ -3,7 +3,7 @@ use tx0_python::kind::{
     ATTRIBUTE_EXPR, BLOCK, BREAK_STMT, CALL_EXPR, CLASS_DEF, DEL_STMT, EXPR_STMT, FOR_STMT, FUNCTION_DEF,
     NAME, RAISE_STMT, RETURN_STMT, SUBSCRIPT_EXPR,
 };
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -27,7 +27,7 @@ impl ModifiedWhileIterating {
     pub(crate) fn new() -> Self {
         Self(info(
             "modified-while-iterating",
-            Tier::Default,
+            Tier::Recommended,
             Level::Warning,
             &["bug"],
             "a loop adds to or removes from the collection it is walking",
@@ -84,6 +84,10 @@ fn changes(stmt: SyntaxNode<'_>, name: &[u8]) -> bool {
 impl Rule for ModifiedWhileIterating {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[FOR_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

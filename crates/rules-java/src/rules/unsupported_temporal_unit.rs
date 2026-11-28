@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::facts::{constant_of, has_class};
 use super::info;
@@ -43,6 +43,10 @@ const DATE_UNITS: [&str; 8] =
 impl Rule for UnsupportedTemporalUnit {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[tx0_java::kind::METHOD_CALL]).tokens(&["plus", "minus", "truncatedTo", "get", "of"])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

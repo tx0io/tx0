@@ -3,7 +3,7 @@ use tx0_java::kind::{
     ABSTRACT_KW, CLASS_DECL, CONSTRUCTOR_DECL, EXTENDS_CLAUSE, FIELD_DECL, IMPLEMENTS_CLAUSE, INITIALIZER,
     METHOD_DECL, NAME, PRIVATE_KW, STATIC_KW,
 };
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use super::support::{annotated, name_of};
@@ -40,6 +40,10 @@ impl Default for InstantiableUtilityClass {
 impl Rule for InstantiableUtilityClass {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[CLASS_DECL])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

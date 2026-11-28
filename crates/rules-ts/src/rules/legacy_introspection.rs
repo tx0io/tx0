@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_ts::kind::{MEMBER_EXPR, NAME_REF};
 
 use super::info;
@@ -41,6 +41,10 @@ const LEGACY: [&str; 5] =
 impl Rule for LegacyIntrospection {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[MEMBER_EXPR]).text(&["__", "arguments"])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

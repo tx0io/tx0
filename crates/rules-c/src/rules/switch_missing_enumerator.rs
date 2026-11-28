@@ -3,7 +3,7 @@ use tx0_c::kind::{
     NAME_REF, PREFIX_EXPR, SWITCH_STMT, TYPEDEF_NAME,
 };
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::{as_written, info};
@@ -42,6 +42,10 @@ impl Default for SwitchMissingEnumerator {
 impl Rule for SwitchMissingEnumerator {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[SWITCH_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::Applicability;
-use tx0_rule::{Context, Rule, replace};
+use tx0_rule::{Context, Rule, Triggers, replace};
 use tx0_syntax::SyntaxNode;
 use tx0_ts::kind::{BANG, BINARY_EXPR, CONDITIONAL_EXPR, IN_KW, INSTANCEOF_KW, PREFIX_EXPR};
 
@@ -36,6 +36,10 @@ impl Default for BooleanTernary {
 impl Rule for BooleanTernary {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[CONDITIONAL_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

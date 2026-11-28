@@ -4,7 +4,7 @@ use tx0_java::kind::{
     CHAR_LITERAL, CLASS_TYPE, DECLARATOR, FALSE_KW, FIELD_DECL, FINAL_KW, FLOAT_LITERAL, INT_LITERAL,
     LITERAL, NAME, NULL_KW, PRIMITIVE_TYPE,
 };
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -66,6 +66,10 @@ fn is_default(ty: SyntaxNode<'_>, value: SyntaxNode<'_>) -> bool {
 impl Rule for DefaultValueInitializer {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[FIELD_DECL])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

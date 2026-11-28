@@ -23,6 +23,11 @@ inputs:
   cache:
     description: Keep the binary and tx0's cache between runs with the Actions cache
     default: "true"
+  cache-budget:
+    description: >-
+      The size the cache is pruned to before it is saved, such as 500M or 2G. Pruning drops
+      the analyses that no recent run read first.
+    default: 2G
   upload-sarif:
     description: >-
       Upload the findings of the whole tree to code scanning (needs `security-events: write`).
@@ -226,6 +231,14 @@ runs:
         set --
         [ -n "$PROJECT" ] && set -- --project "$PROJECT"
         tx0 push "$@"
+
+    - if: always() && inputs.cache == 'true' && steps.install.outcome == 'success' && steps.restore.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        BUDGET: ${{ inputs.cache-budget }}
+      run: |
+        # Keep the saved cache small: analyses of files that changed long ago go first
+        tx0 cache prune --budget "$BUDGET" || true
 
     - if: always() && inputs.cache == 'true' && steps.setup.outputs.version != '' && steps.restore.outputs.cache-hit != 'true'
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

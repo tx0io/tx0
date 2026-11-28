@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_ts::kind::{ARROW_FUNCTION, ASYNC_KW, CALL_EXPR, FUNCTION_EXPR};
 
 use super::info;
@@ -18,7 +18,7 @@ impl AsyncForeachCallback {
     pub(crate) fn new() -> Self {
         Self(info(
             "async-foreach-callback",
-            Tier::Default,
+            Tier::Recommended,
             Level::Warning,
             &["bug"],
             "an async function passed to `forEach` runs without anyone awaiting its promise",
@@ -35,6 +35,10 @@ impl Default for AsyncForeachCallback {
 impl Rule for AsyncForeachCallback {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[CALL_EXPR]).text(&["forEach"])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

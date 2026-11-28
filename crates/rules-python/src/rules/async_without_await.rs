@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{ASYNC_KW, AWAIT_EXPR, COMP_FOR, FOR_STMT, FUNCTION_DEF, WITH_STMT, YIELD_EXPR};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::defs::{body, decorators, own_nodes};
@@ -36,6 +36,10 @@ impl Default for AsyncWithoutAwait {
 impl Rule for AsyncWithoutAwait {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[FUNCTION_DEF])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

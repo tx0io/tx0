@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{ARG_LIST, FSTRING, LIST_EXPR, SET_EXPR, STRING, STRING_LIT, TUPLE_EXPR};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::{Element, SyntaxNode};
 
 use super::info;
@@ -48,6 +48,10 @@ fn parts(literal: SyntaxNode<'_>) -> Vec<(u32, u32)> {
 impl Rule for ImplicitConcatenation {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[STRING_LIT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

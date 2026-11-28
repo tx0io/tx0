@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 use tx0_ts::kind::{DOT3, EQ, NAME, PARAM, PARAM_LIST, QUESTION, THIS_KW};
 
@@ -36,6 +36,10 @@ impl Default for DefaultParameterBeforeRequired {
 impl Rule for DefaultParameterBeforeRequired {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[PARAM_LIST])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

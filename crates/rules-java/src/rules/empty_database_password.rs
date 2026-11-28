@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use super::support::{calls_named, string_value};
@@ -34,6 +34,10 @@ impl Default for EmptyDatabasePassword {
 impl Rule for EmptyDatabasePassword {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[tx0_java::kind::METHOD_CALL]).tokens(&["getConnection"])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{ASSERT_STMT, ASSIGN_EXPR, METHOD_CALL, MINUS2, PLUS2, POSTFIX_EXPR, PREFIX_EXPR};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::syntax::{Call, is_body};
@@ -41,6 +41,10 @@ const CHANGING: [&str; 13] = [
 impl Rule for AssertSideEffect {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[ASSERT_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

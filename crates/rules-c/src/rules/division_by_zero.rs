@@ -15,7 +15,7 @@ impl DivisionByZero {
     pub(crate) fn new() -> Self {
         Self(info(
             "division-by-zero",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug", "cwe-369"],
             "an integer is divided by a constant zero",

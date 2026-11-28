@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{BANG_EQ, COMPARE_EXPR, EQ_EQ, FALSE_KW, LITERAL, TRUE_KW};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use crate::syntax::unparen;
 
@@ -33,6 +33,10 @@ impl Default for BoolLiteralComparison {
 impl Rule for BoolLiteralComparison {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[COMPARE_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_go::kind::{CALL_EXPR, FUNC_LIT, GO_STMT, IDENT, NAME, POINTER_TYPE, SELECTOR_EXPR, TYPE_NAME};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -42,6 +42,10 @@ const STOPPING: [&[u8]; 6] = [b"Fatal", b"Fatalf", b"FailNow", b"Skip", b"Skipf"
 impl Rule for FatalInGoroutine {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[GO_STMT]).imports(&["testing"])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

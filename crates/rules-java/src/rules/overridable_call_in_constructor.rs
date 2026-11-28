@@ -2,7 +2,7 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{
     ABSTRACT_KW, CLASS_DECL, CONSTRUCTOR_DECL, FINAL_KW, METHOD_DECL, PRIVATE_KW, STATIC_KW, THIS_EXPR,
 };
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::decl::{has_modifier, members, name, owner_type, parameters};
@@ -38,6 +38,10 @@ impl Default for OverridableCallInConstructor {
 impl Rule for OverridableCallInConstructor {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[CONSTRUCTOR_DECL])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

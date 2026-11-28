@@ -1,6 +1,6 @@
 use tx0_c::kind::{AMP, ARROW, FIELD_EXPR, INDEX_EXPR, LITERAL, NAME_REF, PREFIX_EXPR, STRING_CONCAT};
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::{as_written, info, library_function};
@@ -21,7 +21,7 @@ impl FreeNonHeap {
     pub(crate) fn new() -> Self {
         Self(info(
             "free-non-heap",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "`free` is given memory that was not allocated on the heap",
@@ -38,6 +38,10 @@ impl Default for FreeNonHeap {
 impl Rule for FreeNonHeap {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[tx0_c::kind::CALL_EXPR]).text(&["free"])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

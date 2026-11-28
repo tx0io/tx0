@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{CALL_EXPR, CLASS_DEF, FUNCTION_DEF, LAMBDA_EXPR, RAISE_STMT};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::defs::is_generator;
@@ -16,7 +16,7 @@ impl StopIterationInGenerator {
     pub(crate) fn new() -> Self {
         Self(info(
             "stop-iteration-in-generator",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "a generator raises `StopIteration`, which Python turns into `RuntimeError`",
@@ -33,6 +33,10 @@ impl Default for StopIterationInGenerator {
 impl Rule for StopIterationInGenerator {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[RAISE_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

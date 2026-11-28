@@ -1,7 +1,7 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::Applicability;
 use tx0_java::kind::{LITERAL, METHOD_CALL, STRING_LITERAL};
-use tx0_rule::{Context, Rule, replace};
+use tx0_rule::{Context, Rule, Triggers, replace};
 
 use super::info;
 use crate::scope::Scopes;
@@ -38,6 +38,10 @@ impl Default for SplitMetacharacter {
 impl Rule for SplitMetacharacter {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[METHOD_CALL])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

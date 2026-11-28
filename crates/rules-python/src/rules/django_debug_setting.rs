@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{ASSIGN_STMT, LIST_EXPR, LITERAL, MODULE, NAME, STRING_LIT, TRUE_KW, TUPLE_EXPR};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use crate::syntax::string_value;
 
@@ -35,6 +35,10 @@ impl Default for DjangoDebugSetting {
 impl Rule for DjangoDebugSetting {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[ASSIGN_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

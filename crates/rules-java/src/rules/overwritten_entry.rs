@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{ARRAY_ACCESS, ASSIGN_EXPR, BLOCK, EXPR_STMT, METHOD_CALL};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -20,7 +20,7 @@ impl OverwrittenEntry {
     pub(crate) fn new() -> Self {
         Self(info(
             "overwritten-entry",
-            Tier::Default,
+            Tier::Recommended,
             Level::Warning,
             &["bug"],
             "a map entry or array element is written twice in a row, losing the first value",
@@ -37,6 +37,10 @@ impl Default for OverwrittenEntry {
 impl Rule for OverwrittenEntry {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[BLOCK])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

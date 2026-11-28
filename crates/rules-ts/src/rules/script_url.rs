@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_ts::kind::{ASSIGN_EXPR, JSX_ATTRIBUTE, NAME_REF};
 
 use super::info;
@@ -43,6 +43,10 @@ fn script(url: &str) -> bool {
 impl Rule for ScriptUrl {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[JSX_ATTRIBUTE, ASSIGN_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

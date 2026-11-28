@@ -19,8 +19,9 @@
 //! satisfy it is rejected as mistyped instead of being looked up.
 
 use std::fmt;
+use std::sync::LazyLock;
 
-use tx0_fingerprint::Fingerprint;
+use tx0_fingerprint::{Fingerprint, StableHasher};
 
 use crate::Finding;
 
@@ -51,8 +52,16 @@ const LONGEST: usize = BODY_LENGTH + SYMBOLS;
 /// The fingerprint of an identity whose symbols start a finding's id.
 #[must_use]
 pub fn id_hash(identity: Fingerprint) -> Fingerprint {
-    Fingerprint::of(ID_DOMAIN, &identity)
+    let mut hasher = ID_HASHER.clone();
+    hasher.write(&identity);
+    hasher.finish()
 }
+
+/// The hashers of [`ID_DOMAIN`] and [`PATH_DOMAIN`] before anything is written to them.
+/// Deriving a hasher from its domain costs as much as hashing a short value, and it is
+/// needed once per finding, so it is done once and cloned.
+static ID_HASHER: LazyLock<StableHasher> = LazyLock::new(|| StableHasher::new(ID_DOMAIN));
+static PATH_HASHER: LazyLock<StableHasher> = LazyLock::new(|| StableHasher::new(PATH_DOMAIN));
 
 /// The ids of `findings`, in the same order. Each is [`ID_LENGTH`] symbols long, or longer
 /// where that is needed to tell it from another finding of the same slice.
@@ -73,45 +82,79 @@ pub fn finding_ids(findings: &[Finding]) -> Vec<String> {
 #[must_use]
 pub fn ids_of_hashes(hashes: &[Fingerprint], paths: &[&str]) -> Vec<String> {
     assert_eq!(hashes.len(), paths.len(), "a path for every hash");
-    let n = hashes.len();
+    // Ids are compared by their streams of symbols. Two streams that differ within the
+    // first 8 symbols leave each other's ids at the shortest length, so only findings whose
+    // hashes share those 40 bits can affect each other: equal identities, and collisions
+    // by chance. The findings are sorted by those 40 bits, and the full comparison of
+    // streams is made only within each run of equal bits, which is almost always one
+    // finding long.
+    let key = |i: usize| hashes[i].as_bytes()[..5].iter().fold(0u64, |k, &b| (k << 8) | u64::from(b));
+    let mut by_key: Vec<usize> = (0..hashes.len()).collect();
+    by_key.sort_unstable_by_key(|&i| (key(i), i));
+    let mut ids = vec![String::new(); hashes.len()];
+    let mut start = 0;
+    while start < by_key.len() {
+        let end = start + by_key[start..].iter().take_while(|&&i| key(i) == key(by_key[start])).count();
+        if let [i] = by_key[start..end] {
+            ids[i] = encode(&symbols(&hashes[i])[..BODY_LENGTH]);
+        } else {
+            for (i, id) in colliding_ids(hashes, paths, &by_key[start..end]) {
+                ids[i] = id;
+            }
+        }
+        start = end;
+    }
+    ids
+}
+
+/// The ids of the findings `run`, in increasing order, whose hashes share their first 8
+/// symbols.
+fn colliding_ids(hashes: &[Fingerprint], paths: &[&str], run: &[usize]) -> Vec<(usize, String)> {
     let mut streams: Vec<([u8; LONGEST], usize)> =
-        hashes.iter().map(|h| (pad(&symbols(h)), SYMBOLS)).collect();
+        run.iter().map(|&i| (pad(&symbols(&hashes[i])), SYMBOLS)).collect();
 
     // Findings with the same identity share the first symbols and continue with a fingerprint
     // of identity and path. Equal paths, which no language pack produces, are told apart by
     // their order in the slice.
-    let mut by_hash: Vec<usize> = (0..n).collect();
-    by_hash.sort_by(|&a, &b| (hashes[a], paths[a], a).cmp(&(hashes[b], paths[b], b)));
+    let mut by_hash: Vec<usize> = (0..run.len()).collect();
+    by_hash.sort_by(|&a, &b| {
+        let (a, b) = (run[a], run[b]);
+        (hashes[a], paths[a], a).cmp(&(hashes[b], paths[b], b))
+    });
     let mut start = 0;
-    while start < n {
-        let end =
-            start + by_hash[start..].iter().take_while(|&&i| hashes[i] == hashes[by_hash[start]]).count();
+    while start < by_hash.len() {
+        let hash = hashes[run[by_hash[start]]];
+        let end = start + by_hash[start..].iter().take_while(|&&k| hashes[run[k]] == hash).count();
         if end - start > 1 {
             let mut rank = 0u32;
-            for k in start..end {
-                let i = by_hash[k];
-                rank = if k > start && paths[by_hash[k - 1]] == paths[i] { rank + 1 } else { 0 };
-                let salt = symbols(&Fingerprint::of(PATH_DOMAIN, &(hashes[i], paths[i], rank)));
-                let stream = &mut streams[i];
-                stream.0[BODY_LENGTH..].copy_from_slice(&salt);
-                stream.1 = LONGEST;
+            for at in start..end {
+                let (k, i) = (by_hash[at], run[by_hash[at]]);
+                rank = if at > start && paths[run[by_hash[at - 1]]] == paths[i] { rank + 1 } else { 0 };
+                let mut salted = PATH_HASHER.clone();
+                salted.write(&(hashes[i], paths[i], rank));
+                let salt = symbols(&salted.finish());
+                streams[k].0[BODY_LENGTH..].copy_from_slice(&salt);
+                streams[k].1 = LONGEST;
             }
         }
         start = end;
     }
 
     // Each id is the shortest prefix of its stream that no other stream starts with.
-    let mut order: Vec<usize> = (0..n).collect();
+    let mut order: Vec<usize> = (0..run.len()).collect();
     order.sort_by(|&a, &b| streams[a].0[..streams[a].1].cmp(&streams[b].0[..streams[b].1]));
-    let mut lengths = vec![BODY_LENGTH; n];
+    let mut lengths = vec![BODY_LENGTH; run.len()];
     for pair in order.windows(2) {
         let (a, b) = (&streams[pair[0]], &streams[pair[1]]);
         let shared = a.0[..a.1].iter().zip(&b.0[..b.1]).take_while(|(x, y)| x == y).count();
-        for &i in pair {
-            lengths[i] = lengths[i].max((shared + 1).min(streams[i].1));
+        for &k in pair {
+            lengths[k] = lengths[k].max((shared + 1).min(streams[k].1));
         }
     }
-    streams.iter().zip(lengths).map(|((stream, _), length)| encode(&stream[..length])).collect()
+    run.iter()
+        .zip(streams.iter().zip(lengths))
+        .map(|(&i, ((stream, _), length))| (i, encode(&stream[..length])))
+        .collect()
 }
 
 fn pad(symbols: &[u8; SYMBOLS]) -> [u8; LONGEST] {
@@ -279,5 +322,71 @@ mod tests {
         assert_eq!(&s[..3], &[1, 2, 0]);
         let s = symbols(&Fingerprint::from_bytes([0xff; 32]));
         assert!(s.iter().all(|&v| v == 31));
+    }
+
+    /// The ids as first defined: every stream compared with its neighbours in the order of
+    /// all streams.
+    fn reference(hashes: &[Fingerprint], paths: &[&str]) -> Vec<String> {
+        assert_eq!(hashes.len(), paths.len(), "a path for every hash");
+        let n = hashes.len();
+        let mut streams: Vec<([u8; LONGEST], usize)> =
+            hashes.iter().map(|h| (pad(&symbols(h)), SYMBOLS)).collect();
+
+        // Findings with the same identity share the first symbols and continue with a fingerprint
+        // of identity and path. Equal paths, which no language pack produces, are told apart by
+        // their order in the slice.
+        let mut by_hash: Vec<usize> = (0..n).collect();
+        by_hash.sort_by(|&a, &b| (hashes[a], paths[a], a).cmp(&(hashes[b], paths[b], b)));
+        let mut start = 0;
+        while start < n {
+            let end =
+                start + by_hash[start..].iter().take_while(|&&i| hashes[i] == hashes[by_hash[start]]).count();
+            if end - start > 1 {
+                let mut rank = 0u32;
+                for k in start..end {
+                    let i = by_hash[k];
+                    rank = if k > start && paths[by_hash[k - 1]] == paths[i] { rank + 1 } else { 0 };
+                    let mut salted = PATH_HASHER.clone();
+                    salted.write(&(hashes[i], paths[i], rank));
+                    let salt = symbols(&salted.finish());
+                    let stream = &mut streams[i];
+                    stream.0[BODY_LENGTH..].copy_from_slice(&salt);
+                    stream.1 = LONGEST;
+                }
+            }
+            start = end;
+        }
+
+        // Each id is the shortest prefix of its stream that no other stream starts with.
+        let mut order: Vec<usize> = (0..n).collect();
+        order.sort_by(|&a, &b| streams[a].0[..streams[a].1].cmp(&streams[b].0[..streams[b].1]));
+        let mut lengths = vec![BODY_LENGTH; n];
+        for pair in order.windows(2) {
+            let (a, b) = (&streams[pair[0]], &streams[pair[1]]);
+            let shared = a.0[..a.1].iter().zip(&b.0[..b.1]).take_while(|(x, y)| x == y).count();
+            for &i in pair {
+                lengths[i] = lengths[i].max((shared + 1).min(streams[i].1));
+            }
+        }
+        streams.iter().zip(lengths).map(|((stream, _), length)| encode(&stream[..length])).collect()
+    }
+
+    #[test]
+    fn ids_are_those_of_comparing_every_stream() {
+        let names = ["a.go", "b/c.py", "d.ts"];
+        tx0_testkit::check("ids by runs", 300, |g| {
+            // Few distinct prefixes and full hashes, so that runs, equal identities and equal
+            // paths are common.
+            let hashes: Vec<Fingerprint> = g.vec(0..=30, |g| {
+                let mut bytes = [0u8; 32];
+                bytes[0] = g.int_in(0..=3);
+                bytes[4] = g.int_in(0..=1);
+                bytes[6] = g.int_in(0..=2);
+                bytes[20] = g.int_in(0..=1);
+                Fingerprint::from_bytes(bytes)
+            });
+            let paths: Vec<&str> = hashes.iter().map(|_| *g.pick(&names)).collect();
+            assert_eq!(ids_of_hashes(&hashes, &paths), reference(&hashes, &paths));
+        });
     }
 }

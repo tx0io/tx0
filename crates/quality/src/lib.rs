@@ -33,6 +33,8 @@ pub struct Project<'a> {
     pub config: &'a Config,
     pub packs: &'a [LanguagePack],
     pub cache: Option<&'a Cache>,
+    /// Identifies the build of the tool in cache keys; see [`tx0_metrics::cache`].
+    pub build: &'a str,
     pub threads: usize,
 }
 
@@ -125,11 +127,11 @@ impl Project<'_> {
             metrics,
         };
         if let Some(cache) = self.cache {
-            let found = cache.get(cache::metrics_key(language, &entry.content)).ok().flatten();
+            let found = cache.get(cache::metrics_key(self.build, language, &entry.content)).ok().flatten();
             if let Some(metrics) = found.as_deref().and_then(cache::decode_metrics) {
                 return Ok(Some(Outcome::Measured { file: file(metrics), cached: true }));
             }
-            if cache.contains(cache::skipped_key(language, &entry.content)) {
+            if cache.contains(cache::skipped_key(self.build, language, &entry.content)) {
                 return Ok(Some(Outcome::Generated));
             }
         }
@@ -153,14 +155,14 @@ impl Project<'_> {
         let Ok(text) = String::from_utf8(bytes) else { return Ok(Parsed::Unreadable) };
         if (pack.generated)(&text) {
             if let Some(cache) = self.cache {
-                let _ = cache.insert(cache::skipped_key(pack.language, &entry.content), b"");
+                let _ = cache.insert(cache::skipped_key(self.build, pack.language, &entry.content), b"");
             }
             return Ok(Parsed::Generated);
         }
         let tree = (pack.parse)(text.as_bytes());
         let measures = tx0_metrics::measure(&tree, &pack.symbol);
         if let Some(cache) = self.cache {
-            for (key, bytes) in cache::entries(pack.language, &entry.content, &measures) {
+            for (key, bytes) in cache::entries(self.build, pack.language, &entry.content, &measures) {
                 let _ = cache.insert(key, &bytes);
             }
         }
@@ -176,7 +178,7 @@ impl Project<'_> {
         let Some(pack) = self.pack(path) else { return Ok(None) };
         if let Some(cache) = self.cache
             && let Some(tokens) = cache
-                .get(cache::tokens_key(pack.language, content))
+                .get(cache::tokens_key(self.build, pack.language, content))
                 .ok()
                 .flatten()
                 .as_deref()

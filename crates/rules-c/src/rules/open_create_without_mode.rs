@@ -1,6 +1,6 @@
 use tx0_c::kind::NAME_REF;
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::{as_written, info, library_function};
 use crate::facts::Calls;
@@ -15,7 +15,7 @@ impl OpenCreateWithoutMode {
     pub(crate) fn new() -> Self {
         Self(info(
             "open-create-without-mode",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug", "cwe-732"],
             "`open` is asked to create a file but is not given the permissions for it",
@@ -32,6 +32,10 @@ impl Default for OpenCreateWithoutMode {
 impl Rule for OpenCreateWithoutMode {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[tx0_c::kind::CALL_EXPR]).tokens(&["open", "openat"])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

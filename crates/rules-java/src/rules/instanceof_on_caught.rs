@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use tx0_java::kind::{CATCH_CLAUSE, INSTANCEOF_EXPR, PARAM};
@@ -35,6 +35,10 @@ impl Default for InstanceofOnCaught {
 impl Rule for InstanceofOnCaught {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[INSTANCEOF_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

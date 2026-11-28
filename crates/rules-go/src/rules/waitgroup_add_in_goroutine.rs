@@ -3,7 +3,7 @@ use tx0_go::kind::{
     AMP, ARG_LIST, BLOCK, CALL_EXPR, COMPOSITE_LIT, EXPR_STMT, FUNC_LIT, GO_STMT, IDENT, NAME, POINTER_TYPE,
     SELECTOR_EXPR, TYPE_NAME, UNARY_EXPR,
 };
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -41,6 +41,10 @@ impl Default for WaitGroupAddInGoroutine {
 impl Rule for WaitGroupAddInGoroutine {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[GO_STMT]).imports(&["sync"])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

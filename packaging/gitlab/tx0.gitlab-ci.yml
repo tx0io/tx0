@@ -1,0 +1,65 @@
+# tx0 for GitLab CI. Include it from `.gitlab-ci.yml`:
+#
+#   include:
+#     - remote: https://raw.githubusercontent.com/tx0io/tx0/v0.1.0/packaging/gitlab/tx0.gitlab-ci.yml
+#   variables:
+#     TX0_VERSION: "0.1.0"
+#
+# The job checks the tree. In merge requests only findings that are new since the base fail
+# it; every finding is kept as tx0.sarif. The binary and tx0's cache are kept with GitLab's
+# cache: each branch keeps its own, and a branch without one starts from the default
+# branch's, so the first pipeline of a merge request only analyses the files it changed.
+#
+# GitLab keeps the caches of protected and unprotected branches apart unless "Use separate
+# caches for protected branches" is turned off in the CI/CD settings; with it on, merge
+# requests from unprotected branches cannot start from the default branch's cache.
+
+variables:
+  TX0_VERSION: ""
+  # The size the cache is pruned to before GitLab saves it.
+  TX0_CACHE_BUDGET: 2G
+
+tx0:
+  image: alpine:3
+  variables:
+    GIT_DEPTH: "0"
+    # GitLab only caches paths inside the project directory.
+    TX0_CACHE: $CI_PROJECT_DIR/.tx0-cache
+    TX0_INSTALL_DIR: $CI_PROJECT_DIR/.tx0-cache/bin
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  cache:
+    key: tx0-$TX0_VERSION-$CI_COMMIT_REF_SLUG
+    fallback_keys:
+      - tx0-$TX0_VERSION-$CI_DEFAULT_BRANCH
+    paths:
+      - .tx0-cache/bin
+      - .tx0-cache/store
+    when: always
+  script:
+    - apk add --no-cache curl git
+    # The cache lies in the work tree; git, and so tx0, must not see it as part of the code.
+    - mkdir -p .git/info && echo /.tx0-cache/ >> .git/info/exclude
+    - |
+      # A cached binary is only kept for a pinned version; `latest` is installed each time
+      if [ -z "$TX0_VERSION" ] || [ ! -x "$TX0_INSTALL_DIR/tx0" ]; then
+        curl --proto '=https' -LsSf https://tx0.io/install.sh | sh
+      fi
+      export PATH="$TX0_INSTALL_DIR:$PATH"
+      # Code scanning wants every finding; the gate is the second check's
+      sarif=0
+      tx0 check --format sarif > tx0.sarif || sarif=$?
+      code=0
+      if [ -n "$CI_MERGE_REQUEST_DIFF_BASE_SHA" ]; then
+        tx0 check --since "$CI_MERGE_REQUEST_DIFF_BASE_SHA" || code=$?
+      else
+        tx0 check || code=$?
+      fi
+      [ "$code" = 0 ] && [ "$sarif" -ge 2 ] && code=$sarif
+      tx0 cache prune --budget "$TX0_CACHE_BUDGET" > /dev/null || true
+      exit $code
+  artifacts:
+    when: always
+    paths:
+      - tx0.sarif

@@ -1,7 +1,7 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::Applicability;
 use tx0_go::kind::CALL_EXPR;
-use tx0_rule::{Context, Rule, replace};
+use tx0_rule::{Context, Rule, Triggers, replace};
 
 use super::info;
 use crate::scope::{self, Scopes};
@@ -36,6 +36,10 @@ impl Default for SplitCountZero {
 impl Rule for SplitCountZero {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[CALL_EXPR]).imports(&["strings", "bytes"])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

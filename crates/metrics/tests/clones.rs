@@ -1,5 +1,6 @@
 use tx0_metrics::clones::{
     Options, candidates, decode_fingerprints, duplicated_lines, encode_fingerprints, extend, fingerprints,
+    places_by_file,
 };
 use tx0_metrics::{SEPARATOR, TokenStream};
 use tx0_testkit::check;
@@ -77,7 +78,7 @@ fn a_file_repeating_itself_gives_copies_that_do_not_overlap() {
         assert_eq!((c.original.file, c.copy.file), (0, 0));
         assert!(c.original.end <= c.copy.start, "{c:?}");
     }
-    let lines = duplicated_lines(0, &clones, &a);
+    let lines = duplicated_lines(&places_by_file(&clones, 1)[0], &a);
     assert_eq!(lines.len(), 120, "every token of the three runs, not the two between");
     // A run of one repeated token is not a clone of itself shifted by one.
     let same = stream(vec![9; 50]);

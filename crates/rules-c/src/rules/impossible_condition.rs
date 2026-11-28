@@ -1,6 +1,6 @@
 use tx0_c::kind::{AMP2, BINARY_EXPR, EQ2, GT, GT_EQ, LT, LT_EQ, NEQ, PIPE2};
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::{SyntaxKind, SyntaxNode};
 
 use super::{as_written, info};
@@ -37,6 +37,10 @@ impl Default for ImpossibleCondition {
 impl Rule for ImpossibleCondition {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[BINARY_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {
