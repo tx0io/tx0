@@ -13,7 +13,7 @@ impl ThrowCouldBeError {
     pub(crate) fn new() -> Self {
         Self(info(
             "throw-state-exception",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "`throw IllegalStateException(message)` spells out what `error(message)` does",

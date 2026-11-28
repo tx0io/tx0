@@ -12,7 +12,7 @@ impl LocalVariableNaming {
     pub(crate) fn new() -> Self {
         Self(info(
             "local-variable-naming",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "the name of a local `val` or `var` starts in upper case or contains underscores",

@@ -6,7 +6,7 @@ use crate::syntax::*;
 declare! {
     /// A closure that only panics turns `unwrap_or_else` into `expect`, which also shows the
     /// error when there is one.
-    UnwrapOrElsePanic, "unwrap-or-else-panic", Strict, Warning, ["style"],
+    UnwrapOrElsePanic, "unwrap-or-else-panic", All, Warning, ["style"],
     "`unwrap_or_else(|_| panic!(..))` spells out what `expect(..)` does"
 }
 

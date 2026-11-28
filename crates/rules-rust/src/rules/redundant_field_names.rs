@@ -6,7 +6,7 @@ use crate::syntax::*;
 declare! {
     /// In `Point { x: x, y: y }` each field is initialized from a variable of the same name,
     /// which `Point { x, y }` writes once.
-    RedundantFieldNames, "redundant-field-name", Strict, Warning, ["style"],
+    RedundantFieldNames, "redundant-field-name", All, Warning, ["style"],
     "a struct literal writes `name: name` where the shorthand `name` says the same"
 }
 

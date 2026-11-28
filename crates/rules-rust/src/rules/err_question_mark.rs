@@ -6,7 +6,7 @@ use crate::syntax::*;
 declare! {
     /// `Err(x)?` builds an error only to have `?` take it apart and return it. Writing the
     /// `return` makes the early exit visible.
-    ErrQuestionMark, "err-with-question-mark", Strict, Warning, ["style"],
+    ErrQuestionMark, "err-with-question-mark", All, Warning, ["style"],
     "`Err(e)?` returns an error through `?`, where `return Err(e.into())` says it directly"
 }
 

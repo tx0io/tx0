@@ -6,7 +6,7 @@ use crate::syntax::*;
 declare! {
     /// For slices and vectors `get(i)` is a direct lookup; `iter().nth(i)` builds an iterator to
     /// reach the same element.
-    IterNthGet, "iter-nth-for-get", Strict, Warning, ["style"],
+    IterNthGet, "iter-nth-for-get", All, Warning, ["style"],
     "`.iter().nth(i)` looks up an element where `.get(i)` indexes directly"
 }
 

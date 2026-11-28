@@ -13,7 +13,7 @@ impl ConstantFunction {
     pub(crate) fn new() -> Self {
         Self(info(
             "function-only-returns-literal",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a function without parameters only returns a literal, which a constant says more simply",

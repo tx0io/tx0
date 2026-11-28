@@ -13,7 +13,7 @@ impl NullCheckInRequire {
     pub(crate) fn new() -> Self {
         Self(info(
             "null-check-in-require",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "`require(x != null)` or `check(x != null)` is written where `requireNotNull` or `checkNotNull` also gives the value as non-null",

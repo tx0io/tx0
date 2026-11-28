@@ -3,7 +3,7 @@ use tx0_rust::kind::*;
 
 declare! {
     /// `x @ _` matches everything and binds it to `x`, which is what the pattern `x` does.
-    RedundantBindingPattern, "binding-to-wildcard", Strict, Warning, ["style"],
+    RedundantBindingPattern, "binding-to-wildcard", All, Warning, ["style"],
     "a pattern `name @ _` binds a name to a wildcard, which a plain name does"
 }
 

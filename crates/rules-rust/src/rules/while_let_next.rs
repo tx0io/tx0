@@ -6,7 +6,7 @@ use crate::syntax::*;
 declare! {
     /// A `for` loop calls `next` until it returns `None`. When the loop body does not use the
     /// iterator otherwise, `for x in iter` says it with less code.
-    WhileLetNext, "while-let-on-iterator", Strict, Warning, ["style"],
+    WhileLetNext, "while-let-on-iterator", All, Warning, ["style"],
     "`while let Some(x) = iter.next()` is what a `for` loop over the iterator does"
 }
 

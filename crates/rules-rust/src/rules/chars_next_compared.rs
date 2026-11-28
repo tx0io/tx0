@@ -6,7 +6,7 @@ use crate::syntax::*;
 declare! {
     /// Comparing the first or last character with `Some(c)` is `starts_with(c)` or
     /// `ends_with(c)`.
-    CharsNextCompared, "first-char-compared", Strict, Warning, ["style"],
+    CharsNextCompared, "first-char-compared", All, Warning, ["style"],
     "`s.chars().next() == Some(c)` checks a prefix, which `s.starts_with(c)` says directly"
 }
 

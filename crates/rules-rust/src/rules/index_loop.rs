@@ -6,7 +6,7 @@ use crate::syntax::*;
 declare! {
     /// `for i in 0..v.len() { use(v[i]) }` checks bounds on every access and hides that the
     /// loop visits each element; `for x in &v` or `.iter().enumerate()` says it directly.
-    IndexLoop, "loop-over-indices", Strict, Warning, ["style"],
+    IndexLoop, "loop-over-indices", All, Warning, ["style"],
     "a loop runs over `0..v.len()` and only uses the index to read `v[i]`"
 }
 

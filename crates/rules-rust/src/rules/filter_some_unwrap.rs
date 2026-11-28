@@ -5,7 +5,7 @@ use crate::syntax::*;
 
 declare! {
     /// Keeping the `Some` values and unwrapping them is `flatten()`, without the `unwrap`.
-    FilterSomeUnwrap, "filter-some-then-unwrap", Strict, Warning, ["style"],
+    FilterSomeUnwrap, "filter-some-then-unwrap", All, Warning, ["style"],
     "`.filter(|x| x.is_some()).map(|x| x.unwrap())` is what `.flatten()` does"
 }
 

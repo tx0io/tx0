@@ -14,7 +14,7 @@ impl ExplicitElementAccess {
     pub(crate) fn new() -> Self {
         Self(info(
             "get-or-set-call-for-index",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "`get(key)` or `set(key, value)` is called by name where the index operator reads more naturally",

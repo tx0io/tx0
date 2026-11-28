@@ -13,7 +13,7 @@ impl WildcardImport {
     pub(crate) fn new() -> Self {
         Self(info(
             "star-import",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "an import brings in every name of a package with `*`",

@@ -5,7 +5,7 @@ use crate::syntax::*;
 
 declare! {
     /// `nth(n)` skips `n` elements and returns the next one in a single call.
-    SkipNext, "skip-then-next", Strict, Warning, ["style"],
+    SkipNext, "skip-then-next", All, Warning, ["style"],
     "`.skip(n).next()` is what `.nth(n)` does"
 }
 

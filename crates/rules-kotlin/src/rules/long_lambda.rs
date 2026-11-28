@@ -14,7 +14,7 @@ impl LongLambda {
     pub(crate) fn new() -> Self {
         Self(info_with(
             "long-lambda",
-            Tier::Strict,
+            Tier::All,
             &["maintainability"],
             "a lambda has more lines of code than the configured maximum",
             &[("max", 40, "the most lines of code a lambda may have")],

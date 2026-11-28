@@ -6,7 +6,7 @@ use crate::syntax::*;
 declare! {
     /// `'a' as u8` is the byte literal `b'a'`. The cast also silently truncates characters
     /// outside ASCII, which a byte literal refuses to compile.
-    CharAsU8, "char-literal-cast-to-byte", Strict, Warning, ["style"],
+    CharAsU8, "char-literal-cast-to-byte", All, Warning, ["style"],
     "a character literal is cast to `u8`, where a byte literal says the same"
 }
 

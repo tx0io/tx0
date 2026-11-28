@@ -5,7 +5,7 @@ use crate::syntax::*;
 
 declare! {
     /// Slices and vectors have `contains` for equality search.
-    AnyEquals, "any-for-contains", Strict, Warning, ["style"],
+    AnyEquals, "any-for-contains", All, Warning, ["style"],
     "`.iter().any(|x| *x == y)` searches a slice for a value, which `contains(&y)` says"
 }
 

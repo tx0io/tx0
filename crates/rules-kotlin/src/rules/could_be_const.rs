@@ -15,7 +15,7 @@ impl CouldBeConst {
     pub(crate) fn new() -> Self {
         Self(info(
             "val-could-be-const",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a `val` in an object or at the top level holds a literal and could be a `const val`",

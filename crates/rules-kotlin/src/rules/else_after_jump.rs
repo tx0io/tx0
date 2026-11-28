@@ -13,7 +13,7 @@ impl ElseAfterJump {
     pub(crate) fn new() -> Self {
         Self(info(
             "else-after-return",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "an `if` branch ends with `return`, `throw`, `break` or `continue` and is still followed by `else`",

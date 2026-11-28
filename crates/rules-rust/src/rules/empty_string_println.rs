@@ -5,7 +5,7 @@ use crate::syntax::*;
 
 declare! {
     /// `println!()` and `writeln!(w)` end a line; an empty format string adds nothing.
-    EmptyStringPrintln, "println-of-empty-string", Strict, Warning, ["style"],
+    EmptyStringPrintln, "println-of-empty-string", All, Warning, ["style"],
     "`println!(\"\")` prints an empty string where `println!()` says it"
 }
 

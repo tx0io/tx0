@@ -6,7 +6,7 @@ use crate::syntax::*;
 declare! {
     /// The type of a `const` or `static` can only hold `'static` references, so
     /// `const NAME: &'static str` says the same as `const NAME: &str`.
-    StaticLifetimeInConst, "static-lifetime-in-const", Strict, Warning, ["style"],
+    StaticLifetimeInConst, "static-lifetime-in-const", All, Warning, ["style"],
     "a `const` or `static` spells out `'static` on a reference, which is implied there"
 }
 

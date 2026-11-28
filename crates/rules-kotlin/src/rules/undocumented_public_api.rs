@@ -14,7 +14,7 @@ impl UndocumentedPublicApi {
     pub(crate) fn new() -> Self {
         Self(info(
             "undocumented-public-declaration",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["maintainability"],
             "a public class or function at the top level or in a public class has no documentation comment",

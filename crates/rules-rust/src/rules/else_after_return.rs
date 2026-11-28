@@ -6,7 +6,7 @@ use crate::syntax::*;
 declare! {
     /// When the `if` branch always leaves, the code of the `else` can follow the `if` without
     /// the extra nesting. Only `if` statements are reported.
-    ElseAfterReturn, "else-after-early-exit", Strict, Warning, ["style"],
+    ElseAfterReturn, "else-after-early-exit", All, Warning, ["style"],
     "an `if` branch ends with `return`, `break` or `continue` and is still followed by `else`"
 }
 

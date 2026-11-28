@@ -13,7 +13,7 @@ impl FileNameMismatch {
     pub(crate) fn new() -> Self {
         Self(info(
             "file-named-after-other-class",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a file holds a single class or object but is named differently",

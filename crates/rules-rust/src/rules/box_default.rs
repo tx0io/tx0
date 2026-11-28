@@ -5,7 +5,7 @@ use crate::syntax::*;
 
 declare! {
     /// `Box::default()` creates the default value directly in its allocation.
-    BoxDefault, "box-new-default", Strict, Warning, ["style"],
+    BoxDefault, "box-new-default", All, Warning, ["style"],
     "`Box::new(Default::default())` or `Box::new(T::new())` without arguments is `Box::default()`"
 }
 

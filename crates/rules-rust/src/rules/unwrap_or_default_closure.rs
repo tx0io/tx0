@@ -6,7 +6,7 @@ use crate::syntax::*;
 declare! {
     /// Passing a constructor of the default value is what `unwrap_or_default` and `or_default`
     /// do by name.
-    UnwrapOrDefaultClosure, "default-by-closure", Strict, Warning, ["style"],
+    UnwrapOrDefaultClosure, "default-by-closure", All, Warning, ["style"],
     "`unwrap_or_else(Vec::new)` or `or_insert_with(Default::default)` spells out `unwrap_or_default()` or `or_default()`"
 }
 

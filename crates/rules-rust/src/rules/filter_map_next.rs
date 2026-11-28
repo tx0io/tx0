@@ -6,7 +6,7 @@ use crate::syntax::*;
 declare! {
     /// `find_map` stops at the first element for which the closure returns `Some`, which is what
     /// `filter_map(..).next()` does in two calls.
-    FilterMapNext, "filter-map-then-next", Strict, Warning, ["style"],
+    FilterMapNext, "filter-map-then-next", All, Warning, ["style"],
     "`.filter_map(f).next()` is what `.find_map(f)` does"
 }
 

@@ -6,7 +6,7 @@ use crate::syntax::*;
 declare! {
     /// `is_ascii_digit()` names the check that `is_digit(10)` and `to_digit(10).is_some()`
     /// perform.
-    DigitRadixTen, "is-digit-radix-ten", Strict, Warning, ["style"],
+    DigitRadixTen, "is-digit-radix-ten", All, Warning, ["style"],
     "`c.is_digit(10)` checks for an ASCII digit, which `is_ascii_digit()` says by name"
 }
 

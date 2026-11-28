@@ -6,7 +6,7 @@ use crate::syntax::*;
 declare! {
     /// Comparing the result of `cmp` with a single `Ordering` is what the comparison operators
     /// say directly.
-    CmpWithOrdering, "cmp-compared-with-ordering", Strict, Warning, ["style"],
+    CmpWithOrdering, "cmp-compared-with-ordering", All, Warning, ["style"],
     "`a.cmp(&b) == Ordering::Less` spells out `a < b`"
 }
 

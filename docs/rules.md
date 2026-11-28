@@ -1230,7 +1230,6 @@ finds and why it is precise.
 | `tx0/kotlin:zip-entry-path-traversal` | recommended | warning | security, cwe-22 | a file is created from the name of an archive entry without checking that it stays in the target directory |
 | `tx0/kotlin:abstract-class-without-abstract-member` | strict | warning | smell | an abstract class declares no abstract member |
 | `tx0/kotlin:arithmetic-identity` | strict | warning | smell | a value is multiplied or divided by 1, or 0 is subtracted from it |
-| `tx0/kotlin:array-call-in-annotation` | strict | warning | style | an annotation argument uses `arrayOf(...)` where the literal `[...]` is allowed |
 | `tx0/kotlin:array-of-boxed-primitives` | strict | warning | performance | an `Array<Int>` or similar holds boxed numbers where a primitive array would not |
 | `tx0/kotlin:assert-true-with-comparison` | strict | warning | test, style | `assertTrue(a == b)` hides the two values that a failed comparison would show |
 | `tx0/kotlin:case-converted-for-comparison` | strict | warning | performance | two strings are compared after converting both to the same case |
@@ -1248,43 +1247,29 @@ finds and why it is precise.
 | `tx0/kotlin:cyclomatic-complexity` | strict | warning | maintainability | a function has more independent paths than the configured maximum |
 | `tx0/kotlin:dedicated-thread-context` | strict | warning | concurrency, performance | a coroutine dispatcher with threads of its own is created, which has to be closed |
 | `tx0/kotlin:deep-nesting` | strict | warning | maintainability | control structures are nested deeper than the configured maximum |
-| `tx0/kotlin:deprecated-without-replacement` | strict | warning | maintainability | `@Deprecated` gives no `ReplaceWith`, so callers are not told what to use instead |
 | `tx0/kotlin:disabled-test-without-reason` | strict | warning | test, maintainability | a test is disabled with `@Ignore` or `@Disabled` without saying why |
 | `tx0/kotlin:duplicate-when-branch` | strict | warning | smell | two branches of a `when` have the same body, so their conditions could be one branch |
-| `tx0/kotlin:else-after-return` | strict | warning | style | an `if` branch ends with `return`, `throw`, `break` or `continue` and is still followed by `else` |
-| `tx0/kotlin:elvis-empty-default` | strict | warning | style | `?: ""` or `?: emptyList()` spells out what `orEmpty()` does |
-| `tx0/kotlin:empty-class-body` | strict | warning | style | a class, object or interface has an empty body `{}` |
 | `tx0/kotlin:empty-function-body` | strict | warning | smell | a function that is neither an override nor open has an empty body and no comment |
 | `tx0/kotlin:empty-primary-constructor` | strict | warning | style | a class declares an empty primary constructor `()` |
-| `tx0/kotlin:enum-entry-naming` | strict | warning | style | an enum entry is named neither in upper case with underscores nor in upper camel case |
 | `tx0/kotlin:enum-values-copy` | strict | warning | performance | `values()` of an enum is called, which copies the array of entries each time, where `entries` does not |
-| `tx0/kotlin:exception-name-suffix` | strict | warning | style | a class extends an exception type but its name does not end in `Exception` or `Error` |
 | `tx0/kotlin:exception-without-message` | strict | warning | maintainability | a standard exception is thrown without a message |
 | `tx0/kotlin:exit-outside-main` | strict | warning | smell | the process is ended outside `main`, which skips the caller's cleanup |
 | `tx0/kotlin:explicit-garbage-collection` | strict | warning | performance | garbage collection is requested explicitly |
 | `tx0/kotlin:explicit-it-parameter` | strict | warning | style | a lambda names its only parameter `it`, which it is called anyway |
-| `tx0/kotlin:file-named-after-other-class` | strict | warning | style | a file holds a single class or object but is named differently |
 | `tx0/kotlin:filter-before-predicate-call` | strict | warning | performance | `filter` is followed by a call that takes the same predicate itself |
 | `tx0/kotlin:filter-then-size` | strict | warning | performance | `filter { }.size` builds a list only to count it, which `count { }` does without the list |
 | `tx0/kotlin:for-each-over-range` | strict | warning | performance | `(a..b).forEach { }` creates a range object where a `for` loop does not |
 | `tx0/kotlin:function-naming` | strict | warning | style | a function name starts with an uppercase letter or has underscores |
-| `tx0/kotlin:function-only-returns-literal` | strict | warning | style | a function without parameters only returns a literal, which a constant says more simply |
-| `tx0/kotlin:get-or-set-call-for-index` | strict | warning | style | `get(key)` or `set(key, value)` is called by name where the index operator reads more naturally |
 | `tx0/kotlin:hardcoded-dispatcher` | strict | warning | maintainability, concurrency | a dispatcher is named in place, which tests cannot replace |
 | `tx0/kotlin:hardcoded-ip-address` | strict | warning | security, cwe-1051 | a string literal holds a public network address |
-| `tx0/kotlin:indexed-loop-ignores-index` | strict | warning | style | `forEachIndexed` or `mapIndexed` names the index `_`, which the plain function does without |
 | `tx0/kotlin:inflate-without-parent` | strict | warning | android | a layout is inflated with `null` as parent, so the layout parameters of its root are dropped |
 | `tx0/kotlin:inline-without-function-parameter` | strict | warning | smell | an `inline` function takes no function and has no `reified` type parameter |
 | `tx0/kotlin:java-deserialization` | strict | warning | security, cwe-502 | objects are read with Java serialization, which runs code chosen by the data |
 | `tx0/kotlin:jvm-assert-call` | strict | warning | smell | `assert` is called, which the JVM skips unless assertions are enabled with `-ea` |
 | `tx0/kotlin:legacy-date-api` | strict | warning | maintainability | `java.util.Date` or `Calendar` is used where `java.time` offers immutable types |
-| `tx0/kotlin:let-returns-argument` | strict | warning | style | `let { it }` returns its argument unchanged |
 | `tx0/kotlin:local-shadows-outer-name` | strict | warning | smell | a local variable or lambda parameter has the name of a parameter or local variable of the enclosing function |
-| `tx0/kotlin:local-variable-naming` | strict | warning | style | the name of a local `val` or `var` starts in upper case or contains underscores |
 | `tx0/kotlin:long-file` | strict | warning | maintainability | a file has more lines of code than the configured maximum |
 | `tx0/kotlin:long-function` | strict | warning | maintainability | a function has more lines of code than the configured maximum |
-| `tx0/kotlin:long-lambda` | strict | warning | maintainability | a lambda has more lines of code than the configured maximum |
-| `tx0/kotlin:long-line` | strict | warning | style | a line is longer than the configured maximum |
 | `tx0/kotlin:lost-exception-cause` | strict | warning | smell | a `catch` block throws a new exception without the caught one as its cause |
 | `tx0/kotlin:map-index-asserted` | strict | warning | style | `map[key]!!` asserts a missing key into a `NullPointerException`, where `getValue` says which key was missing |
 | `tx0/kotlin:map-then-filter-not-null` | strict | warning | performance | `map` is followed by `filterNotNull`, which `mapNotNull` does in one pass |
@@ -1292,20 +1277,12 @@ finds and why it is precise.
 | `tx0/kotlin:mutable-collection-in-var` | strict | warning | smell | a `var` holds a mutable collection, so it can change in two ways |
 | `tx0/kotlin:mutable-data-class-property` | strict | warning | smell | a data class has a `var` property, so its equality and hash code change over time |
 | `tx0/kotlin:mutable-global-state` | strict | warning | smell | an object or the top level holds a public `var`, state that any code can change |
-| `tx0/kotlin:negated-emptiness-check` | strict | warning | style | `!x.isEmpty()` negates a check that has a positive form, `isNotEmpty()` |
-| `tx0/kotlin:negated-is-or-in` | strict | warning | style | `!(x is T)` or `!(x in c)` negates a check that has a negated form of its own |
 | `tx0/kotlin:not-null-assertion` | strict | warning | smell | `!!` turns a possible `null` into a `NullPointerException` |
 | `tx0/kotlin:notify-data-set-changed` | strict | warning | performance, android | a list adapter reports that all of its data changed |
 | `tx0/kotlin:npe-thrown-by-hand` | strict | warning | smell | code raises `NullPointerException` itself instead of naming the missing value |
-| `tx0/kotlin:null-check-in-require` | strict | warning | style | `require(x != null)` or `check(x != null)` is written where `requireNotNull` or `checkNotNull` also gives the value as non-null |
-| `tx0/kotlin:null-or-empty-by-hand` | strict | warning | style | `x == null || x.isEmpty()` spells out `isNullOrEmpty()` |
 | `tx0/kotlin:number-format-without-locale` | strict | warning | bug | numbers are formatted with `String.format` or `format` without a locale, so the output changes with the device |
-| `tx0/kotlin:object-instead-of-lambda` | strict | warning | style | an object expression implements a single-method Java interface that a lambda could implement |
-| `tx0/kotlin:package-naming` | strict | warning | style | a package name has uppercase letters or underscores |
 | `tx0/kotlin:parameter-count-limit` | strict | warning | maintainability | a function or constructor has more parameters than the configured maximum |
-| `tx0/kotlin:parameter-naming` | strict | warning | style | a function or constructor parameter is not named in lower camel case |
 | `tx0/kotlin:preferences-commit-unused-result` | strict | warning | performance, android | preference changes are saved with `commit()` whose result is ignored, which writes to disk on the calling thread |
-| `tx0/kotlin:property-naming` | strict | warning | style | a property of a class is not named in lower camel case |
 | `tx0/kotlin:public-mutable-collection` | strict | warning | smell | a public property holds a mutable collection, so callers can change it behind the class's back |
 | `tx0/kotlin:redundant-semicolon` | strict | warning | style | a `;` ends a statement that a line break ends anyway |
 | `tx0/kotlin:redundant-template-braces` | strict | warning | style | a string template puts a simple name in braces |
@@ -1316,24 +1293,47 @@ finds and why it is precise.
 | `tx0/kotlin:single-branch-when` | strict | warning | style | a `when` has a single branch, which reads more simply as an `if` |
 | `tx0/kotlin:size-compared-with-zero` | strict | warning | style | `size`, `length` or `count()` is compared with zero instead of using `isEmpty()` |
 | `tx0/kotlin:sort-to-take-one` | strict | warning | performance | a collection is sorted only to take its first or last element |
-| `tx0/kotlin:star-import` | strict | warning | style | an import brings in every name of a package with `*` |
 | `tx0/kotlin:static-context-reference` | strict | warning | bug, android | a `Context`, activity, fragment or view is kept in a static property, which leaks it |
 | `tx0/kotlin:swallowed-cancellation` | strict | warning | bug, concurrency | a `CancellationException` is caught and not thrown again, so the coroutine keeps running |
 | `tx0/kotlin:test-waits-with-sleep` | strict | warning | test | a test waits with `Thread.sleep`, which makes it slow and flaky |
 | `tx0/kotlin:throw-instead-of-require` | strict | warning | style | an `if` throws `IllegalArgumentException` or `IllegalStateException`, which `require` and `check` say directly |
-| `tx0/kotlin:throw-state-exception` | strict | warning | style | `throw IllegalStateException(message)` spells out what `error(message)` does |
 | `tx0/kotlin:todo-comment` | strict | note | maintainability | a comment marks work left to do with `TODO` or `FIXME` |
 | `tx0/kotlin:too-many-functions` | strict | warning | maintainability | a class, object or file declares more functions than the configured maximum |
 | `tx0/kotlin:too-many-returns` | strict | warning | maintainability | a function has more `return` statements than the configured maximum |
 | `tx0/kotlin:type-check-in-catch` | strict | warning | smell | a `catch` block tests the type of the caught exception, which separate `catch` clauses express directly |
 | `tx0/kotlin:unconfined-dispatcher` | strict | warning | concurrency | `Dispatchers.Unconfined` runs a coroutine on whatever thread resumes it |
-| `tx0/kotlin:undocumented-public-declaration` | strict | warning | maintainability | a public class or function at the top level or in a public class has no documentation comment |
 | `tx0/kotlin:unnecessary-let` | strict | warning | style | `let` only calls a member on its argument, which a plain or safe call does directly |
 | `tx0/kotlin:unspecific-exception-raised` | strict | warning | smell | `Exception`, `RuntimeException`, `Throwable` or `Error` is thrown, which callers cannot tell apart |
 | `tx0/kotlin:unused-parameter` | strict | warning | smell | a parameter of a private function is never read |
-| `tx0/kotlin:val-could-be-const` | strict | warning | style | a `val` in an object or at the top level holds a literal and could be a `const val` |
 | `tx0/kotlin:webview-javascript-enabled` | strict | warning | security, android, cwe-79 | JavaScript is enabled in a `WebView`, which runs scripts of every page it loads |
 | `tx0/kotlin:webview-javascript-interface` | strict | warning | security, android, cwe-749 | an object is exposed to the scripts of a `WebView` |
+| `tx0/kotlin:array-call-in-annotation` | all | warning | style | an annotation argument uses `arrayOf(...)` where the literal `[...]` is allowed |
+| `tx0/kotlin:deprecated-without-replacement` | all | warning | maintainability | `@Deprecated` gives no `ReplaceWith`, so callers are not told what to use instead |
+| `tx0/kotlin:else-after-return` | all | warning | style | an `if` branch ends with `return`, `throw`, `break` or `continue` and is still followed by `else` |
+| `tx0/kotlin:elvis-empty-default` | all | warning | style | `?: ""` or `?: emptyList()` spells out what `orEmpty()` does |
+| `tx0/kotlin:empty-class-body` | all | warning | style | a class, object or interface has an empty body `{}` |
+| `tx0/kotlin:enum-entry-naming` | all | warning | style | an enum entry is named neither in upper case with underscores nor in upper camel case |
+| `tx0/kotlin:exception-name-suffix` | all | warning | style | a class extends an exception type but its name does not end in `Exception` or `Error` |
+| `tx0/kotlin:file-named-after-other-class` | all | warning | style | a file holds a single class or object but is named differently |
+| `tx0/kotlin:function-only-returns-literal` | all | warning | style | a function without parameters only returns a literal, which a constant says more simply |
+| `tx0/kotlin:get-or-set-call-for-index` | all | warning | style | `get(key)` or `set(key, value)` is called by name where the index operator reads more naturally |
+| `tx0/kotlin:indexed-loop-ignores-index` | all | warning | style | `forEachIndexed` or `mapIndexed` names the index `_`, which the plain function does without |
+| `tx0/kotlin:let-returns-argument` | all | warning | style | `let { it }` returns its argument unchanged |
+| `tx0/kotlin:local-variable-naming` | all | warning | style | the name of a local `val` or `var` starts in upper case or contains underscores |
+| `tx0/kotlin:long-lambda` | all | warning | maintainability | a lambda has more lines of code than the configured maximum |
+| `tx0/kotlin:long-line` | all | warning | style | a line is longer than the configured maximum |
+| `tx0/kotlin:negated-emptiness-check` | all | warning | style | `!x.isEmpty()` negates a check that has a positive form, `isNotEmpty()` |
+| `tx0/kotlin:negated-is-or-in` | all | warning | style | `!(x is T)` or `!(x in c)` negates a check that has a negated form of its own |
+| `tx0/kotlin:null-check-in-require` | all | warning | style | `require(x != null)` or `check(x != null)` is written where `requireNotNull` or `checkNotNull` also gives the value as non-null |
+| `tx0/kotlin:null-or-empty-by-hand` | all | warning | style | `x == null || x.isEmpty()` spells out `isNullOrEmpty()` |
+| `tx0/kotlin:object-instead-of-lambda` | all | warning | style | an object expression implements a single-method Java interface that a lambda could implement |
+| `tx0/kotlin:package-naming` | all | warning | style | a package name has uppercase letters or underscores |
+| `tx0/kotlin:parameter-naming` | all | warning | style | a function or constructor parameter is not named in lower camel case |
+| `tx0/kotlin:property-naming` | all | warning | style | a property of a class is not named in lower camel case |
+| `tx0/kotlin:star-import` | all | warning | style | an import brings in every name of a package with `*` |
+| `tx0/kotlin:throw-state-exception` | all | warning | style | `throw IllegalStateException(message)` spells out what `error(message)` does |
+| `tx0/kotlin:undocumented-public-declaration` | all | warning | maintainability | a public class or function at the top level or in a public class has no documentation comment |
+| `tx0/kotlin:val-could-be-const` | all | warning | style | a `val` in an object or at the top level holds a literal and could be a `const val` |
 
 ## C
 
@@ -1575,119 +1575,119 @@ finds and why it is precise.
 | `tx0/rust:wildcard-in-or-pattern` | recommended | warning | smell | a `|` pattern lists alternatives next to `_`, which matches everything anyway |
 | `tx0/rust:world-writable-permissions` | recommended | warning | security, cwe-732 | a file mode lets every user write |
 | `tx0/rust:allocating-fallback` | strict | note | performance | the fallback of `unwrap_or` or a similar method allocates even when unused |
-| `tx0/rust:any-for-contains` | strict | warning | style | `.iter().any(|x| *x == y)` searches a slice for a value, which `contains(&y)` says |
-| `tx0/rust:as-deref-by-hand` | strict | warning | style | `.as_ref().map(|s| s.as_str())` spells out `.as_deref()` |
 | `tx0/rust:assert-is-ok` | strict | warning | test | `assert!(x.is_ok())` fails without showing the error, which `x.unwrap()` would print |
-| `tx0/rust:binding-to-wildcard` | strict | warning | style | a pattern `name @ _` binds a name to a wildcard, which a plain name does |
 | `tx0/rust:bool-assert-comparison` | strict | note | style | `assert_eq!` or `assert_ne!` compares with a boolean literal |
-| `tx0/rust:box-new-default` | strict | warning | style | `Box::new(Default::default())` or `Box::new(T::new())` without arguments is `Box::default()` |
 | `tx0/rust:boxed-collection` | strict | note | performance | a heap-allocated collection is boxed |
 | `tx0/rust:boxed-error-in-public-api` | strict | warning | maintainability | a public function of a library returns `Box<dyn Error>`, which its callers cannot match on |
 | `tx0/rust:bytes-count` | strict | warning | performance | `s.bytes().count()` walks the string to count what `s.len()` knows |
-| `tx0/rust:char-literal-cast-to-byte` | strict | warning | style | a character literal is cast to `u8`, where a byte literal says the same |
 | `tx0/rust:cleartext-url` | strict | note | security, cwe-319 | an `http://` URL to a remote host is written in the code |
-| `tx0/rust:cmp-compared-with-ordering` | strict | warning | style | `a.cmp(&b) == Ordering::Less` spells out `a < b` |
 | `tx0/rust:collapsible-if` | strict | warning | style | an `if` is the only content of another `if` or `else` and could be merged with it |
 | `tx0/rust:collect-then-count` | strict | note | performance | an iterator is collected only to take the length of the result |
 | `tx0/rust:collect-to-check-empty` | strict | warning | performance | an iterator is collected only to ask whether the result is empty |
-| `tx0/rust:compared-with-none` | strict | warning | style | an `Option` is compared with `None` using `==` or `!=`, where `is_none()` and `is_some()` say it without needing `PartialEq` |
-| `tx0/rust:comparison-with-plus-one` | strict | warning | style | `x >= y + 1` or `x - 1 >= y` adds one only to turn `>` into `>=` |
-| `tx0/rust:default-by-closure` | strict | warning | style | `unwrap_or_else(Vec::new)` or `or_insert_with(Default::default)` spells out `unwrap_or_default()` or `or_default()` |
 | `tx0/rust:deny-warnings-in-source` | strict | warning | maintainability | `#![deny(warnings)]` in the source makes the crate fail to build whenever a new compiler adds a warning |
 | `tx0/rust:discarded-error` | strict | note | smell | `.ok()` is called on a result only to throw the error away |
 | `tx0/rust:eager-expect-message` | strict | note | performance | the message of `expect` is formatted even when it is not needed |
-| `tx0/rust:else-after-early-exit` | strict | warning | style | an `if` branch ends with `return`, `break` or `continue` and is still followed by `else` |
-| `tx0/rust:empty-doc-comment` | strict | warning | maintainability | a documentation comment is empty |
-| `tx0/rust:empty-string-by-conversion` | strict | warning | style | an empty `String` is made from `""` with `to_string`, `to_owned` or `String::from`, where `String::new()` says it |
-| `tx0/rust:err-with-question-mark` | strict | warning | style | `Err(e)?` returns an error through `?`, where `return Err(e.into())` says it directly |
 | `tx0/rust:error-cause-discarded` | strict | warning | maintainability | `map_err(|_| ...)` replaces an error with another and drops the original, with its message and source |
 | `tx0/rust:expect-outside-tests` | strict | note | smell | `expect()` is called outside tests |
-| `tx0/rust:expect-without-message` | strict | warning | maintainability | `expect("")` panics with an empty message, which says less than `unwrap()` |
-| `tx0/rust:explicit-iter-in-for` | strict | warning | style | a `for` loop calls `.iter()` or `.iter_mut()` where `&x` or `&mut x` iterates the same |
 | `tx0/rust:extend-from-cloned-iter` | strict | warning | performance | `v.extend(s.iter().cloned())` copies a slice element by element where `extend_from_slice` copies it at once |
-| `tx0/rust:extern-crate-item` | strict | warning | style | `extern crate` declares a dependency that the 2018 edition and later find without it |
-| `tx0/rust:filter-map-then-next` | strict | warning | style | `.filter_map(f).next()` is what `.find_map(f)` does |
-| `tx0/rust:filter-some-then-unwrap` | strict | warning | style | `.filter(|x| x.is_some()).map(|x| x.unwrap())` is what `.flatten()` does |
 | `tx0/rust:filter-then-next` | strict | note | style | `filter(..).next()` is called, which `find` does in one step |
-| `tx0/rust:first-char-compared` | strict | warning | style | `s.chars().next() == Some(c)` checks a prefix, which `s.starts_with(c)` says directly |
-| `tx0/rust:flatten-by-identity-closure` | strict | warning | style | `filter_map(|x| x)` or `flat_map(|x| x)` passes each element through, which `flatten()` does |
 | `tx0/rust:float-literal-equality` | strict | warning | bug | a float is compared for equality with an inexact literal |
-| `tx0/rust:float-literal-too-precise` | strict | warning | style | a float literal has more digits than its type can hold, so the extra ones are lost |
-| `tx0/rust:get-then-is-some` | strict | warning | style | `map.get(&k).is_some()` asks for a value only to check that the key exists, which `contains_key` says |
 | `tx0/rust:identical-match-arms` | strict | warning | smell | two arms of a `match` have the same body |
 | `tx0/rust:identity-map` | strict | note | smell | `map` is called with a closure that returns its argument |
 | `tx0/rust:identity-operation` | strict | warning | smell | an arithmetic or bitwise operation with its identity element |
-| `tx0/rust:if-then-panic` | strict | warning | style | `if cond { panic!(...) }` spells out what `assert!(!cond, ...)` does |
 | `tx0/rust:ignored-test-without-reason` | strict | warning | test, maintainability | a test is marked `#[ignore]` without a reason |
-| `tx0/rust:inconsistent-digit-grouping` | strict | warning | style | the underscores of a number literal split its digits into groups of different sizes |
 | `tx0/rust:index-outside-tests` | strict | note | smell | an index or slice expression, which can panic, is used outside tests |
 | `tx0/rust:inline-always` | strict | warning | performance | `#[inline(always)]` overrides the compiler's inlining decisions, which usually makes code larger and not faster |
-| `tx0/rust:is-digit-radix-ten` | strict | warning | style | `c.is_digit(10)` checks for an ASCII digit, which `is_ascii_digit()` says by name |
 | `tx0/rust:iter-cloned-collect` | strict | warning | performance | `.iter().cloned().collect::<Vec<_>>()` copies a slice element by element where `to_vec()` does it at once |
 | `tx0/rust:iter-count-for-len` | strict | warning | performance | `.iter().count()` walks a collection to count what `.len()` knows |
-| `tx0/rust:iter-nth-for-get` | strict | warning | style | `.iter().nth(i)` looks up an element where `.get(i)` indexes directly |
-| `tx0/rust:len-without-is-empty` | strict | warning | style | a public type has a public `len()` but no `is_empty()` |
 | `tx0/rust:len-zero-comparison` | strict | warning | style | a length is compared with zero or one instead of calling `is_empty` |
-| `tx0/rust:let-then-return` | strict | warning | style | a block binds a value with `let` only to return it on the next line |
 | `tx0/rust:linked-list` | strict | warning | performance | a `LinkedList` is used, which is slower than `Vec` or `VecDeque` for almost every use |
 | `tx0/rust:listen-on-all-interfaces` | strict | warning | security, cwe-1327 | a server binds to `0.0.0.0` or `[::]`, which accepts connections from every network |
-| `tx0/rust:literal-format-argument` | strict | warning | style | a formatting macro is given a literal as an argument, which could be part of the format string |
-| `tx0/rust:long-literal-without-separators` | strict | warning | style | a long integer literal has no `_` separators, so its magnitude is hard to read |
-| `tx0/rust:loop-over-indices` | strict | warning | style | a loop runs over `0..v.len()` and only uses the index to read `v[i]` |
 | `tx0/rust:many-bool-fields` | strict | note | smell | a struct has more `bool` fields than the configured maximum |
-| `tx0/rust:many-bool-parameters` | strict | warning | maintainability | a function takes three or more `bool` parameters, which callers pass as unnamed `true` and `false` |
-| `tx0/rust:map-err-identity` | strict | warning | style | `map_err(|e| e)` maps an error to itself |
-| `tx0/rust:map-or-with-bool` | strict | warning | style | `map_or(false, f)` or `map_or(true, f)` spells out `is_some_and(f)` or `is_none_or(f)` |
-| `tx0/rust:map-then-flatten` | strict | warning | style | `.map(f).flatten()` is what `.flat_map(f)` or `.filter_map(f)` does in one step |
-| `tx0/rust:map-to-clone` | strict | warning | style | `.map(|x| x.clone())` clones each element where `.cloned()` says it |
 | `tx0/rust:match-on-bool` | strict | note | style | a `match` on a boolean has arms for `true` and `false` |
-| `tx0/rust:mixed-case-hex-literal` | strict | warning | style | a hexadecimal literal mixes upper- and lowercase digits |
-| `tx0/rust:module-named-like-parent` | strict | warning | style | a module contains a module of the same name, as `foo::foo` |
-| `tx0/rust:multiply-by-minus-one` | strict | warning | style | a value is multiplied by -1 where the negation operator says it directly |
 | `tx0/rust:mutex-of-primitive` | strict | note | performance, concurrency | a `Mutex` guards a single boolean or integer |
 | `tx0/rust:needless-question-mark` | strict | note | style | `Ok(x?)` or `Some(x?)` is returned where `x` would do |
 | `tx0/rust:needless-return` | strict | note | style | a function ends with `return` where its last expression would do |
 | `tx0/rust:negated-condition-with-else` | strict | note | style | an `if` with an `else` branch tests a negated condition |
-| `tx0/rust:negated-equality` | strict | warning | style | `!(a == b)` or `!(a != b)` negates a comparison that has a negated form |
 | `tx0/rust:nested-option` | strict | note | smell | an `Option` holds another `Option` |
-| `tx0/rust:new-without-default` | strict | warning | style | a public type has `new()` without arguments but does not implement `Default` |
 | `tx0/rust:newline-in-format` | strict | note | style | a line ending is written by hand where the `ln` form of the macro does it |
-| `tx0/rust:ok-then-unwrap` | strict | warning | style | `.ok().unwrap()` or `.ok().expect()` throws away the error that `unwrap` would show |
 | `tx0/rust:one-char-string-pattern` | strict | warning | performance | a string method is given a one-character string as pattern, where a `char` is faster |
 | `tx0/rust:owned-type-reference-param` | strict | note | style | a parameter takes `&Vec`, `&String` or `&PathBuf` where a slice type would accept more |
 | `tx0/rust:panic-outside-tests` | strict | note | smell | `panic!` or `unimplemented!` is invoked outside tests |
 | `tx0/rust:partial-eq-defines-ne` | strict | warning | smell | a `PartialEq` implementation defines `ne`, which can then disagree with `eq` |
-| `tx0/rust:pattern-match-only-checks` | strict | warning | style | `if let Some(_) = x` matches only to test the variant, which `x.is_some()` says |
 | `tx0/rust:print-in-library` | strict | note | smell | library code prints to standard output or standard error |
-| `tx0/rust:println-of-empty-string` | strict | warning | style | `println!("")` prints an empty string where `println!()` says it |
 | `tx0/rust:push-formatted-string` | strict | warning | performance | `push_str(&format!(...))` allocates a temporary string where `write!` appends directly |
 | `tx0/rust:push-str-one-char` | strict | warning | performance | `push_str` appends a one-character string literal, where `push` with a `char` does it directly |
-| `tx0/rust:range-check-by-hand` | strict | warning | style | `x >= a && x < b` checks a range by hand, which `(a..b).contains(&x)` says directly |
 | `tx0/rust:redundant-closure` | strict | note | style | a closure only calls a function with its own argument |
-| `tx0/rust:redundant-field-name` | strict | warning | style | a struct literal writes `name: name` where the shorthand `name` says the same |
-| `tx0/rust:replace-option-with-none` | strict | warning | style | `mem::replace(&mut x, None)` is what `x.take()` does |
 | `tx0/rust:replace-with-default` | strict | note | style | `mem::replace` puts a default value in place, which `mem::take` does |
 | `tx0/rust:search-then-is-some` | strict | warning | performance | `.find(p).is_some()` or `.position(p).is_some()` asks for an element only to check that one exists |
 | `tx0/rust:shared-owned-buffer` | strict | warning | performance | an `Rc` or `Arc` holds a `String` or `Vec`, adding a second allocation where `Rc<str>` or `Rc<[T]>` has one |
 | `tx0/rust:single-arm-match` | strict | note | style | a `match` has one arm and an empty catch-all arm |
-| `tx0/rust:skip-then-next` | strict | warning | style | `.skip(n).next()` is what `.nth(n)` does |
 | `tx0/rust:spawned-thread-detached` | strict | warning | concurrency | a thread or task is spawned and its handle dropped, so its result and panics are never seen |
-| `tx0/rust:static-lifetime-in-const` | strict | warning | style | a `const` or `static` spells out `'static` on a reference, which is implied there |
-| `tx0/rust:string-literal-as-bytes` | strict | warning | style | `"text".as_bytes()` converts a literal at run time where `b"text"` is a byte literal |
 | `tx0/rust:task-comment` | strict | note | maintainability | a comment marks unfinished work |
 | `tx0/rust:to-string-in-format` | strict | note | performance | an argument of a formatting macro is converted with `to_string()` first |
 | `tx0/rust:too-many-returns` | strict | warning | maintainability | a function has more `return` expressions than the configured maximum |
 | `tx0/rust:transmute-call` | strict | note | security | `mem::transmute` is called |
-| `tx0/rust:trim-before-split-whitespace` | strict | warning | style | a string is trimmed before `split_whitespace`, which skips leading and trailing whitespace anyway |
-| `tx0/rust:undocumented-errors` | strict | warning | maintainability | a documented public function returns `Result` but its documentation has no `# Errors` section |
 | `tx0/rust:unit-error-type` | strict | note | smell | a public function returns a `Result` whose error type is `()` |
-| `tx0/rust:unit-return-type` | strict | warning | style | a function declares `-> ()`, which is the default return type |
 | `tx0/rust:unused-async` | strict | note | smell | an `async fn` contains no `.await` |
 | `tx0/rust:unwrap-after-check` | strict | note | smell | a value is unwrapped right after a check that it is present |
-| `tx0/rust:unwrap-or-else-panic` | strict | warning | style | `unwrap_or_else(|_| panic!(..))` spells out what `expect(..)` does |
-| `tx0/rust:upper-case-acronym-in-name` | strict | warning | style | a type name writes an acronym in capitals, as `HTTPServer`, against Rust's camel case convention |
 | `tx0/rust:useless-format` | strict | note | style | `format!` is called with a literal and no arguments |
-| `tx0/rust:while-let-on-iterator` | strict | warning | style | `while let Some(x) = iter.next()` is what a `for` loop over the iterator does |
-| `tx0/rust:while-true` | strict | warning | style | `while true` is written for an endless loop, which `loop` says |
 | `tx0/rust:wildcard-import` | strict | note | style | a `use` imports every name of a module with `*` |
 | `tx0/rust:zero-index-method` | strict | note | style | `nth(0)` or `get(0)` is called where `next()` or `first()` says it |
+| `tx0/rust:any-for-contains` | all | warning | style | `.iter().any(|x| *x == y)` searches a slice for a value, which `contains(&y)` says |
+| `tx0/rust:as-deref-by-hand` | all | warning | style | `.as_ref().map(|s| s.as_str())` spells out `.as_deref()` |
+| `tx0/rust:binding-to-wildcard` | all | warning | style | a pattern `name @ _` binds a name to a wildcard, which a plain name does |
+| `tx0/rust:box-new-default` | all | warning | style | `Box::new(Default::default())` or `Box::new(T::new())` without arguments is `Box::default()` |
+| `tx0/rust:char-literal-cast-to-byte` | all | warning | style | a character literal is cast to `u8`, where a byte literal says the same |
+| `tx0/rust:cmp-compared-with-ordering` | all | warning | style | `a.cmp(&b) == Ordering::Less` spells out `a < b` |
+| `tx0/rust:compared-with-none` | all | warning | style | an `Option` is compared with `None` using `==` or `!=`, where `is_none()` and `is_some()` say it without needing `PartialEq` |
+| `tx0/rust:comparison-with-plus-one` | all | warning | style | `x >= y + 1` or `x - 1 >= y` adds one only to turn `>` into `>=` |
+| `tx0/rust:default-by-closure` | all | warning | style | `unwrap_or_else(Vec::new)` or `or_insert_with(Default::default)` spells out `unwrap_or_default()` or `or_default()` |
+| `tx0/rust:else-after-early-exit` | all | warning | style | an `if` branch ends with `return`, `break` or `continue` and is still followed by `else` |
+| `tx0/rust:empty-doc-comment` | all | warning | maintainability | a documentation comment is empty |
+| `tx0/rust:empty-string-by-conversion` | all | warning | style | an empty `String` is made from `""` with `to_string`, `to_owned` or `String::from`, where `String::new()` says it |
+| `tx0/rust:err-with-question-mark` | all | warning | style | `Err(e)?` returns an error through `?`, where `return Err(e.into())` says it directly |
+| `tx0/rust:expect-without-message` | all | warning | maintainability | `expect("")` panics with an empty message, which says less than `unwrap()` |
+| `tx0/rust:explicit-iter-in-for` | all | warning | style | a `for` loop calls `.iter()` or `.iter_mut()` where `&x` or `&mut x` iterates the same |
+| `tx0/rust:extern-crate-item` | all | warning | style | `extern crate` declares a dependency that the 2018 edition and later find without it |
+| `tx0/rust:filter-map-then-next` | all | warning | style | `.filter_map(f).next()` is what `.find_map(f)` does |
+| `tx0/rust:filter-some-then-unwrap` | all | warning | style | `.filter(|x| x.is_some()).map(|x| x.unwrap())` is what `.flatten()` does |
+| `tx0/rust:first-char-compared` | all | warning | style | `s.chars().next() == Some(c)` checks a prefix, which `s.starts_with(c)` says directly |
+| `tx0/rust:flatten-by-identity-closure` | all | warning | style | `filter_map(|x| x)` or `flat_map(|x| x)` passes each element through, which `flatten()` does |
+| `tx0/rust:float-literal-too-precise` | all | warning | style | a float literal has more digits than its type can hold, so the extra ones are lost |
+| `tx0/rust:get-then-is-some` | all | warning | style | `map.get(&k).is_some()` asks for a value only to check that the key exists, which `contains_key` says |
+| `tx0/rust:if-then-panic` | all | warning | style | `if cond { panic!(...) }` spells out what `assert!(!cond, ...)` does |
+| `tx0/rust:inconsistent-digit-grouping` | all | warning | style | the underscores of a number literal split its digits into groups of different sizes |
+| `tx0/rust:is-digit-radix-ten` | all | warning | style | `c.is_digit(10)` checks for an ASCII digit, which `is_ascii_digit()` says by name |
+| `tx0/rust:iter-nth-for-get` | all | warning | style | `.iter().nth(i)` looks up an element where `.get(i)` indexes directly |
+| `tx0/rust:len-without-is-empty` | all | warning | style | a public type has a public `len()` but no `is_empty()` |
+| `tx0/rust:let-then-return` | all | warning | style | a block binds a value with `let` only to return it on the next line |
+| `tx0/rust:literal-format-argument` | all | warning | style | a formatting macro is given a literal as an argument, which could be part of the format string |
+| `tx0/rust:long-literal-without-separators` | all | warning | style | a long integer literal has no `_` separators, so its magnitude is hard to read |
+| `tx0/rust:loop-over-indices` | all | warning | style | a loop runs over `0..v.len()` and only uses the index to read `v[i]` |
+| `tx0/rust:many-bool-parameters` | all | warning | maintainability | a function takes three or more `bool` parameters, which callers pass as unnamed `true` and `false` |
+| `tx0/rust:map-err-identity` | all | warning | style | `map_err(|e| e)` maps an error to itself |
+| `tx0/rust:map-or-with-bool` | all | warning | style | `map_or(false, f)` or `map_or(true, f)` spells out `is_some_and(f)` or `is_none_or(f)` |
+| `tx0/rust:map-then-flatten` | all | warning | style | `.map(f).flatten()` is what `.flat_map(f)` or `.filter_map(f)` does in one step |
+| `tx0/rust:map-to-clone` | all | warning | style | `.map(|x| x.clone())` clones each element where `.cloned()` says it |
+| `tx0/rust:mixed-case-hex-literal` | all | warning | style | a hexadecimal literal mixes upper- and lowercase digits |
+| `tx0/rust:module-named-like-parent` | all | warning | style | a module contains a module of the same name, as `foo::foo` |
+| `tx0/rust:multiply-by-minus-one` | all | warning | style | a value is multiplied by -1 where the negation operator says it directly |
+| `tx0/rust:negated-equality` | all | warning | style | `!(a == b)` or `!(a != b)` negates a comparison that has a negated form |
+| `tx0/rust:new-without-default` | all | warning | style | a public type has `new()` without arguments but does not implement `Default` |
+| `tx0/rust:ok-then-unwrap` | all | warning | style | `.ok().unwrap()` or `.ok().expect()` throws away the error that `unwrap` would show |
+| `tx0/rust:pattern-match-only-checks` | all | warning | style | `if let Some(_) = x` matches only to test the variant, which `x.is_some()` says |
+| `tx0/rust:println-of-empty-string` | all | warning | style | `println!("")` prints an empty string where `println!()` says it |
+| `tx0/rust:range-check-by-hand` | all | warning | style | `x >= a && x < b` checks a range by hand, which `(a..b).contains(&x)` says directly |
+| `tx0/rust:redundant-field-name` | all | warning | style | a struct literal writes `name: name` where the shorthand `name` says the same |
+| `tx0/rust:replace-option-with-none` | all | warning | style | `mem::replace(&mut x, None)` is what `x.take()` does |
+| `tx0/rust:skip-then-next` | all | warning | style | `.skip(n).next()` is what `.nth(n)` does |
+| `tx0/rust:static-lifetime-in-const` | all | warning | style | a `const` or `static` spells out `'static` on a reference, which is implied there |
+| `tx0/rust:string-literal-as-bytes` | all | warning | style | `"text".as_bytes()` converts a literal at run time where `b"text"` is a byte literal |
+| `tx0/rust:trim-before-split-whitespace` | all | warning | style | a string is trimmed before `split_whitespace`, which skips leading and trailing whitespace anyway |
+| `tx0/rust:undocumented-errors` | all | warning | maintainability | a documented public function returns `Result` but its documentation has no `# Errors` section |
+| `tx0/rust:unit-return-type` | all | warning | style | a function declares `-> ()`, which is the default return type |
+| `tx0/rust:unwrap-or-else-panic` | all | warning | style | `unwrap_or_else(|_| panic!(..))` spells out what `expect(..)` does |
+| `tx0/rust:upper-case-acronym-in-name` | all | warning | style | a type name writes an acronym in capitals, as `HTTPServer`, against Rust's camel case convention |
+| `tx0/rust:while-let-on-iterator` | all | warning | style | `while let Some(x) = iter.next()` is what a `for` loop over the iterator does |
+| `tx0/rust:while-true` | all | warning | style | `while true` is written for an endless loop, which `loop` says |

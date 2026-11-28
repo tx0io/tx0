@@ -5,7 +5,7 @@ use crate::syntax::*;
 
 declare! {
     /// Since Rust 1.70 and 1.82, `is_some_and` and `is_none_or` name these checks.
-    MapOrBool, "map-or-with-bool", Strict, Warning, ["style"],
+    MapOrBool, "map-or-with-bool", All, Warning, ["style"],
     "`map_or(false, f)` or `map_or(true, f)` spells out `is_some_and(f)` or `is_none_or(f)`"
 }
 

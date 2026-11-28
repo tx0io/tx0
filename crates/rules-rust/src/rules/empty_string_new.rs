@@ -6,7 +6,7 @@ use crate::syntax::*;
 declare! {
     /// `"".to_string()` converts a literal to make an empty string; `String::new()` names the
     /// intent and does not look like a forgotten value.
-    EmptyStringNew, "empty-string-by-conversion", Strict, Warning, ["style"],
+    EmptyStringNew, "empty-string-by-conversion", All, Warning, ["style"],
     "an empty `String` is made from `\"\"` with `to_string`, `to_owned` or `String::from`, where `String::new()` says it"
 }
 

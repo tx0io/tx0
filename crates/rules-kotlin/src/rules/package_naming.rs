@@ -13,7 +13,7 @@ impl PackageNaming {
     pub(crate) fn new() -> Self {
         Self(info(
             "package-naming",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a package name has uppercase letters or underscores",

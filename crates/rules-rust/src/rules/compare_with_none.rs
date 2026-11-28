@@ -6,7 +6,7 @@ use crate::syntax::*;
 declare! {
     /// `x == None` requires the contained type to implement `PartialEq` and reads less directly
     /// than `x.is_none()`.
-    CompareWithNone, "compared-with-none", Strict, Warning, ["style"],
+    CompareWithNone, "compared-with-none", All, Warning, ["style"],
     "an `Option` is compared with `None` using `==` or `!=`, where `is_none()` and `is_some()` say it without needing `PartialEq`"
 }
 

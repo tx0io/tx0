@@ -5,7 +5,7 @@ use crate::syntax::*;
 
 declare! {
     /// A byte string literal `b"text"` is the same bytes, written as such.
-    StrAsBytes, "string-literal-as-bytes", Strict, Warning, ["style"],
+    StrAsBytes, "string-literal-as-bytes", All, Warning, ["style"],
     "`\"text\".as_bytes()` converts a literal at run time where `b\"text\"` is a byte literal"
 }
 

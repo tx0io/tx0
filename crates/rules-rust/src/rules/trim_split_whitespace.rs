@@ -5,7 +5,7 @@ use crate::syntax::*;
 
 declare! {
     /// `split_whitespace` never yields empty pieces, so `trim()` before it changes nothing.
-    TrimSplitWhitespace, "trim-before-split-whitespace", Strict, Warning, ["style"],
+    TrimSplitWhitespace, "trim-before-split-whitespace", All, Warning, ["style"],
     "a string is trimmed before `split_whitespace`, which skips leading and trailing whitespace anyway"
 }
 

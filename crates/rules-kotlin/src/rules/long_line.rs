@@ -12,7 +12,7 @@ impl LongLine {
     pub(crate) fn new() -> Self {
         Self(info_with(
             "long-line",
-            Tier::Strict,
+            Tier::All,
             &["style"],
             "a line is longer than the configured maximum",
             &[("max", 120, "the most characters a line may have")],

@@ -14,7 +14,7 @@ impl ElvisEmpty {
     pub(crate) fn new() -> Self {
         Self(info(
             "elvis-empty-default",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "`?: \"\"` or `?: emptyList()` spells out what `orEmpty()` does",

@@ -5,7 +5,7 @@ use crate::syntax::*;
 
 declare! {
     /// `0xDeadBeef` is harder to read and to search for than `0xDEADBEEF` or `0xdeadbeef`.
-    MixedCaseHex, "mixed-case-hex-literal", Strict, Warning, ["style"],
+    MixedCaseHex, "mixed-case-hex-literal", All, Warning, ["style"],
     "a hexadecimal literal mixes upper- and lowercase digits"
 }
 

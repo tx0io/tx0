@@ -6,7 +6,7 @@ use crate::syntax::*;
 declare! {
     /// `mod config { mod config { ... } }` or `mod config;` inside `config.rs` makes paths like
     /// `config::config::Settings`. The inner level usually adds nothing.
-    ModuleInception, "module-named-like-parent", Strict, Warning, ["style"],
+    ModuleInception, "module-named-like-parent", All, Warning, ["style"],
     "a module contains a module of the same name, as `foo::foo`"
 }
 

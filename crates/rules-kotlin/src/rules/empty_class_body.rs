@@ -12,7 +12,7 @@ impl EmptyClassBody {
     pub(crate) fn new() -> Self {
         Self(info(
             "empty-class-body",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a class, object or interface has an empty body `{}`",

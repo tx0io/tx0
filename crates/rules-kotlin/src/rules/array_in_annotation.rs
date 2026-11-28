@@ -14,7 +14,7 @@ impl ArrayInAnnotation {
     pub(crate) fn new() -> Self {
         Self(info(
             "array-call-in-annotation",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "an annotation argument uses `arrayOf(...)` where the literal `[...]` is allowed",

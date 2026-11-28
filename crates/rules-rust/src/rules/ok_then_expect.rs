@@ -6,7 +6,7 @@ use crate::syntax::*;
 declare! {
     /// `result.ok().expect("msg")` turns the error into `None` first, so the panic message lacks
     /// the error. `result.expect("msg")` prints it.
-    OkThenExpect, "ok-then-unwrap", Strict, Warning, ["style"],
+    OkThenExpect, "ok-then-unwrap", All, Warning, ["style"],
     "`.ok().unwrap()` or `.ok().expect()` throws away the error that `unwrap` would show"
 }
 

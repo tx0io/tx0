@@ -6,7 +6,7 @@ use crate::syntax::*;
 declare! {
     /// `Option::take` moves the value out and leaves `None`, which is the whole of
     /// `mem::replace(&mut opt, None)`.
-    ReplaceWithNone, "replace-option-with-none", Strict, Warning, ["style"],
+    ReplaceWithNone, "replace-option-with-none", All, Warning, ["style"],
     "`mem::replace(&mut x, None)` is what `x.take()` does"
 }
 

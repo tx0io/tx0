@@ -5,7 +5,7 @@ use crate::syntax::*;
 
 declare! {
     /// `x * -1` is `-x`.
-    MultiplyByMinusOne, "multiply-by-minus-one", Strict, Warning, ["style"],
+    MultiplyByMinusOne, "multiply-by-minus-one", All, Warning, ["style"],
     "a value is multiplied by -1 where the negation operator says it directly"
 }
 

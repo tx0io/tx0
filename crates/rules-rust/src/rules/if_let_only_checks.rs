@@ -6,7 +6,7 @@ use crate::syntax::*;
 declare! {
     /// `if let Some(_) = x`, `if let Ok(_) = r` and `if let None = x` bind nothing; `is_some()`,
     /// `is_ok()` and `is_none()` say the same.
-    IfLetOnlyChecks, "pattern-match-only-checks", Strict, Warning, ["style"],
+    IfLetOnlyChecks, "pattern-match-only-checks", All, Warning, ["style"],
     "`if let Some(_) = x` matches only to test the variant, which `x.is_some()` says"
 }
 

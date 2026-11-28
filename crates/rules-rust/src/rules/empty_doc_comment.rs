@@ -3,7 +3,7 @@ use tx0_rust::kind::*;
 
 declare! {
     /// A `///` with nothing after it renders as an empty paragraph and documents nothing.
-    EmptyDocComment, "empty-doc-comment", Strict, Warning, ["maintainability"],
+    EmptyDocComment, "empty-doc-comment", All, Warning, ["maintainability"],
     "a documentation comment is empty"
 }
 

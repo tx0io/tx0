@@ -6,7 +6,7 @@ use crate::syntax::*;
 declare! {
     /// `Option<String>` to `Option<&str>` is `as_deref()`; mapping by hand says the same at
     /// length.
-    AsDerefByHand, "as-deref-by-hand", Strict, Warning, ["style"],
+    AsDerefByHand, "as-deref-by-hand", All, Warning, ["style"],
     "`.as_ref().map(|s| s.as_str())` spells out `.as_deref()`"
 }
 

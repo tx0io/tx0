@@ -6,7 +6,7 @@ use crate::syntax::*;
 declare! {
     /// The message of `expect` is what the panic shows. An empty one gives the reader nothing,
     /// and hides that the author had something to say.
-    EmptyExpect, "expect-without-message", Strict, Warning, ["maintainability"],
+    EmptyExpect, "expect-without-message", All, Warning, ["maintainability"],
     "`expect(\"\")` panics with an empty message, which says less than `unwrap()`"
 }
 

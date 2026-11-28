@@ -6,7 +6,7 @@ use crate::syntax::*;
 declare! {
     /// Collections in Rust offer `is_empty()` next to `len()`; callers expect both, and
     /// `len() == 0` is a common source of style warnings in their code.
-    LenWithoutIsEmpty, "len-without-is-empty", Strict, Warning, ["style"],
+    LenWithoutIsEmpty, "len-without-is-empty", All, Warning, ["style"],
     "a public type has a public `len()` but no `is_empty()`"
 }
 

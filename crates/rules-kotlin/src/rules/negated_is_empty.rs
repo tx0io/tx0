@@ -14,7 +14,7 @@ impl NegatedIsEmpty {
     pub(crate) fn new() -> Self {
         Self(info(
             "negated-emptiness-check",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "`!x.isEmpty()` negates a check that has a positive form, `isNotEmpty()`",

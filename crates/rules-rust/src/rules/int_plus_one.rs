@@ -5,7 +5,7 @@ use crate::syntax::*;
 
 declare! {
     /// For integers, `x >= y + 1` is `x > y`, without the risk of overflow in `y + 1`.
-    IntPlusOne, "comparison-with-plus-one", Strict, Warning, ["style"],
+    IntPlusOne, "comparison-with-plus-one", All, Warning, ["style"],
     "`x >= y + 1` or `x - 1 >= y` adds one only to turn `>` into `>=`"
 }
 

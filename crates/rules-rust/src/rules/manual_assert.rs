@@ -6,7 +6,7 @@ use crate::syntax::*;
 declare! {
     /// An `if` whose only statement is a `panic!` is an assertion; `assert!` says so and reads
     /// as a precondition.
-    ManualAssert, "if-then-panic", Strict, Warning, ["style"],
+    ManualAssert, "if-then-panic", All, Warning, ["style"],
     "`if cond { panic!(...) }` spells out what `assert!(!cond, ...)` does"
 }
 

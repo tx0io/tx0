@@ -6,7 +6,7 @@ use crate::syntax::*;
 declare! {
     /// `let result = compute(); result` names a value for one line; the block can end with
     /// `compute()` itself.
-    LetAndReturn, "let-then-return", Strict, Warning, ["style"],
+    LetAndReturn, "let-then-return", All, Warning, ["style"],
     "a block binds a value with `let` only to return it on the next line"
 }
 

@@ -5,7 +5,7 @@ use crate::syntax::*;
 
 declare! {
     /// `!(a == b)` is `a != b`, and `!(a != b)` is `a == b`.
-    NegatedEquality, "negated-equality", Strict, Warning, ["style"],
+    NegatedEquality, "negated-equality", All, Warning, ["style"],
     "`!(a == b)` or `!(a != b)` negates a comparison that has a negated form"
 }
 

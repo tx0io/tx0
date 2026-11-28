@@ -13,7 +13,7 @@ impl EnumEntryNaming {
     pub(crate) fn new() -> Self {
         Self(info(
             "enum-entry-naming",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "an enum entry is named neither in upper case with underscores nor in upper camel case",

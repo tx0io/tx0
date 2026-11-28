@@ -12,7 +12,7 @@ impl IdentityLet {
     pub(crate) fn new() -> Self {
         Self(info(
             "let-returns-argument",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "`let { it }` returns its argument unchanged",

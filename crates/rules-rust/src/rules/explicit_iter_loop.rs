@@ -5,7 +5,7 @@ use crate::syntax::*;
 
 declare! {
     /// `for x in v.iter()` is `for x in &v`, and `for x in v.iter_mut()` is `for x in &mut v`.
-    ExplicitIterLoop, "explicit-iter-in-for", Strict, Warning, ["style"],
+    ExplicitIterLoop, "explicit-iter-in-for", All, Warning, ["style"],
     "a `for` loop calls `.iter()` or `.iter_mut()` where `&x` or `&mut x` iterates the same"
 }
 

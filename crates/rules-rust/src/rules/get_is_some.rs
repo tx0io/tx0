@@ -5,7 +5,7 @@ use crate::syntax::*;
 
 declare! {
     /// `contains_key` answers the question that `get(..).is_some()` asks through a detour.
-    GetIsSome, "get-then-is-some", Strict, Warning, ["style"],
+    GetIsSome, "get-then-is-some", All, Warning, ["style"],
     "`map.get(&k).is_some()` asks for a value only to check that the key exists, which `contains_key` says"
 }
 

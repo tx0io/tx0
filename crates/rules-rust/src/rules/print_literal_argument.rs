@@ -6,7 +6,7 @@ use crate::syntax::*;
 declare! {
     /// `println!("{}: {}", "name", value)` formats a constant through a placeholder; writing
     /// `println!("name: {}", value)` says the same with less to read.
-    PrintLiteralArgument, "literal-format-argument", Strict, Warning, ["style"],
+    PrintLiteralArgument, "literal-format-argument", All, Warning, ["style"],
     "a formatting macro is given a literal as an argument, which could be part of the format string"
 }
 

@@ -7,7 +7,7 @@ declare! {
     /// A `new()` that takes nothing is a default constructor; implementing `Default` as well
     /// lets the type work with `unwrap_or_default`, `#[derive(Default)]` on containing types and
     /// struct update syntax.
-    NewWithoutDefault, "new-without-default", Strict, Warning, ["style"],
+    NewWithoutDefault, "new-without-default", All, Warning, ["style"],
     "a public type has `new()` without arguments but does not implement `Default`"
 }
 

@@ -6,7 +6,7 @@ use crate::syntax::*;
 declare! {
     /// Two comparisons of the same value joined with `&&` are a range check. A range with
     /// `contains` names the bounds once and makes their inclusiveness visible.
-    ManualRangeContains, "range-check-by-hand", Strict, Warning, ["style"],
+    ManualRangeContains, "range-check-by-hand", All, Warning, ["style"],
     "`x >= a && x < b` checks a range by hand, which `(a..b).contains(&x)` says directly"
 }
 

@@ -14,7 +14,7 @@ impl ObjectForFunInterface {
     pub(crate) fn new() -> Self {
         Self(info(
             "object-instead-of-lambda",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "an object expression implements a single-method Java interface that a lambda could implement",

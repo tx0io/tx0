@@ -6,7 +6,7 @@ use crate::syntax::*;
 declare! {
     /// `10000000` takes counting to read; `10_000_000` does not. Decimal literals of more than
     /// six digits and hexadecimal ones of more than eight are reported.
-    UnreadableLiteral, "long-literal-without-separators", Strict, Warning, ["style"],
+    UnreadableLiteral, "long-literal-without-separators", All, Warning, ["style"],
     "a long integer literal has no `_` separators, so its magnitude is hard to read"
 }
 

@@ -14,7 +14,7 @@ impl ParameterNaming {
     pub(crate) fn new() -> Self {
         Self(info(
             "parameter-naming",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a function or constructor parameter is not named in lower camel case",

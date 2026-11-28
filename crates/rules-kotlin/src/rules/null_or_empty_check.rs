@@ -14,7 +14,7 @@ impl NullOrEmptyCheck {
     pub(crate) fn new() -> Self {
         Self(info(
             "null-or-empty-by-hand",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "`x == null || x.isEmpty()` spells out `isNullOrEmpty()`",

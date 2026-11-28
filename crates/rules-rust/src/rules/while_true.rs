@@ -6,7 +6,7 @@ use crate::syntax::*;
 declare! {
     /// `loop` is Rust's endless loop; the compiler also knows that code after it is only
     /// reached through `break`, which it does not for `while true`.
-    WhileTrue, "while-true", Strict, Warning, ["style"],
+    WhileTrue, "while-true", All, Warning, ["style"],
     "`while true` is written for an endless loop, which `loop` says"
 }
 

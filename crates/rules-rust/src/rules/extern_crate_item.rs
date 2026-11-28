@@ -5,7 +5,7 @@ declare! {
     /// Since the 2018 edition, dependencies from `Cargo.toml` are in scope without
     /// `extern crate`; `use` brings in macros as well. The declaration remains useful only for
     /// `alloc`, `test` and other crates that are not dependencies.
-    ExternCrateItem, "extern-crate-item", Strict, Warning, ["style"],
+    ExternCrateItem, "extern-crate-item", All, Warning, ["style"],
     "`extern crate` declares a dependency that the 2018 edition and later find without it"
 }
 

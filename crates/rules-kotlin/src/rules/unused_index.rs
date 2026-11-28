@@ -13,7 +13,7 @@ impl UnusedIndex {
     pub(crate) fn new() -> Self {
         Self(info(
             "indexed-loop-ignores-index",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "`forEachIndexed` or `mapIndexed` names the index `_`, which the plain function does without",

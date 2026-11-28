@@ -14,7 +14,7 @@ impl DeprecatedWithoutReplacement {
     pub(crate) fn new() -> Self {
         Self(info(
             "deprecated-without-replacement",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["maintainability"],
             "`@Deprecated` gives no `ReplaceWith`, so callers are not told what to use instead",

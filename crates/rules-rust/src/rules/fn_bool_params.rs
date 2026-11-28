@@ -6,7 +6,7 @@ use crate::syntax::*;
 declare! {
     /// `connect(true, false, true)` cannot be read without the signature. Two-state enums or a
     /// settings struct name each choice at the call.
-    FnBoolParams, "many-bool-parameters", Strict, Warning, ["maintainability"],
+    FnBoolParams, "many-bool-parameters", All, Warning, ["maintainability"],
     "a function takes three or more `bool` parameters, which callers pass as unnamed `true` and `false`"
 }
 

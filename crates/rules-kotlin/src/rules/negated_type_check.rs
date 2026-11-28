@@ -14,7 +14,7 @@ impl NegatedTypeCheck {
     pub(crate) fn new() -> Self {
         Self(info(
             "negated-is-or-in",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "`!(x is T)` or `!(x in c)` negates a check that has a negated form of its own",

@@ -5,7 +5,7 @@ use crate::syntax::*;
 
 declare! {
     /// `.map(|x| x.clone())` is `.cloned()`, and for `Copy` types `.copied()`.
-    MapCloneClosure, "map-to-clone", Strict, Warning, ["style"],
+    MapCloneClosure, "map-to-clone", All, Warning, ["style"],
     "`.map(|x| x.clone())` clones each element where `.cloned()` says it"
 }
 

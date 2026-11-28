@@ -6,7 +6,7 @@ use crate::syntax::*;
 declare! {
     /// Chaining `map` and `flatten` names two steps for one idea; `flat_map` for iterators and
     /// `filter_map` for options say it at once.
-    MapThenFlatten, "map-then-flatten", Strict, Warning, ["style"],
+    MapThenFlatten, "map-then-flatten", All, Warning, ["style"],
     "`.map(f).flatten()` is what `.flat_map(f)` or `.filter_map(f)` does in one step"
 }
 

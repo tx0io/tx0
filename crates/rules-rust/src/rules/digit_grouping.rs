@@ -6,7 +6,7 @@ use crate::syntax::*;
 declare! {
     /// `1_000_00` looks like a hundred thousand but is a hundred thousand only if one reads the
     /// digits; groups of equal size, `100_000`, are read at a glance.
-    DigitGrouping, "inconsistent-digit-grouping", Strict, Warning, ["style"],
+    DigitGrouping, "inconsistent-digit-grouping", All, Warning, ["style"],
     "the underscores of a number literal split its digits into groups of different sizes"
 }
 

@@ -6,7 +6,7 @@ use crate::syntax::*;
 declare! {
     /// Callers of a function that can fail need to know when it fails. The Rust API guidelines
     /// put that in an `# Errors` section of the documentation.
-    MissingErrorsDoc, "undocumented-errors", Strict, Warning, ["maintainability"],
+    MissingErrorsDoc, "undocumented-errors", All, Warning, ["maintainability"],
     "a documented public function returns `Result` but its documentation has no `# Errors` section"
 }
 

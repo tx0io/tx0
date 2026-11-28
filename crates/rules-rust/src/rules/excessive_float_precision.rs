@@ -6,7 +6,7 @@ use crate::syntax::*;
 declare! {
     /// An `f64` holds about 17 significant decimal digits and an `f32` about 9. Digits beyond
     /// that suggest a precision the value does not have.
-    ExcessiveFloatPrecision, "float-literal-too-precise", Strict, Warning, ["style"],
+    ExcessiveFloatPrecision, "float-literal-too-precise", All, Warning, ["style"],
     "a float literal has more digits than its type can hold, so the extra ones are lost"
 }
 

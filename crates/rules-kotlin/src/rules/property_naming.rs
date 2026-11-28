@@ -14,7 +14,7 @@ impl PropertyNaming {
     pub(crate) fn new() -> Self {
         Self(info(
             "property-naming",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a property of a class is not named in lower camel case",

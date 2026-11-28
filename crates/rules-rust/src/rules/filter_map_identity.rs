@@ -6,7 +6,7 @@ use crate::syntax::*;
 declare! {
     /// A closure that returns its argument unchanged turns `filter_map` and `flat_map` into
     /// `flatten`.
-    FilterMapIdentity, "flatten-by-identity-closure", Strict, Warning, ["style"],
+    FilterMapIdentity, "flatten-by-identity-closure", All, Warning, ["style"],
     "`filter_map(|x| x)` or `flat_map(|x| x)` passes each element through, which `flatten()` does"
 }
 

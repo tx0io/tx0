@@ -4,7 +4,7 @@ use tx0_rust::kind::*;
 declare! {
     /// Rust's naming guidelines treat acronyms as words in camel case: `HttpServer`, `Uuid`.
     /// Runs of capitals make the word boundaries hard to see.
-    UpperCaseAcronym, "upper-case-acronym-in-name", Strict, Warning, ["style"],
+    UpperCaseAcronym, "upper-case-acronym-in-name", All, Warning, ["style"],
     "a type name writes an acronym in capitals, as `HTTPServer`, against Rust's camel case convention"
 }
 

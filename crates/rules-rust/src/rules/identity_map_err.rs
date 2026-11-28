@@ -5,7 +5,7 @@ use crate::syntax::*;
 
 declare! {
     /// `.map_err(|e| e)` does nothing; it is usually left over from removing a conversion.
-    IdentityMapErr, "map-err-identity", Strict, Warning, ["style"],
+    IdentityMapErr, "map-err-identity", All, Warning, ["style"],
     "`map_err(|e| e)` maps an error to itself"
 }
 

@@ -3,7 +3,7 @@ use tx0_rust::kind::*;
 
 declare! {
     /// A function without a return type returns `()`; writing `-> ()` adds nothing.
-    UnitReturnType, "unit-return-type", Strict, Warning, ["style"],
+    UnitReturnType, "unit-return-type", All, Warning, ["style"],
     "a function declares `-> ()`, which is the default return type"
 }
 
