@@ -81,7 +81,9 @@ fn build_nodes(mut events: Vec<Event>, token_count: u32) -> (Vec<Node>, Vec<u32>
     builder.parents.reserve(events.len() / 2);
     let mut chain = Vec::new();
     for i in 0..events.len() {
-        match mem::replace(&mut events[i], Event::Nothing) {
+        // Events are read in place; only the `Start` events of a chain of forward parents,
+        // which come later, are cleared, so that they are not opened again.
+        match events[i] {
             Event::Start { kind, forward_parent: 0, token } => {
                 if kind != TOMBSTONE {
                     builder.open(kind, token);
