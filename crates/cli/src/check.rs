@@ -33,13 +33,20 @@ pub(crate) const BASELINE_FILE: &str = "tx0-baseline.txt";
 
 /// The packs and rules that ship with tx0.
 pub(crate) fn checker() -> Checker {
-    Checker::new(packs()).with_environment("c", tx0_c_rules::environment)
+    with_overlays(Checker::new(packs())).with_environment("c", tx0_c_rules::environment)
 }
 
 /// The packs and rules that ship with tx0, for a server that checks the same files again
 /// and again: analyses are kept in memory up to this many bytes.
 pub(crate) fn server_checker() -> Checker {
-    Checker::with_memory(packs(), SERVER_MEMORY).with_environment("c", tx0_c_rules::environment)
+    with_overlays(Checker::with_memory(packs(), SERVER_MEMORY))
+        .with_environment("c", tx0_c_rules::environment)
+}
+
+/// `checker` with the overlays that ship with tx0, whose rules look at files whatever their
+/// language.
+fn with_overlays(checker: Checker) -> Checker {
+    checker.with_overlay(tx0_secrets_rules::overlay())
 }
 
 fn packs() -> Vec<tx0_rule::LanguagePack> {
@@ -358,12 +365,14 @@ impl<'a> Tree<'a> {
         let ids = timed(self.context, "finding ids", || finding_ids(&all));
         let (positions, changed) =
             timed(self.context, "find positions", || find_positions(&self.root, &all, &report.contents));
+        let secrets = secret_spans(&all);
         Checked {
             report,
             all,
             ids,
             root: self.root.clone(),
             positions,
+            secrets,
             changed,
             scope,
             since: None,
@@ -460,16 +469,25 @@ fn find_positions(
 /// The texts of the files of a tree, read when asked for. Outputs ask for one file at a time,
 /// so a check with findings in every file does not hold every file. Positions come from the
 /// tables made after the check.
+///
+/// Outputs show the code findings point at, so the secrets that findings point at are
+/// masked in the texts given out here.
 #[derive(Debug)]
 pub(crate) struct FileTexts<'a> {
     root: &'a Path,
     positions: &'a PositionTables,
     contents: &'a BTreeMap<String, tx0_fingerprint::Fingerprint>,
+    secrets: &'a SecretSpans,
 }
 
 impl tx0_diagnostics::SourceTexts for FileTexts<'_> {
     fn text(&self, path: &str) -> Option<std::borrow::Cow<'_, str>> {
-        read_unchanged(self.root, path, self.contents).map(std::borrow::Cow::Owned)
+        let text = read_unchanged(self.root, path, self.contents)?;
+        let masked = self
+            .secrets
+            .get(path)
+            .and_then(|spans| tx0_diagnostics::mask_spans(&text, spans.iter().copied()));
+        Some(std::borrow::Cow::Owned(masked.unwrap_or(text)))
     }
 
     fn positions(&self, path: &str) -> Option<Positions<'_>> {
@@ -479,6 +497,18 @@ impl tx0_diagnostics::SourceTexts for FileTexts<'_> {
 
 /// The text of the file at `path` below `root`, if it is still the one with the fingerprint
 /// the check recorded in `contents`.
+/// The spans of the findings that point at secrets, by path.
+pub(crate) type SecretSpans = BTreeMap<String, Vec<tx0_diagnostics::Span>>;
+
+/// The spans of the findings of `findings` that point at secrets, by path.
+pub(crate) fn secret_spans(findings: &[Finding]) -> SecretSpans {
+    let mut spans = SecretSpans::new();
+    for finding in findings.iter().filter(|f| tx0_diagnostics::covers_secret(&f.rule)) {
+        spans.entry(finding.path.clone()).or_default().push(finding.span);
+    }
+    spans
+}
+
 fn read_unchanged(
     root: &Path,
     path: &str,
@@ -538,6 +568,8 @@ pub(crate) struct Checked {
     pub(crate) ids: Vec<String>,
     root: PathBuf,
     positions: PositionTables,
+    /// The secrets findings point at, which outputs mask.
+    secrets: SecretSpans,
     /// Files with findings that changed after they were checked: their spans would point to
     /// the wrong places, so their texts are not used.
     pub(crate) changed: BTreeSet<String>,
@@ -553,7 +585,12 @@ pub(crate) struct Checked {
 
 impl Checked {
     pub(crate) fn sources(&self) -> FileTexts<'_> {
-        FileTexts { root: &self.root, positions: &self.positions, contents: &self.report.contents }
+        FileTexts {
+            root: &self.root,
+            positions: &self.positions,
+            contents: &self.report.contents,
+            secrets: &self.secrets,
+        }
     }
 
     /// The text of a file of the tree, read now; empty if it cannot be read or is no longer
@@ -760,13 +797,13 @@ pub(crate) fn rules_listing_with(
     json: bool,
 ) -> Result<String, Error> {
     let config = load_config(root, checker)?;
-    // A rule runs on a file only if the file is configured for it and its pack handles the file.
-    let pack = path.and_then(|p| checker.packs().iter().find(|pack| pack.handles(p)));
+    // A rule runs on a file only if the file is configured for it and its pack or an overlay
+    // that handles the file brings it.
     let mut out = String::new();
     for rule in checker.catalog().rules() {
-        let runs = path.and_then(|p| resolve_rule(checker.catalog(), &config, p, &rule.id)).map(|e| {
-            e.enabled() && pack.is_some_and(|pack| pack.rules.iter().any(|r| r.info().id == rule.id))
-        });
+        let runs = path
+            .and_then(|p| Some((p, resolve_rule(checker.catalog(), &config, p, &rule.id)?)))
+            .map(|(p, e)| e.enabled() && checker.may_run(&rule.id, p));
         if json {
             let mut members = vec![
                 ("id".to_owned(), Value::String(rule.id.clone())),
