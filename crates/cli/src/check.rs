@@ -841,6 +841,7 @@ pub(crate) fn run(
         timed(context, "report key", || reuse::key(&tree, keyed, &target.scope, options))
     });
     if let Some(stored) = key.and_then(|key| timed(context, "load report", || reuse::load(&state, key))) {
+        reuse::drop_parts(&state);
         out.write_all(&stored.output).map_err(|e| Error::Io(PathBuf::from("<output>"), e))?;
         return stored.failed.map_or(Ok(()), |failed| Err(Error::Gate(failed)));
     }

@@ -106,7 +106,7 @@ pub(crate) fn load(state: &State, key: Fingerprint) -> Option<Stored> {
     let (head, rest) = split_line(&bytes)?;
     let head = std::str::from_utf8(head).ok()?.strip_prefix(HEADER)?;
     let (stored_key, record) = head.split_once(' ')?;
-    if stored_key != key.to_hex() || record != record_header(state)? {
+    if stored_key != key.to_hex() || record != main_record_header(state)? {
         return None;
     }
     let (verdict, output) = split_line(rest)?;
@@ -189,6 +189,17 @@ fn record_header(state: &State) -> Option<String> {
     if crate::last::part_path(&state.last).exists() {
         return None;
     }
+    main_record_header(state)
+}
+
+/// The first line of the last-run record itself, whatever checked parts are kept beside it.
+///
+/// A check of part of the tree, such as a hook, keeps its entries beside the record and
+/// leaves the record as it was. A report kept with that record is still the report of the
+/// whole tree while its key holds, which covers the content of every file: a check of the
+/// whole tree would write that same record and drop the parts, which is what
+/// [`drop_parts`] then does.
+fn main_record_header(state: &State) -> Option<String> {
     let mut file = fs::File::open(&state.last).ok()?;
     let mut buffer = [0u8; 128];
     let mut filled = 0;
@@ -202,6 +213,12 @@ fn record_header(state: &State) -> Option<String> {
     let (line, _) = split_line(&buffer[..filled])?;
     let hash = std::str::from_utf8(line).ok()?.strip_prefix(crate::last::HEADER)?;
     (!hash.is_empty() && !hash.contains(' ')).then(|| hash.to_owned())
+}
+
+/// Drops the entries of checked parts kept beside the last-run record, after a report kept
+/// with the record was taken: the record is then what a check of the whole tree writes.
+pub(crate) fn drop_parts(state: &State) {
+    let _ = fs::remove_file(crate::last::part_path(&state.last));
 }
 
 fn split_line(bytes: &[u8]) -> Option<(&[u8], &[u8])> {
