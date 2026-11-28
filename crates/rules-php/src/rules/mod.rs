@@ -74,11 +74,13 @@ mod boolean_literal_comparison;
 mod captured_variable_modified;
 mod case_terminated_by_semicolon;
 mod check_result_ignored;
+mod class_from_request;
 mod class_name_without_argument;
 mod class_named_method;
 mod closing_tag_at_end;
 mod code_from_request;
 mod collapsible_if;
+mod column_name_from_request;
 mod command_from_request;
 mod commented_out_code;
 mod comparison_result_as_one;
@@ -117,6 +119,7 @@ mod eval_call;
 mod exception_class_without_base;
 mod exit_in_function;
 mod fatal_user_error;
+mod fetch_url_from_request;
 mod file_length;
 mod final_private_method;
 mod finally_jump;
@@ -147,8 +150,10 @@ mod invalid_named_arguments;
 mod invalid_readonly_property;
 mod iso_year_with_month;
 mod jump_outside_loop;
+mod ldap_filter_from_request;
 mod legacy_octal_literal;
 mod literal_concatenation;
+mod log_from_request;
 mod long_array_syntax;
 mod loop_condition_never_changes;
 mod loop_runs_once;
@@ -159,7 +164,10 @@ mod loose_null_comparison;
 mod loose_search;
 mod low_precedence_assignment;
 mod magic_method_signature;
+mod mail_header_from_request;
+mod mass_assignment_from_request;
 mod method_count;
+mod method_from_request;
 mod metrics;
 mod mktime_without_arguments;
 mod nan_comparison;
@@ -168,6 +176,7 @@ mod nested_conditional;
 mod nested_named_function;
 mod nesting_depth;
 mod non_canonical_cast;
+mod option_name_from_request;
 mod optional_before_required;
 mod override_only_calls_parent;
 mod overwritten_assignment;
@@ -188,12 +197,15 @@ mod regex_for_literal;
 mod regex_from_request;
 mod removed_cast;
 mod removed_function;
+mod response_from_request;
 mod rethrow_only_catch;
 mod return_count;
 mod search_in_array_keys;
 mod self_assignment;
 mod self_outside_class;
 mod serializable_without_magic_methods;
+mod session_id_from_request;
+mod setting_from_request;
 mod sort_result_used;
 mod sql_from_request;
 mod static_property_via_instance;
@@ -225,6 +237,7 @@ mod unused_private_member;
 mod unused_private_method;
 mod unused_private_property;
 mod unused_variable;
+mod upload_client_name;
 mod uppercase_literal;
 mod value_returned_from_void;
 mod var_property;
@@ -234,6 +247,7 @@ mod weak_password_hash;
 mod world_writable_permission;
 mod wrong_loop_direction;
 mod xml_external_entities;
+mod xpath_from_request;
 
 /// Every rule of the pack.
 #[must_use]
@@ -249,6 +263,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
     rules.extend(classes());
     rules.extend(values());
     rules.extend(flow());
+    rules.extend(inputs());
     rules
 }
 
@@ -480,6 +495,26 @@ fn flow() -> Vec<Box<dyn Rule>> {
         Box::new(query_in_loop::QueryInLoop::new()),
         Box::new(unconditional_recursion::UnconditionalRecursion::new()),
         Box::new(jump_outside_loop::JumpOutsideLoop::new()),
+    ]
+}
+
+/// Request input reaching more kinds of dangerous calls.
+fn inputs() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(ldap_filter_from_request::LdapFilterFromRequest::new()),
+        Box::new(xpath_from_request::XpathFromRequest::new()),
+        Box::new(mail_header_from_request::MailHeaderFromRequest::new()),
+        Box::new(fetch_url_from_request::FetchUrlFromRequest::new()),
+        Box::new(upload_client_name::UploadClientName::new()),
+        Box::new(log_from_request::LogFromRequest::new()),
+        Box::new(session_id_from_request::SessionIdFromRequest::new()),
+        Box::new(class_from_request::ClassFromRequest::new()),
+        Box::new(method_from_request::MethodFromRequest::new()),
+        Box::new(mass_assignment_from_request::MassAssignmentFromRequest::new()),
+        Box::new(column_name_from_request::ColumnNameFromRequest::new()),
+        Box::new(option_name_from_request::OptionNameFromRequest::new()),
+        Box::new(response_from_request::ResponseFromRequest::new()),
+        Box::new(setting_from_request::SettingFromRequest::new()),
     ]
 }
 

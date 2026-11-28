@@ -589,7 +589,9 @@ finds and why it is precise.
 | `tx0/php:assert-string-code` | default | warning | bug | `assert` is given its condition as a string of code |
 | `tx0/php:autoload-function` | default | error | bug | a global `__autoload` function is declared |
 | `tx0/php:check-result-ignored` | default | error | bug, security, cwe-252 | the result of a check function is not used |
+| `tx0/php:class-from-request` | default | error | security, cwe-470 | a class to instantiate or call is chosen by request input |
 | `tx0/php:code-from-request` | default | error | security, cwe-94 | code or a function to call is taken from request input |
+| `tx0/php:column-name-from-request` | default | error | security, cwe-89 | a column name in a query is taken from request input |
 | `tx0/php:command-from-request` | default | error | security, cwe-78 | a shell command is built from request input |
 | `tx0/php:comparison-result-as-one` | default | warning | bug | the result of a string comparison function is compared with 1 or -1 |
 | `tx0/php:constant-assignment-condition` | default | warning | bug | a condition assigns a literal instead of comparing with it |
@@ -606,6 +608,7 @@ finds and why it is precise.
 | `tx0/php:echo-request-input` | default | error | security, cwe-79 | request input is printed into the page without escaping |
 | `tx0/php:enum-property` | default | error | bug | an enum declares a property |
 | `tx0/php:exception-class-without-base` | default | error | bug | a class named as an exception extends no other class |
+| `tx0/php:fetch-url-from-request` | default | error | security, cwe-918 | the server fetches a URL taken from request input |
 | `tx0/php:final-private-method` | default | warning | smell | a private method is declared `final` |
 | `tx0/php:finally-jump` | default | warning | bug | a finally block returns or jumps out, which discards an exception in flight |
 | `tx0/php:foreach-reference-reused` | default | error | bug | a `foreach` reference variable is reused as a value variable without `unset` |
@@ -624,10 +627,13 @@ finds and why it is precise.
 | `tx0/php:invalid-readonly-property` | default | error | bug | a readonly property has no type, a default value or is static |
 | `tx0/php:iso-year-with-month` | default | error | bug | a date format combines the ISO week year with a month or day |
 | `tx0/php:jump-outside-loop` | default | error | bug | `break` or `continue` has no loop to leave at that level |
+| `tx0/php:ldap-filter-from-request` | default | error | security, cwe-90 | an LDAP filter or base is built from request input |
 | `tx0/php:loop-condition-never-changes` | default | error | bug | nothing in a `while` loop changes the variables of its condition |
 | `tx0/php:loose-hash-comparison` | default | error | bug, security, cwe-697 | a hash is compared with `==` or `!=` |
 | `tx0/php:low-precedence-assignment` | default | warning | bug | an assignment is combined with `and`, `or` or `xor`, which bind more loosely than `=` |
 | `tx0/php:magic-method-signature` | default | error | bug | a magic method is declared with a signature PHP does not accept |
+| `tx0/php:mail-header-from-request` | default | error | security, cwe-93 | mail headers or sendmail options are built from request input |
+| `tx0/php:method-from-request` | default | error | security, cwe-470 | a method to call is chosen by request input |
 | `tx0/php:mktime-without-arguments` | default | error | bug | `mktime` or `gmmktime` is called without arguments |
 | `tx0/php:nan-comparison` | default | error | bug | a value is compared with `NAN`, which equals nothing |
 | `tx0/php:negation-before-comparison` | default | error | bug | `!` applies to the left operand of a comparison instead of the comparison |
@@ -639,8 +645,10 @@ finds and why it is precise.
 | `tx0/php:regex-eval-modifier` | default | error | bug, security, cwe-95 | a preg_replace pattern uses the removed modifier that evaluates the replacement as code |
 | `tx0/php:removed-cast` | default | error | bug | a cast is used that PHP 8 removed |
 | `tx0/php:removed-function` | default | error | bug | a function is called that current PHP versions no longer have |
+| `tx0/php:response-from-request` | default | error | security, cwe-79 | a response body is built from request input without escaping |
 | `tx0/php:self-assignment` | default | warning | bug | a variable is assigned to itself |
 | `tx0/php:self-outside-class` | default | error | bug | `self`, `static` or `parent` is used outside a class |
+| `tx0/php:setting-from-request` | default | error | security, cwe-15 | a PHP setting or environment variable is set from request input |
 | `tx0/php:sort-result-used` | default | warning | bug | the boolean result of an in-place sort is used as if it were the sorted array |
 | `tx0/php:sql-from-request` | default | error | security, cwe-89 | an SQL query is built from request input |
 | `tx0/php:static-property-via-instance` | default | error | bug | a static property is accessed through `$this->` |
@@ -660,10 +668,12 @@ finds and why it is precise.
 | `tx0/php:unreachable-code` | default | warning | bug | a statement follows a return, throw, exit, break or continue in the same block |
 | `tx0/php:unserialize-from-request` | default | error | security, cwe-502 | request input is unserialized |
 | `tx0/php:unthrown-exception` | default | warning | bug | an exception is created and dropped without being thrown |
+| `tx0/php:upload-client-name` | default | error | security, cwe-434 | an uploaded file is stored under the name the client sent |
 | `tx0/php:value-returned-from-void` | default | error | bug | a function declared `void` or `never` returns |
 | `tx0/php:variables-from-request` | default | error | security, cwe-621 | request input chooses the names of variables |
 | `tx0/php:weak-cipher` | default | error | security, cwe-327 | data is encrypted with a broken cipher or in ECB mode |
 | `tx0/php:wrong-loop-direction` | default | warning | bug | a for loop's update moves its counter away from the bound of its condition |
+| `tx0/php:xpath-from-request` | default | error | security, cwe-643 | an XPath expression is built from request input |
 | `tx0/php:array-merge-in-loop` | recommended | warning | performance | an array is rebuilt with `array_merge` on every iteration of a loop |
 | `tx0/php:backtick-shell-operator` | recommended | warning | maintainability, security | a shell command is run with backticks |
 | `tx0/php:captured-variable-modified` | recommended | warning | bug | a variable captured by value is updated inside the closure |
@@ -688,9 +698,12 @@ finds and why it is precise.
 | `tx0/php:implicit-nullable-parameter` | recommended | warning | maintainability | a parameter's type is nullable only through its `null` default |
 | `tx0/php:include-from-request` | recommended | error | security, cwe-98 | a file to include is chosen by request input |
 | `tx0/php:infinite-loop` | recommended | warning | bug | a loop with a constant true condition has no way out |
+| `tx0/php:log-from-request` | recommended | warning | security, cwe-117 | request input is written to a log as it is |
 | `tx0/php:loop-runs-once` | recommended | warning | bug | a loop body always leaves the loop in its first iteration |
+| `tx0/php:mass-assignment-from-request` | recommended | warning | security, cwe-915 | all request fields are written to a model at once |
 | `tx0/php:nested-named-function` | recommended | warning | bug | a named function is declared inside another function |
 | `tx0/php:non-canonical-cast` | recommended | warning | maintainability | a cast is written with a long name that PHP 8.5 deprecates |
+| `tx0/php:option-name-from-request` | recommended | warning | security, cwe-15 | the name of a setting to change is taken from request input |
 | `tx0/php:optional-before-required` | recommended | warning | bug | a parameter with a default comes before one without, so the default is never used |
 | `tx0/php:override-only-calls-parent` | recommended | warning | smell | a method only calls the parent method of the same name |
 | `tx0/php:path-from-request` | recommended | warning | security, cwe-22 | a file path or URL is taken from request input |
@@ -703,6 +716,7 @@ finds and why it is precise.
 | `tx0/php:rethrow-only-catch` | recommended | warning | smell | a catch block only rethrows what it caught |
 | `tx0/php:search-in-array-keys` | recommended | warning | performance | `in_array` searches the result of `array_keys` or `array_values` |
 | `tx0/php:serializable-without-magic-methods` | recommended | warning | maintainability | a class implements `Serializable` without `__serialize` and `__unserialize` |
+| `tx0/php:session-id-from-request` | recommended | warning | security, cwe-384 | the session id is set from request input |
 | `tx0/php:switch-fallthrough` | recommended | warning | bug | a case with statements falls through into the next case |
 | `tx0/php:throw-in-destructor` | recommended | warning | bug | an exception is thrown from a destructor |
 | `tx0/php:unused-captured-variable` | recommended | warning | smell | a variable captured by a closure's `use` is never used in it |
