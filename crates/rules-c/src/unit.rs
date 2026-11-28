@@ -31,6 +31,18 @@
 //! Without either file there is no environment, and every file is read as written only.
 //! Headers are never viewed as units.
 //!
+//! # C++
+//!
+//! The same machinery views the C++ sources of a tree for the C++ pack, through
+//! [`cpp_environment`]: `.cc`, `.cpp`, `.cxx` and `.c++` files, preprocessed as C++ (see
+//! [`tx0_c_preprocess::Config::is_cplusplus`]). The flags of `compile_flags.txt` count as
+//! those of a C++ compiler. The C++ standard library of the machine comes first: the
+//! newest libstdc++ under `/usr/include/c++`, or else libc++ in `/usr/include/c++/v1`.
+//! Where the machine has neither, the libc++ headers that come with tx0 are searched,
+//! and with them musl's, for which they are configured, in place of the machine's C library.
+//! The pack parses the expanded text with its own parser; this module gives it the text and
+//! the map back to the file ([`UnitView`]).
+//!
 //! # What the rules get
 //!
 //! Preprocessing yields the tokens of the whole unit, headers included. Of those, the view
@@ -75,7 +87,7 @@ use std::rc::Rc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 
-use tx0_c_preprocess::builtin::{BUILTIN_INCLUDE, BUNDLES, MUSL_INCLUDE};
+use tx0_c_preprocess::builtin::{BUILTIN_INCLUDE, BUNDLES, LIBCXX_INCLUDE, MUSL_INCLUDE};
 use tx0_c_preprocess::{Config, Profile, Session, Severity, read_compile_commands};
 use tx0_fingerprint::{Fingerprint, StableHasher};
 use tx0_rule::{Context, Environment, Report, View};
@@ -88,10 +100,41 @@ const SESSIONS: usize = 4;
 /// and cache of headers hold.
 const UNITS_PER_SESSION: u32 = 16;
 
+/// The language of the units an environment views.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Language {
+    C,
+    Cpp,
+}
+
+impl Language {
+    /// Whether a file is a source file of the language.
+    fn covers(self, path: &str) -> bool {
+        let Some(extension) = Path::new(path).extension().and_then(|e| e.to_str()) else { return false };
+        match self {
+            Self::C => extension.eq_ignore_ascii_case("c"),
+            Self::Cpp => matches!(extension, "cc" | "cpp" | "cxx" | "c++"),
+        }
+    }
+}
+
 /// The environment of a tree, if it has `compile_commands.json` or `compile_flags.txt`.
 #[must_use]
 pub fn environment(root: &Path) -> Option<Box<dyn Environment>> {
     environment_on(root, Path::new("/"))
+}
+
+/// The environment of the C++ sources of a tree, as [`environment`] is for C.
+#[must_use]
+pub fn cpp_environment(root: &Path) -> Option<Box<dyn Environment>> {
+    cpp_environment_on(root, Path::new("/"))
+}
+
+/// The environment of the C++ sources of a tree as on the machine at `machine`, as
+/// [`environment_on`] is for C.
+#[must_use]
+pub fn cpp_environment_on(root: &Path, machine: &Path) -> Option<Box<dyn Environment>> {
+    environment_for(root, machine, Language::Cpp)
 }
 
 /// The environment of a tree as on a machine whose file system starts at `machine`: which
@@ -99,8 +142,12 @@ pub fn environment(root: &Path) -> Option<Box<dyn Environment>> {
 /// the unit is preprocessed with the headers that come with tx0 only.
 #[must_use]
 pub fn environment_on(root: &Path, machine: &Path) -> Option<Box<dyn Environment>> {
+    environment_for(root, machine, Language::C)
+}
+
+fn environment_for(root: &Path, machine: &Path, language: Language) -> Option<Box<dyn Environment>> {
     let mut profile = Profile::gcc();
-    let (dirs, fallback) = system_dirs(&profile.system_dirs, machine);
+    let (dirs, fallback) = system_dirs(&profile.system_dirs, machine, language);
     profile.system_dirs = dirs;
     let profile = Arc::new(profile);
     let profile_text = profile.to_text();
@@ -112,16 +159,22 @@ pub fn environment_on(root: &Path, machine: &Path) -> Option<Box<dyn Environment
         free: Condvar::new(),
         fallback,
         bundled_views: AtomicUsize::new(0),
+        language,
+    };
+    let domain = match language {
+        Language::C => "c",
+        Language::Cpp => "c++",
     };
     for place in ["compile_commands.json", "build/compile_commands.json"] {
         let Ok(text) = std::fs::read_to_string(root.join(place)) else { continue };
         let Ok(commands) = read_compile_commands(&text) else { continue };
         for command in commands {
             let Some(path) = relative(root, &command.path()) else { continue };
-            if units.commands.contains_key(&path) {
+            if units.commands.contains_key(&path) || !language.covers(&path) {
                 continue;
             }
             let mut hasher = StableHasher::new("tx0 c unit command v1");
+            hasher.write(&domain);
             hasher.write(&profile_text);
             hasher.write(&command.directory.to_string_lossy().into_owned());
             hasher.write(&command.arguments);
@@ -132,9 +185,13 @@ pub fn environment_on(root: &Path, machine: &Path) -> Option<Box<dyn Environment
     }
     if units.commands.is_empty() {
         let text = std::fs::read_to_string(root.join("compile_flags.txt")).ok()?;
-        let args: Vec<String> =
+        let mut args: Vec<String> =
             text.lines().map(str::trim).filter(|l| !l.is_empty()).map(str::to_owned).collect();
+        if language == Language::Cpp && !args.iter().any(|a| a.starts_with("-x")) {
+            args.insert(0, "-xc++".to_owned());
+        }
         let mut hasher = StableHasher::new("tx0 c unit flags v1");
+        hasher.write(&domain);
         hasher.write(&profile_text);
         hasher.write(&args);
         let config = Config::from_args(profile, &args, root);
@@ -144,11 +201,11 @@ pub fn environment_on(root: &Path, machine: &Path) -> Option<Box<dyn Environment
 }
 
 /// The system directories in the order of the [module documentation](self), looked up on
-/// the machine whose file system starts at `machine`, and whether the bundled C library
-/// headers had to be added. GCC's own directory, `/usr/lib/gcc/<machine>/<version>/include`,
+/// the machine whose file system starts at `machine`, and whether bundled library headers
+/// had to be added: musl's for C, libc++'s and musl's for C++. GCC's own directory, `/usr/lib/gcc/<machine>/<version>/include`,
 /// is the profile's version if installed and else that of the newest version installed;
 /// the compiler headers of tx0 follow it.
-fn system_dirs(dirs: &[PathBuf], machine: &Path) -> (Vec<PathBuf>, bool) {
+fn system_dirs(dirs: &[PathBuf], machine: &Path, language: Language) -> (Vec<PathBuf>, bool) {
     let on = |dir: &Path| machine.join(dir.strip_prefix("/").unwrap_or(dir));
     let builtin = PathBuf::from(BUILTIN_INCLUDE);
     let mut out = Vec::new();
@@ -183,11 +240,52 @@ fn system_dirs(dirs: &[PathBuf], machine: &Path) -> (Vec<PathBuf>, bool) {
     if !out.contains(&builtin) {
         out.insert(0, builtin);
     }
+    if language == Language::Cpp {
+        let cpp = cpp_library_dirs(machine);
+        if cpp.is_empty() {
+            // The bundled libc++ is configured for musl, which therefore stands in for the
+            // machine's C library.
+            out.retain(|dir| dir.starts_with("<tx0>") || dir.starts_with("/usr/lib/gcc"));
+            out.insert(0, PathBuf::from(LIBCXX_INCLUDE));
+            out.push(PathBuf::from(MUSL_INCLUDE));
+            return (out, true);
+        }
+        out.splice(0..0, cpp);
+    }
     let library = out.iter().any(|dir| on(dir).join("stdlib.h").is_file());
     if !library {
         out.push(PathBuf::from(MUSL_INCLUDE));
     }
     (out, !library)
+}
+
+/// The directories of the machine's C++ standard library: the newest libstdc++ under
+/// `/usr/include/c++` with its target directory and `backward`, or else libc++.
+fn cpp_library_dirs(machine: &Path) -> Vec<PathBuf> {
+    let base = Path::new("/usr/include/c++");
+    let on = |dir: &Path| machine.join(dir.strip_prefix("/").unwrap_or(dir));
+    let newest = std::fs::read_dir(on(base)).ok().and_then(|entries| {
+        entries
+            .filter_map(Result::ok)
+            .filter(|e| e.path().join("vector").is_file())
+            .filter_map(|e| {
+                let name = e.file_name().to_string_lossy().into_owned();
+                let key: Vec<u32> = name.split('.').map(str::parse).collect::<Result<_, _>>().ok()?;
+                Some((key, name))
+            })
+            .max()
+    });
+    if let Some((_, version)) = newest {
+        let mut out = vec![base.join(&version)];
+        let target = Path::new("/usr/include/x86_64-linux-gnu/c++").join(&version);
+        if on(&target).is_dir() {
+            out.push(target);
+        }
+        out.push(base.join(&version).join("backward"));
+        return out;
+    }
+    let libcxx = base.join("v1");
+    if on(&libcxx).join("vector").is_file() { vec![libcxx] } else { Vec::new() }
 }
 
 /// The path of a file relative to the root, with `/` between parts, if it is inside.
@@ -215,11 +313,12 @@ struct Units {
     fallback: bool,
     /// Units preprocessed so far with the bundled C library headers.
     bundled_views: AtomicUsize,
+    language: Language,
 }
 
 impl Units {
     fn setup(&self, path: &str) -> Option<&Setup> {
-        if !crate::rules::has_extension(path, "c") {
+        if !self.language.covers(path) {
             return None;
         }
         self.commands.get(path).or(self.flags.as_ref())
@@ -257,14 +356,20 @@ impl Environment for Units {
         if units == 0 {
             return Vec::new();
         }
-        let musl = BUNDLES
-            .iter()
-            .find(|b| b.dir == MUSL_INCLUDE)
-            .map_or(String::new(), |b| format!(" {}", b.version));
-        vec![format!(
-            "C: this machine has no C library headers; {units} {} preprocessed with the headers of musl{musl} that come with tx0",
-            if units == 1 { "file was" } else { "files were" }
-        )]
+        let version = |dir: &str| {
+            BUNDLES.iter().find(|b| b.dir == dir).map_or(String::new(), |b| format!(" {}", b.version))
+        };
+        let files = if units == 1 { "file was" } else { "files were" };
+        let musl = version(MUSL_INCLUDE);
+        vec![match self.language {
+            Language::C => format!(
+                "C: this machine has no C library headers; {units} {files} preprocessed with the headers of musl{musl} that come with tx0"
+            ),
+            Language::Cpp => format!(
+                "C++: this machine has no C++ standard library headers; {units} {files} preprocessed with the headers of libc++{} and musl{musl} that come with tx0",
+                version(LIBCXX_INCLUDE)
+            ),
+        }]
     }
 
     fn view(&self, path: &str, text: &str) -> Option<View> {
@@ -311,7 +416,7 @@ fn includes(text: &str) -> bool {
 /// The tokens of a unit that appear in its main file, as text, with where each stands in
 /// the file. See the [module documentation](self).
 #[derive(Debug)]
-pub(crate) struct UnitView {
+pub struct UnitView {
     text: String,
     /// The offset in `text` of each token.
     starts: Vec<u32>,
@@ -319,6 +424,9 @@ pub(crate) struct UnitView {
     origins: Vec<(u32, u32)>,
     /// Whether macro replacement put each token in place.
     expanded: Vec<bool>,
+    /// Whether each token is spelled in the file, as those of macro arguments are, rather
+    /// than in a macro's body.
+    in_file: Vec<bool>,
     /// The functions that declarations anywhere in the unit say do not return.
     pub(crate) noreturn: Vec<Vec<u8>>,
     /// Operators with side effects that macros put in place more than once.
@@ -358,6 +466,7 @@ impl UnitView {
         let bytes = text.as_bytes();
         let mut origins = Vec::with_capacity(unit.tokens.len());
         let mut expanded = Vec::with_capacity(unit.tokens.len());
+        let mut in_file = Vec::with_capacity(unit.tokens.len());
         let mut effects: Vec<(u32, usize)> = Vec::new();
         for (i, token) in unit.tokens.iter().enumerate() {
             let spelling = unit.spelling(session, i);
@@ -380,6 +489,7 @@ impl UnitView {
             };
             origins.push(origin);
             expanded.push(unit.map.step(token.loc).is_some());
+            in_file.push(spelling.file == Some(main));
         }
         // An operator with a side effect, written once in a macro's argument and put in
         // place more than once by the macro.
@@ -407,6 +517,7 @@ impl UnitView {
             starts: rendered.starts,
             origins,
             expanded,
+            in_file,
             noreturn,
             repeated,
         }
@@ -471,13 +582,6 @@ impl<'a> Expanded<'a> {
         &self.parsed.tree
     }
 
-    /// The token indexes of the expanded text that a byte range covers.
-    fn tokens(&self, start: u32, end: u32) -> std::ops::Range<usize> {
-        let first = self.view.starts.partition_point(|&s| s < start);
-        let last = self.view.starts.partition_point(|&s| s < end);
-        first..last.max(first)
-    }
-
     /// Where a node of the expanded tree stands in the file: the range from the first to
     /// the last place its tokens stand at, and whether macro replacement put any of them in
     /// place.
@@ -488,12 +592,7 @@ impl<'a> Expanded<'a> {
 
     /// Where a byte range of the expanded text stands in the file, as [`Expanded::origin`].
     pub(crate) fn origin_of(&self, start: u32, end: u32) -> Option<(u32, u32, bool)> {
-        let tokens = self.tokens(start, end);
-        let origins = self.view.origins.get(tokens.clone())?;
-        let start = origins.iter().map(|o| o.0).min()?;
-        let end = origins.iter().map(|o| o.1).max()?;
-        let expanded = self.view.expanded[tokens].iter().any(|e| *e);
-        Some((start, end, expanded))
+        self.view.origin_of(start, end)
     }
 
     /// The offset in the expanded text of a token.
@@ -524,7 +623,8 @@ impl<'a> Expanded<'a> {
 }
 
 /// The smallest node that contains a byte range.
-pub(crate) fn covering(root: SyntaxNode<'_>, start: u32, end: u32) -> Option<SyntaxNode<'_>> {
+#[must_use]
+pub fn covering(root: SyntaxNode<'_>, start: u32, end: u32) -> Option<SyntaxNode<'_>> {
     let mut node = root;
     if !(node.text_range().start <= start && end <= node.text_range().end) {
         return None;
@@ -535,6 +635,55 @@ pub(crate) fn covering(root: SyntaxNode<'_>, start: u32, end: u32) -> Option<Syn
         node = child;
     }
     Some(node)
+}
+
+impl UnitView {
+    /// The view of a file a rule is checking, if it has one that holds a translation unit.
+    #[must_use]
+    pub fn of<'a>(cx: &Context<'a>) -> Option<&'a Self> {
+        cx.view()?.downcast_ref::<Self>()
+    }
+
+    /// The expanded text, for the pack's parser.
+    #[must_use]
+    pub fn text(&self) -> &str {
+        &self.text
+    }
+
+    /// The functions that declarations anywhere in the unit, headers included, say do not
+    /// return.
+    #[must_use]
+    pub fn noreturn(&self) -> &[Vec<u8>] {
+        &self.noreturn
+    }
+
+    /// Whether every token of a byte range of the expanded text is spelled in the file:
+    /// written there, or in the arguments of a macro use, not in the body of a macro.
+    #[must_use]
+    pub fn written(&self, start: u32, end: u32) -> bool {
+        let tokens = self.token_range(start, end);
+        !tokens.is_empty() && self.in_file.get(tokens).is_some_and(|t| t.iter().all(|w| *w))
+    }
+
+    /// The token indexes of the expanded text that a byte range covers.
+    fn token_range(&self, start: u32, end: u32) -> std::ops::Range<usize> {
+        let first = self.starts.partition_point(|&s| s < start);
+        let last = self.starts.partition_point(|&s| s < end);
+        first..last.max(first)
+    }
+
+    /// Where a byte range of the expanded text stands in the file: the range from the first
+    /// to the last place its tokens stand at, and whether macro replacement put any of them
+    /// in place.
+    #[must_use]
+    pub fn origin_of(&self, start: u32, end: u32) -> Option<(u32, u32, bool)> {
+        let tokens = self.token_range(start, end);
+        let origins = self.origins.get(tokens.clone())?;
+        let start = origins.iter().map(|o| o.0).min()?;
+        let end = origins.iter().map(|o| o.1).max()?;
+        let expanded = self.expanded[tokens].iter().any(|e| *e);
+        Some((start, end, expanded))
+    }
 }
 
 /// Whether a view holds a translation unit, rather than standing for a file whose
@@ -556,7 +705,7 @@ mod tests {
 
     use tx0_c_preprocess::builtin::{BUILTIN_INCLUDE, MUSL_INCLUDE};
 
-    use super::system_dirs;
+    use super::{Language, system_dirs};
 
     #[test]
     fn headers_of_the_machine_come_first_and_the_bundled_ones_fill_in() {
@@ -580,18 +729,21 @@ mod tests {
 
         // A GCC of another version and a directory of the C library without stdlib.h.
         let expected = vec![newest, builtin.clone(), usr.clone(), musl.clone()];
-        assert_eq!(system_dirs(&dirs, &machine), (expected, true));
+        assert_eq!(system_dirs(&dirs, &machine, Language::C), (expected, true));
 
         // The profile's GCC and a C library.
         std::fs::create_dir_all(machine.join("usr/lib/gcc/x86_64-linux-gnu/15/include")).expect("create");
         std::fs::write(machine.join("usr/include/stdlib.h"), "").expect("write");
-        assert_eq!(system_dirs(&dirs, &machine), (vec![gcc, builtin.clone(), usr.clone()], false));
+        assert_eq!(
+            system_dirs(&dirs, &machine, Language::C),
+            (vec![gcc, builtin.clone(), usr.clone()], false)
+        );
 
         // Nothing at all.
         let empty = machine.join("empty");
         std::fs::create_dir_all(&empty).expect("create");
-        assert_eq!(system_dirs(&dirs, &empty), (vec![builtin.clone(), musl], true));
-        assert_eq!(system_dirs(&dirs[1..], &machine), (vec![builtin, usr], false));
+        assert_eq!(system_dirs(&dirs, &empty, Language::C), (vec![builtin.clone(), musl], true));
+        assert_eq!(system_dirs(&dirs[1..], &machine, Language::C), (vec![builtin, usr], false));
         let _ = std::fs::remove_dir_all(&machine);
     }
 }

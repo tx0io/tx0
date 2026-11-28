@@ -33,7 +33,9 @@ pub(crate) const BASELINE_FILE: &str = "tx0-baseline.txt";
 
 /// The packs and rules that ship with tx0.
 pub(crate) fn checker() -> Checker {
-    with_overlays(Checker::new(packs())).with_environment("c", tx0_c_rules::environment)
+    with_overlays(Checker::new(packs()))
+        .with_environment("c", tx0_c_rules::environment)
+        .with_environment("cpp", tx0_cpp_rules::environment)
 }
 
 /// The packs and rules that ship with tx0, for a server that checks the same files again
@@ -41,6 +43,7 @@ pub(crate) fn checker() -> Checker {
 pub(crate) fn server_checker() -> Checker {
     with_overlays(Checker::with_memory(packs(), SERVER_MEMORY))
         .with_environment("c", tx0_c_rules::environment)
+        .with_environment("cpp", tx0_cpp_rules::environment)
 }
 
 /// `checker` with the overlays that ship with tx0, whose rules look at files whatever their

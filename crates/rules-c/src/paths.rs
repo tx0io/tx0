@@ -11,6 +11,9 @@
 //! of the same values with the same operator are the same condition, and `a != b`,
 //! `a >= b` and `!(a < b)` are the negations of `a == b` and `a < b`.
 //!
+//! The analysis serves the C++ pack too, whose lowering gives `delete` the name
+//! `operator delete`.
+//!
 //! Facts:
 //!
 //! - **Null.** A value is null by a null constant, the literal `0`, or the test that
@@ -43,7 +46,7 @@ pub(crate) const MAX_DISJUNCTS: usize = 4;
 
 /// What a released or owned value is.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
-pub(crate) enum Resource {
+pub enum Resource {
     Memory,
     File,
     Pipe,
@@ -150,7 +153,7 @@ impl Disjunct {
 
 /// The disjuncts at a point; none means the point is not reached.
 #[derive(Clone, PartialEq, Eq, Hash, Debug, Default)]
-pub(crate) struct State {
+pub struct State {
     pub(crate) disjuncts: Vec<Disjunct>,
 }
 
@@ -212,9 +215,12 @@ const ALLOCATORS: &[(&str, Resource)] = &[
     ("fdopendir", Resource::Directory),
 ];
 
-/// Functions that release their first argument.
+/// Functions that release their first argument. The C++ pack lowers `delete p` and
+/// `delete[] p` as calls of `operator delete` and `operator delete[]`.
 const RELEASERS: &[(&str, Resource)] = &[
     ("free", Resource::Memory),
+    ("operator delete", Resource::Memory),
+    ("operator delete[]", Resource::Memory),
     ("fclose", Resource::File),
     ("pclose", Resource::Pipe),
     ("closedir", Resource::Directory),
@@ -322,7 +328,7 @@ pub(crate) const READERS: &[&str] = &[
 ];
 
 /// Whether the analysis knows what a function of the C library does with its arguments.
-pub(crate) fn models(name: &str) -> bool {
+pub fn models(name: &str) -> bool {
     static NAMES: std::sync::OnceLock<Vec<&'static str>> = std::sync::OnceLock::new();
     let names = NAMES.get_or_init(|| {
         let mut all: Vec<&'static str> = ALLOCATORS.iter().chain(RELEASERS).map(|(n, _)| *n).collect();
@@ -717,7 +723,7 @@ impl Analysis for PathAnalysis<'_, '_> {
 
 /// The facts of a body at every point, for rules to visit.
 #[derive(Debug)]
-pub(crate) struct Paths<'b> {
+pub struct Paths<'b> {
     pub(crate) facts: Facts<'b>,
     results: Results<State>,
 }
@@ -733,13 +739,15 @@ pub(crate) enum Point<'p> {
 
 impl<'b> Paths<'b> {
     /// Solves the analysis for a body; `None` if it does not finish within its limits.
-    pub(crate) fn solve(body: &Body) -> Option<Results<State>> {
+    #[must_use]
+    pub fn solve(body: &Body) -> Option<Results<State>> {
         let facts = Facts::new(body);
         let results = solve(&PathAnalysis { facts: &facts }, body, Limits::default());
         results.complete.then_some(results)
     }
 
-    pub(crate) fn from_parts(body: &'b Body, results: Results<State>) -> Self {
+    #[must_use]
+    pub fn from_parts(body: &'b Body, results: Results<State>) -> Self {
         Self { facts: Facts::new(body), results }
     }
 
@@ -782,7 +790,7 @@ pub(crate) fn leaked(facts: &Facts<'_>, d: &Disjunct, values: &[ValueId]) -> Vec
 
 /// What the path-sensitive rules report, found in one pass over a body.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) enum Event {
+pub enum Event {
     /// A dereference of a value that is null on some paths, or on all.
     NullDeref { span: Span, name: String, always: bool },
     /// A dereference of released memory or a closed stream, or passing it to a function of
@@ -801,7 +809,8 @@ pub(crate) enum Event {
 /// Whether anything in a body can lead to an event: an undefined constant, a null
 /// constant or a comparison with one, a test of a value alone, or a call that allocates or
 /// releases.
-pub(crate) fn worth_solving(body: &Body) -> bool {
+#[must_use]
+pub fn worth_solving(body: &Body) -> bool {
     let zero = |v: ValueId| matches!(body.constant(v), Some(Constant::Null | Constant::Int(0)));
     let modelled = |sym: tx0_ir::Sym| {
         let name = body.symbol(sym);
@@ -930,7 +939,8 @@ fn site_span(body: &Body, site: u32) -> Option<Span> {
 impl<'b> Paths<'b> {
     /// The events of the body, in block and instruction order.
     #[allow(clippy::too_many_lines, reason = "one pass for every kind of event")]
-    pub(crate) fn events(&self, body: &'b Body) -> Vec<Event> {
+    #[must_use]
+    pub fn events(&self, body: &'b Body) -> Vec<Event> {
         let facts = &self.facts;
         let mut out = Vec::new();
         let mut undefined_seen: Vec<ValueId> = Vec::new();

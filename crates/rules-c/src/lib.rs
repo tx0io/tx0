@@ -26,7 +26,7 @@ mod directives;
 mod facts;
 mod flow;
 pub mod lower;
-mod paths;
+pub mod paths;
 mod rules;
 pub mod scope;
 mod syntax;
@@ -34,7 +34,7 @@ pub mod types;
 pub mod unit;
 
 pub use rules::all as rules;
-pub use unit::{environment, environment_on};
+pub use unit::{Language, UnitView, cpp_environment, cpp_environment_on, environment, environment_on};
 
 /// The C pack with all its rules.
 #[must_use]
