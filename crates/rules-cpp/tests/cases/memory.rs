@@ -497,6 +497,18 @@ int assigned(int n)
 
 s *find(int key);
 
+struct maybe {
+  explicit operator bool() const;
+  int error() const;
+};
+
+int object(const maybe &m)
+{
+  if (m)
+    return 0;
+  return m.error();
+}
+
 int declared(int key)
 {
   if (s *found = find(key))

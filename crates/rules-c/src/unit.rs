@@ -74,6 +74,9 @@
 //!
 //! # Speed
 //!
+//! Of the headers, the view needs only their macros and what they declare not to return;
+//! their tokens are not kept ([`tx0_c_preprocess::Config::main_tokens_only`]), which
+//! spares copying the tens of thousands of tokens of a C++ standard library for each unit.
 //! The check threads share four preprocessing sessions, each with its cache of headers,
 //! so a header is read and expanded once per session and copied into later units that
 //! include it with the same macros defined. A session starts over after 16 units,
@@ -160,6 +163,8 @@ fn environment_for(root: &Path, machine: &Path, language: Language) -> Option<Bo
         fallback,
         bundled_views: AtomicUsize::new(0),
         language,
+        viewed: AtomicUsize::new(0),
+        stopped: AtomicUsize::new(0),
     };
     let domain = match language {
         Language::C => "c",
@@ -178,7 +183,8 @@ fn environment_for(root: &Path, machine: &Path, language: Language) -> Option<Bo
             hasher.write(&profile_text);
             hasher.write(&command.directory.to_string_lossy().into_owned());
             hasher.write(&command.arguments);
-            let config = Config::from_command(Arc::clone(&profile), &command);
+            let mut config = Config::from_command(Arc::clone(&profile), &command);
+            config.main_tokens_only = true;
             units.commands.insert(path, Setup { config, fingerprint: hasher.finish() });
         }
         break;
@@ -194,7 +200,8 @@ fn environment_for(root: &Path, machine: &Path, language: Language) -> Option<Bo
         hasher.write(&domain);
         hasher.write(&profile_text);
         hasher.write(&args);
-        let config = Config::from_args(profile, &args, root);
+        let mut config = Config::from_args(profile, &args, root);
+        config.main_tokens_only = true;
         units.flags = Some(Setup { config, fingerprint: hasher.finish() });
     }
     Some(Box::new(units))
@@ -314,6 +321,9 @@ struct Units {
     /// Units preprocessed so far with the bundled C library headers.
     bundled_views: AtomicUsize,
     language: Language,
+    /// Files viewed as translation units so far, and files whose preprocessing stopped.
+    viewed: AtomicUsize,
+    stopped: AtomicUsize,
 }
 
 impl Units {
@@ -352,16 +362,28 @@ impl Environment for Units {
     }
 
     fn notes(&self) -> Vec<String> {
+        let language = match self.language {
+            Language::C => "C",
+            Language::Cpp => "C++",
+        };
+        let (viewed, stopped) = (self.viewed.load(Ordering::Relaxed), self.stopped.load(Ordering::Relaxed));
+        let mut out = Vec::new();
+        if viewed + stopped > 0 {
+            out.push(format!(
+                "{language}: {viewed} of {} files preprocessed as translation units; the others were read as written, for a header that was not found, an error or no #include",
+                viewed + stopped
+            ));
+        }
         let units = self.bundled_views.load(Ordering::Relaxed);
         if units == 0 {
-            return Vec::new();
+            return out;
         }
         let version = |dir: &str| {
             BUNDLES.iter().find(|b| b.dir == dir).map_or(String::new(), |b| format!(" {}", b.version))
         };
         let files = if units == 1 { "file was" } else { "files were" };
         let musl = version(MUSL_INCLUDE);
-        vec![match self.language {
+        out.push(match self.language {
             Language::C => format!(
                 "C: this machine has no C library headers; {units} {files} preprocessed with the headers of musl{musl} that come with tx0"
             ),
@@ -369,7 +391,8 @@ impl Environment for Units {
                 "C++: this machine has no C++ standard library headers; {units} {files} preprocessed with the headers of libc++{} and musl{musl} that come with tx0",
                 version(LIBCXX_INCLUDE)
             ),
-        }]
+        });
+        out
     }
 
     fn view(&self, path: &str, text: &str) -> Option<View> {
@@ -391,9 +414,13 @@ impl Environment for Units {
         }
         let data: Box<dyn std::any::Any + Send> = match unit.main {
             Some(file) if !stopped && includes(text) => {
+                self.viewed.fetch_add(1, Ordering::Relaxed);
                 Box::new(UnitView::new(&session, &mut unit, file, text))
             }
-            _ => Box::new(()),
+            _ => {
+                self.stopped.fetch_add(1, Ordering::Relaxed);
+                Box::new(())
+            }
         };
         self.give_back(session, units + 1);
         Some(View { fingerprint: hasher.finish(), data })
@@ -442,7 +469,13 @@ impl UnitView {
     ) -> Self {
         let in_main = |loc| session.locate(loc).is_some_and(|(file, _)| file == main);
         let tokens = std::mem::take(&mut unit.tokens);
-        let noreturn = crate::lower::noreturn_names(tokens.iter().map(|t| session.spelling(t.sym)));
+        let mut noreturn = crate::lower::noreturn_names(tokens.iter().map(|t| session.spelling(t.sym)));
+        for name in &unit.noreturn {
+            if !noreturn.contains(name) {
+                noreturn.push(name.clone());
+            }
+        }
+        noreturn.sort();
         // The tokens of the main file are its inclusion's range without the ranges of the
         // files it includes; only tokens at the edges need their expansion point looked up.
         let mut keep = vec![false; tokens.len()];

@@ -293,3 +293,27 @@ fn definitions_and_includes_can_be_kept_in_the_output() {
     assert_eq!(dump(&["-dM"]), "#define F(x,y...) x + y ## z\n#define G(...) __VA_ARGS__");
     assert_eq!(dump(&["-dD", "-dM"]), dump(&["-dM"]));
 }
+
+#[test]
+fn only_the_main_file_s_tokens_are_kept_if_asked() {
+    let header = "#ifndef H\n#define H\n#define TWICE(x) ((x) * 2)\n[[noreturn]] void die(const char *why);\nint helper(int);\n#endif\n";
+    let other = "_Noreturn void stop(void);\nint other;\n";
+    let source = "#include \"h.h\"\n#include \"o.h\"\nint main_one = TWICE(3);\n";
+    let mut config = config("gnu23");
+    config.main_tokens_only = true;
+    for round in 0..2 {
+        let mut session = Session::new();
+        session.add_file("/t/main.c", source);
+        session.add_file("/t/h.h", header);
+        session.add_file("/t/o.h", other);
+        // The second time, the headers come from the cache of a first unit.
+        if round == 1 {
+            session.preprocess(&config, "/t/main.c".as_ref());
+        }
+        let unit = session.preprocess(&config, "/t/main.c".as_ref());
+        assert_eq!(unit.text(&session), "int main_one = ( ( 3 ) * 2 ) ;", "round {round}");
+        let mut noreturn = unit.noreturn.clone();
+        noreturn.sort();
+        assert_eq!(noreturn, vec![b"die".to_vec(), b"stop".to_vec()], "round {round}");
+    }
+}

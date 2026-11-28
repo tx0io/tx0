@@ -1435,7 +1435,12 @@ impl<'a, 's> Fn<'a, 's> {
                 let (Some(base), Some(field)) = (node.first_child(), node.child(NAME)) else {
                     return Lhs::Opaque;
                 };
-                let base = self.expr(base);
+                let mut base = self.expr(base);
+                if node.child_token(ARROW).is_none() {
+                    // `x.f` reads a member of the object `x`, which no test of `x`, such as
+                    // `if (x)` on an optional or a stream, can make null.
+                    base = self.b.intrinsic(self.cur, "object", vec![base], span(node));
+                }
                 let field = self.b.intern(&String::from_utf8_lossy(field.text()));
                 Lhs::Place(Place::Field { base, field })
             }

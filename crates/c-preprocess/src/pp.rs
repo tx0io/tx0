@@ -382,6 +382,28 @@ impl<'a> Pp<'a> {
             let entry = self.finish_recorder();
             self.after_child(entry, from);
         }
+        if self.config.main_tokens_only && self.frames.len() == 1 {
+            self.drop_header_tokens(frame.inclusion);
+        }
+    }
+
+    /// Drops the tokens of a header the main file included, and of the headers it
+    /// included, keeping the functions they declare not to return.
+    fn drop_header_tokens(&mut self, inclusion: usize) {
+        let start = self.unit.map.inclusions[inclusion].tokens.start as usize;
+        let names = crate::noreturn_names(
+            self.unit.tokens[start.min(self.unit.tokens.len())..].iter().map(|t| self.s.interner.get(t.sym)),
+        );
+        for name in names {
+            if !self.unit.noreturn.contains(&name) {
+                self.unit.noreturn.push(name);
+            }
+        }
+        self.unit.tokens.truncate(start);
+        let at = small(start);
+        for later in &mut self.unit.map.inclusions[inclusion..] {
+            later.tokens = at..at;
+        }
     }
 
     /// The next token of the file on top of the stack, directives carried out.

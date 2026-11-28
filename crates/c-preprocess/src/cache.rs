@@ -74,6 +74,9 @@ pub(crate) enum Segment {
 #[derive(Clone, Debug)]
 pub(crate) struct Own {
     tokens: Vec<Token>,
+    /// With [`crate::Config::main_tokens_only`], which keeps no tokens: the functions the
+    /// tokens declare not to return.
+    noreturn: Vec<Vec<u8>>,
     entries: Vec<Entry>,
     expansions: Vec<Expansion>,
     scratch: Vec<u8>,
@@ -183,8 +186,15 @@ impl Pp<'_> {
             return;
         }
         let map = &self.unit.map;
+        let main_only = self.config.main_tokens_only;
+        let noreturn = if main_only {
+            crate::noreturn_names(self.unit.tokens[start.tokens..].iter().map(|t| self.s.interner.get(t.sym)))
+        } else {
+            Vec::new()
+        };
         recorder.segments.push(Segment::Own(Box::new(Own {
-            tokens: self.unit.tokens[start.tokens..].to_vec(),
+            tokens: if main_only { Vec::new() } else { self.unit.tokens[start.tokens..].to_vec() },
+            noreturn,
             entries: map.entries[start.entries..].to_vec(),
             expansions: map.expansions[start.expansions..].to_vec(),
             scratch: map.scratch[start.scratch..].to_vec(),
@@ -372,6 +382,15 @@ impl Pp<'_> {
         let discard = self.frames.last().is_some_and(|f| f.discard);
         for segment in &entry.segments {
             match segment {
+                Segment::Own(own) if self.config.main_tokens_only => {
+                    // Only what the header reports, and what it declares not to return.
+                    self.unit.diagnostics.extend(own.diagnostics.iter().cloned());
+                    for name in &own.noreturn {
+                        if !self.unit.noreturn.contains(name) {
+                            self.unit.noreturn.push(name.clone());
+                        }
+                    }
+                }
                 Segment::Own(own) => {
                     if !discard {
                         self.append(own);

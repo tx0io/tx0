@@ -145,7 +145,9 @@ int last(node *n, std::vector<std::string> &names)
     let found = lines_with(Some(environment.as_ref()), &root, "main.cpp", "use-after-free");
     assert_eq!(found, vec![(14, "`n` is used after it was freed".to_owned())]);
     let notes = environment.notes();
-    assert!(notes.len() == 1 && notes[0].contains("libc++") && notes[0].contains("musl"), "{notes:?}");
+    assert_eq!(notes.len(), 2, "{notes:?}");
+    assert!(notes[0].starts_with("C++: 1 of 1 files preprocessed"), "{notes:?}");
+    assert!(notes[1].contains("libc++") && notes[1].contains("musl"), "{notes:?}");
 }
 
 /// A rule on the expanded tree judges code that a macro use kept from being judged as
