@@ -23,6 +23,7 @@ mod dump;
 mod fingerprint;
 mod kind;
 mod lexed;
+pub mod names;
 mod parser;
 pub mod scan;
 pub mod scratch;
@@ -34,6 +35,7 @@ pub use cursor::{Children, Element, Elements, Preorder, SyntaxNode, SyntaxToken,
 pub use fingerprint::{SYNTAX_DOMAIN, SyntaxFingerprint};
 pub use kind::{Language, SyntaxKind};
 pub use lexed::{Lexed, MAX_TEXT_LEN};
+pub use names::{FastMap, NameId, Names, ScopeTable};
 pub use parser::{CompletedMarker, Marker, Parser};
 pub use token_set::TokenSet;
 pub use tree::{Node, NodeId, SyntaxError, SyntaxTree, TextRange, Token, TokenId, Trivia, TriviaClass};
