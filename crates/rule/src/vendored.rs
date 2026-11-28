@@ -31,7 +31,7 @@ pub fn path(path: &str) -> bool {
         return true;
     }
     let stem = name.rsplit_once('.').map_or(name, |(stem, _)| stem);
-    stem.ends_with(".min") || stem.ends_with("-min") || stem.contains(".min.")
+    stem.split(['.', '-']).skip(1).any(|part| part.eq_ignore_ascii_case("min"))
 }
 
 /// How many lines at the top of a file are searched for the markers of [`text`].
