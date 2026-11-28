@@ -203,6 +203,8 @@ pub(super) const SECURITY: &[Stage] = &[
         pack: "security/crypto",
         words: &[
             "cipher",
+            "crypt",
+            "salt",
             "crypto",
             "tls",
             "ssl",
@@ -226,6 +228,7 @@ pub(super) const SECURITY: &[Stage] = &[
             "csrf",
             "session",
             "antiforgery",
+            "redirect-without-exit",
             "android",
             "privileges",
             "trustworthy",
@@ -255,6 +258,8 @@ pub(super) const SECURITY: &[Stage] = &[
             "repository",
             "plugin",
             "integrity",
+            "trusted",
+            "silenced",
         ],
     },
     Stage {

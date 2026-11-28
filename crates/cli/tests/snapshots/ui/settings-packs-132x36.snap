@@ -1,0 +1,36 @@
+ tx0  shop tier strict  · ▲ 3  3 findings in 2 files · 1 new                      Checked 2 files in 4.4 ms  ● watching for changes
+ <enter> choose   <del> default    <tab> sections   <:> command      <?> help
+ <← →> step       </> search rules <esc> back       <g> go to        <q> quit
+╭ Settings ────────╮╭ Packs ───────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ General          ││ A tier and the deepest rules for each topic, over the tier of General.                                       ┃
+│ Packs            ││                                                                                                              ┃
+│ Rules            ││   profile               none          default         A named choice of packs, depth and tier: agent (what…  ┃
+│ Overrides        ││   depth                 deep          default         The deepest rules that run where no pack says: fast …  ┃
+│ Duplicates       ││ security                                                                                                     ┃
+│ Gate             ││ ✓ security (all)        strict / deep tier (tx0.toml… Every pack of security: Weaknesses an attacker can u…  ┃
+│ Coverage         ││ ✓   injection           strict / deep tier (tx0.toml… SQL, commands, LDAP, XPath, templates, code evaluati…  ┃
+│                  ││ ✓   path-traversal      strict / deep tier (tx0.toml… file paths from input that leave the directory meant…  ┃
+│                  ││ ✓   ssrf                strict / deep tier (tx0.toml… servers that send requests to addresses from input (…  ┃
+│                  ││ ✓   xss                 strict / deep tier (tx0.toml… input written into pages without the encoding of its…  ┃
+│                  ││ ✓   deserialization     strict / deep tier (tx0.toml… objects read from untrusted data with formats that r…  ┃
+│                  ││ ✓   open-redirect       strict / deep tier (tx0.toml… redirects to locations from input (6 rules). Tier fr…  │
+│                  ││ ✓   crypto              strict / deep tier (tx0.toml… weak algorithms, keys and randomness, and TLS withou…  │
+│                  ││ ✓   authn-authz         strict / deep tier (tx0.toml… authentication, sessions, cookies, CSRF, permissions…  │
+│                  ││ ✓   secrets             strict / deep tier (tx0.toml… credentials and keys written into code and files (34…  │
+│                  ││ ✓   sensitive-data      strict / deep tier (tx0.toml… secrets and personal data in logs, responses and sha…  │
+│                  ││ ✓   files               strict / deep tier (tx0.toml… file permissions, temporary files and checks raced b…  │
+│                  ││ ✓   denial-of-service   strict / deep tier (tx0.toml… requests, archives and allocations without limits (1…  │
+│                  ││ ✓   configuration       strict / deep tier (tx0.toml… debug modes, CORS, security headers, listening addre…  │
+│                  ││ ✓   iac                 strict / deep tier (tx0.toml… cloud infrastructure written as code: public buckets…  │
+│                  ││ reliability                                                                                                  │
+│                  ││ ✓ reliability (all)     strict / deep tier (tx0.toml… Every pack of reliability: Code that does not do wha…  │
+│                  ││ ✓   null-safety         strict / deep tier (tx0.toml… values that are null or nil where they are used (57 …  │
+│                  ││ ✓   resources           strict / deep tier (tx0.toml… files, connections, cancel functions and other resou…  │
+│                  ││ ✓   error-handling      strict / deep tier (tx0.toml… errors and exceptions that are ignored, swallowed, t…  │
+│                  ││ ✓   concurrency         strict / deep tier (tx0.toml… races, locks, threads, goroutines, coroutines and as…  │
+│                  ││ ✓   memory-safety       strict / deep tier (tx0.toml… use after free, double free, bounds, uninitialized m…  │
+│                  ││ A named choice of packs, depth and tier: agent (what tx0 hook uses), ci or audit. tx0.toml wins over it.     │
+│                  ││                                                                                                              │
+│ tx0.toml         ││                                                                                                              │
+╰──────────────────╯╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+ Overview › depth deep › Settings                  No pack nothing: a theme such as security, or a pack such as security/injection.

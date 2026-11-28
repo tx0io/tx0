@@ -1203,3 +1203,6 @@ pub(crate) fn param_value(value: &ParamValue) -> String {
         ParamValue::List(items) => format!("{items:?}"),
     }
 }
+
+#[cfg(test)]
+mod pack_tests;

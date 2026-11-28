@@ -190,12 +190,12 @@ fn the_overview_tells_the_story_and_the_first_run_explains_itself() {
 fn drilling_down_from_an_area_to_a_finding_and_back() {
     let tree = Tree::new("drill");
     let (mut app, _requests) = start(&tree, findings(), 2);
-    // Maintainability has two rules, so its list of rules shows.
-    press(&mut app, "3");
+    // Style has two rules in one pack, so the list of its rules shows.
+    press(&mut app, "5");
     assert_eq!(app.view().kind, Kind::Groups(super::model::Key::Rule));
     let screen = frame(&mut app, 132, 36);
     snapshot("ui/area-rules-132x36", &screen);
-    assert!(screen.contains("Overview › Maintainability"), "{screen}");
+    assert!(screen.contains("Overview › style/conventions"), "{screen}");
     // A rule with findings in one file goes straight to them.
     press(&mut app, "\r");
     assert_eq!(app.view().kind, Kind::Findings);
@@ -215,12 +215,12 @@ fn drilling_down_from_an_area_to_a_finding_and_back() {
     press(&mut app, "\x1b\x1b");
     assert_eq!(app.view().kind, Kind::Overview);
     // The crumbs take a click.
-    press(&mut app, "3\r");
+    press(&mut app, "5\r");
     let screen = frame(&mut app, 132, 36);
     click(&mut app, find(&screen, "Overview"));
     assert_eq!(app.stack.len(), 1);
     snapshot("ui/detail-100x30", &{
-        press(&mut app, "3\r\r");
+        press(&mut app, "5\r\r");
         frame(&mut app, 100, 30)
     });
 }
@@ -405,6 +405,62 @@ fn settings_show_where_values_come_from_and_change_tx0_toml() {
 }
 
 #[test]
+fn findings_group_by_theme_pack_and_depth_and_packs_are_set_in_the_settings() {
+    use super::model::Key;
+    let tree = Tree::new("packs");
+    let (mut app, _requests) = start(&tree, findings(), 2);
+    // A tile for each theme; its number opens it.
+    let screen = frame(&mut app, 132, 36);
+    for name in
+        ["Security", "Reliability", "Performance", "Maintainability", "Style", "Accessibility", "Frameworks"]
+    {
+        assert!(screen.contains(name), "no tile for {name}:\n{screen}");
+    }
+    snapshot("ui/overview-themes-100x30", &frame(&mut app, 100, 30));
+    press(&mut app, ":group theme\r");
+    assert_eq!(app.view().kind, Kind::Groups(Key::Theme));
+    snapshot("ui/groups-theme-132x36", &frame(&mut app, 132, 36));
+    press(&mut app, ":group pack\r");
+    assert_eq!(app.view().kind, Kind::Groups(Key::Pack));
+    let screen = frame(&mut app, 132, 36);
+    snapshot("ui/groups-pack-132x36", &screen);
+    assert!(screen.contains("reliability/logic") || screen.contains("style/conventions"), "{screen}");
+    press(&mut app, ":group depth\r");
+    assert_eq!(app.view().kind, Kind::Groups(Key::Depth));
+    let screen = frame(&mut app, 132, 36);
+    snapshot("ui/groups-depth-132x36", &screen);
+    assert!(screen.contains("fast"), "{screen}");
+    // :pack opens a theme by pack, or a pack by rule; :depth the rules of one depth.
+    press(&mut app, ":pack style\r");
+    assert_eq!(app.view().scope.theme, super::model::theme_index("style"));
+    press(&mut app, ":pack style/conventions\r");
+    assert_eq!(app.view().kind, Kind::Groups(Key::Rule));
+    assert_eq!(app.view().scope.pack, Some(super::model::pack_index("style/conventions")));
+    press(&mut app, ":depth deep\r");
+    assert_eq!(app.view().scope.depth, Some(tx0_config::Depth::Deep));
+    assert!(frame(&mut app, 132, 36).contains("depth deep"));
+    press(&mut app, ":pack nothing\r");
+    assert!(frame(&mut app, 132, 36).contains("No pack nothing"));
+    // The settings list every pack with its tier and depth, and write the table form.
+    press(&mut app, ":settings packs\r");
+    let screen = frame(&mut app, 132, 36);
+    snapshot("ui/settings-packs-132x36", &screen);
+    assert!(screen.contains("profile") && screen.contains("injection"), "{screen}");
+    // Down to security (all): Enter opens the menu of tier and depth.
+    press(&mut app, "jjj\r");
+    let screen = frame(&mut app, 132, 36);
+    assert!(screen.contains("Tier and depth of security/*"), "{screen}");
+    press(&mut app, "6\r");
+    let text = std::fs::read_to_string(tree.0.join("tx0.toml")).unwrap();
+    assert!(text.ends_with("\n[packs]\n\"security/*\" = \"all\"\n"), "{text}");
+    press(&mut app, "\rd\r");
+    let text = std::fs::read_to_string(tree.0.join("tx0.toml")).unwrap();
+    assert!(text.ends_with("\"security/*\" = { tier = \"all\", depth = \"deep\" }\n"), "{text}");
+    let screen = frame(&mut app, 132, 36);
+    assert!(screen.contains("all / deep"), "{screen}");
+}
+
+#[test]
 fn empty_states_say_what_to_do() {
     let tree = Tree::new("empty");
     let (mut app, _requests) = start(&tree, Vec::new(), 2);
@@ -547,10 +603,10 @@ fn clicks_select_open_and_drag_the_divider() {
     let (mut app, _requests) = start(&tree, findings(), 2);
     let screen = frame(&mut app, 132, 36);
     // A click on a tile selects it, a second opens it.
-    let at = find(&screen, "Maintainability");
+    let at = find(&screen, "Style");
     click(&mut app, at);
     click(&mut app, at);
-    assert_eq!(app.view().scope.area, Some(tx0_config::Area::Maintainability));
+    assert_eq!(app.view().scope.theme, super::model::theme_index("style"));
     let screen = frame(&mut app, 132, 36);
     // A click on a hint does what it says.
     click(&mut app, find(&screen, "<esc>"));

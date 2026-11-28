@@ -10,7 +10,7 @@
 //!   analyzer's rule catalog: rules here are written from their own descriptions, and a
 //!   mapping to other catalogs, where one is kept, lives outside the repository.
 //!
-//! `cargo xtask docs [--check]` writes `docs/rules.md` from the rule catalog, or checks that
+//! `cargo xtask docs [--check]` writes `docs/rules.md` and `docs/packs.md` from the rule catalog, or checks that
 //! it is current.
 //!
 //! `cargo xtask unicode <dir>` writes the width table of `crates/tui` from the Unicode

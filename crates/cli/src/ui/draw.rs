@@ -633,12 +633,13 @@ fn overview(app: &mut App, frame: &mut Frame<'_>, body: Rect) {
         }
         return;
     }
-    let narrow = body.width < 100;
+    // The tiles of the themes fit in one row on a wide screen only.
+    let two_rows = body.width < 160;
     // Short screens get smaller tiles, and no summary below them.
-    let short = body.height < if narrow { 26 } else { 20 };
+    let short = body.height < if two_rows { 26 } else { 20 };
     let tile_height = if short { 4 } else { 6 };
     let [tiles_area, summary_area, lists_area] = Layout::vertical([
-        Constraint::Length(if narrow { tile_height * 2 } else { tile_height }),
+        Constraint::Length(if two_rows { tile_height * 2 } else { tile_height }),
         Constraint::Length(if short { 0 } else { 4 }),
         Constraint::Min(4),
     ])
@@ -646,7 +647,7 @@ fn overview(app: &mut App, frame: &mut Frame<'_>, body: Rect) {
     let view = app.view().overview.clone();
     // One tile for each theme: in one row, or in two on a narrow screen.
     let themes = tx0_config::packs::THEMES.len();
-    let tile_rects: Vec<Rect> = if narrow {
+    let tile_rects: Vec<Rect> = if two_rows {
         let first = themes.div_ceil(2);
         let [top, bottom] = Layout::vertical([Constraint::Length(tile_height); 2]).areas(tiles_area);
         let row = |rect: Rect, n: usize| {

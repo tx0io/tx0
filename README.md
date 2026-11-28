@@ -401,6 +401,20 @@ Each tier includes the ones before it. Without a `tx0.toml`, the `default` tier 
 
 The rules, their tiers and what each finds are listed in [docs/rules.md](docs/rules.md).
 
+Every rule is also in a pack, a topic such as `security/injection` or `style/naming`, and
+has a depth: `fast` reads one file, `project` the declarations across files, `deep` follows
+values across functions and files. `[packs]`, `[depth]` and profiles choose by them:
+
+```toml
+[packs]
+security = "all"
+style = "off"
+"reliability/null-safety" = { tier = "strict", depth = "project" }
+```
+
+`tx0 packs` lists the packs; [docs/configuration.md](docs/configuration.md) describes how
+the choices combine and [docs/packs.md](docs/packs.md) counts the rules of each pack.
+
 ### Suppressions
 
 ```go

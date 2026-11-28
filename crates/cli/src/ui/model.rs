@@ -815,7 +815,11 @@ pub(crate) mod tests {
             file: model.files.intern(path),
             language: model.languages.intern("go"),
             tier: Tier::Default,
-            pack: pack_index(if rule.contains("sql") { "security/injection" } else { "reliability/logic" }),
+            pack: super::pack_index(if rule.contains("sql") {
+                "security/injection"
+            } else {
+                "reliability/logic"
+            }),
             depth: if rule.contains("sql") { tx0_config::Depth::Deep } else { tx0_config::Depth::Fast },
             appeared: None,
         }

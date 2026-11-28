@@ -642,8 +642,8 @@ impl App {
     /// The findings of a theme by pack, as a tile of the overview opens them.
     pub(crate) fn open_theme(&mut self, theme: u8) {
         self.go_to(0);
-        let scope = Scope { theme: Some(theme), ..Scope::default() };
-        self.push(View::new(Kind::Groups(Key::Pack), scope));
+        // Packs, or the rules of the one pack with findings, or its findings.
+        self.drill(Scope { theme: Some(theme), ..Scope::default() });
     }
 
     /// The findings of packs: a theme by pack, or one pack by rule.
@@ -1046,7 +1046,8 @@ impl App {
                 };
                 if kind != Kind::Overview && kind != Kind::Detail {
                     if let Some(settings) = self.stack.last_mut().and_then(|v| v.settings.as_mut()) {
-                        settings.section = 1;
+                        settings.section =
+                            Section::ALL.iter().position(|s| *s == Section::Rules).unwrap_or(0);
                         settings.rule = None;
                         settings.in_sections = false;
                     }
