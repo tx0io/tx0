@@ -614,14 +614,12 @@ commands were made, as it is on CI runners of one kind.
 | [`tx0-syntax`](crates/syntax) | Lossless syntax trees shared by all languages |
 | [`tx0-ir`](crates/ir) | Function bodies as control flow graphs in SSA form, shared by all languages |
 | [`tx0-dataflow`](crates/dataflow) | Dataflow analyses over the IR: constants, liveness, definite assignment, nullness; function summaries |
-| [`tx0-query-reference`](crates/query-reference) | The single-threaded engine, kept as the reference the parallel one is tested against |
 | [`tx0-format`](crates/format) | Versioned binary format for artifacts, read without copying and validated once |
 | [`tx0-json`](crates/json) | Strict JSON reader and byte-stable writer |
 | [`tx0-net`](crates/net) | A small HTTP/1.1 client over TLS, and the digests and signatures of reports |
 | [`tx0-rpc`](crates/rpc) | JSON-RPC 2.0 messages, framed for language servers and for tool servers |
 | [`tx0-toml`](crates/toml) | Strict TOML 1.0 reader with located errors, and a canonical writer |
 | [`tx0-fingerprint`](crates/fingerprint) | BLAKE3 fingerprints in named domains, and a fixed encoding for hashing values |
-| [`tx0-query`](crates/query) | Incremental computation with early cutoff |
 | [`tx0-store`](crates/store) | Content-addressed stores: append-only segments with collection to a budget, and a plain directory layout |
 | [`tx0-index`](crates/index) | File index that reads only changed files, git-compatible ignore rules, a Merkle tree |
 | [`tx0-metrics`](crates/metrics) | Measures of files and functions, and token streams for finding duplicated code |

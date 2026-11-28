@@ -54,8 +54,6 @@ tx0-kotlin = { path = "crates/lang-kotlin" }
 tx0-kotlin-rules = { path = "crates/rules-kotlin" }
 tx0-python = { path = "crates/lang-python" }
 tx0-python-rules = { path = "crates/rules-python" }
-tx0-query = { path = "crates/query" }
-tx0-query-reference = { path = "crates/query-reference" }
 tx0-rpc = { path = "crates/rpc" }
 tx0-rule = { path = "crates/rule" }
 tx0-rust = { path = "crates/lang-rust" }

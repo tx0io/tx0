@@ -24,10 +24,7 @@ use crate::{crate_manifests, read, rust_files, shown};
 /// lower layers only.
 const LAYERS: &[(&str, &[&str])] = &[
     ("support", &["testkit", "fingerprint", "json", "toml", "sys", "coverage", "net"]),
-    (
-        "formats",
-        &["format", "syntax", "ir", "store", "diagnostics", "rpc", "tui", "query-reference", "query"],
-    ),
+    ("formats", &["format", "syntax", "ir", "store", "diagnostics", "rpc", "tui"]),
     (
         "files and front ends",
         &[
