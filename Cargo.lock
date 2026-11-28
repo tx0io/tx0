@@ -596,6 +596,7 @@ dependencies = [
  "tx0-rpc",
  "tx0-rule",
  "tx0-rust-rules",
+ "tx0-secrets-rules",
  "tx0-store",
  "tx0-syntax",
  "tx0-sys",
@@ -656,6 +657,7 @@ dependencies = [
  "tx0-metrics",
  "tx0-project",
  "tx0-rule",
+ "tx0-secrets-rules",
  "tx0-store",
  "tx0-syntax",
  "tx0-testkit",
@@ -748,8 +750,10 @@ dependencies = [
  "tx0-diagnostics",
  "tx0-go",
  "tx0-ir",
+ "tx0-project",
  "tx0-rule",
  "tx0-syntax",
+ "tx0-taint",
  "tx0-testkit",
 ]
 
@@ -791,6 +795,7 @@ dependencies = [
  "tx0-project",
  "tx0-rule",
  "tx0-syntax",
+ "tx0-taint",
  "tx0-testkit",
 ]
 
@@ -894,9 +899,12 @@ version = "0.1.0-alpha.3"
 dependencies = [
  "tx0-config",
  "tx0-diagnostics",
+ "tx0-ir",
+ "tx0-project",
  "tx0-python",
  "tx0-rule",
  "tx0-syntax",
+ "tx0-taint",
  "tx0-testkit",
 ]
 
@@ -977,6 +985,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "tx0-secrets-rules"
+version = "0.1.0-alpha.3"
+dependencies = [
+ "tx0-config",
+ "tx0-diagnostics",
+ "tx0-rule",
+ "tx0-syntax",
+ "tx0-testkit",
+]
+
+[[package]]
 name = "tx0-store"
 version = "0.1.0-alpha.3"
 dependencies = [
@@ -998,6 +1017,17 @@ name = "tx0-sys"
 version = "0.1.0-alpha.3"
 dependencies = [
  "tx0-testkit",
+]
+
+[[package]]
+name = "tx0-taint"
+version = "0.1.0-alpha.3"
+dependencies = [
+ "tx0-config",
+ "tx0-fingerprint",
+ "tx0-ir",
+ "tx0-project",
+ "tx0-rule",
 ]
 
 [[package]]
@@ -1027,9 +1057,11 @@ version = "0.1.0-alpha.3"
 dependencies = [
  "tx0-config",
  "tx0-diagnostics",
+ "tx0-ir",
  "tx0-project",
  "tx0-rule",
  "tx0-syntax",
+ "tx0-taint",
  "tx0-ts",
 ]
 
@@ -1230,6 +1262,7 @@ dependencies = [
  "tx0-python-rules",
  "tx0-rule",
  "tx0-rust-rules",
+ "tx0-secrets-rules",
  "tx0-sys",
  "tx0-testkit",
  "tx0-ts-rules",

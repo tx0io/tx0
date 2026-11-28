@@ -24,6 +24,7 @@ tx0-csharp-rules.workspace = true
 tx0-kotlin-rules.workspace = true
 tx0-python-rules.workspace = true
 tx0-ts-rules.workspace = true
+tx0-secrets-rules.workspace = true
 tx0-store.workspace = true
 tx0-fingerprint.workspace = true
 tx0-index.workspace = true

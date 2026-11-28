@@ -11,6 +11,12 @@
 //! text, such as the translation unit of a C file. For a file it covers, the file is read
 //! and the view made before the cache is asked, and the view's fingerprint is part of the
 //! key; the keys of other files are unchanged.
+//!
+//! An [`Overlay`] brings rules that run on files whatever their language. On a file of a
+//! language pack they run in the same analysis as the pack's rules, on the text and tree
+//! read once, and their selection is part of the file's cache key; a file no rule of an
+//! overlay runs on keeps the key it had without overlays. Files only an overlay handles are
+//! read with its plain pack, and skipped rather than reported when they are not text.
 
 use std::collections::{BTreeMap, HashMap};
 use std::fs;
@@ -28,7 +34,8 @@ use tx0_diagnostics::suppress::Date;
 use tx0_fingerprint::{Fingerprint, StableHasher};
 use tx0_index::Entry;
 use tx0_rule::{
-    Analysis, Environment, EnvironmentFor, FileReport, LanguagePack, Rule, View, analyze_with_view, finish,
+    Analysis, Environment, EnvironmentFor, FileReport, LanguagePack, Overlay, Rule, View, analyze_with_view,
+    finish,
 };
 use tx0_store::Cache;
 
@@ -43,13 +50,17 @@ mod tests;
 #[derive(Debug)]
 pub struct Checker {
     packs: Vec<LanguagePack>,
-    /// For each pack, its rules by id, as positions in its list.
+    /// Rules for files whatever their language, run besides the files' language packs.
+    overlays: Vec<Overlay>,
+    /// For each pack, then each overlay, its rules by id, as positions in its list. The
+    /// position of a pack or overlay in this and the other lists by pack is its slot.
     rule_index: Vec<HashMap<String, usize>>,
     /// How to make the environment of a tree, by the name of a pack's language.
     environments: Vec<(&'static str, EnvironmentFor)>,
     catalog: Catalog,
-    /// For each pack, a catalog of its own rules and every preset. Only the rules of a file's
-    /// own pack can run on it, so the configuration is decided for those alone.
+    /// For each pack, then each overlay, a catalog of its own rules and every preset. Only the
+    /// rules of a file's own pack and its overlays can run on it, so the configuration is
+    /// decided for those alone.
     pack_catalogs: Vec<Catalog>,
     /// Analyses of this process, by cache key, for long-running servers, which check the
     /// same files again and again; this spares them reading and decoding them from the store
@@ -67,8 +78,109 @@ struct Selection {
 }
 
 impl Selection {
-    fn rules<'p>(&'p self, pack: &'p LanguagePack) -> Vec<(&'p dyn Rule, &'p Effective)> {
-        self.rules.iter().map(|(i, e)| (pack.rules[*i].as_ref(), e)).collect()
+    fn rules<'p>(
+        &'p self,
+        rules: &'p [Box<dyn Rule>],
+    ) -> impl Iterator<Item = (&'p dyn Rule, &'p Effective)> {
+        self.rules.iter().map(|(i, e)| (rules[*i].as_ref(), e))
+    }
+}
+
+/// The rules that run on a file and their configuration, as part of its cache key.
+#[derive(Clone, Copy)]
+struct RulesKey {
+    /// The rules of the language pack.
+    pack: Fingerprint,
+    /// The rules of the overlays, if any run; without, the key is the one of a checker
+    /// without overlays.
+    overlays: Option<Fingerprint>,
+}
+
+/// What runs on one file: the rules of its language pack, if it has one, and those of the
+/// overlays that handle it.
+struct Plan<'c> {
+    /// The language pack, or for a file no language pack handles the plain pack of its first
+    /// overlay. It parses the file and reads its comments.
+    pack: &'c LanguagePack,
+    /// The slot of the language pack, if the file has one.
+    language: Option<usize>,
+    /// The rules of the language pack, if any run.
+    selection: Option<Arc<Selection>>,
+    /// The overlays with rules that run, by position, with those rules.
+    overlays: Vec<(usize, Arc<Selection>)>,
+}
+
+impl Plan<'_> {
+    /// The rules of the language pack.
+    fn pack_rules(&self) -> Vec<(&dyn Rule, &Effective)> {
+        self.selection.as_ref().map(|s| s.rules(&self.pack.rules).collect()).unwrap_or_default()
+    }
+
+    /// All rules that run: the language pack's first, so that the facts of their project
+    /// files keep their positions, then the overlays'.
+    fn rules<'s>(&'s self, checker: &'s Checker) -> Vec<(&'s dyn Rule, &'s Effective)> {
+        let mut rules = self.pack_rules();
+        for (at, selection) in &self.overlays {
+            rules.extend(selection.rules(&checker.overlays[*at].rules));
+        }
+        rules
+    }
+
+    /// The part of the cache key for the rules.
+    fn key(&self, checker: &Checker) -> RulesKey {
+        RulesKey {
+            pack: self.selection.as_ref().map_or_else(|| rules_key(&[]), |s| s.key),
+            overlays: self.overlays_key(checker),
+        }
+    }
+
+    /// Whether the summary of the file for the second phase is extracted: only for a
+    /// language pack that extracts summaries and has rules for the file.
+    fn summarizes(&self) -> bool {
+        self.language.is_some() && self.selection.is_some() && self.pack.summarize.is_some()
+    }
+
+    /// What the second phase needs of the file, if its pack extracts summaries.
+    fn project_input(
+        &self,
+        content: Fingerprint,
+        summary: Option<Arc<tx0_project::Summary>>,
+    ) -> Option<project::Input> {
+        let selection = self.selection.as_ref().filter(|_| self.summarizes())?;
+        Some(project::Input {
+            pack: self.language.unwrap_or(0),
+            content,
+            summary,
+            rules: selection
+                .rules
+                .iter()
+                .filter(|(i, _)| self.pack.rules[*i].project().is_some())
+                .cloned()
+                .collect(),
+        })
+    }
+
+    /// The part of the cache key for the overlays, or `None` when none runs, so that the
+    /// keys of such files are the ones they had without overlays.
+    fn overlays_key(&self, checker: &Checker) -> Option<Fingerprint> {
+        if self.overlays.is_empty() {
+            return None;
+        }
+        let mut hasher = StableHasher::new(encode::DOMAIN);
+        hasher.write(&self.overlays.len());
+        for (at, selection) in &self.overlays {
+            let overlay = &checker.overlays[*at];
+            hasher.write(overlay.name);
+            hasher.write(&overlay.version);
+            hasher.write(&selection.key);
+        }
+        Some(hasher.finish())
+    }
+
+    /// Whether the file is worth a mention when it is not text: only when its language pack
+    /// has rules for it. Overlays take files by name, which binary files can share.
+    fn reports_unreadable(&self) -> bool {
+        self.selection.is_some()
     }
 }
 
@@ -258,21 +370,49 @@ struct FileOutcome {
 impl Checker {
     #[must_use]
     pub fn new(packs: Vec<LanguagePack>) -> Self {
-        let mut catalog = Catalog::new();
-        for pack in &packs {
-            for rule in &pack.rules {
-                catalog.add_rule(rule.info().clone());
-            }
-        }
-        let rule_index = packs
+        let mut checker = Self {
+            packs,
+            overlays: Vec::new(),
+            rule_index: Vec::new(),
+            environments: Vec::new(),
+            catalog: Catalog::new(),
+            pack_catalogs: Vec::new(),
+            memory: None,
+            project: project::Memory::default(),
+        };
+        checker.index_rules();
+        checker
+    }
+
+    /// Adds an overlay, whose rules run on the files it handles besides their language packs.
+    #[must_use]
+    pub fn with_overlay(mut self, overlay: Overlay) -> Self {
+        self.overlays.push(overlay);
+        self.index_rules();
+        self
+    }
+
+    /// Makes the catalogs and the indexes of the rules of the packs and overlays.
+    fn index_rules(&mut self) {
+        let slots: Vec<&[Box<dyn Rule>]> = self
+            .packs
             .iter()
-            .map(|pack| pack.rules.iter().enumerate().map(|(i, rule)| (rule.info().id.clone(), i)).collect())
+            .map(|p| p.rules.as_slice())
+            .chain(self.overlays.iter().map(|o| o.rules.as_slice()))
             .collect();
-        let pack_catalogs = packs
+        let mut catalog = Catalog::new();
+        for rule in slots.iter().copied().flatten() {
+            catalog.add_rule(rule.info().clone());
+        }
+        self.rule_index = slots
             .iter()
-            .map(|pack| {
+            .map(|rules| rules.iter().enumerate().map(|(i, rule)| (rule.info().id.clone(), i)).collect())
+            .collect();
+        self.pack_catalogs = slots
+            .iter()
+            .map(|rules| {
                 let mut own = Catalog::new();
-                for rule in &pack.rules {
+                for rule in *rules {
                     own.add_rule(rule.info().clone());
                 }
                 for preset in catalog.presets() {
@@ -281,15 +421,34 @@ impl Checker {
                 own
             })
             .collect();
-        Self {
-            packs,
-            rule_index,
-            environments: Vec::new(),
-            catalog,
-            pack_catalogs,
-            memory: None,
-            project: project::Memory::default(),
+        self.catalog = catalog;
+    }
+
+    /// The rules of the pack or overlay in `slot`.
+    fn rules_at(&self, slot: usize) -> &[Box<dyn Rule>] {
+        match self.packs.get(slot) {
+            Some(pack) => &pack.rules,
+            None => &self.overlays[slot - self.packs.len()].rules,
         }
+    }
+
+    /// What runs on `path`, with the selection of each slot from `select`, or `None` if no
+    /// rule does.
+    fn plan(&self, path: &str, select: impl Fn(usize) -> Arc<Selection>) -> Option<Plan<'_>> {
+        let language = self.packs.iter().position(|p| p.handles(path));
+        let selection = language.map(&select).filter(|s| !s.rules.is_empty());
+        let overlays: Vec<(usize, Arc<Selection>)> = (0..self.overlays.len())
+            .filter(|&at| (self.overlays[at].handles)(path))
+            .map(|at| (at, select(self.packs.len() + at)))
+            .filter(|(_, s)| !s.rules.is_empty())
+            .collect();
+        let pack = match (language, overlays.first()) {
+            (_, None) if selection.is_none() => return None,
+            (Some(at), _) => &self.packs[at],
+            (None, Some((at, _))) => &self.overlays[*at].plain,
+            (None, None) => return None,
+        };
+        Some(Plan { pack, language, selection, overlays })
     }
 
     /// A checker that keeps analyses in memory, up to about `budget` bytes, for a server
@@ -328,6 +487,37 @@ impl Checker {
         &self.packs
     }
 
+    /// The overlays, whose rules run on files whatever their language.
+    #[must_use]
+    pub fn overlays(&self) -> &[Overlay] {
+        &self.overlays
+    }
+
+    /// Whether some rule of a language pack or an overlay may run on the file `path`.
+    #[must_use]
+    pub fn handles(&self, path: &str) -> bool {
+        self.packs.iter().any(|p| p.handles(path)) || self.overlays.iter().any(|o| (o.handles)(path))
+    }
+
+    /// Whether the rule `id` belongs to the language pack of `path` or to an overlay that
+    /// handles it, which it must to run there.
+    #[must_use]
+    pub fn may_run(&self, id: &str, path: &str) -> bool {
+        let own = |rules: &[Box<dyn Rule>]| rules.iter().any(|r| r.info().id == id);
+        self.packs.iter().find(|p| p.handles(path)).is_some_and(|p| own(&p.rules))
+            || self.overlays.iter().any(|o| (o.handles)(path) && own(&o.rules))
+    }
+
+    /// The pack that reads the file `path`: its language pack, or for a file only an
+    /// overlay handles, that overlay's plain pack.
+    #[must_use]
+    pub fn reader(&self, path: &str) -> Option<&LanguagePack> {
+        self.packs
+            .iter()
+            .find(|p| p.handles(path))
+            .or_else(|| self.overlays.iter().find(|o| (o.handles)(path)).map(|o| &o.plain))
+    }
+
     /// Checks the files of a request.
     ///
     /// # Panics
@@ -359,7 +549,7 @@ impl Checker {
         let next = AtomicUsize::new(0);
         let projects = ProjectFiles::default();
         let threads = request.threads.clamp(1, request.files.len().max(1));
-        let selections: Selections = self.packs.iter().map(|_| Mutex::default()).collect();
+        let selections: Selections = self.rule_index.iter().map(|_| Mutex::default()).collect();
         // Largest files first, so that no thread is still busy with a large file when the
         // others have run out of work. The report is ordered by position again below.
         let mut order: Vec<usize> = (0..request.files.len()).collect();
@@ -464,19 +654,15 @@ impl Checker {
     /// of a file are checked.
     #[must_use]
     pub fn check_text(&self, request: &Request<'_>, path: &str, text: &str) -> Option<FileReport> {
-        let at = self.packs.iter().position(|p| p.handles(path))?;
-        let pack = &self.packs[at];
-        let selection = self.select(request.config, at, path);
-        let rules = selection.rules(pack);
-        if rules.is_empty() {
-            return None;
-        }
-        let facts = project_facts(request.root, path, &rules);
-        let environment = self.environments(request.root).swap_remove(at);
+        let plan = self.plan(path, |slot| Arc::new(self.select(request.config, slot, path)))?;
+        let pack = plan.pack;
+        let facts = project_facts(request.root, path, &plan.pack_rules());
+        let environment = plan.language.and_then(|at| self.environments(request.root).swap_remove(at));
         let view = environment.filter(|e| e.covers(path)).and_then(|e| e.view(path, text));
         let content = content_fingerprint(text.as_bytes());
-        let key = cache_key(request, pack, path, content, view.as_ref(), selection.key, &facts);
+        let key = cache_key(request, pack, path, content, view.as_ref(), plan.key(self), &facts);
         let (analysis, remember) = self.cached(request, key).unwrap_or_else(|| {
+            let rules = plan.rules(self);
             let analysis = analyze_guarded(pack, &rules, path, text, &facts, view.as_ref());
             let weight = self.store(request, key, &analysis, None);
             (analysis, weight)
@@ -487,15 +673,16 @@ impl Checker {
         Some(finish(analysis, path, request.today))
     }
 
-    /// The rules of the pack at `at` that run on `path`. Only the rules of a file's own pack
-    /// can run on it, so the configuration is decided for those alone.
+    /// The rules of the pack or overlay in slot `at` that run on `path`. Only the rules of a
+    /// file's own pack and overlays can run on it, so the configuration is decided for those
+    /// alone.
     fn select(&self, config: &Config, at: usize, path: &str) -> Selection {
-        let (pack, index) = (&self.packs[at], &self.rule_index[at]);
+        let (own, index) = (self.rules_at(at), &self.rule_index[at]);
         let rules: Vec<(usize, Effective)> = resolve(&self.pack_catalogs[at], config, path)
             .into_iter()
             .filter_map(|e| index.get(&e.rule).map(|&i| (i, e)))
             .collect();
-        let key = rules_key(&rules.iter().map(|(i, e)| (pack.rules[*i].as_ref(), e)).collect::<Vec<_>>());
+        let key = rules_key(&rules.iter().map(|(i, e)| (own[*i].as_ref(), e)).collect::<Vec<_>>());
         Selection { rules, key }
     }
 
@@ -558,15 +745,17 @@ impl Checker {
         projects: &ProjectFiles,
         sink: Option<&Sink>,
     ) -> io::Result<Option<FileOutcome>> {
-        let Some(at) = self.packs.iter().position(|p| p.handles(&entry.path)) else { return Ok(None) };
-        let pack = &self.packs[at];
-        let selection = self.selection(selections, request.config, at, &entry.path);
-        let rules = selection.rules(pack);
-        if rules.is_empty() {
+        let Some(plan) =
+            self.plan(&entry.path, |slot| self.selection(selections, request.config, slot, &entry.path))
+        else {
             return Ok(None);
-        }
-        let facts = projects.facts(request.root, &entry.path, &rules);
-        let environment = environments[at].as_deref().filter(|e| e.covers(&entry.path));
+        };
+        let pack = plan.pack;
+        let pack_rules = plan.pack_rules();
+        let facts = projects.facts(request.root, &entry.path, &pack_rules);
+        let unreadable = || plan.reports_unreadable().then(|| FileOutcome::unreadable(entry));
+        let environment =
+            plan.language.and_then(|at| environments[at].as_deref()).filter(|e| e.covers(&entry.path));
         let mut text = None;
         let mut view = None;
         if let Some(environment) = environment {
@@ -576,26 +765,13 @@ impl Checker {
                     text = Some(t);
                 }
                 Read::Gone => return Ok(None),
-                Read::Unreadable => return Ok(Some(FileOutcome::unreadable(entry))),
+                Read::Unreadable => return Ok(unreadable()),
             }
         }
-        let key = cache_key(request, pack, &entry.path, entry.content, view.as_ref(), selection.key, &facts);
-        let pack_index = self.packs.iter().position(|p| std::ptr::eq(p, pack)).unwrap_or(0);
-        let input = |content: Fingerprint, summary| {
-            pack.summarize.map(|_| project::Input {
-                pack: pack_index,
-                content,
-                summary,
-                rules: rules
-                    .iter()
-                    .filter(|(r, _)| r.project().is_some())
-                    .filter_map(|(r, e)| {
-                        let index = pack.rules.iter().position(|x| std::ptr::eq(x.info(), r.info()))?;
-                        Some((index, (*e).clone()))
-                    })
-                    .collect(),
-            })
-        };
+        let rules_key = plan.key(self);
+        let key = cache_key(request, pack, &entry.path, entry.content, view.as_ref(), rules_key, &facts);
+        let summarize = plan.summarizes();
+        let input = |content: Fingerprint, summary| plan.project_input(content, summary);
         if let Some((analysis, weight)) = self.cached(request, key) {
             return Ok(Some(FileOutcome {
                 path: entry.path.clone(),
@@ -612,7 +788,7 @@ impl Checker {
             None => match read_text(request, entry)? {
                 Read::Text(t) => t,
                 Read::Gone => return Ok(None),
-                Read::Unreadable => return Ok(Some(FileOutcome::unreadable(entry))),
+                Read::Unreadable => return Ok(unreadable()),
             },
         };
         // The file may have changed since the index was refreshed. The analysis is stored
@@ -621,18 +797,19 @@ impl Checker {
         let key = if content == entry.content {
             key
         } else {
-            cache_key(request, pack, &entry.path, content, view.as_ref(), selection.key, &facts)
+            cache_key(request, pack, &entry.path, content, view.as_ref(), rules_key, &facts)
         };
+        let rules = plan.rules(self);
         // The measures of the file come from the same parse and are cached beside the analysis.
-        let (analysis, measures, summary) = analyze_guarded_measured(
-            pack,
-            &rules,
-            &entry.path,
-            &text,
-            &facts,
-            view.as_ref(),
-            pack.summarize.is_some(),
-        );
+        // A file only overlays check has no language whose measures would count. The summary
+        // serves only the rules of the second phase; without one among the file's rules it is
+        // not made, and made later from the file if another file needs it.
+        let wants_summary = summarize && pack_rules.iter().any(|(r, _)| r.project().is_some());
+        let (analysis, measures, summary) = if plan.language.is_some() {
+            analyze_guarded_measured(pack, &rules, &entry.path, &text, &facts, view.as_ref(), wants_summary)
+        } else {
+            (analyze_guarded(pack, &rules, &entry.path, &text, &facts, None), None, None)
+        };
         let weight = self.store(request, key, &analysis, sink);
         if let (Some(cache), Some(measures)) = (request.cache, measures) {
             for (key, bytes) in tx0_metrics::cache::entries(pack.language, &content, &measures) {
@@ -747,7 +924,7 @@ fn cache_key(
     path: &str,
     content: Fingerprint,
     view: Option<&View>,
-    rules: Fingerprint,
+    rules: RulesKey,
     facts: &[Option<String>],
 ) -> Fingerprint {
     let mut hasher = StableHasher::new(encode::DOMAIN);
@@ -760,13 +937,17 @@ fn cache_key(
     if let Some(view) = view {
         hasher.write(&(1u8, view.fingerprint));
     }
-    hasher.write(&rules);
+    hasher.write(&rules.pack);
     hasher.write(&facts.len());
     for fact in facts {
         match fact {
             Some(fact) => hasher.write(&(1u8, fact)),
             None => hasher.write(&0u8),
         }
+    }
+    // Likewise nothing without overlays.
+    if let Some(overlays) = rules.overlays {
+        hasher.write(&(2u8, overlays));
     }
     hasher.finish()
 }

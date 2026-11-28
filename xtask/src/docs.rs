@@ -42,6 +42,7 @@ fn render() -> String {
         ("PHP", tx0_php_rules::rules()),
         ("Rust", tx0_rust_rules::rules()),
         ("C#", tx0_csharp_rules::rules()),
+        ("Secrets (every text file)", tx0_secrets_rules::rules()),
     ];
     for (language, rules) in packs {
         let _ =
@@ -84,6 +85,7 @@ mod tests {
             tx0_php_rules::rules(),
             tx0_rust_rules::rules(),
             tx0_csharp_rules::rules(),
+            tx0_secrets_rules::rules(),
         ];
         for rule in packs.iter().flatten() {
             let info = rule.info();
@@ -92,7 +94,7 @@ mod tests {
         }
         let rows = text.lines().filter(|l| l.starts_with("| `")).count();
         assert_eq!(rows, packs.iter().map(Vec::len).sum::<usize>());
-        assert_eq!(text.matches("\n## ").count(), 9);
+        assert_eq!(text.matches("\n## ").count(), 10);
     }
 
     #[test]

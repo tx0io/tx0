@@ -1,0 +1,365 @@
+# Taint models of the JDK and the Servlet API. Format: see the tx0-taint crate, module
+# `model`. Types are simple names, as Java code writes them after its imports.
+
+# The Servlet API (javax and jakarta): the request a servlet or controller receives.
+input-type   HttpServletRequest
+input-type   ServletRequest
+input-type   HttpServletRequestWrapper
+input-type   MultipartHttpServletRequest
+input-type   Part
+propagate    HttpServletRequest.getParameter*      receiver -> return
+propagate    HttpServletRequest.getHeader*         receiver -> return
+# The query string and the request URI are as the client sent them, not decoded, so they
+# hold no line breaks.
+sanitize     HttpServletRequest.getQueryString     header,log
+sanitize     HttpServletRequest.getRequestURI      header,log
+propagate    HttpServletRequest.getPathInfo        receiver -> return
+propagate    HttpServletRequest.getPathTranslated  receiver -> return
+propagate    HttpServletRequest.getCookies         receiver -> return
+propagate    HttpServletRequest.getInputStream     receiver -> return
+propagate    HttpServletRequest.getReader          receiver -> return
+propagate    HttpServletRequest.getPart*           receiver -> return
+propagate    HttpServletRequest.getContentType     receiver -> return
+propagate    ServletRequest.getParameter*          receiver -> return
+propagate    ServletRequest.getInputStream         receiver -> return
+propagate    ServletRequest.getReader              receiver -> return
+returns      HttpServletRequest.getParameter       String
+returns      HttpServletRequest.getHeader          String
+returns      HttpServletRequest.getQueryString     String
+returns      HttpServletRequest.getRequestURI      String
+returns      HttpServletRequest.getPathInfo        String
+returns      HttpServletRequest.getInputStream     ServletInputStream
+clean        HttpServletRequest.getSession
+clean        HttpServletRequest.getServletContext
+clean        HttpServletRequest.getContextPath
+clean        HttpServletRequest.getServletPath
+clean        HttpServletRequest.getRequestURL
+clean        HttpServletRequest.getAttribute
+clean        HttpServletRequest.getAttributeNames
+clean        HttpServletRequest.getMethod
+clean        HttpServletRequest.getLocale
+clean        HttpServletRequest.getLocales
+clean        HttpServletRequest.getRemoteAddr
+clean        HttpServletRequest.getRemoteHost
+clean        HttpServletRequest.getRemotePort
+clean        HttpServletRequest.getRemoteUser
+clean        HttpServletRequest.getLocalAddr
+clean        HttpServletRequest.getLocalName
+clean        HttpServletRequest.getLocalPort
+clean        HttpServletRequest.getServerName
+clean        HttpServletRequest.getServerPort
+clean        HttpServletRequest.getScheme
+clean        HttpServletRequest.getProtocol
+clean        HttpServletRequest.getCharacterEncoding
+clean        HttpServletRequest.getContentLength
+clean        HttpServletRequest.getContentLengthLong
+clean        HttpServletRequest.getUserPrincipal
+clean        HttpServletRequest.getAuthType
+clean        HttpServletRequest.getDispatcherType
+clean        HttpServletRequest.getRequestDispatcher
+clean        HttpServletRequest.getRequestedSessionId
+clean        HttpServletRequest.getAsyncContext
+clean        HttpServletRequest.isSecure
+clean        HttpServletRequest.isUserInRole
+clean        HttpServletRequest.isAsyncStarted
+clean        HttpServletRequest.authenticate
+clean        HttpServletRequest.login
+clean        HttpServletRequest.logout
+clean        HttpServletRequest.setAttribute
+clean        HttpServletRequest.removeAttribute
+clean        HttpServletRequest.setCharacterEncoding
+clean        HttpServletRequest.startAsync
+propagate    Cookie.getValue                       receiver -> return
+propagate    Cookie.getName                        receiver -> return
+propagate    Part.getInputStream                   receiver -> return
+propagate    Part.getSubmittedFileName             receiver -> return
+propagate    Part.getHeader                        receiver -> return
+clean        Part.getSize
+clean        Part.write
+clean        Part.delete
+
+# Responses.
+returns      HttpServletResponse.getWriter         ServletWriter
+returns      ServletResponse.getWriter             ServletWriter
+returns      HttpServletResponse.getOutputStream   ServletOutputStream
+returns      ServletResponse.getOutputStream       ServletOutputStream
+sink         ServletWriter.print                   args html
+sink         ServletWriter.println                 args html
+sink         ServletWriter.write                   args html
+sink         ServletWriter.printf                  args html
+sink         ServletWriter.format                  args html
+sink         ServletWriter.append                  args html
+sink         ServletOutputStream.print             args html
+sink         ServletOutputStream.println           args html
+sink         ServletOutputStream.write             args html
+sink         HttpServletResponse.sendRedirect      arg0 redirect
+sink         *.sendRedirect/1                      arg0 redirect
+sink         HttpServletResponse.setHeader         arg1 header
+sink         HttpServletResponse.addHeader         arg1 header
+sink         ServletResponse.setHeader             arg1 header
+sink         ServletResponse.addHeader             arg1 header
+sink         HttpServletResponse.sendError         arg1 html
+
+# Strings and builders pass data on.
+propagate    String.format                         args -> return
+propagate    String.valueOf                        args -> return
+propagate    String.join                           args -> return
+propagate    String.copyValueOf                    args -> return
+propagate    String.<init>                         args -> receiver
+propagate    MessageFormat.format                  args -> return
+propagate    StringBuilder.<init>                  args -> receiver
+propagate    StringBuffer.<init>                   args -> receiver
+propagate    StringBuilder.append                  args -> receiver
+propagate    StringBuilder.append                  args receiver -> return
+propagate    StringBuilder.insert                  args -> receiver
+propagate    StringBuilder.insert                  args receiver -> return
+propagate    StringBuffer.append                   args -> receiver
+propagate    StringBuffer.append                   args receiver -> return
+propagate    StringJoiner.add                      args -> receiver
+propagate    *.append                              args -> receiver
+propagate    *.append                              args receiver -> return
+propagate    *.toString/0                          receiver -> return
+propagate    *.trim/0                              receiver -> return
+propagate    *.strip/0                             receiver -> return
+propagate    *.toLowerCase                         receiver -> return
+propagate    *.toUpperCase                         receiver -> return
+propagate    *.substring                           receiver -> return
+propagate    *.concat                              args receiver -> return
+propagate    *.split                               receiver -> return
+propagate    *.getBytes                            receiver -> return
+propagate    *.toCharArray                         receiver -> return
+propagate    *.formatted                           args receiver -> return
+propagate    *.intern                              receiver -> return
+propagate    *.replace                             args receiver -> return
+propagate    *.replaceAll                          args receiver -> return
+propagate    *.replaceFirst                        args receiver -> return
+propagate    *.charAt                              receiver -> return
+propagate    *.chars                               receiver -> return
+propagate    *.lines                               receiver -> return
+sanitize     *.replace                             log,header  when=\n,\r
+sanitize     *.replaceAll                          log,header  when=\n,\r
+clean        *.length/0
+clean        *.isEmpty/0
+clean        *.isBlank/0
+clean        *.equals/1
+clean        *.equalsIgnoreCase/1
+clean        *.startsWith
+clean        *.endsWith
+clean        *.contains
+clean        *.matches
+clean        *.indexOf
+clean        *.lastIndexOf
+clean        *.compareTo
+clean        *.hashCode/0
+clean        *.size/0
+
+# Collections, optionals and readers pass their content on.
+propagate    *.add                                 args -> receiver
+propagate    *.addAll                              args -> receiver
+propagate    *.put                                 args -> receiver
+propagate    *.putAll                              args -> receiver
+propagate    *.offer                               args -> receiver
+propagate    *.push                                args -> receiver
+propagate    *.get                                 receiver -> return
+propagate    *.getOrDefault                        args receiver -> return
+propagate    *.getFirst                            receiver -> return
+propagate    *.values/0                            receiver -> return
+propagate    *.keySet/0                            receiver -> return
+propagate    *.entrySet/0                          receiver -> return
+propagate    *.getKey/0                            receiver -> return
+propagate    *.getValue/0                          receiver -> return
+propagate    *.iterator/0                          receiver -> return
+propagate    *.next/0                              receiver -> return
+propagate    *.orElse                              args receiver -> return
+propagate    *.orElseGet                           receiver -> return
+propagate    *.orElseThrow                         receiver -> return
+propagate    *.readLine/0                          receiver -> return
+propagate    *.readAllBytes/0                      receiver -> return
+propagate    Optional.of                           args -> return
+propagate    Optional.ofNullable                   args -> return
+propagate    Arrays.asList                         args -> return
+propagate    List.of                               args -> return
+propagate    Set.of                                args -> return
+propagate    Collections.singletonList             args -> return
+propagate    BufferedReader.<init>                 args -> receiver
+propagate    InputStreamReader.<init>              args -> receiver
+propagate    Scanner.<init>                        args -> receiver
+propagate    ByteArrayInputStream.<init>           args -> receiver
+propagate    BufferedInputStream.<init>            args -> receiver
+propagate    URLDecoder.decode                     args -> return
+propagate    Base64.getDecoder                     args -> return
+propagate    *.decode                              args -> return
+propagate    IOUtils.toString                      args -> return
+propagate    StreamUtils.copyToString              args -> return
+
+# Conversions to closed sets of values.
+sanitize     Integer.parseInt                      all
+sanitize     Integer.valueOf                       all
+sanitize     Long.parseLong                        all
+sanitize     Long.valueOf                          all
+sanitize     Short.parseShort                      all
+sanitize     Double.parseDouble                    all
+sanitize     Float.parseFloat                      all
+sanitize     Boolean.parseBoolean                  all
+sanitize     Boolean.valueOf                       all
+sanitize     UUID.fromString                       all
+sanitize     LocalDate.parse                       all
+sanitize     Instant.parse                         all
+sanitize     BigDecimal.<init>                     all
+sanitize     URLEncoder.encode                     html,path,command,ldap,xpath,log,header,redirect
+sanitize     *.getFileName/0                       path
+sanitize     FilenameUtils.getName                 path
+sanitize     FilenameUtils.getBaseName             path
+sanitize     StringEscapeUtils.escapeHtml4         html
+sanitize     StringEscapeUtils.escapeHtml          html
+sanitize     StringEscapeUtils.escapeXml10         html,xpath
+sanitize     StringEscapeUtils.escapeJava          log
+sanitize     HtmlUtils.htmlEscape                  html
+sanitize     Encode.forHtml                        html
+sanitize     Encode.forHtmlContent                 html
+sanitize     Encode.forHtmlAttribute               html
+sanitize     Encode.forJava                        log
+sanitize     Encoder.encodeForHTML                 html
+sanitize     Encoder.encodeForLDAP                 ldap
+sanitize     Encoder.encodeForDN                   ldap
+sanitize     Encoder.encodeForXPath                xpath
+sanitize     Encoder.encodeForSQL                  sql
+sanitize     Encoder.encodeForOS                   command
+sanitize     LdapEncoder.filterEncode              ldap
+sanitize     LdapEncoder.nameEncode                ldap
+sanitize     LdapNameBuilder.add                   ldap
+
+# Checks that make a value safe where they pass.
+guard        *.startsWith                          receiver path,redirect,url
+guard        *.contains                            receiver path
+guard        *.matches/1                           receiver all
+guard        Pattern.matches                       arg1 all
+guard        Matcher.matches                       receiver all
+guard        *.contains                            arg0 all
+guard        Files.isSameFile                      args path
+propagate    *.normalize/0                         receiver -> return
+propagate    *.toAbsolutePath/0                    receiver -> return
+propagate    *.toRealPath                          receiver -> return
+propagate    *.getCanonicalPath/0                  receiver -> return
+propagate    *.getCanonicalFile/0                  receiver -> return
+propagate    *.getAbsolutePath/0                   receiver -> return
+propagate    *.getPath/0                           receiver -> return
+propagate    *.toPath/0                            receiver -> return
+propagate    *.toFile/0                            receiver -> return
+
+# JDBC: the text of a statement.
+sink         Statement.execute                     arg0 sql
+sink         Statement.executeQuery                arg0 sql
+sink         Statement.executeUpdate               arg0 sql
+sink         Statement.executeLargeUpdate          arg0 sql
+sink         Statement.addBatch                    arg0 sql
+sink         *.executeQuery/1                      arg0 sql
+sink         *.executeUpdate                       arg0 sql
+sink         *.addBatch/1                          arg0 sql
+sink         Connection.prepareStatement           arg0 sql
+sink         Connection.prepareCall                arg0 sql
+sink         Connection.nativeSQL                  arg0 sql
+sink         *.prepareStatement                    arg0 sql
+sink         *.prepareCall                         arg0 sql
+returns      Connection.createStatement            Statement
+returns      DataSource.getConnection              Connection
+returns      DriverManager.getConnection           Connection
+
+# Processes.
+returns      Runtime.getRuntime                    Runtime
+sink         Runtime.exec                          arg0 command
+sink         ProcessBuilder.<init>                 args command
+sink         ProcessBuilder.command                args command
+
+# Files. A `File` or `Path` is only a name until something opens, writes or removes the
+# file it names, which leaves room for a check of the name in between.
+propagate    File.<init>                           args -> receiver
+propagate    Paths.get                             args -> return
+propagate    Path.of                               args -> return
+propagate    *.resolve                             args receiver -> return
+propagate    *.resolveSibling                      args receiver -> return
+sink         FileInputStream.<init>                arg0 path
+sink         FileOutputStream.<init>               arg0 path
+sink         FileReader.<init>                     arg0 path
+sink         FileWriter.<init>                     arg0 path
+sink         RandomAccessFile.<init>               arg0 path
+sink         PrintWriter.<init>                    arg0 path  if:arg0=String
+sink         PrintWriter.<init>                    arg0 path  if:arg0=File
+sink         File.delete                           receiver path
+sink         File.deleteOnExit                     receiver path
+sink         File.renameTo                         receiver path
+sink         File.renameTo                         arg0 path
+sink         File.mkdir                            receiver path
+sink         File.mkdirs                           receiver path
+sink         File.createNewFile                    receiver path
+sink         File.listFiles                        receiver path
+sink         File.list                             receiver path
+sink         File.setWritable                      receiver path
+sink         File.setExecutable                    receiver path
+sink         Files.newInputStream                  arg0 path
+sink         Files.newOutputStream                 arg0 path
+sink         Files.newBufferedReader               arg0 path
+sink         Files.newBufferedWriter               arg0 path
+sink         Files.newByteChannel                  arg0 path
+sink         Files.readAllBytes                    arg0 path
+sink         Files.readAllLines                    arg0 path
+sink         Files.readString                      arg0 path
+sink         Files.lines                           arg0 path
+sink         Files.write                           arg0 path
+sink         Files.writeString                     arg0 path
+sink         Files.delete                          arg0 path
+sink         Files.deleteIfExists                  arg0 path
+sink         Files.copy                            args path
+sink         Files.move                            args path
+sink         Files.list                            arg0 path
+sink         Files.walk                            arg0 path
+sink         Files.createFile                      arg0 path
+sink         Files.createDirectory                 arg0 path
+sink         Files.createDirectories               arg0 path
+sink         Files.createLink                      args path
+sink         Files.createSymbolicLink              args path
+returns      Paths.get                             Path
+returns      Path.of                               Path
+returns      Path.resolve                          Path
+returns      Path.normalize                        Path
+returns      File.toPath                           Path
+returns      Path.toFile                           File
+returns      File.getCanonicalFile                 File
+returns      File.getAbsoluteFile                  File
+
+# Outgoing connections.
+propagate    URL.<init>                            args -> receiver
+propagate    URI.<init>                            args -> receiver
+propagate    URI.create                            args -> return
+returns      URI.create                            URI
+returns      URI.toURL                             URL
+propagate    URI.toURL                             receiver -> return
+sink         URL.openConnection                    receiver url
+sink         URL.openStream                        receiver url
+sink         URL.getContent                        receiver url
+sink         HttpRequest.newBuilder                arg0 url
+sink         Socket.<init>                         arg0 url
+
+# LDAP, XPath.
+sink         DirContext.search                     arg1 ldap
+sink         InitialDirContext.search              arg1 ldap
+sink         LdapContext.search                    arg1 ldap
+sink         InitialLdapContext.search             arg1 ldap
+returns      XPathFactory.newXPath                 XPath
+sink         XPath.evaluate                        arg0 xpath
+sink         XPath.compile                         arg0 xpath
+sink         XPath.evaluateExpression              arg0 xpath
+
+# Deserialization of objects.
+sink         ObjectInputStream.<init>              arg0 deserialize
+sink         XMLDecoder.<init>                     arg0 deserialize
+
+# Logging through java.util.logging.
+sink         Logger.info                           args log
+sink         Logger.warning                        args log
+sink         Logger.severe                         args log
+sink         Logger.fine                           args log
+sink         Logger.finer                          args log
+sink         Logger.config                         args log
+sink         Logger.log                            args1 log
+returns      XPathFactory.newInstance             XPathFactory

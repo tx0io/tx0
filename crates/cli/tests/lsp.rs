@@ -277,7 +277,8 @@ fn documents_outside_the_root_or_of_no_language_are_left_alone() {
     let messages = Session::default()
         .initialize(&project)
         .open(&outside, "go", "package main\n\nfunc main() {\n\tx := 1\n\tx = x\n}\n")
-        .open(&project.uri("notes.txt"), "plaintext", "x = x\n")
+        // Every text file is checked for secrets; an image is of no language and no text.
+        .open(&project.uri("logo.png"), "plaintext", "x = x\n")
         .open("untitled:Untitled-1", "go", "package main\n")
         .change(&project.uri("never-opened.go"), 3, "package main\n")
         .shutdown(2)

@@ -10,13 +10,13 @@
 use tx0_fingerprint::Fingerprint;
 
 use crate::summary::{
-    Anchor, Export, ExportKind, Family, Import, Member, MemberKind, Prints, Ref, RefKind, Str, Strings,
-    Summary, Super, SuperKind, TypeDecl, TypeKind,
+    Anchor, Export, ExportKind, Family, FlowEntry, Import, Member, MemberKind, Prints, Ref, RefKind, Str,
+    Strings, Summary, Super, SuperKind, TypeDecl, TypeKind,
 };
 
 const MAGIC: &[u8; 4] = b"tx0s";
 /// Part of the cache keys of summaries: a change here must change it.
-pub(crate) const VERSION: u32 = 1;
+pub(crate) const VERSION: u32 = 2;
 
 struct Writer(Vec<u8>);
 
@@ -94,6 +94,7 @@ pub(crate) fn summary(s: &Summary) -> Vec<u8> {
     w.print(&s.prints.interface);
     w.print(&s.prints.imports);
     w.print(&s.prints.refs);
+    w.print(&s.prints.flows);
     w.len(s.strings.ends.len());
     for e in &s.strings.ends {
         w.u32(*e);
@@ -156,6 +157,13 @@ pub(crate) fn summary(s: &Summary) -> Vec<u8> {
             w.u32(n);
         }
     }
+    w.len(s.flows.len());
+    for f in &s.flows {
+        for n in [f.key.0, f.interface.0, f.interface.1, f.local.0, f.local.1] {
+            w.u32(n);
+        }
+    }
+    w.bytes_padded(&s.flow_bytes);
     w.0
 }
 
@@ -172,7 +180,7 @@ pub(crate) fn decode_summary(bytes: &[u8]) -> Option<Summary> {
     let family = Family::from_u32(r.u32()?)?;
     let flags = r.u32()?;
     let module = Str(r.u32()?);
-    let prints = Prints { interface: r.print()?, imports: r.print()?, refs: r.print()? };
+    let prints = Prints { interface: r.print()?, imports: r.print()?, refs: r.print()?, flows: r.print()? };
     let n = r.count(1)?;
     let mut ends = Vec::with_capacity(n);
     for _ in 0..n {
@@ -278,6 +286,24 @@ pub(crate) fn decode_summary(bytes: &[u8]) -> Option<Summary> {
     for _ in 0..n {
         anchors.push(Anchor { start: r.u32()?, end: r.u32()?, line: r.u32()?, symbol: Str(r.u32()?) });
     }
+    let n = r.count(5)?;
+    let mut flows = Vec::with_capacity(n);
+    for _ in 0..n {
+        let key = r.u32()?;
+        if !str_ok(key) {
+            return None;
+        }
+        flows.push(FlowEntry { key: Str(key), interface: (r.u32()?, r.u32()?), local: (r.u32()?, r.u32()?) });
+    }
+    let flow_bytes = r.bytes_padded()?.to_vec();
+    if flows.iter().any(|f| {
+        f.interface.0 > f.interface.1
+            || f.local.0 > f.local.1
+            || f.local.1 as usize > flow_bytes.len()
+            || f.interface.1 as usize > flow_bytes.len()
+    }) {
+        return None;
+    }
     if !r.done() {
         return None;
     }
@@ -295,6 +321,8 @@ pub(crate) fn decode_summary(bytes: &[u8]) -> Option<Summary> {
         exports,
         refs,
         anchors,
+        flows,
+        flow_bytes,
         prints,
     })
 }

@@ -101,6 +101,38 @@ impl LanguagePack {
     }
 }
 
+/// Rules that look at files whatever their language, such as the ones that find credentials
+/// written into any text file.
+///
+/// An overlay runs on every file it handles besides the file's language pack, if any. On a
+/// file of a language pack its rules run in the same analysis as the pack's: on the text
+/// already read and the tree already parsed, with the pack's comments for suppressions, and
+/// under one cache entry. Files no language pack handles are read with the overlay's
+/// `plain` pack, whose tree gives positions and suppression comments.
+pub struct Overlay {
+    /// The name of the overlay, part of the cache key of every file it checks.
+    pub name: &'static str,
+    /// Raised when the overlay changes what its rules see, which the versions of the rules
+    /// do not cover.
+    pub version: u32,
+    /// Whether the overlay checks the file at a path. Binary files and files that hold
+    /// nothing anyone wrote, such as lock files, are best left out here: a file only an
+    /// overlay handles is read for it alone.
+    pub handles: fn(&str) -> bool,
+    /// Reads the files no language pack handles. Its own rules are not run.
+    pub plain: LanguagePack,
+    pub rules: Vec<Box<dyn Rule>>,
+}
+
+impl std::fmt::Debug for Overlay {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Overlay")
+            .field("name", &self.name)
+            .field("rules", &self.rules.len())
+            .finish_non_exhaustive()
+    }
+}
+
 /// What a pack knows of the files of a tree beyond their text, such as the translation unit
 /// a C file is compiled in, with its headers and flags. One is made for each check of a tree
 /// and shared by the threads that check its files.
@@ -302,6 +334,7 @@ impl<'a> Context<'a> {
             labels: Vec::new(),
             notes: Vec::new(),
             fix: None,
+            identity_text: None,
         }
     }
 }
@@ -316,6 +349,7 @@ pub struct Report<'c, 'a> {
     labels: Vec<Label>,
     notes: Vec<String>,
     fix: Option<Fix>,
+    identity_text: Option<String>,
 }
 
 impl std::fmt::Debug for Report<'_, '_> {
@@ -349,9 +383,20 @@ impl Report<'_, '_> {
         self
     }
 
+    /// Takes `text` in place of the reported code for the finding's identity. A rule whose
+    /// span covers a secret gives a text without it, since an identity is printed and a hash
+    /// of a short secret can be reversed by trying candidates.
+    pub fn identity_text(mut self, text: impl Into<String>) -> Self {
+        self.identity_text = Some(text.into());
+        self
+    }
+
     pub fn emit(self) {
         let cx = self.cx;
-        let snippet = cx.text.get(self.span.start as usize..self.span.end as usize).unwrap_or("");
+        let snippet = match &self.identity_text {
+            Some(text) => text.as_str(),
+            None => cx.text.get(self.span.start as usize..self.span.end as usize).unwrap_or(""),
+        };
         let parts = IdentityParts::new(&cx.rule.id, &self.symbol, snippet);
         let occurrence = cx.occurrences.entry(parts.key()).or_insert(0);
         let id = parts.identity(*occurrence);

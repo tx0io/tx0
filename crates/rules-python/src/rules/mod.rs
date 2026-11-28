@@ -194,6 +194,7 @@ mod subprocess_run_unchecked;
 mod subprocess_shell;
 mod swapped_augmented_operator;
 mod tab_indentation;
+mod taint_flows;
 mod tangled_function;
 mod tar_extract_without_filter;
 mod task_reference_dropped;
@@ -241,7 +242,7 @@ mod zip_without_strict;
 #[must_use]
 #[allow(clippy::too_many_lines, reason = "a list with one line per rule")]
 pub fn all() -> Vec<Box<dyn Rule>> {
-    vec![
+    let mut rules: Vec<Box<dyn Rule>> = vec![
         Box::new(ambiguous_name::AmbiguousName::new()),
         Box::new(any_annotation::AnyAnnotation::new()),
         Box::new(assert_always_true::AssertAlwaysTrue::new()),
@@ -472,7 +473,9 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(yaml_unsafe_load::YamlUnsafeLoad::new()),
         Box::new(yield_without_finally::YieldWithoutFinally::new()),
         Box::new(zip_without_strict::ZipWithoutStrict::new()),
-    ]
+    ];
+    rules.extend(taint_flows::rules());
+    rules
 }
 
 /// Metadata of a rule with one integer parameter, the limit a measure may reach.

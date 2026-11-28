@@ -534,6 +534,18 @@ pub(crate) fn nodes_of_kinds<'a>(cx: &Context<'a>, kinds: &[SyntaxKind]) -> Vec<
     nodes
 }
 
+/// The value a declaration gives its name: the expression paired with it, or the single
+/// call whose results a declaration such as `v, err := f()` spreads over its names.
+pub(crate) fn declared_call(decl: crate::scope::Decl<'_>) -> Option<SyntaxNode<'_>> {
+    if let Some(value) = decl.value {
+        return Some(unparen(value));
+    }
+    let values = decl.node.children().filter(|c| c.kind() == EXPR_LIST).last()?;
+    let mut children = values.children();
+    let only = children.next()?;
+    (children.next().is_none() && unparen(only).kind() == CALL_EXPR).then(|| unparen(only))
+}
+
 #[cfg(test)]
 mod tests {
     use super::string_value;

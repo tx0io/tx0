@@ -1,0 +1,248 @@
+//! Request values of web frameworks, and the rules that follow them into queries,
+//! templates, decoders and responses.
+
+mod common;
+
+use common::{example, project_example};
+
+#[test]
+fn file_paths_from_framework_handlers() {
+    project_example(
+        "request-path-in-file-access",
+        &[(
+            "p/p.go",
+            r#"package p
+
+import (
+	"os"
+	"path/filepath"
+
+	"github.com/gin-gonic/gin"
+	"github.com/gofiber/fiber/v2"
+	"github.com/labstack/echo/v4"
+)
+
+func download(c *gin.Context) {
+	name := c.Query("name")
+	c.File(filepath.Join("/srv", name)) // want "input reaches a file path through"
+	data, _ := os.ReadFile(c.Param("doc")) // want "input reaches a file path through"
+	c.Data(200, "application/octet-stream", data)
+}
+
+func show(c echo.Context) error {
+	return c.Attachment("/srv/"+c.QueryParam("f"), "report.pdf") // want "input reaches a file path through"
+}
+
+func send(c *fiber.Ctx) error {
+	file := c.Params("file")
+	if !filepath.IsLocal(file) {
+		return nil
+	}
+	c.SendFile(filepath.Join("/srv", file))
+	return c.SendFile(c.Query("other")) // want "input reaches a file path through"
+}
+
+func notContext(c *other) {
+	c.File(c.Query("x"))
+}
+
+type other struct{}
+
+func (*other) File(string)          {}
+func (*other) Query(string) string { return "" }
+"#,
+        )],
+    );
+}
+
+#[test]
+fn redirects_from_framework_handlers() {
+    project_example(
+        "open-redirect",
+        &[(
+            "p/p.go",
+            r#"package p
+
+import (
+	"net/http"
+
+	"github.com/gin-gonic/gin"
+	"github.com/go-chi/chi/v5"
+	"github.com/gorilla/mux"
+	"github.com/labstack/echo/v4"
+)
+
+func next(c *gin.Context) {
+	c.Redirect(http.StatusFound, c.Query("next")) // want "input reaches a redirect target through"
+	c.Redirect(http.StatusFound, "/home?q="+c.Query("q"))
+}
+
+func back(c echo.Context) error {
+	return c.Redirect(http.StatusFound, c.FormValue("back")) // want "input reaches a redirect target through"
+}
+
+func routed(w http.ResponseWriter, r *http.Request) {
+	http.Redirect(w, r, chi.URLParam(r, "to"), http.StatusFound) // want "input reaches a redirect target through"
+	vars := mux.Vars(r)
+	target := vars["target"]
+	http.Redirect(w, r, target, http.StatusFound) // want "input reaches a redirect target through"
+}
+"#,
+        )],
+    );
+}
+
+#[test]
+fn commands_from_framework_handlers() {
+    project_example(
+        "request-value-in-command",
+        &[(
+            "p/p.go",
+            r#"package p
+
+import (
+	"os/exec"
+
+	"github.com/gofiber/fiber/v2"
+)
+
+func run(c *fiber.Ctx) error {
+	host := c.Query("host")
+	return exec.Command("ping", "-c", "1", host).Run() // want "input reaches a command through"
+}
+"#,
+        )],
+    );
+}
+
+#[test]
+fn request_value_in_sql() {
+    example(
+        "request-value-in-sql",
+        r#"package p
+
+import (
+	"database/sql"
+	"fmt"
+	"net/http"
+
+	"github.com/gin-gonic/gin"
+)
+
+func search(db *sql.DB, w http.ResponseWriter, r *http.Request) {
+	name := r.FormValue("name")
+	db.Query("SELECT id FROM users WHERE name = '" + name + "'") // want "the statement contains a value taken from the request"
+	db.Query("SELECT id FROM users WHERE name = ?", name)
+	q := fmt.Sprintf("DELETE FROM items WHERE id = %s", r.URL.Query().Get("id"))
+	db.ExecContext(r.Context(), q) // want "the statement contains a value taken from the request"
+}
+
+func list(db *sql.DB) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		order := c.DefaultQuery("order", "name")
+		db.Query("SELECT * FROM items ORDER BY " + order) // want "the statement contains a value taken from the request"
+		c.Query("other")
+	}
+}
+"#,
+    );
+}
+
+#[test]
+fn request_value_in_xpath() {
+    example(
+        "request-value-in-xpath",
+        r#"package p
+
+import (
+	"net/http"
+
+	"github.com/antchfx/xmlquery"
+)
+
+func find(doc *xmlquery.Node, w http.ResponseWriter, r *http.Request) {
+	user := r.FormValue("user")
+	xmlquery.Find(doc, "//user[name='"+user+"']") // want "`xmlquery.Find` is given an expression built from the request"
+	xmlquery.Find(doc, "//user")
+}
+"#,
+    );
+}
+
+#[test]
+fn request_value_parsed_as_template() {
+    example(
+        "request-value-parsed-as-template",
+        r#"package p
+
+import (
+	"net/http"
+	"text/template"
+)
+
+func render(w http.ResponseWriter, r *http.Request) {
+	t, _ := template.New("page").Parse(r.FormValue("layout")) // want "the template is parsed from text taken from the request"
+	t.Execute(w, nil)
+	u := template.Must(template.New("fixed").Parse("Hello {{.}}"))
+	u.Execute(w, r.FormValue("name"))
+}
+"#,
+    );
+}
+
+#[test]
+fn gob_decodes_request() {
+    example(
+        "gob-decodes-request",
+        r#"package p
+
+import (
+	"encoding/gob"
+	"net/http"
+	"os"
+)
+
+type message struct{ Text string }
+
+func receive(w http.ResponseWriter, r *http.Request) {
+	var m message
+	gob.NewDecoder(r.Body).Decode(&m) // want "a gob decoder reads data sent by the client"
+	f, _ := os.Open("cache.gob")
+	gob.NewDecoder(f).Decode(&m)
+}
+"#,
+    );
+}
+
+#[test]
+fn request_value_in_html() {
+    example(
+        "request-value-in-html",
+        r#"package p
+
+import (
+	"fmt"
+	"html"
+	"net/http"
+
+	"github.com/labstack/echo/v4"
+)
+
+func hello(w http.ResponseWriter, r *http.Request) {
+	name := r.FormValue("name")
+	fmt.Fprintf(w, "<p>Hello %s</p>", name) // want "a value from the request is written into the page without escaping"
+	fmt.Fprintf(w, "<p>Hello %s</p>", html.EscapeString(name))
+	w.Write([]byte("<b>" + r.URL.Query().Get("q") + "</b>")) // want "a value from the request is written into the page without escaping"
+}
+
+func plain(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "text/plain")
+	fmt.Fprintf(w, "<%s>", r.FormValue("tag"))
+}
+
+func page(c echo.Context) error {
+	return c.HTML(http.StatusOK, "<h1>"+c.QueryParam("title")+"</h1>") // want "a value from the request is written into the page without escaping"
+}
+"#,
+    );
+}
