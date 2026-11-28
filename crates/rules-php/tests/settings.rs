@@ -85,7 +85,7 @@ fn hardcoded_encryption_key() {
         r#"<?php
 $a = openssl_encrypt($data, 'aes-256-gcm', 'my-secret-key', 0, $iv, $tag); // want "the key is written in the code"
 $b = openssl_encrypt($data, 'aes-256-gcm', getenv('APP_KEY'), 0, $iv, $tag);
-$c = hash_hmac('sha256', $data, 'signing-key'); // want "the key is written in the code"
+$c = hash_hmac('sha256', $data, 'domain-label');
 "#,
     );
 }

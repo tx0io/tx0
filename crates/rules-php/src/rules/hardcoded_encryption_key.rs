@@ -6,7 +6,8 @@ rule! {
     /// `openssl_encrypt($data, $method, 'my-secret-key')` or `sodium_crypto_secretbox($m,
     /// $n, 'k...')`: a key written in the code is known to everyone who can read the code
     /// or its history, and cannot be changed without a release. Load it from the
-    /// environment or a key store.
+    /// environment or a key store. Fixed HMAC keys, which code uses on purpose to
+    /// separate the hashes of one purpose from another, are left alone.
     HardcodedEncryptionKey,
     "hardcoded-encryption-key",
     Default,
@@ -16,13 +17,13 @@ rule! {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("crypt") && !cx.text().contains("sodium") && !cx.text().contains("hash_hmac") {
+    if !cx.text().contains("crypt") && !cx.text().contains("sodium") {
         return;
     }
     let mut found = Vec::new();
     for call in calls(cx) {
         let key = match call.name() {
-            "openssl_encrypt" | "openssl_decrypt" | "hash_hmac" => call.arg(2),
+            "openssl_encrypt" | "openssl_decrypt" => call.arg(2),
             "sodium_crypto_secretbox"
             | "sodium_crypto_secretbox_open"
             | "sodium_crypto_aead_xchacha20poly1305_ietf_encrypt" => {
