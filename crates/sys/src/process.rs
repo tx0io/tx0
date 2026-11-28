@@ -52,6 +52,13 @@ pub fn reap() -> usize {
     imp::reap()
 }
 
+/// Collects the exit status of children that have ended, without waiting. Returns their
+/// process ids.
+#[must_use]
+pub fn reap_each() -> Vec<i32> {
+    imp::reap_each()
+}
+
 /// Starts a new session, so the process outlives the terminal and process group it was
 /// started from.
 ///
@@ -136,14 +143,19 @@ mod imp {
     }
 
     pub(super) fn reap() -> usize {
-        let mut count = 0;
+        reap_each().len()
+    }
+
+    pub(super) fn reap_each() -> Vec<i32> {
+        let mut out = Vec::new();
         loop {
             let mut status: c_int = 0;
             // SAFETY: `status` is a valid, writable integer for the duration of the call.
-            if unsafe { waitpid(-1, &raw mut status, WNOHANG) } <= 0 {
-                return count;
+            let pid = unsafe { waitpid(-1, &raw mut status, WNOHANG) };
+            if pid <= 0 {
+                return out;
             }
-            count += 1;
+            out.push(pid);
         }
     }
 
@@ -182,6 +194,10 @@ mod imp {
 
     pub(super) fn reap() -> usize {
         0
+    }
+
+    pub(super) fn reap_each() -> Vec<i32> {
+        Vec::new()
     }
 
     pub(super) fn new_session() -> io::Result<()> {

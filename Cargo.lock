@@ -589,6 +589,8 @@ dependencies = [
  "tx0-go-rules",
  "tx0-html-rules",
  "tx0-index",
+ "tx0-interproc",
+ "tx0-ir",
  "tx0-java-rules",
  "tx0-json",
  "tx0-kotlin-rules",
@@ -602,6 +604,7 @@ dependencies = [
  "tx0-secrets-rules",
  "tx0-sql-rules",
  "tx0-store",
+ "tx0-summary",
  "tx0-syntax",
  "tx0-sys",
  "tx0-testkit",
@@ -922,6 +925,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "tx0-models"
+version = "0.1.0-alpha.3"
+dependencies = [
+ "tx0-fingerprint",
+ "tx0-ir",
+ "tx0-store",
+ "tx0-summary",
+ "tx0-sys",
+]
+
+[[package]]
 name = "tx0-net"
 version = "0.1.0-alpha.3"
 dependencies = [
@@ -1139,6 +1153,7 @@ dependencies = [
  "tx0-config",
  "tx0-fingerprint",
  "tx0-ir",
+ "tx0-models",
  "tx0-project",
  "tx0-rule",
 ]
