@@ -135,7 +135,15 @@ fn clients_are_served_side_by_side() {
 fn an_idle_daemon_ends_and_the_command_works_alone() {
     let project = Project::new();
     project.write("a.go", GO_BAD);
-    let mut daemon = start(&project, "1s");
+    // Without requests the daemon ends once the idle time has passed.
+    let child = project
+        .command()
+        .args(["daemon", "--idle", "1s"])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    let mut daemon = Daemon(child);
     let deadline = Instant::now() + Duration::from_secs(30);
     while daemon.0.try_wait().unwrap().is_none() {
         assert!(Instant::now() < deadline, "the daemon did not end");
