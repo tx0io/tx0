@@ -13,9 +13,11 @@ use crate::syntax::{has_directive, in_macro_use, recovered};
 
 mod accumulate_truncates_to_integer;
 mod alloca_call;
+mod allocation_function_without_pair;
 mod allocation_size_product;
 mod anonymous_namespace_in_header;
 mod array_drops_terminator;
+mod assert_always_true;
 mod assert_side_effect;
 mod assignment_in_condition;
 mod assignment_operator_return_type;
@@ -33,6 +35,7 @@ mod c_random_generator;
 mod c_style_cast;
 mod catch_by_value;
 mod catch_only_rethrows;
+mod chained_comparison;
 mod char_compared_with_eof;
 mod check_after_dereference;
 mod check_then_open;
@@ -52,6 +55,8 @@ mod constant_index_out_of_bounds;
 mod constant_overflow;
 mod constant_size_exceeds_array;
 mod container_changed_in_range_for;
+mod continue_in_do_while_false;
+mod copy_constructor_skips_base;
 mod copy_onto_itself;
 mod count_for_membership;
 mod ctype_plain_char;
@@ -84,6 +89,7 @@ mod erase_invalidates_loop_iterator;
 mod erase_one_after_remove;
 mod erased_before_free;
 mod errno_not_cleared;
+mod exception_not_thrown;
 mod exit_skips_destructors;
 mod expression_without_effect;
 mod fallthrough;
@@ -98,6 +104,8 @@ mod free_non_heap;
 mod free_pointer_offset;
 mod function_length;
 mod function_like_macro;
+mod function_name_in_lambda;
+mod generic_exception_thrown;
 mod gets;
 mod getwd;
 mod goto_into_block;
@@ -119,16 +127,20 @@ mod lambda_default_capture;
 mod lambda_length;
 mod lambda_returned_with_reference_captures;
 mod leak_on_early_return;
+mod linear_search_in_associative_container;
 mod local_address_in_global;
 mod local_mutex;
+mod loop_condition_never_changes;
 mod loop_counter_assigned;
 mod loop_past_array_end;
+mod loop_variable_too_small;
 mod lowercase_long_suffix;
 mod macro_body_unparenthesized;
 mod macro_for_constant;
 mod macro_parameter_unparenthesized;
 mod malloc_strlen;
 mod manual_mutex_locking;
+mod member_delete_form_mismatch;
 mod member_initializer_order;
 mod memset_on_class_object;
 mod memset_swapped;
@@ -154,11 +166,13 @@ mod null_dereference;
 mod null_macro;
 mod open_create_without_mode;
 mod overloaded_logical_operator;
+mod override_not_marked;
 mod owning_raw_pointer;
 mod parameter_count;
 mod pointer_into_temporary_string;
 mod pointer_to_local_string_returned;
 mod polymorphic_parameter_by_value;
+mod posix_error_compared_negative;
 mod postfix_increment_of_iterator;
 mod predictable_random_secret;
 mod printf_style_output;
@@ -199,7 +213,9 @@ mod sizeof_container;
 mod sizeof_pointer_allocation;
 mod sizeof_pointer_length;
 mod smart_pointer_array_mismatch;
+mod smart_pointer_from_get;
 mod smart_pointer_from_new;
+mod smart_pointer_get_tested;
 mod smart_pointer_to_local;
 mod source_file_included;
 mod sprintf_reads_destination;
@@ -209,7 +225,9 @@ mod std_bind;
 mod stray_semicolon;
 mod stream_endl;
 mod string_append_by_concatenation;
+mod string_compared_with_null;
 mod string_comparison;
+mod string_constructor_arguments_swapped;
 mod string_find_as_condition;
 mod string_from_null;
 mod string_literal_plus_integer;
@@ -217,9 +235,11 @@ mod string_literal_pointer;
 mod string_literal_write;
 mod string_position_in_int;
 mod strlen_in_loop_condition;
+mod strlen_of_c_str;
 mod strncat_size;
 mod strncmp_short_length;
 mod strncpy_source_length;
+mod switch_misses_enumerator;
 mod switch_without_default;
 mod this_compared_with_null;
 mod thread_never_joined;
@@ -238,6 +258,7 @@ mod uninitialized_read;
 mod unique_ptr_release_discarded;
 mod unnamed_lock;
 mod unreachable_code;
+mod unreachable_handler;
 mod unscoped_enum;
 mod unsequenced_modification;
 mod unsigned_zero_comparison;
@@ -515,6 +536,27 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(delete_void_pointer::DeleteVoidPointer::new()),
         Box::new(move_of_forwarding_reference::MoveOfForwardingReference::new()),
         Box::new(empty_default_constructor::EmptyDefaultConstructor::new()),
+        Box::new(unreachable_handler::UnreachableHandler::new()),
+        Box::new(member_delete_form_mismatch::MemberDeleteFormMismatch::new()),
+        Box::new(switch_misses_enumerator::SwitchMissesEnumerator::new()),
+        Box::new(override_not_marked::OverrideNotMarked::new()),
+        Box::new(allocation_function_without_pair::AllocationFunctionWithoutPair::new()),
+        Box::new(string_compared_with_null::StringComparedWithNull::new()),
+        Box::new(assert_always_true::AssertAlwaysTrue::new()),
+        Box::new(strlen_of_c_str::StrlenOfCStr::new()),
+        Box::new(smart_pointer_get_tested::SmartPointerGetTested::new()),
+        Box::new(generic_exception_thrown::GenericExceptionThrown::new()),
+        Box::new(exception_not_thrown::ExceptionNotThrown::new()),
+        Box::new(posix_error_compared_negative::PosixErrorComparedNegative::new()),
+        Box::new(string_constructor_arguments_swapped::StringConstructorArgumentsSwapped::new()),
+        Box::new(chained_comparison::ChainedComparison::new()),
+        Box::new(function_name_in_lambda::FunctionNameInLambda::new()),
+        Box::new(smart_pointer_from_get::SmartPointerFromGet::new()),
+        Box::new(loop_variable_too_small::LoopVariableTooSmall::new()),
+        Box::new(continue_in_do_while_false::ContinueInDoWhileFalse::new()),
+        Box::new(loop_condition_never_changes::LoopConditionNeverChanges::new()),
+        Box::new(linear_search_in_associative_container::LinearSearchInAssociativeContainer::new()),
+        Box::new(copy_constructor_skips_base::CopyConstructorSkipsBase::new()),
     ]
 }
 

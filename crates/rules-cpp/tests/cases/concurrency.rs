@@ -148,3 +148,21 @@ void start() {
 "#,
     );
 }
+
+#[test]
+fn posix_error_compared_negative() {
+    example(
+        "posix-error-compared-negative",
+        r#"
+#include <pthread.h>
+
+int lock(pthread_mutex_t *m) {
+  if (pthread_mutex_lock(m) < 0) // want "`pthread_mutex_lock` returns 0 or a positive error number"
+    return -1;
+  if (pthread_mutex_unlock(m) != 0)
+    return -1;
+  return 0;
+}
+"#,
+    );
+}

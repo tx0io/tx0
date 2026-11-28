@@ -831,3 +831,80 @@ void release(void *handle, int *values) {
 "#,
     );
 }
+
+#[test]
+fn member_delete_form_mismatch() {
+    example(
+        "member-delete-form-mismatch",
+        r#"
+class Buffer {
+ public:
+  explicit Buffer(int n) : data_(new char[n]), count_(new int(0)) {}
+  ~Buffer() {
+    delete data_; // want "the member `data_` is made with `new[]` and freed with `delete`"
+    delete count_;
+  }
+
+ private:
+  char *data_;
+  int *count_;
+};
+"#,
+    );
+}
+
+#[test]
+fn allocation_function_without_pair() {
+    example(
+        "allocation-function-without-pair",
+        r#"
+#include <cstddef>
+
+class Pooled {
+ public:
+  static void *operator new(std::size_t size); // want "`operator new` is defined without `operator delete`"
+};
+
+class Paired {
+ public:
+  static void *operator new(std::size_t size);
+  static void operator delete(void *p);
+};
+"#,
+    );
+}
+
+#[test]
+fn smart_pointer_get_tested() {
+    example(
+        "smart-pointer-get-tested",
+        r#"
+#include <memory>
+
+struct Node { int v; };
+
+int value(const std::unique_ptr<Node> &node) {
+  if (node.get() != nullptr) // want "tested through `get()`"
+    return node->v;
+  return 0;
+}
+"#,
+    );
+}
+
+#[test]
+fn smart_pointer_from_get() {
+    example(
+        "smart-pointer-from-get",
+        r#"
+#include <memory>
+
+struct Node {};
+
+void share(std::shared_ptr<Node> a) {
+  std::shared_ptr<Node> b(a.get()); // want "the object of `a` gets a second owner"
+  std::shared_ptr<Node> c = a;
+}
+"#,
+    );
+}

@@ -9,6 +9,7 @@ mod common;
 mod concurrency;
 mod constant_assignment_condition;
 mod containers;
+mod control;
 mod control_flow;
 mod double_free;
 mod duplicate_case;

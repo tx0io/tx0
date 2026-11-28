@@ -202,3 +202,79 @@ void pointless() {
 "#,
     );
 }
+
+#[test]
+fn unreachable_handler() {
+    example(
+        "unreachable-handler",
+        r#"
+#include <stdexcept>
+
+class ParseError : public std::runtime_error {
+ public:
+  using std::runtime_error::runtime_error;
+};
+
+void run();
+
+int guarded() {
+  try {
+    run();
+  } catch (const std::exception &e) {
+    return 1;
+  } catch (const std::invalid_argument &e) { // want "this handler for `invalid_argument` never runs"
+    return 2;
+  }
+  try {
+    run();
+  } catch (const std::runtime_error &e) {
+    return 3;
+  } catch (const ParseError &e) { // want "this handler for `ParseError` never runs"
+    return 4;
+  }
+  try {
+    run();
+  } catch (const ParseError &e) {
+    return 5;
+  } catch (const std::exception &e) {
+    return 6;
+  }
+  return 0;
+}
+"#,
+    );
+}
+
+#[test]
+fn generic_exception_thrown() {
+    example(
+        "generic-exception-thrown",
+        r#"
+#include <exception>
+#include <stdexcept>
+
+void fail(int n) {
+  if (n < 0)
+    throw std::exception(); // want "`std::exception` itself is thrown"
+  throw std::invalid_argument("n");
+}
+"#,
+    );
+}
+
+#[test]
+fn exception_not_thrown() {
+    example(
+        "exception-not-thrown",
+        r#"
+#include <stdexcept>
+
+void check(int n) {
+  if (n < 0)
+    std::invalid_argument("negative"); // want "a `std::invalid_argument` is made and dropped"
+  if (n > 9)
+    throw std::out_of_range("large");
+}
+"#,
+    );
+}

@@ -202,3 +202,16 @@ void mark(int n) {
 "#,
     );
 }
+
+#[test]
+fn chained_comparison() {
+    example(
+        "chained-comparison",
+        r#"
+bool between(int a, int b, int c) {
+  bool odd = a < b < c; // want "the comparisons are chained"
+  return odd || (a < b && b < c);
+}
+"#,
+    );
+}

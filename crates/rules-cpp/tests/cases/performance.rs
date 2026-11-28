@@ -280,3 +280,36 @@ class Fine {
 "#,
     );
 }
+
+#[test]
+fn strlen_of_c_str() {
+    example(
+        "strlen-of-c-str",
+        r#"
+#include <cstring>
+#include <string>
+
+std::size_t width(const std::string &name, const char *raw) {
+  return std::strlen(name.c_str()) + std::strlen(raw); // want "`strlen` measures a string whose length is known"
+}
+"#,
+    );
+}
+
+#[test]
+fn linear_search_in_associative_container() {
+    example(
+        "linear-search-in-associative-container",
+        r#"
+#include <algorithm>
+#include <set>
+#include <vector>
+
+bool known(const std::set<int> &ids, const std::vector<int> &list, int id) {
+  bool a = std::find(ids.begin(), ids.end(), id) != ids.end(); // want "`std::find` searches `ids` element by element"
+  bool b = std::find(list.begin(), list.end(), id) != list.end();
+  return a && b;
+}
+"#,
+    );
+}

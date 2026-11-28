@@ -362,3 +362,56 @@ class Point {
 "#,
     );
 }
+
+#[test]
+fn override_not_marked() {
+    example(
+        "override-not-marked",
+        r#"
+class Base {
+ public:
+  virtual ~Base() = default;
+  virtual void run(int n);
+  virtual void stop();
+  void helper();
+};
+
+class Worker : public Base {
+ public:
+  void run(int n); // want "`run` overrides a virtual function without `override`"
+  void stop() override;
+  void helper();
+};
+"#,
+    );
+}
+
+#[test]
+fn copy_constructor_skips_base() {
+    example(
+        "copy-constructor-skips-base",
+        r#"
+class Base {
+ public:
+  Base();
+  Base(const Base &other);
+
+ private:
+  int id_ = 0;
+};
+
+class Derived : public Base {
+ public:
+  Derived(const Derived &other) : count(other.count) {} // want "does not copy the base class `Base`"
+  Derived(Derived &&other) noexcept : count(other.count) {}
+  int count = 0;
+};
+
+class Good : public Base {
+ public:
+  Good(const Good &other) : Base(other), count(other.count) {}
+  int count = 0;
+};
+"#,
+    );
+}

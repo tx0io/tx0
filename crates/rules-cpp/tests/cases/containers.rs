@@ -172,3 +172,34 @@ bool dotted(const std::string &name) {
 "#,
     );
 }
+
+#[test]
+fn string_compared_with_null() {
+    example(
+        "string-compared-with-null",
+        r#"
+#include <string>
+
+bool missing(const std::string &name, const char *raw) {
+  return name == nullptr || raw == nullptr; // want "`name` is compared with a null pointer"
+}
+"#,
+    );
+}
+
+#[test]
+fn string_constructor_arguments_swapped() {
+    example(
+        "string-constructor-arguments-swapped",
+        r#"
+#include <string>
+
+void make() {
+  std::string line('-', 40); // want "the character comes first and the count second"
+  std::string fine(40, '-');
+  (void)line;
+  (void)fine;
+}
+"#,
+    );
+}

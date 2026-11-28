@@ -316,3 +316,19 @@ bool known(const std::map<std::string, int> &index, const std::string &key) {
 "#,
     );
 }
+
+#[test]
+fn function_name_in_lambda() {
+    example(
+        "function-name-in-lambda",
+        r#"
+void log(const char *where);
+
+void run() {
+  auto report = [] { log(__func__); }; // want "`__func__` in a lambda names the lambda's call operator"
+  report();
+  log(__func__);
+}
+"#,
+    );
+}
