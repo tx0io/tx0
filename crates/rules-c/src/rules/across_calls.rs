@@ -19,13 +19,14 @@
 //!   new allocation when every path returns either null or memory it allocated (or got
 //!   from such a function) and did not store or pass anywhere. `main` is left alone.
 //! - `division-by-zero-across-calls`: an integer parameter divides on every path through a
-//!   function and nothing in it compares the parameter with anything, and a call passes 0;
-//!   or a function returns the literal 0 on some path and its result divides without being
-//!   compared with anything.
+//!   function and nothing in it compares the parameter with anything, and a call passes 0.
 //! - `index-out-of-bounds-across-calls`: an integer parameter indexes memory on every path
 //!   through a function without being compared with anything, and a call passes a
-//!   negative constant; or a function returns the literal -1 on some path and its result
-//!   indexes without being compared with anything.
+//!   negative constant.
+//!
+//! A result that a callee returns as 0 or -1 on some path is not enough: measured on 40
+//! projects, nearly every such finding rested on a format, a range or an earlier call that
+//! the callee's description cannot see.
 
 use tx0_config::{Level, Tier};
 use tx0_deep::{DeepRule, EventKind};
@@ -64,13 +65,13 @@ pub(super) fn rules() -> Vec<Box<dyn Rule>> {
         rule(
             "division-by-zero-across-calls",
             "cwe-369",
-            "a divisor is zero through a call: 0 passed to a parameter that divides, or a result that can be 0",
+            "a divisor is zero through a call: 0 passed to a parameter that divides on every path",
             EventKind::DivZero,
         ),
         rule(
             "index-out-of-bounds-across-calls",
             "cwe-129",
-            "an index is out of bounds through a call: a negative number passed to a parameter that indexes, or a result that can be -1",
+            "an index is out of bounds through a call: a negative number passed to a parameter that indexes on every path",
             EventKind::OutOfBounds,
         ),
     ]

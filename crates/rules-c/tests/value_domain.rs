@@ -14,10 +14,6 @@ impl DomainLang for AllInts {
         true
     }
 
-    fn int_return(&self, _: &Body) -> bool {
-        false
-    }
-
     fn indexes_sequence(&self, _: &Body, _: ValueId) -> bool {
         true
     }

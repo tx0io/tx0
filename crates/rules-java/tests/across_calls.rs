@@ -76,7 +76,7 @@ class Report {
         double d = Stats.ratio(1, 0);
         int e = Stats.average(total, 4);
         int n = Stats.buckets(total);
-        int f = total / n; // want "`n` divides here, and `Stats.buckets` can return 0"
+        int f = total / n;
         return a + b + c + (int) d + e + f;
     }
 }
@@ -110,7 +110,7 @@ class Find {
 
     int use(String[] names, int[] values) {
         int k = index(names, "x");
-        String first = names[k]; // want "`k` is used as an index here, and `index` can return -1"
+        String first = names[k];
         int j = index(names, "y");
         if (j >= 0) {
             first = names[j];

@@ -333,7 +333,7 @@ int report(int total)
     int c = scaled(total, 0); // want "`scaled` divides by its second argument, which is 0 here"
     int d = average(total, 3);
     int n = none();
-    int e = total / n; // want "`n` divides here, and `none` can return 0"
+    int e = total / n;
     int m = none();
     if (m != 0)
         e += total / m;
@@ -367,12 +367,14 @@ static int at(const int *values, int i)
 int first_field(const char *line, int *values)
 {
     int colon = find(line, ':');
-    int x = values[colon]; // want "`colon` is used as an index here, and `find` can return -1"
+    int x = values[colon];
     int y = at(values, -1); // want "`at` uses its second argument as an index, and it is negative here"
     int z = at(values, 2);
     int k = find(line, ',');
     if (k >= 0)
         z += values[k];
+    if (find(line, ';') != -1)
+        z += values[find(line, ';')];
     return x + y + z;
 }
 "#,

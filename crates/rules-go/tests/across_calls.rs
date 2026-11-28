@@ -81,7 +81,7 @@ func Report(total int) int {
 	d := int(stats.Ratio(1, 0))
 	e := stats.Average(total, 4)
 	n := stats.Buckets(total)
-	f := total / n // want "`n` divides here, and `stats.Buckets` can return 0"
+	f := total / n
 	return a + b + c + d + e + f
 }
 "#,
@@ -122,7 +122,7 @@ func atChecked(xs []int, i int) int {
 
 func Use(names []string, values []int) int {
 	k := index(names, "x")
-	_ = names[k] // want "`k` is used as an index here, and `index` can return -1"
+	_ = names[k]
 	j := index(names, "y")
 	if j >= 0 {
 		_ = names[j]
@@ -132,7 +132,7 @@ func Use(names []string, values []int) int {
 	c := atChecked(values, len(values))
 	d := at(values, -1) // want "`at` uses its second argument as an index, and it is negative here"
 	line := names[0]
-	host := line[:strings.Index(line, ":")] // want "the result of `strings.Index` is used as an index here, and it can be -1"
+	host := line[:strings.Index(line, ":")]
 	if i := strings.IndexByte(line, '/'); i >= 0 {
 		host = line[i:]
 	}

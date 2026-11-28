@@ -122,9 +122,6 @@ impl Env for ProjectEnv<'_, '_> {
 pub fn short(key: &str) -> String {
     let strip = |name: &str| name.split('/').next().unwrap_or(name).to_owned();
     let simple = |ty: &str| ty.rsplit(['.', '$']).next().unwrap_or(ty).to_owned();
-    if let Some(model) = key.strip_prefix(crate::record::MINUS_ONE) {
-        return model.to_owned();
-    }
     let parts: Vec<&str> = key.split('|').collect();
     match parts.as_slice() {
         ["P", path, name] if name.contains('.') => (*name).to_owned(),

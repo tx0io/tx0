@@ -20,10 +20,6 @@ pub const MAGIC: u64 = 0x4d32;
 /// Starts the key of every record, before the key the language pack gives the function.
 pub const KEY_PREFIX: &str = "\u{1}deep|";
 
-/// Starts the target name of a call of a library function that returns -1 when it finds
-/// nothing; the rest is the name for messages. No record has such a key.
-pub const MINUS_ONE: &str = "=-1|";
-
 /// Conditions of an [`Event`] or a [`Fact`] on what a callee does.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum Need {

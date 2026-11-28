@@ -6,12 +6,12 @@
 //! the other predeclared integer types), which are slices, arrays or strings, which an
 //! index reads within bounds or panics, and whether the function has a single integer
 //! result. Function literals have no record. The `Index` functions of `strings`, `bytes`
-//! and `slices` return -1 when they find nothing, which slicing or indexing with their
-//! result unchecked turns into a panic.
+//! and `slices` are not taken as returning -1: nearly every unchecked use measured was on
+//! a string whose format guarantees the separator.
 
 use tx0_deep::Draft;
 use tx0_deep::values::{self, Named};
-use tx0_go::kind::{ARRAY_TYPE, ELLIPSIS, IDENT, PARAM_DECL, PARAM_LIST, RESULT, SLICE_TYPE, TYPE_NAME};
+use tx0_go::kind::{ARRAY_TYPE, ELLIPSIS, IDENT, PARAM_DECL, PARAM_LIST, SLICE_TYPE, TYPE_NAME};
 use tx0_ir::Body;
 use tx0_syntax::SyntaxNode;
 use tx0_taint::Lang;
@@ -20,30 +20,6 @@ use tx0_taint::Lang;
 const INTEGERS: &[&[u8]] = &[
     b"int", b"int8", b"int16", b"int32", b"int64", b"uint", b"uint8", b"uint16", b"uint32", b"uint64",
     b"uintptr", b"byte", b"rune",
-];
-
-/// Functions of the standard library that return -1 when they find nothing.
-const SENTINELS: &[&str] = &[
-    "strings.Index",
-    "strings.IndexByte",
-    "strings.IndexRune",
-    "strings.IndexAny",
-    "strings.IndexFunc",
-    "strings.LastIndex",
-    "strings.LastIndexByte",
-    "strings.LastIndexAny",
-    "strings.LastIndexFunc",
-    "bytes.Index",
-    "bytes.IndexByte",
-    "bytes.IndexRune",
-    "bytes.IndexAny",
-    "bytes.IndexFunc",
-    "bytes.LastIndex",
-    "bytes.LastIndexByte",
-    "bytes.LastIndexAny",
-    "bytes.LastIndexFunc",
-    "slices.Index",
-    "slices.IndexFunc",
 ];
 
 fn is_integer(ty: SyntaxNode<'_>) -> bool {
@@ -77,30 +53,14 @@ fn param_types(list: SyntaxNode<'_>) -> Vec<SyntaxNode<'_>> {
     out
 }
 
-/// Whether a function has exactly one result, of an integer type.
-fn int_result(func: SyntaxNode<'_>) -> bool {
-    let Some(result) = func.child(RESULT) else { return false };
-    let decls: Vec<_> = result.children().filter(|n| n.kind() == PARAM_DECL).collect();
-    match decls.as_slice() {
-        [] => result.first_child().is_some_and(is_integer),
-        [one] => {
-            one.child_tokens().filter(|t| t.kind() == IDENT).count() <= 1
-                && one.children().last().is_some_and(is_integer)
-        }
-        _ => false,
-    }
-}
-
 /// The draft of the record of a function declaration, keyed as its flow record.
 pub(crate) fn draft(func: SyntaxNode<'_>, body: &Body, key: String, lang: &dyn Lang) -> Draft {
     let params = func.child(PARAM_LIST).map(param_types).unwrap_or_default();
     let named = Named {
         lang,
         int_params: params.iter().map(|t| is_integer(*t)).collect(),
-        int_return: int_result(func),
         sequence_params: params.iter().map(|t| is_sequence(*t)).collect(),
         all_sequences: false,
-        sentinels: SENTINELS,
         index_methods: &[],
     };
     let mut draft = Draft::new(key, values::arity(body));

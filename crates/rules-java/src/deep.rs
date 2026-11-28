@@ -3,17 +3,14 @@
 //! Records are written next to the flow records of [`crate::taint`], keyed alike
 //! (`package.Class#method/arity`), and calls find their targets the same way. What the
 //! value analysis needs to know of a method comes from its declaration: which parameters
-//! are integers (`int`, `long`, `short`, `byte`, `char` and their boxes) and whether the
-//! result is one. Every index in Java reads an array, and the index arguments of
-//! `substring`, `charAt`, `subList` and their siblings index their receiver. Lambdas have no
-//! record. `indexOf` and `lastIndexOf` are not taken as returning -1: on the JDK,
-//! elasticsearch and kafka nearly every unchecked use was on a string whose format
-//! guarantees the separator.
+//! are integers (`int`, `long`, `short`, `byte`, `char` and their boxes). Every index in
+//! Java reads an array, and the index arguments of `substring`, `charAt`, `subList` and
+//! their siblings index their receiver. Lambdas have no record.
 
 use tx0_deep::Draft;
 use tx0_deep::values::{self, Named};
 use tx0_ir::Body;
-use tx0_java::kind::{CLASS_TYPE, DIMS, IDENT, METHOD_DECL, PARAM, PARAM_LIST, PRIMITIVE_TYPE};
+use tx0_java::kind::{CLASS_TYPE, DIMS, IDENT, PARAM, PARAM_LIST, PRIMITIVE_TYPE};
 use tx0_syntax::SyntaxNode;
 use tx0_taint::Lang;
 
@@ -55,17 +52,11 @@ pub(crate) fn draft(node: SyntaxNode<'_>, body: &Body, key: String, lang: &dyn L
         .collect();
     // `int[] a` and `int a[]` are arrays, not integers.
     let int_params = params.iter().map(|p| p.child(DIMS).is_none() && is_integer(type_child(*p))).collect();
-    let int_return = node.kind() == METHOD_DECL && node.child(DIMS).is_none() && is_integer(type_child(node));
     let named = Named {
         lang,
         int_params,
-        int_return,
         sequence_params: Vec::new(),
         all_sequences: true,
-        // `indexOf` and `lastIndexOf` would be the sentinels of the library, but measured on
-        // the JDK, elasticsearch and kafka, 64 of 70 such findings were strings whose format
-        // guarantees the separator.
-        sentinels: &[],
         index_methods: INDEX_METHODS,
     };
     let mut draft = Draft::new(key, values::arity(body));

@@ -31,7 +31,6 @@ use crate::values::{self, ValueLang, arity};
 /// the scheduler resolves.
 pub trait DomainLang: Sync {
     fn int_param(&self, body: &Body, index: usize) -> bool;
-    fn int_return(&self, body: &Body) -> bool;
     fn indexes_sequence(&self, body: &Body, base: tx0_ir::ValueId) -> bool;
 }
 
@@ -56,10 +55,6 @@ struct Sites<'a> {
 impl ValueLang for Sites<'_> {
     fn int_param(&self, index: usize) -> bool {
         self.lang.int_param(self.body, index)
-    }
-
-    fn int_return(&self) -> bool {
-        self.lang.int_return(self.body)
     }
 
     fn indexes_sequence(&self, body: &Body, base: tx0_ir::ValueId) -> bool {

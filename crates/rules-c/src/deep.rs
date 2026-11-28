@@ -38,7 +38,6 @@ use crate::types::{Base, Type, declared_type, definition_params};
 /// The parts of a C function's definition that the value analysis needs.
 struct CLang {
     int_params: Vec<bool>,
-    int_return: bool,
 }
 
 fn is_integer(ty: Option<&Type<'_>>) -> bool {
@@ -49,19 +48,9 @@ fn is_integer(ty: Option<&Type<'_>>) -> bool {
 
 impl CLang {
     fn of(scopes: &Scopes<'_>, def: SyntaxNode<'_>) -> Self {
-        let specifiers = def.child(SPECIFIERS);
-        let declarator = def.children().find(|c| DECLARATORS.contains(&c.kind()));
-        let (Some(specifiers), Some(declarator)) = (specifiers, declarator) else {
-            return Self { int_params: Vec::new(), int_return: false };
+        let Some(declarator) = def.children().find(|c| DECLARATORS.contains(&c.kind())) else {
+            return Self { int_params: Vec::new() };
         };
-        let int_return = declared_type(scopes, specifiers, declarator).is_some_and(|mut t| {
-            if t.derived.first() == Some(&crate::types::Derived::Function) {
-                t.derived.remove(0);
-                is_integer(Some(&t))
-            } else {
-                false
-            }
-        });
         let int_params = definition_params(declarator)
             .map(|list| {
                 list.children()
@@ -77,17 +66,13 @@ impl CLang {
                     .collect()
             })
             .unwrap_or_default();
-        Self { int_params, int_return }
+        Self { int_params }
     }
 }
 
 impl ValueLang for CLang {
     fn int_param(&self, index: usize) -> bool {
         self.int_params.get(index).copied().unwrap_or(false)
-    }
-
-    fn int_return(&self) -> bool {
-        self.int_return
     }
 
     fn indexes_sequence(&self, _: &Body, _: ValueId) -> bool {

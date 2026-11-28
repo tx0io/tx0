@@ -21,7 +21,7 @@ use tx0_summary::IssueKind;
 use tx0_sym::solve::{Budget, Solver};
 use tx0_sym::{Sort, TermId, Terms};
 
-use crate::record::{Arg, Cond, EventKind, Fact, MINUS_ONE, Need, Record};
+use crate::record::{Arg, Cond, EventKind, Fact, Need, Record};
 
 /// How many calls down a question follows.
 pub const MAX_DEPTH: u32 = 3;
@@ -123,13 +123,6 @@ impl<'e, E: Env> Eval<'e, E> {
         !targets.is_empty() && targets.iter().all(|&t| test(self, t))
     }
 
-    /// The target name of the call `site` of `f`.
-    fn target_name(&mut self, f: Fid, site: u16) -> Option<String> {
-        let rec = self.env.record(f)?;
-        let call = rec.calls.get(usize::from(site))?;
-        rec.targets.get(usize::from(call.target)).cloned()
-    }
-
     /// Whether a need of a record of `f` holds.
     pub fn need(&mut self, f: Fid, need: Need, depth: u32) -> bool {
         if depth > MAX_DEPTH {
@@ -138,12 +131,7 @@ impl<'e, E: Env> Eval<'e, E> {
         match need {
             Need::Released { site, arg } => self.all_targets(f, site, |e, t| e.releases(t, arg, depth + 1)),
             Need::Fresh { site } => self.all_targets(f, site, |e, t| e.fresh(t, depth + 1)),
-            Need::Returns { site, value } => {
-                if value == -1 && self.target_name(f, site).is_some_and(|n| n.starts_with(MINUS_ONE)) {
-                    return true;
-                }
-                self.all_targets(f, site, |e, t| e.returns(t, value))
-            }
+            Need::Returns { site, value } => self.all_targets(f, site, |e, t| e.returns(t, value)),
         }
     }
 
