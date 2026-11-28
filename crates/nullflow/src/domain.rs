@@ -42,6 +42,38 @@ impl<M: Fn(&Body, &Call<Pooled>) -> Option<CallInfo>> Callees for Scheduled<'_, 
     }
 }
 
+/// The calls of one body as a solved store sees them: the targets of each site and the
+/// summaries the store holds, library models for the rest. With [`crate::analyze`] it
+/// gives the findings of a body once its callees are solved, in any file.
+pub struct StoreCallees<'a, M> {
+    /// Targets by site, from the call graph.
+    pub targets: &'a dyn Fn(u32) -> Option<tx0_interproc::Targets>,
+    pub store: &'a tx0_interproc::Store<Summary>,
+    pub models: &'a M,
+}
+
+impl<M> std::fmt::Debug for StoreCallees<'_, M> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("StoreCallees").finish_non_exhaustive()
+    }
+}
+
+impl<M: Fn(&Body, &Call<Pooled>) -> Option<CallInfo>> Callees for StoreCallees<'_, M> {
+    fn call(&self, body: &Body, call: &Call<Pooled>) -> Option<CallInfo> {
+        let targets = (self.targets)(call.site);
+        let keys = targets.as_ref().map(tx0_interproc::Targets::keys).unwrap_or_default();
+        if keys.is_empty() {
+            return (self.models)(body, call);
+        }
+        let mut infos = Vec::with_capacity(keys.len());
+        for key in keys {
+            let summary = self.store.get(key)?;
+            infos.push(CallInfo::from_summary(summary, Source::Project, key.path.to_string()));
+        }
+        CallInfo::join(infos)
+    }
+}
+
 impl<M: Fn(&Body, &Call<Pooled>) -> Option<CallInfo> + Sync> Domain for NullDomain<M> {
     type Out = Summary;
 
