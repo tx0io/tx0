@@ -1,0 +1,36 @@
+ tx0  shop tier strict  · ▲ 3  3 findings in 2 files · 1 new                      Checked 2 files in 4.4 ms  ● watching for changes
+ <enter> confirm
+ <esc> cancel
+╭ main.go 1 ───────────────────────────────────────────────╮╭ Code ─ main.go:5 ────────────────────────────────────────────────────╮
+│ ▲      5 go:self-assignment `x` is assigned to itself    ││  1 │ package main                                                    │
+│                                                          ││  2 │                                                                 │
+│                                                          ││  3 │ func main() {                                                   │
+│                                                          ││  4 │     x := 1                                                      │
+│                                                          ││  5 ▲     x = x                                                       │
+│                                  ╭ Change tx0.toml? ─────────────────────────────────────────╮o itself                           │
+│                                  │ Write tx0.toml to turn go:self-assignment off in main.go? │                                   │
+│                                  │                                                           │                                   │
+│                                  │    # The shop's settings.                                 │                                   │
+│                                  │    tier = "strict" # for now                              │                                   │
+│                                  │  +                                                        │                                   │
+│                                  │  + [[overrides]]                                          │                                   │
+│                                  │  + paths = ["main.go"]                                    │                                   │
+│                                  │  + rules = { "tx0/go:self-assignment" = "off" }           │                                   │
+│                                  │                                                           │                                   │
+│                                  │ enter yes, write it   esc no                              │                                   │
+│                                  ╰───────────────────────────────────────────────────────────╯                                   │
+│                                                          ││                                                                      │
+│                                                          ││                                                                      │
+│                                                          ││                                                                      │
+│                                                          ││                                                                      │
+│                                                          ││                                                                      │
+│                                                          ││                                                                      │
+│                                                          ││                                                                      │
+│                                                          ││                                                                      │
+│                                                          ││                                                                      │
+│                                                          ││                                                                      │
+│                                                          ││                                                                      │
+│                                                          ││                                                                      │
+│                                                          ││                                                                      │
+╰──────────────────────────────────────────────────────────╯╰──────────────────────────────────────────────────────────────────────╯
+ Overview › main.go
