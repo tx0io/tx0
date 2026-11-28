@@ -99,6 +99,12 @@ pub(super) fn expr(p: &mut P<'_, '_>) -> Option<CompletedMarker> {
     expr_bp(p, 0)
 }
 
+/// The target of an assignment written with `=`, which must not take the `=` as a
+/// comparison.
+pub(super) fn assignment_target(p: &mut P<'_, '_>) -> Option<CompletedMarker> {
+    expr_bp(p, 41)
+}
+
 /// An expression that binds tighter than `AND`, for `BETWEEN a AND b`.
 fn expr_above_and(p: &mut P<'_, '_>) -> Option<CompletedMarker> {
     expr_bp(p, 31)
@@ -368,11 +374,21 @@ fn primary(p: &mut P<'_, '_>) -> Option<CompletedMarker> {
         }
         VARIABLE => {
             p.bump();
+            let mut dotted = false;
             while p.at(DOT) && (p.nth_name(1) || p.nth_at(1, STAR)) {
                 p.bump();
                 p.bump();
+                dotted = true;
             }
-            p.complete(m, VARIABLE_REF)
+            let reference = p.complete(m, VARIABLE_REF);
+            if dotted && p.at(L_PAREN) {
+                // A method of a variable, such as T-SQL's `@xml.value(...)`.
+                let call = p.precede(reference);
+                arg_list(p);
+                p.complete(call, CALL_EXPR)
+            } else {
+                reference
+            }
         }
         STAR => {
             p.bump();

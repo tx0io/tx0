@@ -113,6 +113,8 @@ impl Lexer<'_> {
             }
             if self.text[at..close].starts_with(b"--") {
                 at = self.line_end(at).min(close);
+            } else if self.text[at..close].starts_with(b"/*") {
+                at = find(b"*/", &self.text[..close], at + 2).map_or(close, |end| end + 2);
             } else {
                 break;
             }
@@ -394,7 +396,15 @@ impl Lexer<'_> {
                 return VARIABLE;
             }
             b':' if next == b'=' => (COLON_EQ, 2),
-            b':' if self.dialect != Dialect::TSql && is_word_start(next) => return self.variable(start),
+            // `:name` binds a variable, except after a value, as in the slice `a[1:n]`.
+            b':' if self.dialect != Dialect::TSql
+                && is_word_start(next)
+                && !(start > 0
+                    && (self.text[start - 1].is_ascii_alphanumeric()
+                        || matches!(self.text[start - 1], b'_' | b']' | b')'))) =>
+            {
+                return self.variable(start);
+            }
             b':' => (COLON, 1),
             b'&' if self.dialect == Dialect::PlSql && (is_word_start(next) || next == b'&') => {
                 return self.variable(start);

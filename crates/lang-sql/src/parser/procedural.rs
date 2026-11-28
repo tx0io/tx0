@@ -42,6 +42,10 @@ pub(super) fn statement(p: &mut P<'_, '_>) {
         REPLACE_KW if p.nth_at(1, INTO_KW) || p.dialect == Dialect::MySql && p.nth_name(1) => {
             insert(p);
         }
+        UPDATE_KW if p.nth_word(1, b"statistics") => {
+            let m = p.start();
+            generic(p, m);
+        }
         UPDATE_KW => {
             update(p);
         }
@@ -236,7 +240,12 @@ fn named_statement(p: &mut P<'_, '_>) {
     }
     let assignment_ahead = (p.at_name() || p.at(VARIABLE)) && assignment_follows(p);
     let procedural = p.plsql() || assignment_ahead;
-    if procedural && (p.at_name() || p.at(VARIABLE)) && expr(p).is_some() {
+    let target = if procedural && (p.at_name() || p.at(VARIABLE)) {
+        if assignment_ahead { super::exprs::assignment_target(p) } else { expr(p) }
+    } else {
+        None
+    };
+    if target.is_some() {
         {
             if p.at(COLON_EQ) || p.at(EQ) && assignment_ahead {
                 p.bump();
@@ -594,11 +603,11 @@ fn for_stmt(p: &mut P<'_, '_>) {
     p.expect(IN_KW);
     p.eat_word(b"reverse");
     p.eat_word(b"array");
-    if p.at_word(b"indices") || p.at_word(b"values") || p.at(VALUES_KW) {
+    if (p.at_word(b"indices") || p.at(VALUES_KW)) && p.nth_word(1, b"of") {
         p.bump();
         p.eat_word(b"of");
         expr(p);
-    } else if p.at(SELECT_KW) || p.at(WITH_KW) {
+    } else if p.at(SELECT_KW) || p.at(WITH_KW) || p.at(VALUES_KW) {
         select_stmt(p);
     } else if p.at(EXECUTE_KW) {
         p.bump();
@@ -757,6 +766,10 @@ fn declare(p: &mut P<'_, '_>) {
                 break;
             }
             data_type(p);
+            // MySQL's `CHARSET utf8` and `COLLATE x` after the type.
+            while !p.at(DEFAULT_KW) && !p.at_terminator() && !p.at_set(CLOSING) {
+                skip_balanced(p);
+            }
             if p.eat(DEFAULT_KW) && expr(p).is_none() {
                 p.error("expected a value");
             }
@@ -1259,6 +1272,8 @@ fn param(p: &mut P<'_, '_>) {
             && !p.nth_word(1, b"precision");
     if named {
         p.bump();
+        // T-SQL's `@name AS type`.
+        p.eat(AS_KW);
     }
     while p.at(IN_KW) || p.at_any_word(MODES) && !matches!(p.nth(1), COMMA | R_PAREN) {
         p.bump();

@@ -109,6 +109,8 @@ impl Dialect {
                 add(Self::PlSql, 4);
             } else if trimmed.len() > 10 && trimmed[..10].eq_ignore_ascii_case(b"delimiter ") {
                 add(Self::MySql, 10);
+            } else if trimmed.len() > 7 && trimmed[..7].eq_ignore_ascii_case(b"source ") {
+                add(Self::MySql, 3);
             } else if trimmed.starts_with(b"# ") {
                 add(Self::MySql, 2);
             } else if trimmed.starts_with(b"\\") {
@@ -144,6 +146,7 @@ impl Dialect {
             }
             match b {
                 b'`' => add(Self::MySql, 1),
+                b'/' if text[i + 1..].starts_with(b"*!") => add(Self::MySql, 3),
                 b'$' if text.get(i + 1) == Some(&b'$') => {
                     add(Self::Postgres, 4);
                     i += 1;
@@ -220,9 +223,11 @@ fn word_score(word: &[u8]) -> Option<(Dialect, u32)> {
         | b"binary_integer" => (Dialect::PlSql, 4),
         b"elsif" | b"sysdate" | b"rownum" | b"nvl" | b"dual" | b"bulk" | b"systimestamp" | b"varray"
         | b"unistr" | b"nvl2" => (Dialect::PlSql, 2),
-        b"to_date" | b"to_char" | b"to_number" | b"number" | b"clob" => (Dialect::PlSql, 1),
+        b"number" | b"clob" => (Dialect::PlSql, 1),
         b"auto_increment" | b"mediumtext" | b"longtext" | b"tinytext" | b"mediumint" => (Dialect::MySql, 4),
-        b"engine" | b"unsigned" | b"charset" | b"ifnull" | b"tinyint" | b"zerofill" => (Dialect::MySql, 2),
+        b"engine" | b"unsigned" | b"charset" | b"ifnull" | b"tinyint" | b"zerofill" | b"definer" => {
+            (Dialect::MySql, 2)
+        }
         b"plpgsql" | b"timestamptz" | b"bigserial" | b"jsonb" | b"bytea" | b"search_path" => {
             (Dialect::Postgres, 4)
         }

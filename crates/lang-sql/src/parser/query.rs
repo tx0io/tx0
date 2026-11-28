@@ -521,18 +521,30 @@ pub(super) fn table_ref(p: &mut P<'_, '_>) -> Option<CompletedMarker> {
     if !p.enter() {
         return None;
     }
-    let mut lhs = table_primary(p);
-    while let Some(left) = lhs {
-        if !at_join(p) {
-            break;
-        }
+    let lhs = table_primary(p).map(|left| joins(p, left));
+    p.leave();
+    lhs
+}
+
+/// The joins after a table. A join that needs a condition and is followed directly by
+/// another join nests it, as in `a LEFT JOIN b JOIN c ON x ON y`, which joins `a` with
+/// `b JOIN c ON x`.
+fn joins(p: &mut P<'_, '_>, mut left: CompletedMarker) -> CompletedMarker {
+    while at_join(p) {
         let m = p.precede(left);
+        let mut plain = true;
         while !p.at(JOIN_KW) && !p.at_word(b"apply") && !p.at_word(b"straight_join") && !p.at_eof() {
+            plain &= !p.at(CROSS_KW) && !p.at(NATURAL_KW) && !p.at(OUTER_KW);
             p.bump();
         }
         p.bump();
-        if table_primary(p).is_none() {
-            p.error("expected a table");
+        match table_primary(p) {
+            Some(right) if plain && at_join(p) && p.enter() => {
+                joins(p, right);
+                p.leave();
+            }
+            Some(_) => {}
+            None => p.error("expected a table"),
         }
         if p.at(ON_KW) {
             let c = p.start();
@@ -547,10 +559,9 @@ pub(super) fn table_ref(p: &mut P<'_, '_>) -> Option<CompletedMarker> {
             column_list(p);
             p.complete(u, USING_CLAUSE);
         }
-        lhs = Some(p.complete(m, JOIN_EXPR));
+        left = p.complete(m, JOIN_EXPR);
     }
-    p.leave();
-    lhs
+    left
 }
 
 /// Whether a join starts here.
@@ -581,7 +592,7 @@ fn table_primary(p: &mut P<'_, '_>) -> Option<CompletedMarker> {
     }
     if p.at(L_PAREN) {
         let m = p.start();
-        if at_subquery(p) {
+        if at_subquery(p) || p.nth_at(1, L_PAREN) && parenthesized_set_operation(p) {
             subquery(p);
             alias(p, true);
             return Some(p.complete(m, DERIVED_TABLE));
@@ -600,6 +611,13 @@ fn table_primary(p: &mut P<'_, '_>) -> Option<CompletedMarker> {
     }
     if !(p.at_name() || p.at(VARIABLE)) || p.at_implicit_end() && p.current() != IDENT {
         return None;
+    }
+    if p.at(VARIABLE) && p.nth_at(1, DOT) && p.nth_at(3, L_PAREN) {
+        // A method of a variable as a table, such as T-SQL's `@xml.nodes('...') AS t(c)`.
+        let m = p.start();
+        expr(p);
+        alias(p, true);
+        return Some(p.complete(m, DERIVED_TABLE));
     }
     let m = p.start();
     let call = p.nth_at(1, L_PAREN) && !(p.tsql() && p.nth_at(2, IDENT) && is_hint_word(p, 2))
@@ -637,6 +655,8 @@ fn table_primary(p: &mut P<'_, '_>) -> Option<CompletedMarker> {
         p.bump();
     }
     if p.at_word(b"for") && p.nth_word(1, b"system_time") {
+        p.bump();
+        p.bump();
         while !p.at_terminator() && !p.at(AS_KW) && !at_implicit_alias(p) {
             p.bump();
         }
@@ -644,6 +664,31 @@ fn table_primary(p: &mut P<'_, '_>) -> Option<CompletedMarker> {
     alias(p, true);
     table_hints(p);
     Some(p.complete(m, TABLE_REF))
+}
+
+/// Whether `( (` opens a query whose first part is parenthesized and followed by a set
+/// operator, as in `FROM ((SELECT ...) UNION (SELECT ...)) t`. The scan for the closer of
+/// the inner parenthesis is bounded.
+fn parenthesized_set_operation(p: &P<'_, '_>) -> bool {
+    const LIMIT: usize = 4096;
+    if !matches!(p.nth(2), SELECT_KW | WITH_KW) {
+        return false;
+    }
+    let mut depth = 0usize;
+    for n in 1..LIMIT {
+        match p.nth(n) {
+            L_PAREN => depth += 1,
+            R_PAREN => {
+                depth -= 1;
+                if depth == 0 {
+                    return matches!(p.nth(n + 1), UNION_KW | INTERSECT_KW | EXCEPT_KW | MINUS_KW);
+                }
+            }
+            k if k == tx0_syntax::SyntaxKind::EOF => return false,
+            _ => {}
+        }
+    }
+    false
 }
 
 /// T-SQL's table hints that may be written without `WITH`.

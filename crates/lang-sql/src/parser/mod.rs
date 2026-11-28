@@ -236,8 +236,28 @@ impl<'p> P<'p, '_> {
         &self.text[self.inner.current_range().to_range()]
     }
 
+    /// Whether the current token is the first on its line, after blanks and block comments.
     fn first_on_line(&self) -> bool {
-        self.inner.at_first_on_line()
+        const LIMIT: usize = 512;
+        let Some(&start) = self.starts.get(self.pos()) else { return false };
+        let mut at = start as usize;
+        let floor = at.saturating_sub(LIMIT);
+        while at > floor {
+            match self.text[at - 1] {
+                b' ' | b'\t' | b'\r' => at -= 1,
+                b'\n' => return true,
+                b'/' if at >= 2 && self.text[at - 2] == b'*' => {
+                    // Skip back over a block comment on the same line.
+                    let before = &self.text[floor..at - 2];
+                    match before.windows(2).rposition(|w| w == b"/*") {
+                        Some(open) if !before[open..].contains(&b'\n') => at = floor + open,
+                        _ => return false,
+                    }
+                }
+                _ => return false,
+            }
+        }
+        at == 0
     }
 
     fn tsql(&self) -> bool {
