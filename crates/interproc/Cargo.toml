@@ -1,0 +1,19 @@
+[package]
+name = "tx0-interproc"
+description = "The interprocedural scheduler: bottom-up over call graph components, in parallel, and incremental with early cutoff."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+tx0-fingerprint.workspace = true
+tx0-ir.workspace = true
+tx0-summary.workspace = true
+
+[dev-dependencies]
+tx0-testkit.workspace = true
+
+[lints]
+workspace = true
