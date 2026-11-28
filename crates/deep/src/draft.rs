@@ -77,10 +77,12 @@ impl Draft {
         }
     }
 
-    /// Adds an event, once per kind and span.
+    /// Adds an event, once per kind and span, and once per kind, variable and needs: the
+    /// first use of a pointer after the call that freed it stands for the others.
     pub fn event(&mut self, kind: EventKind, needs: Vec<Need>, name: &str, span: Span) {
-        let seen =
-            self.record.events.iter().zip(&self.event_spans).any(|(e, s)| e.kind == kind && *s == span);
+        let seen = self.record.events.iter().zip(&self.event_spans).any(|(e, s)| {
+            e.kind == kind && (*s == span || (!name.is_empty() && e.name == name && e.needs == needs))
+        });
         if seen {
             return;
         }

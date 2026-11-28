@@ -14,8 +14,9 @@
 //! - `index-out-of-bounds-across-calls`: an integer parameter indexes an array parameter
 //!   on every path through a method without being compared with anything, and a call
 //!   passes the `length` of the very array it passes, or a negative constant; or a method
-//!   returns the literal -1 on some path and its result indexes an array without being
-//!   compared with anything. Each throws `ArrayIndexOutOfBoundsException`.
+//!   returns the literal -1 on some path and its result indexes an array, or is an index
+//!   argument of `substring`, `charAt` or `subList`, without being compared with anything.
+//!   Each throws an `IndexOutOfBoundsException`.
 
 use tx0_config::{Level, Tier};
 use tx0_deep::{DeepRule, EventKind};

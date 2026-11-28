@@ -115,7 +115,7 @@ class Find {
         if (j >= 0) {
             first = names[j];
         }
-        String host = first.substring(0, first.indexOf(':')); // want "the result of `indexOf` is used as an index here, and it can be -1"
+        String host = first.substring(0, first.indexOf(':'));
         int slash = first.indexOf('/');
         if (slash > 0) {
             host = first.substring(slash);

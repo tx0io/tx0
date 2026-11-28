@@ -218,7 +218,25 @@ fn search(body: &Body, call: &tx0_ir::Call<Pooled>) -> Option<(ValueId, Needle)>
         },
         _ => Needle::Value(needle),
     };
-    Some((root(body, hay), needle))
+    Some((same_field(body, root(body, hay)), needle))
+}
+
+/// For a value read from a field, the first read of the same field of the same value in
+/// the body, so that two reads of `this.name` count as one string; any other value itself.
+fn same_field(body: &Body, v: ValueId) -> ValueId {
+    let Some(Inst::Load { place, .. }) = body.def_inst(v) else { return v };
+    let Place::Field { base, field } = *body.place(*place) else { return v };
+    let (base, field) = (root(body, base), body.symbol(field));
+    for inst in &body.insts {
+        if let Inst::Load { dst, place } = inst
+            && let Place::Field { base: b, field: f } = *body.place(*place)
+            && root(body, b) == base
+            && body.symbol(f) == field
+        {
+            return *dst;
+        }
+    }
+    v
 }
 
 /// Whether a search is known to succeed by one of the probes: the same haystack, and the

@@ -4,9 +4,11 @@
 //! (`package.Class#method/arity`), and calls find their targets the same way. What the
 //! value analysis needs to know of a method comes from its declaration: which parameters
 //! are integers (`int`, `long`, `short`, `byte`, `char` and their boxes) and whether the
-//! result is one. Every index in Java reads an array. Lambdas have no record. `indexOf` and
-//! `lastIndexOf` return -1 when they find nothing, which an array index, `substring`,
-//! `charAt` or `subList` with the result unchecked turns into an exception.
+//! result is one. Every index in Java reads an array, and the index arguments of
+//! `substring`, `charAt`, `subList` and their siblings index their receiver. Lambdas have no
+//! record. `indexOf` and `lastIndexOf` are not taken as returning -1: on the JDK,
+//! elasticsearch and kafka nearly every unchecked use was on a string whose format
+//! guarantees the separator.
 
 use tx0_deep::Draft;
 use tx0_deep::values::{self, Named};
@@ -60,7 +62,10 @@ pub(crate) fn draft(node: SyntaxNode<'_>, body: &Body, key: String, lang: &dyn L
         int_return,
         sequence_params: Vec::new(),
         all_sequences: true,
-        sentinels: &["indexOf", "lastIndexOf"],
+        // `indexOf` and `lastIndexOf` would be the sentinels of the library, but measured on
+        // the JDK, elasticsearch and kafka, 64 of 70 such findings were strings whose format
+        // guarantees the separator.
+        sentinels: &[],
         index_methods: INDEX_METHODS,
     };
     let mut draft = Draft::new(key, values::arity(body));
