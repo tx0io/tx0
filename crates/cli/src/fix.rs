@@ -18,7 +18,6 @@ use tx0_fingerprint::Fingerprint;
 
 use crate::check::{Checked, Tree, checker};
 use crate::console::{Console, count, plural};
-use crate::progress::Spinner;
 use crate::{Context, Error, Target, atomic};
 
 const ROUNDS: usize = 4;
@@ -66,11 +65,8 @@ pub(crate) fn run(
 ) -> Result<(), Error> {
     let console = &context.console;
     let checker = checker();
-    let mut tree = Tree::open(&target.root, &checker, context, None)?;
-    let spinner = console.progress().then(|| Spinner::start(console, "checking"));
-    tree.progress = spinner.as_ref().map(Spinner::progress);
+    let tree = Tree::open(&target.root, &checker, context, None)?;
     let fixed = compute(&tree, target, options)?;
-    drop(spinner);
     if !options.dry_run {
         write(&tree, &fixed)?;
     }

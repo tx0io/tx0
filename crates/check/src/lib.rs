@@ -18,7 +18,7 @@ use std::io;
 use std::mem;
 use std::panic::{self, AssertUnwindSafe};
 use std::path::Path;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU8, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 use std::thread;
 
@@ -169,23 +169,70 @@ pub struct Report {
     pub second_phase: SecondPhase,
 }
 
+/// The step a check is in, for a display.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u8)]
+pub enum Phase {
+    /// Nothing is known yet.
+    Starting,
+    /// The tree is listed and changed files are read; [`Progress::scan`] counts.
+    Scanning,
+    /// Files are analysed; [`Progress::total`] and [`Progress::done`] count.
+    Analysing,
+    /// Rules that look across files run; [`Progress::step`] counts the files, once known.
+    CrossFile,
+    /// Duplicated code is searched for.
+    Duplicates,
+    /// The findings are sorted, placed and selected.
+    Report,
+    /// Something outside the check, named by the display.
+    Other,
+}
+
+impl Phase {
+    const ALL: [Self; 7] = [
+        Self::Starting,
+        Self::Scanning,
+        Self::Analysing,
+        Self::CrossFile,
+        Self::Duplicates,
+        Self::Report,
+        Self::Other,
+    ];
+}
+
 /// How far a check has come, counted by the checking threads and read by any other.
 ///
 /// The threads count in batches of their own and add them here now and then, so counting
 /// costs a few atomic additions per thread and second, and the counts may trail the work
-/// by a few files until the check ends.
+/// by a few files until the check ends. A check without a `Progress` counts nothing.
 #[derive(Debug, Default)]
 pub struct Progress {
     total: AtomicUsize,
+    /// Files a run that checks in parts will check in all, when it says so up front.
+    planned: AtomicUsize,
     done: AtomicUsize,
     cached: AtomicUsize,
+    phase: AtomicU8,
+    step_done: AtomicUsize,
+    step_total: AtomicUsize,
+    /// What the refresh of the index has done.
+    scan: tx0_index::Counts,
+    /// A file that has been analysed for a while, which the display names.
+    slow: Mutex<Option<String>>,
 }
 
 impl Progress {
     /// The files given to the checks that counted here.
     #[must_use]
     pub fn total(&self) -> usize {
-        self.total.load(Ordering::Relaxed)
+        self.total.load(Ordering::Relaxed).max(self.planned.load(Ordering::Relaxed))
+    }
+
+    /// Says up front how many files a run that checks in parts will check, so that the total
+    /// is known from the start.
+    pub fn plan(&self, files: usize) {
+        self.planned.store(files, Ordering::Relaxed);
     }
 
     /// Adds `files` to the total, for work that is counted outside a check.
@@ -210,6 +257,102 @@ impl Progress {
     pub fn cached(&self) -> usize {
         self.cached.load(Ordering::Relaxed)
     }
+
+    /// Starts counting anew, for the next check of a process that checks again and again.
+    pub fn reset(&self) {
+        self.total.store(0, Ordering::Relaxed);
+        self.planned.store(0, Ordering::Relaxed);
+        self.done.store(0, Ordering::Relaxed);
+        self.cached.store(0, Ordering::Relaxed);
+        self.set_phase(Phase::Starting);
+    }
+
+    /// The current phase.
+    #[must_use]
+    pub fn phase(&self) -> Phase {
+        Phase::ALL.get(usize::from(self.phase.load(Ordering::Relaxed))).copied().unwrap_or(Phase::Other)
+    }
+
+    /// Enters `phase`, whose own count starts empty.
+    pub fn set_phase(&self, phase: Phase) {
+        self.step_done.store(0, Ordering::Relaxed);
+        self.step_total.store(0, Ordering::Relaxed);
+        self.phase.store(phase as u8, Ordering::Relaxed);
+    }
+
+    /// The count of the current phase: done and of how many, with 0 for not known.
+    #[must_use]
+    pub fn step(&self) -> (usize, usize) {
+        let total = self.step_total.load(Ordering::Relaxed);
+        let done = self.step_done.load(Ordering::Relaxed);
+        (if total > 0 { done.min(total) } else { done }, total)
+    }
+
+    /// Sets how many items the current phase has.
+    pub fn set_step_total(&self, total: usize) {
+        self.step_total.store(total, Ordering::Relaxed);
+    }
+
+    /// Adds `n` items done in the current phase.
+    pub fn add_step(&self, n: usize) {
+        self.step_done.fetch_add(n, Ordering::Relaxed);
+    }
+
+    /// The counts of the refresh of the index, which it is given to count in.
+    #[must_use]
+    pub fn scan(&self) -> &tx0_index::Counts {
+        &self.scan
+    }
+
+    /// A file that has been analysed for more than [`SLOW`], if one is.
+    #[must_use]
+    pub fn slow_file(&self) -> Option<String> {
+        self.slow.lock().ok()?.clone()
+    }
+
+    fn set_slow(&self, path: Option<&str>) {
+        if let Ok(mut slow) = self.slow.lock()
+            && slow.as_deref() != path
+        {
+            *slow = path.map(str::to_owned);
+        }
+    }
+}
+
+/// How long a file is analysed before the display names it.
+pub const SLOW: std::time::Duration = std::time::Duration::from_secs(1);
+
+/// The file each checking thread is analysing, as its position plus one (0 for none), each
+/// slot on a cache line of its own so that threads do not slow each other down.
+#[repr(align(128))]
+#[derive(Default)]
+struct Busy(AtomicUsize);
+
+/// Watches the slots of the checking threads until `stop` is set, and names in `progress` a
+/// file that one of them has been at for longer than [`SLOW`]. It looks a few times a
+/// second, so the threads only store a number per file.
+fn watch_slow(progress: &Progress, busy: &[Busy], files: &[Entry], stop: &(Mutex<bool>, std::sync::Condvar)) {
+    const LOOK: std::time::Duration = std::time::Duration::from_millis(200);
+    let mut seen: Vec<(usize, std::time::Instant)> = vec![(0, std::time::Instant::now()); busy.len()];
+    let (lock, wake) = stop;
+    let mut stopped = lock.lock().expect("stop lock");
+    while !*stopped {
+        stopped = wake.wait_timeout(stopped, LOOK).expect("stop lock").0;
+        let now = std::time::Instant::now();
+        let mut slowest: Option<(usize, std::time::Instant)> = None;
+        for (slot, (file, since)) in busy.iter().zip(&mut seen) {
+            let current = slot.0.load(Ordering::Relaxed);
+            if current != *file {
+                *file = current;
+                *since = now;
+            }
+            if current != 0 && now - *since >= SLOW && slowest.is_none_or(|(_, s)| *since < s) {
+                slowest = Some((current, *since));
+            }
+        }
+        progress.set_slow(slowest.and_then(|(i, _)| files.get(i - 1)).map(|e| e.path.as_str()));
+    }
+    progress.set_slow(None);
 }
 
 /// The counts of one thread that are not yet added to the [`Progress`].
@@ -352,6 +495,7 @@ impl Checker {
     pub fn check_with(&self, request: &Request<'_>, progress: Option<&Progress>) -> io::Result<Report> {
         if let Some(progress) = progress {
             progress.add_total(request.files.len());
+            progress.set_phase(Phase::Analysing);
         }
         let next = AtomicUsize::new(0);
         let projects = ProjectFiles::default();
@@ -362,7 +506,15 @@ impl Checker {
         let mut order: Vec<usize> = (0..request.files.len()).collect();
         order.sort_by_key(|&i| std::cmp::Reverse(request.files[i].stat.size));
         let environments = self.environments(request.root);
+        // Only a check with a display says which file each thread is at.
+        let busy: Vec<Busy> =
+            if progress.is_some() { (0..threads).map(|_| Busy::default()).collect() } else { Vec::new() };
+        let stop = (Mutex::new(false), std::sync::Condvar::new());
         let parts: Vec<io::Result<Vec<(usize, FileOutcome)>>> = thread::scope(|scope| {
+            if let Some(progress) = progress {
+                let (busy, stop) = (&busy, &stop);
+                scope.spawn(move || watch_slow(progress, busy, request.files, stop));
+            }
             // One thread writes the cache. The checking threads hand it what they encoded, so
             // they never wait for each other on the store, and what the store keeps grows in
             // one place rather than among the freed memory of every checking thread.
@@ -376,7 +528,8 @@ impl Checker {
                 });
             }
             let handles: Vec<_> = (0..threads)
-                .map(|_| {
+                .map(|thread| {
+                    let slot = busy.get(thread).map(|b| &b.0);
                     let sink = request.cache.is_some().then(|| sink.clone());
                     let (order, next) = (&order, &next);
                     let (selections, environments, projects) = (&selections, &environments, &projects);
@@ -389,6 +542,9 @@ impl Checker {
                                 return Ok(done);
                             };
                             let entry = &request.files[i];
+                            if let Some(slot) = slot {
+                                slot.store(i + 1, Ordering::Relaxed);
+                            }
                             let outcome = self.check_one(
                                 request,
                                 selections,
@@ -408,14 +564,28 @@ impl Checker {
                 })
                 .collect();
             drop(sink);
-            handles.into_iter().map(|h| h.join().expect("checking threads do not panic")).collect()
+            let parts =
+                handles.into_iter().map(|h| h.join().expect("checking threads do not panic")).collect();
+            *stop.0.lock().expect("stop lock") = true;
+            stop.1.notify_all();
+            parts
         });
         let mut outcomes = Vec::new();
         for part in parts {
             outcomes.extend(part?);
         }
         outcomes.sort_by_key(|(i, _)| *i);
+        Ok(self.report(request, outcomes, progress))
+    }
 
+    /// The report of the outcomes of a check, in the order of the files, after the second
+    /// phase.
+    fn report(
+        &self,
+        request: &Request<'_>,
+        mut outcomes: Vec<(usize, FileOutcome)>,
+        progress: Option<&Progress>,
+    ) -> Report {
         let mut report = Report::default();
         let mut second: Vec<project::File<'_>> = outcomes
             .iter_mut()
@@ -424,8 +594,14 @@ impl Checker {
                 Some(project::File { path: &o.path, input, analysis: o.analysis.as_mut()? })
             })
             .collect();
-        report.second_phase = project::run(self, request, &mut second);
+        if let Some(progress) = progress.filter(|_| !second.is_empty()) {
+            progress.set_phase(Phase::CrossFile);
+        }
+        report.second_phase = project::run(self, request, &mut second, progress);
         drop(second);
+        if let Some(progress) = progress {
+            progress.set_phase(Phase::Report);
+        }
         for (_, outcome) in outcomes {
             if outcome.unreadable {
                 report.unreadable.push(outcome.path);
@@ -451,7 +627,7 @@ impl Checker {
         }
         tx0_diagnostics::sort_findings(&mut report.findings);
         tx0_diagnostics::sort_findings(&mut report.problems);
-        Ok(report)
+        report
     }
 
     /// Checks `text` as the content of the file `path` of the request's tree, with its

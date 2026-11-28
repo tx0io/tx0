@@ -138,6 +138,8 @@ options:
   --no-cache             analyse every file again, without reading or storing analyses
   --color WHEN           auto (default), always or never; auto uses colors and a line of
                          progress in a terminal, and follows NO_COLOR and CLICOLOR_FORCE
+  --quiet, -q            show no progress; outside a terminal, runs longer than a few
+                         seconds print a plain line of progress now and then otherwise
 
 environment: TX0_CACHE is the cache directory, TX0_CACHE_BUDGET its size (default 20G).
 
@@ -256,13 +258,20 @@ pub fn run(args: &[String], context: &Context, out: &mut dyn Write) -> Result<()
     let timings = take_flag(&mut args, "--timings") || context.timings;
     let no_cache = take_flag(&mut args, "--no-cache") || context.no_cache;
     let mut context = Context { no_cache, timings, ..context.clone() };
+    if take_flag(&mut args, "--quiet") || take_flag(&mut args, "-q") {
+        context.console.quiet = true;
+    }
     if let Some(name) = take_text(&mut args, "--color")? {
         context.console.choice = console::ColorChoice::parse(name).ok_or_else(|| {
             Error::Usage(format!("unknown color choice `{name}`, expected auto, always or never"))
         })?;
     }
     let start = Instant::now();
-    let result = command(&args, &context, out);
+    if let Some(label) = activity(&args, &context.console) {
+        progress::begin(&context.console, label);
+    }
+    let result = command(&args, &context, &mut progress::Output(out));
+    progress::end();
     if timings {
         eprintln!("total: {:.1} ms", start.elapsed().as_secs_f64() * 1000.0);
         if let Some(usage) = usage() {
@@ -290,6 +299,31 @@ fn cpu_time() -> Option<(u64, u64)> {
     let user: u64 = fields.nth(11)?.parse().ok()?;
     let system: u64 = fields.next()?.parse().ok()?;
     Some((user * 10, system * 10))
+}
+
+/// What a command shows progress as, for the commands that may take a while. Machine
+/// formats show none when they are written to the terminal, nor the format for agents in
+/// one, whose output is read as it is.
+fn activity(args: &[&str], console: &console::Console) -> Option<&'static str> {
+    let format = args.iter().position(|a| *a == "--format").and_then(|i| args.get(i + 1)).copied();
+    if matches!(format, Some("json" | "sarif" | "agent")) && console.stdout_tty {
+        return None;
+    }
+    Some(match args {
+        ["check" | "baseline" | "gate" | "suppress", ..] => "checking",
+        ["explain", _] => "looking it up",
+        ["fix", ..] => "fixing",
+        ["metrics", ..] => "measuring",
+        ["coverage", ..] => "reading coverage",
+        ["push", ..] => "pushing",
+        ["status" | "tree", ..] => "scanning the tree",
+        ["diff", ..] => "comparing",
+        ["cache", "prune", ..] => "pruning the cache",
+        ["login", ..] => "logging in",
+        ["logout", ..] => "logging out",
+        ["whoami", ..] => "asking the server",
+        _ => return None,
+    })
 }
 
 fn command(args: &[&str], context: &Context, out: &mut dyn Write) -> Result<(), Error> {
@@ -768,10 +802,16 @@ pub(crate) fn canonical(path: &Path) -> Result<PathBuf, Error> {
 }
 
 pub(crate) fn refreshed(root: &Path, context: &Context) -> Result<(Index, Changes), Error> {
+    let progress = progress::current();
+    if let Some(progress) = &progress {
+        progress.set_phase(tx0_check::Phase::Scanning);
+    }
     let state = State::for_root(root, context);
     let mut index = timed(context, "load index", || state.load());
-    let changes = timed(context, "refresh", || index.refresh(root, &state.probe))
-        .map_err(|e| Error::Io(root.to_owned(), e))?;
+    let counts = progress.as_deref().map(tx0_check::Progress::scan);
+    let changes =
+        timed(context, "refresh", || index.refresh_counted(root, &state.probe, Options::default(), counts))
+            .map_err(|e| Error::Io(root.to_owned(), e))?;
     if !changes.is_empty() || changes.read > 0 {
         // The index is only a cache: the next run refreshes what it lacks.
         if let Err(error) = timed(context, "save index", || state.save(&index)) {

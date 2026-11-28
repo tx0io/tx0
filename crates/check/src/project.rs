@@ -131,7 +131,12 @@ pub(crate) struct File<'o> {
 }
 
 /// Runs the second phase and adds its findings to the analyses of the files.
-pub(crate) fn run(checker: &Checker, request: &Request<'_>, files: &mut [File<'_>]) -> SecondPhase {
+pub(crate) fn run(
+    checker: &Checker,
+    request: &Request<'_>,
+    files: &mut [File<'_>],
+    progress: Option<&crate::Progress>,
+) -> SecondPhase {
     let mut stats = SecondPhase::default();
     let families: Vec<Family> = {
         let mut f: Vec<Family> = files
@@ -166,7 +171,10 @@ pub(crate) fn run(checker: &Checker, request: &Request<'_>, files: &mut [File<'_
                     && project.file_of(files[i].path).is_some()
             })
             .collect();
-        let outcomes = check_files(checker, request, files, &todo, &project, &memo, &mut stats);
+        if let Some(progress) = progress {
+            progress.set_step_total(progress.step().1 + todo.len());
+        }
+        let outcomes = check_files(checker, request, files, &todo, &project, &memo, &mut stats, progress);
         for (i, outcome) in todo.into_iter().zip(outcomes) {
             let file = &mut files[i];
             let Some(index) = project.file_of(file.path) else { continue };
@@ -273,6 +281,7 @@ fn check_files(
     project: &Project,
     memo: &DepMemo,
     stats: &mut SecondPhase,
+    progress: Option<&crate::Progress>,
 ) -> Vec<Arc<Outcome>> {
     let next = AtomicUsize::new(0);
     let reused = AtomicUsize::new(0);
@@ -283,8 +292,16 @@ fn check_files(
             .map(|_| {
                 scope.spawn(|| {
                     let mut done = Vec::new();
+                    let mut counted = 0;
                     loop {
                         let n = next.fetch_add(1, Ordering::Relaxed);
+                        if let Some(progress) = progress {
+                            counted += 1;
+                            if counted == 32 || n >= todo.len() {
+                                progress.add_step(counted);
+                                counted = 0;
+                            }
+                        }
                         let Some(&i) = todo.get(n) else { return done };
                         let file = &files[i];
                         let Some(index) = project.file_of(file.path) else { continue };

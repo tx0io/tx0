@@ -147,11 +147,19 @@ pub(crate) fn run(target: &Target, options: &Options, context: &Context) -> Resu
     let tier = Tree::open(&target.root, &checker, context, options.tier)?.config.tier;
     let (sender, messages) = channel();
     let updates = sender.clone();
-    let requests = engine::spawn(target.clone(), context.clone(), options.tier, move |update| {
-        let _ = updates.send(Message::Update(update));
-    });
+    let counts = std::sync::Arc::new(tx0_check::Progress::default());
+    let requests = engine::spawn(
+        target.clone(),
+        context.clone(),
+        options.tier,
+        std::sync::Arc::clone(&counts),
+        move |update| {
+            let _ = updates.send(Message::Update(update));
+        },
+    );
     let mut app =
         App::new(checker, Theme::new(dark, mode, unicode), target.root.clone(), tier, requests.clone());
+    app.status.counts = Some(counts);
     app.flag_tier = options.tier;
     app.highlighter = Some(spawn_reader(target.root.clone(), sender.clone()));
     let hint_file = context.cache.join(HINT_FILE);

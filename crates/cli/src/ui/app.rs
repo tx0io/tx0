@@ -130,6 +130,8 @@ pub(crate) struct Status {
     pub(crate) busy: Option<(&'static str, Instant)>,
     /// Files checked so far and in all, during the first check.
     pub(crate) progress: Option<(usize, usize)>,
+    /// What the engine counts while it works, read for each frame.
+    pub(crate) counts: Option<std::sync::Arc<tx0_check::Progress>>,
     pub(crate) note: Option<(String, Instant)>,
     pub(crate) failed: Option<String>,
     pub(crate) watch: Watch,
@@ -367,8 +369,10 @@ impl App {
                 }
                 self.model.set_items(items);
                 self.status.timing = Some(timing);
+                self.status.busy = None;
                 self.record_total();
             }
+            Update::Idle => self.status.busy = None,
             Update::Ids(ids) => {
                 if ids.len() == self.model.items.len() {
                     for (item, id) in self.model.items.iter_mut().zip(ids) {
