@@ -36,7 +36,7 @@ becomes `0.2.0a1` on PyPI and is published under the npm dist-tag `alpha`.
    | aarch64-pc-windows-msvc | windows-11-arm | `.zip` |
 
    Each archive is `tx0-v<version>-<target>.{tar.gz,zip}` with a directory of the same
-   name holding the binary, `README.md` and both licenses, plus a `.sha256` file: the names
+   name holding the binary, `README.md`, both licenses and `THIRD_PARTY.md`, plus a `.sha256` file: the names
    that `install.sh` and `install.ps1` download.
 3. **e2e** runs `packaging/e2e/e2e.py` on a fresh runner of each system, from the archive
    alone: `tx0 --version`; `tx0 check` on a project with known findings in Go, Python,

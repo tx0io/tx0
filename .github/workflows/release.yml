@@ -187,7 +187,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p "dist/${NAME}"
-          cp README.md LICENSE-MIT LICENSE-APACHE "dist/${NAME}/"
+          cp README.md LICENSE-MIT LICENSE-APACHE THIRD_PARTY.md "dist/${NAME}/"
           cd dist
           if [ "${RUNNER_OS}" = Windows ]; then
             cp "../target/${TARGET}/dist/tx0.exe" "${NAME}/"
@@ -420,7 +420,7 @@ jobs:
       - name: Lay out the build context
         run: |
           mkdir -p context
-          cp LICENSE-MIT LICENSE-APACHE context/
+          cp LICENSE-MIT LICENSE-APACHE THIRD_PARTY.md context/
           for pair in amd64:x86_64 arm64:aarch64; do
             arch=${pair%%:*}
             name="tx0-${TAG}-${pair#*:}-unknown-linux-musl"
