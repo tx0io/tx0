@@ -30,12 +30,19 @@ fn logical(node: SyntaxNode<'_>) -> bool {
             .is_some_and(|t| matches!(t.kind(), AMP2 | PIPE2 | AND_KW | OR_KW | XOR_KW))
 }
 
+/// The logical operators of an expression and of the logical operands in it, counted
+/// with a work list so that long chains cannot exhaust the stack.
 fn count(node: SyntaxNode<'_>) -> usize {
-    let node = crate::syntax::unparen(node);
-    if !logical(node) {
-        return 0;
+    let mut total = 0;
+    let mut work = vec![node];
+    while let Some(node) = work.pop() {
+        let node = crate::syntax::unparen(node);
+        if logical(node) {
+            total += 1;
+            work.extend(node.children());
+        }
     }
-    1 + node.children().map(count).sum::<usize>()
+    total
 }
 
 impl Rule for BooleanExpressionComplexity {

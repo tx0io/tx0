@@ -377,3 +377,78 @@ pub(crate) fn secret_name(name: &str) -> bool {
         .iter()
         .any(|word| lower.contains(word))
 }
+
+/// The names of the functions a file declares or asks `function_exists` or `is_callable`
+/// about, lowercase: functions the file provides a replacement for.
+pub(crate) fn provided_functions(cx: &Context<'_>) -> Vec<String> {
+    let mut names: Vec<String> = cx
+        .nodes_of(FUNCTION_DECL)
+        .filter_map(|f| f.child(NAME))
+        .map(|n| String::from_utf8_lossy(n.text()).to_ascii_lowercase())
+        .collect();
+    names.extend(
+        calls(cx)
+            .filter(|c| c.name() == "function_exists" || c.name() == "is_callable")
+            .filter_map(|c| c.arg(0).and_then(string_value))
+            .map(|s| s.trim_start_matches('\\').to_ascii_lowercase()),
+    );
+    names
+}
+
+/// The method calls of a file, `$x->name(...)`, `$x?->name(...)` and `X::name(...)`, with
+/// their lowercase names.
+pub(crate) fn method_calls<'a>(cx: &Context<'a>) -> impl Iterator<Item = (SyntaxNode<'a>, String)> + 'a {
+    cx.nodes_of(METHOD_CALL).chain(cx.nodes_of(STATIC_CALL)).filter_map(|c| Some((c, method_name(c)?)))
+}
+
+/// The arguments of a call of any kind, in order.
+pub(crate) fn call_args(call: SyntaxNode<'_>) -> impl Iterator<Item = SyntaxNode<'_>> {
+    call.child(ARG_LIST).into_iter().flat_map(|a| a.children())
+}
+
+/// The text of a token or node as a string, lossily.
+pub(crate) fn text(node: SyntaxNode<'_>) -> String {
+    String::from_utf8_lossy(node.text()).into_owned()
+}
+
+/// Whether the source text contains `word` as written, a cheap test before a rule walks
+/// the tree.
+pub(crate) fn mentions(cx: &Context<'_>, word: &str) -> bool {
+    cx.text().contains(word)
+}
+
+/// The span of the first token of `kind` among the tokens directly in `node`, such as the
+/// operator of a binary expression: a place to report that stays small however long the
+/// operands are.
+pub(crate) fn token_span(node: SyntaxNode<'_>, kind: SyntaxKind) -> Option<tx0_diagnostics::Span> {
+    let range = node.child_tokens().find(|t| t.kind() == kind)?.text_range();
+    Some(tx0_diagnostics::Span::new(range.start, range.end))
+}
+
+/// The symbols of nodes, as [`crate::symbol`] names them, remembered for every node on the
+/// way up, so that naming many nodes of one deep expression takes linear time.
+#[derive(Default)]
+pub(crate) struct Symbols(std::collections::BTreeMap<tx0_syntax::NodeId, String>);
+
+impl Symbols {
+    pub(crate) fn of(&mut self, node: SyntaxNode<'_>) -> String {
+        let mut path = Vec::new();
+        let mut base = String::new();
+        let mut current = Some(node);
+        while let Some(n) = current {
+            if let Some(known) = self.0.get(&n.id()) {
+                base.clone_from(known);
+                break;
+            }
+            path.push(n);
+            current = n.parent();
+        }
+        for n in path.into_iter().rev() {
+            if let Some(name) = crate::declared_name(n) {
+                base = if base.is_empty() { name } else { format!("{base}.{name}") };
+            }
+            self.0.insert(n.id(), base.clone());
+        }
+        base
+    }
+}

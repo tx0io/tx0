@@ -36,8 +36,10 @@ impl Rule for NestedConditional {
                 node.parent().is_some_and(|p| p.kind() == CONDITIONAL_EXPR)
             })
             .collect();
+        let mut symbols = crate::syntax::Symbols::default();
         for node in found {
-            cx.report(node, "this conditional expression is nested in another")
+            let Some(span) = crate::syntax::token_span(node, tx0_php::kind::QUESTION) else { continue };
+            cx.report_span(span, symbols.of(node), "this conditional expression is nested in another")
                 .note("use an if statement or a match")
                 .emit();
         }
