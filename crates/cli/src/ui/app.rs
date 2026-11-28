@@ -130,6 +130,8 @@ pub(crate) struct Status {
     pub(crate) busy: Option<(&'static str, Instant)>,
     /// Files checked so far and in all, during the first check.
     pub(crate) progress: Option<(usize, usize)>,
+    /// What the engine counts while it works, read for each frame.
+    pub(crate) counts: Option<std::sync::Arc<tx0_check::Progress>>,
     pub(crate) note: Option<(String, Instant)>,
     pub(crate) failed: Option<String>,
     pub(crate) watch: Watch,
@@ -344,6 +346,15 @@ impl App {
             }
             Update::Files { replaced, timing } => {
                 self.update_times.push(timing.millis);
+                // A save shows that it was seen, even when its findings stay the same.
+                let what = match replaced.as_slice() {
+                    [] => String::new(),
+                    [(path, ..)] => path.clone(),
+                    [(path, ..), rest @ ..] => format!("{path} and {} more", rest.len()),
+                };
+                if !what.is_empty() {
+                    self.note(format!("Checked {what} again in {}.", super::draw::millis(timing.millis)));
+                }
                 let now = Instant::now();
                 let mut items = std::mem::take(&mut self.model.items);
                 for (path, findings, flags, ids) in replaced {
@@ -367,8 +378,10 @@ impl App {
                 }
                 self.model.set_items(items);
                 self.status.timing = Some(timing);
+                self.status.busy = None;
                 self.record_total();
             }
+            Update::Idle => self.status.busy = None,
             Update::Ids(ids) => {
                 if ids.len() == self.model.items.len() {
                     for (item, id) in self.model.items.iter_mut().zip(ids) {

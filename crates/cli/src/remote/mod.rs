@@ -95,6 +95,12 @@ pub(crate) fn login(url: Option<&str>, open_browser: bool, out: &mut dyn Write) 
     writeln!(out, "waiting for the approval...").map_err(output)?;
     out.flush().map_err(output)?;
     let token = loop {
+        let left = expires.saturating_duration_since(Instant::now()).as_secs();
+        crate::progress::say(format!(
+            "waiting for the approval; the code expires in {} min {} s",
+            left / 60,
+            left % 60
+        ));
         std::thread::sleep(Duration::from_secs(interval));
         if Instant::now() > expires {
             return Err(Error::Invalid(

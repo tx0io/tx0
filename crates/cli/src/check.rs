@@ -22,7 +22,6 @@ use tx0_rule::FileReport;
 use tx0_store::{Cache, Config as StoreConfig};
 
 use crate::changes::Base;
-use crate::progress::Spinner;
 use crate::report::{self, Format, Options};
 use crate::reuse;
 use crate::{Context, Error, State, Target, refreshed, timed, within};
@@ -236,6 +235,8 @@ impl<'a> Tree<'a> {
         let mut tree = Self::open_in_memory(root, checker, context, choice)?;
         // Opened when first needed.
         tree.cache = OnceLock::new();
+        // The checks of a command count where its progress is shown.
+        tree.progress = crate::progress::current();
         Ok(tree)
     }
 
@@ -402,7 +403,13 @@ impl<'a> Tree<'a> {
         let mut report =
             timed(self.context, "check", || self.checker.check_with(&self.request(files), progress))
                 .map_err(|e| Error::Io(self.root.clone(), e))?;
+        if let Some(progress) = progress.filter(|_| self.config.duplicates.reported()) {
+            progress.set_phase(tx0_check::Phase::Duplicates);
+        }
         report.findings.extend(crate::quality::duplicate_findings(self, all, scope)?);
+        if let Some(progress) = progress {
+            progress.set_phase(tx0_check::Phase::Report);
+        }
         if self.context.timings && report.second_phase.files > 0 {
             let s = report.second_phase;
             eprintln!(
@@ -730,7 +737,7 @@ pub(crate) fn run(
     let human = options.format == Format::Human;
     let console = &context.console;
     let rules = checker();
-    let mut tree = Tree::open(&target.root, &rules, context, &options.choice)?;
+    let tree = Tree::open(&target.root, &rules, context, &options.choice)?;
     let state = State::for_root(&tree.root, context);
     // A report drawn for a terminal depends on its size and colors: it is not kept.
     let rich = human && console.rich();
@@ -746,15 +753,12 @@ pub(crate) fn run(
         out.write_all(&stored.output).map_err(|e| Error::Io(PathBuf::from("<output>"), e))?;
         return stored.failed.map_or(Ok(()), |failed| Err(Error::Gate(failed)));
     }
-    let spinner = (human && console.progress()).then(|| Spinner::start(console, "checking"));
-    tree.progress = spinner.as_ref().map(Spinner::progress);
     let checked = match &files {
         Some(files) => tree.check_files(files.entries(), files.all(), &target.scope)?,
         None => report::check(&tree, &target.scope, options)?,
     };
     drop(files);
     let outcome = timed(context, "select", || report::select(&tree, &checked, options))?;
-    drop(spinner);
     if let Some(key) = key {
         // Kept for the next run, so formatted in full first.
         let rendered = timed(context, "render", || report::render(&tree, &checked, &outcome, options.format));
@@ -790,7 +794,7 @@ pub(crate) fn run(
         // What the push says goes to standard error, so the report stays parseable. The rule
         // tier of --tier is the check's; the push sends the findings of the configured tier.
         out.flush().map_err(|e| Error::Io(PathBuf::from("<output>"), e))?;
-        let mut log = std::io::stderr().lock();
+        let mut log = std::io::stderr();
         if !options.choice.is_empty() || !target.scope.is_empty() {
             // The cache is held by one tree at a time.
             drop(tree);
@@ -812,11 +816,8 @@ pub(crate) fn baseline(
 ) -> Result<(), Error> {
     let console = &context.console;
     let rules = checker();
-    let mut tree = Tree::open(&target.root, &rules, context, &Choice::default())?;
-    let spinner = console.progress().then(|| Spinner::start(console, "checking"));
-    tree.progress = spinner.as_ref().map(Spinner::progress);
+    let tree = Tree::open(&target.root, &rules, context, &Choice::default())?;
     let checked = tree.check(&target.scope)?;
-    drop(spinner);
     let file = output.map_or_else(
         || target.root.join(tree.config.baseline.as_deref().unwrap_or(BASELINE_FILE)),
         PathBuf::from,

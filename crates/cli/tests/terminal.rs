@@ -9,7 +9,7 @@ mod common;
 
 use std::time::{Duration, Instant};
 
-use common::Project;
+use common::{Project, Run};
 use tx0_sys::pty::Pty;
 use tx0_tui::Screen;
 
@@ -137,9 +137,16 @@ fn check_in_ci_or_a_pipe_is_the_plain_report() {
     let piped = project.tx0(&["check"]);
     assert!(piped.stdout.starts_with("warning[") || piped.stdout.starts_with("note["), "{}", piped.stdout);
     for env in [("CI", "true"), ("TERM", "dumb")] {
-        let mut term = Term::start(&project, &["check"], &[env, ("TX0_PROGRESS_DELAY", "0")]);
+        let mut term = Term::start(&project, &["check"], &[env]);
         term.finish();
         assert_eq!(term.raw().replace("\r\n", "\n"), piped.stdout, "{env:?}");
+        // Progress there, shown at once here, is plain lines of their own before the report.
+        let mut term = Term::start(&project, &["check"], &[env, ("TX0_PROGRESS_DELAY", "0")]);
+        term.finish();
+        let raw = term.raw().replace("\r\n", "\n");
+        assert!(!raw.contains('\x1b') && raw.starts_with("tx0: checking"), "{env:?}: {raw:?}");
+        let report: String = raw.split_inclusive('\n').filter(|line| !line.starts_with("tx0: ")).collect();
+        assert_eq!(report, piped.stdout, "{env:?}");
     }
     // Machine formats never change, also in a terminal.
     for format in ["json", "sarif", "agent"] {
@@ -186,4 +193,79 @@ fn watch_live_shows_every_finding_on_its_own_screen() {
     assert!(term.finish());
     assert!(!term.screen.alternate(), "the alternate screen is left");
     assert!(term.screen.cursor_visible(), "the cursor is shown again");
+}
+
+#[test]
+fn check_never_goes_quiet_on_a_terminal() {
+    // Large enough that the check takes several frames.
+    let project = project(6_000);
+    let mut term = Term::start(&project, &["check", "--no-cache"], &[("TX0_PROGRESS_DELAY", "0")]);
+    let started = Instant::now();
+    let (mut first, mut last, mut longest) = (None, Instant::now(), Duration::ZERO);
+    loop {
+        let bytes = term.pty.read(Duration::from_millis(20)).unwrap();
+        if !bytes.is_empty() {
+            let now = Instant::now();
+            first.get_or_insert(now - started);
+            longest = longest.max(now - last);
+            last = now;
+            term.screen.feed(&bytes);
+            term.output.extend_from_slice(&bytes);
+        }
+        if term.pty.try_wait().unwrap().is_some() {
+            term.pump(Duration::from_millis(50));
+            break;
+        }
+        assert!(started.elapsed() < Duration::from_secs(120), "the check did not end");
+    }
+    let raw = term.raw();
+    // Frames come every 80 ms; a busy machine may delay one, never by seconds.
+    assert!(longest < Duration::from_secs(2), "{longest:?} without output: {raw:?}");
+    assert!(first.is_some_and(|f| f < Duration::from_secs(2)), "{first:?}");
+    // What the phases say is tested with the frames; a check here may end within a frame.
+    assert!(raw.contains("checking"), "{raw:?}");
+    assert!(term.text().contains("6 001 files checked in"), "{}", term.text());
+}
+
+#[test]
+fn outside_a_terminal_progress_is_a_plain_line_or_nothing() {
+    let project = project(3);
+    // A first run fills the cache, so the runs compared all read from it.
+    project.tx0(&["check"]);
+    let quiet = project.tx0(&["check"]);
+    // Shortened from seconds to nothing, so that every run shows its plain line.
+    let run = |args: &[&str]| -> Run {
+        project.command().args(args).env("TX0_PROGRESS_DELAY", "0").output().unwrap().into()
+    };
+    let plain = run(&["check"]);
+    assert_eq!(plain.stdout, quiet.stdout, "the report does not change");
+    assert!(plain.stderr.starts_with("tx0: "), "{:?}", plain.stderr);
+    assert!(!plain.stderr.contains('\x1b') && !plain.stderr.contains('\r'), "{:?}", plain.stderr);
+    for format in ["json", "sarif", "agent"] {
+        let machine = run(&["check", "--format", format]);
+        assert_eq!(machine.stdout, project.tx0(&["check", "--format", format]).stdout, "{format}");
+    }
+    assert_eq!(run(&["check", "--quiet"]).stderr, "", "--quiet shows nothing");
+    assert_eq!(run(&["check", "-q"]).stderr, "");
+    // The hook of a coding agent prints its findings and nothing else.
+    let hook = run(&["hook", "app/greet.py"]);
+    assert!(!hook.stderr.starts_with("tx0: ") && !hook.stderr.contains("checking,"), "{:?}", hook.stderr);
+}
+
+#[test]
+fn watch_says_what_it_does_from_the_start() {
+    let project = project(2_000);
+    let mut term = Term::start(&project, &["watch"], &[]);
+    // Something is on the screen at once, and it says what happens.
+    let started = Instant::now();
+    while term.text().trim().is_empty() {
+        assert!(started.elapsed() < Duration::from_secs(5), "nothing on the screen");
+        term.pump(Duration::from_millis(20));
+    }
+    let shown = term.text();
+    let doing = ["reading the tree", "waiting for the index", "checking", "cross-file pass", "watching"];
+    assert!(doing.iter().any(|d| shown.contains(d)), "{shown}");
+    term.wait_for(&["watching 2 002 files"]);
+    term.press("q");
+    assert!(term.finish());
 }

@@ -156,6 +156,13 @@ mod unix {
         let Ok(stream) = UnixStream::connect(&path) else {
             if mode == "1" {
                 start(&target.root);
+                // Said only in a terminal: the hook and tools read standard error.
+                if command != "hook" && context.console.progress() {
+                    eprintln!(
+                        "tx0: starting a daemon for {} in the background, for the next runs",
+                        target.root.display()
+                    );
+                }
             }
             return None;
         };
@@ -171,7 +178,14 @@ mod unix {
             None
         };
         let started = Instant::now();
-        let (code, stdout, stderr) = ask(stream, args, input.as_deref()).ok()?;
+        // The daemon's answer comes at once; until then, the terminal says what is awaited.
+        // The hook stays silent but for its findings.
+        let mode = (command != "hook").then(|| crate::progress::Mode::of(&context.console)).flatten();
+        let waiting = crate::progress::Activity::start(mode, "waiting for the daemon");
+        waiting.progress().set_phase(tx0_check::Phase::Other);
+        let answer = ask(stream, args, input.as_deref());
+        drop(waiting);
+        let (code, stdout, stderr) = answer.ok()?;
         let _ = io::stdout().write_all(&stdout);
         let _ = io::stdout().flush();
         let _ = io::stderr().write_all(&stderr);
@@ -248,6 +262,12 @@ mod unix {
             let _ = process::new_session();
         }
         let options = Options::default();
+        // Started by hand in a terminal, it says what it does; started for a command, it is
+        // silent.
+        let say = !detach && context.console.progress();
+        if say {
+            eprintln!("tx0 daemon: reading the index of {}", root.display());
+        }
         let mut index = state.load();
         index.refresh_with(&root, &state.probe, options).map_err(io_error)?;
         let mut scope = Scope::new(&root, options);
@@ -263,6 +283,13 @@ mod unix {
             .map_err(|e| Error::Io(path.clone(), e))?;
         // One copy of the index: a forked child sees the parent's memory as it was, so the
         // parent can change it in place afterwards.
+        if say {
+            eprintln!(
+                "tx0 daemon: serving {} files; ends after {} s without requests",
+                index.entries().len(),
+                idle.as_secs()
+            );
+        }
         let mut warm = Arc::new(Warm { root: root.clone(), index });
         let mut last = Instant::now();
         let mut running = 0usize;
@@ -356,7 +383,9 @@ mod unix {
         let errors = scratch(&dir, "err")?;
         process::redirect(errors.as_raw_fd(), 2)?;
 
-        let context = Context { today: today(), ..context.clone() };
+        let mut context = Context { today: today(), ..context.clone() };
+        // What the command shows while it works would only reach the client at its end.
+        context.console.quiet = true;
         let mut out = Vec::new();
         let code = match run(&args, &context, &mut out) {
             Ok(()) => 0,

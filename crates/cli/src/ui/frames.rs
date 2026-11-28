@@ -482,6 +482,44 @@ fn checking_shows_progress_and_findings_as_they_come() {
 }
 
 #[test]
+fn while_busy_the_status_says_what_the_engine_does() {
+    use std::sync::Arc;
+    use tx0_check::{Phase, Progress};
+    let tree = Tree::new("busy");
+    let (mut app, _requests) = app_for(&tree, Theme::new(true, ColorMode::TrueColor, true));
+    let counts = Arc::new(Progress::default());
+    app.status.counts = Some(Arc::clone(&counts));
+    app.apply(Update::Busy("checking"));
+    assert!(frame(&mut app, 132, 36).contains("checking"));
+    counts.set_phase(Phase::Scanning);
+    let screen = frame(&mut app, 132, 36);
+    assert!(screen.contains("waiting for the index: scanning the tree, 0 files"), "{screen}");
+    snapshot("ui/busy-scanning-132x36", &screen);
+    counts.plan(24_000);
+    counts.set_phase(Phase::Analysing);
+    counts.add_total(4_096);
+    counts.add_done(1_200, 0);
+    let screen = frame(&mut app, 132, 36);
+    assert!(screen.contains("checking 1,200/24,000 files"), "the planned total, not the batch: {screen}");
+    snapshot("ui/busy-analysing-132x36", &screen);
+    counts.set_phase(Phase::CrossFile);
+    counts.set_step_total(9_000);
+    counts.add_step(3_000);
+    assert!(frame(&mut app, 132, 36).contains("cross-file pass 3,000/9,000 files"));
+    // A change that turns out to need no check ends the busy state.
+    app.apply(Update::Idle);
+    assert!(app.status.busy.is_none());
+    assert!(!frame(&mut app, 132, 36).contains("cross-file pass"));
+    // A save whose findings stay the same still shows that it was checked.
+    let timing = Timing { millis: 12.0, files: 1, cached: 0 };
+    app.apply(Update::Files {
+        replaced: vec![("main.go".into(), Vec::new(), Vec::new(), Vec::new())],
+        timing,
+    });
+    assert!(frame(&mut app, 132, 36).contains("Checked main.go again in 12 ms."));
+}
+
+#[test]
 fn a_reread_configuration_with_an_error_is_reported() {
     let tree = Tree::new("config");
     let (mut app, _requests) = start(&tree, findings(), 2);

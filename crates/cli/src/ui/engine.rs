@@ -13,6 +13,7 @@
 //! [`POLL`] while the terminal has the focus, and says so.
 
 use std::collections::HashSet;
+use std::sync::Arc;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime};
@@ -26,7 +27,10 @@ pub(crate) const POLL: Duration = Duration::from_secs(2);
 /// Files in the first batch of the first check, and in each one after it.
 const FIRST_BATCH: usize = 256;
 const BATCH: usize = 4096;
+/// Changes of more files than this say in the status line that they are being checked.
+const MANY: usize = 32;
 
+use tx0_check::{Phase, Progress};
 use tx0_config::Tier;
 use tx0_diagnostics::suppress::Baseline;
 use tx0_diagnostics::{Finding, finding_ids};
@@ -109,6 +113,8 @@ pub(crate) enum Update {
     Ids(Vec<String>),
     /// Work started that may take a while.
     Busy(&'static str),
+    /// The work that [`Update::Busy`] announced found nothing to do.
+    Idle,
     /// A message for the status bar.
     Note(String),
     /// How changes on disk are noticed.
@@ -123,6 +129,7 @@ pub(crate) fn spawn(
     target: Target,
     context: Context,
     tier: Option<Tier>,
+    progress: Arc<Progress>,
     deliver: impl Fn(Update) + Send + 'static,
 ) -> Sender<Request> {
     let (requests, incoming) = channel();
@@ -130,7 +137,7 @@ pub(crate) fn spawn(
     let root = target.root.clone();
     thread::spawn(move || watch(&root, &watcher_requests));
     thread::spawn(move || {
-        if let Err(error) = serve(&target, &context, tier, &incoming, &deliver) {
+        if let Err(error) = serve(&target, &context, tier, progress, &incoming, &deliver) {
             deliver(Update::Failed(error.to_string()));
         }
     });
@@ -213,11 +220,14 @@ fn serve(
     target: &Target,
     context: &Context,
     tier: Option<Tier>,
+    progress: Arc<Progress>,
     incoming: &Receiver<Request>,
     send: &dyn Fn(Update),
 ) -> Result<(), Error> {
     let checker = checker();
-    let tree = Tree::open(&target.root, &checker, context, tier)?;
+    let mut tree = Tree::open(&target.root, &checker, context, tier)?;
+    // The interface reads what the checks count, for its status line.
+    tree.progress = Some(progress);
     let state = State::for_root(&target.root, context);
     let index = state.load();
     let scope = Scope::new(&target.root, Options::default());
@@ -327,10 +337,11 @@ impl Engine<'_> {
                     send(self.check_all()?);
                     return Ok(false);
                 }
-                if let Some(update) = self.check_changed(&paths, structural)? {
+                if let Some(update) = self.check_changed_saying(&paths, structural, Some(send))? {
                     send(update);
                     return Ok(true);
                 }
+                send(Update::Idle);
             }
             Request::Rerun => {
                 send(Update::Busy("checking"));
@@ -468,12 +479,22 @@ impl Engine<'_> {
         let root = &self.target.root;
         let io = |e| Error::Io(root.clone(), e);
         let start = Instant::now();
-        let changes = self.index.refresh_with(root, &self.state.probe, Options::default()).map_err(io)?;
+        let progress = self.tree.progress.clone();
+        if let Some(progress) = &progress {
+            progress.reset();
+            progress.set_phase(Phase::Scanning);
+        }
+        let counts = progress.as_deref().map(Progress::scan);
+        let changes =
+            self.index.refresh_counted(root, &self.state.probe, Options::default(), counts).map_err(io)?;
         if !changes.is_empty() || changes.read > 0 {
             self.state.save(&self.index)?;
         }
         self.scope = Scope::new(root, Options::default());
         let files = self.files();
+        if let Some(progress) = &progress {
+            progress.plan(files.len());
+        }
         let (mut all, mut checked, mut cached, mut done) = (Vec::new(), 0, 0, 0);
         while done < files.len() {
             // A small first batch to show something soon, then larger ones that keep every
@@ -485,7 +506,8 @@ impl Engine<'_> {
             };
             let batch = &files[done..(done + size).min(files.len())];
             done += batch.len();
-            let report = self.tree.checker.check(&self.tree.request(batch)).map_err(io)?;
+            let report =
+                self.tree.checker.check_with(&self.tree.request(batch), progress.as_deref()).map_err(io)?;
             let mut found = report.findings;
             found.extend(report.problems);
             tx0_diagnostics::sort_findings(&mut found);
@@ -516,12 +538,34 @@ impl Engine<'_> {
     /// Checks the files among `paths` that changed and returns their new findings, or
     /// `None` when nothing that is checked changed.
     fn check_changed(&mut self, paths: &[String], structural: bool) -> Result<Option<Update>, Error> {
+        self.check_changed_saying(paths, structural, None)
+    }
+
+    /// [`Engine::check_changed`], saying through `send` that a check runs when it is of
+    /// more than a few files, such as after switching branches.
+    fn check_changed_saying(
+        &mut self,
+        paths: &[String],
+        structural: bool,
+        send: Option<&dyn Fn(Update)>,
+    ) -> Result<Option<Update>, Error> {
+        let progress = self.tree.progress.clone();
+        if let Some(progress) = &progress {
+            progress.reset();
+        }
+        if let Some(send) = send.filter(|_| structural || paths.len() > MANY) {
+            if let Some(progress) = &progress {
+                progress.set_phase(Phase::Scanning);
+            }
+            send(Update::Busy("checking changes"));
+        }
         let root = self.target.root.clone();
         let io = |e| Error::Io(root.clone(), e);
         let start = Instant::now();
         let changes = if structural {
             self.scope = Scope::new(&root, Options::default());
-            self.index.refresh_with(&root, &self.state.probe, Options::default()).map_err(io)?
+            let counts = progress.as_deref().map(Progress::scan);
+            self.index.refresh_counted(&root, &self.state.probe, Options::default(), counts).map_err(io)?
         } else {
             self.index.refresh_paths(&mut self.scope, paths).map_err(io)?
         };
@@ -542,7 +586,8 @@ impl Engine<'_> {
         self.unsaved |= !changes.is_empty();
         let entries: Vec<tx0_index::Entry> =
             touched.iter().filter_map(|p| self.index.get(p).cloned()).collect();
-        let report = self.tree.checker.check(&self.tree.request(&entries)).map_err(io)?;
+        let report =
+            self.tree.checker.check_with(&self.tree.request(&entries), progress.as_deref()).map_err(io)?;
         let mut found = report.findings;
         found.extend(report.problems);
         tx0_diagnostics::sort_findings(&mut found);

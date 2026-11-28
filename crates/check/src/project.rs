@@ -20,7 +20,7 @@ use tx0_fingerprint::{Fingerprint, StableHasher};
 use tx0_project::{DepMemo, Family, Outcome, Project, ProjectFile, Summary};
 use tx0_rule::{Analysis, LanguagePack};
 
-use crate::{Checker, Request};
+use crate::{Checker, Phase, Request};
 
 const SUMMARY_DOMAIN: &str = "tx0 check summary v1";
 const OUTCOME_DOMAIN: &str = "tx0 check second phase v2";
@@ -131,7 +131,12 @@ pub(crate) struct File<'o> {
 }
 
 /// Runs the second phase and adds its findings to the analyses of the files.
-pub(crate) fn run(checker: &Checker, request: &Request<'_>, files: &mut [File<'_>]) -> SecondPhase {
+pub(crate) fn run(
+    checker: &Checker,
+    request: &Request<'_>,
+    files: &mut [File<'_>],
+    progress: Option<&crate::Progress>,
+) -> SecondPhase {
     let mut stats = SecondPhase::default();
     let families: Vec<Family> = {
         let mut f: Vec<Family> = files
@@ -146,7 +151,7 @@ pub(crate) fn run(checker: &Checker, request: &Request<'_>, files: &mut [File<'_
     if families.is_empty() {
         return stats;
     }
-    let summaries = gather(checker, request, files, &families, &mut stats);
+    let summaries = gather(checker, request, files, &families, &mut stats, progress);
     for family in families {
         let members: Vec<ProjectFile> = summaries
             .iter()
@@ -154,6 +159,9 @@ pub(crate) fn run(checker: &Checker, request: &Request<'_>, files: &mut [File<'_
             .map(|(path, s)| ProjectFile { path: Arc::clone(path), summary: Arc::clone(s) })
             .collect();
         stats.bytes += members.iter().map(|m| m.summary.heap_size()).sum::<usize>();
+        if let Some(progress) = progress {
+            progress.set_phase(Phase::Linking);
+        }
         let project = Project::new(family, members);
         stats.files += project.files().len();
         stats.types += project.type_count();
@@ -166,7 +174,11 @@ pub(crate) fn run(checker: &Checker, request: &Request<'_>, files: &mut [File<'_
                     && project.file_of(files[i].path).is_some()
             })
             .collect();
-        let outcomes = check_files(checker, request, files, &todo, &project, &memo, &mut stats);
+        if let Some(progress) = progress {
+            progress.set_phase(Phase::CrossFile);
+            progress.set_step_total(todo.len());
+        }
+        let outcomes = check_files(checker, request, files, &todo, &project, &memo, &mut stats, progress);
         for (i, outcome) in todo.into_iter().zip(outcomes) {
             let file = &mut files[i];
             let Some(index) = project.file_of(file.path) else { continue };
@@ -195,10 +207,15 @@ fn gather(
     files: &[File<'_>],
     families: &[Family],
     stats: &mut SecondPhase,
+    progress: Option<&crate::Progress>,
 ) -> Vec<(Arc<str>, Arc<Summary>)> {
     let wanted: Vec<usize> = (0..files.len())
         .filter(|&i| family_of(&checker.packs[files[i].input.pack]).is_some_and(|f| families.contains(&f)))
         .collect();
+    if let Some(progress) = progress {
+        progress.set_phase(Phase::Summaries);
+        progress.set_step_total(wanted.len());
+    }
     let next = AtomicUsize::new(0);
     let extracted = AtomicUsize::new(0);
     let cached = AtomicUsize::new(0);
@@ -209,8 +226,16 @@ fn gather(
             .map(|_| {
                 scope.spawn(|| {
                     let mut done = Vec::new();
+                    let mut counted = 0;
                     loop {
                         let n = next.fetch_add(1, Ordering::Relaxed);
+                        if let Some(progress) = progress {
+                            counted += 1;
+                            if counted == 32 || n >= wanted.len() {
+                                progress.add_step(counted);
+                                counted = 0;
+                            }
+                        }
                         let Some(&i) = wanted.get(n) else { return done };
                         let file = &files[i];
                         if let Some(summary) = &file.input.summary {
@@ -273,6 +298,7 @@ fn check_files(
     project: &Project,
     memo: &DepMemo,
     stats: &mut SecondPhase,
+    progress: Option<&crate::Progress>,
 ) -> Vec<Arc<Outcome>> {
     let next = AtomicUsize::new(0);
     let reused = AtomicUsize::new(0);
@@ -283,8 +309,16 @@ fn check_files(
             .map(|_| {
                 scope.spawn(|| {
                     let mut done = Vec::new();
+                    let mut counted = 0;
                     loop {
                         let n = next.fetch_add(1, Ordering::Relaxed);
+                        if let Some(progress) = progress {
+                            counted += 1;
+                            if counted == 32 || n >= todo.len() {
+                                progress.add_step(counted);
+                                counted = 0;
+                            }
+                        }
                         let Some(&i) = todo.get(n) else { return done };
                         let file = &files[i];
                         let Some(index) = project.file_of(file.path) else { continue };

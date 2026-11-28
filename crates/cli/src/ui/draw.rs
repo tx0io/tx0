@@ -251,10 +251,7 @@ fn status_spans(app: &App, short: bool) -> Vec<Span<'static>> {
         return vec![Span::styled(text, theme.severity(Severity::Warning))];
     }
     if let Some((what, _)) = app.status.busy {
-        let mut text = format!("{} {what}", spinner(app));
-        if let Some((done, of)) = app.status.progress {
-            let _ = write!(text, " {}/{} files", num(done), num(of));
-        }
+        let text = format!("{} {}", spinner(app), busy_text(app, what));
         return vec![Span::styled(text, theme.accent())];
     }
     let mut spans = Vec::new();
@@ -290,7 +287,45 @@ fn status_spans(app: &App, short: bool) -> Vec<Span<'static>> {
     spans
 }
 
-fn millis(ms: f64) -> String {
+/// What the engine does while it is busy, from what it counts: the tree being scanned or
+/// read, the files being analysed with the one that takes long, the pass across files.
+fn busy_text(app: &App, what: &str) -> String {
+    use tx0_check::Phase;
+    let counted = app.status.counts.as_deref().and_then(|counts| match counts.phase() {
+        Phase::Scanning => Some(match counts.scan().reading() {
+            None => {
+                format!("waiting for the index: scanning the tree, {} files", num(counts.scan().listed()))
+            }
+            Some((done, total)) => {
+                format!("waiting for the index: reading {}/{} changed files", num(done), num(total))
+            }
+        }),
+        Phase::Analysing if counts.total() > 0 => {
+            let total = counts.total();
+            let mut text = format!("{what} {}/{} files", num(counts.done().min(total)), num(total));
+            if let Some(slow) = counts.slow_file() {
+                let _ = write!(text, " · at {slow}");
+            }
+            Some(text)
+        }
+        Phase::Summaries => {
+            let (done, total) = counts.step();
+            Some(format!("cross-file pass: reading summaries {}/{}", num(done), num(total)))
+        }
+        Phase::Linking => Some("cross-file pass: linking types".to_owned()),
+        Phase::CrossFile => Some(match counts.step() {
+            (done, total) if total > 0 => format!("cross-file pass {}/{} files", num(done), num(total)),
+            _ => "cross-file pass".to_owned(),
+        }),
+        _ => None,
+    });
+    counted.unwrap_or_else(|| match app.status.progress {
+        Some((done, of)) => format!("{what} {}/{} files", num(done), num(of)),
+        None => what.to_owned(),
+    })
+}
+
+pub(crate) fn millis(ms: f64) -> String {
     if ms >= 10_000.0 {
         format!("{:.0} s", ms / 1000.0)
     } else if ms >= 1000.0 {
