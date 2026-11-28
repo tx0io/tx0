@@ -1110,6 +1110,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "tx0-sym"
+version = "0.1.0-alpha.3"
+dependencies = [
+ "tx0-sys",
+ "tx0-testkit",
+]
+
+[[package]]
 name = "tx0-syntax"
 version = "0.1.0-alpha.3"
 dependencies = [
