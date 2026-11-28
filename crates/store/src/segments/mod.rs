@@ -559,6 +559,18 @@ impl SegmentReader {
         read(&self.view.catalog).contains(&name)
     }
 
+    /// Hands every object to `f` once, with its bytes, and returns how many there were. The
+    /// segments are read front to back in the order they were written, so this costs one
+    /// sequential read of the store. Damaged records are left out, and reading this way
+    /// leaves no read marks: it does not keep objects from being collected.
+    ///
+    /// # Errors
+    ///
+    /// On file system errors, and those of `f`, which end the walk.
+    pub fn for_each(&self, f: impl FnMut(Fingerprint, &[u8]) -> io::Result<()>) -> io::Result<u64> {
+        self.view.for_each(f)
+    }
+
     #[must_use]
     pub fn stats(&self) -> Stats {
         self.view.stats()
@@ -742,6 +754,37 @@ impl View {
             segments: (catalog.sealed.len() + catalog.active.len()) as u64,
             bytes: catalog.bytes(),
         }
+    }
+
+    /// See [`SegmentReader::for_each`]. Of several copies of an object, only the current
+    /// one counts, as in a collection.
+    fn for_each(&self, mut f: impl FnMut(Fingerprint, &[u8]) -> io::Result<()>) -> io::Result<u64> {
+        let segments: Vec<(u64, u64, Option<Arc<File>>)> = {
+            let catalog = read(&self.catalog);
+            let sealed = catalog.sealed.values().map(|row| (row.id, row.len, None));
+            let active = catalog.active.iter().map(|(id, a)| (*id, a.end, Some(Arc::clone(&a.file))));
+            sealed.chain(active).collect()
+        };
+        let mut count = 0;
+        for (id, end, file) in segments {
+            let file = match file {
+                Some(file) => file,
+                None => match self.files.get(&self.dir, id)? {
+                    Some(file) => file,
+                    None => continue,
+                },
+            };
+            catalog::scan_payloads(&file, SEGMENT_HEADER, end, |entry, payload| {
+                let current =
+                    read(&self.catalog).locate(&entry.name).into_iter().max_by_key(|l| (l.segment, l.offset));
+                if current.is_some_and(|l| l.segment == id && l.offset == entry.offset) {
+                    count += 1;
+                    f(entry.name, payload)?;
+                }
+                Ok(())
+            })?;
+        }
+        Ok(count)
     }
 
     /// Takes the store lock, waiting for it or not.
