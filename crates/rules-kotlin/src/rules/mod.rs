@@ -43,8 +43,10 @@ mod discarded_unary;
 mod division_by_zero;
 mod dropped_deferred;
 mod duplicate_if_condition;
+mod duplicate_when_body;
 mod duplicate_when_condition;
 mod duplicated_string;
+mod else_after_jump;
 mod elvis_empty;
 mod elvis_null;
 mod emit_from_other_context;
@@ -55,7 +57,9 @@ mod empty_range;
 mod equals_hashcode;
 mod equals_null_call;
 mod equals_overload;
+mod exception_class_naming;
 mod exception_not_thrown;
+mod exception_without_message;
 mod executor_not_shut_down;
 mod exit_process;
 mod explicit_gc;
@@ -80,6 +84,7 @@ mod identical_if_branches;
 mod identical_operands;
 mod identity_on_literal;
 mod impossible_literal_cast;
+mod increment_assigned_back;
 mod inexact_bigdecimal;
 mod inline_without_lambda;
 mod interrupt_status_lost;
@@ -89,9 +94,11 @@ mod jump_in_finally;
 mod keys_contains;
 mod large_class;
 mod lock_without_finally;
+mod loop_exits_first_pass;
 mod lost_exception_cause;
 mod map_then_filter_not_null;
 mod map_then_flatten;
+mod misleading_indentation;
 mod modified_while_iterating;
 mod mutable_data_class;
 mod mutable_object_state;
@@ -101,6 +108,8 @@ mod negated_type_check;
 mod nesting_depth;
 mod not_null_assertion;
 mod notify_data_set_changed;
+mod npe_thrown;
+mod null_check_in_require;
 mod null_check_same_value;
 mod null_or_empty_check;
 mod object_deserialization;
@@ -124,6 +133,7 @@ mod redundant_unit_return;
 mod repeated_conversion;
 mod rethrow_only_catch;
 mod return_count;
+mod return_in_for_each;
 mod run_catching_in_coroutine;
 mod safe_call_then_assert;
 mod self_assignment;
@@ -143,7 +153,9 @@ mod synchronized_on_literal;
 mod synchronized_suspend;
 mod thread_never_started;
 mod thread_run_call;
+mod throw_could_be_error;
 mod throw_in_finally;
+mod throw_in_object_contract;
 mod throw_instead_of_require;
 mod toast_not_shown;
 mod todo_call;
@@ -151,6 +163,8 @@ mod todo_comment;
 mod transaction_not_committed;
 mod truncating_literal_division;
 mod trust_all_certificates;
+mod type_check_in_catch;
+mod unconditional_self_call;
 mod unconfined_dispatcher;
 mod unnecessary_let;
 mod unreachable_code;
@@ -260,6 +274,7 @@ fn nulls_and_values() -> Vec<Box<dyn Rule>> {
         Box::new(useless_arithmetic::UselessArithmetic::new()),
         Box::new(truncating_literal_division::TruncatingLiteralDivision::new()),
         Box::new(random_per_call::RandomPerCall::new()),
+        Box::new(increment_assigned_back::IncrementAssignedBack::new()),
     ]
 }
 
@@ -279,6 +294,12 @@ fn control_flow() -> Vec<Box<dyn Rule>> {
         Box::new(collapsible_if::CollapsibleIf::new()),
         Box::new(boolean_literal_branches::BooleanLiteralBranches::new()),
         Box::new(modified_while_iterating::ModifiedWhileIterating::new()),
+        Box::new(return_in_for_each::ReturnInForEach::new()),
+        Box::new(loop_exits_first_pass::LoopExitsFirstPass::new()),
+        Box::new(duplicate_when_body::DuplicateWhenBody::new()),
+        Box::new(else_after_jump::ElseAfterJump::new()),
+        Box::new(misleading_indentation::MisleadingIndentation::new()),
+        Box::new(unconditional_self_call::UnconditionalSelfCall::new()),
     ]
 }
 
@@ -305,6 +326,12 @@ fn exceptions_and_contracts() -> Vec<Box<dyn Rule>> {
         Box::new(data_class_array::DataClassArray::new()),
         Box::new(array_to_string::ArrayToString::new()),
         Box::new(array_equality::ArrayEquality::new()),
+        Box::new(throw_in_object_contract::ThrowInObjectContract::new()),
+        Box::new(npe_thrown::NpeThrown::new()),
+        Box::new(null_check_in_require::NullCheckInRequire::new()),
+        Box::new(exception_without_message::ExceptionWithoutMessage::new()),
+        Box::new(type_check_in_catch::TypeCheckInCatch::new()),
+        Box::new(throw_could_be_error::ThrowCouldBeError::new()),
     ]
 }
 
@@ -383,6 +410,7 @@ fn design() -> Vec<Box<dyn Rule>> {
         Box::new(duplicated_string::DuplicatedString::new()),
         Box::new(throw_instead_of_require::ThrowInsteadOfRequire::new()),
         Box::new(unnecessary_let::UnnecessaryLet::new()),
+        Box::new(exception_class_naming::ExceptionClassNaming::new()),
     ]
 }
 

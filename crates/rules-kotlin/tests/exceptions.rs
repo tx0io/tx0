@@ -1,6 +1,6 @@
 mod common;
 
-use common::{example, example_where_comments_matter};
+use common::{example, example_where_comments_matter, fixed};
 
 #[test]
 fn empty_catch() {
@@ -371,4 +371,110 @@ fun same(a: ByteArray, b: ByteArray, c: List<Int>, d: List<Int>): Boolean {
 }
 "#,
     );
+}
+
+#[test]
+fn throw_in_equals_hashcode_tostring() {
+    example(
+        "throw-in-equals-hashcode-tostring",
+        r#"
+class Key(val id: Int) {
+    override fun hashCode(): Int = throw UnsupportedOperationException("no") // want "`hashCode` throws, which its callers do not expect"
+
+    override fun toString(): String {
+        if (id < 0) throw IllegalStateException("negative") // want "`toString` throws"
+        return "Key($id)"
+    }
+
+    override fun equals(other: Any?): Boolean {
+        val parsed = try { parse() } catch (e: Exception) { throw IllegalStateException(e) }
+        return other is Key && other.id == id
+    }
+
+    fun check() {
+        throw IllegalStateException("fine here")
+    }
+}
+"#,
+    );
+}
+
+#[test]
+fn null_pointer_exception_thrown() {
+    example(
+        "npe-thrown-by-hand",
+        r#"
+fun name(user: User?): String {
+    if (user == null) throw NullPointerException("user") // want "a `NullPointerException` is thrown by hand"
+    return requireNotNull(user.name)
+}
+"#,
+    );
+}
+
+#[test]
+fn null_check_in_require() {
+    example(
+        "null-check-in-require",
+        r#"
+fun load(config: Config?, port: Int?) {
+    require(config != null) // want "`requireNotNull` says what `require(... != null)` checks"
+    check(null != port) // want "`checkNotNull` says what `check(... != null)` checks"
+    require(port!! > 0)
+    val c = requireNotNull(config)
+}
+"#,
+    );
+}
+
+#[test]
+fn exception_without_message() {
+    example(
+        "exception-without-message",
+        r#"
+fun parse(text: String): Int {
+    if (text.isEmpty()) throw IllegalArgumentException() // want "`IllegalArgumentException` is thrown without a message"
+    if (text == "x") throw IllegalStateException("x is not a number")
+    throw UnsupportedOperationException() // want "`UnsupportedOperationException` is thrown without a message"
+}
+"#,
+    );
+}
+
+#[test]
+fn type_check_in_catch() {
+    example(
+        "type-check-in-catch",
+        r#"
+fun fetch() {
+    try {
+        load()
+    } catch (e: Exception) {
+        if (e is java.io.IOException) retry() // want "the type of `e` is tested inside `catch`"
+        log(e)
+    }
+    try {
+        load()
+    } catch (e: java.io.IOException) {
+        retry()
+    }
+}
+"#,
+    );
+}
+
+#[test]
+fn throw_state_exception() {
+    example(
+        "throw-state-exception",
+        r#"
+fun state(ready: Boolean) {
+    if (!ready) throw IllegalStateException("not ready") // want "`error(...)` throws this exception"
+    throw IllegalStateException("broken", cause())
+}
+"#,
+    );
+    let (text, _) =
+        fixed("throw-state-exception", "fun f(): Nothing = throw IllegalStateException(\"no $x\")\n");
+    assert_eq!(text, "fun f(): Nothing = error(\"no $x\")\n");
 }

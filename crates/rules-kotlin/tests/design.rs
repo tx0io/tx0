@@ -456,3 +456,16 @@ fun save(user: User?, name: String) {
 "#,
     );
 }
+
+#[test]
+fn exception_name_suffix() {
+    example(
+        "exception-name-suffix",
+        r#"
+class Timeout(message: String) : RuntimeException(message) // want "the exception class `Timeout` does not end in `Exception` or `Error`"
+class TimeoutException(message: String) : RuntimeException(message)
+class Broken : IllegalStateException() // want "the exception class `Broken`"
+class Plain : Base()
+"#,
+    );
+}
