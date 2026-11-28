@@ -15,8 +15,9 @@ mod id;
 mod line_index;
 mod render;
 pub mod suppress;
+mod terminal;
 
-pub use agent::{AgentReport, Gone, Status, Summary, agent, agent_finding};
+pub use agent::{AgentRefs, AgentReport, Gone, Status, Summary, agent, agent_finding, write_agent};
 pub use diff::{edit_hunks, unified_diff};
 pub use edit::{EditError, apply_edits};
 pub use finding::{
@@ -27,4 +28,8 @@ pub use id::{
     is_well_formed, resolve_id,
 };
 pub use line_index::{LineIndex, Position, positions_of};
-pub use render::{Positions, RuleMeta, SourceTexts, Sources, human, json_lines, offsets_of, sarif};
+pub use render::{
+    Positions, RuleMeta, SourceTexts, Sources, human, json_lines, offsets_of, sarif, write_human,
+    write_json_lines, write_sarif,
+};
+pub use terminal::{Look, Paint, link, paint, symbol, terminal, uri_path, write_terminal};

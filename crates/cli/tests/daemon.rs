@@ -1,0 +1,161 @@
+//! The daemon: answers as the command does alone, sees every change made before a request,
+//! serves clients side by side, and ends when idle.
+
+#![cfg(target_os = "linux")]
+
+mod common;
+
+use std::process::{Child, Stdio};
+use std::time::{Duration, Instant};
+
+use common::{Project, Run};
+
+const GO_BAD: &str = "package main\n\nfunc main() {\n\tx := 1\n\tx = x\n\t_ = x\n}\n";
+const GO_TWO: &str = "package main\n\nfunc main() {\n\tx := 1\n\tx = x\n\ty := 2\n\ty = y\n\t_ = x + y\n}\n";
+
+/// A daemon for the project, stopped when dropped.
+struct Daemon(Child);
+
+impl Drop for Daemon {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
+fn start(project: &Project, idle: &str) -> Daemon {
+    let child = project
+        .command()
+        .args(["daemon", "--idle", idle])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    let daemon = Daemon(child);
+    let deadline = Instant::now() + Duration::from_secs(60);
+    while !answered(&project.tx0(&["check", "--timings"])) {
+        assert!(Instant::now() < deadline, "the daemon did not start");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    daemon
+}
+
+fn answered(run: &Run) -> bool {
+    run.stderr.contains("answered by the daemon")
+}
+
+/// The same command without the daemon.
+fn alone(project: &Project, args: &[&str]) -> Run {
+    Run::from(project.command().args(args).env("TX0_DAEMON", "0").output().unwrap())
+}
+
+#[test]
+fn the_daemon_answers_as_the_command_does_alone() {
+    let project = Project::new();
+    // The configuration marks the root, so paths below it belong to the daemon's tree.
+    project.write("tx0.toml", "tier = \"default\"\n");
+    project.write("a.go", GO_BAD);
+    project.write("sub/b.go", GO_BAD);
+    project.write("p.py", "def f(x):\n    x = x\n    return x\n");
+    let _daemon = start(&project, "1m");
+
+    for args in [
+        &["check", "--format", "agent"][..],
+        &["check", "--format", "json"],
+        &["check", "--format", "human"],
+        &["check", "sub", "--format", "agent"],
+        &["check", "a.go", "--format", "sarif"],
+        &["hook", "a.go"],
+    ] {
+        let served = project.tx0(&[args, &["--timings"]].concat());
+        assert!(answered(&served), "{args:?}: {}", served.stderr);
+        let by_itself = alone(&project, args);
+        assert_eq!(served.stdout, by_itself.stdout, "{args:?}");
+        assert_eq!(served.code, by_itself.code, "{args:?}");
+    }
+
+    // A change made just before a request is part of its answer.
+    project.write("a.go", GO_TWO);
+    let served = project.tx0(&["check", "--format", "agent", "--timings"]);
+    assert!(answered(&served));
+    assert_eq!(served.stdout, alone(&project, &["check", "--format", "agent"]).stdout);
+    assert!(served.stdout.contains("`y` is assigned to itself"), "{}", served.stdout);
+    project.write("new/c.go", GO_BAD);
+    let served = project.tx0(&["check", "--format", "agent", "--timings"]);
+    assert!(served.stdout.contains("new/c.go"), "{}", served.stdout);
+
+    // Ids, fixes and suppressions by id, from the command's own directory.
+    let id = served.stdout.lines().find_map(|l| l.strip_prefix("  ")?.split(' ').next()).unwrap().to_owned();
+    let explained = Run::from(
+        project.command().current_dir(project.root().join("sub")).args(["explain", &id]).output().unwrap(),
+    );
+    assert_eq!(explained.code, Some(0), "{explained:?}");
+    assert_eq!(explained.stdout, alone(&project, &["explain", &id]).stdout);
+    let suppressed = project.tx0(&["suppress", &id, "--reason", "intended", "--timings"]);
+    assert!(answered(&suppressed), "{}", suppressed.stderr);
+    assert_eq!(suppressed.code, Some(0), "{suppressed:?}");
+
+    // A hook reads the agent's JSON from standard input.
+    let payload = format!(r#"{{"cwd":"{}","tool_input":{{"file_path":"a.go"}}}}"#, project.root().display());
+    let served = project.tx0_with_input(&["hook"], payload.as_bytes());
+    let mut command = project.command();
+    command
+        .env("TX0_DAEMON", "0")
+        .arg("hook")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    let mut child = command.spawn().unwrap();
+    std::io::Write::write_all(&mut child.stdin.take().unwrap(), payload.as_bytes()).unwrap();
+    let by_itself = Run::from(child.wait_with_output().unwrap());
+    assert_eq!((served.code, &served.stderr), (by_itself.code, &by_itself.stderr));
+}
+
+#[test]
+fn clients_are_served_side_by_side() {
+    let project = Project::new();
+    for i in 0..20 {
+        project.write(&format!("d{}/f{i}.go", i % 3), GO_BAD);
+    }
+    let _daemon = start(&project, "1m");
+    let expected = alone(&project, &["check", "--format", "agent"]);
+    let runs: Vec<Run> = std::thread::scope(|scope| {
+        let handles: Vec<_> = (0..8)
+            .map(|_| scope.spawn(|| project.tx0(&["check", "--format", "agent", "--timings"])))
+            .collect();
+        handles.into_iter().map(|h| h.join().unwrap()).collect()
+    });
+    for run in runs {
+        assert!(answered(&run), "{}", run.stderr);
+        assert_eq!(run.stdout, expected.stdout);
+    }
+}
+
+#[test]
+fn an_idle_daemon_ends_and_the_command_works_alone() {
+    let project = Project::new();
+    project.write("a.go", GO_BAD);
+    // Without requests the daemon ends once the idle time has passed.
+    let child = project
+        .command()
+        .args(["daemon", "--idle", "1s"])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    let mut daemon = Daemon(child);
+    let deadline = Instant::now() + Duration::from_secs(30);
+    while daemon.0.try_wait().unwrap().is_none() {
+        assert!(Instant::now() < deadline, "the daemon did not end");
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    assert_eq!(daemon.0.wait().unwrap().code(), Some(0));
+    let run = project.tx0(&["check", "--format", "agent", "--timings"]);
+    assert!(!answered(&run));
+    assert_eq!(run.code, Some(1));
+
+    // A second daemon for the same tree is refused while one runs.
+    let _first = start(&project, "1m");
+    let second = Run::from(project.command().arg("daemon").output().unwrap());
+    assert_eq!(second.code, Some(2), "{second:?}");
+}

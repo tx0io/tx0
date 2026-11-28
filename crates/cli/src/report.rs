@@ -1,18 +1,21 @@
 //! What a check reports: which findings, compared with what, whether they pass the gate,
 //! and how they are written.
 
-use std::borrow::Cow;
+use std::fmt;
 use std::fmt::Write as _;
 use std::fs;
 
 use tx0_config::Tier;
 use tx0_diagnostics::suppress::Baseline;
-use tx0_diagnostics::{AgentReport, Finding, Gone, RuleMeta, Severity, Status, Summary};
+use tx0_diagnostics::{
+    AgentRefs, Finding, Gone, Look, Paint, RuleMeta, Severity, Status, Summary, paint, symbol,
+};
 use tx0_index::{Index, Options as IndexOptions, Scope};
 use tx0_json::Writer;
 
 use crate::changes;
 use crate::check::{BASELINE_FILE, Checked, Tree};
+use crate::console::{count, duration, plural};
 use crate::{Error, State, take_flag, take_text, take_value, timed};
 
 /// Findings shown by the agent format unless `--max-findings` says otherwise.
@@ -200,7 +203,7 @@ pub(crate) fn select(tree: &Tree<'_>, checked: &Checked, options: &Options) -> R
         kept.retain(|&i| checked.all[i].severity <= level);
     }
 
-    let mut summary = Summary::of(kept.iter().map(|&i| &checked.all[i]));
+    let mut summary = Summary::counting(kept.iter().map(|&i| &checked.all[i]));
     summary.known = known;
     summary.gate = Some(tree.config.gate.failures(summary.errors, summary.warnings, summary.notes));
 
@@ -253,43 +256,50 @@ fn load_baseline(tree: &Tree<'_>, file: Option<&str>) -> Result<Baseline, Error>
 
 /// The report in a format.
 pub(crate) fn render(tree: &Tree<'_>, checked: &Checked, outcome: &Outcome, format: Format) -> String {
-    // Usually every finding is shown, in order, and nothing needs to be copied.
-    let everything =
-        outcome.shown.len() == checked.all.len() && outcome.shown.iter().enumerate().all(|(k, &i)| k == i);
-    let (findings, ids): (Cow<'_, [Finding]>, Cow<'_, [String]>) = if everything {
-        (Cow::Borrowed(&checked.all), Cow::Borrowed(&checked.ids))
-    } else {
-        (
-            outcome.shown.iter().map(|&i| checked.all[i].clone()).collect(),
-            outcome.shown.iter().map(|&i| checked.ids[i].clone()).collect(),
-        )
-    };
+    let mut out = String::new();
+    let _ = render_to(&mut out, tree, checked, outcome, format);
+    out
+}
+
+/// Writes the report in a format to `out` as it is formatted, finding by finding.
+pub(crate) fn render_to(
+    out: &mut dyn fmt::Write,
+    tree: &Tree<'_>,
+    checked: &Checked,
+    outcome: &Outcome,
+    format: Format,
+) -> fmt::Result {
+    let findings: Vec<&Finding> = outcome.shown.iter().map(|&i| &checked.all[i]).collect();
+    let ids: Vec<&str> = outcome.shown.iter().map(|&i| checked.ids[i].as_str()).collect();
     let sources = checked.sources();
     match format {
         Format::Agent => {
-            let mut out = tx0_diagnostics::agent(&AgentReport {
-                summary: &outcome.summary,
-                findings: &findings,
-                ids: &ids,
-                status: outcome.status.as_deref(),
-                gone: &outcome.gone,
-                sources: &sources,
-            });
+            tx0_diagnostics::write_agent(
+                out,
+                &AgentRefs {
+                    summary: &outcome.summary,
+                    findings: &findings,
+                    ids: &ids,
+                    status: outcome.status.as_deref(),
+                    gone: &outcome.gone,
+                    sources: &sources,
+                },
+            )?;
             // Syntax errors matter where the agent looks: files it named or that have findings.
             for path in &checked.report.with_syntax_errors {
                 if checked.scope.contains(path) || findings.iter().any(|f| &f.path == path) {
-                    let _ = writeln!(out, "note: {path} has syntax errors; its findings may be incomplete");
+                    writeln!(out, "note: {path} has syntax errors; its findings may be incomplete")?;
                 }
             }
-            out
+            Ok(())
         }
         Format::Json => {
-            let mut out = tx0_diagnostics::json_lines(&findings, &ids, outcome.status.as_deref(), &sources);
+            tx0_diagnostics::write_json_lines(out, &findings, &ids, outcome.status.as_deref(), &sources)?;
             for gone in &outcome.gone {
-                out.push_str(&gone_json(gone));
-                out.push('\n');
+                out.write_str(&gone_json(gone))?;
+                out.write_char('\n')?;
             }
-            out
+            Ok(())
         }
         Format::Sarif => {
             let rules: Vec<RuleMeta<'_>> = tree
@@ -304,22 +314,25 @@ pub(crate) fn render(tree: &Tree<'_>, checked: &Checked, outcome: &Outcome, form
                     tags: &r.tags,
                 })
                 .collect();
-            tx0_diagnostics::sarif(&findings, &ids, &sources, env!("CARGO_PKG_VERSION"), &rules) + "\n"
+            tx0_diagnostics::write_sarif(out, &findings, &ids, &sources, env!("CARGO_PKG_VERSION"), &rules)?;
+            out.write_char('\n')
         }
-        Format::Human => human(tree, checked, outcome, &findings, &ids),
+        Format::Human => human(out, tree, checked, outcome, &findings, &ids, &sources),
     }
 }
 
 fn human(
+    out: &mut dyn fmt::Write,
     tree: &Tree<'_>,
     checked: &Checked,
     outcome: &Outcome,
-    findings: &[Finding],
-    ids: &[String],
-) -> String {
-    let mut out = tx0_diagnostics::human(findings, ids, &checked.sources());
+    findings: &[&Finding],
+    ids: &[&str],
+    sources: &dyn tx0_diagnostics::SourceTexts,
+) -> fmt::Result {
+    tx0_diagnostics::write_human(out, findings, ids, sources)?;
     let (summary, report) = (&outcome.summary, &checked.report);
-    let _ = writeln!(
+    writeln!(
         out,
         "{} findings in {} files; {} files checked, {} from the cache, {} findings suppressed",
         summary.total(),
@@ -327,40 +340,187 @@ fn human(
         report.checked,
         report.cached,
         report.suppressed
-    );
+    )?;
     if summary.omitted > 0 {
-        let _ =
-            writeln!(out, "{} more findings not shown (--max-findings {})", summary.omitted, summary.limit);
+        writeln!(out, "{} more findings not shown (--max-findings {})", summary.omitted, summary.limit)?;
     }
     if let Some(known) = summary.known.filter(|n| *n > 0) {
-        let _ = writeln!(out, "{known} more findings are in the baseline");
+        writeln!(out, "{known} more findings are in the baseline")?;
     }
     if let (Some(new), Some(fixed)) = (summary.new, summary.fixed) {
-        let _ = writeln!(out, "since the last run: {new} new, {fixed} fixed");
+        writeln!(out, "since the last run: {new} new, {fixed} fixed")?;
         for gone in &outcome.gone {
-            let _ = writeln!(
+            writeln!(
                 out,
                 "  fixed: {}:{}:{} {} {}  {}",
                 gone.path, gone.line, gone.column, gone.rule, gone.message, gone.id
-            );
+            )?;
         }
     }
     for path in &report.with_syntax_errors {
-        let _ = writeln!(out, "note: {path} has syntax errors; its findings may be incomplete");
+        writeln!(out, "note: {path} has syntax errors; its findings may be incomplete")?;
     }
     for path in &report.unreadable {
-        let _ = writeln!(out, "note: {path} is not valid UTF-8 and was not checked");
+        writeln!(out, "note: {path} is not valid UTF-8 and was not checked")?;
     }
     // Without a [gate] table the verdict is the number of findings, said above.
     if tree.config.gate.at.is_some() {
         match &summary.gate {
-            Some(failed) if !failed.is_empty() => {
-                let _ = writeln!(out, "gate failed: {}", failed.join(", "));
-            }
-            _ => out.push_str("gate passed\n"),
+            Some(failed) if !failed.is_empty() => writeln!(out, "gate failed: {}", failed.join(", "))?,
+            _ => out.write_str("gate passed\n")?,
         }
     }
-    out
+    Ok(())
+}
+
+/// Findings above which a report on a terminal suggests ways to see fewer.
+const MANY: usize = 100;
+
+/// Areas of rules, in the order the summary names them; a rule counts in the first of its
+/// tags that is one of them.
+const AREAS: [&str; 5] = ["security", "bug", "performance", "maintainability", "style"];
+
+/// The report for a terminal: findings under a header per file, then a summary with the
+/// counts by level and area and how long the check took, and hints where they help.
+pub(crate) fn terminal(
+    out: &mut dyn fmt::Write,
+    tree: &Tree<'_>,
+    checked: &Checked,
+    outcome: &Outcome,
+    look: &Look<'_>,
+    elapsed: std::time::Duration,
+) -> fmt::Result {
+    let findings: Vec<&Finding> = outcome.shown.iter().map(|&i| &checked.all[i]).collect();
+    let ids: Vec<&str> = outcome.shown.iter().map(|&i| checked.ids[i].as_str()).collect();
+    tx0_diagnostics::write_terminal(out, &findings, &ids, &checked.sources(), look)?;
+    let (summary, report) = (&outcome.summary, &checked.report);
+    counts_line(out, look, summary)?;
+    if summary.total() > 0 {
+        let mut areas = [0usize; AREAS.len()];
+        for &i in &outcome.shown {
+            let tags = tree.checker.catalog().rule(&checked.all[i].rule).map(|r| r.tags.as_slice());
+            if let Some(at) = tags.and_then(|t| AREAS.iter().position(|a| t.iter().any(|tag| tag == a))) {
+                areas[at] += 1;
+            }
+        }
+        let named: Vec<String> = AREAS
+            .iter()
+            .zip(areas)
+            .filter(|(_, n)| *n > 0)
+            .map(|(a, n)| format!("{a} {}", count(n)))
+            .collect();
+        if !named.is_empty() {
+            out.write_str("  ")?;
+            paint(out, look, Paint::Dim, &named.join(" · "))?;
+        }
+    }
+    out.write_char('\n')?;
+    let mut line = format!("{} checked in {}", plural(report.checked, "file", "files"), duration(elapsed));
+    if report.cached > 0 {
+        let _ = write!(line, ", {} from the cache", count(report.cached));
+    }
+    if report.suppressed > 0 {
+        let _ = write!(line, ", {} suppressed", count(report.suppressed));
+    }
+    paint(out, look, Paint::Dim, &line)?;
+    out.write_char('\n')?;
+    if summary.omitted > 0 {
+        let text =
+            format!("{} more findings not shown (--max-findings {})", count(summary.omitted), summary.limit);
+        note(out, look, &text)?;
+    }
+    if let Some(known) = summary.known.filter(|n| *n > 0) {
+        note(out, look, &format!("{} more findings are in the baseline", count(known)))?;
+    }
+    if let (Some(new), Some(fixed)) = (summary.new, summary.fixed) {
+        note(out, look, &format!("since the last run: {} new, {} fixed", count(new), count(fixed)))?;
+        for gone in &outcome.gone {
+            out.write_str("  ")?;
+            paint(out, look, Paint::Green, "-")?;
+            write!(out, " {}:{}:{}  {}  ", gone.path, gone.line, gone.column, gone.message)?;
+            paint(out, look, Paint::Dim, &gone.id)?;
+            out.write_char('\n')?;
+        }
+    }
+    for path in &report.with_syntax_errors {
+        note(out, look, &format!("{path} has syntax errors; its findings may be incomplete"))?;
+    }
+    for path in &report.unreadable {
+        note(out, look, &format!("{path} is not valid UTF-8 and was not checked"))?;
+    }
+    if tree.config.gate.at.is_some() {
+        match &summary.gate {
+            Some(failed) if !failed.is_empty() => {
+                paint(out, look, Paint::BoldRed, "gate failed")?;
+                writeln!(out, ": {}", failed.join(", "))?;
+            }
+            _ => {
+                paint(out, look, Paint::BoldGreen, "gate passed")?;
+                out.write_char('\n')?;
+            }
+        }
+    }
+    // Hints for a first run, on one line each.
+    if tree.config.tier == Tier::Default && !tree.root.join(crate::check::CONFIG_FILE).exists() {
+        hint(out, look, "no tx0.toml here, so the default rules run; `tx0 init` writes one to change them")?;
+    }
+    if summary.total() > MANY {
+        let fewer = if tree.config.tier == Tier::Default { "`--level error`" } else { "`--tier default`" };
+        hint(out, look, &format!("`tx0 ui` browses these findings; {fewer} shows fewer"))?;
+    }
+    Ok(())
+}
+
+/// The counts by level, such as `✖ 2 errors  ▲ 5 warnings  in 4 files`, or that there are
+/// none; without a line break.
+pub(crate) fn counts_line(out: &mut dyn fmt::Write, look: &Look<'_>, summary: &Summary) -> fmt::Result {
+    if summary.total() == 0 {
+        return paint(out, look, Paint::BoldGreen, "✔ no findings");
+    }
+    let mut first = true;
+    for (severity, n, one, many) in [
+        (Severity::Error, summary.errors, "error", "errors"),
+        (Severity::Warning, summary.warnings, "warning", "warnings"),
+        (Severity::Note, summary.notes, "note", "notes"),
+    ] {
+        if n == 0 {
+            continue;
+        }
+        if !first {
+            out.write_str("  ")?;
+        }
+        first = false;
+        paint(out, look, Paint::of(severity), &format!("{} {}", symbol(severity), plural(n, one, many)))?;
+    }
+    write!(out, "  in {}", plural(summary.files, "file", "files"))
+}
+
+fn note(out: &mut dyn fmt::Write, look: &Look<'_>, text: &str) -> fmt::Result {
+    paint(out, look, Paint::Bold, "note")?;
+    writeln!(out, ": {text}")
+}
+
+pub(crate) fn hint(out: &mut dyn fmt::Write, look: &Look<'_>, text: &str) -> fmt::Result {
+    paint(out, look, Paint::Cyan, "hint")?;
+    out.write_str(": ")?;
+    paint(out, look, Paint::Dim, text)?;
+    out.write_char('\n')
+}
+
+/// Text written to a byte stream: the first error of the stream is kept, since formatting
+/// can only say that something failed.
+pub(crate) struct Stream<'a> {
+    pub(crate) inner: &'a mut dyn std::io::Write,
+    pub(crate) error: Option<std::io::Error>,
+}
+
+impl fmt::Write for Stream<'_> {
+    fn write_str(&mut self, text: &str) -> fmt::Result {
+        self.inner.write_all(text.as_bytes()).map_err(|error| {
+            self.error.get_or_insert(error);
+            fmt::Error
+        })
+    }
 }
 
 fn gone_json(gone: &Gone) -> String {

@@ -9,6 +9,7 @@
 use std::collections::HashMap;
 use std::io;
 use std::path::Path;
+use std::time::Duration;
 
 /// Something changed.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -69,6 +70,13 @@ impl Watcher {
         self.dirs.is_empty()
     }
 
+    /// The descriptor that becomes readable when changes are waiting, for waiting on it
+    /// together with others (see [`crate::process::wait_readable`]).
+    #[must_use]
+    pub fn descriptor(&self) -> i32 {
+        self.inner.descriptor()
+    }
+
     /// Blocks until something changes and returns what changed. Events that arrived
     /// together are returned together, so a burst of writes is one batch.
     ///
@@ -78,6 +86,39 @@ impl Watcher {
     pub fn wait(&mut self) -> io::Result<Vec<Event>> {
         let len = self.inner.read(&mut self.buffer)?;
         let mut events = Vec::new();
+        self.decode(len, &mut events);
+        Ok(events)
+    }
+
+    /// What changed since the last call, without waiting; empty when nothing did. A change
+    /// made before this call is always among the events, so a caller that changed a file
+    /// and then asks sees its own change.
+    ///
+    /// # Errors
+    ///
+    /// If reading from the system fails.
+    pub fn pending(&mut self) -> io::Result<Vec<Event>> {
+        let mut events = Vec::new();
+        while self.inner.readable_within(Duration::ZERO)? {
+            let len = self.inner.read(&mut self.buffer)?;
+            self.decode(len, &mut events);
+        }
+        Ok(events)
+    }
+
+    /// Like [`Watcher::wait`], but returns no events once `timeout` passes without any.
+    ///
+    /// # Errors
+    ///
+    /// If reading from the system fails.
+    pub fn wait_for(&mut self, timeout: Duration) -> io::Result<Vec<Event>> {
+        if !self.inner.readable_within(timeout)? {
+            return Ok(Vec::new());
+        }
+        self.wait()
+    }
+
+    fn decode(&mut self, len: usize, events: &mut Vec<Event>) {
         for raw in imp::parse(&self.buffer[..len]) {
             if raw.overflow {
                 events.push(Event::Rescan);
@@ -97,7 +138,6 @@ impl Watcher {
                 events.push(Event::Changed { path: format!("{prefix}{name}"), is_dir: raw.is_dir });
             }
         }
-        Ok(events)
     }
 }
 
@@ -171,6 +211,15 @@ mod imp {
             Ok(descriptor)
         }
 
+        pub(super) fn descriptor(&self) -> i32 {
+            self.fd
+        }
+
+        /// Whether events wait to be read, or arrive within `timeout`.
+        pub(super) fn readable_within(&self, timeout: std::time::Duration) -> io::Result<bool> {
+            Ok(crate::unix::wait_readable(&[self.fd], Some(timeout))?[0])
+        }
+
         pub(super) fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
             loop {
                 match self.file.read(buffer) {
@@ -227,6 +276,14 @@ mod imp {
         }
 
         pub(super) fn add(&self, _: &Path) -> io::Result<i32> {
+            unreachable!("no watcher can be created on this system")
+        }
+
+        pub(super) fn descriptor(&self) -> i32 {
+            unreachable!("no watcher can be created on this system")
+        }
+
+        pub(super) fn readable_within(&self, _: std::time::Duration) -> io::Result<bool> {
             unreachable!("no watcher can be created on this system")
         }
 

@@ -12,6 +12,7 @@ pub mod counting;
 pub mod cpu;
 pub mod heap;
 pub mod map;
+pub mod process;
 #[cfg(unix)]
 pub mod pty;
 pub mod term;

@@ -62,6 +62,13 @@ fn refreshing_changed_paths_equals_a_full_refresh() {
             let mut full = Index::default();
             full.refresh_with(&root, &probe, options).unwrap();
             assert_eq!(listing(&incremental), listing(&full));
+
+            // Entries made for named files alone are those a full refresh lists for them.
+            let named: Vec<String> =
+                (0..=rng.below(6)).map(|_| format!("{}{}", rng.pick(&DIRS), rng.pick(&NAMES))).collect();
+            let alone = Index::entries_of(&mut Scope::new(&root, options), &named).unwrap();
+            let expected: Vec<_> = listing(&full).into_iter().filter(|(p, _)| named.contains(p)).collect();
+            assert_eq!(alone.iter().map(|e| (e.path.clone(), e.content)).collect::<Vec<_>>(), expected);
         }
     });
 }
