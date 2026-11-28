@@ -667,6 +667,32 @@ impl Checker {
         self.check_with(request, None)
     }
 
+    /// The one file of `request`, checked on this thread. Its one analysis to store waits in
+    /// the queue until the check is done.
+    fn check_alone(
+        &self,
+        request: &Request<'_>,
+        run: &Run<'_>,
+        progress: Option<&Progress>,
+    ) -> io::Result<Vec<(usize, FileOutcome)>> {
+        let (sink, received) = mpsc::sync_channel::<(Fingerprint, Vec<u8>)>(WRITE_QUEUE);
+        let sink = request.cache.is_some().then_some(sink);
+        let outcome = self.check_one(request, run, &request.files[0], sink.as_ref());
+        drop(sink);
+        if let Some(cache) = request.cache {
+            for (key, encoded) in received.try_iter() {
+                let _ = cache.insert(key, &encoded);
+            }
+        }
+        let outcome = outcome?;
+        let mut counts = Counts::default();
+        if progress.is_some() {
+            counts.add(outcome.as_ref().is_some_and(|o| o.cached), progress);
+            counts.flush(progress);
+        }
+        Ok(outcome.map(|o| vec![(0, o)]).unwrap_or_default())
+    }
+
     /// [`Checker::check`], counting the files done in `progress` as it goes, for a display
     /// that reads the counts from another thread.
     ///
@@ -677,6 +703,14 @@ impl Checker {
     /// # Errors
     ///
     /// As [`Checker::check`].
+    #[allow(
+        clippy::too_many_lines,
+        reason = "the one place that hands files to threads and gathers their outcomes"
+    )]
+    #[allow(
+        clippy::too_many_lines,
+        reason = "the one place that hands files to threads and gathers their outcomes"
+    )]
     pub fn check_with(&self, request: &Request<'_>, progress: Option<&Progress>) -> io::Result<Report> {
         if let Some(progress) = progress {
             progress.add_total(request.files.len());
@@ -694,49 +728,57 @@ impl Checker {
             projects: &projects,
             shares: &shares,
         };
-        let parts: Vec<io::Result<Vec<(usize, FileOutcome)>>> = thread::scope(|scope| {
-            // One thread writes the cache. The checking threads hand it what they encoded, so
-            // they never wait for each other on the store, and what the store keeps grows in
-            // one place rather than among the freed memory of every checking thread.
-            let (sink, received) = mpsc::sync_channel::<(Fingerprint, Vec<u8>)>(WRITE_QUEUE);
-            if let Some(cache) = request.cache {
-                scope.spawn(move || {
-                    for (key, encoded) in received {
-                        // A cache that cannot be written is not a reason to fail the check.
-                        let _ = cache.insert(key, &encoded);
-                    }
-                });
-            }
-            let handles: Vec<_> = (0..threads)
-                .map(|_| {
-                    let sink = request.cache.is_some().then(|| sink.clone());
-                    let schedule = &schedule;
-                    let run = &run;
+        // One file, as a hook or an editor asks: checked on this thread, without starting
+        // any, which costs more than the check on a busy machine.
+        let inline =
+            (threads == 1 && request.files.len() == 1).then(|| self.check_alone(request, &run, progress));
+        let parts: Vec<io::Result<Vec<(usize, FileOutcome)>>> = if let Some(part) = inline {
+            vec![part]
+        } else {
+            thread::scope(|scope| {
+                // One thread writes the cache. The checking threads hand it what they encoded, so
+                // they never wait for each other on the store, and what the store keeps grows in
+                // one place rather than among the freed memory of every checking thread.
+                let (sink, received) = mpsc::sync_channel::<(Fingerprint, Vec<u8>)>(WRITE_QUEUE);
+                if let Some(cache) = request.cache {
                     scope.spawn(move || {
-                        let mut done = Vec::new();
-                        let mut counts = Counts::default();
-                        loop {
-                            let Some(claim) = schedule.next() else {
-                                counts.flush(progress);
-                                return Ok(done);
-                            };
-                            let i = claim.index;
-                            let entry = &request.files[i];
-                            let outcome = self.check_one(request, run, entry, sink.as_ref())?;
-                            drop(claim);
-                            if progress.is_some() {
-                                counts.add(outcome.as_ref().is_some_and(|o| o.cached), progress);
-                            }
-                            if let Some(outcome) = outcome {
-                                done.push((i, outcome));
-                            }
+                        for (key, encoded) in received {
+                            // A cache that cannot be written is not a reason to fail the check.
+                            let _ = cache.insert(key, &encoded);
                         }
+                    });
+                }
+                let handles: Vec<_> = (0..threads)
+                    .map(|_| {
+                        let sink = request.cache.is_some().then(|| sink.clone());
+                        let schedule = &schedule;
+                        let run = &run;
+                        scope.spawn(move || {
+                            let mut done = Vec::new();
+                            let mut counts = Counts::default();
+                            loop {
+                                let Some(claim) = schedule.next() else {
+                                    counts.flush(progress);
+                                    return Ok(done);
+                                };
+                                let i = claim.index;
+                                let entry = &request.files[i];
+                                let outcome = self.check_one(request, run, entry, sink.as_ref())?;
+                                drop(claim);
+                                if progress.is_some() {
+                                    counts.add(outcome.as_ref().is_some_and(|o| o.cached), progress);
+                                }
+                                if let Some(outcome) = outcome {
+                                    done.push((i, outcome));
+                                }
+                            }
+                        })
                     })
-                })
-                .collect();
-            drop(sink);
-            handles.into_iter().map(|h| h.join().expect("checking threads do not panic")).collect()
-        });
+                    .collect();
+                drop(sink);
+                handles.into_iter().map(|h| h.join().expect("checking threads do not panic")).collect()
+            })
+        };
         let mut outcomes = Vec::new();
         for part in parts {
             outcomes.extend(part?);

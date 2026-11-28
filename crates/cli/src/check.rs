@@ -36,6 +36,13 @@ pub(crate) fn checker() -> Checker {
     with_overlays(Checker::new(packs())).with_environment("c", tx0_c_rules::environment)
 }
 
+/// The packs and rules that ship with tx0, built once per process. A daemon builds them
+/// before it serves, so the requests it forks start with them.
+pub(crate) fn shared_checker() -> &'static Checker {
+    static SHARED: OnceLock<Checker> = OnceLock::new();
+    SHARED.get_or_init(checker)
+}
+
 /// The packs and rules that ship with tx0, for a server that checks the same files again
 /// and again: analyses are kept in memory up to this many bytes.
 pub(crate) fn server_checker() -> Checker {
@@ -328,9 +335,14 @@ impl<'a> Tree<'a> {
     /// The files within `scope` (all for an empty scope), from the refreshed index.
     ///
     /// A scope of files, as a hook or an editor gives, looks only at those files: the tree is
-    /// not walked and the index is neither read nor written. In a process that answers for a
-    /// daemon, the daemon's index is current and nothing is looked at.
+    /// not walked and the index is neither read nor written. Otherwise, in a process that
+    /// answers for a daemon, the daemon's index is current and nothing is looked at.
     pub(crate) fn files(&self, scope: &[String]) -> Result<Files, Error> {
+        // A few named files are looked at directly, even with a daemon: filtering its index
+        // of the whole tree for them costs more.
+        if let Some(entries) = timed(self.context, "look at files", || self.files_alone(scope))? {
+            return Ok(Files { warm: None, index: None, scoped: Some(entries) });
+        }
         if let Some(warm) = crate::daemon::warm(&self.root) {
             // A daemon keeps the index current: nothing needs to be looked at.
             let scoped = (!scope.is_empty()).then(|| {
@@ -339,9 +351,6 @@ impl<'a> Tree<'a> {
                 warm.index.entries().iter().filter(|e| within_sorted(&sorted, &e.path)).cloned().collect()
             });
             return Ok(Files { warm: Some(warm), index: None, scoped });
-        }
-        if let Some(entries) = timed(self.context, "look at files", || self.files_alone(scope))? {
-            return Ok(Files { warm: None, index: None, scoped: Some(entries) });
         }
         // The check reads the files it analyzes, so it hashes those the index has not; the
         // search for duplicated code keys its cache by content before reading, so it needs
@@ -562,49 +571,51 @@ fn find_positions(
     let threads = thread::available_parallelism().map_or(1, usize::from).min(POSITION_THREADS);
     let threads = threads.min(groups.len().div_ceil(64)).max(1);
     let next = std::sync::atomic::AtomicUsize::new(0);
-    thread::scope(|scope| {
-        let workers: Vec<_> = (0..threads)
-            .map(|_| {
-                scope.spawn(|| {
-                    let mut found = Vec::new();
-                    let mut buffer = Vec::new();
-                    while let Some((path, offsets)) =
-                        groups.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
-                    {
-                        buffer.clear();
-                        let read = fs::File::open(root.join(path))
-                            .and_then(|mut file| std::io::Read::read_to_end(&mut file, &mut buffer));
-                        if read.is_err() {
-                            continue;
-                        }
-                        if contents.get(*path) != Some(&tx0_check::content_fingerprint(&buffer)) {
-                            found.push(((*path).to_owned(), None));
-                            continue;
-                        }
-                        let Ok(text) = std::str::from_utf8(&buffer) else { continue };
-                        found.push(((*path).to_owned(), Some(tx0_diagnostics::positions_of(text, offsets))));
-                        if buffer.capacity() > 16 << 20 {
-                            buffer = Vec::new();
-                        }
-                    }
-                    found
-                })
-            })
-            .collect();
-        let mut changed = BTreeSet::new();
-        for (path, table) in workers.into_iter().flat_map(|w| w.join().expect("reading threads do not panic"))
+    let work = || {
+        let mut found = Vec::new();
+        let mut buffer = Vec::new();
+        while let Some((path, offsets)) = groups.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
         {
-            match table {
-                Some(table) => {
-                    tables.insert(path, table);
-                }
-                None => {
-                    changed.insert(path);
-                }
+            buffer.clear();
+            let read = fs::File::open(root.join(path))
+                .and_then(|mut file| std::io::Read::read_to_end(&mut file, &mut buffer));
+            if read.is_err() {
+                continue;
+            }
+            if contents.get(*path) != Some(&tx0_check::content_fingerprint(&buffer)) {
+                found.push(((*path).to_owned(), None));
+                continue;
+            }
+            let Ok(text) = std::str::from_utf8(&buffer) else { continue };
+            found.push(((*path).to_owned(), Some(tx0_diagnostics::positions_of(text, offsets))));
+            if buffer.capacity() > 16 << 20 {
+                buffer = Vec::new();
             }
         }
-        (tables, changed)
-    })
+        found
+    };
+    // A few files, as after a hook, are read on this thread: starting one costs more.
+    let found: Vec<_> = if threads == 1 {
+        work()
+    } else {
+        thread::scope(|scope| {
+            let workers: Vec<_> = (0..threads).map(|_| scope.spawn(work)).collect();
+            workers.into_iter().flat_map(|w| w.join().expect("reading threads do not panic")).collect()
+        })
+    };
+    let mut tables = PositionTables::new();
+    let mut changed = BTreeSet::new();
+    for (path, table) in found {
+        match table {
+            Some(table) => {
+                tables.insert(path, table);
+            }
+            None => {
+                changed.insert(path);
+            }
+        }
+    }
+    (tables, changed)
 }
 
 /// The texts of the files of a tree, read when asked for. Outputs ask for one file at a time,

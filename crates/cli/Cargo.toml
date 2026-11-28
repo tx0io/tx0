@@ -53,6 +53,7 @@ tx0-json.workspace = true
 tx0-rpc.workspace = true
 tx0-store.workspace = true
 tx0-testkit.workspace = true
+tx0-toml.workspace = true
 
 [lints]
 workspace = true
