@@ -1,7 +1,8 @@
 //! The translation-unit view of a C++ source file: the file as the compiler sees it, after
 //! preprocessing.
 //!
-//! Where a tree has `compile_commands.json` or `compile_flags.txt`, [`environment`] gives
+//! Where a tree has `compile_commands.json` or `compile_flags.txt`, and `TX0_CPP_UNITS=1`
+//! asks for it (see [`environment`] for why it is not made otherwise), [`environment`] gives
 //! each `.cc`, `.cpp`, `.cxx` and `.c++` file a second view: its translation unit,
 //! preprocessed as C++ with the file's flags (see [`tx0_c_rules::unit`] for where the
 //! flags and headers come from, including the libc++ and musl headers that come with tx0
@@ -29,9 +30,18 @@ use tx0_config::RuleInfo;
 use tx0_rule::{Context, Environment, ProjectFile, Report, Rule};
 use tx0_syntax::{SyntaxNode, SyntaxTree};
 
-/// The environment of the C++ sources of a tree, if it says how they are compiled.
+/// The environment of the C++ sources of a tree, if it says how they are compiled and
+/// the view is asked for with `TX0_CPP_UNITS=1` in the environment.
+///
+/// Preprocessing a C++ unit reads its standard library's headers, tens of thousands of
+/// lines, which costs about ten times what checking the file as written does; on the trees
+/// measured so far the view added no finding at the default and recommended tiers. Until
+/// it pays for itself, it is not made unless asked for.
 #[must_use]
 pub fn environment(root: &Path) -> Option<Box<dyn Environment>> {
+    if std::env::var_os("TX0_CPP_UNITS").is_none_or(|v| v != "1") {
+        return None;
+    }
     tx0_c_rules::cpp_environment(root)
 }
 

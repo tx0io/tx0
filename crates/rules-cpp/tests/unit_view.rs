@@ -50,7 +50,7 @@ fn lines_with(
 }
 
 fn lines(root: &Path, path: &str, name: &str) -> Vec<(u32, String)> {
-    lines_with(tx0_cpp_rules::environment(root).as_deref(), root, path, name)
+    lines_with(tx0_c_rules::cpp_environment(root).as_deref(), root, path, name)
 }
 
 const HEADER: &str = "\
@@ -88,7 +88,7 @@ fn macros_from_headers_are_expanded() {
 #[test]
 fn without_flags_the_file_is_read_as_written() {
     let root = tree("written", &[("include/util.hpp", HEADER), ("main.cpp", SOURCE)]);
-    assert!(tx0_cpp_rules::environment(&root).is_none());
+    assert!(tx0_c_rules::cpp_environment(&root).is_none());
     assert!(lines(&root, "main.cpp", "use-after-free").is_empty());
 }
 
@@ -101,7 +101,7 @@ fn compile_commands_name_the_files_of_each_language() {
     let root = tree("commands", &[("include/util.hpp", HEADER), ("main.cpp", SOURCE), ("other.cpp", SOURCE)]);
     fs::write(root.join("compile_commands.json"), commands.replace("DIR", &root.to_string_lossy()))
         .expect("write");
-    let environment = tx0_cpp_rules::environment(&root).expect("commands");
+    let environment = tx0_c_rules::cpp_environment(&root).expect("commands");
     assert!(environment.covers("main.cpp"));
     assert!(!environment.covers("other.cpp"));
     assert!(!environment.covers("plain.c"));
