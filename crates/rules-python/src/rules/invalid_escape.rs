@@ -1,7 +1,7 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::{Applicability, Edit, Span};
 use tx0_python::kind::{FSTRING, FSTRING_MIDDLE, FSTRING_START, STRING, STRING_LIT};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxToken;
 
 use super::info;
@@ -71,6 +71,10 @@ fn parts(token: &[u8]) -> Option<(Vec<u8>, usize, usize)> {
 impl Rule for InvalidEscape {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[STRING_LIT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

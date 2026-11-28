@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{ASSIGN_EXPR, MINUS2, PLUS2, POSTFIX_EXPR};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::syntax::{one_line, operation, same_tokens, unparen};
@@ -31,6 +31,10 @@ impl Default for OverwrittenIncrement {
 impl Rule for OverwrittenIncrement {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[ASSIGN_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{ABSTRACT_KW, CLASS_DECL, CONSTRUCTOR_DECL, NAME, PUBLIC_KW};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::decl::{has_modifier, has_supertype, members, parameters};
@@ -32,6 +32,10 @@ impl Default for ExternalizableWithoutNoArg {
 impl Rule for ExternalizableWithoutNoArg {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[CLASS_DECL])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

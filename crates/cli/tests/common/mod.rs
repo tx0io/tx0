@@ -80,6 +80,8 @@ impl Project {
         command
             .current_dir(self.root())
             .env("TX0_CACHE", self.cache())
+            // Hooks start no daemon that would outlive the test.
+            .env("CI", "1")
             .env("HOME", self.base.join("home"))
             .env("XDG_CACHE_HOME", self.base.join("xdg"))
             .env("GIT_CONFIG_NOSYSTEM", "1")

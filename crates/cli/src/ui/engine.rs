@@ -583,7 +583,8 @@ impl Engine<'_> {
 
     fn fix(&self, id: &str, path: &str, unsafe_too: bool) -> Result<String, Error> {
         let target = Target { root: self.target.root.clone(), scope: vec![path.to_owned()] };
-        let options = fix::Options { unsafe_too, dry_run: false, diff: false, ids: vec![id] };
+        let options =
+            fix::Options { unsafe_too, dry_run: false, diff: false, ids: vec![id], named_safe_only: false };
         let fixed = fix::compute(&self.tree, &target, &options)?;
         if let Some((_, reason)) = fixed.skipped.first() {
             return Err(Error::Invalid(reason.clone()));

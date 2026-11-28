@@ -1,6 +1,6 @@
 use tx0_c::kind::{COMPOUND_STMT, DEFAULT_LABEL, SWITCH_STMT};
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::{as_written, info};
 use crate::scope::Scopes;
@@ -30,6 +30,10 @@ impl Default for SwitchWithoutDefault {
 impl Rule for SwitchWithoutDefault {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[SWITCH_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

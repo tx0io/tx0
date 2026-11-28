@@ -1,6 +1,6 @@
 use tx0_c::kind::{CALL_EXPR, EMPTY_STMT, IF_STMT, R_PAREN};
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::{as_written, info};
 use crate::scope::Scopes;
@@ -35,6 +35,10 @@ impl Default for EmptyIfBody {
 impl Rule for EmptyIfBody {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[IF_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

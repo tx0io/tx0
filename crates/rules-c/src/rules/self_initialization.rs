@@ -1,6 +1,6 @@
 use tx0_c::kind::{EQ, INIT_DECLARATOR, NAME_REF};
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::parts::text;
 use super::{as_written, info};
@@ -34,6 +34,10 @@ impl Default for SelfInitialization {
 impl Rule for SelfInitialization {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[INIT_DECLARATOR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

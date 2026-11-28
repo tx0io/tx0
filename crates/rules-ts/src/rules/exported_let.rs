@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_ts::kind::{DECLARE_KW, EXPORT_KW, LET_KW, VAR_DECL, VAR_KW};
 
 use super::{info, shape};
@@ -34,6 +34,10 @@ impl Default for ExportedLet {
 impl Rule for ExportedLet {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[VAR_DECL])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

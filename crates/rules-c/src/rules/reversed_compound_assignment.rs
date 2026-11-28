@@ -1,6 +1,6 @@
 use tx0_c::kind::{ASSIGN_EXPR, EQ, MINUS, PLUS, PREFIX_EXPR};
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::{as_written, info};
 use crate::scope::Scopes;
@@ -31,6 +31,10 @@ impl Default for ReversedCompoundAssignment {
 impl Rule for ReversedCompoundAssignment {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[ASSIGN_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

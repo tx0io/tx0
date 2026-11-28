@@ -3,7 +3,7 @@ use tx0_python::kind::{
     BLOCK, CALL_EXPR, DICT_EXPR, EXCEPT_CLAUSE, FROM_KW, LIST_EXPR, LITERAL, RAISE_STMT, SET_EXPR,
     STRING_LIT, TUPLE_EXPR,
 };
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::{Element, SyntaxNode};
 
 use super::info;
@@ -44,6 +44,10 @@ impl Default for NotAnException {
 impl Rule for NotAnException {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[RAISE_STMT, EXCEPT_CLAUSE])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

@@ -1,6 +1,6 @@
 use tx0_c::kind::{CHAR_LITERAL, LITERAL};
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 
@@ -34,6 +34,10 @@ impl Default for MultiCharacterConstant {
 impl Rule for MultiCharacterConstant {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[LITERAL])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

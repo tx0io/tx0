@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{CLASS_TYPE, TYPE_ARGS};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -63,6 +63,10 @@ const MAPS: [&str; 6] = [
 impl Rule for MismatchedLookupType {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[tx0_java::kind::METHOD_CALL])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

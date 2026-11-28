@@ -3,7 +3,7 @@ use tx0_diagnostics::Applicability;
 use tx0_java::kind::{
     ARG_LIST, CLASS_BODY, CLASS_TYPE, FLOAT_LITERAL, LITERAL, MINUS, NEW_EXPR, PREFIX_EXPR,
 };
-use tx0_rule::{Context, Rule, replace};
+use tx0_rule::{Context, Rule, Triggers, replace};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -43,6 +43,10 @@ impl Default for InexactBigdecimalLiteral {
 impl Rule for InexactBigdecimalLiteral {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[NEW_EXPR]).text(&["BigDecimal"])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

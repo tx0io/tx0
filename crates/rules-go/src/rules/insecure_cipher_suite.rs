@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_go::kind::SELECTOR_EXPR;
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::scope::{self, Scopes};
@@ -48,6 +48,10 @@ const SUITES: [&[u8]; 8] = [
 impl Rule for InsecureCipherSuite {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[SELECTOR_EXPR]).imports(&["crypto/tls"])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

@@ -35,6 +35,7 @@ impl<'a> Measuring<'a> {
             config: &self.tree.config,
             packs: self.tree.checker.packs(),
             cache: self.tree.cache(),
+            build: crate::BUILD,
             threads: thread::available_parallelism().map_or(1, usize::from),
         }
     }

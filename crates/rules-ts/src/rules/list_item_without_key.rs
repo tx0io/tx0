@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 use tx0_ts::kind::{
     ARRAY_EXPR, ARROW_FUNCTION, BLOCK, CALL_EXPR, FUNCTION_EXPR, JSX_FRAGMENT, PAREN_EXPR, RETURN_STMT,
@@ -42,6 +42,10 @@ impl Default for ListItemWithoutKey {
 impl Rule for ListItemWithoutKey {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::ALWAYS.text(&["<"])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

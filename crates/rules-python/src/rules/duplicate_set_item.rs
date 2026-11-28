@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{ATTRIBUTE_EXPR, LITERAL, NAME, SET_EXPR, STRING_LIT, TUPLE_EXPR, UNARY_EXPR};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -66,6 +66,10 @@ fn key(node: SyntaxNode<'_>) -> Vec<u8> {
 impl Rule for DuplicateSetItem {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[SET_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

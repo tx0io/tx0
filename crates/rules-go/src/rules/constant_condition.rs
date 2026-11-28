@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_go::kind::{BANG, IF_STMT, NAME, UNARY_EXPR};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -37,6 +37,10 @@ impl Default for ConstantCondition {
 impl Rule for ConstantCondition {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[IF_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

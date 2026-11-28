@@ -1,6 +1,6 @@
 use tx0_c::kind::{LITERAL, STRING_LITERAL};
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::syntax::string_contents;
@@ -35,6 +35,10 @@ impl Default for HardcodedIpAddress {
 impl Rule for HardcodedIpAddress {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[LITERAL])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

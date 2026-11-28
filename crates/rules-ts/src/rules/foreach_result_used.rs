@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 use tx0_ts::kind::{ARROW_FUNCTION, ASSIGN_EXPR, CALL_EXPR, DECLARATOR, FUNCTION_EXPR, PAREN_EXPR};
 
@@ -37,6 +37,10 @@ impl Default for ForeachResultUsed {
 impl Rule for ForeachResultUsed {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[CALL_EXPR]).text(&["forEach"])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

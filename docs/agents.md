@@ -1,0 +1,139 @@
+# Coding agents
+
+tx0 runs in the edit loop of coding agents: a hook after every edit, a tool server for the
+agent to call, and a section in AGENTS.md that tells the agent how to read the findings.
+
+## Setup
+
+```
+tx0 init --agents
+```
+
+finds the agents installed on the machine or configured in the project and writes their
+configuration. `--client NAME` (repeatable) names them instead, `--dry-run` shows the
+changes as a diff and writes nothing, and `--user` also changes files in the home directory,
+which are otherwise only listed. A second run changes nothing. Existing settings are kept:
+JSON members are added, hook entries are appended only when no entry runs the same `tx0`
+command, TOML tables and YAML keys are added only when missing, and the Markdown section
+between `<!-- tx0:begin -->` and `<!-- tx0:end -->` replaces its earlier version. A JSON file
+with comments is not changed; tx0 prints what to add by hand.
+
+| Client | `--client` | Files |
+|---|---|---|
+| Claude Code | `claude` | `.claude/settings.json` (hooks before and after edits), `.mcp.json`, `CLAUDE.md` |
+| Codex CLI | `codex` | `~/.codex/config.toml` (with `--user`) |
+| Cursor | `cursor` | `.cursor/mcp.json`, `.cursor/rules/tx0.mdc` |
+| Gemini CLI | `gemini` | `.gemini/settings.json` (tool server, hooks before and after edits, AGENTS.md as context) |
+| GitHub Copilot agent mode in VS Code | `copilot` | `.vscode/mcp.json`, `.github/copilot-instructions.md` |
+| Cline | `cline` | `.clinerules/tx0.md`, Cline's `cline_mcp_settings.json` (with `--user`) |
+| Windsurf | `windsurf` | `.windsurf/rules/tx0.md`, `~/.codeium/windsurf/mcp_config.json` (with `--user`) |
+| Zed | `zed` | `.zed/settings.json` |
+| Aider | `aider` | `.aider.conf.yml` (`tx0 hook` as the linter after each edit, AGENTS.md read) |
+
+Every run also writes the tx0 section of `AGENTS.md`.
+
+## The hook
+
+`tx0 hook` runs after an edit. It takes the edited paths from the hook's JSON on standard
+input (`tool_input.file_path` and similar keys, relative to `cwd`) or from its arguments,
+checks those files, and reports what the agent introduced:
+
+```
+tx0: 1 new problem (1 warning) in 1 file; 2 found before your changes, not shown
+api/order.go
+  WQ9WMD91C 14:2 warning tx0/go:self-assignment `total` is assigned to itself
+    14 | 	total = total
+       | 	^^^^^
+    why: an assignment of a value to itself has no effect
+    fix (safe): remove the assignment
+    @@ -14 +13,0 @@
+    -	total = total
+next: tx0 fix --finding ID | tx0 explain ID | tx0 suppress ID --reason TEXT
+```
+
+- Exit 2 with the report on standard error: findings that block. Claude Code and Gemini CLI
+  feed this back to the model.
+- Exit 0 with nothing printed: nothing new. With hints only, exit 0 and the hints as
+  `hookSpecificOutput.additionalContext` on standard output when the input named its
+  `hook_event_name`, else as text.
+- Exit 1 with a message: tx0 could not run (input that is not JSON, a broken `tx0.toml`).
+  The agent is not blocked.
+
+Options: `--block high|medium|low` is the least certainty that blocks (high by default),
+`--budget N` the tokens the report may take (1500 by default), `--before` notes the files
+before an edit instead of reporting.
+
+### Only what the agent introduced
+
+A session is one run of an agent, named by the `session_id` of the hook's input (Claude
+Code, Gemini CLI, Codex), `conversation_id` (Cursor), `trajectory_id` (Windsurf), or
+`TX0_SESSION`. For every file the session meets, tx0 keeps a base: the fingerprint of the
+file's content before the agent's first edit, and the findings of that content by rule and
+identity. A finding is reported when the base of its file has no finding with the same rule
+and identity. Identities leave out positions and formatting, so findings that were there
+before stay out of the report when the agent moves, reindents or reformats the code around
+them, and a finding the agent causes on a line it did not touch, such as code made
+unreachable, is reported.
+
+The base comes from `tx0 hook --before`, which the generated configuration runs before
+each edit for clients that have such a hook: it records the file as it is on disk. Without
+it the base is the file at the last commit, so uncommitted changes from before the session
+count as the agent's. A file that did not exist has an empty base. A file whose content is
+again what its base was is not checked at all. Without a session, every hook compares with
+the last commit. Bases are written once, each in a file of its own, so hooks that run side
+by side never replace each other's. Sessions not used for three days are removed.
+
+The report is ranked: findings that block before hints, errors before warnings and notes,
+more certain before less, then by file and line. Identical findings are shown once. Each
+finding has its id, line and column, level, rule and message, the source line with a marker,
+one line of why (the finding's first note, else what its rule finds) and its fix as a diff
+without context when it has one. Findings are added until the budget of tokens is used (the
+first is always shown); the rest are counted on one line with the command that lists them.
+Tokens are estimated as characters divided by three, which is on the safe side for ids and
+code.
+
+### Certainty
+
+Each rule has a certainty: high, medium or low. A rule with at least 30 stored calibration
+verdicts (findings on held-out code judged true or false) takes it from the lower bound of
+the 95 % Wilson interval of its precision: high from 0.95, medium from 0.80, low below.
+Other rules take it from their tier, because a rule enters the default tier only with
+measured precision and no false positive outside tests on the corpus: default is high,
+recommended medium, strict and the rest low. Problems with suppression comments are high,
+findings that say tx0 failed on a file are low. No rule has enough stored verdicts yet, so
+for now the tier decides. `tx0 explain RULE` and the tool `rules_for` show each rule's
+certainty and what it is based on.
+
+The hook blocks only on findings of at least `--block` (high by default). The others are
+listed under `hints` and do not send the agent back.
+
+### Latency
+
+The hook looks only at the named files: it does not walk the tree or refresh the index, it
+checks one file on the calling thread without starting others, it asks git only the first
+time a session meets a file without a base, and a file whose content is its base again is
+not checked at all. It asks a daemon for the tree when one runs (`tx0 daemon`), which has
+the rules built already, and starts one in the background when none answers, unless `CI` is
+set. `TX0_DAEMON=ask` uses a daemon but never starts one, `TX0_DAEMON=0` never asks one,
+and `TX0_DAEMON_IDLE` sets how long a started daemon waits for requests (ten minutes by
+default). When the daemon does not answer, the hook works alone with the same input. `cargo xtask bench hook DIR...` measures the hook after an edit with and
+without a daemon; `cargo xtask bench` holds the hook to a budget on a repository of the
+sample files.
+
+## The tool server
+
+`tx0 mcp` serves these tools over the Model Context Protocol. Inputs are checked against
+tight schemas, results are small, and source is shown only as the line of each finding.
+
+| Tool | What it does |
+|---|---|
+| `check_changed` | what the agent introduced in the files changed since the server started (the session), or since the git revision `since`; ranked, within `budget` tokens; `block` sets the certainty that counts as blocking |
+| `explain` | for `id`: the finding, one line of why, the corrected code as a diff when there is a fix, how to suppress it; `verbose` adds the rule's card. For `rule`: the rule's card with its certainty |
+| `fix` | applies the safe fix of `id` (or `ids`) and returns the diff; an unsafe fix only with `unsafe: true`; `apply: false` previews |
+| `suppress` | writes a suppression comment for `id` with `reason` in the syntax of the file, checked to suppress only that finding |
+| `rules_for` | the rules that run on `path`, one line each with level and certainty |
+| `status` | root, configuration, tier, the last check, and the session |
+| `check`, `check_text`, `rules`, `metrics`, `coverage`, `gate` | as before |
+
+The session of the server starts when it starts: it records the commit and the content of
+files that were already changed then, so `check_changed` leaves out what was there before.

@@ -1,7 +1,7 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::Applicability;
 use tx0_java::kind::{CLASS_LITERAL, TYPE_ARGS};
-use tx0_rule::{Context, Rule, replace};
+use tx0_rule::{Context, Rule, Triggers, replace};
 
 use super::info;
 use super::support::calls_named;
@@ -36,6 +36,10 @@ impl Default for ClassLiteralIsInstance {
 impl Rule for ClassLiteralIsInstance {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[tx0_java::kind::METHOD_CALL]).tokens(&["isInstance"])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

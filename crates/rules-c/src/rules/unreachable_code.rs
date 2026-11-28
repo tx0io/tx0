@@ -3,7 +3,7 @@ use tx0_c::kind::{
     RETURN_STMT,
 };
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::{as_written, info, library_function};
@@ -40,6 +40,10 @@ impl Default for UnreachableCode {
 impl Rule for UnreachableCode {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[COMPOUND_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

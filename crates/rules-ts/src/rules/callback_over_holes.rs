@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_ts::kind::{CALL_EXPR, NEW_EXPR};
 
 use super::info;
@@ -38,6 +38,10 @@ const SKIPPING: [&str; 8] = ["every", "filter", "flatMap", "forEach", "map", "re
 impl Rule for CallbackOverHoles {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[CALL_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

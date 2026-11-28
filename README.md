@@ -200,16 +200,19 @@ error and 3 when tx0 could not run. Without a gate, any finding fails it.
 - `tx0 lsp` is a language server. It checks open files from the editor's buffer as you type
   and offers fixes as quick fixes.
 - `tx0 mcp` is a tool server for coding agents, speaking the Model Context Protocol over
-  standard input and output, with the tools `check`, `check_text` (for content not saved
-  yet), `fix`, `explain`, `suppress`, `rules`, `status` and the read-only `metrics`, `coverage` and `gate`.
-  Results come as structured content and as text in the agent format. For Claude Code,
-  for example: `claude mcp add tx0 -- tx0 mcp`.
-- `tx0 hook` is meant for the post-edit hooks of coding agents. It checks the edited files,
-  taken from the hook's JSON on standard input or from its arguments, and when it finds
-  something new against the last commit, it prints that on standard error and exits with 2,
-  which Claude Code feeds back to the model.
-- `tx0 init --agents` prints configuration for Claude Code, Codex and clients that read
-  `mcpServers` (such as Cursor and Gemini CLI), the hook, and a section for AGENTS.md.
+  standard input and output, with the tools `check_changed` (what the agent introduced in
+  this session), `explain`, `fix`, `suppress`, `rules_for`, `status`, `check`, `check_text`
+  (for content not saved yet), `rules` and the read-only `metrics`, `coverage` and `gate`.
+  Results come as structured content and as text in the agent format.
+- `tx0 hook` is meant for the hooks of coding agents. After an edit it checks the edited
+  files and reports what the agent introduced in its session, compared with the files as
+  they were before its first edit of them. Findings of high certainty go to standard error
+  with exit code 2, which Claude Code and Gemini CLI feed back to the model; less certain
+  ones are hints that do not block. The report stays within a budget of tokens.
+- `tx0 init --agents` configures the coding agents it finds: Claude Code, Codex CLI,
+  Cursor, Gemini CLI, GitHub Copilot in VS Code, Cline, Windsurf, Zed and Aider, with hooks
+  where the client has them, the tool server, and a section of AGENTS.md that says how to
+  use the findings. [docs/agents.md](docs/agents.md) has the details.
 - `tx0 check --format agent` writes a compact report for coding agents: a summary line with
   the gate first, then findings grouped by file, each with its id, the source line and its
   fix as a diff. It shows at most 50 findings unless told otherwise, and says how many it
@@ -244,14 +247,21 @@ jobs/retry.py
 next: tx0 explain ID | tx0 suppress ID --reason TEXT
 ```
 
-A hook for Claude Code, in `.claude/settings.json`:
+The hooks for Claude Code that `tx0 init --agents` writes to `.claude/settings.json`: one
+notes the files before an edit, the other reports what the edit introduced.
 
 ```json
 {
   "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|MultiEdit|Write|NotebookEdit",
+        "hooks": [{ "type": "command", "command": "tx0 hook --before" }]
+      }
+    ],
     "PostToolUse": [
       {
-        "matcher": "Edit|MultiEdit|Write",
+        "matcher": "Edit|MultiEdit|Write|NotebookEdit",
         "hooks": [{ "type": "command", "command": "tx0 hook" }]
       }
     ]
@@ -488,18 +498,34 @@ files of the repository, as CI does.
 
 ## Caching in CI
 
-The cache lives in `TX0_CACHE` (by default `~/.cache/tx0`). Its keys and contents hold
-paths relative to the tree only, so a cache saved on one machine or checkout path works on
-another. The analyses are in `store/`: a few large segment files of up to 64 MiB, sorted
-index files and read marks. `roots/` holds the file index of each checkout; it is cheap to
-rebuild and may be left out.
+The cache lives in `TX0_CACHE` (by default `~/.cache/tx0`). An analysis is stored under a
+fingerprint of what it depends on: the tx0 version, the language, the file's path relative
+to the tree, its content, and the rules that run on it with their settings. No absolute
+path, file time, inode or machine goes into it, so a cache made on one machine or checkout
+path works on any other. The analyses are in `store/`: a few large segment files of up to
+64 MiB, sorted index files and read marks. `roots/` holds the file index of each checkout,
+which says which files changed without reading them. It is cheap to rebuild and may be left
+out: in a fresh clone every file time is new, so tx0 reads and fingerprints each file once,
+finds its analysis by content, and analyses nothing that is already in the store.
 
 The cache is kept within `TX0_CACHE_BUDGET` (default `20G`). `tx0 cache prune [--budget SIZE]`
 shrinks it now and keeps what recent runs read; `tx0 cache stats` shows its size. A cache
 directory that cannot be written is only read, and a missing one is ignored; tx0 never
 writes into the checkout instead. `--no-cache` analyses every file again.
 
-With GitHub Actions:
+`tx0 cache export FILE` writes every analysis of the store to one file, and
+`tx0 cache import FILE` adds those of such a file to the store, for caches that travel as
+artifacts or between machines without a shared directory. `-` exports to standard output.
+An imported file is checked as a whole before anything is added: a damaged or truncated
+file, one of another tx0 version, or one with objects over 256 MiB is refused, and nothing
+in it is run. Importing trusts its analyses as if your own runs had made them, so import
+only files that your own CI or machines exported.
+
+The [GitHub Action](action.yml) keeps the cache on its own. It restores the newest cache of
+the same tx0 version and `tx0.toml`, falling back to any of the same version, so a pull
+request starts from the cache of the branch it targets and analyses only the files it
+changed. Before saving, it prunes the cache to `cache-budget` (default `2G`). With other CI
+systems, keep `$TX0_CACHE/store` between runs, keyed by the tx0 version:
 
 ```yaml
 - uses: actions/cache@v4
@@ -512,9 +538,14 @@ With GitHub Actions:
   run: tx0 cache prune --budget 2G
 ```
 
-Each run saves a new entry and restores the newest one with the same prefix. Pruning before
-the save keeps the entry small; analyses from another tx0 version are never reused, so the
-version belongs in the key.
+For GitLab CI, [packaging/gitlab/tx0.gitlab-ci.yml](packaging/gitlab/tx0.gitlab-ci.yml) is
+a job to include that does the same with GitLab's cache, falling back to the default
+branch's cache for a branch without one.
+
+One input is not portable: for C files checked through `compile_commands.json`, the
+compiler's arguments and directory are part of the key, and they usually hold absolute
+paths. Such files are only found in the cache when the tree is checked out where the
+commands were made, as it is on CI runners of one kind.
 
 ## Principles
 

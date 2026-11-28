@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{CLASS_BODY, EXTENDS_CLAUSE, FIELD_DECL, INTERFACE_DECL, NAME};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use super::support::name_of;
@@ -32,6 +32,10 @@ impl Default for ConstantInterface {
 impl Rule for ConstantInterface {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[INTERFACE_DECL])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

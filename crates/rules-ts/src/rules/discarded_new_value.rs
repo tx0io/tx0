@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_ts::kind::{ARRAY_EXPR, CALL_EXPR, LITERAL, TEMPLATE_EXPR};
 
 use super::info;
@@ -58,6 +58,10 @@ const PURE_ON_LITERALS: [&str; 6] = ["concat", "replace", "replaceAll", "slice",
 impl Rule for DiscardedNewValue {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[CALL_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

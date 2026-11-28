@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{FUNCTION_DEF, GLOBAL_STMT, IDENT};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use crate::scope::{BindingKind, Scopes, Target};
 
@@ -33,6 +33,10 @@ impl Default for GlobalStatement {
 impl Rule for GlobalStatement {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[GLOBAL_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

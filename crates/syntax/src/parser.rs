@@ -236,6 +236,7 @@ impl<'t> Parser<'t> {
     }
 
     /// Index of the current token, for detecting progress.
+    #[inline]
     #[must_use]
     pub fn position(&self) -> usize {
         self.pos

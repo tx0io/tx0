@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_go::kind::{CALL_EXPR, FUNC_DECL, IDENT, RECEIVER};
-use tx0_rule::{Context, ProjectFile, Rule};
+use tx0_rule::{Context, ProjectFile, Rule, Triggers};
 
 use super::info;
 use crate::scope::{self, Scopes};
@@ -38,6 +38,10 @@ impl Default for TickLeak {
 impl Rule for TickLeak {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[CALL_EXPR]).imports(&["time"])
     }
 
     fn project_file(&self) -> Option<ProjectFile> {

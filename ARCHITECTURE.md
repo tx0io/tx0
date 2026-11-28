@@ -72,6 +72,19 @@ libraries are data, in model files of each language pack. A value passed through
 that nothing describes still counts, but only if it is a part of a request, such as a
 field or a parameter a framework filled, and not the request object itself.
 
+## Which rules run on a file
+
+A rule may state what has to be in a file for it to find anything there: nodes of some
+kinds, a token with some text, a substring, an import. The rules a configuration selects are
+sorted by these triggers once. For each file, one pass over its nodes groups them by kind;
+the kinds it holds pick the rules out of that table, and the token texts and imports of the
+file are worked out once, only when a picked rule asks for them. A rule that states nothing
+runs on every file. A file therefore costs in proportion to the rules that can find
+something in it, not to every installed rule. Triggers may only spare work: the rule tests
+run every rule with and without them and require the same findings, and `cargo xtask
+triggers` proposes triggers from the start of a rule's `check` where it understands all of
+it.
+
 ## Not reading unchanged files
 
 The file index keeps size, modification and change times, inode and content fingerprint for

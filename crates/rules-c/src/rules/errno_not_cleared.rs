@@ -1,6 +1,6 @@
 use tx0_c::kind::{ASSIGN_EXPR, NAME_REF};
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::{as_written, info, library_function};
 use crate::facts::{Calls, constant, function_of};
@@ -36,6 +36,10 @@ impl Default for ErrnoNotCleared {
 impl Rule for ErrnoNotCleared {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[tx0_c::kind::CALL_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

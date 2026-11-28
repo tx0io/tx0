@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::{SyntaxNode, SyntaxToken};
 use tx0_ts::kind::{
     CLASS_BODY, CONSTRUCTOR, DECLARE_KW, DECORATOR, GET_ACCESSOR, METHOD, NAME, PARAM, PARAM_LIST,
@@ -43,6 +43,10 @@ impl Default for UnreadPrivateMember {
 impl Rule for UnreadPrivateMember {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[CLASS_BODY])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

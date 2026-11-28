@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_ts::kind::{
     BLOCK, DO_STMT, FOR_IN_STMT, FOR_OF_STMT, FOR_STMT, LABELED_STMT, SWITCH_STMT, WHILE_STMT,
 };
@@ -35,6 +35,10 @@ impl Default for LabelOnNonLoop {
 impl Rule for LabelOnNonLoop {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[LABELED_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {
