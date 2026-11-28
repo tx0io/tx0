@@ -19,7 +19,7 @@ impl ZipWithoutStrict {
         Self(info(
             "zip-without-strict",
             Tier::Strict,
-            Level::Note,
+            Level::Warning,
             &["bug"],
             "`zip` is called on several iterables without `strict`, so a length mismatch is silently cut off",
         ))

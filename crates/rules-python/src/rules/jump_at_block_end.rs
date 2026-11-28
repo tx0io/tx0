@@ -13,7 +13,7 @@ impl JumpAtBlockEnd {
     pub(crate) fn new() -> Self {
         Self(info(
             "jump-at-block-end",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a bare `return` ends a function, or `continue` ends a loop body, where control goes anyway",

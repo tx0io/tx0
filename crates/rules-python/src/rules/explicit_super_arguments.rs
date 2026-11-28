@@ -19,7 +19,7 @@ impl ExplicitSuperArguments {
     pub(crate) fn new() -> Self {
         Self(info(
             "explicit-super-arguments",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "`super` is given the class and instance that Python 3 fills in on its own",

@@ -15,7 +15,7 @@ pub(crate) struct UndocumentedModule(RuleInfo);
 
 impl UndocumentedModule {
     pub(crate) fn new() -> Self {
-        Self(info("undocumented-module", Tier::Strict, Level::Note, &["style"], "a module has no docstring"))
+        Self(info("undocumented-module", Tier::All, Level::Note, &["style"], "a module has no docstring"))
     }
 }
 

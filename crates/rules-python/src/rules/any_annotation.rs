@@ -20,7 +20,7 @@ impl AnyAnnotation {
     pub(crate) fn new() -> Self {
         Self(info(
             "any-annotation",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "a parameter or return value is annotated with `Any`, which turns type checking off for it",

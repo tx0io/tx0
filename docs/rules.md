@@ -248,12 +248,12 @@ ordered by tier.
 | recommended | `tx0/python:django-form-all-fields` | warning | security, cwe-915 | a Django model form or serializer exposes every model field with `__all__` or `exclude` |
 | recommended | `tx0/python:eval-exec` | warning | security, cwe-95 | `eval` or `exec` runs code that is not a literal |
 | recommended | `tx0/python:flask-debug` | warning | security, cwe-489 | a Flask application is run in debug mode |
-| recommended | `tx0/python:hardcoded-password` | warning | security, cwe-798 | a password or secret key is written in the source |
-| recommended | `tx0/python:insecure-random` | warning | security, cwe-338 | a token, password or key is made with the predictable `random` module |
+| recommended | `tx0/python:hardcoded-credential` | warning | security, cwe-798 | a password or secret key is written in the source |
 | recommended | `tx0/python:lxml-entity-expansion` | warning | security, cwe-611 | XML is parsed with `lxml` in a way that expands entities from the document |
 | recommended | `tx0/python:mark-safe-formatted` | warning | security, cwe-79 | `mark_safe` is given a string built by formatting, so the values put into it are not escaped |
 | recommended | `tx0/python:os-system` | warning | security, cwe-78 | `os.system` or `os.popen` runs a command built at run time |
-| recommended | `tx0/python:sql-formatting` | warning | security, cwe-89 | an SQL query is built by formatting values into its text |
+| recommended | `tx0/python:predictable-secret` | warning | security, cwe-338 | a token, password or key is made with the predictable `random` module |
+| recommended | `tx0/python:sql-built-from-strings` | warning | security, cwe-89 | an SQL query is built by formatting values into its text |
 | recommended | `tx0/python:ssh-unknown-host-accepted` | warning | security, cwe-295 | a `paramiko` SSH client accepts servers whose host key it does not know |
 | recommended | `tx0/python:subprocess-shell` | warning | security, cwe-78 | a command built at run time is run through the shell |
 | recommended | `tx0/python:tar-extract-without-filter` | warning | security, cwe-22 | a tar archive is extracted without a `filter`, so its members can write outside the target directory |
@@ -269,8 +269,8 @@ ordered by tier.
 | recommended | `tx0/python:world-writable-mode` | warning | security, cwe-732 | a file's permissions let every user write it |
 | recommended | `tx0/python:yaml-unsafe-load` | warning | security, cwe-502 | YAML is read with a loader that can build any object |
 | strict | `tx0/python:cookie-without-flags` | warning | security, cwe-614, cwe-1004 | a cookie is set without `secure` or without `httponly` |
-| strict | `tx0/python:django-locals-context` | warning | security | `locals()` is passed as the context of a Django template |
-| strict | `tx0/python:hardcoded-ip-address` | note | security | an IP address is written in the source |
+| strict | `tx0/python:django-locals-context` | warning | security, cwe-200 | `locals()` is passed as the context of a Django template |
+| strict | `tx0/python:hardcoded-ip-address` | warning | security, cwe-547 | an IP address is written into the source as a string literal |
 | strict | `tx0/python:listen-on-any-address` | warning | security, cwe-200 | a socket or server is given the address `0.0.0.0` or `::` |
 | strict | `tx0/python:unencrypted-connection` | warning | security, cwe-319 | a connection is opened with FTP or Telnet, which encrypt nothing |
 
@@ -293,14 +293,15 @@ ordered by tier.
 | default | `tx0/python:discarded-result` | warning | bug | the result of a call that has no other effect is dropped |
 | default | `tx0/python:duplicate-base-class` | warning | bug | a class lists the same base twice |
 | default | `tx0/python:duplicate-condition` | warning | bug | a condition of an if-elif chain repeats an earlier one |
-| default | `tx0/python:duplicate-dict-key` | warning | bug | a dict display gives the same key twice |
+| default | `tx0/python:duplicate-key` | warning | bug | a dict display gives the same key twice |
 | default | `tx0/python:duplicate-set-item` | warning | bug | a set display lists the same member twice |
 | default | `tx0/python:empty-membership` | warning | bug | a value is looked up with `in` in an empty display |
 | default | `tx0/python:enum-with-generated-methods` | warning | bug | generated `__init__`, `__eq__` and `__repr__` replace those of an `Enum` subclass |
 | default | `tx0/python:environ-copy-still-live` | warning | bug | `copy.copy(os.environ)` makes an object that still changes the real environment |
 | default | `tx0/python:except-joined-types` | warning | bug | a handler's types are joined with `or` or `and`, so one class is matched |
 | default | `tx0/python:except-shadowed` | warning | bug | an exception type is already caught by an earlier `except` clause |
-| default | `tx0/python:finally-control-flow` | warning | bug | a `finally` block jumps away with `return`, `break` or `continue` and drops any pending exception |
+| default | `tx0/python:finally-jump` | warning | bug | a `finally` block jumps away with `return`, `break` or `continue` and drops any pending exception |
+| default | `tx0/python:format-arguments` | warning | bug | a `%` format and its values do not match |
 | default | `tx0/python:format-call-mismatch` | warning | bug | a literal `str.format` template and its arguments do not fit together |
 | default | `tx0/python:fromkeys-shared-value` | warning | bug | every key of `dict.fromkeys` or every context of a `ContextVar` gets the same mutable object |
 | default | `tx0/python:identical-operands` | warning | bug | both operands of an operator are the same |
@@ -322,7 +323,6 @@ ordered by tier.
 | default | `tx0/python:not-an-exception` | warning | bug | a value that is not an exception is raised, caught or given as a cause |
 | default | `tx0/python:not-implemented-truth` | warning | bug | the truth value of `NotImplemented` is taken |
 | default | `tx0/python:open-mode` | warning | bug | a file is opened with a mode or arguments that `open` refuses |
-| default | `tx0/python:percent-format` | warning | bug | a `%` format and its values do not match |
 | default | `tx0/python:print-redirect` | warning | bug | `print >> file` is written as in Python 2 |
 | default | `tx0/python:property-accessor-arity` | warning | bug | a property accessor takes the wrong arguments, or its getter returns nothing |
 | default | `tx0/python:pytz-tzinfo-argument` | warning | bug | a `pytz` time zone is passed as `tzinfo`, which gives a wrong offset |
@@ -377,9 +377,9 @@ ordered by tier.
 | strict | `tx0/python:eq-without-hash` | warning | bug | a class defines `__eq__` but not `__hash__`, so its instances cannot be put in sets or used as dict keys |
 | strict | `tx0/python:incomplete-ordering` | warning | bug | a class defines some of `__lt__`, `__le__`, `__gt__` and `__ge__` but not all, and is not marked `total_ordering` |
 | strict | `tx0/python:naive-datetime-now` | warning | bug | `datetime.now()` or `datetime.today()` makes a local time without a time zone |
-| strict | `tx0/python:open-without-encoding` | note | bug | a file is opened in text mode without an encoding, so it is read with the platform's default |
-| strict | `tx0/python:subprocess-run-unchecked` | note | bug | `subprocess.run` is called without `check`, so a failing command goes unnoticed |
-| strict | `tx0/python:zip-without-strict` | note | bug | `zip` is called on several iterables without `strict`, so a length mismatch is silently cut off |
+| strict | `tx0/python:open-without-encoding` | warning | bug | a file is opened in text mode without an encoding, so it is read with the platform's default |
+| strict | `tx0/python:subprocess-run-unchecked` | warning | bug | `subprocess.run` is called without `check`, so a failing command goes unnoticed |
+| strict | `tx0/python:zip-without-strict` | warning | bug | `zip` is called on several iterables without `strict`, so a length mismatch is silently cut off |
 
 ### Performance
 
@@ -396,94 +396,94 @@ ordered by tier.
 | Tier | Rule | Level | Tags | Finds |
 |---|---|---|---|---|
 | recommended | `tx0/python:class-skips-exception-base` | warning | smell | a class derives from `BaseException` directly, so `except Exception` misses it |
-| recommended | `tx0/python:cyclomatic-complexity` | warning | maintainability | a function has more independent paths than the limit |
 | recommended | `tx0/python:deprecated-logger-warn` | warning | smell | `warn` is called on a logger, an old alias of `warning` that is deprecated |
 | recommended | `tx0/python:duplicate-import` | warning | smell | the same module or name is imported twice in one scope |
 | recommended | `tx0/python:duplicate-parametrize-case` | warning | smell | `pytest.mark.parametrize` lists the same case twice |
 | recommended | `tx0/python:exact-type-test` | warning | smell | the type of a value is compared with `==` or `!=` |
-| recommended | `tx0/python:nesting-depth` | warning | maintainability | control statements are nested deeper than the limit |
 | recommended | `tx0/python:pytest-yield-fixture` | warning | smell | a fixture is declared with `pytest.yield_fixture`, an alias that pytest deprecated and removed |
 | recommended | `tx0/python:silent-exception-handler` | warning | smell | an `except` clause for `Exception` or `BaseException` does nothing but `pass` |
-| recommended | `tx0/python:tangled-function` | warning | maintainability | a function's branches and loops, weighted by how deep they nest, exceed the configured limit |
 | recommended | `tx0/python:uncalled-private-method` | warning | maintainability | nothing calls a method whose name is mangled private |
 | recommended | `tx0/python:unlisted-star-import` | warning | smell | `from module import *` binds names that the file does not list |
 | recommended | `tx0/python:unused-import` | warning | maintainability | an imported name is never used |
 | recommended | `tx0/python:unused-variable` | warning | maintainability | a local variable is assigned but never read |
 | recommended | `tx0/python:useless-reraise` | warning | smell | every `except` clause of a `try` raises the caught exception again unchanged |
 | recommended | `tx0/python:write-only-private-field` | warning | smell | a class assigns a private attribute `self.__name` that nothing reads |
-| strict | `tx0/python:ambiguous-name` | warning | style | a variable, parameter, function or class is named `l`, `O` or `I` |
-| strict | `tx0/python:any-annotation` | note | style | a parameter or return value is annotated with `Any`, which turns type checking off for it |
 | strict | `tx0/python:async-without-await` | warning | smell | an `async` function never awaits anything |
-| strict | `tx0/python:bool-literal-comparison` | note | style | a value is compared with `True` or `False` using `==` or `!=` |
-| strict | `tx0/python:boolean-complexity` | warning | maintainability | an expression joins more conditions with `and` and `or` than the limit |
 | strict | `tx0/python:case-only-name-clash` | warning | smell | two members of a class have names that are equal apart from upper and lower case |
 | strict | `tx0/python:catch-all-error-thrown` | warning | smell | `raise` throws the root class `Exception` or `BaseException` itself |
-| strict | `tx0/python:class-attribute-name-style` | note | style | a name assigned in a class body follows neither the configured style nor `UPPER_CASE` |
-| strict | `tx0/python:class-name-style` | note | style | the name of a class does not follow the configured case style |
-| strict | `tx0/python:collapsible-if` | warning | style | an `if` holds only another `if`, and the two conditions can be joined |
-| strict | `tx0/python:complex-class` | warning | maintainability | the methods of a class together have more paths than the configured limit |
-| strict | `tx0/python:conditional-inside-conditional` | warning | style | a ternary `x if c else y` holds another ternary |
-| strict | `tx0/python:copying-comprehension` | warning | style | a list or set comprehension only copies the items of an iterable |
-| strict | `tx0/python:default-fixture-scope` | note | style | a pytest fixture is given `scope="function"`, which is already the default |
-| strict | `tx0/python:disabled-code-comment` | note | smell | a comment holds code that was switched off |
-| strict | `tx0/python:django-model-without-str` | note | style | a Django model defines no `__str__`, so the admin and shell show it as `Model object (1)` |
+| strict | `tx0/python:commented-out-code` | note | smell | a comment holds code that was switched off |
 | strict | `tx0/python:django-nullable-text-field` | note | smell | a Django text field allows `NULL`, so an empty value can be stored in two ways |
-| strict | `tx0/python:double-negation` | warning | style | `not` or `~` is applied twice in a row |
-| strict | `tx0/python:duplicate-function-body` | warning | maintainability | two functions of a file have the same body |
-| strict | `tx0/python:duplicate-string-literal` | note | maintainability | the same string literal is written several times in one file |
-| strict | `tx0/python:empty-collection-call` | note | style | `dict()`, `list()` or `tuple()` is called without arguments where a display is shorter |
 | strict | `tx0/python:error-log-without-traceback` | note | smell | an `except` block logs with `error`, which drops the traceback that `exception` would record |
-| strict | `tx0/python:exception-name-suffix` | note | style | an exception class's name does not end in `Error`, `Exception` or `Warning` |
-| strict | `tx0/python:explicit-super-arguments` | note | style | `super` is given the class and instance that Python 3 fills in on its own |
-| strict | `tx0/python:file-length` | warning | maintainability | a module has more lines of code than the limit |
 | strict | `tx0/python:fstring-in-fstring` | warning | maintainability | an f-string is written inside a replacement field of another f-string |
-| strict | `tx0/python:fstring-without-placeholders` | warning | style | an f-string has no replacement fields |
-| strict | `tx0/python:function-length` | warning | maintainability | a function exceeds the configured count of code lines |
-| strict | `tx0/python:function-name-style` | note | style | the name of a function does not follow the configured case style |
 | strict | `tx0/python:global-statement` | note | smell | a function rebinds a module variable through `global` |
-| strict | `tx0/python:if-return-bool` | note | style | an `if` returns `True` in one branch and `False` in the other, instead of returning the condition |
 | strict | `tx0/python:inconsistent-return` | warning | smell | a function returns a value on some paths and nothing on others |
-| strict | `tx0/python:jump-at-block-end` | warning | style | a bare `return` ends a function, or `continue` ends a loop body, where control goes anyway |
-| strict | `tx0/python:lambda-assignment` | note | style | a lambda is assigned to a name where a `def` would give it that name |
-| strict | `tx0/python:late-module-import` | note | style | a module-level import comes after other code |
-| strict | `tx0/python:legacy-typing-generic` | note | style | an annotation uses `typing.List`, `Dict` or another alias where the builtin type takes parameters |
-| strict | `tx0/python:legacy-union-syntax` | note | style | an annotation uses `Optional[X]` or `Union[X, Y]` where `X \| None` and `X \| Y` say the same |
-| strict | `tx0/python:length-test-against-zero` | note | style | the length of a value is compared with zero where its truth value says the same |
-| strict | `tx0/python:long-line` | note | style | a line is wider than the configured number of characters |
-| strict | `tx0/python:loop-yield-delegation` | note | style | a `for` loop only yields each item of an iterable, which `yield from` does directly |
-| strict | `tx0/python:many-instance-attributes` | warning | maintainability | the methods of a class assign more attributes of `self` than the configured limit |
 | strict | `tx0/python:member-named-after-class` | warning | smell | a method or attribute of a class has the class's own name |
 | strict | `tx0/python:method-could-be-static` | note | smell | a method never uses `self`, so it does not need an instance |
-| strict | `tx0/python:method-name-style` | note | style | the name of a method does not follow the configured case style |
-| strict | `tx0/python:missing-final-newline` | note | style | a file does not end with a line break |
-| strict | `tx0/python:missing-parameter-annotation` | note | style | a parameter of a public function has no annotation |
-| strict | `tx0/python:missing-return-annotation` | note | style | a public function has no return annotation |
-| strict | `tx0/python:module-name-style` | note | style | a file's name is not a lowercase module name |
-| strict | `tx0/python:multiple-imports-per-line` | note | style | one `import` statement imports several modules |
-| strict | `tx0/python:multiple-statements-per-line` | note | style | several statements share one line, joined by `;` or after the colon of a compound statement |
-| strict | `tx0/python:needless-pass` | warning | style | `pass` stands in a block that has other statements |
-| strict | `tx0/python:negated-comparison` | note | style | `not` is applied to a comparison that has an operator for the opposite test |
-| strict | `tx0/python:none-comparison` | warning | style | a value is compared with `None` using `==` or `!=` |
-| strict | `tx0/python:object-base-class` | warning | style | a class names `object` as its base, which every class already has |
-| strict | `tx0/python:parameter-name-style` | note | style | a parameter's name does not follow the configured case style |
-| strict | `tx0/python:parenthesized-condition` | note | style | the condition of `if`, `elif` or `while`, or the value of `return`, is wrapped in parentheses that do nothing |
-| strict | `tx0/python:regex-repeated-spaces` | warning | style | a pattern holds a run of spaces that is hard to count |
-| strict | `tx0/python:regex-single-char-class` | warning | style | brackets in a pattern wrap one letter or digit, which matches the same without them |
-| strict | `tx0/python:regex-verbose-quantifier` | warning | style | a quantifier of a regular expression is written in a longer form than needed, or does nothing |
-| strict | `tx0/python:repeated-prefix-test` | note | style | `startswith` or `endswith` is called several times on one value, joined with `or` |
 | strict | `tx0/python:shadowed-builtin` | warning | smell | a variable hides a builtin of the same name |
-| strict | `tx0/python:skip-without-reason` | note | style | a test is skipped or marked as an expected failure without a reason |
-| strict | `tx0/python:tab-indentation` | note | style | a line is indented with tabs |
 | strict | `tx0/python:todo-comment` | note | maintainability | a comment marks unfinished work with `TODO`, `FIXME` or `XXX` |
-| strict | `tx0/python:too-many-locals` | warning | maintainability | a function binds more local variables than the configured limit |
-| strict | `tx0/python:too-many-parameters` | warning | maintainability | a function takes more parameters than the limit |
-| strict | `tx0/python:too-many-returns` | warning | maintainability | a function has more `return` statements than the limit |
-| strict | `tx0/python:undocumented-class` | note | style | a public class has no docstring |
-| strict | `tx0/python:undocumented-function` | note | style | a public function or method has no docstring |
-| strict | `tx0/python:undocumented-module` | note | style | a module has no docstring |
-| strict | `tx0/python:vague-test-assertion` | note | style | `assertTrue` or `assertFalse` tests a comparison that a specific assertion would report better |
-| strict | `tx0/python:variable-name-style` | note | style | a local variable's name does not follow the configured case style |
-| strict | `tx0/python:whitespace-at-line-end` | note | style | a line ends in spaces or tabs |
+| all | `tx0/python:ambiguous-name` | warning | style | a variable, parameter, function or class is named `l`, `O` or `I` |
+| all | `tx0/python:any-annotation` | note | style | a parameter or return value is annotated with `Any`, which turns type checking off for it |
+| all | `tx0/python:bool-literal-comparison` | note | style | a value is compared with `True` or `False` using `==` or `!=` |
+| all | `tx0/python:boolean-return-if` | note | style | an `if` returns `True` in one branch and `False` in the other, instead of returning the condition |
+| all | `tx0/python:class-attribute-naming` | note | style | a name assigned in a class body follows neither the configured style nor `UPPER_CASE` |
+| all | `tx0/python:class-naming` | note | style | the name of a class does not follow the configured case style |
+| all | `tx0/python:collapsible-if` | warning | style | an `if` holds only another `if`, and the two conditions can be joined |
+| all | `tx0/python:complex-class` | warning | maintainability | the methods of a class together have more paths than the configured limit |
+| all | `tx0/python:complex-condition` | warning | maintainability | an expression joins more conditions with `and` and `or` than the limit |
+| all | `tx0/python:conditional-inside-conditional` | warning | style | a ternary `x if c else y` holds another ternary |
+| all | `tx0/python:copying-comprehension` | warning | style | a list or set comprehension only copies the items of an iterable |
+| all | `tx0/python:cyclomatic-complexity` | warning | maintainability | a function has more independent paths than the limit |
+| all | `tx0/python:deep-nesting` | warning | maintainability | control statements are nested deeper than the limit |
+| all | `tx0/python:default-fixture-scope` | note | style | a pytest fixture is given `scope="function"`, which is already the default |
+| all | `tx0/python:django-model-without-str` | note | style | a Django model defines no `__str__`, so the admin and shell show it as `Model object (1)` |
+| all | `tx0/python:double-negation` | warning | style | `not` or `~` is applied twice in a row |
+| all | `tx0/python:empty-collection-call` | note | style | `dict()`, `list()` or `tuple()` is called without arguments where a display is shorter |
+| all | `tx0/python:exception-name-suffix` | note | style | an exception class's name does not end in `Error`, `Exception` or `Warning` |
+| all | `tx0/python:explicit-super-arguments` | note | style | `super` is given the class and instance that Python 3 fills in on its own |
+| all | `tx0/python:fstring-without-placeholders` | warning | style | an f-string has no replacement fields |
+| all | `tx0/python:function-naming` | note | style | the name of a function does not follow the configured case style |
+| all | `tx0/python:identical-functions` | warning | maintainability | two functions of a file have the same body |
+| all | `tx0/python:jump-at-block-end` | warning | style | a bare `return` ends a function, or `continue` ends a loop body, where control goes anyway |
+| all | `tx0/python:lambda-assignment` | note | style | a lambda is assigned to a name where a `def` would give it that name |
+| all | `tx0/python:late-module-import` | note | style | a module-level import comes after other code |
+| all | `tx0/python:legacy-typing-generic` | note | style | an annotation uses `typing.List`, `Dict` or another alias where the builtin type takes parameters |
+| all | `tx0/python:legacy-union-syntax` | note | style | an annotation uses `Optional[X]` or `Union[X, Y]` where `X \| None` and `X \| Y` say the same |
+| all | `tx0/python:length-test-against-zero` | note | style | the length of a value is compared with zero where its truth value says the same |
+| all | `tx0/python:long-file` | warning | maintainability | a module has more lines of code than the limit |
+| all | `tx0/python:long-function` | warning | maintainability | a function exceeds the configured count of code lines |
+| all | `tx0/python:long-line` | note | style | a line is wider than the configured number of characters |
+| all | `tx0/python:loop-yield-delegation` | note | style | a `for` loop only yields each item of an iterable, which `yield from` does directly |
+| all | `tx0/python:method-naming` | note | style | the name of a method does not follow the configured case style |
+| all | `tx0/python:missing-final-newline` | note | style | a file does not end with a line break |
+| all | `tx0/python:missing-parameter-annotation` | note | style | a parameter of a public function has no annotation |
+| all | `tx0/python:missing-return-annotation` | note | style | a public function has no return annotation |
+| all | `tx0/python:module-naming` | note | style | a file's name is not a lowercase module name |
+| all | `tx0/python:multiple-imports-per-line` | note | style | one `import` statement imports several modules |
+| all | `tx0/python:multiple-statements-per-line` | note | style | several statements share one line, joined by `;` or after the colon of a compound statement |
+| all | `tx0/python:needless-pass` | warning | style | `pass` stands in a block that has other statements |
+| all | `tx0/python:negated-comparison` | note | style | `not` is applied to a comparison that has an operator for the opposite test |
+| all | `tx0/python:nesting-weighted-complexity` | warning | maintainability | a function's branches and loops, weighted by how deep they nest, exceed the configured limit |
+| all | `tx0/python:none-comparison` | warning | style | a value is compared with `None` using `==` or `!=` |
+| all | `tx0/python:object-base-class` | warning | style | a class names `object` as its base, which every class already has |
+| all | `tx0/python:parameter-naming` | note | style | a parameter's name does not follow the configured case style |
+| all | `tx0/python:parenthesized-condition` | note | style | the condition of `if`, `elif` or `while`, or the value of `return`, is wrapped in parentheses that do nothing |
+| all | `tx0/python:regex-repeated-spaces` | warning | style | a pattern holds a run of spaces that is hard to count |
+| all | `tx0/python:regex-single-char-class` | warning | style | brackets in a pattern wrap one letter or digit, which matches the same without them |
+| all | `tx0/python:regex-verbose-quantifier` | warning | style | a quantifier of a regular expression is written in a longer form than needed, or does nothing |
+| all | `tx0/python:repeated-prefix-test` | note | style | `startswith` or `endswith` is called several times on one value, joined with `or` |
+| all | `tx0/python:repeated-string-literal` | note | maintainability | the same string literal is written several times in one file |
+| all | `tx0/python:skip-without-reason` | note | style | a test is skipped or marked as an expected failure without a reason |
+| all | `tx0/python:tab-indentation` | note | style | a line is indented with tabs |
+| all | `tx0/python:too-many-fields` | warning | maintainability | the methods of a class assign more attributes of `self` than the configured limit |
+| all | `tx0/python:too-many-locals` | warning | maintainability | a function binds more local variables than the configured limit |
+| all | `tx0/python:too-many-parameters` | warning | maintainability | a function takes more parameters than the limit |
+| all | `tx0/python:too-many-returns` | warning | maintainability | a function has more `return` statements than the limit |
+| all | `tx0/python:undocumented-class` | note | style | a public class has no docstring |
+| all | `tx0/python:undocumented-function` | note | style | a public function or method has no docstring |
+| all | `tx0/python:undocumented-module` | note | style | a module has no docstring |
+| all | `tx0/python:vague-test-assertion` | note | style | `assertTrue` or `assertFalse` tests a comparison that a specific assertion would report better |
+| all | `tx0/python:variable-naming` | note | style | a local variable's name does not follow the configured case style |
+| all | `tx0/python:whitespace-at-line-end` | note | style | a line ends in spaces or tabs |
 
 ## JavaScript and TypeScript
 

@@ -19,7 +19,7 @@ impl RepeatedPrefixTest {
     pub(crate) fn new() -> Self {
         Self(info(
             "repeated-prefix-test",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "`startswith` or `endswith` is called several times on one value, joined with `or`",

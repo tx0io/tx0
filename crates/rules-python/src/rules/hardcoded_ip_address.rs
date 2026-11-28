@@ -18,9 +18,9 @@ impl HardcodedIpAddress {
         Self(info(
             "hardcoded-ip-address",
             Tier::Strict,
-            Level::Note,
-            &["security"],
-            "an IP address is written in the source",
+            Level::Warning,
+            &["security", "cwe-547"],
+            "an IP address is written into the source as a string literal",
         ))
     }
 }

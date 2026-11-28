@@ -19,7 +19,7 @@ impl TooManyParameters {
     pub(crate) fn new() -> Self {
         Self(limited(
             "too-many-parameters",
-            Tier::Strict,
+            Tier::All,
             "a function takes more parameters than the limit",
             "max",
             7,

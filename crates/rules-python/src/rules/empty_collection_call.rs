@@ -17,7 +17,7 @@ impl EmptyCollectionCall {
     pub(crate) fn new() -> Self {
         Self(info(
             "empty-collection-call",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "`dict()`, `list()` or `tuple()` is called without arguments where a display is shorter",

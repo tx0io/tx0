@@ -36,6 +36,9 @@ impl Rule for DjangoFormAllFields {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
+        if !crate::api::imports_package(cx, "django") && !crate::api::imports_package(cx, "rest_framework") {
+            return;
+        }
         for class in cx.nodes_of(CLASS_DEF) {
             let model_form = class.child(ARG_LIST).is_some_and(|args| {
                 args.children()

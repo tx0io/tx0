@@ -17,7 +17,7 @@ impl LegacyTypingGeneric {
     pub(crate) fn new() -> Self {
         Self(info(
             "legacy-typing-generic",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "an annotation uses `typing.List`, `Dict` or another alias where the builtin type takes parameters",

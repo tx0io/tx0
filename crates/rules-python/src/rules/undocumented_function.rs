@@ -20,7 +20,7 @@ impl UndocumentedFunction {
     pub(crate) fn new() -> Self {
         Self(info(
             "undocumented-function",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "a public function or method has no docstring",

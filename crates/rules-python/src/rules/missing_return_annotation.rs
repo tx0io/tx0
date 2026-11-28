@@ -19,7 +19,7 @@ impl MissingReturnAnnotation {
     pub(crate) fn new() -> Self {
         Self(info(
             "missing-return-annotation",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "a public function has no return annotation",

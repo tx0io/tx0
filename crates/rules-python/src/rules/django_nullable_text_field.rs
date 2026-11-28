@@ -36,6 +36,9 @@ impl Rule for DjangoNullableTextField {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
+        if !crate::api::imports_package(cx, "django") {
+            return;
+        }
         for call in cx.nodes_of(CALL_EXPR) {
             let Some(callee) = call.first_child() else { continue };
             let text = callee.text();

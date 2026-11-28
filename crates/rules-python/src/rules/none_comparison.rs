@@ -18,7 +18,7 @@ impl NoneComparison {
     pub(crate) fn new() -> Self {
         Self(info(
             "none-comparison",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a value is compared with `None` using `==` or `!=`",

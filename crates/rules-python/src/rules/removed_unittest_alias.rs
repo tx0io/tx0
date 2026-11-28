@@ -37,6 +37,9 @@ impl Rule for RemovedUnittestAlias {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
+        if !crate::api::imports_package(cx, "unittest") && !crate::api::imports_package(cx, "django") {
+            return;
+        }
         let mut defined: Option<Vec<&[u8]>> = None;
         for call in cx.nodes_of(CALL_EXPR) {
             let Some((receiver, name)) = crate::api::method_call(call) else { continue };

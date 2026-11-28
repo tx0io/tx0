@@ -18,7 +18,7 @@ impl FstringWithoutPlaceholders {
     pub(crate) fn new() -> Self {
         Self(info(
             "fstring-without-placeholders",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "an f-string has no replacement fields",

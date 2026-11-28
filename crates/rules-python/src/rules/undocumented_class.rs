@@ -16,7 +16,7 @@ impl UndocumentedClass {
     pub(crate) fn new() -> Self {
         Self(info(
             "undocumented-class",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "a public class has no docstring",

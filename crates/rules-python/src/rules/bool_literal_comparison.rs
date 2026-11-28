@@ -16,7 +16,7 @@ impl BoolLiteralComparison {
     pub(crate) fn new() -> Self {
         Self(info(
             "bool-literal-comparison",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "a value is compared with `True` or `False` using `==` or `!=`",

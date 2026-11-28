@@ -17,7 +17,7 @@ impl CopyingComprehension {
     pub(crate) fn new() -> Self {
         Self(info(
             "copying-comprehension",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a list or set comprehension only copies the items of an iterable",

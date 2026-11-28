@@ -5,9 +5,9 @@ use std::fmt::Write as _;
 use common::example;
 
 #[test]
-fn tangled_function() {
+fn nesting_weighted_complexity() {
     example(
-        "tangled-function",
+        "nesting-weighted-complexity",
         r#"
 def tangled(rows, log):  # want "`tangled` has a nesting-weighted complexity of 26, more than 25"
     for row in rows:
@@ -90,7 +90,7 @@ def show(name, items, width):
 }
 
 #[test]
-fn many_instance_attributes() {
+fn too_many_fields() {
     let mut text = String::from(
         "class Wide:  # want \"`Wide` has 16 instance attributes, more than 15\"\n    def __init__(self):\n",
     );
@@ -98,5 +98,5 @@ fn many_instance_attributes() {
         let _ = writeln!(text, "        self.a{i} = {i}");
     }
     text.push_str("\n    def reset(this):\n        this.extra = 0\n        this.a1 = 1\n        other.b = 2\n\n\nclass Narrow:\n    def __init__(self):\n        self.a = 1\n");
-    example("many-instance-attributes", &text);
+    example("too-many-fields", &text);
 }

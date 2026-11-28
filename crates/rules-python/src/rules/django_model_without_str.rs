@@ -15,7 +15,7 @@ impl DjangoModelWithoutStr {
     pub(crate) fn new() -> Self {
         Self(info(
             "django-model-without-str",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "a Django model defines no `__str__`, so the admin and shell show it as `Model object (1)`",
@@ -35,6 +35,9 @@ impl Rule for DjangoModelWithoutStr {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
+        if !crate::api::imports_package(cx, "django") {
+            return;
+        }
         for class in cx.nodes_of(CLASS_DEF) {
             let model = class
                 .child(ARG_LIST)

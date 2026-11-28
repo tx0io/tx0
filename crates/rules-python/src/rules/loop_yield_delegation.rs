@@ -17,7 +17,7 @@ impl LoopYieldDelegation {
     pub(crate) fn new() -> Self {
         Self(info(
             "loop-yield-delegation",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "a `for` loop only yields each item of an iterable, which `yield from` does directly",

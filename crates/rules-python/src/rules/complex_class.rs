@@ -15,7 +15,7 @@ impl ComplexClass {
     pub(crate) fn new() -> Self {
         Self(info_with(
             "complex-class",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["maintainability"],
             "the methods of a class together have more paths than the configured limit",

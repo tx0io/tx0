@@ -42,7 +42,7 @@ impl Rule for LxmlEntityExpansion {
         for call in cx.nodes_of(CALL_EXPR) {
             if call.first_child().is_none_or(|c| {
                 !matches!(
-                    c.text().rsplit(|&b| b == b'.').next(),
+                    c.last_token().map(tx0_syntax::SyntaxToken::text),
                     Some(b"XMLParser" | b"parse" | b"fromstring" | b"XML")
                 )
             }) {

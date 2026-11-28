@@ -18,7 +18,7 @@ impl SubprocessRunUnchecked {
         Self(info(
             "subprocess-run-unchecked",
             Tier::Strict,
-            Level::Note,
+            Level::Warning,
             &["bug"],
             "`subprocess.run` is called without `check`, so a failing command goes unnoticed",
         ))
