@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "tx0": {
+      "command": "tx0",
+      "args": ["mcp"]
+    }
+  }
+}

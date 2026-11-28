@@ -487,11 +487,11 @@ fn init_shows_the_configuration_for_agents_without_writing_on_a_dry_run() {
     let run = project.tx0(&["init", "--agents", "--client", "claude", "--dry-run"]);
     assert_eq!(run.code, Some(0), "{run:?}");
     for part in [
-        "would change .claude/settings.json",
+        "+++ b/.claude/settings.json",
         "\"PostToolUse\"",
         "\"command\": \"tx0 hook\"",
         "\"command\": \"tx0 hook --before\"",
-        "would change .mcp.json",
+        "+++ b/.mcp.json",
         "\"mcpServers\"",
         "## Static analysis with tx0",
         "check_changed",

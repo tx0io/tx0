@@ -10,17 +10,19 @@ tx0 init --agents
 ```
 
 finds the agents installed on the machine or configured in the project and writes their
-configuration. `--client NAME` (repeatable) names them instead, `--dry-run` shows the
-changes as a diff and writes nothing, and `--user` also changes files in the home directory,
-which are otherwise only listed. A second run changes nothing. Existing settings are kept:
-JSON members are added, hook entries are appended only when no entry runs the same `tx0`
-command, TOML tables and YAML keys are added only when missing, and the Markdown section
-between `<!-- tx0:begin -->` and `<!-- tx0:end -->` replaces its earlier version. A JSON file
-with comments is not changed; tx0 prints what to add by hand.
+configuration. It is `tx0 setup` limited to the coding agents, so `tx0 setup --undo` takes
+it back; [setup.md](setup.md) describes setup. `--client NAME` (repeatable) names the agents
+instead, `--dry-run` shows the changes as a diff and writes nothing, and `--user` also
+changes files outside the repository, which are otherwise only listed. A second run changes
+nothing. Existing settings are kept: JSON entries are inserted as text, so comments and
+layout stay, an entry that exists is left as it is, hook entries are added only when no
+entry runs the same `tx0` command, TOML tables and YAML keys are added only when missing,
+and the Markdown section between `<!-- tx0:begin -->` and `<!-- tx0:end -->` replaces its
+earlier version. A file that cannot be read is not changed; tx0 prints what to add by hand.
 
 | Client | `--client` | Files |
 |---|---|---|
-| Claude Code | `claude` | `.claude/settings.json` (hooks before and after edits), `.mcp.json`, `CLAUDE.md` |
+| Claude Code | `claude` | `.claude/settings.json` (hooks before and after edits), `.mcp.json`, `.claude/skills/tx0/SKILL.md`, `CLAUDE.md` (unless it points to AGENTS.md) |
 | Codex CLI | `codex` | `~/.codex/config.toml` (with `--user`) |
 | Cursor | `cursor` | `.cursor/mcp.json`, `.cursor/rules/tx0.mdc` |
 | Gemini CLI | `gemini` | `.gemini/settings.json` (tool server, hooks before and after edits, AGENTS.md as context) |

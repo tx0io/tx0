@@ -22,6 +22,7 @@ mod explain;
 mod fix;
 mod gate;
 mod introduced;
+mod jsonc;
 mod last;
 mod live;
 pub mod lsp;
@@ -33,6 +34,7 @@ mod remote;
 mod report;
 mod reuse;
 mod session;
+mod setup;
 mod suppress;
 mod ui;
 
@@ -105,13 +107,20 @@ commands:
     --block C            the least certainty that blocks: high (default), medium or low;
                          less certain findings are hints
     --budget N           the tokens the report may take (default 1500)
+  setup                  set tx0 up for the agents, CI, pre-commit tools and editors found
+                         in the repository: shows a plan, then writes it
+    --yes, --dry-run     apply without asking; print the changes and write nothing
+    --client NAME        set up this coding agent instead of those found; may be repeated
+    --undo               take back what setup wrote
+  doctor                 check the setup: binary, configuration, tool server, hook, cache,
+                         daemon
   init [PATH]            write a commented tx0.toml
-  init --agents          configure the coding agents found on this machine or in the
-                         project: hooks, tool server and a section of AGENTS.md
+  init --agents          tx0 setup --yes for the coding agents only; files outside the
+                         repository are changed only with --user
     --client NAME        configure this client instead: claude, codex, cursor, gemini,
                          copilot, cline, windsurf, zed or aider; may be repeated
     --dry-run            show the changes as a diff and write nothing
-    --user               also change files in the home directory
+    --user               also change files outside the repository
   rules [PATH] [--path FILE]
                          list the rules, and whether each runs on FILE
   status [PATH]          refresh the index of PATH and show what changed since the last run
@@ -317,7 +326,10 @@ fn command(args: &[&str], context: &Context, out: &mut dyn Write) -> Result<(), 
     let context = context.clone();
     let write = |r: io::Result<()>| r.map_err(|e| Error::Io(PathBuf::from("<output>"), e));
     match args {
+        [] if setup::offer(out)? => Ok(()),
         [] | ["help" | "--help" | "-h"] => write(out.write_all(USAGE.as_bytes())),
+        ["setup", rest @ ..] => setup::run(rest, out),
+        ["doctor", rest @ ..] => setup::doctor::run(rest, &context, out),
         ["--version"] => write(writeln!(out, "tx0 {}", env!("CARGO_PKG_VERSION"))),
         ["check", rest @ ..] => {
             let mut rest = rest.to_vec();
@@ -383,13 +395,9 @@ fn command(args: &[&str], context: &Context, out: &mut dyn Write) -> Result<(), 
         ["init", rest @ ..] => {
             let mut rest = rest.to_vec();
             if take_flag(&mut rest, "--agents") {
-                let options = agents::InitOptions {
-                    clients: take_all(&mut rest, "--client")?,
-                    dry_run: take_flag(&mut rest, "--dry-run"),
-                    user: take_flag(&mut rest, "--user"),
-                };
-                let target = Target::find(&paths(&rest)?, None)?;
-                agents::init(&target.root, &options, out)
+                let clients = take_all(&mut rest, "--client")?;
+                let (dry_run, user) = (take_flag(&mut rest, "--dry-run"), take_flag(&mut rest, "--user"));
+                setup::agents(&Target::find(&paths(&rest)?, None)?.root, &clients, dry_run, user, out)
             } else {
                 init(&canonical(&one_path(&rest)?)?, out)
             }
@@ -1067,7 +1075,7 @@ fn init(root: &Path, out: &mut dyn Write) -> Result<(), Error> {
     }
     write!(
         out,
-        "\nnext:\n  tx0 check                  check the tree\n  tx0 check --since main     only findings that are new since main\n\neditors: run `tx0 lsp` as the language server\nagents:  add `tx0 mcp` as a tool server, for example `claude mcp add tx0 -- tx0 mcp`;\n         `tx0 init --agents` configures the coding agents it finds\n"
+        "\nnext:\n  tx0 check                  check the tree\n  tx0 check --since main     only findings that are new since main\n\neditors: run `tx0 lsp` as the language server\nagents:  add `tx0 mcp` as a tool server, for example `claude mcp add tx0 -- tx0 mcp`;\n         `tx0 setup` configures the coding agents it finds\n"
     )
     .map_err(output)
 }

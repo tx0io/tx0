@@ -444,8 +444,7 @@ fn init_configures_every_client_with_valid_files_and_runs_twice_without_change()
     let dry = project.tx0(&[&args[..], &["--dry-run"]].concat());
     assert_eq!(dry.code, Some(0), "{dry:?}");
     assert!(
-        dry.stdout.contains("would change .mcp.json")
-            && dry.stdout.ends_with("nothing written (--dry-run)\n"),
+        dry.stdout.contains("+++ b/.mcp.json") && dry.stdout.ends_with("Nothing was written (--dry-run).\n"),
         "{}",
         dry.stdout
     );
@@ -505,7 +504,8 @@ fn init_configures_every_client_with_valid_files_and_runs_twice_without_change()
 
     let again = project.tx0(&args);
     assert_eq!(again.code, Some(0));
-    assert!(!again.stdout.contains("  wrote ") && !again.stdout.contains("  changed "), "{}", again.stdout);
+    assert!(!again.stdout.contains("\ncreated ") && !again.stdout.contains("\nchanged "), "{}", again.stdout);
+    assert!(again.stdout.contains("already set up: "), "{}", again.stdout);
 }
 
 #[test]
@@ -516,8 +516,14 @@ fn init_detects_clients_and_leaves_the_home_directory_alone_by_default() {
     std::fs::create_dir_all(project.root().join(".cursor")).unwrap();
     let run: Run = project.command().args(["init", "--agents"]).env("PATH", "").output().unwrap().into();
     assert_eq!(run.code, Some(0), "{run:?}");
-    assert!(run.stdout.starts_with("configuring tx0 for Codex CLI, Cursor\n"), "{}", run.stdout);
-    assert!(run.stdout.contains("skipped ~/.codex/config.toml"), "{}", run.stdout);
+    assert!(run.stdout.contains(" · Codex CLI, Cursor\n"), "{}", run.stdout);
+    assert!(
+        run.stdout.contains(
+            "~/.codex/config.toml (tool server `tx0 mcp`) is outside the repository; run with --user"
+        ),
+        "{}",
+        run.stdout
+    );
     assert!(!home.join(".codex/config.toml").exists());
     assert!(project.root().join(".cursor/mcp.json").exists());
     assert!(project.root().join("AGENTS.md").exists());
@@ -528,11 +534,17 @@ fn init_detects_clients_and_leaves_the_home_directory_alone_by_default() {
 
     let bare = Project::new();
     let none: Run = bare.command().args(["init", "--agents"]).env("PATH", "").output().unwrap().into();
-    assert!(none.stdout.starts_with("no coding agent found; name one with --client"), "{}", none.stdout);
+    assert!(none.stdout.contains("no coding agent found; name one with --client"), "{}", none.stdout);
+    let commented = Project::new();
+    commented.write(".zed/settings.json", "{\n  // my settings\n  \"theme\": \"One\"\n}\n");
+    let kept = commented.tx0(&["init", "--agents", "--client", "zed"]);
+    assert_eq!(kept.code, Some(0), "{kept:?}");
+    let zed = commented.read(".zed/settings.json");
+    assert!(zed.contains("// my settings") && zed.contains("\"context_servers\""), "{zed}");
     let broken = Project::new();
-    broken.write(".zed/settings.json", "{\n  // my settings\n  \"theme\": \"One\"\n}\n");
-    let kept = broken.tx0(&["init", "--agents", "--client", "zed"]);
-    assert!(kept.stdout.contains("not changed .zed/settings.json: it is not plain JSON"), "{}", kept.stdout);
-    assert!(kept.stdout.contains("\"context_servers\""), "what to add by hand: {}", kept.stdout);
-    assert!(broken.read(".zed/settings.json").contains("// my settings"));
+    broken.write(".zed/settings.json", "{ \"theme\": ");
+    let left = broken.tx0(&["init", "--agents", "--client", "zed"]);
+    assert!(left.stdout.contains("is not valid JSON"), "{}", left.stdout);
+    assert!(left.stdout.contains("\"context_servers\""), "what to add by hand: {}", left.stdout);
+    assert_eq!(broken.read(".zed/settings.json"), "{ \"theme\": ");
 }
