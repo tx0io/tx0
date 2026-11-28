@@ -1,0 +1,366 @@
+//! The rules about request input reaching dangerous calls and about weak settings.
+
+mod common;
+
+use common::example;
+
+#[test]
+fn sql_from_request() {
+    example(
+        "sql-from-request",
+        r#"<?php
+function find($db, $pdo, $wpdb)
+{
+    $a = mysqli_query($db, "SELECT * FROM users WHERE id = $_GET[id]"); // want "request input from `$_GET` reaches the SQL query"
+    $name = $_POST['name'];
+    $sql = 'SELECT * FROM users WHERE name = \'' . $name . '\'';
+    $b = $pdo->query($sql); // want "request input from `$_POST` reaches the SQL query"
+    $c = $wpdb->get_results($wpdb->prepare('SELECT * FROM t WHERE id = %d', $_GET['id']));
+    $id = (int) $_GET['id'];
+    $d = $pdo->query("SELECT * FROM t WHERE id = $id");
+    $e = $pdo->query('SELECT 1');
+    return [$a, $b, $c, $d, $e];
+}
+
+function framework($request, $db)
+{
+    return $db->whereRaw('name = ' . $request->input('name')); // want "request input from `$request->input('name')` reaches the SQL query"
+}
+"#,
+    );
+}
+
+#[test]
+fn command_from_request() {
+    example(
+        "command-from-request",
+        r#"<?php
+function convert()
+{
+    system('convert ' . $_GET['file']); // want "request input from `$_GET` reaches the shell command"
+    $out = `ls {$_POST['dir']}`; // want "request input from `$_POST` reaches the shell command"
+    exec('convert ' . escapeshellarg($_GET['file']));
+    return $out;
+}
+"#,
+    );
+}
+
+#[test]
+fn code_from_request() {
+    example(
+        "code-from-request",
+        r#"<?php
+function run()
+{
+    eval($_POST['code']); // want "request input from `$_POST` reaches the code to run"
+    $action = $_GET['action'];
+    call_user_func($action); // want "request input from `$_GET` reaches the code to run"
+    $_REQUEST['f'](); // want "request input from `$_REQUEST` reaches the code to run"
+    $allowed = ['a' => 'list_items'];
+    call_user_func($allowed['a']);
+}
+"#,
+    );
+}
+
+#[test]
+fn include_from_request() {
+    example(
+        "include-from-request",
+        r#"<?php
+$page = $_GET['page'];
+include $page . '.php'; // want "request input from `$_GET` reaches the included file"
+require __DIR__ . '/config.php';
+include_once basename($_GET['page']) . '.php';
+"#,
+    );
+}
+
+#[test]
+fn unserialize_from_request() {
+    example(
+        "unserialize-from-request",
+        r#"<?php
+function cart()
+{
+    $items = unserialize($_COOKIE['cart']); // want "request input from `$_COOKIE` reaches the unserialized data"
+    $saved = unserialize(file_get_contents('cache.dat'));
+    return [$items, $saved];
+}
+"#,
+    );
+}
+
+#[test]
+fn echo_request_input() {
+    example(
+        "echo-request-input",
+        r#"<?php
+function greet()
+{
+    echo 'Hello ' . $_GET['name']; // want "request input from `$_GET` reaches the page"
+    echo htmlspecialchars($_GET['name']);
+    print $_SERVER['PHP_SELF']; // want "request input from `$_SERVER['PHP_SELF']` reaches the page"
+    echo $_SERVER['DOCUMENT_ROOT'];
+    $q = $_REQUEST['q'] ?? '';
+    echo "You searched for $q"; // want "request input from `$_REQUEST` reaches the page"
+    echo intval($_GET['n']);
+}
+?>
+<p><?= $_POST['comment'] ?></p> // want "request input from `$_POST` reaches the page"
+"#,
+    );
+}
+
+#[test]
+fn redirect_from_request() {
+    example(
+        "redirect-from-request",
+        r#"<?php
+function back()
+{
+    header('Location: ' . $_GET['next']); // want "request input from `$_GET` reaches the redirect"
+    header('Location: /home');
+    exit;
+}
+"#,
+    );
+}
+
+#[test]
+fn path_from_request() {
+    example(
+        "path-from-request",
+        r#"<?php
+function download()
+{
+    readfile('uploads/' . $_GET['file']); // want "request input from `$_GET` reaches the file path or URL"
+    readfile('uploads/' . basename($_GET['file']));
+    $ch = curl_init($_POST['url']); // want "request input from `$_POST` reaches the file path or URL"
+    return $ch;
+}
+"#,
+    );
+}
+
+#[test]
+fn regex_from_request() {
+    example(
+        "regex-from-request",
+        r#"<?php
+function search($text)
+{
+    $a = preg_match('/' . $_GET['q'] . '/', $text); // want "request input from `$_GET` reaches the pattern"
+    $b = preg_match('/' . preg_quote($_GET['q'], '/') . '/', $text);
+    return $a + $b;
+}
+"#,
+    );
+}
+
+#[test]
+fn variables_from_request() {
+    example(
+        "variables-from-request",
+        r#"<?php
+function setup($defaults)
+{
+    extract($_POST); // want "request input from `$_POST` reaches variable names"
+    extract($defaults);
+    $$_GET['name'] = 1; // want "request input from `$_GET` reaches variable names"
+}
+"#,
+    );
+}
+
+#[test]
+fn tls_verification_disabled() {
+    example(
+        "tls-verification-disabled",
+        r#"<?php
+function fetch($url)
+{
+    $ch = curl_init($url);
+    curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false); // want "`CURLOPT_SSL_VERIFYPEER` turns off certificate verification"
+    curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 0); // want "`CURLOPT_SSL_VERIFYHOST` turns off certificate verification"
+    curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
+    $context = stream_context_create(['ssl' => [
+        'verify_peer' => false, // want "`verify_peer` turns off certificate verification"
+        'verify_peer_name' => true,
+    ]]);
+    $client = new Client(['verify' => false]); // want "`verify` turns off certificate verification"
+    return [$ch, $context, $client];
+}
+"#,
+    );
+}
+
+#[test]
+fn weak_password_hash() {
+    example(
+        "weak-password-hash",
+        r#"<?php
+function store($password, $file)
+{
+    $a = md5($password); // want "a password is hashed with md5"
+    $b = hash('sha1', $password . 'salt'); // want "a password is hashed with sha1"
+    $c = md5_file($file);
+    $d = sha1($file);
+    $e = password_hash($password, PASSWORD_DEFAULT);
+    return [$a, $b, $c, $d, $e];
+}
+"#,
+    );
+}
+
+#[test]
+fn weak_cipher() {
+    example(
+        "weak-cipher",
+        r#"<?php
+function seal($data, $key, $iv)
+{
+    $a = openssl_encrypt($data, 'des-ede3-cbc', $key, 0, $iv); // want "the cipher `des-ede3-cbc` is weak"
+    $b = openssl_encrypt($data, 'aes-128-ecb', $key); // want "the cipher `aes-128-ecb` is weak"
+    $c = openssl_encrypt($data, 'aes-256-gcm', $key, 0, $iv, $tag);
+    return [$a, $b, $c];
+}
+"#,
+    );
+}
+
+#[test]
+fn predictable_secret() {
+    example(
+        "predictable-secret",
+        r#"<?php
+function tokens($user)
+{
+    $token = md5(uniqid()); // want "`$token` is made with `uniqid`, which is predictable"
+    $user->password = rand(100000, 999999); // want "`password` is made with `rand`, which is predictable"
+    $row = ['csrf_token' => mt_rand()]; // want "`csrf_token` is made with `mt_rand`, which is predictable"
+    $id = uniqid();
+    $safe = bin2hex(random_bytes(16));
+    return [$token, $row, $id, $safe];
+}
+"#,
+    );
+}
+
+#[test]
+fn hardcoded_credential() {
+    example(
+        "hardcoded-credential",
+        r#"<?php
+define('DB_PASSWORD', 'Xk9!p2Lq'); // want "`DB_PASSWORD` is set to a literal secret"
+$config = [
+    'api_key' => 'sk_live_51Hx', // want "`api_key` is set to a literal secret"
+    'password' => '',
+    'password_field' => 'pass',
+];
+$password = getenv('APP_PASSWORD');
+$db_password = 'hunter22'; // want "`db_password` is set to a literal secret"
+$secret = 'changeme';
+"#,
+    );
+}
+
+#[test]
+fn xml_external_entities() {
+    example(
+        "xml-external-entities",
+        r#"<?php
+function parse($xml)
+{
+    $doc = new DOMDocument();
+    $doc->loadXML($xml, LIBXML_NOENT | LIBXML_DTDLOAD); // want "`LIBXML_NOENT` substitutes external entities"
+    libxml_disable_entity_loader(false); // want "this turns the loading of external entities on"
+    return simplexml_load_string($xml);
+}
+"#,
+    );
+}
+
+#[test]
+fn world_writable_permission() {
+    example(
+        "world-writable-permission",
+        r#"<?php
+function prepare($file)
+{
+    chmod($file, 0777); // want "`chmod` sets the mode 777, which every user can write"
+    umask(0); // want "this `umask` lets new files be written by every user"
+    chmod($file, 0644);
+    umask(022);
+}
+"#,
+    );
+}
+
+#[test]
+fn debug_output() {
+    example(
+        "debug-output",
+        r#"<?php
+function show($user)
+{
+    var_dump($user); // want "`var_dump` prints debugging output"
+    print_r($user); // want "`print_r` prints debugging output"
+    $text = print_r($user, true);
+    phpinfo(); // want "`phpinfo` prints debugging output"
+    return $text;
+}
+"#,
+    );
+}
+
+#[test]
+fn errors_displayed() {
+    example(
+        "errors-displayed",
+        r#"<?php
+ini_set('display_errors', '1'); // want "error messages are printed into the page"
+ini_set('display_errors', '0');
+ini_set('log_errors', '1');
+"#,
+    );
+}
+
+#[test]
+fn any_origin_allowed() {
+    example(
+        "any-origin-allowed",
+        r#"<?php
+header('Access-Control-Allow-Origin: *'); // want "every origin may read this response"
+header('Access-Control-Allow-Origin: https://example.com');
+"#,
+    );
+}
+
+#[test]
+fn eval_call() {
+    example(
+        "eval-call",
+        r#"<?php
+function run($code)
+{
+    eval($code); // want "a string built at run time is run as PHP code"
+    eval('return 1;');
+}
+"#,
+    );
+}
+
+#[test]
+fn cookie_without_protection() {
+    example(
+        "cookie-without-protection",
+        r#"<?php
+setcookie('session', $id); // want "this cookie is set without both `secure` and `httponly`"
+setcookie('session', $id, ['secure' => true, 'httponly' => true, 'samesite' => 'Lax']);
+setcookie('session', $id, 0, '/', '', true, true);
+setcookie('theme', 'dark', ['expires' => 0]); // want "this cookie is set without both `secure` and `httponly`"
+"#,
+    );
+}

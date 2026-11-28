@@ -10,8 +10,12 @@ default-run = "xtask"
 
 [dependencies]
 tx0-c-rules.workspace = true
+tx0-php-rules.workspace = true
 tx0-go-rules.workspace = true
 tx0-java-rules.workspace = true
+tx0-rust-rules.workspace = true
+tx0-csharp-rules.workspace = true
+tx0-kotlin-rules.workspace = true
 tx0-python-rules.workspace = true
 tx0-ts-rules.workspace = true
 tx0-rule.workspace = true

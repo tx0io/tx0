@@ -42,8 +42,16 @@ pub(crate) fn server_checker() -> Checker {
 }
 
 fn packs() -> Vec<tx0_rule::LanguagePack> {
-    let mut packs =
-        vec![tx0_go_rules::pack(), tx0_python_rules::pack(), tx0_java_rules::pack(), tx0_c_rules::pack()];
+    let mut packs = vec![
+        tx0_go_rules::pack(),
+        tx0_python_rules::pack(),
+        tx0_java_rules::pack(),
+        tx0_c_rules::pack(),
+        tx0_php_rules::pack(),
+        tx0_rust_rules::pack(),
+        tx0_csharp_rules::pack(),
+        tx0_kotlin_rules::pack(),
+    ];
     packs.extend(tx0_ts_rules::packs());
     packs
 }

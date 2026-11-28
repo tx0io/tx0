@@ -1,0 +1,139 @@
+SOURCE_FILE 0..247
+  FUN_DECL 0..180
+    FUN_KW 0..3 "fun"
+    NAME 4..10
+      IDENT 4..10 "errors"
+    PARAM_LIST 10..12
+      L_PAREN 10..11 "("
+      R_PAREN 11..12 ")"
+    BLOCK 13..180
+      L_BRACE 13..14 "{"
+      PROPERTY_DECL 19..28
+        VAL_KW 19..22 "val"
+        NAME 23..24
+          IDENT 23..24 "x"
+        EQ 25..26 "="
+        LITERAL 27..28
+          INT_LITERAL 27..28 "1"
+      LITERAL 29..30
+        INT_LITERAL 29..30 "2"
+      PROPERTY_DECL 35..49
+        VAL_KW 35..38 "val"
+        NAME 39..40
+          IDENT 39..40 "y"
+        EQ 41..42 "="
+        PAREN_EXPR 43..49
+          L_PAREN 43..44 "("
+          BINARY_EXPR 44..47
+            LITERAL 44..45
+              INT_LITERAL 44..45 "1"
+            PLUS 46..47 "+"
+          R_PAREN 48..49 ")"
+      CALL_EXPR 54..65
+        NAME_REF 54..57
+          IDENT 54..57 "foo"
+        ARG_LIST 57..65
+          L_PAREN 57..58 "("
+          ARG 58..59
+            NAME_REF 58..59
+              IDENT 58..59 "a"
+          COMMA 59..60 ","
+          COMMA 61..62 ","
+          ARG 63..64
+            NAME_REF 63..64
+              IDENT 63..64 "b"
+          R_PAREN 64..65 ")"
+      PROPERTY_DECL 70..87
+        VAL_KW 70..73 "val"
+        NAME 74..75
+          IDENT 74..75 "s"
+        EQ 76..77 "="
+        STRING_TEMPLATE 78..87
+          STRING_LITERAL 78..87 "\"unclosed"
+      PROPERTY_DECL 92..103
+        VAL_KW 92..95 "val"
+        NAME 96..97
+          IDENT 96..97 "t"
+        EQ 98..99 "="
+        LITERAL 100..103
+          CHAR_LITERAL 100..103 "'ab"
+      WHEN_EXPR 108..150
+        WHEN_KW 108..112 "when"
+        WHEN_SUBJECT 113..116
+          L_PAREN 113..114 "("
+          NAME_REF 114..115
+            IDENT 114..115 "x"
+          R_PAREN 115..116 ")"
+        L_BRACE 117..118 "{"
+        WHEN_ENTRY 127..131
+          WHEN_CONDITION 127..128
+            LITERAL 127..128
+              INT_LITERAL 127..128 "1"
+          ARROW 129..131 "->"
+        WHEN_ENTRY 140..144
+          ARROW 140..142 "->"
+          LITERAL 143..144
+            INT_LITERAL 143..144 "2"
+        R_BRACE 149..150 "}"
+      IF_EXPR 155..178
+        IF_KW 155..157 "if"
+        L_PAREN 158..159 "("
+        CALL_EXPR 159..164
+          NAME_REF 159..160
+            IDENT 159..160 "x"
+          LAMBDA_EXPR 161..164
+            L_BRACE 161..162 "{"
+            R_BRACE 163..164 "}"
+        ERROR 169..172
+          VAL_KW 169..172 "val"
+        ERROR 173..174
+          IDENT 173..174 "z"
+        ERROR 175..176
+          EQ 175..176 "="
+        ERROR 177..178
+          INT_LITERAL 177..178 "3"
+      R_BRACE 179..180 "}"
+  CLASS_DECL 182..230
+    CLASS_KW 182..187 "class"
+    NAME 188..195
+      IDENT 188..195 "Missing"
+    COLON 196..197 ":"
+    SUPERTYPE_LIST 198..198
+    CLASS_BODY 198..230
+      L_BRACE 198..199 "{"
+      FUN_DECL 204..216
+        FUN_KW 204..207 "fun"
+        NAME 208..210
+          IDENT 208..210 "ok"
+        PARAM_LIST 210..212
+          L_PAREN 210..211 "("
+          R_PAREN 211..212 ")"
+        EQ 213..214 "="
+        LITERAL 215..216
+          INT_LITERAL 215..216 "1"
+      ERROR 221..222
+        R_PAREN 221..222 ")"
+      ERROR 223..228
+        IDENT 223..228 "stray"
+      R_BRACE 229..230 "}"
+  FUN_DECL 232..246
+    FUN_KW 232..235 "fun"
+    NAME 236..240
+      IDENT 236..240 "last"
+    PARAM_LIST 240..242
+      L_PAREN 240..241 "("
+      R_PAREN 241..242 ")"
+    EQ 243..244 "="
+    LITERAL 245..246
+      INT_LITERAL 245..246 "0"
+  EOF 247..247 ""
+error 29..30: a statement ends at a line break or `;`
+error 48..49: expression expected
+error 61..62: expression expected
+error 78..87: unclosed string
+error 100..103: unclosed character literal
+error 140..142: expression expected
+error 169..172: `)` expected
+error 198..199: type expected
+error 221..222: declaration expected
+error 223..228: declaration expected

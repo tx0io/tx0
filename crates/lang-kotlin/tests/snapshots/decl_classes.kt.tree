@@ -1,0 +1,644 @@
+SOURCE_FILE 0..1582
+  ANNOTATION 0..23
+    AT 0..1 "@"
+    FILE_KW 1..5 "file"
+    COLON 5..6 ":"
+    USER_TYPE 6..13
+      IDENT 6..13 "JvmName"
+    ARG_LIST 13..23
+      L_PAREN 13..14 "("
+      ARG 14..22
+        STRING_TEMPLATE 14..22
+          STRING_LITERAL 14..22 "\"Shapes\""
+      R_PAREN 22..23 ")"
+  PACKAGE_HEADER 25..51
+    PACKAGE_KW 25..32 "package"
+    QUALIFIED_NAME 33..51
+      IDENT 33..36 "com"
+      DOT 36..37 "."
+      IDENT 37..44 "example"
+      DOT 44..45 "."
+      IDENT 45..51 "shapes"
+  IMPORT_DIRECTIVE 53..74
+    IMPORT_KW 53..59 "import"
+    QUALIFIED_NAME 60..74
+      IDENT 60..66 "kotlin"
+      DOT 66..67 "."
+      IDENT 67..71 "math"
+      DOT 71..72 "."
+      IDENT 72..74 "PI"
+  IMPORT_DIRECTIVE 75..102
+    IMPORT_KW 75..81 "import"
+    QUALIFIED_NAME 82..100
+      IDENT 82..88 "kotlin"
+      DOT 88..89 "."
+      IDENT 89..100 "collections"
+    DOT 100..101 "."
+    STAR 101..102 "*"
+  IMPORT_DIRECTIVE 103..133
+    IMPORT_KW 103..109 "import"
+    QUALIFIED_NAME 110..124
+      IDENT 110..114 "java"
+      DOT 114..115 "."
+      IDENT 115..119 "util"
+      DOT 119..120 "."
+      IDENT 120..124 "Date"
+    IMPORT_ALIAS 125..133
+      AS_KW 125..127 "as"
+      NAME 128..133
+        IDENT 128..133 "JDate"
+  CLASS_DECL 135..182
+    MODIFIERS 135..141
+      SEALED_KW 135..141 "sealed"
+    INTERFACE_KW 142..151 "interface"
+    NAME 152..157
+      IDENT 152..157 "Shape"
+    CLASS_BODY 158..182
+      L_BRACE 158..159 "{"
+      PROPERTY_DECL 164..180
+        VAL_KW 164..167 "val"
+        NAME 168..172
+          IDENT 168..172 "area"
+        COLON 172..173 ":"
+        USER_TYPE 174..180
+          IDENT 174..180 "Double"
+      R_BRACE 181..182 "}"
+  CLASS_DECL 184..284
+    MODIFIERS 184..188
+      DATA_KW 184..188 "data"
+    CLASS_KW 189..194 "class"
+    NAME 195..201
+      IDENT 195..201 "Circle"
+    PRIMARY_CONSTRUCTOR 201..221
+      PARAM_LIST 201..221
+        L_PAREN 201..202 "("
+        PARAM 202..220
+          VAL_KW 202..205 "val"
+          NAME 206..212
+            IDENT 206..212 "radius"
+          COLON 212..213 ":"
+          USER_TYPE 214..220
+            IDENT 214..220 "Double"
+        R_PAREN 220..221 ")"
+    COLON 222..223 ":"
+    SUPERTYPE_LIST 224..229
+      SUPERTYPE 224..229
+        USER_TYPE 224..229
+          IDENT 224..229 "Shape"
+    CLASS_BODY 230..284
+      L_BRACE 230..231 "{"
+      PROPERTY_DECL 236..282
+        MODIFIERS 236..244
+          OVERRIDE_KW 236..244 "override"
+        VAL_KW 245..248 "val"
+        NAME 249..253
+          IDENT 249..253 "area"
+        PROPERTY_ACCESSOR 254..282
+          GET_KW 254..257 "get"
+          L_PAREN 257..258 "("
+          R_PAREN 258..259 ")"
+          EQ 260..261 "="
+          BINARY_EXPR 262..282
+            BINARY_EXPR 262..273
+              NAME_REF 262..264
+                IDENT 262..264 "PI"
+              STAR 265..266 "*"
+              NAME_REF 267..273
+                IDENT 267..273 "radius"
+            STAR 274..275 "*"
+            NAME_REF 276..282
+              IDENT 276..282 "radius"
+      R_BRACE 283..284 "}"
+  CLASS_DECL 286..334
+    MODIFIERS 286..302
+      ANNOTATION 286..296
+        AT 286..287 "@"
+        USER_TYPE 287..296
+          IDENT 287..296 "JvmInline"
+      VALUE_KW 297..302 "value"
+    CLASS_KW 303..308 "class"
+    NAME 309..315
+      IDENT 309..315 "Meters"
+    PRIMARY_CONSTRUCTOR 315..334
+      PARAM_LIST 315..334
+        L_PAREN 315..316 "("
+        PARAM 316..333
+          VAL_KW 316..319 "val"
+          NAME 320..325
+            VALUE_KW 320..325 "value"
+          COLON 325..326 ":"
+          USER_TYPE 327..333
+            IDENT 327..333 "Double"
+        R_PAREN 333..334 ")"
+  CLASS_DECL 336..524
+    MODIFIERS 336..340
+      ENUM_KW 336..340 "enum"
+    CLASS_KW 341..346 "class"
+    NAME 347..352
+      IDENT 347..352 "Color"
+    PRIMARY_CONSTRUCTOR 352..366
+      PARAM_LIST 352..366
+        L_PAREN 352..353 "("
+        PARAM 353..365
+          VAL_KW 353..356 "val"
+          NAME 357..360
+            IDENT 357..360 "rgb"
+          COLON 360..361 ":"
+          USER_TYPE 362..365
+            IDENT 362..365 "Int"
+        R_PAREN 365..366 ")"
+    CLASS_BODY 367..524
+      L_BRACE 367..368 "{"
+      ENUM_ENTRY 373..386
+        NAME 373..376
+          IDENT 373..376 "RED"
+        ARG_LIST 376..386
+          L_PAREN 376..377 "("
+          ARG 377..385
+            LITERAL 377..385
+              INT_LITERAL 377..385 "0xff0000"
+          R_PAREN 385..386 ")"
+      COMMA 386..387 ","
+      ENUM_ENTRY 392..457
+        NAME 392..397
+          IDENT 392..397 "GREEN"
+        ARG_LIST 397..407
+          L_PAREN 397..398 "("
+          ARG 398..406
+            LITERAL 398..406
+              INT_LITERAL 398..406 "0x00ff00"
+          R_PAREN 406..407 ")"
+        CLASS_BODY 408..457
+          L_BRACE 408..409 "{"
+          FUN_DECL 418..451
+            MODIFIERS 418..426
+              OVERRIDE_KW 418..426 "override"
+            FUN_KW 427..430 "fun"
+            NAME 431..439
+              IDENT 431..439 "describe"
+            PARAM_LIST 439..441
+              L_PAREN 439..440 "("
+              R_PAREN 440..441 ")"
+            EQ 442..443 "="
+            STRING_TEMPLATE 444..451
+              STRING_LITERAL 444..451 "\"green\""
+          R_BRACE 456..457 "}"
+      COMMA 457..458 ","
+      ENUM_ENTRY 463..477
+        NAME 463..467
+          IDENT 463..467 "BLUE"
+        ARG_LIST 467..477
+          L_PAREN 467..468 "("
+          ARG 468..476
+            LITERAL 468..476
+              INT_LITERAL 468..476 "0x0000ff"
+          R_PAREN 476..477 ")"
+      SEMICOLON 477..478 ";"
+      FUN_DECL 484..522
+        MODIFIERS 484..488
+          OPEN_KW 484..488 "open"
+        FUN_KW 489..492 "fun"
+        NAME 493..501
+          IDENT 493..501 "describe"
+        PARAM_LIST 501..503
+          L_PAREN 501..502 "("
+          R_PAREN 502..503 ")"
+        EQ 504..505 "="
+        CALL_EXPR 506..522
+          DOT_EXPR 506..520
+            NAME_REF 506..510
+              IDENT 506..510 "name"
+            DOT 510..511 "."
+            IDENT 511..520 "lowercase"
+          ARG_LIST 520..522
+            L_PAREN 520..521 "("
+            R_PAREN 521..522 ")"
+      R_BRACE 523..524 "}"
+  CLASS_DECL 526..1010
+    MODIFIERS 526..534
+      ABSTRACT_KW 526..534 "abstract"
+    CLASS_KW 535..540 "class"
+    NAME 541..545
+      IDENT 541..545 "Base"
+    TYPE_PARAMS 545..564
+      LT 545..546 "<"
+      TYPE_PARAM 546..550
+        MODIFIERS 546..548
+          IN_KW 546..548 "in"
+        NAME 549..550
+          IDENT 549..550 "T"
+      COMMA 550..551 ","
+      TYPE_PARAM 552..563
+        MODIFIERS 552..555
+          OUT_KW 552..555 "out"
+        NAME 556..557
+          IDENT 556..557 "R"
+        COLON 558..559 ":"
+        USER_TYPE 560..563
+          IDENT 560..563 "Any"
+      GT 563..564 ">"
+    PRIMARY_CONSTRUCTOR 564..592
+      PARAM_LIST 564..592
+        L_PAREN 564..565 "("
+        PARAM 565..591
+          MODIFIERS 565..574
+            PROTECTED_KW 565..574 "protected"
+          VAL_KW 575..578 "val"
+          NAME 579..583
+            IDENT 579..583 "name"
+          COLON 583..584 ":"
+          USER_TYPE 585..591
+            IDENT 585..591 "String"
+        R_PAREN 591..592 ")"
+    TYPE_CONSTRAINTS 593..616
+      WHERE_KW 593..598 "where"
+      TYPE_CONSTRAINT 599..616
+        IDENT 599..600 "T"
+        COLON 601..602 ":"
+        USER_TYPE 603..616
+          IDENT 603..613 "Comparable"
+          TYPE_ARGS 613..616
+            LT 613..614 "<"
+            TYPE_PROJECTION 614..615
+              USER_TYPE 614..615
+                IDENT 614..615 "T"
+            GT 615..616 ">"
+    CLASS_BODY 617..1010
+      L_BRACE 617..618 "{"
+      FUN_DECL 623..656
+        MODIFIERS 623..631
+          ABSTRACT_KW 623..631 "abstract"
+        FUN_KW 632..635 "fun"
+        NAME 636..643
+          IDENT 636..643 "convert"
+        PARAM_LIST 643..653
+          L_PAREN 643..644 "("
+          PARAM 644..652
+            NAME 644..649
+              IDENT 644..649 "input"
+            COLON 649..650 ":"
+            USER_TYPE 651..652
+              IDENT 651..652 "T"
+          R_PAREN 652..653 ")"
+        COLON 653..654 ":"
+        USER_TYPE 655..656
+          IDENT 655..656 "R"
+      SECONDARY_CONSTRUCTOR 662..690
+        CONSTRUCTOR_KW 662..673 "constructor"
+        PARAM_LIST 673..675
+          L_PAREN 673..674 "("
+          R_PAREN 674..675 ")"
+        COLON 676..677 ":"
+        CONSTRUCTOR_DELEGATION 678..690
+          THIS_KW 678..682 "this"
+          ARG_LIST 682..690
+            L_PAREN 682..683 "("
+            ARG 683..689
+              STRING_TEMPLATE 683..689
+                STRING_LITERAL 683..689 "\"base\""
+            R_PAREN 689..690 ")"
+      INIT_BLOCK 696..743
+        INIT_KW 696..700 "init"
+        BLOCK 701..743
+          L_BRACE 701..702 "{"
+          CALL_EXPR 711..737
+            NAME_REF 711..718
+              IDENT 711..718 "require"
+            ARG_LIST 718..737
+              L_PAREN 718..719 "("
+              ARG 719..736
+                CALL_EXPR 719..736
+                  DOT_EXPR 719..734
+                    NAME_REF 719..723
+                      IDENT 719..723 "name"
+                    DOT 723..724 "."
+                    IDENT 724..734 "isNotEmpty"
+                  ARG_LIST 734..736
+                    L_PAREN 734..735 "("
+                    R_PAREN 735..736 ")"
+              R_PAREN 736..737 ")"
+          R_BRACE 742..743 "}"
+      OBJECT_DECL 749..861
+        MODIFIERS 749..758
+          COMPANION_KW 749..758 "companion"
+        OBJECT_KW 759..765 "object"
+        NAME 766..773
+          IDENT 766..773 "Factory"
+        CLASS_BODY 774..861
+          L_BRACE 774..775 "{"
+          PROPERTY_DECL 784..807
+            MODIFIERS 784..789
+              CONST_KW 784..789 "const"
+            VAL_KW 790..793 "val"
+            NAME 794..801
+              IDENT 794..801 "DEFAULT"
+            EQ 802..803 "="
+            STRING_TEMPLATE 804..807
+              STRING_LITERAL 804..807 "\"x\""
+          FUN_DECL 816..855
+            FUN_KW 816..819 "fun"
+            NAME 820..826
+              IDENT 820..826 "create"
+            PARAM_LIST 826..828
+              L_PAREN 826..827 "("
+              R_PAREN 827..828 ")"
+            COLON 828..829 ":"
+            NULLABLE_TYPE 830..848
+              USER_TYPE 830..847
+                IDENT 830..834 "Base"
+                TYPE_ARGS 834..847
+                  LT 834..835 "<"
+                  TYPE_PROJECTION 835..841
+                    USER_TYPE 835..841
+                      IDENT 835..841 "String"
+                  COMMA 841..842 ","
+                  TYPE_PROJECTION 843..846
+                    USER_TYPE 843..846
+                      IDENT 843..846 "Int"
+                  GT 846..847 ">"
+              QUESTION 847..848 "?"
+            EQ 849..850 "="
+            LITERAL 851..855
+              NULL_KW 851..855 "null"
+          R_BRACE 860..861 "}"
+      CLASS_DECL 867..884
+        MODIFIERS 867..872
+          INNER_KW 867..872 "inner"
+        CLASS_KW 873..878 "class"
+        NAME 879..884
+          IDENT 879..884 "Inner"
+      OBJECT_DECL 889..1008
+        OBJECT_KW 889..895 "object"
+        NAME 896..902
+          IDENT 896..902 "Nested"
+        COLON 903..904 ":"
+        SUPERTYPE_LIST 905..950
+          DELEGATED_SUPERTYPE 905..930
+            USER_TYPE 905..913
+              IDENT 905..913 "Runnable"
+            BY_KW 914..916 "by"
+            CALL_EXPR 917..930
+              NAME_REF 917..925
+                IDENT 917..925 "Runnable"
+              ARG_LIST 925..930
+                L_PAREN 925..926 "("
+                ARG 926..929
+                  LAMBDA_EXPR 926..929
+                    L_BRACE 926..927 "{"
+                    R_BRACE 928..929 "}"
+                R_PAREN 929..930 ")"
+          COMMA 930..931 ","
+          SUPERTYPE 932..950
+            USER_TYPE 932..950
+              IDENT 932..942 "Comparable"
+              TYPE_ARGS 942..950
+                LT 942..943 "<"
+                TYPE_PROJECTION 943..949
+                  USER_TYPE 943..949
+                    IDENT 943..949 "Nested"
+                GT 949..950 ">"
+        CLASS_BODY 951..1008
+          L_BRACE 951..952 "{"
+          FUN_DECL 961..1002
+            MODIFIERS 961..969
+              OVERRIDE_KW 961..969 "override"
+            FUN_KW 970..973 "fun"
+            NAME 974..983
+              IDENT 974..983 "compareTo"
+            PARAM_LIST 983..998
+              L_PAREN 983..984 "("
+              PARAM 984..997
+                NAME 984..989
+                  IDENT 984..989 "other"
+                COLON 989..990 ":"
+                USER_TYPE 991..997
+                  IDENT 991..997 "Nested"
+              R_PAREN 997..998 ")"
+            EQ 999..1000 "="
+            LITERAL 1001..1002
+              INT_LITERAL 1001..1002 "0"
+          R_BRACE 1007..1008 "}"
+      R_BRACE 1009..1010 "}"
+  CLASS_DECL 1012..1323
+    CLASS_KW 1012..1017 "class"
+    NAME 1018..1024
+      IDENT 1018..1024 "Holder"
+    PRIMARY_CONSTRUCTOR 1025..1072
+      MODIFIERS 1025..1032
+        PRIVATE_KW 1025..1032 "private"
+      CONSTRUCTOR_KW 1033..1044 "constructor"
+      PARAM_LIST 1044..1072
+        L_PAREN 1044..1045 "("
+        PARAM 1045..1071
+          MODIFIERS 1045..1052
+            PRIVATE_KW 1045..1052 "private"
+          VAR_KW 1053..1056 "var"
+          NAME 1057..1062
+            IDENT 1057..1062 "count"
+          COLON 1062..1063 ":"
+          USER_TYPE 1064..1067
+            IDENT 1064..1067 "Int"
+          EQ 1068..1069 "="
+          LITERAL 1070..1071
+            INT_LITERAL 1070..1071 "0"
+        R_PAREN 1071..1072 ")"
+    CLASS_BODY 1073..1323
+      L_BRACE 1073..1074 "{"
+      PROPERTY_DECL 1079..1116
+        VAR_KW 1079..1082 "var"
+        NAME 1083..1087
+          IDENT 1083..1087 "size"
+        COLON 1087..1088 ":"
+        USER_TYPE 1089..1092
+          IDENT 1089..1092 "Int"
+        EQ 1093..1094 "="
+        LITERAL 1095..1096
+          INT_LITERAL 1095..1096 "0"
+        PROPERTY_ACCESSOR 1105..1116
+          MODIFIERS 1105..1112
+            PRIVATE_KW 1105..1112 "private"
+          SET_KW 1113..1116 "set"
+      PROPERTY_DECL 1122..1148
+        MODIFIERS 1122..1130
+          LATEINIT_KW 1122..1130 "lateinit"
+        VAR_KW 1131..1134 "var"
+        NAME 1135..1140
+          IDENT 1135..1140 "label"
+        COLON 1140..1141 ":"
+        USER_TYPE 1142..1148
+          IDENT 1142..1148 "String"
+      PROPERTY_DECL 1154..1198
+        VAL_KW 1154..1157 "val"
+        NAME 1158..1167
+          IDENT 1158..1167 "lazyValue"
+        COLON 1167..1168 ":"
+        USER_TYPE 1169..1175
+          IDENT 1169..1175 "String"
+        PROPERTY_DELEGATE 1176..1198
+          BY_KW 1176..1178 "by"
+          CALL_EXPR 1179..1198
+            NAME_REF 1179..1183
+              IDENT 1179..1183 "lazy"
+            LAMBDA_EXPR 1184..1198
+              L_BRACE 1184..1185 "{"
+              STRING_TEMPLATE 1186..1196
+                STRING_LITERAL 1186..1196 "\"computed\""
+              R_BRACE 1197..1198 "}"
+      PROPERTY_DECL 1204..1321
+        VAR_KW 1204..1207 "var"
+        NAME 1208..1216
+          IDENT 1208..1216 "observed"
+        COLON 1216..1217 ":"
+        USER_TYPE 1218..1221
+          IDENT 1218..1221 "Int"
+        EQ 1222..1223 "="
+        LITERAL 1224..1225
+          INT_LITERAL 1224..1225 "0"
+        PROPERTY_ACCESSOR 1234..1247
+          GET_KW 1234..1237 "get"
+          L_PAREN 1237..1238 "("
+          R_PAREN 1238..1239 ")"
+          EQ 1240..1241 "="
+          NAME_REF 1242..1247
+            FIELD_KW 1242..1247 "field"
+        PROPERTY_ACCESSOR 1256..1321
+          SET_KW 1256..1259 "set"
+          L_PAREN 1259..1260 "("
+          PARAM 1260..1265
+            NAME 1260..1265
+              VALUE_KW 1260..1265 "value"
+          R_PAREN 1265..1266 ")"
+          BLOCK 1267..1321
+            L_BRACE 1267..1268 "{"
+            ASSIGNMENT 1281..1311
+              NAME_REF 1281..1286
+                FIELD_KW 1281..1286 "field"
+              EQ 1287..1288 "="
+              CALL_EXPR 1289..1311
+                DOT_EXPR 1289..1308
+                  NAME_REF 1289..1294
+                    VALUE_KW 1289..1294 "value"
+                  DOT 1294..1295 "."
+                  IDENT 1295..1308 "coerceAtLeast"
+                ARG_LIST 1308..1311
+                  L_PAREN 1308..1309 "("
+                  ARG 1309..1310
+                    LITERAL 1309..1310
+                      INT_LITERAL 1309..1310 "0"
+                  R_PAREN 1310..1311 ")"
+            R_BRACE 1320..1321 "}"
+      R_BRACE 1322..1323 "}"
+  CLASS_DECL 1325..1378
+    FUN_KW 1325..1328 "fun"
+    INTERFACE_KW 1329..1338 "interface"
+    NAME 1339..1347
+      IDENT 1339..1347 "Callback"
+    CLASS_BODY 1348..1378
+      L_BRACE 1348..1349 "{"
+      FUN_DECL 1354..1376
+        FUN_KW 1354..1357 "fun"
+        NAME 1358..1364
+          IDENT 1358..1364 "invoke"
+        PARAM_LIST 1364..1376
+          L_PAREN 1364..1365 "("
+          PARAM 1365..1375
+            NAME 1365..1370
+              VALUE_KW 1365..1370 "value"
+            COLON 1370..1371 ":"
+            USER_TYPE 1372..1375
+              IDENT 1372..1375 "Int"
+          R_PAREN 1375..1376 ")"
+      R_BRACE 1377..1378 "}"
+  TYPEALIAS_DECL 1380..1422
+    TYPEALIAS_KW 1380..1389 "typealias"
+    NAME 1390..1397
+      IDENT 1390..1397 "Handler"
+    TYPE_PARAMS 1397..1400
+      LT 1397..1398 "<"
+      TYPE_PARAM 1398..1399
+        NAME 1398..1399
+          IDENT 1398..1399 "T"
+      GT 1399..1400 ">"
+    EQ 1401..1402 "="
+    ANNOTATED_TYPE 1403..1422
+      MODIFIERS 1403..1410
+        SUSPEND_KW 1403..1410 "suspend"
+      FUNCTION_TYPE 1411..1422
+        PARAM_LIST 1411..1414
+          L_PAREN 1411..1412 "("
+          PARAM 1412..1413
+            USER_TYPE 1412..1413
+              IDENT 1412..1413 "T"
+          R_PAREN 1413..1414 ")"
+        ARROW 1415..1417 "->"
+        USER_TYPE 1418..1422
+          IDENT 1418..1422 "Unit"
+  CLASS_DECL 1424..1478
+    MODIFIERS 1424..1434
+      ANNOTATION_KW 1424..1434 "annotation"
+    CLASS_KW 1435..1440 "class"
+    NAME 1441..1447
+      IDENT 1441..1447 "Marker"
+    PRIMARY_CONSTRUCTOR 1447..1478
+      PARAM_LIST 1447..1478
+        L_PAREN 1447..1448 "("
+        PARAM 1448..1477
+          VAL_KW 1448..1451 "val"
+          NAME 1452..1457
+            IDENT 1452..1457 "names"
+          COLON 1457..1458 ":"
+          USER_TYPE 1459..1472
+            IDENT 1459..1464 "Array"
+            TYPE_ARGS 1464..1472
+              LT 1464..1465 "<"
+              TYPE_PROJECTION 1465..1471
+                USER_TYPE 1465..1471
+                  IDENT 1465..1471 "String"
+              GT 1471..1472 ">"
+          EQ 1473..1474 "="
+          COLLECTION_LITERAL 1475..1477
+            L_BRACK 1475..1476 "["
+            R_BRACK 1476..1477 "]"
+        R_PAREN 1477..1478 ")"
+  CLASS_DECL 1480..1503
+    MODIFIERS 1480..1486
+      EXPECT_KW 1480..1486 "expect"
+    CLASS_KW 1487..1492 "class"
+    NAME 1493..1501
+      IDENT 1493..1501 "Platform"
+    PRIMARY_CONSTRUCTOR 1501..1503
+      PARAM_LIST 1501..1503
+        L_PAREN 1501..1502 "("
+        R_PAREN 1502..1503 ")"
+  FUN_DECL 1505..1555
+    MODIFIERS 1505..1526
+      CONTEXT_PARAMS 1505..1526
+        CONTEXT_KW 1505..1512 "context"
+        L_PAREN 1512..1513 "("
+        PARAM 1513..1525
+          NAME 1513..1518
+            IDENT 1513..1518 "scope"
+          COLON 1518..1519 ":"
+          USER_TYPE 1520..1525
+            IDENT 1520..1525 "Scope"
+        R_PAREN 1525..1526 ")"
+    FUN_KW 1527..1530 "fun"
+    RECEIVER_TYPE 1531..1536
+      USER_TYPE 1531..1536
+        IDENT 1531..1536 "Scope"
+    DOT 1536..1537 "."
+    NAME 1537..1546
+      IDENT 1537..1546 "inContext"
+    PARAM_LIST 1546..1548
+      L_PAREN 1546..1547 "("
+      R_PAREN 1547..1548 ")"
+    EQ 1549..1550 "="
+    NAME_REF 1551..1555
+      IDENT 1551..1555 "Unit"
+  OBJECT_DECL 1557..1581
+    MODIFIERS 1557..1564
+      PRIVATE_KW 1557..1564 "private"
+    OBJECT_KW 1565..1571 "object"
+    NAME 1572..1581
+      IDENT 1572..1581 "Singleton"
+  EOF 1582..1582 ""

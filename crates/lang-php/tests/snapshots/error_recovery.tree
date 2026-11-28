@@ -1,0 +1,87 @@
+SOURCE_FILE 0..280
+  INLINE_HTML_STMT 0..5
+    OPEN_TAG 0..5 "<?php"
+  CLASS_DECL 6..191
+    CLASS_KW 6..11 "class"
+    NAME 12..18
+      IDENT 12..18 "Broken"
+    CLASS_BODY 19..191
+      L_BRACE 19..20 "{"
+      METHOD_DECL 25..124
+        MODIFIERS 25..31
+          PUBLIC_KW 25..31 "public"
+        FUNCTION_KW 32..40 "function"
+        NAME 41..46
+          IDENT 41..46 "first"
+        PARAM_LIST 46..48
+          L_PAREN 46..47 "("
+          R_PAREN 47..48 ")"
+        BLOCK 53..124
+          L_BRACE 53..54 "{"
+          EXPR_STMT 63..69
+            ASSIGN_EXPR 63..67
+              VARIABLE 63..65
+                VAR_NAME 63..65 "$x"
+              EQ 66..67 "="
+            SEMICOLON 68..69 ";"
+          IF_STMT 78..118
+            IF_KW 78..80 "if"
+            L_PAREN 81..82 "("
+            VARIABLE 82..84
+              VAR_NAME 82..84 "$x"
+            BLOCK 85..118
+              L_BRACE 85..86 "{"
+              RETURN_STMT 99..108
+                RETURN_KW 99..105 "return"
+                LITERAL 106..107
+                  INT 106..107 "1"
+                SEMICOLON 107..108 ";"
+              R_BRACE 117..118 "}"
+          R_BRACE 123..124 "}"
+      METHOD_DECL 130..189
+        MODIFIERS 130..136
+          PUBLIC_KW 130..136 "public"
+        FUNCTION_KW 137..145 "function"
+        NAME 146..152
+          IDENT 146..152 "second"
+        PARAM_LIST 152..154
+          L_PAREN 152..153 "("
+          R_PAREN 153..154 ")"
+        RETURN_TYPE 154..159
+          COLON 154..155 ":"
+          NAMED_TYPE 156..159
+            IDENT 156..159 "int"
+        BLOCK 164..189
+          L_BRACE 164..165 "{"
+          RETURN_STMT 174..183
+            RETURN_KW 174..180 "return"
+            LITERAL 181..182
+              INT 181..182 "2"
+            SEMICOLON 182..183 ";"
+          R_BRACE 188..189 "}"
+      R_BRACE 190..191 "}"
+  FUNCTION_DECL 193..280
+    FUNCTION_KW 193..201 "function"
+    NAME 202..206
+      IDENT 202..206 "lost"
+    PARAM_LIST 206..280
+      L_PAREN 206..207 "("
+      PARAM 207..209
+        VARIABLE 207..209
+          VAR_NAME 207..209 "$a"
+      COMMA 209..210 ","
+      PARAM 211..280
+        PROPERTY_HOOKS 211..280
+          L_BRACE 211..212 "{"
+          PROPERTY_HOOK 217..221
+            ECHO_KW 217..221 "echo"
+          PROPERTY_HOOK 222..222
+          ERROR 222..280
+            STRING 222..280 "\"unterminated\n}\n\nfunction fine(): void\n{\n    echo 'ok';\n}\n"
+  EOF 280..280 ""
+error 68..69: expected an expression
+error 85..86: expected `)`
+error 211..212: expected a parameter name
+error 222..280: unterminated string
+error 222..280: expected `;`
+error 280..280: expected `}`
