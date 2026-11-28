@@ -13,7 +13,7 @@ use super::info;
 use crate::lower::{LoweredBody, Mode, lower_file_as};
 use crate::scope::Scopes;
 
-/// `document.querySelector(".x").textContent`, `find(items, id).name` where `find` ends in
+/// `localStorage.getItem("k").length`, `find(items, id).name` where `find` ends in
 /// `return undefined`: a function returns `null` or `undefined` on some path, and its
 /// caller uses the result without a test, which throws a `TypeError` on that path.
 ///
@@ -25,7 +25,9 @@ use crate::scope::Scopes;
 /// `if (x == null) return x`, is not either. Also reported: passing `null` or `undefined`,
 /// or such a result, to a parameter that the callee uses on every path before any test.
 /// Optional chaining, `??`, `&&`, `||`, conditional expressions, tests for truth and
-/// non-null assertions (`x!`) are understood.
+/// non-null assertions (`x!`) are understood. Lookups of elements in the DOM
+/// (`getElementById`, `querySelector`, `closest`) are not reported: they look up the
+/// page's own elements, and code that uses the result directly does so on purpose.
 pub(crate) struct NullDereferenceAcrossCalls(RuleInfo);
 
 impl NullDereferenceAcrossCalls {
@@ -60,6 +62,7 @@ pub(crate) const LANG: Lang = Lang {
     index_deref: true,
     assertions: &["ts.nonnull"],
     awaits: &["js.await"],
+    null_safe: &[],
     dunder_safe: false,
 };
 

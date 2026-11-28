@@ -472,7 +472,14 @@ impl<'s, 'a> Fn<'s, 'a> {
         for p in params(func) {
             let at = span(p);
             let name = param_name(p).map_or_else(|| "_".to_owned(), lossy);
-            let v = f.b.add_param(&name, ParamKind::Positional, at);
+            let mut v = f.b.add_param(&name, ParamKind::Positional, at);
+            // `p = d`: an `undefined` argument gives the default.
+            if mode == Mode::Values
+                && let Some(default) = after_eq(p)
+            {
+                let d = f.expr(default);
+                v = f.b.op(f.block, OpKind::Or, vec![v, d], at);
+            }
             if let Some(binding) = binding_of(p) {
                 f.bind(binding, v);
             }

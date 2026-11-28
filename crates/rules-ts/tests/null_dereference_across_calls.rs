@@ -54,12 +54,17 @@ export function asserted(users: User[], id: string) {
 }
 
 export function title() {
-  return document.querySelector("h1").textContent; // want "`document.querySelector(...)` can return `null`"
+  // The page's own elements: a lookup that finds nothing is a broken page, not a case to handle.
+  return document.querySelector("h1").textContent;
 }
 
-export function titleChecked() {
-  const h = document.querySelector("h1");
-  return h ? h.textContent : "";
+export function stored() {
+  return localStorage.getItem("theme").length; // want "`localStorage.getItem(...)` can return `null`"
+}
+
+export function storedChecked() {
+  const v = localStorage.getItem("theme");
+  return v ? v.length : 0;
 }
 
 export function version(text: string) {
@@ -184,6 +189,24 @@ export class Store {
     } catch {
       return "";
     }
+  }
+}
+"#,
+    );
+}
+
+#[test]
+fn default_parameters() {
+    example(
+        "null-dereference-across-calls",
+        r#"
+export class Reporter {
+  show(message: string, actions: string[] = []) {
+    return message + actions.length;
+  }
+
+  fail(message: string) {
+    return this.show(message, undefined);
   }
 }
 "#,
