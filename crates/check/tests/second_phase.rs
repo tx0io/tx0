@@ -14,7 +14,13 @@ const TODAY: Date = Date { year: 2026, month: 6, day: 1 };
 
 fn run(checker: &Checker, root: &Path, cache: Option<&Cache>) -> Report {
     let mut index = Index::default();
-    index.refresh_with(root, &root.join(".git-probe"), Options { ignore_files: true, threads: 2 }).unwrap();
+    index
+        .refresh_with(
+            root,
+            &root.join(".git-probe"),
+            Options { ignore_files: true, threads: 2, relevant: None, hash_later: false },
+        )
+        .unwrap();
     let config = Config::default();
     let request = Request {
         root,
@@ -24,6 +30,7 @@ fn run(checker: &Checker, root: &Path, cache: Option<&Cache>) -> Report {
         today: TODAY,
         threads: 3,
         tool_version: "test",
+        measures: true,
     };
     checker.check(&request).unwrap()
 }
@@ -125,7 +132,7 @@ const STORE: &str = "package store\n\nimport \"database/sql\"\n\nfunc Find(db *s
 
 fn run_all(checker: &Checker, root: &Path, cache: Option<&Cache>) -> Report {
     let mut index = Index::default();
-    index.refresh_with(root, &root.join(".git-probe"), Options { ignore_files: true, threads: 2 }).unwrap();
+    index.refresh_with(root, &root.join(".git-probe"), Options { threads: 2, ..Options::default() }).unwrap();
     let config = Config { tier: tx0_config::Tier::All, ..Config::default() };
     let request = Request {
         root,
@@ -135,6 +142,7 @@ fn run_all(checker: &Checker, root: &Path, cache: Option<&Cache>) -> Report {
         today: TODAY,
         threads: 3,
         tool_version: "test",
+        measures: false,
     };
     checker.check(&request).unwrap()
 }

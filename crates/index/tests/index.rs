@@ -7,7 +7,7 @@ use std::thread;
 use std::time::Duration;
 
 use tx0_fingerprint::Fingerprint;
-use tx0_index::{CONTENT_DOMAIN, Changes, DecodeError, Index};
+use tx0_index::{CONTENT_DOMAIN, Changes, DecodeError, Index, Options, metadata_fingerprint};
 use tx0_testkit::{Rng, TempDir, check, for_each_seed};
 
 struct Fixture {
@@ -88,6 +88,60 @@ fn same_size_rewrite_in_the_same_tick_is_detected() {
     fx.refresh(&mut index);
     fx.write("f", b"bbbb");
     assert_eq!(fx.refresh(&mut index).modified, names(&["f"]));
+}
+
+fn only_go(path: &str) -> bool {
+    Path::new(path).extension().is_some_and(|e| e == "go")
+}
+
+fn reading_only_go() -> Options {
+    Options { relevant: Some(only_go), ..Options::default() }
+}
+
+/// Files whose content does not matter are told apart by their metadata, without reading
+/// them, once their metadata has settled; files that matter are read as always.
+#[test]
+fn files_that_do_not_matter_are_not_read() {
+    let fx = Fixture::new();
+    fx.write("a.go", b"package a");
+    fx.write("logo.png", b"not read");
+    settle();
+    let mut index = Index::default();
+    let first = index.refresh_with(&fx.root, &fx.probe, reading_only_go()).unwrap();
+    assert_eq!(first.added, names(&["a.go", "logo.png"]));
+    assert_eq!(first.read, 1);
+    let png = index.get("logo.png").unwrap();
+    assert_eq!(png.content, metadata_fingerprint("logo.png", &png.stat));
+    assert_ne!(
+        index.get("a.go").unwrap().content,
+        metadata_fingerprint("a.go", &index.get("a.go").unwrap().stat)
+    );
+
+    settle();
+    fx.write("logo.png", b"changed, longer");
+    settle();
+    let second = index.refresh_with(&fx.root, &fx.probe, reading_only_go()).unwrap();
+    assert_eq!(second.modified, names(&["logo.png"]));
+    assert_eq!(second.read, 0);
+
+    // The same index refreshed with every file mattering reads the file it had not read.
+    let third = index.refresh(&fx.root, &fx.probe).unwrap();
+    assert_eq!(third.read, 1);
+    let png = index.get("logo.png").unwrap();
+    assert_ne!(png.content, metadata_fingerprint("logo.png", &png.stat));
+}
+
+/// A file changed in the same clock tick as the scan that saw it is read, whether or not
+/// it matters, so that a rewrite that keeps its metadata is not missed.
+#[test]
+fn recent_files_are_read_even_if_they_do_not_matter() {
+    let fx = Fixture::new();
+    fx.write("notes.txt", b"aaaa");
+    let mut index = Index::default();
+    index.refresh_with(&fx.root, &fx.probe, reading_only_go()).unwrap();
+    fx.write("notes.txt", b"bbbb");
+    let changes = index.refresh_with(&fx.root, &fx.probe, reading_only_go()).unwrap();
+    assert_eq!(changes.modified, names(&["notes.txt"]));
 }
 
 #[test]

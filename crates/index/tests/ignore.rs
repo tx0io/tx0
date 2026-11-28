@@ -144,7 +144,8 @@ fn matches_git_on_generated_trees() {
         }
 
         let mut index = Index::default();
-        let options = Options { ignore_files: true, threads: 1 + rng.index(4) };
+        let options =
+            Options { ignore_files: true, threads: 1 + rng.index(4), relevant: None, hash_later: false };
         index.refresh_with(root, &dir.path().join(".git/probe"), options).unwrap();
         let actual: BTreeSet<String> = index.entries().iter().map(|e| e.path.clone()).collect();
         assert_eq!(actual, expected);

@@ -67,7 +67,7 @@ fn run(checker: &Checker, root: &Path, config: &Config, cache: Option<&Cache>) -
         .refresh_with(
             root,
             &root.parent().unwrap().join(".git-probe"),
-            Options { ignore_files: true, threads: 2 },
+            Options { threads: 2, ..Options::default() },
         )
         .unwrap();
     let request = Request {
@@ -78,6 +78,7 @@ fn run(checker: &Checker, root: &Path, config: &Config, cache: Option<&Cache>) -
         today: TODAY,
         threads: 3,
         tool_version: "test",
+        measures: false,
     };
     checker.check(&request).unwrap()
 }
@@ -170,6 +171,7 @@ fn texts_are_checked_like_files() {
         today: TODAY,
         threads: 1,
         tool_version: "test",
+        measures: false,
     };
     for path in ["main.go", ".env", "lib.go"] {
         let text = fs::read_to_string(root.join(path)).unwrap();

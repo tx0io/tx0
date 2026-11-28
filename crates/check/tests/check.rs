@@ -18,9 +18,23 @@ fn checker() -> Checker {
 
 fn run(root: &Path, config: &Config, cache: Option<&Cache>, today: Date) -> Report {
     let mut index = Index::default();
-    index.refresh_with(root, &root.join(".git-probe"), Options { ignore_files: true, threads: 2 }).unwrap();
-    let request =
-        Request { root, files: index.entries(), config, cache, today, threads: 3, tool_version: "test" };
+    index
+        .refresh_with(
+            root,
+            &root.join(".git-probe"),
+            Options { ignore_files: true, threads: 2, relevant: None, hash_later: false },
+        )
+        .unwrap();
+    let request = Request {
+        root,
+        files: index.entries(),
+        config,
+        cache,
+        today,
+        threads: 3,
+        tool_version: "test",
+        measures: true,
+    };
     checker().check(&request).unwrap()
 }
 
@@ -111,7 +125,13 @@ fn cached_and_uncached_checks_agree() {
 
 fn refreshed(root: &Path) -> Index {
     let mut index = Index::default();
-    index.refresh_with(root, &root.join(".git-probe"), Options { ignore_files: true, threads: 1 }).unwrap();
+    index
+        .refresh_with(
+            root,
+            &root.join(".git-probe"),
+            Options { ignore_files: true, threads: 1, relevant: None, hash_later: false },
+        )
+        .unwrap();
     index
 }
 
@@ -124,6 +144,7 @@ fn request<'a>(root: &'a Path, index: &'a Index, config: &'a Config) -> Request<
         today: TODAY,
         threads: 2,
         tool_version: "test",
+        measures: true,
     }
 }
 

@@ -114,13 +114,27 @@ fn metrics_in_json_list_every_file_and_function() {
 }
 
 #[test]
-fn check_takes_the_measures_in_the_same_pass() {
+fn a_check_that_reports_duplicates_takes_the_measures_in_the_same_pass() {
+    let project = Project::new();
+    project.write("src/main.go", GO);
+    project.write("lib/h.py", PY);
+    project.write("tx0.toml", "[duplicates]\n");
+    assert_eq!(project.tx0(&["check"]).code, Some(0));
+    let report = json(&project.tx0(&["metrics", "--format", "json"]).stdout);
+    assert_eq!(u64_at(&report, "cached"), 2);
+}
+
+#[test]
+fn a_plain_check_leaves_the_measures_to_the_commands_that_need_them() {
     let project = Project::new();
     project.write("src/main.go", GO);
     project.write("lib/h.py", PY);
     assert_eq!(project.tx0(&["check"]).code, Some(0));
-    let report = json(&project.tx0(&["metrics", "--format", "json"]).stdout);
-    assert_eq!(u64_at(&report, "cached"), 2);
+    let first = json(&project.tx0(&["metrics", "--format", "json"]).stdout);
+    assert_eq!(u64_at(&first, "cached"), 0);
+    assert_eq!(u64_at(&first, "totals.files"), 2);
+    let again = json(&project.tx0(&["metrics", "--format", "json"]).stdout);
+    assert_eq!(u64_at(&again, "cached"), 2);
 }
 
 #[test]

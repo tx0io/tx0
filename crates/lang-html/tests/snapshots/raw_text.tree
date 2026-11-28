@@ -1,0 +1,61 @@
+DOCUMENT 0..266
+  ELEMENT 0..71
+    START_TAG 0..8
+      L_ANGLE 0..1 "<"
+      TAG_NAME 1..7 "script"
+      R_ANGLE 7..8 ">"
+    RAW_TEXT 8..62 "\n  if (a < b && c > d) { document.title = \"</div>\"; }\n"
+    END_TAG 62..71
+      LT_SLASH 62..64 "</"
+      TAG_NAME 64..70 "script"
+      R_ANGLE 70..71 ">"
+  ELEMENT 72..108
+    START_TAG 72..79
+      L_ANGLE 72..73 "<"
+      TAG_NAME 73..78 "style"
+      R_ANGLE 78..79 ">"
+    RAW_TEXT 79..100 "p > a { color: red; }"
+    END_TAG 100..108
+      LT_SLASH 100..102 "</"
+      TAG_NAME 102..107 "style"
+      R_ANGLE 107..108 ">"
+  ELEMENT 109..164
+    START_TAG 109..131
+      L_ANGLE 109..110 "<"
+      TAG_NAME 110..116 "SCRIPT"
+      ATTRIBUTE 117..130
+        ATTR_NAME 117..121 "type"
+        EQ 121..122 "="
+        ATTR_VALUE 122..130 "\"module\""
+      R_ANGLE 130..131 ">"
+    RAW_TEXT 131..154 "import x from \"./x.js\";"
+    END_TAG 154..164
+      LT_SLASH 154..156 "</"
+      TAG_NAME 156..162 "SCRIPT"
+      R_ANGLE 163..164 ">"
+  ELEMENT 165..189
+    START_TAG 165..172
+      L_ANGLE 165..166 "<"
+      TAG_NAME 166..171 "title"
+      R_ANGLE 171..172 ">"
+    RAW_TEXT 172..181 "A &amp; B"
+    END_TAG 181..189
+      LT_SLASH 181..183 "</"
+      TAG_NAME 183..188 "title"
+      R_ANGLE 188..189 ">"
+  ELEMENT 190..222
+    START_TAG 190..213
+      L_ANGLE 190..191 "<"
+      TAG_NAME 191..197 "script"
+      ATTRIBUTE 198..212
+        ATTR_NAME 198..201 "src"
+        EQ 201..202 "="
+        ATTR_VALUE 202..212 "\"empty.js\""
+      R_ANGLE 212..213 ">"
+    END_TAG 213..222
+      LT_SLASH 213..215 "</"
+      TAG_NAME 215..221 "script"
+      R_ANGLE 221..222 ">"
+  CDATA 223..243 "<![CDATA[ inside ]]>"
+  COMMENT 244..265 "<?xml version=\"1.0\"?>"
+  EOF 266..266 ""

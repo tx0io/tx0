@@ -189,6 +189,16 @@ impl Plan<'_> {
 /// selection is made once per check rather than once per file.
 type Selections = Vec<Mutex<HashMap<Vec<bool>, Arc<Selection>>>>;
 
+/// What the files of one check share: the selections of rules, the environments of the
+/// packs, the project files read so far and how many files each pack alone handles.
+#[derive(Clone, Copy)]
+struct Run<'r> {
+    selections: &'r Selections,
+    environments: &'r [Option<Box<dyn Environment>>],
+    projects: &'r ProjectFiles,
+    shares: &'r [usize],
+}
+
 /// Recently used analyses within a budget of bytes, in two generations: new and used ones go
 /// into the current one, and when it holds half the budget, it becomes the previous one and
 /// the previous one is dropped. What is used keeps moving into the current generation.
@@ -257,6 +267,11 @@ pub struct Request<'a> {
     pub threads: usize,
     /// Part of every cache key, so a new version of the tool never reuses old results.
     pub tool_version: &'a str,
+    /// Whether to measure the files analyzed (lines, complexity, the tokens for duplicated
+    /// code) and cache the measures beside the analyses. Measuring costs a walk of every
+    /// tree; it pays only when the same run needs the measures, as when duplicated code is
+    /// reported. Commands that need them later measure what the cache lacks.
+    pub measures: bool,
 }
 
 /// The outcome of a check. Findings are sorted by path, position and rule.
@@ -430,9 +445,15 @@ impl Checker {
     }
 
     /// What runs on `path`, a file of `size` bytes, with the selection of each slot from
-    /// `select`, or `None` if no rule does.
-    fn plan(&self, path: &str, size: u64, select: impl Fn(usize) -> Arc<Selection>) -> Option<Plan<'_>> {
-        let language = self.packs.iter().position(|p| p.handles(path));
+    /// `select`, or `None` if no rule does. `language` is the language pack that checks
+    /// `path`, if any (see [`Checker::pack_at`]).
+    fn plan(
+        &self,
+        path: &str,
+        size: u64,
+        language: Option<usize>,
+        select: impl Fn(usize) -> Arc<Selection>,
+    ) -> Option<Plan<'_>> {
         let selection = language.map(&select).filter(|s| !s.rules.is_empty());
         let overlays: Vec<(usize, Arc<Selection>)> = (0..self.overlays.len())
             .filter(|&at| (self.overlays[at].handles)(path))
@@ -516,6 +537,27 @@ impl Checker {
             .or_else(|| self.overlays.iter().find(|o| (o.handles)(path)).map(|o| &o.plain))
     }
 
+    /// The pack that checks a file: the first that handles its path, or, where the
+    /// configuration names a dialect for the pack's language family, the pack of that
+    /// dialect. A family is the part of a language name before `-`, so `[sql] dialect =
+    /// "tsql"` makes the pack of `sql-tsql` check every file of the `sql` family.
+    #[must_use]
+    pub fn pack_for(&self, path: &str, config: &Config) -> Option<&LanguagePack> {
+        self.pack_at(path, &[], config).map(|at| &self.packs[at])
+    }
+
+    /// [`Checker::pack_for`] by position, where several packs that handle a path, as the C
+    /// and the C++ packs both handle `.h` headers, are decided by `shares`.
+    fn pack_at(&self, path: &str, shares: &[usize], config: &Config) -> Option<usize> {
+        let at = self.shared_pack(path, shares)?;
+        let family = self.packs[at].language.name.split('-').next().unwrap_or_default();
+        let chosen = config.dialects.get(family).and_then(|dialect| {
+            let name = format!("{family}-{dialect}");
+            self.packs.iter().position(|p| p.language.name == name)
+        });
+        Some(chosen.unwrap_or(at))
+    }
+
     /// Checks the files of a request.
     ///
     /// # Panics
@@ -546,6 +588,7 @@ impl Checker {
         }
         let next = AtomicUsize::new(0);
         let projects = ProjectFiles::default();
+        let shares = self.shares(request.files);
         let threads = request.threads.clamp(1, request.files.len().max(1));
         let selections: Selections = self.rule_index.iter().map(|_| Mutex::default()).collect();
         // Largest files first, so that no thread is still busy with a large file when the
@@ -553,6 +596,12 @@ impl Checker {
         let mut order: Vec<usize> = (0..request.files.len()).collect();
         order.sort_by_key(|&i| std::cmp::Reverse(request.files[i].stat.size));
         let environments = self.environments(request.root);
+        let run = Run {
+            selections: &selections,
+            environments: &environments,
+            projects: &projects,
+            shares: &shares,
+        };
         let parts: Vec<io::Result<Vec<(usize, FileOutcome)>>> = thread::scope(|scope| {
             // One thread writes the cache. The checking threads hand it what they encoded, so
             // they never wait for each other on the store, and what the store keeps grows in
@@ -570,7 +619,7 @@ impl Checker {
                 .map(|_| {
                     let sink = request.cache.is_some().then(|| sink.clone());
                     let (order, next) = (&order, &next);
-                    let (selections, environments, projects) = (&selections, &environments, &projects);
+                    let run = &run;
                     scope.spawn(move || {
                         let mut done = Vec::new();
                         let mut counts = Counts::default();
@@ -580,14 +629,7 @@ impl Checker {
                                 return Ok(done);
                             };
                             let entry = &request.files[i];
-                            let outcome = self.check_one(
-                                request,
-                                selections,
-                                environments,
-                                entry,
-                                projects,
-                                sink.as_ref(),
-                            )?;
+                            let outcome = self.check_one(request, run, entry, sink.as_ref())?;
                             if progress.is_some() {
                                 counts.add(outcome.as_ref().is_some_and(|o| o.cached), progress);
                             }
@@ -652,7 +694,9 @@ impl Checker {
     #[must_use]
     pub fn check_text(&self, request: &Request<'_>, path: &str, text: &str) -> Option<FileReport> {
         let size = u64::try_from(text.len()).unwrap_or(u64::MAX);
-        let plan = self.plan(path, size, |slot| Arc::new(self.select(request.config, slot, path)))?;
+        let language = self.pack_at(path, &self.shares(request.files), request.config);
+        let plan =
+            self.plan(path, size, language, |slot| Arc::new(self.select(request.config, slot, path)))?;
         let pack = plan.pack;
         let facts = project_facts(request.root, path, &plan.pack_rules());
         let environment = plan.language.and_then(|at| self.environments(request.root).swap_remove(at));
@@ -724,26 +768,20 @@ impl Checker {
         }
         let encoded = encode::analysis(analysis);
         let weight = self.memory.is_some().then(|| weight(encoded.len()));
-        match (sink, request.cache) {
-            // The writing thread only ends after the checking threads.
-            (Some(sink), _) => drop(sink.send((key, encoded))),
-            // A cache that cannot be written is not a reason to fail the check.
-            (None, Some(cache)) => drop(cache.insert(key, &encoded)),
-            (None, None) => {}
-        }
+        put(request, sink, key, encoded);
         weight
     }
 
     fn check_one(
         &self,
         request: &Request<'_>,
-        selections: &Selections,
-        environments: &[Option<Box<dyn Environment>>],
+        run: &Run<'_>,
         entry: &Entry,
-        projects: &ProjectFiles,
         sink: Option<&Sink>,
     ) -> io::Result<Option<FileOutcome>> {
-        let Some(plan) = self.plan(&entry.path, entry.stat.size, |slot| {
+        let Run { selections, environments, projects, shares } = *run;
+        let language = self.pack_at(&entry.path, shares, request.config);
+        let Some(plan) = self.plan(&entry.path, entry.stat.size, language, |slot| {
             self.selection(selections, request.config, slot, &entry.path)
         }) else {
             return Ok(None);
@@ -756,18 +794,26 @@ impl Checker {
             plan.language.and_then(|at| environments[at].as_deref()).filter(|e| e.covers(&entry.path));
         let mut text = None;
         let mut view = None;
-        if let Some(environment) = environment {
+        // An entry the index left for the check to hash (see `tx0_index::Options::hash_later`)
+        // is hashed here, from the text that is read for the analysis anyway, so that each
+        // file is read once.
+        let unhashed = entry.content == tx0_index::metadata_fingerprint(&entry.path, &entry.stat);
+        if environment.is_some() || unhashed {
             match read_text(request, entry)? {
-                Read::Text(t) => {
-                    view = environment.view(&entry.path, &t);
-                    text = Some(t);
-                }
+                Read::Text(t) => text = Some(t),
                 Read::Gone => return Ok(None),
                 Read::Unreadable => return Ok(unreadable()),
             }
         }
+        if let (Some(environment), Some(text)) = (environment, &text) {
+            view = environment.view(&entry.path, text);
+        }
+        let indexed = match &text {
+            Some(text) if unhashed => content_fingerprint(text.as_bytes()),
+            _ => entry.content,
+        };
         let rules_key = plan.key(self);
-        let key = cache_key(request, pack, &entry.path, entry.content, view.as_ref(), rules_key, &facts);
+        let key = cache_key(request, pack, &entry.path, indexed, view.as_ref(), rules_key, &facts);
         let summarize = plan.summarizes();
         let input = |content: Fingerprint, summary| plan.project_input(content, summary);
         if let Some((analysis, weight)) = self.cached(request, key) {
@@ -776,8 +822,8 @@ impl Checker {
                 cached: true,
                 unreadable: false,
                 analysis: Some(analysis),
-                content: entry.content,
-                project: input(entry.content, None),
+                content: indexed,
+                project: input(indexed, None),
                 remember: weight.map(|w| (key, w)),
             }));
         }
@@ -792,7 +838,7 @@ impl Checker {
         // The file may have changed since the index was refreshed. The analysis is stored
         // under the content it was made from, never under the fingerprint in the index.
         let content = content_fingerprint(text.as_bytes());
-        let key = if content == entry.content {
+        let key = if content == indexed {
             key
         } else {
             cache_key(request, pack, &entry.path, content, view.as_ref(), rules_key, &facts)
@@ -804,20 +850,32 @@ impl Checker {
         // not made, and made later from the file if another file needs it.
         let wants_summary = summarize && pack_rules.iter().any(|(r, _)| r.project().is_some());
         let (analysis, measures, summary) = if plan.language.is_some() {
-            analyze_guarded_measured(pack, &rules, &entry.path, &text, &facts, view.as_ref(), wants_summary)
+            analyze_guarded_measured(
+                pack,
+                &rules,
+                &entry.path,
+                &text,
+                &facts,
+                view.as_ref(),
+                request.measures,
+                wants_summary,
+            )
         } else {
             (analyze_guarded(pack, &rules, &entry.path, &text, &facts, None), None, None)
         };
         let weight = self.store(request, key, &analysis, sink);
-        if let (Some(cache), Some(measures)) = (request.cache, measures) {
+        if let (Some(_), Some(measures)) = (request.cache, measures) {
             for (key, bytes) in tx0_metrics::cache::entries(pack.language, &content, &measures) {
-                let _ = cache.insert(key, &bytes);
+                put(request, sink, key, bytes);
             }
         }
         let summary = summary.map(|s| {
             let s = std::sync::Arc::new(s);
             let summary_key = project::summary_key(request, pack, &entry.path, content);
-            project::remember_summary(self, request, summary_key, &s);
+            self.project.put_summary(summary_key, &s);
+            if request.cache.is_some() {
+                put(request, sink, summary_key, s.encode());
+            }
             s
         });
         Ok(Some(FileOutcome {
@@ -829,6 +887,60 @@ impl Checker {
             project: input(content, summary),
             remember: weight.map(|w| (key, w)),
         }))
+    }
+}
+
+impl Checker {
+    /// For each pack, the number of files among `files` that it alone handles.
+    fn shares(&self, files: &[Entry]) -> Vec<usize> {
+        let mut shares = vec![0; self.packs.len()];
+        let mut handling = Vec::new();
+        for entry in files {
+            handling.clear();
+            handling.extend(
+                self.packs.iter().enumerate().filter(|(_, p)| p.handles(&entry.path)).map(|(i, _)| i),
+            );
+            if let [only] = handling[..] {
+                shares[only] += 1;
+            }
+        }
+        shares
+    }
+
+    /// The pack that checks `path`. Where several handle it, as the C and the C++ packs
+    /// both handle `.h` headers, the one with the most files of its own in the tree, as
+    /// `shares` counts them, takes it; on a tie, the first.
+    #[cfg(test)]
+    fn pack_shared(&self, path: &str, shares: &[usize]) -> Option<&LanguagePack> {
+        self.shared_pack(path, shares).map(|at| &self.packs[at])
+    }
+
+    /// The position of the pack that checks `path`: of those that handle it, the one with
+    /// the most files of its own in the tree, as `shares` counts them; on a tie, the first.
+    fn shared_pack(&self, path: &str, shares: &[usize]) -> Option<usize> {
+        let mut best: Option<(usize, usize)> = None;
+        for (index, pack) in self.packs.iter().enumerate() {
+            if !pack.handles(path) {
+                continue;
+            }
+            let share = shares.get(index).copied().unwrap_or(0);
+            if best.is_none_or(|(most, _)| share > most) {
+                best = Some((share, index));
+            }
+        }
+        best.map(|(_, index)| index)
+    }
+}
+
+/// Stores an object in the cache: through `sink`, the one thread that writes the cache during
+/// a check, if given, so that the checking threads never wait on the store's lock.
+fn put(request: &Request<'_>, sink: Option<&Sink>, key: Fingerprint, bytes: Vec<u8>) {
+    match (sink, request.cache) {
+        // The writing thread only ends after the checking threads.
+        (Some(sink), _) => drop(sink.send((key, bytes))),
+        // A cache that cannot be written is not a reason to fail the check.
+        (None, Some(cache)) => drop(cache.insert(key, &bytes)),
+        (None, None) => {}
     }
 }
 
@@ -884,6 +996,7 @@ fn analyze_guarded(
 
 /// [`analyze_guarded`], with the measures of the file and its summary for the second phase
 /// from the same parse.
+#[allow(clippy::too_many_arguments, reason = "everything one analysis of a file depends on")]
 fn analyze_guarded_measured(
     pack: &LanguagePack,
     rules: &[(&dyn Rule, &Effective)],
@@ -891,10 +1004,12 @@ fn analyze_guarded_measured(
     text: &str,
     facts: &[Option<String>],
     view: Option<&View>,
+    with_measures: bool,
     with_summary: bool,
 ) -> (Analysis, Option<tx0_metrics::FileMeasures>, Option<tx0_project::Summary>) {
     panic::catch_unwind(AssertUnwindSafe(|| {
-        let analyzed = tx0_rule::analyze_measured(pack, rules, path, text, facts, view, with_summary);
+        let analyzed =
+            tx0_rule::analyze_measured(pack, rules, path, text, facts, view, with_measures, with_summary);
         (analyzed.analysis, analyzed.measures, analyzed.summary)
     }))
     .unwrap_or_else(|payload| {

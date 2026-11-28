@@ -14,12 +14,16 @@ mod exceptions;
 mod lower;
 mod metrics;
 mod naming;
+mod pytest;
 mod regex;
+mod regex_tree;
 mod rules;
 pub mod scope;
 mod syntax;
 mod taint;
 mod text;
+mod types;
+mod web;
 
 pub use rules::all as rules;
 

@@ -1,6 +1,7 @@
 //! Character classes and byte searches.
 
 use super::unicode;
+pub(super) use tx0_syntax::scan::find_byte as memchr;
 
 /// The character starting at `at`, if the bytes there are valid UTF-8.
 pub(super) fn decode(text: &[u8], at: usize) -> Option<(char, usize)> {
@@ -67,26 +68,6 @@ pub(super) fn find_pair(text: &[u8], mut from: usize, first: u8, second: u8) -> 
         }
         from = at + 1;
     }
-}
-
-/// The first `needle` at or after `from`. Comments can be long, so this looks at eight
-/// bytes at a time: after XOR with the needle repeated, a matching byte is zero, and
-/// `(x - 0x01..) & !x & 0x80..` flags the first zero byte of a word.
-pub(super) fn memchr(needle: u8, text: &[u8], from: usize) -> Option<usize> {
-    const ONES: u64 = u64::from_ne_bytes([0x01; 8]);
-    const HIGHS: u64 = u64::from_ne_bytes([0x80; 8]);
-    let pattern = ONES * u64::from(needle);
-    let rest = text.get(from..)?;
-    let (words, tail) = rest.as_chunks::<8>();
-    for (index, word) in words.iter().enumerate() {
-        let x = u64::from_le_bytes(*word) ^ pattern;
-        let zeros = x.wrapping_sub(ONES) & !x & HIGHS;
-        if zeros != 0 {
-            return Some(from + index * 8 + zeros.trailing_zeros() as usize / 8);
-        }
-    }
-    let base = from + words.len() * 8;
-    tail.iter().position(|&byte| byte == needle).map(|i| base + i)
 }
 
 /// Offset of the next byte after `at` that is not whitespace or inside a comment. Used for

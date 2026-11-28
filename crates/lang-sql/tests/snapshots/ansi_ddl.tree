@@ -1,0 +1,201 @@
+SOURCE_FILE 0..684
+  CREATE_TABLE_STMT 0..393
+    CREATE_KW 0..6 "CREATE"
+    TABLE_KW 7..12 "TABLE"
+    OBJECT_NAME 13..18
+      IDENT 13..18 "users"
+    TABLE_ELEMENTS 19..393
+      L_PAREN 19..20 "("
+      COLUMN_DEF 25..47
+        IDENT 25..27 "id"
+        DATA_TYPE 28..35
+          IDENT 28..35 "INTEGER"
+        COLUMN_CONSTRAINT 36..47
+          PRIMARY_KW 36..43 "PRIMARY"
+          KEY_KW 44..47 "KEY"
+      COMMA 47..48 ","
+      COLUMN_DEF 53..87
+        IDENT 53..58 "email"
+        DATA_TYPE 59..71
+          IDENT 59..66 "VARCHAR"
+          L_PAREN 66..67 "("
+          INT 67..70 "255"
+          R_PAREN 70..71 ")"
+        COLUMN_CONSTRAINT 72..80
+          NOT_KW 72..75 "NOT"
+          NULL_KW 76..80 "NULL"
+        COLUMN_CONSTRAINT 81..87
+          UNIQUE_KW 81..87 "UNIQUE"
+      COMMA 87..88 ","
+      COLUMN_DEF 93..140
+        IDENT 93..97 "name"
+        DATA_TYPE 98..120
+          IDENT 98..107 "CHARACTER"
+          IDENT 108..115 "VARYING"
+          L_PAREN 115..116 "("
+          INT 116..119 "100"
+          R_PAREN 119..120 ")"
+        COLUMN_CONSTRAINT 121..140
+          DEFAULT_KW 121..128 "DEFAULT"
+          LITERAL 129..140
+            STRING 129..140 "'anonymous'"
+      COMMA 140..141 ","
+      COLUMN_DEF 146..187
+        IDENT 146..153 "created"
+        DATA_TYPE 154..178
+          IDENT 154..163 "TIMESTAMP"
+          WITH_KW 164..168 "WITH"
+          IDENT 169..173 "TIME"
+          IDENT 174..178 "ZONE"
+        COLUMN_CONSTRAINT 179..187
+          NOT_KW 179..182 "NOT"
+          NULL_KW 183..187 "NULL"
+      COMMA 187..188 ","
+      COLUMN_DEF 193..234
+        IDENT 193..198 "score"
+        DATA_TYPE 199..215
+          IDENT 199..205 "DOUBLE"
+          IDENT 206..215 "PRECISION"
+        COLUMN_CONSTRAINT 216..234
+          CHECK_KW 216..221 "CHECK"
+          L_PAREN 222..223 "("
+          BINARY_EXPR 223..233
+            NAME_REF 223..228
+              IDENT 223..228 "score"
+            GT_EQ 229..231 ">="
+            LITERAL 232..233
+              INT 232..233 "0"
+          R_PAREN 233..234 ")"
+      COMMA 234..235 ","
+      COLUMN_DEF 240..277
+        IDENT 240..247 "team_id"
+        DATA_TYPE 248..255
+          IDENT 248..255 "INTEGER"
+        COLUMN_CONSTRAINT 256..277
+          REFERENCES_KW 256..266 "REFERENCES"
+          OBJECT_NAME 267..272
+            IDENT 267..272 "teams"
+          COLUMN_LIST 273..277
+            L_PAREN 273..274 "("
+            NAME_REF 274..276
+              IDENT 274..276 "id"
+            R_PAREN 276..277 ")"
+      COMMA 277..278 ","
+      TABLE_CONSTRAINT 283..324
+        CONSTRAINT_KW 283..293 "CONSTRAINT"
+        IDENT 294..309 "users_email_key"
+        UNIQUE_KW 310..316 "UNIQUE"
+        L_PAREN 317..318 "("
+        IDENT 318..323 "email"
+        R_PAREN 323..324 ")"
+      COMMA 324..325 ","
+      TABLE_CONSTRAINT 330..391
+        FOREIGN_KW 330..337 "FOREIGN"
+        KEY_KW 338..341 "KEY"
+        COLUMN_LIST 342..351
+          L_PAREN 342..343 "("
+          NAME_REF 343..350
+            IDENT 343..350 "team_id"
+          R_PAREN 350..351 ")"
+        REFERENCES_KW 352..362 "REFERENCES"
+        OBJECT_NAME 363..368
+          IDENT 363..368 "teams"
+        COLUMN_LIST 369..373
+          L_PAREN 369..370 "("
+          NAME_REF 370..372
+            IDENT 370..372 "id"
+          R_PAREN 372..373 ")"
+        ON_KW 374..376 "ON"
+        DELETE_KW 377..383 "DELETE"
+        IDENT 384..391 "CASCADE"
+      R_PAREN 392..393 ")"
+  SEMICOLON 393..394 ";"
+  CREATE_VIEW_STMT 395..455
+    CREATE_KW 395..401 "CREATE"
+    VIEW_KW 402..406 "VIEW"
+    OBJECT_NAME 407..419
+      IDENT 407..419 "active_users"
+    AS_KW 420..422 "AS"
+    SELECT_STMT 423..455
+      QUERY_SPEC 423..455
+        SELECT_KW 423..429 "SELECT"
+        SELECT_LIST 430..431
+          SELECT_ITEM 430..431
+            STAR_EXPR 430..431
+              STAR 430..431 "*"
+        FROM_CLAUSE 432..442
+          FROM_KW 432..436 "FROM"
+          TABLE_REF 437..442
+            OBJECT_NAME 437..442
+              IDENT 437..442 "users"
+        WHERE_CLAUSE 443..455
+          WHERE_KW 443..448 "WHERE"
+          NAME_REF 449..455
+            IDENT 449..455 "active"
+  SEMICOLON 455..456 ";"
+  CREATE_INDEX_STMT 457..532
+    CREATE_KW 457..463 "CREATE"
+    UNIQUE_KW 464..470 "UNIQUE"
+    INDEX_KW 471..476 "INDEX"
+    IDENT 477..487 "users_name"
+    ON_KW 488..490 "ON"
+    OBJECT_NAME 491..496
+      IDENT 491..496 "users"
+    INDEX_COLUMNS 497..510
+      L_PAREN 497..498 "("
+      CALL_EXPR 498..509
+        NAME_REF 498..503
+          IDENT 498..503 "lower"
+        ARG_LIST 503..509
+          L_PAREN 503..504 "("
+          NAME_REF 504..508
+            IDENT 504..508 "name"
+          R_PAREN 508..509 ")"
+      R_PAREN 509..510 ")"
+    WHERE_CLAUSE 511..532
+      WHERE_KW 511..516 "WHERE"
+      IS_EXPR 517..532
+        NAME_REF 517..524
+          IDENT 517..524 "deleted"
+        IS_KW 525..527 "IS"
+        NULL_KW 528..532 "NULL"
+  SEMICOLON 532..533 ";"
+  ALTER_TABLE_STMT 534..596
+    ALTER_KW 534..539 "ALTER"
+    TABLE_KW 540..545 "TABLE"
+    OBJECT_NAME 546..551
+      IDENT 546..551 "users"
+    ALTER_ACTION 552..574
+      ADD_KW 552..555 "ADD"
+      COLUMN_KW 556..562 "COLUMN"
+      COLUMN_DEF 563..574
+        IDENT 563..566 "age"
+        DATA_TYPE 567..574
+          IDENT 567..574 "INTEGER"
+    COMMA 574..575 ","
+    ALTER_ACTION 576..596
+      DROP_KW 576..580 "DROP"
+      COLUMN_KW 581..587 "COLUMN"
+      IDENT 588..596 "nickname"
+  SEMICOLON 596..597 ";"
+  DROP_STMT 598..649
+    DROP_KW 598..602 "DROP"
+    TABLE_KW 603..608 "TABLE"
+    IF_KW 609..611 "IF"
+    EXISTS_KW 612..618 "EXISTS"
+    OBJECT_NAME 619..628
+      IDENT 619..628 "old_users"
+    COMMA 628..629 ","
+    OBJECT_NAME 630..641
+      IDENT 630..641 "older_users"
+    IDENT 642..649 "CASCADE"
+  SEMICOLON 649..650 ";"
+  GRANT_STMT 651..682
+    GRANT_KW 651..656 "GRANT"
+    SELECT_KW 657..663 "SELECT"
+    ON_KW 664..666 "ON"
+    IDENT 667..672 "users"
+    TO_KW 673..675 "TO"
+    PUBLIC_KW 676..682 "PUBLIC"
+  SEMICOLON 682..683 ";"
+  EOF 684..684 ""

@@ -24,7 +24,7 @@ use crate::changes::Base;
 use crate::progress::Spinner;
 use crate::report::{self, Format, Options};
 use crate::reuse;
-use crate::{Context, Error, State, Target, refreshed, timed, within};
+use crate::{Context, Error, State, Target, timed, within};
 
 pub(crate) const CONFIG_FILE: &str = "tx0.toml";
 
@@ -55,13 +55,38 @@ fn packs() -> Vec<tx0_rule::LanguagePack> {
         tx0_python_rules::pack(),
         tx0_java_rules::pack(),
         tx0_c_rules::pack(),
+        tx0_cpp_rules::pack(),
         tx0_php_rules::pack(),
         tx0_rust_rules::pack(),
         tx0_csharp_rules::pack(),
         tx0_kotlin_rules::pack(),
+        tx0_html_rules::pack(),
+        tx0_xml_rules::pack(),
     ];
     packs.extend(tx0_ts_rules::packs());
+    packs.extend(tx0_sql_rules::packs());
+    packs.extend(tx0_css_rules::packs());
     packs
+}
+
+/// Whether some pack of this build analyzes the file at `path`. A refresh reads and hashes
+/// only these files; the others are told apart by their metadata, which is what a tree full
+/// of images, archives and generated data would otherwise spend most of a cold check on.
+pub(crate) fn relevant(path: &str) -> bool {
+    /// The extensions of a pack and the paths it leaves alone.
+    type Handled = (&'static [&'static str], fn(&str) -> bool);
+    static HANDLED: std::sync::OnceLock<Vec<Handled>> = std::sync::OnceLock::new();
+    let Some((_, extension)) = path.rsplit_once('.') else { return false };
+    HANDLED
+        .get_or_init(|| packs().iter().map(|pack| (pack.extensions, pack.skips)).collect())
+        .iter()
+        .any(|(extensions, skips)| extensions.contains(&extension) && !skips(path))
+}
+
+/// How the commands walk and refresh a tree: by default, reading only the files that some
+/// pack analyzes (see [`relevant`]).
+pub(crate) fn index_options() -> tx0_index::Options {
+    tx0_index::Options { relevant: Some(relevant), ..tx0_index::Options::default() }
 }
 
 /// What a long-running server keeps of analyses in memory, at most.
@@ -202,6 +227,7 @@ impl<'a> Tree<'a> {
             today: self.context.today,
             threads: tx0_index::parallelism().min(files.len()).max(1),
             tool_version: env!("CARGO_PKG_VERSION"),
+            measures: self.config.duplicates.reported(),
         }
     }
 
@@ -241,13 +267,34 @@ impl<'a> Tree<'a> {
         if let Some(entries) = timed(self.context, "look at files", || self.files_alone(scope))? {
             return Ok(Files { warm: None, index: None, scoped: Some(entries) });
         }
-        let index = refreshed(&self.root, self.context)?.0;
+        // The check reads the files it analyzes, so it hashes those the index has not; the
+        // search for duplicated code keys its cache by content before reading, so it needs
+        // every file hashed first.
+        let options = tx0_index::Options {
+            hash_later: !self.config.duplicates.reported(),
+            ..crate::check::index_options()
+        };
+        let index = crate::refreshed_with(&self.root, self.context, options)?.0;
         let scoped = (!scope.is_empty()).then(|| {
             let mut sorted = scope.to_vec();
             sorted.sort();
             index.entries().iter().filter(|e| within_sorted(&sorted, &e.path)).cloned().collect()
         });
         Ok(Files { warm: None, index: Some(index), scoped })
+    }
+
+    /// Records in the saved index the contents the check hashed for entries the refresh left
+    /// unhashed, so that the next refresh trusts them.
+    fn record_contents(&self, contents: &BTreeMap<String, tx0_fingerprint::Fingerprint>) {
+        let state = State::for_root(&self.root, self.context);
+        let mut index = state.load();
+        let mut recorded = false;
+        for (path, content) in contents {
+            recorded |= index.record_content(path, *content);
+        }
+        if recorded && let Err(error) = state.save(&index) {
+            eprintln!("tx0: warning: the index was not saved: {error}");
+        }
     }
 
     /// The entries of a scope that names only files, made without the index; `None` for
@@ -324,6 +371,9 @@ impl<'a> Tree<'a> {
         let mut report =
             timed(self.context, "check", || self.checker.check_with(&self.request(files), progress))
                 .map_err(|e| Error::Io(self.root.clone(), e))?;
+        if files.iter().any(|e| unhashed(e) && report.contents.contains_key(&e.path)) {
+            timed(self.context, "record contents", || self.record_contents(&report.contents));
+        }
         report.findings.extend(crate::quality::duplicate_findings(self, all, scope)?);
         if self.context.timings && report.second_phase.files > 0 {
             let s = report.second_phase;
@@ -640,6 +690,28 @@ impl Checked {
     }
 }
 
+/// Whether the index left an entry for the check to hash (see `tx0_index::Options::hash_later`).
+fn unhashed(entry: &tx0_index::Entry) -> bool {
+    entry.content == tx0_index::metadata_fingerprint(&entry.path, &entry.stat)
+}
+
+/// The entries with the contents the check hashed in place of those the index left
+/// unhashed, or `None` if there were none.
+fn with_contents(
+    entries: &[tx0_index::Entry],
+    contents: &BTreeMap<String, tx0_fingerprint::Fingerprint>,
+) -> Option<Vec<tx0_index::Entry>> {
+    entries.iter().any(|e| unhashed(e) && contents.contains_key(&e.path)).then(|| {
+        entries
+            .iter()
+            .map(|entry| match contents.get(&entry.path) {
+                Some(content) if unhashed(entry) => tx0_index::Entry { content: *content, ..entry.clone() },
+                _ => entry.clone(),
+            })
+            .collect()
+    })
+}
+
 /// Checks the tree of `target` and reports in the format of `options`.
 pub(crate) fn run(
     target: &Target,
@@ -673,6 +745,18 @@ pub(crate) fn run(
     let checked = match &files {
         Some(files) => tree.check_files(files.entries(), files.all(), &target.scope)?,
         None => report::check(&tree, &target.scope, options)?,
+    };
+    // The report is kept under the key of the contents the check hashed, which is the key
+    // the next run computes from the index.
+    let key = match (&files, key) {
+        (Some(files), Some(_)) => {
+            let keyed = if tree.config.duplicates.reported() { files.all() } else { files.entries() };
+            match with_contents(keyed, &checked.report.contents) {
+                Some(hashed) => reuse::key(&tree, &hashed, &target.scope, options),
+                None => key,
+            }
+        }
+        (_, key) => key,
     };
     drop(files);
     let outcome = timed(context, "select", || report::select(&tree, &checked, options))?;
