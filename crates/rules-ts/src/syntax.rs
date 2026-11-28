@@ -44,6 +44,18 @@ pub(crate) fn same_tokens(a: SyntaxNode<'_>, b: SyntaxNode<'_>) -> bool {
     significant(a).eq(significant(b))
 }
 
+/// A hash of the tokens [`same_tokens`] compares: nodes with the same tokens have the same
+/// hash, so nodes can be grouped by it and compared only within a group.
+pub(crate) fn tokens_hash(n: SyntaxNode<'_>) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut hasher = std::hash::DefaultHasher::new();
+    for token in n.tokens().filter(|t| !t.text().is_empty()) {
+        token.kind().hash(&mut hasher);
+        token.text().hash(&mut hasher);
+    }
+    hasher.finish()
+}
+
 /// Whether evaluating the expression twice may give two different values or have effects:
 /// it calls, constructs, awaits, yields, assigns, increments or deletes something, or
 /// creates a new object, array, function, class or regular expression, which is never the

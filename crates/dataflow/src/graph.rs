@@ -21,17 +21,20 @@ impl Preds {
         let n = body.blocks.len();
         self.start.clear();
         self.start.resize(n + 1, 0);
-        // Several edges from one block to the same target count once.
-        let distinct = |body: &Body, id: BlockId, f: &mut dyn FnMut(BlockId)| {
-            let term = &body.block(id).term;
-            for (k, succ) in term.successors().enumerate() {
-                if !term.successors().take(k).any(|s| s == succ) {
+        // Several edges from one block to the same target count once. The last block that
+        // reached each target is kept, so a switch of k arms costs k steps, not k^2 as when
+        // each arm is compared with the arms before it.
+        let mut last = vec![u32::MAX; n];
+        let distinct = |last: &mut [u32], id: BlockId, f: &mut dyn FnMut(BlockId)| {
+            for succ in body.block(id).term.successors() {
+                if last[succ.index()] != id.0 {
+                    last[succ.index()] = id.0;
                     f(succ);
                 }
             }
         };
         for id in body.block_ids() {
-            distinct(body, id, &mut |succ| self.start[succ.index() + 1] += 1);
+            distinct(&mut last, id, &mut |succ| self.start[succ.index() + 1] += 1);
         }
         for i in 0..n {
             self.start[i + 1] += self.start[i];
@@ -39,8 +42,9 @@ impl Preds {
         self.preds.clear();
         self.preds.resize(self.start[n] as usize, BlockId(0));
         let mut fill: Vec<u32> = self.start[..n].to_vec();
+        last.fill(u32::MAX);
         for id in body.block_ids() {
-            distinct(body, id, &mut |succ| {
+            distinct(&mut last, id, &mut |succ| {
                 self.preds[fill[succ.index()] as usize] = id;
                 fill[succ.index()] += 1;
             });
