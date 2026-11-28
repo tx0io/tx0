@@ -71,6 +71,8 @@ pub enum DeclKind {
     /// A variable of a block with `static`, `extern` or `thread_local`.
     StaticLocal,
     Parameter,
+    /// A parameter of a template that is a value, as `N` in `template <int N>`: a constant.
+    TemplateParameter,
     /// A variable declared outside any function.
     Global,
     Function,
@@ -661,7 +663,11 @@ impl<'a> Collector<'a> {
         let Some(name) = declarator.and_then(declarator_name_node) else { return };
         let Some(token) = name.first_token() else { return };
         let record = Record {
-            kind: DeclKind::Parameter,
+            kind: if list.kind() == TEMPLATE_PARAM_LIST {
+                DeclKind::TemplateParameter
+            } else {
+                DeclKind::Parameter
+            },
             name: token.id(),
             node: param.id(),
             // A bare name in the identifier list of a K&R definition has no declarator of

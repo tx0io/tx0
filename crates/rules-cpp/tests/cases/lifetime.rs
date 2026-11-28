@@ -120,3 +120,47 @@ std::function<int()> adder(int step) {
 "#,
     );
 }
+
+#[test]
+fn use_after_move() {
+    example(
+        "use-after-move",
+        r#"
+#include <string>
+#include <utility>
+#include <vector>
+
+void keep(std::string s);
+
+void hand_over(std::string name, std::vector<int> items) {
+  keep(std::move(name));
+  if (name.empty()) // want "`name` is read after it was moved from"
+    return;
+  std::vector<int> other = std::move(items);
+  items.clear();
+  items.push_back(1);
+}
+"#,
+    );
+}
+
+#[test]
+fn move_of_forwarding_reference() {
+    example(
+        "move-of-forwarding-reference",
+        r#"
+#include <utility>
+#include <vector>
+
+template <typename T>
+void add(std::vector<T> &out, T &&value) {
+  out.push_back(std::move(value)); // want "the forwarding reference `value` is moved"
+}
+
+template <typename T>
+void put(std::vector<int> &out, std::vector<int> &&values) {
+  out = std::move(values);
+}
+"#,
+    );
+}

@@ -252,3 +252,36 @@ void count(const char *name)
 "#,
     );
 }
+
+#[test]
+fn c_random_generator() {
+    example(
+        "c-random-generator",
+        r#"
+#include <cstdlib>
+
+int roll() {
+  return std::rand() % 6; // want "`rand` uses the C library's random generator"
+}
+"#,
+    );
+}
+
+#[test]
+fn random_seeded_with_time() {
+    example(
+        "random-seeded-with-time",
+        r#"
+#include <cstdlib>
+#include <ctime>
+#include <random>
+
+void setup() {
+  std::srand(std::time(nullptr)); // want "seeded with the time"
+  std::mt19937 engine(time(nullptr)); // want "seeded with the time"
+  std::random_device device;
+  std::mt19937 good(device());
+}
+"#,
+    );
+}

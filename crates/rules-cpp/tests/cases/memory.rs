@@ -751,3 +751,83 @@ void work(int n) {
 "#,
     );
 }
+
+#[test]
+fn variable_length_array() {
+    example(
+        "variable-length-array",
+        r#"
+void fill(int n) {
+  int values[n]; // want "the array's length `n` is a variable"
+  const int k = 4;
+  int fixed[k];
+  values[0] = fixed[0] = 0;
+}
+"#,
+    );
+}
+
+#[test]
+fn memset_on_class_object() {
+    example(
+        "memset-on-class-object",
+        r#"
+#include <cstring>
+#include <string>
+
+class Record {
+ public:
+  void reset() { std::memset(this, 0, sizeof(*this)); } // want "`memset` treats an object of `Record` as plain bytes"
+  std::string name;
+  int id;
+};
+
+struct Plain {
+  int a;
+  int b;
+};
+
+void clear(Record &r, Plain &p) {
+  Record copy;
+  std::memcpy(&copy, &r, sizeof(Record)); // want "`memcpy` treats an object of `Record`"
+  std::memset(&p, 0, sizeof(p));
+}
+"#,
+    );
+}
+
+#[test]
+fn null_check_after_new() {
+    example(
+        "null-check-after-new",
+        r#"
+#include <new>
+
+struct Node {};
+
+Node *make() {
+  Node *node = new Node;
+  if (node == nullptr) // want "`node` comes from `new`, which never returns null"
+    return nullptr;
+  Node *maybe = new (std::nothrow) Node;
+  if (!maybe)
+    return node;
+  return maybe;
+}
+"#,
+    );
+}
+
+#[test]
+fn delete_void_pointer() {
+    example(
+        "delete-void-pointer",
+        r#"
+void release(void *handle, int *values) {
+  delete static_cast<int *>(handle);
+  delete handle; // want "`handle` is a `void *`"
+  delete[] values;
+}
+"#,
+    );
+}

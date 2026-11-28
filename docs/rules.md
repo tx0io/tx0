@@ -587,6 +587,7 @@ finds and why it is precise.
 | `tx0/cpp:atomic-read-modify-write-split` | default | error | bug, concurrency | an atomic variable is updated with `x = x + ...`, a separate load and store that other threads can interleave |
 | `tx0/cpp:auto-ptr` | default | warning | bug | `std::auto_ptr` is used, whose copies silently transfer ownership and which C++17 removed |
 | `tx0/cpp:bitwise-precedence` | default | warning | bug | a comparison is an operand of a bitwise operator without parentheses |
+| `tx0/cpp:bool-increment` | default | error | bug | a `bool` variable is incremented or decremented, which C++17 removed and which never meant counting |
 | `tx0/cpp:char-compared-with-eof` | default | warning | bug, cwe-197 | a `char` variable is compared with `EOF`, which a `char` cannot tell apart from a real character |
 | `tx0/cpp:check-after-dereference` | default | warning | bug, cwe-476 | a pointer is tested for NULL after it was already dereferenced |
 | `tx0/cpp:comparison-result-as-one` | default | warning | bug | the result of `strcmp` or `memcmp` is compared with 1 or -1, though only its sign is defined |
@@ -598,6 +599,7 @@ finds and why it is precise.
 | `tx0/cpp:copy-onto-itself` | default | warning | bug | a buffer is copied onto itself with a function that requires them apart |
 | `tx0/cpp:delete-form-mismatch` | default | error | bug, cwe-762 | memory from `new[]` is freed with `delete`, or memory from `new` with `delete[]` |
 | `tx0/cpp:delete-of-smart-pointer-get` | default | error | bug, cwe-415 | the pointer from `get()` of a smart pointer is deleted, and the smart pointer deletes it again |
+| `tx0/cpp:delete-void-pointer` | default | error | bug | a `void *` is deleted, which is undefined behaviour and runs no destructor |
 | `tx0/cpp:discarded-allocation` | default | warning | bug, cwe-401 | the result of a function that allocates is discarded, so it can never be released |
 | `tx0/cpp:division-by-zero` | default | warning | bug, cwe-369 | an integer is divided by a constant zero |
 | `tx0/cpp:double-free` | default | warning | bug | memory is freed twice in a row |
@@ -606,6 +608,7 @@ finds and why it is precise.
 | `tx0/cpp:empty-if-body` | default | warning | bug | a semicolon right after the condition of an `if` is its whole body |
 | `tx0/cpp:empty-loop-body` | default | warning | bug | a semicolon right after the head of a loop is its whole body, and the block after it runs once |
 | `tx0/cpp:empty-result-discarded` | default | error | bug | the result of `empty()` is dropped; the call only tests the container and changes nothing |
+| `tx0/cpp:erase-invalidates-loop-iterator` | default | error | bug | a loop erases the element its iterator points to and then increments that iterator, which is no longer valid |
 | `tx0/cpp:erase-one-after-remove` | default | error | bug | `erase` is given only the result of `std::remove`, so it erases one element instead of the removed ones |
 | `tx0/cpp:expression-without-effect` | default | warning | bug | an expression statement computes a value and throws it away |
 | `tx0/cpp:format-arguments` | default | warning | bug | a format string of `printf` and its arguments do not match |
@@ -618,6 +621,7 @@ finds and why it is precise.
 | `tx0/cpp:insecure-temporary-file` | default | warning | security, cwe-377 | a temporary file name is made with a function that leaves time for another process to take the name |
 | `tx0/cpp:iterators-of-different-containers` | default | error | bug | an algorithm gets the begin of one container and the end of another as its range |
 | `tx0/cpp:loop-past-array-end` | default | warning | bug, cwe-193 | a loop over an array runs one step past its end because its condition uses `<=` |
+| `tx0/cpp:memset-on-class-object` | default | error | bug | `memset`, `memcpy` or `memmove` writes over an object of a class with virtual functions or with string or container members |
 | `tx0/cpp:memset-swapped` | default | warning | bug | `memset` is called with a length of zero, its last two arguments swapped |
 | `tx0/cpp:memset-value-truncated` | default | warning | bug | `memset` is given a fill value that does not fit in a byte |
 | `tx0/cpp:misleading-indentation` | default | warning | bug | a statement is indented as if it belonged to the body of an `if` or loop without braces, but runs after it |
@@ -673,6 +677,7 @@ finds and why it is precise.
 | `tx0/cpp:chroot-without-chdir` | recommended | warning | security, cwe-243 | `chroot` is called without a `chdir` after it, so the working directory stays outside the jail |
 | `tx0/cpp:condition-wait-without-predicate` | recommended | warning | bug, concurrency | a condition variable is waited on without a predicate or loop, so spurious and missed wake-ups go unnoticed |
 | `tx0/cpp:declaration-in-namespace-std` | recommended | error | bug | a file declares something new in namespace `std`, which the standard makes undefined behaviour |
+| `tx0/cpp:detached-thread-captures-by-reference` | recommended | warning | bug, concurrency, cwe-416 | a thread that is detached runs a lambda capturing by reference, which may outlive the variables it refers to |
 | `tx0/cpp:duplicate-include` | recommended | warning | smell | a header is included twice in the same file |
 | `tx0/cpp:dynamic-exception-specification` | recommended | warning | smell | a function declares the exceptions it throws with `throw(...)`, a form later standards removed |
 | `tx0/cpp:empty-catch` | recommended | warning | smell | an exception handler has an empty body and no comment, so the error disappears without a trace |
@@ -683,19 +688,27 @@ finds and why it is precise.
 | `tx0/cpp:floating-loop-counter` | recommended | warning | bug | a loop counts with a floating variable, so rounding changes how often it runs |
 | `tx0/cpp:format-from-variable` | recommended | warning | security, cwe-134 | a variable is used as the format of `printf` without other arguments |
 | `tx0/cpp:hardcoded-password` | recommended | warning | security, cwe-798 | a password or secret is written into the source as a string literal |
+| `tx0/cpp:heavy-parameter-copied` | recommended | warning | performance | a string or container parameter is taken by value and only read, so every call copies it for nothing |
 | `tx0/cpp:identical-branches` | recommended | warning | bug | both branches of an if-else or a conditional expression are the same |
 | `tx0/cpp:ignored-privilege-change` | recommended | warning | security, cwe-252 | the result of a call that drops privileges is ignored, so a failure leaves them in place |
 | `tx0/cpp:integer-division-to-floating` | recommended | warning | bug, cwe-682 | an integer division is stored in a floating variable, after its fraction is already lost |
 | `tx0/cpp:internal-library-header` | recommended | warning | smell | a file includes a header from the `bits/` directory of a standard library implementation, as `<bits/stdc++.h>` |
 | `tx0/cpp:lambda-returned-with-reference-captures` | recommended | warning | bug, cwe-562 | a function returns a lambda that captures its locals or parameters by reference, which dangle once it returns |
 | `tx0/cpp:leak-on-early-return` | recommended | warning | bug, cwe-401 | a function returns without freeing memory it allocated and still holds only in a local variable |
+| `tx0/cpp:local-mutex` | recommended | warning | bug, concurrency | a mutex is a local variable of the function that locks it, so each call locks its own mutex and nothing is protected |
 | `tx0/cpp:malloc-strlen` | recommended | warning | bug | memory for a copy of a string is allocated without room for its terminating zero |
 | `tx0/cpp:member-initializer-order` | recommended | warning | bug | the member initializers of a constructor are written in another order than the members are declared, which is the order that runs |
 | `tx0/cpp:move-of-const` | recommended | warning | performance | `std::move` is applied to a `const` object, which cannot be moved from and is copied instead |
+| `tx0/cpp:move-of-forwarding-reference` | recommended | warning | bug | a forwarding reference is passed on with `std::move`, which moves from lvalues the caller still owns |
+| `tx0/cpp:move-operation-without-noexcept` | recommended | warning | performance | a move constructor or move assignment is not `noexcept`, so containers copy elements instead of moving them |
 | `tx0/cpp:not-precedence` | recommended | warning | bug | a negation with `!` is compared with a value that is not a truth value |
+| `tx0/cpp:null-check-after-new` | recommended | warning | smell | the result of `new` is compared with null, which never holds since `new` throws on failure |
+| `tx0/cpp:polymorphic-parameter-by-value` | recommended | warning | bug | a parameter of a class type with virtual functions is taken by value, which slices objects of derived classes |
 | `tx0/cpp:predictable-random-secret` | recommended | warning | security, cwe-338 | a value that looks like a secret is made with `rand`, whose output can be predicted |
 | `tx0/cpp:printf-writes-count` | recommended | warning | security, cwe-134 | a format of `printf` has the `%n` conversion, which writes to memory |
 | `tx0/cpp:putenv-local-buffer` | recommended | warning | bug, cwe-562 | `putenv` is given a local array, which the environment keeps using after the function returns |
+| `tx0/cpp:random-seeded-with-time` | recommended | warning | security, cwe-337 | a random generator is seeded with the current time, which anyone can guess |
+| `tx0/cpp:range-for-copies-element` | recommended | warning | performance | a range `for` copies each string or container element into a loop variable that is only read |
 | `tx0/cpp:realloc-same-pointer` | recommended | warning | bug, cwe-401 | the result of `realloc` is assigned to the pointer it was given, which is lost if it fails |
 | `tx0/cpp:removed-library-function` | recommended | warning | smell | a function or class template is used that C++17 removed from the standard library |
 | `tx0/cpp:shared-ptr-from-this` | recommended | warning | bug | a `std::shared_ptr` is created from `this`, which starts a second, independent owner count for the object |
@@ -704,6 +717,7 @@ finds and why it is precise.
 | `tx0/cpp:sizeof-container` | recommended | warning | bug | `sizeof` is applied to a standard container or string, which gives the size of the object and not of its elements |
 | `tx0/cpp:source-file-included` | recommended | warning | smell | a source file is included with `#include`, as `"parser.cpp"` |
 | `tx0/cpp:sscanf-unbounded-string` | recommended | warning | security, cwe-120 | `sscanf` copies a word of its input into a buffer with no limit on its length |
+| `tx0/cpp:string-position-in-int` | recommended | warning | bug | the result of a string's `find` is stored in an `int` or `unsigned`, which cannot hold `npos` and truncates large positions |
 | `tx0/cpp:strncmp-short-length` | recommended | warning | bug | `strncmp` compares fewer characters than the string literal it is given has |
 | `tx0/cpp:strncpy-source-length` | recommended | warning | bug, security | the limit of `strncpy` is the length of its source |
 | `tx0/cpp:throw-literal` | recommended | warning | smell | a number, character or string literal is thrown instead of an exception object |
@@ -713,7 +727,9 @@ finds and why it is precise.
 | `tx0/cpp:unreachable-code` | recommended | warning | smell | a statement follows a `return`, `break`, `continue` or `goto` in the same block and never runs |
 | `tx0/cpp:unused-label` | recommended | warning | smell | a label is never the target of a `goto` |
 | `tx0/cpp:unused-lambda-capture` | recommended | warning | smell | a lambda captures a variable by name that its body never uses |
+| `tx0/cpp:use-after-move` | recommended | warning | bug | a local variable is read after it was passed to `std::move`, when its value is unspecified |
 | `tx0/cpp:using-namespace-in-header` | recommended | warning | smell, maintainability | a header says `using namespace` outside any function, which brings the names into every file that includes it |
+| `tx0/cpp:variable-length-array` | recommended | warning | bug, cwe-770 | a local array has a length that is only known at run time, which standard C++ does not allow |
 | `tx0/cpp:virtual-call-in-constructor` | recommended | warning | bug | a constructor or destructor calls a virtual function of its class, which runs the class's own version and never an override |
 | `tx0/cpp:virtual-default-argument` | recommended | warning | bug | a virtual function has default arguments, which come from the static type of the call and not from the override that runs |
 | `tx0/cpp:virtual-functions-without-virtual-destructor` | recommended | warning | bug | a class with virtual functions has a public destructor that is not virtual, so deleting through a base pointer skips the derived destructor |
@@ -721,41 +737,57 @@ finds and why it is precise.
 | `tx0/cpp:weak-cryptography` | recommended | warning | security, cwe-327 | a hash or cipher that is broken for security purposes is used |
 | `tx0/cpp:world-writable-mode` | recommended | warning | security, cwe-732 | a file is given permissions that let every user write to it |
 | `tx0/cpp:allocation-size-product` | strict | warning | security, cwe-190 | the size given to `malloc` or `realloc` is a product that may overflow unchecked |
+| `tx0/cpp:auto-from-brace-list` | strict | note | bug | a variable declared `auto` is initialized with `= {...}`, which makes it a `std::initializer_list` |
 | `tx0/cpp:boolean-expression-complexity` | strict | warning | maintainability | a condition joins more `&&` and `||` operators than the configured maximum |
 | `tx0/cpp:boolean-literal-comparison` | strict | warning | style | a value is compared with `true` or `false` |
 | `tx0/cpp:c-library-header` | strict | note | style | a C library header is included by its C name, as `<stdio.h>`, instead of the C++ form `<cstdio>` |
 | `tx0/cpp:c-memory-management` | strict | note | maintainability | memory is managed with `malloc`, `calloc`, `realloc` or `free`, which do not run constructors or destructors |
+| `tx0/cpp:c-random-generator` | strict | note | security, cwe-338 | random numbers come from `rand`, whose quality and range are poor and whose state is shared |
 | `tx0/cpp:c-style-cast` | strict | note | smell | a value is converted with a C-style cast, which may do a `reinterpret_cast` or remove `const` without saying so |
 | `tx0/cpp:catch-only-rethrows` | strict | note | smell | every handler of a `try` only rethrows, so the `try` has no effect |
+| `tx0/cpp:class-member-count` | strict | warning | maintainability | a class declares more member functions than the limit, which suggests it does several jobs |
 | `tx0/cpp:collapsible-if` | strict | warning | style | an `if` without `else` holds only another `if` without `else`, which could be one condition |
 | `tx0/cpp:comma-in-condition` | strict | warning | bug | the condition of an `if` or loop is a comma expression, so only its last part decides |
 | `tx0/cpp:commented-out-code` | strict | warning | maintainability | a comment holds code that was switched off |
 | `tx0/cpp:const-cast` | strict | note | smell | `const_cast` removes `const` or `volatile` from a value |
+| `tx0/cpp:const-value-parameter-in-declaration` | strict | note | style | a function declaration that is not a definition marks a by-value parameter `const`, which means nothing to callers |
 | `tx0/cpp:const-value-return` | strict | warning | performance | a function returns a class object by `const` value, which stops the caller from moving from it |
 | `tx0/cpp:constant-if-condition` | strict | warning | smell | the condition of an `if` is a constant, so one branch never runs |
+| `tx0/cpp:count-for-membership` | strict | note | style | membership in a map or set is tested with `count`, where `contains` says it directly |
 | `tx0/cpp:ctype-plain-char` | strict | warning | bug | a plain `char` is passed to a function of `ctype.h`, which is undefined for negative values |
 | `tx0/cpp:cyclomatic-complexity` | strict | warning | maintainability | a function has more independent paths than the configured maximum |
 | `tx0/cpp:default-not-last` | strict | warning | style | the `default` case of a `switch` is not its last case |
 | `tx0/cpp:destructor-without-copy-operations` | strict | warning | bug | a class defines a destructor but neither declares nor deletes its copy constructor and copy assignment |
 | `tx0/cpp:else-after-jump` | strict | warning | style | an `else` follows a branch that always returns or jumps |
+| `tx0/cpp:emplace-of-temporary` | strict | note | performance | `emplace_back` or `emplace` is given a pair or tuple built in place, which constructs a temporary and moves it |
 | `tx0/cpp:empty-block` | strict | warning | smell | the body of an `if`, `else` or loop is an empty block without a comment |
+| `tx0/cpp:empty-default-constructor` | strict | note | style | a default constructor has an empty body and no initializers, which `= default` says more plainly |
 | `tx0/cpp:empty-destructor` | strict | note | style | a destructor has an empty body, which `= default` says more plainly |
+| `tx0/cpp:empty-string-initializer` | strict | note | style | a `std::string` is initialized with `""`, which the default constructor already gives |
+| `tx0/cpp:exit-skips-destructors` | strict | note | smell | the program ends with `exit` or `quick_exit`, which skip the destructors of local objects |
 | `tx0/cpp:file-length` | strict | warning | maintainability | a file has more lines of code than the configured maximum |
+| `tx0/cpp:find-with-one-character-string` | strict | note | performance | a string is searched for a string literal of one character, where the character itself is faster |
 | `tx0/cpp:floating-equality` | strict | warning | smell | floating values are compared for exact equality |
 | `tx0/cpp:function-length` | strict | warning | maintainability | a function body has more lines of code than the configured maximum |
+| `tx0/cpp:function-like-macro` | strict | note | maintainability | a function-like macro is defined, where an inline function or template would check its arguments and evaluate them once |
 | `tx0/cpp:goto-into-block` | strict | warning | bug | a `goto` jumps into a block past declarations that initialize variables |
 | `tx0/cpp:goto-statement` | strict | note | maintainability | a function jumps with `goto` |
 | `tx0/cpp:implicit-conversion-operator` | strict | warning | smell | a conversion operator is not `explicit`, so objects convert to its type wherever a conversion fits |
 | `tx0/cpp:implicit-converting-constructor` | strict | warning | smell | a constructor that takes one argument is not `explicit`, so it converts implicitly |
 | `tx0/cpp:inline-member-definition` | strict | note | style | a member function defined in its class body says `inline`, which it is already |
 | `tx0/cpp:lambda-default-capture` | strict | note | maintainability | a lambda captures by default with `[=]` or `[&]`, which hides what it depends on |
+| `tx0/cpp:lambda-length` | strict | warning | maintainability | a lambda's body is longer than the limit, which hides a function inside an expression |
 | `tx0/cpp:local-address-in-global` | strict | warning | bug, cwe-562 | the address of a local variable is stored in a global variable, where it outlives the variable |
 | `tx0/cpp:loop-counter-assigned` | strict | warning | smell | the counter of a `for` loop is also changed in the body of the loop |
 | `tx0/cpp:lowercase-long-suffix` | strict | warning | style | a literal has the suffix `l`, which looks like the digit `1` |
 | `tx0/cpp:macro-body-unparenthesized` | strict | warning | bug | a macro that stands for an expression with an operator has no parentheses around it |
+| `tx0/cpp:macro-for-constant` | strict | note | maintainability | a macro stands for a number or string, where a `constexpr` variable would have a type and a scope |
 | `tx0/cpp:macro-parameter-unparenthesized` | strict | warning | bug | a parameter of a macro is used next to an operator without parentheses around it |
+| `tx0/cpp:manual-mutex-locking` | strict | note | concurrency | a function calls `lock()` and `unlock()` on a mutex itself, which leaves it locked when an exception or early return comes between |
 | `tx0/cpp:missing-include-guard` | strict | warning | maintainability | a header has no include guard and no `#pragma once` |
 | `tx0/cpp:mixed-declarators` | strict | warning | style | one declaration declares pointers and non-pointers together |
+| `tx0/cpp:multiple-inheritance` | strict | note | maintainability | a class derives from more than one base class |
+| `tx0/cpp:mutable-global-variable` | strict | note | maintainability | a variable at namespace scope is not `const`, so any code in the program can change it |
 | `tx0/cpp:negative-left-shift` | strict | warning | bug | a negative value is shifted left |
 | `tx0/cpp:nested-conditional` | strict | warning | smell | a conditional expression is nested in another one |
 | `tx0/cpp:nesting-depth` | strict | warning | maintainability | control statements are nested deeper than the configured maximum |
@@ -765,8 +797,11 @@ finds and why it is precise.
 | `tx0/cpp:overloaded-logical-operator` | strict | warning | smell | `operator&&`, `operator||` or `operator,` is overloaded, which loses the evaluation order and short-circuiting of the built-in operator |
 | `tx0/cpp:owning-raw-pointer` | strict | note | maintainability | a variable of raw pointer type is initialized with `new`, so the code has to remember to delete it |
 | `tx0/cpp:parameter-count` | strict | warning | maintainability | a function takes more parameters than the configured maximum |
+| `tx0/cpp:postfix-increment-of-iterator` | strict | note | performance | the step of a `for` loop increments an iterator with `it++`, which copies the iterator for a value nobody uses |
+| `tx0/cpp:printf-style-output` | strict | note | smell | text is formatted with `printf` or a relative, whose arguments the compiler does not match against the format |
 | `tx0/cpp:protected-data-member` | strict | note | maintainability | a class has data members that are `protected`, which every derived class can change |
 | `tx0/cpp:redundant-boolean-conditional` | strict | warning | style | a conditional expression chooses between `true` and `false` |
+| `tx0/cpp:redundant-c-str-copy` | strict | note | performance | a `std::string` is built from `c_str()` of another string, which measures it again and drops the length |
 | `tx0/cpp:register-storage` | strict | warning | style | a local variable is declared `register` |
 | `tx0/cpp:reinterpret-cast` | strict | note | smell | a value is converted with `reinterpret_cast`, which reads its bits as another type |
 | `tx0/cpp:reserved-identifier` | strict | note | smell | a declared name or macro starts with two underscores or an underscore and a capital letter, which the implementation reserves |
@@ -774,9 +809,13 @@ finds and why it is precise.
 | `tx0/cpp:setjmp-longjmp` | strict | warning | maintainability | control is transferred with `setjmp` and `longjmp` |
 | `tx0/cpp:shadowed-variable` | strict | warning | smell | a local variable has the name of a variable or parameter of an enclosing scope in the same function |
 | `tx0/cpp:shift-into-sign-bit` | strict | warning | bug | a constant `int` is shifted left into or past its sign bit |
+| `tx0/cpp:size-compared-with-zero` | strict | note | style | a container's `size()` or `length()` is compared with zero, where `empty()` says the same directly |
 | `tx0/cpp:smart-pointer-from-new` | strict | note | style | a `std::unique_ptr` or `std::shared_ptr` is initialized with `new`, where `std::make_unique` or `std::make_shared` says it once |
 | `tx0/cpp:static-in-anonymous-namespace` | strict | note | style | a declaration in an unnamed namespace says `static`, which the namespace already implies |
+| `tx0/cpp:std-bind` | strict | note | style | a callable is built with `std::bind`, where a lambda says the same more plainly |
 | `tx0/cpp:stray-semicolon` | strict | warning | style | a second semicolon after a statement makes an empty statement |
+| `tx0/cpp:stream-endl` | strict | note | performance | `std::endl` ends a line in a stream and also flushes it, which is slow when done for every line |
+| `tx0/cpp:string-append-by-concatenation` | strict | note | performance | a string is extended with `s = s + x`, which builds a new string and copies `s` into it |
 | `tx0/cpp:string-literal-pointer` | strict | warning | smell | a pointer to non-const `char` is made to point to a string literal |
 | `tx0/cpp:strlen-in-loop-condition` | strict | warning | performance | the condition of a loop calls `strlen` on a string the loop does not change, once per step |
 | `tx0/cpp:switch-without-default` | strict | warning | smell | a `switch` has no `default` case |
@@ -787,6 +826,7 @@ finds and why it is precise.
 | `tx0/cpp:unchecked-number-parse` | strict | warning | smell | a number is parsed with `atoi` or `atof`, which cannot report invalid input |
 | `tx0/cpp:unscoped-enum` | strict | note | maintainability | a named enumeration is not scoped, so its enumerators enter the surrounding scope and convert to integers |
 | `tx0/cpp:unused-local-variable` | strict | warning | smell | a local variable is declared but never used |
+| `tx0/cpp:unused-parameter` | strict | note | smell | a named parameter of a function definition is never used in its body |
 | `tx0/cpp:unused-static-function` | strict | warning | smell | a `static` function is defined but never used in its file |
 | `tx0/cpp:virtual-with-override` | strict | note | style | a member function says both `virtual` and `override` or `final`, and `virtual` adds nothing |
 | `tx0/cpp:void-parameter-list` | strict | note | style | a parameter list is written `(void)`, which in C++ means the same as `()` |

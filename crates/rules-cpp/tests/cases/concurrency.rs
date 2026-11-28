@@ -82,3 +82,69 @@ void count(int n) {
 "#,
     );
 }
+
+#[test]
+fn manual_mutex_locking() {
+    example(
+        "manual-mutex-locking",
+        r#"
+#include <mutex>
+
+std::mutex m;
+int value;
+
+void set(int v) {
+  m.lock(); // want "`m` is locked and unlocked by hand"
+  value = v;
+  m.unlock();
+}
+
+void get(int &out) {
+  std::lock_guard<std::mutex> guard(m);
+  out = value;
+}
+"#,
+    );
+}
+
+#[test]
+fn local_mutex() {
+    example(
+        "local-mutex",
+        r#"
+#include <mutex>
+
+int counter;
+
+void bump() {
+  std::mutex m; // want "the mutex `m` is local"
+  std::lock_guard<std::mutex> guard(m);
+  counter++;
+}
+
+void shared() {
+  static std::mutex m;
+  std::lock_guard<std::mutex> guard(m);
+  counter++;
+}
+"#,
+    );
+}
+
+#[test]
+fn detached_thread_captures_by_reference() {
+    example(
+        "detached-thread-captures-by-reference",
+        r#"
+#include <thread>
+
+void work(int &n);
+
+void start() {
+  int count = 0;
+  std::thread([&count] { work(count); }).detach(); // want "the detached thread's lambda captures by reference"
+  std::thread([count]() mutable { work(count); }).detach();
+}
+"#,
+    );
+}

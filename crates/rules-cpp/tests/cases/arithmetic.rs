@@ -185,3 +185,20 @@ struct flags {
 "#,
     );
 }
+
+#[test]
+fn bool_increment() {
+    example(
+        "bool-increment",
+        r#"
+void mark(int n) {
+  bool seen = false;
+  int count = 0;
+  for (int i = 0; i < n; i++) {
+    seen++; // want "the `bool` `seen` is incremented"
+    count++;
+  }
+}
+"#,
+    );
+}

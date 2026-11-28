@@ -323,3 +323,20 @@ void fail(void)
 "#,
     );
 }
+
+#[test]
+fn lambda_length() {
+    let text = "void f() {\n  auto g = [] {\n    int a = 1;\n    a++;\n    return a;\n  };\n  (void)g;\n}\n";
+    assert_eq!(with_max("lambda-length", 3, text), ["the lambda spans 5 lines, more than 3"]);
+    assert!(with_max("lambda-length", 5, text).is_empty());
+}
+
+#[test]
+fn class_member_count() {
+    let text = "class A {\n public:\n  void a();\n  void b();\n  int c() const { return 0; }\n  int x;\n};\n";
+    assert_eq!(
+        with_max("class-member-count", 2, text),
+        ["the class declares 3 member functions, more than 2"]
+    );
+    assert!(with_max("class-member-count", 3, text).is_empty());
+}

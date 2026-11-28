@@ -167,3 +167,152 @@ void run(int value);
 "#,
     );
 }
+
+#[test]
+fn mutable_global_variable() {
+    example(
+        "mutable-global-variable",
+        r#"
+int counter = 0; // want "the global `counter` can be changed from anywhere"
+const int limit = 10;
+constexpr double ratio = 1.5;
+extern int shared;
+namespace app {
+char buffer[64]; // want "the global `buffer`"
+int helper(int x);
+}
+"#,
+    );
+}
+
+#[test]
+fn macro_for_constant() {
+    example(
+        "macro-for-constant",
+        r#"
+#define BUFFER_SIZE 64 // want "the macro `BUFFER_SIZE` stands for a constant"
+#define GREETING "hello" // want "the macro `GREETING` stands for a constant"
+#define VERSION 3
+#if VERSION > 2
+int newer();
+#endif
+#define SQUARE(x) ((x) * (x))
+"#,
+    );
+}
+
+#[test]
+fn function_like_macro() {
+    example(
+        "function-like-macro",
+        r#"
+#define SQUARE(x) ((x) * (x)) // want "`SQUARE` is a function-like macro"
+#define NAME_OF(x) #x
+#define CONCAT(a, b) a##b
+#define LIMIT 10
+"#,
+    );
+}
+
+#[test]
+fn exit_skips_destructors() {
+    example(
+        "exit-skips-destructors",
+        r#"
+#include <cstdlib>
+
+void fail(const char *message) {
+  std::exit(1); // want "`exit` ends the program without destroying local objects"
+}
+"#,
+    );
+}
+
+#[test]
+fn printf_style_output() {
+    example(
+        "printf-style-output",
+        r#"
+#include <cstdio>
+
+void show(int n) {
+  std::printf("%d\n", n); // want "`printf` formats without type checks"
+}
+"#,
+    );
+}
+
+#[test]
+fn unused_parameter() {
+    example(
+        "unused-parameter",
+        r#"
+int scale(int value, int factor) { // want "the parameter `factor` is not used"
+  return value * 2;
+}
+
+int keep(int value, int) { return value; }
+"#,
+    );
+}
+
+#[test]
+fn const_value_parameter_in_declaration() {
+    example(
+        "const-value-parameter-in-declaration",
+        r#"
+void resize(const int width, const int &height); // want "`const` on a parameter taken by value"
+void move(int x, const char *name);
+"#,
+    );
+}
+
+#[test]
+fn std_bind() {
+    example(
+        "std-bind",
+        r#"
+#include <functional>
+
+int add(int a, int b);
+
+auto plus_one() {
+  return std::bind(add, std::placeholders::_1, 1); // want "`std::bind` builds this callable"
+}
+"#,
+    );
+}
+
+#[test]
+fn auto_from_brace_list() {
+    example(
+        "auto-from-brace-list",
+        r#"
+void make() {
+  auto one = {1}; // want "declares a `std::initializer_list`"
+  auto two{2};
+  auto three = 3;
+  (void)one;
+  (void)two;
+  (void)three;
+}
+"#,
+    );
+}
+
+#[test]
+fn count_for_membership() {
+    example(
+        "count-for-membership",
+        r#"
+#include <map>
+#include <string>
+
+bool known(const std::map<std::string, int> &index, const std::string &key) {
+  if (index.count(key)) // want "`index.count` tests membership"
+    return true;
+  return index.count(key) > 0; // want "`index.count` tests membership"
+}
+"#,
+    );
+}

@@ -133,3 +133,42 @@ void clear(std::vector<int> &v, int *raw) {
 "#,
     );
 }
+
+#[test]
+fn erase_invalidates_loop_iterator() {
+    example(
+        "erase-invalidates-loop-iterator",
+        r#"
+#include <list>
+
+void prune(std::list<int> &items) {
+  for (auto it = items.begin(); it != items.end(); ++it) {
+    if (*it < 0)
+      items.erase(it); // want "`items.erase` invalidates the iterator the loop then increments"
+  }
+  for (auto it = items.begin(); it != items.end();) {
+    if (*it == 0)
+      it = items.erase(it);
+    else
+      ++it;
+  }
+}
+"#,
+    );
+}
+
+#[test]
+fn string_position_in_int() {
+    example(
+        "string-position-in-int",
+        r#"
+#include <string>
+
+bool dotted(const std::string &name) {
+  int pos = name.find('.'); // want "narrowed to a type that cannot hold `npos`"
+  auto at = name.find('.');
+  return pos >= 0 && at != std::string::npos;
+}
+"#,
+    );
+}

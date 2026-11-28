@@ -312,3 +312,53 @@ fn anonymous_namespace_in_header() {
     assert_eq!(lines, [2]);
     assert!(findings_at("anonymous-namespace-in-header", "src/a.cpp", text).is_empty());
 }
+
+#[test]
+fn multiple_inheritance() {
+    example(
+        "multiple-inheritance",
+        r#"
+struct Readable { virtual ~Readable() = default; };
+struct Writable { virtual ~Writable() = default; };
+struct File : Readable, Writable {}; // want "derives from 2 base classes"
+struct Socket : Readable {};
+"#,
+    );
+}
+
+#[test]
+fn polymorphic_parameter_by_value() {
+    example(
+        "polymorphic-parameter-by-value",
+        r#"
+class Shape {
+ public:
+  virtual ~Shape() = default;
+  virtual double area() const;
+};
+
+double twice(Shape s) { // want "`Shape` has virtual functions and is taken by value"
+  return 2 * s.area();
+}
+
+double once(const Shape &s) { return s.area(); }
+"#,
+    );
+}
+
+#[test]
+fn empty_default_constructor() {
+    example(
+        "empty-default-constructor",
+        r#"
+class Point {
+ public:
+  Point() {} // want "the default constructor has an empty body"
+  Point(int x) : x_(x) {}
+
+ private:
+  int x_ = 0;
+};
+"#,
+    );
+}
