@@ -105,6 +105,7 @@ finds and why it is precise.
 | `tx0/go:unmarshal-non-pointer` | default | warning | bug | data is decoded into a value that is not a pointer, which cannot receive it |
 | `tx0/go:unreachable-code` | default | warning | bug | code that can never run |
 | `tx0/go:use-after-close` | default | warning | bug, concurrency | a channel is sent to or closed again after it was closed |
+| `tx0/go:verb-in-errors-new` | default | warning | bug | the text given to `errors.New` contains a formatting verb, which is printed as it is |
 | `tx0/go:waitgroup-add-in-goroutine` | default | warning | bug, concurrency | `WaitGroup.Add` is called inside the goroutine it counts |
 | `tx0/go:wrong-loop-direction` | default | warning | bug | a loop steps its counter away from the bound of its condition |
 | `tx0/go:wrong-loop-variable` | default | warning | bug | a loop tests one variable and steps another |
@@ -149,6 +150,7 @@ finds and why it is precise.
 | `tx0/go:insecure-cipher-suite` | recommended | warning | security, cwe-327 | a TLS configuration names a cipher suite that is known to be insecure |
 | `tx0/go:invisible-character-in-string` | recommended | warning | bug | a string literal contains a character that is invisible in the source |
 | `tx0/go:jwt-unverified` | recommended | warning | security, cwe-347 | a JSON Web Token is read without checking its signature, or may be unsigned |
+| `tx0/go:less-with-or-equal` | recommended | warning | bug | a sort's less function compares with `<=` or `>=`, which is not a strict order |
 | `tx0/go:listen-error-ignored` | recommended | warning | bug | the error that ends an HTTP server is dropped, so a failure to serve goes unnoticed |
 | `tx0/go:lock-held-on-return` | recommended | warning | bug, concurrency | a mutex that the function unlocks elsewhere is still locked on a path to a `return` |
 | `tx0/go:long-function` | recommended | warning | maintainability | a function has more lines of code than the configured maximum |
@@ -189,6 +191,7 @@ finds and why it is precise.
 | `tx0/go:ssh-host-key-ignored` | recommended | warning | security, cwe-322 | an SSH client accepts any host key, so it cannot tell the server from an impostor |
 | `tx0/go:stat-then-create` | recommended | warning | security, cwe-367 | a file is created after a separate check that it does not exist, leaving a gap for a race |
 | `tx0/go:strings-index-gt-zero` | recommended | warning | bug | the result of `strings.Index` is compared with `> 0`, which misses a match at the start |
+| `tx0/go:tag-on-unexported-field` | recommended | warning | bug | an unexported field has an encoding tag, which the encoders never read |
 | `tx0/go:tick-leak` | recommended | warning | bug, resources | `time.Tick` is called in a function that returns, which leaks its ticker before Go 1.23 |
 | `tx0/go:timer-per-iteration` | recommended | warning | performance | `time.After` in a `select` inside a loop makes a new timer on every iteration |
 | `tx0/go:timing-unsafe-mac-compare` | recommended | warning | security, cwe-208 | a MAC or signature is compared in time that depends on its content |
@@ -278,6 +281,7 @@ finds and why it is precise.
 | `tx0/go:redundant-import-alias` | strict | warning | style | an import is given the name it has anyway |
 | `tx0/go:redundant-make-capacity` | strict | warning | style | `make` is given a capacity or buffer size that is the default anyway |
 | `tx0/go:redundant-return` | strict | warning | style | a function without results ends with a bare `return`, which it would do anyway |
+| `tx0/go:regexp-compiled-per-call` | strict | warning | performance | a constant regular expression is compiled each time a function runs |
 | `tx0/go:repeated-string-literal` | strict | warning | maintainability | the same string literal is written more times than the configured maximum in one file |
 | `tx0/go:replace-all-spelled-out` | strict | warning | style | `Replace` is given the count -1, which `ReplaceAll` says by its name |
 | `tx0/go:request-value-logged` | strict | warning | security, cwe-117 | a value taken from an HTTP request is written to a text log as it is |
@@ -293,6 +297,7 @@ finds and why it is precise.
 | `tx0/go:stray-semicolon` | strict | warning | style | a statement or declaration ends in a semicolon that Go inserts by itself |
 | `tx0/go:string-concat-in-loop` | strict | warning | performance | a string grows by `+=` in a loop, which copies it on every iteration |
 | `tx0/go:stuttering-name` | strict | warning | style | an exported name repeats the name of its package |
+| `tx0/go:swapped-prefix-arguments` | strict | warning | bug | a constant is passed as the string and a variable as the prefix or suffix |
 | `tx0/go:switch-in-case` | strict | warning | maintainability | a switch is written inside a case of another switch |
 | `tx0/go:task-comment` | strict | note | maintainability | a comment marks work still to be done with `TODO`, `FIXME`, `XXX` or `HACK` |
 | `tx0/go:time-sub-now` | strict | warning | style | a difference with `time.Now()` can be written with `time.Since` or `time.Until` |

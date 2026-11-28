@@ -137,6 +137,7 @@ mod large_interface;
 mod large_struct;
 mod large_switch;
 mod legacy_octal_literal;
+mod less_with_or_equal;
 mod listen_address_without_port;
 mod listen_all_interfaces;
 mod listen_error_ignored;
@@ -202,6 +203,7 @@ mod redundant_import_alias;
 mod redundant_make_capacity;
 mod redundant_return;
 mod reflect_value_equality;
+mod regexp_compiled_per_call;
 mod regexp_in_loop;
 mod removes_system_directory;
 mod repeated_string_literal;
@@ -258,8 +260,10 @@ mod strings_index_gt_zero;
 mod struct_tag;
 mod stuttering_name;
 mod swapped_assign_operator;
+mod swapped_prefix_arguments;
 mod switch_in_case;
 mod switch_without_default;
+mod tag_on_unexported_field;
 mod task_comment;
 mod testmain_skips_run;
 mod tick_leak;
@@ -293,6 +297,7 @@ mod unused_receiver;
 mod unused_type_parameter;
 mod use_after_close;
 mod value_receiver_field_write;
+mod verb_in_errors_new;
 mod waitgroup_add_in_goroutine;
 mod weak_cipher;
 mod weak_elliptic_curve;
@@ -608,6 +613,11 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(exported_embedded_mutex::ExportedEmbeddedMutex::new()),
         Box::new(exported_returns_unexported::ExportedReturnsUnexported::new()),
         Box::new(errorf_multiple_wrap::ErrorfMultipleWrap::new()),
+        Box::new(tag_on_unexported_field::TagOnUnexportedField::new()),
+        Box::new(less_with_or_equal::LessWithOrEqual::new()),
+        Box::new(regexp_compiled_per_call::RegexpCompiledPerCall::new()),
+        Box::new(verb_in_errors_new::VerbInErrorsNew::new()),
+        Box::new(swapped_prefix_arguments::SwappedPrefixArguments::new()),
     ]
 }
 
