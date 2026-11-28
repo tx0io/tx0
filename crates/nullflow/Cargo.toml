@@ -1,0 +1,18 @@
+[package]
+name = "tx0-nullflow"
+description = "Null dereferences across calls over the shared IR, on summaries v2, for every language."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+tx0-dataflow.workspace = true
+tx0-fingerprint.workspace = true
+tx0-interproc.workspace = true
+tx0-ir.workspace = true
+tx0-summary.workspace = true
+
+[lints]
+workspace = true

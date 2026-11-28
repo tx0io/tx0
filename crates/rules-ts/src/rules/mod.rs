@@ -227,6 +227,7 @@ mod nesting_depth;
 mod nesting_weighted_complexity;
 mod new_on_lowercase_name;
 mod node_builtin_without_protocol;
+mod null_dereference_across_calls;
 mod object_assign_copy;
 mod object_constructor_call;
 mod object_shorthand;
@@ -419,6 +420,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(import_name_not_exported::ImportNameNotExported::new()),
         Box::new(export_never_imported::ExportNeverImported::new()),
         Box::new(import_cycle::ImportCycle::new()),
+        Box::new(null_dereference_across_calls::NullDereferenceAcrossCalls::new()),
     ];
     rules.extend(maintainability());
     rules.extend(taint_flows::rules());

@@ -109,7 +109,7 @@ pub(crate) fn summarize(cx: &Context<'_>) -> Summary {
 }
 
 /// Test sources, stories and mocks: their exports are read by tools, not by modules.
-fn is_test(path: &str) -> bool {
+pub(crate) fn is_test(path: &str) -> bool {
     let lower = path.to_ascii_lowercase();
     ["/test/", "/tests/", "/__tests__/", "/__mocks__/", "/spec/", "/fixtures/", "/__fixtures__/"]
         .iter()

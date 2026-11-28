@@ -1,0 +1,42 @@
+package ecmascript-dom-null 2024
+lang ts
+
+# Functions and methods of the language and the DOM that return null or undefined when
+# they find nothing, as their specifications say.
+nullable   document.getElementById          return
+nullable   document.querySelector           return
+nullable   document.getElementsByName       return   provenance=generated
+nullable   localStorage.getItem             return
+nullable   sessionStorage.getItem           return
+nullable   window.localStorage.getItem      return
+nullable   window.sessionStorage.getItem    return
+nullable   *.getElementById                 return   args=1
+nullable   *.querySelector                  return   args=1
+nullable   *.closest                        return   args=1
+nullable   *.getAttribute                   return   args=1
+nullable   *.getAttributeNode               return   args=1
+nullable   *.getContext                     return
+nullable   *.exec                           return   args=1
+nullable   *.match                          return   args=1
+nullable   *.find                           return   args=1   provenance=generated
+nullable   *.findLast                       return   args=1   provenance=generated
+nullable   *.pop                            return   args=0   provenance=generated
+nullable   *.shift                          return   args=0   provenance=generated
+
+# Functions that never return null or undefined.
+nonnull    Object.keys                      return
+nonnull    Object.values                    return
+nonnull    Object.entries                   return
+nonnull    Array.from                       return
+nonnull    Array.isArray                    return
+nonnull    String                           return
+nonnull    Number                           return
+nonnull    parseInt                         return
+nonnull    parseFloat                       return
+
+# Functions that throw on null or undefined arguments.
+deref      Object.keys                      arg0
+deref      Object.values                    arg0
+deref      Object.entries                   arg0
+deref      Object.assign                    arg0
+deref      Array.from                       arg0

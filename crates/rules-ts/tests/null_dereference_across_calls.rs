@@ -1,0 +1,136 @@
+mod common;
+
+use common::example;
+
+#[test]
+fn results_of_functions_that_return_nothing() {
+    example(
+        "null-dereference-across-calls",
+        r#"
+interface User { id: string; name: string }
+
+function find(users: User[], id: string): User | undefined {
+  for (const u of users) {
+    if (u.id === id) {
+      return u;
+    }
+  }
+  return undefined;
+}
+
+export function nameOf(users: User[], id: string) {
+  return find(users, id).name; // want "`find(...)` can return `null` or `undefined`"
+}
+
+export function optional(users: User[], id: string) {
+  return find(users, id)?.name;
+}
+
+export function checked(users: User[], id: string) {
+  const u = find(users, id);
+  if (!u) {
+    throw new Error(id);
+  }
+  return u.name;
+}
+
+export function defaulted(users: User[], id: string) {
+  const u = find(users, id) ?? { id, name: "" };
+  return u.name;
+}
+
+export function guarded(users: User[], id: string) {
+  const u = find(users, id);
+  return u && u.name;
+}
+
+export function ternary(users: User[], id: string) {
+  const u = find(users, id);
+  return u !== undefined ? u.name : "";
+}
+
+export function asserted(users: User[], id: string) {
+  return find(users, id)!.name;
+}
+
+export function title() {
+  return document.querySelector("h1").textContent; // want "`document.querySelector(...)` can return `null`"
+}
+
+export function titleChecked() {
+  const h = document.querySelector("h1");
+  return h ? h.textContent : "";
+}
+
+export function version(text: string) {
+  const m = /v(\d+)/.exec(text);
+  return m[1]; // want "`exec(...)` can return `null`"
+}
+
+function same(x: string | null) {
+  if (x === null) {
+    return x;
+  }
+  return x.trim();
+}
+
+export function passesThrough(text: string) {
+  return same(text).length;
+}
+"#,
+    );
+}
+
+#[test]
+fn null_passed_to_a_parameter_that_is_used() {
+    example(
+        "null-dereference-across-calls",
+        r#"
+function size(text: string) {
+  return text.trim().length;
+}
+
+export function caller() {
+  return size(null); // want "`null` or `undefined` is passed to `size`"
+}
+
+function sizeOr(text?: string) {
+  if (!text) {
+    return 0;
+  }
+  return text.length;
+}
+
+export function callerSafe() {
+  return sizeOr(undefined);
+}
+"#,
+    );
+}
+
+#[test]
+fn methods_through_this() {
+    example(
+        "null-dereference-across-calls",
+        r#"
+export class Cache {
+  private items = new Map<string, string>();
+
+  get(key: string) {
+    if (this.items.has(key)) {
+      return this.items.get(key);
+    }
+    return null;
+  }
+
+  upper(key: string) {
+    return this.get(key).toUpperCase(); // want "`Cache.get(...)` can return `null`"
+  }
+
+  upperSafe(key: string) {
+    return this.get(key)?.toUpperCase() ?? "";
+  }
+}
+"#,
+    );
+}

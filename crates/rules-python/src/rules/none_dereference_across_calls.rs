@@ -1,0 +1,274 @@
+use std::collections::HashMap;
+use std::sync::OnceLock;
+
+use tx0_config::{Level, RuleInfo, Tier};
+use tx0_diagnostics::Span;
+use tx0_ir::{Body, Call, Callee, Inst, Pooled};
+use tx0_nullflow::{CallInfo, Finding, Kind, Lang, ModelTable, Ret, Source, Target, qualified, solve_file};
+use tx0_python::kind::{ARG_LIST, CLASS_DEF, NAME};
+use tx0_rule::{Context, Rule};
+use tx0_syntax::SyntaxTree;
+
+use super::info;
+use crate::lower::{LoweredBody, Mode, lower_file_as};
+use crate::scope::Scopes;
+
+/// `m = re.match(p, s); m.group(1)`, `find(items, key).name` where `find` ends in
+/// `return None`: a function returns `None` on some path, and its caller uses the result
+/// without a test, which raises `AttributeError` or `TypeError` on that path.
+///
+/// Calls go to functions and methods of the same file (methods through `self`, with
+/// overrides in subclasses of the file) and to functions of the standard library whose
+/// documentation says they may return `None`, in the table `models/null.txt`. A function
+/// counts as returning `None` only where it writes `None` or returns the result of such a
+/// call; the `None` of falling off the end is not evidence, and a result that is `None`
+/// only when an argument is (`if x is None: return None`) is not either. Also reported:
+/// passing `None`, or such a result, to a parameter that the callee uses on every path
+/// before any test of it. Tests such as `if m:`, `if m is None: return`, `m and m.group()`
+/// and `assert m` are understood.
+pub(crate) struct NoneDereferenceAcrossCalls(RuleInfo);
+
+impl NoneDereferenceAcrossCalls {
+    pub(crate) fn new() -> Self {
+        Self(info(
+            "none-dereference-across-calls",
+            Tier::All,
+            Level::Warning,
+            &["bug", "deep"],
+            "the result of a call that can return `None` is used without a check",
+        ))
+    }
+}
+
+impl Default for NoneDereferenceAcrossCalls {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// The models of the standard library.
+fn models() -> &'static ModelTable {
+    static MODELS: OnceLock<ModelTable> = OnceLock::new();
+    MODELS.get_or_init(|| {
+        ModelTable::parse(&[include_str!("../../models/null.txt")])
+            .unwrap_or_else(|e| panic!("Python null model: {e}"))
+    })
+}
+
+pub(crate) const LANG: Lang =
+    Lang { truthiness: true, receiver_deref: true, index_deref: true, assertions: &[] };
+
+/// The types of results that methods are looked up on, for calls of library functions.
+const RESULT_TYPES: &[(&str, &str)] =
+    &[("re.compile", "re.Pattern"), ("builtins.dict", "dict"), ("xml.etree.ElementTree.parse", "")];
+
+impl Rule for NoneDereferenceAcrossCalls {
+    fn info(&self) -> &RuleInfo {
+        &self.0
+    }
+
+    fn check(&self, cx: &mut Context<'_>) {
+        let tree: &SyntaxTree = cx.tree();
+        if crate::naming::is_test_path(cx.path()) {
+            return;
+        }
+        let scopes = Scopes::of(cx);
+        let (bodies, names) = lower_file_as(tree, &scopes, Mode::Values);
+        if bodies.is_empty() {
+            return;
+        }
+        let file = FileIndex::new(tree, &bodies, &names);
+        let refs: Vec<&Body> = bodies.iter().map(|b| &b.body).collect();
+        let resolve = |i: usize, call: &Call<Pooled>| file.targets(&bodies[i], call);
+        let name = |i: usize| bodies[i].path.clone();
+        let results = solve_file(&refs, &LANG, &resolve, &name);
+        for analysis in &results {
+            for finding in &analysis.findings {
+                let (message, note) = message(finding);
+                let symbol = cx.symbol(tree.token_at_offset(finding.span.start).parent());
+                cx.report_span(Span::new(finding.span.start, finding.span.end), symbol, message)
+                    .note(note)
+                    .emit();
+            }
+        }
+    }
+}
+
+/// The message and note of a finding.
+pub(crate) fn message(finding: &Finding) -> (String, String) {
+    match &finding.kind {
+        Kind::ResultDeref { callee, source } => {
+            let why = match source {
+                Source::Model => format!("`{callee}` returns `None` when it finds nothing"),
+                Source::Project => format!("`{callee}` returns `None` on some path"),
+            };
+            (
+                format!("`{callee}(...)` can return `None`, and its result is used here without a check"),
+                format!("{why}; test the result before using it"),
+            )
+        }
+        Kind::NullArgument { callee, param, from_call, .. } => {
+            let what = match from_call {
+                Some(c) => format!("the result of `{c}(...)`, which can be `None`,"),
+                None => "`None`".to_owned(),
+            };
+            (
+                format!(
+                    "{what} is passed to `{callee}`, which uses its argument {} without a check",
+                    param + 1
+                ),
+                format!("`{callee}` uses that parameter on every path before testing it"),
+            )
+        }
+    }
+}
+
+/// What the file says about where calls go.
+struct FileIndex {
+    /// Bodies by path.
+    by_path: HashMap<String, usize>,
+    /// Base classes of each class of the file, by path, as far as they are classes of the
+    /// file.
+    bases: HashMap<String, Vec<String>>,
+    classes: Vec<String>,
+}
+
+impl FileIndex {
+    fn new(tree: &SyntaxTree, bodies: &[LoweredBody], names: &crate::lower::Names) -> Self {
+        let by_path = bodies.iter().enumerate().map(|(i, b)| (b.path.clone(), i)).collect();
+        let mut classes = Vec::new();
+        let mut simple: HashMap<String, Vec<String>> = HashMap::new();
+        for node in tree.root().descendants().filter(|n| n.kind() == CLASS_DEF) {
+            let Some(path) = names.path(node.id()) else { continue };
+            classes.push(path.to_owned());
+            let last = path.rsplit('.').next().unwrap_or(path).to_owned();
+            simple.entry(last).or_default().push(path.to_owned());
+        }
+        let mut bases = HashMap::new();
+        for node in tree.root().descendants().filter(|n| n.kind() == CLASS_DEF) {
+            let Some(path) = names.path(node.id()) else { continue };
+            let mut list = Vec::new();
+            if let Some(args) = node.child(ARG_LIST) {
+                for arg in args.children().filter(|a| a.kind() == NAME) {
+                    let text = String::from_utf8_lossy(arg.text()).into_owned();
+                    if let Some(paths) = simple.get(&text) {
+                        list.extend(paths.iter().cloned());
+                    } else {
+                        list.push(format!("?{text}"));
+                    }
+                }
+            }
+            bases.insert(path.to_owned(), list);
+        }
+        Self { by_path, bases, classes }
+    }
+
+    /// The method `name` as class `class` has it: its own, or from the first base of the
+    /// file that has it. `None` if a base outside the file comes first.
+    fn lookup(&self, class: &str, name: &str, depth: u32) -> Option<usize> {
+        if depth > 8 {
+            return None;
+        }
+        if let Some(&i) = self.by_path.get(&format!("{class}.{name}")) {
+            return Some(i);
+        }
+        for base in self.bases.get(class)? {
+            if base.starts_with('?') {
+                return None;
+            }
+            if let Some(i) = self.lookup(base, name, depth + 1) {
+                return Some(i);
+            }
+        }
+        None
+    }
+
+    /// Whether `class` is `ancestor` or derives from it within the file.
+    fn derives(&self, class: &str, ancestor: &str, depth: u32) -> bool {
+        class == ancestor
+            || (depth < 8
+                && self
+                    .bases
+                    .get(class)
+                    .is_some_and(|b| b.iter().any(|c| self.derives(c, ancestor, depth + 1))))
+    }
+
+    fn targets(&self, from: &LoweredBody, call: &Call<Pooled>) -> Vec<Target> {
+        let body = &from.body;
+        match call.callee {
+            Callee::Static(sym) => {
+                let text = body.symbol(sym);
+                if let Some(path) = text.strip_prefix(':') {
+                    if let Some(&i) = self.by_path.get(path) {
+                        return vec![Target::Body(i)];
+                    }
+                    if self.classes.iter().any(|c| c == path) {
+                        return vec![Target::Known(nonnull(path))];
+                    }
+                    return Vec::new();
+                }
+                model(text, body.list(call.args).len())
+            }
+            Callee::Virtual { receiver, selector } => {
+                let sel = body.symbol(selector);
+                let arity = body.list(call.args).len();
+                // `self.m()`: the method of the class, and overrides in its subclasses.
+                if let (Some(class), true) = (&from.class, is_receiver(body, receiver)) {
+                    let Some(own) = self.lookup(class, sel, 0) else { return Vec::new() };
+                    let mut out = vec![Target::Body(own)];
+                    for c in &self.classes {
+                        if c != class
+                            && self.derives(c, class, 0)
+                            && let Some(&i) = self.by_path.get(&format!("{c}.{sel}"))
+                        {
+                            out.push(Target::Body(i));
+                        }
+                    }
+                    return out;
+                }
+                if let Some(q) = qualified(body, receiver) {
+                    return model(&format!("{q}.{sel}"), arity);
+                }
+                if let Some(ty) = result_type(body, receiver) {
+                    return model(&format!("{ty}.{sel}"), arity);
+                }
+                Vec::new()
+            }
+            Callee::Value(_) | Callee::Unknown(_) => Vec::new(),
+        }
+    }
+}
+
+fn nonnull(name: &str) -> CallInfo {
+    CallInfo { ret: Ret::NonNull, name: name.to_owned(), ..CallInfo::default() }
+}
+
+fn model(selector: &str, arity: usize) -> Vec<Target> {
+    models().call(selector, arity, false).map(Target::Known).into_iter().collect()
+}
+
+/// Whether a value is the receiver parameter of its method.
+fn is_receiver(body: &Body, value: tx0_ir::ValueId) -> bool {
+    body.params.first().is_some_and(|p| p.kind == tx0_ir::ParamKind::Receiver)
+        && body.params_of(tx0_ir::BlockId::ENTRY).first() == Some(&value)
+}
+
+/// The library type of a value that is the result of a call with a known result type.
+fn result_type(body: &Body, value: tx0_ir::ValueId) -> Option<&'static str> {
+    // Results of calls are defined by the call instruction, or at the start of the normal
+    // successor of a call terminator.
+    let site = match body.value(value).def {
+        tx0_ir::Def::Inst { .. } => match body.def_inst(value)? {
+            Inst::Call(call) => call,
+            _ => return None,
+        },
+        tx0_ir::Def::CallResult { block, .. } => match &body.block(block).term {
+            tx0_ir::Terminator::Call { call, .. } => call,
+            _ => return None,
+        },
+        tx0_ir::Def::Param { .. } => return None,
+    };
+    let Callee::Static(sym) = site.callee else { return None };
+    let name = body.symbol(sym);
+    RESULT_TYPES.iter().find(|(f, t)| *f == name && !t.is_empty()).map(|(_, t)| *t)
+}

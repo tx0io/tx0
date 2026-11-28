@@ -1,0 +1,58 @@
+package python-stdlib-null 3.12
+lang python
+
+# Functions of the standard library that return None on some path, documented as such.
+nullable   re.match                         return
+nullable   re.search                        return
+nullable   re.fullmatch                     return
+nullable   re.Pattern.match                 return
+nullable   re.Pattern.search                return
+nullable   re.Pattern.fullmatch             return
+nullable   os.getenv                        return   args=1
+nullable   os.environ.get                   return   args=1
+nullable   shutil.which                     return
+nullable   importlib.util.find_spec         return
+nullable   importlib.machinery.PathFinder.find_spec  return
+nullable   inspect.getmodule                return
+nullable   inspect.getdoc                   return
+nullable   inspect.getsourcefile            return
+nullable   inspect.currentframe             return
+nullable   sys.modules.get                  return   args=1
+nullable   mimetypes.guess_extension        return
+nullable   ctypes.util.find_library         return
+nullable   sysconfig.get_config_var         return
+nullable   dict.get                         return   args=1
+nullable   xml.etree.ElementTree.Element.find  return
+
+# Functions that never return None.
+nonnull    re.compile                       return
+nonnull    os.getcwd                        return
+nonnull    os.path.join                     return
+nonnull    os.path.abspath                  return
+nonnull    builtins.str                     return
+nonnull    builtins.list                    return
+nonnull    builtins.dict                    return
+nonnull    builtins.set                     return
+nonnull    builtins.tuple                   return
+nonnull    builtins.sorted                  return
+nonnull    builtins.open                    return
+nonnull    builtins.len                     return
+
+# Functions that raise when an argument is None.
+deref      builtins.len                     arg0
+deref      builtins.open                    arg0
+deref      builtins.iter                    arg0
+deref      builtins.sorted                  arg0
+deref      os.path.join                     arg0
+deref      os.path.exists                   arg0
+deref      os.path.isfile                   arg0
+deref      os.path.isdir                    arg0
+deref      os.path.basename                 arg0
+deref      os.path.dirname                  arg0
+deref      json.loads                       arg0
+deref      re.match                         arg1
+deref      re.search                        arg1
+deref      re.fullmatch                     arg1
+deref      re.sub                           arg2
+deref      re.split                         arg1
+deref      re.findall                       arg1

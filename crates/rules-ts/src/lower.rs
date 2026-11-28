@@ -328,8 +328,31 @@ fn assigned_name(func: SyntaxNode<'_>) -> Option<String> {
     (base == b"exports" || base == b"module.exports").then(|| name.to_owned())
 }
 
+/// What a lowering is for.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Mode {
+    /// Taint: only functions that make a call; `&&`, `||`, `??`, conditional expressions
+    /// and optional chains combine their operands without branching.
+    Taint,
+    /// Nullness and other analyses of values: every function; `&&`, `||`, `??` and
+    /// conditional expressions branch, an optional chain leaves with `undefined` where the
+    /// value before a `?.` is null or undefined, `undefined` is the null constant, and `x!`
+    /// is the intrinsic `ts.nonnull` of `x`, an assertion that `x` is set.
+    Values,
+}
+
 /// Lowers the functions of a file that make a call. `koa` says whether the file uses Koa.
 pub(crate) fn lower_file(tree: &SyntaxTree, scopes: &Scopes<'_>, koa: bool) -> Vec<LoweredBody> {
+    lower_file_as(tree, scopes, koa, Mode::Taint)
+}
+
+/// Lowers the functions of a file for `mode`.
+pub(crate) fn lower_file_as(
+    tree: &SyntaxTree,
+    scopes: &Scopes<'_>,
+    koa: bool,
+    mode: Mode,
+) -> Vec<LoweredBody> {
     let names = Names::new(tree, koa);
     let separate: HashSet<NodeId> = names.paths.keys().copied().collect();
     let mut out = Vec::new();
@@ -337,11 +360,11 @@ pub(crate) fn lower_file(tree: &SyntaxTree, scopes: &Scopes<'_>, koa: bool) -> V
         let Some(path) = names.path(node.id()) else { continue };
         let Some(body) = node.children().last() else { continue };
         let calls = body.descendants().any(|d| d.kind() == CALL_EXPR || d.kind() == NEW_EXPR);
-        if !calls {
+        if !calls && mode == Mode::Taint {
             continue;
         }
         let class = method_class(node, &names);
-        let lowered = Fn::lower(scopes, &names, &separate, node, path, class.is_some());
+        let lowered = Fn::lower(scopes, &names, &separate, node, path, class.is_some(), mode);
         out.push(LoweredBody { node: node.id(), body: lowered, path: path.to_owned(), class });
     }
     out
@@ -402,6 +425,10 @@ struct Fn<'s, 'a> {
     continues: Vec<BlockId>,
     inline: Vec<Inline>,
     depth: u32,
+    mode: Mode,
+    /// The optional chains being lowered, innermost last: where a `?.` that finds null
+    /// continues, and the variable for the chain's value.
+    chains: Vec<(BlockId, Var)>,
 }
 
 impl<'s, 'a> Fn<'s, 'a> {
@@ -412,6 +439,7 @@ impl<'s, 'a> Fn<'s, 'a> {
         func: SyntaxNode<'a>,
         path: &str,
         method: bool,
+        mode: Mode,
     ) -> Body {
         let kind = if method { BodyKind::Method } else { BodyKind::Function };
         let key = || FuncKey { package: "".into(), path: path.into() };
@@ -429,6 +457,8 @@ impl<'s, 'a> Fn<'s, 'a> {
             continues: Vec::new(),
             inline: Vec::new(),
             depth: 0,
+            mode,
+            chains: Vec::new(),
         };
         if method {
             let v = f.b.add_param("this", ParamKind::Receiver, span(func));
@@ -1016,6 +1046,9 @@ impl<'s, 'a> Fn<'s, 'a> {
                 let sym = self.b.intern(&format!(":{path}"));
                 self.b.constant(self.block, Constant::Func(sym), at)
             }
+            Role::Global(q) if self.mode == Mode::Values && q == "undefined" => {
+                self.b.constant(self.block, Constant::Null, at)
+            }
             Role::Import(q) | Role::Global(q) => self.global(&q, at),
         }
     }
@@ -1044,12 +1077,25 @@ impl<'s, 'a> Fn<'s, 'a> {
                 Some((STRING, text)) => {
                     Constant::Str(string_value(text).unwrap_or_default().into_bytes().into())
                 }
+                // A regular expression is an object and a bigint a number, never null.
+                Some((REGEX, _)) if self.mode == Mode::Values => return self.b.alloc(self.block, None, at),
+                Some((BIGINT, text)) if self.mode == Mode::Values => Constant::Number(lossy(text).into()),
                 _ => Constant::Null,
             };
             return self.b.constant(self.block, value, at);
         }
         if k == TEMPLATE_EXPR {
             return self.template(e);
+        }
+        if self.mode == Mode::Values && chain_top(e) {
+            return self.chain(e);
+        }
+        if k == NON_NULL_EXPR
+            && self.mode == Mode::Values
+            && let Some(inner) = e.first_child()
+        {
+            let v = self.expr(inner);
+            return self.b.intrinsic(self.block, "ts.nonnull", vec![v], at);
         }
         if k == PAREN_EXPR
             || k == AWAIT_EXPR
@@ -1092,6 +1138,7 @@ impl<'s, 'a> Fn<'s, 'a> {
                 return self.opaque("member", Vec::new(), at);
             };
             let base = self.expr(base);
+            self.chain_test(e, base, at);
             let field = self.b.intern(&lossy(name.text()));
             return self.b.load(self.block, Place::Field { base, field }, at);
         }
@@ -1099,6 +1146,7 @@ impl<'s, 'a> Fn<'s, 'a> {
             let mut parts = e.children();
             let Some(base) = parts.next() else { return self.opaque("index", Vec::new(), at) };
             let base = self.expr(base);
+            self.chain_test(e, base, at);
             let key = parts.next().map(|k| self.expr(k));
             return self.b.load(self.block, Place::Index { base, key }, at);
         }
@@ -1163,6 +1211,13 @@ impl<'s, 'a> Fn<'s, 'a> {
                 Some(VOID_KW) => self.b.constant(self.block, Constant::Null, at),
                 Some(DELETE_KW) => self.opaque("delete", Vec::new(), at),
                 _ => v,
+            };
+        }
+        if k == CONDITIONAL_EXPR && self.mode == Mode::Values {
+            let parts: Vec<SyntaxNode<'a>> = e.children().collect();
+            return match parts.as_slice() {
+                [c, a, b] => self.select(*c, *a, *b, at),
+                _ => self.opaque("conditional", Vec::new(), at),
             };
         }
         if k == CONDITIONAL_EXPR {
@@ -1311,6 +1366,9 @@ impl<'s, 'a> Fn<'s, 'a> {
     fn binary(&mut self, e: SyntaxNode<'a>) -> ValueId {
         let at = span(e);
         let Some(op) = crate::syntax::operation(e) else { return self.opaque("binary", Vec::new(), at) };
+        if self.mode == Mode::Values && matches!(op.operator, "&&" | "||" | "??") {
+            return self.short_circuit(op.left, op.right, op.operator, at);
+        }
         let l = self.expr(op.left);
         let r = self.expr(op.right);
         let kind = match op.operator {
@@ -1327,6 +1385,124 @@ impl<'s, 'a> Fn<'s, 'a> {
         self.b.op(self.block, kind, vec![l, r], at)
     }
 
+    /// `l && r`, `l || r` or `l ?? r` with a branch: the result is `l` where it decides,
+    /// else `r`.
+    fn short_circuit(&mut self, l: SyntaxNode<'a>, r: SyntaxNode<'a>, operator: &str, at: Span) -> ValueId {
+        let result = self.b.new_var("<logic>");
+        let left = self.expr(l);
+        self.b.write_var(result, self.block, left);
+        let right = self.b.new_block(at);
+        let join = self.b.new_block(at);
+        match operator {
+            "&&" => self.branch(left, right, join, at),
+            "||" => self.branch(left, join, right, at),
+            _ => {
+                let null = self.b.constant(self.block, Constant::Null, at);
+                let test = self.b.op(self.block, OpKind::Eq, vec![left, null], at);
+                self.branch(test, right, join, at);
+            }
+        }
+        self.b.seal(right);
+        self.block = right;
+        let v = self.expr(r);
+        self.b.write_var(result, self.block, v);
+        self.goto(join, at);
+        self.b.seal(join);
+        self.block = join;
+        self.b.read_var(result, self.block)
+    }
+
+    /// `c ? a : b` with a branch.
+    fn select(&mut self, c: SyntaxNode<'a>, a: SyntaxNode<'a>, b: SyntaxNode<'a>, at: Span) -> ValueId {
+        let result = self.b.new_var("<select>");
+        let cond = self.expr(c);
+        let then = self.b.new_block(at);
+        let else_ = self.b.new_block(at);
+        let join = self.b.new_block(at);
+        self.branch(cond, then, else_, at);
+        self.b.seal(then);
+        self.b.seal(else_);
+        self.block = then;
+        let v = self.expr(a);
+        self.b.write_var(result, self.block, v);
+        self.goto(join, at);
+        self.block = else_;
+        let v = self.expr(b);
+        self.b.write_var(result, self.block, v);
+        self.goto(join, at);
+        self.b.seal(join);
+        self.block = join;
+        self.b.read_var(result, self.block)
+    }
+
+    /// An optional chain as a whole: its parts, and where a `?.` that finds null continues
+    /// with `undefined`.
+    fn chain(&mut self, e: SyntaxNode<'a>) -> ValueId {
+        let at = span(e);
+        let exit = self.b.new_block(at);
+        let result = self.b.new_var("<chain>");
+        self.chains.push((exit, result));
+        let v = self.chain_part(e);
+        self.chains.pop();
+        self.b.write_var(result, self.block, v);
+        self.goto(exit, at);
+        self.b.seal(exit);
+        self.block = exit;
+        self.b.read_var(result, self.block)
+    }
+
+    /// The outermost part of a chain, lowered as if it were not one.
+    fn chain_part(&mut self, e: SyntaxNode<'a>) -> ValueId {
+        // The node itself, without starting a chain again; its parts as usual.
+        let k = e.kind();
+        let at = span(e);
+        if k == MEMBER_EXPR {
+            let (Some(base), Some(name)) = (e.first_child(), e.last_token()) else {
+                return self.opaque("member", Vec::new(), at);
+            };
+            let base = self.expr(base);
+            self.chain_test(e, base, at);
+            let field = self.b.intern(&lossy(name.text()));
+            return self.b.load(self.block, Place::Field { base, field }, at);
+        }
+        if k == INDEX_EXPR {
+            let mut parts = e.children();
+            let Some(base) = parts.next() else { return self.opaque("index", Vec::new(), at) };
+            let base = self.expr(base);
+            self.chain_test(e, base, at);
+            let key = parts.next().map(|k| self.expr(k));
+            return self.b.load(self.block, Place::Index { base, key }, at);
+        }
+        if k == NON_NULL_EXPR
+            && let Some(inner) = e.first_child()
+        {
+            let v = self.expr(inner);
+            return self.b.intrinsic(self.block, "ts.nonnull", vec![v], at);
+        }
+        self.call(e)
+    }
+
+    /// After the value before the `?.` of `node`, if it has one: continues at the end of
+    /// the chain with `undefined` where the value is null.
+    fn chain_test(&mut self, node: SyntaxNode<'a>, value: ValueId, at: Span) {
+        if self.mode != Mode::Values || node.child_token(QUESTION_DOT).is_none() {
+            return;
+        }
+        let Some(&(exit, result)) = self.chains.last() else { return };
+        let null = self.b.constant(self.block, Constant::Null, at);
+        let test = self.b.op(self.block, OpKind::Eq, vec![value, null], at);
+        let on_null = self.b.new_block(at);
+        let go = self.b.new_block(at);
+        self.branch(test, on_null, go, at);
+        self.b.seal(on_null);
+        self.b.seal(go);
+        self.block = on_null;
+        let undefined = self.b.constant(self.block, Constant::Null, at);
+        self.b.write_var(result, self.block, undefined);
+        self.goto(exit, at);
+        self.block = go;
+    }
+
     fn callee(&mut self, callee: SyntaxNode<'a>) -> Callee {
         let callee = unparen(callee);
         let k = callee.kind();
@@ -1341,6 +1517,7 @@ impl<'s, 'a> Fn<'s, 'a> {
             && let (Some(base), Some(name)) = (callee.first_child(), callee.last_token())
         {
             let receiver = self.expr(base);
+            self.chain_test(callee, receiver, span(callee));
             let selector = self.b.intern(&lossy(name.text()));
             return Callee::Virtual { receiver, selector };
         }
@@ -1354,6 +1531,9 @@ impl<'s, 'a> Fn<'s, 'a> {
         }
         let Some(callee) = e.first_child() else { return self.opaque("call", Vec::new(), at) };
         let target = self.callee(callee);
+        if let Callee::Value(f) = target {
+            self.chain_test(e, f, at);
+        }
         let mut args = Vec::new();
         if let Some(list) = e.child(ARG_LIST) {
             for arg in list.children() {
@@ -1364,6 +1544,29 @@ impl<'s, 'a> Fn<'s, 'a> {
         self.block = block;
         dsts[0]
     }
+}
+
+/// Whether a node is a member access, element access or call with a `?.` among the parts
+/// of its chain, and the outermost part of that chain.
+fn chain_top(e: SyntaxNode<'_>) -> bool {
+    let link = |k| k == MEMBER_EXPR || k == INDEX_EXPR || k == CALL_EXPR;
+    if !link(e.kind()) && e.kind() != NON_NULL_EXPR {
+        return false;
+    }
+    let continues = e.parent().is_some_and(|p| {
+        (link(p.kind()) || p.kind() == NON_NULL_EXPR) && p.first_child().is_some_and(|c| c.id() == e.id())
+    });
+    if continues {
+        return false;
+    }
+    let mut node = Some(e);
+    while let Some(n) = node.filter(|n| link(n.kind()) || n.kind() == NON_NULL_EXPR) {
+        if n.child_token(QUESTION_DOT).is_some() {
+            return true;
+        }
+        node = n.first_child();
+    }
+    false
 }
 
 fn binary_op(op: &str) -> Option<OpKind> {

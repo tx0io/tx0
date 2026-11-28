@@ -147,6 +147,7 @@ mod nested_loop_reuses_variable;
 mod nesting_depth;
 mod non_string_environ_value;
 mod none_comparison;
+mod none_dereference_across_calls;
 mod not_an_exception;
 mod not_implemented_truth;
 mod object_base_class;
@@ -473,6 +474,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(yaml_unsafe_load::YamlUnsafeLoad::new()),
         Box::new(yield_without_finally::YieldWithoutFinally::new()),
         Box::new(zip_without_strict::ZipWithoutStrict::new()),
+        Box::new(none_dereference_across_calls::NoneDereferenceAcrossCalls::new()),
     ];
     rules.extend(taint_flows::rules());
     rules

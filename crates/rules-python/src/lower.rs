@@ -126,8 +126,25 @@ pub(crate) fn import_qual(alias: SyntaxNode<'_>) -> Option<String> {
     if module.ends_with('.') { Some(format!("{module}{name}")) } else { Some(format!("{module}.{name}")) }
 }
 
+/// What a lowering is for.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Mode {
+    /// Taint: only `def`s that make a call; `and`, `or` and conditional expressions combine
+    /// their operands without branching, and `assert` is an expression.
+    Taint,
+    /// Nullness and other analyses of values: every `def`; `and`, `or` and conditional
+    /// expressions branch, so that `x and x.y` reads `x.y` only where `x` is true, and
+    /// `assert c` continues only where `c` holds.
+    Values,
+}
+
 /// Lowers every `def` of a file that makes a call.
 pub(crate) fn lower_file(tree: &SyntaxTree, scopes: &Scopes<'_>) -> (Vec<LoweredBody>, Names) {
+    lower_file_as(tree, scopes, Mode::Taint)
+}
+
+/// Lowers the `def`s of a file for `mode`.
+pub(crate) fn lower_file_as(tree: &SyntaxTree, scopes: &Scopes<'_>, mode: Mode) -> (Vec<LoweredBody>, Names) {
     let names = Names::new(tree);
     let mut out = Vec::new();
     for node in tree.root().descendants() {
@@ -136,11 +153,11 @@ pub(crate) fn lower_file(tree: &SyntaxTree, scopes: &Scopes<'_>) -> (Vec<Lowered
         }
         let Some(path) = names.path(node.id()) else { continue };
         let Some(block) = node.child(BLOCK) else { continue };
-        if !block.descendants().any(|d| d.kind() == CALL_EXPR) {
+        if mode == Mode::Taint && !block.descendants().any(|d| d.kind() == CALL_EXPR) {
             continue;
         }
         let class = method_class(node, &names);
-        let body = Fn::lower(scopes, &names, node, path, class.is_some());
+        let body = Fn::lower(scopes, &names, node, path, class.is_some(), mode);
         out.push(LoweredBody { node: node.id(), body, path: path.to_owned(), class });
     }
     (out, names)
@@ -189,6 +206,7 @@ struct Fn<'s, 'a> {
     /// Where `continue` and `break` go, innermost last.
     loops: Vec<(BlockId, BlockId)>,
     depth: u32,
+    mode: Mode,
 }
 
 impl<'s, 'a> Fn<'s, 'a> {
@@ -198,6 +216,7 @@ impl<'s, 'a> Fn<'s, 'a> {
         def: SyntaxNode<'a>,
         path: &str,
         method: bool,
+        mode: Mode,
     ) -> Body {
         let kind = if method { BodyKind::Method } else { BodyKind::Function };
         let b = Builder::new(FuncKey { package: "".into(), path: path.into() }, kind, span(def));
@@ -211,6 +230,7 @@ impl<'s, 'a> Fn<'s, 'a> {
             block: BlockId::ENTRY,
             loops: Vec::new(),
             depth: 0,
+            mode,
         };
         f.params(def, method);
         if let Some(block) = def.child(BLOCK) {
@@ -365,6 +385,20 @@ impl<'s, 'a> Fn<'s, 'a> {
     fn stmt_inner(&mut self, stmt: SyntaxNode<'a>) {
         let at = span(stmt);
         match stmt.kind() {
+            ASSERT_STMT if self.mode == Mode::Values => {
+                if let Some(e) = stmt.first_child() {
+                    let c = self.expr(e);
+                    let ok = self.new_block(at);
+                    let fail = self.new_block(at);
+                    self.branch(c, ok, fail, at);
+                    self.b.seal(ok);
+                    self.b.seal(fail);
+                    self.block = fail;
+                    let error = self.global("builtins.AssertionError", at);
+                    self.b.terminate(fail, Terminator::Throw(error), at);
+                    self.block = ok;
+                }
+            }
             EXPR_STMT | ASSERT_STMT => {
                 if let Some(e) = stmt.first_child() {
                     self.expr(e);
@@ -861,6 +895,16 @@ impl<'s, 'a> Fn<'s, 'a> {
             BINARY_EXPR => {
                 let parts: Vec<SyntaxNode<'a>> = e.children().collect();
                 let [l, r] = parts.as_slice() else { return self.opaque("binary", Vec::new(), at) };
+                if self.mode == Mode::Values {
+                    let logic = e.child_tokens().find_map(|t| match t.kind() {
+                        AND_KW => Some(true),
+                        OR_KW => Some(false),
+                        _ => None,
+                    });
+                    if let Some(and) = logic {
+                        return self.short_circuit(*l, *r, and, at);
+                    }
+                }
                 let op = e.child_tokens().find_map(|t| binary_op(t.kind())).unwrap_or(OpKind::Or);
                 let l = self.expr(*l);
                 let r = self.expr(*r);
@@ -878,6 +922,13 @@ impl<'s, 'a> Fn<'s, 'a> {
                 self.b.op(self.block, op, vec![v], at)
             }
             COMPARE_EXPR => self.compare(e),
+            CONDITIONAL_EXPR if self.mode == Mode::Values => {
+                let parts: Vec<SyntaxNode<'a>> = e.children().collect();
+                match parts.as_slice() {
+                    [a, c, b] => self.select(*c, *a, *b, at),
+                    _ => self.opaque("conditional", Vec::new(), at),
+                }
+            }
             CONDITIONAL_EXPR => {
                 let parts: Vec<SyntaxNode<'a>> = e.children().collect();
                 let values: Vec<ValueId> = parts.iter().map(|p| self.expr(*p)).collect();
@@ -903,6 +954,51 @@ impl<'s, 'a> Fn<'s, 'a> {
             }
             _ => self.opaque("expression", Vec::new(), at),
         }
+    }
+
+    /// `l and r` or `l or r` with a branch: the result is `l` where it decides, else `r`.
+    fn short_circuit(&mut self, l: SyntaxNode<'a>, r: SyntaxNode<'a>, and: bool, at: Span) -> ValueId {
+        let result = self.b.new_var("<logic>");
+        let left = self.expr(l);
+        self.b.write_var(result, self.block, left);
+        let right = self.new_block(at);
+        let join = self.new_block(at);
+        if and {
+            self.branch(left, right, join, at);
+        } else {
+            self.branch(left, join, right, at);
+        }
+        self.b.seal(right);
+        self.block = right;
+        let v = self.expr(r);
+        self.b.write_var(result, self.block, v);
+        self.goto(join, at);
+        self.b.seal(join);
+        self.block = join;
+        self.b.read_var(result, self.block)
+    }
+
+    /// `a if c else b` with a branch.
+    fn select(&mut self, c: SyntaxNode<'a>, a: SyntaxNode<'a>, b: SyntaxNode<'a>, at: Span) -> ValueId {
+        let result = self.b.new_var("<select>");
+        let cond = self.expr(c);
+        let then = self.new_block(at);
+        let else_ = self.new_block(at);
+        let join = self.new_block(at);
+        self.branch(cond, then, else_, at);
+        self.b.seal(then);
+        self.b.seal(else_);
+        self.block = then;
+        let v = self.expr(a);
+        self.b.write_var(result, self.block, v);
+        self.goto(join, at);
+        self.block = else_;
+        let v = self.expr(b);
+        self.b.write_var(result, self.block, v);
+        self.goto(join, at);
+        self.b.seal(join);
+        self.block = join;
+        self.b.read_var(result, self.block)
     }
 
     fn string(&mut self, e: SyntaxNode<'a>) -> ValueId {
