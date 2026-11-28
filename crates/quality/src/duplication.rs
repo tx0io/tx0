@@ -138,8 +138,8 @@ impl Project<'_> {
             .collect();
         out.duplicates.sort();
         if let Some(cache) = self.cache {
-            let _ = cache.insert(key, &encode(&out, &files));
-            let _ = cache.sync();
+            cache.offer(key, &encode(&out, &files));
+            cache.offer_sync();
         }
         Ok(out)
     }
@@ -172,7 +172,7 @@ impl Project<'_> {
         let Some(tokens) = self.tokens(&file.path, &file.content)? else { return Ok(Vec::new()) };
         let prints = clones::fingerprints(&tokens.hashes, min_tokens);
         if let Some(cache) = self.cache {
-            let _ = cache.insert(key, &clones::encode_fingerprints(&prints));
+            cache.offer(key, &clones::encode_fingerprints(&prints));
         }
         Ok(prints)
     }

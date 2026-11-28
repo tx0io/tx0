@@ -112,7 +112,7 @@ impl Project<'_> {
             }
         }
         if let Some(cache) = self.cache {
-            let _ = cache.sync();
+            cache.offer_sync();
         }
         Ok(measured)
     }
@@ -155,7 +155,7 @@ impl Project<'_> {
         let Ok(text) = String::from_utf8(bytes) else { return Ok(Parsed::Unreadable) };
         if (pack.generated)(&text) {
             if let Some(cache) = self.cache {
-                let _ = cache.insert(cache::skipped_key(self.build, pack.language, &entry.content), b"");
+                cache.offer(cache::skipped_key(self.build, pack.language, &entry.content), b"");
             }
             return Ok(Parsed::Generated);
         }
@@ -163,7 +163,7 @@ impl Project<'_> {
         let measures = tx0_metrics::measure(&tree, &pack.symbol);
         if let Some(cache) = self.cache {
             for (key, bytes) in cache::entries(self.build, pack.language, &entry.content, &measures) {
-                let _ = cache.insert(key, &bytes);
+                cache.offer(key, &bytes);
             }
         }
         Ok(Parsed::Measures(measures))

@@ -917,6 +917,7 @@ pub fn watch(
     let options = crate::check::index_options();
     let mut index = state.load();
     index.refresh_with(&root, &state.probe, options).map_err(io_error)?;
+    // The saved index only spares the next refresh work; watching goes on without it.
     let _ = state.save(&index);
     let mut scope = Scope::new(&root, options);
     let mut watcher = Watcher::new(&root).map_err(io_error)?;

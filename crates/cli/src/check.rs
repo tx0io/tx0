@@ -530,7 +530,7 @@ impl<'a> Tree<'a> {
     /// Writes what was added to the cache.
     pub(crate) fn sync(&self) {
         if let Some(Some(cache)) = self.cache.get() {
-            let _ = cache.sync();
+            cache.offer_sync();
         }
     }
 }
