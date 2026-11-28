@@ -714,57 +714,28 @@ pub fn is_entry_param(body: &Body, value: ValueId) -> bool {
 /// index to callee indices), callees first, each sorted by index.
 #[must_use]
 pub fn components(n: usize, edges: &[Vec<usize>]) -> Vec<Vec<usize>> {
-    // Tarjan's algorithm, iterative.
-    let mut index = vec![usize::MAX; n];
-    let mut low = vec![0usize; n];
-    let mut on_stack = vec![false; n];
-    let mut stack = Vec::new();
+    let lists: Vec<Vec<u32>> = (0..n)
+        .map(|v| {
+            edges
+                .get(v)
+                .into_iter()
+                .flatten()
+                .filter(|&&w| w < n)
+                .map(|&w| u32::try_from(w).expect("bodies fit u32"))
+                .collect()
+        })
+        .collect();
     let mut out = Vec::new();
-    let mut next = 0usize;
-    for root in 0..n {
-        if index[root] != usize::MAX {
-            continue;
-        }
-        let mut work: Vec<(usize, usize)> = vec![(root, 0)];
-        while let Some(&mut (v, ref mut i)) = work.last_mut() {
-            if *i == 0 && index[v] == usize::MAX {
-                index[v] = next;
-                low[v] = next;
-                next += 1;
-                stack.push(v);
-                on_stack[v] = true;
-            }
-            let successors = edges.get(v).map_or(&[][..], Vec::as_slice);
-            if let Some(&w) = successors.get(*i) {
-                *i += 1;
-                if w >= n {
-                    continue;
-                }
-                if index[w] == usize::MAX {
-                    work.push((w, 0));
-                } else if on_stack[w] {
-                    low[v] = low[v].min(index[w]);
-                }
-                continue;
-            }
-            work.pop();
-            if let Some(&(parent, _)) = work.last() {
-                low[parent] = low[parent].min(low[v]);
-            }
-            if low[v] == index[v] {
-                let mut scc = Vec::new();
-                while let Some(member) = stack.pop() {
-                    on_stack[member] = false;
-                    scc.push(member);
-                    if member == v {
-                        break;
-                    }
-                }
-                scc.sort_unstable();
-                out.push(scc);
-            }
-        }
-    }
+    tx0_interproc::components(
+        n,
+        |_| true,
+        |v| &lists[v as usize],
+        |group| {
+            let mut scc: Vec<usize> = group.iter().map(|&m| m as usize).collect();
+            scc.sort_unstable();
+            out.push(scc);
+        },
+    );
     out
 }
 
