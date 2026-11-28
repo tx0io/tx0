@@ -357,3 +357,256 @@ fun files(context: Context) {
 "#,
     );
 }
+
+#[test]
+fn cookie_without_secure_flag() {
+    example(
+        "cookie-sent-over-http",
+        r#"
+fun session(id: String, response: Response) {
+    val cookie = javax.servlet.http.Cookie("session", id)
+    cookie.setSecure(false) // want "the cookie is set without `Secure`"
+    cookie.secure = false // want "the cookie is set without `Secure`"
+    response.cookies.append(Cookie("session", id, secure = false)) // want "the cookie is set without `Secure`"
+    response.cookies.append(Cookie("session", id, secure = true))
+    settings.secure = false
+}
+"#,
+    );
+}
+
+#[test]
+fn cookie_readable_by_scripts() {
+    example(
+        "cookie-readable-by-scripts",
+        r#"
+fun session(id: String) {
+    val cookie = javax.servlet.http.Cookie("session", id)
+    cookie.setHttpOnly(false) // want "the cookie is set without `HttpOnly`"
+    val other = Cookie("session", id, httpOnly = false) // want "the cookie is set without `HttpOnly`"
+    cookie.isHttpOnly = true
+}
+"#,
+    );
+}
+
+#[test]
+fn cors_allows_any_origin() {
+    example(
+        "cors-allows-any-origin",
+        r#"
+fun Application.module() {
+    install(CORS) {
+        anyHost() // want "every origin may send cross-origin requests"
+        allowHost("example.com")
+    }
+}
+
+fun handle(response: HttpServletResponse) {
+    response.setHeader("Access-Control-Allow-Origin", "*") // want "every origin may send cross-origin requests"
+    response.setHeader("Access-Control-Allow-Origin", "https://example.com")
+}
+"#,
+    );
+}
+
+#[test]
+fn few_key_derivation_iterations() {
+    example(
+        "few-key-derivation-iterations",
+        r#"
+fun derive(password: CharArray, salt: ByteArray) {
+    val weak = PBEKeySpec(password, salt, 1000, 256) // want "1000 iterations make the derived key cheap to brute-force"
+    val strong = PBEKeySpec(password, salt, 600_000, 256)
+}
+"#,
+    );
+}
+
+#[test]
+fn constant_salt() {
+    example(
+        "constant-salt",
+        r#"
+fun derive(password: CharArray, salt: ByteArray) {
+    val a = PBEKeySpec(password, "pepper".toByteArray(), 600000, 256) // want "the salt is written in the code"
+    val b = PBEKeySpec(password, byteArrayOf(1, 2, 3, 4), 600000, 256) // want "the salt is written in the code"
+    val c = PBEKeySpec(password, salt, 600000, 256)
+}
+"#,
+    );
+}
+
+#[test]
+fn zip_entry_path_traversal() {
+    example(
+        "zip-entry-path-traversal",
+        r#"
+fun unpack(zip: ZipInputStream, target: File) {
+    var entry = zip.nextEntry
+    while (entry != null) {
+        val file = File(target, entry.name) // want "the entry name can contain `../`"
+        file.outputStream().use { zip.copyTo(it) }
+        entry = zip.nextEntry
+    }
+}
+
+fun unpackSafely(zip: ZipInputStream, target: File) {
+    val entry = zip.nextEntry
+    val file = File(target, entry.name)
+    require(file.canonicalPath.startsWith(target.canonicalPath))
+}
+"#,
+    );
+}
+
+#[test]
+fn secret_written_to_log() {
+    example(
+        "secret-written-to-log",
+        r#"
+fun login(user: String, password: String, accessToken: String, tokenType: String) {
+    Log.d("auth", "login $user with $password") // want "`password` is written to the log"
+    logger.info("token: {}", accessToken) // want "`accessToken` is written to the log"
+    logger.info("type: {}", tokenType)
+    Log.d("auth", "login $user")
+}
+"#,
+    );
+}
+
+#[test]
+fn webview_mixed_content() {
+    example(
+        "webview-mixed-content",
+        r#"
+fun setup(view: WebView) {
+    view.settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW // want "the web view loads plain HTTP content"
+    view.settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+}
+"#,
+    );
+}
+
+#[test]
+fn webview_ignores_certificate_errors() {
+    example(
+        "webview-ignores-certificate-errors",
+        r#"
+class Client : WebViewClient() {
+    override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
+        handler.proceed() // want "certificate errors are ignored"
+    }
+}
+
+class StrictClient : WebViewClient() {
+    override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
+        handler.cancel()
+    }
+}
+"#,
+    );
+}
+
+#[test]
+fn geolocation_granted_to_every_origin() {
+    example(
+        "geolocation-granted-to-every-origin",
+        r#"
+class Chrome : WebChromeClient() {
+    override fun onGeolocationPermissionsShowPrompt(origin: String, callback: GeolocationPermissions.Callback) {
+        callback.invoke(origin, true, false) // want "every origin is given the device location"
+    }
+}
+
+class CarefulChrome : WebChromeClient() {
+    override fun onGeolocationPermissionsShowPrompt(origin: String, callback: GeolocationPermissions.Callback) {
+        if (origin == TRUSTED) callback.invoke(origin, true, false) else callback.invoke(origin, false, false)
+    }
+}
+"#,
+    );
+}
+
+#[test]
+fn insecure_temp_file() {
+    example(
+        "insecure-temp-file",
+        r#"
+fun scratch() {
+    val file = createTempFile("data") // want "`createTempFile` of `kotlin.io` may create a file other users can read"
+    val dir = createTempDir() // want "`createTempDir` of `kotlin.io`"
+    val safe = File.createTempFile("data", ".tmp")
+}
+"#,
+    );
+    example(
+        "insecure-temp-file",
+        r#"
+import kotlin.io.path.createTempFile
+
+fun scratch() {
+    val file = createTempFile("data")
+}
+"#,
+    );
+}
+
+#[test]
+fn sha1prng_secure_random() {
+    example(
+        "sha1prng-secure-random",
+        r#"
+fun random() {
+    val a = SecureRandom.getInstance("SHA1PRNG") // want "`SHA1PRNG` can give predictable numbers"
+    val b = SecureRandom.getInstanceStrong()
+    val c = SecureRandom()
+}
+"#,
+    );
+}
+
+#[test]
+fn rsa_without_oaep() {
+    example(
+        "rsa-without-oaep",
+        r#"
+fun ciphers() {
+    val a = Cipher.getInstance("RSA") // want "`RSA` encrypts with RSA without OAEP padding"
+    val b = Cipher.getInstance("RSA/ECB/PKCS1Padding") // want "without OAEP padding"
+    val c = Cipher.getInstance("RSA/ECB/OAEPWithSHA-256AndMGF1Padding")
+    val d = Cipher.getInstance("AES/GCM/NoPadding")
+}
+"#,
+    );
+}
+
+#[test]
+fn predictable_random_for_secret() {
+    example(
+        "predictable-random-for-secret",
+        r#"
+fun issue(): String {
+    val token = Random().nextLong().toString() // want "`token` is drawn from a predictable generator"
+    val resetPassword = Random.nextInt(100000, 999999) // want "`resetPassword` is drawn from a predictable generator"
+    val delay = Random.nextInt(100)
+    val nonce = SecureRandom().nextLong()
+    return token + resetPassword + delay + nonce
+}
+"#,
+    );
+}
+
+#[test]
+fn hardcoded_ip_address() {
+    example(
+        "hardcoded-ip-address",
+        r#"
+val server = "203.0.113.7" // want "the address `203.0.113.7` is written in the code"
+val api = "http://198.51.100.20:8080/v1" // want "the address `198.51.100.20`"
+val local = "127.0.0.1"
+val lan = "192.168.1.10"
+val version = "1.2.3"
+"#,
+    );
+}

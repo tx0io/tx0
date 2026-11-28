@@ -16,14 +16,21 @@ pub(crate) fn text(node: SyntaxNode<'_>) -> &str {
 /// The text of a node on one line, with runs of whitespace and line breaks collapsed, and
 /// shortened when it is long.
 pub(crate) fn one_line(node: SyntaxNode<'_>) -> String {
+    // Only the start of a long node is read, so that the cost does not grow with its size.
+    const READ: usize = 1024;
+    let bytes = node.text();
+    let start = String::from_utf8_lossy(&bytes[..bytes.len().min(READ)]);
     let mut out = String::new();
-    for word in text(node).split_whitespace() {
+    for word in start.split_whitespace() {
         if !out.is_empty() {
             out.push(' ');
         }
         out.push_str(word);
+        if out.len() > 120 {
+            break;
+        }
     }
-    if out.chars().count() > 60 {
+    if out.chars().count() > 60 || bytes.len() > READ {
         let cut: String = out.chars().take(57).collect();
         return format!("{cut}...");
     }
@@ -39,6 +46,27 @@ pub(crate) fn unparen(mut node: SyntaxNode<'_>) -> SyntaxNode<'_> {
         }
     }
     node
+}
+
+/// The nodes under `root` in preorder, without `root` itself; the children of a node are left
+/// out when `enter` is false for it. Walks with a stack of its own, so deep trees are fine.
+pub(crate) fn descendants_within<'a>(
+    root: SyntaxNode<'a>,
+    enter: impl Fn(SyntaxNode<'a>) -> bool,
+) -> impl Iterator<Item = SyntaxNode<'a>> {
+    let mut stack: Vec<SyntaxNode<'a>> = root.first_child().into_iter().collect();
+    std::iter::from_fn(move || {
+        let node = stack.pop()?;
+        if let Some(next) = node.next_sibling() {
+            stack.push(next);
+        }
+        if enter(node)
+            && let Some(child) = node.first_child()
+        {
+            stack.push(child);
+        }
+        Some(node)
+    })
 }
 
 /// Whether the tree has an ERROR node inside `node`, so that what it means is uncertain.
@@ -178,11 +206,33 @@ pub(crate) fn token_text(token: SyntaxToken<'_>) -> &str {
 /// Whether an expression names `name`: a simple name, or a qualified name ending in it,
 /// such as `GlobalScope` and `kotlinx.coroutines.GlobalScope`; `name` may be qualified too.
 pub(crate) fn names(expr: SyntaxNode<'_>, name: &str) -> bool {
-    let written: String = text(expr).chars().filter(|c| !c.is_whitespace()).collect();
     if !matches!(expr.kind(), NAME_REF | DOT_EXPR) {
         return false;
     }
-    written == name || written.ends_with(&format!(".{name}")) && expr.kind() == DOT_EXPR
+    // Only the last tokens are compared, so that a long chain costs no more than a short one.
+    let parts = name.split('.').count();
+    let Ok(wanted) = u32::try_from(2 * parts - 1) else { return false };
+    let ids = expr.token_ids();
+    let count = ids.end - ids.start;
+    let start = if count == wanted {
+        ids.start
+    } else if count > wanted && expr.kind() == DOT_EXPR {
+        let dot = expr.tree().token(tx0_syntax::TokenId(ids.end - wanted - 1));
+        if dot.kind() != DOT {
+            return false;
+        }
+        ids.end - wanted
+    } else {
+        return false;
+    };
+    let mut expected = name.split('.');
+    (start..ids.end).enumerate().all(|(i, id)| {
+        let token = expr.tree().token(tx0_syntax::TokenId(id));
+        if i % 2 == 1 {
+            return token.kind() == DOT;
+        }
+        expected.next().is_some_and(|part| token.text() == part.as_bytes())
+    })
 }
 
 /// The text of a string literal without templates, with escapes left as written, and

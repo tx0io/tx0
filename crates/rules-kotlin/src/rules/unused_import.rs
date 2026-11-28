@@ -44,14 +44,22 @@ impl Rule for UnusedImport {
         let tree = cx.tree();
         let mut used: BTreeSet<String> = BTreeSet::new();
         let mut documented = String::new();
+        // The package header and the imports are children of the file, so their ranges are
+        // enough to leave out their names without looking up the ancestors of each token.
+        let headers: Vec<_> = tree
+            .root()
+            .children()
+            .filter(|c| c.kind() == IMPORT_DIRECTIVE || c.kind() == PACKAGE_HEADER)
+            .map(SyntaxNode::text_range)
+            .collect();
         for token in tree.root().tokens() {
             for piece in token.leading_trivia() {
                 if piece.kind() == DOC_COMMENT {
                     documented.push_str(std::str::from_utf8(piece.text()).unwrap_or(""));
                 }
             }
-            if token.parent().ancestors().any(|a| a.kind() == IMPORT_DIRECTIVE || a.kind() == PACKAGE_HEADER)
-            {
+            let at = token.text_range().start;
+            if headers.iter().any(|r| r.start <= at && at < r.end) {
                 continue;
             }
             if NAME_TOKENS.contains(token.kind()) {

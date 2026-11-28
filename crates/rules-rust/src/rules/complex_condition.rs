@@ -3,7 +3,7 @@ use tx0_rule::{Context, Rule};
 use tx0_rust::kind::*;
 
 use super::info;
-use crate::syntax::item_name;
+use crate::syntax::{descendants_within, item_name};
 
 /// A condition with many `&&` and `||` is hard to read and to get right, especially when
 /// both are mixed. Naming parts of it with local variables or small functions says what is
@@ -55,10 +55,8 @@ impl Rule for ComplexCondition {
                 continue;
             }
             let count = std::iter::once(expr)
-                .chain(expr.descendants().filter(|d| {
-                    !d.ancestors()
-                        .take_while(|a| *a != expr)
-                        .any(|a| matches!(a.kind(), CLOSURE_EXPR | BLOCK | ARG_LIST | MACRO_ARGS))
+                .chain(descendants_within(expr, |n| {
+                    !matches!(n.kind(), CLOSURE_EXPR | BLOCK | ARG_LIST | MACRO_ARGS)
                 }))
                 .filter(|d| logical(*d))
                 .count();
