@@ -487,13 +487,17 @@ fn paren_designation(p: &mut P<'_, '_>) {
 
 const ELEMENT_END: TokenSet = TokenSet::new(&[COMMA, R_PAREN]);
 
+/// A declaration can only be the first element of a tuple, so it needs a comma after it:
+/// `(a * b)` alone is a product, not a declaration of a pointer `b`.
+const FIRST_ELEMENT_END: TokenSet = TokenSet::new(&[COMMA]);
+
 /// `(a)`, `(a, b)`, `(x: 1, y: 2)` or `(int a, var b)`.
 fn paren_or_tuple(p: &mut P<'_, '_>) -> Done {
     let saved = std::mem::replace(&mut p.no_lambda, false);
     let m = p.start();
     p.bump();
     let first = p.start();
-    let named = tuple_element(p);
+    let named = tuple_element(p, FIRST_ELEMENT_END);
     let done = if named || p.at(COMMA) {
         first.complete(p, ARG);
         while p.eat(COMMA) {
@@ -502,7 +506,7 @@ fn paren_or_tuple(p: &mut P<'_, '_>) -> Done {
                 break;
             }
             let element = p.start();
-            tuple_element(p);
+            tuple_element(p, ELEMENT_END);
             element.complete(p, ARG);
         }
         p.expect(R_PAREN);
@@ -517,12 +521,13 @@ fn paren_or_tuple(p: &mut P<'_, '_>) -> Done {
 }
 
 /// One element of a tuple; returns whether it has a name.
-fn tuple_element(p: &mut P<'_, '_>) -> bool {
+fn tuple_element(p: &mut P<'_, '_>, follow: TokenSet) -> bool {
     let named = p.at(IDENT) && p.nth_at(1, COLON);
     if named {
         p.bump_n(2);
     }
-    if p.at_declaration_expr(ELEMENT_END) {
+    let follow = if named { ELEMENT_END } else { follow };
+    if p.at_declaration_expr(follow) {
         declaration_expr(p);
     } else {
         expr(p);
