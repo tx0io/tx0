@@ -26,6 +26,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use tx0_fingerprint::Fingerprint;
+use tx0_interproc::{CallGraph, Store, Wave};
 use tx0_store::overlay::{TOMBSTONE, key_of};
 use tx0_store::{Delta, InOrder, Overlay, Table, TableBuilder};
 use tx0_sys::map::Map;
@@ -105,13 +106,52 @@ impl Hot {
         for (k, v) in entries {
             builder.insert(k, v);
         }
-        let temp = dir.join(format!(".{SUMMARIES}.{}.tmp", std::process::id()));
-        let written = fs::File::create(&temp).and_then(|mut f| f.write_all(&builder.finish()));
-        if let Err(e) = written.and_then(|()| fs::rename(&temp, dir.join(SUMMARIES))) {
-            let _ = fs::remove_file(&temp);
-            return Err(e);
+        write_atomic(dir, SUMMARIES, &builder.finish())
+    }
+}
+
+fn write_atomic(dir: &Path, name: &str, bytes: &[u8]) -> io::Result<()> {
+    let temp = dir.join(format!(".{name}.{}.tmp", std::process::id()));
+    let written = fs::File::create(&temp).and_then(|mut f| f.write_all(bytes));
+    if let Err(e) = written.and_then(|()| fs::rename(&temp, dir.join(name))) {
+        let _ = fs::remove_file(&temp);
+        return Err(e);
+    }
+    Ok(())
+}
+
+/// Writes the tables a daemon maps from a solved call graph: the content address of each
+/// function's summary, and its callers. Existing maps keep reading the old tables.
+#[allow(dead_code)] // Called by checks once they run the interprocedural pass.
+pub(crate) fn write_tables<S>(state: &Path, graph: &CallGraph, store: &Store<S>) -> io::Result<()> {
+    let mut summaries = TableBuilder::new();
+    for (func, entry) in store.sorted() {
+        summaries.insert(func.to_string(), entry.key.as_bytes().to_vec());
+    }
+    let mut callers = TableBuilder::new();
+    for node in graph.funcs() {
+        let list = graph.callers(&node.key);
+        if !list.is_empty() {
+            let text: Vec<String> = list.iter().map(ToString::to_string).collect();
+            callers.insert(node.key.to_string(), text.join("\n"));
         }
-        Ok(())
+    }
+    fs::create_dir_all(state)?;
+    write_atomic(state, SUMMARIES, &summaries.finish())?;
+    write_atomic(state, CALLERS, &callers.finish())
+}
+
+/// Records what an incremental update changed: the new content addresses of changed
+/// functions, and removed functions as gone.
+#[allow(dead_code)] // Called by checks once they run the interprocedural pass.
+pub(crate) fn record_wave<S>(store: &Store<S>, wave: &Wave) {
+    for func in &wave.changed {
+        if let Some(entry) = store.entry(func) {
+            record(&func.to_string(), Some(entry.key));
+        }
+    }
+    for func in &wave.removed {
+        record(&func.to_string(), None);
     }
 }
 
@@ -279,6 +319,10 @@ impl Deltas {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use tx0_ir::FuncKey;
+
+    /// The request of this process is one per process; tests that set it take turns.
+    static SERIAL: Mutex<()> = Mutex::new(());
 
     fn fp(n: u8) -> Fingerprint {
         Fingerprint::from_bytes([n; 32])
@@ -342,8 +386,78 @@ mod tests {
         assert_eq!(hot.callers("p.A"), ["p.B", "p.C"]);
     }
 
+    struct Nothing;
+
+    impl tx0_interproc::Domain for Nothing {
+        type Out = tx0_summary::Summary;
+        fn analyze(&self, _: &tx0_ir::Body, _: &dyn tx0_interproc::CalleeSummaries<Self::Out>) -> Self::Out {
+            tx0_summary::Summary::default()
+        }
+        fn initial(&self, _: &FuncKey) -> Self::Out {
+            tx0_summary::Summary::default()
+        }
+        fn widen(&self, _: &FuncKey, _: &Self::Out, next: Self::Out) -> Self::Out {
+            next
+        }
+        fn top(&self, _: &FuncKey) -> Self::Out {
+            tx0_summary::Summary::unknown()
+        }
+    }
+
+    impl tx0_interproc::Bodies for Nothing {
+        fn with_body(&self, _: &FuncKey, _: &mut dyn FnMut(&tx0_ir::Body)) -> bool {
+            false
+        }
+    }
+
+    fn node(path: &str, calls: &[&str]) -> tx0_interproc::FuncNode {
+        let key = |p: &str| FuncKey { package: "p".into(), path: p.into() };
+        tx0_interproc::FuncNode {
+            key: key(path),
+            body: Fingerprint::of_bytes("body", path.as_bytes()),
+            sites: (0u32..)
+                .zip(calls)
+                .map(|(site, c)| tx0_interproc::CallTargets {
+                    site,
+                    targets: tx0_interproc::Targets::known(vec![key(c)]),
+                })
+                .collect(),
+        }
+    }
+
+    #[test]
+    fn tables_written_from_a_solve_are_what_the_daemon_maps() {
+        let _turn = SERIAL.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let state = tx0_testkit::TempDir::new();
+        let mut graph = CallGraph::new();
+        graph.set_file("a.go", vec![node("A", &["B"]), node("C", &["B"])]);
+        graph.set_file("b.go", vec![node("B", &[])]);
+        let mut store = Store::new();
+        tx0_interproc::solve_cold(&graph, &Nothing, &Nothing, &mut store, 2);
+        write_tables(state.path(), &graph, &store).unwrap();
+        let hot = Hot::open(state.path());
+        assert_eq!(hot.callers("p.B"), ["p.A", "p.C"]);
+        assert!(hot.callers("p.A").is_empty());
+        let b = FuncKey { package: "p".into(), path: "B".into() };
+        assert_eq!(hot.summary("p.B"), Some(store.entry(&b).unwrap().key));
+
+        // A request records what an update changed.
+        let mut deltas = Deltas::new(state.path());
+        let (n, dir, name) = deltas.start();
+        begin_request(deltas.view(), dir, name);
+        let changed = graph.remove_file("a.go");
+        let wave = tx0_interproc::update(&graph, &Nothing, &Nothing, &mut store, &changed, 2);
+        record_wave(&store, &wave);
+        finish_request();
+        deltas.forked(n, 9);
+        let view = deltas.view();
+        assert_eq!(view.summary("p.A"), None);
+        assert_eq!(view.summary("p.B"), Some(store.entry(&b).unwrap().key));
+    }
+
     #[test]
     fn a_request_records_into_its_view_and_its_delta() {
+        let _turn = SERIAL.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let state = tx0_testkit::TempDir::new();
         let mut deltas = Deltas::new(state.path());
         let (n, dir, name) = deltas.start();
