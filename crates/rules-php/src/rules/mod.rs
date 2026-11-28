@@ -5,7 +5,7 @@
 
 use std::rc::Rc;
 
-use tx0_config::{Level, Param, ParamValue, RuleInfo, Tier};
+use tx0_config::{Level, ParamValue, RuleInfo, Tier};
 use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxNode;
 
@@ -739,28 +739,13 @@ fn sizes() -> Vec<Box<dyn Rule>> {
 }
 
 fn info(name: &str, tier: Tier, level: Level, tags: &[&str], summary: &str) -> RuleInfo {
-    RuleInfo {
-        id: format!("tx0/php:{name}"),
-        tier,
-        level,
-        tags: tags.iter().map(|t| (*t).to_owned()).collect(),
-        params: Vec::new(),
-        summary: summary.to_owned(),
-        version: 1,
-    }
+    RuleInfo::new("php", name, tier, level, tags, summary)
 }
 
 fn info_with(name: &str, tier: Tier, tags: &[&str], summary: &str, params: &[(&str, i64, &str)]) -> RuleInfo {
-    let mut info = info(name, tier, Level::Warning, tags, summary);
-    info.params = params
-        .iter()
-        .map(|(name, default, description)| Param {
-            name: (*name).to_owned(),
-            default: ParamValue::Integer(*default),
-            description: (*description).to_owned(),
-        })
-        .collect();
-    info
+    info(name, tier, Level::Warning, tags, summary).with_params(
+        params.iter().map(|&(name, default, description)| (name, ParamValue::Integer(default), description)),
+    )
 }
 
 /// The variables of every function of the file, shared by the rules that ask.

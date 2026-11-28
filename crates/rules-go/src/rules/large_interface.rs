@@ -21,11 +21,11 @@ impl LargeInterface {
             &["maintainability"],
             "an interface declares more methods than the configured maximum",
         );
-        info.params = vec![Param {
-            name: "max_methods".to_owned(),
-            default: ParamValue::Integer(10),
-            description: "the most methods an interface may declare".to_owned(),
-        }];
+        info.params = vec![Param::new(
+            "max_methods",
+            ParamValue::Integer(10),
+            "the most methods an interface may declare",
+        )];
         Self(info)
     }
 }

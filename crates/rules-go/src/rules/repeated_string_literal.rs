@@ -23,11 +23,11 @@ impl RepeatedStringLiteral {
             &["maintainability"],
             "the same string literal is written more times than the configured maximum in one file",
         );
-        info.params = vec![Param {
-            name: "max_repeats".to_owned(),
-            default: ParamValue::Integer(3),
-            description: "how often a string literal may appear in a file".to_owned(),
-        }];
+        info.params = vec![Param::new(
+            "max_repeats",
+            ParamValue::Integer(3),
+            "how often a string literal may appear in a file",
+        )];
         Self(info)
     }
 }
