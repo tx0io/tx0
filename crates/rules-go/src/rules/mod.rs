@@ -7,6 +7,7 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_rule::Rule;
 
 mod address_compared_with_nil;
+mod address_dereferenced;
 mod always_true_inequality;
 mod append_after_make_length;
 mod append_nothing;
@@ -17,9 +18,12 @@ mod benchmark_n_assigned;
 mod bidi_control_character;
 mod blank_range_variable;
 mod bool_literal_comparison;
+mod bool_return_if;
 mod break_in_select_loop;
 mod buffer_conversion;
+mod builtin_print;
 mod busy_wait;
+mod bytes_compare_for_equality;
 mod cancel_not_called_on_path;
 mod channel_closed_twice;
 mod client_without_timeout;
@@ -72,6 +76,7 @@ mod errors_as_target;
 mod errors_is_nil;
 mod errors_is_swapped;
 mod errors_new_sprintf;
+mod escaped_regexp_literal;
 mod exit_skips_defer;
 mod fatal_in_goroutine;
 mod file_not_closed;
@@ -86,6 +91,7 @@ mod function_compared_with_nil;
 mod gob_decodes_request;
 mod goroutine_dump_in_response;
 mod goroutine_stuck_sending;
+mod guarded_delete;
 mod hardcoded_credential;
 mod hardcoded_ip_address;
 mod header_set_after_write;
@@ -125,7 +131,10 @@ mod loop_runs_once;
 mod loop_variable_address;
 mod loop_variable_captured;
 mod lost_cancel;
+mod lowercase_comparison;
 mod malformed_test_name;
+mod manual_copy_loop;
+mod manual_map_clear;
 mod mergeable_cases;
 mod misdeclared_standard_method;
 mod mismatched_unlock;
@@ -139,6 +148,7 @@ mod negative_zero_literal;
 mod nested_anonymous_struct;
 mod nesting_weighted_complexity;
 mod nil_check_after_use;
+mod nil_check_before_len;
 mod nil_context;
 mod nil_context_key;
 mod nil_dereference;
@@ -158,6 +168,7 @@ mod printf;
 mod profiling_endpoint_import;
 mod query_rows_dropped;
 mod random_range_one;
+mod range_over_rune_conversion;
 mod raw_block_encryption;
 mod receiver_name_mismatch;
 mod recursive_string_method;
@@ -169,6 +180,7 @@ mod reflect_value_equality;
 mod regexp_in_loop;
 mod removes_system_directory;
 mod repeated_string_literal;
+mod replace_all_spelled_out;
 mod replace_count_zero;
 mod replacer_odd_arguments;
 mod request_chosen_member;
@@ -206,13 +218,16 @@ mod sleep_without_unit;
 mod slice_to_length;
 mod slog_unpaired_argument;
 mod small_rsa_key;
+mod sort_via_wrapper_type;
 mod spaced_directive;
 mod split_count_zero;
+mod sprintf_without_arguments;
 mod sql_built_from_strings;
 mod ssh_host_key_ignored;
 mod stat_then_create;
 mod status_written_twice;
 mod stray_semicolon;
+mod string_concat_in_loop;
 mod string_of_int;
 mod strings_index_gt_zero;
 mod struct_tag;
@@ -518,6 +533,21 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(parallel_test_sets_env::ParallelTestSetsEnv::new()),
         Box::new(benchmark_ignores_n::BenchmarkIgnoresN::new()),
         Box::new(unauthenticated_cipher_mode::UnauthenticatedCipherMode::new()),
+        Box::new(lowercase_comparison::LowercaseComparison::new()),
+        Box::new(range_over_rune_conversion::RangeOverRuneConversion::new()),
+        Box::new(bytes_compare_for_equality::BytesCompareForEquality::new()),
+        Box::new(replace_all_spelled_out::ReplaceAllSpelledOut::new()),
+        Box::new(address_dereferenced::AddressDereferenced::new()),
+        Box::new(builtin_print::BuiltinPrint::new()),
+        Box::new(sort_via_wrapper_type::SortViaWrapperType::new()),
+        Box::new(guarded_delete::GuardedDelete::new()),
+        Box::new(nil_check_before_len::NilCheckBeforeLen::new()),
+        Box::new(manual_copy_loop::ManualCopyLoop::new()),
+        Box::new(manual_map_clear::ManualMapClear::new()),
+        Box::new(sprintf_without_arguments::SprintfWithoutArguments::new()),
+        Box::new(string_concat_in_loop::StringConcatInLoop::new()),
+        Box::new(escaped_regexp_literal::EscapedRegexpLiteral::new()),
+        Box::new(bool_return_if::BoolReturnIf::new()),
     ]
 }
 
