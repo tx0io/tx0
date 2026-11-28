@@ -41,6 +41,10 @@ impl Rule for DecoratorOrder {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
+        // Nothing in a stub file runs; its decorators only describe the module to type checkers.
+        if std::path::Path::new(cx.path()).extension().is_some_and(|e| e.eq_ignore_ascii_case("pyi")) {
+            return;
+        }
         for def in cx.nodes_of(FUNCTION_DEF) {
             if class_of(def).is_none() {
                 continue;
