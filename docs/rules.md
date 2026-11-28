@@ -1215,3 +1215,138 @@ finds and why it is precise.
 | `tx0/c:unchecked-number-parse` | strict | warning | smell | a number is parsed with `atoi` or `atof`, which cannot report invalid input |
 | `tx0/c:unused-local-variable` | strict | warning | smell | a local variable is declared but never used |
 | `tx0/c:unused-static-function` | strict | warning | smell | a `static` function is defined but never used in its file |
+
+## HTML
+
+| Rule | Tier | Level | Tags | Finds |
+|---|---|---|---|---|
+| `tx0/html:abstract-role` | default | warning | bug, accessibility | an element uses an abstract role |
+| `tx0/html:area-without-alt` | default | warning | bug, accessibility | a linked region of an image map has no text alternative |
+| `tx0/html:duplicate-attribute` | default | warning | bug | a tag has the same attribute twice |
+| `tx0/html:duplicate-id` | default | warning | bug | two elements in a page have the same id |
+| `tx0/html:empty-page-title` | default | warning | bug, accessibility | the title of a page is empty |
+| `tx0/html:false-boolean-attribute` | default | warning | bug | a boolean attribute set to false is still on |
+| `tx0/html:hidden-body` | default | warning | bug, accessibility | the body of a page is hidden from assistive technology |
+| `tx0/html:image-button-without-alt` | default | warning | bug, accessibility | an image button has no text alternative |
+| `tx0/html:img-without-alt` | default | warning | bug, accessibility | an image has no text alternative |
+| `tx0/html:inline-script-syntax-error` | default | warning | bug | an inline script has a syntax error |
+| `tx0/html:integrity-without-crossorigin` | default | warning | bug, security | a cross-origin file with an integrity hash is fetched without CORS, so the check fails |
+| `tx0/html:invalid-aria-value` | default | warning | bug, accessibility | an aria attribute has a value it does not accept |
+| `tx0/html:invalid-character-reference` | default | warning | bug | a numeric character reference names a code point that cannot appear in a document |
+| `tx0/html:invalid-direction` | default | warning | bug, accessibility | a text direction attribute has a value that does not exist |
+| `tx0/html:invalid-header-scope` | default | warning | bug, accessibility | a table header has a scope value that does not exist |
+| `tx0/html:invalid-id` | default | warning | bug | an id is empty or holds whitespace |
+| `tx0/html:invalid-language-tag` | default | warning | bug, accessibility | a language attribute does not hold a language tag |
+| `tx0/html:json-script-syntax-error` | default | warning | bug | a JSON script block is not valid JSON |
+| `tx0/html:label-target-not-labelable` | default | warning | bug, accessibility | a label points at an element that cannot be labeled |
+| `tx0/html:malformed-attribute-name` | default | warning | bug | an attribute name holds a quote or a less-than sign |
+| `tx0/html:mixed-srcset-descriptors` | default | warning | bug | an image source set mixes width and density descriptors |
+| `tx0/html:nested-form` | default | warning | bug | a form is nested inside another form |
+| `tx0/html:nested-interactive` | default | warning | bug, accessibility | an interactive element is nested inside a link or button |
+| `tx0/html:obsolete-element` | default | warning | maintainability | an element is obsolete in HTML |
+| `tx0/html:repeated-head-element` | default | warning | bug | a page has a second title, base or encoding declaration |
+| `tx0/html:self-closing-non-void` | default | warning | bug | a non-void HTML element is written as self-closing, which leaves it open |
+| `tx0/html:several-selected-options` | default | warning | bug | a single-choice select marks several options as selected |
+| `tx0/html:unknown-aria-attribute` | default | warning | bug, accessibility | an aria attribute does not exist |
+| `tx0/html:unknown-button-type` | default | warning | bug | a button has a type that does not exist and submits the form |
+| `tx0/html:unknown-role` | default | warning | bug, accessibility | an element has a role that does not exist |
+| `tx0/html:usemap-without-hash` | default | warning | bug | an image map reference does not start with a hash sign |
+| `tx0/html:active-mixed-content` | recommended | warning | security, cwe-319 | a script, stylesheet or frame is loaded over unencrypted HTTP |
+| `tx0/html:aria-reference-missing` | recommended | warning | bug, accessibility | an aria attribute refers to an id that does not exist |
+| `tx0/html:autoplay-with-sound` | recommended | warning | accessibility | media starts playing with sound on its own |
+| `tx0/html:base-after-urls` | recommended | warning | bug | a base element comes after elements that use URLs |
+| `tx0/html:blank-target-opener` | recommended | warning | security, cwe-1022 | a link opens another site in a new tab and gives it access to the opening page |
+| `tx0/html:button-without-name` | recommended | warning | bug, accessibility | a button has no accessible name |
+| `tx0/html:cdn-without-integrity` | recommended | warning | security, cwe-829 | a script or stylesheet from a public CDN has no integrity hash |
+| `tx0/html:click-without-keyboard` | recommended | warning | accessibility | an element reacts to clicks but cannot be used from the keyboard |
+| `tx0/html:control-without-label` | recommended | warning | accessibility | a form control has no label |
+| `tx0/html:credentials-in-url` | recommended | warning | security, cwe-798 | a URL in the page holds a user name and password |
+| `tx0/html:defer-without-src` | recommended | warning | bug | an inline script is marked defer or async, which has no effect |
+| `tx0/html:details-without-summary` | recommended | warning | accessibility | a disclosure widget has no summary |
+| `tx0/html:dimension-with-unit` | recommended | warning | bug | a width or height attribute holds a unit |
+| `tx0/html:document-write` | recommended | warning | performance, bug | an inline script writes into the document while it is parsed |
+| `tx0/html:duplicate-accesskey` | recommended | warning | bug, accessibility | two elements share an access key |
+| `tx0/html:empty-aria-label` | recommended | warning | bug, accessibility | an aria label attribute is empty |
+| `tx0/html:empty-heading` | recommended | warning | accessibility | a heading has no content |
+| `tx0/html:empty-url` | recommended | warning | bug, performance | a resource URL is empty and loads the page itself |
+| `tx0/html:end-tag-with-attributes` | recommended | warning | bug | an end tag has attributes |
+| `tx0/html:form-posts-over-http` | recommended | warning | security, cwe-319 | a form submits its data over unencrypted HTTP |
+| `tx0/html:frame-without-title` | recommended | warning | accessibility | an inline frame has no title |
+| `tx0/html:head-element-in-body` | recommended | warning | bug | an element that belongs in the head is in the body |
+| `tx0/html:headers-reference-missing` | recommended | warning | bug, accessibility | a table cell refers to a header id that does not exist |
+| `tx0/html:heading-level-skipped` | recommended | warning | accessibility | a heading skips a level below the heading before it |
+| `tx0/html:hidden-focusable` | recommended | warning | bug, accessibility | an element hidden from assistive technology can take focus |
+| `tx0/html:html-without-lang` | recommended | warning | accessibility | a page does not declare its language |
+| `tx0/html:input-attribute-without-effect` | recommended | warning | bug | an input attribute does not apply to the input's type |
+| `tx0/html:invalid-autocomplete` | recommended | warning | bug, accessibility | a form field has an autocomplete value that is not an autofill token |
+| `tx0/html:javascript-url` | recommended | warning | security | a URL attribute runs script through a javascript: URL |
+| `tx0/html:label-target-missing` | recommended | warning | bug, accessibility | a label points at an id that does not exist |
+| `tx0/html:late-charset` | recommended | warning | bug | the character encoding is declared too late in the page |
+| `tx0/html:legacy-charset` | recommended | warning | bug | a page declares an encoding other than UTF-8 |
+| `tx0/html:link-without-name` | recommended | warning | accessibility | a link has no accessible name |
+| `tx0/html:list-child-not-item` | recommended | warning | bug, accessibility | a list holds an element that is not a list item |
+| `tx0/html:list-item-outside-list` | recommended | warning | bug, accessibility | a list item is not inside a list |
+| `tx0/html:main-inside-section` | recommended | warning | bug, accessibility | the main element is inside an article, aside, footer, header or nav |
+| `tx0/html:meta-without-content` | recommended | warning | bug | a meta element has a name but no content |
+| `tx0/html:missing-attribute-space` | recommended | warning | bug | two attributes are written without a space between them |
+| `tx0/html:missing-doctype` | recommended | warning | bug | a page has no doctype and renders in quirks mode |
+| `tx0/html:misspelled-attribute` | recommended | warning | bug | an attribute name is a misspelling of an HTML attribute |
+| `tx0/html:nested-comment` | recommended | warning | bug | a comment contains the start of another comment |
+| `tx0/html:object-without-alternative` | recommended | warning | accessibility | an embedded object has no fallback content or name |
+| `tx0/html:obsolete-attribute` | recommended | warning | maintainability | an element uses an obsolete attribute |
+| `tx0/html:page-without-title` | recommended | warning | accessibility | a page has no title element |
+| `tx0/html:password-in-query` | recommended | warning | security, cwe-598 | a form sends a password in the URL |
+| `tx0/html:plugin-content` | recommended | warning | security, bug | an embedded object needs a browser plugin that no longer exists |
+| `tx0/html:positive-tabindex` | recommended | warning | accessibility | an element sets a tabindex above zero |
+| `tx0/html:presentation-on-focusable` | recommended | warning | bug, accessibility | an element that takes focus is marked as presentational |
+| `tx0/html:presentational-attribute` | recommended | warning | maintainability | an element uses an obsolete presentational attribute |
+| `tx0/html:quote-in-unquoted-value` | recommended | warning | bug | an unquoted attribute value holds a quote or equals sign |
+| `tx0/html:role-missing-state` | recommended | warning | bug, accessibility | an element with a widget role lacks a state the role requires |
+| `tx0/html:sandbox-escape` | recommended | warning | security | an iframe sandbox allows scripts and the same origin together |
+| `tx0/html:script-src-with-content` | recommended | warning | bug | a script with a src attribute also holds inline code, which is ignored |
+| `tx0/html:secret-in-hidden-input` | recommended | warning | security, cwe-798 | a hidden form field holds a secret in the markup |
+| `tx0/html:several-main-landmarks` | recommended | warning | bug, accessibility | a page has more than one visible main element |
+| `tx0/html:srcset-without-sizes` | recommended | warning | performance | an image source set with width descriptors has no sizes |
+| `tx0/html:stray-end-tag` | recommended | warning | bug | an end tag closes no open element |
+| `tx0/html:string-evaluated-as-code` | recommended | warning | security, cwe-95 | an inline script runs a string as code |
+| `tx0/html:svg-image-without-name` | recommended | warning | accessibility | an SVG image has no accessible name |
+| `tx0/html:term-outside-description-list` | recommended | warning | bug, accessibility | a description list term or description is not inside a description list |
+| `tx0/html:timed-refresh` | recommended | warning | accessibility | a page refreshes or redirects itself after a delay |
+| `tx0/html:unclosed-element` | recommended | warning | bug | an element is never closed |
+| `tx0/html:uninformative-alt` | recommended | warning | accessibility | the text alternative of an image is a file name or a placeholder word |
+| `tx0/html:unknown-element` | recommended | warning | bug | an element name is not part of HTML and is not a custom element |
+| `tx0/html:unknown-input-type` | recommended | warning | bug | an input has a type that does not exist |
+| `tx0/html:unsafe-referrer-policy` | recommended | warning | security, cwe-200 | the referrer policy sends full URLs to other sites |
+| `tx0/html:viewport-blocks-zoom` | recommended | warning | accessibility | the viewport settings keep users from zooming |
+| `tx0/html:alt-says-image` | strict | warning | accessibility, style | a text alternative announces that it is an image |
+| `tx0/html:anchor-name` | strict | warning | maintainability | a link uses the obsolete name attribute as a fragment target |
+| `tx0/html:blocking-head-script` | strict | warning | performance | a script in the head blocks rendering |
+| `tx0/html:compatibility-mode-meta` | strict | warning | maintainability | a page selects a rendering mode of Internet Explorer |
+| `tx0/html:conditional-comment` | strict | warning | maintainability | a conditional comment targets Internet Explorer |
+| `tx0/html:duplicate-class` | strict | warning | style | a class is listed twice in one class attribute |
+| `tx0/html:fieldset-without-legend` | strict | warning | accessibility | a group of form controls has no legend |
+| `tx0/html:file-length` | strict | warning | maintainability | a file has more lines of markup than the configured maximum |
+| `tx0/html:hover-without-focus` | strict | warning | accessibility | a mouse hover handler has no keyboard focus counterpart |
+| `tx0/html:image-without-dimensions` | strict | warning | performance | an image has no width and height |
+| `tx0/html:inline-event-handler` | strict | warning | security, maintainability | an event handler is written inline in an attribute |
+| `tx0/html:inline-style-attribute` | strict | warning | maintainability | an element is styled with a style attribute |
+| `tx0/html:label-on-generic` | strict | warning | accessibility | a generic element is named with an aria label |
+| `tx0/html:label-several-controls` | strict | warning | accessibility | a label wraps more than one form control |
+| `tx0/html:legacy-content-type-meta` | strict | warning | style | the encoding is declared with the long http-equiv form |
+| `tx0/html:legacy-doctype` | strict | warning | style | a page declares a doctype of an old HTML version |
+| `tx0/html:long-title` | strict | warning | seo | the title of a page is longer than the configured maximum |
+| `tx0/html:nesting-depth` | strict | warning | maintainability | elements are nested deeper than the configured maximum |
+| `tx0/html:page-without-description` | strict | warning | seo | a page has no meta description |
+| `tx0/html:page-without-main` | strict | warning | accessibility | a page has no main landmark |
+| `tx0/html:page-without-viewport` | strict | warning | seo | a page has no viewport meta element |
+| `tx0/html:passive-mixed-content` | strict | warning | security, cwe-319 | an image or media file is loaded over unencrypted HTTP |
+| `tx0/html:placeholder-as-label` | strict | warning | accessibility | a form field is named only by its placeholder |
+| `tx0/html:redundant-role` | strict | warning | accessibility, style | an element repeats its own role |
+| `tx0/html:redundant-script-type` | strict | warning | style | a script declares the default JavaScript type |
+| `tx0/html:redundant-style-type` | strict | warning | style | a style element or stylesheet link declares the default CSS type |
+| `tx0/html:several-top-headings` | strict | warning | seo, accessibility | a page has more than one h1 heading |
+| `tx0/html:table-without-headers` | strict | warning | accessibility | a data table has no header cells |
+| `tx0/html:todo-comment` | strict | warning | maintainability | a comment marks unfinished work |
+| `tx0/html:uppercase-tag-name` | strict | warning | style | a tag name is written in uppercase |
+| `tx0/html:vague-link-text` | strict | warning | accessibility | the text of a link does not say where it leads |
+| `tx0/html:video-without-captions` | strict | warning | accessibility | a video has no captions track |

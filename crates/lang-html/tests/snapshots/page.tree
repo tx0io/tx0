@@ -1,0 +1,211 @@
+DOCUMENT 0..572
+  DOCTYPE 0..15 "<!DOCTYPE html>"
+  ELEMENT 16..571
+    START_TAG 16..32
+      L_ANGLE 16..17 "<"
+      TAG_NAME 17..21 "html"
+      ATTRIBUTE 22..31
+        ATTR_NAME 22..26 "lang"
+        EQ 26..27 "="
+        ATTR_VALUE 27..31 "\"en\""
+      R_ANGLE 31..32 ">"
+    ELEMENT 33..144
+      START_TAG 33..39
+        L_ANGLE 33..34 "<"
+        TAG_NAME 34..38 "head"
+        R_ANGLE 38..39 ">"
+      ELEMENT 42..64
+        START_TAG 42..64
+          L_ANGLE 42..43 "<"
+          TAG_NAME 43..47 "meta"
+          ATTRIBUTE 48..63
+            ATTR_NAME 48..55 "charset"
+            EQ 55..56 "="
+            ATTR_VALUE 56..63 "\"utf-8\""
+          R_ANGLE 63..64 ">"
+      ELEMENT 67..93
+        START_TAG 67..74
+          L_ANGLE 67..68 "<"
+          TAG_NAME 68..73 "title"
+          R_ANGLE 73..74 ">"
+        RAW_TEXT 74..85 "Field notes"
+        END_TAG 85..93
+          LT_SLASH 85..87 "</"
+          TAG_NAME 87..92 "title"
+          R_ANGLE 92..93 ">"
+      ELEMENT 96..136
+        START_TAG 96..136
+          L_ANGLE 96..97 "<"
+          TAG_NAME 97..101 "link"
+          ATTRIBUTE 102..118
+            ATTR_NAME 102..105 "rel"
+            EQ 105..106 "="
+            ATTR_VALUE 106..118 "\"stylesheet\""
+          ATTRIBUTE 119..135
+            ATTR_NAME 119..123 "href"
+            EQ 123..124 "="
+            ATTR_VALUE 124..135 "\"/site.css\""
+          R_ANGLE 135..136 ">"
+      END_TAG 137..144
+        LT_SLASH 137..139 "</"
+        TAG_NAME 139..143 "head"
+        R_ANGLE 143..144 ">"
+    ELEMENT 145..563
+      START_TAG 145..151
+        L_ANGLE 145..146 "<"
+        TAG_NAME 146..150 "body"
+        R_ANGLE 150..151 ">"
+      ELEMENT 176..265
+        START_TAG 176..193
+          COMMENT 154..173 "<!-- navigation -->"
+          L_ANGLE 176..177 "<"
+          TAG_NAME 177..180 "nav"
+          ATTRIBUTE 181..192
+            ATTR_NAME 181..186 "class"
+            EQ 186..187 "="
+            ATTR_VALUE 187..192 "\"top\""
+          R_ANGLE 192..193 ">"
+        ELEMENT 193..213
+          START_TAG 193..205
+            L_ANGLE 193..194 "<"
+            TAG_NAME 194..195 "a"
+            ATTRIBUTE 196..204
+              ATTR_NAME 196..200 "href"
+              EQ 200..201 "="
+              ATTR_VALUE 201..204 "\"/\""
+            R_ANGLE 204..205 ">"
+          TEXT 205..209 "Home"
+          END_TAG 209..213
+            LT_SLASH 209..211 "</"
+            TAG_NAME 211..212 "a"
+            R_ANGLE 212..213 ">"
+        TEXT 214..215 "|"
+        ELEMENT 216..259
+          START_TAG 216..250
+            L_ANGLE 216..217 "<"
+            TAG_NAME 217..218 "a"
+            ATTRIBUTE 219..232
+              ATTR_NAME 219..223 "href"
+              EQ 223..224 "="
+              ATTR_VALUE 224..232 "\"/about\""
+            ATTRIBUTE 233..249
+              ATTR_NAME 233..238 "title"
+              EQ 238..239 "="
+              ATTR_VALUE 239..249 "'About us'"
+            R_ANGLE 249..250 ">"
+          TEXT 250..255 "About"
+          END_TAG 255..259
+            LT_SLASH 255..257 "</"
+            TAG_NAME 257..258 "a"
+            R_ANGLE 258..259 ">"
+        END_TAG 259..265
+          LT_SLASH 259..261 "</"
+          TAG_NAME 261..264 "nav"
+          R_ANGLE 264..265 ">"
+      ELEMENT 268..555
+        START_TAG 268..285
+          L_ANGLE 268..269 "<"
+          TAG_NAME 269..273 "main"
+          ATTRIBUTE 274..284
+            ATTR_NAME 274..276 "id"
+            EQ 276..277 "="
+            ATTR_VALUE 277..284 "content"
+          R_ANGLE 284..285 ">"
+        ELEMENT 290..319
+          START_TAG 290..294
+            L_ANGLE 290..291 "<"
+            TAG_NAME 291..293 "h1"
+            R_ANGLE 293..294 ">"
+          TEXT 294..314 "Notes &amp; sketches"
+          END_TAG 314..319
+            LT_SLASH 314..316 "</"
+            TAG_NAME 316..318 "h1"
+            R_ANGLE 318..319 ">"
+        ELEMENT 324..381
+          START_TAG 324..327
+            L_ANGLE 324..325 "<"
+            TAG_NAME 325..326 "p"
+            R_ANGLE 326..327 ">"
+          TEXT 327..347 "First paragraph with"
+          ELEMENT 348..365
+            START_TAG 348..352
+              L_ANGLE 348..349 "<"
+              TAG_NAME 349..351 "em"
+              R_ANGLE 351..352 ">"
+            TEXT 352..360 "emphasis"
+            END_TAG 360..365
+              LT_SLASH 360..362 "</"
+              TAG_NAME 362..364 "em"
+              R_ANGLE 364..365 ">"
+          ELEMENT 365..369
+            START_TAG 365..369
+              L_ANGLE 365..366 "<"
+              TAG_NAME 366..368 "br"
+              R_ANGLE 368..369 ">"
+          TEXT 369..381 "and a break."
+        ELEMENT 386..426
+          START_TAG 386..389
+            L_ANGLE 386..387 "<"
+            TAG_NAME 387..388 "p"
+            R_ANGLE 388..389 ">"
+          TEXT 389..426 "Second paragraph, closed by the list."
+        ELEMENT 431..500
+          START_TAG 431..435
+            L_ANGLE 431..432 "<"
+            TAG_NAME 432..434 "ul"
+            R_ANGLE 434..435 ">"
+          ELEMENT 442..449
+            START_TAG 442..446
+              L_ANGLE 442..443 "<"
+              TAG_NAME 443..445 "li"
+              R_ANGLE 445..446 ">"
+            TEXT 446..449 "One"
+          ELEMENT 456..490
+            START_TAG 456..460
+              L_ANGLE 456..457 "<"
+              TAG_NAME 457..459 "li"
+              R_ANGLE 459..460 ">"
+            TEXT 460..463 "Two"
+            ELEMENT 464..490
+              START_TAG 464..490
+                L_ANGLE 464..465 "<"
+                TAG_NAME 465..468 "img"
+                ATTRIBUTE 469..482
+                  ATTR_NAME 469..472 "src"
+                  EQ 472..473 "="
+                  ATTR_VALUE 473..482 "\"two.png\""
+                ATTRIBUTE 483..489
+                  ATTR_NAME 483..486 "alt"
+                  EQ 486..487 "="
+                  ATTR_VALUE 487..489 "\"\""
+                R_ANGLE 489..490 ">"
+          END_TAG 495..500
+            LT_SLASH 495..497 "</"
+            TAG_NAME 497..499 "ul"
+            R_ANGLE 499..500 ">"
+        ELEMENT 505..545
+          START_TAG 505..545
+            L_ANGLE 505..506 "<"
+            TAG_NAME 506..511 "input"
+            ATTRIBUTE 512..527
+              ATTR_NAME 512..516 "type"
+              EQ 516..517 "="
+              ATTR_VALUE 517..527 "\"checkbox\""
+            ATTRIBUTE 528..535
+              ATTR_NAME 528..535 "checked"
+            ATTRIBUTE 536..544
+              ATTR_NAME 536..544 "disabled"
+            R_ANGLE 544..545 ">"
+        END_TAG 548..555
+          LT_SLASH 548..550 "</"
+          TAG_NAME 550..554 "main"
+          R_ANGLE 554..555 ">"
+      END_TAG 556..563
+        LT_SLASH 556..558 "</"
+        TAG_NAME 558..562 "body"
+        R_ANGLE 562..563 ">"
+    END_TAG 564..571
+      LT_SLASH 564..566 "</"
+      TAG_NAME 566..570 "html"
+      R_ANGLE 570..571 ">"
+  EOF 572..572 ""
