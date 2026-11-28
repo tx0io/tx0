@@ -260,6 +260,7 @@ mod string_escapes;
 mod substr_call;
 mod switch_in_switch;
 mod switch_without_default;
+mod taint_flows;
 mod template_in_template;
 mod tiny_switch;
 mod tls_verification_disabled;
@@ -420,6 +421,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(import_cycle::ImportCycle::new()),
     ];
     rules.extend(maintainability());
+    rules.extend(taint_flows::rules());
     rules
 }
 

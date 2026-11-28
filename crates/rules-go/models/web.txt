@@ -1,0 +1,129 @@
+# Taint models of common Go web frameworks, routers and database libraries.
+
+# gin
+input-type   github.com/gin-gonic/gin.Context
+returns      github.com/gin-gonic/gin.Context.Request  net/http.Request
+returns      github.com/gin-gonic/gin.Context.Writer   github.com/gin-gonic/gin.ResponseWriter
+propagate    github.com/gin-gonic/gin.Context.Query          receiver -> return
+propagate    github.com/gin-gonic/gin.Context.DefaultQuery   receiver -> return
+propagate    github.com/gin-gonic/gin.Context.GetQuery       receiver -> return
+propagate    github.com/gin-gonic/gin.Context.QueryArray     receiver -> return
+propagate    github.com/gin-gonic/gin.Context.QueryMap       receiver -> return
+propagate    github.com/gin-gonic/gin.Context.Param          receiver -> return
+propagate    github.com/gin-gonic/gin.Context.PostForm       receiver -> return
+propagate    github.com/gin-gonic/gin.Context.DefaultPostForm receiver -> return
+propagate    github.com/gin-gonic/gin.Context.GetPostForm    receiver -> return
+propagate    github.com/gin-gonic/gin.Context.PostFormArray  receiver -> return
+propagate    github.com/gin-gonic/gin.Context.GetHeader      receiver -> return
+propagate    github.com/gin-gonic/gin.Context.Cookie         receiver -> return
+propagate    github.com/gin-gonic/gin.Context.GetRawData     receiver -> return
+propagate    github.com/gin-gonic/gin.Context.FormFile       receiver -> return
+clean        github.com/gin-gonic/gin.Context.ClientIP
+clean        github.com/gin-gonic/gin.Context.FullPath
+clean        github.com/gin-gonic/gin.Context.Get
+clean        github.com/gin-gonic/gin.Context.MustGet
+clean        github.com/gin-gonic/gin.Context.GetString
+clean        github.com/gin-gonic/gin.Context.GetInt
+clean        github.com/gin-gonic/gin.Context.Keys
+clean        github.com/gin-gonic/gin.Context.Done
+clean        github.com/gin-gonic/gin.Context.Err
+sink         github.com/gin-gonic/gin.Context.Redirect       arg1 redirect
+disarm       github.com/gin-gonic/gin.Context.Header         html  if:arg0:const=Content-Type,content-type,Content-type  if:arg1:const-without=html
+sink         github.com/gin-gonic/gin.ResponseWriter.Write   arg0 html
+sink         github.com/gin-gonic/gin.ResponseWriter.WriteString arg0 html
+sink         github.com/gin-gonic/gin.Context.File           arg0 path
+sink         github.com/gin-gonic/gin.Context.FileAttachment arg0 path
+
+# echo
+input-type   github.com/labstack/echo.Context
+returns      github.com/labstack/echo.Context.Request        net/http.Request
+propagate    github.com/labstack/echo.Context.QueryParam     receiver -> return
+propagate    github.com/labstack/echo.Context.QueryParams    receiver -> return
+propagate    github.com/labstack/echo.Context.QueryString    receiver -> return
+propagate    github.com/labstack/echo.Context.Param          receiver -> return
+propagate    github.com/labstack/echo.Context.ParamValues    receiver -> return
+propagate    github.com/labstack/echo.Context.FormValue      receiver -> return
+propagate    github.com/labstack/echo.Context.FormParams     receiver -> return
+propagate    github.com/labstack/echo.Context.Cookie         receiver -> return
+propagate    github.com/labstack/echo.Context.Request        receiver -> return
+clean        github.com/labstack/echo.Context.RealIP
+clean        github.com/labstack/echo.Context.Get
+clean        github.com/labstack/echo.Context.Path
+sink         github.com/labstack/echo.Context.Redirect       arg1 redirect
+sink         github.com/labstack/echo.Context.HTML           arg1 html
+sink         github.com/labstack/echo.Context.HTMLBlob       arg1 html
+sink         github.com/labstack/echo.Context.File           arg0 path
+sink         github.com/labstack/echo.Context.Attachment     arg0 path
+
+# fiber
+input-type   github.com/gofiber/fiber.Ctx
+propagate    github.com/gofiber/fiber.Ctx.Query              receiver -> return
+propagate    github.com/gofiber/fiber.Ctx.Params             receiver -> return
+propagate    github.com/gofiber/fiber.Ctx.FormValue          receiver -> return
+propagate    github.com/gofiber/fiber.Ctx.Get                receiver -> return
+propagate    github.com/gofiber/fiber.Ctx.Cookies            receiver -> return
+propagate    github.com/gofiber/fiber.Ctx.Body               receiver -> return
+propagate    github.com/gofiber/fiber.Ctx.OriginalURL        receiver -> return
+clean        github.com/gofiber/fiber.Ctx.IP
+clean        github.com/gofiber/fiber.Ctx.Locals
+clean        github.com/gofiber/fiber.Ctx.Method
+sink         github.com/gofiber/fiber.Ctx.Redirect           arg0 redirect
+sink         github.com/gofiber/fiber.Ctx.SendFile           arg0 path
+sink         github.com/gofiber/fiber.Ctx.Download           arg0 path
+
+# chi and gorilla/mux: route parameters.
+propagate    github.com/go-chi/chi.URLParam                  args -> return
+propagate    github.com/go-chi/chi.URLParamFromCtx           args -> return
+propagate    github.com/gorilla/mux.Vars                     args -> return
+
+# gorm: the methods that take SQL text as their first argument.
+sink         gorm.io/gorm.DB.Raw                             arg0 sql
+sink         gorm.io/gorm.DB.Exec                            arg0 sql
+sink         gorm.io/gorm.DB.Where                           arg0 sql
+sink         gorm.io/gorm.DB.Or                              arg0 sql
+sink         gorm.io/gorm.DB.Not                             arg0 sql
+sink         gorm.io/gorm.DB.Order                           arg0 sql
+sink         gorm.io/gorm.DB.Group                           arg0 sql
+sink         gorm.io/gorm.DB.Having                          arg0 sql
+sink         gorm.io/gorm.DB.Joins                           arg0 sql
+sink         gorm.io/gorm.DB.Select                          arg0 sql
+returns      gorm.io/gorm.DB.*                               gorm.io/gorm.DB
+returns      gorm.io/gorm.Open                               gorm.io/gorm.DB
+
+# sqlx
+sink         github.com/jmoiron/sqlx.DB.Select               arg1 sql
+sink         github.com/jmoiron/sqlx.DB.Get                  arg1 sql
+sink         github.com/jmoiron/sqlx.DB.Queryx               arg0 sql
+sink         github.com/jmoiron/sqlx.DB.QueryRowx            arg0 sql
+sink         github.com/jmoiron/sqlx.DB.Query                arg0 sql
+sink         github.com/jmoiron/sqlx.DB.QueryRow             arg0 sql
+sink         github.com/jmoiron/sqlx.DB.Exec                 arg0 sql
+sink         github.com/jmoiron/sqlx.DB.MustExec             arg0 sql
+sink         github.com/jmoiron/sqlx.DB.SelectContext        arg2 sql
+sink         github.com/jmoiron/sqlx.DB.GetContext           arg2 sql
+sink         github.com/jmoiron/sqlx.Tx.Select               arg1 sql
+sink         github.com/jmoiron/sqlx.Tx.Get                  arg1 sql
+sink         github.com/jmoiron/sqlx.Tx.Exec                 arg0 sql
+sink         github.com/jmoiron/sqlx.Tx.MustExec             arg0 sql
+
+# pgx
+sink         github.com/jackc/pgx.Conn.Query                 arg1 sql
+sink         github.com/jackc/pgx.Conn.QueryRow              arg1 sql
+sink         github.com/jackc/pgx.Conn.Exec                  arg1 sql
+sink         github.com/jackc/pgx/pgxpool.Pool.Query         arg1 sql
+sink         github.com/jackc/pgx/pgxpool.Pool.QueryRow      arg1 sql
+sink         github.com/jackc/pgx/pgxpool.Pool.Exec          arg1 sql
+
+# go-ldap: the filter of a search.
+sink         github.com/go-ldap/ldap.NewSearchRequest        arg6 ldap
+sanitize     github.com/go-ldap/ldap.EscapeFilter            ldap
+sanitize     github.com/go-ldap/ldap.EscapeDN                ldap
+
+# logrus
+sink         github.com/sirupsen/logrus.Infof                args log
+sink         github.com/sirupsen/logrus.Warnf                args log
+sink         github.com/sirupsen/logrus.Errorf               args log
+sink         github.com/sirupsen/logrus.Debugf               args log
+sink         github.com/sirupsen/logrus.Info                 args log
+sink         github.com/sirupsen/logrus.Warn                 args log
+sink         github.com/sirupsen/logrus.Error                args log

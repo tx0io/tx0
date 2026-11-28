@@ -1,0 +1,414 @@
+mod common;
+
+use common::project_example;
+
+#[test]
+fn sql_query_from_request() {
+    project_example(
+        "sql-query-from-request",
+        &[
+            (
+                "src/main/java/app/web/UserServlet.java",
+                r#"
+package app.web;
+
+import java.io.IOException;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.SQLException;
+import java.sql.Statement;
+import javax.servlet.http.HttpServlet;
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
+
+public class UserServlet extends HttpServlet {
+  private Connection connection;
+
+  @Override
+  protected void doGet(HttpServletRequest request, HttpServletResponse response) throws IOException {
+    String name = request.getParameter("name");
+    try {
+      Statement statement = connection.createStatement();
+      statement.executeQuery("SELECT * FROM users WHERE name = '" + name + "'"); // want "input reaches the text of an SQL query through `Statement.executeQuery`"
+      PreparedStatement prepared = connection.prepareStatement("SELECT * FROM users WHERE name = ?");
+      prepared.setString(1, name);
+      prepared.executeQuery();
+      int id = Integer.parseInt(request.getParameter("id"));
+      statement.executeQuery("SELECT * FROM users WHERE id = " + id);
+    } catch (SQLException e) {
+      response.sendError(500);
+    }
+  }
+}
+"#,
+            ),
+            (
+                "src/main/java/app/web/UserController.java",
+                r#"
+package app.web;
+
+import app.data.UserDao;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+public class UserController {
+  private final UserDao users;
+
+  public UserController(UserDao users) {
+    this.users = users;
+  }
+
+  @GetMapping("/users")
+  public Object find(@RequestParam String name, @RequestParam long page) {
+    users.byPage(page);
+    return users.byName(name); // want "input reaches the text of an SQL query through `JdbcTemplate.queryForList`"
+  }
+}
+"#,
+            ),
+            (
+                "src/main/java/app/data/UserDao.java",
+                r"
+package app.data;
+
+import java.util.List;
+import java.util.Map;
+
+public interface UserDao {
+  List<Map<String, Object>> byName(String name);
+
+  List<Map<String, Object>> byPage(long page);
+}
+",
+            ),
+            (
+                "src/main/java/app/data/JdbcUserDao.java",
+                r#"
+package app.data;
+
+import java.util.List;
+import java.util.Map;
+import org.springframework.jdbc.core.JdbcTemplate;
+
+public class JdbcUserDao implements UserDao {
+  private final JdbcTemplate jdbc;
+
+  public JdbcUserDao(JdbcTemplate jdbc) {
+    this.jdbc = jdbc;
+  }
+
+  @Override
+  public List<Map<String, Object>> byName(String name) {
+    return jdbc.queryForList(query(name));
+  }
+
+  @Override
+  public List<Map<String, Object>> byPage(long page) {
+    return jdbc.queryForList("SELECT * FROM users LIMIT 20 OFFSET " + page * 20);
+  }
+
+  private String query(String name) {
+    return "SELECT * FROM users WHERE name = '" + name + "'";
+  }
+}
+"#,
+            ),
+        ],
+    );
+}
+
+#[test]
+fn request_value_in_command() {
+    project_example(
+        "request-value-in-command",
+        &[(
+            "src/main/java/app/Ping.java",
+            r#"
+package app;
+
+import java.io.IOException;
+import org.springframework.web.bind.annotation.PathVariable;
+
+public class Ping {
+  public void ping(@PathVariable String host) throws IOException {
+    Runtime.getRuntime().exec("ping -c 1 " + host); // want "input reaches a command through `Runtime.exec`"
+    new ProcessBuilder("ping", "-c", "1", host).start(); // want "input reaches a command through `ProcessBuilder.new`"
+    Runtime.getRuntime().exec("uptime");
+  }
+}
+"#,
+        )],
+    );
+}
+
+#[test]
+fn request_path_in_file_access() {
+    project_example(
+        "request-path-in-file-access",
+        &[(
+            "src/main/java/app/Files.java",
+            r#"
+package app;
+
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import javax.servlet.http.HttpServletRequest;
+import org.apache.commons.io.FilenameUtils;
+
+public class Files {
+  private static final Path BASE = Paths.get("/srv/files");
+
+  public void read(HttpServletRequest request) throws IOException {
+    String name = request.getParameter("file");
+    new FileInputStream(new File("/srv/files", name)).close(); // want "input reaches a file path through `FileInputStream.new`"
+    new File("/srv/files", FilenameUtils.getName(name)).delete();
+    Path path = BASE.resolve(request.getParameter("other")).normalize();
+    if (!path.startsWith(BASE)) {
+      throw new IOException("outside");
+    }
+    path.toFile().delete();
+  }
+}
+"#,
+        )],
+    );
+}
+
+#[test]
+fn request_url_fetched() {
+    project_example(
+        "request-url-fetched",
+        &[(
+            "src/main/java/app/Fetch.java",
+            r#"
+package app;
+
+import java.io.IOException;
+import java.net.URL;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.client.RestTemplate;
+
+public class Fetch {
+  private final RestTemplate rest = new RestTemplate();
+
+  public String fetch(@RequestParam String url, @RequestParam String id) throws IOException {
+    new URL(url).openConnection().connect(); // want "input reaches the address of an outgoing connection through `URL.openConnection`"
+    rest.getForObject(url, String.class); // want "input reaches the address of an outgoing connection through `RestTemplate.getForObject`"
+    return rest.getForObject("https://api.example.com/items/" + id, String.class);
+  }
+}
+"#,
+        )],
+    );
+}
+
+#[test]
+fn open_redirect() {
+    project_example(
+        "open-redirect",
+        &[(
+            "src/main/java/app/Login.java",
+            r#"
+package app;
+
+import java.io.IOException;
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
+import org.springframework.web.bind.annotation.RequestParam;
+
+public class Login {
+  public void done(HttpServletRequest request, HttpServletResponse response) throws IOException {
+    response.sendRedirect(request.getParameter("next")); // want "input reaches a redirect target through `HttpServletResponse.sendRedirect`"
+    response.sendRedirect(request.getContextPath() + "/home");
+  }
+
+  public String back(@RequestParam String to) {
+    if (to.startsWith("/")) {
+      return "redirect:" + to;
+    }
+    return "redirect:/";
+  }
+
+  public String forward(@RequestParam String to) {
+    return "redirect:" + target(to); // want "input reaches a redirect target through `redirect:`"
+  }
+
+  public String search(@RequestParam String q) {
+    return "redirect:/search?q=" + q;
+  }
+
+  private String target(String to) {
+    return to.trim();
+  }
+}
+"#,
+        )],
+    );
+}
+
+#[test]
+fn request_value_in_page() {
+    project_example(
+        "request-value-in-page",
+        &[(
+            "src/main/java/app/Hello.java",
+            r#"
+package app;
+
+import java.io.IOException;
+import javax.servlet.http.HttpServlet;
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
+import org.springframework.web.util.HtmlUtils;
+
+public class Hello extends HttpServlet {
+  @Override
+  protected void doGet(HttpServletRequest request, HttpServletResponse response) throws IOException {
+    String name = request.getParameter("name");
+    response.getWriter().println("<p>Hello, " + name + "</p>"); // want "input reaches an HTML response through `ServletWriter.println`"
+    response.getWriter().println("<p>Hello, " + HtmlUtils.htmlEscape(name) + "</p>");
+    response.getWriter().println("<p>" + name.length() + "</p>");
+  }
+}
+"#,
+        )],
+    );
+}
+
+#[test]
+fn ldap_filter_from_request() {
+    project_example(
+        "ldap-filter-from-request",
+        &[(
+            "src/main/java/app/Directory.java",
+            r#"
+package app;
+
+import javax.naming.NamingException;
+import javax.naming.directory.DirContext;
+import javax.naming.directory.SearchControls;
+import org.springframework.ldap.support.LdapEncoder;
+import org.springframework.web.bind.annotation.RequestParam;
+
+public class Directory {
+  private DirContext context;
+
+  public Object find(@RequestParam String user) throws NamingException {
+    context.search("ou=people", "(uid=" + LdapEncoder.filterEncode(user) + ")", new SearchControls());
+    return context.search("ou=people", "(uid=" + user + ")", new SearchControls()); // want "input reaches an LDAP filter through `DirContext.search`"
+  }
+}
+"#,
+        )],
+    );
+}
+
+#[test]
+fn xpath_from_request() {
+    project_example(
+        "xpath-from-request",
+        &[(
+            "src/main/java/app/Lookup.java",
+            r#"
+package app;
+
+import javax.xml.xpath.XPath;
+import javax.xml.xpath.XPathExpressionException;
+import javax.xml.xpath.XPathFactory;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.w3c.dom.Document;
+
+public class Lookup {
+  private Document users;
+
+  public String find(@RequestParam String name) throws XPathExpressionException {
+    XPath xpath = XPathFactory.newInstance().newXPath();
+    xpath.evaluate("count(//user)", users);
+    return xpath.evaluate("//user[@name='" + name + "']/email", users); // want "input reaches an XPath expression through `XPath.evaluate`"
+  }
+}
+"#,
+        )],
+    );
+}
+
+#[test]
+fn request_value_deserialized() {
+    project_example(
+        "request-value-deserialized",
+        &[(
+            "src/main/java/app/Upload.java",
+            r#"
+package app;
+
+import java.io.IOException;
+import java.io.ObjectInputStream;
+import javax.servlet.http.HttpServletRequest;
+
+public class Upload {
+  public Object read(HttpServletRequest request) throws IOException, ClassNotFoundException {
+    try (ObjectInputStream in = new ObjectInputStream(request.getInputStream())) { // want "input reaches a deserializer through `ObjectInputStream.new`"
+      return in.readObject();
+    }
+  }
+}
+"#,
+        )],
+    );
+}
+
+#[test]
+fn request_value_in_header() {
+    project_example(
+        "request-value-in-header",
+        &[(
+            "src/main/java/app/Headers.java",
+            r#"
+package app;
+
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
+
+public class Headers {
+  public void echo(HttpServletRequest request, HttpServletResponse response) {
+    String lang = request.getParameter("lang");
+    response.setHeader("Content-Language", lang); // want "input reaches a response header through `HttpServletResponse.setHeader`"
+    response.setHeader("Content-Language", lang.replaceAll("[\r\n]", ""));
+  }
+}
+"#,
+        )],
+    );
+}
+
+#[test]
+fn request_value_logged() {
+    project_example(
+        "request-value-logged",
+        &[(
+            "src/main/java/app/Audit.java",
+            r#"
+package app;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.web.bind.annotation.RequestParam;
+
+public class Audit {
+  private static final Logger LOG = LoggerFactory.getLogger(Audit.class);
+
+  public void login(@RequestParam String user) {
+    LOG.info("login failed for {}", user); // want "input reaches a log line through `Logger.info`"
+    LOG.info("login failed for {}", user.replace("\n", "_").replace("\r", "_"));
+    LOG.info("login failed, name has {} characters", user.length());
+  }
+}
+"#,
+        )],
+    );
+}

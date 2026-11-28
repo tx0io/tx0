@@ -1,0 +1,112 @@
+# Taint models of Python web frameworks.
+
+# Flask and Werkzeug: the request of the current context is input.
+input-global flask.request
+input-type   flask.Request
+input-type   werkzeug.Request
+input-type   werkzeug.wrappers.Request
+returns      flask.request                 flask.Request
+returns      flask.Flask                   flask.Flask
+returns      flask.Flask.logger            logging.Logger
+returns      flask.current_app             flask.Flask
+clean        flask.Request.method
+clean        flask.Request.endpoint
+clean        flask.Request.blueprint
+clean        flask.Request.is_json
+clean        flask.Request.is_secure
+clean        flask.Request.is_xhr
+clean        flask.Request.content_length
+clean        flask.Request.max_content_length
+clean        flask.Request.remote_addr
+clean        flask.Request.scheme
+clean        flask.Request.url_rule
+clean        flask.Request.view_args
+propagate    flask.Request.*               receiver -> return
+sink         flask.redirect                arg0 redirect
+sink         werkzeug.utils.redirect       arg0 redirect
+sink         flask.send_file               arg0 path
+sink         flask.render_template_string  arg0 code
+sink         flask.Markup                  arg0 html
+sink         markupsafe.Markup             arg0 html
+sink         flask.make_response           arg0 html
+sink         flask.Response/1              arg0 html
+sanitize     flask.escape                  html
+sanitize     markupsafe.escape             html
+sanitize     flask.jsonify                 html
+sanitize     flask.url_for                 all
+sanitize     werkzeug.utils.secure_filename path,command
+sanitize     werkzeug.secure_filename      path,command
+sanitize     werkzeug.security.safe_join   path
+sanitize     flask.safe_join               path
+sanitize     werkzeug.utils.safe_join      path
+
+# Django and Django REST framework. The `request` of a view gets this type.
+input-type   django.http.HttpRequest
+input-type   django.http.request.HttpRequest
+input-type   rest_framework.request.Request
+clean        django.http.HttpRequest.user
+clean        django.http.HttpRequest.session
+clean        django.http.HttpRequest.method
+clean        django.http.HttpRequest.resolver_match
+clean        django.http.HttpRequest.site
+clean        django.http.HttpRequest.auth
+clean        django.http.HttpRequest._messages
+clean        django.http.HttpRequest.LANGUAGE_CODE
+clean        django.http.HttpRequest.is_ajax
+clean        django.http.HttpRequest.is_secure
+clean        django.http.HttpRequest.build_absolute_uri
+clean        django.http.HttpRequest.get_host
+clean        django.http.HttpRequest.get_port
+clean        django.http.HttpRequest.tenant
+propagate    django.http.HttpRequest.*     receiver -> return
+sink         django.http.HttpResponse      arg0 html
+sink         django.http.HttpResponseRedirect arg0 redirect
+sink         django.http.HttpResponsePermanentRedirect arg0 redirect
+sink         django.shortcuts.redirect     arg0 redirect
+sink         django.utils.safestring.mark_safe arg0 html
+sink         django.utils.safestring.SafeString arg0 html
+sink         django.utils.safestring.SafeText arg0 html
+sink         django.template.Template      arg0 code
+sink         django.db.models.expressions.RawSQL arg0 sql
+sink         django.db.models.RawSQL       arg0 sql
+sink         *.extra                       args sql
+sink         django.http.FileResponse      arg0 path
+sanitize     django.utils.html.escape      html
+sanitize     django.utils.html.format_html html
+sanitize     django.utils.html.strip_tags  html
+sanitize     django.utils.html.conditional_escape html
+sanitize     django.http.JsonResponse      html
+sanitize     django.shortcuts.render       all
+sanitize     django.urls.reverse           all
+sanitize     django.shortcuts.resolve_url  all
+sanitize     django.utils.encoding.escape_uri_path html
+guard        django.utils.http.url_has_allowed_host_and_scheme arg0 redirect,url
+guard        django.utils.http.is_safe_url arg0 redirect,url
+sanitize     django.utils.text.get_valid_filename path,command
+sanitize     django.utils._os.safe_join    path
+clean        django.shortcuts.get_object_or_404
+clean        rest_framework.response.Response
+
+# FastAPI and Starlette.
+input-type   fastapi.Request
+input-type   fastapi.WebSocket
+input-type   fastapi.UploadFile
+input-type   starlette.requests.Request
+input-type   starlette.websockets.WebSocket
+input-type   starlette.datastructures.UploadFile
+clean        fastapi.Request.method
+clean        fastapi.Request.app
+clean        fastapi.Request.state
+clean        fastapi.Request.client
+clean        starlette.requests.Request.method
+clean        starlette.requests.Request.app
+clean        starlette.requests.Request.state
+clean        starlette.requests.Request.client
+sink         fastapi.responses.RedirectResponse arg0 redirect
+sink         starlette.responses.RedirectResponse arg0 redirect
+sink         fastapi.responses.HTMLResponse arg0 html
+sink         starlette.responses.HTMLResponse arg0 html
+sink         fastapi.responses.FileResponse arg0 path
+sink         starlette.responses.FileResponse arg0 path
+sanitize     fastapi.responses.JSONResponse html
+sanitize     starlette.responses.JSONResponse html

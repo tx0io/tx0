@@ -620,15 +620,11 @@ impl Checker {
             cache_key(request, pack, &entry.path, content, view.as_ref(), selection.key, &facts)
         };
         // The measures of the file come from the same parse and are cached beside the analysis.
-        let (analysis, measures, summary) = analyze_guarded_measured(
-            pack,
-            &rules,
-            &entry.path,
-            &text,
-            &facts,
-            view.as_ref(),
-            pack.summarize.is_some(),
-        );
+        // The summary serves only the rules of the second phase; without one among the
+        // file's rules it is not made, and made later from the file if another file needs it.
+        let wants_summary = pack.summarize.is_some() && rules.iter().any(|(r, _)| r.project().is_some());
+        let (analysis, measures, summary) =
+            analyze_guarded_measured(pack, &rules, &entry.path, &text, &facts, view.as_ref(), wants_summary);
         let weight = self.store(request, key, &analysis, sink);
         if let (Some(cache), Some(measures)) = (request.cache, measures) {
             for (key, bytes) in tx0_metrics::cache::entries(pack.language, &content, &measures) {

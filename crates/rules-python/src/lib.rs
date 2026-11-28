@@ -11,12 +11,14 @@ use tx0_syntax::SyntaxNode;
 mod api;
 mod defs;
 mod exceptions;
+mod lower;
 mod metrics;
 mod naming;
 mod regex;
 mod rules;
 pub mod scope;
 mod syntax;
+mod taint;
 mod text;
 
 pub use rules::all as rules;
@@ -33,7 +35,7 @@ pub fn pack() -> LanguagePack {
         skips,
         generated,
         rules: rules::all(),
-        summarize: None,
+        summarize: Some(taint::summarize),
     }
 }
 

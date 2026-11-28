@@ -20,6 +20,7 @@ mod rules;
 pub mod scope;
 mod sql;
 mod syntax;
+mod taint;
 mod version;
 
 pub use rules::all as rules;
@@ -36,7 +37,7 @@ pub fn pack() -> LanguagePack {
         skips,
         generated,
         rules: rules::all(),
-        summarize: None,
+        summarize: Some(taint::summarize),
     }
 }
 

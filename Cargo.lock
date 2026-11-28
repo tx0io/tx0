@@ -748,8 +748,10 @@ dependencies = [
  "tx0-diagnostics",
  "tx0-go",
  "tx0-ir",
+ "tx0-project",
  "tx0-rule",
  "tx0-syntax",
+ "tx0-taint",
  "tx0-testkit",
 ]
 
@@ -791,6 +793,7 @@ dependencies = [
  "tx0-project",
  "tx0-rule",
  "tx0-syntax",
+ "tx0-taint",
  "tx0-testkit",
 ]
 
@@ -894,9 +897,12 @@ version = "0.1.0-alpha.3"
 dependencies = [
  "tx0-config",
  "tx0-diagnostics",
+ "tx0-ir",
+ "tx0-project",
  "tx0-python",
  "tx0-rule",
  "tx0-syntax",
+ "tx0-taint",
  "tx0-testkit",
 ]
 
@@ -1001,6 +1007,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "tx0-taint"
+version = "0.1.0-alpha.3"
+dependencies = [
+ "tx0-config",
+ "tx0-fingerprint",
+ "tx0-ir",
+ "tx0-project",
+ "tx0-rule",
+]
+
+[[package]]
 name = "tx0-testkit"
 version = "0.1.0-alpha.3"
 
@@ -1027,9 +1044,11 @@ version = "0.1.0-alpha.3"
 dependencies = [
  "tx0-config",
  "tx0-diagnostics",
+ "tx0-ir",
  "tx0-project",
  "tx0-rule",
  "tx0-syntax",
+ "tx0-taint",
  "tx0-ts",
 ]
 

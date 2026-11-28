@@ -298,43 +298,6 @@ pub(crate) fn sinks<'a>(
     out
 }
 
-/// The arguments that hold request values in calls of the given methods of the handler
-/// contexts of frameworks, as `(framework, method, arguments)`, with the method that was
-/// called.
-pub(crate) fn context_sinks<'a>(
-    cx: &Context<'a>,
-    methods: &[(Framework, &[u8], Arg)],
-) -> Vec<(SyntaxNode<'a>, String)> {
-    if !Web::of(cx.tree()).any() {
-        return Vec::new();
-    }
-    let scopes = Scopes::of(cx);
-    let values = RequestValues::of(cx);
-    let mut out = Vec::new();
-    for call in cx.nodes_of(CALL_EXPR) {
-        let Some((receiver, method)) = method_call(call) else { continue };
-        if !methods.iter().any(|(_, m, _)| *m == method) {
-            continue;
-        }
-        let Some(framework) = values.context(&scopes, receiver) else { continue };
-        let Some(&(_, _, arg)) = methods.iter().find(|(f, m, _)| *f == framework && *m == method) else {
-            continue;
-        };
-        let args = arguments(call);
-        let chosen: Vec<_> = match arg {
-            Arg::At(at) => args.get(at).copied().into_iter().collect(),
-            Arg::From(from) => args.into_iter().skip(from).collect(),
-        };
-        if let Some(found) = chosen.into_iter().find(|a| values.holds(&scopes, *a)) {
-            out.push((
-                found,
-                format!("{}.{}", String::from_utf8_lossy(receiver.text()), String::from_utf8_lossy(method)),
-            ));
-        }
-    }
-    out
-}
-
 impl RequestValues {
     /// Whether an expression is the request of a handler: a parameter declared as
     /// `*http.Request`, `c.Request` of a gin context or `c.Request()` of an echo context.
