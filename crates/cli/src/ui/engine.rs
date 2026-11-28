@@ -23,6 +23,15 @@ const QUIET: Duration = Duration::from_millis(150);
 const SETTLE: Duration = Duration::from_millis(60);
 /// How often the tree is looked at for changes where it cannot be watched.
 pub(crate) const POLL: Duration = Duration::from_secs(2);
+/// Files in the first batch of the first check, and in each one after it.
+const FIRST_BATCH: usize = 256;
+const BATCH: usize = 4096;
+
+/// What the batches of a check add up to.
+struct Report {
+    checked: usize,
+    cached: usize,
+}
 
 use tx0_config::Tier;
 use tx0_diagnostics::suppress::Baseline;
@@ -87,6 +96,13 @@ pub(crate) enum Update {
         files: usize,
         /// The tier the findings were checked with, from `tx0.toml` unless chosen.
         tier: Tier,
+    },
+    /// More findings of the first check, after those sent before, while it goes on; ids
+    /// among themselves. The `All` at its end replaces them.
+    Part {
+        findings: Vec<Finding>,
+        ids: Vec<String>,
+        fresh: Vec<bool>,
     },
     /// The findings of some files replace theirs, with whether each is new and their ids.
     Files {
@@ -238,7 +254,9 @@ fn serve(
     };
     engine.read_records();
     send(Update::Busy("checking"));
-    send(engine.check_all()?);
+    // The first check shows findings as files are done; later ones replace them at once.
+    let all = engine.check_all_showing(Some(send))?;
+    send(all);
     // Writing the index and computing all ids waits for a quiet moment, so a burst of
     // saves is answered at once. Without watching, the tree is looked at every `POLL`
     // while the terminal has the focus.
@@ -453,6 +471,13 @@ impl Engine<'_> {
     }
 
     fn check_all(&mut self) -> Result<Update, Error> {
+        self.check_all_showing(None)
+    }
+
+    /// Checks every file. With `send`, the files are checked in batches in the order of
+    /// their paths, and the findings of each batch are sent as soon as it is done, so the
+    /// first findings show long before a large tree is checked.
+    fn check_all_showing(&mut self, send: Option<&dyn Fn(Update)>) -> Result<Update, Error> {
         let root = &self.target.root;
         let io = |e| Error::Io(root.clone(), e);
         let start = Instant::now();
@@ -462,11 +487,35 @@ impl Engine<'_> {
         }
         self.scope = Scope::new(root, Options::default());
         let files = self.files();
-        let report = self.tree.checker.check(&self.tree.request(&files)).map_err(io)?;
+        let (mut all, mut checked, mut cached) = (Vec::new(), 0, 0);
+        let mut done = 0;
+        while done < files.len() {
+            // A small first batch to show something soon, then larger ones that keep every
+            // thread busy.
+            let size = if send.is_none() {
+                files.len()
+            } else if done == 0 {
+                FIRST_BATCH
+            } else {
+                BATCH
+            };
+            let batch = &files[done..(done + size).min(files.len())];
+            done += batch.len();
+            let report = self.tree.checker.check(&self.tree.request(batch)).map_err(io)?;
+            let mut found = report.findings;
+            found.extend(report.problems);
+            tx0_diagnostics::sort_findings(&mut found);
+            (checked, cached) = (checked + report.checked, cached + report.cached);
+            if let Some(send) = send.filter(|_| !found.is_empty() && done < files.len()) {
+                let fresh = found.iter().map(|f| self.is_fresh(f)).collect();
+                let ids = finding_ids(&found);
+                send(Update::Part { findings: found.clone(), ids, fresh });
+            }
+            // Batches follow the order of paths, so their sorted findings stay sorted.
+            all.append(&mut found);
+        }
         self.tree.sync();
-        let mut all = report.findings;
-        all.extend(report.problems);
-        tx0_diagnostics::sort_findings(&mut all);
+        let report = Report { checked, cached };
         let timing = Timing { millis: millis(start), files: report.checked, cached: report.cached };
         self.fresh = all.iter().map(|f| self.is_fresh(f)).collect();
         self.all = all;

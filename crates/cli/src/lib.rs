@@ -5,7 +5,7 @@
 
 use std::fmt;
 use std::fs;
-use std::io::{self, Write};
+use std::io::{self, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
@@ -256,7 +256,9 @@ pub fn run(args: &[String], context: &Context, out: &mut dyn Write) -> Result<()
         }
         ["ui", rest @ ..] => ui_command(rest, &context),
         ["watch", rest @ ..] => watch(&one_path(rest)?, &context, out, None),
-        ["lsp", rest @ ..] => lsp::serve(&canonical(&one_path(rest)?)?, &context, io::stdin().lock(), out),
+        ["lsp", rest @ ..] => {
+            lsp::serve(&canonical(&one_path(rest)?)?, &context, BufReader::new(io::stdin()), out)
+        }
         ["mcp", rest @ ..] => mcp::serve(&mcp_root(rest)?, &context, io::stdin().lock(), out),
         [command, ..] => Err(Error::Usage(format!("unknown command or arguments: {command}"))),
     }
@@ -473,8 +475,21 @@ impl State {
     /// Writes the index through a file of its own, so processes saving at once do not take
     /// each other's files away.
     pub(crate) fn save(&self, index: &Index) -> Result<(), Error> {
-        atomic::replace(&self.index, &index.encode(), false).map_err(|e| Error::Io(self.index.clone(), e))
+        write_index(&self.index, &index.encode())
     }
+
+    /// Writes the index on a thread of its own and returns the thread, so that a large
+    /// index being written holds up nothing else.
+    pub(crate) fn save_in_background(&self, index: &Index) -> std::thread::JoinHandle<Result<(), Error>> {
+        let (path, bytes) = (self.index.clone(), index.encode());
+        std::thread::spawn(move || write_index(&path, &bytes))
+    }
+}
+
+/// Replaces the index file through a file of its own, so readers see the old or the new and
+/// processes saving at once do not take each other's files away.
+fn write_index(path: &Path, bytes: &[u8]) -> Result<(), Error> {
+    atomic::replace(path, bytes, false).map_err(|e| Error::Io(path.to_owned(), e))
 }
 
 /// Whether the file `name` can be written in `dir`, which is created if need be. The file
@@ -602,8 +617,23 @@ pub fn watch(
     out.flush().map_err(output)?;
 
     let mut remaining = batches;
+    // The index is written when the changes pause, on a thread of its own, so a burst of
+    // saves is answered at once and writing a large index never holds up the next change.
+    let mut unsaved = false;
+    let mut saving: Option<std::thread::JoinHandle<Result<(), Error>>> = None;
+    let finish = |saving: Option<std::thread::JoinHandle<Result<(), Error>>>| {
+        saving.map_or(Ok(()), |thread| thread.join().unwrap_or(Ok(())))
+    };
     while remaining != Some(0) {
-        let events = watcher.wait().map_err(io_error)?;
+        let events = if unsaved { watcher.wait_for(QUIET) } else { watcher.wait() }.map_err(io_error)?;
+        if events.is_empty() {
+            if unsaved {
+                finish(saving.take())?;
+                saving = Some(state.save_in_background(&index));
+                unsaved = false;
+            }
+            continue;
+        }
         let start = Instant::now();
         let structural = events.iter().any(|event| match event {
             Event::Rescan => true,
@@ -635,11 +665,18 @@ pub fn watch(
         }
         writeln!(out, "  index updated in {:.2} ms", elapsed.as_secs_f64() * 1000.0).map_err(output)?;
         out.flush().map_err(output)?;
-        state.save(&index)?;
+        unsaved = true;
         remaining = remaining.map(|n| n - 1);
+    }
+    finish(saving)?;
+    if unsaved {
+        state.save(&index)?;
     }
     Ok(())
 }
+
+/// How long `tx0 watch` waits for more changes before it writes the index.
+const QUIET: std::time::Duration = std::time::Duration::from_millis(150);
 
 /// Watches `dir` and every directory below it that belongs to the tree.
 pub(crate) fn watch_below(watcher: &mut Watcher, scope: &mut Scope, dir: &str) -> io::Result<()> {

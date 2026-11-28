@@ -49,14 +49,26 @@ impl<'a> Tree<'a> {
         context: &'a Context,
         tier: Option<Tier>,
     ) -> Result<Self, Error> {
+        let mut tree = Self::open_in_memory(root, checker, context, tier)?;
+        // One process at a time may write the cache. If another holds it, check without it.
+        tree.cache = SegmentStore::open(&context.cache.join("store"), StoreConfig::default()).ok();
+        Ok(tree)
+    }
+
+    /// Like [`Tree::open`], without the cache on disk: for the configuration alone, and for
+    /// servers whose checker already holds the analyses they need in memory.
+    pub(crate) fn open_in_memory(
+        root: &Path,
+        checker: &'a Checker,
+        context: &'a Context,
+        tier: Option<Tier>,
+    ) -> Result<Self, Error> {
         let mut config = load_config(root, checker)?;
         if let Some(tier) = tier {
             config.tier = tier;
             config.tier_at = None;
         }
-        // One process at a time may write the cache. If another holds it, check without it.
-        let cache = SegmentStore::open(&context.cache.join("store"), StoreConfig::default()).ok();
-        Ok(Self { root: root.to_owned(), config, checker, context, cache })
+        Ok(Self { root: root.to_owned(), config, checker, context, cache: None })
     }
 
     pub(crate) fn request<'r>(&'r self, files: &'r [tx0_index::Entry]) -> Request<'r> {
@@ -190,8 +202,11 @@ pub(crate) fn run(
     let tree = Tree::open(&target.root, &rules, context, options.tier)?;
     let checked = report::check(&tree, &target.scope, options)?;
     let outcome = report::select(&tree, &checked, options)?;
-    let rendered = report::render(&tree, &checked, &outcome, options.format);
-    out.write_all(rendered.as_bytes()).map_err(|e| Error::Io(PathBuf::from("<output>"), e))?;
+    let mut stream = report::Stream { inner: out, error: None };
+    if report::render_to(&mut stream, &tree, &checked, &outcome, options.format).is_err() {
+        let error = stream.error.unwrap_or_else(|| std::io::Error::other("formatting failed"));
+        return Err(Error::Io(PathBuf::from("<output>"), error));
+    }
     if outcome.summary.passed() { Ok(()) } else { Err(Error::Gate(outcome.summary.gate.unwrap_or_default())) }
 }
 
@@ -235,8 +250,17 @@ pub(crate) fn load_config(root: &Path, checker: &Checker) -> Result<Config, Erro
 /// The installed rules, one per line: as JSON objects for tools, or as aligned columns. With
 /// a path, also whether each rule runs on it.
 pub(crate) fn rules_listing(root: &Path, path: Option<&str>, json: bool) -> Result<String, Error> {
-    let checker = checker();
-    let config = load_config(root, &checker)?;
+    rules_listing_with(&checker(), root, path, json)
+}
+
+/// [`rules_listing`] with a checker that is already built.
+pub(crate) fn rules_listing_with(
+    checker: &Checker,
+    root: &Path,
+    path: Option<&str>,
+    json: bool,
+) -> Result<String, Error> {
+    let config = load_config(root, checker)?;
     // A rule runs on a file only if the file is configured for it and its pack handles the file.
     let pack = path.and_then(|p| checker.packs().iter().find(|pack| pack.handles(p)));
     let mut out = String::new();
@@ -274,8 +298,12 @@ pub(crate) fn rules_listing(root: &Path, path: Option<&str>, json: bool) -> Resu
 
 /// Why a rule runs on a file or not, step by step, naming lines of `tx0.toml`.
 pub(crate) fn why(root: &Path, rule: &str, path: &str) -> Result<String, Error> {
-    let checker = checker();
-    let config = load_config(root, &checker)?;
+    why_with(&checker(), root, rule, path)
+}
+
+/// [`why`] with a checker that is already built.
+pub(crate) fn why_with(checker: &Checker, root: &Path, rule: &str, path: &str) -> Result<String, Error> {
+    let config = load_config(root, checker)?;
     let effective = resolve_rule(checker.catalog(), &config, path, rule)
         .ok_or_else(|| Error::Usage(format!("no rule `{rule}` is installed")))?;
     let mut out = format!("{rule} on {path}: {}\n", effective.level.as_str());

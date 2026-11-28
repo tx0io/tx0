@@ -35,6 +35,19 @@ impl Writer {
         self.out
     }
 
+    /// Hands the text written since the last call to `out` and forgets it; containers that
+    /// are open stay open. A large document goes to a stream this way piece by piece, and
+    /// one writer serves many small documents without allocating for each.
+    ///
+    /// # Errors
+    ///
+    /// Errors of `out`.
+    pub fn drain_to(&mut self, out: &mut dyn std::fmt::Write) -> std::fmt::Result {
+        out.write_str(&self.out)?;
+        self.out.clear();
+        Ok(())
+    }
+
     /// Writes a comma if the element being started is not the first of its container.
     fn separate(&mut self) {
         if let Some(slot) = self.open.last_mut() {
@@ -90,7 +103,7 @@ impl Writer {
 
     pub fn number(&mut self, value: u64) -> &mut Self {
         self.separate();
-        self.out.push_str(&value.to_string());
+        let _ = write!(self.out, "{value}");
         self
     }
 
@@ -136,7 +149,7 @@ impl Writer {
 
     pub fn signed(&mut self, value: i64) -> &mut Self {
         self.separate();
-        self.out.push_str(&value.to_string());
+        let _ = write!(self.out, "{value}");
         self
     }
 
@@ -154,18 +167,26 @@ impl Writer {
 /// Appends `value` as a JSON string literal.
 pub fn escape_into(out: &mut String, value: &str) {
     out.push('"');
-    for c in value.chars() {
-        match c {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            c if u32::from(c) < 0x20 => {
-                let _ = write!(out, "\\u{:04x}", u32::from(c));
-            }
-            c => out.push(c),
+    // Runs of characters that need no escape are copied at once; the ones that do (quotes,
+    // backslashes and control characters) are all ASCII, so a byte decides.
+    let mut run = 0;
+    for (i, &b) in value.as_bytes().iter().enumerate() {
+        if b != b'"' && b != b'\\' && b >= 0x20 {
+            continue;
         }
+        out.push_str(&value[run..i]);
+        match b {
+            b'"' => out.push_str("\\\""),
+            b'\\' => out.push_str("\\\\"),
+            b'\n' => out.push_str("\\n"),
+            b'\r' => out.push_str("\\r"),
+            b'\t' => out.push_str("\\t"),
+            b => {
+                let _ = write!(out, "\\u{:04x}", u32::from(b));
+            }
+        }
+        run = i + 1;
     }
+    out.push_str(&value[run..]);
     out.push('"');
 }

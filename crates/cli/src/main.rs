@@ -1,5 +1,5 @@
 use std::env;
-use std::io;
+use std::io::{self, Write};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
@@ -14,8 +14,12 @@ static ALLOCATOR: tx0_sys::alloc::Allocator = tx0_sys::alloc::Allocator;
 fn main() -> ExitCode {
     let args: Vec<String> = env::args().skip(1).collect();
     let context = Context { cache: cache_dir(), timings: false, today: today() };
-    let stdout = io::stdout();
-    let Err(error) = run(&args, &context, &mut stdout.lock()) else { return ExitCode::SUCCESS };
+    // One buffer for all output: a report is written in a few large writes rather than one
+    // per line. Commands that talk to a peer or show progress flush after each message.
+    let mut out = io::BufWriter::with_capacity(64 * 1024, io::stdout().lock());
+    let result = run(&args, &context, &mut out);
+    let flushed = out.flush().map_err(|e| Error::Io(PathBuf::from("<output>"), e));
+    let Err(error) = result.and(flushed) else { return ExitCode::SUCCESS };
     match &error {
         // The report on standard output already says why.
         Error::Gate(_) => {}
