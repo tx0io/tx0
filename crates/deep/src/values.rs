@@ -140,7 +140,8 @@ fn guarded(body: &Body) -> Vec<bool> {
                 }
                 Inst::Intrinsic { name, args, .. } => {
                     let name = body.symbol(*name);
-                    if checks(name) || name.ends_with("min") || name.ends_with("max") {
+                    // What a macro of the file as written is given may be checked there.
+                    if checks(name) || name == "macro" || name.ends_with("min") || name.ends_with("max") {
                         for &a in body.list(*args) {
                             mark(&mut out, a);
                         }
@@ -151,6 +152,30 @@ fn guarded(body: &Body) -> Vec<bool> {
         }
         match &body.block(id).term {
             Terminator::Switch { on, .. } => mark(&mut out, *on),
+            // A call whose result decides a branch checks what it is given, as
+            // `if (!TEST_int_le(n, 0))` or `if (!valid(i))` do.
+            Terminator::Branch { cond, .. } => {
+                let mut c = *cond;
+                while let Some(Inst::Op { op: OpKind::Not, args, .. }) = body.def_inst(c) {
+                    match body.list(*args) {
+                        [a] => c = *a,
+                        _ => break,
+                    }
+                }
+                match body.def_inst(c) {
+                    Some(Inst::Call(call)) => {
+                        for &a in body.list(call.args) {
+                            mark(&mut out, a);
+                        }
+                    }
+                    Some(Inst::Intrinsic { args, .. }) => {
+                        for &a in body.list(*args) {
+                            mark(&mut out, a);
+                        }
+                    }
+                    _ => {}
+                }
+            }
             Terminator::Call { call, .. } if call_name(body, &call.callee).is_some_and(checks) => {
                 for &a in body.list(call.args) {
                     mark(&mut out, a);
@@ -167,6 +192,125 @@ fn call_name<'b>(body: &'b Body, callee: &Callee) -> Option<&'b str> {
         Callee::Static(s) | Callee::Virtual { selector: s, .. } => Some(body.symbol(*s)),
         _ => None,
     }
+}
+
+/// What a search looks for: a constant, as its text, or a value.
+#[derive(Clone, PartialEq, Eq, Debug)]
+enum Needle {
+    Text(Vec<u8>),
+    Value(ValueId),
+}
+
+/// The string a call of a search function looks in and what it looks for: the first and
+/// second arguments of a function, the receiver and first argument of a method.
+fn search(body: &Body, call: &tx0_ir::Call<Pooled>) -> Option<(ValueId, Needle)> {
+    let args = body.list(call.args);
+    let (hay, needle) = match call.callee {
+        Callee::Virtual { receiver, .. } => (receiver, *args.first()?),
+        _ => (*args.first()?, *args.get(1)?),
+    };
+    let needle = root(body, needle);
+    let needle = match body.constant(needle) {
+        Some(Constant::Str(text)) => Needle::Text(text.to_vec()),
+        Some(Constant::Int(c)) => match u32::try_from(*c).ok().and_then(char::from_u32) {
+            Some(ch) => Needle::Text(ch.to_string().into_bytes()),
+            None => Needle::Value(needle),
+        },
+        _ => Needle::Value(needle),
+    };
+    Some((root(body, hay), needle))
+}
+
+/// Whether a search is known to succeed by one of the probes: the same haystack, and the
+/// same needle or a constant needle within a constant probe, as `'.'` within `"java."`.
+fn covered(probed: &[(ValueId, Needle)], search: &(ValueId, Needle)) -> bool {
+    probed.iter().any(|(hay, needle)| {
+        *hay == search.0
+            && match (needle, &search.1) {
+                (Needle::Text(p), Needle::Text(n)) => {
+                    !n.is_empty() && p.windows(n.len()).any(|w| w == n.as_slice())
+                }
+                (p, n) => p == n,
+            }
+    })
+}
+
+/// The searches a body asks whether they succeed: the haystacks and needles of `Contains`,
+/// `Count`, `HasPrefix`, `HasSuffix`, `Cut` and of `contains`, `startsWith`, `endsWith`,
+/// `matches`.
+fn probed(body: &Body, guard: &[bool]) -> Vec<(ValueId, Needle)> {
+    let mut out = Vec::new();
+    for id in body.block_ids() {
+        let calls = body
+            .insts_of(id)
+            .iter()
+            .filter_map(|inst| match inst {
+                Inst::Call(call) => Some(call),
+                _ => None,
+            })
+            .chain(match &body.block(id).term {
+                Terminator::Call { call, .. } => Some(call),
+                _ => None,
+            });
+        for call in calls {
+            let probe = match call.callee {
+                Callee::Static(sym) => {
+                    let name = body.symbol(sym).rsplit('.').next().unwrap_or("");
+                    ["Contains", "Count", "HasPrefix", "HasSuffix", "Cut"].iter().any(|p| name.starts_with(p))
+                }
+                Callee::Virtual { selector, .. } => {
+                    matches!(body.symbol(selector), "contains" | "startsWith" | "endsWith" | "matches")
+                }
+                _ => false,
+            };
+            // The same search elsewhere whose result is compared, as in
+            // `while (s.lastIndexOf('.') >= 0) s = s.substring(0, s.lastIndexOf('.'))`.
+            let compared =
+                body.list(call.dsts).first().is_some_and(|d| guard.get(d.index()).copied().unwrap_or(false));
+            let probe = probe || compared;
+            if probe && let Some(h) = search(body, call) {
+                out.push(h);
+            }
+        }
+    }
+    out
+}
+
+/// Whether the branch that leads to a block tests a parameter against a constant, or
+/// switches on one: a function that returns a literal for parameters out of a range, as a
+/// table lookup does in its default case, leaves it to its callers to stay in range.
+fn range_checked(body: &Body, block: BlockId, params: &[Option<u16>]) -> bool {
+    let param = |v: ValueId| params.get(root(body, v).index()).copied().flatten().is_some();
+    // A parameter, or a field of one, as `switch (op->type)`.
+    let is_param = |v: ValueId| {
+        param(v)
+            || matches!(body.def_inst(root(body, v)), Some(Inst::Load { place, .. })
+                if matches!(*body.place(*place), Place::Field { base, .. } | Place::Deref(base) if param(base)))
+    };
+    let dom = Dominators::new(body);
+    let mut b = block;
+    for _ in 0..64 {
+        let Some(up) = dom.idom(b) else { return false };
+        match &body.block(up).term {
+            Terminator::Switch { on, .. } => return is_param(*on),
+            Terminator::Branch { cond, .. } => {
+                return match body.def_inst(*cond) {
+                    Some(Inst::Op {
+                        op: OpKind::Eq | OpKind::Ne | OpKind::Lt | OpKind::Le | OpKind::Gt | OpKind::Ge,
+                        args,
+                        ..
+                    }) => {
+                        let args = body.list(*args);
+                        args.iter().any(|&a| is_param(a))
+                            && args.iter().any(|&a| int_constant(body, a).is_some())
+                    }
+                    _ => false,
+                };
+            }
+            _ => b = up,
+        }
+    }
+    false
 }
 
 /// The blocks on every path from the entry to a return.
@@ -275,6 +419,7 @@ pub fn analyze(body: &Body, lang: &dyn ValueLang, draft: &mut Draft) {
         }
         Arg::Local(root(body, a).0)
     };
+    let probed = probed(body, &guard);
     // Calls first, so that events can name them.
     for id in body.block_ids() {
         let calls = body
@@ -292,6 +437,9 @@ pub fn analyze(body: &Body, lang: &dyn ValueLang, draft: &mut Draft) {
         for (call, span) in calls {
             let args = body.list(call.args);
             let target = match lang.sentinel(body, &call.callee) {
+                // `strings.Index(s, sep)` after `strings.Contains(s, sep)` or a count of
+                // `sep` in `s` finds what it looks for.
+                Some(_) if search(body, call).is_some_and(|h| covered(&probed, &h)) => continue,
                 Some(name) => format!("{MINUS_ONE}{name}"),
                 None => match lang.target(body, &call.callee, args.len()) {
                     Some(t) => t,
@@ -330,6 +478,7 @@ pub fn analyze(body: &Body, lang: &dyn ValueLang, draft: &mut Draft) {
             && let Terminator::Return(values) = &body.block(id).term
             && let [v] = body.list(*values)
             && let Some(c @ (0 | -1)) = int_constant(body, *v)
+            && !range_checked(body, id, &params)
         {
             draft.fact(Fact::Returns { value: c });
         }

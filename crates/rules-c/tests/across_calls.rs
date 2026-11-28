@@ -253,6 +253,29 @@ void stored(int v)
     keep_node(n);
 }
 
+struct node *table[4];
+
+int stored_through(struct node **out)
+{
+    int i;
+    struct node *fmts = node_new(4);
+    if (!fmts)
+        return -1;
+    for (i = 0; i < 4; i++)
+        fmts[i].value = i;
+    *out = fmts;
+    return 0;
+}
+
+int stored_in_struct(struct node *holder)
+{
+    struct node *n = node_new(1);
+    if (n == NULL)
+        return -1;
+    *holder = (struct node){ .next = n, .value = 1 };
+    return 0;
+}
+
 int main(void)
 {
     struct node *n = node_new(1);

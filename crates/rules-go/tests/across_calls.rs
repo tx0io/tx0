@@ -41,11 +41,30 @@ func Scaled(total, count int) int {
 	return Average(total, count) * 2
 }
 
+var disabled bool
+
 func Buckets(n int) int {
-	if n > 100 {
+	if disabled {
 		return 0
 	}
 	return n / 10
+}
+
+func pow10(n int) int {
+	switch n {
+	case 1:
+		return 10
+	case 2:
+		return 100
+	}
+	return 0
+}
+
+func Scale(v, n int) int {
+	if n < 1 || n > 2 {
+		return v
+	}
+	return v / pow10(n)
 }
 ",
             ),
@@ -116,6 +135,9 @@ func Use(names []string, values []int) int {
 	host := line[:strings.Index(line, ":")] // want "the result of `strings.Index` is used as an index here, and it can be -1"
 	if i := strings.IndexByte(line, '/'); i >= 0 {
 		host = line[i:]
+	}
+	if strings.Count(line, "=") == 1 {
+		host = line[:strings.Index(line, "=")]
 	}
 	at := strings.LastIndex(line, "@")
 	user := line[at+1:]

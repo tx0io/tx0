@@ -1292,7 +1292,17 @@ impl<'b> Paths<'b> {
                         }
                         let carried =
                             d.owners(pack(site, resource)).iter().any(|o| looped.binary_search(o).is_ok());
-                        if !carried {
+                        // A variable of the name of what is returned may hold it on paths
+                        // the merge of disjuncts no longer tells apart.
+                        let returned = name_of(body, value).is_some_and(|n| {
+                            values.iter().any(|&v| name_of(body, v).as_deref() == Some(n.as_str()))
+                        });
+                        // The caller must know the allocation succeeded on this path, by a
+                        // test or a dereference: a function that reports failure through an
+                        // out-parameter returns null then, and the caller tests that instead.
+                        let known =
+                            d.owners(pack(site, resource)).iter().any(|o| facts.null(d, *o) == Some(false));
+                        if !carried && !returned && known {
                             push(&mut out, Across::Leak, vec![Needed::Fresh { site }], span, value);
                         }
                     }

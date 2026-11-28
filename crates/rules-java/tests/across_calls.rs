@@ -42,11 +42,24 @@ public class Stats {
         return average(total, count) * 2;
     }
 
+    static boolean disabled;
+
     static int buckets(int n) {
-        if (n > 100) {
+        if (disabled) {
             return 0;
         }
         return n / 10;
+    }
+
+    static int pow10(int n) {
+        if (n > 2) {
+            return 0;
+        }
+        return n == 1 ? 10 : 100;
+    }
+
+    static int scale(int v, int n) {
+        return n > 2 ? v : v / pow10(n);
     }
 }
 ",
@@ -106,6 +119,12 @@ class Find {
         int slash = first.indexOf('/');
         if (slash > 0) {
             host = first.substring(slash);
+        }
+        if (first.startsWith("java.")) {
+            host = first.substring(0, first.lastIndexOf('.'));
+        }
+        while (first.lastIndexOf('.') >= 0) {
+            first = first.substring(0, first.lastIndexOf('.'));
         }
         int at = first.lastIndexOf('@');
         String user = first.substring(at + 1);

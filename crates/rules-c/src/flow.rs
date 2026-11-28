@@ -63,6 +63,12 @@ impl<'a> Flow<'a> {
             .map(|b| (b.node, &b.body))
     }
 
+    /// Every body with its `FUNCTION_DEF` node, those with constructs the lowering did not
+    /// understand included.
+    pub(crate) fn all_lowered_bodies(&self) -> impl Iterator<Item = (tx0_syntax::NodeId, &Body)> {
+        self.lowered().bodies.iter().map(|b| (b.node, &b.body))
+    }
+
     /// The tree the bodies were lowered from.
     pub(crate) fn tree<'s>(&'s self, cx: &Context<'a>) -> &'s SyntaxTree
     where

@@ -16,11 +16,14 @@
 //! new allocation, and the uses, frees and returns that become findings if the functions
 //! it calls free their arguments or return new allocations.
 
-use tx0_c::kind::{FUNCTION_DEF, PARAM, SPECIFIERS, STATIC_KW};
+use tx0_c::kind::{
+    ATTRIBUTE_SPEC, DECLARATION, FUNCTION_DEF, INIT_DECLARATOR, INITIALIZER_LIST, MACRO_SPECIFIER, NAME_REF,
+    PARAM, SPECIFIERS, STATIC_KW,
+};
 use tx0_deep::record::{Fact, KEY_PREFIX, Need};
 use tx0_deep::values::{self, ValueLang};
 use tx0_deep::{Draft, EventKind, add_records};
-use tx0_ir::{Body, Callee, ParamKind, Span, ValueId};
+use tx0_ir::{Body, BodyFlags, Callee, ParamKind, Span, ValueId};
 use tx0_project::{Builder, Family, ProjectContext, Summary};
 use tx0_rule::Context;
 use tx0_syntax::SyntaxNode;
@@ -126,8 +129,39 @@ fn needs(draft: &Draft, ns: &[Needed]) -> Option<Vec<Need>> {
     ns.iter().map(|&n| need(draft, n)).collect()
 }
 
+/// The local variables of a function that may be released or kept in ways its body does
+/// not show: those whose declarations carry an attribute or a macro among their specifiers
+/// or after their declarator, and those named in an initializer list.
+fn cleaned_up(def: SyntaxNode<'_>) -> Vec<String> {
+    let mut out = Vec::new();
+    for decl in def.descendants().filter(|n| n.kind() == DECLARATION) {
+        let in_specifiers = decl
+            .child(SPECIFIERS)
+            .is_some_and(|s| s.children().any(|c| c.kind() == MACRO_SPECIFIER || c.kind() == ATTRIBUTE_SPEC));
+        for init in decl.children().filter(|c| c.kind() == INIT_DECLARATOR) {
+            let after = init.children().any(|c| c.kind() == MACRO_SPECIFIER || c.kind() == ATTRIBUTE_SPEC);
+            if !(in_specifiers || after) {
+                continue;
+            }
+            if let Some(name) = init.first_child().and_then(declarator_name) {
+                out.push(String::from_utf8_lossy(name.text()).into_owned());
+            }
+        }
+    }
+    // The lowering evaluates the items of an initializer list but does not store them, so
+    // a pointer put into a compound literal or an array initializer would look lost.
+    for list in def.descendants().filter(|n| n.kind() == INITIALIZER_LIST) {
+        for name in list.descendants().filter(|n| n.kind() == NAME_REF) {
+            if let Some(t) = name.first_token() {
+                out.push(String::from_utf8_lossy(t.text()).into_owned());
+            }
+        }
+    }
+    out
+}
+
 /// The memory facts and events of a body, added to its draft.
-fn memory(body: &Body, draft: &mut Draft, in_main: bool) {
+fn memory(body: &Body, draft: &mut Draft, in_main: bool, cleaned: &[String]) {
     let Some(paths) = Paths::solve_hypothetical(body) else { return };
     let mut params: Vec<(ValueId, u16)> = Vec::new();
     if let Some(entry) = body.block_ids().next() {
@@ -148,6 +182,11 @@ fn memory(body: &Body, draft: &mut Draft, in_main: bool) {
         draft.fact(Fact::Fresh { needs: ns });
     }
     for (kind, ns, span, name) in &found.events {
+        // A variable with an attribute or a macro in its declaration, as systemd's
+        // `_cleanup_free_` or glib's `g_autofree`, may be freed when it goes out of scope.
+        if *kind == Across::Leak && cleaned.contains(name) {
+            continue;
+        }
         let kind = match kind {
             Across::UseAfterFree => EventKind::UseAfterFree,
             Across::DoubleFree => EventKind::DoubleFree,
@@ -169,7 +208,7 @@ pub(crate) fn summarize(cx: &Context<'_>) -> Summary {
     let tree = flow.tree(cx);
     let scopes = Scopes::new(tree);
     let mut drafts = Vec::new();
-    for (node, body) in flow.lowered_bodies() {
+    for (node, body) in flow.all_lowered_bodies() {
         let def = tree.node(node);
         if def.kind() != FUNCTION_DEF || flow.file_span(cx, body.span).is_none() {
             continue;
@@ -178,8 +217,12 @@ pub(crate) fn summarize(cx: &Context<'_>) -> Summary {
         let lang = CLang::of(&scopes, def);
         let mut draft = Draft::new(key(path, &name, is_static(def)), values::arity(body));
         draft.keep_empty();
-        values::analyze(body, &lang, &mut draft);
-        memory(body, &mut draft, name == "main");
+        // A function the lowering did not understand says nothing, but still takes the
+        // calls of its name, so that other functions of the name are not relied on alone.
+        if !body.flags.contains(BodyFlags::OPAQUE) {
+            values::analyze(body, &lang, &mut draft);
+            memory(body, &mut draft, name == "main", &cleaned_up(def));
+        }
         drafts.push(draft);
     }
     let place = |span: Span| flow.file_span(cx, span);
