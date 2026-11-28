@@ -3774,6 +3774,7 @@ finds and why it is precise.
 | `tx0/secrets:hardcoded-private-key` | strict | warning | security, secrets, cwe-798 | A private key value is written into the file |
 | `tx0/secrets:hardcoded-secret` | strict | warning | security, secrets, cwe-798 | A secret is written into the file |
 | `tx0/secrets:hardcoded-token` | strict | warning | security, secrets, cwe-798 | A token is written into the file |
+
 ## SQL
 
 | Rule | Tier | Level | Tags | Finds |

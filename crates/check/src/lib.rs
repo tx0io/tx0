@@ -686,9 +686,10 @@ impl Checker {
     /// of a file are checked.
     #[must_use]
     pub fn check_text(&self, request: &Request<'_>, path: &str, text: &str) -> Option<FileReport> {
-        let plan = self.plan(path, self.pack_at(path, &self.shares(request.files), request.config), |slot| {
-            Arc::new(self.select(request.config, slot, path))
-        })?;
+        let plan =
+            self.plan(path, self.pack_at(path, &self.shares(request.files), request.config), |slot| {
+                Arc::new(self.select(request.config, slot, path))
+            })?;
         let pack = plan.pack;
         let facts = project_facts(request.root, path, &plan.pack_rules());
         let environment = plan.language.and_then(|at| self.environments(request.root).swap_remove(at));
