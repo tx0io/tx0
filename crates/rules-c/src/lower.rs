@@ -77,6 +77,16 @@ pub(crate) const NORETURN: &[&[u8]] = &[
     b"pthread_exit",
     b"thrd_exit",
     b"unreachable",
+    // Project conventions for reporting a fatal error, declared not to return in headers
+    // that a file without its translation unit does not see.
+    b"fatal",
+    b"fatalx",
+    b"fatal_f",
+    b"fatal_fr",
+    b"die",
+    b"errexit",
+    b"panic",
+    b"BUG",
 ];
 
 /// The bodies of one tree.
@@ -1756,12 +1766,127 @@ fn storage_of(scopes: &Scopes<'_>, def: SyntaxNode<'_>) -> HashMap<NodeId, Stora
     out
 }
 
-/// The functions that declarations among the tokens say do not return: with
-/// `_Noreturn`, `[[noreturn]]` or `__attribute__((noreturn))`. The name is the first
-/// identifier at the top level of the declaration that a `(` follows, other than the
-/// keywords of attributes.
+/// The functions that the tokens say do not return: declared with `_Noreturn`,
+/// `[[noreturn]]`, `__attribute__((noreturn))` or a project's macro for them (see
+/// `noreturn_marker`), or defined here with a body that has no `return` and ends in a call
+/// of such a function. The name is the first identifier at the top level of the
+/// declaration that a `(` follows, other than the keywords of attributes.
 #[must_use]
 pub fn noreturn_names<'t>(tokens: impl Iterator<Item = &'t [u8]>) -> Vec<Vec<u8>> {
+    let tokens: Vec<&[u8]> = tokens.collect();
+    let mut out = declared_noreturn(&tokens);
+    // A function defined here whose body has no `return` and ends in a call that does not
+    // return does not return either, as `static void die(...) { ...; exit(1); }`. Each round
+    // may find callers of the functions the round before found.
+    for _ in 0..4 {
+        let found = ending_in_noreturn(&tokens, &out);
+        if found.is_empty() {
+            break;
+        }
+        out.extend(found);
+        out.sort();
+    }
+    out
+}
+
+/// Whether a token marks a declaration as not returning: the keywords and attributes of the
+/// standard and of compilers, and the macros projects define for them, as `__dead`,
+/// `NORETURN`, `G_NORETURN` or `pg_noreturn`.
+fn noreturn_marker(token: &[u8]) -> bool {
+    matches!(token, b"__dead" | b"__dead2")
+        || token.windows(8).any(|w| w.eq_ignore_ascii_case(b"noreturn"))
+        || token.windows(9).any(|w| w.eq_ignore_ascii_case(b"no_return"))
+}
+
+/// The functions defined among the tokens whose body contains no `return` and whose last
+/// statement calls a function that does not return.
+fn ending_in_noreturn(tokens: &[&[u8]], known: &[Vec<u8>]) -> Vec<Vec<u8>> {
+    let ends = |name: &[u8]| NORETURN.contains(&name) || known.iter().any(|k| k == name);
+    let mut out: Vec<Vec<u8>> = Vec::new();
+    let mut parens = 0u32;
+    let mut name: Option<&[u8]> = None;
+    let mut i = 0;
+    while i < tokens.len() {
+        let token = tokens[i];
+        match token {
+            b"(" => {
+                if parens == 0
+                    && i > 0
+                    && tokens[i - 1].first().is_some_and(|c| c.is_ascii_alphabetic() || *c == b'_')
+                {
+                    if !tokens[i - 1].starts_with(b"__attribute") {
+                        name.get_or_insert(tokens[i - 1]);
+                    }
+                }
+                parens += 1;
+            }
+            b")" => parens = parens.saturating_sub(1),
+            b";" if parens == 0 => name = None,
+            b"{" if parens == 0 => {
+                // A body: from here to the matching brace.
+                let start = i + 1;
+                let mut depth = 1u32;
+                let mut j = start;
+                while j < tokens.len() && depth > 0 {
+                    match tokens[j] {
+                        b"{" => depth += 1,
+                        b"}" => depth -= 1,
+                        _ => {}
+                    }
+                    j += 1;
+                }
+                let body = &tokens[start..j.saturating_sub(1).max(start)];
+                if let Some(n) = name.take()
+                    && !known.iter().any(|k| k == n)
+                    && !out.iter().any(|o| o == n)
+                    && !body.contains(&&b"return"[..])
+                    && last_call(body).is_some_and(ends)
+                {
+                    out.push(n.to_vec());
+                }
+                i = j;
+                continue;
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    out
+}
+
+/// The function a body's last statement calls, if that statement is a plain call:
+/// `name(...);` at the top level of the body.
+fn last_call<'t>(body: &[&'t [u8]]) -> Option<&'t [u8]> {
+    let (&last, rest) = body.split_last()?;
+    if last != b";" {
+        return None;
+    }
+    let (&close, rest) = rest.split_last()?;
+    if close != b")" {
+        return None;
+    }
+    let mut depth = 1u32;
+    let mut k = rest.len();
+    while k > 0 && depth > 0 {
+        k -= 1;
+        match rest[k] {
+            b")" => depth += 1,
+            b"(" => depth -= 1,
+            _ => {}
+        }
+    }
+    if depth != 0 || k == 0 {
+        return None;
+    }
+    let callee = rest[k - 1];
+    // The call must be the whole statement: what precedes it ends another statement.
+    let before = if k >= 2 { Some(rest[k - 2]) } else { None };
+    let whole = before.is_none_or(|b| matches!(b, b";" | b"{" | b"}" | b":"));
+    (whole && callee.first().is_some_and(|c| c.is_ascii_alphabetic() || *c == b'_')).then_some(callee)
+}
+
+/// The functions that declarations among the tokens say do not return.
+fn declared_noreturn(tokens: &[&[u8]]) -> Vec<Vec<u8>> {
     const NOT_NAMES: &[&[u8]] = &[
         b"__attribute__",
         b"__attribute",
@@ -1787,6 +1912,7 @@ pub fn noreturn_names<'t>(tokens: impl Iterator<Item = &'t [u8]>) -> Vec<Vec<u8>
     let mut finish = |marked: &mut bool, name: &mut Option<&[u8]>| {
         if *marked
             && let Some(n) = name.take()
+            && !noreturn_marker(n)
             && !out.iter().any(|o| o == n)
         {
             out.push(n.to_vec());
@@ -1794,7 +1920,7 @@ pub fn noreturn_names<'t>(tokens: impl Iterator<Item = &'t [u8]>) -> Vec<Vec<u8>
         *marked = false;
         *name = None;
     };
-    for token in tokens {
+    for &token in tokens {
         match token {
             b"(" => {
                 if parens == 0
@@ -1823,7 +1949,7 @@ pub fn noreturn_names<'t>(tokens: impl Iterator<Item = &'t [u8]>) -> Vec<Vec<u8>
                 }
             }
             b";" if parens == 0 && braces == 0 => finish(&mut marked, &mut name),
-            b"noreturn" | b"__noreturn__" | b"_Noreturn" | b"__noreturn" if braces == 0 => marked = true,
+            _ if braces == 0 && noreturn_marker(token) => marked = true,
             _ => {}
         }
         previous = Some(token);
