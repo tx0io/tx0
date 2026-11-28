@@ -1,6 +1,6 @@
 use tx0_c::kind::{AMP, ARROW, FIELD_EXPR, FUNCTION_DEF, INDEX_EXPR, NAME_REF, PREFIX_EXPR, RETURN_STMT};
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::{as_written, info};
@@ -39,6 +39,10 @@ impl Default for ReturnLocalAddress {
 impl Rule for ReturnLocalAddress {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[RETURN_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

@@ -3,7 +3,7 @@ use tx0_c::kind::{
     PERCENT, PIPE, PLUS, PREFIX_EXPR, SLASH, STAR, TILDE,
 };
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::{as_written, info, names_resolve};
 use crate::scope::Scopes;
@@ -40,6 +40,10 @@ impl Default for ExpressionWithoutEffect {
 impl Rule for ExpressionWithoutEffect {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[EXPR_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

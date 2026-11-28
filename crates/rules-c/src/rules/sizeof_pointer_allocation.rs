@@ -2,7 +2,7 @@ use tx0_c::kind::{
     ASSIGN_EXPR, BINARY_EXPR, CAST_EXPR, EQ, INIT_DECLARATOR, PAREN_EXPR, STAR, STRUCT_SPEC, UNION_SPEC,
 };
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::sizeof_pointer_length::sizeof_operand;
@@ -41,6 +41,10 @@ impl Default for SizeofPointerAllocation {
 impl Rule for SizeofPointerAllocation {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[tx0_c::kind::CALL_EXPR]).tokens(&["malloc", "calloc", "realloc"])
     }
 
     fn check(&self, cx: &mut Context<'_>) {
