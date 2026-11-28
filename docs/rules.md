@@ -777,10 +777,10 @@ finds and why it is precise.
 | `tx0/ts:callback-over-holes` | default | warning | bug | an array method's callback is never run on the empty slots of `Array(n)` |
 | `tx0/ts:case-with-logical-operator` | default | warning | bug | a `case` label combines values with `||`, `&&` or `,`, so it matches only one of them |
 | `tx0/ts:code-after-done` | default | warning | bug | a test runs code after calling `done`, which may run after the test is over |
+| `tx0/ts:comparison-of-unrelated-declared-types` | default | warning | bug | `===` or `==` compares values whose declared types have nothing in common |
 | `tx0/ts:comparison-with-non-number` | default | warning | bug | a relational comparison has `undefined`, an object or array literal or a function as an operand, so it is always false or meaningless |
 | `tx0/ts:component-data-object` | default | warning | bug | a Vue component's `data` is an object instead of a function, so all its instances share one state |
 | `tx0/ts:component-field-clash` | default | warning | bug | a Vue component defines the same name in two of `props`, `data`, `computed`, `methods` and `setup` |
-| `tx0/ts:comparison-of-unrelated-declared-types` | default | warning | bug | `===` or `==` compares values whose declared types have nothing in common |
 | `tx0/ts:constant-binary-expression` | default | warning | bug | an operation has the same outcome whatever the values involved |
 | `tx0/ts:delete-variable` | default | warning | bug | `delete` is applied to a variable, which it cannot remove |
 | `tx0/ts:derived-constructor-super` | default | error | bug | a constructor uses `this` before `super(...)`, omits it in a derived class or calls it without a parent |
@@ -999,16 +999,16 @@ finds and why it is precise.
 | `tx0/ts:negated-equality-operand` | recommended | warning | bug | `!a === b` negates the left operand instead of the comparison |
 | `tx0/ts:nesting-depth` | recommended | warning | maintainability | control statements are nested deeper than the configured maximum |
 | `tx0/ts:nesting-weighted-complexity` | recommended | warning | maintainability | a function's branches, weighted by how deeply they are nested, add up to more than the configured maximum |
+| `tx0/ts:object-stringified-without-to-string` | recommended | warning | bug | an object whose declared type has no `toString` is turned into a string |
 | `tx0/ts:object-without-fallback` | recommended | warning | bug | an `<object>` has neither content to fall back on nor a label |
 | `tx0/ts:obsolete-node-call` | recommended | warning | bug | code calls a Node API that Node has deprecated, such as `new Buffer()`, `url.parse` or `fs.exists` |
 | `tx0/ts:open-redirect` | recommended | warning | security, cwe-601 | a handler redirects to a location taken from the request without a check |
+| `tx0/ts:optional-method-called-unchecked` | recommended | warning | bug | a method that its declared type marks optional is called without a check |
 | `tx0/ts:output-on-prefix` | recommended | warning | style | an Angular output is named with the prefix `on`, which templates reserve for handlers |
 | `tx0/ts:output-public-name-differs` | recommended | warning | smell | an Angular output is bound under another name than its property |
 | `tx0/ts:output-shadows-dom-event` | recommended | warning | bug | an Angular output has the name of a native DOM event such as `click` or `change` |
 | `tx0/ts:outputs-metadata-property` | recommended | warning | smell | an Angular component or directive declares its outputs in the `outputs` list of its metadata |
 | `tx0/ts:oversized-test-timeout` | recommended | warning | bug | a test timeout is set above the largest value timers accept, which Mocha takes to mean no timeout |
-| `tx0/ts:object-stringified-without-to-string` | recommended | warning | bug | an object whose declared type has no `toString` is turned into a string |
-| `tx0/ts:optional-method-called-unchecked` | recommended | warning | bug | a method that its declared type marks optional is called without a check |
 | `tx0/ts:parameter-count` | recommended | warning | maintainability | a function takes more parameters than the configured maximum |
 | `tx0/ts:pattern-control-code` | recommended | warning | smell | a pattern matches a control code below U+0020 other than tab or a line break |
 | `tx0/ts:pipe-missing-interface` | recommended | warning | smell | an `@Pipe` class leaves `PipeTransform` out of its `implements` list |
@@ -1527,9 +1527,9 @@ finds and why it is precise.
 | `tx0/java:hash-field-not-in-equals` | recommended | warning | bug | hashCode mixes in a field that equals ignores, so equal objects can hash differently |
 | `tx0/java:hashcode-without-equals` | recommended | warning | bug | a class overrides `hashCode` but not `equals` |
 | `tx0/java:hashed-enum-collection` | recommended | warning | performance | a hash set or map holds the constants of an enum of this file, where `EnumSet` or `EnumMap` stores them as bits or an array |
+| `tx0/java:hashed-key-without-hash-code` | recommended | warning | bug | a hashed collection holds a type that redefines `equals` but inherits the identity `hashCode` |
 | `tx0/java:hex-byte-without-padding` | recommended | warning | bug | bytes are turned into hexadecimal with `Integer.toHexString` in a loop without padding, so bytes below 16 lose their leading zero |
 | `tx0/java:homemade-crypto-class` | recommended | warning | security, cwe-327 | a class implements its own digest, cipher or signature by extending a JCA service class |
-| `tx0/java:hashed-key-without-hash-code` | recommended | warning | bug | a hashed collection holds a type that redefines `equals` but inherits the identity `hashCode` |
 | `tx0/java:identical-branches` | recommended | warning | bug | every branch of an if-else or conditional expression is the same |
 | `tx0/java:identity-map-value-key` | recommended | warning | bug | an IdentityHashMap is keyed by boxed numbers or strings, which are equal without being the same object |
 | `tx0/java:idle-type-parameter` | recommended | warning | smell | a method declares a type parameter that it never uses |
@@ -1553,9 +1553,9 @@ finds and why it is precise.
 | `tx0/java:lock-on-get-class` | recommended | warning | bug, concurrency | a `synchronized` block locks `getClass()`, which differs between subclasses |
 | `tx0/java:log-and-rethrow` | recommended | warning | smell | a caught exception is logged and then thrown again, so it is logged twice or more |
 | `tx0/java:lone-synchronized-write-object` | recommended | warning | smell | `writeObject` is the only synchronized code of a class, which guards serialization against changes that nothing else is guarded against |
+| `tx0/java:method-misses-override` | recommended | warning | bug | a method has the name and arity of an inherited method but does not override it |
 | `tx0/java:misleading-indentation` | recommended | warning | bug | the indentation around a body without braces suggests other statements belong to it than do |
 | `tx0/java:mixed-text-block-indent` | recommended | warning | bug | the lines of a text block are indented with tabs on some lines and spaces on others, so the indentation Java strips is not what it looks like |
-| `tx0/java:method-misses-override` | recommended | warning | bug | a method has the name and arity of an inherited method but does not override it |
 | `tx0/java:modified-while-iterating` | recommended | warning | bug | a collection is changed inside an enhanced `for` loop over it |
 | `tx0/java:monitor-without-lock` | recommended | warning | bug, concurrency | `wait`, `notify` or `notifyAll` is called outside `synchronized` code |
 | `tx0/java:mutable-enum-field` | recommended | warning | smell, concurrency | an enum has an instance field that is not `final`, making its constants shared mutable state |
@@ -1637,8 +1637,8 @@ finds and why it is precise.
 | `tx0/java:thread-in-enterprise-bean` | recommended | warning | bug | an enterprise bean starts threads, takes locks or reaches for class loaders, which its container manages for it |
 | `tx0/java:thread-without-task` | recommended | warning | bug, concurrency | a subclass of `Thread` neither overrides `run()` nor passes a task to its constructor |
 | `tx0/java:trust-all-certificates` | recommended | warning | security, cwe-295 | a certificate or host name check accepts everything |
-| `tx0/java:unannotated-setup` | recommended | warning | bug | a JUnit 4 or 5 test class has a `setUp` or `tearDown` method without the annotation that would make the framework call it |
 | `tx0/java:type-named-like-its-supertype` | recommended | note | smell | a type has the same simple name as one of its supertypes |
+| `tx0/java:unannotated-setup` | recommended | warning | bug | a JUnit 4 or 5 test class has a `setUp` or `tearDown` method without the annotation that would make the framework call it |
 | `tx0/java:uncalled-private-method` | recommended | warning | smell | nothing in its file calls a private method |
 | `tx0/java:unchecked-optional-get` | recommended | warning | bug | the value of an `Optional` is taken with `get()` without checking that it is there |
 | `tx0/java:unhardened-xml-parser` | recommended | warning | security, cwe-611 | an XML parser factory is created without any setting that limits external entities |
@@ -1693,9 +1693,8 @@ finds and why it is precise.
 | `tx0/java:collectors-to-list-call` | strict | warning | style | a stream is collected with `Collectors.toList()` where `Stream.toList()` does it directly |
 | `tx0/java:command-path-lookup` | strict | warning | security, cwe-426 | an operating system command is started by a bare name, found through the PATH |
 | `tx0/java:commons-date-truncate` | strict | warning | maintainability | dates are truncated with Apache Commons `DateUtils`, where `truncatedTo` of `java.time` does it on the newer types |
-| `tx0/java:compare-to-without-equals` | strict | warning | bug | a class defines `compareTo` but keeps the `equals` of `Object`, so sorted and hashed collections disagree about which elements are the same |
-| `tx0/java:complex-regex` | strict | warning | maintainability | a regular expression has more parts than the limit, so it is hard to read and to change safely |
 | `tx0/java:compare-to-without-equals` | strict | warning | bug | a class defines `compareTo` while neither it nor a class above it defines `equals` |
+| `tx0/java:complex-regex` | strict | warning | maintainability | a regular expression has more parts than the limit, so it is hard to read and to change safely |
 | `tx0/java:concat-in-append` | strict | warning | performance | the argument of `StringBuilder.append` is built with `+` |
 | `tx0/java:concatenated-lines` | strict | warning | style | string literals that each end in a line break are joined with `+`, which a text block writes as the lines themselves |
 | `tx0/java:conditional-common-call` | strict | warning | style | both branches of a conditional expression call the same method with arguments that differ in one place, where the choice could go inside the call |
@@ -1777,10 +1776,10 @@ finds and why it is precise.
 | `tx0/java:instanceof-on-caught` | strict | warning | smell | a caught exception is tested with instanceof instead of being caught by its own type |
 | `tx0/java:instanceof-then-cast` | strict | warning | style | a value is tested with `instanceof` and then cast to the same type, where a type pattern binds it in one step |
 | `tx0/java:instantiable-utility-class` | strict | warning | smell | a class with only static members has an implicit public constructor |
+| `tx0/java:interface-mirrors-java-util-function` | strict | note | smell | an interface has the shape of a functional interface of `java.util.function` |
 | `tx0/java:irregular-digit-groups` | strict | warning | smell | the underscores of a number literal split its digits into groups of different sizes |
 | `tx0/java:javadoc-test-tag` | strict | warning | maintainability | a test is configured through `@testng.` tags in a comment, which current TestNG no longer reads |
 | `tx0/java:junit4-test-import` | strict | warning | maintainability | a test uses the annotations of JUnit 4, whose successor JUnit 5 runs tests with more features and no longer develops the old ones |
-| `tx0/java:interface-mirrors-java-util-function` | strict | note | smell | an interface has the shape of a functional interface of `java.util.function` |
 | `tx0/java:key-set-lookup` | strict | warning | performance | a loop over a map's keys looks each value up again with `get` |
 | `tx0/java:keyword-after-brace` | strict | warning | style | an `else`, `catch` or `finally` is not placed after a closing brace the way the configured style puts it |
 | `tx0/java:labeled-statement` | strict | warning | style | a statement carries a label for a break or continue that jumps out of nested loops |
@@ -1928,17 +1927,17 @@ finds and why it is precise.
 | `tx0/java:slash-run-comment` | strict | warning | style | a line comment starts with four or five slashes followed by text |
 | `tx0/java:split-assertion-chain` | strict | warning | style | consecutive AssertJ statements assert on the same value, where one chain would hold both checks |
 | `tx0/java:stacked-case-labels` | strict | warning | style | `case` labels without statements are stacked on top of each other, where one label can list all the values |
+| `tx0/java:static-call-names-subtype` | strict | note | smell | a static method is called through a subclass of the class that declares it |
 | `tx0/java:static-import-count` | strict | warning | maintainability | a file has more static imports than the limit, so it is hard to tell where its unqualified names come from |
 | `tx0/java:static-list-sort` | strict | warning | style | a list is sorted with `Collections.sort`, where `List.sort` is the method of the list itself |
 | `tx0/java:static-method-hides` | strict | warning | smell | a static method has the name and parameter count of a static method of its superclass in this file, so which one runs depends on the declared type, not the object |
-| `tx0/java:static-call-names-subtype` | strict | note | smell | a static method is called through a subclass of the class that declares it |
 | `tx0/java:static-written-from-instance` | strict | warning | bug | an instance method or constructor assigns a static field, which all instances share |
 | `tx0/java:stray-semicolon` | strict | warning | style | a semicolon stands alone where it does nothing |
 | `tx0/java:stream-chain-shortcut` | strict | warning | style | a stream pipeline takes a longer way to an answer a single operation gives, such as `filter(p).findFirst().isPresent()` for `anyMatch(p)` |
 | `tx0/java:stream-for-each` | strict | warning | style | a stream is created only to call forEach, which the collection has itself |
+| `tx0/java:subclass-fields-ignored-by-equals` | strict | warning | bug | a subclass adds instance fields but inherits an `equals` that cannot compare them |
 | `tx0/java:subclass-handler-duplicates-parent` | strict | warning | smell | a `catch` of an exception does the same as the `catch` of its superclass right after it, so it can be dropped |
 | `tx0/java:substring-then-search` | strict | warning | performance | a substring is made only to search it or test its start, where the methods that take an offset search the original string |
-| `tx0/java:subclass-fields-ignored-by-equals` | strict | warning | bug | a subclass adds instance fields but inherits an `equals` that cannot compare them |
 | `tx0/java:suppressed-warnings` | strict | warning | smell | compiler warnings are switched off with @SuppressWarnings |
 | `tx0/java:swapped-arguments` | strict | warning | bug | the arguments of a call are variables named like the method's parameters, but in a different order |
 | `tx0/java:switch-group-local-scope` | strict | warning | smell | a variable declared in one `case` group of a `switch` is used in a later group, where it may not have been assigned |
@@ -1967,6 +1966,8 @@ finds and why it is precise.
 | `tx0/java:webview-javascript-enabled` | strict | warning | security, cwe-79 | JavaScript is switched on for a WebView |
 | `tx0/java:wide-checked-throws` | strict | warning | maintainability | a public method declares more than one checked exception, so every caller has to handle each |
 | `tx0/java:wrapped-repeated-annotation` | strict | warning | style | repeated annotations are wrapped in their container by hand, where they can be written one after another |
+| `tx0/java:deep-class-hierarchy` | all | note | maintainability | a class has more superclasses than the configured limit |
+| `tx0/java:interface-repeated-from-supertype` | all | note | smell | a type names an interface that another of its supertypes already brings |
 
 ## Kotlin
 
@@ -2223,8 +2224,6 @@ finds and why it is precise.
 | `tx0/kotlin:throw-state-exception` | all | warning | style | `throw IllegalStateException(message)` spells out what `error(message)` does |
 | `tx0/kotlin:undocumented-public-declaration` | all | warning | maintainability | a public class or function at the top level or in a public class has no documentation comment |
 | `tx0/kotlin:val-could-be-const` | all | warning | style | a `val` in an object or at the top level holds a literal and could be a `const val` |
-| `tx0/java:deep-class-hierarchy` | all | note | maintainability | a class has more superclasses than the configured limit |
-| `tx0/java:interface-repeated-from-supertype` | all | note | smell | a type names an interface that another of its supertypes already brings |
 
 ## C
 
