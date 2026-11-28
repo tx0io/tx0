@@ -23,6 +23,7 @@
 
 mod conditions;
 
+use tx0_syntax::scan::{ByteSet, blank_run};
 use tx0_syntax::{Lexed, SyntaxKind, TriviaClass, scratch};
 
 use self::conditions::{Conditional, Tracker};
@@ -213,15 +214,22 @@ impl Lexer<'_> {
 
     fn whitespace(&mut self) {
         let start = self.pos;
-        let len = self.text[start..]
-            .iter()
-            .position(|byte| !matches!(byte, b' ' | b'\t' | b'\n' | b'\r' | 0x0b | 0x0c))
-            .unwrap_or(self.text.len() - start);
-        if self.text[start..start + len].contains(&b'\n') {
+        let (mut end, mut newline) = (start, false);
+        loop {
+            end = blank_run(self.text, end);
+            match self.text.get(end) {
+                Some(b'\n') => newline = true,
+                Some(b'\r' | 0x0b | 0x0c) => {}
+                _ => break,
+            }
+            end += 1;
+        }
+        // A directive ends where the whitespace with its line break starts.
+        if newline {
             self.end_directive();
             self.line_has_token = false;
         }
-        self.pos = start + len;
+        self.pos = end;
         self.push(WHITESPACE, Class::Whitespace, start, 0);
     }
 
@@ -532,12 +540,17 @@ fn continuation(text: &[u8], at: usize) -> Option<usize> {
     }
 }
 
+/// The bytes of identifiers: ASCII letters, digits, `_` and `$`, and every byte of UTF-8
+/// sequences.
+const IDENTIFIER_BYTES: ByteSet =
+    ByteSet::new(b"_$", &[(b'a', b'z'), (b'A', b'Z'), (b'0', b'9'), (0x80, 0xff)]);
+
 fn is_identifier_byte(byte: u8) -> bool {
-    byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'$' || byte >= 0x80
+    IDENTIFIER_BYTES.contains(byte)
 }
 
 fn identifier_len(text: &[u8]) -> usize {
-    text.iter().position(|&byte| !is_identifier_byte(byte)).unwrap_or(text.len())
+    IDENTIFIER_BYTES.run(text, 0)
 }
 
 /// An offset into the text or an index of a piece, both bounded by the text length,

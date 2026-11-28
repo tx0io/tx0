@@ -189,7 +189,7 @@ fn switch_to_ui(root: &Path) -> Result<(), Error> {
 
 /// Turns change notifications into requests.
 fn watch_tree(root: &Path, requests: &Sender<Request>, updates: &Sender<Update>, waker: &Waker) {
-    let options = IndexOptions::default();
+    let options = crate::check::index_options();
     let mut scope = Scope::new(root, options);
     let mut watcher = match Watcher::new(root)
         .and_then(|mut w| watch_below(&mut w, &mut scope, "").map(|()| w))
@@ -303,8 +303,10 @@ impl Engine<'_> {
         let start = Instant::now();
         let root = self.target.root.clone();
         self.scope = Scope::new(&root, IndexOptions::default());
-        let changes =
-            self.index.refresh_with(&root, &self.state.probe, IndexOptions::default()).map_err(self.io())?;
+        let changes = self
+            .index
+            .refresh_with(&root, &self.state.probe, crate::check::index_options())
+            .map_err(self.io())?;
         self.unsaved |= !changes.is_empty() || changes.read > 0;
         let entries = self.index.entries().to_vec();
         send(Update::Checking(entries.len()));

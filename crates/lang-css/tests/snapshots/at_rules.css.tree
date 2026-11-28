@@ -1,0 +1,253 @@
+STYLESHEET 0..652
+  AT_RULE 0..16
+    AT_KEYWORD 0..8 "@charset"
+    PRELUDE 9..16
+      STRING 9..16 "\"UTF-8\""
+  SEMICOLON 16..17 ";"
+  AT_RULE 18..71
+    AT_KEYWORD 18..25 "@import"
+    PRELUDE 26..71
+      FUNCTION 26..42
+        IDENT 26..29 "url"
+        L_PAREN 29..30 "("
+        STRING 30..41 "\"theme.css\""
+        R_PAREN 41..42 ")"
+      IDENT 43..49 "screen"
+      IDENT 50..53 "and"
+      PARENS 54..71
+        L_PAREN 54..55 "("
+        IDENT 55..64 "min-width"
+        COLON 64..65 ":"
+        DIMENSION 66..70 "40em"
+        R_PAREN 70..71 ")"
+  SEMICOLON 71..72 ";"
+  AT_RULE 73..96
+    AT_KEYWORD 73..79 "@layer"
+    PRELUDE 80..96
+      IDENT 80..84 "base"
+      COMMA 84..85 ","
+      IDENT 86..96 "components"
+  SEMICOLON 96..97 ";"
+  AT_RULE 98..178
+    AT_KEYWORD 98..104 "@media"
+    PRELUDE 105..152
+      PARENS 105..123
+        L_PAREN 105..106 "("
+        IDENT 106..115 "max-width"
+        COLON 115..116 ":"
+        DIMENSION 117..122 "600px"
+        R_PAREN 122..123 ")"
+      IDENT 124..127 "and"
+      PARENS 128..152
+        L_PAREN 128..129 "("
+        IDENT 129..140 "orientation"
+        COLON 140..141 ":"
+        IDENT 142..151 "landscape"
+        R_PAREN 151..152 ")"
+    BLOCK 153..178
+      L_BRACE 153..154 "{"
+      RULE 157..176
+        SELECTOR_LIST 157..159
+          SELECTOR 157..159
+            DOT 157..158 "."
+            IDENT 158..159 "a"
+        BLOCK 160..176
+          L_BRACE 160..161 "{"
+          DECLARATION 162..173
+            PROPERTY 162..167
+              IDENT 162..167 "width"
+            COLON 167..168 ":"
+            VALUE 169..173
+              PERCENTAGE 169..173 "100%"
+          SEMICOLON 173..174 ";"
+          R_BRACE 175..176 "}"
+      R_BRACE 177..178 "}"
+  AT_RULE 179..307
+    AT_KEYWORD 179..188 "@supports"
+    PRELUDE 189..237
+      PARENS 189..204
+        L_PAREN 189..190 "("
+        IDENT 190..197 "display"
+        COLON 197..198 ":"
+        IDENT 199..203 "grid"
+        R_PAREN 203..204 ")"
+      IDENT 205..208 "and"
+      PARENS 209..237
+        L_PAREN 209..210 "("
+        IDENT 210..213 "not"
+        PARENS 214..236
+          L_PAREN 214..215 "("
+          IDENT 215..222 "display"
+          COLON 222..223 ":"
+          IDENT 224..235 "inline-grid"
+          R_PAREN 235..236 ")"
+        R_PAREN 236..237 ")"
+    BLOCK 238..307
+      L_BRACE 238..239 "{"
+      RULE 242..305
+        SELECTOR_LIST 242..247
+          SELECTOR 242..247
+            DOT 242..243 "."
+            IDENT 243..247 "grid"
+        BLOCK 248..305
+          L_BRACE 248..249 "{"
+          DECLARATION 250..263
+            PROPERTY 250..257
+              IDENT 250..257 "display"
+            COLON 257..258 ":"
+            VALUE 259..263
+              IDENT 259..263 "grid"
+          SEMICOLON 263..264 ";"
+          DECLARATION 265..302
+            PROPERTY 265..286
+              IDENT 265..286 "grid-template-columns"
+            COLON 286..287 ":"
+            VALUE 288..302
+              FUNCTION 288..302
+                IDENT 288..294 "repeat"
+                L_PAREN 294..295 "("
+                NUMBER 295..296 "3"
+                COMMA 296..297 ","
+                DIMENSION 298..301 "1fr"
+                R_PAREN 301..302 ")"
+          SEMICOLON 302..303 ";"
+          R_BRACE 304..305 "}"
+      R_BRACE 306..307 "}"
+  AT_RULE 308..425
+    AT_KEYWORD 308..318 "@font-face"
+    BLOCK 319..425
+      L_BRACE 319..320 "{"
+      DECLARATION 323..343
+        PROPERTY 323..334
+          IDENT 323..334 "font-family"
+        COLON 334..335 ":"
+        VALUE 336..343
+          STRING 336..343 "\"Inter\""
+      SEMICOLON 343..344 ";"
+      DECLARATION 347..384
+        PROPERTY 347..350
+          IDENT 347..350 "src"
+        COLON 350..351 ":"
+        VALUE 352..384
+          URL 352..368 "url(inter.woff2)"
+          FUNCTION 369..384
+            IDENT 369..375 "format"
+            L_PAREN 375..376 "("
+            STRING 376..383 "\"woff2\""
+            R_PAREN 383..384 ")"
+      SEMICOLON 384..385 ";"
+      DECLARATION 388..422
+        PROPERTY 388..401
+          IDENT 388..401 "unicode-range"
+        COLON 401..402 ":"
+        VALUE 403..422
+          UNICODE_RANGE 403..414 "U+0000-00FF"
+          COMMA 414..415 ","
+          UNICODE_RANGE 416..422 "U+0131"
+      SEMICOLON 422..423 ";"
+      R_BRACE 424..425 "}"
+  AT_RULE 426..554
+    AT_KEYWORD 426..436 "@keyframes"
+    PRELUDE 437..441
+      IDENT 437..441 "spin"
+    BLOCK 442..554
+      L_BRACE 442..443 "{"
+      RULE 446..479
+        SELECTOR_LIST 446..450
+          SELECTOR 446..450
+            IDENT 446..450 "from"
+        BLOCK 451..479
+          L_BRACE 451..452 "{"
+          DECLARATION 453..476
+            PROPERTY 453..462
+              IDENT 453..462 "transform"
+            COLON 462..463 ":"
+            VALUE 464..476
+              FUNCTION 464..476
+                IDENT 464..470 "rotate"
+                L_PAREN 470..471 "("
+                DIMENSION 471..475 "0deg"
+                R_PAREN 475..476 ")"
+          SEMICOLON 476..477 ";"
+          R_BRACE 478..479 "}"
+      RULE 482..516
+        SELECTOR_LIST 482..485
+          SELECTOR 482..485
+            PERCENTAGE 482..485 "50%"
+        BLOCK 486..516
+          L_BRACE 486..487 "{"
+          DECLARATION 488..513
+            PROPERTY 488..497
+              IDENT 488..497 "transform"
+            COLON 497..498 ":"
+            VALUE 499..513
+              FUNCTION 499..513
+                IDENT 499..505 "rotate"
+                L_PAREN 505..506 "("
+                DIMENSION 506..512 "180deg"
+                R_PAREN 512..513 ")"
+          SEMICOLON 513..514 ";"
+          R_BRACE 515..516 "}"
+      RULE 519..552
+        SELECTOR_LIST 519..521
+          SELECTOR 519..521
+            IDENT 519..521 "to"
+        BLOCK 522..552
+          L_BRACE 522..523 "{"
+          DECLARATION 524..549
+            PROPERTY 524..533
+              IDENT 524..533 "transform"
+            COLON 533..534 ":"
+            VALUE 535..549
+              FUNCTION 535..549
+                IDENT 535..541 "rotate"
+                L_PAREN 541..542 "("
+                DIMENSION 542..548 "360deg"
+                R_PAREN 548..549 ")"
+          SEMICOLON 549..550 ";"
+          R_BRACE 551..552 "}"
+      R_BRACE 553..554 "}"
+  AT_RULE 555..584
+    AT_KEYWORD 555..560 "@page"
+    PRELUDE 561..567
+      COLON 561..562 ":"
+      IDENT 562..567 "first"
+    BLOCK 568..584
+      L_BRACE 568..569 "{"
+      DECLARATION 570..581
+        PROPERTY 570..576
+          IDENT 570..576 "margin"
+        COLON 576..577 ":"
+        VALUE 578..581
+          DIMENSION 578..581 "1in"
+      SEMICOLON 581..582 ";"
+      R_BRACE 583..584 "}"
+  AT_RULE 585..651
+    AT_KEYWORD 585..595 "@container"
+    PRELUDE 596..619
+      IDENT 596..600 "card"
+      PARENS 601..619
+        L_PAREN 601..602 "("
+        IDENT 602..611 "min-width"
+        COLON 611..612 ":"
+        DIMENSION 613..618 "400px"
+        R_PAREN 618..619 ")"
+    BLOCK 620..651
+      L_BRACE 620..621 "{"
+      RULE 622..649
+        SELECTOR_LIST 622..628
+          SELECTOR 622..628
+            DOT 622..623 "."
+            IDENT 623..628 "title"
+        BLOCK 629..649
+          L_BRACE 629..630 "{"
+          DECLARATION 631..646
+            PROPERTY 631..640
+              IDENT 631..640 "font-size"
+            COLON 640..641 ":"
+            VALUE 642..646
+              DIMENSION 642..646 "2cqi"
+          SEMICOLON 646..647 ";"
+          R_BRACE 648..649 "}"
+      R_BRACE 650..651 "}"
+  EOF 652..652 ""

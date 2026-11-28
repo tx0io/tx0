@@ -16,6 +16,7 @@ use tx0_php::kind::{
 use tx0_rule::{LanguagePack, Rule};
 use tx0_syntax::SyntaxNode;
 
+mod classes;
 mod rules;
 pub mod scope;
 mod syntax;
@@ -56,7 +57,7 @@ pub(crate) fn symbol(node: SyntaxNode<'_>) -> String {
     names.join(".")
 }
 
-fn declared_name(node: SyntaxNode<'_>) -> Option<String> {
+pub(crate) fn declared_name(node: SyntaxNode<'_>) -> Option<String> {
     let kind = node.kind();
     let named = [CLASS_DECL, INTERFACE_DECL, TRAIT_DECL, ENUM_DECL, FUNCTION_DECL, METHOD_DECL];
     let constant = kind == CONST_ITEM

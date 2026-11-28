@@ -33,12 +33,16 @@ impl Rule for LooseEquality {
             .filter_map(|e| {
                 operation(e)
                     .filter(|o| matches!(o.op.kind(), EQ2 | NEQ))
-                    .map(|o| (e, String::from_utf8_lossy(o.op.text()).into_owned()))
+                    .map(|o| (e, o.op.text_range(), String::from_utf8_lossy(o.op.text()).into_owned()))
             })
             .collect();
-        for (node, op) in found {
+        let mut symbols = crate::syntax::Symbols::default();
+        for (node, range, op) in found {
             let strict = if op == "==" { "===" } else { "!==" };
-            cx.report(node, format!("`{op}` converts types before comparing"))
+            // At the operator: the text of a long chain would make every finding cost as
+            // much as the chain.
+            let span = tx0_diagnostics::Span::new(range.start, range.end);
+            cx.report_span(span, symbols.of(node), format!("`{op}` converts types before comparing"))
                 .note(format!("use `{strict}`"))
                 .emit();
         }

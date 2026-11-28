@@ -11,15 +11,16 @@ use crate::syntax::{Call, calls, method_name};
 /// the `mysqli`, `mysql`, `pg` and `sqlite` extensions, the `query`, `exec` and `prepare`
 /// methods of PDO and similar objects, `WordPress`'s `$wpdb` methods and the raw-query
 /// methods of Laravel's query builder are checked; values belong in bound parameters.
-/// Input that was checked by a condition on the way, as a table prefix matched against a
-/// pattern, cannot be told apart here, so the rule is not in the default set.
+/// Input that a condition checked on the way, as a table prefix matched against a
+/// pattern with `preg_match` before the query, and numbers put in with `%d` of
+/// `sprintf`, do not count.
 pub(crate) struct SqlFromRequest(RuleInfo);
 
 impl SqlFromRequest {
     pub(crate) fn new() -> Self {
         Self(info(
             "sql-from-request",
-            Tier::Recommended,
+            Tier::Default,
             Level::Error,
             &["security", "cwe-89"],
             "an SQL query is built from request input",

@@ -8,7 +8,18 @@
 //! functions that pass their argument on, or a local variable whose last assignment
 //! before the expression, in the same function, carries input. Any other call, and casts
 //! to numbers and booleans, end the flow: the call may well escape or check the value,
-//! and a rule that knew nothing better would report every use of every function.
+//! and a rule that knew nothing better would report every use of every function. In
+//! `sprintf`, only the arguments that `%s` takes pass on; `%d` and the other numeric
+//! conversions turn the value into a number.
+//!
+//! A value that a condition checked on the way carries no input either: a variable or
+//! input expression is checked when a condition in the same function tests it with
+//! `is_numeric`, a `ctype_` function, `preg_match`, `in_array`, `array_key_exists`,
+//! `filter_var`, a function or method whose name says it validates, checks, verifies or
+//! allows, a comparison with a literal or with a cleaned copy of itself, as
+//! `$page !== sanitize_key($page)`, or `isset` on an array indexed by it; and when
+//! the use is in the branch the condition guards or after an `if` whose branch leaves the
+//! function or loop.
 
 use std::cell::Cell;
 use std::collections::BTreeMap;
@@ -17,7 +28,7 @@ use tx0_php::kind::*;
 use tx0_rule::Context;
 use tx0_syntax::{NodeId, SyntaxNode, SyntaxTree};
 
-use crate::syntax::{Call, FUNCTIONS, method_name, string_value, unparen, variable_name};
+use crate::syntax::{Call, FUNCTIONS, jumps, method_name, same_tokens, string_value, unparen, variable_name};
 
 /// How many assignments a search follows back from one expression.
 const DEPTH: u32 = 6;
@@ -90,7 +101,13 @@ fn scope_of(node: SyntaxNode<'_>) -> Option<NodeId> {
 pub fn input<'a>(cx: &Context<'a>, expr: SyntaxNode<'a>) -> Option<SyntaxNode<'a>> {
     let (assignments, loops) = (cx.nodes_of(ASSIGN_EXPR), cx.nodes_of(FOREACH_STMT));
     let assignments = cx.shared(|_| Assignments::of(assignments, loops));
-    let search = Search { assignments: &assignments, steps: Cell::new(STEPS) };
+    let conditions: Vec<NodeId> = [IF_STMT, ELSEIF_CLAUSE, CONDITIONAL_EXPR]
+        .into_iter()
+        .flat_map(|k| cx.nodes_of(k))
+        .map(tx0_syntax::SyntaxNode::id)
+        .collect();
+    let guards = cx.shared(move |tree| Guards::of(conditions.into_iter().map(|id| tree.node(id))));
+    let search = Search { assignments: &assignments, guards: &guards, steps: Cell::new(STEPS) };
     find(&search, expr, expr.text_range().start, DEPTH)
 }
 
@@ -101,8 +118,141 @@ const STEPS: u32 = 2_000;
 /// One search for input: the assignments of the file and the steps left.
 struct Search<'s> {
     assignments: &'s Assignments,
+    guards: &'s Guards,
     steps: Cell<u32>,
 }
+
+/// A condition that checks values: the values it checks and the text where their uses
+/// count as checked.
+#[derive(Debug)]
+struct Guard {
+    subjects: Vec<NodeId>,
+    ranges: Vec<(u32, u32)>,
+}
+
+/// The conditions of a file that check values, by the function they are in.
+#[derive(Debug, Default)]
+pub struct Guards {
+    by_scope: BTreeMap<Option<NodeId>, Vec<Guard>>,
+}
+
+impl Guards {
+    /// The guards among `conditions`, the `if` statements, `elseif` clauses and
+    /// conditional expressions of a file.
+    pub fn of<'a>(conditions: impl Iterator<Item = SyntaxNode<'a>>) -> Self {
+        let mut by_scope: BTreeMap<_, Vec<_>> = BTreeMap::new();
+        for node in conditions {
+            let mut children = node.children();
+            let Some(condition) = children.next() else { continue };
+            let mut subjects = Vec::new();
+            checked_values(condition, &mut subjects);
+            if subjects.is_empty() {
+                continue;
+            }
+            let mut ranges = Vec::new();
+            let then = children.next();
+            let short = node.kind() == CONDITIONAL_EXPR && node.children().count() == 2;
+            if let Some(then) = then.filter(|_| !short) {
+                let r = then.text_range();
+                ranges.push((r.start, r.end));
+            }
+            if node.kind() != CONDITIONAL_EXPR && then.is_some_and(leaves) {
+                let statement =
+                    if node.kind() == ELSEIF_CLAUSE { node.parent().unwrap_or(node) } else { node };
+                let scope_end = statement
+                    .ancestors()
+                    .find(|a| FUNCTIONS.contains(&a.kind()) && a.kind() != ARROW_FN)
+                    .map_or(u32::MAX, |f| f.text_range().end);
+                ranges.push((statement.text_range().end, scope_end));
+            }
+            let subjects = subjects.into_iter().map(tx0_syntax::SyntaxNode::id).collect();
+            by_scope.entry(scope_of(node)).or_default().push(Guard { subjects, ranges });
+        }
+        Self { by_scope }
+    }
+
+    /// Whether `expr`, a variable or an input expression, has been checked where it is.
+    fn checked(&self, expr: SyntaxNode<'_>) -> bool {
+        let Some(guards) = self.by_scope.get(&scope_of(expr)) else { return false };
+        let at = expr.text_range().start;
+        let tree = expr.tree();
+        guards.iter().any(|g| {
+            g.ranges.iter().any(|&(start, end)| start <= at && at < end)
+                && g.subjects.iter().any(|&s| same_tokens(tree.node(s), expr))
+        })
+    }
+}
+
+/// Whether a branch always leaves: it is or ends with `return`, `throw`, `exit`,
+/// `continue`, `break`, or a call of `wp_die` or `abort`.
+fn leaves(body: SyntaxNode<'_>) -> bool {
+    let last = if matches!(body.kind(), BLOCK | COLON_BLOCK) { body.children().last() } else { Some(body) };
+    let Some(last) = last else { return false };
+    jumps(last)
+        || last.kind() == EXPR_STMT
+            && last.first_child().and_then(Call::of).is_some_and(|c| matches!(c.name(), "wp_die" | "abort"))
+}
+
+/// Collects the values a condition checks.
+fn checked_values<'a>(condition: SyntaxNode<'a>, out: &mut Vec<SyntaxNode<'a>>) {
+    for node in std::iter::once(condition).chain(condition.descendants()) {
+        match node.kind() {
+            CALL_EXPR | METHOD_CALL | STATIC_CALL => {
+                let name = if node.kind() == CALL_EXPR {
+                    Call::of(node).map(|c| c.name().to_owned())
+                } else {
+                    method_name(node)
+                };
+                let Some(name) = name else { continue };
+                let mut args = node.child(ARG_LIST).into_iter().flat_map(SyntaxNode::children);
+                match name.as_str() {
+                    "in_array" | "array_key_exists" | "key_exists" | "is_numeric" | "is_int"
+                    | "is_integer" | "is_float" | "filter_var" | "array_search" => out.extend(args.next()),
+                    "preg_match" => out.extend(args.nth(1)),
+                    _ if name.starts_with("ctype_") || VALIDATES.iter().any(|w| name.contains(w)) => {
+                        out.extend(args);
+                    }
+                    _ => {}
+                }
+            }
+            BINARY_EXPR => {
+                if !node.child_tokens().next().is_some_and(|op| matches!(op.kind(), EQ2 | EQ3 | NEQ | NEQ2)) {
+                    continue;
+                }
+                let mut operands = node.children().map(unparen);
+                let (Some(left), Some(right)) = (operands.next(), operands.next()) else { continue };
+                let fixed = |n: SyntaxNode<'_>| matches!(n.kind(), LITERAL | CLASS_CONST);
+                // `$page !== sanitize_key($page)`: a value compared with a cleaned copy.
+                let cleaned = |call: SyntaxNode<'_>, value: SyntaxNode<'_>| {
+                    call.kind() == CALL_EXPR
+                        && call
+                            .child(ARG_LIST)
+                            .is_some_and(|a| a.children().any(|arg| same_tokens(arg, value)))
+                };
+                if fixed(right) || cleaned(right, left) {
+                    out.push(left);
+                } else if fixed(left) || cleaned(left, right) {
+                    out.push(right);
+                }
+            }
+            ISSET_EXPR => {
+                for arg in node.children().filter(|a| a.kind() == INDEX_EXPR) {
+                    let input = arg
+                        .first_child()
+                        .and_then(variable_name)
+                        .is_some_and(|n| REQUEST.contains(&n) || n == "_SERVER");
+                    if !input {
+                        out.extend(arg.children().nth(1).map(unparen));
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Words in the names of functions and methods that check a value.
+const VALIDATES: [&str; 6] = ["valid", "check", "verify", "allowed", "whitelist", "is_safe"];
 
 fn find<'a>(facts: &Search<'_>, expr: SyntaxNode<'a>, at: u32, depth: u32) -> Option<SyntaxNode<'a>> {
     let left = facts.steps.get().checked_sub(1)?;
@@ -114,7 +264,7 @@ fn find<'a>(facts: &Search<'_>, expr: SyntaxNode<'a>, at: u32, depth: u32) -> Op
             if REQUEST.contains(&name) {
                 return Some(expr);
             }
-            if depth == 0 || name == "this" {
+            if depth == 0 || name == "this" || facts.guards.checked(expr) {
                 return None;
             }
             let key = (scope_of(expr), name.to_owned());
@@ -142,6 +292,9 @@ fn find<'a>(facts: &Search<'_>, expr: SyntaxNode<'a>, at: u32, depth: u32) -> Op
             None
         }
         INDEX_EXPR => {
+            if facts.guards.checked(expr) {
+                return None;
+            }
             let base = expr.first_child()?;
             if variable_name(base) == Some("_SERVER") {
                 let key = expr.children().nth(1).and_then(string_value)?;
@@ -182,6 +335,13 @@ fn find<'a>(facts: &Search<'_>, expr: SyntaxNode<'a>, at: u32, depth: u32) -> Op
             {
                 return Some(expr);
             }
+            if call.name() == "sprintf" {
+                let strings = call.arg(0).and_then(string_value).map(|f| string_arguments(&f));
+                return call.args().enumerate().skip(1).find_map(|(i, a)| {
+                    let passes = strings.as_ref().is_none_or(|s| s.contains(&(i - 1)));
+                    if passes { find(facts, a, at, depth) } else { None }
+                });
+            }
             if PASSING.contains(&call.name()) {
                 return call.args().find_map(|a| find(facts, a, at, depth));
             }
@@ -192,7 +352,48 @@ fn find<'a>(facts: &Search<'_>, expr: SyntaxNode<'a>, at: u32, depth: u32) -> Op
     }
 }
 
-/// `$request->input('q')`, `$request->query->get('q')`, `$request->get('q')` and the like,
+/// The positions, from 0, of the arguments that a `sprintf` format puts into the text as
+/// strings, with `%s`, rather than as numbers.
+fn string_arguments(format: &str) -> Vec<usize> {
+    let bytes = format.as_bytes();
+    let mut out = Vec::new();
+    let (mut i, mut next) = (0, 0);
+    while i < bytes.len() {
+        if bytes[i] != b'%' {
+            i += 1;
+            continue;
+        }
+        i += 1;
+        if bytes.get(i) == Some(&b'%') {
+            i += 1;
+            continue;
+        }
+        let start = i;
+        while bytes.get(i).is_some_and(u8::is_ascii_digit) {
+            i += 1;
+        }
+        let position = if bytes.get(i) == Some(&b'$') && i > start {
+            let n: usize = format[start..i].parse().unwrap_or(1);
+            i += 1;
+            n.saturating_sub(1)
+        } else {
+            i = start;
+            next += 1;
+            next - 1
+        };
+        while i < bytes.len() && !bytes[i].is_ascii_alphabetic() {
+            // `%'*10s`: a quote takes the padding character after it.
+            i += if bytes[i] == b'\'' { 2 } else { 1 };
+        }
+        if bytes.get(i).is_some_and(|&c| c == b's' || c == b'S') {
+            out.push(position);
+        }
+        i += 1;
+    }
+    out
+}
+
+/// `$request->input('q')`,`$request->query->get('q')`, `$request->get('q')` and the like,
 /// on a variable named `$request` or a call of `request()`.
 fn framework_input(call: SyntaxNode<'_>) -> Option<SyntaxNode<'_>> {
     let name = method_name(call)?;

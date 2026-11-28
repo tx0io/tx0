@@ -1,0 +1,17 @@
+@use "sass:math";
+$base: 16px !default;
+$map: (small: 4px, large: (a: 1, b: 2));
+// a line comment
+@mixin size($w, $h: $w) { width: $w; height: $h; }
+.btn-#{$name} {
+  @include size(math.div($base, 2));
+  font: {
+    family: $font;
+    size: 12px;
+  }
+  &:hover { color: darken($c, 10%); }
+  @if $a == b { margin: 0; } @else { margin: 1px; }
+  @each $k, $v in $map { .m-#{$k} { margin: $v; } }
+  @extend %placeholder;
+}
+@function double($n) { @return $n * 2; }

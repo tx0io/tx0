@@ -34,7 +34,7 @@ const ROUNDS: usize = 7;
 fn main() {
     let root = env::args().nth(1).expect("the repository root as the first argument");
     if env::args().nth(2).as_deref() == Some("corpus") {
-        let dir = env::args().nth(3).expect("a directory of Go files after `corpus`");
+        let dir = env::args().nth(3).expect("a directory or file after `corpus`");
         let limit = env::args().nth(4).and_then(|n| n.parse().ok()).unwrap_or(usize::MAX);
         corpus(&dir, limit, env::args().nth(5).as_deref() == Some("rules"));
         return;
@@ -93,148 +93,268 @@ fn stage_lower(text: &str) {
     report("lower-allocations", "go", per_kib(counts.allocations, text), "per-KiB");
 }
 
-/// The Go files of a directory that are not generated, up to `limit` bytes in path order,
-/// with their paths.
-fn go_files(dir: &str, limit: usize) -> Vec<(String, String)> {
+/// The files of a directory, or the one file named, that some pack handles and that are
+/// not generated, up to `limit` bytes per pack. Files are taken in an order fixed by a hash
+/// of their paths, so that a limit samples the whole tree rather than its first directory.
+fn corpus_files(dir: &str, limit: usize, packs: &[LanguagePack]) -> Vec<(usize, String, String)> {
     let mut paths = Vec::new();
     let mut stack = vec![std::path::PathBuf::from(dir)];
-    while let Some(dir) = stack.pop() {
-        let Ok(entries) = fs::read_dir(&dir) else { continue };
+    while let Some(path) = stack.pop() {
+        if path.is_file() {
+            paths.push(path);
+            continue;
+        }
+        let Ok(entries) = fs::read_dir(&path) else { continue };
         for entry in entries.flatten() {
-            let path = entry.path();
             match entry.file_type() {
-                Ok(t) if t.is_dir() => stack.push(path),
-                Ok(t) if t.is_file() && path.extension().is_some_and(|e| e == "go") => paths.push(path),
+                Ok(t) if t.is_dir() => stack.push(entry.path()),
+                Ok(t) if t.is_file() => paths.push(entry.path()),
                 _ => {}
             }
         }
     }
-    paths.sort();
-    let pack = tx0_go_rules::pack();
+    let spread = |path: &std::path::Path| {
+        // FNV-1a.
+        path.as_os_str()
+            .as_encoded_bytes()
+            .iter()
+            .fold(0xcbf2_9ce4_8422_2325_u64, |h, &b| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3))
+    };
+    paths.sort_by_key(|p| (spread(p), p.clone()));
+    let mut totals = vec![0usize; packs.len()];
     let mut files = Vec::new();
-    let mut total = 0;
     for path in paths {
-        let Ok(text) = fs::read_to_string(&path) else { continue };
-        if (pack.generated)(&text) || total + text.len() > limit {
+        let name = path.to_string_lossy().into_owned();
+        let Some(p) = packs.iter().position(|pack| pack.handles(&name)) else { continue };
+        if totals[p] >= limit {
             continue;
         }
-        total += text.len();
-        files.push((path.to_string_lossy().into_owned(), text));
+        let Ok(text) = fs::read_to_string(&path) else { continue };
+        if (packs[p].generated)(&text) || totals[p] + text.len() > limit {
+            continue;
+        }
+        totals[p] += text.len();
+        files.push((p, name, text));
     }
     files
 }
 
-/// The rules of the Go pack that lower functions to the IR.
-const LOWERING_RULES: [&str; 2] = ["tx0/go:nil-dereference", "tx0/go:unread-error"];
-
-/// Which rules of a pack a pass runs.
-#[derive(Clone, Copy)]
-enum Which {
-    All,
-    One(usize),
-    WithoutLowering,
+/// Name resolution of a file with the scopes of its language, where it has one.
+fn resolve_names(language: &str, tree: &tx0_syntax::SyntaxTree) {
+    match language {
+        "go" => drop(tx0_go_rules::scope::Scopes::new(tree)),
+        "python" => drop(tx0_python_rules::scope::Scopes::new(tree)),
+        "java" => drop(tx0_java_rules::scope::Scopes::new(tree)),
+        "c" => drop(tx0_c_rules::scope::Scopes::new(tree)),
+        "javascript" | "typescript" | "tsx" => drop(tx0_ts_rules::scope::Scopes::new(tree)),
+        _ => {}
+    }
 }
 
-/// The rules of a pack that are on for a path at tier `all`, of those in `which`.
-fn rules_for<'p>(
-    pack: &'p LanguagePack,
-    effective: &'p [tx0_config::Effective],
-    which: Which,
-) -> Vec<(&'p dyn tx0_rule::Rule, &'p tx0_config::Effective)> {
-    pack.rules
-        .iter()
-        .enumerate()
-        .filter(|(i, r)| match which {
-            Which::All => true,
-            Which::One(only) => only == *i,
-            Which::WithoutLowering => !LOWERING_RULES.contains(&&*r.info().id),
-        })
-        .filter_map(|(_, r)| effective.iter().find(|e| e.rule == r.info().id).map(|e| (r.as_ref(), e)))
-        .collect()
-}
-
-/// The stages on the Go files of a directory, up to `limit` bytes in path order: parsing,
-/// name resolution, lowering and the analysis at tier `all`, each as the processor time of
-/// a whole pass, so that a busy machine distorts it little. Lowering is the difference of
-/// the passes with and without it, and what the rules that lower add to the analysis is
-/// the difference of the analysis with and without them. With `per_rule`, the processor
-/// time of each rule instead, as the difference to parsing alone.
+/// The stages on the files of a directory, up to `limit` bytes per language: parsing, name
+/// resolution and the analysis at tier `all`, each as the processor time of a whole pass, so
+/// that a busy machine distorts it little; for Go also lowering to the IR. Name resolution
+/// is the difference of the passes with and without it. With `per_rule`, the processor time
+/// of each rule instead, as the difference to parsing alone, the costliest first.
+// One function, so that the passes share the files and the resolved rules.
+#[allow(clippy::too_many_lines)]
 fn corpus(dir: &str, limit: usize, per_rule: bool) {
-    let files = go_files(dir, limit);
-    let total: usize = files.iter().map(|(_, text)| text.len()).sum();
-    let pack = tx0_go_rules::pack();
+    let mut packs =
+        vec![tx0_go_rules::pack(), tx0_python_rules::pack(), tx0_java_rules::pack(), tx0_c_rules::pack()];
+    packs.extend(tx0_ts_rules::packs());
+    let files = corpus_files(dir, limit, &packs);
     let mut catalog = Catalog::new();
-    for rule in &pack.rules {
-        catalog.add_rule(rule.info().clone());
-    }
-    let config = Config { tier: Tier::All, ..Config::default() };
-    let analyze_all = |which: Which| {
-        for (path, text) in &files {
-            let effective = resolve(&catalog, &config, path);
-            drop(analyze(&pack, &rules_for(&pack, &effective, which), path, text));
+    for pack in &packs {
+        for rule in &pack.rules {
+            catalog.add_rule(rule.info().clone());
         }
-    };
-    if per_rule {
-        let time = |only: usize| {
-            let cpu = cpu_ms();
-            analyze_all(Which::One(only));
-            cpu_ms() - cpu
+    }
+    // `TX0_TIER=default` measures the rules of the default tier instead of all.
+    let tier = if env::var("TX0_TIER").as_deref() == Ok("default") { Tier::Default } else { Tier::All };
+    let config = Config { tier, ..Config::default() };
+    // Without overrides every path of a pack resolves alike, as a check resolves once per
+    // kind of path, so the rules are resolved once per pack.
+    let effective: Vec<Vec<tx0_config::Effective>> = (0..packs.len())
+        .map(|i| {
+            let path = files.iter().find(|(p, _, _)| *p == i).map_or("", |(_, path, _)| path);
+            resolve(&catalog, &config, path)
+        })
+        .collect();
+    // For each pack, the position in its `effective` of each of its rules that is on.
+    let on: Vec<Vec<Option<usize>>> = packs
+        .iter()
+        .zip(&effective)
+        .map(|(pack, effective)| {
+            let by_id: BTreeMap<&str, usize> =
+                effective.iter().enumerate().map(|(i, e)| (e.rule.as_str(), i)).collect();
+            pack.rules.iter().map(|r| by_id.get(r.info().id.as_str()).copied()).collect()
+        })
+        .collect();
+    let mut languages: Vec<&str> = files.iter().map(|(p, _, _)| packs[*p].language.name).collect();
+    languages.sort_unstable();
+    languages.dedup();
+    for language in languages {
+        let mine: Vec<&(usize, String, String)> =
+            files.iter().filter(|(p, _, _)| packs[*p].language.name == language).collect();
+        let total: usize = mine.iter().map(|(_, _, text)| text.len()).sum();
+        // Runs the rules of the pack for which `pick` holds on every file.
+        let analyze_all = |pick: &dyn Fn(usize) -> bool| {
+            for (p, path, text) in &mine {
+                let pack = &packs[*p];
+                let effective = &effective[*p];
+                let rules: Vec<_> = pack
+                    .rules
+                    .iter()
+                    .zip(&on[*p])
+                    .enumerate()
+                    .filter(|(i, _)| pick(*i))
+                    .filter_map(|(_, (r, e))| Some((r.as_ref(), &effective[(*e)?])))
+                    .collect();
+                drop(analyze(pack, &rules, path, text));
+            }
         };
-        let base = time(usize::MAX);
-        let mut costs: Vec<(u64, &str)> = (0..pack.rules.len())
-            .map(|i| (time(i).saturating_sub(base), &*pack.rules[i].info().id))
-            .collect();
-        costs.sort_unstable_by(|a, b| b.cmp(a));
-        println!("base {base} ms");
-        for (ms, id) in costs.iter().take(25) {
-            println!("{ms:>8} ms {id}");
+        // `TX0_ROUNDS` passes of each stage, of which the fastest counts: on a busy machine
+        // the least disturbed pass is the closest to the cost of the work.
+        let rounds: usize = env::var("TX0_ROUNDS").ok().and_then(|n| n.parse().ok()).unwrap_or(1).max(1);
+        let timed = |f: &dyn Fn()| {
+            (0..rounds)
+                .map(|_| {
+                    let (cpu, before) = (cpu_ms(), ALLOCATOR.counts());
+                    f();
+                    (cpu_ms() - cpu, ALLOCATOR.counts().allocations - before.allocations)
+                })
+                .min()
+                .unwrap_or_default()
+        };
+        let mb = total as f64 / 1e6;
+        let rate = |ms: u64| mb / (ms.max(1) as f64 / 1e3);
+        let n = mine.len().max(1) as f64;
+        println!("{language}: files {} bytes {total}", mine.len());
+        if per_rule {
+            // A rule named in `TX0_ANCHOR` runs in every pass, base included, so that what
+            // rules share, such as name resolution, is not counted for each of them.
+            let rules = &packs[mine[0].0].rules;
+            let anchor =
+                env::var("TX0_ANCHOR").ok().and_then(|id| rules.iter().position(|r| r.info().id == id));
+            let (base, _) = timed(&|| analyze_all(&|i| Some(i) == anchor));
+            let mut costs: Vec<(u64, &str)> = (0..rules.len())
+                .map(|r| {
+                    let (ms, _) = timed(&|| analyze_all(&|i| i == r || Some(i) == anchor));
+                    (ms.saturating_sub(base), &*rules[r].info().id)
+                })
+                .collect();
+            costs.sort_unstable_by(|a, b| b.cmp(a));
+            println!("  base {base} ms");
+            for (ms, id) in costs.iter().take(40) {
+                println!("  {ms:>8} ms {id}");
+            }
+            continue;
         }
-        return;
-    }
-    let pass = |phase: u8| {
-        let (cpu, before) = (cpu_ms(), ALLOCATOR.counts());
-        if phase == 3 {
-            analyze_all(Which::All);
-        } else if phase == 4 {
-            analyze_all(Which::WithoutLowering);
-        }
-        for (_, text) in files.iter().filter(|_| phase < 3) {
-            let tree = (pack.parse)(text.as_bytes());
-            if phase >= 1 {
-                let scopes = tx0_go_rules::scope::Scopes::new(&tree);
-                if phase == 2 {
+        let parse_pass = |names: bool, lower: bool| {
+            for (p, _, text) in &mine {
+                let tree = (packs[*p].parse)(text.as_bytes());
+                if lower {
+                    let scopes = tx0_go_rules::scope::Scopes::new(&tree);
                     drop(tx0_go_rules::lower::Lowered::with_scopes(&tree, &scopes));
+                } else if names {
+                    resolve_names(language, &tree);
                 }
             }
+        };
+        // For sampling a profile of one stage: `TX0_ONLY=parse|scopes|analyze` runs only that
+        // stage, `TX0_REPEAT` times.
+        if env::var("TX0_ONLY").as_deref() == Ok("files") {
+            // The files whose analysis takes longest.
+            let mut slow: Vec<(Duration, usize, &str)> = mine
+                .iter()
+                .map(|(p, path, text)| {
+                    let pack = &packs[*p];
+                    let effective = &effective[*p];
+                    let rules: Vec<_> = pack
+                        .rules
+                        .iter()
+                        .zip(&on[*p])
+                        .filter_map(|(r, e)| Some((r.as_ref(), &effective[(*e)?])))
+                        .collect();
+                    let start = Instant::now();
+                    drop(analyze(pack, &rules, path, text));
+                    (start.elapsed(), text.len(), path.as_str())
+                })
+                .collect();
+            slow.sort_unstable_by(|a, b| b.cmp(a));
+            for (time, len, path) in slow.iter().take(20) {
+                println!("  {:>8.1} ms {len:>9} B {path}", time.as_secs_f64() * 1e3);
+            }
+            continue;
         }
-        (cpu_ms() - cpu, ALLOCATOR.counts().allocations - before.allocations)
-    };
-    let (parse, parse_allocs) = pass(0);
-    let (scopes, scopes_allocs) = pass(1);
-    let (lower, lower_allocs) = pass(2);
-    let (analysis, analysis_allocs) = pass(3);
-    let (without, _) = pass(4);
-    let mb = total as f64 / 1e6;
-    let rate = |ms: u64| mb / (ms.max(1) as f64 / 1e3);
-    let n = files.len().max(1) as f64;
-    println!("files {} bytes {total}", files.len());
-    println!("parse {:.1} MB/s {:.0} allocations-per-file", rate(parse), parse_allocs as f64 / n);
-    println!(
-        "scopes {:.1} MB/s {:.0} allocations-per-file",
-        rate(scopes.saturating_sub(parse)),
-        scopes_allocs.saturating_sub(parse_allocs) as f64 / n
-    );
-    println!(
-        "lower {:.1} MB/s {:.0} allocations-per-file",
-        rate(lower.saturating_sub(scopes)),
-        lower_allocs.saturating_sub(scopes_allocs) as f64 / n
-    );
-    println!("analyze {:.1} MB/s {:.0} allocations-per-file", rate(analysis), analysis_allocs as f64 / n);
-    println!(
-        "lowering-rules {:.1} MB/s, {:.2} of parsing",
-        rate(analysis.saturating_sub(without)),
-        analysis.saturating_sub(without) as f64 / parse.max(1) as f64
-    );
+        if let Ok(only) = env::var("TX0_ONLY") {
+            let repeat: usize = env::var("TX0_REPEAT").ok().and_then(|n| n.parse().ok()).unwrap_or(1);
+            for _ in 0..repeat {
+                match only.as_str() {
+                    "parse" => parse_pass(false, false),
+                    "scopes" => parse_pass(true, false),
+                    _ => analyze_all(&|_| true),
+                }
+            }
+            continue;
+        }
+        let (parse, parse_allocs) = timed(&|| parse_pass(false, false));
+        // Name resolution alone, on trees parsed beforehand, so that the noise of parsing on a
+        // busy machine does not end up in the difference. The Go lowering below is still the
+        // difference to this pass with parsing.
+        let trees: Vec<tx0_syntax::SyntaxTree> =
+            mine.iter().map(|(p, _, text)| (packs[*p].parse)(text.as_bytes())).collect();
+        let (resolution, resolution_allocs) = timed(&|| {
+            for tree in &trees {
+                resolve_names(language, tree);
+            }
+        });
+        drop(trees);
+        let (scopes, scopes_allocs) = (parse + resolution, parse_allocs + resolution_allocs);
+        println!("  parse {:.1} MB/s {:.0} allocations-per-file", rate(parse), parse_allocs as f64 / n);
+        println!(
+            "  scopes {:.1} MB/s {} ms {:.0} allocations-per-file",
+            rate(scopes.saturating_sub(parse)),
+            scopes.saturating_sub(parse),
+            scopes_allocs.saturating_sub(parse_allocs) as f64 / n
+        );
+        if language == "go" {
+            let (lower, lower_allocs) = timed(&|| parse_pass(true, true));
+            println!(
+                "  lower {:.1} MB/s {:.0} allocations-per-file",
+                rate(lower.saturating_sub(scopes)),
+                lower_allocs.saturating_sub(scopes_allocs) as f64 / n
+            );
+        }
+        // `TX0_FRONT` stops after parsing and name resolution.
+        if env::var_os("TX0_FRONT").is_some() {
+            continue;
+        }
+        let (analysis, analysis_allocs) = timed(&|| analyze_all(&|_| true));
+        println!(
+            "  analyze {:.1} MB/s {} ms {:.0} allocations-per-file",
+            rate(analysis),
+            analysis,
+            analysis_allocs as f64 / n
+        );
+        // What a check adds to the analysis: the measures of each file and its summary.
+        let (measure, _) = timed(&|| {
+            for (p, _, text) in &mine {
+                let tree = (packs[*p].parse)(text.as_bytes());
+                drop(tx0_metrics::measure(&tree, &packs[*p].symbol));
+            }
+        });
+        let (summary, _) = timed(&|| {
+            for (p, path, text) in &mine {
+                drop(tx0_rule::summarize(&packs[*p], path, text));
+            }
+        });
+        println!(
+            "  measures {} ms summaries {} ms (each beyond parsing)",
+            measure.saturating_sub(parse),
+            summary.saturating_sub(parse)
+        );
+    }
 }
 
 /// The processor time of this process in milliseconds, on Linux.

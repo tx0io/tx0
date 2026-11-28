@@ -32,11 +32,10 @@
 //! a property name. A direct `eval` can add variables to a sloppy function, which is not
 //! modelled.
 
-use std::collections::HashMap;
 use std::rc::Rc;
 
 use tx0_rule::Context;
-use tx0_syntax::{Element, NodeId, SyntaxNode, SyntaxToken, SyntaxTree, TokenId};
+use tx0_syntax::{Element, NameId, Names, NodeId, ScopeTable, SyntaxNode, SyntaxToken, SyntaxTree, TokenId};
 use tx0_ts::kind::{
     ARRAY_EXPR, ARRAY_PATTERN, ARROW_FUNCTION, AS_EXPR, AS_KW, ASSIGN_EXPR, AWAIT_KW, BINDING_ELEMENT, BLOCK,
     BREAK_STMT, CALL_SIGNATURE, CASE_CLAUSE, CATCH_CLAUSE, CLASS_BODY, CLASS_DECL, CLASS_EXPR,
@@ -543,8 +542,11 @@ struct Collector<'a> {
     tree: &'a SyntaxTree,
     scopes: Vec<ScopeRecord>,
     regions: Vec<Region>,
-    /// The scope of each region yet to be entered, by its first node.
-    starts: HashMap<u32, u32>,
+    /// The regions yet to be entered, as their first node and scope, the next one last.
+    /// Regions are noted for the children of the node being visited, and every node noted
+    /// earlier and not yet reached comes after that node's subtree, so pushing the
+    /// children last first keeps the stack in order.
+    starts: Vec<(u32, u32)>,
     bound: Vec<Bound<'a>>,
     uses: Vec<Use<'a>>,
     /// The node ranges of the bodies of `with` statements.
@@ -557,7 +559,7 @@ impl<'a> Collector<'a> {
             tree,
             scopes: Vec::new(),
             regions: Vec::new(),
-            starts: HashMap::new(),
+            starts: Vec::new(),
             bound: Vec::new(),
             uses: Vec::new(),
             with_bodies: Vec::new(),
@@ -575,7 +577,8 @@ impl<'a> Collector<'a> {
                 open.pop();
             }
             let parent = open[open.len() - 1];
-            if let Some(scope) = self.starts.remove(&id) {
+            if let Some(&(_, scope)) = self.starts.last().filter(|(start, _)| *start == id) {
+                self.starts.pop();
                 open.push(index_u32(self.regions.len()));
                 self.regions.push(Region { start: id, end: self.end(node), scope, parent: Some(parent) });
             }
@@ -606,9 +609,9 @@ impl<'a> Collector<'a> {
     /// Makes the subtrees of the children of `node` for which `pick` holds regions of
     /// `scope`.
     fn regions_of(&mut self, node: SyntaxNode<'a>, scope: u32, pick: impl Fn(SyntaxNode<'a>) -> bool) {
-        for child in node.children().filter(|c| pick(*c)) {
-            self.starts.insert(child.id().0, scope);
-        }
+        let first = self.starts.len();
+        self.starts.extend(node.children().filter(|c| pick(*c)).map(|c| (c.id().0, scope)));
+        self.starts[first..].reverse();
     }
 
     /// Notes what a node declares and uses, and returns the scope it opens if that scope
@@ -998,8 +1001,10 @@ impl<'a> Collector<'a> {
     }
 
     fn resolve(self) -> Resolution {
-        let mut vars: HashMap<(u32, &'a [u8]), u32> = HashMap::new();
-        let mut spaces: Vec<u8> = Vec::new();
+        // Names are numbered once; variables are then found through a list per name, which
+        // usually has one entry, instead of a map keyed by scope and text.
+        let mut names = Names::new();
+        let mut table = ScopeTable::default();
         let mut records = Vec::new();
         let mut bindings = Vec::new();
         // Own names of function and class expressions last, so that they only declare a
@@ -1007,16 +1012,18 @@ impl<'a> Collector<'a> {
         let ordered =
             self.bound.iter().filter(|b| !b.own_name).chain(self.bound.iter().filter(|b| b.own_name));
         for bound in ordered {
-            let name = bound.name.text();
-            if bound.own_name && vars.contains_key(&(bound.scope, name)) {
+            let name = names.intern(bound.name.text());
+            let found = table.find(bound.scope, name);
+            if bound.own_name && found.is_some() {
                 continue;
             }
-            let var = *vars.entry((bound.scope, name)).or_insert_with(|| {
+            let var = found.unwrap_or_else(|| {
                 records.push(VarRecord { scope: bound.scope, name: bound.name.id(), spaces: 0 });
-                spaces.push(0);
-                index_u32(records.len() - 1)
+                let var = index_u32(records.len() - 1);
+                table.add(bound.scope, name, var);
+                var
             });
-            spaces[var as usize] |= bound.kind.spaces();
+            records[var as usize].spaces |= bound.kind.spaces();
             bindings.push(BindingRecord {
                 var,
                 kind: bound.kind,
@@ -1032,29 +1039,27 @@ impl<'a> Collector<'a> {
                 records[binding.var as usize].name = binding.name;
             }
         }
-        let mut refs: Vec<RefRecord> = self
-            .uses
-            .iter()
-            .filter(|u| u.access == Access::Declaration || !self.in_with(u.token))
-            .filter_map(|u| {
-                let target = self.lookup(&vars, &spaces, u.scope, u.token.text(), u.spaces)?;
-                Some(RefRecord { token: u.token.id(), target, access: u.access })
-            })
-            .collect();
+        let mut refs: Vec<RefRecord> = Vec::with_capacity(self.uses.len());
+        refs.extend(
+            self.uses
+                .iter()
+                .filter(|u| u.access == Access::Declaration || !self.in_with(u.token))
+                .filter_map(|u| {
+                    let text = u.token.text();
+                    let target = self.lookup(&table, &records, names.get(text), text, u.scope, u.spaces)?;
+                    Some(RefRecord { token: u.token.id(), target, access: u.access })
+                }),
+        );
         refs.sort_by_key(|r| r.token);
         refs.dedup_by_key(|r| r.token);
-        let mut by_var: Vec<u32> =
-            (0..index_u32(refs.len())).filter(|&i| matches!(refs[i as usize].target, Ref::Var(_))).collect();
-        by_var.sort_by_key(|&i| match refs[i as usize].target {
-            Ref::Var(var) => (var, refs[i as usize].token),
-            Ref::Global(_) => (u32::MAX, refs[i as usize].token),
-        });
-        for (record, spaces) in records.iter_mut().zip(&spaces) {
-            record.spaces = *spaces;
-        }
-        let mut by_name: Vec<u32> = (0..index_u32(records.len())).collect();
-        by_name
-            .sort_by_key(|&v| (records[v as usize].scope, self.tree.token(records[v as usize].name).text()));
+        let by_var = refs_by_var(&refs, records.len());
+        // Each variable has its own scope and name, so the keys are distinct and an unstable
+        // sort gives the same order; the texts are looked up once, not per comparison.
+        let mut keyed: Vec<(u32, &[u8], u32)> = (0..index_u32(records.len()))
+            .map(|v| (records[v as usize].scope, self.tree.token(records[v as usize].name).text(), v))
+            .collect();
+        keyed.sort_unstable();
+        let by_name: Vec<u32> = keyed.into_iter().map(|(_, _, v)| v).collect();
         Resolution {
             scopes: self.scopes,
             regions: self.regions,
@@ -1075,28 +1080,58 @@ impl<'a> Collector<'a> {
         self.with_bodies.iter().any(|&(start, end)| (start..end).contains(&node))
     }
 
-    /// What `name` refers to when looked up among `wanted` spaces in `scope`.
+    /// What the name `text`, numbered `name` if anything declares it, refers to when looked
+    /// up among `wanted` spaces in `scope`.
     fn lookup(
         &self,
-        vars: &HashMap<(u32, &'a [u8]), u32>,
-        spaces: &[u8],
+        table: &ScopeTable,
+        records: &[VarRecord],
+        name: Option<NameId>,
+        text: &[u8],
         scope: u32,
-        name: &'a [u8],
         wanted: u8,
     ) -> Option<Ref> {
-        let mut current = Some(scope);
-        while let Some(id) = current {
-            if let Some(&var) = vars.get(&(id, name)).filter(|&&v| spaces[v as usize] & wanted != 0) {
-                return Some(Ref::Var(var));
+        if let Some(name) = name {
+            let mut current = Some(scope);
+            while let Some(id) = current {
+                if let Some(var) = table.find(id, name)
+                    && records[var as usize].spaces & wanted != 0
+                {
+                    return Some(Ref::Var(var));
+                }
+                current = self.scopes[id as usize].parent;
             }
-            current = self.scopes[id as usize].parent;
         }
         if wanted & VALUE == 0 {
             return None;
         }
-        let global = GLOBALS.binary_search_by(|g| g.as_bytes().cmp(name)).ok()?;
+        let global = GLOBALS.binary_search_by(|g| g.as_bytes().cmp(text)).ok()?;
         Some(Ref::Global(GLOBALS[global]))
     }
+}
+
+/// The positions in `refs` of the references to variables, ordered by variable and, within
+/// a variable, by token. `refs` is ordered by token, so placing each reference in the bucket
+/// of its variable, in order, gives that order in one pass.
+fn refs_by_var(refs: &[RefRecord], vars: usize) -> Vec<u32> {
+    let mut starts = vec![0u32; vars + 1];
+    for r in refs {
+        if let Ref::Var(var) = r.target {
+            starts[var as usize + 1] += 1;
+        }
+    }
+    for v in 1..starts.len() {
+        starts[v] += starts[v - 1];
+    }
+    let mut by_var = vec![0u32; starts[vars] as usize];
+    for (i, r) in (0u32..).zip(refs) {
+        if let Ref::Var(var) = r.target {
+            let slot = &mut starts[var as usize];
+            by_var[*slot as usize] = i;
+            *slot += 1;
+        }
+    }
+    by_var
 }
 
 /// Whether a `NAME_REF` names a type: the base type of an `implements` clause or of an

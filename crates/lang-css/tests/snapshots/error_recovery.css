@@ -1,0 +1,8 @@
+a { color: red
+b { color: blue; }
+}
+.c { width: 10px; ) }
+// not a comment in CSS
+.d { margin: 0; }
+"unterminated
+.e { padding: 0 }

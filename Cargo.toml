@@ -32,6 +32,12 @@ tx0-diagnostics = { path = "crates/diagnostics" }
 tx0-fingerprint = { path = "crates/fingerprint" }
 tx0-format = { path = "crates/format" }
 tx0-go = { path = "crates/lang-go" }
+tx0-html = { path = "crates/lang-html" }
+tx0-html-rules = { path = "crates/rules-html" }
+tx0-css = { path = "crates/lang-css" }
+tx0-css-rules = { path = "crates/rules-css" }
+tx0-xml = { path = "crates/lang-xml" }
+tx0-xml-rules = { path = "crates/rules-xml" }
 tx0-go-rules = { path = "crates/rules-go" }
 tx0-index = { path = "crates/index" }
 tx0-metrics = { path = "crates/metrics" }
@@ -55,6 +61,8 @@ tx0-rule = { path = "crates/rule" }
 tx0-rust = { path = "crates/lang-rust" }
 tx0-rust-rules = { path = "crates/rules-rust" }
 tx0-secrets-rules = { path = "crates/rules-secrets" }
+tx0-sql = { path = "crates/lang-sql" }
+tx0-sql-rules = { path = "crates/rules-sql" }
 tx0-store = { path = "crates/store" }
 tx0-taint = { path = "crates/taint" }
 tx0-sys = { path = "crates/sys" }
