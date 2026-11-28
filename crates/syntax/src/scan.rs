@@ -58,6 +58,160 @@ impl ByteSet {
     }
 }
 
+/// A table of keywords, built at compile time, that finds the keyword spelled by a word
+/// with one hash and one comparison.
+///
+/// The hash mixes the length and four bytes of the word into an index of a table with 1024
+/// slots; the multiplier is searched at compile time so that no two keywords share a slot.
+/// The comparison loads the word as two possibly overlapping integers of a size fixed by its
+/// length, so that no word, however long, costs a byte-by-byte comparison.
+#[derive(Clone, Copy, Debug)]
+pub struct Keywords<const K: usize> {
+    /// For each slot, one more than the index of its keyword, or zero.
+    slots: [u8; SLOTS],
+    words: [KeywordEntry; K],
+    multiplier: u64,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct KeywordEntry {
+    head: u64,
+    tail: u64,
+    len: u8,
+    kind: crate::SyntaxKind,
+}
+
+const SLOTS: usize = 1024;
+/// Longest keyword the table holds.
+const LONGEST: usize = 16;
+
+impl<const K: usize> Keywords<K> {
+    /// # Panics
+    ///
+    /// At compile time, if there are more than 255 keywords, a keyword is empty or longer
+    /// than 16 bytes, or no multiplier separates them.
+    #[must_use]
+    #[allow(clippy::cast_possible_truncation)]
+    pub const fn new(list: [(&[u8], crate::SyntaxKind); K]) -> Self {
+        assert!(K < 256, "at most 255 keywords");
+        let empty = KeywordEntry { head: 0, tail: 0, len: 0, kind: crate::SyntaxKind::EOF };
+        let mut words = [empty; K];
+        let mut i = 0;
+        while i < K {
+            let word = list[i].0;
+            assert!(!word.is_empty() && word.len() <= LONGEST, "keywords have 1 to 16 bytes");
+            let (head, tail) = head_tail(word);
+            words[i] = KeywordEntry { head, tail, len: word.len() as u8, kind: list[i].1 };
+            i += 1;
+        }
+        let mut multiplier: u64 = 0x9e37_79b9_7f4a_7c15;
+        let mut attempts = 0;
+        loop {
+            let mut slots = [0u8; SLOTS];
+            let mut ok = true;
+            let mut i = 0;
+            while i < K {
+                let slot = slot_of(hash_key(list[i].0), multiplier);
+                if slots[slot] != 0 {
+                    ok = false;
+                    break;
+                }
+                slots[slot] = (i + 1) as u8;
+                i += 1;
+            }
+            if ok {
+                return Self { slots, words, multiplier };
+            }
+            attempts += 1;
+            assert!(attempts < 100_000, "no multiplier separates the keywords");
+            multiplier = multiplier.wrapping_add(0x2545_f491_4f6c_dd1d) | 1;
+        }
+    }
+
+    /// The kind of the keyword spelled `word`, if it is one.
+    #[must_use]
+    #[inline]
+    pub fn get(&self, word: &[u8]) -> Option<crate::SyntaxKind> {
+        if word.is_empty() || word.len() > LONGEST {
+            return None;
+        }
+        let index = self.slots[slot_of(hash_key(word), self.multiplier)];
+        let entry = self.words.get(usize::from(index).wrapping_sub(1))?;
+        let (head, tail) = loaded_head_tail(word);
+        (usize::from(entry.len) == word.len() && entry.head == head && entry.tail == tail)
+            .then_some(entry.kind)
+    }
+}
+
+/// The length and four bytes of a nonempty word, as one integer.
+#[inline]
+const fn hash_key(word: &[u8]) -> u64 {
+    let len = word.len();
+    (word[0] as u64)
+        | (word[len - 1] as u64) << 8
+        | (word[len / 2] as u64) << 16
+        | (word[len.saturating_sub(2)] as u64) << 24
+        | (len as u64) << 32
+}
+
+#[inline]
+#[allow(clippy::cast_possible_truncation)]
+const fn slot_of(key: u64, multiplier: u64) -> usize {
+    (key.wrapping_mul(multiplier) >> (64 - SLOTS.trailing_zeros())) as usize
+}
+
+/// The first and the last bytes of a word of 1 to 16 bytes, as two integers of the largest
+/// size of 1, 2, 4 or 8 bytes that fits the word, so that together they cover it.
+#[inline]
+const fn head_tail(word: &[u8]) -> (u64, u64) {
+    let len = word.len();
+    let size = if len >= 8 {
+        8
+    } else if len >= 4 {
+        4
+    } else if len >= 2 {
+        2
+    } else {
+        1
+    };
+    (load_le(word, 0, size), load_le(word, len - size, size))
+}
+
+/// [`head_tail`] with whole loads, outside constant evaluation.
+#[inline]
+fn loaded_head_tail(word: &[u8]) -> (u64, u64) {
+    fn load<const N: usize>(bytes: &[u8]) -> [u8; N] {
+        bytes.first_chunk::<N>().copied().unwrap_or([0; N])
+    }
+    let len = word.len();
+    match len {
+        8.. => (u64::from_le_bytes(load(word)), u64::from_le_bytes(load(&word[len - 8..]))),
+        4.. => (u32::from_le_bytes(load(word)).into(), u32::from_le_bytes(load(&word[len - 4..])).into()),
+        2.. => (u16::from_le_bytes(load(word)).into(), u16::from_le_bytes(load(&word[len - 2..])).into()),
+        _ => (word.first().copied().unwrap_or(0).into(), word.first().copied().unwrap_or(0).into()),
+    }
+}
+
+/// `size` bytes of `word` from `at` as a little-endian integer.
+#[inline]
+const fn load_le(word: &[u8], at: usize, size: usize) -> u64 {
+    match size {
+        8 => u64::from_le_bytes([
+            word[at],
+            word[at + 1],
+            word[at + 2],
+            word[at + 3],
+            word[at + 4],
+            word[at + 5],
+            word[at + 6],
+            word[at + 7],
+        ]),
+        4 => u32::from_le_bytes([word[at], word[at + 1], word[at + 2], word[at + 3]]) as u64,
+        2 => u16::from_le_bytes([word[at], word[at + 1]]) as u64,
+        _ => word[at] as u64,
+    }
+}
+
 /// The end of the run of spaces and tabs that starts at `from`. Indentation makes these
 /// runs long, so eight bytes are tested at a time: a byte of the word is a blank when it
 /// equals a space or a tab, which [`zero_bytes`] tells exactly for every byte.
@@ -141,7 +295,8 @@ fn zero_bytes(x: u64) -> u64 {
 
 #[cfg(test)]
 mod tests {
-    use super::{ByteSet, blank_run, find_any3, find_byte};
+    use super::{ByteSet, Keywords, blank_run, find_any3, find_byte};
+    use crate::SyntaxKind;
 
     const WORD: ByteSet = ByteSet::word(b"$");
 
@@ -201,6 +356,42 @@ mod tests {
                 .map(|i| from + i);
             assert_eq!(find_any3(needles, text, from), expected, "from {from}");
         }
+    }
+
+    #[test]
+    fn keywords_are_found_and_other_words_are_not() {
+        const WORDS: [&[u8]; 9] = [
+            b"a",
+            b"if",
+            b"for",
+            b"else",
+            b"while",
+            b"return",
+            b"function",
+            b"instanceof",
+            b"x_longest_word_17b",
+        ];
+        static TABLE: Keywords<8> = Keywords::new([
+            (b"a", SyntaxKind::new(10)),
+            (b"if", SyntaxKind::new(11)),
+            (b"for", SyntaxKind::new(12)),
+            (b"else", SyntaxKind::new(13)),
+            (b"while", SyntaxKind::new(14)),
+            (b"return", SyntaxKind::new(15)),
+            (b"function", SyntaxKind::new(16)),
+            (b"instanceof", SyntaxKind::new(17)),
+        ]);
+        for (i, word) in WORDS.iter().enumerate().take(8) {
+            assert_eq!(TABLE.get(word), Some(SyntaxKind::new(10 + u16::try_from(i).unwrap())));
+        }
+        for word in
+            [&b""[..], b"b", b"i", b"iff", b"fo", b"Else", b"whilst", b"returns", b"functio", WORDS[8]]
+        {
+            assert_eq!(TABLE.get(word), None, "{}", String::from_utf8_lossy(word));
+        }
+        // Words that differ only inside, beyond the bytes the hash looks at.
+        assert_eq!(TABLE.get(b"funXtion"), None);
+        assert_eq!(TABLE.get(b"instXnceof"), None);
     }
 
     #[test]
