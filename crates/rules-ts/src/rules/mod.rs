@@ -143,6 +143,7 @@ mod wrong_loop_direction;
 
 // Maintainability, conventions and security patterns.
 mod a11y;
+mod angular;
 mod anonymous_default_export;
 mod apply_for_spread;
 mod arguments_object;
@@ -271,6 +272,7 @@ mod undefined_initializer;
 mod unread_private_member;
 mod var_redeclared;
 mod variable_naming;
+mod vue;
 mod weak_key_size;
 mod weak_tls_version;
 mod world_writable_mode;
@@ -284,10 +286,12 @@ mod active_descendant_not_focusable;
 mod alt_text_says_image;
 mod aria_on_hidden_element;
 mod aria_value_mismatch;
+mod arrow_option_uses_this;
 mod asks_device_permission;
 mod assertion_compares_value_to_itself;
 mod assertion_outside_test;
 mod async_callback_in_throw_assertion;
+mod async_computed;
 mod async_describe_callback;
 mod async_effect_callback;
 mod awaited_sync_query;
@@ -296,13 +300,17 @@ mod bare_program_name;
 mod button_without_type;
 mod cdn_asset_without_hash;
 mod children_prop;
+mod class_style_vue_component;
 mod click_without_key_handler;
 mod code_after_done;
 mod combined_assertion;
 mod comparison_wrapped_in_matcher;
+mod component_data_object;
 mod component_defined_in_render;
+mod component_field_clash;
 mod component_function_reads_this;
 mod component_name_not_pascal_case;
+mod computed_with_side_effect;
 mod content_role_on_control;
 mod data_attribute_via_get_attribute;
 mod debounce_recreated_each_render;
@@ -314,7 +322,9 @@ mod duplicate_test_table_row;
 mod duplicate_test_title;
 mod early_return_in_test;
 mod effect_without_dependencies_sets_state;
+mod emit_without_declaration;
 mod empty_heading;
+mod empty_lifecycle_hook;
 mod empty_link;
 mod empty_test_title;
 mod expect_without_matcher;
@@ -337,6 +347,8 @@ mod hook_in_plain_function;
 mod hover_handler_without_focus;
 mod html_without_lang;
 mod img_without_alt;
+mod input_public_name_differs;
+mod inputs_metadata_property;
 mod interactive_role_not_focusable;
 mod interactive_role_on_content_element;
 mod interpolated_inline_snapshot;
@@ -348,6 +360,8 @@ mod label_without_control;
 mod large_request_body_limit;
 mod legacy_browser_sql_store;
 mod legacy_dom_insertion;
+mod lifecycle_hook_in_service;
+mod lifecycle_hook_without_interface;
 mod link_used_as_button;
 mod literal_only_assertion;
 mod lodash_native_equivalent;
@@ -357,12 +371,20 @@ mod memoize_ignores_extra_arguments;
 mod mnemonic_phrase_literal;
 mod mock_call_not_at_top_level;
 mod negated_assertion_with_detail;
+mod non_standalone_component;
 mod number_before_jsx_and;
 mod object_without_fallback;
 mod obsolete_node_call;
+mod output_on_prefix;
+mod output_public_name_differs;
+mod output_shadows_dom_event;
+mod outputs_metadata_property;
 mod oversized_test_timeout;
+mod pipe_missing_interface;
 mod polyfill_import;
 mod positive_tab_index;
+mod prop_mutation;
+mod props_destructured_in_setup;
 mod proxy_forwards_client_ip;
 mod public_temp_path;
 mod pure_component_update_check;
@@ -370,9 +392,12 @@ mod query_presence_mismatch;
 mod quiet_network_wait;
 mod random_key;
 mod react_api_gone_in_v19;
+mod ref_used_without_value;
+mod ref_without_type;
 mod remove_through_parent;
 mod render_result_used;
 mod render_without_return;
+mod required_prop_with_default;
 mod role_instead_of_element;
 mod role_missing_required_state;
 mod role_repeats_implicit;
@@ -387,6 +412,7 @@ mod snapshot_in_wait_for;
 mod state_set_during_render;
 mod state_set_to_itself;
 mod state_setter_naming;
+mod state_write_in_updated_hook;
 mod template_autoescape_off;
 mod template_compiled_from_variable;
 mod test_checks_nothing;
@@ -403,9 +429,12 @@ mod unsafe_referrer_policy;
 mod unsafe_will_lifecycle;
 mod unstable_context_value;
 mod untitled_iframe;
+mod untyped_props;
 mod unused_component_method;
 mod upload_without_size_limit;
 mod video_without_captions;
+mod vue_mixins_option;
+mod vue_prop_type_as_string;
 mod wait_for_instead_of_find;
 mod whole_library_import;
 
@@ -731,7 +760,7 @@ fn style() -> Vec<Box<dyn Rule>> {
 
 /// The rules for frameworks, test libraries, accessibility and further patterns, by family.
 fn frameworks() -> Vec<Box<dyn Rule>> {
-    [accessibility(), react(), tests(), libraries(), web()].into_iter().flatten().collect()
+    [accessibility(), react(), tests(), libraries(), web(), vue(), angular()].into_iter().flatten().collect()
 }
 
 /// Accessibility of HTML elements written in JSX: text alternatives, roles, states, labels and keyboard use.
@@ -892,6 +921,45 @@ fn web() -> Vec<Box<dyn Rule>> {
         Box::new(absolute_import_path::AbsoluteImportPath::new()),
         Box::new(obsolete_node_call::ObsoleteNodeCall::new()),
         Box::new(polyfill_import::PolyfillImport::new()),
+    ]
+}
+
+/// Vue components written with the options API and the composition API.
+fn vue() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(required_prop_with_default::RequiredPropWithDefault::new()),
+        Box::new(prop_mutation::PropMutation::new()),
+        Box::new(untyped_props::UntypedProps::new()),
+        Box::new(emit_without_declaration::EmitWithoutDeclaration::new()),
+        Box::new(async_computed::AsyncComputed::new()),
+        Box::new(computed_with_side_effect::ComputedWithSideEffect::new()),
+        Box::new(ref_used_without_value::RefUsedWithoutValue::new()),
+        Box::new(vue_prop_type_as_string::VuePropTypeAsString::new()),
+        Box::new(component_field_clash::ComponentFieldClash::new()),
+        Box::new(class_style_vue_component::ClassStyleVueComponent::new()),
+        Box::new(vue_mixins_option::VueMixinsOption::new()),
+        Box::new(state_write_in_updated_hook::StateWriteInUpdatedHook::new()),
+        Box::new(ref_without_type::RefWithoutType::new()),
+        Box::new(component_data_object::ComponentDataObject::new()),
+        Box::new(props_destructured_in_setup::PropsDestructuredInSetup::new()),
+        Box::new(arrow_option_uses_this::ArrowOptionUsesThis::new()),
+    ]
+}
+
+/// Angular components, directives, pipes and services: lifecycle hooks, inputs and outputs.
+fn angular() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(empty_lifecycle_hook::EmptyLifecycleHook::new()),
+        Box::new(lifecycle_hook_without_interface::LifecycleHookWithoutInterface::new()),
+        Box::new(pipe_missing_interface::PipeMissingInterface::new()),
+        Box::new(input_public_name_differs::InputPublicNameDiffers::new()),
+        Box::new(output_public_name_differs::OutputPublicNameDiffers::new()),
+        Box::new(inputs_metadata_property::InputsMetadataProperty::new()),
+        Box::new(outputs_metadata_property::OutputsMetadataProperty::new()),
+        Box::new(output_shadows_dom_event::OutputShadowsDomEvent::new()),
+        Box::new(output_on_prefix::OutputOnPrefix::new()),
+        Box::new(lifecycle_hook_in_service::LifecycleHookInService::new()),
+        Box::new(non_standalone_component::NonStandaloneComponent::new()),
     ]
 }
 /// Metadata of a rule in the `tx0/ts` package, at version 1 and without parameters.

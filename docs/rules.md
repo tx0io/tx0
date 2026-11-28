@@ -454,9 +454,11 @@ finds and why it is precise.
 | `tx0/ts:absolute-import-path` | default | warning | bug | a module is imported by an absolute path of one machine, such as `/home/...` or `C:\...` |
 | `tx0/ts:accessor-recursion` | default | error | bug | a getter reads or a setter writes its own property, which recurses without end |
 | `tx0/ts:action-in-wait-for` | default | warning | bug | a callback of `waitFor` fires events, which it repeats every time it retries |
+| `tx0/ts:arrow-option-uses-this` | default | warning | bug | a Vue option is an arrow function that uses `this`, which is not the component there |
 | `tx0/ts:assertion-compares-value-to-itself` | default | warning | bug | an assertion compares a value with itself, so it always passes |
 | `tx0/ts:assertion-outside-test` | default | warning | bug | an assertion runs in the body of a suite or at the top of a test file, outside any test |
 | `tx0/ts:async-callback-in-throw-assertion` | default | warning | bug | `toThrow` is given an async function, whose errors become a rejected promise instead of a throw |
+| `tx0/ts:async-computed` | default | warning | bug | a Vue computed property is an async function, so its value is a promise |
 | `tx0/ts:async-describe-callback` | default | warning | bug | a suite callback is async, but suites are collected synchronously |
 | `tx0/ts:async-effect-callback` | default | warning | bug | an effect is given an async function, so it returns a promise where React expects a cleanup function |
 | `tx0/ts:async-foreach-callback` | default | warning | bug | an async function passed to `forEach` runs without anyone awaiting its promise |
@@ -466,6 +468,8 @@ finds and why it is precise.
 | `tx0/ts:callback-over-holes` | default | warning | bug | an array method's callback is never run on the empty slots of `Array(n)` |
 | `tx0/ts:case-with-logical-operator` | default | warning | bug | a `case` label combines values with `||`, `&&` or `,`, so it matches only one of them |
 | `tx0/ts:code-after-done` | default | warning | bug | a test runs code after calling `done`, which may run after the test is over |
+| `tx0/ts:component-data-object` | default | warning | bug | a Vue component's `data` is an object instead of a function, so all its instances share one state |
+| `tx0/ts:component-field-clash` | default | warning | bug | a Vue component defines the same name in two of `props`, `data`, `computed`, `methods` and `setup` |
 | `tx0/ts:constant-binary-expression` | default | warning | bug | an operation has the same outcome whatever the values involved |
 | `tx0/ts:delete-variable` | default | warning | bug | `delete` is applied to a variable, which it cannot remove |
 | `tx0/ts:derived-constructor-super` | default | error | bug | a constructor uses `this` before `super(...)`, omits it in a derived class or calls it without a parent |
@@ -493,6 +497,7 @@ finds and why it is precise.
 | `tx0/ts:impossible-length-check` | default | warning | bug | a length or size is tested for being at least 0, which always holds |
 | `tx0/ts:interpolated-inline-snapshot` | default | warning | bug | an inline snapshot is written as a template with substitutions, which the snapshot updater cannot keep |
 | `tx0/ts:invalid-button-type` | default | warning | bug | a `<button>` has a `type` other than `button`, `submit` or `reset` |
+| `tx0/ts:lifecycle-hook-in-service` | default | warning | bug | a service or pipe defines a component lifecycle hook that Angular never calls on it |
 | `tx0/ts:literal-only-assertion` | default | warning | bug | an assertion checks a literal against a literal, so its outcome never depends on the code under test |
 | `tx0/ts:loop-update-mismatch` | default | warning | bug | a `for` loop's update changes a variable that its condition does not read |
 | `tx0/ts:loss-of-precision` | default | warning | bug | a number literal has more precision than a double holds |
@@ -511,14 +516,17 @@ finds and why it is precise.
 | `tx0/ts:pattern-binds-nothing` | default | warning | bug | an empty `{}` or `[]` in a declaration binds no name |
 | `tx0/ts:promise-as-condition` | default | warning | bug | a condition tests the promise of an async call, which is always true |
 | `tx0/ts:promise-executor-return` | default | warning | bug | the executor of a promise returns a value, which does not settle the promise |
+| `tx0/ts:prop-mutation` | default | warning | bug | a Vue component assigns to one of its own props, which the parent overwrites on its next render |
 | `tx0/ts:pure-component-update-check` | default | warning | bug | a `PureComponent` defines `shouldComponentUpdate`, which replaces its own comparison |
 | `tx0/ts:random-key` | default | warning | bug | a list element's `key` is a random value or the time, which differs on every render |
 | `tx0/ts:read-only-assign` | default | error | bug | a constant or an imported binding is assigned, which throws when it runs |
+| `tx0/ts:ref-used-without-value` | default | warning | bug | a Vue ref is used in arithmetic or a comparison without `.value`, so the ref object is used instead of its value |
 | `tx0/ts:regex-never-matches` | default | warning | bug | a pattern contains `[]`, a set that no character fits |
 | `tx0/ts:regexp-bad-argument` | default | error | bug | `RegExp` is given a malformed pattern or unknown flags as literals, which throws |
 | `tx0/ts:relational-chain` | default | warning | bug | `a < b < c` compares the boolean result of `a < b` with `c` |
 | `tx0/ts:render-without-return` | default | warning | bug | the `render` method of a class component never returns, so it renders nothing |
 | `tx0/ts:repeated-jsx-attribute` | default | warning | bug | a JSX element sets the same attribute twice, and the first value is ignored |
+| `tx0/ts:required-prop-with-default` | default | warning | bug | a Vue prop is both required and given a default value, which can never be used |
 | `tx0/ts:return-skips-catch` | default | warning | bug | a promise returned from a `try` block without `await` escapes its `catch` and `finally` |
 | `tx0/ts:self-assignment` | default | warning | bug | a variable is assigned to itself |
 | `tx0/ts:self-import` | default | warning | smell | an import names the file it is written in |
@@ -526,6 +534,7 @@ finds and why it is precise.
 | `tx0/ts:snapshot-in-wait-for` | default | warning | bug | a snapshot is taken inside a callback of `waitFor`, which may write it several times |
 | `tx0/ts:state-set-during-render` | default | warning | bug | a component sets its own state unconditionally while it renders, which renders it again without end |
 | `tx0/ts:state-set-to-itself` | default | warning | bug | a state setter is called with the current value of its own state, which changes nothing |
+| `tx0/ts:state-write-in-updated-hook` | default | warning | bug | the `updated` hook of a Vue component assigns component state unconditionally, which renders again without end |
 | `tx0/ts:swapped-assign-operator` | default | warning | bug | `=+`, `=-` or `=!` is written where `+=`, `-=` or `!=` was likely meant |
 | `tx0/ts:test-table-without-rows` | default | warning | bug | a table of test cases is empty, so the tests it defines never run |
 | `tx0/ts:typeof-comparison` | default | warning | bug | the result of `typeof` is compared with a value it never has |
@@ -542,6 +551,7 @@ finds and why it is precise.
 | `tx0/ts:unthrown-error` | default | warning | bug | an error is created and dropped instead of thrown |
 | `tx0/ts:use-before-declaration` | default | error | bug | a `let`, `const` or class is used before its declaration runs, which throws |
 | `tx0/ts:useless-catch` | default | warning | smell | a `catch` clause only throws the error it caught again |
+| `tx0/ts:vue-prop-type-as-string` | default | warning | bug | a Vue prop's `type` is a string such as `"String"` instead of the constructor `String` |
 | `tx0/ts:wrong-loop-direction` | default | warning | bug | a loop steps its counter away from the bound of its condition |
 | `tx0/ts:access-key-attribute` | recommended | warning | smell | an element defines a keyboard shortcut with `accessKey` |
 | `tx0/ts:active-descendant-not-focusable` | recommended | warning | bug | an element names its active descendant with `aria-activedescendant` but cannot take focus |
@@ -570,6 +580,7 @@ finds and why it is precise.
 | `tx0/ts:comment-in-jsx-text` | recommended | warning | bug | text between JSX tags starts with `//` or `/*` and is rendered instead of being a comment |
 | `tx0/ts:component-defined-in-render` | recommended | warning | bug | a component is defined inside another component and rendered there, so it is new on every render |
 | `tx0/ts:component-function-reads-this` | recommended | warning | bug | a function component uses `this`, which is `undefined` in it |
+| `tx0/ts:computed-with-side-effect` | recommended | warning | bug | a Vue computed property changes component state while it is evaluated |
 | `tx0/ts:cond-assign` | recommended | warning | bug | a condition is an assignment, which may be a mistyped comparison |
 | `tx0/ts:conditional-hook-call` | recommended | warning | bug | a React hook is called only on some renders, behind a condition, loop or early return |
 | `tx0/ts:constructor-adds-nothing` | recommended | warning | smell | a constructor does only what the implicit one would |
@@ -590,10 +601,12 @@ finds and why it is precise.
 | `tx0/ts:duplicate-test-table-row` | recommended | warning | smell | a table of test cases lists the same row twice |
 | `tx0/ts:dynamic-scope-with` | recommended | warning | smell | names inside `with (obj)` resolve against an object at run time |
 | `tx0/ts:early-return-in-test` | recommended | warning | smell | a test returns early without a value, so it passes without checking anything |
+| `tx0/ts:emit-without-declaration` | recommended | warning | smell | a Vue component emits events without declaring them in `emits` |
 | `tx0/ts:empty-block` | recommended | warning | smell | a block is empty |
 | `tx0/ts:empty-catch` | recommended | warning | smell, cwe-390 | a `catch` block ignores the error without saying why |
 | `tx0/ts:empty-heading` | recommended | warning | bug | an `<h1>` to `<h6>` renders with nothing inside |
 | `tx0/ts:empty-import-list` | recommended | warning | smell | an import or re-export declaration lists no names |
+| `tx0/ts:empty-lifecycle-hook` | recommended | warning | smell | an Angular lifecycle hook has an empty body |
 | `tx0/ts:empty-link` | recommended | warning | bug | a link has no content, so assistive technology has nothing to announce for it |
 | `tx0/ts:endless-loop` | recommended | warning | bug | a loop with an always-true condition has no `break`, `return` or `throw` |
 | `tx0/ts:enum-value-clash` | recommended | warning | bug | two members of an enum have the same value, or the enum mixes numbers and strings |
@@ -616,6 +629,8 @@ finds and why it is precise.
 | `tx0/ts:html-without-lang` | recommended | warning | bug | the root `<html>` leaves out `lang`, so the language of the page is unknown |
 | `tx0/ts:img-without-alt` | recommended | warning | bug | an image element has no `alt` text, so assistive technology cannot describe it |
 | `tx0/ts:index-of-misuse` | recommended | warning | bug | `indexOf` is tested with `> 0`, which misses index 0, or searches for NaN, which it never finds |
+| `tx0/ts:input-public-name-differs` | recommended | warning | smell | an Angular input is bound under another name than its property |
+| `tx0/ts:inputs-metadata-property` | recommended | warning | smell | an Angular component or directive declares its inputs in the `inputs` list of its metadata |
 | `tx0/ts:interactive-role-not-focusable` | recommended | warning | bug | an element acts as a widget, with a role and a handler, but the keyboard cannot reach it |
 | `tx0/ts:interactive-role-on-content-element` | recommended | warning | bug | an element with a meaning of its own as content, such as a heading or list item, is given the role of a control |
 | `tx0/ts:interface-constructor-method` | recommended | warning | bug | an interface declares a method named `constructor` where a `new` signature was meant |
@@ -631,6 +646,7 @@ finds and why it is precise.
 | `tx0/ts:legacy-octal-escape` | recommended | warning | smell | a string uses a legacy octal escape or escapes a digit |
 | `tx0/ts:legacy-octal-number` | recommended | warning | smell | a number literal starts with `0` and another digit, which reads as octal |
 | `tx0/ts:legacy-ref-name` | recommended | warning | bug | a JSX `ref` is given as a plain name in quotes, which current React ignores |
+| `tx0/ts:lifecycle-hook-without-interface` | recommended | warning | smell | an Angular class defines a lifecycle hook without implementing its interface |
 | `tx0/ts:link-used-as-button` | recommended | warning | bug | a link without a real destination is used as a button through its click handler |
 | `tx0/ts:list-item-without-key` | recommended | warning | bug | a JSX element rendered as part of a list has no `key` |
 | `tx0/ts:literal-widening-assertion` | recommended | warning | smell | a literal is asserted with `as` to the primitive type it already has |
@@ -646,14 +662,20 @@ finds and why it is precise.
 | `tx0/ts:nesting-weighted-complexity` | recommended | warning | maintainability | a function's branches, weighted by how deeply they are nested, add up to more than the configured maximum |
 | `tx0/ts:object-without-fallback` | recommended | warning | bug | an `<object>` has neither content to fall back on nor a label |
 | `tx0/ts:obsolete-node-call` | recommended | warning | bug | code calls a Node API that Node has deprecated, such as `new Buffer()`, `url.parse` or `fs.exists` |
+| `tx0/ts:output-on-prefix` | recommended | warning | style | an Angular output is named with the prefix `on`, which templates reserve for handlers |
+| `tx0/ts:output-public-name-differs` | recommended | warning | smell | an Angular output is bound under another name than its property |
+| `tx0/ts:output-shadows-dom-event` | recommended | warning | bug | an Angular output has the name of a native DOM event such as `click` or `change` |
+| `tx0/ts:outputs-metadata-property` | recommended | warning | smell | an Angular component or directive declares its outputs in the `outputs` list of its metadata |
 | `tx0/ts:oversized-test-timeout` | recommended | warning | bug | a test timeout is set above the largest value timers accept, which Mocha takes to mean no timeout |
 | `tx0/ts:parameter-count` | recommended | warning | maintainability | a function takes more parameters than the configured maximum |
 | `tx0/ts:pattern-control-code` | recommended | warning | smell | a pattern matches a control code below U+0020 other than tab or a line break |
+| `tx0/ts:pipe-missing-interface` | recommended | warning | smell | an `@Pipe` class leaves `PipeTransform` out of its `implements` list |
 | `tx0/ts:pointless-final-jump` | recommended | warning | smell | a `return` or `continue` at the end of its body changes nothing |
 | `tx0/ts:positive-tab-index` | recommended | warning | bug | an element has a `tabIndex` above 0, which moves it ahead of the page order |
 | `tx0/ts:post-message-any-origin` | recommended | warning | security, cwe-345 | `postMessage` sends data to whatever origin the target window has, with `"*"` |
 | `tx0/ts:predictable-secret` | recommended | warning | security, cwe-338 | `Math.random` produces a value that is named as a token, password or other secret |
 | `tx0/ts:private-key-literal` | recommended | warning | security, cwe-321 | a string literal contains a PEM private key |
+| `tx0/ts:props-destructured-in-setup` | recommended | warning | bug | the props of a Vue component are destructured in `setup`, so the variables stop following the props |
 | `tx0/ts:proxy-forwards-client-ip` | recommended | warning | security | a proxy is configured to forward the client's IP address to the server behind it |
 | `tx0/ts:public-temp-path` | recommended | warning | security | a file is created at a fixed path in a shared temporary directory such as `/tmp` |
 | `tx0/ts:query-presence-mismatch` | recommended | warning | bug | a Testing Library query that throws or returns `null` is used against the kind of presence check it cannot serve |
@@ -696,6 +718,7 @@ finds and why it is precise.
 | `tx0/ts:unsafe-will-lifecycle` | recommended | warning | bug | a class component defines `componentWillMount`, `componentWillReceiveProps` or `componentWillUpdate` |
 | `tx0/ts:unstable-context-value` | recommended | warning | performance | a context provider is given a new object, array or function on every render |
 | `tx0/ts:untitled-iframe` | recommended | warning | bug | an `<iframe>` has no title that tells assistive technology what it shows |
+| `tx0/ts:untyped-props` | recommended | warning | smell | a Vue component lists its props as an array of names, without types |
 | `tx0/ts:unused-component-method` | recommended | warning | smell | a method of a class component is never called or passed anywhere in the file |
 | `tx0/ts:unused-import` | recommended | warning | smell | an imported name is never used in the file |
 | `tx0/ts:unused-local` | recommended | warning | smell | a local variable, function or class is declared but never read |
@@ -728,6 +751,7 @@ finds and why it is precise.
 | `tx0/ts:chained-assignment` | strict | warning | style | the value of an assignment or declaration is another assignment |
 | `tx0/ts:class-member-count` | strict | warning | maintainability | a class declares more members than the configured maximum |
 | `tx0/ts:class-naming` | strict | warning | style | a class or type name does not follow the configured case style |
+| `tx0/ts:class-style-vue-component` | strict | warning | smell | a class decorator package made for Vue 2 is imported |
 | `tx0/ts:click-without-key-handler` | strict | warning | bug | an element that is not a control reacts to clicks but not to the keyboard |
 | `tx0/ts:collapsible-if` | strict | warning | style | an if statement without else is the only statement of another |
 | `tx0/ts:combined-assertion` | strict | warning | smell | one assertion checks several conditions joined with `&&`, so a failure does not say which one |
@@ -790,6 +814,7 @@ finds and why it is precise.
 | `tx0/ts:new-on-lowercase-name` | strict | warning | style | `new` is applied to a name starting with a lower-case letter |
 | `tx0/ts:no-var` | strict | warning | style | a variable is declared with `var` |
 | `tx0/ts:node-builtin-without-protocol` | strict | warning | style | a module that Node has built in is loaded by its bare name, without `node:` |
+| `tx0/ts:non-standalone-component` | strict | warning | smell | an Angular class sets `standalone: false` and depends on an `NgModule` |
 | `tx0/ts:object-assign-copy` | strict | warning | style | `Object.assign` copies into an object literal where a spread would |
 | `tx0/ts:object-constructor-call` | strict | warning | style | an empty object is built by calling `Object` instead of writing `{}` |
 | `tx0/ts:object-shorthand` | strict | warning | style | an object property repeats the name of the variable that gives its value |
@@ -807,6 +832,7 @@ finds and why it is precise.
 | `tx0/ts:redundant-computed-key` | strict | warning | style | a computed property name is a literal written in brackets |
 | `tx0/ts:redundant-escape` | strict | warning | style | a backslash escapes a character that means the same without it |
 | `tx0/ts:redundant-return-await` | strict | warning | style | `return await` outside a `try` waits for a promise the async function would return anyway |
+| `tx0/ts:ref-without-type` | strict | warning | smell | a Vue `ref` is created without a type and without a value that gives one |
 | `tx0/ts:remove-through-parent` | strict | warning | style | a node is removed with `node.parentNode.removeChild(node)` where `node.remove()` does it |
 | `tx0/ts:require-in-module` | strict | warning | style | `require` loads a module in a file that uses `import` and `export` |
 | `tx0/ts:return-count` | strict | warning | maintainability | a function has more `return` statements than the configured maximum |
@@ -839,6 +865,7 @@ finds and why it is precise.
 | `tx0/ts:undefined-initializer` | strict | warning | style | a variable is declared with `undefined` as its initial value |
 | `tx0/ts:var-redeclared` | strict | warning | smell | the same name is declared twice with `var` in one function |
 | `tx0/ts:variable-naming` | strict | warning | style | a variable or parameter name does not follow the configured case style |
+| `tx0/ts:vue-mixins-option` | strict | warning | smell | a Vue component takes part of its behaviour from mixins |
 | `tx0/ts:wait-for-instead-of-find` | strict | warning | style | `waitFor` only retries a `getBy` query, which a `findBy` query does by itself |
 | `tx0/ts:whole-library-import` | strict | warning | performance | all of Lodash or Underscore is imported where single functions would do |
 
