@@ -12,12 +12,14 @@ pub mod counting;
 pub mod cpu;
 pub mod heap;
 pub mod map;
+pub mod path;
 pub mod process;
 #[cfg(unix)]
 pub mod pty;
 pub mod term;
 #[cfg(unix)]
 mod unix;
+pub mod usage;
 pub mod watch;
 
 pub use map::Map;

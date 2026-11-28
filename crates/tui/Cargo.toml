@@ -1,14 +1,11 @@
 [package]
 name = "tx0-tui"
-description = "Terminal user interfaces: cell buffers, minimal redraws, input parsing, layout and widgets."
+description = "Terminal emulation for tests, input parsing, color detection and Unicode widths."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
-
-[dependencies]
-tx0-sys.workspace = true
 
 [dev-dependencies]
 tx0-testkit.workspace = true

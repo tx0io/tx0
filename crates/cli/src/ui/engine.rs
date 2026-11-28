@@ -27,17 +27,10 @@ pub(crate) const POLL: Duration = Duration::from_secs(2);
 const FIRST_BATCH: usize = 256;
 const BATCH: usize = 4096;
 
-/// What the batches of a check add up to.
-struct Report {
-    checked: usize,
-    cached: usize,
-}
-
 use tx0_config::Tier;
 use tx0_diagnostics::suppress::Baseline;
 use tx0_diagnostics::{Finding, finding_ids};
 use tx0_index::{Index, Options, Scope};
-use tx0_sys::term::Waker;
 use tx0_sys::watch::{Event, Watcher};
 
 use crate::check::{BASELINE_FILE, CONFIG_FILE, Tree, checker, load_config};
@@ -103,6 +96,9 @@ pub(crate) enum Update {
         findings: Vec<Finding>,
         ids: Vec<String>,
         fresh: Vec<bool>,
+        /// Files checked so far, and in all.
+        done: usize,
+        of: usize,
     },
     /// The findings of some files replace theirs, with whether each is new and their ids.
     Files {
@@ -122,34 +118,28 @@ pub(crate) enum Update {
     Failed(String),
 }
 
-/// Starts the engine and the watcher. Every update is followed by a wake-up of `waker`.
+/// Starts the engine and the watcher. Updates go to `deliver`, on the engine's thread.
 pub(crate) fn spawn(
     target: Target,
     context: Context,
     tier: Option<Tier>,
-    waker: Waker,
-) -> (Sender<Request>, Receiver<Update>) {
+    deliver: impl Fn(Update) + Send + 'static,
+) -> Sender<Request> {
     let (requests, incoming) = channel();
-    let (outgoing, updates) = channel();
     let watcher_requests = requests.clone();
     let root = target.root.clone();
-    let watcher_waker = waker.clone();
-    thread::spawn(move || watch(&root, &watcher_requests, &watcher_waker));
+    thread::spawn(move || watch(&root, &watcher_requests));
     thread::spawn(move || {
-        let send = |update: Update| {
-            let _ = outgoing.send(update);
-            waker.wake();
-        };
-        if let Err(error) = serve(&target, &context, tier, &incoming, &send) {
-            send(Update::Failed(error.to_string()));
+        if let Err(error) = serve(&target, &context, tier, &incoming, &deliver) {
+            deliver(Update::Failed(error.to_string()));
         }
     });
-    (requests, updates)
+    requests
 }
 
 /// Watches the tree and turns batches of changes into requests. When the system cannot
 /// watch it, or `TX0_UI_POLL` asks for polling, says why and ends; the engine then polls.
-fn watch(root: &std::path::Path, requests: &Sender<Request>, waker: &Waker) {
+fn watch(root: &std::path::Path, requests: &Sender<Request>) {
     let options = Options::default();
     let mut scope = Scope::new(root, options);
     let started = if std::env::var_os("TX0_UI_POLL").is_some_and(|v| !v.is_empty() && v != "0") {
@@ -164,14 +154,12 @@ fn watch(root: &std::path::Path, requests: &Sender<Request>, waker: &Waker) {
         Ok(watcher) => watcher,
         Err(why) => {
             let _ = requests.send(Request::Watching(Err(why)));
-            waker.wake();
             return;
         }
     };
     if requests.send(Request::Watching(Ok(()))).is_err() {
         return;
     }
-    waker.wake();
     while let Ok(events) = watcher.wait() {
         let structural = events.iter().any(|event| match event {
             Event::Rescan => true,
@@ -191,7 +179,6 @@ fn watch(root: &std::path::Path, requests: &Sender<Request>, waker: &Waker) {
         if requests.send(Request::Changed { paths, structural }).is_err() {
             return;
         }
-        waker.wake();
     }
 }
 
@@ -487,17 +474,14 @@ impl Engine<'_> {
         }
         self.scope = Scope::new(root, Options::default());
         let files = self.files();
-        let (mut all, mut checked, mut cached) = (Vec::new(), 0, 0);
-        let mut done = 0;
+        let (mut all, mut checked, mut cached, mut done) = (Vec::new(), 0, 0, 0);
         while done < files.len() {
             // A small first batch to show something soon, then larger ones that keep every
             // thread busy.
-            let size = if send.is_none() {
-                files.len()
-            } else if done == 0 {
-                FIRST_BATCH
-            } else {
-                BATCH
+            let size = match (send, done) {
+                (None, _) => files.len(),
+                (Some(_), 0) => FIRST_BATCH,
+                (Some(_), _) => BATCH,
             };
             let batch = &files[done..(done + size).min(files.len())];
             done += batch.len();
@@ -506,17 +490,16 @@ impl Engine<'_> {
             found.extend(report.problems);
             tx0_diagnostics::sort_findings(&mut found);
             (checked, cached) = (checked + report.checked, cached + report.cached);
-            if let Some(send) = send.filter(|_| !found.is_empty() && done < files.len()) {
+            if let Some(send) = send.filter(|_| done < files.len()) {
                 let fresh = found.iter().map(|f| self.is_fresh(f)).collect();
                 let ids = finding_ids(&found);
-                send(Update::Part { findings: found.clone(), ids, fresh });
+                send(Update::Part { findings: found.clone(), ids, fresh, done, of: files.len() });
             }
             // Batches follow the order of paths, so their sorted findings stay sorted.
             all.append(&mut found);
         }
         self.tree.sync();
-        let report = Report { checked, cached };
-        let timing = Timing { millis: millis(start), files: report.checked, cached: report.cached };
+        let timing = Timing { millis: millis(start), files: checked, cached };
         self.fresh = all.iter().map(|f| self.is_fresh(f)).collect();
         self.all = all;
         self.ids = finding_ids(&self.all);
@@ -525,7 +508,7 @@ impl Engine<'_> {
             ids: self.ids.clone(),
             fresh: self.fresh.clone(),
             timing,
-            files: report.checked,
+            files: checked,
             tier: self.tree.config.tier,
         })
     }

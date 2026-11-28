@@ -83,6 +83,70 @@ pub struct RuleInfo {
     pub version: u32,
 }
 
+/// The quality a finding is about, as reports group findings: security, reliability (bugs),
+/// maintainability (code smells and style) and performance.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Area {
+    Security,
+    Reliability,
+    Maintainability,
+    Performance,
+}
+
+impl Area {
+    pub const ALL: [Self; 4] = [Self::Security, Self::Reliability, Self::Maintainability, Self::Performance];
+
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Security => "security",
+            Self::Reliability => "reliability",
+            Self::Maintainability => "maintainability",
+            Self::Performance => "performance",
+        }
+    }
+
+    #[must_use]
+    pub const fn title(self) -> &'static str {
+        match self {
+            Self::Security => "Security",
+            Self::Reliability => "Reliability",
+            Self::Maintainability => "Maintainability",
+            Self::Performance => "Performance",
+        }
+    }
+
+    #[must_use]
+    pub fn parse(text: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|a| a.as_str() == text)
+    }
+
+    /// The area of a rule with these tags. Security comes first, then performance where a
+    /// rule is tagged so, then bugs, concurrency and resources as reliability; everything
+    /// else, such as smells, style and deprecations, is maintainability.
+    #[must_use]
+    pub fn of_tags(tags: &[String]) -> Self {
+        let has = |name: &str| tags.iter().any(|t| t == name);
+        if has("security") {
+            Self::Security
+        } else if has("performance") {
+            Self::Performance
+        } else if has("bug") || has("concurrency") || has("resources") {
+            Self::Reliability
+        } else {
+            Self::Maintainability
+        }
+    }
+}
+
+impl RuleInfo {
+    /// The quality area of the rule's findings, from its tags.
+    #[must_use]
+    pub fn area(&self) -> Area {
+        Area::of_tags(&self.tags)
+    }
+}
+
 /// A named selection of rules, such as all rules tagged for a compliance standard.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Preset {
@@ -138,5 +202,21 @@ impl Catalog {
 
     pub fn presets(&self) -> impl Iterator<Item = &Preset> {
         self.presets.values()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Area;
+
+    #[test]
+    fn areas_from_tags() {
+        let tags = |list: &[&str]| list.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>();
+        assert_eq!(Area::of_tags(&tags(&["bug", "security", "cwe-89"])), Area::Security);
+        assert_eq!(Area::of_tags(&tags(&["bug", "performance"])), Area::Performance);
+        assert_eq!(Area::of_tags(&tags(&["concurrency"])), Area::Reliability);
+        assert_eq!(Area::of_tags(&tags(&["style"])), Area::Maintainability);
+        assert_eq!(Area::of_tags(&[]), Area::Maintainability);
+        assert_eq!(Area::parse("security"), Some(Area::Security));
     }
 }

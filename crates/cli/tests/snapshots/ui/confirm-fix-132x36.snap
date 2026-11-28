@@ -1,0 +1,36 @@
+ tx0  shop tier strict  · ▲ 3  3 findings in 2 files · 1 new                      Checked 2 files in 4.4 ms  ● watching for changes
+ <enter> confirm
+ <esc> cancel
+╭ p.go 2 ──────────────────────────────────────────────────╮╭ Code ─ p.go:9 ───────────────────────────────────────────────────────╮
+│ ▲      7 go:redundant-break ✓ this `break` is redundant: ││  1 │ package p                                                       │
+│ ▲ +    9 go:bool-literal-comparison ✓ the comparison with││  2 │                                                                 │
+│                                                          ││  3 │ func f(x int, ok bool) int {                                    │
+│                                                          ││  4 │     switch x {                                                  │
+│                                                          ││  5 │     case 1:                                                     │
+│                                                          ││  6 │         x++                                                     │
+│                                                          ││  7 ▲         break   ▲ this `break` is redundant: a case ends by itse│
+│                                   ╭ Apply the fix? ──────────────────────────────────────────╮                                   │
+│                                   │ Apply the fix to p.go? It may change what the code does. │                                   │
+│                                   │                                                          │rison with `true` can be left out  │
+│                                   │  -     if ok == true {                                   │rite `ok`                          │
+│                                   │  +     if ok {                                           │                                   │
+│                                   │                                                          │                                   │
+│                                   │ enter yes, write it   esc no                             │                                   │
+│                                   ╰──────────────────────────────────────────────────────────╯                                   │
+│                                                          ││ 12 │     return x                                                    │
+│                                                          ││ 13 │ }                                                               │
+│                                                          ││ 14 │                                                                 │
+│                                                          ││                                                                      │
+│                                                          ││                                                                      │
+│                                                          ││                                                                      │
+│                                                          ││                                                                      │
+│                                                          ││                                                                      │
+│                                                          ││                                                                      │
+│                                                          ││                                                                      │
+│                                                          ││                                                                      │
+│                                                          ││                                                                      │
+│                                                          ││                                                                      │
+│                                                          ││                                                                      │
+│                                                          ││                                                                      │
+╰──────────────────────────────────────────────────────────╯╰──────────────────────────────────────────────────────────────────────╯
+ Overview › p.go
