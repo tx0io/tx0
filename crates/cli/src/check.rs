@@ -29,7 +29,7 @@ pub(crate) fn checker() -> Checker {
     let mut packs =
         vec![tx0_go_rules::pack(), tx0_python_rules::pack(), tx0_java_rules::pack(), tx0_c_rules::pack()];
     packs.extend(tx0_ts_rules::packs());
-    Checker::new(packs)
+    Checker::new(packs).with_environment("c", tx0_c_rules::environment)
 }
 
 /// A tree with its configuration and, when no other process holds it, the cache.

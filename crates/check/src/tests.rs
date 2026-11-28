@@ -232,7 +232,7 @@ fn key(inputs: &Inputs) -> Fingerprint {
         tool_version: inputs.tool,
     };
     let facts: Vec<Option<String>> = inputs.facts.iter().map(|f| f.map(str::to_owned)).collect();
-    cache_key(&request, &pack, &entry.path, entry.content, rules_key(&rules), &facts)
+    cache_key(&request, &pack, &entry.path, entry.content, None, rules_key(&rules), &facts)
 }
 
 #[test]

@@ -119,10 +119,15 @@ name = "tx0-c-rules"
 version = "0.0.0"
 dependencies = [
  "tx0-c",
+ "tx0-c-preprocess",
  "tx0-config",
+ "tx0-dataflow",
  "tx0-diagnostics",
+ "tx0-fingerprint",
+ "tx0-ir",
  "tx0-rule",
  "tx0-syntax",
+ "tx0-testkit",
 ]
 
 [[package]]

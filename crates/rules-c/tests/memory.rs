@@ -36,7 +36,23 @@ void fine(struct node *n, struct node *m, struct node *o)
   m->value = 1;
   free(o);
   if (o)
-    o->value = 2;
+    o->value = 2; // want "`o` is used after it was freed"
+}
+
+void paths(struct node *n, int k)
+{
+  if (k > 0)
+    free(n);
+  if (k > 3)
+    n->value = 1; // want "`n` is used after it was freed"
+}
+
+void apart(struct node *n, int k)
+{
+  if (k)
+    free(n);
+  if (!k)
+    n->value = 1;
 }
 "#,
     );
@@ -433,6 +449,11 @@ int check(struct s *p, struct s *q)
     return 1;
   if (q || q->len) // want "`q` is dereferenced where it is NULL"
     return 2;
+  return 0;
+}
+
+int body(struct s *p, struct s *q)
+{
   if (!p) {
     printf("%s\n", p->name); // want "`p` is dereferenced where it is NULL"
     return 3;
@@ -444,6 +465,22 @@ int check(struct s *p, struct s *q)
     return q->len;
   }
   return 0;
+}
+
+int assigned(int n)
+{
+  struct s *p = NULL;
+  if (n > 2)
+    return 0;
+  return p->len; // want "`p` is dereferenced where it is NULL"
+}
+
+struct wide { struct { char data[8]; } body; };
+
+long offset(char *end)
+{
+  struct wide *w = (void *)0;
+  return end - w->body.data;
 }
 "#,
     );

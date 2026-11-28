@@ -369,3 +369,90 @@ pub fn type_of<'a>(scopes: &Scopes<'a>, expr: SyntaxNode<'a>) -> Option<Type<'a>
     }
     None
 }
+
+/// The width and signedness of an integer variable whose declaration spells its type with
+/// keywords, or with a type name of the standard library of fixed width, and no pointer or
+/// array: `unsigned char c`, `short s`, `uint8_t b`. `long` counts as 32 bits, the least
+/// the standard gives it, with [`IntWidth::long`] set.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct IntWidth {
+    pub(crate) bits: u32,
+    pub(crate) unsigned: bool,
+    /// `char` without `signed` or `unsigned`.
+    pub(crate) plain_char: bool,
+    /// `long` or `long long`, `size_t`, or a type name of the standard library of 64 bits.
+    pub(crate) long: bool,
+}
+
+/// The [`IntWidth`] of a variable or parameter, if its declaration shows it.
+pub(crate) fn int_width(decl: &Decl<'_>) -> Option<IntWidth> {
+    if !decl.certain() || !decl.is_object() {
+        return None;
+    }
+    if !derivations(decl.declarator?)?.is_empty() {
+        return None;
+    }
+    specifiers_width(decl.specifiers?)
+}
+
+/// The [`IntWidth`] that specifiers name, as for [`int_width`].
+pub(crate) fn specifiers_width(specifiers: SyntaxNode<'_>) -> Option<IntWidth> {
+    let (mut unsigned, mut signed, mut char, mut short, mut longs, mut int) =
+        (false, false, false, false, 0, false);
+    let mut named = None;
+    for element in specifiers.elements() {
+        match element {
+            Element::Token(t) => {
+                let kind = t.kind();
+                if kind == UNSIGNED_KW {
+                    unsigned = true;
+                } else if kind == SIGNED_KW {
+                    signed = true;
+                } else if kind == CHAR_KW {
+                    char = true;
+                } else if kind == SHORT_KW {
+                    short = true;
+                } else if kind == LONG_KW {
+                    longs += 1;
+                } else if kind == INT_KW {
+                    int = true;
+                } else if !(QUALIFIERS.contains(kind) || STORAGE.contains(kind) || kind == CONST_KW) {
+                    return None;
+                }
+            }
+            Element::Node(n) if n.kind() == TYPEDEF_NAME && named.is_none() => named = Some(n),
+            Element::Node(n) if n.kind() == ATTRIBUTE_SPEC => {}
+            Element::Node(_) => return None,
+        }
+    }
+    if let Some(name) = named {
+        if unsigned || signed || char || short || longs > 0 || int {
+            return None;
+        }
+        let (bits, unsigned, long) = match name.text() {
+            b"uint8_t" => (8, true, false),
+            b"int8_t" => (8, false, false),
+            b"uint16_t" => (16, true, false),
+            b"int16_t" => (16, false, false),
+            b"uint32_t" => (32, true, false),
+            b"int32_t" => (32, false, false),
+            b"uint64_t" | b"size_t" => (64, true, true),
+            b"int64_t" => (64, false, true),
+            _ => return None,
+        };
+        return Some(IntWidth { bits, unsigned, plain_char: false, long });
+    }
+    if char {
+        if short || longs > 0 || int {
+            return None;
+        }
+        return Some(IntWidth { bits: 8, unsigned, plain_char: !unsigned && !signed, long: false });
+    }
+    if short {
+        return (longs == 0).then_some(IntWidth { bits: 16, unsigned, plain_char: false, long: false });
+    }
+    if !(unsigned || signed || longs > 0 || int) {
+        return None;
+    }
+    Some(IntWidth { bits: 32, unsigned, plain_char: false, long: longs > 0 })
+}
