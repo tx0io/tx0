@@ -14,25 +14,33 @@ mod blocking_in_coroutine;
 mod boolean_complexity;
 mod boolean_literal_branches;
 mod boxed_array;
+mod case_insensitive_compare;
 mod catch_generic_exception;
 mod catch_programming_error;
 mod catch_throwable;
+mod char_to_code;
 mod class_naming;
 mod cleartext_url;
 mod collapsible_if;
 mod command_from_strings;
+mod compare_to_sign;
 mod constant_condition;
 mod constant_iv;
 mod constant_naming;
 mod cyclomatic_complexity;
 mod data_class_array;
 mod date_format_locale;
+mod decimal_equality;
 mod deprecated_case_conversion;
 mod deprecated_lifecycle_launch;
+mod discarded_comparison;
+mod discarded_unary;
+mod division_by_zero;
 mod dropped_deferred;
 mod duplicate_if_condition;
 mod duplicate_when_condition;
 mod duplicated_string;
+mod elvis_empty;
 mod elvis_null;
 mod emit_from_other_context;
 mod empty_block;
@@ -63,23 +71,28 @@ mod has_next_calls_next;
 mod identical_if_branches;
 mod identical_operands;
 mod identity_on_literal;
+mod impossible_literal_cast;
 mod inexact_bigdecimal;
 mod inline_without_lambda;
 mod javascript_interface;
 mod job_in_builder;
 mod jump_in_finally;
+mod keys_contains;
 mod large_class;
 mod lost_exception_cause;
 mod map_then_filter_not_null;
+mod map_then_flatten;
 mod modified_while_iterating;
 mod mutable_data_class;
 mod mutable_object_state;
 mod mutable_pending_intent;
 mod nan_comparison;
+mod negated_type_check;
 mod nesting_depth;
 mod not_null_assertion;
 mod notify_data_set_changed;
 mod null_check_same_value;
+mod null_or_empty_check;
 mod object_deserialization;
 mod odd_remainder;
 mod parameter_count;
@@ -89,6 +102,7 @@ mod prefs_edit_not_applied;
 mod print_stack_trace;
 mod protected_in_final;
 mod query_from_strings;
+mod random_per_call;
 mod range_past_last_index;
 mod recursive_accessor;
 mod redundant_not_null_assertion;
@@ -97,6 +111,7 @@ mod redundant_semicolon;
 mod redundant_template_braces;
 mod redundant_tostring_template;
 mod redundant_unit_return;
+mod repeated_conversion;
 mod rethrow_only_catch;
 mod return_count;
 mod safe_call_then_assert;
@@ -106,6 +121,7 @@ mod single_branch_when;
 mod size_zero_check;
 mod sleep_in_coroutine;
 mod small_rsa_key;
+mod sort_for_extreme;
 mod static_context;
 mod suspend_returns_flow;
 mod suspend_scope_extension;
@@ -118,6 +134,7 @@ mod toast_not_shown;
 mod todo_call;
 mod todo_comment;
 mod transaction_not_committed;
+mod truncating_literal_division;
 mod trust_all_certificates;
 mod unnecessary_let;
 mod unreachable_code;
@@ -126,6 +143,7 @@ mod unused_import;
 mod unused_parameter;
 mod unused_private_member;
 mod unused_variable;
+mod useless_arithmetic;
 mod var_could_be_val;
 mod volatile_compound_update;
 mod wake_lock_timeout;
@@ -193,6 +211,24 @@ fn nulls_and_values() -> Vec<Box<dyn Rule>> {
         Box::new(odd_remainder::OddRemainder::new()),
         Box::new(inexact_bigdecimal::InexactBigDecimal::new()),
         Box::new(format_arguments::FormatArguments::new()),
+        Box::new(compare_to_sign::CompareToSign::new()),
+        Box::new(division_by_zero::DivisionByZero::new()),
+        Box::new(discarded_comparison::DiscardedComparison::new()),
+        Box::new(discarded_unary::DiscardedUnary::new()),
+        Box::new(negated_type_check::NegatedTypeCheck::new()),
+        Box::new(impossible_literal_cast::ImpossibleLiteralCast::new()),
+        Box::new(char_to_code::CharToCode::new()),
+        Box::new(sort_for_extreme::SortForExtreme::new()),
+        Box::new(keys_contains::KeysContains::new()),
+        Box::new(map_then_flatten::MapThenFlatten::new()),
+        Box::new(repeated_conversion::RepeatedConversion::new()),
+        Box::new(elvis_empty::ElvisEmpty::new()),
+        Box::new(null_or_empty_check::NullOrEmptyCheck::new()),
+        Box::new(case_insensitive_compare::CaseInsensitiveCompare::new()),
+        Box::new(decimal_equality::DecimalEquality::new()),
+        Box::new(useless_arithmetic::UselessArithmetic::new()),
+        Box::new(truncating_literal_division::TruncatingLiteralDivision::new()),
+        Box::new(random_per_call::RandomPerCall::new()),
     ]
 }
 
