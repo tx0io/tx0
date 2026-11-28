@@ -886,12 +886,8 @@ fun start() {
     let rule = common::rule("code-in-comment");
     let pack = tx0_kotlin_rules::pack_with(Vec::new());
     let report = tx0_rule::testing::run(&pack, rule.as_ref(), text);
-    let lines: Vec<usize> = report
-        .findings
-        .iter()
-        .map(|f| f.span.start)
-        .map(|s| text[..s as usize].lines().count())
-        .collect();
+    let lines: Vec<usize> =
+        report.findings.iter().map(|f| f.span.start).map(|s| text[..s as usize].lines().count()).collect();
     assert_eq!(lines, vec![3, 10], "{:?}", report.findings);
 }
 
