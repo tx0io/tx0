@@ -557,3 +557,45 @@ fun roll(): Int {
 "#,
     );
 }
+
+#[test]
+fn safe_cast_then_assert() {
+    example(
+        "safe-cast-then-assert",
+        r#"
+fun name(x: Any): String {
+    val a = (x as? String)!! // want "a failed cast becomes a `NullPointerException`"
+    return a + x as String
+}
+"#,
+    );
+}
+
+#[test]
+fn map_index_asserted() {
+    example(
+        "map-index-asserted",
+        r#"
+fun price(prices: Map<String, Int>, items: List<Int>): Int {
+    val a = prices["apple"]!! // want "`getValue(key)` would name the missing key"
+    return a + prices.getValue("pear") + items[0]
+}
+"#,
+    );
+}
+
+#[test]
+fn duplicate_key_in_literal_map() {
+    example(
+        "duplicate-key-in-literal-map",
+        r#"
+val codes = mapOf(
+    "ok" to 200,
+    "missing" to 404,
+    "ok" to 201, // want "is listed twice"
+)
+val flags = setOf(1, 2, 1) // want "the element `1` is listed twice"
+val fine = mapOf("a" to 1, "b" to 1)
+"#,
+    );
+}

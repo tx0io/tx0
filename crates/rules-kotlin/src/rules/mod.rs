@@ -24,6 +24,7 @@ mod boolean_complexity;
 mod boolean_literal_branches;
 mod boxed_array;
 mod case_insensitive_compare;
+mod catch_after_supertype;
 mod catch_generic_exception;
 mod catch_programming_error;
 mod catch_throwable;
@@ -38,7 +39,9 @@ mod compare_to_sign;
 mod concurrent_map_check_then_act;
 mod console_output;
 mod constant_condition;
+mod constant_equals;
 mod constant_function;
+mod constant_hash_code;
 mod constant_iv;
 mod constant_naming;
 mod constant_salt;
@@ -60,6 +63,7 @@ mod discarded_unary;
 mod division_by_zero;
 mod draw_allocation;
 mod dropped_deferred;
+mod duplicate_collection_key;
 mod duplicate_if_condition;
 mod duplicate_when_body;
 mod duplicate_when_condition;
@@ -71,9 +75,11 @@ mod emit_from_other_context;
 mod empty_block;
 mod empty_catch;
 mod empty_class_body;
+mod empty_function_body;
 mod empty_primary_constructor;
 mod empty_range;
 mod enum_entry_naming;
+mod enum_values_call;
 mod equals_hashcode;
 mod equals_null_call;
 mod equals_overload;
@@ -85,6 +91,7 @@ mod exit_process;
 mod explicit_element_access;
 mod explicit_gc;
 mod explicit_it;
+mod exposed_mutable_collection;
 mod exposed_mutable_state;
 mod external_storage;
 mod file_length;
@@ -92,7 +99,9 @@ mod file_name_mismatch;
 mod filter_then_size;
 mod filter_then_terminal;
 mod float_equality;
+mod for_each_on_range;
 mod format_arguments;
+mod format_without_locale;
 mod fragment_lifecycle_owner;
 mod function_length;
 mod function_naming;
@@ -123,19 +132,23 @@ mod jump_in_finally;
 mod kdoc_unknown_param;
 mod keys_contains;
 mod large_class;
+mod legacy_date_api;
 mod local_variable_naming;
 mod lock_without_finally;
 mod long_lambda;
 mod long_line;
 mod loop_exits_first_pass;
 mod lost_exception_cause;
+mod map_get_asserted;
 mod map_then_filter_not_null;
 mod map_then_flatten;
 mod misleading_indentation;
 mod modified_while_iterating;
+mod mutable_collection_in_var;
 mod mutable_data_class;
 mod mutable_object_state;
 mod mutable_pending_intent;
+mod name_shadowing;
 mod nan_comparison;
 mod negated_is_empty;
 mod negated_type_check;
@@ -147,6 +160,7 @@ mod null_check_in_require;
 mod null_check_same_value;
 mod null_or_empty_check;
 mod object_deserialization;
+mod object_for_fun_interface;
 mod odd_remainder;
 mod package_naming;
 mod parameter_count;
@@ -178,10 +192,13 @@ mod return_in_for_each;
 mod rsa_without_oaep;
 mod run_catching_in_coroutine;
 mod safe_call_then_assert;
+mod safe_cast_asserted;
 mod secret_in_log;
 mod self_assignment;
 mod self_recursive_member;
+mod sequence_then_list;
 mod sha1prng_random;
+mod shadowed_it;
 mod shared_date_format;
 mod single_branch_when;
 mod size_zero_check;
@@ -219,6 +236,7 @@ mod unnecessary_let;
 mod unreachable_code;
 mod unscoped_coroutine_scope;
 mod unused_import;
+mod unused_index;
 mod unused_parameter;
 mod unused_private_member;
 mod unused_variable;
@@ -332,6 +350,9 @@ fn nulls_and_values() -> Vec<Box<dyn Rule>> {
         Box::new(increment_assigned_back::IncrementAssignedBack::new()),
         Box::new(filter_then_size::FilterThenSize::new()),
         Box::new(negated_is_empty::NegatedIsEmpty::new()),
+        Box::new(safe_cast_asserted::SafeCastAsserted::new()),
+        Box::new(map_get_asserted::MapGetAsserted::new()),
+        Box::new(duplicate_collection_key::DuplicateCollectionKey::new()),
     ]
 }
 
@@ -390,6 +411,9 @@ fn exceptions_and_contracts() -> Vec<Box<dyn Rule>> {
         Box::new(type_check_in_catch::TypeCheckInCatch::new()),
         Box::new(throw_could_be_error::ThrowCouldBeError::new()),
         Box::new(assert_in_production::AssertInProduction::new()),
+        Box::new(catch_after_supertype::CatchAfterSupertype::new()),
+        Box::new(constant_hash_code::ConstantHashCode::new()),
+        Box::new(constant_equals::ConstantEquals::new()),
     ]
 }
 
@@ -511,6 +535,18 @@ fn design() -> Vec<Box<dyn Rule>> {
         Box::new(console_output::ConsoleOutput::new()),
         Box::new(commented_out_code::CommentedOutCode::new()),
         Box::new(identity_let::IdentityLet::new()),
+        Box::new(shadowed_it::ShadowedIt::new()),
+        Box::new(name_shadowing::NameShadowing::new()),
+        Box::new(empty_function_body::EmptyFunctionBody::new()),
+        Box::new(exposed_mutable_collection::ExposedMutableCollection::new()),
+        Box::new(mutable_collection_in_var::MutableCollectionInVar::new()),
+        Box::new(object_for_fun_interface::ObjectForFunInterface::new()),
+        Box::new(for_each_on_range::ForEachOnRange::new()),
+        Box::new(sequence_then_list::SequenceThenList::new()),
+        Box::new(unused_index::UnusedIndex::new()),
+        Box::new(legacy_date_api::LegacyDateApi::new()),
+        Box::new(enum_values_call::EnumValuesCall::new()),
+        Box::new(format_without_locale::FormatWithoutLocale::new()),
     ]
 }
 

@@ -480,6 +480,72 @@ fun state(ready: Boolean) {
 }
 
 #[test]
+fn catch_after_broader_catch() {
+    example(
+        "catch-after-broader-catch",
+        r#"
+fun load() {
+    try {
+        read()
+    } catch (e: Exception) {
+        log(e)
+    } catch (e: java.io.IOException) { // want "`IOException` is caught by the earlier `catch` for `Exception`"
+        retry()
+    }
+    try {
+        read()
+    } catch (e: java.io.IOException) {
+        retry()
+    } catch (e: Exception) {
+        log(e)
+    }
+    try {
+        read()
+    } catch (e: IllegalArgumentException) {
+        log(e)
+    } catch (e: NumberFormatException) { // want "`NumberFormatException` is caught by the earlier `catch` for `IllegalArgumentException`"
+        log(e)
+    }
+}
+"#,
+    );
+}
+
+#[test]
+fn constant_hash_code() {
+    example(
+        "constant-hash-code",
+        r#"
+class Key(val id: Int) {
+    override fun hashCode(): Int = 42 // want "every object has the same hash code"
+}
+
+class Other(val id: Int) {
+    override fun hashCode(): Int = id
+}
+"#,
+    );
+}
+
+#[test]
+fn equals_returns_constant() {
+    example(
+        "equals-ignores-argument",
+        r#"
+class Key(val id: Int) {
+    override fun equals(other: Any?): Boolean = true // want "`equals` returns `true` whatever it is given"
+}
+
+class Other(val id: Int) {
+    override fun equals(other: Any?): Boolean {
+        return false // want "`equals` returns `false`"
+    }
+}
+"#,
+    );
+}
+
+#[test]
 fn jvm_assert_call() {
     example(
         "jvm-assert-call",

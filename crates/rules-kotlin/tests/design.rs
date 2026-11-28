@@ -886,8 +886,12 @@ fun start() {
     let rule = common::rule("code-in-comment");
     let pack = tx0_kotlin_rules::pack_with(Vec::new());
     let report = tx0_rule::testing::run(&pack, rule.as_ref(), text);
-    let lines: Vec<usize> =
-        report.findings.iter().map(|f| f.span.start).map(|s| text[..s as usize].lines().count()).collect();
+    let lines: Vec<usize> = report
+        .findings
+        .iter()
+        .map(|f| f.span.start)
+        .map(|s| text[..s as usize].lines().count())
+        .collect();
     assert_eq!(lines, vec![3, 10], "{:?}", report.findings);
 }
 
@@ -901,6 +905,194 @@ fun pick(name: String?): String? {
     val b = name?.let { n -> n } // want "gives back its argument unchanged"
     val c = name?.let { it.trim() }
     return a ?: b ?: c
+}
+"#,
+    );
+}
+
+#[test]
+fn nested_implicit_it() {
+    example(
+        "nested-implicit-it",
+        r#"
+fun visible(groups: List<Group>): List<List<Item>> {
+    val a = groups.map { it.items.filter { it.visible && it.size > 0 } } // want "this `it` hides the `it` of the enclosing lambda"
+    val b = groups.map { group -> group.items.filter { it.visible } }
+    val c = groups.map { listOf(1).map { it + 1 } }
+    return a + b
+}
+"#,
+    );
+}
+
+#[test]
+fn local_shadows_outer_name() {
+    example(
+        "local-shadows-outer-name",
+        r#"
+fun clean(value: String, items: List<String>): String {
+    val value = value.trim() // want "`value` hides a variable of the same name declared before it"
+    val count = items.size
+    items.forEach { count -> log(count) } // want "`count` hides a variable"
+    items.forEach { item -> log(item) }
+    return value
+}
+
+fun other(value: String) {
+    val copy = value
+}
+"#,
+    );
+}
+
+#[test]
+fn empty_function_body() {
+    example_where_comments_matter(
+        "empty-function-body",
+        r#"
+class Handler {
+    fun start() {} // want "`start` has an empty body"
+
+    fun stop() {
+        // Nothing to release.
+    }
+
+    override fun close() {}
+
+    open fun hook() {}
+}
+"#,
+    );
+}
+
+#[test]
+fn public_mutable_collection() {
+    example(
+        "public-mutable-collection",
+        r#"
+class Cart {
+    val items = mutableListOf<String>() // want "the public `items` lets callers change the collection"
+    val prices: MutableMap<String, Int> = HashMap() // want "the public `prices` lets callers"
+    private val hidden = mutableListOf<String>()
+    val view: List<String> = hidden
+}
+"#,
+    );
+}
+
+#[test]
+fn mutable_collection_in_var() {
+    example(
+        "mutable-collection-in-var",
+        r#"
+class Cart {
+    var items = mutableListOf<String>() // want "`items` is a `var` holding a mutable collection"
+    val fixed = mutableListOf<String>()
+    var replaced = listOf<String>()
+}
+"#,
+    );
+}
+
+#[test]
+fn object_for_single_method_interface() {
+    example(
+        "object-instead-of-lambda",
+        r#"
+val task = object : Runnable { // want "this `Runnable` can be a lambda"
+    override fun run() {
+        work()
+    }
+}
+val other = object : Runnable {
+    val count = 1
+    override fun run() {}
+}
+"#,
+    );
+}
+
+#[test]
+fn for_each_over_range() {
+    example(
+        "for-each-over-range",
+        r#"
+fun run(n: Int) {
+    (0 until n).forEach { work(it) } // want "a `for` loop over the range avoids creating it"
+    (1..n).forEach { work(it) } // want "a `for` loop over the range"
+    listOf(1, 2).forEach { work(it) }
+}
+"#,
+    );
+}
+
+#[test]
+fn sequence_converted_back_at_once() {
+    example(
+        "sequence-converted-back-at-once",
+        r#"
+fun copy(items: List<Int>): List<Int> {
+    val a = items.asSequence().toList() // want "`asSequence()` is followed directly by a conversion back"
+    return items.asSequence().filter { it > 0 }.toList() + a
+}
+"#,
+    );
+}
+
+#[test]
+fn indexed_loop_ignores_index() {
+    example(
+        "indexed-loop-ignores-index",
+        r#"
+fun show(items: List<String>) {
+    items.forEachIndexed { _, item -> log(item) } // want "the index is ignored; `forEach` does the same"
+    items.forEachIndexed { i, item -> log("$i $item") }
+}
+"#,
+    );
+}
+
+#[test]
+fn legacy_date_api() {
+    example(
+        "legacy-date-api",
+        r#"
+import java.util.Calendar
+import java.util.Date
+
+fun now(): Long {
+    val a = Date() // want "`Date` is a legacy date type"
+    val b = Calendar.getInstance() // want "`Calendar.getInstance` is a legacy date type"
+    return a.time + b.timeInMillis + java.time.Instant.now().toEpochMilli()
+}
+"#,
+    );
+}
+
+#[test]
+fn enum_values_call() {
+    example(
+        "enum-values-copy",
+        r#"
+enum class Color { RED, GREEN }
+
+fun names() = Color.values().map { it.name } // want "`Color.values()` copies the entries"
+
+fun other() = Other.values()
+"#,
+    );
+}
+
+#[test]
+fn number_format_without_locale() {
+    example(
+        "number-format-without-locale",
+        r#"
+fun show(price: Double, name: String) {
+    val a = "%.2f".format(price) // want "numbers are formatted in the default locale of the device"
+    val b = String.format("%d items", 3) // want "numbers are formatted in the default locale"
+    val c = String.format(Locale.ROOT, "%d items", 3)
+    val d = "%s".format(name)
 }
 "#,
     );

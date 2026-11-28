@@ -1085,6 +1085,7 @@ finds and why it is precise.
 |---|---|---|---|---|
 | `tx0/kotlin:accept-any-hostname` | default | error | security, cwe-297 | a hostname verifier accepts every host, so a certificate for any name passes |
 | `tx0/kotlin:assert-on-same-expression` | default | warning | bug, test | an assertion compares an expression with itself, so it always passes or always fails |
+| `tx0/kotlin:catch-after-broader-catch` | default | warning | bug | a `catch` clause follows one for a supertype of its exception, so it never runs |
 | `tx0/kotlin:compare-to-exact-value` | default | warning | bug | the result of `compareTo` is tested for equality with a value other than zero |
 | `tx0/kotlin:compared-with-nan` | default | error | bug | a value is compared with `NaN`, which equals nothing, itself included |
 | `tx0/kotlin:comparison-result-unused` | default | warning | bug | a comparison or type check is a statement of its own, and its result is dropped |
@@ -1092,9 +1093,11 @@ finds and why it is precise.
 | `tx0/kotlin:cookie-sent-over-http` | default | warning | security, cwe-614 | a cookie is marked as not secure, so it is also sent over unencrypted connections |
 | `tx0/kotlin:decimal-from-binary-fraction` | default | warning | bug | a `BigDecimal` is made from a double literal and holds its binary approximation |
 | `tx0/kotlin:duplicate-if-condition` | default | warning | bug | a condition in an `if`-`else if` chain repeats an earlier one, so its branch never runs |
+| `tx0/kotlin:duplicate-key-in-literal-map` | default | warning | bug | `mapOf` or `setOf` lists the same literal key or element twice, so one of them is lost |
 | `tx0/kotlin:duplicate-when-condition` | default | warning | bug | a `when` condition repeats an earlier one, so its branch never runs for that value |
 | `tx0/kotlin:elvis-returns-null` | default | warning | smell | `?: null` gives `null` when the value is already `null` |
 | `tx0/kotlin:empty-range` | default | warning | bug | a range of literals is empty because its start is past its end |
+| `tx0/kotlin:equals-ignores-argument` | default | warning | bug | `equals` returns `true` or `false` for every argument |
 | `tx0/kotlin:equals-null-call` | default | warning | bug | `equals(null)` is false for every receiver that is not null |
 | `tx0/kotlin:equals-without-hashcode` | default | error | bug | a class overrides `equals` without `hashCode` |
 | `tx0/kotlin:exception-not-thrown` | default | error | bug | an exception object is built and discarded, and nothing raises it |
@@ -1139,6 +1142,7 @@ finds and why it is precise.
 | `tx0/kotlin:char-literal-to-number` | recommended | warning | bug | a character literal is converted with `toInt()` or a similar deprecated function, which gives its code, not its digit |
 | `tx0/kotlin:command-built-from-strings` | recommended | warning | security, cwe-78 | a shell command is built from strings with values in them |
 | `tx0/kotlin:concurrent-map-check-then-put` | recommended | warning | bug, concurrency | a concurrent map is checked with `containsKey` and then written, which races with other writers |
+| `tx0/kotlin:constant-hash-code` | recommended | warning | performance | `hashCode` returns the same constant for every object, which puts all of them in one bucket of a hash table |
 | `tx0/kotlin:constant-initialization-vector` | recommended | warning | security, cwe-329 | an initialization vector is written in the code, so every encryption reuses it |
 | `tx0/kotlin:constant-salt` | recommended | warning | security, cwe-760 | a password is hashed or a key derived with a salt written in the code |
 | `tx0/kotlin:cors-allows-any-origin` | recommended | warning | security, cwe-942 | cross-origin requests are allowed from every origin |
@@ -1175,6 +1179,7 @@ finds and why it is precise.
 | `tx0/kotlin:lock-without-finally` | recommended | warning | bug, concurrency, cwe-667 | a lock is taken with `lock()` and the next statement is not a `try` that unlocks it in `finally` |
 | `tx0/kotlin:loop-ends-in-first-pass` | recommended | warning | bug | the body of a loop always ends with `return`, `break` or `throw`, so it runs at most once |
 | `tx0/kotlin:loop-past-last-index` | recommended | warning | bug | a loop runs from 0 up to and including the size, one past the last index |
+| `tx0/kotlin:nested-implicit-it` | recommended | warning | smell | a lambda uses the implicit `it` inside another lambda that has an implicit `it` too |
 | `tx0/kotlin:nesting-weighted-complexity` | recommended | warning | maintainability | a function is harder to follow than the configured maximum, counting branches by how deeply they are nested |
 | `tx0/kotlin:null-check-returns-same` | recommended | warning | smell | `if (x != null) x else null` gives back `x` in both cases |
 | `tx0/kotlin:odd-check-with-remainder` | recommended | warning | bug | `x % 2 == 1` is false for negative odd numbers, whose remainder is -1 |
@@ -1194,8 +1199,10 @@ finds and why it is precise.
 | `tx0/kotlin:rsa-without-oaep` | recommended | warning | security, cwe-780 | RSA encryption is set up without OAEP padding |
 | `tx0/kotlin:run-catching-in-coroutine` | recommended | warning | bug, concurrency | `runCatching` wraps code in a coroutine and turns its cancellation into a failed result |
 | `tx0/kotlin:safe-call-then-not-null` | recommended | warning | bug | a safe call is followed by `!!`, which throws when the safe call gave `null` |
+| `tx0/kotlin:safe-cast-then-assert` | recommended | warning | smell | `(x as? T)!!` turns a failed cast into a `NullPointerException` instead of a `ClassCastException` |
 | `tx0/kotlin:secret-written-to-log` | recommended | warning | security, cwe-532 | a password, token or secret is written to a log |
 | `tx0/kotlin:seeded-secure-random` | recommended | warning | security, cwe-336 | a `SecureRandom` is seeded with a constant, which makes its output predictable |
+| `tx0/kotlin:sequence-converted-back-at-once` | recommended | warning | performance | a collection is turned into a sequence and straight back into a list, which copies it for nothing |
 | `tx0/kotlin:sha1prng-secure-random` | recommended | warning | security, cwe-338 | a `SecureRandom` is requested with the `SHA1PRNG` algorithm, whose output can be predictable when seeded |
 | `tx0/kotlin:shared-date-format` | recommended | warning | bug, concurrency | a `SimpleDateFormat` or other `java.text` format is kept in a shared property, though it is not thread-safe |
 | `tx0/kotlin:short-rsa-key` | recommended | warning | security, cwe-326 | an RSA or DSA key pair generator is set to fewer than 2048 bits |
@@ -1247,8 +1254,10 @@ finds and why it is precise.
 | `tx0/kotlin:else-after-return` | strict | warning | style | an `if` branch ends with `return`, `throw`, `break` or `continue` and is still followed by `else` |
 | `tx0/kotlin:elvis-empty-default` | strict | warning | style | `?: ""` or `?: emptyList()` spells out what `orEmpty()` does |
 | `tx0/kotlin:empty-class-body` | strict | warning | style | a class, object or interface has an empty body `{}` |
+| `tx0/kotlin:empty-function-body` | strict | warning | smell | a function that is neither an override nor open has an empty body and no comment |
 | `tx0/kotlin:empty-primary-constructor` | strict | warning | style | a class declares an empty primary constructor `()` |
 | `tx0/kotlin:enum-entry-naming` | strict | warning | style | an enum entry is named neither in upper case with underscores nor in upper camel case |
+| `tx0/kotlin:enum-values-copy` | strict | warning | performance | `values()` of an enum is called, which copies the array of entries each time, where `entries` does not |
 | `tx0/kotlin:exception-name-suffix` | strict | warning | style | a class extends an exception type but its name does not end in `Exception` or `Error` |
 | `tx0/kotlin:exception-without-message` | strict | warning | maintainability | a standard exception is thrown without a message |
 | `tx0/kotlin:exit-outside-main` | strict | warning | smell | the process is ended outside `main`, which skips the caller's cleanup |
@@ -1257,24 +1266,30 @@ finds and why it is precise.
 | `tx0/kotlin:file-named-after-other-class` | strict | warning | style | a file holds a single class or object but is named differently |
 | `tx0/kotlin:filter-before-predicate-call` | strict | warning | performance | `filter` is followed by a call that takes the same predicate itself |
 | `tx0/kotlin:filter-then-size` | strict | warning | performance | `filter { }.size` builds a list only to count it, which `count { }` does without the list |
+| `tx0/kotlin:for-each-over-range` | strict | warning | performance | `(a..b).forEach { }` creates a range object where a `for` loop does not |
 | `tx0/kotlin:function-naming` | strict | warning | style | a function name starts with an uppercase letter or has underscores |
 | `tx0/kotlin:function-only-returns-literal` | strict | warning | style | a function without parameters only returns a literal, which a constant says more simply |
 | `tx0/kotlin:get-or-set-call-for-index` | strict | warning | style | `get(key)` or `set(key, value)` is called by name where the index operator reads more naturally |
 | `tx0/kotlin:hardcoded-dispatcher` | strict | warning | maintainability, concurrency | a dispatcher is named in place, which tests cannot replace |
 | `tx0/kotlin:hardcoded-ip-address` | strict | warning | security, cwe-1051 | a string literal holds a public network address |
+| `tx0/kotlin:indexed-loop-ignores-index` | strict | warning | style | `forEachIndexed` or `mapIndexed` names the index `_`, which the plain function does without |
 | `tx0/kotlin:inflate-without-parent` | strict | warning | android | a layout is inflated with `null` as parent, so the layout parameters of its root are dropped |
 | `tx0/kotlin:inline-without-function-parameter` | strict | warning | smell | an `inline` function takes no function and has no `reified` type parameter |
 | `tx0/kotlin:java-deserialization` | strict | warning | security, cwe-502 | objects are read with Java serialization, which runs code chosen by the data |
 | `tx0/kotlin:jvm-assert-call` | strict | warning | smell | `assert` is called, which the JVM skips unless assertions are enabled with `-ea` |
+| `tx0/kotlin:legacy-date-api` | strict | warning | maintainability | `java.util.Date` or `Calendar` is used where `java.time` offers immutable types |
 | `tx0/kotlin:let-returns-argument` | strict | warning | style | `let { it }` returns its argument unchanged |
+| `tx0/kotlin:local-shadows-outer-name` | strict | warning | smell | a local variable or lambda parameter has the name of a parameter or local variable of the enclosing function |
 | `tx0/kotlin:local-variable-naming` | strict | warning | style | the name of a local `val` or `var` starts in upper case or contains underscores |
 | `tx0/kotlin:long-file` | strict | warning | maintainability | a file has more lines of code than the configured maximum |
 | `tx0/kotlin:long-function` | strict | warning | maintainability | a function has more lines of code than the configured maximum |
 | `tx0/kotlin:long-lambda` | strict | warning | maintainability | a lambda has more lines of code than the configured maximum |
 | `tx0/kotlin:long-line` | strict | warning | style | a line is longer than the configured maximum |
 | `tx0/kotlin:lost-exception-cause` | strict | warning | smell | a `catch` block throws a new exception without the caught one as its cause |
+| `tx0/kotlin:map-index-asserted` | strict | warning | style | `map[key]!!` asserts a missing key into a `NullPointerException`, where `getValue` says which key was missing |
 | `tx0/kotlin:map-then-filter-not-null` | strict | warning | performance | `map` is followed by `filterNotNull`, which `mapNotNull` does in one pass |
 | `tx0/kotlin:map-then-flatten` | strict | warning | performance | `map` is followed by `flatten`, which `flatMap` does without the list in between |
+| `tx0/kotlin:mutable-collection-in-var` | strict | warning | smell | a `var` holds a mutable collection, so it can change in two ways |
 | `tx0/kotlin:mutable-data-class-property` | strict | warning | smell | a data class has a `var` property, so its equality and hash code change over time |
 | `tx0/kotlin:mutable-global-state` | strict | warning | smell | an object or the top level holds a public `var`, state that any code can change |
 | `tx0/kotlin:negated-emptiness-check` | strict | warning | style | `!x.isEmpty()` negates a check that has a positive form, `isNotEmpty()` |
@@ -1284,11 +1299,14 @@ finds and why it is precise.
 | `tx0/kotlin:npe-thrown-by-hand` | strict | warning | smell | code raises `NullPointerException` itself instead of naming the missing value |
 | `tx0/kotlin:null-check-in-require` | strict | warning | style | `require(x != null)` or `check(x != null)` is written where `requireNotNull` or `checkNotNull` also gives the value as non-null |
 | `tx0/kotlin:null-or-empty-by-hand` | strict | warning | style | `x == null || x.isEmpty()` spells out `isNullOrEmpty()` |
+| `tx0/kotlin:number-format-without-locale` | strict | warning | bug | numbers are formatted with `String.format` or `format` without a locale, so the output changes with the device |
+| `tx0/kotlin:object-instead-of-lambda` | strict | warning | style | an object expression implements a single-method Java interface that a lambda could implement |
 | `tx0/kotlin:package-naming` | strict | warning | style | a package name has uppercase letters or underscores |
 | `tx0/kotlin:parameter-count-limit` | strict | warning | maintainability | a function or constructor has more parameters than the configured maximum |
 | `tx0/kotlin:parameter-naming` | strict | warning | style | a function or constructor parameter is not named in lower camel case |
 | `tx0/kotlin:preferences-commit-unused-result` | strict | warning | performance, android | preference changes are saved with `commit()` whose result is ignored, which writes to disk on the calling thread |
 | `tx0/kotlin:property-naming` | strict | warning | style | a property of a class is not named in lower camel case |
+| `tx0/kotlin:public-mutable-collection` | strict | warning | smell | a public property holds a mutable collection, so callers can change it behind the class's back |
 | `tx0/kotlin:redundant-semicolon` | strict | warning | style | a `;` ends a statement that a line break ends anyway |
 | `tx0/kotlin:redundant-template-braces` | strict | warning | style | a string template puts a simple name in braces |
 | `tx0/kotlin:redundant-tostring-in-template` | strict | warning | style | `toString()` is called inside a string template, which converts to a string anyway |
