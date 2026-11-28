@@ -62,6 +62,26 @@ pub enum DepKind {
     /// The flow records with the key `name`, wherever they are: `path` is the file that
     /// asked.
     Flows = 11,
+    /// The imports of the file.
+    Imports = 12,
+    /// The directories a Go import path `name` may mean. Like the kinds below, it does not
+    /// depend on `path`, the file that asked.
+    Package = 13,
+    /// The declarations named after the `|` of `name` in the Go package directory before it.
+    Declared = 14,
+    /// The method set of the Go type `dir|Type` in `name`.
+    MethodSet = 15,
+    /// The Go types whose method set has the method `name`.
+    Implementers = 16,
+    /// The files that create values of the type `name`: `dir|Type` for Go, a qualified name
+    /// for Java.
+    Created = 17,
+    /// The lambdas and anonymous classes for the Java type `name`, see
+    /// [`crate::calls`].
+    Functions = 18,
+    /// The Java types of the project that name the type `name` outside the project as a
+    /// direct supertype.
+    ExternalSubtypes = 19,
 }
 
 impl DepKind {
@@ -78,6 +98,14 @@ impl DepKind {
             9 => Self::Aliased,
             10 => Self::Interface,
             11 => Self::Flows,
+            12 => Self::Imports,
+            13 => Self::Package,
+            14 => Self::Declared,
+            15 => Self::MethodSet,
+            16 => Self::Implementers,
+            17 => Self::Created,
+            18 => Self::Functions,
+            19 => Self::ExternalSubtypes,
             _ => return None,
         })
     }
@@ -130,8 +158,40 @@ impl std::fmt::Debug for ProjectContext<'_> {
     }
 }
 
+/// Runs `f` with a context for questions about `file` outside any rule, as the call targets
+/// of the file's functions ask them, and gives its result with what it read.
+pub fn with_context<R>(
+    project: &Project,
+    file: u32,
+    f: impl FnOnce(&mut ProjectContext<'_>) -> R,
+) -> (R, Vec<(DepKey, Fingerprint)>) {
+    static INFO: std::sync::OnceLock<RuleInfo> = std::sync::OnceLock::new();
+    let info = INFO.get_or_init(|| RuleInfo {
+        id: "tx0/core:calls".to_owned(),
+        tier: tx0_config::Tier::Strict,
+        level: tx0_config::Level::Off,
+        tags: Vec::new(),
+        params: Vec::new(),
+        summary: String::new(),
+        version: 1,
+    });
+    let params = BTreeMap::new();
+    let mut deps = BTreeMap::new();
+    let mut findings = Vec::new();
+    let mut cx = ProjectContext {
+        project,
+        file,
+        rule: info,
+        params: &params,
+        deps: &mut deps,
+        findings: &mut findings,
+    };
+    let out = f(&mut cx);
+    (out, deps.into_iter().collect())
+}
+
 impl<'a> ProjectContext<'a> {
-    fn record(&mut self, kind: DepKind, file: u32, index: u32, name: &str) {
+    pub(crate) fn record(&mut self, kind: DepKind, file: u32, index: u32, name: &str) {
         let key = DepKey { kind, path: Arc::clone(self.project.path(file)), index, name: name.into() };
         if !self.deps.contains_key(&key) {
             let print = dep_print(self.project, &key);
@@ -169,6 +229,27 @@ impl<'a> ProjectContext<'a> {
             self.record(DepKind::Interface, file, 0, "");
         }
         self.project.summary(file)
+    }
+
+    /// The declarations and imports of any file: what other files can see of it and what
+    /// it imports, as a type resolver needs them.
+    pub fn summary_in(&mut self, file: u32) -> &'a Summary {
+        if file != self.file {
+            self.record(DepKind::Interface, file, 0, "");
+            self.record(DepKind::Imports, file, 0, "");
+        }
+        self.project.summary(file)
+    }
+
+    /// The files an import of another file may mean.
+    pub fn import_targets_in(&mut self, file: u32, import: u32) -> &'a [u32] {
+        self.record(DepKind::Targets, file, import, "");
+        self.project.import_targets(file, import)
+    }
+
+    /// The project view, for questions whose answers the caller records itself.
+    pub(crate) fn view(&self) -> &'a Project {
+        self.project
     }
 
     /// An integer parameter of the rule, as configured or by default.
@@ -528,6 +609,10 @@ fn flows_print(project: &Project, h: &mut StableHasher, key: &str) {
 pub(crate) fn dep_print(project: &Project, dep: &DepKey) -> Fingerprint {
     let mut h = StableHasher::new("tx0 project dependency v1");
     h.write(&(dep.kind as u32));
+    if crate::calls::is_call_kind(dep.kind) {
+        crate::calls::print(project, dep, &mut h);
+        return h.finish();
+    }
     let Some(file) = project.file_of(&dep.path) else {
         h.write(&0u8);
         return h.finish();
@@ -616,7 +701,9 @@ pub(crate) fn dep_print(project: &Project, dep: &DepKey) -> Fingerprint {
         },
         DepKind::Aliased => h.write(&project.possibly_aliased(file)),
         DepKind::Interface => h.write(&summary.interface_print()),
-        DepKind::Flows => {}
+        DepKind::Imports => h.write(&summary.imports_print()),
+        // Answered above.
+        _ => {}
     }
     h.finish()
 }

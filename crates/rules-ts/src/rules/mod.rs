@@ -13,6 +13,7 @@ mod arrow_bind;
 mod async_foreach_callback;
 mod async_promise_executor;
 mod async_without_await;
+mod await_declared_non_promise;
 mod await_in_loop;
 mod await_plain_value;
 mod bang_after_optional_chain;
@@ -89,6 +90,7 @@ mod negated_equality_operand;
 mod negative_zero_comparison;
 mod new_non_constructor;
 mod no_var;
+mod object_stringified;
 mod optional_also_undefined;
 mod parse_int_radix;
 mod parse_int_without_radix;
@@ -130,8 +132,10 @@ mod ts_ignore_comment;
 mod typeof_comparison;
 mod unawaited_async_call;
 mod unchecked_bang;
+mod unchecked_optional_call;
 mod unexpected_multiline;
 mod unreachable_code;
+mod unrelated_declared_comparison;
 mod unsafe_finally;
 mod unsafe_negation;
 mod unsafe_optional_chaining;
@@ -698,8 +702,19 @@ pub fn all() -> Vec<Box<dyn Rule>> {
     ];
     rules.extend(maintainability());
     rules.extend(taint_flows::rules());
+    rules.extend(typed());
     rules.extend(frameworks());
     rules
+}
+
+/// Rules of the second phase that read declared types across modules.
+fn typed() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(await_declared_non_promise::AwaitDeclaredNonPromise::new()),
+        Box::new(unchecked_optional_call::UncheckedOptionalCall::new()),
+        Box::new(unrelated_declared_comparison::UnrelatedDeclaredComparison::new()),
+        Box::new(object_stringified::ObjectStringified::new()),
+    ]
 }
 
 /// The rules for maintainability, conventions and security patterns, by family.

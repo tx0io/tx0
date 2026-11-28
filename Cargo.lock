@@ -971,6 +971,8 @@ dependencies = [
  "tx0-config",
  "tx0-diagnostics",
  "tx0-fingerprint",
+ "tx0-interproc",
+ "tx0-ir",
  "tx0-testkit",
 ]
 

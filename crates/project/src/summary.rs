@@ -201,6 +201,13 @@ pub mod flag {
     /// A member that is a type-level name only, such as an exported interface.
     pub const TYPE_ONLY: u32 = 1 << 15;
     pub const TRANSIENT: u32 = 1 << 16;
+    pub const SYNCHRONIZED: u32 = 1 << 17;
+    /// Marked deprecated, as Java's `@Deprecated`.
+    pub const DEPRECATED: u32 = 1 << 18;
+    /// Marked for removal, as `@Deprecated(forRemoval = true)`.
+    pub const FOR_REMOVAL: u32 = 1 << 19;
+    /// A member that objects of the type may lack, as TypeScript's `name?: T`.
+    pub const OPTIONAL: u32 = 1 << 26;
 
     // Imports.
     /// Java `import static`.
@@ -240,6 +247,8 @@ pub struct TypeDecl {
     /// The range of its members in [`Summary::members`].
     pub members: (u32, u32),
     pub anchor: u32,
+    /// The names of its type parameters, separated by commas, as `K,V`, or empty.
+    pub tparams: Str,
 }
 
 /// A supertype as written in the source, such as `Map.Entry` or `java.io.Serializable`,
@@ -248,6 +257,9 @@ pub struct TypeDecl {
 pub struct Super {
     pub name: Str,
     pub kind: SuperKind,
+    /// The supertype with its type arguments, as `Comparable<Money>`, or empty when it has
+    /// none.
+    pub generic: Str,
 }
 
 /// A member of a type, or a top-level function or variable.
@@ -261,6 +273,9 @@ pub struct Member {
     /// The range of its parameter types in [`Summary::params`].
     pub params: (u32, u32),
     pub anchor: u32,
+    /// The declared type with its type arguments, as `List<String>`, or empty when it is
+    /// `ty`.
+    pub generic: Str,
 }
 
 /// One imported name. `name` is the name in the other module: `*` for the whole module, as
@@ -315,6 +330,80 @@ pub struct FlowEntry {
     pub local: (u32, u32),
 }
 
+/// The kind of an [`Expr`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum ExprKind {
+    /// A value whose type the file states: `text` is the type as written, with type
+    /// arguments, such as a local variable's declared type or a literal's type.
+    Typed = 1,
+    /// A simple name the file does not declare as a local or a field of its own types:
+    /// `text` is the name, looked up as a field of the type `ctx` and the types around it.
+    Name = 2,
+    /// `a.text`: a field of the value of the expression `a`.
+    Field = 3,
+    /// `a.text(args)`, or `text(args)` inside the type `ctx` when `a` is [`NONE`].
+    Call = 4,
+    /// A type used as a receiver, as in `Math.max(...)`: `text` is the type as written.
+    TypeName = 5,
+    /// `new text(args)`: `text` is the type as written, with type arguments.
+    New = 6,
+    /// `this` inside the type `ctx`.
+    This = 7,
+    /// `super` inside the type `ctx`.
+    Super = 8,
+    /// A value of a type the file does not show.
+    Unknown = 9,
+    /// The element of the array value of `a`.
+    Element = 10,
+}
+
+impl ExprKind {
+    pub(crate) fn from_u32(n: u32) -> Option<Self> {
+        Some(match n {
+            1 => Self::Typed,
+            2 => Self::Name,
+            3 => Self::Field,
+            4 => Self::Call,
+            5 => Self::TypeName,
+            6 => Self::New,
+            7 => Self::This,
+            8 => Self::Super,
+            9 => Self::Unknown,
+            10 => Self::Element,
+            _ => return None,
+        })
+    }
+}
+
+/// An expression in a body, in the form the second phase can type with the declarations of
+/// other files: names, fields, calls and instance creations, with the types the file
+/// states. Expressions refer to each other by index in [`Summary::exprs`], and each is
+/// written after the expressions it is built on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Expr {
+    pub kind: ExprKind,
+    /// The innermost type around the expression, in [`Summary::types`], or [`NONE`].
+    pub ctx: u32,
+    /// The expression it is built on, or [`NONE`].
+    pub a: u32,
+    pub text: Str,
+    /// The range of its arguments in [`Summary::expr_args`].
+    pub args: (u32, u32),
+}
+
+/// A use inside a body that a rule of the second phase checks with the types of its
+/// expressions. What `kind` means is up to the language pack.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Use {
+    pub kind: u32,
+    /// The innermost type around the use, in [`Summary::types`], or [`NONE`].
+    pub ctx: u32,
+    pub name: Str,
+    /// The range of its expressions in [`Summary::expr_args`].
+    pub args: (u32, u32),
+    pub anchor: u32,
+}
+
 /// Where a record is in the file: the span to report and the symbol around it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Anchor {
@@ -359,6 +448,10 @@ pub struct Summary {
     pub imports: Vec<Import>,
     pub exports: Vec<Export>,
     pub refs: Vec<Ref>,
+    pub exprs: Vec<Expr>,
+    /// The arguments of expressions and the expressions of uses, as indexes in `exprs`.
+    pub expr_args: Vec<u32>,
+    pub uses: Vec<Use>,
     pub anchors: Vec<Anchor>,
     /// Flow records of the file's functions, see [`FlowEntry`].
     pub flows: Vec<FlowEntry>,
@@ -400,6 +493,23 @@ impl Summary {
     #[must_use]
     pub fn params_of(&self, member: &Member) -> &[Str] {
         self.params.get(member.params.0 as usize..member.params.1 as usize).unwrap_or(&[])
+    }
+
+    /// The arguments of an expression.
+    #[must_use]
+    pub fn args_of(&self, expr: &Expr) -> &[u32] {
+        self.expr_args.get(expr.args.0 as usize..expr.args.1 as usize).unwrap_or(&[])
+    }
+
+    /// The expressions of a use.
+    #[must_use]
+    pub fn use_args(&self, u: &Use) -> &[u32] {
+        self.expr_args.get(u.args.0 as usize..u.args.1 as usize).unwrap_or(&[])
+    }
+
+    /// The type parameters of a type declaration, in order.
+    pub fn tparams_of(&self, ty: &TypeDecl) -> impl Iterator<Item = &str> {
+        self.str(ty.tparams).split(',').filter(|p| !p.is_empty())
     }
 
     /// The top-level functions and variables.
@@ -506,11 +616,13 @@ impl Summary {
         c.u32(decl.outer);
         c.u32(decl.kind as u32);
         c.u32(decl.flags);
+        c.str(self.str(decl.tparams));
         let supers = self.supers_of(decl);
         c.len(supers.len());
         for s in supers {
             c.str(self.str(s.name));
             c.u32(s.kind as u32);
+            c.str(self.str(s.generic));
         }
         let members = self.members_of(decl);
         c.len(members.len());
@@ -524,6 +636,7 @@ impl Summary {
         c.u32(m.kind as u32);
         c.u32(m.flags);
         c.str(self.str(m.ty));
+        c.str(self.str(m.generic));
         let params = self.params_of(m);
         c.len(params.len());
         for p in params {
@@ -576,6 +689,27 @@ impl Summary {
             c.str(self.str(r.name));
             c.u32(r.arity);
         }
+        c.len(self.exprs.len());
+        for e in &self.exprs {
+            c.u32(e.kind as u32);
+            c.u32(e.ctx);
+            c.u32(e.a);
+            c.str(self.str(e.text));
+            c.u32(e.args.0);
+            c.u32(e.args.1);
+        }
+        c.len(self.expr_args.len());
+        for a in &self.expr_args {
+            c.u32(*a);
+        }
+        c.len(self.uses.len());
+        for u in &self.uses {
+            c.u32(u.kind);
+            c.u32(u.ctx);
+            c.str(self.str(u.name));
+            c.u32(u.args.0);
+            c.u32(u.args.1);
+        }
         let refs = Fingerprint::of_bytes("tx0 project refs v2", &c.0);
 
         c.0.clear();
@@ -604,7 +738,13 @@ impl Summary {
             ),
             ("imports", self.imports.capacity() * size_of::<Import>()),
             ("exports", self.exports.capacity() * size_of::<Export>()),
-            ("uses", self.refs.capacity() * size_of::<Ref>()),
+            (
+                "uses",
+                self.refs.capacity() * size_of::<Ref>()
+                    + self.exprs.capacity() * size_of::<Expr>()
+                    + self.expr_args.capacity() * 4
+                    + self.uses.capacity() * size_of::<Use>(),
+            ),
             ("anchors", self.anchors.capacity() * size_of::<Anchor>()),
         ]
     }
@@ -622,6 +762,9 @@ impl Summary {
             + self.imports.capacity() * size_of::<Import>()
             + self.exports.capacity() * size_of::<Export>()
             + self.refs.capacity() * size_of::<Ref>()
+            + self.exprs.capacity() * size_of::<Expr>()
+            + self.expr_args.capacity() * 4
+            + self.uses.capacity() * size_of::<Use>()
             + self.anchors.capacity() * size_of::<Anchor>()
             + self.flows.capacity() * size_of::<FlowEntry>()
             + self.flow_bytes.capacity()
@@ -693,6 +836,9 @@ pub struct Builder {
     imports: Vec<Import>,
     exports: Vec<Export>,
     refs: Vec<Ref>,
+    exprs: Vec<Expr>,
+    expr_args: Vec<u32>,
+    uses: Vec<Use>,
     anchors: Vec<Anchor>,
     flows: Vec<FlowEntry>,
     flow_bytes: Vec<u8>,
@@ -715,6 +861,8 @@ pub struct NewMember<'a> {
     pub ty: &'a str,
     pub params: Vec<String>,
     pub anchor: u32,
+    /// The declared type with type arguments, or empty when it is `ty`.
+    pub generic: &'a str,
 }
 
 impl Builder {
@@ -740,6 +888,9 @@ impl Builder {
             imports: Vec::new(),
             exports: Vec::new(),
             refs: Vec::new(),
+            exprs: Vec::new(),
+            expr_args: Vec::new(),
+            uses: Vec::new(),
             anchors: Vec::new(),
             flows: Vec::new(),
             flow_bytes: Vec::new(),
@@ -781,7 +932,16 @@ impl Builder {
         let name = self.intern(name);
         let i = u32::try_from(self.types.len()).unwrap_or(u32::MAX);
         self.types.push(PendingType {
-            decl: TypeDecl { name, outer, kind, flags, supers: (0, 0), members: (0, 0), anchor },
+            decl: TypeDecl {
+                name,
+                outer,
+                kind,
+                flags,
+                supers: (0, 0),
+                members: (0, 0),
+                anchor,
+                tparams: Str(0),
+            },
             supers: Vec::new(),
             members: Vec::new(),
         });
@@ -796,16 +956,51 @@ impl Builder {
     }
 
     pub fn supertype(&mut self, ty: u32, name: &str, kind: SuperKind) {
+        self.supertype_generic(ty, name, kind, "");
+    }
+
+    /// Adds a supertype with its type arguments as written, as `Comparable<Money>`.
+    pub fn supertype_generic(&mut self, ty: u32, name: &str, kind: SuperKind, generic: &str) {
         let name = self.intern(name);
+        let generic = self.intern(generic);
         if let Some(t) = self.types.get_mut(ty as usize) {
-            t.supers.push(Super { name, kind });
+            t.supers.push(Super { name, kind, generic });
         }
+    }
+
+    /// Sets the type parameters of a type added before, as `K,V`.
+    pub fn type_params(&mut self, ty: u32, names: &str) {
+        let names = self.intern(names);
+        if let Some(t) = self.types.get_mut(ty as usize) {
+            t.decl.tparams = names;
+        }
+    }
+
+    /// Adds an expression and gives its index, see [`Expr`].
+    pub fn expr(&mut self, kind: ExprKind, ctx: u32, a: u32, text: &str, args: &[u32]) -> u32 {
+        let text = self.intern(text);
+        let start = u32::try_from(self.expr_args.len()).unwrap_or(u32::MAX);
+        self.expr_args.extend_from_slice(args);
+        let end = u32::try_from(self.expr_args.len()).unwrap_or(u32::MAX);
+        let i = u32::try_from(self.exprs.len()).unwrap_or(u32::MAX);
+        self.exprs.push(Expr { kind, ctx, a, text, args: (start, end) });
+        i
+    }
+
+    /// Adds a use, see [`Use`].
+    pub fn use_of(&mut self, kind: u32, ctx: u32, name: &str, exprs: &[u32], anchor: u32) {
+        let name = self.intern(name);
+        let start = u32::try_from(self.expr_args.len()).unwrap_or(u32::MAX);
+        self.expr_args.extend_from_slice(exprs);
+        let end = u32::try_from(self.expr_args.len()).unwrap_or(u32::MAX);
+        self.uses.push(Use { kind, ctx, name, args: (start, end), anchor });
     }
 
     /// Adds a member to the type `ty`, or a top-level function or variable with [`NONE`].
     pub fn member(&mut self, ty: u32, member: &NewMember<'_>) {
         let name = self.intern(member.name);
         let declared = self.intern(member.ty);
+        let generic = self.intern(member.generic);
         let start = u32::try_from(self.params.len()).unwrap_or(u32::MAX);
         for p in &member.params {
             let p = self.intern(p);
@@ -819,6 +1014,7 @@ impl Builder {
             ty: declared,
             params: (start, end),
             anchor: member.anchor,
+            generic,
         };
         match self.types.get_mut(ty as usize) {
             Some(t) => t.members.push(record),
@@ -859,6 +1055,12 @@ impl Builder {
         self.flows.push(FlowEntry { key, interface: (i0, i1), local: (i1, l1) });
     }
 
+    /// The kind of an expression added before.
+    #[must_use]
+    pub fn expr_kind(&self, expr: u32) -> Option<ExprKind> {
+        self.exprs.get(expr as usize).map(|e| e.kind)
+    }
+
     /// The number of types added so far.
     #[must_use]
     pub fn type_count(&self) -> u32 {
@@ -896,6 +1098,9 @@ impl Builder {
             imports: self.imports,
             exports: self.exports,
             refs: self.refs,
+            exprs: self.exprs,
+            expr_args: self.expr_args,
+            uses: self.uses,
             anchors: self.anchors,
             flows: self.flows,
             flow_bytes: self.flow_bytes,
@@ -923,6 +1128,9 @@ impl Summary {
         self.imports.shrink_to_fit();
         self.exports.shrink_to_fit();
         self.refs.shrink_to_fit();
+        self.exprs.shrink_to_fit();
+        self.expr_args.shrink_to_fit();
+        self.uses.shrink_to_fit();
         self.anchors.shrink_to_fit();
         self.flows.shrink_to_fit();
         self.flow_bytes.shrink_to_fit();
