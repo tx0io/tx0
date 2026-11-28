@@ -358,8 +358,10 @@ pub struct Request<'a> {
     pub cache: Option<&'a Cache>,
     pub today: Date,
     pub threads: usize,
-    /// Part of every cache key, so a new version of the tool never reuses old results.
-    pub tool_version: &'a str,
+    /// Identifies the build of the tool: its version and a fingerprint of the sources it was
+    /// built from. It is part of every cache key, so a rebuilt tool never reuses the results
+    /// of another build, even where a rule changed without a new version.
+    pub build: &'a str,
     /// Whether to measure the files analyzed (lines, complexity, the tokens for duplicated
     /// code) and cache the measures beside the analyses. Measuring costs a walk of every
     /// tree; it pays only when the same run needs the measures, as when duplicated code is
@@ -1008,7 +1010,8 @@ impl Checker {
         };
         let weight = self.store(request, key, &analysis, sink);
         if let (Some(_), Some(measures)) = (request.cache, measures) {
-            for (key, bytes) in tx0_metrics::cache::entries(pack.language, &content, &measures) {
+            for (key, bytes) in tx0_metrics::cache::entries(request.build, pack.language, &content, &measures)
+            {
                 put(request, sink, key, bytes);
             }
         }
@@ -1195,7 +1198,7 @@ fn cache_key(
     facts: &[Option<String>],
 ) -> Fingerprint {
     let mut hasher = StableHasher::new(encode::DOMAIN);
-    hasher.write(request.tool_version);
+    hasher.write(request.build);
     hasher.write(pack.language.name);
     hasher.write(&pack.language.version);
     hasher.write(path);

@@ -29,7 +29,7 @@ fn run(checker: &Checker, root: &Path, cache: Option<&Cache>) -> Report {
         cache,
         today: TODAY,
         threads: 3,
-        tool_version: "test",
+        build: "test",
         measures: true,
     };
     checker.check(&request).unwrap()
@@ -143,7 +143,7 @@ fn run_all(checker: &Checker, root: &Path, cache: Option<&Cache>) -> Report {
         cache,
         today: TODAY,
         threads: 3,
-        tool_version: "test",
+        build: "test",
         measures: false,
     };
     checker.check(&request).unwrap()

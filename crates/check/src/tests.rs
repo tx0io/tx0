@@ -192,7 +192,7 @@ type RuleInputs = (&'static str, u32, Level, BTreeMap<String, ParamValue>);
 /// Everything a cache key is made of, so that each can be changed alone.
 #[derive(Clone)]
 struct Inputs {
-    tool: &'static str,
+    build: &'static str,
     language_version: u32,
     path: &'static str,
     content: u8,
@@ -235,7 +235,7 @@ fn key(inputs: &Inputs) -> Fingerprint {
         cache: None,
         today: Date { year: 2026, month: 1, day: 1 },
         threads: 1,
-        tool_version: inputs.tool,
+        build: inputs.build,
         measures: true,
     };
     let facts: Vec<Option<String>> = inputs.facts.iter().map(|f| f.map(str::to_owned)).collect();
@@ -254,7 +254,7 @@ fn key(inputs: &Inputs) -> Fingerprint {
 fn every_input_of_an_analysis_changes_its_cache_key() {
     let params = |value: ParamValue| BTreeMap::from([("max".to_owned(), value)]);
     let base = Inputs {
-        tool: "1.0.0",
+        build: "1.0.0+a",
         language_version: 1,
         path: "a.go",
         content: 1,
@@ -267,7 +267,8 @@ fn every_input_of_an_analysis_changes_its_cache_key() {
         inputs
     };
     let variants = [
-        ("tool version", Inputs { tool: "1.0.1", ..base.clone() }),
+        ("tool version", Inputs { build: "1.0.1+a", ..base.clone() }),
+        ("build of the same version", Inputs { build: "1.0.0+b", ..base.clone() }),
         ("language version", Inputs { language_version: 2, ..base.clone() }),
         ("path", Inputs { path: "b.go", ..base.clone() }),
         ("content", Inputs { content: 2, ..base.clone() }),
@@ -322,7 +323,7 @@ fn a_text_is_checked_as_the_file_would_be() {
         cache: None,
         today: Date { year: 2026, month: 1, day: 1 },
         threads: 1,
-        tool_version: "test",
+        build: "test",
         measures: true,
     };
     let checker = crate::Checker::with_memory(vec![tx0_go_rules::pack()], 1 << 20);
@@ -360,7 +361,7 @@ fn an_analysis_is_cached_under_the_content_it_was_made_from() {
         cache: None,
         today: Date { year: 2026, month: 1, day: 1 },
         threads: 1,
-        tool_version: "test",
+        build: "test",
         measures: true,
     };
     let checker = crate::Checker::new(vec![tx0_go_rules::pack()]);
@@ -406,7 +407,7 @@ fn a_panic_while_analysing_a_file_is_reported_and_the_check_goes_on() {
         cache: None,
         today: Date { year: 2026, month: 1, day: 1 },
         threads: 2,
-        tool_version: "test",
+        build: "test",
         measures: true,
     };
     let report = crate::Checker::new(vec![pack]).check(&request).unwrap();

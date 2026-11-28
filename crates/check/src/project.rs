@@ -117,7 +117,7 @@ pub(crate) fn summary_key(
     content: Fingerprint,
 ) -> Fingerprint {
     let mut h = StableHasher::new(SUMMARY_DOMAIN);
-    h.write(request.tool_version);
+    h.write(request.build);
     h.write(pack.language.name);
     h.write(&pack.language.version);
     h.write(&tx0_project::ENCODING_VERSION);
@@ -551,7 +551,7 @@ fn outcome_key(
     summary: &Summary,
 ) -> Fingerprint {
     let mut h = StableHasher::new(OUTCOME_DOMAIN);
-    h.write(request.tool_version);
+    h.write(request.build);
     h.write(pack.language.name);
     h.write(&pack.language.version);
     h.write(file.path);

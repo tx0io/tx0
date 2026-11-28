@@ -309,7 +309,7 @@ impl<'a> Tree<'a> {
             cache: self.cache(),
             today: self.context.today,
             threads: tx0_index::parallelism().min(files.len()).max(1),
-            tool_version: env!("CARGO_PKG_VERSION"),
+            build: crate::BUILD,
             measures: self.config.duplicates.reported(),
         }
     }

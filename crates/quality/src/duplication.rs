@@ -145,7 +145,8 @@ impl Project<'_> {
     }
 
     fn result_key(&self, files: &[&crate::MeasuredFile], options: Options) -> Fingerprint {
-        let mut hasher = StableHasher::new("tx0 duplication v1");
+        let mut hasher = StableHasher::new("tx0 duplication v2");
+        hasher.write(self.build);
         hasher.write(&options.min_tokens);
         hasher.write(&options.min_lines);
         hasher.write(&files.len());
@@ -161,7 +162,7 @@ impl Project<'_> {
 
     fn fingerprints(&self, file: &crate::MeasuredFile, min_tokens: u32) -> io::Result<Vec<(u64, u32)>> {
         let Some(pack) = self.pack(&file.path) else { return Ok(Vec::new()) };
-        let key = cache::fingerprints_key(pack.language, &file.content, min_tokens);
+        let key = cache::fingerprints_key(self.build, pack.language, &file.content, min_tokens);
         if let Some(cache) = self.cache
             && let Some(prints) =
                 cache.get(key).ok().flatten().as_deref().and_then(clones::decode_fingerprints)

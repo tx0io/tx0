@@ -45,6 +45,9 @@ tx0-tui.workspace = true
 crossterm.workspace = true
 ratatui.workspace = true
 
+[build-dependencies]
+tx0-fingerprint.workspace = true
+
 [dev-dependencies]
 tx0-sys.workspace = true
 tx0-tui.workspace = true

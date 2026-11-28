@@ -41,6 +41,10 @@ use tx0_fingerprint::Fingerprint;
 use tx0_index::{Changes, Index, Options, Scope, Tree};
 use tx0_sys::watch::{Event, Watcher};
 
+/// Identifies this build in cache keys: the version and a fingerprint of the sources, which
+/// the build script computes.
+pub(crate) const BUILD: &str = concat!(env!("CARGO_PKG_VERSION"), "+", env!("TX0_SOURCES"));
+
 pub const USAGE: &str = "\
 usage: tx0 <command> [options]
 
