@@ -113,10 +113,8 @@ fn an_agent_initializes_lists_and_calls_the_tools() {
     assert_eq!(paths, ["lib/b.py", "src/main.go"]);
     assert_eq!(str_at(&findings[0], "severity"), "error", "tx0.toml applies");
     assert_eq!((u64_at(&findings[0], "line"), u64_at(&findings[0], "column")), (2, 12));
-    assert!(is_id(str_at(&findings[0], "id")));
-    assert!(
-        all.contains(&format!("  {} 2:12 error tx0/python:identical-operands", str_at(&findings[0], "id")))
-    );
+    let id = str_at(&findings[0], "id");
+    assert!(is_id(id) && all.contains(&format!("  {id} 2:12 error tx0/python:identical-operands")));
 
     let (scoped, _) = result_text(&replies[4]);
     assert!(scoped.starts_with("tx0: 1 finding (1 warning) in 1 file;"), "{scoped}");
