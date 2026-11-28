@@ -445,7 +445,9 @@ fn settled(stat: &Stat, scanned_at_ns: i64) -> bool {
 /// never equals a content fingerprint and a file that comes to matter is read.
 #[must_use]
 pub fn metadata_fingerprint(path: &str, stat: &Stat) -> Fingerprint {
-    let mut hasher = StableHasher::new("tx0 file metadata v1");
+    // Deriving the key of the domain is a hash of its own; it is done once per process.
+    static DOMAIN: std::sync::OnceLock<StableHasher> = std::sync::OnceLock::new();
+    let mut hasher = DOMAIN.get_or_init(|| StableHasher::new("tx0 file metadata v1")).clone();
     hasher.write(path);
     hasher.write(&(stat.size, stat.mtime_ns, stat.ctime_ns, stat.inode));
     hasher.finish()
