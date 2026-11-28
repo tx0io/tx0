@@ -33,6 +33,7 @@
 //! RANGE_CLAUSE   = [EXPR_LIST (':=' | '=')] 'range' Expr
 //! ```
 
+use tx0_syntax::scan::Keywords;
 use tx0_syntax::{SyntaxKind, TokenSet};
 
 tx0_syntax::kinds! {
@@ -207,37 +208,36 @@ tx0_syntax::kinds! {
 pub(crate) const TEXT_KINDS: TokenSet =
     TokenSet::new(&[IDENT, INT, FLOAT, IMAG, RUNE, STRING, SyntaxKind::UNKNOWN]);
 
+/// The keywords by spelling.
+static KEYWORD_TABLE: Keywords<25> = Keywords::new([
+    (b"break", BREAK_KW),
+    (b"case", CASE_KW),
+    (b"chan", CHAN_KW),
+    (b"const", CONST_KW),
+    (b"continue", CONTINUE_KW),
+    (b"default", DEFAULT_KW),
+    (b"defer", DEFER_KW),
+    (b"else", ELSE_KW),
+    (b"fallthrough", FALLTHROUGH_KW),
+    (b"for", FOR_KW),
+    (b"func", FUNC_KW),
+    (b"go", GO_KW),
+    (b"goto", GOTO_KW),
+    (b"if", IF_KW),
+    (b"import", IMPORT_KW),
+    (b"interface", INTERFACE_KW),
+    (b"map", MAP_KW),
+    (b"package", PACKAGE_KW),
+    (b"range", RANGE_KW),
+    (b"return", RETURN_KW),
+    (b"select", SELECT_KW),
+    (b"struct", STRUCT_KW),
+    (b"switch", SWITCH_KW),
+    (b"type", TYPE_KW),
+    (b"var", VAR_KW),
+]);
+
+/// The keyword spelled `word`, if any.
 pub(crate) fn keyword(word: &[u8]) -> Option<SyntaxKind> {
-    // Keywords are lowercase and two to eleven bytes long; most identifiers fail this.
-    if !(2..=11).contains(&word.len()) || !word[0].is_ascii_lowercase() {
-        return None;
-    }
-    Some(match word {
-        b"break" => BREAK_KW,
-        b"case" => CASE_KW,
-        b"chan" => CHAN_KW,
-        b"const" => CONST_KW,
-        b"continue" => CONTINUE_KW,
-        b"default" => DEFAULT_KW,
-        b"defer" => DEFER_KW,
-        b"else" => ELSE_KW,
-        b"fallthrough" => FALLTHROUGH_KW,
-        b"for" => FOR_KW,
-        b"func" => FUNC_KW,
-        b"go" => GO_KW,
-        b"goto" => GOTO_KW,
-        b"if" => IF_KW,
-        b"import" => IMPORT_KW,
-        b"interface" => INTERFACE_KW,
-        b"map" => MAP_KW,
-        b"package" => PACKAGE_KW,
-        b"range" => RANGE_KW,
-        b"return" => RETURN_KW,
-        b"select" => SELECT_KW,
-        b"struct" => STRUCT_KW,
-        b"switch" => SWITCH_KW,
-        b"type" => TYPE_KW,
-        b"var" => VAR_KW,
-        _ => return None,
-    })
+    KEYWORD_TABLE.get(word)
 }
