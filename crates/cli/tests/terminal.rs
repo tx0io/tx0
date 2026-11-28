@@ -224,7 +224,8 @@ fn check_never_goes_quiet_on_a_terminal() {
     assert!(first.is_some_and(|f| f < Duration::from_secs(2)), "{first:?}");
     // What the phases say is tested with the frames; a check here may end within a frame.
     assert!(raw.contains("checking"), "{raw:?}");
-    assert!(term.text().contains("6 001 files checked in"), "{}", term.text());
+    // The Python files and tx0.toml, which is checked for secrets.
+    assert!(term.text().contains("6 002 files checked in"), "{}", term.text());
 }
 
 #[test]

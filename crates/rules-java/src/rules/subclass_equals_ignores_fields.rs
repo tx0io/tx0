@@ -19,14 +19,16 @@ pub(crate) struct SubclassEqualsIgnoresFields(RuleInfo);
 
 impl SubclassEqualsIgnoresFields {
     pub(crate) fn new() -> Self {
-        Self(info(
-            "subclass-fields-ignored-by-equals",
-            Tier::Strict,
-            Level::Warning,
-            &["bug"],
-            "a subclass adds instance fields but inherits an `equals` that cannot compare them",
+        Self(
+            info(
+                "subclass-fields-ignored-by-equals",
+                Tier::Strict,
+                Level::Warning,
+                &["bug"],
+                "a subclass adds instance fields but inherits an `equals` that cannot compare them",
+            )
+            .at_depth(tx0_config::Depth::Project),
         )
-        .at_depth(tx0_config::Depth::Project))
     }
 }
 

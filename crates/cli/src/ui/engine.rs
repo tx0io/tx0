@@ -490,8 +490,10 @@ impl Engine<'_> {
             progress.set_phase(Phase::Scanning);
         }
         let counts = progress.as_deref().map(Progress::scan);
-        let changes =
-            self.index.refresh_counted(root, &self.state.probe, crate::check::index_options(), counts).map_err(io)?;
+        let changes = self
+            .index
+            .refresh_counted(root, &self.state.probe, crate::check::index_options(), counts)
+            .map_err(io)?;
         if !changes.is_empty() || changes.read > 0 {
             self.state.save(&self.index)?;
         }
@@ -570,7 +572,9 @@ impl Engine<'_> {
         let changes = if structural {
             self.scope = Scope::new(&root, Options::default());
             let counts = progress.as_deref().map(Progress::scan);
-            self.index.refresh_counted(&root, &self.state.probe, crate::check::index_options(), counts).map_err(io)?
+            self.index
+                .refresh_counted(&root, &self.state.probe, crate::check::index_options(), counts)
+                .map_err(io)?
         } else {
             self.index.refresh_paths(&mut self.scope, paths).map_err(io)?
         };

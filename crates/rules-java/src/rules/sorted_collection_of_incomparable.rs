@@ -22,14 +22,16 @@ pub(crate) struct SortedCollectionOfIncomparable(RuleInfo);
 
 impl SortedCollectionOfIncomparable {
     pub(crate) fn new() -> Self {
-        Self(info(
-            "sorted-collection-of-incomparable-type",
-            Tier::Default,
-            Level::Error,
-            &["bug"],
-            "a sorted collection without a comparator holds a type that does not implement `Comparable`",
+        Self(
+            info(
+                "sorted-collection-of-incomparable-type",
+                Tier::Default,
+                Level::Error,
+                &["bug"],
+                "a sorted collection without a comparator holds a type that does not implement `Comparable`",
+            )
+            .at_depth(tx0_config::Depth::Project),
         )
-        .at_depth(tx0_config::Depth::Project))
     }
 }
 

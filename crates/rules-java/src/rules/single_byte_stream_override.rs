@@ -21,14 +21,16 @@ pub(crate) struct SingleByteStreamOverride(RuleInfo);
 
 impl SingleByteStreamOverride {
     pub(crate) fn new() -> Self {
-        Self(info(
-            "stream-without-bulk-override",
-            Tier::Recommended,
-            Level::Warning,
-            &["performance"],
-            "a stream class overrides the single-byte `read` or `write` but not the array variant",
+        Self(
+            info(
+                "stream-without-bulk-override",
+                Tier::Recommended,
+                Level::Warning,
+                &["performance"],
+                "a stream class overrides the single-byte `read` or `write` but not the array variant",
+            )
+            .at_depth(tx0_config::Depth::Project),
         )
-        .at_depth(tx0_config::Depth::Project))
     }
 }
 

@@ -17,14 +17,16 @@ pub(crate) struct UnrelatedDeclaredComparison(RuleInfo);
 
 impl UnrelatedDeclaredComparison {
     pub(crate) fn new() -> Self {
-        Self(info(
-            "comparison-of-unrelated-declared-types",
-            Tier::Default,
-            Level::Warning,
-            &["bug"],
-            "`===` or `==` compares values whose declared types have nothing in common",
+        Self(
+            info(
+                "comparison-of-unrelated-declared-types",
+                Tier::Default,
+                Level::Warning,
+                &["bug"],
+                "`===` or `==` compares values whose declared types have nothing in common",
+            )
+            .at_depth(tx0_config::Depth::Project),
         )
-        .at_depth(tx0_config::Depth::Project))
     }
 }
 

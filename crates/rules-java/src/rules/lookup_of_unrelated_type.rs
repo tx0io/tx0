@@ -25,14 +25,16 @@ pub(crate) struct LookupOfUnrelatedType(RuleInfo);
 
 impl LookupOfUnrelatedType {
     pub(crate) fn new() -> Self {
-        Self(info(
-            "lookup-of-unrelated-type",
-            Tier::Default,
-            Level::Warning,
-            &["bug"],
-            "a collection is searched for a value of a type unrelated to its elements or keys",
+        Self(
+            info(
+                "lookup-of-unrelated-type",
+                Tier::Default,
+                Level::Warning,
+                &["bug"],
+                "a collection is searched for a value of a type unrelated to its elements or keys",
+            )
+            .at_depth(tx0_config::Depth::Project),
         )
-        .at_depth(tx0_config::Depth::Project))
     }
 }
 

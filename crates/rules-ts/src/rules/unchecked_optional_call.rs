@@ -17,14 +17,16 @@ pub(crate) struct UncheckedOptionalCall(RuleInfo);
 
 impl UncheckedOptionalCall {
     pub(crate) fn new() -> Self {
-        Self(info(
-            "optional-method-called-unchecked",
-            Tier::Recommended,
-            Level::Warning,
-            &["bug"],
-            "a method that its declared type marks optional is called without a check",
+        Self(
+            info(
+                "optional-method-called-unchecked",
+                Tier::Recommended,
+                Level::Warning,
+                &["bug"],
+                "a method that its declared type marks optional is called without a check",
+            )
+            .at_depth(tx0_config::Depth::Project),
         )
-        .at_depth(tx0_config::Depth::Project))
     }
 }
 

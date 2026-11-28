@@ -15,14 +15,16 @@ pub(crate) struct ReinventedFunctionalInterface(RuleInfo);
 
 impl ReinventedFunctionalInterface {
     pub(crate) fn new() -> Self {
-        Self(info(
-            "interface-mirrors-java-util-function",
-            Tier::Strict,
-            Level::Note,
-            &["smell"],
-            "an interface has the shape of a functional interface of `java.util.function`",
+        Self(
+            info(
+                "interface-mirrors-java-util-function",
+                Tier::Strict,
+                Level::Note,
+                &["smell"],
+                "an interface has the shape of a functional interface of `java.util.function`",
+            )
+            .at_depth(tx0_config::Depth::Project),
         )
-        .at_depth(tx0_config::Depth::Project))
     }
 }
 

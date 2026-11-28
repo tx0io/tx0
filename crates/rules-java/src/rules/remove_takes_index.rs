@@ -20,14 +20,16 @@ pub(crate) struct RemoveTakesIndex(RuleInfo);
 
 impl RemoveTakesIndex {
     pub(crate) fn new() -> Self {
-        Self(info(
-            "remove-by-index-on-small-number-list",
-            Tier::Default,
-            Level::Error,
-            &["bug"],
-            "`remove` of a `short`, `byte` or `char` on a list of their boxes removes by index",
+        Self(
+            info(
+                "remove-by-index-on-small-number-list",
+                Tier::Default,
+                Level::Error,
+                &["bug"],
+                "`remove` of a `short`, `byte` or `char` on a list of their boxes removes by index",
+            )
+            .at_depth(tx0_config::Depth::Project),
         )
-        .at_depth(tx0_config::Depth::Project))
     }
 }
 

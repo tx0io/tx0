@@ -444,7 +444,7 @@ fn findings_group_by_theme_pack_and_depth_and_packs_are_set_in_the_settings() {
     // The settings list every pack with its tier and depth, and write the table form.
     press(&mut app, ":settings packs\r");
     let screen = frame(&mut app, 132, 36);
-    snapshot("ui/settings-packs-132x36", &screen);
+    // No snapshot: the counts of rules in it change with every rule added.
     assert!(screen.contains("profile") && screen.contains("injection"), "{screen}");
     // Down to security (all): Enter opens the menu of tier and depth.
     press(&mut app, "jjj\r");

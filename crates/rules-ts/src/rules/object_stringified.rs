@@ -18,14 +18,16 @@ pub(crate) struct ObjectStringified(RuleInfo);
 
 impl ObjectStringified {
     pub(crate) fn new() -> Self {
-        Self(info(
-            "object-stringified-without-to-string",
-            Tier::Recommended,
-            Level::Warning,
-            &["bug"],
-            "an object whose declared type has no `toString` is turned into a string",
+        Self(
+            info(
+                "object-stringified-without-to-string",
+                Tier::Recommended,
+                Level::Warning,
+                &["bug"],
+                "an object whose declared type has no `toString` is turned into a string",
+            )
+            .at_depth(tx0_config::Depth::Project),
         )
-        .at_depth(tx0_config::Depth::Project))
     }
 }
 

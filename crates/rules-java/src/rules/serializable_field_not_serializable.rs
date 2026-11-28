@@ -26,14 +26,16 @@ pub(crate) struct SerializableFieldNotSerializable(RuleInfo);
 
 impl SerializableFieldNotSerializable {
     pub(crate) fn new() -> Self {
-        Self(info(
-            "field-breaks-serialization",
-            Tier::Recommended,
-            Level::Warning,
-            &["bug"],
-            "a serializable class has an instance field whose type can never be serialized",
+        Self(
+            info(
+                "field-breaks-serialization",
+                Tier::Recommended,
+                Level::Warning,
+                &["bug"],
+                "a serializable class has an instance field whose type can never be serialized",
+            )
+            .at_depth(tx0_config::Depth::Project),
         )
-        .at_depth(tx0_config::Depth::Project))
     }
 }
 

@@ -866,9 +866,8 @@ pub(crate) fn refreshed_with(
     let state = State::for_root(root, context);
     let mut index = timed(context, "load index", || state.load());
     let counts = progress.as_deref().map(tx0_check::Progress::scan);
-    let changes =
-        timed(context, "refresh", || index.refresh_counted(root, &state.probe, options, counts))
-            .map_err(|e| Error::Io(root.to_owned(), e))?;
+    let changes = timed(context, "refresh", || index.refresh_counted(root, &state.probe, options, counts))
+        .map_err(|e| Error::Io(root.to_owned(), e))?;
     if !changes.is_empty() || changes.read > 0 {
         // The index is only a cache: the next run refreshes what it lacks.
         if let Err(error) = timed(context, "save index", || state.save(&index)) {

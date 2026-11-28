@@ -14,14 +14,16 @@ pub(crate) struct InterfaceRepeatedFromSupertype(RuleInfo);
 
 impl InterfaceRepeatedFromSupertype {
     pub(crate) fn new() -> Self {
-        Self(info(
-            "interface-repeated-from-supertype",
-            Tier::All,
-            Level::Note,
-            &["smell"],
-            "a type names an interface that another of its supertypes already brings",
+        Self(
+            info(
+                "interface-repeated-from-supertype",
+                Tier::All,
+                Level::Note,
+                &["smell"],
+                "a type names an interface that another of its supertypes already brings",
+            )
+            .at_depth(tx0_config::Depth::Project),
         )
-        .at_depth(tx0_config::Depth::Project))
     }
 }
 

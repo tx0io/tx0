@@ -17,14 +17,16 @@ pub(crate) struct StaticCallViaSubclass(RuleInfo);
 
 impl StaticCallViaSubclass {
     pub(crate) fn new() -> Self {
-        Self(info(
-            "static-call-names-subtype",
-            Tier::Strict,
-            Level::Note,
-            &["smell"],
-            "a static method is called through a subclass of the class that declares it",
+        Self(
+            info(
+                "static-call-names-subtype",
+                Tier::Strict,
+                Level::Note,
+                &["smell"],
+                "a static method is called through a subclass of the class that declares it",
+            )
+            .at_depth(tx0_config::Depth::Project),
         )
-        .at_depth(tx0_config::Depth::Project))
     }
 }
 

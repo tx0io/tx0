@@ -16,14 +16,16 @@ pub(crate) struct WriteObjectNotSerializable(RuleInfo);
 
 impl WriteObjectNotSerializable {
     pub(crate) fn new() -> Self {
-        Self(info(
-            "write-object-of-non-serializable-type",
-            Tier::Default,
-            Level::Error,
-            &["bug"],
-            "`writeObject` is given an object whose class can never be serialized",
+        Self(
+            info(
+                "write-object-of-non-serializable-type",
+                Tier::Default,
+                Level::Error,
+                &["bug"],
+                "`writeObject` is given an object whose class can never be serialized",
+            )
+            .at_depth(tx0_config::Depth::Project),
         )
-        .at_depth(tx0_config::Depth::Project))
     }
 }
 
