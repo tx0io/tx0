@@ -14,8 +14,8 @@ use std::path::PathBuf;
 use tx0_diagnostics::{Applicability, Edit, Finding, apply_edits, edit_hunks, unified_diff};
 use tx0_fingerprint::Fingerprint;
 
-use crate::check::{Tree, checker};
-use crate::{Context, Error, Target};
+use crate::check::{Checked, Tree, checker};
+use crate::{Context, Error, Target, atomic};
 
 const ROUNDS: usize = 4;
 
@@ -90,13 +90,27 @@ pub(crate) fn run(
     Ok(())
 }
 
-/// Writes the changed files.
+/// Writes the changed files, if each still holds the text its fixes were computed from.
+/// Nothing is written when one of them has changed since.
 pub(crate) fn write(tree: &Tree<'_>, fixed: &Fixed) -> Result<(), Error> {
+    for (path, (old, _)) in &fixed.texts {
+        let file = tree.root.join(path);
+        let now = fs::read(&file).map_err(|e| Error::Io(file.clone(), e))?;
+        if now != old.as_bytes() {
+            return Err(Error::Invalid(format!(
+                "{path} changed after it was checked; nothing was written, fix it again"
+            )));
+        }
+    }
     for (path, (_, new)) in &fixed.texts {
         let file = tree.root.join(path);
-        fs::write(&file, new).map_err(|e| Error::Io(file.clone(), e))?;
+        atomic::replace(&file, new.as_bytes(), true).map_err(|e| Error::Io(file.clone(), e))?;
     }
     Ok(())
+}
+
+fn changed_reason() -> String {
+    "the file changed after it was checked; run the fix again".into()
 }
 
 /// The fixes of a run, applied in memory.
@@ -109,6 +123,7 @@ pub(crate) fn compute(tree: &Tree<'_>, target: &Target, options: &Options<'_>) -
         let finding = &checked.all[checked.find(id)?];
         let id = checked.ids[checked.find(id)?].clone();
         match &finding.fix {
+            _ if checked.changed.contains(&finding.path) => fixed.skipped.push((id, changed_reason())),
             None => fixed.skipped.push((id, "it has no fix; `tx0 explain` it to see what to do".into())),
             Some(fix) if fix.applicability == Applicability::Suggestion => {
                 let text = checked.texts.get(&finding.path).map_or("", String::as_str);
@@ -129,10 +144,13 @@ pub(crate) fn compute(tree: &Tree<'_>, target: &Target, options: &Options<'_>) -
         findings.entry(finding.path.clone()).or_default().push(finding.clone());
     }
     let mut done: BTreeSet<(String, Fingerprint)> = BTreeSet::new();
+    // Fixes that would add syntax errors, with their rules: a bug in the rule.
+    let mut broken: BTreeMap<(String, Fingerprint), String> = BTreeMap::new();
     for _ in 0..ROUNDS {
         let mut changed = Vec::new();
         for (path, list) in &findings {
             let Some(text) = texts.get(path) else { continue };
+            let errors = syntax_errors(tree, path, text);
             let mut chosen: Vec<Edit> = Vec::new();
             let mut count = 0;
             for finding in list {
@@ -147,16 +165,19 @@ pub(crate) fn compute(tree: &Tree<'_>, target: &Target, options: &Options<'_>) -
                 } else {
                     named.contains_key(&key) && !done.contains(&key)
                 };
-                if !allowed {
+                if !allowed || broken.contains_key(&key) {
                     continue;
                 }
                 let mut candidate = chosen.clone();
                 candidate.extend(fix.edits.iter().cloned());
-                if apply_edits(text, &candidate).is_ok() {
-                    chosen = candidate;
-                    count += 1;
-                    done.insert(key);
+                let Ok(candidate_text) = apply_edits(text, &candidate) else { continue };
+                if syntax_errors(tree, path, &candidate_text) > errors {
+                    broken.insert(key, finding.rule.clone());
+                    continue;
                 }
+                chosen = candidate;
+                count += 1;
+                done.insert(key);
             }
             let Ok(new_text) = apply_edits(text, &chosen) else { continue };
             if count > 0 && new_text != *text {
@@ -187,9 +208,100 @@ pub(crate) fn compute(tree: &Tree<'_>, target: &Target, options: &Options<'_>) -
     fixed.texts.retain(|_, (old, new)| old != new);
     fixed.applied = named.iter().filter(|(key, _)| done.contains(*key)).map(|(_, id)| id.clone()).collect();
     for (key, id) in &named {
-        if !done.contains(key) {
+        if broken.contains_key(key) {
+            fixed.skipped.push((id.clone(), BREAKS_SYNTAX.into()));
+        } else if !done.contains(key) {
             fixed.skipped.push((id.clone(), "its fix overlaps another one; apply it on its own".into()));
         }
     }
+    if options.ids.is_empty() {
+        skip_unnamed(&mut fixed, &checked, &broken);
+    }
     Ok(fixed)
+}
+
+/// Says which files and fixes a run without ids left out.
+fn skip_unnamed(fixed: &mut Fixed, checked: &Checked, broken: &BTreeMap<(String, Fingerprint), String>) {
+    for path in &checked.changed {
+        if checked.all.iter().any(|f| &f.path == path && f.fix.is_some()) {
+            fixed.skipped.push((path.clone(), changed_reason()));
+        }
+    }
+    for ((path, _), rule) in broken {
+        fixed.skipped.push((format!("{path} ({rule})"), BREAKS_SYNTAX.into()));
+    }
+}
+
+const BREAKS_SYNTAX: &str =
+    "its fix would break the syntax of the file; this is a bug in the rule, please report it";
+
+/// The syntax errors the language of `path` finds in `text`.
+fn syntax_errors(tree: &Tree<'_>, path: &str, text: &str) -> usize {
+    tree.checker
+        .packs()
+        .iter()
+        .find(|p| p.handles(path))
+        .map_or(0, |p| (p.parse)(text.as_bytes()).errors().len())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const BEFORE: &str = "x = f\"hello\"\n";
+
+    fn context(dir: &std::path::Path) -> Context {
+        Context {
+            cache: dir.join("cache"),
+            timings: false,
+            today: tx0_diagnostics::suppress::Date { year: 2026, month: 1, day: 1 },
+        }
+    }
+
+    #[test]
+    fn fixes_are_not_written_over_a_file_that_changed_since_the_check() {
+        let dir = tx0_testkit::TempDir::new();
+        let root = dir.path().join("tree");
+        fs::create_dir_all(&root).unwrap();
+        fs::write(root.join("z.py"), BEFORE).unwrap();
+        fs::write(root.join("tx0.toml"), "tier = \"all\"\n").unwrap();
+        let context = context(dir.path());
+        let checker = checker();
+        let tree = Tree::open(&root, &checker, &context, None).unwrap();
+        let target = Target { root: root.clone(), scope: Vec::new() };
+        let fixed = compute(&tree, &target, &Options::default()).unwrap();
+        assert_eq!(fixed.total(), 1, "{:?}", fixed.skipped);
+        // An editor saves another text before the fix is written.
+        let other = "value = 1\nprint(value)\n";
+        fs::write(root.join("z.py"), other).unwrap();
+        assert!(matches!(write(&tree, &fixed), Err(Error::Invalid(_))));
+        assert_eq!(fs::read_to_string(root.join("z.py")).unwrap(), other);
+        // Unchanged, the fix is written, and nothing else is left in the directory.
+        fs::write(root.join("z.py"), BEFORE).unwrap();
+        let fixed = compute(&tree, &target, &Options::default()).unwrap();
+        write(&tree, &fixed).unwrap();
+        assert_eq!(fs::read_to_string(root.join("z.py")).unwrap(), "x = \"hello\"\n");
+        let names: Vec<_> = fs::read_dir(&root).unwrap().map(|e| e.unwrap().file_name()).collect();
+        let mut names: Vec<_> = names.iter().filter_map(|n| n.to_str()).collect();
+        names.sort_unstable();
+        assert_eq!(names, ["tx0.toml", "z.py"]);
+    }
+
+    #[test]
+    fn fixes_that_would_break_the_syntax_are_not_applied() {
+        let dir = tx0_testkit::TempDir::new();
+        let root = dir.path().join("tree");
+        fs::create_dir_all(&root).unwrap();
+        // `start != time.Time{}` in a condition does not parse: the brace opens the block.
+        let go = "package p\n\nimport \"time\"\n\nfunc f(start time.Time) bool {\n\tif !(start == time.Time{}) {\n\t\treturn true\n\t}\n\treturn false\n}\n";
+        fs::write(root.join("p.go"), go).unwrap();
+        fs::write(root.join("tx0.toml"), "tier = \"all\"\n").unwrap();
+        let context = context(dir.path());
+        let checker = checker();
+        let tree = Tree::open(&root, &checker, &context, None).unwrap();
+        let target = Target { root: root.clone(), scope: Vec::new() };
+        let fixed = compute(&tree, &target, &Options::default()).unwrap();
+        assert_eq!(fixed.total(), 0, "{:?}", fixed.texts);
+        assert_eq!(fixed.skipped, [("p.go (tx0/go:negated-equality)".to_owned(), BREAKS_SYNTAX.to_owned())]);
+    }
 }

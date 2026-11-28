@@ -8,9 +8,16 @@ use tx0_python::kind::{CLASS_DEF, FUNCTION_DEF, IDENT};
 use tx0_rule::{LanguagePack, Rule};
 use tx0_syntax::SyntaxNode;
 
+mod api;
+mod defs;
+mod exceptions;
+mod metrics;
+mod naming;
+mod regex;
 mod rules;
 pub mod scope;
 mod syntax;
+mod text;
 
 pub use rules::all as rules;
 

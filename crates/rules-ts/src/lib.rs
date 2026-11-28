@@ -143,28 +143,49 @@ fn comment_body(comment: &str) -> &str {
 }
 
 /// Installed packages, build output, coverage reports and vendored code, which are not the
-/// project's own source, and bundles and minified files by their conventional names.
+/// project's own source, and bundles, minified and generated files by their conventional
+/// names, as `app.min.js` and `dom.generated.d.ts`.
 fn skips(path: &str) -> bool {
     let mut parts = path.split('/');
     let name = parts.next_back().unwrap_or(path);
     let directory = parts.any(|part| {
         matches!(part, "node_modules" | "dist" | "build" | "out" | "coverage" | ".next" | "vendor")
     });
-    // The part before the extension, as `min` in `app.min.js`.
-    let infix = name.rsplit('.').nth(1).filter(|_| name.matches('.').count() >= 2);
-    directory || infix.is_some_and(|i| i.eq_ignore_ascii_case("min") || i.eq_ignore_ascii_case("bundle"))
+    // The parts between the stem and the extension, as `min` in `app.min.js` and
+    // `generated` in `dom.generated.d.ts`.
+    let infixes = name.split('.').skip(1).take(name.matches('.').count().saturating_sub(1));
+    directory
+        || infixes
+            .into_iter()
+            .any(|i| ["min", "bundle", "generated"].iter().any(|k| i.eq_ignore_ascii_case(k)))
 }
 
 /// Files longer than this on a single line are taken to be minified.
 const MINIFIED_LINE: usize = 2000;
 
+/// How far into a file the marker of compiled `CommonJS` output is looked for.
+const COMPILED_MARKER_WITHIN: usize = 1000;
+
 /// Whether a file says that a tool wrote it, with `@generated`, `DO NOT EDIT` or a comment
-/// that starts with `Code generated`, in the comments before its first line of code; or
-/// whether it is all on one line longer than any written by hand, as minified code is.
-/// A mention further down does not hide a file.
+/// that starts with `Code generated`, in the comments before its first line of code;
+/// whether it is all on one line longer than any written by hand, as minified code is; or
+/// whether it starts as Babel and the TypeScript compiler start the `CommonJS` modules they
+/// write, by marking `exports` with `__esModule`. A mention further down does not hide a
+/// file.
 fn generated(text: &str) -> bool {
     let code = text.trim();
     if code.len() > MINIFIED_LINE && !code.contains('\n') {
+        return true;
+    }
+    let mut head = text.len().min(COMPILED_MARKER_WITHIN);
+    while !text.is_char_boundary(head) {
+        head -= 1;
+    }
+    let head = &text[..head];
+    if head.lines().map(str::trim_start).any(|line| {
+        line.starts_with("Object.defineProperty(exports, \"__esModule\"")
+            || line.starts_with("exports.__esModule = true")
+    }) {
         return true;
     }
     let mut in_block = false;
@@ -210,6 +231,8 @@ mod tests {
             "static/app.min.js",
             "static/app.bundle.js",
             "lib/x.min.mjs",
+            "src/lib/dom.generated.d.ts",
+            "api/client.GENERATED.ts",
         ] {
             assert!(skips(path), "{path}");
         }
@@ -226,6 +249,8 @@ mod tests {
             "#!/usr/bin/env node\n// DO NOT EDIT: written by gen.js\n",
             "/* eslint-disable */\n// code generated from schema.json\nlet a;\n",
             &format!("var a={};", "1,".repeat(1500)),
+            "\"use strict\";\nObject.defineProperty(exports, \"__esModule\", { value: true });\nexports.a = 1;\n",
+            "\"use strict\";\nvar _x = require(\"x\");\nexports.__esModule = true;\n",
         ];
         for text in marked {
             assert!(generated(text), "{text}");
@@ -234,6 +259,10 @@ mod tests {
             "import x from 'y';\n// DO NOT EDIT below this line\n",
             "// The parser below is generated at build time.\nexport {};\n",
             "/* Copyright 2024 */\nconst a = 1;\n/* @generated */\n",
+            &format!(
+                "{}\nObject.defineProperty(exports, \"__esModule\", {{ value: true }});\n",
+                "// x\n".repeat(300)
+            ),
             &format!("var a = [\n{}\n];\n", "1,\n".repeat(1500)),
         ];
         for text in unmarked {

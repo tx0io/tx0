@@ -153,7 +153,10 @@ impl<'p, 't> P<'p, 't> {
         }
         match self.spec {
             Some(pos) => {
-                self.spec_steps += 1;
+                #[cfg(debug_assertions)]
+                {
+                    self.spec_steps += 1;
+                }
                 #[cfg(debug_assertions)]
                 {
                     assert!(self.spec_fuel > 0, "speculation is not making progress");

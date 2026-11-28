@@ -31,14 +31,16 @@ impl Rule for UnreachableCode {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
-        for block in tree.root().descendants().filter(|n| n.kind() == BLOCK || n.kind() == MODULE) {
-            let statements: Vec<SyntaxNode<'_>> = block.children().collect();
-            if statements.iter().any(|s| s.kind() == SyntaxKind::ERROR) {
+        let mut blocks: Vec<SyntaxNode<'_>> = cx.nodes_of(MODULE).chain(cx.nodes_of(BLOCK)).collect();
+        blocks.sort_unstable_by_key(|n| n.id().0);
+        for block in blocks {
+            if block.children().any(|s| s.kind() == SyntaxKind::ERROR) {
                 continue;
             }
-            for pair in statements.windows(2) {
-                let (last, next) = (pair[0], pair[1]);
+            let mut statements = block.children();
+            let mut previous = statements.next();
+            for next in statements {
+                let Some(last) = previous.replace(next) else { break };
                 if [RETURN_STMT, RAISE_STMT, BREAK_STMT, CONTINUE_STMT].contains(&last.kind()) {
                     if !makes_generator(next) {
                         cx.report(next, "this code is never reached")

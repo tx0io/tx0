@@ -65,14 +65,23 @@ pub(crate) struct If<'a> {
 impl<'a> If<'a> {
     /// The parts of an `IF_STMT`, or `None` if it is incomplete.
     pub(crate) fn of(stmt: SyntaxNode<'a>) -> Option<Self> {
-        let children: Vec<SyntaxNode<'a>> = stmt.children().collect();
-        let at = children.iter().position(|n| n.kind() == BLOCK)?;
-        let (init, condition) = match children[..at] {
-            [condition] => (None, condition),
-            [init, condition] => (Some(init), condition),
+        let mut children = stmt.children();
+        let mut before = [None; 2];
+        let mut count = 0;
+        let then = loop {
+            let child = children.next()?;
+            if child.kind() == BLOCK {
+                break child;
+            }
+            *before.get_mut(count)? = Some(child);
+            count += 1;
+        };
+        let (init, condition) = match before {
+            [Some(condition), None] => (None, condition),
+            [Some(init), Some(condition)] => (Some(init), condition),
             _ => return None,
         };
-        Some(Self { init, condition, then: children[at], otherwise: children.get(at + 1).copied() })
+        Some(Self { init, condition, then, otherwise: children.next() })
     }
 }
 
@@ -333,8 +342,7 @@ pub(crate) fn code_lines(text: &str, node: SyntaxNode<'_>) -> usize {
     let text = text.as_bytes();
     let mut lines = 0;
     let mut previous_end: Option<usize> = None;
-    for token in node.tokens().filter(|t| !t.text().is_empty()) {
-        let range = token.text_range();
+    for range in node.tokens().map(tx0_syntax::SyntaxToken::text_range).filter(|r| r.start != r.end) {
         let (start, end) = (range.start as usize, range.end as usize);
         match previous_end {
             None => lines = 1,
@@ -364,6 +372,166 @@ pub(crate) fn import_name(tree: &tx0_syntax::SyntaxTree, path: &[u8]) -> Option<
         None => path.rsplit(|&b| b == b'/').next()?,
     };
     (name != b"_").then(|| String::from_utf8_lossy(name).into_owned())
+}
+
+/// Whether an expression is a byte slice or array whose content is fixed by the program:
+/// a conversion `[]byte(s)` of a constant string, a composite literal of bytes whose
+/// elements are all literals, `make([]byte, n)`, which is all zeros, or a variable of this
+/// file declared with one of those that is never assigned, never has its address taken
+/// and is never passed to a function, which could fill it.
+pub(crate) fn constant_bytes(scopes: &Scopes<'_>, expr: SyntaxNode<'_>) -> bool {
+    fn fixed(scopes: &Scopes<'_>, expr: SyntaxNode<'_>) -> bool {
+        let expr = unparen(expr);
+        let bytes_type = |t: SyntaxNode<'_>| {
+            (t.kind() == tx0_go::kind::SLICE_TYPE || t.kind() == tx0_go::kind::ARRAY_TYPE)
+                && t.children().last().is_some_and(|e| e.text() == b"byte" || e.text() == b"uint8")
+        };
+        match expr.kind() {
+            k if k == CALL_EXPR => {
+                let Some(callee) = expr.first_child().map(unparen) else { return false };
+                let args = arguments(expr);
+                if bytes_type(callee) {
+                    return args.len() == 1 && scopes.constant_string(args[0]).is_some();
+                }
+                is_builtin_call(scopes, expr, "make") && args.first().is_some_and(|t| bytes_type(*t))
+            }
+            k if k == tx0_go::kind::COMPOSITE_LIT => {
+                let Some(ty) = expr.first_child() else { return false };
+                let Some(elements) = expr.child(tx0_go::kind::LITERAL_VALUE) else { return false };
+                bytes_type(ty) && elements.children().all(|e| e.kind() == LITERAL)
+            }
+            _ => false,
+        }
+    }
+    let expr = unparen(expr);
+    if expr.kind() != NAME {
+        return fixed(scopes, expr);
+    }
+    let Target::Decl(crate::scope::Decl {
+        kind: crate::scope::DeclKind::Var,
+        value: Some(value),
+        node,
+        name,
+        ..
+    }) = scopes.resolve(expr)
+    else {
+        return false;
+    };
+    if !fixed(scopes, value) {
+        return false;
+    }
+    let scope = enclosing_function(node).unwrap_or_else(|| {
+        let mut root = node;
+        while let Some(parent) = root.parent() {
+            root = parent;
+        }
+        root
+    });
+    // Passed to a function, as in `rand.Read(iv)` or `io.ReadFull(r, iv[:])`, which may fill it.
+    !changed_besides(scope, expr.text(), name.text_range().start) && !used_as_argument_elsewhere(scope, expr)
+}
+
+/// Whether a variable is passed to a call other than the one it is being checked in, or
+/// is written element by element.
+fn used_as_argument_elsewhere(scope: SyntaxNode<'_>, at: SyntaxNode<'_>) -> bool {
+    let name = at.text();
+    let element_written = scope.descendants().filter(|n| n.kind() == ASSIGN_STMT).any(|assign| {
+        assign.first_child().is_some_and(|targets| {
+            targets.children().any(|t| {
+                t.kind() == tx0_go::kind::INDEX_EXPR
+                    && t.first_child().is_some_and(|b| b.kind() == NAME && b.text() == name)
+            })
+        })
+    });
+    element_written
+        || scope.descendants().filter(|n| n.kind() == ARG_LIST).any(|args| {
+            !inside(at, args)
+                && args.children().any(|a| {
+                    let a = unparen(a);
+                    let base = if a.kind() == tx0_go::kind::SLICE_EXPR {
+                        a.first_child().map(unparen)
+                    } else {
+                        Some(a)
+                    };
+                    base.is_some_and(|b| b.kind() == NAME && b.text() == name)
+                })
+        })
+}
+
+/// The comments of a file, in order, as byte ranges with whether each is a directive such
+/// as `//go:build`.
+pub(crate) struct Comments(pub(crate) Vec<(u32, u32, bool)>);
+
+/// The comments of the file a rule is checking, collected once for all rules that ask.
+pub(crate) fn comments(cx: &Context<'_>) -> std::rc::Rc<Comments> {
+    cx.shared(|tree| {
+        let mut out = Vec::new();
+        for token in tree.root().tokens() {
+            for piece in token.leading_trivia() {
+                let directive = piece.class() == TriviaClass::Directive;
+                if directive || piece.class() == TriviaClass::Comment {
+                    let range = piece.text_range();
+                    out.push((range.start, range.end, directive));
+                }
+            }
+        }
+        Comments(out)
+    })
+}
+
+/// The smallest node that contains the byte range `start..end`.
+pub(crate) fn covering_range(root: SyntaxNode<'_>, start: u32, end: u32) -> SyntaxNode<'_> {
+    let mut node = root;
+    while let Some(child) =
+        node.children().find(|c| c.text_range().start <= start && end <= c.text_range().end)
+    {
+        node = child;
+    }
+    node
+}
+
+/// Whether the text of `inner` lies within that of `outer`.
+pub(crate) fn inside(inner: SyntaxNode<'_>, outer: SyntaxNode<'_>) -> bool {
+    let (inner, outer) = (inner.text_range(), outer.text_range());
+    outer.start <= inner.start && inner.end <= outer.end
+}
+
+/// The deepest node whose tokens span a byte offset.
+pub(crate) fn covering_offset(root: SyntaxNode<'_>, at: u32) -> SyntaxNode<'_> {
+    let mut node = root;
+    while let Some(child) = node.children().find(|c| c.text_range().start <= at && at < c.text_range().end) {
+        node = child;
+    }
+    node
+}
+
+/// Whether the function assigns, steps or takes the address of a variable of this name,
+/// other than in the declaration whose name starts at `declared`.
+pub(crate) fn changed_besides(function: SyntaxNode<'_>, name: &[u8], declared: u32) -> bool {
+    function.descendants().filter(|n| n.kind() == NAME && n.text() == name).any(|n| {
+        let Some(parent) = n.parent() else { return false };
+        let kind = parent.kind();
+        let target = kind == EXPR_LIST
+            && parent.parent().is_some_and(|p| {
+                [ASSIGN_STMT, SHORT_VAR_DECL, RANGE_CLAUSE].contains(&p.kind())
+                    && p.first_child() == Some(parent)
+            });
+        let changes =
+            kind == INC_DEC_STMT || (kind == UNARY_EXPR && parent.child_token(AMP).is_some()) || target;
+        let declaration =
+            parent.parent().is_some_and(|p| p.kind() == SHORT_VAR_DECL) && n.text_range().start == declared;
+        changes && !declaration
+    })
+}
+
+/// The nodes of several kinds, in text order with parents before their children, as a walk
+/// of the whole tree would meet them, from the kind index.
+pub(crate) fn nodes_of_kinds<'a>(cx: &Context<'a>, kinds: &[SyntaxKind]) -> Vec<SyntaxNode<'a>> {
+    let mut nodes: Vec<SyntaxNode<'a>> = kinds.iter().flat_map(|&k| cx.nodes_of(k)).collect();
+    if kinds.len() > 1 {
+        nodes.sort_unstable_by_key(|n| n.id().0);
+    }
+    nodes
 }
 
 #[cfg(test)]

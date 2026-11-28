@@ -1,0 +1,101 @@
+class Exceptions {
+  int read(java.io.File file) throws java.io.IOException {
+    java.util.concurrent.locks.Lock lock = this.lock;
+    lock.lock();
+    try (java.io.InputStream in = open(file)) {
+      return in.read();
+    } catch (java.io.FileNotFoundException | SecurityException e) {
+      log(e);
+      return -1;
+    } finally {
+      lock.unlock();
+    }
+  }
+
+  void fail(Object o) {
+    if (!(o instanceof String s)) {
+      throw new IllegalArgumentException("not a string");
+    }
+    java.util.Objects.requireNonNull(s);
+    assert s.length() > 0 : "empty";
+  }
+}
+
+----
+
+Method Exceptions.read(java.io.File)(recv this, file) flags(handlers)
+b0(v0 this, v1 file):
+  v2 = load v0.lock  // lock
+  v3 = load *v2
+  v4 = call v2.lock()
+  call open(v1) -> v5 then b1 unwind b5
+b1:
+  call v5.read() -> v6 then b4 unwind b2
+b2(v7):
+  call v5.close() -> v8 then b3 unwind b5
+b3:
+  goto b5(v7)
+b4:
+  call v5.close() -> v9 then b10 unwind b5
+b5(v10 e):
+  v11 = is java.io.FileNotFoundException v10
+  branch v11, b7, b6
+b6:
+  v12 = is SecurityException v10
+  branch v12, b7, b8(v10)
+b7:
+  call log(v10) -> v13 then b9 unwind b8
+b8(v14):
+  v15 = load *v2
+  v16 = call v2.unlock()
+  throw v14
+b9:
+  v17 = const 1
+  v18 = neg v17
+  v19 = load *v2
+  v20 = call v2.unlock()
+  return v18
+b10:
+  v21 = load *v2
+  v22 = call v2.unlock()
+  return v6
+
+Method Exceptions.fail(Object)(recv this, o)
+b0(v0 this, v1 o):
+  v2 = is String v1
+  branch v2, b2, b1
+b1:
+  v3 = alloc IllegalArgumentException #0
+  v4 = const "not a string"
+  v5 = call IllegalArgumentException.<init>(v3, v4)
+  throw v3
+b2:
+  v6 = const null
+  v7 = ne v1, v6
+  branch v7, b4, b3
+b3:
+  unreachable
+b4:
+  v8 = intrinsic java.pattern(v1)  // s
+  goto b5
+b5:
+  v9 = call java.util.Objects.requireNonNull(v8)
+  v10 = const null
+  v11 = ne v8, v10
+  branch v11, b7, b6
+b6:
+  v12 = intrinsic java.check_failed()
+  throw v12
+b7:
+  v13 = load *v8
+  v14 = call v8.length()
+  v15 = const 0
+  v16 = gt v14, v15
+  branch v16, b9, b8
+b8:
+  v17 = const "empty"
+  v18 = intrinsic java.assertion_error(v17)
+  throw v18
+b9:
+  return
+

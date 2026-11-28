@@ -37,6 +37,9 @@ impl Rule for FunctionLength {
         let max = cx.integer("max");
         for def in cx.nodes_of(FUNCTION_DEF) {
             let Some(body) = def.children().last() else { continue };
+            if super::surely_within(cx.text(), body, max) {
+                continue;
+            }
             let lines = super::code_lines(cx.text(), body);
             if i64::try_from(lines).unwrap_or(i64::MAX) <= max {
                 continue;

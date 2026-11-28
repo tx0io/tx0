@@ -43,6 +43,19 @@ impl Rule for WriterNotFlushed {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
+        // The writers come from these packages, which a call can name only if imported.
+        let packages: [&[u8]; 7] = [
+            b"bufio",
+            b"encoding/csv",
+            b"text/tabwriter",
+            b"compress/gzip",
+            b"compress/zlib",
+            b"compress/flate",
+            b"archive/zip",
+        ];
+        if !packages.iter().any(|p| crate::scope::imports(cx.tree(), p)) {
+            return;
+        }
         let scopes = Scopes::of(cx);
         for acquired in acquisitions(cx, &scopes) {
             let Some((package, function)) = called(&scopes, acquired.call) else { continue };

@@ -49,7 +49,7 @@ impl Rule for UnderscoreName {
             let text = name.text();
             let test_function =
                 ["Test", "Benchmark", "Example", "Fuzz"].iter().any(|p| text.starts_with(p.as_bytes()));
-            if !(test_file && test_function) {
+            if !(test_file && test_function) && text.contains(&b'_') {
                 found.push((name, "function"));
             }
         }
@@ -58,12 +58,20 @@ impl Rule for UnderscoreName {
                 if kind == VAR_SPEC && decl.ancestors().all(|a| a.kind() != FUNC_DECL) {
                     continue;
                 }
-                found.extend(decl.child_tokens().filter(|t| t.kind() == IDENT).map(|t| (t, "variable")));
+                found.extend(
+                    decl.child_tokens()
+                        .filter(|t| t.kind() == IDENT && t.text().contains(&b'_'))
+                        .map(|t| (t, "variable")),
+                );
             }
         }
         for decl in cx.nodes_of(SHORT_VAR_DECL) {
             let Some(names) = decl.first_child() else { continue };
             for name in names.children() {
+                // A name without an underscore is never reported.
+                if !name.text().contains(&b'_') {
+                    continue;
+                }
                 if matches!(scopes.resolve(name), Target::Decl(Decl { node, .. }) if node == decl) {
                     found.extend(name.first_token().map(|t| (t, "variable")));
                 }

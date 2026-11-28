@@ -38,15 +38,21 @@ impl Default for IdenticalOperands {
     }
 }
 
+/// The operators whose operands are compared.
+const OPERATORS: [tx0_syntax::SyntaxKind; 6] = [AND_KW, OR_KW, LT, LT_EQ, GT, GT_EQ];
+
 impl Rule for IdenticalOperands {
     fn info(&self) -> &RuleInfo {
         &self.0
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
-        for expr in tree.root().descendants().filter(|n| n.kind() == BINARY_EXPR || n.kind() == COMPARE_EXPR)
-        {
+        let mut exprs: Vec<_> = cx.nodes_of(BINARY_EXPR).chain(cx.nodes_of(COMPARE_EXPR)).collect();
+        exprs.sort_unstable_by_key(|n| n.id().0);
+        for expr in exprs {
+            if !expr.child_tokens().any(|t| OPERATORS.contains(&t.kind())) {
+                continue;
+            }
             let elements: Vec<Element<'_>> = expr.elements().collect();
             for (at, element) in elements.iter().enumerate() {
                 let Element::Token(op) = *element else { continue };

@@ -46,9 +46,8 @@ impl Rule for ShiftRange {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
         let scopes = Scopes::of(cx);
-        for expr in tree.root().descendants().filter(|n| n.kind() == BINARY_EXPR || n.kind() == ASSIGN_EXPR) {
+        for expr in crate::syntax::nodes_of_kinds(cx, &[BINARY_EXPR, ASSIGN_EXPR]) {
             let Some(op) = operation(expr) else { continue };
             if ![LT2, GT2, LT2_EQ, GT2_EQ].contains(&op.op()) {
                 continue;

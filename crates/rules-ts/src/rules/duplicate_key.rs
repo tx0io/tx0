@@ -56,7 +56,8 @@ impl Rule for DuplicateKey {
 
     fn check(&self, cx: &mut Context<'_>) {
         let objects = cx.nodes_of(OBJECT_EXPR);
-        for object in objects.filter(|o| !access(*o).writes()) {
+        // A key can repeat only among two members or more.
+        for object in objects.filter(|o| o.children().nth(1).is_some() && !access(*o).writes()) {
             let mut seen: Vec<(String, Part, SyntaxNode<'_>)> = Vec::new();
             for member in object.children() {
                 if member.kind() == SPREAD_ELEMENT {

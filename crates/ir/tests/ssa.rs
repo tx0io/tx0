@@ -174,10 +174,10 @@ fn run_body(body: &Body, inputs: &[bool]) -> Outcome {
     let mut args: Vec<Option<i64>> = Vec::new();
     for _ in 0..STEPS * 8 {
         let data = body.block(block);
-        for (&param, &arg) in data.params.iter().zip(&args) {
+        for (&param, &arg) in body.list(data.params).iter().zip(&args) {
             env.insert(param, arg);
         }
-        for inst in &data.insts {
+        for inst in body.insts_of(block) {
             match inst {
                 Inst::Const { dst, value } => {
                     let v = match value {
@@ -188,11 +188,12 @@ fn run_body(body: &Body, inputs: &[bool]) -> Outcome {
                     env.insert(*dst, v);
                 }
                 Inst::Op { dst, op: OpKind::Add, args } => {
+                    let args = body.list(*args);
                     let v = env[&args[0]].zip(env[&args[1]]).map(|(a, b)| a.wrapping_add(b));
                     env.insert(*dst, v);
                 }
                 Inst::Call(call) => {
-                    env.insert(call.dsts[0], f(env[&call.args[0]]));
+                    env.insert(body.list(call.dsts)[0], f(env[&body.list(call.args)[0]]));
                 }
                 Inst::Intrinsic { dst: Some(dst), .. } => {
                     env.insert(*dst, Some(i64::from(*inputs.next().unwrap_or(&false))));
@@ -210,13 +211,13 @@ fn run_body(body: &Body, inputs: &[bool]) -> Outcome {
                 }
             }
             Terminator::Call { call, normal, .. } => {
-                env.insert(call.dsts[0], f(env[&call.args[0]]));
+                env.insert(body.list(call.dsts)[0], f(env[&body.list(call.args)[0]]));
                 normal
             }
-            Terminator::Return(values) => return Outcome::Returned(env[&values[0]]),
+            Terminator::Return(values) => return Outcome::Returned(env[&body.list(*values)[0]]),
             other => panic!("unexpected terminator {other:?}"),
         };
-        args = edge.args.iter().map(|a| env[a]).collect();
+        args = body.list(edge.args).iter().map(|a| env[a]).collect();
         block = edge.block;
     }
     Outcome::Running
@@ -245,15 +246,13 @@ fn no_parameter_receives_a_single_value() {
         let preds = body.predecessors();
         for id in body.block_ids().skip(1) {
             let block = body.block(id);
-            for (index, &param) in block.params.iter().enumerate() {
+            for (index, &param) in body.list(block.params).iter().enumerate() {
                 let mut incoming: Vec<ValueId> = Vec::new();
                 for &pred in &preds[id.index()] {
                     for (edge, _) in body.block(pred).term.edges() {
-                        if edge.block == id
-                            && edge.args[index] != param
-                            && !incoming.contains(&edge.args[index])
-                        {
-                            incoming.push(edge.args[index]);
+                        let args = body.list(edge.args);
+                        if edge.block == id && args[index] != param && !incoming.contains(&args[index]) {
+                            incoming.push(args[index]);
                         }
                     }
                 }

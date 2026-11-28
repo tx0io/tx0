@@ -37,6 +37,11 @@ impl Rule for ExplicitAny {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
+        // Only the type `any` is looked at.
+        let text = cx.text();
+        if !text.contains("any") {
+            return;
+        }
         for ty in cx.nodes_of(TYPE_REF) {
             if simple_type_name(ty) != Some("any") || recovered(ty) {
                 continue;

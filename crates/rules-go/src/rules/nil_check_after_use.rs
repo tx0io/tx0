@@ -54,6 +54,10 @@ impl Rule for NilCheckAfterUse {
         let scopes = Scopes::of(cx);
         for kind in [BLOCK, CASE_CLAUSE] {
             for list in cx.nodes_of(kind) {
+                // Only an `if` among the statements can check for nil.
+                if !list.children().any(|c| c.kind() == IF_STMT) {
+                    continue;
+                }
                 let stmts = statements(list);
                 for (i, stmt) in stmts.iter().enumerate() {
                     let Some(parts) = If::of(*stmt).filter(|_| stmt.kind() == IF_STMT) else { continue };

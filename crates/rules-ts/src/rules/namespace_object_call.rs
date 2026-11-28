@@ -37,6 +37,16 @@ impl Rule for NamespaceObjectCall {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
+        // Each of the globals is spelled out where it is called.
+        let text = cx.text();
+        if !text.contains("Math")
+            && !text.contains("JSON")
+            && !text.contains("Reflect")
+            && !text.contains("Atomics")
+            && !text.contains("Intl")
+        {
+            return;
+        }
         let mut scopes = None;
         for kind in [CALL_EXPR, NEW_EXPR] {
             for call in cx.nodes_of(kind) {

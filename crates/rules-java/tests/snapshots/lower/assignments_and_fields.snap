@@ -1,0 +1,46 @@
+class Counter {
+  private int count;
+  static int total;
+
+  int add(int[] values, String label) {
+    int sum = 0;
+    sum += values.length;
+    values[0] = sum++;
+    count = sum;
+    this.count += 2;
+    total = count;
+    String text = label + "!";
+    return text.isEmpty() ? -1 : sum;
+  }
+}
+
+----
+
+Method Counter.add(int[],String)(recv this, values, label)
+b0(v0 this, v1 values, v2 label):
+  v3 = const 0  // sum
+  v4 = load v1.length
+  v5 = add v3, v4  // sum
+  v6 = const 0
+  v7 = const 1
+  v8 = add v5, v7  // sum
+  store v1[v6], v5
+  store v0.count, v8
+  v9 = load v0.count
+  v10 = const 2
+  v11 = add v9, v10
+  store v0.count, v11
+  v12 = load v0.count
+  store global Counter.total, v12
+  v13 = const "!"
+  v14 = add v2, v13  // text
+  v15 = load *v14
+  v16 = call v14.isEmpty()
+  branch v16, b1, b2(v8)
+b1:
+  v17 = const 1
+  v18 = neg v17  // cond
+  goto b2(v18)
+b2(v19 cond):
+  return v19
+

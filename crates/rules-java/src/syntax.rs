@@ -336,27 +336,38 @@ pub(crate) fn in_loop(node: SyntaxNode<'_>) -> bool {
     enclosing(node).any(|a| LOOPS.contains(&a.kind()))
 }
 
+/// A hash of a word, FNV-1a, for indexes that only need to tell words apart quickly.
+pub(crate) fn word_hash(word: &[u8]) -> u64 {
+    word.iter().fold(0xcbf2_9ce4_8422_2325, |h, b| (h ^ u64::from(*b)).wrapping_mul(0x0100_0000_01b3))
+}
+
 /// The method calls of a file by the name of the method, built once per file, so that a
-/// rule that looks for a few method names pays only for calls of those names.
-struct CallNames(Vec<(Box<[u8]>, tx0_syntax::NodeId)>);
+/// rule that looks for a few method names pays only for calls of those names. Each entry
+/// is the hash of the name, the call and the name token, sorted.
+struct CallNames(Vec<(u64, tx0_syntax::NodeId, tx0_syntax::TokenId)>);
 
 /// The calls of methods with one of the given names, in text order, taken apart.
 pub(crate) fn calls_named<'a>(cx: &Context<'a>, names: &[&str]) -> Vec<(SyntaxNode<'a>, Call<'a>)> {
+    let tree = cx.tree();
     let index = cx.shared(|_| {
-        let mut calls: Vec<(Box<[u8]>, tx0_syntax::NodeId)> = cx
+        let mut calls: Vec<(u64, tx0_syntax::NodeId, tx0_syntax::TokenId)> = cx
             .nodes_of(METHOD_CALL)
-            .filter_map(|n| Call::of(n).map(|c| (Box::from(c.name.text()), n.id())))
+            .filter_map(|n| Call::of(n).map(|c| (word_hash(c.name.text()), n.id(), c.name.id())))
             .collect();
-        calls.sort();
+        calls.sort_unstable();
         CallNames(calls)
     });
-    let tree = cx.tree();
     let mut found: Vec<(SyntaxNode<'a>, Call<'a>)> = Vec::new();
     for name in names {
-        let start = index.0.partition_point(|(n, _)| **n < *name.as_bytes());
-        for (n, id) in &index.0[start..] {
-            if **n != *name.as_bytes() {
+        let name = name.as_bytes();
+        let hash = word_hash(name);
+        let start = index.0.partition_point(|(h, ..)| *h < hash);
+        for (h, id, t) in &index.0[start..] {
+            if *h != hash {
                 break;
+            }
+            if tree.token(*t).text() != name {
+                continue;
             }
             let node = tree.node(*id);
             if let Some(call) = Call::of(node) {
@@ -368,4 +379,14 @@ pub(crate) fn calls_named<'a>(cx: &Context<'a>, names: &[&str]) -> Vec<(SyntaxNo
         found.sort_by_key(|(n, _)| n.text_range().start);
     }
     found
+}
+
+/// The nodes of several kinds, in text order with parents before their children, as a walk
+/// of the whole tree would meet them, from the kind index.
+pub(crate) fn nodes_of_kinds<'a>(cx: &Context<'a>, kinds: &[SyntaxKind]) -> Vec<SyntaxNode<'a>> {
+    let mut nodes: Vec<SyntaxNode<'a>> = kinds.iter().flat_map(|&k| cx.nodes_of(k)).collect();
+    if kinds.len() > 1 {
+        nodes.sort_unstable_by_key(|n| n.id().0);
+    }
+    nodes
 }

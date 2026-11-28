@@ -358,6 +358,16 @@ pub(crate) fn literal_string(node: SyntaxNode<'_>) -> Option<Vec<u8>> {
     Some(out)
 }
 
+/// The nodes of several kinds, in text order with parents before their children, as a walk
+/// of the whole tree would meet them, from the kind index.
+pub(crate) fn nodes_of_kinds<'a>(cx: &tx0_rule::Context<'a>, kinds: &[SyntaxKind]) -> Vec<SyntaxNode<'a>> {
+    let mut nodes: Vec<SyntaxNode<'a>> = kinds.iter().flat_map(|&k| cx.nodes_of(k)).collect();
+    if kinds.len() > 1 {
+        nodes.sort_unstable_by_key(|n| n.id().0);
+    }
+    nodes
+}
+
 #[cfg(test)]
 mod tests {
     use super::{char_literal, int_literal};

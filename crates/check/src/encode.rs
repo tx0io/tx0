@@ -1,193 +1,353 @@
-//! Analyses as JSON, for the cache.
+//! Analyses in a compact binary encoding, for the cache.
 //!
 //! The encoding is private to the cache: its domain is part of every cache key, so a change
-//! here starts a new namespace instead of misreading old entries.
+//! here starts a new namespace instead of misreading old entries. An entry starts with a
+//! magic number and a version, so an entry of another format is never misread either.
+//!
+//! Numbers are LEB128 varints. Every string is stored once in a table at the start and
+//! referred to by its position, since rule ids, paths and messages repeat within a file.
+//! Spans are a start and a length. Anything that does not decode exactly, including bytes
+//! left over at the end, gives `None`, and the file is analysed again.
+
+use std::collections::HashMap;
 
 use tx0_diagnostics::suppress::{Date, Directive, Problem, Reach};
 use tx0_diagnostics::{Applicability, Edit, Finding, Fix, Label, Severity, Span};
 use tx0_fingerprint::Fingerprint;
-use tx0_json::{Number, Value};
 use tx0_rule::Analysis;
 
-pub(crate) const DOMAIN: &str = "tx0 check analysis v1";
+pub(crate) const DOMAIN: &str = "tx0 check analysis v2";
 
-fn obj(members: Vec<(&str, Value)>) -> Value {
-    Value::Object(members.into_iter().map(|(k, v)| (k.to_owned(), v)).collect())
+const MAGIC: &[u8; 4] = b"tx0a";
+const VERSION: u8 = 2;
+
+/// Writes the body first, collecting strings, then puts the table in front.
+#[derive(Default)]
+struct Encoder<'a> {
+    body: Vec<u8>,
+    strings: Vec<&'a str>,
+    positions: HashMap<&'a str, usize>,
 }
 
-fn num(n: impl Into<u64>) -> Value {
-    Value::Number(Number::from(n.into()))
-}
+impl<'a> Encoder<'a> {
+    fn number(&mut self, n: u64) {
+        push_number(&mut self.body, n);
+    }
 
-fn text(s: &str) -> Value {
-    Value::String(s.to_owned())
-}
+    fn count(&mut self, n: usize) {
+        self.number(n as u64);
+    }
 
-fn span(s: Span) -> Value {
-    Value::Array(vec![num(s.start), num(s.end)])
-}
-
-fn list<T>(items: &[T], f: impl Fn(&T) -> Value) -> Value {
-    Value::Array(items.iter().map(f).collect())
-}
-
-pub(crate) fn analysis(a: &Analysis) -> String {
-    obj(vec![
-        ("findings", list(&a.findings, finding)),
-        ("lines", list(&a.lines, |l| num(*l))),
-        ("directives", list(&a.directives, directive)),
-        ("problems", list(&a.problems, problem)),
-        ("syntax_errors", num(a.syntax_errors as u64)),
-    ])
-    .to_json()
-}
-
-fn finding(f: &Finding) -> Value {
-    obj(vec![
-        ("rule", text(&f.rule)),
-        ("severity", text(f.severity.as_str())),
-        ("path", text(&f.path)),
-        ("span", span(f.span)),
-        ("message", text(&f.message)),
-        ("labels", list(&f.labels, |l| obj(vec![("span", span(l.span)), ("message", text(&l.message))]))),
-        ("notes", list(&f.notes, |n| text(n))),
-        (
-            "fix",
-            f.fix.as_ref().map_or(Value::Null, |fix| {
-                obj(vec![
-                    ("description", text(&fix.description)),
-                    ("applicability", text(fix.applicability.as_str())),
-                    (
-                        "edits",
-                        list(&fix.edits, |e| {
-                            obj(vec![("span", span(e.span)), ("replacement", text(&e.replacement))])
-                        }),
-                    ),
-                ])
-            }),
-        ),
-        ("identity", text(&f.identity.to_hex())),
-    ])
-}
-
-fn directive(d: &Directive) -> Value {
-    obj(vec![
-        ("rules", list(&d.rules, |r| text(r))),
-        ("reason", d.reason.as_deref().map_or(Value::Null, text)),
-        ("until", d.until.map_or(Value::Null, |u| text(&u.to_string()))),
-        (
-            "reach",
-            match d.reach {
-                Reach::File => Value::Null,
-                Reach::Line(line) => num(line),
-            },
-        ),
-        ("span", span(d.span)),
-    ])
-}
-
-fn problem(p: &Problem) -> Value {
-    match p {
-        Problem::Malformed { span: s, message } => {
-            obj(vec![("kind", text("malformed")), ("span", span(*s)), ("message", text(message))])
+    fn string(&mut self, s: &'a str) {
+        let next = self.strings.len();
+        let position = *self.positions.entry(s).or_insert(next);
+        if position == next {
+            self.strings.push(s);
         }
-        Problem::MissingReason { span: s } => obj(vec![("kind", text("missing-reason")), ("span", span(*s))]),
-        Problem::Expired { span: s, until } => {
-            obj(vec![("kind", text("expired")), ("span", span(*s)), ("until", text(&until.to_string()))])
+        self.count(position);
+    }
+
+    fn optional(&mut self, s: Option<&'a str>) {
+        match s {
+            None => self.number(0),
+            Some(s) => {
+                self.number(1);
+                self.string(s);
+            }
         }
-        Problem::Unused { span: s } => obj(vec![("kind", text("unused")), ("span", span(*s))]),
+    }
+
+    fn span(&mut self, span: Span) {
+        self.number(span.start.into());
+        self.number((span.end - span.start).into());
+    }
+
+    fn date(&mut self, date: Date) {
+        self.number(date.year.into());
+        self.number(date.month.into());
+        self.number(date.day.into());
+    }
+
+    fn finding(&mut self, f: &'a Finding) {
+        self.string(&f.rule);
+        self.number(match f.severity {
+            Severity::Error => 0,
+            Severity::Warning => 1,
+            Severity::Note => 2,
+        });
+        self.string(&f.path);
+        self.span(f.span);
+        self.string(&f.message);
+        self.count(f.labels.len());
+        for label in &f.labels {
+            self.span(label.span);
+            self.string(&label.message);
+        }
+        self.count(f.notes.len());
+        for note in &f.notes {
+            self.string(note);
+        }
+        match &f.fix {
+            None => self.number(0),
+            Some(fix) => {
+                self.number(1);
+                self.string(&fix.description);
+                self.number(match fix.applicability {
+                    Applicability::Safe => 0,
+                    Applicability::Unsafe => 1,
+                    Applicability::Suggestion => 2,
+                });
+                self.count(fix.edits.len());
+                for edit in &fix.edits {
+                    self.span(edit.span);
+                    self.string(&edit.replacement);
+                }
+            }
+        }
+        self.body.extend_from_slice(f.identity.as_bytes());
+    }
+
+    fn directive(&mut self, d: &'a Directive) {
+        self.count(d.rules.len());
+        for rule in &d.rules {
+            self.string(rule);
+        }
+        self.optional(d.reason.as_deref());
+        match d.until {
+            None => self.number(0),
+            Some(until) => {
+                self.number(1);
+                self.date(until);
+            }
+        }
+        match d.reach {
+            Reach::File => self.number(0),
+            Reach::Line(line) => self.number(u64::from(line) + 1),
+        }
+        self.span(d.span);
+    }
+
+    fn problem(&mut self, p: &'a Problem) {
+        match p {
+            Problem::Malformed { span, message } => {
+                self.number(0);
+                self.span(*span);
+                self.string(message);
+            }
+            Problem::MissingReason { span } => {
+                self.number(1);
+                self.span(*span);
+            }
+            Problem::Expired { span, until } => {
+                self.number(2);
+                self.span(*span);
+                self.date(*until);
+            }
+            Problem::Unused { span } => {
+                self.number(3);
+                self.span(*span);
+            }
+        }
     }
 }
 
-/// Reads what [`analysis`] wrote. Anything else gives `None`, and the file is analysed again.
-pub(crate) fn decode(json: &str) -> Option<Analysis> {
-    let v = tx0_json::parse(json).ok()?;
-    Some(Analysis {
-        findings: items(v.get("findings")?, read_finding)?,
-        lines: items(v.get("lines")?, |l| u32::try_from(l.as_u64()?).ok())?,
-        directives: items(v.get("directives")?, read_directive)?,
-        problems: items(v.get("problems")?, read_problem)?,
-        syntax_errors: usize::try_from(v.get("syntax_errors")?.as_u64()?).ok()?,
-    })
+fn push_number(out: &mut Vec<u8>, mut n: u64) {
+    while n >= 0x80 {
+        out.push(u8::try_from(n & 0x7f).unwrap_or(0) | 0x80);
+        n >>= 7;
+    }
+    out.push(u8::try_from(n).unwrap_or(0));
 }
 
-fn items<T>(v: &Value, f: impl Fn(&Value) -> Option<T>) -> Option<Vec<T>> {
-    v.as_array()?.iter().map(f).collect()
+pub(crate) fn analysis(a: &Analysis) -> Vec<u8> {
+    let mut e = Encoder::default();
+    e.count(a.findings.len());
+    for finding in &a.findings {
+        e.finding(finding);
+    }
+    e.count(a.lines.len());
+    for &line in &a.lines {
+        e.number(line.into());
+    }
+    e.count(a.directives.len());
+    for directive in &a.directives {
+        e.directive(directive);
+    }
+    e.count(a.problems.len());
+    for problem in &a.problems {
+        e.problem(problem);
+    }
+    e.number(a.syntax_errors as u64);
+
+    let size: usize = e.strings.iter().map(|s| s.len() + 2).sum();
+    let mut out = Vec::with_capacity(MAGIC.len() + 1 + 4 + size + e.body.len());
+    out.extend_from_slice(MAGIC);
+    out.push(VERSION);
+    push_number(&mut out, e.strings.len() as u64);
+    for s in &e.strings {
+        push_number(&mut out, s.len() as u64);
+        out.extend_from_slice(s.as_bytes());
+    }
+    out.extend_from_slice(&e.body);
+    out
 }
 
-fn read_span(v: &Value) -> Option<Span> {
-    let [start, end] = v.as_array()? else { return None };
-    let (start, end) = (u32::try_from(start.as_u64()?).ok()?, u32::try_from(end.as_u64()?).ok()?);
-    (start <= end).then(|| Span::new(start, end))
+struct Decoder<'a> {
+    bytes: &'a [u8],
+    at: usize,
+    strings: Vec<&'a str>,
 }
 
-fn string(v: &Value, key: &str) -> Option<String> {
-    v.get(key)?.as_str().map(str::to_owned)
-}
+impl<'a> Decoder<'a> {
+    fn byte(&mut self) -> Option<u8> {
+        let b = *self.bytes.get(self.at)?;
+        self.at += 1;
+        Some(b)
+    }
 
-fn read_finding(v: &Value) -> Option<Finding> {
-    let severity = match v.get("severity")?.as_str()? {
-        "error" => Severity::Error,
-        "warning" => Severity::Warning,
-        "note" => Severity::Note,
-        _ => return None,
-    };
-    let fix = match v.get("fix")? {
-        Value::Null => None,
-        fix => Some(Fix {
-            description: string(fix, "description")?,
-            applicability: match fix.get("applicability")?.as_str()? {
-                "safe" => Applicability::Safe,
-                "unsafe" => Applicability::Unsafe,
-                "suggestion" => Applicability::Suggestion,
+    fn number(&mut self) -> Option<u64> {
+        let mut n = 0u64;
+        for shift in (0..64).step_by(7) {
+            let b = self.byte()?;
+            n |= u64::from(b & 0x7f).checked_shl(shift)?;
+            if b & 0x80 == 0 {
+                // A number has one encoding: no trailing zero groups, no lost bits.
+                let canonical = (b != 0 || shift == 0) && (shift < 63 || b <= 1);
+                return canonical.then_some(n);
+            }
+        }
+        None
+    }
+
+    fn u32(&mut self) -> Option<u32> {
+        u32::try_from(self.number()?).ok()
+    }
+
+    /// A count of items, each of which takes at least one byte, so that a damaged count
+    /// cannot ask for more memory than the entry has bytes.
+    fn count(&mut self) -> Option<usize> {
+        let n = usize::try_from(self.number()?).ok()?;
+        (n <= self.bytes.len() - self.at).then_some(n)
+    }
+
+    fn take(&mut self, n: usize) -> Option<&'a [u8]> {
+        let slice = self.bytes.get(self.at..self.at.checked_add(n)?)?;
+        self.at += n;
+        Some(slice)
+    }
+
+    fn string(&mut self) -> Option<String> {
+        let position = usize::try_from(self.number()?).ok()?;
+        self.strings.get(position).map(|s| (*s).to_owned())
+    }
+
+    fn list<T>(&mut self, mut item: impl FnMut(&mut Self) -> Option<T>) -> Option<Vec<T>> {
+        let n = self.count()?;
+        let mut items = Vec::with_capacity(n);
+        for _ in 0..n {
+            items.push(item(self)?);
+        }
+        Some(items)
+    }
+
+    fn span(&mut self) -> Option<Span> {
+        let start = self.u32()?;
+        let end = start.checked_add(self.u32()?)?;
+        Some(Span::new(start, end))
+    }
+
+    fn date(&mut self) -> Option<Date> {
+        let date = Date {
+            year: u16::try_from(self.number()?).ok()?,
+            month: u8::try_from(self.number()?).ok()?,
+            day: u8::try_from(self.number()?).ok()?,
+        };
+        // The dates suppressions can name, and no others.
+        (Date::parse(&date.to_string()) == Some(date)).then_some(date)
+    }
+
+    fn finding(&mut self) -> Option<Finding> {
+        let rule = self.string()?;
+        let severity = match self.number()? {
+            0 => Severity::Error,
+            1 => Severity::Warning,
+            2 => Severity::Note,
+            _ => return None,
+        };
+        let path = self.string()?;
+        let span = self.span()?;
+        let message = self.string()?;
+        let labels = self.list(|d| Some(Label { span: d.span()?, message: d.string()? }))?;
+        let notes = self.list(Self::string)?;
+        let fix = match self.number()? {
+            0 => None,
+            1 => Some(Fix {
+                description: self.string()?,
+                applicability: match self.number()? {
+                    0 => Applicability::Safe,
+                    1 => Applicability::Unsafe,
+                    2 => Applicability::Suggestion,
+                    _ => return None,
+                },
+                edits: self.list(|d| Some(Edit { span: d.span()?, replacement: d.string()? }))?,
+            }),
+            _ => return None,
+        };
+        let identity = Fingerprint::from_bytes(self.take(32)?.try_into().ok()?);
+        Some(Finding { rule, severity, path, span, message, labels, notes, fix, identity })
+    }
+
+    fn directive(&mut self) -> Option<Directive> {
+        Some(Directive {
+            rules: self.list(Self::string)?,
+            reason: match self.number()? {
+                0 => None,
+                1 => Some(self.string()?),
                 _ => return None,
             },
-            edits: items(fix.get("edits")?, |e| {
-                Some(Edit { span: read_span(e.get("span")?)?, replacement: string(e, "replacement")? })
-            })?,
-        }),
+            until: match self.number()? {
+                0 => None,
+                1 => Some(self.date()?),
+                _ => return None,
+            },
+            reach: match self.number()? {
+                0 => Reach::File,
+                line => Reach::Line(u32::try_from(line - 1).ok()?),
+            },
+            span: self.span()?,
+        })
+    }
+
+    fn problem(&mut self) -> Option<Problem> {
+        Some(match self.number()? {
+            0 => Problem::Malformed { span: self.span()?, message: self.string()? },
+            1 => Problem::MissingReason { span: self.span()? },
+            2 => Problem::Expired { span: self.span()?, until: self.date()? },
+            3 => Problem::Unused { span: self.span()? },
+            _ => return None,
+        })
+    }
+}
+
+/// Reads what [`analysis`] wrote. Anything else gives `None`.
+pub(crate) fn decode(bytes: &[u8]) -> Option<Analysis> {
+    let mut d = Decoder { bytes, at: 0, strings: Vec::new() };
+    if d.take(MAGIC.len())? != MAGIC || d.byte()? != VERSION {
+        return None;
+    }
+    let count = d.count()?;
+    let mut strings = Vec::with_capacity(count);
+    for _ in 0..count {
+        let len = usize::try_from(d.number()?).ok()?;
+        strings.push(std::str::from_utf8(d.take(len)?).ok()?);
+    }
+    d.strings = strings;
+    let analysis = Analysis {
+        findings: d.list(Decoder::finding)?,
+        lines: d.list(Decoder::u32)?,
+        directives: d.list(Decoder::directive)?,
+        problems: d.list(Decoder::problem)?,
+        syntax_errors: usize::try_from(d.number()?).ok()?,
     };
-    Some(Finding {
-        rule: string(v, "rule")?,
-        severity,
-        path: string(v, "path")?,
-        span: read_span(v.get("span")?)?,
-        message: string(v, "message")?,
-        labels: items(v.get("labels")?, |l| {
-            Some(Label { span: read_span(l.get("span")?)?, message: string(l, "message")? })
-        })?,
-        notes: items(v.get("notes")?, |n| n.as_str().map(str::to_owned))?,
-        fix,
-        identity: Fingerprint::from_hex(v.get("identity")?.as_str()?)?,
-    })
-}
-
-fn read_directive(v: &Value) -> Option<Directive> {
-    Some(Directive {
-        rules: items(v.get("rules")?, |r| r.as_str().map(str::to_owned))?,
-        reason: match v.get("reason")? {
-            Value::Null => None,
-            reason => Some(reason.as_str()?.to_owned()),
-        },
-        until: match v.get("until")? {
-            Value::Null => None,
-            until => Some(Date::parse(until.as_str()?)?),
-        },
-        reach: match v.get("reach")? {
-            Value::Null => Reach::File,
-            line => Reach::Line(u32::try_from(line.as_u64()?).ok()?),
-        },
-        span: read_span(v.get("span")?)?,
-    })
-}
-
-fn read_problem(v: &Value) -> Option<Problem> {
-    let span = read_span(v.get("span")?)?;
-    Some(match v.get("kind")?.as_str()? {
-        "malformed" => Problem::Malformed { span, message: string(v, "message")? },
-        "missing-reason" => Problem::MissingReason { span },
-        "expired" => Problem::Expired { span, until: Date::parse(v.get("until")?.as_str()?)? },
-        "unused" => Problem::Unused { span },
-        _ => return None,
-    })
+    (d.at == bytes.len()).then_some(analysis)
 }

@@ -23,26 +23,34 @@ void twice(char *p, char *q, int n)
   free(q); // want "`q` is freed a second time"
 }
 
-void fine(char *p, char *q, char *r, char *s, int n)
+void paths(char *q, char *r, char *s, int n)
+{
+  free(q);
+  cleanup();
+  free(q); // want "`q` is freed a second time"
+
+  free(r);
+  if (n)
+    r = NULL;
+  free(r); // want "`r` is freed a second time"
+
+  free(s);
+again:
+  free(s); // want "`s` is freed a second time"
+  if (n--)
+    goto again;
+}
+
+void fine(char *p, char *t, int n)
 {
   free(p);
   p = malloc(4);
   free(p);
 
-  free(q);
-  cleanup();
-  free(q);
-
-  free(r);
   if (n)
-    r = NULL;
-  free(r);
-
-  free(s);
-again:
-  free(s);
-  if (n--)
-    goto again;
+    free(t);
+  if (!n)
+    free(t);
 }
 
 void through_address(char *p)

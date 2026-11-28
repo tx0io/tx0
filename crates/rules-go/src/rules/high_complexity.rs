@@ -1,6 +1,7 @@
 use tx0_config::{Level, Param, ParamValue, RuleInfo, Tier};
 use tx0_go::kind::{
-    AMP_AMP, BLOCK, CASE_CLAUSE, COMM_CLAUSE, DEFAULT_KW, FOR_STMT, FUNC_DECL, IDENT, IF_STMT, PIPE_PIPE,
+    AMP_AMP, BLOCK, CASE_CLAUSE, CASE_KW, COMM_CLAUSE, DEFAULT_KW, FOR_KW, FOR_STMT, FUNC_DECL, IDENT, IF_KW,
+    IF_STMT, PIPE_PIPE,
 };
 use tx0_rule::{Context, Rule};
 
@@ -40,6 +41,10 @@ impl Default for HighComplexity {
     }
 }
 
+/// The first token of each kind of decision: `if`, `for`, `case` and the operators `&&` and
+/// `||`.
+const DECISION_TOKENS: [tx0_syntax::SyntaxKind; 5] = [IF_KW, FOR_KW, CASE_KW, AMP_AMP, PIPE_PIPE];
+
 impl Rule for HighComplexity {
     fn info(&self) -> &RuleInfo {
         &self.0
@@ -49,6 +54,14 @@ impl Rule for HighComplexity {
         let max = usize::try_from(cx.integer("max_complexity")).unwrap_or(usize::MAX);
         for function in cx.nodes_of(FUNC_DECL) {
             let Some(body) = function.child(BLOCK) else { continue };
+            // Each decision has a token of its own among these, so the count of the tokens
+            // bounds the complexity from above.
+            let tokens = body.tree().tokens();
+            let bound =
+                body.token_ids().filter(|&i| DECISION_TOKENS.contains(&tokens[i as usize].kind)).count();
+            if bound < max {
+                continue;
+            }
             let mut complexity = 1;
             for node in body.descendants() {
                 let kind = node.kind();

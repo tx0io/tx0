@@ -3,6 +3,7 @@
 use std::mem;
 
 use crate::parser::{Event, TOMBSTONE};
+use crate::scratch;
 use crate::tree::index_u32;
 use crate::{Language, Lexed, Node, Parser, SyntaxKind, SyntaxTree};
 
@@ -23,11 +24,12 @@ impl SyntaxTree {
     }
 
     /// Like [`SyntaxTree::parse`], and also returns how many token lookups the grammar
-    /// made, which tests use to check that parsing takes linear time.
+    /// made, which tests use to check that parsing takes linear time. Lookups are counted
+    /// only in builds with debug assertions.
     pub fn parse_counting(
         language: &'static Language,
         text: &[u8],
-        lexed: Lexed,
+        mut lexed: Lexed,
         root: SyntaxKind,
         grammar: impl FnOnce(&mut Parser<'_>),
     ) -> (Self, u64) {
@@ -46,10 +48,13 @@ impl SyntaxTree {
         file.complete(&mut p, root);
         let steps = p.steps();
         let (events, parse_errors) = (mem::take(&mut p.events), mem::take(&mut p.errors));
-        let Lexed { tokens, trivia, mut errors, .. } = lexed;
+        drop(p);
+        let mut errors = mem::take(&mut lexed.errors);
         errors.extend(parse_errors);
         errors.sort_by_key(|error| error.range);
-        let (nodes, parents) = build_nodes(events, index_u32(tokens.len()));
+        let (nodes, parents) = build_nodes(events, index_u32(lexed.tokens.len()));
+        let tokens = scratch::exact(mem::take(&mut lexed.tokens));
+        let trivia = scratch::exact(mem::take(&mut lexed.trivia));
         let tree = Self { language, text: text.into(), tokens, trivia, nodes, parents, errors };
         (tree, steps)
     }
@@ -66,11 +71,9 @@ impl SyntaxTree {
 fn build_nodes(mut events: Vec<Event>, token_count: u32) -> (Vec<Node>, Vec<u32>) {
     // There are fewer nodes than events, so this makes every node id fit in 32 bits.
     index_u32(events.len());
-    let mut builder = Builder {
-        nodes: Vec::with_capacity(events.len() / 2),
-        parents: Vec::with_capacity(events.len() / 2),
-        open: Vec::new(),
-    };
+    let mut builder = Builder { nodes: scratch::take(), parents: scratch::take(), open: scratch::take() };
+    builder.nodes.reserve(events.len() / 2);
+    builder.parents.reserve(events.len() / 2);
     let mut chain = Vec::new();
     for i in 0..events.len() {
         match mem::replace(&mut events[i], Event::Nothing) {
@@ -107,7 +110,9 @@ fn build_nodes(mut events: Vec<Event>, token_count: u32) -> (Vec<Node>, Vec<u32>
     while !builder.open.is_empty() {
         builder.close(token_count);
     }
-    (builder.nodes, builder.parents)
+    scratch::give(events);
+    scratch::give(builder.open);
+    (scratch::exact(builder.nodes), scratch::exact(builder.parents))
 }
 
 struct Builder {

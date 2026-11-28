@@ -1,10 +1,10 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_go::kind::{BINARY_EXPR, CALL_EXPR, PLUS};
+use tx0_go::kind::{BINARY_EXPR, CALL_EXPR, NAME, PLUS};
 use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
-use crate::scope::{self, Scopes};
+use crate::scope::{self, Decl, DeclKind, Scopes, Target};
 use crate::syntax::{arguments, called, method_call, operator, unparen};
 
 /// `db.Query("SELECT * FROM users WHERE name = '" + name + "'")`: a value spliced into the
@@ -16,19 +16,23 @@ use crate::syntax::{arguments, called, method_call, operator, unparen};
 /// file that imports `database/sql`, and the statement argument a concatenation with a
 /// part that is not constant, or a call of `fmt.Sprintf` with arguments, whose constant
 /// text starts with an SQL keyword such as `SELECT`, `INSERT`, `UPDATE`, `DELETE` or
-/// `WITH`. Names of tables or columns cannot be placeholders; when they come from a fixed
-/// set in the program, the finding can be suppressed.
+/// `WITH`. The statement may also be a local variable declared with such a value, as in
+/// `q := fmt.Sprintf("SELECT ... %s", name)` followed by `db.Query(q)`. Names of tables or
+/// columns cannot be placeholders; when they come from a fixed set in the program, the
+/// finding can be suppressed.
 pub(crate) struct SqlBuiltFromStrings(RuleInfo);
 
 impl SqlBuiltFromStrings {
     pub(crate) fn new() -> Self {
-        Self(info(
+        let mut info = info(
             "sql-built-from-strings",
             Tier::Recommended,
             Level::Warning,
             &["security", "cwe-89"],
             "an SQL statement passed to a query method is pieced together from strings at run time",
-        ))
+        );
+        info.version = 2;
+        Self(info)
     }
 }
 
@@ -74,6 +78,15 @@ impl Rule for SqlBuiltFromStrings {
 /// part of a concatenation with a part that is not constant, or the format of a call of
 /// `fmt.Sprintf` with arguments.
 fn built_text(scopes: &Scopes<'_>, statement: SyntaxNode<'_>) -> Option<Vec<u8>> {
+    if statement.kind() == NAME {
+        let Target::Decl(Decl { kind: DeclKind::Var, value: Some(value), package_level: false, .. }) =
+            scopes.resolve(statement)
+        else {
+            return None;
+        };
+        let value = unparen(value);
+        return if value.kind() == NAME { None } else { built_text(scopes, value) };
+    }
     if statement.kind() == BINARY_EXPR && operator(statement) == Some(PLUS) {
         if scopes.constant_string(statement).is_some() {
             return None;

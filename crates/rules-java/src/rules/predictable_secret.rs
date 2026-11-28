@@ -4,9 +4,10 @@ use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
+use super::support::name_words;
 use crate::decl::name;
 use crate::scope::Scopes;
-use crate::syntax::{Call, enclosing, is_body, operation};
+use crate::syntax::{Call, enclosing, is_body, operation, unparen};
 use crate::types::{Type, names_class, type_of};
 
 /// A token, password, salt or key drawn from `java.util.Random` or `Math.random()` can be
@@ -14,8 +15,9 @@ use crate::types::{Type, names_class, type_of};
 /// ones (CWE-330). `SecureRandom` draws values that cannot be guessed from earlier ones.
 ///
 /// Reported are values of `Random` and `Math.random()` stored in a variable, or returned
-/// from a method, whose name says it holds a secret: one that contains `token`, `password`,
-/// `secret`, `salt`, `nonce`, `otp`, `apikey` or `sessionid`.
+/// from a method, whose name says it holds a secret: one with the word `token`, `password`,
+/// `passphrase`, `secret`, `salt`, `nonce`, `otp` or `csrf`, or `api key`, `secret key` or
+/// `session id`. `ThreadLocalRandom` counts as `Random`.
 pub(crate) struct PredictableSecret(RuleInfo);
 
 impl PredictableSecret {
@@ -36,8 +38,10 @@ impl Default for PredictableSecret {
     }
 }
 
-const SECRET_WORDS: [&str; 8] =
-    ["token", "password", "secret", "salt", "nonce", "otp", "apikey", "sessionid"];
+/// Words of a name that say it holds a secret, alone or as a pair.
+const SECRET_WORDS: [&str; 10] =
+    ["token", "password", "passwd", "passphrase", "secret", "salt", "nonce", "otp", "csrf", "apikey"];
+const SECRET_PAIRS: [(&str, &str); 3] = [("session", "id"), ("api", "key"), ("secret", "key")];
 
 impl Rule for PredictableSecret {
     fn info(&self) -> &RuleInfo {
@@ -45,13 +49,18 @@ impl Rule for PredictableSecret {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
+        // `Math.random` and `java.util.Random` are both spelled out in the file.
+        if !cx.text().contains("andom") {
+            return;
+        }
         let scopes = Scopes::of(cx);
         for expr in cx.nodes_of(METHOD_CALL) {
             let Some(call) = Call::of(expr) else { continue };
             let Some(receiver) = call.receiver else { continue };
             let weak = (call.named("random") && names_class(&scopes, receiver, "java.lang.Math"))
                 || (String::from_utf8_lossy(call.name.text()).starts_with("next")
-                    && type_of(&scopes, receiver) == Some(Type::Class("java.util.Random")));
+                    && (type_of(&scopes, receiver) == Some(Type::Class("java.util.Random"))
+                        || thread_local_random(&scopes, receiver)));
             if !weak {
                 continue;
             }
@@ -82,10 +91,23 @@ fn destination(expr: SyntaxNode<'_>) -> Option<String> {
             _ => None,
         };
         if let Some(named) = named {
-            let lower = named.to_ascii_lowercase().replace('_', "");
-            return SECRET_WORDS.iter().any(|w| lower.contains(w)).then_some(named);
+            let words = name_words(&named);
+            let secret = words.iter().any(|w| SECRET_WORDS.contains(&w.as_str()))
+                || words.windows(2).any(|p| SECRET_PAIRS.contains(&(p[0].as_str(), p[1].as_str())));
+            return secret.then_some(named);
         }
         child = ancestor;
     }
     None
+}
+
+/// Whether an expression is `ThreadLocalRandom.current()`.
+fn thread_local_random(scopes: &Scopes<'_>, expr: SyntaxNode<'_>) -> bool {
+    let expr = unparen(expr);
+    expr.kind() == METHOD_CALL
+        && Call::of(expr).is_some_and(|c| {
+            c.named("current")
+                && c.receiver
+                    .is_some_and(|r| names_class(scopes, r, "java.util.concurrent.ThreadLocalRandom"))
+        })
 }

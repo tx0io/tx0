@@ -26,7 +26,7 @@ impl SelfAssignment {
             Tier::Default,
             Level::Warning,
             &["bug"],
-            "a variable is assigned to itself",
+            "an assignment stores a name's value back into the same name",
         ))
     }
 }
@@ -45,9 +45,15 @@ impl Rule for SelfAssignment {
     fn check(&self, cx: &mut Context<'_>) {
         let mut scopes = None;
         for stmt in cx.nodes_of(ASSIGN_STMT) {
-            let parts: Vec<SyntaxNode<'_>> = stmt.children().collect();
-            let [target, value] = parts.as_slice() else { continue };
-            let (target, value) = (unparen(*target), unparen(*value));
+            let mut parts = stmt.children();
+            let (Some(target), Some(value), None) = (parts.next(), parts.next(), parts.next()) else {
+                continue;
+            };
+            let (target, value) = (unparen(target), unparen(value));
+            // Outside a tuple, the target itself must be a name with the value's tokens.
+            if target.kind() != TUPLE_EXPR && !(target.kind() == NAME && same_tokens(target, value)) {
+                continue;
+            }
             let pairs: Vec<(SyntaxNode<'_>, SyntaxNode<'_>)> = if target.kind() == TUPLE_EXPR {
                 let (left, right): (Vec<_>, Vec<_>) =
                     (target.children().collect(), value.children().collect());

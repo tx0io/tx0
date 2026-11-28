@@ -1,0 +1,27 @@
+[package]
+name = "tx0-quality"
+description = "Metrics, duplication, coverage and the quality gate of a tree, with their reports."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+tx0-config.workspace = true
+tx0-coverage.workspace = true
+tx0-diagnostics.workspace = true
+tx0-fingerprint.workspace = true
+tx0-index.workspace = true
+tx0-json.workspace = true
+tx0-metrics.workspace = true
+tx0-rule.workspace = true
+tx0-store.workspace = true
+
+[dev-dependencies]
+tx0-go-rules.workspace = true
+tx0-python-rules.workspace = true
+tx0-testkit.workspace = true
+
+[lints]
+workspace = true

@@ -209,6 +209,13 @@ fn push_code(value: &mut Vec<u8>, code: u32, bytes: bool) -> Option<()> {
     Some(())
 }
 
+/// The two children of a node that has exactly two, such as `target = value`.
+pub(crate) fn two_children(node: SyntaxNode<'_>) -> Option<(SyntaxNode<'_>, SyntaxNode<'_>)> {
+    let mut children = node.children();
+    let pair = (children.next()?, children.next()?);
+    children.next().is_none().then_some(pair)
+}
+
 #[cfg(test)]
 mod tests {
     use super::part_value;

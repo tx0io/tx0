@@ -38,6 +38,11 @@ impl Rule for AsyncForeachCallback {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
+        // Only calls of `forEach` are looked at.
+        let text = cx.text();
+        if !text.contains("forEach") {
+            return;
+        }
         for call in cx.nodes_of(CALL_EXPR) {
             if callee_name(call) != Some("forEach") || call.first_child().and_then(member).is_none() {
                 continue;

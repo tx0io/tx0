@@ -24,12 +24,8 @@ impl LineIndex {
     pub fn new(text: &str) -> Self {
         let len = u32::try_from(text.len()).expect("texts are shorter than 4 GiB");
         let mut starts = vec![0];
-        starts.extend(
-            text.bytes()
-                .enumerate()
-                .filter(|(_, b)| *b == b'\n')
-                .map(|(i, _)| u32::try_from(i + 1).unwrap_or(len)),
-        );
+        // Searching for a character uses the vectorized byte search of the standard library.
+        starts.extend(text.match_indices('\n').map(|(i, _)| u32::try_from(i + 1).unwrap_or(len)));
         Self { starts, len }
     }
 
@@ -44,6 +40,15 @@ impl LineIndex {
         let start = *self.starts.get(line as usize)?;
         let end = self.starts.get(line as usize + 1).map_or(self.len, |next| next - 1);
         Some((start, end))
+    }
+
+    /// Line and column in UTF-8 bytes of a byte offset, which need not look at the text.
+    /// Offsets past the end are clamped to it.
+    #[must_use]
+    pub fn line_column(&self, offset: u32) -> (u32, u32) {
+        let offset = offset.min(self.len);
+        let line = self.starts.partition_point(|&start| start <= offset) - 1;
+        (u32::try_from(line).unwrap_or(u32::MAX), offset - self.starts[line])
     }
 
     /// Position of a byte offset in `text`, which must be the text this index was built

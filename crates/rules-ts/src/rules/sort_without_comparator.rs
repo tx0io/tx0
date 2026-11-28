@@ -38,6 +38,11 @@ impl Rule for SortWithoutComparator {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
+        // Only calls of `sort` and `toSorted` are looked at.
+        let text = cx.text();
+        if !text.contains("sort") && !text.contains("toSorted") {
+            return;
+        }
         for call in cx.nodes_of(CALL_EXPR) {
             let Some((_, method @ ("sort" | "toSorted"))) = call.first_child().and_then(member) else {
                 continue;

@@ -8,6 +8,13 @@
 //! the macros and the branches not read stand for: code inside or next to a macro use, and
 //! code that reads a declaration made differently in other branches, are left alone.
 //!
+//! Where the tree tells how its files are compiled, with `compile_commands.json` or
+//! `compile_flags.txt`, the pack's [`environment`] gives each source file a second view:
+//! its translation unit, preprocessed with the file's flags, as [`unit`] describes. The
+//! rules that follow functions on their paths, over the shared IR that [`lower`] builds,
+//! then look at the code after macro expansion and report through the expansion map at
+//! the place in the file; without the view they look at the file as written.
+//!
 //! Headers end in `.h` in C and in C++ alike. A header that is C++, because it declares a
 //! class, a namespace or a template at the start of a line, is not checked.
 
@@ -16,12 +23,17 @@ use tx0_rule::{LanguagePack, Rule};
 use tx0_syntax::SyntaxNode;
 
 mod facts;
+mod flow;
+pub mod lower;
+mod paths;
 mod rules;
 pub mod scope;
 mod syntax;
 pub mod types;
+pub mod unit;
 
 pub use rules::all as rules;
+pub use unit::environment;
 
 /// The C pack with all its rules.
 #[must_use]
