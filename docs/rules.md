@@ -582,7 +582,10 @@ finds and why it is precise.
 
 | Rule | Tier | Level | Tags | Finds |
 |---|---|---|---|---|
+| `tx0/php:abstract-and-final` | default | error | bug | a class or method is declared both `abstract` and `final` |
+| `tx0/php:abstract-class-instantiated` | default | error | bug | an abstract class, interface, trait or enum is instantiated with `new` |
 | `tx0/php:abstract-method-in-concrete-class` | default | error | bug | a class that is not abstract declares an abstract method |
+| `tx0/php:abstract-private-method` | default | error | bug | a method of a class is both abstract and private |
 | `tx0/php:assert-string-code` | default | warning | bug | `assert` is given its condition as a string of code |
 | `tx0/php:autoload-function` | default | error | bug | a global `__autoload` function is declared |
 | `tx0/php:code-from-request` | default | error | security, cwe-94 | code or a function to call is taken from request input |
@@ -592,9 +595,15 @@ finds and why it is precise.
 | `tx0/php:continue-targets-switch` | default | error | bug | `continue` in a `switch` acts as `break` |
 | `tx0/php:crypt-without-salt` | default | error | bug, security, cwe-759 | `crypt` is called without a salt |
 | `tx0/php:duplicate-array-key` | default | warning | bug | an array literal gives the same key twice |
+| `tx0/php:duplicate-captured-variable` | default | error | bug | a closure captures a variable twice or one named like its parameter |
 | `tx0/php:duplicate-case` | default | warning | bug | a switch or match lists the same value twice |
 | `tx0/php:duplicate-condition` | default | warning | bug | a condition in an if-elseif chain repeats an earlier one |
+| `tx0/php:duplicate-enum-value` | default | error | bug | two cases of an enum have the same value |
+| `tx0/php:duplicate-member` | default | error | bug | a class declares a member twice |
+| `tx0/php:duplicate-parameter` | default | error | bug | a function has two parameters with the same name |
 | `tx0/php:echo-request-input` | default | error | security, cwe-79 | request input is printed into the page without escaping |
+| `tx0/php:enum-property` | default | error | bug | an enum declares a property |
+| `tx0/php:exception-class-without-base` | default | error | bug | a class named as an exception extends no other class |
 | `tx0/php:final-private-method` | default | warning | smell | a private method is declared `final` |
 | `tx0/php:finally-jump` | default | warning | bug | a finally block returns or jumps out, which discards an exception in flight |
 | `tx0/php:format-arguments` | default | warning | bug | a printf-style call has a different number of values than its format string asks for |
@@ -604,29 +613,42 @@ finds and why it is precise.
 | `tx0/php:implode-argument-order` | default | error | bug | `implode` gets the array first and the separator second |
 | `tx0/php:impossible-length-check` | default | warning | bug | a count or length is compared with zero in a way that is always true or always false |
 | `tx0/php:instance-method-called-statically` | default | error | bug | a method that is not static is called statically from a static method |
+| `tx0/php:invalid-interface-method` | default | error | bug | an interface method is declared in a way PHP does not accept |
+| `tx0/php:invalid-readonly-property` | default | error | bug | a readonly property has no type, a default value or is static |
 | `tx0/php:low-precedence-assignment` | default | warning | bug | an assignment is combined with `and`, `or` or `xor`, which bind more loosely than `=` |
+| `tx0/php:magic-method-signature` | default | error | bug | a magic method is declared with a signature PHP does not accept |
 | `tx0/php:mktime-without-arguments` | default | error | bug | `mktime` or `gmmktime` is called without arguments |
+| `tx0/php:parent-without-parent-class` | default | error | bug | `parent::` is used in a class without a parent class |
 | `tx0/php:parse-str-without-result` | default | error | bug, security, cwe-621 | `parse_str` is called without the array for its result |
 | `tx0/php:regex-delimiter` | default | warning | bug | a literal pattern passed to a preg function has no valid delimiters |
 | `tx0/php:regex-eval-modifier` | default | error | bug, security, cwe-95 | a preg_replace pattern uses the removed modifier that evaluates the replacement as code |
 | `tx0/php:removed-cast` | default | error | bug | a cast is used that PHP 8 removed |
 | `tx0/php:removed-function` | default | error | bug | a function is called that current PHP versions no longer have |
 | `tx0/php:self-assignment` | default | warning | bug | a variable is assigned to itself |
+| `tx0/php:self-outside-class` | default | error | bug | `self`, `static` or `parent` is used outside a class |
 | `tx0/php:sort-result-used` | default | warning | bug | the boolean result of an in-place sort is used as if it were the sorted array |
 | `tx0/php:sql-from-request` | default | error | security, cwe-89 | an SQL query is built from request input |
+| `tx0/php:static-property-via-instance` | default | error | bug | a static property is accessed through `$this->` |
 | `tx0/php:stray-semicolon-body` | default | warning | bug | an if, elseif, else or foreach has an empty statement as its body |
+| `tx0/php:strict-types-not-first` | default | error | bug | `declare(strict_types=1)` is not the first statement |
 | `tx0/php:string-arithmetic` | default | error | bug | a string that is not a number is an operand of `+` |
+| `tx0/php:this-in-static-closure` | default | error | bug | `$this` is used in a static closure |
 | `tx0/php:this-in-static-method` | default | error | bug | `$this` is used in a static method |
 | `tx0/php:tls-verification-disabled` | default | error | security, cwe-295 | TLS certificate or host name verification is turned off |
+| `tx0/php:undeclared-property-read` | default | error | bug | a property is read on `$this` that the class never declares or assigns |
+| `tx0/php:undefined-class-constant` | default | error | bug | a constant of the own class is used that the class does not declare |
+| `tx0/php:undefined-method-on-this` | default | error | bug | a method is called on the own class that it does not declare |
 | `tx0/php:undefined-variable` | default | warning | bug | a variable is read in a function that never gives it a value |
 | `tx0/php:unreachable-catch` | default | warning | bug | a catch clause follows one for a parent class and is never reached |
 | `tx0/php:unreachable-code` | default | warning | bug | a statement follows a return, throw, exit, break or continue in the same block |
 | `tx0/php:unserialize-from-request` | default | error | security, cwe-502 | request input is unserialized |
 | `tx0/php:unthrown-exception` | default | warning | bug | an exception is created and dropped without being thrown |
+| `tx0/php:value-returned-from-void` | default | error | bug | a function declared `void` or `never` returns |
 | `tx0/php:variables-from-request` | default | error | security, cwe-621 | request input chooses the names of variables |
 | `tx0/php:weak-cipher` | default | error | security, cwe-327 | data is encrypted with a broken cipher or in ECB mode |
 | `tx0/php:wrong-loop-direction` | default | warning | bug | a for loop's update moves its counter away from the bound of its condition |
 | `tx0/php:backtick-shell-operator` | recommended | warning | maintainability, security | a shell command is run with backticks |
+| `tx0/php:captured-variable-modified` | recommended | warning | bug | a variable captured by value is updated inside the closure |
 | `tx0/php:case-terminated-by-semicolon` | recommended | warning | maintainability | a `case` label ends with a semicolon |
 | `tx0/php:class-name-without-argument` | recommended | warning | maintainability | `get_class` or `get_parent_class` is called without an argument |
 | `tx0/php:class-named-method` | recommended | warning | bug | a method named like its class is no longer run as the constructor |
@@ -645,8 +667,10 @@ finds and why it is precise.
 | `tx0/php:hardcoded-credential` | recommended | warning | security, cwe-798 | a password or secret key is written into the source as a literal |
 | `tx0/php:implicit-nullable-parameter` | recommended | warning | maintainability | a parameter's type is nullable only through its `null` default |
 | `tx0/php:include-from-request` | recommended | error | security, cwe-98 | a file to include is chosen by request input |
+| `tx0/php:nested-named-function` | recommended | warning | bug | a named function is declared inside another function |
 | `tx0/php:non-canonical-cast` | recommended | warning | maintainability | a cast is written with a long name that PHP 8.5 deprecates |
 | `tx0/php:optional-before-required` | recommended | warning | bug | a parameter with a default comes before one without, so the default is never used |
+| `tx0/php:override-only-calls-parent` | recommended | warning | smell | a method only calls the parent method of the same name |
 | `tx0/php:path-from-request` | recommended | warning | security, cwe-22 | a file path or URL is taken from request input |
 | `tx0/php:position-as-boolean` | recommended | warning | bug | a string position or array key that can be 0 is tested for truth |
 | `tx0/php:predictable-secret` | recommended | warning | security, cwe-338 | a token, password or key is made with a predictable random source |
@@ -656,7 +680,11 @@ finds and why it is precise.
 | `tx0/php:rethrow-only-catch` | recommended | warning | smell | a catch block only rethrows what it caught |
 | `tx0/php:serializable-without-magic-methods` | recommended | warning | maintainability | a class implements `Serializable` without `__serialize` and `__unserialize` |
 | `tx0/php:switch-fallthrough` | recommended | warning | bug | a case with statements falls through into the next case |
+| `tx0/php:throw-in-destructor` | recommended | warning | bug | an exception is thrown from a destructor |
+| `tx0/php:unused-captured-variable` | recommended | warning | smell | a variable captured by a closure's `use` is never used in it |
 | `tx0/php:unused-import` | recommended | warning | smell | a name imported with `use` is never mentioned |
+| `tx0/php:unused-parameter` | recommended | warning | smell | a parameter is never used in the function body |
+| `tx0/php:unused-private-constant` | recommended | warning | smell | a private constant is never used in its class |
 | `tx0/php:unused-private-method` | recommended | warning | smell | a private method is never called in its class |
 | `tx0/php:unused-private-property` | recommended | warning | smell | a private property is never used in its class |
 | `tx0/php:unused-variable` | recommended | warning | smell | a local variable is assigned but never read |

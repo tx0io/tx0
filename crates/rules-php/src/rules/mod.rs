@@ -58,13 +58,17 @@ macro_rules! rule {
     };
 }
 
+mod abstract_and_final;
+mod abstract_class_instantiated;
 mod abstract_method_in_concrete_class;
+mod abstract_private_method;
 mod any_origin_allowed;
 mod assert_string_code;
 mod autoload_function;
 mod backtick_shell_operator;
 mod boolean_expression_complexity;
 mod boolean_literal_comparison;
+mod captured_variable_modified;
 mod case_terminated_by_semicolon;
 mod class_name_without_argument;
 mod class_named_method;
@@ -87,17 +91,23 @@ mod deprecated_constant;
 mod deprecated_function;
 mod dollar_brace_interpolation;
 mod duplicate_array_key;
+mod duplicate_captured_variable;
 mod duplicate_case;
 mod duplicate_condition;
+mod duplicate_enum_value;
 mod duplicate_import;
+mod duplicate_member;
+mod duplicate_parameter;
 mod dynamic_property_creation;
 mod echo_request_input;
 mod else_after_jump;
 mod empty_block;
 mod empty_catch;
+mod enum_property;
 mod error_suppression;
 mod errors_displayed;
 mod eval_call;
+mod exception_class_without_base;
 mod exit_in_function;
 mod fatal_user_error;
 mod file_length;
@@ -117,19 +127,25 @@ mod imports;
 mod impossible_length_check;
 mod include_from_request;
 mod instance_method_called_statically;
+mod invalid_interface_method;
+mod invalid_readonly_property;
 mod legacy_octal_literal;
 mod long_array_syntax;
 mod loose_equality;
 mod loose_search;
 mod low_precedence_assignment;
+mod magic_method_signature;
 mod method_count;
 mod metrics;
 mod mktime_without_arguments;
 mod nested_conditional;
+mod nested_named_function;
 mod nesting_depth;
 mod non_canonical_cast;
 mod optional_before_required;
+mod override_only_calls_parent;
 mod parameter_count;
+mod parent_without_parent_class;
 mod parse_str_without_result;
 mod path_from_request;
 mod position_as_boolean;
@@ -144,27 +160,39 @@ mod removed_function;
 mod rethrow_only_catch;
 mod return_count;
 mod self_assignment;
+mod self_outside_class;
 mod serializable_without_magic_methods;
 mod sort_result_used;
 mod sql_from_request;
+mod static_property_via_instance;
 mod stray_semicolon_body;
+mod strict_types_not_first;
 mod string_arithmetic;
 mod switch_fallthrough;
 mod switch_without_default;
+mod this_in_static_closure;
 mod this_in_static_method;
+mod throw_in_destructor;
 mod tls_verification_disabled;
 mod todo_comment;
+mod undeclared_property_read;
+mod undefined_class_constant;
+mod undefined_method_on_this;
 mod undefined_variable;
 mod unreachable_catch;
 mod unreachable_code;
 mod unserialize_from_request;
 mod unthrown_exception;
+mod unused_captured_variable;
 mod unused_import;
+mod unused_parameter;
+mod unused_private_constant;
 mod unused_private_member;
 mod unused_private_method;
 mod unused_private_property;
 mod unused_variable;
 mod uppercase_literal;
+mod value_returned_from_void;
 mod var_property;
 mod variables_from_request;
 mod weak_cipher;
@@ -184,6 +212,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
     rules.extend(smells());
     rules.extend(metrics());
     rules.extend(versions());
+    rules.extend(classes());
     rules
 }
 
@@ -337,6 +366,40 @@ fn metrics() -> Vec<Box<dyn Rule>> {
         Box::new(file_length::FileLength::new()),
         Box::new(return_count::ReturnCount::new()),
         Box::new(method_count::MethodCount::new()),
+    ]
+}
+
+/// Declarations of classes and their members that PHP rejects or that cannot work.
+fn classes() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(duplicate_parameter::DuplicateParameter::new()),
+        Box::new(duplicate_member::DuplicateMember::new()),
+        Box::new(duplicate_enum_value::DuplicateEnumValue::new()),
+        Box::new(magic_method_signature::MagicMethodSignature::new()),
+        Box::new(invalid_readonly_property::InvalidReadonlyProperty::new()),
+        Box::new(abstract_private_method::AbstractPrivateMethod::new()),
+        Box::new(abstract_class_instantiated::AbstractClassInstantiated::new()),
+        Box::new(parent_without_parent_class::ParentWithoutParentClass::new()),
+        Box::new(value_returned_from_void::ValueReturnedFromVoid::new()),
+        Box::new(static_property_via_instance::StaticPropertyViaInstance::new()),
+        Box::new(undefined_method_on_this::UndefinedMethodOnThis::new()),
+        Box::new(undefined_class_constant::UndefinedClassConstant::new()),
+        Box::new(undeclared_property_read::UndeclaredPropertyRead::new()),
+        Box::new(this_in_static_closure::ThisInStaticClosure::new()),
+        Box::new(nested_named_function::NestedNamedFunction::new()),
+        Box::new(exception_class_without_base::ExceptionClassWithoutBase::new()),
+        Box::new(throw_in_destructor::ThrowInDestructor::new()),
+        Box::new(override_only_calls_parent::OverrideOnlyCallsParent::new()),
+        Box::new(unused_private_constant::UnusedPrivateConstant::new()),
+        Box::new(unused_parameter::UnusedParameter::new()),
+        Box::new(unused_captured_variable::UnusedCapturedVariable::new()),
+        Box::new(captured_variable_modified::CapturedVariableModified::new()),
+        Box::new(abstract_and_final::AbstractAndFinal::new()),
+        Box::new(enum_property::EnumProperty::new()),
+        Box::new(invalid_interface_method::InvalidInterfaceMethod::new()),
+        Box::new(strict_types_not_first::StrictTypesNotFirst::new()),
+        Box::new(duplicate_captured_variable::DuplicateCapturedVariable::new()),
+        Box::new(self_outside_class::SelfOutsideClass::new()),
     ]
 }
 
