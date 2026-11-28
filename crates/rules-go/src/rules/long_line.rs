@@ -18,7 +18,7 @@ impl LongLine {
     pub(crate) fn new() -> Self {
         let mut info = info(
             "long-line",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a line is longer than the configured maximum",

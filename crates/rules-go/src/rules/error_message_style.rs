@@ -21,7 +21,7 @@ impl ErrorMessageStyle {
     pub(crate) fn new() -> Self {
         Self(info(
             "error-message-style",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "an error message starts with a capital letter or ends with punctuation or a newline",

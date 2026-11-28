@@ -20,12 +20,12 @@ use crate::syntax::called;
 /// whose name contains `token`, `secret`, `password`, `passwd`, `nonce`, `salt`, `apikey`
 /// or `sessionid`, or a name ending in `key` other than one of a few names such as
 /// `cacheKey`, in any case.
-pub(crate) struct PredictableRandomSecret(RuleInfo);
+pub(crate) struct PredictableSecret(RuleInfo);
 
-impl PredictableRandomSecret {
+impl PredictableSecret {
     pub(crate) fn new() -> Self {
         Self(info(
-            "predictable-random-secret",
+            "predictable-secret",
             Tier::Recommended,
             Level::Warning,
             &["security", "cwe-338"],
@@ -34,13 +34,13 @@ impl PredictableRandomSecret {
     }
 }
 
-impl Default for PredictableRandomSecret {
+impl Default for PredictableSecret {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl Rule for PredictableRandomSecret {
+impl Rule for PredictableSecret {
     fn info(&self) -> &RuleInfo {
         &self.0
     }

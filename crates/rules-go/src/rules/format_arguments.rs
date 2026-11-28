@@ -15,12 +15,12 @@ use crate::scope::{self, Scopes};
 /// string literals, their concatenations and constants declared in the file. A format
 /// that picks arguments by explicit index, as `%[1]d` does, is left alone, and so is a
 /// call that passes a slice with `args...`.
-pub(crate) struct Printf(RuleInfo);
+pub(crate) struct FormatArguments(RuleInfo);
 
-impl Printf {
+impl FormatArguments {
     pub(crate) fn new() -> Self {
         Self(info(
-            "printf",
+            "format-arguments",
             Tier::Default,
             Level::Warning,
             &["bug"],
@@ -29,7 +29,7 @@ impl Printf {
     }
 }
 
-impl Default for Printf {
+impl Default for FormatArguments {
     fn default() -> Self {
         Self::new()
     }
@@ -66,7 +66,7 @@ const PRINTING: [(&str, &str, usize, &str); 14] = [
     ("log", "Panicln", 0, "Panicf"),
 ];
 
-impl Rule for Printf {
+impl Rule for FormatArguments {
     fn info(&self) -> &RuleInfo {
         &self.0
     }

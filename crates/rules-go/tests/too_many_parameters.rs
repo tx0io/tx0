@@ -3,9 +3,9 @@ mod common;
 use common::example;
 
 #[test]
-fn long_parameter_list() {
+fn too_many_parameters() {
     example(
-        "long-parameter-list",
+        "too-many-parameters",
         r#"package p
 
 func open(name string, flag, perm, size, mode, owner, group, retries int) error { return nil } // want "`open` takes 8 parameters, more than 7"

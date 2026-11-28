@@ -22,7 +22,7 @@ impl PrintOfSprintf {
     pub(crate) fn new() -> Self {
         Self(info(
             "print-of-sprintf",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style", "performance"],
             "a string formatted with `fmt.Sprintf` is printed right away instead of formatting while printing",

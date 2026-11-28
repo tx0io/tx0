@@ -21,7 +21,7 @@ impl ErrorsNewSprintf {
     pub(crate) fn new() -> Self {
         Self(info(
             "errors-new-sprintf",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "`errors.New(fmt.Sprintf(...))` can be written as `fmt.Errorf(...)`",

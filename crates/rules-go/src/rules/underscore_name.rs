@@ -21,7 +21,7 @@ impl UnderscoreName {
     pub(crate) fn new() -> Self {
         Self(info(
             "underscore-name",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a function or local variable is named with underscores instead of mixed caps",

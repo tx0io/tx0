@@ -18,7 +18,7 @@ impl RepeatedStringLiteral {
     pub(crate) fn new() -> Self {
         let mut info = info(
             "repeated-string-literal",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["maintainability"],
             "the same string literal is written more times than the configured maximum in one file",

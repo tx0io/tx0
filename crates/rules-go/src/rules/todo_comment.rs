@@ -12,12 +12,12 @@ use super::info;
 /// A comment is reported when one of the words `TODO`, `FIXME`, `XXX` or `HACK`, in upper
 /// case, starts it or follows a space, and is followed by a colon, a parenthesis, a space
 /// or the end of the comment.
-pub(crate) struct TaskComment(RuleInfo);
+pub(crate) struct TodoComment(RuleInfo);
 
-impl TaskComment {
+impl TodoComment {
     pub(crate) fn new() -> Self {
         Self(info(
-            "task-comment",
+            "todo-comment",
             Tier::Strict,
             Level::Note,
             &["maintainability"],
@@ -26,13 +26,13 @@ impl TaskComment {
     }
 }
 
-impl Default for TaskComment {
+impl Default for TodoComment {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl Rule for TaskComment {
+impl Rule for TodoComment {
     fn info(&self) -> &RuleInfo {
         &self.0
     }

@@ -19,7 +19,7 @@ impl LongCaseClause {
     pub(crate) fn new() -> Self {
         let mut info = info(
             "long-case-clause",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["maintainability"],
             "a case of a switch has more lines of code than the configured maximum",

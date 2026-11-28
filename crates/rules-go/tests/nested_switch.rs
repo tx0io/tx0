@@ -3,9 +3,9 @@ mod common;
 use common::example;
 
 #[test]
-fn switch_in_case() {
+fn nested_switch() {
     example(
-        "switch-in-case",
+        "nested-switch",
         r#"package p
 
 func f(a, b int) int {

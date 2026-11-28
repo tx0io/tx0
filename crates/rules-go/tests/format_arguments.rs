@@ -3,9 +3,9 @@ mod common;
 use common::example;
 
 #[test]
-fn printf() {
+fn format_arguments() {
     example(
-        "printf",
+        "format-arguments",
         r#"package p
 
 import (

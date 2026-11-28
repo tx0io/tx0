@@ -20,7 +20,7 @@ impl LongFunction {
     pub(crate) fn new() -> Self {
         let mut info = info(
             "long-function",
-            Tier::Recommended,
+            Tier::All,
             Level::Warning,
             &["maintainability"],
             "a function has more lines of code than the configured maximum",

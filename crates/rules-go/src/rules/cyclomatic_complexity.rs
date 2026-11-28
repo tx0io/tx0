@@ -15,13 +15,13 @@ use super::info;
 /// literals included: each `if`, `for`, `case` and communication clause other than
 /// `default`, and each `&&` and `||`. That is the cyclomatic complexity of the function,
 /// counted on its syntax. The maximum is the parameter `max_complexity`, 20 by default.
-pub(crate) struct HighComplexity(RuleInfo);
+pub(crate) struct CyclomaticComplexity(RuleInfo);
 
-impl HighComplexity {
+impl CyclomaticComplexity {
     pub(crate) fn new() -> Self {
         let mut info = info(
-            "high-complexity",
-            Tier::Recommended,
+            "cyclomatic-complexity",
+            Tier::All,
             Level::Warning,
             &["maintainability"],
             "a function has more independent paths through it than the configured maximum",
@@ -35,7 +35,7 @@ impl HighComplexity {
     }
 }
 
-impl Default for HighComplexity {
+impl Default for CyclomaticComplexity {
     fn default() -> Self {
         Self::new()
     }
@@ -45,7 +45,7 @@ impl Default for HighComplexity {
 /// `||`.
 const DECISION_TOKENS: [tx0_syntax::SyntaxKind; 5] = [IF_KW, FOR_KW, CASE_KW, AMP_AMP, PIPE_PIPE];
 
-impl Rule for HighComplexity {
+impl Rule for CyclomaticComplexity {
     fn info(&self) -> &RuleInfo {
         &self.0
     }

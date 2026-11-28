@@ -21,7 +21,7 @@ impl YodaCondition {
     pub(crate) fn new() -> Self {
         Self(info(
             "yoda-condition",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a comparison puts the constant before the value it tests",

@@ -10,12 +10,12 @@ use super::info;
 ///
 /// Expression and type switches are checked; a switch inside a function literal in a case
 /// is not nested in this sense.
-pub(crate) struct SwitchInCase(RuleInfo);
+pub(crate) struct NestedSwitch(RuleInfo);
 
-impl SwitchInCase {
+impl NestedSwitch {
     pub(crate) fn new() -> Self {
         Self(info(
-            "switch-in-case",
+            "nested-switch",
             Tier::Strict,
             Level::Warning,
             &["maintainability"],
@@ -24,13 +24,13 @@ impl SwitchInCase {
     }
 }
 
-impl Default for SwitchInCase {
+impl Default for NestedSwitch {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl Rule for SwitchInCase {
+impl Rule for NestedSwitch {
     fn info(&self) -> &RuleInfo {
         &self.0
     }

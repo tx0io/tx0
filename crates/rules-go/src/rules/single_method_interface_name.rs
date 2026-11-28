@@ -18,7 +18,7 @@ impl SingleMethodInterfaceName {
     pub(crate) fn new() -> Self {
         Self(info(
             "single-method-interface-name",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "an interface with a single method is not named after the method with `-er`",

@@ -3,9 +3,9 @@ mod common;
 use common::example;
 
 #[test]
-fn high_complexity() {
+fn cyclomatic_complexity() {
     example(
-        "high-complexity",
+        "cyclomatic-complexity",
         r"package p
 
 func simple(x int) int {
@@ -24,5 +24,5 @@ fn reports_functions_over_the_maximum() {
     let text = format!(
         "package p\n\nfunc branchy(x int) int {{ // want \"`branchy` has a complexity of 21, more than 20\"\n{body}\treturn x\n}}\n"
     );
-    example("high-complexity", &text);
+    example("cyclomatic-complexity", &text);
 }

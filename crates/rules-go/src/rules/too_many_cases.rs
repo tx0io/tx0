@@ -10,13 +10,13 @@ use super::info;
 ///
 /// Expression and type switches are checked, and each `case` clause counts, `default`
 /// included. The maximum is the parameter `max_cases`, 30 by default.
-pub(crate) struct LargeSwitch(RuleInfo);
+pub(crate) struct TooManyCases(RuleInfo);
 
-impl LargeSwitch {
+impl TooManyCases {
     pub(crate) fn new() -> Self {
         let mut info = info(
-            "large-switch",
-            Tier::Strict,
+            "too-many-cases",
+            Tier::All,
             Level::Warning,
             &["maintainability"],
             "a switch has more cases than the configured maximum",
@@ -30,13 +30,13 @@ impl LargeSwitch {
     }
 }
 
-impl Default for LargeSwitch {
+impl Default for TooManyCases {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl Rule for LargeSwitch {
+impl Rule for TooManyCases {
     fn info(&self) -> &RuleInfo {
         &self.0
     }

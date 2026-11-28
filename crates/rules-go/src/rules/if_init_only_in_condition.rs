@@ -20,7 +20,7 @@ impl IfInitOnlyInCondition {
     pub(crate) fn new() -> Self {
         Self(info(
             "if-init-only-in-condition",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "the init statement of an `if` names a value that only its condition reads",

@@ -18,7 +18,7 @@ impl ReceiverNameMismatch {
     pub(crate) fn new() -> Self {
         Self(info(
             "receiver-name-mismatch",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "methods of one type name their receiver differently, or call it `this` or `self`",

@@ -17,7 +17,7 @@ impl RedundantBreak {
     pub(crate) fn new() -> Self {
         Self(info(
             "redundant-break",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a `break` ends a case that would end anyway",

@@ -3,9 +3,9 @@ mod common;
 use common::example;
 
 #[test]
-fn task_comment() {
+fn todo_comment() {
     example(
-        "task-comment",
+        "todo-comment",
         r#"package p
 
 // TODO: retry on timeouts. // want "`TODO` marks work still to be done"

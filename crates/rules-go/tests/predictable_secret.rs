@@ -3,9 +3,9 @@ mod common;
 use common::example;
 
 #[test]
-fn predictable_random_secret() {
+fn predictable_secret() {
     example(
-        "predictable-random-secret",
+        "predictable-secret",
         r#"package p
 
 import (

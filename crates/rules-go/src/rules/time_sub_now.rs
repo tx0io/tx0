@@ -22,7 +22,7 @@ impl TimeSubNow {
     pub(crate) fn new() -> Self {
         Self(info(
             "time-sub-now",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a difference with `time.Now()` can be written with `time.Since` or `time.Until`",

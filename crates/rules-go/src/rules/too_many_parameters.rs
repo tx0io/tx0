@@ -11,13 +11,13 @@ use super::info;
 /// Every declared parameter counts, named or not, and the receiver of a method does not.
 /// Function literals are not checked, since their signatures are often fixed by what they
 /// are passed to. The maximum is the parameter `max_parameters`, 7 by default.
-pub(crate) struct LongParameterList(RuleInfo);
+pub(crate) struct TooManyParameters(RuleInfo);
 
-impl LongParameterList {
+impl TooManyParameters {
     pub(crate) fn new() -> Self {
         let mut info = info(
-            "long-parameter-list",
-            Tier::Recommended,
+            "too-many-parameters",
+            Tier::All,
             Level::Warning,
             &["maintainability"],
             "a function takes more parameters than the configured maximum",
@@ -31,13 +31,13 @@ impl LongParameterList {
     }
 }
 
-impl Default for LongParameterList {
+impl Default for TooManyParameters {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl Rule for LongParameterList {
+impl Rule for TooManyParameters {
     fn info(&self) -> &RuleInfo {
         &self.0
     }

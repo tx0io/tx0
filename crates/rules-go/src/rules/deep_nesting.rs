@@ -22,7 +22,7 @@ impl DeepNesting {
     pub(crate) fn new() -> Self {
         let mut info = info(
             "deep-nesting",
-            Tier::Recommended,
+            Tier::All,
             Level::Warning,
             &["maintainability"],
             "control statements are nested deeper than the configured maximum",

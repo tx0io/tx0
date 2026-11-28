@@ -3,9 +3,9 @@ mod common;
 use common::example;
 
 #[test]
-fn large_switch() {
+fn too_many_cases() {
     example(
-        "large-switch",
+        "too-many-cases",
         r"package p
 
 func f(x int) int {
@@ -26,5 +26,5 @@ fn reports_switches_over_the_maximum() {
     let text = format!(
         "package p\n\nfunc f(x int) int {{\n\tswitch x {{ // want \"this switch has 31 cases, more than 30\"\n{cases}\t}}\n\treturn 0\n}}\n"
     );
-    example("large-switch", &text);
+    example("too-many-cases", &text);
 }
