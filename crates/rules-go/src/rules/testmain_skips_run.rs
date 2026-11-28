@@ -3,7 +3,6 @@ use tx0_go::kind::{BLOCK, FUNC_DECL, IDENT, PARAM_DECL, PARAM_LIST, RECEIVER};
 use tx0_rule::{Context, Rule};
 
 use super::info;
-use crate::syntax::method_call;
 
 /// `func TestMain(m *testing.M) { setup() }`: when a package has a `TestMain`, `go test`
 /// calls it instead of running the tests, and only `m.Run()` runs them. Without that call
@@ -52,9 +51,12 @@ impl Rule for TestmainSkipsRun {
             let [param] = params[..] else { continue };
             let Some(m) = param.child_token(IDENT) else { continue };
             let Some(body) = function.child(BLOCK) else { continue };
-            let runs = body.descendants().any(
-                |call| matches!(method_call(call), Some((receiver, b"Run")) if receiver.text() == m.text()),
-            );
+            // `m.Run()`, or `m.Run` handed to a helper as a function value.
+            let runs = body.descendants().any(|n| {
+                n.kind() == tx0_go::kind::SELECTOR_EXPR
+                    && n.first_child().is_some_and(|r| r.text() == m.text())
+                    && n.child_token(IDENT).is_some_and(|f| f.text() == b"Run")
+            });
             // A helper that is given `m` may run the tests.
             let handed = body
                 .descendants()

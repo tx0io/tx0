@@ -29,6 +29,7 @@ mod channel_closed_twice;
 mod client_without_timeout;
 mod command_from_path;
 mod command_name_with_arguments;
+mod comment_without_space;
 mod compare_for_equality;
 mod compare_new_error;
 mod complex_condition;
@@ -46,6 +47,7 @@ mod cors_any_origin;
 mod dead_store;
 mod decimal_file_mode;
 mod deep_nesting;
+mod default_case_in_middle;
 mod default_http_client;
 mod defer_before_error_check;
 mod defer_evaluates_now;
@@ -53,11 +55,13 @@ mod defer_in_loop;
 mod deprecated_standard_api;
 mod discarded_query_edit;
 mod discarded_result;
+mod dot_import;
 mod double_lock;
 mod double_negation;
 mod duplicate_case;
 mod duplicate_condition;
 mod duplicate_import;
+mod duration_name_with_unit;
 mod duration_times_duration;
 mod else_after_return;
 mod else_if_without_else;
@@ -66,18 +70,26 @@ mod empty_comment;
 mod empty_critical_section;
 mod empty_error_check;
 mod empty_function;
+mod empty_interface_spelled_out;
 mod error_message_style;
 mod error_not_last_result;
 mod error_not_wrapped;
 mod error_text_comparison;
+mod error_type_asserted;
+mod error_variable_name;
 mod error_with_success_status;
+mod errorf_multiple_wrap;
 mod errorf_without_arguments;
 mod errors_as_target;
 mod errors_is_nil;
 mod errors_is_swapped;
 mod errors_new_sprintf;
 mod escaped_regexp_literal;
+mod exit_outside_main;
 mod exit_skips_defer;
+mod explicit_zero_value;
+mod exported_embedded_mutex;
+mod exported_returns_unexported;
 mod fatal_in_goroutine;
 mod file_not_closed;
 mod file_server_root;
@@ -88,9 +100,11 @@ mod for_true;
 mod foreign_time_layout;
 mod fresh_context_with_parameter;
 mod function_compared_with_nil;
+mod getter_named_get;
 mod gob_decodes_request;
 mod goroutine_dump_in_response;
 mod goroutine_stuck_sending;
+mod goto_statement;
 mod guarded_delete;
 mod hardcoded_credential;
 mod hardcoded_ip_address;
@@ -107,19 +121,25 @@ mod if_init_only_in_condition;
 mod ignored_error;
 mod impossible_conjunction;
 mod impossible_sign_check;
+mod increment_by_one;
 mod index_at_length;
 mod index_for_contains;
 mod ineffective_recover;
+mod initialism_case;
 mod insecure_cipher_suite;
 mod integer_division_to_zero;
 mod invalid_regexp;
 mod invalid_status_code;
 mod invalid_strconv_size;
+mod invisible_character_in_string;
 mod jwt_unverified;
+mod large_interface;
+mod large_struct;
 mod large_switch;
 mod legacy_octal_literal;
 mod listen_address_without_port;
 mod listen_all_interfaces;
+mod listen_error_ignored;
 mod lock_held_on_return;
 mod long_case_clause;
 mod long_file;
@@ -135,12 +155,14 @@ mod lowercase_comparison;
 mod malformed_test_name;
 mod manual_copy_loop;
 mod manual_map_clear;
+mod many_results;
 mod mergeable_cases;
 mod misdeclared_standard_method;
 mod mismatched_unlock;
 mod misplaced_build_constraint;
 mod missing_license_header;
 mod modulo_one;
+mod naked_return;
 mod nan_comparison;
 mod narrowing_parsed_int;
 mod negated_equality;
@@ -156,6 +178,7 @@ mod nil_error_wrapped;
 mod nil_map_write;
 mod non_canonical_header_key;
 mod old_tls_version;
+mod omitempty_on_struct;
 mod open_redirect;
 mod overwritten_parameter;
 mod parallel_test_sets_env;
@@ -171,9 +194,11 @@ mod random_range_one;
 mod range_over_rune_conversion;
 mod raw_block_encryption;
 mod receiver_name_mismatch;
+mod receiver_named_self;
 mod recursive_string_method;
 mod redirect_status_not_3xx;
 mod redundant_break;
+mod redundant_import_alias;
 mod redundant_make_capacity;
 mod redundant_return;
 mod reflect_value_equality;
@@ -231,6 +256,7 @@ mod string_concat_in_loop;
 mod string_of_int;
 mod strings_index_gt_zero;
 mod struct_tag;
+mod stuttering_name;
 mod swapped_assign_operator;
 mod switch_in_case;
 mod switch_without_default;
@@ -238,6 +264,7 @@ mod task_comment;
 mod testmain_skips_run;
 mod tick_leak;
 mod time_sub_now;
+mod timer_per_iteration;
 mod timing_unsafe_mac_compare;
 mod tls_renegotiation;
 mod tls_verification_disabled;
@@ -253,6 +280,7 @@ mod unchecked_close_write;
 mod unconditional_recursion;
 mod underscore_name;
 mod undocumented_blank_import;
+mod undocumented_exported;
 mod unencrypted_request;
 mod unescaped_template_content;
 mod ungrouped_parameters;
@@ -261,6 +289,8 @@ mod unmarshal_non_pointer;
 mod unreachable_code;
 mod unread_error;
 mod untyped_constant_in_group;
+mod unused_receiver;
+mod unused_type_parameter;
 mod use_after_close;
 mod value_receiver_field_write;
 mod waitgroup_add_in_goroutine;
@@ -548,6 +578,36 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(string_concat_in_loop::StringConcatInLoop::new()),
         Box::new(escaped_regexp_literal::EscapedRegexpLiteral::new()),
         Box::new(bool_return_if::BoolReturnIf::new()),
+        Box::new(empty_interface_spelled_out::EmptyInterfaceSpelledOut::new()),
+        Box::new(increment_by_one::IncrementByOne::new()),
+        Box::new(explicit_zero_value::ExplicitZeroValue::new()),
+        Box::new(redundant_import_alias::RedundantImportAlias::new()),
+        Box::new(receiver_named_self::ReceiverNamedSelf::new()),
+        Box::new(dot_import::DotImport::new()),
+        Box::new(goto_statement::GotoStatement::new()),
+        Box::new(naked_return::NakedReturn::new()),
+        Box::new(comment_without_space::CommentWithoutSpace::new()),
+        Box::new(initialism_case::InitialismCase::new()),
+        Box::new(duration_name_with_unit::DurationNameWithUnit::new()),
+        Box::new(many_results::ManyResults::new()),
+        Box::new(large_interface::LargeInterface::new()),
+        Box::new(large_struct::LargeStruct::new()),
+        Box::new(default_case_in_middle::DefaultCaseInMiddle::new()),
+        Box::new(undocumented_exported::UndocumentedExported::new()),
+        Box::new(unused_receiver::UnusedReceiver::new()),
+        Box::new(error_variable_name::ErrorVariableName::new()),
+        Box::new(error_type_asserted::ErrorTypeAsserted::new()),
+        Box::new(exit_outside_main::ExitOutsideMain::new()),
+        Box::new(getter_named_get::GetterNamedGet::new()),
+        Box::new(stuttering_name::StutteringName::new()),
+        Box::new(invisible_character_in_string::InvisibleCharacterInString::new()),
+        Box::new(unused_type_parameter::UnusedTypeParameter::new()),
+        Box::new(omitempty_on_struct::OmitemptyOnStruct::new()),
+        Box::new(timer_per_iteration::TimerPerIteration::new()),
+        Box::new(listen_error_ignored::ListenErrorIgnored::new()),
+        Box::new(exported_embedded_mutex::ExportedEmbeddedMutex::new()),
+        Box::new(exported_returns_unexported::ExportedReturnsUnexported::new()),
+        Box::new(errorf_multiple_wrap::ErrorfMultipleWrap::new()),
     ]
 }
 
