@@ -37,21 +37,17 @@ pub(crate) fn compress(input: &[u8]) -> Vec<u8> {
             && at - candidate <= WINDOW
             && input[candidate..candidate + MIN_MATCH] == input[at..at + MIN_MATCH]
         {
-            let mut length = MIN_MATCH;
-            while at + length < input.len() && input[candidate + length] == input[at + length] {
-                length += 1;
-            }
+            let length = MIN_MATCH + common_prefix(&input[candidate + MIN_MATCH..], &input[at + MIN_MATCH..]);
             push_varint(&mut out, (at - literal_start) as u64);
             out.extend_from_slice(&input[literal_start..at]);
             push_varint(&mut out, (at - candidate) as u64);
             push_varint(&mut out, length as u64);
-            // The positions inside the copy are remembered too, sparsely, so that later
-            // repeats of its middle are found without hashing every byte.
+            // The position just before the end of the copy is remembered too, so that what
+            // follows a repeat is found again in the next.
             let end = at + length;
-            let mut inner = at + 1;
-            while inner + MIN_MATCH <= input.len() && inner < end {
-                table[hash(&input[inner..inner + MIN_MATCH])] = u32::try_from(inner).unwrap_or(u32::MAX);
-                inner += 3;
+            if end >= 2 && end - 2 > at && end - 2 + MIN_MATCH <= input.len() {
+                table[hash(&input[end - 2..end - 2 + MIN_MATCH])] =
+                    u32::try_from(end - 2).unwrap_or(u32::MAX);
             }
             at = end;
             literal_start = at;
@@ -95,6 +91,24 @@ pub(crate) fn decompress(input: &[u8]) -> Option<Vec<u8>> {
             }
         }
     }
+}
+
+/// How many bytes `a` and `b` have in common at their start, eight at a time.
+fn common_prefix(a: &[u8], b: &[u8]) -> usize {
+    let limit = a.len().min(b.len());
+    let mut n = 0;
+    while n + 8 <= limit {
+        let x = u64::from_le_bytes(a[n..n + 8].try_into().unwrap_or_default())
+            ^ u64::from_le_bytes(b[n..n + 8].try_into().unwrap_or_default());
+        if x != 0 {
+            return n + (x.trailing_zeros() / 8) as usize;
+        }
+        n += 8;
+    }
+    while n < limit && a[n] == b[n] {
+        n += 1;
+    }
+    n
 }
 
 #[allow(clippy::cast_possible_truncation)]
