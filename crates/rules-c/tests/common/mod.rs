@@ -5,7 +5,7 @@ use std::fmt::Write as _;
 use tx0_c_rules::{pack_with, rules};
 use tx0_config::ParamValue;
 use tx0_rule::Rule;
-use tx0_rule::testing::{Setup, Variant, check_example_as, check_variants_as};
+use tx0_rule::testing::{Setup, Variant, check_example, check_example_as, check_variants, check_variants_as};
 
 pub(crate) fn rule(name: &str) -> Box<dyn Rule> {
     rules().into_iter().find(|r| r.info().id == format!("tx0/c:{name}")).expect("rule exists")
