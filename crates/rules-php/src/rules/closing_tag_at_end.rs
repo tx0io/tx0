@@ -13,7 +13,7 @@ impl ClosingTagAtEnd {
     pub(crate) fn new() -> Self {
         Self(info(
             "closing-tag-at-end",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a file of only PHP code ends with a closing tag",
