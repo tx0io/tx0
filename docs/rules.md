@@ -482,9 +482,9 @@ finds and why it is precise.
 | `tx0/python:implicit-concatenation` | recommended | warning | bug | two string literals on one line are joined into one item of a list or call |
 | `tx0/python:insecure-random` | recommended | warning | security, cwe-338 | a token, password or key is made with the predictable `random` module |
 | `tx0/python:isclose-without-abs-tol` | recommended | warning | bug | `math.isclose` compares with zero without `abs_tol`, so only exact zero passes |
-| `tx0/python:ldap-filter-from-request` | recommended | warning | security, cwe-90 | an LDAP search filter contains a value taken from an HTTP request without escaping |
 | `tx0/python:jump-out-of-task-group` | recommended | warning | bug | `return`, `break` or `continue` leaves a task group or nursery block, which still waits for every task first |
 | `tx0/python:ldap-anonymous-bind` | recommended | warning | security, cwe-287 | an LDAP connection binds anonymously or with an empty password, so the directory is used without authentication |
+| `tx0/python:ldap-filter-from-request` | recommended | warning | security, cwe-90 | an LDAP search filter contains a value taken from an HTTP request without escaping |
 | `tx0/python:loop-else-without-break` | recommended | warning | bug | a loop has an `else` block but no `break`, so the block runs like code after the loop |
 | `tx0/python:loop-runs-once` | recommended | warning | bug | a loop's body always leaves the loop, so it runs at most once |
 | `tx0/python:loop-variable-closure` | recommended | warning | bug | a lambda stored in a loop reads the loop variable when called, not when made |
@@ -495,8 +495,8 @@ finds and why it is precise.
 | `tx0/python:naive-utc-datetime` | recommended | warning | bug | `datetime.utcnow` or `utcfromtimestamp` makes a UTC time without a time zone |
 | `tx0/python:nested-loop-reuses-variable` | recommended | warning | bug | an inner `for` loop assigns the variable of an outer one |
 | `tx0/python:nesting-depth` | recommended | warning | maintainability | control statements are nested deeper than the limit |
-| `tx0/python:open-redirect` | recommended | warning | security, cwe-601 | a handler redirects to a location taken from the request without a check |
 | `tx0/python:old-typevar-in-alias` | recommended | warning | bug | a `type` statement uses a type variable made with `TypeVar` instead of declaring it in brackets |
+| `tx0/python:open-redirect` | recommended | warning | security, cwe-601 | a handler redirects to a location taken from the request without a check |
 | `tx0/python:operator-raises-not-implemented` | recommended | warning | bug | an operator method raises `NotImplementedError` where returning `NotImplemented` lets the other operand try |
 | `tx0/python:optional-field-without-default` | recommended | warning | bug | a Pydantic model field is annotated as optional but has no default, so it is still required |
 | `tx0/python:os-system` | recommended | warning | security, cwe-78 | `os.system` or `os.popen` runs a command built at run time |
@@ -517,13 +517,13 @@ finds and why it is precise.
 | `tx0/python:regex-nested-repetition` | recommended | warning | security, cwe-1333, performance | a repeated group of a pattern holds a part that is itself repeated without bound and can match the same text, which backtracks exponentially |
 | `tx0/python:regex-repeated-empty` | recommended | warning | bug | a quantifier of a pattern repeats a group that can match the empty string, so the repetition adds nothing but work |
 | `tx0/python:removed-stdlib-api` | recommended | warning | bug | a module or function that the standard library removed in Python 3.11 to 3.13 is used |
+| `tx0/python:repeated-branch-body` | recommended | warning | maintainability | two branches of an if-elif chain have the same body, so their conditions could be joined |
 | `tx0/python:request-path-in-file-access` | recommended | warning | security, cwe-22 | a file is opened, written or resolved at a path taken from an HTTP request without a check |
 | `tx0/python:request-url-fetched` | recommended | warning | security, cwe-918 | a server connects to an address taken from an incoming request without a check |
 | `tx0/python:request-value-deserialized` | recommended | warning | security, cwe-502 | data taken from an HTTP request is deserialized into objects of classes it names |
 | `tx0/python:request-value-evaluated` | recommended | warning | security, cwe-94 | a value taken from an HTTP request is run as code or compiled as a template |
 | `tx0/python:request-value-in-command` | recommended | warning | security, cwe-78 | a process is started with a command taken from an HTTP request |
 | `tx0/python:request-value-in-page` | recommended | warning | security, cwe-79 | a value taken from an HTTP request is written into an HTML response without escaping |
-| `tx0/python:repeated-branch-body` | recommended | warning | maintainability | two branches of an if-elif chain have the same body, so their conditions could be joined |
 | `tx0/python:request-without-timeout` | recommended | warning | bug, cwe-400 | an HTTP request with `requests` has no timeout |
 | `tx0/python:route-parameter-not-taken` | recommended | warning | bug | a route path names a parameter that the handler function does not take |
 | `tx0/python:router-included-before-routes` | recommended | warning | bug | a FastAPI router is included before routes or child routers are added to it, so those are never served |
@@ -680,8 +680,8 @@ finds and why it is precise.
 | `tx0/python:regex-single-char-class` | strict | warning | style | brackets in a pattern wrap one letter or digit, which matches the same without them |
 | `tx0/python:regex-verbose-quantifier` | strict | warning | style | a quantifier of a regular expression is written in a longer form than needed, or does nothing |
 | `tx0/python:repeated-prefix-test` | strict | note | style | `startswith` or `endswith` is called several times on one value, joined with `or` |
-| `tx0/python:request-value-logged` | strict | warning | security, cwe-117 | a value taken from an HTTP request is written to a log as it is |
 | `tx0/python:request-header-subscript` | strict | note | bug | a request header is read with `[...]`, which fails the request when the client did not send it |
+| `tx0/python:request-value-logged` | strict | warning | security, cwe-117 | a value taken from an HTTP request is written to a log as it is |
 | `tx0/python:returned-tuple-lengths-differ` | strict | warning | bug | a function returns tuples of different lengths on different paths, so unpacking its result fails on some of them |
 | `tx0/python:reversed-sorted` | strict | note | performance | `reversed(sorted(x))` sorts and then walks backwards, where `sorted(x, reverse=True)` gives the list in that order |
 | `tx0/python:route-mixes-safe-and-unsafe-methods` | strict | note | security, cwe-352 | one view accepts both a read method such as GET and a write method such as POST |
