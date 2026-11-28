@@ -16,15 +16,18 @@ mod benchmark_n_assigned;
 mod bidi_control_character;
 mod blank_range_variable;
 mod bool_literal_comparison;
+mod break_in_select_loop;
 mod buffer_conversion;
 mod busy_wait;
 mod cancel_not_called_on_path;
+mod channel_closed_twice;
 mod client_without_timeout;
 mod command_from_path;
 mod command_name_with_arguments;
 mod compare_for_equality;
 mod compare_new_error;
 mod complex_condition;
+mod cond_wait_outside_loop;
 mod constant_condition;
 mod constant_iv;
 mod constant_salt;
@@ -49,6 +52,7 @@ mod double_negation;
 mod duplicate_case;
 mod duplicate_condition;
 mod duplicate_import;
+mod duration_times_duration;
 mod else_after_return;
 mod else_if_without_else;
 mod empty_branch;
@@ -57,16 +61,20 @@ mod empty_critical_section;
 mod empty_error_check;
 mod empty_function;
 mod error_message_style;
+mod error_not_last_result;
 mod error_not_wrapped;
 mod error_text_comparison;
 mod error_with_success_status;
 mod errorf_without_arguments;
 mod errors_as_target;
+mod errors_is_nil;
+mod errors_is_swapped;
 mod errors_new_sprintf;
 mod exit_skips_defer;
 mod fatal_in_goroutine;
 mod file_not_closed;
 mod file_server_root;
+mod finalizer_keeps_object;
 mod find_all_count_zero;
 mod fixed_temp_path;
 mod for_true;
@@ -95,6 +103,7 @@ mod index_at_length;
 mod index_for_contains;
 mod ineffective_recover;
 mod insecure_cipher_suite;
+mod integer_division_to_zero;
 mod invalid_regexp;
 mod invalid_status_code;
 mod invalid_strconv_size;
@@ -128,7 +137,10 @@ mod nested_anonymous_struct;
 mod nesting_weighted_complexity;
 mod nil_check_after_use;
 mod nil_context;
+mod nil_context_key;
 mod nil_dereference;
+mod nil_error_wrapped;
+mod nil_map_write;
 mod non_canonical_header_key;
 mod old_tls_version;
 mod open_redirect;
@@ -148,8 +160,10 @@ mod redundant_make_capacity;
 mod redundant_return;
 mod reflect_value_equality;
 mod regexp_in_loop;
+mod removes_system_directory;
 mod repeated_string_literal;
 mod replace_count_zero;
+mod replacer_odd_arguments;
 mod request_chosen_member;
 mod request_context_ignored;
 mod request_path_in_file_access;
@@ -215,10 +229,13 @@ mod undocumented_blank_import;
 mod unencrypted_request;
 mod unescaped_template_content;
 mod ungrouped_parameters;
+mod unknown_goos_value;
 mod unmarshal_non_pointer;
 mod unreachable_code;
 mod unread_error;
+mod untyped_constant_in_group;
 mod use_after_close;
+mod value_receiver_field_write;
 mod waitgroup_add_in_goroutine;
 mod weak_cipher;
 mod weak_hash;
@@ -227,6 +244,7 @@ mod writer_not_flushed;
 mod wrong_loop_direction;
 mod wrong_loop_variable;
 mod yoda_condition;
+mod zero_time_comparison;
 
 /// Every rule of the pack.
 #[allow(clippy::too_many_lines, reason = "a list of every rule, which reads best in one piece")]
@@ -454,6 +472,24 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(command_name_with_arguments::CommandNameWithArguments::new()),
         Box::new(seek_arguments_swapped::SeekArgumentsSwapped::new()),
         Box::new(non_canonical_header_key::NonCanonicalHeaderKey::new()),
+        Box::new(break_in_select_loop::BreakInSelectLoop::new()),
+        Box::new(channel_closed_twice::ChannelClosedTwice::new()),
+        Box::new(cond_wait_outside_loop::CondWaitOutsideLoop::new()),
+        Box::new(duration_times_duration::DurationTimesDuration::new()),
+        Box::new(error_not_last_result::ErrorNotLastResult::new()),
+        Box::new(errors_is_nil::ErrorsIsNil::new()),
+        Box::new(errors_is_swapped::ErrorsIsSwapped::new()),
+        Box::new(finalizer_keeps_object::FinalizerKeepsObject::new()),
+        Box::new(integer_division_to_zero::IntegerDivisionToZero::new()),
+        Box::new(nil_context_key::NilContextKey::new()),
+        Box::new(nil_error_wrapped::NilErrorWrapped::new()),
+        Box::new(nil_map_write::NilMapWrite::new()),
+        Box::new(removes_system_directory::RemovesSystemDirectory::new()),
+        Box::new(replacer_odd_arguments::ReplacerOddArguments::new()),
+        Box::new(unknown_goos_value::UnknownGoosValue::new()),
+        Box::new(untyped_constant_in_group::UntypedConstantInGroup::new()),
+        Box::new(value_receiver_field_write::ValueReceiverFieldWrite::new()),
+        Box::new(zero_time_comparison::ZeroTimeComparison::new()),
     ]
 }
 
