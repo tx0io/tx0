@@ -260,6 +260,7 @@ mod substr_call;
 mod switch_in_switch;
 mod switch_without_default;
 mod template_in_template;
+mod testing;
 mod tiny_switch;
 mod tls_verification_disabled;
 mod todo_comment;
@@ -277,29 +278,51 @@ mod xml_external_entities;
 
 // Frameworks, test libraries, accessibility and further patterns.
 mod access_key_attribute;
+mod action_in_wait_for;
 mod active_descendant_not_focusable;
 mod alt_text_says_image;
 mod aria_on_hidden_element;
 mod aria_value_mismatch;
+mod assertion_compares_value_to_itself;
+mod assertion_outside_test;
+mod async_callback_in_throw_assertion;
+mod async_describe_callback;
 mod async_effect_callback;
+mod awaited_sync_query;
 mod button_without_type;
 mod children_prop;
 mod click_without_key_handler;
+mod code_after_done;
+mod combined_assertion;
+mod comparison_wrapped_in_matcher;
 mod component_defined_in_render;
 mod component_function_reads_this;
 mod component_name_not_pascal_case;
 mod content_role_on_control;
 mod debounce_recreated_each_render;
 mod distracting_element;
+mod done_callback_with_promise;
+mod double_act_wrapping;
+mod duplicate_test_table_row;
+mod duplicate_test_title;
+mod early_return_in_test;
 mod effect_without_dependencies_sets_state;
 mod empty_heading;
 mod empty_link;
+mod empty_test_title;
+mod expect_without_matcher;
+mod expected_value_first;
 mod find_dom_node_call;
+mod fire_event_on_promise;
 mod focus_taken_on_load;
 mod focusable_content_element;
+mod focused_test;
+mod forced_ui_action;
+mod global_regex_in_query;
 mod handler_on_content_element;
 mod handler_on_generic_element;
 mod hidden_focusable_element;
+mod hook_after_test;
 mod hook_in_nested_callback;
 mod hook_in_plain_function;
 mod hover_handler_without_focus;
@@ -307,17 +330,24 @@ mod html_without_lang;
 mod img_without_alt;
 mod interactive_role_not_focusable;
 mod interactive_role_on_content_element;
+mod interpolated_inline_snapshot;
 mod invalid_button_type;
 mod is_mounted_call;
 mod jsx_prop_new_function;
 mod label_without_control;
 mod link_used_as_button;
+mod literal_only_assertion;
 mod lowercase_tag_names_local_component;
 mod memo_without_dependencies;
+mod mock_call_not_at_top_level;
+mod negated_assertion_with_detail;
 mod number_before_jsx_and;
 mod object_without_fallback;
+mod oversized_test_timeout;
 mod positive_tab_index;
 mod pure_component_update_check;
+mod query_presence_mismatch;
+mod quiet_network_wait;
 mod random_key;
 mod react_api_gone_in_v19;
 mod render_result_used;
@@ -328,9 +358,19 @@ mod role_repeats_implicit;
 mod role_value_not_in_aria;
 mod scope_on_non_header_cell;
 mod set_state_reads_state;
+mod skipped_test;
+mod snapshot_in_wait_for;
 mod state_set_during_render;
 mod state_set_to_itself;
 mod state_setter_naming;
+mod test_checks_nothing;
+mod test_sleeps_fixed_time;
+mod test_table_without_rows;
+mod throw_assertion_without_error;
+mod ui_test_debug_call;
+mod unawaited_async_assertion;
+mod unawaited_find_query;
+mod unawaited_user_event;
 mod unknown_aria_attribute;
 mod unknown_autocomplete_token;
 mod unsafe_will_lifecycle;
@@ -338,6 +378,7 @@ mod unstable_context_value;
 mod untitled_iframe;
 mod unused_component_method;
 mod video_without_captions;
+mod wait_for_instead_of_find;
 
 /// Every rule of the pack.
 #[must_use]
@@ -661,7 +702,7 @@ fn style() -> Vec<Box<dyn Rule>> {
 
 /// The rules for frameworks, test libraries, accessibility and further patterns, by family.
 fn frameworks() -> Vec<Box<dyn Rule>> {
-    [accessibility(), react()].into_iter().flatten().collect()
+    [accessibility(), react(), tests()].into_iter().flatten().collect()
 }
 
 /// Accessibility of HTML elements written in JSX: text alternatives, roles, states, labels and keyboard use.
@@ -735,6 +776,52 @@ fn react() -> Vec<Box<dyn Rule>> {
         Box::new(memo_without_dependencies::MemoWithoutDependencies::new()),
         Box::new(debounce_recreated_each_render::DebounceRecreatedEachRender::new()),
         Box::new(unused_component_method::UnusedComponentMethod::new()),
+    ]
+}
+
+/// Tests written with Jest, Vitest, Mocha, Chai, Testing Library, Cypress and Playwright.
+fn tests() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(focused_test::FocusedTest::new()),
+        Box::new(skipped_test::SkippedTest::new()),
+        Box::new(early_return_in_test::EarlyReturnInTest::new()),
+        Box::new(test_checks_nothing::TestChecksNothing::new()),
+        Box::new(test_sleeps_fixed_time::TestSleepsFixedTime::new()),
+        Box::new(expect_without_matcher::ExpectWithoutMatcher::new()),
+        Box::new(expected_value_first::ExpectedValueFirst::new()),
+        Box::new(assertion_compares_value_to_itself::AssertionComparesValueToItself::new()),
+        Box::new(literal_only_assertion::LiteralOnlyAssertion::new()),
+        Box::new(comparison_wrapped_in_matcher::ComparisonWrappedInMatcher::new()),
+        Box::new(throw_assertion_without_error::ThrowAssertionWithoutError::new()),
+        Box::new(code_after_done::CodeAfterDone::new()),
+        Box::new(oversized_test_timeout::OversizedTestTimeout::new()),
+        Box::new(negated_assertion_with_detail::NegatedAssertionWithDetail::new()),
+        Box::new(duplicate_test_title::DuplicateTestTitle::new()),
+        Box::new(empty_test_title::EmptyTestTitle::new()),
+        Box::new(hook_after_test::HookAfterTest::new()),
+        Box::new(forced_ui_action::ForcedUiAction::new()),
+        Box::new(assertion_outside_test::AssertionOutsideTest::new()),
+        Box::new(async_describe_callback::AsyncDescribeCallback::new()),
+        Box::new(unawaited_async_assertion::UnawaitedAsyncAssertion::new()),
+        Box::new(done_callback_with_promise::DoneCallbackWithPromise::new()),
+        Box::new(interpolated_inline_snapshot::InterpolatedInlineSnapshot::new()),
+        Box::new(test_table_without_rows::TestTableWithoutRows::new()),
+        Box::new(duplicate_test_table_row::DuplicateTestTableRow::new()),
+        Box::new(ui_test_debug_call::UiTestDebugCall::new()),
+        Box::new(double_act_wrapping::DoubleActWrapping::new()),
+        Box::new(global_regex_in_query::GlobalRegexInQuery::new()),
+        Box::new(action_in_wait_for::ActionInWaitFor::new()),
+        Box::new(fire_event_on_promise::FireEventOnPromise::new()),
+        Box::new(snapshot_in_wait_for::SnapshotInWaitFor::new()),
+        Box::new(wait_for_instead_of_find::WaitForInsteadOfFind::new()),
+        Box::new(unawaited_find_query::UnawaitedFindQuery::new()),
+        Box::new(query_presence_mismatch::QueryPresenceMismatch::new()),
+        Box::new(unawaited_user_event::UnawaitedUserEvent::new()),
+        Box::new(awaited_sync_query::AwaitedSyncQuery::new()),
+        Box::new(async_callback_in_throw_assertion::AsyncCallbackInThrowAssertion::new()),
+        Box::new(combined_assertion::CombinedAssertion::new()),
+        Box::new(mock_call_not_at_top_level::MockCallNotAtTopLevel::new()),
+        Box::new(quiet_network_wait::QuietNetworkWait::new()),
     ]
 }
 /// Metadata of a rule in the `tx0/ts` package, at version 1 and without parameters.
