@@ -227,7 +227,6 @@ finds and why it is precise.
 | `tx0/python:decimal-file-mode` | default | warning | bug | file permissions are written in decimal where octal was meant |
 | `tx0/python:decorator-order` | default | warning | bug | a method's decorators are stacked in an order that fails or no longer works |
 | `tx0/python:defaultdict-factory-keyword` | default | warning | bug | `defaultdict` gets its factory as `default_factory=`, which becomes a dict entry |
-| `tx0/python:discarded-result` | default | warning | bug | the result of a call that has no other effect is dropped |
 | `tx0/python:duplicate-base-class` | default | warning | bug | a class lists the same base twice |
 | `tx0/python:duplicate-condition` | default | warning | bug | a condition of an if-elif chain repeats an earlier one |
 | `tx0/python:duplicate-set-item` | default | warning | bug | a set display lists the same member twice |
@@ -235,7 +234,6 @@ finds and why it is precise.
 | `tx0/python:environ-copy-still-live` | default | warning | bug | `copy.copy(os.environ)` makes an object that still changes the real environment |
 | `tx0/python:except-joined-types` | default | warning | bug | a handler's types are joined with `or` or `and`, so one class is matched |
 | `tx0/python:except-shadowed` | default | warning | bug | an exception type is already caught by an earlier `except` clause |
-| `tx0/python:finally-control-flow` | default | warning | bug | a `finally` block jumps away with `return`, `break` or `continue` and drops any pending exception |
 | `tx0/python:format-call-mismatch` | default | warning | bug | a literal `str.format` template and its arguments do not fit together |
 | `tx0/python:fromkeys-shared-value` | default | warning | bug | every key of `dict.fromkeys` or every context of a `ContextVar` gets the same mutable object |
 | `tx0/python:identical-operands` | default | warning | bug | both operands of an operator are the same |
@@ -256,7 +254,6 @@ finds and why it is precise.
 | `tx0/python:not-implemented-truth` | default | warning | bug | the truth value of `NotImplemented` is taken |
 | `tx0/python:open-mode` | default | warning | bug | a file is opened with a mode or arguments that `open` refuses |
 | `tx0/python:percent-format` | default | warning | bug | a `%` format and its values do not match |
-| `tx0/python:print-redirect` | default | warning | bug | `print >> file` is written as in Python 2 |
 | `tx0/python:pytz-tzinfo-argument` | default | warning | bug | a `pytz` time zone is passed as `tzinfo`, which gives a wrong offset |
 | `tx0/python:raise-not-implemented` | default | warning | bug | `NotImplemented` is raised instead of `NotImplementedError` |
 | `tx0/python:raises-context-unused` | default | warning | bug | `pytest.raises` is called as a statement, so it checks nothing |
@@ -271,7 +268,6 @@ finds and why it is precise.
 | `tx0/python:type-variable-name-mismatch` | default | warning | bug | a `TypeVar`, `ParamSpec`, `TypeVarTuple` or `NewType` is given a name that differs from the variable it is assigned to |
 | `tx0/python:typevar-two-variances` | default | warning | bug | a type variable is declared with both variance flags set |
 | `tx0/python:unhashable-literal` | default | warning | bug | a list, dict or set is written as a dict key or set member |
-| `tx0/python:unparsable-number-literal` | default | warning | bug | `int` or `float` is given a string literal it cannot read as a number |
 | `tx0/python:unraised-exception` | default | warning | bug | an exception object is built as a statement of its own and thrown away |
 | `tx0/python:bare-except` | recommended | warning | bug | `except:` without a type also catches `KeyboardInterrupt` and `SystemExit` |
 | `tx0/python:bare-raise-in-finally` | recommended | warning | bug | a bare `raise` stands in a `finally` block, which also runs without an exception |
@@ -294,6 +290,7 @@ finds and why it is precise.
 | `tx0/python:eval-exec` | recommended | warning | security, cwe-95 | `eval` or `exec` runs code that is not a literal |
 | `tx0/python:exact-type-test` | recommended | warning | smell | the type of a value is compared with `==` or `!=` |
 | `tx0/python:file-not-closed` | recommended | warning | bug | a file is opened and used in one expression, so nothing closes it |
+| `tx0/python:finally-control-flow` | recommended | warning | bug | a `finally` block jumps away with `return`, `break` or `continue` and drops any pending exception |
 | `tx0/python:fixed-truth-condition` | recommended | warning | bug | an `if` or ternary tests a literal, so the same branch runs every time |
 | `tx0/python:flask-debug` | recommended | warning | security, cwe-489 | a Flask application is run in debug mode |
 | `tx0/python:hardcoded-password` | recommended | warning | security, cwe-798 | a password or secret key is written in the source |
@@ -364,6 +361,7 @@ finds and why it is precise.
 | `tx0/python:copying-comprehension` | strict | warning | style | a list or set comprehension only copies the items of an iterable |
 | `tx0/python:default-fixture-scope` | strict | note | style | a pytest fixture is given `scope="function"`, which is already the default |
 | `tx0/python:disabled-code-comment` | strict | note | smell | a comment holds code that was switched off |
+| `tx0/python:discarded-result` | strict | warning | bug | the result of a call that has no other effect is dropped |
 | `tx0/python:django-locals-context` | strict | warning | security | `locals()` is passed as the context of a Django template |
 | `tx0/python:django-model-without-str` | strict | note | style | a Django model defines no `__str__`, so the admin and shell show it as `Model object (1)` |
 | `tx0/python:django-nullable-text-field` | strict | note | smell | a Django text field allows `NULL`, so an empty value can be stored in two ways |
@@ -416,6 +414,7 @@ finds and why it is precise.
 | `tx0/python:open-without-encoding` | strict | note | bug | a file is opened in text mode without an encoding, so it is read with the platform's default |
 | `tx0/python:parameter-name-style` | strict | note | style | a parameter's name does not follow the configured case style |
 | `tx0/python:parenthesized-condition` | strict | note | style | the condition of `if`, `elif` or `while`, or the value of `return`, is wrapped in parentheses that do nothing |
+| `tx0/python:print-redirect` | strict | warning | bug | `print >> file` is written as in Python 2 |
 | `tx0/python:property-accessor-arity` | strict | warning | bug | a property accessor takes the wrong arguments, or its getter returns nothing |
 | `tx0/python:redefined-function` | strict | warning | bug | a function or class is defined again before the first definition is used |
 | `tx0/python:regex-char-alternation` | strict | warning | performance | a group of a regular expression chooses between single characters with `|` |
@@ -440,6 +439,7 @@ finds and why it is precise.
 | `tx0/python:undocumented-function` | strict | note | style | a public function or method has no docstring |
 | `tx0/python:undocumented-module` | strict | note | style | a module has no docstring |
 | `tx0/python:unencrypted-connection` | strict | warning | security, cwe-319 | a connection is opened with FTP or Telnet, which encrypt nothing |
+| `tx0/python:unparsable-number-literal` | strict | warning | bug | `int` or `float` is given a string literal it cannot read as a number |
 | `tx0/python:unreachable-code` | strict | warning | bug | code that can never run |
 | `tx0/python:vague-test-assertion` | strict | note | style | `assertTrue` or `assertFalse` tests a comparison that a specific assertion would report better |
 | `tx0/python:variable-name-style` | strict | note | style | a local variable's name does not follow the configured case style |
@@ -452,7 +452,6 @@ finds and why it is precise.
 | Rule | Tier | Level | Tags | Finds |
 |---|---|---|---|---|
 | `tx0/ts:accessor-recursion` | default | error | bug | a getter reads or a setter writes its own property, which recurses without end |
-| `tx0/ts:await-of-non-thenable-type` | default | warning | bug | `await` is applied to a value whose declared type is not a promise |
 | `tx0/ts:bitwise-logic` | default | warning | bug | `|` or `&` combines two boolean conditions where `||` or `&&` was meant |
 | `tx0/ts:call-of-non-function` | default | error | bug | a literal is called, or `new` is used with an arrow function, which throws |
 | `tx0/ts:callback-over-holes` | default | warning | bug | an array method's callback is never run on the empty slots of `Array(n)` |
@@ -485,7 +484,6 @@ finds and why it is precise.
 | `tx0/ts:self-assignment` | default | warning | bug | a variable is assigned to itself |
 | `tx0/ts:swapped-assign-operator` | default | warning | bug | `=+`, `=-` or `=!` is written where `+=`, `-=` or `!=` was likely meant |
 | `tx0/ts:typeof-comparison` | default | warning | bug | the result of `typeof` is compared with a value it never has |
-| `tx0/ts:unexpected-multiline` | default | warning | bug | a line starting with `(`, `[` or a template continues the expression above |
 | `tx0/ts:unsafe-negation` | default | warning | bug | `!` negates the left operand of `in` or `instanceof` instead of the test |
 | `tx0/ts:unthrown-error` | default | warning | bug | an error is created and dropped instead of thrown |
 | `tx0/ts:use-before-declaration` | default | error | bug | a `let`, `const` or class is used before its declaration runs, which throws |
@@ -494,6 +492,7 @@ finds and why it is precise.
 | `tx0/ts:async-foreach-callback` | recommended | warning | bug | an async function passed to `forEach` runs without anyone awaiting its promise |
 | `tx0/ts:async-promise-executor` | recommended | warning | bug | the executor of a new promise is an async function |
 | `tx0/ts:await-in-loop` | recommended | warning | performance | `await` inside a loop runs the iterations one after another |
+| `tx0/ts:await-of-non-thenable-type` | recommended | warning | bug | `await` is applied to a value whose declared type is not a promise |
 | `tx0/ts:await-plain-value` | recommended | warning | bug | `await` is applied to a value that is never a promise |
 | `tx0/ts:bang-after-optional-chain` | recommended | warning | bug | `!` claims that an optional chain, which may give `undefined`, is set |
 | `tx0/ts:bare-block` | recommended | warning | smell | a block stands inside another block without a reason |
@@ -711,6 +710,7 @@ finds and why it is precise.
 | `tx0/ts:typeof-on-declared-name` | strict | warning | style | `typeof` tests a declared variable or a property against `"undefined"` |
 | `tx0/ts:unchecked-bang` | strict | warning | style | a `!` claims without a check that a value is neither `null` nor `undefined` |
 | `tx0/ts:undefined-initializer` | strict | warning | style | a variable is declared with `undefined` as its initial value |
+| `tx0/ts:unexpected-multiline` | strict | warning | bug | a line starting with `(`, `[` or a template continues the expression above |
 | `tx0/ts:unreachable-code` | strict | warning | bug | code that can never run |
 | `tx0/ts:unsafe-finally` | strict | warning | bug | `return`, `break` or `continue` leaves a `finally` block |
 | `tx0/ts:unsafe-optional-chaining` | strict | warning | bug | a `?.` chain ends where `undefined` throws a `TypeError` |
@@ -791,7 +791,6 @@ finds and why it is precise.
 | `tx0/java:shift-range` | default | warning | bug | a shift distance is outside the range of the shifted type |
 | `tx0/java:signed-byte-read` | default | warning | bug | `read()` of an input stream returns a signed byte, so bytes above 127 look like the end |
 | `tx0/java:skipped-junit-test` | default | error | bug | a JUnit 5 test method is private, static or returns a value, so JUnit silently skips it |
-| `tx0/java:sorted-collection-of-incomparable-type` | default | error | bug | a sorted collection without a comparator holds a type that does not implement `Comparable` |
 | `tx0/java:split-metacharacter` | default | warning | bug | a string is split at a single regular expression metacharacter |
 | `tx0/java:spring-app-default-package` | default | error | bug | a Spring Boot application class is in the default package, so component scanning reads every class on the class path |
 | `tx0/java:spring-callback-shape` | default | error | bug | a method that Spring calls has a signature that Spring rejects or cannot use |
@@ -1098,6 +1097,7 @@ finds and why it is precise.
 | `tx0/java:shared-iterator-state` | strict | warning | bug | each call of `iterator()` hands out the same object, so all loops share one position |
 | `tx0/java:shared-temp-file` | strict | warning | security, cwe-377 | a temporary file is created with the default permissions of the process |
 | `tx0/java:size-compared-for-emptiness` | strict | warning | style | emptiness is tested by comparing a size or length with 0 or by equality with an empty string |
+| `tx0/java:sorted-collection-of-incomparable-type` | strict | error | bug | a sorted collection without a comparator holds a type that does not implement `Comparable` |
 | `tx0/java:static-call-names-subtype` | strict | note | smell | a static method is called through a subclass of the class that declares it |
 | `tx0/java:static-written-from-instance` | strict | warning | bug | an instance method or constructor assigns a static field, which all instances share |
 | `tx0/java:stray-semicolon` | strict | warning | style | a semicolon stands alone where it does nothing |

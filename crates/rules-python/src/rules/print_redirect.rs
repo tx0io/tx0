@@ -15,7 +15,7 @@ impl PrintRedirect {
     pub(crate) fn new() -> Self {
         Self(info(
             "print-redirect",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "`print >> file` is written as in Python 2",

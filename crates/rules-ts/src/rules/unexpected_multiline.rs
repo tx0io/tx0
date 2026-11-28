@@ -30,7 +30,7 @@ impl UnexpectedMultiline {
     pub(crate) fn new() -> Self {
         Self(info(
             "unexpected-multiline",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "a line starting with `(`, `[` or a template continues the expression above",
