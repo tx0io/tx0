@@ -143,6 +143,82 @@ pub(crate) fn cache_prune(context: &Context, budget: Option<u64>, out: &mut dyn 
     .map_err(|e| Error::Io(PathBuf::from("<output>"), e))
 }
 
+/// What archives of the cache are labelled with: analyses are keyed by the version of tx0,
+/// so those of another version would never be used.
+fn archive_label() -> String {
+    format!("tx0 {}", env!("CARGO_PKG_VERSION"))
+}
+
+/// `tx0 cache export FILE`: every object of the store in one archive, written to FILE, or
+/// to standard output for `-`. The store is read front to back and not changed; reading
+/// it this way does not count as use for pruning.
+pub(crate) fn cache_export(context: &Context, file: &str, out: &mut dyn Write) -> Result<(), Error> {
+    let dir = context.cache.join("store");
+    let reader = tx0_store::SegmentReader::open(&dir).map_err(|e| Error::Io(dir.clone(), e))?;
+    let write = |sink: &mut dyn Write| -> std::io::Result<tx0_store::Summary> {
+        let mut archive = tx0_store::ArchiveWriter::new(
+            std::io::BufWriter::with_capacity(1 << 20, sink),
+            &archive_label(),
+        )?;
+        reader.for_each(|name, bytes| archive.add(name, bytes).map(drop))?;
+        archive.finish().map(|(_, summary)| summary)
+    };
+    if file == "-" {
+        return write(out).map(drop).map_err(|e| Error::Io(PathBuf::from("<output>"), e));
+    }
+    let path = PathBuf::from(file);
+    let summary =
+        crate::atomic::replace_with(&path, false, |f| write(f)).map_err(|e| Error::Io(path.clone(), e))?;
+    writeln!(out, "exported {} objects, {}, to {file}", summary.objects, human_size(summary.bytes))
+        .map_err(|e| Error::Io(PathBuf::from("<output>"), e))
+}
+
+/// `tx0 cache import FILE`: adds the objects of an archive to the store. The archive is
+/// read twice: first to check all of it, so that a damaged or foreign file adds nothing,
+/// then to add what the store lacks.
+pub(crate) fn cache_import(context: &Context, file: &str, out: &mut dyn Write) -> Result<(), Error> {
+    let path = PathBuf::from(file);
+    let label = archive_label();
+    let open = || fs::File::open(&path).map(|f| std::io::BufReader::with_capacity(1 << 20, f));
+    let accept = |found: &str| {
+        if found == label {
+            Ok(())
+        } else {
+            Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                format!("the archive was made by {found}, this is {label}; its analyses would not be used"),
+            ))
+        }
+    };
+    let io = |e| Error::Io(path.clone(), e);
+    let checked = tx0_store::read_archive(open().map_err(io)?, accept, |_, _| Ok(())).map_err(io)?;
+    let dir = context.cache.join("store");
+    let store =
+        tx0_store::SegmentStore::open(&dir, store_config(context)).map_err(|e| Error::Io(dir.clone(), e))?;
+    let mut added = 0u64;
+    let read = tx0_store::read_archive(open().map_err(io)?, accept, |name, bytes| {
+        if !store.contains(name) {
+            store.insert(name, bytes)?;
+            added += 1;
+        }
+        Ok(())
+    });
+    // What was added before a failure is whole and stays.
+    store.sync().map_err(|e| Error::Io(dir.clone(), e))?;
+    let read = read.map_err(io)?;
+    if read != checked {
+        return Err(Error::Invalid(format!("{file} changed while it was imported")));
+    }
+    writeln!(
+        out,
+        "imported {} objects, {}, from {file}: {added} new, {} already in the cache",
+        read.objects,
+        human_size(read.bytes),
+        read.objects - added
+    )
+    .map_err(|e| Error::Io(PathBuf::from("<output>"), e))
+}
+
 fn human_size(bytes: u64) -> String {
     #[allow(clippy::cast_precision_loss)]
     let value = bytes as f64;

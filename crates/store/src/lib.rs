@@ -13,11 +13,16 @@
 //!   files; [`SegmentReader`] reads stores it cannot write. It is the local cache: compact on
 //!   disk, opened in the same time at any size, and kept within a size budget by a collection
 //!   that retains what was read.
+//!
+//! An [archive](read_archive) holds the objects of a store in one file, to carry a cache
+//! to another machine; it is checked as untrusted input when it is read.
 
+mod archive;
 mod cache;
 mod directory;
 mod segments;
 
+pub use archive::{ArchiveWriter, MAX_ARCHIVED, MAX_LABEL, Summary, read_archive};
 pub use cache::Cache;
 pub use directory::Store;
 pub use segments::{Collected, Config, SegmentReader, SegmentStore, Stats};

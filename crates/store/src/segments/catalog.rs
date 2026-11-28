@@ -174,6 +174,42 @@ pub(crate) fn scan(file: &File, start: u64, end: u64) -> io::Result<(Vec<Entry>,
     Ok((entries, offset))
 }
 
+/// Hands each valid record between `start` and `end` with its payload to `f`, front to back,
+/// and stops at the first record that is incomplete or does not match its checksum.
+pub(crate) fn scan_payloads(
+    file: &File,
+    start: u64,
+    end: u64,
+    mut f: impl FnMut(Entry, &[u8]) -> io::Result<()>,
+) -> io::Result<()> {
+    let mut reader = BufReader::with_capacity(SCAN_BUFFER, Positioned { file, offset: start, end });
+    let mut payload = Vec::new();
+    let mut offset = start;
+    loop {
+        let mut header = [0; RECORD_HEADER];
+        if !fill(&mut reader, &mut header)? {
+            return Ok(());
+        }
+        let (name, len) = parse_record_header(&header);
+        if len.checked_add(RECORD_OVERHEAD).is_none_or(|size| size > end.saturating_sub(offset)) {
+            return Ok(());
+        }
+        payload.clear();
+        payload.resize(usize::try_from(len).map_err(|_| ErrorKind::OutOfMemory)?, 0);
+        let mut checksum = [0; 16];
+        if !fill(&mut reader, &mut payload)? || !fill(&mut reader, &mut checksum)? {
+            return Ok(());
+        }
+        let mut hasher = RecordHasher::new(name, len);
+        hasher.update(&payload);
+        if checksum != hasher.finish() {
+            return Ok(());
+        }
+        f(Entry { name, offset, len }, &payload)?;
+        offset += RECORD_OVERHEAD + len;
+    }
+}
+
 /// Fills `buf`, or returns `false` if the data ends first.
 fn fill(reader: &mut impl Read, buf: &mut [u8]) -> io::Result<bool> {
     match reader.read_exact(buf) {
