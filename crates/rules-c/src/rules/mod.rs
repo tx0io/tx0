@@ -18,7 +18,9 @@ mod allocation_size_product;
 mod array_drops_terminator;
 mod assert_side_effect;
 mod assert_string_literal;
+mod assignment_in_argument;
 mod assignment_in_condition;
+mod bitwise_operator_on_truth_values;
 mod bitwise_precedence;
 mod boolean_expression_complexity;
 mod boolean_literal_comparison;
@@ -27,6 +29,7 @@ mod calloc_size_first;
 mod case_label_in_nested_block;
 mod case_range;
 mod cast_drops_const;
+mod chained_assignment;
 mod chained_comparison;
 mod char_array_index;
 mod char_compared_with_eof;
@@ -38,6 +41,7 @@ mod code_before_first_case;
 mod cognitive_complexity;
 mod collapsible_if;
 mod comma_in_condition;
+mod comma_operator;
 mod comment_opens_inside_comment;
 mod commented_out_code;
 mod compare_result_as_condition;
@@ -88,6 +92,7 @@ mod format_arguments;
 mod format_from_variable;
 mod free_non_heap;
 mod free_pointer_offset;
+mod function_count;
 mod function_length;
 mod gets;
 mod getwd;
@@ -118,6 +123,7 @@ mod line_comment_continued;
 mod line_length;
 mod local_address_in_global;
 mod local_variable_count;
+mod logical_operator_with_constant;
 mod loop_counter_assigned;
 mod loop_counter_wrong_direction;
 mod loop_past_array_end;
@@ -141,9 +147,11 @@ mod memset_character_zero;
 mod memset_swapped;
 mod memset_value_truncated;
 mod misleading_indentation;
+mod missing_final_newline;
 mod missing_include_guard;
 mod missing_return_value;
 mod mixed_declarators;
+mod mixed_logical_operators;
 mod multi_character_constant;
 mod narrow_product_widened;
 mod negative_left_shift;
@@ -151,13 +159,16 @@ mod nested_conditional;
 mod nested_loop_same_counter;
 mod nested_sizeof;
 mod nesting_depth;
+mod neutral_arithmetic;
 mod non_reentrant_function;
 mod not_precedence;
+mod null_as_integer;
 mod null_check_before_free;
 mod null_dereference;
 mod null_on_some_path;
 mod obsolete_posix_function;
 mod octal_literal;
+mod odd_test_on_signed;
 mod old_style_definition;
 mod open_create_without_mode;
 mod parameter_count;
@@ -168,6 +179,7 @@ mod pointer_to_narrow_integer;
 mod predictable_random_secret;
 mod printf_writes_count;
 mod putenv_local_buffer;
+mod qualified_return_type;
 mod realloc_same_pointer;
 mod redundant_boolean_conditional;
 mod redundant_continue;
@@ -188,6 +200,7 @@ mod setjmp_longjmp;
 mod shadowed_variable;
 mod shell_command_from_variable;
 mod shift_into_sign_bit;
+mod shift_mixed_with_arithmetic;
 mod shift_range;
 mod signal_handler_unsafe_call;
 mod signed_one_bit_field;
@@ -202,6 +215,7 @@ mod source_file_included;
 mod sprintf_reads_destination;
 mod sscanf_unbounded_string;
 mod statement_expression;
+mod statements_on_one_line;
 mod static_function_in_header;
 mod stray_semicolon;
 mod stream_character_in_char;
@@ -227,9 +241,11 @@ mod switch_without_default;
 mod time_in_narrow_integer;
 mod tls_verification_disabled;
 mod todo_comment;
+mod trailing_whitespace;
 mod trigraph_in_string;
 mod unbounded_sprintf;
 mod unbounded_string_copy;
+mod unbraced_body;
 mod unchecked_allocation_use;
 mod unchecked_number_parse;
 mod undef_directive;
@@ -249,8 +265,10 @@ mod use_after_free;
 mod variable_length_array;
 mod vfork_call;
 mod void_main;
+mod void_pointer_arithmetic;
 mod weak_cryptography;
 mod world_writable_mode;
+mod zero_as_null_pointer;
 
 /// Every rule of the pack.
 #[must_use]
@@ -496,6 +514,24 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(case_range::CaseRange::new()),
         Box::new(conditional_without_middle::ConditionalWithoutMiddle::new()),
         Box::new(statement_expression::StatementExpression::new()),
+        Box::new(comma_operator::CommaOperator::new()),
+        Box::new(chained_assignment::ChainedAssignment::new()),
+        Box::new(assignment_in_argument::AssignmentInArgument::new()),
+        Box::new(statements_on_one_line::StatementsOnOneLine::new()),
+        Box::new(unbraced_body::UnbracedBody::new()),
+        Box::new(missing_final_newline::MissingFinalNewline::new()),
+        Box::new(trailing_whitespace::TrailingWhitespace::new()),
+        Box::new(function_count::FunctionCount::new()),
+        Box::new(logical_operator_with_constant::LogicalOperatorWithConstant::new()),
+        Box::new(bitwise_operator_on_truth_values::BitwiseOperatorOnTruthValues::new()),
+        Box::new(shift_mixed_with_arithmetic::ShiftMixedWithArithmetic::new()),
+        Box::new(odd_test_on_signed::OddTestOnSigned::new()),
+        Box::new(neutral_arithmetic::NeutralArithmetic::new()),
+        Box::new(qualified_return_type::QualifiedReturnType::new()),
+        Box::new(zero_as_null_pointer::ZeroAsNullPointer::new()),
+        Box::new(null_as_integer::NullAsInteger::new()),
+        Box::new(void_pointer_arithmetic::VoidPointerArithmetic::new()),
+        Box::new(mixed_logical_operators::MixedLogicalOperators::new()),
     ]
 }
 
