@@ -122,10 +122,35 @@ pub(crate) fn member_calls<'a>(cx: &Context<'a>, names: &[&[u8]]) -> Vec<MemberC
     if !names.iter().any(|n| contains(text, n)) {
         return Vec::new();
     }
-    cx.nodes_of(tx0_cpp::kind::CALL_EXPR)
-        .filter_map(MemberCall::of)
-        .filter(|c| names.contains(&c.name))
-        .collect()
+    let index = cx.shared(MemberCalls::new);
+    let tree = cx.tree();
+    let mut ids: Vec<tx0_syntax::NodeId> = Vec::new();
+    for name in names {
+        let start = index.by_name.partition_point(|(n, _)| n.as_slice() < *name);
+        ids.extend(index.by_name[start..].iter().take_while(|(n, _)| n.as_slice() == *name).map(|e| e.1));
+    }
+    ids.sort_unstable();
+    ids.into_iter().filter_map(|id| MemberCall::of(tree.node(id))).collect()
+}
+
+/// The member calls of a file by the name of the member, built once per file and shared by
+/// the rules that look for a few names.
+#[derive(Debug, Default)]
+struct MemberCalls {
+    by_name: Vec<(Vec<u8>, tx0_syntax::NodeId)>,
+}
+
+impl MemberCalls {
+    fn new(tree: &tx0_syntax::SyntaxTree) -> Self {
+        let mut by_name: Vec<(Vec<u8>, tx0_syntax::NodeId)> = tree
+            .root()
+            .descendants()
+            .filter(|n| n.kind() == tx0_cpp::kind::CALL_EXPR)
+            .filter_map(|n| MemberCall::of(n).map(|c| (c.name.to_vec(), n.id())))
+            .collect();
+        by_name.sort();
+        Self { by_name }
+    }
 }
 
 /// A call whose callee is a name, possibly qualified or with template arguments, as
@@ -156,14 +181,18 @@ impl<'a> NamedCall<'a> {
 /// `std::name(...)` or, in a file that says `using namespace std;`, `name(...)`. Function
 /// casts with a brace list, as `std::lock_guard<std::mutex>{m}`, count as calls.
 pub(crate) fn std_calls<'a>(cx: &Context<'a>, names: &[&str]) -> Vec<(NamedCall<'a>, &'a str)> {
-    let text = cx.text().as_bytes();
-    if !names.iter().any(|n| contains(text, n.as_bytes())) {
+    let text = cx.text();
+    if !names.iter().any(|n| text.contains(n)) {
         return Vec::new();
     }
     let mut out = Vec::new();
     for kind in [tx0_cpp::kind::CALL_EXPR, tx0_cpp::kind::FUNCTIONAL_CAST] {
         for node in cx.nodes_of(kind) {
             let Some(call) = NamedCall::of(node) else { continue };
+            // The last identifier of the callee, checked before the name is taken apart.
+            if !last_identifier(call.callee).is_some_and(|t| names.iter().any(|n| n.as_bytes() == t)) {
+                continue;
+            }
             if let Some(name) = std_name(cx, call.callee, names) {
                 out.push((call, name));
             }
@@ -171,6 +200,19 @@ pub(crate) fn std_calls<'a>(cx: &Context<'a>, names: &[&str]) -> Vec<(NamedCall<
     }
     out.sort_by_key(|(c, _)| c.call.text_range().start);
     out
+}
+
+/// The identifier of the last segment of a name, without template arguments: `move` for
+/// `std::move`, `make_unique` for `std::make_unique<T>`.
+fn last_identifier(name: SyntaxNode<'_>) -> Option<&[u8]> {
+    let mut node = name;
+    loop {
+        match node.kind() {
+            k if k == QUALIFIED_NAME => node = node.children().last()?,
+            k if k == TEMPLATE_ID => node = node.first_child()?,
+            _ => return node.first_token().map(tx0_syntax::SyntaxToken::text),
+        }
+    }
 }
 
 /// Whether `needle` occurs in `haystack`.

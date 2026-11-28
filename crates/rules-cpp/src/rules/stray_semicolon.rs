@@ -13,7 +13,7 @@ impl StraySemicolon {
     pub(crate) fn new() -> Self {
         Self(info(
             "stray-semicolon",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a second semicolon after a statement makes an empty statement",

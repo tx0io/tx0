@@ -15,7 +15,7 @@ impl EmptyDestructor {
     pub(crate) fn new() -> Self {
         Self(info(
             "empty-destructor",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "a destructor has an empty body, which `= default` says more plainly",

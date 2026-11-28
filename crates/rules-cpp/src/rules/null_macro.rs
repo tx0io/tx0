@@ -15,7 +15,7 @@ impl NullMacro {
     pub(crate) fn new() -> Self {
         Self(info(
             "null-macro",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "the macro `NULL` is used as a null pointer, where `nullptr` has a pointer type",

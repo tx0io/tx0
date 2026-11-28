@@ -15,7 +15,7 @@ impl CLibraryHeader {
     pub(crate) fn new() -> Self {
         Self(info(
             "c-library-header",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "a C library header is included by its C name, as `<stdio.h>`, instead of the C++ form `<cstdio>`",

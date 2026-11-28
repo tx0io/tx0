@@ -371,6 +371,7 @@ fn settled_condition(directive: SyntaxNode<'_>) -> bool {
 /// Scopes nest, so of the scopes around a node the innermost has the highest id; two
 /// declarations are in the same scope if they have the same scope node, even where nested
 /// scopes end at the same node.
+#[derive(Clone, Copy)]
 struct Visible {
     decl: u32,
     start: u32,
@@ -813,40 +814,73 @@ impl<'a> Collector<'a> {
         }
     }
 
+    /// Marks names declared more than once in one scope: the declarations of a name are
+    /// sorted by scope, so that each scope's are next to each other. Overloaded functions do
+    /// not count as declared twice.
+    fn mark_redeclared(&mut self) {
+        for visible in self.ordinary.values() {
+            let mut known: Vec<&Visible> = visible.iter().filter(|v| v.decl != UNKNOWN).collect();
+            known.sort_unstable_by_key(|v| v.scope);
+            for group in known.chunk_by(|a, b| a.scope == b.scope) {
+                if group.len() < 2 {
+                    continue;
+                }
+                let functions =
+                    group.iter().filter(|v| self.decls[v.decl as usize].kind == DeclKind::Function).count();
+                let others = group.len() - functions;
+                for v in group {
+                    let function = self.decls[v.decl as usize].kind == DeclKind::Function;
+                    if !function || others > 0 {
+                        self.decls[v.decl as usize].redeclared = true;
+                    }
+                }
+            }
+        }
+    }
+
     fn finish(mut self) -> Resolution {
         self.macros.sort_unstable();
         self.macros.dedup();
         let macros = std::mem::take(&mut self.macros);
         let is_macro = |name: &[u8]| macros.binary_search_by(|m| m.as_slice().cmp(name)).is_ok();
 
-        // Names declared more than once in one scope.
-        for visible in self.ordinary.values() {
-            for (i, a) in visible.iter().enumerate() {
-                if a.decl == UNKNOWN {
-                    continue;
-                }
-                let twice = visible.iter().enumerate().any(|(j, b)| {
-                    j != i
-                        && b.scope == a.scope
-                        && b.decl != UNKNOWN
-                        && !(self.decls[a.decl as usize].kind == DeclKind::Function
-                            && self.decls[b.decl as usize].kind == DeclKind::Function)
-                });
-                if twice {
-                    self.decls[a.decl as usize].redeclared = true;
-                }
-            }
-        }
+        self.mark_redeclared();
 
+        // Each use resolves to the innermost declaration visible at it. The uses of a name are
+        // visited in text order, and the declarations whose visibility has begun and not yet
+        // ended are kept aside, so that the work grows with the number of uses and not with
+        // their product with the declarations of the name.
+        let mut order: Vec<usize> = (0..self.uses.len()).collect();
+        order.sort_unstable_by(|&a, &b| {
+            let (ua, ub) = (&self.uses[a], &self.uses[b]);
+            ua.token.text().cmp(ub.token.text()).then(ua.node.cmp(&ub.node))
+        });
         let mut refs = Vec::with_capacity(self.uses.len());
-        for u in &self.uses {
-            let name = u.token.text();
-            let target = if is_macro(name) {
-                MACRO
-            } else {
-                self.ordinary.get(name).and_then(|v| innermost(v, u.node)).unwrap_or(UNKNOWN)
+        let mut active: Vec<Visible> = Vec::new();
+        for group in order.chunk_by(|&a, &b| self.uses[a].token.text() == self.uses[b].token.text()) {
+            let name = self.uses[group[0]].token.text();
+            if is_macro(name) {
+                refs.extend(group.iter().map(|&u| (self.uses[u].token.id(), MACRO)));
+                continue;
+            }
+            let Some(visible) = self.ordinary.get(name) else {
+                refs.extend(group.iter().map(|&u| (self.uses[u].token.id(), UNKNOWN)));
+                continue;
             };
-            refs.push((u.token.id(), target));
+            let mut sorted = visible.clone();
+            sorted.sort_unstable_by_key(|v| v.start);
+            active.clear();
+            let mut next = 0;
+            for &u in group {
+                let node = self.uses[u].node;
+                while next < sorted.len() && sorted[next].start <= node {
+                    active.push(sorted[next]);
+                    next += 1;
+                }
+                active.retain(|v| node < v.end);
+                let target = active.iter().max_by_key(|v| (v.scope, v.start)).map_or(UNKNOWN, |v| v.decl);
+                refs.push((self.uses[u].token.id(), target));
+            }
         }
         for u in &self.label_uses {
             if let Some(target) = self.labels.get(u.token.text()).and_then(|v| innermost(v, u.node)) {

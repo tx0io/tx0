@@ -16,7 +16,7 @@ impl EmptyStringInitializer {
     pub(crate) fn new() -> Self {
         Self(info(
             "empty-string-initializer",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "a `std::string` is initialized with `\"\"`, which the default constructor already gives",

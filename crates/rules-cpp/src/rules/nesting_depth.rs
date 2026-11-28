@@ -15,7 +15,7 @@ impl NestingDepth {
     pub(crate) fn new() -> Self {
         Self(info_with(
             "nesting-depth",
-            Tier::Strict,
+            Tier::All,
             &["maintainability"],
             "control statements are nested deeper than the configured maximum",
             &[("max", 5, "the deepest nesting of control statements allowed in a function")],

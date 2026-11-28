@@ -15,7 +15,7 @@ impl VirtualWithOverride {
     pub(crate) fn new() -> Self {
         Self(info(
             "virtual-with-override",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "a member function says both `virtual` and `override` or `final`, and `virtual` adds nothing",

@@ -15,7 +15,7 @@ impl StaticInAnonymousNamespace {
     pub(crate) fn new() -> Self {
         Self(info(
             "static-in-anonymous-namespace",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "a declaration in an unnamed namespace says `static`, which the namespace already implies",

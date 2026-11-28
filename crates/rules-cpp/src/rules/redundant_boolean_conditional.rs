@@ -15,7 +15,7 @@ impl RedundantBooleanConditional {
     pub(crate) fn new() -> Self {
         Self(info(
             "redundant-boolean-conditional",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a conditional expression chooses between `true` and `false`",

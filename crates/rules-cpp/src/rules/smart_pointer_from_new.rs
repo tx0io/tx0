@@ -16,7 +16,7 @@ impl SmartPointerFromNew {
     pub(crate) fn new() -> Self {
         Self(info(
             "smart-pointer-from-new",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "a `std::unique_ptr` or `std::shared_ptr` is initialized with `new`, where `std::make_unique` or `std::make_shared` says it once",

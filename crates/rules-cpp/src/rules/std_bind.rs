@@ -12,7 +12,7 @@ impl StdBind {
     pub(crate) fn new() -> Self {
         Self(info(
             "std-bind",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "a callable is built with `std::bind`, where a lambda says the same more plainly",

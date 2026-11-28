@@ -13,7 +13,7 @@ impl ClassMemberCount {
     pub(crate) fn new() -> Self {
         Self(super::info_with(
             "class-member-count",
-            Tier::Strict,
+            Tier::All,
             &["maintainability"],
             "a class declares more member functions than the limit, which suggests it does several jobs",
             &[("max", 35, "member functions a class may declare")],

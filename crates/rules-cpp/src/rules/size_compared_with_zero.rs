@@ -17,7 +17,7 @@ impl SizeComparedWithZero {
     pub(crate) fn new() -> Self {
         Self(info(
             "size-compared-with-zero",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "a container's `size()` or `length()` is compared with zero, where `empty()` says the same directly",

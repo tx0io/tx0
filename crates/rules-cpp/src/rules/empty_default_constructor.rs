@@ -17,7 +17,7 @@ impl EmptyDefaultConstructor {
     pub(crate) fn new() -> Self {
         Self(info(
             "empty-default-constructor",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "a default constructor has an empty body and no initializers, which `= default` says more plainly",

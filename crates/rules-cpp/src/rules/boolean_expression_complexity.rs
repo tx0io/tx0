@@ -17,7 +17,7 @@ impl BooleanExpressionComplexity {
     pub(crate) fn new() -> Self {
         Self(info_with(
             "boolean-expression-complexity",
-            Tier::Strict,
+            Tier::All,
             &["maintainability"],
             "a condition joins more `&&` and `||` operators than the configured maximum",
             &[("max", 4, "the most `&&` and `||` operators one condition may join")],

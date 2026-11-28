@@ -13,7 +13,7 @@ impl ReturnCount {
     pub(crate) fn new() -> Self {
         Self(info_with(
             "return-count",
-            Tier::Strict,
+            Tier::All,
             &["maintainability"],
             "a function has more `return` statements than the configured maximum",
             &[("max", 6, "the most return statements a function may have")],

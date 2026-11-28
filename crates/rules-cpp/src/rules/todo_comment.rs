@@ -12,7 +12,7 @@ impl TodoComment {
     pub(crate) fn new() -> Self {
         Self(info(
             "todo-comment",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["maintainability"],
             "a comment marks work left to do with `TODO`, `FIXME` or `XXX`",

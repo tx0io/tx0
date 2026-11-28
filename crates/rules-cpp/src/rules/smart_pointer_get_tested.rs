@@ -17,7 +17,7 @@ impl SmartPointerGetTested {
     pub(crate) fn new() -> Self {
         Self(info(
             "smart-pointer-get-tested",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "a smart pointer is tested for null through `get()`, where the smart pointer itself converts to `bool`",

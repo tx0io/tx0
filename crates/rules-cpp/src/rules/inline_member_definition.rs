@@ -13,7 +13,7 @@ impl InlineMemberDefinition {
     pub(crate) fn new() -> Self {
         Self(info(
             "inline-member-definition",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "a member function defined in its class body says `inline`, which it is already",

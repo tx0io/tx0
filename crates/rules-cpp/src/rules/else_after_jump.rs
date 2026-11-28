@@ -14,7 +14,7 @@ impl ElseAfterJump {
     pub(crate) fn new() -> Self {
         Self(info(
             "else-after-jump",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "an `else` follows a branch that always returns or jumps",

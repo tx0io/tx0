@@ -13,7 +13,7 @@ impl LowercaseLongSuffix {
     pub(crate) fn new() -> Self {
         Self(info(
             "lowercase-long-suffix",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a literal has the suffix `l`, which looks like the digit `1`",

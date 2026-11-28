@@ -15,7 +15,7 @@ impl ConstValueParameterInDeclaration {
     pub(crate) fn new() -> Self {
         Self(info(
             "const-value-parameter-in-declaration",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "a function declaration that is not a definition marks a by-value parameter `const`, which means nothing to callers",

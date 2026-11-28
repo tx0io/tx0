@@ -12,7 +12,7 @@ impl FileLength {
     pub(crate) fn new() -> Self {
         Self(info_with(
             "file-length",
-            Tier::Strict,
+            Tier::All,
             &["maintainability"],
             "a file has more lines of code than the configured maximum",
             &[("max", 2000, "the most lines with code a file may have")],

@@ -14,7 +14,7 @@ impl TypedefDeclaration {
     pub(crate) fn new() -> Self {
         Self(info(
             "typedef-declaration",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "a type alias is declared with `typedef`, where `using` reads left to right and also works for templates",

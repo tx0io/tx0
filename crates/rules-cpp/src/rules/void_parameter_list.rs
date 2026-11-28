@@ -14,7 +14,7 @@ impl VoidParameterList {
     pub(crate) fn new() -> Self {
         Self(info(
             "void-parameter-list",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "a parameter list is written `(void)`, which in C++ means the same as `()`",

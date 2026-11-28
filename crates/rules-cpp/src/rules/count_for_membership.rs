@@ -16,7 +16,7 @@ impl CountForMembership {
     pub(crate) fn new() -> Self {
         Self(info(
             "count-for-membership",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "membership in a map or set is tested with `count`, where `contains` says it directly",

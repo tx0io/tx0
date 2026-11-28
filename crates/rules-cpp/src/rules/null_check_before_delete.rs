@@ -16,7 +16,7 @@ impl NullCheckBeforeDelete {
     pub(crate) fn new() -> Self {
         Self(info(
             "null-check-before-delete",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "a pointer is tested for null before `delete`, which accepts null already",

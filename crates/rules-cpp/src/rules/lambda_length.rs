@@ -11,7 +11,7 @@ impl LambdaLength {
     pub(crate) fn new() -> Self {
         Self(super::info_with(
             "lambda-length",
-            Tier::Strict,
+            Tier::All,
             &["maintainability"],
             "a lambda's body is longer than the limit, which hides a function inside an expression",
             &[("max", 40, "lines a lambda body may span")],

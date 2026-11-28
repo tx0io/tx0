@@ -16,7 +16,7 @@ impl CommentedOutCode {
     pub(crate) fn new() -> Self {
         Self(info(
             "commented-out-code",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["maintainability"],
             "a comment holds code that was switched off",
