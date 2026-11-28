@@ -10,10 +10,10 @@ Nothing has been released yet. This is what exists in the repository today.
 
 ### Added
 
-- Language packs for Go, Python, JavaScript, TypeScript (with JSX), Java, C, PHP, Rust and
-  C#, each with its own lexer and parser, name resolution and rules. The C pack includes a
-  preprocessor that maps expanded tokens back to the source.
-- 1474 rules in four tiers: 441 in `default`, 511 more in `recommended`, 519 more in
+- Language packs for Go, Python, JavaScript, TypeScript (with JSX), Java, C, PHP, Rust, C#
+  and Kotlin, each with its own lexer and parser, name resolution and rules. The C pack
+  includes a preprocessor that maps expanded tokens back to the source.
+- 1605 rules in four tiers: 469 in `default`, 566 more in `recommended`, 567 more in
   `strict` and 3 more in `all`. They are listed in [docs/rules.md](docs/rules.md), which is
   generated from the rules.
 - A shared syntax tree, control flow graphs in SSA form and dataflow analyses (constants,

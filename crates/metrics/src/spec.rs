@@ -324,6 +324,25 @@ const CSHARP: Spec = Spec {
     layout: &[],
 };
 
+const KOTLIN: Spec = Spec {
+    named_functions: &["FUN_DECL", "SECONDARY_CONSTRUCTOR"],
+    anonymous_functions: &["LAMBDA_EXPR", "ANON_FUN"],
+    names_function: &[],
+    decisions: &["IF_EXPR", "WHILE_STMT", "DO_WHILE_STMT", "FOR_STMT", "WHEN_ENTRY", "CATCH_CLAUSE"],
+    ifs: &["IF_EXPR"],
+    cases: &["WHEN_ENTRY"],
+    nesting: &["IF_EXPR", "WHILE_STMT", "DO_WHILE_STMT", "FOR_STMT", "WHEN_ENTRY", "CATCH_CLAUSE"],
+    param_lists: &["PARAM_LIST", "LAMBDA_PARAMS"],
+    params: &["PARAM"],
+    param_groups: &[],
+    bare_params: &[],
+    not_params: &["BLOCK", "MODIFIERS", "TYPE_PARAMS", "RECEIVER_TYPE"],
+    not_duplicated: &["PACKAGE_HEADER", "IMPORT_DIRECTIVE"],
+    boolean_operators: &["AMP2", "PIPE2", "ELVIS"],
+    identifiers: &["IDENT"],
+    layout: &[],
+};
+
 fn spec(language: &Language) -> &'static Spec {
     match language.name {
         "go" => &GO,
@@ -333,6 +352,7 @@ fn spec(language: &Language) -> &'static Spec {
         "php" => &PHP,
         "rust" => &RUST,
         "csharp" => &CSHARP,
+        "kotlin" => &KOTLIN,
         // JavaScript, TypeScript and TSX share their kinds.
         _ => &TS,
     }

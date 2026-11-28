@@ -37,6 +37,7 @@ fn render() -> String {
         ("Python", tx0_python_rules::rules()),
         ("JavaScript and TypeScript", tx0_ts_rules::rules()),
         ("Java", tx0_java_rules::rules()),
+        ("Kotlin", tx0_kotlin_rules::rules()),
         ("C", tx0_c_rules::rules()),
         ("PHP", tx0_php_rules::rules()),
         ("Rust", tx0_rust_rules::rules()),
@@ -78,6 +79,7 @@ mod tests {
             tx0_python_rules::rules(),
             tx0_ts_rules::rules(),
             tx0_java_rules::rules(),
+            tx0_kotlin_rules::rules(),
             tx0_c_rules::rules(),
             tx0_php_rules::rules(),
             tx0_rust_rules::rules(),
@@ -90,7 +92,7 @@ mod tests {
         }
         let rows = text.lines().filter(|l| l.starts_with("| `")).count();
         assert_eq!(rows, packs.iter().map(Vec::len).sum::<usize>());
-        assert_eq!(text.matches("\n## ").count(), 8);
+        assert_eq!(text.matches("\n## ").count(), 9);
     }
 
     #[test]

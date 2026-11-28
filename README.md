@@ -29,8 +29,8 @@ depend on, so most answers are lookups and a change costs time in proportion to 
 touches.
 
 **Status:** early. The engine and the Go, Python, JavaScript, TypeScript, Java, C, PHP,
-Rust and C# packs work end to end, in the terminal, in editors and for coding agents, with
-1474 rules so far. Other languages and most rules are still to come. There are no releases yet.
+Rust, C# and Kotlin packs work end to end, in the terminal, in editors and for coding
+agents, with 1605 rules so far. Other languages and most rules are still to come. There are no releases yet.
 
 <p align="center">
   <picture>
@@ -58,8 +58,9 @@ Rust and C# packs work end to end, in the terminal, in editors and for coding ag
 - One binary serves the terminal, [editors and coding agents](#editors-and-coding-agents)
   (a language server, a Model Context Protocol server and a post-edit hook), and CI with
   SARIF, JSON and exit codes.
-- Go, Python, JavaScript, TypeScript (with JSX), Java, C, PHP, Rust and C#, each with its
-  own parser in this repository. The rules are listed in [docs/rules.md](docs/rules.md).
+- Go, Python, JavaScript, TypeScript (with JSX), Java, C, PHP, Rust, C# and Kotlin, each
+  with its own parser in this repository. The rules are listed in
+  [docs/rules.md](docs/rules.md).
 - Optional configuration in one `tx0.toml`, with mistakes reported by line.
 
 ## What it looks like
@@ -308,10 +309,10 @@ Each tier includes the ones before it. Without a `tx0.toml`, the `default` tier 
 
 | Tier | Rules | What it adds |
 |---|---|---|
-| `default` | 441 | Bugs with measured precision |
-| `recommended` | +511 | Likely bugs, resource and performance problems |
-| `strict` | +519 | Code that can be written more plainly |
-| `all` | 1474 | Every rule, with 3 that only this tier adds |
+| `default` | 469 | Bugs with measured precision |
+| `recommended` | +566 | Likely bugs, resource and performance problems |
+| `strict` | +567 | Code that can be written more plainly |
+| `all` | 1605 | Every rule, with 3 that only this tier adds |
 
 The rules, their tiers and what each finds are listed in [docs/rules.md](docs/rules.md).
 
@@ -415,6 +416,8 @@ other work; `tx0 --timings ui` prints them for your own trees when it ends.
 | [`tx0-rust-rules`](crates/rules-rust) | The Rust pack: name resolution and rules |
 | [`tx0-csharp`](crates/lang-csharp) | C# lexer and parser |
 | [`tx0-csharp-rules`](crates/rules-csharp) | The C# pack: symbols and rules |
+| [`tx0-kotlin`](crates/lang-kotlin) | Kotlin lexer and parser |
+| [`tx0-kotlin-rules`](crates/rules-kotlin) | The Kotlin pack: symbols, name resolution and rules |
 | [`tx0-python-rules`](crates/rules-python) | The Python pack: parsing, name resolution and rules |
 | [`tx0-ts-rules`](crates/rules-ts) | The JavaScript and TypeScript packs: name resolution and rules |
 | [`tx0-syntax`](crates/syntax) | Lossless syntax trees shared by all languages |

@@ -40,6 +40,11 @@ fn csharp(text: &str) -> FileMeasures {
     measure(&(pack.parse)(text.as_bytes()), &pack.symbol)
 }
 
+fn kotlin(text: &str) -> FileMeasures {
+    let pack = tx0_kotlin_rules::pack();
+    measure(&(pack.parse)(text.as_bytes()), &pack.symbol)
+}
+
 fn summary(f: &Function) -> (&str, u32, u32, u32, u32, u32) {
     (f.name.as_str(), f.line, f.length, f.params, f.complexity, f.nesting)
 }
@@ -231,6 +236,31 @@ class C {
     );
     let functions: Vec<_> = m.metrics.functions.iter().map(summary).collect();
     assert_eq!(functions, [("C.M", 4, 8, 2, 7, 7)]);
+}
+
+#[test]
+fn kotlin_counts_when_entries_without_else_and_lambdas_inside_functions() {
+    let m = kotlin(
+        "package p
+
+import a.b
+
+class C {
+    fun f(a: Int, b: String?): Int {
+        if (a > 0 && b != null) {
+        } else if (b == null) {
+        }
+        val g = { x: Int -> x + (b?.length ?: 0) }
+        return when (a) {
+            1 -> 1
+            else -> g(a)
+        }
+    }
+}
+",
+    );
+    let functions: Vec<_> = m.metrics.functions.iter().map(summary).collect();
+    assert_eq!(functions, [("C.f", 6, 10, 2, 6, 5)]);
 }
 
 #[test]

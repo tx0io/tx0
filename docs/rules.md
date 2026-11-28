@@ -1079,6 +1079,142 @@ finds and why it is precise.
 | `tx0/java:unencrypted-url` | strict | warning | security, cwe-319 | a connection address uses a protocol without encryption |
 | `tx0/java:webview-javascript-enabled` | strict | warning | security, cwe-79 | JavaScript is switched on for a WebView |
 
+## Kotlin
+
+| Rule | Tier | Level | Tags | Finds |
+|---|---|---|---|---|
+| `tx0/kotlin:accept-any-hostname` | default | error | security, cwe-297 | a hostname verifier accepts every host, so a certificate for any name passes |
+| `tx0/kotlin:compared-with-nan` | default | error | bug | a value is compared with `NaN`, which equals nothing, itself included |
+| `tx0/kotlin:decimal-from-binary-fraction` | default | warning | bug | a `BigDecimal` is made from a double literal and holds its binary approximation |
+| `tx0/kotlin:duplicate-if-condition` | default | warning | bug | a condition in an `if`-`else if` chain repeats an earlier one, so its branch never runs |
+| `tx0/kotlin:duplicate-when-condition` | default | warning | bug | a `when` condition repeats an earlier one, so its branch never runs for that value |
+| `tx0/kotlin:elvis-returns-null` | default | warning | smell | `?: null` gives `null` when the value is already `null` |
+| `tx0/kotlin:empty-range` | default | warning | bug | a range of literals is empty because its start is past its end |
+| `tx0/kotlin:equals-null-call` | default | warning | bug | `equals(null)` is false for every receiver that is not null |
+| `tx0/kotlin:equals-without-hashcode` | default | error | bug | a class overrides `equals` without `hashCode` |
+| `tx0/kotlin:exception-not-thrown` | default | error | bug | an exception object is built and discarded, and nothing raises it |
+| `tx0/kotlin:flow-emits-from-other-context` | default | error | bug, concurrency | a `flow` builder emits from inside `withContext`, which the flow fails on at run time |
+| `tx0/kotlin:format-argument-count` | default | error | bug | a format string asks for more or fewer arguments than are passed |
+| `tx0/kotlin:fragment-transaction-not-committed` | default | warning | bug, android | a fragment transaction is begun and never committed |
+| `tx0/kotlin:has-next-calls-next` | default | error | bug | an iterator's `hasNext` calls `next`, which moves the iterator instead of only looking |
+| `tx0/kotlin:identical-operands` | default | warning | bug | both operands of an operator or comparison are the same |
+| `tx0/kotlin:mutation-during-iteration` | default | error | bug | a collection is changed while a loop iterates over it, which throws `ConcurrentModificationException` |
+| `tx0/kotlin:preferences-edit-not-applied` | default | warning | bug, android | changes to `SharedPreferences` are made in an editor that is never applied |
+| `tx0/kotlin:recursive-property-accessor` | default | error | bug | a property's getter reads the property, or its setter assigns it, instead of `field` |
+| `tx0/kotlin:return-in-finally` | default | warning | bug | a `finally` block returns or jumps, which discards an exception in flight |
+| `tx0/kotlin:run-blocking-in-coroutine` | default | warning | bug, concurrency | `runBlocking` is called in a coroutine and blocks the thread it runs on |
+| `tx0/kotlin:self-assignment` | default | warning | bug | an assignment writes back the value the variable already holds |
+| `tx0/kotlin:self-recursive-equals-or-tostring` | default | error | bug | `equals` uses `==` on `this`, or `toString` uses `this` in a string, and calls itself forever |
+| `tx0/kotlin:sleep-in-coroutine` | default | warning | bug, concurrency, performance | `Thread.sleep` blocks the thread of a coroutine instead of suspending it |
+| `tx0/kotlin:thread-never-started` | default | warning | bug, concurrency | a `Thread` is created as a statement and never started |
+| `tx0/kotlin:toast-not-shown` | default | warning | bug, android | a `Toast` is made and never shown |
+| `tx0/kotlin:trust-all-certificates` | default | error | security, cwe-295 | a trust manager accepts every certificate, which turns off TLS server authentication |
+| `tx0/kotlin:unreachable-code` | default | warning | bug | a statement follows a `return`, `throw`, `break` or `continue` and never runs |
+| `tx0/kotlin:world-accessible-file` | default | warning | security, cwe-732 | a file is made readable or writable by every user of the system |
+| `tx0/kotlin:abs-can-be-negative` | recommended | warning | bug | the absolute value of a hash code or random integer is taken, which is negative for the minimum value |
+| `tx0/kotlin:array-equality` | recommended | warning | bug | arrays are compared with `==`, which compares their identity, not their elements |
+| `tx0/kotlin:array-to-string` | recommended | warning | bug | an array is turned into a string, which shows its type and address, not its elements |
+| `tx0/kotlin:async-task` | recommended | warning | smell, android | a class extends `AsyncTask`, which Android deprecated for leaking and losing work |
+| `tx0/kotlin:broken-digest-algorithm` | recommended | warning | security, cwe-328 | a hash is computed with MD5 or SHA-1, which are broken for security uses |
+| `tx0/kotlin:catch-that-only-rethrows` | recommended | warning | smell | a `catch` block only throws the caught exception again |
+| `tx0/kotlin:command-built-from-strings` | recommended | warning | security, cwe-78 | a shell command is built from strings with values in them |
+| `tx0/kotlin:constant-initialization-vector` | recommended | warning | security, cwe-329 | an initialization vector is written in the code, so every encryption reuses it |
+| `tx0/kotlin:data-class-array-property` | recommended | warning | bug | a data class has an array property, which its `equals` and `hashCode` compare by identity |
+| `tx0/kotlin:date-format-without-locale` | recommended | warning | bug | a `SimpleDateFormat` is created without a locale, so the output changes with the device |
+| `tx0/kotlin:dropped-async-result` | recommended | warning | smell, concurrency | the `Deferred` of `async` is dropped, so its result is never awaited |
+| `tx0/kotlin:empty-block` | recommended | warning | smell | an `if`, `else`, loop, `init`, `try` or `finally` block is empty |
+| `tx0/kotlin:empty-catch` | recommended | warning | smell | a `catch` block is empty, so the exception disappears without a trace |
+| `tx0/kotlin:equals-with-narrow-parameter` | recommended | warning | bug | `equals` is declared with a parameter other than `Any?`, which overloads instead of overriding |
+| `tx0/kotlin:float-literal-equality` | recommended | warning | bug | a value is compared with `==` to a decimal fraction that no float or double holds exactly |
+| `tx0/kotlin:global-scope-coroutine` | recommended | warning | bug | a coroutine is started in `GlobalScope`, which no caller can cancel or wait for |
+| `tx0/kotlin:handler-without-looper` | recommended | warning | bug, android | a `Handler` is created without a `Looper`, taking the current thread's implicitly |
+| `tx0/kotlin:hardcoded-credential` | recommended | warning | security, cwe-798 | a password, secret or token is written in the code |
+| `tx0/kotlin:hardcoded-crypto-key` | recommended | warning | security, cwe-321 | a secret key is built from bytes written in the code |
+| `tx0/kotlin:identical-if-branches` | recommended | warning | bug | both branches of an `if` do the same thing |
+| `tx0/kotlin:identity-comparison-with-literal` | recommended | warning | bug | `===` compares identity with a literal, whose instances may or may not be shared |
+| `tx0/kotlin:if-yields-boolean-literals` | recommended | warning | style | an `if` gives `true` in one branch and `false` in the other |
+| `tx0/kotlin:job-passed-to-coroutine-builder` | recommended | warning | bug, concurrency | a new `Job` is passed to a coroutine builder, cutting the coroutine off from its parent |
+| `tx0/kotlin:lifecycle-launch-when` | recommended | warning | bug, android | `launchWhenStarted` and its kind pause a coroutine instead of cancelling it |
+| `tx0/kotlin:literal-boolean-condition` | recommended | warning | bug | an `if` or `while` tests the literal `true` or `false` |
+| `tx0/kotlin:locale-dependent-case-conversion` | recommended | warning | bug | `toUpperCase`, `toLowerCase`, `capitalize` or `decapitalize` converts case by the default locale |
+| `tx0/kotlin:loop-past-last-index` | recommended | warning | bug | a loop runs from 0 up to and including the size, one past the last index |
+| `tx0/kotlin:null-check-returns-same` | recommended | warning | smell | `if (x != null) x else null` gives back `x` in both cases |
+| `tx0/kotlin:odd-check-with-remainder` | recommended | warning | bug | `x % 2 == 1` is false for negative odd numbers, whose remainder is -1 |
+| `tx0/kotlin:pending-intent-without-mutability` | recommended | warning | security, android, cwe-927 | a `PendingIntent` is created without saying whether it is immutable |
+| `tx0/kotlin:print-stack-trace` | recommended | warning | smell | `printStackTrace()` writes an exception to standard error instead of a log |
+| `tx0/kotlin:private-member-never-used` | recommended | warning | smell | a private function or property is never used in its file |
+| `tx0/kotlin:protected-in-final-class` | recommended | warning | smell | a member of a final class or an object is `protected`, which acts as `private` there |
+| `tx0/kotlin:redundant-not-null-assertion` | recommended | warning | smell | `!!` is applied to a value that can never be null |
+| `tx0/kotlin:redundant-safe-call` | recommended | warning | smell | `?.` is used on a value that can never be null |
+| `tx0/kotlin:safe-call-then-not-null` | recommended | warning | bug | a safe call is followed by `!!`, which throws when the safe call gave `null` |
+| `tx0/kotlin:seeded-secure-random` | recommended | warning | security, cwe-336 | a `SecureRandom` is seeded with a constant, which makes its output predictable |
+| `tx0/kotlin:short-rsa-key` | recommended | warning | security, cwe-326 | an RSA or DSA key pair generator is set to fewer than 2048 bits |
+| `tx0/kotlin:sql-built-from-strings` | recommended | warning | security, cwe-89 | an SQL query is built from strings with values in them |
+| `tx0/kotlin:suspend-coroutine-scope-extension` | recommended | warning | smell, concurrency | a `suspend` function extends `CoroutineScope`, mixing two ways to run concurrent work |
+| `tx0/kotlin:suspend-function-returns-flow` | recommended | warning | smell, concurrency | a `suspend` function returns a `Flow`, which is cold and needs no suspension to create |
+| `tx0/kotlin:thread-run-instead-of-start` | recommended | warning | bug, concurrency | `run()` is called on a `Thread`, which runs the work on the calling thread |
+| `tx0/kotlin:throw-in-finally` | recommended | warning | bug | a `finally` block throws, which replaces an exception in flight |
+| `tx0/kotlin:throwaway-coroutine-scope` | recommended | warning | bug, concurrency | a coroutine is started in a scope created on the spot, which nothing keeps to cancel |
+| `tx0/kotlin:todo-call` | recommended | warning | smell | `TODO()` is called, which throws `NotImplementedError` when the code runs |
+| `tx0/kotlin:unused-import` | recommended | warning | smell | an import is not used in the file |
+| `tx0/kotlin:unused-variable` | recommended | warning | smell | a local variable is declared and never read |
+| `tx0/kotlin:var-could-be-val` | recommended | warning | smell | a local `var` is never assigned after its declaration |
+| `tx0/kotlin:volatile-compound-update` | recommended | warning | bug, concurrency | a `@Volatile` property is updated with `++` or `+=`, which is not atomic |
+| `tx0/kotlin:wake-lock-without-timeout` | recommended | warning | bug, android | a wake lock is acquired without a timeout, so a missed release drains the battery |
+| `tx0/kotlin:weak-cipher` | recommended | warning | security, cwe-327 | a cipher is created with a broken algorithm or ECB mode |
+| `tx0/kotlin:weak-tls-version` | recommended | warning | security, cwe-326 | a TLS context is created for SSL or TLS 1.0 or 1.1, which are broken |
+| `tx0/kotlin:webview-debugging-enabled` | recommended | warning | security, android, cwe-489 | remote debugging of web views is turned on unconditionally |
+| `tx0/kotlin:webview-file-access` | recommended | warning | security, android, cwe-200 | a `WebView` is allowed to read local files, or to let pages read them |
+| `tx0/kotlin:xml-parser-without-hardening` | recommended | warning | security, cwe-611 | an XML parser factory is created and never configured against external entities |
+| `tx0/kotlin:array-of-boxed-primitives` | strict | warning | performance | an `Array<Int>` or similar holds boxed numbers where a primitive array would not |
+| `tx0/kotlin:catch-generic-exception` | strict | warning | smell | a `catch` catches `Exception` or `RuntimeException` rather than the failures expected |
+| `tx0/kotlin:catch-programming-error` | strict | warning | smell | a `catch` catches an exception that signals a bug, such as `NullPointerException` |
+| `tx0/kotlin:catch-throwable` | strict | warning | smell | a `catch` catches `Throwable` or `Error`, which includes failures the program cannot handle |
+| `tx0/kotlin:class-naming` | strict | warning | style | a class, object or type alias name does not start with an uppercase letter or has underscores |
+| `tx0/kotlin:cleartext-http-url` | strict | warning | security, cwe-319 | a connection goes to an `http://` URL, unencrypted |
+| `tx0/kotlin:collapsible-if` | strict | warning | style | an `if` without `else` holds only another `if` without `else` |
+| `tx0/kotlin:complex-boolean-expression` | strict | warning | maintainability | a condition combines more `&&` and `||` operators than the configured maximum |
+| `tx0/kotlin:constant-naming` | strict | warning | style | a `const val` is not named in upper case with underscores |
+| `tx0/kotlin:cyclomatic-complexity` | strict | warning | maintainability | a function has more independent paths than the configured maximum |
+| `tx0/kotlin:deep-nesting` | strict | warning | maintainability | control structures are nested deeper than the configured maximum |
+| `tx0/kotlin:empty-primary-constructor` | strict | warning | style | a class declares an empty primary constructor `()` |
+| `tx0/kotlin:exit-outside-main` | strict | warning | smell | the process is ended outside `main`, which skips the caller's cleanup |
+| `tx0/kotlin:explicit-garbage-collection` | strict | warning | performance | garbage collection is requested explicitly |
+| `tx0/kotlin:explicit-it-parameter` | strict | warning | style | a lambda names its only parameter `it`, which it is called anyway |
+| `tx0/kotlin:filter-before-predicate-call` | strict | warning | performance | `filter` is followed by a call that takes the same predicate itself |
+| `tx0/kotlin:function-naming` | strict | warning | style | a function name starts with an uppercase letter or has underscores |
+| `tx0/kotlin:hardcoded-dispatcher` | strict | warning | maintainability, concurrency | a dispatcher is named in place, which tests cannot replace |
+| `tx0/kotlin:inline-without-function-parameter` | strict | warning | smell | an `inline` function takes no function and has no `reified` type parameter |
+| `tx0/kotlin:java-deserialization` | strict | warning | security, cwe-502 | objects are read with Java serialization, which runs code chosen by the data |
+| `tx0/kotlin:long-file` | strict | warning | maintainability | a file has more lines of code than the configured maximum |
+| `tx0/kotlin:long-function` | strict | warning | maintainability | a function has more lines of code than the configured maximum |
+| `tx0/kotlin:lost-exception-cause` | strict | warning | smell | a `catch` block throws a new exception without the caught one as its cause |
+| `tx0/kotlin:map-then-filter-not-null` | strict | warning | performance | `map` is followed by `filterNotNull`, which `mapNotNull` does in one pass |
+| `tx0/kotlin:mutable-data-class-property` | strict | warning | smell | a data class has a `var` property, so its equality and hash code change over time |
+| `tx0/kotlin:mutable-global-state` | strict | warning | smell | an object or the top level holds a public `var`, state that any code can change |
+| `tx0/kotlin:not-null-assertion` | strict | warning | smell | `!!` turns a possible `null` into a `NullPointerException` |
+| `tx0/kotlin:notify-data-set-changed` | strict | warning | performance, android | a list adapter reports that all of its data changed |
+| `tx0/kotlin:parameter-count-limit` | strict | warning | maintainability | a function or constructor has more parameters than the configured maximum |
+| `tx0/kotlin:redundant-semicolon` | strict | warning | style | a `;` ends a statement that a line break ends anyway |
+| `tx0/kotlin:redundant-template-braces` | strict | warning | style | a string template puts a simple name in braces |
+| `tx0/kotlin:redundant-tostring-in-template` | strict | warning | style | `toString()` is called inside a string template, which converts to a string anyway |
+| `tx0/kotlin:redundant-unit-return-type` | strict | warning | style | a function with a block body declares `Unit` as its return type |
+| `tx0/kotlin:repeated-string-literal` | strict | warning | maintainability | the same string literal is written several times in a file |
+| `tx0/kotlin:shared-external-storage` | strict | warning | security, android, cwe-922 | files are put in shared external storage, where other apps can read them |
+| `tx0/kotlin:single-branch-when` | strict | warning | style | a `when` has a single branch, which reads more simply as an `if` |
+| `tx0/kotlin:size-compared-with-zero` | strict | warning | style | `size`, `length` or `count()` is compared with zero instead of using `isEmpty()` |
+| `tx0/kotlin:static-context-reference` | strict | warning | bug, android | a `Context`, activity, fragment or view is kept in a static property, which leaks it |
+| `tx0/kotlin:swallowed-cancellation` | strict | warning | bug, concurrency | a `CancellationException` is caught and not thrown again, so the coroutine keeps running |
+| `tx0/kotlin:throw-instead-of-require` | strict | warning | style | an `if` throws `IllegalArgumentException` or `IllegalStateException`, which `require` and `check` say directly |
+| `tx0/kotlin:todo-comment` | strict | note | maintainability | a comment marks work left to do with `TODO` or `FIXME` |
+| `tx0/kotlin:too-many-functions` | strict | warning | maintainability | a class, object or file declares more functions than the configured maximum |
+| `tx0/kotlin:too-many-returns` | strict | warning | maintainability | a function has more `return` statements than the configured maximum |
+| `tx0/kotlin:unnecessary-let` | strict | warning | style | `let` only calls a member on its argument, which a plain or safe call does directly |
+| `tx0/kotlin:unspecific-exception-raised` | strict | warning | smell | `Exception`, `RuntimeException`, `Throwable` or `Error` is thrown, which callers cannot tell apart |
+| `tx0/kotlin:unused-parameter` | strict | warning | smell | a parameter of a private function is never read |
+| `tx0/kotlin:webview-javascript-enabled` | strict | warning | security, android, cwe-79 | JavaScript is enabled in a `WebView`, which runs scripts of every page it loads |
+| `tx0/kotlin:webview-javascript-interface` | strict | warning | security, android, cwe-749 | an object is exposed to the scripts of a `WebView` |
+
 ## C
 
 | Rule | Tier | Level | Tags | Finds |

@@ -84,6 +84,7 @@ dependencies = [
  "tx0-index",
  "tx0-java-rules",
  "tx0-json",
+ "tx0-kotlin-rules",
  "tx0-php-rules",
  "tx0-python-rules",
  "tx0-quality",
@@ -281,6 +282,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "tx0-kotlin"
+version = "0.0.0"
+dependencies = [
+ "tx0-fingerprint",
+ "tx0-syntax",
+ "tx0-testkit",
+]
+
+[[package]]
+name = "tx0-kotlin-rules"
+version = "0.0.0"
+dependencies = [
+ "tx0-config",
+ "tx0-diagnostics",
+ "tx0-kotlin",
+ "tx0-rule",
+ "tx0-syntax",
+]
+
+[[package]]
 name = "tx0-metrics"
 version = "0.0.0"
 dependencies = [
@@ -289,6 +310,7 @@ dependencies = [
  "tx0-fingerprint",
  "tx0-go-rules",
  "tx0-java-rules",
+ "tx0-kotlin-rules",
  "tx0-php-rules",
  "tx0-python-rules",
  "tx0-rust-rules",
@@ -485,6 +507,7 @@ dependencies = [
  "tx0-csharp-rules",
  "tx0-go-rules",
  "tx0-java-rules",
+ "tx0-kotlin-rules",
  "tx0-php-rules",
  "tx0-python-rules",
  "tx0-rule",
