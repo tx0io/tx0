@@ -11,7 +11,7 @@ use tx0_index::{Entry, Stat};
 use tx0_rule::{Analysis, Context, LanguagePack, Rule};
 use tx0_testkit::{Gen, check};
 
-use super::{Request, cache_key, encode, rules_key};
+use super::{Request, RulesKey, cache_key, encode, rules_key};
 
 fn span(g: &mut Gen) -> Span {
     let start = g.int::<u32>();
@@ -232,7 +232,15 @@ fn key(inputs: &Inputs) -> Fingerprint {
         tool_version: inputs.tool,
     };
     let facts: Vec<Option<String>> = inputs.facts.iter().map(|f| f.map(str::to_owned)).collect();
-    cache_key(&request, &pack, &entry.path, entry.content, None, rules_key(&rules), &facts, None)
+    cache_key(
+        &request,
+        &pack,
+        &entry.path,
+        entry.content,
+        None,
+        RulesKey { pack: rules_key(&rules), overlays: None },
+        &facts,
+    )
 }
 
 #[test]

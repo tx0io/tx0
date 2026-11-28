@@ -1,5 +1,7 @@
 //! Overlays: rules that run on files whatever their language, besides the language packs.
 
+#![allow(clippy::cast_possible_truncation, clippy::case_sensitive_file_extension_comparisons)]
+
 use std::fs;
 use std::path::Path;
 

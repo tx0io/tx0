@@ -412,6 +412,7 @@ fn rules_lists_every_pack_and_what_runs_on_a_path() {
         "tx0/rust:",
         "tx0/csharp:",
         "tx0/kotlin:",
+        "tx0/secrets:",
     ] {
         assert!(ids.iter().any(|id| id.starts_with(pack)), "{pack}");
     }
@@ -437,9 +438,22 @@ fn rules_lists_every_pack_and_what_runs_on_a_path() {
         .filter(|l| l.contains("  runs "))
         .map(|l| l.split(' ').next().unwrap())
         .collect();
-    assert!(!runs.is_empty() && runs.iter().all(|id| id.starts_with("tx0/python:")), "{runs:?}");
+    assert!(runs.iter().any(|id| id.starts_with("tx0/python:")), "{runs:?}");
+    assert!(
+        runs.iter().all(|id| id.starts_with("tx0/python:") || id.starts_with("tx0/secrets:")),
+        "{runs:?}"
+    );
+    // Only the rules that look at every text file run on a file of no language.
     let other = project.tx0(&["rules", "--path", "README.md"]);
-    assert!(!other.stdout.contains("  runs "), "no rule runs on a file of no language");
+    let runs: Vec<&str> = other
+        .stdout
+        .lines()
+        .filter(|l| l.contains("  runs "))
+        .map(|l| l.split(' ').next().unwrap())
+        .collect();
+    assert!(!runs.is_empty() && runs.iter().all(|id| id.starts_with("tx0/secrets:")), "{runs:?}");
+    let image = project.tx0(&["rules", "--path", "logo.png"]);
+    assert!(!image.stdout.contains("  runs "), "no rule runs on an image");
 }
 
 #[test]

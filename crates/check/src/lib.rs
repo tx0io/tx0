@@ -86,6 +86,16 @@ impl Selection {
     }
 }
 
+/// The rules that run on a file and their configuration, as part of its cache key.
+#[derive(Clone, Copy)]
+struct RulesKey {
+    /// The rules of the language pack.
+    pack: Fingerprint,
+    /// The rules of the overlays, if any run; without, the key is the one of a checker
+    /// without overlays.
+    overlays: Option<Fingerprint>,
+}
+
 /// What runs on one file: the rules of its language pack, if it has one, and those of the
 /// overlays that handle it.
 struct Plan<'c> {
@@ -116,9 +126,38 @@ impl Plan<'_> {
         rules
     }
 
-    /// The part of the cache key for the rules of the language pack.
-    fn rules_key(&self) -> Fingerprint {
-        self.selection.as_ref().map_or_else(|| rules_key(&[]), |s| s.key)
+    /// The part of the cache key for the rules.
+    fn key(&self, checker: &Checker) -> RulesKey {
+        RulesKey {
+            pack: self.selection.as_ref().map_or_else(|| rules_key(&[]), |s| s.key),
+            overlays: self.overlays_key(checker),
+        }
+    }
+
+    /// Whether the summary of the file for the second phase is extracted: only for a
+    /// language pack that extracts summaries and has rules for the file.
+    fn summarizes(&self) -> bool {
+        self.language.is_some() && self.selection.is_some() && self.pack.summarize.is_some()
+    }
+
+    /// What the second phase needs of the file, if its pack extracts summaries.
+    fn project_input(
+        &self,
+        content: Fingerprint,
+        summary: Option<Arc<tx0_project::Summary>>,
+    ) -> Option<project::Input> {
+        let selection = self.selection.as_ref().filter(|_| self.summarizes())?;
+        Some(project::Input {
+            pack: self.language.unwrap_or(0),
+            content,
+            summary,
+            rules: selection
+                .rules
+                .iter()
+                .filter(|(i, _)| self.pack.rules[*i].project().is_some())
+                .cloned()
+                .collect(),
+        })
     }
 
     /// The part of the cache key for the overlays, or `None` when none runs, so that the
@@ -617,8 +656,7 @@ impl Checker {
         let environment = plan.language.and_then(|at| self.environments(request.root).swap_remove(at));
         let view = environment.filter(|e| e.covers(path)).and_then(|e| e.view(path, text));
         let content = content_fingerprint(text.as_bytes());
-        let overlays = plan.overlays_key(self);
-        let key = cache_key(request, pack, path, content, view.as_ref(), plan.rules_key(), &facts, overlays);
+        let key = cache_key(request, pack, path, content, view.as_ref(), plan.key(self), &facts);
         let (analysis, remember) = self.cached(request, key).unwrap_or_else(|| {
             let rules = plan.rules(self);
             let analysis = analyze_guarded(pack, &rules, path, text, &facts, view.as_ref());
@@ -726,34 +764,10 @@ impl Checker {
                 Read::Unreadable => return Ok(unreadable()),
             }
         }
-        let overlays = plan.overlays_key(self);
-        let key = cache_key(
-            request,
-            pack,
-            &entry.path,
-            entry.content,
-            view.as_ref(),
-            plan.rules_key(),
-            &facts,
-            overlays,
-        );
-        let pack_index = plan.language.unwrap_or(0);
-        let summarize = plan.language.and(plan.selection.as_ref()).and(pack.summarize);
-        let input = |content: Fingerprint, summary| {
-            summarize.map(|_| project::Input {
-                pack: pack_index,
-                content,
-                summary,
-                rules: pack_rules
-                    .iter()
-                    .filter(|(r, _)| r.project().is_some())
-                    .filter_map(|(r, e)| {
-                        let index = pack.rules.iter().position(|x| std::ptr::eq(x.info(), r.info()))?;
-                        Some((index, (*e).clone()))
-                    })
-                    .collect(),
-            })
-        };
+        let rules_key = plan.key(self);
+        let key = cache_key(request, pack, &entry.path, entry.content, view.as_ref(), rules_key, &facts);
+        let summarize = plan.summarizes();
+        let input = |content: Fingerprint, summary| plan.project_input(content, summary);
         if let Some((analysis, weight)) = self.cached(request, key) {
             return Ok(Some(FileOutcome {
                 path: entry.path.clone(),
@@ -779,21 +793,13 @@ impl Checker {
         let key = if content == entry.content {
             key
         } else {
-            cache_key(request, pack, &entry.path, content, view.as_ref(), plan.rules_key(), &facts, overlays)
+            cache_key(request, pack, &entry.path, content, view.as_ref(), rules_key, &facts)
         };
         let rules = plan.rules(self);
         // The measures of the file come from the same parse and are cached beside the analysis.
         // A file only overlays check has no language whose measures would count.
         let (analysis, measures, summary) = if plan.language.is_some() {
-            analyze_guarded_measured(
-                pack,
-                &rules,
-                &entry.path,
-                &text,
-                &facts,
-                view.as_ref(),
-                summarize.is_some(),
-            )
+            analyze_guarded_measured(pack, &rules, &entry.path, &text, &facts, view.as_ref(), summarize)
         } else {
             (analyze_guarded(pack, &rules, &entry.path, &text, &facts, None), None, None)
         };
@@ -911,9 +917,8 @@ fn cache_key(
     path: &str,
     content: Fingerprint,
     view: Option<&View>,
-    rules: Fingerprint,
+    rules: RulesKey,
     facts: &[Option<String>],
-    overlays: Option<Fingerprint>,
 ) -> Fingerprint {
     let mut hasher = StableHasher::new(encode::DOMAIN);
     hasher.write(request.tool_version);
@@ -925,7 +930,7 @@ fn cache_key(
     if let Some(view) = view {
         hasher.write(&(1u8, view.fingerprint));
     }
-    hasher.write(&rules);
+    hasher.write(&rules.pack);
     hasher.write(&facts.len());
     for fact in facts {
         match fact {
@@ -934,7 +939,7 @@ fn cache_key(
         }
     }
     // Likewise nothing without overlays.
-    if let Some(overlays) = overlays {
+    if let Some(overlays) = rules.overlays {
         hasher.write(&(2u8, overlays));
     }
     hasher.finish()
