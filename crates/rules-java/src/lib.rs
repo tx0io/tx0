@@ -14,10 +14,12 @@ use tx0_rule::{LanguagePack, Rule};
 use tx0_syntax::SyntaxNode;
 
 mod decl;
+mod hierarchy;
 pub mod lower;
 mod rules;
 pub mod scope;
 mod strings;
+mod summary;
 mod syntax;
 pub mod types;
 
@@ -41,6 +43,7 @@ pub fn pack_with(rules: Vec<Box<dyn Rule>>) -> LanguagePack {
         skips,
         generated,
         rules,
+        summarize: Some(summary::summarize),
     }
 }
 

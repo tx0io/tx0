@@ -89,6 +89,21 @@ impl<'a> Tree<'a> {
         let mut report = timed(self.context, "check", || self.checker.check(&self.request(files)))
             .map_err(|e| Error::Io(self.root.clone(), e))?;
         report.findings.extend(crate::quality::duplicate_findings(self, index.entries(), scope)?);
+        if self.context.timings && report.second_phase.files > 0 {
+            let s = report.second_phase;
+            eprintln!(
+                "second phase: {} files, {} types, {} KiB; summaries {} extracted, {} cached, {} parsed again; \
+                 {} files checked, {} reused",
+                s.files,
+                s.types,
+                s.bytes / 1024,
+                s.extracted,
+                s.cached,
+                s.reparsed,
+                s.rechecked,
+                s.reused
+            );
+        }
         timed(self.context, "sync cache", || self.sync());
         let all = timed(self.context, "merge findings", || {
             let mut all = std::mem::take(&mut report.findings);

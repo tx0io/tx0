@@ -14,14 +14,18 @@ tx0-fingerprint.workspace = true
 tx0-index.workspace = true
 tx0-json.workspace = true
 tx0-metrics.workspace = true
+tx0-project.workspace = true
 tx0-rule.workspace = true
 tx0-store.workspace = true
 
 [dev-dependencies]
 tx0-go.workspace = true
 tx0-go-rules.workspace = true
+tx0-java-rules.workspace = true
 tx0-syntax.workspace = true
 tx0-testkit.workspace = true
+tx0-ts.workspace = true
+tx0-ts-rules.workspace = true
 
 [lints]
 workspace = true

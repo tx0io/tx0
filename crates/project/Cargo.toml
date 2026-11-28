@@ -1,0 +1,19 @@
+[package]
+name = "tx0-project"
+description = "Declarations of a whole project: per-file summaries, the view merged from them, and the rules that read it."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+tx0-config.workspace = true
+tx0-diagnostics.workspace = true
+tx0-fingerprint.workspace = true
+
+[dev-dependencies]
+tx0-testkit.workspace = true
+
+[lints]
+workspace = true
