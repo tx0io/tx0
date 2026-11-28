@@ -15,7 +15,7 @@ impl DateCloneThroughTimestamp {
     pub(crate) fn new() -> Self {
         Self(info(
             "date-clone-through-timestamp",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a date is copied with `new Date(d.getTime())`, where `new Date(d)` does the same",

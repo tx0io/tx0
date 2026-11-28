@@ -18,7 +18,7 @@ impl ParameterDefaultedInBody {
     pub(crate) fn new() -> Self {
         Self(info(
             "parameter-defaulted-in-body",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a parameter gets a fallback value at the start of the body, which a default parameter value says in the signature",

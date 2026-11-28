@@ -15,7 +15,7 @@ impl IncrementInsideExpression {
     pub(crate) fn new() -> Self {
         Self(info(
             "increment-inside-expression",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "`++` or `--` is used inside a larger expression, where its effect and value are easy to misread",

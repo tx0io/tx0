@@ -16,7 +16,7 @@ impl ReplaceWithGlobalRegex {
     pub(crate) fn new() -> Self {
         Self(info(
             "replace-with-global-regex",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "`replace` is given a regular expression with only the `g` flag and no special characters, where `replaceAll` with a string does the same",

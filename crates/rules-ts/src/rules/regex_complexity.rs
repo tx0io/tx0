@@ -17,7 +17,7 @@ impl RegexComplexity {
     pub(crate) fn new() -> Self {
         let mut info = info(
             "regex-complexity",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["maintainability"],
             "a regular expression has more groups, alternatives, classes and quantifiers than the configured maximum",

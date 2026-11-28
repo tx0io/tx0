@@ -16,7 +16,7 @@ impl RegexpConstructorWithLiteral {
     pub(crate) fn new() -> Self {
         Self(info(
             "regexp-constructor-with-literal",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "`new RegExp` is given a string literal where a regular expression literal says the same",

@@ -16,7 +16,7 @@ impl LengthGuardBeforeSome {
     pub(crate) fn new() -> Self {
         Self(info(
             "length-guard-before-some",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "an array's length is checked before `some`, which already gives `false` for an empty array",

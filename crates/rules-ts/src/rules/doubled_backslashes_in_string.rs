@@ -15,7 +15,7 @@ impl DoubledBackslashesInString {
     pub(crate) fn new() -> Self {
         Self(info(
             "doubled-backslashes-in-string",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a path or pattern is written with every `\\\\` doubled, which `String.raw` avoids",

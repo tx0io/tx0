@@ -14,7 +14,7 @@ impl AxiosLegacyHelper {
     pub(crate) fn new() -> Self {
         Self(info(
             "axios-legacy-helper",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "`axios.all` or `axios.spread` is called, helpers that Axios deprecated for `Promise.all` and destructuring",

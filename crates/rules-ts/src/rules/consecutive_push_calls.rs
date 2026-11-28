@@ -16,7 +16,7 @@ impl ConsecutivePushCalls {
     pub(crate) fn new() -> Self {
         Self(info(
             "consecutive-push-calls",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "several `push` calls in a row add to the same array, where one call takes all the values",

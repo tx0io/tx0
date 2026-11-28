@@ -16,7 +16,7 @@ impl NeedlessSpread {
     pub(crate) fn new() -> Self {
         Self(info(
             "needless-spread",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "an array or object literal is spread into another literal or a call, where its elements can be written directly",

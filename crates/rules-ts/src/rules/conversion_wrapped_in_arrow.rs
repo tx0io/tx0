@@ -16,7 +16,7 @@ impl ConversionWrappedInArrow {
     pub(crate) fn new() -> Self {
         Self(info(
             "conversion-wrapped-in-arrow",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "an arrow function only passes its parameter to `Number`, `String` or `Boolean`, which can be passed directly",

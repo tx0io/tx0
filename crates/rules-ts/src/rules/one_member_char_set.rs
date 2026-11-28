@@ -16,7 +16,7 @@ impl OneMemberCharSet {
     pub(crate) fn new() -> Self {
         Self(info(
             "one-member-char-set",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a character class lists a single character, as `[a]`, which the character alone matches",

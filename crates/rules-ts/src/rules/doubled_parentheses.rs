@@ -14,7 +14,7 @@ impl DoubledParentheses {
     pub(crate) fn new() -> Self {
         Self(info(
             "doubled-parentheses",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "an expression is wrapped in two pairs of parentheses",

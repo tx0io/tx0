@@ -15,7 +15,7 @@ impl NumberLiteralTrailingZeros {
     pub(crate) fn new() -> Self {
         Self(info(
             "number-literal-trailing-zeros",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a number literal has a trailing decimal point or zeros after it, as `1.0` or `2.50`",

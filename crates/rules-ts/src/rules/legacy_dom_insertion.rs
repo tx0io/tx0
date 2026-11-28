@@ -17,7 +17,7 @@ impl LegacyDomInsertion {
     pub(crate) fn new() -> Self {
         Self(info(
             "legacy-dom-insertion",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a node is inserted with `appendChild`, `insertBefore` or `replaceChild` where the newer DOM methods are simpler",

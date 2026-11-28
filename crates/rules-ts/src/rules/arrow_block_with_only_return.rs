@@ -16,7 +16,7 @@ impl ArrowBlockWithOnlyReturn {
     pub(crate) fn new() -> Self {
         Self(info(
             "arrow-block-with-only-return",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "an arrow function's block body only returns an expression, which the expression body writes directly",

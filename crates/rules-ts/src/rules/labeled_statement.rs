@@ -14,7 +14,7 @@ impl LabeledStatement {
     pub(crate) fn new() -> Self {
         Self(info(
             "labeled-statement",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["smell"],
             "a statement is labeled for `break` or `continue` to jump to",

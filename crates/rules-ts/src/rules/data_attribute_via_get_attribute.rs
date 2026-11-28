@@ -17,7 +17,7 @@ impl DataAttributeViaGetAttribute {
     pub(crate) fn new() -> Self {
         Self(info(
             "data-attribute-via-get-attribute",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a `data-` attribute is read or written through `getAttribute` or `setAttribute` instead of `dataset`",

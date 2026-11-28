@@ -15,7 +15,7 @@ impl AlternativesOfOneChar {
     pub(crate) fn new() -> Self {
         Self(info(
             "alternatives-of-one-char",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "an alternation lists single characters, as `(a|b|c)`, where a character class says the same",

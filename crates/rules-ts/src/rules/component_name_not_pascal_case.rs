@@ -17,7 +17,7 @@ impl ComponentNameNotPascalCase {
     pub(crate) fn new() -> Self {
         Self(info(
             "component-name-not-pascal-case",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a component used in JSX is named in a case other than PascalCase, such as `My_Button` or `BUTTON`",

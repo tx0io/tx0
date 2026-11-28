@@ -18,7 +18,7 @@ impl PrototypeMethodAssignment {
     pub(crate) fn new() -> Self {
         Self(info(
             "prototype-method-assignment",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a method is added by assigning a function to a constructor's `prototype`",

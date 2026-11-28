@@ -17,7 +17,7 @@ impl NullishTernary {
     pub(crate) fn new() -> Self {
         Self(info(
             "nullish-ternary",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a conditional expression checks for `null` or `undefined` to pick a fallback, which `??` does directly",

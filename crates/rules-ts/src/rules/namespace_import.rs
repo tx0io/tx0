@@ -15,7 +15,7 @@ impl NamespaceImport {
     pub(crate) fn new() -> Self {
         Self(info(
             "namespace-import",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "everything a module exports is imported under one name with `import * as`",

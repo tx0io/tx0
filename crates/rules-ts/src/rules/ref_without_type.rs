@@ -17,7 +17,7 @@ impl RefWithoutType {
     pub(crate) fn new() -> Self {
         Self(info(
             "ref-without-type",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["smell"],
             "a Vue `ref` is created without a type and without a value that gives one",

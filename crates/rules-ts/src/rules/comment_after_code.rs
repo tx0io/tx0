@@ -6,7 +6,7 @@ use super::info;
 
 /// Comments at the end of lines are pushed out of view by long code, get separated from it
 /// when the line is reformatted, and leave little room. A comment on its own line above
-/// the code avoids that. This is a convention, which is why the rule is strict.
+/// the code avoids that. This is a convention, which is why the rule is only in the `all` tier.
 ///
 /// Reported are `//` comments that follow code on the same line, except directives such as
 /// `eslint-disable-line`, `@ts-expect-error` and `prettier-ignore`, and type annotations
@@ -17,7 +17,7 @@ impl CommentAfterCode {
     pub(crate) fn new() -> Self {
         Self(info(
             "comment-after-code",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "a comment follows code on the same line",

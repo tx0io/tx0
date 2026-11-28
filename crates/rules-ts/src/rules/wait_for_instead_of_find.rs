@@ -15,7 +15,7 @@ impl WaitForInsteadOfFind {
     pub(crate) fn new() -> Self {
         Self(info(
             "wait-for-instead-of-find",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "`waitFor` only retries a `getBy` query, which a `findBy` query does by itself",

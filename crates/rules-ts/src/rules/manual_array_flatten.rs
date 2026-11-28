@@ -17,7 +17,7 @@ impl ManualArrayFlatten {
     pub(crate) fn new() -> Self {
         Self(info(
             "manual-array-flatten",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "an array of arrays is flattened with `concat` and spread or `apply`, where `flat()` does it",

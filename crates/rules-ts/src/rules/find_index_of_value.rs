@@ -16,7 +16,7 @@ impl FindIndexOfValue {
     pub(crate) fn new() -> Self {
         Self(info(
             "find-index-of-value",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "`findIndex` is given a callback that only compares with a value, which `indexOf` does",

@@ -15,7 +15,7 @@ impl InvisibleLineEndSpaces {
     pub(crate) fn new() -> Self {
         Self(info(
             "invisible-line-end-spaces",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "a line ends with spaces or tabs",

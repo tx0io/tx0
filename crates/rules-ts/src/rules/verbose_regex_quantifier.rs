@@ -14,7 +14,7 @@ impl VerboseRegexQuantifier {
     pub(crate) fn new() -> Self {
         Self(info(
             "verbose-regex-quantifier",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a pattern writes a quantifier or class the long way, as `{0,}`, `{1,}`, `{0,1}` or `[0-9]`",

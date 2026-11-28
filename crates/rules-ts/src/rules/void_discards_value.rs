@@ -16,7 +16,7 @@ impl VoidDiscardsValue {
     pub(crate) fn new() -> Self {
         Self(info(
             "void-discards-value",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "the `void` operator discards the value of an expression",

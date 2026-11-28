@@ -13,7 +13,7 @@ impl NoNewlineAtEnd {
     pub(crate) fn new() -> Self {
         Self(info(
             "no-newline-at-end",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "the file does not end with a line break",

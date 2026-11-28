@@ -17,7 +17,7 @@ impl PrefixTestByHand {
     pub(crate) fn new() -> Self {
         Self(info(
             "prefix-test-by-hand",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a string is tested for a prefix with `indexOf(...) === 0` or a slice, where `startsWith` says it directly",

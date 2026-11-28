@@ -6,7 +6,7 @@ use super::info;
 
 /// Some teams avoid `?:` because nested or long conditional expressions are hard to read,
 /// and an `if` statement shows the branches on lines of their own. This is a convention,
-/// which is why the rule is strict.
+/// which is why the rule is only in the `all` tier.
 ///
 /// Reported are all conditional expressions.
 pub(crate) struct UsesTernary(RuleInfo);
@@ -15,7 +15,7 @@ impl UsesTernary {
     pub(crate) fn new() -> Self {
         Self(info(
             "uses-ternary",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a value is chosen with the conditional operator `?:`",

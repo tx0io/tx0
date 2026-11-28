@@ -14,7 +14,7 @@ impl InterfaceWithOnlyCallSignature {
     pub(crate) fn new() -> Self {
         Self(info(
             "interface-with-only-call-signature",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "an interface declares only a call signature, which a function type says directly",

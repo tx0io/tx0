@@ -17,7 +17,7 @@ impl LodashNativeEquivalent {
     pub(crate) fn new() -> Self {
         Self(info(
             "lodash-native-equivalent",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a Lodash or Underscore function is called where a built-in method of the language does the same",

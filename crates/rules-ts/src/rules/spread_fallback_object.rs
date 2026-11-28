@@ -16,7 +16,7 @@ impl SpreadFallbackObject {
     pub(crate) fn new() -> Self {
         Self(info(
             "spread-fallback-object",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "an object spread falls back to `{}` with `||` or `??`, which spreading `null` or `undefined` does by itself",

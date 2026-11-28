@@ -15,7 +15,7 @@ impl CrowdedLine {
     pub(crate) fn new() -> Self {
         Self(info(
             "crowded-line",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "two statements are written on the same line",

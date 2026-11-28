@@ -16,7 +16,7 @@ impl RoleRepeatsImplicit {
     pub(crate) fn new() -> Self {
         Self(info(
             "role-repeats-implicit",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "an element is given the role that it has already",

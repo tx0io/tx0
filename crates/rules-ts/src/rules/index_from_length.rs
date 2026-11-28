@@ -16,7 +16,7 @@ impl IndexFromLength {
     pub(crate) fn new() -> Self {
         Self(info(
             "index-from-length",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "an element is read at `length - n` of the same array, where `at(-n)` says it",

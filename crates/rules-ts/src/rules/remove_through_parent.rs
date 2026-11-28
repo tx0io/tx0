@@ -16,7 +16,7 @@ impl RemoveThroughParent {
     pub(crate) fn new() -> Self {
         Self(info(
             "remove-through-parent",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a node is removed with `node.parentNode.removeChild(node)` where `node.remove()` does it",

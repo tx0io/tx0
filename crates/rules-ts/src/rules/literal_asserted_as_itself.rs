@@ -16,7 +16,7 @@ impl LiteralAssertedAsItself {
     pub(crate) fn new() -> Self {
         Self(info(
             "literal-asserted-as-itself",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a literal is asserted to its own literal type, as `\"a\" as \"a\"`, where `as const` says the same",

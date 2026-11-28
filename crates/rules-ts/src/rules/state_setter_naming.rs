@@ -14,7 +14,7 @@ impl StateSetterNaming {
     pub(crate) fn new() -> Self {
         Self(info(
             "state-setter-naming",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "the setter of a `useState` pair is not named after its state, as `value` and `setValue`",

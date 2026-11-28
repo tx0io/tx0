@@ -16,7 +16,7 @@ impl MatchUsedAsBoolean {
     pub(crate) fn new() -> Self {
         Self(info(
             "match-used-as-boolean",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "the result of `match` or `exec` is only tested for being truthy, where `test` says that directly",

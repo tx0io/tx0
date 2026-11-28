@@ -20,7 +20,7 @@ impl AsiDependentStatement {
     pub(crate) fn new() -> Self {
         Self(info(
             "asi-dependent-statement",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "a statement ends without a semicolon and relies on automatic semicolon insertion",

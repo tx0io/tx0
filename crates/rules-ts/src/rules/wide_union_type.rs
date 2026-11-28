@@ -16,7 +16,7 @@ impl WideUnionType {
     pub(crate) fn new() -> Self {
         let mut info = info(
             "wide-union-type",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["maintainability"],
             "a union type lists more members than the configured maximum",

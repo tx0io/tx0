@@ -17,7 +17,7 @@ impl MethodTakenFromLiteral {
     pub(crate) fn new() -> Self {
         Self(info(
             "method-taken-from-literal",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a method is borrowed from a new literal, as `[].slice.call(...)`, instead of from its prototype",

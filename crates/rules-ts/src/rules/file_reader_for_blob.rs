@@ -15,7 +15,7 @@ impl FileReaderForBlob {
     pub(crate) fn new() -> Self {
         Self(info(
             "file-reader-for-blob",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a `FileReader` reads a blob through events where `blob.text()` or `arrayBuffer()` returns a promise",

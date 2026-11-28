@@ -16,7 +16,7 @@ impl PropertyCopiedToSameName {
     pub(crate) fn new() -> Self {
         Self(info(
             "property-copied-to-same-name",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a variable is declared with the value of a property of the same name, which destructuring writes once",

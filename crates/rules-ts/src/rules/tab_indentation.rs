@@ -5,7 +5,7 @@ use super::info;
 
 /// Tabs are shown with different widths by different editors and tools, so code indented
 /// with them, or with a mix of tabs and spaces, lines up differently for each reader.
-/// This is a convention, which is why the rule is strict.
+/// This is a convention, which is why the rule is only in the `all` tier.
 ///
 /// Reported is the first line of code of a file whose indentation contains a tab, with the
 /// number of such lines; comment lines are left alone.
@@ -15,7 +15,7 @@ impl TabIndentation {
     pub(crate) fn new() -> Self {
         Self(info(
             "tab-indentation",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "a line is indented with tab characters",

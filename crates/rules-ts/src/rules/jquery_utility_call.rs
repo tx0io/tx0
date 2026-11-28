@@ -16,7 +16,7 @@ impl JqueryUtilityCall {
     pub(crate) fn new() -> Self {
         Self(info(
             "jquery-utility-call",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a jQuery helper is called for what the language does built in, as `$.each`, `$.trim` or `$.isArray`",

@@ -15,7 +15,7 @@ impl ContinueStatement {
     pub(crate) fn new() -> Self {
         Self(info(
             "continue-statement",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a loop skips the rest of an iteration with `continue`",
