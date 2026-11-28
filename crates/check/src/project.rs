@@ -23,7 +23,7 @@ use tx0_rule::{Analysis, LanguagePack};
 use crate::{Checker, Request};
 
 const SUMMARY_DOMAIN: &str = "tx0 check summary v1";
-const OUTCOME_DOMAIN: &str = "tx0 check second phase v1";
+const OUTCOME_DOMAIN: &str = "tx0 check second phase v2";
 
 /// Entries kept in memory before the memory starts over, as for analyses.
 const MEMORY_LIMIT: usize = 200_000;
@@ -226,7 +226,14 @@ fn gather(
                             continue;
                         }
                         let Ok(text) = fs::read_to_string(request.root.join(file.path)) else { continue };
-                        if let Some(summary) = tx0_rule::summarize(pack, file.path, &text) {
+                        // A pack that panics on the file has reported it in the first phase;
+                        // the file then has no summary.
+                        let summary = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                            tx0_rule::summarize(pack, file.path, &text)
+                        }))
+                        .ok()
+                        .flatten();
+                        if let Some(summary) = summary {
                             reparsed.fetch_add(1, Ordering::Relaxed);
                             let summary = Arc::new(summary);
                             remember_summary(checker, request, key, &summary);

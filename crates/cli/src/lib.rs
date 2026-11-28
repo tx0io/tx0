@@ -26,6 +26,7 @@ pub mod mcp;
 mod newcode;
 mod progress;
 mod quality;
+mod remote;
 mod report;
 mod reuse;
 mod suppress;
@@ -54,7 +55,9 @@ commands:
                          0 shows all
     --root DIR           the root of the tree; by default the nearest directory above
                          the first PATH with tx0.toml or .git
-  fix [PATH...]          apply the fixes that keep behaviour
+    --push               then push the findings of the tree to the tx0 server, as
+                         `tx0 push` does; takes its options too
+  fix [PATH...]         apply the fixes that keep behaviour
     --unsafe             also apply fixes that may change behaviour
     --finding ID         apply the fix of this finding only, safe or not; may be repeated
     --dry-run            write nothing
@@ -116,6 +119,18 @@ commands:
                          (such as 30s or 10m; 10m by default); `tx0` asks a running daemon
                          and works alone otherwise. TX0_DAEMON=1 starts one on demand,
                          TX0_DAEMON=0 never asks one
+  login [URL]            log in to a tx0 server (by default https://app.tx0.io) in the
+                         browser and keep the token in the system keychain
+    --no-browser         only print the address and the code
+  logout [URL]           revoke and forget the token of a server
+  whoami [URL]           show the account of the token
+  push [PATH]            send the findings of the last check to the tx0 server, as a delta
+                         when the server has the previous push; checks first if the tree
+                         changed since. Source code is sent only when both [server]
+                         snippets in tx0.toml and the server's policy allow it
+    --project ORG/NAME   the project on the server, instead of [server] project
+    --branch NAME        the branch, when git and CI do not say
+    --dry-run            print what would be sent and send nothing
   help                   show this text
 
 options:
@@ -286,9 +301,17 @@ fn command(args: &[&str], context: &Context, out: &mut dyn Write) -> Result<(), 
         ["check", rest @ ..] => {
             let mut rest = rest.to_vec();
             let options = report::Options::parse(&mut rest)?;
+            let push = if take_flag(&mut rest, "--push") {
+                Some(remote::PushOptions::parse(&mut rest)?)
+            } else {
+                None
+            };
             let root = take_text(&mut rest, "--root")?;
             let target = Target::find(&paths(&rest)?, root)?;
-            check::run(&target, &options, &context, out)
+            check::run(&target, &options, push.as_ref(), &context, out)
+        }
+        [command @ ("login" | "logout" | "whoami" | "push"), rest @ ..] => {
+            remote_command(command, rest, &context, out)
         }
         ["metrics", rest @ ..] => quality::metrics(rest, &context, out),
         ["coverage", rest @ ..] => coverage::run(rest, &context, out),
@@ -368,6 +391,25 @@ fn command(args: &[&str], context: &Context, out: &mut dyn Write) -> Result<(), 
         ["cache", rest @ ..] => cache(rest, &context, out),
         ["daemon", rest @ ..] => daemon_command(rest, &context),
         [command, ..] => Err(Error::Usage(format!("unknown command or arguments: {command}"))),
+    }
+}
+
+/// The commands that talk to a tx0 server.
+fn remote_command(command: &str, rest: &[&str], context: &Context, out: &mut dyn Write) -> Result<(), Error> {
+    let mut rest = rest.to_vec();
+    match command {
+        "login" => {
+            let browser = !take_flag(&mut rest, "--no-browser");
+            remote::login(one_arg(&rest)?, browser, out)
+        }
+        "logout" => remote::logout(one_arg(&rest)?, out),
+        "whoami" => remote::whoami(one_arg(&rest)?, out),
+        _ => {
+            let options = remote::PushOptions::parse(&mut rest)?;
+            let root = take_text(&mut rest, "--root")?;
+            let target = Target::find(&[], root.or(one_arg(&rest)?))?;
+            remote::push(&target, &options, context, out)
+        }
     }
 }
 
@@ -530,6 +572,15 @@ fn mcp_root(args: &[&str]) -> Result<PathBuf, Error> {
         )));
     }
     Ok(root)
+}
+
+/// The one optional argument of a command, such as a URL.
+fn one_arg<'a>(args: &[&'a str]) -> Result<Option<&'a str>, Error> {
+    match paths(args)?.as_slice() {
+        [] => Ok(None),
+        [arg] => Ok(Some(arg)),
+        _ => Err(Error::Usage("expected at most one argument".into())),
+    }
 }
 
 /// The one optional path of a command.

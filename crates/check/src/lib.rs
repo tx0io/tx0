@@ -797,9 +797,12 @@ impl Checker {
         };
         let rules = plan.rules(self);
         // The measures of the file come from the same parse and are cached beside the analysis.
-        // A file only overlays check has no language whose measures would count.
+        // A file only overlays check has no language whose measures would count. The summary
+        // serves only the rules of the second phase; without one among the file's rules it is
+        // not made, and made later from the file if another file needs it.
+        let wants_summary = summarize && pack_rules.iter().any(|(r, _)| r.project().is_some());
         let (analysis, measures, summary) = if plan.language.is_some() {
-            analyze_guarded_measured(pack, &rules, &entry.path, &text, &facts, view.as_ref(), summarize)
+            analyze_guarded_measured(pack, &rules, &entry.path, &text, &facts, view.as_ref(), wants_summary)
         } else {
             (analyze_guarded(pack, &rules, &entry.path, &text, &facts, None), None, None)
         };

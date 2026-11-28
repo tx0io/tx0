@@ -21,7 +21,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, Mutex};
 
 use tx0_config::{ParamValue, RuleInfo};
-use tx0_diagnostics::{Finding, Severity, Span, identity};
+use tx0_diagnostics::{Finding, Label, Severity, Span, identity};
 use tx0_fingerprint::{Fingerprint, StableHasher};
 
 use crate::encode::Reader;
@@ -59,6 +59,9 @@ pub enum DepKind {
     Aliased = 9,
     /// Everything other files can see of the file.
     Interface = 10,
+    /// The flow records with the key `name`, wherever they are: `path` is the file that
+    /// asked.
+    Flows = 11,
 }
 
 impl DepKind {
@@ -74,6 +77,7 @@ impl DepKind {
             8 => Self::Cycle,
             9 => Self::Aliased,
             10 => Self::Interface,
+            11 => Self::Flows,
             _ => return None,
         })
     }
@@ -96,6 +100,8 @@ pub struct Pending {
     pub anchor: u32,
     pub message: String,
     pub notes: Vec<String>,
+    /// Related places in the same file: anchors with what happens there.
+    pub labels: Vec<(u32, String)>,
 }
 
 /// What the rules of the second phase found in one file and what they read to find it.
@@ -339,9 +345,33 @@ impl<'a> ProjectContext<'a> {
         self.project.import_path(from, self.file)
     }
 
+    /// The flow records with this key in any file of the project, as file and index in
+    /// that file's summary.
+    pub fn flows(&mut self, key: &str) -> &'a [(u32, u32)] {
+        self.record(DepKind::Flows, self.file, 0, key);
+        self.project.flows(key)
+    }
+
+    /// The key, interface and local part of a flow record. Reading a record of another
+    /// file is covered by the dependency [`ProjectContext::flows`] records.
+    #[must_use]
+    pub fn flow(&self, file: u32, index: u32) -> Option<(&'a str, &'a [u8], &'a [u8])> {
+        let summary = self.project.summary(file);
+        let entry = summary.flows.get(index as usize)?;
+        Some((summary.flow_key(entry), summary.flow_interface(entry), summary.flow_local(entry)))
+    }
+
+    /// The fingerprint of everything the second phase can read of a file, for caches keyed
+    /// by content. Reading it records no dependency, so a rule must not let it change what
+    /// it reports.
+    #[must_use]
+    pub fn content_print(&self, file: u32) -> Fingerprint {
+        self.project.summary(file).print()
+    }
+
     /// Starts a finding at an anchor of the file being checked.
     pub fn report(&mut self, anchor: u32, message: impl Into<String>) -> PendingReport<'_, 'a> {
-        PendingReport { cx: self, anchor, message: message.into(), notes: Vec::new() }
+        PendingReport { cx: self, anchor, message: message.into(), notes: Vec::new(), labels: Vec::new() }
     }
 }
 
@@ -352,6 +382,7 @@ pub struct PendingReport<'c, 'a> {
     anchor: u32,
     message: String,
     notes: Vec<String>,
+    labels: Vec<(u32, String)>,
 }
 
 impl std::fmt::Debug for PendingReport<'_, '_> {
@@ -366,6 +397,12 @@ impl PendingReport<'_, '_> {
         self
     }
 
+    /// Adds a related place of the same file.
+    pub fn label(mut self, anchor: u32, message: impl Into<String>) -> Self {
+        self.labels.push((anchor, message.into()));
+        self
+    }
+
     pub fn emit(self) {
         let rule = self.cx.rule.id.clone();
         self.cx.findings.push(Pending {
@@ -373,6 +410,7 @@ impl PendingReport<'_, '_> {
             anchor: self.anchor,
             message: self.message,
             notes: self.notes,
+            labels: self.labels,
         });
     }
 }
@@ -455,7 +493,14 @@ pub fn render(
                 path: path.to_owned(),
                 span: Span::new(anchor.start, anchor.end),
                 message: pending.message.clone(),
-                labels: Vec::new(),
+                labels: pending
+                    .labels
+                    .iter()
+                    .filter_map(|(a, message)| {
+                        let a = summary.anchor(*a)?;
+                        Some(Label { span: Span::new(a.start, a.end), message: message.clone() })
+                    })
+                    .collect(),
                 notes: pending.notes.clone(),
                 fix: None,
                 identity: id,
@@ -464,6 +509,19 @@ pub fn render(
         ));
     }
     out
+}
+
+/// Where the flow records with a key are and what their interfaces say.
+fn flows_print(project: &Project, h: &mut StableHasher, key: &str) {
+    let found = project.flows(key);
+    h.write(&found.len());
+    for &(f, i) in found {
+        let s = project.summary(f);
+        h.write(&**project.path(f));
+        if let Some(entry) = s.flows.get(i as usize) {
+            h.write(s.flow_interface(entry));
+        }
+    }
 }
 
 /// See [`Project::dep_print`].
@@ -475,6 +533,10 @@ pub(crate) fn dep_print(project: &Project, dep: &DepKey) -> Fingerprint {
         return h.finish();
     };
     h.write(&1u8);
+    if dep.kind == DepKind::Flows {
+        flows_print(project, &mut h, &dep.name);
+        return h.finish();
+    }
     let summary = project.summary(file);
     let decl = (dep.index as usize) < summary.types.len();
     let t = TypeId { file, decl: dep.index };
@@ -554,6 +616,7 @@ pub(crate) fn dep_print(project: &Project, dep: &DepKey) -> Fingerprint {
         },
         DepKind::Aliased => h.write(&project.possibly_aliased(file)),
         DepKind::Interface => h.write(&summary.interface_print()),
+        DepKind::Flows => {}
     }
     h.finish()
 }
@@ -591,6 +654,11 @@ impl Outcome {
             for n in &f.notes {
                 text(&mut out, n);
             }
+            word(&mut out, f.labels.len());
+            for (a, m) in &f.labels {
+                word(&mut out, *a as usize);
+                text(&mut out, m);
+            }
         }
         out
     }
@@ -625,7 +693,13 @@ impl Outcome {
             for _ in 0..k {
                 notes.push(text(&mut r)?);
             }
-            findings.push(Pending { rule, anchor, message, notes });
+            let k = r.u32()? as usize;
+            let mut labels = Vec::with_capacity(k.min(64));
+            for _ in 0..k {
+                let a = r.u32()?;
+                labels.push((a, text(&mut r)?));
+            }
+            findings.push(Pending { rule, anchor, message, notes, labels });
         }
         r.done().then_some(Self { deps, findings })
     }
