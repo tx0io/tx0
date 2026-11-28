@@ -22,7 +22,7 @@ impl SlotsConflict {
     pub(crate) fn new() -> Self {
         Self(info(
             "slots-conflict",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "a name in `__slots__` is also a class attribute, and defining the class raises `ValueError`",

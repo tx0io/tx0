@@ -21,7 +21,7 @@ impl DuplicateDictKey {
     pub(crate) fn new() -> Self {
         Self(info(
             "duplicate-dict-key",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "a dict display gives the same key twice",

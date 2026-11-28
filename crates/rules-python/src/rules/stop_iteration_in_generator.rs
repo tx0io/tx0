@@ -16,7 +16,7 @@ impl StopIterationInGenerator {
     pub(crate) fn new() -> Self {
         Self(info(
             "stop-iteration-in-generator",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "a generator raises `StopIteration`, which Python turns into `RuntimeError`",

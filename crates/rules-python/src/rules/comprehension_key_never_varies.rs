@@ -14,7 +14,7 @@ impl ComprehensionKeyNeverVaries {
     pub(crate) fn new() -> Self {
         Self(info(
             "comprehension-key-never-varies",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "a dict comprehension uses the same literal key for every element",

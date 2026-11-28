@@ -23,7 +23,7 @@ impl SelfAssignment {
     pub(crate) fn new() -> Self {
         Self(info(
             "self-assignment",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "an assignment stores a name's value back into the same name",

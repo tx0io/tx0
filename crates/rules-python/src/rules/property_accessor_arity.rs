@@ -19,7 +19,7 @@ impl PropertyAccessorArity {
     pub(crate) fn new() -> Self {
         Self(info(
             "property-accessor-arity",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "a property accessor takes the wrong arguments, or its getter returns nothing",
