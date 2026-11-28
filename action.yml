@@ -34,6 +34,17 @@ inputs:
   token:
     description: The token for the GitHub API, used to find the newest release when only pre-releases exist
     default: ${{ github.token }}
+  server-url:
+    description: >-
+      A tx0 server, such as https://app.tx0.io. With `server-token`, the findings of the whole
+      tree are pushed to it after the check.
+    default: ""
+  server-token:
+    description: A CI token of the project on the tx0 server; keep it in a secret
+    default: ""
+  server-project:
+    description: The project on the server, `org/name`, when tx0.toml does not name it
+    default: ""
 
 outputs:
   version:
@@ -198,6 +209,23 @@ runs:
         code=$?
         [ "$code" = 0 ] && [ "$sarif_code" -ge 2 ] && code=$sarif_code
         echo "code=$code" >> "$GITHUB_OUTPUT"
+
+    # Pull requests from forks get no secrets, so there is no token and nothing is pushed.
+    - id: push
+      if: >-
+        always() && inputs.server-url != '' && inputs.server-token != '' &&
+        (steps.check.outputs.code == '0' || steps.check.outputs.code == '1')
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        TX0_SERVER: ${{ inputs.server-url }}
+        TX0_TOKEN: ${{ inputs.server-token }}
+        PROJECT: ${{ inputs.server-project }}
+      run: |
+        # Send the findings of the whole tree to the tx0 server
+        set --
+        [ -n "$PROJECT" ] && set -- --project "$PROJECT"
+        tx0 push "$@"
 
     - if: always() && inputs.cache == 'true' && steps.setup.outputs.version != '' && steps.restore.outputs.cache-hit != 'true'
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

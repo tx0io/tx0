@@ -24,6 +24,7 @@ tx0-store.workspace = true
 tx0-fingerprint.workspace = true
 tx0-index.workspace = true
 tx0-json.workspace = true
+tx0-net.workspace = true
 tx0-quality.workspace = true
 tx0-rpc.workspace = true
 tx0-rule.workspace = true

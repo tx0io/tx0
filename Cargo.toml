@@ -12,6 +12,9 @@ publish = false
 
 [workspace.dependencies]
 blake3 = "1.8"
+ring = { version = "0.17.14", default-features = false }
+rustls = { version = "0.23.46", default-features = false, features = ["ring", "std", "tls12"] }
+webpki-roots = "1.0.12"
 tx0-c = { path = "crates/lang-c" }
 tx0-c-preprocess = { path = "crates/c-preprocess" }
 tx0-c-rules = { path = "crates/rules-c" }
@@ -26,6 +29,7 @@ tx0-go = { path = "crates/lang-go" }
 tx0-go-rules = { path = "crates/rules-go" }
 tx0-index = { path = "crates/index" }
 tx0-metrics = { path = "crates/metrics" }
+tx0-net = { path = "crates/net" }
 tx0-quality = { path = "crates/quality" }
 tx0-ir = { path = "crates/ir" }
 tx0-java = { path = "crates/lang-java" }

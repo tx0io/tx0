@@ -326,6 +326,29 @@ if x <= x {
 A suppression needs a reason. One that has expired or no longer matches anything is
 reported itself.
 
+## Team server
+
+Checks run on your machine and in CI. A tx0 server collects their reports for a team: the
+state of each branch and pull request, the history of findings, and the review of findings
+in a web console. `tx0` sends it reports and never source code, unless both the project's
+policy on the server and `tx0.toml` allow excerpts.
+
+```sh
+tx0 login https://app.tx0.io    # in the browser; the token goes to the system keychain
+tx0 push --dry-run              # what would be sent
+tx0 check --push                # check, then send the findings
+```
+
+```toml
+[server]
+url = "https://app.tx0.io"
+project = "acme/payments"
+```
+
+A push after a commit is usually a delta of a few findings against the previous push. CI
+sets `TX0_SERVER` and `TX0_TOKEN`, or the GitHub Action takes `server-url` and
+`server-token`. [docs/server.md](docs/server.md) describes what is sent and how.
+
 ## Metrics
 
 `tx0 metrics` reports lines of code, comment lines, complexity, a nesting-weighted
@@ -391,8 +414,8 @@ other work; `tx0 --timings ui` prints them for your own trees when it ends.
 - **Open to extension.** Languages, rules, library models and presets are packages. Anyone
   can write and publish them.
 - **Built here.** The parsers, the engine, the formats and the test harness are written in
-  this repository. Outside code is limited to reference implementations of cryptographic
-  primitives ([dependencies.toml](dependencies.toml)).
+  this repository. Outside code is limited to cryptography: reference implementations of
+  primitives, and TLS for talking to a tx0 server ([dependencies.toml](dependencies.toml)).
 
 ## Repository layout
 
@@ -418,6 +441,7 @@ other work; `tx0 --timings ui` prints them for your own trees when it ends.
 | [`tx0-query-reference`](crates/query-reference) | The single-threaded engine, kept as the reference the parallel one is tested against |
 | [`tx0-format`](crates/format) | Versioned binary format for artifacts, read without copying and validated once |
 | [`tx0-json`](crates/json) | Strict JSON reader and byte-stable writer |
+| [`tx0-net`](crates/net) | A small HTTP/1.1 client over TLS, and the digests and signatures of reports |
 | [`tx0-rpc`](crates/rpc) | JSON-RPC 2.0 messages, framed for language servers and for tool servers |
 | [`tx0-toml`](crates/toml) | Strict TOML 1.0 reader with located errors, and a canonical writer |
 | [`tx0-fingerprint`](crates/fingerprint) | BLAKE3 fingerprints in named domains, and a fixed encoding for hashing values |

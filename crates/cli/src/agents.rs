@@ -119,7 +119,7 @@ pub(crate) fn hook(
     }
     let tree = Tree::open(&target.root, &rules, context, None)?;
     let checked = tree.check(&scope)?;
-    last::save(&State::for_root(&tree.root, context)?.last, &checked);
+    last::save(&State::for_root(&tree.root, context)?.last, &checked, &tree.config_digest);
     let base = changes::at_head(&tree, &scope);
     let new: Vec<usize> = (0..checked.all.len()).filter(|&i| base.is_new(&checked.all[i])).collect();
     if new.is_empty() {

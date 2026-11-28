@@ -3,7 +3,7 @@ use std::fmt;
 
 use tx0_toml::{Document, Item, Position, Value};
 
-use crate::{Catalog, Conditions, CoverageReports, Duplicates, ParamValue, Tier, closest};
+use crate::{Catalog, Conditions, CoverageReports, Duplicates, ParamValue, Server, Tier, closest};
 
 /// How a finding is reported, or that the rule does not run.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -126,6 +126,8 @@ pub struct Config {
     pub duplicates: Duplicates,
     /// Coverage reports, from `[coverage]`.
     pub coverage: CoverageReports,
+    /// The tx0 server reports are pushed to, from `[server]`.
+    pub server: Server,
     pub rules: Vec<RuleSetting>,
     pub overrides: Vec<Override>,
 }
@@ -141,6 +143,7 @@ impl Default for Config {
             gate: Gate::default(),
             duplicates: Duplicates::default(),
             coverage: CoverageReports::default(),
+            server: Server::default(),
             rules: Vec::new(),
             overrides: Vec::new(),
         }
@@ -189,8 +192,18 @@ impl From<tx0_toml::Error> for ConfigError {
     }
 }
 
-const TOP_LEVEL: [&str; 9] =
-    ["tier", "presets", "exclude", "baseline", "gate", "duplicates", "coverage", "rules", "overrides"];
+const TOP_LEVEL: [&str; 10] = [
+    "tier",
+    "presets",
+    "exclude",
+    "baseline",
+    "gate",
+    "duplicates",
+    "coverage",
+    "server",
+    "rules",
+    "overrides",
+];
 const GATE_KEYS: [&str; 6] = ["errors", "warnings", "notes", "findings", "new", "overall"];
 const OVERRIDE_KEYS: [&str; 2] = ["paths", "rules"];
 
@@ -304,6 +317,9 @@ fn read(document: &Document, errors: &mut Vec<ConfigError>) -> Config {
     }
     if let Ok(Some(item)) = root.optional("coverage") {
         config.coverage = crate::quality::coverage(&item, errors);
+    }
+    if let Ok(Some(item)) = root.optional("server") {
+        config.server = crate::server::server(&item, errors);
     }
     if let Ok(Some(item)) = root.optional("rules") {
         config.rules = rule_settings(&item, errors);
