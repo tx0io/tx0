@@ -18,7 +18,7 @@ impl MethodNamedLikeClass {
     pub(crate) fn new() -> Self {
         Self(info(
             "method-named-like-class",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "a `void` method is named like its class, so it is not the constructor it looks like",

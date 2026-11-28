@@ -19,7 +19,7 @@ impl ZeroCoreThreads {
     pub(crate) fn new() -> Self {
         Self(info(
             "zero-core-threads",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug", "concurrency"],
             "a scheduled executor is built with a core pool size of 0, so its delayed tasks lack a thread",

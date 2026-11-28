@@ -23,7 +23,7 @@ impl NullIntoNonNull {
     pub(crate) fn new() -> Self {
         Self(info(
             "null-into-non-null",
-            Tier::Default,
+            Tier::Recommended,
             Level::Error,
             &["bug"],
             "null is assigned to, or returned from, something annotated as never null",

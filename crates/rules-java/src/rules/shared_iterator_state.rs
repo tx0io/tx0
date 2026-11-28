@@ -18,7 +18,7 @@ impl SharedIteratorState {
     pub(crate) fn new() -> Self {
         Self(info(
             "shared-iterator-state",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "each call of `iterator()` hands out the same object, so all loops share one position",

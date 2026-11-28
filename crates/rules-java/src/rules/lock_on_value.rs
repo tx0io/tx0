@@ -18,7 +18,7 @@ impl LockOnValue {
     pub(crate) fn new() -> Self {
         Self(info(
             "lock-on-value",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug", "concurrency"],
             "a `synchronized` block locks a string or a boxed primitive, which other code may share",

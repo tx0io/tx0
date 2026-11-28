@@ -19,7 +19,7 @@ impl StraySemicolonBody {
     pub(crate) fn new() -> Self {
         Self(info(
             "stray-semicolon-body",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "the body of an `if`, `else` or loop is a lone `;` right after its head",

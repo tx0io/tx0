@@ -21,7 +21,7 @@ impl FinalProxiedClass {
     pub(crate) fn new() -> Self {
         Self(info(
             "final-proxied-class",
-            Tier::Default,
+            Tier::Recommended,
             Level::Error,
             &["bug"],
             "a class that the framework subclasses at run time is final, or an entity has final methods",

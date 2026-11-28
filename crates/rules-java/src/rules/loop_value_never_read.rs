@@ -26,7 +26,7 @@ impl LoopValueNeverRead {
     pub(crate) fn new() -> Self {
         Self(info(
             "loop-value-never-read",
-            Tier::Default,
+            Tier::Recommended,
             Level::Warning,
             &["smell"],
             "a variable is updated on each pass of a loop, but only its own updates ever read it",

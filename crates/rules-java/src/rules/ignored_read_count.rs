@@ -21,7 +21,7 @@ impl IgnoredReadCount {
     pub(crate) fn new() -> Self {
         Self(info(
             "ignored-read-count",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug", "cwe-252"],
             "the count returned by reading into an array is dropped, so partial reads go unnoticed",

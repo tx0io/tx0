@@ -22,7 +22,7 @@ impl ValueBasedIdentity {
     pub(crate) fn new() -> Self {
         Self(info(
             "value-based-identity",
-            Tier::Default,
+            Tier::Strict,
             Level::Error,
             &["bug"],
             "values of a value-based class such as LocalDate or Optional are compared with == or !=",

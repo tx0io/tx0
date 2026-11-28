@@ -20,7 +20,7 @@ impl OverwrittenEntry {
     pub(crate) fn new() -> Self {
         Self(info(
             "overwritten-entry",
-            Tier::Default,
+            Tier::Recommended,
             Level::Warning,
             &["bug"],
             "a map entry or array element is written twice in a row, losing the first value",
