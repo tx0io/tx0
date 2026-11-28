@@ -1,7 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{BINARY_EXPR, CALL_EXPR, FSTRING, PERCENT, STRING_LIT};
 use tx0_rule::{Context, Rule, Triggers};
-use tx0_syntax::SyntaxNode;
 
 use crate::api::{arguments, is_logger, method_call};
 use crate::scope::Scopes;

@@ -3,7 +3,7 @@ use tx0_csharp::kind::{BINARY_EXPR, LITERAL, REAL_LITERAL};
 use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxNode;
 
-use crate::syntax::{one_line, operation, unparen};
+use crate::syntax::{operation, snippet, unparen};
 use crate::types::type_of;
 
 use super::info;
@@ -55,7 +55,7 @@ impl Rule for FloatingPointEquality {
             };
             let _ = literal;
             if matches!(type_of(value).as_deref(), Some("double" | "float")) {
-                let shown = one_line(cx, expr);
+                let shown = snippet(expr);
                 cx.report(expr, format!("`{shown}` compares a floating-point value exactly")).emit();
             }
         }

@@ -1,7 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{CALL_EXPR, CLASS_DEF, EXCEPT_CLAUSE, FUNCTION_DEF, LAMBDA_EXPR};
 use tx0_rule::{Context, Rule, Triggers};
-use tx0_syntax::SyntaxNode;
 
 use crate::api::{has_unpacked_keywords, is_logger, keyword, method_call};
 use crate::scope::Scopes;

@@ -11,7 +11,6 @@ use tx0_cpp::kind::{
     STMT_EXPR, STRING_CONCAT, STRING_LITERAL, SWITCH_STMT, TOKEN_TREE, TRANSLATION_UNIT, UNDEF_DIRECTIVE,
     WARNING_DIRECTIVE, WHILE_STMT,
 };
-use tx0_rule::Context;
 use tx0_syntax::{Element, SyntaxKind, SyntaxNode, SyntaxToken, shape};
 
 pub(crate) use tx0_syntax::shape::same_tokens;

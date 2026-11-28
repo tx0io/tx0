@@ -2,7 +2,6 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::{Applicability, Edit, Span};
 use tx0_python::kind::{CALL_EXPR, IDENT};
 use tx0_rule::{Context, Rule, Triggers};
-use tx0_syntax::SyntaxNode;
 
 use crate::api::{is_logger, method_call};
 use crate::scope::Scopes;
