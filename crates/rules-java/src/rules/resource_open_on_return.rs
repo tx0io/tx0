@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_dataflow::{Analysis, Direction, Lattice, Limits, solve};
-use tx0_ir::{BlockId, Body, Call, Callee, EdgeKind, Inst, OpKind, Span, Terminator, ValueId};
+use tx0_ir::{BlockId, Body, Call, Callee, EdgeKind, Inst, OpKind, Pooled, Span, Terminator, ValueId};
 use tx0_java::kind::{CLASS_TYPE, NEW_EXPR, RETURN_STMT};
 use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxTree;
@@ -136,7 +136,7 @@ struct Site {
 /// What kind of resource a call creates, if any, from its syntax.
 fn creates(
     body: &Body,
-    call: &Call,
+    call: &Call<Pooled>,
     span: Span,
     tree: &SyntaxTree,
     scopes: &Scopes<'_>,
@@ -157,13 +157,14 @@ fn creates(
         if !list.iter().any(|q| names_type(scopes, ty, q)) {
             return None;
         }
-        let object = *call.args.first()?;
-        return Some((opened, object, if opened { None } else { call.args.get(1).copied() }));
+        let args = body.list(call.args);
+        let object = *args.first()?;
+        return Some((opened, object, if opened { None } else { args.get(1).copied() }));
     }
     let (class, method) = name.rsplit_once('.')?;
     let class = class.rsplit('.').next().unwrap_or(class);
     if FACTORIES.contains(&(class, method)) {
-        return Some((true, *call.dsts.first()?, None));
+        return Some((true, *body.list(call.dsts).first()?, None));
     }
     None
 }
@@ -183,11 +184,12 @@ struct Resources {
     io: Vec<BlockId>,
 }
 
-fn calls(body: &Body) -> impl Iterator<Item = (BlockId, Option<usize>, &Call, Span)> {
+fn calls(body: &Body) -> impl Iterator<Item = (BlockId, Option<usize>, &Call<Pooled>, Span)> {
     body.block_ids().flat_map(move |id| {
         let block = body.block(id);
-        let insts = block.insts.iter().enumerate().filter_map(move |(i, inst)| match inst {
-            Inst::Call(call) => Some((id, Some(i), call, block.spans[i])),
+        let spans = body.spans_of(id);
+        let insts = body.insts_of(id).iter().enumerate().filter_map(move |(i, inst)| match inst {
+            Inst::Call(call) => Some((id, Some(i), call, spans[i])),
             _ => None,
         });
         let term = match &block.term {
@@ -235,9 +237,9 @@ fn resources(body: &Body, tree: &SyntaxTree, scopes: &Scopes<'_>) -> Option<Reso
         let mut changed = false;
         for id in body.block_ids() {
             for (edge, kind) in body.block(id).term.edges() {
-                let params = &body.block(edge.block).params;
+                let params = body.params_of(edge.block);
                 let offset = usize::from(kind == EdgeKind::Unwind);
-                for (i, arg) in edge.args.iter().enumerate() {
+                for (i, arg) in body.list(edge.args).iter().enumerate() {
                     let Some(groups) = holds.get(arg).cloned() else { continue };
                     let Some(&param) = params.get(i + offset) else { continue };
                     let entry = holds.entry(param).or_default();
@@ -276,7 +278,7 @@ fn resources(body: &Body, tree: &SyntaxTree, scopes: &Scopes<'_>) -> Option<Reso
             }
         }
         let is_wrapper_site = sites.iter().any(|s| s.block == block && s.inst == inst && s.wraps.is_some());
-        for (i, &arg) in call.args.iter().enumerate() {
+        for (i, &arg) in body.list(call.args).iter().enumerate() {
             let own = sites.iter().any(|s| s.block == block && s.inst == inst && s.value == arg && i == 0);
             let wrapped_here = is_wrapper_site && i == 1 && wrapped.contains(&arg);
             if !own && !wrapped_here {
@@ -285,15 +287,15 @@ fn resources(body: &Body, tree: &SyntaxTree, scopes: &Scopes<'_>) -> Option<Reso
         }
     }
     for block in &body.blocks {
-        for inst in &block.insts {
+        for inst in &body.insts[block.range()] {
             match inst {
                 Inst::Store { value, .. } => escape(*value, &mut escaped),
                 Inst::Op { op: OpKind::Eq | OpKind::Ne, .. } | Inst::Load { .. } | Inst::Call(_) => {}
-                other => other.uses(|v| escape(v, &mut escaped)),
+                other => body.uses(other, |v| escape(v, &mut escaped)),
             }
         }
         if let Terminator::Return(values) = &block.term {
-            for &v in values {
+            for &v in body.list(*values) {
                 escape(v, &mut escaped);
             }
         }
@@ -369,7 +371,7 @@ impl Analysis for Tracking<'_> {
     }
 
     fn transfer_block(&self, body: &Body, block: BlockId, state: &mut Open) {
-        for (i, inst) in body.block(block).insts.iter().enumerate() {
+        for (i, inst) in body.insts_of(block).iter().enumerate() {
             if matches!(inst, Inst::Call(_)) {
                 self.step(block, Some(i), state);
             }
@@ -398,7 +400,7 @@ impl Analysis for Tracking<'_> {
             Terminator::Branch { cond, .. } => {
                 if let Some(Inst::Op { op, args, .. }) = body.def_inst(*cond)
                     && matches!(op, OpKind::Eq | OpKind::Ne)
-                    && let [a, b] = args.as_slice()
+                    && let [a, b] = body.list(*args)
                 {
                     // On the side where the value equals something that is not the same
                     // resource, as `null` or `System.in`, what it may hold was not opened.

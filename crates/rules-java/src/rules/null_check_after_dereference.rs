@@ -68,7 +68,7 @@ impl Rule for NullCheckAfterDereference {
                     };
                     let null = |v: &ValueId| body.constant(*v) == Some(&Constant::Null);
                     // A copy that compares `null` with itself has dereferenced nothing.
-                    let checked = match args.as_slice() {
+                    let checked = match body.list(*args) {
                         [a, b] if null(b) => *a,
                         [a, b] if null(a) => *b,
                         _ => return None,
@@ -81,10 +81,9 @@ impl Rule for NullCheckAfterDereference {
             }
             let mut derefs: Vec<(ValueId, BlockId, Span)> = Vec::new();
             for id in body.block_ids() {
-                let block = body.block(id);
-                for (i, inst) in block.insts.iter().enumerate() {
-                    if let Some(base) = dereferenced(inst) {
-                        derefs.push((base, id, block.spans[i]));
+                for (i, inst) in body.insts_of(id).iter().enumerate() {
+                    if let Some(base) = dereferenced(body, inst) {
+                        derefs.push((base, id, body.spans_of(id)[i]));
                     }
                 }
             }
