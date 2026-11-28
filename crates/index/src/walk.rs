@@ -27,11 +27,15 @@ pub struct Options {
     /// `None` for every file. A full refresh reads and hashes only these; the others are
     /// told apart by their metadata (see [`crate::Index::refresh_with`]).
     pub relevant: Option<fn(&str) -> bool>,
+    /// Leave the relevant files that need reading to the caller, which reads them anyway:
+    /// they get the metadata fingerprint (see [`crate::metadata_fingerprint`]), and the caller
+    /// hashes what it reads and records it with [`crate::Index::record_content`].
+    pub hash_later: bool,
 }
 
 impl Default for Options {
     fn default() -> Self {
-        Self { ignore_files: true, threads: parallelism().min(32), relevant: None }
+        Self { ignore_files: true, threads: parallelism().min(32), relevant: None, hash_later: false }
     }
 }
 

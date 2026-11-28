@@ -176,7 +176,9 @@ impl Index {
                 // then a change within the same clock tick would go unseen.
                 _ => relevant || !settled(&stat, scanned_at_ns),
             };
-            paired.push((path, stat, previous, read));
+            // A file that matters and needs reading is left to the caller when it asks.
+            let later = read && relevant && options.hash_later;
+            paired.push((path, stat, previous, read && !later, later));
         }
         changes.removed.extend(self.entries[next_old..].iter().map(|e| e.path.clone()));
 
@@ -187,8 +189,18 @@ impl Index {
         // Nothing can fail from here on, so the old entries can be moved instead of copied.
         let mut old: Vec<Option<Entry>> = std::mem::take(&mut self.entries).into_iter().map(Some).collect();
         let mut entries = Vec::with_capacity(paired.len());
-        for (path, stat, previous, needs_read) in paired {
+        for (path, stat, previous, needs_read, later) in paired {
             let previous = previous.and_then(|i| old[i].take());
+            if later {
+                let content = metadata_fingerprint(&path, &stat);
+                match previous {
+                    Some(previous) if previous.content == content => changes.unchanged += 1,
+                    Some(_) => changes.modified.push(path.clone()),
+                    None => changes.added.push(path.clone()),
+                }
+                entries.push(Entry { path, stat, content });
+                continue;
+            }
             if !needs_read {
                 match previous {
                     // Unchanged metadata keeps whatever was recorded, read or not.
@@ -228,6 +240,19 @@ impl Index {
         self.entries = entries;
         self.scanned_at_ns = scanned_at_ns;
         Ok(changes)
+    }
+
+    /// Records the content fingerprint of a file that a refresh with
+    /// [`Options::hash_later`] left unhashed, if its entry is still the one left: same
+    /// metadata, metadata fingerprint. Returns whether the entry changed.
+    pub fn record_content(&mut self, path: &str, content: Fingerprint) -> bool {
+        let Ok(i) = self.entries.binary_search_by(|e| e.path.as_str().cmp(path)) else { return false };
+        let entry = &mut self.entries[i];
+        if entry.content != metadata_fingerprint(&entry.path, &entry.stat) || entry.content == content {
+            return false;
+        }
+        entry.content = content;
+        true
     }
 
     /// Brings the entries for the given files up to date, and nothing else. This is what

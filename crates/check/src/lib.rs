@@ -544,6 +544,7 @@ impl Checker {
         weight
     }
 
+    #[allow(clippy::too_many_lines, reason = "the lookup and the analysis share what was read")]
     fn check_one(
         &self,
         request: &Request<'_>,
@@ -564,17 +565,25 @@ impl Checker {
         let environment = environments[at].as_deref().filter(|e| e.covers(&entry.path));
         let mut text = None;
         let mut view = None;
-        if let Some(environment) = environment {
+        // An entry the index left for the check to hash (see `tx0_index::Options::hash_later`)
+        // is hashed here, from the text that is read for the analysis anyway, so that each
+        // file is read once.
+        let unhashed = entry.content == tx0_index::metadata_fingerprint(&entry.path, &entry.stat);
+        if environment.is_some() || unhashed {
             match read_text(request, entry)? {
-                Read::Text(t) => {
-                    view = environment.view(&entry.path, &t);
-                    text = Some(t);
-                }
+                Read::Text(t) => text = Some(t),
                 Read::Gone => return Ok(None),
                 Read::Unreadable => return Ok(Some(FileOutcome::unreadable(entry))),
             }
         }
-        let key = cache_key(request, pack, &entry.path, entry.content, view.as_ref(), selection.key, &facts);
+        if let (Some(environment), Some(text)) = (environment, &text) {
+            view = environment.view(&entry.path, text);
+        }
+        let indexed = match &text {
+            Some(text) if unhashed => content_fingerprint(text.as_bytes()),
+            _ => entry.content,
+        };
+        let key = cache_key(request, pack, &entry.path, indexed, view.as_ref(), selection.key, &facts);
         let pack_index = self.packs.iter().position(|p| std::ptr::eq(p, pack)).unwrap_or(0);
         let input = |content: Fingerprint, summary| {
             pack.summarize.map(|_| project::Input {
@@ -597,8 +606,8 @@ impl Checker {
                 cached: true,
                 unreadable: false,
                 analysis: Some(analysis),
-                content: entry.content,
-                project: input(entry.content, None),
+                content: indexed,
+                project: input(indexed, None),
                 remember: weight.map(|w| (key, w)),
             }));
         }
@@ -613,7 +622,7 @@ impl Checker {
         // The file may have changed since the index was refreshed. The analysis is stored
         // under the content it was made from, never under the fingerprint in the index.
         let content = content_fingerprint(text.as_bytes());
-        let key = if content == entry.content {
+        let key = if content == indexed {
             key
         } else {
             cache_key(request, pack, &entry.path, content, view.as_ref(), selection.key, &facts)

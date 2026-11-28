@@ -18,7 +18,7 @@ fn run(checker: &Checker, root: &Path, cache: Option<&Cache>) -> Report {
         .refresh_with(
             root,
             &root.join(".git-probe"),
-            Options { ignore_files: true, threads: 2, relevant: None },
+            Options { ignore_files: true, threads: 2, relevant: None, hash_later: false },
         )
         .unwrap();
     let config = Config::default();

@@ -22,7 +22,7 @@ fn run(root: &Path, config: &Config, cache: Option<&Cache>, today: Date) -> Repo
         .refresh_with(
             root,
             &root.join(".git-probe"),
-            Options { ignore_files: true, threads: 2, relevant: None },
+            Options { ignore_files: true, threads: 2, relevant: None, hash_later: false },
         )
         .unwrap();
     let request = Request {
@@ -129,7 +129,7 @@ fn refreshed(root: &Path) -> Index {
         .refresh_with(
             root,
             &root.join(".git-probe"),
-            Options { ignore_files: true, threads: 1, relevant: None },
+            Options { ignore_files: true, threads: 1, relevant: None, hash_later: false },
         )
         .unwrap();
     index
