@@ -22,6 +22,7 @@ mod explain;
 mod fix;
 mod gate;
 mod introduced;
+mod hot;
 mod jsonc;
 mod last;
 mod live;
