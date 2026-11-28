@@ -108,3 +108,45 @@ impl Hasher {
         (h ^ (h >> 29)).wrapping_mul(0xBF58_476D_1CE4_E5B9) ^ (h >> 32)
     }
 }
+
+/// [`Hasher`] behind the standard hashing interface, for the solver's hash maps.
+#[derive(Clone, Copy)]
+pub(crate) struct FastHasher(Hasher);
+
+impl Default for FastHasher {
+    fn default() -> Self {
+        Self(Hasher::new(0x6861_7368))
+    }
+}
+
+impl std::hash::Hasher for FastHasher {
+    fn finish(&self) -> u64 {
+        self.0.finish()
+    }
+
+    fn write(&mut self, bytes: &[u8]) {
+        for chunk in bytes.chunks(8) {
+            let mut word = [0u8; 8];
+            word[..chunk.len()].copy_from_slice(chunk);
+            self.0 = self.0.add(u64::from_le_bytes(word));
+        }
+    }
+
+    fn write_u8(&mut self, i: u8) {
+        self.0 = self.0.add(u64::from(i));
+    }
+
+    fn write_u32(&mut self, i: u32) {
+        self.0 = self.0.add(u64::from(i));
+    }
+
+    fn write_u64(&mut self, i: u64) {
+        self.0 = self.0.add(i);
+    }
+
+    fn write_usize(&mut self, i: usize) {
+        self.0 = self.0.add(i as u64);
+    }
+}
+
+pub(crate) type FastBuild = std::hash::BuildHasherDefault<FastHasher>;

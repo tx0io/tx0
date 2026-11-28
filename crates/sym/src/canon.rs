@@ -137,20 +137,7 @@ impl Terms {
             self.scratch = out;
             return self.plain_linear(op, sort, args);
         }
-        out.sort_unstable_by_key(|&(t, _)| t);
-        // Combine equal summands and drop zero coefficients, in place.
-        let mut n = 0;
-        for i in 0..out.len() {
-            let (t, c) = out[i];
-            if n > 0 && out[n - 1].0 == t {
-                out[n - 1].1 = out[n - 1].1.wrapping_add(c);
-            } else {
-                out[n] = (t, c);
-                n += 1;
-            }
-        }
-        out.truncate(n);
-        out.retain(|&(_, c)| c & m != 0);
+        combine(&mut out, m);
         let mut acc: Option<TermId> = None;
         for &(t, c) in &out {
             let summand = if c & m == 1 {
@@ -291,6 +278,9 @@ impl Terms {
                 self.intern(Op::Eq, Sort::Bool, &[a, b])
             }
             Sort::Int(_) => {
+                if let Some(t) = self.linear_equality(sort, a, b) {
+                    return t;
+                }
                 let m = sort.mask();
                 let (x, cx) = self.split_constant(a);
                 let (y, cy) = self.split_constant(b);
@@ -320,6 +310,57 @@ impl Terms {
                     }
                 }
             }
+        }
+    }
+
+    /// `a == b` when `a - b` is a constant, one term or the difference of two terms plus
+    /// a constant: then it is `x == k` or `x + k == y`, with the constant on the side of
+    /// the term with the larger id.
+    fn linear_equality(&mut self, sort: Sort, a: TermId, b: TermId) -> Option<TermId> {
+        let m = sort.mask();
+        let mut out = std::mem::take(&mut self.scratch);
+        out.clear();
+        let mut k = 0u64;
+        let fits = self.collect(a, 1, &mut out, &mut k) && self.collect(b, m, &mut out, &mut k);
+        if fits {
+            combine(&mut out, m);
+        }
+        let k = k & m;
+        let shape: Option<Shape> = if fits {
+            match out.as_slice() {
+                [] => Some((None, None, k)),
+                // t + k == 0 and -t + k == 0.
+                &[(t, 1)] => Some((None, Some(t), k.wrapping_neg() & m)),
+                &[(t, c)] if c == m => Some((None, Some(t), k)),
+                // p - q + k == 0: p + k == q.
+                &[(p, 1), (q, c)] if c == m => Some((Some((p, q)), None, k)),
+                &[(p, c), (q, 1)] if c == m => Some((Some((q, p)), None, k)),
+                _ => None,
+            }
+        } else {
+            None
+        };
+        out.clear();
+        self.scratch = out;
+        match shape? {
+            (None, None, k) => Some(self.konst_raw(Sort::Bool, u64::from(k == 0))),
+            (None, Some(t), v) => {
+                let c = self.konst_raw(sort, v);
+                Some(self.intern(Op::Eq, Sort::Bool, &[t, c]))
+            }
+            (Some((x, y)), None, k) => {
+                // x + k == y.
+                let (hi, lo, k) = if x > y { (x, y, k) } else { (y, x, k.wrapping_neg() & m) };
+                let hi = if k == 0 {
+                    hi
+                } else {
+                    let c = self.konst_raw(sort, k);
+                    self.canonical(Op::Add, sort, &[hi, c])
+                };
+                let (p, q) = self.ordered(lo, hi);
+                Some(self.intern(Op::Eq, Sort::Bool, &[p, q]))
+            }
+            (Some(_), Some(_), _) => None,
         }
     }
 
@@ -412,6 +453,29 @@ impl Terms {
         }
         self.intern(op, Sort::Bool, &[a, b])
     }
+}
+
+/// The shape of a linear equality: `x + k == y`, `t == k`, or a constant.
+type Shape = (Option<(TermId, TermId)>, Option<TermId>, u64);
+
+/// Sorts summands by term, adds the coefficients of equal ones and drops zero ones.
+fn combine(out: &mut Vec<(TermId, u64)>, m: u64) {
+    out.sort_unstable_by_key(|&(t, _)| t);
+    let mut n = 0;
+    for i in 0..out.len() {
+        let (t, c) = out[i];
+        if n > 0 && out[n - 1].0 == t {
+            out[n - 1].1 = out[n - 1].1.wrapping_add(c);
+        } else {
+            out[n] = (t, c);
+            n += 1;
+        }
+    }
+    out.truncate(n);
+    out.retain_mut(|(_, c)| {
+        *c &= m;
+        *c != 0
+    });
 }
 
 fn sort_width(sort: Sort) -> u8 {
