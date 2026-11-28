@@ -237,6 +237,7 @@ mod private_key_literal;
 mod promise_all_single;
 mod promise_wrap_in_async;
 mod quoted_member_access;
+mod react;
 mod react_raw_html;
 mod redundant_boolean_cast;
 mod redundant_computed_key;
@@ -280,35 +281,62 @@ mod active_descendant_not_focusable;
 mod alt_text_says_image;
 mod aria_on_hidden_element;
 mod aria_value_mismatch;
+mod async_effect_callback;
 mod button_without_type;
+mod children_prop;
 mod click_without_key_handler;
+mod component_defined_in_render;
+mod component_function_reads_this;
+mod component_name_not_pascal_case;
 mod content_role_on_control;
+mod debounce_recreated_each_render;
 mod distracting_element;
+mod effect_without_dependencies_sets_state;
 mod empty_heading;
 mod empty_link;
+mod find_dom_node_call;
 mod focus_taken_on_load;
 mod focusable_content_element;
 mod handler_on_content_element;
 mod handler_on_generic_element;
 mod hidden_focusable_element;
+mod hook_in_nested_callback;
+mod hook_in_plain_function;
 mod hover_handler_without_focus;
 mod html_without_lang;
 mod img_without_alt;
 mod interactive_role_not_focusable;
 mod interactive_role_on_content_element;
 mod invalid_button_type;
+mod is_mounted_call;
+mod jsx_prop_new_function;
 mod label_without_control;
 mod link_used_as_button;
+mod lowercase_tag_names_local_component;
+mod memo_without_dependencies;
+mod number_before_jsx_and;
 mod object_without_fallback;
 mod positive_tab_index;
+mod pure_component_update_check;
+mod random_key;
+mod react_api_gone_in_v19;
+mod render_result_used;
+mod render_without_return;
 mod role_instead_of_element;
 mod role_missing_required_state;
 mod role_repeats_implicit;
 mod role_value_not_in_aria;
 mod scope_on_non_header_cell;
+mod set_state_reads_state;
+mod state_set_during_render;
+mod state_set_to_itself;
+mod state_setter_naming;
 mod unknown_aria_attribute;
 mod unknown_autocomplete_token;
+mod unsafe_will_lifecycle;
+mod unstable_context_value;
 mod untitled_iframe;
+mod unused_component_method;
 mod video_without_captions;
 
 /// Every rule of the pack.
@@ -633,7 +661,7 @@ fn style() -> Vec<Box<dyn Rule>> {
 
 /// The rules for frameworks, test libraries, accessibility and further patterns, by family.
 fn frameworks() -> Vec<Box<dyn Rule>> {
-    [accessibility()].into_iter().flatten().collect()
+    [accessibility(), react()].into_iter().flatten().collect()
 }
 
 /// Accessibility of HTML elements written in JSX: text alternatives, roles, states, labels and keyboard use.
@@ -674,6 +702,39 @@ fn accessibility() -> Vec<Box<dyn Rule>> {
         Box::new(invalid_button_type::InvalidButtonType::new()),
         Box::new(button_without_type::ButtonWithoutType::new()),
         Box::new(distracting_element::DistractingElement::new()),
+    ]
+}
+
+/// React components, hooks and state, and APIs that React has deprecated or removed.
+fn react() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(state_set_during_render::StateSetDuringRender::new()),
+        Box::new(state_set_to_itself::StateSetToItself::new()),
+        Box::new(random_key::RandomKey::new()),
+        Box::new(render_result_used::RenderResultUsed::new()),
+        Box::new(state_setter_naming::StateSetterNaming::new()),
+        Box::new(set_state_reads_state::SetStateReadsState::new()),
+        Box::new(component_function_reads_this::ComponentFunctionReadsThis::new()),
+        Box::new(pure_component_update_check::PureComponentUpdateCheck::new()),
+        Box::new(find_dom_node_call::FindDomNodeCall::new()),
+        Box::new(is_mounted_call::IsMountedCall::new()),
+        Box::new(unsafe_will_lifecycle::UnsafeWillLifecycle::new()),
+        Box::new(react_api_gone_in_v19::ReactApiGoneInV19::new()),
+        Box::new(render_without_return::RenderWithoutReturn::new()),
+        Box::new(number_before_jsx_and::NumberBeforeJsxAnd::new()),
+        Box::new(children_prop::ChildrenProp::new()),
+        Box::new(unstable_context_value::UnstableContextValue::new()),
+        Box::new(jsx_prop_new_function::JsxPropNewFunction::new()),
+        Box::new(component_defined_in_render::ComponentDefinedInRender::new()),
+        Box::new(component_name_not_pascal_case::ComponentNameNotPascalCase::new()),
+        Box::new(lowercase_tag_names_local_component::LowercaseTagNamesLocalComponent::new()),
+        Box::new(async_effect_callback::AsyncEffectCallback::new()),
+        Box::new(hook_in_plain_function::HookInPlainFunction::new()),
+        Box::new(hook_in_nested_callback::HookInNestedCallback::new()),
+        Box::new(effect_without_dependencies_sets_state::EffectWithoutDependenciesSetsState::new()),
+        Box::new(memo_without_dependencies::MemoWithoutDependencies::new()),
+        Box::new(debounce_recreated_each_render::DebounceRecreatedEachRender::new()),
+        Box::new(unused_component_method::UnusedComponentMethod::new()),
     ]
 }
 /// Metadata of a rule in the `tx0/ts` package, at version 1 and without parameters.
