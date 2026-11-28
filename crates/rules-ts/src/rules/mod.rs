@@ -284,7 +284,9 @@ mod access_key_attribute;
 mod action_in_wait_for;
 mod active_descendant_not_focusable;
 mod admin_port_open_to_world;
+mod alias_of_single_type;
 mod alt_text_says_image;
+mod alternatives_of_one_char;
 mod api_without_authorization;
 mod aria_on_hidden_element;
 mod aria_value_mismatch;
@@ -313,11 +315,13 @@ mod component_defined_in_render;
 mod component_field_clash;
 mod component_function_reads_this;
 mod component_name_not_pascal_case;
+mod computed_enum_member;
 mod computed_with_side_effect;
 mod content_role_on_control;
 mod data_attribute_via_get_attribute;
 mod debounce_recreated_each_render;
 mod debug_error_handler;
+mod degenerate_intersection;
 mod distracting_element;
 mod done_callback_with_promise;
 mod double_act_wrapping;
@@ -329,12 +333,15 @@ mod emit_without_declaration;
 mod empty_heading;
 mod empty_lifecycle_hook;
 mod empty_link;
+mod empty_repetition;
 mod empty_test_title;
+mod enum_mixes_explicit_and_implicit;
 mod expect_without_matcher;
 mod expected_value_first;
 mod file_reader_for_blob;
 mod find_dom_node_call;
 mod fire_event_on_promise;
+mod fluent_method_names_class;
 mod focus_taken_on_load;
 mod focusable_content_element;
 mod focused_test;
@@ -354,6 +361,7 @@ mod input_public_name_differs;
 mod inputs_metadata_property;
 mod interactive_role_not_focusable;
 mod interactive_role_on_content_element;
+mod interface_with_only_call_signature;
 mod interpolated_inline_snapshot;
 mod invalid_button_type;
 mod is_mounted_call;
@@ -361,23 +369,30 @@ mod jquery_utility_call;
 mod jsx_prop_new_function;
 mod label_without_control;
 mod large_request_body_limit;
+mod lazy_quantifier_at_end;
 mod legacy_browser_sql_store;
 mod legacy_dom_insertion;
 mod lifecycle_hook_in_service;
 mod lifecycle_hook_without_interface;
 mod link_used_as_button;
+mod literal_asserted_as_itself;
 mod literal_only_assertion;
 mod lodash_native_equivalent;
 mod lowercase_tag_names_local_component;
+mod match_used_as_boolean;
 mod memo_without_dependencies;
 mod memoize_ignores_extra_arguments;
 mod mnemonic_phrase_literal;
 mod mock_call_not_at_top_level;
+mod multi_code_point_in_class;
+mod mutable_public_static_field;
 mod negated_assertion_with_detail;
 mod non_standalone_component;
+mod nullish_ternary;
 mod number_before_jsx_and;
 mod object_without_fallback;
 mod obsolete_node_call;
+mod one_member_char_set;
 mod output_on_prefix;
 mod output_public_name_differs;
 mod output_shadows_dom_event;
@@ -390,6 +405,7 @@ mod policy_public_principal;
 mod polyfill_import;
 mod positive_tab_index;
 mod prop_mutation;
+mod property_escape_without_unicode_flag;
 mod props_destructured_in_setup;
 mod proxy_forwards_client_ip;
 mod public_storage_bucket;
@@ -400,16 +416,23 @@ mod query_presence_mismatch;
 mod quiet_network_wait;
 mod random_key;
 mod react_api_gone_in_v19;
+mod readonly_candidate_field;
+mod redundant_union_member;
 mod ref_used_without_value;
 mod ref_without_type;
+mod regex_complexity;
+mod regexp_constructor_with_literal;
 mod remove_through_parent;
 mod render_result_used;
 mod render_without_return;
+mod replace_with_global_regex;
+mod replacement_group_missing;
 mod required_prop_with_default;
 mod role_instead_of_element;
 mod role_missing_required_state;
 mod role_repeats_implicit;
 mod role_value_not_in_aria;
+mod scattered_overloads;
 mod scope_on_non_header_cell;
 mod secret_logged;
 mod session_before_static;
@@ -421,12 +444,15 @@ mod state_set_during_render;
 mod state_set_to_itself;
 mod state_setter_naming;
 mod state_write_in_updated_hook;
+mod stateful_global_regex_test;
 mod template_autoescape_off;
 mod template_compiled_from_variable;
 mod test_checks_nothing;
 mod test_sleeps_fixed_time;
 mod test_table_without_rows;
+mod three_state_flag_parameter;
 mod throw_assertion_without_error;
+mod trailing_undefined_argument;
 mod ui_test_debug_call;
 mod unawaited_async_assertion;
 mod unawaited_find_query;
@@ -443,11 +469,13 @@ mod untyped_props;
 mod unused_component_method;
 mod unversioned_bucket;
 mod upload_without_size_limit;
+mod verbose_regex_quantifier;
 mod video_without_captions;
 mod vue_mixins_option;
 mod vue_prop_type_as_string;
 mod wait_for_instead_of_find;
 mod whole_library_import;
+mod wide_union_type;
 
 /// Every rule of the pack.
 #[must_use]
@@ -771,7 +799,7 @@ fn style() -> Vec<Box<dyn Rule>> {
 
 /// The rules for frameworks, test libraries, accessibility and further patterns, by family.
 fn frameworks() -> Vec<Box<dyn Rule>> {
-    [accessibility(), react(), tests(), libraries(), web(), vue(), angular(), cloud()]
+    [accessibility(), react(), tests(), libraries(), web(), vue(), angular(), cloud(), patterns(), types()]
         .into_iter()
         .flatten()
         .collect()
@@ -991,6 +1019,46 @@ fn cloud() -> Vec<Box<dyn Rule>> {
         Box::new(policy_public_principal::PolicyPublicPrincipal::new()),
         Box::new(admin_port_open_to_world::AdminPortOpenToWorld::new()),
         Box::new(publicly_accessible_resource::PubliclyAccessibleResource::new()),
+    ]
+}
+
+/// Regular expressions whose flags, quantifiers, groups or replacements do not do what they appear to.
+fn patterns() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(property_escape_without_unicode_flag::PropertyEscapeWithoutUnicodeFlag::new()),
+        Box::new(multi_code_point_in_class::MultiCodePointInClass::new()),
+        Box::new(lazy_quantifier_at_end::LazyQuantifierAtEnd::new()),
+        Box::new(alternatives_of_one_char::AlternativesOfOneChar::new()),
+        Box::new(regexp_constructor_with_literal::RegexpConstructorWithLiteral::new()),
+        Box::new(replacement_group_missing::ReplacementGroupMissing::new()),
+        Box::new(stateful_global_regex_test::StatefulGlobalRegexTest::new()),
+        Box::new(verbose_regex_quantifier::VerboseRegexQuantifier::new()),
+        Box::new(one_member_char_set::OneMemberCharSet::new()),
+        Box::new(empty_repetition::EmptyRepetition::new()),
+        Box::new(regex_complexity::RegexComplexity::new()),
+        Box::new(replace_with_global_regex::ReplaceWithGlobalRegex::new()),
+        Box::new(match_used_as_boolean::MatchUsedAsBoolean::new()),
+    ]
+}
+
+/// TypeScript types, enums and class members whose declarations say less or other than they could.
+fn types() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(computed_enum_member::ComputedEnumMember::new()),
+        Box::new(enum_mixes_explicit_and_implicit::EnumMixesExplicitAndImplicit::new()),
+        Box::new(mutable_public_static_field::MutablePublicStaticField::new()),
+        Box::new(readonly_candidate_field::ReadonlyCandidateField::new()),
+        Box::new(scattered_overloads::ScatteredOverloads::new()),
+        Box::new(degenerate_intersection::DegenerateIntersection::new()),
+        Box::new(wide_union_type::WideUnionType::new()),
+        Box::new(trailing_undefined_argument::TrailingUndefinedArgument::new()),
+        Box::new(three_state_flag_parameter::ThreeStateFlagParameter::new()),
+        Box::new(alias_of_single_type::AliasOfSingleType::new()),
+        Box::new(redundant_union_member::RedundantUnionMember::new()),
+        Box::new(literal_asserted_as_itself::LiteralAssertedAsItself::new()),
+        Box::new(interface_with_only_call_signature::InterfaceWithOnlyCallSignature::new()),
+        Box::new(fluent_method_names_class::FluentMethodNamesClass::new()),
+        Box::new(nullish_ternary::NullishTernary::new()),
     ]
 }
 /// Metadata of a rule in the `tx0/ts` package, at version 1 and without parameters.
