@@ -46,8 +46,9 @@ fn main() {
     }
 }
 
-/// 10 M term constructions in functions of 4 000 constructions each over 64 variables,
-/// the arena cleared between functions as the engine does.
+/// 10 M term constructions (calls of `Terms::mk`, through its helpers) in functions of
+/// about 10 000 each over 64 variables, the arena cleared between functions as the engine
+/// does.
 fn terms() {
     const TOTAL: u64 = 10_000_000;
     const PER_FUNCTION: u64 = 4_000;
@@ -65,6 +66,8 @@ fn terms() {
         let mut recent: Vec<TermId> = Vec::with_capacity(64);
         for i in 0..PER_FUNCTION {
             let x = t.var(s, u32::try_from(rng.below(64)).unwrap_or(0));
+            // Constructions per kind, the variable included.
+            made += [3, 3, 2, 3, 4, 3, 3, 2][(i % 8) as usize];
             let term = match i % 8 {
                 0 | 1 => {
                     let k = t.int(64, i64::try_from(rng.below(64)).unwrap_or(0));
@@ -106,7 +109,6 @@ fn terms() {
                 recent[rng.index(64)] = term;
             }
         }
-        made += PER_FUNCTION;
         distinct += t.len();
         peak = peak.max(t.reserved_bytes());
         if function > 0 {

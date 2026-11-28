@@ -528,8 +528,23 @@ impl Engine {
             return n;
         }
         let targs = terms.args(t);
-        for &a in targs {
-            self.register(terms, a);
+        // Arguments first, without recursion: deep terms must not exhaust the stack.
+        if targs.iter().any(|a| self.node_of[a.index()] == NONE) {
+            let mut stack = vec![(t, false)];
+            while let Some((u, expanded)) = stack.pop() {
+                if self.node_of[u.index()] != NONE {
+                    continue;
+                }
+                let args = terms.args(u);
+                if expanded || args.iter().all(|a| self.node_of[a.index()] != NONE) {
+                    if u != t {
+                        self.register(terms, u);
+                    }
+                } else {
+                    stack.push((u, true));
+                    stack.extend(args.iter().map(|&a| (a, false)));
+                }
+            }
         }
         let args_start = u32::try_from(self.args.len()).unwrap_or(NONE);
         let n = u32::try_from(self.nodes.len()).unwrap_or(NONE);
