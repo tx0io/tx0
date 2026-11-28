@@ -420,6 +420,10 @@ pub struct Analysis {
     /// Suppression comments that could not be read, or give no reason.
     pub problems: Vec<Problem>,
     pub syntax_errors: usize,
+    /// The line and columns of every offset the findings, the suppression comments and their
+    /// problems point at, sorted by offset. Kept with the analysis, so that reporting a cached
+    /// analysis needs no text.
+    pub positions: Vec<(u32, tx0_diagnostics::Position)>,
 }
 
 /// What checking one file produced.
@@ -661,7 +665,37 @@ fn analyze_tree(
     let (directives, problems) = suppress::directives(&comments, text, &index);
     let lines = findings.iter().map(|f| index.line_column(f.span.start).0).collect();
     let summary = if with_summary { summary_of(pack, path, text, tree, &facts) } else { None };
-    (Analysis { findings, lines, directives, problems, syntax_errors: tree.errors().len() }, summary)
+    let positions = positions(text, &findings, &directives, &problems);
+    (
+        Analysis { findings, lines, directives, problems, syntax_errors: tree.errors().len(), positions },
+        summary,
+    )
+}
+
+/// The positions in `text` of every offset the findings, directives and problems of a file
+/// point at; empty when there are none.
+fn positions(
+    text: &str,
+    findings: &[Finding],
+    directives: &[Directive],
+    problems: &[Problem],
+) -> Vec<(u32, tx0_diagnostics::Position)> {
+    let problem_span = |p: &Problem| match p {
+        Problem::Malformed { span, .. }
+        | Problem::MissingReason { span }
+        | Problem::Expired { span, .. }
+        | Problem::Unused { span } => *span,
+    };
+    let offsets: Vec<u32> = findings
+        .iter()
+        .flat_map(tx0_diagnostics::offsets_of)
+        .chain(directives.iter().flat_map(|d| [d.span.start, d.span.end]))
+        .chain(problems.iter().map(problem_span).flat_map(|s| [s.start, s.end]))
+        .collect();
+    if offsets.is_empty() {
+        return Vec::new();
+    }
+    tx0_diagnostics::positions_of(text, &offsets)
 }
 
 /// Applies the suppressions of an analysis. `today` decides which have expired.

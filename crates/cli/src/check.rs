@@ -414,10 +414,12 @@ impl<'a> Tree<'a> {
 
     /// What a check produced, with ids and the positions its findings use. `all` holds the
     /// findings and problems of `report`, sorted.
-    pub(crate) fn checked(&self, report: Report, all: Vec<Finding>, scope: Vec<String>) -> Checked {
+    pub(crate) fn checked(&self, mut report: Report, all: Vec<Finding>, scope: Vec<String>) -> Checked {
         let ids = timed(self.context, "finding ids", || finding_ids(&all));
-        let (positions, changed) =
-            timed(self.context, "find positions", || find_positions(&self.root, &all, &report.contents));
+        let known = std::mem::take(&mut report.positions);
+        let (positions, changed) = timed(self.context, "find positions", || {
+            find_positions(&self.root, &all, &report.contents, known)
+        });
         let secrets = secret_spans(&all);
         Checked {
             report,
@@ -452,13 +454,17 @@ type PositionTables = HashMap<String, Vec<(u32, Position)>>;
 /// Threads that read files to find positions.
 const POSITION_THREADS: usize = 4;
 
-/// Reads the files with findings on all cores, once, and keeps of each only the positions of
-/// the offsets its findings use. Outputs that need lines and columns but no excerpts then
-/// need no texts, and none is held longer than it takes to find them.
+/// The positions of the offsets the findings use, by file: from the positions the analyses
+/// recorded (`known`), and where those do not cover a file's findings, as for findings of
+/// the second phase, by reading the file. Files are read on all cores, once, and of each only
+/// the positions of the offsets its findings use are kept. Outputs that need lines and
+/// columns but no excerpts then need no texts, and none is held longer than it takes to find
+/// them.
 fn find_positions(
     root: &Path,
     findings: &[Finding],
     contents: &BTreeMap<String, tx0_fingerprint::Fingerprint>,
+    mut known: HashMap<String, Vec<(u32, Position)>>,
 ) -> (PositionTables, BTreeSet<String>) {
     // Findings are sorted by path: one group per file.
     let mut groups: Vec<(&str, Vec<u32>)> = Vec::new();
@@ -468,6 +474,16 @@ fn find_positions(
         }
         groups.last_mut().expect("pushed above").1.extend(tx0_diagnostics::offsets_of(finding));
     }
+    let mut tables = PositionTables::new();
+    groups.retain(|(path, offsets)| {
+        let Some(table) = known.remove(*path) else { return true };
+        let covered = offsets.iter().all(|o| table.binary_search_by_key(o, |(offset, _)| *offset).is_ok());
+        if covered {
+            tables.insert((*path).to_owned(), table);
+        }
+        !covered
+    });
+    drop(known);
     // Each thread holds one file at a time, in a buffer it reuses; a few threads keep up with
     // the disk, and the largest files of a tree stay out of memory but for a few at once.
     let threads = thread::available_parallelism().map_or(1, usize::from).min(POSITION_THREADS);
@@ -502,7 +518,6 @@ fn find_positions(
                 })
             })
             .collect();
-        let mut tables = PositionTables::new();
         let mut changed = BTreeSet::new();
         for (path, table) in workers.into_iter().flat_map(|w| w.join().expect("reading threads do not panic"))
         {
@@ -769,7 +784,8 @@ pub(crate) fn run(
             let failed =
                 (!outcome.summary.passed()).then(|| outcome.summary.gate.clone().unwrap_or_default());
             timed(context, "save report", || {
-                reuse::save(&state, key, &reuse::Stored { output: rendered.into_bytes(), failed });
+                let limit = reuse::limit(store_config(context).budget);
+                reuse::save(&state, key, &reuse::Stored { output: rendered.into_bytes(), failed }, limit);
             });
         }
     } else {
