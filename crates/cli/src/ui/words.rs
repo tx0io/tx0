@@ -45,6 +45,8 @@ pub(crate) fn language_name(name: &str) -> String {
         "java" => "Java".into(),
         "kotlin" => "Kotlin".into(),
         "cpp" => "C++".into(),
+        "sql" => "SQL".into(),
+        other if other.starts_with("sql-") => "SQL".into(),
         "python" => "Python".into(),
         "javascript" => "JavaScript".into(),
         "typescript" | "tsx" => "TypeScript".into(),
