@@ -18,10 +18,13 @@ mod assert_tuple;
 mod assertion_after_raising_call;
 mod assertion_in_try_caught;
 mod assertion_literal_type_mismatch;
+mod assignment_contradicts_annotation;
 mod async_lambda_handler;
+mod async_timeout_parameter;
 mod async_without_await;
 mod autouse_fixture_with_params;
 mod bare_except;
+mod bare_generic_annotation;
 mod bare_pytest_helper_names;
 mod bare_raise_in_finally;
 mod bare_raise_outside_handler;
@@ -36,6 +39,8 @@ mod busday_weekmask_invalid;
 mod cached_method;
 mod call_arguments_mismatch;
 mod callback_arity_mismatch;
+mod cancel_scope_without_await;
+mod cancellation_swallowed;
 mod case_only_name_clash;
 mod catch_all_error_thrown;
 mod cdk_bucket_open_to_public_grants;
@@ -67,6 +72,7 @@ mod cors_any_origin;
 mod cors_middleware_not_last;
 mod csrf_check_off;
 mod cyclomatic_complexity;
+mod dataclass_field_unannotated;
 mod dataclass_mutable_default;
 mod dataframe_values;
 mod dataloader_without_workers;
@@ -121,6 +127,7 @@ mod except_shadowed;
 mod exception_name_suffix;
 mod exit_reraises_exception;
 mod explicit_super_arguments;
+mod file_io_in_async;
 mod file_length;
 mod file_not_closed;
 mod finally_control_flow;
@@ -139,6 +146,7 @@ mod fstring_without_placeholders;
 mod function_length;
 mod function_name_style;
 mod generator_fixture_without_cleanup;
+mod generic_base_class;
 mod get_with_none_default;
 mod getfixturevalue_literal;
 mod global_statement;
@@ -156,6 +164,7 @@ mod if_return_bool;
 mod implicit_concatenation;
 mod incompatible_literal_operands;
 mod incomplete_ordering;
+mod inconsistent_base_order;
 mod inconsistent_return;
 mod insecure_random;
 mod invalid_escape;
@@ -187,6 +196,7 @@ mod literal_misuse;
 mod literal_wrapped_in_constructor;
 mod logging_format_mismatch;
 mod long_line;
+mod long_sleep_instead_of_forever;
 mod loop_copies_items;
 mod loop_else_without_break;
 mod loop_runs_once;
@@ -229,6 +239,7 @@ mod not_an_exception;
 mod not_implemented_truth;
 mod numpy_legacy_random;
 mod object_base_class;
+mod old_typevar_in_alias;
 mod open_mode;
 mod open_without_encoding;
 mod operator_raises_not_implemented;
@@ -254,6 +265,7 @@ mod property_accessor_arity;
 mod public_temp_path;
 mod pydantic_mangled_attribute;
 mod pytest_yield_fixture;
+mod pytz_timezone_used;
 mod pytz_tzinfo_argument;
 mod query_args_in_post_route;
 mod raise_not_implemented;
@@ -278,6 +290,7 @@ mod regex_plain_substitution;
 mod regex_repeated_spaces;
 mod regex_single_char_class;
 mod regex_verbose_quantifier;
+mod removed_compression_import;
 mod removed_numpy_alias;
 mod removed_stdlib_api;
 mod removed_unittest_alias;
@@ -286,6 +299,7 @@ mod repeated_prefix_test;
 mod repeated_unary_sign;
 mod request_header_subscript;
 mod request_without_timeout;
+mod return_contradicts_annotation;
 mod return_in_init;
 mod returned_tuple_lengths_differ;
 mod reversed_sorted;
@@ -310,6 +324,8 @@ mod shadowed_builtin;
 mod silent_exception_handler;
 mod single_task_group;
 mod skip_without_reason;
+mod sleep_polling_in_async;
+mod sleep_zero_checkpoint;
 mod slice_prefix_comparison;
 mod slots_conflict;
 mod special_method_arity;
@@ -321,10 +337,12 @@ mod star_handler_group_type;
 mod state_loaded_without_mode;
 mod statement_without_effect;
 mod stop_iteration_in_generator;
+mod strftime_hour_marker_mismatch;
 mod subprocess_run_unchecked;
 mod subprocess_shell;
 mod swap_through_temporary;
 mod swapped_augmented_operator;
+mod sync_with_async_manager;
 mod tab_indentation;
 mod tangled_function;
 mod tar_extract_without_filter;
@@ -345,7 +363,11 @@ mod too_many_returns;
 mod torch_autograd_variable;
 mod torch_load_unrestricted;
 mod try_fail_instead_of_raises;
+mod tstring_plus_str;
+mod tstring_printed_raw;
+mod type_alias_annotation;
 mod type_variable_name_mismatch;
+mod typevar_function_signature;
 mod typevar_two_variances;
 mod uncalled_private_method;
 mod unchecked_field_constraints;
@@ -406,10 +428,13 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(assertion_after_raising_call::AssertionAfterRaisingCall::new()),
         Box::new(assertion_in_try_caught::AssertionInTryCaught::new()),
         Box::new(assertion_literal_type_mismatch::AssertionLiteralTypeMismatch::new()),
+        Box::new(assignment_contradicts_annotation::AssignmentContradictsAnnotation::new()),
         Box::new(async_lambda_handler::AsyncLambdaHandler::new()),
+        Box::new(async_timeout_parameter::AsyncTimeoutParameter::new()),
         Box::new(async_without_await::AsyncWithoutAwait::new()),
         Box::new(autouse_fixture_with_params::AutouseFixtureWithParams::new()),
         Box::new(bare_except::BareExcept::new()),
+        Box::new(bare_generic_annotation::BareGenericAnnotation::new()),
         Box::new(bare_pytest_helper_names::BarePytestHelperNames::new()),
         Box::new(bare_raise_in_finally::BareRaiseInFinally::new()),
         Box::new(bare_raise_outside_handler::BareRaiseOutsideHandler::new()),
@@ -424,6 +449,8 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(cached_method::CachedMethod::new()),
         Box::new(call_arguments_mismatch::CallArgumentsMismatch::new()),
         Box::new(callback_arity_mismatch::CallbackArityMismatch::new()),
+        Box::new(cancel_scope_without_await::CancelScopeWithoutAwait::new()),
+        Box::new(cancellation_swallowed::CancellationSwallowed::new()),
         Box::new(case_only_name_clash::CaseOnlyNameClash::new()),
         Box::new(catch_all_error_thrown::CatchAllErrorThrown::new()),
         Box::new(cdk_bucket_open_to_public_grants::CdkBucketOpenToPublicGrants::new()),
@@ -455,6 +482,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(cors_middleware_not_last::CorsMiddlewareNotLast::new()),
         Box::new(csrf_check_off::CsrfCheckOff::new()),
         Box::new(cyclomatic_complexity::CyclomaticComplexity::new()),
+        Box::new(dataclass_field_unannotated::DataclassFieldUnannotated::new()),
         Box::new(dataclass_mutable_default::DataclassMutableDefault::new()),
         Box::new(dataframe_values::DataframeValues::new()),
         Box::new(dataloader_without_workers::DataloaderWithoutWorkers::new()),
@@ -509,6 +537,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(exception_name_suffix::ExceptionNameSuffix::new()),
         Box::new(exit_reraises_exception::ExitReraisesException::new()),
         Box::new(explicit_super_arguments::ExplicitSuperArguments::new()),
+        Box::new(file_io_in_async::FileIoInAsync::new()),
         Box::new(file_length::FileLength::new()),
         Box::new(file_not_closed::FileNotClosed::new()),
         Box::new(finally_control_flow::FinallyControlFlow::new()),
@@ -527,6 +556,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(function_length::FunctionLength::new()),
         Box::new(function_name_style::FunctionNameStyle::new()),
         Box::new(generator_fixture_without_cleanup::GeneratorFixtureWithoutCleanup::new()),
+        Box::new(generic_base_class::GenericBaseClass::new()),
         Box::new(get_with_none_default::GetWithNoneDefault::new()),
         Box::new(getfixturevalue_literal::GetfixturevalueLiteral::new()),
         Box::new(global_statement::GlobalStatement::new()),
@@ -544,6 +574,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(implicit_concatenation::ImplicitConcatenation::new()),
         Box::new(incompatible_literal_operands::IncompatibleLiteralOperands::new()),
         Box::new(incomplete_ordering::IncompleteOrdering::new()),
+        Box::new(inconsistent_base_order::InconsistentBaseOrder::new()),
         Box::new(inconsistent_return::InconsistentReturn::new()),
         Box::new(insecure_random::InsecureRandom::new()),
         Box::new(invalid_escape::InvalidEscape::new()),
@@ -575,6 +606,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(literal_wrapped_in_constructor::LiteralWrappedInConstructor::new()),
         Box::new(logging_format_mismatch::LoggingFormatMismatch::new()),
         Box::new(long_line::LongLine::new()),
+        Box::new(long_sleep_instead_of_forever::LongSleepInsteadOfForever::new()),
         Box::new(loop_copies_items::LoopCopiesItems::new()),
         Box::new(loop_else_without_break::LoopElseWithoutBreak::new()),
         Box::new(loop_runs_once::LoopRunsOnce::new()),
@@ -617,6 +649,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(not_implemented_truth::NotImplementedTruth::new()),
         Box::new(numpy_legacy_random::NumpyLegacyRandom::new()),
         Box::new(object_base_class::ObjectBaseClass::new()),
+        Box::new(old_typevar_in_alias::OldTypevarInAlias::new()),
         Box::new(open_mode::OpenMode::new()),
         Box::new(open_without_encoding::OpenWithoutEncoding::new()),
         Box::new(operator_raises_not_implemented::OperatorRaisesNotImplemented::new()),
@@ -642,6 +675,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(public_temp_path::PublicTempPath::new()),
         Box::new(pydantic_mangled_attribute::PydanticMangledAttribute::new()),
         Box::new(pytest_yield_fixture::PytestYieldFixture::new()),
+        Box::new(pytz_timezone_used::PytzTimezoneUsed::new()),
         Box::new(pytz_tzinfo_argument::PytzTzinfoArgument::new()),
         Box::new(query_args_in_post_route::QueryArgsInPostRoute::new()),
         Box::new(raise_not_implemented::RaiseNotImplemented::new()),
@@ -666,6 +700,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(regex_repeated_spaces::RegexRepeatedSpaces::new()),
         Box::new(regex_single_char_class::RegexSingleCharClass::new()),
         Box::new(regex_verbose_quantifier::RegexVerboseQuantifier::new()),
+        Box::new(removed_compression_import::RemovedCompressionImport::new()),
         Box::new(removed_numpy_alias::RemovedNumpyAlias::new()),
         Box::new(removed_stdlib_api::RemovedStdlibApi::new()),
         Box::new(removed_unittest_alias::RemovedUnittestAlias::new()),
@@ -674,6 +709,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(repeated_unary_sign::RepeatedUnarySign::new()),
         Box::new(request_header_subscript::RequestHeaderSubscript::new()),
         Box::new(request_without_timeout::RequestWithoutTimeout::new()),
+        Box::new(return_contradicts_annotation::ReturnContradictsAnnotation::new()),
         Box::new(return_in_init::ReturnInInit::new()),
         Box::new(returned_tuple_lengths_differ::ReturnedTupleLengthsDiffer::new()),
         Box::new(reversed_sorted::ReversedSorted::new()),
@@ -698,6 +734,8 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(silent_exception_handler::SilentExceptionHandler::new()),
         Box::new(single_task_group::SingleTaskGroup::new()),
         Box::new(skip_without_reason::SkipWithoutReason::new()),
+        Box::new(sleep_polling_in_async::SleepPollingInAsync::new()),
+        Box::new(sleep_zero_checkpoint::SleepZeroCheckpoint::new()),
         Box::new(slice_prefix_comparison::SlicePrefixComparison::new()),
         Box::new(slots_conflict::SlotsConflict::new()),
         Box::new(special_method_arity::SpecialMethodArity::new()),
@@ -709,10 +747,12 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(state_loaded_without_mode::StateLoadedWithoutMode::new()),
         Box::new(statement_without_effect::StatementWithoutEffect::new()),
         Box::new(stop_iteration_in_generator::StopIterationInGenerator::new()),
+        Box::new(strftime_hour_marker_mismatch::StrftimeHourMarkerMismatch::new()),
         Box::new(subprocess_run_unchecked::SubprocessRunUnchecked::new()),
         Box::new(subprocess_shell::SubprocessShell::new()),
         Box::new(swap_through_temporary::SwapThroughTemporary::new()),
         Box::new(swapped_augmented_operator::SwappedAugmentedOperator::new()),
+        Box::new(sync_with_async_manager::SyncWithAsyncManager::new()),
         Box::new(tab_indentation::TabIndentation::new()),
         Box::new(tangled_function::TangledFunction::new()),
         Box::new(tar_extract_without_filter::TarExtractWithoutFilter::new()),
@@ -733,7 +773,11 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(torch_autograd_variable::TorchAutogradVariable::new()),
         Box::new(torch_load_unrestricted::TorchLoadUnrestricted::new()),
         Box::new(try_fail_instead_of_raises::TryFailInsteadOfRaises::new()),
+        Box::new(tstring_plus_str::TstringPlusStr::new()),
+        Box::new(tstring_printed_raw::TstringPrintedRaw::new()),
+        Box::new(type_alias_annotation::TypeAliasAnnotation::new()),
         Box::new(type_variable_name_mismatch::TypeVariableNameMismatch::new()),
+        Box::new(typevar_function_signature::TypevarFunctionSignature::new()),
         Box::new(typevar_two_variances::TypevarTwoVariances::new()),
         Box::new(uncalled_private_method::UncalledPrivateMethod::new()),
         Box::new(unchecked_field_constraints::UncheckedFieldConstraints::new()),
