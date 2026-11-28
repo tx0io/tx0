@@ -66,6 +66,7 @@ fn packs() -> Vec<tx0_rule::LanguagePack> {
     packs.extend(tx0_ts_rules::packs());
     packs.extend(tx0_sql_rules::packs());
     packs.extend(tx0_css_rules::packs());
+    packs.extend([tx0_dockerfile_rules::pack(), tx0_yaml_rules::pack(), tx0_terraform_rules::pack()]);
     packs
 }
 

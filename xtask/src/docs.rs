@@ -43,6 +43,9 @@ fn render() -> String {
         ("Rust", tx0_rust_rules::rules()),
         ("C#", tx0_csharp_rules::rules()),
         ("C++", tx0_cpp_rules::rules()),
+        ("Dockerfile", tx0_dockerfile_rules::rules()),
+        ("Kubernetes, GitHub Actions and Compose (YAML)", tx0_yaml_rules::rules()),
+        ("Terraform", tx0_terraform_rules::rules()),
         ("Secrets (every text file)", tx0_secrets_rules::rules()),
         ("SQL", tx0_sql_rules::rules()),
         ("HTML", tx0_html_rules::rules()),
@@ -91,6 +94,9 @@ mod tests {
             tx0_rust_rules::rules(),
             tx0_csharp_rules::rules(),
             tx0_cpp_rules::rules(),
+            tx0_dockerfile_rules::rules(),
+            tx0_yaml_rules::rules(),
+            tx0_terraform_rules::rules(),
             tx0_secrets_rules::rules(),
             tx0_sql_rules::rules(),
             tx0_html_rules::rules(),
@@ -104,7 +110,7 @@ mod tests {
         }
         let rows = text.lines().filter(|l| l.starts_with("| `")).count();
         assert_eq!(rows, packs.iter().map(Vec::len).sum::<usize>());
-        assert_eq!(text.matches("\n## ").count(), 15);
+        assert_eq!(text.matches("\n## ").count(), 18);
     }
 
     #[test]

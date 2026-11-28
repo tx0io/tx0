@@ -67,8 +67,8 @@ pub type Summarize = fn(&Context<'_>) -> Summary;
 pub struct LanguagePack {
     pub language: &'static Language,
     /// File name extensions, without the dot. An entry that starts with an uppercase letter
-    /// is also a file name, which the pack takes alone or followed by a dot and anything,
-    /// such as `Dockerfile` for `Dockerfile` and `Dockerfile.prod`.
+    /// is also a file name, which the pack takes alone, in any case, or followed by a dot and
+    /// anything, such as `Dockerfile` for `Dockerfile`, `dockerfile` and `Dockerfile.prod`.
     pub extensions: &'static [&'static str],
     pub parse: fn(&[u8]) -> SyntaxTree,
     /// The path of the symbol that encloses a node, such as `Server.ServeHTTP`. It is part of
@@ -106,10 +106,9 @@ impl LanguagePack {
     /// Whether the file name of `path` is one of the extensions that are file names.
     fn handles_name(&self, path: &str) -> bool {
         let name = path.rsplit_once('/').map_or(path, |(_, name)| name);
-        self.extensions
-            .iter()
-            .filter(|e| e.starts_with(|c: char| c.is_ascii_uppercase()))
-            .any(|e| name.strip_prefix(e).is_some_and(|rest| rest.is_empty() || rest.starts_with('.')))
+        self.extensions.iter().filter(|e| e.starts_with(|c: char| c.is_ascii_uppercase())).any(|e| {
+            name.eq_ignore_ascii_case(e) || name.strip_prefix(e).is_some_and(|rest| rest.starts_with('.'))
+        })
     }
 }
 
