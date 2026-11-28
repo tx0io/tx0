@@ -67,6 +67,7 @@ mod for_true;
 mod foreign_time_layout;
 mod fresh_context_with_parameter;
 mod function_compared_with_nil;
+mod gob_decodes_request;
 mod goroutine_dump_in_response;
 mod goroutine_stuck_sending;
 mod hardcoded_credential;
@@ -142,7 +143,11 @@ mod request_path_in_file_access;
 mod request_url_fetched;
 mod request_value_in_command;
 mod request_value_in_environment;
+mod request_value_in_html;
+mod request_value_in_sql;
+mod request_value_in_xpath;
 mod request_value_logged;
+mod request_value_parsed_as_template;
 mod resource_open_on_return;
 mod response_body_not_closed;
 mod return_nil_error;
@@ -410,6 +415,11 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(request_url_fetched::RequestUrlFetched::new()),
         Box::new(open_redirect::OpenRedirect::new()),
         Box::new(request_path_in_file_access::RequestPathInFileAccess::new()),
+        Box::new(request_value_in_sql::RequestValueInSql::new()),
+        Box::new(request_value_in_xpath::RequestValueInXpath::new()),
+        Box::new(request_value_parsed_as_template::RequestValueParsedAsTemplate::new()),
+        Box::new(gob_decodes_request::GobDecodesRequest::new()),
+        Box::new(request_value_in_html::RequestValueInHtml::new()),
     ]
 }
 

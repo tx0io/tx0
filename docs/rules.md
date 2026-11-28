@@ -102,6 +102,7 @@ finds and why it is precise.
 | `tx0/go:file-not-closed` | recommended | warning | bug, resources | a file is opened and never closed |
 | `tx0/go:fixed-temp-path` | recommended | warning | security, cwe-377 | a file is created under a fixed name in a shared temporary directory |
 | `tx0/go:fresh-context-with-parameter` | recommended | warning | bug | a function that is given a context starts a new one with `context.Background()` or `context.TODO()` |
+| `tx0/go:gob-decodes-request` | recommended | warning | security, cwe-502 | the body of an HTTP request is decoded with `encoding/gob`, which is not built for untrusted input |
 | `tx0/go:goroutine-dump-in-response` | recommended | warning | security, cwe-209 | a stack trace is written into an HTTP response |
 | `tx0/go:goroutine-stuck-sending` | recommended | warning | bug, concurrency, resources | a goroutine sends its result on an unbuffered channel that the function may stop waiting for, and then blocks forever |
 | `tx0/go:high-complexity` | recommended | warning | maintainability | a function has more independent paths through it than the configured maximum |
@@ -125,6 +126,10 @@ finds and why it is precise.
 | `tx0/go:request-url-fetched` | recommended | warning | security, cwe-918 | a server sends a request to an address taken from an incoming request without a check |
 | `tx0/go:request-value-in-command` | recommended | warning | security, cwe-88 | a program is run with a name or argument taken from an HTTP request without a check |
 | `tx0/go:request-value-in-environment` | recommended | warning | security, cwe-15 | an environment variable of the process is set from an HTTP request |
+| `tx0/go:request-value-in-html` | recommended | warning | security, cwe-79 | a value taken from an HTTP request is written into an HTML response without escaping |
+| `tx0/go:request-value-in-sql` | recommended | warning | security, cwe-89 | the text of an SQL statement contains a value taken from an HTTP request |
+| `tx0/go:request-value-in-xpath` | recommended | warning | security, cwe-643 | an `XPath` expression is built from a value taken from an HTTP request |
+| `tx0/go:request-value-parsed-as-template` | recommended | warning | security, cwe-1336 | the text of a template is taken from an HTTP request |
 | `tx0/go:response-body-not-closed` | recommended | warning | bug, resources | the body of an HTTP response is never closed, which keeps its connection from being reused |
 | `tx0/go:rows-error-unchecked` | recommended | warning | bug | rows of a database query or lines of a scanner are read in a loop whose ending error is never checked |
 | `tx0/go:rows-not-closed` | recommended | warning | bug, resources | the rows of a database query are never closed, which holds on to the connection |

@@ -2,7 +2,7 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_rule::{Context, Rule};
 
 use super::info;
-use crate::request::{Arg, sinks};
+use crate::request::{Arg, Framework, context_sinks, sinks};
 
 /// `os.ReadFile(filepath.Join(root, r.URL.Query().Get("name")))`: a name from the request
 /// can contain `../`, or be an absolute path, and so reach any file the process may read
@@ -15,7 +15,8 @@ use crate::request::{Arg, sinks};
 /// `os.Create`, `os.ReadFile`, `os.WriteFile`, `os.Remove`, `os.RemoveAll`, `os.Mkdir`,
 /// `os.MkdirAll`, `os.ReadDir`, `os.Stat`, `ioutil.ReadFile`, `ioutil.WriteFile` or the
 /// file argument of `http.ServeFile`. A variable that the function checks in a condition
-/// is taken as validated.
+/// is taken as validated. The methods of the handler contexts of gin, echo and fiber that
+/// send a file, such as `c.File`, `c.Attachment` or `c.SendFile`, are paths too.
 pub(crate) struct RequestPathInFileAccess(RuleInfo);
 
 impl RequestPathInFileAccess {
@@ -54,13 +55,28 @@ const FUNCTIONS: [(&[u8], &[u8], Arg); 15] = [
     (b"os", b"Lstat", Arg::At(0)),
 ];
 
+/// The methods of the handler contexts of frameworks that send or save a file.
+const METHODS: [(Framework, &[u8], Arg); 8] = [
+    (Framework::Gin, b"File", Arg::At(0)),
+    (Framework::Gin, b"FileAttachment", Arg::At(0)),
+    (Framework::Gin, b"SaveUploadedFile", Arg::At(1)),
+    (Framework::Echo, b"File", Arg::At(0)),
+    (Framework::Echo, b"Attachment", Arg::At(0)),
+    (Framework::Echo, b"Inline", Arg::At(0)),
+    (Framework::Fiber, b"SendFile", Arg::At(0)),
+    (Framework::Fiber, b"Download", Arg::At(0)),
+];
+
 impl Rule for RequestPathInFileAccess {
     fn info(&self) -> &RuleInfo {
         &self.0
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        for (arg, function) in sinks(cx, &FUNCTIONS) {
+        let mut found = sinks(cx, &FUNCTIONS);
+        found.extend(context_sinks(cx, &METHODS));
+        found.sort_by_key(|(arg, _)| arg.text_range().start);
+        for (arg, function) in found {
             cx.report(arg, format!("`{function}` is given a path taken from the request"))
                 .note("a name with `../` or a leading `/` reaches files outside the intended directory; keep it local with `filepath.IsLocal` or `os.Root`")
                 .emit();
