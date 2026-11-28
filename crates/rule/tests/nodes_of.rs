@@ -42,6 +42,7 @@ fn pack() -> LanguagePack {
         comment_body: |c| c,
         skips: |_| false,
         generated: |_| false,
+        imports: None,
         rules: Vec::new(),
         summarize: None,
     }

@@ -6,7 +6,7 @@ use std::cell::OnceCell;
 use std::rc::Rc;
 
 use tx0_dataflow::{Constants, Limits, Nullnesses, constants, nullness};
-use tx0_ir::{BlockId, Body, BodyFlags, EdgeKind, Inst, Span, ValueId};
+use tx0_ir::{BlockId, Body, BodyFlags, Inst, Span, ValueId};
 use tx0_java::kind::{
     ASSIGN_EXPR, BLOCK, CATCH_CLAUSE, CLASS_BODY, CONSTRUCTOR_DECL, DECLARATOR, ENUM_BODY, EXPR_STMT,
     FINALLY_CLAUSE, LAMBDA_EXPR, LITERAL, LOCAL_VAR_DECL, METHOD_DECL, MINUS, MINUS2, NAME, PARAM,
@@ -122,12 +122,8 @@ fn live_values(body: &Body) -> Vec<bool> {
         }
         body.term_uses(&block.term, |v| mark(v, &mut live, &mut work));
         for (edge, kind) in block.term.edges() {
-            let params = body.params_of(edge.block);
-            let offset = usize::from(kind == EdgeKind::Unwind);
-            for (i, &arg) in body.list(edge.args).iter().enumerate() {
-                if let Some(&param) = params.get(i + offset) {
-                    incoming[param.index()].push(arg);
-                }
+            for (param, arg) in body.bindings(edge, kind) {
+                incoming[param.index()].push(arg);
             }
         }
     }

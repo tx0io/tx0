@@ -1,7 +1,7 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::Applicability;
 use tx0_go::kind::{CALL_EXPR, INT, LITERAL};
-use tx0_rule::{Context, Rule, replace};
+use tx0_rule::{Context, Rule, Triggers, replace};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -56,6 +56,10 @@ const DECIMAL_MODES: [&[u8]; 9] = [b"420", b"493", b"384", b"511", b"438", b"448
 impl Rule for DecimalFileMode {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[CALL_EXPR]).imports(&["os", "io/ioutil", "io/fs"])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

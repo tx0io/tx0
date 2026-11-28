@@ -4,7 +4,7 @@ use tx0_go::kind::{
     FOR_STMT, FUNC_DECL, FUNC_LIT, GOTO_STMT, IDENT, IF_STMT, LABELED_STMT, NAME, RETURN_STMT, SELECT_STMT,
     SWITCH_STMT, TYPE_SWITCH_STMT,
 };
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -42,6 +42,10 @@ impl Default for DeferInLoop {
 impl Rule for DeferInLoop {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[DEFER_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

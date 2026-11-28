@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{EXPR_STMT, METHOD_CALL};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::scope::Scopes;
@@ -21,7 +21,7 @@ impl IgnoredReadCount {
     pub(crate) fn new() -> Self {
         Self(info(
             "ignored-read-count",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug", "cwe-252"],
             "the count returned by reading into an array is dropped, so partial reads go unnoticed",
@@ -38,6 +38,10 @@ impl Default for IgnoredReadCount {
 impl Rule for IgnoredReadCount {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[EXPR_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

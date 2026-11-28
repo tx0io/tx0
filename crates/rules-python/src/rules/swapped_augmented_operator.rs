@@ -1,7 +1,7 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::Span;
 use tx0_python::kind::{ASSIGN_STMT, EQ, MINUS, PLUS, TILDE};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 
@@ -34,6 +34,10 @@ impl Default for SwappedAugmentedOperator {
 impl Rule for SwappedAugmentedOperator {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[ASSIGN_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

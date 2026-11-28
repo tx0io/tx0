@@ -292,11 +292,49 @@ def main():
         expect(code == 0, f"the server exited with {code}: {session.stderr()}")
 
     installer(ctx)
+    real_trees(ctx)
     wheel(ctx)
     npm(ctx)
     if args.docker:
         docker(ctx)
     return finish(ctx)
+
+
+# Small C projects at fixed tags. The shipped binary is built with whole-program and
+# profile-guided optimization, which the tests of the debug build do not exercise; a crash on
+# real code blocks the release.
+REAL_TREES = [
+    ("cJSON", "https://github.com/DaveGamble/cJSON.git", "v1.7.18"),
+    ("lz4", "https://github.com/lz4/lz4.git", "v1.10.0"),
+    ("htop", "https://github.com/htop-dev/htop.git", "3.3.0"),
+]
+
+
+def real_trees(ctx):
+    for name, url, tag in REAL_TREES:
+        @check(f"tx0 check --tier all, tx0 hook and tx0 mcp on {name} {tag}")
+        def _(name=name, url=url, tag=tag):
+            tree = ctx.tmp / "real" / name
+            code, _, err = run(["git", "clone", "--quiet", "--depth", "1", "--branch", tag, url, tree], timeout=300)
+            expect(code == 0, f"git clone: {err}")
+            env = dict(ctx.env, TX0_CACHE=str(ctx.tmp / "real" / f"{name}-cache"))
+            for attempt in ("cold", "cached"):
+                code, out, err = run([ctx.binary, "check", "--tier", "all", "--format", "json", tree],
+                                     cwd=tree, env=env, timeout=600)
+                expect(code in (0, 1), f"check ({attempt}) exited with {code}: {err[-2000:]}")
+                expect(out.strip(), f"check ({attempt}) printed nothing")
+            source = next(tree.rglob("*.c"))
+            code, _, err = run([ctx.binary, "hook", source], cwd=tree, env=env, timeout=120)
+            expect(code in (0, 2), f"hook exited with {code}: {err[-2000:]}")
+            session = Session([ctx.binary, "mcp"], tree, env, framed=False)
+            try:
+                session.send({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+                    "protocolVersion": "2025-06-18", "capabilities": {},
+                    "clientInfo": {"name": "e2e", "version": "1"}}})
+                expect(session.reply(1)["result"]["serverInfo"]["name"] == "tx0", "no initialize reply")
+            finally:
+                code = session.close()
+            expect(code == 0, f"the server exited with {code}: {session.stderr()}")
 
 
 def finish(ctx):

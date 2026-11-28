@@ -102,7 +102,10 @@ inherits = "release"
 lto = "fat"
 codegen-units = 1
 debug = false
-strip = true
+# Not stripped by the linker: with profile-guided optimization and fat LTO, `strip = true`
+# changed the generated code and produced a static Linux build that crashed. The finished
+# binary is stripped afterwards instead (`cargo xtask pgo`, the release workflow).
+strip = false
 
 [profile.test]
 opt-level = 1

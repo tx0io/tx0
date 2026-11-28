@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{FIELD_ACCESS, LITERAL, METHOD_CALL, NAME_REF, STRING_LITERAL};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -40,6 +40,10 @@ impl Default for FormatArguments {
 impl Rule for FormatArguments {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[METHOD_CALL])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

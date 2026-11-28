@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{CLASS_DECL, FINAL_KW, METHOD_DECL, NAME, STATIC_KW, SUPER_EXPR};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::decl::{body, has_modifier, has_supertype, is_method, owner_type};
@@ -36,6 +36,10 @@ impl Default for CloneWithoutSuper {
 impl Rule for CloneWithoutSuper {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[METHOD_DECL])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

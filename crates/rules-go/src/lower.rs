@@ -104,8 +104,10 @@ pub fn functions(tree: &SyntaxTree) -> impl Iterator<Item = SyntaxNode<'_>> {
 /// look for, so most functions of most files are never lowered.
 #[derive(Debug, Default)]
 pub struct Lowering {
-    /// The functions lowered so far, by node, with the bodies of each.
-    done: RefCell<Vec<(NodeId, Rc<[LoweredBody]>)>>,
+    /// The functions lowered so far, by node, with the bodies of each. A map, since every
+    /// flow rule asks for every function of the file and a list would make each question
+    /// cost as many steps as there are functions.
+    done: RefCell<HashMap<NodeId, Rc<[LoweredBody]>>>,
 }
 
 impl Lowering {
@@ -127,12 +129,12 @@ impl Lowering {
     /// The bodies of a function of [`functions`]: its own, then those of the literals
     /// inside it, in the order of their nodes.
     pub fn function(&self, scopes: &Scopes<'_>, func: SyntaxNode<'_>) -> Rc<[LoweredBody]> {
-        if let Some((_, bodies)) = self.done.borrow().iter().find(|(node, _)| *node == func.id()) {
+        if let Some(bodies) = self.done.borrow().get(&func.id()) {
             return Rc::clone(bodies);
         }
         let bodies: Rc<[LoweredBody]> =
             with_shared(func.tree(), scopes, |shared| lower_function(shared, func)).into();
-        self.done.borrow_mut().push((func.id(), Rc::clone(&bodies)));
+        self.done.borrow_mut().insert(func.id(), Rc::clone(&bodies));
         bodies
     }
 }

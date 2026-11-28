@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::SYNCHRONIZED_STMT;
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::scope::Scopes;
@@ -18,7 +18,7 @@ impl LockOnValue {
     pub(crate) fn new() -> Self {
         Self(info(
             "lock-on-value",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug", "concurrency"],
             "a `synchronized` block locks a string or a boxed primitive, which other code may share",
@@ -35,6 +35,10 @@ impl Default for LockOnValue {
 impl Rule for LockOnValue {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[SYNCHRONIZED_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

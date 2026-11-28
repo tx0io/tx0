@@ -24,7 +24,7 @@ impl SortedCollectionOfIncomparable {
     pub(crate) fn new() -> Self {
         Self(info(
             "sorted-collection-of-incomparable-type",
-            Tier::Default,
+            Tier::Strict,
             Level::Error,
             &["bug"],
             "a sorted collection without a comparator holds a type that does not implement `Comparable`",

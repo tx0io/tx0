@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_go::kind::{COMM_CLAUSE, DEFAULT_KW, SELECT_STMT};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 
@@ -32,6 +32,10 @@ impl Default for SingleCaseSelect {
 impl Rule for SingleCaseSelect {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[SELECT_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

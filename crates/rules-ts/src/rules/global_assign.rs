@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::scope::{Access, Scopes};
@@ -20,7 +20,7 @@ impl GlobalAssign {
     pub(crate) fn new() -> Self {
         Self(info(
             "global-assign",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "a built-in global is assigned another value",
@@ -37,6 +37,10 @@ impl Default for GlobalAssign {
 impl Rule for GlobalAssign {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[NAME_REF])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

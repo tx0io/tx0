@@ -253,6 +253,7 @@ mod instantiable_utility_class;
 mod int_bits_to_double;
 mod int_product_widened;
 mod integer_division;
+mod interface_repeated_from_supertype;
 mod internal_api_import;
 mod invalid_data_provider_type;
 mod invalid_regex;
@@ -293,7 +294,6 @@ mod lock_held_on_return;
 mod lock_on_get_class;
 mod lock_on_lock_object;
 mod lock_on_value;
-mod lock_order_inversion;
 mod log_and_rethrow;
 mod logger_declaration;
 mod logger_of_other_class;
@@ -425,7 +425,6 @@ mod private_read_resolve;
 mod process_exit;
 mod prompt_then_readln;
 mod protected_in_final_class;
-mod protocol_violation;
 mod public_abstract_constructor;
 mod public_finalize;
 mod public_instance_field;
@@ -460,6 +459,8 @@ mod redundant_supertype;
 mod redundant_throws;
 mod reference_comparison;
 mod reflective_class_load;
+mod lock_order_inversion;
+mod protocol_violation;
 mod regex;
 mod regex_anchor_binds_one_alternative;
 mod regex_backtracking;
@@ -1339,7 +1340,6 @@ fn class_structure() -> Vec<Box<dyn Rule>> {
         Box::new(implicit_member_visibility::ImplicitMemberVisibility::new()),
         Box::new(singleton_class::SingletonClass::new()),
         Box::new(nullability_on_primitive::NullabilityOnPrimitive::new()),
-        Box::new(compare_to_without_equals::CompareToWithoutEquals::new()),
         Box::new(member_order::MemberOrder::new()),
         Box::new(implementation_type_in_signature::ImplementationTypeInSignature::new()),
         Box::new(mutable_exception_field::MutableExceptionField::new()),
@@ -1486,9 +1486,11 @@ fn typed() -> Vec<Box<dyn Rule>> {
         Box::new(serializable_field_not_serializable::SerializableFieldNotSerializable::new()),
         Box::new(serializable_parent_without_no_arg::SerializableParentWithoutNoArg::new()),
         Box::new(subclass_equals_ignores_fields::SubclassEqualsIgnoresFields::new()),
+        Box::new(compare_to_without_equals::CompareToWithoutEquals::new()),
         Box::new(near_miss_override::NearMissOverride::new()),
         Box::new(override_drops_synchronized::OverrideDropsSynchronized::new()),
         Box::new(single_byte_stream_override::SingleByteStreamOverride::new()),
+        Box::new(interface_repeated_from_supertype::InterfaceRepeatedFromSupertype::new()),
         Box::new(reinvented_functional_interface::ReinventedFunctionalInterface::new()),
         Box::new(static_call_via_subclass::StaticCallViaSubclass::new()),
         Box::new(ambiguous_inherited_call::AmbiguousInheritedCall::new()),

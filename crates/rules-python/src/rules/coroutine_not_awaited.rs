@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{ASYNC_KW, CALL_EXPR, EXPR_STMT, FUNCTION_DEF, NAME};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -54,6 +54,10 @@ fn local_coroutine(scopes: &Scopes<'_>, callee: SyntaxNode<'_>) -> bool {
 impl Rule for CoroutineNotAwaited {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[EXPR_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

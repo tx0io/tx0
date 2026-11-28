@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_ts::kind::{ASSIGN_EXPR, BANG, MINUS, PLUS, PREFIX_EXPR};
 
 use super::info;
@@ -33,6 +33,10 @@ impl Default for SwappedAssignOperator {
 impl Rule for SwappedAssignOperator {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[ASSIGN_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

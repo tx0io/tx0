@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::METHOD_CALL;
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::facts::int_value;
 use super::info;
@@ -39,6 +39,10 @@ impl Default for JdbcIndexZero {
 impl Rule for JdbcIndexZero {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[METHOD_CALL])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

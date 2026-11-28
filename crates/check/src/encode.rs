@@ -16,10 +16,10 @@ use tx0_diagnostics::{Applicability, Edit, Finding, Fix, Label, Severity, Span};
 use tx0_fingerprint::Fingerprint;
 use tx0_rule::Analysis;
 
-pub(crate) const DOMAIN: &str = "tx0 check analysis v2";
+pub(crate) const DOMAIN: &str = "tx0 check analysis v3";
 
 const MAGIC: &[u8; 4] = b"tx0a";
-const VERSION: u8 = 2;
+const VERSION: u8 = 3;
 
 /// Writes the body first, collecting strings, then puts the table in front.
 #[derive(Default)]
@@ -178,6 +178,16 @@ pub(crate) fn analysis(a: &Analysis) -> Vec<u8> {
         e.problem(problem);
     }
     e.number(a.syntax_errors as u64);
+    // Positions are sorted by offset: each offset as the distance from the previous one.
+    e.count(a.positions.len());
+    let mut previous = 0;
+    for (offset, position) in &a.positions {
+        e.number(u64::from(offset.wrapping_sub(previous)));
+        e.number(position.line.into());
+        e.number(position.column_utf8.into());
+        e.number(position.column_utf16.into());
+        previous = *offset;
+    }
 
     let size: usize = e.strings.iter().map(|s| s.len() + 2).sum();
     let mut out = Vec::with_capacity(MAGIC.len() + 1 + 4 + size + e.body.len());
@@ -348,6 +358,22 @@ pub(crate) fn decode(bytes: &[u8]) -> Option<Analysis> {
         directives: d.list(Decoder::directive)?,
         problems: d.list(Decoder::problem)?,
         syntax_errors: usize::try_from(d.number()?).ok()?,
+        positions: {
+            let count = d.count()?;
+            let mut positions = Vec::with_capacity(count.min(d.bytes.len()));
+            let mut previous: u32 = 0;
+            for _ in 0..count {
+                let offset = previous.wrapping_add(d.u32()?);
+                let position = tx0_diagnostics::Position {
+                    line: d.u32()?,
+                    column_utf8: d.u32()?,
+                    column_utf16: d.u32()?,
+                };
+                positions.push((offset, position));
+                previous = offset;
+            }
+            positions
+        },
     };
     (d.at == bytes.len()).then_some(analysis)
 }

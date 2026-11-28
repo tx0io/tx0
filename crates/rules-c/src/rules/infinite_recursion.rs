@@ -28,7 +28,7 @@ impl InfiniteRecursion {
     pub(crate) fn new() -> Self {
         Self(info(
             "infinite-recursion",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug", "cwe-674"],
             "a function calls itself on every path, so it never returns",

@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use tx0_java::kind::{CLASS_DECL, FINAL_KW, METHOD_DECL, PRIVATE_KW, STATIC_KW};
@@ -21,7 +21,7 @@ impl FinalProxiedClass {
     pub(crate) fn new() -> Self {
         Self(info(
             "final-proxied-class",
-            Tier::Default,
+            Tier::Recommended,
             Level::Error,
             &["bug"],
             "a class that the framework subclasses at run time is final, or an entity has final methods",
@@ -38,6 +38,10 @@ impl Default for FinalProxiedClass {
 impl Rule for FinalProxiedClass {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[CLASS_DECL])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

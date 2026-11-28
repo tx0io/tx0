@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{ANNOTATION_TYPE_DECL, CLASS_LITERAL};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::facts::{annotation_value, annotations_named};
 use super::info;
@@ -24,7 +24,7 @@ impl InvisibleAnnotationLookup {
     pub(crate) fn new() -> Self {
         Self(info(
             "invisible-annotation-lookup",
-            Tier::Default,
+            Tier::Strict,
             Level::Error,
             &["bug"],
             "reflection looks for an annotation that is not retained at run time, so it is never found",
@@ -41,6 +41,10 @@ impl Default for InvisibleAnnotationLookup {
 impl Rule for InvisibleAnnotationLookup {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[tx0_java::kind::METHOD_CALL])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

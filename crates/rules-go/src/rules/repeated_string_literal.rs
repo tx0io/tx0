@@ -1,6 +1,6 @@
 use tx0_config::{Level, Param, ParamValue, RuleInfo, Tier};
 use tx0_go::kind::{FIELD_DECL, IMPORT_SPEC, LITERAL, STRING};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 
@@ -41,6 +41,10 @@ impl Default for RepeatedStringLiteral {
 impl Rule for RepeatedStringLiteral {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[LITERAL])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

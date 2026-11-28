@@ -109,6 +109,9 @@ pub(crate) struct P<'p, 't> {
     /// While speculating, the position in the token stream; the inner parser stays where
     /// it was.
     spec: Option<usize>,
+    /// Neither speculating nor stopped for relexing, which is where most lookups are: then
+    /// a lookup reads the kind of a token and nothing else.
+    plain: bool,
     /// Whether the current speculation met an error, see [`P::speculate_at`].
     spec_failed: bool,
     spec_steps: u64,
@@ -132,6 +135,7 @@ impl<'p, 't> P<'p, 't> {
             dialect,
             context: Context::default(),
             spec: None,
+            plain: true,
             spec_failed: false,
             spec_steps: 0,
             #[cfg(debug_assertions)]
@@ -148,6 +152,13 @@ impl<'p, 't> P<'p, 't> {
     }
 
     fn nth(&mut self, n: usize) -> SyntaxKind {
+        if self.plain {
+            // The shared parser counts lookups where tests run, with debug assertions.
+            #[cfg(debug_assertions)]
+            return self.inner.nth(n);
+            #[cfg(not(debug_assertions))]
+            return self.tokens.kinds.get(self.inner.position() + n).copied().unwrap_or(SyntaxKind::EOF);
+        }
         // Outside speculation, which is where most lookups are, `spec_failed` is always
         // false: it is only set while speculating and restored afterwards.
         match self.spec {
@@ -282,9 +293,11 @@ impl<'p, 't> P<'p, 't> {
         let saved = (self.spec, self.spec_failed);
         self.spec = Some(start);
         self.spec_failed = false;
+        self.plain = false;
         let result = f(self);
         let end = (!self.spec_failed).then(|| self.pos());
         (self.spec, self.spec_failed) = saved;
+        self.plain = self.spec.is_none() && self.relex.is_none();
         (result, end)
     }
 
@@ -299,6 +312,7 @@ impl<'p, 't> P<'p, 't> {
         } else if self.relex.is_none() {
             let offset = self.inner.current_range().start;
             self.relex = Some(Relex { offset, reading });
+            self.plain = false;
         }
     }
 

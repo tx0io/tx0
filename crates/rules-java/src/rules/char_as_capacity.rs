@@ -1,7 +1,7 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::Applicability;
 use tx0_java::kind::{CHAR_LITERAL, CLASS_TYPE, LITERAL, NEW_EXPR};
-use tx0_rule::{Context, Rule, replace};
+use tx0_rule::{Context, Rule, Triggers, replace};
 
 use super::info;
 use crate::decl::names_type;
@@ -33,6 +33,10 @@ impl Default for CharAsCapacity {
 impl Rule for CharAsCapacity {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[NEW_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

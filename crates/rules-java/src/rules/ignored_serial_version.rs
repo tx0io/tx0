@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{DECLARATOR, FIELD_DECL, FINAL_KW, LONG_KW, PRIMITIVE_TYPE, STATIC_KW};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::decl::{has_modifier, has_supertype, name, owner_type};
@@ -37,6 +37,10 @@ impl Default for IgnoredSerialVersion {
 impl Rule for IgnoredSerialVersion {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[FIELD_DECL])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

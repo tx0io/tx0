@@ -11,7 +11,7 @@
 use std::cell::Cell;
 
 use crate::scratch;
-use crate::tree::{index_u32, token_range};
+use crate::tree::token_range;
 use crate::{Language, Lexed, SyntaxError, SyntaxKind, TextRange, Token, TokenSet, Trivia};
 
 /// Marks a `Start` event whose node was abandoned or dissolved.
@@ -85,6 +85,7 @@ impl<'t> Parser<'t> {
     ///
     /// In debug builds, when the grammar looks ahead many times without consuming a
     /// token, which means it is stuck in a loop.
+    #[inline]
     #[must_use]
     pub fn nth(&self, n: usize) -> SyntaxKind {
         // Counting costs a load and a store on every lookahead, so it is done where tests
@@ -102,31 +103,37 @@ impl<'t> Parser<'t> {
 
     /// Kind of the token consumed `n` tokens ago, so that `prev(1)` is the last one; EOF
     /// before the start.
+    #[inline]
     #[must_use]
     pub fn prev(&self, n: usize) -> SyntaxKind {
         self.pos.checked_sub(n).map_or(SyntaxKind::EOF, |at| self.tokens[at].kind)
     }
 
+    #[inline]
     #[must_use]
     pub fn current(&self) -> SyntaxKind {
         self.nth(0)
     }
 
+    #[inline]
     #[must_use]
     pub fn at(&self, kind: SyntaxKind) -> bool {
         self.current() == kind
     }
 
+    #[inline]
     #[must_use]
     pub fn nth_at(&self, n: usize, kind: SyntaxKind) -> bool {
         self.nth(n) == kind
     }
 
+    #[inline]
     #[must_use]
     pub fn at_set(&self, set: TokenSet) -> bool {
         set.contains(self.current())
     }
 
+    #[inline]
     #[must_use]
     pub fn at_eof(&self) -> bool {
         self.at(SyntaxKind::EOF)
@@ -179,6 +186,7 @@ impl<'t> Parser<'t> {
     }
 
     /// Consumes the current token. At the end of the file this does nothing.
+    #[inline]
     pub fn bump(&mut self) {
         if self.pos + 1 < self.tokens.len() {
             self.pos += 1;
@@ -193,6 +201,7 @@ impl<'t> Parser<'t> {
     }
 
     /// Consumes the current token if it has the given kind.
+    #[inline]
     pub fn eat(&mut self, kind: SyntaxKind) -> bool {
         let found = self.at(kind);
         if found {
@@ -202,12 +211,18 @@ impl<'t> Parser<'t> {
     }
 
     /// Consumes a token of the given kind, or reports it missing.
+    #[inline]
     pub fn expect(&mut self, kind: SyntaxKind) -> bool {
         let found = self.eat(kind);
         if !found {
-            self.error(format!("expected {}", self.language.describe(kind)));
+            self.expected(kind);
         }
         found
+    }
+
+    #[cold]
+    fn expected(&mut self, kind: SyntaxKind) {
+        self.error(format!("expected {}", self.language.describe(kind)));
     }
 
     /// Reports an error at the current token, unless one was reported there already: the
@@ -236,6 +251,7 @@ impl<'t> Parser<'t> {
     }
 
     /// Index of the current token, for detecting progress.
+    #[inline]
     #[must_use]
     pub fn position(&self) -> usize {
         self.pos
@@ -243,6 +259,7 @@ impl<'t> Parser<'t> {
 
     /// Enters one level of nesting, or returns false at `limit`. Each successful call must
     /// be paired with [`Parser::leave`].
+    #[inline]
     pub fn enter(&mut self, limit: u32) -> bool {
         let ok = self.depth < limit;
         if ok {
@@ -251,6 +268,7 @@ impl<'t> Parser<'t> {
         ok
     }
 
+    #[inline]
     pub fn leave(&mut self) {
         debug_assert!(self.depth > 0, "leave without enter");
         self.depth -= 1;
@@ -264,16 +282,31 @@ impl<'t> Parser<'t> {
     }
 
     /// Opens a node at the current position.
+    #[inline]
     pub fn start(&mut self) -> Marker {
-        let pos = index_u32(self.events.len());
+        let pos = event_index(&self.events);
         self.events.push(Event::Start { kind: TOMBSTONE, forward_parent: 0, token: self.token_index() });
         Marker { pos }
     }
 
     #[allow(clippy::cast_possible_truncation)]
+    #[inline]
     fn token_index(&self) -> u32 {
         // Lexed checked that the text, and with it the token count, fits in 32 bits.
         self.pos as u32
+    }
+}
+
+/// The index of the next event. A tree cannot hold 2^32 events, which would take 48 GiB.
+#[inline]
+fn event_index(events: &[Event]) -> u32 {
+    #[cold]
+    fn too_many() -> ! {
+        panic!("syntax trees are limited to 2^32 parser events")
+    }
+    match u32::try_from(events.len()) {
+        Ok(index) => index,
+        Err(_) => too_many(),
     }
 }
 
@@ -285,17 +318,19 @@ pub struct Marker {
 }
 
 impl Marker {
+    #[inline]
     pub fn complete(self, p: &mut Parser<'_>, kind: SyntaxKind) -> CompletedMarker {
         let Event::Start { kind: slot, .. } = &mut p.events[self.pos as usize] else {
             unreachable!("a marker points at a Start event")
         };
         *slot = kind;
-        let finish = index_u32(p.events.len());
+        let finish = event_index(&p.events);
         p.events.push(Event::Finish { token: p.token_index() });
         CompletedMarker { start: self.pos, finish, kind }
     }
 
     /// Gives up the node; its contents stay where they are.
+    #[inline]
     pub fn abandon(self, _: &mut Parser<'_>) {}
 }
 
@@ -308,12 +343,14 @@ pub struct CompletedMarker {
 }
 
 impl CompletedMarker {
+    #[inline]
     #[must_use]
     pub fn kind(self) -> SyntaxKind {
         self.kind
     }
 
     /// Opens a new node that starts where this one starts and will contain it.
+    #[inline]
     pub fn precede(self, p: &mut Parser<'_>) -> Marker {
         let parent = p.start();
         let Event::Start { forward_parent, .. } = &mut p.events[self.start as usize] else {
@@ -325,6 +362,7 @@ impl CompletedMarker {
     }
 
     /// Removes the node and leaves its children and tokens to its parent.
+    #[inline]
     pub fn dissolve(self, p: &mut Parser<'_>) {
         self.set_start_kind(p, TOMBSTONE);
         p.events[self.finish as usize] = Event::Nothing;
@@ -332,12 +370,14 @@ impl CompletedMarker {
 
     /// Makes this node end where `later` ends, so that it contains everything between them
     /// and the contents of `later`, which disappears. `later` must be a later sibling.
+    #[inline]
     pub fn extend_to(self, p: &mut Parser<'_>, later: Self) {
         debug_assert!(self.finish < later.start, "can only extend to a later sibling");
         p.events[self.finish as usize] = Event::Nothing;
         later.set_start_kind(p, TOMBSTONE);
     }
 
+    #[inline]
     fn set_start_kind(self, p: &mut Parser<'_>, new: SyntaxKind) {
         let Event::Start { kind, .. } = &mut p.events[self.start as usize] else {
             unreachable!("a completed marker points at a Start event")

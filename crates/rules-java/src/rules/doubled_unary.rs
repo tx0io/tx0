@@ -1,7 +1,7 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::Applicability;
 use tx0_java::kind::{BANG, MINUS, PLUS, PREFIX_EXPR};
-use tx0_rule::{Context, Rule, replace};
+use tx0_rule::{Context, Rule, Triggers, replace};
 
 use super::info;
 use crate::syntax::one_line;
@@ -33,6 +33,10 @@ impl Default for DoubledUnary {
 impl Rule for DoubledUnary {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[PREFIX_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

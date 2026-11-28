@@ -872,6 +872,18 @@ impl Body {
         self.list(self.blocks[id.index()].params)
     }
 
+    /// What an edge passes: each parameter of its target with the argument it gets, in
+    /// order. The thrown value that an unwinding edge passes first is not an argument, so
+    /// its parameter, the first of the target, is left out.
+    pub fn bindings<'a>(
+        &'a self,
+        edge: &'a Edge<Pooled>,
+        kind: EdgeKind,
+    ) -> impl Iterator<Item = (ValueId, ValueId)> + 'a {
+        let params = &self.params_of(edge.block)[usize::from(kind == EdgeKind::Unwind)..];
+        params.iter().copied().zip(self.list(edge.args).iter().copied())
+    }
+
     /// The values of a list of the body.
     #[must_use]
     pub fn list(&self, list: List) -> &[ValueId] {

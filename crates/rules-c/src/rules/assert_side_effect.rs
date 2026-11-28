@@ -1,6 +1,6 @@
 use tx0_c::kind::{ASSIGN_EXPR, MINUS2, PLUS2, POSTFIX_EXPR, PREFIX_EXPR};
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::facts::Calls;
@@ -33,6 +33,10 @@ impl Default for AssertSideEffect {
 impl Rule for AssertSideEffect {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[tx0_c::kind::CALL_EXPR]).tokens(&["assert"])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

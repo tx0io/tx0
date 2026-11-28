@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxKind;
 use tx0_ts::kind::{BLOCK, GET_ACCESSOR, RETURN_STMT, THROW_STMT};
 
@@ -19,7 +19,7 @@ impl GetterWithoutReturn {
     pub(crate) fn new() -> Self {
         Self(info(
             "getter-without-return",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "a getter has no `return`, so reading the property gives `undefined`",
@@ -36,6 +36,10 @@ impl Default for GetterWithoutReturn {
 impl Rule for GetterWithoutReturn {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[GET_ACCESSOR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

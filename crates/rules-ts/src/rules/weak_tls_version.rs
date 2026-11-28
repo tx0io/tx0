@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_ts::kind::PROPERTY;
 
 use super::{calls, info};
@@ -45,6 +45,10 @@ const OLD_METHODS: [&str; 9] = [
 impl Rule for WeakTlsVersion {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[PROPERTY])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

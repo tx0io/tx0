@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_ts::kind::{ARROW_FUNCTION, MEMBER_EXPR, NAME_REF};
 
 use super::{info, shape};
@@ -36,6 +36,10 @@ impl Default for ArgumentsObject {
 impl Rule for ArgumentsObject {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[NAME_REF])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

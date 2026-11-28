@@ -21,7 +21,7 @@ impl AwaitDeclaredNonPromise {
     pub(crate) fn new() -> Self {
         Self(info(
             "await-of-non-thenable-type",
-            Tier::Default,
+            Tier::Recommended,
             Level::Warning,
             &["bug"],
             "`await` is applied to a value whose declared type is not a promise",

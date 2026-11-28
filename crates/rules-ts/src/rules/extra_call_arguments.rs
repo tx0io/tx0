@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 use tx0_ts::kind::{
     ARROW_FUNCTION, CALL_EXPR, DOT3, FUNCTION_DECL, FUNCTION_EXPR, NAME, NAME_REF, PARAM, PARAM_LIST,
@@ -65,6 +65,10 @@ fn capacity(function: SyntaxNode<'_>) -> Option<usize> {
 impl Rule for ExtraCallArguments {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[CALL_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

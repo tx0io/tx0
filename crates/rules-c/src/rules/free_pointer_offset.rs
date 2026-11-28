@@ -1,6 +1,6 @@
 use tx0_c::kind::{BINARY_EXPR, MINUS, PLUS};
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::{as_written, info, library_function};
 use crate::facts::Calls;
@@ -19,7 +19,7 @@ impl FreePointerOffset {
     pub(crate) fn new() -> Self {
         Self(info(
             "free-pointer-offset",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug", "cwe-761"],
             "`free` is given a pointer computed by adding to or subtracting from another pointer",
@@ -36,6 +36,10 @@ impl Default for FreePointerOffset {
 impl Rule for FreePointerOffset {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[tx0_c::kind::CALL_EXPR]).tokens(&["free"])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

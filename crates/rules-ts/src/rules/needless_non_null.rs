@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::Applicability;
-use tx0_rule::{Context, Rule, replace};
+use tx0_rule::{Context, Rule, Triggers, replace};
 use tx0_ts::kind::{
     ARRAY_EXPR, ARROW_FUNCTION, CLASS_EXPR, FUNCTION_EXPR, LITERAL, NEW_EXPR, NON_NULL_EXPR, OBJECT_EXPR,
     TEMPLATE_EXPR, THIS_EXPR,
@@ -38,6 +38,10 @@ impl Default for NeedlessNonNull {
 impl Rule for NeedlessNonNull {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[NON_NULL_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

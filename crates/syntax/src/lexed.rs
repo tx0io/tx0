@@ -36,10 +36,12 @@ impl Lexed {
         Self { tokens, trivia, errors: Vec::new(), pending: 0 }
     }
 
+    #[inline]
     pub fn trivia(&mut self, kind: SyntaxKind, class: TriviaClass, start: usize) {
         self.trivia.push(Trivia { kind, class, start: offset(start) });
     }
 
+    #[inline]
     pub fn token(&mut self, kind: SyntaxKind, start: usize) {
         self.tokens.push(Token { kind, start: offset(start), trivia: self.pending });
         self.pending = offset(self.trivia.len());
@@ -48,6 +50,7 @@ impl Lexed {
     /// A token without text, such as an automatic semicolon, at the end of the previous
     /// token. Trivia pushed since then stays pending: it follows the inserted token in the
     /// text and belongs to the next real one.
+    #[inline]
     pub fn insert(&mut self, kind: SyntaxKind, start: usize) {
         self.tokens.push(Token { kind, start: offset(start), trivia: self.pending });
     }

@@ -21,8 +21,12 @@
 //! program that made it. Before each request the daemon takes every queued notification,
 //! so a request sees every change made before it was sent.
 //!
-//! The daemon ends after a time without requests. With `TX0_DAEMON=1`, `tx0` starts one
-//! when none answers; with `TX0_DAEMON=0` it never asks one.
+//! The daemon ends after a time without requests. A hook that finds no daemon starts one
+//! for the next hook, unless `CI` is set; with `TX0_DAEMON=1` every command it answers does,
+//! with `TX0_DAEMON=ask` none does, and with `TX0_DAEMON=0` none even asks one.
+//!
+//! The daemon builds the rules once before it serves, so a request, which runs in a copy of
+//! the daemon's memory, starts with them.
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -43,14 +47,45 @@ pub(crate) fn warm(root: &Path) -> Option<Arc<Warm>> {
     WARM.lock().ok()?.as_ref().filter(|w| w.root == root).cloned()
 }
 
+/// The standard input of a hook that was read to ask a daemon that then did not answer,
+/// for the hook to read instead.
+static INPUT: Mutex<Option<String>> = Mutex::new(None);
+
+/// The standard input that was read for a daemon that did not answer, once.
+pub(crate) fn take_input() -> Option<String> {
+    INPUT.lock().ok()?.take()
+}
+
+/// Whether a command that finds no daemon starts one: with `TX0_DAEMON=1` always, by
+/// default for hooks, which run after every edit of an agent, unless in CI, where a run is
+/// short and nothing should outlive it.
+#[cfg_attr(not(unix), allow(dead_code))]
+fn starts_daemon(mode: &str, command: &str) -> bool {
+    let ci = std::env::var("CI").is_ok_and(|v| !v.is_empty() && v != "false" && v != "0");
+    mode == "1" || (command == "hook" && mode != "ask" && !ci)
+}
+
 /// Unix socket paths are limited to about this many bytes.
 const SOCKET_PATH_LIMIT: usize = 100;
+
+/// Whether a daemon of the tree at `root` answers, for `tx0 doctor`.
+#[cfg(unix)]
+pub(crate) fn running(root: &Path, context: &crate::Context) -> bool {
+    let state = crate::State::for_root(root, context);
+    state.index.parent().is_some_and(|dir| std::os::unix::net::UnixStream::connect(socket(dir)).is_ok())
+}
+
+#[cfg(not(unix))]
+pub(crate) fn running(_: &Path, _: &crate::Context) -> bool {
+    false
+}
 
 /// The socket of the daemon of the tree whose state is in `dir`: next to the state, or,
 /// where that path is too long for a socket, under a short name in the runtime directory.
 #[cfg_attr(not(unix), allow(dead_code))]
 fn socket(dir: &Path) -> PathBuf {
-    let path = dir.join("daemon");
+    // A daemon of another version would answer as that version: each has its own socket.
+    let path = dir.join(format!("daemon-{}", env!("CARGO_PKG_VERSION")));
     if path.as_os_str().len() <= SOCKET_PATH_LIMIT {
         return path;
     }
@@ -158,7 +193,7 @@ mod unix {
         let state = State::for_root(&target.root, context);
         let path = socket(state.index.parent()?);
         let Ok(stream) = UnixStream::connect(&path) else {
-            if mode == "1" {
+            if super::starts_daemon(&mode, command) {
                 start(&target.root);
             }
             return None;
@@ -175,7 +210,13 @@ mod unix {
             None
         };
         let started = Instant::now();
-        let (code, stdout, stderr) = ask(stream, args, input.as_deref()).ok()?;
+        let Ok((code, stdout, stderr)) = ask(stream, args, input.as_deref()) else {
+            // The command runs alone, with the input it would have read.
+            if let (Some(text), Ok(mut slot)) = (input, super::INPUT.lock()) {
+                *slot = Some(text);
+            }
+            return None;
+        };
         let _ = io::stdout().write_all(&stdout);
         let _ = io::stdout().flush();
         let _ = io::stderr().write_all(&stderr);
@@ -188,13 +229,13 @@ mod unix {
     /// Starts a daemon for `root` in the background, for the next command.
     fn start(root: &Path) {
         let Ok(program) = std::env::current_exe() else { return };
-        let _ = Command::new(program)
-            .args(["daemon", "--detach"])
-            .arg(root)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn();
+        let mut command = Command::new(program);
+        command.args(["daemon", "--detach"]);
+        // How long it waits for requests, for tests and for people who want it shorter.
+        if let Ok(idle) = std::env::var("TX0_DAEMON_IDLE") {
+            command.args(["--idle", &idle]);
+        }
+        let _ = command.arg(root).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn();
     }
 
     /// Sends a request and reads the answer: exit code, standard output and error.
@@ -260,6 +301,7 @@ mod unix {
         let notifications = watcher.descriptor();
         // What the refresh needed for a moment is not needed while the daemon waits.
         process::trim_memory();
+        let _ = crate::check::shared_checker();
 
         let _ = fs::remove_file(&path);
         let listener = UnixListener::bind(&path).map_err(|e| Error::Io(path.clone(), e))?;

@@ -3,7 +3,7 @@ use tx0_java::kind::{
     ABSTRACT_KW, BLOCK, CLASS_BODY, CLASS_DECL, EXTENDS_CLAUSE, METHOD_CALL, METHOD_DECL, MODIFIERS, NAME,
     PARAM, PARAM_LIST, SUPER_EXPR,
 };
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -42,6 +42,10 @@ impl Default for EqualsWithoutHashcode {
 impl Rule for EqualsWithoutHashcode {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[CLASS_DECL])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

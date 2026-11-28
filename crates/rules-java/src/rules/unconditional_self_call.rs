@@ -3,7 +3,7 @@ use tx0_java::kind::{
     ABSTRACT_KW, BINARY_EXPR, CLASS_BODY, CONDITIONAL_EXPR, DOT3, EXPR_STMT, LAMBDA_EXPR, LOCAL_VAR_DECL,
     METHOD_CALL, METHOD_DECL, METHOD_REF, NAME_REF, NEW_EXPR, RETURN_STMT, SWITCH_EXPR, THIS_EXPR,
 };
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -46,6 +46,10 @@ impl Default for UnconditionalSelfCall {
 impl Rule for UnconditionalSelfCall {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[METHOD_DECL])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

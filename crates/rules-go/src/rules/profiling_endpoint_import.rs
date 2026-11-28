@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_go::kind::{IDENT, IMPORT_SPEC, STRING};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 
@@ -35,6 +35,10 @@ impl Default for ProfilingEndpointImport {
 impl Rule for ProfilingEndpointImport {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[IMPORT_SPEC])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

@@ -145,6 +145,61 @@ fn watch_reports_changes_as_they_happen() {
     assert!(out.contains("index updated in"), "{out}");
 }
 
+/// Runs a command with the cache in `cache` under the fixture.
+fn run_with_cache(fx: &Fixture, cache: &str, args: &[&str]) -> (Result<(), Error>, String) {
+    let context = Context {
+        cache: fx.path(cache),
+        no_cache: false,
+        cache_budget: None,
+        timings: false,
+        today: Date { year: 2026, month: 6, day: 1 },
+        console: Console::default(),
+    };
+    let args: Vec<String> = args.iter().map(|a| (*a).to_owned()).collect();
+    let mut out = Vec::new();
+    let result = run(&args, &context, &mut out);
+    (result, String::from_utf8(out).unwrap())
+}
+
+#[test]
+fn an_exported_cache_makes_a_copy_of_the_tree_elsewhere_warm() {
+    let fx = Fixture::new();
+    let go = "package main\n\nfunc main() {\n\tx := 1\n\tx = x\n\t_ = x\n}\n";
+    fx.write("a/src/main.go", go);
+    fx.write("a/src/util.go", "package main\n\nfunc util() {}\n");
+    let (_, cold) = run_with_cache(&fx, "one", &["check", &fx.arg("a")]);
+    assert!(cold.contains("2 files checked, 0 from the cache"), "{cold}");
+
+    let archive = fx.arg("cache.tx0");
+    let (result, out) = run_with_cache(&fx, "one", &["cache", "export", &archive]);
+    result.unwrap();
+    assert!(out.starts_with("exported "), "{out}");
+
+    // Another checkout of the same files, at another path, with new file times and a cache
+    // that holds only what was imported.
+    fx.write("b/src/main.go", go);
+    fx.write("b/src/util.go", "package main\n\nfunc util() {}\n");
+    let (result, out) = run_with_cache(&fx, "two", &["cache", "import", &archive]);
+    result.unwrap();
+    assert!(out.contains(" new, 0 already in the cache"), "{out}");
+    let (_, warm) = run_with_cache(&fx, "two", &["check", &fx.arg("b")]);
+    assert!(warm.contains("2 files checked, 2 from the cache"), "{warm}");
+    assert_eq!(warm, cold.replace("0 from the cache", "2 from the cache"));
+
+    // Importing again adds nothing; a damaged archive adds nothing and is refused.
+    let (result, out) = run_with_cache(&fx, "two", &["cache", "import", &archive]);
+    result.unwrap();
+    assert!(out.contains(": 0 new, "), "{out}");
+    let mut bytes = fs::read(fx.path("cache.tx0")).unwrap();
+    let last = bytes.len() - 1;
+    bytes[last] ^= 1;
+    fs::write(fx.path("damaged.tx0"), &bytes).unwrap();
+    let (result, _) = run_with_cache(&fx, "three", &["cache", "import", &fx.arg("damaged.tx0")]);
+    assert!(matches!(result, Err(Error::Io(_, ref e)) if e.to_string().contains("damaged")), "{result:?}");
+    let (_, again) = run_with_cache(&fx, "three", &["check", &fx.arg("b")]);
+    assert!(again.contains("2 files checked, 0 from the cache"), "{again}");
+}
+
 #[test]
 fn check_reports_findings_and_uses_the_cache() {
     let fx = Fixture::new();
@@ -224,7 +279,7 @@ fn mcp_serves_tools_to_agents() {
         Some("2025-06-18")
     );
     let tools = replies[1].get("result").unwrap().get("tools").unwrap().as_array().unwrap();
-    assert_eq!(tools.len(), 10);
+    assert_eq!(tools.len(), 12);
     let text = |answer: &tx0_json::Value| {
         let items = answer.get("result").unwrap().get("content").unwrap().as_array().unwrap();
         items[0].get("text").unwrap().as_str().unwrap().to_owned()
@@ -382,7 +437,7 @@ fn rules_run_only_on_files_of_their_language() {
     let listing = fx.run(&["rules", &fx.arg("a"), "--path", "src/main.py"]).unwrap();
     let running: Vec<&str> =
         listing.lines().filter(|l| l.contains("  runs ")).map(|l| l.split(' ').next().unwrap()).collect();
-    assert!(running.contains(&"tx0/python:self-assignment"), "{listing}");
+    assert!(running.contains(&"tx0/python:identical-operands"), "{listing}");
     // The rules that look at every text file run too.
     assert!(
         running.iter().all(|id| id.starts_with("tx0/python:") || id.starts_with("tx0/secrets:")),

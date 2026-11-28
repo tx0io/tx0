@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{BINARY_EXPR, EXPR_STMT, SHR, TUPLE_EXPR};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::scope::Scopes;
@@ -15,7 +15,7 @@ impl PrintRedirect {
     pub(crate) fn new() -> Self {
         Self(info(
             "print-redirect",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "`print >> file` is written as in Python 2",
@@ -32,6 +32,10 @@ impl Default for PrintRedirect {
 impl Rule for PrintRedirect {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[EXPR_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

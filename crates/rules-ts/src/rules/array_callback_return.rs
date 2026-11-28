@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::{SyntaxKind, SyntaxNode};
 use tx0_ts::kind::{
     ARG_LIST, ARROW_FUNCTION, ASYNC_KW, BLOCK, CALL_EXPR, EXPR_STMT, FUNCTION_EXPR, MEMBER_EXPR, NAME, PARAM,
@@ -62,6 +62,10 @@ const METHODS: [&str; 13] = [
 impl Rule for ArrayCallbackReturn {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[CALL_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

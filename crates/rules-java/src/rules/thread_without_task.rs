@@ -2,7 +2,7 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{
     ABSTRACT_KW, CLASS_DECL, CONSTRUCTOR_DECL, EXTENDS_CLAUSE, METHOD_DECL, NAME, SUPER_KW,
 };
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::decl::{has_modifier, is_method, members, simple_name};
@@ -34,6 +34,10 @@ impl Default for ThreadWithoutTask {
 impl Rule for ThreadWithoutTask {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[CLASS_DECL])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

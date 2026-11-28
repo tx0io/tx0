@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_go::kind::{ASSIGN_STMT, EQ, EXPR_LIST, IDENT, KEYED_ELEMENT, NAME, SELECTOR_EXPR};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -21,7 +21,7 @@ impl OldTlsVersion {
     pub(crate) fn new() -> Self {
         Self(info(
             "old-tls-version",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["security", "cwe-326"],
             "a TLS configuration allows SSL 3.0, TLS 1.0 or TLS 1.1",
@@ -38,6 +38,10 @@ impl Default for OldTlsVersion {
 impl Rule for OldTlsVersion {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[KEYED_ELEMENT, ASSIGN_STMT]).imports(&["crypto/tls"])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

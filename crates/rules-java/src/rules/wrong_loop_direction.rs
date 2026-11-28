@@ -3,7 +3,7 @@ use tx0_java::kind::{
     ASSIGN_EXPR, BINARY_EXPR, FOR_INIT, FOR_STMT, FOR_UPDATE, INT_LITERAL, LITERAL, MINUS2, NAME_REF, PLUS2,
     POSTFIX_EXPR, PREFIX_EXPR,
 };
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -25,7 +25,7 @@ impl WrongLoopDirection {
     pub(crate) fn new() -> Self {
         Self(info(
             "wrong-loop-direction",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "a loop steps its counter away from the bound of its condition",
@@ -42,6 +42,10 @@ impl Default for WrongLoopDirection {
 impl Rule for WrongLoopDirection {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[FOR_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

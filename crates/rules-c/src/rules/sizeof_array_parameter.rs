@@ -1,6 +1,6 @@
 use tx0_c::kind::{SIZEOF_EXPR, TYPE_NAME};
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::{as_written, info};
 use crate::scope::{DeclKind, Scopes};
@@ -35,6 +35,10 @@ impl Default for SizeofArrayParameter {
 impl Rule for SizeofArrayParameter {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[SIZEOF_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

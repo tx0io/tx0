@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_go::kind::CALL_EXPR;
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::scope::{self, Scopes};
@@ -24,7 +24,7 @@ impl InvalidRegexp {
     pub(crate) fn new() -> Self {
         Self(info(
             "invalid-regexp",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "a constant regular expression is not valid in Go's syntax",
@@ -44,6 +44,10 @@ const FUNCTIONS: [&[u8]; 6] =
 impl Rule for InvalidRegexp {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[CALL_EXPR]).imports(&["regexp"])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

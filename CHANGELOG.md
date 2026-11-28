@@ -8,12 +8,37 @@ Notable changes to tx0 are listed here. The format follows
 
 ### Added
 
-- `tx0 login`, `tx0 logout`, `tx0 whoami`, `tx0 push` and `tx0 check --push` send the
-  findings of a tree to a tx0 server: signed, as a delta against the previous push when the
-  server has it, and without source code unless the server's policy and `[server]` in
-  `tx0.toml` both allow excerpts. `--dry-run` prints what would be sent.
-- The GitHub Action pushes after the check with `server-url` and `server-token`.
-- `tx0 mcp` offers `server_status` when a server is configured.
+- `tx0 hook` reports what an agent introduced in its session: findings the edited files did
+  not have before the agent's first edit of them, by rule and identity. `tx0 hook --before`
+  notes the files before an edit, for clients with a hook there. The report is ranked,
+  without duplicates, within a budget of tokens (`--budget`), and gives each finding one
+  line of why and its fix as a diff.
+- Every rule has a certainty: high, medium or low, from calibration verdicts where there
+  are enough, else from its tier. A hook blocks only on high certainty by default
+  (`--block`); the rest are hints that do not send the agent back.
+- Tools `check_changed` and `rules_for` in `tx0 mcp`; `explain` of a finding is short and
+  shows the corrected code, and `fix` applies a safe fix by default.
+- `tx0 daemon` keeps the index of a tree in memory and answers check, hook, fix, suppress
+  and explain for it. A hook starts one when none answers, unless `CI` is set or
+  `TX0_DAEMON=0`; it ends after ten minutes without requests.
+- `cargo xtask bench hook` measures the hook after an edit, with and without a daemon.
+- `tx0 setup` finds the languages, git host and CI, coding agents (Claude Code, Codex CLI,
+  Cursor, Gemini CLI, GitHub Copilot in VS Code, Cline, Windsurf, Zed, Aider), editors and
+  pre-commit tools of a repository and writes their configuration for tx0 after showing the
+  plan: tool server and hook entries, a Claude Code skill, a section in AGENTS.md, a GitHub
+  Actions workflow or GitLab CI job, a pre-commit entry and editor configuration. Existing
+  files are extended in place, a second run changes nothing, and `tx0 setup --undo` takes
+  back what it wrote. `tx0` without arguments offers it in a repository that has none.
+  `tx0 init --agents` is `tx0 setup` for the coding agents only, with `--client`,
+  `--dry-run` and `--user`.
+- `tx0 doctor` checks the setup: the binary on `PATH`, the configuration files, the tool
+  server, the hook and the cache, with a fix for each problem.
+- A Claude Code plugin with the skill, tool server and hook in `packaging/claude-plugin`.
+
+### Changed
+
+- `tx0 init --agents` writes the configuration instead of printing it. JSON files with
+  comments are extended in place.
 
 ## 0.1.0-alpha.3 - 2026-11-28
 

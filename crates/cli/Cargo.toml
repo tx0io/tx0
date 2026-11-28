@@ -46,6 +46,9 @@ tx0-tui.workspace = true
 crossterm.workspace = true
 ratatui.workspace = true
 
+[build-dependencies]
+tx0-fingerprint.workspace = true
+
 [dev-dependencies]
 tx0-ir.workspace = true
 tx0-summary.workspace = true
@@ -56,6 +59,13 @@ tx0-json.workspace = true
 tx0-rpc.workspace = true
 tx0-store.workspace = true
 tx0-testkit.workspace = true
+tx0-toml.workspace = true
+
+[features]
+default = ["tx0-alloc"]
+# tx0's own memory allocator as the global allocator. Without it the system's allocator is
+# used: `cargo build --no-default-features`, `cargo xtask pgo --system-alloc`.
+tx0-alloc = []
 
 [lints]
 workspace = true

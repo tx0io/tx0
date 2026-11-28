@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 use tx0_ts::kind::{CALL_EXPR, IDENT, JSX_ATTRIBUTE, JSX_EXPRESSION, PROPERTY};
 
@@ -37,6 +37,10 @@ impl Default for ReactRawHtml {
 impl Rule for ReactRawHtml {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[JSX_ATTRIBUTE, PROPERTY])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

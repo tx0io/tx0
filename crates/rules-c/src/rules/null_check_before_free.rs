@@ -1,7 +1,7 @@
 use tx0_c::kind::{COMPOUND_STMT, ELSE_KW, EXPR_STMT, IF_STMT};
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::Applicability;
-use tx0_rule::{Context, Rule, replace};
+use tx0_rule::{Context, Rule, Triggers, replace};
 use tx0_syntax::SyntaxNode;
 
 use super::{as_written, info, library_function, null_tested};
@@ -33,6 +33,10 @@ impl Default for NullCheckBeforeFree {
 impl Rule for NullCheckBeforeFree {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[IF_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

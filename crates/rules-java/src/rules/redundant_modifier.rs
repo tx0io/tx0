@@ -5,7 +5,7 @@ use tx0_java::kind::{
     FIELD_DECL, FINAL_KW, INTERFACE_DECL, METHOD_DECL, MODIFIERS, PRIVATE_KW, PUBLIC_KW, RECORD_DECL,
     STATIC_KW,
 };
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::{SyntaxKind, SyntaxNode};
 
 use super::info;
@@ -45,6 +45,10 @@ const TYPES: [SyntaxKind; 5] = [CLASS_DECL, INTERFACE_DECL, ENUM_DECL, RECORD_DE
 impl Rule for RedundantModifier {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[MODIFIERS])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

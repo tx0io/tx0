@@ -128,6 +128,7 @@
 //! UNNAMED_PATTERN  = '_'
 //! ```
 
+use tx0_syntax::scan::Keywords;
 use tx0_syntax::{SyntaxKind, TokenSet};
 
 tx0_syntax::kinds! {
@@ -490,93 +491,81 @@ pub const LITERALS: TokenSet = TokenSet::new(&[
     NULL_KW,
 ]);
 
+/// The keywords by spelling.
+static KEYWORD_TABLE: Keywords<70> = Keywords::new([
+    (b"_", UNDERSCORE),
+    (b"abstract", ABSTRACT_KW),
+    (b"assert", ASSERT_KW),
+    (b"boolean", BOOLEAN_KW),
+    (b"break", BREAK_KW),
+    (b"byte", BYTE_KW),
+    (b"case", CASE_KW),
+    (b"catch", CATCH_KW),
+    (b"char", CHAR_KW),
+    (b"class", CLASS_KW),
+    (b"const", CONST_KW),
+    (b"continue", CONTINUE_KW),
+    (b"default", DEFAULT_KW),
+    (b"do", DO_KW),
+    (b"double", DOUBLE_KW),
+    (b"else", ELSE_KW),
+    (b"enum", ENUM_KW),
+    (b"exports", EXPORTS_KW),
+    (b"extends", EXTENDS_KW),
+    (b"false", FALSE_KW),
+    (b"final", FINAL_KW),
+    (b"finally", FINALLY_KW),
+    (b"float", FLOAT_KW),
+    (b"for", FOR_KW),
+    (b"goto", GOTO_KW),
+    (b"if", IF_KW),
+    (b"implements", IMPLEMENTS_KW),
+    (b"import", IMPORT_KW),
+    (b"instanceof", INSTANCEOF_KW),
+    (b"int", INT_KW),
+    (b"interface", INTERFACE_KW),
+    (b"long", LONG_KW),
+    (b"module", MODULE_KW),
+    (b"native", NATIVE_KW),
+    (b"new", NEW_KW),
+    (b"null", NULL_KW),
+    (b"open", OPEN_KW),
+    (b"opens", OPENS_KW),
+    (b"package", PACKAGE_KW),
+    (b"permits", PERMITS_KW),
+    (b"private", PRIVATE_KW),
+    (b"protected", PROTECTED_KW),
+    (b"provides", PROVIDES_KW),
+    (b"public", PUBLIC_KW),
+    (b"record", RECORD_KW),
+    (b"requires", REQUIRES_KW),
+    (b"return", RETURN_KW),
+    (b"sealed", SEALED_KW),
+    (b"short", SHORT_KW),
+    (b"static", STATIC_KW),
+    (b"strictfp", STRICTFP_KW),
+    (b"super", SUPER_KW),
+    (b"switch", SWITCH_KW),
+    (b"synchronized", SYNCHRONIZED_KW),
+    (b"this", THIS_KW),
+    (b"throw", THROW_KW),
+    (b"throws", THROWS_KW),
+    (b"to", TO_KW),
+    (b"transient", TRANSIENT_KW),
+    (b"transitive", TRANSITIVE_KW),
+    (b"true", TRUE_KW),
+    (b"try", TRY_KW),
+    (b"uses", USES_KW),
+    (b"var", VAR_KW),
+    (b"void", VOID_KW),
+    (b"volatile", VOLATILE_KW),
+    (b"when", WHEN_KW),
+    (b"while", WHILE_KW),
+    (b"with", WITH_KW),
+    (b"yield", YIELD_KW),
+]);
+
 /// The keyword spelled `word`, if any.
 pub(crate) fn keyword(word: &[u8]) -> Option<SyntaxKind> {
-    // Keywords are lowercase, or the underscore. Most identifiers fail on the first byte or
-    // on the length; the others are compared with the few keywords of their first letter.
-    let first = *word.first()?;
-    if !first.is_ascii_lowercase() {
-        return (word == b"_").then_some(UNDERSCORE);
-    }
-    if !(2..=12).contains(&word.len()) {
-        return None;
-    }
-    let candidates = KEYWORDS_BY_LETTER[usize::from(first - b'a')];
-    candidates.iter().find(|(text, _)| *text == word).map(|&(_, kind)| kind)
+    KEYWORD_TABLE.get(word)
 }
-
-type Keywords = &'static [(&'static [u8], SyntaxKind)];
-
-/// Keywords by their first letter, `a` to `z`.
-static KEYWORDS_BY_LETTER: [Keywords; 26] = [
-    &[(b"abstract", ABSTRACT_KW), (b"assert", ASSERT_KW)],
-    &[(b"boolean", BOOLEAN_KW), (b"break", BREAK_KW), (b"byte", BYTE_KW)],
-    &[
-        (b"case", CASE_KW),
-        (b"catch", CATCH_KW),
-        (b"char", CHAR_KW),
-        (b"class", CLASS_KW),
-        (b"const", CONST_KW),
-        (b"continue", CONTINUE_KW),
-    ],
-    &[(b"default", DEFAULT_KW), (b"do", DO_KW), (b"double", DOUBLE_KW)],
-    &[(b"else", ELSE_KW), (b"enum", ENUM_KW), (b"exports", EXPORTS_KW), (b"extends", EXTENDS_KW)],
-    &[
-        (b"false", FALSE_KW),
-        (b"final", FINAL_KW),
-        (b"finally", FINALLY_KW),
-        (b"float", FLOAT_KW),
-        (b"for", FOR_KW),
-    ],
-    &[(b"goto", GOTO_KW)],
-    &[],
-    &[
-        (b"if", IF_KW),
-        (b"implements", IMPLEMENTS_KW),
-        (b"import", IMPORT_KW),
-        (b"instanceof", INSTANCEOF_KW),
-        (b"int", INT_KW),
-        (b"interface", INTERFACE_KW),
-    ],
-    &[],
-    &[],
-    &[(b"long", LONG_KW)],
-    &[(b"module", MODULE_KW)],
-    &[(b"native", NATIVE_KW), (b"new", NEW_KW), (b"null", NULL_KW)],
-    &[(b"open", OPEN_KW), (b"opens", OPENS_KW)],
-    &[
-        (b"package", PACKAGE_KW),
-        (b"permits", PERMITS_KW),
-        (b"private", PRIVATE_KW),
-        (b"protected", PROTECTED_KW),
-        (b"provides", PROVIDES_KW),
-        (b"public", PUBLIC_KW),
-    ],
-    &[],
-    &[(b"record", RECORD_KW), (b"requires", REQUIRES_KW), (b"return", RETURN_KW)],
-    &[
-        (b"sealed", SEALED_KW),
-        (b"short", SHORT_KW),
-        (b"static", STATIC_KW),
-        (b"strictfp", STRICTFP_KW),
-        (b"super", SUPER_KW),
-        (b"switch", SWITCH_KW),
-        (b"synchronized", SYNCHRONIZED_KW),
-    ],
-    &[
-        (b"this", THIS_KW),
-        (b"throw", THROW_KW),
-        (b"throws", THROWS_KW),
-        (b"to", TO_KW),
-        (b"transient", TRANSIENT_KW),
-        (b"transitive", TRANSITIVE_KW),
-        (b"true", TRUE_KW),
-        (b"try", TRY_KW),
-    ],
-    &[(b"uses", USES_KW)],
-    &[(b"var", VAR_KW), (b"void", VOID_KW), (b"volatile", VOLATILE_KW)],
-    &[(b"when", WHEN_KW), (b"while", WHILE_KW), (b"with", WITH_KW)],
-    &[],
-    &[(b"yield", YIELD_KW)],
-    &[],
-];

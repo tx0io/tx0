@@ -1,7 +1,7 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::Applicability;
 use tx0_go::kind::{AMP, CALL_EXPR, COMPOSITE_LIT, NAME, POINTER_TYPE, SLICE_TYPE, UNARY_EXPR};
-use tx0_rule::{Context, Rule, replace};
+use tx0_rule::{Context, Rule, Triggers, replace};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -41,6 +41,10 @@ impl Default for BufferConversion {
 impl Rule for BufferConversion {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[CALL_EXPR]).imports(&["bytes"])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

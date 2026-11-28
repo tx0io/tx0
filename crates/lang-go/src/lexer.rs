@@ -9,7 +9,7 @@
 //! before it lead the next token.
 
 use tx0_syntax::scan::find_byte as memchr;
-use tx0_syntax::scan::{ByteSet, blank_run};
+use tx0_syntax::scan::{ByteSet, blank_run, find_any3};
 use tx0_syntax::{Lexed, SyntaxKind, TriviaClass};
 
 use crate::kind::*;
@@ -335,9 +335,7 @@ impl Lexer<'_> {
                     break;
                 }
                 Some(_) => {
-                    let rest = &self.text[self.pos..];
-                    self.pos +=
-                        rest.iter().position(|&b| matches!(b, b'"' | b'\\' | b'\n')).unwrap_or(rest.len());
+                    self.pos = find_any3(*b"\"\\\n", self.text, self.pos).unwrap_or(self.text.len());
                 }
             }
         }

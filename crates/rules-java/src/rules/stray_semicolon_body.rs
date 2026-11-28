@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{EMPTY_STMT, FOR_STMT, FOREACH_STMT, IF_STMT, WHILE_STMT};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::syntax::may_vary;
@@ -19,7 +19,7 @@ impl StraySemicolonBody {
     pub(crate) fn new() -> Self {
         Self(info(
             "stray-semicolon-body",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "the body of an `if`, `else` or loop is a lone `;` right after its head",
@@ -36,6 +36,10 @@ impl Default for StraySemicolonBody {
 impl Rule for StraySemicolonBody {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[EMPTY_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {
