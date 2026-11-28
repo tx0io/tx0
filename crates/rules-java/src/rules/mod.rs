@@ -54,7 +54,9 @@ mod compare_to_constant;
 mod compare_to_overload;
 mod competing_test_annotations;
 mod concat_in_append;
+mod condition_already_decided;
 mod console_output;
+mod constant_condition;
 mod constant_interface;
 mod constant_iv;
 mod constant_naming;
@@ -64,6 +66,7 @@ mod cookie_protection_off;
 mod csrf_disabled;
 mod cyclomatic_complexity;
 mod dangling_else;
+mod dead_store;
 mod deep_nesting;
 mod default_charset;
 mod default_typing_enabled;
@@ -111,6 +114,7 @@ mod finally_jump;
 mod float_counter;
 mod float_equality;
 mod float_literal_cast;
+mod flow;
 mod for_as_while;
 mod format_arguments;
 mod fresh_get_instance;
@@ -131,6 +135,7 @@ mod ignored_serial_version;
 mod ignored_serialization_hook;
 mod ignored_status_result;
 mod immutable_collection_mutation;
+mod implied;
 mod impossible_mask;
 mod incomplete_copy_constructor;
 mod index_of_positive;
@@ -160,6 +165,7 @@ mod legacy_date_api;
 mod legacy_synchronized_class;
 mod local_hides_field;
 mod local_naming;
+mod lock_held_on_return;
 mod lock_on_get_class;
 mod lock_on_lock_object;
 mod lock_on_value;
@@ -176,6 +182,7 @@ mod loop_condition_never_changes;
 mod loop_exits;
 mod loop_inequality;
 mod loop_never_entered;
+mod loop_value_never_read;
 mod lost_exception_cause;
 mod lowercase_literal_suffix;
 mod magic_number;
@@ -215,11 +222,14 @@ mod nested_try;
 mod no_op_arithmetic;
 mod non_short_circuit_logic;
 mod notify_one;
+mod null_check_after_dereference;
 mod null_check_before_instanceof;
+mod null_flow;
 mod null_from_compute;
 mod null_from_to_string;
 mod null_into_non_null;
 mod null_where_empty_expected;
+mod nullable_dereference;
 mod octal_literal;
 mod odd_remainder;
 mod optional_null_comparison;
@@ -231,6 +241,7 @@ mod overridable_call_in_constructor;
 mod overwritten_entry;
 mod overwritten_increment;
 mod package_naming;
+mod parameter_overwritten;
 mod pass_through_override;
 mod pattern;
 mod predictable_secret;
@@ -274,6 +285,7 @@ mod regex_unmatched_backreference;
 mod remove_in_ascending_loop;
 mod repeated_string;
 mod requested_session_id;
+mod resource_open_on_return;
 mod return_fresh_local;
 mod reused_stream;
 mod same_value_assertion;
@@ -310,7 +322,7 @@ mod stream_for_each;
 mod string_copy_constructor;
 mod string_identity;
 mod string_to_string;
-mod support;
+pub(crate) mod support;
 mod suppressed_warnings;
 mod swallowed_interrupt;
 mod swapped_assign_operator;
@@ -394,6 +406,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
     rules.extend(frameworks_and_tests());
     rules.extend(regular_expressions());
     rules.extend(local_bugs());
+    rules.extend(data_flow());
     rules
 }
 
@@ -829,6 +842,21 @@ fn idioms_and_smells() -> Vec<Box<dyn Rule>> {
         Box::new(optional_of_collection::OptionalOfCollection::new()),
         Box::new(approximate_math_constant::ApproximateMathConstant::new()),
         Box::new(redundant_throws::RedundantThrows::new()),
+    ]
+}
+
+/// Rules on the paths through a method, from its lowering to the shared IR.
+fn data_flow() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(dead_store::DeadStore::new()),
+        Box::new(loop_value_never_read::LoopValueNeverRead::new()),
+        Box::new(parameter_overwritten::ParameterOverwritten::new()),
+        Box::new(constant_condition::ConstantCondition::new()),
+        Box::new(condition_already_decided::ConditionAlreadyDecided::new()),
+        Box::new(null_check_after_dereference::NullCheckAfterDereference::new()),
+        Box::new(nullable_dereference::NullableDereference::new()),
+        Box::new(lock_held_on_return::LockHeldOnReturn::new()),
+        Box::new(resource_open_on_return::ResourceOpenOnReturn::new()),
     ]
 }
 
