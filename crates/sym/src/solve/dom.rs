@@ -806,3 +806,6 @@ pub(crate) fn backward(op: Op, t: &Dom, args: &[Dom], i: usize) -> Option<Dom> {
         _ => None,
     }
 }
+
+#[cfg(test)]
+mod tests;

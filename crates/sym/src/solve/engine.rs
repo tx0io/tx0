@@ -16,7 +16,7 @@ use std::collections::{HashMap, VecDeque};
 use super::dom::{Dom, backward, disjoint, transfer};
 use super::{Atom, Budget, Check, Model};
 use crate::intern::FastBuild;
-use crate::term::{Op, Sort, TermId, Terms, signed};
+use crate::term::{Op, Sort, TermId, Terms, apply, signed};
 
 pub(super) const NONE: u32 = u32::MAX;
 pub(super) const TRUE: u32 = 0;
@@ -800,7 +800,6 @@ impl Engine {
     fn visit(&mut self, n: u32) -> Step {
         let node = self.nodes[n as usize];
         let op = node.op;
-        let w = width(node.sort);
         let nargs = node.args_len as usize;
         let mut arg_doms = [Dom::full(1); 2];
         if nargs > 0 && nargs <= 2 {
@@ -808,19 +807,8 @@ impl Engine {
                 *d = self.dom_of(self.arg(n, i));
             }
         }
-        // Forward.
         if op.is_interpreted() && (1..=2).contains(&nargs) {
-            if op == Op::Eq {
-                let [a, b] = [self.arg(n, 0), self.arg(n, 1)];
-                if self.find(a) == self.find(b) {
-                    self.refine(n, &Dom::konst(1, 1))?;
-                } else if disjoint(&arg_doms[0], &arg_doms[1]) || self.has_diseq(a, b) {
-                    self.refine(n, &Dom::konst(1, 0))?;
-                }
-            } else {
-                let d = transfer(op, w, &arg_doms[..nargs]);
-                self.refine(n, &d)?;
-            }
+            self.forward(n, &arg_doms[..nargs])?;
         }
         let d = self.dom_of(n);
         // Backward and reactions of booleans.
@@ -902,6 +890,33 @@ impl Engine {
         }
         self.separate(n)?;
         self.move_bounds(n)
+    }
+
+    /// The value of an interpreted node from its arguments' domains.
+    fn forward(&mut self, n: u32, arg_doms: &[Dom]) -> Step {
+        let node = self.nodes[n as usize];
+        let op = node.op;
+        let w = width(node.sort);
+        if op == Op::Eq {
+            let [a, b] = [self.arg(n, 0), self.arg(n, 1)];
+            if self.find(a) == self.find(b) {
+                self.refine(n, &Dom::konst(1, 1))?;
+            } else if disjoint(&arg_doms[0], &arg_doms[1]) || self.has_diseq(a, b) {
+                self.refine(n, &Dom::konst(1, 0))?;
+            }
+            return Ok(());
+        }
+        // Known arguments give the exact value; otherwise the transfer function.
+        let known: Option<Vec<u64>> = arg_doms.iter().map(Dom::singleton).collect();
+        let d = match known {
+            Some(values) => {
+                let arg_sort = self.nodes[self.arg(n, 0) as usize].sort;
+                let y = values.get(1).copied().unwrap_or(0);
+                Dom::konst(w, apply(op, node.sort, arg_sort, values[0], y))
+            }
+            None => transfer(op, w, arg_doms),
+        };
+        self.refine(n, &d)
     }
 
     /// Links `x + k` to `x` in the difference graphs where the sum cannot wrap.
