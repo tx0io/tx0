@@ -1,0 +1,622 @@
+SOURCE_FILE 0..1018
+  FN 0..1017
+    FN_KW 0..2 "fn"
+    NAME 3..11
+      IDENT 3..11 "patterns"
+    PARAM_LIST 11..65
+      L_PAREN 11..12 "("
+      PARAM 12..37
+        IDENT_PAT 12..17
+          NAME 12..17
+            IDENT 12..17 "value"
+        COLON 17..18 ":"
+        PATH_TYPE 19..37
+          PATH 19..37
+            IDENT 19..25 "Option"
+            GENERIC_ARGS 25..37
+              LT 25..26 "<"
+              TYPE_ARG 26..36
+                TUPLE_TYPE 26..36
+                  L_PAREN 26..27 "("
+                  PATH_TYPE 27..29
+                    PATH 27..29
+                      IDENT 27..29 "u8"
+                  COMMA 29..30 ","
+                  REF_TYPE 31..35
+                    AMP 31..32 "&"
+                    PATH_TYPE 32..35
+                      PATH 32..35
+                        IDENT 32..35 "str"
+                  R_PAREN 35..36 ")"
+              GT 36..37 ">"
+      COMMA 37..38 ","
+      PARAM 39..51
+        IDENT_PAT 39..44
+          NAME 39..44
+            IDENT 39..44 "shape"
+        COLON 44..45 ":"
+        PATH_TYPE 46..51
+          PATH 46..51
+            IDENT 46..51 "Shape"
+      COMMA 51..52 ","
+      PARAM 53..64
+        IDENT_PAT 53..57
+          NAME 53..57
+            IDENT 53..57 "list"
+        COLON 57..58 ":"
+        REF_TYPE 59..64
+          AMP 59..60 "&"
+          SLICE_TYPE 60..64
+            L_BRACK 60..61 "["
+            PATH_TYPE 61..63
+              PATH 61..63
+                IDENT 61..63 "u8"
+            R_BRACK 63..64 "]"
+      R_PAREN 64..65 ")"
+    BLOCK 66..1017
+      L_BRACE 66..67 "{"
+      LET_STMT 72..96
+        LET_KW 72..75 "let"
+        TUPLE_PAT 76..86
+          L_PAREN 76..77 "("
+          IDENT_PAT 77..78
+            NAME 77..78
+              IDENT 77..78 "a"
+          COMMA 78..79 ","
+          IDENT_PAT 80..85
+            MUT_KW 80..83 "mut"
+            NAME 84..85
+              IDENT 84..85 "b"
+          R_PAREN 85..86 ")"
+        EQ 87..88 "="
+        TUPLE_EXPR 89..95
+          L_PAREN 89..90 "("
+          LITERAL 90..91
+            INT 90..91 "1"
+          COMMA 91..92 ","
+          LITERAL 93..94
+            INT 93..94 "2"
+          R_PAREN 94..95 ")"
+        SEMICOLON 95..96 ";"
+      LET_STMT 101..141
+        LET_KW 101..104 "let"
+        RECORD_PAT 105..132
+          PATH 105..110
+            IDENT 105..110 "Point"
+          RECORD_PAT_FIELD_LIST 111..132
+            L_BRACE 111..112 "{"
+            RECORD_PAT_FIELD 113..114
+              IDENT_PAT 113..114
+                NAME 113..114
+                  IDENT 113..114 "x"
+            COMMA 114..115 ","
+            RECORD_PAT_FIELD 116..126
+              NAME 116..117
+                IDENT 116..117 "y"
+              COLON 117..118 ":"
+              IDENT_PAT 119..126
+                NAME 119..126
+                  IDENT 119..126 "renamed"
+            COMMA 126..127 ","
+            RECORD_PAT_FIELD 128..130
+              REST_PAT 128..130
+                DOT2 128..130 ".."
+            R_BRACE 131..132 "}"
+        EQ 133..134 "="
+        PATH_EXPR 135..140
+          PATH 135..140
+            IDENT 135..140 "point"
+        SEMICOLON 140..141 ";"
+      LET_STMT 146..191
+        LET_KW 146..149 "let"
+        SLICE_PAT 150..167
+          L_BRACK 150..151 "["
+          IDENT_PAT 151..156
+            NAME 151..156
+              IDENT 151..156 "first"
+          COMMA 156..157 ","
+          REST_PAT 158..160
+            DOT2 158..160 ".."
+          COMMA 160..161 ","
+          IDENT_PAT 162..166
+            NAME 162..166
+              IDENT 162..166 "last"
+          R_BRACK 166..167 "]"
+        EQ 168..169 "="
+        PATH_EXPR 170..174
+          PATH 170..174
+            IDENT 170..174 "list"
+        LET_ELSE 175..190
+          ELSE_KW 175..179 "else"
+          BLOCK 180..190
+            L_BRACE 180..181 "{"
+            RETURN_EXPR 182..188
+              RETURN_KW 182..188 "return"
+            R_BRACE 189..190 "}"
+        SEMICOLON 190..191 ";"
+      LET_STMT 196..243
+        LET_KW 196..199 "let"
+        SLICE_PAT 200..217
+          L_BRACK 200..201 "["
+          IDENT_PAT 201..205
+            NAME 201..205
+              IDENT 201..205 "head"
+          COMMA 205..206 ","
+          IDENT_PAT 207..216
+            NAME 207..211
+              IDENT 207..211 "rest"
+            AT 212..213 "@"
+            REST_PAT 214..216
+              DOT2 214..216 ".."
+          R_BRACK 216..217 "]"
+        EQ 218..219 "="
+        PATH_EXPR 220..224
+          PATH 220..224
+            IDENT 220..224 "list"
+        LET_ELSE 225..242
+          ELSE_KW 225..229 "else"
+          BLOCK 230..242
+            L_BRACE 230..231 "{"
+            MACRO_CALL 232..240
+              PATH 232..237
+                IDENT 232..237 "panic"
+              BANG 237..238 "!"
+              MACRO_ARGS 238..240
+                L_PAREN 238..239 "("
+                R_PAREN 239..240 ")"
+            R_BRACE 241..242 "}"
+        SEMICOLON 242..243 ";"
+      LET_STMT 248..282
+        LET_KW 248..251 "let"
+        REF_PAT 252..271
+          AMP 252..253 "&"
+          TUPLE_PAT 253..271
+            L_PAREN 253..254 "("
+            IDENT_PAT 254..259
+              REF_KW 254..257 "ref"
+              NAME 258..259
+                IDENT 258..259 "r"
+            COMMA 259..260 ","
+            IDENT_PAT 261..270
+              REF_KW 261..264 "ref"
+              MUT_KW 265..268 "mut"
+              NAME 269..270
+                IDENT 269..270 "m"
+            R_PAREN 270..271 ")"
+        EQ 272..273 "="
+        REF_EXPR 274..281
+          AMP 274..275 "&"
+          TUPLE_EXPR 275..281
+            L_PAREN 275..276 "("
+            LITERAL 276..277
+              INT 276..277 "1"
+            COMMA 277..278 ","
+            LITERAL 279..280
+              INT 279..280 "2"
+            R_PAREN 280..281 ")"
+        SEMICOLON 281..282 ";"
+      EXPR_STMT 287..447
+        MATCH_EXPR 287..447
+          MATCH_KW 287..292 "match"
+          PATH_EXPR 293..298
+            PATH 293..298
+              IDENT 293..298 "value"
+          MATCH_ARM_LIST 299..447
+            L_BRACE 299..300 "{"
+            MATCH_ARM 309..337
+              TUPLE_STRUCT_PAT 309..331
+                PATH 309..313
+                  IDENT 309..313 "Some"
+                L_PAREN 313..314 "("
+                TUPLE_PAT 314..330
+                  L_PAREN 314..315 "("
+                  RANGE_PAT 315..320
+                    LITERAL_PAT 315..316
+                      LITERAL 315..316
+                        INT 315..316 "0"
+                    DOT2_EQ 316..319 "..="
+                    LITERAL_PAT 319..320
+                      LITERAL 319..320
+                        INT 319..320 "9"
+                  COMMA 320..321 ","
+                  LITERAL_PAT 322..329
+                    LITERAL 322..329
+                      STRING 322..329 "\"digit\""
+                  R_PAREN 329..330 ")"
+                R_PAREN 330..331 ")"
+              FAT_ARROW 332..334 "=>"
+              BLOCK 335..337
+                L_BRACE 335..336 "{"
+                R_BRACE 336..337 "}"
+            MATCH_ARM 346..374
+              OR_PAT 346..368
+                TUPLE_STRUCT_PAT 346..361
+                  PATH 346..350
+                    IDENT 346..350 "Some"
+                  L_PAREN 350..351 "("
+                  TUPLE_PAT 351..360
+                    L_PAREN 351..352 "("
+                    RANGE_PAT 352..356
+                      LITERAL_PAT 352..354
+                        LITERAL 352..354
+                          INT 352..354 "10"
+                      DOT2 354..356 ".."
+                    COMMA 356..357 ","
+                    WILDCARD_PAT 358..359
+                      UNDERSCORE 358..359 "_"
+                    R_PAREN 359..360 ")"
+                  R_PAREN 360..361 ")"
+                PIPE 362..363 "|"
+                IDENT_PAT 364..368
+                  NAME 364..368
+                    IDENT 364..368 "None"
+              FAT_ARROW 369..371 "=>"
+              BLOCK 372..374
+                L_BRACE 372..373 "{"
+                R_BRACE 373..374 "}"
+            MATCH_ARM 383..425
+              TUPLE_STRUCT_PAT 383..403
+                PATH 383..387
+                  IDENT 383..387 "Some"
+                L_PAREN 387..388 "("
+                TUPLE_PAT 388..402
+                  L_PAREN 388..389 "("
+                  IDENT_PAT 389..398
+                    NAME 389..390
+                      IDENT 389..390 "n"
+                    AT 391..392 "@"
+                    RANGE_PAT 393..398
+                      LITERAL_PAT 393..394
+                        LITERAL 393..394
+                          INT 393..394 "1"
+                      DOT2 394..396 ".."
+                      LITERAL_PAT 396..398
+                        LITERAL 396..398
+                          INT 396..398 "10"
+                  COMMA 398..399 ","
+                  IDENT_PAT 400..401
+                    NAME 400..401
+                      IDENT 400..401 "s"
+                  R_PAREN 401..402 ")"
+                R_PAREN 402..403 ")"
+              MATCH_GUARD 404..419
+                IF_KW 404..406 "if"
+                METHOD_CALL_EXPR 407..419
+                  PATH_EXPR 407..408
+                    PATH 407..408
+                      IDENT 407..408 "s"
+                  DOT 408..409 "."
+                  IDENT 409..417 "is_empty"
+                  ARG_LIST 417..419
+                    L_PAREN 417..418 "("
+                    R_PAREN 418..419 ")"
+              FAT_ARROW 420..422 "=>"
+              BLOCK 423..425
+                L_BRACE 423..424 "{"
+                R_BRACE 424..425 "}"
+            MATCH_ARM 434..441
+              WILDCARD_PAT 434..435
+                UNDERSCORE 434..435 "_"
+              FAT_ARROW 436..438 "=>"
+              BLOCK 439..441
+                L_BRACE 439..440 "{"
+                R_BRACE 440..441 "}"
+            R_BRACE 446..447 "}"
+      EXPR_STMT 452..637
+        MATCH_EXPR 452..637
+          MATCH_KW 452..457 "match"
+          PATH_EXPR 458..463
+            PATH 458..463
+              IDENT 458..463 "shape"
+          MATCH_ARM_LIST 464..637
+            L_BRACE 464..465 "{"
+            MATCH_ARM 474..492
+              PATH_PAT 474..486
+                PATH 474..486
+                  IDENT 474..479 "Shape"
+                  COLON2 479..481 "::"
+                  IDENT 481..486 "Empty"
+              FAT_ARROW 487..489 "=>"
+              BLOCK 490..492
+                L_BRACE 490..491 "{"
+                R_BRACE 491..492 "}"
+            MATCH_ARM 501..534
+              TUPLE_STRUCT_PAT 501..517
+                PATH 501..514
+                  IDENT 501..506 "Shape"
+                  COLON2 506..508 "::"
+                  IDENT 508..514 "Circle"
+                L_PAREN 514..515 "("
+                IDENT_PAT 515..516
+                  NAME 515..516
+                    IDENT 515..516 "r"
+                R_PAREN 516..517 ")"
+              MATCH_GUARD 518..528
+                IF_KW 518..520 "if"
+                BIN_EXPR 521..528
+                  PATH_EXPR 521..522
+                    PATH 521..522
+                      IDENT 521..522 "r"
+                  GT 523..524 ">"
+                  LITERAL 525..528
+                    FLOAT 525..528 "1.0"
+              FAT_ARROW 529..531 "=>"
+              BLOCK 532..534
+                L_BRACE 532..533 "{"
+                R_BRACE 533..534 "}"
+            MATCH_ARM 543..572
+              RECORD_PAT 543..566
+                PATH 543..554
+                  IDENT 543..548 "Shape"
+                  COLON2 548..550 "::"
+                  IDENT 550..554 "Rect"
+                RECORD_PAT_FIELD_LIST 555..566
+                  L_BRACE 555..556 "{"
+                  RECORD_PAT_FIELD 557..558
+                    IDENT_PAT 557..558
+                      NAME 557..558
+                        IDENT 557..558 "w"
+                  COMMA 558..559 ","
+                  RECORD_PAT_FIELD 560..564
+                    NAME 560..561
+                      IDENT 560..561 "h"
+                    COLON 561..562 ":"
+                    LITERAL_PAT 563..564
+                      LITERAL 563..564
+                        INT 563..564 "0"
+                  R_BRACE 565..566 "}"
+              FAT_ARROW 567..569 "=>"
+              BLOCK 570..572
+                L_BRACE 570..571 "{"
+                R_BRACE 571..572 "}"
+            MATCH_ARM 581..605
+              RECORD_PAT 581..599
+                PATH 581..592
+                  IDENT 581..586 "Shape"
+                  COLON2 586..588 "::"
+                  IDENT 588..592 "Rect"
+                RECORD_PAT_FIELD_LIST 593..599
+                  L_BRACE 593..594 "{"
+                  RECORD_PAT_FIELD 595..597
+                    REST_PAT 595..597
+                      DOT2 595..597 ".."
+                  R_BRACE 598..599 "}"
+              FAT_ARROW 600..602 "=>"
+              BLOCK 603..605
+                L_BRACE 603..604 "{"
+                R_BRACE 604..605 "}"
+            MATCH_ARM 614..631
+              PATH_PAT 614..625
+                PATH 614..625
+                  IDENT 614..619 "Shape"
+                  COLON2 619..621 "::"
+                  IDENT 621..625 "Code"
+              FAT_ARROW 626..628 "=>"
+              BLOCK 629..631
+                L_BRACE 629..630 "{"
+                R_BRACE 630..631 "}"
+            R_BRACE 636..637 "}"
+      EXPR_STMT 642..954
+        MATCH_EXPR 642..954
+          MATCH_KW 642..647 "match"
+          PATH_EXPR 648..649
+            PATH 648..649
+              IDENT 648..649 "c"
+          MATCH_ARM_LIST 650..954
+            L_BRACE 650..651 "{"
+            MATCH_ARM 660..687
+              OR_PAT 660..681
+                RANGE_PAT 660..669
+                  LITERAL_PAT 660..663
+                    LITERAL 660..663
+                      CHAR 660..663 "'a'"
+                  DOT2_EQ 663..666 "..="
+                  LITERAL_PAT 666..669
+                    LITERAL 666..669
+                      CHAR 666..669 "'z'"
+                PIPE 670..671 "|"
+                RANGE_PAT 672..681
+                  LITERAL_PAT 672..675
+                    LITERAL 672..675
+                      CHAR 672..675 "'A'"
+                  DOT2_EQ 675..678 "..="
+                  LITERAL_PAT 678..681
+                    LITERAL 678..681
+                      CHAR 678..681 "'Z'"
+              FAT_ARROW 682..684 "=>"
+              BLOCK 685..687
+                L_BRACE 685..686 "{"
+                R_BRACE 686..687 "}"
+            MATCH_ARM 696..711
+              RANGE_PAT 696..705
+                LITERAL_PAT 696..699
+                  LITERAL 696..699
+                    CHAR 696..699 "'0'"
+                DOT2_EQ 699..702 "..="
+                LITERAL_PAT 702..705
+                  LITERAL 702..705
+                    CHAR 702..705 "'9'"
+              FAT_ARROW 706..708 "=>"
+              BLOCK 709..711
+                L_BRACE 709..710 "{"
+                R_BRACE 710..711 "}"
+            MATCH_ARM 720..739
+              RANGE_PAT 720..733
+                PATH_PAT 720..728
+                  PATH 720..728
+                    IDENT 720..723 "i32"
+                    COLON2 723..725 "::"
+                    IDENT 725..728 "MIN"
+                DOT2_EQ 728..731 "..="
+                LITERAL_PAT 731..733
+                  PREFIX_EXPR 731..733
+                    MINUS 731..732 "-"
+                    LITERAL 732..733
+                      INT 732..733 "1"
+              FAT_ARROW 734..736 "=>"
+              BLOCK 737..739
+                L_BRACE 737..738 "{"
+                R_BRACE 738..739 "}"
+            MATCH_ARM 748..756
+              LITERAL_PAT 748..750
+                PREFIX_EXPR 748..750
+                  MINUS 748..749 "-"
+                  LITERAL 749..750
+                    INT 749..750 "5"
+              FAT_ARROW 751..753 "=>"
+              BLOCK 754..756
+                L_BRACE 754..755 "{"
+                R_BRACE 755..756 "}"
+            MATCH_ARM 765..776
+              IDENT_PAT 765..770
+                NAME 765..770
+                  IDENT 765..770 "CONST"
+              FAT_ARROW 771..773 "=>"
+              BLOCK 774..776
+                L_BRACE 774..775 "{"
+                R_BRACE 775..776 "}"
+            MATCH_ARM 785..806
+              PATH_PAT 785..800
+                PATH 785..800
+                  IDENT 785..789 "path"
+                  COLON2 789..791 "::"
+                  IDENT 791..793 "to"
+                  COLON2 793..795 "::"
+                  IDENT 795..800 "CONST"
+              FAT_ARROW 801..803 "=>"
+              BLOCK 804..806
+                L_BRACE 804..805 "{"
+                R_BRACE 805..806 "}"
+            MATCH_ARM 815..840
+              PATH_PAT 815..834
+                PATH 815..834
+                  QUALIFIER 815..827
+                    LT 815..816 "<"
+                    PATH_TYPE 816..817
+                      PATH 816..817
+                        IDENT 816..817 "T"
+                    AS_KW 818..820 "as"
+                    PATH 821..826
+                      IDENT 821..826 "Trait"
+                    GT 826..827 ">"
+                  COLON2 827..829 "::"
+                  IDENT 829..834 "ASSOC"
+              FAT_ARROW 835..837 "=>"
+              BLOCK 838..840
+                L_BRACE 838..839 "{"
+                R_BRACE 839..840 "}"
+            MATCH_ARM 849..861
+              TUPLE_PAT 849..855
+                L_PAREN 849..850 "("
+                IDENT_PAT 850..851
+                  NAME 850..851
+                    IDENT 850..851 "x"
+                COMMA 851..852 ","
+                IDENT_PAT 853..854
+                  NAME 853..854
+                    IDENT 853..854 "y"
+                R_PAREN 854..855 ")"
+              FAT_ARROW 856..858 "=>"
+              BLOCK 859..861
+                L_BRACE 859..860 "{"
+                R_BRACE 860..861 "}"
+            MATCH_ARM 870..886
+              SLICE_PAT 870..880
+                L_BRACK 870..871 "["
+                IDENT_PAT 871..872
+                  NAME 871..872
+                    IDENT 871..872 "a"
+                COMMA 872..873 ","
+                IDENT_PAT 874..875
+                  NAME 874..875
+                    IDENT 874..875 "b"
+                COMMA 875..876 ","
+                REST_PAT 877..879
+                  DOT2 877..879 ".."
+                R_BRACK 879..880 "]"
+              FAT_ARROW 881..883 "=>"
+              BLOCK 884..886
+                L_BRACE 884..885 "{"
+                R_BRACE 885..886 "}"
+            MATCH_ARM 895..907
+              REF_PAT 895..901
+                AMP 895..896 "&"
+                MUT_KW 896..899 "mut"
+                IDENT_PAT 900..901
+                  NAME 900..901
+                    IDENT 900..901 "v"
+              FAT_ARROW 902..904 "=>"
+              BLOCK 905..907
+                L_BRACE 905..906 "{"
+                R_BRACE 906..907 "}"
+            MATCH_ARM 916..927
+              IDENT_PAT 916..921
+                REF_KW 916..919 "ref"
+                NAME 920..921
+                  IDENT 920..921 "v"
+              FAT_ARROW 922..924 "=>"
+              BLOCK 925..927
+                L_BRACE 925..926 "{"
+                R_BRACE 926..927 "}"
+            MATCH_ARM 936..948
+              MACRO_PAT 936..942
+                MACRO_CALL 936..942
+                  PATH 936..939
+                    IDENT 936..939 "mac"
+                  BANG 939..940 "!"
+                  TOKEN_TREE 940..942
+                    L_PAREN 940..941 "("
+                    R_PAREN 941..942 ")"
+              FAT_ARROW 943..945 "=>"
+              BLOCK 946..948
+                L_BRACE 946..947 "{"
+                R_BRACE 947..948 "}"
+            R_BRACE 953..954 "}"
+      EXPR_STMT 959..994
+        IF_EXPR 959..994
+          IF_KW 959..961 "if"
+          LET_EXPR 962..991
+            LET_KW 962..965 "let"
+            OR_PAT 966..983
+              TUPLE_STRUCT_PAT 966..973
+                PATH 966..970
+                  IDENT 966..970 "Some"
+                L_PAREN 970..971 "("
+                IDENT_PAT 971..972
+                  NAME 971..972
+                    IDENT 971..972 "x"
+                R_PAREN 972..973 ")"
+              PIPE 974..975 "|"
+              TUPLE_STRUCT_PAT 976..983
+                PATH 976..980
+                  IDENT 976..980 "Some"
+                L_PAREN 980..981 "("
+                IDENT_PAT 981..982
+                  NAME 981..982
+                    IDENT 981..982 "x"
+                R_PAREN 982..983 ")"
+            EQ 984..985 "="
+            PATH_EXPR 986..991
+              PATH 986..991
+                IDENT 986..991 "value"
+          BLOCK 992..994
+            L_BRACE 992..993 "{"
+            R_BRACE 993..994 "}"
+      LET_STMT 999..1015
+        LET_KW 999..1002 "let"
+        OR_PAT 1003..1010
+          PIPE 1003..1004 "|"
+          IDENT_PAT 1005..1006
+            NAME 1005..1006
+              IDENT 1005..1006 "a"
+          PIPE 1007..1008 "|"
+          IDENT_PAT 1009..1010
+            NAME 1009..1010
+              IDENT 1009..1010 "b"
+        EQ 1011..1012 "="
+        PATH_EXPR 1013..1014
+          PATH 1013..1014
+            IDENT 1013..1014 "c"
+        SEMICOLON 1014..1015 ";"
+      R_BRACE 1016..1017 "}"
+  EOF 1018..1018 ""

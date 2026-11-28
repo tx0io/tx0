@@ -39,6 +39,7 @@ fn render() -> String {
         ("Java", tx0_java_rules::rules()),
         ("Kotlin", tx0_kotlin_rules::rules()),
         ("C", tx0_c_rules::rules()),
+        ("Rust", tx0_rust_rules::rules()),
     ];
     for (language, rules) in packs {
         let _ =
@@ -78,6 +79,7 @@ mod tests {
             tx0_java_rules::rules(),
             tx0_kotlin_rules::rules(),
             tx0_c_rules::rules(),
+            tx0_rust_rules::rules(),
         ];
         for rule in packs.iter().flatten() {
             let info = rule.info();

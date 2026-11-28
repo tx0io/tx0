@@ -32,6 +32,7 @@ pub(crate) fn checker() -> Checker {
         tx0_kotlin_rules::pack(),
         tx0_c_rules::pack(),
     ];
+    packs.push(tx0_rust_rules::pack());
     packs.extend(tx0_ts_rules::packs());
     Checker::new(packs)
 }
