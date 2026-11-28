@@ -19,6 +19,7 @@
 //! parallel. Names that are not valid UTF-8 are reported
 //! in [`Changes::skipped`], never silently dropped.
 
+use std::cell::RefCell;
 use std::fs;
 use std::io::{self, Read};
 use std::path::Path;
@@ -390,17 +391,27 @@ impl From<tx0_format::Error> for DecodeError {
 ///
 /// If the file cannot be read.
 pub fn fingerprint_file(path: &Path) -> io::Result<Fingerprint> {
+    thread_local! {
+        /// The read buffer of this thread. A fresh one per file would be zeroed each time,
+        /// which costs more than hashing most source files.
+        static BUFFER: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
+    }
     let mut file = fs::File::open(path)?;
     let mut hasher = StableHasher::new(CONTENT_DOMAIN);
-    let mut buffer = vec![0; 256 * 1024];
-    loop {
-        match file.read(&mut buffer) {
-            Ok(0) => return Ok(hasher.finish()),
-            Ok(n) => hasher.write_raw(&buffer[..n]),
-            Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
-            Err(error) => return Err(error),
+    BUFFER.with(|buffer| {
+        let mut buffer = buffer.borrow_mut();
+        if buffer.is_empty() {
+            buffer.resize(64 * 1024, 0);
         }
-    }
+        loop {
+            match file.read(&mut buffer) {
+                Ok(0) => return Ok(hasher.finish()),
+                Ok(n) => hasher.write_raw(&buffer[..n]),
+                Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
+                Err(error) => return Err(error),
+            }
+        }
+    })
 }
 
 /// How much earlier than the system clock the scan clock is taken without a probe.
