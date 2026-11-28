@@ -8,6 +8,8 @@ use tx0::{Context, Error, error_text, exit_code, parse_size, run, today};
 
 /// musl's allocator, used by the static Linux builds, is several times slower than glibc's
 /// under many threads; this one is faster than both. Elsewhere it is the system allocator.
+/// Without the `tx0-alloc` feature the system's allocator is used everywhere.
+#[cfg(feature = "tx0-alloc")]
 #[global_allocator]
 static ALLOCATOR: tx0_sys::alloc::Allocator = tx0_sys::alloc::Allocator;
 

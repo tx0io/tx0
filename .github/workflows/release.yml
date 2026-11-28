@@ -170,13 +170,17 @@ jobs:
         shell: bash
         env:
           PGO: ${{ matrix.pgo }}
+          SYSTEM_ALLOC: "false"
         run: |
+          # With SYSTEM_ALLOC=true the binary uses the system's allocator instead of tx0's.
+          alloc_pgo=; alloc_cargo=
+          if [ "${SYSTEM_ALLOC}" = true ]; then alloc_pgo=--system-alloc; alloc_cargo=--no-default-features; fi
           if [ "${PGO}" = true ]; then
-            cargo xtask pgo --target "${TARGET}"
+            cargo xtask pgo --target "${TARGET}" ${alloc_pgo}
             mkdir -p "target/${TARGET}/dist"
             cp target/pgo/${TARGET}/dist/tx0* "target/${TARGET}/dist/"
           else
-            cargo build --profile dist --locked --bin tx0 --target "${TARGET}"
+            cargo build --profile dist --locked --package tx0 --bin tx0 --target "${TARGET}" ${alloc_cargo}
           fi
 
       - name: Package

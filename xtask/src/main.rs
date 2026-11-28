@@ -31,8 +31,9 @@
 //! `cargo xtask calibrate fetch|run|sample|record|report` measures the rules on a corpus of
 //! real projects and keeps the verdicts on their findings; see `docs/calibration/README.md`.
 //!
-//! `cargo xtask pgo [--target TRIPLE] [--train DIR]...` builds `tx0` with profile-guided
-//! optimization, trained on the source samples in this repository.
+//! `cargo xtask pgo [--target TRIPLE] [--train DIR]... [--system-alloc]` builds `tx0` with
+//! profile-guided optimization, trained on the source samples in this repository;
+//! `--system-alloc` leaves out tx0's own allocator.
 //!
 //! `cargo xtask bench warm <dir>` times `tx0 check` with nothing changed, on any system.
 
@@ -76,7 +77,7 @@ const USAGE: &str = "usage: cargo xtask policy | cargo xtask docs [--check] | ca
                      cargo xtask unicode <dir> | \
                      cargo xtask triggers [--write] [DIR...] | \
                      cargo xtask calibrate fetch|run|sample|record|report|certainty [options] | \
-                     cargo xtask pgo [--target TRIPLE] [--train DIR]...";
+                     cargo xtask pgo [--target TRIPLE] [--train DIR]... [--system-alloc]";
 
 /// Builds the `rulecost` binary and runs it with `args`: the cost of each rule on real trees.
 fn rule_costs(root: &Path, args: &[String]) -> Vec<String> {
