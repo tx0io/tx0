@@ -62,6 +62,9 @@ mod abstract_and_final;
 mod abstract_class_instantiated;
 mod abstract_method_in_concrete_class;
 mod abstract_private_method;
+mod ajax_handler_without_capability;
+mod ajax_handler_without_nonce;
+mod all_proxies_trusted;
 mod any_origin_allowed;
 mod array_merge_in_loop;
 mod array_push_single;
@@ -120,6 +123,7 @@ mod else_after_jump;
 mod empty_block;
 mod empty_catch;
 mod enum_property;
+mod env_outside_config;
 mod error_suppression;
 mod errors_displayed;
 mod errors_silenced_globally;
@@ -178,11 +182,13 @@ mod loose_search;
 mod low_precedence_assignment;
 mod magic_method_signature;
 mod mail_header_from_request;
+mod main_query_replaced;
 mod mass_assignment_from_request;
 mod method_count;
 mod method_from_request;
 mod metrics;
 mod mktime_without_arguments;
+mod model_unguarded;
 mod nan_comparison;
 mod negation_before_comparison;
 mod nested_conditional;
@@ -203,8 +209,11 @@ mod postfix_self_assignment;
 mod predictable_secret;
 mod predictable_temp_file;
 mod preg_quote_without_delimiter;
+mod prepare_without_placeholders;
 mod query_in_loop;
+mod raw_query_fragment_concatenation;
 mod redirect_from_request;
+mod redirect_without_exit;
 mod redundant_boolean_conditional;
 mod regex_delimiter;
 mod regex_eval_modifier;
@@ -214,6 +223,7 @@ mod remote_include_enabled;
 mod removed_cast;
 mod removed_function;
 mod response_from_request;
+mod rest_route_without_permission;
 mod rethrow_only_catch;
 mod return_count;
 mod rsa_without_oaep;
@@ -244,6 +254,7 @@ mod throw_in_destructor;
 mod tls_verification_disabled;
 mod todo_comment;
 mod twelve_hour_without_meridiem;
+mod unbounded_posts_query;
 mod unconditional_recursion;
 mod undeclared_property_read;
 mod undefined_class_constant;
@@ -296,6 +307,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
     rules.extend(flow());
     rules.extend(inputs());
     rules.extend(settings());
+    rules.extend(frameworks());
     rules
 }
 
@@ -583,6 +595,23 @@ fn settings() -> Vec<Box<dyn Rule>> {
         Box::new(hardcoded_ip_address::HardcodedIpAddress::new()),
         Box::new(debug_mode_enabled::DebugModeEnabled::new()),
         Box::new(cors_origin_from_request::CorsOriginFromRequest::new()),
+    ]
+}
+
+/// Misuse of WordPress, Laravel and Symfony APIs.
+fn frameworks() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(env_outside_config::EnvOutsideConfig::new()),
+        Box::new(model_unguarded::ModelUnguarded::new()),
+        Box::new(prepare_without_placeholders::PrepareWithoutPlaceholders::new()),
+        Box::new(rest_route_without_permission::RestRouteWithoutPermission::new()),
+        Box::new(main_query_replaced::MainQueryReplaced::new()),
+        Box::new(unbounded_posts_query::UnboundedPostsQuery::new()),
+        Box::new(redirect_without_exit::RedirectWithoutExit::new()),
+        Box::new(all_proxies_trusted::AllProxiesTrusted::new()),
+        Box::new(raw_query_fragment_concatenation::RawQueryFragmentConcatenation::new()),
+        Box::new(ajax_handler_without_nonce::AjaxHandlerWithoutNonce::new()),
+        Box::new(ajax_handler_without_capability::AjaxHandlerWithoutCapability::new()),
     ]
 }
 

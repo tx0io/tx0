@@ -645,12 +645,14 @@ finds and why it is precise.
 | `tx0/php:parent-without-parent-class` | default | error | bug | `parent::` is used in a class without a parent class |
 | `tx0/php:parse-str-without-result` | default | error | bug, security, cwe-621 | `parse_str` is called without the array for its result |
 | `tx0/php:postfix-self-assignment` | default | error | bug | a variable is assigned its own postfix increment or decrement |
+| `tx0/php:prepare-without-placeholders` | default | error | security, cwe-89 | `$wpdb->prepare` is called without placeholders or values |
 | `tx0/php:regex-delimiter` | default | warning | bug | a literal pattern passed to a preg function has no valid delimiters |
 | `tx0/php:regex-eval-modifier` | default | error | bug, security, cwe-95 | a preg_replace pattern uses the removed modifier that evaluates the replacement as code |
 | `tx0/php:remote-include-enabled` | default | error | security, cwe-98 | including files from URLs is turned on |
 | `tx0/php:removed-cast` | default | error | bug | a cast is used that PHP 8 removed |
 | `tx0/php:removed-function` | default | error | bug | a function is called that current PHP versions no longer have |
 | `tx0/php:response-from-request` | default | error | security, cwe-79 | a response body is built from request input without escaping |
+| `tx0/php:rest-route-without-permission` | default | error | security, cwe-862 | a REST route is registered without a permission check |
 | `tx0/php:self-assignment` | default | warning | bug | a variable is assigned to itself |
 | `tx0/php:self-outside-class` | default | error | bug | `self`, `static` or `parent` is used outside a class |
 | `tx0/php:session-cookie-flag-disabled` | default | error | security, cwe-1004 | the `httponly` or `secure` flag of the session cookie is turned off |
@@ -685,6 +687,9 @@ finds and why it is precise.
 | `tx0/php:weak-tls-version` | default | error | security, cwe-327 | a connection is set to use SSL or TLS before 1.2 |
 | `tx0/php:wrong-loop-direction` | default | warning | bug | a for loop's update moves its counter away from the bound of its condition |
 | `tx0/php:xpath-from-request` | default | error | security, cwe-643 | an XPath expression is built from request input |
+| `tx0/php:ajax-handler-without-capability` | recommended | warning | security, cwe-862 | a WordPress AJAX handler does not check the user's capabilities |
+| `tx0/php:ajax-handler-without-nonce` | recommended | warning | security, cwe-352 | a WordPress AJAX or admin-post handler does not check a nonce |
+| `tx0/php:all-proxies-trusted` | recommended | warning | security, cwe-348 | every address is trusted as a proxy |
 | `tx0/php:array-merge-in-loop` | recommended | warning | performance | an array is rebuilt with `array_merge` on every iteration of a loop |
 | `tx0/php:backtick-shell-operator` | recommended | warning | maintainability, security | a shell command is run with backticks |
 | `tx0/php:captured-variable-modified` | recommended | warning | bug | a variable captured by value is updated inside the closure |
@@ -706,6 +711,7 @@ finds and why it is precise.
 | `tx0/php:dynamic-property-creation` | recommended | warning | bug | a property that the class does not declare is assigned on `$this` |
 | `tx0/php:empty-block` | recommended | warning | smell | a branch or loop has an empty body |
 | `tx0/php:empty-catch` | recommended | warning | smell | a catch block is empty and says nothing about why |
+| `tx0/php:env-outside-config` | recommended | warning | bug | `env()` is read outside the configuration files of a Laravel application |
 | `tx0/php:eval-call` | recommended | warning | security, cwe-95 | a string built at run time is run with `eval` |
 | `tx0/php:fatal-user-error` | recommended | warning | maintainability | `trigger_error` is called with `E_USER_ERROR` |
 | `tx0/php:for-counter-modified-in-body` | recommended | warning | smell | the counter of a `for` loop is also changed in its body |
@@ -715,7 +721,9 @@ finds and why it is precise.
 | `tx0/php:infinite-loop` | recommended | warning | bug | a loop with a constant true condition has no way out |
 | `tx0/php:log-from-request` | recommended | warning | security, cwe-117 | request input is written to a log as it is |
 | `tx0/php:loop-runs-once` | recommended | warning | bug | a loop body always leaves the loop in its first iteration |
+| `tx0/php:main-query-replaced` | recommended | warning | bug, performance | the main WordPress query is replaced with `query_posts` |
 | `tx0/php:mass-assignment-from-request` | recommended | warning | security, cwe-915 | all request fields are written to a model at once |
+| `tx0/php:model-unguarded` | recommended | warning | security, cwe-915 | mass assignment protection of a model is turned off |
 | `tx0/php:nested-named-function` | recommended | warning | bug | a named function is declared inside another function |
 | `tx0/php:non-canonical-cast` | recommended | warning | maintainability | a cast is written with a long name that PHP 8.5 deprecates |
 | `tx0/php:option-name-from-request` | recommended | warning | security, cwe-15 | the name of a setting to change is taken from request input |
@@ -727,7 +735,9 @@ finds and why it is precise.
 | `tx0/php:predictable-secret` | recommended | warning | security, cwe-338 | a token, password or key is made with a predictable random source |
 | `tx0/php:predictable-temp-file` | recommended | warning | security, cwe-377 | a file with a fixed name is created in the shared temporary directory |
 | `tx0/php:preg-quote-without-delimiter` | recommended | warning | bug | `preg_quote` without a delimiter is put into a pattern delimited by `/` |
+| `tx0/php:raw-query-fragment-concatenation` | recommended | warning | security, cwe-89 | a value is pasted into a raw query fragment |
 | `tx0/php:redirect-from-request` | recommended | warning | security, cwe-601 | a redirect target is taken from request input |
+| `tx0/php:redirect-without-exit` | recommended | warning | security, cwe-698 | a redirect is not followed by `exit` |
 | `tx0/php:redundant-boolean-conditional` | recommended | warning | smell | a conditional expression picks between `true` and `false` |
 | `tx0/php:regex-from-request` | recommended | warning | security, cwe-1333 | a regular expression is built from request input |
 | `tx0/php:rethrow-only-catch` | recommended | warning | smell | a catch block only rethrows what it caught |
@@ -792,6 +802,7 @@ finds and why it is precise.
 | `tx0/php:sql-built-by-concatenation` | strict | warning | security, cwe-89 | an SQL query is built by pasting values into its text |
 | `tx0/php:switch-without-default` | strict | warning | smell | a switch has no default case |
 | `tx0/php:todo-comment` | strict | note | maintainability | a comment marks unfinished work with TODO, FIXME or XXX |
+| `tx0/php:unbounded-posts-query` | strict | note | performance | a WordPress query loads all matching posts without a limit |
 | `tx0/php:unrestricted-unserialize` | strict | warning | security, cwe-502 | data is unserialized without limiting the classes it may create |
 | `tx0/php:uppercase-literal` | strict | note | style | `true`, `false` or `null` is not written in lowercase |
 | `tx0/php:var-property` | strict | warning | style | a property is declared with `var` instead of a visibility |
