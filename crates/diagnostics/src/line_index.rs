@@ -59,13 +59,23 @@ impl LineIndex {
         let line = self.starts.partition_point(|&start| start <= offset) - 1;
         let start = self.starts[line];
         let prefix = text.get(start as usize..offset as usize).unwrap_or("");
-        let utf16: usize = prefix.chars().map(char::len_utf16).sum();
         Position {
             line: u32::try_from(line).unwrap_or(u32::MAX),
             column_utf8: offset - start,
-            column_utf16: u32::try_from(utf16).unwrap_or(u32::MAX),
+            column_utf16: u32::try_from(utf16_len(prefix)).unwrap_or(u32::MAX),
         }
     }
+}
+
+/// The length of a text in UTF-16 code units. Every character is one unit, except those of
+/// four bytes in UTF-8, which are two; so the units are the bytes that do not continue a
+/// character, plus the first bytes of four-byte characters. Counting bytes rather than
+/// decoding characters keeps positions on the long lines of minified code cheap.
+fn utf16_len(text: &str) -> usize {
+    if text.is_ascii() {
+        return text.len();
+    }
+    text.bytes().map(|b| usize::from(b & 0xc0 != 0x80) + usize::from(b >= 0xf0)).sum()
 }
 
 /// The positions of `offsets` in `text`, as [`LineIndex::position`] gives them, in one pass
@@ -79,6 +89,9 @@ pub fn positions_of(text: &str, offsets: &[u32]) -> Vec<(u32, Position)> {
     let bytes = text.as_bytes();
     let len = u32::try_from(text.len()).unwrap_or(u32::MAX);
     let (mut at, mut line, mut line_start) = (0usize, 0u32, 0usize);
+    // The UTF-16 column at the last offset, which the next offset on the same line counts
+    // on from, so that many offsets on one long line cost one pass over it.
+    let mut column: Option<(usize, usize, usize)> = None;
     wanted
         .into_iter()
         .map(|offset| {
@@ -88,8 +101,19 @@ pub fn positions_of(text: &str, offsets: &[u32]) -> Vec<(u32, Position)> {
                 line_start = at + i + 1;
             }
             at = clamped;
-            let prefix = text.get(line_start..clamped).unwrap_or("");
-            let utf16: usize = prefix.chars().map(char::len_utf16).sum();
+            let utf16 = match text.get(line_start..clamped) {
+                None => 0,
+                Some(prefix) => {
+                    let utf16 = match column {
+                        Some((start, from, units)) if start == line_start => {
+                            units + text.get(from..clamped).map_or(0, utf16_len)
+                        }
+                        _ => utf16_len(prefix),
+                    };
+                    column = Some((line_start, clamped, utf16));
+                    utf16
+                }
+            };
             let position = Position {
                 line,
                 column_utf8: u32::try_from(clamped - line_start).unwrap_or(u32::MAX),
