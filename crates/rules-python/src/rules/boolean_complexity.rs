@@ -52,15 +52,21 @@ fn is_inner(node: SyntaxNode<'_>) -> bool {
     false
 }
 
+/// The `and` and `or` operators of a logical expression, through parentheses and `not`. A
+/// work list instead of recursion: a chain of n operands is a tree n levels deep.
 fn operators(node: SyntaxNode<'_>) -> usize {
-    let node = crate::syntax::unparen(node);
-    if node.kind() == UNARY_EXPR && node.child_token(tx0_python::kind::NOT_KW).is_some() {
-        return node.first_child().map_or(0, operators);
+    let mut count = 0;
+    let mut work = vec![node];
+    while let Some(node) = work.pop() {
+        let node = crate::syntax::unparen(node);
+        if node.kind() == UNARY_EXPR && node.child_token(tx0_python::kind::NOT_KW).is_some() {
+            work.extend(node.first_child());
+        } else if is_logical(node) {
+            count += 1;
+            work.extend(node.children());
+        }
     }
-    if !is_logical(node) {
-        return 0;
-    }
-    1 + node.children().map(operators).sum::<usize>()
+    count
 }
 
 impl Rule for BooleanComplexity {

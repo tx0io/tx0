@@ -62,12 +62,17 @@ impl Rule for RepeatedPrefixTest {
     }
 }
 
-/// The operands of a chain of `or`, without parentheses.
+/// The operands of a chain of `or`, without parentheses, in source order. A work list
+/// instead of recursion: a chain of n operands is a tree n levels deep.
 fn flatten<'a>(expr: SyntaxNode<'a>, out: &mut Vec<SyntaxNode<'a>>) {
-    for child in expr.children() {
+    let mut work: Vec<SyntaxNode<'a>> = expr.children().collect();
+    work.reverse();
+    while let Some(child) = work.pop() {
         let child = unparen(child);
         if boolean_op(child) == Some(OR_KW) {
-            flatten(child, out);
+            let at = work.len();
+            work.extend(child.children());
+            work[at..].reverse();
         } else {
             out.push(child);
         }

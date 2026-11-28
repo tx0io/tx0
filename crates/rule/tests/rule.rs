@@ -247,14 +247,21 @@ fn list_parameters_are_read() {
 }
 
 #[test]
-#[should_panic(expected = "rule tx0/test:listed has no list parameter `names`")]
 fn a_list_parameter_of_another_type_is_a_bug_in_the_rule() {
     let pack = pack(Vec::new());
     let param =
         Param { name: "names".into(), default: ParamValue::String("ok".into()), description: String::new() };
     let rule = ListedCall(info("listed", vec![param]));
     let effective = effective(&rule, Level::Warning);
-    let _ = check_file(&pack, &[(&rule, &effective)], "x.go", SOURCE, TODAY);
+    let report = check_file(&pack, &[(&rule, &effective)], "x.go", SOURCE, TODAY);
+    assert_internal(&report.findings, "rule tx0/test:listed has no list parameter `names`");
+}
+
+/// The findings are the one that reports a bug in a rule, with `message` in its text.
+fn assert_internal(findings: &[tx0_diagnostics::Finding], message: &str) {
+    assert_eq!(findings.len(), 1, "{findings:?}");
+    assert_eq!(findings[0].rule, INTERNAL_RULE);
+    assert!(findings[0].message.contains(message), "{}", findings[0].message);
 }
 
 #[test]
@@ -427,10 +434,12 @@ fn string_parameters_are_read_with_their_default_or_configured_value() {
 }
 
 #[test]
-#[should_panic(expected = "rule tx0/test:greeting has no string parameter `text`")]
 fn a_string_parameter_of_another_type_is_a_bug_in_the_rule() {
     let pack = pack(Vec::new());
     let text = Param { name: "text".into(), default: ParamValue::Integer(1), description: String::new() };
     let rule = Greeting(info("greeting", vec![text]));
-    let _ = run(&pack, &rule, SOURCE);
+    assert_internal(
+        &run(&pack, &rule, SOURCE).findings,
+        "rule tx0/test:greeting has no string parameter `text`",
+    );
 }
