@@ -1,0 +1,76 @@
+use tx0_config::{Level, RuleInfo, Tier};
+use tx0_php::kind::{IDENT, LINE_COMMENT, QUALIFIED_NAME, USE_DECL};
+use tx0_rule::{Context, Rule};
+use tx0_syntax::TriviaClass;
+
+use super::imports::imports;
+use super::info;
+
+/// A `use` import whose name the file never mentions: the import does nothing and makes
+/// the file look as if it depended on the class. Names in documentation and block
+/// comments count as mentions, since such comments name types that tools read.
+pub(crate) struct UnusedImport(RuleInfo);
+
+impl UnusedImport {
+    pub(crate) fn new() -> Self {
+        Self(info(
+            "unused-import",
+            Tier::Recommended,
+            Level::Warning,
+            &["smell"],
+            "a name imported with `use` is never mentioned",
+        ))
+    }
+}
+
+fn words(text: &str) -> impl Iterator<Item = &str> {
+    text.split(|c: char| !(c.is_alphanumeric() || c == '_' || c == '\\')).filter_map(|w| w.split('\\').next())
+}
+
+impl Rule for UnusedImport {
+    fn info(&self) -> &RuleInfo {
+        &self.0
+    }
+
+    fn check(&self, cx: &mut Context<'_>) {
+        let all = imports(cx);
+        if all.is_empty() {
+            return;
+        }
+        let tree = cx.tree();
+        let in_use: Vec<_> = cx.nodes_of(USE_DECL).map(tx0_syntax::SyntaxNode::token_ids).collect();
+        let mut mentioned: Vec<String> = Vec::new();
+        for (i, token) in tree.tokens().iter().enumerate() {
+            let id = u32::try_from(i).unwrap_or(u32::MAX);
+            let t = tree.token(tx0_syntax::TokenId(id));
+            for piece in t.leading_trivia() {
+                if piece.class() == TriviaClass::Comment && piece.kind() != LINE_COMMENT {
+                    mentioned
+                        .extend(words(&String::from_utf8_lossy(piece.text())).map(str::to_ascii_lowercase));
+                }
+            }
+            if !matches!(token.kind, IDENT | QUALIFIED_NAME) || in_use.iter().any(|r| r.contains(&id)) {
+                continue;
+            }
+            let text = String::from_utf8_lossy(t.text());
+            let first = text.trim_start_matches('\\');
+            // A fully qualified name does not use an import.
+            if text.starts_with('\\') {
+                continue;
+            }
+            mentioned.push(first.split('\\').next().unwrap_or(first).to_ascii_lowercase());
+        }
+        mentioned.sort_unstable();
+        mentioned.dedup();
+        for import in &all {
+            let alias = import.alias.to_ascii_lowercase();
+            if mentioned.binary_search(&alias).is_ok() {
+                continue;
+            }
+            let name = import.alias.clone();
+            cx.report(import.item, format!("`{name}` is imported but never used"))
+                .note("remove the import")
+                .emit();
+        }
+    }
+}

@@ -1,0 +1,787 @@
+SOURCE_FILE 0..1304
+  INLINE_HTML_STMT 0..5
+    OPEN_TAG 0..5 "<?php"
+  EXPR_STMT 6..42
+    ASSIGN_EXPR 6..41
+      VARIABLE 6..8
+        VAR_NAME 6..8 "$a"
+      EQ 9..10 "="
+      BINARY_EXPR 11..41
+        BINARY_EXPR 11..30
+          VARIABLE 11..13
+            VAR_NAME 11..13 "$b"
+          PLUS 14..15 "+"
+          BINARY_EXPR 16..30
+            VARIABLE 16..18
+              VAR_NAME 16..18 "$c"
+            STAR 19..20 "*"
+            BINARY_EXPR 21..30
+              VARIABLE 21..23
+                VAR_NAME 21..23 "$d"
+              STAR2 24..26 "**"
+              PREFIX_EXPR 27..30
+                MINUS 27..28 "-"
+                VARIABLE 28..30
+                  VAR_NAME 28..30 "$e"
+        DOT 31..32 "."
+        BINARY_EXPR 33..41
+          LITERAL 33..36
+            STRING 33..36 "'x'"
+          LT2 37..39 "<<"
+          LITERAL 40..41
+            INT 40..41 "2"
+    SEMICOLON 41..42 ";"
+  EXPR_STMT 43..85
+    ASSIGN_EXPR 43..84
+      VARIABLE 43..45
+        VAR_NAME 43..45 "$f"
+      EQ 46..47 "="
+      BINARY_EXPR 48..84
+        BINARY_EXPR 48..78
+          BINARY_EXPR 48..72
+            PREFIX_EXPR 48..66
+              BANG 48..49 "!"
+              INSTANCEOF_EXPR 49..66
+                VARIABLE 49..51
+                  VAR_NAME 49..51 "$g"
+                INSTANCEOF_KW 52..62 "instanceof"
+                NAME_EXPR 63..66
+                  IDENT 63..66 "Foo"
+            AMP2 67..69 "&&"
+            VARIABLE 70..72
+              VAR_NAME 70..72 "$h"
+          PIPE2 73..75 "||"
+          VARIABLE 76..78
+            VAR_NAME 76..78 "$i"
+        QUESTION2 79..81 "??"
+        VARIABLE 82..84
+          VAR_NAME 82..84 "$j"
+    SEMICOLON 84..85 ";"
+  EXPR_STMT 86..112
+    ASSIGN_EXPR 86..111
+      VARIABLE 86..88
+        VAR_NAME 86..88 "$k"
+      EQ 89..90 "="
+      CONDITIONAL_EXPR 91..111
+        VARIABLE 91..93
+          VAR_NAME 91..93 "$l"
+        QUESTION 94..95 "?"
+        VARIABLE 96..98
+          VAR_NAME 96..98 "$m"
+        COLON 99..100 ":"
+        PAREN_EXPR 101..111
+          L_PAREN 101..102 "("
+          CONDITIONAL_EXPR 102..110
+            VARIABLE 102..104
+              VAR_NAME 102..104 "$n"
+            QUESTION 105..106 "?"
+            COLON 106..107 ":"
+            VARIABLE 108..110
+              VAR_NAME 108..110 "$o"
+          R_PAREN 110..111 ")"
+    SEMICOLON 111..112 ";"
+  EXPR_STMT 113..141
+    BINARY_EXPR 113..140
+      BINARY_EXPR 113..127
+        ASSIGN_EXPR 113..120
+          VARIABLE 113..115
+            VAR_NAME 113..115 "$p"
+          EQ 116..117 "="
+          VARIABLE 118..120
+            VAR_NAME 118..120 "$q"
+        AND_KW 121..124 "and"
+        VARIABLE 125..127
+          VAR_NAME 125..127 "$r"
+      OR_KW 128..130 "or"
+      BINARY_EXPR 131..140
+        VARIABLE 131..133
+          VAR_NAME 131..133 "$s"
+        XOR_KW 134..137 "xor"
+        VARIABLE 138..140
+          VAR_NAME 138..140 "$t"
+    SEMICOLON 140..141 ";"
+  IF_STMT 142..174
+    IF_KW 142..144 "if"
+    L_PAREN 145..146 "("
+    PREFIX_EXPR 146..158
+      BANG 146..147 "!"
+      ASSIGN_EXPR 147..158
+        VARIABLE 147..149
+          VAR_NAME 147..149 "$u"
+        EQ 150..151 "="
+        CALL_EXPR 152..158
+          NAME_EXPR 152..156
+            IDENT 152..156 "find"
+          ARG_LIST 156..158
+            L_PAREN 156..157 "("
+            R_PAREN 157..158 ")"
+    R_PAREN 158..159 ")"
+    BLOCK 160..174
+      L_BRACE 160..161 "{"
+      EXPR_STMT 162..172
+        ASSIGN_EXPR 162..171
+          VARIABLE 162..164
+            VAR_NAME 162..164 "$v"
+          DOT_EQ 165..167 ".="
+          LITERAL 168..171
+            STRING 168..171 "\"x\""
+        SEMICOLON 171..172 ";"
+      R_BRACE 173..174 "}"
+  EXPR_STMT 175..217
+    ASSIGN_EXPR 175..216
+      VARIABLE 175..177
+        VAR_NAME 175..177 "$w"
+      EQ 178..179 "="
+      BINARY_EXPR 180..216
+        BINARY_EXPR 180..201
+          CAST_EXPR 180..188
+            CAST 180..185 "(int)"
+            VARIABLE 186..188
+              VAR_NAME 186..188 "$x"
+          PLUS 189..190 "+"
+          CAST_EXPR 191..201
+            CAST 191..199 "(string)"
+            VARIABLE 199..201
+              VAR_NAME 199..201 "$y"
+        MINUS 202..203 "-"
+        CAST_EXPR 204..216
+          CAST 204..213 "( float )"
+          VARIABLE 214..216
+            VAR_NAME 214..216 "$z"
+    SEMICOLON 216..217 ";"
+  EXPR_STMT 218..253
+    ASSIGN_EXPR 218..252
+      VARIABLE 218..220
+        VAR_NAME 218..220 "$a"
+      QUESTION2_EQ 221..224 "??="
+      BINARY_EXPR 225..252
+        PREFIX_EXPR 225..235
+          AT 225..226 "@"
+          INDEX_EXPR 226..235
+            VARIABLE 226..228
+              VAR_NAME 226..228 "$b"
+            L_BRACK 228..229 "["
+            LITERAL 229..234
+              STRING 229..234 "'key'"
+            R_BRACK 234..235 "]"
+        SPACESHIP 236..239 "<=>"
+        METHOD_CALL 240..252
+          PROPERTY_FETCH 240..246
+            VARIABLE 240..242
+              VAR_NAME 240..242 "$c"
+            NULLSAFE_ARROW 242..245 "?->"
+            IDENT 245..246 "d"
+          NULLSAFE_ARROW 246..249 "?->"
+          IDENT 249..250 "e"
+          ARG_LIST 250..252
+            L_PAREN 250..251 "("
+            R_PAREN 251..252 ")"
+    SEMICOLON 252..253 ";"
+  EXPR_STMT 254..287
+    ASSIGN_EXPR 254..286
+      ARRAY_EXPR 254..277
+        L_BRACK 254..255 "["
+        ARRAY_ELEMENT 255..257
+          VARIABLE 255..257
+            VAR_NAME 255..257 "$x"
+        COMMA 257..258 ","
+        COMMA 259..260 ","
+        ARRAY_ELEMENT 261..276
+          ARRAY_EXPR 261..276
+            L_BRACK 261..262 "["
+            ARRAY_ELEMENT 262..264
+              VARIABLE 262..264
+                VAR_NAME 262..264 "$y"
+            COMMA 264..265 ","
+            ARRAY_ELEMENT 266..275
+              LITERAL 266..269
+                STRING 266..269 "'k'"
+              FAT_ARROW 270..272 "=>"
+              VARIABLE 273..275
+                VAR_NAME 273..275 "$z"
+            R_BRACK 275..276 "]"
+        R_BRACK 276..277 "]"
+      EQ 278..279 "="
+      VARIABLE 280..286
+        VAR_NAME 280..286 "$pairs"
+    SEMICOLON 286..287 ";"
+  EXPR_STMT 288..332
+    ASSIGN_EXPR 288..331
+      LIST_EXPR 288..324
+        LIST_KW 288..292 "list"
+        L_PAREN 292..293 "("
+        ARRAY_ELEMENT 293..304
+          LITERAL 293..296
+            STRING 293..296 "'a'"
+          FAT_ARROW 297..299 "=>"
+          VARIABLE 300..304
+            VAR_NAME 300..304 "$one"
+        COMMA 304..305 ","
+        ARRAY_ELEMENT 306..323
+          LITERAL 306..309
+            STRING 306..309 "'b'"
+          FAT_ARROW 310..312 "=>"
+          LIST_EXPR 313..323
+            LIST_KW 313..317 "list"
+            L_PAREN 317..318 "("
+            ARRAY_ELEMENT 318..322
+              VARIABLE 318..322
+                VAR_NAME 318..322 "$two"
+            R_PAREN 322..323 ")"
+        R_PAREN 323..324 ")"
+      EQ 325..326 "="
+      VARIABLE 327..331
+        VAR_NAME 327..331 "$map"
+    SEMICOLON 331..332 ";"
+  EXPR_STMT 333..350
+    ASSIGN_EXPR 333..349
+      VARIABLE 333..338
+        VAR_NAME 333..338 "$copy"
+      EQ 339..340 "="
+      AMP 341..342 "&"
+      VARIABLE 342..349
+        VAR_NAME 342..349 "$source"
+    SEMICOLON 349..350 ";"
+  EXPR_STMT 351..395
+    ASSIGN_EXPR 351..394
+      VARIABLE 351..353
+        VAR_NAME 351..353 "$r"
+      EQ 354..355 "="
+      BINARY_EXPR 356..394
+        BINARY_EXPR 356..375
+          VARIABLE 356..362
+            VAR_NAME 356..362 "$value"
+          PIPE_GT 363..365 "|>"
+          CALL_EXPR 366..375
+            NAME_EXPR 366..370
+              IDENT 366..370 "trim"
+            ARG_LIST 370..375
+              L_PAREN 370..371 "("
+              DOT3 371..374 "..."
+              R_PAREN 374..375 ")"
+        PIPE_GT 376..378 "|>"
+        CALL_EXPR 379..394
+          NAME_EXPR 379..389
+            IDENT 379..389 "strtoupper"
+          ARG_LIST 389..394
+            L_PAREN 389..390 "("
+            DOT3 390..393 "..."
+            R_PAREN 393..394 ")"
+    SEMICOLON 394..395 ";"
+  EXPR_STMT 396..416
+    ASSIGN_EXPR 396..415
+      VARIABLE 396..400
+        VAR_NAME 396..400 "$neg"
+      EQ 401..402 "="
+      BINARY_EXPR 403..415
+        PREFIX_EXPR 403..408
+          MINUS 403..404 "-"
+          POSTFIX_EXPR 404..408
+            VARIABLE 404..406
+              VAR_NAME 404..406 "$x"
+            PLUS2 406..408 "++"
+        PLUS 409..410 "+"
+        PREFIX_EXPR 411..415
+          MINUS2 411..413 "--"
+          VARIABLE 413..415
+            VAR_NAME 413..415 "$y"
+    SEMICOLON 415..416 ";"
+  EXPR_STMT 417..438
+    ASSIGN_EXPR 417..437
+      VARIABLE 417..419
+        VAR_NAME 417..419 "$s"
+      EQ 420..421 "="
+      PRINT_EXPR 422..437
+        PRINT_KW 422..427 "print"
+        BINARY_EXPR 428..437
+          LITERAL 428..431
+            STRING 428..431 "'x'"
+          DOT 432..433 "."
+          LITERAL 434..437
+            STRING 434..437 "'y'"
+    SEMICOLON 437..438 ";"
+  EXPR_STMT 439..475
+    ASSIGN_EXPR 439..474
+      VARIABLE 439..443
+        VAR_NAME 439..443 "$gen"
+      EQ 444..445 "="
+      ARROW_FN 446..474
+        FN_KW 446..448 "fn"
+        PARAM_LIST 448..450
+          L_PAREN 448..449 "("
+          R_PAREN 449..450 ")"
+        FAT_ARROW 451..453 "=>"
+        YIELD_EXPR 454..474
+          YIELD_KW 454..459 "yield"
+          VARIABLE 460..464
+            VAR_NAME 460..464 "$key"
+          FAT_ARROW 465..467 "=>"
+          VARIABLE 468..474
+            VAR_NAME 468..474 "$value"
+    SEMICOLON 474..475 ";"
+  EXPR_STMT 476..520
+    ASSIGN_EXPR 476..519
+      VARIABLE 476..481
+        VAR_NAME 476..481 "$from"
+      EQ 482..483 "="
+      CLOSURE 484..519
+        FUNCTION_KW 484..492 "function"
+        PARAM_LIST 493..495
+          L_PAREN 493..494 "("
+          R_PAREN 494..495 ")"
+        BLOCK 496..519
+          L_BRACE 496..497 "{"
+          EXPR_STMT 498..517
+            YIELD_FROM_EXPR 498..516
+              YIELD_KW 498..503 "yield"
+              IDENT 504..508 "from"
+              CALL_EXPR 509..516
+                NAME_EXPR 509..514
+                  IDENT 509..514 "inner"
+                ARG_LIST 514..516
+                  L_PAREN 514..515 "("
+                  R_PAREN 515..516 ")"
+            SEMICOLON 516..517 ";"
+          R_BRACE 518..519 "}"
+    SEMICOLON 519..520 ";"
+  EXPR_STMT 521..564
+    ASSIGN_EXPR 521..563
+      VARIABLE 521..528
+        VAR_NAME 521..528 "$static"
+      EQ 529..530 "="
+      ARROW_FN 531..563
+        STATIC_KW 531..537 "static"
+        FN_KW 538..540 "fn"
+        PARAM_LIST 540..548
+          L_PAREN 540..541 "("
+          PARAM 541..547
+            NAMED_TYPE 541..544
+              IDENT 541..544 "int"
+            VARIABLE 545..547
+              VAR_NAME 545..547 "$x"
+          R_PAREN 547..548 ")"
+        RETURN_TYPE 548..553
+          COLON 548..549 ":"
+          NAMED_TYPE 550..553
+            IDENT 550..553 "int"
+        FAT_ARROW 554..556 "=>"
+        BINARY_EXPR 557..563
+          VARIABLE 557..559
+            VAR_NAME 557..559 "$x"
+          STAR 560..561 "*"
+          LITERAL 562..563
+            INT 562..563 "2"
+    SEMICOLON 563..564 ";"
+  EXPR_STMT 565..644
+    ASSIGN_EXPR 565..643
+      VARIABLE 565..573
+        VAR_NAME 565..573 "$closure"
+      EQ 574..575 "="
+      CLOSURE 576..643
+        FUNCTION_KW 576..584 "function"
+        PARAM_LIST 585..590
+          L_PAREN 585..586 "("
+          PARAM 586..589
+            AMP 586..587 "&"
+            VARIABLE 587..589
+              VAR_NAME 587..589 "$a"
+          R_PAREN 589..590 ")"
+        CLOSURE_USE 591..611
+          USE_KW 591..594 "use"
+          L_PAREN 595..596 "("
+          CLOSURE_VAR 596..603
+            AMP 596..597 "&"
+            VARIABLE 597..603
+              VAR_NAME 597..603 "$total"
+          COMMA 603..604 ","
+          CLOSURE_VAR 605..610
+            VARIABLE 605..610
+              VAR_NAME 605..610 "$rate"
+          R_PAREN 610..611 ")"
+        RETURN_TYPE 611..617
+          COLON 611..612 ":"
+          NAMED_TYPE 613..617
+            IDENT 613..617 "void"
+        BLOCK 618..643
+          L_BRACE 618..619 "{"
+          EXPR_STMT 620..641
+            ASSIGN_EXPR 620..640
+              VARIABLE 620..626
+                VAR_NAME 620..626 "$total"
+              PLUS_EQ 627..629 "+="
+              BINARY_EXPR 630..640
+                VARIABLE 630..632
+                  VAR_NAME 630..632 "$a"
+                STAR 633..634 "*"
+                VARIABLE 635..640
+                  VAR_NAME 635..640 "$rate"
+            SEMICOLON 640..641 ";"
+          R_BRACE 642..643 "}"
+    SEMICOLON 643..644 ";"
+  EXPR_STMT 645..713
+    ASSIGN_EXPR 645..712
+      VARIABLE 645..649
+        VAR_NAME 645..649 "$obj"
+      EQ 650..651 "="
+      NEW_EXPR 652..712
+        NEW_KW 652..655 "new"
+        ANON_CLASS 656..712
+          CLASS_KW 656..661 "class"
+          ARG_LIST 661..667
+            L_PAREN 661..662 "("
+            VARIABLE 662..666
+              VAR_NAME 662..666 "$arg"
+            R_PAREN 666..667 ")"
+          EXTENDS_CLAUSE 668..680
+            EXTENDS_KW 668..675 "extends"
+            NAMED_TYPE 676..680
+              IDENT 676..680 "Base"
+          IMPLEMENTS_CLAUSE 681..693
+            IMPLEMENTS_KW 681..691 "implements"
+            NAMED_TYPE 692..693
+              IDENT 692..693 "I"
+          CLASS_BODY 694..712
+            L_BRACE 694..695 "{"
+            PROPERTY_DECL 696..710
+              MODIFIERS 696..702
+                PUBLIC_KW 696..702 "public"
+              PROPERTY_ITEM 703..709
+                VARIABLE 703..705
+                  VAR_NAME 703..705 "$p"
+                EQ 706..707 "="
+                LITERAL 708..709
+                  INT 708..709 "1"
+              SEMICOLON 709..710 ";"
+            R_BRACE 711..712 "}"
+    SEMICOLON 712..713 ";"
+  EXPR_STMT 714..753
+    ASSIGN_EXPR 714..752
+      VARIABLE 714..719
+        VAR_NAME 714..719 "$made"
+      EQ 720..721 "="
+      NEW_EXPR 722..752
+        NEW_KW 722..725 "new"
+        INDEX_EXPR 726..746
+          PROPERTY_FETCH 726..740
+            VARIABLE 726..731
+              VAR_NAME 726..731 "$this"
+            ARROW 731..733 "->"
+            IDENT 733..740 "classes"
+          L_BRACK 740..741 "["
+          VARIABLE 741..745
+            VAR_NAME 741..745 "$key"
+          R_BRACK 745..746 "]"
+        ARG_LIST 746..752
+          L_PAREN 746..747 "("
+          VARIABLE 747..751
+            VAR_NAME 747..751 "$arg"
+          R_PAREN 751..752 ")"
+    SEMICOLON 752..753 ";"
+  EXPR_STMT 754..783
+    ASSIGN_EXPR 754..782
+      VARIABLE 754..760
+        VAR_NAME 754..760 "$made2"
+      EQ 761..762 "="
+      NEW_EXPR 763..782
+        NEW_KW 763..766 "new"
+        PAREN_EXPR 767..780
+          L_PAREN 767..768 "("
+          CALL_EXPR 768..779
+            NAME_EXPR 768..772
+              IDENT 768..772 "trim"
+            ARG_LIST 772..779
+              L_PAREN 772..773 "("
+              VARIABLE 773..778
+                VAR_NAME 773..778 "$name"
+              R_PAREN 778..779 ")"
+          R_PAREN 779..780 ")"
+        ARG_LIST 780..782
+          L_PAREN 780..781 "("
+          R_PAREN 781..782 ")"
+    SEMICOLON 782..783 ";"
+  EXPR_STMT 784..810
+    ASSIGN_EXPR 784..809
+      VARIABLE 784..790
+        VAR_NAME 784..790 "$made3"
+      EQ 791..792 "="
+      METHOD_CALL 793..809
+        NEW_EXPR 793..802
+          NEW_KW 793..796 "new"
+          NAME_EXPR 797..800
+            IDENT 797..800 "Foo"
+          ARG_LIST 800..802
+            L_PAREN 800..801 "("
+            R_PAREN 801..802 ")"
+        ARROW 802..804 "->"
+        IDENT 804..807 "bar"
+        ARG_LIST 807..809
+          L_PAREN 807..808 "("
+          R_PAREN 808..809 ")"
+    SEMICOLON 809..810 ";"
+  EXPR_STMT 811..900
+    ASSIGN_EXPR 811..899
+      VARIABLE 811..813
+        VAR_NAME 811..813 "$m"
+      EQ 814..815 "="
+      BINARY_EXPR 816..899
+        BINARY_EXPR 816..885
+          BINARY_EXPR 816..872
+            BINARY_EXPR 816..853
+              METHOD_CALL 816..839
+                VARIABLE 816..820
+                  VAR_NAME 816..820 "$obj"
+                ARROW 820..822 "->"
+                MEMBER_EXPR 822..829
+                  L_BRACE 822..823 "{"
+                  VARIABLE 823..828
+                    VAR_NAME 823..828 "$name"
+                  R_BRACE 828..829 "}"
+                ARG_LIST 829..839
+                  L_PAREN 829..830 "("
+                  SPREAD_ARG 830..838
+                    DOT3 830..833 "..."
+                    VARIABLE 833..838
+                      VAR_NAME 833..838 "$args"
+                  R_PAREN 838..839 ")"
+              PLUS 840..841 "+"
+              STATIC_PROPERTY 842..853
+                VARIABLE 842..846
+                  VAR_NAME 842..846 "$obj"
+                COLON2 846..848 "::"
+                VARIABLE 848..853
+                  VAR_NAME 848..853 "$prop"
+            PLUS 854..855 "+"
+            STATIC_CALL 856..872
+              NAME_EXPR 856..859
+                IDENT 856..859 "Foo"
+              COLON2 859..861 "::"
+              MEMBER_EXPR 861..870
+                L_BRACE 861..862 "{"
+                VARIABLE 862..869
+                  VAR_NAME 862..869 "$method"
+                R_BRACE 869..870 "}"
+              ARG_LIST 870..872
+                L_PAREN 870..871 "("
+                R_PAREN 871..872 ")"
+          PLUS 873..874 "+"
+          CLASS_CONST 875..885
+            NAME_EXPR 875..878
+              IDENT 875..878 "Foo"
+            COLON2 878..880 "::"
+            CONST_KW 880..885 "CONST"
+        PLUS 886..887 "+"
+        CLASS_CONST 888..899
+          VARIABLE 888..892
+            VAR_NAME 888..892 "$obj"
+          COLON2 892..894 "::"
+          CLASS_KW 894..899 "class"
+    SEMICOLON 899..900 ";"
+  EXPR_STMT 901..921
+    ASSIGN_EXPR 901..920
+      VARIABLE 901..906
+        VAR_NAME 901..906 "$call"
+      EQ 907..908 "="
+      CALL_EXPR 909..920
+        NAME_EXPR 909..915
+          IDENT 909..915 "strlen"
+        ARG_LIST 915..920
+          L_PAREN 915..916 "("
+          DOT3 916..919 "..."
+          R_PAREN 919..920 ")"
+    SEMICOLON 920..921 ";"
+  EXPR_STMT 922..983
+    ASSIGN_EXPR 922..982
+      VARIABLE 922..928
+        VAR_NAME 922..928 "$named"
+      EQ 929..930 "="
+      CALL_EXPR 931..982
+        NAME_EXPR 931..941
+          IDENT 931..941 "array_fill"
+        ARG_LIST 941..982
+          L_PAREN 941..942 "("
+          NAMED_ARG 942..956
+            NAME 942..953
+              IDENT 942..953 "start_index"
+            COLON 953..954 ":"
+            LITERAL 955..956
+              INT 955..956 "0"
+          COMMA 956..957 ","
+          NAMED_ARG 958..968
+            NAME 958..963
+              IDENT 958..963 "count"
+            COLON 963..964 ":"
+            LITERAL 965..968
+              INT 965..968 "100"
+          COMMA 968..969 ","
+          NAMED_ARG 970..981
+            NAME 970..975
+              IDENT 970..975 "value"
+            COLON 975..976 ":"
+            LITERAL 977..981
+              NULL_KW 977..981 "null"
+          R_PAREN 981..982 ")"
+    SEMICOLON 982..983 ";"
+  EXPR_STMT 984..1038
+    ASSIGN_EXPR 984..1037
+      VARIABLE 984..988
+        VAR_NAME 984..988 "$arr"
+      EQ 989..990 "="
+      ARRAY_EXPR 991..1037
+        ARRAY_KW 991..996 "array"
+        L_PAREN 996..997 "("
+        ARRAY_ELEMENT 997..998
+          LITERAL 997..998
+            INT 997..998 "1"
+        COMMA 998..999 ","
+        ARRAY_ELEMENT 1000..1010
+          LITERAL 1000..1001
+            INT 1000..1001 "2"
+          FAT_ARROW 1002..1004 "=>"
+          LITERAL 1005..1010
+            STRING 1005..1010 "'two'"
+        COMMA 1010..1011 ","
+        ARRAY_ELEMENT 1012..1020
+          DOT3 1012..1015 "..."
+          VARIABLE 1015..1020
+            VAR_NAME 1015..1020 "$rest"
+        COMMA 1020..1021 ","
+        ARRAY_ELEMENT 1022..1036
+          LITERAL 1022..1027
+            STRING 1022..1027 "'ref'"
+          FAT_ARROW 1028..1030 "=>"
+          AMP 1031..1032 "&"
+          VARIABLE 1032..1036
+            VAR_NAME 1032..1036 "$ref"
+        R_PAREN 1036..1037 ")"
+    SEMICOLON 1037..1038 ";"
+  EXPR_STMT 1039..1099
+    ASSIGN_EXPR 1039..1098
+      VARIABLE 1039..1042
+        VAR_NAME 1039..1042 "$ok"
+      EQ 1043..1044 "="
+      BINARY_EXPR 1045..1098
+        BINARY_EXPR 1045..1077
+          ISSET_EXPR 1045..1063
+            ISSET_KW 1045..1050 "isset"
+            L_PAREN 1050..1051 "("
+            VARIABLE 1051..1053
+              VAR_NAME 1051..1053 "$a"
+            COMMA 1053..1054 ","
+            INDEX_EXPR 1055..1062
+              VARIABLE 1055..1057
+                VAR_NAME 1055..1057 "$b"
+              L_BRACK 1057..1058 "["
+              LITERAL 1058..1061
+                STRING 1058..1061 "'x'"
+              R_BRACK 1061..1062 "]"
+            R_PAREN 1062..1063 ")"
+          AMP2 1064..1066 "&&"
+          PREFIX_EXPR 1067..1077
+            BANG 1067..1068 "!"
+            EMPTY_EXPR 1068..1077
+              EMPTY_KW 1068..1073 "empty"
+              L_PAREN 1073..1074 "("
+              VARIABLE 1074..1076
+                VAR_NAME 1074..1076 "$c"
+              R_PAREN 1076..1077 ")"
+        PIPE2 1078..1080 "||"
+        EVAL_EXPR 1081..1098
+          EVAL_KW 1081..1085 "eval"
+          L_PAREN 1085..1086 "("
+          LITERAL 1086..1097
+            STRING 1086..1097 "'return 1;'"
+          R_PAREN 1097..1098 ")"
+    SEMICOLON 1098..1099 ";"
+  EXPR_STMT 1100..1121
+    ASSIGN_EXPR 1100..1120
+      VARIABLE 1100..1104
+        VAR_NAME 1100..1104 "$out"
+      EQ 1105..1106 "="
+      SHELL_EXEC 1107..1120
+        BACKTICK 1107..1108 "`"
+        STRING_FRAGMENT 1108..1115 "ls -la "
+        VARIABLE 1115..1119
+          VAR_NAME 1115..1119 "$dir"
+        BACKTICK 1119..1120 "`"
+    SEMICOLON 1120..1121 ";"
+  EXPR_STMT 1122..1130
+    EXIT_EXPR 1122..1129
+      EXIT_KW 1122..1126 "exit"
+      L_PAREN 1126..1127 "("
+      LITERAL 1127..1128
+        INT 1127..1128 "1"
+      R_PAREN 1128..1129 ")"
+    SEMICOLON 1129..1130 ";"
+  EXPR_STMT 1131..1135
+    EXIT_EXPR 1131..1134
+      DIE_KW 1131..1134 "die"
+    SEMICOLON 1134..1135 ";"
+  EXPR_STMT 1136..1178
+    THROW_EXPR 1136..1177
+      THROW_KW 1136..1141 "throw"
+      BINARY_EXPR 1142..1177
+        NEW_EXPR 1142..1169
+          NEW_KW 1142..1145 "new"
+          NAME_EXPR 1146..1162
+            IDENT 1146..1162 "RuntimeException"
+          ARG_LIST 1162..1169
+            L_PAREN 1162..1163 "("
+            LITERAL 1163..1168
+              STRING 1163..1168 "'bad'"
+            R_PAREN 1168..1169 ")"
+        QUESTION2 1170..1172 "??"
+        LITERAL 1173..1177
+          NULL_KW 1173..1177 "null"
+    SEMICOLON 1177..1178 ";"
+  EXPR_STMT 1179..1202
+    ASSIGN_EXPR 1179..1201
+      VARIABLE_VARIABLE 1179..1185
+        DOLLAR 1179..1180 "$"
+        VARIABLE 1180..1185
+          VAR_NAME 1180..1185 "$name"
+      EQ 1186..1187 "="
+      VARIABLE_VARIABLE 1188..1201
+        DOLLAR 1188..1189 "$"
+        L_BRACE 1189..1190 "{"
+        BINARY_EXPR 1190..1200
+          LITERAL 1190..1195
+            STRING 1190..1195 "'var'"
+          DOT 1196..1197 "."
+          VARIABLE 1198..1200
+            VAR_NAME 1198..1200 "$i"
+        R_BRACE 1200..1201 "}"
+    SEMICOLON 1201..1202 ";"
+  EXPR_STMT 1203..1227
+    ASSIGN_EXPR 1203..1226
+      VARIABLE 1203..1206
+        VAR_NAME 1203..1206 "$cl"
+      EQ 1207..1208 "="
+      CLONE_EXPR 1209..1226
+        CLONE_KW 1209..1214 "clone"
+        PROPERTY_FETCH 1215..1226
+          VARIABLE 1215..1219
+            VAR_NAME 1215..1219 "$obj"
+          ARROW 1219..1221 "->"
+          IDENT 1221..1226 "child"
+    SEMICOLON 1226..1227 ";"
+  EXPR_STMT 1228..1267
+    ASSIGN_EXPR 1228..1266
+      VARIABLE 1228..1232
+        VAR_NAME 1228..1232 "$res"
+      EQ 1233..1234 "="
+      INCLUDE_EXPR 1235..1266
+        INCLUDE_KW 1235..1242 "include"
+        BINARY_EXPR 1243..1266
+          NAME_EXPR 1243..1250
+            IDENT 1243..1250 "__DIR__"
+          DOT 1251..1252 "."
+          LITERAL 1253..1266
+            STRING 1253..1266 "'/config.php'"
+    SEMICOLON 1266..1267 ";"
+  EXPR_STMT 1268..1303
+    INCLUDE_EXPR 1268..1302
+      REQUIRE_ONCE_KW 1268..1280 "require_once"
+      LITERAL 1281..1302
+        STRING 1281..1302 "'vendor/autoload.php'"
+    SEMICOLON 1302..1303 ";"
+  EOF 1304..1304 ""

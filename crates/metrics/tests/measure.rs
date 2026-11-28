@@ -25,6 +25,26 @@ fn c(text: &str) -> FileMeasures {
     measure(&(pack.parse)(text.as_bytes()), &pack.symbol)
 }
 
+fn php(text: &str) -> FileMeasures {
+    let pack = tx0_php_rules::pack();
+    measure(&(pack.parse)(text.as_bytes()), &pack.symbol)
+}
+
+fn rust(text: &str) -> FileMeasures {
+    let pack = tx0_rust_rules::pack();
+    measure(&(pack.parse)(text.as_bytes()), &pack.symbol)
+}
+
+fn csharp(text: &str) -> FileMeasures {
+    let pack = tx0_csharp_rules::pack();
+    measure(&(pack.parse)(text.as_bytes()), &pack.symbol)
+}
+
+fn kotlin(text: &str) -> FileMeasures {
+    let pack = tx0_kotlin_rules::pack();
+    measure(&(pack.parse)(text.as_bytes()), &pack.symbol)
+}
+
 fn summary(f: &Function) -> (&str, u32, u32, u32, u32, u32) {
     (f.name.as_str(), f.line, f.length, f.params, f.complexity, f.nesting)
 }
@@ -152,6 +172,95 @@ int g(void) { return 0; }
     let functions: Vec<_> =
         m.metrics.functions.iter().map(|f| (f.name.as_str(), f.params, f.complexity)).collect();
     assert_eq!(functions, [("f", 2, 5), ("g", 0, 1)]);
+}
+
+#[test]
+fn php_counts_elseif_match_arms_and_closures_inside_methods() {
+    let m = php("<?php
+use A\\B;
+
+class C {
+    public function m($a, $b = 1) {
+        if ($a && $b) {
+        } elseif ($b) {
+        } else if ($a) {
+        }
+        $f = function ($x) use ($a) { return $x ?: $a; };
+        return match ($a) { 1 => 'one', default => 'other' };
+    }
+}
+");
+    let functions: Vec<_> = m.metrics.functions.iter().map(summary).collect();
+    assert_eq!(functions, [("C.m", 5, 8, 2, 7, 8)]);
+}
+
+#[test]
+fn rust_counts_match_arms_without_the_catch_all_and_empty_closure_lists() {
+    let m = rust(
+        "use std::fmt;
+
+impl S {
+    fn f<F: Fn(u8)>(&self, a: u8, b: bool) -> u8 {
+        if a > 0 || b {
+        } else if b {
+        }
+        let g = || a;
+        match a {
+            1 => 1,
+            _ => g(),
+        }
+    }
+}
+",
+    );
+    let functions: Vec<_> = m.metrics.functions.iter().map(summary).collect();
+    assert_eq!(functions, [("S::f", 4, 10, 2, 5, 4)]);
+}
+
+#[test]
+fn csharp_counts_cases_and_arms_without_the_default_and_lambdas_inside_methods() {
+    let m = csharp(
+        "using System;
+
+class C {
+    int M(int a, string b) {
+        if (a > 0 && b != null) {
+        } else if (b == null) {
+        }
+        switch (a) { case 1: break; default: break; }
+        Func<int, int> f = x => x ?? 0;
+        return a switch { 1 => 1, _ => 2 };
+    }
+}
+",
+    );
+    let functions: Vec<_> = m.metrics.functions.iter().map(summary).collect();
+    assert_eq!(functions, [("C.M", 4, 8, 2, 7, 7)]);
+}
+
+#[test]
+fn kotlin_counts_when_entries_without_else_and_lambdas_inside_functions() {
+    let m = kotlin(
+        "package p
+
+import a.b
+
+class C {
+    fun f(a: Int, b: String?): Int {
+        if (a > 0 && b != null) {
+        } else if (b == null) {
+        }
+        val g = { x: Int -> x + (b?.length ?: 0) }
+        return when (a) {
+            1 -> 1
+            else -> g(a)
+        }
+    }
+}
+",
+    );
+    let functions: Vec<_> = m.metrics.functions.iter().map(summary).collect();
+    assert_eq!(functions, [("C.f", 6, 10, 2, 6, 5)]);
 }
 
 #[test]

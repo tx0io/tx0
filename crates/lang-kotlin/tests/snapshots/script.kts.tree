@@ -1,0 +1,159 @@
+SOURCE_FILE 23..375
+  IMPORT_DIRECTIVE 23..42
+    SHEBANG 0..21 "#!/usr/bin/env kotlin"
+    IMPORT_KW 23..29 "import"
+    QUALIFIED_NAME 30..42
+      IDENT 30..34 "java"
+      DOT 34..35 "."
+      IDENT 35..37 "io"
+      DOT 37..38 "."
+      IDENT 38..42 "File"
+  CALL_EXPR 44..118
+    NAME_REF 44..51
+      IDENT 44..51 "plugins"
+    LAMBDA_EXPR 52..118
+      L_BRACE 52..53 "{"
+      BINARY_EXPR 58..87
+        CALL_EXPR 58..71
+          NAME_REF 58..64
+            IDENT 58..64 "kotlin"
+          ARG_LIST 64..71
+            L_PAREN 64..65 "("
+            ARG 65..70
+              STRING_TEMPLATE 65..70
+                STRING_LITERAL 65..70 "\"jvm\""
+            R_PAREN 70..71 ")"
+        IDENT 72..79 "version"
+        STRING_TEMPLATE 80..87
+          STRING_LITERAL 80..87 "\"2.2.0\""
+      CALL_EXPR 92..116
+        NAME_REF 92..94
+          IDENT 92..94 "id"
+        ARG_LIST 94..116
+          L_PAREN 94..95 "("
+          ARG 95..115
+            STRING_TEMPLATE 95..115
+              STRING_LITERAL 95..115 "\"org.example.plugin\""
+          R_PAREN 115..116 ")"
+      R_BRACE 117..118 "}"
+  PROPERTY_DECL 120..142
+    VAL_KW 120..123 "val"
+    NAME 124..132
+      IDENT 124..132 "greeting"
+    EQ 133..134 "="
+    STRING_TEMPLATE 135..142
+      STRING_LITERAL 135..142 "\"hello\""
+  CALL_EXPR 143..160
+    NAME_REF 143..150
+      IDENT 143..150 "println"
+    ARG_LIST 150..160
+      L_PAREN 150..151 "("
+      ARG 151..159
+        NAME_REF 151..159
+          IDENT 151..159 "greeting"
+      R_PAREN 159..160 ")"
+  CALL_EXPR 162..253
+    NAME_REF 162..174
+      IDENT 162..174 "dependencies"
+    LAMBDA_EXPR 175..253
+      L_BRACE 175..176 "{"
+      CALL_EXPR 181..212
+        NAME_REF 181..195
+          IDENT 181..195 "implementation"
+        ARG_LIST 195..212
+          L_PAREN 195..196 "("
+          ARG 196..211
+            DOT_EXPR 196..211
+              NAME_REF 196..200
+                IDENT 196..200 "libs"
+              DOT 200..201 "."
+              IDENT 201..211 "coroutines"
+          R_PAREN 211..212 ")"
+      CALL_EXPR 217..251
+        NAME_REF 217..235
+          IDENT 217..235 "testImplementation"
+        ARG_LIST 235..251
+          L_PAREN 235..236 "("
+          ARG 236..250
+            CALL_EXPR 236..250
+              NAME_REF 236..242
+                IDENT 236..242 "kotlin"
+              ARG_LIST 242..250
+                L_PAREN 242..243 "("
+                ARG 243..249
+                  STRING_TEMPLATE 243..249
+                    STRING_LITERAL 243..249 "\"test\""
+                R_PAREN 249..250 ")"
+          R_PAREN 250..251 ")"
+      R_BRACE 252..253 "}"
+  CALL_EXPR 255..329
+    DOT_EXPR 255..269
+      NAME_REF 255..260
+        IDENT 255..260 "tasks"
+      DOT 260..261 "."
+      IDENT 261..269 "register"
+    ARG_LIST 269..278
+      L_PAREN 269..270 "("
+      ARG 270..277
+        STRING_TEMPLATE 270..277
+          STRING_LITERAL 270..277 "\"hello\""
+      R_PAREN 277..278 ")"
+    LAMBDA_EXPR 279..329
+      L_BRACE 279..280 "{"
+      CALL_EXPR 285..327
+        NAME_REF 285..291
+          IDENT 285..291 "doLast"
+        LAMBDA_EXPR 292..327
+          L_BRACE 292..293 "{"
+          CALL_EXPR 294..325
+            NAME_REF 294..301
+              IDENT 294..301 "println"
+            ARG_LIST 301..325
+              L_PAREN 301..302 "("
+              ARG 302..324
+                DOT_EXPR 302..324
+                  CALL_EXPR 302..311
+                    NAME_REF 302..306
+                      IDENT 302..306 "File"
+                    ARG_LIST 306..311
+                      L_PAREN 306..307 "("
+                      ARG 307..310
+                        STRING_TEMPLATE 307..310
+                          STRING_LITERAL 307..310 "\".\""
+                      R_PAREN 310..311 ")"
+                  DOT 311..312 "."
+                  IDENT 312..324 "absolutePath"
+              R_PAREN 324..325 ")"
+          R_BRACE 326..327 "}"
+      R_BRACE 328..329 "}"
+  FUN_DECL 331..353
+    FUN_KW 331..334 "fun"
+    NAME 335..341
+      IDENT 335..341 "helper"
+    PARAM_LIST 341..343
+      L_PAREN 341..342 "("
+      R_PAREN 342..343 ")"
+    COLON 343..344 ":"
+    USER_TYPE 345..348
+      IDENT 345..348 "Int"
+    EQ 349..350 "="
+    LITERAL 351..353
+      INT_LITERAL 351..353 "42"
+  CALL_EXPR 354..374
+    NAME_REF 354..357
+      SET_KW 354..357 "set"
+    ARG_LIST 357..374
+      L_PAREN 357..358 "("
+      ARG 358..363
+        STRING_TEMPLATE 358..363
+          STRING_LITERAL 358..363 "\"key\""
+      COMMA 363..364 ","
+      ARG 365..373
+        CALL_EXPR 365..373
+          NAME_REF 365..371
+            IDENT 365..371 "helper"
+          ARG_LIST 371..373
+            L_PAREN 371..372 "("
+            R_PAREN 372..373 ")"
+      R_PAREN 373..374 ")"
+  EOF 375..375 ""

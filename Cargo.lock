@@ -510,16 +510,20 @@ dependencies = [
  "tx0-c-rules",
  "tx0-check",
  "tx0-config",
+ "tx0-csharp-rules",
  "tx0-diagnostics",
  "tx0-fingerprint",
  "tx0-go-rules",
  "tx0-index",
  "tx0-java-rules",
  "tx0-json",
+ "tx0-kotlin-rules",
+ "tx0-php-rules",
  "tx0-python-rules",
  "tx0-quality",
  "tx0-rpc",
  "tx0-rule",
+ "tx0-rust-rules",
  "tx0-store",
  "tx0-syntax",
  "tx0-sys",
@@ -599,6 +603,26 @@ dependencies = [
 [[package]]
 name = "tx0-coverage"
 version = "0.1.0-alpha.3"
+
+[[package]]
+name = "tx0-csharp"
+version = "0.1.0-alpha.3"
+dependencies = [
+ "tx0-fingerprint",
+ "tx0-syntax",
+ "tx0-testkit",
+]
+
+[[package]]
+name = "tx0-csharp-rules"
+version = "0.1.0-alpha.3"
+dependencies = [
+ "tx0-config",
+ "tx0-csharp",
+ "tx0-diagnostics",
+ "tx0-rule",
+ "tx0-syntax",
+]
 
 [[package]]
 name = "tx0-dataflow"
@@ -706,18 +730,62 @@ dependencies = [
 ]
 
 [[package]]
+name = "tx0-kotlin"
+version = "0.1.0-alpha.3"
+dependencies = [
+ "tx0-fingerprint",
+ "tx0-syntax",
+ "tx0-testkit",
+]
+
+[[package]]
+name = "tx0-kotlin-rules"
+version = "0.1.0-alpha.3"
+dependencies = [
+ "tx0-config",
+ "tx0-diagnostics",
+ "tx0-kotlin",
+ "tx0-rule",
+ "tx0-syntax",
+]
+
+[[package]]
 name = "tx0-metrics"
 version = "0.1.0-alpha.3"
 dependencies = [
  "tx0-c-rules",
+ "tx0-csharp-rules",
  "tx0-fingerprint",
  "tx0-go-rules",
  "tx0-java-rules",
+ "tx0-kotlin-rules",
+ "tx0-php-rules",
  "tx0-python-rules",
+ "tx0-rust-rules",
  "tx0-syntax",
  "tx0-testkit",
  "tx0-ts",
  "tx0-ts-rules",
+]
+
+[[package]]
+name = "tx0-php"
+version = "0.1.0-alpha.3"
+dependencies = [
+ "tx0-fingerprint",
+ "tx0-syntax",
+ "tx0-testkit",
+]
+
+[[package]]
+name = "tx0-php-rules"
+version = "0.1.0-alpha.3"
+dependencies = [
+ "tx0-config",
+ "tx0-diagnostics",
+ "tx0-php",
+ "tx0-rule",
+ "tx0-syntax",
 ]
 
 [[package]]
@@ -804,6 +872,26 @@ dependencies = [
  "tx0-go",
  "tx0-metrics",
  "tx0-project",
+ "tx0-syntax",
+]
+
+[[package]]
+name = "tx0-rust"
+version = "0.1.0-alpha.3"
+dependencies = [
+ "tx0-fingerprint",
+ "tx0-syntax",
+ "tx0-testkit",
+]
+
+[[package]]
+name = "tx0-rust-rules"
+version = "0.1.0-alpha.3"
+dependencies = [
+ "tx0-config",
+ "tx0-diagnostics",
+ "tx0-rule",
+ "tx0-rust",
  "tx0-syntax",
 ]
 
@@ -1028,11 +1116,15 @@ version = "0.1.0-alpha.3"
 dependencies = [
  "tx0-c-rules",
  "tx0-config",
+ "tx0-csharp-rules",
  "tx0-diagnostics",
  "tx0-go-rules",
  "tx0-java-rules",
+ "tx0-kotlin-rules",
+ "tx0-php-rules",
  "tx0-python-rules",
  "tx0-rule",
+ "tx0-rust-rules",
  "tx0-sys",
  "tx0-testkit",
  "tx0-ts-rules",

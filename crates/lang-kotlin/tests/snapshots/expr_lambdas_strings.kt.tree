@@ -1,0 +1,654 @@
+SOURCE_FILE 0..1431
+  FUN_DECL 0..800
+    FUN_KW 0..3 "fun"
+    NAME 4..11
+      IDENT 4..11 "lambdas"
+    PARAM_LIST 11..32
+      L_PAREN 11..12 "("
+      PARAM 12..31
+        NAME 12..17
+          IDENT 12..17 "items"
+        COLON 17..18 ":"
+        USER_TYPE 19..31
+          IDENT 19..23 "List"
+          TYPE_ARGS 23..31
+            LT 23..24 "<"
+            TYPE_PROJECTION 24..30
+              USER_TYPE 24..30
+                IDENT 24..30 "String"
+            GT 30..31 ">"
+      R_PAREN 31..32 ")"
+    BLOCK 33..800
+      L_BRACE 33..34 "{"
+      CALL_EXPR 39..68
+        DOT_EXPR 39..52
+          NAME_REF 39..44
+            IDENT 39..44 "items"
+          DOT 44..45 "."
+          IDENT 45..52 "forEach"
+        LAMBDA_EXPR 53..68
+          L_BRACE 53..54 "{"
+          CALL_EXPR 55..66
+            NAME_REF 55..62
+              IDENT 55..62 "println"
+            ARG_LIST 62..66
+              L_PAREN 62..63 "("
+              ARG 63..65
+                NAME_REF 63..65
+                  IDENT 63..65 "it"
+              R_PAREN 65..66 ")"
+          R_BRACE 67..68 "}"
+      CALL_EXPR 73..125
+        DOT_EXPR 73..89
+          NAME_REF 73..78
+            IDENT 73..78 "items"
+          DOT 78..79 "."
+          IDENT 79..89 "mapIndexed"
+        LAMBDA_EXPR 90..125
+          L_BRACE 90..91 "{"
+          LAMBDA_PARAMS 92..104
+            PARAM 92..97
+              NAME 92..97
+                IDENT 92..97 "index"
+            COMMA 97..98 ","
+            PARAM 99..104
+              NAME 99..104
+                VALUE_KW 99..104 "value"
+          ARROW 105..107 "->"
+          STRING_TEMPLATE 108..123
+            STRING_START 108..109 "\""
+            SHORT_TEMPLATE 109..115
+              DOLLAR 109..110 "$"
+              NAME_REF 110..115
+                IDENT 110..115 "index"
+            STRING_CONTENT 115..116 "="
+            SHORT_TEMPLATE 116..122
+              DOLLAR 116..117 "$"
+              NAME_REF 117..122
+                IDENT 117..122 "value"
+            STRING_END 122..123 "\""
+          R_BRACE 124..125 "}"
+      CALL_EXPR 130..172
+        DOT_EXPR 130..140
+          NAME_REF 130..135
+            IDENT 130..135 "items"
+          DOT 135..136 "."
+          IDENT 136..140 "fold"
+        ARG_LIST 140..143
+          L_PAREN 140..141 "("
+          ARG 141..142
+            LITERAL 141..142
+              INT_LITERAL 141..142 "0"
+          R_PAREN 142..143 ")"
+        LAMBDA_EXPR 144..172
+          L_BRACE 144..145 "{"
+          LAMBDA_PARAMS 146..152
+            PARAM 146..149
+              NAME 146..149
+                IDENT 146..149 "acc"
+            COMMA 149..150 ","
+            PARAM 151..152
+              NAME 151..152
+                IDENT 151..152 "s"
+          ARROW 153..155 "->"
+          BINARY_EXPR 156..170
+            NAME_REF 156..159
+              IDENT 156..159 "acc"
+            PLUS 160..161 "+"
+            DOT_EXPR 162..170
+              NAME_REF 162..163
+                IDENT 162..163 "s"
+              DOT 163..164 "."
+              IDENT 164..170 "length"
+          R_BRACE 171..172 "}"
+      PROPERTY_DECL 177..216
+        VAL_KW 177..180 "val"
+        NAME 181..186
+          IDENT 181..186 "typed"
+        EQ 187..188 "="
+        LAMBDA_EXPR 189..216
+          L_BRACE 189..190 "{"
+          LAMBDA_PARAMS 191..205
+            PARAM 191..197
+              NAME 191..192
+                IDENT 191..192 "x"
+              COLON 192..193 ":"
+              USER_TYPE 194..197
+                IDENT 194..197 "Int"
+            COMMA 197..198 ","
+            PARAM 199..205
+              NAME 199..200
+                IDENT 199..200 "y"
+              COLON 200..201 ":"
+              USER_TYPE 202..205
+                IDENT 202..205 "Int"
+          ARROW 206..208 "->"
+          BINARY_EXPR 209..214
+            NAME_REF 209..210
+              IDENT 209..210 "x"
+            PLUS 211..212 "+"
+            NAME_REF 213..214
+              IDENT 213..214 "y"
+          R_BRACE 215..216 "}"
+      PROPERTY_DECL 221..289
+        VAL_KW 221..224 "val"
+        NAME 225..237
+          IDENT 225..237 "destructured"
+        EQ 238..239 "="
+        CALL_EXPR 240..289
+          DOT_EXPR 240..257
+            CALL_EXPR 240..253
+              NAME_REF 240..245
+                IDENT 240..245 "mapOf"
+              ARG_LIST 245..253
+                L_PAREN 245..246 "("
+                ARG 246..252
+                  BINARY_EXPR 246..252
+                    LITERAL 246..247
+                      INT_LITERAL 246..247 "1"
+                    IDENT 248..250 "to"
+                    LITERAL 251..252
+                      INT_LITERAL 251..252 "2"
+                R_PAREN 252..253 ")"
+            DOT 253..254 "."
+            IDENT 254..257 "map"
+          LAMBDA_EXPR 258..289
+            L_BRACE 258..259 "{"
+            LAMBDA_PARAMS 260..272
+              PARAM 260..272
+                DESTRUCTURING 260..272
+                  L_PAREN 260..261 "("
+                  DESTRUCTURING_ENTRY 261..264
+                    NAME 261..264
+                      IDENT 261..264 "key"
+                  COMMA 264..265 ","
+                  DESTRUCTURING_ENTRY 266..271
+                    NAME 266..271
+                      VALUE_KW 266..271 "value"
+                  R_PAREN 271..272 ")"
+            ARROW 273..275 "->"
+            BINARY_EXPR 276..287
+              NAME_REF 276..279
+                IDENT 276..279 "key"
+              PLUS 280..281 "+"
+              NAME_REF 282..287
+                VALUE_KW 282..287 "value"
+            R_BRACE 288..289 "}"
+      PROPERTY_DECL 294..311
+        VAL_KW 294..297 "val"
+        NAME 298..302
+          IDENT 298..302 "unit"
+        EQ 303..304 "="
+        LAMBDA_EXPR 305..311
+          L_BRACE 305..306 "{"
+          ARROW 307..309 "->"
+          R_BRACE 310..311 "}"
+      PROPERTY_DECL 316..364
+        VAL_KW 316..319 "val"
+        NAME 320..322
+          IDENT 320..322 "fn"
+        COLON 322..323 ":"
+        FUNCTION_TYPE 324..337
+          PARAM_LIST 324..329
+            L_PAREN 324..325 "("
+            PARAM 325..328
+              USER_TYPE 325..328
+                IDENT 325..328 "Int"
+            R_PAREN 328..329 ")"
+          ARROW 330..332 "->"
+          USER_TYPE 333..337
+            IDENT 333..337 "Unit"
+        EQ 338..339 "="
+        LAMBDA_EXPR 340..364
+          L_BRACE 340..341 "{"
+          LAMBDA_PARAMS 342..348
+            PARAM 342..348
+              NAME 342..343
+                IDENT 342..343 "n"
+              COLON 343..344 ":"
+              USER_TYPE 345..348
+                IDENT 345..348 "Int"
+          ARROW 349..351 "->"
+          CALL_EXPR 352..362
+            NAME_REF 352..359
+              IDENT 352..359 "println"
+            ARG_LIST 359..362
+              L_PAREN 359..360 "("
+              ARG 360..361
+                NAME_REF 360..361
+                  IDENT 360..361 "n"
+              R_PAREN 361..362 ")"
+          R_BRACE 363..364 "}"
+      PROPERTY_DECL 369..420
+        VAL_KW 369..372 "val"
+        NAME 373..390
+          IDENT 373..390 "withFunctionParam"
+        EQ 391..392 "="
+        LAMBDA_EXPR 393..420
+          L_BRACE 393..394 "{"
+          LAMBDA_PARAMS 395..410
+            PARAM 395..410
+              NAME 395..396
+                IDENT 395..396 "f"
+              COLON 396..397 ":"
+              FUNCTION_TYPE 398..410
+                PARAM_LIST 398..403
+                  L_PAREN 398..399 "("
+                  PARAM 399..402
+                    USER_TYPE 399..402
+                      IDENT 399..402 "Int"
+                  R_PAREN 402..403 ")"
+                ARROW 404..406 "->"
+                USER_TYPE 407..410
+                  IDENT 407..410 "Int"
+          ARROW 411..413 "->"
+          CALL_EXPR 414..418
+            NAME_REF 414..415
+              IDENT 414..415 "f"
+            ARG_LIST 415..418
+              L_PAREN 415..416 "("
+              ARG 416..417
+                LITERAL 416..417
+                  INT_LITERAL 416..417 "1"
+              R_PAREN 417..418 ")"
+          R_BRACE 419..420 "}"
+      CALL_EXPR 425..568
+        NAME_REF 425..428
+          IDENT 425..428 "run"
+        LABELED_EXPR 429..568
+          LABEL 429..435
+            IDENT 429..434 "outer"
+            AT 434..435 "@"
+          LAMBDA_EXPR 435..568
+            L_BRACE 435..436 "{"
+            CALL_EXPR 445..562
+              DOT_EXPR 445..458
+                NAME_REF 445..450
+                  IDENT 445..450 "items"
+                DOT 450..451 "."
+                IDENT 451..458 "forEach"
+              LABELED_EXPR 459..562
+                LABEL 459..465
+                  INNER_KW 459..464 "inner"
+                  AT 464..465 "@"
+                LAMBDA_EXPR 465..562
+                  L_BRACE 465..466 "{"
+                  IF_EXPR 479..509
+                    IF_KW 479..481 "if"
+                    L_PAREN 482..483 "("
+                    CALL_EXPR 483..495
+                      DOT_EXPR 483..493
+                        NAME_REF 483..485
+                          IDENT 483..485 "it"
+                        DOT 485..486 "."
+                        IDENT 486..493 "isEmpty"
+                      ARG_LIST 493..495
+                        L_PAREN 493..494 "("
+                        R_PAREN 494..495 ")"
+                    R_PAREN 495..496 ")"
+                    RETURN_EXPR 497..509
+                      RETURN_KW 497..503 "return"
+                      AT 503..504 "@"
+                      INNER_KW 504..509 "inner"
+                  IF_EXPR 522..552
+                    IF_KW 522..524 "if"
+                    L_PAREN 525..526 "("
+                    BINARY_EXPR 526..538
+                      NAME_REF 526..528
+                        IDENT 526..528 "it"
+                      EQ2 529..531 "=="
+                      STRING_TEMPLATE 532..538
+                        STRING_LITERAL 532..538 "\"stop\""
+                    R_PAREN 538..539 ")"
+                    RETURN_EXPR 540..552
+                      RETURN_KW 540..546 "return"
+                      AT 546..547 "@"
+                      IDENT 547..552 "outer"
+                  R_BRACE 561..562 "}"
+            R_BRACE 567..568 "}"
+      LABELED_EXPR 573..672
+        LABEL 573..578
+          IDENT 573..577 "loop"
+          AT 577..578 "@"
+        FOR_STMT 579..672
+          FOR_KW 579..582 "for"
+          L_PAREN 583..584 "("
+          PARAM 584..585
+            NAME 584..585
+              IDENT 584..585 "i"
+          IN_KW 586..588 "in"
+          BINARY_EXPR 589..594
+            LITERAL 589..590
+              INT_LITERAL 589..590 "0"
+            RANGE 590..592 ".."
+            LITERAL 592..594
+              INT_LITERAL 592..594 "10"
+          R_PAREN 594..595 ")"
+          BLOCK 596..672
+            L_BRACE 596..597 "{"
+            IF_EXPR 606..628
+              IF_KW 606..608 "if"
+              L_PAREN 609..610 "("
+              BINARY_EXPR 610..616
+                NAME_REF 610..611
+                  IDENT 610..611 "i"
+                EQ2 612..614 "=="
+                LITERAL 615..616
+                  INT_LITERAL 615..616 "5"
+              R_PAREN 616..617 ")"
+              BREAK_EXPR 618..628
+                BREAK_KW 618..623 "break"
+                AT 623..624 "@"
+                IDENT 624..628 "loop"
+            IF_EXPR 637..666
+              IF_KW 637..639 "if"
+              L_PAREN 640..641 "("
+              BINARY_EXPR 641..651
+                BINARY_EXPR 641..646
+                  NAME_REF 641..642
+                    IDENT 641..642 "i"
+                  PERCENT 643..644 "%"
+                  LITERAL 645..646
+                    INT_LITERAL 645..646 "2"
+                EQ2 647..649 "=="
+                LITERAL 650..651
+                  INT_LITERAL 650..651 "0"
+              R_PAREN 651..652 ")"
+              CONTINUE_EXPR 653..666
+                CONTINUE_KW 653..661 "continue"
+                AT 661..662 "@"
+                IDENT 662..666 "loop"
+            R_BRACE 671..672 "}"
+      PROPERTY_DECL 677..742
+        VAL_KW 677..680 "val"
+        NAME 681..684
+          IDENT 681..684 "obj"
+        EQ 685..686 "="
+        OBJECT_LITERAL 687..742
+          OBJECT_KW 687..693 "object"
+          COLON 694..695 ":"
+          SUPERTYPE_LIST 696..704
+            SUPERTYPE 696..704
+              USER_TYPE 696..704
+                IDENT 696..704 "Runnable"
+          CLASS_BODY 705..742
+            L_BRACE 705..706 "{"
+            FUN_DECL 715..736
+              MODIFIERS 715..723
+                OVERRIDE_KW 715..723 "override"
+              FUN_KW 724..727 "fun"
+              NAME 728..731
+                IDENT 728..731 "run"
+              PARAM_LIST 731..733
+                L_PAREN 731..732 "("
+                R_PAREN 732..733 ")"
+              BLOCK 734..736
+                L_BRACE 734..735 "{"
+                R_BRACE 735..736 "}"
+            R_BRACE 741..742 "}"
+      CALL_EXPR 747..769
+        NAME_REF 747..759
+          IDENT 747..759 "synchronized"
+        ARG_LIST 759..765
+          L_PAREN 759..760 "("
+          ARG 760..764
+            THIS_EXPR 760..764
+              THIS_KW 760..764 "this"
+          R_PAREN 764..765 ")"
+        LAMBDA_EXPR 766..769
+          L_BRACE 766..767 "{"
+          R_BRACE 768..769 "}"
+      CALL_EXPR 774..798
+        NAME_REF 774..780
+          IDENT 774..780 "thread"
+        ARG_LIST 780..794
+          L_PAREN 780..781 "("
+          ARG 781..793
+            IDENT 781..786 "start"
+            EQ 787..788 "="
+            LITERAL 789..793
+              TRUE_KW 789..793 "true"
+          R_PAREN 793..794 ")"
+        LAMBDA_EXPR 795..798
+          L_BRACE 795..796 "{"
+          R_BRACE 797..798 "}"
+      R_BRACE 799..800 "}"
+  FUN_DECL 802..1430
+    FUN_KW 802..805 "fun"
+    NAME 806..813
+      IDENT 806..813 "strings"
+    PARAM_LIST 813..839
+      L_PAREN 813..814 "("
+      PARAM 814..826
+        NAME 814..818
+          IDENT 814..818 "name"
+        COLON 818..819 ":"
+        USER_TYPE 820..826
+          IDENT 820..826 "String"
+      COMMA 826..827 ","
+      PARAM 828..838
+        NAME 828..833
+          IDENT 828..833 "count"
+        COLON 833..834 ":"
+        USER_TYPE 835..838
+          IDENT 835..838 "Int"
+      R_PAREN 838..839 ")"
+    BLOCK 840..1430
+      L_BRACE 840..841 "{"
+      PROPERTY_DECL 846..894
+        VAL_KW 846..849 "val"
+        NAME 850..856
+          IDENT 850..856 "simple"
+        EQ 857..858 "="
+        STRING_TEMPLATE 859..894
+          STRING_LITERAL 859..894 "\"plain text with \\\"escapes\\\" and A\""
+      PROPERTY_DECL 899..999
+        VAL_KW 899..902 "val"
+        NAME 903..911
+          IDENT 903..911 "template"
+        EQ 912..913 "="
+        STRING_TEMPLATE 914..999
+          STRING_START 914..915 "\""
+          STRING_CONTENT 915..922 "Hello, "
+          SHORT_TEMPLATE 922..927
+            DOLLAR 922..923 "$"
+            NAME_REF 923..927
+              IDENT 923..927 "name"
+          STRING_CONTENT 927..938 "! You have "
+          LONG_TEMPLATE 938..950
+            TEMPLATE_START 938..940 "${"
+            BINARY_EXPR 940..949
+              NAME_REF 940..945
+                IDENT 940..945 "count"
+              PLUS 946..947 "+"
+              LITERAL 948..949
+                INT_LITERAL 948..949 "1"
+            TEMPLATE_END 949..950 "}"
+          STRING_CONTENT 950..961 " messages, "
+          LONG_TEMPLATE 961..997
+            TEMPLATE_START 961..963 "${"
+            IF_EXPR 963..996
+              IF_KW 963..965 "if"
+              L_PAREN 966..967 "("
+              BINARY_EXPR 967..976
+                NAME_REF 967..972
+                  IDENT 967..972 "count"
+                GT 973..974 ">"
+                LITERAL 975..976
+                  INT_LITERAL 975..976 "0"
+              R_PAREN 976..977 ")"
+              STRING_TEMPLATE 978..984
+                STRING_LITERAL 978..984 "\"some\""
+              ELSE_KW 985..989 "else"
+              STRING_TEMPLATE 990..996
+                STRING_LITERAL 990..996 "\"none\""
+            TEMPLATE_END 996..997 "}"
+          STRING_CONTENT 997..998 "."
+          STRING_END 998..999 "\""
+      PROPERTY_DECL 1004..1055
+        VAL_KW 1004..1007 "val"
+        NAME 1008..1014
+          IDENT 1008..1014 "nested"
+        EQ 1015..1016 "="
+        STRING_TEMPLATE 1017..1055
+          STRING_START 1017..1018 "\""
+          STRING_CONTENT 1018..1024 "outer "
+          LONG_TEMPLATE 1024..1049
+            TEMPLATE_START 1024..1026 "${"
+            STRING_TEMPLATE 1026..1048
+              STRING_START 1026..1027 "\""
+              STRING_CONTENT 1027..1033 "inner "
+              LONG_TEMPLATE 1033..1047
+                TEMPLATE_START 1033..1035 "${"
+                DOT_EXPR 1035..1046
+                  NAME_REF 1035..1039
+                    IDENT 1035..1039 "name"
+                  DOT 1039..1040 "."
+                  IDENT 1040..1046 "length"
+                TEMPLATE_END 1046..1047 "}"
+              STRING_END 1047..1048 "\""
+            TEMPLATE_END 1048..1049 "}"
+          STRING_CONTENT 1049..1054 " done"
+          STRING_END 1054..1055 "\""
+      PROPERTY_DECL 1060..1141
+        VAL_KW 1060..1063 "val"
+        NAME 1064..1067
+          IDENT 1064..1067 "raw"
+        EQ 1068..1069 "="
+        CALL_EXPR 1070..1141
+          DOT_EXPR 1070..1139
+            STRING_TEMPLATE 1070..1128
+              STRING_START 1070..1073 "\"\"\""
+              STRING_CONTENT 1073..1087 "\n        |raw "
+              SHORT_TEMPLATE 1087..1092
+                DOLLAR 1087..1088 "$"
+                NAME_REF 1088..1092
+                  IDENT 1088..1092 "name"
+              STRING_CONTENT 1092..1114 "\n        |no \\escapes "
+              LONG_TEMPLATE 1114..1120
+                TEMPLATE_START 1114..1116 "${"
+                LITERAL 1116..1119
+                  CHAR_LITERAL 1116..1119 "'$'"
+                TEMPLATE_END 1119..1120 "}"
+              STRING_CONTENT 1120..1125 "\n    "
+              STRING_END 1125..1128 "\"\"\""
+            DOT 1128..1129 "."
+            IDENT 1129..1139 "trimMargin"
+          ARG_LIST 1139..1141
+            L_PAREN 1139..1140 "("
+            R_PAREN 1140..1141 ")"
+      PROPERTY_DECL 1146..1181
+        VAL_KW 1146..1149 "val"
+        NAME 1150..1156
+          IDENT 1150..1156 "quotes"
+        EQ 1157..1158 "="
+        STRING_TEMPLATE 1159..1181
+          STRING_LITERAL 1159..1181 "\"\"\"ends with quote\"\"\"\""
+      PROPERTY_DECL 1186..1230
+        VAL_KW 1186..1189 "val"
+        NAME 1190..1197
+          IDENT 1190..1197 "dollars"
+        EQ 1198..1199 "="
+        STRING_TEMPLATE 1200..1230
+          STRING_START 1200..1203 "$$\""
+          STRING_CONTENT 1203..1221 "literal $name and "
+          LONG_TEMPLATE 1221..1229
+            TEMPLATE_START 1221..1224 "$${"
+            NAME_REF 1224..1228
+              IDENT 1224..1228 "name"
+            TEMPLATE_END 1228..1229 "}"
+          STRING_END 1229..1230 "\""
+      PROPERTY_DECL 1235..1263
+        VAL_KW 1235..1238 "val"
+        NAME 1239..1246
+          IDENT 1239..1246 "thisRef"
+        EQ 1247..1248 "="
+        STRING_TEMPLATE 1249..1263
+          STRING_START 1249..1250 "\""
+          STRING_CONTENT 1250..1257 "value: "
+          SHORT_TEMPLATE 1257..1262
+            DOLLAR 1257..1258 "$"
+            THIS_EXPR 1258..1262
+              THIS_KW 1258..1262 "this"
+          STRING_END 1262..1263 "\""
+      PROPERTY_DECL 1268..1282
+        VAL_KW 1268..1271 "val"
+        NAME 1272..1276
+          IDENT 1272..1276 "char"
+        EQ 1277..1278 "="
+        LITERAL 1279..1282
+          CHAR_LITERAL 1279..1282 "'c'"
+      PROPERTY_DECL 1287..1309
+        VAL_KW 1287..1290 "val"
+        NAME 1291..1302
+          IDENT 1291..1302 "escapedChar"
+        EQ 1303..1304 "="
+        LITERAL 1305..1309
+          CHAR_LITERAL 1305..1309 "'\\n'"
+      PROPERTY_DECL 1314..1336
+        VAL_KW 1314..1317 "val"
+        NAME 1318..1329
+          IDENT 1318..1329 "unicodeChar"
+        EQ 1330..1331 "="
+        LITERAL 1332..1336
+          CHAR_LITERAL 1332..1336 "'é'"
+      PROPERTY_DECL 1341..1428
+        VAL_KW 1341..1344 "val"
+        NAME 1345..1352
+          IDENT 1345..1352 "numbers"
+        EQ 1353..1354 "="
+        CALL_EXPR 1355..1428
+          NAME_REF 1355..1361
+            IDENT 1355..1361 "listOf"
+          ARG_LIST 1361..1428
+            L_PAREN 1361..1362 "("
+            ARG 1362..1363
+              LITERAL 1362..1363
+                INT_LITERAL 1362..1363 "1"
+            COMMA 1363..1364 ","
+            ARG 1365..1370
+              LITERAL 1365..1370
+                INT_LITERAL 1365..1370 "1_000"
+            COMMA 1370..1371 ","
+            ARG 1372..1376
+              LITERAL 1372..1376
+                INT_LITERAL 1372..1376 "0xFF"
+            COMMA 1376..1377 ","
+            ARG 1378..1384
+              LITERAL 1378..1384
+                INT_LITERAL 1378..1384 "0b1010"
+            COMMA 1384..1385 ","
+            ARG 1386..1388
+              LITERAL 1386..1388
+                INT_LITERAL 1386..1388 "1L"
+            COMMA 1388..1389 ","
+            ARG 1390..1392
+              LITERAL 1390..1392
+                INT_LITERAL 1390..1392 "2u"
+            COMMA 1392..1393 ","
+            ARG 1394..1397
+              LITERAL 1394..1397
+                INT_LITERAL 1394..1397 "3uL"
+            COMMA 1397..1398 ","
+            ARG 1399..1402
+              LITERAL 1399..1402
+                FLOAT_LITERAL 1399..1402 "1.5"
+            COMMA 1402..1403 ","
+            ARG 1404..1408
+              LITERAL 1404..1408
+                FLOAT_LITERAL 1404..1408 "1e10"
+            COMMA 1408..1409 ","
+            ARG 1410..1414
+              LITERAL 1410..1414
+                FLOAT_LITERAL 1410..1414 "2.5f"
+            COMMA 1414..1415 ","
+            ARG 1416..1418
+              LITERAL 1416..1418
+                FLOAT_LITERAL 1416..1418 ".5"
+            COMMA 1418..1419 ","
+            ARG 1420..1427
+              LITERAL 1420..1427
+                FLOAT_LITERAL 1420..1427 "1.0E-3F"
+            R_PAREN 1427..1428 ")"
+      R_BRACE 1429..1430 "}"
+  EOF 1431..1431 ""

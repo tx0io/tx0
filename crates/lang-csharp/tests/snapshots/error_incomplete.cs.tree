@@ -1,0 +1,116 @@
+COMPILATION_UNIT 0..259
+  CLASS_DECL 0..221
+    CLASS_KW 0..5 "class"
+    NAME 6..16
+      IDENT 6..16 "Incomplete"
+    TYPE_BODY 17..221
+      L_BRACE 17..18 "{"
+      METHOD_DECL 23..221
+        PREDEFINED_TYPE 23..27
+          VOID_KW 23..27 "void"
+        NAME 28..34
+          IDENT 28..34 "Typing"
+        PARAM_LIST 34..36
+          L_PAREN 34..35 "("
+          R_PAREN 35..36 ")"
+        BLOCK 41..221
+          L_BRACE 41..42 "{"
+          LOCAL_DECL 51..71
+            NAMED_TYPE 51..54
+              IDENT 51..54 "var"
+            VAR_DECLARATOR 55..69
+              NAME 55..56
+                IDENT 55..56 "x"
+              EQ 57..58 "="
+              INVOCATION_EXPR 59..69
+                NAME_REF 59..66
+                  IDENT 59..66 "Compute"
+                ARG_LIST 66..69
+                  L_PAREN 66..67 "("
+                  ARG 67..68
+                    LITERAL 67..68
+                      INT_LITERAL 67..68 "1"
+                  COMMA 68..69 ","
+            SEMICOLON 70..71 ";"
+          LOCAL_DECL 80..221
+            NAMED_TYPE 80..83
+              IDENT 80..83 "var"
+            VAR_DECLARATOR 84..221
+              NAME 84..85
+                IDENT 84..85 "y"
+              EQ 86..87 "="
+              OBJECT_CREATION 88..221
+                NEW_KW 88..91 "new"
+                NAMED_TYPE 92..101
+                  IDENT 92..96 "List"
+                  TYPE_ARGS 96..101
+                    LT 96..97 "<"
+                    PREDEFINED_TYPE 97..100
+                      INT_KW 97..100 "int"
+                    GT 100..101 ">"
+                INITIALIZER_EXPR 102..221
+                  L_BRACE 102..103 "{"
+                  LITERAL 104..105
+                    INT_LITERAL 104..105 "1"
+                  COMMA 105..106 ","
+                  LITERAL 107..108
+                    INT_LITERAL 107..108 "2"
+                  ERROR 117..123
+                    STRING_KW 117..123 "string"
+                  ASSIGN_EXPR 124..221
+                    NAME_REF 124..125
+                      IDENT 124..125 "s"
+                    EQ 126..127 "="
+                    INTERPOLATED_STRING 128..221
+                      INTERP_START 128..130 "$\""
+                      INTERP_TEXT 130..139 "unclosed "
+                      INTERPOLATION 139..221
+                        INTERP_OPEN 139..140 "{"
+                        NAME_REF 140..141
+                          IDENT 140..141 "x"
+                        ERROR 150..219
+                          IF_KW 150..152 "if"
+                          L_PAREN 153..154 "("
+                          IDENT 154..155 "x"
+                          IS_KW 156..158 "is"
+                          L_BRACE 159..160 "{"
+                          IDENT 161..167 "Length"
+                          COLON 167..168 ":"
+                          R_PAREN 169..170 ")"
+                          RETURN_KW 171..177 "return"
+                          SEMICOLON 177..178 ";"
+                          R_BRACE 183..184 "}"
+                          INT_KW 190..193 "int"
+                          IDENT 194..198 "Next"
+                          L_PAREN 198..199 "("
+                          R_PAREN 199..200 ")"
+                          FAT_ARROW 201..203 "=>"
+                          IDENT 204..205 "x"
+                          PLUS 206..207 "+"
+                          SEMICOLON 207..208 ";"
+                          PUBLIC_KW 213..219 "public"
+                        INTERP_CLOSE 220..221 "}"
+  CLASS_DECL 223..258
+    CLASS_KW 223..228 "class"
+    NAME 229..234
+      IDENT 229..234 "After"
+    TYPE_BODY 235..258
+      L_BRACE 235..236 "{"
+      METHOD_DECL 241..256
+        PREDEFINED_TYPE 241..245
+          VOID_KW 241..245 "void"
+        NAME 246..250
+          IDENT 246..250 "Fine"
+        PARAM_LIST 250..252
+          L_PAREN 250..251 "("
+          R_PAREN 251..252 ")"
+        BLOCK 253..256
+          L_BRACE 253..254 "{"
+          R_BRACE 255..256 "}"
+      R_BRACE 257..258 "}"
+  EOF 259..259 ""
+error 70..71: expression expected
+error 117..123: `,` expected
+error 150..152: `}` expected
+error 221..221: unclosed interpolated string
+error 223..228: expected `}`

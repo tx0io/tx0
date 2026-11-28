@@ -1,0 +1,586 @@
+SOURCE_FILE 0..1079
+  MACRO_RULES 0..112
+    ATTR 0..15
+      POUND 0..1 "#"
+      L_BRACK 1..2 "["
+      PATH 2..14
+        IDENT 2..14 "macro_export"
+      R_BRACK 14..15 "]"
+    PATH 16..27
+      IDENT 16..27 "macro_rules"
+    BANG 27..28 "!"
+    NAME 29..35
+      IDENT 29..35 "square"
+    TOKEN_TREE 36..112
+      L_BRACE 36..37 "{"
+      TOKEN_TREE 42..51
+        L_PAREN 42..43 "("
+        DOLLAR 43..44 "$"
+        IDENT 44..45 "x"
+        COLON 45..46 ":"
+        IDENT 46..50 "expr"
+        R_PAREN 50..51 ")"
+      FAT_ARROW 52..54 "=>"
+      TOKEN_TREE 55..78
+        L_BRACE 55..56 "{"
+        DOLLAR 65..66 "$"
+        IDENT 66..67 "x"
+        STAR 68..69 "*"
+        DOLLAR 70..71 "$"
+        IDENT 71..72 "x"
+        R_BRACE 77..78 "}"
+      SEMICOLON 78..79 ";"
+      TOKEN_TREE 84..98
+        L_PAREN 84..85 "("
+        DOLLAR 85..86 "$"
+        TOKEN_TREE 86..96
+          L_PAREN 86..87 "("
+          DOLLAR 87..88 "$"
+          IDENT 88..92 "rest"
+          COLON 92..93 ":"
+          IDENT 93..95 "tt"
+          R_PAREN 95..96 ")"
+        STAR 96..97 "*"
+        R_PAREN 97..98 ")"
+      FAT_ARROW 99..101 "=>"
+      TOKEN_TREE 102..109
+        L_BRACE 102..103 "{"
+        TOKEN_TREE 103..108
+          L_BRACE 103..104 "{"
+          INT 105..106 "0"
+          R_BRACE 107..108 "}"
+        R_BRACE 108..109 "}"
+      SEMICOLON 109..110 ";"
+      R_BRACE 111..112 "}"
+  MACRO_RULES 114..156
+    PATH 114..125
+      IDENT 114..125 "macro_rules"
+    BANG 125..126 "!"
+    NAME 127..138
+      IDENT 127..138 "paren_rules"
+    TOKEN_TREE 139..155
+      L_PAREN 139..140 "("
+      TOKEN_TREE 145..147
+        L_PAREN 145..146 "("
+        R_PAREN 146..147 ")"
+      FAT_ARROW 148..150 "=>"
+      TOKEN_TREE 151..153
+        L_PAREN 151..152 "("
+        R_PAREN 152..153 ")"
+      R_PAREN 154..155 ")"
+    SEMICOLON 155..156 ";"
+  MACRO_CALL 158..201
+    PATH 158..170
+      IDENT 158..170 "thread_local"
+    BANG 170..171 "!"
+    TOKEN_TREE 172..201
+      L_BRACE 172..173 "{"
+      STATIC_KW 178..184 "static"
+      IDENT 185..190 "LOCAL"
+      COLON 190..191 ":"
+      IDENT 192..194 "u8"
+      EQ 195..196 "="
+      INT 197..198 "0"
+      SEMICOLON 198..199 ";"
+      R_BRACE 200..201 "}"
+  MACRO_CALL 203..260
+    PATH 203..227
+      IDENT 203..214 "lazy_static"
+      COLON2 214..216 "::"
+      IDENT 216..227 "lazy_static"
+    BANG 227..228 "!"
+    TOKEN_TREE 229..260
+      L_BRACE 229..230 "{"
+      STATIC_KW 235..241 "static"
+      REF_KW 242..245 "ref"
+      IDENT 246..249 "MAP"
+      COLON 249..250 ":"
+      IDENT 251..253 "u8"
+      EQ 254..255 "="
+      INT 256..257 "0"
+      SEMICOLON 257..258 ";"
+      R_BRACE 259..260 "}"
+  MACRO_CALL 262..273
+    PATH 262..265
+      IDENT 262..265 "foo"
+    BANG 265..266 "!"
+    TOKEN_TREE 266..272
+      L_PAREN 266..267 "("
+      IDENT 267..268 "a"
+      COMMA 268..269 ","
+      IDENT 270..271 "b"
+      R_PAREN 271..272 ")"
+    SEMICOLON 272..273 ";"
+  MACRO_CALL 274..282
+    PATH 274..277
+      IDENT 274..277 "bar"
+    BANG 277..278 "!"
+    TOKEN_TREE 278..281
+      L_BRACK 278..279 "["
+      IDENT 279..280 "x"
+      R_BRACK 280..281 "]"
+    SEMICOLON 281..282 ";"
+  FN 284..855
+    FN_KW 284..286 "fn"
+    NAME 287..298
+      IDENT 287..298 "invocations"
+    PARAM_LIST 298..305
+      L_PAREN 298..299 "("
+      PARAM 299..304
+        IDENT_PAT 299..300
+          NAME 299..300
+            IDENT 299..300 "x"
+        COLON 300..301 ":"
+        PATH_TYPE 302..304
+          PATH 302..304
+            IDENT 302..304 "u8"
+      R_PAREN 304..305 ")"
+    BLOCK 306..855
+      L_BRACE 306..307 "{"
+      LET_STMT 312..334
+        LET_KW 312..315 "let"
+        IDENT_PAT 316..317
+          NAME 316..317
+            IDENT 316..317 "v"
+        EQ 318..319 "="
+        MACRO_CALL 320..333
+          PATH 320..323
+            IDENT 320..323 "vec"
+          BANG 323..324 "!"
+          MACRO_ARGS 324..333
+            L_BRACK 324..325 "["
+            LITERAL 325..326
+              INT 325..326 "1"
+            COMMA 326..327 ","
+            LITERAL 328..329
+              INT 328..329 "2"
+            COMMA 329..330 ","
+            LITERAL 331..332
+              INT 331..332 "3"
+            R_BRACK 332..333 "]"
+        SEMICOLON 333..334 ";"
+      LET_STMT 339..371
+        LET_KW 339..342 "let"
+        IDENT_PAT 343..348
+          NAME 343..348
+            IDENT 343..348 "zeros"
+        EQ 349..350 "="
+        MACRO_CALL 351..370
+          PATH 351..354
+            IDENT 351..354 "vec"
+          BANG 354..355 "!"
+          MACRO_ARGS 355..370
+            L_BRACK 355..356 "["
+            LITERAL 356..357
+              INT 356..357 "0"
+            SEMICOLON 357..358 ";"
+            CAST_EXPR 359..369
+              PATH_EXPR 359..360
+                PATH 359..360
+                  IDENT 359..360 "x"
+              AS_KW 361..363 "as"
+              PATH_TYPE 364..369
+                PATH 364..369
+                  IDENT 364..369 "usize"
+            R_BRACK 369..370 "]"
+        SEMICOLON 370..371 ";"
+      LET_STMT 376..426
+        LET_KW 376..379 "let"
+        IDENT_PAT 380..381
+          NAME 380..381
+            IDENT 380..381 "s"
+        EQ 382..383 "="
+        MACRO_CALL 384..425
+          PATH 384..390
+            IDENT 384..390 "format"
+          BANG 390..391 "!"
+          MACRO_ARGS 391..425
+            L_PAREN 391..392 "("
+            LITERAL 392..409
+              STRING 392..409 "\"{} {x:?} {name}\""
+            COMMA 409..410 ","
+            PATH_EXPR 411..412
+              PATH 411..412
+                IDENT 411..412 "x"
+            COMMA 412..413 ","
+            ASSIGN_EXPR 414..424
+              PATH_EXPR 414..418
+                PATH 414..418
+                  IDENT 414..418 "name"
+              EQ 419..420 "="
+              LITERAL 421..424
+                STRING 421..424 "\"n\""
+            R_PAREN 424..425 ")"
+        SEMICOLON 425..426 ";"
+      EXPR_STMT 431..456
+        MACRO_CALL 431..455
+          PATH 431..438
+            IDENT 431..438 "println"
+          BANG 438..439 "!"
+          MACRO_ARGS 439..455
+            L_PAREN 439..440 "("
+            LITERAL 440..451
+              STRING 440..451 "\"value: {}\""
+            COMMA 451..452 ","
+            PATH_EXPR 453..454
+              PATH 453..454
+                IDENT 453..454 "x"
+            R_PAREN 454..455 ")"
+        SEMICOLON 455..456 ";"
+      EXPR_STMT 461..473
+        MACRO_CALL 461..472
+          PATH 461..469
+            IDENT 461..469 "eprintln"
+          BANG 469..470 "!"
+          MACRO_ARGS 470..472
+            L_PAREN 470..471 "("
+            R_PAREN 471..472 ")"
+        SEMICOLON 472..473 ";"
+      EXPR_STMT 478..510
+        MACRO_CALL 478..509
+          PATH 478..487
+            IDENT 478..487 "assert_eq"
+          BANG 487..488 "!"
+          MACRO_ARGS 488..509
+            L_PAREN 488..489 "("
+            PATH_EXPR 489..490
+              PATH 489..490
+                IDENT 489..490 "x"
+            COMMA 490..491 ","
+            LITERAL 492..493
+              INT 492..493 "1"
+            COMMA 493..494 ","
+            LITERAL 495..505
+              STRING 495..505 "\"x was {}\""
+            COMMA 505..506 ","
+            PATH_EXPR 507..508
+              PATH 507..508
+                IDENT 507..508 "x"
+            R_PAREN 508..509 ")"
+        SEMICOLON 509..510 ";"
+      EXPR_STMT 515..530
+        MACRO_CALL 515..529
+          PATH 515..521
+            IDENT 515..521 "assert"
+          BANG 521..522 "!"
+          MACRO_ARGS 522..529
+            L_PAREN 522..523 "("
+            BIN_EXPR 523..528
+              PATH_EXPR 523..524
+                PATH 523..524
+                  IDENT 523..524 "x"
+              GT 525..526 ">"
+              LITERAL 527..528
+                INT 527..528 "0"
+            R_PAREN 528..529 ")"
+        SEMICOLON 529..530 ";"
+      EXPR_STMT 535..558
+        MACRO_CALL 535..557
+          PATH 535..550
+            IDENT 535..550 "debug_assert_ne"
+          BANG 550..551 "!"
+          MACRO_ARGS 551..557
+            L_PAREN 551..552 "("
+            PATH_EXPR 552..553
+              PATH 552..553
+                IDENT 552..553 "x"
+            COMMA 553..554 ","
+            LITERAL 555..556
+              INT 555..556 "2"
+            R_PAREN 556..557 ")"
+        SEMICOLON 557..558 ";"
+      EXPR_STMT 563..583
+        TRY_EXPR 563..582
+          MACRO_CALL 563..581
+            PATH 563..568
+              IDENT 563..568 "write"
+            BANG 568..569 "!"
+            MACRO_ARGS 569..581
+              L_PAREN 569..570 "("
+              PATH_EXPR 570..571
+                PATH 570..571
+                  IDENT 570..571 "f"
+              COMMA 571..572 ","
+              LITERAL 573..577
+                STRING 573..577 "\"{}\""
+              COMMA 577..578 ","
+              PATH_EXPR 579..580
+                PATH 579..580
+                  IDENT 579..580 "x"
+              R_PAREN 580..581 ")"
+          QUESTION 581..582 "?"
+        SEMICOLON 582..583 ";"
+      LET_STMT 588..624
+        LET_KW 588..591 "let"
+        IDENT_PAT 592..593
+          NAME 592..593
+            IDENT 592..593 "m"
+        EQ 594..595 "="
+        MACRO_CALL 596..623
+          PATH 596..603
+            IDENT 596..603 "matches"
+          BANG 603..604 "!"
+          MACRO_ARGS 604..623
+            L_PAREN 604..605 "("
+            PATH_EXPR 605..606
+              PATH 605..606
+                IDENT 605..606 "x"
+            COMMA 606..607 ","
+            OR_PAT 608..613
+              LITERAL_PAT 608..609
+                LITERAL 608..609
+                  INT 608..609 "1"
+              PIPE 610..611 "|"
+              LITERAL_PAT 612..613
+                LITERAL 612..613
+                  INT 612..613 "2"
+            MATCH_GUARD 614..622
+              IF_KW 614..616 "if"
+              BIN_EXPR 617..622
+                PATH_EXPR 617..618
+                  PATH 617..618
+                    IDENT 617..618 "x"
+                GT 619..620 ">"
+                LITERAL 621..622
+                  INT 621..622 "0"
+            R_PAREN 622..623 ")"
+        SEMICOLON 623..624 ";"
+      LET_STMT 629..649
+        LET_KW 629..632 "let"
+        IDENT_PAT 633..634
+          NAME 633..634
+            IDENT 633..634 "d"
+        EQ 635..636 "="
+        MACRO_CALL 637..648
+          PATH 637..640
+            IDENT 637..640 "dbg"
+          BANG 640..641 "!"
+          MACRO_ARGS 641..648
+            L_PAREN 641..642 "("
+            BIN_EXPR 642..647
+              PATH_EXPR 642..643
+                PATH 642..643
+                  IDENT 642..643 "x"
+              PLUS 644..645 "+"
+              LITERAL 646..647
+                INT 646..647 "1"
+            R_PAREN 647..648 ")"
+        SEMICOLON 648..649 ";"
+      EXPR_STMT 654..662
+        MACRO_CALL 654..661
+          PATH 654..658
+            IDENT 654..658 "todo"
+          BANG 658..659 "!"
+          MACRO_ARGS 659..661
+            L_PAREN 659..660 "("
+            R_PAREN 660..661 ")"
+        SEMICOLON 661..662 ";"
+      EXPR_STMT 667..695
+        MACRO_CALL 667..694
+          PATH 667..678
+            IDENT 667..678 "unreachable"
+          BANG 678..679 "!"
+          MACRO_ARGS 679..694
+            L_PAREN 679..680 "("
+            LITERAL 680..690
+              STRING 680..690 "\"never {}\""
+            COMMA 690..691 ","
+            PATH_EXPR 692..693
+              PATH 692..693
+                IDENT 692..693 "x"
+            R_PAREN 693..694 ")"
+        SEMICOLON 694..695 ";"
+      EXPR_STMT 700..736
+        MACRO_CALL 700..735
+          PATH 700..706
+            IDENT 700..706 "custom"
+          BANG 706..707 "!"
+          TOKEN_TREE 707..735
+            L_PAREN 707..708 "("
+            IDENT 708..716 "anything"
+            IDENT 717..721 "goes"
+            FAT_ARROW 722..724 "=>"
+            IDENT 725..729 "here"
+            SEMICOLON 729..730 ";"
+            DOLLAR 731..732 "$"
+            POUND 733..734 "#"
+            R_PAREN 734..735 ")"
+        SEMICOLON 735..736 ";"
+      EXPR_STMT 741..759
+        MACRO_CALL 741..759
+          PATH 741..747
+            IDENT 741..747 "custom"
+          BANG 747..748 "!"
+          TOKEN_TREE 749..759
+            L_BRACE 749..750 "{"
+            IDENT 751..757 "braces"
+            R_BRACE 758..759 "}"
+      LET_STMT 764..797
+        LET_KW 764..767 "let"
+        IDENT_PAT 768..769
+          NAME 768..769
+            IDENT 768..769 "t"
+        EQ 770..771 "="
+        MACRO_CALL 772..796
+          PATH 772..777
+            IDENT 772..777 "quote"
+          BANG 777..778 "!"
+          TOKEN_TREE 779..796
+            L_BRACE 779..780 "{"
+            FN_KW 781..783 "fn"
+            POUND 784..785 "#"
+            IDENT 785..789 "name"
+            TOKEN_TREE 789..791
+              L_PAREN 789..790 "("
+              R_PAREN 790..791 ")"
+            TOKEN_TREE 792..794
+              L_BRACE 792..793 "{"
+              R_BRACE 793..794 "}"
+            R_BRACE 795..796 "}"
+        SEMICOLON 796..797 ";"
+      EXPR_STMT 802..824
+        MACRO_CALL 802..823
+          PATH 802..814
+            IDENT 802..805 "std"
+            COLON2 805..807 "::"
+            IDENT 807..814 "println"
+          BANG 814..815 "!"
+          TOKEN_TREE 815..823
+            L_PAREN 815..816 "("
+            STRING 816..822 "\"path\""
+            R_PAREN 822..823 ")"
+        SEMICOLON 823..824 ";"
+      LET_STMT 829..853
+        LET_KW 829..832 "let"
+        IDENT_PAT 833..835
+          NAME 833..835
+            IDENT 833..835 "ty"
+        COLON 835..836 ":"
+        MACRO_TYPE 837..848
+          MACRO_CALL 837..848
+            PATH 837..843
+              IDENT 837..843 "square"
+            BANG 843..844 "!"
+            TOKEN_TREE 844..848
+              L_PAREN 844..845 "("
+              IDENT 845..847 "u8"
+              R_PAREN 847..848 ")"
+        EQ 849..850 "="
+        LITERAL 851..852
+          INT 851..852 "0"
+        SEMICOLON 852..853 ";"
+      R_BRACE 854..855 "}"
+  FN 857..1078
+    ATTR 857..906
+      POUND 857..858 "#"
+      L_BRACK 858..859 "["
+      PATH 859..867
+        IDENT 859..867 "cfg_attr"
+      TOKEN_TREE 867..905
+        L_PAREN 867..868 "("
+        IDENT 868..875 "feature"
+        EQ 876..877 "="
+        STRING 878..885 "\"serde\""
+        COMMA 885..886 ","
+        IDENT 887..893 "derive"
+        TOKEN_TREE 893..904
+          L_PAREN 893..894 "("
+          IDENT 894..903 "Serialize"
+          R_PAREN 903..904 ")"
+        R_PAREN 904..905 ")"
+      R_BRACK 905..906 "]"
+    ATTR 907..922
+      POUND 907..908 "#"
+      L_BRACK 908..909 "["
+      PATH 909..912
+        IDENT 909..912 "doc"
+      EQ 913..914 "="
+      LITERAL 915..921
+        STRING 915..921 "\"docs\""
+      R_BRACK 921..922 "]"
+    ATTR 923..939
+      POUND 923..924 "#"
+      L_BRACK 924..925 "["
+      PATH 925..929
+        IDENT 925..929 "path"
+      EQ 930..931 "="
+      LITERAL 932..938
+        STRING 932..938 "\"x.rs\""
+      R_BRACK 938..939 "]"
+    ATTR 940..960
+      POUND 940..941 "#"
+      L_BRACK 941..942 "["
+      UNSAFE_KW 942..948 "unsafe"
+      L_PAREN 948..949 "("
+      PATH 949..958
+        IDENT 949..958 "no_mangle"
+      R_PAREN 958..959 ")"
+      R_BRACK 959..960 "]"
+    VISIBILITY 961..964
+      PUB_KW 961..964 "pub"
+    FN_KW 965..967 "fn"
+    NAME 968..978
+      IDENT 968..978 "attributed"
+    PARAM_LIST 978..998
+      L_PAREN 978..979 "("
+      PARAM 979..997
+        ATTR 979..991
+          POUND 979..980 "#"
+          L_BRACK 980..981 "["
+          PATH 981..984
+            IDENT 981..984 "cfg"
+          TOKEN_TREE 984..990
+            L_PAREN 984..985 "("
+            IDENT 985..989 "test"
+            R_PAREN 989..990 ")"
+          R_BRACK 990..991 "]"
+        IDENT_PAT 992..993
+          NAME 992..993
+            IDENT 992..993 "a"
+        COLON 993..994 ":"
+        PATH_TYPE 995..997
+          PATH 995..997
+            IDENT 995..997 "u8"
+      R_PAREN 997..998 ")"
+    BLOCK 999..1078
+      L_BRACE 999..1000 "{"
+      LET_STMT 1005..1036
+        ATTR 1005..1021
+          POUND 1005..1006 "#"
+          L_BRACK 1006..1007 "["
+          PATH 1007..1012
+            IDENT 1007..1012 "allow"
+          TOKEN_TREE 1012..1020
+            L_PAREN 1012..1013 "("
+            IDENT 1013..1019 "unused"
+            R_PAREN 1019..1020 ")"
+          R_BRACK 1020..1021 "]"
+        LET_KW 1026..1029 "let"
+        IDENT_PAT 1030..1031
+          NAME 1030..1031
+            IDENT 1030..1031 "x"
+        EQ 1032..1033 "="
+        LITERAL 1034..1035
+          INT 1034..1035 "1"
+        SEMICOLON 1035..1036 ";"
+      EXPR_STMT 1041..1076
+        ATTR 1041..1053
+          POUND 1041..1042 "#"
+          L_BRACK 1042..1043 "["
+          PATH 1043..1046
+            IDENT 1043..1046 "cfg"
+          TOKEN_TREE 1046..1052
+            L_PAREN 1046..1047 "("
+            IDENT 1047..1051 "test"
+            R_PAREN 1051..1052 ")"
+          R_BRACK 1052..1053 "]"
+        BLOCK 1058..1076
+          L_BRACE 1058..1059 "{"
+          EXPR_STMT 1068..1070
+            PATH_EXPR 1068..1069
+              PATH 1068..1069
+                IDENT 1068..1069 "x"
+            SEMICOLON 1069..1070 ";"
+          R_BRACE 1075..1076 "}"
+      R_BRACE 1077..1078 "}"
+  EOF 1079..1079 ""
