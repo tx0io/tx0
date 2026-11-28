@@ -22,8 +22,8 @@
 //! one of that name, unless the module has a star import, which could bind any name; else
 //! it resolves to [`Target::Unknown`].
 
-use std::collections::HashMap;
 use std::rc::Rc;
+use tx0_syntax::{FastMap, Names, ScopeTable};
 
 use tx0_python::kind::{
     ANN_ASSIGN_STMT, ARG_LIST, ARROW, AS_KW, AS_PATTERN, ASSIGN_STMT, AUG_ASSIGN_STMT, BLOCK,
@@ -474,7 +474,7 @@ struct Collector<'a> {
     declared: Vec<Declared<'a>>,
     regions: Vec<Region>,
     /// The scope of each region yet to be entered, by its first node.
-    starts: HashMap<u32, u32>,
+    starts: FastMap<u32, u32>,
     bound: Vec<Bound<'a>>,
     /// Every identifier to resolve, with the scope it is evaluated in.
     uses: Vec<(SyntaxToken<'a>, u32)>,
@@ -488,7 +488,7 @@ impl<'a> Collector<'a> {
             scopes: Vec::new(),
             declared: Vec::new(),
             regions: Vec::new(),
-            starts: HashMap::new(),
+            starts: FastMap::default(),
             bound: Vec::new(),
             uses: Vec::new(),
             star_import: false,
@@ -757,7 +757,10 @@ impl<'a> Collector<'a> {
     }
 
     fn resolve(self) -> Resolution {
-        let mut vars: HashMap<(u32, &'a [u8]), u32> = HashMap::new();
+        // Names are numbered once; a lookup then scans the short list of scopes that declare
+        // a name instead of hashing its text at every scope.
+        let mut names = Names::new();
+        let mut vars = ScopeTable::default();
         let mut records = Vec::new();
         let mut bindings = Vec::new();
         let mut nonlocal = Vec::new();
@@ -772,14 +775,17 @@ impl<'a> Collector<'a> {
             } else {
                 bound.scope
             };
-            let var = *vars.entry((owner, name)).or_insert_with(|| {
+            let id = names.intern(name);
+            let var = vars.find(owner, id).unwrap_or_else(|| {
                 records.push(VarRecord { scope: owner, name: bound.name.id() });
-                index_u32(records.len() - 1)
+                let var = index_u32(records.len() - 1);
+                vars.add(owner, id, var);
+                var
             });
             bindings.push(BindingRecord { var, kind: bound.kind, name: bound.name.id(), node: bound.node });
         }
         for bound in nonlocal {
-            if let Some(Ref::Var(var)) = self.lookup(&vars, bound.scope, bound.name.text()) {
+            if let Some(Ref::Var(var)) = self.lookup(&vars, &names, bound.scope, bound.name.text()) {
                 bindings.push(BindingRecord {
                     var,
                     kind: bound.kind,
@@ -794,7 +800,7 @@ impl<'a> Collector<'a> {
             .uses
             .iter()
             .filter_map(|&(ident, scope)| {
-                if let Some(found) = self.lookup(&vars, scope, ident.text()) {
+                if let Some(found) = self.lookup(&vars, &names, scope, ident.text()) {
                     Some((ident.id(), found))
                 } else {
                     unknown.push(ident.id());
@@ -828,7 +834,8 @@ impl<'a> Collector<'a> {
     }
 
     /// What `name` refers to when evaluated in `scope`.
-    fn lookup(&self, vars: &HashMap<(u32, &'a [u8]), u32>, scope: u32, name: &'a [u8]) -> Option<Ref> {
+    fn lookup(&self, vars: &ScopeTable, names: &Names<'a>, scope: u32, name: &'a [u8]) -> Option<Ref> {
+        let number = names.get(name);
         let start = &self.scopes[scope as usize];
         // An annotation scope sees the names of the class it is in; nothing else inside a
         // class does, except the class body itself.
@@ -847,11 +854,11 @@ impl<'a> Collector<'a> {
             if declared.nonlocals.contains(&name) {
                 continue;
             }
-            if let Some(&var) = vars.get(&(id, name)) {
+            if let Some(var) = number.and_then(|n| vars.find(id, n)) {
                 return Some(Ref::Var(var));
             }
         }
-        if let Some(&var) = vars.get(&(0, name)) {
+        if let Some(var) = number.and_then(|n| vars.find(0, n)) {
             return Some(Ref::Var(var));
         }
         let builtin = BUILTINS.binary_search_by(|b| b.as_bytes().cmp(name)).ok()?;

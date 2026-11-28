@@ -506,15 +506,17 @@ pub fn analyze_with_view(
 #[derive(Debug, Default)]
 pub struct Analyzed {
     pub analysis: Analysis,
-    /// The measures of the file; generated files have none.
+    /// The measures of the file, if asked for; generated files have none.
     pub measures: Option<tx0_metrics::FileMeasures>,
     /// The summary for the second phase, if asked for and the pack extracts summaries.
     pub summary: Option<Summary>,
 }
 
-/// [`analyze_with_view`], with the measures of the file from the same syntax tree and, with
-/// `with_summary`, its summary for the second phase. Generated files have neither.
+/// [`analyze_with_view`], with, from the same syntax tree, the measures of the file if
+/// `with_measures` and its summary for the second phase if `with_summary`. Generated files
+/// have neither.
 #[must_use]
+#[allow(clippy::too_many_arguments, reason = "everything one analysis of a file depends on")]
 pub fn analyze_measured(
     pack: &LanguagePack,
     rules: &[(&dyn Rule, &Effective)],
@@ -522,15 +524,16 @@ pub fn analyze_measured(
     text: &str,
     projects: &[Option<String>],
     view: Option<&View>,
+    with_measures: bool,
     with_summary: bool,
 ) -> Analyzed {
     if (pack.generated)(text) {
         return Analyzed::default();
     }
     let tree = (pack.parse)(text.as_bytes());
-    let measures = tx0_metrics::measure(&tree, &pack.symbol);
+    let measures = with_measures.then(|| tx0_metrics::measure(&tree, &pack.symbol));
     let (analysis, summary) = analyze_tree(pack, rules, path, text, &tree, projects, view, with_summary);
-    Analyzed { analysis, measures: Some(measures), summary }
+    Analyzed { analysis, measures, summary }
 }
 
 /// [`analyze`], and the summary of the file for the second phase from the same tree and the

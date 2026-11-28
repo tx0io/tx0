@@ -768,9 +768,18 @@ pub(crate) fn canonical(path: &Path) -> Result<PathBuf, Error> {
 }
 
 pub(crate) fn refreshed(root: &Path, context: &Context) -> Result<(Index, Changes), Error> {
+    refreshed_with(root, context, crate::check::index_options())
+}
+
+/// [`refreshed`] with the given options, such as leaving files to the check to hash.
+pub(crate) fn refreshed_with(
+    root: &Path,
+    context: &Context,
+    options: tx0_index::Options,
+) -> Result<(Index, Changes), Error> {
     let state = State::for_root(root, context);
     let mut index = timed(context, "load index", || state.load());
-    let changes = timed(context, "refresh", || index.refresh(root, &state.probe))
+    let changes = timed(context, "refresh", || index.refresh_with(root, &state.probe, options))
         .map_err(|e| Error::Io(root.to_owned(), e))?;
     if !changes.is_empty() || changes.read > 0 {
         // The index is only a cache: the next run refreshes what it lacks.
@@ -854,7 +863,7 @@ pub fn watch(
     let root = canonical(path)?;
     let state = State::for_root(&root, context);
     let io_error = |e| Error::Io(root.clone(), e);
-    let options = Options::default();
+    let options = crate::check::index_options();
     let mut index = state.load();
     index.refresh_with(&root, &state.probe, options).map_err(io_error)?;
     let _ = state.save(&index);
