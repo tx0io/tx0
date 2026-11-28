@@ -1495,42 +1495,28 @@ finds and why it is precise.
 | `tx0/php:world-writable-permission` | recommended | warning | security, cwe-732 | a file is made writable by every user |
 | `tx0/php:xml-external-entities` | recommended | warning | security, cwe-611 | XML parsing is set to load external entities |
 | `tx0/php:any-origin-allowed` | strict | warning | security, cwe-942 | a response allows every origin to read it across sites |
-| `tx0/php:boolean-expression-complexity` | strict | warning | maintainability | a boolean expression has more logical operators than the configured maximum |
-| `tx0/php:boolean-literal-comparison` | strict | warning | style | a value is compared with `true`, or loosely with `false` |
 | `tx0/php:catch-generic-exception` | strict | warning | smell | a `catch` catches `Exception`, `Error` or `Throwable` as a whole |
-| `tx0/php:closing-tag-at-end` | strict | warning | style | a file of only PHP code ends with a closing tag |
-| `tx0/php:collapsible-if` | strict | warning | style | an if statement holds only another if and could be joined with it |
 | `tx0/php:commented-out-code` | strict | note | maintainability | a comment holds code that was turned off |
 | `tx0/php:cookie-without-protection` | strict | warning | security, cwe-614 | a cookie is set without the secure and httponly flags |
 | `tx0/php:count-in-loop-condition` | strict | note | performance | a for loop computes a count or length again in every iteration |
-| `tx0/php:cyclomatic-complexity` | strict | warning | maintainability | a function has more paths through it than the configured maximum |
 | `tx0/php:dynamic-include` | strict | warning | security, cwe-98 | a file is included from a path that depends on a variable |
-| `tx0/php:else-after-jump` | strict | warning | style | an else follows a branch that always leaves |
 | `tx0/php:error-suppression` | strict | warning | smell | errors of an expression are silenced with `@` |
 | `tx0/php:errors-displayed` | strict | warning | security, cwe-209 | PHP is set to print error messages into the page |
 | `tx0/php:errors-silenced-globally` | strict | warning | security, cwe-778 | error reporting or logging is turned off for the whole script |
 | `tx0/php:exception-without-message` | strict | note | smell | a built-in exception is thrown without a message |
 | `tx0/php:exit-in-function` | strict | warning | smell | a function ends the whole program with `exit` or `die` |
 | `tx0/php:extract-call` | strict | warning | security, cwe-621 | array keys are turned into local variables with `extract` |
-| `tx0/php:file-length` | strict | warning | maintainability | a file has more lines of code than the configured maximum |
 | `tx0/php:float-equality` | strict | warning | bug | a value is compared for equality with a floating-point literal |
 | `tx0/php:forwarded-ip-trusted` | strict | warning | security, cwe-348 | a client address is read from a header the client controls |
-| `tx0/php:function-length` | strict | warning | maintainability | a function body has more lines of code than the configured maximum |
 | `tx0/php:global-statement` | strict | warning | smell | a function reaches global variables with `global` |
 | `tx0/php:goto-statement` | strict | warning | smell | a `goto` jumps to a label |
 | `tx0/php:hardcoded-ip-address` | strict | note | security, cwe-547 | an IP address is written in the code |
-| `tx0/php:long-array-syntax` | strict | note | style | an array is written with `array(...)` instead of `[...]` |
 | `tx0/php:loose-equality` | strict | warning | smell | values are compared with `==` or `!=`, which convert types first |
 | `tx0/php:loose-null-comparison` | strict | warning | bug | a value is compared with `null` by `==` or `!=` |
 | `tx0/php:loose-search` | strict | warning | smell | an array is searched with loose comparison |
-| `tx0/php:method-count` | strict | warning | maintainability | a class has more methods than the configured maximum |
 | `tx0/php:missing-parent-constructor-call` | strict | note | bug | a constructor of a subclass does not call the parent constructor |
-| `tx0/php:nested-conditional` | strict | warning | style | a conditional expression is nested in another |
-| `tx0/php:nesting-depth` | strict | warning | maintainability | control structures are nested deeper than the configured maximum |
-| `tx0/php:parameter-count` | strict | warning | maintainability | a function has more parameters than the configured maximum |
 | `tx0/php:query-in-loop` | strict | note | performance | a database query runs on every iteration of a loop |
 | `tx0/php:regex-for-literal` | strict | note | performance | a regular expression matches only a fixed string |
-| `tx0/php:return-count` | strict | warning | maintainability | a function has more return statements than the configured maximum |
 | `tx0/php:shell-command-call` | strict | warning | security, cwe-78 | a shell command is run |
 | `tx0/php:sql-built-by-concatenation` | strict | warning | security, cwe-89 | an SQL query is built by pasting values into its text |
 | `tx0/php:switch-without-default` | strict | warning | smell | a switch has no default case |
@@ -1538,30 +1524,35 @@ finds and why it is precise.
 | `tx0/php:todo-comment` | strict | note | maintainability | a comment marks unfinished work with TODO, FIXME or XXX |
 | `tx0/php:unbounded-posts-query` | strict | note | performance | a WordPress query loads all matching posts without a limit |
 | `tx0/php:unrestricted-unserialize` | strict | warning | security, cwe-502 | data is unserialized without limiting the classes it may create |
-| `tx0/php:unused-catch-variable` | strict | note | style | the variable of a `catch` is never used |
-| `tx0/php:uppercase-literal` | strict | note | style | `true`, `false` or `null` is not written in lowercase |
-| `tx0/php:var-property` | strict | warning | style | a property is declared with `var` instead of a visibility |
 | `tx0/php:variable-variable` | strict | warning | maintainability | a variable is named by the value of another variable |
 | `tx0/php:weak-hash-function` | strict | warning | security, cwe-328 | data is hashed with MD5 or SHA-1 |
 | `tx0/php:array-push-single` | all | note | performance, style | `array_push` is called to append one value |
 | `tx0/php:assignment-in-condition` | all | note | style | a variable is assigned in the condition of an `if` |
+| `tx0/php:boolean-expression-complexity` | all | warning | maintainability | a boolean expression has more logical operators than the configured maximum |
 | `tx0/php:boolean-flag-parameter` | all | note | maintainability | a public function takes a boolean flag |
+| `tx0/php:boolean-literal-comparison` | all | warning | style | a value is compared with `true`, or loosely with `false` |
 | `tx0/php:call-user-func-literal` | all | note | style | `call_user_func` is called with a fixed function name |
 | `tx0/php:class-dependency-count` | all | warning | maintainability | a class depends on more classes than the configured maximum |
 | `tx0/php:class-file-name-mismatch` | all | note | style | a class is declared in a file of another name |
 | `tx0/php:class-length` | all | warning | maintainability | a class has more lines of code than the configured maximum |
 | `tx0/php:class-name-case` | all | note | style | a class name is not written in StudlyCaps |
+| `tx0/php:closing-tag-at-end` | all | warning | style | a file of only PHP code ends with a closing tag |
 | `tx0/php:cognitive-complexity` | all | warning | maintainability | a function is harder to follow than the configured maximum |
+| `tx0/php:collapsible-if` | all | warning | style | an if statement holds only another if and could be joined with it |
 | `tx0/php:compound-assignment` | all | note | style | an assignment repeats its target where a compound operator would do |
 | `tx0/php:constant-name-case` | all | note | style | a class constant is not written in uppercase |
 | `tx0/php:control-without-braces` | all | note | style | the body of a control structure is not in braces |
+| `tx0/php:cyclomatic-complexity` | all | warning | maintainability | a function has more paths through it than the configured maximum |
 | `tx0/php:double-quotes-without-interpolation` | all | note | style | a string in double quotes has nothing to interpolate |
+| `tx0/php:else-after-jump` | all | warning | style | an else follows a branch that always leaves |
 | `tx0/php:else-if-spacing` | all | note | style | `else if` is written as two words |
 | `tx0/php:empty-function-body` | all | note | smell | a function body is empty without a comment |
 | `tx0/php:empty-statement` | all | note | style | a statement is empty |
+| `tx0/php:file-length` | all | warning | maintainability | a file has more lines of code than the configured maximum |
 | `tx0/php:format-without-placeholder` | all | note | style | `sprintf` is called with a format that has no placeholders |
 | `tx0/php:func-get-args-call` | all | note | style | a function reads its arguments with `func_get_args` |
 | `tx0/php:function-alias` | all | note | style | a function is called by an alias of its main name |
+| `tx0/php:function-length` | all | warning | maintainability | a function body has more lines of code than the configured maximum |
 | `tx0/php:globals-array-access` | all | note | maintainability | global variables are used through `$GLOBALS` |
 | `tx0/php:is-null-call` | all | note | style | `is_null($x)` is called instead of comparing with `null` |
 | `tx0/php:isset-ternary` | all | note | style | `isset($x) ? $x : $y` is written instead of `$x ?? $y` |
@@ -1570,8 +1561,10 @@ finds and why it is precise.
 | `tx0/php:line-length` | all | warning | style | a line is longer than the configured maximum |
 | `tx0/php:list-syntax` | all | note | style | an array is destructured with `list(...)` instead of `[...]` |
 | `tx0/php:literal-concatenation` | all | note | style | two string literals are concatenated on one line |
+| `tx0/php:long-array-syntax` | all | note | style | an array is written with `array(...)` instead of `[...]` |
 | `tx0/php:magic-number` | all | note | maintainability | a number is written in the code without a name |
 | `tx0/php:member-without-visibility` | all | note | style | a method or constant of a class has no visibility |
+| `tx0/php:method-count` | all | warning | maintainability | a class has more methods than the configured maximum |
 | `tx0/php:method-name-case` | all | note | style | a method name is not written in camelCase |
 | `tx0/php:missing-final-newline` | all | note | style | the file does not end with a line break |
 | `tx0/php:missing-parameter-type` | all | note | maintainability | a parameter has no type |
@@ -1580,13 +1573,20 @@ finds and why it is precise.
 | `tx0/php:missing-strict-types` | all | note | maintainability | a file with declarations does not enable strict types |
 | `tx0/php:multiple-classes-per-file` | all | note | style | a file declares more than one class |
 | `tx0/php:multiple-statements-per-line` | all | note | style | two statements are written on one line |
+| `tx0/php:nested-conditional` | all | warning | style | a conditional expression is nested in another |
+| `tx0/php:nesting-depth` | all | warning | maintainability | control structures are nested deeper than the configured maximum |
+| `tx0/php:parameter-count` | all | warning | maintainability | a function has more parameters than the configured maximum |
 | `tx0/php:parameter-reassigned` | all | note | maintainability | a parameter is assigned a new value |
 | `tx0/php:position-check-for-contains` | all | note | style | a string search is written with `strpos` and a comparison |
 | `tx0/php:property-count` | all | warning | maintainability | a class has more properties than the configured maximum |
 | `tx0/php:repeated-string-literal` | all | note | maintainability | the same string literal is repeated in a file |
+| `tx0/php:return-count` | all | warning | maintainability | a function has more return statements than the configured maximum |
 | `tx0/php:short-ternary` | all | note | style | the short conditional operator `?:` is used |
 | `tx0/php:switch-too-few-cases` | all | note | style | a `switch` has fewer than three labels |
 | `tx0/php:tab-indentation` | all | note | style | code is indented with tabs |
 | `tx0/php:trailing-whitespace` | all | note | style | a line ends with spaces or tabs |
+| `tx0/php:unused-catch-variable` | all | note | style | the variable of a `catch` is never used |
+| `tx0/php:uppercase-literal` | all | note | style | `true`, `false` or `null` is not written in lowercase |
 | `tx0/php:useless-return` | all | note | style | a function ends with an empty `return` |
+| `tx0/php:var-property` | all | warning | style | a property is declared with `var` instead of a visibility |
 | `tx0/php:yoda-condition` | all | note | style | a comparison puts the literal before the variable |

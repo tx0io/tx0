@@ -40,6 +40,7 @@ pub(crate) fn language_name(name: &str) -> String {
         "c" => "C".into(),
         "go" => "Go".into(),
         "java" => "Java".into(),
+        "php" => "PHP".into(),
         "python" => "Python".into(),
         "javascript" => "JavaScript".into(),
         "typescript" | "tsx" => "TypeScript".into(),
