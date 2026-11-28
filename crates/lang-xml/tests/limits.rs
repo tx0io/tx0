@@ -35,7 +35,7 @@ fn long_flat_runs_are_not_nesting() {
     let n = 100_000;
     for text in [
         format!("<r>{}</r>", "<a/>".repeat(n)),
-        format!("<r{}/>", " a=\"b\"".repeat(1).repeat(1) + &" x=\"1\"".repeat(1)),
+        format!("<r{}/>", (0..n).fold(String::new(), |out, i| out + &format!(" a{i}=\"b\""))),
         format!("<r>{}</r>", "x &amp; y ".repeat(n)),
         format!("<r>{}</r>", "<!-- c -->".repeat(n)),
     ] {

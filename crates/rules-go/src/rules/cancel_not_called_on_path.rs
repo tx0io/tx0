@@ -1,10 +1,10 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::Span;
-use tx0_ir::{BodyFlags, Callee, Inst, ValueId};
+use tx0_ir::{Body, BodyFlags, Callee, Inst, Pooled, ValueId};
 use tx0_rule::{Context, Rule};
 
 use super::info;
-use crate::lower::Lowered;
+use crate::lower::Lowering;
 use crate::paths::{Effect, calls, calls_static, open_returns};
 
 /// ```go
@@ -60,16 +60,16 @@ impl Rule for CancelNotCalledOnPath {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let lowered = Lowered::of(cx);
+        let lowered = Lowering::all(cx);
         let mut found: Vec<(tx0_ir::Span, String)> = Vec::new();
-        for lowered in &lowered.bodies {
+        for lowered in lowered.iter().flat_map(|f| f.iter()) {
             let body = &lowered.body;
             if body.flags.contains(BodyFlags::OPAQUE) {
                 continue;
             }
             let mut uses_of: Option<Vec<u32>> = None;
             for (block, start, call) in calls(body) {
-                let [_, cancel] = call.dsts.as_slice() else { continue };
+                let [_, cancel] = body.list(call.dsts) else { continue };
                 if !calls_static(body, call, &DERIVE) {
                     continue;
                 }
@@ -78,7 +78,8 @@ impl Rule for CancelNotCalledOnPath {
                 if uses_of.get_or_insert_with(|| body.use_counts())[cancel.index()] == 0 {
                     continue;
                 }
-                let effect = |inst: &Inst| if uses(inst, cancel) { Effect::Ends } else { Effect::Keeps };
+                let effect =
+                    |inst: &Inst<Pooled>| if uses(body, inst, cancel) { Effect::Ends } else { Effect::Keeps };
                 let never = |_: ValueId| None;
                 let name = body
                     .value(cancel)
@@ -106,12 +107,12 @@ impl Rule for CancelNotCalledOnPath {
 }
 
 /// Whether an instruction calls the cancel function or hands it elsewhere.
-fn uses(inst: &Inst, cancel: ValueId) -> bool {
+fn uses(body: &Body, inst: &Inst<Pooled>, cancel: ValueId) -> bool {
     match inst {
-        Inst::Call(call) => call.callee == Callee::Value(cancel) || call.args.contains(&cancel),
+        Inst::Call(call) => call.callee == Callee::Value(cancel) || body.list(call.args).contains(&cancel),
         Inst::Store { value, .. } => *value == cancel,
-        Inst::MakeClosure { captures, .. } => captures.contains(&cancel),
-        Inst::Intrinsic { args, .. } | Inst::Op { args, .. } => args.contains(&cancel),
+        Inst::MakeClosure { captures, .. } => body.list(*captures).contains(&cancel),
+        Inst::Intrinsic { args, .. } | Inst::Op { args, .. } => body.list(*args).contains(&cancel),
         _ => false,
     }
 }

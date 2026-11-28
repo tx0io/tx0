@@ -84,5 +84,6 @@ pub fn parse_counting(text: &[u8]) -> (SyntaxTree, u64) {
     let (tree, steps) = SyntaxTree::parse_counting(&JAVA, text, lexed, SOURCE_FILE, |p| {
         scanned = parser::source_file(p, text, &tokens);
     });
+    tokens.recycle();
     (tree, steps + scanned)
 }

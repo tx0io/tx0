@@ -40,6 +40,10 @@ impl Rule for HtmlStringSink {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
+        // Every sink below is spelled with `HTML` or `write`.
+        if !cx.text().contains("HTML") && !cx.text().contains("write") {
+            return;
+        }
         for assign in cx.nodes_of(ASSIGN_EXPR) {
             let Some(op) = operation(assign).filter(|o| o.operator == "=" || o.operator == "+=") else {
                 continue;
@@ -55,6 +59,9 @@ impl Rule for HtmlStringSink {
         let mut scopes = None;
         for call in cx.nodes_of(CALL_EXPR) {
             let Some((object, method)) = call.first_child().and_then(member) else { continue };
+            if !matches!(method, "insertAdjacentHTML" | "write" | "writeln") {
+                continue;
+            }
             let args = arguments(call);
             let html = match method {
                 "insertAdjacentHTML" => args.get(1),

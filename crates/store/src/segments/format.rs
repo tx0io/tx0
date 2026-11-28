@@ -11,14 +11,14 @@
 //! and its checksum matches, so a scan ends at the first record that a crash tore or that was
 //! damaged later, and a read never returns bytes other than those written under the name.
 //!
-//! A sealed segment has an index file listing its records, so that opening a store does not
-//! have to read the segments themselves:
+//! An unsealed segment has a sidecar file that lists its records as they are appended, so that
+//! others can find them without reading the segment:
 //!
 //! ```text
-//! "TX0X"  format: u32  segment id: u64  segment length: u64  count: u64
-//! count * (name: [u8; 32]  length: u64)
-//! checksum: [u8; 32]
+//! (name: [u8; 32]  length: u64)*
 //! ```
+//!
+//! Sealed segments are listed in sorted index files instead, see `run`.
 //!
 //! A marks file records which records of sealed segments were read, one bit per record:
 //!
@@ -32,12 +32,12 @@ use std::ops::Range;
 
 use tx0_fingerprint::{Fingerprint, StableHasher};
 
-const FORMAT: u32 = 1;
+/// Version 2 lists sealed segments in sorted runs and gives each writing process its own
+/// segment.
+const FORMAT: u32 = 2;
 const SEGMENT_MAGIC: &[u8; 4] = b"TX0S";
-const INDEX_MAGIC: &[u8; 4] = b"TX0X";
 const MARKS_MAGIC: &[u8; 4] = b"TX0R";
 const RECORD_DOMAIN: &str = "tx0 segment record v1";
-const INDEX_DOMAIN: &str = "tx0 segment index v1";
 const MARKS_DOMAIN: &str = "tx0 segment marks v1";
 
 pub(crate) const SEGMENT_HEADER_LEN: usize = 16;
@@ -106,49 +106,21 @@ pub(crate) fn record_payload(record: &[u8], name: Fingerprint) -> Option<Range<u
     (hasher.finish()[..] == record[end..]).then_some(RECORD_HEADER..end)
 }
 
-/// The records of a sealed segment as listed in its index file.
-#[derive(Debug, PartialEq, Eq)]
-pub(crate) struct SegmentIndex {
-    /// Length of the segment the index describes.
-    pub(crate) len: u64,
-    pub(crate) records: Vec<(Fingerprint, u64)>,
-}
+/// Bytes of one sidecar entry.
+pub(crate) const SIDECAR_ENTRY: usize = 40;
 
-pub(crate) fn encode_index(id: u64, len: u64, records: &[(Fingerprint, u64)]) -> Vec<u8> {
-    let mut out = Vec::with_capacity(28 + records.len() * 40 + 32);
-    out.extend_from_slice(INDEX_MAGIC);
-    out.extend_from_slice(&FORMAT.to_le_bytes());
-    out.extend_from_slice(&id.to_le_bytes());
+pub(crate) fn encode_sidecar(out: &mut Vec<u8>, name: Fingerprint, len: u64) {
+    out.extend_from_slice(name.as_bytes());
     out.extend_from_slice(&len.to_le_bytes());
-    out.extend_from_slice(&(records.len() as u64).to_le_bytes());
-    for (name, len) in records {
-        out.extend_from_slice(name.as_bytes());
-        out.extend_from_slice(&len.to_le_bytes());
-    }
-    seal_with_checksum(out, INDEX_DOMAIN)
 }
 
-/// Decodes the index file of segment `id`. Anything that is not exactly such a file, with
-/// records that fill the segment length it states, is rejected.
-pub(crate) fn decode_index(bytes: &[u8], id: u64) -> Option<SegmentIndex> {
-    let mut r = Reader(checked_body(bytes, INDEX_DOMAIN)?);
-    if r.take(4)? != INDEX_MAGIC || r.u32()? != FORMAT || r.u64()? != id {
-        return None;
-    }
-    let len = r.u64()?;
-    let count = r.u64()?;
-    if count.checked_mul(40)? != r.0.len() as u64 || count > u64::from(u32::MAX) {
-        return None;
-    }
-    let mut records = Vec::with_capacity(usize::try_from(count).ok()?);
-    let mut end = SEGMENT_HEADER;
-    for _ in 0..count {
-        let name = Fingerprint::from_bytes(r.array()?);
-        let record_len = r.u64()?;
-        end = end.checked_add(record_len)?.checked_add(RECORD_OVERHEAD)?;
-        records.push((name, record_len));
-    }
-    (end == len).then_some(SegmentIndex { len, records })
+/// The whole entries of a sidecar.
+pub(crate) fn decode_sidecar(bytes: &[u8]) -> impl Iterator<Item = (Fingerprint, u64)> + '_ {
+    bytes.as_chunks::<SIDECAR_ENTRY>().0.iter().map(|chunk| {
+        let mut r = Reader(chunk);
+        let name = Fingerprint::from_bytes(r.array().expect("an entry has a name"));
+        (name, r.u64().expect("an entry has a length"))
+    })
 }
 
 /// Read marks of one sealed segment.

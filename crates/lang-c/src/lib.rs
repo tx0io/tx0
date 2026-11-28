@@ -77,5 +77,6 @@ pub fn parse_counting(text: &[u8]) -> (SyntaxTree, u64) {
     let (tree, steps) = SyntaxTree::parse_counting(&C, text, lexed, TRANSLATION_UNIT, |p| {
         scanned = parser::translation_unit(p, text, &tokens);
     });
+    tokens.recycle();
     (tree, steps + scanned)
 }

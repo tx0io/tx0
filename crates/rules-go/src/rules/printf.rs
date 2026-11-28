@@ -80,7 +80,9 @@ impl Rule for Printf {
         for call in cx.nodes_of(CALL_EXPR) {
             let (Some(callee), Some(args)) = (call.first_child(), call.child(ARG_LIST)) else { continue };
             let Some((path, function)) = scopes.imported(callee) else { continue };
-            if args.child_token(ELLIPSIS).is_some() {
+            let known = FORMATTING.iter().any(|(p, f, _)| p.as_bytes() == path && f.as_bytes() == function)
+                || PRINTING.iter().any(|(p, f, _, _)| p.as_bytes() == path && f.as_bytes() == function);
+            if !known || args.child_token(ELLIPSIS).is_some() {
                 continue;
             }
             let args: Vec<SyntaxNode<'_>> = args.children().collect();

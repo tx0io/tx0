@@ -38,6 +38,10 @@ impl Rule for ParseIntWithoutRadix {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
+        // Both ways to call it spell `parseInt`.
+        if !cx.text().contains("parseInt") {
+            return;
+        }
         let mut scopes = None;
         for call in cx.nodes_of(CALL_EXPR) {
             let args = arguments(call);

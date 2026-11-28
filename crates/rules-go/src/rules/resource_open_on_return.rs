@@ -1,10 +1,10 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::Span;
-use tx0_ir::{BodyFlags, Callee, Inst, ValueId};
+use tx0_ir::{BodyFlags, Callee, Inst, Pooled, ValueId};
 use tx0_rule::{Context, Rule};
 
 use super::info;
-use crate::lower::Lowered;
+use crate::lower::Lowering;
 use crate::paths::{Effect, calls, calls_static, open_returns, tests_error};
 
 /// ```go
@@ -75,28 +75,28 @@ impl Rule for ResourceOpenOnReturn {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let lowered = Lowered::of(cx);
+        let lowered = Lowering::all(cx);
         let mut found: Vec<(tx0_ir::Span, String)> = Vec::new();
-        for lowered in &lowered.bodies {
+        for lowered in lowered.iter().flat_map(|f| f.iter()) {
             let body = &lowered.body;
             if body.flags.contains(BodyFlags::OPAQUE) {
                 continue;
             }
             for (block, start, call) in calls(body) {
-                let ([value, err] | [value, err, ..]) = call.dsts.as_slice() else { continue };
+                let ([value, err] | [value, err, ..]) = body.list(call.dsts) else { continue };
                 if !calls_static(body, call, &ACQUIRE) {
                     continue;
                 }
                 let (value, err) = (*value, *err);
-                let closes = |inst: &Inst| closes(body, inst, value);
-                let closed_somewhere = body.blocks.iter().any(|b| {
-                    b.insts.iter().any(closes)
-                        || matches!(&b.term, tx0_ir::Terminator::Call { call, .. } if closes(&Inst::Call(call.clone())))
-                });
+                let closes = |inst: &Inst<Pooled>| closes(body, inst, value);
+                let closed_somewhere = body.insts.iter().any(closes)
+                    || body.blocks.iter().any(|b| {
+                        matches!(&b.term, tx0_ir::Terminator::Call { call, .. } if closes(&Inst::Call(call.clone())))
+                    });
                 if !closed_somewhere {
                     continue;
                 }
-                let effect = |inst: &Inst| {
+                let effect = |inst: &Inst<Pooled>| {
                     if closes(inst) || escapes(body, inst, value) { Effect::Ends } else { Effect::Keeps }
                 };
                 let failed = |cond: ValueId| {
@@ -128,33 +128,33 @@ impl Rule for ResourceOpenOnReturn {
 
 /// Whether an instruction closes the value: a call of its method `Close`, or a deferred
 /// one.
-fn closes(body: &tx0_ir::Body, inst: &Inst, value: ValueId) -> bool {
+fn closes(body: &tx0_ir::Body, inst: &Inst<Pooled>, value: ValueId) -> bool {
     match inst {
         Inst::Call(call) => {
             matches!(call.callee, Callee::Virtual { receiver, selector } if receiver == value && body.symbol(selector) == "Close")
         }
         Inst::Intrinsic { name, args, .. } => {
-            body.symbol(*name) == "go.method.Close" && args.first() == Some(&value)
+            body.symbol(*name) == "go.method.Close" && body.list(*args).first() == Some(&value)
         }
         _ => false,
     }
 }
 
 /// Whether an instruction hands the value to code that may close it.
-fn escapes(body: &tx0_ir::Body, inst: &Inst, value: ValueId) -> bool {
+fn escapes(body: &tx0_ir::Body, inst: &Inst<Pooled>, value: ValueId) -> bool {
     match inst {
         Inst::Call(call) => {
             let known = matches!(call.callee, Callee::Static(sym) if KEEP_OPEN.contains(&body.symbol(sym)));
-            !known && (call.args.contains(&value) || call.callee == Callee::Value(value))
+            !known && (body.list(call.args).contains(&value) || call.callee == Callee::Value(value))
         }
         Inst::Store { value: stored, .. } => *stored == value,
-        Inst::MakeClosure { captures, .. } => captures.contains(&value),
+        Inst::MakeClosure { captures, .. } => body.list(*captures).contains(&value),
         Inst::Intrinsic { name, args, .. } => {
             let name = body.symbol(*name);
-            !name.starts_with("go.method.") && args.contains(&value)
+            !name.starts_with("go.method.") && body.list(*args).contains(&value)
         }
         Inst::Op { op: tx0_ir::OpKind::Convert(_) | tx0_ir::OpKind::Opaque(_), args, .. } => {
-            args.contains(&value)
+            body.list(*args).contains(&value)
         }
         _ => false,
     }

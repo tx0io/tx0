@@ -109,6 +109,13 @@ impl Rule for IgnoredResult {
             let Some(call) = Call::of(expr) else { continue };
             let Some(receiver) = call.receiver else { continue };
             let Ok(name) = std::str::from_utf8(call.name.text()) else { continue };
+            // Every method below is in one of these lists.
+            if !(matches!(name, "format" | "valueOf" | "join")
+                || STRING_METHODS.contains(&name)
+                || NUMBER_METHODS.contains(&name))
+            {
+                continue;
+            }
             let class = if names_class(&scopes, receiver, "java.lang.String") {
                 matches!(name, "format" | "valueOf" | "join").then_some("String")
             } else {

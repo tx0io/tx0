@@ -17,12 +17,17 @@
 //!   of the source they come from, so findings can point at code.
 //! - **Keys are stable.** Functions are named by a [`FuncKey`], a path within a package.
 //!   Symbols are numbered per body, and fingerprints use their text.
+//! - **Bodies are flat.** A finished body keeps its instructions in one array, block after
+//!   block, every list of values as a range of one pool of operands, and its places once
+//!   each in a table, so instructions are small and a body is a few allocations. Front
+//!   ends build instructions with their own lists, the [`Owned`] layout, which the builder
+//!   moves into the [`Pooled`] layout of the body.
 //! - **Unknown is explicit.** What a front end does not understand becomes
 //!   [`OpKind::Opaque`] with the values it reads, and marks the body
 //!   [`BodyFlags::OPAQUE`].
 //!
 //! A front end builds a body with a [`Builder`], which constructs SSA form on the way
-//! from syntax. [`verify`] checks the invariants of a finished body, [`Dominators`]
+//! from syntax, and can keep one builder for all bodies of a file. [`verify`] checks the invariants of a finished body, [`Dominators`]
 //! answers dominance questions, [`Body::dump`] prints a stable text for snapshot tests,
 //! and [`Body::fingerprint`] identifies a body by what it does, without positions.
 //!
@@ -38,9 +43,10 @@ mod verify;
 
 pub use body::{
     Block, BlockId, Body, BodyFlags, BodyKind, Call, Callee, Capture, Constant, Def, Edge, EdgeKind, FuncKey,
-    Inst, OpKind, Param, ParamKind, Place, Span, Sym, Terminator, ValueId, ValueInfo,
+    Inst, Layout, List, OpKind, Owned, Param, ParamKind, Place, PlaceId, Pooled, Span, Sym, Symbols,
+    Terminator, ValueId, ValueInfo,
 };
-pub use builder::{BuildError, Builder, Var};
+pub use builder::{BuildError, Builder, STEP_LIMIT, Var};
 pub use dom::{Dominators, reverse_postorder};
 pub use hash::BODY_DOMAIN;
 pub use verify::{VerifyError, verify};

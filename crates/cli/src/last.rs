@@ -14,7 +14,7 @@ use std::path::Path;
 
 use std::collections::BTreeMap;
 
-use tx0_diagnostics::{Finding, Gone, LineIndex, Severity};
+use tx0_diagnostics::{Finding, Gone, Positions, Severity, SourceTexts};
 use tx0_fingerprint::Fingerprint;
 use tx0_json::Writer;
 
@@ -76,25 +76,7 @@ pub(crate) fn load(path: &Path) -> Option<Vec<Entry>> {
 /// Records the findings of a check, merged with the record when the check had a scope.
 /// The record only helps later checks, so failing to write it is not an error.
 pub(crate) fn save(path: &Path, checked: &Checked) {
-    let mut entries: Vec<Entry> = entries(checked);
-    if checked.is_partial() {
-        let old = load(path).unwrap_or_default();
-        entries.extend(old.into_iter().filter(|e| !checked.contains_path(&e.gone.path)));
-        entries.sort_by(|a, b| {
-            (&a.gone.path, a.gone.line, a.gone.column, &a.gone.rule, &a.identity).cmp(&(
-                &b.gone.path,
-                b.gone.line,
-                b.gone.column,
-                &b.gone.rule,
-                &b.identity,
-            ))
-        });
-    }
-    let mut body = String::new();
-    for entry in &entries {
-        body.push_str(&write_entry(entry));
-        body.push('\n');
-    }
+    let body = if checked.is_partial() { merged_body(path, checked) } else { body_of(checked) };
     let header = format!("{HEADER}{}", Fingerprint::of_bytes("tx0 last record v1", body.as_bytes()).to_hex());
     let current = fs::File::open(path).ok().and_then(|file| {
         let mut line = String::new();
@@ -108,19 +90,71 @@ pub(crate) fn save(path: &Path, checked: &Checked) {
     let _ = crate::atomic::replace(path, format!("{header}\n{body}").as_bytes(), false);
 }
 
+/// The record of a check of the whole tree, written straight from its findings.
+fn body_of(checked: &Checked) -> String {
+    let mut body = String::new();
+    let sources = checked.sources();
+    let mut index: Option<(&str, Option<Positions<'_>>)> = None;
+    for (finding, id) in checked.all.iter().zip(&checked.ids) {
+        if index.as_ref().is_none_or(|(path, _)| *path != finding.path) {
+            index = Some((&finding.path, sources.positions(&finding.path)));
+        }
+        let (line, column) = index
+            .as_ref()
+            .and_then(|(_, p)| p.as_ref())
+            .map_or((0, 0), |positions| positions.line_column(finding.span.start));
+        let mut w = Writer::appending(std::mem::take(&mut body));
+        w.begin_object()
+            .field("identity", &finding.identity.to_hex())
+            .field("id", id)
+            .field("severity", finding.severity.as_str())
+            .field("rule", &finding.rule)
+            .field("path", &finding.path);
+        w.field_number("line", u64::from(line) + 1).field_number("column", u64::from(column) + 1);
+        w.field("message", &finding.message).end_object();
+        body = w.finish();
+        body.push('\n');
+    }
+    body
+}
+
+/// The record of a check of part of the tree, with the entries of the rest kept.
+fn merged_body(path: &Path, checked: &Checked) -> String {
+    let mut entries: Vec<Entry> = entries(checked);
+    let old = load(path).unwrap_or_default();
+    entries.extend(old.into_iter().filter(|e| !checked.contains_path(&e.gone.path)));
+    entries.sort_by(|a, b| {
+        (&a.gone.path, a.gone.line, a.gone.column, &a.gone.rule, &a.identity).cmp(&(
+            &b.gone.path,
+            b.gone.line,
+            b.gone.column,
+            &b.gone.rule,
+            &b.identity,
+        ))
+    });
+    let mut body = String::new();
+    for entry in &entries {
+        body.push_str(&write_entry(entry));
+        body.push('\n');
+    }
+    body
+}
+
 fn entries(checked: &Checked) -> Vec<Entry> {
-    let mut indexes: Vec<(&str, LineIndex)> = Vec::new();
+    let sources = checked.sources();
+    let mut current: Option<(&str, Option<Positions<'_>>)> = None;
     checked
         .all
         .iter()
         .zip(&checked.ids)
         .map(|(finding, id)| {
-            let text = checked.texts.get(&finding.path).map_or("", String::as_str);
-            if indexes.last().is_none_or(|(path, _)| *path != finding.path) {
-                indexes.push((&finding.path, LineIndex::new(text)));
+            if current.as_ref().is_none_or(|(path, ..)| *path != finding.path) {
+                current = Some((&finding.path, sources.positions(&finding.path)));
             }
-            let index = &indexes.last().expect("pushed above").1;
-            let position = index.position(text, finding.span.start);
+            let position = current.as_ref().and_then(|(_, p)| p.as_ref()).map_or(
+                tx0_diagnostics::Position { line: 0, column_utf8: 0, column_utf16: 0 },
+                |positions| positions.position(finding.span.start),
+            );
             Entry {
                 identity: finding.identity.to_hex(),
                 severity: finding.severity,

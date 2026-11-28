@@ -1,10 +1,10 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::Span;
-use tx0_ir::{Body, BodyFlags, Callee, Inst, Place, Sym, ValueId};
+use tx0_ir::{Body, BodyFlags, Callee, Inst, Place, Pooled, Sym, ValueId};
 use tx0_rule::{Context, Rule};
 
 use super::info;
-use crate::lower::Lowered;
+use crate::lower::Lowering;
 use crate::paths::{Effect, calls, open_returns};
 
 /// ```go
@@ -59,7 +59,10 @@ enum Mutex {
 
 fn mutex(body: &Body, receiver: ValueId) -> Mutex {
     match body.def_inst(receiver) {
-        Some(Inst::Load { place: Place::Field { base, field }, .. }) => Mutex::Field(*base, *field),
+        Some(Inst::Load { place, .. }) => match *body.place(*place) {
+            Place::Field { base, field } => Mutex::Field(base, field),
+            _ => Mutex::Value(receiver),
+        },
         _ => Mutex::Value(receiver),
     }
 }
@@ -70,9 +73,9 @@ impl Rule for LockHeldOnReturn {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let lowered = Lowered::of(cx);
+        let lowered = Lowering::all(cx);
         let mut found: Vec<(tx0_ir::Span, String)> = Vec::new();
-        for lowered in &lowered.bodies {
+        for lowered in lowered.iter().flat_map(|f| f.iter()) {
             let body = &lowered.body;
             if body.flags.contains(BodyFlags::OPAQUE) {
                 continue;
@@ -91,18 +94,18 @@ impl Rule for LockHeldOnReturn {
                 let base = match held {
                     Mutex::Value(v) | Mutex::Field(v, _) => v,
                 };
-                let releases = |inst: &Inst| releases(body, inst, held, unlock);
-                let unlocked_somewhere = body.blocks.iter().any(|b| {
-                    b.insts.iter().any(releases)
-                        || matches!(&b.term, tx0_ir::Terminator::Call { call, .. } if releases(&Inst::Call(call.clone())))
-                });
+                let releases = |inst: &Inst<Pooled>| releases(body, inst, held, unlock);
+                let unlocked_somewhere = body.insts.iter().any(releases)
+                    || body.blocks.iter().any(|b| {
+                        matches!(&b.term, tx0_ir::Terminator::Call { call, .. } if releases(&Inst::Call(call.clone())))
+                    });
                 if !unlocked_somewhere || borrowed(body, held, unlock) {
                     continue;
                 }
-                let effect = |inst: &Inst| {
-                    let passes = matches!(inst, Inst::Call(c) if c.args.contains(&base) || c.args.contains(&receiver)
+                let effect = |inst: &Inst<Pooled>| {
+                    let passes = matches!(inst, Inst::Call(c) if body.list(c.args).contains(&base) || body.list(c.args).contains(&receiver)
                             || matches!(c.callee, Callee::Virtual { receiver: r, .. } if r == base))
-                        || matches!(inst, Inst::MakeClosure { captures, .. } if captures.contains(&base));
+                        || matches!(inst, Inst::MakeClosure { captures, .. } if body.list(*captures).contains(&base));
                     if releases(inst) || passes { Effect::Ends } else { Effect::Keeps }
                 };
                 let never = |_: ValueId| None;
@@ -141,8 +144,9 @@ impl Rule for LockHeldOnReturn {
 /// function only lets go of it for a while.
 fn borrowed(body: &Body, held: Mutex, unlock: &str) -> bool {
     let mut first: Option<(u32, bool)> = None;
-    for block in &body.blocks {
-        let calls = block.insts.iter().zip(&block.spans).map(|(inst, span)| (inst.clone(), *span));
+    for id in body.block_ids() {
+        let block = body.block(id);
+        let calls = body.insts_of(id).iter().zip(body.spans_of(id)).map(|(inst, span)| (inst.clone(), *span));
         let term = match &block.term {
             tx0_ir::Terminator::Call { call, .. } => Some((Inst::Call(call.clone()), block.term_span)),
             _ => None,
@@ -150,7 +154,7 @@ fn borrowed(body: &Body, held: Mutex, unlock: &str) -> bool {
         for (inst, span) in calls.chain(term) {
             if let Inst::Intrinsic { name, args, .. } = &inst
                 && body.symbol(*name).strip_prefix("go.method.") == Some(unlock)
-                && args.first().is_some_and(|r| mutex(body, *r) == held)
+                && body.list(*args).first().is_some_and(|r| mutex(body, *r) == held)
             {
                 return true;
             }
@@ -194,7 +198,7 @@ fn defers_unlock(function: tx0_syntax::SyntaxNode<'_>, name: &str, unlock: &str)
 }
 
 /// Whether an instruction unlocks the mutex, or defers that.
-fn releases(body: &Body, inst: &Inst, held: Mutex, unlock: &str) -> bool {
+fn releases(body: &Body, inst: &Inst<Pooled>, held: Mutex, unlock: &str) -> bool {
     match inst {
         Inst::Call(call) => matches!(
             call.callee,
@@ -202,7 +206,7 @@ fn releases(body: &Body, inst: &Inst, held: Mutex, unlock: &str) -> bool {
         ),
         Inst::Intrinsic { name, args, .. } => {
             body.symbol(*name).strip_prefix("go.method.") == Some(unlock)
-                && args.first().is_some_and(|r| mutex(body, *r) == held)
+                && body.list(*args).first().is_some_and(|r| mutex(body, *r) == held)
         }
         _ => false,
     }

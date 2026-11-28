@@ -66,7 +66,9 @@ fn element(g: &mut Gen, out: &mut String, depth: u32) -> usize {
     out.push('<');
     out.push_str(name);
     for attr in ["id", "kind"].iter().take(g.int_in(0..=2usize)) {
-        out.push_str(&format!(" {attr}=\"v\""));
+        out.push(' ');
+        out.push_str(attr);
+        out.push_str("=\"v\"");
     }
     if g.ratio(1, 4) {
         out.push_str("/>");

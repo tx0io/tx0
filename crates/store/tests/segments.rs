@@ -2,7 +2,6 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Barrier};
@@ -39,7 +38,8 @@ fn content(i: usize) -> Vec<u8> {
 fn files(root: &Path) -> Vec<PathBuf> {
     let mut out = Vec::new();
     for dir in ["segments", "marks"] {
-        for item in fs::read_dir(root.join(dir)).unwrap() {
+        let Ok(items) = fs::read_dir(root.join(dir)) else { continue };
+        for item in items {
             out.push(Path::new(dir).join(item.unwrap().file_name()));
         }
     }
@@ -131,16 +131,47 @@ fn objects_survive_reopen_across_segments() {
 }
 
 #[test]
-fn a_second_writer_is_refused() {
+fn writers_share_a_store() {
     let dir = TempDir::new();
-    let first = SegmentStore::open(dir.path(), Config::default()).unwrap();
-    let error = SegmentStore::open(dir.path(), Config::default()).unwrap_err();
-    assert_eq!(error.kind(), ErrorKind::WouldBlock);
-    // Readers need no lock.
+    let first = SegmentStore::open(dir.path(), config(4096)).unwrap();
+    let second = SegmentStore::open(dir.path(), config(4096)).unwrap();
+    let a: Vec<_> = (0..100).map(|i| first.put(&content(i)).unwrap()).collect();
+    let b: Vec<_> = (100..200).map(|i| second.put(&content(i)).unwrap()).collect();
+    assert!(a.iter().all(|name| first.contains(*name)) && b.iter().all(|name| second.contains(*name)));
+    // Each sees what the other wrote out once it looks again.
+    first.sync().unwrap();
+    second.sync().unwrap();
+    first.refresh().unwrap();
+    second.refresh().unwrap();
+    for (i, name) in a.iter().chain(&b).enumerate() {
+        assert_eq!(first.get(*name).unwrap(), Some(content(i)));
+        assert_eq!(second.get(*name).unwrap(), Some(content(i)));
+    }
     let reader = SegmentReader::open(dir.path()).unwrap();
-    drop(first);
-    let second = SegmentStore::open(dir.path(), Config::default()).unwrap();
-    drop((second, reader));
+    assert_eq!(reader.stats().objects, 200);
+    drop((first, second));
+    let store = SegmentStore::open(dir.path(), config(4096)).unwrap();
+    assert_eq!(store.stats().objects, 200);
+    // The next writer takes over a segment instead of starting one.
+    let segments = segment_files(dir.path(), "seg").len();
+    store.put(b"one more").unwrap();
+    assert_eq!(segment_files(dir.path(), "seg").len(), segments);
+}
+
+#[test]
+fn a_store_that_cannot_be_written_can_be_read() {
+    let dir = TempDir::new();
+    let names: Vec<_> = {
+        let store = SegmentStore::open(dir.path(), config(4096)).unwrap();
+        (0..50).map(|i| store.put(&content(i)).unwrap()).collect()
+    };
+    let missing = SegmentReader::open(&dir.path().join("nowhere")).unwrap();
+    assert_eq!(missing.stats(), tx0_store::Stats::default());
+    assert!(!dir.path().join("nowhere").exists(), "a reader creates nothing");
+    let reader = SegmentReader::open(dir.path()).unwrap();
+    for (i, name) in names.iter().enumerate() {
+        assert_eq!(reader.get(*name).unwrap(), Some(content(i)));
+    }
 }
 
 /// The model: exactly the objects the store holds, and what is pinned.
@@ -228,6 +259,8 @@ fn random_operations_match_a_model() {
                 }
                 95..98 => store.sync().unwrap(),
                 _ => {
+                    // Others see what a handle wrote out.
+                    store.sync().unwrap();
                     let reader = SegmentReader::open(dir.path()).unwrap();
                     for (name, bytes) in &model.objects {
                         assert_eq!(reader.get(*name).unwrap().as_ref(), Some(bytes));
@@ -256,7 +289,9 @@ fn small_store(dir: &Path, rng: &mut Rng, objects: usize) -> BTreeMap<Fingerprin
 }
 
 /// Opens a damaged copy and checks it: nothing wrong is returned, and the store keeps
-/// working and keeps what it has across a reopen. Returns the names present after opening.
+/// working and keeps what it has across a reopen. Writing repairs what it can, such as a
+/// segment whose sidecar was cut, so objects may come back, but none goes. Returns the names
+/// present after the reopen.
 fn open_damaged(root: &Path, known: &BTreeMap<Fingerprint, Vec<u8>>) -> BTreeSet<Fingerprint> {
     let reader = SegmentReader::open(root).unwrap();
     for (name, bytes) in known {
@@ -269,10 +304,14 @@ fn open_damaged(root: &Path, known: &BTreeMap<Fingerprint, Vec<u8>>) -> BTreeSet
     let extra = store.put(b"written after the damage").unwrap();
     drop(store);
     let store = SegmentStore::open(root, config(400)).unwrap();
-    assert_eq!(present(&store, known), found, "objects changed across a clean reopen");
+    let after = present(&store, known);
+    assert!(found.is_subset(&after), "objects were lost across a clean reopen");
     assert!(store.contains(extra));
+    drop(store);
+    let store = SegmentStore::open(root, config(400)).unwrap();
+    assert_eq!(present(&store, known), after, "objects changed across a second reopen");
     drop(reader);
-    found
+    after
 }
 
 #[test]
@@ -336,29 +375,44 @@ fn random_damage_never_returns_wrong_data() {
 }
 
 #[test]
-fn damaged_index_files_fall_back_to_scanning() {
+fn damaged_runs_fall_back_to_scanning_and_are_rebuilt() {
     let dir = TempDir::new();
     let root = dir.path();
-    let known = small_store(root, &mut Rng::new(3), 40);
-    let indexes = segment_files(root, "idx");
-    assert!(indexes.len() >= 3);
-    let pristine: Vec<Vec<u8>> = indexes.iter().map(|p| fs::read(p).unwrap()).collect();
+    let known = small_store(root, &mut Rng::new(3), 200);
+    let runs = segment_files(root, "idx");
+    assert!(runs.len() >= 3, "{runs:?}");
+    let pristine: Vec<Vec<u8>> = runs.iter().map(|p| fs::read(p).unwrap()).collect();
 
-    fs::remove_file(&indexes[0]).unwrap();
-    fs::write(&indexes[1], b"not an index").unwrap();
-    // A valid index file under the wrong name.
-    fs::write(&indexes[2], &pristine[0]).unwrap();
-    let mut flipped = pristine[2].clone();
-    flipped[30] ^= 4;
-    if let Some(index) = indexes.get(3) {
-        fs::write(index, &flipped).unwrap();
+    fs::remove_file(&runs[0]).unwrap();
+    fs::write(&runs[1], b"not a run").unwrap();
+    // A valid run under the wrong name.
+    fs::write(&runs[2], &pristine[0]).unwrap();
+    if let Some(run) = runs.get(3) {
+        // Damage an entry's name: that object is a miss until the run is rebuilt.
+        let mut flipped = pristine[3].clone();
+        flipped[24 + 24 + 3] ^= 4;
+        fs::write(run, &flipped).unwrap();
     }
 
+    // Segments without a usable run are scanned.
+    let reader = SegmentReader::open(root).unwrap();
+    assert!(present_in(&reader, &known).len() >= known.len() - 1);
     let store = SegmentStore::open(root, config(400)).unwrap();
+    store.verify().unwrap();
     assert_eq!(present(&store, &known).len(), known.len());
     drop(store);
-    let rebuilt: Vec<Vec<u8>> = indexes.iter().map(|p| fs::read(p).unwrap()).collect();
-    assert_eq!(rebuilt, pristine, "the writer rebuilds damaged index files");
+    let store = SegmentStore::open(root, config(400)).unwrap();
+    assert_eq!(present(&store, &known).len(), known.len());
+    let runs = segment_files(root, "idx");
+    assert!(runs.len() <= 6, "runs are merged: {runs:?}");
+}
+
+fn present_in(reader: &SegmentReader, known: &BTreeMap<Fingerprint, Vec<u8>>) -> BTreeSet<Fingerprint> {
+    known
+        .iter()
+        .filter(|(name, bytes)| reader.get(**name).unwrap().inspect(|got| assert_eq!(got, *bytes)).is_some())
+        .map(|(name, _)| *name)
+        .collect()
 }
 
 #[test]
@@ -367,6 +421,7 @@ fn damaged_records_are_misses_and_can_be_stored_again() {
     let root = dir.path();
     let store = SegmentStore::open(root, config(1 << 20)).unwrap();
     let names: Vec<_> = (0..3).map(|i| store.put(&content(i)).unwrap()).collect();
+    store.sync().unwrap();
     let segment = segment_files(root, "seg").pop().unwrap();
     let mut bytes = fs::read(&segment).unwrap();
     // The payload of the second record.
@@ -443,10 +498,10 @@ fn collection_respects_pins_and_budget() {
         let found = present(&store, &known);
         assert!(pinned.is_subset(&found), "a pinned object was collected");
         // What exceeds the budget is the active segment and the pinned objects.
-        let pinned_bytes: u64 = pinned.iter().map(|name| 56 + 40 + known[name].len() as u64).sum();
-        // Per segment: header, index file framing, and the space a record too large to fit
+        let pinned_bytes: u64 = pinned.iter().map(|name| 56 + 48 + known[name].len() as u64).sum();
+        // Per segment: header, run framing, and the space a record too large to fit
         // leaves unused.
-        let slack = 2 * segment_size + (16 + 60 + 356) * store.stats().segments;
+        let slack = 2 * segment_size + (16 + 80 + 356) * store.stats().segments;
         assert!(store.stats().bytes <= budget.max(pinned_bytes + slack), "seed {seed}: {:?}", store.stats());
     });
 }
@@ -478,6 +533,7 @@ fn reads_through_a_reader_count_for_collection() {
     let dir = TempDir::new();
     let store = SegmentStore::open(dir.path(), config(4096)).unwrap();
     let names: Vec<_> = (0..200).map(|i| store.put(&content(i)).unwrap()).collect();
+    store.sync().unwrap();
     let reader = SegmentReader::open(dir.path()).unwrap();
     for name in names.iter().step_by(3) {
         assert!(reader.get(*name).unwrap().is_some());
@@ -500,6 +556,7 @@ fn a_reader_follows_the_writer() {
             names.push((i, store.put(&content(i)).unwrap()));
         }
         assert!(!reader.contains(names.last().unwrap().1));
+        store.sync().unwrap();
         reader.refresh().unwrap();
         for &(i, name) in &names {
             assert_eq!(reader.get(name).unwrap(), Some(content(i)));
@@ -596,6 +653,87 @@ fn concurrent_readers_see_correct_objects_while_a_writer_collects() {
     }
 }
 
+/// Several handles write, read, seal, merge, collect and reopen at once, each in its own
+/// thread. No read returns wrong bytes, and without collections nothing written is lost.
+#[test]
+fn concurrent_writers_never_return_wrong_bytes_and_lose_nothing_uncollected() {
+    for_each_seed(cases(12), |seed| {
+        let mut rng = Rng::new(seed);
+        let dir = TempDir::new();
+        let threads = 2 + rng.index(3);
+        let collecting = rng.chance(1, 2);
+        let segment_size = *rng.pick(&[600, 2000, 8000]);
+        let start = Arc::new(Barrier::new(threads));
+        // Objects are numbered: thread t writes t, t + threads, t + 2 * threads, ...
+        let written = Arc::new(AtomicUsize::new(0));
+        let handles: Vec<_> = (0..threads)
+            .map(|t| {
+                let (root, start, written) =
+                    (dir.path().to_owned(), Arc::clone(&start), Arc::clone(&written));
+                let mut rng = Rng::new(seed * 31 + t as u64);
+                thread::spawn(move || {
+                    let mut store = SegmentStore::open(&root, config(segment_size)).unwrap();
+                    let mut mine = Vec::new();
+                    start.wait();
+                    for step in 0..150 {
+                        match rng.below(100) {
+                            0..50 => {
+                                let i = t + threads * step;
+                                assert_eq!(store.put(&content(i)).unwrap(), Store::name_of(&content(i)));
+                                mine.push(i);
+                                written.fetch_max(i + 1, Ordering::Relaxed);
+                            }
+                            50..80 => {
+                                let i = rng.index(written.load(Ordering::Relaxed).max(1));
+                                if let Some(bytes) = store.get(Store::name_of(&content(i))).unwrap() {
+                                    assert_eq!(bytes, content(i), "wrong bytes for object {i}");
+                                }
+                            }
+                            80..86 => store.sync().unwrap(),
+                            86..92 => store.refresh().unwrap(),
+                            92..95 if collecting => {
+                                store.collect(store.stats().bytes / 2).unwrap();
+                            }
+                            95..98 => {
+                                drop(store);
+                                store = SegmentStore::open(&root, config(segment_size)).unwrap();
+                            }
+                            _ => {
+                                if let Some(&i) = mine.last() {
+                                    assert!(collecting || store.contains(Store::name_of(&content(i))));
+                                }
+                            }
+                        }
+                    }
+                    mine
+                })
+            })
+            .collect();
+        let mine: Vec<usize> = handles.into_iter().flat_map(|h| h.join().unwrap()).collect();
+        let store = SegmentStore::open(dir.path(), config(segment_size)).unwrap();
+        let mut present = 0;
+        for &i in &mine {
+            match store.get(Store::name_of(&content(i))).unwrap() {
+                Some(bytes) => {
+                    assert_eq!(bytes, content(i));
+                    present += 1;
+                }
+                None => assert!(collecting, "seed {seed}: object {i} was lost"),
+            }
+        }
+        // Equal contents are one object.
+        let distinct: BTreeSet<_> = mine.iter().map(|&i| Store::name_of(&content(i))).collect();
+        assert!(store.stats().objects <= distinct.len() as u64);
+        if !collecting {
+            assert_eq!(store.stats().objects, distinct.len() as u64);
+        }
+        store.verify().unwrap();
+        let after =
+            mine.iter().filter(|&&i| store.get(Store::name_of(&content(i))).unwrap().is_some()).count();
+        assert_eq!(after, present, "maintenance changed what is present");
+    });
+}
+
 /// A record in the segment format, as the writer would encode it.
 fn encode_record(name: Fingerprint, payload: &[u8]) -> Vec<u8> {
     let len = (payload.len() as u64).to_le_bytes();
@@ -628,6 +766,7 @@ fn recovery_never_rewrites_what_a_reader_has_read() {
     payload.extend_from_slice(&encode_record(Store::name_of(b"good"), b"evil"));
     let store = SegmentStore::open(root, config(1 << 20)).unwrap();
     let name = store.put(&payload).unwrap();
+    store.sync().unwrap();
 
     reader.refresh().unwrap();
     assert_eq!(reader.get(Store::name_of(b"good")).unwrap(), None);
@@ -646,9 +785,14 @@ fn collection_keeps_pinned_objects_after_damage_while_open() {
     for name in &names {
         store.pin(*name);
     }
-    // The oldest segment loses its index file and its first record.
+    // The oldest segment loses its run and its first record.
     let oldest = segment_files(root, "seg").remove(0);
-    fs::remove_file(oldest.with_extension("idx")).unwrap();
+    let stem = oldest.file_stem().unwrap().to_str().unwrap().to_owned();
+    let run = segment_files(root, "idx")
+        .into_iter()
+        .find(|p| p.file_name().unwrap().to_str().unwrap().starts_with(&stem))
+        .unwrap();
+    fs::remove_file(run).unwrap();
     let mut bytes = fs::read(&oldest).unwrap();
     bytes[16 + 40] ^= 1;
     fs::write(&oldest, &bytes).unwrap();

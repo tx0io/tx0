@@ -36,6 +36,7 @@ pub fn pack_with(rules: Vec<Box<dyn Rule>>) -> LanguagePack {
         skips,
         generated,
         rules,
+        summarize: None,
     }
 }
 

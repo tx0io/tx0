@@ -1,6 +1,6 @@
 //! `tx0 check`, and the checking that the other commands and the servers share with it.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::Write as _;
 use std::fs;
 use std::io::Write;
@@ -10,10 +10,10 @@ use std::thread;
 use tx0_check::{Checker, Report, Request};
 use tx0_config::{Config, ParamValue, Reason, Tier, resolve_rule};
 use tx0_diagnostics::suppress::Baseline;
-use tx0_diagnostics::{Finding, IdError, finding_ids};
+use tx0_diagnostics::{Finding, IdError, Position, Positions, finding_ids};
 use tx0_json::Value;
 use tx0_rule::FileReport;
-use tx0_store::{Config as StoreConfig, SegmentStore};
+use tx0_store::{Cache, Config as StoreConfig};
 
 use crate::changes::Base;
 use crate::report::{self, Options};
@@ -26,6 +26,16 @@ pub(crate) const BASELINE_FILE: &str = "tx0-baseline.txt";
 
 /// The packs and rules that ship with tx0.
 pub(crate) fn checker() -> Checker {
+    Checker::new(packs()).with_environment("c", tx0_c_rules::environment)
+}
+
+/// The packs and rules that ship with tx0, for a server that checks the same files again
+/// and again: analyses are kept in memory up to this many bytes.
+pub(crate) fn server_checker() -> Checker {
+    Checker::with_memory(packs(), SERVER_MEMORY)
+}
+
+fn packs() -> Vec<tx0_rule::LanguagePack> {
     let mut packs = vec![
         tx0_go_rules::pack(),
         tx0_python_rules::pack(),
@@ -36,16 +46,81 @@ pub(crate) fn checker() -> Checker {
     ];
     packs.extend(tx0_ts_rules::packs());
     packs.extend(tx0_css_rules::packs());
-    Checker::new(packs)
+    packs
 }
 
-/// A tree with its configuration and, when no other process holds it, the cache.
+/// What a long-running server keeps of analyses in memory, at most.
+const SERVER_MEMORY: usize = 64 << 20;
+
+/// The store of the cache, if it is used: written where possible, read where the directory
+/// cannot be written, and absent where it cannot be read or `--no-cache` says so.
+pub(crate) fn open_cache(context: &Context) -> Option<Cache> {
+    if context.no_cache {
+        return None;
+    }
+    Cache::open(&context.cache.join("store"), store_config(context))
+}
+
+fn store_config(context: &Context) -> StoreConfig {
+    let default = StoreConfig::default();
+    StoreConfig { budget: context.cache_budget.unwrap_or(default.budget), ..default }
+}
+
+/// `tx0 cache stats`: where the cache is and how large.
+pub(crate) fn cache_stats(context: &Context) -> String {
+    let dir = context.cache.join("store");
+    let stats = tx0_store::SegmentReader::open(&dir).map(|r| r.stats()).unwrap_or_default();
+    format!(
+        "{}\n{} objects in {} segments, {} of {}\n",
+        context.cache.display(),
+        stats.objects,
+        stats.segments,
+        human_size(stats.bytes),
+        human_size(store_config(context).budget),
+    )
+}
+
+/// `tx0 cache prune`: shrinks the store to the budget, keeping what was read since its
+/// segments were written, and removes what crashes left behind.
+pub(crate) fn cache_prune(context: &Context, budget: Option<u64>, out: &mut dyn Write) -> Result<(), Error> {
+    let dir = context.cache.join("store");
+    let io = |e| Error::Io(dir.clone(), e);
+    let store = tx0_store::SegmentStore::open(&dir, store_config(context)).map_err(io)?;
+    let before = store.stats();
+    let budget = budget.unwrap_or(store_config(context).budget);
+    store.verify().map_err(io)?;
+    let collected = store.collect(budget).map_err(io)?;
+    let after = store.stats();
+    writeln!(
+        out,
+        "{} -> {}: removed {} segments and {} objects, kept {} that were used",
+        human_size(before.bytes),
+        human_size(after.bytes),
+        collected.segments,
+        collected.dropped,
+        collected.kept
+    )
+    .map_err(|e| Error::Io(PathBuf::from("<output>"), e))
+}
+
+fn human_size(bytes: u64) -> String {
+    #[allow(clippy::cast_precision_loss)]
+    let value = bytes as f64;
+    match bytes {
+        0..1024 => format!("{bytes} B"),
+        1024..1_048_576 => format!("{:.1} KiB", value / 1024.0),
+        1_048_576..1_073_741_824 => format!("{:.1} MiB", value / 1_048_576.0),
+        _ => format!("{:.1} GiB", value / 1_073_741_824.0),
+    }
+}
+
+/// A tree with its configuration and the cache.
 pub(crate) struct Tree<'a> {
     pub(crate) root: PathBuf,
     pub(crate) config: Config,
     pub(crate) checker: &'a Checker,
     pub(crate) context: &'a Context,
-    cache: Option<SegmentStore>,
+    cache: Option<Cache>,
 }
 
 impl<'a> Tree<'a> {
@@ -61,8 +136,7 @@ impl<'a> Tree<'a> {
             config.tier = tier;
             config.tier_at = None;
         }
-        // One process at a time may write the cache. If another holds it, check without it.
-        let cache = SegmentStore::open(&context.cache.join("store"), StoreConfig::default()).ok();
+        let cache = open_cache(context);
         Ok(Self { root: root.to_owned(), config, checker, context, cache })
     }
 
@@ -96,28 +170,41 @@ impl<'a> Tree<'a> {
         let mut report = timed(self.context, "check", || self.checker.check(&self.request(files)))
             .map_err(|e| Error::Io(self.root.clone(), e))?;
         report.findings.extend(crate::quality::duplicate_findings(self, index.entries(), scope)?);
-        tx0_diagnostics::sort_findings(&mut report.findings);
-        self.sync();
-        let mut all = report.findings.clone();
-        all.extend(report.problems.iter().cloned());
-        tx0_diagnostics::sort_findings(&mut all);
-        let paths: BTreeSet<&str> = all.iter().map(|f| f.path.as_str()).collect();
-        // A text is kept only if it is the one the findings were made from: a file that has
-        // changed since would put their spans in the wrong places.
-        let mut texts = BTreeMap::new();
-        let mut changed = BTreeSet::new();
-        for path in paths {
-            let Ok(bytes) = fs::read(self.root.join(path)) else { continue };
-            if report.contents.get(path) != Some(&tx0_check::content_fingerprint(&bytes)) {
-                changed.insert(path.to_owned());
-                continue;
-            }
-            if let Ok(text) = String::from_utf8(bytes) {
-                texts.insert(path.to_owned(), text);
-            }
+        if self.context.timings && report.second_phase.files > 0 {
+            let s = report.second_phase;
+            eprintln!(
+                "second phase: {} files, {} types, {} KiB; summaries {} extracted, {} cached, {} parsed again; \
+                 {} files checked, {} reused",
+                s.files,
+                s.types,
+                s.bytes / 1024,
+                s.extracted,
+                s.cached,
+                s.reparsed,
+                s.rechecked,
+                s.reused
+            );
         }
-        let ids = finding_ids(&all);
-        Ok(Checked { report, all, ids, texts, changed, scope: scope.to_vec(), since: None })
+        timed(self.context, "sync cache", || self.sync());
+        let all = timed(self.context, "merge findings", || {
+            let mut all = std::mem::take(&mut report.findings);
+            all.append(&mut report.problems);
+            tx0_diagnostics::sort_findings(&mut all);
+            all
+        });
+        let ids = timed(self.context, "finding ids", || finding_ids(&all));
+        let (positions, changed) =
+            timed(self.context, "find positions", || find_positions(&self.root, &all, &report.contents));
+        Ok(Checked {
+            report,
+            all,
+            ids,
+            root: self.root.clone(),
+            positions,
+            changed,
+            scope: scope.to_vec(),
+            since: None,
+        })
     }
 
     /// Checks `text` as the content of `path`, through the cache.
@@ -126,7 +213,7 @@ impl<'a> Tree<'a> {
     }
 
     /// The cache, when this process holds it.
-    pub(crate) fn cache(&self) -> Option<&SegmentStore> {
+    pub(crate) fn cache(&self) -> Option<&Cache> {
         self.cache.as_ref()
     }
 
@@ -138,15 +225,126 @@ impl<'a> Tree<'a> {
     }
 }
 
-/// Everything a check of a tree produced, with the texts of the files that have findings.
+/// Positions of the offsets that findings use, by path, each table sorted by offset.
+type PositionTables = HashMap<String, Vec<(u32, Position)>>;
+
+/// Threads that read files to find positions.
+const POSITION_THREADS: usize = 4;
+
+/// Reads the files with findings on all cores, once, and keeps of each only the positions of
+/// the offsets its findings use. Outputs that need lines and columns but no excerpts then
+/// need no texts, and none is held longer than it takes to find them.
+fn find_positions(
+    root: &Path,
+    findings: &[Finding],
+    contents: &BTreeMap<String, tx0_fingerprint::Fingerprint>,
+) -> (PositionTables, BTreeSet<String>) {
+    // Findings are sorted by path: one group per file.
+    let mut groups: Vec<(&str, Vec<u32>)> = Vec::new();
+    for finding in findings {
+        if groups.last().is_none_or(|(path, _)| *path != finding.path) {
+            groups.push((&finding.path, Vec::new()));
+        }
+        groups.last_mut().expect("pushed above").1.extend(tx0_diagnostics::offsets_of(finding));
+    }
+    // Each thread holds one file at a time, in a buffer it reuses; a few threads keep up with
+    // the disk, and the largest files of a tree stay out of memory but for a few at once.
+    let threads = thread::available_parallelism().map_or(1, usize::from).min(POSITION_THREADS);
+    let threads = threads.min(groups.len().div_ceil(64)).max(1);
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    thread::scope(|scope| {
+        let workers: Vec<_> = (0..threads)
+            .map(|_| {
+                scope.spawn(|| {
+                    let mut found = Vec::new();
+                    let mut buffer = Vec::new();
+                    while let Some((path, offsets)) =
+                        groups.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
+                    {
+                        buffer.clear();
+                        let read = fs::File::open(root.join(path))
+                            .and_then(|mut file| std::io::Read::read_to_end(&mut file, &mut buffer));
+                        if read.is_err() {
+                            continue;
+                        }
+                        if contents.get(*path) != Some(&tx0_check::content_fingerprint(&buffer)) {
+                            found.push(((*path).to_owned(), None));
+                            continue;
+                        }
+                        let Ok(text) = std::str::from_utf8(&buffer) else { continue };
+                        found.push(((*path).to_owned(), Some(tx0_diagnostics::positions_of(text, offsets))));
+                        if buffer.capacity() > 16 << 20 {
+                            buffer = Vec::new();
+                        }
+                    }
+                    found
+                })
+            })
+            .collect();
+        let mut tables = PositionTables::new();
+        let mut changed = BTreeSet::new();
+        for (path, table) in workers.into_iter().flat_map(|w| w.join().expect("reading threads do not panic"))
+        {
+            match table {
+                Some(table) => {
+                    tables.insert(path, table);
+                }
+                None => {
+                    changed.insert(path);
+                }
+            }
+        }
+        (tables, changed)
+    })
+}
+
+/// The texts of the files of a tree, read when asked for. Outputs ask for one file at a time,
+/// so a check with findings in every file does not hold every file. Positions come from the
+/// tables made after the check.
+#[derive(Debug)]
+pub(crate) struct FileTexts<'a> {
+    root: &'a Path,
+    positions: &'a PositionTables,
+    contents: &'a BTreeMap<String, tx0_fingerprint::Fingerprint>,
+}
+
+impl tx0_diagnostics::SourceTexts for FileTexts<'_> {
+    fn text(&self, path: &str) -> Option<std::borrow::Cow<'_, str>> {
+        read_unchanged(self.root, path, self.contents).map(std::borrow::Cow::Owned)
+    }
+
+    fn positions(&self, path: &str) -> Option<Positions<'_>> {
+        self.positions.get(path).map(|table| Positions::Table(table))
+    }
+}
+
+/// The text of the file at `path` below `root`, if it is still the one with the fingerprint
+/// the check recorded in `contents`.
+fn read_unchanged(
+    root: &Path,
+    path: &str,
+    contents: &BTreeMap<String, tx0_fingerprint::Fingerprint>,
+) -> Option<String> {
+    let bytes = fs::read(root.join(path)).ok()?;
+    if contents.get(path) != Some(&tx0_check::content_fingerprint(&bytes)) {
+        return None;
+    }
+    String::from_utf8(bytes).ok()
+}
+
+/// Everything a check of a tree produced. The texts of files are read again when an output
+/// needs them, rather than held.
 pub(crate) struct Checked {
+    /// The counts and file lists of the check; its findings and problems are in `all`.
     pub(crate) report: Report,
     /// Findings and problems with suppressions, sorted.
     pub(crate) all: Vec<Finding>,
     /// The id of each finding of `all`.
     pub(crate) ids: Vec<String>,
-    pub(crate) texts: BTreeMap<String, String>,
-    /// Files with findings that changed after they were checked, whose texts are not kept.
+    root: PathBuf,
+    positions: PositionTables,
+    /// Files with findings that changed after they were checked: their spans would point to
+    /// the wrong places, so their texts are not used.
     pub(crate) changed: BTreeSet<String>,
     /// What was checked; empty for the whole tree.
     pub(crate) scope: Vec<String>,
@@ -156,8 +354,20 @@ pub(crate) struct Checked {
 }
 
 impl Checked {
-    pub(crate) fn sources(&self) -> tx0_diagnostics::Sources<'_> {
-        self.texts.iter().map(|(p, t)| (p.as_str(), t.as_str())).collect()
+    pub(crate) fn sources(&self) -> FileTexts<'_> {
+        FileTexts { root: &self.root, positions: &self.positions, contents: &self.report.contents }
+    }
+
+    /// The text of a file of the tree, read now; empty if it cannot be read or is no longer
+    /// the text the findings were made from.
+    pub(crate) fn text(&self, path: &str) -> String {
+        self.unchanged_text(path).unwrap_or_default()
+    }
+
+    /// The text of a file of the tree, read now, if it is still the one the findings were
+    /// made from.
+    pub(crate) fn unchanged_text(&self, path: &str) -> Option<String> {
+        read_unchanged(&self.root, path, &self.report.contents)
     }
 
     /// Whether a path was part of this check.
@@ -196,9 +406,10 @@ pub(crate) fn run(
     let rules = checker();
     let tree = Tree::open(&target.root, &rules, context, options.tier)?;
     let checked = report::check(&tree, &target.scope, options)?;
-    let outcome = report::select(&tree, &checked, options)?;
-    let rendered = report::render(&tree, &checked, &outcome, options.format);
-    out.write_all(rendered.as_bytes()).map_err(|e| Error::Io(PathBuf::from("<output>"), e))?;
+    let outcome = timed(context, "select", || report::select(&tree, &checked, options))?;
+    let rendered = timed(context, "render", || report::render(&tree, &checked, &outcome, options.format));
+    timed(context, "write", || out.write_all(rendered.as_bytes()))
+        .map_err(|e| Error::Io(PathBuf::from("<output>"), e))?;
     if outcome.summary.passed() { Ok(()) } else { Err(Error::Gate(outcome.summary.gate.unwrap_or_default())) }
 }
 

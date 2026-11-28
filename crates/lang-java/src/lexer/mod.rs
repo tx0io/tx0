@@ -14,7 +14,7 @@ mod escapes;
 mod literals;
 mod unicode;
 
-use tx0_syntax::{Lexed, SyntaxKind, TokenSet, TriviaClass};
+use tx0_syntax::{Lexed, SyntaxKind, TokenSet, TriviaClass, scratch};
 
 use self::chars::{decode, is_ascii_part, is_java_part, is_java_start};
 use self::escapes::Source;
@@ -41,6 +41,20 @@ pub(crate) struct Tokens {
     pub(crate) unbalanced: bool,
 }
 
+impl Tokens {
+    /// Empty tables in buffers the thread kept from the last file.
+    fn from_scratch() -> Self {
+        Self { kinds: scratch::take(), flags: scratch::take(), closers: scratch::take(), unbalanced: false }
+    }
+
+    /// Gives the buffers back to the thread for the next file.
+    pub(crate) fn recycle(self) {
+        scratch::give(self.kinds);
+        scratch::give(self.flags);
+        scratch::give(self.closers);
+    }
+}
+
 /// Lexes `text`.
 pub(crate) fn lex(text: &[u8]) -> (Lexed, Tokens) {
     let out = Lexed::new(text);
@@ -50,7 +64,7 @@ pub(crate) fn lex(text: &[u8]) -> (Lexed, Tokens) {
         source: &source,
         pos: 0,
         out,
-        tokens: Tokens::default(),
+        tokens: Tokens::from_scratch(),
         brackets: Vec::new(),
         angles: Vec::new(),
         angle_parens: 0,

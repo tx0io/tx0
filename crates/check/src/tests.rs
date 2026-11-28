@@ -79,8 +79,8 @@ fn analysis(g: &mut Gen) -> Analysis {
 fn analyses_survive_the_cache_encoding() {
     check("analyses_survive_the_cache_encoding", 200, |g| {
         let analysis = g.draw(analysis);
-        let json = encode::analysis(&analysis);
-        assert_eq!(encode::decode(&json), Some(analysis));
+        let bytes = encode::analysis(&analysis);
+        assert_eq!(encode::decode(&bytes), Some(analysis));
     });
 }
 
@@ -88,16 +88,24 @@ fn analyses_survive_the_cache_encoding() {
 fn damaged_entries_are_analysed_again() {
     check("damaged_entries_are_analysed_again", 200, |g| {
         let analysis = g.draw(analysis);
-        let json = encode::analysis(&analysis);
-        let cut = g.draw(|g| g.int_in(0..=json.len().saturating_sub(1)));
-        if let Some(prefix) = json.get(..cut) {
-            assert_eq!(encode::decode(prefix), None, "a prefix is never a whole entry");
+        let bytes = encode::analysis(&analysis);
+        let cut = g.draw(|g| g.int_in(0..=bytes.len() - 1));
+        assert_eq!(encode::decode(&bytes[..cut]), None, "a prefix is never a whole entry");
+        let mut longer = bytes.clone();
+        longer.push(0);
+        assert_eq!(encode::decode(&longer), None, "nothing may follow an entry");
+        // A changed byte gives another valid entry or none, and never a panic.
+        let mut changed = bytes;
+        let at = g.draw(|g| g.int_in(0..=changed.len() - 1));
+        changed[at] ^= g.draw(|g| g.int_in(1..=255u8));
+        if let Some(other) = encode::decode(&changed) {
+            assert_eq!(encode::decode(&encode::analysis(&other)), Some(other));
         }
     });
 }
 
 #[test]
-fn entries_of_another_shape_are_rejected() {
+fn entries_of_another_format_are_rejected() {
     let good = encode::analysis(&Analysis {
         findings: vec![Finding {
             rule: "r".into(),
@@ -125,30 +133,28 @@ fn entries_of_another_shape_are_rejected() {
         syntax_errors: 0,
     });
     assert!(encode::decode(&good).is_some());
-    for (from, to) in [
-        ("\"severity\":\"warning\"", "\"severity\":\"fatal\""),
-        ("\"applicability\":\"safe\"", "\"applicability\":\"maybe\""),
-        ("\"span\":[1,2]", "\"span\":[2,1]"),
-        ("\"span\":[1,2]", "\"span\":[1]"),
-        ("\"span\":[1,2]", "\"span\":[1,4294967296]"),
-        ("\"kind\":\"expired\"", "\"kind\":\"forgotten\""),
-        ("\"until\":\"2026-01-02\"}", "\"until\":\"2026-1-2\"}"),
-        ("\"until\":\"2026-01-02\",", "\"until\":7,"),
-        ("\"reason\":\"why\"", "\"reason\":1"),
-        ("\"reach\":3", "\"reach\":-3"),
-        ("\"lines\":[0]", "\"lines\":[\"0\"]"),
-        ("\"identity\":\"0707", "\"identity\":\"zz07"),
-        ("\"syntax_errors\":0", "\"syntax_errors\":null"),
-        ("\"notes\":[]", "\"notes\":[1]"),
-        ("\"rules\":[\"a/b:c\"]", "\"rules\":\"a/b:c\""),
-    ] {
-        assert!(good.contains(from), "{from} in {good}");
-        let changed = good.replacen(from, to, 1);
-        assert_eq!(encode::decode(&changed), None, "{to}");
+    let mut other_version = good.clone();
+    other_version[4] += 1;
+    assert_eq!(encode::decode(&other_version), None);
+    let mut other_magic = good.clone();
+    other_magic[0] = b'{';
+    assert_eq!(encode::decode(&other_magic), None);
+    assert_eq!(encode::decode(b""), None);
+    assert_eq!(encode::decode(b"{\"findings\":[]}"), None);
+    // The strings come first: "r", "p", "m", "d", "a/b:c", "why". The finding follows
+    // them: rule 0, severity 1, path 1, span 1+1, message 2, no labels, no notes, a fix.
+    let finding = good.iter().position(|&b| b == b'y').unwrap() + 1 + 1;
+    assert_eq!(&good[finding..finding + 9], &[0, 1, 1, 1, 1, 2, 0, 0, 1]);
+    for (offset, value) in [(1, 3), (5, 9), (8, 2)] {
+        let mut changed = good.clone();
+        changed[finding + offset] = value;
+        assert_eq!(encode::decode(&changed), None, "byte {offset} = {value}");
     }
-    assert_eq!(encode::decode("[]"), None);
-    assert_eq!(encode::decode("{}"), None);
-    assert_eq!(encode::decode("not json"), None);
+    // A number written with more bytes than it needs is not the same entry.
+    let mut padded = good[..finding].to_vec();
+    padded.extend([0x80, 0x00]);
+    padded.extend(&good[finding + 1..]);
+    assert_eq!(encode::decode(&padded), None);
 }
 
 /// A rule that finds nothing, with a version of its own.
@@ -226,7 +232,7 @@ fn key(inputs: &Inputs) -> Fingerprint {
         tool_version: inputs.tool,
     };
     let facts: Vec<Option<String>> = inputs.facts.iter().map(|f| f.map(str::to_owned)).collect();
-    cache_key(&request, &pack, &entry.path, entry.content, rules_key(&rules), &facts)
+    cache_key(&request, &pack, &entry.path, entry.content, None, rules_key(&rules), &facts)
 }
 
 #[test]
@@ -303,10 +309,11 @@ fn a_text_is_checked_as_the_file_would_be() {
         threads: 1,
         tool_version: "test",
     };
-    let checker = crate::Checker::new(vec![tx0_go_rules::pack()]);
+    let checker = crate::Checker::with_memory(vec![tx0_go_rules::pack()], 1 << 20);
     let from_text = checker.check_text(&request, "main.go", text).unwrap();
     assert_eq!(from_text.findings.len(), 1);
-    // The analysis of the text is remembered under the key of a file with that content.
+    // A checker with memory remembers the analysis of the text under the key of a file with
+    // that content.
     let from_file = checker.check(&request).unwrap();
     assert_eq!((from_file.checked, from_file.cached), (1, 1));
     assert_eq!(from_text.findings, from_file.findings);
@@ -424,4 +431,21 @@ fn project_facts_come_from_the_nearest_file_up_to_the_root() {
     assert_eq!(facts("x.go"), [Some("1".to_owned()), None]);
     std::fs::remove_file(dir.path().join("version.txt")).unwrap();
     assert_eq!(facts("a/x.go"), [None, None], "nothing above the root is read");
+}
+
+#[test]
+fn memory_stays_within_its_budget_and_keeps_what_is_used() {
+    let memory = crate::Memory { budget: 1000, generations: std::sync::Mutex::default() };
+    let key = |i: u8| Fingerprint::from_bytes([i; 32]);
+    for i in 0..100 {
+        memory.insert(key(i), Analysis::default(), 100);
+        // The first one is used all the time, so it stays.
+        assert!(memory.get(key(0)).is_some(), "after {i}");
+        let g = memory.generations.lock().unwrap();
+        let held: usize = g.current.values().chain(g.previous.values()).map(|(_, w)| w).sum();
+        assert!(held <= 1000, "{held} bytes held");
+    }
+    assert!(memory.get(key(1)).is_none(), "an old entry was dropped");
+    memory.insert(key(200), Analysis::default(), 600);
+    assert!(memory.get(key(200)).is_none(), "an entry larger than half the budget is not kept");
 }
