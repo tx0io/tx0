@@ -1,13 +1,15 @@
 //! Questions about C# syntax that several rules ask.
 
 use tx0_csharp::kind::{
-    ACCESSOR, ACCESSOR_LIST, ANONYMOUS_METHOD, ARG, ARG_LIST, ARROW_BODY, ASSIGN_EXPR, ATTRIBUTE,
-    ATTRIBUTE_LIST, AWAIT_EXPR, BINARY_EXPR, BLOCK, CATCH_CLAUSE, CLASS_DECL, CONDITIONAL_ACCESS,
-    CONSTRUCTOR_DECL, CONVERSION_DECL, DESTRUCTOR_DECL, DO_STMT, ELEMENT_ACCESS, FOR_STMT, FOREACH_STMT,
-    IDENT, IMPLICIT_OBJECT_CREATION, INDEXER_DECL, INTERFACE_DECL, INVOCATION_EXPR, LAMBDA_EXPR, LITERAL,
-    LOCAL_FUNCTION, MEMBER_ACCESS, METHOD_DECL, MINUS2, MODIFIERS, NAME, NAME_REF, NAMED_TYPE,
-    OBJECT_CREATION, OPERATOR_DECL, PAREN_EXPR, PLUS2, POSTFIX_EXPR, PREFIX_EXPR, PROPERTY_DECL, RECORD_DECL,
-    STRING_LITERAL, STRUCT_DECL, THIS_EXPR, TYPE_ARGS, TYPE_BODY, WHILE_STMT,
+    ACCESSOR, ACCESSOR_LIST, AMP, ANONYMOUS_METHOD, ARG, ARG_LIST, ARROW_BODY, ASSIGN_EXPR, ATTRIBUTE,
+    ATTRIBUTE_LIST, AWAIT_EXPR, BINARY_EXPR, BLOCK, CASE_LABEL, CATCH_CLAUSE, CATCH_DECL, CLASS_DECL,
+    CONDITIONAL_ACCESS, CONSTRUCTOR_DECL, CONVERSION_DECL, DEFAULT_LABEL, DESTRUCTOR_DECL, DO_STMT,
+    ELEMENT_ACCESS, FALSE_KW, FOR_STMT, FOREACH_STMT, IDENT, IF_STMT, IMPLICIT_OBJECT_CREATION, IN_KW,
+    INDEXER_DECL, INT_LITERAL, INTERFACE_DECL, INVOCATION_EXPR, LAMBDA_EXPR, LITERAL, LOCAL_DECL,
+    LOCAL_FUNCTION, MEMBER_ACCESS, METHOD_DECL, MINUS, MINUS2, MODIFIERS, NAME, NAME_REF, NAMED_TYPE,
+    NULL_KW, OBJECT_CREATION, OPERATOR_DECL, OUT_KW, PARAM, PAREN_EXPR, PLUS2, POSTFIX_EXPR, PREFIX_EXPR,
+    PROPERTY_DECL, RECORD_DECL, REF_KW, SEMICOLON, STRING_LITERAL, STRUCT_DECL, THIS_EXPR, TRUE_KW,
+    TUPLE_EXPR, TYPE_ARGS, TYPE_BODY, USING_DIRECTIVE, VAR_DECLARATOR, WHILE_STMT,
 };
 use tx0_rule::{Context, Report};
 use tx0_syntax::{Element, SyntaxKind, SyntaxNode, SyntaxToken};
@@ -186,9 +188,45 @@ impl<'a> Call<'a> {
     }
 }
 
-/// The invocations in a file whose method has one of the given names.
-pub(crate) fn calls_named<'a>(cx: &Context<'a>, names: &'a [&'a str]) -> impl Iterator<Item = Call<'a>> + 'a {
-    cx.nodes_of(INVOCATION_EXPR).filter_map(Call::of).filter(move |c| names.iter().any(|n| c.named(n)))
+/// The invocations of a file by the name of their method, sorted by name and then by
+/// position, built once per file for [`calls_named`].
+struct CallIndex(Vec<(Vec<u8>, u32)>);
+
+/// The name of the method an invocation calls, as [`Call::of`] finds it.
+fn called_name(call: SyntaxNode<'_>) -> Option<&[u8]> {
+    let callee = call.first_child()?;
+    let kind = callee.kind();
+    let token = if kind == NAME_REF {
+        callee.child_token(IDENT)?
+    } else if kind == MEMBER_ACCESS || kind == CONDITIONAL_ACCESS {
+        callee.child_tokens().filter(|t| t.kind() == IDENT).last()?
+    } else {
+        return None;
+    };
+    Some(token.text())
+}
+
+/// The invocations in a file whose method has one of the given names, in text order.
+pub(crate) fn calls_named<'a>(cx: &Context<'a>, names: &[&str]) -> impl Iterator<Item = Call<'a>> + 'a {
+    let index = cx.shared(|tree| {
+        let mut calls: Vec<(Vec<u8>, u32)> = tree
+            .root()
+            .descendants()
+            .filter(|n| n.kind() == INVOCATION_EXPR)
+            .filter_map(|n| called_name(n).map(|name| (name.to_vec(), n.id().0)))
+            .collect();
+        calls.sort_unstable();
+        CallIndex(calls)
+    });
+    let mut ids: Vec<u32> = Vec::new();
+    for name in names {
+        let name = name.as_bytes();
+        let start = index.0.partition_point(|(n, _)| n.as_slice() < name);
+        ids.extend(index.0[start..].iter().take_while(|(n, _)| n.as_slice() == name).map(|(_, id)| *id));
+    }
+    ids.sort_unstable();
+    let tree = cx.tree();
+    ids.into_iter().filter_map(move |id| Call::of(tree.node(tx0_syntax::NodeId(id))))
 }
 
 /// Whether a node is part of a statement the parser had to recover around.
@@ -354,4 +392,216 @@ pub(crate) fn plain_path(expr: SyntaxNode<'_>) -> bool {
         k if k == ELEMENT_ACCESS => false,
         _ => false,
     }
+}
+
+/// The value of an integer literal, possibly negated: `42`, `0x7F`, `0b1010`, `1_000`, `-1`,
+/// with any `u` and `l` suffix.
+pub(crate) fn int_value(expr: SyntaxNode<'_>) -> Option<i128> {
+    let expr = unparen(expr);
+    if expr.kind() == PREFIX_EXPR {
+        if expr.first_token()?.kind() != MINUS {
+            return None;
+        }
+        return int_value(expr.first_child()?).map(|v| -v);
+    }
+    let token = if expr.kind() == LITERAL { expr.first_token()? } else { return None };
+    if token.kind() != INT_LITERAL {
+        return None;
+    }
+    let digits: String = String::from_utf8_lossy(token.text()).chars().filter(|&c| c != '_').collect();
+    let lower = digits.trim_end_matches(['u', 'U', 'l', 'L']).to_ascii_lowercase();
+    if let Some(hex) = lower.strip_prefix("0x") {
+        i128::from_str_radix(hex, 16).ok()
+    } else if let Some(bin) = lower.strip_prefix("0b") {
+        i128::from_str_radix(bin, 2).ok()
+    } else {
+        lower.parse().ok()
+    }
+}
+
+/// Whether an expression is the literal `true` or `false`, and which.
+pub(crate) fn bool_value(expr: SyntaxNode<'_>) -> Option<bool> {
+    let expr = unparen(expr);
+    if expr.kind() != LITERAL {
+        return None;
+    }
+    match expr.first_token()?.kind() {
+        k if k == TRUE_KW => Some(true),
+        k if k == FALSE_KW => Some(false),
+        _ => None,
+    }
+}
+
+/// Whether an expression is the literal `null`.
+pub(crate) fn is_null(expr: SyntaxNode<'_>) -> bool {
+    let expr = unparen(expr);
+    expr.kind() == LITERAL && expr.first_token().is_some_and(|t| t.kind() == NULL_KW)
+}
+
+/// The condition of an `if`, `while`, `do` or `for` statement.
+pub(crate) fn condition(stmt: SyntaxNode<'_>) -> Option<SyntaxNode<'_>> {
+    let kind = stmt.kind();
+    if kind == IF_STMT || kind == WHILE_STMT {
+        return stmt.first_child();
+    }
+    if kind == DO_STMT {
+        return stmt.children().last();
+    }
+    if kind == FOR_STMT {
+        let mut semicolons = 0;
+        for element in stmt.elements() {
+            match element {
+                Element::Token(t) if t.kind() == SEMICOLON => semicolons += 1,
+                Element::Node(n) if semicolons == 1 => return Some(n),
+                _ => {}
+            }
+        }
+    }
+    None
+}
+
+/// Whether a simple name refers to a local variable or a by-value parameter of the code
+/// around it, as far as the file shows: names of fields, `ref` and `out` parameters and
+/// names bound by patterns give `false`.
+pub(crate) fn is_local(name_ref: SyntaxNode<'_>) -> bool {
+    if name_ref.kind() != NAME_REF || name_ref.children().next().is_some() {
+        return false;
+    }
+    let Some(name) = name_ref.child_token(IDENT) else { return false };
+    let Some(decl) = crate::types::declaration(name_ref, name.text()) else { return false };
+    let Some(parent) = decl.parent() else { return false };
+    let kind = parent.kind();
+    if kind == VAR_DECLARATOR {
+        return parent.parent().is_some_and(|p| p.kind() == LOCAL_DECL);
+    }
+    if kind == PARAM {
+        let by_reference = |t: SyntaxToken<'_>| t.kind() == REF_KW || t.kind() == OUT_KW || t.kind() == IN_KW;
+        return !modifiers(parent).any(by_reference) && !parent.child_tokens().any(by_reference);
+    }
+    kind == FOREACH_STMT || kind == CATCH_DECL
+}
+
+/// Whether code in `scope` may change the variable `name`: assigns it, increments it, takes
+/// its address or passes it by `ref` or `out`.
+pub(crate) fn writes(scope: SyntaxNode<'_>, name: &[u8]) -> bool {
+    scope.descendants().filter(|n| n.kind() == NAME_REF && n.text() == name).any(|n| {
+        let mut node = n;
+        let mut parent = n.parent();
+        while let Some(p) = parent.filter(|p| p.kind() == PAREN_EXPR) {
+            node = p;
+            parent = p.parent();
+        }
+        let Some(parent) = parent else { return false };
+        let kind = parent.kind();
+        if kind == ASSIGN_EXPR {
+            return parent.first_child().is_some_and(|l| l.id() == node.id());
+        }
+        if kind == PREFIX_EXPR || kind == POSTFIX_EXPR {
+            return parent.child_tokens().any(|t| t.kind() == PLUS2 || t.kind() == MINUS2 || t.kind() == AMP);
+        }
+        if kind == ARG {
+            if parent.child_tokens().any(|t| t.kind() == REF_KW || t.kind() == OUT_KW) {
+                return true;
+            }
+            let tuple = parent.parent().filter(|p| p.kind() == TUPLE_EXPR);
+            return tuple.is_some_and(|t| {
+                t.parent().is_some_and(|a| {
+                    a.kind() == ASSIGN_EXPR && a.first_child().is_some_and(|l| l.id() == t.id())
+                })
+            });
+        }
+        false
+    })
+}
+
+/// Whether the file has a `using` directive for a namespace that starts with `prefix`, such
+/// as `Xunit` or `Microsoft.AspNetCore`.
+pub(crate) fn uses_namespace(cx: &Context<'_>, prefix: &str) -> bool {
+    let prefix = prefix.as_bytes();
+    cx.nodes_of(USING_DIRECTIVE).any(|u| {
+        u.children().any(|t| {
+            let text = t.text();
+            text.starts_with(prefix) && text.get(prefix.len()).is_none_or(|&b| b == b'.')
+        })
+    })
+}
+
+/// The attributes that mark a test method in xUnit, `NUnit` and `MSTest`.
+pub(crate) const TEST_ATTRIBUTES: [&str; 9] = [
+    "Fact",
+    "Theory",
+    "Test",
+    "TestCase",
+    "TestCaseSource",
+    "TestMethod",
+    "DataTestMethod",
+    "SkippableFact",
+    "SkippableTheory",
+];
+
+/// Whether a method is marked as a test.
+pub(crate) fn is_test_method(decl: SyntaxNode<'_>) -> bool {
+    decl.kind() == METHOD_DECL && attributes(decl).iter().any(|a| TEST_ATTRIBUTES.contains(&a.as_str()))
+}
+
+/// Whether the member, local function or lambda around a node is `async`.
+pub(crate) fn in_async(node: SyntaxNode<'_>) -> bool {
+    enclosing_body(node).is_some_and(|b| has_word_modifier(b, "async"))
+}
+
+/// Whether a plain name is mentioned anywhere in a node.
+pub(crate) fn mentions(node: SyntaxNode<'_>, name: &[u8]) -> bool {
+    node.descendants().any(|n| n.kind() == NAME_REF && n.text() == name)
+}
+
+/// The statements of a block or switch section, in order.
+pub(crate) fn statements(block: SyntaxNode<'_>) -> impl Iterator<Item = SyntaxNode<'_>> {
+    block.children().filter(|c| c.kind() != CASE_LABEL && c.kind() != DEFAULT_LABEL)
+}
+
+/// The hashes of the identifiers of the file, one per occurrence and sorted, built once per
+/// file and shared by the rules that ask whether a name is used anywhere. Two names with the
+/// same hash count as one, which can only make a name look more used than it is.
+struct IdentHashes(Vec<u64>);
+
+/// A 64-bit FNV-1a hash of a name.
+fn name_hash(name: &[u8]) -> u64 {
+    name.iter().fold(0xcbf2_9ce4_8422_2325, |hash, &b| (hash ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3))
+}
+
+/// How often an identifier occurs as a token in the file.
+pub(crate) fn ident_count(cx: &Context<'_>, name: &[u8]) -> usize {
+    let hashes = cx.shared(|tree| {
+        let mut hashes: Vec<u64> =
+            tree.root().tokens().filter(|t| t.kind() == IDENT).map(|t| name_hash(t.text())).collect();
+        hashes.sort_unstable();
+        IdentHashes(hashes)
+    });
+    let hash = name_hash(name);
+    let start = hashes.0.partition_point(|&h| h < hash);
+    hashes.0[start..].iter().take_while(|&&h| h == hash).count()
+}
+
+/// The ranges of the tokens of a file, in text order, shared by the rules that ask whether
+/// an offset found in the raw text lies inside a token, such as a string literal.
+struct TokenRanges(Vec<(u32, u32)>);
+
+/// Whether an offset lies inside a token, as text found by a line scan may lie inside a
+/// verbatim or raw string literal.
+pub(crate) fn inside_token(cx: &Context<'_>, offset: u32) -> bool {
+    let ranges = cx.shared(|tree| {
+        TokenRanges(tree.root().tokens().map(|t| (t.text_range().start, t.text_range().end)).collect())
+    });
+    let after = ranges.0.partition_point(|&(start, _)| start <= offset);
+    after
+        .checked_sub(1)
+        .and_then(|i| ranges.0.get(i))
+        .is_some_and(|&(start, end)| start <= offset && end > offset)
+}
+
+/// Whether the text of the file contains one of the needles: a cheap test that lets a rule
+/// skip files that cannot contain what it looks for.
+pub(crate) fn text_has(cx: &Context<'_>, needles: &[&str]) -> bool {
+    let text = cx.text();
+    needles.iter().any(|n| text.contains(n))
 }

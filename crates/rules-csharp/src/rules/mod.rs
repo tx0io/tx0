@@ -6,41 +6,58 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_rule::Rule;
 
+mod abs_of_hash_code;
 mod argument_exception_name;
+mod array_equals_reference;
 mod array_to_string;
 mod async_void;
 mod blocking_in_async;
+mod blocking_wait_all_in_async;
+mod bool_assigned_in_condition;
 mod bool_literal_comparison;
+mod bool_literal_operand;
 mod boolean_ternary;
 mod case_conversion_comparison;
 mod cast_after_as;
 mod catch_null_reference;
 mod certificate_validation_disabled;
+mod char_array_iteration;
+mod char_as_builder_capacity;
 mod class_name_comparison;
 mod collapsible_if;
 mod command_from_strings;
 mod compare_to_sign;
 mod complex_condition;
+mod constant_condition;
 mod cookie_protection_off;
 mod count_instead_of_any;
+mod culture_dependent_parse;
 mod debug_assert_effect;
 mod deep_nesting;
+mod delegate_begin_invoke;
+mod discarded_iterator_call;
 mod disposable_not_disposed;
+mod dispose_without_base_call;
 mod doubled_unary;
 mod dtd_processing_enabled;
 mod duplicate_condition;
+mod eager_boolean_operator;
 mod ecb_mode;
 mod empty_array_allocation;
 mod empty_block;
 mod empty_catch;
 mod empty_finalizer;
+mod empty_guid_created;
 mod empty_interface;
 mod equals_null;
+mod event_raised_without_subscribers_check;
 mod exception_not_thrown;
 mod exposed_static_array;
 mod few_key_iterations;
 mod flags_enum_values;
+mod floating_point_equality;
 mod format_arguments;
+mod format_without_placeholders;
 mod gc_collect;
 mod general_catch;
 mod goto_statement;
@@ -48,11 +65,17 @@ mod hardcoded_credential;
 mod high_complexity;
 mod identical_branches;
 mod identical_operands;
+mod ignored_immutable_result;
 mod ignored_linq_result;
+mod ignored_pure_call;
 mod ignored_read_count;
 mod ignored_string_result;
+mod impossible_mask_test;
+mod impossible_range;
 mod index_at_length;
+mod index_of_above_zero;
 mod insecure_deserializer;
+mod int_product_widened;
 mod integer_division;
 mod interpolated_log_message;
 mod interpolation_without_holes;
@@ -64,25 +87,42 @@ mod long_file;
 mod long_method;
 mod long_parameter_list;
 mod lookup_then_index;
+mod loop_condition_unchanged;
 mod loop_counter_assigned;
+mod loop_steps_other_variable;
 mod many_returns;
+mod midpoint_rounding_default;
 mod modified_while_iterating;
 mod monitor_without_finally;
 mod mutable_static_field;
 mod nan_comparison;
+mod negative_hash_index;
 mod negative_size_check;
 mod nested_conditional;
 mod new_http_client;
 mod null_check_wrong_operator;
+mod null_dereferenced_when_null;
 mod null_task_returned;
+mod nullable_value_unchecked;
+mod odd_test_with_one;
+mod overwritten_before_read;
 mod overwritten_increment;
+mod parameter_overwritten_unread;
+mod process_exit_in_library;
 mod public_abstract_constructor;
 mod public_field;
+mod random_created_in_loop;
+mod recursive_equality_operator;
 mod recursive_method;
 mod recursive_property;
+mod reference_equals_value_type;
 mod repeated_order_by;
 mod reserved_exception_thrown;
 mod rethrow_loses_stack;
+mod returned_postfix_increment;
+mod rooted_path_combined;
+mod rounded_integer_division;
+mod same_argument_twice;
 mod self_assignment;
 mod setter_ignores_value;
 mod shift_range;
@@ -96,10 +136,13 @@ mod thread_abort;
 mod thread_static_misuse;
 mod throw_in_finally;
 mod throwing_finalizer;
+mod token_none_despite_parameter;
 mod type_check_then_cast;
 mod type_name_handling;
 mod type_of_type;
+mod unreachable_statement;
 mod unsafe_type_resolver;
+mod unsigned_sign_test;
 mod useless_catch;
 mod virtual_call_in_constructor;
 mod volatile_compound;
@@ -118,6 +161,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
     rules.extend(security());
     rules.extend(design());
     rules.extend(metrics_and_performance());
+    rules.extend(values_and_conditions());
     rules
 }
 
@@ -260,6 +304,55 @@ fn metrics_and_performance() -> Vec<Box<dyn Rule>> {
         Box::new(lookup_then_index::LookupThenIndex::new()),
         Box::new(disposable_not_disposed::DisposableNotDisposed::new()),
         Box::new(type_check_then_cast::TypeCheckThenCast::new()),
+    ]
+}
+
+/// Values, conditions and statements whose result is fixed or lost.
+fn values_and_conditions() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(reference_equals_value_type::ReferenceEqualsValueType::new()),
+        Box::new(bool_assigned_in_condition::BoolAssignedInCondition::new()),
+        Box::new(odd_test_with_one::OddTestWithOne::new()),
+        Box::new(unsigned_sign_test::UnsignedSignTest::new()),
+        Box::new(int_product_widened::IntProductWidened::new()),
+        Box::new(abs_of_hash_code::AbsOfHashCode::new()),
+        Box::new(rounded_integer_division::RoundedIntegerDivision::new()),
+        Box::new(impossible_mask_test::ImpossibleMaskTest::new()),
+        Box::new(impossible_range::ImpossibleRange::new()),
+        Box::new(bool_literal_operand::BoolLiteralOperand::new()),
+        Box::new(constant_condition::ConstantCondition::new()),
+        Box::new(index_of_above_zero::IndexOfAboveZero::new()),
+        Box::new(char_as_builder_capacity::CharAsBuilderCapacity::new()),
+        Box::new(array_equals_reference::ArrayEqualsReference::new()),
+        Box::new(ignored_immutable_result::IgnoredImmutableResult::new()),
+        Box::new(ignored_pure_call::IgnoredPureCall::new()),
+        Box::new(empty_guid_created::EmptyGuidCreated::new()),
+        Box::new(returned_postfix_increment::ReturnedPostfixIncrement::new()),
+        Box::new(overwritten_before_read::OverwrittenBeforeRead::new()),
+        Box::new(parameter_overwritten_unread::ParameterOverwrittenUnread::new()),
+        Box::new(null_dereferenced_when_null::NullDereferencedWhenNull::new()),
+        Box::new(loop_steps_other_variable::LoopStepsOtherVariable::new()),
+        Box::new(loop_condition_unchanged::LoopConditionUnchanged::new()),
+        Box::new(negative_hash_index::NegativeHashIndex::new()),
+        Box::new(eager_boolean_operator::EagerBooleanOperator::new()),
+        Box::new(unreachable_statement::UnreachableStatement::new()),
+        Box::new(discarded_iterator_call::DiscardedIteratorCall::new()),
+        Box::new(same_argument_twice::SameArgumentTwice::new()),
+        Box::new(event_raised_without_subscribers_check::EventRaisedWithoutSubscribersCheck::new()),
+        Box::new(nullable_value_unchecked::NullableValueUnchecked::new()),
+        Box::new(culture_dependent_parse::CultureDependentParse::new()),
+        Box::new(dispose_without_base_call::DisposeWithoutBaseCall::new()),
+        Box::new(floating_point_equality::FloatingPointEquality::new()),
+        Box::new(random_created_in_loop::RandomCreatedInLoop::new()),
+        Box::new(char_array_iteration::CharArrayIteration::new()),
+        Box::new(process_exit_in_library::ProcessExitInLibrary::new()),
+        Box::new(format_without_placeholders::FormatWithoutPlaceholders::new()),
+        Box::new(blocking_wait_all_in_async::BlockingWaitAllInAsync::new()),
+        Box::new(recursive_equality_operator::RecursiveEqualityOperator::new()),
+        Box::new(token_none_despite_parameter::TokenNoneDespiteParameter::new()),
+        Box::new(rooted_path_combined::RootedPathCombined::new()),
+        Box::new(midpoint_rounding_default::MidpointRoundingDefault::new()),
+        Box::new(delegate_begin_invoke::DelegateBeginInvoke::new()),
     ]
 }
 
