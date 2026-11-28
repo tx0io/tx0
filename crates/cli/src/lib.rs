@@ -51,6 +51,10 @@ commands:
     --delta              compare with the previous check: new, open and fixed findings
     --level L            only findings of level L and above: note, warning or error
     --tier T             use tier T instead of the one in tx0.toml
+    --profile P          check with the profile agent, ci or audit (or none)
+    --use LIST           choose packs and depth over tx0.toml, such as
+                         security:all,style:off,deep:off or
+                         security/injection:all:deep,depth:project
     --max-findings N     show at most N findings; 50 for --format agent, all otherwise;
                          0 shows all
     --root DIR           the root of the tree; by default the nearest directory above
@@ -92,11 +96,20 @@ commands:
                          named in tx0.toml or tx0-baseline.txt
   hook [FILE...]         check files after an edit, for the hooks of coding agents; without
                          FILE, reads the hook's JSON on standard input; prints findings that
-                         are new against HEAD on standard error and exits with 2
+                         are new against HEAD on standard error and exits with 2; checks
+                         with the profile agent unless tx0.toml names one or --profile,
+                         --use or --tier say otherwise
   init [PATH] [--agents] write a commented tx0.toml; with --agents, print configuration for
                          coding agents and a section for AGENTS.md instead
   rules [PATH] [--path FILE]
-                         list the rules, and whether each runs on FILE
+                         list the rules with their pack, depth, tier and level, and whether
+                         each runs on FILE
+    --pack P             only the rules of P: a pack such as security/injection, a theme
+                         such as security, or security/*
+    --depth D            only the rules of depth D: fast, project or deep
+  packs [PATH]           list the packs by theme with their rules by language, tier and
+                         depth, and the tier and depth tx0.toml chooses for each
+    --format F           human (default) or json
   status [PATH]          refresh the index of PATH and show what changed since the last run
   tree [PATH] [--depth N]
                          show the fingerprints of PATH and its directories
@@ -107,7 +120,8 @@ commands:
     --live               show all current findings on the whole screen
   ui [PATH...]           browse the findings in the terminal and act on them; they follow
                          the files as they change (`tx0 ui --help` lists the keys)
-    --tier T             use tier T instead of the one in tx0.toml
+    --tier T, --profile P, --use LIST
+                         as for check
   lsp [PATH]             run a language server that shows findings in the editor as you type
   mcp [PATH]             serve tools for coding agents over stdio (Model Context Protocol)
   cache [stats|prune] [--budget SIZE]
@@ -351,8 +365,10 @@ fn command(args: &[&str], context: &Context, out: &mut dyn Write) -> Result<(), 
         ["hook", rest @ ..] => {
             let mut rest = rest.to_vec();
             let root = take_text(&mut rest, "--root")?;
+            let choice = check::Choice::parse(&mut rest).map_err(|e| Error::Hook(Box::new(e)))?;
+            let choice = if choice.is_empty() { check::Choice::for_hook() } else { choice };
             let files = paths(&rest)?;
-            agents::hook(&files, root, &context, io::stdin().lock()).map_err(|e| match e {
+            agents::hook(&files, root, &choice, &context, io::stdin().lock()).map_err(|e| match e {
                 Error::Feedback(_) => e,
                 other => Error::Hook(Box::new(other)),
             })
@@ -360,7 +376,21 @@ fn command(args: &[&str], context: &Context, out: &mut dyn Write) -> Result<(), 
         ["rules", rest @ ..] => {
             let mut rest = rest.to_vec();
             let path = take_text(&mut rest, "--path")?;
-            let listing = check::rules_listing(&canonical(&one_path(&rest)?)?, path, false)?;
+            let filter = check::RuleFilter::parse(&mut rest)?;
+            let choice = check::Choice::parse(&mut rest)?;
+            let root = canonical(&one_path(&rest)?)?;
+            let listing = check::rules_listing(&root, path, &filter, &choice, false)?;
+            write(out.write_all(listing.as_bytes()))
+        }
+        ["packs", rest @ ..] => {
+            let mut rest = rest.to_vec();
+            let json = match take_text(&mut rest, "--format")? {
+                None | Some("human") => false,
+                Some("json") => true,
+                Some(other) => return Err(Error::Usage(format!("unknown format `{other}`, expected human or json"))),
+            };
+            let choice = check::Choice::parse(&mut rest)?;
+            let listing = check::packs_listing(&canonical(&one_path(&rest)?)?, &choice, json)?;
             write(out.write_all(listing.as_bytes()))
         }
         ["init", rest @ ..] => {
@@ -443,16 +473,10 @@ fn watch_command(rest: &[&str], context: &Context, out: &mut dyn Write) -> Resul
 /// `tx0 ui` with its options.
 fn ui_command(rest: &[&str], context: &Context) -> Result<(), Error> {
     let mut rest = rest.to_vec();
-    let tier = take_text(&mut rest, "--tier")?
-        .map(|name| {
-            tx0_config::Tier::parse(name).ok_or_else(|| {
-                Error::Usage(format!("unknown tier `{name}`, expected default, recommended, strict or all"))
-            })
-        })
-        .transpose()?;
+    let choice = check::Choice::parse(&mut rest)?;
     let root = take_text(&mut rest, "--root")?;
     let target = Target::find(&paths(&rest)?, root)?;
-    ui::run(&target, &ui::Options { tier }, context)
+    ui::run(&target, &ui::Options { choice }, context)
 }
 
 /// `tx0 cache [stats|prune] [--budget SIZE]`.
@@ -974,6 +998,24 @@ const CONFIG_TEMPLATE: &str = r#"# Configuration of tx0. Every setting is option
 # Which rules run: "default" (bugs and security problems with measured precision),
 # "recommended", "strict" or "all". Each tier includes the ones before it.
 tier = "default"
+
+# Packs choose a tier per topic, over the tier above: a theme such as "security", a
+# pack such as "security/injection", or "*". `tx0 packs` lists them. A table also
+# sets the deepest rules of the packs that run: "fast" (one file), "project"
+# (declarations across files) or "deep" (values followed across functions and files).
+# [packs]
+# security = "all"
+# style = "off"
+# "reliability/null-safety" = { tier = "strict", depth = "project" }
+
+# The deepest rules that run where no pack says, and the tier of the rules of a depth.
+# [depth]
+# default = "deep"
+# deep = "recommended"
+
+# A profile chooses packs, depth and a tier for one use: "agent" (what `tx0 hook`
+# uses), "ci" or "audit". tx0.toml wins over it.
+# profile = "ci"
 
 # Paths that are not checked, as in .gitignore.
 # exclude = ["vendor/**", "third_party/**"]

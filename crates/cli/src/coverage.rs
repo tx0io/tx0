@@ -56,7 +56,7 @@ pub(crate) fn run(args: &[&str], context: &Context, out: &mut dyn Write) -> Resu
     let root = take_text(&mut args, "--root")?;
     let target = Target::find(&crate::paths(&args)?, root)?;
     let rules = checker();
-    let tree = Tree::open(&target.root, &rules, context, None)?;
+    let tree = Tree::open(&target.root, &rules, context, &crate::check::Choice::default())?;
     let text = report(&tree, &given, since.as_ref(), top, json).map_err(Error::Invalid)?;
     out.write_all(text.as_bytes()).map_err(|e| Error::Io(PathBuf::from("<output>"), e))
 }

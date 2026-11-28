@@ -89,6 +89,7 @@ const HOOK_TITLE: &str = "tx0 found new problems in the edited files";
 pub(crate) fn hook(
     files: &[&str],
     root: Option<&str>,
+    choice: &crate::check::Choice,
     context: &Context,
     mut input: impl BufRead,
 ) -> Result<(), Error> {
@@ -115,7 +116,7 @@ pub(crate) fn hook(
     if scope.is_empty() {
         return Ok(());
     }
-    let tree = Tree::open(&target.root, &rules, context, None)?;
+    let tree = Tree::open(&target.root, &rules, context, choice)?;
     let checked = tree.check(&scope)?;
     let state = State::for_root(&tree.root, context);
     timed(context, "save last run", || last::save(&state.last, &checked, &tree.config_digest));

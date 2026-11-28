@@ -244,7 +244,7 @@ pub(crate) fn push(
     out: &mut dyn Write,
 ) -> Result<(), Error> {
     let rules = checker();
-    let tree = Tree::open(&target.root, &rules, context, None)?;
+    let tree = Tree::open(&target.root, &rules, context, &crate::check::Choice::default())?;
     let (entries, root) = current(&tree, out)?;
     send(&tree, &entries, &root, options, out)
 }

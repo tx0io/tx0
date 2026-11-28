@@ -38,7 +38,7 @@ pub(crate) fn run(args: &[&str], context: &Context, out: &mut dyn Write) -> Resu
     let root = take_text(&mut args, "--root")?;
     let target = Target::find(&crate::paths(&args)?, root)?;
     let rules = checker();
-    let tree = Tree::open(&target.root, &rules, context, None)?;
+    let tree = Tree::open(&target.root, &rules, context, &crate::check::Choice::default())?;
     let reports: Vec<String> = crate::coverage::reports(&tree, &given);
     let outcome = evaluate(&tree, since.as_ref(), &reports)?;
     let text = match format {

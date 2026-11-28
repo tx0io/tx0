@@ -160,7 +160,8 @@ pub const PACKS: &[Pack] = &[
     pack("security/denial-of-service", "requests, archives and allocations without limits"),
     pack(
         "security/configuration",
-        "debug modes, CORS, security headers, listening addresses and hidden characters",
+        "debug modes, CORS, security headers, listening addresses, hidden characters, and the supply chain: \
+         dependency versions, repositories and the integrity of included code",
     ),
     pack(
         "security/iac",
@@ -206,12 +207,13 @@ pub const PACKS: &[Pack] = &[
     pack("maintainability/duplication", "code, literals and branches written twice"),
     pack("maintainability/dead-code", "unused, empty and commented-out code"),
     pack("maintainability/design", "structure, coupling, visibility, global state and other code smells"),
+    pack("maintainability/seo", "titles, descriptions and viewports that search engines and browsers read"),
     pack("maintainability/tests", "tests that check nothing, assertions that cannot fail and test setup"),
     pack("style/naming", "names that do not follow the conventions of the language or hide others"),
     pack("style/conventions", "idioms of the language and shorter ways to write the same"),
     pack("style/formatting", "layout, whitespace, braces and order"),
     pack("style/documentation", "missing and malformed documentation, license headers and task comments"),
-    pack("accessibility/web", "ARIA, roles, focus, labels and text alternatives"),
+    pack("accessibility/web", "ARIA, roles, focus, labels, landmarks and text alternatives"),
     pack("frameworks/android", "Android lifecycles, views and system services"),
     pack("frameworks/angular", "Angular components, directives and lifecycle hooks"),
     pack("frameworks/react", "React components, hooks, props and JSX"),
@@ -244,6 +246,22 @@ pub fn valid_pattern(pattern: &str) -> bool {
     pattern == "*"
         || pattern.strip_suffix("/*").is_some_and(|theme| theme_named(theme).is_some())
         || pack_named(pattern).is_some()
+}
+
+/// A pattern as it is matched: a theme alone stands for all its packs.
+///
+/// # Errors
+///
+/// When `key` names no pack and no theme, saying so.
+pub fn normalize_pattern(key: &str) -> Result<String, String> {
+    if theme_named(key).is_some() {
+        return Ok(format!("{key}/*"));
+    }
+    if valid_pattern(key) {
+        Ok(key.to_owned())
+    } else {
+        Err(format!("`{key}` is not a pack, a theme such as `security` or `security/*`, or `*`"))
+    }
 }
 
 /// Whether `pattern` selects the pack `id`.
@@ -402,11 +420,14 @@ pub fn placed(rule: &RuleInfo) -> Option<&'static str> {
     {
         return Some(pack);
     }
-    if language == "ts" && at(Group::Accessibility) != 0 {
+    if has("accessibility") || (matches!(language, "ts" | "html") && at(Group::Accessibility) != 0) {
         return Some("accessibility/web");
     }
     if has("test") {
         return Some("maintainability/tests");
+    }
+    if has("seo") {
+        return Some("maintainability/seo");
     }
     if area == crate::Area::Performance {
         return Some(first(words::PERFORMANCE, at(Group::Performance)).unwrap_or("performance/algorithmic"));

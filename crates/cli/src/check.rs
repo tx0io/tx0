@@ -12,7 +12,8 @@ use std::time::Instant;
 use std::sync::Arc;
 
 use tx0_check::{Checker, Progress, Report, Request};
-use tx0_config::{Config, ParamValue, Reason, Tier, resolve_rule};
+use tx0_config::packs::{self, Depth};
+use tx0_config::{Config, Origin, ParamValue, Reason, Tier, resolve_rule};
 use tx0_diagnostics::suppress::Baseline;
 use tx0_diagnostics::{Finding, IdError, Position, Positions, finding_ids};
 use tx0_fingerprint::Fingerprint;
@@ -134,6 +135,81 @@ fn human_size(bytes: u64) -> String {
     }
 }
 
+/// What the command line chooses besides `tx0.toml`: `--tier`, `--profile` and `--use`.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Choice {
+    pub(crate) tier: Option<Tier>,
+    pub(crate) profile: Option<String>,
+    /// The values of `--use`, each a list of items separated by commas.
+    pub(crate) uses: Vec<String>,
+}
+
+impl Choice {
+    /// Takes `--tier`, `--profile` and every `--use` out of `args`.
+    pub(crate) fn parse(args: &mut Vec<&str>) -> Result<Self, Error> {
+        let tier = crate::take_text(args, "--tier")?
+            .map(|name| {
+                Tier::parse(name).ok_or_else(|| {
+                    Error::Usage(format!("unknown tier `{name}`, expected default, recommended, strict or all"))
+                })
+            })
+            .transpose()?;
+        let profile = crate::take_text(args, "--profile")?.map(str::to_owned);
+        let uses: Vec<String> = crate::take_all(args, "--use")?.into_iter().map(str::to_owned).collect();
+        let choice = Self { tier, profile, uses };
+        // Mistakes are found here, before any work, and not only once tx0.toml is read.
+        choice.apply(&mut Config::default())?;
+        Ok(choice)
+    }
+
+    /// A choice for the hook of an agent: the profile `agent` unless `tx0.toml` names one.
+    pub(crate) fn for_hook() -> Self {
+        Self { profile: Some(HOOK_PROFILE.to_owned()), ..Self::default() }
+    }
+
+    pub(crate) fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
+
+    /// Changes `config` as the command line says; the profile of the hook only where
+    /// `tx0.toml` names none.
+    pub(crate) fn apply(&self, config: &mut Config) -> Result<(), Error> {
+        if let Some(profile) = &self.profile {
+            let named_in_file = config.profile.is_some_and(|(_, at)| at.is_some());
+            if profile == "none" {
+                config.clear_profile();
+            } else if !(profile == HOOK_PROFILE && *self == Self::for_hook() && named_in_file) {
+                config.use_profile(profile, None).map_err(Error::Usage)?;
+            }
+        }
+        if let Some(tier) = self.tier {
+            config.tier = tier;
+            config.tier_at = None;
+            config.tier_profile = None;
+        }
+        for items in &self.uses {
+            config.apply_uses(items).map_err(Error::Usage)?;
+        }
+        Ok(())
+    }
+
+    /// What the choice adds to the digest of the configuration: nothing without one, so
+    /// reports keep their digest.
+    fn digest_text(&self) -> String {
+        let mut out = String::new();
+        if let Some(profile) = &self.profile {
+            let _ = write!(out, " profile={profile}");
+        }
+        for items in &self.uses {
+            let _ = write!(out, " use={items}");
+        }
+        out
+    }
+}
+
+/// The profile the hook of an agent checks with, unless `tx0.toml` names one.
+pub(crate) const HOOK_PROFILE: &str = "agent";
+
 /// A tree with its configuration and the cache.
 pub(crate) struct Tree<'a> {
     pub(crate) root: PathBuf,
@@ -150,14 +226,14 @@ pub(crate) struct Tree<'a> {
 }
 
 impl<'a> Tree<'a> {
-    /// Reads `tx0.toml` of `root`, with the tier replaced by `tier` if given.
+    /// Reads `tx0.toml` of `root`, changed as `choice` says.
     pub(crate) fn open(
         root: &Path,
         checker: &'a Checker,
         context: &'a Context,
-        tier: Option<Tier>,
+        choice: &Choice,
     ) -> Result<Self, Error> {
-        let mut tree = Self::open_in_memory(root, checker, context, tier)?;
+        let mut tree = Self::open_in_memory(root, checker, context, choice)?;
         // Opened when first needed.
         tree.cache = OnceLock::new();
         Ok(tree)
@@ -169,16 +245,13 @@ impl<'a> Tree<'a> {
         root: &Path,
         checker: &'a Checker,
         context: &'a Context,
-        tier: Option<Tier>,
+        choice: &Choice,
     ) -> Result<Self, Error> {
         let (mut config, text) = read_config(root, checker)?;
-        if let Some(tier) = tier {
-            config.tier = tier;
-            config.tier_at = None;
-        }
+        choice.apply(&mut config)?;
         let digest = Fingerprint::of_bytes(
             "tx0 config digest v1",
-            format!("{}\n{text}", config.tier.as_str()).as_bytes(),
+            format!("{}{}\n{text}", config.tier.as_str(), choice.digest_text()).as_bytes(),
         );
         let cache = OnceLock::new();
         let _ = cache.set(None);
@@ -657,7 +730,7 @@ pub(crate) fn run(
     let human = options.format == Format::Human;
     let console = &context.console;
     let rules = checker();
-    let mut tree = Tree::open(&target.root, &rules, context, options.tier)?;
+    let mut tree = Tree::open(&target.root, &rules, context, &options.choice)?;
     let state = State::for_root(&tree.root, context);
     // A report drawn for a terminal depends on its size and colors: it is not kept.
     let rich = human && console.rich();
@@ -718,7 +791,7 @@ pub(crate) fn run(
         // tier of --tier is the check's; the push sends the findings of the configured tier.
         out.flush().map_err(|e| Error::Io(PathBuf::from("<output>"), e))?;
         let mut log = std::io::stderr().lock();
-        if options.tier.is_some() || !target.scope.is_empty() {
+        if !options.choice.is_empty() || !target.scope.is_empty() {
             // The cache is held by one tree at a time.
             drop(tree);
             let whole = Target { root: target.root.clone(), scope: Vec::new() };
@@ -739,7 +812,7 @@ pub(crate) fn baseline(
 ) -> Result<(), Error> {
     let console = &context.console;
     let rules = checker();
-    let mut tree = Tree::open(&target.root, &rules, context, None)?;
+    let mut tree = Tree::open(&target.root, &rules, context, &Choice::default())?;
     let spinner = console.progress().then(|| Spinner::start(console, "checking"));
     tree.progress = spinner.as_ref().map(Spinner::progress);
     let checked = tree.check(&target.scope)?;
@@ -788,10 +861,45 @@ fn read_config(root: &Path, checker: &Checker) -> Result<(Config, String), Error
     }
 }
 
+/// Which rules `tx0 rules` lists: those of some packs, and of one depth.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct RuleFilter {
+    /// `*`, `theme/*` or a pack id.
+    pub(crate) pack: Option<String>,
+    pub(crate) depth: Option<Depth>,
+}
+
+impl RuleFilter {
+    /// Takes `--pack` and `--depth` out of `args`.
+    pub(crate) fn parse(args: &mut Vec<&str>) -> Result<Self, Error> {
+        let pack = crate::take_text(args, "--pack")?
+            .map(|p| packs::normalize_pattern(p).map_err(Error::Usage))
+            .transpose()?;
+        let depth = crate::take_text(args, "--depth")?
+            .map(|d| {
+                Depth::parse(d)
+                    .ok_or_else(|| Error::Usage(format!("unknown depth `{d}`, expected fast, project or deep")))
+            })
+            .transpose()?;
+        Ok(Self { pack, depth })
+    }
+
+    fn keeps(&self, rule: &tx0_config::RuleInfo, pack: &tx0_config::Pack) -> bool {
+        self.pack.as_deref().is_none_or(|p| packs::pattern_matches(p, pack.id))
+            && self.depth.is_none_or(|d| d == rule.depth)
+    }
+}
+
 /// The installed rules, one per line: as JSON objects for tools, or as aligned columns. With
 /// a path, also whether each rule runs on it.
-pub(crate) fn rules_listing(root: &Path, path: Option<&str>, json: bool) -> Result<String, Error> {
-    rules_listing_with(&checker(), root, path, json)
+pub(crate) fn rules_listing(
+    root: &Path,
+    path: Option<&str>,
+    filter: &RuleFilter,
+    choice: &Choice,
+    json: bool,
+) -> Result<String, Error> {
+    rules_listing_with(&checker(), root, path, filter, choice, json)
 }
 
 /// [`rules_listing`] with a checker that is already built.
@@ -799,19 +907,27 @@ pub(crate) fn rules_listing_with(
     checker: &Checker,
     root: &Path,
     path: Option<&str>,
+    filter: &RuleFilter,
+    choice: &Choice,
     json: bool,
 ) -> Result<String, Error> {
-    let config = load_config(root, checker)?;
+    let mut config = load_config(root, checker)?;
+    choice.apply(&mut config)?;
     // A rule runs on a file only if the file is configured for it and its pack or an overlay
     // that handles the file brings it.
     let mut out = String::new();
-    for rule in checker.catalog().rules() {
+    for (rule, pack) in checker.catalog().rules_with_packs() {
+        if !filter.keeps(rule, pack) {
+            continue;
+        }
         let runs = path
             .and_then(|p| Some((p, resolve_rule(checker.catalog(), &config, p, &rule.id)?)))
             .map(|(p, e)| e.enabled() && checker.may_run(&rule.id, p));
         if json {
             let mut members = vec![
                 ("id".to_owned(), Value::String(rule.id.clone())),
+                ("pack".to_owned(), Value::String(pack.id.into())),
+                ("depth".to_owned(), Value::String(rule.depth.as_str().into())),
                 ("tier".to_owned(), Value::String(rule.tier.as_str().into())),
                 ("level".to_owned(), Value::String(rule.level.as_str().into())),
                 ("summary".to_owned(), Value::String(rule.summary.clone())),
@@ -826,8 +942,10 @@ pub(crate) fn rules_listing_with(
             };
             let _ = writeln!(
                 out,
-                "{:<32} {:<12} {:<8}{runs}  {}",
+                "{:<32} {:<28} {:<7} {:<12} {:<8}{runs}  {}",
                 rule.id,
+                pack.id,
+                rule.depth.as_str(),
                 rule.tier.as_str(),
                 rule.level.as_str(),
                 rule.summary
@@ -835,6 +953,172 @@ pub(crate) fn rules_listing_with(
         }
     }
     Ok(out)
+}
+
+/// What decides for one pack: the tier its rules run up to and the deepest that run, each
+/// with where it is set.
+pub(crate) struct PackState {
+    pub(crate) tier: String,
+    pub(crate) tier_from: String,
+    pub(crate) depth: Option<Depth>,
+    pub(crate) depth_from: String,
+}
+
+/// Where a setting of packs or depth is, in words: a line of `tx0.toml`, a profile or the
+/// command line.
+pub(crate) fn origin_text(origin: &Origin, at: Option<tx0_toml::Position>) -> String {
+    match origin {
+        Origin::File => at.map_or_else(|| CONFIG_FILE.to_owned(), |at| format!("{CONFIG_FILE}:{}", at.line)),
+        Origin::Profile(name) => format!("profile {name}"),
+        Origin::Command => "--use".to_owned(),
+    }
+}
+
+/// The tier and depth `config` chooses for `pack`.
+pub(crate) fn pack_state(config: &Config, pack: &tx0_config::Pack) -> PackState {
+    let best = |want: &dyn Fn(&tx0_config::PackSetting) -> bool| {
+        config
+            .packs
+            .iter()
+            .enumerate()
+            .filter(|(_, s)| want(s) && packs::pattern_matches(&s.pattern, pack.id))
+            .max_by_key(|(i, s)| (origin_rank(&s.origin), packs::specificity(&s.pattern), *i))
+            .map(|(_, s)| s)
+    };
+    let (tier, tier_from) = match best(&|s| s.selection.is_some()) {
+        Some(s) => (
+            s.selection.map_or_else(String::new, |sel| sel.as_str().to_owned()),
+            format!("{} ({})", s.pattern, origin_text(&s.origin, s.at)),
+        ),
+        None => (
+            config.tier.as_str().to_owned(),
+            match (config.tier_profile, config.tier_at) {
+                (Some(profile), _) => format!("tier of profile {profile}"),
+                (None, Some(at)) => format!("tier ({CONFIG_FILE}:{})", at.line),
+                (None, None) => "tier (default)".to_owned(),
+            },
+        ),
+    };
+    let cap = config
+        .depth
+        .iter()
+        .enumerate()
+        .filter_map(|(i, s)| match s.rule {
+            tx0_config::DepthRule::Cap(d) => Some((i, s, d)),
+            tx0_config::DepthRule::Level(..) => None,
+        })
+        .max_by_key(|(i, s, _)| (origin_rank(&s.origin), *i));
+    let (depth, depth_from) = match best(&|s| s.depth.is_some()) {
+        Some(s) => (s.depth, format!("{} ({})", s.pattern, origin_text(&s.origin, s.at))),
+        None => match cap {
+            Some((_, s, d)) => (Some(d), format!("[depth] ({})", origin_text(&s.origin, s.at))),
+            None => (None, "every depth".to_owned()),
+        },
+    };
+    PackState { tier, tier_from, depth, depth_from }
+}
+
+fn origin_rank(origin: &Origin) -> u8 {
+    match origin {
+        Origin::Profile(_) => 0,
+        Origin::File => 1,
+        Origin::Command => 2,
+    }
+}
+
+/// The packs by theme: how many rules each has, by language, tier and depth, how many run
+/// with the configuration, and the tier and depth it chooses for the pack.
+pub(crate) fn packs_listing(root: &Path, choice: &Choice, json: bool) -> Result<String, Error> {
+    let checker = checker();
+    let mut config = load_config(root, &checker)?;
+    choice.apply(&mut config)?;
+    let catalog = checker.catalog();
+    let mut out = String::new();
+    let mut by_pack: BTreeMap<&str, Vec<&tx0_config::RuleInfo>> = BTreeMap::new();
+    for (rule, pack) in catalog.rules_with_packs() {
+        by_pack.entry(pack.id).or_default().push(rule);
+    }
+    for theme in packs::THEMES {
+        if !json {
+            let _ = writeln!(out, "{}  {}", theme.name, theme.description);
+        }
+        for pack in packs::PACKS.iter().filter(|p| p.theme() == theme.name) {
+            let rules = by_pack.get(pack.id).map_or(&[][..], Vec::as_slice);
+            let runs = rules
+                .iter()
+                .filter(|r| resolve_rule(catalog, &config, "", &r.id).is_some_and(|e| e.enabled()))
+                .count();
+            let state = pack_state(&config, pack);
+            let mut languages: BTreeMap<&str, usize> = BTreeMap::new();
+            for rule in rules {
+                *languages.entry(language_of(&rule.id)).or_default() += 1;
+            }
+            let tiers = Tier::ALL.map(|t| rules.iter().filter(|r| r.tier == t).count());
+            let depths = Depth::ALL.map(|d| rules.iter().filter(|r| r.depth == d).count());
+            let depth = state.depth.map_or("deep", Depth::as_str);
+            if json {
+                let counts = |names: &[&str], values: &[usize]| {
+                    Value::Object(
+                        names.iter().zip(values).map(|(n, v)| ((*n).to_owned(), Value::Number(tx0_json::Number::from(*v as i64)))).collect(),
+                    )
+                };
+                let members = vec![
+                    ("pack".to_owned(), Value::String(pack.id.into())),
+                    ("theme".to_owned(), Value::String(theme.name.into())),
+                    ("description".to_owned(), Value::String(pack.description.into())),
+                    ("rules".to_owned(), Value::Number(tx0_json::Number::from(rules.len() as i64))),
+                    ("runs".to_owned(), Value::Number(tx0_json::Number::from(runs as i64))),
+                    ("tier".to_owned(), Value::String(state.tier.clone())),
+                    ("tier_from".to_owned(), Value::String(state.tier_from.clone())),
+                    ("depth".to_owned(), Value::String(depth.into())),
+                    ("depth_from".to_owned(), Value::String(state.depth_from.clone())),
+                    ("by_tier".to_owned(), counts(&Tier::ALL.map(Tier::as_str), &tiers)),
+                    ("by_depth".to_owned(), counts(&Depth::ALL.map(Depth::as_str), &depths)),
+                    (
+                        "by_language".to_owned(),
+                        Value::Object(
+                            languages.iter().map(|(l, n)| ((*l).to_owned(), Value::Number(tx0_json::Number::from(*n as i64)))).collect(),
+                        ),
+                    ),
+                ];
+                let _ = writeln!(out, "{}", Value::Object(members).to_json());
+                continue;
+            }
+            let name = pack.id.split_once('/').map_or(pack.id, |(_, n)| n);
+            let languages: Vec<String> = languages.iter().map(|(l, n)| format!("{l} {n}")).collect();
+            let _ = writeln!(
+                out,
+                "  {name:<22} {:>4} rules {:>4} run  tier {:<11} depth {:<7}  {}",
+                rules.len(),
+                runs,
+                state.tier,
+                depth,
+                pack.description
+            );
+            let _ = writeln!(
+                out,
+                "  {:<22} by tier {} | by depth {} | {}",
+                "",
+                tiers.iter().map(ToString::to_string).collect::<Vec<_>>().join("/"),
+                depths.iter().map(ToString::to_string).collect::<Vec<_>>().join("/"),
+                if languages.is_empty() { "no rules yet".to_owned() } else { languages.join(", ") }
+            );
+        }
+    }
+    if !json {
+        let _ = writeln!(
+            out,
+            "\nby tier counts default/recommended/strict/all; by depth fast/project/deep.\n\
+             Choose packs in [packs] of {CONFIG_FILE} or with --use, such as --use security:all,style:off."
+        );
+    }
+    Ok(out)
+}
+
+/// The language of a rule, from its id: `go` for `tx0/go:x`.
+pub(crate) fn language_of(id: &str) -> &str {
+    let package = id.split_once(':').map_or(id, |(p, _)| p);
+    package.rsplit('/').next().unwrap_or(package)
 }
 
 /// Why a rule runs on a file or not, step by step, naming lines of `tx0.toml`.
@@ -849,27 +1133,51 @@ pub(crate) fn why_with(checker: &Checker, root: &Path, rule: &str, path: &str) -
         .ok_or_else(|| Error::Usage(format!("no rule `{rule}` is installed")))?;
     let mut out = format!("{rule} on {path}: {}\n", effective.level.as_str());
     for reason in &effective.because {
-        let line = match reason {
-            Reason::Tier { rule_tier, configured, at } => {
-                let place = at.map_or_else(
-                    || "by default".to_owned(),
-                    |at| format!("at line {} of {CONFIG_FILE}", at.line),
-                );
-                format!("the rule is in tier `{rule_tier}`, the project uses `{configured}` ({place})")
-            }
-            Reason::Preset { name, at } => format!("preset `{name}` includes it (line {})", at.line),
-            Reason::Rule { pattern, at } => format!("`{pattern}` in [rules] (line {})", at.line),
-            Reason::Override { pattern, at, override_at } => {
-                format!("`{pattern}` in the override at line {} (line {})", override_at.line, at.line)
-            }
-            Reason::Excluded { glob } => format!("the file matches `{glob}` in exclude"),
-        };
-        let _ = writeln!(out, "  {line}");
+        let _ = writeln!(out, "  {}", reason_text(reason));
     }
     for (name, value) in &effective.params {
         let _ = writeln!(out, "  parameter {name} = {}", param_value(value));
     }
     Ok(out)
+}
+
+/// One step of the resolution of a rule, in words.
+pub(crate) fn reason_text(reason: &Reason) -> String {
+    let included = |yes: bool| if yes { "includes" } else { "leaves out" };
+    match reason {
+        Reason::Tier { rule_tier, configured, at } => {
+            let place =
+                at.map_or_else(|| "by default".to_owned(), |at| format!("at line {} of {CONFIG_FILE}", at.line));
+            format!("the rule is in tier `{rule_tier}`, the project uses `{configured}` ({place})")
+        }
+        Reason::ProfileTier { rule_tier, configured, profile } => {
+            format!("the rule is in tier `{rule_tier}`, the profile `{profile}` uses `{configured}`")
+        }
+        Reason::Preset { name, at } => format!("preset `{name}` includes it (line {})", at.line),
+        Reason::Pack { pack, pattern, selection, rule_tier, at, origin } => format!(
+            "the rule is in pack `{pack}`; `{pattern}` = \"{selection}\" ({}) {} tier `{rule_tier}`",
+            origin_text(origin, *at),
+            included(selection.includes(*rule_tier))
+        ),
+        Reason::DepthLevel { depth, selection, rule_tier, at, origin } => format!(
+            "the rule is {depth}; {depth} = \"{selection}\" in [depth] ({}) {} tier `{rule_tier}`",
+            origin_text(origin, *at),
+            included(selection.includes(*rule_tier))
+        ),
+        Reason::DepthCap { rule_depth, cap, pattern, at, origin } => {
+            let from = match pattern {
+                Some(pattern) => format!("depth of `{pattern}` in [packs] ({})", origin_text(origin, *at)),
+                None => format!("default in [depth] ({})", origin_text(origin, *at)),
+            };
+            let verdict = if rule_depth > cap { "so it does not run" } else { "within it" };
+            format!("the rule is {rule_depth}; the deepest that run is {cap}, from the {from}, {verdict}")
+        }
+        Reason::Rule { pattern, at } => format!("`{pattern}` in [rules] (line {})", at.line),
+        Reason::Override { pattern, at, override_at } => {
+            format!("`{pattern}` in the override at line {} (line {})", override_at.line, at.line)
+        }
+        Reason::Excluded { glob } => format!("the file matches `{glob}` in exclude"),
+    }
 }
 
 pub(crate) fn param_value(value: &ParamValue) -> String {

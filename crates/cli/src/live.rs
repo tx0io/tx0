@@ -231,7 +231,7 @@ fn serve(
     send: &dyn Fn(Update),
 ) -> Result<(), Error> {
     let checker = checker();
-    let tree = Tree::open(&target.root, &checker, context, None)?;
+    let tree = Tree::open(&target.root, &checker, context, &crate::check::Choice::default())?;
     let state = State::for_root(&target.root, context);
     let mut engine = Engine {
         tree,

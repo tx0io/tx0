@@ -12,26 +12,26 @@ pub(super) const SECURITY_CWE: &[(&str, &[u32])] = &[
     ("security/xss", &[79, 80, 1022]),
     (
         "security/injection",
-        &[77, 78, 88, 89, 90, 91, 94, 95, 98, 113, 117, 134, 15, 426, 470, 611, 621, 643, 829, 1336],
+        &[77, 78, 88, 89, 90, 91, 94, 95, 98, 113, 117, 134, 15, 426, 470, 611, 621, 643, 1336],
     ),
     (
         "security/crypto",
         &[
             208, 295, 297, 299, 310, 311, 319, 322, 326, 327, 328, 329, 330, 336, 337, 338, 347, 353, 760,
-            780, 916,
+            780, 916, 256,
         ],
     ),
     (
         "security/authn-authz",
         &[
             204, 243, 252, 284, 285, 287, 306, 345, 346, 352, 384, 521, 522, 614, 696, 749, 807, 862, 863,
-            915, 925, 927, 1004,
+            915, 925, 927, 1004, 250, 280, 613, 650, 926, 1021,
         ],
     ),
-    ("security/sensitive-data", &[14, 200, 209, 359, 532, 538, 922]),
+    ("security/sensitive-data", &[14, 200, 209, 359, 530, 532, 538, 548, 598, 922]),
     ("security/files", &[367, 377, 552, 732]),
     ("security/denial-of-service", &[400, 409, 770]),
-    ("security/configuration", &[451, 489, 693, 942, 1007, 1051, 1327]),
+    ("security/configuration", &[451, 489, 494, 693, 829, 937, 942, 1007, 1035, 1051, 1104, 1327]),
     (
         "reliability/memory-safety",
         &[119, 120, 125, 131, 170, 193, 242, 415, 416, 457, 562, 690, 761, 762, 787, 662],
@@ -171,7 +171,7 @@ pub(super) const SECURITY: &[Stage] = &[
     },
     Stage {
         pack: "security/xss",
-        words: &["html", "xss", "escape", "escaping", "autoescape", "sanitizer", "raw-html", "script-url"],
+        words: &["html", "xss", "escape", "escaping", "autoescape", "sanitizer", "raw-html", "script-url", "javascript-url", "event-handler"],
     },
     Stage {
         pack: "security/injection",
@@ -215,6 +215,9 @@ pub(super) const SECURITY: &[Stage] = &[
             "csrf",
             "session",
             "antiforgery",
+            "android",
+            "privileges",
+            "trustworthy",
         ],
     },
     Stage { pack: "security/sensitive-data", words: &["logged", "log", "debug-shows", "dump"] },
@@ -235,6 +238,12 @@ pub(super) const SECURITY: &[Stage] = &[
             "cdn",
             "hardcoded-ip",
             "finalizer-attack",
+            "maven",
+            "dotnet",
+            "version",
+            "repository",
+            "plugin",
+            "integrity",
         ],
     },
     Stage {
@@ -1109,4 +1118,13 @@ pub(super) const EXCEPTIONS: &[(&str, &str)] = &[
     ("unmarshal-non-pointer", "reliability/api-misuse"),
     ("detached-thread-captures-by-reference", "reliability/concurrency"),
     ("signal-handler-writes-plain-global", "reliability/concurrency"),
+    ("delete-without-where", "reliability/logic"),
+    ("null-test-on-not-null-column", "reliability/null-safety"),
+    ("double-slash-comment", "reliability/logic"),
+    ("float-with-absolute-position", "reliability/logic"),
+    ("negative-value-not-allowed", "reliability/api-misuse"),
+    ("fractional-z-index", "reliability/api-misuse"),
+    ("unitless-length", "reliability/api-misuse"),
+    ("content-on-element", "reliability/api-misuse"),
+    ("empty-selector-in-list", "reliability/logic"),
 ];

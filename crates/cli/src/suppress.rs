@@ -37,7 +37,7 @@ pub(crate) fn run(
     out: &mut dyn Write,
 ) -> Result<(), Error> {
     let checker = checker();
-    let tree = Tree::open(&target.root, &checker, context, None)?;
+    let tree = Tree::open(&target.root, &checker, context, &crate::check::Choice::default())?;
     let done = suppress(&tree, id, reason, until)?;
     writeln!(out, "suppressed {} at {}:{}: {}", done.id, done.path, done.line, done.comment)
         .map_err(|e| Error::Io(PathBuf::from("<output>"), e))

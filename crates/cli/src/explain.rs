@@ -29,7 +29,7 @@ pub(crate) fn card(target: &Target, subject: &str, context: &Context) -> Result<
     if subject.contains(':') {
         return rule_card(&checker, subject);
     }
-    let tree = Tree::open(&target.root, &checker, context, None)?;
+    let tree = Tree::open(&target.root, &checker, context, &crate::check::Choice::default())?;
     finding_card(&tree, subject)
 }
 

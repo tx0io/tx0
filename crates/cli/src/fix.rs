@@ -66,7 +66,7 @@ pub(crate) fn run(
 ) -> Result<(), Error> {
     let console = &context.console;
     let checker = checker();
-    let mut tree = Tree::open(&target.root, &checker, context, None)?;
+    let mut tree = Tree::open(&target.root, &checker, context, &crate::check::Choice::default())?;
     let spinner = console.progress().then(|| Spinner::start(console, "checking"));
     tree.progress = spinner.as_ref().map(Spinner::progress);
     let fixed = compute(&tree, target, options)?;
@@ -357,7 +357,7 @@ mod tests {
         fs::write(root.join("tx0.toml"), "tier = \"all\"\n").unwrap();
         let context = context(dir.path());
         let checker = checker();
-        let tree = Tree::open(&root, &checker, &context, None).unwrap();
+        let tree = Tree::open(&root, &checker, &context, &crate::check::Choice::default()).unwrap();
         let target = Target { root: root.clone(), scope: Vec::new() };
         let fixed = compute(&tree, &target, &Options::default()).unwrap();
         assert_eq!(fixed.total(), 1, "{:?}", fixed.skipped);
@@ -388,7 +388,7 @@ mod tests {
         fs::write(root.join("tx0.toml"), "tier = \"all\"\n").unwrap();
         let context = context(dir.path());
         let checker = checker();
-        let tree = Tree::open(&root, &checker, &context, None).unwrap();
+        let tree = Tree::open(&root, &checker, &context, &crate::check::Choice::default()).unwrap();
         let target = Target { root: root.clone(), scope: Vec::new() };
         let fixed = compute(&tree, &target, &Options::default()).unwrap();
         assert_eq!(fixed.total(), 0, "{:?}", fixed.texts);

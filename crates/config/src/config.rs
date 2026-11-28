@@ -511,17 +511,7 @@ fn pack_settings(table: &Item<'_>, errors: &mut Vec<ConfigError>) -> Vec<PackSet
     out
 }
 
-/// A pattern of `[packs]` as it is matched: a theme alone stands for all its packs.
-pub(crate) fn normalize_pattern(key: &str) -> Result<String, String> {
-    if packs::theme_named(key).is_some() {
-        return Ok(format!("{key}/*"));
-    }
-    if packs::valid_pattern(key) {
-        Ok(key.to_owned())
-    } else {
-        Err(format!("`{key}` is not a pack, a theme such as `security` or `security/*`, or `*`"))
-    }
-}
+use packs::normalize_pattern;
 
 /// The entries of `[depth]`: `default` with a depth, or a depth with a tier or `off`.
 fn depth_settings(table: &Item<'_>, errors: &mut Vec<ConfigError>) -> Vec<DepthSetting> {
@@ -580,14 +570,9 @@ impl Config {
     pub fn use_profile(&mut self, name: &str, at: Option<Position>) -> Result<(), String> {
         let profile = packs::profile_named(name).ok_or_else(|| {
             let names: Vec<&str> = packs::PROFILES.iter().map(|p| p.name).collect();
-            format!("unknown profile `{name}`, expected one of {}", names.join(", "))
+            format!("unknown profile `{name}`, expected one of {} or none", names.join(", "))
         })?;
-        self.packs.retain(|s| !matches!(s.origin, Origin::Profile(_)));
-        self.depth.retain(|s| !matches!(s.origin, Origin::Profile(_)));
-        if self.tier_profile.is_some() {
-            self.tier = Tier::Default;
-            self.tier_profile = None;
-        }
+        self.clear_profile();
         let origin = Origin::Profile(profile.name);
         for (pattern, selection, depth) in profile.packs {
             self.packs.push(PackSetting {
@@ -607,6 +592,17 @@ impl Config {
         }
         self.profile = Some((profile.name, at));
         Ok(())
+    }
+
+    /// Takes the profile in force away, with its packs, depth and tier.
+    pub fn clear_profile(&mut self) {
+        self.packs.retain(|s| !matches!(s.origin, Origin::Profile(_)));
+        self.depth.retain(|s| !matches!(s.origin, Origin::Profile(_)));
+        if self.tier_profile.is_some() {
+            self.tier = Tier::Default;
+            self.tier_profile = None;
+        }
+        self.profile = None;
     }
 
     /// Adds the entries of `--use`, which win over `tx0.toml`: items separated by commas,

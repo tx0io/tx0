@@ -60,7 +60,9 @@ const SERVED: [&str; 6] = ["check", "hook", "fix", "suppress", "explain", "basel
 
 /// Options of the served commands that take a value.
 #[cfg_attr(not(unix), allow(dead_code))]
-const WITH_VALUE: [&str; 11] = [
+const WITH_VALUE: [&str; 13] = [
+    "--profile",
+    "--use",
     "--format",
     "--since",
     "--baseline",

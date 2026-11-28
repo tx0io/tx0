@@ -56,7 +56,9 @@ pub(crate) fn key(
     };
     hasher.write(&format);
     hasher.write(&options.level.map(tx0_diagnostics::Severity::as_str));
-    hasher.write(&options.tier.map(tx0_config::Tier::as_str));
+    hasher.write(&options.choice.tier.map(tx0_config::Tier::as_str));
+    hasher.write(&options.choice.profile);
+    hasher.write(&options.choice.uses);
     hasher.write(&options.max);
     hasher.write(&options.new);
     if options.new {
