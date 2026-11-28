@@ -49,8 +49,14 @@ fn models() -> &'static ModelTable {
     })
 }
 
-pub(crate) const LANG: Lang =
-    Lang { truthiness: false, receiver_deref: true, index_deref: true, assertions: &["kt.nonnull"], dunder_safe: false };
+pub(crate) const LANG: Lang = Lang {
+    truthiness: false,
+    receiver_deref: true,
+    index_deref: true,
+    assertions: &["kt.nonnull"],
+    awaits: &[],
+    dunder_safe: false,
+};
 
 impl Rule for NullDereferenceAcrossCalls {
     fn info(&self) -> &RuleInfo {
@@ -108,7 +114,10 @@ fn message(finding: &Finding) -> (String, String) {
                 None => "`null`".to_owned(),
             };
             (
-                format!("{what} is passed to `{callee}`, which uses its argument {} without a check", param + 1),
+                format!(
+                    "{what} is passed to `{callee}`, which uses its argument {} without a check",
+                    param + 1
+                ),
                 format!("`{callee}` uses that parameter on every path before testing it"),
             )
         }
@@ -116,7 +125,12 @@ fn message(finding: &Finding) -> (String, String) {
 }
 
 /// The bodies of the file a call may go to: same path, same number of parameters.
-fn same_file(by_path: &HashMap<&str, Vec<usize>>, bodies: &[LoweredBody], path: &str, arity: usize) -> Vec<Target> {
+fn same_file(
+    by_path: &HashMap<&str, Vec<usize>>,
+    bodies: &[LoweredBody],
+    path: &str,
+    arity: usize,
+) -> Vec<Target> {
     by_path
         .get(path)
         .into_iter()

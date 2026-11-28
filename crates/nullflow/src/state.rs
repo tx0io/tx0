@@ -302,8 +302,54 @@ impl NullFlow<'_> {
         }
         if let Inst::Call(call) = inst {
             self.results(body, call, d, out);
+        } else if let Some((dst, site, ret)) = self.awaited(body, inst) {
+            Self::split(dst, site, ret, d, out);
         } else {
             out.push(d);
+        }
+    }
+
+    /// For an intrinsic that awaits the result of a call: its value, the call's site, and
+    /// what awaiting gives.
+    pub(crate) fn awaited(&self, body: &Body, inst: &Inst<Pooled>) -> Option<(ValueId, u32, Ret)> {
+        let Inst::Intrinsic { dst: Some(dst), name, args } = inst else { return None };
+        if !self.lang.awaits.contains(&body.symbol(*name)) {
+            return None;
+        }
+        let &arg = body.list(*args).first()?;
+        let call = match body.value(arg).def {
+            tx0_ir::Def::Inst { .. } => match body.def_inst(arg)? {
+                Inst::Call(call) => call,
+                _ => return None,
+            },
+            tx0_ir::Def::CallResult { block, .. } => match &body.block(block).term {
+                Terminator::Call { call, .. } => call,
+                _ => return None,
+            },
+            tx0_ir::Def::Param { .. } => return None,
+        };
+        let info = self.calls.get(&call.site)?;
+        Some((*dst, call.site, info.awaited.unwrap_or(info.ret)))
+    }
+
+    fn split(dst: ValueId, site: u32, ret: Ret, mut d: Disjunct, out: &mut Vec<Disjunct>) {
+        match ret {
+            Ret::Unknown => out.push(d),
+            Ret::NonNull => {
+                d.set(dst, Fact::NonNull);
+                out.push(d);
+            }
+            Ret::Null => {
+                d.set(dst, Fact::Null(Origin::Call(site)));
+                out.push(d);
+            }
+            Ret::MaybeNull => {
+                let mut null = d.clone();
+                null.set(dst, Fact::Null(Origin::Call(site)));
+                d.set(dst, Fact::NonNull);
+                out.push(d);
+                out.push(null);
+            }
         }
     }
 

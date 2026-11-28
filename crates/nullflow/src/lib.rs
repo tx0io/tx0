@@ -42,7 +42,7 @@ use tx0_ir::{
 };
 use tx0_summary::{AccessPath, Atom, Conj, IssueKind, Latent, Nullness, Post, Root, Spec, Summary, ValFact};
 
-pub use domain::NullDomain;
+pub use domain::{NullDomain, StoreCallees};
 pub use models::{ModelError, ModelTable, Row, RowKind};
 pub use state::{Disjunct, Fact, MAX_DISJUNCTS, Origin, State};
 
@@ -51,6 +51,7 @@ pub const LATENT_LEVELS: u8 = 3;
 
 /// What the analysis needs to know of a language.
 #[derive(Clone, Debug)]
+#[allow(clippy::struct_excessive_bools, reason = "independent facts of a language")]
 pub struct Lang {
     /// A branch on a value that is not a comparison tests it for truth, and null is false,
     /// as in JavaScript and Python.
@@ -66,6 +67,9 @@ pub struct Lang {
     /// Attributes such as `__class__` and `__doc__` exist on null too, as on Python's
     /// `None`: reading them is no dereference.
     pub dunder_safe: bool,
+    /// Names of intrinsics that await their argument: their result is what the callee
+    /// whose call made the argument returns when awaited ([`CallInfo::awaited`]).
+    pub awaits: &'static [&'static str],
 }
 
 /// What a callee returns, joined over its possible targets.
@@ -100,6 +104,9 @@ pub struct CallInfo {
     pub source: Source,
     /// The name of the callee for messages.
     pub name: String,
+    /// What awaiting the result gives, if that differs from the result: for an `async`
+    /// function, the result is a promise and the awaited value is what it returns.
+    pub awaited: Option<Ret>,
 }
 
 impl CallInfo {
@@ -425,7 +432,12 @@ fn direct(body: &Body, flow: &state::NullFlow<'_>, v: ValueId) -> bool {
     match body.value(v).def {
         Def::Inst { .. } => match body.def_inst(v) {
             Some(Inst::Const { value: tx0_ir::Constant::Null, .. }) => true,
-            Some(Inst::Call(call)) => flow.calls.get(&call.site).is_some_and(|c| matches!(c.ret, Ret::MaybeNull | Ret::Null)),
+            Some(Inst::Call(call)) => {
+                flow.calls.get(&call.site).is_some_and(|c| matches!(c.ret, Ret::MaybeNull | Ret::Null))
+            }
+            Some(inst @ Inst::Intrinsic { .. }) => {
+                flow.awaited(body, inst).is_some_and(|(_, _, r)| matches!(r, Ret::MaybeNull | Ret::Null))
+            }
             _ => false,
         },
         Def::CallResult { block, .. } => match &body.block(block).term {
@@ -460,7 +472,8 @@ fn returns(body: &Body, flow: &state::NullFlow<'_>, end: &[State]) -> (Nullness,
                         .filter(|(_, p)| matches!(d.get(*p), Some(Fact::Null(_) | Fact::False)))
                         .map(|(i, _)| *i)
                         .collect();
-                    let other = params.iter().any(|(_, p)| matches!(d.get(*p), Some(Fact::True | Fact::NonNull)));
+                    let other =
+                        params.iter().any(|(_, p)| matches!(d.get(*p), Some(Fact::True | Fact::NonNull)));
                     if !because.is_empty() {
                         conditional.extend(because);
                     } else if other {
@@ -757,6 +770,9 @@ pub fn components(n: usize, edges: &[Vec<usize>]) -> Vec<Vec<usize>> {
 pub enum Target {
     /// Another body of the file, by index.
     Body(usize),
+    /// Another body of the file that is `async`: its call gives a promise, and awaiting
+    /// that gives what the body returns.
+    AsyncBody(usize),
     /// What is known from elsewhere: a library model or a summary of another file.
     Known(CallInfo),
 }
@@ -775,7 +791,7 @@ pub fn solve_file(
     for (i, body) in bodies.iter().enumerate() {
         for_each_call(body, &mut |call| {
             for t in resolve(i, call) {
-                if let Target::Body(j) = t {
+                if let Target::Body(j) | Target::AsyncBody(j) = t {
                     edges[i].push(j);
                 }
             }
@@ -848,6 +864,13 @@ impl Callees for FileCallees<'_> {
                     if info.name.is_empty() {
                         info.name.clone_from(&shown);
                     }
+                    infos.push(info);
+                }
+                Target::AsyncBody(j) => {
+                    let summary = self.done.get(j)?.as_ref()?;
+                    let mut info = CallInfo::from_summary(&summary.summary, Source::Project, (self.name)(j));
+                    info.awaited = Some(info.ret);
+                    info.ret = Ret::NonNull;
                     infos.push(info);
                 }
                 Target::Known(info) => infos.push(info),

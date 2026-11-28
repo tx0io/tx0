@@ -53,8 +53,14 @@ fn models() -> &'static ModelTable {
     })
 }
 
-pub(crate) const LANG: Lang =
-    Lang { truthiness: false, receiver_deref: true, index_deref: true, assertions: &["cs.nonnull"], dunder_safe: false };
+pub(crate) const LANG: Lang = Lang {
+    truthiness: false,
+    receiver_deref: true,
+    index_deref: true,
+    assertions: &["cs.nonnull"],
+    awaits: &[],
+    dunder_safe: false,
+};
 
 impl Rule for NullDereferenceAcrossCalls {
     fn info(&self) -> &RuleInfo {
@@ -100,7 +106,9 @@ fn message(finding: &Finding) -> (String, String) {
                 Source::Project => format!("`{callee}` returns `null` on some path"),
             };
             (
-                format!("`{callee}(...)` can return `null`, and its result is dereferenced here without a check"),
+                format!(
+                    "`{callee}(...)` can return `null`, and its result is dereferenced here without a check"
+                ),
                 format!("{why}; test the result, or use `?.`"),
             )
         }
@@ -110,7 +118,10 @@ fn message(finding: &Finding) -> (String, String) {
                 None => "`null`".to_owned(),
             };
             (
-                format!("{what} is passed to `{callee}`, which dereferences its argument {} without a check", param + 1),
+                format!(
+                    "{what} is passed to `{callee}`, which dereferences its argument {} without a check",
+                    param + 1
+                ),
                 format!("`{callee}` dereferences that parameter on every path before testing it"),
             )
         }
@@ -118,7 +129,12 @@ fn message(finding: &Finding) -> (String, String) {
 }
 
 /// The bodies of the file a call may go to: same path, same number of parameters.
-fn same_file(by_path: &HashMap<&str, Vec<usize>>, bodies: &[LoweredBody], path: &str, arity: usize) -> Vec<usize> {
+fn same_file(
+    by_path: &HashMap<&str, Vec<usize>>,
+    bodies: &[LoweredBody],
+    path: &str,
+    arity: usize,
+) -> Vec<usize> {
     by_path
         .get(path)
         .into_iter()
@@ -143,7 +159,11 @@ fn targets(
             .map(|i| {
                 // What an async method returns is the result of awaiting its call.
                 if bodies[i].body.kind == BodyKind::Async && !awaited {
-                    Target::Known(CallInfo { ret: Ret::NonNull, name: bodies[i].path.clone(), ..CallInfo::default() })
+                    Target::Known(CallInfo {
+                        ret: Ret::NonNull,
+                        name: bodies[i].path.clone(),
+                        ..CallInfo::default()
+                    })
                 } else {
                     Target::Body(i)
                 }

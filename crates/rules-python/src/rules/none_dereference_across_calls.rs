@@ -55,8 +55,14 @@ fn models() -> &'static ModelTable {
     })
 }
 
-pub(crate) const LANG: Lang =
-    Lang { truthiness: true, receiver_deref: true, index_deref: true, assertions: &[], dunder_safe: true };
+pub(crate) const LANG: Lang = Lang {
+    truthiness: true,
+    receiver_deref: true,
+    index_deref: true,
+    assertions: &[],
+    awaits: &[],
+    dunder_safe: true,
+};
 
 /// The types of results that methods are looked up on, for calls of library functions.
 const RESULT_TYPES: &[(&str, &str)] =
