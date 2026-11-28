@@ -17,7 +17,7 @@ impl NestedAssignment {
     pub(crate) fn new() -> Self {
         Self(info(
             "embedded-assignment",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "the value of an assignment feeds into a larger expression",

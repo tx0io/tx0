@@ -18,7 +18,7 @@ impl RedundantThrows {
     pub(crate) fn new() -> Self {
         Self(info(
             "overlapping-throws",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a throws clause lists an exception twice, or one that another listed exception covers",

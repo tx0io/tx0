@@ -15,7 +15,7 @@ impl StreamForEach {
     pub(crate) fn new() -> Self {
         Self(info(
             "stream-for-each",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a stream is created only to call forEach, which the collection has itself",

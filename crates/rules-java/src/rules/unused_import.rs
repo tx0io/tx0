@@ -18,7 +18,7 @@ impl UnusedImport {
     pub(crate) fn new() -> Self {
         Self(info(
             "unused-import",
-            Tier::Recommended,
+            Tier::All,
             Level::Warning,
             &["style"],
             "an imported name is not used in the file",

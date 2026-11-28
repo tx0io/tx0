@@ -19,7 +19,7 @@ impl LoopExits {
     pub(crate) fn new() -> Self {
         Self(info_with(
             "many-loop-jumps",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["maintainability"],
             "a loop has more exits and restarts than the limit allows",

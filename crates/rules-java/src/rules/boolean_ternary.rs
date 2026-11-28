@@ -24,7 +24,7 @@ impl BooleanTernary {
     pub(crate) fn new() -> Self {
         Self(info(
             "boolean-ternary",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a conditional expression chooses between `true` and `false`",

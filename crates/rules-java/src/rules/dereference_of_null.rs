@@ -81,10 +81,36 @@ impl Rule for DereferenceOfNull {
         }
         for expr in cx.nodes_of(BINARY_EXPR) {
             let Some(op) = operation(expr) else { continue };
-            match op.operator {
-                "&&" => look(op.left, true, op.right),
-                "||" => look(op.left, false, op.right),
-                _ => {}
+            let when = match op.operator {
+                "&&" => true,
+                "||" => false,
+                _ => continue,
+            };
+            // A chain `a && b && c` nests to the left. It is walked once from its top, and
+            // each operand is looked into with what the operands before it test, so that a
+            // long chain takes linear time.
+            let inner = expr.parent().filter(|p| p.kind() == BINARY_EXPR).and_then(operation);
+            if inner.is_some_and(|parent| parent.operator == op.operator && parent.left == expr) {
+                continue;
+            }
+            let mut operands = vec![op.right];
+            let mut left = op.left;
+            while let Some(next) =
+                operation(left).filter(|o| left.kind() == BINARY_EXPR && o.operator == op.operator)
+            {
+                operands.push(next.right);
+                left = next.left;
+            }
+            operands.push(left);
+            operands.reverse();
+            let mut tested = Vec::new();
+            for pair in operands.windows(2) {
+                tested.extend(null_vars(&scopes, pair[0], when));
+                for &var in &tested {
+                    if !changes(&scopes, pair[1], var) {
+                        found.extend(dereferences(&scopes, pair[1], var).into_iter().map(|d| (d, var)));
+                    }
+                }
             }
         }
         found.sort_by_key(|(n, _)| n.id());

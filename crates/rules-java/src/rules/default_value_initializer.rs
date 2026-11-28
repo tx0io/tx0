@@ -23,7 +23,7 @@ impl DefaultValueInitializer {
     pub(crate) fn new() -> Self {
         Self(info(
             "default-value-initializer",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a field initializer repeats the value the field has before it runs",

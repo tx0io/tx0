@@ -10,13 +10,13 @@ use super::support::{Lines, info_with, limit, name_of};
 ///
 /// The length is the number of lines of the body that hold code: lines with only comments
 /// or nothing on them do not count. The limit is the parameter `max-lines`, 100 by default.
-pub(crate) struct LongMethod(RuleInfo);
+pub(crate) struct LongFunction(RuleInfo);
 
-impl LongMethod {
+impl LongFunction {
     pub(crate) fn new() -> Self {
         Self(info_with(
-            "long-method",
-            Tier::Strict,
+            "long-function",
+            Tier::All,
             Level::Warning,
             &["maintainability"],
             "a method body has more lines of code than the limit",
@@ -25,13 +25,13 @@ impl LongMethod {
     }
 }
 
-impl Default for LongMethod {
+impl Default for LongFunction {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl Rule for LongMethod {
+impl Rule for LongFunction {
     fn info(&self) -> &RuleInfo {
         &self.0
     }

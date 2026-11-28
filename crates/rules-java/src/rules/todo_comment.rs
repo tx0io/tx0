@@ -10,12 +10,12 @@ use super::info;
 ///
 /// A marker counts when it is a word of its own in upper case, followed by nothing, a colon,
 /// a space or a parenthesis, as in `// TODO(ana): ...`.
-pub(crate) struct TaskComment(RuleInfo);
+pub(crate) struct TodoComment(RuleInfo);
 
-impl TaskComment {
+impl TodoComment {
     pub(crate) fn new() -> Self {
         Self(info(
-            "task-comment",
+            "todo-comment",
             Tier::Strict,
             Level::Note,
             &["maintainability"],
@@ -24,7 +24,7 @@ impl TaskComment {
     }
 }
 
-impl Default for TaskComment {
+impl Default for TodoComment {
     fn default() -> Self {
         Self::new()
     }
@@ -51,7 +51,7 @@ fn marker(text: &str) -> Option<(usize, &'static str)> {
     })
 }
 
-impl Rule for TaskComment {
+impl Rule for TodoComment {
     fn info(&self) -> &RuleInfo {
         &self.0
     }

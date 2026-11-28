@@ -15,12 +15,12 @@ use crate::syntax::calls_named;
 /// `execute`, `addBatch`, `prepareStatement`, `prepareCall`, `createQuery`,
 /// `createNativeQuery` and `nativeSQL` that are a concatenation with a part that is not a
 /// constant, or a `String.format`.
-pub(crate) struct QueryFromStrings(RuleInfo);
+pub(crate) struct SqlBuiltFromStrings(RuleInfo);
 
-impl QueryFromStrings {
+impl SqlBuiltFromStrings {
     pub(crate) fn new() -> Self {
         Self(info(
-            "query-from-strings",
+            "sql-built-from-strings",
             Tier::Recommended,
             Level::Warning,
             &["security", "cwe-89"],
@@ -29,7 +29,7 @@ impl QueryFromStrings {
     }
 }
 
-impl Default for QueryFromStrings {
+impl Default for SqlBuiltFromStrings {
     fn default() -> Self {
         Self::new()
     }
@@ -48,7 +48,7 @@ const QUERY_METHODS: [&str; 10] = [
     "nativeSQL",
 ];
 
-impl Rule for QueryFromStrings {
+impl Rule for SqlBuiltFromStrings {
     fn info(&self) -> &RuleInfo {
         &self.0
     }

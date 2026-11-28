@@ -18,8 +18,8 @@ pub(crate) struct LongCondition(RuleInfo);
 impl LongCondition {
     pub(crate) fn new() -> Self {
         Self(info_with(
-            "long-boolean-expression",
-            Tier::Strict,
+            "complex-condition",
+            Tier::All,
             Level::Warning,
             &["maintainability"],
             "a boolean expression joins more conditions with `&&` and `||` than the limit",

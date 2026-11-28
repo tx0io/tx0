@@ -21,7 +21,7 @@ impl ReturnFreshLocal {
     pub(crate) fn new() -> Self {
         Self(info(
             "return-fresh-local",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a local variable is returned or thrown right after it is declared",

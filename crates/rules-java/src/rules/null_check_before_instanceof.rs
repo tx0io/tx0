@@ -9,14 +9,15 @@ use super::support::has_comment;
 use crate::syntax::{may_vary, operation, same_tokens, unparen};
 
 /// `value != null && value instanceof Name` checks for `null` twice: `instanceof` is false
-/// for `null` already. The fix removes the first check.
+/// for `null` already. The extra test makes a reader wonder which case it guards against,
+/// and there is none. The fix removes the first check.
 pub(crate) struct NullCheckBeforeInstanceof(RuleInfo);
 
 impl NullCheckBeforeInstanceof {
     pub(crate) fn new() -> Self {
         Self(info(
             "instanceof-covers-null",
-            Tier::Recommended,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a value is compared with `null` right before an `instanceof` test that covers it",

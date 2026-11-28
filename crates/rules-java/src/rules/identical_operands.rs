@@ -106,8 +106,10 @@ impl Rule for IdenticalOperands {
 /// Whether two operands are the same expression of names that gives the same value each
 /// time, outside the arguments of an assertion.
 fn same_operands(scopes: &Scopes<'_>, left: SyntaxNode<'_>, right: SyntaxNode<'_>) -> bool {
-    has_name(left)
-        && same_tokens(left, right)
+    // Comparing the tokens stops at the first difference, so it goes first: in a long chain
+    // the left operand is the whole chain before it.
+    same_tokens(left, right)
+        && has_name(left)
         && !may_vary(left)
         && !asserted(left)
         && !scopes.variable_of(left).is_some_and(|v| v.has_modifier(VOLATILE_KW))

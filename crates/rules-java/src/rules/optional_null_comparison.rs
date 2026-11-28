@@ -22,7 +22,7 @@ impl OptionalNullComparison {
     pub(crate) fn new() -> Self {
         Self(info(
             "optional-null-comparison",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "an `Optional` is compared with `null`",

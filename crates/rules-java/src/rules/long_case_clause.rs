@@ -9,13 +9,13 @@ use super::support::{Lines, info_with, limit};
 ///
 /// Counted are the lines of code after a label, up to the next label. A case above the
 /// parameter `max-lines`, 20 by default, is reported at its label.
-pub(crate) struct LongCase(RuleInfo);
+pub(crate) struct LongCaseClause(RuleInfo);
 
-impl LongCase {
+impl LongCaseClause {
     pub(crate) fn new() -> Self {
         Self(info_with(
-            "long-case",
-            Tier::Strict,
+            "long-case-clause",
+            Tier::All,
             Level::Warning,
             &["maintainability"],
             "a `case` of a `switch` has more lines of code than the limit",
@@ -24,13 +24,13 @@ impl LongCase {
     }
 }
 
-impl Default for LongCase {
+impl Default for LongCaseClause {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl Rule for LongCase {
+impl Rule for LongCaseClause {
     fn info(&self) -> &RuleInfo {
         &self.0
     }

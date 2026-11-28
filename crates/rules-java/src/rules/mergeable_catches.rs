@@ -18,7 +18,7 @@ impl MergeableCatches {
     pub(crate) fn new() -> Self {
         Self(info(
             "mergeable-catches",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "two catch clauses of one try have the same body and could be one multi-catch",

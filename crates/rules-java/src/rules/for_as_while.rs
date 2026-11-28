@@ -15,7 +15,7 @@ impl ForAsWhile {
     pub(crate) fn new() -> Self {
         Self(info(
             "for-as-while",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a `for` loop has only a condition, like a `while` loop",

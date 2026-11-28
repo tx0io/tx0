@@ -16,7 +16,7 @@ impl NegatedTernaryCondition {
     pub(crate) fn new() -> Self {
         Self(info(
             "negated-ternary-condition",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "the condition of a conditional expression is negated, where swapping the branches reads plainer",

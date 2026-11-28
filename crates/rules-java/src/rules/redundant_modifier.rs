@@ -26,7 +26,7 @@ impl RedundantModifier {
     pub(crate) fn new() -> Self {
         Self(info(
             "implied-modifier",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a modifier states what the language already implies",

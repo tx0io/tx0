@@ -16,7 +16,7 @@ impl LowercaseLiteralSuffix {
     pub(crate) fn new() -> Self {
         Self(info(
             "lowercase-literal-suffix",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a numeric literal ends in a lower case l, f or d, and l looks like the digit 1",

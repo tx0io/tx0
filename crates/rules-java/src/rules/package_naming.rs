@@ -14,7 +14,7 @@ impl PackageNaming {
     pub(crate) fn new() -> Self {
         Self(info_with(
             "package-naming",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "the name of a package does not match the configured pattern",

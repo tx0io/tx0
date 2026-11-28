@@ -13,7 +13,7 @@ impl FieldNaming {
     pub(crate) fn new() -> Self {
         Self(info_with(
             "field-naming",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "the name of a field does not match the configured pattern",

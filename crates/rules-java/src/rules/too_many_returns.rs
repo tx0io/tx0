@@ -15,8 +15,8 @@ pub(crate) struct TooManyReturns(RuleInfo);
 impl TooManyReturns {
     pub(crate) fn new() -> Self {
         Self(info_with(
-            "return-count",
-            Tier::Strict,
+            "too-many-returns",
+            Tier::All,
             Level::Warning,
             &["maintainability"],
             "the number of `return` statements in a method is above the limit",

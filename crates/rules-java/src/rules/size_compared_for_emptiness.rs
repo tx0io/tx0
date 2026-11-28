@@ -22,7 +22,7 @@ impl SizeComparedForEmptiness {
     pub(crate) fn new() -> Self {
         Self(info(
             "size-compared-for-emptiness",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "emptiness is tested by comparing a size or length with 0 or by equality with an empty string",

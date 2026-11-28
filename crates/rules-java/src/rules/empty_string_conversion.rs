@@ -18,7 +18,7 @@ impl EmptyStringConversion {
     pub(crate) fn new() -> Self {
         Self(info(
             "empty-string-conversion",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a literal is turned into a string by adding it to an empty string",

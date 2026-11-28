@@ -3,9 +3,9 @@ mod common;
 use common::example;
 
 #[test]
-fn query_from_strings() {
+fn sql_built_from_strings() {
     example(
-        "query-from-strings",
+        "sql-built-from-strings",
         r#"
 import java.sql.Connection;
 import java.sql.SQLException;
@@ -27,7 +27,7 @@ class Users {
 #[test]
 fn query_from_strings_sql_concatenation() {
     example(
-        "query-from-strings",
+        "sql-built-from-strings",
         r#"
 import java.sql.Connection;
 import java.sql.Statement;

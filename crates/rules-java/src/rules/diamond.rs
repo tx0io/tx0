@@ -22,7 +22,7 @@ impl Diamond {
     pub(crate) fn new() -> Self {
         Self(info(
             "diamond",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "the type arguments of an instance creation repeat those of the declared type",

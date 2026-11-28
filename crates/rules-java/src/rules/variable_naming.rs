@@ -7,13 +7,13 @@ use super::support::{info_with, naming_param, report_names};
 /// The names of local variables and parameters, of methods, lambdas, `catch` clauses,
 /// resources and patterns alike, are checked against the parameter `pattern`, by default
 /// `[a-z][a-zA-Z0-9]*`, lower camel case. The unnamed variable `_` is left alone.
-pub(crate) struct LocalNaming(RuleInfo);
+pub(crate) struct VariableNaming(RuleInfo);
 
-impl LocalNaming {
+impl VariableNaming {
     pub(crate) fn new() -> Self {
         Self(info_with(
-            "local-naming",
-            Tier::Strict,
+            "variable-naming",
+            Tier::All,
             Level::Warning,
             &["style"],
             "the name of a local variable or parameter does not match the configured pattern",
@@ -22,13 +22,13 @@ impl LocalNaming {
     }
 }
 
-impl Default for LocalNaming {
+impl Default for VariableNaming {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl Rule for LocalNaming {
+impl Rule for VariableNaming {
     fn info(&self) -> &RuleInfo {
         &self.0
     }

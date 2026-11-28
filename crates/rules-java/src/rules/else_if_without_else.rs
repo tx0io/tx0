@@ -9,13 +9,13 @@ use tx0_java::kind::{ELSE_KW, IF_STMT};
 /// a comment, says which.
 ///
 /// Reported is the last `else if` of a chain that has no final `else`.
-pub(crate) struct IfChainWithoutElse(RuleInfo);
+pub(crate) struct ElseIfWithoutElse(RuleInfo);
 
-impl IfChainWithoutElse {
+impl ElseIfWithoutElse {
     pub(crate) fn new() -> Self {
         Self(info(
-            "if-chain-without-else",
-            Tier::Strict,
+            "else-if-without-else",
+            Tier::All,
             Level::Warning,
             &["style"],
             "an if-else-if chain ends without an else",
@@ -23,13 +23,13 @@ impl IfChainWithoutElse {
     }
 }
 
-impl Default for IfChainWithoutElse {
+impl Default for ElseIfWithoutElse {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl Rule for IfChainWithoutElse {
+impl Rule for ElseIfWithoutElse {
     fn info(&self) -> &RuleInfo {
         &self.0
     }

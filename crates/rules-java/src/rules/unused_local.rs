@@ -18,7 +18,7 @@ pub(crate) struct UnusedLocal(RuleInfo);
 impl UnusedLocal {
     pub(crate) fn new() -> Self {
         Self(info(
-            "dead-local-variable",
+            "unused-variable",
             Tier::Recommended,
             Level::Warning,
             &["smell"],
