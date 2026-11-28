@@ -630,6 +630,14 @@ class Report {
     }
     return n + m + k;
   }
+
+  long first(List<String> lines, boolean single) {
+    Stream<String> found = lines.stream();
+    if (single) {
+      return found.findAny().map(String::length).orElse(0);
+    }
+    return found.count();
+  }
 }
 "#,
     );
