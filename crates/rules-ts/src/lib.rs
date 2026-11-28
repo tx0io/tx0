@@ -153,19 +153,23 @@ fn comment_body(comment: &str) -> &str {
         .unwrap_or(comment)
 }
 
-/// Installed packages, build output, coverage reports and vendored code, which are not the
-/// project's own source, and bundles, minified and generated files by their conventional
-/// names, as `app.min.js` and `dom.generated.d.ts`.
+/// Installed packages, build output, coverage reports and vendored code (with the releases
+/// and plugins of Yarn in `.yarn`), which are not the project's own source, and bundles,
+/// minified and generated files by their conventional names, as `app.min.js`,
+/// `swagger-ui-bundle.js` and `dom.generated.d.ts`.
 fn skips(path: &str) -> bool {
     let mut parts = path.split('/');
     let name = parts.next_back().unwrap_or(path);
     let directory = parts.any(|part| {
-        matches!(part, "node_modules" | "dist" | "build" | "out" | "coverage" | ".next" | "vendor")
+        matches!(part, "node_modules" | "dist" | "build" | "out" | "coverage" | ".next" | "vendor" | ".yarn")
     });
+    let stem = name.split('.').next().unwrap_or(name);
     // The parts between the stem and the extension, as `min` in `app.min.js` and
     // `generated` in `dom.generated.d.ts`.
     let infixes = name.split('.').skip(1).take(name.matches('.').count().saturating_sub(1));
     directory
+        || stem.ends_with("-bundle")
+        || stem.ends_with("-min")
         || infixes
             .into_iter()
             .any(|i| ["min", "bundle", "generated"].iter().any(|k| i.eq_ignore_ascii_case(k)))
@@ -173,6 +177,9 @@ fn skips(path: &str) -> bool {
 
 /// Files longer than this on a single line are taken to be minified.
 const MINIFIED_LINE: usize = 2000;
+
+/// A line this long anywhere in a file marks it as a bundle or minified output.
+const BUNDLE_LINE: usize = 10_000;
 
 /// How far into a file the marker of compiled `CommonJS` output is looked for.
 const COMPILED_MARKER_WITHIN: usize = 1000;
@@ -197,13 +204,19 @@ fn markup(text: &str) -> bool {
 
 /// Whether a file says that a tool wrote it, with `@generated`, `DO NOT EDIT` or a comment
 /// that starts with `Code generated`, in the comments before its first line of code;
-/// whether it is all on one line longer than any written by hand, as minified code is; or
+/// whether it is all on one line longer than any written by hand, as minified code is, or
+/// has any line of more than 10,000 characters, as bundles with a license banner do; or
 /// whether it starts as Babel and the TypeScript compiler start the `CommonJS` modules they
 /// write, by marking `exports` with `__esModule`. A mention further down does not hide a
 /// file.
 fn generated(text: &str) -> bool {
     let code = text.trim();
     if code.len() > MINIFIED_LINE && !code.contains('\n') {
+        return true;
+    }
+    // A bundle with a license banner or a few separate statements still has lines far
+    // longer than anyone writes by hand.
+    if text.len() > BUNDLE_LINE && text.lines().any(|line| line.len() > BUNDLE_LINE) {
         return true;
     }
     let mut head = text.len().min(COMPILED_MARKER_WITHIN);
@@ -276,6 +289,9 @@ mod tests {
             "build/gulpfile.js",
             "src/out/main.js",
             "coverage/lcov-report/prettify.js",
+            ".yarn/releases/yarn-4.18.0.cjs",
+            "static/swagger-ui-bundle.js",
+            "lib/jquery-min.js",
             ".next/server/page.js",
             "vendor/jquery.js",
             "static/app.min.js",
@@ -299,6 +315,7 @@ mod tests {
             "#!/usr/bin/env node\n// DO NOT EDIT: written by gen.js\n",
             "/* eslint-disable */\n// code generated from schema.json\nlet a;\n",
             &format!("var a={};", "1,".repeat(1500)),
+            &format!("/*! license */\n!function(){{var a=[{}]}}();\n", "1,".repeat(6000)),
             "\"use strict\";\nObject.defineProperty(exports, \"__esModule\", { value: true });\nexports.a = 1;\n",
             "\"use strict\";\nvar _x = require(\"x\");\nexports.__esModule = true;\n",
         ];

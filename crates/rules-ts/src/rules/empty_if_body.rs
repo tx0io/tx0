@@ -10,7 +10,8 @@ use crate::syntax::recovered;
 /// habit.
 ///
 /// Reported are `if` statements whose branch, or whose `else` branch, is an empty
-/// statement.
+/// statement. An empty first branch followed by an `else`, as in `if (hidden) ; else
+/// draw();`, is written that way on purpose and is not reported.
 pub(crate) struct EmptyIfBody(RuleInfo);
 
 impl EmptyIfBody {
@@ -38,11 +39,14 @@ impl Rule for EmptyIfBody {
 
     fn check(&self, cx: &mut Context<'_>) {
         for stmt in cx.nodes_of(IF_STMT) {
-            for branch in stmt.children().skip(1) {
-                if branch.kind() != EMPTY_STMT || recovered(stmt) {
+            let branches: Vec<_> = stmt.children().skip(1).collect();
+            for (index, branch) in branches.iter().enumerate() {
+                // `if (skip) ; else work();` leaves the first branch empty on purpose.
+                let deliberate = index == 0 && branches.len() > 1;
+                if branch.kind() != EMPTY_STMT || deliberate || recovered(stmt) {
                     continue;
                 }
-                cx.report(branch, "this `;` is the whole branch; the next statement runs anyway").emit();
+                cx.report(*branch, "this `;` is the whole branch; the next statement runs anyway").emit();
             }
         }
     }

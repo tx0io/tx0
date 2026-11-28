@@ -13,6 +13,9 @@ export function grant(user: { admin: boolean }, run: () => void) {
   if (user.admin) {
     run();
   }
+  if (user.admin) ; else run();
+  if (user.admin) run(); else; // want "this `;` is the whole branch"
+  run();
 }
 "#,
     );
