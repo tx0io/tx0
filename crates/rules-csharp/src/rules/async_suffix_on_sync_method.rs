@@ -12,14 +12,14 @@ use super::info;
 /// awaited, or hides that a call blocks. The rule reports methods named `...Async` whose
 /// declared return type is `void` or a built-in type, except overrides. The older
 /// event-based pattern of .NET names `void` methods `...Async` and reports completion with an
-/// event, so the rule is strict.
+/// event, so the rule is in the `all` tier.
 pub(crate) struct AsyncSuffixOnSyncMethod(RuleInfo);
 
 impl AsyncSuffixOnSyncMethod {
     pub(crate) fn new() -> Self {
         Self(info(
             "async-suffix-on-sync-method",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["smell"],
             "a method is named with the suffix `Async` but returns neither a task nor an async stream",

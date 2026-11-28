@@ -21,7 +21,7 @@ impl FieldCouldBeReadonly {
     pub(crate) fn new() -> Self {
         Self(info(
             "field-could-be-readonly",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a private field is assigned only in its declaration or in constructors and could be `readonly`",

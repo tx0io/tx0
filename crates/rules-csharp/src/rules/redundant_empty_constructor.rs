@@ -17,7 +17,7 @@ impl RedundantEmptyConstructor {
     pub(crate) fn new() -> Self {
         Self(info(
             "redundant-empty-constructor",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a class has a single public parameterless constructor with an empty body, which the compiler would generate",

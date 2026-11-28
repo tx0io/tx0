@@ -8,14 +8,14 @@ use super::info;
 
 /// `var result = Compute(); return result;` names a value only to return it on the next
 /// line. `return Compute();` says the same; the name adds something only when it explains a
-/// value that is not obvious, which the rule cannot judge, so it is strict.
+/// value that is not obvious, which the rule cannot judge, so it is in the `all` tier.
 pub(crate) struct ReturnOfFreshLocal(RuleInfo);
 
 impl ReturnOfFreshLocal {
     pub(crate) fn new() -> Self {
         Self(info(
             "return-of-fresh-local",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a local variable is declared and returned right away, without being used in between",

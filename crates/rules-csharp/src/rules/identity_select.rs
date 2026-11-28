@@ -14,7 +14,7 @@ impl IdentitySelect {
     pub(crate) fn new() -> Self {
         Self(info(
             "identity-select",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "`Select(x => x)` returns every element unchanged",

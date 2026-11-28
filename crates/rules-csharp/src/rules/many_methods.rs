@@ -16,7 +16,7 @@ impl ManyMethods {
     pub(crate) fn new() -> Self {
         let mut info = info(
             "many-methods",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["maintainability"],
             "a type declares more methods than the configured maximum",

@@ -12,7 +12,7 @@ impl RegionDirective {
     pub(crate) fn new() -> Self {
         Self(info(
             "region-directive",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "code is grouped with `#region`",

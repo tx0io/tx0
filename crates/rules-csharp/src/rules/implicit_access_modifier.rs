@@ -21,7 +21,7 @@ impl ImplicitAccessModifier {
     pub(crate) fn new() -> Self {
         Self(info(
             "implicit-access-modifier",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a member or type is declared without an access modifier and gets the default one",

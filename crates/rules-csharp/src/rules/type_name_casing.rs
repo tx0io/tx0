@@ -16,7 +16,7 @@ impl TypeNameCasing {
     pub(crate) fn new() -> Self {
         Self(info(
             "type-name-casing",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a type's name starts with a lowercase letter",

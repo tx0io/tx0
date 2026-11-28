@@ -15,7 +15,7 @@ impl SwitchWithoutDefault {
     pub(crate) fn new() -> Self {
         Self(info(
             "switch-without-default",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a `switch` statement has no `default` section",

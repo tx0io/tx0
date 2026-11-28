@@ -10,14 +10,14 @@ use super::info;
 /// code that does not need that context can use `ConfigureAwait(false)` to resume on any
 /// thread, which avoids deadlocks when a caller blocks on the task and saves a context switch.
 /// Application code, ASP.NET Core and tests have no context to return to, so the rule is
-/// strict and skips files that use ASP.NET Core, xUnit, `NUnit` or `MSTest`.
+/// in the `all` tier and skips files that use ASP.NET Core, xUnit, `NUnit` or `MSTest`.
 pub(crate) struct AwaitWithoutConfigure(RuleInfo);
 
 impl AwaitWithoutConfigure {
     pub(crate) fn new() -> Self {
         Self(info(
             "await-without-configure",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["performance"],
             "a task is awaited in library code without `ConfigureAwait`, so the rest of the method resumes on the caller's context",

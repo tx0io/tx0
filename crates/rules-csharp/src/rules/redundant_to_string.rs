@@ -13,7 +13,7 @@ impl RedundantToString {
     pub(crate) fn new() -> Self {
         Self(info(
             "redundant-to-string",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "`ToString()` is called on something that is already a string",

@@ -16,7 +16,7 @@ impl ExceptionNameSuffix {
     pub(crate) fn new() -> Self {
         Self(info(
             "exception-name-suffix",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a class derives from an exception type but its name does not end in `Exception`",

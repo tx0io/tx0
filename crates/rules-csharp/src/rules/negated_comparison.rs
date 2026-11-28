@@ -16,7 +16,7 @@ impl NegatedComparison {
     pub(crate) fn new() -> Self {
         Self(info(
             "negated-comparison",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a comparison is negated with `!`, where the opposite operator says it directly",

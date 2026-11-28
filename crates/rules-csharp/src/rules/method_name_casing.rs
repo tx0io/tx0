@@ -14,7 +14,7 @@ impl MethodNameCasing {
     pub(crate) fn new() -> Self {
         Self(info(
             "method-name-casing",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a method's name starts with a lowercase letter",

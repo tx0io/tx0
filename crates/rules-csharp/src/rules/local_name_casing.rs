@@ -16,7 +16,7 @@ impl LocalNameCasing {
     pub(crate) fn new() -> Self {
         Self(info(
             "local-name-casing",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a local variable or parameter starts with a capital letter",

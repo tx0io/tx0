@@ -36,7 +36,7 @@ impl Rule for BoolAssignedInCondition {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !crate::syntax::text_has(cx, &["= true", "= false"]) {
+        if !crate::syntax::text_has(cx, &["true", "false"]) {
             return;
         }
         let conditions = [IF_STMT, WHILE_STMT, DO_STMT, FOR_STMT]

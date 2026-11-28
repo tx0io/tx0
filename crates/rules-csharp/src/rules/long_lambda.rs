@@ -16,7 +16,7 @@ impl LongLambda {
     pub(crate) fn new() -> Self {
         let mut info = info(
             "long-lambda",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["maintainability"],
             "a lambda or anonymous method has more lines of code than the configured maximum",

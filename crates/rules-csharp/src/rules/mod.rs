@@ -24,9 +24,11 @@ mod await_without_configure;
 mod base_only_override;
 mod blocking_in_async;
 mod blocking_wait_all_in_async;
+mod body_on_get_action;
 mod bool_assigned_in_condition;
 mod bool_literal_comparison;
 mod bool_literal_operand;
+mod boolean_assert_of_comparison;
 mod boolean_ternary;
 mod case_conversion_comparison;
 mod cast_after_as;
@@ -42,13 +44,17 @@ mod command_from_strings;
 mod commented_out_code;
 mod compare_to_sign;
 mod complex_condition;
+mod component_parameter_not_public;
+mod component_parameter_with_logic;
 mod concrete_list_in_public_api;
 mod conditional_null_fallback;
 mod constant_array_argument;
+mod constant_assertion;
 mod constant_condition;
 mod constant_initialization_vector;
 mod cookie_protection_off;
 mod cors_any_origin;
+mod count_asserted_zero;
 mod count_instead_of_any;
 mod count_method_on_collection;
 mod culture_dependent_parse;
@@ -69,6 +75,7 @@ mod dropped_delay;
 mod dsa_signature;
 mod dtd_processing_enabled;
 mod duplicate_condition;
+mod duplicate_test_data;
 mod duplicated_string_literal;
 mod eager_boolean_operator;
 mod ecb_mode;
@@ -82,6 +89,7 @@ mod empty_guid_created;
 mod empty_interface;
 mod empty_string_comparison;
 mod enum_type_suffix;
+mod equality_assert_of_null_or_bool;
 mod equality_operator_without_equals;
 mod equals_casts_unchecked;
 mod equals_null;
@@ -91,9 +99,13 @@ mod exception_details_in_response;
 mod exception_name_suffix;
 mod exception_not_thrown;
 mod exception_without_standard_constructors;
+mod expected_exception_attribute;
+mod expected_value_second;
 mod exposed_static_array;
+mod fact_with_parameters;
 mod few_key_iterations;
 mod field_could_be_readonly;
+mod filter_after_materializing;
 mod filter_before_terminal;
 mod finalizer_not_suppressed;
 mod flags_enum_values;
@@ -105,6 +117,7 @@ mod gc_collect;
 mod general_catch;
 mod goto_statement;
 mod hardcoded_credential;
+mod header_added_twice_throws;
 mod high_complexity;
 mod identical_branches;
 mod identical_operands;
@@ -118,6 +131,7 @@ mod ignored_string_result;
 mod implicit_access_modifier;
 mod impossible_mask_test;
 mod impossible_range;
+mod include_by_string;
 mod index_at_length;
 mod index_of_above_zero;
 mod insecure_deserializer;
@@ -207,15 +221,22 @@ mod rooted_path_combined;
 mod rounded_integer_division;
 mod rsa_pkcs1_encryption;
 mod same_argument_twice;
+mod save_changes_in_async;
+mod save_changes_in_loop;
 mod sealed_type_protected_member;
+mod second_service_provider;
 mod self_assignment;
 mod settable_collection_property;
 mod setter_ignores_value;
 mod several_declarators;
 mod several_types_in_file;
+mod several_unmatched_value_parameters;
 mod shift_range;
 mod short_rsa_key;
 mod single_character_string_argument;
+mod singleton_db_context;
+mod skipped_test_without_reason;
+mod sleep_in_test;
 mod small_switch;
 mod sort_then_reverse;
 mod sql_from_strings;
@@ -233,6 +254,12 @@ mod task_comment;
 mod task_method_without_async_suffix;
 mod task_returned_from_using;
 mod task_without_scheduler;
+mod test_class_not_public;
+mod test_data_arity;
+mod test_method_not_public;
+mod test_setup_wrong_signature;
+mod test_without_assertion;
+mod theory_without_data;
 mod thread_abort;
 mod thread_static_misuse;
 mod throw_in_finally;
@@ -251,7 +278,15 @@ mod type_of_type;
 mod type_parameter_without_t_prefix;
 mod type_tested_in_catch;
 mod unawaited_async_call;
+mod unawaited_throws_assertion;
 mod unguarded_developer_exception_page;
+mod unity_empty_message;
+mod unity_lookup_every_frame;
+mod unity_message_wrong_case;
+mod unity_method_by_name;
+mod unity_object_created_with_new;
+mod unity_object_null_propagation;
+mod unity_tag_compared_as_string;
 mod unprotected_semaphore_release;
 mod unreachable_statement;
 mod unsafe_type_resolver;
@@ -291,6 +326,8 @@ pub fn all() -> Vec<Box<dyn Rule>> {
     rules.extend(api_design());
     rules.extend(readability());
     rules.extend(security_settings());
+    rules.extend(frameworks());
+    rules.extend(unit_tests());
     rules.extend(collections_and_strings());
     rules
 }
@@ -620,6 +657,53 @@ fn security_settings() -> Vec<Box<dyn Rule>> {
         Box::new(open_redirect::OpenRedirect::new()),
         Box::new(revocation_check_disabled::RevocationCheckDisabled::new()),
         Box::new(world_writable_file_mode::WorldWritableFileMode::new()),
+    ]
+}
+
+/// Misuse of ASP.NET Core, Entity Framework Core, Blazor and Unity, where the file shows the framework.
+fn frameworks() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(second_service_provider::SecondServiceProvider::new()),
+        Box::new(singleton_db_context::SingletonDbContext::new()),
+        Box::new(body_on_get_action::BodyOnGetAction::new()),
+        Box::new(header_added_twice_throws::HeaderAddedTwiceThrows::new()),
+        Box::new(save_changes_in_async::SaveChangesInAsync::new()),
+        Box::new(save_changes_in_loop::SaveChangesInLoop::new()),
+        Box::new(filter_after_materializing::FilterAfterMaterializing::new()),
+        Box::new(include_by_string::IncludeByString::new()),
+        Box::new(component_parameter_not_public::ComponentParameterNotPublic::new()),
+        Box::new(component_parameter_with_logic::ComponentParameterWithLogic::new()),
+        Box::new(several_unmatched_value_parameters::SeveralUnmatchedValueParameters::new()),
+        Box::new(unity_lookup_every_frame::UnityLookupEveryFrame::new()),
+        Box::new(unity_empty_message::UnityEmptyMessage::new()),
+        Box::new(unity_message_wrong_case::UnityMessageWrongCase::new()),
+        Box::new(unity_tag_compared_as_string::UnityTagComparedAsString::new()),
+        Box::new(unity_object_null_propagation::UnityObjectNullPropagation::new()),
+        Box::new(unity_object_created_with_new::UnityObjectCreatedWithNew::new()),
+        Box::new(unity_method_by_name::UnityMethodByName::new()),
+    ]
+}
+
+/// Tests that never run, never check anything, or check the wrong way round, in xUnit, `NUnit` and `MSTest`.
+fn unit_tests() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(test_method_not_public::TestMethodNotPublic::new()),
+        Box::new(test_class_not_public::TestClassNotPublic::new()),
+        Box::new(theory_without_data::TheoryWithoutData::new()),
+        Box::new(fact_with_parameters::FactWithParameters::new()),
+        Box::new(test_data_arity::TestDataArity::new()),
+        Box::new(duplicate_test_data::DuplicateTestData::new()),
+        Box::new(test_without_assertion::TestWithoutAssertion::new()),
+        Box::new(unawaited_throws_assertion::UnawaitedThrowsAssertion::new()),
+        Box::new(expected_value_second::ExpectedValueSecond::new()),
+        Box::new(boolean_assert_of_comparison::BooleanAssertOfComparison::new()),
+        Box::new(equality_assert_of_null_or_bool::EqualityAssertOfNullOrBool::new()),
+        Box::new(constant_assertion::ConstantAssertion::new()),
+        Box::new(sleep_in_test::SleepInTest::new()),
+        Box::new(expected_exception_attribute::ExpectedExceptionAttribute::new()),
+        Box::new(skipped_test_without_reason::SkippedTestWithoutReason::new()),
+        Box::new(count_asserted_zero::CountAssertedZero::new()),
+        Box::new(test_setup_wrong_signature::TestSetupWrongSignature::new()),
     ]
 }
 

@@ -14,7 +14,7 @@ impl TypeFilterThenCast {
     pub(crate) fn new() -> Self {
         Self(info(
             "type-filter-then-cast",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "elements are filtered with `x is T` and then cast with `Cast<T>()`, which `OfType<T>()` does in one step",

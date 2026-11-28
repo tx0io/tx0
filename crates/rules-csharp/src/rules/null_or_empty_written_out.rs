@@ -16,7 +16,7 @@ impl NullOrEmptyWrittenOut {
     pub(crate) fn new() -> Self {
         Self(info(
             "null-or-empty-written-out",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a string is tested for `null` and then for emptiness by hand, which `string.IsNullOrEmpty` does",

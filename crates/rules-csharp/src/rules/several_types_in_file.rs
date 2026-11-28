@@ -15,7 +15,7 @@ impl SeveralTypesInFile {
     pub(crate) fn new() -> Self {
         Self(info(
             "several-types-in-file",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["maintainability"],
             "a file declares more than one top-level type",

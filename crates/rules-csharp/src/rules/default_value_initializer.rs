@@ -16,7 +16,7 @@ impl DefaultValueInitializer {
     pub(crate) fn new() -> Self {
         Self(info(
             "default-value-initializer",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a field is explicitly initialized to the default value of its type, which it has anyway",

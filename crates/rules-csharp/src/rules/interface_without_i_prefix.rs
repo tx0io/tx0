@@ -14,7 +14,7 @@ impl InterfaceWithoutIPrefix {
     pub(crate) fn new() -> Self {
         Self(info(
             "interface-without-i-prefix",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "an interface's name does not start with `I` followed by a capital letter",

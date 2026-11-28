@@ -14,7 +14,7 @@ impl SmallSwitch {
     pub(crate) fn new() -> Self {
         Self(info(
             "small-switch",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a `switch` statement has fewer than three sections and reads more simply as an `if`",

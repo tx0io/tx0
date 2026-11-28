@@ -17,7 +17,7 @@ impl BaseOnlyOverride {
     pub(crate) fn new() -> Self {
         Self(info(
             "base-only-override",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "an override only calls the base method with the same arguments",

@@ -14,7 +14,7 @@ impl ConditionalNullFallback {
     pub(crate) fn new() -> Self {
         Self(info(
             "conditional-null-fallback",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a conditional expression tests a value for `null` and falls back to another, which `??` says directly",

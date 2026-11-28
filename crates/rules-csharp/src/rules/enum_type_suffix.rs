@@ -14,7 +14,7 @@ impl EnumTypeSuffix {
     pub(crate) fn new() -> Self {
         Self(info(
             "enum-type-suffix",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "an enum's name ends in `Enum` or `Flags`",

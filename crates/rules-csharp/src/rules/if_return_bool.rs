@@ -15,7 +15,7 @@ impl IfReturnBool {
     pub(crate) fn new() -> Self {
         Self(info(
             "if-return-bool",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "an `if` returns `true` in one branch and `false` in the other, which is returning its condition",

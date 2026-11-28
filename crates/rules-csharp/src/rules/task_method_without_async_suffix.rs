@@ -17,7 +17,7 @@ impl TaskMethodWithoutAsyncSuffix {
     pub(crate) fn new() -> Self {
         Self(info(
             "task-method-without-async-suffix",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a method returns a task but its name does not end in `Async`",

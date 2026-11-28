@@ -14,7 +14,7 @@ impl TypeParameterWithoutTPrefix {
     pub(crate) fn new() -> Self {
         Self(info(
             "type-parameter-without-t-prefix",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a type parameter is named neither `T` nor `T` followed by a capitalized word",

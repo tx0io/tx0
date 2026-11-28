@@ -16,7 +16,7 @@ impl TypeNameDiffersFromFile {
     pub(crate) fn new() -> Self {
         Self(info(
             "type-name-differs-from-file",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["maintainability"],
             "the only top-level type of a file has a name different from the file",

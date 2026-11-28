@@ -13,7 +13,7 @@ impl SeveralDeclarators {
     pub(crate) fn new() -> Self {
         Self(info(
             "several-declarators",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "one declaration introduces several fields or local variables",

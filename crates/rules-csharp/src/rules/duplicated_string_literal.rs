@@ -14,7 +14,7 @@ impl DuplicatedStringLiteral {
     pub(crate) fn new() -> Self {
         let mut info = info(
             "duplicated-string-literal",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["maintainability"],
             "the same string literal appears more often in a file than the configured maximum",
@@ -60,12 +60,11 @@ impl Rule for DuplicatedStringLiteral {
             {
                 continue;
             }
-            match index.get(text) {
-                Some(&i) => seen[i].1 += 1,
-                None => {
-                    index.insert(text, seen.len());
-                    seen.push((text, 1, literal));
-                }
+            if let Some(&i) = index.get(text) {
+                seen[i].1 += 1;
+            } else {
+                index.insert(text, seen.len());
+                seen.push((text, 1, literal));
             }
         }
         for (text, count, first) in seen {
