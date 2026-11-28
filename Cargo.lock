@@ -836,6 +836,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "tx0-interproc"
+version = "0.1.0-alpha.3"
+dependencies = [
+ "tx0-fingerprint",
+ "tx0-ir",
+ "tx0-summary",
+ "tx0-testkit",
+]
+
+[[package]]
 name = "tx0-ir"
 version = "0.1.0-alpha.3"
 dependencies = [
@@ -1093,6 +1103,15 @@ version = "0.1.0-alpha.3"
 dependencies = [
  "tx0-fingerprint",
  "tx0-sys",
+ "tx0-testkit",
+]
+
+[[package]]
+name = "tx0-summary"
+version = "0.1.0-alpha.3"
+dependencies = [
+ "tx0-fingerprint",
+ "tx0-ir",
  "tx0-testkit",
 ]
 
