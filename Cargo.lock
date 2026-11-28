@@ -674,7 +674,7 @@ dependencies = [
 name = "tx0-config"
 version = "0.1.0-alpha.3"
 dependencies = [
- "tx0-index",
+ "tx0-glob",
  "tx0-testkit",
  "tx0-toml",
 ]
@@ -777,6 +777,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "tx0-glob"
+version = "0.1.0-alpha.3"
+
+[[package]]
 name = "tx0-go"
 version = "0.1.0-alpha.3"
 dependencies = [
@@ -829,6 +833,7 @@ version = "0.1.0-alpha.3"
 dependencies = [
  "tx0-fingerprint",
  "tx0-format",
+ "tx0-glob",
  "tx0-testkit",
 ]
 
