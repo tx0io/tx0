@@ -309,10 +309,11 @@ fn a_text_is_checked_as_the_file_would_be() {
         threads: 1,
         tool_version: "test",
     };
-    let checker = crate::Checker::new(vec![tx0_go_rules::pack()]);
+    let checker = crate::Checker::with_memory(vec![tx0_go_rules::pack()], 1 << 20);
     let from_text = checker.check_text(&request, "main.go", text).unwrap();
     assert_eq!(from_text.findings.len(), 1);
-    // The analysis of the text is remembered under the key of a file with that content.
+    // A checker with memory remembers the analysis of the text under the key of a file with
+    // that content.
     let from_file = checker.check(&request).unwrap();
     assert_eq!((from_file.checked, from_file.cached), (1, 1));
     assert_eq!(from_text.findings, from_file.findings);
@@ -430,4 +431,21 @@ fn project_facts_come_from_the_nearest_file_up_to_the_root() {
     assert_eq!(facts("x.go"), [Some("1".to_owned()), None]);
     std::fs::remove_file(dir.path().join("version.txt")).unwrap();
     assert_eq!(facts("a/x.go"), [None, None], "nothing above the root is read");
+}
+
+#[test]
+fn memory_stays_within_its_budget_and_keeps_what_is_used() {
+    let memory = crate::Memory { budget: 1000, generations: std::sync::Mutex::default() };
+    let key = |i: u8| Fingerprint::from_bytes([i; 32]);
+    for i in 0..100 {
+        memory.insert(key(i), Analysis::default(), 100);
+        // The first one is used all the time, so it stays.
+        assert!(memory.get(key(0)).is_some(), "after {i}");
+        let g = memory.generations.lock().unwrap();
+        let held: usize = g.current.values().chain(g.previous.values()).map(|(_, w)| w).sum();
+        assert!(held <= 1000, "{held} bytes held");
+    }
+    assert!(memory.get(key(1)).is_none(), "an old entry was dropped");
+    memory.insert(key(200), Analysis::default(), 600);
+    assert!(memory.get(key(200)).is_none(), "an entry larger than half the budget is not kept");
 }

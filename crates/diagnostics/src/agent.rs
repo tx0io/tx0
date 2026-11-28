@@ -15,12 +15,11 @@
 //! matched against the file; long lines are cut to a window around the finding. A fix is
 //! shown as a unified diff without context.
 
-use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 use crate::diff::edit_hunks;
-use crate::render::{Located, locate};
-use crate::{Finding, Severity, Sources, Span};
+use crate::render::{Current, Located, SourceTexts, locate};
+use crate::{Finding, Severity, Span};
 
 /// Source lines longer than this many characters are cut around the finding.
 const LINE_WINDOW: usize = 160;
@@ -164,7 +163,7 @@ pub struct AgentReport<'a> {
     /// The status of each finding, when compared with a previous run.
     pub status: Option<&'a [Status]>,
     pub gone: &'a [Gone],
-    pub sources: &'a Sources<'a>,
+    pub sources: &'a dyn SourceTexts,
 }
 
 /// Writes the report in the agent format.
@@ -172,7 +171,7 @@ pub struct AgentReport<'a> {
 pub fn agent(report: &AgentReport<'_>) -> String {
     let mut out = report.summary.line();
     out.push('\n');
-    let mut cache = BTreeMap::new();
+    let mut cache = Current::default();
     let mut current: Option<&str> = None;
     for (i, finding) in report.findings.iter().enumerate() {
         if current != Some(finding.path.as_str()) {
@@ -219,7 +218,7 @@ pub(crate) fn finding_block(
     status: &str,
     located: Option<&Located<'_>>,
 ) {
-    let start = located.map(|l| l.index.position(l.text, finding.span.start));
+    let start = located.map(|l| l.index.position(&l.text, finding.span.start));
     let (line, column) = start.map_or((0, 0), |p| (p.line + 1, p.column_utf8 + 1));
     let _ = writeln!(
         out,
@@ -245,7 +244,7 @@ pub(crate) fn finding_block(
     }
     if let Some(fix) = &finding.fix {
         let _ = writeln!(out, "    fix ({}): {}", fix.applicability.as_str(), one_line(&fix.description));
-        if let Some(diff) = located.and_then(|l| edit_hunks(l.text, &fix.edits, 0).ok()) {
+        if let Some(diff) = located.and_then(|l| edit_hunks(&l.text, &fix.edits, 0).ok()) {
             if diff.lines().any(|line| line.chars().count() > DIFF_LINE_LIMIT) {
                 let _ =
                     writeln!(out, "    (lines too long to show; tx0 fix --finding {id} --dry-run --diff)");
@@ -259,7 +258,7 @@ pub(crate) fn finding_block(
 }
 
 fn position_of(located: &Located<'_>, offset: u32) -> (u32, u32) {
-    let p = located.index.position(located.text, offset);
+    let p = located.index.position(&located.text, offset);
     (p.line + 1, p.column_utf8 + 1)
 }
 
@@ -277,7 +276,7 @@ fn one_line(text: &str) -> std::borrow::Cow<'_, str> {
 /// The one-based line number, the line as it is (or a window of it), and a marker line
 /// whose whitespace before the caret repeats the line's own tabs and spaces.
 fn excerpt(located: &Located<'_>, span: Span) -> Option<(u32, String, String)> {
-    let start = located.index.position(located.text, span.start);
+    let start = located.index.position(&located.text, span.start);
     let (line_start, line_end) = located.index.line_range(start.line)?;
     let line = located.text.get(line_start as usize..line_end as usize)?;
     let line = line.strip_suffix('\r').unwrap_or(line);
@@ -314,8 +313,8 @@ fn excerpt(located: &Located<'_>, span: Span) -> Option<(u32, String, String)> {
 
 /// One finding in the agent format, without the summary and the path line.
 #[must_use]
-pub fn agent_finding(finding: &Finding, id: &str, sources: &Sources<'_>) -> String {
-    let mut cache = BTreeMap::new();
+pub fn agent_finding(finding: &Finding, id: &str, sources: &dyn SourceTexts) -> String {
+    let mut cache = Current::default();
     locate(sources, &mut cache, &finding.path);
     let mut out = String::new();
     finding_block(&mut out, finding, id, "", cache.get(finding.path.as_str()));

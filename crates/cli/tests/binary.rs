@@ -538,25 +538,41 @@ fn a_second_run_reads_from_the_cache() {
 }
 
 #[test]
-fn a_cache_held_by_another_process_is_skipped() {
+fn a_cache_another_process_writes_is_used() {
     let project = Project::new();
     project.write("main.go", GO_BAD);
     assert_eq!(project.tx0(&["check"]).code, Some(1));
     let store =
         tx0_store::SegmentStore::open(&project.cache().join("store"), tx0_store::Config::default()).unwrap();
+    store.put(b"written by another process").unwrap();
     for _ in 0..2 {
         let run = project.tx0(&["check"]);
         assert_eq!(run.code, Some(1), "{run:?}");
-        assert!(
-            run.stdout.ends_with(
-                "1 findings in 1 files; 1 files checked, 0 from the cache, 0 findings suppressed\n"
-            ),
-            "{}",
-            run.stdout
-        );
+        assert!(run.stdout.contains("1 files checked, 1 from the cache"), "{}", run.stdout);
     }
     drop(store);
-    assert!(project.tx0(&["check"]).stdout.contains("1 from the cache"));
+    let fresh = project.tx0(&["check", "--no-cache"]);
+    assert!(fresh.stdout.contains("1 files checked, 0 from the cache"), "{}", fresh.stdout);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_cache_that_cannot_be_written_is_read() {
+    use std::os::unix::fs::PermissionsExt;
+    let project = Project::new();
+    project.write("main.go", GO_BAD);
+    assert_eq!(project.tx0(&["check"]).code, Some(1));
+    let read_only = |mode| {
+        for dir in [project.cache(), project.cache().join("store"), project.cache().join("store/segments")] {
+            std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(mode)).unwrap();
+        }
+    };
+    read_only(0o555);
+    project.write("other.go", GO_BAD);
+    let run = project.tx0(&["check"]);
+    read_only(0o755);
+    assert_eq!(run.code, Some(1), "{run:?}");
+    assert!(run.stdout.contains("2 files checked, 1 from the cache"), "{}", run.stdout);
 }
 
 #[test]
