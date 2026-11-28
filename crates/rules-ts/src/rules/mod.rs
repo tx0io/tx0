@@ -142,6 +142,7 @@ mod wrapper_type_annotation;
 mod wrong_loop_direction;
 
 // Maintainability, conventions and security patterns.
+mod a11y;
 mod anonymous_default_export;
 mod apply_for_spread;
 mod arguments_object;
@@ -272,6 +273,43 @@ mod weak_key_size;
 mod weak_tls_version;
 mod world_writable_mode;
 mod xml_external_entities;
+
+// Frameworks, test libraries, accessibility and further patterns.
+mod access_key_attribute;
+mod active_descendant_not_focusable;
+mod alt_text_says_image;
+mod aria_on_hidden_element;
+mod aria_value_mismatch;
+mod button_without_type;
+mod click_without_key_handler;
+mod content_role_on_control;
+mod distracting_element;
+mod empty_heading;
+mod empty_link;
+mod focus_taken_on_load;
+mod focusable_content_element;
+mod handler_on_content_element;
+mod handler_on_generic_element;
+mod hidden_focusable_element;
+mod hover_handler_without_focus;
+mod html_without_lang;
+mod img_without_alt;
+mod interactive_role_not_focusable;
+mod interactive_role_on_content_element;
+mod invalid_button_type;
+mod label_without_control;
+mod link_used_as_button;
+mod object_without_fallback;
+mod positive_tab_index;
+mod role_instead_of_element;
+mod role_missing_required_state;
+mod role_repeats_implicit;
+mod role_value_not_in_aria;
+mod scope_on_non_header_cell;
+mod unknown_aria_attribute;
+mod unknown_autocomplete_token;
+mod untitled_iframe;
+mod video_without_captions;
 
 /// Every rule of the pack.
 #[must_use]
@@ -414,6 +452,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(use_before_declaration::UseBeforeDeclaration::new()),
     ];
     rules.extend(maintainability());
+    rules.extend(frameworks());
     rules
 }
 
@@ -592,6 +631,51 @@ fn style() -> Vec<Box<dyn Rule>> {
     ]
 }
 
+/// The rules for frameworks, test libraries, accessibility and further patterns, by family.
+fn frameworks() -> Vec<Box<dyn Rule>> {
+    [accessibility()].into_iter().flatten().collect()
+}
+
+/// Accessibility of HTML elements written in JSX: text alternatives, roles, states, labels and keyboard use.
+fn accessibility() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(img_without_alt::ImgWithoutAlt::new()),
+        Box::new(hover_handler_without_focus::HoverHandlerWithoutFocus::new()),
+        Box::new(click_without_key_handler::ClickWithoutKeyHandler::new()),
+        Box::new(untitled_iframe::UntitledIframe::new()),
+        Box::new(empty_link::EmptyLink::new()),
+        Box::new(empty_heading::EmptyHeading::new()),
+        Box::new(alt_text_says_image::AltTextSaysImage::new()),
+        Box::new(positive_tab_index::PositiveTabIndex::new()),
+        Box::new(access_key_attribute::AccessKeyAttribute::new()),
+        Box::new(focus_taken_on_load::FocusTakenOnLoad::new()),
+        Box::new(hidden_focusable_element::HiddenFocusableElement::new()),
+        Box::new(role_value_not_in_aria::RoleValueNotInAria::new()),
+        Box::new(aria_value_mismatch::AriaValueMismatch::new()),
+        Box::new(unknown_aria_attribute::UnknownAriaAttribute::new()),
+        Box::new(role_repeats_implicit::RoleRepeatsImplicit::new()),
+        Box::new(role_instead_of_element::RoleInsteadOfElement::new()),
+        Box::new(aria_on_hidden_element::AriaOnHiddenElement::new()),
+        Box::new(role_missing_required_state::RoleMissingRequiredState::new()),
+        Box::new(active_descendant_not_focusable::ActiveDescendantNotFocusable::new()),
+        Box::new(interactive_role_not_focusable::InteractiveRoleNotFocusable::new()),
+        Box::new(interactive_role_on_content_element::InteractiveRoleOnContentElement::new()),
+        Box::new(content_role_on_control::ContentRoleOnControl::new()),
+        Box::new(link_used_as_button::LinkUsedAsButton::new()),
+        Box::new(focusable_content_element::FocusableContentElement::new()),
+        Box::new(handler_on_content_element::HandlerOnContentElement::new()),
+        Box::new(handler_on_generic_element::HandlerOnGenericElement::new()),
+        Box::new(label_without_control::LabelWithoutControl::new()),
+        Box::new(unknown_autocomplete_token::UnknownAutocompleteToken::new()),
+        Box::new(html_without_lang::HtmlWithoutLang::new()),
+        Box::new(object_without_fallback::ObjectWithoutFallback::new()),
+        Box::new(video_without_captions::VideoWithoutCaptions::new()),
+        Box::new(scope_on_non_header_cell::ScopeOnNonHeaderCell::new()),
+        Box::new(invalid_button_type::InvalidButtonType::new()),
+        Box::new(button_without_type::ButtonWithoutType::new()),
+        Box::new(distracting_element::DistractingElement::new()),
+    ]
+}
 /// Metadata of a rule in the `tx0/ts` package, at version 1 and without parameters.
 fn info(name: &str, tier: Tier, level: Level, tags: &[&str], summary: &str) -> RuleInfo {
     RuleInfo {
