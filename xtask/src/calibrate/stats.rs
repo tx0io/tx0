@@ -3,7 +3,7 @@
 // Counts become floating point only for shares and rates.
 #![allow(clippy::cast_precision_loss)]
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::fs;
 use std::path::Path;
@@ -325,8 +325,6 @@ pub(crate) fn compute(
 ) -> BTreeMap<String, RuleStats> {
     let lines = lines(corpus, projects);
     let costs = costs(corpus);
-    let current: BTreeSet<(String, String, String)> =
-        findings.iter().map(|f| (f.rule.clone(), projects[f.project].key(), f.identity.clone())).collect();
     let mut by_rule: BTreeMap<String, Vec<&Finding>> = BTreeMap::new();
     for finding in findings {
         by_rule.entry(finding.rule.clone()).or_default().push(finding);
@@ -358,16 +356,17 @@ pub(crate) fn compute(
         });
         out.insert(info.id.clone(), stats);
     }
-    for stored in read_verdicts(root) {
-        if !current.contains(&stored.key()) {
-            continue;
-        }
-        if let Some(stats) = out.get_mut(&stored.rule) {
-            match stored.verdict {
-                Verdict::True => stats.judged_true += 1,
-                Verdict::False => stats.judged_false += 1,
-                Verdict::Intended => stats.judged_intended += 1,
-            }
+    // A verdict counts once for every finding outside test code that it judges: findings
+    // with the same identity in one project, as in copies of a file, share a verdict.
+    let verdicts: BTreeMap<(String, String, String), Verdict> =
+        read_verdicts(root).into_iter().map(|stored| (stored.key(), stored.verdict)).collect();
+    for finding in findings.iter().filter(|f| !f.test()) {
+        let key = (finding.rule.clone(), projects[finding.project].key(), finding.identity.clone());
+        let (Some(verdict), Some(stats)) = (verdicts.get(&key), out.get_mut(&finding.rule)) else { continue };
+        match verdict {
+            Verdict::True => stats.judged_true += 1,
+            Verdict::False => stats.judged_false += 1,
+            Verdict::Intended => stats.judged_intended += 1,
         }
     }
     out

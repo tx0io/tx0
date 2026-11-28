@@ -32,8 +32,16 @@ pub(crate) fn excluded(path: &str) -> bool {
 }
 
 /// Directories whose code is tests, fixtures or test data.
-const TEST_DIRS: [&str; 16] = [
+const TEST_DIRS: [&str; 24] = [
     "test",
+    "testsuite",
+    "testdir",
+    "regress",
+    "selftests",
+    "unittest",
+    "unittests",
+    "@tests",
+    "test_cases",
     "tests",
     "testing",
     "testdata",
@@ -58,7 +66,16 @@ pub(crate) fn is_test(path: &str) -> bool {
     let dirs = &path[..path.len() - name.len()];
     if dirs
         .split('/')
-        .any(|part| TEST_DIRS.contains(&part) || part.ends_with("-tests") || part.ends_with("_test"))
+        .any(|part| {
+            TEST_DIRS.contains(&part)
+                || part.ends_with("-tests")
+                || part.ends_with("_test")
+                || part.strip_suffix("test").is_some_and(|stem| stem.ends_with('.'))
+                || part.starts_with("fixtures")
+                || part == "testFixtures"
+                // Gradle source sets such as `internalClusterTest` and `javaRestTest`.
+                || (part.len() > 4 && part.ends_with("Test") && part.starts_with(|c: char| c.is_ascii_lowercase()))
+        })
     {
         return true;
     }
@@ -67,10 +84,13 @@ pub(crate) fn is_test(path: &str) -> bool {
     stem.ends_with("_test")
         || stem.ends_with("_tests")
         || stem.ends_with("_spec")
+        || stem.ends_with("-test")
+        || stem.ends_with("-tests")
         || stem.starts_with("test_")
         || name == "conftest.py"
         || name.contains(".test.")
         || name.contains(".spec.")
+        || name.contains(".test-d.")
         || (matches!(extension, "java" | "kt" | "cs" | "scala" | "swift" | "php")
             && (stem.ends_with("Test")
                 || stem.ends_with("Tests")
@@ -93,6 +113,16 @@ mod tests {
             "x/testdata/bad.go",
             "spec/models/user_spec.rb",
             "Lib/test/test_os.py",
+            "stubs/openpyxl/@tests/test_cases/check_x.py",
+            "src/testRunner/unittests/sys/watch.ts",
+            "src/v5.0.0/theme-spacing.test/actual.js",
+            "external/builder/fixtures_babel/deadcode.js",
+            "packages/static-html-tools/html-scanner-tests.js",
+            "packages/meteor/meteor.native.test-d.ts",
+            "x-pack/plugin/esql/src/internalClusterTest/java/A.java",
+            "junit-jupiter-api/src/testFixtures/java/B.java",
+            "gcc/testsuite/gcc.dg/pr54669.c",
+            "runtime/syntax/testdir/input/java_annotations.java",
         ] {
             assert!(is_test(path), "{path}");
         }

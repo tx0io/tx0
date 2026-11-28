@@ -128,6 +128,8 @@ fn check(
     fs::write(out.with_extension("tsv"), super::stats::compact(&json)).map_err(|e| e.to_string())?;
     fs::write(out.with_extension("lines"), count_lines(&tree, packs)).map_err(|e| e.to_string())?;
     fs::write(&key_file, key).map_err(|e| e.to_string())?;
+    // The cache of a whole corpus takes gigabytes; a rerun after a new binary starts over anyway.
+    let _ = fs::remove_dir_all(&cache);
     Ok(true)
 }
 

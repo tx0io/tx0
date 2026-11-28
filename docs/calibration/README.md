@@ -37,8 +37,8 @@ cargo xtask calibrate run [--lang L]... [--binary PATH] [--jobs N] [--cost]
 
 checks every project with a release build at tier `all` and keeps the findings and the
 lines of code per language. A project is checked again only when the binary or the project
-changed, and the check itself is incremental, so a rerun after a change to some rules costs
-little. `--cost` also measures what each rule costs, one project at a time.
+changed. The cache of each check is deleted after it, because the caches of the whole
+corpus would take gigabytes. `--cost` also measures what each rule costs, one project at a time.
 
 ```
 cargo xtask calibrate report
@@ -84,6 +84,9 @@ path, line, the finding's identity and an optional note. The identity stays the 
 unrelated code changes, so verdicts carry over to later runs and accumulate. A verdict
 whose finding is no longer reported, because the rule was narrowed or the code changed, no
 longer counts.
+
+A verdict counts for every finding outside test code with its rule, project and identity,
+so copies of one file in a project are judged together.
 
 Precision counts `intended` against the rule: for the project it is noise all the same.
 `false` and `intended` are kept apart because they ask for different changes: a false
