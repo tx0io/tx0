@@ -244,12 +244,17 @@ fn a_check_sees_files_changed_since_the_last_call() {
         "package p\n\nfunc f(x int) int {\n\tswitch x {\n\tcase 1:\n\t\tx++\n\t\tbreak\n\t}\n\treturn x\n}\n";
     project.write("p.go", go);
     project.write("q.go", "package p\n");
+    // The id comes from a check before the session, so the fix can name it.
+    let listed = project.tx0(&["check", "--format", "json"]).stdout;
+    let id = tx0_json::parse(listed.lines().next().unwrap()).unwrap();
+    let id = id.get("id").and_then(Value::as_str).unwrap().to_owned();
+    let fix = format!(r#"{{"ids":["{id}"],"apply":true}}"#);
     let replies = session(
         &project,
         &["mcp"],
         &[
             &call(1, "check", "{}"),
-            &call(2, "fix", r#"{"paths":["p.go"],"apply":true}"#),
+            &call(2, "fix", &fix),
             &call(3, "check", "{}"),
             &call(4, "check", r#"{"paths":["p.go"]}"#),
         ],
