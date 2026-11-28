@@ -46,6 +46,12 @@ pub(crate) fn finding_card(tree: &Tree<'_>, id: &str) -> Result<String, Error> {
         );
         return Ok(out);
     }
+    if finding.rule == tx0_rule::INTERNAL_RULE {
+        out.push_str(
+            "tx0/core:internal\nfinds: files on which part of tx0 failed, so findings there are missing\nfix: report it with the file, if you can share it; the other rules still ran\n",
+        );
+        return Ok(out);
+    }
     out.push_str(&rule_card(tree.checker, &finding.rule)?);
     let _ = writeln!(out, "suppress this one: tx0 suppress {} --reason \"...\"", checked.ids[index]);
     Ok(out)

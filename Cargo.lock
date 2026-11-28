@@ -84,6 +84,7 @@ dependencies = [
  "tx0-java-rules",
  "tx0-json",
  "tx0-python-rules",
+ "tx0-quality",
  "tx0-rpc",
  "tx0-rule",
  "tx0-store",
@@ -132,9 +133,11 @@ dependencies = [
  "tx0-config",
  "tx0-diagnostics",
  "tx0-fingerprint",
+ "tx0-go",
  "tx0-go-rules",
  "tx0-index",
  "tx0-json",
+ "tx0-metrics",
  "tx0-rule",
  "tx0-store",
  "tx0-syntax",
@@ -149,6 +152,10 @@ dependencies = [
  "tx0-testkit",
  "tx0-toml",
 ]
+
+[[package]]
+name = "tx0-coverage"
+version = "0.0.0"
 
 [[package]]
 name = "tx0-dataflow"
@@ -252,6 +259,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "tx0-metrics"
+version = "0.0.0"
+dependencies = [
+ "tx0-c-rules",
+ "tx0-fingerprint",
+ "tx0-go-rules",
+ "tx0-java-rules",
+ "tx0-python-rules",
+ "tx0-syntax",
+ "tx0-testkit",
+ "tx0-ts",
+ "tx0-ts-rules",
+]
+
+[[package]]
 name = "tx0-python"
 version = "0.0.0"
 dependencies = [
@@ -269,6 +291,24 @@ dependencies = [
  "tx0-python",
  "tx0-rule",
  "tx0-syntax",
+ "tx0-testkit",
+]
+
+[[package]]
+name = "tx0-quality"
+version = "0.0.0"
+dependencies = [
+ "tx0-config",
+ "tx0-coverage",
+ "tx0-diagnostics",
+ "tx0-fingerprint",
+ "tx0-go-rules",
+ "tx0-index",
+ "tx0-json",
+ "tx0-metrics",
+ "tx0-python-rules",
+ "tx0-rule",
+ "tx0-store",
  "tx0-testkit",
 ]
 
@@ -305,6 +345,7 @@ dependencies = [
  "tx0-diagnostics",
  "tx0-fingerprint",
  "tx0-go",
+ "tx0-metrics",
  "tx0-syntax",
 ]
 

@@ -639,3 +639,29 @@ fn interactive_answers_look_only_at_what_they_need() {
     assert_eq!(suppressed.code, Some(0), "{suppressed:?}");
     assert!(!steps(&suppressed).contains(&"refresh"), "{}", suppressed.stderr);
 }
+
+#[cfg(unix)]
+#[test]
+fn commands_work_without_a_writable_cache() {
+    use std::os::unix::fs::PermissionsExt;
+    let project = Project::new();
+    project.write("main.go", GO_BAD);
+    let git = have_git() && project.git(&["init", "-q"]);
+    // A sandbox lets the agent write the workspace and the temporary directory only.
+    let cache = project.cache();
+    std::fs::create_dir_all(&cache).unwrap();
+    std::fs::set_permissions(&cache, std::fs::Permissions::from_mode(0o555)).unwrap();
+    let temp = project.outside("tmp");
+    std::fs::create_dir_all(&temp).unwrap();
+    let run =
+        |args: &[&str]| -> Run { project.command().env("TMPDIR", &temp).args(args).output().unwrap().into() };
+    let check = run(&["check", "--format", "agent"]);
+    let hook = run(&["hook", "main.go"]);
+    std::fs::set_permissions(&cache, std::fs::Permissions::from_mode(0o755)).unwrap();
+    assert_eq!(check.code, Some(1), "{check:?}");
+    assert!(check.stdout.starts_with("tx0: 1 finding"), "{check:?}");
+    if git {
+        assert_eq!(hook.code, Some(2), "{hook:?}");
+    }
+    assert!(std::fs::read_dir(&temp).unwrap().next().is_some(), "the state moved to the temporary directory");
+}

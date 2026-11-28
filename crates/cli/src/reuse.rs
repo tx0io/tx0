@@ -134,11 +134,7 @@ pub(crate) fn save(state: &State, key: Fingerprint, stored: &Stored) {
     };
     let mut bytes = format!("{HEADER}{} {record}\n{verdict}\n", key.to_hex()).into_bytes();
     bytes.extend_from_slice(&stored.output);
-    let path = file(state, key);
-    let temp = path.with_extension("new");
-    if fs::write(&temp, bytes).is_ok() {
-        let _ = fs::rename(&temp, &path);
-    }
+    let _ = crate::atomic::replace(&file(state, key), &bytes, false);
     prune(&dir);
 }
 

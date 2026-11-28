@@ -129,6 +129,9 @@ impl Server<'_> {
                     "suppress" => self.suppress(&args),
                     "rules" => self.rules(&args),
                     "status" => self.status(),
+                    "metrics" => self.metrics(&args),
+                    "coverage" => self.coverage(&args),
+                    "gate" => self.gate(&args),
                     _ => return Err(RpcError::new(codes::INVALID_PARAMS, format!("unknown tool `{name}`"))),
                 };
                 // Failures of a tool are results the agent should see, not protocol errors.
@@ -159,9 +162,16 @@ impl Server<'_> {
     /// A path of the tree from a tool argument: relative to the root, or absolute within it.
     fn relative(&self, path: &str) -> Result<String, String> {
         let path = Path::new(path);
+        // The root is canonical; an absolute path may reach it through a symbolic link.
+        let canonical;
         let relative = if path.is_absolute() {
-            path.strip_prefix(&self.root)
-                .map_err(|_| format!("{} is outside the tree {}", path.display(), self.root.display()))?
+            let outside = || format!("{} is outside the tree {}", path.display(), self.root.display());
+            if let Ok(inside) = path.strip_prefix(&self.root) {
+                inside
+            } else {
+                canonical = std::fs::canonicalize(path).map_err(|_| outside())?;
+                canonical.strip_prefix(&self.root).map_err(|_| outside())?
+            }
         } else {
             path
         };
@@ -180,6 +190,14 @@ impl Server<'_> {
             if path.is_empty() {
                 scope.clear();
                 break;
+            }
+            // A path that names nothing would check nothing, and "no findings" would read as
+            // a pass.
+            if !self.root.join(&path).exists() {
+                return Err(format!(
+                    "`{path}` is not in the tree {}; paths are relative to it",
+                    self.root.display()
+                ));
             }
             scope.push(path);
         }
@@ -276,14 +294,15 @@ impl Server<'_> {
 
     fn fix(&self, args: &Args<'_>) -> Result<Reply, String> {
         let ids = args.strings("ids")?;
-        let mut scope = Vec::new();
-        for path in args.strings("paths")? {
-            scope.push(self.relative(&path)?);
+        // Fixing everything rewrites files the agent has not looked at; that is a command a
+        // person runs on purpose (`tx0 fix`), not a tool call.
+        if ids.is_empty() {
+            return Err("name the findings to fix: `ids` takes one or more ids from `check`".into());
         }
-        scope.retain(|p| !p.is_empty());
+        let scope = Vec::new();
         let apply = args.bool("apply")?;
         let options = crate::fix::Options {
-            unsafe_too: args.bool("unsafe")?,
+            unsafe_too: false,
             dry_run: !apply,
             diff: true,
             ids: ids.iter().map(String::as_str).collect(),
@@ -377,6 +396,48 @@ impl Server<'_> {
             .map_err(|e| describe(&e))
     }
 
+    fn metrics(&self, args: &Args<'_>) -> Result<Reply, String> {
+        let scope = self.scope(args)?;
+        let tree = self.tree()?;
+        let (text, structured) = crate::quality::metrics_tool(
+            &tree,
+            &scope,
+            args.integer("top")?,
+            args.string("sort")?.as_deref(),
+        )?;
+        Ok(Reply { text, structured: Some(structured) })
+    }
+
+    fn gate(&self, args: &Args<'_>) -> Result<Reply, String> {
+        let since = since(args)?;
+        let tree = self.tree()?;
+        let (text, structured) = crate::gate::tool(&tree, since.as_ref(), &args.strings("reports")?)?;
+        Ok(Reply { text, structured: Some(structured) })
+    }
+
+    fn coverage(&self, args: &Args<'_>) -> Result<Reply, String> {
+        let since = since(args)?;
+        let tree = self.tree()?;
+        let (text, structured) =
+            crate::coverage::tool(&tree, &args.strings("reports")?, since.as_ref(), args.integer("top")?)?;
+        Ok(Reply { text, structured: Some(structured) })
+    }
+
+    /// The paths of a tool call, relative to the root; empty for the whole tree.
+    fn scope(&self, args: &Args<'_>) -> Result<Vec<String>, String> {
+        let mut scope = Vec::new();
+        for path in args.strings("paths")? {
+            let path = self.relative(&path)?;
+            if path.is_empty() {
+                return Ok(Vec::new());
+            }
+            scope.push(path);
+        }
+        scope.sort();
+        scope.dedup();
+        Ok(scope)
+    }
+
     fn status(&self) -> Result<Reply, String> {
         let tree = self.tree()?;
         let state = State::for_root(&self.root, self.context).map_err(|e| describe(&e))?;
@@ -422,6 +483,15 @@ impl Server<'_> {
                 ("gate", gate_json(&gate)),
             ])),
         })
+    }
+}
+
+/// `changed` or `since` of a tool call, as `--changed` and `--since` take them.
+fn since(args: &Args<'_>) -> Result<Option<(String, bool)>, String> {
+    match (args.bool("changed")?, args.string("since")?) {
+        (true, Some(_)) => Err("`changed` and `since` exclude each other".into()),
+        (true, None) => Ok(Some(("HEAD".to_owned(), true))),
+        (false, revision) => Ok(revision.map(|r| (r, false))),
     }
 }
 
@@ -606,8 +676,8 @@ fn tools() -> Value {
         ),
         tool(
             "fix",
-            "Preview or apply fixes. With `ids`, the fixes of those findings (safe or unsafe); without, every safe fix in `paths` (and unsafe ones with `unsafe: true`). Nothing is written unless `apply` is true; the result always includes the diff.",
-            r#"{"type":"object","properties":{"ids":{"type":"array","items":{"type":"string"},"description":"ids of findings, as `check` reports them"},"paths":{"type":"array","items":{"type":"string"},"description":"files or directories to fix, when no ids are given"},"unsafe":{"type":"boolean","description":"also fixes that may change behaviour, when no ids are given"},"apply":{"type":"boolean","description":"write the changes; false or missing only previews them"}}}"#,
+            "Preview or apply the fixes of findings named by id, safe or unsafe. Nothing is written unless `apply` is true; the result always includes the diff.",
+            r#"{"type":"object","properties":{"ids":{"type":"array","items":{"type":"string"},"minItems":1,"description":"ids of findings, as `check` reports them"},"apply":{"type":"boolean","description":"write the changes; false or missing only previews them"}},"required":["ids"]}"#,
             Some(FIX_OUTPUT),
         ),
         tool(
@@ -632,6 +702,24 @@ fn tools() -> Value {
             "status",
             "Say which tree and configuration the server uses, and the counts and gate of the last check.",
             r#"{"type":"object","properties":{}}"#,
+            None,
+        ),
+        tool(
+            "metrics",
+            "Measure the tree or some paths: lines of code, comment lines, complexity, nesting (complexity weighted by depth), length and parameters of functions, with totals, the functions that rank highest, and duplicated code. Read-only.",
+            crate::quality::METRICS_INPUT,
+            None,
+        ),
+        tool(
+            "coverage",
+            "Line coverage from lcov, Cobertura or JaCoCo reports, mapped to the files of the tree: the total, the files with the most lines not run and, with `changed` or `since`, the coverage of the changed lines with the lines not run. Read-only.",
+            crate::coverage::COVERAGE_INPUT,
+            None,
+        ),
+        tool(
+            "gate",
+            "Evaluate the quality gate of tx0.toml: conditions on new code (with `changed` or `since`) and on the whole tree for findings by level, duplication, function complexity and coverage. Says which conditions fail and what makes them fail: functions over the complexity limit, new lines not covered, files with duplicated lines. Read-only.",
+            crate::gate::GATE_INPUT,
             None,
         ),
     ])

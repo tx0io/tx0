@@ -59,7 +59,8 @@ impl<'a> Tree<'a> {
         Ok(Self { root: root.to_owned(), config, checker, context, cache: OnceLock::new() })
     }
 
-    fn cache(&self) -> Option<&SegmentStore> {
+    /// The cache, when this process holds it.
+    pub(crate) fn cache(&self) -> Option<&SegmentStore> {
         self.cache
             .get_or_init(|| {
                 // One process at a time may write the cache. If another holds it, check without it.
@@ -85,7 +86,7 @@ impl<'a> Tree<'a> {
     /// Refreshes the index and checks the files within `scope` (all for an empty scope).
     pub(crate) fn check(&self, scope: &[String]) -> Result<Checked, Error> {
         let files = self.files(scope)?;
-        self.check_files(files.entries(), scope)
+        self.check_files(files.entries(), files.all(), scope)
     }
 
     /// Checks the files of an index that are within `scope` (all for an empty scope).
@@ -97,7 +98,7 @@ impl<'a> Tree<'a> {
             scoped = index.entries().iter().filter(|e| within(scope, &e.path)).cloned().collect();
             &scoped
         };
-        self.check_files(files, scope)
+        self.check_files(files, index.entries(), scope)
     }
 
     /// The files within `scope` (all for an empty scope), from the refreshed index.
@@ -130,7 +131,10 @@ impl<'a> Tree<'a> {
     /// The entries of a scope that names only files, made without the index; `None` for
     /// the whole tree or a scope with directories.
     fn files_alone(&self, scope: &[String]) -> Result<Option<Vec<tx0_index::Entry>>, Error> {
-        if scope.is_empty() || scope.iter().any(|path| self.root.join(path).is_dir()) {
+        if scope.is_empty()
+            || self.config.duplicates.reported()
+            || scope.iter().any(|path| self.root.join(path).is_dir())
+        {
             return Ok(None);
         }
         let mut tree = tx0_index::Scope::new(&self.root, tx0_index::Options::default());
@@ -141,6 +145,9 @@ impl<'a> Tree<'a> {
     /// record only the files they are in, else the files within `scope` (all for an empty
     /// scope). The ids of the named findings are those the record gives.
     pub(crate) fn check_ids(&self, ids: &[&str], scope: &[String]) -> Result<Checked, Error> {
+        if ids.is_empty() {
+            return self.check(scope);
+        }
         if let Some(checked) = timed(self.context, "find ids", || self.check_recorded(ids, scope))? {
             return Ok(checked);
         }
@@ -182,21 +189,39 @@ impl<'a> Tree<'a> {
         Ok(unique.then_some(checked))
     }
 
-    /// Checks `files`, the files within `scope`.
-    pub(crate) fn check_files(&self, files: &[tx0_index::Entry], scope: &[String]) -> Result<Checked, Error> {
-        let report = timed(self.context, "check", || self.checker.check(&self.request(files)))
+    /// Checks `files`, the files within `scope`; `all` are the files of the tree as far as
+    /// they are known, which the search for duplicated code needs.
+    pub(crate) fn check_files(
+        &self,
+        files: &[tx0_index::Entry],
+        all: &[tx0_index::Entry],
+        scope: &[String],
+    ) -> Result<Checked, Error> {
+        let mut report = timed(self.context, "check", || self.checker.check(&self.request(files)))
             .map_err(|e| Error::Io(self.root.clone(), e))?;
+        report.findings.extend(crate::quality::duplicate_findings(self, all, scope)?);
+        tx0_diagnostics::sort_findings(&mut report.findings);
         self.sync();
         let mut all = report.findings.clone();
         all.extend(report.problems.iter().cloned());
         tx0_diagnostics::sort_findings(&mut all);
         let paths: BTreeSet<&str> = all.iter().map(|f| f.path.as_str()).collect();
-        let texts = paths
-            .into_iter()
-            .filter_map(|path| Some((path.to_owned(), fs::read_to_string(self.root.join(path)).ok()?)))
-            .collect();
+        // A text is kept only if it is the one the findings were made from: a file that has
+        // changed since would put their spans in the wrong places.
+        let mut texts = BTreeMap::new();
+        let mut changed = BTreeSet::new();
+        for path in paths {
+            let Ok(bytes) = fs::read(self.root.join(path)) else { continue };
+            if report.contents.get(path) != Some(&tx0_check::content_fingerprint(&bytes)) {
+                changed.insert(path.to_owned());
+                continue;
+            }
+            if let Ok(text) = String::from_utf8(bytes) {
+                texts.insert(path.to_owned(), text);
+            }
+        }
         let ids = finding_ids(&all);
-        Ok(Checked { report, all, ids, texts, scope: scope.to_vec(), since: None })
+        Ok(Checked { report, all, ids, texts, changed, scope: scope.to_vec(), since: None })
     }
 
     /// Checks `text` as the content of `path`, through the cache.
@@ -228,6 +253,16 @@ pub(crate) struct Files {
 }
 
 impl Files {
+    /// Every file of the tree that is known: all with an index or a daemon, else only the
+    /// named files.
+    pub(crate) fn all(&self) -> &[tx0_index::Entry] {
+        match (&self.index, &self.warm) {
+            (Some(index), _) => index.entries(),
+            (None, Some(warm)) => warm.index.entries(),
+            (None, None) => self.entries(),
+        }
+    }
+
     pub(crate) fn entries(&self) -> &[tx0_index::Entry] {
         match (&self.scoped, &self.index, &self.warm) {
             (Some(scoped), _, _) => scoped,
@@ -246,6 +281,8 @@ pub(crate) struct Checked {
     /// The id of each finding of `all`.
     pub(crate) ids: Vec<String>,
     pub(crate) texts: BTreeMap<String, String>,
+    /// Files with findings that changed after they were checked, whose texts are not kept.
+    pub(crate) changed: BTreeSet<String>,
     /// What was checked; empty for the whole tree.
     pub(crate) scope: Vec<String>,
     /// With `--since` or `--changed`, the changed files, which alone were checked, and what
@@ -306,14 +343,16 @@ pub(crate) fn run(
     let reused = options.since.is_none() && !options.delta;
     let files = if reused { Some(tree.files(&target.scope)?) } else { None };
     let key = files.as_ref().and_then(|files| {
-        timed(context, "report key", || reuse::key(&tree, files.entries(), &target.scope, options))
+        // Duplicated code within the scope depends on every file of the tree.
+        let keyed = if tree.config.duplicates.reported() { files.all() } else { files.entries() };
+        timed(context, "report key", || reuse::key(&tree, keyed, &target.scope, options))
     });
     if let Some(stored) = key.and_then(|key| timed(context, "load report", || reuse::load(&state, key))) {
         out.write_all(&stored.output).map_err(|e| Error::Io(PathBuf::from("<output>"), e))?;
         return stored.failed.map_or(Ok(()), |failed| Err(Error::Gate(failed)));
     }
     let checked = match &files {
-        Some(files) => tree.check_files(files.entries(), &target.scope)?,
+        Some(files) => tree.check_files(files.entries(), files.all(), &target.scope)?,
         None => report::check(&tree, &target.scope, options)?,
     };
     drop(files);
