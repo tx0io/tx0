@@ -1,3 +1,4 @@
+use crate::scratch;
 use crate::tree::index_u32;
 use crate::{SyntaxError, SyntaxKind, TextRange, Token, Trivia, TriviaClass};
 
@@ -25,14 +26,14 @@ impl Lexed {
     #[must_use]
     pub fn new(text: &[u8]) -> Self {
         assert!(text.len() <= MAX_TEXT_LEN, "syntax trees hold at most {MAX_TEXT_LEN} bytes");
-        // Dense code has a token every three bytes. Reserving generously avoids copying on
-        // growth; memory that is reserved but never written costs nothing.
-        let estimate = text.len() / 2 + 16;
-        Self {
-            tokens: Vec::with_capacity(estimate),
-            trivia: Vec::with_capacity(estimate / 2),
-            ..Self::default()
-        }
+        // Source code has about one token in five bytes and half as many trivia pieces.
+        // The buffers come from the thread, usually large enough already, and the tree
+        // copies out what it needs.
+        let estimate = text.len() / 4 + 16;
+        let (mut tokens, mut trivia) = (scratch::take(), scratch::take());
+        tokens.reserve(estimate);
+        trivia.reserve(estimate / 2);
+        Self { tokens, trivia, errors: Vec::new(), pending: 0 }
     }
 
     pub fn trivia(&mut self, kind: SyntaxKind, class: TriviaClass, start: usize) {
@@ -74,6 +75,14 @@ impl Lexed {
     #[must_use]
     pub fn errors(&self) -> &[SyntaxError] {
         &self.errors
+    }
+}
+
+/// The buffers go back to the thread for the next file.
+impl Drop for Lexed {
+    fn drop(&mut self) {
+        scratch::give(std::mem::take(&mut self.tokens));
+        scratch::give(std::mem::take(&mut self.trivia));
     }
 }
 

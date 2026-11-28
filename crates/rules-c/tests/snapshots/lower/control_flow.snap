@@ -44,21 +44,21 @@ b1:
   branch v4, b19, b2
 b2:
   v5 = const 0  // i
-  goto b3(v5, v0)
-b3(v6 i, v7 n):
-  v8 = lt v6, v1
+  goto b3(v0, v5)
+b3(v6 n, v7 i):
+  v8 = lt v7, v1
   branch v8, b4, b7
 b4:
   v9 = const 3
-  v10 = eq v6, v9
-  branch v10, b18(v7), b5
+  v10 = eq v7, v9
+  branch v10, b18(v6), b5
 b5:
-  v11 = load v7.next
+  v11 = load v6.next
   v12 = const null
   v13 = eq v11, v12
   branch v13, b7, b6
 b6:
-  v14 = load v7.next  // n
+  v14 = load v6.next  // n
   goto b18(v14)
 b7:
   switch v1 [0: b8, 1: b9(v1)] default b13(v1)
@@ -88,7 +88,7 @@ b14:
   v28 = const 0  // 
   goto b16(v28)
 b15:
-  v29 = load v7.value  // 
+  v29 = load v6.value  // 
   goto b16(v29)
 b16(v30 ):
   return v30
@@ -98,8 +98,8 @@ b17:
   unreachable
 b18(v33 n):
   v34 = const 1
-  v35 = add v6, v34  // i
-  goto b3(v35, v33)
+  v35 = add v7, v34  // i
+  goto b3(v33, v35)
 b19:
   v36 = const 1
   v37 = neg v36

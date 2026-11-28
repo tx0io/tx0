@@ -34,7 +34,9 @@
 use std::collections::HashMap;
 
 use tx0_dataflow::{Analysis, Direction, Lattice, Limits, Results, solve};
-use tx0_ir::{BlockId, Body, Callee, Constant, EdgeKind, Inst, OpKind, Place, Span, Terminator, ValueId};
+use tx0_ir::{
+    BlockId, Body, Callee, Constant, EdgeKind, Inst, OpKind, Place, Pooled, Span, Terminator, ValueId,
+};
 
 /// The most disjuncts a state keeps.
 pub(crate) const MAX_DISJUNCTS: usize = 4;
@@ -359,20 +361,18 @@ impl<'b> Facts<'b> {
         // Equal constants are one value, so that `k > 2` twice is one condition.
         let mut constants: HashMap<&Constant, ValueId> = HashMap::new();
         let mut same: Vec<ValueId> = canon.iter().map(|c| c.0).collect();
-        for block in &body.blocks {
-            for inst in &block.insts {
-                if let Inst::Const { dst, value } = inst
-                    && *value != Constant::Undef
-                {
-                    same[dst.index()] = *constants.entry(value).or_insert(*dst);
-                }
+        for inst in &body.insts {
+            if let Inst::Const { dst, value } = inst
+                && *value != Constant::Undef
+            {
+                same[dst.index()] = *constants.entry(value).or_insert(*dst);
             }
         }
         let mut seen: HashMap<(u8, ValueId, ValueId), ValueId> = HashMap::new();
         for block in &body.blocks {
-            for inst in &block.insts {
+            for inst in &body.insts[block.range()] {
                 let Inst::Op { dst, op, args } = inst else { continue };
-                let args: Vec<ValueId> = args.iter().map(|a| same[a.index()]).collect();
+                let args: Vec<ValueId> = body.list(*args).iter().map(|a| same[a.index()]).collect();
                 let key = match (*op, args.as_slice()) {
                     (OpKind::Not, [a]) => {
                         let (c, n) = canon[a.index()];
@@ -393,7 +393,7 @@ impl<'b> Facts<'b> {
         }
         let mut models = Vec::new();
         for block in &body.blocks {
-            for inst in &block.insts {
+            for inst in &body.insts[block.range()] {
                 let Inst::Call(call) = inst else { continue };
                 let site = call.site as usize;
                 if models.len() <= site {
@@ -423,7 +423,10 @@ impl<'b> Facts<'b> {
     /// equality: the two values.
     fn equality(&self, value: ValueId) -> Option<(ValueId, ValueId)> {
         match self.body.def_inst(value)? {
-            Inst::Op { op: OpKind::Eq | OpKind::Ne, args, .. } if args.len() == 2 => Some((args[0], args[1])),
+            Inst::Op { op: OpKind::Eq | OpKind::Ne, args, .. } => match self.body.list(*args) {
+                [a, b] => Some((*a, *b)),
+                _ => None,
+            },
             _ => None,
         }
     }
@@ -490,7 +493,7 @@ impl<'b> Facts<'b> {
         }
         // An ordering of two integer constants, as in the first test of `for (i = 0; i < 6;`.
         if let Some(Inst::Op { op, args, .. }) = self.body.def_inst(c)
-            && let [a, b] = args.as_slice()
+            && let [a, b] = self.body.list(*args)
             && let (Some(Constant::Int(x)), Some(Constant::Int(y))) =
                 (self.body.constant(*a), self.body.constant(*b))
         {
@@ -560,13 +563,14 @@ impl<'b> Facts<'b> {
 
     /// Applies an instruction to a disjunct. Returns `false` if the disjunct cannot go on
     /// past it.
-    fn step(&self, d: &mut Disjunct, inst: &Inst) -> bool {
-        if let Some(base) = dereferenced(inst)
+    fn step(&self, d: &mut Disjunct, inst: &Inst<Pooled>) -> bool {
+        let body = self.body;
+        if let Some(base) = dereferenced(body, inst)
             && !self.assume_null(d, base, false)
         {
             return false;
         }
-        for &dst in inst.defs() {
+        for &dst in body.defs(inst) {
             d.remove(dst);
         }
         match inst {
@@ -577,7 +581,7 @@ impl<'b> Facts<'b> {
                     Some(Model::Alone) => (None, None, true),
                     _ => (None, None, false),
                 };
-                for (i, &arg) in call.args.iter().enumerate() {
+                for (i, &arg) in body.list(call.args).iter().enumerate() {
                     match release {
                         Some(((), resource)) if i == 0 => {
                             let payload = pack(call.site, *resource);
@@ -594,18 +598,18 @@ impl<'b> Facts<'b> {
                         _ => Self::escape(d, arg),
                     }
                 }
-                if let (Some(((), resource)), [dst]) = (allocate, call.dsts.as_slice()) {
+                if let (Some(((), resource)), [dst]) = (allocate, body.list(call.dsts)) {
                     d.set(*dst, Tag::Owned, pack(call.site, *resource));
                 }
             }
             Inst::Store { value, .. } => Self::escape(d, *value),
             Inst::Op { op, args, .. } if !matches!(op, OpKind::Eq | OpKind::Ne | OpKind::Not) => {
-                for &arg in args {
+                for &arg in body.list(*args) {
                     Self::escape(d, arg);
                 }
             }
             Inst::Intrinsic { args, .. } | Inst::MakeClosure { captures: args, .. } => {
-                for &arg in args {
+                for &arg in body.list(*args) {
                     Self::escape(d, arg);
                 }
             }
@@ -618,9 +622,9 @@ impl<'b> Facts<'b> {
 
 /// The value an instruction dereferences: the base of the place it loads from or stores
 /// to, unless that is a global.
-pub(crate) fn dereferenced(inst: &Inst) -> Option<ValueId> {
+pub(crate) fn dereferenced(body: &Body, inst: &Inst<Pooled>) -> Option<ValueId> {
     let (Inst::Load { place, .. } | Inst::Store { place, .. }) = inst else { return None };
-    match *place {
+    match *body.place(*place) {
         Place::Field { base, .. }
         | Place::Index { base, .. }
         | Place::Deref(base)
@@ -646,15 +650,15 @@ impl Analysis for PathAnalysis<'_, '_> {
     }
 
     fn transfer_block(&self, body: &Body, block: BlockId, state: &mut State) {
-        let block = body.block(block);
-        state.disjuncts.retain_mut(|d| block.insts.iter().all(|inst| self.facts.step(d, inst)));
+        let insts = body.insts_of(block);
+        state.disjuncts.retain_mut(|d| insts.iter().all(|inst| self.facts.step(d, inst)));
         state.normalize();
     }
 
     fn transfer_edge(&self, body: &Body, from: BlockId, edge: usize, state: &State) -> Option<State> {
         let term = &body.block(from).term;
         let (target, kind) = term.edges().nth(edge)?;
-        let params = &body.block(target.block).params;
+        let params = body.params_of(target.block);
         let offset = usize::from(kind == EdgeKind::Unwind);
         let mut out = State::default();
         for d in &state.disjuncts {
@@ -673,8 +677,8 @@ impl Analysis for PathAnalysis<'_, '_> {
             if !feasible {
                 continue;
             }
-            let passed: Vec<Vec<(Tag, u32)>> = target
-                .args
+            let passed: Vec<Vec<(Tag, u32)>> = body
+                .list(target.args)
                 .iter()
                 .map(|&a| {
                     let mut facts: Vec<(Tag, u32)> =
@@ -722,9 +726,9 @@ pub(crate) struct Paths<'b> {
 #[derive(Debug)]
 pub(crate) enum Point<'p> {
     /// Before the `index`th instruction of a block.
-    Inst { block: BlockId, index: usize, inst: &'p Inst },
+    Inst { block: BlockId, index: usize, inst: &'p Inst<Pooled> },
     /// At the end of a block, before its terminator.
-    End { block: BlockId, term: &'p Terminator },
+    End { block: BlockId, term: &'p Terminator<Pooled> },
 }
 
 impl<'b> Paths<'b> {
@@ -745,7 +749,7 @@ impl<'b> Paths<'b> {
         for id in body.block_ids() {
             let mut disjuncts = self.results.start[id.index()].disjuncts.clone();
             let block = body.block(id);
-            for (index, inst) in block.insts.iter().enumerate() {
+            for (index, inst) in body.insts_of(id).iter().enumerate() {
                 if disjuncts.is_empty() {
                     break;
                 }
@@ -804,9 +808,9 @@ pub(crate) fn worth_solving(body: &Body) -> bool {
         ALLOCATORS.iter().any(|(n, _)| *n == name) || RELEASERS.iter().any(|(n, _)| *n == name)
     };
     body.blocks.iter().any(|block| {
-        let inside = block.insts.iter().any(|inst| match inst {
+        let inside = body.insts[block.range()].iter().any(|inst| match inst {
             Inst::Const { value: Constant::Undef | Constant::Null, .. } => true,
-            Inst::Op { op: OpKind::Eq | OpKind::Ne, args, .. } => args.iter().any(|a| zero(*a)),
+            Inst::Op { op: OpKind::Eq | OpKind::Ne, args, .. } => body.list(*args).iter().any(|a| zero(*a)),
             Inst::Call(call) => matches!(call.callee, Callee::Static(sym) if modelled(sym)),
             _ => false,
         });
@@ -833,7 +837,7 @@ fn loop_carried(body: &Body) -> Vec<ValueId> {
     for id in body.block_ids() {
         for (edge, _) in body.block(id).term.edges() {
             if edge.block <= id {
-                out.extend(edge.args.iter().copied());
+                out.extend(body.list(edge.args).iter().copied());
             }
         }
     }
@@ -845,7 +849,7 @@ fn loop_carried(body: &Body) -> Vec<ValueId> {
     for id in body.block_ids() {
         for (edge, _) in body.block(id).term.edges() {
             if headers.contains(&edge.block) {
-                out.extend(edge.args.iter().copied());
+                out.extend(body.list(edge.args).iter().copied());
             }
         }
     }
@@ -857,7 +861,7 @@ fn loop_carried(body: &Body) -> Vec<ValueId> {
 /// Whether a load through a null constant only computes an offset, as
 /// `data - null_ptr->member` does with an array member: its value is used in address
 /// arithmetic and nothing else.
-fn offset_of_null(body: &Body, base: ValueId, inst: &Inst) -> bool {
+fn offset_of_null(body: &Body, base: ValueId, inst: &Inst<Pooled>) -> bool {
     let Inst::Load { dst, .. } = inst else { return false };
     if !matches!(body.def_inst(base), Some(Inst::Const { value: Constant::Null | Constant::Int(0), .. })) {
         return false;
@@ -873,9 +877,9 @@ fn only_offsets(body: &Body, value: ValueId, depth: u32) -> bool {
     }
     let mut used = false;
     for block in &body.blocks {
-        for inst in &block.insts {
+        for inst in &body.insts[block.range()] {
             let mut here = false;
-            inst.uses(|v| here |= v == value);
+            body.uses(inst, |v| here |= v == value);
             if !here {
                 continue;
             }
@@ -883,7 +887,8 @@ fn only_offsets(body: &Body, value: ValueId, depth: u32) -> bool {
             let fine = match inst {
                 Inst::Op { op: OpKind::Add | OpKind::Sub, .. } => true,
                 Inst::Load { dst, place }
-                    if dereferenced(inst) == Some(value) && place.dereferenced().is_some() =>
+                    if dereferenced(body, inst) == Some(value)
+                        && body.place(*place).dereferenced().is_some() =>
                 {
                     only_offsets(body, *dst, depth + 1)
                 }
@@ -894,7 +899,7 @@ fn only_offsets(body: &Body, value: ValueId, depth: u32) -> bool {
             }
         }
         let mut in_term = false;
-        block.term.uses(|v| in_term |= v == value);
+        body.term_uses(&block.term, |v| in_term |= v == value);
         if in_term {
             return false;
         }
@@ -910,8 +915,8 @@ fn name_of(body: &Body, value: ValueId) -> Option<String> {
 
 /// Where the call with the given site number is.
 fn site_span(body: &Body, site: u32) -> Option<Span> {
-    for block in &body.blocks {
-        for (inst, span) in block.insts.iter().zip(&block.spans) {
+    for id in body.block_ids() {
+        for (inst, span) in body.insts_of(id).iter().zip(body.spans_of(id)) {
             if let Inst::Call(call) = inst
                 && call.site == site
             {
@@ -940,8 +945,8 @@ impl<'b> Paths<'b> {
             );
             let (span, mut used) = match point {
                 Point::Inst { block, index, inst } => {
-                    let span = body.block(block).spans[index];
-                    if let Some(base) = dereferenced(inst) {
+                    let span = body.spans_of(block)[index];
+                    if let Some(base) = dereferenced(body, inst) {
                         let nulls = disjuncts.iter().filter(|d| facts.null(d, base) == Some(true)).count();
                         if nulls > 0
                             && !offset_of_null(body, base, inst)
@@ -964,7 +969,7 @@ impl<'b> Paths<'b> {
                         && let Some(callee) = facts.callee(&call.callee)
                     {
                         let releaser = RELEASERS.iter().any(|(n, _)| *n == callee);
-                        for (i, &arg) in call.args.iter().enumerate() {
+                        for (i, &arg) in body.list(call.args).iter().enumerate() {
                             let Some((site, resource)) = released_in(disjuncts, arg) else { continue };
                             let Some(name) = name_of(body, arg) else { continue };
                             let first = site_span(body, site);
@@ -977,12 +982,13 @@ impl<'b> Paths<'b> {
                         }
                     }
                     let mut used = Vec::new();
-                    inst.uses(|v| used.push(v));
+                    body.uses(inst, |v| used.push(v));
                     (span, used)
                 }
                 Point::End { block, term } => {
                     let span = body.block(block).term_span;
                     if let Terminator::Return(values) = term {
+                        let values = body.list(*values);
                         for &value in values {
                             if let Some((site, resource)) = released_in(disjuncts, value)
                                 && let Some(name) = name_of(body, value)
@@ -1009,7 +1015,7 @@ impl<'b> Paths<'b> {
                         }
                     }
                     let mut used = Vec::new();
-                    term.uses(|v| used.push(v));
+                    body.term_uses(term, |v| used.push(v));
                     (span, used)
                 }
             };

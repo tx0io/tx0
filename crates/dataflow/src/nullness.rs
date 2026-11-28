@@ -11,7 +11,9 @@
 //!
 //! A value without a fact is unknown, and unknown is never a reason to report anything.
 
-use tx0_ir::{BlockId, Body, Constant, EdgeKind, Inst, OpKind, Place, Terminator, ValueId};
+use tx0_ir::{BlockId, Body, Constant, EdgeKind, Inst, OpKind, Place, Pooled, Terminator, ValueId};
+
+use crate::graph::PassedTo;
 
 use crate::solver::{Analysis, Direction, Lattice, Limits, Results, solve};
 
@@ -164,6 +166,7 @@ fn fact(body: &Body, d: &Disjunct, value: ValueId, depth: u32) -> Option<Fact> {
     }
     match body.def_inst(value)? {
         Inst::Op { op: op @ (OpKind::Eq | OpKind::Ne), args, .. } if args.len() == 2 => {
+            let args = body.list(*args);
             let (a, b) = (fact(body, d, args[0], depth + 1)?, fact(body, d, args[1], depth + 1)?);
             let equal = match (a, b) {
                 (Fact::Null, Fact::Null) => true,
@@ -172,12 +175,13 @@ fn fact(body: &Body, d: &Disjunct, value: ValueId, depth: u32) -> Option<Fact> {
             };
             Some(if equal == (*op == OpKind::Eq) { Fact::True } else { Fact::False })
         }
-        Inst::Op { op: OpKind::Not, args, .. } if args.len() == 1 => match fact(body, d, args[0], depth + 1)?
-        {
-            Fact::True => Some(Fact::False),
-            Fact::False => Some(Fact::True),
-            _ => None,
-        },
+        Inst::Op { op: OpKind::Not, args, .. } if args.len() == 1 => {
+            match fact(body, d, body.list(*args)[0], depth + 1)? {
+                Fact::True => Some(Fact::False),
+                Fact::False => Some(Fact::True),
+                _ => None,
+            }
+        }
         _ => None,
     }
 }
@@ -205,7 +209,7 @@ fn assume(body: &Body, d: &mut Disjunct, cond: ValueId, truth: bool, depth: u32)
         match body.def_inst(cond) {
             Some(Inst::Op { op: op @ (OpKind::Eq | OpKind::Ne), args, .. }) if args.len() == 2 => {
                 let equal = (*op == OpKind::Eq) == truth;
-                let (a, b) = (args[0], args[1]);
+                let (a, b) = (body.list(*args)[0], body.list(*args)[1]);
                 let other = if fact(body, d, a, 0) == Some(Fact::Null) {
                     Some(b)
                 } else if fact(body, d, b, 0) == Some(Fact::Null) {
@@ -220,7 +224,7 @@ fn assume(body: &Body, d: &mut Disjunct, cond: ValueId, truth: bool, depth: u32)
                 }
             }
             Some(Inst::Op { op: OpKind::Not, args, .. })
-                if args.len() == 1 && !assume(body, d, args[0], !truth, depth + 1) =>
+                if args.len() == 1 && !assume(body, d, body.list(*args)[0], !truth, depth + 1) =>
             {
                 return false;
             }
@@ -233,12 +237,12 @@ fn assume(body: &Body, d: &mut Disjunct, cond: ValueId, truth: bool, depth: u32)
 
 /// The value an instruction requires to be not null, if any. Writing an element needs
 /// the collection, reading one does not: a Go map read on nil is allowed.
-fn dereferenced(inst: &Inst) -> Option<ValueId> {
+fn dereferenced(body: &Body, inst: &Inst<Pooled>) -> Option<ValueId> {
     match inst {
-        Inst::Load { place, .. } => place.dereferenced(),
-        Inst::Store { place, .. } => match *place {
+        Inst::Load { place, .. } => body.place(*place).dereferenced(),
+        Inst::Store { place, .. } => match *body.place(*place) {
             Place::Index { base, .. } | Place::Dynamic { base, .. } => Some(base),
-            _ => place.dereferenced(),
+            ref place => place.dereferenced(),
         },
         _ => None,
     }
@@ -246,14 +250,14 @@ fn dereferenced(inst: &Inst) -> Option<ValueId> {
 
 /// Applies an instruction to a disjunct. Returns `false` if the disjunct cannot continue
 /// past it, because it dereferences null.
-fn step(body: &Body, d: &mut Disjunct, inst: &Inst) -> bool {
-    if let Some(base) = dereferenced(inst)
+fn step(body: &Body, d: &mut Disjunct, inst: &Inst<Pooled>) -> bool {
+    if let Some(base) = dereferenced(body, inst)
         && !assume_null(body, d, base, false)
     {
         return false;
     }
     // A definition in a loop makes facts from the previous iteration stale.
-    for &dst in inst.defs() {
+    for &dst in body.defs(inst) {
         d.remove(dst);
     }
     true
@@ -272,15 +276,16 @@ impl Analysis for NullAnalysis {
     }
 
     fn transfer_block(&self, body: &Body, block: BlockId, state: &mut NullState) {
+        let insts = body.insts_of(block);
         let block = body.block(block);
         state.disjuncts.retain_mut(|d| {
-            for inst in &block.insts {
+            for inst in insts {
                 if !step(body, d, inst) {
                     return false;
                 }
             }
             if let Terminator::Call { call, .. } = &block.term {
-                for &dst in &call.dsts {
+                for &dst in body.list(call.dsts) {
                     d.remove(dst);
                 }
             }
@@ -291,8 +296,8 @@ impl Analysis for NullAnalysis {
 
     fn transfer_edge(&self, body: &Body, from: BlockId, edge: usize, state: &NullState) -> Option<NullState> {
         let term = &body.block(from).term;
-        let (target, kind) = term.edges().nth(edge)?;
-        let params = &body.block(target.block).params;
+        let (target, kind) = term.edge(edge)?;
+        let params = body.params_of(target.block);
         let offset = usize::from(kind == EdgeKind::Unwind);
         let mut out = NullState::default();
         for d in &state.disjuncts {
@@ -312,7 +317,8 @@ impl Analysis for NullAnalysis {
             if !feasible {
                 continue;
             }
-            let passed: Vec<Option<Fact>> = target.args.iter().map(|&a| fact(body, &d, a, 0)).collect();
+            let passed: Vec<Option<Fact>> =
+                body.list(target.args).iter().map(|&a| fact(body, &d, a, 0)).collect();
             for &param in params {
                 d.remove(param);
             }
@@ -322,7 +328,7 @@ impl Analysis for NullAnalysis {
                 }
             }
             if let Terminator::Call { call, .. } = term {
-                for &dst in &call.dsts {
+                for &dst in body.list(call.dsts) {
                     d.remove(dst);
                 }
             }
@@ -385,11 +391,11 @@ pub fn nullness(body: &Body, limits: Limits) -> Nullnesses {
     if results.complete {
         for id in body.block_ids() {
             let mut disjuncts = results.start[id.index()].disjuncts.clone();
-            for (i, inst) in body.block(id).insts.iter().enumerate() {
+            for (i, inst) in body.insts_of(id).iter().enumerate() {
                 if disjuncts.is_empty() {
                     break;
                 }
-                if let Some(base) = dereferenced(inst) {
+                if let Some(base) = dereferenced(body, inst) {
                     let nulls =
                         disjuncts.iter().filter(|d| fact(body, d, base, 0) == Some(Fact::Null)).count();
                     if nulls > 0 {
@@ -406,4 +412,60 @@ pub fn nullness(body: &Body, limits: Limits) -> Nullnesses {
         }
     }
     Nullnesses { results, derefs }
+}
+
+/// Whether [`nullness`] can find any dereference of a value that may be null, decided in
+/// one pass over the body without solving.
+///
+/// A value has a null fact on some path only if it is a null constant, if it is compared
+/// for equality with a value that may have one, if a switch with a null arm tests it, or
+/// if it is a block parameter that receives a value that may have one. If no instruction
+/// dereferences such a value, [`nullness`] lists no dereference.
+#[must_use]
+pub fn may_dereference_null(body: &Body) -> bool {
+    let mut maybe = vec![false; body.values.len()];
+    let mut pending = Vec::new();
+    let mark = |v: ValueId, maybe: &mut Vec<bool>, pending: &mut Vec<ValueId>| {
+        if !maybe[v.index()] {
+            maybe[v.index()] = true;
+            pending.push(v);
+        }
+    };
+    for inst in &body.insts {
+        if let Inst::Const { dst, value: Constant::Null } = inst {
+            mark(*dst, &mut maybe, &mut pending);
+        }
+    }
+    for block in &body.blocks {
+        if let Terminator::Switch { on, arms, .. } = &block.term
+            && arms.iter().any(|(c, _)| *c == Constant::Null)
+        {
+            mark(*on, &mut maybe, &mut pending);
+        }
+    }
+    if pending.is_empty() {
+        return false;
+    }
+    // The comparisons each value takes part in, as pairs both ways.
+    let mut compared: Vec<(ValueId, ValueId)> = Vec::new();
+    for inst in &body.insts {
+        if let Inst::Op { op: OpKind::Eq | OpKind::Ne, args, .. } = inst
+            && let [a, b] = *body.list(*args)
+        {
+            compared.push((a, b));
+            compared.push((b, a));
+        }
+    }
+    compared.sort_unstable();
+    let passed_to = PassedTo::new(body);
+    while let Some(v) = pending.pop() {
+        for &param in passed_to.of(v) {
+            mark(param, &mut maybe, &mut pending);
+        }
+        let first = compared.partition_point(|&(a, _)| a < v);
+        for &(_, other) in compared[first..].iter().take_while(|&&(a, _)| a == v) {
+            mark(other, &mut maybe, &mut pending);
+        }
+    }
+    body.insts.iter().any(|inst| dereferenced(body, inst).is_some_and(|base| maybe[base.index()]))
 }

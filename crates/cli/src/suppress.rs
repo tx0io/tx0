@@ -16,7 +16,7 @@ use tx0_diagnostics::LineIndex;
 use tx0_diagnostics::suppress::Date;
 
 use crate::check::{Tree, checker};
-use crate::{Context, Error, Target};
+use crate::{Context, Error, Target, atomic};
 
 /// What was written.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -57,6 +57,18 @@ pub(crate) fn suppress(
     reason: &str,
     until: Option<&str>,
 ) -> Result<Suppressed, Error> {
+    suppress_in(tree, &[], id, reason, until)
+}
+
+/// As [`suppress`], with the finding looked up among the findings of `scope` only, which
+/// spares checking the whole tree when the caller knows the finding's file.
+pub(crate) fn suppress_in(
+    tree: &Tree<'_>,
+    scope: &[String],
+    id: &str,
+    reason: &str,
+    until: Option<&str>,
+) -> Result<Suppressed, Error> {
     let reason = reason.trim();
     if reason.is_empty() || reason.contains(['"', '\n', '\r']) {
         return Err(Error::Invalid("a reason is needed, on one line and without double quotes".into()));
@@ -66,7 +78,7 @@ pub(crate) fn suppress(
     {
         return Err(Error::Invalid(format!("`{until}` is not a date written as YYYY-MM-DD")));
     }
-    let checked = tree.check(&[])?;
+    let checked = tree.check(scope)?;
     let index = checked.find(id)?;
     let (finding, id) = (&checked.all[index], checked.ids[index].clone());
     if finding.rule == tx0_rule::SUPPRESSION_RULE {
@@ -75,7 +87,13 @@ pub(crate) fn suppress(
         )));
     }
     let file = tree.root.join(&finding.path);
-    let text = fs::read_to_string(&file).map_err(|e| Error::Io(file.clone(), e))?;
+    // The text the finding was made from: one changed since would misplace the comment.
+    let Some(text) = checked.texts.get(&finding.path).cloned() else {
+        return Err(Error::Invalid(format!(
+            "{} changed after it was checked; nothing was written, suppress {id} again",
+            finding.path
+        )));
+    };
     let pack = tree.checker.packs().iter().find(|p| p.handles(&finding.path));
     let marker = marker(pack.map_or("", |p| p.language.name));
     let until = until.map_or(String::new(), |d| format!(" until={d}"));
@@ -132,7 +150,14 @@ pub(crate) fn suppress(
             && after.problems.len() <= before.problems.len()
             && after.syntax_errors <= before.syntax_errors;
         if ok {
-            fs::write(&file, &edited).map_err(|e| Error::Io(file.clone(), e))?;
+            let now = fs::read(&file).map_err(|e| Error::Io(file.clone(), e))?;
+            if now != text.as_bytes() {
+                return Err(Error::Invalid(format!(
+                    "{} changed while the suppression was placed; nothing was written, suppress {id} again",
+                    finding.path
+                )));
+            }
+            atomic::replace(&file, edited.as_bytes(), true).map_err(|e| Error::Io(file.clone(), e))?;
             tree.sync();
             return Ok(Suppressed { id, path: finding.path.clone(), line: at, comment });
         }

@@ -155,6 +155,9 @@ pub struct Resolution {
     decls: Vec<Record>,
     /// The identifier tokens that refer to something, sorted by token.
     refs: Vec<(TokenId, Ref)>,
+    /// For each token, one more than the position in `refs` that a binary search for it
+    /// finds, or 0. Rules resolve names constantly, so the search is done once per token.
+    ref_of_token: Vec<u32>,
     /// The label of each `break`, `continue` and `goto` that names one, sorted by token.
     labels: Vec<(TokenId, NodeId)>,
 }
@@ -267,7 +270,9 @@ impl<'a> Scopes<'a> {
     }
 
     fn resolve_token(&self, ident: TokenId) -> Target<'a> {
-        let Ok(index) = self.data.refs.binary_search_by_key(&ident, |&(token, _)| token) else {
+        let Some(index) =
+            self.data.ref_of_token.get(ident.0 as usize).and_then(|&i| (i as usize).checked_sub(1))
+        else {
             return Target::Unknown;
         };
         match self.data.refs[index].1 {
@@ -396,6 +401,16 @@ impl<'a> Walker<'a> {
         }
         self.out.refs.sort_by_key(|&(token, _)| token);
         self.out.labels.sort_by_key(|&(token, _)| token);
+        let mut table = vec![0; self.tree.tokens().len()];
+        for &(token, _) in &self.out.refs {
+            if let (Some(slot), Ok(index)) = (
+                table.get_mut(token.0 as usize),
+                self.out.refs.binary_search_by_key(&token, |&(token, _)| token),
+            ) {
+                *slot = u32::try_from(index + 1).unwrap_or(0);
+            }
+        }
+        self.out.ref_of_token = table;
         self.out
     }
 

@@ -40,6 +40,9 @@ impl Rule for AsyncWithoutAwait {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
+        if !cx.text().contains("async") {
+            return;
+        }
         for kind in [FUNCTION_DECL, FUNCTION_EXPR, ARROW_FUNCTION, METHOD] {
             for function in cx.nodes_of(kind) {
                 if !is_async_function(function) {

@@ -51,17 +51,21 @@ pub struct Summary {
 impl Summary {
     /// Counts of `findings` by level and file; everything else is left empty.
     #[must_use]
-    pub fn of(findings: &[Finding]) -> Self {
-        let count = |level: Severity| findings.iter().filter(|f| f.severity == level).count();
-        let mut files: Vec<&str> = findings.iter().map(|f| f.path.as_str()).collect();
-        files.dedup();
-        Self {
-            errors: count(Severity::Error),
-            warnings: count(Severity::Warning),
-            notes: count(Severity::Note),
-            files: files.len(),
-            ..Self::default()
+    pub fn of<'a>(findings: impl IntoIterator<Item = &'a Finding>) -> Self {
+        let mut summary = Self::default();
+        let mut last: Option<&str> = None;
+        for finding in findings {
+            match finding.severity {
+                Severity::Error => summary.errors += 1,
+                Severity::Warning => summary.warnings += 1,
+                Severity::Note => summary.notes += 1,
+            }
+            if last != Some(finding.path.as_str()) {
+                summary.files += 1;
+                last = Some(&finding.path);
+            }
         }
+        summary
     }
 
     #[must_use]

@@ -3,8 +3,8 @@
 use std::fmt::{self, Write};
 
 use crate::body::{
-    Block, BlockId, Body, BodyFlags, Callee, Constant, Edge, Inst, OpKind, ParamKind, Place, Terminator,
-    ValueId,
+    Block, BlockId, Body, BodyFlags, Callee, Constant, Edge, Inst, OpKind, ParamKind, Place, Pooled,
+    Terminator, ValueId,
 };
 
 impl Body {
@@ -64,8 +64,8 @@ impl Body {
     fn write_block(&self, out: &mut String, id: BlockId, block: &Block) -> fmt::Result {
         write!(out, "{id}")?;
         if !block.params.is_empty() {
-            let params: Vec<String> = block
-                .params
+            let params: Vec<String> = self
+                .list(block.params)
                 .iter()
                 .map(|&p| match self.value(p).name {
                     Some(name) => format!("{p} {}", self.symbol(name)),
@@ -75,10 +75,10 @@ impl Body {
             write!(out, "({})", params.join(", "))?;
         }
         out.push_str(":\n");
-        for inst in &block.insts {
+        for inst in &self.insts[block.range()] {
             out.push_str("  ");
             self.write_inst(out, inst)?;
-            if let Some(name) = inst.defs().first().and_then(|&d| self.value(d).name) {
+            if let Some(name) = self.defs(inst).first().and_then(|&d| self.value(d).name) {
                 write!(out, "  // {}", self.symbol(name))?;
             }
             out.push('\n');
@@ -89,9 +89,9 @@ impl Body {
         Ok(())
     }
 
-    fn write_inst(&self, out: &mut String, inst: &Inst) -> fmt::Result {
-        if !inst.defs().is_empty() {
-            write!(out, "{} = ", list(inst.defs()))?;
+    fn write_inst(&self, out: &mut String, inst: &Inst<Pooled>) -> fmt::Result {
+        if !self.defs(inst).is_empty() {
+            write!(out, "{} = ", list(self.defs(inst)))?;
         }
         match inst {
             Inst::Const { value, .. } => write!(out, "const {}", self.constant_text(value)),
@@ -107,7 +107,7 @@ impl Body {
                     _ => {}
                 }
                 if !args.is_empty() {
-                    write!(out, " {}", list(args))?;
+                    write!(out, " {}", list(self.list(*args)))?;
                 }
                 Ok(())
             }
@@ -118,20 +118,25 @@ impl Body {
                 }
                 write!(out, " #{site}")
             }
-            Inst::Load { place, .. } => write!(out, "load {}", self.place_text(place)),
-            Inst::Store { place, value } => write!(out, "store {}, {value}", self.place_text(place)),
+            Inst::Load { place, .. } => write!(out, "load {}", self.place_text(self.place(*place))),
+            Inst::Store { place, value } => {
+                write!(out, "store {}, {value}", self.place_text(self.place(*place)))
+            }
             Inst::MakeClosure { func, captures, .. } => {
-                write!(out, "closure {}({})", self.symbol(*func), list(captures))
+                write!(out, "closure {}({})", self.symbol(*func), list(self.list(*captures)))
             }
             Inst::Intrinsic { name, args, .. } => {
-                write!(out, "intrinsic {}({})", self.symbol(*name), list(args))
+                write!(out, "intrinsic {}({})", self.symbol(*name), list(self.list(*args)))
             }
             Inst::Havoc { reason } => write!(out, "havoc {}", self.symbol(*reason)),
-            Inst::Call(call) => write!(out, "call {}({})", self.callee_text(call.callee), list(&call.args)),
+            Inst::Call(call) => {
+                write!(out, "call {}({})", self.callee_text(call.callee), list(self.list(call.args)))
+            }
         }
     }
 
-    fn write_term(&self, out: &mut String, term: &Terminator) -> fmt::Result {
+    fn write_term(&self, out: &mut String, term: &Terminator<Pooled>) -> fmt::Result {
+        let edge_text = |edge: &Edge<Pooled>| self.edge_text(edge);
         match term {
             Terminator::Goto(edge) => write!(out, "goto {}", edge_text(edge)),
             Terminator::Branch { cond, then, else_ } => {
@@ -148,9 +153,9 @@ impl Body {
                 write!(out, "] default {}", edge_text(default))
             }
             Terminator::Call { call, normal, unwind } => {
-                write!(out, "call {}({})", self.callee_text(call.callee), list(&call.args))?;
+                write!(out, "call {}({})", self.callee_text(call.callee), list(self.list(call.args)))?;
                 if !call.dsts.is_empty() {
-                    write!(out, " -> {}", list(&call.dsts))?;
+                    write!(out, " -> {}", list(self.list(call.dsts)))?;
                 }
                 write!(out, " then {}", edge_text(normal))?;
                 if let Some(unwind) = unwind {
@@ -161,12 +166,20 @@ impl Body {
             Terminator::Return(values) => {
                 out.push_str("return");
                 if !values.is_empty() {
-                    write!(out, " {}", list(values))?;
+                    write!(out, " {}", list(self.list(*values)))?;
                 }
                 Ok(())
             }
             Terminator::Throw(value) => write!(out, "throw {value}"),
             Terminator::Unreachable => write!(out, "unreachable"),
+        }
+    }
+
+    fn edge_text(&self, edge: &Edge<Pooled>) -> String {
+        if edge.args.is_empty() {
+            edge.block.to_string()
+        } else {
+            format!("{}({})", edge.block, list(self.list(edge.args)))
         }
     }
 
@@ -209,12 +222,4 @@ impl Body {
 
 fn list(values: &[ValueId]) -> String {
     values.iter().map(ToString::to_string).collect::<Vec<_>>().join(", ")
-}
-
-fn edge_text(edge: &Edge) -> String {
-    if edge.args.is_empty() {
-        edge.block.to_string()
-    } else {
-        format!("{}({})", edge.block, list(&edge.args))
-    }
 }

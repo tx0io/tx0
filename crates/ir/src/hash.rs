@@ -2,7 +2,9 @@
 
 use tx0_fingerprint::{Fingerprint, StableHash, StableHasher};
 
-use crate::body::{Block, Body, Call, Callee, Constant, Edge, Inst, OpKind, Place, Sym, Terminator, ValueId};
+use crate::body::{
+    Block, Body, Call, Callee, Constant, Edge, Inst, List, OpKind, Place, Pooled, Sym, Terminator, ValueId,
+};
 
 /// The domain of body fingerprints. A new version is needed whenever the encoding below
 /// changes.
@@ -63,10 +65,14 @@ impl Cx<'_> {
         h.write(self.body.symbol(sym));
     }
 
+    fn list(&self, h: &mut StableHasher, list: List) {
+        values(h, self.body.list(list));
+    }
+
     fn block(&self, h: &mut StableHasher, block: &Block) {
-        values(h, &block.params);
-        h.write(&block.insts.len());
-        for inst in &block.insts {
+        self.list(h, block.params);
+        h.write(&(block.len as usize));
+        for inst in &self.body.insts[block.range()] {
             self.inst(h, inst);
         }
         self.term(h, &block.term);
@@ -143,7 +149,7 @@ impl Cx<'_> {
         }
     }
 
-    fn inst(&self, h: &mut StableHasher, inst: &Inst) {
+    fn inst(&self, h: &mut StableHasher, inst: &Inst<Pooled>) {
         match inst {
             Inst::Const { dst, value: c } => {
                 h.write(&0u8);
@@ -154,7 +160,7 @@ impl Cx<'_> {
                 h.write(&1u8);
                 value(h, *dst);
                 self.op(h, *op);
-                values(h, args);
+                self.list(h, *args);
             }
             Inst::Alloc { dst, ty, site } => {
                 h.write(&2u8);
@@ -165,24 +171,24 @@ impl Cx<'_> {
             Inst::Load { dst, place } => {
                 h.write(&3u8);
                 value(h, *dst);
-                self.place(h, place);
+                self.place(h, self.body.place(*place));
             }
             Inst::Store { place, value: v } => {
                 h.write(&4u8);
-                self.place(h, place);
+                self.place(h, self.body.place(*place));
                 value(h, *v);
             }
             Inst::MakeClosure { dst, func, captures } => {
                 h.write(&5u8);
                 value(h, *dst);
                 self.sym(h, *func);
-                values(h, captures);
+                self.list(h, *captures);
             }
             Inst::Intrinsic { dst, name, args } => {
                 h.write(&6u8);
                 h.write(&dst.map(|d| d.0));
                 self.sym(h, *name);
-                values(h, args);
+                self.list(h, *args);
             }
             Inst::Havoc { reason } => {
                 h.write(&7u8);
@@ -195,8 +201,8 @@ impl Cx<'_> {
         }
     }
 
-    fn call(&self, h: &mut StableHasher, call: &Call) {
-        values(h, &call.dsts);
+    fn call(&self, h: &mut StableHasher, call: &Call<Pooled>) {
+        self.list(h, call.dsts);
         match call.callee {
             Callee::Static(sym) => {
                 h.write(&0u8);
@@ -216,26 +222,26 @@ impl Cx<'_> {
                 self.sym(h, reason);
             }
         }
-        values(h, &call.args);
+        self.list(h, call.args);
         h.write(&call.site);
     }
 
-    fn edge(h: &mut StableHasher, edge: &Edge) {
+    fn edge(&self, h: &mut StableHasher, edge: &Edge<Pooled>) {
         h.write(&edge.block.0);
-        values(h, &edge.args);
+        self.list(h, edge.args);
     }
 
-    fn term(&self, h: &mut StableHasher, term: &Terminator) {
+    fn term(&self, h: &mut StableHasher, term: &Terminator<Pooled>) {
         match term {
             Terminator::Goto(edge) => {
                 h.write(&0u8);
-                Self::edge(h, edge);
+                self.edge(h, edge);
             }
             Terminator::Branch { cond, then, else_ } => {
                 h.write(&1u8);
                 value(h, *cond);
-                Self::edge(h, then);
-                Self::edge(h, else_);
+                self.edge(h, then);
+                self.edge(h, else_);
             }
             Terminator::Switch { on, arms, default } => {
                 h.write(&2u8);
@@ -243,25 +249,25 @@ impl Cx<'_> {
                 h.write(&arms.len());
                 for (c, edge) in arms {
                     self.constant(h, c);
-                    Self::edge(h, edge);
+                    self.edge(h, edge);
                 }
-                Self::edge(h, default);
+                self.edge(h, default);
             }
             Terminator::Call { call, normal, unwind } => {
                 h.write(&3u8);
                 self.call(h, call);
-                Self::edge(h, normal);
+                self.edge(h, normal);
                 match unwind {
                     None => h.write(&0u8),
                     Some(edge) => {
                         h.write(&1u8);
-                        Self::edge(h, edge);
+                        self.edge(h, edge);
                     }
                 }
             }
             Terminator::Return(vs) => {
                 h.write(&4u8);
-                values(h, vs);
+                self.list(h, *vs);
             }
             Terminator::Throw(v) => {
                 h.write(&5u8);

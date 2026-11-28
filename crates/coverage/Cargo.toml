@@ -1,0 +1,11 @@
+[package]
+name = "tx0-coverage"
+description = "Line coverage from lcov, Cobertura and JaCoCo reports, mapped to the files of a tree."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

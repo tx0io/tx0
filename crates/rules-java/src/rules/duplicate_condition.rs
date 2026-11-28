@@ -39,8 +39,7 @@ impl Rule for DuplicateCondition {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
-        let heads = tree.root().descendants().filter(|n| n.kind() == IF_STMT && !is_else_if(*n));
+        let heads = cx.nodes_of(IF_STMT).filter(|n| !is_else_if(*n));
         for head in heads {
             let mut seen: Vec<SyntaxNode<'_>> = Vec::new();
             let mut link = Some(head);

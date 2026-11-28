@@ -16,7 +16,8 @@ use crate::types::{is_class, names_class};
 /// separate elements of an array or list keeps every value one argument.
 ///
 /// Reported are calls of `exec` on a `Runtime` and `new ProcessBuilder(...)` whose command
-/// is a concatenation with a part that is not a constant, or a `String.format`.
+/// is a concatenation with a part that is not a constant, or a `String.format`, also as an
+/// element of the `List.of` or `Arrays.asList` given to `ProcessBuilder`.
 pub(crate) struct CommandFromStrings(RuleInfo);
 
 impl CommandFromStrings {
@@ -63,7 +64,12 @@ impl Rule for CommandFromStrings {
                 continue;
             }
             let Some(args) = new.child(tx0_java::kind::ARG_LIST) else { continue };
-            found.extend(args.children());
+            for arg in args.children() {
+                match Call::of(arg).filter(|c| c.named("of") || c.named("asList")) {
+                    Some(list) => found.extend(list.arguments()),
+                    None => found.push(arg),
+                }
+            }
         }
         found.sort_by_key(|n| n.text_range().start);
         for command in found {

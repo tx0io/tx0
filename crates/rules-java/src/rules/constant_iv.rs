@@ -1,22 +1,22 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_java::kind::{ARRAY_INIT, CLASS_TYPE, NEW_ARRAY_EXPR, NEW_EXPR};
+use tx0_java::kind::{ARRAY_INIT, CLASS_TYPE, DIM_EXPR, FINAL_KW, NEW_ARRAY_EXPR};
 use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
-use crate::decl::names_type;
-use crate::scope::Scopes;
+use super::support::{initializer, news_of};
+use crate::scope::{Scopes, VarKind};
 use crate::strings::is_constant_text;
 use crate::syntax::{Call, unparen};
 
-/// `new IvParameterSpec(new byte[16])` or `new IvParameterSpec("0123456789abcdef".getBytes())`
-/// uses the same initialization vector for every message. With CBC mode, equal leading
-/// blocks of two messages then encrypt to equal cipher text; with GCM or CTR, reusing it
-/// with one key gives the key stream away (CWE-329). A fresh random vector per message,
-/// from `SecureRandom`, sent along with the cipher text, avoids both.
+/// `new IvParameterSpec(new byte[16])` or an IV spelled out in the code gives every message
+/// the same initialization vector. With CBC, equal starts of messages then encrypt equally;
+/// with GCM or CTR, reusing an IV under one key gives the key stream away.
 ///
-/// Reported are `IvParameterSpec` and `GCMParameterSpec` created from an array literal, a
-/// new zero-filled array, or the bytes of a string literal.
+/// An IV counts as fixed when it is an array initializer, the bytes of a string literal, a
+/// new array that is never filled, or a variable that holds one of these: a `final` field,
+/// or a local variable that is used nowhere else. Some protocols prescribe a zero IV, as
+/// with a key used for a single message, so the rule is not in the default tier.
 pub(crate) struct ConstantIv(RuleInfo);
 
 impl ConstantIv {
@@ -26,7 +26,7 @@ impl ConstantIv {
             Tier::Recommended,
             Level::Warning,
             &["security", "cwe-329"],
-            "an initialization vector is built from constant bytes, so every message uses the same one",
+            "an initialization vector is a constant or an array of zeros",
         ))
     }
 }
@@ -44,31 +44,60 @@ impl Rule for ConstantIv {
 
     fn check(&self, cx: &mut Context<'_>) {
         let scopes = Scopes::of(cx);
-        for new in cx.nodes_of(NEW_EXPR) {
-            let Some(ty) = new.child(CLASS_TYPE) else { continue };
-            let gcm = names_type(&scopes, ty, "javax.crypto.spec.GCMParameterSpec");
-            if !gcm && !names_type(&scopes, ty, "javax.crypto.spec.IvParameterSpec") {
-                continue;
+        let mut found = Vec::new();
+        for expr in news_of(cx, &["IvParameterSpec", "GCMParameterSpec"]) {
+            let Some(ty) = expr.child(CLASS_TYPE) else { continue };
+            let Some(class) = ty.last_token() else { continue };
+            let position = match class.text() {
+                b"IvParameterSpec" => 0,
+                b"GCMParameterSpec" => 1,
+                _ => continue,
+            };
+            let Some(args) = expr.child(tx0_java::kind::ARG_LIST) else { continue };
+            let Some(iv) = args.children().nth(position) else { continue };
+            if let Some(what) = fixed(&scopes, iv) {
+                found.push((expr, what));
             }
-            let Some(args) = new.child(tx0_java::kind::ARG_LIST) else { continue };
-            let Some(bytes) = args.children().nth(usize::from(gcm)) else { continue };
-            if !constant_bytes(bytes) {
-                continue;
-            }
-            cx.report(bytes, "the initialization vector is the same for every message")
-                .note("draw a fresh one from `SecureRandom` for each message")
+        }
+        for (expr, what) in found {
+            cx.report(expr, format!("the initialization vector is {what}"))
+                .note("a fresh random IV for every message, as from `SecureRandom.nextBytes`, keeps equal messages apart")
                 .emit();
         }
     }
 }
 
-fn constant_bytes(expr: SyntaxNode<'_>) -> bool {
-    let expr = unparen(expr);
-    if expr.kind() == ARRAY_INIT {
-        return true;
+/// What makes an IV fixed, for the message, if it is.
+fn fixed(scopes: &Scopes<'_>, iv: SyntaxNode<'_>) -> Option<&'static str> {
+    let iv = unparen(iv);
+    if let Some(what) = constant_bytes(iv) {
+        return Some(what);
     }
+    let var = scopes.variable_of(iv)?;
+    let init = initializer(var.node)?;
+    let what = constant_bytes(unparen(init))?;
+    let certain = match var.kind {
+        VarKind::Field => var.has_modifier(FINAL_KW) && what != "an array of zeros",
+        VarKind::Local => scopes.references(var).count() == 1,
+        _ => false,
+    };
+    certain.then_some(what)
+}
+
+/// Whether an expression is a constant array of bytes.
+fn constant_bytes(expr: SyntaxNode<'_>) -> Option<&'static str> {
     if expr.kind() == NEW_ARRAY_EXPR {
-        return true;
+        if expr.child(ARRAY_INIT).is_some() {
+            return Some("a constant");
+        }
+        if expr.child(DIM_EXPR).is_some() {
+            return Some("an array of zeros");
+        }
+        return None;
     }
-    Call::of(expr).is_some_and(|c| c.named("getBytes") && c.receiver.is_some_and(is_constant_text))
+    if expr.kind() == ARRAY_INIT {
+        return Some("a constant");
+    }
+    let call = Call::of(expr)?;
+    (call.named("getBytes") && call.receiver.is_some_and(is_constant_text)).then_some("a constant")
 }

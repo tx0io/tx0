@@ -892,6 +892,17 @@ fn info_with(name: &str, tier: Tier, tags: &[&str], summary: &str, params: &[(&s
     info
 }
 
+/// Whether a node certainly has at most `max` lines of code, judged by its newlines alone:
+/// each line of code but the last ends in one.
+// A plain loop: it is vectorized, and the workspace takes no crate for it.
+#[allow(clippy::naive_bytecount)]
+fn surely_within(text: &str, node: SyntaxNode<'_>, max: i64) -> bool {
+    let range = node.text_range();
+    let bytes = text.as_bytes().get(range.start as usize..range.end as usize).unwrap_or_default();
+    let newlines = bytes.iter().filter(|&&b| b == b'\n').count();
+    i64::try_from(newlines).unwrap_or(i64::MAX) < max
+}
+
 /// The number of lines that hold code in a node: lines on which a token starts.
 fn code_lines(text: &str, node: SyntaxNode<'_>) -> usize {
     let bytes = text.as_bytes();

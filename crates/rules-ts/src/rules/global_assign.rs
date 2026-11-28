@@ -44,8 +44,12 @@ impl Rule for GlobalAssign {
         for name in cx.nodes_of(NAME_REF) {
             let Some(token) = name.first_token() else { continue };
             let scopes = scopes.get_or_insert_with(|| Scopes::of(cx));
+            // Most names are read; whether one is written is a single lookup.
+            if !scopes.access(token).is_some_and(Access::writes) {
+                continue;
+            }
             let Some(global) = scopes.global(name) else { continue };
-            if !scopes.access(token).is_some_and(Access::writes) || guarded(name, global) || recovered(name) {
+            if guarded(name, global) || recovered(name) {
                 continue;
             }
             cx.report(name, format!("this assignment replaces the built-in global `{global}`")).emit();

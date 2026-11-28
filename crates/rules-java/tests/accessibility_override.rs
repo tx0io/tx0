@@ -13,6 +13,9 @@ class Peek {
   Object read(Field field, Object target) throws Exception {
     field.setAccessible(true); // want "the access checks of this member are switched off"
     field.setAccessible(false);
+    if (!field.trySetAccessible()) { // want "the access checks of this member are switched off"
+      return null;
+    }
     return field.get(target);
   }
 }

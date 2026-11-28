@@ -10,8 +10,8 @@ use crate::syntax::{calls_named, unparen};
 /// keeps to itself, break its invariants, and depend on internals that change without
 /// notice (CWE-284).
 ///
-/// Reported is every `setAccessible(true)`; frameworks need it, so the rule is in the
-/// strict tier.
+/// Reported is every `setAccessible(true)` and every `trySetAccessible()`; frameworks need
+/// them, so the rule is in the strict tier.
 pub(crate) struct AccessibilityOverride(RuleInfo);
 
 impl AccessibilityOverride {
@@ -38,14 +38,18 @@ impl Rule for AccessibilityOverride {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        for (expr, call) in calls_named(cx, &["setAccessible"]) {
-            if !call.named("setAccessible") || call.receiver.is_none() {
+        for (expr, call) in calls_named(cx, &["setAccessible", "trySetAccessible"]) {
+            if call.receiver.is_none() {
                 continue;
             }
-            let on =
-                call.arguments().last().map(unparen).is_some_and(|a| {
-                    a.kind() == LITERAL && a.first_token().is_some_and(|t| t.kind() == TRUE_KW)
-                });
+            let on = if call.named("trySetAccessible") {
+                call.arguments().next().is_none()
+            } else {
+                call.named("setAccessible")
+                    && call.arguments().last().map(unparen).is_some_and(|a| {
+                        a.kind() == LITERAL && a.first_token().is_some_and(|t| t.kind() == TRUE_KW)
+                    })
+            };
             if !on {
                 continue;
             }

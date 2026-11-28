@@ -17,7 +17,8 @@
 //! - [`maybe_undefined`] and [`undefined_reads`]: reads that may come before any
 //!   assignment;
 //! - [`nullness`]: whether values can be null, keeping up to four paths apart, with the
-//!   dereferences of values that are null on some or every path.
+//!   dereferences of values that are null on some or every path; [`may_dereference_null`]
+//!   tells in one pass whether there can be any.
 //!
 //! [`summarize`] turns the facts about a body into a [`Summary`] of what callers can
 //! observe: the constants, nullness and parameter identity of each result, and how
@@ -28,6 +29,7 @@
 
 mod constants;
 mod definite;
+mod graph;
 mod liveness;
 mod nullness;
 mod solver;
@@ -37,7 +39,8 @@ pub use constants::{Constants, MAX_STRINGS, Value, constants};
 pub use definite::{UndefinedRead, maybe_undefined, undefined_reads};
 pub use liveness::{BitSet, Liveness, liveness, needed_values};
 pub use nullness::{
-    Disjunct, Fact, MAX_DISJUNCTS, NullAnalysis, NullDeref, NullState, Nullness, Nullnesses, nullness,
+    Disjunct, Fact, MAX_DISJUNCTS, NullAnalysis, NullDeref, NullState, Nullness, Nullnesses,
+    may_dereference_null, nullness,
 };
 pub use solver::{Analysis, Direction, Lattice, Limits, Results, solve, solve_in_order};
 pub use summary::{Completeness, ReturnFact, SUMMARY_DOMAIN, SUMMARY_VERSION, Summary, summarize};

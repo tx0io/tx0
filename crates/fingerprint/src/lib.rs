@@ -91,7 +91,8 @@ impl fmt::Debug for Fingerprint {
     }
 }
 
-/// Incremental hasher with a fixed encoding.
+/// Incremental hasher with a fixed encoding. A clone continues from the same state.
+#[derive(Clone)]
 pub struct StableHasher(blake3::Hasher);
 
 impl StableHasher {

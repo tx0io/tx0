@@ -1,0 +1,223 @@
+name: tx0
+description: Check the code with tx0, keep its cache between runs and upload the findings to code scanning
+author: Ole Meyer
+branding:
+  icon: check-circle
+  color: gray-dark
+
+inputs:
+  version:
+    description: The tx0 version to install, such as 0.1.0, or `latest`
+    default: latest
+  working-directory:
+    description: Where to run tx0, relative to the workspace
+    default: .
+  args:
+    description: More arguments for `tx0 check`, such as `--tier recommended` or paths
+    default: ""
+  base:
+    description: >-
+      The revision whose findings count as known. On pull requests the default is the base
+      the pull request is merged into; on other events the whole tree is reported.
+    default: ""
+  cache:
+    description: Keep the binary and tx0's cache between runs with the Actions cache
+    default: "true"
+  upload-sarif:
+    description: >-
+      Upload the findings of the whole tree to code scanning (needs `security-events: write`).
+      The gate still only counts the findings new since the base.
+    default: "true"
+  sarif-file:
+    description: Where to write the SARIF file
+    default: tx0.sarif
+  token:
+    description: The token for the GitHub API, used to find the newest release when only pre-releases exist
+    default: ${{ github.token }}
+
+outputs:
+  version:
+    description: The installed tx0 version
+    value: ${{ steps.setup.outputs.version }}
+  exit-code:
+    description: The exit code of the check (0 passed, 1 the gate failed, 2 or 3 tx0 could not run)
+    value: ${{ steps.check.outputs.code }}
+
+runs:
+  using: composite
+  steps:
+    - id: setup
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+        WORKDIR: ${{ inputs.working-directory }}
+        TOKEN: ${{ inputs.token }}
+      run: |
+        # Platform, version, and where the binary and the cache live
+        case "$RUNNER_OS-$RUNNER_ARCH" in
+          Linux-X64) target=x86_64-unknown-linux-musl ;;
+          Linux-ARM64) target=aarch64-unknown-linux-musl ;;
+          macOS-X64) target=x86_64-apple-darwin ;;
+          macOS-ARM64) target=aarch64-apple-darwin ;;
+          Windows-X64) target=x86_64-pc-windows-msvc ;;
+          Windows-ARM64) target=aarch64-pc-windows-msvc ;;
+          *) echo "::error::tx0 has no build for $RUNNER_OS on $RUNNER_ARCH"; exit 3 ;;
+        esac
+        version=${VERSION#v}
+        if [ "$version" = latest ]; then
+          # The redirect of the latest release names its tag; reading it costs one request.
+          url=$(curl --proto '=https' -fsSI -o /dev/null -w '%{redirect_url}' https://github.com/tx0io/tx0/releases/latest || true)
+          version=${url##*/tag/v}
+          case $version in
+            [0-9]*) ;;
+            *)
+              # GitHub's latest release skips pre-releases; then the newest release is asked for.
+              version=$(curl --proto '=https' -fsS -H "Authorization: Bearer $TOKEN" \
+                "https://api.github.com/repos/tx0io/tx0/releases?per_page=1" |
+                sed -n 's/^ *"tag_name": *"v\([^"]*\)".*/\1/p' | head -n 1)
+              ;;
+          esac
+          case $version in [0-9]*) ;; *) echo "::error::could not find the latest tx0 release"; exit 3 ;; esac
+        fi
+        bin="$RUNNER_TOOL_CACHE/tx0/$version/$target"
+        cache="$RUNNER_TEMP/tx0-cache"
+        config=none
+        if [ -f "$WORKDIR/tx0.toml" ]; then
+          config=$( (sha256sum "$WORKDIR/tx0.toml" 2> /dev/null || shasum -a 256 "$WORKDIR/tx0.toml") | cut -c1-16)
+        fi
+        {
+          echo "version=$version"
+          echo "target=$target"
+          echo "bin=$bin"
+          echo "cache=$cache"
+          # tx0 keys cached results by its version, the rules and their settings and the file
+          # contents, so an older entry is always safe to restore and the closest one helps most.
+          echo "key-prefix=tx0-v1-$target-$version-"
+          echo "config=$config"
+        } >> "$GITHUB_OUTPUT"
+
+    # Results are content-addressed and do not depend on the checkout's path or file times, so
+    # only the store is kept; tx0 rebuilds its index of the work tree on its own.
+    - id: restore
+      if: inputs.cache == 'true'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ${{ steps.setup.outputs.bin }}
+          ${{ steps.setup.outputs.cache }}/store
+        key: ${{ steps.setup.outputs.key-prefix }}${{ steps.setup.outputs.config }}-${{ github.sha }}
+        restore-keys: |
+          ${{ steps.setup.outputs.key-prefix }}${{ steps.setup.outputs.config }}-
+          ${{ steps.setup.outputs.key-prefix }}
+
+    - id: install
+      shell: bash
+      env:
+        TX0_VERSION: ${{ steps.setup.outputs.version }}
+        TX0_INSTALL_DIR: ${{ steps.setup.outputs.bin }}
+        INSTALLER: ${{ github.action_path }}/packaging/install
+      run: |
+        # Install unless the cache or the runner's tool cache already has this version
+        exe=tx0
+        [ "$RUNNER_OS" = Windows ] && exe=tx0.exe
+        if [ ! -x "$TX0_INSTALL_DIR/$exe" ]; then
+          if [ "$RUNNER_OS" = Windows ]; then
+            pwsh -NoProfile -File "$INSTALLER/install.ps1"
+          else
+            sh "$INSTALLER/install.sh"
+          fi
+        fi
+        echo "$TX0_INSTALL_DIR" >> "$GITHUB_PATH"
+        echo "TX0_CACHE=$RUNNER_TEMP/tx0-cache" >> "$GITHUB_ENV"
+
+    - id: base
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        BASE: ${{ inputs.base }}
+        EVENT: ${{ github.event_name }}
+        PR_BASE: ${{ github.event.pull_request.base.sha }}
+      run: |
+        # The revision to compare with, fetched if the checkout does not have it
+        base=$BASE
+        merge_base=
+        if [ -z "$base" ] && [ -n "$PR_BASE" ]; then
+          # actions/checkout checks out the merge commit GitHub prepared for the pull request.
+          # Its first parent is the base branch, so its changes are those of the pull request.
+          # The parents are named in the commit even in a shallow clone.
+          set -- $(git cat-file -p HEAD | sed -n 's/^parent //p')
+          if [ "$#" -ge 2 ] && [ "$(git rev-parse HEAD)" = "$GITHUB_SHA" ]; then
+            base=$1
+          else
+            base=$PR_BASE
+            merge_base=1
+          fi
+        fi
+        if [ -n "$base" ]; then
+          if ! git cat-file -e "$base^{commit}" 2> /dev/null; then
+            git fetch --no-tags --quiet --depth=1 origin "$base"
+          fi
+          if [ -n "$merge_base" ]; then
+            # The head was checked out instead: compare with where the branch left the base.
+            for depth in 50 500 5000; do
+              found=$(git merge-base "$base" HEAD 2> /dev/null) && break
+              git fetch --no-tags --quiet --deepen="$depth" origin "$base" "$(git rev-parse HEAD)"
+            done
+            if [ -z "${found:-}" ]; then
+              git fetch --no-tags --quiet --unshallow origin
+              found=$(git merge-base "$base" HEAD)
+            fi
+            base=$found
+          fi
+        fi
+        echo "base=$base" >> "$GITHUB_OUTPUT"
+
+    - id: check
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        ARGS: ${{ inputs.args }}
+        BASE: ${{ steps.base.outputs.base }}
+        SARIF: ${{ inputs.sarif-file }}
+        UPLOAD: ${{ inputs.upload-sarif }}
+      run: |
+        # Report, gate and SARIF; the steps after this one run whatever it returns
+        set +e
+        sarif_code=0
+        if [ "$UPLOAD" = true ]; then
+          # Code scanning compares whole result sets, so the upload gets every finding.
+          tx0 check $ARGS --format sarif > "$SARIF"
+          sarif_code=$?
+        fi
+        if [ -n "$BASE" ]; then
+          # Only the files changed since the base are checked, through the same cache.
+          tx0 check $ARGS --since "$BASE"
+        else
+          tx0 check $ARGS
+        fi
+        code=$?
+        [ "$code" = 0 ] && [ "$sarif_code" -ge 2 ] && code=$sarif_code
+        echo "code=$code" >> "$GITHUB_OUTPUT"
+
+    - if: always() && inputs.cache == 'true' && steps.setup.outputs.version != '' && steps.restore.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ${{ steps.setup.outputs.bin }}
+          ${{ steps.setup.outputs.cache }}/store
+        key: ${{ steps.setup.outputs.key-prefix }}${{ steps.setup.outputs.config }}-${{ github.sha }}
+
+    # Pull requests from forks get a read-only token and cannot upload.
+    - if: >-
+        always() && inputs.upload-sarif == 'true' && steps.check.outputs.code != '' &&
+        (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+      continue-on-error: true
+      uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+      with:
+        sarif_file: ${{ inputs.working-directory }}/${{ inputs.sarif-file }}
+        category: tx0-${{ inputs.working-directory }}
+
+    - shell: bash
+      env:
+        CODE: ${{ steps.check.outputs.code }}
+      run: exit "${CODE:-3}"

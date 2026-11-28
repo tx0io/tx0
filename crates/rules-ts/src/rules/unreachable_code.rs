@@ -41,8 +41,13 @@ impl Rule for UnreachableCode {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
-        for list in tree.root().descendants().filter(|n| LISTS.contains(&n.kind())) {
+        let mut lists: Vec<SyntaxNode<'_>> = LISTS.iter().flat_map(|&k| cx.nodes_of(k)).collect();
+        lists.sort_unstable_by_key(|n| n.id().0);
+        for list in lists {
+            // Only a list with a jump among its statements has code after one.
+            if !statements(list).any(|s| JUMPS.contains(&s.kind())) {
+                continue;
+            }
             let statements: Vec<SyntaxNode<'_>> = statements(list).collect();
             if statements.iter().any(|s| s.kind() == SyntaxKind::ERROR) {
                 continue;

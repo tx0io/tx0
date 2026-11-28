@@ -1,9 +1,10 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_java::kind::LITERAL;
+use tx0_java::kind::{ARG_LIST, CLASS_TYPE, LITERAL, NEW_EXPR};
 use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
+use crate::decl::names_type;
 use crate::scope::Scopes;
 use crate::strings::literal;
 use crate::syntax::{Call, calls_named, int_literal, unparen};
@@ -11,12 +12,13 @@ use crate::types::names_class;
 
 /// `generator.initialize(1024)` on an RSA, DSA or Diffie-Hellman key pair generator, or
 /// `keyGenerator.init(64)` on an AES or similar key generator, makes keys short enough to
-/// be broken with today's means (CWE-326). RSA, DSA and DH keys of 2048 bits and symmetric
-/// keys of 128 bits are the usual minimum.
+/// be broken with today's means (CWE-326). RSA, DSA and DH keys of 2048 bits, elliptic-curve
+/// keys of 224 bits and symmetric keys of 128 bits are the usual minimum.
 ///
 /// Reported when the generator is a local variable initialized in the same method with
 /// `KeyPairGenerator.getInstance` or `KeyGenerator.getInstance` and a literal algorithm,
-/// and the size is an integer literal below that minimum.
+/// and the size is an integer literal below that minimum, and for an
+/// `RSAKeyGenParameterSpec` made with fewer than 2048 bits.
 pub(crate) struct ShortCryptoKey(RuleInfo);
 
 impl ShortCryptoKey {
@@ -60,6 +62,7 @@ impl Rule for ShortCryptoKey {
             let upper = algorithm.to_ascii_uppercase();
             let minimum = match upper.as_str() {
                 "RSA" | "DSA" | "DH" | "DIFFIEHELLMAN" => 2048,
+                "EC" | "ECDSA" | "ECDH" => 224,
                 "AES" | "HMACSHA256" | "HMACSHA512" => 128,
                 _ => continue,
             };
@@ -69,6 +72,19 @@ impl Rule for ShortCryptoKey {
             cx.report(size, format!("a {bits}-bit {algorithm} key can be broken"))
                 .note(format!("use at least {minimum} bits"))
                 .emit();
+        }
+        for new in cx.nodes_of(NEW_EXPR) {
+            let spec = new
+                .child(CLASS_TYPE)
+                .is_some_and(|t| names_type(&scopes, t, "java.security.spec.RSAKeyGenParameterSpec"));
+            let Some(size) = new.child(ARG_LIST).and_then(SyntaxNode::first_child).filter(|_| spec) else {
+                continue;
+            };
+            if let Some(bits) = int_value(size).filter(|b| *b < 2048) {
+                cx.report(size, format!("a {bits}-bit RSA key can be broken"))
+                    .note("use at least 2048 bits")
+                    .emit();
+            }
         }
     }
 }

@@ -1,0 +1,104 @@
+# Releasing
+
+A release is a tag. Pushing `v<version>` runs `.github/workflows/release.yml`, which builds
+tx0 for six targets, tests each archive on its own system, and publishes it everywhere.
+
+## Making a release
+
+```
+cargo xtask release 0.2.0          # version in Cargo.toml and Cargo.lock, CHANGELOG section
+git diff                           # edit the new CHANGELOG section; it becomes the notes
+git commit -am "Release 0.2.0"
+git push origin main
+git tag v0.2.0 && git push origin v0.2.0
+```
+
+`cargo xtask release` moves the entries under `## Unreleased` into a section
+`## 0.2.0 - <date>` and leaves an empty `## Unreleased` above it. Versions follow semantic
+versioning; a pre-release such as `0.2.0-alpha.1` is marked as a pre-release on GitHub,
+becomes `0.2.0a1` on PyPI and is published under the npm dist-tag `alpha`.
+
+## What the workflow does
+
+1. **verify** checks that the tag is `v` plus the workspace version, that `Cargo.lock`
+   agrees, and that `CHANGELOG.md` has a section for the version (its text becomes the
+   release notes). It also lays out the npm package `@tx0/cli`.
+2. **build** compiles `tx0` with `--locked` in the release profile (fat LTO, stripped) on
+   native runners:
+
+   | Target | Runner | Archive |
+   |---|---|---|
+   | x86_64-unknown-linux-musl (static) | ubuntu-24.04 | `.tar.gz` |
+   | aarch64-unknown-linux-musl (static) | ubuntu-24.04-arm | `.tar.gz` |
+   | x86_64-apple-darwin | macos-15-intel | `.tar.gz` |
+   | aarch64-apple-darwin | macos-15 | `.tar.gz` |
+   | x86_64-pc-windows-msvc | windows-2025 | `.zip` |
+   | aarch64-pc-windows-msvc | windows-11-arm | `.zip` |
+
+   Each archive is `tx0-v<version>-<target>.{tar.gz,zip}` with a directory of the same
+   name holding the binary, `README.md` and both licenses, plus a `.sha256` file: the names
+   that `install.sh` and `install.ps1` download.
+3. **e2e** runs `packaging/e2e/e2e.py` on a fresh runner of each system, from the archive
+   alone: `tx0 --version`; `tx0 check` on a project with known findings in Go, Python,
+   JavaScript, TypeScript and Java (exit code 1, every format, the SARIF checked against
+   the structure of SARIF 2.1.0); `tx0 fix` and a second `tx0 fix` with nothing left;
+   `tx0 mcp` (initialize, tools/list, a check) and `tx0 lsp` (initialize, diagnostics for
+   opened files, shutdown) over stdio; the installer of the system (`install.sh`, or
+   `install.ps1` in both PowerShell 7 and Windows PowerShell) from a local HTTPS server,
+   and its refusal of an archive whose sum does not match; the wheel installed with pip;
+   the npm packages installed from their tarballs and run with `npx`; on Linux the
+   container image. The wheel and npm tarballs it builds are the ones that are published.
+4. **release** checks the sums, writes `SHA256SUMS`, records build provenance for each
+   archive (`actions/attest-build-provenance`) and creates the GitHub release with the
+   archives, the sums and the notes.
+5. **pypi**, **npm** and **docker** publish the tested wheels, the npm packages (platform
+   packages first, then `@tx0/cli`) and the image `ghcr.io/tx0io/tx0` for linux/amd64 and
+   linux/arm64 (`latest` only for releases that are not pre-releases). Each skips what is
+   published already, so a failed job can be rerun.
+
+Anyone can check an archive against its provenance:
+
+```
+gh attestation verify tx0-v0.2.0-x86_64-unknown-linux-musl.tar.gz --repo tx0io/tx0
+```
+
+## Dry runs and rehearsals
+
+`gh workflow run release.yml --ref <branch>` builds and tests everything and publishes
+nothing (the input `dry-run` defaults to true). A tag that contains `-rc.ci`, such as
+`v0.0.0-rc.ci1` on a commit made with `cargo xtask release 0.0.0-rc.ci1`, runs the whole
+workflow but publishes only a draft GitHub release and nothing to the registries; delete
+the draft and the tag afterwards:
+
+```
+gh release delete v0.0.0-rc.ci1 --repo tx0io/tx0 --yes --cleanup-tag
+```
+
+## Settings the owner makes once
+
+- **PyPI Trusted Publishing.** On https://pypi.org/manage/project/tx0/settings/publishing/
+  add a GitHub publisher: owner `tx0io`, repository `tx0`, workflow `release.yml`,
+  environment left empty. The workflow then publishes with its OIDC token; no PyPI token
+  is stored anywhere.
+- **npm.** Create a granular access token on npmjs.com with read and write access to the
+  packages of the scope `@tx0` (and "bypass two-factor authentication" for automation),
+  then add it to the repository: `gh secret set NPM_TOKEN --repo tx0io/tx0`. npm signs
+  provenance only for public repositories; the workflow adds `--provenance` once the
+  repository is public.
+- **GHCR.** The first push creates the package `ghcr.io/tx0io/tx0` as private. Make it
+  public under the organization's packages, Package settings, Change visibility, and
+  link it to the repository there if GitHub has not.
+- **Artifact attestations** need a public repository (or GitHub Enterprise Cloud for
+  private ones). While the repository is private, the attestation step fails without
+  stopping the release.
+
+## crates.io (pending)
+
+`.github/workflows/crates-io.yml` publishes the workspace with crates.io Trusted
+Publishing when run by hand on a release tag (`gh workflow run crates-io.yml --ref
+v0.2.0`). It cannot succeed yet: every crate has `publish = false`, and the crates depend
+on each other by path without versions. Making the workspace publishable means setting
+`publish = true`, adding `version = "=<version>"` to each internal dependency in
+`[workspace.dependencies]` (except `tx0-testkit`), and keeping `tx0-testkit` and `xtask`
+unpublished. Then add a trusted publisher on crates.io for each crate (repository
+`tx0io/tx0`, workflow `crates-io.yml`); new crates need one first upload with an API token.

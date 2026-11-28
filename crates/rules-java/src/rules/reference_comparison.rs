@@ -1,29 +1,70 @@
 //! What the rules on comparing strings and boxed numbers by reference share.
 
+use std::rc::Rc;
+
 use tx0_java::kind::{BINARY_EXPR, BLOCK, METHOD_CALL, SWITCH_GROUP};
-use tx0_syntax::SyntaxNode;
+use tx0_rule::Context;
+use tx0_syntax::{NodeId, SyntaxNode};
 
 use crate::scope::Scopes;
 use crate::syntax::{Call, asserted, is_body, operation, recovered, same_tokens, unparen};
 use crate::types::{Type, type_of};
 
+/// The `==` and `!=` comparisons of a file, in text order, with the types of their operands,
+/// worked out once for the rules that compare by type.
+pub(crate) struct Equalities(pub(crate) Vec<Equality>);
+
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Equality {
+    pub(crate) expr: NodeId,
+    /// The types of the operands as written.
+    pub(crate) left: Option<Type>,
+    pub(crate) right: Option<Type>,
+    /// The types of the operands without parentheses.
+    pub(crate) bare_left: Option<Type>,
+    pub(crate) bare_right: Option<Type>,
+}
+
+pub(crate) fn equalities(cx: &Context<'_>) -> Rc<Equalities> {
+    cx.shared(|_| {
+        let scopes = Scopes::of(cx);
+        let typed = |written: SyntaxNode<'_>| {
+            let ty = type_of(&scopes, written);
+            let bare = unparen(written);
+            (ty, if bare == written { ty } else { type_of(&scopes, bare) })
+        };
+        let found = cx
+            .nodes_of(BINARY_EXPR)
+            .filter_map(|expr| {
+                let op = operation(expr)?;
+                if op.operator != "==" && op.operator != "!=" {
+                    return None;
+                }
+                let ((left, bare_left), (right, bare_right)) = (typed(op.left), typed(op.right));
+                Some(Equality { expr: expr.id(), left, right, bare_left, bare_right })
+            })
+            .collect();
+        Equalities(found)
+    })
+}
+
 /// The `==` and `!=` comparisons of a file whose operands both have a type for which
 /// `wanted` holds, with their operator, left out when they are a shortcut before a call of
 /// `equals` on the same operands or among the arguments of an assertion.
 pub(crate) fn comparisons<'a>(
-    scopes: &Scopes<'_>,
-    root: SyntaxNode<'a>,
+    cx: &Context<'a>,
     wanted: impl Fn(Type) -> bool,
 ) -> Vec<(SyntaxNode<'a>, &'a str, SyntaxNode<'a>, SyntaxNode<'a>)> {
     let mut out = Vec::new();
-    for expr in root.descendants().filter(|n| n.kind() == BINARY_EXPR) {
-        let Some(op) = operation(expr) else { continue };
-        if op.operator != "==" && op.operator != "!=" {
+    let tree = cx.tree();
+    for equality in &equalities(cx).0 {
+        if !equality.bare_left.is_some_and(&wanted) || !equality.bare_right.is_some_and(&wanted) {
             continue;
         }
+        let expr = tree.node(equality.expr);
+        let Some(op) = operation(expr) else { continue };
         let (left, right) = (unparen(op.left), unparen(op.right));
-        let typed = |e| type_of(scopes, e).is_some_and(&wanted);
-        if !typed(left) || !typed(right) || recovered(expr) || asserted(expr) {
+        if recovered(expr) || asserted(expr) {
             continue;
         }
         if compared_with_equals(expr, left, right) {

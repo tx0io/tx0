@@ -10,11 +10,12 @@ use std::thread;
 use tx0_check::{Checker, Report, Request};
 use tx0_config::{Config, ParamValue, Reason, Tier, resolve_rule};
 use tx0_diagnostics::suppress::Baseline;
-use tx0_diagnostics::{Finding, finding_ids};
+use tx0_diagnostics::{Finding, IdError, finding_ids};
 use tx0_json::Value;
 use tx0_rule::FileReport;
 use tx0_store::{Config as StoreConfig, SegmentStore};
 
+use crate::changes::Base;
 use crate::report::{self, Options};
 use crate::{Context, Error, Target, refreshed, timed, within};
 
@@ -58,7 +59,7 @@ impl<'a> Tree<'a> {
         Ok(Self { root: root.to_owned(), config, checker, context, cache })
     }
 
-    fn request<'r>(&'r self, files: &'r [tx0_index::Entry]) -> Request<'r> {
+    pub(crate) fn request<'r>(&'r self, files: &'r [tx0_index::Entry]) -> Request<'r> {
         Request {
             root: &self.root,
             files,
@@ -73,6 +74,11 @@ impl<'a> Tree<'a> {
     /// Refreshes the index and checks the files within `scope` (all for an empty scope).
     pub(crate) fn check(&self, scope: &[String]) -> Result<Checked, Error> {
         let (index, _) = refreshed(&self.root, self.context)?;
+        self.check_index(&index, scope)
+    }
+
+    /// Checks the files of an index that are within `scope` (all for an empty scope).
+    pub(crate) fn check_index(&self, index: &tx0_index::Index, scope: &[String]) -> Result<Checked, Error> {
         let scoped: Vec<tx0_index::Entry>;
         let files = if scope.is_empty() {
             index.entries()
@@ -80,24 +86,32 @@ impl<'a> Tree<'a> {
             scoped = index.entries().iter().filter(|e| within(scope, &e.path)).cloned().collect();
             &scoped
         };
-        let report = timed(self.context, "check", || self.checker.check(&self.request(files)))
+        let mut report = timed(self.context, "check", || self.checker.check(&self.request(files)))
             .map_err(|e| Error::Io(self.root.clone(), e))?;
-        self.sync();
-        let mut all = report.findings.clone();
-        all.extend(report.problems.iter().cloned());
-        tx0_diagnostics::sort_findings(&mut all);
-        let paths: BTreeSet<&str> = all.iter().map(|f| f.path.as_str()).collect();
-        let texts = paths
-            .into_iter()
-            .filter_map(|path| Some((path.to_owned(), fs::read_to_string(self.root.join(path)).ok()?)))
-            .collect();
-        let ids = finding_ids(&all);
-        Ok(Checked { report, all, ids, texts, scope: scope.to_vec() })
+        report.findings.extend(crate::quality::duplicate_findings(self, index.entries(), scope)?);
+        timed(self.context, "sync cache", || self.sync());
+        let all = timed(self.context, "merge findings", || {
+            let mut all = std::mem::take(&mut report.findings);
+            all.append(&mut report.problems);
+            tx0_diagnostics::sort_findings(&mut all);
+            all
+        });
+        let (texts, changed) = timed(self.context, "read sources", || {
+            let paths: BTreeSet<&str> = all.iter().map(|f| f.path.as_str()).collect();
+            read_all(&self.root, &paths.into_iter().collect::<Vec<_>>(), &report.contents)
+        });
+        let ids = timed(self.context, "finding ids", || finding_ids(&all));
+        Ok(Checked { report, all, ids, texts, changed, scope: scope.to_vec(), since: None })
     }
 
     /// Checks `text` as the content of `path`, through the cache.
     pub(crate) fn check_text(&self, path: &str, text: &str) -> Option<FileReport> {
         self.checker.check_text(&self.request(&[]), path, text)
+    }
+
+    /// The cache, when this process holds it.
+    pub(crate) fn cache(&self) -> Option<&SegmentStore> {
+        self.cache.as_ref()
     }
 
     /// Writes what was added to the cache.
@@ -108,16 +122,63 @@ impl<'a> Tree<'a> {
     }
 }
 
+/// Reads the files at `paths` below `root` on all cores; files that cannot be read as text
+/// are left out. A text is kept only if it is the one the findings were made from, by its
+/// fingerprint in `contents`: a file that has changed since would put their spans in the
+/// wrong places, and is listed apart.
+fn read_all(
+    root: &Path,
+    paths: &[&str],
+    contents: &BTreeMap<String, tx0_fingerprint::Fingerprint>,
+) -> (BTreeMap<String, String>, BTreeSet<String>) {
+    let threads = thread::available_parallelism().map_or(1, usize::from).min(paths.len().div_ceil(64)).max(1);
+    let chunk = paths.len().div_ceil(threads).max(1);
+    thread::scope(|scope| {
+        let parts: Vec<_> = paths
+            .chunks(chunk)
+            .map(|part| {
+                scope.spawn(move || {
+                    let mut texts = Vec::new();
+                    let mut changed = Vec::new();
+                    for path in part {
+                        let Ok(bytes) = fs::read(root.join(path)) else { continue };
+                        if contents.get(*path) != Some(&tx0_check::content_fingerprint(&bytes)) {
+                            changed.push((*path).to_owned());
+                        } else if let Ok(text) = String::from_utf8(bytes) {
+                            texts.push(((*path).to_owned(), text));
+                        }
+                    }
+                    (texts, changed)
+                })
+            })
+            .collect();
+        let mut texts = BTreeMap::new();
+        let mut changed = BTreeSet::new();
+        for part in parts {
+            let (t, c) = part.join().expect("reading threads do not panic");
+            texts.extend(t);
+            changed.extend(c);
+        }
+        (texts, changed)
+    })
+}
+
 /// Everything a check of a tree produced, with the texts of the files that have findings.
 pub(crate) struct Checked {
+    /// The counts and file lists of the check; its findings and problems are in `all`.
     pub(crate) report: Report,
     /// Findings and problems with suppressions, sorted.
     pub(crate) all: Vec<Finding>,
     /// The id of each finding of `all`.
     pub(crate) ids: Vec<String>,
     pub(crate) texts: BTreeMap<String, String>,
+    /// Files with findings that changed after they were checked, whose texts are not kept.
+    pub(crate) changed: BTreeSet<String>,
     /// What was checked; empty for the whole tree.
     pub(crate) scope: Vec<String>,
+    /// With `--since` or `--changed`, the changed files, which alone were checked, and what
+    /// they were at the revision.
+    pub(crate) since: Option<Base>,
 }
 
 impl Checked {
@@ -127,12 +188,27 @@ impl Checked {
 
     /// Whether a path was part of this check.
     pub(crate) fn contains_path(&self, path: &str) -> bool {
-        within(&self.scope, path)
+        within(&self.scope, path) && self.since.as_ref().is_none_or(|base| base.changed().contains(path))
+    }
+
+    /// Whether only part of the tree was checked.
+    pub(crate) fn is_partial(&self) -> bool {
+        !self.scope.is_empty() || self.since.is_some()
     }
 
     /// The finding with an id given on the command line or in a tool call.
     pub(crate) fn find(&self, id: &str) -> Result<usize, Error> {
-        tx0_diagnostics::resolve_id(id, &self.ids).map_err(|e| Error::Invalid(e.to_string()))
+        tx0_diagnostics::resolve_id(id, &self.ids).map_err(|e| match e {
+            IdError::Ambiguous(input, ids) => {
+                let candidates: Vec<String> = ids
+                    .iter()
+                    .filter_map(|id| self.ids.iter().position(|i| i == id))
+                    .map(|i| format!("{} ({} in {})", self.ids[i], self.all[i].rule, self.all[i].path))
+                    .collect();
+                Error::Invalid(format!("`{input}` matches several findings: {}", candidates.join(", ")))
+            }
+            e => Error::Invalid(e.to_string()),
+        })
     }
 }
 
@@ -145,10 +221,11 @@ pub(crate) fn run(
 ) -> Result<(), Error> {
     let rules = checker();
     let tree = Tree::open(&target.root, &rules, context, options.tier)?;
-    let checked = tree.check(&target.scope)?;
-    let outcome = report::select(&tree, &checked, options)?;
-    let rendered = report::render(&tree, &checked, &outcome, options.format);
-    out.write_all(rendered.as_bytes()).map_err(|e| Error::Io(PathBuf::from("<output>"), e))?;
+    let checked = report::check(&tree, &target.scope, options)?;
+    let outcome = timed(context, "select", || report::select(&tree, &checked, options))?;
+    let rendered = timed(context, "render", || report::render(&tree, &checked, &outcome, options.format));
+    timed(context, "write", || out.write_all(rendered.as_bytes()))
+        .map_err(|e| Error::Io(PathBuf::from("<output>"), e))?;
     if outcome.summary.passed() { Ok(()) } else { Err(Error::Gate(outcome.summary.gate.unwrap_or_default())) }
 }
 

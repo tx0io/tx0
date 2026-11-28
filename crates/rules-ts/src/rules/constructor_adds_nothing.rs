@@ -1,7 +1,7 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::Applicability;
 use tx0_rule::{Context, Rule, replace};
-use tx0_syntax::SyntaxNode;
+use tx0_syntax::{SyntaxNode, TriviaClass};
 use tx0_ts::kind::{
     ARG_LIST, BLOCK, CALL_EXPR, CLASS_BODY, CONSTRUCTOR, DECORATOR, DOT3, EXPR_STMT, EXTENDS_CLAUSE, NAME,
     NAME_REF, OVERRIDE_KW, PARAM, PARAM_LIST, PRIVATE_KW, PROTECTED_KW, PUBLIC_KW, READONLY_KW,
@@ -15,9 +15,12 @@ use crate::syntax::{recovered, statements, unparen};
 /// in one with: a constructor that does exactly what the implicit one would can go.
 ///
 /// Constructors with modifiers such as `private` or `protected`, which change who may
-/// create instances, with decorators, with parameter properties, with type annotations on
-/// their parameters in a class that has a parent, whose signature may narrow the parent's,
-/// are left alone. The fix removes the constructor and is safe.
+/// create instances, with decorators, with parameter properties or with overload
+/// signatures are left alone; so are those in a class with a parent whose parameters have
+/// type annotations, which may narrow the parent's signature, or that carry a
+/// documentation comment, which describes what the parent accepts. The fix removes the
+/// constructor. It is safe in a class without a parent; in one with a parent it is not,
+/// because the implicit constructor passes on every argument, not only the declared ones.
 pub(crate) struct ConstructorAddsNothing(RuleInfo);
 
 impl ConstructorAddsNothing {
@@ -56,7 +59,9 @@ impl Rule for ConstructorAddsNothing {
                 && ctor.child(DECORATOR).is_none();
             let Some(params) = ctor.child(PARAM_LIST) else { continue };
             let derived = class.child(EXTENDS_CLAUSE).is_some();
-            if !plain || recovered(ctor) {
+            let overloaded =
+                ctor.parent().is_some_and(|b| b.children().filter(|m| m.kind() == CONSTRUCTOR).count() > 1);
+            if !plain || overloaded || recovered(ctor) || (derived && documented(ctor)) {
                 continue;
             }
             let property = params.children().any(|p| {
@@ -74,11 +79,19 @@ impl Rule for ConstructorAddsNothing {
             if !redundant {
                 continue;
             }
+            let applicability = if derived { Applicability::Unsafe } else { Applicability::Safe };
             cx.report(params, "this constructor does nothing the implicit one would not")
-                .fix(Applicability::Safe, "remove the constructor", vec![replace(ctor, "")])
+                .fix(applicability, "remove the constructor", vec![replace(ctor, "")])
                 .emit();
         }
     }
+}
+
+/// Whether a documentation comment, `/** ... */`, comes right before a node.
+fn documented(node: SyntaxNode<'_>) -> bool {
+    node.first_token().is_some_and(|t| {
+        t.leading_trivia().any(|p| p.class() == TriviaClass::Comment && p.text().starts_with(b"/**"))
+    })
 }
 
 /// Whether a body only calls `super` with the parameters, in order, as plain names or a

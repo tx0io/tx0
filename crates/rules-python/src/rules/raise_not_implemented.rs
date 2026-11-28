@@ -46,6 +46,10 @@ impl Rule for RaiseNotImplemented {
             let name =
                 if raised.kind() == CALL_EXPR { raised.first_child().map(unparen) } else { Some(raised) };
             let Some(name) = name else { continue };
+            // Only a name spelled `NotImplemented` can refer to the builtin.
+            if cx.text_of(name) != "NotImplemented" {
+                continue;
+            }
             let scopes = scopes.get_or_insert_with(|| Scopes::of(cx));
             if scopes.builtin(name) != Some("NotImplemented") {
                 continue;

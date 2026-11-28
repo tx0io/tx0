@@ -1,5 +1,7 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_python::kind::{ARG_LIST, CALL_EXPR, CLASS_DEF, DECORATOR, EXPR_STMT, NAME, TRY_STMT, WITH_STMT};
+use tx0_python::kind::{
+    ARG_LIST, CALL_EXPR, CLASS_DEF, DECORATOR, EXPR_STMT, IDENT, NAME, TRY_STMT, WITH_STMT,
+};
 use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxNode;
 
@@ -24,7 +26,7 @@ impl UnraisedException {
             Tier::Default,
             Level::Warning,
             &["bug"],
-            "an exception is created and dropped instead of raised",
+            "an exception object is built as a statement of its own and thrown away",
         ))
     }
 }
@@ -42,6 +44,9 @@ impl Rule for UnraisedException {
 
     fn check(&self, cx: &mut Context<'_>) {
         let mut scopes = None;
+        // A name refers to an exception class only if it is spelled like a builtin one or
+        // like a class that the file defines.
+        let mut classes: Option<Vec<&[u8]>> = None;
         for stmt in cx.nodes_of(EXPR_STMT) {
             let Some(call) = stmt.first_child().map(unparen).filter(|c| c.kind() == CALL_EXPR) else {
                 continue;
@@ -50,6 +55,21 @@ impl Rule for UnraisedException {
             let compound = stmt.parent().and_then(SyntaxNode::parent);
             if compound.is_some_and(|c| c.kind() == WITH_STMT || c.kind() == TRY_STMT) {
                 continue;
+            }
+            let spelled = class.text();
+            if !builtin_exception(&String::from_utf8_lossy(spelled)) {
+                let classes = classes.get_or_insert_with(|| {
+                    let mut names: Vec<&[u8]> = cx
+                        .nodes_of(CLASS_DEF)
+                        .filter_map(|c| c.child_token(IDENT))
+                        .map(tx0_syntax::SyntaxToken::text)
+                        .collect();
+                    names.sort_unstable();
+                    names
+                });
+                if classes.binary_search(&spelled).is_err() {
+                    continue;
+                }
             }
             let scopes = scopes.get_or_insert_with(|| Scopes::of(cx));
             if !is_exception(scopes, class, 0) {

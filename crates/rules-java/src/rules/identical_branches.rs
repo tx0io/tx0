@@ -47,8 +47,7 @@ impl Rule for IdenticalBranches {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
-        for node in tree.root().descendants() {
+        for node in crate::syntax::nodes_of_kinds(cx, &[IF_STMT, CONDITIONAL_EXPR]) {
             if node.kind() == IF_STMT && !is_else_if(node) {
                 check_if(cx, node);
             } else if node.kind() == CONDITIONAL_EXPR {

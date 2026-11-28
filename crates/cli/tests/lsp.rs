@@ -138,7 +138,7 @@ fn diagnostics_use_utf16_columns_and_quick_fixes_edit_correctly() {
     assert_eq!(u64_at(&first[0], "severity"), 2);
     assert_eq!(str_at(&first[0], "source"), "tx0");
     let id = str_at(&first[0], "data.id");
-    assert!(id.len() == 8 && id.bytes().all(|b| b.is_ascii_hexdigit()), "the id that tx0 check prints: {id}");
+    assert!(tx0_diagnostics::is_well_formed(id), "the id that tx0 check prints: {id}");
     assert_eq!(u64_at(diagnostics[0], "params.version"), 1);
 
     // The emoji is four bytes, one character and two UTF-16 code units.
@@ -273,7 +273,7 @@ fn changes_saves_and_closes_update_the_diagnostics() {
 #[test]
 fn documents_outside_the_root_or_of_no_language_are_left_alone() {
     let project = Project::new();
-    let outside = format!("file://{}", project.outside("elsewhere/main.go").display());
+    let outside = common::file_uri(&project.outside("elsewhere/main.go"));
     let messages = Session::default()
         .initialize(&project)
         .open(&outside, "go", "package main\n\nfunc main() {\n\tx := 1\n\tx = x\n}\n")

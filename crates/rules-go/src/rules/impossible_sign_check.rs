@@ -44,8 +44,14 @@ impl Rule for ImpossibleSignCheck {
         let scopes = Scopes::of(cx);
         for compare in cx.nodes_of(BINARY_EXPR) {
             let Some(op) = operator(compare) else { continue };
-            let operands: Vec<_> = compare.children().map(unparen).collect();
-            let [left, right] = operands.as_slice() else { continue };
+            if ![LT, GT_EQ, GT, LT_EQ].contains(&op) {
+                continue;
+            }
+            let mut operands = compare.children().map(unparen);
+            let (Some(left), Some(right), None) = (operands.next(), operands.next(), operands.next()) else {
+                continue;
+            };
+            let (left, right) = (&left, &right);
             let zero = |e: SyntaxNode<'_>| int_value(e) == Some(0);
             // `x < 0` and `0 > x` are always false, `x >= 0` and `0 <= x` always true.
             let (subject, always) = if zero(*right) && (op == LT || op == GT_EQ) {

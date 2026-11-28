@@ -34,6 +34,9 @@ impl Rule for FileLength {
     fn check(&self, cx: &mut Context<'_>) {
         let max = cx.integer("max");
         let Some(unit) = cx.nodes_of(TRANSLATION_UNIT).next() else { return };
+        if super::surely_within(cx.text(), unit, max) {
+            return;
+        }
         let lines = super::code_lines(cx.text(), unit);
         if i64::try_from(lines).unwrap_or(i64::MAX) <= max {
             return;

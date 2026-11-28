@@ -44,6 +44,11 @@ impl Rule for LegacyIntrospection {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
+        // The legacy properties start with `__`; the others are read from `arguments`.
+        let text = cx.text();
+        if !text.contains("__") && !text.contains("arguments") {
+            return;
+        }
         let mut scopes = None;
         for access in cx.nodes_of(MEMBER_EXPR) {
             let Some((object, name)) = member(access) else { continue };

@@ -5,7 +5,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use tx0_config::{Effective, Level};
-use tx0_rule::{Rule, analyze_in};
+use tx0_rule::{Rule, analyze_with_view};
 
 fn tree(name: &str, files: &[(&str, &str)]) -> PathBuf {
     let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join("unit-view").join(name);
@@ -36,7 +36,7 @@ fn lines(root: &Path, path: &str, name: &str) -> Vec<(u32, String)> {
         because: Vec::new(),
     };
     let pack = tx0_c_rules::pack_with(Vec::new());
-    let analysis = analyze_in(&pack, &[(rule.as_ref(), &effective)], path, &text, view.as_ref());
+    let analysis = analyze_with_view(&pack, &[(rule.as_ref(), &effective)], path, &text, &[], view.as_ref());
     analysis.lines.iter().zip(&analysis.findings).map(|(l, f)| (l + 1, f.message.clone())).collect()
 }
 

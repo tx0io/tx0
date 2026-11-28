@@ -3,10 +3,11 @@ resolver = "3"
 members = ["crates/*", "xtask"]
 
 [workspace.package]
-version = "0.0.0"
+version = "0.1.0-alpha.3"
 edition = "2024"
 rust-version = "1.98"
 license = "MIT OR Apache-2.0"
+description = "An extremely fast static analyzer, written in Rust."
 publish = false
 
 [workspace.dependencies]
@@ -16,6 +17,7 @@ tx0-c-preprocess = { path = "crates/c-preprocess" }
 tx0-c-rules = { path = "crates/rules-c" }
 tx0-check = { path = "crates/check" }
 tx0-config = { path = "crates/config" }
+tx0-coverage = { path = "crates/coverage" }
 tx0-dataflow = { path = "crates/dataflow" }
 tx0-diagnostics = { path = "crates/diagnostics" }
 tx0-fingerprint = { path = "crates/fingerprint" }
@@ -23,6 +25,8 @@ tx0-format = { path = "crates/format" }
 tx0-go = { path = "crates/lang-go" }
 tx0-go-rules = { path = "crates/rules-go" }
 tx0-index = { path = "crates/index" }
+tx0-metrics = { path = "crates/metrics" }
+tx0-quality = { path = "crates/quality" }
 tx0-ir = { path = "crates/ir" }
 tx0-java = { path = "crates/lang-java" }
 tx0-java-rules = { path = "crates/rules-java" }
@@ -40,6 +44,7 @@ tx0-testkit = { path = "crates/testkit" }
 tx0-toml = { path = "crates/toml" }
 tx0-ts = { path = "crates/lang-ts" }
 tx0-ts-rules = { path = "crates/rules-ts" }
+tx0-tui = { path = "crates/tui" }
 
 [workspace.lints.rust]
 unsafe_code = "deny"
@@ -50,10 +55,21 @@ unreachable_pub = "warn"
 pedantic = { level = "warn", priority = -1 }
 module_name_repetitions = "allow"
 
+# For local builds, benchmarks and `cargo test --release`: thin LTO over 16 codegen units
+# builds in about half the time of the dist profile and runs within a few percent of it.
 [profile.release]
+lto = "thin"
+codegen-units = 16
+debug = "line-tables-only"
+
+# What is shipped: whole-program LTO in one codegen unit, without debug information and
+# symbols, which are four fifths of a release binary. `cargo xtask pgo` builds this profile.
+[profile.dist]
+inherits = "release"
 lto = "fat"
 codegen-units = 1
-debug = "line-tables-only"
+debug = false
+strip = true
 
 [profile.test]
 opt-level = 1

@@ -60,7 +60,7 @@ fn recursion(body: &Body) -> Option<Span> {
         // A call with as many arguments as the function has parameters; another count is
         // not a call of this function, as in C++ headers with overloads.
         let params = body.params.len();
-        let call = block.insts.iter().zip(&block.spans).find(|(inst, _)| {
+        let call = body.insts_of(id).iter().zip(body.spans_of(id)).find(|(inst, _)| {
             matches!(inst, Inst::Call(call) if call.args.len() == params
                 && matches!(call.callee, Callee::Static(sym) if body.symbol(sym) == own))
         });

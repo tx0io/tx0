@@ -154,12 +154,22 @@ impl<'a> SyntaxNode<'a> {
         self.token_ids().contains(&id.0).then(|| self.descend_to(id))
     }
 
+    /// The smallest node in this subtree that contains token `id`, or this node.
+    ///
+    /// Nodes in preorder start at tokens that never decrease, so the last node of the
+    /// subtree that starts at or before the token is found by binary search. The smallest
+    /// node containing the token is that node or one of its ancestors: any node after it
+    /// in preorder starts later, and a node it is not inside ends before it starts. That
+    /// takes logarithmic time and the depth of the tree, however wide the nodes are.
     fn descend_to(self, id: TokenId) -> Self {
-        let mut node = self;
-        while let Some(child) = node.children().find(|child| child.token_ids().contains(&id.0)) {
-            node = child;
+        let nodes = &self.tree.nodes;
+        let (start, end) = (self.id.index(), self.raw().subtree_end as usize);
+        let before = nodes[start..end].partition_point(|n| n.first_token <= id.0);
+        let Some(mut at) = (start + before).checked_sub(1).filter(|&at| at >= start) else { return self };
+        while at > start && !(nodes[at].first_token <= id.0 && id.0 < nodes[at].end_token) {
+            at = self.tree.parents[at] as usize;
         }
-        node
+        Self::new(self.tree, NodeId(index_u32(at)))
     }
 }
 

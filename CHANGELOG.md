@@ -1,21 +1,90 @@
 # Changelog
 
 Notable changes to tx0 are listed here. The format follows
-[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions will follow
-[Semantic Versioning](https://semver.org/spec/v2.0.0.html) once there is a release.
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
-Nothing has been released yet. This is what exists in the repository today.
+## 0.1.0-alpha.3 - 2026-11-28
+
+The first release built for every supported system. It has 1183 rules in four tiers: 353 in
+`default`, 401 more in `recommended`, 426 more in `strict` and 3 more in `all`. By language:
+199 for Go, 230 for Python, 259 for JavaScript and TypeScript, 363 for Java and 132 for C.
+
+### Added
+
+- Builds for Linux on x86_64 and aarch64 (linked statically), macOS on x86_64 and Apple
+  silicon, and Windows on x86_64 and ARM64. Every archive is tested on its own system before
+  it is published, and the wheels on PyPI and the npm packages cover the same systems.
+- 563 rules since 0.1.0-alpha.2, most of them for Python, Java, Go, JavaScript and
+  TypeScript: bugs that one file shows, security problems, regular expressions, library
+  misuse, naming, metrics and code smells. Rules can read facts from project files such as
+  `go.mod`.
+- `tx0 metrics` reports lines, comments, complexity, nesting, length and parameters of files
+  and functions, and the code that is duplicated across the tree.
+- `tx0 coverage` reads line coverage from lcov, Cobertura and JaCoCo reports.
+- `tx0 gate` evaluates the conditions of `[gate]` in `tx0.toml` on new code and on the
+  whole tree: findings, duplication, complexity and coverage.
+- A GitHub Action in this repository that runs `tx0 check`, keeps the cache between runs and
+  uploads the findings to code scanning.
+- In `tx0 ui`, actions are labelled buttons and clickable filter chips, a palette lists
+  every action by name, and the selected finding is explained in plain words. It rereads
+  `tx0.toml` and the baseline when they change, and where files cannot be watched it polls
+  every 2 seconds and says so.
+
+### Changed
+
+- `--since` and `--changed` check only the files that changed, instead of checking the whole
+  tree and filtering the findings afterwards.
+- The static Linux builds use a thread-caching memory allocator of their own in place of
+  musl's.
+- Release archives are built with fat LTO and without debug information and, on Linux and
+  macOS, with profile-guided optimization.
+- The npm launcher replaces its Node process with tx0 where Node allows it (22.15 and later,
+  not on Windows), so `tx0 lsp` and `tx0 mcp` run as one process.
+- `install.sh` and `install.ps1` download the archive and its checksum in one batch.
+
+### Fixed
+
+- `tx0 fix` and `tx0 suppress` write only over the text their edits were computed from, and
+  a fix that would add a syntax error is refused.
+- A rule that panics is reported as a finding, and the other rules still run.
+- The `fix` tool of `tx0 mcp` requires finding ids. Check paths that name nothing are
+  rejected, and `tx0 mcp` finds the root of the tree as the other commands do.
+- Each analysis is stored under the fingerprint of the bytes it was made from, so a file
+  that changes during a check cannot leave a wrong result in the cache. The index and the
+  record of the last run are saved through temporary files of their own.
+- tx0 keeps working when the cache directory or `.git` cannot be written.
+- Long operator chains in C and Python no longer exhaust the stack, and the search for
+  duplicated code stays linear on code that repeats itself.
+- On Windows, file URIs with drive letters are read correctly by the language server, and
+  SARIF artifact paths are percent-encoded. On macOS, file names that are not UTF-8 are
+  skipped.
+
+## 0.1.0-alpha.2 - 2026-11-27
+
+The same code as 0.1.0-alpha.1, for Linux on x86_64 only, published in more places.
+
+### Added
+
+- The npm package `@tx0/cli` with the Linux x86_64 binary; `npx @tx0/cli check` runs it.
+- `install.sh` and `install.ps1` on tx0.io, which check the SHA-256 sum of the archive
+  before installing it.
+
+## 0.1.0-alpha.1 - 2026-11-27
+
+The first preview: a static Linux x86_64 binary and a wheel on PyPI (`pip install tx0`). It
+has 620 rules: 121 for Go, 18 for Python, 134 for JavaScript and TypeScript, 215 for Java
+and 132 for C.
 
 ### Added
 
 - Language packs for Go, Python, JavaScript, TypeScript (with JSX), Java and C, each with its
   own lexer and parser, name resolution and rules. The C pack includes a preprocessor that
   maps expanded tokens back to the source.
-- 545 rules in four tiers: 211 in `default`, 199 more in `recommended`, 135 more in `strict`,
-  and `all`. They are listed in [docs/rules.md](docs/rules.md), which is generated from the
-  rules.
+- Rules in four tiers, `default`, `recommended`, `strict` and `all`, listed in
+  [docs/rules.md](docs/rules.md), which is generated from the rules.
 - A shared syntax tree, control flow graphs in SSA form and dataflow analyses (constants,
   liveness, definite assignment, nullness, function summaries) for all languages.
 - `tx0 check` with human, agent, JSON and SARIF output; `--changed`, `--since`, `--new` with
@@ -24,6 +93,9 @@ Nothing has been released yet. This is what exists in the repository today.
 - Short finding ids that stay the same when unrelated code changes, used by `tx0 explain`,
   `tx0 fix --finding` and `tx0 suppress`.
 - `tx0 fix` for fixes that keep behaviour, with `--unsafe`, `--dry-run` and `--diff`.
+- `tx0 ui`, a terminal interface for browsing findings by file, rule, language, level,
+  tier or delta, with the source, the rule and the fix of each, actions for fixing,
+  suppressing and editing, and updates as files are saved.
 - Suppression comments that need a reason and can expire; expired and unused suppressions
   are reported.
 - `tx0.toml` with tiers, excludes, rule levels, overrides by path and a gate. Mistakes are
@@ -41,5 +113,3 @@ Nothing has been released yet. This is what exists in the repository today.
   content-addressed stores and a file index that reads only changed files.
 - Byte-identical output for the same inputs, with any number of threads; incremental
   results are tested against computations from scratch on random histories.
-- `cargo xtask policy`, `cargo xtask docs` and `cargo xtask bench` for repository checks,
-  the rules reference and latency measurements.

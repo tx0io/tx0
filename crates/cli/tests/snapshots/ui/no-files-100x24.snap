@@ -1,0 +1,24 @@
+ tx0  shop  no findings                            Checked 2 files in 4.4 ms · watching for changes
+ [o] Group: files ▾  [L] Level: all ▾  [d] Show: all findings ▾  [t] Tier: strict ▾  [/] Search
+╭ Files ──────────────────────────────── 0 ─╮╭ Selected finding ───────────────────────────────────╮
+│ No files tx0 can check here.              ││ When tx0 finds something, it is explained here:     │
+│ Supported languages: C, Go, Java,         ││ where it is, why it matters and how to fix it.      │
+│ JavaScript, Python, TypeScript (.go .py   ││                                                     │
+│ .pyi .java .c .h .js .mjs .cjs .jsx .ts   ││                                                     │
+│ .mts .cts .tsx).                          ││                                                     │
+│ Start tx0 ui in a project, or name a      ││                                                     │
+│ directory: tx0 ui src                     ││                                                     │
+│                                           ││                                                     │
+│                                           ││                                                     │
+│                                           ││                                                     │
+│                                           ││                                                     │
+│                                           ││                                                     │
+│                                           ││                                                     │
+│                                           ││                                                     │
+│                                           ││                                                     │
+│                                           ││                                                     │
+│                                           ││                                                     │
+│                                           ││                                                     │
+│                                           ││                                                     │
+╰───────────────────────────────────────────╯╰─────────────────────────────────────────────────────╯
+ [r] Check again                                                [:] All actions  [?] Keys  [q] Quit

@@ -8,13 +8,15 @@
 //! cat-file --batch` and checked through the cache, so a second run costs lookups.
 //!
 //! The changes come from the installed `git`: `git diff` against the revision for tracked
-//! files, and the untracked files that are not ignored, which are new throughout.
+//! files, and the untracked files that are not ignored, which are new throughout. The two
+//! git processes run side by side, before anything is checked, so that only the changed
+//! files need to be read.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::io::Write as _;
-use std::path::Path;
-use std::process::{Command, Stdio};
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
 
 use tx0_diagnostics::Finding;
 use tx0_fingerprint::Fingerprint;
@@ -36,6 +38,11 @@ pub(crate) struct Base {
 }
 
 impl Base {
+    /// The files that changed since the revision, tracked or not.
+    pub(crate) fn changed(&self) -> &BTreeSet<String> {
+        &self.changed
+    }
+
     pub(crate) fn is_new(&self, finding: &Finding) -> bool {
         self.changed.contains(&finding.path)
             && if finding.rule == SUPPRESSION_RULE {
@@ -49,22 +56,83 @@ impl Base {
 /// The base of the changes in the work tree since `revision`. With `head`, a repository
 /// without commits counts as changed throughout.
 pub(crate) fn since(tree: &Tree<'_>, revision: &str, head: bool) -> Result<Base, String> {
-    let root = &tree.root;
-    let revision = if head && git(root, &["rev-parse", "--verify", "--quiet", "HEAD^{commit}"]).is_err() {
-        // Fails the same way as any revision outside a repository.
-        git(root, &["rev-parse", "--git-dir"])?;
-        EMPTY_TREE
-    } else {
-        revision
-    };
-    let diff = git(root, &["diff", "--name-only", "-z", "--no-renames", "--relative", revision, "--"])?;
-    let mut changed: BTreeSet<String> =
-        diff.split('\0').filter(|p| !p.is_empty()).map(str::to_owned).collect();
-    let untracked = git(root, &["ls-files", "--others", "--exclude-standard", "-z"])?;
-    let tracked: Vec<String> = changed.iter().cloned().collect();
-    changed.extend(untracked.split('\0').filter(|p| !p.is_empty()).map(str::to_owned));
-    let mut base = of_files(tree, revision, &tracked)?;
-    base.changed = changed;
+    let changed = Pending::start(&tree.root, revision, head)?.finish()?;
+    base(tree, changed)
+}
+
+/// The files changed since a revision, while git is still listing them.
+pub(crate) struct Pending {
+    root: PathBuf,
+    revision: String,
+    head: bool,
+    diff: Child,
+    untracked: Child,
+}
+
+/// The files changed since a revision.
+pub(crate) struct Changed {
+    revision: String,
+    tracked: Vec<String>,
+    all: BTreeSet<String>,
+}
+
+impl Changed {
+    pub(crate) fn all(&self) -> &BTreeSet<String> {
+        &self.all
+    }
+}
+
+impl Pending {
+    /// Starts listing the files changed since `revision`; [`Pending::finish`] collects them.
+    pub(crate) fn start(root: &Path, revision: &str, head: bool) -> Result<Self, String> {
+        Ok(Self {
+            root: root.to_owned(),
+            revision: revision.to_owned(),
+            head,
+            diff: spawn(root, &diff_args(revision), false)?,
+            untracked: spawn(root, &UNTRACKED, false)?,
+        })
+    }
+
+    pub(crate) fn finish(self) -> Result<Changed, String> {
+        let mut revision = self.revision;
+        let diff = wait(self.diff, &diff_args(&revision));
+        let untracked = wait(self.untracked, &UNTRACKED);
+        let diff = match diff {
+            Ok(diff) => diff,
+            // Before the first commit there is no HEAD, and everything is changed. Asking only
+            // when the diff failed saves a git process in the common case.
+            Err(error) => {
+                if !self.head
+                    || git(&self.root, &["rev-parse", "--verify", "--quiet", "HEAD^{commit}"]).is_ok()
+                {
+                    return Err(error);
+                }
+                // Fails the same way as any revision outside a repository.
+                git(&self.root, &["rev-parse", "--git-dir"])?;
+                EMPTY_TREE.clone_into(&mut revision);
+                run_git(&self.root, &diff_args(&revision), None)?
+            }
+        };
+        let diff = text(diff)?;
+        let untracked = text(untracked?)?;
+        let tracked: Vec<String> = diff.split('\0').filter(|p| !p.is_empty()).map(str::to_owned).collect();
+        let mut all: BTreeSet<String> = tracked.iter().cloned().collect();
+        all.extend(untracked.split('\0').filter(|p| !p.is_empty()).map(str::to_owned));
+        Ok(Changed { revision, tracked, all })
+    }
+}
+
+const UNTRACKED: [&str; 4] = ["ls-files", "--others", "--exclude-standard", "-z"];
+
+fn diff_args(revision: &str) -> [&str; 7] {
+    ["diff", "--name-only", "-z", "--no-renames", "--relative", revision, "--"]
+}
+
+/// The base of the changed files: their findings at the revision.
+pub(crate) fn base(tree: &Tree<'_>, changed: Changed) -> Result<Base, String> {
+    let mut base = of_files(tree, &changed.revision, &changed.tracked)?;
+    base.changed = changed.all;
     Ok(base)
 }
 
@@ -131,19 +199,34 @@ fn contents_at(root: &Path, revision: &str, paths: &[&String]) -> Result<BTreeMa
 }
 
 fn git(root: &Path, args: &[&str]) -> Result<String, String> {
-    String::from_utf8(run_git(root, args, None)?)
-        .map_err(|_| "git printed a path that is not UTF-8".to_owned())
+    text(run_git(root, args, None)?)
 }
 
-fn run_git(root: &Path, args: &[&str], input: Option<&[u8]>) -> Result<Vec<u8>, String> {
-    let mut child = Command::new("git")
+fn text(bytes: Vec<u8>) -> Result<String, String> {
+    String::from_utf8(bytes).map_err(|_| "git printed a path that is not UTF-8".to_owned())
+}
+
+fn spawn(root: &Path, args: &[&str], input: bool) -> Result<Child, String> {
+    Command::new("git")
         .args(args)
         .current_dir(root)
-        .stdin(if input.is_some() { Stdio::piped() } else { Stdio::null() })
+        .stdin(if input { Stdio::piped() } else { Stdio::null() })
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|e| format!("cannot run git: {e}"))?;
+        .map_err(|e| format!("cannot run git: {e}"))
+}
+
+fn wait(child: Child, args: &[&str]) -> Result<Vec<u8>, String> {
+    let output = child.wait_with_output().map_err(|e| format!("cannot run git: {e}"))?;
+    if !output.status.success() {
+        return Err(format!("git {}: {}", args[0], String::from_utf8_lossy(&output.stderr).trim()));
+    }
+    Ok(output.stdout)
+}
+
+fn run_git(root: &Path, args: &[&str], input: Option<&[u8]>) -> Result<Vec<u8>, String> {
+    let mut child = spawn(root, args, input.is_some())?;
     let writer = input.map(|input| {
         let mut stdin = child.stdin.take().expect("stdin is piped");
         let input = input.to_vec();
@@ -151,12 +234,9 @@ fn run_git(root: &Path, args: &[&str], input: Option<&[u8]>) -> Result<Vec<u8>, 
             let _ = stdin.write_all(&input);
         })
     });
-    let output = child.wait_with_output().map_err(|e| format!("cannot run git: {e}"))?;
+    let output = wait(child, args);
     if let Some(writer) = writer {
         let _ = writer.join();
     }
-    if !output.status.success() {
-        return Err(format!("git {}: {}", args[0], String::from_utf8_lossy(&output.stderr).trim()));
-    }
-    Ok(output.stdout)
+    output
 }
