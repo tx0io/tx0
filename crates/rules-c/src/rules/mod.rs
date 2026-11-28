@@ -51,6 +51,9 @@ mod ctype_plain_char;
 mod cyclomatic_complexity;
 mod dead_store;
 mod default_not_last;
+mod defined_in_macro_body;
+mod directive_extra_tokens;
+mod directive_in_macro_arguments;
 mod discarded_allocation;
 mod division_by_zero;
 mod double_close;
@@ -64,6 +67,7 @@ mod empty_block;
 mod empty_if_body;
 mod empty_loop_body;
 mod empty_parameter_list;
+mod endif_comment_mismatch;
 mod erased_before_free;
 mod errno_not_cleared;
 mod expression_without_effect;
@@ -85,12 +89,16 @@ mod group_dropped_after_user;
 mod hardcoded_ip_address;
 mod hardcoded_password;
 mod header_defines_variable;
+mod header_name_undefined_character;
 mod identical_branches;
 mod identical_operands;
 mod ignored_privilege_change;
 mod implicit_int_function;
 mod impossible_condition;
 mod impossible_mask_comparison;
+mod include_absolute_path;
+mod include_after_code;
+mod include_guard_defines_other_name;
 mod infinite_recursion;
 mod insecure_temporary_file;
 mod integer_division_to_floating;
@@ -106,8 +114,13 @@ mod loop_counter_wrong_direction;
 mod loop_past_array_end;
 mod loop_steps_other_variable;
 mod lowercase_long_suffix;
+mod lowercase_object_macro;
 mod macro_body_unparenthesized;
+mod macro_defined_in_function;
+mod macro_named_like_keyword;
 mod macro_parameter_unparenthesized;
+mod macro_parameter_unused;
+mod macro_redefined;
 mod macro_repeats_side_effect;
 mod macro_statements_unwrapped;
 mod macro_trailing_semicolon;
@@ -183,6 +196,7 @@ mod string_comparison;
 mod string_list_missing_comma;
 mod string_literal_pointer;
 mod string_literal_write;
+mod stringize_with_paste;
 mod strlen_emptiness_test;
 mod strlen_in_loop_condition;
 mod strlen_offset_allocation;
@@ -201,6 +215,7 @@ mod unbounded_sprintf;
 mod unbounded_string_copy;
 mod unchecked_allocation_use;
 mod unchecked_number_parse;
+mod undef_directive;
 mod uninitialized_read;
 mod unreachable_code;
 mod unsequenced_modification;
@@ -432,6 +447,21 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(local_variable_count::LocalVariableCount::new()),
         Box::new(unused_parameter::UnusedParameter::new()),
         Box::new(parameter_reassigned::ParameterReassigned::new()),
+        Box::new(include_guard_defines_other_name::IncludeGuardDefinesOtherName::new()),
+        Box::new(undef_directive::UndefDirective::new()),
+        Box::new(macro_defined_in_function::MacroDefinedInFunction::new()),
+        Box::new(stringize_with_paste::StringizeWithPaste::new()),
+        Box::new(directive_in_macro_arguments::DirectiveInMacroArguments::new()),
+        Box::new(include_after_code::IncludeAfterCode::new()),
+        Box::new(header_name_undefined_character::HeaderNameUndefinedCharacter::new()),
+        Box::new(include_absolute_path::IncludeAbsolutePath::new()),
+        Box::new(macro_named_like_keyword::MacroNamedLikeKeyword::new()),
+        Box::new(lowercase_object_macro::LowercaseObjectMacro::new()),
+        Box::new(defined_in_macro_body::DefinedInMacroBody::new()),
+        Box::new(directive_extra_tokens::DirectiveExtraTokens::new()),
+        Box::new(macro_redefined::MacroRedefined::new()),
+        Box::new(endif_comment_mismatch::EndifCommentMismatch::new()),
+        Box::new(macro_parameter_unused::MacroParameterUnused::new()),
     ]
 }
 

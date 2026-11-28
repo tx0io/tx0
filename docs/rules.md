@@ -461,6 +461,8 @@ finds and why it is precise.
 | `tx0/c:constant-overflow` | default | warning | bug, cwe-190 | arithmetic on `int` constants overflows the range of `int` |
 | `tx0/c:constant-size-exceeds-array` | default | warning | bug, cwe-787 | a constant size given with an array is larger than the array |
 | `tx0/c:copy-onto-itself` | default | warning | bug | a buffer is copied onto itself with a function that requires them apart |
+| `tx0/c:directive-extra-tokens` | default | warning | smell | a directive is followed by tokens it does not take, outside a comment |
+| `tx0/c:directive-in-macro-arguments` | default | warning | bug | a preprocessor directive stands inside the arguments of a function-like macro, which is undefined |
 | `tx0/c:discarded-allocation` | default | warning | bug, cwe-401 | the result of a function that allocates is discarded, so it can never be released |
 | `tx0/c:division-by-zero` | default | warning | bug, cwe-369 | an integer is divided by a constant zero |
 | `tx0/c:double-close` | default | warning | bug, cwe-1341 | a stream or directory is closed twice |
@@ -477,9 +479,11 @@ finds and why it is precise.
 | `tx0/c:gets` | default | warning | bug, security | `gets` is called |
 | `tx0/c:getwd` | default | warning | security, cwe-242 | `getwd` is called |
 | `tx0/c:group-dropped-after-user` | default | warning | security, cwe-696 | group privileges are dropped after the user id, when the process may no longer change them |
+| `tx0/c:header-name-undefined-character` | default | warning | bug | the name in an `#include` holds a backslash, a quote or a comment opener, which is undefined |
 | `tx0/c:identical-operands` | default | warning | bug | both operands of an operator are the same |
 | `tx0/c:impossible-condition` | default | warning | bug, cwe-570 | two comparisons of the same value with constants make a condition that is always false or always true |
 | `tx0/c:impossible-mask-comparison` | default | warning | bug, cwe-570 | the result of `&` or `|` with a constant is compared with a value it can never equal |
+| `tx0/c:include-guard-defines-other-name` | default | warning | bug | a header's guard tests one macro and then defines another, so the guard never closes |
 | `tx0/c:infinite-recursion` | default | warning | bug, cwe-674 | a function calls itself on every path, so it never returns |
 | `tx0/c:insecure-temporary-file` | default | warning | security, cwe-377 | a temporary file name is made with a function that leaves time for another process to take the name |
 | `tx0/c:invalid-open-mode` | default | warning | bug | a stream is opened with a mode string that the C library does not define |
@@ -487,6 +491,7 @@ finds and why it is precise.
 | `tx0/c:loop-counter-wrong-direction` | default | warning | bug, cwe-835 | a `for` loop steps its counter away from the bound its condition tests |
 | `tx0/c:loop-past-array-end` | default | warning | bug, cwe-193 | a loop over an array runs one step past its end because its condition uses `<=` |
 | `tx0/c:loop-steps-other-variable` | default | warning | bug, cwe-835 | a `for` loop tests one variable and steps another, so its condition never changes |
+| `tx0/c:macro-redefined` | default | warning | bug | a macro is defined a second time with another body while the first definition is in force |
 | `tx0/c:macro-repeats-side-effect` | default | warning | bug | an argument with a side effect is evaluated more than once by the macro it is given to |
 | `tx0/c:memset-swapped` | default | warning | bug | `memset` is called with a length of zero, its last two arguments swapped |
 | `tx0/c:memset-value-truncated` | default | warning | bug | `memset` is given a fill value that does not fit in a byte |
@@ -528,7 +533,9 @@ finds and why it is precise.
 | `tx0/c:check-then-open` | recommended | warning | security, cwe-367 | a file is checked with `access` and opened by name afterwards, so it may have changed in between |
 | `tx0/c:chroot-without-chdir` | recommended | warning | security, cwe-243 | `chroot` is called without a `chdir` after it, so the working directory stays outside the jail |
 | `tx0/c:comment-opens-inside-comment` | recommended | warning | bug | a block comment holds another `/*`, which does not start a nested comment |
+| `tx0/c:defined-in-macro-body` | recommended | warning | bug | a macro body uses `defined`, whose meaning after expansion in `#if` is undefined |
 | `tx0/c:duplicate-include` | recommended | warning | smell | a header is included twice in the same file |
+| `tx0/c:endif-comment-mismatch` | recommended | warning | smell | the comment after an `#endif` or `#else` names a macro that the group's condition does not test |
 | `tx0/c:erased-before-free` | recommended | warning | security, cwe-14 | memory is cleared with `memset` right before it is freed, which the compiler may drop |
 | `tx0/c:errno-not-cleared` | recommended | warning | bug | `errno` is tested after a conversion function without being set to zero before the call |
 | `tx0/c:fallthrough` | recommended | warning | bug | a case of a switch falls through into the next one without saying so |
@@ -542,6 +549,7 @@ finds and why it is precise.
 | `tx0/c:integer-division-to-floating` | recommended | warning | bug, cwe-682 | an integer division is stored in a floating variable, after its fraction is already lost |
 | `tx0/c:large-stack-array` | recommended | warning | bug, cwe-770 | a local array is larger than the configured number of bytes, so it may overflow the stack |
 | `tx0/c:leak-on-early-return` | recommended | warning | bug, cwe-401 | a function returns without freeing memory it allocated and still holds only in a local variable |
+| `tx0/c:macro-parameter-unused` | recommended | warning | smell | a function-like macro uses some of its parameters in its body but not all |
 | `tx0/c:malloc-strlen` | recommended | warning | bug | memory for a copy of a string is allocated without room for its terminating zero |
 | `tx0/c:memset-character-zero` | recommended | warning | bug | `memset` fills memory with the character `'0'` where the byte zero was probably meant |
 | `tx0/c:missing-return-value` | recommended | warning | bug | a function that returns a value can reach its end without a return statement |
@@ -604,12 +612,17 @@ finds and why it is precise.
 | `tx0/c:goto-into-block` | strict | warning | bug | a `goto` jumps into a block past declarations that initialize variables |
 | `tx0/c:hardcoded-ip-address` | strict | warning | security | an IP address is written into the source as a string literal |
 | `tx0/c:header-defines-variable` | strict | warning | bug | a header defines a variable with external linkage, which every file including it defines again |
+| `tx0/c:include-absolute-path` | strict | warning | maintainability | an `#include` names a header by an absolute path |
+| `tx0/c:include-after-code` | strict | warning | style | an `#include` comes after the first function definition of the file |
 | `tx0/c:line-length` | strict | warning | style | a line is longer than the configured number of characters |
 | `tx0/c:local-address-in-global` | strict | warning | bug, cwe-562 | the address of a local variable is stored in a global variable, where it outlives the variable |
 | `tx0/c:local-variable-count` | strict | warning | maintainability | a function declares more local variables than the configured maximum |
 | `tx0/c:loop-counter-assigned` | strict | warning | smell | the counter of a `for` loop is also changed in the body of the loop |
 | `tx0/c:lowercase-long-suffix` | strict | warning | style | a literal has the suffix `l`, which looks like the digit `1` |
+| `tx0/c:lowercase-object-macro` | strict | warning | style | a macro without parameters has a name with lowercase letters, which reads like a variable |
 | `tx0/c:macro-body-unparenthesized` | strict | warning | bug | a macro that stands for an expression with an operator has no parentheses around it |
+| `tx0/c:macro-defined-in-function` | strict | warning | style | a macro is defined or removed inside the body of a function |
+| `tx0/c:macro-named-like-keyword` | strict | warning | smell, cwe-710 | a macro takes the name of a C keyword |
 | `tx0/c:macro-parameter-unparenthesized` | strict | warning | bug | a parameter of a macro is used next to an operator without parentheses around it |
 | `tx0/c:macro-statements-unwrapped` | strict | warning | bug | a macro expands to several statements that are not wrapped into one |
 | `tx0/c:macro-trailing-semicolon` | strict | warning | smell | the body of a macro ends in a semicolon, which uses add another of their own |
@@ -638,6 +651,7 @@ finds and why it is precise.
 | `tx0/c:static-function-in-header` | strict | warning | maintainability | a header defines a `static` function that is not `inline`, so every including file gets a copy |
 | `tx0/c:stray-semicolon` | strict | warning | style | a second semicolon after a statement makes an empty statement |
 | `tx0/c:string-literal-pointer` | strict | warning | smell | a pointer to non-const `char` is made to point to a string literal |
+| `tx0/c:stringize-with-paste` | strict | warning | smell | a macro body applies both `#` and `##`, which the preprocessor may evaluate in either order |
 | `tx0/c:strlen-in-loop-condition` | strict | warning | performance | the condition of a loop calls `strlen` on a string the loop does not change, once per step |
 | `tx0/c:struct-field-count` | strict | warning | maintainability | a struct has more fields than the configured maximum |
 | `tx0/c:switch-case-count` | strict | warning | maintainability | a `switch` has more cases than the configured maximum |
@@ -646,6 +660,7 @@ finds and why it is precise.
 | `tx0/c:unbounded-sprintf` | strict | warning | security, cwe-120 | `sprintf` writes formatted text into a buffer whose size it does not know |
 | `tx0/c:unbounded-string-copy` | strict | warning | security, cwe-120 | a string is copied or appended with a function that does not know the size of the destination |
 | `tx0/c:unchecked-number-parse` | strict | warning | smell | a number is parsed with `atoi` or `atof`, which cannot report invalid input |
+| `tx0/c:undef-directive` | strict | warning | style | a macro definition is removed with `#undef` |
 | `tx0/c:unsigned-negation` | strict | warning | bug, cwe-191 | an unsigned value is negated, which gives a large positive number |
 | `tx0/c:unused-local-variable` | strict | warning | smell | a local variable is declared but never used |
 | `tx0/c:unused-macro` | strict | warning | smell | a macro defined in a source file is never used in it |

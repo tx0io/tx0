@@ -22,6 +22,7 @@ use tx0_c::kind::{ENUM_SPEC, FUNCTION_DEF, INIT_DECLARATOR, STRUCT_SPEC, TRANSLA
 use tx0_rule::{LanguagePack, Rule};
 use tx0_syntax::SyntaxNode;
 
+mod directives;
 mod facts;
 mod flow;
 pub mod lower;
