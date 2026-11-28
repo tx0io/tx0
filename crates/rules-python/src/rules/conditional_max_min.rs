@@ -14,7 +14,7 @@ impl ConditionalMaxMin {
     pub(crate) fn new() -> Self {
         Self(info(
             "conditional-max-min",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "an `if` only replaces a variable when another value is larger or smaller, which `max` or `min` says directly",

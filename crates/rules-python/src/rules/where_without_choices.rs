@@ -14,7 +14,7 @@ impl WhereWithoutChoices {
     pub(crate) fn new() -> Self {
         Self(info(
             "where-without-choices",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "`numpy.where` is called with only a condition, which makes it `numpy.nonzero` under another name",

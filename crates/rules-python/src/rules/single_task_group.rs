@@ -15,7 +15,7 @@ impl SingleTaskGroup {
     pub(crate) fn new() -> Self {
         Self(info(
             "single-task-group",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "a task group or nursery starts only one task, which awaiting the coroutine directly does without the group",

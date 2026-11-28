@@ -12,7 +12,7 @@ impl WithInsideWith {
     pub(crate) fn new() -> Self {
         Self(info(
             "with-inside-with",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "a `with` block holds only another `with`, and the two can be one statement",

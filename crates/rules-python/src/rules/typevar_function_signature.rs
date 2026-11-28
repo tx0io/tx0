@@ -16,7 +16,7 @@ impl TypevarFunctionSignature {
     pub(crate) fn new() -> Self {
         Self(info(
             "typevar-function-signature",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "a function is made generic with a module-level `TypeVar`, where Python 3.12 declares type parameters in brackets after its name",

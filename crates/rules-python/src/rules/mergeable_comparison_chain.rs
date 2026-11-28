@@ -14,7 +14,7 @@ impl MergeableComparisonChain {
     pub(crate) fn new() -> Self {
         Self(info(
             "mergeable-comparison-chain",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "two comparisons joined with `and` share a middle operand, as in `a < b and b < c`, which `a < b < c` writes once",

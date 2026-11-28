@@ -15,7 +15,7 @@ impl GetWithNoneDefault {
     pub(crate) fn new() -> Self {
         Self(info(
             "get-with-none-default",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "`dict.get` is given `None` as its default, which is already what it returns for a missing key",

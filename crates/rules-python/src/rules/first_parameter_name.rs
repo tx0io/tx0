@@ -15,7 +15,7 @@ impl FirstParameterName {
     pub(crate) fn new() -> Self {
         Self(info(
             "first-parameter-name",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "the first parameter of a method is not named `self`, or that of a class method not `cls`",

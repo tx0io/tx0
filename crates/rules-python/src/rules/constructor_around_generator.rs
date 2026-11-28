@@ -16,7 +16,7 @@ impl ConstructorAroundGenerator {
     pub(crate) fn new() -> Self {
         Self(info(
             "constructor-around-generator",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "`list`, `set` or `dict` is called on a generator expression, where a comprehension says the same",

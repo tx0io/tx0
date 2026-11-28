@@ -13,7 +13,7 @@ impl BarePytestHelperNames {
     pub(crate) fn new() -> Self {
         Self(info(
             "bare-pytest-helper-names",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "names are imported from `pytest` one by one, where `pytest.raises` and `pytest.fixture` read as pytest's at the call",

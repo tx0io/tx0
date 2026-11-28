@@ -15,7 +15,7 @@ impl KeysCallInLoop {
     pub(crate) fn new() -> Self {
         Self(info(
             "keys-call-in-loop",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "a loop or comprehension iterates `d.keys()`, where iterating the dict gives the same keys",

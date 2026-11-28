@@ -15,7 +15,7 @@ impl StandaloneAssignmentExpression {
     pub(crate) fn new() -> Self {
         Self(info(
             "standalone-assignment-expression",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "an assignment expression `:=` stands as a statement of its own, where a plain `=` says the same",

@@ -17,7 +17,7 @@ impl MapWithLambda {
     pub(crate) fn new() -> Self {
         Self(info(
             "map-with-lambda",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "`map` or `filter` is given a lambda and its result turned into a collection, where a comprehension reads directly",

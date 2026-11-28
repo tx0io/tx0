@@ -15,7 +15,7 @@ impl ConsecutiveSetAdds {
     pub(crate) fn new() -> Self {
         Self(info(
             "consecutive-set-adds",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "several `add` calls on the same set follow each other, where one `update` or a display does the same",

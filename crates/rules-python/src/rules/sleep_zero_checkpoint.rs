@@ -16,7 +16,7 @@ impl SleepZeroCheckpoint {
     pub(crate) fn new() -> Self {
         Self(info(
             "sleep-zero-checkpoint",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "`trio.sleep(0)` or `anyio.sleep(0)` is awaited to yield to other tasks, where the checkpoint function says so",

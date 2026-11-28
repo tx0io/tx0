@@ -14,7 +14,7 @@ impl BareGenericAnnotation {
     pub(crate) fn new() -> Self {
         Self(info(
             "bare-generic-annotation",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["maintainability"],
             "an annotation names a generic collection such as `list` or `dict` without saying what it holds",

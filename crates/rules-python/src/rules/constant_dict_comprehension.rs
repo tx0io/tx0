@@ -13,7 +13,7 @@ impl ConstantDictComprehension {
     pub(crate) fn new() -> Self {
         Self(info(
             "constant-dict-comprehension",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "a dict comprehension maps every key to the same immutable literal, which `dict.fromkeys` says directly",

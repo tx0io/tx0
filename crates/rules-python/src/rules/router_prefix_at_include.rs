@@ -15,7 +15,7 @@ impl RouterPrefixAtInclude {
     pub(crate) fn new() -> Self {
         Self(info(
             "router-prefix-at-include",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "a FastAPI router gets its prefix where it is included, away from the routes that it applies to",

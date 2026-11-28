@@ -15,7 +15,7 @@ impl GenericBaseClass {
     pub(crate) fn new() -> Self {
         Self(info(
             "generic-base-class",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "a class becomes generic by deriving from `Generic[T]`, where Python 3.12 declares type parameters in brackets after the name",

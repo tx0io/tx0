@@ -14,7 +14,7 @@ impl EqualityChainToMembership {
     pub(crate) fn new() -> Self {
         Self(info(
             "equality-chain-to-membership",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "a value is compared with `==` to several literals joined with `or`, which a membership test says at once",

@@ -12,7 +12,7 @@ impl ElseAfterReturn {
     pub(crate) fn new() -> Self {
         Self(info(
             "else-after-return",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "an `if` whose branch ends in `return` or `raise` has an `else`, whose body could follow at the outer level",

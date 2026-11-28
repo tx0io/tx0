@@ -16,7 +16,7 @@ impl RedundantReturnNone {
     pub(crate) fn new() -> Self {
         Self(info(
             "redundant-return-none",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "a function ends with `return None` although it returns no other value, so the statement repeats what falling off the end does",

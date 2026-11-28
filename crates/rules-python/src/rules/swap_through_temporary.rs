@@ -14,7 +14,7 @@ impl SwapThroughTemporary {
     pub(crate) fn new() -> Self {
         Self(info(
             "swap-through-temporary",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "two variables are swapped through a temporary in three statements, where `a, b = b, a` does it in one",

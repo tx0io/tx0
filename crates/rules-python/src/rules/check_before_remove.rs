@@ -16,7 +16,7 @@ impl CheckBeforeRemove {
     pub(crate) fn new() -> Self {
         Self(info(
             "check-before-remove",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "a value is removed from a set after testing that it is there, which `discard` does in one call",

@@ -17,7 +17,7 @@ impl RedundantResponseModel {
     pub(crate) fn new() -> Self {
         Self(info(
             "redundant-response-model",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "a FastAPI route gives `response_model` the same type as its return annotation, which FastAPI already uses",

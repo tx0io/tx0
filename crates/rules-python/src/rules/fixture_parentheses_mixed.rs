@@ -15,7 +15,7 @@ impl FixtureParenthesesMixed {
     pub(crate) fn new() -> Self {
         Self(info(
             "fixture-parentheses-mixed",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "a file writes `@pytest.fixture` both with and without empty parentheses",

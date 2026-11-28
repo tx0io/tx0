@@ -18,7 +18,7 @@ impl SlicePrefixComparison {
     pub(crate) fn new() -> Self {
         Self(info(
             "slice-prefix-comparison",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "a slice from the start or end of a string is compared with a literal of the same length, which `startswith` or `endswith` says directly",

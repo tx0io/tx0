@@ -15,7 +15,7 @@ impl TypeAliasAnnotation {
     pub(crate) fn new() -> Self {
         Self(info(
             "type-alias-annotation",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "a type alias is declared with a `TypeAlias` annotation, where Python 3.12 has the `type` statement",

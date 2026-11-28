@@ -15,7 +15,7 @@ impl IsinstanceCallsMergeable {
     pub(crate) fn new() -> Self {
         Self(info(
             "isinstance-calls-mergeable",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "several `isinstance` calls on the same value are joined with `or`, where one call with a tuple of types says the same",

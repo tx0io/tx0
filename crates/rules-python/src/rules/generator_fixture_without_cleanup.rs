@@ -16,7 +16,7 @@ impl GeneratorFixtureWithoutCleanup {
     pub(crate) fn new() -> Self {
         Self(info(
             "generator-fixture-without-cleanup",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "a pytest fixture ends with `yield` and has no teardown after it, where `return` says the same",

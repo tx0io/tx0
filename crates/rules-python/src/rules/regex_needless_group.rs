@@ -14,7 +14,7 @@ impl RegexNeedlessGroup {
     pub(crate) fn new() -> Self {
         Self(info(
             "regex-needless-group",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "a non-capturing group of a pattern has no quantifier and no alternatives, so it groups nothing",

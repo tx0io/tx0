@@ -17,7 +17,7 @@ impl EnumerateIndexLookup {
     pub(crate) fn new() -> Self {
         Self(info(
             "enumerate-index-lookup",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "a loop over `enumerate(xs)` indexes `xs[i]` again, where the loop already gives the item",

@@ -16,7 +16,7 @@ impl LongSleepInsteadOfForever {
     pub(crate) fn new() -> Self {
         Self(info(
             "long-sleep-instead-of-forever",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "a Trio or AnyIO task sleeps for a day or more to wait indefinitely, where `sleep_forever` says so",

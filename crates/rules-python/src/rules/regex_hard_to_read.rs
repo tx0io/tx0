@@ -14,7 +14,7 @@ impl RegexHardToRead {
     pub(crate) fn new() -> Self {
         Self(super::info_with(
             "regex-hard-to-read",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["maintainability"],
             "a regular expression has more groups, alternatives, classes and quantifiers than the configured limit",

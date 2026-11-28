@@ -17,7 +17,7 @@ impl DependencyWithoutAnnotated {
     pub(crate) fn new() -> Self {
         Self(info(
             "dependency-without-annotated",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "a FastAPI parameter gets `Depends`, `Query` or a similar marker as its default instead of through `Annotated`",

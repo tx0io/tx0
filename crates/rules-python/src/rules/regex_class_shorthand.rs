@@ -14,7 +14,7 @@ impl RegexClassShorthand {
     pub(crate) fn new() -> Self {
         Self(info(
             "regex-class-shorthand",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "a pattern spells out a character class that has a shorthand, such as `[0-9]` for `\\d`",

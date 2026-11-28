@@ -14,7 +14,7 @@ impl RangeLenLoop {
     pub(crate) fn new() -> Self {
         Self(info(
             "range-len-loop",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "a loop runs over `range(len(xs))` and uses the index only to read `xs[i]`, where iterating `xs` gives the items",
