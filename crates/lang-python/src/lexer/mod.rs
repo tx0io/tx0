@@ -25,9 +25,13 @@
 
 mod strings;
 
+use tx0_syntax::scan::{ByteSet, blank_run};
 use tx0_syntax::{Lexed, SyntaxKind, TriviaClass};
 
 use crate::kind::*;
+
+/// The ASCII bytes of identifiers.
+const IDENTIFIER_BYTES: ByteSet = ByteSet::word(b"");
 
 /// Deepest nesting of brackets `CPython` accepts.
 const MAX_BRACKETS: usize = 200;
@@ -185,9 +189,11 @@ impl Lexer<'_> {
             let start = self.pos;
             match byte {
                 b' ' | b'\t' | b'\x0c' | b'\r' | b'\n' => {
-                    while let Some(&byte) = self.text.get(self.pos) {
+                    loop {
+                        self.pos = blank_run(self.text, self.pos);
+                        let Some(&byte) = self.text.get(self.pos) else { break };
                         match byte {
-                            b' ' | b'\t' | b'\x0c' => {}
+                            b'\x0c' => {}
                             b'\r' | b'\n' => line_start = Some(self.pos + 1),
                             _ => break,
                         }
@@ -418,9 +424,7 @@ impl Lexer<'_> {
 
     fn identifier(&mut self, start: usize) -> SyntaxKind {
         loop {
-            let rest = &self.text[self.pos..];
-            self.pos +=
-                rest.iter().position(|&b| !(b.is_ascii_alphanumeric() || b == b'_')).unwrap_or(rest.len());
+            self.pos = IDENTIFIER_BYTES.run(self.text, self.pos);
             if self.peek(0) < 0x80 {
                 break;
             }
