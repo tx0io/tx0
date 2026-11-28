@@ -19,7 +19,7 @@ impl NullWhereEmptyExpected {
     pub(crate) fn new() -> Self {
         Self(info(
             "null-where-empty-expected",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "`null` is passed to `Optional.of` or returned where an `Optional` is declared",

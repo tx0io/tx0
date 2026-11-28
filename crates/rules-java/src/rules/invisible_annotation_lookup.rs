@@ -24,7 +24,7 @@ impl InvisibleAnnotationLookup {
     pub(crate) fn new() -> Self {
         Self(info(
             "invisible-annotation-lookup",
-            Tier::Default,
+            Tier::Strict,
             Level::Error,
             &["bug"],
             "reflection looks for an annotation that is not retained at run time, so it is never found",

@@ -28,7 +28,7 @@ impl UnconditionalRecursion {
     pub(crate) fn new() -> Self {
         Self(info(
             "unconditional-recursion",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "a function calls itself before anything could stop it, so it recurses until the stack overflows",

@@ -25,7 +25,7 @@ impl BitwisePrecedence {
     pub(crate) fn new() -> Self {
         Self(info(
             "bitwise-precedence",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "a comparison is an operand of a bitwise operator without parentheses",

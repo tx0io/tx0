@@ -18,6 +18,8 @@ def check(value, kinds):
         return 4
     if isinstance(value, (int, float)) or isinstance(value, kinds) or isinstance(value, int | None):
         return 5
+    if TYPE_CHECKING:
+        assert isinstance(value, list[int])
     return 0
 "#,
     );

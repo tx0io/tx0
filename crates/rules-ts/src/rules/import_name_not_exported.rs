@@ -23,7 +23,7 @@ impl ImportNameNotExported {
     pub(crate) fn new() -> Self {
         Self(info(
             "import-name-not-exported",
-            Tier::Default,
+            Tier::Recommended,
             Level::Error,
             &["bug"],
             "an import names a binding that the imported module of the project does not export",

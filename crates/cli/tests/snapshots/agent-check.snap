@@ -12,10 +12,9 @@ lib/a.py
   7E9J566S0 1:7 note tx0/python:missing-parameter-annotation the parameter `x` of this public function has no annotation
     1 | def f(x):
       |       ^
-  MB6FV575F 2:5 warning tx0/python:self-assignment `x` is assigned to itself
-    2 |     x = x
-      |     ^
-    note: an assignment of a variable to itself has no effect
+  TJFC7QN49 2:12 warning tx0/python:identical-operands both operands of `or` are `x`
+    2 |     return x or x
+      |            ^^^^^^
 src/main.go
   40KHC6V09 5:2 warning tx0/go:self-assignment `x` is assigned to itself
     5 | 	x = x

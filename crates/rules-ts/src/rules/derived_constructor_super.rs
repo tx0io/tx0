@@ -26,7 +26,7 @@ impl DerivedConstructorSuper {
     pub(crate) fn new() -> Self {
         Self(info(
             "derived-constructor-super",
-            Tier::Default,
+            Tier::Strict,
             Level::Error,
             &["bug"],
             "a constructor uses `this` before `super(...)`, omits it in a derived class or calls it without a parent",
