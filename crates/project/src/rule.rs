@@ -59,6 +59,8 @@ pub enum DepKind {
     Aliased = 9,
     /// Everything other files can see of the file.
     Interface = 10,
+    /// The imports of the file.
+    Imports = 11,
 }
 
 impl DepKind {
@@ -74,6 +76,7 @@ impl DepKind {
             8 => Self::Cycle,
             9 => Self::Aliased,
             10 => Self::Interface,
+            11 => Self::Imports,
             _ => return None,
         })
     }
@@ -163,6 +166,27 @@ impl<'a> ProjectContext<'a> {
             self.record(DepKind::Interface, file, 0, "");
         }
         self.project.summary(file)
+    }
+
+    /// The declarations and imports of any file: what other files can see of it and what
+    /// it imports, as a type resolver needs them.
+    pub fn summary_in(&mut self, file: u32) -> &'a Summary {
+        if file != self.file {
+            self.record(DepKind::Interface, file, 0, "");
+            self.record(DepKind::Imports, file, 0, "");
+        }
+        self.project.summary(file)
+    }
+
+    /// The files an import of another file may mean.
+    pub fn import_targets_in(&mut self, file: u32, import: u32) -> &'a [u32] {
+        self.record(DepKind::Targets, file, import, "");
+        self.project.import_targets(file, import)
+    }
+
+    /// The project view, for questions whose answers the caller records itself.
+    pub(crate) fn view(&self) -> &'a Project {
+        self.project
     }
 
     /// An integer parameter of the rule, as configured or by default.
@@ -554,6 +578,7 @@ pub(crate) fn dep_print(project: &Project, dep: &DepKey) -> Fingerprint {
         },
         DepKind::Aliased => h.write(&project.possibly_aliased(file)),
         DepKind::Interface => h.write(&summary.interface_print()),
+        DepKind::Imports => h.write(&summary.imports_print()),
     }
     h.finish()
 }

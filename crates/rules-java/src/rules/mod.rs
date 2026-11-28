@@ -9,6 +9,7 @@ use tx0_rule::Rule;
 mod abs_of_hash;
 mod accessibility_override;
 mod accessor_wrong_field;
+mod ambiguous_inherited_call;
 mod any_http_method_mapping;
 mod any_origin_allowed;
 mod append_object_stream;
@@ -39,6 +40,7 @@ mod char_as_capacity;
 mod class_fan_out;
 mod class_literal_is_instance;
 mod class_name_comparison;
+mod class_named_like_supertype;
 mod class_of_new_instance;
 mod cleartext_url;
 mod clone_without_cloneable;
@@ -53,6 +55,7 @@ mod compare_min_value;
 mod compare_subtraction;
 mod compare_to_constant;
 mod compare_to_overload;
+mod compare_to_without_equals;
 mod competing_test_annotations;
 mod concat_in_append;
 mod condition_already_decided;
@@ -68,11 +71,13 @@ mod csrf_disabled;
 mod cyclomatic_complexity;
 mod dangling_else;
 mod dead_store;
+mod deep_inheritance;
 mod deep_nesting;
 mod default_charset;
 mod default_typing_enabled;
 mod default_value_initializer;
 mod delete_on_exit;
+mod deprecated_member_call;
 mod dereference_of_null;
 mod diamond;
 mod double_brace_initialization;
@@ -127,6 +132,7 @@ mod hardcoded_ip;
 mod has_next_calls_next;
 mod hash_field_not_in_equals;
 mod hashcode_without_equals;
+mod hashed_key_without_hash_code;
 mod identical_branches;
 mod identical_operands;
 mod identity_map_value_key;
@@ -181,6 +187,7 @@ mod long_file;
 mod long_lambda;
 mod long_line;
 mod long_method;
+mod lookup_of_unrelated_type;
 mod loop_condition_never_changes;
 mod loop_exits;
 mod loop_inequality;
@@ -212,6 +219,7 @@ mod multiple_declarators;
 mod mutable_enum_field;
 mod nan_check;
 mod native_deserialization;
+mod near_miss_override;
 mod needless_boxing;
 mod needless_import;
 mod negated_equality;
@@ -241,6 +249,7 @@ mod optional_parameter;
 mod out_of_range_comparison;
 mod out_of_range_date_field;
 mod overridable_call_in_constructor;
+mod override_drops_synchronized;
 mod override_weaker_access;
 mod override_without_supermethod;
 mod overwritten_entry;
@@ -265,6 +274,7 @@ mod reassigned_lock_field;
 mod record_array_component;
 mod redundant_jump;
 mod redundant_modifier;
+mod redundant_supertype;
 mod redundant_throws;
 mod reference_comparison;
 mod reflective_class_load;
@@ -287,7 +297,10 @@ mod regex_single_member_class;
 mod regex_unicode_case_missing;
 mod regex_unmatchable_anchor;
 mod regex_unmatched_backreference;
+mod reinvented_functional_interface;
+mod removal_member_call;
 mod remove_in_ascending_loop;
+mod remove_takes_index;
 mod repeated_string;
 mod requested_session_id;
 mod resource_open_on_return;
@@ -300,7 +313,9 @@ mod security_debug_enabled;
 mod seeded_secure_random;
 mod self_assignment;
 mod self_bulk_operation;
+mod serializable_field_not_serializable;
 mod serializable_inner_class;
+mod serializable_parent_without_no_arg;
 mod servlet_instance_field;
 mod session_fixation_off;
 mod shared_iterator_state;
@@ -310,15 +325,18 @@ mod shift_range;
 mod short_crypto_key;
 mod sign_extended_byte;
 mod signed_byte_read;
+mod single_byte_stream_override;
 mod single_pass_loop;
 mod single_use_random;
 mod size_compared_for_emptiness;
 mod skipped_junit_test;
 mod sleep_while_locked;
+mod sorted_collection_of_incomparable;
 mod split_metacharacter;
 mod spring_app_default_package;
 mod spring_handler_signature;
 mod statement_prepared_in_loop;
+mod static_call_via_subclass;
 mod static_member_annotation;
 mod static_written_from_instance;
 mod stray_semicolon;
@@ -327,6 +345,7 @@ mod stream_for_each;
 mod string_copy_constructor;
 mod string_identity;
 mod string_to_string;
+mod subclass_equals_ignores_fields;
 pub(crate) mod support;
 mod suppressed_warnings;
 mod swallowed_interrupt;
@@ -390,6 +409,7 @@ mod week_year_pattern;
 mod weighted_complexity;
 mod wildcard_import;
 mod world_writable_file;
+mod write_object_not_serializable;
 mod wrong_loop_direction;
 mod xml_rpc_extensions;
 mod zero_core_threads;
@@ -415,6 +435,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
     rules.extend(local_bugs());
     rules.extend(data_flow());
     rules.extend(hierarchies());
+    rules.extend(typed());
     rules
 }
 
@@ -878,6 +899,32 @@ fn hierarchies() -> Vec<Box<dyn Rule>> {
         Box::new(equals_without_hashcode_in_hierarchy::EqualsWithoutHashcodeInHierarchy::new()),
         Box::new(clone_without_cloneable::CloneWithoutCloneable::new()),
         Box::new(field_hides_inherited_field::FieldHidesInheritedField::new()),
+    ]
+}
+
+/// Rules of the second phase that type expressions and declarations across files.
+fn typed() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(sorted_collection_of_incomparable::SortedCollectionOfIncomparable::new()),
+        Box::new(hashed_key_without_hash_code::HashedKeyWithoutHashCode::new()),
+        Box::new(lookup_of_unrelated_type::LookupOfUnrelatedType::new()),
+        Box::new(remove_takes_index::RemoveTakesIndex::new()),
+        Box::new(write_object_not_serializable::WriteObjectNotSerializable::new()),
+        Box::new(serializable_field_not_serializable::SerializableFieldNotSerializable::new()),
+        Box::new(serializable_parent_without_no_arg::SerializableParentWithoutNoArg::new()),
+        Box::new(subclass_equals_ignores_fields::SubclassEqualsIgnoresFields::new()),
+        Box::new(compare_to_without_equals::CompareToWithoutEquals::new()),
+        Box::new(near_miss_override::NearMissOverride::new()),
+        Box::new(override_drops_synchronized::OverrideDropsSynchronized::new()),
+        Box::new(single_byte_stream_override::SingleByteStreamOverride::new()),
+        Box::new(redundant_supertype::RedundantSupertype::new()),
+        Box::new(reinvented_functional_interface::ReinventedFunctionalInterface::new()),
+        Box::new(static_call_via_subclass::StaticCallViaSubclass::new()),
+        Box::new(ambiguous_inherited_call::AmbiguousInheritedCall::new()),
+        Box::new(class_named_like_supertype::ClassNamedLikeSupertype::new()),
+        Box::new(deep_inheritance::DeepInheritance::new()),
+        Box::new(deprecated_member_call::DeprecatedMemberCall::new()),
+        Box::new(removal_member_call::RemovalMemberCall::new()),
     ]
 }
 

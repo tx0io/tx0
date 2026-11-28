@@ -19,7 +19,9 @@
 //! imports, JavaScript and TypeScript by module paths. Go (packages and method sets),
 //! Python (modules and classes) and C (headers and structs) fit the same records.
 
+pub mod ecma;
 mod encode;
+pub mod java;
 pub mod modules;
 pub mod rule;
 pub mod summary;
