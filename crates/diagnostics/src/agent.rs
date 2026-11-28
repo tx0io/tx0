@@ -15,7 +15,7 @@
 //! matched against the file; long lines are cut to a window around the finding. A fix is
 //! shown as a unified diff without context.
 
-use std::fmt::Write as _;
+use std::fmt::{self, Write as _};
 
 use crate::diff::edit_hunks;
 use crate::render::{Current, Located, SourceTexts, locate};
@@ -51,6 +51,12 @@ impl Summary {
     /// Counts of `findings` by level and file; everything else is left empty.
     #[must_use]
     pub fn of<'a>(findings: impl IntoIterator<Item = &'a Finding>) -> Self {
+        Self::counting(findings)
+    }
+
+    /// [`Summary::of`] for findings given one by one, in the order of a report.
+    #[must_use]
+    pub fn counting<'a>(findings: impl IntoIterator<Item = &'a Finding>) -> Self {
         let mut summary = Self::default();
         let mut last: Option<&str> = None;
         for finding in findings {
@@ -59,6 +65,7 @@ impl Summary {
                 Severity::Warning => summary.warnings += 1,
                 Severity::Note => summary.notes += 1,
             }
+            // Paths that follow each other are one file, as in a sorted report.
             if last != Some(finding.path.as_str()) {
                 summary.files += 1;
                 last = Some(&finding.path);
@@ -166,17 +173,52 @@ pub struct AgentReport<'a> {
     pub sources: &'a dyn SourceTexts,
 }
 
+/// [`AgentReport`] with findings and ids by reference, for [`write_agent`].
+#[derive(Clone, Copy, Debug)]
+pub struct AgentRefs<'a> {
+    pub summary: &'a Summary,
+    /// Sorted by path, as [`crate::sort_findings`] leaves them.
+    pub findings: &'a [&'a Finding],
+    /// The id of each finding.
+    pub ids: &'a [&'a str],
+    /// The status of each finding, when compared with a previous run.
+    pub status: Option<&'a [Status]>,
+    pub gone: &'a [Gone],
+    pub sources: &'a dyn SourceTexts,
+}
+
 /// Writes the report in the agent format.
 #[must_use]
 pub fn agent(report: &AgentReport<'_>) -> String {
-    let mut out = report.summary.line();
-    out.push('\n');
+    let findings: Vec<&Finding> = report.findings.iter().collect();
+    let ids: Vec<&str> = report.ids.iter().map(String::as_str).collect();
+    let refs = AgentRefs {
+        summary: report.summary,
+        findings: &findings,
+        ids: &ids,
+        status: report.status,
+        gone: report.gone,
+        sources: report.sources,
+    };
+    let mut out = String::new();
+    let _ = write_agent(&mut out, &refs);
+    out
+}
+
+/// [`agent`], written to `out`.
+///
+/// # Errors
+///
+/// Errors of `out`.
+pub fn write_agent(out: &mut dyn fmt::Write, report: &AgentRefs<'_>) -> fmt::Result {
+    out.write_str(&report.summary.line())?;
+    out.write_char('\n')?;
     let mut cache = Current::default();
     let mut current: Option<&str> = None;
     for (i, finding) in report.findings.iter().enumerate() {
         if current != Some(finding.path.as_str()) {
-            out.push_str(&finding.path);
-            out.push('\n');
+            out.write_str(&finding.path)?;
+            out.write_char('\n')?;
             current = Some(&finding.path);
         }
         locate(report.sources, &mut cache, &finding.path);
@@ -184,13 +226,13 @@ pub fn agent(report: &AgentReport<'_>) -> String {
             Status::New => "new ",
             Status::Open => "",
         });
-        let id = report.ids.get(i).map_or("", String::as_str);
-        finding_block(&mut out, finding, id, status, cache.get(finding.path.as_str()));
+        let id = report.ids.get(i).copied().unwrap_or("");
+        finding_block(out, finding, id, status, cache.get(finding.path.as_str()))?;
     }
     if !report.gone.is_empty() {
-        out.push_str("fixed since the last run:\n");
+        out.write_str("fixed since the last run:\n")?;
         for gone in report.gone {
-            let _ = writeln!(
+            writeln!(
                 out,
                 "  {} {}:{}:{} {} {}",
                 gone.id,
@@ -199,62 +241,62 @@ pub fn agent(report: &AgentReport<'_>) -> String {
                 gone.column,
                 gone.rule,
                 one_line(&gone.message)
-            );
+            )?;
         }
     }
     if !report.findings.is_empty() {
         let fixable = report.findings.iter().any(|f| f.fix.is_some());
         let fix = if fixable { "tx0 fix --finding ID | " } else { "" };
-        let _ = writeln!(out, "next: {fix}tx0 explain ID | tx0 suppress ID --reason TEXT");
+        writeln!(out, "next: {fix}tx0 explain ID | tx0 suppress ID --reason TEXT")?;
     }
-    out
+    Ok(())
 }
 
 /// One finding: the header line, the excerpt, labels, notes and the fix.
 pub(crate) fn finding_block(
-    out: &mut String,
+    out: &mut dyn fmt::Write,
     finding: &Finding,
     id: &str,
     status: &str,
     located: Option<&Located<'_>>,
-) {
+) -> fmt::Result {
     let start = located.map(|l| l.index.position(&l.text, finding.span.start));
     let (line, column) = start.map_or((0, 0), |p| (p.line + 1, p.column_utf8 + 1));
-    let _ = writeln!(
+    writeln!(
         out,
         "  {status}{id} {line}:{column} {} {} {}",
         finding.severity,
         finding.rule,
         one_line(&finding.message)
-    );
+    )?;
     if let Some((number, text, marker)) = located.and_then(|l| excerpt(l, finding.span)) {
         let width = number.to_string().len();
-        let _ = writeln!(out, "    {number} | {text}");
-        let _ = writeln!(out, "    {:width$} | {marker}", "");
+        writeln!(out, "    {number} | {text}")?;
+        writeln!(out, "    {:width$} | {marker}", "")?;
     }
     for label in &finding.labels {
         let at = located.map_or((0, 0), |l| {
             let p = position_of(l, label.span.start);
             (p.0, p.1)
         });
-        let _ = writeln!(out, "    see {}:{}: {}", at.0, at.1, one_line(&label.message));
+        writeln!(out, "    see {}:{}: {}", at.0, at.1, one_line(&label.message))?;
     }
     for note in &finding.notes {
-        let _ = writeln!(out, "    note: {}", one_line(note));
+        writeln!(out, "    note: {}", one_line(note))?;
     }
     if let Some(fix) = &finding.fix {
-        let _ = writeln!(out, "    fix ({}): {}", fix.applicability.as_str(), one_line(&fix.description));
+        writeln!(out, "    fix ({}): {}", fix.applicability.as_str(), one_line(&fix.description))?;
         if let Some(diff) = located.and_then(|l| edit_hunks(&l.text, &fix.edits, 0).ok()) {
             if diff.lines().any(|line| line.chars().count() > DIFF_LINE_LIMIT) {
-                let _ =
-                    writeln!(out, "    (lines too long to show; tx0 fix --finding {id} --dry-run --diff)");
+                writeln!(out, "    (lines too long to show; tx0 fix --finding {id} --dry-run --diff)")?;
             } else {
                 for line in diff.lines() {
-                    let _ = writeln!(out, "    {line}");
+                    writeln!(out, "    {line}")?;
                 }
             }
         }
     }
+    Ok(())
 }
 
 fn position_of(located: &Located<'_>, offset: u32) -> (u32, u32) {
@@ -317,6 +359,6 @@ pub fn agent_finding(finding: &Finding, id: &str, sources: &dyn SourceTexts) -> 
     let mut cache = Current::default();
     locate(sources, &mut cache, &finding.path);
     let mut out = String::new();
-    finding_block(&mut out, finding, id, "", cache.get(finding.path.as_str()));
+    let _ = finding_block(&mut out, finding, id, "", cache.get(finding.path.as_str()));
     out
 }

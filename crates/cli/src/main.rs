@@ -1,9 +1,10 @@
 use std::env;
-use std::io;
+use std::io::{self, Write};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use tx0::{Context, error_text, exit_code, parse_size, run, today};
+use tx0::console::Console;
+use tx0::{Context, Error, error_text, exit_code, parse_size, run, today};
 
 /// musl's allocator, used by the static Linux builds, is several times slower than glibc's
 /// under many threads; this one is faster than both. Elsewhere it is the system allocator.
@@ -13,13 +14,23 @@ static ALLOCATOR: tx0_sys::alloc::Allocator = tx0_sys::alloc::Allocator;
 fn main() -> ExitCode {
     let args: Vec<String> = env::args().skip(1).collect();
     let cache_budget = env::var("TX0_CACHE_BUDGET").ok().and_then(|text| parse_size(&text));
-    let context =
-        Context { cache: cache_dir(), no_cache: false, cache_budget, timings: false, today: today() };
+    let context = Context {
+        cache: cache_dir(),
+        no_cache: false,
+        cache_budget,
+        timings: false,
+        today: today(),
+        console: Console::detect(),
+    };
     if let Some(code) = tx0::daemon::client(&args, &context) {
         return ExitCode::from(code);
     }
-    let stdout = io::stdout();
-    let Err(error) = run(&args, &context, &mut stdout.lock()) else { return ExitCode::SUCCESS };
+    // One buffer for all output: a report is written in a few large writes rather than one
+    // per line. Commands that talk to a peer or show progress flush after each message.
+    let mut out = io::BufWriter::with_capacity(64 * 1024, io::stdout().lock());
+    let result = run(&args, &context, &mut out);
+    let flushed = out.flush().map_err(|e| Error::Io(PathBuf::from("<output>"), e));
+    let Err(error) = result.and(flushed) else { return ExitCode::SUCCESS };
     eprint!("{}", error_text(&error));
     ExitCode::from(exit_code(&error))
 }

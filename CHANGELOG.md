@@ -109,6 +109,14 @@ and 132 for C.
 - `tx0 ui`, a terminal interface for browsing findings by file, rule, language, level,
   tier or delta, with the source, the rule and the fix of each, actions for fixing,
   suppressing and editing, and updates as files are saved.
+- Output for terminals: `tx0 check`, `tx0 fix` and `tx0 baseline` show a line of progress
+  on standard error, and reports group findings by file, in color, with fixes as the lines
+  they change, hyperlinks to files and a summary with counts by level and area. Pipes, CI
+  and `TERM=dumb` keep the plain output, and machine formats never change. `NO_COLOR`,
+  `CLICOLOR_FORCE` and `--color` are followed.
+- `tx0 watch` checks the files that change and, in a terminal, logs the findings that came
+  and went, with keys to check again, fix, open the editor and switch to `tx0 ui`;
+  `--live` shows all findings on the whole screen.
 - Suppression comments that need a reason and can expire; expired and unused suppressions
   are reported.
 - `tx0.toml` with tiers, excludes, rule levels, overrides by path and a gate. Mistakes are

@@ -11,10 +11,14 @@ use std::fs;
 use std::io::Write;
 use std::path::PathBuf;
 
-use tx0_diagnostics::{Applicability, Edit, Finding, apply_edits, edit_hunks, unified_diff};
+use tx0_diagnostics::{
+    Applicability, Edit, Finding, Paint, apply_edits, edit_hunks, link, paint, unified_diff,
+};
 use tx0_fingerprint::Fingerprint;
 
 use crate::check::{Checked, Tree, checker};
+use crate::console::{Console, count, plural};
+use crate::progress::Spinner;
 use crate::{Context, Error, Target, atomic};
 
 const ROUNDS: usize = 4;
@@ -60,13 +64,24 @@ pub(crate) fn run(
     context: &Context,
     out: &mut dyn Write,
 ) -> Result<(), Error> {
+    let console = &context.console;
     let checker = checker();
-    let tree = Tree::open(&target.root, &checker, context, None)?;
+    let mut tree = Tree::open(&target.root, &checker, context, None)?;
+    let spinner = console.progress().then(|| Spinner::start(console, "checking"));
+    tree.progress = spinner.as_ref().map(Spinner::progress);
     let fixed = compute(&tree, target, options)?;
+    drop(spinner);
     if !options.dry_run {
         write(&tree, &fixed)?;
     }
     let output = |e| Error::Io(PathBuf::from("<output>"), e);
+    if console.rich() {
+        rich(&tree, &fixed, options, console, out).map_err(output)?;
+        if options.ids.len() == fixed.skipped.len() && !options.ids.is_empty() {
+            return Err(Error::Invalid("no fix was applied".into()));
+        }
+        return Ok(());
+    }
     let mut report = String::new();
     for (path, count) in &fixed.counts {
         let verb = if options.dry_run { "would fix" } else { "fixed" };
@@ -88,6 +103,67 @@ pub(crate) fn run(
         return Err(Error::Invalid("no fix was applied".into()));
     }
     Ok(())
+}
+
+/// The report of a run for a terminal: each file with its count, what was not fixed and
+/// why, the totals, and the diff in color when asked for.
+fn rich(
+    tree: &Tree<'_>,
+    fixed: &Fixed,
+    options: &Options<'_>,
+    console: &Console,
+    out: &mut dyn Write,
+) -> std::io::Result<()> {
+    let links = console.links(&tree.root);
+    let look = console.look(links.as_deref());
+    let mut report = String::new();
+    if options.diff {
+        for line in fixed.diff().lines() {
+            let paint_of = match line.as_bytes().first() {
+                _ if line.starts_with("+++") || line.starts_with("---") => Some(Paint::Bold),
+                Some(b'+') => Some(Paint::Green),
+                Some(b'-') => Some(Paint::Red),
+                Some(b'@') => Some(Paint::Cyan),
+                _ => None,
+            };
+            let _ = match paint_of {
+                Some(p) => paint(&mut report, &look, p, line),
+                None => report.write_str(line),
+            };
+            report.push('\n');
+        }
+        if !fixed.texts.is_empty() {
+            report.push('\n');
+        }
+    }
+    let verb = if options.dry_run { "would fix" } else { "fixed" };
+    for (path, count) in &fixed.counts {
+        let _ = paint(&mut report, &look, Paint::Green, "✔");
+        let _ = write!(report, " {verb} {} in ", plural(*count, "finding", "findings"));
+        let _ = link(&mut report, &look, path, |out| paint(out, &look, Paint::Bold, path));
+        report.push('\n');
+    }
+    for (id, reason) in &fixed.skipped {
+        let _ = paint(&mut report, &look, Paint::Yellow, "⊘");
+        let _ = write!(report, " not fixed: ");
+        let _ = paint(&mut report, &look, Paint::Bold, id);
+        let _ = writeln!(report, ": {reason}");
+    }
+    let applied = if options.dry_run { "would be applied" } else { "applied" };
+    let total = format!(
+        "{} {applied} in {}",
+        plural(fixed.total(), "fix", "fixes"),
+        plural(fixed.counts.len(), "file", "files")
+    );
+    let _ = paint(&mut report, &look, if fixed.total() > 0 { Paint::BoldGreen } else { Paint::Bold }, &total);
+    if !fixed.skipped.is_empty() {
+        let _ = paint(&mut report, &look, Paint::Dim, &format!(", {} skipped", count(fixed.skipped.len())));
+    }
+    report.push('\n');
+    if options.dry_run && !options.diff && fixed.total() > 0 {
+        let _ = crate::report::hint(&mut report, &look, "`tx0 fix --dry-run --diff` shows the changes");
+    }
+    out.write_all(report.as_bytes())
 }
 
 /// Writes the changed files, if each still holds the text its fixes were computed from.
@@ -268,6 +344,7 @@ mod tests {
             cache_budget: None,
             timings: false,
             today: tx0_diagnostics::suppress::Date { year: 2026, month: 1, day: 1 },
+            console: crate::console::Console::default(),
         }
     }
 
