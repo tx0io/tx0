@@ -14,8 +14,12 @@
 //!   with.
 //!
 //! The toolchain is the preprocessor's built-in GCC profile for x86-64 Linux, which also
-//! gives the system include directories. Without either file there is no environment,
-//! and every file is read as written only. Headers are never viewed as units.
+//! gives the system include directories. Its directory of GCC's own headers, such as
+//! `stddef.h`, names the version of GCC the profile was recorded with; where that version
+//! is not installed, the directory of the newest one that is takes its place, so that a
+//! header of the C library that includes `stddef.h` is found with any version of GCC.
+//! Without either file there is no environment, and every file is read as written only.
+//! Headers are never viewed as units.
 //!
 //! # What the rules get
 //!
@@ -75,7 +79,9 @@ const UNITS_PER_SESSION: u32 = 16;
 /// The environment of a tree, if it has `compile_commands.json` or `compile_flags.txt`.
 #[must_use]
 pub fn environment(root: &Path) -> Option<Box<dyn Environment>> {
-    let profile = Arc::new(Profile::gcc());
+    let mut profile = Profile::gcc();
+    profile.system_dirs = installed_gcc_dirs(&profile.system_dirs, Path::new("/"));
+    let profile = Arc::new(profile);
     let profile_text = profile.to_text();
     let mut units = Units {
         root: root.to_owned(),
@@ -112,6 +118,36 @@ pub fn environment(root: &Path) -> Option<Box<dyn Environment>> {
         units.flags = Some(Setup { config, fingerprint: hasher.finish() });
     }
     Some(Box::new(units))
+}
+
+/// The system directories with a directory of GCC's own headers,
+/// `/usr/lib/gcc/<machine>/<version>/include`, that is missing under `root` replaced by that
+/// of the newest version installed there, if there is one.
+fn installed_gcc_dirs(dirs: &[PathBuf], root: &Path) -> Vec<PathBuf> {
+    let under = |dir: &Path| root.join(dir.strip_prefix("/").unwrap_or(dir));
+    dirs.iter()
+        .map(|dir| {
+            let parts: Vec<_> =
+                dir.components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect();
+            let gcc = matches!(parts.as_slice(), [_, usr, lib, gcc, _, _, include]
+                if usr == "usr" && lib == "lib" && gcc == "gcc" && include == "include");
+            if !gcc || under(dir).is_dir() {
+                return dir.clone();
+            }
+            let Some(versions) = dir.parent().and_then(Path::parent) else { return dir.clone() };
+            let Ok(entries) = std::fs::read_dir(under(versions)) else { return dir.clone() };
+            let newest = entries
+                .filter_map(Result::ok)
+                .filter(|e| e.path().join("include").is_dir())
+                .filter_map(|e| {
+                    let name = e.file_name().to_string_lossy().into_owned();
+                    let key: Vec<u32> = name.split('.').map(str::parse).collect::<Result<_, _>>().ok()?;
+                    Some((key, name))
+                })
+                .max();
+            newest.map_or_else(|| dir.clone(), |(_, name)| versions.join(name).join("include"))
+        })
+        .collect()
 }
 
 /// The path of a file relative to the root, with `/` between parts, if it is inside.
@@ -450,4 +486,35 @@ pub fn is_unit(view: &View) -> bool {
 #[must_use]
 pub fn expanded_text(view: &View) -> Option<&str> {
     view.data.downcast_ref::<UnitView>().map(|u| u.text.as_str())
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::{Path, PathBuf};
+
+    use super::installed_gcc_dirs;
+
+    #[test]
+    fn a_missing_gcc_version_gives_way_to_the_newest_installed() {
+        let root = std::env::temp_dir().join(format!("tx0-gcc-dirs-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        for version in ["9", "12", "13", "13.2"] {
+            std::fs::create_dir_all(root.join("usr/lib/gcc/x86_64-linux-gnu").join(version).join("include"))
+                .expect("create");
+        }
+        std::fs::create_dir_all(root.join("usr/lib/gcc/x86_64-linux-gnu/14")).expect("create");
+        let dirs = [
+            PathBuf::from("/usr/lib/gcc/x86_64-linux-gnu/15/include"),
+            PathBuf::from("/usr/local/include"),
+            PathBuf::from("/usr/include"),
+        ];
+        let found = installed_gcc_dirs(&dirs, &root);
+        assert_eq!(found[0], Path::new("/usr/lib/gcc/x86_64-linux-gnu/13.2/include"));
+        assert_eq!(found[1..], dirs[1..]);
+        std::fs::create_dir_all(root.join("usr/lib/gcc/x86_64-linux-gnu/15/include")).expect("create");
+        assert_eq!(installed_gcc_dirs(&dirs, &root), dirs);
+        let elsewhere = root.join("none");
+        assert_eq!(installed_gcc_dirs(&dirs, &elsewhere), dirs);
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }

@@ -130,6 +130,8 @@ pub struct Scopes<'a> {
 #[derive(Debug, Default)]
 pub struct Resolution {
     decls: Vec<Record>,
+    /// The declarations by the token of their name, sorted.
+    by_name: Vec<(TokenId, u32)>,
     /// Resolved identifiers, sorted by token, with a declaration or one of the codes below.
     refs: Vec<(TokenId, u32)>,
     /// The fields of structs and unions, by the node of their owner, sorted.
@@ -209,6 +211,19 @@ impl<'a> Scopes<'a> {
             Target::Decl(decl) => Some(decl),
             _ => None,
         }
+    }
+
+    /// The declaration whose declared name is this identifier.
+    #[must_use]
+    pub fn declared(&self, name: SyntaxToken<'_>) -> Option<Decl<'a>> {
+        let by_name = &self.data.by_name;
+        let i = by_name.binary_search_by_key(&name.id(), |r| r.0).ok()?;
+        Some(self.decl(by_name[i].1))
+    }
+
+    /// Every declaration of the file, in the order they were found.
+    pub fn declarations(&self) -> impl Iterator<Item = Decl<'a>> + '_ {
+        (0..u32::try_from(self.data.decls.len()).unwrap_or(0)).map(|id| self.decl(id))
     }
 
     /// Whether a name is defined as a macro anywhere in the file.
@@ -844,8 +859,16 @@ impl<'a> Collector<'a> {
         }
         functions.sort_unstable();
 
+        let mut by_name: Vec<(TokenId, u32)> = self
+            .decls
+            .iter()
+            .enumerate()
+            .map(|(i, d)| (d.name, u32::try_from(i).unwrap_or(UNKNOWN)))
+            .collect();
+        by_name.sort_unstable();
         Resolution {
             decls: self.decls,
+            by_name,
             refs,
             fields: self.fields,
             tag_refs: self.tag_refs,
