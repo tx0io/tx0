@@ -2611,7 +2611,6 @@ finds and why it is precise.
 | `tx0/php:iso-year-with-month` | default | error | bug | a date format combines the ISO week year with a month or day |
 | `tx0/php:jump-outside-loop` | default | error | bug | `break` or `continue` has no loop to leave at that level |
 | `tx0/php:ldap-anonymous-bind` | default | error | security, cwe-287 | an LDAP bind is made without a password |
-| `tx0/php:ldap-filter-from-request` | default | error | security, cwe-90 | an LDAP filter or base is built from request input |
 | `tx0/php:loop-condition-never-changes` | default | error | bug | nothing in a `while` loop changes the variables of its condition |
 | `tx0/php:loose-hash-comparison` | default | error | bug, security, cwe-697 | a hash is compared with `==` or `!=` |
 | `tx0/php:low-precedence-assignment` | default | warning | bug | an assignment is combined with `and`, `or` or `xor`, which bind more loosely than `=` |
@@ -2666,7 +2665,6 @@ finds and why it is precise.
 | `tx0/php:weak-rsa-key` | default | error | security, cwe-326 | a key pair is generated with fewer than 2048 bits |
 | `tx0/php:weak-tls-version` | default | error | security, cwe-327 | a connection is set to use SSL or TLS before 1.2 |
 | `tx0/php:wrong-loop-direction` | default | warning | bug | a for loop's update moves its counter away from the bound of its condition |
-| `tx0/php:xpath-from-request` | default | error | security, cwe-643 | an XPath expression is built from request input |
 | `tx0/php:ajax-handler-without-capability` | recommended | warning | security, cwe-862 | a WordPress AJAX handler does not check the user's capabilities |
 | `tx0/php:ajax-handler-without-nonce` | recommended | warning | security, cwe-352 | a WordPress AJAX or admin-post handler does not check a nonce |
 | `tx0/php:all-proxies-trusted` | recommended | warning | security, cwe-348 | every address is trusted as a proxy |
@@ -2700,6 +2698,7 @@ finds and why it is precise.
 | `tx0/php:implicit-nullable-parameter` | recommended | warning | maintainability | a parameter's type is nullable only through its `null` default |
 | `tx0/php:include-from-request` | recommended | error | security, cwe-98 | a file to include is chosen by request input |
 | `tx0/php:infinite-loop` | recommended | warning | bug | a loop with a constant true condition has no way out |
+| `tx0/php:ldap-filter-from-request` | recommended | warning | security, cwe-90 | an LDAP filter or base is built from request input |
 | `tx0/php:log-from-request` | recommended | warning | security, cwe-117 | request input is written to a log as it is |
 | `tx0/php:loop-runs-once` | recommended | warning | bug | a loop body always leaves the loop in its first iteration |
 | `tx0/php:main-query-replaced` | recommended | warning | bug, performance | the main WordPress query is replaced with `query_posts` |
@@ -2707,6 +2706,7 @@ finds and why it is precise.
 | `tx0/php:model-unguarded` | recommended | warning | security, cwe-915 | mass assignment protection of a model is turned off |
 | `tx0/php:nested-named-function` | recommended | warning | bug | a named function is declared inside another function |
 | `tx0/php:non-canonical-cast` | recommended | warning | maintainability | a cast is written with a long name that PHP 8.5 deprecates |
+| `tx0/php:open-redirect` | recommended | warning | security, cwe-601 | a script redirects to a location taken from the request without a check |
 | `tx0/php:option-name-from-request` | recommended | warning | security, cwe-15 | the name of a setting to change is taken from request input |
 | `tx0/php:optional-before-required` | recommended | warning | bug | a parameter with a default comes before one without, so the default is never used |
 | `tx0/php:override-only-calls-parent` | recommended | warning | smell | a method only calls the parent method of the same name |
@@ -2721,12 +2721,18 @@ finds and why it is precise.
 | `tx0/php:redirect-without-exit` | recommended | warning | security, cwe-698 | a redirect is not followed by `exit` |
 | `tx0/php:redundant-boolean-conditional` | recommended | warning | smell | a conditional expression picks between `true` and `false` |
 | `tx0/php:regex-from-request` | recommended | warning | security, cwe-1333 | a regular expression is built from request input |
+| `tx0/php:request-path-in-file-access` | recommended | warning | security, cwe-22 | a file is opened, written or included at a path taken from an HTTP request without a check |
+| `tx0/php:request-url-fetched` | recommended | warning | security, cwe-918 | a server connects to an address taken from an incoming request without a check |
+| `tx0/php:request-value-deserialized` | recommended | warning | security, cwe-502 | data taken from an HTTP request is passed to `unserialize` |
+| `tx0/php:request-value-in-command` | recommended | warning | security, cwe-78 | a command is run with a value taken from an HTTP request |
+| `tx0/php:request-value-in-page` | recommended | warning | security, cwe-79 | a value taken from an HTTP request is written into an HTML response without escaping |
 | `tx0/php:rethrow-only-catch` | recommended | warning | smell | a catch block only rethrows what it caught |
 | `tx0/php:rsa-without-oaep` | recommended | warning | security, cwe-780 | RSA encryption is used without OAEP padding |
 | `tx0/php:search-in-array-keys` | recommended | warning | performance | `in_array` searches the result of `array_keys` or `array_values` |
 | `tx0/php:secret-compared-with-equals` | recommended | warning | security, cwe-208 | a token, signature or hash is compared with `==` or `===` |
 | `tx0/php:serializable-without-magic-methods` | recommended | warning | maintainability | a class implements `Serializable` without `__serialize` and `__unserialize` |
 | `tx0/php:session-id-from-request` | recommended | warning | security, cwe-384 | the session id is set from request input |
+| `tx0/php:sql-query-from-request` | recommended | warning | security, cwe-89 | the text of an SQL query is built from a value taken from an HTTP request |
 | `tx0/php:switch-fallthrough` | recommended | warning | bug | a case with statements falls through into the next case |
 | `tx0/php:throw-in-destructor` | recommended | warning | bug | an exception is thrown from a destructor |
 | `tx0/php:throw-in-finally` | recommended | warning | bug | an exception is thrown in a `finally` block |
@@ -2742,6 +2748,7 @@ finds and why it is precise.
 | `tx0/php:weak-password-hash` | recommended | error | security, cwe-916 | a password is hashed with a fast general-purpose hash |
 | `tx0/php:world-writable-permission` | recommended | warning | security, cwe-732 | a file is made writable by every user |
 | `tx0/php:xml-external-entities` | recommended | warning | security, cwe-611 | XML parsing is set to load external entities |
+| `tx0/php:xpath-from-request` | recommended | warning | security, cwe-643 | an XPath expression is built from request input |
 | `tx0/php:any-origin-allowed` | strict | warning | security, cwe-942 | a response allows every origin to read it across sites |
 | `tx0/php:catch-generic-exception` | strict | warning | smell | a `catch` catches `Exception`, `Error` or `Throwable` as a whole |
 | `tx0/php:commented-out-code` | strict | note | maintainability | a comment holds code that was turned off |
@@ -2765,6 +2772,7 @@ finds and why it is precise.
 | `tx0/php:missing-parent-constructor-call` | strict | note | bug | a constructor of a subclass does not call the parent constructor |
 | `tx0/php:query-in-loop` | strict | note | performance | a database query runs on every iteration of a loop |
 | `tx0/php:regex-for-literal` | strict | note | performance | a regular expression matches only a fixed string |
+| `tx0/php:request-value-logged` | strict | warning | security, cwe-117 | a value taken from an HTTP request is written to a log as it is |
 | `tx0/php:shell-command-call` | strict | warning | security, cwe-78 | a shell command is run |
 | `tx0/php:sql-built-by-concatenation` | strict | warning | security, cwe-89 | an SQL query is built by pasting values into its text |
 | `tx0/php:switch-without-default` | strict | warning | smell | a switch has no default case |
@@ -3189,6 +3197,7 @@ finds and why it is precise.
 | `tx0/csharp:int-product-widened` | recommended | warning | bug | two `int` values are multiplied and the product is stored as `long`, after it may have overflowed |
 | `tx0/csharp:integer-division` | recommended | warning | bug | an integer division is stored in a floating-point variable and loses its fraction |
 | `tx0/csharp:key-derivation-default-hash` | recommended | warning | security, cwe-916 | `Rfc2898DeriveBytes` is created without a hash algorithm, so it uses SHA-1 |
+| `tx0/csharp:ldap-filter-from-request` | recommended | warning | security, cwe-90 | an LDAP search filter or path contains a value taken from an HTTP request |
 | `tx0/csharp:ldap-filter-from-strings` | recommended | warning | security, cwe-90 | an LDAP search filter is built by concatenating or interpolating values |
 | `tx0/csharp:literal-crypto-key` | recommended | warning | security, cwe-321 | a cryptographic key is made from a string literal in the code |
 | `tx0/csharp:lock-on-mutable-field` | recommended | warning | bug | a `lock` takes a field that is assigned again outside the constructors, so threads may lock different objects |
@@ -3205,15 +3214,20 @@ finds and why it is precise.
 | `tx0/csharp:nullable-value-unchecked` | recommended | warning | bug | `.Value` is read from a nullable value that the method never tests for a value |
 | `tx0/csharp:obsolete-tls-version` | recommended | warning | security, cwe-327 | SSL 3.0, TLS 1.0 or TLS 1.1 is selected explicitly, protocols with known attacks |
 | `tx0/csharp:odd-test-with-one` | recommended | warning | bug | a remainder by 2 is compared with 1, which is false for negative odd numbers |
-| `tx0/csharp:open-redirect` | recommended | warning | security, cwe-601 | an action redirects to a URL taken from its parameters without checking that it is local |
+| `tx0/csharp:open-redirect` | recommended | warning | security, cwe-601 | an action redirects to a location taken from the request without a check |
 | `tx0/csharp:parallel-loop-shared-collection` | recommended | warning | bug | the body of `Parallel.For` or `Parallel.ForEach` adds to a `List`, `Dictionary` or `HashSet` declared outside it, which is not thread-safe |
 | `tx0/csharp:parameter-overwritten-unread` | recommended | warning | bug | a parameter is assigned in the first statement of its method, before its value is ever read |
 | `tx0/csharp:predictable-random-secret` | recommended | warning | security, cwe-338 | `System.Random` produces a token, password, key, salt or nonce, which an attacker can predict |
 | `tx0/csharp:random-created-in-loop` | recommended | warning | bug | a `Random` is created inside a loop, so instances made in quick succession may give the same numbers |
 | `tx0/csharp:raw-html-from-value` | recommended | warning | security, cwe-79 | a value is written out as raw HTML with `Html.Raw`, `HtmlString` or `MarkupString`, without encoding |
 | `tx0/csharp:regex-built-in-loop` | recommended | warning | performance | a `Regex` is created inside a loop, so its pattern is parsed again on every round |
+| `tx0/csharp:request-path-in-file-access` | recommended | warning | security, cwe-22 | a file is opened, written or included at a path taken from an HTTP request without a check |
 | `tx0/csharp:request-size-unlimited` | recommended | warning | security, cwe-770 | the limit on the size of request bodies is removed |
+| `tx0/csharp:request-url-fetched` | recommended | warning | security, cwe-918 | a server connects to an address taken from an incoming request without a check |
 | `tx0/csharp:request-validation-disabled` | recommended | warning | security, cwe-79 | ASP.NET request validation is switched off with `[ValidateInput(false)]` or `[AllowHtml]` |
+| `tx0/csharp:request-value-deserialized` | recommended | warning | security, cwe-502 | data taken from an HTTP request is deserialized into objects of classes it names |
+| `tx0/csharp:request-value-in-command` | recommended | warning | security, cwe-78 | a process is started with a command or arguments taken from an HTTP request |
+| `tx0/csharp:request-value-in-page` | recommended | warning | security, cwe-79 | a value taken from an HTTP request is written into an HTML response without escaping |
 | `tx0/csharp:reserved-exception-thrown` | recommended | warning | smell | a too general or runtime-reserved exception type is thrown |
 | `tx0/csharp:revocation-check-disabled` | recommended | warning | security, cwe-299 | the revocation check of certificates is switched off |
 | `tx0/csharp:rsa-pkcs1-encryption` | recommended | warning | security, cwe-780 | RSA encryption uses PKCS#1 v1.5 padding, which is open to padding oracle attacks |
@@ -3222,6 +3236,7 @@ finds and why it is precise.
 | `tx0/csharp:second-service-provider` | recommended | warning | bug | `BuildServiceProvider` is called while services are still being registered, which creates a second container |
 | `tx0/csharp:singleton-db-context` | recommended | warning | bug | an Entity Framework `DbContext` is registered as a singleton, though it is not thread-safe |
 | `tx0/csharp:sql-from-strings` | recommended | warning | security, cwe-89 | SQL text is built by concatenating or interpolating values |
+| `tx0/csharp:sql-query-from-request` | recommended | warning | security, cwe-89 | the text of an SQL query is built from a value taken from an HTTP request |
 | `tx0/csharp:task-returned-from-using` | recommended | warning | bug | a method that is not `async` returns a task from inside a `using`, which disposes the resource before the task ends |
 | `tx0/csharp:task-without-scheduler` | recommended | warning | bug | `ContinueWith` or `TaskFactory.StartNew` runs on whatever scheduler is current, as no scheduler is passed |
 | `tx0/csharp:test-without-assertion` | recommended | warning | smell | a test method calls no assertion, so it passes as long as nothing throws |
@@ -3251,6 +3266,7 @@ finds and why it is precise.
 | `tx0/csharp:weak-hash` | recommended | warning | security, cwe-328 | a broken hash algorithm, MD5 or SHA-1, is used |
 | `tx0/csharp:world-writable-file-mode` | recommended | warning | security, cwe-732 | a file is given permissions that let every user write to it |
 | `tx0/csharp:xml-resolver-enabled` | recommended | warning | security, cwe-611 | an XML reader or document is given an `XmlUrlResolver`, which lets the input load external files and URLs |
+| `tx0/csharp:xpath-from-request` | recommended | warning | security, cwe-643 | an XPath expression is built from a value taken from an HTTP request |
 | `tx0/csharp:xpath-from-strings` | recommended | warning | security, cwe-643 | an XPath query is built by concatenating or interpolating values |
 | `tx0/csharp:append-of-concatenation` | strict | warning | performance | `StringBuilder.Append` is given a string built with `+`, which allocates the joined string first |
 | `tx0/csharp:append-of-to-string` | strict | warning | performance | `StringBuilder.Append` is given the result of `ToString()`, which allocates a string the builder did not need |
@@ -3308,6 +3324,8 @@ finds and why it is precise.
 | `tx0/csharp:public-nested-type` | strict | warning | smell | a public type is declared inside another public type |
 | `tx0/csharp:readonly-static-literal` | strict | warning | performance | a `static readonly` field of a primitive type or `string` is initialized with a literal and could be `const` |
 | `tx0/csharp:regex-without-timeout` | strict | warning | security, cwe-1333 | a regular expression built from a variable pattern runs without a timeout |
+| `tx0/csharp:request-value-in-header` | strict | warning | security, cwe-113 | a response header is set from a value taken from an HTTP request |
+| `tx0/csharp:request-value-logged` | strict | warning | security, cwe-117 | a value taken from an HTTP request is written to a log as it is |
 | `tx0/csharp:sealed-type-protected-member` | strict | warning | style | a sealed class declares a new `protected` member, which no subclass can ever use |
 | `tx0/csharp:settable-collection-property` | strict | warning | smell | a public property of a collection type has a public setter, so callers can replace the whole collection |
 | `tx0/csharp:setter-ignores-value` | strict | warning | bug | a property's setter never uses `value`, so the assigned value is lost |

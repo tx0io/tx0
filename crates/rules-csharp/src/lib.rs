@@ -14,6 +14,8 @@ use tx0_csharp::kind::{
 use tx0_rule::{LanguagePack, Rule};
 use tx0_syntax::SyntaxNode;
 
+mod flows;
+mod lower;
 mod rules;
 mod syntax;
 mod types;
@@ -38,7 +40,7 @@ pub fn pack_with(rules: Vec<Box<dyn Rule>>) -> LanguagePack {
         skips,
         generated,
         rules,
-        summarize: None,
+        summarize: Some(flows::summarize),
     }
 }
 

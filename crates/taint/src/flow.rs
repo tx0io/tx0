@@ -1340,7 +1340,7 @@ pub fn display(key: &str) -> String {
     if method == "default" && !owner.is_empty() {
         return owner.to_owned();
     }
-    if owner.is_empty() || owner == "*" || owner == "builtins" || owner == "global" {
+    if owner.is_empty() || owner == "*" || owner == "builtins" || owner == "global" || owner == "php" {
         method.to_owned()
     } else {
         format!("{owner}.{method}")

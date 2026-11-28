@@ -191,7 +191,6 @@ mod jump_outside_loop;
 mod keyword_case;
 mod layout;
 mod ldap_anonymous_bind;
-mod ldap_filter_from_request;
 mod legacy_octal_literal;
 mod line_length;
 mod list_syntax;
@@ -293,6 +292,7 @@ mod switch_fallthrough;
 mod switch_too_few_cases;
 mod switch_without_default;
 mod tab_indentation;
+mod taint_flows;
 mod this_in_static_closure;
 mod this_in_static_method;
 mod throw_generic_exception;
@@ -340,7 +340,6 @@ mod weak_tls_version;
 mod world_writable_permission;
 mod wrong_loop_direction;
 mod xml_external_entities;
-mod xpath_from_request;
 mod yoda_condition;
 
 /// Every rule of the pack.
@@ -351,6 +350,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
     rules.extend(library());
     rules.extend(declarations());
     rules.extend(security());
+    rules.extend(taint_flows::rules());
     rules.extend(smells());
     rules.extend(metrics());
     rules.extend(versions());
@@ -600,8 +600,6 @@ fn flow() -> Vec<Box<dyn Rule>> {
 /// Request input reaching more kinds of dangerous calls.
 fn inputs() -> Vec<Box<dyn Rule>> {
     vec![
-        Box::new(ldap_filter_from_request::LdapFilterFromRequest::new()),
-        Box::new(xpath_from_request::XpathFromRequest::new()),
         Box::new(mail_header_from_request::MailHeaderFromRequest::new()),
         Box::new(fetch_url_from_request::FetchUrlFromRequest::new()),
         Box::new(upload_client_name::UploadClientName::new()),
