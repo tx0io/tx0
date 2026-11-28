@@ -27,7 +27,8 @@ impl UnimplementedAbstractMethod {
             Level::Error,
             &["bug"],
             "a concrete class lacks a method that one of its supertypes leaves abstract",
-        ))
+        )
+        .at_depth(tx0_config::Depth::Project))
     }
 }
 

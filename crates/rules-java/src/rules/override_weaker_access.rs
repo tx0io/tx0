@@ -24,7 +24,8 @@ impl OverrideWeakerAccess {
             Level::Error,
             &["bug"],
             "an overriding method is less visible than the method it overrides",
-        ))
+        )
+        .at_depth(tx0_config::Depth::Project))
     }
 }
 

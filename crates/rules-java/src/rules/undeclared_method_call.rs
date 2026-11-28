@@ -26,7 +26,8 @@ impl UndeclaredMethodCall {
             Level::Error,
             &["bug"],
             "a call names a method that its receiver's type and supertypes do not declare",
-        ))
+        )
+        .at_depth(tx0_config::Depth::Project))
     }
 }
 

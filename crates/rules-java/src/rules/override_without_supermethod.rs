@@ -24,7 +24,8 @@ impl OverrideWithoutSupermethod {
             Level::Error,
             &["bug"],
             "a method marked `@Override` matches no method of its supertypes",
-        ))
+        )
+        .at_depth(tx0_config::Depth::Project))
     }
 }
 

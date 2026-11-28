@@ -25,7 +25,8 @@ impl FieldHidesInheritedField {
             Level::Warning,
             &["smell", "maintainability"],
             "an instance field reuses the name of an instance field inherited from a superclass",
-        ))
+        )
+        .at_depth(tx0_config::Depth::Project))
     }
 }
 

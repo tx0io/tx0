@@ -26,7 +26,8 @@ impl ExportNeverImported {
             Level::Warning,
             &["smell", "maintainability"],
             "a module exports a name that no other module of the project imports",
-        ))
+        )
+        .at_depth(tx0_config::Depth::Project))
     }
 }
 

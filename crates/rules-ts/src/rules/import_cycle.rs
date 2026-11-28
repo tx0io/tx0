@@ -23,7 +23,8 @@ impl ImportCycle {
             Level::Warning,
             &["smell", "maintainability"],
             "a module imports, directly or through other modules, a module that imports it",
-        ))
+        )
+        .at_depth(tx0_config::Depth::Project))
     }
 }
 

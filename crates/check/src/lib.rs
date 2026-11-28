@@ -411,6 +411,7 @@ impl Checker {
         for rule in slots.iter().copied().flatten() {
             catalog.add_rule(rule.info().clone());
         }
+        catalog.add_builtin_presets();
         self.rule_index = slots
             .iter()
             .map(|rules| rules.iter().enumerate().map(|(i, rule)| (rule.info().id.clone(), i)).collect())

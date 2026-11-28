@@ -26,7 +26,8 @@ impl EqualsWithoutHashcodeInHierarchy {
             Level::Warning,
             &["bug"],
             "a subclass redefines `equals` while no class in its chain defines `hashCode`",
-        ))
+        )
+        .at_depth(tx0_config::Depth::Project))
     }
 }
 

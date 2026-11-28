@@ -25,7 +25,8 @@ impl CloneWithoutCloneable {
             Level::Warning,
             &["bug"],
             "`clone` calls `super.clone()` in a class that never implements `Cloneable`",
-        ))
+        )
+        .at_depth(tx0_config::Depth::Project))
     }
 }
 

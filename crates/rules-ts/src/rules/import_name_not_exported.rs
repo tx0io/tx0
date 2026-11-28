@@ -27,7 +27,8 @@ impl ImportNameNotExported {
             Level::Error,
             &["bug"],
             "an import names a binding that the imported module of the project does not export",
-        ))
+        )
+        .at_depth(tx0_config::Depth::Project))
     }
 }
 
