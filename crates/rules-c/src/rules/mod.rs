@@ -22,7 +22,10 @@ mod assignment_in_condition;
 mod bitwise_precedence;
 mod boolean_expression_complexity;
 mod boolean_literal_comparison;
+mod boolean_returned_through_if;
 mod calloc_size_first;
+mod case_label_in_nested_block;
+mod case_range;
 mod cast_drops_const;
 mod chained_comparison;
 mod char_array_index;
@@ -41,17 +44,20 @@ mod compare_result_as_condition;
 mod comparison_outside_type_range;
 mod comparison_result_as_one;
 mod conditional_directive_depth;
+mod conditional_without_middle;
 mod constant_assignment_condition;
 mod constant_if_condition;
 mod constant_index_out_of_bounds;
 mod constant_overflow;
 mod constant_size_exceeds_array;
+mod continue_statement;
 mod copy_onto_itself;
 mod ctype_plain_char;
 mod cyclomatic_complexity;
 mod dead_store;
 mod default_not_last;
 mod defined_in_macro_body;
+mod direct_recursion;
 mod directive_extra_tokens;
 mod directive_in_macro_arguments;
 mod discarded_allocation;
@@ -64,6 +70,7 @@ mod duplicate_include;
 mod else_after_jump;
 mod else_if_without_else;
 mod empty_block;
+mod empty_function_body;
 mod empty_if_body;
 mod empty_loop_body;
 mod empty_parameter_list;
@@ -84,7 +91,9 @@ mod free_pointer_offset;
 mod function_length;
 mod gets;
 mod getwd;
+mod goto_backward;
 mod goto_into_block;
+mod goto_statement;
 mod group_dropped_after_user;
 mod hardcoded_ip_address;
 mod hardcoded_password;
@@ -112,7 +121,9 @@ mod local_variable_count;
 mod loop_counter_assigned;
 mod loop_counter_wrong_direction;
 mod loop_past_array_end;
+mod loop_runs_once;
 mod loop_steps_other_variable;
+mod loop_with_several_breaks;
 mod lowercase_long_suffix;
 mod lowercase_object_macro;
 mod macro_body_unparenthesized;
@@ -159,6 +170,8 @@ mod printf_writes_count;
 mod putenv_local_buffer;
 mod realloc_same_pointer;
 mod redundant_boolean_conditional;
+mod redundant_continue;
+mod redundant_return;
 mod register_storage;
 mod release_mismatch;
 mod remainder_by_one;
@@ -188,6 +201,7 @@ mod sizeof_side_effect;
 mod source_file_included;
 mod sprintf_reads_destination;
 mod sscanf_unbounded_string;
+mod statement_expression;
 mod static_function_in_header;
 mod stray_semicolon;
 mod stream_character_in_char;
@@ -204,8 +218,11 @@ mod strncat_size;
 mod strncmp_short_length;
 mod strncpy_source_length;
 mod struct_field_count;
+mod switch_body_not_block;
 mod switch_case_count;
 mod switch_missing_enumerator;
+mod switch_on_boolean;
+mod switch_without_case;
 mod switch_without_default;
 mod time_in_narrow_integer;
 mod tls_verification_disabled;
@@ -462,6 +479,23 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(macro_redefined::MacroRedefined::new()),
         Box::new(endif_comment_mismatch::EndifCommentMismatch::new()),
         Box::new(macro_parameter_unused::MacroParameterUnused::new()),
+        Box::new(goto_statement::GotoStatement::new()),
+        Box::new(goto_backward::GotoBackward::new()),
+        Box::new(case_label_in_nested_block::CaseLabelInNestedBlock::new()),
+        Box::new(switch_on_boolean::SwitchOnBoolean::new()),
+        Box::new(switch_without_case::SwitchWithoutCase::new()),
+        Box::new(switch_body_not_block::SwitchBodyNotBlock::new()),
+        Box::new(loop_runs_once::LoopRunsOnce::new()),
+        Box::new(continue_statement::ContinueStatement::new()),
+        Box::new(loop_with_several_breaks::LoopWithSeveralBreaks::new()),
+        Box::new(redundant_continue::RedundantContinue::new()),
+        Box::new(redundant_return::RedundantReturn::new()),
+        Box::new(boolean_returned_through_if::BooleanReturnedThroughIf::new()),
+        Box::new(empty_function_body::EmptyFunctionBody::new()),
+        Box::new(direct_recursion::DirectRecursion::new()),
+        Box::new(case_range::CaseRange::new()),
+        Box::new(conditional_without_middle::ConditionalWithoutMiddle::new()),
+        Box::new(statement_expression::StatementExpression::new()),
     ]
 }
 
