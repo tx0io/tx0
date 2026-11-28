@@ -19,7 +19,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 README = ROOT / "packaging" / "pypi" / "README.md"
 LICENSES = [ROOT / "LICENSE-MIT", ROOT / "LICENSE-APACHE"]
-SUMMARY = "A static analyzer for code quality and security, for editors, CI and coding agents"
+SUMMARY = "An extremely fast static analyzer, written in Rust."
 
 # The Linux binaries are static, so one wheel serves glibc and musl systems alike. The macOS
 # versions are the oldest that Rust supports for each architecture.

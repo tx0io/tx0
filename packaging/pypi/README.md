@@ -1,7 +1,7 @@
 # tx0
 
-A static analyzer for many languages, built to answer within milliseconds and to give the
-same answer every time.
+An extremely fast static analyzer, written in Rust. It is built to answer within milliseconds
+and to give the same answer every time.
 
 tx0 is meant to run all the time: in the editor on every edit, in the hooks of coding agents
 after every change, and in CI. It finds bugs and security problems, explains them and fixes
@@ -10,7 +10,7 @@ depend on, so most answers are lookups and a change costs time in proportion to 
 touches.
 
 **Status:** early alpha. The engine and the Go, Python, JavaScript, TypeScript, Java and C
-packs work end to end, in the terminal, in editors and for coding agents, with 545 rules so
+packs work end to end, in the terminal, in editors and for coding agents, with 1183 rules so
 far. Other languages and most rules are still to come. Expect commands, rule ids and output
 formats to change between alpha releases.
 

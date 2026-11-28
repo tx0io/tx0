@@ -72,7 +72,7 @@ checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 
 [[package]]
 name = "tx0"
-version = "0.0.0"
+version = "0.1.0-alpha.3"
 dependencies = [
  "tx0-c-rules",
  "tx0-check",
@@ -97,7 +97,7 @@ dependencies = [
 
 [[package]]
 name = "tx0-c"
-version = "0.0.0"
+version = "0.1.0-alpha.3"
 dependencies = [
  "tx0-fingerprint",
  "tx0-syntax",
@@ -106,7 +106,7 @@ dependencies = [
 
 [[package]]
 name = "tx0-c-preprocess"
-version = "0.0.0"
+version = "0.1.0-alpha.3"
 dependencies = [
  "tx0-c",
  "tx0-fingerprint",
@@ -117,7 +117,7 @@ dependencies = [
 
 [[package]]
 name = "tx0-c-rules"
-version = "0.0.0"
+version = "0.1.0-alpha.3"
 dependencies = [
  "tx0-c",
  "tx0-config",
@@ -128,7 +128,7 @@ dependencies = [
 
 [[package]]
 name = "tx0-check"
-version = "0.0.0"
+version = "0.1.0-alpha.3"
 dependencies = [
  "tx0-config",
  "tx0-diagnostics",
@@ -146,7 +146,7 @@ dependencies = [
 
 [[package]]
 name = "tx0-config"
-version = "0.0.0"
+version = "0.1.0-alpha.3"
 dependencies = [
  "tx0-index",
  "tx0-testkit",
@@ -155,11 +155,11 @@ dependencies = [
 
 [[package]]
 name = "tx0-coverage"
-version = "0.0.0"
+version = "0.1.0-alpha.3"
 
 [[package]]
 name = "tx0-dataflow"
-version = "0.0.0"
+version = "0.1.0-alpha.3"
 dependencies = [
  "tx0-fingerprint",
  "tx0-ir",
@@ -168,7 +168,7 @@ dependencies = [
 
 [[package]]
 name = "tx0-diagnostics"
-version = "0.0.0"
+version = "0.1.0-alpha.3"
 dependencies = [
  "tx0-fingerprint",
  "tx0-json",
@@ -177,7 +177,7 @@ dependencies = [
 
 [[package]]
 name = "tx0-fingerprint"
-version = "0.0.0"
+version = "0.1.0-alpha.3"
 dependencies = [
  "blake3",
  "tx0-testkit",
@@ -185,7 +185,7 @@ dependencies = [
 
 [[package]]
 name = "tx0-format"
-version = "0.0.0"
+version = "0.1.0-alpha.3"
 dependencies = [
  "tx0-fingerprint",
  "tx0-testkit",
@@ -193,7 +193,7 @@ dependencies = [
 
 [[package]]
 name = "tx0-go"
-version = "0.0.0"
+version = "0.1.0-alpha.3"
 dependencies = [
  "tx0-fingerprint",
  "tx0-syntax",
@@ -202,7 +202,7 @@ dependencies = [
 
 [[package]]
 name = "tx0-go-rules"
-version = "0.0.0"
+version = "0.1.0-alpha.3"
 dependencies = [
  "tx0-config",
  "tx0-dataflow",
@@ -216,7 +216,7 @@ dependencies = [
 
 [[package]]
 name = "tx0-index"
-version = "0.0.0"
+version = "0.1.0-alpha.3"
 dependencies = [
  "tx0-fingerprint",
  "tx0-format",
@@ -225,7 +225,7 @@ dependencies = [
 
 [[package]]
 name = "tx0-ir"
-version = "0.0.0"
+version = "0.1.0-alpha.3"
 dependencies = [
  "tx0-fingerprint",
  "tx0-testkit",
@@ -233,7 +233,7 @@ dependencies = [
 
 [[package]]
 name = "tx0-java"
-version = "0.0.0"
+version = "0.1.0-alpha.3"
 dependencies = [
  "tx0-fingerprint",
  "tx0-syntax",
@@ -242,7 +242,7 @@ dependencies = [
 
 [[package]]
 name = "tx0-java-rules"
-version = "0.0.0"
+version = "0.1.0-alpha.3"
 dependencies = [
  "tx0-config",
  "tx0-diagnostics",
@@ -253,14 +253,14 @@ dependencies = [
 
 [[package]]
 name = "tx0-json"
-version = "0.0.0"
+version = "0.1.0-alpha.3"
 dependencies = [
  "tx0-testkit",
 ]
 
 [[package]]
 name = "tx0-metrics"
-version = "0.0.0"
+version = "0.1.0-alpha.3"
 dependencies = [
  "tx0-c-rules",
  "tx0-fingerprint",
@@ -275,7 +275,7 @@ dependencies = [
 
 [[package]]
 name = "tx0-python"
-version = "0.0.0"
+version = "0.1.0-alpha.3"
 dependencies = [
  "tx0-fingerprint",
  "tx0-syntax",
@@ -284,7 +284,7 @@ dependencies = [
 
 [[package]]
 name = "tx0-python-rules"
-version = "0.0.0"
+version = "0.1.0-alpha.3"
 dependencies = [
  "tx0-config",
  "tx0-diagnostics",
@@ -296,7 +296,7 @@ dependencies = [
 
 [[package]]
 name = "tx0-quality"
-version = "0.0.0"
+version = "0.1.0-alpha.3"
 dependencies = [
  "tx0-config",
  "tx0-coverage",
@@ -314,7 +314,7 @@ dependencies = [
 
 [[package]]
 name = "tx0-query"
-version = "0.0.0"
+version = "0.1.0-alpha.3"
 dependencies = [
  "tx0-fingerprint",
  "tx0-query-reference",
@@ -323,7 +323,7 @@ dependencies = [
 
 [[package]]
 name = "tx0-query-reference"
-version = "0.0.0"
+version = "0.1.0-alpha.3"
 dependencies = [
  "tx0-fingerprint",
  "tx0-testkit",
@@ -331,7 +331,7 @@ dependencies = [
 
 [[package]]
 name = "tx0-rpc"
-version = "0.0.0"
+version = "0.1.0-alpha.3"
 dependencies = [
  "tx0-json",
  "tx0-testkit",
@@ -339,7 +339,7 @@ dependencies = [
 
 [[package]]
 name = "tx0-rule"
-version = "0.0.0"
+version = "0.1.0-alpha.3"
 dependencies = [
  "tx0-config",
  "tx0-diagnostics",
@@ -351,7 +351,7 @@ dependencies = [
 
 [[package]]
 name = "tx0-store"
-version = "0.0.0"
+version = "0.1.0-alpha.3"
 dependencies = [
  "tx0-fingerprint",
  "tx0-testkit",
@@ -359,7 +359,7 @@ dependencies = [
 
 [[package]]
 name = "tx0-syntax"
-version = "0.0.0"
+version = "0.1.0-alpha.3"
 dependencies = [
  "tx0-fingerprint",
  "tx0-testkit",
@@ -367,18 +367,18 @@ dependencies = [
 
 [[package]]
 name = "tx0-sys"
-version = "0.0.0"
+version = "0.1.0-alpha.3"
 dependencies = [
  "tx0-testkit",
 ]
 
 [[package]]
 name = "tx0-testkit"
-version = "0.0.0"
+version = "0.1.0-alpha.3"
 
 [[package]]
 name = "tx0-toml"
-version = "0.0.0"
+version = "0.1.0-alpha.3"
 dependencies = [
  "tx0-json",
  "tx0-testkit",
@@ -386,7 +386,7 @@ dependencies = [
 
 [[package]]
 name = "tx0-ts"
-version = "0.0.0"
+version = "0.1.0-alpha.3"
 dependencies = [
  "tx0-fingerprint",
  "tx0-syntax",
@@ -395,7 +395,7 @@ dependencies = [
 
 [[package]]
 name = "tx0-ts-rules"
-version = "0.0.0"
+version = "0.1.0-alpha.3"
 dependencies = [
  "tx0-config",
  "tx0-diagnostics",
@@ -406,7 +406,7 @@ dependencies = [
 
 [[package]]
 name = "tx0-tui"
-version = "0.0.0"
+version = "0.1.0-alpha.3"
 dependencies = [
  "tx0-sys",
  "tx0-testkit",
@@ -414,7 +414,7 @@ dependencies = [
 
 [[package]]
 name = "xtask"
-version = "0.0.0"
+version = "0.1.0-alpha.3"
 dependencies = [
  "tx0-c-rules",
  "tx0-go-rules",

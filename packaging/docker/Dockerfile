@@ -7,7 +7,7 @@ FROM scratch
 ARG TARGETARCH
 ARG VERSION
 LABEL org.opencontainers.image.title="tx0" \
-      org.opencontainers.image.description="A static analyzer for code quality and security, for editors, CI and coding agents" \
+      org.opencontainers.image.description="An extremely fast static analyzer, written in Rust." \
       org.opencontainers.image.version="${VERSION}" \
       org.opencontainers.image.url="https://tx0.io" \
       org.opencontainers.image.source="https://github.com/tx0io/tx0" \

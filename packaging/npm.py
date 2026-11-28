@@ -19,7 +19,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 HERE = ROOT / "packaging" / "npm"
-DESCRIPTION = "A static analyzer for code quality and security, for editors, CI and coding agents"
+DESCRIPTION = "An extremely fast static analyzer, written in Rust."
 
 # Rust target: (npm package, os, cpu, what the README calls the platform)
 TARGETS = {

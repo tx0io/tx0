@@ -7,8 +7,8 @@
 </p>
 
 <p align="center">
-  A static analyzer for many languages, built to answer within milliseconds<br>
-  and to give the same answer every time.
+  An extremely fast static analyzer, written in Rust.<br>
+  Built to answer within milliseconds and to give the same answer every time.
 </p>
 
 <p align="center">
@@ -31,7 +31,7 @@ touches.
 **Status:** early. The engine and the Go,
 Python, JavaScript, TypeScript, Java and C packs work end to end, in the terminal, in editors
 and for coding agents, with 1183 rules so far. Other languages and most rules are still to
-come. There are no releases yet.
+come. Releases are alphas for now.
 
 <p align="center">
   <picture>
