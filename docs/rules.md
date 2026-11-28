@@ -522,6 +522,7 @@ finds and why it is precise.
 | `tx0/c:strlen-offset-allocation` | default | warning | bug, cwe-131 | the size of an allocation adds to the string given to `strlen` instead of to its length |
 | `tx0/c:strncat-size` | default | warning | bug, security | `strncat` is given the size of its destination as the number of characters to append |
 | `tx0/c:switch-on-boolean` | default | warning | bug | a `switch` selects on a comparison or a logical expression, which has only two values |
+| `tx0/c:uninitialized-const-local` | default | warning | bug | a `const` local variable is declared without an initializer and can never get a value |
 | `tx0/c:uninitialized-read` | default | warning | bug, cwe-457 | a local variable is read before any value is assigned to it |
 | `tx0/c:unsequenced-modification` | default | warning | bug | a variable is changed twice, or changed and read, in one expression without a sequence point between |
 | `tx0/c:unsigned-zero-comparison` | default | warning | bug | an unsigned value is tested for being negative |
@@ -597,7 +598,10 @@ finds and why it is precise.
 | `tx0/c:weak-cryptography` | recommended | warning | security, cwe-327 | a hash or cipher that is broken for security purposes is used |
 | `tx0/c:world-writable-mode` | recommended | warning | security, cwe-732 | a file is given permissions that let every user write to it |
 | `tx0/c:allocation-size-product` | strict | warning | security, cwe-190 | the size given to `malloc` or `realloc` is a product that may overflow unchecked |
+| `tx0/c:array-parameter-with-size` | strict | warning | smell | a parameter is declared as an array with a length, which the compiler ignores |
 | `tx0/c:assignment-in-argument` | strict | warning | style | an argument of a call is an assignment |
+| `tx0/c:auto-storage-class` | strict | warning | style | a local variable is declared with the storage class `auto`, which every local has already |
+| `tx0/c:bit-field-of-narrow-type` | strict | warning | smell | a bit-field is declared with `char`, `short` or `long`, types the standard leaves to the implementation for bit-fields |
 | `tx0/c:bitwise-operator-on-truth-values` | strict | warning | bug | `&` or `|` combines two comparisons or negations, where `&&` or `||` was likely meant |
 | `tx0/c:boolean-expression-complexity` | strict | warning | maintainability | a condition joins more `&&` and `||` operators than the configured maximum |
 | `tx0/c:boolean-literal-comparison` | strict | warning | style | a value is compared with `true` or `false` |
@@ -619,6 +623,7 @@ finds and why it is precise.
 | `tx0/c:ctype-plain-char` | strict | warning | bug | a plain `char` is passed to a function of `ctype.h`, which is undefined for negative values |
 | `tx0/c:cyclomatic-complexity` | strict | warning | maintainability | a function has more independent paths than the configured maximum |
 | `tx0/c:dead-store` | strict | warning | smell, cwe-563 | a value assigned to a local variable is never read |
+| `tx0/c:deep-pointer-nesting` | strict | warning | maintainability | a declaration has more than two levels of pointers |
 | `tx0/c:default-not-last` | strict | warning | style | the `default` case of a `switch` is not its last case |
 | `tx0/c:direct-recursion` | strict | warning | maintainability | a function calls itself |
 | `tx0/c:else-after-jump` | strict | warning | style | an `else` follows a branch that always returns or jumps |
@@ -626,9 +631,14 @@ finds and why it is precise.
 | `tx0/c:empty-block` | strict | warning | smell | the body of an `if`, `else` or loop is an empty block without a comment |
 | `tx0/c:empty-function-body` | strict | warning | smell | a function is defined with an empty body and no comment that says why |
 | `tx0/c:empty-parameter-list` | strict | warning | style | a function definition has empty parentheses instead of `(void)` |
+| `tx0/c:enum-partly-initialized` | strict | warning | style | some enumerators after the first are given values and others are not |
+| `tx0/c:enumerator-value-repeated` | strict | warning | bug | an enumerator without a value of its own gets the same value as another enumerator of the enum |
+| `tx0/c:extern-declaration-in-source` | strict | warning | maintainability | a `.c` file declares a variable or function `extern` itself instead of including a header |
+| `tx0/c:extern-in-block` | strict | warning | maintainability | a variable is declared `extern` inside a block |
 | `tx0/c:file-length` | strict | warning | maintainability | a file has more lines of code than the configured maximum |
 | `tx0/c:floating-equality` | strict | warning | smell | floating values are compared for exact equality |
 | `tx0/c:function-count` | strict | warning | maintainability | a file defines more functions than the configured maximum |
+| `tx0/c:function-declared-in-block` | strict | warning | maintainability | a function is declared inside a block rather than at file scope |
 | `tx0/c:function-length` | strict | warning | maintainability | a function body has more lines of code than the configured maximum |
 | `tx0/c:goto-backward` | strict | warning | maintainability | a `goto` jumps back to a label above it, making a loop out of jumps |
 | `tx0/c:goto-into-block` | strict | warning | bug | a `goto` jumps into a block past declarations that initialize variables |
@@ -637,6 +647,7 @@ finds and why it is precise.
 | `tx0/c:header-defines-variable` | strict | warning | bug | a header defines a variable with external linkage, which every file including it defines again |
 | `tx0/c:include-absolute-path` | strict | warning | maintainability | an `#include` names a header by an absolute path |
 | `tx0/c:include-after-code` | strict | warning | style | an `#include` comes after the first function definition of the file |
+| `tx0/c:inline-without-storage-class` | strict | warning | bug | a function in a `.c` file is defined `inline` without `static` or `extern`, which provides no external definition |
 | `tx0/c:line-length` | strict | warning | style | a line is longer than the configured number of characters |
 | `tx0/c:local-address-in-global` | strict | warning | bug, cwe-562 | the address of a local variable is stored in a global variable, where it outlives the variable |
 | `tx0/c:local-variable-count` | strict | warning | maintainability | a function declares more local variables than the configured maximum |
@@ -663,8 +674,10 @@ finds and why it is precise.
 | `tx0/c:null-on-some-path` | strict | warning | bug, cwe-476 | a pointer that a test found NULL on some path is dereferenced on that path |
 | `tx0/c:octal-literal` | strict | warning | smell | an integer literal starts with 0 and is octal, which reads like a decimal number |
 | `tx0/c:old-style-definition` | strict | warning | style | a function is defined in the old style, with the types of its parameters declared after the parentheses |
+| `tx0/c:one-element-trailing-array` | strict | warning | smell | a struct ends with an array of one element, used as an old form of flexible array |
 | `tx0/c:parameter-count` | strict | warning | maintainability | a function takes more parameters than the configured maximum |
 | `tx0/c:parameter-reassigned` | strict | warning | style | a parameter is assigned a new value in the body of its function |
+| `tx0/c:plain-int-bit-field` | strict | warning | smell | a bit-field is declared plain `int`, whose signedness the compiler chooses |
 | `tx0/c:pointer-to-narrow-integer` | strict | warning | bug, cwe-704 | a pointer is cast to an integer type that may be narrower than a pointer |
 | `tx0/c:redundant-boolean-conditional` | strict | warning | style | a conditional expression chooses between `true` and `false` |
 | `tx0/c:redundant-continue` | strict | warning | style | a `continue` is the last statement of a loop body, where the next pass starts anyway |
@@ -673,6 +686,7 @@ finds and why it is precise.
 | `tx0/c:reserved-identifier` | strict | warning | maintainability, cwe-710 | a name that starts with two underscores or an underscore and a capital letter is declared |
 | `tx0/c:return-count` | strict | warning | maintainability | a function has more `return` statements than the configured maximum |
 | `tx0/c:setjmp-longjmp` | strict | warning | maintainability | control is transferred with `setjmp` and `longjmp` |
+| `tx0/c:several-declarators` | strict | warning | style | one declaration declares several names |
 | `tx0/c:shadowed-variable` | strict | warning | smell | a local variable has the name of a variable or parameter of an enclosing scope in the same function |
 | `tx0/c:shift-into-sign-bit` | strict | warning | bug | a constant `int` is shifted left into or past its sign bit |
 | `tx0/c:single-case-switch` | strict | warning | style | a `switch` has a single `case`, which an `if` says more plainly |
@@ -689,6 +703,7 @@ finds and why it is precise.
 | `tx0/c:switch-without-default` | strict | warning | smell | a `switch` has no `default` case |
 | `tx0/c:todo-comment` | strict | warning | maintainability | a comment marks work left to do with `TODO`, `FIXME` or `XXX` |
 | `tx0/c:trailing-whitespace` | strict | warning | style | lines of a file end with spaces or tabs |
+| `tx0/c:typedef-hides-pointer` | strict | warning | style | a `typedef` names a pointer to an object type, hiding the pointer |
 | `tx0/c:unbounded-sprintf` | strict | warning | security, cwe-120 | `sprintf` writes formatted text into a buffer whose size it does not know |
 | `tx0/c:unbounded-string-copy` | strict | warning | security, cwe-120 | a string is copied or appended with a function that does not know the size of the destination |
 | `tx0/c:unbraced-body` | strict | warning | style | the body of an `if`, `else`, `for`, `while` or `do` is a single statement without braces |
@@ -702,3 +717,4 @@ finds and why it is precise.
 | `tx0/c:unused-static-variable` | strict | warning | smell | a `static` variable at file scope is never used in its file |
 | `tx0/c:void-pointer-arithmetic` | strict | warning | style | arithmetic is done on a `void *`, an extension of GNU C |
 | `tx0/c:zero-as-null-pointer` | strict | warning | style | the literal `0` is assigned to or compared with a pointer, where `NULL` says it is a pointer |
+| `tx0/c:zero-length-array` | strict | warning | style | an array is declared with length zero, an extension of GNU C |

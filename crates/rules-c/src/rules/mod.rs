@@ -16,10 +16,13 @@ mod address_as_condition;
 mod alloca_call;
 mod allocation_size_product;
 mod array_drops_terminator;
+mod array_parameter_with_size;
 mod assert_side_effect;
 mod assert_string_literal;
 mod assignment_in_argument;
 mod assignment_in_condition;
+mod auto_storage_class;
+mod bit_field_of_narrow_type;
 mod bitwise_operator_on_truth_values;
 mod bitwise_precedence;
 mod boolean_expression_complexity;
@@ -59,6 +62,7 @@ mod copy_onto_itself;
 mod ctype_plain_char;
 mod cyclomatic_complexity;
 mod dead_store;
+mod deep_pointer_nesting;
 mod default_not_last;
 mod defined_in_macro_body;
 mod direct_recursion;
@@ -79,9 +83,13 @@ mod empty_if_body;
 mod empty_loop_body;
 mod empty_parameter_list;
 mod endif_comment_mismatch;
+mod enum_partly_initialized;
+mod enumerator_value_repeated;
 mod erased_before_free;
 mod errno_not_cleared;
 mod expression_without_effect;
+mod extern_declaration_in_source;
+mod extern_in_block;
 mod fallthrough;
 mod feof_loop;
 mod file_length;
@@ -93,6 +101,7 @@ mod format_from_variable;
 mod free_non_heap;
 mod free_pointer_offset;
 mod function_count;
+mod function_declared_in_block;
 mod function_length;
 mod gets;
 mod getwd;
@@ -114,6 +123,7 @@ mod include_absolute_path;
 mod include_after_code;
 mod include_guard_defines_other_name;
 mod infinite_recursion;
+mod inline_without_storage_class;
 mod insecure_temporary_file;
 mod integer_division_to_floating;
 mod invalid_open_mode;
@@ -170,10 +180,12 @@ mod obsolete_posix_function;
 mod octal_literal;
 mod odd_test_on_signed;
 mod old_style_definition;
+mod one_element_trailing_array;
 mod open_create_without_mode;
 mod parameter_count;
 mod parameter_reassigned;
 mod parts;
+mod plain_int_bit_field;
 mod pointer_ordered_with_zero;
 mod pointer_to_narrow_integer;
 mod predictable_random_secret;
@@ -197,6 +209,7 @@ mod scanf_unbounded_string;
 mod self_assignment;
 mod self_initialization;
 mod setjmp_longjmp;
+mod several_declarators;
 mod shadowed_variable;
 mod shell_command_from_variable;
 mod shift_into_sign_bit;
@@ -243,12 +256,14 @@ mod tls_verification_disabled;
 mod todo_comment;
 mod trailing_whitespace;
 mod trigraph_in_string;
+mod typedef_hides_pointer;
 mod unbounded_sprintf;
 mod unbounded_string_copy;
 mod unbraced_body;
 mod unchecked_allocation_use;
 mod unchecked_number_parse;
 mod undef_directive;
+mod uninitialized_const_local;
 mod uninitialized_read;
 mod unreachable_code;
 mod unsequenced_modification;
@@ -269,6 +284,7 @@ mod void_pointer_arithmetic;
 mod weak_cryptography;
 mod world_writable_mode;
 mod zero_as_null_pointer;
+mod zero_length_array;
 
 /// Every rule of the pack.
 #[must_use]
@@ -532,6 +548,22 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(null_as_integer::NullAsInteger::new()),
         Box::new(void_pointer_arithmetic::VoidPointerArithmetic::new()),
         Box::new(mixed_logical_operators::MixedLogicalOperators::new()),
+        Box::new(several_declarators::SeveralDeclarators::new()),
+        Box::new(function_declared_in_block::FunctionDeclaredInBlock::new()),
+        Box::new(extern_in_block::ExternInBlock::new()),
+        Box::new(extern_declaration_in_source::ExternDeclarationInSource::new()),
+        Box::new(inline_without_storage_class::InlineWithoutStorageClass::new()),
+        Box::new(uninitialized_const_local::UninitializedConstLocal::new()),
+        Box::new(typedef_hides_pointer::TypedefHidesPointer::new()),
+        Box::new(plain_int_bit_field::PlainIntBitField::new()),
+        Box::new(bit_field_of_narrow_type::BitFieldOfNarrowType::new()),
+        Box::new(zero_length_array::ZeroLengthArray::new()),
+        Box::new(one_element_trailing_array::OneElementTrailingArray::new()),
+        Box::new(enum_partly_initialized::EnumPartlyInitialized::new()),
+        Box::new(enumerator_value_repeated::EnumeratorValueRepeated::new()),
+        Box::new(array_parameter_with_size::ArrayParameterWithSize::new()),
+        Box::new(deep_pointer_nesting::DeepPointerNesting::new()),
+        Box::new(auto_storage_class::AutoStorageClass::new()),
     ]
 }
 
