@@ -12,7 +12,7 @@ use tx0_diagnostics::{AgentReport, Finding, Summary};
 use tx0_json::Value;
 
 use crate::check::{Tree, checker};
-use crate::{Context, Error, State, Target, changes, last};
+use crate::{Context, Error, State, Target, changes, last, timed};
 
 /// Findings a hook shows at most; the summary counts the rest.
 const HOOK_LIMIT: usize = 20;
@@ -119,8 +119,9 @@ pub(crate) fn hook(
     }
     let tree = Tree::open(&target.root, &rules, context, None)?;
     let checked = tree.check(&scope)?;
-    last::save(&State::for_root(&tree.root, context).last, &checked);
-    let base = changes::at_head(&tree, &scope);
+    let state = State::for_root(&tree.root, context);
+    timed(context, "save last run", || last::save(&state.last, &checked));
+    let base = timed(context, "check at HEAD", || changes::at_head(&tree, &scope));
     let new: Vec<usize> = (0..checked.all.len()).filter(|&i| base.is_new(&checked.all[i])).collect();
     if new.is_empty() {
         return Ok(());
