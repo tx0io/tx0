@@ -16,8 +16,16 @@
 //! Every call works on the current state of the files; the checker stays in memory between
 //! calls, and unchanged files come from the cache, so an agent can call `check` after every
 //! edit.
+//!
+//! Between calls the server keeps the index of the tree in memory and, where the system
+//! can, learns from change notifications which files changed, so a call looks at those
+//! files only instead of the whole tree. Analyses stay in the checker's memory; the cache on
+//! disk is opened only when many files have no analysis in memory, as on the first call or
+//! after switching branches, because opening it costs more than analysing a few files. The
+//! contents of files with findings are kept, up to a budget, while they do not change.
 
-use std::collections::BTreeMap;
+use std::cell::RefCell;
+use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write as _;
 use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
@@ -25,18 +33,25 @@ use std::sync::Mutex;
 use std::thread::JoinHandle;
 
 use tx0_check::Checker;
+use tx0_config::Config;
 use tx0_diagnostics::{
     AgentReport, Finding, LineIndex, Severity, SourceTexts, Sources, Status, Summary, edit_hunks, finding_ids,
 };
+use tx0_fingerprint::Fingerprint;
+use tx0_index::{Entry, Index, Options as IndexOptions, Scope};
 use tx0_json::{Number, Value};
 use tx0_rpc::{Error as RpcError, LineReader, Message, codes, write_line_framed};
+use tx0_sys::watch::{Event, Watcher};
 
 use crate::certainty::{self, Certainty};
-use crate::check::{Tree, server_checker};
+use crate::check::{Checked, Tree, server_checker};
 use crate::introduced::{self, Introduced};
 use crate::report::{Format, Options, Since};
 use crate::session::{FileBase, Session, Source};
-use crate::{Context, Error, State, Target};
+use crate::{Context, Error, State, Target, watch_below, within};
+
+/// Files without an analysis in memory above which a call opens the cache on disk.
+const UNSEEN_FOR_STORE: usize = 16;
 
 const PROTOCOL_VERSIONS: [&str; 3] = ["2025-06-18", "2025-03-26", "2024-11-05"];
 
@@ -57,15 +72,22 @@ pub fn serve(
     input: impl BufRead,
     output: &mut dyn Write,
 ) -> Result<(), Error> {
-    let root = std::fs::canonicalize(root).map_err(|e| Error::Io(root.to_owned(), e))?;
+    let root = tx0_sys::path::canonicalize(root).map_err(|e| Error::Io(root.to_owned(), e))?;
     let io = |e| Error::Io(PathBuf::from("<mcp>"), e);
     let state = State::for_root(&root, context);
     let started =
         std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos());
     let session = Session::open(&state, &format!("mcp {} {started}", std::process::id()));
     let snapshot = start_snapshot(&root, context, &session);
-    let server =
-        Server { root, context, checker: server_checker(), session, snapshot: Mutex::new(Some(snapshot)) };
+    let server = Server {
+        root,
+        context,
+        checker: server_checker(),
+        live: RefCell::new(None),
+        seen: RefCell::default(),
+        session,
+        snapshot: Mutex::new(Some(snapshot)),
+    };
     let mut reader = LineReader::new(input);
     while let Some(line) = reader.read().map_err(io)? {
         let started = std::time::Instant::now();
@@ -92,36 +114,26 @@ struct Server<'a> {
     session: Session,
     /// The recording of the session's start, until a tool waits for it.
     snapshot: Mutex<Option<JoinHandle<()>>>,
+    /// The index kept current between calls, from the first call on.
+    live: RefCell<Option<Live>>,
+    seen: RefCell<Seen>,
 }
 
-/// Records the commit the tree is at and the bases of the files that are changed already,
-/// in a thread of its own.
-fn start_snapshot(root: &Path, context: &Context, session: &Session) -> JoinHandle<()> {
-    let (root, context, session) = (root.to_owned(), context.clone(), session.clone());
-    std::thread::spawn(move || {
-        let Ok(head) = crate::changes::head(&root) else { return };
-        session.set_head(&head);
-        let Ok(changed) =
-            crate::changes::Pending::start(&root, &head, true).and_then(crate::changes::Pending::finish)
-        else {
-            return;
-        };
-        let checker = crate::check::checker();
-        let Ok(tree) = Tree::open(&root, &checker, &context, None) else { return };
-        let handled = changed.all().iter().filter(|p| checker.packs().iter().any(|pack| pack.handles(p)));
-        for path in handled.take(SNAPSHOT_LIMIT) {
-            let base = match std::fs::read(root.join(path)) {
-                Ok(bytes) => {
-                    let text = String::from_utf8_lossy(&bytes);
-                    let report = tree.check_text(path, &text);
-                    FileBase::of(tx0_check::content_fingerprint(&bytes), Source::Before, report.as_ref())
-                }
-                Err(_) => FileBase::absent(),
-            };
-            session.put(path, base);
-        }
-        tree.sync();
-    })
+/// The index of the tree in memory, and how it learns about changes.
+struct Live {
+    index: Index,
+    scope: Scope,
+    state: State,
+    /// `None` where the system cannot watch the tree: then every call refreshes all of it.
+    watcher: Option<Watcher>,
+}
+
+/// What the checker holds in memory: the content of each file it analysed, under the
+/// configuration it analysed them with.
+#[derive(Default)]
+struct Seen {
+    config: Option<Config>,
+    files: HashMap<String, Fingerprint>,
 }
 
 /// What a tool returns: text for the model and, for some tools, structured content.
@@ -225,6 +237,108 @@ impl Server<'_> {
 
     fn tree(&self) -> Result<Tree<'_>, String> {
         Tree::open(&self.root, &self.checker, self.context, None).map_err(|e| describe(&e))
+    }
+
+    /// The tree without the cache on disk, for calls whose analyses are in memory or that
+    /// need the configuration only.
+    fn tree_in_memory(&self) -> Result<Tree<'_>, String> {
+        Tree::open_in_memory(&self.root, &self.checker, self.context, None).map_err(|e| describe(&e))
+    }
+
+    /// Brings the index in memory up to date: on the first call by reading the tree, later
+    /// with the files the system reported as changed.
+    fn refresh(&self, live: &mut Option<Live>) -> Result<(), String> {
+        let io = |e: std::io::Error| format!("{}: {e}", self.root.display());
+        let options = IndexOptions::default();
+        let Some(current) = live else {
+            let state = State::for_root(&self.root, self.context);
+            let mut scope = Scope::new(&self.root, options);
+            // Watched before the tree is read, so that no change in between is missed.
+            let watcher = Watcher::new(&self.root)
+                .ok()
+                .and_then(|mut watcher| watch_below(&mut watcher, &mut scope, "").ok().map(|()| watcher));
+            let mut index = state.load();
+            let changes = index.refresh_with(&self.root, &state.probe, options).map_err(io)?;
+            if !changes.is_empty() || changes.read > 0 {
+                state.save(&index).map_err(|e| describe(&e))?;
+            }
+            *live = Some(Live { index, scope, state, watcher });
+            return Ok(());
+        };
+        let events = current.watcher.as_mut().and_then(|watcher| watcher.pending().ok());
+        let changes = match events {
+            Some(events) if events.is_empty() => return Ok(()),
+            Some(events)
+                if !events.iter().any(|event| match event {
+                    Event::Rescan => true,
+                    Event::Changed { path, is_dir } => {
+                        *is_dir || path.rsplit('/').next() == Some(".gitignore")
+                    }
+                }) =>
+            {
+                let paths: Vec<String> = events
+                    .into_iter()
+                    .filter_map(|event| match event {
+                        Event::Changed { path, .. } => Some(path),
+                        Event::Rescan => None,
+                    })
+                    .collect();
+                current.index.refresh_paths(&mut current.scope, &paths).map_err(io)?
+            }
+            events => {
+                // New directories, moved trees, changed ignore rules, or no watcher: look at
+                // everything again.
+                if events.is_some() {
+                    current.scope = Scope::new(&self.root, options);
+                    if let Some(watcher) = &mut current.watcher {
+                        let _ = watch_below(watcher, &mut current.scope, "");
+                    }
+                }
+                current.index.refresh_with(&self.root, &current.state.probe, options).map_err(io)?
+            }
+        };
+        if !changes.is_empty() || changes.read > 0 {
+            current.state.save(&current.index).map_err(|e| describe(&e))?;
+        }
+        Ok(())
+    }
+
+    /// Checks the files within `scope` (all for an empty scope) as `tx0 check` does, from the
+    /// index in memory.
+    fn checked(&self, scope: Vec<String>) -> Result<(Tree<'_>, Checked), String> {
+        let mut live = self.live.borrow_mut();
+        self.refresh(&mut live)?;
+        let index = &live.as_ref().expect("refreshed above").index;
+        let scoped: Vec<Entry>;
+        let files = if scope.is_empty() {
+            index.entries()
+        } else {
+            scoped = index.entries().iter().filter(|e| within(&scope, &e.path)).cloned().collect();
+            &scoped
+        };
+        let mut seen = self.seen.borrow_mut();
+        let mut tree = self.tree_in_memory()?;
+        if seen.config.as_ref() != Some(&tree.config) {
+            seen.files.clear();
+            seen.config = Some(tree.config.clone());
+        }
+        let unseen = files.iter().filter(|e| seen.files.get(&e.path) != Some(&e.content)).count();
+        if unseen > UNSEEN_FOR_STORE {
+            tree = self.tree()?;
+        }
+        let mut report =
+            self.checker.check(&tree.request(files)).map_err(|e| format!("{}: {e}", self.root.display()))?;
+        report.findings.extend(
+            crate::quality::duplicate_findings(&tree, index.entries(), &scope).map_err(|e| describe(&e))?,
+        );
+        tx0_diagnostics::sort_findings(&mut report.findings);
+        tree.sync();
+        seen.files.extend(files.iter().map(|e| (e.path.clone(), e.content)));
+        let mut all = report.findings.clone();
+        all.extend(report.problems.iter().cloned());
+        tx0_diagnostics::sort_findings(&mut all);
+        let checked = tree.checked(report, all, scope);
+        Ok((tree, checked))
     }
 
     /// A path of the tree from a tool argument: relative to the root, or absolute within it.
@@ -416,9 +530,13 @@ impl Server<'_> {
             tier: None,
             max: args.integer("max_findings")?,
         };
-        let tree = self.tree()?;
-        let target = Target { root: self.root.clone(), scope };
-        let checked = crate::report::check(&tree, &target.scope, &options).map_err(|e| describe(&e))?;
+        let (tree, checked) = if options.since.is_some() {
+            let tree = self.tree()?;
+            let checked = crate::report::check(&tree, &scope, &options).map_err(|e| describe(&e))?;
+            (tree, checked)
+        } else {
+            self.checked(scope)?
+        };
         let outcome = crate::report::select(&tree, &checked, &options).map_err(|e| describe(&e))?;
         let report = crate::report::render(&tree, &checked, &outcome, Format::Agent);
         let shown: Vec<&Finding> = outcome.shown.iter().map(|&i| &checked.all[i]).collect();
@@ -446,7 +564,8 @@ impl Server<'_> {
     fn check_text(&self, args: &Args<'_>) -> Result<Reply, String> {
         let path = self.relative(&args.required("path")?)?;
         let content = args.required("text")?;
-        let tree = self.tree()?;
+        // Unsaved content is new to the cache on disk; repeated content is in memory.
+        let tree = self.tree_in_memory()?;
         let Some(report) = tree.check_text(&path, &content) else {
             let summary = Summary::default();
             return Ok(Reply {
@@ -551,7 +670,10 @@ impl Server<'_> {
                 let mut card = crate::explain::rule_card(&self.checker, &rule).map_err(|e| describe(&e))?;
                 if let Some(path) = path {
                     let path = self.relative(&path)?;
-                    card.push_str(&crate::check::why(&self.root, &rule, &path).map_err(|e| describe(&e))?);
+                    card.push_str(
+                        &crate::check::why_with(&self.checker, &self.root, &rule, &path)
+                            .map_err(|e| describe(&e))?,
+                    );
                 }
                 Ok(Reply::text(card))
             }
@@ -590,7 +712,7 @@ impl Server<'_> {
 
     fn rules(&self, args: &Args<'_>) -> Result<Reply, String> {
         let path = args.string("path")?.map(|p| self.relative(&p)).transpose()?;
-        crate::check::rules_listing(&self.root, path.as_deref(), true)
+        crate::check::rules_listing_with(&self.checker, &self.root, path.as_deref(), true)
             .map(Reply::text)
             .map_err(|e| describe(&e))
     }
@@ -638,7 +760,7 @@ impl Server<'_> {
     }
 
     fn status(&self) -> Result<Reply, String> {
-        let tree = self.tree()?;
+        let tree = self.tree_in_memory()?;
         let state = State::for_root(&self.root, self.context);
         let last = crate::last::load(&state.last);
         let count =
@@ -1024,3 +1146,33 @@ const REPORT_OUTPUT: &str = r#"{"type":"object","properties":{
 "fixed":{"type":"array","items":{"type":"object"}}},"required":["summary","findings"]}"#;
 
 const FIX_OUTPUT: &str = r#"{"type":"object","properties":{"applied":{"type":"boolean"},"fixes":{"type":"integer"},"files":{"type":"array","items":{"type":"object","properties":{"path":{"type":"string"},"fixes":{"type":"integer"}}}},"ids":{"type":"array","items":{"type":"string"}},"skipped":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"reason":{"type":"string"}}}},"diff":{"type":"string"}},"required":["applied","fixes","files","ids","skipped","diff"]}"#;
+
+/// Records the commit the tree is at and the bases of the files that are changed already,
+/// in a thread of its own.
+fn start_snapshot(root: &Path, context: &Context, session: &Session) -> JoinHandle<()> {
+    let (root, context, session) = (root.to_owned(), context.clone(), session.clone());
+    std::thread::spawn(move || {
+        let Ok(head) = crate::changes::head(&root) else { return };
+        session.set_head(&head);
+        let Ok(changed) =
+            crate::changes::Pending::start(&root, &head, true).and_then(crate::changes::Pending::finish)
+        else {
+            return;
+        };
+        let checker = crate::check::checker();
+        let Ok(tree) = Tree::open(&root, &checker, &context, None) else { return };
+        let handled = changed.all().iter().filter(|p| checker.packs().iter().any(|pack| pack.handles(p)));
+        for path in handled.take(SNAPSHOT_LIMIT) {
+            let base = match std::fs::read(root.join(path)) {
+                Ok(bytes) => {
+                    let text = String::from_utf8_lossy(&bytes);
+                    let report = tree.check_text(path, &text);
+                    FileBase::of(tx0_check::content_fingerprint(&bytes), Source::Before, report.as_ref())
+                }
+                Err(_) => FileBase::absent(),
+            };
+            session.put(path, base);
+        }
+        tree.sync();
+    })
+}

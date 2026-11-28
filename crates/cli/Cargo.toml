@@ -29,7 +29,10 @@ tx0-rpc.workspace = true
 tx0-rule.workspace = true
 tx0-sys.workspace = true
 tx0-syntax.workspace = true
+tx0-toml.workspace = true
 tx0-tui.workspace = true
+crossterm.workspace = true
+ratatui.workspace = true
 
 [dev-dependencies]
 tx0-sys.workspace = true

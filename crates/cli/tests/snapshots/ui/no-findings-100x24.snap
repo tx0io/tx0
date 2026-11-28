@@ -1,24 +1,24 @@
- tx0  shop  no findings                            Checked 2 files in 4.4 ms · watching for changes
- [o] Group: files ▾  [L] Level: all ▾  [d] Show: all findings ▾  [t] Tier: strict ▾  [/] Search
-╭ Files ──────────────────────────────── 0 ─╮╭ Selected finding ───────────────────────────────────╮
-│ No findings.                              ││ When tx0 finds something, it is explained here:     │
-│ tx0 is watching your files; save a change ││ where it is, why it matters and how to fix it.      │
-│ to check again.                           ││                                                     │
-│                                           ││                                                     │
-│                                           ││                                                     │
-│                                           ││                                                     │
-│                                           ││                                                     │
-│                                           ││                                                     │
-│                                           ││                                                     │
-│                                           ││                                                     │
-│                                           ││                                                     │
-│                                           ││                                                     │
-│                                           ││                                                     │
-│                                           ││                                                     │
-│                                           ││                                                     │
-│                                           ││                                                     │
-│                                           ││                                                     │
-│                                           ││                                                     │
-│                                           ││                                                     │
-╰───────────────────────────────────────────╯╰─────────────────────────────────────────────────────╯
- [r] Check again                                                [:] All actions  [?] Keys  [q] Quit
+ tx0  shop tier strict  ·   0 findings in 0 files                                        ● watching
+ <enter> open <tab> pane   <F> fixable  <t> tier     <g> go to    <r> recheck  <q> quit
+ <1-4> area   <d> new only <L> level    <:> command  <,> settings <?> help
+╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│  No findings.                                                                                    │
+│                                                                                                  │
+│  tx0 is watching your files; a finding shows up here as soon as a file with one is saved.        │
+│  Tier strict ran; t tries a stricter one for this session, , opens the settings.                 │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+ Overview

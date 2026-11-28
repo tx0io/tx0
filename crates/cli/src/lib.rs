@@ -5,7 +5,7 @@
 
 use std::fmt;
 use std::fs;
-use std::io::{self, Write};
+use std::io::{self, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -15,6 +15,7 @@ mod certainty;
 mod changes;
 mod check;
 mod clients;
+pub mod console;
 mod coverage;
 pub mod daemon;
 mod explain;
@@ -22,9 +23,11 @@ mod fix;
 mod gate;
 mod introduced;
 mod last;
+mod live;
 pub mod lsp;
 pub mod mcp;
 mod newcode;
+mod progress;
 mod quality;
 mod report;
 mod reuse;
@@ -108,7 +111,10 @@ commands:
   tree [PATH] [--depth N]
                          show the fingerprints of PATH and its directories
   diff A B               list the files that differ between two directories
-  watch [PATH]           keep the index of PATH current and show changes as they happen
+  watch [PATH]           keep the findings of PATH current and show changes as they happen;
+                         in a terminal, keys act on them (q quit, r recheck, c clear,
+                         f fix safe, o open in $EDITOR, u switch to tx0 ui)
+    --live               show all current findings on the whole screen
   ui [PATH...]           browse the findings in the terminal and act on them; they follow
                          the files as they change (`tx0 ui --help` lists the keys)
     --tier T             use tier T instead of the one in tx0.toml
@@ -129,6 +135,8 @@ commands:
 options:
   --timings              print how long each step took, on standard error
   --no-cache             analyse every file again, without reading or storing analyses
+  --color WHEN           auto (default), always or never; auto uses colors and a line of
+                         progress in a terminal, and follows NO_COLOR and CLICOLOR_FORCE
 
 environment: TX0_CACHE is the cache directory, TX0_CACHE_BUDGET its size (default 20G).
 
@@ -147,6 +155,8 @@ pub struct Context {
     pub timings: bool,
     /// The date suppressions are measured against.
     pub today: Date,
+    /// What the terminal can show; the default is no terminal, and plain output.
+    pub console: console::Console,
 }
 
 #[derive(Debug)]
@@ -244,7 +254,12 @@ pub fn run(args: &[String], context: &Context, out: &mut dyn Write) -> Result<()
     let mut args: Vec<&str> = args.iter().map(String::as_str).collect();
     let timings = take_flag(&mut args, "--timings") || context.timings;
     let no_cache = take_flag(&mut args, "--no-cache") || context.no_cache;
-    let context = Context { no_cache, timings, ..context.clone() };
+    let mut context = Context { no_cache, timings, ..context.clone() };
+    if let Some(name) = take_text(&mut args, "--color")? {
+        context.console.choice = console::ColorChoice::parse(name).ok_or_else(|| {
+            Error::Usage(format!("unknown color choice `{name}`, expected auto, always or never"))
+        })?;
+    }
     let start = Instant::now();
     let result = command(&args, &context, out);
     if timings {
@@ -360,8 +375,10 @@ fn command(args: &[&str], context: &Context, out: &mut dyn Write) -> Result<(), 
             write(out.write_all(ui::HELP.as_bytes()))
         }
         ["ui", rest @ ..] => ui_command(rest, &context),
-        ["watch", rest @ ..] => watch(&one_path(rest)?, &context, out, None),
-        ["lsp", rest @ ..] => lsp::serve(&canonical(&one_path(rest)?)?, &context, io::stdin().lock(), out),
+        ["watch", rest @ ..] => watch_command(rest, &context, out),
+        ["lsp", rest @ ..] => {
+            lsp::serve(&canonical(&one_path(rest)?)?, &context, BufReader::new(io::stdin()), out)
+        }
         ["mcp", rest @ ..] => mcp::serve(&mcp_root(rest)?, &context, io::stdin().lock(), out),
         ["cache", rest @ ..] => cache(rest, &context, out),
         ["daemon", rest @ ..] => daemon_command(rest, &context),
@@ -382,6 +399,18 @@ fn suppress_command(rest: &[&str], context: &Context, out: &mut dyn Write) -> Re
     };
     let target = Target::find(&[], root)?;
     suppress::run(&target, id, reason, until, context, out)
+}
+
+/// `tx0 watch [--live]`: the views with keys in a terminal, else the log of index changes.
+fn watch_command(rest: &[&str], context: &Context, out: &mut dyn Write) -> Result<(), Error> {
+    let mut rest = rest.to_vec();
+    let live = take_flag(&mut rest, "--live");
+    let path = one_path(&rest)?;
+    if context.console.interactive() {
+        live::run(&path, live, context)
+    } else {
+        watch(&path, context, out, None)
+    }
 }
 
 /// `tx0 hook [--before] [--block C] [--budget N] [--root DIR] [FILE...]`.
@@ -677,8 +706,21 @@ impl State {
     /// Writes the index through a file of its own, so processes saving at once do not take
     /// each other's files away.
     pub(crate) fn save(&self, index: &Index) -> Result<(), Error> {
-        atomic::replace(&self.index, &index.encode(), false).map_err(|e| Error::Io(self.index.clone(), e))
+        write_index(&self.index, &index.encode())
     }
+
+    /// Writes the index on a thread of its own and returns the thread, so that a large
+    /// index being written holds up nothing else.
+    pub(crate) fn save_in_background(&self, index: &Index) -> std::thread::JoinHandle<Result<(), Error>> {
+        let (path, bytes) = (self.index.clone(), index.encode());
+        std::thread::spawn(move || write_index(&path, &bytes))
+    }
+}
+
+/// Replaces the index file through a file of its own, so readers see the old or the new and
+/// processes saving at once do not take each other's files away.
+fn write_index(path: &Path, bytes: &[u8]) -> Result<(), Error> {
+    atomic::replace(path, bytes, false).map_err(|e| Error::Io(path.to_owned(), e))
 }
 
 /// Whether the file `name` can be written in `dir`, which is created if need be. The file
@@ -702,8 +744,8 @@ fn same_device(_: &Path, _: &Path) -> bool {
     false
 }
 
-fn canonical(path: &Path) -> Result<PathBuf, Error> {
-    fs::canonicalize(path).map_err(|e| Error::Io(path.to_owned(), e))
+pub(crate) fn canonical(path: &Path) -> Result<PathBuf, Error> {
+    tx0_sys::path::canonicalize(path).map_err(|e| Error::Io(path.to_owned(), e))
 }
 
 pub(crate) fn refreshed(root: &Path, context: &Context) -> Result<(Index, Changes), Error> {
@@ -809,8 +851,24 @@ pub fn watch(
     tx0_sys::heap::release_free_memory();
 
     let mut remaining = batches;
+    // The index is written when the changes pause, on a thread of its own, so a burst of
+    // saves is answered at once and writing a large index never holds up the next change.
+    let mut unsaved = false;
+    let mut saving: Option<std::thread::JoinHandle<Result<(), Error>>> = None;
+    let finish = |saving: Option<std::thread::JoinHandle<Result<(), Error>>>| {
+        saving.map_or(Ok(()), |thread| thread.join().unwrap_or(Ok(())))
+    };
     while remaining != Some(0) {
-        let events = watcher.wait().map_err(io_error)?;
+        let events = if unsaved { watcher.wait_for(QUIET) } else { watcher.wait() }.map_err(io_error)?;
+        if events.is_empty() {
+            if unsaved {
+                finish(saving.take())?;
+                saving = Some(state.save_in_background(&index));
+                unsaved = false;
+                tx0_sys::heap::release_free_memory();
+            }
+            continue;
+        }
         let start = Instant::now();
         let changes =
             apply_events(&mut watcher, &mut scope, &mut index, &root, &state.probe, options, events)
@@ -826,9 +884,12 @@ pub fn watch(
         }
         writeln!(out, "  index updated in {:.2} ms", elapsed.as_secs_f64() * 1000.0).map_err(output)?;
         out.flush().map_err(output)?;
-        let _ = state.save(&index);
-        tx0_sys::heap::release_free_memory();
+        unsaved = true;
         remaining = remaining.map(|n| n - 1);
+    }
+    finish(saving)?;
+    if unsaved {
+        state.save(&index)?;
     }
     Ok(())
 }
@@ -864,6 +925,9 @@ pub(crate) fn apply_events(
         .collect();
     index.refresh_paths(scope, &paths)
 }
+
+/// How long `tx0 watch` waits for more changes before it writes the index.
+const QUIET: std::time::Duration = std::time::Duration::from_millis(150);
 
 /// Watches `dir` and every directory below it that belongs to the tree.
 pub(crate) fn watch_below(watcher: &mut Watcher, scope: &mut Scope, dir: &str) -> io::Result<()> {
@@ -924,7 +988,7 @@ fn init(root: &Path, out: &mut dyn Write) -> Result<(), Error> {
     }
     write!(
         out,
-        "\nnext:\n  tx0 check                  check the tree\n  tx0 check --since main     only findings that are new since main\n\neditors: run `tx0 lsp` as the language server\nagents:  add `tx0 mcp` as a tool server, for example `claude mcp add tx0 -- tx0 mcp`;\n         `tx0 init --agents` prints hooks and configuration for more clients\n"
+        "\nnext:\n  tx0 check                  check the tree\n  tx0 check --since main     only findings that are new since main\n\neditors: run `tx0 lsp` as the language server\nagents:  add `tx0 mcp` as a tool server, for example `claude mcp add tx0 -- tx0 mcp`;\n         `tx0 init --agents` configures the coding agents it finds\n"
     )
     .map_err(output)
 }

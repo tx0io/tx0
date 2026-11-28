@@ -1,0 +1,36 @@
+ tx0  shop tier strict  · ▲ 3  3 findings in 2 files · 1 new                      Checked 2 files in 4.4 ms  ● watching for changes
+ <esc> back           <f> apply fix        <e> editor           <y> copy id          <g> go to            <?> help
+ <n N> next, previous <s> suppress         <a> actions          <:> command          <,> settings         <q> quit
+╭ p.go  1 of 2 in the file ────────────────────────────────────────────────────────────╮╭ Rule ────────────────────────────────────╮
+│  1 │ package p                                                                       ││ Redundant break                          │
+│  2 │                                                                                 ││ go:redundant-break · Maintainability ·   │
+│  3 │ func f(x int, ok bool) int {                                                    ││ tier strict · warning                    │
+│  4 │     switch x {                                                                  ││                                          │
+│  5 │     case 1:                                                                     ││ What it finds                            │
+│  6 │         x++                                                                     ││ A `break` ends a case that would end     │
+│  7 ▲         break                                                                   ││ anyway.                                  │
+│    │         ^^^^^ ▲ this `break` is redundant: a case ends by itself                ││                                          │
+│    │ fix (safe): remove the `break`                                                  ││ Why it matters                           │
+│    -         break                                                                   ││ A matter of consistent style; the code   │
+│  8 │     }                                                                           ││ works either way. Some teams turn this   │
+│  9 ▲     if ok == true {   ▲ the comparison with `true` can be left out              ││ check off.                               │
+│ 10 │         return 1                                                                ││                                          │
+│ 11 │     }                                                                           ││ style                                    │
+│ 12 │     return x                                                                    ││                                          │
+│ 13 │ }                                                                               ││ This finding                             │
+│ 14 │                                                                                 ││ ▲ Warning · id CHSTR2TCF                 │
+│                                                                                      ││ Safe automatic fix: it does not change   │
+│                                                                                      ││ what the code does.                      │
+│                                                                                      ││                                          │
+│                                                                                      ││ a for more: turn the rule off here,      │
+│                                                                                      ││ lower its level.                         │
+│                                                                                      ││                                          │
+│                                                                                      ││                                          │
+│                                                                                      ││                                          │
+│                                                                                      ││                                          │
+│                                                                                      ││                                          │
+│                                                                                      ││                                          │
+│                                                                                      ││                                          │
+│                                                                                      ││                                          │
+╰──────────────────────────────────────────────────────────────────────────────────────╯╰──────────────────────────────────────────╯
+ Overview › Maintainability › p.go › p.go:7

@@ -27,6 +27,9 @@
 //!
 //! `cargo xtask pgo [--target TRIPLE] [--train DIR]...` builds `tx0` with profile-guided
 //! optimization, trained on the source samples in this repository.
+//!
+//! `cargo xtask bench warm <dir>` times `tx0 check` with nothing changed, on any system.
+//!
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -38,10 +41,13 @@ mod budgets;
 mod corpus;
 mod docs;
 mod hookbench;
+mod measure;
 mod pgo;
 mod release;
 mod samples;
+mod tools;
 mod unicode;
+mod warm;
 
 fn main() -> ExitCode {
     let root =
@@ -60,6 +66,8 @@ const USAGE: &str = "usage: cargo xtask policy | cargo xtask docs [--check] | ca
                      cargo xtask bench check [--binary PATH]... [--tier T]... [--runs N] DIR... | \
                      cargo xtask bench hook [--binary PATH] [--runs N] DIR[=FILE]... | \
                      cargo xtask bench rules [--jobs N] [--top N] [--out FILE] [--budget PERCENT] DIR... | \
+                     cargo xtask bench warm DIR [--runs N] [--budget-ms MS] | \
+                     cargo xtask bench tools [--runs N] [--only CASE|TOOL,...] [--tx0 PATH] | \
                      cargo xtask unicode <dir> | \
                      cargo xtask pgo [--target TRIPLE] [--train DIR]...";
 
@@ -79,7 +87,14 @@ fn rule_costs(root: &Path, args: &[String]) -> Vec<String> {
 fn run(root: &Path, args: &[String]) -> Option<Vec<String>> {
     match args.split_first() {
         Some((command, [])) if command == "policy" => Some(policy(root)),
+        Some((command, rest)) if command == measure::HELPER => Some(measure::helper(rest)),
         Some((command, [version])) if command == "release" => Some(release::run(root, version)),
+        Some((command, [sub, rest @ ..])) if command == "bench" && sub == "warm" => {
+            Some(warm::run_check(root, rest))
+        }
+        Some((command, [sub, rest @ ..])) if command == "bench" && sub == "tools" => {
+            Some(tools::run_all(root, rest))
+        }
         Some((command, [dir])) if command == "unicode" => Some(unicode::run(root, Path::new(dir))),
         Some((command, rest)) if command == "pgo" => Some(pgo::run(root, rest)),
         Some((command, [])) if command == "bench" => Some(budgets::run(root)),

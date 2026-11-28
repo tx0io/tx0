@@ -140,6 +140,9 @@ pub(crate) fn hook(
             "tx0 check --changed --format agent",
         )
     });
+    if found.blocking() > 0 && context.console.progress() {
+        return Err(Error::Feedback(terminal_report(&checked, &found, context)));
+    }
     if found.blocking() > 0 {
         return Err(Error::Feedback(rendered.text));
     }
@@ -157,6 +160,30 @@ pub(crate) fn hook(
         }
         None => out.write_all(rendered.text.as_bytes()).map_err(io),
     }
+}
+
+/// The findings that block, as `tx0 check` draws them, for a person who ran the hook in a
+/// terminal.
+fn terminal_report(checked: &crate::check::Checked, found: &Introduced, context: &Context) -> String {
+    let console = &context.console;
+    let look = tx0_diagnostics::Look { color: console.stderr_color(), width: console.width(), links: None };
+    let mut text = String::new();
+    let _ = tx0_diagnostics::paint(
+        &mut text,
+        &look,
+        tx0_diagnostics::Paint::Bold,
+        "tx0 found new problems in the edited files",
+    );
+    text.push_str("\n\n");
+    let mut shown: Vec<usize> = found.items.iter().filter(|i| i.blocking).map(|i| i.index).collect();
+    shown.sort_unstable();
+    let refs: Vec<&tx0_diagnostics::Finding> = shown.iter().map(|&i| &checked.all[i]).collect();
+    let ids: Vec<&str> = shown.iter().map(|&i| checked.ids[i].as_str()).collect();
+    let _ = tx0_diagnostics::write_terminal(&mut text, &refs, &ids, &checked.sources(), &look);
+    let summary = tx0_diagnostics::Summary::of(refs.iter().copied());
+    let _ = crate::report::counts_line(&mut text, &look, &summary);
+    text.push('\n');
+    text
 }
 
 /// The input of a hook: the files given, or the hook's JSON on standard input.

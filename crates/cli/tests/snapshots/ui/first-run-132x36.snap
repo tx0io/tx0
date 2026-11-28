@@ -1,36 +1,36 @@
- tx0  shop  3 findings in 2 files: 3 warnings · 1 new                              Checked 2 files in 4.4 ms · watching for changes
- [o] Group: files ▾  [L] Level: all ▾  [d] Show: all findings ▾  [t] Tier: strict ▾  [/] Search
-╭ Files ────────────────── 2 ─╮╭ Findings in main.go ──────────── 1 ─╮╭ ▲ Warning: Self assignment ────────────────────────────────╮
-│ Files with findings. Pick   ││ ● error ▲ warning ◆ note + new      ││ `x` is assigned to itself.                                 │
-│ one to see them.            ││      5:2 ▲ self-assignment `x` is as││ Why it matters: The code probably does not do what it was  │
-│▌main.go                  1▲ ││                                     ││   meant to do. tx0 reports it by default.                  │
-│ p.go                   2▲ + ││                                     ││ Fix: No automatic fix. Change the code, or suppress the    │
-│                             ││                                     ││   finding with a reason.                                   │
-│                             ││                                     │╰────────────────────────────────────────────────────────────╯
-│                             ││                                     │╭ main.go, line 5 ──────────────────────────── id 40KHC6V09 ─╮
-│                             ││                                     ││   1 │package main                                          │
-│                             ││                                     ││   2 │                                                      │
-│                             ││                                     ││   3 │func main() {                                         │
-│                             ││                                     ││   4 │    x := 1                                            │
-│                   ╭ Welcome to tx0 ui ───────────────────────────────────────────────────────────────────────╮                   │
-│                   │                                                                                          │                   │
-│                   │  Left: files with findings. Middle: their findings. Right: the one you pick, explained.  │                   │
-│                   │  The buttons at the bottom act on it: click one, or press the key in brackets.           │                   │
-│                   │  Press : (or Ctrl-P) to find any action by name; ? lists all keys.                       │                   │
-│                   │                                                                                          │                   │
-│                   │  [Enter] Got it                                                                          │                   │
-│                   ╰──────────────────────────────────────────────────────────────────────────────────────────╯                   │
-│                             ││                                     │╰────────────────────────────────────────────────────────────╯
-│                             ││                                     │╭────────────────────────────────────────────────────────────╮
-│                             ││                                     ││  [1] Rule   [2] Fix: none   [3] Details                    │
-│                             ││                                     ││                                                            │
-│                             ││                                     ││ Self assignment                                            │
-│                             ││                                     ││ tx0/go:self-assignment · Go · warning                      │
-│                             ││                                     ││                                                            │
-│                             ││                                     ││ What it finds                                              │
-│                             ││                                     ││   A value is assigned to itself.                           │
-│                             ││                                     ││ Why it matters                                             │
-│                             ││                                     ││   The code probably does not do what it was meant to do.   │
-│                             ││                                     ││   tx0 reports it by default.                               │
-╰─────────────────────────────╯╰─────────────────────────────────────╯╰────────────────────────────────────────────────────────────╯
- [s] Suppress…  [e] Open in editor  [n] Next finding                                            [:] All actions  [?] Keys  [q] Quit
+ tx0  shop tier strict  · ▲ 3  3 findings in 2 files · 1 new                      Checked 2 files in 4.4 ms  ● watching for changes
+ <enter> open <tab> pane   <F> fixable  <t> tier     <g> go to    <r> recheck  <q> quit
+ <1-4> area   <d> new only <L> level    <:> command  <,> settings <?> help
+╭ ● Security ───────────────────╮╭ ● Reliability ────────────────╮╭ ● Maintainability ────────────╮╭ ● Performance ────────────────╮
+│ 0  nothing found              ││ 1                             ││ 2  +1 new                     ││ 0  nothing found              │
+│                               ││ ▲ 1                           ││ ▲ 2                           ││                               │
+│ ░░░░░░░░░░░░░░░░░░░░░░░░  0%  ││ ████████░░░░░░░░░░░░░░░░ 33%  ││ ████████████████░░░░░░░░ 66%  ││ ░░░░░░░░░░░░░░░░░░░░░░░░  0%  │
+│                               ││                               ││ 2 with a fix                  ││                               │
+╰ enter opens ─────────────── 1 ╯╭ Welcome to tx0 ui ─────────────────────────────────────────────╮╰──────────────────────────── 4 ╯
+╭ Since the baseline ────────────│ The overview counts what tx0 found by area. Open one and go    │────────────────────────────────╮
+│ 1 new · 2 known  ██████████░░░░│ down to a rule, a file and a finding; Esc goes back.           │                                │
+│ Total over the checks of this s│                                                                │                                │
+╰────────────────────────────────│  ↑↓ enter move and open                                        │────────────────────────────────╯
+╭ Top rules of 3 ────────────────│  esc      back one level                                       │────────────────────────────────╮
+│ ▲      1 go:self-assignment    │  :        commands, such as :security or :file                 │                     ██████████ │
+│ ▲      1 go:redundant-break    │  /        filter the list as you type                          │                     █████░░░░░ │
+│ ▲      1 go:bool-literal-compar│  g        go to: the areas, all files, all findings            │                                │
+│                                │  ?        every key; the bar at the top shows the ones that app│                                │
+│                                │                                                                │                                │
+│                                │ Press enter to start. This shows only once.                    │                                │
+│                                │                                                                │                                │
+│                                │                                                                │                                │
+│                                ╰────────────────────────────────────────────────────────────────╯                                │
+│                                                                ││                                                                │
+│                                                                ││                                                                │
+│                                                                ││                                                                │
+│                                                                ││                                                                │
+│                                                                ││                                                                │
+│                                                                ││                                                                │
+│                                                                ││                                                                │
+│                                                                ││                                                                │
+│                                                                ││                                                                │
+│                                                                ││                                                                │
+│                                                                ││                                                                │
+╰────────────────────────────────────────────────────────────────╯╰────────────────────────────────────────────────────────────────╯
+ Overview

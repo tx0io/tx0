@@ -1,377 +1,596 @@
-//! The findings as the interface shows them: grouped into rows, filtered, searched, and
-//! with a selection that stays on the same finding when the findings change.
+//! The findings as the interface sees them: each with its quality area, rule, file and
+//! language as small numbers, so that counting and grouping a hundred thousand findings
+//! takes a pass over an array; the filters that apply everywhere; the totals the overview
+//! shows; and searches that narrow a long list in slices of a few milliseconds.
 
 use std::collections::HashMap;
 use std::time::Instant;
 
-use tx0_config::Tier;
-use tx0_diagnostics::{Finding, Severity};
-use tx0_tui::widgets::ListState;
+use tx0_config::{Area, Tier};
+use tx0_diagnostics::{Applicability, Finding, Severity};
 
-/// A finding with what the interface needs to show and group it.
+/// Names interned as small numbers: rules, files and languages.
+#[derive(Debug, Default)]
+pub(crate) struct Names {
+    names: Vec<String>,
+    index: HashMap<String, u32>,
+}
+
+impl Names {
+    pub(crate) fn intern(&mut self, name: &str) -> u32 {
+        if let Some(&i) = self.index.get(name) {
+            return i;
+        }
+        let i = u32::try_from(self.names.len()).unwrap_or(u32::MAX);
+        self.names.push(name.to_owned());
+        self.index.insert(name.to_owned(), i);
+        i
+    }
+
+    pub(crate) fn get(&self, name: &str) -> Option<u32> {
+        self.index.get(name).copied()
+    }
+
+    pub(crate) fn name(&self, i: u32) -> &str {
+        self.names.get(i as usize).map_or("", String::as_str)
+    }
+
+    pub(crate) fn len(&self) -> usize {
+        self.names.len()
+    }
+}
+
+/// A finding with what the interface needs to show, count and group it.
 #[derive(Clone, Debug)]
 pub(crate) struct Item {
     pub(crate) finding: Finding,
     pub(crate) id: String,
     /// Not in the baseline or the last recorded check.
     pub(crate) fresh: bool,
-    pub(crate) language: &'static str,
+    pub(crate) area: Area,
+    pub(crate) rule: u32,
+    pub(crate) file: u32,
+    pub(crate) language: u32,
     pub(crate) tier: Tier,
     /// When the finding appeared while the interface was open, for a brief highlight.
     pub(crate) appeared: Option<Instant>,
 }
 
-/// What the rows on the left are.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Group {
-    File,
+impl Item {
+    pub(crate) fn fix(&self) -> Option<Applicability> {
+        self.finding.fix.as_ref().map(|f| f.applicability)
+    }
+
+    /// Whether `tx0 fix` can apply the fix: safe ones at once, unsafe ones after asking.
+    pub(crate) fn fixable(&self) -> bool {
+        matches!(self.fix(), Some(Applicability::Safe | Applicability::Unsafe))
+    }
+}
+
+/// What counting, grouping and filtering need of a finding, in a few bytes, so that a pass
+/// over a hundred thousand of them stays in the processor's cache.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Facts {
+    pub(crate) rule: u32,
+    pub(crate) file: u32,
+    pub(crate) language: u32,
+    pub(crate) area: Area,
+    pub(crate) severity: Severity,
+    pub(crate) tier: Tier,
+    pub(crate) fresh: bool,
+    pub(crate) fix: Option<Applicability>,
+    /// Whether it appeared while the interface was open.
+    pub(crate) appeared: bool,
+}
+
+impl Facts {
+    fn of(item: &Item) -> Self {
+        Self {
+            rule: item.rule,
+            file: item.file,
+            language: item.language,
+            area: item.area,
+            severity: item.finding.severity,
+            tier: item.tier,
+            fresh: item.fresh,
+            fix: item.fix(),
+            appeared: item.appeared.is_some(),
+        }
+    }
+
+    pub(crate) fn fixable(&self) -> bool {
+        matches!(self.fix, Some(Applicability::Safe | Applicability::Unsafe))
+    }
+}
+
+/// What findings are grouped by.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(crate) enum Key {
+    Area,
     Rule,
+    File,
     Language,
     Level,
     Tier,
     Delta,
 }
 
-impl Group {
-    pub(crate) const ALL: [Self; 6] =
-        [Self::File, Self::Rule, Self::Language, Self::Level, Self::Tier, Self::Delta];
+impl Key {
+    /// The order `o` cycles through.
+    pub(crate) const ALL: [Self; 7] =
+        [Self::Rule, Self::File, Self::Area, Self::Language, Self::Level, Self::Tier, Self::Delta];
 
     pub(crate) fn next(self) -> Self {
-        let i = Self::ALL.iter().position(|g| *g == self).unwrap_or(0);
+        let i = Self::ALL.iter().position(|k| *k == self).unwrap_or(0);
         Self::ALL[(i + 1) % Self::ALL.len()]
     }
 
-    pub(crate) fn title(self) -> &'static str {
+    pub(crate) fn plural(self) -> &'static str {
         match self {
-            Self::File => "Files",
+            Self::Area => "Areas",
             Self::Rule => "Rules",
+            Self::File => "Files",
             Self::Language => "Languages",
             Self::Level => "Levels",
             Self::Tier => "Tiers",
-            Self::Delta => "New and existing",
+            Self::Delta => "New and known",
         }
     }
 
-    /// The key rows are sorted and merged by, borrowed from the item where it can be.
-    fn key(self, item: &Item) -> &str {
+    pub(crate) fn noun(self) -> &'static str {
         match self {
-            Self::File => &item.finding.path,
-            Self::Rule => &item.finding.rule,
+            Self::Area => "area",
+            Self::Rule => "rule",
+            Self::File => "file",
+            Self::Language => "language",
+            Self::Level => "level",
+            Self::Tier => "tier",
+            Self::Delta => "new",
+        }
+    }
+
+    pub(crate) fn parse(text: &str) -> Option<Self> {
+        Some(match text {
+            "area" | "areas" => Self::Area,
+            "rule" | "rules" => Self::Rule,
+            "file" | "files" => Self::File,
+            "language" | "languages" | "lang" => Self::Language,
+            "level" | "levels" | "severity" => Self::Level,
+            "tier" | "tiers" => Self::Tier,
+            "new" | "delta" => Self::Delta,
+            _ => return None,
+        })
+    }
+
+    fn value(self, item: &Facts) -> u32 {
+        match self {
+            Self::Area => area_index(item.area),
+            Self::Rule => item.rule,
+            Self::File => item.file,
             Self::Language => item.language,
-            Self::Level => match item.finding.severity {
-                Severity::Error => "0",
-                Severity::Warning => "1",
-                Severity::Note => "2",
-            },
-            Self::Tier => match item.tier {
-                Tier::Default => "0",
-                Tier::Recommended => "1",
-                Tier::Strict => "2",
-                Tier::All => "3",
-            },
-            Self::Delta => {
-                if item.fresh {
-                    "0"
-                } else {
-                    "1"
-                }
-            }
-        }
-    }
-
-    /// What a row shows for its findings.
-    fn label(self, item: &Item) -> String {
-        match self {
-            Self::File => item.finding.path.clone(),
-            Self::Rule => item.finding.rule.strip_prefix("tx0/").unwrap_or(&item.finding.rule).to_owned(),
-            Self::Language => item.language.to_owned(),
-            Self::Level => item.finding.severity.as_str().to_owned(),
-            Self::Tier => item.tier.as_str().to_owned(),
-            Self::Delta => if item.fresh { "new" } else { "existing" }.to_owned(),
+            Self::Level => item.severity as u32,
+            Self::Tier => tier_index(item.tier),
+            Self::Delta => u32::from(!item.fresh),
         }
     }
 }
 
-/// Which findings are shown.
+pub(crate) fn area_index(area: Area) -> u32 {
+    Area::ALL.iter().position(|a| *a == area).unwrap_or(0) as u32
+}
+
+fn tier_index(tier: Tier) -> u32 {
+    Tier::ALL.iter().position(|t| *t == tier).unwrap_or(0) as u32
+}
+
+/// Which findings a view is about: each part that is set must match.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Scope {
+    pub(crate) area: Option<Area>,
+    pub(crate) rule: Option<u32>,
+    pub(crate) file: Option<u32>,
+    pub(crate) language: Option<u32>,
+    pub(crate) level: Option<Severity>,
+    pub(crate) tier: Option<Tier>,
+    pub(crate) fresh: Option<bool>,
+}
+
+impl Scope {
+    pub(crate) fn admits(&self, item: &Facts) -> bool {
+        self.area.is_none_or(|a| a == item.area)
+            && self.rule.is_none_or(|r| r == item.rule)
+            && self.file.is_none_or(|f| f == item.file)
+            && self.language.is_none_or(|l| l == item.language)
+            && self.level.is_none_or(|l| l == item.severity)
+            && self.tier.is_none_or(|t| t == item.tier)
+            && self.fresh.is_none_or(|f| f == item.fresh)
+    }
+
+    /// The scope narrowed to one value of `key`.
+    pub(crate) fn with(&self, key: Key, value: u32) -> Self {
+        let mut scope = self.clone();
+        match key {
+            Key::Area => scope.area = Area::ALL.get(value as usize).copied(),
+            Key::Rule => scope.rule = Some(value),
+            Key::File => scope.file = Some(value),
+            Key::Language => scope.language = Some(value),
+            Key::Level => scope.level = severity_of(value),
+            Key::Tier => scope.tier = Tier::ALL.get(value as usize).copied(),
+            Key::Delta => scope.fresh = Some(value == 0),
+        }
+        scope
+    }
+
+    /// Whether the scope fixes `key` already, so grouping by it shows one row.
+    pub(crate) fn fixes(&self, key: Key) -> bool {
+        match key {
+            Key::Area => self.area.is_some() || self.rule.is_some(),
+            Key::Rule => self.rule.is_some(),
+            Key::File => self.file.is_some(),
+            Key::Language => self.language.is_some() || self.file.is_some(),
+            Key::Level => self.level.is_some(),
+            Key::Tier => self.tier.is_some() || self.rule.is_some(),
+            Key::Delta => self.fresh.is_some(),
+        }
+    }
+
+    /// The key to group by next when drilling down: rule, then file, then the findings.
+    pub(crate) fn next_key(&self) -> Option<Key> {
+        [Key::Rule, Key::File].into_iter().find(|k| !self.fixes(*k))
+    }
+}
+
+pub(crate) fn severity_of(value: u32) -> Option<Severity> {
+    match value {
+        0 => Some(Severity::Error),
+        1 => Some(Severity::Warning),
+        2 => Some(Severity::Note),
+        _ => None,
+    }
+}
+
+/// The filters that apply in every view.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Filters {
     /// The lowest level shown; all when `None`.
     pub(crate) level: Option<Severity>,
     pub(crate) only_new: bool,
-    /// Fuzzy search over the row labels.
-    pub(crate) query: String,
+    pub(crate) only_fixable: bool,
 }
 
 impl Filters {
-    fn admits(&self, item: &Item) -> bool {
-        self.level.is_none_or(|level| item.finding.severity <= level) && (!self.only_new || item.fresh)
+    pub(crate) fn admits(&self, item: &Facts) -> bool {
+        self.level.is_none_or(|level| item.severity <= level)
+            && (!self.only_new || item.fresh)
+            && (!self.only_fixable || item.fixable())
+    }
+
+    pub(crate) fn active(&self) -> bool {
+        self.level.is_some() || self.only_new || self.only_fixable
     }
 }
 
-/// Where the selection is: the row's key, the finding's id and its position in the row.
-pub(crate) type Anchor = (Option<String>, Option<String>, usize);
+/// Findings counted by level: errors, warnings, notes.
+pub(crate) type Counts = [usize; 3];
 
-/// A row on the left: a file, a rule or another group, with its findings.
+/// A row of a grouped list: one value of the key, with its counts.
 #[derive(Clone, Debug)]
-pub(crate) struct Row {
-    pub(crate) key: String,
-    pub(crate) label: String,
-    /// Errors, warnings and notes.
-    pub(crate) counts: [usize; 3],
+pub(crate) struct Group {
+    pub(crate) value: u32,
+    pub(crate) counts: Counts,
     pub(crate) fresh: usize,
-    /// Indices into the items, in output order.
-    pub(crate) items: Vec<u32>,
-    /// Byte positions of the label that the search matched.
-    pub(crate) matched: Vec<usize>,
+    pub(crate) fixable: usize,
+    /// The area most of its findings are in, for its color.
+    pub(crate) area: Area,
+    /// Whether a finding in it appeared a moment ago.
+    pub(crate) appeared: Option<Instant>,
 }
+
+impl Group {
+    pub(crate) fn total(&self) -> usize {
+        self.counts.iter().sum()
+    }
+}
+
+/// The totals the overview shows, over the findings that pass the filters.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Stats {
+    pub(crate) by_area: [Counts; 4],
+    pub(crate) fresh_by_area: [usize; 4],
+    pub(crate) fixable_by_area: [usize; 4],
+    pub(crate) total: usize,
+    pub(crate) counts: Counts,
+    pub(crate) fresh: usize,
+    pub(crate) safe_fixes: usize,
+    pub(crate) unsafe_fixes: usize,
+    pub(crate) files: usize,
+    pub(crate) rules: usize,
+    /// Findings that appeared while the interface was open.
+    pub(crate) appeared: usize,
+    pub(crate) top_rules: Vec<Group>,
+    pub(crate) top_files: Vec<Group>,
+    /// All findings, before the filters.
+    pub(crate) unfiltered: usize,
+}
+
+/// How many rows the overview's lists keep.
+const TOP: usize = 12;
 
 #[derive(Debug, Default)]
 pub(crate) struct Model {
     pub(crate) items: Vec<Item>,
-    pub(crate) group: GroupState,
+    /// The facts of each item, at the same position.
+    pub(crate) facts: Vec<Facts>,
+    pub(crate) rules: Names,
+    pub(crate) files: Names,
+    pub(crate) languages: Names,
     pub(crate) filters: Filters,
-    pub(crate) rows: Vec<Row>,
-    /// The rows before the search, and the query the shown rows matched.
-    all_rows: Vec<Row>,
-    searched: String,
-    pub(crate) rows_state: ListState,
-    pub(crate) findings_state: ListState,
-    /// Findings that pass the filters, and the files they are in.
-    pub(crate) shown: usize,
-    pub(crate) shown_files: usize,
-}
-
-/// The grouping, with a default for `Default`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct GroupState(pub(crate) Group);
-
-impl Default for GroupState {
-    fn default() -> Self {
-        Self(Group::File)
-    }
+    /// Raised whenever the items or the filters change; views rebuild when it differs from
+    /// the one they were built for.
+    pub(crate) version: u64,
+    pub(crate) stats: Stats,
+    /// The totals for other filters over the same items, so that turning a filter off
+    /// again costs nothing.
+    counted: Vec<(Filters, Stats)>,
 }
 
 impl Model {
-    pub(crate) fn group(&self) -> Group {
-        self.group.0
-    }
-
-    pub(crate) fn set_group(&mut self, group: Group) {
-        let selected = self.selected_item().map(|item| item.id.clone());
-        self.group = GroupState(group);
-        self.rows_state = ListState::default();
-        self.rebuild();
-        // Keep the finding: select the row that holds it now.
-        if let Some(id) = selected {
-            self.select_id(&id);
-        }
-    }
-
-    /// Whether a search or a filter hides findings.
-    pub(crate) fn filters_active(&self) -> bool {
-        self.filters.level.is_some() || self.filters.only_new || !self.filters.query.trim().is_empty()
-    }
-
-    /// Removes the search and the filters.
-    pub(crate) fn clear_filters(&mut self) {
-        self.filters = Filters::default();
-        self.rebuild();
-    }
-
-    pub(crate) fn selected_row(&self) -> Option<&Row> {
-        self.rows.get(self.rows_state.selected)
-    }
-
-    pub(crate) fn selected_index(&self) -> Option<usize> {
-        let row = self.selected_row()?;
-        row.items.get(self.findings_state.selected).map(|&i| i as usize)
-    }
-
-    pub(crate) fn selected_item(&self) -> Option<&Item> {
-        self.selected_index().and_then(|i| self.items.get(i))
-    }
-
-    /// Replaces all items, keeping the selection on the same finding where it still exists.
-    pub(crate) fn replace(&mut self, items: Vec<Item>) {
-        let previous = self.anchor();
+    /// Replaces the items and recounts.
+    pub(crate) fn set_items(&mut self, items: Vec<Item>) {
         self.items = items;
-        self.rebuild_at(previous);
+        self.facts = self.items.iter().map(Facts::of).collect();
+        self.counted.clear();
+        self.changed();
     }
 
-    /// Replaces all items, keeping the selection that `anchor` took before they changed.
-    pub(crate) fn replace_at(&mut self, items: Vec<Item>, anchor: Anchor) {
-        self.items = items;
-        self.rebuild_at(anchor);
-    }
-
-    /// The selected row key, finding id and position, to restore after a change.
-    pub(crate) fn anchor(&self) -> Anchor {
-        (
-            self.selected_row().map(|r| r.key.clone()),
-            self.selected_item().map(|i| i.id.clone()),
-            self.findings_state.selected,
-        )
-    }
-
-    pub(crate) fn rebuild(&mut self) {
-        let previous = self.anchor();
-        self.rebuild_at(previous);
-    }
-
-    fn rebuild_at(&mut self, (row_key, id, position): Anchor) {
-        let group = self.group();
-        let mut rows: Vec<Row> = Vec::new();
-        let mut by_key: HashMap<&str, usize> = HashMap::new();
-        let mut shown = 0;
-        let mut shown_files = 0;
-        let mut last_path: Option<&str> = None;
-        let new_row = |item: &Item| Row {
-            key: group.key(item).to_owned(),
-            label: group.label(item),
-            counts: [0; 3],
-            fresh: 0,
-            items: Vec::new(),
-            matched: Vec::new(),
+    /// Recounts after the items or the filters changed.
+    pub(crate) fn changed(&mut self) {
+        self.version += 1;
+        self.stats = if let Some((_, stats)) = self.counted.iter().find(|(f, _)| *f == self.filters) {
+            stats.clone()
+        } else {
+            let stats = self.count();
+            self.counted.push((self.filters.clone(), stats.clone()));
+            stats
         };
-        for (i, item) in self.items.iter().enumerate() {
+    }
+
+    fn count(&self) -> Stats {
+        let mut stats = Stats { unfiltered: self.items.len(), ..Stats::default() };
+        let mut rule_groups = Groups::new(self.rules.len());
+        let mut file_groups = Groups::new(self.files.len());
+        for (i, item) in self.facts.iter().enumerate() {
             if !self.filters.admits(item) {
                 continue;
             }
-            shown += 1;
-            // Items come sorted by path, so a new path is a new file.
-            if last_path != Some(item.finding.path.as_str()) {
-                shown_files += 1;
-                last_path = Some(item.finding.path.as_str());
+            let a = area_index(item.area) as usize;
+            let s = item.severity as usize;
+            stats.by_area[a][s] += 1;
+            stats.counts[s] += 1;
+            stats.total += 1;
+            stats.fresh += usize::from(item.fresh);
+            stats.fresh_by_area[a] += usize::from(item.fresh);
+            stats.appeared += usize::from(item.appeared);
+            match item.fix {
+                Some(Applicability::Safe) => stats.safe_fixes += 1,
+                Some(Applicability::Unsafe) => stats.unsafe_fixes += 1,
+                _ => {}
             }
-            let key = group.key(item);
-            // Items come sorted by path, so file rows only ever extend the last row.
-            let index = if group == Group::File {
-                match rows.last() {
-                    Some(row) if row.key == key => rows.len() - 1,
-                    _ => {
-                        rows.push(new_row(item));
-                        rows.len() - 1
-                    }
-                }
-            } else {
-                *by_key.entry(key).or_insert_with(|| {
-                    rows.push(new_row(item));
-                    rows.len() - 1
-                })
-            };
-            let row = &mut rows[index];
-            row.counts[item.finding.severity as usize] += 1;
-            row.fresh += usize::from(item.fresh);
-            row.items.push(u32::try_from(i).unwrap_or(u32::MAX));
+            stats.fixable_by_area[a] += usize::from(item.fixable());
+            rule_groups.add(item.rule, item, &self.items[i]);
+            file_groups.add(item.file, item, &self.items[i]);
         }
-        if group != Group::File {
-            rows.sort_by(|a, b| a.key.cmp(&b.key));
-        }
-        self.shown = shown;
-        self.shown_files = shown_files;
-        self.all_rows = rows;
-        self.searched.clear();
-        self.apply_query((row_key, id, position));
-    }
-
-    /// Changes the search; a query that extends the last one only narrows its matches.
-    pub(crate) fn search(&mut self, query: &str) {
-        let anchor = self.anchor();
-        query.clone_into(&mut self.filters.query);
-        self.apply_query(anchor);
-    }
-
-    fn apply_query(&mut self, (row_key, id, position): Anchor) {
-        let query = self.filters.query.trim().to_owned();
-        let narrowing = !self.searched.is_empty() && query.starts_with(&self.searched);
-        let rows: Vec<Row> = if query.is_empty() {
-            self.all_rows.clone()
-        } else if narrowing {
-            std::mem::take(&mut self.rows)
-        } else {
-            self.all_rows.clone()
+        let top = |groups: Groups| {
+            let mut groups = groups.groups;
+            let len = groups.len();
+            if len > TOP {
+                groups.select_nth_unstable_by(TOP, order);
+                groups.truncate(TOP);
+            }
+            groups.sort_unstable_by(order);
+            (groups, len)
         };
-        let mut rows = rows;
-        if !query.is_empty() {
-            let mut scored: Vec<(i64, Row)> = rows
-                .into_iter()
-                .filter_map(|mut row| {
-                    let (score, matched) = fuzzy(&query, &row.label)?;
-                    row.matched = matched;
-                    Some((score, row))
-                })
-                .collect();
-            // Best matches first; equal scores keep their order.
-            scored.sort_by_key(|(score, _)| std::cmp::Reverse(*score));
-            rows = scored.into_iter().map(|(_, row)| row).collect();
-        }
-        self.rows = rows;
-        self.searched = query;
-        let row = row_key.and_then(|key| self.rows.iter().position(|r| r.key == key));
-        self.rows_state.select(row.unwrap_or(self.rows_state.selected), self.rows.len());
-        let found = id
-            .as_ref()
-            .and_then(|id| self.selected_row()?.items.iter().position(|&i| self.items[i as usize].id == *id));
-        let len = self.selected_row().map_or(0, |r| r.items.len());
-        self.findings_state.select(found.unwrap_or(position), len);
+        (stats.top_rules, stats.rules) = top(rule_groups);
+        (stats.top_files, stats.files) = top(file_groups);
+        stats
     }
 
-    /// Selects the finding with `id`, wherever it is.
-    pub(crate) fn select_id(&mut self, id: &str) -> bool {
-        for (r, row) in self.rows.iter().enumerate() {
-            if let Some(f) = row.items.iter().position(|&i| self.items[i as usize].id == id) {
-                self.rows_state.select(r, self.rows.len());
-                self.findings_state = ListState { selected: f, offset: 0 };
-                return true;
+    /// The groups of the findings in `scope` that pass the filters, by `key`: areas in their
+    /// order, levels from errors to notes, everything else with the most findings first.
+    pub(crate) fn groups(&self, scope: &Scope, key: Key) -> Vec<Group> {
+        let size = match key {
+            Key::Area | Key::Tier => 4,
+            Key::Rule => self.rules.len(),
+            Key::File => self.files.len(),
+            Key::Language => self.languages.len(),
+            Key::Level => 3,
+            Key::Delta => 2,
+        };
+        let mut groups = Groups::new(size);
+        for (i, item) in self.facts.iter().enumerate() {
+            if self.filters.admits(item) && scope.admits(item) {
+                groups.add(key.value(item), item, &self.items[i]);
             }
         }
-        false
+        let mut groups = groups.groups;
+        if matches!(key, Key::Rule | Key::File | Key::Language) {
+            groups.sort_unstable_by(order);
+        } else {
+            groups.sort_unstable_by_key(|g| g.value);
+        }
+        groups
     }
 
-    /// Moves to the next or previous finding, on to the next or previous row at the ends.
-    pub(crate) fn step(&mut self, forward: bool) {
-        let Some(row) = self.selected_row() else { return };
-        let len = row.items.len();
-        let at = self.findings_state.selected;
-        if forward && at + 1 < len {
-            self.findings_state.selected += 1;
-        } else if !forward && at > 0 {
-            self.findings_state.selected -= 1;
-        } else if self.rows.len() > 1 {
-            let rows = self.rows.len();
-            let next = if forward {
-                (self.rows_state.selected + 1) % rows
-            } else {
-                (self.rows_state.selected + rows - 1) % rows
-            };
-            self.rows_state.selected = next;
-            let len = self.rows[next].items.len();
-            self.findings_state =
-                ListState { selected: if forward { 0 } else { len.saturating_sub(1) }, offset: 0 };
+    /// The findings in `scope` that pass the filters, in output order.
+    pub(crate) fn findings(&self, scope: &Scope) -> Vec<u32> {
+        let range = match scope.file {
+            // Items are sorted by path, so a file's findings are next to each other.
+            Some(file) => self.file_range(self.files.name(file)),
+            None => 0..self.items.len(),
+        };
+        range
+            .filter(|&i| {
+                let item = &self.facts[i];
+                self.filters.admits(item) && scope.admits(item)
+            })
+            .map(|i| i as u32)
+            .collect()
+    }
+
+    /// The positions of the findings of `path` in the items.
+    pub(crate) fn file_range(&self, path: &str) -> std::ops::Range<usize> {
+        let start = self.items.partition_point(|i| i.finding.path.as_str() < path);
+        let end = start + self.items[start..].partition_point(|i| i.finding.path == path);
+        start..end
+    }
+
+    /// The label of a value of `key`.
+    pub(crate) fn label(&self, key: Key, value: u32) -> String {
+        match key {
+            Key::Area => Area::ALL.get(value as usize).map_or("", |a| a.title()).to_owned(),
+            Key::Rule => short_rule(self.rules.name(value)).to_owned(),
+            Key::File => self.files.name(value).to_owned(),
+            Key::Language => super::words::language_name(self.languages.name(value)),
+            Key::Level => severity_of(value).map_or("", |s| super::words::level(s)).to_owned(),
+            Key::Tier => Tier::ALL.get(value as usize).map_or("", |t| t.as_str()).to_owned(),
+            Key::Delta => if value == 0 { "New" } else { "Known" }.to_owned(),
         }
     }
 
-    /// Moves the row selection; the finding selection starts at the top of the new row.
-    pub(crate) fn move_row(&mut self, delta: isize) {
-        let before = self.rows_state.selected;
-        self.rows_state.move_by(delta, self.rows.len());
-        if self.rows_state.selected != before {
-            self.findings_state = ListState::default();
+    pub(crate) fn index_of_id(&self, id: &str) -> Option<usize> {
+        self.items.iter().position(|i| i.id == id)
+    }
+}
+
+/// Groups being counted: a slot for each value seen, in the order first seen.
+struct Groups {
+    slot: Vec<u32>,
+    groups: Vec<Group>,
+}
+
+impl Groups {
+    fn new(values: usize) -> Self {
+        Self { slot: vec![u32::MAX; values], groups: Vec::new() }
+    }
+
+    fn add(&mut self, value: u32, item: &Facts, full: &Item) {
+        let Some(slot) = self.slot.get_mut(value as usize) else { return };
+        if *slot == u32::MAX {
+            *slot = self.groups.len() as u32;
+            self.groups.push(Group {
+                value,
+                counts: [0; 3],
+                fresh: 0,
+                fixable: 0,
+                area: item.area,
+                appeared: None,
+            });
+        }
+        let group = &mut self.groups[*slot as usize];
+        group.counts[item.severity as usize] += 1;
+        group.fresh += usize::from(item.fresh);
+        group.fixable += usize::from(item.fixable());
+        if item.appeared && full.appeared > group.appeared {
+            group.appeared = full.appeared;
+        }
+    }
+}
+
+/// Most findings first, errors weighing most, then by value for a stable order.
+fn order(a: &Group, b: &Group) -> std::cmp::Ordering {
+    b.total().cmp(&a.total()).then(b.counts[0].cmp(&a.counts[0])).then(a.value.cmp(&b.value))
+}
+
+/// A rule id without the `tx0/` namespace.
+pub(crate) fn short_rule(rule: &str) -> &str {
+    rule.strip_prefix("tx0/").unwrap_or(rule)
+}
+
+/// A search over a list that may be long: the words of the query, the list it searches,
+/// and how far it got. [`Search::step`] goes on for a while and stops at a deadline, so that
+/// frames keep coming while a hundred thousand findings are searched. A query that extends
+/// the previous one searches only the previous matches.
+#[derive(Clone, Debug)]
+pub(crate) struct Search {
+    pub(crate) query: String,
+    words: Vec<String>,
+    source: Vec<u32>,
+    at: usize,
+    pub(crate) matched: Vec<u32>,
+}
+
+impl Search {
+    pub(crate) fn new(query: &str, source: Vec<u32>) -> Self {
+        let words = query.split_whitespace().map(str::to_lowercase).collect();
+        Self { query: query.to_owned(), words, source, at: 0, matched: Vec::new() }
+    }
+
+    /// The search for `query`: narrowing this one when the query extends it and this one
+    /// is done, otherwise over `all`.
+    pub(crate) fn refine(self, query: &str, all: impl FnOnce() -> Vec<u32>) -> Self {
+        let narrows = query.to_lowercase().starts_with(&self.query.to_lowercase());
+        if self.done() && narrows && !self.query.trim().is_empty() {
+            Self::new(query, self.matched)
+        } else {
+            Self::new(query, all())
         }
     }
 
-    /// Totals over the shown findings: errors, warnings, notes and new ones.
-    pub(crate) fn totals(&self) -> ([usize; 3], usize) {
-        let mut counts = [0; 3];
-        let mut fresh = 0;
-        for row in &self.rows {
-            for (total, n) in counts.iter_mut().zip(row.counts) {
-                *total += n;
+    pub(crate) fn done(&self) -> bool {
+        self.at >= self.source.len()
+    }
+
+    /// Searches until `deadline` or the end; checks the clock every few hundred items.
+    pub(crate) fn step(&mut self, model: &Model, deadline: Instant) {
+        while self.at < self.source.len() {
+            let end = (self.at + 512).min(self.source.len());
+            for &i in &self.source[self.at..end] {
+                if self.words.is_empty() || matches_item(&model.items[i as usize], &self.words) {
+                    self.matched.push(i);
+                }
             }
-            fresh += row.fresh;
+            self.at = end;
+            if Instant::now() >= deadline {
+                break;
+            }
         }
-        (counts, fresh)
     }
+
+    /// How much of the list was searched, from 0 to 1.
+    pub(crate) fn progress(&self) -> f64 {
+        if self.source.is_empty() {
+            return 1.0;
+        }
+        // Lists are far shorter than the 2^52 that f64 counts exactly.
+        #[allow(clippy::cast_precision_loss)]
+        let share = self.at as f64 / self.source.len() as f64;
+        share
+    }
+}
+
+fn matches_item(item: &Item, words: &[String]) -> bool {
+    words.iter().all(|w| {
+        contains_folded(&item.finding.path, w)
+            || contains_folded(&item.finding.message, w)
+            || contains_folded(&item.finding.rule, w)
+            || item.id.eq_ignore_ascii_case(w)
+    })
+}
+
+/// Whether `hay` contains `needle`, which is in lower case, ignoring the case of ASCII.
+pub(crate) fn contains_folded(hay: &str, needle: &str) -> bool {
+    let (hay, needle) = (hay.as_bytes(), needle.as_bytes());
+    if needle.is_empty() {
+        return true;
+    }
+    if needle.len() > hay.len() {
+        return false;
+    }
+    let first = needle[0];
+    (0..=hay.len() - needle.len()).any(|i| {
+        hay[i].to_ascii_lowercase() == first
+            && hay[i..i + needle.len()].iter().zip(needle).all(|(h, n)| h.to_ascii_lowercase() == *n)
+    })
 }
 
 /// Matches `query` against `text` as a subsequence, ignoring case unless the query has
@@ -458,20 +677,22 @@ pub(crate) fn fuzzy(query: &str, text: &str) -> Option<(i64, Vec<usize>)> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{Filters, Group, Item, Model, fuzzy};
-    use tx0_config::Tier;
+pub(crate) mod tests {
+    use std::time::{Duration, Instant};
+
+    use super::{Filters, Item, Key, Model, Scope, Search, contains_folded, fuzzy};
+    use tx0_config::{Area, Tier};
     use tx0_diagnostics::{Finding, Severity, Span};
     use tx0_fingerprint::Fingerprint;
 
-    fn item(path: &str, rule: &str, severity: Severity, id: &str) -> Item {
+    pub(crate) fn item(model: &mut Model, path: &str, rule: &str, severity: Severity, id: &str) -> Item {
         Item {
             finding: Finding {
                 rule: rule.into(),
                 severity,
                 path: path.into(),
                 span: Span::new(0, 1),
-                message: "m".into(),
+                message: format!("message of {id}"),
                 labels: Vec::new(),
                 notes: Vec::new(),
                 fix: None,
@@ -479,11 +700,10 @@ mod tests {
             },
             id: id.into(),
             fresh: id.starts_with('n'),
-            language: if std::path::Path::new(path).extension().is_some_and(|e| e == "go") {
-                "go"
-            } else {
-                "python"
-            },
+            area: if rule.contains("sql") { Area::Security } else { Area::Reliability },
+            rule: model.rules.intern(rule),
+            file: model.files.intern(path),
+            language: model.languages.intern("go"),
             tier: Tier::Default,
             appeared: None,
         }
@@ -491,71 +711,54 @@ mod tests {
 
     fn model() -> Model {
         let mut model = Model::default();
-        model.replace(vec![
-            item("a/main.go", "tx0/go:x", Severity::Error, "a1"),
-            item("a/main.go", "tx0/go:y", Severity::Warning, "n2"),
-            item("b/util.py", "tx0/python:x", Severity::Note, "a3"),
-            item("c/server.go", "tx0/go:x", Severity::Warning, "n4"),
-        ]);
+        let items = vec![
+            item(&mut model, "a/main.go", "tx0/go:x", Severity::Error, "a1"),
+            item(&mut model, "a/main.go", "tx0/go:sql", Severity::Warning, "n2"),
+            item(&mut model, "b/util.go", "tx0/go:x", Severity::Note, "a3"),
+            item(&mut model, "c/server.go", "tx0/go:x", Severity::Warning, "n4"),
+        ];
+        model.set_items(items);
         model
     }
 
     #[test]
-    fn rows_by_file_and_by_rule() {
+    fn counts_and_groups() {
         let mut model = model();
-        let labels: Vec<&str> = model.rows.iter().map(|r| r.label.as_str()).collect();
-        assert_eq!(labels, ["a/main.go", "b/util.py", "c/server.go"]);
-        assert_eq!(model.rows[0].counts, [1, 1, 0]);
-        model.set_group(Group::Rule);
-        let labels: Vec<&str> = model.rows.iter().map(|r| r.label.as_str()).collect();
-        assert_eq!(labels, ["go:x", "go:y", "python:x"]);
-        assert_eq!(model.rows[0].items.len(), 2);
+        assert_eq!(model.stats.total, 4);
+        assert_eq!(model.stats.by_area[0], [0, 1, 0], "security");
+        assert_eq!(model.stats.by_area[1], [1, 1, 1], "reliability");
+        assert_eq!(model.stats.fresh, 2);
+        assert_eq!(model.stats.top_rules[0].total(), 3);
+        let rules = model.groups(&Scope::default(), Key::Rule);
+        let labels: Vec<String> = rules.iter().map(|g| model.label(Key::Rule, g.value)).collect();
+        assert_eq!(labels, ["go:x", "go:sql"]);
+        let x = model.rules.get("tx0/go:x").unwrap();
+        let files = model.groups(&Scope::default().with(Key::Rule, x), Key::File);
+        assert_eq!(files.len(), 3);
+        model.filters = Filters { level: Some(Severity::Warning), only_new: true, only_fixable: false };
+        model.changed();
+        assert_eq!(model.stats.total, 2);
+        let file = model.files.get("a/main.go").unwrap();
+        assert_eq!(model.findings(&Scope { file: Some(file), ..Scope::default() }), [1]);
+        assert_eq!(Scope::default().next_key(), Some(Key::Rule));
+        assert_eq!(Scope::default().with(Key::Rule, x).next_key(), Some(Key::File));
     }
 
     #[test]
-    fn filters_and_search() {
-        let mut model = model();
-        model.filters = Filters { level: Some(Severity::Warning), only_new: false, query: String::new() };
-        model.rebuild();
-        assert_eq!(model.shown, 3);
-        model.filters.only_new = true;
-        model.rebuild();
-        assert_eq!(model.shown, 2);
-        model.filters = Filters { query: "srv".into(), ..Filters::default() };
-        model.rebuild();
-        let labels: Vec<&str> = model.rows.iter().map(|r| r.label.as_str()).collect();
-        assert_eq!(labels, ["c/server.go"]);
-    }
-
-    #[test]
-    fn the_selection_follows_the_finding() {
-        let mut model = model();
-        model.rows_state.selected = 2;
-        model.findings_state.selected = 0;
-        assert_eq!(model.selected_item().unwrap().id, "n4");
-        // A finding before it goes away: the selection stays on the same finding.
-        let mut items = model.items.clone();
-        items.remove(0);
-        items.remove(0);
-        model.replace(items);
-        assert_eq!(model.selected_item().unwrap().id, "n4");
-        // The selected finding goes away: the selection stays at its place.
-        let items = model.items[..1].to_vec();
-        model.replace(items);
-        assert_eq!(model.selected_item().unwrap().id, "a3");
-    }
-
-    #[test]
-    fn stepping_crosses_rows() {
-        let mut model = model();
-        model.step(true);
-        assert_eq!(model.selected_item().unwrap().id, "n2");
-        model.step(true);
-        assert_eq!(model.selected_item().unwrap().id, "a3");
-        model.step(false);
-        assert_eq!(model.selected_item().unwrap().id, "n2");
-        model.set_group(Group::Rule);
-        assert_eq!(model.selected_item().unwrap().id, "n2", "regrouping keeps the finding");
+    fn searching_in_slices_and_narrowing() {
+        let model = model();
+        let all: Vec<u32> = (0..4).collect();
+        let mut search = Search::new("MAIN", all.clone());
+        search.step(&model, Instant::now() + Duration::from_secs(1));
+        assert!(search.done());
+        assert_eq!(search.matched, [0, 1]);
+        let mut narrower = search.refine("main n2", || unreachable!("narrowing reuses the matches"));
+        narrower.step(&model, Instant::now() + Duration::from_secs(1));
+        assert_eq!(narrower.matched, [1]);
+        let wider = narrower.refine("serv", || all.clone());
+        assert!(wider.progress() < f64::EPSILON);
+        assert!(contains_folded("Hello World", "o w"));
+        assert!(!contains_folded("abc", "abcd"));
     }
 
     #[test]

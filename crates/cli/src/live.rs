@@ -1,0 +1,932 @@
+//! `tx0 watch` in a terminal: the findings of the tree, kept current as files change, with
+//! keys to act on them.
+//!
+//! Three threads share the work. The watcher blocks on change notifications, the engine
+//! blocks on requests and does the checking, and the main thread blocks on the terminal:
+//! keys, resizes, and the wake-ups that say an update is ready. Nothing runs while nothing
+//! happens, so an idle watch uses no CPU. Only while a check runs does the main thread
+//! wake on a timer, to turn the spinner.
+//!
+//! By default the view is a log: each change adds a line with the files and the time, and
+//! the findings that came (`+`) and went (`-`), above a status line with the keys. With
+//! `--live` it takes the whole screen and shows all current findings.
+
+use std::collections::HashSet;
+use std::fmt::Write as _;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
+use std::time::{Duration, Instant};
+
+use tx0_diagnostics::{Finding, LineIndex, Look, Paint, Severity, finding_ids, paint, symbol};
+use tx0_index::{Index, Options as IndexOptions, Scope};
+use tx0_sys::term::{Terminal, Waker};
+use tx0_sys::watch::{Event, Watcher};
+
+use crate::check::{Tree, checker};
+use crate::console::{Console, count, duration, plural};
+use crate::{Context, Error, State, Target, fix, watch_below};
+
+/// How long the engine waits for more changes before it writes the index and the cache.
+const QUIET: Duration = Duration::from_millis(150);
+
+/// Time between two turns of the spinner while a check runs.
+const TICK: Duration = Duration::from_millis(80);
+
+const SPINNER: [char; 10] = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
+
+/// Findings listed when the watch starts in the log view; more are counted only.
+const LISTED_AT_START: usize = 12;
+
+/// Findings that came or went in one change that are listed; more are counted only.
+const LISTED_PER_CHANGE: usize = 20;
+
+pub(crate) const KEYS: &str = "q quit  r recheck  c clear  f fix  o open  u ui";
+
+/// A finding with its id and its place, as the views show it.
+#[derive(Clone, Debug)]
+struct Item {
+    finding: Finding,
+    id: String,
+    line: u32,
+    column: u32,
+}
+
+/// What the engine is asked to do.
+enum Request {
+    Changed {
+        paths: Vec<String>,
+        structural: bool,
+    },
+    Recheck,
+    Fix,
+    /// Write what is unsaved and say so, before the process ends.
+    Quit,
+}
+
+/// What the engine reports.
+enum Update {
+    /// A check of this many files started.
+    Checking(usize),
+    Checked(Checked),
+    /// The message of a fix run.
+    Fixed(String),
+    Failed(String),
+    /// The index and the cache are written; the process may end.
+    Saved,
+}
+
+struct Checked {
+    /// All current findings, in output order.
+    items: Arc<Vec<Item>>,
+    /// The paths whose change led to this check; empty for a check of the whole tree.
+    paths: Vec<String>,
+    came: Vec<Item>,
+    went: Vec<Item>,
+    elapsed: Duration,
+    files: usize,
+    /// Files in the index.
+    indexed: usize,
+    first: bool,
+}
+
+/// Runs the watch until `q`. Fails before taking the terminal if the tree cannot be read.
+pub(crate) fn run(path: &Path, live: bool, context: &Context) -> Result<(), Error> {
+    let root = crate::canonical(path)?;
+    let target = Target { root: root.clone(), scope: Vec::new() };
+    let mut terminal = Terminal::open().map_err(|e| Error::Io(PathBuf::from("<terminal>"), e))?;
+    let waker = terminal.waker();
+    let (requests, incoming) = channel();
+    let (outgoing, updates) = channel();
+    {
+        let (root, requests, waker) = (root.clone(), requests.clone(), waker.clone());
+        let outgoing = outgoing.clone();
+        std::thread::spawn(move || watch_tree(&root, &requests, &outgoing, &waker));
+    }
+    {
+        let (context, waker) = (context.clone(), waker.clone());
+        std::thread::spawn(move || {
+            let send = |update| {
+                let _ = outgoing.send(update);
+                waker.wake();
+            };
+            if let Err(error) = serve(&target, &context, &incoming, &send) {
+                send(Update::Failed(error.to_string()));
+            }
+        });
+    }
+    let console = &context.console;
+    let mut view = View::new(root, console, live);
+    terminal.enable_raw().map_err(|e| Error::Io(PathBuf::from("<terminal>"), e))?;
+    let screen = Screen::enter(live);
+    let result = view.run(&mut terminal, &requests, &updates);
+    drop(screen);
+    let _ = terminal.restore();
+    // What the engine has not written yet is written before the process ends.
+    if requests.send(Request::Quit).is_ok() {
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while let Ok(update) = updates.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
+            if matches!(update, Update::Saved | Update::Failed(_)) {
+                break;
+            }
+        }
+    }
+    match result? {
+        After::Quit => Ok(()),
+        After::Ui => switch_to_ui(&view.root),
+    }
+}
+
+/// The alternate screen of `--live`, left when dropped, also on errors and panics that
+/// unwind.
+struct Screen {
+    live: bool,
+}
+
+impl Screen {
+    fn enter(live: bool) -> Self {
+        if live {
+            write_out("\x1b[?1049h\x1b[?25l\x1b[H\x1b[2J");
+        }
+        Self { live }
+    }
+}
+
+impl Drop for Screen {
+    fn drop(&mut self) {
+        if self.live {
+            write_out("\x1b[?25h\x1b[?1049l");
+        } else {
+            write_out("\r\x1b[2K");
+        }
+    }
+}
+
+/// Writes to standard output at once, outside any buffer.
+fn write_out(text: &str) {
+    use std::io::Write as _;
+    let mut out = std::io::stdout().lock();
+    let _ = out.write_all(text.as_bytes()).and_then(|()| out.flush());
+}
+
+/// Hands the terminal to `tx0 ui` on the same root. On Unix the process becomes the
+/// interface; elsewhere the interface runs as a child and the watch ends with it.
+fn switch_to_ui(root: &Path) -> Result<(), Error> {
+    let exe = std::env::current_exe().map_err(|e| Error::Io(PathBuf::from("tx0"), e))?;
+    let mut command = std::process::Command::new(exe);
+    command.arg("ui").arg("--root").arg(root).arg(root);
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        let error = command.exec();
+        Err(Error::Io(PathBuf::from("tx0 ui"), error))
+    }
+    #[cfg(not(unix))]
+    {
+        command.status().map(drop).map_err(|e| Error::Io(PathBuf::from("tx0 ui"), e))
+    }
+}
+
+/// Turns change notifications into requests.
+fn watch_tree(root: &Path, requests: &Sender<Request>, updates: &Sender<Update>, waker: &Waker) {
+    let options = IndexOptions::default();
+    let mut scope = Scope::new(root, options);
+    let mut watcher = match Watcher::new(root)
+        .and_then(|mut w| watch_below(&mut w, &mut scope, "").map(|()| w))
+    {
+        Ok(watcher) => watcher,
+        Err(error) => {
+            let _ = updates.send(Update::Failed(format!("{} cannot be watched: {error}", root.display())));
+            waker.wake();
+            return;
+        }
+    };
+    while let Ok(events) = watcher.wait() {
+        let structural = events.iter().any(|event| match event {
+            Event::Rescan => true,
+            Event::Changed { path, is_dir } => *is_dir || path.rsplit('/').next() == Some(".gitignore"),
+        });
+        if structural {
+            scope = Scope::new(root, options);
+            let _ = watch_below(&mut watcher, &mut scope, "");
+        }
+        let paths: Vec<String> = events
+            .into_iter()
+            .filter_map(|event| match event {
+                Event::Changed { path, .. } => Some(path),
+                Event::Rescan => None,
+            })
+            .collect();
+        if requests.send(Request::Changed { paths, structural }).is_err() {
+            return;
+        }
+    }
+}
+
+/// The engine: checks the whole tree once, then the files that change, and answers keys.
+fn serve(
+    target: &Target,
+    context: &Context,
+    incoming: &Receiver<Request>,
+    send: &dyn Fn(Update),
+) -> Result<(), Error> {
+    let checker = checker();
+    let tree = Tree::open(&target.root, &checker, context, None)?;
+    let state = State::for_root(&target.root, context);
+    let mut engine = Engine {
+        tree,
+        target,
+        index: state.load(),
+        state,
+        scope: Scope::new(&target.root, IndexOptions::default()),
+        items: Arc::new(Vec::new()),
+        unsaved: false,
+    };
+    engine.full(send, true)?;
+    loop {
+        let request = if engine.unsaved {
+            match incoming.recv_timeout(QUIET) {
+                Ok(request) => request,
+                Err(RecvTimeoutError::Timeout) => {
+                    engine.settle()?;
+                    continue;
+                }
+                Err(RecvTimeoutError::Disconnected) => break,
+            }
+        } else {
+            match incoming.recv() {
+                Ok(request) => request,
+                Err(_) => break,
+            }
+        };
+        match request {
+            Request::Changed { mut paths, mut structural } => {
+                // Changes that queued up while the last check ran are one check.
+                while let Ok(more) = incoming.try_recv() {
+                    match more {
+                        Request::Changed { paths: more, structural: s } => {
+                            paths.extend(more);
+                            structural |= s;
+                        }
+                        Request::Recheck => structural = true,
+                        Request::Fix => engine.fix(send),
+                        Request::Quit => return engine.quit(send),
+                    }
+                }
+                engine.changed(&paths, structural, send)?;
+            }
+            Request::Recheck => engine.full(send, false)?,
+            Request::Fix => engine.fix(send),
+            Request::Quit => return engine.quit(send),
+        }
+    }
+    engine.settle()
+}
+
+struct Engine<'a> {
+    tree: Tree<'a>,
+    target: &'a Target,
+    state: State,
+    index: Index,
+    scope: Scope,
+    items: Arc<Vec<Item>>,
+    unsaved: bool,
+}
+
+impl Engine<'_> {
+    fn io(&self) -> impl Fn(std::io::Error) -> Error + '_ {
+        |e| Error::Io(self.target.root.clone(), e)
+    }
+
+    /// Refreshes the index and checks every file.
+    fn full(&mut self, send: &dyn Fn(Update), first: bool) -> Result<(), Error> {
+        let start = Instant::now();
+        let root = self.target.root.clone();
+        self.scope = Scope::new(&root, IndexOptions::default());
+        let changes =
+            self.index.refresh_with(&root, &self.state.probe, IndexOptions::default()).map_err(self.io())?;
+        self.unsaved |= !changes.is_empty() || changes.read > 0;
+        let entries = self.index.entries().to_vec();
+        send(Update::Checking(entries.len()));
+        let report = self.tree.checker.check(&self.tree.request(&entries)).map_err(self.io())?;
+        let mut found = report.findings;
+        found.extend(report.problems);
+        self.replace(found, None, Vec::new(), (start, report.checked), send, first);
+        self.unsaved = true;
+        Ok(())
+    }
+
+    /// Checks the files among `paths` that changed.
+    fn changed(&mut self, paths: &[String], structural: bool, send: &dyn Fn(Update)) -> Result<(), Error> {
+        if structural {
+            return self.full(send, false);
+        }
+        let start = Instant::now();
+        let changes = self.index.refresh_paths(&mut self.scope, paths).map_err(self.io())?;
+        if changes.is_empty() {
+            return Ok(());
+        }
+        self.unsaved = true;
+        let mut touched: Vec<String> = changes.added.iter().chain(&changes.modified).cloned().collect();
+        touched.sort();
+        let entries: Vec<tx0_index::Entry> =
+            touched.iter().filter_map(|p| self.index.get(p).cloned()).collect();
+        send(Update::Checking(entries.len()));
+        let report = self.tree.checker.check(&self.tree.request(&entries)).map_err(self.io())?;
+        let mut found = report.findings;
+        found.extend(report.problems);
+        let mut all = touched;
+        all.extend(changes.removed.iter().cloned());
+        all.sort();
+        self.replace(found, Some(&all), all.clone(), (start, report.checked), send, false);
+        Ok(())
+    }
+
+    /// Makes `found` the findings of the files in `within` (of all files for `None`), and
+    /// reports what came and went.
+    fn replace(
+        &mut self,
+        found: Vec<Finding>,
+        within: Option<&[String]>,
+        paths: Vec<String>,
+        (start, files): (Instant, usize),
+        send: &dyn Fn(Update),
+        first: bool,
+    ) {
+        let inside = |path: &str| within.is_none_or(|w| w.binary_search_by(|p| p.as_str().cmp(path)).is_ok());
+        let root = &self.target.root;
+        // Places of the new findings, each file read once.
+        let mut placed: Vec<(Finding, u32, u32)> = Vec::with_capacity(found.len());
+        let mut file: Option<(String, String, LineIndex)> = None;
+        let mut found = found;
+        tx0_diagnostics::sort_findings(&mut found);
+        for finding in found {
+            if file.as_ref().is_none_or(|(path, ..)| *path != finding.path) {
+                let text = std::fs::read_to_string(root.join(&finding.path)).unwrap_or_default();
+                let index = LineIndex::new(&text);
+                file = Some((finding.path.clone(), text, index));
+            }
+            let (_, text, index) = file.as_ref().expect("read above");
+            let at = index.position(text, finding.span.start);
+            placed.push((finding, at.line + 1, at.column_utf8 + 1));
+        }
+        // The findings of the other files stay as they are.
+        placed.extend(
+            self.items
+                .iter()
+                .filter(|i| !inside(&i.finding.path))
+                .map(|i| (i.finding.clone(), i.line, i.column)),
+        );
+        placed.sort_by(|(a, ..), (b, ..)| {
+            (a.path.as_str(), a.span, a.rule.as_str(), a.identity).cmp(&(
+                b.path.as_str(),
+                b.span,
+                b.rule.as_str(),
+                b.identity,
+            ))
+        });
+        let findings: Vec<Finding> = placed.iter().map(|p| p.0.clone()).collect();
+        let ids = finding_ids(&findings);
+        let items: Vec<Item> = placed
+            .into_iter()
+            .zip(ids)
+            .map(|((finding, line, column), id)| Item { finding, id, line, column })
+            .collect();
+        let key = |item: &Item| (item.finding.path.clone(), item.finding.identity);
+        let before: HashSet<_> = self.items.iter().filter(|i| inside(&i.finding.path)).map(key).collect();
+        let after: HashSet<_> = items.iter().filter(|i| inside(&i.finding.path)).map(key).collect();
+        let came = if first {
+            Vec::new()
+        } else {
+            items.iter().filter(|i| inside(&i.finding.path) && !before.contains(&key(i))).cloned().collect()
+        };
+        let went = self
+            .items
+            .iter()
+            .filter(|i| inside(&i.finding.path) && !after.contains(&key(i)))
+            .cloned()
+            .collect();
+        self.items = Arc::new(items);
+        send(Update::Checked(Checked {
+            items: Arc::clone(&self.items),
+            paths,
+            came,
+            went,
+            elapsed: start.elapsed(),
+            files,
+            indexed: self.index.entries().len(),
+            first,
+        }));
+    }
+
+    /// Applies every safe fix. The files it writes come back as changes.
+    fn fix(&self, send: &dyn Fn(Update)) {
+        let options = fix::Options::default();
+        let message = fix::compute(&self.tree, self.target, &options)
+            .and_then(|fixed| fix::write(&self.tree, &fixed).map(|()| fixed))
+            .map_or_else(
+                |error| format!("no fixes applied: {error}"),
+                |fixed| match fixed.total() {
+                    0 => "no safe fixes to apply".to_owned(),
+                    n => format!(
+                        "applied {} in {}",
+                        plural(n, "fix", "fixes"),
+                        plural(fixed.counts.len(), "file", "files")
+                    ),
+                },
+            );
+        send(Update::Fixed(message));
+    }
+
+    fn quit(&mut self, send: &dyn Fn(Update)) -> Result<(), Error> {
+        let result = self.settle();
+        send(Update::Saved);
+        result
+    }
+
+    /// Writes the index and the cache once changes pause.
+    fn settle(&mut self) -> Result<(), Error> {
+        if self.unsaved {
+            self.state.save(&self.index)?;
+            self.tree.sync();
+            self.unsaved = false;
+        }
+        Ok(())
+    }
+}
+
+/// What the main thread does after the view ends.
+enum After {
+    Quit,
+    Ui,
+}
+
+/// The state of the view on the main thread.
+struct View {
+    root: PathBuf,
+    color: bool,
+    width: usize,
+    live: bool,
+    items: Arc<Vec<Item>>,
+    /// Ids of the findings that came since the watch started or was cleared, for `--live`.
+    came: HashSet<String>,
+    /// What the status line says.
+    status: Status,
+    indexed: usize,
+    tick: usize,
+    /// The last change, for the footer of `--live`.
+    last: String,
+    /// The last finding that came, which `o` opens.
+    latest: Option<Item>,
+}
+
+enum Status {
+    Starting,
+    Checking(usize, Instant),
+    Done(Duration),
+    Failed(String),
+}
+
+impl View {
+    fn new(root: PathBuf, console: &Console, live: bool) -> Self {
+        Self {
+            root,
+            color: console.color(),
+            width: console.width(),
+            live,
+            items: Arc::new(Vec::new()),
+            came: HashSet::new(),
+            status: Status::Starting,
+            indexed: 0,
+            tick: 0,
+            last: String::new(),
+            latest: None,
+        }
+    }
+
+    fn look(&self) -> Look<'static> {
+        Look { color: self.color, width: self.width, links: None }
+    }
+
+    fn busy(&self) -> bool {
+        matches!(self.status, Status::Starting | Status::Checking(..))
+    }
+
+    fn run(
+        &mut self,
+        terminal: &mut Terminal,
+        requests: &Sender<Request>,
+        updates: &Receiver<Update>,
+    ) -> Result<After, Error> {
+        let term_error = |e| Error::Io(PathBuf::from("<terminal>"), e);
+        if let Ok(size) = terminal.size() {
+            self.width = usize::from(size.cols).max(20);
+        }
+        let mut rows = terminal.size().map_or(24, |s| usize::from(s.rows));
+        self.draw(terminal, "", rows);
+        loop {
+            let wake = terminal.wait(self.busy().then_some(TICK)).map_err(term_error)?;
+            let mut log = String::new();
+            if let (true, Ok(size)) = (wake.resized, terminal.size()) {
+                self.width = usize::from(size.cols).max(20);
+                rows = usize::from(size.rows);
+            }
+            if wake.input {
+                let mut buffer = [0u8; 64];
+                let n = terminal.read(&mut buffer).map_err(term_error)?;
+                if n == 0 {
+                    return Ok(After::Quit);
+                }
+                for &key in &buffer[..n] {
+                    match key {
+                        b'q' | 3 | 4 => return Ok(After::Quit),
+                        b'u' => return Ok(After::Ui),
+                        b'r' => {
+                            let _ = requests.send(Request::Recheck);
+                        }
+                        b'f' => {
+                            let _ = requests.send(Request::Fix);
+                            let _ = writeln!(log, "{}", self.dim("applying safe fixes"));
+                        }
+                        b'c' => {
+                            self.came.clear();
+                            self.last.clear();
+                            if !self.live {
+                                write_out("\x1b[H\x1b[2J");
+                            }
+                        }
+                        b'o' => {
+                            if let Some(message) = self.open(terminal) {
+                                let _ = writeln!(log, "{message}");
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            while let Ok(update) = updates.try_recv() {
+                self.apply(update, &mut log);
+            }
+            self.tick += 1;
+            self.draw(terminal, &log, rows);
+        }
+    }
+
+    fn apply(&mut self, update: Update, log: &mut String) {
+        match update {
+            Update::Checking(files) => self.status = Status::Checking(files, Instant::now()),
+            Update::Fixed(message) => {
+                let _ = writeln!(log, "{}", self.dim(&message));
+            }
+            Update::Failed(message) => {
+                let _ = writeln!(log, "{message}");
+                self.status = Status::Failed(message);
+            }
+            Update::Saved => {}
+            Update::Checked(checked) => {
+                self.status = Status::Done(checked.elapsed);
+                self.indexed = checked.indexed;
+                self.items = Arc::clone(&checked.items);
+                for item in &checked.came {
+                    self.came.insert(item.id.clone());
+                }
+                if let Some(item) = checked.came.last() {
+                    self.latest = Some(item.clone());
+                }
+                if checked.first {
+                    self.first_lines(log, checked.files, checked.elapsed);
+                } else {
+                    self.change_lines(log, &checked);
+                }
+            }
+        }
+    }
+
+    fn dim(&self, text: &str) -> String {
+        let mut out = String::new();
+        let _ = paint(&mut out, &self.look(), Paint::Dim, text);
+        out
+    }
+
+    /// The counts of the current findings by level, such as `✖ 2 errors  ▲ 5 warnings`.
+    fn counts(&self) -> String {
+        let look = self.look();
+        let mut out = String::new();
+        let mut by = [0usize; 3];
+        for item in self.items.iter() {
+            by[item.finding.severity as usize] += 1;
+        }
+        if self.items.is_empty() {
+            let _ = paint(&mut out, &look, Paint::BoldGreen, "✔ no findings");
+            return out;
+        }
+        for (severity, n, one, many) in [
+            (Severity::Error, by[0], "error", "errors"),
+            (Severity::Warning, by[1], "warning", "warnings"),
+            (Severity::Note, by[2], "note", "notes"),
+        ] {
+            if n > 0 {
+                if !out.is_empty() {
+                    out.push_str("  ");
+                }
+                let _ = paint(
+                    &mut out,
+                    &look,
+                    Paint::of(severity),
+                    &format!("{} {}", symbol(severity), plural(n, one, many)),
+                );
+            }
+        }
+        out
+    }
+
+    fn first_lines(&mut self, log: &mut String, files: usize, elapsed: Duration) {
+        let _ = writeln!(
+            log,
+            "{}  {}",
+            self.counts(),
+            self.dim(&format!("{} checked in {}", plural(files, "file", "files"), duration(elapsed)))
+        );
+        if self.live {
+            return;
+        }
+        let items = Arc::clone(&self.items);
+        for item in items.iter().take(LISTED_AT_START) {
+            log.push_str(&self.line(item, "  "));
+        }
+        if items.len() > LISTED_AT_START {
+            let more = items.len() - LISTED_AT_START;
+            let _ = writeln!(
+                log,
+                "  {}",
+                self.dim(&format!("{} more; `tx0 watch --live` or `tx0 ui` shows all", count(more)))
+            );
+        }
+    }
+
+    fn change_lines(&mut self, log: &mut String, checked: &Checked) {
+        let what = match checked.paths.as_slice() {
+            [] => "whole tree".to_owned(),
+            [one] => one.clone(),
+            [first, rest @ ..] => format!("{first} and {}", plural(rest.len(), "other", "others")),
+        };
+        let mut summary = String::new();
+        if !checked.came.is_empty() {
+            let _ = paint(&mut summary, &self.look(), Paint::BoldRed, &format!("+{}", checked.came.len()));
+        }
+        if !checked.went.is_empty() {
+            if !summary.is_empty() {
+                summary.push(' ');
+            }
+            let _ = paint(&mut summary, &self.look(), Paint::BoldGreen, &format!("-{}", checked.went.len()));
+        }
+        self.last = format!(
+            "last change: {what}, {} new, {} gone",
+            count(checked.came.len()),
+            count(checked.went.len())
+        );
+        let mut head = String::new();
+        let _ = paint(&mut head, &self.look(), Paint::Bold, &what);
+        if summary.is_empty() {
+            summary = self.dim("no change in findings");
+        }
+        let _ = writeln!(log, "{head}  {}  {summary}", self.dim(&duration(checked.elapsed)));
+        if self.live {
+            return;
+        }
+        for item in checked.came.iter().take(LISTED_PER_CHANGE) {
+            log.push_str(&self.line(item, "+ "));
+        }
+        for item in checked.went.iter().take(LISTED_PER_CHANGE) {
+            log.push_str(&self.line(item, "- "));
+        }
+        let hidden = checked.came.len().saturating_sub(LISTED_PER_CHANGE)
+            + checked.went.len().saturating_sub(LISTED_PER_CHANGE);
+        if hidden > 0 {
+            let _ = writeln!(log, "  {}", self.dim(&format!("{} more", count(hidden))));
+        }
+    }
+
+    /// One finding on one line, cut to the width.
+    fn line(&self, item: &Item, mark: &str) -> String {
+        let look = self.look();
+        let finding = &item.finding;
+        let place = format!("{}:{}:{}", finding.path, item.line, item.column);
+        let mut plain_width = mark.len() + 2 + place.chars().count() + 2;
+        let room = self.width.saturating_sub(plain_width + 2 + item.id.len() + 1).max(10);
+        let message: String = if finding.message.chars().count() > room {
+            let mut cut: String = finding.message.chars().take(room - 1).collect();
+            cut.push('…');
+            cut
+        } else {
+            finding.message.clone()
+        };
+        plain_width += message.chars().count();
+        let mut out = String::new();
+        match mark.trim() {
+            "+" => paint(&mut out, &look, Paint::Red, mark),
+            "-" => paint(&mut out, &look, Paint::Green, mark),
+            _ => paint(&mut out, &look, Paint::Dim, mark),
+        }
+        .ok();
+        let _ = paint(&mut out, &look, Paint::of(finding.severity), &symbol(finding.severity).to_string());
+        out.push(' ');
+        let _ = paint(&mut out, &look, Paint::Bold, &place);
+        out.push_str("  ");
+        out.push_str(&message);
+        if plain_width + 2 + item.id.len() <= self.width {
+            out.push_str("  ");
+            let _ = paint(&mut out, &look, Paint::Dim, &item.id);
+        }
+        out.push('\n');
+        out
+    }
+
+    /// The status line: what the watch does, the counts, and the keys.
+    fn status_line(&self) -> String {
+        let look = self.look();
+        let spinner = SPINNER[self.tick % SPINNER.len()].to_string();
+        let (mark, paint_of, text) = match &self.status {
+            Status::Starting => (spinner, Paint::Cyan, "reading the tree".to_owned()),
+            Status::Checking(files, since) => (
+                spinner,
+                Paint::Cyan,
+                format!("checking {} · {}", plural(*files, "file", "files"), duration(since.elapsed())),
+            ),
+            Status::Done(elapsed) => (
+                "●".to_owned(),
+                Paint::Green,
+                format!(
+                    "watching {} · done in {}",
+                    plural(self.indexed, "file", "files"),
+                    duration(*elapsed)
+                ),
+            ),
+            Status::Failed(message) => ("✖".to_owned(), Paint::BoldRed, message.clone()),
+        };
+        let mut out = String::new();
+        let _ = paint(&mut out, &look, paint_of, &mark);
+        out.push(' ');
+        out.push_str(&text);
+        let mut used = 2 + text.chars().count();
+        // The counts and the keys where they fit, the keys first.
+        let counts = if matches!(self.status, Status::Done(_)) { self.counts() } else { String::new() };
+        let counts_width = visible_width(&counts);
+        let keys_fit = |used: usize| used + 2 + KEYS.len() < self.width;
+        if !counts.is_empty()
+            && (keys_fit(used + 2 + counts_width) || !keys_fit(used))
+            && used + 2 + counts_width < self.width
+        {
+            out.push_str("  ");
+            out.push_str(&counts);
+            used += 2 + counts_width;
+        }
+        if keys_fit(used) {
+            out.push_str(&" ".repeat(self.width - used - KEYS.len() - 1));
+            let _ = paint(&mut out, &look, Paint::Dim, KEYS);
+        }
+        out
+    }
+
+    /// Redraws: in the log view, the new lines above the status line; with `--live`, the
+    /// whole screen.
+    fn draw(&self, terminal: &mut Terminal, log: &str, rows: usize) {
+        let mut out = String::new();
+        if self.live {
+            out.push_str("\x1b[H");
+            self.screen(&mut out, rows);
+        } else {
+            out.push_str("\r\x1b[2K");
+            out.push_str(log);
+            out.push_str(&self.status_line());
+        }
+        let _ = terminal.write_all(out.replace('\n', "\r\n").as_bytes());
+    }
+
+    /// The whole screen of `--live`: a header, the findings grouped by file, the footer.
+    fn screen(&self, out: &mut String, rows: usize) {
+        let look = self.look();
+        let mut lines: Vec<String> = Vec::new();
+        let mut title = String::new();
+        let _ = paint(&mut title, &look, Paint::Bold, "tx0 watch");
+        let _ = write!(title, "  {}", self.dim(&self.root.display().to_string()));
+        lines.push(title);
+        lines.push(format!("{}  {}", self.counts(), self.dim(&self.last)));
+        lines.push(String::new());
+        let room = rows.saturating_sub(lines.len() + 2);
+        let mut body: Vec<String> = Vec::new();
+        let mut path: Option<&str> = None;
+        for item in self.items.iter() {
+            if path != Some(item.finding.path.as_str()) {
+                path = Some(item.finding.path.as_str());
+                let mut header = String::new();
+                let _ = paint(&mut header, &look, Paint::Bold, &item.finding.path);
+                body.push(header);
+            }
+            let mark = if self.came.contains(&item.id) { "+ " } else { "  " };
+            body.push(self.short_line(item, mark));
+        }
+        if body.len() > room {
+            body.truncate(room.saturating_sub(1));
+            let shown = body.iter().filter(|l| l.starts_with("  ")).count();
+            body.push(
+                self.dim(&format!("  … {} more; `tx0 ui` browses all", count(self.items.len() - shown))),
+            );
+        }
+        lines.extend(body);
+        while lines.len() < rows.saturating_sub(1) {
+            lines.push(String::new());
+        }
+        for line in &lines {
+            out.push_str(line);
+            out.push_str("\x1b[K\n");
+        }
+        out.push_str(&self.status_line());
+        out.push_str("\x1b[K");
+    }
+
+    /// A finding under its file header in `--live`: the place without the path.
+    fn short_line(&self, item: &Item, mark: &str) -> String {
+        let look = self.look();
+        let finding = &item.finding;
+        let place = format!("{}:{}", item.line, item.column);
+        let used = 2 + mark.len() + 2 + place.len().max(7) + 1;
+        let room = self.width.saturating_sub(used + item.id.len() + 2).max(10);
+        let message: String = if finding.message.chars().count() > room {
+            let mut cut: String = finding.message.chars().take(room - 1).collect();
+            cut.push('…');
+            cut
+        } else {
+            finding.message.clone()
+        };
+        let mut out = String::from("  ");
+        let _ = paint(&mut out, &look, Paint::Red, mark);
+        let _ = paint(&mut out, &look, Paint::of(finding.severity), &symbol(finding.severity).to_string());
+        let _ = write!(out, " {place:<7} {message}");
+        let width = used + message.chars().count();
+        if width + 2 + item.id.len() <= self.width {
+            out.push_str(&" ".repeat(self.width - width - item.id.len() - 1));
+            let _ = paint(&mut out, &look, Paint::Dim, &item.id);
+        }
+        out
+    }
+
+    /// Opens the last finding that came, else the first one, in `$VISUAL` or `$EDITOR`.
+    fn open(&self, terminal: &mut Terminal) -> Option<String> {
+        let item = self.latest.as_ref().or_else(|| self.items.first())?;
+        let editor = std::env::var("VISUAL")
+            .or_else(|_| std::env::var("EDITOR"))
+            .ok()
+            .filter(|e| !e.trim().is_empty());
+        let Some(editor) = editor else {
+            return Some("set $EDITOR to open findings".to_owned());
+        };
+        let file = self.root.join(&item.finding.path);
+        let mut words = editor.split_whitespace();
+        let program = words.next()?;
+        let mut command = std::process::Command::new(program);
+        command.args(words);
+        let name = Path::new(program).file_name().and_then(|n| n.to_str()).unwrap_or(program);
+        match name {
+            "code" | "code-insiders" | "codium" | "cursor" | "windsurf" => {
+                command.arg("--goto").arg(format!("{}:{}:{}", file.display(), item.line, item.column));
+            }
+            "subl" | "zed" | "hx" | "helix" => {
+                command.arg(format!("{}:{}:{}", file.display(), item.line, item.column));
+            }
+            _ => {
+                command.arg(format!("+{}", item.line)).arg(&file);
+            }
+        }
+        let _ = terminal.restore();
+        if self.live {
+            write_out("\x1b[?25h\x1b[?1049l");
+        } else {
+            write_out("\r\x1b[2K");
+        }
+        let status = command.status();
+        if self.live {
+            write_out("\x1b[?1049h\x1b[?25l\x1b[H\x1b[2J");
+        }
+        let _ = terminal.enable_raw();
+        match status {
+            Ok(_) => None,
+            Err(error) => Some(format!("cannot start {program}: {error}")),
+        }
+    }
+}
+
+/// Columns of `text` without its escape sequences.
+fn visible_width(text: &str) -> usize {
+    let mut width = 0;
+    let mut escape = false;
+    for c in text.chars() {
+        match c {
+            '\x1b' => escape = true,
+            'm' if escape => escape = false,
+            _ if escape => {}
+            _ => width += 1,
+        }
+    }
+    width
+}

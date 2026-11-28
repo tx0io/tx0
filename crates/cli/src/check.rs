@@ -7,8 +7,11 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::thread;
+use std::time::Instant;
 
-use tx0_check::{Checker, Report, Request};
+use std::sync::Arc;
+
+use tx0_check::{Checker, Progress, Report, Request};
 use tx0_config::{Config, ParamValue, Reason, Tier, resolve_rule};
 use tx0_diagnostics::suppress::Baseline;
 use tx0_diagnostics::{Finding, IdError, Position, Positions, finding_ids};
@@ -17,7 +20,8 @@ use tx0_rule::FileReport;
 use tx0_store::{Cache, Config as StoreConfig};
 
 use crate::changes::Base;
-use crate::report::{self, Options};
+use crate::progress::Spinner;
+use crate::report::{self, Format, Options};
 use crate::reuse;
 use crate::{Context, Error, State, Target, refreshed, timed, within};
 
@@ -28,10 +32,7 @@ pub(crate) const BASELINE_FILE: &str = "tx0-baseline.txt";
 
 /// The packs and rules that ship with tx0.
 pub(crate) fn checker() -> Checker {
-    let mut packs =
-        vec![tx0_go_rules::pack(), tx0_python_rules::pack(), tx0_java_rules::pack(), tx0_c_rules::pack()];
-    packs.extend(tx0_ts_rules::packs());
-    Checker::new(packs).with_environment("c", tx0_c_rules::environment)
+    Checker::new(packs()).with_environment("c", tx0_c_rules::environment)
 }
 
 /// The packs and rules that ship with tx0, built once per process. A daemon builds them
@@ -44,10 +45,14 @@ pub(crate) fn shared_checker() -> &'static Checker {
 /// The packs and rules that ship with tx0, for a server that checks the same files again
 /// and again: analyses are kept in memory up to this many bytes.
 pub(crate) fn server_checker() -> Checker {
+    Checker::with_memory(packs(), SERVER_MEMORY).with_environment("c", tx0_c_rules::environment)
+}
+
+fn packs() -> Vec<tx0_rule::LanguagePack> {
     let mut packs =
         vec![tx0_go_rules::pack(), tx0_python_rules::pack(), tx0_java_rules::pack(), tx0_c_rules::pack()];
     packs.extend(tx0_ts_rules::packs());
-    Checker::with_memory(packs, SERVER_MEMORY)
+    packs
 }
 
 /// What a long-running server keeps of analyses in memory, at most.
@@ -123,6 +128,8 @@ pub(crate) struct Tree<'a> {
     pub(crate) context: &'a Context,
     /// Opened when first needed: a check whose answer is known needs no cache.
     cache: OnceLock<Option<Cache>>,
+    /// Where checks count the files they are done with, for a line of progress.
+    pub(crate) progress: Option<Arc<Progress>>,
 }
 
 impl<'a> Tree<'a> {
@@ -133,15 +140,31 @@ impl<'a> Tree<'a> {
         context: &'a Context,
         tier: Option<Tier>,
     ) -> Result<Self, Error> {
+        let mut tree = Self::open_in_memory(root, checker, context, tier)?;
+        // Opened when first needed.
+        tree.cache = OnceLock::new();
+        Ok(tree)
+    }
+
+    /// Like [`Tree::open`], without the cache on disk: for the configuration alone, and for
+    /// servers whose checker already holds the analyses they need in memory.
+    pub(crate) fn open_in_memory(
+        root: &Path,
+        checker: &'a Checker,
+        context: &'a Context,
+        tier: Option<Tier>,
+    ) -> Result<Self, Error> {
         let mut config = load_config(root, checker)?;
         if let Some(tier) = tier {
             config.tier = tier;
             config.tier_at = None;
         }
-        Ok(Self { root: root.to_owned(), config, checker, context, cache: OnceLock::new() })
+        let cache = OnceLock::new();
+        let _ = cache.set(None);
+        Ok(Self { root: root.to_owned(), config, checker, context, cache, progress: None })
     }
 
-    /// The cache, when this process holds it.
+    /// The cache, when this process can use it.
     pub(crate) fn cache(&self) -> Option<&Cache> {
         self.cache.get_or_init(|| timed(self.context, "open cache", || open_cache(self.context))).as_ref()
     }
@@ -274,8 +297,10 @@ impl<'a> Tree<'a> {
         all: &[tx0_index::Entry],
         scope: &[String],
     ) -> Result<Checked, Error> {
-        let mut report = timed(self.context, "check", || self.checker.check(&self.request(files)))
-            .map_err(|e| Error::Io(self.root.clone(), e))?;
+        let progress = self.progress.as_deref();
+        let mut report =
+            timed(self.context, "check", || self.checker.check_with(&self.request(files), progress))
+                .map_err(|e| Error::Io(self.root.clone(), e))?;
         report.findings.extend(crate::quality::duplicate_findings(self, all, scope)?);
         if self.context.timings && report.second_phase.files > 0 {
             let s = report.second_phase;
@@ -299,19 +324,16 @@ impl<'a> Tree<'a> {
             tx0_diagnostics::sort_findings(&mut all);
             all
         });
+        Ok(self.checked(report, all, scope.to_vec()))
+    }
+
+    /// What a check produced, with ids and the positions its findings use. `all` holds the
+    /// findings and problems of `report`, sorted.
+    pub(crate) fn checked(&self, report: Report, all: Vec<Finding>, scope: Vec<String>) -> Checked {
         let ids = timed(self.context, "finding ids", || finding_ids(&all));
         let (positions, changed) =
             timed(self.context, "find positions", || find_positions(&self.root, &all, &report.contents));
-        Ok(Checked {
-            report,
-            all,
-            ids,
-            root: self.root.clone(),
-            positions,
-            changed,
-            scope: scope.to_vec(),
-            since: None,
-        })
+        Checked { report, all, ids, root: self.root.clone(), positions, changed, scope, since: None }
     }
 
     /// Checks `text` as the content of `path`, through the cache.
@@ -323,42 +345,6 @@ impl<'a> Tree<'a> {
     pub(crate) fn sync(&self) {
         if let Some(Some(cache)) = self.cache.get() {
             let _ = cache.sync();
-        }
-    }
-}
-
-/// Whether `path` is one of the sorted `scope` or below one of them, in time logarithmic in
-/// the size of the scope.
-fn within_sorted(scope: &[String], path: &str) -> bool {
-    let found = |prefix: &str| scope.binary_search_by(|s| s.as_str().cmp(prefix)).is_ok();
-    found(path) || path.match_indices('/').any(|(i, _)| found(&path[..i]))
-}
-
-/// The files a check looks at.
-pub(crate) struct Files {
-    warm: Option<std::sync::Arc<crate::daemon::Warm>>,
-    index: Option<tx0_index::Index>,
-    /// The entries within the scope, when there is one.
-    scoped: Option<Vec<tx0_index::Entry>>,
-}
-
-impl Files {
-    /// Every file of the tree that is known: all with an index or a daemon, else only the
-    /// named files.
-    pub(crate) fn all(&self) -> &[tx0_index::Entry] {
-        match (&self.index, &self.warm) {
-            (Some(index), _) => index.entries(),
-            (None, Some(warm)) => warm.index.entries(),
-            (None, None) => self.entries(),
-        }
-    }
-
-    pub(crate) fn entries(&self) -> &[tx0_index::Entry] {
-        match (&self.scoped, &self.index, &self.warm) {
-            (Some(scoped), _, _) => scoped,
-            (None, Some(index), _) => index.entries(),
-            (None, None, Some(warm)) => warm.index.entries(),
-            (None, None, None) => &[],
         }
     }
 }
@@ -473,6 +459,42 @@ fn read_unchanged(
 
 /// Everything a check of a tree produced. The texts of files are read again when an output
 /// needs them, rather than held.
+/// Whether `path` is one of the sorted `scope` or below one of them, in time logarithmic in
+/// the size of the scope.
+fn within_sorted(scope: &[String], path: &str) -> bool {
+    let found = |prefix: &str| scope.binary_search_by(|s| s.as_str().cmp(prefix)).is_ok();
+    found(path) || path.match_indices('/').any(|(i, _)| found(&path[..i]))
+}
+
+/// The files a check looks at.
+pub(crate) struct Files {
+    warm: Option<std::sync::Arc<crate::daemon::Warm>>,
+    index: Option<tx0_index::Index>,
+    /// The entries within the scope, when there is one.
+    scoped: Option<Vec<tx0_index::Entry>>,
+}
+
+impl Files {
+    /// Every file of the tree that is known: all with an index or a daemon, else only the
+    /// named files.
+    pub(crate) fn all(&self) -> &[tx0_index::Entry] {
+        match (&self.index, &self.warm) {
+            (Some(index), _) => index.entries(),
+            (None, Some(warm)) => warm.index.entries(),
+            (None, None) => self.entries(),
+        }
+    }
+
+    pub(crate) fn entries(&self) -> &[tx0_index::Entry] {
+        match (&self.scoped, &self.index, &self.warm) {
+            (Some(scoped), _, _) => scoped,
+            (None, Some(index), _) => index.entries(),
+            (None, None, Some(warm)) => warm.index.entries(),
+            (None, None, None) => &[],
+        }
+    }
+}
+
 pub(crate) struct Checked {
     /// The counts and file lists of the check; its findings and problems are in `all`.
     pub(crate) report: Report,
@@ -551,10 +573,16 @@ pub(crate) fn run(
     context: &Context,
     out: &mut dyn Write,
 ) -> Result<(), Error> {
+    let start = Instant::now();
+    let human = options.format == Format::Human;
+    let console = &context.console;
     let rules = checker();
-    let tree = Tree::open(&target.root, &rules, context, options.tier)?;
+    let mut tree = Tree::open(&target.root, &rules, context, options.tier)?;
     let state = State::for_root(&tree.root, context);
-    let reused = options.since.is_none() && !options.delta && !context.no_cache;
+    // A report drawn for a terminal depends on its size and colors: it is not kept.
+    let rich = human && console.rich();
+    // `--no-cache` asks for every file to be analysed again, so no report is taken either.
+    let reused = options.since.is_none() && !options.delta && !rich && !context.no_cache;
     let files = if reused { Some(tree.files(&target.scope)?) } else { None };
     let key = files.as_ref().and_then(|files| {
         // Duplicated code within the scope depends on every file of the tree.
@@ -565,23 +593,45 @@ pub(crate) fn run(
         out.write_all(&stored.output).map_err(|e| Error::Io(PathBuf::from("<output>"), e))?;
         return stored.failed.map_or(Ok(()), |failed| Err(Error::Gate(failed)));
     }
+    let spinner = (human && console.progress()).then(|| Spinner::start(console, "checking"));
+    tree.progress = spinner.as_ref().map(Spinner::progress);
     let checked = match &files {
         Some(files) => tree.check_files(files.entries(), files.all(), &target.scope)?,
         None => report::check(&tree, &target.scope, options)?,
     };
     drop(files);
     let outcome = timed(context, "select", || report::select(&tree, &checked, options))?;
-    let rendered = timed(context, "render", || report::render(&tree, &checked, &outcome, options.format));
-    timed(context, "write", || out.write_all(rendered.as_bytes()))
-        .map_err(|e| Error::Io(PathBuf::from("<output>"), e))?;
-    // The human format says how many files came from the cache; a report that says fewer
-    // than all would not be what the next run says.
-    let complete = options.format != report::Format::Human || checked.report.cached == checked.report.checked;
-    if let Some(key) = key.filter(|_| complete) {
-        let failed = (!outcome.summary.passed()).then(|| outcome.summary.gate.clone().unwrap_or_default());
-        timed(context, "save report", || {
-            reuse::save(&state, key, &reuse::Stored { output: rendered.into_bytes(), failed });
+    drop(spinner);
+    if let Some(key) = key {
+        // Kept for the next run, so formatted in full first.
+        let rendered = timed(context, "render", || report::render(&tree, &checked, &outcome, options.format));
+        timed(context, "write", || out.write_all(rendered.as_bytes()))
+            .map_err(|e| Error::Io(PathBuf::from("<output>"), e))?;
+        // The human format says how many files came from the cache; a report that says fewer
+        // than all would not be what the next run says.
+        let complete = !human || checked.report.cached == checked.report.checked;
+        if complete {
+            let failed =
+                (!outcome.summary.passed()).then(|| outcome.summary.gate.clone().unwrap_or_default());
+            timed(context, "save report", || {
+                reuse::save(&state, key, &reuse::Stored { output: rendered.into_bytes(), failed });
+            });
+        }
+    } else {
+        let mut stream = report::Stream { inner: out, error: None };
+        let written = timed(context, "write", || {
+            if rich {
+                let links = console.links(&tree.root);
+                let look = console.look(links.as_deref());
+                report::terminal(&mut stream, &tree, &checked, &outcome, &look, start.elapsed())
+            } else {
+                report::render_to(&mut stream, &tree, &checked, &outcome, options.format)
+            }
         });
+        if written.is_err() {
+            let error = stream.error.unwrap_or_else(|| std::io::Error::other("formatting failed"));
+            return Err(Error::Io(PathBuf::from("<output>"), error));
+        }
     }
     if outcome.summary.passed() { Ok(()) } else { Err(Error::Gate(outcome.summary.gate.unwrap_or_default())) }
 }
@@ -593,17 +643,31 @@ pub(crate) fn baseline(
     context: &Context,
     out: &mut dyn Write,
 ) -> Result<(), Error> {
+    let console = &context.console;
     let rules = checker();
-    let tree = Tree::open(&target.root, &rules, context, None)?;
+    let mut tree = Tree::open(&target.root, &rules, context, None)?;
+    let spinner = console.progress().then(|| Spinner::start(console, "checking"));
+    tree.progress = spinner.as_ref().map(Spinner::progress);
     let checked = tree.check(&target.scope)?;
+    drop(spinner);
     let file = output.map_or_else(
         || target.root.join(tree.config.baseline.as_deref().unwrap_or(BASELINE_FILE)),
         PathBuf::from,
     );
     let baseline = Baseline::of(&checked.all);
     fs::write(&file, baseline.encode()).map_err(|e| Error::Io(file.clone(), e))?;
-    writeln!(out, "wrote {} findings to {}", baseline.len(), file.display())
-        .map_err(|e| Error::Io(PathBuf::from("<output>"), e))
+    if !console.rich() {
+        return writeln!(out, "wrote {} findings to {}", baseline.len(), file.display())
+            .map_err(|e| Error::Io(PathBuf::from("<output>"), e));
+    }
+    let look = console.look(None);
+    let mut text = String::new();
+    let _ = tx0_diagnostics::paint(&mut text, &look, tx0_diagnostics::Paint::BoldGreen, "✔");
+    let shown = file.strip_prefix(&tree.root).unwrap_or(&file).display().to_string();
+    let _ =
+        writeln!(text, " wrote {} to {shown}", crate::console::plural(baseline.len(), "finding", "findings"));
+    let _ = report::hint(&mut text, &look, "`tx0 check --new` reports only the findings that are not in it");
+    out.write_all(text.as_bytes()).map_err(|e| Error::Io(PathBuf::from("<output>"), e))
 }
 
 pub(crate) fn load_config(root: &Path, checker: &Checker) -> Result<Config, Error> {
@@ -626,8 +690,17 @@ pub(crate) fn load_config(root: &Path, checker: &Checker) -> Result<Config, Erro
 /// The installed rules, one per line: as JSON objects for tools, or as aligned columns. With
 /// a path, also whether each rule runs on it.
 pub(crate) fn rules_listing(root: &Path, path: Option<&str>, json: bool) -> Result<String, Error> {
-    let checker = checker();
-    let config = load_config(root, &checker)?;
+    rules_listing_with(&checker(), root, path, json)
+}
+
+/// [`rules_listing`] with a checker that is already built.
+pub(crate) fn rules_listing_with(
+    checker: &Checker,
+    root: &Path,
+    path: Option<&str>,
+    json: bool,
+) -> Result<String, Error> {
+    let config = load_config(root, checker)?;
     // A rule runs on a file only if the file is configured for it and its pack handles the file.
     let pack = path.and_then(|p| checker.packs().iter().find(|pack| pack.handles(p)));
     let mut out = String::new();
@@ -665,8 +738,12 @@ pub(crate) fn rules_listing(root: &Path, path: Option<&str>, json: bool) -> Resu
 
 /// Why a rule runs on a file or not, step by step, naming lines of `tx0.toml`.
 pub(crate) fn why(root: &Path, rule: &str, path: &str) -> Result<String, Error> {
-    let checker = checker();
-    let config = load_config(root, &checker)?;
+    why_with(&checker(), root, rule, path)
+}
+
+/// [`why`] with a checker that is already built.
+pub(crate) fn why_with(checker: &Checker, root: &Path, rule: &str, path: &str) -> Result<String, Error> {
+    let config = load_config(root, checker)?;
     let effective = resolve_rule(checker.catalog(), &config, path, rule)
         .ok_or_else(|| Error::Usage(format!("no rule `{rule}` is installed")))?;
     let mut out = format!("{rule} on {path}: {}\n", effective.level.as_str());

@@ -154,6 +154,13 @@ pub fn is_interactive() -> bool {
     imp::is_interactive()
 }
 
+/// The width in columns of the terminal that standard error is, else of the one standard
+/// output is; `None` when neither is a terminal or the terminal reports no size.
+#[must_use]
+pub fn columns() -> Option<u16> {
+    imp::columns()
+}
+
 #[cfg(unix)]
 mod imp {
     use std::ffi::c_int;
@@ -310,6 +317,14 @@ mod imp {
     pub(super) fn is_interactive() -> bool {
         unix::is_terminal(INPUT) && unix::is_terminal(OUTPUT)
     }
+
+    pub(super) fn columns() -> Option<u16> {
+        [2, OUTPUT]
+            .into_iter()
+            .filter_map(|fd| unix::get_winsize(fd).ok())
+            .map(|size| size.cols)
+            .find(|&cols| cols > 0)
+    }
 }
 
 #[cfg(not(unix))]
@@ -371,6 +386,10 @@ mod imp {
 
     pub(super) fn is_interactive() -> bool {
         false
+    }
+
+    pub(super) fn columns() -> Option<u16> {
+        None
     }
 
     #[allow(clippy::unnecessary_wraps)]

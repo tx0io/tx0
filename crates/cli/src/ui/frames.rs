@@ -1,25 +1,29 @@
-//! Frames of `tx0 ui` drawn from a known state and compared with golden text, and clicks
-//! on what the frames show: the action bar, the chips, their menus, the palette, the
-//! first-run hint, the empty states and the confirmation of a fix.
+//! Frames of `tx0 ui` drawn from a known state with ratatui's test backend and compared with
+//! golden text, keys and clicks on what the frames show, and the time a hundred thousand
+//! findings take to count, group, search and draw.
 
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, channel};
+use std::time::{Duration, Instant};
 
+use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+use ratatui::Terminal;
+use ratatui::backend::TestBackend;
 use tx0_config::Tier;
 use tx0_diagnostics::{Applicability, Edit, Finding, Fix, Severity, Span};
 use tx0_fingerprint::Fingerprint;
 use tx0_testkit::snapshot;
-use tx0_tui::input::Button;
-use tx0_tui::{Buffer, ColorMode, Event, Key, KeyCode, Mods, Mouse, MouseKind};
+use tx0_tui::ColorMode;
 
+use super::app::{App, Confirm, Mode};
 use super::engine::{Request, Timing, Update, Watch};
 use super::theme::Theme;
-use super::{App, Mode, view};
+use super::views::Kind;
 
 const MAIN: &str = "package main\n\nfunc main() {\n\tx := 1\n\tx = x\n\t_ = x\n}\n";
 const P: &str = "package p\n\nfunc f(x int, ok bool) int {\n\tswitch x {\n\tcase 1:\n\t\tx++\n\t\tbreak\n\t}\n\tif ok == true {\n\t\treturn 1\n\t}\n\treturn x\n}\n";
 
-/// A directory with the two files the findings are in, under the system's temporary
+/// A directory with the files the findings are in, under the system's temporary
 /// directory, removed when dropped.
 struct Tree(PathBuf);
 
@@ -29,6 +33,8 @@ impl Tree {
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("main.go"), MAIN).unwrap();
         std::fs::write(dir.join("p.go"), P).unwrap();
+        std::fs::write(dir.join("tx0.toml"), "# The shop's settings.\ntier = \"strict\" # for now\n")
+            .unwrap();
         Self(dir)
     }
 }
@@ -90,23 +96,43 @@ fn findings() -> Vec<Finding> {
     ]
 }
 
-fn start(tree: &Tree, found: Vec<Finding>, files: usize) -> (App, Receiver<Request>) {
+fn app_for(tree: &Tree, theme: Theme) -> (App, Receiver<Request>) {
     let (requests, incoming) = channel();
-    let theme = Theme::new(true, ColorMode::TrueColor);
-    let mut app = App::new(crate::check::checker(), theme, tree.0.clone(), Tier::Strict, requests);
+    let app = App::new(crate::check::checker(), theme, tree.0.clone(), Tier::Strict, requests);
+    (app, incoming)
+}
+
+fn start(tree: &Tree, found: Vec<Finding>, files: usize) -> (App, Receiver<Request>) {
+    let (mut app, incoming) = app_for(tree, Theme::new(true, ColorMode::TrueColor, true));
+    load(&mut app, found, files);
+    (app, incoming)
+}
+
+fn load(app: &mut App, found: Vec<Finding>, files: usize) {
     let ids: Vec<String> =
         ["40KHC6V09", "CHSTR2TCF", "B1MCM4JBQ"].iter().take(found.len()).map(|s| (*s).to_owned()).collect();
     let fresh = found.iter().map(|f| f.rule.ends_with("comparison")).collect();
     let timing = Timing { millis: 4.4, files: 2, cached: 0 };
     app.apply(Update::All { findings: found, ids, fresh, timing, files, tier: Tier::Strict });
     app.apply(Update::Watch(Watch::Watching));
-    (app, incoming)
 }
 
+/// Draws a frame and returns it as text, one line per row, without trailing spaces.
 fn frame(app: &mut App, width: u16, height: u16) -> String {
-    let mut buffer = Buffer::new(width, height);
-    view::draw(app, &mut buffer);
-    buffer.to_text()
+    let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
+    app.tick(Instant::now() + Duration::from_secs(5));
+    terminal.draw(|f| super::draw::draw(app, f)).unwrap();
+    let buffer = terminal.backend().buffer();
+    let mut out = String::new();
+    for y in 0..height {
+        let mut line = String::new();
+        for x in 0..width {
+            line.push_str(buffer[(x, y)].symbol());
+        }
+        out.push_str(line.trim_end());
+        out.push('\n');
+    }
+    out
 }
 
 /// The cell where `text` starts on the screen.
@@ -120,123 +146,262 @@ fn find(screen: &str, text: &str) -> (u16, u16) {
 }
 
 fn click(app: &mut App, (x, y): (u16, u16)) {
-    app.handle(&Event::Mouse(Mouse { kind: MouseKind::Down(Button::Left), x, y, mods: Mods::NONE }));
+    let event = |kind| MouseEvent { kind, column: x, row: y, modifiers: KeyModifiers::NONE };
+    app.mouse(event(MouseEventKind::Down(MouseButton::Left)));
+    app.mouse(event(MouseEventKind::Up(MouseButton::Left)));
 }
 
 fn press(app: &mut App, keys: &str) {
     for c in keys.chars() {
         let code = match c {
             '\r' => KeyCode::Enter,
+            '\x08' => KeyCode::Backspace,
             '\x1b' => KeyCode::Esc,
+            '\t' => KeyCode::Tab,
             c => KeyCode::Char(c),
         };
-        app.handle(&Event::Key(Key::plain(code)));
+        app.key(KeyEvent::new(code, KeyModifiers::NONE));
+        app.tick(Instant::now() + Duration::from_secs(5));
     }
 }
 
 #[test]
-fn the_first_frame_explains_itself() {
+fn the_overview_tells_the_story_and_the_first_run_explains_itself() {
     let tree = Tree::new("first");
     let (mut app, _requests) = start(&tree, findings(), 2);
-    app.hint = true;
+    app.mode = Mode::Welcome;
     snapshot("ui/first-run-132x36", &frame(&mut app, 132, 36));
-    // Any key hides the hint; Enter does nothing else.
+    // Enter answers the popup and does nothing else.
     press(&mut app, "\r");
-    assert!(!app.hint);
-    snapshot("ui/start-132x36", &frame(&mut app, 132, 36));
-    snapshot("ui/start-90x30", &frame(&mut app, 90, 30));
-    snapshot("ui/start-60x24", &frame(&mut app, 60, 24));
+    assert!(matches!(app.mode, Mode::Normal));
+    let screen = frame(&mut app, 132, 36);
+    snapshot("ui/overview-132x36", &screen);
+    for wanted in ["Security", "Reliability", "Maintainability", "Performance", "Top rules", "Top files"] {
+        assert!(screen.contains(wanted), "{wanted}:\n{screen}");
+    }
+    snapshot("ui/overview-100x30", &frame(&mut app, 100, 30));
+    snapshot("ui/overview-90x30", &frame(&mut app, 90, 30));
+    snapshot("ui/overview-60x20", &frame(&mut app, 60, 20));
+    let small = frame(&mut app, 50, 12);
+    assert!(small.contains("tx0 ui needs 60x16"), "{small}");
 }
 
 #[test]
-fn the_action_bar_follows_the_selection_and_its_buttons_click() {
-    let tree = Tree::new("bar");
-    let (mut app, requests) = start(&tree, findings(), 2);
+fn drilling_down_from_an_area_to_a_finding_and_back() {
+    let tree = Tree::new("drill");
+    let (mut app, _requests) = start(&tree, findings(), 2);
+    // Maintainability has two rules, so its list of rules shows.
+    press(&mut app, "3");
+    assert_eq!(app.view().kind, Kind::Groups(super::model::Key::Rule));
     let screen = frame(&mut app, 132, 36);
-    assert!(screen.contains("[s] Suppress…"), "{screen}");
-    assert!(!screen.contains("Apply fix"), "the selected finding has no fix:\n{screen}");
-    // The next finding has a safe fix, which a click on its button applies.
+    snapshot("ui/area-rules-132x36", &screen);
+    assert!(screen.contains("Overview › Maintainability"), "{screen}");
+    // A rule with findings in one file goes straight to them.
+    press(&mut app, "\r");
+    assert_eq!(app.view().kind, Kind::Findings);
+    let screen = frame(&mut app, 132, 36);
+    snapshot("ui/findings-132x36", &screen);
+    press(&mut app, "\r");
+    assert_eq!(app.view().kind, Kind::Detail);
+    let screen = frame(&mut app, 132, 36);
+    snapshot("ui/detail-132x36", &screen);
+    assert!(screen.contains("+ \t\t".trim()) || screen.contains("- "), "the fix shows as a diff:\n{screen}");
+    // n goes to the next finding in the file, Esc back up, where the list follows.
     press(&mut app, "n");
     let screen = frame(&mut app, 132, 36);
-    assert!(screen.contains("[f] Apply fix (safe)"), "{screen}");
-    snapshot("ui/safe-fix-132x36", &screen);
-    click(&mut app, find(&screen, "[f] Apply fix (safe)"));
+    assert!(screen.contains("2 of 2 in the file"), "{screen}");
+    press(&mut app, "\x1b");
+    assert_eq!(app.view().kind, Kind::Findings);
+    press(&mut app, "\x1b\x1b");
+    assert_eq!(app.view().kind, Kind::Overview);
+    // The crumbs take a click.
+    press(&mut app, "3\r");
+    let screen = frame(&mut app, 132, 36);
+    click(&mut app, find(&screen, "Overview"));
+    assert_eq!(app.stack.len(), 1);
+    snapshot("ui/detail-100x30", &{
+        press(&mut app, "3\r\r");
+        frame(&mut app, 100, 30)
+    });
+}
+
+#[test]
+fn commands_complete_and_take_you_there() {
+    let tree = Tree::new("command");
+    let (mut app, requests) = start(&tree, findings(), 2);
+    press(&mut app, ":");
+    let screen = frame(&mut app, 132, 36);
+    snapshot("ui/command-132x36", &screen);
+    press(&mut app, "ru\t");
+    let screen = frame(&mut app, 132, 36);
+    assert!(screen.contains(":  rule"), "{screen}");
+    press(&mut app, "selfas\t\r");
+    assert_eq!(app.view().kind, Kind::Findings);
+    assert!(frame(&mut app, 132, 36).contains("`x` is assigned to itself"));
+    press(&mut app, ":file p.go\r");
+    assert_eq!(app.view().kind, Kind::Findings);
+    assert_eq!(app.view().len(), 2);
+    press(&mut app, ":recheck\r");
+    assert!(matches!(requests.try_recv(), Ok(Request::Rerun)));
+    press(&mut app, ":nothing\r");
+    assert!(frame(&mut app, 132, 36).contains("No command :nothing"));
+    press(&mut app, ":new\r");
+    assert!(app.model.filters.only_new);
+    let screen = frame(&mut app, 132, 36);
+    assert!(screen.contains("Showing only new findings"), "{screen}");
+    press(&mut app, "x");
+    assert!(!app.model.filters.only_new);
+}
+
+#[test]
+fn the_filter_narrows_lists_as_you_type() {
+    let tree = Tree::new("filter");
+    let (mut app, _requests) = start(&tree, findings(), 2);
+    press(&mut app, "gf");
+    assert_eq!(app.view().kind, Kind::Groups(super::model::Key::File));
+    assert_eq!(app.view().len(), 2);
+    press(&mut app, "/p.g");
+    assert_eq!(app.view().len(), 1);
+    let screen = frame(&mut app, 132, 36);
+    snapshot("ui/filter-132x36", &screen);
+    press(&mut app, "\r");
+    assert!(matches!(app.mode, Mode::Normal));
+    assert!(frame(&mut app, 132, 36).contains("Files /p.g"));
+    // Esc clears the filter first, then goes back.
+    press(&mut app, "\x1b");
+    assert_eq!(app.view().len(), 2);
+    press(&mut app, "\x1b");
+    assert_eq!(app.view().kind, Kind::Overview);
+    // Findings are filtered by path, rule, message and id.
+    press(&mut app, "gl/comparison");
+    assert_eq!(app.view().len(), 1);
+}
+
+#[test]
+fn prefix_keys_show_where_they_go_and_help_lists_every_key() {
+    let tree = Tree::new("prefix");
+    let (mut app, _requests) = start(&tree, findings(), 2);
+    press(&mut app, "g");
+    let screen = frame(&mut app, 132, 36);
+    snapshot("ui/which-key-132x36", &screen);
+    press(&mut app, "s");
+    assert_eq!(app.view().scope.area, Some(tx0_config::Area::Security));
+    press(&mut app, "?");
+    let screen = frame(&mut app, 132, 36);
+    snapshot("ui/help-132x36", &screen);
+    assert!(screen.contains("apply the fix"), "{screen}");
+    press(&mut app, "x");
+    assert!(matches!(app.mode, Mode::Normal));
+}
+
+#[test]
+fn fixes_apply_and_unsafe_ones_ask_with_the_diff() {
+    let tree = Tree::new("fix");
+    let (mut app, requests) = start(&tree, findings(), 2);
+    press(&mut app, ":file p.go\r");
+    press(&mut app, "f");
     match requests.try_recv() {
         Ok(Request::Fix { id, path, unsafe_too: false }) => {
             assert_eq!((id.as_str(), path.as_str()), ("CHSTR2TCF", "p.go"));
         }
         other => panic!("no safe fix was asked for: {other:?}"),
     }
-    // A fix that may change behaviour asks first, in a sentence, with Apply as the default.
-    press(&mut app, "n");
+    press(&mut app, "jf");
+    assert!(matches!(app.mode, Mode::Confirm(Confirm::Fix { .. })));
     let screen = frame(&mut app, 132, 36);
-    click(&mut app, find(&screen, "[f] Apply fix (may change behaviour)"));
-    assert!(matches!(app.mode, Mode::Confirm));
-    let screen = frame(&mut app, 132, 36);
-    snapshot("ui/confirm-132x36", &screen);
-    click(&mut app, find(&screen, "[Esc] Cancel"));
-    assert!(matches!(app.mode, Mode::Normal) && requests.try_recv().is_err(), "cancelled");
+    snapshot("ui/confirm-fix-132x36", &screen);
+    assert!(screen.contains("Apply the fix to p.go?"), "{screen}");
+    press(&mut app, "\x1b");
+    assert!(requests.try_recv().is_err(), "cancelled");
     press(&mut app, "f\r");
     assert!(matches!(requests.try_recv(), Ok(Request::Fix { unsafe_too: true, .. })), "Enter applies");
-    // Suppress asks for the reason in a sentence.
-    let screen = frame(&mut app, 132, 36);
-    click(&mut app, find(&screen, "[s] Suppress…"));
+    // Suppress asks for the reason.
+    press(&mut app, "s");
     let screen = frame(&mut app, 132, 36);
     assert!(screen.contains("Why is this finding fine here?"), "{screen}");
-    assert!(screen.contains("[Enter] Write the suppression comment"), "{screen}");
-}
-
-#[test]
-fn chips_open_menus_and_filters_say_what_they_hide() {
-    let tree = Tree::new("chips");
-    let (mut app, _requests) = start(&tree, findings(), 2);
-    let screen = frame(&mut app, 132, 36);
-    click(&mut app, find(&screen, "[L] Level: all ▾"));
-    let screen = frame(&mut app, 132, 36);
-    snapshot("ui/level-menu-132x36", &screen);
-    click(&mut app, find(&screen, "Show errors only"));
-    assert_eq!(app.model.filters.level, Some(Severity::Error));
-    let screen = frame(&mut app, 132, 36);
-    snapshot("ui/filtered-empty-132x36", &screen);
-    assert!(screen.contains("No findings match the"), "{screen}");
-    // The empty state's own button clears the filters.
-    let chip = find(&screen, "[x] Clear filters");
-    let button = screen.lines().enumerate().skip(usize::from(chip.1) + 1).find_map(|(y, line)| {
-        line.find("[x] Clear filters").map(|at| (line[..at].chars().count() as u16, y as u16))
-    });
-    click(&mut app, button.expect("the empty state has a button"));
-    assert_eq!(app.model.filters.level, None);
-    // The group chip's menu marks the grouping in effect.
-    let screen = frame(&mut app, 132, 36);
-    click(&mut app, find(&screen, "[o] Group: files ▾"));
-    let screen = frame(&mut app, 132, 36);
-    assert!(screen.contains("✓ Group by file"), "{screen}");
-    press(&mut app, "j\r");
-    assert_eq!(app.model.group(), super::model::Group::Rule);
-}
-
-#[test]
-fn the_palette_finds_every_action_by_name() {
-    let tree = Tree::new("palette");
-    let (mut app, requests) = start(&tree, findings(), 2);
-    press(&mut app, ":");
-    let screen = frame(&mut app, 132, 36);
-    snapshot("ui/palette-132x36", &screen);
-    for wanted in ["All actions", "Suppress this finding, with a reason", "[s]", "Quit tx0 ui", "[q]"] {
-        assert!(screen.contains(wanted), "{wanted}:\n{screen}");
+    press(&mut app, "generated\r");
+    match requests.try_recv() {
+        Ok(Request::Suppress { reason, .. }) => assert_eq!(reason, "generated"),
+        other => panic!("no suppression: {other:?}"),
     }
-    press(&mut app, "group rule");
+}
+
+#[test]
+fn quick_actions_write_tx0_toml_after_showing_the_diff() {
+    let tree = Tree::new("actions");
+    let (mut app, requests) = start(&tree, findings(), 2);
+    press(&mut app, ":file main.go\r");
+    press(&mut app, "a");
     let screen = frame(&mut app, 132, 36);
-    snapshot("ui/palette-search-132x36", &screen);
+    snapshot("ui/actions-132x36", &screen);
+    press(&mut app, "o");
+    let screen = frame(&mut app, 132, 36);
+    snapshot("ui/confirm-config-132x36", &screen);
+    assert!(screen.contains("+ paths = [\"main.go\"]"), "{screen}");
     press(&mut app, "\r");
-    assert_eq!(app.model.group(), super::model::Group::Rule);
-    // Ctrl-P opens it too, and a click on an entry runs it.
-    app.handle(&Event::Key(Key::new(KeyCode::Char('p'), Mods::CTRL)));
-    press(&mut app, "again");
+    let text = std::fs::read_to_string(tree.0.join("tx0.toml")).unwrap();
+    assert_eq!(
+        text,
+        "# The shop's settings.\ntier = \"strict\" # for now\n\n[[overrides]]\npaths = [\"main.go\"]\nrules = { \"tx0/go:self-assignment\" = \"off\" }\n"
+    );
+    assert!(matches!(requests.try_recv(), Ok(Request::Changed { .. })), "the change is checked at once");
+    // Lowering the level for the project goes under [rules].
+    press(&mut app, "an\r");
+    let text = std::fs::read_to_string(tree.0.join("tx0.toml")).unwrap();
+    assert!(text.ends_with("\n[rules]\n\"tx0/go:self-assignment\" = \"note\"\n"), "{text}");
+}
+
+#[test]
+fn settings_show_where_values_come_from_and_change_tx0_toml() {
+    let tree = Tree::new("settings");
+    let (mut app, requests) = start(&tree, findings(), 2);
+    press(&mut app, ",");
+    assert_eq!(app.view().kind, Kind::Settings);
     let screen = frame(&mut app, 132, 36);
-    click(&mut app, find(&screen, "Check everything again"));
-    assert!(matches!(requests.try_recv(), Ok(Request::Rerun)));
-    assert!(matches!(app.mode, Mode::Normal));
+    snapshot("ui/settings-132x36", &screen);
+    assert!(screen.contains("tx0.toml:2"), "the tier comes from line 2:\n{screen}");
+    // The tier is a choice from a menu.
+    press(&mut app, "\r\r");
+    let screen = frame(&mut app, 132, 36);
+    assert!(screen.contains("recommended"), "{screen}");
+    press(&mut app, "4\r");
+    let text = std::fs::read_to_string(tree.0.join("tx0.toml")).unwrap();
+    assert_eq!(text, "# The shop's settings.\ntier = \"all\" # for now\n");
+    assert!(matches!(requests.try_recv(), Ok(Request::Changed { .. })));
+    // The rule catalogue is searched with /, a rule turned off with space.
+    press(&mut app, "/self-assignment go");
+    press(&mut app, "\r");
+    let screen = frame(&mut app, 132, 36);
+    snapshot("ui/settings-rules-132x36", &screen);
+    press(&mut app, " ");
+    let screen = frame(&mut app, 132, 36);
+    assert!(screen.contains("+ \"tx0/go:self-assignment\" = \"off\""), "{screen}");
+    press(&mut app, "\r");
+    let text = std::fs::read_to_string(tree.0.join("tx0.toml")).unwrap();
+    assert!(text.contains("[rules]\n\"tx0/go:self-assignment\" = \"off\"\n"), "{text}");
+    // The card of a rule lists its level and parameters; a number is typed and written.
+    press(&mut app, "\x1b/go:long-file\r\r");
+    let screen = frame(&mut app, 132, 36);
+    assert!(screen.contains("max_lines") && screen.contains("1000"), "{screen}");
+    press(&mut app, "j\r\x08\x08\x08\x08400\r");
+    let screen = frame(&mut app, 132, 36);
+    assert!(screen.contains("+ \"tx0/go:long-file\" = { max_lines = 400 }"), "{screen}");
+    press(&mut app, "\r");
+    let text = std::fs::read_to_string(tree.0.join("tx0.toml")).unwrap();
+    assert!(text.contains("\"tx0/go:long-file\" = { max_lines = 400 }\n"), "{text}");
+    // A limit of the gate, then back to its default with delete.
+    press(&mut app, "\x1b\x1b\x1bjjj\rj\r0\r\r");
+    let text = std::fs::read_to_string(tree.0.join("tx0.toml")).unwrap();
+    assert!(text.ends_with("\n[gate]\nerrors = 0\n"), "{text}");
+    snapshot("ui/settings-gate-132x36", &frame(&mut app, 132, 36));
+    press(&mut app, "D\r");
+    let text = std::fs::read_to_string(tree.0.join("tx0.toml")).unwrap();
+    assert!(text.ends_with("\n[gate]\n"), "{text}");
+    // A value that would not read is refused before anything is written.
+    press(&mut app, "j\r-1\r");
+    let screen = frame(&mut app, 132, 36);
+    assert!(screen.contains("Not changed"), "{screen}");
+    assert!(std::fs::read_to_string(tree.0.join("tx0.toml")).unwrap().ends_with("\n[gate]\n"));
 }
 
 #[test]
@@ -246,15 +411,74 @@ fn empty_states_say_what_to_do() {
     let screen = frame(&mut app, 100, 24);
     snapshot("ui/no-findings-100x24", &screen);
     assert!(screen.contains("tx0 is watching your files;"), "{screen}");
-    app.apply(Update::Watch(Watch::Polling("TX0_UI_POLL is set".into())));
-    let screen = frame(&mut app, 100, 24);
-    assert!(screen.contains("tx0 looks at your files every 2"), "{screen}");
-    assert!(screen.contains("looking for changes every 2 s"), "{screen}");
     let (mut app, _requests) = start(&tree, Vec::new(), 0);
     let screen = frame(&mut app, 100, 24);
     snapshot("ui/no-files-100x24", &screen);
     assert!(screen.contains("No files tx0 can check here."), "{screen}");
     assert!(screen.contains("Supported languages: C,"), "{screen}");
+    let (mut app, _requests) = start(&tree, findings(), 2);
+    press(&mut app, "LL");
+    let screen = frame(&mut app, 100, 24);
+    snapshot("ui/filtered-empty-100x24", &screen);
+    assert!(screen.contains("No findings match the filters."), "{screen}");
+    press(&mut app, "x");
+    assert!(!frame(&mut app, 100, 24).contains("No findings match"));
+}
+
+#[test]
+fn checking_shows_progress_and_findings_as_they_come() {
+    let tree = Tree::new("parts");
+    let (mut app, _requests) = app_for(&tree, Theme::new(true, ColorMode::TrueColor, true));
+    app.apply(Update::Busy("checking"));
+    let mut found = findings();
+    let later = found.split_off(1);
+    app.apply(Update::Part {
+        findings: found.clone(),
+        ids: vec!["40KHC6V09".into()],
+        fresh: vec![false],
+        done: 1,
+        of: 2,
+    });
+    assert_eq!(app.model.items.len(), 1);
+    let screen = frame(&mut app, 132, 36);
+    assert!(screen.contains("checking 1/2 files"), "{screen}");
+    app.apply(Update::Part {
+        findings: later.clone(),
+        ids: vec!["CHST".into(), "B1MC".into()],
+        fresh: vec![false, false],
+        done: 2,
+        of: 2,
+    });
+    assert_eq!(app.model.items.len(), 3);
+    found.extend(later);
+    let timing = Timing { millis: 4.4, files: 2, cached: 0 };
+    let ids = vec!["40KHC6V09".to_owned(), "CHSTR2TCF".to_owned(), "B1MCM4JBQ".to_owned()];
+    app.apply(Update::All {
+        findings: found,
+        ids,
+        fresh: vec![false; 3],
+        timing,
+        files: 2,
+        tier: Tier::Strict,
+    });
+    assert!(app.status.busy.is_none());
+    assert!(app.flash_until.is_none(), "the end of the first check flashes nothing");
+    assert_eq!(app.model.items[2].id, "B1MCM4JBQ", "the ids of the whole check replace those of the parts");
+    // A later change flashes what is new and counts it for the session.
+    let mut more = findings();
+    more.push(finding("main.go", MAIN, "tx0/go:self-assignment", "_ = x", "new one", None));
+    let ids = (0..4).map(|i| format!("ID{i}")).collect();
+    app.apply(Update::All {
+        findings: more,
+        ids,
+        fresh: vec![false; 4],
+        timing,
+        files: 2,
+        tier: Tier::Strict,
+    });
+    assert!(app.flash_until.is_some());
+    let screen = frame(&mut app, 132, 36);
+    assert!(screen.contains("+1 −0 this session"), "{screen}");
 }
 
 #[test]
@@ -263,8 +487,137 @@ fn a_reread_configuration_with_an_error_is_reported() {
     let (mut app, _requests) = start(&tree, findings(), 2);
     app.apply(Update::Config(Some("unknown key `tiers` at line 1 of tx0.toml".into())));
     let screen = frame(&mut app, 132, 36);
-    assert!(screen.contains("tx0.toml has an error, so its last good settings stay in use"), "{screen}");
+    assert!(screen.contains("tx0.toml has an error; the last good settings stay"), "{screen}");
     app.apply(Update::Config(None));
     let screen = frame(&mut app, 132, 36);
     assert!(screen.contains("tx0.toml reads again"), "{screen}");
+}
+
+#[test]
+fn ascii_and_no_color_terminals() {
+    let tree = Tree::new("ascii");
+    let (mut app, _requests) = app_for(&tree, Theme::new(true, ColorMode::None, false));
+    load(&mut app, findings(), 2);
+    let screen = frame(&mut app, 100, 30);
+    snapshot("ui/overview-ascii-100x30", &screen);
+    assert!(!screen.contains('╭') && !screen.contains('●'), "{screen}");
+}
+
+#[test]
+fn clicks_select_open_and_drag_the_divider() {
+    let tree = Tree::new("mouse");
+    let (mut app, _requests) = start(&tree, findings(), 2);
+    let screen = frame(&mut app, 132, 36);
+    // A click on a tile selects it, a second opens it.
+    let at = find(&screen, "Maintainability");
+    click(&mut app, at);
+    click(&mut app, at);
+    assert_eq!(app.view().scope.area, Some(tx0_config::Area::Maintainability));
+    let screen = frame(&mut app, 132, 36);
+    // A click on a hint does what it says.
+    click(&mut app, find(&screen, "<esc>"));
+    assert_eq!(app.view().kind, Kind::Overview);
+    press(&mut app, "gl");
+    let screen = frame(&mut app, 132, 36);
+    let row = find(&screen, "p.go:7");
+    click(&mut app, row);
+    assert_eq!(app.view().list.selected, 1);
+    let divider = app.hits.divider.unwrap();
+    let drag = |kind, column| MouseEvent { kind, column, row: 10, modifiers: KeyModifiers::NONE };
+    app.mouse(drag(MouseEventKind::Down(MouseButton::Left), divider));
+    app.mouse(drag(MouseEventKind::Drag(MouseButton::Left), 80));
+    app.mouse(drag(MouseEventKind::Up(MouseButton::Left), 80));
+    assert!(app.split > 55, "{}", app.split);
+}
+
+/// A hundred thousand findings in five thousand files under a hundred rules: counting,
+/// grouping, searching and drawing stay within a frame, also in the test profile.
+#[test]
+fn a_hundred_thousand_findings_stay_fast() {
+    let tree = Tree::new("perf");
+    let (mut app, _requests) = app_for(&tree, Theme::new(true, ColorMode::TrueColor, true));
+    let rules: Vec<String> =
+        crate::check::checker().catalog().rules().take(100).map(|r| r.id.clone()).collect();
+    let mut findings = Vec::with_capacity(100_000);
+    for i in 0..100_000usize {
+        let path = format!("src/module{:02}/file{:04}.go", i % 50, i % 5000);
+        findings.push(Finding {
+            rule: rules[i % rules.len()].clone(),
+            severity: [Severity::Error, Severity::Warning, Severity::Note][i % 3],
+            path,
+            span: Span::new(0, 1),
+            message: format!("synthetic finding number {i}"),
+            labels: Vec::new(),
+            notes: Vec::new(),
+            fix: None,
+            identity: Fingerprint::of("perf", &i),
+        });
+    }
+    tx0_diagnostics::sort_findings(&mut findings);
+    let ids: Vec<String> = (0..findings.len()).map(|i| format!("{i:09}")).collect();
+    let fresh = (0..findings.len()).map(|i| i % 10 == 0).collect();
+    let timing = Timing { millis: 1.0, files: 2000, cached: 0 };
+    let started = Instant::now();
+    app.apply(Update::All { findings, ids, fresh, timing, files: 2000, tier: Tier::All });
+    let load = started.elapsed();
+    let mut worst = Duration::ZERO;
+    for keys in ["jjk", "gl", "GjjggjjG", "/", "number 9"] {
+        worst = worst.max(measure(&mut app, keys));
+    }
+    // The search goes on in slices; each slice ends in a frame.
+    let mut slices = 0;
+    while app.view().searching() {
+        worst = worst.max(measure(&mut app, ""));
+        slices += 1;
+        assert!(slices < 1000);
+    }
+    for keys in ["\r\x1bgogu", "jjj\r", "jj\x1b\x1bgf", "dLLLd"] {
+        worst = worst.max(measure(&mut app, keys));
+    }
+    let mut times = app.input_latency.clone();
+    times.sort_by(f64::total_cmp);
+    let at = |share: usize| times[(times.len() - 1) * share / 100];
+    eprintln!(
+        "100k findings: load {load:?}; key to frame median {:.1} ms, 95th percentile {:.1} ms, worst {worst:?} over {} frames; {slices} search slices",
+        at(50),
+        at(95),
+        times.len()
+    );
+    // The test profile is not optimized much; a release build is several times faster.
+    assert!(worst < Duration::from_millis(250), "worst key to frame {worst:?}");
+    assert!(load < Duration::from_secs(5), "load {load:?}");
+    assert!(app.view().len() > 0);
+}
+
+/// The longest time from a key to its frame for `keys`, or for one frame without a key.
+fn measure(app: &mut App, keys: &str) -> Duration {
+    let mut terminal = Terminal::new(TestBackend::new(160, 48)).unwrap();
+    let mut worst = Duration::ZERO;
+    let mut frame = |app: &mut App, key: Option<char>| {
+        let start = Instant::now();
+        if let Some(c) = key {
+            press_one(app, c);
+        }
+        app.tick(Instant::now() + Duration::from_millis(8));
+        terminal.draw(|f| super::draw::draw(app, f)).unwrap();
+        let took = start.elapsed();
+        app.input_latency.push(took.as_secs_f64() * 1000.0);
+        took
+    };
+    if keys.is_empty() {
+        return frame(app, None);
+    }
+    for c in keys.chars() {
+        worst = worst.max(frame(app, Some(c)));
+    }
+    worst
+}
+
+fn press_one(app: &mut App, c: char) {
+    let code = match c {
+        '\r' => KeyCode::Enter,
+        '\x1b' => KeyCode::Esc,
+        c => KeyCode::Char(c),
+    };
+    app.key(KeyEvent::new(code, KeyModifiers::NONE));
 }

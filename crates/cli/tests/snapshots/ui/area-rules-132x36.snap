@@ -1,0 +1,36 @@
+ tx0  shop tier strict  · ▲ 3  3 findings in 2 files · 1 new                      Checked 2 files in 4.4 ms  ● watching for changes
+ <enter> open </> filter   <d> new only <:> command  <,> settings <?> help
+ <esc> back   <o> group by <L> level    <g> go to    <r> recheck  <q> quit
+╭ Maintainability rules 2 ─────────────────────────────────╮╭ About ───────────────────────────────────────────────────────────────╮
+│ ▲      1 go:redundant-break                     ████████ ││ Redundant break                                                      │
+│ ▲      1 go:bool-literal-comparison +1          ████████ ││ go:redundant-break · Maintainability · tier strict · warning         │
+│                                                          ││ 1 finding here                                                       │
+│                                                          ││                                                                      │
+│                                                          ││ What it finds                                                        │
+│                                                          ││ A `break` ends a case that would end anyway.                         │
+│                                                          ││                                                                      │
+│                                                          ││ Why it matters                                                       │
+│                                                          ││ A matter of consistent style; the code works either way. Some teams  │
+│                                                          ││ turn this check off.                                                 │
+│                                                          ││                                                                      │
+│                                                          ││ style                                                                │
+│                                                          ││                                                                      │
+│                                                          ││ ● 0 ▲ 1 ◆ 0                                                          │
+│                                                          ││ ✓ 1 with an automatic fix                                            │
+│                                                          ││                                                                      │
+│                                                          ││ Enter shows them by file.                                            │
+│                                                          ││                                                                      │
+│                                                          ││                                                                      │
+│                                                          ││                                                                      │
+│                                                          ││                                                                      │
+│                                                          ││                                                                      │
+│                                                          ││                                                                      │
+│                                                          ││                                                                      │
+│                                                          ││                                                                      │
+│                                                          ││                                                                      │
+│                                                          ││                                                                      │
+│                                                          ││                                                                      │
+│                                                          ││                                                                      │
+│                                                          ││                                                                      │
+╰──────────────────────────────────────────────────────────╯╰──────────────────────────────────────────────────────────────────────╯
+ Overview › Maintainability
