@@ -228,7 +228,7 @@ pub(crate) fn run(checker: &Checker, request: &Request<'_>, files: &mut [File<'_
 /// contents, the views from the summaries, and outcomes from the views and the rules.
 fn phase_key(checker: &Checker, request: &Request<'_>, files: &[File<'_>], wanted: &[usize]) -> Fingerprint {
     let mut h = StableHasher::new(PHASE_DOMAIN);
-    h.write(request.tool_version);
+    h.write(request.build);
     h.write(&tx0_project::ENCODING_VERSION);
     h.write(&wanted.len());
     for &i in wanted {
