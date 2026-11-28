@@ -86,3 +86,32 @@ class Repo(private val items: Map<String, String>) {
 ",
     );
 }
+
+#[test]
+fn declared_types_and_defined_properties() {
+    example(
+        "null-dereference-across-calls",
+        r#"
+package app
+
+class Ranges(private val ranges: List<LongRange>) {
+    fun single(length: Long): LongRange? {
+        if (ranges.isEmpty()) {
+            return null
+        }
+        return 0L..length
+    }
+
+    fun merge(length: Long): List<LongRange> {
+        return single(length).toList()
+    }
+
+    private fun <T> T?.toList(): List<T> = if (this == null) emptyList() else listOf(this)
+}
+
+fun platform(): String {
+    return System.getProperty("os.name").lowercase()
+}
+"#,
+    );
+}

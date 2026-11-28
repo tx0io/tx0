@@ -4,11 +4,11 @@ use std::sync::OnceLock;
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::Span;
 use tx0_ir::{Body, Call, Callee, Pooled};
-use tx0_nullflow::{Finding, Kind, Lang, ModelTable, Source, Target, qualified, solve_file};
+use tx0_nullflow::{CallInfo, Finding, Kind, Lang, ModelTable, Ret, Source, Target, qualified, solve_file};
 use tx0_rule::{Context, Rule};
 
 use super::info;
-use crate::lower::{Lowered, LoweredBody};
+use crate::lower::{Declared, Lowered, LoweredBody};
 
 /// `System.getProperty("app.home").trim()`, `reader.readLine().length`: a Java method
 /// returns `null` when it finds nothing, and Kotlin, which sees its result as a platform
@@ -21,6 +21,10 @@ use crate::lower::{Lowered, LoweredBody};
 /// path before any test. Safe calls, `?:`, `!!`, `is` checks, `when`, `requireNotNull`,
 /// `isNullOrEmpty` and locals declared with a type that is not nullable (which Kotlin
 /// checks where they are assigned) are understood.
+///
+/// Functions of the file with a declared return type are left to the compiler, which
+/// makes callers test a `T?` result, and so are their parameters. `System.getProperty`
+/// with a property that the JVM always defines, such as `os.name`, is not null.
 pub(crate) struct NullDereferenceAcrossCalls(RuleInfo);
 
 impl NullDereferenceAcrossCalls {
@@ -55,6 +59,7 @@ pub(crate) const LANG: Lang = Lang {
     index_deref: true,
     assertions: &["kt.nonnull"],
     awaits: &[],
+    null_safe: &[],
     dunder_safe: false,
 };
 
@@ -84,6 +89,12 @@ impl Rule for NullDereferenceAcrossCalls {
         let tree = cx.tree();
         for analysis in &results {
             for finding in &analysis.findings {
+                // The compiler checks what is passed to a function of the file.
+                if let Kind::NullArgument { callee, .. } = &finding.kind
+                    && by_path.contains_key(callee.as_str())
+                {
+                    continue;
+                }
                 let (message, note) = message(finding);
                 let symbol = cx.symbol(tree.token_at_offset(finding.span.start).parent());
                 cx.report_span(Span::new(finding.span.start, finding.span.end), symbol, message)
@@ -137,8 +148,47 @@ fn same_file(
         .flatten()
         .copied()
         .filter(|&i| bodies[i].signature.params.len() == arity)
-        .map(Target::Body)
+        .map(|i| match bodies[i].signature.ret {
+            // An inferred type may be a platform type, which callers can use unchecked.
+            Declared::Unknown => Target::Body(i),
+            // The compiler makes callers test a nullable result.
+            Declared::Nullable => {
+                Target::Known(CallInfo { name: bodies[i].path.clone(), ..CallInfo::default() })
+            }
+            Declared::NonNull => Target::Known(CallInfo {
+                ret: Ret::NonNull,
+                name: bodies[i].path.clone(),
+                ..CallInfo::default()
+            }),
+        })
         .collect()
+}
+
+/// System properties that every JVM defines.
+const ALWAYS_DEFINED: &[&str] = &[
+    "file.separator",
+    "java.class.path",
+    "java.home",
+    "java.io.tmpdir",
+    "java.vendor",
+    "java.version",
+    "line.separator",
+    "os.arch",
+    "os.name",
+    "os.version",
+    "path.separator",
+    "user.dir",
+    "user.home",
+    "user.name",
+];
+
+/// `System.getProperty("os.name")`.
+fn always_defined(body: &Body, call: &Call<Pooled>, selector: &str) -> bool {
+    matches!(selector, "System.getProperty" | "java.lang.System.getProperty")
+        && body.list(call.args).len() == 1
+        && body.list(call.args).first().and_then(|&a| body.constant(a)).is_some_and(|c| {
+            matches!(c, tx0_ir::Constant::Str(s) if ALWAYS_DEFINED.iter().any(|p| p.as_bytes() == &s[..]))
+        })
 }
 
 fn targets(
@@ -162,6 +212,9 @@ fn targets(
             if !found.is_empty() {
                 return found;
             }
+            if always_defined(body, call, text) {
+                return Vec::new();
+            }
             model(text, arity)
         }
         Callee::Virtual { receiver, selector } => {
@@ -173,6 +226,7 @@ fn targets(
                 return same_file(by_path, bodies, &format!("{class}.{sel}"), arity);
             }
             match qualified(body, receiver) {
+                Some(q) if always_defined(body, call, &format!("{q}.{sel}")) => Vec::new(),
                 Some(q) => {
                     let exact = model(&format!("{q}.{sel}"), arity);
                     if exact.is_empty() { model(&format!("*.{sel}"), arity) } else { exact }

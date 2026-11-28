@@ -736,6 +736,19 @@ impl<'s, 'a> Fn<'s, 'a> {
             return self.b.constant(self.block, value, at);
         }
         if k == STRING_TEMPLATE {
+            // A literal without templates or escapes keeps its text.
+            let text = e.text();
+            if e.first_child().is_none()
+                && text.len() >= 2
+                && text.starts_with(b"\"")
+                && text.ends_with(b"\"")
+                && !text.starts_with(b"\"\"\"")
+                && !text.contains(&b'\\')
+                && !text.contains(&b'$')
+            {
+                let inner = text[1..text.len() - 1].to_vec().into_boxed_slice();
+                return self.b.constant(self.block, Constant::Str(inner), at);
+            }
             for t in e.children() {
                 if let Some(inner) = t.first_child() {
                     self.expr(inner);
