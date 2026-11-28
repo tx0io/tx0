@@ -144,6 +144,7 @@ struct Collector<'a> {
     tree: &'a SyntaxTree,
     data: Data,
     frames: Vec<Frame>,
+    work: Vec<Task<'a>>,
 }
 
 /// The text of a name, without backquotes.
@@ -154,16 +155,16 @@ fn name_text(node: SyntaxNode<'_>) -> String {
 
 impl<'a> Collector<'a> {
     fn new(tree: &'a SyntaxTree) -> Self {
-        Self { tree, data: Data::default(), frames: Vec::new() }
+        Self { tree, data: Data::default(), frames: Vec::new(), work: Vec::new() }
     }
 
     fn run(mut self) -> Data {
         let root = self.tree.root();
         self.push(false);
         self.hoist(root, VarKind::TopLevel);
-        for child in root.children() {
-            self.visit(child);
-        }
+        self.visit_children(root);
+        self.work.reverse();
+        self.drain();
         self.frames.pop();
         self.data
     }
@@ -259,13 +260,36 @@ impl<'a> Collector<'a> {
         }
     }
 
-    fn visit_children(&mut self, node: SyntaxNode<'_>) {
-        for child in node.children() {
-            self.visit(child);
+    /// Schedules the visit of the children of a node, in order.
+    fn visit_children(&mut self, node: SyntaxNode<'a>) {
+        self.work.extend(node.children().map(Task::Visit));
+    }
+
+    /// Runs the work list until it is empty. Each step pushes the work it schedules in
+    /// order, and the pushed part is reversed so that it runs first and in that order:
+    /// the order a recursive walk would take, without one stack frame per level.
+    fn drain(&mut self) {
+        while let Some(task) = self.work.pop() {
+            let start = self.work.len();
+            match task {
+                Task::Visit(node) => self.visit(node),
+                Task::Target { target, write, read } => self.target(target, write, read),
+                Task::Pop => {
+                    self.frames.pop();
+                }
+                Task::Push => self.push(false),
+                Task::Declare { decl, kind, mutable } => {
+                    if let Some(name) = decl.child(NAME) {
+                        self.declare(name_text(name), kind, decl, mutable);
+                    }
+                }
+                Task::Destructured { node, kind, mutable } => self.destructured(node, kind, mutable),
+            }
+            self.work[start..].reverse();
         }
     }
 
-    fn visit(&mut self, node: SyntaxNode<'_>) {
+    fn visit(&mut self, node: SyntaxNode<'a>) {
         match node.kind() {
             CLASS_DECL | OBJECT_DECL | OBJECT_LITERAL => self.class(node),
             FUN_DECL | ANON_FUN | SECONDARY_CONSTRUCTOR => self.function(node),
@@ -273,7 +297,7 @@ impl<'a> Collector<'a> {
             BLOCK | WHEN_EXPR => {
                 self.push(false);
                 self.visit_children(node);
-                self.frames.pop();
+                self.work.push(Task::Pop);
             }
             LAMBDA_EXPR => self.lambda(node),
             FOR_STMT => self.for_loop(node),
@@ -281,14 +305,16 @@ impl<'a> Collector<'a> {
                 self.push(false);
                 for child in node.children() {
                     if child.kind() == PARAM {
-                        if let Some(name) = child.child(NAME) {
-                            self.declare(name_text(name), VarKind::CatchParam, child, false);
-                        }
+                        self.work.push(Task::Declare {
+                            decl: child,
+                            kind: VarKind::CatchParam,
+                            mutable: false,
+                        });
                     } else {
-                        self.visit(child);
+                        self.work.push(Task::Visit(child));
                     }
                 }
-                self.frames.pop();
+                self.work.push(Task::Pop);
             }
             PROPERTY_ACCESSOR => {
                 self.push_function();
@@ -297,10 +323,8 @@ impl<'a> Collector<'a> {
                         self.declare(name_text(name), VarKind::Param, param, false);
                     }
                 }
-                for child in node.children().filter(|c| c.kind() != PARAM_LIST) {
-                    self.visit(child);
-                }
-                self.frames.pop();
+                self.work.extend(node.children().filter(|c| c.kind() != PARAM_LIST).map(Task::Visit));
+                self.work.push(Task::Pop);
             }
             NAME_REF => {
                 let name = name_text(node);
@@ -342,7 +366,13 @@ impl<'a> Collector<'a> {
 
     /// The target of an assignment or increment: a write, and a read too for compound
     /// assignments and increments.
-    fn target(&mut self, target: SyntaxNode<'_>, write: SyntaxNode<'_>, read: bool) {
+    fn target(&mut self, mut target: SyntaxNode<'a>, write: SyntaxNode<'a>, read: bool) {
+        while target.kind() == PAREN_EXPR {
+            match target.first_child() {
+                Some(inner) => target = inner,
+                None => return,
+            }
+        }
         match target.kind() {
             NAME_REF => {
                 let name = name_text(target);
@@ -352,29 +382,22 @@ impl<'a> Collector<'a> {
             }
             DOT_EXPR => match self.this_member(target) {
                 Some(index) => self.reference(target, index, read, Some(write)),
-                None => self.visit(target),
+                None => self.work.push(Task::Visit(target)),
             },
-            PAREN_EXPR => {
-                if let Some(inner) = target.first_child() {
-                    self.target(inner, write, read);
-                }
-            }
-            _ => self.visit(target),
+            _ => self.work.push(Task::Visit(target)),
         }
     }
 
-    fn assignment(&mut self, node: SyntaxNode<'_>) {
+    fn assignment(&mut self, node: SyntaxNode<'a>) {
         let mut children = node.children();
         let Some(target) = children.next() else { return };
         let compound = crate::syntax::operator(node).is_some_and(|op| op.kind() != EQ);
         // The value is evaluated before the target is written.
-        for child in children {
-            self.visit(child);
-        }
-        self.target(target, node, compound);
+        self.work.extend(children.map(Task::Visit));
+        self.work.push(Task::Target { target, write: node, read: compound });
     }
 
-    fn class(&mut self, node: SyntaxNode<'_>) {
+    fn class(&mut self, node: SyntaxNode<'a>) {
         self.push(true);
         for param in crate::syntax::params(node) {
             let Some(name) = param.child(NAME) else { continue };
@@ -391,18 +414,18 @@ impl<'a> Collector<'a> {
                     // Default values of the parameters.
                     for param in child.descendants().filter(|d| d.kind() == PARAM) {
                         if let Some(value) = crate::syntax::initializer(param) {
-                            self.visit(value);
+                            self.work.push(Task::Visit(value));
                         }
                     }
                 }
                 CLASS_BODY => self.visit_children(child),
-                _ => self.visit(child),
+                _ => self.work.push(Task::Visit(child)),
             }
         }
-        self.frames.pop();
+        self.work.push(Task::Pop);
     }
 
-    fn function(&mut self, node: SyntaxNode<'_>) {
+    fn function(&mut self, node: SyntaxNode<'a>) {
         if node.kind() == FUN_DECL
             && crate::syntax::is_local(node)
             && let Some(name) = node.child(NAME)
@@ -415,38 +438,34 @@ impl<'a> Collector<'a> {
                 PARAM_LIST => {
                     for param in child.children().filter(|c| c.kind() == PARAM) {
                         if let Some(value) = crate::syntax::initializer(param) {
-                            self.visit(value);
+                            self.work.push(Task::Visit(value));
                         }
-                        if let Some(name) = param.child(NAME) {
-                            self.declare(name_text(name), VarKind::Param, param, false);
-                        }
+                        self.work.push(Task::Declare { decl: param, kind: VarKind::Param, mutable: false });
                     }
                 }
                 MODIFIERS | NAME | TYPE_PARAMS | RECEIVER_TYPE => {}
                 _ if crate::syntax::is_type(child.kind()) => {}
-                _ => self.visit(child),
+                _ => self.work.push(Task::Visit(child)),
             }
         }
-        self.frames.pop();
+        self.work.push(Task::Pop);
     }
 
-    fn property(&mut self, node: SyntaxNode<'_>) {
+    fn property(&mut self, node: SyntaxNode<'a>) {
         let local = crate::syntax::is_local(node);
         for child in node.children() {
             match child.kind() {
                 NAME | DESTRUCTURING | MODIFIERS | TYPE_PARAMS | RECEIVER_TYPE => {}
                 _ if crate::syntax::is_type(child.kind()) => {}
-                _ => self.visit(child),
+                _ => self.work.push(Task::Visit(child)),
             }
         }
         if !local {
             return;
         }
         let mutable = node.child_token(VAR_KW).is_some();
-        if let Some(name) = node.child(NAME) {
-            self.declare(name_text(name), VarKind::Local, node, mutable);
-        }
-        self.destructured(node, VarKind::Local, mutable);
+        self.work.push(Task::Declare { decl: node, kind: VarKind::Local, mutable });
+        self.work.push(Task::Destructured { node, kind: VarKind::Local, mutable });
     }
 
     fn destructured(&mut self, node: SyntaxNode<'_>, kind: VarKind, mutable: bool) {
@@ -459,7 +478,7 @@ impl<'a> Collector<'a> {
         }
     }
 
-    fn lambda(&mut self, node: SyntaxNode<'_>) {
+    fn lambda(&mut self, node: SyntaxNode<'a>) {
         self.push(false);
         match node.child(LAMBDA_PARAMS) {
             Some(params) => {
@@ -472,35 +491,59 @@ impl<'a> Collector<'a> {
             }
             None => self.declare("it".to_owned(), VarKind::ImplicitIt, node, false),
         }
-        for child in node.children().filter(|c| c.kind() != LAMBDA_PARAMS) {
-            self.visit(child);
-        }
-        self.frames.pop();
+        self.work.extend(node.children().filter(|c| c.kind() != LAMBDA_PARAMS).map(Task::Visit));
+        self.work.push(Task::Pop);
     }
 
-    fn for_loop(&mut self, node: SyntaxNode<'_>) {
+    fn for_loop(&mut self, node: SyntaxNode<'a>) {
         let param = node.child(PARAM);
         let close = node.child_token(R_PAREN).map_or(u32::MAX, |t| t.text_range().start);
         // The iterated expression is outside the loop's scope.
         for child in node.children() {
             if child.kind() != PARAM && child.text_range().end <= close {
-                self.visit(child);
+                self.work.push(Task::Visit(child));
             }
         }
-        self.push(false);
+        self.work.push(Task::Push);
         if let Some(param) = param {
-            if let Some(name) = param.child(NAME) {
-                self.declare(name_text(name), VarKind::LoopVar, param, false);
-            }
-            self.destructured(param, VarKind::LoopVar, false);
+            self.work.push(Task::Declare { decl: param, kind: VarKind::LoopVar, mutable: false });
+            self.work.push(Task::Destructured { node: param, kind: VarKind::LoopVar, mutable: false });
         }
         for child in node.children() {
             if child.kind() != PARAM && child.text_range().end > close {
-                self.visit(child);
+                self.work.push(Task::Visit(child));
             }
         }
-        self.frames.pop();
+        self.work.push(Task::Pop);
     }
+}
+
+/// A step of the walk, kept on a work list instead of the call stack.
+#[derive(Clone, Copy)]
+enum Task<'a> {
+    Visit(SyntaxNode<'a>),
+    /// The target of an assignment, after its value.
+    Target {
+        target: SyntaxNode<'a>,
+        write: SyntaxNode<'a>,
+        read: bool,
+    },
+    /// Opens a block scope.
+    Push,
+    /// Closes the innermost scope.
+    Pop,
+    /// Declares the name of a declaration or parameter, if it has one.
+    Declare {
+        decl: SyntaxNode<'a>,
+        kind: VarKind,
+        mutable: bool,
+    },
+    /// Declares the names a declaration or parameter destructures.
+    Destructured {
+        node: SyntaxNode<'a>,
+        kind: VarKind,
+        mutable: bool,
+    },
 }
 
 /// Whether a node kind declares a scope of its own, for rules that walk scopes.

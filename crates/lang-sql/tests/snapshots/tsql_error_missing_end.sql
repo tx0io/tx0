@@ -1,0 +1,8 @@
+CREATE PROCEDURE p AS
+BEGIN
+    SELECT 1
+    IF 1 = 1
+    BEGIN
+        PRINT 'x'
+GO
+SELECT 2

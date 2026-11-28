@@ -1,0 +1,206 @@
+SOURCE_FILE 0..458
+  INSERT_STMT 0..73
+    INSERT_KW 0..6 "INSERT"
+    INTO_KW 7..11 "INTO"
+    OBJECT_NAME 12..20
+      IDENT 12..20 "accounts"
+    COLUMN_LIST 21..40
+      L_PAREN 21..22 "("
+      NAME_REF 22..24
+        IDENT 22..24 "id"
+      COMMA 24..25 ","
+      NAME_REF 26..30
+        IDENT 26..30 "name"
+      COMMA 30..31 ","
+      NAME_REF 32..39
+        IDENT 32..39 "balance"
+      R_PAREN 39..40 ")"
+    VALUES_CLAUSE 41..73
+      VALUES_KW 41..47 "VALUES"
+      ROW_EXPR 48..59
+        L_PAREN 48..49 "("
+        LITERAL 49..50
+          INT 49..50 "1"
+        COMMA 50..51 ","
+        LITERAL 52..55
+          STRING 52..55 "'a'"
+        COMMA 55..56 ","
+        LITERAL 57..58
+          INT 57..58 "0"
+        R_PAREN 58..59 ")"
+      COMMA 59..60 ","
+      ROW_EXPR 61..73
+        L_PAREN 61..62 "("
+        LITERAL 62..63
+          INT 62..63 "2"
+        COMMA 63..64 ","
+        LITERAL 65..68
+          STRING 65..68 "'b'"
+        COMMA 68..69 ","
+        LITERAL 70..72
+          INT 70..72 "10"
+        R_PAREN 72..73 ")"
+  SEMICOLON 73..74 ";"
+  INSERT_STMT 75..130
+    INSERT_KW 75..81 "INSERT"
+    INTO_KW 82..86 "INTO"
+    OBJECT_NAME 87..94
+      IDENT 87..94 "archive"
+    SELECT_STMT 95..130
+      QUERY_SPEC 95..130
+        SELECT_KW 95..101 "SELECT"
+        SELECT_LIST 102..103
+          SELECT_ITEM 102..103
+            STAR_EXPR 102..103
+              STAR 102..103 "*"
+        FROM_CLAUSE 104..117
+          FROM_KW 104..108 "FROM"
+          TABLE_REF 109..117
+            OBJECT_NAME 109..117
+              IDENT 109..117 "accounts"
+        WHERE_CLAUSE 118..130
+          WHERE_KW 118..123 "WHERE"
+          NAME_REF 124..130
+            IDENT 124..130 "closed"
+  SEMICOLON 130..131 ";"
+  UPDATE_STMT 132..216
+    UPDATE_KW 132..138 "UPDATE"
+    TABLE_REF 139..147
+      OBJECT_NAME 139..147
+        IDENT 139..147 "accounts"
+    SET_CLAUSE 148..203
+      SET_KW 148..151 "SET"
+      ASSIGNMENT 152..174
+        NAME_REF 152..159
+          IDENT 152..159 "balance"
+        EQ 160..161 "="
+        BINARY_EXPR 162..174
+          NAME_REF 162..169
+            IDENT 162..169 "balance"
+          MINUS 170..171 "-"
+          LITERAL 172..174
+            INT 172..174 "10"
+      COMMA 174..175 ","
+      ASSIGNMENT 176..203
+        NAME_REF 176..183
+          IDENT 176..183 "updated"
+        EQ 184..185 "="
+        NAME_REF 186..203
+          IDENT 186..203 "CURRENT_TIMESTAMP"
+    WHERE_CLAUSE 204..216
+      WHERE_KW 204..209 "WHERE"
+      BINARY_EXPR 210..216
+        NAME_REF 210..212
+          IDENT 210..212 "id"
+        EQ 213..214 "="
+        LITERAL 215..216
+          INT 215..216 "1"
+  SEMICOLON 216..217 ";"
+  DELETE_STMT 218..286
+    DELETE_KW 218..224 "DELETE"
+    FROM_KW 225..229 "FROM"
+    TABLE_REF 230..238
+      OBJECT_NAME 230..238
+        IDENT 230..238 "accounts"
+    WHERE_CLAUSE 239..286
+      WHERE_KW 239..244 "WHERE"
+      IN_EXPR 245..286
+        NAME_REF 245..247
+          IDENT 245..247 "id"
+        NOT_KW 248..251 "NOT"
+        IN_KW 252..254 "IN"
+        SUBQUERY 255..286
+          L_PAREN 255..256 "("
+          SELECT_STMT 256..285
+            QUERY_SPEC 256..285
+              SELECT_KW 256..262 "SELECT"
+              SELECT_LIST 263..273
+                SELECT_ITEM 263..273
+                  NAME_REF 263..273
+                    IDENT 263..273 "account_id"
+              FROM_CLAUSE 274..285
+                FROM_KW 274..278 "FROM"
+                TABLE_REF 279..285
+                  OBJECT_NAME 279..285
+                    IDENT 279..285 "owners"
+          R_PAREN 285..286 ")"
+  SEMICOLON 286..287 ";"
+  MERGE_STMT 288..432
+    MERGE_KW 288..293 "MERGE"
+    INTO_KW 294..298 "INTO"
+    TABLE_REF 299..307
+      OBJECT_NAME 299..305
+        IDENT 299..305 "target"
+      ALIAS 306..307
+        IDENT 306..307 "t"
+    USING_KW 308..313 "USING"
+    TABLE_REF 314..322
+      OBJECT_NAME 314..320
+        IDENT 314..320 "source"
+      ALIAS 321..322
+        IDENT 321..322 "s"
+    JOIN_CONDITION 323..337
+      ON_KW 323..325 "ON"
+      BINARY_EXPR 326..337
+        NAME_REF 326..330
+          IDENT 326..327 "t"
+          DOT 327..328 "."
+          IDENT 328..330 "id"
+        EQ 331..332 "="
+        NAME_REF 333..337
+          IDENT 333..334 "s"
+          DOT 334..335 "."
+          IDENT 335..337 "id"
+    MERGE_WHEN 338..376
+      WHEN_KW 338..342 "WHEN"
+      IDENT 343..350 "MATCHED"
+      THEN_KW 351..355 "THEN"
+      UPDATE_KW 356..362 "UPDATE"
+      SET_CLAUSE 363..376
+        SET_KW 363..366 "SET"
+        ASSIGNMENT 367..376
+          NAME_REF 367..370
+            IDENT 367..368 "t"
+            DOT 368..369 "."
+            IDENT 369..370 "v"
+          EQ 371..372 "="
+          NAME_REF 373..376
+            IDENT 373..374 "s"
+            DOT 374..375 "."
+            IDENT 375..376 "v"
+    MERGE_WHEN 377..432
+      WHEN_KW 377..381 "WHEN"
+      NOT_KW 382..385 "NOT"
+      IDENT 386..393 "MATCHED"
+      THEN_KW 394..398 "THEN"
+      INSERT_KW 399..405 "INSERT"
+      COLUMN_LIST 406..413
+        L_PAREN 406..407 "("
+        NAME_REF 407..409
+          IDENT 407..409 "id"
+        COMMA 409..410 ","
+        NAME_REF 411..412
+          IDENT 411..412 "v"
+        R_PAREN 412..413 ")"
+      VALUES_CLAUSE 414..432
+        VALUES_KW 414..420 "VALUES"
+        ROW_EXPR 421..432
+          L_PAREN 421..422 "("
+          NAME_REF 422..426
+            IDENT 422..423 "s"
+            DOT 423..424 "."
+            IDENT 424..426 "id"
+          COMMA 426..427 ","
+          NAME_REF 428..431
+            IDENT 428..429 "s"
+            DOT 429..430 "."
+            IDENT 430..431 "v"
+          R_PAREN 431..432 ")"
+  SEMICOLON 432..433 ";"
+  TRUNCATE_STMT 434..456
+    TRUNCATE_KW 434..442 "TRUNCATE"
+    TABLE_KW 443..448 "TABLE"
+    OBJECT_NAME 449..456
+      IDENT 449..456 "staging"
+  SEMICOLON 456..457 ";"
+  EOF 458..458 ""

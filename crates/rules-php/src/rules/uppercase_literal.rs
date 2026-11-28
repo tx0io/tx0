@@ -13,7 +13,7 @@ impl UppercaseLiteral {
     pub(crate) fn new() -> Self {
         Self(info(
             "uppercase-literal",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "`true`, `false` or `null` is not written in lowercase",

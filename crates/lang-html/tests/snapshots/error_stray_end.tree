@@ -1,0 +1,34 @@
+DOCUMENT 0..50
+  ELEMENT 0..38
+    START_TAG 0..5
+      L_ANGLE 0..1 "<"
+      TAG_NAME 1..4 "div"
+      R_ANGLE 4..5 ">"
+    ELEMENT 8..31
+      START_TAG 8..11
+        L_ANGLE 8..9 "<"
+        TAG_NAME 9..10 "p"
+        R_ANGLE 10..11 ">"
+      TEXT 11..15 "text"
+      ERROR 15..22
+        END_TAG 15..22
+          LT_SLASH 15..17 "</"
+          TAG_NAME 17..21 "span"
+          R_ANGLE 21..22 ">"
+      TEXT 23..27 "more"
+      END_TAG 27..31
+        LT_SLASH 27..29 "</"
+        TAG_NAME 29..30 "p"
+        R_ANGLE 30..31 ">"
+    END_TAG 32..38
+      LT_SLASH 32..34 "</"
+      TAG_NAME 34..37 "div"
+      R_ANGLE 37..38 ">"
+  ERROR 39..49
+    END_TAG 39..49
+      LT_SLASH 39..41 "</"
+      TAG_NAME 41..48 "section"
+      R_ANGLE 48..49 ">"
+  EOF 50..50 ""
+error 15..17: `</span>` closes no open element
+error 39..41: `</section>` closes no open element

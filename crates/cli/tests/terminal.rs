@@ -111,7 +111,8 @@ fn check_shows_progress_then_findings_under_their_file() {
     assert!(text.contains("app/greet.py\n"), "{text}");
     assert!(text.contains("tx0/python:"), "{text}");
     assert!(text.contains("▲ 1 warning  in 1 file"), "{text}");
-    assert!(text.contains("401 files checked in"), "{text}");
+    // The Python files and tx0.toml, which is checked for secrets.
+    assert!(text.contains("402 files checked in"), "{text}");
     assert!(raw.contains("\x1b[1m"), "colors are on");
 }
 

@@ -156,3 +156,70 @@ fn too_many_functions() {
     );
     assert!(findings_with("too-many-functions", "max", 2, text).is_empty());
 }
+
+#[test]
+fn cognitive_complexity() {
+    example(
+        "nesting-weighted-complexity",
+        r#"
+fun tangled(items: List<Int>, flag: Boolean, other: Boolean): Int { // want "`tangled` has a cognitive complexity of 18, more than 15"
+    var total = 0
+    for (item in items) {
+        if (item > 0) {
+            if (flag && other || item > 10) {
+                when (item) {
+                    1 -> total++
+                    else -> {
+                        while (total < item) {
+                            total += 1
+                        }
+                    }
+                }
+            } else if (other) {
+                total--
+            }
+        }
+    }
+    return total
+}
+
+fun flat(a: Int): Int {
+    if (a > 0) return 1
+    if (a < 0) return -1
+    return 0
+}
+"#,
+    );
+}
+
+#[test]
+fn long_lambda() {
+    let body = "        work(1)\n".repeat(41);
+    let text = format!("fun run() {{\n    repeat(3) {{\n{body}    }}\n}}\n");
+    let short = "        work(1)\n".repeat(5);
+    let fine = format!("fun run() {{\n    repeat(3) {{\n{short}    }}\n}}\n");
+    let rule = rule("long-lambda");
+    let pack = pack_with(Vec::new());
+    let long = tx0_rule::testing::run(&pack, rule.as_ref(), &text);
+    assert_eq!(long.findings.len(), 1);
+    assert!(
+        long.findings[0].message.contains("43 lines of code, more than 40"),
+        "{}",
+        long.findings[0].message
+    );
+    assert!(tx0_rule::testing::run(&pack, rule.as_ref(), &fine).findings.is_empty());
+}
+
+#[test]
+fn long_line() {
+    let long = format!("val text = \"{}\"\n", "x".repeat(130));
+    let rule = rule("long-line");
+    let pack = pack_with(Vec::new());
+    let report = tx0_rule::testing::run(&pack, rule.as_ref(), &long);
+    assert_eq!(report.findings.len(), 1);
+    assert!(report.findings[0].message.contains("143 characters, more than 120"));
+    let url = format!("val link = \"https://example.com/{}\"\n", "x".repeat(130));
+    assert!(tx0_rule::testing::run(&pack, rule.as_ref(), &url).findings.is_empty());
+    let import = format!("import org.example.{}\n", "x".repeat(130));
+    assert!(tx0_rule::testing::run(&pack, rule.as_ref(), &import).findings.is_empty());
+}

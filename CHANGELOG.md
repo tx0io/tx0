@@ -89,9 +89,10 @@ and 132 for C.
 
 ### Added
 
-- Language packs for Go, Python, JavaScript, TypeScript (with JSX), Java, C, PHP, Rust, C#
-  and Kotlin, each with its own lexer and parser, name resolution and rules. The C pack
-  includes a preprocessor that maps expanded tokens back to the source.
+- Language packs for Go, Python, JavaScript, TypeScript (with JSX), Java, C, C++, PHP, Rust,
+  C# and Kotlin, each with its own lexer and parser, name resolution and rules. The C pack
+  includes a preprocessor that maps expanded tokens back to the source. `.h` headers go to
+  the C or the C++ pack, whichever has more files of its own in the tree.
 - Rules in four tiers, `default`, `recommended`, `strict` and `all`, listed in
   [docs/rules.md](docs/rules.md), which is generated from the rules.
 - A shared syntax tree, control flow graphs in SSA form and dataflow analyses (constants,

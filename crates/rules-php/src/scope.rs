@@ -82,7 +82,7 @@ impl Scopes {
                 variables: BTreeMap::new(),
                 references: Vec::new(),
             };
-            collect(function, function, &mut f, &[]);
+            collect(function, &mut f);
             out.push(f);
         }
         Self { functions: out }
@@ -97,17 +97,23 @@ fn name_of(node: SyntaxNode<'_>) -> Option<&str> {
     std::str::from_utf8(node.first_token()?.text()).ok()?.strip_prefix('$')
 }
 
-/// Walks `node`, part of `function`, and records the uses of variables. `shadowed` holds
-/// the parameters of the arrow functions around `node`, whose uses are not those of the
-/// function.
-fn collect(function: SyntaxNode<'_>, node: SyntaxNode<'_>, f: &mut Function, shadowed: &[String]) {
-    for child in node.children() {
+/// Walks the body of `function` and records the uses of variables, in text order. The
+/// walk keeps its own list of work, so that deeply nested expressions cannot exhaust the
+/// stack. Each item is a node to look at, its parent, and the parameters of the arrow
+/// functions around it, whose uses are not those of the function.
+fn collect(function: SyntaxNode<'_>, f: &mut Function) {
+    // Lists of shadowed names; items refer to them by index.
+    let mut shadows: Vec<Vec<String>> = vec![Vec::new()];
+    let mut work: Vec<(SyntaxNode<'_>, SyntaxNode<'_>, usize)> = Vec::new();
+    push_children(&mut work, function, 0);
+    while let Some((child, node, shadow)) = work.pop() {
+        let shadowed = &shadows[shadow];
         match child.kind() {
             FUNCTION_DECL | METHOD_DECL | CLASS_DECL | INTERFACE_DECL | TRAIT_DECL | ENUM_DECL => {}
             ANON_CLASS => {
                 // The arguments of `new class(...)` belong to the function.
                 if let Some(args) = child.child(ARG_LIST) {
-                    collect(function, args, f, shadowed);
+                    push_children(&mut work, args, shadow);
                 }
             }
             CLOSURE if child != function => {
@@ -127,7 +133,7 @@ fn collect(function: SyntaxNode<'_>, node: SyntaxNode<'_>, f: &mut Function, sha
                 // is the function's.
             }
             ARROW_FN => {
-                let mut inner = shadowed.to_vec();
+                let mut inner = shadowed.clone();
                 if let Some(params) = child.child(PARAM_LIST) {
                     for param in params.children() {
                         if let Some(name) = param.child(VARIABLE).and_then(name_of) {
@@ -135,16 +141,21 @@ fn collect(function: SyntaxNode<'_>, node: SyntaxNode<'_>, f: &mut Function, sha
                         }
                     }
                 }
+                shadows.push(inner);
+                let index = shadows.len() - 1;
+                let start = work.len();
                 for part in child.children().filter(|c| c.kind() != PARAM_LIST) {
-                    collect(function, part, f, &inner);
+                    work.push((part, child, index));
                 }
+                work[start..].reverse();
             }
             VARIABLE_VARIABLE | EVAL_EXPR | INCLUDE_EXPR => {
                 f.dynamic = true;
-                collect(function, child, f, shadowed);
+                push_children(&mut work, child, shadow);
             }
             CALL_EXPR => {
-                call(function, child, f, shadowed);
+                call(child, f);
+                push_children(&mut work, child, shadow);
             }
             INTERPOLATION => {
                 // `${name}` in a string reads `$name`.
@@ -157,7 +168,7 @@ fn collect(function: SyntaxNode<'_>, node: SyntaxNode<'_>, f: &mut Function, sha
                     }
                     continue;
                 }
-                collect(function, child, f, shadowed);
+                push_children(&mut work, child, shadow);
             }
             // `self::$name` names a static property, not a variable.
             VARIABLE if node.kind() == STATIC_PROPERTY && node.first_child() != Some(child) => {}
@@ -173,12 +184,24 @@ fn collect(function: SyntaxNode<'_>, node: SyntaxNode<'_>, f: &mut Function, sha
                     add(f, child, name, access);
                 }
             }
-            _ => collect(function, child, f, shadowed),
+            _ => push_children(&mut work, child, shadow),
         }
     }
 }
 
-fn call(function: SyntaxNode<'_>, node: SyntaxNode<'_>, f: &mut Function, shadowed: &[String]) {
+/// Pushes the children of `node` as work, in reverse, so that they come off in order.
+fn push_children<'a>(
+    work: &mut Vec<(SyntaxNode<'a>, SyntaxNode<'a>, usize)>,
+    node: SyntaxNode<'a>,
+    shadow: usize,
+) {
+    let start = work.len();
+    work.extend(node.children().map(|c| (c, node, shadow)));
+    work[start..].reverse();
+}
+
+/// Records what a call of `extract`, `compact` and the like does to the variables.
+fn call(node: SyntaxNode<'_>, f: &mut Function) {
     if let Some(call) = Call::of(node) {
         match call.name() {
             "extract" | "get_defined_vars" | "func_get_args" => f.dynamic = true,
@@ -194,7 +217,6 @@ fn call(function: SyntaxNode<'_>, node: SyntaxNode<'_>, f: &mut Function, shadow
             _ => {}
         }
     }
-    collect(function, node, f, shadowed);
 }
 
 /// Whether a written variable is bound by reference: `$a = &$b` binds both, and so does

@@ -1,0 +1,44 @@
+use tx0_config::{Level, RuleInfo, Tier};
+use tx0_rule::{Context, Rule};
+use tx0_sql::kind::{BINARY_EXPR, PERCENT, SLASH};
+
+use super::info;
+use crate::syntax::{binary, integer};
+
+/// `x / 0` fails with a division by zero, or gives NULL in MySQL and SQLite.
+pub(crate) struct DivisionByZero(RuleInfo);
+
+impl DivisionByZero {
+    pub(crate) fn new() -> Self {
+        Self(info(
+            "division-by-zero",
+            Tier::Default,
+            Level::Error,
+            &["bug"],
+            "a value is divided by the constant zero",
+        ))
+    }
+}
+
+impl Default for DivisionByZero {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Rule for DivisionByZero {
+    fn info(&self) -> &RuleInfo {
+        &self.0
+    }
+
+    fn check(&self, cx: &mut Context<'_>) {
+        for node in cx.nodes_of(BINARY_EXPR) {
+            let Some(b) = binary(node) else { continue };
+            // `EXISTS (SELECT 1/0 ...)` never computes its select list, and says so on purpose.
+            let in_exists = node.ancestors().any(|a| a.kind() == tx0_sql::kind::EXISTS_EXPR);
+            if (b.op.kind() == SLASH || b.op.kind() == PERCENT) && integer(b.right) == Some(0) && !in_exists {
+                super::report(cx, node, "division by zero").emit();
+            }
+        }
+    }
+}
