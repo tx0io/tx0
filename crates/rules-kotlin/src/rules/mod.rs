@@ -80,6 +80,7 @@ mod nesting_depth;
 mod not_null_assertion;
 mod notify_data_set_changed;
 mod null_check_same_value;
+mod null_dereference_across_calls;
 mod object_deserialization;
 mod odd_remainder;
 mod parameter_count;
@@ -178,6 +179,7 @@ fn coroutines() -> Vec<Box<dyn Rule>> {
 fn nulls_and_values() -> Vec<Box<dyn Rule>> {
     vec![
         Box::new(not_null_assertion::NotNullAssertion::new()),
+        Box::new(null_dereference_across_calls::NullDereferenceAcrossCalls::new()),
         Box::new(redundant_not_null_assertion::RedundantNotNullAssertion::new()),
         Box::new(safe_call_then_assert::SafeCallThenAssert::new()),
         Box::new(redundant_safe_call::RedundantSafeCall::new()),

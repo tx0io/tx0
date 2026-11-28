@@ -692,6 +692,8 @@ dependencies = [
  "tx0-config",
  "tx0-csharp",
  "tx0-diagnostics",
+ "tx0-ir",
+ "tx0-nullflow",
  "tx0-rule",
  "tx0-syntax",
 ]
@@ -829,7 +831,9 @@ version = "0.1.0-alpha.3"
 dependencies = [
  "tx0-config",
  "tx0-diagnostics",
+ "tx0-ir",
  "tx0-kotlin",
+ "tx0-nullflow",
  "tx0-rule",
  "tx0-syntax",
 ]

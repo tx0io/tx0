@@ -16,6 +16,7 @@ use tx0_kotlin::kind::{
 use tx0_rule::{LanguagePack, Rule};
 use tx0_syntax::SyntaxNode;
 
+pub mod lower;
 mod rules;
 pub mod scope;
 mod syntax;

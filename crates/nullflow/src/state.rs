@@ -128,6 +128,10 @@ impl Lattice for State {
     }
 }
 
+fn is_dunder(name: &str) -> bool {
+    name.len() > 4 && name.starts_with("__") && name.ends_with("__")
+}
+
 /// The analysis of one body, with what is known of its calls.
 pub(crate) struct NullFlow<'a> {
     pub(crate) lang: &'a Lang,
@@ -247,6 +251,7 @@ impl NullFlow<'_> {
                 Place::Index { base, .. } | Place::Dynamic { base, .. } if self.lang.index_deref => {
                     Some(base)
                 }
+                Place::Field { field, .. } if self.lang.dunder_safe && is_dunder(body.symbol(field)) => None,
                 ref place => place.dereferenced(),
             },
             Inst::Store { place, .. } => match *body.place(*place) {

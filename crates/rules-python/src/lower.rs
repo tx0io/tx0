@@ -387,10 +387,9 @@ impl<'s, 'a> Fn<'s, 'a> {
         match stmt.kind() {
             ASSERT_STMT if self.mode == Mode::Values => {
                 if let Some(e) = stmt.first_child() {
-                    let c = self.expr(e);
                     let ok = self.new_block(at);
                     let fail = self.new_block(at);
-                    self.branch(c, ok, fail, at);
+                    self.cond(e, ok, fail, at);
                     self.b.seal(ok);
                     self.b.seal(fail);
                     self.block = fail;
@@ -521,10 +520,18 @@ impl<'s, 'a> Fn<'s, 'a> {
         }
         let join = self.new_block(at);
         for (cond, block) in arms {
-            let c = self.expr(cond);
-            let then = self.new_block(at);
-            let else_ = self.new_block(at);
-            self.branch(c, then, else_, at);
+            let (then, else_) = if self.mode == Mode::Values {
+                let then = self.new_block(at);
+                let else_ = self.new_block(at);
+                self.cond(cond, then, else_, at);
+                (then, else_)
+            } else {
+                let c = self.expr(cond);
+                let then = self.new_block(at);
+                let else_ = self.new_block(at);
+                self.branch(c, then, else_, at);
+                (then, else_)
+            };
             self.b.seal(then);
             self.b.seal(else_);
             self.block = then;
@@ -547,14 +554,26 @@ impl<'s, 'a> Fn<'s, 'a> {
         let head = self.new_block(at);
         self.goto(head, at);
         self.block = head;
-        let c = match stmt.first_child() {
-            Some(cond) => self.expr(cond),
-            None => self.choice(at),
+        let (body, other, exit) = match stmt.first_child() {
+            Some(cond) if self.mode == Mode::Values => {
+                let body = self.new_block(at);
+                let other = self.new_block(at);
+                let exit = self.new_block(at);
+                self.cond(cond, body, other, at);
+                (body, other, exit)
+            }
+            first => {
+                let c = match first {
+                    Some(cond) => self.expr(cond),
+                    None => self.choice(at),
+                };
+                let body = self.new_block(at);
+                let other = self.new_block(at);
+                let exit = self.new_block(at);
+                self.branch(c, body, other, at);
+                (body, other, exit)
+            }
         };
-        let body = self.new_block(at);
-        let other = self.new_block(at);
-        let exit = self.new_block(at);
-        self.branch(c, body, other, at);
         self.b.seal(body);
         self.block = body;
         self.loops.push((head, exit));
@@ -978,14 +997,67 @@ impl<'s, 'a> Fn<'s, 'a> {
         self.b.read_var(result, self.block)
     }
 
+    /// Branches on a condition: to `then` where it holds, else to `else_`. `and`, `or`
+    /// and `not` become branches of their own, so that what each operand tells about
+    /// values holds where the code continues. The targets are sealed by the caller.
+    fn cond(&mut self, e: SyntaxNode<'a>, then: BlockId, else_: BlockId, at: Span) {
+        let mut e = e;
+        while e.kind() == PAREN_EXPR {
+            match e.first_child() {
+                Some(inner) => e = inner,
+                None => break,
+            }
+        }
+        if self.depth < MAX_DEPTH {
+            self.depth += 1;
+            let done = self.cond_logic(e, then, else_, at);
+            self.depth -= 1;
+            if done {
+                return;
+            }
+        }
+        let c = self.expr(e);
+        self.branch(c, then, else_, at);
+    }
+
+    fn cond_logic(&mut self, e: SyntaxNode<'a>, then: BlockId, else_: BlockId, at: Span) -> bool {
+        if e.kind() == BINARY_EXPR {
+            let parts: Vec<SyntaxNode<'a>> = e.children().collect();
+            let logic = e.child_tokens().find_map(|t| match t.kind() {
+                AND_KW => Some(true),
+                OR_KW => Some(false),
+                _ => None,
+            });
+            if let ([l, r], Some(and)) = (parts.as_slice(), logic) {
+                let mid = self.new_block(at);
+                if and {
+                    self.cond(*l, mid, else_, at);
+                } else {
+                    self.cond(*l, then, mid, at);
+                }
+                self.b.seal(mid);
+                self.block = mid;
+                self.cond(*r, then, else_, at);
+                return true;
+            }
+        }
+        if e.kind() == UNARY_EXPR
+            && e.first_token().map(tx0_syntax::SyntaxToken::kind) == Some(NOT_KW)
+            && let Some(inner) = e.first_child()
+        {
+            self.cond(inner, else_, then, at);
+            return true;
+        }
+        false
+    }
+
     /// `a if c else b` with a branch.
     fn select(&mut self, c: SyntaxNode<'a>, a: SyntaxNode<'a>, b: SyntaxNode<'a>, at: Span) -> ValueId {
         let result = self.b.new_var("<select>");
-        let cond = self.expr(c);
         let then = self.new_block(at);
         let else_ = self.new_block(at);
         let join = self.new_block(at);
-        self.branch(cond, then, else_, at);
+        self.cond(c, then, else_, at);
         self.b.seal(then);
         self.b.seal(else_);
         self.block = then;
@@ -1125,12 +1197,50 @@ impl<'s, 'a> Fn<'s, 'a> {
                     },
                     _ => self.expr(arg),
                 };
+                // Keyword and unpacked arguments do not go to the parameter at their
+                // position: analyses of values see them as unknown.
+                let v = if self.mode == Mode::Values
+                    && matches!(arg.kind(), KEYWORD_ARG | STARRED_EXPR | DOUBLE_STARRED_EXPR)
+                {
+                    self.b.intrinsic(self.block, "py.kwarg", vec![v], span(arg))
+                } else {
+                    v
+                };
                 args.push(v);
             }
+        }
+        if self.mode == Mode::Values
+            && let Callee::Static(sym) = target
+            && matches!(self.b.symbol(sym), "builtins.getattr" | "builtins.hasattr" | "builtins.isinstance")
+            && let Some(&object) = args.first()
+        {
+            return self.unless_none(object, target, args, at);
         }
         let (block, dsts) = self.b.call(self.block, target, args, 1, None, at);
         self.block = block;
         dsts[0]
+    }
+
+    /// `getattr(x, ...)`, `hasattr(x, ...)`, `isinstance(x, ...)`: false where `x` is
+    /// `None`, so that a true result tells that `x` is set; else the call.
+    fn unless_none(&mut self, object: ValueId, target: Callee, args: Vec<ValueId>, at: Span) -> ValueId {
+        let result = self.b.new_var("<unless-none>");
+        let f = self.b.constant(self.block, Constant::Bool(false), at);
+        self.b.write_var(result, self.block, f);
+        let none = self.b.constant(self.block, Constant::Null, at);
+        let test = self.b.op(self.block, OpKind::Eq, vec![object, none], at);
+        let call = self.new_block(at);
+        let join = self.new_block(at);
+        self.branch(test, join, call, at);
+        self.b.seal(call);
+        self.block = call;
+        let (block, dsts) = self.b.call(self.block, target, args, 1, None, at);
+        self.block = block;
+        self.b.write_var(result, self.block, dsts[0]);
+        self.goto(join, at);
+        self.b.seal(join);
+        self.block = join;
+        self.b.read_var(result, self.block)
     }
 }
 

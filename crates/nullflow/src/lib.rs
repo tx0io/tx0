@@ -63,6 +63,9 @@ pub struct Lang {
     /// Names of intrinsics whose first argument is not null after them: assertions such as
     /// Kotlin's `!!` or TypeScript's `!`.
     pub assertions: &'static [&'static str],
+    /// Attributes such as `__class__` and `__doc__` exist on null too, as on Python's
+    /// `None`: reading them is no dereference.
+    pub dunder_safe: bool,
 }
 
 /// What a callee returns, joined over its possible targets.
@@ -202,6 +205,10 @@ fn positional(body: &Body) -> Vec<(u16, ValueId)> {
     for (i, p) in body.params.iter().enumerate() {
         if p.kind == ParamKind::Receiver {
             continue;
+        }
+        // Positions after a parameter that takes the rest are not known.
+        if p.kind == ParamKind::Rest {
+            break;
         }
         if let Some(&v) = entry.get(i) {
             out.push((index, v));
@@ -410,6 +417,27 @@ fn passed_to_deref(
     }
 }
 
+/// Whether a returned value is a null written right there, `return null`, or the result
+/// of a call that may return null, `return find(x)`. A null that reaches the return
+/// through a variable, as in `result = None` before a loop that sets it, is not evidence:
+/// such code usually knows the loop runs.
+fn direct(body: &Body, flow: &state::NullFlow<'_>, v: ValueId) -> bool {
+    match body.value(v).def {
+        Def::Inst { .. } => match body.def_inst(v) {
+            Some(Inst::Const { value: tx0_ir::Constant::Null, .. }) => true,
+            Some(Inst::Call(call)) => flow.calls.get(&call.site).is_some_and(|c| matches!(c.ret, Ret::MaybeNull | Ret::Null)),
+            _ => false,
+        },
+        Def::CallResult { block, .. } => match &body.block(block).term {
+            Terminator::Call { call, .. } => {
+                flow.calls.get(&call.site).is_some_and(|c| matches!(c.ret, Ret::MaybeNull | Ret::Null))
+            }
+            _ => false,
+        },
+        Def::Param { .. } => false,
+    }
+}
+
 /// The nullness of the result, and the parameters whose nullness alone makes it null.
 fn returns(body: &Body, flow: &state::NullFlow<'_>, end: &[State]) -> (Nullness, Vec<u16>) {
     let params = positional(body);
@@ -423,16 +451,22 @@ fn returns(body: &Body, flow: &state::NullFlow<'_>, end: &[State]) -> (Nullness,
         };
         for d in &end[b.index()].disjuncts {
             match flow.fact(body, d, v, 0) {
-                Some(Fact::Null(Origin::Literal | Origin::Call(_))) => {
+                Some(Fact::Null(Origin::Literal | Origin::Call(_))) if direct(body, flow, v) => {
+                    // A null the function returns where it tested a parameter depends on
+                    // that parameter: a precondition when the test was for null, else
+                    // not evidence at all.
                     let because: Vec<u16> = params
                         .iter()
                         .filter(|(_, p)| matches!(d.get(*p), Some(Fact::Null(_) | Fact::False)))
                         .map(|(i, _)| *i)
                         .collect();
-                    if because.is_empty() {
-                        null += 1;
-                    } else {
+                    let other = params.iter().any(|(_, p)| matches!(d.get(*p), Some(Fact::True | Fact::NonNull)));
+                    if !because.is_empty() {
                         conditional.extend(because);
+                    } else if other {
+                        unknown += 1;
+                    } else {
+                        null += 1;
                     }
                 }
                 Some(Fact::Null(Origin::Test)) => {

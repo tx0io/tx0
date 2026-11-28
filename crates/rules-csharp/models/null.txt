@@ -1,0 +1,45 @@
+package dotnet-bcl-null 8.0
+lang csharp
+
+# Methods of the base class library that return null when they find nothing, as their
+# documentation says.
+nullable   Environment.GetEnvironmentVariable  return
+nullable   Type.GetType                        return   args=1
+nullable   Assembly.GetEntryAssembly           return
+nullable   Path.GetDirectoryName               return
+nullable   Console.ReadLine                    return
+nullable   *.ReadLine                          return   args=0
+nullable   *.FirstOrDefault                    return
+nullable   *.LastOrDefault                     return
+nullable   *.SingleOrDefault                   return
+nullable   *.ElementAtOrDefault                return
+nullable   *.GetValueOrDefault                 return   args=1
+nullable   *.GetMethod                         return
+nullable   *.GetProperty                       return
+nullable   *.GetField                          return
+nullable   *.GetCustomAttribute                return
+nullable   *.SelectSingleNode                  return
+nullable   *.Attribute                         return   args=1
+nullable   *.Element                           return   args=1
+nullable   *.GetService                        return   args=1   provenance=generated
+nullable   *.Find                              return   args=1   provenance=generated
+
+# Methods that never return null.
+nonnull    string.Format                       return
+nonnull    string.Join                         return
+nonnull    string.Concat                       return
+nonnull    Path.Combine                        return
+nonnull    *.ToString                          return   args=0
+nonnull    *.ToList                            return   args=0
+nonnull    *.ToArray                           return   args=0
+
+# Methods that throw on null arguments.
+deref      Path.Combine                        arg0
+deref      File.ReadAllText                    arg0
+deref      File.ReadAllLines                   arg0
+deref      int.Parse                           arg0
+deref      long.Parse                          arg0
+deref      Guid.Parse                          arg0
+deref      Uri.<init>                          arg0
+deref      Encoding.UTF8.GetBytes              arg0
+deref      Convert.FromBase64String            arg0

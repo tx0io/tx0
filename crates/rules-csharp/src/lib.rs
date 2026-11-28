@@ -14,6 +14,7 @@ use tx0_csharp::kind::{
 use tx0_rule::{LanguagePack, Rule};
 use tx0_syntax::SyntaxNode;
 
+pub mod lower;
 mod rules;
 mod syntax;
 mod types;

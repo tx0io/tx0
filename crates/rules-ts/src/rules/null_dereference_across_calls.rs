@@ -54,7 +54,7 @@ fn models() -> &'static ModelTable {
 }
 
 pub(crate) const LANG: Lang =
-    Lang { truthiness: true, receiver_deref: true, index_deref: true, assertions: &["ts.nonnull"] };
+    Lang { truthiness: true, receiver_deref: true, index_deref: true, assertions: &["ts.nonnull"], dunder_safe: false };
 
 impl Rule for NullDereferenceAcrossCalls {
     fn info(&self) -> &RuleInfo {

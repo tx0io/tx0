@@ -74,6 +74,7 @@ mod negative_size_check;
 mod nested_conditional;
 mod new_http_client;
 mod null_check_wrong_operator;
+mod null_dereference_across_calls;
 mod null_task_returned;
 mod overwritten_increment;
 mod public_abstract_constructor;
@@ -140,6 +141,7 @@ fn comparisons_and_operands() -> Vec<Box<dyn Rule>> {
         Box::new(shift_range::ShiftRange::new()),
         Box::new(index_at_length::IndexAtLength::new()),
         Box::new(null_check_wrong_operator::NullCheckWrongOperator::new()),
+        Box::new(null_dereference_across_calls::NullDereferenceAcrossCalls::new()),
     ]
 }
 

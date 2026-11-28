@@ -5,7 +5,7 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::Span;
 use tx0_ir::{Body, Call, Callee, Inst, Pooled};
 use tx0_nullflow::{CallInfo, Finding, Kind, Lang, ModelTable, Ret, Source, Target, qualified, solve_file};
-use tx0_python::kind::{ARG_LIST, CLASS_DEF, NAME};
+use tx0_python::kind::{ARG_LIST, BLOCK, CLASS_DEF, EXCEPT_CLAUSE, NAME, TRY_STMT};
 use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxTree;
 
@@ -56,7 +56,7 @@ fn models() -> &'static ModelTable {
 }
 
 pub(crate) const LANG: Lang =
-    Lang { truthiness: true, receiver_deref: true, index_deref: true, assertions: &[] };
+    Lang { truthiness: true, receiver_deref: true, index_deref: true, assertions: &[], dunder_safe: true };
 
 /// The types of results that methods are looked up on, for calls of library functions.
 const RESULT_TYPES: &[(&str, &str)] =
@@ -82,8 +82,12 @@ impl Rule for NoneDereferenceAcrossCalls {
         let resolve = |i: usize, call: &Call<Pooled>| file.targets(&bodies[i], call);
         let name = |i: usize| bodies[i].path.clone();
         let results = solve_file(&refs, &LANG, &resolve, &name);
+        let guarded = guarded_spans(tree);
         for analysis in &results {
             for finding in &analysis.findings {
+                if guarded.iter().any(|&(s, e)| s <= finding.span.start && finding.span.end <= e) {
+                    continue;
+                }
                 let (message, note) = message(finding);
                 let symbol = cx.symbol(tree.token_at_offset(finding.span.start).parent());
                 cx.report_span(Span::new(finding.span.start, finding.span.end), symbol, message)
@@ -92,6 +96,71 @@ impl Rule for NoneDereferenceAcrossCalls {
             }
         }
     }
+}
+
+/// The bodies of `try` statements whose handlers catch what using `None` raises:
+/// `AttributeError`, `TypeError`, `Exception`, `BaseException` or everything.
+fn guarded_spans(tree: &SyntaxTree) -> Vec<(u32, u32)> {
+    let broad = ["AttributeError", "TypeError", "Exception", "BaseException"];
+    let mut out = Vec::new();
+    for t in tree.root().descendants().filter(|n| n.kind() == TRY_STMT) {
+        let catches = t.children().filter(|c| c.kind() == EXCEPT_CLAUSE).any(|c| match c.first_child() {
+            Some(e) if e.kind() != BLOCK => {
+                let text = String::from_utf8_lossy(e.text());
+                broad.iter().any(|b| text.contains(b))
+            }
+            _ => true,
+        });
+        if catches && let Some(body) = t.child(BLOCK) {
+            let r = body.text_range();
+            out.push((r.start, r.end));
+        }
+    }
+    out
+}
+
+/// Whether a regular expression matches the empty string at the start, so that
+/// `re.match` and `re.search` with it always find a match: every part is optional, as in
+/// `^\s*` or `([ \t]*)`.
+fn always_matches(pattern: &[u8]) -> bool {
+    let mut i = usize::from(pattern.first() == Some(&b'^'));
+    while i < pattern.len() {
+        match pattern[i] {
+            b'(' => {
+                i += 1;
+                if pattern[i..].starts_with(b"?:") {
+                    i += 2;
+                }
+                continue;
+            }
+            b')' => {
+                i += 1;
+                continue;
+            }
+            b'|' | b'$' | b'*' | b'+' | b'?' | b'{' => return false,
+            b'\\' => i += 2,
+            b'[' => {
+                i += 1;
+                if pattern.get(i) == Some(&b']') {
+                    i += 1;
+                }
+                while i < pattern.len() && pattern[i] != b']' {
+                    i += if pattern[i] == b'\\' { 2 } else { 1 };
+                }
+                i += 1;
+            }
+            _ => i += 1,
+        }
+        // The atom must be optional.
+        match pattern.get(i) {
+            Some(b'*' | b'?') => i += 1,
+            _ => return false,
+        }
+        if pattern.get(i) == Some(&b'?') {
+            i += 1;
+        }
+    }
+    true
 }
 
 /// The message and note of a finding.
@@ -216,9 +285,13 @@ impl FileIndex {
                 if let (Some(class), true) = (&from.class, is_receiver(body, receiver)) {
                     let Some(own) = self.lookup(class, sel, 0) else { return Vec::new() };
                     let mut out = vec![Target::Body(own)];
+                    // Overrides in subclasses, unless the subclass also overrides the
+                    // calling method, whose receiver then is never of that subclass.
+                    let caller = from.path.rsplit('.').next().unwrap_or("");
                     for c in &self.classes {
                         if c != class
                             && self.derives(c, class, 0)
+                            && !self.by_path.contains_key(&format!("{c}.{caller}"))
                             && let Some(&i) = self.by_path.get(&format!("{c}.{sel}"))
                         {
                             out.push(Target::Body(i));
@@ -227,7 +300,15 @@ impl FileIndex {
                     return out;
                 }
                 if let Some(q) = qualified(body, receiver) {
-                    return model(&format!("{q}.{sel}"), arity);
+                    let selector = format!("{q}.{sel}");
+                    if matches!(selector.as_str(), "re.match" | "re.search")
+                        && let Some(&first) = body.list(call.args).first()
+                        && let Some(tx0_ir::Constant::Str(p)) = body.constant(first)
+                        && always_matches(p)
+                    {
+                        return Vec::new();
+                    }
+                    return model(&selector, arity);
                 }
                 if let Some(ty) = result_type(body, receiver) {
                     return model(&format!("{ty}.{sel}"), arity);
