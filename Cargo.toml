@@ -42,6 +42,7 @@ tx0-go-rules = { path = "crates/rules-go" }
 tx0-index = { path = "crates/index" }
 tx0-interproc = { path = "crates/interproc" }
 tx0-metrics = { path = "crates/metrics" }
+tx0-models = { path = "crates/models" }
 tx0-net = { path = "crates/net" }
 tx0-quality = { path = "crates/quality" }
 tx0-ir = { path = "crates/ir" }
