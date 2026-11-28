@@ -35,6 +35,10 @@ use crate::kind::*;
 /// The ASCII bytes of identifiers.
 const IDENTIFIER_BYTES: ByteSet = ByteSet::word(b"$");
 
+/// The bytes that can start trivia, or continue it after a space: ASCII whitespace, the
+/// `/` of a comment and the lead bytes of other whitespace.
+const TRIVIA_START: ByteSet = ByteSet::new(b" \t\n\r\x0b\x0c/", &[(0x80, 0xff)]);
+
 /// A line break comes before the token, in whitespace or inside a comment.
 pub(crate) const NEWLINE_BEFORE: u8 = 1;
 /// The token follows the previous one without trivia between them.
@@ -131,6 +135,131 @@ enum Context {
     JsxChildren,
 }
 
+/// How the kind of a token decides whether an operand may follow it, see
+/// [`Lexer::after_token`].
+mod operand {
+    pub(super) const NO: u8 = 0;
+    pub(super) const YES: u8 = 1;
+    /// Yes, except after `.` or `?.`, where the token is a property name.
+    pub(super) const UNLESS_AFTER_DOT: u8 = 2;
+    /// Decided by the state of the lexer: `)`, `}`, `!` and `of`.
+    pub(super) const STATE: u8 = 3;
+}
+
+/// For each token kind, how it decides whether an operand may follow it.
+static OPERAND_AFTER: [u8; 256] = operand_after();
+
+const fn operand_after() -> [u8; 256] {
+    let mut table = [operand::YES; 256];
+    let mut raw: u16 = 0;
+    while raw < 256 {
+        let kind = SyntaxKind::new(raw);
+        if CONTEXTUAL_KEYWORDS.contains(kind) {
+            table[raw as usize] = operand::NO;
+        } else if RESERVED_WORDS.contains(kind) {
+            table[raw as usize] = operand::UNLESS_AFTER_DOT;
+        }
+        raw += 1;
+    }
+    let no = [
+        IDENT,
+        PRIVATE_NAME,
+        NUMBER,
+        BIGINT,
+        STRING,
+        REGEX,
+        NO_SUBST_TEMPLATE,
+        TEMPLATE_TAIL,
+        R_BRACK,
+        PLUS2,
+        MINUS2,
+        DOT,
+        QUESTION_DOT,
+        THIS_KW,
+        SUPER_KW,
+        NULL_KW,
+        TRUE_KW,
+        FALSE_KW,
+    ];
+    let mut i = 0;
+    while i < no.len() {
+        table[no[i].raw() as usize] = operand::NO;
+        i += 1;
+    }
+    table[YIELD_KW.raw() as usize] = operand::UNLESS_AFTER_DOT;
+    table[AWAIT_KW.raw() as usize] = operand::UNLESS_AFTER_DOT;
+    let state = [R_PAREN, R_BRACE, BANG, OF_KW];
+    let mut i = 0;
+    while i < state.len() {
+        table[state[i].raw() as usize] = operand::STATE;
+        i += 1;
+    }
+    table
+}
+
+/// The stack of open brackets and constructs, which also keeps what kind of context is
+/// innermost, which the lexer asks before every token.
+#[derive(Debug, Default)]
+struct Stack {
+    items: Vec<Context>,
+    top: Top,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum Top {
+    #[default]
+    Code,
+    JsxTag,
+    JsxChildren,
+}
+
+impl Stack {
+    fn sync(&mut self) {
+        self.top = match self.items.last() {
+            Some(Context::JsxTag(_)) => Top::JsxTag,
+            Some(Context::JsxChildren) => Top::JsxChildren,
+            _ => Top::Code,
+        };
+    }
+
+    fn push(&mut self, context: Context) {
+        self.items.push(context);
+        self.sync();
+    }
+
+    fn pop(&mut self) -> Option<Context> {
+        let context = self.items.pop();
+        self.sync();
+        context
+    }
+
+    fn truncate(&mut self, len: usize) {
+        self.items.truncate(len);
+        self.sync();
+    }
+
+    fn last(&self) -> Option<&Context> {
+        self.items.last()
+    }
+
+    /// The innermost context, which must keep its variant.
+    fn last_mut(&mut self) -> Option<&mut Context> {
+        self.items.last_mut()
+    }
+
+    fn len(&self) -> usize {
+        self.items.len()
+    }
+
+    fn is_empty(&self) -> bool {
+        self.items.is_empty()
+    }
+
+    fn iter(&self) -> std::slice::Iter<'_, Context> {
+        self.items.iter()
+    }
+}
+
 /// Lexes `text`, reading the tokens at the offsets in `relex` as given there. The offsets
 /// must be increasing.
 pub(crate) fn lex(text: &[u8], dialect: Dialect, relex: &[Relex]) -> (Lexed, Tokens) {
@@ -140,7 +269,8 @@ pub(crate) fn lex(text: &[u8], dialect: Dialect, relex: &[Relex]) -> (Lexed, Tok
         dialect,
         out: Lexed::new(text),
         tokens: Tokens::from_scratch(),
-        stack: Vec::new(),
+        stack: Stack::default(),
+        pairs: scratch::take(),
         relex,
         prev: SyntaxKind::EOF,
         prediction: Prediction { operand_ok: true, closed_lets_operand: true },
@@ -152,8 +282,13 @@ pub(crate) fn lex(text: &[u8], dialect: Dialect, relex: &[Relex]) -> (Lexed, Tok
     let estimate = text.len() / 4 + 16;
     lexer.tokens.kinds.reserve(estimate);
     lexer.tokens.flags.reserve(estimate);
-    lexer.tokens.closers.reserve(estimate);
     lexer.run();
+    let (closers, count) = (&mut lexer.tokens.closers, lexer.tokens.kinds.len());
+    closers.resize(count, u32::MAX);
+    for &(open, close) in &lexer.pairs {
+        closers[open as usize] = close;
+    }
+    scratch::give(lexer.pairs);
     (lexer.out, lexer.tokens)
 }
 
@@ -173,7 +308,10 @@ struct Lexer<'a> {
     dialect: Dialect,
     out: Lexed,
     tokens: Tokens,
-    stack: Vec<Context>,
+    stack: Stack,
+    /// The index of each bracket that is closed and of the bracket that closes it, which
+    /// become [`Tokens::closers`] at the end.
+    pairs: Vec<(u32, u32)>,
     /// Corrections from the parser not yet reached.
     relex: &'a [Relex],
     /// The last significant token.
@@ -194,7 +332,7 @@ impl Lexer<'_> {
     fn run(&mut self) {
         self.start_of_file();
         loop {
-            if matches!(self.stack.last(), Some(Context::JsxChildren)) {
+            if self.stack.top == Top::JsxChildren {
                 if !self.jsx_child() {
                     break;
                 }
@@ -206,7 +344,7 @@ impl Lexer<'_> {
             }
             let start = self.pos;
             let mut flags = if newline { NEWLINE_BEFORE } else { 0 };
-            let kind = if let Some(Context::JsxTag(_)) = self.stack.last() {
+            let kind = if self.stack.top == Top::JsxTag {
                 self.jsx_tag_token(&mut flags)
             } else {
                 let kind = self.token(&mut flags, newline);
@@ -247,7 +385,6 @@ impl Lexer<'_> {
         self.note_module_syntax(kind);
         self.tokens.kinds.push(kind);
         self.tokens.flags.push(flags);
-        self.tokens.closers.push(u32::MAX);
         self.prev = kind;
     }
 
@@ -255,10 +392,11 @@ impl Lexer<'_> {
     /// `kind` is pushed. The keyword decides together with the token after it.
     fn note_module_syntax(&mut self, kind: SyntaxKind) {
         let kinds = &self.tokens.kinds;
-        let declaration = match kinds.last() {
-            Some(&IMPORT_KW) => self.keyword_at_top_level && !matches!(kind, L_PAREN | DOT),
-            Some(&EXPORT_KW) => self.keyword_at_top_level && kind != AS_KW,
-            Some(&DOT) => {
+        // `prev` is the last token pushed, or EOF before the first.
+        let declaration = match self.prev {
+            IMPORT_KW => self.keyword_at_top_level && !matches!(kind, L_PAREN | DOT),
+            EXPORT_KW => self.keyword_at_top_level && kind != AS_KW,
+            DOT => {
                 kind == IDENT
                     && kinds.len() >= 2
                     && kinds[kinds.len() - 2] == IMPORT_KW
@@ -305,6 +443,15 @@ impl Lexer<'_> {
 
     /// Lexes trivia up to the next token and reports whether it contains a line break.
     fn trivia(&mut self) -> bool {
+        // Most often a single space separates tokens.
+        let start = self.pos;
+        if self.text.get(start) == Some(&b' ')
+            && !self.text.get(start + 1).is_some_and(|&b| TRIVIA_START.contains(b))
+        {
+            self.pos = start + 1;
+            self.out.trivia(WHITESPACE, TriviaClass::Whitespace, start);
+            return false;
+        }
         let mut newline = false;
         while let Some(&byte) = self.text.get(self.pos) {
             let start = self.pos;
@@ -343,35 +490,42 @@ impl Lexer<'_> {
     }
 
     fn skip_whitespace(&mut self, newline: &mut bool) {
-        while self.pos < self.text.len() {
-            // Most whitespace is ASCII; the general checks below handle the rest.
-            match self.text[self.pos] {
-                b' ' | b'\t' => {
-                    self.pos = blank_run(self.text, self.pos);
-                    continue;
-                }
-                b'\n' => {
+        let text = self.text;
+        let mut at = self.pos;
+        loop {
+            // Most whitespace is ASCII: a run of spaces and tabs, scanned a word at a time
+            // when it is long, or a line break. The general checks below handle the rest.
+            match text.get(at) {
+                Some(b' ' | b'\t') => at = blank_run(text, at),
+                Some(b'\n' | b'\r') => {
                     *newline = true;
-                    self.pos += 1;
-                    continue;
+                    at += 1;
                 }
-                _ => {}
+                Some(0x0b | 0x0c) => at += 1,
+                Some(0x80..) => {
+                    let breaks = line_break_len(text, at);
+                    if breaks > 0 {
+                        *newline = true;
+                        at += breaks;
+                        continue;
+                    }
+                    let blank = whitespace_len(text, at);
+                    if blank == 0 {
+                        break;
+                    }
+                    at += blank;
+                }
+                _ => break,
             }
-            let breaks = line_break_len(self.text, self.pos);
-            if breaks > 0 {
-                *newline = true;
-                self.pos += breaks;
-                continue;
-            }
-            let blank = whitespace_len(self.text, self.pos);
-            if blank == 0 {
-                break;
-            }
-            self.pos += blank;
         }
+        self.pos = at;
     }
 
-    /// Lexes one significant token outside JSX.
+    /// Lexes one significant token outside JSX. It is inlined into the loop, which saves
+    /// about a tenth of the instructions of lexing: a call saves and restores most
+    /// registers for every token.
+    #[allow(clippy::inline_always)]
+    #[inline(always)]
     fn token(&mut self, flags: &mut u8, newline: bool) -> SyntaxKind {
         let start = self.pos;
         let byte = self.text[start];
@@ -563,11 +717,11 @@ impl Lexer<'_> {
         match self.stack.pop() {
             Some(Context::Template) => return self.template_continuation(start, flags),
             Some(Context::Brace { open, block }) => {
-                self.tokens.closers[open as usize] = index;
+                self.pairs.push((open, index));
                 self.prediction.closed_lets_operand = block;
             }
             Some(Context::JsxBrace { open }) => {
-                self.tokens.closers[open as usize] = index;
+                self.pairs.push((open, index));
             }
             Some(context) => {
                 self.stack.push(context);
@@ -594,7 +748,7 @@ impl Lexer<'_> {
         let found = match self.stack.last() {
             Some(context) if matching(context) => Some(depth - 1),
             Some(Context::Paren { .. } | Context::Bracket { .. })
-                if depth >= 2 && matching(&self.stack[depth - 2]) =>
+                if depth >= 2 && matching(&self.stack.items[depth - 2]) =>
             {
                 Some(depth - 2)
             }
@@ -608,14 +762,14 @@ impl Lexer<'_> {
         if at != depth - 1 {
             self.tokens.unbalanced = true;
         }
-        let context = self.stack[at];
+        let context = self.stack.items[at];
         self.stack.truncate(at);
         match context {
             Context::Paren { open, control } => {
-                self.tokens.closers[open as usize] = index;
+                self.pairs.push((open, index));
                 self.prediction.closed_lets_operand = control;
             }
-            Context::Bracket { open } => self.tokens.closers[open as usize] = index,
+            Context::Bracket { open } => self.pairs.push((open, index)),
             _ => unreachable!("only brackets match"),
         }
     }
@@ -645,20 +799,18 @@ impl Lexer<'_> {
 
     /// Updates the prediction of whether an operand may follow.
     fn after_token(&mut self, kind: SyntaxKind, newline: bool) {
-        let after_dot = matches!(self.prev, DOT | QUESTION_DOT);
-        self.prediction.operand_ok = match kind {
-            R_PAREN | R_BRACE => self.prediction.closed_lets_operand,
-            // `x!` is a non-null assertion, after which an operator follows, where an operand
-            // ended before it on the same line; otherwise `!` is a prefix operator.
-            BANG => self.prediction.operand_ok || newline,
-            YIELD_KW | AWAIT_KW => !after_dot,
-            OF_KW => matches!(self.stack.last(), Some(Context::Paren { control: true, .. })),
-            IDENT | PRIVATE_NAME | NUMBER | BIGINT | STRING | REGEX | NO_SUBST_TEMPLATE | TEMPLATE_TAIL
-            | R_BRACK | PLUS2 | MINUS2 | DOT | QUESTION_DOT | THIS_KW | SUPER_KW | NULL_KW | TRUE_KW
-            | FALSE_KW => false,
-            _ if CONTEXTUAL_KEYWORDS.contains(kind) => false,
-            _ if RESERVED_WORDS.contains(kind) => !after_dot,
-            _ => true,
+        let rule = OPERAND_AFTER.get(usize::from(kind.raw())).copied().unwrap_or(operand::YES);
+        self.prediction.operand_ok = match rule {
+            operand::NO => false,
+            operand::YES => true,
+            operand::UNLESS_AFTER_DOT => !matches!(self.prev, DOT | QUESTION_DOT),
+            _ => match kind {
+                R_PAREN | R_BRACE => self.prediction.closed_lets_operand,
+                // `x!` is a non-null assertion, after which an operator follows, where an
+                // operand ended before it on the same line; otherwise `!` is a prefix operator.
+                BANG => self.prediction.operand_ok || newline,
+                _ => matches!(self.stack.last(), Some(Context::Paren { control: true, .. })),
+            },
         };
     }
 
