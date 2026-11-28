@@ -317,3 +317,14 @@ fn only_the_main_file_s_tokens_are_kept_if_asked() {
         assert_eq!(noreturn, vec![b"die".to_vec(), b"stop".to_vec()], "round {round}");
     }
 }
+
+#[test]
+fn a_fatal_error_ends_a_unit_that_keeps_only_the_main_file() {
+    let mut config = config("gnu23");
+    config.main_tokens_only = true;
+    let mut session = Session::new();
+    session.add_file("/t/main.c", "int before;\n#include \"missing.h\"\nint after;\n");
+    let unit = session.preprocess(&config, "/t/main.c".as_ref());
+    assert!(unit.diagnostics.iter().any(|d| d.severity == Severity::Fatal));
+    assert!(!unit.text(&session).contains("after"), "{}", unit.text(&session));
+}

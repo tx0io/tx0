@@ -163,7 +163,8 @@ pub struct Config {
     /// neither expanded nor kept, which saves both for a caller that looks only at the
     /// main file. The functions the text of the headers declares not to return, read as
     /// written, with any identifier containing `noreturn` taken for the attribute, are
-    /// kept in [`crate::Unit::noreturn`].
+    /// kept in [`crate::Unit::noreturn`]. The first fatal error, such as a header that is
+    /// not found, ends the unit.
     pub main_tokens_only: bool,
 }
 
