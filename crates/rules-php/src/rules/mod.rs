@@ -12,11 +12,61 @@ use tx0_syntax::SyntaxNode;
 use crate::scope::{self, Scopes};
 use crate::syntax::one_line;
 
+/// Declares a rule whose information is fixed: the struct with the module's documentation,
+/// its constructor, and the `Rule` implementation that hands the file to the module's
+/// `check` function.
+macro_rules! rule {
+    ($(#[$doc:meta])* $name:ident, $id:literal, $tier:ident, $level:ident, [$($tag:literal),* $(,)?], $summary:literal $(,)?) => {
+        $(#[$doc])*
+        pub(crate) struct $name(tx0_config::RuleInfo);
+
+        impl $name {
+            pub(crate) fn new() -> Self {
+                Self(super::info($id, tx0_config::Tier::$tier, tx0_config::Level::$level, &[$($tag),*], $summary))
+            }
+        }
+
+        impl tx0_rule::Rule for $name {
+            fn info(&self) -> &tx0_config::RuleInfo {
+                &self.0
+            }
+
+            fn check(&self, cx: &mut tx0_rule::Context<'_>) {
+                check(cx);
+            }
+        }
+    };
+    ($(#[$doc:meta])* $name:ident, $id:literal, $tier:ident, [$($tag:literal),* $(,)?], $summary:literal, params: [$(($param:literal, $default:literal, $about:literal)),* $(,)?] $(,)?) => {
+        $(#[$doc])*
+        pub(crate) struct $name(tx0_config::RuleInfo);
+
+        impl $name {
+            pub(crate) fn new() -> Self {
+                Self(super::info_with($id, tx0_config::Tier::$tier, &[$($tag),*], $summary, &[$(($param, $default, $about)),*]))
+            }
+        }
+
+        impl tx0_rule::Rule for $name {
+            fn info(&self) -> &tx0_config::RuleInfo {
+                &self.0
+            }
+
+            fn check(&self, cx: &mut tx0_rule::Context<'_>) {
+                check(cx);
+            }
+        }
+    };
+}
+
 mod abstract_method_in_concrete_class;
 mod any_origin_allowed;
 mod assert_string_code;
+mod autoload_function;
+mod backtick_shell_operator;
 mod boolean_expression_complexity;
 mod boolean_literal_comparison;
+mod case_terminated_by_semicolon;
+mod class_name_without_argument;
 mod class_named_method;
 mod closing_tag_at_end;
 mod code_from_request;
@@ -27,15 +77,20 @@ mod comparison_result_as_one;
 mod constant_assignment_condition;
 mod constant_condition;
 mod constructor_return_value;
+mod continue_targets_switch;
 mod cookie_without_protection;
 mod count_in_loop_condition;
+mod crypt_without_salt;
 mod cyclomatic_complexity;
 mod debug_output;
+mod deprecated_constant;
+mod deprecated_function;
 mod dollar_brace_interpolation;
 mod duplicate_array_key;
 mod duplicate_case;
 mod duplicate_condition;
 mod duplicate_import;
+mod dynamic_property_creation;
 mod echo_request_input;
 mod else_after_jump;
 mod empty_block;
@@ -44,7 +99,9 @@ mod error_suppression;
 mod errors_displayed;
 mod eval_call;
 mod exit_in_function;
+mod fatal_user_error;
 mod file_length;
+mod final_private_method;
 mod finally_jump;
 mod format_arguments;
 mod function_length;
@@ -54,18 +111,23 @@ mod hardcoded_credential;
 mod identical_branches;
 mod identical_operands;
 mod ignored_result;
+mod implicit_nullable_parameter;
 mod implode_argument_order;
 mod imports;
 mod impossible_length_check;
 mod include_from_request;
+mod instance_method_called_statically;
+mod legacy_octal_literal;
 mod long_array_syntax;
 mod loose_equality;
 mod loose_search;
 mod low_precedence_assignment;
 mod method_count;
 mod metrics;
+mod mktime_without_arguments;
 mod nested_conditional;
 mod nesting_depth;
+mod non_canonical_cast;
 mod optional_before_required;
 mod parameter_count;
 mod parse_str_without_result;
@@ -77,10 +139,12 @@ mod redundant_boolean_conditional;
 mod regex_delimiter;
 mod regex_eval_modifier;
 mod regex_from_request;
+mod removed_cast;
 mod removed_function;
 mod rethrow_only_catch;
 mod return_count;
 mod self_assignment;
+mod serializable_without_magic_methods;
 mod sort_result_used;
 mod sql_from_request;
 mod stray_semicolon_body;
@@ -119,7 +183,32 @@ pub fn all() -> Vec<Box<dyn Rule>> {
     rules.extend(security());
     rules.extend(smells());
     rules.extend(metrics());
+    rules.extend(versions());
     rules
+}
+
+/// Functions, constants and syntax that PHP versions deprecated or removed.
+fn versions() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(deprecated_function::DeprecatedFunction::new()),
+        Box::new(deprecated_constant::DeprecatedConstant::new()),
+        Box::new(removed_cast::RemovedCast::new()),
+        Box::new(non_canonical_cast::NonCanonicalCast::new()),
+        Box::new(autoload_function::AutoloadFunction::new()),
+        Box::new(implicit_nullable_parameter::ImplicitNullableParameter::new()),
+        Box::new(serializable_without_magic_methods::SerializableWithoutMagicMethods::new()),
+        Box::new(backtick_shell_operator::BacktickShellOperator::new()),
+        Box::new(case_terminated_by_semicolon::CaseTerminatedBySemicolon::new()),
+        Box::new(mktime_without_arguments::MktimeWithoutArguments::new()),
+        Box::new(crypt_without_salt::CryptWithoutSalt::new()),
+        Box::new(class_name_without_argument::ClassNameWithoutArgument::new()),
+        Box::new(legacy_octal_literal::LegacyOctalLiteral::new()),
+        Box::new(continue_targets_switch::ContinueTargetsSwitch::new()),
+        Box::new(final_private_method::FinalPrivateMethod::new()),
+        Box::new(fatal_user_error::FatalUserError::new()),
+        Box::new(dynamic_property_creation::DynamicPropertyCreation::new()),
+        Box::new(instance_method_called_statically::InstanceMethodCalledStatically::new()),
+    ]
 }
 
 /// Operands, conditions and control flow that cannot be what was meant.

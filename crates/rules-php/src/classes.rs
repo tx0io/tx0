@@ -6,7 +6,7 @@
 //! methods that make up members at run time. [`Class::closed`] says whether a class is one.
 
 use tx0_php::kind::*;
-use tx0_syntax::{NodeId, SyntaxNode, SyntaxTree};
+use tx0_syntax::{NodeId, SyntaxNode};
 
 use crate::syntax::{has_modifier, variable_name};
 
@@ -17,13 +17,11 @@ pub(crate) struct Method {
     /// The name in lowercase, as PHP compares method names.
     pub(crate) name: String,
     pub(crate) is_static: bool,
-    pub(crate) is_abstract: bool,
 }
 
 /// A property of a class, declared in the body or promoted in the constructor.
 #[derive(Debug)]
 pub(crate) struct Property {
-    pub(crate) node: NodeId,
     /// The name without the dollar sign, as written.
     pub(crate) name: String,
     pub(crate) is_static: bool,
@@ -39,8 +37,8 @@ pub(crate) struct Class {
     pub(crate) implements: Vec<String>,
     pub(crate) uses_traits: bool,
     pub(crate) is_abstract: bool,
-    /// Whether attributes are written before the class.
-    pub(crate) attributes: bool,
+    /// Whether another class in the file extends this one.
+    pub(crate) extended_here: bool,
     pub(crate) methods: Vec<Method>,
     pub(crate) properties: Vec<Property>,
     /// The constants and enum cases, as written.
@@ -62,6 +60,7 @@ impl Class {
     pub(crate) fn closed(&self) -> bool {
         !self.extends
             && !self.uses_traits
+            && !self.extended_here
             && self.kind != TRAIT_DECL
             && !["__call", "__callstatic", "__get", "__set"].iter().any(|m| self.method(m).is_some())
     }
@@ -75,19 +74,29 @@ pub(crate) struct Classes {
 
 impl Classes {
     pub(crate) fn of<'a>(nodes: impl Iterator<Item = SyntaxNode<'a>>) -> Self {
-        let mut all: Vec<Class> = nodes.map(class).collect();
+        let nodes: Vec<SyntaxNode<'a>> = nodes.collect();
+        let parents: Vec<String> = nodes
+            .iter()
+            .filter(|n| n.kind() != INTERFACE_DECL)
+            .filter_map(|n| n.child(EXTENDS_CLAUSE))
+            .flat_map(|c| c.children())
+            .map(|t| {
+                String::from_utf8_lossy(t.text()).rsplit('\\').next().unwrap_or_default().to_ascii_lowercase()
+            })
+            .collect();
+        let mut all: Vec<Class> = nodes.into_iter().map(class).collect();
+        for c in &mut all {
+            c.extended_here = c.name.as_ref().is_some_and(|n| parents.contains(&n.to_ascii_lowercase()));
+        }
         all.sort_by_key(|c| c.node);
         Self { all }
     }
 
     /// The class a node is in, the innermost one.
     pub(crate) fn around(&self, node: SyntaxNode<'_>) -> Option<&Class> {
-        let class = node.ancestors().find(|a| crate::syntax::CLASSES.contains(&a.kind()))?;
+        // Through the body: the arguments of `new class(...)` belong to the code around it.
+        let class = node.ancestors().find(|a| a.kind() == CLASS_BODY)?.parent()?;
         self.all.iter().find(|c| c.node == class.id())
-    }
-
-    pub(crate) fn node<'a>(&self, tree: &'a SyntaxTree, class: &Class) -> SyntaxNode<'a> {
-        tree.node(class.node)
     }
 }
 
@@ -111,7 +120,7 @@ fn class(node: SyntaxNode<'_>) -> Class {
         implements,
         uses_traits: false,
         is_abstract: has_modifier(node, ABSTRACT_KW),
-        attributes: node.child(ATTRIBUTE_LIST).is_some(),
+        extended_here: false,
         methods: Vec::new(),
         properties: Vec::new(),
         constants: Vec::new(),
@@ -127,11 +136,7 @@ fn class(node: SyntaxNode<'_>) -> Class {
                     let params = member.child(PARAM_LIST).into_iter().flat_map(|l| l.children());
                     for param in params.filter(|p| p.child(MODIFIERS).is_some()) {
                         if let Some(var) = param.child(VARIABLE).and_then(variable_name) {
-                            class.properties.push(Property {
-                                node: param.id(),
-                                name: var.to_owned(),
-                                is_static: false,
-                            });
+                            class.properties.push(Property { name: var.to_owned(), is_static: false });
                         }
                     }
                 }
@@ -139,14 +144,13 @@ fn class(node: SyntaxNode<'_>) -> Class {
                     node: member.id(),
                     name: lower,
                     is_static: has_modifier(member, STATIC_KW),
-                    is_abstract: has_modifier(member, ABSTRACT_KW) || node.kind() == INTERFACE_DECL,
                 });
             }
             PROPERTY_DECL => {
                 let is_static = has_modifier(member, STATIC_KW);
                 for item in member.children().filter(|c| c.kind() == PROPERTY_ITEM) {
                     if let Some(var) = item.child(VARIABLE).and_then(variable_name) {
-                        class.properties.push(Property { node: item.id(), name: var.to_owned(), is_static });
+                        class.properties.push(Property { name: var.to_owned(), is_static });
                     }
                 }
             }
@@ -166,6 +170,14 @@ fn class(node: SyntaxNode<'_>) -> Class {
         }
     }
     class
+}
+
+/// Whether `node` is in a closure or arrow function inside its class: `$this` there may be
+/// bound to another object with `Closure::bind` or `->call()`.
+pub(crate) fn rebindable(node: SyntaxNode<'_>) -> bool {
+    node.ancestors()
+        .find(|a| matches!(a.kind(), CLOSURE | ARROW_FN) || crate::syntax::CLASSES.contains(&a.kind()))
+        .is_some_and(|a| matches!(a.kind(), CLOSURE | ARROW_FN))
 }
 
 /// The classes of the file, shared by the rules that ask.
