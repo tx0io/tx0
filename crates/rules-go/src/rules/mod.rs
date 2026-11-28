@@ -19,7 +19,9 @@ mod bool_literal_comparison;
 mod buffer_conversion;
 mod busy_wait;
 mod cancel_not_called_on_path;
+mod client_without_timeout;
 mod command_from_path;
+mod command_name_with_arguments;
 mod compare_for_equality;
 mod compare_new_error;
 mod complex_condition;
@@ -31,9 +33,11 @@ mod context_key_basic_type;
 mod context_not_first;
 mod cookie_without_protection;
 mod copied_lock;
+mod cors_any_origin;
 mod dead_store;
 mod decimal_file_mode;
 mod deep_nesting;
+mod default_http_client;
 mod defer_before_error_check;
 mod defer_evaluates_now;
 mod defer_in_loop;
@@ -55,12 +59,14 @@ mod empty_function;
 mod error_message_style;
 mod error_not_wrapped;
 mod error_text_comparison;
+mod error_with_success_status;
 mod errorf_without_arguments;
 mod errors_as_target;
 mod errors_new_sprintf;
 mod exit_skips_defer;
 mod fatal_in_goroutine;
 mod file_not_closed;
+mod file_server_root;
 mod find_all_count_zero;
 mod fixed_temp_path;
 mod for_true;
@@ -72,7 +78,9 @@ mod goroutine_dump_in_response;
 mod goroutine_stuck_sending;
 mod hardcoded_credential;
 mod hardcoded_ip_address;
+mod header_set_after_write;
 mod high_complexity;
+mod host_port_sprintf;
 mod http_error_without_return;
 mod http_status_literal;
 mod identical_arguments;
@@ -88,10 +96,12 @@ mod index_for_contains;
 mod ineffective_recover;
 mod insecure_cipher_suite;
 mod invalid_regexp;
+mod invalid_status_code;
 mod invalid_strconv_size;
 mod jwt_unverified;
 mod large_switch;
 mod legacy_octal_literal;
+mod listen_address_without_port;
 mod listen_all_interfaces;
 mod lock_held_on_return;
 mod long_case_clause;
@@ -119,6 +129,7 @@ mod nesting_weighted_complexity;
 mod nil_check_after_use;
 mod nil_context;
 mod nil_dereference;
+mod non_canonical_header_key;
 mod old_tls_version;
 mod open_redirect;
 mod overwritten_parameter;
@@ -131,6 +142,7 @@ mod profiling_endpoint_import;
 mod random_range_one;
 mod receiver_name_mismatch;
 mod recursive_string_method;
+mod redirect_status_not_3xx;
 mod redundant_break;
 mod redundant_make_capacity;
 mod redundant_return;
@@ -139,6 +151,7 @@ mod regexp_in_loop;
 mod repeated_string_literal;
 mod replace_count_zero;
 mod request_chosen_member;
+mod request_context_ignored;
 mod request_path_in_file_access;
 mod request_url_fetched;
 mod request_value_in_command;
@@ -148,6 +161,7 @@ mod request_value_in_sql;
 mod request_value_in_xpath;
 mod request_value_logged;
 mod request_value_parsed_as_template;
+mod request_without_context;
 mod resource_open_on_return;
 mod response_body_not_closed;
 mod return_nil_error;
@@ -156,6 +170,7 @@ mod rows_not_closed;
 mod rsa_pkcs1v15_encryption;
 mod scattered_imports;
 mod secret_in_literal;
+mod seek_arguments_swapped;
 mod self_assignment;
 mod semicolon_joined_statements;
 mod sentinel_error_equality;
@@ -174,6 +189,7 @@ mod split_count_zero;
 mod sql_built_from_strings;
 mod ssh_host_key_ignored;
 mod stat_then_create;
+mod status_written_twice;
 mod stray_semicolon;
 mod string_of_int;
 mod strings_index_gt_zero;
@@ -189,6 +205,7 @@ mod too_many_returns;
 mod transaction_not_rolled_back;
 mod trim_cutset_repeats;
 mod unbounded_decompression;
+mod unbounded_request_body;
 mod unbuffered_signal_channel;
 mod uncatchable_signal;
 mod unchecked_close_write;
@@ -420,6 +437,23 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(request_value_parsed_as_template::RequestValueParsedAsTemplate::new()),
         Box::new(gob_decodes_request::GobDecodesRequest::new()),
         Box::new(request_value_in_html::RequestValueInHtml::new()),
+        Box::new(redirect_status_not_3xx::RedirectStatusNot3xx::new()),
+        Box::new(error_with_success_status::ErrorWithSuccessStatus::new()),
+        Box::new(invalid_status_code::InvalidStatusCode::new()),
+        Box::new(header_set_after_write::HeaderSetAfterWrite::new()),
+        Box::new(status_written_twice::StatusWrittenTwice::new()),
+        Box::new(listen_address_without_port::ListenAddressWithoutPort::new()),
+        Box::new(default_http_client::DefaultHttpClient::new()),
+        Box::new(client_without_timeout::ClientWithoutTimeout::new()),
+        Box::new(unbounded_request_body::UnboundedRequestBody::new()),
+        Box::new(cors_any_origin::CorsAnyOrigin::new()),
+        Box::new(file_server_root::FileServerRoot::new()),
+        Box::new(host_port_sprintf::HostPortSprintf::new()),
+        Box::new(request_without_context::RequestWithoutContext::new()),
+        Box::new(request_context_ignored::RequestContextIgnored::new()),
+        Box::new(command_name_with_arguments::CommandNameWithArguments::new()),
+        Box::new(seek_arguments_swapped::SeekArgumentsSwapped::new()),
+        Box::new(non_canonical_header_key::NonCanonicalHeaderKey::new()),
     ]
 }
 
