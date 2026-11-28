@@ -31,6 +31,7 @@ tx0-dataflow = { path = "crates/dataflow" }
 tx0-diagnostics = { path = "crates/diagnostics" }
 tx0-fingerprint = { path = "crates/fingerprint" }
 tx0-glob = { path = "crates/glob" }
+tx0-parallel = { path = "crates/parallel" }
 tx0-format = { path = "crates/format" }
 tx0-go = { path = "crates/lang-go" }
 tx0-html = { path = "crates/lang-html" }
