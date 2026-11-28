@@ -3,107 +3,6 @@ mod common;
 use common::example;
 
 #[test]
-fn request_path_in_file_access() {
-    example(
-        "request-path-in-file-access",
-        r#"package p
-
-import (
-	"net/http"
-	"os"
-	"path/filepath"
-)
-
-func serve(w http.ResponseWriter, r *http.Request) {
-	name := r.URL.Query().Get("name")
-	data, _ := os.ReadFile(filepath.Join("/srv/files", name)) // want "`os.ReadFile` is given a path taken from the request"
-	w.Write(data)
-	http.ServeFile(w, r, r.FormValue("file")) // want "`http.ServeFile` is given a path taken from the request"
-	checked := r.FormValue("doc")
-	if !filepath.IsLocal(checked) {
-		return
-	}
-	os.Remove(filepath.Join("/srv", checked))
-	os.Remove(filepath.Join("/srv", filepath.Base(r.FormValue("x"))))
-}
-"#,
-    );
-}
-
-#[test]
-fn open_redirect() {
-    example(
-        "open-redirect",
-        r#"package p
-
-import (
-	"net/http"
-	"strings"
-)
-
-func login(w http.ResponseWriter, r *http.Request) {
-	next := r.URL.Query().Get("next")
-	if next == "" {
-		next = "/"
-	}
-	http.Redirect(w, r, next, http.StatusFound) // want "the redirect goes to a location taken from the request"
-}
-
-func back(w http.ResponseWriter, r *http.Request) {
-	to := r.FormValue("to")
-	if !strings.HasPrefix(to, "/") {
-		to = "/"
-	}
-	http.Redirect(w, r, to, http.StatusFound)
-	http.Redirect(w, r, "/home", http.StatusFound)
-}
-"#,
-    );
-}
-
-#[test]
-fn request_url_fetched() {
-    example(
-        "request-url-fetched",
-        r#"package p
-
-import "net/http"
-
-func proxy(w http.ResponseWriter, r *http.Request) {
-	resp, err := http.Get(r.URL.Query().Get("url")) // want "`http.Get` is given an address taken from the request"
-	if err != nil {
-		return
-	}
-	defer resp.Body.Close()
-	target := "https://api.example.com/" + r.FormValue("id")
-	req, _ := http.NewRequest("GET", target, nil) // want "`http.NewRequest` is given an address taken from the request"
-	_ = req
-}
-"#,
-    );
-}
-
-#[test]
-fn request_value_in_command() {
-    example(
-        "request-value-in-command",
-        r#"package p
-
-import (
-	"net/http"
-	"os/exec"
-)
-
-func convert(w http.ResponseWriter, r *http.Request) {
-	file := r.FormValue("file")
-	exec.Command("convert", file, "out.png").Run() // want "`exec.Command` is given a value taken from the request"
-	exec.Command("convert", "in.png", "out.png").Run()
-}
-"#,
-    );
-}
-
-#[test]
 fn request_value_in_environment() {
     example(
         "request-value-in-environment",
@@ -117,26 +16,6 @@ import (
 func handle(w http.ResponseWriter, r *http.Request) {
 	os.Setenv("LANG", r.Header.Get("Accept-Language")) // want "the environment of the process is set from the request"
 	os.Setenv("MODE", "web")
-}
-"#,
-    );
-}
-
-#[test]
-fn request_value_logged() {
-    example(
-        "request-value-logged",
-        r#"package p
-
-import (
-	"log"
-	"net/http"
-)
-
-func handle(w http.ResponseWriter, r *http.Request) {
-	user := r.FormValue("user")
-	log.Printf("login failed for %s", user) // want "`log.Printf` writes a value taken from the request as it is"
-	log.Printf("login failed for %d", len(user))
 }
 "#,
     );

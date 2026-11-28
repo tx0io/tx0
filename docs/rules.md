@@ -108,6 +108,7 @@ finds and why it is precise.
 | `tx0/go:ignored-error` | recommended | warning | bug | the error of a standard library call that changes files, the environment or a value is dropped |
 | `tx0/go:insecure-cipher-suite` | recommended | warning | security, cwe-327 | a TLS configuration names a cipher suite that is known to be insecure |
 | `tx0/go:jwt-unverified` | recommended | warning | security, cwe-347 | a JSON Web Token is read without checking its signature, or may be unsigned |
+| `tx0/go:ldap-filter-from-request` | recommended | warning | security, cwe-90 | an LDAP search filter contains a value taken from an HTTP request without escaping |
 | `tx0/go:lock-held-on-return` | recommended | warning | bug, concurrency | a mutex that the function unlocks elsewhere is still locked on a path to a `return` |
 | `tx0/go:long-function` | recommended | warning | maintainability | a function has more lines of code than the configured maximum |
 | `tx0/go:long-parameter-list` | recommended | warning | maintainability | a function takes more parameters than the configured maximum |
@@ -122,8 +123,9 @@ finds and why it is precise.
 | `tx0/go:request-chosen-member` | recommended | warning | security, cwe-470 | a method or field is chosen by reflection with a name taken from an HTTP request |
 | `tx0/go:request-path-in-file-access` | recommended | warning | security, cwe-22 | a file is opened, written or removed at a path taken from an HTTP request without a check |
 | `tx0/go:request-url-fetched` | recommended | warning | security, cwe-918 | a server sends a request to an address taken from an incoming request without a check |
-| `tx0/go:request-value-in-command` | recommended | warning | security, cwe-88 | a program is run with a name or argument taken from an HTTP request without a check |
+| `tx0/go:request-value-in-command` | recommended | warning | security, cwe-78, cwe-88 | a program is run with a name or argument taken from an HTTP request without a check |
 | `tx0/go:request-value-in-environment` | recommended | warning | security, cwe-15 | an environment variable of the process is set from an HTTP request |
+| `tx0/go:request-value-in-page` | recommended | warning | security, cwe-79 | a value taken from an HTTP request is written into an HTML response without escaping |
 | `tx0/go:resource-open-on-return` | recommended | warning | bug, resources | a file or connection that the function closes elsewhere is left open on a path to a `return` |
 | `tx0/go:response-body-not-closed` | recommended | warning | bug, resources | the body of an HTTP response is never closed, which keeps its connection from being reused |
 | `tx0/go:rows-error-unchecked` | recommended | warning | bug | rows of a database query or lines of a scanner are read in a loop whose ending error is never checked |
@@ -133,6 +135,7 @@ finds and why it is precise.
 | `tx0/go:server-without-timeouts` | recommended | warning | security, cwe-400 | an HTTP server is started without a timeout for reading requests |
 | `tx0/go:shell-command-built` | recommended | warning | security, cwe-78 | a command line built at run time is handed to a shell |
 | `tx0/go:sql-built-from-strings` | recommended | warning | security, cwe-89 | an SQL statement passed to a query method is pieced together from strings at run time |
+| `tx0/go:sql-query-from-request` | recommended | warning | security, cwe-89 | the text of an SQL query is built from a value taken from an HTTP request |
 | `tx0/go:ssh-host-key-ignored` | recommended | warning | security, cwe-322 | an SSH client accepts any host key, so it cannot tell the server from an impostor |
 | `tx0/go:stat-then-create` | recommended | warning | security, cwe-367 | a file is created after a separate check that it does not exist, leaving a gap for a race |
 | `tx0/go:strings-index-gt-zero` | recommended | warning | bug | the result of `strings.Index` is compared with `> 0`, which misses a match at the start |
@@ -907,6 +910,7 @@ finds and why it is precise.
 | `tx0/java:iterator-next-without-end` | recommended | warning | bug | next() of an iterator neither checks for the end nor delegates, so it fails with the wrong exception |
 | `tx0/java:javascript-interface` | recommended | warning | security, cwe-749 | a Java object is exposed to the scripts of a WebView |
 | `tx0/java:jdbc-driver-load` | recommended | warning | smell | a JDBC driver is loaded with Class.forName, which JDBC 4 does by itself |
+| `tx0/java:ldap-filter-from-request` | recommended | warning | security, cwe-90 | an LDAP search filter contains a value taken from an HTTP request without escaping |
 | `tx0/java:lock-held-on-return` | recommended | warning | bug, concurrency, cwe-667 | a lock the method releases on some paths is still held on a path that returns |
 | `tx0/java:lock-on-get-class` | recommended | warning | bug, concurrency | a `synchronized` block locks `getClass()`, which differs between subclasses |
 | `tx0/java:log-and-rethrow` | recommended | warning | smell | a caught exception is logged and then thrown again, so it is logged twice or more |
@@ -921,6 +925,7 @@ finds and why it is precise.
 | `tx0/java:null-from-to-string` | recommended | warning | bug | a method callers rely on for a description or a copy hands back `null` |
 | `tx0/java:octal-literal` | recommended | warning | bug | an integer literal starts with `0`, which makes it octal |
 | `tx0/java:odd-remainder` | recommended | warning | bug | an odd check compares `% 2` with 1, which fails for negative numbers |
+| `tx0/java:open-redirect` | recommended | warning | security, cwe-601 | a handler redirects to a location taken from the request without a check |
 | `tx0/java:overridable-call-in-constructor` | recommended | warning | bug | a constructor calls a method that a subclass can override before the subclass is set up |
 | `tx0/java:pointless-finalizer-cleanup` | recommended | warning | smell | finalize() sets fields to null, which does not help the garbage collector |
 | `tx0/java:predictable-secret` | recommended | warning | security, cwe-330, cwe-338 | a secret such as a token or salt comes from a generator whose output can be predicted |
@@ -939,6 +944,11 @@ finds and why it is precise.
 | `tx0/java:regex-replace-literal` | recommended | warning | performance | `replaceAll` is given a pattern with no regular expression syntax |
 | `tx0/java:regex-unicode-case-missing` | recommended | warning | bug | a regular expression ignores case for letters beyond ASCII without the flag that makes it do so |
 | `tx0/java:repeated-statement-preparation` | recommended | warning | performance | a JDBC statement is prepared again on every pass of a loop |
+| `tx0/java:request-path-in-file-access` | recommended | warning | security, cwe-22 | a file is opened, written or resolved at a path taken from an HTTP request without a check |
+| `tx0/java:request-url-fetched` | recommended | warning | security, cwe-918 | a server connects to an address taken from an incoming request without a check |
+| `tx0/java:request-value-deserialized` | recommended | warning | security, cwe-502 | data taken from an HTTP request is deserialized into objects of classes it names |
+| `tx0/java:request-value-in-command` | recommended | warning | security, cwe-78 | a process is started with a command taken from an HTTP request |
+| `tx0/java:request-value-in-page` | recommended | warning | security, cwe-79 | a value taken from an HTTP request is written into an HTML response without escaping |
 | `tx0/java:requested-session-id` | recommended | warning | security, cwe-807 | the session id that the client sent is read and may be trusted |
 | `tx0/java:resource-open-on-return` | recommended | warning | bug, cwe-772 | a resource the method closes on some paths is still open on a path that returns |
 | `tx0/java:scale-sensitive-equals` | recommended | warning | bug | `BigDecimal.equals` is used, which also compares the scale, so `2.0` and `2.00` differ |
@@ -949,6 +959,7 @@ finds and why it is precise.
 | `tx0/java:single-pass-loop` | recommended | warning | bug | a loop body always ends in `break`, `return` or `throw`, so it runs at most once |
 | `tx0/java:single-use-random` | recommended | warning | smell, performance | a `Random` is created to produce a single value and then dropped |
 | `tx0/java:sleep-while-locked` | recommended | warning | bug, concurrency, performance | `Thread.sleep` is called while a monitor is held |
+| `tx0/java:sql-query-from-request` | recommended | warning | security, cwe-89 | the text of an SQL query is built from a value taken from an HTTP request |
 | `tx0/java:string-copy-constructor` | recommended | warning | performance | a string is copied with new String, which only makes a duplicate |
 | `tx0/java:string-identity` | recommended | warning | bug | strings are compared with `==` or `!=`, which compare references |
 | `tx0/java:string-to-string` | recommended | warning | style | a `String` is converted to a `String` with `toString()` |
@@ -971,6 +982,7 @@ finds and why it is precise.
 | `tx0/java:weak-crypto-algorithm` | recommended | warning | security, cwe-327, cwe-328 | a digest, cipher or protocol known to be broken is requested by name |
 | `tx0/java:webview-file-access` | recommended | warning | security, cwe-200 | a WebView is allowed to read local files, to run its debugger, or to expose Java objects to scripts |
 | `tx0/java:world-writable-file` | recommended | warning | security, cwe-732 | a file is given permissions that let every user of the machine change or read it |
+| `tx0/java:xpath-from-request` | recommended | warning | security, cwe-643 | an XPath expression is built from a value taken from an HTTP request |
 | `tx0/java:accessibility-override` | strict | warning | security, cwe-284 | reflection switches off the access checks of a member |
 | `tx0/java:any-http-method-mapping` | strict | warning | security, cwe-352 | a request handler is mapped without naming its HTTP methods, so it answers all of them |
 | `tx0/java:bare-block` | strict | warning | style | a block stands among statements without a statement that owns it |
@@ -1079,6 +1091,8 @@ finds and why it is precise.
 | `tx0/java:regex-repeated-spaces` | strict | warning | style | a regular expression holds several spaces in a row, which are hard to count |
 | `tx0/java:regex-single-member-class` | strict | warning | style | a bracket expression in a pattern contains just one letter or digit |
 | `tx0/java:repeated-string-literal` | strict | warning | maintainability | the same string literal is written several times in a file |
+| `tx0/java:request-value-in-header` | strict | warning | security, cwe-113 | a response header is set from a value taken from an HTTP request |
+| `tx0/java:request-value-logged` | strict | warning | security, cwe-117 | a value taken from an HTTP request is written to a log as it is |
 | `tx0/java:return-count` | strict | warning | maintainability | the number of `return` statements in a method is above the limit |
 | `tx0/java:return-fresh-local` | strict | warning | style | a local variable is returned or thrown right after it is declared |
 | `tx0/java:serializable-inner-class` | strict | warning | bug | a serializable inner class is not static, so serializing it also serializes its outer object |

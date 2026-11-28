@@ -1,0 +1,213 @@
+//! The glue between flow records and the two phases of a check.
+//!
+//! In the first phase a language pack lowers the bodies of a file, computes their records
+//! with [`analyze`](crate::analyze) and stores them in the file's project summary with
+//! [`add_flows`]. In the second phase a [`TaintRule`] per kind of sink composes the
+//! records of the checked file with those of the functions its calls reach, which it finds
+//! through the project view by the keys that the pack's [`Resolve`] gives, and reports
+//! each flow with its trace: places in the same file as labels, the rest as notes.
+
+use std::collections::HashMap;
+use std::rc::Rc;
+
+use tx0_config::RuleInfo;
+use tx0_fingerprint::Fingerprint;
+use tx0_ir::Span;
+use tx0_project::{Builder, ProjectContext, ProjectRule};
+use tx0_rule::{Context, Rule};
+
+use crate::eval::{Env, Fid, Options, Step, findings};
+use crate::flow::Spans;
+use crate::model::Kinds;
+use crate::record::FlowFn;
+
+thread_local! {
+    static DECODED: std::cell::RefCell<Decoded> = std::cell::RefCell::new(HashMap::new());
+}
+
+/// Records by the fingerprint of their file's summary and their index.
+type Decoded = HashMap<(Fingerprint, u32), Option<Rc<FlowFn>>>;
+
+/// Decoded records kept per thread before the cache starts over.
+const DECODED_LIMIT: usize = 100_000;
+
+/// Calls that resolve to more functions than this are not followed.
+const MAX_TARGETS: usize = 8;
+
+/// Adds the records of a file's bodies to its summary, turning positions into anchors.
+/// `symbol` names the code around a position for findings.
+pub fn add_flows(b: &mut Builder, flows: Vec<(FlowFn, Spans)>, symbol: &dyn Fn(Span) -> String) {
+    for (mut f, spans) in flows {
+        if f.sinks.is_empty() && f.calls.is_empty() && f.returns.iter().all(Vec::is_empty) {
+            continue;
+        }
+        let mut anchor = |span: Span| {
+            if span == Span::default() { 0 } else { b.anchor(span.start, span.end, &symbol(span)) }
+        };
+        f.origin_anchors = spans.origins.iter().map(|&s| anchor(s)).collect();
+        f.sink_anchors = spans.sinks.iter().map(|&s| anchor(s)).collect();
+        f.call_anchors = spans.calls.iter().map(|&s| anchor(s)).collect();
+        b.flow(&f.key, &f.encode_interface(), &f.encode_local());
+    }
+}
+
+/// How a language pack finds the functions a call may reach.
+pub trait Resolve: Send + Sync {
+    /// The keys of records the call target `target` of the function `from` (a key, in the
+    /// file being checked or another) may mean. Every key found is a target.
+    fn candidates(
+        &self,
+        cx: &mut ProjectContext<'_>,
+        from_file: u32,
+        from: &str,
+        target: &str,
+    ) -> Vec<String>;
+}
+
+/// One rule per kind of sink and language. See the [module documentation](self).
+pub struct TaintRule {
+    info: RuleInfo,
+    kind: Kinds,
+    /// What reaches the sink, for messages: `an SQL query`.
+    what: &'static str,
+    resolve: &'static dyn Resolve,
+    options: Options,
+}
+
+impl std::fmt::Debug for TaintRule {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("TaintRule").field("id", &self.info.id).finish_non_exhaustive()
+    }
+}
+
+impl TaintRule {
+    #[must_use]
+    pub fn new(info: RuleInfo, kind: Kinds, what: &'static str, resolve: &'static dyn Resolve) -> Self {
+        Self { info, kind, what, resolve, options: Options::default() }
+    }
+
+    /// Also follows values through calls nobody describes.
+    #[must_use]
+    pub fn through_unknown(mut self) -> Self {
+        self.options.through_unknown = true;
+        self
+    }
+}
+
+impl Rule for TaintRule {
+    fn info(&self) -> &RuleInfo {
+        &self.info
+    }
+
+    fn check(&self, _: &mut Context<'_>) {}
+
+    fn project(&self) -> Option<&dyn ProjectRule> {
+        Some(self)
+    }
+}
+
+struct ProjectEnv<'c, 'a> {
+    cx: &'c mut ProjectContext<'a>,
+    resolve: &'static dyn Resolve,
+    decoded: HashMap<Fid, Option<Rc<FlowFn>>>,
+}
+
+impl Env for ProjectEnv<'_, '_> {
+    fn record(&mut self, f: Fid) -> Option<Rc<FlowFn>> {
+        if let Some(r) = self.decoded.get(&f) {
+            return r.clone();
+        }
+        // The rules of all kinds read the same records: decoded once per thread, by the
+        // content of the file and the index of the record.
+        let key = (self.cx.content_print(f.0), f.1);
+        let r = DECODED.with_borrow_mut(|cache| {
+            if let Some(r) = cache.get(&key) {
+                return r.clone();
+            }
+            let r = self
+                .cx
+                .flow(f.0, f.1)
+                .and_then(|(key, interface, local)| FlowFn::decode(key, interface, local))
+                .map(Rc::new);
+            if cache.len() >= DECODED_LIMIT {
+                cache.clear();
+            }
+            cache.insert(key, r.clone());
+            r
+        });
+        self.decoded.insert(f, r.clone());
+        r
+    }
+
+    fn resolve(&mut self, from: Fid, target: &str) -> Vec<Fid> {
+        let Some(rec) = self.record(from) else { return Vec::new() };
+        let mut out: Vec<Fid> = Vec::new();
+        for key in self.resolve.candidates(self.cx, from.0, &rec.key, target) {
+            for &f in self.cx.flows(&key) {
+                if !out.contains(&f) {
+                    out.push(f);
+                }
+            }
+            if out.len() > MAX_TARGETS {
+                return Vec::new();
+            }
+        }
+        out
+    }
+}
+
+/// `Type.method` of a key, for messages: the part after the last `|` or `#`.
+fn short(key: &str) -> String {
+    let name = key.rsplit(['|', '#']).next().unwrap_or(key);
+    let name = name.split('/').next().unwrap_or(name);
+    let owner =
+        key.split('#').next().filter(|_| key.contains('#')).map(|c| c.rsplit('.').next().unwrap_or(c));
+    match owner {
+        Some(o) if name == "<init>" => format!("new {o}"),
+        Some(o) => format!("{o}.{name}"),
+        None => name.to_owned(),
+    }
+}
+
+impl ProjectRule for TaintRule {
+    fn check_project(&self, cx: &mut ProjectContext<'_>) {
+        let summary = cx.summary();
+        let count = u32::try_from(summary.flows.len()).unwrap_or(u32::MAX);
+        if count == 0 {
+            return;
+        }
+        let file = cx.file();
+        let flows = {
+            let mut env = ProjectEnv { cx, resolve: self.resolve, decoded: HashMap::new() };
+            findings(&mut env, file, count, self.kind, self.options)
+        };
+        for flow in flows {
+            let mut labels = Vec::new();
+            let mut notes = Vec::new();
+            for hop in &flow.trace {
+                let text = match &hop.what {
+                    Step::Source => "input enters here".to_owned(),
+                    Step::Call(key) => format!("passed to `{}`", short(key)),
+                    Step::Return(key) => format!("returned by `{}`", short(key)),
+                    Step::Sink(callee) => format!("reaches `{callee}`"),
+                };
+                if hop.file == file {
+                    if hop.anchor != flow.anchor {
+                        labels.push((hop.anchor, text));
+                    }
+                } else {
+                    notes.push(format!("{text} in {}", cx.path_of(hop.file)));
+                }
+            }
+            let message = format!("input reaches {} through `{}`", self.what, flow.sink);
+            let mut report = cx.report(flow.anchor, message);
+            for (anchor, text) in labels {
+                report = report.label(anchor, text);
+            }
+            for note in notes {
+                report = report.note(note);
+            }
+            report.emit();
+        }
+    }
+}

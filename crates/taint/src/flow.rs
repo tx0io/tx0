@@ -1,0 +1,1168 @@
+//! The flow record of one body: where its origins end up.
+//!
+//! The analysis is flow-insensitive over the SSA values of the body, which makes it cheap
+//! and keeps every value's facts in one place. Each value carries a set of tokens: the
+//! origins that may reach it, with the kinds each is clean for. Fields, elements and
+//! pointers are folded into the value they belong to, so storing into `x.f` taints `x`.
+//! Calls are looked up in the models by the names [`Lang`] gives them; a call no model
+//! describes is kept in the record for the second phase, which may find its target among
+//! the functions of the project, and its results are origins of their own until then.
+//!
+//! Checks are recognized before the flow: a value passed to a guard, compared with a
+//! constant string that is not empty, or switched over string constants, is clean for the
+//! guard's kinds everywhere it is used, as are the values it was computed from, up to three
+//! steps back. That loses findings where the check is on another path than the sink; it
+//! never adds one.
+
+use std::collections::HashMap;
+use std::rc::Rc;
+
+use tx0_ir::{
+    Block, BlockId, Body, Call, Callee, Constant, Def, EdgeKind, Inst, OpKind, ParamKind, Place, Span,
+    Terminator, ValueId,
+};
+
+use crate::model::{Action, Condition, Kinds, Models, Pos, Row};
+use crate::record::{CallRec, FlowFn, Origin, SinkRec, Tok, UNKNOWN};
+
+/// What the analysis needs from a language pack about one body.
+pub trait Lang {
+    /// The type of entry parameter `index`, as models name types, and whether the parameter
+    /// carries input.
+    fn param(&self, index: usize) -> (Option<String>, bool);
+    /// The declared type of a local variable.
+    fn local_type(&self, name: &str) -> Option<String> {
+        let _ = name;
+        None
+    }
+    /// The declared type of a field of the receiver.
+    fn field_type(&self, name: &str) -> Option<String> {
+        let _ = name;
+        None
+    }
+    /// The declared type of a field of another value whose type is known.
+    fn member_type(&self, owner: &str, name: &str) -> Option<String> {
+        let _ = (owner, name);
+        None
+    }
+    /// The type that a conversion, type assertion or allocation names as written.
+    fn type_named(&self, written: &str) -> Option<String> {
+        let _ = written;
+        None
+    }
+    /// The name of a static callee as models name functions.
+    fn static_key(&self, symbol: &str) -> String {
+        symbol.to_owned()
+    }
+    /// How the second phase can find the target of a call no model describes, or `None`
+    /// if it cannot.
+    fn target(&self, target: Target<'_>, arity: usize) -> Option<String>;
+    /// Whether a string that starts with this constant is a sink itself, as Spring's
+    /// `"redirect:" + url` returned from a controller is, with the kinds and a name for
+    /// messages.
+    fn concat_sink(&self, prefix: &[u8]) -> Option<(Kinds, &'static str)> {
+        let _ = prefix;
+        None
+    }
+}
+
+/// A callee, for [`Lang::target`].
+#[derive(Clone, Copy, Debug)]
+pub enum Target<'a> {
+    /// A function by the symbol the lowering gave it.
+    Static(&'a str),
+    /// A method by name, on a receiver of a known type or not.
+    Virtual { ty: Option<&'a str>, selector: &'a str },
+}
+
+/// The positions of what a record names, which the caller turns into anchors.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Spans {
+    pub origins: Vec<Span>,
+    pub sinks: Vec<Span>,
+    pub calls: Vec<Span>,
+}
+
+/// Tokens per value are capped; beyond, new origins are dropped, which can only lose
+/// findings.
+const MAX_TOKS: usize = 32;
+/// Rounds of the flow over all blocks before it gives up.
+const MAX_ROUNDS: usize = 40;
+
+type Toks = Vec<Tok>;
+
+/// Adds a token, joining with a token of the same origin: clean only for kinds both are
+/// clean for, with only the breadcrumbs both have. Whether the set changed.
+fn add(set: &mut Toks, tok: Tok) -> bool {
+    match set.binary_search_by_key(&tok.origin, |t| t.origin) {
+        Ok(i) => {
+            let old = set[i];
+            let new =
+                Tok { origin: tok.origin, removed: old.removed & tok.removed, feats: old.feats & tok.feats };
+            set[i] = new;
+            new != old
+        }
+        Err(i) if set.len() < MAX_TOKS => {
+            set.insert(i, tok);
+            true
+        }
+        Err(_) => false,
+    }
+}
+
+fn add_all(set: &mut Toks, toks: &[Tok]) -> bool {
+    let mut changed = false;
+    for &t in toks {
+        changed |= add(set, t);
+    }
+    changed
+}
+
+fn marked(toks: &[Tok], removed: u16, feats: u8) -> Toks {
+    toks.iter()
+        .map(|t| Tok { origin: t.origin, removed: t.removed | removed, feats: t.feats | feats })
+        .collect()
+}
+
+/// A call split into receiver and arguments, with the names models know it by.
+struct Parts<'b> {
+    keys: Vec<String>,
+    receiver: Option<ValueId>,
+    args: &'b [ValueId],
+    /// For [`Lang::target`]: the symbol or the type and selector.
+    static_symbol: Option<&'b str>,
+    selector: Option<&'b str>,
+    ty: Option<Rc<str>>,
+}
+
+impl Parts<'_> {
+    fn values(&self, pos: Pos) -> Vec<ValueId> {
+        match pos {
+            Pos::Receiver => self.receiver.into_iter().collect(),
+            Pos::Return => Vec::new(),
+            _ => self.args.iter().enumerate().filter(|(i, _)| pos.covers_arg(*i)).map(|(_, &v)| v).collect(),
+        }
+    }
+
+    fn inputs(&self) -> impl Iterator<Item = ValueId> + '_ {
+        self.receiver.into_iter().chain(self.args.iter().copied())
+    }
+}
+
+/// The key of a conversion with the rows that match it.
+type ConvertRows<'a> = Rc<(String, Vec<&'a Row>)>;
+
+/// A call with its parts and the rows that match it, worked out once per call.
+struct Resolved<'a> {
+    parts: Parts<'a>,
+    rows: Vec<&'a Row>,
+}
+
+struct Analysis<'a, L: Lang> {
+    /// By the address of the call in the body, which is stable while the body is analyzed.
+    resolved: HashMap<usize, Rc<Resolved<'a>>>,
+    clean_loads: HashMap<ValueId, u16>,
+    /// Kinds of sinks the body does not have, see [`Action::Disarm`].
+    disarmed: u16,
+    converts: HashMap<ValueId, Option<ConvertRows<'a>>>,
+    body: &'a Body,
+    models: &'a Models,
+    lang: &'a L,
+    tags: Vec<Option<Rc<str>>>,
+    taint: Vec<Toks>,
+    globals: HashMap<tx0_ir::Sym, Toks>,
+    guarded: Vec<u16>,
+    /// The values a call result was computed from, through models that pass data on.
+    derived: HashMap<ValueId, Vec<ValueId>>,
+    origins: Vec<Origin>,
+    origin_spans: Vec<Span>,
+    input_at: HashMap<u32, u16>,
+    sinks: Vec<(u32, u16, String, Vec<ValueId>, Span)>,
+    calls: Vec<PendingCall>,
+    call_at: HashMap<u32, u16>,
+    returns: Vec<Toks>,
+    receiver_param: Option<ValueId>,
+}
+
+struct PendingCall {
+    target: String,
+    receiver: Option<ValueId>,
+    args: Vec<ValueId>,
+    span: Span,
+    /// Unresolved, the call passes its receiver on as a getter does.
+    getter: bool,
+}
+
+/// Analyzes one body. `key` names the function for the second phase.
+#[must_use]
+pub fn analyze<L: Lang>(body: &Body, key: String, models: &Models, lang: &L) -> (FlowFn, Spans) {
+    let n = body.values.len();
+    let receiver_param = body
+        .params
+        .iter()
+        .position(|p| p.kind == ParamKind::Receiver)
+        .and_then(|i| body.block(BlockId::ENTRY).params.get(i).copied());
+    let mut a = Analysis {
+        resolved: HashMap::new(),
+        clean_loads: HashMap::new(),
+        disarmed: 0,
+        converts: HashMap::new(),
+        body,
+        models,
+        lang,
+        tags: vec![None; n],
+        taint: vec![Vec::new(); n],
+        globals: HashMap::new(),
+        guarded: vec![0; n],
+        derived: HashMap::new(),
+        origins: Vec::new(),
+        origin_spans: Vec::new(),
+        input_at: HashMap::new(),
+        sinks: Vec::new(),
+        calls: Vec::new(),
+        call_at: HashMap::new(),
+        returns: Vec::new(),
+        receiver_param,
+    };
+    a.infer_tags();
+    a.find_guards();
+    a.flow();
+    a.finish(key)
+}
+
+impl<'a, L: Lang> Analysis<'a, L> {
+    fn sites(&self) -> Vec<(BlockId, &'a Block)> {
+        let body = self.body;
+        body.block_ids().map(|id| (id, body.block(id))).collect()
+    }
+
+    fn tag(&self, v: ValueId) -> Option<&Rc<str>> {
+        self.tags.get(v.index()).and_then(Option::as_ref)
+    }
+
+    fn parts(&self, call: &'a Call) -> Parts<'a> {
+        let body: &'a Body = self.body;
+        match call.callee {
+            Callee::Static(sym) => {
+                let symbol = body.symbol(sym);
+                let key = self.lang.static_key(symbol);
+                let (receiver, args) = if key.ends_with(".<init>") && !call.args.is_empty() {
+                    (Some(call.args[0]), &call.args[1..])
+                } else {
+                    (None, call.args.as_slice())
+                };
+                Parts {
+                    keys: vec![key],
+                    receiver,
+                    args,
+                    static_symbol: Some(symbol),
+                    selector: None,
+                    ty: None,
+                }
+            }
+            Callee::Virtual { receiver, selector } => {
+                let sel = body.symbol(selector);
+                let ty = self.tag(receiver).cloned();
+                let mut keys = Vec::with_capacity(2);
+                if let Some(t) = &ty {
+                    keys.push(format!("{t}.{sel}"));
+                }
+                keys.push(format!("?.{sel}"));
+                Parts {
+                    keys,
+                    receiver: Some(receiver),
+                    args: &call.args,
+                    static_symbol: None,
+                    selector: Some(sel),
+                    ty,
+                }
+            }
+            Callee::Value(_) | Callee::Unknown(_) => Parts {
+                keys: Vec::new(),
+                receiver: None,
+                args: &call.args,
+                static_symbol: None,
+                selector: None,
+                ty: None,
+            },
+        }
+    }
+
+    fn rows(&self, parts: &Parts<'_>) -> Vec<&'a Row> {
+        let models: &'a Models = self.models;
+        let mut rows = Vec::new();
+        for key in &parts.keys {
+            models.matching(key, parts.args.len(), &mut rows);
+            rows.retain(|r| r.conditions.iter().all(|c| self.holds(c, parts.args)));
+            if !rows.is_empty() {
+                break;
+            }
+        }
+        rows
+    }
+
+    fn holds(&self, condition: &Condition, args: &[ValueId]) -> bool {
+        let constant = |i: u16| match args.get(usize::from(i)).and_then(|&a| self.body.constant(a)) {
+            Some(Constant::Str(s)) => Some(String::from_utf8_lossy(s).into_owned()),
+            _ => None,
+        };
+        match condition {
+            Condition::Type(i, ty) => {
+                args.get(usize::from(*i)).and_then(|&a| self.tag(a)).is_some_and(|t| **t == **ty)
+            }
+            Condition::Const(i, list) => constant(*i).is_some_and(|s| list.contains(&s)),
+            Condition::ConstWithout(i, text) => {
+                constant(*i).is_some_and(|s| !s.to_ascii_lowercase().contains(text.as_str()))
+            }
+            Condition::Verbs(i, verbs) => constant(*i).is_none_or(|s| {
+                verbs.iter().any(|v| s.contains(&format!("%{v}")) || s.contains(&format!("%+{v}")))
+            }),
+        }
+    }
+
+    fn calls(&self) -> Vec<(&'a Call, Span)> {
+        let mut out = Vec::new();
+        for (_, block) in self.sites() {
+            for (inst, span) in block.insts.iter().zip(&block.spans) {
+                if let Inst::Call(call) = inst {
+                    out.push((call, *span));
+                }
+            }
+            if let Terminator::Call { call, .. } = &block.term {
+                out.push((call, block.term_span));
+            }
+        }
+        out
+    }
+
+    // Types.
+
+    fn set_tag(&mut self, v: ValueId, tag: Option<String>) -> bool {
+        match (&self.tags[v.index()], tag) {
+            (None, Some(t)) => {
+                self.tags[v.index()] = Some(t.into());
+                true
+            }
+            _ => false,
+        }
+    }
+
+    fn infer_tags(&mut self) {
+        let entry = self.body.block(BlockId::ENTRY);
+        for (i, &v) in entry.params.iter().enumerate().take(self.body.params.len()) {
+            let (tag, _) = self.lang.param(i);
+            self.set_tag(v, tag);
+        }
+        for (i, info) in self.body.values.iter().enumerate() {
+            if let Some(name) = info.name {
+                let tag = self.lang.local_type(self.body.symbol(name));
+                self.set_tag(ValueId(u32::try_from(i).unwrap_or(u32::MAX)), tag);
+            }
+        }
+        for _ in 0..3 {
+            let mut changed = false;
+            for (_, block) in self.sites() {
+                for inst in &block.insts {
+                    changed |= self.tag_inst(inst);
+                }
+                if let Terminator::Call { call, normal, .. } = &block.term {
+                    let dst = call.dsts.first().copied();
+                    changed |= self.tag_call(call, dst);
+                    let _ = normal;
+                }
+                for (edge, kind) in block.term.edges() {
+                    let offset = usize::from(kind == EdgeKind::Unwind);
+                    let targets = &self.body.block(edge.block).params;
+                    for (j, &arg) in edge.args.iter().enumerate() {
+                        if let (Some(&param), Some(tag)) = (targets.get(j + offset), self.tag(arg).cloned()) {
+                            changed |= self.set_tag(param, Some(tag.to_string()));
+                        }
+                    }
+                }
+            }
+            if !changed {
+                break;
+            }
+        }
+    }
+
+    fn tag_inst(&mut self, inst: &'a Inst) -> bool {
+        match inst {
+            Inst::Load { dst, place: Place::Field { base, field } } => {
+                let name = self.body.symbol(*field);
+                let tag = match self.tag(*base) {
+                    Some(t) => self
+                        .models
+                        .returns(&format!("{t}.{name}"), 0)
+                        .map(str::to_owned)
+                        .or_else(|| self.lang.member_type(t, name)),
+                    None => None,
+                };
+                let tag = tag.or_else(|| {
+                    (Some(*base) == self.receiver_param).then(|| self.lang.field_type(name)).flatten()
+                });
+                self.set_tag(*dst, tag)
+            }
+            Inst::Load { dst, place: Place::Global(sym) } => {
+                let tag = self.lang.field_type(self.body.symbol(*sym));
+                self.set_tag(*dst, tag)
+            }
+            Inst::Alloc { dst, ty: Some(ty), .. }
+            | Inst::Op { dst, op: OpKind::Convert(ty) | OpKind::TypeAssert(ty), .. } => {
+                let tag = self.lang.type_named(self.body.symbol(*ty));
+                self.set_tag(*dst, tag)
+            }
+            Inst::Call(call) => self.tag_call(call, call.dsts.first().copied()),
+            _ => false,
+        }
+    }
+
+    fn tag_call(&mut self, call: &'a Call, dst: Option<ValueId>) -> bool {
+        let Some(dst) = dst else { return false };
+        let parts = self.parts(call);
+        let tag = parts.keys.iter().find_map(|k| self.models.returns(k, parts.args.len()).map(str::to_owned));
+        let mut changed = self.set_tag(dst, tag);
+        // A model that passes data on to the result: remembered for guards.
+        if !self.derived.contains_key(&dst) {
+            let from: Vec<ValueId> = self
+                .rows(&parts)
+                .iter()
+                .flat_map(|r| match &r.action {
+                    Action::Propagate(from, Pos::Return) => {
+                        from.iter().flat_map(|p| parts.values(*p)).collect()
+                    }
+                    Action::Sanitize(..) => parts.inputs().collect(),
+                    _ => Vec::new(),
+                })
+                .collect();
+            if !from.is_empty() {
+                self.derived.insert(dst, from);
+                changed = true;
+            }
+        }
+        changed
+    }
+
+    // Checks.
+
+    fn guard(&mut self, v: ValueId, kinds: u16, depth: u32) {
+        // A parameter is where input enters, such as the request a value was read from: a
+        // check of one value read from it says nothing about the others.
+        if self.guarded[v.index()] & kinds == kinds || (depth > 0 && entry_param(self.body, v).is_some()) {
+            return;
+        }
+        self.guarded[v.index()] |= kinds;
+        if depth >= 3 {
+            return;
+        }
+        let from: Vec<ValueId> = match self.body.def_inst(v) {
+            Some(Inst::Op { op, args, .. }) if !is_comparison(*op) => args.clone(),
+            _ => self.derived.get(&v).cloned().unwrap_or_default(),
+        };
+        for u in from {
+            self.guard(u, kinds, depth + 1);
+        }
+    }
+
+    fn non_empty_string(&self, v: ValueId) -> bool {
+        matches!(self.body.constant(v), Some(Constant::Str(s)) if !s.is_empty())
+    }
+
+    fn find_guards(&mut self) {
+        let mut found: Vec<(ValueId, u16)> = Vec::new();
+        for (call, _) in self.calls() {
+            let parts = self.parts(call);
+            for row in self.rows(&parts) {
+                match &row.action {
+                    Action::Guard(pos, kinds) => {
+                        found.extend(parts.values(*pos).into_iter().map(|v| (v, kinds.0)));
+                    }
+                    Action::Disarm(kinds) => self.disarmed |= kinds.0,
+                    _ => {}
+                }
+            }
+            // `"a".equals(x)` and `x.equals("a")`: an allow-list check.
+            if matches!(parts.selector, Some("equals" | "equalsIgnoreCase"))
+                && let (Some(r), [arg]) = (parts.receiver, parts.args)
+            {
+                if self.non_empty_string(r) {
+                    found.push((*arg, Kinds::ALL.0));
+                } else if self.non_empty_string(*arg) {
+                    found.push((r, Kinds::ALL.0));
+                }
+            }
+        }
+        for (_, block) in self.sites() {
+            match &block.term {
+                Terminator::Branch { cond, .. } => {
+                    if let Some(Inst::Op { op: OpKind::Eq | OpKind::Ne, args, .. }) =
+                        self.body.def_inst(*cond)
+                        && let [a, b] = args.as_slice()
+                    {
+                        if self.non_empty_string(*b) {
+                            found.push((*a, Kinds::ALL.0));
+                        } else if self.non_empty_string(*a) {
+                            found.push((*b, Kinds::ALL.0));
+                        }
+                    }
+                }
+                Terminator::Switch { on, arms, .. }
+                    if !arms.is_empty()
+                        && arms.iter().all(|(c, _)| matches!(c, Constant::Str(s) if !s.is_empty())) =>
+                {
+                    found.push((*on, Kinds::ALL.0));
+                }
+                _ => {}
+            }
+        }
+        for (v, kinds) in found {
+            self.guard(v, kinds, 0);
+        }
+    }
+
+    // Flow.
+
+    fn get(&self, v: ValueId) -> Toks {
+        let g = self.guarded[v.index()];
+        if g == 0 { self.taint[v.index()].clone() } else { marked(&self.taint[v.index()], g, 0) }
+    }
+
+    fn put(&mut self, v: ValueId, toks: &[Tok]) -> bool {
+        add_all(&mut self.taint[v.index()], toks)
+    }
+
+    fn origin(&mut self, origin: Origin, span: Span) -> u16 {
+        let i = u16::try_from(self.origins.len()).unwrap_or(u16::MAX);
+        self.origins.push(origin);
+        self.origin_spans.push(span);
+        i
+    }
+
+    fn flow(&mut self) {
+        let entry = self.body.block(BlockId::ENTRY).params.clone();
+        for (i, &v) in entry.iter().enumerate().take(self.body.params.len()) {
+            let param = self.origin(Origin::Param(u16::try_from(i).unwrap_or(u16::MAX)), Span::default());
+            let mut toks = vec![Tok { origin: param, removed: 0, feats: 0 }];
+            if self.lang.param(i).1 {
+                let input = self.origin(Origin::Input, self.body.value(v).span);
+                add(&mut toks, Tok { origin: input, removed: 0, feats: 0 });
+            }
+            self.put(v, &toks);
+        }
+        for _ in 0..MAX_ROUNDS {
+            let mut changed = false;
+            for id in self.body.block_ids() {
+                changed |= self.flow_block(id);
+            }
+            if !changed {
+                break;
+            }
+        }
+    }
+
+    fn flow_block(&mut self, id: BlockId) -> bool {
+        let body = self.body;
+        let block = body.block(id);
+        let mut changed = false;
+        for (inst, span) in block.insts.iter().zip(&block.spans) {
+            changed |= self.flow_inst(inst, *span);
+        }
+        match &block.term {
+            Terminator::Call { call, .. } => changed |= self.flow_call(call, block.term_span),
+            Terminator::Return(values) => {
+                if self.returns.len() < values.len() {
+                    self.returns.resize(values.len(), Vec::new());
+                }
+                for (i, &v) in values.iter().enumerate() {
+                    let toks = self.get(v);
+                    changed |= add_all(&mut self.returns[i], &toks);
+                }
+            }
+            _ => {}
+        }
+        for (edge, kind) in block.term.edges() {
+            let offset = usize::from(kind == EdgeKind::Unwind);
+            let targets = &body.block(edge.block).params;
+            for (j, &arg) in edge.args.iter().enumerate() {
+                if let Some(&param) = targets.get(j + offset) {
+                    let toks = self.get(arg);
+                    changed |= self.put(param, &toks);
+                }
+            }
+        }
+        changed
+    }
+
+    fn place_root(place: &Place) -> Option<ValueId> {
+        match *place {
+            Place::Field { base, .. } | Place::Index { base, .. } | Place::Dynamic { base, .. } => Some(base),
+            Place::Cell(v) | Place::Deref(v) => Some(v),
+            Place::Global(_) => None,
+        }
+    }
+
+    fn flow_inst(&mut self, inst: &'a Inst, span: Span) -> bool {
+        match inst {
+            Inst::Const { .. }
+            | Inst::Alloc { .. }
+            | Inst::Havoc { .. }
+            | Inst::Intrinsic { dst: None, .. } => false,
+            Inst::Op { dst, op, args } => {
+                if is_comparison(*op) {
+                    return false;
+                }
+                if let OpKind::Convert(ty) = op
+                    && let Some((key, rows)) = self.convert_rows(*dst, *ty, args.len()).as_deref()
+                {
+                    let (key, rows) = (key.clone(), rows.clone());
+                    let site = 0x8000_0000 | u32::try_from(dst.index()).unwrap_or(0);
+                    let mut defined = false;
+                    for row in rows {
+                        match &row.action {
+                            Action::Sink(pos, kinds) => {
+                                let values = args
+                                    .iter()
+                                    .enumerate()
+                                    .filter(|(i, _)| pos.covers_arg(*i))
+                                    .map(|(_, &v)| v)
+                                    .collect();
+                                self.add_sink(site, kinds.0, &key, values, span);
+                            }
+                            Action::Clean => defined = true,
+                            _ => {}
+                        }
+                    }
+                    if defined {
+                        return false;
+                    }
+                }
+                // A string built after a constant that fixes the host or the path.
+                let fixed = match (op, args.first()) {
+                    (OpKind::Add, Some(&first)) => self.fixed_prefix(first) | self.clean_prefix(first),
+                    _ => 0,
+                };
+                if let (OpKind::Add, Some(&first)) = (op, args.first())
+                    && let Some(Constant::Str(prefix)) = self.body.constant(first)
+                    && let Some((kinds, name)) = self.lang.concat_sink(prefix)
+                {
+                    let site = 0x4000_0000 | u32::try_from(dst.index()).unwrap_or(0);
+                    self.add_sink(site, kinds.0, name, args[1..].to_vec(), span);
+                }
+                let mut toks = Vec::new();
+                for (i, &a) in args.iter().enumerate() {
+                    let removed = if i > 0 { fixed } else { 0 };
+                    add_all(&mut toks, &marked(&self.get(a), removed, 0));
+                }
+                self.put(*dst, &toks)
+            }
+            Inst::Load { dst, place: Place::Field { base, field } } => {
+                let removed = self.field_removed(*dst, *base, *field);
+                if removed == Kinds::ALL.0 {
+                    return false;
+                }
+                let toks = marked(&self.get(*base), removed, 0);
+                self.put(*dst, &toks)
+            }
+            Inst::Load { dst, place } => {
+                let toks = match place {
+                    Place::Global(g) => self.globals.get(g).cloned().unwrap_or_default(),
+                    _ => Self::place_root(place).map(|b| self.get(b)).unwrap_or_default(),
+                };
+                self.put(*dst, &toks)
+            }
+            Inst::Store { place, value } => {
+                let toks = self.get(*value);
+                if toks.is_empty() {
+                    return false;
+                }
+                match place {
+                    Place::Global(g) => add_all(self.globals.entry(*g).or_default(), &toks),
+                    _ => match Self::place_root(place) {
+                        Some(b) => self.put(b, &toks),
+                        None => false,
+                    },
+                }
+            }
+            Inst::MakeClosure { dst, captures, .. } => {
+                let mut toks = Vec::new();
+                for &c in captures {
+                    add_all(&mut toks, &self.get(c));
+                }
+                self.put(*dst, &toks)
+            }
+            Inst::Intrinsic { dst: Some(dst), name, args } => {
+                if is_clean_intrinsic(self.body.symbol(*name)) {
+                    return false;
+                }
+                let mut toks = Vec::new();
+                for &a in args {
+                    add_all(&mut toks, &self.get(a));
+                }
+                self.put(*dst, &toks)
+            }
+            Inst::Call(call) => self.flow_call(call, span),
+        }
+    }
+
+    /// The kinds `v` makes safe at the start of a string if it is a constant, see
+    /// [`fixed_kinds`].
+    fn fixed_prefix(&self, v: ValueId) -> u16 {
+        let Some(Constant::Str(s)) = self.body.constant(v) else { return 0 };
+        fixed_kinds(s)
+    }
+
+    /// A string that starts with a value that carries no input, other than a constant,
+    /// such as a base URL or path from the configuration: what comes after it chooses
+    /// neither the host of a URL nor where a redirect goes.
+    fn clean_prefix(&self, v: ValueId) -> u16 {
+        if self.body.constant(v).is_some() || !self.taint[v.index()].is_empty() {
+            return 0;
+        }
+        Kinds::URL.0 | Kinds::REDIRECT.0
+    }
+
+    /// The kinds the models say a field read of a value of a known type is clean for.
+    fn field_removed(&mut self, dst: ValueId, base: ValueId, field: tx0_ir::Sym) -> u16 {
+        if let Some(&known) = self.clean_loads.get(&dst) {
+            return known;
+        }
+        let removed = self.tag(base).map_or(0, |t| {
+            let mut rows = Vec::new();
+            self.models.matching(&format!("{t}.{}", self.body.symbol(field)), 0, &mut rows);
+            rows.iter().fold(0, |acc, r| match &r.action {
+                Action::Clean => Kinds::ALL.0,
+                Action::Sanitize(kinds, _) => acc | kinds.0,
+                _ => acc,
+            })
+        });
+        self.clean_loads.insert(dst, removed);
+        removed
+    }
+
+    /// The rows for a conversion to a type, if any match, worked out once per conversion.
+    fn convert_rows(&mut self, dst: ValueId, ty: tx0_ir::Sym, arity: usize) -> Option<ConvertRows<'a>> {
+        if let Some(known) = self.converts.get(&dst) {
+            return known.clone();
+        }
+        let models: &'a Models = self.models;
+        let found = self.lang.type_named(self.body.symbol(ty)).and_then(|t| {
+            let key = format!("{t}.<convert>");
+            let mut rows = Vec::new();
+            models.matching(&key, arity, &mut rows);
+            (!rows.is_empty()).then(|| Rc::new((key, rows)))
+        });
+        self.converts.insert(dst, found.clone());
+        found
+    }
+
+    fn add_sink(&mut self, site: u32, kinds: u16, key: &str, values: Vec<ValueId>, span: Span) {
+        if values.is_empty() || self.sinks.iter().any(|s| s.0 == site && s.1 == kinds) {
+            return;
+        }
+        self.sinks.push((site, kinds, display(key), values, span));
+    }
+
+    fn input_origin(&mut self, site: u32, span: Span) -> u16 {
+        if let Some(&o) = self.input_at.get(&site) {
+            return o;
+        }
+        let o = self.origin(Origin::Input, span);
+        self.input_at.insert(site, o);
+        o
+    }
+
+    fn resolve(&mut self, call: &'a Call) -> Rc<Resolved<'a>> {
+        let address = std::ptr::from_ref(call) as usize;
+        if let Some(r) = self.resolved.get(&address) {
+            return Rc::clone(r);
+        }
+        let parts = self.parts(call);
+        let rows = self.rows(&parts);
+        let r = Rc::new(Resolved { parts, rows });
+        self.resolved.insert(address, Rc::clone(&r));
+        r
+    }
+
+    fn flow_call(&mut self, call: &'a Call, span: Span) -> bool {
+        let resolved = self.resolve(call);
+        let parts = &resolved.parts;
+        let rows = &resolved.rows;
+        // The result: a clean row wins over a sanitizer, which wins over rows that pass data
+        // on, so a wildcard row never undoes a precise one.
+        let mut source: Option<Toks> = None;
+        let mut sanitized: Option<Toks> = None;
+        let mut passed: Option<Toks> = None;
+        let mut clean = false;
+        let mut changed = false;
+        let key = parts.keys.first().cloned().unwrap_or_default();
+        for row in rows {
+            match &row.action {
+                Action::Source => {
+                    let o = self.input_origin(call.site, span);
+                    add(source.get_or_insert_with(Vec::new), Tok { origin: o, removed: 0, feats: 0 });
+                }
+                Action::Sink(pos, kinds) => {
+                    let values = parts.values(*pos);
+                    let key = if parts.ty.is_some() || parts.static_symbol.is_some() {
+                        key.clone()
+                    } else {
+                        format!("{}.{}", row.owner, parts.selector.unwrap_or(""))
+                    };
+                    self.add_sink(call.site, kinds.0, &key, values, span);
+                }
+                Action::Sanitize(kinds, when) => {
+                    let applies = when.is_empty()
+                        || parts.args.iter().any(|&a| match self.body.constant(a) {
+                            Some(Constant::Str(s)) => {
+                                let s = String::from_utf8_lossy(s);
+                                when.iter().any(|w| s.contains(w.as_str()) || s.contains(&escaped(w)))
+                            }
+                            _ => false,
+                        });
+                    let removed = if applies { kinds.0 } else { 0 };
+                    let out = sanitized.get_or_insert_with(Vec::new);
+                    for v in parts.inputs() {
+                        add_all(out, &marked(&self.get(v), removed, 0));
+                    }
+                }
+                Action::Propagate(from, to) => {
+                    let fixed = match parts.args.first() {
+                        Some(&first) if from.iter().any(|p| p.covers_arg(0)) => self.fixed_prefix(first),
+                        _ => 0,
+                    };
+                    let mut toks = Vec::new();
+                    for p in from {
+                        for v in parts.values(*p) {
+                            add_all(&mut toks, &marked(&self.get(v), fixed, 0));
+                        }
+                    }
+                    match to {
+                        Pos::Return => {
+                            add_all(passed.get_or_insert_with(Vec::new), &toks);
+                        }
+                        _ => {
+                            for v in parts.values(*to) {
+                                changed |= self.put(v, &toks);
+                            }
+                        }
+                    }
+                }
+                Action::Clean => clean = true,
+                Action::Guard(..) | Action::Returns(_) | Action::Disarm(_) => {}
+            }
+        }
+        if rows.is_empty() {
+            if let Some(changed_by_call) = self.unresolved(call, parts, span) {
+                return changed | changed_by_call;
+            }
+            // Nothing can be known of the callee: what goes in may come out.
+            let mut toks = Vec::new();
+            for v in parts.inputs() {
+                add_all(&mut toks, &marked(&self.get(v), 0, UNKNOWN));
+            }
+            passed = Some(toks);
+        }
+        let mut result = if clean { Some(Vec::new()) } else { sanitized.or(passed) };
+        if let Some(s) = source {
+            add_all(result.get_or_insert_with(Vec::new), &s);
+        }
+        if let Some(toks) = result {
+            for &dst in &call.dsts {
+                changed |= self.put(dst, &toks);
+            }
+        }
+        changed
+    }
+
+    /// Keeps a call that no model describes for the second phase, if the language can name
+    /// its target; its results are origins of their own. `None` if it cannot.
+    fn unresolved(&mut self, call: &'a Call, parts: &Parts<'a>, span: Span) -> Option<bool> {
+        let target = match (parts.static_symbol, parts.selector) {
+            (Some(symbol), _) => self.lang.target(Target::Static(symbol), parts.args.len()),
+            (None, Some(selector)) => {
+                self.lang.target(Target::Virtual { ty: parts.ty.as_deref(), selector }, parts.args.len())
+            }
+            (None, None) => None,
+        }?;
+        let index = if let Some(&i) = self.call_at.get(&call.site) {
+            i
+        } else {
+            let i = u16::try_from(self.calls.len()).unwrap_or(u16::MAX);
+            let getter = parts.args.is_empty()
+                && parts.selector.is_some_and(|s| {
+                    s.strip_prefix("get")
+                        .or_else(|| s.strip_prefix("is"))
+                        .is_some_and(|rest| rest.chars().next().is_some_and(char::is_uppercase))
+                });
+            self.calls.push(PendingCall {
+                target,
+                receiver: parts.receiver,
+                args: parts.args.to_vec(),
+                span,
+                getter,
+            });
+            self.call_at.insert(call.site, i);
+            for r in 0..call.dsts.len() {
+                let result = u16::try_from(r).unwrap_or(u16::MAX);
+                self.origin(Origin::Ret { call: i, result }, Span::default());
+            }
+            i
+        };
+        let mut changed = false;
+        for (r, &dst) in call.dsts.iter().enumerate() {
+            let result = u16::try_from(r).unwrap_or(u16::MAX);
+            let o = self
+                .origins
+                .iter()
+                .position(|o| *o == Origin::Ret { call: index, result })
+                .and_then(|o| u16::try_from(o).ok());
+            if let Some(o) = o {
+                changed |= self.put(dst, &[Tok { origin: o, removed: 0, feats: 0 }]);
+            }
+        }
+        Some(changed)
+    }
+
+    #[allow(clippy::too_many_lines, reason = "the steps of building a record, in order")]
+    fn finish(self, key: String) -> (FlowFn, Spans) {
+        let toks_of = |values: &[ValueId]| -> Toks {
+            let mut out = Vec::new();
+            for &v in values {
+                add_all(&mut out, &self.get(v));
+            }
+            out
+        };
+        let sinks: Vec<(SinkRec, Span)> = self
+            .sinks
+            .iter()
+            .map(|(_, kinds, callee, values, span)| {
+                (SinkRec { kinds: *kinds, callee: callee.clone(), toks: toks_of(values) }, *span)
+            })
+            .map(|(s, span)| (SinkRec { kinds: s.kinds & !self.disarmed, ..s }, span))
+            .filter(|(s, _)| !s.toks.is_empty() && s.kinds != 0)
+            .collect();
+        let calls: Vec<(CallRec, Span, bool)> = self
+            .calls
+            .iter()
+            .map(|c| {
+                (
+                    CallRec {
+                        target: c.target.clone(),
+                        receiver: c.receiver.map(|r| self.get(r)).unwrap_or_default(),
+                        args: c.args.iter().map(|&a| self.get(a)).collect(),
+                    },
+                    c.span,
+                    c.getter,
+                )
+            })
+            .collect();
+        // Keep the calls that receive something or whose results are used.
+        let mut keep = vec![false; calls.len()];
+        let used_ret = |toks: &[Tok], keep: &mut Vec<bool>| -> bool {
+            let mut changed = false;
+            for t in toks {
+                if let Origin::Ret { call, .. } = self.origins[usize::from(t.origin)]
+                    && !keep[usize::from(call)]
+                {
+                    keep[usize::from(call)] = true;
+                    changed = true;
+                }
+            }
+            changed
+        };
+        for (s, _) in &sinks {
+            used_ret(&s.toks, &mut keep);
+        }
+        for r in &self.returns {
+            used_ret(r, &mut keep);
+        }
+        for (i, (c, _, _)) in calls.iter().enumerate() {
+            if !c.receiver.is_empty() || c.args.iter().any(|a| !a.is_empty()) {
+                keep[i] = true;
+            }
+        }
+        loop {
+            let mut changed = false;
+            for (i, (c, _, _)) in calls.iter().enumerate() {
+                if keep[i] {
+                    changed |= used_ret(&c.receiver, &mut keep);
+                    for a in &c.args {
+                        changed |= used_ret(a, &mut keep);
+                    }
+                }
+            }
+            if !changed {
+                break;
+            }
+        }
+        let mut call_map = vec![u16::MAX; calls.len()];
+        let mut kept_calls = Vec::new();
+        for (i, item) in calls.into_iter().enumerate() {
+            if keep[i] {
+                call_map[i] = u16::try_from(kept_calls.len()).unwrap_or(u16::MAX);
+                kept_calls.push(item);
+            }
+        }
+        // Renumber the origins that are used, in their order.
+        let mut used = vec![false; self.origins.len()];
+        let mark = |toks: &[Tok], used: &mut Vec<bool>| {
+            for t in toks {
+                used[usize::from(t.origin)] = true;
+            }
+        };
+        for (s, _) in &sinks {
+            mark(&s.toks, &mut used);
+        }
+        for r in &self.returns {
+            mark(r, &mut used);
+        }
+        for (c, _, _) in &kept_calls {
+            mark(&c.receiver, &mut used);
+            for a in &c.args {
+                mark(a, &mut used);
+            }
+        }
+        let mut origin_map = vec![u16::MAX; self.origins.len()];
+        let mut origins = Vec::new();
+        let mut origin_spans = Vec::new();
+        for (i, o) in self.origins.iter().enumerate() {
+            let o = match *o {
+                Origin::Ret { call, result } if used[i] => {
+                    let mapped = call_map[usize::from(call)];
+                    if mapped == u16::MAX {
+                        continue;
+                    }
+                    Origin::Ret { call: mapped, result }
+                }
+                o if used[i] => o,
+                _ => continue,
+            };
+            origin_map[i] = u16::try_from(origins.len()).unwrap_or(u16::MAX);
+            origins.push(o);
+            origin_spans.push(self.origin_spans[i]);
+        }
+        let remap = |toks: &[Tok]| -> Toks {
+            let mut out: Toks = toks
+                .iter()
+                .filter(|t| origin_map[usize::from(t.origin)] != u16::MAX)
+                .map(|t| Tok { origin: origin_map[usize::from(t.origin)], ..*t })
+                .collect();
+            out.sort_by_key(|t| t.origin);
+            out
+        };
+        let params = u16::try_from(self.body.params.len()).unwrap_or(u16::MAX);
+        let mut spans = Spans { origins: origin_spans, ..Spans::default() };
+        let mut f = FlowFn {
+            key,
+            params,
+            has_receiver: self.body.params.first().is_some_and(|p| p.kind == ParamKind::Receiver),
+            rest: self.body.params.last().is_some_and(|p| p.kind == ParamKind::Rest),
+            origins,
+            returns: self.returns.iter().map(|r| remap(r)).collect(),
+            ..FlowFn::default()
+        };
+        for (s, span) in sinks {
+            f.sinks.push(SinkRec { toks: remap(&s.toks), ..s });
+            spans.sinks.push(span);
+        }
+        for (c, span, getter) in kept_calls {
+            let mut target = c.target;
+            if getter {
+                target.insert(0, '~');
+            }
+            f.calls.push(CallRec {
+                target,
+                receiver: remap(&c.receiver),
+                args: c.args.iter().map(|a| remap(a)).collect(),
+            });
+            spans.calls.push(span);
+        }
+        (f, spans)
+    }
+}
+
+/// The kinds a constant string at the start of a value makes safe: a scheme and host fix
+/// where a URL goes, a path that starts with one slash and a name fixes where a redirect
+/// goes.
+#[must_use]
+pub fn fixed_kinds(s: &[u8]) -> u16 {
+    if let Some(at) = s.windows(3).position(|w| w == b"://")
+        && at > 0
+        && s[..at].iter().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'.' | b'-'))
+    {
+        let host = &s[at + 3..];
+        if let Some(end) = host.iter().position(|b| matches!(b, b'/' | b'?' | b'#'))
+            && end > 0
+            && !host[..end].contains(&b'%')
+        {
+            return Kinds::URL.0 | Kinds::REDIRECT.0;
+        }
+        return 0;
+    }
+    match s {
+        [b'/', second, ..] if *second != b'/' && *second != b'\\' => Kinds::REDIRECT.0,
+        _ => 0,
+    }
+}
+
+fn is_comparison(op: OpKind) -> bool {
+    matches!(
+        op,
+        OpKind::Eq
+            | OpKind::Ne
+            | OpKind::Lt
+            | OpKind::Le
+            | OpKind::Gt
+            | OpKind::Ge
+            | OpKind::Not
+            | OpKind::TypeIs(_)
+    )
+}
+
+fn is_clean_intrinsic(name: &str) -> bool {
+    matches!(
+        name,
+        "go.len"
+            | "go.cap"
+            | "go.ok"
+            | "go.recovered"
+            | "go.defer"
+            | "go.go"
+            | "go.make"
+            | "go.select"
+            | "java.has_next"
+            | "java.class"
+            | "java.array_size"
+            | "java.check_failed"
+            | "java.assertion_error"
+            | "java.match_error"
+            | "java.monitorenter"
+            | "java.monitorexit"
+    )
+}
+
+/// `\n` as written in source, for `when=` lists of constants that the lowering kept as
+/// written.
+fn escaped(s: &str) -> String {
+    s.replace('\n', "\\n").replace('\r', "\\r")
+}
+
+/// A callee as messages show it: the last segment of a package path and the method,
+/// `exec.Command` for `os/exec.Command`.
+#[must_use]
+pub fn display(key: &str) -> String {
+    let key = key.strip_prefix("?.").unwrap_or(key);
+    let (owner, method) = key.rsplit_once('.').unwrap_or(("", key));
+    let owner = owner.rsplit('/').next().unwrap_or(owner);
+    let method = if method == "<init>" { "new" } else { method };
+    if owner.is_empty() || owner == "*" { method.to_owned() } else { format!("{owner}.{method}") }
+}
+
+/// Whether a value is defined as a parameter of the entry block.
+#[must_use]
+pub fn entry_param(body: &Body, v: ValueId) -> Option<u32> {
+    match body.value(v).def {
+        Def::Param { block: BlockId::ENTRY, index } => Some(index),
+        _ => None,
+    }
+}

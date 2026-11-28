@@ -213,8 +213,10 @@ dependencies = [
  "tx0-diagnostics",
  "tx0-go",
  "tx0-ir",
+ "tx0-project",
  "tx0-rule",
  "tx0-syntax",
+ "tx0-taint",
  "tx0-testkit",
 ]
 
@@ -256,6 +258,7 @@ dependencies = [
  "tx0-project",
  "tx0-rule",
  "tx0-syntax",
+ "tx0-taint",
  "tx0-testkit",
 ]
 
@@ -395,7 +398,11 @@ dependencies = [
 name = "tx0-taint"
 version = "0.0.0"
 dependencies = [
+ "tx0-config",
+ "tx0-fingerprint",
  "tx0-ir",
+ "tx0-project",
+ "tx0-rule",
 ]
 
 [[package]]

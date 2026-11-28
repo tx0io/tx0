@@ -334,6 +334,7 @@ mod swapped_assign_operator;
 mod switch_fallthrough;
 mod switch_shape;
 mod synchronized_read_object;
+mod taint_flows;
 mod task_comment;
 mod thread_as_runnable;
 mod thread_group_use;
@@ -415,6 +416,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
     rules.extend(local_bugs());
     rules.extend(data_flow());
     rules.extend(hierarchies());
+    rules.extend(taint_flows::rules());
     rules
 }
 

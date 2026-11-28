@@ -1,0 +1,18 @@
+[package]
+name = "tx0-taint"
+description = "Taint analysis over the shared intermediate representation: models, per-function flows and their composition across functions and files."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+tx0-config.workspace = true
+tx0-fingerprint.workspace = true
+tx0-ir.workspace = true
+tx0-project.workspace = true
+tx0-rule.workspace = true
+
+[lints]
+workspace = true

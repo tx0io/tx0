@@ -119,7 +119,6 @@ mod nil_check_after_use;
 mod nil_context;
 mod nil_dereference;
 mod old_tls_version;
-mod open_redirect;
 mod overwritten_parameter;
 mod parenthesized_condition;
 mod password_fast_hash;
@@ -138,11 +137,7 @@ mod regexp_in_loop;
 mod repeated_string_literal;
 mod replace_count_zero;
 mod request_chosen_member;
-mod request_path_in_file_access;
-mod request_url_fetched;
-mod request_value_in_command;
 mod request_value_in_environment;
-mod request_value_logged;
 mod resource_open_on_return;
 mod response_body_not_closed;
 mod return_nil_error;
@@ -176,6 +171,7 @@ mod struct_tag;
 mod swapped_assign_operator;
 mod switch_in_case;
 mod switch_without_default;
+mod taint_flows;
 mod task_comment;
 mod tick_leak;
 mod time_sub_now;
@@ -210,7 +206,7 @@ mod yoda_condition;
 #[allow(clippy::too_many_lines, reason = "a list of every rule, which reads best in one piece")]
 #[must_use]
 pub fn all() -> Vec<Box<dyn Rule>> {
-    vec![
+    let mut rules: Vec<Box<dyn Rule>> = vec![
         Box::new(self_assignment::SelfAssignment::new()),
         Box::new(identical_operands::IdenticalOperands::new()),
         Box::new(unreachable_code::UnreachableCode::new()),
@@ -404,13 +400,10 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(constant_iv::ConstantIv::new()),
         Box::new(constant_salt::ConstantSalt::new()),
         Box::new(ssh_host_key_ignored::SshHostKeyIgnored::new()),
-        Box::new(request_value_logged::RequestValueLogged::new()),
         Box::new(request_value_in_environment::RequestValueInEnvironment::new()),
-        Box::new(request_value_in_command::RequestValueInCommand::new()),
-        Box::new(request_url_fetched::RequestUrlFetched::new()),
-        Box::new(open_redirect::OpenRedirect::new()),
-        Box::new(request_path_in_file_access::RequestPathInFileAccess::new()),
-    ]
+    ];
+    rules.extend(taint_flows::rules());
+    rules
 }
 
 /// Metadata of a rule in the `tx0/go` package, at version 1 and without parameters.

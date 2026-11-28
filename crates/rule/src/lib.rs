@@ -406,9 +406,9 @@ pub struct FullAnalysis {
     pub summary: Option<Summary>,
 }
 
-/// [`analyze_in`], the measures of the file and its summary for the second phase, from the
-/// same syntax tree and the facts the rules computed. A generated file has neither findings,
-/// measures nor a summary.
+/// [`analyze_in`], the measures of the file and, if `with_summary`, its summary for the
+/// second phase, from the same syntax tree and the facts the rules computed. A generated
+/// file has neither findings, measures nor a summary.
 #[must_use]
 pub fn analyze_full(
     pack: &LanguagePack,
@@ -416,13 +416,14 @@ pub fn analyze_full(
     path: &str,
     text: &str,
     projects: &[Option<String>],
+    with_summary: bool,
 ) -> FullAnalysis {
     if (pack.generated)(text) {
         return FullAnalysis::default();
     }
     let tree = (pack.parse)(text.as_bytes());
     let measures = tx0_metrics::measure(&tree, &pack.symbol);
-    let (analysis, summary) = analyze_tree(pack, rules, path, text, &tree, projects, true);
+    let (analysis, summary) = analyze_tree(pack, rules, path, text, &tree, projects, with_summary);
     FullAnalysis { analysis, measures: Some(measures), summary }
 }
 

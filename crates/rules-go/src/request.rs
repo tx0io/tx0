@@ -127,7 +127,6 @@ impl RequestValues {
 /// Which arguments of a function a request value must not reach.
 #[derive(Clone, Copy)]
 pub(crate) enum Arg {
-    At(usize),
     From(usize),
 }
 
@@ -150,7 +149,6 @@ pub(crate) fn sinks<'a>(
         };
         let args = arguments(call);
         let chosen: Vec<_> = match arg {
-            Arg::At(at) => args.get(at).copied().into_iter().collect(),
             Arg::From(from) => args.into_iter().skip(from).collect(),
         };
         if let Some(found) = chosen.into_iter().find(|a| values.holds(&scopes, *a)) {

@@ -1,0 +1,271 @@
+# Taint models of the Go standard library. Format: see the tx0-taint crate, module `model`.
+# Types are named by import path and type name; a `/vN` suffix of a module path is left out.
+
+# net/http: the request a handler receives carries input.
+input-type   net/http.Request
+returns      net/http.Request.URL            net/url.RequestURL
+returns      net/http.Request.Header         net/http.Header
+returns      net/http.Request.Form           net/url.Values
+returns      net/http.Request.PostForm       net/url.Values
+returns      net/http.Request.Cookie         net/http.Cookie
+returns      net/url.URL.Query               net/url.Values
+returns      net/url.Parse                   net/url.URL
+returns      net/url.ParseRequestURI         net/url.URL
+returns      net/url.ParseQuery              net/url.Values
+propagate    net/http.Request.FormValue      receiver -> return
+propagate    net/http.Request.PostFormValue  receiver -> return
+propagate    net/http.Request.PathValue      receiver -> return
+propagate    net/http.Request.Cookie         receiver -> return
+propagate    net/http.Request.Cookies        receiver -> return
+propagate    net/http.Request.Referer        receiver -> return
+propagate    net/http.Request.UserAgent      receiver -> return
+propagate    net/http.Request.FormFile       receiver -> return
+propagate    net/http.Request.MultipartReader receiver -> return
+propagate    net/http.Request.Clone          receiver -> return
+propagate    net/http.Request.WithContext    receiver -> return
+clean        net/http.Request.Context
+clean        net/http.Request.ParseForm
+clean        net/http.Request.ParseMultipartForm
+clean        net/http.Request.BasicAuth
+clean        net/http.Request.Method
+clean        net/http.Request.ContentLength
+clean        net/http.Request.Proto
+clean        net/http.Request.ProtoMajor
+clean        net/http.Request.ProtoMinor
+clean        net/http.Request.TLS
+clean        net/http.Request.RemoteAddr
+clean        net/http.Request.Response
+clean        net/http.Request.Pattern
+# The URL of a request a server received holds a path and a query, never a host, and
+# servers clean the path, so it cannot send a redirect or a request elsewhere, nor climb
+# out of a directory. Its query values are input like any other.
+returns      net/url.RequestURL.Query        net/url.Values
+propagate    net/url.RequestURL.Query        receiver -> return
+sanitize     net/url.RequestURL.Path         redirect,url,path
+sanitize     net/url.RequestURL.RawPath      redirect,url,path
+sanitize     net/url.RequestURL.String       redirect,url,path
+sanitize     net/url.RequestURL.EscapedPath  redirect,url,path
+sanitize     net/url.RequestURL.RequestURI   redirect,url,path
+clean        net/url.RequestURL.Scheme
+clean        net/url.RequestURL.Host
+propagate    net/url.RequestURL.*            receiver -> return
+sanitize     net/http.Request.Host           redirect,url
+sanitize     net/http.Request.RequestURI     redirect,url,path
+propagate    net/url.URL.Query               receiver -> return
+propagate    net/url.URL.String              receiver -> return
+propagate    net/url.URL.EscapedPath         receiver -> return
+propagate    net/url.URL.Hostname            receiver -> return
+clean        net/url.URL.Scheme
+propagate    net/url.Values.Get              receiver -> return
+propagate    net/url.Values.Encode           receiver -> return
+clean        net/url.Values.Has
+propagate    net/http.Header.Get             receiver -> return
+propagate    net/http.Header.Values          receiver -> return
+propagate    net/url.Parse                   args -> return
+propagate    net/url.ParseRequestURI         args -> return
+propagate    net/url.ParseQuery              args -> return
+propagate    net/url.QueryUnescape           args -> return
+propagate    net/url.PathUnescape            args -> return
+
+# Strings, bytes and formatting pass data on.
+propagate    fmt.Sprintf                     args -> return
+propagate    fmt.Sprint                      args -> return
+propagate    fmt.Sprintln                    args -> return
+propagate    fmt.Errorf                      args -> return
+propagate    strings.*                       args -> return
+clean        strings.Contains
+clean        strings.ContainsAny
+clean        strings.ContainsRune
+clean        strings.HasPrefix
+clean        strings.HasSuffix
+clean        strings.Index
+clean        strings.IndexByte
+clean        strings.IndexRune
+clean        strings.LastIndex
+clean        strings.Count
+clean        strings.Compare
+clean        strings.EqualFold
+propagate    bytes.*                         args -> return
+clean        bytes.Equal
+clean        bytes.Contains
+clean        bytes.HasPrefix
+clean        bytes.Index
+propagate    strings.NewReader               args -> return
+propagate    strings.Builder.WriteString     args -> receiver
+propagate    strings.Builder.WriteByte       args -> receiver
+propagate    strings.Builder.WriteRune       args -> receiver
+propagate    strings.Builder.Write           args -> receiver
+propagate    bytes.Buffer.WriteString        args -> receiver
+propagate    bytes.Buffer.Write              args -> receiver
+propagate    *.String/0                      receiver -> return
+propagate    *.Bytes/0                       receiver -> return
+propagate    fmt.Fprintf                     args1 -> arg0
+propagate    io.ReadAll                      args -> return
+propagate    io/ioutil.ReadAll               args -> return
+propagate    bufio.NewReader                 args -> return
+propagate    bufio.NewScanner                args -> return
+propagate    encoding/base64.StdEncoding.DecodeString args -> return
+propagate    path.*                          args -> return
+propagate    path/filepath.*                 args -> return
+propagate    unicode/utf8.*                  args -> return
+propagate    errors.New                      args -> return
+
+# Conversions to numbers and other closed sets of values.
+sanitize     strconv.Atoi                    all
+sanitize     strconv.ParseInt                all
+sanitize     strconv.ParseUint               all
+sanitize     strconv.ParseFloat              all
+sanitize     strconv.ParseBool               all
+sanitize     strconv.Itoa                    all
+sanitize     strconv.FormatInt               all
+sanitize     strconv.Quote                   log,html,command,header
+sanitize     net/url.QueryEscape             html,path,command,ldap,log,header,redirect
+sanitize     net/url.PathEscape              html,path,command,ldap,log,header,redirect
+sanitize     html.EscapeString               html
+sanitize     html/template.HTMLEscapeString  html
+sanitize     html/template.JSEscapeString    html
+sanitize     html/template.HTMLEscaper       html
+sanitize     text/template.HTMLEscapeString  html
+sanitize     path/filepath.Base              path
+sanitize     path.Base                       path
+sanitize     strings.ReplaceAll              log  when=\n,\r
+sanitize     strings.Replace                 log  when=\n,\r
+sanitize     encoding/json.Marshal           log,html
+sanitize     github.com/google/uuid.Parse    all
+sanitize     github.com/google/uuid.MustParse all
+sanitize     net.ParseIP                     all
+sanitize     time.Parse                      all
+sanitize     time.ParseDuration              all
+
+# Checks that make a value safe where they pass.
+guard        strings.HasPrefix               arg0 path,redirect,url
+guard        strings.Contains                arg0 path
+guard        path/filepath.IsLocal           arg0 path
+guard        path/filepath.Rel               arg1 path
+guard        regexp.MatchString              arg1 all
+guard        regexp.Regexp.MatchString       arg0 all
+guard        regexp.Regexp.Match             arg0 all
+guard        *.MatchString                   arg0 all
+guard        slices.Contains                 arg1 all
+returns      regexp.MustCompile              regexp.Regexp
+returns      regexp.Compile                  regexp.Regexp
+
+# database/sql and drivers: the query text.
+sink         database/sql.DB.Query           arg0 sql
+sink         database/sql.DB.QueryRow        arg0 sql
+sink         database/sql.DB.Exec            arg0 sql
+sink         database/sql.DB.Prepare         arg0 sql
+sink         database/sql.DB.QueryContext    arg1 sql
+sink         database/sql.DB.QueryRowContext arg1 sql
+sink         database/sql.DB.ExecContext     arg1 sql
+sink         database/sql.DB.PrepareContext  arg1 sql
+sink         database/sql.Tx.Query           arg0 sql
+sink         database/sql.Tx.QueryRow        arg0 sql
+sink         database/sql.Tx.Exec            arg0 sql
+sink         database/sql.Tx.Prepare         arg0 sql
+sink         database/sql.Tx.QueryContext    arg1 sql
+sink         database/sql.Tx.QueryRowContext arg1 sql
+sink         database/sql.Tx.ExecContext     arg1 sql
+sink         database/sql.Tx.PrepareContext  arg1 sql
+sink         database/sql.Conn.QueryContext  arg1 sql
+sink         database/sql.Conn.ExecContext   arg1 sql
+sink         database/sql.Conn.QueryRowContext arg1 sql
+sink         database/sql.Conn.PrepareContext arg1 sql
+returns      database/sql.Open               database/sql.DB
+returns      database/sql.DB.Begin           database/sql.Tx
+returns      database/sql.DB.BeginTx         database/sql.Tx
+returns      database/sql.DB.Conn            database/sql.Conn
+sink         *.QueryContext                  arg1 sql
+sink         *.QueryRowContext               arg1 sql
+sink         *.ExecContext                   arg1 sql
+
+# Commands.
+# The program and every argument: an argument can be an option the program obeys.
+sink         os/exec.Command                 args command
+sink         os/exec.CommandContext          args1 command
+sink         syscall.Exec                    arg0 command
+sink         os.StartProcess                 arg0 command
+
+# Files.
+sink         os.Open                         arg0 path
+sink         os.OpenFile                     arg0 path
+sink         os.Create                       arg0 path
+sink         os.ReadFile                     arg0 path
+sink         os.WriteFile                    arg0 path
+sink         os.Remove                       arg0 path
+sink         os.RemoveAll                    arg0 path
+sink         os.Mkdir                        arg0 path
+sink         os.MkdirAll                     arg0 path
+sink         os.ReadDir                      arg0 path
+sink         os.Rename                       args path
+sink         os.Truncate                     arg0 path
+sink         os.Chmod                        arg0 path
+sink         os.Symlink                      args path
+sink         os.Link                         args path
+sink         io/ioutil.ReadFile              arg0 path
+sink         io/ioutil.WriteFile             arg0 path
+sink         io/ioutil.ReadDir               arg0 path
+sink         net/http.ServeFile              arg2 path
+
+# Outgoing requests.
+sink         net/http.Get                    arg0 url
+sink         net/http.Head                   arg0 url
+sink         net/http.Post                   arg0 url
+sink         net/http.PostForm               arg0 url
+sink         net/http.NewRequest             arg1 url
+sink         net/http.NewRequestWithContext  arg2 url
+sink         net/http.Client.Get             arg0 url
+sink         net/http.Client.Head            arg0 url
+sink         net/http.Client.Post            arg0 url
+sink         net/http.Client.PostForm        arg0 url
+sink         net.Dial                        arg1 url
+sink         net.DialTimeout                 arg1 url
+
+# Redirects.
+sink         net/http.Redirect               arg2 redirect
+
+# Responses: what a handler writes is shown as a page unless it sets another type.
+disarm       net/http.Header.Set             html  if:arg0:const=Content-Type,content-type,Content-type  if:arg1:const-without=html
+disarm       net/http.Header.Add             html  if:arg0:const=Content-Type,content-type,Content-type  if:arg1:const-without=html
+returns      net/http.ResponseWriter.Header  net/http.Header
+sink         net/http.ResponseWriter.Write   arg0 html
+sink         fmt.Fprintf                     args1 html  if:arg0=net/http.ResponseWriter
+sink         fmt.Fprint                      args1 html  if:arg0=net/http.ResponseWriter
+sink         fmt.Fprintln                    args1 html  if:arg0=net/http.ResponseWriter
+sink         io.WriteString                  arg1 html  if:arg0=net/http.ResponseWriter
+sink         html/template.HTML              arg0 html
+sink         html/template.HTMLAttr          arg0 html
+sink         html/template.JS                arg0 html
+sink         html/template.URL               arg0 html
+sink         html/template.CSS               arg0 html
+sink         html/template.Srcset            arg0 html
+sink         html/template.HTML.<convert>    arg0 html
+sink         html/template.HTMLAttr.<convert> arg0 html
+sink         html/template.JS.<convert>      arg0 html
+sink         html/template.URL.<convert>     arg0 html
+sink         html/template.CSS.<convert>     arg0 html
+sink         html/template.Srcset.<convert>  arg0 html
+returns      text/template.New               text/template.Template
+returns      text/template.Must              text/template.Template
+returns      text/template.ParseFiles        text/template.Template
+returns      text/template.ParseGlob         text/template.Template
+returns      text/template.ParseFS           text/template.Template
+returns      text/template.Template.Parse    text/template.Template
+returns      text/template.Template.Funcs    text/template.Template
+returns      text/template.Template.Option   text/template.Template
+returns      text/template.Template.ParseFiles text/template.Template
+returns      text/template.Template.Lookup   text/template.Template
+sink         text/template.Template.Execute  arg1 html  if:arg0=net/http.ResponseWriter
+sink         text/template.Template.ExecuteTemplate arg2 html  if:arg0=net/http.ResponseWriter
+
+# Logs written as lines.
+sink         log.Printf                      args log  if:arg0:verbs=s,v
+sink         log.Println                     args log
+sink         log.Print                       args log
+sink         log.Fatalf                      args log  if:arg0:verbs=s,v
+sink         log.Fatal                       args log
+sink         log.Fatalln                     args log
+sink         log.Panicf                      args log  if:arg0:verbs=s,v
+sink         log.Logger.Printf               args log  if:arg0:verbs=s,v
+sink         log.Logger.Println              args log
+sink         log.Logger.Print                args log

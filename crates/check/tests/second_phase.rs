@@ -119,3 +119,68 @@ fn positions_of_findings_follow_the_code_when_the_outcome_is_reused() {
     assert_eq!(after.span.start as usize, moved_text.find("Square").unwrap());
     assert_eq!(after.identity, finding.identity);
 }
+
+const HANDLER: &str = "package api\n\nimport (\n\t\"database/sql\"\n\t\"net/http\"\n\n\t\"example.com/app/store\"\n)\n\nfunc user(db *sql.DB, w http.ResponseWriter, r *http.Request) {\n\tstore.Find(db, r.FormValue(\"name\"))\n}\n";
+const STORE: &str = "package store\n\nimport \"database/sql\"\n\nfunc Find(db *sql.DB, name string) {\n\tquery := \"SELECT id FROM users WHERE name = '\" + name + \"'\"\n\tdb.Query(query)\n}\n";
+
+fn run_all(checker: &Checker, root: &Path, cache: Option<&SegmentStore>) -> Report {
+    let mut index = Index::default();
+    index.refresh_with(root, &root.join(".git-probe"), Options { ignore_files: true, threads: 2 }).unwrap();
+    let config = Config { tier: tx0_config::Tier::All, ..Config::default() };
+    let request = Request {
+        root,
+        files: index.entries(),
+        config: &config,
+        cache,
+        today: TODAY,
+        threads: 3,
+        tool_version: "test",
+    };
+    checker.check(&request).unwrap()
+}
+
+fn sql_flows(report: &Report) -> Vec<&str> {
+    report
+        .findings
+        .iter()
+        .filter(|f| f.rule == "tx0/go:sql-query-from-request")
+        .map(|f| f.path.as_str())
+        .collect()
+}
+
+#[test]
+fn taint_across_files_follows_edits_of_the_callee_and_only_its_flows() {
+    let dir = TempDir::new();
+    let root = dir.path().join("repo");
+    write(&root, "api/user.go", HANDLER);
+    write(&root, "store/find.go", STORE);
+    let store = SegmentStore::open(&dir.path().join("cache"), StoreConfig::default()).unwrap();
+    let checker = Checker::new(vec![tx0_go_rules::pack()]);
+
+    let first = run_all(&checker, &root, Some(&store));
+    assert_eq!(sql_flows(&first), ["api/user.go"]);
+    let finding = first.findings.iter().find(|f| f.rule == "tx0/go:sql-query-from-request").unwrap();
+    assert!(finding.notes.iter().any(|n| n.contains("store/find.go")), "{:?}", finding.notes);
+    assert_eq!(finding.labels.len(), 1, "{:?}", finding.labels);
+
+    // A body edit that keeps what the callee does with its parameters: no file is checked
+    // again in the second phase.
+    write(
+        &root,
+        "store/find.go",
+        &STORE.replace("query :=", "q :=").replace("db.Query(query)", "db.Query(q)"),
+    );
+    let renamed = run_all(&checker, &root, Some(&store));
+    assert_eq!(sql_flows(&renamed), ["api/user.go"]);
+    assert_eq!(renamed.second_phase.rechecked, 0);
+
+    // The callee now binds the value: the caller is checked again and the flow is gone.
+    write(
+        &root,
+        "store/find.go",
+        "package store\n\nimport \"database/sql\"\n\nfunc Find(db *sql.DB, name string) {\n\tdb.Query(\"SELECT id FROM users WHERE name = $1\", name)\n}\n",
+    );
+    let bound = run_all(&checker, &root, Some(&store));
+    assert!(sql_flows(&bound).is_empty());
+    assert!(bound.second_phase.rechecked >= 1);
+}

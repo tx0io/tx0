@@ -60,6 +60,16 @@ it asks of the view with the fingerprint of the answer, and its findings are reu
 long as every recorded answer is unchanged. Editing a body checks no other file again;
 changing a signature checks the files that read it.
 
+Taint analysis uses the same two phases. In the first, each function body in the shared IR
+gets a flow record (crate `taint`): which of its origins (input it reads, its parameters,
+results of calls that no library model describes) reach its sinks, the arguments of those
+calls and its results, and which kinds of sink each is sanitized for. Records carry no
+positions and are stored in the file's summary. In the second, the rules compose the
+records of a file with those of the functions its calls resolve to, in any file, and
+record each record they read; an edit that does not change what a function does with its
+inputs checks no other file again. Sources, sinks, sanitizers and propagators of
+libraries are data, in model files of each language pack.
+
 ## Not reading unchanged files
 
 The file index keeps size, modification and change times, inode and content fingerprint for

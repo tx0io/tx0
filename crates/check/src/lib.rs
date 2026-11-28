@@ -364,7 +364,11 @@ impl Checker {
             cache_key(request, pack, &entry.path, content, selection.key, &facts)
         };
         // The measures of the file come from the same parse and are cached beside the analysis.
-        let (analysis, measures, summary) = analyze_guarded_full(pack, &rules, &entry.path, &text, &facts);
+        // The summary serves only the rules of the second phase; without one among the
+        // file's rules it is not made, and made later from the file if another file needs it.
+        let wants_summary = rules.iter().any(|(r, _)| r.project().is_some());
+        let (analysis, measures, summary) =
+            analyze_guarded_full(pack, &rules, &entry.path, &text, &facts, wants_summary);
         self.store(request, key, &analysis);
         if let (Some(cache), Some(measures)) = (request.cache, measures) {
             for (key, bytes) in tx0_metrics::cache::entries(pack.language, &content, &measures) {
@@ -425,9 +429,10 @@ fn analyze_guarded_full(
     path: &str,
     text: &str,
     facts: &[Option<String>],
+    with_summary: bool,
 ) -> (Analysis, Option<tx0_metrics::FileMeasures>, Option<tx0_project::Summary>) {
     panic::catch_unwind(AssertUnwindSafe(|| {
-        let full = tx0_rule::analyze_full(pack, rules, path, text, facts);
+        let full = tx0_rule::analyze_full(pack, rules, path, text, facts, with_summary);
         (full.analysis, full.measures, full.summary)
     }))
     .unwrap_or_else(|payload| {
