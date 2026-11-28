@@ -24,12 +24,25 @@ Nothing has been released yet. This is what exists in the repository today.
 - Short finding ids that stay the same when unrelated code changes, used by `tx0 explain`,
   `tx0 fix --finding` and `tx0 suppress`.
 - `tx0 fix` for fixes that keep behaviour, with `--unsafe`, `--dry-run` and `--diff`.
-- `tx0 ui`, a terminal interface for browsing findings by file, rule, language, level,
-  tier or delta, with the source, the rule and the fix of each, actions for fixing,
-  suppressing and editing, and updates as files are saved. Its actions are labelled buttons
-  and clickable filter chips, a palette lists every action by name, the selected finding
-  is explained in plain words, and it rereads `tx0.toml` and the baseline when they change.
-  Where files cannot be watched, it polls every 2 seconds and says so.
+- `tx0 ui`, a terminal interface built on ratatui and crossterm. It opens on an overview of
+  the findings by area (security, reliability, maintainability, performance) and level,
+  with new and fixable counts and the top rules and files, and goes down to a rule, a file
+  and a finding shown in its code with syntax colors, the message under the line and the
+  fix as a diff; Esc goes back and the crumbs show where you are. A hint bar lists the keys
+  of each view, `:` takes commands with completion, `/` filters lists as you type, `g`
+  opens a which-key popup, and `?` lists every key. Fixes, suppressions with a reason,
+  `$EDITOR`, and turning a rule off for a file, a directory or the project are one key or
+  one menu away. Lists of a hundred thousand findings stay within a frame: only visible
+  rows are drawn and long filters run in slices between frames. It follows saves, rereads
+  `tx0.toml` and the baseline when they change, marks new findings, and polls every
+  2 seconds where files cannot be watched. Colors adapt to dark and light terminals, 256
+  and 16 colors and `NO_COLOR`, with ASCII lines where the locale is not UTF-8.
+- A settings view in `tx0 ui` with every setting of `tx0.toml`, its value, where it comes
+  from and what it does, and a searchable catalogue of rules with levels and parameters.
+  Changes show as a diff, are checked with the configuration reader, and are written in
+  place with `tx0_config::edit`, which keeps comments and formatting.
+- Quality areas for rules, derived from their tags: security, then performance, then
+  reliability for bugs, concurrency and resources, and maintainability for the rest.
 - Suppression comments that need a reason and can expire; expired and unused suppressions
   are reported.
 - `tx0.toml` with tiers, excludes, rule levels, overrides by path and a gate. Mistakes are
