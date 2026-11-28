@@ -770,7 +770,8 @@ pub(crate) fn run(
         // Written as it is formatted, and kept for the next run unless it is too large to keep,
         // so a large report is neither held in full nor copied.
         let mut stream = report::Stream { inner: out, error: None };
-        let mut keeping = report::Keeping { out: &mut stream, kept: Some(String::new()), limit: reuse::MAX_SIZE };
+        let mut keeping =
+            report::Keeping { out: &mut stream, kept: Some(String::new()), limit: reuse::MAX_SIZE };
         let written = timed(context, "render", || {
             report::render_to(&mut keeping, &tree, &checked, &outcome, options.format)
         });
