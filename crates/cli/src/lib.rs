@@ -713,7 +713,7 @@ fn same_device(_: &Path, _: &Path) -> bool {
 }
 
 pub(crate) fn canonical(path: &Path) -> Result<PathBuf, Error> {
-    fs::canonicalize(path).map_err(|e| Error::Io(path.to_owned(), e))
+    tx0_sys::path::canonicalize(path).map_err(|e| Error::Io(path.to_owned(), e))
 }
 
 pub(crate) fn refreshed(root: &Path, context: &Context) -> Result<(Index, Changes), Error> {
