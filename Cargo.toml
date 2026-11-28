@@ -57,6 +57,7 @@ tx0-store = { path = "crates/store" }
 tx0-summary = { path = "crates/summary" }
 tx0-taint = { path = "crates/taint" }
 tx0-sys = { path = "crates/sys" }
+tx0-sym = { path = "crates/sym" }
 tx0-syntax = { path = "crates/syntax" }
 tx0-testkit = { path = "crates/testkit" }
 tx0-toml = { path = "crates/toml" }
