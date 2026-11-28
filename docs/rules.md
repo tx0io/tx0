@@ -3637,319 +3637,319 @@ ordered by tier.
 
 | Tier | Rule | Level | Tags | Finds |
 |---|---|---|---|---|
-| default | `tx0/secrets:age-secret-key` | error | security, secrets, cwe-798 | An age secret key is written into the file |
-| default | `tx0/secrets:airtable-token` | error | security, secrets, cwe-798 | An Airtable personal access token is written into the file |
-| default | `tx0/secrets:anthropic-admin-key` | error | security, secrets, cwe-798 | An Anthropic admin key is written into the file |
-| default | `tx0/secrets:anthropic-api-key` | error | security, secrets, cwe-798 | An Anthropic API key is written into the file |
-| default | `tx0/secrets:anthropic-oauth-token` | error | security, secrets, cwe-798 | An Anthropic OAuth token is written into the file |
-| default | `tx0/secrets:atlassian-api-token` | error | security, secrets, cwe-798 | An Atlassian API token is written into the file |
-| default | `tx0/secrets:aws-access-key-id` | error | security, secrets, cwe-798 | An AWS access key ID is written into the file |
-| default | `tx0/secrets:aws-mws-key` | error | security, secrets, cwe-798 | An Amazon Marketplace Web Service key is written into the file |
-| default | `tx0/secrets:aws-session-token` | error | security, secrets, cwe-798 | An AWS session token is written into the file |
-| default | `tx0/secrets:azure-app-config-secret` | error | security, secrets, cwe-798 | An Azure App Configuration connection secret is written into the file |
-| default | `tx0/secrets:azure-client-secret` | error | security, secrets, cwe-798 | A Microsoft Entra client secret is written into the file |
-| default | `tx0/secrets:azure-shared-access-key` | error | security, secrets, cwe-798 | An Azure shared access key is written into the file |
-| default | `tx0/secrets:azure-signalr-key` | error | security, secrets, cwe-798 | An Azure SignalR access key is written into the file |
-| default | `tx0/secrets:azure-storage-key` | error | security, secrets, cwe-798 | An Azure storage account key is written into the file |
-| default | `tx0/secrets:bitbucket-app-password` | error | security, secrets, cwe-798 | A Bitbucket app password is written into the file |
-| default | `tx0/secrets:braintree-access-token` | error | security, secrets, cwe-798 | A Braintree access token is written into the file |
-| default | `tx0/secrets:brevo-api-key` | error | security, secrets, cwe-798 | A Brevo API key is written into the file |
-| default | `tx0/secrets:buildkite-token` | error | security, secrets, cwe-798 | A Buildkite API token is written into the file |
-| default | `tx0/secrets:circleci-token` | error | security, secrets, cwe-798 | A CircleCI personal API token is written into the file |
-| default | `tx0/secrets:clickup-token` | error | security, secrets, cwe-798 | A ClickUp personal token is written into the file |
-| default | `tx0/secrets:clojars-token` | error | security, secrets, cwe-798 | A Clojars deploy token is written into the file |
-| default | `tx0/secrets:cloudinary-url` | error | security, secrets, cwe-798 | A Cloudinary URL with its API secret is written into the file |
-| default | `tx0/secrets:contentful-token` | error | security, secrets, cwe-798 | A Contentful management token is written into the file |
-| default | `tx0/secrets:databricks-token` | error | security, secrets, cwe-798 | A Databricks personal access token is written into the file |
-| default | `tx0/secrets:dbt-cloud-token` | error | security, secrets, cwe-798 | A dbt Cloud token is written into the file |
-| default | `tx0/secrets:defined-networking-key` | error | security, secrets, cwe-798 | A Defined Networking API key is written into the file |
-| default | `tx0/secrets:digitalocean-token` | error | security, secrets, cwe-798 | A DigitalOcean token is written into the file |
-| default | `tx0/secrets:discord-webhook` | error | security, secrets, cwe-798 | A Discord webhook URL is written into the file |
-| default | `tx0/secrets:dockerhub-token` | error | security, secrets, cwe-798 | A Docker Hub access token is written into the file |
-| default | `tx0/secrets:doppler-token` | error | security, secrets, cwe-798 | A Doppler token is written into the file |
-| default | `tx0/secrets:dropbox-token` | error | security, secrets, cwe-798 | A Dropbox access token is written into the file |
-| default | `tx0/secrets:duffel-token` | error | security, secrets, cwe-798 | A Duffel access token is written into the file |
-| default | `tx0/secrets:dynatrace-token` | error | security, secrets, cwe-798 | A Dynatrace API token is written into the file |
-| default | `tx0/secrets:easypost-api-key` | error | security, secrets, cwe-798 | An EasyPost API key is written into the file |
-| default | `tx0/secrets:facebook-access-token` | error | security, secrets, cwe-798 | A Facebook access token is written into the file |
-| default | `tx0/secrets:figma-token` | error | security, secrets, cwe-798 | A Figma personal access token is written into the file |
-| default | `tx0/secrets:firebase-cloud-messaging-key` | error | security, secrets, cwe-798 | A Firebase Cloud Messaging server key is written into the file |
-| default | `tx0/secrets:flutterwave-secret-key` | error | security, secrets, cwe-798 | A Flutterwave secret key is written into the file |
-| default | `tx0/secrets:flyio-token` | error | security, secrets, cwe-798 | A Fly.io access token is written into the file |
-| default | `tx0/secrets:frameio-token` | error | security, secrets, cwe-798 | A Frame.io developer token is written into the file |
-| default | `tx0/secrets:gcp-api-key` | error | security, secrets, cwe-798 | A Google API key is written into the file |
-| default | `tx0/secrets:gcp-oauth-access-token` | error | security, secrets, cwe-798 | A Google OAuth access token is written into the file |
-| default | `tx0/secrets:gcp-oauth-client-secret` | error | security, secrets, cwe-798 | A Google OAuth client secret is written into the file |
-| default | `tx0/secrets:gcp-service-account-key` | error | security, secrets, cwe-798 | A Google Cloud service account key is written into the file |
-| default | `tx0/secrets:github-app-token` | error | security, secrets, cwe-798 | A GitHub app installation token is written into the file |
-| default | `tx0/secrets:github-fine-grained-token` | error | security, secrets, cwe-798 | A GitHub fine-grained access token is written into the file |
-| default | `tx0/secrets:github-oauth-token` | error | security, secrets, cwe-798 | A GitHub OAuth access token is written into the file |
-| default | `tx0/secrets:github-personal-token` | error | security, secrets, cwe-798 | A GitHub personal access token is written into the file |
-| default | `tx0/secrets:github-refresh-token` | error | security, secrets, cwe-798 | A GitHub refresh token is written into the file |
-| default | `tx0/secrets:github-user-token` | error | security, secrets, cwe-798 | A GitHub user-to-server token is written into the file |
-| default | `tx0/secrets:gitlab-agent-token` | error | security, secrets, cwe-798 | A GitLab agent token is written into the file |
-| default | `tx0/secrets:gitlab-deploy-token` | error | security, secrets, cwe-798 | A GitLab deploy token is written into the file |
-| default | `tx0/secrets:gitlab-feed-token` | error | security, secrets, cwe-798 | A GitLab feed token is written into the file |
-| default | `tx0/secrets:gitlab-flag-token` | error | security, secrets, cwe-798 | A GitLab feature flag client token is written into the file |
-| default | `tx0/secrets:gitlab-job-token` | error | security, secrets, cwe-798 | A GitLab CI job token is written into the file |
-| default | `tx0/secrets:gitlab-mail-token` | error | security, secrets, cwe-798 | A GitLab incoming mail token is written into the file |
-| default | `tx0/secrets:gitlab-oauth-secret` | error | security, secrets, cwe-798 | A GitLab OAuth application secret is written into the file |
-| default | `tx0/secrets:gitlab-personal-token` | error | security, secrets, cwe-798 | A GitLab personal access token is written into the file |
-| default | `tx0/secrets:gitlab-runner-registration-token` | error | security, secrets, cwe-798 | A GitLab runner registration token is written into the file |
-| default | `tx0/secrets:gitlab-runner-token` | error | security, secrets, cwe-798 | A GitLab runner authentication token is written into the file |
-| default | `tx0/secrets:gitlab-scim-token` | error | security, secrets, cwe-798 | A GitLab SCIM token is written into the file |
-| default | `tx0/secrets:gitlab-trigger-token` | error | security, secrets, cwe-798 | A GitLab pipeline trigger token is written into the file |
-| default | `tx0/secrets:google-chat-webhook` | error | security, secrets, cwe-798 | A Google Chat webhook URL is written into the file |
-| default | `tx0/secrets:grafana-cloud-token` | error | security, secrets, cwe-798 | A Grafana Cloud token is written into the file |
-| default | `tx0/secrets:grafana-service-account-token` | error | security, secrets, cwe-798 | A Grafana service account token is written into the file |
-| default | `tx0/secrets:groq-api-key` | error | security, secrets, cwe-798 | A Groq API key is written into the file |
-| default | `tx0/secrets:harness-token` | error | security, secrets, cwe-798 | A Harness access token is written into the file |
-| default | `tx0/secrets:heroku-api-key` | error | security, secrets, cwe-798 | A Heroku API key is written into the file |
-| default | `tx0/secrets:hubspot-token` | error | security, secrets, cwe-798 | A HubSpot private app token is written into the file |
-| default | `tx0/secrets:huggingface-token` | error | security, secrets, cwe-798 | A Hugging Face access token is written into the file |
-| default | `tx0/secrets:infracost-api-key` | error | security, secrets, cwe-798 | An Infracost API key is written into the file |
-| default | `tx0/secrets:jfrog-api-key` | error | security, secrets, cwe-798 | A JFrog API key is written into the file |
-| default | `tx0/secrets:langsmith-api-key` | error | security, secrets, cwe-798 | A LangSmith API key is written into the file |
-| default | `tx0/secrets:linear-api-key` | error | security, secrets, cwe-798 | A Linear API key is written into the file |
-| default | `tx0/secrets:linear-oauth-token` | error | security, secrets, cwe-798 | A Linear OAuth token is written into the file |
-| default | `tx0/secrets:mailchimp-api-key` | error | security, secrets, cwe-798 | A Mailchimp API key is written into the file |
-| default | `tx0/secrets:mapbox-secret-token` | error | security, secrets, cwe-798 | A Mapbox secret token is written into the file |
-| default | `tx0/secrets:neon-api-key` | error | security, secrets, cwe-798 | A Neon API key is written into the file |
-| default | `tx0/secrets:newrelic-insert-key` | error | security, secrets, cwe-798 | A New Relic insert key is written into the file |
-| default | `tx0/secrets:newrelic-user-key` | error | security, secrets, cwe-798 | A New Relic user API key is written into the file |
-| default | `tx0/secrets:notion-token` | error | security, secrets, cwe-798 | A Notion integration token is written into the file |
-| default | `tx0/secrets:npm-token` | error | security, secrets, cwe-798 | A npm access token is written into the file |
-| default | `tx0/secrets:onepassword-service-token` | error | security, secrets, cwe-798 | A 1Password service account token is written into the file |
-| default | `tx0/secrets:openai-api-key` | error | security, secrets, cwe-798 | An OpenAI API key is written into the file |
-| default | `tx0/secrets:perplexity-api-key` | error | security, secrets, cwe-798 | A Perplexity API key is written into the file |
-| default | `tx0/secrets:pinecone-api-key` | error | security, secrets, cwe-798 | A Pinecone API key is written into the file |
-| default | `tx0/secrets:plaid-access-token` | error | security, secrets, cwe-798 | A Plaid access token is written into the file |
-| default | `tx0/secrets:planetscale-password` | error | security, secrets, cwe-798 | A PlanetScale database password is written into the file |
-| default | `tx0/secrets:planetscale-token` | error | security, secrets, cwe-798 | A PlanetScale service token is written into the file |
-| default | `tx0/secrets:postman-api-key` | error | security, secrets, cwe-798 | A Postman API key is written into the file |
-| default | `tx0/secrets:prefect-api-key` | error | security, secrets, cwe-798 | A Prefect API key is written into the file |
-| default | `tx0/secrets:private-key-base64` | error | security, secrets, cwe-321 | A base64-encoded private key is written into the file |
-| default | `tx0/secrets:private-key-dsa` | error | security, secrets, cwe-321 | A DSA private key is written into the file |
-| default | `tx0/secrets:private-key-ec` | error | security, secrets, cwe-321 | An EC private key is written into the file |
-| default | `tx0/secrets:private-key-openssh` | error | security, secrets, cwe-321 | An OpenSSH private key is written into the file |
-| default | `tx0/secrets:private-key-pgp` | error | security, secrets, cwe-321 | A PGP private key block is written into the file |
-| default | `tx0/secrets:private-key-pkcs8` | error | security, secrets, cwe-321 | A PKCS #8 private key is written into the file |
-| default | `tx0/secrets:private-key-putty` | error | security, secrets, cwe-321 | A PuTTY private key is written into the file |
-| default | `tx0/secrets:private-key-rsa` | error | security, secrets, cwe-321 | An RSA private key is written into the file |
-| default | `tx0/secrets:private-key-ssh2` | error | security, secrets, cwe-321 | An SSH2 private key is written into the file |
-| default | `tx0/secrets:pulumi-token` | error | security, secrets, cwe-798 | A Pulumi access token is written into the file |
-| default | `tx0/secrets:pypi-token` | error | security, secrets, cwe-798 | A PyPI upload token is written into the file |
-| default | `tx0/secrets:razorpay-live-key` | error | security, secrets, cwe-798 | A Razorpay live key is written into the file |
-| default | `tx0/secrets:readme-api-key` | error | security, secrets, cwe-798 | A ReadMe API key is written into the file |
-| default | `tx0/secrets:render-api-key` | error | security, secrets, cwe-798 | A Render API key is written into the file |
-| default | `tx0/secrets:replicate-token` | error | security, secrets, cwe-798 | A Replicate API token is written into the file |
-| default | `tx0/secrets:rubygems-api-key` | error | security, secrets, cwe-798 | A RubyGems API key is written into the file |
-| default | `tx0/secrets:scalingo-token` | error | security, secrets, cwe-798 | A Scalingo API token is written into the file |
-| default | `tx0/secrets:sendgrid-api-key` | error | security, secrets, cwe-798 | A SendGrid API key is written into the file |
-| default | `tx0/secrets:sentry-org-token` | error | security, secrets, cwe-798 | A Sentry organization token is written into the file |
-| default | `tx0/secrets:sentry-user-token` | error | security, secrets, cwe-798 | A Sentry user token is written into the file |
-| default | `tx0/secrets:shippo-token` | error | security, secrets, cwe-798 | A Shippo API token is written into the file |
-| default | `tx0/secrets:shopify-access-token` | error | security, secrets, cwe-798 | A Shopify access token is written into the file |
-| default | `tx0/secrets:shopify-shared-secret` | error | security, secrets, cwe-798 | A Shopify shared secret is written into the file |
-| default | `tx0/secrets:slack-app-token` | error | security, secrets, cwe-798 | A Slack app-level token is written into the file |
-| default | `tx0/secrets:slack-bot-token` | error | security, secrets, cwe-798 | A Slack bot token is written into the file |
-| default | `tx0/secrets:slack-config-token` | error | security, secrets, cwe-798 | A Slack configuration token is written into the file |
-| default | `tx0/secrets:slack-legacy-token` | error | security, secrets, cwe-798 | A Slack legacy workspace token is written into the file |
-| default | `tx0/secrets:slack-refresh-token` | error | security, secrets, cwe-798 | A Slack refresh token is written into the file |
-| default | `tx0/secrets:slack-user-token` | error | security, secrets, cwe-798 | A Slack user token is written into the file |
-| default | `tx0/secrets:slack-webhook` | error | security, secrets, cwe-798 | A Slack incoming webhook URL is written into the file |
-| default | `tx0/secrets:slack-workflow-webhook` | error | security, secrets, cwe-798 | A Slack workflow webhook URL is written into the file |
-| default | `tx0/secrets:sourcegraph-token` | error | security, secrets, cwe-798 | A Sourcegraph access token is written into the file |
-| default | `tx0/secrets:square-access-token` | error | security, secrets, cwe-798 | A Square access token is written into the file |
-| default | `tx0/secrets:square-legacy-token` | error | security, secrets, cwe-798 | A Square legacy access token is written into the file |
-| default | `tx0/secrets:square-oauth-secret` | error | security, secrets, cwe-798 | A Square OAuth secret is written into the file |
-| default | `tx0/secrets:stripe-live-restricted-key` | error | security, secrets, cwe-798 | A Stripe live restricted key is written into the file |
-| default | `tx0/secrets:stripe-live-secret-key` | error | security, secrets, cwe-798 | A Stripe live secret key is written into the file |
-| default | `tx0/secrets:stripe-webhook-secret` | error | security, secrets, cwe-798 | A Stripe webhook signing secret is written into the file |
-| default | `tx0/secrets:supabase-secret-key` | error | security, secrets, cwe-798 | A Supabase secret API key is written into the file |
-| default | `tx0/secrets:supabase-token` | error | security, secrets, cwe-798 | A Supabase access token is written into the file |
-| default | `tx0/secrets:tailscale-key` | error | security, secrets, cwe-798 | A Tailscale key is written into the file |
-| default | `tx0/secrets:tavily-api-key` | error | security, secrets, cwe-798 | A Tavily API key is written into the file |
-| default | `tx0/secrets:teamcity-token` | error | security, secrets, cwe-798 | A TeamCity access token is written into the file |
-| default | `tx0/secrets:telegram-bot-token` | error | security, secrets, cwe-798 | A Telegram bot token is written into the file |
-| default | `tx0/secrets:terraform-cloud-token` | error | security, secrets, cwe-798 | A Terraform Cloud API token is written into the file |
-| default | `tx0/secrets:twitter-bearer-token` | error | security, secrets, cwe-798 | An X (Twitter) bearer token is written into the file |
-| default | `tx0/secrets:typeform-token` | error | security, secrets, cwe-798 | A Typeform personal token is written into the file |
-| default | `tx0/secrets:vault-batch-token` | error | security, secrets, cwe-798 | A HashiCorp Vault batch token is written into the file |
-| default | `tx0/secrets:vault-service-token` | error | security, secrets, cwe-798 | A HashiCorp Vault service token is written into the file |
-| default | `tx0/secrets:xai-api-key` | error | security, secrets, cwe-798 | A xAI API key is written into the file |
-| recommended | `tx0/secrets:adobe-client-secret` | error | security, secrets, cwe-798 | An Adobe client secret is written into the file |
-| recommended | `tx0/secrets:adyen-api-key` | error | security, secrets, cwe-798 | An Adyen API key is written into the file |
-| recommended | `tx0/secrets:agora-certificate` | error | security, secrets, cwe-798 | An Agora app certificate is written into the file |
-| recommended | `tx0/secrets:akamai-client-token` | error | security, secrets, cwe-798 | An Akamai EdgeGrid credential is written into the file |
-| recommended | `tx0/secrets:alchemy-api-key` | error | security, secrets, cwe-798 | An Alchemy API key is written into the file |
-| recommended | `tx0/secrets:algolia-admin-key` | error | security, secrets, cwe-798 | An Algolia admin API key is written into the file |
-| recommended | `tx0/secrets:alibaba-access-key-id` | error | security, secrets, cwe-798 | An Alibaba Cloud AccessKey ID is written into the file |
-| recommended | `tx0/secrets:amplitude-api-key` | error | security, secrets, cwe-798 | An Amplitude API key is written into the file |
-| recommended | `tx0/secrets:amqp-url-password` | error | security, secrets, cwe-798 | A password in an AMQP URL is written into the file |
-| recommended | `tx0/secrets:artifactory-api-key` | error | security, secrets, cwe-798 | An Artifactory API key is written into the file |
-| recommended | `tx0/secrets:asana-token` | error | security, secrets, cwe-798 | An Asana personal access token is written into the file |
-| recommended | `tx0/secrets:assemblyai-api-key` | error | security, secrets, cwe-798 | An AssemblyAI API key is written into the file |
-| recommended | `tx0/secrets:auth0-client-secret` | error | security, secrets, cwe-798 | An Auth0 client secret is written into the file |
-| recommended | `tx0/secrets:aws-secret-access-key` | error | security, secrets, cwe-798 | An AWS secret access key is written into the file |
-| recommended | `tx0/secrets:aws-temporary-access-key-id` | error | security, secrets, cwe-798 | An AWS temporary access key ID is written into the file |
-| recommended | `tx0/secrets:azure-container-registry-password` | error | security, secrets, cwe-798 | An Azure Container Registry password is written into the file |
-| recommended | `tx0/secrets:azure-devops-token` | error | security, secrets, cwe-798 | An Azure DevOps personal access token is written into the file |
-| recommended | `tx0/secrets:azure-openai-api-key` | error | security, secrets, cwe-798 | An Azure OpenAI API key is written into the file |
-| recommended | `tx0/secrets:azure-sas-token` | error | security, secrets, cwe-798 | An Azure shared access signature is written into the file |
-| recommended | `tx0/secrets:azure-search-admin-key` | error | security, secrets, cwe-798 | An Azure AI Search admin key is written into the file |
-| recommended | `tx0/secrets:basic-auth-header` | error | security, secrets, cwe-798 | A password in a basic authentication header is written into the file |
-| recommended | `tx0/secrets:binance-api-secret` | error | security, secrets, cwe-798 | A Binance API secret is written into the file |
-| recommended | `tx0/secrets:bing-maps-key` | error | security, secrets, cwe-798 | A Bing Maps key is written into the file |
-| recommended | `tx0/secrets:bitbucket-client-secret` | error | security, secrets, cwe-798 | A Bitbucket client secret is written into the file |
-| recommended | `tx0/secrets:bitly-token` | error | security, secrets, cwe-798 | A Bitly access token is written into the file |
-| recommended | `tx0/secrets:box-client-secret` | error | security, secrets, cwe-798 | A Box client secret is written into the file |
-| recommended | `tx0/secrets:braintree-sandbox-token` | error | security, secrets, cwe-798 | A Braintree sandbox access token is written into the file |
-| recommended | `tx0/secrets:braze-api-key` | error | security, secrets, cwe-798 | A Braze API key is written into the file |
-| recommended | `tx0/secrets:bugsnag-api-key` | error | security, secrets, cwe-798 | A Bugsnag API key is written into the file |
-| recommended | `tx0/secrets:clickhouse-url-password` | error | security, secrets, cwe-798 | A password in a ClickHouse URL is written into the file |
-| recommended | `tx0/secrets:cloudflare-api-token` | error | security, secrets, cwe-798 | A Cloudflare API token is written into the file |
-| recommended | `tx0/secrets:cloudflare-origin-ca-key` | error | security, secrets, cwe-798 | A Cloudflare origin CA key is written into the file |
-| recommended | `tx0/secrets:cloudinary-api-secret` | error | security, secrets, cwe-798 | A Cloudinary API secret is written into the file |
-| recommended | `tx0/secrets:codecov-token` | error | security, secrets, cwe-798 | A Codecov upload token is written into the file |
-| recommended | `tx0/secrets:cohere-api-key` | error | security, secrets, cwe-798 | A Cohere API key is written into the file |
-| recommended | `tx0/secrets:connection-string-password` | error | security, secrets, cwe-798 | A password in a connection string is written into the file |
-| recommended | `tx0/secrets:consul-token` | error | security, secrets, cwe-798 | A Consul ACL token is written into the file |
-| recommended | `tx0/secrets:contentful-delivery-token` | error | security, secrets, cwe-798 | A Contentful delivery token is written into the file |
-| recommended | `tx0/secrets:cratesio-token` | error | security, secrets, cwe-798 | A crates.io API token is written into the file |
-| recommended | `tx0/secrets:datadog-api-key` | error | security, secrets, cwe-798 | A Datadog API key is written into the file |
-| recommended | `tx0/secrets:datadog-app-key` | error | security, secrets, cwe-798 | A Datadog application key is written into the file |
-| recommended | `tx0/secrets:datocms-token` | error | security, secrets, cwe-798 | A DatoCMS API token is written into the file |
-| recommended | `tx0/secrets:deepgram-api-key` | error | security, secrets, cwe-798 | A Deepgram API key is written into the file |
-| recommended | `tx0/secrets:deepseek-api-key` | error | security, secrets, cwe-798 | A DeepSeek API key is written into the file |
-| recommended | `tx0/secrets:discord-bot-token` | error | security, secrets, cwe-798 | A Discord bot token is written into the file |
-| recommended | `tx0/secrets:docker-registry-auth` | error | security, secrets, cwe-798 | A registry password in a Docker client configuration is written into the file |
-| recommended | `tx0/secrets:dropbox-app-secret` | error | security, secrets, cwe-798 | A Dropbox app secret is written into the file |
-| recommended | `tx0/secrets:duo-secret-key` | error | security, secrets, cwe-798 | A Duo secret key is written into the file |
-| recommended | `tx0/secrets:etherscan-api-key` | error | security, secrets, cwe-798 | An Etherscan API key is written into the file |
-| recommended | `tx0/secrets:etsy-api-key` | error | security, secrets, cwe-798 | An Etsy API key is written into the file |
-| recommended | `tx0/secrets:facebook-app-secret` | error | security, secrets, cwe-798 | A Facebook app secret is written into the file |
-| recommended | `tx0/secrets:fastly-api-token` | error | security, secrets, cwe-798 | A Fastly API token is written into the file |
-| recommended | `tx0/secrets:fauna-secret` | error | security, secrets, cwe-798 | A Fauna secret is written into the file |
-| recommended | `tx0/secrets:firebase-database-secret` | error | security, secrets, cwe-798 | A Firebase database secret is written into the file |
-| recommended | `tx0/secrets:freshdesk-api-key` | error | security, secrets, cwe-798 | A Freshdesk API key is written into the file |
-| recommended | `tx0/secrets:ftp-url-password` | error | security, secrets, cwe-798 | A password in an FTP URL is written into the file |
-| recommended | `tx0/secrets:gcp-oauth-refresh-token` | error | security, secrets, cwe-798 | A Google OAuth refresh token is written into the file |
-| recommended | `tx0/secrets:github-client-secret` | error | security, secrets, cwe-798 | A GitHub OAuth client secret is written into the file |
-| recommended | `tx0/secrets:gitlab-legacy-token` | error | security, secrets, cwe-798 | A GitLab token is written into the file |
-| recommended | `tx0/secrets:gocardless-token` | error | security, secrets, cwe-798 | A GoCardless access token is written into the file |
-| recommended | `tx0/secrets:google-client-secret` | error | security, secrets, cwe-798 | A Google OAuth client secret of the legacy kind is written into the file |
-| recommended | `tx0/secrets:grafana-legacy-api-key` | error | security, secrets, cwe-798 | A Grafana API key is written into the file |
-| recommended | `tx0/secrets:here-api-key` | error | security, secrets, cwe-798 | A HERE API key is written into the file |
-| recommended | `tx0/secrets:heroku-legacy-key` | error | security, secrets, cwe-798 | A Heroku API key of the legacy kind is written into the file |
-| recommended | `tx0/secrets:honeycomb-api-key` | error | security, secrets, cwe-798 | A Honeycomb API key is written into the file |
-| recommended | `tx0/secrets:http-url-password` | error | security, secrets, cwe-798 | A password in an HTTP URL is written into the file |
-| recommended | `tx0/secrets:hubspot-api-key` | error | security, secrets, cwe-798 | A HubSpot API key is written into the file |
-| recommended | `tx0/secrets:infura-project-secret` | error | security, secrets, cwe-798 | An Infura project secret is written into the file |
-| recommended | `tx0/secrets:instagram-token` | error | security, secrets, cwe-798 | An Instagram access token is written into the file |
-| recommended | `tx0/secrets:intercom-token` | error | security, secrets, cwe-798 | An Intercom access token is written into the file |
-| recommended | `tx0/secrets:jdbc-password` | error | security, secrets, cwe-798 | A password in a JDBC URL is written into the file |
-| recommended | `tx0/secrets:jenkins-api-token` | error | security, secrets, cwe-798 | A Jenkins API token is written into the file |
-| recommended | `tx0/secrets:jfrog-reference-token` | error | security, secrets, cwe-798 | A JFrog reference token is written into the file |
-| recommended | `tx0/secrets:jira-api-token` | error | security, secrets, cwe-798 | A Jira API token is written into the file |
-| recommended | `tx0/secrets:jumpcloud-api-key` | error | security, secrets, cwe-798 | A JumpCloud API key is written into the file |
-| recommended | `tx0/secrets:jwt` | error | security, secrets, cwe-798 | A JSON Web Token is written into the file |
-| recommended | `tx0/secrets:kaggle-api-key` | error | security, secrets, cwe-798 | A Kaggle API key is written into the file |
-| recommended | `tx0/secrets:launchdarkly-key` | error | security, secrets, cwe-798 | A LaunchDarkly API or SDK key is written into the file |
-| recommended | `tx0/secrets:ldap-url-password` | error | security, secrets, cwe-798 | A password in an LDAP URL is written into the file |
-| recommended | `tx0/secrets:linkedin-client-secret` | error | security, secrets, cwe-798 | A LinkedIn client secret is written into the file |
-| recommended | `tx0/secrets:logdna-ingestion-key` | error | security, secrets, cwe-798 | A Mezmo ingestion key is written into the file |
-| recommended | `tx0/secrets:loggly-token` | error | security, secrets, cwe-798 | A Loggly customer token is written into the file |
-| recommended | `tx0/secrets:mailgun-api-key` | error | security, secrets, cwe-798 | A Mailgun API key is written into the file |
-| recommended | `tx0/secrets:mailgun-key` | error | security, secrets, cwe-798 | A Mailgun private API key is written into the file |
-| recommended | `tx0/secrets:mailjet-secret` | error | security, secrets, cwe-798 | A Mailjet API secret is written into the file |
-| recommended | `tx0/secrets:mandrill-api-key` | error | security, secrets, cwe-798 | A Mandrill API key is written into the file |
-| recommended | `tx0/secrets:mapbox-token` | error | security, secrets, cwe-798 | A Mapbox token is written into the file |
-| recommended | `tx0/secrets:meilisearch-master-key` | error | security, secrets, cwe-798 | A Meilisearch master key is written into the file |
-| recommended | `tx0/secrets:messagebird-api-key` | error | security, secrets, cwe-798 | A MessageBird API key is written into the file |
-| recommended | `tx0/secrets:mistral-api-key` | error | security, secrets, cwe-798 | A Mistral API key is written into the file |
-| recommended | `tx0/secrets:mixpanel-secret` | error | security, secrets, cwe-798 | A Mixpanel API secret is written into the file |
-| recommended | `tx0/secrets:mollie-api-key` | error | security, secrets, cwe-798 | A Mollie API key is written into the file |
-| recommended | `tx0/secrets:mongodb-url-password` | error | security, secrets, cwe-798 | A password in a MongoDB URL is written into the file |
-| recommended | `tx0/secrets:mqtt-url-password` | error | security, secrets, cwe-798 | A password in an MQTT URL is written into the file |
-| recommended | `tx0/secrets:mysql-url-password` | error | security, secrets, cwe-798 | A password in a MySQL URL is written into the file |
-| recommended | `tx0/secrets:nats-url-password` | error | security, secrets, cwe-798 | A password in a NATS URL is written into the file |
-| recommended | `tx0/secrets:netlify-token` | error | security, secrets, cwe-798 | A Netlify personal access token is written into the file |
-| recommended | `tx0/secrets:netrc-password` | error | security, secrets, cwe-798 | A password in a netrc entry is written into the file |
-| recommended | `tx0/secrets:newrelic-license-key` | error | security, secrets, cwe-798 | A New Relic license key is written into the file |
-| recommended | `tx0/secrets:nomad-token` | error | security, secrets, cwe-798 | A Nomad ACL token is written into the file |
-| recommended | `tx0/secrets:npm-legacy-token` | error | security, secrets, cwe-798 | A npm token is written into the file |
-| recommended | `tx0/secrets:npm-registry-auth` | error | security, secrets, cwe-798 | A npm registry credential is written into the file |
-| recommended | `tx0/secrets:nuget-api-key` | error | security, secrets, cwe-798 | A NuGet API key is written into the file |
-| recommended | `tx0/secrets:octopus-api-key` | error | security, secrets, cwe-798 | An Octopus Deploy API key is written into the file |
-| recommended | `tx0/secrets:okta-api-token` | error | security, secrets, cwe-798 | An Okta API token in an authorization header is written into the file |
-| recommended | `tx0/secrets:okta-token` | error | security, secrets, cwe-798 | An Okta API token assigned to a name is written into the file |
-| recommended | `tx0/secrets:onelogin-client-secret` | error | security, secrets, cwe-798 | An OneLogin client secret is written into the file |
-| recommended | `tx0/secrets:openweather-api-key` | error | security, secrets, cwe-798 | An OpenWeather API key is written into the file |
-| recommended | `tx0/secrets:opsgenie-api-key` | error | security, secrets, cwe-798 | An Opsgenie API key is written into the file |
-| recommended | `tx0/secrets:oracle-url-password` | error | security, secrets, cwe-798 | A password in an Oracle URL is written into the file |
-| recommended | `tx0/secrets:pagerduty-api-key` | error | security, secrets, cwe-798 | A PagerDuty API key is written into the file |
-| recommended | `tx0/secrets:paypal-client-secret` | error | security, secrets, cwe-798 | A PayPal client secret is written into the file |
-| recommended | `tx0/secrets:plaid-sandbox-token` | error | security, secrets, cwe-798 | A Plaid sandbox access token is written into the file |
-| recommended | `tx0/secrets:plivo-auth-token` | error | security, secrets, cwe-798 | A Plivo auth token is written into the file |
-| recommended | `tx0/secrets:postgres-url-password` | error | security, secrets, cwe-798 | A password in a PostgreSQL URL is written into the file |
-| recommended | `tx0/secrets:postmark-token` | error | security, secrets, cwe-798 | A Postmark server token is written into the file |
-| recommended | `tx0/secrets:private-key-encrypted` | error | security, secrets, cwe-321 | A passphrase-protected private key is written into the file |
-| recommended | `tx0/secrets:pubnub-secret-key` | error | security, secrets, cwe-798 | A PubNub secret key is written into the file |
-| recommended | `tx0/secrets:pusher-secret` | error | security, secrets, cwe-798 | A Pusher app secret is written into the file |
-| recommended | `tx0/secrets:quickbooks-client-secret` | error | security, secrets, cwe-798 | A QuickBooks client secret is written into the file |
-| recommended | `tx0/secrets:razorpay-test-key` | error | security, secrets, cwe-798 | A Razorpay test key is written into the file |
-| recommended | `tx0/secrets:recurly-api-key` | error | security, secrets, cwe-798 | A Recurly API key is written into the file |
-| recommended | `tx0/secrets:reddit-client-secret` | error | security, secrets, cwe-798 | A Reddit client secret is written into the file |
-| recommended | `tx0/secrets:redis-url-password` | error | security, secrets, cwe-798 | A password in a Redis URL is written into the file |
-| recommended | `tx0/secrets:resend-api-key` | error | security, secrets, cwe-798 | A Resend API key is written into the file |
-| recommended | `tx0/secrets:rollbar-token` | error | security, secrets, cwe-798 | A Rollbar access token is written into the file |
-| recommended | `tx0/secrets:salesforce-security-token` | error | security, secrets, cwe-798 | A Salesforce security token is written into the file |
-| recommended | `tx0/secrets:sanity-token` | error | security, secrets, cwe-798 | A Sanity API token is written into the file |
-| recommended | `tx0/secrets:scaleway-access-key` | error | security, secrets, cwe-798 | A Scaleway access key is written into the file |
-| recommended | `tx0/secrets:segment-write-key` | error | security, secrets, cwe-798 | A Segment write key is written into the file |
-| recommended | `tx0/secrets:sentry-auth-token` | error | security, secrets, cwe-798 | A Sentry auth token is written into the file |
-| recommended | `tx0/secrets:shopify-legacy-password` | error | security, secrets, cwe-798 | A Shopify private app password is written into the file |
-| recommended | `tx0/secrets:shortcut-api-token` | error | security, secrets, cwe-798 | A Shortcut API token is written into the file |
-| recommended | `tx0/secrets:slack-signing-secret` | error | security, secrets, cwe-798 | A Slack signing secret is written into the file |
-| recommended | `tx0/secrets:smtp-url-password` | error | security, secrets, cwe-798 | A password in an SMTP URL is written into the file |
-| recommended | `tx0/secrets:snowflake-url-password` | error | security, secrets, cwe-798 | A password in a Snowflake URL is written into the file |
-| recommended | `tx0/secrets:snyk-token` | error | security, secrets, cwe-798 | A Snyk API token is written into the file |
-| recommended | `tx0/secrets:sparkpost-api-key` | error | security, secrets, cwe-798 | A SparkPost API key is written into the file |
-| recommended | `tx0/secrets:splunk-hec-token` | error | security, secrets, cwe-798 | A Splunk HTTP event collector token is written into the file |
-| recommended | `tx0/secrets:spotify-client-secret` | error | security, secrets, cwe-798 | A Spotify client secret is written into the file |
-| recommended | `tx0/secrets:sqlserver-url-password` | error | security, secrets, cwe-798 | A password in a SQL Server URL is written into the file |
-| recommended | `tx0/secrets:storyblok-token` | error | security, secrets, cwe-798 | A Storyblok access token is written into the file |
-| recommended | `tx0/secrets:stripe-legacy-key` | error | security, secrets, cwe-798 | A Stripe key is written into the file |
-| recommended | `tx0/secrets:stripe-test-secret-key` | error | security, secrets, cwe-798 | A Stripe test secret key is written into the file |
-| recommended | `tx0/secrets:sumologic-access-key` | error | security, secrets, cwe-798 | A Sumo Logic access key is written into the file |
-| recommended | `tx0/secrets:teams-webhook` | error | security, secrets, cwe-798 | A Microsoft Teams webhook URL is written into the file |
-| recommended | `tx0/secrets:tencent-secret-id` | error | security, secrets, cwe-798 | A Tencent Cloud SecretId is written into the file |
-| recommended | `tx0/secrets:testpypi-token` | error | security, secrets, cwe-798 | A TestPyPI upload token is written into the file |
-| recommended | `tx0/secrets:tmdb-api-key` | error | security, secrets, cwe-798 | A TMDB API key is written into the file |
-| recommended | `tx0/secrets:together-api-key` | error | security, secrets, cwe-798 | A Together AI API key is written into the file |
-| recommended | `tx0/secrets:tomtom-api-key` | error | security, secrets, cwe-798 | A TomTom API key is written into the file |
-| recommended | `tx0/secrets:travis-token` | error | security, secrets, cwe-798 | A Travis CI token is written into the file |
-| recommended | `tx0/secrets:trello-token` | error | security, secrets, cwe-798 | A Trello API key or token is written into the file |
-| recommended | `tx0/secrets:twilio-api-key` | error | security, secrets, cwe-798 | A Twilio API key is written into the file |
-| recommended | `tx0/secrets:twilio-auth-token` | error | security, secrets, cwe-798 | A Twilio auth token is written into the file |
-| recommended | `tx0/secrets:twitch-client-secret` | error | security, secrets, cwe-798 | A Twitch client secret is written into the file |
-| recommended | `tx0/secrets:twitter-api-secret` | error | security, secrets, cwe-798 | An X (Twitter) API secret is written into the file |
-| recommended | `tx0/secrets:typesense-api-key` | error | security, secrets, cwe-798 | A Typesense API key is written into the file |
-| recommended | `tx0/secrets:vimeo-access-token` | error | security, secrets, cwe-798 | A Vimeo access token is written into the file |
-| recommended | `tx0/secrets:vonage-api-secret` | error | security, secrets, cwe-798 | A Vonage API secret is written into the file |
-| recommended | `tx0/secrets:wandb-api-key` | error | security, secrets, cwe-798 | A Weights & Biases API key is written into the file |
-| recommended | `tx0/secrets:woocommerce-key` | error | security, secrets, cwe-798 | A WooCommerce consumer key or secret is written into the file |
-| recommended | `tx0/secrets:yandex-api-key` | error | security, secrets, cwe-798 | A Yandex Cloud API key is written into the file |
-| recommended | `tx0/secrets:yelp-api-key` | error | security, secrets, cwe-798 | A Yelp API key is written into the file |
-| recommended | `tx0/secrets:zendesk-api-token` | error | security, secrets, cwe-798 | A Zendesk API token is written into the file |
-| recommended | `tx0/secrets:zoho-token` | error | security, secrets, cwe-798 | A Zoho OAuth token is written into the file |
-| strict | `tx0/secrets:bearer-token` | warning | security, secrets, cwe-798 | A bearer token in an authorization header is written into the file |
-| strict | `tx0/secrets:hardcoded-api-key` | warning | security, secrets, cwe-798 | An API key is written into the file |
-| strict | `tx0/secrets:hardcoded-password` | warning | security, secrets, cwe-798 | A password is written into the file |
-| strict | `tx0/secrets:hardcoded-private-key` | warning | security, secrets, cwe-798 | A private key value is written into the file |
-| strict | `tx0/secrets:hardcoded-secret` | warning | security, secrets, cwe-798 | A secret is written into the file |
-| strict | `tx0/secrets:hardcoded-token` | warning | security, secrets, cwe-798 | A token is written into the file |
+| default | `tx0/secrets:age-secret-key` | error | security, secrets, cwe-798 | an age secret key is written into the file |
+| default | `tx0/secrets:airtable-token` | error | security, secrets, cwe-798 | an Airtable personal access token is written into the file |
+| default | `tx0/secrets:anthropic-admin-key` | error | security, secrets, cwe-798 | an Anthropic admin key is written into the file |
+| default | `tx0/secrets:anthropic-api-key` | error | security, secrets, cwe-798 | an Anthropic API key is written into the file |
+| default | `tx0/secrets:anthropic-oauth-token` | error | security, secrets, cwe-798 | an Anthropic OAuth token is written into the file |
+| default | `tx0/secrets:atlassian-api-token` | error | security, secrets, cwe-798 | an Atlassian API token is written into the file |
+| default | `tx0/secrets:aws-access-key-id` | error | security, secrets, cwe-798 | an AWS access key ID is written into the file |
+| default | `tx0/secrets:aws-mws-key` | error | security, secrets, cwe-798 | an Amazon Marketplace Web Service key is written into the file |
+| default | `tx0/secrets:aws-session-token` | error | security, secrets, cwe-798 | an AWS session token is written into the file |
+| default | `tx0/secrets:azure-app-config-secret` | error | security, secrets, cwe-798 | an Azure App Configuration connection secret is written into the file |
+| default | `tx0/secrets:azure-client-secret` | error | security, secrets, cwe-798 | a Microsoft Entra client secret is written into the file |
+| default | `tx0/secrets:azure-shared-access-key` | error | security, secrets, cwe-798 | an Azure shared access key is written into the file |
+| default | `tx0/secrets:azure-signalr-key` | error | security, secrets, cwe-798 | an Azure SignalR access key is written into the file |
+| default | `tx0/secrets:azure-storage-key` | error | security, secrets, cwe-798 | an Azure storage account key is written into the file |
+| default | `tx0/secrets:bitbucket-app-password` | error | security, secrets, cwe-798 | a Bitbucket app password is written into the file |
+| default | `tx0/secrets:braintree-access-token` | error | security, secrets, cwe-798 | a Braintree access token is written into the file |
+| default | `tx0/secrets:brevo-api-key` | error | security, secrets, cwe-798 | a Brevo API key is written into the file |
+| default | `tx0/secrets:buildkite-token` | error | security, secrets, cwe-798 | a Buildkite API token is written into the file |
+| default | `tx0/secrets:circleci-token` | error | security, secrets, cwe-798 | a CircleCI personal API token is written into the file |
+| default | `tx0/secrets:clickup-token` | error | security, secrets, cwe-798 | a ClickUp personal token is written into the file |
+| default | `tx0/secrets:clojars-token` | error | security, secrets, cwe-798 | a Clojars deploy token is written into the file |
+| default | `tx0/secrets:cloudinary-url` | error | security, secrets, cwe-798 | a Cloudinary URL with its API secret is written into the file |
+| default | `tx0/secrets:contentful-token` | error | security, secrets, cwe-798 | a Contentful management token is written into the file |
+| default | `tx0/secrets:databricks-token` | error | security, secrets, cwe-798 | a Databricks personal access token is written into the file |
+| default | `tx0/secrets:dbt-cloud-token` | error | security, secrets, cwe-798 | a dbt Cloud token is written into the file |
+| default | `tx0/secrets:defined-networking-key` | error | security, secrets, cwe-798 | a Defined Networking API key is written into the file |
+| default | `tx0/secrets:digitalocean-token` | error | security, secrets, cwe-798 | a DigitalOcean token is written into the file |
+| default | `tx0/secrets:discord-webhook` | error | security, secrets, cwe-798 | a Discord webhook URL is written into the file |
+| default | `tx0/secrets:dockerhub-token` | error | security, secrets, cwe-798 | a Docker Hub access token is written into the file |
+| default | `tx0/secrets:doppler-token` | error | security, secrets, cwe-798 | a Doppler token is written into the file |
+| default | `tx0/secrets:dropbox-token` | error | security, secrets, cwe-798 | a Dropbox access token is written into the file |
+| default | `tx0/secrets:duffel-token` | error | security, secrets, cwe-798 | a Duffel access token is written into the file |
+| default | `tx0/secrets:dynatrace-token` | error | security, secrets, cwe-798 | a Dynatrace API token is written into the file |
+| default | `tx0/secrets:easypost-api-key` | error | security, secrets, cwe-798 | an EasyPost API key is written into the file |
+| default | `tx0/secrets:facebook-access-token` | error | security, secrets, cwe-798 | a Facebook access token is written into the file |
+| default | `tx0/secrets:figma-token` | error | security, secrets, cwe-798 | a Figma personal access token is written into the file |
+| default | `tx0/secrets:firebase-cloud-messaging-key` | error | security, secrets, cwe-798 | a Firebase Cloud Messaging server key is written into the file |
+| default | `tx0/secrets:flutterwave-secret-key` | error | security, secrets, cwe-798 | a Flutterwave secret key is written into the file |
+| default | `tx0/secrets:flyio-token` | error | security, secrets, cwe-798 | a Fly.io access token is written into the file |
+| default | `tx0/secrets:frameio-token` | error | security, secrets, cwe-798 | a Frame.io developer token is written into the file |
+| default | `tx0/secrets:gcp-api-key` | error | security, secrets, cwe-798 | a Google API key is written into the file |
+| default | `tx0/secrets:gcp-oauth-access-token` | error | security, secrets, cwe-798 | a Google OAuth access token is written into the file |
+| default | `tx0/secrets:gcp-oauth-client-secret` | error | security, secrets, cwe-798 | a Google OAuth client secret is written into the file |
+| default | `tx0/secrets:gcp-service-account-key` | error | security, secrets, cwe-798 | a Google Cloud service account key is written into the file |
+| default | `tx0/secrets:github-app-token` | error | security, secrets, cwe-798 | a GitHub app installation token is written into the file |
+| default | `tx0/secrets:github-fine-grained-token` | error | security, secrets, cwe-798 | a GitHub fine-grained access token is written into the file |
+| default | `tx0/secrets:github-oauth-token` | error | security, secrets, cwe-798 | a GitHub OAuth access token is written into the file |
+| default | `tx0/secrets:github-personal-token` | error | security, secrets, cwe-798 | a GitHub personal access token is written into the file |
+| default | `tx0/secrets:github-refresh-token` | error | security, secrets, cwe-798 | a GitHub refresh token is written into the file |
+| default | `tx0/secrets:github-user-token` | error | security, secrets, cwe-798 | a GitHub user-to-server token is written into the file |
+| default | `tx0/secrets:gitlab-agent-token` | error | security, secrets, cwe-798 | a GitLab agent token is written into the file |
+| default | `tx0/secrets:gitlab-deploy-token` | error | security, secrets, cwe-798 | a GitLab deploy token is written into the file |
+| default | `tx0/secrets:gitlab-feed-token` | error | security, secrets, cwe-798 | a GitLab feed token is written into the file |
+| default | `tx0/secrets:gitlab-flag-token` | error | security, secrets, cwe-798 | a GitLab feature flag client token is written into the file |
+| default | `tx0/secrets:gitlab-job-token` | error | security, secrets, cwe-798 | a GitLab CI job token is written into the file |
+| default | `tx0/secrets:gitlab-mail-token` | error | security, secrets, cwe-798 | a GitLab incoming mail token is written into the file |
+| default | `tx0/secrets:gitlab-oauth-secret` | error | security, secrets, cwe-798 | a GitLab OAuth application secret is written into the file |
+| default | `tx0/secrets:gitlab-personal-token` | error | security, secrets, cwe-798 | a GitLab personal access token is written into the file |
+| default | `tx0/secrets:gitlab-runner-registration-token` | error | security, secrets, cwe-798 | a GitLab runner registration token is written into the file |
+| default | `tx0/secrets:gitlab-runner-token` | error | security, secrets, cwe-798 | a GitLab runner authentication token is written into the file |
+| default | `tx0/secrets:gitlab-scim-token` | error | security, secrets, cwe-798 | a GitLab SCIM token is written into the file |
+| default | `tx0/secrets:gitlab-trigger-token` | error | security, secrets, cwe-798 | a GitLab pipeline trigger token is written into the file |
+| default | `tx0/secrets:google-chat-webhook` | error | security, secrets, cwe-798 | a Google Chat webhook URL is written into the file |
+| default | `tx0/secrets:grafana-cloud-token` | error | security, secrets, cwe-798 | a Grafana Cloud token is written into the file |
+| default | `tx0/secrets:grafana-service-account-token` | error | security, secrets, cwe-798 | a Grafana service account token is written into the file |
+| default | `tx0/secrets:groq-api-key` | error | security, secrets, cwe-798 | a Groq API key is written into the file |
+| default | `tx0/secrets:harness-token` | error | security, secrets, cwe-798 | a Harness access token is written into the file |
+| default | `tx0/secrets:heroku-api-key` | error | security, secrets, cwe-798 | a Heroku API key is written into the file |
+| default | `tx0/secrets:hubspot-token` | error | security, secrets, cwe-798 | a HubSpot private app token is written into the file |
+| default | `tx0/secrets:huggingface-token` | error | security, secrets, cwe-798 | a Hugging Face access token is written into the file |
+| default | `tx0/secrets:infracost-api-key` | error | security, secrets, cwe-798 | an Infracost API key is written into the file |
+| default | `tx0/secrets:jfrog-api-key` | error | security, secrets, cwe-798 | a JFrog API key is written into the file |
+| default | `tx0/secrets:langsmith-api-key` | error | security, secrets, cwe-798 | a LangSmith API key is written into the file |
+| default | `tx0/secrets:linear-api-key` | error | security, secrets, cwe-798 | a Linear API key is written into the file |
+| default | `tx0/secrets:linear-oauth-token` | error | security, secrets, cwe-798 | a Linear OAuth token is written into the file |
+| default | `tx0/secrets:mailchimp-api-key` | error | security, secrets, cwe-798 | a Mailchimp API key is written into the file |
+| default | `tx0/secrets:mapbox-secret-token` | error | security, secrets, cwe-798 | a Mapbox secret token is written into the file |
+| default | `tx0/secrets:neon-api-key` | error | security, secrets, cwe-798 | a Neon API key is written into the file |
+| default | `tx0/secrets:newrelic-insert-key` | error | security, secrets, cwe-798 | a New Relic insert key is written into the file |
+| default | `tx0/secrets:newrelic-user-key` | error | security, secrets, cwe-798 | a New Relic user API key is written into the file |
+| default | `tx0/secrets:notion-token` | error | security, secrets, cwe-798 | a Notion integration token is written into the file |
+| default | `tx0/secrets:npm-token` | error | security, secrets, cwe-798 | a npm access token is written into the file |
+| default | `tx0/secrets:onepassword-service-token` | error | security, secrets, cwe-798 | a 1Password service account token is written into the file |
+| default | `tx0/secrets:openai-api-key` | error | security, secrets, cwe-798 | an OpenAI API key is written into the file |
+| default | `tx0/secrets:perplexity-api-key` | error | security, secrets, cwe-798 | a Perplexity API key is written into the file |
+| default | `tx0/secrets:pinecone-api-key` | error | security, secrets, cwe-798 | a Pinecone API key is written into the file |
+| default | `tx0/secrets:plaid-access-token` | error | security, secrets, cwe-798 | a Plaid access token is written into the file |
+| default | `tx0/secrets:planetscale-password` | error | security, secrets, cwe-798 | a PlanetScale database password is written into the file |
+| default | `tx0/secrets:planetscale-token` | error | security, secrets, cwe-798 | a PlanetScale service token is written into the file |
+| default | `tx0/secrets:postman-api-key` | error | security, secrets, cwe-798 | a Postman API key is written into the file |
+| default | `tx0/secrets:prefect-api-key` | error | security, secrets, cwe-798 | a Prefect API key is written into the file |
+| default | `tx0/secrets:private-key-base64` | error | security, secrets, cwe-321 | a base64-encoded private key is written into the file |
+| default | `tx0/secrets:private-key-dsa` | error | security, secrets, cwe-321 | a DSA private key is written into the file |
+| default | `tx0/secrets:private-key-ec` | error | security, secrets, cwe-321 | an EC private key is written into the file |
+| default | `tx0/secrets:private-key-openssh` | error | security, secrets, cwe-321 | an OpenSSH private key is written into the file |
+| default | `tx0/secrets:private-key-pgp` | error | security, secrets, cwe-321 | a PGP private key block is written into the file |
+| default | `tx0/secrets:private-key-pkcs8` | error | security, secrets, cwe-321 | a PKCS #8 private key is written into the file |
+| default | `tx0/secrets:private-key-putty` | error | security, secrets, cwe-321 | a PuTTY private key is written into the file |
+| default | `tx0/secrets:private-key-rsa` | error | security, secrets, cwe-321 | an RSA private key is written into the file |
+| default | `tx0/secrets:private-key-ssh2` | error | security, secrets, cwe-321 | an SSH2 private key is written into the file |
+| default | `tx0/secrets:pulumi-token` | error | security, secrets, cwe-798 | a Pulumi access token is written into the file |
+| default | `tx0/secrets:pypi-token` | error | security, secrets, cwe-798 | a PyPI upload token is written into the file |
+| default | `tx0/secrets:razorpay-live-key` | error | security, secrets, cwe-798 | a Razorpay live key is written into the file |
+| default | `tx0/secrets:readme-api-key` | error | security, secrets, cwe-798 | a ReadMe API key is written into the file |
+| default | `tx0/secrets:render-api-key` | error | security, secrets, cwe-798 | a Render API key is written into the file |
+| default | `tx0/secrets:replicate-token` | error | security, secrets, cwe-798 | a Replicate API token is written into the file |
+| default | `tx0/secrets:rubygems-api-key` | error | security, secrets, cwe-798 | a RubyGems API key is written into the file |
+| default | `tx0/secrets:scalingo-token` | error | security, secrets, cwe-798 | a Scalingo API token is written into the file |
+| default | `tx0/secrets:sendgrid-api-key` | error | security, secrets, cwe-798 | a SendGrid API key is written into the file |
+| default | `tx0/secrets:sentry-org-token` | error | security, secrets, cwe-798 | a Sentry organization token is written into the file |
+| default | `tx0/secrets:sentry-user-token` | error | security, secrets, cwe-798 | a Sentry user token is written into the file |
+| default | `tx0/secrets:shippo-token` | error | security, secrets, cwe-798 | a Shippo API token is written into the file |
+| default | `tx0/secrets:shopify-access-token` | error | security, secrets, cwe-798 | a Shopify access token is written into the file |
+| default | `tx0/secrets:shopify-shared-secret` | error | security, secrets, cwe-798 | a Shopify shared secret is written into the file |
+| default | `tx0/secrets:slack-app-token` | error | security, secrets, cwe-798 | a Slack app-level token is written into the file |
+| default | `tx0/secrets:slack-bot-token` | error | security, secrets, cwe-798 | a Slack bot token is written into the file |
+| default | `tx0/secrets:slack-config-token` | error | security, secrets, cwe-798 | a Slack configuration token is written into the file |
+| default | `tx0/secrets:slack-legacy-token` | error | security, secrets, cwe-798 | a Slack legacy workspace token is written into the file |
+| default | `tx0/secrets:slack-refresh-token` | error | security, secrets, cwe-798 | a Slack refresh token is written into the file |
+| default | `tx0/secrets:slack-user-token` | error | security, secrets, cwe-798 | a Slack user token is written into the file |
+| default | `tx0/secrets:slack-webhook` | error | security, secrets, cwe-798 | a Slack incoming webhook URL is written into the file |
+| default | `tx0/secrets:slack-workflow-webhook` | error | security, secrets, cwe-798 | a Slack workflow webhook URL is written into the file |
+| default | `tx0/secrets:sourcegraph-token` | error | security, secrets, cwe-798 | a Sourcegraph access token is written into the file |
+| default | `tx0/secrets:square-access-token` | error | security, secrets, cwe-798 | a Square access token is written into the file |
+| default | `tx0/secrets:square-legacy-token` | error | security, secrets, cwe-798 | a Square legacy access token is written into the file |
+| default | `tx0/secrets:square-oauth-secret` | error | security, secrets, cwe-798 | a Square OAuth secret is written into the file |
+| default | `tx0/secrets:stripe-live-restricted-key` | error | security, secrets, cwe-798 | a Stripe live restricted key is written into the file |
+| default | `tx0/secrets:stripe-live-secret-key` | error | security, secrets, cwe-798 | a Stripe live secret key is written into the file |
+| default | `tx0/secrets:stripe-webhook-secret` | error | security, secrets, cwe-798 | a Stripe webhook signing secret is written into the file |
+| default | `tx0/secrets:supabase-secret-key` | error | security, secrets, cwe-798 | a Supabase secret API key is written into the file |
+| default | `tx0/secrets:supabase-token` | error | security, secrets, cwe-798 | a Supabase access token is written into the file |
+| default | `tx0/secrets:tailscale-key` | error | security, secrets, cwe-798 | a Tailscale key is written into the file |
+| default | `tx0/secrets:tavily-api-key` | error | security, secrets, cwe-798 | a Tavily API key is written into the file |
+| default | `tx0/secrets:teamcity-token` | error | security, secrets, cwe-798 | a TeamCity access token is written into the file |
+| default | `tx0/secrets:telegram-bot-token` | error | security, secrets, cwe-798 | a Telegram bot token is written into the file |
+| default | `tx0/secrets:terraform-cloud-token` | error | security, secrets, cwe-798 | a Terraform Cloud API token is written into the file |
+| default | `tx0/secrets:twitter-bearer-token` | error | security, secrets, cwe-798 | an X (Twitter) bearer token is written into the file |
+| default | `tx0/secrets:typeform-token` | error | security, secrets, cwe-798 | a Typeform personal token is written into the file |
+| default | `tx0/secrets:vault-batch-token` | error | security, secrets, cwe-798 | a HashiCorp Vault batch token is written into the file |
+| default | `tx0/secrets:vault-service-token` | error | security, secrets, cwe-798 | a HashiCorp Vault service token is written into the file |
+| default | `tx0/secrets:xai-api-key` | error | security, secrets, cwe-798 | a xAI API key is written into the file |
+| recommended | `tx0/secrets:adobe-client-secret` | error | security, secrets, cwe-798 | an Adobe client secret is written into the file |
+| recommended | `tx0/secrets:adyen-api-key` | error | security, secrets, cwe-798 | an Adyen API key is written into the file |
+| recommended | `tx0/secrets:agora-certificate` | error | security, secrets, cwe-798 | an Agora app certificate is written into the file |
+| recommended | `tx0/secrets:akamai-client-token` | error | security, secrets, cwe-798 | an Akamai EdgeGrid credential is written into the file |
+| recommended | `tx0/secrets:alchemy-api-key` | error | security, secrets, cwe-798 | an Alchemy API key is written into the file |
+| recommended | `tx0/secrets:algolia-admin-key` | error | security, secrets, cwe-798 | an Algolia admin API key is written into the file |
+| recommended | `tx0/secrets:alibaba-access-key-id` | error | security, secrets, cwe-798 | an Alibaba Cloud AccessKey ID is written into the file |
+| recommended | `tx0/secrets:amplitude-api-key` | error | security, secrets, cwe-798 | an Amplitude API key is written into the file |
+| recommended | `tx0/secrets:amqp-url-password` | error | security, secrets, cwe-798 | a password in an AMQP URL is written into the file |
+| recommended | `tx0/secrets:artifactory-api-key` | error | security, secrets, cwe-798 | an Artifactory API key is written into the file |
+| recommended | `tx0/secrets:asana-token` | error | security, secrets, cwe-798 | an Asana personal access token is written into the file |
+| recommended | `tx0/secrets:assemblyai-api-key` | error | security, secrets, cwe-798 | an AssemblyAI API key is written into the file |
+| recommended | `tx0/secrets:auth0-client-secret` | error | security, secrets, cwe-798 | an Auth0 client secret is written into the file |
+| recommended | `tx0/secrets:aws-secret-access-key` | error | security, secrets, cwe-798 | an AWS secret access key is written into the file |
+| recommended | `tx0/secrets:aws-temporary-access-key-id` | error | security, secrets, cwe-798 | an AWS temporary access key ID is written into the file |
+| recommended | `tx0/secrets:azure-container-registry-password` | error | security, secrets, cwe-798 | an Azure Container Registry password is written into the file |
+| recommended | `tx0/secrets:azure-devops-token` | error | security, secrets, cwe-798 | an Azure DevOps personal access token is written into the file |
+| recommended | `tx0/secrets:azure-openai-api-key` | error | security, secrets, cwe-798 | an Azure OpenAI API key is written into the file |
+| recommended | `tx0/secrets:azure-sas-token` | error | security, secrets, cwe-798 | an Azure shared access signature is written into the file |
+| recommended | `tx0/secrets:azure-search-admin-key` | error | security, secrets, cwe-798 | an Azure AI Search admin key is written into the file |
+| recommended | `tx0/secrets:basic-auth-header` | error | security, secrets, cwe-798 | a password in a basic authentication header is written into the file |
+| recommended | `tx0/secrets:binance-api-secret` | error | security, secrets, cwe-798 | a Binance API secret is written into the file |
+| recommended | `tx0/secrets:bing-maps-key` | error | security, secrets, cwe-798 | a Bing Maps key is written into the file |
+| recommended | `tx0/secrets:bitbucket-client-secret` | error | security, secrets, cwe-798 | a Bitbucket client secret is written into the file |
+| recommended | `tx0/secrets:bitly-token` | error | security, secrets, cwe-798 | a Bitly access token is written into the file |
+| recommended | `tx0/secrets:box-client-secret` | error | security, secrets, cwe-798 | a Box client secret is written into the file |
+| recommended | `tx0/secrets:braintree-sandbox-token` | error | security, secrets, cwe-798 | a Braintree sandbox access token is written into the file |
+| recommended | `tx0/secrets:braze-api-key` | error | security, secrets, cwe-798 | a Braze API key is written into the file |
+| recommended | `tx0/secrets:bugsnag-api-key` | error | security, secrets, cwe-798 | a Bugsnag API key is written into the file |
+| recommended | `tx0/secrets:clickhouse-url-password` | error | security, secrets, cwe-798 | a password in a ClickHouse URL is written into the file |
+| recommended | `tx0/secrets:cloudflare-api-token` | error | security, secrets, cwe-798 | a Cloudflare API token is written into the file |
+| recommended | `tx0/secrets:cloudflare-origin-ca-key` | error | security, secrets, cwe-798 | a Cloudflare origin CA key is written into the file |
+| recommended | `tx0/secrets:cloudinary-api-secret` | error | security, secrets, cwe-798 | a Cloudinary API secret is written into the file |
+| recommended | `tx0/secrets:codecov-token` | error | security, secrets, cwe-798 | a Codecov upload token is written into the file |
+| recommended | `tx0/secrets:cohere-api-key` | error | security, secrets, cwe-798 | a Cohere API key is written into the file |
+| recommended | `tx0/secrets:connection-string-password` | error | security, secrets, cwe-798 | a password in a connection string is written into the file |
+| recommended | `tx0/secrets:consul-token` | error | security, secrets, cwe-798 | a Consul ACL token is written into the file |
+| recommended | `tx0/secrets:contentful-delivery-token` | error | security, secrets, cwe-798 | a Contentful delivery token is written into the file |
+| recommended | `tx0/secrets:cratesio-token` | error | security, secrets, cwe-798 | a crates.io API token is written into the file |
+| recommended | `tx0/secrets:datadog-api-key` | error | security, secrets, cwe-798 | a Datadog API key is written into the file |
+| recommended | `tx0/secrets:datadog-app-key` | error | security, secrets, cwe-798 | a Datadog application key is written into the file |
+| recommended | `tx0/secrets:datocms-token` | error | security, secrets, cwe-798 | a DatoCMS API token is written into the file |
+| recommended | `tx0/secrets:deepgram-api-key` | error | security, secrets, cwe-798 | a Deepgram API key is written into the file |
+| recommended | `tx0/secrets:deepseek-api-key` | error | security, secrets, cwe-798 | a DeepSeek API key is written into the file |
+| recommended | `tx0/secrets:discord-bot-token` | error | security, secrets, cwe-798 | a Discord bot token is written into the file |
+| recommended | `tx0/secrets:docker-registry-auth` | error | security, secrets, cwe-798 | a registry password in a Docker client configuration is written into the file |
+| recommended | `tx0/secrets:dropbox-app-secret` | error | security, secrets, cwe-798 | a Dropbox app secret is written into the file |
+| recommended | `tx0/secrets:duo-secret-key` | error | security, secrets, cwe-798 | a Duo secret key is written into the file |
+| recommended | `tx0/secrets:etherscan-api-key` | error | security, secrets, cwe-798 | an Etherscan API key is written into the file |
+| recommended | `tx0/secrets:etsy-api-key` | error | security, secrets, cwe-798 | an Etsy API key is written into the file |
+| recommended | `tx0/secrets:facebook-app-secret` | error | security, secrets, cwe-798 | a Facebook app secret is written into the file |
+| recommended | `tx0/secrets:fastly-api-token` | error | security, secrets, cwe-798 | a Fastly API token is written into the file |
+| recommended | `tx0/secrets:fauna-secret` | error | security, secrets, cwe-798 | a Fauna secret is written into the file |
+| recommended | `tx0/secrets:firebase-database-secret` | error | security, secrets, cwe-798 | a Firebase database secret is written into the file |
+| recommended | `tx0/secrets:freshdesk-api-key` | error | security, secrets, cwe-798 | a Freshdesk API key is written into the file |
+| recommended | `tx0/secrets:ftp-url-password` | error | security, secrets, cwe-798 | a password in an FTP URL is written into the file |
+| recommended | `tx0/secrets:gcp-oauth-refresh-token` | error | security, secrets, cwe-798 | a Google OAuth refresh token is written into the file |
+| recommended | `tx0/secrets:github-client-secret` | error | security, secrets, cwe-798 | a GitHub OAuth client secret is written into the file |
+| recommended | `tx0/secrets:gitlab-legacy-token` | error | security, secrets, cwe-798 | a GitLab token is written into the file |
+| recommended | `tx0/secrets:gocardless-token` | error | security, secrets, cwe-798 | a GoCardless access token is written into the file |
+| recommended | `tx0/secrets:google-client-secret` | error | security, secrets, cwe-798 | a Google OAuth client secret of the legacy kind is written into the file |
+| recommended | `tx0/secrets:grafana-legacy-api-key` | error | security, secrets, cwe-798 | a Grafana API key is written into the file |
+| recommended | `tx0/secrets:here-api-key` | error | security, secrets, cwe-798 | a HERE API key is written into the file |
+| recommended | `tx0/secrets:heroku-legacy-key` | error | security, secrets, cwe-798 | a Heroku API key of the legacy kind is written into the file |
+| recommended | `tx0/secrets:honeycomb-api-key` | error | security, secrets, cwe-798 | a Honeycomb API key is written into the file |
+| recommended | `tx0/secrets:http-url-password` | error | security, secrets, cwe-798 | a password in an HTTP URL is written into the file |
+| recommended | `tx0/secrets:hubspot-api-key` | error | security, secrets, cwe-798 | a HubSpot API key is written into the file |
+| recommended | `tx0/secrets:infura-project-secret` | error | security, secrets, cwe-798 | an Infura project secret is written into the file |
+| recommended | `tx0/secrets:instagram-token` | error | security, secrets, cwe-798 | an Instagram access token is written into the file |
+| recommended | `tx0/secrets:intercom-token` | error | security, secrets, cwe-798 | an Intercom access token is written into the file |
+| recommended | `tx0/secrets:jdbc-password` | error | security, secrets, cwe-798 | a password in a JDBC URL is written into the file |
+| recommended | `tx0/secrets:jenkins-api-token` | error | security, secrets, cwe-798 | a Jenkins API token is written into the file |
+| recommended | `tx0/secrets:jfrog-reference-token` | error | security, secrets, cwe-798 | a JFrog reference token is written into the file |
+| recommended | `tx0/secrets:jira-api-token` | error | security, secrets, cwe-798 | a Jira API token is written into the file |
+| recommended | `tx0/secrets:jumpcloud-api-key` | error | security, secrets, cwe-798 | a JumpCloud API key is written into the file |
+| recommended | `tx0/secrets:jwt` | error | security, secrets, cwe-798 | a JSON Web Token is written into the file |
+| recommended | `tx0/secrets:kaggle-api-key` | error | security, secrets, cwe-798 | a Kaggle API key is written into the file |
+| recommended | `tx0/secrets:launchdarkly-key` | error | security, secrets, cwe-798 | a LaunchDarkly API or SDK key is written into the file |
+| recommended | `tx0/secrets:ldap-url-password` | error | security, secrets, cwe-798 | a password in an LDAP URL is written into the file |
+| recommended | `tx0/secrets:linkedin-client-secret` | error | security, secrets, cwe-798 | a LinkedIn client secret is written into the file |
+| recommended | `tx0/secrets:logdna-ingestion-key` | error | security, secrets, cwe-798 | a Mezmo ingestion key is written into the file |
+| recommended | `tx0/secrets:loggly-token` | error | security, secrets, cwe-798 | a Loggly customer token is written into the file |
+| recommended | `tx0/secrets:mailgun-api-key` | error | security, secrets, cwe-798 | a Mailgun API key is written into the file |
+| recommended | `tx0/secrets:mailgun-key` | error | security, secrets, cwe-798 | a Mailgun private API key is written into the file |
+| recommended | `tx0/secrets:mailjet-secret` | error | security, secrets, cwe-798 | a Mailjet API secret is written into the file |
+| recommended | `tx0/secrets:mandrill-api-key` | error | security, secrets, cwe-798 | a Mandrill API key is written into the file |
+| recommended | `tx0/secrets:mapbox-token` | error | security, secrets, cwe-798 | a Mapbox token is written into the file |
+| recommended | `tx0/secrets:meilisearch-master-key` | error | security, secrets, cwe-798 | a Meilisearch master key is written into the file |
+| recommended | `tx0/secrets:messagebird-api-key` | error | security, secrets, cwe-798 | a MessageBird API key is written into the file |
+| recommended | `tx0/secrets:mistral-api-key` | error | security, secrets, cwe-798 | a Mistral API key is written into the file |
+| recommended | `tx0/secrets:mixpanel-secret` | error | security, secrets, cwe-798 | a Mixpanel API secret is written into the file |
+| recommended | `tx0/secrets:mollie-api-key` | error | security, secrets, cwe-798 | a Mollie API key is written into the file |
+| recommended | `tx0/secrets:mongodb-url-password` | error | security, secrets, cwe-798 | a password in a MongoDB URL is written into the file |
+| recommended | `tx0/secrets:mqtt-url-password` | error | security, secrets, cwe-798 | a password in an MQTT URL is written into the file |
+| recommended | `tx0/secrets:mysql-url-password` | error | security, secrets, cwe-798 | a password in a MySQL URL is written into the file |
+| recommended | `tx0/secrets:nats-url-password` | error | security, secrets, cwe-798 | a password in a NATS URL is written into the file |
+| recommended | `tx0/secrets:netlify-token` | error | security, secrets, cwe-798 | a Netlify personal access token is written into the file |
+| recommended | `tx0/secrets:netrc-password` | error | security, secrets, cwe-798 | a password in a netrc entry is written into the file |
+| recommended | `tx0/secrets:newrelic-license-key` | error | security, secrets, cwe-798 | a New Relic license key is written into the file |
+| recommended | `tx0/secrets:nomad-token` | error | security, secrets, cwe-798 | a Nomad ACL token is written into the file |
+| recommended | `tx0/secrets:npm-legacy-token` | error | security, secrets, cwe-798 | a npm token is written into the file |
+| recommended | `tx0/secrets:npm-registry-auth` | error | security, secrets, cwe-798 | a npm registry credential is written into the file |
+| recommended | `tx0/secrets:nuget-api-key` | error | security, secrets, cwe-798 | a NuGet API key is written into the file |
+| recommended | `tx0/secrets:octopus-api-key` | error | security, secrets, cwe-798 | an Octopus Deploy API key is written into the file |
+| recommended | `tx0/secrets:okta-api-token` | error | security, secrets, cwe-798 | an Okta API token in an authorization header is written into the file |
+| recommended | `tx0/secrets:okta-token` | error | security, secrets, cwe-798 | an Okta API token assigned to a name is written into the file |
+| recommended | `tx0/secrets:onelogin-client-secret` | error | security, secrets, cwe-798 | an OneLogin client secret is written into the file |
+| recommended | `tx0/secrets:openweather-api-key` | error | security, secrets, cwe-798 | an OpenWeather API key is written into the file |
+| recommended | `tx0/secrets:opsgenie-api-key` | error | security, secrets, cwe-798 | an Opsgenie API key is written into the file |
+| recommended | `tx0/secrets:oracle-url-password` | error | security, secrets, cwe-798 | a password in an Oracle URL is written into the file |
+| recommended | `tx0/secrets:pagerduty-api-key` | error | security, secrets, cwe-798 | a PagerDuty API key is written into the file |
+| recommended | `tx0/secrets:paypal-client-secret` | error | security, secrets, cwe-798 | a PayPal client secret is written into the file |
+| recommended | `tx0/secrets:plaid-sandbox-token` | error | security, secrets, cwe-798 | a Plaid sandbox access token is written into the file |
+| recommended | `tx0/secrets:plivo-auth-token` | error | security, secrets, cwe-798 | a Plivo auth token is written into the file |
+| recommended | `tx0/secrets:postgres-url-password` | error | security, secrets, cwe-798 | a password in a PostgreSQL URL is written into the file |
+| recommended | `tx0/secrets:postmark-token` | error | security, secrets, cwe-798 | a Postmark server token is written into the file |
+| recommended | `tx0/secrets:private-key-encrypted` | error | security, secrets, cwe-321 | a passphrase-protected private key is written into the file |
+| recommended | `tx0/secrets:pubnub-secret-key` | error | security, secrets, cwe-798 | a PubNub secret key is written into the file |
+| recommended | `tx0/secrets:pusher-secret` | error | security, secrets, cwe-798 | a Pusher app secret is written into the file |
+| recommended | `tx0/secrets:quickbooks-client-secret` | error | security, secrets, cwe-798 | a QuickBooks client secret is written into the file |
+| recommended | `tx0/secrets:razorpay-test-key` | error | security, secrets, cwe-798 | a Razorpay test key is written into the file |
+| recommended | `tx0/secrets:recurly-api-key` | error | security, secrets, cwe-798 | a Recurly API key is written into the file |
+| recommended | `tx0/secrets:reddit-client-secret` | error | security, secrets, cwe-798 | a Reddit client secret is written into the file |
+| recommended | `tx0/secrets:redis-url-password` | error | security, secrets, cwe-798 | a password in a Redis URL is written into the file |
+| recommended | `tx0/secrets:resend-api-key` | error | security, secrets, cwe-798 | a Resend API key is written into the file |
+| recommended | `tx0/secrets:rollbar-token` | error | security, secrets, cwe-798 | a Rollbar access token is written into the file |
+| recommended | `tx0/secrets:salesforce-security-token` | error | security, secrets, cwe-798 | a Salesforce security token is written into the file |
+| recommended | `tx0/secrets:sanity-token` | error | security, secrets, cwe-798 | a Sanity API token is written into the file |
+| recommended | `tx0/secrets:scaleway-access-key` | error | security, secrets, cwe-798 | a Scaleway access key is written into the file |
+| recommended | `tx0/secrets:segment-write-key` | error | security, secrets, cwe-798 | a Segment write key is written into the file |
+| recommended | `tx0/secrets:sentry-auth-token` | error | security, secrets, cwe-798 | a Sentry auth token is written into the file |
+| recommended | `tx0/secrets:shopify-legacy-password` | error | security, secrets, cwe-798 | a Shopify private app password is written into the file |
+| recommended | `tx0/secrets:shortcut-api-token` | error | security, secrets, cwe-798 | a Shortcut API token is written into the file |
+| recommended | `tx0/secrets:slack-signing-secret` | error | security, secrets, cwe-798 | a Slack signing secret is written into the file |
+| recommended | `tx0/secrets:smtp-url-password` | error | security, secrets, cwe-798 | a password in an SMTP URL is written into the file |
+| recommended | `tx0/secrets:snowflake-url-password` | error | security, secrets, cwe-798 | a password in a Snowflake URL is written into the file |
+| recommended | `tx0/secrets:snyk-token` | error | security, secrets, cwe-798 | a Snyk API token is written into the file |
+| recommended | `tx0/secrets:sparkpost-api-key` | error | security, secrets, cwe-798 | a SparkPost API key is written into the file |
+| recommended | `tx0/secrets:splunk-hec-token` | error | security, secrets, cwe-798 | a Splunk HTTP event collector token is written into the file |
+| recommended | `tx0/secrets:spotify-client-secret` | error | security, secrets, cwe-798 | a Spotify client secret is written into the file |
+| recommended | `tx0/secrets:sqlserver-url-password` | error | security, secrets, cwe-798 | a password in a SQL Server URL is written into the file |
+| recommended | `tx0/secrets:storyblok-token` | error | security, secrets, cwe-798 | a Storyblok access token is written into the file |
+| recommended | `tx0/secrets:stripe-legacy-key` | error | security, secrets, cwe-798 | a Stripe key is written into the file |
+| recommended | `tx0/secrets:stripe-test-secret-key` | error | security, secrets, cwe-798 | a Stripe test secret key is written into the file |
+| recommended | `tx0/secrets:sumologic-access-key` | error | security, secrets, cwe-798 | a Sumo Logic access key is written into the file |
+| recommended | `tx0/secrets:teams-webhook` | error | security, secrets, cwe-798 | a Microsoft Teams webhook URL is written into the file |
+| recommended | `tx0/secrets:tencent-secret-id` | error | security, secrets, cwe-798 | a Tencent Cloud SecretId is written into the file |
+| recommended | `tx0/secrets:testpypi-token` | error | security, secrets, cwe-798 | a TestPyPI upload token is written into the file |
+| recommended | `tx0/secrets:tmdb-api-key` | error | security, secrets, cwe-798 | a TMDB API key is written into the file |
+| recommended | `tx0/secrets:together-api-key` | error | security, secrets, cwe-798 | a Together AI API key is written into the file |
+| recommended | `tx0/secrets:tomtom-api-key` | error | security, secrets, cwe-798 | a TomTom API key is written into the file |
+| recommended | `tx0/secrets:travis-token` | error | security, secrets, cwe-798 | a Travis CI token is written into the file |
+| recommended | `tx0/secrets:trello-token` | error | security, secrets, cwe-798 | a Trello API key or token is written into the file |
+| recommended | `tx0/secrets:twilio-api-key` | error | security, secrets, cwe-798 | a Twilio API key is written into the file |
+| recommended | `tx0/secrets:twilio-auth-token` | error | security, secrets, cwe-798 | a Twilio auth token is written into the file |
+| recommended | `tx0/secrets:twitch-client-secret` | error | security, secrets, cwe-798 | a Twitch client secret is written into the file |
+| recommended | `tx0/secrets:twitter-api-secret` | error | security, secrets, cwe-798 | an X (Twitter) API secret is written into the file |
+| recommended | `tx0/secrets:typesense-api-key` | error | security, secrets, cwe-798 | a Typesense API key is written into the file |
+| recommended | `tx0/secrets:vimeo-access-token` | error | security, secrets, cwe-798 | a Vimeo access token is written into the file |
+| recommended | `tx0/secrets:vonage-api-secret` | error | security, secrets, cwe-798 | a Vonage API secret is written into the file |
+| recommended | `tx0/secrets:wandb-api-key` | error | security, secrets, cwe-798 | a Weights & Biases API key is written into the file |
+| recommended | `tx0/secrets:woocommerce-key` | error | security, secrets, cwe-798 | a WooCommerce consumer key or secret is written into the file |
+| recommended | `tx0/secrets:yandex-api-key` | error | security, secrets, cwe-798 | a Yandex Cloud API key is written into the file |
+| recommended | `tx0/secrets:yelp-api-key` | error | security, secrets, cwe-798 | a Yelp API key is written into the file |
+| recommended | `tx0/secrets:zendesk-api-token` | error | security, secrets, cwe-798 | a Zendesk API token is written into the file |
+| recommended | `tx0/secrets:zoho-token` | error | security, secrets, cwe-798 | a Zoho OAuth token is written into the file |
+| strict | `tx0/secrets:bearer-token` | warning | security, secrets, cwe-798 | a bearer token in an authorization header is written into the file |
+| strict | `tx0/secrets:hardcoded-api-key` | warning | security, secrets, cwe-798 | an API key is written into the file |
+| strict | `tx0/secrets:hardcoded-password` | warning | security, secrets, cwe-798 | a password is written into the file |
+| strict | `tx0/secrets:hardcoded-private-key` | warning | security, secrets, cwe-798 | a private key value is written into the file |
+| strict | `tx0/secrets:hardcoded-secret` | warning | security, secrets, cwe-798 | a secret is written into the file |
+| strict | `tx0/secrets:hardcoded-token` | warning | security, secrets, cwe-798 | a token is written into the file |
 
 ## SQL
 
