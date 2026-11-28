@@ -870,6 +870,12 @@ fn groups(app: &mut App, frame: &mut Frame<'_>, body: Rect, key: Key) {
     let total = view.groups.len();
     let name = match (key, view.scope.area) {
         (Key::Rule, Some(area)) => format!("{} rules", area.title()),
+        (Key::Rule, None) if view.scope.pack.is_some() => {
+            format!("{} rules", app.model.label(Key::Pack, u32::from(view.scope.pack.unwrap_or_default())))
+        }
+        (Key::Pack, None) if view.scope.theme.is_some() => {
+            format!("{} packs", super::model::theme_title(view.scope.theme.unwrap_or_default()))
+        }
         _ => key.plural().to_owned(),
     };
     let count = if len == total { num(total) } else { format!("{} of {}", num(len), num(total)) };
