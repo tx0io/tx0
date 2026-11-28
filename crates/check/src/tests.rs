@@ -471,10 +471,30 @@ fn a_shared_extension_goes_to_the_pack_with_more_files_of_its_own() {
     };
     let chosen = |files: &[Entry]| {
         let shares = checker.shares(files);
-        checker.pack_for("x.h", &shares).unwrap().extensions[0]
+        checker.pack_shared("x.h", &shares).unwrap().extensions[0]
     };
     assert_eq!(chosen(&[]), "a", "the first on a tie");
     assert_eq!(chosen(&[entry("1.b"), entry("2.b"), entry("3.a"), entry("x.h")]), "b");
     assert_eq!(chosen(&[entry("1.a"), entry("2.b"), entry("3.a")]), "a");
-    assert!(checker.pack_for("x.c", &[0, 0]).is_none());
+    assert!(checker.pack_shared("x.c", &[0, 0]).is_none());
+}
+
+#[test]
+fn a_configured_dialect_chooses_the_pack_of_its_family() {
+    let named = |name: &'static str, extensions: &'static [&'static str]| {
+        let go = tx0_go_rules::pack();
+        let language = Box::leak(Box::new(tx0_syntax::Language { name, ..*go.language }));
+        LanguagePack { language, extensions, rules: Vec::new(), ..go }
+    };
+    let checker = crate::Checker::new(vec![named("x", &["x"]), named("x-y", &["xy"]), named("z", &["z"])]);
+    let mut config = Config::default();
+    let chosen = |config: &Config, path: &str| checker.pack_for(path, config).map(|p| p.language.name);
+    assert_eq!(chosen(&config, "a.x"), Some("x"));
+    assert_eq!(chosen(&config, "a.xy"), Some("x-y"));
+    config.dialects.insert("x".to_owned(), "y".to_owned());
+    assert_eq!(chosen(&config, "a.x"), Some("x-y"));
+    assert_eq!(chosen(&config, "a.z"), Some("z"));
+    config.dialects.insert("x".to_owned(), "unknown".to_owned());
+    assert_eq!(chosen(&config, "a.x"), Some("x"), "an unknown dialect leaves the pack as found");
+    assert_eq!(chosen(&config, "a.md"), None);
 }

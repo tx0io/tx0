@@ -598,6 +598,7 @@ dependencies = [
  "tx0-rule",
  "tx0-rust-rules",
  "tx0-secrets-rules",
+ "tx0-sql-rules",
  "tx0-store",
  "tx0-syntax",
  "tx0-sys",
@@ -1017,6 +1018,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "tx0-sql"
+version = "0.1.0-alpha.3"
+dependencies = [
+ "tx0-syntax",
+ "tx0-testkit",
+]
+
+[[package]]
+name = "tx0-sql-rules"
+version = "0.1.0-alpha.3"
+dependencies = [
+ "tx0-config",
+ "tx0-diagnostics",
+ "tx0-rule",
+ "tx0-sql",
+ "tx0-syntax",
+ "tx0-testkit",
+]
+
+[[package]]
 name = "tx0-store"
 version = "0.1.0-alpha.3"
 dependencies = [
@@ -1285,6 +1306,7 @@ dependencies = [
  "tx0-rule",
  "tx0-rust-rules",
  "tx0-secrets-rules",
+ "tx0-sql-rules",
  "tx0-sys",
  "tx0-testkit",
  "tx0-ts-rules",

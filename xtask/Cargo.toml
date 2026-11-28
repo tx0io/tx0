@@ -18,6 +18,7 @@ tx0-rust-rules.workspace = true
 tx0-csharp-rules.workspace = true
 tx0-kotlin-rules.workspace = true
 tx0-python-rules.workspace = true
+tx0-sql-rules.workspace = true
 tx0-ts-rules.workspace = true
 tx0-secrets-rules.workspace = true
 tx0-rule.workspace = true

@@ -62,6 +62,7 @@ fn packs() -> Vec<tx0_rule::LanguagePack> {
         tx0_kotlin_rules::pack(),
     ];
     packs.extend(tx0_ts_rules::packs());
+    packs.extend(tx0_sql_rules::packs());
     packs
 }
 
