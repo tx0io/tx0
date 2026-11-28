@@ -16,7 +16,7 @@ use tx0_fingerprint::Fingerprint;
 use tx0_index::Entry;
 use tx0_metrics::{FileMetrics, TokenStream, Totals, cache};
 use tx0_rule::LanguagePack;
-use tx0_store::SegmentStore;
+use tx0_store::Cache;
 
 pub mod coverage;
 pub mod duplication;
@@ -32,7 +32,7 @@ pub struct Project<'a> {
     pub files: &'a [Entry],
     pub config: &'a Config,
     pub packs: &'a [LanguagePack],
-    pub cache: Option<&'a SegmentStore>,
+    pub cache: Option<&'a Cache>,
     pub threads: usize,
 }
 

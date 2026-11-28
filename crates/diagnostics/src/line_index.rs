@@ -67,3 +67,35 @@ impl LineIndex {
         }
     }
 }
+
+/// The positions of `offsets` in `text`, as [`LineIndex::position`] gives them, in one pass
+/// and without an index of every line: for a large file with few findings, this is what an
+/// output needs. The result is sorted by offset, without repeats.
+#[must_use]
+pub fn positions_of(text: &str, offsets: &[u32]) -> Vec<(u32, Position)> {
+    let mut wanted = offsets.to_vec();
+    wanted.sort_unstable();
+    wanted.dedup();
+    let bytes = text.as_bytes();
+    let len = u32::try_from(text.len()).unwrap_or(u32::MAX);
+    let (mut at, mut line, mut line_start) = (0usize, 0u32, 0usize);
+    wanted
+        .into_iter()
+        .map(|offset| {
+            let clamped = offset.min(len) as usize;
+            for (i, _) in bytes[at..clamped].iter().enumerate().filter(|(_, b)| **b == b'\n') {
+                line += 1;
+                line_start = at + i + 1;
+            }
+            at = clamped;
+            let prefix = text.get(line_start..clamped).unwrap_or("");
+            let utf16: usize = prefix.chars().map(char::len_utf16).sum();
+            let position = Position {
+                line,
+                column_utf8: u32::try_from(clamped - line_start).unwrap_or(u32::MAX),
+                column_utf16: u32::try_from(utf16).unwrap_or(u32::MAX),
+            };
+            (offset, position)
+        })
+        .collect()
+}

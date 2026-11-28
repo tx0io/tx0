@@ -7,12 +7,12 @@ use tx0_check::{Checker, Report, Request};
 use tx0_config::Config;
 use tx0_diagnostics::suppress::Date;
 use tx0_index::{Index, Options};
-use tx0_store::{Config as StoreConfig, SegmentStore};
+use tx0_store::{Cache, Config as StoreConfig, SegmentStore};
 use tx0_testkit::TempDir;
 
 const TODAY: Date = Date { year: 2026, month: 6, day: 1 };
 
-fn run(checker: &Checker, root: &Path, cache: Option<&SegmentStore>) -> Report {
+fn run(checker: &Checker, root: &Path, cache: Option<&Cache>) -> Report {
     let mut index = Index::default();
     index.refresh_with(root, &root.join(".git-probe"), Options { ignore_files: true, threads: 2 }).unwrap();
     let config = Config::default();
@@ -58,7 +58,7 @@ fn an_edit_in_a_body_checks_no_other_file_and_a_signature_checks_its_readers() {
     write(&root, "src/a/Shape.java", SHAPE);
     write(&root, "src/b/Square.java", SQUARE);
     write(&root, "src/c/Unrelated.java", "package c;\n\nclass Unrelated {\n  void run() {}\n}\n");
-    let store = SegmentStore::open(&dir.path().join("cache"), StoreConfig::default()).unwrap();
+    let store = Cache::Write(SegmentStore::open(&dir.path().join("cache"), StoreConfig::default()).unwrap());
     let checker = Checker::new(vec![tx0_java_rules::pack()]);
 
     let first = run(&checker, &root, Some(&store));

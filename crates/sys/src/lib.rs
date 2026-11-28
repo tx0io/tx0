@@ -10,7 +10,7 @@
 pub mod alloc;
 pub mod counting;
 pub mod cpu;
-#[cfg(all(unix, target_pointer_width = "64"))]
+pub mod heap;
 pub mod map;
 #[cfg(unix)]
 pub mod pty;
@@ -18,3 +18,5 @@ pub mod term;
 #[cfg(unix)]
 mod unix;
 pub mod watch;
+
+pub use map::Map;

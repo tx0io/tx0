@@ -16,12 +16,12 @@ use std::path::{Path, PathBuf};
 
 use tx0_check::Checker;
 use tx0_diagnostics::{
-    AgentReport, Finding, LineIndex, Severity, Sources, Status, Summary, edit_hunks, finding_ids,
+    AgentReport, Finding, LineIndex, Severity, SourceTexts, Sources, Status, Summary, edit_hunks, finding_ids,
 };
 use tx0_json::{Number, Value};
 use tx0_rpc::{Error as RpcError, LineReader, Message, codes, write_line_framed};
 
-use crate::check::{Tree, checker};
+use crate::check::{Tree, server_checker};
 use crate::report::{Format, Options, Since};
 use crate::{Context, Error, State, Target};
 
@@ -42,9 +42,10 @@ pub fn serve(
 ) -> Result<(), Error> {
     let root = std::fs::canonicalize(root).map_err(|e| Error::Io(root.to_owned(), e))?;
     let io = |e| Error::Io(PathBuf::from("<mcp>"), e);
-    let server = Server { root, context, checker: checker() };
+    let server = Server { root, context, checker: server_checker() };
     let mut reader = LineReader::new(input);
     while let Some(line) = reader.read().map_err(io)? {
+        let started = std::time::Instant::now();
         let reply = match Message::parse(&line) {
             Err(error) => Some(Message::Response { id: None, result: Err(error) }),
             Ok(Message::Request { id, method, params }) => {
@@ -56,6 +57,7 @@ pub fn serve(
         if let Some(reply) = reply {
             write_line_framed(&mut &mut *output, &reply.to_json()).map_err(io)?;
         }
+        crate::release_after(started);
     }
     Ok(())
 }
@@ -440,7 +442,7 @@ impl Server<'_> {
 
     fn status(&self) -> Result<Reply, String> {
         let tree = self.tree()?;
-        let state = State::for_root(&self.root, self.context).map_err(|e| describe(&e))?;
+        let state = State::for_root(&self.root, self.context);
         let last = crate::last::load(&state.last);
         let count =
             |level: Severity| last.as_ref().map_or(0, |l| l.iter().filter(|e| e.severity == level).count());
@@ -532,15 +534,17 @@ fn findings_json(
     findings: &[&Finding],
     ids: &[&str],
     status: Option<&[Status]>,
-    sources: &Sources<'_>,
+    sources: &dyn SourceTexts,
 ) -> Value {
-    let mut indexes: Vec<(&str, LineIndex)> = Vec::new();
+    // The findings shown are few; the text of one file is held at a time, for fixes' diffs.
+    let mut current: Option<(&str, String, LineIndex)> = None;
     let items = findings.iter().enumerate().map(|(i, f)| {
-        let source = sources.get(f.path.as_str()).copied().unwrap_or("");
-        if indexes.last().is_none_or(|(path, _)| *path != f.path) {
-            indexes.push((&f.path, LineIndex::new(source)));
+        if current.as_ref().is_none_or(|(path, ..)| *path != f.path) {
+            let source = sources.text(&f.path).map(std::borrow::Cow::into_owned).unwrap_or_default();
+            let index = LineIndex::new(&source);
+            current = Some((&f.path, source, index));
         }
-        let index = &indexes.last().expect("pushed above").1;
+        let (_, source, index) = current.as_ref().expect("set above");
         let at = |offset: u32| {
             let p = index.position(source, offset);
             (p.line + 1, p.column_utf8 + 1)

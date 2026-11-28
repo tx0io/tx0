@@ -172,7 +172,7 @@ pub(crate) fn check(tree: &Tree<'_>, scope: &[String], options: &Options) -> Res
 
 /// Selects the findings to report, records them for the next delta, and evaluates the gate.
 pub(crate) fn select(tree: &Tree<'_>, checked: &Checked, options: &Options) -> Result<Outcome, Error> {
-    let state = State::for_root(&tree.root, tree.context)?;
+    let state = State::for_root(&tree.root, tree.context);
     let previous = if options.delta { crate::last::load(&state.last) } else { None };
     crate::timed(tree.context, "save last run", || crate::last::save(&state.last, checked));
 

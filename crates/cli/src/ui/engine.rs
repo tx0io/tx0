@@ -215,7 +215,7 @@ fn serve(
 ) -> Result<(), Error> {
     let checker = checker();
     let tree = Tree::open(&target.root, &checker, context, tier)?;
-    let state = State::for_root(&target.root, context)?;
+    let state = State::for_root(&target.root, context);
     let index = state.load();
     let scope = Scope::new(&target.root, Options::default());
     let mut engine = Engine {

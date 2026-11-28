@@ -7,7 +7,7 @@ use tx0_check::{Checker, Report, Request};
 use tx0_config::Config;
 use tx0_diagnostics::suppress::Date;
 use tx0_index::{Index, Options};
-use tx0_store::{Config as StoreConfig, SegmentStore};
+use tx0_store::{Cache, Config as StoreConfig, SegmentStore};
 use tx0_testkit::{Rng, TempDir, for_each_seed};
 
 const TODAY: Date = Date { year: 2026, month: 6, day: 1 };
@@ -16,7 +16,7 @@ fn checker() -> Checker {
     Checker::new(vec![tx0_go_rules::pack()])
 }
 
-fn run(root: &Path, config: &Config, cache: Option<&SegmentStore>, today: Date) -> Report {
+fn run(root: &Path, config: &Config, cache: Option<&Cache>, today: Date) -> Report {
     let mut index = Index::default();
     index.refresh_with(root, &root.join(".git-probe"), Options { ignore_files: true, threads: 2 }).unwrap();
     let request =
@@ -43,7 +43,7 @@ fn finds_suppresses_and_caches() {
         "package lib\n\nfunc F(a bool) bool {\n\t// tx0: ignore[tx0/go:identical-operands] reason=\"kept for the demo\" until=2026-12-31\n\treturn a && a\n}\n",
     );
     write(&root, "README.md", "x = x");
-    let store = SegmentStore::open(&dir.path().join("cache"), StoreConfig::default()).unwrap();
+    let store = Cache::Write(SegmentStore::open(&dir.path().join("cache"), StoreConfig::default()).unwrap());
     let config = Config::default();
 
     let first = run(&root, &config, Some(&store), TODAY);
@@ -68,7 +68,7 @@ fn configuration_and_content_changes_are_never_served_from_the_cache() {
     let dir = TempDir::new();
     let root = dir.path().join("repo");
     write(&root, "main.go", MAIN);
-    let store = SegmentStore::open(&dir.path().join("cache"), StoreConfig::default()).unwrap();
+    let store = Cache::Write(SegmentStore::open(&dir.path().join("cache"), StoreConfig::default()).unwrap());
     let _ = run(&root, &Config::default(), Some(&store), TODAY);
 
     let quiet = Config::parse("[rules]\n\"tx0/go:self-assignment\" = \"off\"\n").unwrap();
@@ -90,7 +90,8 @@ fn cached_and_uncached_checks_agree() {
         let mut rng = Rng::new(seed);
         let dir = TempDir::new();
         let root = dir.path().join("repo");
-        let store = SegmentStore::open(&dir.path().join("cache"), StoreConfig::default()).unwrap();
+        let store =
+            Cache::Write(SegmentStore::open(&dir.path().join("cache"), StoreConfig::default()).unwrap());
         for _ in 0..6 {
             for _ in 0..=rng.below(3) {
                 let body: Vec<&str> = (0..rng.below(5)).map(|_| *rng.pick(&SNIPPETS)).collect();
@@ -127,12 +128,12 @@ fn request<'a>(root: &'a Path, index: &'a Index, config: &'a Config) -> Request<
 }
 
 #[test]
-fn a_checker_remembers_its_analyses_without_a_cache() {
+fn a_checker_with_memory_remembers_its_analyses_without_a_cache() {
     let dir = TempDir::new();
     write(dir.path(), "main.go", MAIN);
     let index = refreshed(dir.path());
     let config = Config::default();
-    let checker = checker();
+    let checker = Checker::with_memory(vec![tx0_go_rules::pack()], 1 << 20);
     assert_eq!(checker.packs().len(), 1);
     assert!(checker.catalog().rules().any(|r| r.id == "tx0/go:self-assignment"));
     let first = checker.check(&request(dir.path(), &index, &config)).unwrap();
@@ -140,6 +141,10 @@ fn a_checker_remembers_its_analyses_without_a_cache() {
     assert_eq!((first.checked, first.cached), (1, 0));
     assert_eq!((second.checked, second.cached), (1, 1));
     assert_eq!(first.findings, second.findings);
+    // A one-shot checker keeps nothing.
+    let once = self::checker();
+    once.check(&request(dir.path(), &index, &config)).unwrap();
+    assert_eq!(once.check(&request(dir.path(), &index, &config)).unwrap().cached, 0);
 }
 
 #[test]
