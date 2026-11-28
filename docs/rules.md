@@ -4163,3 +4163,361 @@ finds and why it is precise.
 | `tx0/sql:update-without-where` | strict | warning | bug | an `UPDATE` has no `WHERE` clause and changes every row |
 | `tx0/sql:waitfor-delay` | strict | warning | performance | a statement waits for a fixed time with `WAITFOR DELAY` or `pg_sleep` |
 | `tx0/sql:weak-hash` | strict | warning | security, cwe-328 | a value is hashed with MD5 or SHA-1 |
+| `tx0/php:unbounded-posts-query` | strict | note | performance | a WordPress query loads all matching posts without a limit |
+| `tx0/php:unrestricted-unserialize` | strict | warning | security, cwe-502 | data is unserialized without limiting the classes it may create |
+| `tx0/php:variable-variable` | strict | warning | maintainability | a variable is named by the value of another variable |
+| `tx0/php:weak-hash-function` | strict | warning | security, cwe-328 | data is hashed with MD5 or SHA-1 |
+| `tx0/php:array-push-single` | all | note | performance, style | `array_push` is called to append one value |
+| `tx0/php:assignment-in-condition` | all | note | style | a variable is assigned in the condition of an `if` |
+| `tx0/php:boolean-expression-complexity` | all | warning | maintainability | a boolean expression has more logical operators than the configured maximum |
+| `tx0/php:boolean-flag-parameter` | all | note | maintainability | a public function takes a boolean flag |
+| `tx0/php:boolean-literal-comparison` | all | warning | style | a value is compared with `true`, or loosely with `false` |
+| `tx0/php:call-user-func-literal` | all | note | style | `call_user_func` is called with a fixed function name |
+| `tx0/php:class-dependency-count` | all | warning | maintainability | a class depends on more classes than the configured maximum |
+| `tx0/php:class-file-name-mismatch` | all | note | style | a class is declared in a file of another name |
+| `tx0/php:class-length` | all | warning | maintainability | a class has more lines of code than the configured maximum |
+| `tx0/php:class-name-case` | all | note | style | a class name is not written in StudlyCaps |
+| `tx0/php:closing-tag-at-end` | all | warning | style | a file of only PHP code ends with a closing tag |
+| `tx0/php:cognitive-complexity` | all | warning | maintainability | a function is harder to follow than the configured maximum |
+| `tx0/php:collapsible-if` | all | warning | style | an if statement holds only another if and could be joined with it |
+| `tx0/php:compound-assignment` | all | note | style | an assignment repeats its target where a compound operator would do |
+| `tx0/php:constant-name-case` | all | note | style | a class constant is not written in uppercase |
+| `tx0/php:control-without-braces` | all | note | style | the body of a control structure is not in braces |
+| `tx0/php:cyclomatic-complexity` | all | warning | maintainability | a function has more paths through it than the configured maximum |
+| `tx0/php:double-quotes-without-interpolation` | all | note | style | a string in double quotes has nothing to interpolate |
+| `tx0/php:else-after-jump` | all | warning | style | an else follows a branch that always leaves |
+| `tx0/php:else-if-spacing` | all | note | style | `else if` is written as two words |
+| `tx0/php:empty-function-body` | all | note | smell | a function body is empty without a comment |
+| `tx0/php:empty-statement` | all | note | style | a statement is empty |
+| `tx0/php:file-length` | all | warning | maintainability | a file has more lines of code than the configured maximum |
+| `tx0/php:format-without-placeholder` | all | note | style | `sprintf` is called with a format that has no placeholders |
+| `tx0/php:func-get-args-call` | all | note | style | a function reads its arguments with `func_get_args` |
+| `tx0/php:function-alias` | all | note | style | a function is called by an alias of its main name |
+| `tx0/php:function-length` | all | warning | maintainability | a function body has more lines of code than the configured maximum |
+| `tx0/php:globals-array-access` | all | note | maintainability | global variables are used through `$GLOBALS` |
+| `tx0/php:is-null-call` | all | note | style | `is_null($x)` is called instead of comparing with `null` |
+| `tx0/php:isset-ternary` | all | note | style | `isset($x) ? $x : $y` is written instead of `$x ?? $y` |
+| `tx0/php:keyword-case` | all | note | style | a keyword is not written in lowercase |
+| `tx0/php:legacy-octal-literal` | all | note | style | an octal number is written with only a leading zero |
+| `tx0/php:line-length` | all | warning | style | a line is longer than the configured maximum |
+| `tx0/php:list-syntax` | all | note | style | an array is destructured with `list(...)` instead of `[...]` |
+| `tx0/php:literal-concatenation` | all | note | style | two string literals are concatenated on one line |
+| `tx0/php:long-array-syntax` | all | note | style | an array is written with `array(...)` instead of `[...]` |
+| `tx0/php:magic-number` | all | note | maintainability | a number is written in the code without a name |
+| `tx0/php:member-without-visibility` | all | note | style | a method or constant of a class has no visibility |
+| `tx0/php:method-count` | all | warning | maintainability | a class has more methods than the configured maximum |
+| `tx0/php:method-name-case` | all | note | style | a method name is not written in camelCase |
+| `tx0/php:missing-final-newline` | all | note | style | the file does not end with a line break |
+| `tx0/php:missing-parameter-type` | all | note | maintainability | a parameter has no type |
+| `tx0/php:missing-property-type` | all | note | maintainability | a property has no type |
+| `tx0/php:missing-return-type` | all | note | maintainability | a function has no return type |
+| `tx0/php:missing-strict-types` | all | note | maintainability | a file with declarations does not enable strict types |
+| `tx0/php:multiple-classes-per-file` | all | note | style | a file declares more than one class |
+| `tx0/php:multiple-statements-per-line` | all | note | style | two statements are written on one line |
+| `tx0/php:nested-conditional` | all | warning | style | a conditional expression is nested in another |
+| `tx0/php:nesting-depth` | all | warning | maintainability | control structures are nested deeper than the configured maximum |
+| `tx0/php:parameter-count` | all | warning | maintainability | a function has more parameters than the configured maximum |
+| `tx0/php:parameter-reassigned` | all | note | maintainability | a parameter is assigned a new value |
+| `tx0/php:position-check-for-contains` | all | note | style | a string search is written with `strpos` and a comparison |
+| `tx0/php:property-count` | all | warning | maintainability | a class has more properties than the configured maximum |
+| `tx0/php:repeated-string-literal` | all | note | maintainability | the same string literal is repeated in a file |
+| `tx0/php:return-count` | all | warning | maintainability | a function has more return statements than the configured maximum |
+| `tx0/php:short-ternary` | all | note | style | the short conditional operator `?:` is used |
+| `tx0/php:switch-too-few-cases` | all | note | style | a `switch` has fewer than three labels |
+| `tx0/php:tab-indentation` | all | note | style | code is indented with tabs |
+| `tx0/php:trailing-whitespace` | all | note | style | a line ends with spaces or tabs |
+| `tx0/php:unused-catch-variable` | all | note | style | the variable of a `catch` is never used |
+| `tx0/php:uppercase-literal` | all | note | style | `true`, `false` or `null` is not written in lowercase |
+| `tx0/php:useless-return` | all | note | style | a function ends with an empty `return` |
+| `tx0/php:var-property` | all | warning | style | a property is declared with `var` instead of a visibility |
+| `tx0/php:yoda-condition` | all | note | style | a comparison puts the literal before the variable |
+
+## HTML
+
+| Rule | Tier | Level | Tags | Finds |
+|---|---|---|---|---|
+| `tx0/html:abstract-role` | default | warning | bug, accessibility | an element uses an abstract role |
+| `tx0/html:area-without-alt` | default | warning | bug, accessibility | a linked region of an image map has no text alternative |
+| `tx0/html:duplicate-attribute` | default | warning | bug | a tag has the same attribute twice |
+| `tx0/html:duplicate-id` | default | warning | bug | two elements in a page have the same id |
+| `tx0/html:empty-page-title` | default | warning | bug, accessibility | the title of a page is empty |
+| `tx0/html:false-boolean-attribute` | default | warning | bug | a boolean attribute set to false is still on |
+| `tx0/html:hidden-body` | default | warning | bug, accessibility | the body of a page is hidden from assistive technology |
+| `tx0/html:image-button-without-alt` | default | warning | bug, accessibility | an image button has no text alternative |
+| `tx0/html:img-without-alt` | default | warning | bug, accessibility | an image has no text alternative |
+| `tx0/html:inline-script-syntax-error` | default | warning | bug | an inline script has a syntax error |
+| `tx0/html:inline-style-syntax-error` | default | warning | bug | an inline style sheet or style attribute has a syntax error |
+| `tx0/html:integrity-without-crossorigin` | default | warning | bug, security | a cross-origin file with an integrity hash is fetched without CORS, so the check fails |
+| `tx0/html:invalid-aria-value` | default | warning | bug, accessibility | an aria attribute has a value it does not accept |
+| `tx0/html:invalid-character-reference` | default | warning | bug | a numeric character reference names a code point that cannot appear in a document |
+| `tx0/html:invalid-direction` | default | warning | bug, accessibility | a text direction attribute has a value that does not exist |
+| `tx0/html:invalid-header-scope` | default | warning | bug, accessibility | a table header has a scope value that does not exist |
+| `tx0/html:invalid-id` | default | warning | bug | an id is empty or holds whitespace |
+| `tx0/html:invalid-language-tag` | default | warning | bug, accessibility | a language attribute does not hold a language tag |
+| `tx0/html:json-script-syntax-error` | default | warning | bug | a JSON script block is not valid JSON |
+| `tx0/html:label-target-not-labelable` | default | warning | bug, accessibility | a label points at an element that cannot be labeled |
+| `tx0/html:malformed-attribute-name` | default | warning | bug | an attribute name holds a quote or a less-than sign |
+| `tx0/html:mixed-srcset-descriptors` | default | warning | bug | an image source set mixes width and density descriptors |
+| `tx0/html:nested-form` | default | warning | bug | a form is nested inside another form |
+| `tx0/html:nested-interactive` | default | warning | bug, accessibility | an interactive element is nested inside a link or button |
+| `tx0/html:obsolete-element` | default | warning | maintainability | an element is obsolete in HTML |
+| `tx0/html:repeated-head-element` | default | warning | bug | a page has a second title, base or encoding declaration |
+| `tx0/html:self-closing-non-void` | default | warning | bug | a non-void HTML element is written as self-closing, which leaves it open |
+| `tx0/html:several-selected-options` | default | warning | bug | a single-choice select marks several options as selected |
+| `tx0/html:unknown-aria-attribute` | default | warning | bug, accessibility | an aria attribute does not exist |
+| `tx0/html:unknown-button-type` | default | warning | bug | a button has a type that does not exist and submits the form |
+| `tx0/html:unknown-role` | default | warning | bug, accessibility | an element has a role that does not exist |
+| `tx0/html:usemap-without-hash` | default | warning | bug | an image map reference does not start with a hash sign |
+| `tx0/html:active-mixed-content` | recommended | warning | security, cwe-319 | a script, stylesheet or frame is loaded over unencrypted HTTP |
+| `tx0/html:aria-reference-missing` | recommended | warning | bug, accessibility | an aria attribute refers to an id that does not exist |
+| `tx0/html:autoplay-with-sound` | recommended | warning | accessibility | media starts playing with sound on its own |
+| `tx0/html:base-after-urls` | recommended | warning | bug | a base element comes after elements that use URLs |
+| `tx0/html:blank-target-opener` | recommended | warning | security, cwe-1022 | a link opens another site in a new tab and gives it access to the opening page |
+| `tx0/html:button-without-name` | recommended | warning | bug, accessibility | a button has no accessible name |
+| `tx0/html:cdn-without-integrity` | recommended | warning | security, cwe-829 | a script or stylesheet from a public CDN has no integrity hash |
+| `tx0/html:click-without-keyboard` | recommended | warning | accessibility | an element reacts to clicks but cannot be used from the keyboard |
+| `tx0/html:control-without-label` | recommended | warning | accessibility | a form control has no label |
+| `tx0/html:credentials-in-url` | recommended | warning | security, cwe-798 | a URL in the page holds a user name and password |
+| `tx0/html:defer-without-src` | recommended | warning | bug | an inline script is marked defer or async, which has no effect |
+| `tx0/html:details-without-summary` | recommended | warning | accessibility | a disclosure widget has no summary |
+| `tx0/html:dimension-with-unit` | recommended | warning | bug | a width or height attribute holds a unit |
+| `tx0/html:document-write` | recommended | warning | performance, bug | an inline script writes into the document while it is parsed |
+| `tx0/html:duplicate-accesskey` | recommended | warning | bug, accessibility | two elements share an access key |
+| `tx0/html:empty-aria-label` | recommended | warning | bug, accessibility | an aria label attribute is empty |
+| `tx0/html:empty-heading` | recommended | warning | accessibility | a heading has no content |
+| `tx0/html:empty-url` | recommended | warning | bug, performance | a resource URL is empty and loads the page itself |
+| `tx0/html:end-tag-with-attributes` | recommended | warning | bug | an end tag has attributes |
+| `tx0/html:form-posts-over-http` | recommended | warning | security, cwe-319 | a form submits its data over unencrypted HTTP |
+| `tx0/html:frame-without-title` | recommended | warning | accessibility | an inline frame has no title |
+| `tx0/html:head-element-in-body` | recommended | warning | bug | an element that belongs in the head is in the body |
+| `tx0/html:headers-reference-missing` | recommended | warning | bug, accessibility | a table cell refers to a header id that does not exist |
+| `tx0/html:heading-level-skipped` | recommended | warning | accessibility | a heading skips a level below the heading before it |
+| `tx0/html:hidden-focusable` | recommended | warning | bug, accessibility | an element hidden from assistive technology can take focus |
+| `tx0/html:html-without-lang` | recommended | warning | accessibility | a page does not declare its language |
+| `tx0/html:input-attribute-without-effect` | recommended | warning | bug | an input attribute does not apply to the input's type |
+| `tx0/html:invalid-autocomplete` | recommended | warning | bug, accessibility | a form field has an autocomplete value that is not an autofill token |
+| `tx0/html:javascript-url` | recommended | warning | security | a URL attribute runs script through a javascript: URL |
+| `tx0/html:label-target-missing` | recommended | warning | bug, accessibility | a label points at an id that does not exist |
+| `tx0/html:late-charset` | recommended | warning | bug | the character encoding is declared too late in the page |
+| `tx0/html:legacy-charset` | recommended | warning | bug | a page declares an encoding other than UTF-8 |
+| `tx0/html:link-without-name` | recommended | warning | accessibility | a link has no accessible name |
+| `tx0/html:list-child-not-item` | recommended | warning | bug, accessibility | a list holds an element that is not a list item |
+| `tx0/html:list-item-outside-list` | recommended | warning | bug, accessibility | a list item is not inside a list |
+| `tx0/html:main-inside-section` | recommended | warning | bug, accessibility | the main element is inside an article, aside, footer, header or nav |
+| `tx0/html:meta-without-content` | recommended | warning | bug | a meta element has a name but no content |
+| `tx0/html:missing-attribute-space` | recommended | warning | bug | two attributes are written without a space between them |
+| `tx0/html:missing-doctype` | recommended | warning | bug | a page has no doctype and renders in quirks mode |
+| `tx0/html:misspelled-attribute` | recommended | warning | bug | an attribute name is a misspelling of an HTML attribute |
+| `tx0/html:nested-comment` | recommended | warning | bug | a comment contains the start of another comment |
+| `tx0/html:object-without-alternative` | recommended | warning | accessibility | an embedded object has no fallback content or name |
+| `tx0/html:obsolete-attribute` | recommended | warning | maintainability | an element uses an obsolete attribute |
+| `tx0/html:page-without-title` | recommended | warning | accessibility | a page has no title element |
+| `tx0/html:password-in-query` | recommended | warning | security, cwe-598 | a form sends a password in the URL |
+| `tx0/html:plugin-content` | recommended | warning | security, bug | an embedded object needs a browser plugin that no longer exists |
+| `tx0/html:positive-tabindex` | recommended | warning | accessibility | an element sets a tabindex above zero |
+| `tx0/html:presentation-on-focusable` | recommended | warning | bug, accessibility | an element that takes focus is marked as presentational |
+| `tx0/html:presentational-attribute` | recommended | warning | maintainability | an element uses an obsolete presentational attribute |
+| `tx0/html:quote-in-unquoted-value` | recommended | warning | bug | an unquoted attribute value holds a quote or equals sign |
+| `tx0/html:role-missing-state` | recommended | warning | bug, accessibility | an element with a widget role lacks a state the role requires |
+| `tx0/html:sandbox-escape` | recommended | warning | security | an iframe sandbox allows scripts and the same origin together |
+| `tx0/html:script-src-with-content` | recommended | warning | bug | a script with a src attribute also holds inline code, which is ignored |
+| `tx0/html:secret-in-hidden-input` | recommended | warning | security, cwe-798 | a hidden form field holds a secret in the markup |
+| `tx0/html:several-main-landmarks` | recommended | warning | bug, accessibility | a page has more than one visible main element |
+| `tx0/html:srcset-without-sizes` | recommended | warning | performance | an image source set with width descriptors has no sizes |
+| `tx0/html:stray-end-tag` | recommended | warning | bug | an end tag closes no open element |
+| `tx0/html:string-evaluated-as-code` | recommended | warning | security, cwe-95 | an inline script runs a string as code |
+| `tx0/html:svg-image-without-name` | recommended | warning | accessibility | an SVG image has no accessible name |
+| `tx0/html:term-outside-description-list` | recommended | warning | bug, accessibility | a description list term or description is not inside a description list |
+| `tx0/html:timed-refresh` | recommended | warning | accessibility | a page refreshes or redirects itself after a delay |
+| `tx0/html:unclosed-element` | recommended | warning | bug | an element is never closed |
+| `tx0/html:uninformative-alt` | recommended | warning | accessibility | the text alternative of an image is a file name or a placeholder word |
+| `tx0/html:unknown-element` | recommended | warning | bug | an element name is not part of HTML and is not a custom element |
+| `tx0/html:unknown-input-type` | recommended | warning | bug | an input has a type that does not exist |
+| `tx0/html:unsafe-referrer-policy` | recommended | warning | security, cwe-200 | the referrer policy sends full URLs to other sites |
+| `tx0/html:viewport-blocks-zoom` | recommended | warning | accessibility | the viewport settings keep users from zooming |
+| `tx0/html:alt-says-image` | strict | warning | accessibility, style | a text alternative announces that it is an image |
+| `tx0/html:anchor-name` | strict | warning | maintainability | a link uses the obsolete name attribute as a fragment target |
+| `tx0/html:blocking-head-script` | strict | warning | performance | a script in the head blocks rendering |
+| `tx0/html:compatibility-mode-meta` | strict | warning | maintainability | a page selects a rendering mode of Internet Explorer |
+| `tx0/html:conditional-comment` | strict | warning | maintainability | a conditional comment targets Internet Explorer |
+| `tx0/html:duplicate-class` | strict | warning | style | a class is listed twice in one class attribute |
+| `tx0/html:fieldset-without-legend` | strict | warning | accessibility | a group of form controls has no legend |
+| `tx0/html:file-length` | strict | warning | maintainability | a file has more lines of markup than the configured maximum |
+| `tx0/html:hover-without-focus` | strict | warning | accessibility | a mouse hover handler has no keyboard focus counterpart |
+| `tx0/html:image-without-dimensions` | strict | warning | performance | an image has no width and height |
+| `tx0/html:inline-event-handler` | strict | warning | security, maintainability | an event handler is written inline in an attribute |
+| `tx0/html:inline-style-attribute` | strict | warning | maintainability | an element is styled with a style attribute |
+| `tx0/html:label-on-generic` | strict | warning | accessibility | a generic element is named with an aria label |
+| `tx0/html:label-several-controls` | strict | warning | accessibility | a label wraps more than one form control |
+| `tx0/html:legacy-content-type-meta` | strict | warning | style | the encoding is declared with the long http-equiv form |
+| `tx0/html:legacy-doctype` | strict | warning | style | a page declares a doctype of an old HTML version |
+| `tx0/html:long-title` | strict | warning | seo | the title of a page is longer than the configured maximum |
+| `tx0/html:nesting-depth` | strict | warning | maintainability | elements are nested deeper than the configured maximum |
+| `tx0/html:page-without-description` | strict | warning | seo | a page has no meta description |
+| `tx0/html:page-without-main` | strict | warning | accessibility | a page has no main landmark |
+| `tx0/html:page-without-viewport` | strict | warning | seo | a page has no viewport meta element |
+| `tx0/html:passive-mixed-content` | strict | warning | security, cwe-319 | an image or media file is loaded over unencrypted HTTP |
+| `tx0/html:placeholder-as-label` | strict | warning | accessibility | a form field is named only by its placeholder |
+| `tx0/html:redundant-role` | strict | warning | accessibility, style | an element repeats its own role |
+| `tx0/html:redundant-script-type` | strict | warning | style | a script declares the default JavaScript type |
+| `tx0/html:redundant-style-type` | strict | warning | style | a style element or stylesheet link declares the default CSS type |
+| `tx0/html:several-top-headings` | strict | warning | seo, accessibility | a page has more than one h1 heading |
+| `tx0/html:table-without-headers` | strict | warning | accessibility | a data table has no header cells |
+| `tx0/html:todo-comment` | strict | warning | maintainability | a comment marks unfinished work |
+| `tx0/html:uppercase-tag-name` | strict | warning | style | a tag name is written in uppercase |
+| `tx0/html:vague-link-text` | strict | warning | accessibility | the text of a link does not say where it leads |
+| `tx0/html:video-without-captions` | strict | warning | accessibility | a video has no captions track |
+
+## CSS, SCSS and Less
+
+| Rule | Tier | Level | Tags | Finds |
+|---|---|---|---|---|
+| `tx0/css:color-function-arguments` | default | warning | bug | a color function has the wrong number of components |
+| `tx0/css:css-expression` | default | warning | security, cwe-79 | a value runs script through expression() |
+| `tx0/css:double-slash-comment` | default | warning | bug | a line comment in plain CSS breaks the rule after it |
+| `tx0/css:duplicate-declaration` | default | warning | smell | a block repeats a declaration with the same value |
+| `tx0/css:duplicate-selector-in-list` | default | warning | smell | a selector list repeats a selector |
+| `tx0/css:empty-selector-in-list` | default | warning | bug | a selector list has an empty entry |
+| `tx0/css:empty-value` | default | warning | bug | a declaration has no value |
+| `tx0/css:font-face-missing-descriptor` | default | warning | bug | an @font-face lacks font-family or src |
+| `tx0/css:fractional-z-index` | default | warning | bug | a z-index is not an integer |
+| `tx0/css:grid-areas-not-rectangular` | default | warning | bug | grid template areas are not a rectangle of rectangular areas |
+| `tx0/css:important-in-keyframes` | default | warning | bug | a declaration in a keyframe is marked important and ignored |
+| `tx0/css:invalid-hex-color` | default | warning | bug | a hex color has the wrong number of digits or a letter that is not a digit |
+| `tx0/css:invalid-keyframe-selector` | default | warning | bug | a keyframe selector is not from, to or a percentage |
+| `tx0/css:late-charset` | default | warning | bug | an @charset is not at the start of the file and is ignored |
+| `tx0/css:late-import` | default | warning | bug | an @import comes after other rules and is ignored |
+| `tx0/css:legacy-gradient-direction` | default | warning | bug | a linear gradient gives its direction without to |
+| `tx0/css:malformed-charset` | default | warning | bug | an @charset is not written in the one form browsers read |
+| `tx0/css:media-query-missing-space` | default | warning | bug | a media query writes a keyword directly before a parenthesis |
+| `tx0/css:missing-semicolon` | default | warning | bug | a declaration runs into the next because a semicolon is missing |
+| `tx0/css:negative-value-not-allowed` | default | warning | bug | a property that takes no negative values is set to one |
+| `tx0/css:parent-selector-at-root` | default | warning | bug | a top-level SCSS rule refers to a parent selector |
+| `tx0/css:script-url-in-css` | default | warning | security, cwe-79 | a url() in a stylesheet holds a javascript: URL |
+| `tx0/css:unitless-length` | default | warning | bug | a length is given as a number without a unit |
+| `tx0/css:unitless-time` | default | warning | bug | a duration or delay has no unit |
+| `tx0/css:unknown-annotation` | default | warning | bug | a declaration has a ! annotation that does not exist |
+| `tx0/css:unknown-unit` | default | warning | bug | a value uses a unit that does not exist |
+| `tx0/css:unspaced-calc-operator` | default | warning | bug | an operator in a math function has no spaces around it |
+| `tx0/css:var-without-dashes` | default | warning | bug | var() names a property that is not a custom property |
+| `tx0/css:content-on-element` | recommended | warning | bug | content with text is set on a rule that targets no pseudo-element |
+| `tx0/css:custom-property-without-var` | recommended | warning | bug | a custom property is used as a value without var() |
+| `tx0/css:debug-directive` | recommended | warning | smell | an SCSS file prints with @debug |
+| `tx0/css:deep-combinator` | recommended | warning | bug | a selector uses a piercing combinator that browsers removed |
+| `tx0/css:duplicate-font-name` | recommended | warning | smell | a font family list names a font twice |
+| `tx0/css:duplicate-import` | recommended | warning | smell | a stylesheet imports the same file twice |
+| `tx0/css:duplicate-keyframes` | recommended | warning | bug | two keyframe animations have the same name |
+| `tx0/css:duplicate-selector` | recommended | warning | smell | a selector is written as a rule twice at the same level |
+| `tx0/css:empty-block` | recommended | warning | smell | a rule has an empty block |
+| `tx0/css:float-with-absolute-position` | recommended | warning | bug | a float has no effect on an absolutely positioned element |
+| `tx0/css:focus-outline-removed` | recommended | warning | accessibility | the focus outline is removed with nothing to replace it |
+| `tx0/css:ignored-by-display` | recommended | warning | bug | a property has no effect with the display value of the same rule |
+| `tx0/css:insecure-url-in-css` | recommended | warning | security, cwe-319 | a stylesheet loads a resource over unencrypted HTTP |
+| `tx0/css:invalid-keyword-value` | recommended | warning | bug | a property is set to a keyword it does not accept |
+| `tx0/css:legacy-ie-filter` | recommended | warning | maintainability | a declaration uses a filter or behavior of old Internet Explorer |
+| `tx0/css:legacy-ie-hack` | recommended | warning | maintainability | a stylesheet uses a hack for old Internet Explorer |
+| `tx0/css:prefixed-without-standard` | recommended | warning | bug | a vendor-prefixed property has no standard property beside it |
+| `tx0/css:property-set-twice` | recommended | warning | bug | a block sets a property twice, apart, to different values |
+| `tx0/css:sass-import-deprecated` | recommended | warning | maintainability | an SCSS file loads another with the deprecated @import |
+| `tx0/css:shorthand-overrides-longhand` | recommended | warning | bug | a shorthand property resets a longhand set before it |
+| `tx0/css:standard-before-prefixed` | recommended | warning | bug | a standard property comes before its vendor-prefixed form |
+| `tx0/css:unknown-at-rule` | recommended | warning | bug | a stylesheet uses an at-rule that does not exist |
+| `tx0/css:unknown-color-name` | recommended | warning | bug | a color property is set to a name that is not a color |
+| `tx0/css:unknown-function` | recommended | warning | bug | a value calls a function that does not exist |
+| `tx0/css:unknown-media-feature` | recommended | warning | bug | a media query tests a feature that does not exist |
+| `tx0/css:unknown-property` | recommended | warning | bug | a declaration uses a property that does not exist |
+| `tx0/css:unknown-pseudo-class` | recommended | warning | bug | a selector uses a pseudo-class that does not exist |
+| `tx0/css:unknown-pseudo-element` | recommended | warning | bug | a selector uses a pseudo-element that does not exist |
+| `tx0/css:box-model-size` | strict | warning | smell | a size is set together with padding or border without box-sizing |
+| `tx0/css:calc-single-value` | strict | warning | style | calc() wraps a single value |
+| `tx0/css:deprecated-property` | strict | warning | maintainability | a declaration uses a property that CSS replaced |
+| `tx0/css:empty-comment` | strict | warning | style | a comment is empty |
+| `tx0/css:file-length` | strict | warning | maintainability | a stylesheet has more lines of code than the configured maximum |
+| `tx0/css:font-face-without-display` | strict | warning | performance | an @font-face does not set font-display |
+| `tx0/css:font-family-without-generic` | strict | warning | smell | a font family list has no generic family to fall back to |
+| `tx0/css:id-selector` | strict | warning | maintainability | a selector uses an id |
+| `tx0/css:import-in-css` | strict | warning | performance | a stylesheet loads another with @import |
+| `tx0/css:important-declaration` | strict | warning | maintainability | a declaration is marked important |
+| `tx0/css:important-overuse` | strict | warning | maintainability | a stylesheet marks more declarations important than the configured maximum |
+| `tx0/css:large-z-index` | strict | warning | maintainability | a z-index is larger than the configured maximum |
+| `tx0/css:long-hex-color` | strict | warning | style | a hex color is written long where a short form exists |
+| `tx0/css:longhands-to-shorthand` | strict | warning | style | a block sets all four sides with longhand properties |
+| `tx0/css:nesting-depth` | strict | warning | maintainability | rules are nested deeper than the configured maximum |
+| `tx0/css:obsolete-vendor-prefix` | strict | warning | maintainability | a property has a prefix of a browser engine that is gone |
+| `tx0/css:qualified-class-selector` | strict | warning | maintainability | a class selector is qualified with an element name |
+| `tx0/css:qualified-id-selector` | strict | warning | maintainability | an id selector is qualified with an element name |
+| `tx0/css:redundant-shorthand-values` | strict | warning | style | a box shorthand repeats values it could leave out |
+| `tx0/css:selector-depth` | strict | warning | maintainability | a selector has more compound parts than the configured maximum |
+| `tx0/css:single-colon-pseudo-element` | strict | warning | style | a pseudo-element is written with a single colon |
+| `tx0/css:todo-comment` | strict | warning | maintainability | a comment marks unfinished work |
+| `tx0/css:transition-all` | strict | warning | performance | a transition animates every property |
+| `tx0/css:universal-key-selector` | strict | warning | performance | a selector ends in the universal selector after a combinator |
+| `tx0/css:unneeded-vendor-prefix` | strict | warning | maintainability | a property has a vendor prefix that browsers no longer need |
+| `tx0/css:uppercase-hex-color` | strict | warning | style | a hex color is written in uppercase |
+| `tx0/css:zero-with-unit` | strict | warning | style | a zero length has a unit |
+
+## XML
+
+| Rule | Tier | Level | Tags | Finds |
+|---|---|---|---|---|
+| `tx0/xml:android-debuggable` | default | warning | security, cwe-489 | an Android app is built debuggable |
+| `tx0/xml:cdata-end-in-text` | default | warning | bug | text holds the end marker of a CDATA section |
+| `tx0/xml:control-character` | default | warning | bug | text holds a control character that XML does not allow |
+| `tx0/xml:declaration-not-first` | default | warning | bug | the XML declaration is not at the start of the file |
+| `tx0/xml:dotnet-duplicate-package` | default | warning | bug | a .NET project references the same package twice |
+| `tx0/xml:double-dash-in-comment` | default | warning | bug | a comment contains two hyphens in a row |
+| `tx0/xml:duplicate-attribute` | default | warning | bug | an element has the same attribute twice |
+| `tx0/xml:encoding-mismatch` | default | warning | bug | the declared encoding differs from the encoding of the file |
+| `tx0/xml:invalid-standalone` | default | warning | bug | the standalone declaration is neither yes nor no |
+| `tx0/xml:less-than-in-value` | default | warning | bug | an attribute value holds an unescaped less-than sign |
+| `tx0/xml:maven-duplicate-dependency` | default | warning | bug | a Maven dependency is declared twice in one list |
+| `tx0/xml:maven-duplicate-plugin` | default | warning | bug | a Maven plugin is declared twice in one list |
+| `tx0/xml:maven-missing-model-version` | default | warning | bug | a Maven project does not declare its model version |
+| `tx0/xml:several-root-elements` | default | warning | bug | a document has more than one root element |
+| `tx0/xml:spring-duplicate-bean` | default | warning | bug | two Spring beans in one file have the same id |
+| `tx0/xml:text-outside-root` | default | warning | bug | a document has text outside its root element |
+| `tx0/xml:undeclared-prefix` | default | warning | bug | a name uses a namespace prefix that is not declared |
+| `tx0/xml:undefined-entity` | default | warning | bug | a reference names an entity that is not defined |
+| `tx0/xml:unescaped-ampersand` | default | warning | bug | an ampersand does not start a reference |
+| `tx0/xml:web-undefined-servlet` | default | warning | bug | a web.xml mapping names a servlet or filter that is not defined |
+| `tx0/xml:android-backup-allowed` | recommended | warning | security, cwe-530 | an Android app lets its private data be backed up |
+| `tx0/xml:android-cleartext-config` | recommended | warning | security, cwe-319 | a network security configuration permits cleartext or user certificates |
+| `tx0/xml:android-cleartext-traffic` | recommended | warning | security, cwe-319 | an Android app allows unencrypted network traffic |
+| `tx0/xml:android-exported-without-permission` | recommended | warning | security, cwe-926 | an exported Android component has no permission |
+| `tx0/xml:android-implicit-export` | recommended | warning | bug, security | an Android component with an intent filter does not say whether it is exported |
+| `tx0/xml:android-normal-permission` | recommended | warning | security, cwe-280 | a custom Android permission can be granted to any app |
+| `tx0/xml:android-secret-in-manifest` | recommended | warning | security, cwe-798 | an Android manifest holds a secret in a meta-data value |
+| `tx0/xml:android-shared-user-id` | recommended | warning | security | an Android app shares its user id with other apps |
+| `tx0/xml:android-test-only` | recommended | warning | bug | an Android app is marked for tests only |
+| `tx0/xml:dotnet-absolute-hint-path` | recommended | warning | bug | a .NET reference points at an absolute path |
+| `tx0/xml:dotnet-floating-version` | recommended | warning | bug, security | a .NET package reference floats to whatever version is newest |
+| `tx0/xml:maven-dependency-without-version` | recommended | warning | bug | a Maven dependency has no version and nothing manages one |
+| `tx0/xml:maven-dynamic-version` | recommended | warning | bug, security | a Maven version is resolved anew on every build |
+| `tx0/xml:maven-insecure-repository` | recommended | warning | security, cwe-494 | a Maven repository is reached over unencrypted HTTP |
+| `tx0/xml:maven-legacy-property` | recommended | warning | maintainability | a Maven expression uses a deprecated property prefix |
+| `tx0/xml:maven-plugin-without-version` | recommended | warning | bug | a Maven build plugin has no version |
+| `tx0/xml:maven-skipped-tests` | recommended | warning | bug | a Maven project turns its tests off |
+| `tx0/xml:maven-snapshot-in-release` | recommended | warning | bug | a released Maven project depends on a snapshot |
+| `tx0/xml:maven-system-scope` | recommended | warning | maintainability | a Maven dependency uses the deprecated system scope |
+| `tx0/xml:password-in-config` | recommended | warning | security, cwe-798 | a configuration file holds a password in plain text |
+| `tx0/xml:remote-dtd` | recommended | warning | security, cwe-829 | the document type declaration loads its DTD over unencrypted HTTP |
+| `tx0/xml:spring-csrf-disabled` | recommended | warning | security, cwe-352 | a Spring Security configuration turns off protection against request forgery |
+| `tx0/xml:svg-event-handler` | recommended | warning | security, cwe-79 | an SVG image holds an event handler |
+| `tx0/xml:svg-script` | recommended | warning | security, cwe-79 | an SVG image holds a script |
+| `tx0/xml:unknown-encoding` | recommended | warning | bug | the XML declaration names an encoding that does not exist |
+| `tx0/xml:web-constraint-without-auth` | recommended | warning | security, cwe-284 | a web.xml security constraint restricts nobody |
+| `tx0/xml:web-directory-listing` | recommended | warning | security, cwe-548 | a web server lists the files of directories |
+| `tx0/xml:web-insecure-session-cookie` | recommended | warning | security, cwe-614 | the session cookie of a web application is not http-only and secure |
+| `tx0/xml:web-method-constraint` | recommended | warning | security, cwe-650 | a web.xml constraint covers only the methods it lists |
+| `tx0/xml:xslt-unescaped-output` | recommended | warning | security, cwe-79 | an XSLT stylesheet writes input text without escaping it |
+| `tx0/xml:android-backup-unset` | strict | warning | security | an Android app leaves backups of its private data on by default |
+| `tx0/xml:android-task-hijacking` | strict | warning | security, cwe-1021 | an Android activity can be joined by another app's task |
+| `tx0/xml:dotnet-end-of-life-framework` | strict | warning | security | a .NET project targets a framework that is out of support |
+| `tx0/xml:dotnet-unsafe-blocks` | strict | warning | security | a .NET project allows unsafe code |
+| `tx0/xml:external-entity` | strict | warning | security, cwe-611 | a document declares an external entity |
+| `tx0/xml:maven-missing-encoding` | strict | warning | bug | a Maven project does not set its source encoding |
+| `tx0/xml:nesting-depth` | strict | warning | maintainability | elements are nested deeper than the configured maximum |
+| `tx0/xml:todo-comment` | strict | warning | maintainability | a comment marks unfinished work |
+| `tx0/xml:web-long-session` | strict | warning | security, cwe-613 | a web application session lasts longer than the configured maximum |
+| `tx0/xml:web-missing-error-page` | strict | warning | security, cwe-209 | a web application shows the container's default error page |
+| `tx0/xml:web-transport-not-confidential` | strict | warning | security, cwe-319 | a protected web resource may be reached over unencrypted HTTP |

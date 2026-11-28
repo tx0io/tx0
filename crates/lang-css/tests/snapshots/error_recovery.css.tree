@@ -1,0 +1,84 @@
+STYLESHEET 0..132
+  RULE 0..35
+    SELECTOR_LIST 0..1
+      SELECTOR 0..1
+        IDENT 0..1 "a"
+    BLOCK 2..35
+      L_BRACE 2..3 "{"
+      RULE 4..33
+        SELECTOR_LIST 4..16
+          SELECTOR 4..16
+            IDENT 4..9 "color"
+            PSEUDO 9..14
+              COLON 9..10 ":"
+              IDENT 11..14 "red"
+            IDENT 15..16 "b"
+        BLOCK 17..33
+          L_BRACE 17..18 "{"
+          DECLARATION 19..30
+            PROPERTY 19..24
+              IDENT 19..24 "color"
+            COLON 24..25 ":"
+            VALUE 26..30
+              IDENT 26..30 "blue"
+          SEMICOLON 30..31 ";"
+          R_BRACE 32..33 "}"
+      R_BRACE 34..35 "}"
+  RULE 36..57
+    SELECTOR_LIST 36..38
+      SELECTOR 36..38
+        DOT 36..37 "."
+        IDENT 37..38 "c"
+    BLOCK 39..57
+      L_BRACE 39..40 "{"
+      DECLARATION 41..52
+        PROPERTY 41..46
+          IDENT 41..46 "width"
+        COLON 46..47 ":"
+        VALUE 48..52
+          DIMENSION 48..52 "10px"
+      SEMICOLON 52..53 ";"
+      ERROR 54..55
+        ERROR 54..55
+          R_PAREN 54..55 ")"
+      R_BRACE 56..57 "}"
+  RULE 58..99
+    SELECTOR_LIST 58..84
+      SELECTOR 58..84
+        SLASH 58..59 "/"
+        SLASH 59..60 "/"
+        IDENT 61..64 "not"
+        IDENT 65..66 "a"
+        IDENT 67..74 "comment"
+        IDENT 75..77 "in"
+        IDENT 78..81 "CSS"
+        DOT 82..83 "."
+        IDENT 83..84 "d"
+    BLOCK 85..99
+      L_BRACE 85..86 "{"
+      DECLARATION 87..96
+        PROPERTY 87..93
+          IDENT 87..93 "margin"
+        COLON 93..94 ":"
+        VALUE 95..96
+          NUMBER 95..96 "0"
+      SEMICOLON 96..97 ";"
+      R_BRACE 98..99 "}"
+  RULE 100..131
+    SELECTOR_LIST 100..116
+      SELECTOR 100..116
+        STRING 100..113 "\"unterminated"
+        DOT 114..115 "."
+        IDENT 115..116 "e"
+    BLOCK 117..131
+      L_BRACE 117..118 "{"
+      DECLARATION 119..129
+        PROPERTY 119..126
+          IDENT 119..126 "padding"
+        COLON 126..127 ":"
+        VALUE 128..129
+          NUMBER 128..129 "0"
+      R_BRACE 130..131 "}"
+  EOF 132..132 ""
+error 54..55: expected a declaration or a rule
+error 100..113: the string is not closed

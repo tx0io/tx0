@@ -1,0 +1,149 @@
+DOCUMENT 0..249
+  ELEMENT 0..127
+    START_TAG 0..7
+      L_ANGLE 0..1 "<"
+      TAG_NAME 1..6 "table"
+      R_ANGLE 6..7 ">"
+    ELEMENT 10..25
+      START_TAG 10..19
+        L_ANGLE 10..11 "<"
+        TAG_NAME 11..18 "caption"
+        R_ANGLE 18..19 ">"
+      TEXT 19..25 "Totals"
+    ELEMENT 28..61
+      START_TAG 28..35
+        L_ANGLE 28..29 "<"
+        TAG_NAME 29..34 "thead"
+        R_ANGLE 34..35 ">"
+      ELEMENT 40..61
+        START_TAG 40..44
+          L_ANGLE 40..41 "<"
+          TAG_NAME 41..43 "tr"
+          R_ANGLE 43..44 ">"
+        ELEMENT 44..52
+          START_TAG 44..48
+            L_ANGLE 44..45 "<"
+            TAG_NAME 45..47 "th"
+            R_ANGLE 47..48 ">"
+          TEXT 48..52 "Item"
+        ELEMENT 52..61
+          START_TAG 52..56
+            L_ANGLE 52..53 "<"
+            TAG_NAME 53..55 "th"
+            R_ANGLE 55..56 ">"
+          TEXT 56..61 "Count"
+    ELEMENT 64..118
+      START_TAG 64..71
+        L_ANGLE 64..65 "<"
+        TAG_NAME 65..70 "tbody"
+        R_ANGLE 70..71 ">"
+      ELEMENT 76..95
+        START_TAG 76..80
+          L_ANGLE 76..77 "<"
+          TAG_NAME 77..79 "tr"
+          R_ANGLE 79..80 ">"
+        ELEMENT 80..90
+          START_TAG 80..84
+            L_ANGLE 80..81 "<"
+            TAG_NAME 81..83 "td"
+            R_ANGLE 83..84 ">"
+          TEXT 84..90 "Apples"
+        ELEMENT 90..95
+          START_TAG 90..94
+            L_ANGLE 90..91 "<"
+            TAG_NAME 91..93 "td"
+            R_ANGLE 93..94 ">"
+          TEXT 94..95 "3"
+      ELEMENT 100..118
+        START_TAG 100..104
+          L_ANGLE 100..101 "<"
+          TAG_NAME 101..103 "tr"
+          R_ANGLE 103..104 ">"
+        ELEMENT 104..113
+          START_TAG 104..108
+            L_ANGLE 104..105 "<"
+            TAG_NAME 105..107 "td"
+            R_ANGLE 107..108 ">"
+          TEXT 108..113 "Pears"
+        ELEMENT 113..118
+          START_TAG 113..117
+            L_ANGLE 113..114 "<"
+            TAG_NAME 114..116 "td"
+            R_ANGLE 116..117 ">"
+          TEXT 117..118 "5"
+    END_TAG 119..127
+      LT_SLASH 119..121 "</"
+      TAG_NAME 121..126 "table"
+      R_ANGLE 126..127 ">"
+  ELEMENT 128..176
+    START_TAG 128..132
+      L_ANGLE 128..129 "<"
+      TAG_NAME 129..131 "dl"
+      R_ANGLE 131..132 ">"
+    ELEMENT 132..140
+      START_TAG 132..136
+        L_ANGLE 132..133 "<"
+        TAG_NAME 133..135 "dt"
+        R_ANGLE 135..136 ">"
+      TEXT 136..140 "Term"
+    ELEMENT 140..154
+      START_TAG 140..144
+        L_ANGLE 140..141 "<"
+        TAG_NAME 141..143 "dd"
+        R_ANGLE 143..144 ">"
+      TEXT 144..154 "Definition"
+    ELEMENT 154..163
+      START_TAG 154..158
+        L_ANGLE 154..155 "<"
+        TAG_NAME 155..157 "dt"
+        R_ANGLE 157..158 ">"
+      TEXT 158..163 "Other"
+    ELEMENT 163..171
+      START_TAG 163..167
+        L_ANGLE 163..164 "<"
+        TAG_NAME 164..166 "dd"
+        R_ANGLE 166..167 ">"
+      TEXT 167..171 "More"
+    END_TAG 171..176
+      LT_SLASH 171..173 "</"
+      TAG_NAME 173..175 "dl"
+      R_ANGLE 175..176 ">"
+  ELEMENT 177..248
+    START_TAG 177..185
+      L_ANGLE 177..178 "<"
+      TAG_NAME 178..184 "select"
+      R_ANGLE 184..185 ">"
+    ELEMENT 185..194
+      START_TAG 185..193
+        L_ANGLE 185..186 "<"
+        TAG_NAME 186..192 "option"
+        R_ANGLE 192..193 ">"
+      TEXT 193..194 "A"
+    ELEMENT 194..212
+      START_TAG 194..211
+        L_ANGLE 194..195 "<"
+        TAG_NAME 195..201 "option"
+        ATTRIBUTE 202..210
+          ATTR_NAME 202..210 "selected"
+        R_ANGLE 210..211 ">"
+      TEXT 211..212 "B"
+    ELEMENT 212..239
+      START_TAG 212..230
+        L_ANGLE 212..213 "<"
+        TAG_NAME 213..221 "optgroup"
+        ATTRIBUTE 222..229
+          ATTR_NAME 222..227 "label"
+          EQ 227..228 "="
+          ATTR_VALUE 228..229 "g"
+        R_ANGLE 229..230 ">"
+      ELEMENT 230..239
+        START_TAG 230..238
+          L_ANGLE 230..231 "<"
+          TAG_NAME 231..237 "option"
+          R_ANGLE 237..238 ">"
+        TEXT 238..239 "C"
+    END_TAG 239..248
+      LT_SLASH 239..241 "</"
+      TAG_NAME 241..247 "select"
+      R_ANGLE 247..248 ">"
+  EOF 249..249 ""
