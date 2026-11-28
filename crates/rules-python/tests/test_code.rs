@@ -121,9 +121,9 @@ class T(unittest.TestCase):
 }
 
 #[test]
-fn early_return_in_test() {
+fn test_passes_by_returning() {
     example(
-        "early-return-in-test",
+        "test-passes-by-returning",
         r#"
 import pytest
 import sys

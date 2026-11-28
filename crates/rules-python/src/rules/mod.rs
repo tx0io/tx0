@@ -103,7 +103,6 @@ mod duplicate_parametrize_case;
 mod duplicate_set_item;
 mod duplicate_string_literal;
 mod eager_log_formatting;
-mod early_return_in_test;
 mod einops_expression_malformed;
 mod else_after_return;
 mod empty_block;
@@ -280,15 +279,28 @@ mod reduction_without_axis;
 mod redundant_nested_conversion;
 mod redundant_response_model;
 mod redundant_return_none;
+mod regex_anchor_binds_one_alternative;
 mod regex_case_range_gap;
 mod regex_char_alternation;
+mod regex_class_shorthand;
+mod regex_combining_mark_in_class;
+mod regex_duplicate_alternative;
 mod regex_duplicate_class_member;
 mod regex_empty_alternative;
 mod regex_empty_group;
 mod regex_flag_as_count;
+mod regex_hard_to_read;
+mod regex_lazy_dot_before_char;
+mod regex_lazy_quantifier_at_end;
+mod regex_named_group_unused;
+mod regex_needless_group;
+mod regex_nested_repetition;
+mod regex_octal_escape;
 mod regex_plain_substitution;
+mod regex_repeated_empty;
 mod regex_repeated_spaces;
 mod regex_single_char_class;
+mod regex_unmatchable_anchor;
 mod regex_verbose_quantifier;
 mod removed_compression_import;
 mod removed_numpy_alias;
@@ -352,6 +364,7 @@ mod tempfile_mktemp;
 mod template_autoescape_off;
 mod test_class_collects_nothing;
 mod test_parameter_default;
+mod test_passes_by_returning;
 mod testclient_data_for_body;
 mod tf_gather_validate_indices;
 mod tls_verify_disabled;
@@ -513,7 +526,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(duplicate_set_item::DuplicateSetItem::new()),
         Box::new(duplicate_string_literal::DuplicateStringLiteral::new()),
         Box::new(eager_log_formatting::EagerLogFormatting::new()),
-        Box::new(early_return_in_test::EarlyReturnInTest::new()),
+        Box::new(test_passes_by_returning::TestPassesByReturning::new()),
         Box::new(einops_expression_malformed::EinopsExpressionMalformed::new()),
         Box::new(else_after_return::ElseAfterReturn::new()),
         Box::new(empty_block::EmptyBlock::new()),
@@ -690,15 +703,28 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(redundant_nested_conversion::RedundantNestedConversion::new()),
         Box::new(redundant_response_model::RedundantResponseModel::new()),
         Box::new(redundant_return_none::RedundantReturnNone::new()),
+        Box::new(regex_anchor_binds_one_alternative::RegexAnchorBindsOneAlternative::new()),
         Box::new(regex_case_range_gap::RegexCaseRangeGap::new()),
         Box::new(regex_char_alternation::RegexCharAlternation::new()),
+        Box::new(regex_class_shorthand::RegexClassShorthand::new()),
+        Box::new(regex_combining_mark_in_class::RegexCombiningMarkInClass::new()),
+        Box::new(regex_duplicate_alternative::RegexDuplicateAlternative::new()),
         Box::new(regex_duplicate_class_member::RegexDuplicateClassMember::new()),
         Box::new(regex_empty_alternative::RegexEmptyAlternative::new()),
         Box::new(regex_empty_group::RegexEmptyGroup::new()),
         Box::new(regex_flag_as_count::RegexFlagAsCount::new()),
+        Box::new(regex_hard_to_read::RegexHardToRead::new()),
+        Box::new(regex_lazy_dot_before_char::RegexLazyDotBeforeChar::new()),
+        Box::new(regex_lazy_quantifier_at_end::RegexLazyQuantifierAtEnd::new()),
+        Box::new(regex_named_group_unused::RegexNamedGroupUnused::new()),
+        Box::new(regex_needless_group::RegexNeedlessGroup::new()),
+        Box::new(regex_nested_repetition::RegexNestedRepetition::new()),
+        Box::new(regex_octal_escape::RegexOctalEscape::new()),
         Box::new(regex_plain_substitution::RegexPlainSubstitution::new()),
+        Box::new(regex_repeated_empty::RegexRepeatedEmpty::new()),
         Box::new(regex_repeated_spaces::RegexRepeatedSpaces::new()),
         Box::new(regex_single_char_class::RegexSingleCharClass::new()),
+        Box::new(regex_unmatchable_anchor::RegexUnmatchableAnchor::new()),
         Box::new(regex_verbose_quantifier::RegexVerboseQuantifier::new()),
         Box::new(removed_compression_import::RemovedCompressionImport::new()),
         Box::new(removed_numpy_alias::RemovedNumpyAlias::new()),

@@ -15,6 +15,7 @@ mod metrics;
 mod naming;
 mod pytest;
 mod regex;
+mod regex_tree;
 mod rules;
 pub mod scope;
 mod syntax;

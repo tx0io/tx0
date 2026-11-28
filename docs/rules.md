@@ -292,7 +292,9 @@ finds and why it is precise.
 | `tx0/python:recursive-tf-function` | default | warning | bug | a function compiled with `tf.function` calls itself, which TensorFlow cannot trace |
 | `tx0/python:redefined-function` | default | warning | bug | a function or class is defined again before the first definition is used |
 | `tx0/python:regex-case-range-gap` | default | warning | bug | a character class of a regular expression has the range `A-z`, which also takes in six punctuation characters |
+| `tx0/python:regex-duplicate-alternative` | default | warning | bug | a pattern lists the same alternative twice in one choice, so the second can never be what matches |
 | `tx0/python:regex-flag-as-count` | default | warning | bug | an `re` flag is passed where `re.sub` or `re.split` take a count |
+| `tx0/python:regex-unmatchable-anchor` | default | warning | bug | a pattern requires a character after `$` or before `^`, which can never match without multiline mode |
 | `tx0/python:removed-numpy-alias` | default | warning | bug | a NumPy alias of a builtin type that NumPy 1.24 removed is used |
 | `tx0/python:removed-unittest-alias` | default | warning | bug | a test calls an old alias of a `unittest` assertion, such as `assertEquals`, which Python 3.12 removed |
 | `tx0/python:repeated-unary-sign` | default | warning | bug | `++x` or `--x` is written, which Python reads as two signs that leave the value unchanged |
@@ -397,9 +399,14 @@ finds and why it is precise.
 | `tx0/python:pydantic-mangled-attribute` | recommended | warning | bug | a Pydantic model declares an attribute whose name starts with two underscores, which Python renames |
 | `tx0/python:pytest-yield-fixture` | recommended | warning | smell | a fixture is declared with `pytest.yield_fixture`, an alias that pytest deprecated and removed |
 | `tx0/python:raises-broad-exception` | recommended | warning | bug | a test expects `Exception` or `BaseException` to be raised, which any error satisfies |
+| `tx0/python:regex-anchor-binds-one-alternative` | recommended | warning | bug | a pattern starts with `^` or ends with `$` around several alternatives, but the anchor applies only to the first or last of them |
+| `tx0/python:regex-combining-mark-in-class` | recommended | warning | bug | a character class of a pattern holds a combining mark, which is matched apart from the letter it decorates |
 | `tx0/python:regex-duplicate-class-member` | recommended | warning | bug | a bracket set in a pattern names the same character twice |
 | `tx0/python:regex-empty-alternative` | recommended | warning | bug | `||` or a `|` at either end of a pattern adds a choice that matches nothing at all |
 | `tx0/python:regex-empty-group` | recommended | warning | bug | a pattern has parentheses with nothing between them |
+| `tx0/python:regex-lazy-quantifier-at-end` | recommended | warning | bug | a pattern ends with a lazy quantifier, which then matches as little as possible, usually nothing |
+| `tx0/python:regex-nested-repetition` | recommended | warning | security, cwe-1333, performance | a repeated group of a pattern holds a part that is itself repeated without bound and can match the same text, which backtracks exponentially |
+| `tx0/python:regex-repeated-empty` | recommended | warning | bug | a quantifier of a pattern repeats a group that can match the empty string, so the repetition adds nothing but work |
 | `tx0/python:removed-stdlib-api` | recommended | warning | bug | a module or function that the standard library removed in Python 3.11 to 3.13 is used |
 | `tx0/python:repeated-branch-body` | recommended | warning | maintainability | two branches of an if-elif chain have the same body, so their conditions could be joined |
 | `tx0/python:request-without-timeout` | recommended | warning | bug, cwe-400 | an HTTP request with `requests` has no timeout |
@@ -487,7 +494,6 @@ finds and why it is precise.
 | `tx0/python:duplicate-function-body` | strict | warning | maintainability | two functions of a file have the same body |
 | `tx0/python:duplicate-string-literal` | strict | note | maintainability | the same string literal is written several times in one file |
 | `tx0/python:eager-log-formatting` | strict | note | performance | a log message is formatted before the call, even when the level is turned off |
-| `tx0/python:early-return-in-test` | strict | note | maintainability | a test starts by returning early under a condition, so it passes silently instead of being reported as skipped |
 | `tx0/python:else-after-return` | strict | note | style | an `if` whose branch ends in `return` or `raise` has an `else`, whose body could follow at the outer level |
 | `tx0/python:empty-block` | strict | note | maintainability | an `if`, loop or `with` block holds only `pass` and no comment saying why |
 | `tx0/python:empty-collection-call` | strict | note | style | `dict()`, `list()` or `tuple()` is called without arguments where a display is shorter |
@@ -573,6 +579,12 @@ finds and why it is precise.
 | `tx0/python:redundant-response-model` | strict | note | style | a FastAPI route gives `response_model` the same type as its return annotation, which FastAPI already uses |
 | `tx0/python:redundant-return-none` | strict | note | style | a function ends with `return None` although it returns no other value, so the statement repeats what falling off the end does |
 | `tx0/python:regex-char-alternation` | strict | warning | performance | a group of a regular expression chooses between single characters with `|` |
+| `tx0/python:regex-class-shorthand` | strict | note | style | a pattern spells out a character class that has a shorthand, such as `[0-9]` for `\d` |
+| `tx0/python:regex-hard-to-read` | strict | note | maintainability | a regular expression has more groups, alternatives, classes and quantifiers than the configured limit |
+| `tx0/python:regex-lazy-dot-before-char` | strict | note | performance | a pattern uses a lazy `.*?` or `.+?` followed by one character, where a negated class finds the same text without backtracking |
+| `tx0/python:regex-named-group-unused` | strict | note | maintainability | a pattern names a group that the file never refers to by that name |
+| `tx0/python:regex-needless-group` | strict | note | style | a non-capturing group of a pattern has no quantifier and no alternatives, so it groups nothing |
+| `tx0/python:regex-octal-escape` | strict | note | maintainability | a pattern writes a character as an octal escape such as `\012`, which reads like a back reference |
 | `tx0/python:regex-plain-substitution` | strict | note | performance | `re.sub` replaces a pattern without special characters, which `str.replace` does without a regular expression |
 | `tx0/python:regex-repeated-spaces` | strict | warning | style | a pattern holds a run of spaces that is hard to count |
 | `tx0/python:regex-single-char-class` | strict | warning | style | brackets in a pattern wrap one letter or digit, which matches the same without them |
@@ -599,6 +611,7 @@ finds and why it is precise.
 | `tx0/python:swap-through-temporary` | strict | note | style | two variables are swapped through a temporary in three statements, where `a, b = b, a` does it in one |
 | `tx0/python:tab-indentation` | strict | note | style | a line is indented with tabs |
 | `tx0/python:temp-factory-in-test` | strict | note | maintainability | a test asks for `tmp_path_factory` or `tmpdir_factory`, the session-wide fixtures, where `tmp_path` gives it its own directory |
+| `tx0/python:test-passes-by-returning` | strict | note | maintainability | a test starts by returning early under a condition, so it passes silently instead of being reported as skipped |
 | `tx0/python:testclient-data-for-body` | strict | note | maintainability | a Starlette or FastAPI test client sends raw bytes or text with `data=`, which is deprecated in favour of `content=` |
 | `tx0/python:todo-comment` | strict | note | maintainability | a comment marks unfinished work with `TODO`, `FIXME` or `XXX` |
 | `tx0/python:too-many-locals` | strict | warning | maintainability | a function binds more local variables than the configured limit |

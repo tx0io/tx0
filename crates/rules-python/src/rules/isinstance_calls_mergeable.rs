@@ -70,12 +70,15 @@ impl Rule for IsinstanceCallsMergeable {
 
 /// The operands of a chain of `or`.
 fn flatten(expr: tx0_syntax::SyntaxNode<'_>) -> Vec<tx0_syntax::SyntaxNode<'_>> {
+    // A loop with its own stack, as `or` chains can be thousands of operands long.
     let mut out = Vec::new();
-    for child in expr.children() {
-        if child.kind() == BINARY_EXPR && child.child_tokens().any(|t| t.kind() == OR_KW) {
-            out.extend(flatten(child));
+    let mut stack = vec![expr];
+    while let Some(node) = stack.pop() {
+        if node.kind() == BINARY_EXPR && node.child_tokens().any(|t| t.kind() == OR_KW) {
+            let children: Vec<_> = node.children().collect();
+            stack.extend(children.into_iter().rev());
         } else {
-            out.push(child);
+            out.push(node);
         }
     }
     out

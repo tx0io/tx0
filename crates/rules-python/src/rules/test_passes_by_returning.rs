@@ -10,12 +10,12 @@ use super::info;
 /// A test that begins with `if not available: return` counts as passed when the condition
 /// holds, and the report does not show that nothing was checked. `pytest.skip(reason)` or
 /// `self.skipTest(reason)` make the skip visible.
-pub(crate) struct EarlyReturnInTest(RuleInfo);
+pub(crate) struct TestPassesByReturning(RuleInfo);
 
-impl EarlyReturnInTest {
+impl TestPassesByReturning {
     pub(crate) fn new() -> Self {
         Self(info(
-            "early-return-in-test",
+            "test-passes-by-returning",
             Tier::Strict,
             Level::Note,
             &["maintainability"],
@@ -24,13 +24,13 @@ impl EarlyReturnInTest {
     }
 }
 
-impl Default for EarlyReturnInTest {
+impl Default for TestPassesByReturning {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl Rule for EarlyReturnInTest {
+impl Rule for TestPassesByReturning {
     fn info(&self) -> &RuleInfo {
         &self.0
     }
