@@ -345,6 +345,7 @@ finds and why it is precise.
 | `tx0/python:fixed-truth-condition` | recommended | warning | bug | an `if` or ternary tests a literal, so the same branch runs every time |
 | `tx0/python:flask-debug` | recommended | warning | security, cwe-489 | a Flask application is run in debug mode |
 | `tx0/python:float-literal-equality` | recommended | warning | bug | a value is compared with `==` or `!=` to a float literal with a fraction, which binary floating point rarely matches exactly |
+| `tx0/python:groupby-group-stored` | recommended | warning | bug | a group iterator from `itertools.groupby` is stored for later, though it is emptied when the loop moves to the next group |
 | `tx0/python:hardcoded-flask-secret` | recommended | warning | security, cwe-798 | a Flask application's secret key is written in the source |
 | `tx0/python:hardcoded-jwt-secret` | recommended | warning | security, cwe-798 | a JSON Web Token is signed or checked with a key written in the source |
 | `tx0/python:hardcoded-password` | recommended | warning | security, cwe-798 | a password or secret key is written in the source |
@@ -429,12 +430,17 @@ finds and why it is precise.
 | `tx0/python:boolean-complexity` | strict | warning | maintainability | an expression joins more conditions with `and` and `or` than the limit |
 | `tx0/python:case-only-name-clash` | strict | warning | smell | two members of a class have names that are equal apart from upper and lower case |
 | `tx0/python:catch-all-error-thrown` | strict | warning | smell | `raise` throws the root class `Exception` or `BaseException` itself |
+| `tx0/python:check-before-remove` | strict | note | style | a value is removed from a set after testing that it is there, which `discard` does in one call |
 | `tx0/python:class-attribute-name-style` | strict | note | style | a name assigned in a class body follows neither the configured style nor `UPPER_CASE` |
 | `tx0/python:class-name-style` | strict | note | style | the name of a class does not follow the configured case style |
 | `tx0/python:collapsible-if` | strict | warning | style | an `if` holds only another `if`, and the two conditions can be joined |
 | `tx0/python:complex-class` | strict | warning | maintainability | the methods of a class together have more paths than the configured limit |
 | `tx0/python:conditional-inside-conditional` | strict | warning | style | a ternary `x if c else y` holds another ternary |
+| `tx0/python:conditional-max-min` | strict | note | style | an `if` only replaces a variable when another value is larger or smaller, which `max` or `min` says directly |
 | `tx0/python:consecutive-appends` | strict | note | performance | several `append` calls on the same list follow each other, where one `extend` or a display does the same |
+| `tx0/python:consecutive-set-adds` | strict | note | style | several `add` calls on the same set follow each other, where one `update` or a display does the same |
+| `tx0/python:constant-dict-comprehension` | strict | note | style | a dict comprehension maps every key to the same immutable literal, which `dict.fromkeys` says directly |
+| `tx0/python:constructor-around-generator` | strict | note | style | `list`, `set` or `dict` is called on a generator expression, where a comprehension says the same |
 | `tx0/python:cookie-without-flags` | strict | warning | security, cwe-614, cwe-1004 | a cookie is set without `secure` or without `httponly` |
 | `tx0/python:copying-comprehension` | strict | warning | style | a list or set comprehension only copies the items of an iterable |
 | `tx0/python:dataframe-values` | strict | note | maintainability | `.values` is read in a pandas module, where `to_numpy()` or `.array` says what comes back |
@@ -450,11 +456,14 @@ finds and why it is precise.
 | `tx0/python:duplicate-string-literal` | strict | note | maintainability | the same string literal is written several times in one file |
 | `tx0/python:eager-log-formatting` | strict | note | performance | a log message is formatted before the call, even when the level is turned off |
 | `tx0/python:early-return-in-test` | strict | note | maintainability | a test starts by returning early under a condition, so it passes silently instead of being reported as skipped |
+| `tx0/python:else-after-return` | strict | note | style | an `if` whose branch ends in `return` or `raise` has an `else`, whose body could follow at the outer level |
 | `tx0/python:empty-block` | strict | note | maintainability | an `if`, loop or `with` block holds only `pass` and no comment saying why |
 | `tx0/python:empty-collection-call` | strict | note | style | `dict()`, `list()` or `tuple()` is called without arguments where a display is shorter |
 | `tx0/python:empty-function` | strict | note | maintainability | a function's body is only `pass`, with no docstring or comment saying why it is empty |
+| `tx0/python:enumerate-index-lookup` | strict | note | style | a loop over `enumerate(xs)` indexes `xs[i]` again, where the loop already gives the item |
 | `tx0/python:environ-changed-in-test` | strict | note | maintainability | a test changes `os.environ` directly, so the change leaks into the tests that run after it |
 | `tx0/python:eq-without-hash` | strict | warning | bug | a class defines `__eq__` but not `__hash__`, so its instances cannot be put in sets or used as dict keys |
+| `tx0/python:equality-chain-to-membership` | strict | note | style | a value is compared with `==` to several literals joined with `or`, which a membership test says at once |
 | `tx0/python:error-log-without-traceback` | strict | note | smell | an `except` block logs with `error`, which drops the traceback that `exception` would record |
 | `tx0/python:exception-name-suffix` | strict | note | style | an exception class's name does not end in `Error`, `Exception` or `Warning` |
 | `tx0/python:explicit-super-arguments` | strict | note | style | `super` is given the class and instance that Python 3 fills in on its own |
@@ -467,25 +476,33 @@ finds and why it is precise.
 | `tx0/python:function-length` | strict | warning | maintainability | a function exceeds the configured count of code lines |
 | `tx0/python:function-name-style` | strict | note | style | the name of a function does not follow the configured case style |
 | `tx0/python:generator-fixture-without-cleanup` | strict | note | style | a pytest fixture ends with `yield` and has no teardown after it, where `return` says the same |
+| `tx0/python:get-with-none-default` | strict | note | style | `dict.get` is given `None` as its default, which is already what it returns for a missing key |
 | `tx0/python:getfixturevalue-literal` | strict | note | maintainability | `request.getfixturevalue` is called with a fixed name, where the fixture could be a parameter |
 | `tx0/python:global-statement` | strict | note | smell | a function rebinds a module variable through `global` |
 | `tx0/python:hardcoded-ip-address` | strict | note | security | an IP address is written in the source |
 | `tx0/python:if-return-bool` | strict | note | style | an `if` returns `True` in one branch and `False` in the other, instead of returning the condition |
 | `tx0/python:incomplete-ordering` | strict | warning | bug | a class defines some of `__lt__`, `__le__`, `__gt__` and `__ge__` but not all, and is not marked `total_ordering` |
 | `tx0/python:inconsistent-return` | strict | warning | smell | a function returns a value on some paths and nothing on others |
+| `tx0/python:isinstance-calls-mergeable` | strict | note | style | several `isinstance` calls on the same value are joined with `or`, where one call with a tuple of types says the same |
 | `tx0/python:items-part-unused` | strict | note | performance | a loop over `dict.items()` uses only the keys or only the values |
 | `tx0/python:jump-at-block-end` | strict | warning | style | a bare `return` ends a function, or `continue` ends a loop body, where control goes anyway |
+| `tx0/python:key-loop-lookup` | strict | note | performance | a loop over a dict's keys looks each value up again with `d[key]`, where `.items()` gives both |
+| `tx0/python:keys-call-in-loop` | strict | note | style | a loop or comprehension iterates `d.keys()`, where iterating the dict gives the same keys |
 | `tx0/python:lambda-assignment` | strict | note | style | a lambda is assigned to a name where a `def` would give it that name |
 | `tx0/python:late-module-import` | strict | note | style | a module-level import comes after other code |
 | `tx0/python:legacy-typing-generic` | strict | note | style | an annotation uses `typing.List`, `Dict` or another alias where the builtin type takes parameters |
 | `tx0/python:legacy-union-syntax` | strict | note | style | an annotation uses `Optional[X]` or `Union[X, Y]` where `X | None` and `X | Y` say the same |
 | `tx0/python:length-test-against-zero` | strict | note | style | the length of a value is compared with zero where its truth value says the same |
 | `tx0/python:listen-on-any-address` | strict | warning | security, cwe-200 | a socket or server is given the address `0.0.0.0` or `::` |
+| `tx0/python:literal-wrapped-in-constructor` | strict | note | performance | a list, set, tuple or dict display or comprehension is passed to the constructor of a collection that the display could write directly |
 | `tx0/python:long-line` | strict | note | style | a line is wider than the configured number of characters |
+| `tx0/python:loop-copies-items` | strict | note | performance | a loop only appends or adds each item of an iterable to a collection, which `extend` or `update` does in one call |
 | `tx0/python:loop-yield-delegation` | strict | note | style | a `for` loop only yields each item of an iterable, which `yield from` does directly |
 | `tx0/python:many-instance-attributes` | strict | warning | maintainability | the methods of a class assign more attributes of `self` than the configured limit |
+| `tx0/python:map-with-lambda` | strict | note | style | `map` or `filter` is given a lambda and its result turned into a collection, where a comprehension reads directly |
 | `tx0/python:member-named-after-class` | strict | warning | smell | a method or attribute of a class has the class's own name |
 | `tx0/python:merge-without-validate` | strict | note | maintainability | `pandas.merge` is called without `validate`, so duplicate keys multiply rows silently |
+| `tx0/python:mergeable-comparison-chain` | strict | note | style | two comparisons joined with `and` share a middle operand, as in `a < b and b < c`, which `a < b < c` writes once |
 | `tx0/python:method-could-be-static` | strict | note | smell | a method never uses `self`, so it does not need an instance |
 | `tx0/python:method-name-style` | strict | note | style | the name of a method does not follow the configured case style |
 | `tx0/python:missing-final-newline` | strict | note | style | a file does not end with a line break |
@@ -501,6 +518,7 @@ finds and why it is precise.
 | `tx0/python:numpy-legacy-random` | strict | note | maintainability | random numbers are drawn from NumPy's legacy global state or a `RandomState` instead of a `Generator` |
 | `tx0/python:object-base-class` | strict | warning | style | a class names `object` as its base, which every class already has |
 | `tx0/python:open-without-encoding` | strict | note | bug | a file is opened in text mode without an encoding, so it is read with the platform's default |
+| `tx0/python:order-discarded` | strict | note | performance | an iterable is sorted or reversed and then passed to `set` or `sorted`, which ignore the order it was given |
 | `tx0/python:pandas-inplace` | strict | note | maintainability | a pandas method is called with `inplace=True`, which returns `None` instead of the result |
 | `tx0/python:parameter-name-style` | strict | note | style | a parameter's name does not follow the configured case style |
 | `tx0/python:parenthesized-condition` | strict | note | style | the condition of `if`, `elif` or `while`, or the value of `return`, is wrapped in parentheses that do nothing |
@@ -509,9 +527,13 @@ finds and why it is precise.
 | `tx0/python:pipeline-without-memory` | strict | note | performance | a scikit-learn pipeline is built without `memory`, so its transformers are fitted again on every search step |
 | `tx0/python:plugins-outside-conftest` | strict | note | maintainability | `pytest_plugins` is set in a module that is not a `conftest.py`, where pytest no longer reads it reliably |
 | `tx0/python:query-args-in-post-route` | strict | note | maintainability | a Flask route that accepts only POST, PUT or PATCH reads `request.args`, the query string, instead of the body |
+| `tx0/python:range-len-loop` | strict | note | style | a loop runs over `range(len(xs))` and uses the index only to read `xs[i]`, where iterating `xs` gives the items |
 | `tx0/python:read-csv-without-dtype` | strict | note | maintainability | a table is read with `pandas.read_csv` or `read_table` without `dtype`, so column types are guessed |
+| `tx0/python:readlines-in-loop` | strict | note | performance | a loop iterates `f.readlines()`, which reads the whole file into a list first, where iterating the file reads line by line |
 | `tx0/python:reduction-without-axis` | strict | note | maintainability | a TensorFlow reduction is called without `axis`, so it reduces over every dimension |
+| `tx0/python:redundant-nested-conversion` | strict | note | performance | a collection is converted twice in a row, as in `list(sorted(x))` or `set(list(x))`, where the outer call alone gives the result |
 | `tx0/python:redundant-response-model` | strict | note | style | a FastAPI route gives `response_model` the same type as its return annotation, which FastAPI already uses |
+| `tx0/python:redundant-return-none` | strict | note | style | a function ends with `return None` although it returns no other value, so the statement repeats what falling off the end does |
 | `tx0/python:regex-char-alternation` | strict | warning | performance | a group of a regular expression chooses between single characters with `|` |
 | `tx0/python:regex-plain-substitution` | strict | note | performance | `re.sub` replaces a pattern without special characters, which `str.replace` does without a regular expression |
 | `tx0/python:regex-repeated-spaces` | strict | warning | style | a pattern holds a run of spaces that is hard to count |
@@ -520,15 +542,18 @@ finds and why it is precise.
 | `tx0/python:repeated-prefix-test` | strict | note | style | `startswith` or `endswith` is called several times on one value, joined with `or` |
 | `tx0/python:request-header-subscript` | strict | note | bug | a request header is read with `[...]`, which fails the request when the client did not send it |
 | `tx0/python:returned-tuple-lengths-differ` | strict | warning | bug | a function returns tuples of different lengths on different paths, so unpacking its result fails on some of them |
+| `tx0/python:reversed-sorted` | strict | note | performance | `reversed(sorted(x))` sorts and then walks backwards, where `sorted(x, reverse=True)` gives the list in that order |
 | `tx0/python:route-mixes-safe-and-unsafe-methods` | strict | note | security, cwe-352 | one view accepts both a read method such as GET and a write method such as POST |
 | `tx0/python:router-prefix-at-include` | strict | note | style | a FastAPI router gets its prefix where it is included, away from the routes that it applies to |
 | `tx0/python:same-literal-every-return` | strict | warning | maintainability | every `return` of a function gives the same literal, so the result tells the caller nothing |
 | `tx0/python:shadowed-builtin` | strict | warning | smell | a variable hides a builtin of the same name |
 | `tx0/python:single-task-group` | strict | note | style | a task group or nursery starts only one task, which awaiting the coroutine directly does without the group |
 | `tx0/python:skip-without-reason` | strict | note | style | a test is skipped or marked as an expected failure without a reason |
+| `tx0/python:slice-prefix-comparison` | strict | note | style | a slice from the start or end of a string is compared with a literal of the same length, which `startswith` or `endswith` says directly |
 | `tx0/python:standalone-assignment-expression` | strict | note | style | an assignment expression `:=` stands as a statement of its own, where a plain `=` says the same |
 | `tx0/python:state-loaded-without-mode` | strict | note | bug | a model's weights are loaded with `load_state_dict` and the function never picks `eval()` or `train()` mode |
 | `tx0/python:subprocess-run-unchecked` | strict | note | bug | `subprocess.run` is called without `check`, so a failing command goes unnoticed |
+| `tx0/python:swap-through-temporary` | strict | note | style | two variables are swapped through a temporary in three statements, where `a, b = b, a` does it in one |
 | `tx0/python:tab-indentation` | strict | note | style | a line is indented with tabs |
 | `tx0/python:temp-factory-in-test` | strict | note | maintainability | a test asks for `tmp_path_factory` or `tmpdir_factory`, the session-wide fixtures, where `tmp_path` gives it its own directory |
 | `tx0/python:testclient-data-for-body` | strict | note | maintainability | a Starlette or FastAPI test client sends raw bytes or text with `data=`, which is deprecated in favour of `content=` |

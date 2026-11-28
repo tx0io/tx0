@@ -35,6 +35,7 @@ mod call_arguments_mismatch;
 mod callback_arity_mismatch;
 mod case_only_name_clash;
 mod catch_all_error_thrown;
+mod check_before_remove;
 mod class_attribute_name_style;
 mod class_attribute_redefined;
 mod class_name_style;
@@ -44,9 +45,13 @@ mod command_string_without_shell;
 mod complex_class;
 mod comprehension_key_never_varies;
 mod conditional_inside_conditional;
+mod conditional_max_min;
 mod consecutive_appends;
+mod consecutive_set_adds;
+mod constant_dict_comprehension;
 mod constant_iv;
 mod constant_salt;
+mod constructor_around_generator;
 mod cookie_without_flags;
 mod copying_comprehension;
 mod coroutine_not_awaited;
@@ -86,14 +91,17 @@ mod duplicate_string_literal;
 mod eager_log_formatting;
 mod early_return_in_test;
 mod einops_expression_malformed;
+mod else_after_return;
 mod empty_block;
 mod empty_collection_call;
 mod empty_function;
 mod empty_membership;
 mod enum_with_generated_methods;
+mod enumerate_index_lookup;
 mod environ_changed_in_test;
 mod environ_copy_still_live;
 mod eq_without_hash;
+mod equality_chain_to_membership;
 mod error_log_without_traceback;
 mod error_page_sent_as_ok;
 mod estimator_init_sets_fitted_attribute;
@@ -122,8 +130,10 @@ mod fstring_without_placeholders;
 mod function_length;
 mod function_name_style;
 mod generator_fixture_without_cleanup;
+mod get_with_none_default;
 mod getfixturevalue_literal;
 mod global_statement;
+mod groupby_group_stored;
 mod hardcoded_flask_secret;
 mod hardcoded_ip_address;
 mod hardcoded_jwt_secret;
@@ -141,6 +151,7 @@ mod invalid_regex;
 mod is_literal;
 mod isclose_without_abs_tol;
 mod isinstance_bad_class;
+mod isinstance_calls_mergeable;
 mod items_part_unused;
 mod iter_method_returns_collection;
 mod iterating_non_iterable;
@@ -148,6 +159,8 @@ mod join_non_strings;
 mod json_response_non_dict;
 mod jump_at_block_end;
 mod jump_out_of_task_group;
+mod key_loop_lookup;
+mod keys_call_in_loop;
 mod lambda_assignment;
 mod late_module_import;
 mod legacy_typing_generic;
@@ -156,18 +169,22 @@ mod length_sign_test;
 mod length_test_against_zero;
 mod listen_on_any_address;
 mod literal_misuse;
+mod literal_wrapped_in_constructor;
 mod logging_format_mismatch;
 mod long_line;
+mod loop_copies_items;
 mod loop_else_without_break;
 mod loop_runs_once;
 mod loop_variable_closure;
 mod loop_yield_delegation;
 mod lxml_entity_expansion;
 mod many_instance_attributes;
+mod map_with_lambda;
 mod mark_on_fixture;
 mod mark_safe_formatted;
 mod member_named_after_class;
 mod merge_without_validate;
+mod mergeable_comparison_chain;
 mod method_could_be_static;
 mod method_name_style;
 mod method_without_self;
@@ -201,6 +218,7 @@ mod open_mode;
 mod open_without_encoding;
 mod operator_raises_not_implemented;
 mod optional_field_without_default;
+mod order_discarded;
 mod os_system;
 mod overwritten_item;
 mod pandas_inplace;
@@ -224,11 +242,15 @@ mod query_args_in_post_route;
 mod raise_not_implemented;
 mod raises_broad_exception;
 mod raises_context_unused;
+mod range_len_loop;
 mod read_csv_without_dtype;
+mod readlines_in_loop;
 mod recursive_tf_function;
 mod redefined_function;
 mod reduction_without_axis;
+mod redundant_nested_conversion;
 mod redundant_response_model;
+mod redundant_return_none;
 mod regex_case_range_gap;
 mod regex_char_alternation;
 mod regex_duplicate_class_member;
@@ -249,6 +271,7 @@ mod request_header_subscript;
 mod request_without_timeout;
 mod return_in_init;
 mod returned_tuple_lengths_differ;
+mod reversed_sorted;
 mod reversed_unordered;
 mod route_decorator_not_outermost;
 mod route_mixes_safe_and_unsafe_methods;
@@ -265,6 +288,7 @@ mod shadowed_builtin;
 mod silent_exception_handler;
 mod single_task_group;
 mod skip_without_reason;
+mod slice_prefix_comparison;
 mod slots_conflict;
 mod special_method_arity;
 mod special_method_wrong_literal;
@@ -277,6 +301,7 @@ mod statement_without_effect;
 mod stop_iteration_in_generator;
 mod subprocess_run_unchecked;
 mod subprocess_shell;
+mod swap_through_temporary;
 mod swapped_augmented_operator;
 mod tab_indentation;
 mod tangled_function;
@@ -375,6 +400,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(callback_arity_mismatch::CallbackArityMismatch::new()),
         Box::new(case_only_name_clash::CaseOnlyNameClash::new()),
         Box::new(catch_all_error_thrown::CatchAllErrorThrown::new()),
+        Box::new(check_before_remove::CheckBeforeRemove::new()),
         Box::new(class_attribute_name_style::ClassAttributeNameStyle::new()),
         Box::new(class_attribute_redefined::ClassAttributeRedefined::new()),
         Box::new(class_name_style::ClassNameStyle::new()),
@@ -384,9 +410,13 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(complex_class::ComplexClass::new()),
         Box::new(comprehension_key_never_varies::ComprehensionKeyNeverVaries::new()),
         Box::new(conditional_inside_conditional::ConditionalInsideConditional::new()),
+        Box::new(conditional_max_min::ConditionalMaxMin::new()),
         Box::new(consecutive_appends::ConsecutiveAppends::new()),
+        Box::new(consecutive_set_adds::ConsecutiveSetAdds::new()),
+        Box::new(constant_dict_comprehension::ConstantDictComprehension::new()),
         Box::new(constant_iv::ConstantIv::new()),
         Box::new(constant_salt::ConstantSalt::new()),
+        Box::new(constructor_around_generator::ConstructorAroundGenerator::new()),
         Box::new(cookie_without_flags::CookieWithoutFlags::new()),
         Box::new(copying_comprehension::CopyingComprehension::new()),
         Box::new(coroutine_not_awaited::CoroutineNotAwaited::new()),
@@ -426,14 +456,17 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(eager_log_formatting::EagerLogFormatting::new()),
         Box::new(early_return_in_test::EarlyReturnInTest::new()),
         Box::new(einops_expression_malformed::EinopsExpressionMalformed::new()),
+        Box::new(else_after_return::ElseAfterReturn::new()),
         Box::new(empty_block::EmptyBlock::new()),
         Box::new(empty_collection_call::EmptyCollectionCall::new()),
         Box::new(empty_function::EmptyFunction::new()),
         Box::new(empty_membership::EmptyMembership::new()),
         Box::new(enum_with_generated_methods::EnumWithGeneratedMethods::new()),
+        Box::new(enumerate_index_lookup::EnumerateIndexLookup::new()),
         Box::new(environ_changed_in_test::EnvironChangedInTest::new()),
         Box::new(environ_copy_still_live::EnvironCopyStillLive::new()),
         Box::new(eq_without_hash::EqWithoutHash::new()),
+        Box::new(equality_chain_to_membership::EqualityChainToMembership::new()),
         Box::new(error_log_without_traceback::ErrorLogWithoutTraceback::new()),
         Box::new(error_page_sent_as_ok::ErrorPageSentAsOk::new()),
         Box::new(estimator_init_sets_fitted_attribute::EstimatorInitSetsFittedAttribute::new()),
@@ -462,8 +495,10 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(function_length::FunctionLength::new()),
         Box::new(function_name_style::FunctionNameStyle::new()),
         Box::new(generator_fixture_without_cleanup::GeneratorFixtureWithoutCleanup::new()),
+        Box::new(get_with_none_default::GetWithNoneDefault::new()),
         Box::new(getfixturevalue_literal::GetfixturevalueLiteral::new()),
         Box::new(global_statement::GlobalStatement::new()),
+        Box::new(groupby_group_stored::GroupbyGroupStored::new()),
         Box::new(hardcoded_flask_secret::HardcodedFlaskSecret::new()),
         Box::new(hardcoded_ip_address::HardcodedIpAddress::new()),
         Box::new(hardcoded_jwt_secret::HardcodedJwtSecret::new()),
@@ -481,6 +516,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(is_literal::IsLiteral::new()),
         Box::new(isclose_without_abs_tol::IscloseWithoutAbsTol::new()),
         Box::new(isinstance_bad_class::IsinstanceBadClass::new()),
+        Box::new(isinstance_calls_mergeable::IsinstanceCallsMergeable::new()),
         Box::new(items_part_unused::ItemsPartUnused::new()),
         Box::new(iter_method_returns_collection::IterMethodReturnsCollection::new()),
         Box::new(iterating_non_iterable::IteratingNonIterable::new()),
@@ -488,6 +524,8 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(json_response_non_dict::JsonResponseNonDict::new()),
         Box::new(jump_at_block_end::JumpAtBlockEnd::new()),
         Box::new(jump_out_of_task_group::JumpOutOfTaskGroup::new()),
+        Box::new(key_loop_lookup::KeyLoopLookup::new()),
+        Box::new(keys_call_in_loop::KeysCallInLoop::new()),
         Box::new(lambda_assignment::LambdaAssignment::new()),
         Box::new(late_module_import::LateModuleImport::new()),
         Box::new(legacy_typing_generic::LegacyTypingGeneric::new()),
@@ -496,18 +534,22 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(length_test_against_zero::LengthTestAgainstZero::new()),
         Box::new(listen_on_any_address::ListenOnAnyAddress::new()),
         Box::new(literal_misuse::LiteralMisuse::new()),
+        Box::new(literal_wrapped_in_constructor::LiteralWrappedInConstructor::new()),
         Box::new(logging_format_mismatch::LoggingFormatMismatch::new()),
         Box::new(long_line::LongLine::new()),
+        Box::new(loop_copies_items::LoopCopiesItems::new()),
         Box::new(loop_else_without_break::LoopElseWithoutBreak::new()),
         Box::new(loop_runs_once::LoopRunsOnce::new()),
         Box::new(loop_variable_closure::LoopVariableClosure::new()),
         Box::new(loop_yield_delegation::LoopYieldDelegation::new()),
         Box::new(lxml_entity_expansion::LxmlEntityExpansion::new()),
         Box::new(many_instance_attributes::ManyInstanceAttributes::new()),
+        Box::new(map_with_lambda::MapWithLambda::new()),
         Box::new(mark_on_fixture::MarkOnFixture::new()),
         Box::new(mark_safe_formatted::MarkSafeFormatted::new()),
         Box::new(member_named_after_class::MemberNamedAfterClass::new()),
         Box::new(merge_without_validate::MergeWithoutValidate::new()),
+        Box::new(mergeable_comparison_chain::MergeableComparisonChain::new()),
         Box::new(method_could_be_static::MethodCouldBeStatic::new()),
         Box::new(method_name_style::MethodNameStyle::new()),
         Box::new(method_without_self::MethodWithoutSelf::new()),
@@ -541,6 +583,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(open_without_encoding::OpenWithoutEncoding::new()),
         Box::new(operator_raises_not_implemented::OperatorRaisesNotImplemented::new()),
         Box::new(optional_field_without_default::OptionalFieldWithoutDefault::new()),
+        Box::new(order_discarded::OrderDiscarded::new()),
         Box::new(os_system::OsSystem::new()),
         Box::new(overwritten_item::OverwrittenItem::new()),
         Box::new(pandas_inplace::PandasInplace::new()),
@@ -564,11 +607,15 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(raise_not_implemented::RaiseNotImplemented::new()),
         Box::new(raises_broad_exception::RaisesBroadException::new()),
         Box::new(raises_context_unused::RaisesContextUnused::new()),
+        Box::new(range_len_loop::RangeLenLoop::new()),
         Box::new(read_csv_without_dtype::ReadCsvWithoutDtype::new()),
+        Box::new(readlines_in_loop::ReadlinesInLoop::new()),
         Box::new(recursive_tf_function::RecursiveTfFunction::new()),
         Box::new(redefined_function::RedefinedFunction::new()),
         Box::new(reduction_without_axis::ReductionWithoutAxis::new()),
+        Box::new(redundant_nested_conversion::RedundantNestedConversion::new()),
         Box::new(redundant_response_model::RedundantResponseModel::new()),
+        Box::new(redundant_return_none::RedundantReturnNone::new()),
         Box::new(regex_case_range_gap::RegexCaseRangeGap::new()),
         Box::new(regex_char_alternation::RegexCharAlternation::new()),
         Box::new(regex_duplicate_class_member::RegexDuplicateClassMember::new()),
@@ -589,6 +636,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(request_without_timeout::RequestWithoutTimeout::new()),
         Box::new(return_in_init::ReturnInInit::new()),
         Box::new(returned_tuple_lengths_differ::ReturnedTupleLengthsDiffer::new()),
+        Box::new(reversed_sorted::ReversedSorted::new()),
         Box::new(reversed_unordered::ReversedUnordered::new()),
         Box::new(route_decorator_not_outermost::RouteDecoratorNotOutermost::new()),
         Box::new(route_mixes_safe_and_unsafe_methods::RouteMixesSafeAndUnsafeMethods::new()),
@@ -605,6 +653,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(silent_exception_handler::SilentExceptionHandler::new()),
         Box::new(single_task_group::SingleTaskGroup::new()),
         Box::new(skip_without_reason::SkipWithoutReason::new()),
+        Box::new(slice_prefix_comparison::SlicePrefixComparison::new()),
         Box::new(slots_conflict::SlotsConflict::new()),
         Box::new(special_method_arity::SpecialMethodArity::new()),
         Box::new(special_method_wrong_literal::SpecialMethodWrongLiteral::new()),
@@ -617,6 +666,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(stop_iteration_in_generator::StopIterationInGenerator::new()),
         Box::new(subprocess_run_unchecked::SubprocessRunUnchecked::new()),
         Box::new(subprocess_shell::SubprocessShell::new()),
+        Box::new(swap_through_temporary::SwapThroughTemporary::new()),
         Box::new(swapped_augmented_operator::SwappedAugmentedOperator::new()),
         Box::new(tab_indentation::TabIndentation::new()),
         Box::new(tangled_function::TangledFunction::new()),
