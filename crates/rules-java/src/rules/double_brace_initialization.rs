@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use tx0_java::kind::{CLASS_BODY, CLASS_TYPE, INITIALIZER, NEW_EXPR, STATIC_KW};
@@ -37,6 +37,10 @@ impl Default for DoubleBraceInitialization {
 impl Rule for DoubleBraceInitialization {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[NEW_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

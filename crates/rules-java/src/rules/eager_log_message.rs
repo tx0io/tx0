@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use super::support::{built_string, calls_named};
@@ -33,6 +33,10 @@ impl Default for EagerLogMessage {
 impl Rule for EagerLogMessage {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[tx0_java::kind::METHOD_CALL]).tokens(&["trace", "debug", "info"])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

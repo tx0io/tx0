@@ -2,7 +2,7 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{
     BLOCK, BREAK_STMT, DECLARATOR, FOR_INIT, FOR_STMT, FOR_UPDATE, LOCAL_VAR_DECL, RETURN_STMT, THROW_STMT,
 };
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::facts::{changes, local_var};
@@ -44,6 +44,10 @@ impl Default for RemoveInAscendingLoop {
 impl Rule for RemoveInAscendingLoop {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[FOR_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

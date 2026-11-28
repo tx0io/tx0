@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use tx0_java::kind::FIELD_ACCESS;
@@ -34,6 +34,10 @@ impl Default for UnsignedJwt {
 impl Rule for UnsignedJwt {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[tx0_java::kind::METHOD_CALL, FIELD_ACCESS])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

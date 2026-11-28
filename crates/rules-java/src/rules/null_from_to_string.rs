@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{CATCH_CLAUSE, LITERAL, METHOD_DECL, NULL_KW, RETURN_STMT, STATIC_KW};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::decl::{body, has_modifier, is_method};
@@ -36,6 +36,10 @@ impl Default for NullFromToString {
 impl Rule for NullFromToString {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[METHOD_DECL])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

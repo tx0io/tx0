@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{CLASS_TYPE, METHOD_DECL, THROWS_CLAUSE};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::decl::{annotated, is_method, names_type};
@@ -36,6 +36,10 @@ impl Default for GenericThrows {
 impl Rule for GenericThrows {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[METHOD_DECL])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

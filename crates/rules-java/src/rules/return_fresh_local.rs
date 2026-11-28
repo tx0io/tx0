@@ -1,7 +1,7 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::{Applicability, Edit, Span};
 use tx0_java::kind::{BLOCK, DECLARATOR, LOCAL_VAR_DECL, NAME_REF, RETURN_STMT, THROW_STMT};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use super::support::{annotated, initializer};
@@ -38,6 +38,10 @@ impl Default for ReturnFreshLocal {
 impl Rule for ReturnFreshLocal {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[LOCAL_VAR_DECL])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

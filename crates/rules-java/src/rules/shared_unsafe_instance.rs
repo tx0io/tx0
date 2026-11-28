@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{DECLARATOR, FIELD_DECL, STATIC_KW};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::decl::{has_modifier, names_type, simple_name};
@@ -44,6 +44,10 @@ const UNSAFE: [&str; 8] = [
 impl Rule for SharedUnsafeInstance {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[FIELD_DECL])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

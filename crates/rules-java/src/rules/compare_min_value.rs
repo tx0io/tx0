@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{METHOD_DECL, RETURN_STMT};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::compare_subtraction::is_comparison_method;
 use super::info;
@@ -35,6 +35,10 @@ impl Default for CompareMinValue {
 impl Rule for CompareMinValue {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[RETURN_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

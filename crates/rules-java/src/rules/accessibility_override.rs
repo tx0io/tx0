@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{LITERAL, TRUE_KW};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::syntax::{calls_named, unparen};
@@ -35,6 +35,10 @@ impl Default for AccessibilityOverride {
 impl Rule for AccessibilityOverride {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[tx0_java::kind::METHOD_CALL]).tokens(&["setAccessible", "trySetAccessible"])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

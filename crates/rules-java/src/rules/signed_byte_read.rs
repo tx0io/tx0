@@ -2,7 +2,7 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{
     ARRAY_ACCESS, ARRAY_TYPE, BYTE_KW, CLASS_DECL, EXTENDS_CLAUSE, PRIMITIVE_TYPE, RETURN_STMT,
 };
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -41,6 +41,10 @@ impl Default for SignedByteRead {
 impl Rule for SignedByteRead {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[RETURN_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

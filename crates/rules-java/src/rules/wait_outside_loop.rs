@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::syntax::{calls_named, in_loop};
@@ -33,6 +33,10 @@ impl Default for WaitOutsideLoop {
 impl Rule for WaitOutsideLoop {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[tx0_java::kind::METHOD_CALL]).tokens(&["wait"])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

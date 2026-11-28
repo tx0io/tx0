@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{BLOCK, CATCH_CLAUSE, TRY_STMT};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use crate::syntax::is_body;
 
@@ -36,6 +36,10 @@ impl Default for NestedTry {
 impl Rule for NestedTry {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[TRY_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {
