@@ -8,6 +8,10 @@
 /// that are not live or not below `n` are skipped.
 ///
 /// Iterative, so deep call chains do not overflow the stack.
+///
+/// # Panics
+///
+/// If `n` does not fit in a `u32`.
 pub fn components<'a>(
     n: usize,
     live: impl Fn(u32) -> bool,

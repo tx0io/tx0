@@ -4,7 +4,9 @@ use std::sync::OnceLock;
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::Span;
 use tx0_ir::{Body, BodyKind, Call, Callee, Pooled};
-use tx0_nullflow::{CallInfo, Finding, Kind, Lang, ModelTable, Ret, Source, Target, qualified, solve_file};
+use tx0_nullflow::{
+    CallInfo, Finding, Kind, Lang, ModelTable, Nullness, Source, Target, qualified, solve_file,
+};
 use tx0_rule::{Context, Rule};
 
 use super::info;
@@ -170,7 +172,7 @@ fn targets(
                 // What an async method returns is the result of awaiting its call.
                 if bodies[i].body.kind == BodyKind::Async && !awaited {
                     Target::Known(CallInfo {
-                        ret: Ret::NonNull,
+                        ret: Nullness::NonNull,
                         name: bodies[i].path.clone(),
                         ..CallInfo::default()
                     })

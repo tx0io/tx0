@@ -4,7 +4,9 @@ use std::sync::OnceLock;
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::Span;
 use tx0_ir::{Body, Call, Callee, Inst, Pooled};
-use tx0_nullflow::{CallInfo, Finding, Kind, Lang, ModelTable, Ret, Source, Target, qualified, solve_file};
+use tx0_nullflow::{
+    CallInfo, Finding, Kind, Lang, ModelTable, Nullness, Source, Target, qualified, solve_file,
+};
 use tx0_python::kind::{
     ARG_LIST, BLOCK, CLASS_DEF, EXCEPT_CLAUSE, FUNCTION_DEF, LAMBDA_EXPR, NAME, TRY_STMT, YIELD_EXPR,
 };
@@ -349,7 +351,7 @@ fn is_generator(def: tx0_syntax::SyntaxNode<'_>) -> bool {
 }
 
 fn nonnull(name: &str) -> CallInfo {
-    CallInfo { ret: Ret::NonNull, name: name.to_owned(), ..CallInfo::default() }
+    CallInfo { ret: Nullness::NonNull, name: name.to_owned(), ..CallInfo::default() }
 }
 
 fn model(selector: &str, arity: usize) -> Vec<Target> {

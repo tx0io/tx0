@@ -4,7 +4,9 @@ use std::sync::OnceLock;
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::Span;
 use tx0_ir::{Body, Call, Callee, Pooled};
-use tx0_nullflow::{CallInfo, Finding, Kind, Lang, ModelTable, Ret, Source, Target, qualified, solve_file};
+use tx0_nullflow::{
+    CallInfo, Finding, Kind, Lang, ModelTable, Nullness, Source, Target, qualified, solve_file,
+};
 use tx0_rule::{Context, Rule};
 
 use super::info;
@@ -156,7 +158,7 @@ fn same_file(
                 Target::Known(CallInfo { name: bodies[i].path.clone(), ..CallInfo::default() })
             }
             Declared::NonNull => Target::Known(CallInfo {
-                ret: Ret::NonNull,
+                ret: Nullness::NonNull,
                 name: bodies[i].path.clone(),
                 ..CallInfo::default()
             }),

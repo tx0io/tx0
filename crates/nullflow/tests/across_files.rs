@@ -8,7 +8,7 @@ use tx0_ir::{
     BlockId, Body, BodyKind, Builder, Call, Callee, Constant, Edge, FuncKey, ParamKind, Place, Pooled, Span,
     Terminator,
 };
-use tx0_nullflow::{CallInfo, Kind, Lang, NullDomain, Ret, Source, StoreCallees, analyze};
+use tx0_nullflow::{CallInfo, Kind, Lang, NullDomain, Nullness, Source, StoreCallees, analyze};
 
 const LANG: Lang = Lang {
     truthiness: false,
@@ -85,7 +85,7 @@ fn a_null_returned_in_one_file_is_found_where_another_file_dereferences_it() {
     solve_cold(&graph, &domain, &files, &mut store, 2);
 
     let found = CallInfo::from_summary(store.get(&key("a", "find")).unwrap(), Source::Project, String::new());
-    assert_eq!(found.ret, Ret::MaybeNull);
+    assert_eq!(found.ret, Nullness::MaybeNull);
 
     let targets = |site: u32| (site == 0).then(|| Targets::known(vec![key("a", "find")]));
     let callees = StoreCallees { targets: &targets, store: &store, models: &no_models };

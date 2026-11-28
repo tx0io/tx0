@@ -40,7 +40,8 @@ use tx0_dataflow::{Limits, solve};
 use tx0_ir::{
     BlockId, Body, Call, Callee, Def, Dominators, Inst, ParamKind, Pooled, Span, Terminator, ValueId,
 };
-use tx0_summary::{AccessPath, Atom, Conj, IssueKind, Latent, Nullness, Post, Root, Spec, Summary, ValFact};
+pub use tx0_summary::Nullness;
+use tx0_summary::{AccessPath, Atom, Conj, IssueKind, Latent, Post, Root, Spec, Summary, ValFact};
 
 pub use domain::{NullDomain, StoreCallees};
 pub use models::{ModelError, ModelTable, Row, RowKind};
@@ -75,18 +76,6 @@ pub struct Lang {
     pub null_safe: &'static [&'static str],
 }
 
-/// What a callee returns, joined over its possible targets.
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug, Default)]
-pub enum Ret {
-    #[default]
-    Unknown,
-    NonNull,
-    /// Null on some path, with evidence.
-    MaybeNull,
-    /// Null on every path that returns.
-    Null,
-}
-
 /// Where what is known of a call comes from.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug, Default)]
 pub enum Source {
@@ -100,7 +89,8 @@ pub enum Source {
 /// What a call may do, as far as nullness goes.
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct CallInfo {
-    pub ret: Ret,
+    /// What the callee returns, joined over its possible targets.
+    pub ret: Nullness,
     /// Parameters, by position without the receiver, that the callee dereferences on every
     /// path, with how many calls down that happens.
     pub derefs: Vec<(u16, u8)>,
@@ -109,7 +99,7 @@ pub struct CallInfo {
     pub name: String,
     /// What awaiting the result gives, if that differs from the result: for an `async`
     /// function, the result is a promise and the awaited value is what it returns.
-    pub awaited: Option<Ret>,
+    pub awaited: Option<Nullness>,
 }
 
 impl CallInfo {
@@ -118,12 +108,7 @@ impl CallInfo {
     pub fn from_summary(summary: &Summary, source: Source, name: String) -> Self {
         let mut info = Self { source, name, ..Self::default() };
         let Some(spec) = summary.specs.iter().find(|s| s.pre.atoms.is_empty()) else { return info };
-        info.ret = match spec.post.ret.first().map(|f| f.null) {
-            Some(Nullness::NonNull) => Ret::NonNull,
-            Some(Nullness::MaybeNull) => Ret::MaybeNull,
-            Some(Nullness::Null) => Ret::Null,
-            Some(Nullness::Unknown) | None => Ret::Unknown,
-        };
+        info.ret = spec.post.ret.first().map_or(Nullness::Unknown, |f| f.null);
         for latent in &spec.latent {
             if latent.kind != IssueKind::NullDeref {
                 continue;
@@ -147,10 +132,10 @@ impl CallInfo {
         let mut acc = iter.next()?;
         for info in iter {
             acc.ret = match (acc.ret, info.ret) {
-                (Ret::Unknown, _) | (_, Ret::Unknown) => Ret::Unknown,
-                (Ret::NonNull, Ret::NonNull) => Ret::NonNull,
-                (Ret::Null, Ret::Null) => Ret::Null,
-                _ => Ret::MaybeNull,
+                (Nullness::Unknown, _) | (_, Nullness::Unknown) => Nullness::Unknown,
+                (Nullness::NonNull, Nullness::NonNull) => Nullness::NonNull,
+                (Nullness::Null, Nullness::Null) => Nullness::Null,
+                _ => Nullness::MaybeNull,
             };
             acc.derefs.retain(|(p, _)| info.derefs.iter().any(|(q, _)| q == p));
             if info.source == Source::Model {
@@ -309,7 +294,7 @@ pub fn analyze(body: &Body, lang: &Lang, callees: &dyn Callees) -> Analysis {
     let has_null =
         body.insts.iter().any(
             |i| matches!(i, Inst::Const { dst, value: tx0_ir::Constant::Null } if !implicit.contains(dst)),
-        ) || calls.values().any(|c| matches!(c.ret, Ret::MaybeNull | Ret::Null));
+        ) || calls.values().any(|c| matches!(c.ret, Nullness::MaybeNull | Nullness::Null));
     let mut out = Analysis::default();
     let mut ret = (Nullness::Unknown, Vec::new());
     if has_null {
@@ -435,18 +420,20 @@ fn direct(body: &Body, flow: &state::NullFlow<'_>, v: ValueId) -> bool {
     match body.value(v).def {
         Def::Inst { .. } => match body.def_inst(v) {
             Some(Inst::Const { value: tx0_ir::Constant::Null, .. }) => true,
-            Some(Inst::Call(call)) => {
-                flow.calls.get(&call.site).is_some_and(|c| matches!(c.ret, Ret::MaybeNull | Ret::Null))
-            }
-            Some(inst @ Inst::Intrinsic { .. }) => {
-                flow.awaited(body, inst).is_some_and(|(_, _, r)| matches!(r, Ret::MaybeNull | Ret::Null))
-            }
+            Some(Inst::Call(call)) => flow
+                .calls
+                .get(&call.site)
+                .is_some_and(|c| matches!(c.ret, Nullness::MaybeNull | Nullness::Null)),
+            Some(inst @ Inst::Intrinsic { .. }) => flow
+                .awaited(body, inst)
+                .is_some_and(|(_, _, r)| matches!(r, Nullness::MaybeNull | Nullness::Null)),
             _ => false,
         },
         Def::CallResult { block, .. } => match &body.block(block).term {
-            Terminator::Call { call, .. } => {
-                flow.calls.get(&call.site).is_some_and(|c| matches!(c.ret, Ret::MaybeNull | Ret::Null))
-            }
+            Terminator::Call { call, .. } => flow
+                .calls
+                .get(&call.site)
+                .is_some_and(|c| matches!(c.ret, Nullness::MaybeNull | Nullness::Null)),
             _ => false,
         },
         Def::Param { .. } => false,
@@ -464,7 +451,7 @@ fn returns(body: &Body, flow: &state::NullFlow<'_>, end: &[State]) -> (Nullness,
             unknown += 1;
             continue;
         };
-        for d in &end[b.index()].disjuncts {
+        for d in end[b.index()].disjuncts() {
             match flow.fact(body, d, v, 0) {
                 Some(Fact::Null(Origin::Literal | Origin::Call(_))) if direct(body, flow, v) => {
                     // A null the function returns where it tested a parameter depends on
@@ -586,7 +573,7 @@ fn findings(body: &Body, flow: &state::NullFlow<'_>, start: &[State]) -> Vec<Fin
         }
     };
     for b in body.block_ids() {
-        let mut current = start[b.index()].disjuncts.clone();
+        let mut current = start[b.index()].disjuncts().to_vec();
         let mut next = Vec::new();
         for (inst, span) in body.insts_of(b).iter().zip(body.spans_of(b)) {
             if current.is_empty() {
@@ -599,9 +586,7 @@ fn findings(body: &Body, flow: &state::NullFlow<'_>, start: &[State]) -> Vec<Fin
                 check_args(call, *span, &current, &mut out);
             }
             for d in current.drain(..) {
-                let mut single = State { disjuncts: vec![d] };
-                flow_step(body, flow, inst, &mut single);
-                next.extend(single.disjuncts);
+                flow.step_one(body, d, inst, &mut next);
             }
             std::mem::swap(&mut current, &mut next);
         }
@@ -619,17 +604,6 @@ fn findings(body: &Body, flow: &state::NullFlow<'_>, start: &[State]) -> Vec<Fin
     out.sort_by_key(|f| (f.span, f.call_span));
     out.dedup_by(|a, b| a.span == b.span && a.kind == b.kind);
     out
-}
-
-/// One instruction over a state, as the solver applies it.
-fn flow_step(body: &Body, flow: &state::NullFlow<'_>, inst: &Inst<Pooled>, state: &mut State) {
-    // The block transfer applies a list of instructions; reuse it through a one-instruction
-    // view by stepping the disjuncts directly.
-    let mut out = Vec::new();
-    for d in std::mem::take(&mut state.disjuncts) {
-        flow.step_one(body, d, inst, &mut out);
-    }
-    state.disjuncts = out;
 }
 
 /// The summary of a body.
@@ -712,6 +686,10 @@ pub fn is_entry_param(body: &Body, value: ValueId) -> bool {
 /// The order in which bodies of one file are analysed so that callees come first, with the
 /// members of each cycle together: strongly connected components of `edges` (from caller
 /// index to callee indices), callees first, each sorted by index.
+///
+/// # Panics
+///
+/// If there are more than `u32::MAX` bodies.
 #[must_use]
 pub fn components(n: usize, edges: &[Vec<usize>]) -> Vec<Vec<usize>> {
     let lists: Vec<Vec<u32>> = (0..n)
@@ -844,7 +822,7 @@ impl Callees for FileCallees<'_> {
                     let summary = self.done.get(j)?.as_ref()?;
                     let mut info = CallInfo::from_summary(&summary.summary, Source::Project, (self.name)(j));
                     info.awaited = Some(info.ret);
-                    info.ret = Ret::NonNull;
+                    info.ret = Nullness::NonNull;
                     infos.push(info);
                 }
                 Target::Known(info) => infos.push(info),

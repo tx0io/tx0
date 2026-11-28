@@ -26,7 +26,7 @@
 use std::collections::HashMap;
 use std::fmt;
 
-use crate::{CallInfo, Ret, Source};
+use crate::{CallInfo, Nullness, Source};
 
 /// What a row says.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -154,8 +154,8 @@ impl ModelTable {
         for row in self.rows(selector, arity).filter(|r| r.verified || generated) {
             any = true;
             match row.kind {
-                RowKind::Nullable => info.ret = Ret::MaybeNull,
-                RowKind::NonNull => info.ret = Ret::NonNull,
+                RowKind::Nullable => info.ret = Nullness::MaybeNull,
+                RowKind::NonNull => info.ret = Nullness::NonNull,
                 RowKind::Deref(n) => info.derefs.push((n, 0)),
             }
         }
@@ -200,7 +200,7 @@ mod tests {
         assert_eq!(t.package, "p 1");
         assert_eq!(t.lang, "python");
         assert_eq!(t.len(), 3);
-        assert_eq!(t.call("re.match", 2, false).unwrap().ret, Ret::MaybeNull);
+        assert_eq!(t.call("re.match", 2, false).unwrap().ret, Nullness::MaybeNull);
         assert!(t.call("*.get", 1, false).is_none());
         assert_eq!(t.call("*.get", 1, true).unwrap().name, "get");
         assert!(t.call("*.get", 2, true).is_none());

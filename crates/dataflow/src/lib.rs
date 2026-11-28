@@ -39,8 +39,8 @@ pub use constants::{Constants, MAX_STRINGS, Value, constants};
 pub use definite::{UndefinedRead, maybe_undefined, undefined_reads};
 pub use liveness::{BitSet, Liveness, liveness, needed_values};
 pub use nullness::{
-    Disjunct, Fact, MAX_DISJUNCTS, NullAnalysis, NullDeref, NullState, Nullness, Nullnesses,
-    may_dereference_null, nullness,
+    Disjunct, Fact, MAX_DISJUNCTS, NullAnalysis, NullDeref, NullRules, NullState, Nullness, Nullnesses,
+    Truth, assume, assume_null, defined, fact, may_dereference_null, nullness, pass_arguments, take_edge,
 };
 pub use solver::{Analysis, Direction, Lattice, Limits, Results, solve, solve_in_order};
 pub use summary::{Completeness, ReturnFact, SUMMARY_DOMAIN, SUMMARY_VERSION, Summary, summarize};
