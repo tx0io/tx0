@@ -25,7 +25,7 @@ use tx0_fingerprint::Fingerprint;
 use tx0_json::Writer;
 
 use crate::check::Checked;
-use crate::within;
+use crate::{within, within_sorted};
 
 pub(crate) const HEADER: &str = "tx0 last v2 ";
 
@@ -107,8 +107,11 @@ struct Part {
 }
 
 impl Part {
+    /// Whether a path lies in a checked part. The scope is sorted, so this is a binary
+    /// search per directory of the path rather than a scan of up to [`PART_LIMIT`] scopes
+    /// for each entry of the record.
     fn covers(&self, path: &str) -> bool {
-        !self.scope.is_empty() && within(&self.scope, path)
+        !self.scope.is_empty() && within_sorted(&self.scope, path)
     }
 }
 
@@ -126,6 +129,8 @@ fn load_part(path: &Path) -> Option<Part> {
             part.entries.push(read_entry(line.strip_prefix("E ")?)?);
         }
     }
+    // Written sorted; sorted again in case the file was written otherwise.
+    part.scope.sort();
     Some(part)
 }
 
@@ -158,14 +163,15 @@ pub(crate) fn save(path: &Path, checked: &Checked) {
         let _ = fs::remove_file(part_path(path));
         return;
     }
-    let covered = checked.covered();
+    let mut covered = checked.covered();
     if covered.is_empty() {
         return;
     }
+    covered.sort();
     let mut part = load_part(path).unwrap_or_default();
-    part.entries.retain(|e| !within(&covered, &e.gone.path));
+    part.entries.retain(|e| !within_sorted(&covered, &e.gone.path));
     part.entries.extend(entries(checked));
-    part.scope.retain(|s| !within(&covered, s));
+    part.scope.retain(|s| !within_sorted(&covered, s));
     part.scope.extend(covered);
     part.scope.sort();
     if part.entries.len() + part.scope.len() > PART_LIMIT {
