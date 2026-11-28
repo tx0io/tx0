@@ -3,13 +3,15 @@
 
 mod common;
 
-use common::example;
+use common::{example, project_example};
 
 #[test]
 fn file_paths_from_framework_handlers() {
-    example(
+    project_example(
         "request-path-in-file-access",
-        r#"package p
+        &[(
+            "p/p.go",
+            r#"package p
 
 import (
 	"os"
@@ -22,13 +24,13 @@ import (
 
 func download(c *gin.Context) {
 	name := c.Query("name")
-	c.File(filepath.Join("/srv", name)) // want "`c.File` is given a path taken from the request"
-	data, _ := os.ReadFile(c.Param("doc")) // want "`os.ReadFile` is given a path taken from the request"
+	c.File(filepath.Join("/srv", name)) // want "input reaches a file path through"
+	data, _ := os.ReadFile(c.Param("doc")) // want "input reaches a file path through"
 	c.Data(200, "application/octet-stream", data)
 }
 
 func show(c echo.Context) error {
-	return c.Attachment("/srv/"+c.QueryParam("f"), "report.pdf") // want "`c.Attachment` is given a path taken from the request"
+	return c.Attachment("/srv/"+c.QueryParam("f"), "report.pdf") // want "input reaches a file path through"
 }
 
 func send(c *fiber.Ctx) error {
@@ -37,7 +39,7 @@ func send(c *fiber.Ctx) error {
 		return nil
 	}
 	c.SendFile(filepath.Join("/srv", file))
-	return c.SendFile(c.Query("other")) // want "`c.SendFile` is given a path taken from the request"
+	return c.SendFile(c.Query("other")) // want "input reaches a file path through"
 }
 
 func notContext(c *other) {
@@ -49,14 +51,17 @@ type other struct{}
 func (*other) File(string)          {}
 func (*other) Query(string) string { return "" }
 "#,
+        )],
     );
 }
 
 #[test]
 fn redirects_from_framework_handlers() {
-    example(
+    project_example(
         "open-redirect",
-        r#"package p
+        &[(
+            "p/p.go",
+            r#"package p
 
 import (
 	"net/http"
@@ -68,29 +73,32 @@ import (
 )
 
 func next(c *gin.Context) {
-	c.Redirect(http.StatusFound, c.Query("next")) // want "the redirect goes to a location taken from the request"
+	c.Redirect(http.StatusFound, c.Query("next")) // want "input reaches a redirect target through"
 	c.Redirect(http.StatusFound, "/home?q="+c.Query("q"))
 }
 
 func back(c echo.Context) error {
-	return c.Redirect(http.StatusFound, c.FormValue("back")) // want "the redirect goes to a location taken from the request"
+	return c.Redirect(http.StatusFound, c.FormValue("back")) // want "input reaches a redirect target through"
 }
 
 func routed(w http.ResponseWriter, r *http.Request) {
-	http.Redirect(w, r, chi.URLParam(r, "to"), http.StatusFound) // want "the redirect goes to a location taken from the request"
+	http.Redirect(w, r, chi.URLParam(r, "to"), http.StatusFound) // want "input reaches a redirect target through"
 	vars := mux.Vars(r)
 	target := vars["target"]
-	http.Redirect(w, r, target, http.StatusFound) // want "the redirect goes to a location taken from the request"
+	http.Redirect(w, r, target, http.StatusFound) // want "input reaches a redirect target through"
 }
 "#,
+        )],
     );
 }
 
 #[test]
 fn commands_from_framework_handlers() {
-    example(
+    project_example(
         "request-value-in-command",
-        r#"package p
+        &[(
+            "p/p.go",
+            r#"package p
 
 import (
 	"os/exec"
@@ -100,9 +108,10 @@ import (
 
 func run(c *fiber.Ctx) error {
 	host := c.Query("host")
-	return exec.Command("ping", "-c", "1", host).Run() // want "`exec.Command` is given a value taken from the request"
+	return exec.Command("ping", "-c", "1", host).Run() // want "input reaches a command through"
 }
 "#,
+        )],
     );
 }
 
