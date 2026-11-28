@@ -26,7 +26,7 @@ impl ShiftRange {
     pub(crate) fn new() -> Self {
         Self(info(
             "shift-range",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "a shift count is negative or not less than the width of the value",

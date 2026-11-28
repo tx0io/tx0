@@ -22,7 +22,7 @@ impl ReturnFreedPointer {
     pub(crate) fn new() -> Self {
         Self(info(
             "return-freed-pointer",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug", "cwe-416"],
             "a function returns a pointer to memory it has freed",

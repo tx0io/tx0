@@ -23,7 +23,7 @@ impl GroupDroppedAfterUser {
     pub(crate) fn new() -> Self {
         Self(info(
             "group-dropped-after-user",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["security", "cwe-696"],
             "group privileges are dropped after the user id, when the process may no longer change them",

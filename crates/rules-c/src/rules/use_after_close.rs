@@ -24,7 +24,7 @@ impl UseAfterClose {
     pub(crate) fn new() -> Self {
         Self(info(
             "use-after-close",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug", "cwe-672"],
             "a stream or directory is used after it was closed",

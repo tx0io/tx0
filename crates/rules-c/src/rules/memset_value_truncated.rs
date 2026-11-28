@@ -17,7 +17,7 @@ impl MemsetValueTruncated {
     pub(crate) fn new() -> Self {
         Self(info(
             "memset-value-truncated",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "`memset` is given a fill value that does not fit in a byte",

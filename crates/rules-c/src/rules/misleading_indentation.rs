@@ -24,7 +24,7 @@ impl MisleadingIndentation {
     pub(crate) fn new() -> Self {
         Self(info(
             "misleading-indentation",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "a statement is indented as if it belonged to the body of an `if` or loop without braces, but runs after it",

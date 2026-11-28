@@ -19,7 +19,7 @@ impl StreamCharacterInChar {
     pub(crate) fn new() -> Self {
         Self(info(
             "stream-character-in-char",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug", "cwe-197"],
             "the result of `getchar`, `getc` or `fgetc` is stored in a `char`, where `EOF` cannot be told apart",

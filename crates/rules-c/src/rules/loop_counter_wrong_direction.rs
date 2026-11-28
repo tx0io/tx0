@@ -22,7 +22,7 @@ impl LoopCounterWrongDirection {
     pub(crate) fn new() -> Self {
         Self(info(
             "loop-counter-wrong-direction",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug", "cwe-835"],
             "a `for` loop steps its counter away from the bound its condition tests",

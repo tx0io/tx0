@@ -21,7 +21,7 @@ impl CodeBeforeFirstCase {
     pub(crate) fn new() -> Self {
         Self(info(
             "code-before-first-case",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug", "cwe-561"],
             "a statement in a `switch` comes before its first label and never runs",

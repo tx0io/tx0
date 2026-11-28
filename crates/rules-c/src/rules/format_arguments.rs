@@ -24,7 +24,7 @@ impl FormatArguments {
     pub(crate) fn new() -> Self {
         Self(info(
             "format-arguments",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "a format string of `printf` and its arguments do not match",

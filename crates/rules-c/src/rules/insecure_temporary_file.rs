@@ -15,7 +15,7 @@ impl InsecureTemporaryFile {
     pub(crate) fn new() -> Self {
         Self(info(
             "insecure-temporary-file",
-            Tier::Default,
+            Tier::Recommended,
             Level::Warning,
             &["security", "cwe-377"],
             "a temporary file name is made with a function that leaves time for another process to take the name",
