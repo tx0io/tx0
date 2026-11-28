@@ -462,7 +462,11 @@ pub fn check_file(project: &Project, file: u32, rules: &[Configured<'_>]) -> Out
 /// 28,000 Java files, most of a check's processor time went to waiting on that lock. The map
 /// is split into shards by the key's hash, each behind a lock that readers share.
 #[derive(Debug)]
-pub struct DepMemo(Box<[RwLock<HashMap<DepKey, Fingerprint>>]>);
+pub struct DepMemo(Box<[RwLock<HashMap<DepKey, Fingerprint, FnvBuild>>]>);
+
+/// Keys hash with FNV-1a: they are short and come from the project itself, and the hash is
+/// computed for every dependency of every outcome.
+type FnvBuild = std::hash::BuildHasherDefault<crate::summary::Fnv>;
 
 /// Shards of a [`DepMemo`]: enough that threads rarely meet on one.
 const MEMO_SHARDS: usize = 64;
@@ -496,12 +500,12 @@ impl DepMemo {
     }
 }
 
-/// The shard of a [`DepMemo`] that holds `key`.
+/// The shard of a [`DepMemo`] that holds `key`, from the high bits of its hash, which the
+/// maps of the shards use least.
 #[allow(clippy::cast_possible_truncation)]
 fn shard_of(key: &DepKey) -> usize {
-    use std::hash::{BuildHasher, BuildHasherDefault, DefaultHasher};
-    // The hash only spreads keys over shards, so a fixed one serves.
-    (BuildHasherDefault::<DefaultHasher>::default().hash_one(key) as usize) % MEMO_SHARDS
+    use std::hash::BuildHasher;
+    ((FnvBuild::default().hash_one(key) >> 40) as usize) % MEMO_SHARDS
 }
 
 /// Whether every dependency of an outcome still has the fingerprint it was recorded with.
