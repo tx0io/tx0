@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_ts::kind::{BINARY_EXPR, CALL_EXPR, INDEX_EXPR, MEMBER_EXPR};
 
 use super::{calls, info};
@@ -40,6 +40,10 @@ fn is_filter(node: tx0_syntax::SyntaxNode<'_>) -> bool {
 impl Rule for FilterForExistence {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[BINARY_EXPR, INDEX_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

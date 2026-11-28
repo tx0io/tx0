@@ -1,6 +1,6 @@
 use tx0_config::{RuleInfo, Tier};
 use tx0_python::kind::FUNCTION_DEF;
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::limited;
 use crate::metrics::{name_of, name_span};
@@ -36,6 +36,10 @@ impl Default for FunctionLength {
 impl Rule for FunctionLength {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[FUNCTION_DEF])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

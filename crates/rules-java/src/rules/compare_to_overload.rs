@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use tx0_java::kind::{CLASS_DECL, METHOD_DECL, TYPE_ARGS};
@@ -37,6 +37,10 @@ impl Default for CompareToOverload {
 impl Rule for CompareToOverload {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[CLASS_DECL])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

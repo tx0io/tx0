@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_go::kind::{AMP, ASSIGN_STMT, CALL_EXPR, EXPR_LIST, FOR_STMT, NAME, RANGE_CLAUSE, UNARY_EXPR};
-use tx0_rule::{Context, ProjectFile, Rule};
+use tx0_rule::{Context, ProjectFile, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -48,6 +48,10 @@ impl Default for LoopVariableAddress {
 impl Rule for LoopVariableAddress {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[FOR_STMT])
     }
 
     fn project_file(&self) -> Option<ProjectFile> {

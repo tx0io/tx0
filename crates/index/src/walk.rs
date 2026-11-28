@@ -17,17 +17,25 @@ use crate::ignore::{Rules, Verdict};
 use crate::{Stat, fingerprint_file, stat_of};
 
 /// How a refresh traverses the tree.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug)]
 pub struct Options {
     /// Follow `.gitignore` files and `.git/info/exclude`.
     pub ignore_files: bool,
     /// Number of threads, at least one.
     pub threads: usize,
+    /// The files whose content matters, by path, such as those some language pack analyzes;
+    /// `None` for every file. A full refresh reads and hashes only these; the others are
+    /// told apart by their metadata (see [`crate::Index::refresh_with`]).
+    pub relevant: Option<fn(&str) -> bool>,
+    /// Leave the relevant files that need reading to the caller, which reads them anyway:
+    /// they get the metadata fingerprint (see [`crate::metadata_fingerprint`]), and the caller
+    /// hashes what it reads and records it with [`crate::Index::record_content`].
+    pub hash_later: bool,
 }
 
 impl Default for Options {
     fn default() -> Self {
-        Self { ignore_files: true, threads: parallelism().min(32) }
+        Self { ignore_files: true, threads: parallelism().min(32), relevant: None, hash_later: false }
     }
 }
 

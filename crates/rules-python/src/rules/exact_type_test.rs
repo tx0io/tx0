@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{BANG_EQ, CALL_EXPR, COMPARE_EXPR, EQ_EQ};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use crate::api::{builtin_callee, only_argument};
 use crate::scope::Scopes;
@@ -35,6 +35,10 @@ impl Default for ExactTypeTest {
 impl Rule for ExactTypeTest {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[COMPARE_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

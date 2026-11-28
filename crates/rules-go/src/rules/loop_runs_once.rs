@@ -2,7 +2,7 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_go::kind::{
     BLOCK, BREAK_STMT, CONTINUE_STMT, EXPR_STMT, FOR_STMT, GOTO_STMT, IDENT, RANGE_CLAUSE, RETURN_STMT,
 };
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::scope::Scopes;
@@ -40,6 +40,10 @@ impl Default for LoopRunsOnce {
 impl Rule for LoopRunsOnce {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[FOR_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

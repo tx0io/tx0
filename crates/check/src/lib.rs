@@ -34,8 +34,8 @@ use tx0_diagnostics::suppress::Date;
 use tx0_fingerprint::{Fingerprint, StableHasher};
 use tx0_index::Entry;
 use tx0_rule::{
-    Analysis, Environment, EnvironmentFor, FileReport, LanguagePack, Overlay, Rule, View, analyze_with_view,
-    finish,
+    Analysis, Environment, EnvironmentFor, FileReport, LanguagePack, Overlay, Plan as Dispatch, Rule, View,
+    analyze_planned, finish,
 };
 use tx0_store::Cache;
 
@@ -75,6 +75,8 @@ pub struct Checker {
 struct Selection {
     rules: Vec<(usize, Effective)>,
     key: Fingerprint,
+    /// Which of the rules can find something in a file, by what is in it.
+    dispatch: Dispatch,
 }
 
 impl Selection {
@@ -114,6 +116,15 @@ impl Plan<'_> {
     /// The rules of the language pack.
     fn pack_rules(&self) -> Vec<(&dyn Rule, &Effective)> {
         self.selection.as_ref().map(|s| s.rules(&self.pack.rules).collect()).unwrap_or_default()
+    }
+
+    /// Which of `rules`, as [`Plan::rules`] gives them, can find something in a file: the
+    /// language pack's made once per selection when no overlay adds rules.
+    fn dispatch(&self, rules: &[(&dyn Rule, &Effective)]) -> std::borrow::Cow<'_, Dispatch> {
+        match &self.selection {
+            Some(selection) if self.overlays.is_empty() => std::borrow::Cow::Borrowed(&selection.dispatch),
+            _ => std::borrow::Cow::Owned(Dispatch::new(rules)),
+        }
     }
 
     /// All rules that run: the language pack's first, so that the facts of their project
@@ -267,6 +278,11 @@ pub struct Request<'a> {
     pub threads: usize,
     /// Part of every cache key, so a new version of the tool never reuses old results.
     pub tool_version: &'a str,
+    /// Whether to measure the files analyzed (lines, complexity, the tokens for duplicated
+    /// code) and cache the measures beside the analyses. Measuring costs a walk of every
+    /// tree; it pays only when the same run needs the measures, as when duplicated code is
+    /// reported. Commands that need them later measure what the cache lacks.
+    pub measures: bool,
 }
 
 /// The outcome of a check. Findings are sorted by path, position and rule.
@@ -907,7 +923,8 @@ impl Checker {
         let key = cache_key(request, pack, path, content, view.as_ref(), plan.key(self), &facts);
         let (analysis, remember) = self.cached(request, key).unwrap_or_else(|| {
             let rules = plan.rules(self);
-            let analysis = analyze_guarded(pack, &rules, path, text, &facts, view.as_ref());
+            let dispatch = plan.dispatch(&rules);
+            let analysis = analyze_guarded(pack, &rules, &dispatch, path, text, &facts, view.as_ref());
             let weight = self.store(request, key, &analysis, None);
             (analysis, weight)
         });
@@ -926,8 +943,10 @@ impl Checker {
             .into_iter()
             .filter_map(|e| index.get(&e.rule).map(|&i| (i, e)))
             .collect();
-        let key = rules_key(&rules.iter().map(|(i, e)| (own[*i].as_ref(), e)).collect::<Vec<_>>());
-        Selection { rules, key }
+        let listed: Vec<_> = rules.iter().map(|(i, e)| (own[*i].as_ref(), e)).collect();
+        let key = rules_key(&listed);
+        let dispatch = Dispatch::new(&listed);
+        Selection { rules, key, dispatch }
     }
 
     /// [`Checker::select`], made once per check for the paths that share a key.
@@ -970,13 +989,7 @@ impl Checker {
         }
         let encoded = encode::analysis(analysis);
         let weight = self.memory.is_some().then(|| weight(encoded.len()));
-        match (sink, request.cache) {
-            // The writing thread only ends after the checking threads.
-            (Some(sink), _) => drop(sink.send((key, encoded))),
-            // A cache that cannot be written is not a reason to fail the check.
-            (None, Some(cache)) => drop(cache.insert(key, &encoded)),
-            (None, None) => {}
-        }
+        put(request, sink, key, encoded);
         weight
     }
 
@@ -1001,18 +1014,26 @@ impl Checker {
             plan.language.and_then(|at| environments[at].as_deref()).filter(|e| e.covers(&entry.path));
         let mut text = None;
         let mut view = None;
-        if let Some(environment) = environment {
+        // An entry the index left for the check to hash (see `tx0_index::Options::hash_later`)
+        // is hashed here, from the text that is read for the analysis anyway, so that each
+        // file is read once.
+        let unhashed = entry.content == tx0_index::metadata_fingerprint(&entry.path, &entry.stat);
+        if environment.is_some() || unhashed {
             match read_text(request, entry)? {
-                Read::Text(t) => {
-                    view = environment.view(&entry.path, &t);
-                    text = Some(t);
-                }
+                Read::Text(t) => text = Some(t),
                 Read::Gone => return Ok(None),
                 Read::Unreadable => return Ok(unreadable()),
             }
         }
+        if let (Some(environment), Some(text)) = (environment, &text) {
+            view = environment.view(&entry.path, text);
+        }
+        let indexed = match &text {
+            Some(text) if unhashed => content_fingerprint(text.as_bytes()),
+            _ => entry.content,
+        };
         let rules_key = plan.key(self);
-        let key = cache_key(request, pack, &entry.path, entry.content, view.as_ref(), rules_key, &facts);
+        let key = cache_key(request, pack, &entry.path, indexed, view.as_ref(), rules_key, &facts);
         let summarize = plan.summarizes();
         let input = |content: Fingerprint, summary| plan.project_input(content, summary);
         if let Some((analysis, weight)) = self.cached(request, key) {
@@ -1021,8 +1042,8 @@ impl Checker {
                 cached: true,
                 unreadable: false,
                 analysis: Some(analysis),
-                content: entry.content,
-                project: input(entry.content, None),
+                content: indexed,
+                project: input(indexed, None),
                 remember: weight.map(|w| (key, w)),
             }));
         }
@@ -1037,32 +1058,46 @@ impl Checker {
         // The file may have changed since the index was refreshed. The analysis is stored
         // under the content it was made from, never under the fingerprint in the index.
         let content = content_fingerprint(text.as_bytes());
-        let key = if content == entry.content {
+        let key = if content == indexed {
             key
         } else {
             cache_key(request, pack, &entry.path, content, view.as_ref(), rules_key, &facts)
         };
         let rules = plan.rules(self);
+        let dispatch = plan.dispatch(&rules);
         // The measures of the file come from the same parse and are cached beside the analysis.
         // A file only overlays check has no language whose measures would count. The summary
         // serves only the rules of the second phase; without one among the file's rules it is
         // not made, and made later from the file if another file needs it.
         let wants_summary = summarize && pack_rules.iter().any(|(r, _)| r.project().is_some());
         let (analysis, measures, summary) = if plan.language.is_some() {
-            analyze_guarded_measured(pack, &rules, &entry.path, &text, &facts, view.as_ref(), wants_summary)
+            analyze_guarded_measured(
+                pack,
+                &rules,
+                &dispatch,
+                &entry.path,
+                &text,
+                &facts,
+                view.as_ref(),
+                request.measures,
+                wants_summary,
+            )
         } else {
-            (analyze_guarded(pack, &rules, &entry.path, &text, &facts, None), None, None)
+            (analyze_guarded(pack, &rules, &dispatch, &entry.path, &text, &facts, None), None, None)
         };
         let weight = self.store(request, key, &analysis, sink);
-        if let (Some(cache), Some(measures)) = (request.cache, measures) {
+        if let (Some(_), Some(measures)) = (request.cache, measures) {
             for (key, bytes) in tx0_metrics::cache::entries(pack.language, &content, &measures) {
-                let _ = cache.insert(key, &bytes);
+                put(request, sink, key, bytes);
             }
         }
         let summary = summary.map(|s| {
             let s = std::sync::Arc::new(s);
             let summary_key = project::summary_key(request, pack, &entry.path, content);
-            project::remember_summary(self, request, summary_key, &s);
+            self.project.put_summary(summary_key, &s);
+            if request.cache.is_some() {
+                put(request, sink, summary_key, s.encode());
+            }
             s
         });
         Ok(Some(FileOutcome {
@@ -1119,6 +1154,18 @@ impl Checker {
     }
 }
 
+/// Stores an object in the cache: through `sink`, the one thread that writes the cache during
+/// a check, if given, so that the checking threads never wait on the store's lock.
+fn put(request: &Request<'_>, sink: Option<&Sink>, key: Fingerprint, bytes: Vec<u8>) {
+    match (sink, request.cache) {
+        // The writing thread only ends after the checking threads.
+        (Some(sink), _) => drop(sink.send((key, bytes))),
+        // A cache that cannot be written is not a reason to fail the check.
+        (None, Some(cache)) => drop(cache.insert(key, &bytes)),
+        (None, None) => {}
+    }
+}
+
 /// A file's text as the check reads it.
 enum Read {
     Text(String),
@@ -1151,17 +1198,18 @@ impl FileOutcome {
     }
 }
 
-/// [`analyze_with_view`], with a panic outside the rules, which it catches itself, as
+/// [`analyze_planned`], with a panic outside the rules, which it catches itself, as
 /// in a parser, reported as a finding of the file instead of ending the check.
 fn analyze_guarded(
     pack: &LanguagePack,
     rules: &[(&dyn Rule, &Effective)],
+    plan: &Dispatch,
     path: &str,
     text: &str,
     facts: &[Option<String>],
     view: Option<&View>,
 ) -> Analysis {
-    panic::catch_unwind(AssertUnwindSafe(|| analyze_with_view(pack, rules, path, text, facts, view)))
+    panic::catch_unwind(AssertUnwindSafe(|| analyze_planned(pack, rules, plan, path, text, facts, view)))
         .unwrap_or_else(|payload| Analysis {
             findings: vec![tx0_rule::failure(path, "the analysis", &*payload)],
             lines: vec![0],
@@ -1171,17 +1219,30 @@ fn analyze_guarded(
 
 /// [`analyze_guarded`], with the measures of the file and its summary for the second phase
 /// from the same parse.
+#[allow(clippy::too_many_arguments, reason = "everything one analysis of a file depends on")]
 fn analyze_guarded_measured(
     pack: &LanguagePack,
     rules: &[(&dyn Rule, &Effective)],
+    plan: &Dispatch,
     path: &str,
     text: &str,
     facts: &[Option<String>],
     view: Option<&View>,
+    with_measures: bool,
     with_summary: bool,
 ) -> (Analysis, Option<tx0_metrics::FileMeasures>, Option<tx0_project::Summary>) {
     panic::catch_unwind(AssertUnwindSafe(|| {
-        let analyzed = tx0_rule::analyze_measured(pack, rules, path, text, facts, view, with_summary);
+        let analyzed = tx0_rule::analyze_planned_measured(
+            pack,
+            rules,
+            plan,
+            path,
+            text,
+            facts,
+            view,
+            with_measures,
+            with_summary,
+        );
         (analyzed.analysis, analyzed.measures, analyzed.summary)
     }))
     .unwrap_or_else(|payload| {

@@ -1,7 +1,7 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::Span;
 use tx0_python::kind::{ATTRIBUTE_EXPR, FUNCTION_DEF, IDENT, NAME, RAISE_STMT, RETURN_STMT, YIELD_EXPR};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::api::last_name;
@@ -63,6 +63,10 @@ fn accessor(def: tx0_syntax::SyntaxNode<'_>) -> Option<Accessor> {
 impl Rule for PropertyAccessorArity {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[FUNCTION_DEF])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

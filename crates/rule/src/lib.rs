@@ -13,7 +13,10 @@ use std::panic::{self, AssertUnwindSafe};
 use std::path::Path;
 use std::rc::Rc;
 
+mod dispatch;
 pub mod testing;
+
+pub use dispatch::{Plan, Triggers};
 
 use tx0_config::{Effective, Level, ParamValue, RuleInfo};
 use tx0_diagnostics::suppress::{self, Comment, Date, Directive, Problem};
@@ -39,6 +42,13 @@ pub trait Rule: Send + Sync {
         None
     }
 
+    /// What has to be in a file for the rule to find anything in it. A rule is not run on
+    /// files without it, so that a file pays only for the rules that can find something in
+    /// it. By default a rule runs on every file.
+    fn triggers(&self) -> Triggers {
+        Triggers::ALWAYS
+    }
+
     /// The project file whose fact the rule reads through [`Context::project`], if any.
     fn project_file(&self) -> Option<ProjectFile> {
         None
@@ -57,6 +67,9 @@ pub struct ProjectFile {
     /// Reads the fact the rule needs from the content of the file.
     pub fact: fn(&str) -> String,
 }
+
+/// The paths a file imports, as written in it, such as `net/http` for Go.
+pub type Imports = fn(&SyntaxTree) -> Vec<Vec<u8>>;
 
 /// Extracts the summary of a file for the second phase. It is given a context like a rule's,
 /// so that it can share the facts the rules of the first phase computed for the file, such
@@ -79,6 +92,9 @@ pub struct LanguagePack {
     /// Whether a file says it was generated. Its findings could not be fixed where they are,
     /// so generated files are not checked.
     pub generated: fn(&str) -> bool,
+    /// The paths a file imports, for rules whose [`Triggers`] name imports, or `None` if the
+    /// pack cannot tell, in which case such rules run on every file.
+    pub imports: Option<Imports>,
     pub rules: Vec<Box<dyn Rule>>,
     /// Extracts what the file declares for the rules of the second phase, if the pack has
     /// any.
@@ -189,6 +205,24 @@ struct Facts {
     computed: RefCell<Vec<(TypeId, Rc<dyn Any>)>>,
 }
 
+impl Facts {
+    fn get_or_make<'t, T: 'static>(
+        &self,
+        tree: &'t SyntaxTree,
+        make: impl FnOnce(&'t SyntaxTree) -> T,
+    ) -> Rc<T> {
+        let id = TypeId::of::<T>();
+        let known = self.computed.borrow().iter().find(|(t, _)| *t == id).map(|(_, f)| Rc::clone(f));
+        // Facts are stored under their own type, so the cast succeeds.
+        if let Some(fact) = known.and_then(|f| f.downcast::<T>().ok()) {
+            return fact;
+        }
+        let fact = Rc::new(make(tree));
+        self.computed.borrow_mut().push((id, Rc::clone(&fact) as Rc<dyn Any>));
+        fact
+    }
+}
+
 impl std::fmt::Debug for Context<'_> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Context")
@@ -261,15 +295,7 @@ impl<'a> Context<'a> {
     /// A fact about the file, computed by `make` the first time any rule asks for a fact of
     /// this type. `make` must depend only on the tree and on the [`Context::view`].
     pub fn shared<T: 'static>(&self, make: impl FnOnce(&'a SyntaxTree) -> T) -> Rc<T> {
-        let id = TypeId::of::<T>();
-        let known = self.facts.computed.borrow().iter().find(|(t, _)| *t == id).map(|(_, f)| Rc::clone(f));
-        // Facts are stored under their own type, so the cast succeeds.
-        if let Some(fact) = known.and_then(|f| f.downcast::<T>().ok()) {
-            return fact;
-        }
-        let fact = Rc::new(make(self.tree));
-        self.facts.computed.borrow_mut().push((id, Rc::clone(&fact) as Rc<dyn Any>));
-        fact
+        self.facts.get_or_make(self.tree, make)
     }
 
     /// An integer parameter of the rule, as configured or by default.
@@ -495,26 +521,42 @@ pub fn analyze_with_view(
     projects: &[Option<String>],
     view: Option<&View>,
 ) -> Analysis {
+    analyze_planned(pack, rules, &Plan::new(rules), path, text, projects, view)
+}
+
+/// [`analyze_with_view`] with the [`Plan`] of the rules, made once for many files.
+#[must_use]
+pub fn analyze_planned(
+    pack: &LanguagePack,
+    rules: &[(&dyn Rule, &Effective)],
+    plan: &Plan,
+    path: &str,
+    text: &str,
+    projects: &[Option<String>],
+    view: Option<&View>,
+) -> Analysis {
     if (pack.generated)(text) {
         return Analysis::default();
     }
     let tree = (pack.parse)(text.as_bytes());
-    analyze_tree(pack, rules, path, text, &tree, projects, view, false).0
+    analyze_tree(pack, rules, plan, path, text, &tree, projects, view, false).0
 }
 
 /// What [`analyze_measured`] gives for a file.
 #[derive(Debug, Default)]
 pub struct Analyzed {
     pub analysis: Analysis,
-    /// The measures of the file; generated files have none.
+    /// The measures of the file, if asked for; generated files have none.
     pub measures: Option<tx0_metrics::FileMeasures>,
     /// The summary for the second phase, if asked for and the pack extracts summaries.
     pub summary: Option<Summary>,
 }
 
-/// [`analyze_with_view`], with the measures of the file from the same syntax tree and, with
-/// `with_summary`, its summary for the second phase. Generated files have neither.
+/// [`analyze_with_view`], with, from the same syntax tree, the measures of the file if
+/// `with_measures` and its summary for the second phase if `with_summary`. Generated files
+/// have neither.
 #[must_use]
+#[allow(clippy::too_many_arguments, reason = "everything one analysis of a file depends on")]
 pub fn analyze_measured(
     pack: &LanguagePack,
     rules: &[(&dyn Rule, &Effective)],
@@ -522,15 +564,44 @@ pub fn analyze_measured(
     text: &str,
     projects: &[Option<String>],
     view: Option<&View>,
+    with_measures: bool,
+    with_summary: bool,
+) -> Analyzed {
+    analyze_planned_measured(
+        pack,
+        rules,
+        &Plan::new(rules),
+        path,
+        text,
+        projects,
+        view,
+        with_measures,
+        with_summary,
+    )
+}
+
+/// [`analyze_measured`] with the [`Plan`] of the rules, made once for many files.
+#[must_use]
+#[allow(clippy::too_many_arguments, reason = "everything one analysis of a file depends on")]
+pub fn analyze_planned_measured(
+    pack: &LanguagePack,
+    rules: &[(&dyn Rule, &Effective)],
+    plan: &Plan,
+    path: &str,
+    text: &str,
+    projects: &[Option<String>],
+    view: Option<&View>,
+    with_measures: bool,
     with_summary: bool,
 ) -> Analyzed {
     if (pack.generated)(text) {
         return Analyzed::default();
     }
     let tree = (pack.parse)(text.as_bytes());
-    let measures = tx0_metrics::measure(&tree, &pack.symbol);
-    let (analysis, summary) = analyze_tree(pack, rules, path, text, &tree, projects, view, with_summary);
-    Analyzed { analysis, measures: Some(measures), summary }
+    let measures = with_measures.then(|| tx0_metrics::measure(&tree, &pack.symbol));
+    let (analysis, summary) =
+        analyze_tree(pack, rules, plan, path, text, &tree, projects, view, with_summary);
+    Analyzed { analysis, measures, summary }
 }
 
 /// [`analyze`], and the summary of the file for the second phase from the same tree and the
@@ -547,7 +618,7 @@ pub fn analyze_and_summarize(
         return (Analysis::default(), None);
     }
     let tree = (pack.parse)(text.as_bytes());
-    analyze_tree(pack, rules, path, text, &tree, &[], None, true)
+    analyze_tree(pack, rules, &Plan::new(rules), path, text, &tree, &[], None, true)
 }
 
 /// Only the summary of a file, for when its analysis is cached and its summary is not.
@@ -603,6 +674,7 @@ fn summary_of(
 fn analyze_tree(
     pack: &LanguagePack,
     rules: &[(&dyn Rule, &Effective)],
+    plan: &Plan,
     path: &str,
     text: &str,
     tree: &SyntaxTree,
@@ -610,15 +682,14 @@ fn analyze_tree(
     view: Option<&View>,
     with_summary: bool,
 ) -> (Analysis, Option<Summary>) {
+    assert_eq!(plan.len(), rules.len(), "a plan is made for the rules it runs");
     let facts = Facts::default();
+    let kinds = plan.waits_for_kinds().then(|| facts.get_or_make(tree, KindIndex::new));
     let mut findings = Vec::new();
-    for (i, (rule, effective)) in rules.iter().enumerate() {
-        let severity = match effective.level {
-            Level::Off => continue,
-            Level::Note => Severity::Note,
-            Level::Warning => Severity::Warning,
-            Level::Error => Severity::Error,
-        };
+    for at in plan.select(tree, text, kinds.as_deref(), pack.imports) {
+        let i = at as usize;
+        let (rule, effective) = rules[i];
+        let Some(severity) = plan.severity(i) else { continue };
         if rule.project().is_some() {
             continue;
         }
@@ -657,7 +728,7 @@ fn analyze_tree(
         })
         .collect();
     let (directives, problems) = suppress::directives(&comments, text, &index);
-    let lines = findings.iter().map(|f| index.position(text, f.span.start).line).collect();
+    let lines = findings.iter().map(|f| index.line_column(f.span.start).0).collect();
     let summary = if with_summary { summary_of(pack, path, text, tree, &facts) } else { None };
     (Analysis { findings, lines, directives, problems, syntax_errors: tree.errors().len() }, summary)
 }
@@ -723,7 +794,7 @@ pub fn replace(node: SyntaxNode<'_>, replacement: impl Into<String>) -> Edit {
 /// node array, kept as offsets into a single array of ids.
 struct KindIndex {
     /// `starts[k]..starts[k + 1]` are the positions in `ids` of the nodes of kind `k`.
-    starts: Vec<u32>,
+    pub(crate) starts: Vec<u32>,
     ids: Vec<u32>,
 }
 

@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_go::kind::{BANG_EQ, BINARY_EXPR, IF_STMT, NAME};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -36,6 +36,10 @@ impl Default for EmptyErrorCheck {
 impl Rule for EmptyErrorCheck {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[IF_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

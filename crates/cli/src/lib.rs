@@ -714,6 +714,14 @@ pub(crate) fn within(scope: &[String], path: &str) -> bool {
         })
 }
 
+/// Whether `path` is one of the sorted `scope` or below one of them, as [`within`] for a
+/// non-empty scope, in time logarithmic in the size of the scope: one binary search for the
+/// path and for each of its directories.
+pub(crate) fn within_sorted(scope: &[String], path: &str) -> bool {
+    let found = |prefix: &str| scope.binary_search_by(|s| s.as_str().cmp(prefix)).is_ok();
+    found(path) || path.match_indices('/').any(|(i, _)| found(&path[..i]))
+}
+
 /// After a message that took long to handle, and so likely freed much memory, gives free
 /// memory back to the system, so that a waiting server stays small. Quick messages, such as
 /// the edits of a typing user, skip it.
@@ -835,6 +843,15 @@ pub(crate) fn canonical(path: &Path) -> Result<PathBuf, Error> {
 }
 
 pub(crate) fn refreshed(root: &Path, context: &Context) -> Result<(Index, Changes), Error> {
+    refreshed_with(root, context, crate::check::index_options())
+}
+
+/// [`refreshed`] with the given options, such as leaving files to the check to hash.
+pub(crate) fn refreshed_with(
+    root: &Path,
+    context: &Context,
+    options: tx0_index::Options,
+) -> Result<(Index, Changes), Error> {
     let progress = progress::current();
     if let Some(progress) = &progress {
         progress.set_phase(tx0_check::Phase::Scanning);
@@ -843,7 +860,7 @@ pub(crate) fn refreshed(root: &Path, context: &Context) -> Result<(Index, Change
     let mut index = timed(context, "load index", || state.load());
     let counts = progress.as_deref().map(tx0_check::Progress::scan);
     let changes =
-        timed(context, "refresh", || index.refresh_counted(root, &state.probe, Options::default(), counts))
+        timed(context, "refresh", || index.refresh_counted(root, &state.probe, options, counts))
             .map_err(|e| Error::Io(root.to_owned(), e))?;
     if !changes.is_empty() || changes.read > 0 {
         // The index is only a cache: the next run refreshes what it lacks.
@@ -927,7 +944,7 @@ pub fn watch(
     let root = canonical(path)?;
     let state = State::for_root(&root, context);
     let io_error = |e| Error::Io(root.clone(), e);
-    let options = Options::default();
+    let options = crate::check::index_options();
     let mut index = state.load();
     index.refresh_with(&root, &state.probe, options).map_err(io_error)?;
     let _ = state.save(&index);

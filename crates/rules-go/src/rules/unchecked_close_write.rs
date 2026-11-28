@@ -3,7 +3,7 @@ use tx0_go::kind::{
     ARG_LIST, CALL_EXPR, DEFER_STMT, EXPR_LIST, FUNC_DECL, FUNC_LIT, IDENT, NAME, SELECTOR_EXPR,
     SHORT_VAR_DECL,
 };
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::{SyntaxNode, SyntaxToken, TokenId};
 
 use super::info;
@@ -59,6 +59,10 @@ const WRITE_METHODS: [&str; 5] = ["ReadFrom", "Truncate", "Write", "WriteAt", "W
 impl Rule for UncheckedCloseWrite {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[DEFER_STMT]).imports(&["os"])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

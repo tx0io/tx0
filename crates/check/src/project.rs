@@ -72,7 +72,7 @@ impl Memory {
         self.summaries.lock().expect("summary memory").get(&key).cloned()
     }
 
-    fn put_summary(&self, key: Fingerprint, summary: &Arc<Summary>) {
+    pub(crate) fn put_summary(&self, key: Fingerprint, summary: &Arc<Summary>) {
         let mut memory = self.summaries.lock().expect("summary memory");
         if memory.len() >= MEMORY_LIMIT {
             memory.clear();

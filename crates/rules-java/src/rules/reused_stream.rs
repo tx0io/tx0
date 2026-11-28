@@ -3,7 +3,7 @@ use tx0_java::kind::{
     CLASS_TYPE, CONDITIONAL_EXPR, DECLARATOR, IF_STMT, LOCAL_VAR_DECL, METHOD_CALL, SWITCH_BLOCK, TRY_STMT,
     VAR_TYPE,
 };
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::facts::changed_by;
@@ -56,6 +56,10 @@ const STREAMS: [&str; 4] = [
 impl Rule for ReusedStream {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[LOCAL_VAR_DECL])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

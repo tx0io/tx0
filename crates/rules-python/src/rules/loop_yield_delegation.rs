@@ -3,7 +3,7 @@ use tx0_diagnostics::{Applicability, Span};
 use tx0_python::kind::{
     ASYNC_KW, BLOCK, ELSE_CLAUSE, EXPR_STMT, FOR_KW, FOR_STMT, FROM_KW, FUNCTION_DEF, NAME, YIELD_EXPR,
 };
-use tx0_rule::{Context, Rule, replace};
+use tx0_rule::{Context, Rule, Triggers, replace};
 
 use super::info;
 
@@ -34,6 +34,10 @@ impl Default for LoopYieldDelegation {
 impl Rule for LoopYieldDelegation {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[FOR_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

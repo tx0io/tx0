@@ -19,6 +19,7 @@
 //! parallel. Names that are not valid UTF-8 are reported
 //! in [`Changes::skipped`], never silently dropped.
 
+use std::cell::RefCell;
 use std::fs;
 use std::io::{self, Read};
 use std::path::Path;
@@ -178,24 +179,60 @@ impl Index {
                 next_old += 1;
                 next_old - 1
             });
-            let trusted =
-                previous.is_some_and(|i| self.entries[i].stat == stat && self.trusted(&self.entries[i]));
-            paired.push((path, stat, previous, trusted));
+            let relevant = options.relevant.is_none_or(|relevant| relevant(&path));
+            let read = match previous.map(|i| &self.entries[i]) {
+                // A file that matters and was last recorded by its metadata is read now.
+                Some(entry) if entry.stat == stat && self.trusted(entry) => {
+                    relevant && entry.content == metadata_fingerprint(&path, &stat)
+                }
+                // Recorded too soon after its last change to be trusted: read again.
+                Some(entry) if entry.stat == stat => true,
+                // Other files are told apart by their metadata, unless it is too recent:
+                // then a change within the same clock tick would go unseen.
+                _ => relevant || !settled(&stat, scanned_at_ns),
+            };
+            // A file that matters and needs reading is left to the caller when it asks.
+            let later = read && relevant && options.hash_later;
+            paired.push((path, stat, previous, read && !later, later));
         }
         changes.removed.extend(self.entries[next_old..].iter().map(|e| e.path.clone()));
 
-        let to_read: Vec<&str> = paired.iter().filter(|p| !p.3).map(|p| p.0.as_str()).collect();
+        let to_read: Vec<&str> = paired.iter().filter(|p| p.3).map(|p| p.0.as_str()).collect();
         let mut read = walk::fingerprint_all(root, &to_read, options.threads, counts)?.into_iter();
         drop(to_read);
 
         // Nothing can fail from here on, so the old entries can be moved instead of copied.
         let mut old: Vec<Option<Entry>> = std::mem::take(&mut self.entries).into_iter().map(Some).collect();
         let mut entries = Vec::with_capacity(paired.len());
-        for (path, stat, previous, trusted) in paired {
+        for (path, stat, previous, needs_read, later) in paired {
             let previous = previous.and_then(|i| old[i].take());
-            if trusted && let Some(previous) = previous {
-                changes.unchanged += 1;
-                entries.push(previous);
+            if later {
+                let content = metadata_fingerprint(&path, &stat);
+                match previous {
+                    Some(previous) if previous.content == content => changes.unchanged += 1,
+                    Some(_) => changes.modified.push(path.clone()),
+                    None => changes.added.push(path.clone()),
+                }
+                entries.push(Entry { path, stat, content });
+                continue;
+            }
+            if !needs_read {
+                match previous {
+                    // Unchanged metadata keeps whatever was recorded, read or not.
+                    Some(previous) if previous.stat == stat => {
+                        changes.unchanged += 1;
+                        entries.push(previous);
+                    }
+                    previous => {
+                        let content = metadata_fingerprint(&path, &stat);
+                        if previous.is_some() {
+                            changes.modified.push(path.clone());
+                        } else {
+                            changes.added.push(path.clone());
+                        }
+                        entries.push(Entry { path, stat, content });
+                    }
+                }
                 continue;
             }
             let Some(content) = read.next().flatten() else {
@@ -218,6 +255,19 @@ impl Index {
         self.entries = entries;
         self.scanned_at_ns = scanned_at_ns;
         Ok(changes)
+    }
+
+    /// Records the content fingerprint of a file that a refresh with
+    /// [`Options::hash_later`] left unhashed, if its entry is still the one left: same
+    /// metadata, metadata fingerprint. Returns whether the entry changed.
+    pub fn record_content(&mut self, path: &str, content: Fingerprint) -> bool {
+        let Ok(i) = self.entries.binary_search_by(|e| e.path.as_str().cmp(path)) else { return false };
+        let entry = &mut self.entries[i];
+        if entry.content != metadata_fingerprint(&entry.path, &entry.stat) || entry.content == content {
+            return false;
+        }
+        entry.content = content;
+        true
     }
 
     /// Brings the entries for the given files up to date, and nothing else. This is what
@@ -399,23 +449,50 @@ impl From<tx0_format::Error> for DecodeError {
     }
 }
 
+/// Whether a file with this metadata, seen by a scan that began at `scanned_at_ns`, was last
+/// changed before that scan began, so that a later change must change the metadata.
+fn settled(stat: &Stat, scanned_at_ns: i64) -> bool {
+    stat.mtime_ns.max(stat.ctime_ns) < scanned_at_ns
+}
+
+/// The fingerprint that stands for the content of a file whose content does not matter
+/// (see [`Options::relevant`]): its path and metadata, in a domain of their own, so that it
+/// never equals a content fingerprint and a file that comes to matter is read.
+#[must_use]
+pub fn metadata_fingerprint(path: &str, stat: &Stat) -> Fingerprint {
+    let mut hasher = StableHasher::new("tx0 file metadata v1");
+    hasher.write(path);
+    hasher.write(&(stat.size, stat.mtime_ns, stat.ctime_ns, stat.inode));
+    hasher.finish()
+}
+
 /// Fingerprint of a file's content.
 ///
 /// # Errors
 ///
 /// If the file cannot be read.
 pub fn fingerprint_file(path: &Path) -> io::Result<Fingerprint> {
+    thread_local! {
+        /// The read buffer of this thread. A fresh one per file would be zeroed each time,
+        /// which costs more than hashing most source files.
+        static BUFFER: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
+    }
     let mut file = fs::File::open(path)?;
     let mut hasher = StableHasher::new(CONTENT_DOMAIN);
-    let mut buffer = vec![0; 256 * 1024];
-    loop {
-        match file.read(&mut buffer) {
-            Ok(0) => return Ok(hasher.finish()),
-            Ok(n) => hasher.write_raw(&buffer[..n]),
-            Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
-            Err(error) => return Err(error),
+    BUFFER.with(|buffer| {
+        let mut buffer = buffer.borrow_mut();
+        if buffer.is_empty() {
+            buffer.resize(64 * 1024, 0);
         }
-    }
+        loop {
+            match file.read(&mut buffer) {
+                Ok(0) => return Ok(hasher.finish()),
+                Ok(n) => hasher.write_raw(&buffer[..n]),
+                Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
+                Err(error) => return Err(error),
+            }
+        }
+    })
 }
 
 /// How much earlier than the system clock the scan clock is taken without a probe.

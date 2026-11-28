@@ -3,7 +3,7 @@ use tx0_java::kind::{
     ARG_LIST, CLASS_DECL, CONSTRUCTOR_DECL, DECLARATOR, FIELD_DECL, FINAL_KW, METHOD_CALL, NAME_REF,
     NAME_TOKENS, STATIC_KW, TRANSIENT_KW,
 };
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use super::support::initializer;
@@ -45,6 +45,10 @@ impl Default for IncompleteCopyConstructor {
 impl Rule for IncompleteCopyConstructor {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[CONSTRUCTOR_DECL])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

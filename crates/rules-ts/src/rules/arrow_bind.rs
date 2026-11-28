@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::Applicability;
-use tx0_rule::{Context, Rule, replace};
+use tx0_rule::{Context, Rule, Triggers, replace};
 use tx0_ts::kind::{ARROW_FUNCTION, CALL_EXPR};
 
 use super::info;
@@ -35,6 +35,10 @@ impl Default for ArrowBind {
 impl Rule for ArrowBind {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[CALL_EXPR]).text(&["bind"])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{ARG_LIST, CLASS_TYPE, LITERAL, NEW_EXPR, TRUE_KW};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::facts::{constant_of, static_call};
@@ -41,6 +41,10 @@ impl Default for AppendObjectStream {
 impl Rule for AppendObjectStream {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[tx0_java::kind::NEW_EXPR]).tokens(&["ObjectOutputStream"])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

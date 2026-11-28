@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_go::kind::{ARG_LIST, BLOCK, CALL_EXPR, FOR_STMT, FUNC_DECL, FUNC_LIT};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -36,6 +36,10 @@ const COMPILE: [&str; 4] = ["Compile", "CompilePOSIX", "MustCompile", "MustCompi
 impl Rule for RegexpInLoop {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[CALL_EXPR]).imports(&["regexp"])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

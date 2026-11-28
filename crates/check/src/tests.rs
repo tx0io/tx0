@@ -231,6 +231,7 @@ fn key(inputs: &Inputs) -> Fingerprint {
         today: Date { year: 2026, month: 1, day: 1 },
         threads: 1,
         tool_version: inputs.tool,
+        measures: true,
     };
     let facts: Vec<Option<String>> = inputs.facts.iter().map(|f| f.map(str::to_owned)).collect();
     cache_key(
@@ -317,6 +318,7 @@ fn a_text_is_checked_as_the_file_would_be() {
         today: Date { year: 2026, month: 1, day: 1 },
         threads: 1,
         tool_version: "test",
+        measures: true,
     };
     let checker = crate::Checker::with_memory(vec![tx0_go_rules::pack()], 1 << 20);
     let from_text = checker.check_text(&request, "main.go", text).unwrap();
@@ -354,6 +356,7 @@ fn an_analysis_is_cached_under_the_content_it_was_made_from() {
         today: Date { year: 2026, month: 1, day: 1 },
         threads: 1,
         tool_version: "test",
+        measures: true,
     };
     let checker = crate::Checker::new(vec![tx0_go_rules::pack()]);
     // The file changes after the index was refreshed and before it is read.
@@ -399,6 +402,7 @@ fn a_panic_while_analysing_a_file_is_reported_and_the_check_goes_on() {
         today: Date { year: 2026, month: 1, day: 1 },
         threads: 2,
         tool_version: "test",
+        measures: true,
     };
     let report = crate::Checker::new(vec![pack]).check(&request).unwrap();
     let rules: Vec<(&str, &str)> =

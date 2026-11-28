@@ -31,7 +31,7 @@ use tx0_diagnostics::{
     AgentReport, Finding, LineIndex, Severity, SourceTexts, Sources, Status, Summary, edit_hunks, finding_ids,
 };
 use tx0_fingerprint::Fingerprint;
-use tx0_index::{Entry, Index, Options as IndexOptions, Scope};
+use tx0_index::{Entry, Index, Scope};
 use tx0_json::{Number, Value};
 use tx0_rpc::{Error as RpcError, LineReader, Message, codes, write_line_framed};
 use tx0_sys::watch::{Event, Watcher};
@@ -222,7 +222,7 @@ impl Server<'_> {
     /// with the files the system reported as changed.
     fn refresh(&self, live: &mut Option<Live>) -> Result<(), String> {
         let io = |e: std::io::Error| format!("{}: {e}", self.root.display());
-        let options = IndexOptions::default();
+        let options = crate::check::index_options();
         let Some(current) = live else {
             let state = State::for_root(&self.root, self.context);
             let mut scope = Scope::new(&self.root, options);
@@ -307,8 +307,10 @@ impl Server<'_> {
         tx0_diagnostics::sort_findings(&mut report.findings);
         tree.sync();
         seen.files.extend(files.iter().map(|e| (e.path.clone(), e.content)));
-        let mut all = report.findings.clone();
-        all.extend(report.problems.iter().cloned());
+        // As in a check from the command line, the findings move into `all` rather than
+        // being copied: nothing reads them from the report afterwards.
+        let mut all = std::mem::take(&mut report.findings);
+        all.append(&mut report.problems);
         tx0_diagnostics::sort_findings(&mut all);
         let checked = tree.checked(report, all, scope);
         Ok((tree, checked))

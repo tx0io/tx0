@@ -25,11 +25,15 @@ mod unicode;
 
 use std::cmp::Ordering;
 
+use tx0_syntax::scan::{ByteSet, blank_run, find_any3};
 use tx0_syntax::{Lexed, SyntaxKind, TriviaClass, scratch};
 
 use self::chars::{decode, is_id_continue, is_id_start, line_break_len, whitespace_len};
 use crate::Dialect;
 use crate::kind::*;
+
+/// The ASCII bytes of identifiers.
+const IDENTIFIER_BYTES: ByteSet = ByteSet::word(b"$");
 
 /// A line break comes before the token, in whitespace or inside a comment.
 pub(crate) const NEWLINE_BEFORE: u8 = 1;
@@ -288,15 +292,15 @@ impl Lexer<'_> {
     /// End of the line that contains `from`, before its line break.
     fn line_end(&self, from: usize) -> usize {
         let mut at = from;
-        while let Some(&byte) = self.text.get(at) {
-            // Only these bytes can start a line terminator: LF, CR and the lead byte of
-            // U+2028 and U+2029.
-            if matches!(byte, b'\n' | b'\r' | 0xe2) && line_break_len(self.text, at) > 0 {
-                break;
+        // Only these bytes can start a line terminator: LF, CR and the lead byte of U+2028
+        // and U+2029.
+        while let Some(found) = find_any3([b'\n', b'\r', 0xe2], self.text, at) {
+            if line_break_len(self.text, found) > 0 {
+                return found;
             }
-            at += 1;
+            at = found + 1;
         }
-        at
+        self.text.len()
     }
 
     /// Lexes trivia up to the next token and reports whether it contains a line break.
@@ -343,7 +347,7 @@ impl Lexer<'_> {
             // Most whitespace is ASCII; the general checks below handle the rest.
             match self.text[self.pos] {
                 b' ' | b'\t' => {
-                    self.pos += 1;
+                    self.pos = blank_run(self.text, self.pos);
                     continue;
                 }
                 b'\n' => {
@@ -662,11 +666,7 @@ impl Lexer<'_> {
         self.pos = start;
         let mut escaped = false;
         loop {
-            let rest = &self.text[self.pos..];
-            self.pos += rest
-                .iter()
-                .position(|&b| !(b.is_ascii_alphanumeric() || b == b'_' || b == b'$'))
-                .unwrap_or(rest.len());
+            self.pos = IDENTIFIER_BYTES.run(self.text, self.pos);
             match self.peek(0) {
                 b'\\' => {
                     escaped = true;

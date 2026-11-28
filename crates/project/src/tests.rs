@@ -35,6 +35,7 @@ fn method(b: &mut Builder, ty: u32, name: &str, params: &[&str]) {
             ty: "void",
             params: params.iter().map(|p| (*p).to_owned()).collect(),
             anchor: a,
+            generic: "",
         },
     );
 }
@@ -60,6 +61,7 @@ fn random_summary(g: &mut Gen) -> Summary {
                     ty: "",
                     params,
                     anchor,
+                    generic: "",
                 },
             );
         }
@@ -110,6 +112,7 @@ fn positions_do_not_change_fingerprints() {
             ty: "void",
             params: vec![],
             anchor: method_anchor,
+            generic: "",
         },
     );
     let after = builder.finish();

@@ -147,7 +147,7 @@ pub(crate) fn spawn(
 /// Watches the tree and turns batches of changes into requests. When the system cannot
 /// watch it, or `TX0_UI_POLL` asks for polling, says why and ends; the engine then polls.
 fn watch(root: &std::path::Path, requests: &Sender<Request>) {
-    let options = Options::default();
+    let options = crate::check::index_options();
     let mut scope = Scope::new(root, options);
     let started = if std::env::var_os("TX0_UI_POLL").is_some_and(|v| !v.is_empty() && v != "0") {
         Err("TX0_UI_POLL is set".to_owned())
@@ -491,7 +491,7 @@ impl Engine<'_> {
         }
         let counts = progress.as_deref().map(Progress::scan);
         let changes =
-            self.index.refresh_counted(root, &self.state.probe, Options::default(), counts).map_err(io)?;
+            self.index.refresh_counted(root, &self.state.probe, crate::check::index_options(), counts).map_err(io)?;
         if !changes.is_empty() || changes.read > 0 {
             self.state.save(&self.index)?;
         }
@@ -570,7 +570,7 @@ impl Engine<'_> {
         let changes = if structural {
             self.scope = Scope::new(&root, Options::default());
             let counts = progress.as_deref().map(Progress::scan);
-            self.index.refresh_counted(&root, &self.state.probe, Options::default(), counts).map_err(io)?
+            self.index.refresh_counted(&root, &self.state.probe, crate::check::index_options(), counts).map_err(io)?
         } else {
             self.index.refresh_paths(&mut self.scope, paths).map_err(io)?
         };

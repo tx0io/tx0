@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 use tx0_ts::kind::{
     ARRAY_EXPR, ARROW_FUNCTION, BINARY_EXPR, INTERFACE_DECL, LITERAL, NAME, TEMPLATE_EXPR, TYPE_ALIAS_DECL,
@@ -41,6 +41,10 @@ impl Default for MembershipTestMisuse {
 impl Rule for MembershipTestMisuse {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[BINARY_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_ts::kind::{FOR_STMT, PAREN_EXPR, SEQUENCE_EXPR};
 
 use super::info;
@@ -33,6 +33,10 @@ impl Default for CommaSequence {
 impl Rule for CommaSequence {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[SEQUENCE_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

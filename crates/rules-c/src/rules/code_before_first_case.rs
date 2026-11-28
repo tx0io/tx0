@@ -1,6 +1,6 @@
 use tx0_c::kind::{COMPOUND_STMT, DECLARATION, EQ, INIT_DECLARATOR, LABELED_STMT, SWITCH_STMT};
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::{as_written, info};
 use crate::scope::Scopes;
@@ -38,6 +38,10 @@ impl Default for CodeBeforeFirstCase {
 impl Rule for CodeBeforeFirstCase {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[SWITCH_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

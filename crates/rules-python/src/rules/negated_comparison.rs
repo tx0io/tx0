@@ -1,7 +1,7 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::Applicability;
 use tx0_python::kind::{BANG_EQ, COMPARE_EXPR, EQ_EQ, IN_KW, IS_KW, NOT_KW, UNARY_EXPR};
-use tx0_rule::{Context, Rule, replace};
+use tx0_rule::{Context, Rule, Triggers, replace};
 use tx0_syntax::Element;
 
 use crate::syntax::unparen;
@@ -37,6 +37,10 @@ impl Default for NegatedComparison {
 impl Rule for NegatedComparison {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[UNARY_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

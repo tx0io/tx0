@@ -1,6 +1,6 @@
 use tx0_c::kind::{FUNCTION_DEF, SPECIFIERS, VOID_KW};
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::syntax::{DECLARATORS, declarator_name, recovered};
@@ -32,6 +32,10 @@ impl Default for VoidMain {
 impl Rule for VoidMain {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[FUNCTION_DEF])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

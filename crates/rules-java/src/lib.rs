@@ -22,6 +22,7 @@ mod strings;
 mod summary;
 mod syntax;
 mod taint;
+mod typed;
 pub mod types;
 
 pub use rules::all as rules;
@@ -43,6 +44,7 @@ pub fn pack_with(rules: Vec<Box<dyn Rule>>) -> LanguagePack {
         comment_body,
         skips,
         generated,
+        imports: None,
         rules,
         summarize: Some(summary::summarize),
     }

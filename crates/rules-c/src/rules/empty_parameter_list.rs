@@ -1,7 +1,7 @@
 use tx0_c::kind::{DECLARATION, FUNCTION_DEF, L_PAREN, R_PAREN};
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::{Applicability, Edit, Span};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::syntax::{DECLARATORS, recovered};
@@ -37,6 +37,10 @@ impl Default for EmptyParameterList {
 impl Rule for EmptyParameterList {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[FUNCTION_DEF])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

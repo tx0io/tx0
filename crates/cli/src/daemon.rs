@@ -261,7 +261,7 @@ mod unix {
         if detach {
             let _ = process::new_session();
         }
-        let options = Options::default();
+        let options = crate::check::index_options();
         // Started by hand in a terminal, it says what it does; started for a command, it is
         // silent.
         let say = !detach && context.console.progress();

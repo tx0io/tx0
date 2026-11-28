@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use tx0_java::kind::{METHOD_DECL, SYNCHRONIZED_KW, SYNCHRONIZED_STMT};
@@ -37,6 +37,10 @@ impl Default for WaitHoldingTwoLocks {
 impl Rule for WaitHoldingTwoLocks {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[tx0_java::kind::METHOD_CALL]).tokens(&["wait"])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

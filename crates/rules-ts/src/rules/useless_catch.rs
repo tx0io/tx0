@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_ts::kind::{BLOCK, CATCH_CLAUSE, DECLARATOR, NAME, NAME_REF, THROW_STMT};
 
 use super::info;
@@ -33,6 +33,10 @@ impl Default for UselessCatch {
 impl Rule for UselessCatch {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[CATCH_CLAUSE])
     }
 
     fn check(&self, cx: &mut Context<'_>) {
