@@ -483,6 +483,18 @@ impl DepMemo {
         Self::default()
     }
 
+    /// A memo with room for about `dependencies` dependencies, so that its maps do not grow
+    /// step by step while every thread waits on them; a project's files ask a few each.
+    #[must_use]
+    pub fn with_capacity(dependencies: usize) -> Self {
+        let each = dependencies.div_ceil(MEMO_SHARDS);
+        Self(
+            (0..MEMO_SHARDS)
+                .map(|_| RwLock::new(HashMap::with_capacity_and_hasher(each, FnvBuild::default())))
+                .collect(),
+        )
+    }
+
     /// The fingerprint of a dependency in `project`, computed once.
     ///
     /// # Panics

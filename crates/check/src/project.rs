@@ -195,7 +195,7 @@ pub(crate) fn run(checker: &Checker, request: &Request<'_>, files: &mut [File<'_
         stats.bytes += project.heap_size();
         stats.views_time += started.elapsed();
         let started = Instant::now();
-        let memo = DepMemo::new();
+        let memo = DepMemo::with_capacity(project.files().len() * 4);
         let todo: Vec<usize> = (0..files.len())
             .filter(|&i| {
                 !files[i].input.rules.is_empty()
