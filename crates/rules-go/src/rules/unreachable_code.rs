@@ -3,7 +3,7 @@ use tx0_go::kind::{
     BLOCK, BREAK_STMT, CALL_EXPR, CASE_CLAUSE, COLON, COMM_CLAUSE, CONTINUE_STMT, EXPR_STMT,
     FALLTHROUGH_STMT, GOTO_STMT, LABELED_STMT, NAME, RETURN_STMT,
 };
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -28,6 +28,10 @@ impl Default for UnreachableCode {
 impl Rule for UnreachableCode {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[BLOCK, CASE_CLAUSE, COMM_CLAUSE])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

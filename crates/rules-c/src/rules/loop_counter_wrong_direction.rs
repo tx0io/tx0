@@ -1,6 +1,6 @@
 use tx0_c::kind::{FOR_STMT, GT, GT_EQ, LT, LT_EQ};
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::parts::{Direction, for_parts, macro_may_change, mirrored, stepped, text};
 use super::{as_written, info};
@@ -39,6 +39,10 @@ impl Default for LoopCounterWrongDirection {
 impl Rule for LoopCounterWrongDirection {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[FOR_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

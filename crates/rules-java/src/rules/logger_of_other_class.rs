@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use tx0_java::kind::{CLASS_LITERAL, DECLARATOR, FIELD_DECL};
@@ -37,6 +37,10 @@ impl Default for LoggerOfOtherClass {
 impl Rule for LoggerOfOtherClass {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[tx0_java::kind::METHOD_CALL]).tokens(&["getLogger"])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

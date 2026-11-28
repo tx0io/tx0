@@ -3,7 +3,7 @@ use tx0_python::kind::{
     BLOCK, BREAK_STMT, CLASS_DEF, CONTINUE_STMT, FINALLY_CLAUSE, FOR_STMT, FUNCTION_DEF, RETURN_STMT,
     WHILE_STMT,
 };
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -36,6 +36,10 @@ impl Default for FinallyControlFlow {
 impl Rule for FinallyControlFlow {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[FINALLY_CLAUSE])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

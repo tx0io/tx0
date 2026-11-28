@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_go::kind::{BLOCK, COMM_CLAUSE, DEFAULT_KW, FOR_CLAUSE, FOR_STMT, RANGE_CLAUSE, SELECT_STMT};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::syntax::{after_comment, may_vary, statements};
@@ -37,6 +37,10 @@ impl Default for BusyWait {
 impl Rule for BusyWait {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[FOR_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

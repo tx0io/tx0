@@ -4,7 +4,7 @@ use tx0_go::kind::{
     AMP_AMP, BINARY_EXPR, BLOCK, BREAK_STMT, CONTINUE_STMT, FOR_STMT, FUNC_DECL, FUNC_LIT, GOTO_STMT, IDENT,
     IF_STMT, PIPE_PIPE, SELECT_STMT, SWITCH_STMT, TYPE_SWITCH_STMT,
 };
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -51,6 +51,10 @@ impl Default for NestingWeightedComplexity {
 impl Rule for NestingWeightedComplexity {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[FUNC_DECL])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

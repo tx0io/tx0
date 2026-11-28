@@ -1,7 +1,7 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::Applicability;
 use tx0_java::kind::FIELD_ACCESS;
-use tx0_rule::{Context, Rule, replace};
+use tx0_rule::{Context, Rule, Triggers, replace};
 
 use super::info;
 use crate::scope::Scopes;
@@ -34,6 +34,10 @@ impl Default for RawEmptyCollection {
 impl Rule for RawEmptyCollection {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[FIELD_ACCESS])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

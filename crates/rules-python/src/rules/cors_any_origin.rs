@@ -2,7 +2,7 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{
     ASSIGN_STMT, CALL_EXPR, LIST_EXPR, LITERAL, NAME, STRING_LIT, SUBSCRIPT_EXPR, TRUE_KW, TUPLE_EXPR,
 };
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use crate::api::{arguments, has_unpacked_keywords, keyword};
@@ -39,6 +39,10 @@ impl Default for CorsAnyOrigin {
 impl Rule for CorsAnyOrigin {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[CALL_EXPR, ASSIGN_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

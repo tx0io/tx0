@@ -34,8 +34,8 @@ use tx0_diagnostics::suppress::Date;
 use tx0_fingerprint::{Fingerprint, StableHasher};
 use tx0_index::Entry;
 use tx0_rule::{
-    Analysis, Environment, EnvironmentFor, FileReport, LanguagePack, Overlay, Rule, View, analyze_with_view,
-    finish,
+    Analysis, Environment, EnvironmentFor, FileReport, LanguagePack, Overlay, Plan as Dispatch, Rule, View,
+    analyze_planned, finish,
 };
 use tx0_store::Cache;
 
@@ -75,6 +75,8 @@ pub struct Checker {
 struct Selection {
     rules: Vec<(usize, Effective)>,
     key: Fingerprint,
+    /// Which of the rules can find something in a file, by what is in it.
+    dispatch: Dispatch,
 }
 
 impl Selection {
@@ -114,6 +116,15 @@ impl Plan<'_> {
     /// The rules of the language pack.
     fn pack_rules(&self) -> Vec<(&dyn Rule, &Effective)> {
         self.selection.as_ref().map(|s| s.rules(&self.pack.rules).collect()).unwrap_or_default()
+    }
+
+    /// Which of `rules`, as [`Plan::rules`] gives them, can find something in a file: the
+    /// language pack's made once per selection when no overlay adds rules.
+    fn dispatch(&self, rules: &[(&dyn Rule, &Effective)]) -> std::borrow::Cow<'_, Dispatch> {
+        match &self.selection {
+            Some(selection) if self.overlays.is_empty() => std::borrow::Cow::Borrowed(&selection.dispatch),
+            _ => std::borrow::Cow::Owned(Dispatch::new(rules)),
+        }
     }
 
     /// All rules that run: the language pack's first, so that the facts of their project
@@ -703,7 +714,8 @@ impl Checker {
         let key = cache_key(request, pack, path, content, view.as_ref(), plan.key(self), &facts);
         let (analysis, remember) = self.cached(request, key).unwrap_or_else(|| {
             let rules = plan.rules(self);
-            let analysis = analyze_guarded(pack, &rules, path, text, &facts, view.as_ref());
+            let dispatch = plan.dispatch(&rules);
+            let analysis = analyze_guarded(pack, &rules, &dispatch, path, text, &facts, view.as_ref());
             let weight = self.store(request, key, &analysis, None);
             (analysis, weight)
         });
@@ -722,8 +734,10 @@ impl Checker {
             .into_iter()
             .filter_map(|e| index.get(&e.rule).map(|&i| (i, e)))
             .collect();
-        let key = rules_key(&rules.iter().map(|(i, e)| (own[*i].as_ref(), e)).collect::<Vec<_>>());
-        Selection { rules, key }
+        let listed: Vec<_> = rules.iter().map(|(i, e)| (own[*i].as_ref(), e)).collect();
+        let key = rules_key(&listed);
+        let dispatch = Dispatch::new(&listed);
+        Selection { rules, key, dispatch }
     }
 
     /// [`Checker::select`], made once per check for the paths that share a key.
@@ -841,6 +855,7 @@ impl Checker {
             cache_key(request, pack, &entry.path, content, view.as_ref(), rules_key, &facts)
         };
         let rules = plan.rules(self);
+        let dispatch = plan.dispatch(&rules);
         // The measures of the file come from the same parse and are cached beside the analysis.
         // A file only overlays check has no language whose measures would count. The summary
         // serves only the rules of the second phase; without one among the file's rules it is
@@ -850,6 +865,7 @@ impl Checker {
             analyze_guarded_measured(
                 pack,
                 &rules,
+                &dispatch,
                 &entry.path,
                 &text,
                 &facts,
@@ -858,7 +874,7 @@ impl Checker {
                 wants_summary,
             )
         } else {
-            (analyze_guarded(pack, &rules, &entry.path, &text, &facts, None), None, None)
+            (analyze_guarded(pack, &rules, &dispatch, &entry.path, &text, &facts, None), None, None)
         };
         let weight = self.store(request, key, &analysis, sink);
         if let (Some(_), Some(measures)) = (request.cache, measures) {
@@ -973,17 +989,18 @@ impl FileOutcome {
     }
 }
 
-/// [`analyze_with_view`], with a panic outside the rules, which it catches itself, as
+/// [`analyze_planned`], with a panic outside the rules, which it catches itself, as
 /// in a parser, reported as a finding of the file instead of ending the check.
 fn analyze_guarded(
     pack: &LanguagePack,
     rules: &[(&dyn Rule, &Effective)],
+    plan: &Dispatch,
     path: &str,
     text: &str,
     facts: &[Option<String>],
     view: Option<&View>,
 ) -> Analysis {
-    panic::catch_unwind(AssertUnwindSafe(|| analyze_with_view(pack, rules, path, text, facts, view)))
+    panic::catch_unwind(AssertUnwindSafe(|| analyze_planned(pack, rules, plan, path, text, facts, view)))
         .unwrap_or_else(|payload| Analysis {
             findings: vec![tx0_rule::failure(path, "the analysis", &*payload)],
             lines: vec![0],
@@ -997,6 +1014,7 @@ fn analyze_guarded(
 fn analyze_guarded_measured(
     pack: &LanguagePack,
     rules: &[(&dyn Rule, &Effective)],
+    plan: &Dispatch,
     path: &str,
     text: &str,
     facts: &[Option<String>],
@@ -1005,8 +1023,17 @@ fn analyze_guarded_measured(
     with_summary: bool,
 ) -> (Analysis, Option<tx0_metrics::FileMeasures>, Option<tx0_project::Summary>) {
     panic::catch_unwind(AssertUnwindSafe(|| {
-        let analyzed =
-            tx0_rule::analyze_measured(pack, rules, path, text, facts, view, with_measures, with_summary);
+        let analyzed = tx0_rule::analyze_planned_measured(
+            pack,
+            rules,
+            plan,
+            path,
+            text,
+            facts,
+            view,
+            with_measures,
+            with_summary,
+        );
         (analyzed.analysis, analyzed.measures, analyzed.summary)
     }))
     .unwrap_or_else(|payload| {

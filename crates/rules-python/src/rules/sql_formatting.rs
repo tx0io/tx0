@@ -2,7 +2,7 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{
     ATTRIBUTE_EXPR, BINARY_EXPR, CALL_EXPR, FSTRING, PERCENT, PLUS, REPLACEMENT_FIELD, STRING, STRING_LIT,
 };
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -44,6 +44,10 @@ const KEYWORDS: &[&str] = &["select ", "insert ", "update ", "delete ", "replace
 impl Rule for SqlFormatting {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[CALL_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

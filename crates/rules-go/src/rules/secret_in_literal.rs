@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_go::kind::{LITERAL, STRING};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::syntax::string_value;
@@ -39,6 +39,10 @@ impl Default for SecretInLiteral {
 impl Rule for SecretInLiteral {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[LITERAL])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

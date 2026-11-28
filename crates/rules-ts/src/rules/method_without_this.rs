@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_ts::kind::{
     ABSTRACT_KW, ARROW_FUNCTION, BLOCK, CLASS_BODY, DECORATOR, EXTENDS_CLAUSE, IMPLEMENTS_CLAUSE, METHOD,
     OVERRIDE_KW, STATIC_KW, SUPER_KW, THIS_KW,
@@ -39,6 +39,10 @@ impl Default for MethodWithoutThis {
 impl Rule for MethodWithoutThis {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[METHOD])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

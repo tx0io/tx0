@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_ts::kind::CALL_EXPR;
 
 use super::info;
@@ -35,6 +35,10 @@ impl Default for SortWithoutComparator {
 impl Rule for SortWithoutComparator {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[CALL_EXPR]).text(&["sort", "toSorted"])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

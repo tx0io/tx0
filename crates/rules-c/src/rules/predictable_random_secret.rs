@@ -1,6 +1,6 @@
 use tx0_c::kind::{ASSIGN_EXPR, EQ, FIELD_EXPR, INIT_DECLARATOR, NAME_REF};
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::{as_written, info, library_function};
@@ -37,6 +37,11 @@ impl Default for PredictableRandomSecret {
 impl Rule for PredictableRandomSecret {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[tx0_c::kind::CALL_EXPR])
+            .tokens(&["rand", "random", "lrand48", "drand48", "mrand48"])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

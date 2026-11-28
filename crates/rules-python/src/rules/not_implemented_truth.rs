@@ -3,7 +3,7 @@ use tx0_python::kind::{
     AND_KW, ASSERT_STMT, BINARY_EXPR, CONDITIONAL_EXPR, ELIF_CLAUSE, IF_STMT, NAME, NOT_KW, OR_KW,
     UNARY_EXPR, WHILE_STMT,
 };
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -40,6 +40,10 @@ impl Default for NotImplementedTruth {
 impl Rule for NotImplementedTruth {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[NAME])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

@@ -1,7 +1,7 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::Applicability;
 use tx0_java::kind::{LAMBDA_EXPR, NAME, PARAM, PARAM_LIST};
-use tx0_rule::{Context, Rule, replace};
+use tx0_rule::{Context, Rule, Triggers, replace};
 
 use super::info;
 use super::support::has_comment;
@@ -31,6 +31,10 @@ impl Default for LambdaParamParens {
 impl Rule for LambdaParamParens {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[LAMBDA_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

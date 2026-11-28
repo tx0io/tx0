@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_go::kind::{BANG_EQ, BINARY_EXPR, EQ_EQ, NAME};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::scope::{Decl, DeclKind, Scopes, Target};
@@ -36,6 +36,10 @@ impl Default for FunctionComparedWithNil {
 impl Rule for FunctionComparedWithNil {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[BINARY_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

@@ -3,7 +3,7 @@ use tx0_c::kind::{
     PREFIX_EXPR, TRUE_KW,
 };
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::{as_written, info};
@@ -44,6 +44,10 @@ const COMPARISONS: [tx0_syntax::SyntaxKind; 6] = [EQ2, NEQ, LT, GT, LT_EQ, GT_EQ
 impl Rule for NotPrecedence {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[BINARY_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::{as_written, info, library_function};
 use crate::scope::Scopes;
@@ -28,6 +28,10 @@ impl Default for Gets {
 impl Rule for Gets {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[tx0_c::kind::CALL_EXPR]).text(&["gets"])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

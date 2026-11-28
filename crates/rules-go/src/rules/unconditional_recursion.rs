@@ -4,7 +4,7 @@ use tx0_go::kind::{
     IDENT, IF_STMT, LABELED_STMT, NAME, PARAM_DECL, PIPE_PIPE, RECEIVER, RETURN_STMT, SELECT_STMT,
     SELECTOR_EXPR, SWITCH_STMT, TYPE_SWITCH_STMT,
 };
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -45,6 +45,10 @@ impl Default for UnconditionalRecursion {
 impl Rule for UnconditionalRecursion {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[FUNC_DECL])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

@@ -1,6 +1,6 @@
 use tx0_c::kind::{CHAR_LITERAL, INT_LITERAL, SIZEOF_EXPR};
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::{as_written, info};
 use crate::scope::Scopes;
@@ -32,6 +32,10 @@ impl Default for SizeofLiteral {
 impl Rule for SizeofLiteral {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[SIZEOF_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

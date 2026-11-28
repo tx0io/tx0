@@ -1,6 +1,6 @@
 use tx0_c::kind::{COMPOUND_STMT, DECLARATION, FOR_STMT, FUNCTION_DEF, INIT_DECLARATOR, PARAM};
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::{SyntaxNode, SyntaxToken};
 
 use super::{as_written, info};
@@ -32,6 +32,10 @@ impl Default for ShadowedVariable {
 impl Rule for ShadowedVariable {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[INIT_DECLARATOR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use super::support::{calls_named, concat_operands, string_value};
@@ -33,6 +33,15 @@ impl Default for BasicAuthHeader {
 impl Rule for BasicAuthHeader {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[tx0_java::kind::METHOD_CALL]).tokens(&[
+            "setRequestProperty",
+            "setHeader",
+            "addHeader",
+            "header",
+        ])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

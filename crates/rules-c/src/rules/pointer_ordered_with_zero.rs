@@ -1,6 +1,6 @@
 use tx0_c::kind::{BINARY_EXPR, GT, GT_EQ, LT, LT_EQ};
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::parts::{mirrored, text};
 use super::{as_written, info};
@@ -37,6 +37,10 @@ impl Default for PointerOrderedWithZero {
 impl Rule for PointerOrderedWithZero {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[BINARY_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

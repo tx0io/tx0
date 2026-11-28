@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::facts::{constant_of, int_value};
 use super::info;
@@ -59,6 +59,10 @@ const YEAR: (&str, i64, i64) = ("year", i64::MIN, i64::MAX);
 impl Rule for OutOfRangeDateField {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[tx0_java::kind::METHOD_CALL]).tokens(&["set", "of"])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

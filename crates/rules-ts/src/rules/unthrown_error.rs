@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 use tx0_ts::kind::{
     CALL_EXPR, CLASS_DECL, DECORATOR, EXPR_STMT, EXTENDS_CLAUSE, HERITAGE_TYPE, NAME_REF, NEW_EXPR,
@@ -51,6 +51,10 @@ const ERRORS: [&str; 8] = [
 impl Rule for UnthrownError {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[EXPR_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_ts::kind::{ASSIGN_EXPR, DECLARATOR, NAME, NAME_REF, THIS_EXPR};
 
 use super::info;
@@ -27,6 +27,10 @@ impl Default for ThisAlias {
 impl Rule for ThisAlias {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[DECLARATOR, ASSIGN_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

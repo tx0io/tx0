@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::Applicability;
-use tx0_rule::{Context, Rule, replace};
+use tx0_rule::{Context, Rule, Triggers, replace};
 use tx0_syntax::{SyntaxNode, TriviaClass};
 use tx0_ts::kind::{
     ARG_LIST, BLOCK, CALL_EXPR, CLASS_BODY, CONSTRUCTOR, DECORATOR, DOT3, EXPR_STMT, EXTENDS_CLAUSE, NAME,
@@ -44,6 +44,10 @@ impl Default for ConstructorAddsNothing {
 impl Rule for ConstructorAddsNothing {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[CONSTRUCTOR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

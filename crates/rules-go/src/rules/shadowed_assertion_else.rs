@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_go::kind::{BLOCK, EXPR_LIST, IF_STMT, NAME, SHORT_VAR_DECL, TYPE_ASSERT_EXPR};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::scope::{Scopes, Target};
@@ -43,6 +43,10 @@ impl Default for ShadowedAssertionElse {
 impl Rule for ShadowedAssertionElse {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[IF_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

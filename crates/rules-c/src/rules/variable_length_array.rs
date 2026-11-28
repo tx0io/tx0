@@ -1,6 +1,6 @@
 use tx0_c::kind::{ARRAY_DECLARATOR, DECLARATION, NAME, NAME_REF};
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use super::parts::in_block;
@@ -36,6 +36,10 @@ impl Default for VariableLengthArray {
 impl Rule for VariableLengthArray {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[ARRAY_DECLARATOR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

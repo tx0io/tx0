@@ -1,6 +1,6 @@
 use tx0_c::kind::{FUNCTION_DEF, INLINE_KW, SPECIFIERS, STATIC_KW, TRANSLATION_UNIT};
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::{defined_name, has_extension, info};
 
@@ -32,6 +32,10 @@ impl Default for StaticFunctionInHeader {
 impl Rule for StaticFunctionInHeader {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[FUNCTION_DEF])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

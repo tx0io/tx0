@@ -1,6 +1,6 @@
 use tx0_config::{Level, ParamValue, RuleInfo, Tier};
 use tx0_java::kind::{CLASS_BODY, CLASS_TYPE};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::support::{Lines, info_with, limit};
 
@@ -34,6 +34,10 @@ impl Default for LongAnonymousClass {
 impl Rule for LongAnonymousClass {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[tx0_java::kind::NEW_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

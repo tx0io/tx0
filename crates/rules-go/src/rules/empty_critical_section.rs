@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_go::kind::{BLOCK, CASE_CLAUSE, COMM_CLAUSE, EXPR_STMT};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -37,6 +37,10 @@ impl Default for EmptyCriticalSection {
 impl Rule for EmptyCriticalSection {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::ALWAYS.text(&["Lock"])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

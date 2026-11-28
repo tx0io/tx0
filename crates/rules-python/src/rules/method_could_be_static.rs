@@ -3,7 +3,7 @@ use tx0_python::kind::{
     ARG_LIST, BLOCK, DECORATOR, EXPR_STMT, FUNCTION_DEF, IDENT, LITERAL, NAME, PARAM, PARAMETERS, PASS_STMT,
     RAISE_STMT, RETURN_STMT, STRING_LIT,
 };
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use crate::defs::enclosing_class;
@@ -39,6 +39,10 @@ impl Default for MethodCouldBeStatic {
 impl Rule for MethodCouldBeStatic {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[FUNCTION_DEF])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{ARRAY_INIT, CLASS_TYPE, DIM_EXPR, FINAL_KW, NEW_ARRAY_EXPR};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -40,6 +40,10 @@ impl Default for ConstantIv {
 impl Rule for ConstantIv {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[tx0_java::kind::NEW_EXPR]).tokens(&["IvParameterSpec", "GCMParameterSpec"])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

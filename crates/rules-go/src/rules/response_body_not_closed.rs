@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_go::kind::{COMPOSITE_LIT, NAME, POINTER_TYPE, UNARY_EXPR};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -43,6 +43,10 @@ impl Default for ResponseBodyNotClosed {
 impl Rule for ResponseBodyNotClosed {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::ALWAYS.imports(&["net/http"])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{DECLARATOR, FOR_INIT, FOR_STMT, LOCAL_VAR_DECL};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::facts::{int_value, local_var};
 use super::info;
@@ -38,6 +38,10 @@ impl Default for LoopNeverEntered {
 impl Rule for LoopNeverEntered {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[FOR_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

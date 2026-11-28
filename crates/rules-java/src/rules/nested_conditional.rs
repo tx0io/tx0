@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::CONDITIONAL_EXPR;
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::syntax::{is_body, unparen};
@@ -34,6 +34,10 @@ impl Default for NestedConditional {
 impl Rule for NestedConditional {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[CONDITIONAL_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

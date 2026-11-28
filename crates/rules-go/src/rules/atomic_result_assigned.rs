@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_go::kind::{AMP, ASSIGN_STMT, EQ, EXPR_LIST, UNARY_EXPR};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::scope::{self, Scopes};
@@ -36,6 +36,10 @@ impl Default for AtomicResultAssigned {
 impl Rule for AtomicResultAssigned {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[ASSIGN_STMT]).imports(&["sync/atomic"])
     }
 
     fn check(&self, cx: &mut Context<'_>) {
