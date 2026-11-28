@@ -61,8 +61,18 @@ const MAX_DEPTH: u32 = 120;
 const BUDGET_PER_NODE: usize = 8;
 
 /// Extensions of the standard library that accept a null receiver.
-const NULLABLE_RECEIVER: &[&str] =
-    &["let", "also", "run", "apply", "takeIf", "takeUnless", "orEmpty", "toString", "isNullOrEmpty", "isNullOrBlank"];
+const NULLABLE_RECEIVER: &[&str] = &[
+    "let",
+    "also",
+    "run",
+    "apply",
+    "takeIf",
+    "takeUnless",
+    "orEmpty",
+    "toString",
+    "isNullOrEmpty",
+    "isNullOrBlank",
+];
 
 /// How a parameter or result is declared.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -171,21 +181,27 @@ fn lower_file(tree: &SyntaxTree) -> Lowered {
     Lowered { bodies: out }
 }
 
-fn class(decl: SyntaxNode<'_>, package: &str, prefix: &str, top: &HashSet<Vec<u8>>, out: &mut Vec<LoweredBody>) {
+fn class(
+    decl: SyntaxNode<'_>,
+    package: &str,
+    prefix: &str,
+    top: &HashSet<Vec<u8>>,
+    out: &mut Vec<LoweredBody>,
+) {
     let companion = decl.kind() == OBJECT_DECL && has_modifier(decl, COMPANION_KW);
     let path = if companion {
         prefix.to_owned()
     } else {
-        join(prefix, &decl_name(decl).map(lossy).unwrap_or_else(|| "Companion".to_owned()))
+        join(prefix, &decl_name(decl).map_or_else(|| "Companion".to_owned(), lossy))
     };
     let object = decl.kind() == OBJECT_DECL;
     let mut names = Names { top: top.clone(), ..Names::default() };
     if let Some(ctor) = decl.child(PRIMARY_CONSTRUCTOR).and_then(|c| c.child(PARAM_LIST)) {
         for p in ctor.children().filter(|p| p.kind() == PARAM) {
-            if p.child_token(VAL_KW).is_some() || p.child_token(VAR_KW).is_some() {
-                if let Some(n) = decl_name(p) {
-                    names.props.insert(n.to_vec());
-                }
+            if (p.child_token(VAL_KW).is_some() || p.child_token(VAR_KW).is_some())
+                && let Some(n) = decl_name(p)
+            {
+                names.props.insert(n.to_vec());
             }
         }
     }
@@ -218,7 +234,16 @@ fn class(decl: SyntaxNode<'_>, package: &str, prefix: &str, top: &HashSet<Vec<u8
                 let name = decl_name(m).map(lossy).unwrap_or_default();
                 let p = format!("{}.get", join(&path, &name));
                 let ret = declared(crate::syntax::declared_type(m));
-                let lowered = Fn::lower(package, &p, BodyKind::Method, !object && !companion, None, b, accessor, &names);
+                let lowered = Fn::lower(
+                    package,
+                    &p,
+                    BodyKind::Method,
+                    !object && !companion,
+                    None,
+                    b,
+                    accessor,
+                    &names,
+                );
                 out.push(LoweredBody {
                     node: accessor.id(),
                     body: lowered,
@@ -241,7 +266,14 @@ fn declared(ty: Option<SyntaxNode<'_>>) -> Declared {
     }
 }
 
-fn lower_fun(decl: SyntaxNode<'_>, package: &str, class: &str, member: bool, names: &Names, out: &mut Vec<LoweredBody>) {
+fn lower_fun(
+    decl: SyntaxNode<'_>,
+    package: &str,
+    class: &str,
+    member: bool,
+    names: &Names,
+    out: &mut Vec<LoweredBody>,
+) {
     let Some(body) = function_body(decl) else { return };
     let name = decl_name(decl).map(lossy).unwrap_or_default();
     let path = join(class, &name);
@@ -484,7 +516,8 @@ impl<'s, 'a> Fn<'s, 'a> {
                 Some(e) => self.expr(e),
                 None => self.b.constant(self.block, Constant::Undef, at),
             };
-            if crate::syntax::declared_type(stmt).is_some_and(|t| t.kind() != NULLABLE_TYPE) && init.is_some() {
+            if crate::syntax::declared_type(stmt).is_some_and(|t| t.kind() != NULLABLE_TYPE) && init.is_some()
+            {
                 v = self.b.intrinsic(self.block, "kt.nonnull", vec![v], at);
             }
             if let Some(name) = decl_name(stmt) {
@@ -505,7 +538,7 @@ impl<'s, 'a> Fn<'s, 'a> {
         if k == ASSIGNMENT {
             let parts: Vec<SyntaxNode<'a>> = stmt.children().collect();
             let [target, value] = parts.as_slice() else { return self.opaque("assign", Vec::new(), at) };
-            let op = operator(stmt).map(|t| t.kind());
+            let op = operator(stmt).map(tx0_syntax::SyntaxToken::kind);
             let mut v = self.expr(*value);
             if op != Some(EQ) {
                 let old = self.expr(*target);
@@ -560,17 +593,24 @@ impl<'s, 'a> Fn<'s, 'a> {
         }
     }
 
-    fn looping(&mut self, cond: Option<SyntaxNode<'a>>, body: Option<SyntaxNode<'a>>, test_after: bool, at: Span) {
+    fn looping(
+        &mut self,
+        cond: Option<SyntaxNode<'a>>,
+        body: Option<SyntaxNode<'a>>,
+        test_after: bool,
+        at: Span,
+    ) {
         let head = self.b.new_block(at);
         let body_block = self.b.new_block(at);
         let exit = self.b.new_block(at);
         self.goto(if test_after { body_block } else { head }, at);
         self.block = head;
-        let c = match cond {
-            Some(c) => self.expr(c),
-            None => self.choice(at),
-        };
-        self.branch(c, body_block, exit, at);
+        if let Some(c) = cond {
+            self.cond(c, body_block, exit, at);
+        } else {
+            let c = self.choice(at);
+            self.branch(c, body_block, exit, at);
+        }
         self.b.seal(body_block);
         self.block = body_block;
         self.jumps.push(Jumps { brk: exit, cont: head });
@@ -724,7 +764,12 @@ impl<'s, 'a> Fn<'s, 'a> {
         if k == CALL_EXPR {
             return self.call(e);
         }
-        if k == LAMBDA_EXPR || k == ANON_FUN || k == OBJECT_LITERAL || k == CALLABLE_REF || k == COLLECTION_LITERAL {
+        if k == LAMBDA_EXPR
+            || k == ANON_FUN
+            || k == OBJECT_LITERAL
+            || k == CALLABLE_REF
+            || k == COLLECTION_LITERAL
+        {
             return self.b.alloc(self.block, None, at);
         }
         if k == POSTFIX_EXPR || k == PREFIX_EXPR {
@@ -805,6 +850,55 @@ impl<'s, 'a> Fn<'s, 'a> {
         self.opaque("expression", args, at)
     }
 
+    /// Branches on a condition: to `then` where it holds, else to `else_`. `&&`, `||` and
+    /// `!` become branches of their own, so that what each operand tells about values
+    /// holds where the code continues. The targets are sealed by the caller.
+    fn cond(&mut self, e: SyntaxNode<'a>, then: BlockId, else_: BlockId, at: Span) {
+        let e = unparen(e);
+        if self.depth < MAX_DEPTH {
+            self.depth += 1;
+            let done = self.cond_logic(e, then, else_, at);
+            self.depth -= 1;
+            if done {
+                return;
+            }
+        }
+        let c = self.expr(e);
+        self.branch(c, then, else_, at);
+    }
+
+    fn cond_logic(&mut self, e: SyntaxNode<'a>, then: BlockId, else_: BlockId, at: Span) -> bool {
+        let logic = if e.kind() == BINARY_EXPR {
+            match (operator(e).map(tx0_syntax::SyntaxToken::kind), crate::syntax::operands(e)) {
+                (Some(AMP2), Some((l, r))) => Some((l, r, true)),
+                (Some(PIPE2), Some((l, r))) => Some((l, r, false)),
+                _ => None,
+            }
+        } else {
+            None
+        };
+        if let Some((l, r, and)) = logic {
+            let mid = self.b.new_block(at);
+            if and {
+                self.cond(l, mid, else_, at);
+            } else {
+                self.cond(l, then, mid, at);
+            }
+            self.b.seal(mid);
+            self.block = mid;
+            self.cond(r, then, else_, at);
+            return true;
+        }
+        if e.kind() == PREFIX_EXPR
+            && e.child_tokens().next().map(tx0_syntax::SyntaxToken::kind) == Some(BANG)
+            && let Some(inner) = e.first_child()
+        {
+            self.cond(inner, else_, then, at);
+            return true;
+        }
+        false
+    }
+
     /// `v is T` as a value true only where `v` is not null.
     fn type_test(&mut self, v: ValueId, holder: SyntaxNode<'a>, at: Span) -> ValueId {
         let result = self.b.new_var("<is>");
@@ -817,7 +911,10 @@ impl<'s, 'a> Fn<'s, 'a> {
         self.branch(set, then, join, at);
         self.b.seal(then);
         self.block = then;
-        let ty = holder.children().find(|c| crate::syntax::is_type(c.kind())).map_or_else(String::new, |t| lossy(t.text()));
+        let ty = holder
+            .children()
+            .find(|c| crate::syntax::is_type(c.kind()))
+            .map_or_else(String::new, |t| lossy(t.text()));
         let sym = self.b.intern(&ty);
         let m = self.b.op(self.block, OpKind::TypeIs(sym), vec![v], at);
         self.b.write_var(result, self.block, m);
@@ -831,7 +928,7 @@ impl<'s, 'a> Fn<'s, 'a> {
         let at = span(e);
         let Some((l, r)) = crate::syntax::operands(e) else { return self.opaque("binary", Vec::new(), at) };
         let op = operator(e);
-        let kind = op.map(|t| t.kind());
+        let kind = op.map(tx0_syntax::SyntaxToken::kind);
         match kind {
             Some(AMP2) => return self.short_circuit(l, r, true, at),
             Some(PIPE2) => return self.short_circuit(l, r, false, at),
@@ -908,12 +1005,11 @@ impl<'s, 'a> Fn<'s, 'a> {
         let at = span(e);
         let Some(cond) = if_condition(e) else { return self.opaque("if", Vec::new(), at) };
         let (then_node, else_node) = if_branches(e);
-        let c = self.expr(cond);
         let result = self.b.new_var("<if>");
         let then = self.b.new_block(at);
         let else_ = self.b.new_block(at);
         let join = self.b.new_block(at);
-        self.branch(c, then, else_, at);
+        self.cond(cond, then, else_, at);
         self.b.seal(then);
         self.b.seal(else_);
         self.block = then;
@@ -938,7 +1034,7 @@ impl<'s, 'a> Fn<'s, 'a> {
     fn when_expr(&mut self, e: SyntaxNode<'a>) -> ValueId {
         let at = span(e);
         self.scopes.push(HashMap::new());
-        let subject = e.child(WHEN_SUBJECT).and_then(|s| s.first_child()).map(|s| {
+        let subject = e.child(WHEN_SUBJECT).and_then(tx0_syntax::SyntaxNode::first_child).map(|s| {
             if s.kind() == PROPERTY_DECL {
                 self.stmt(s);
                 match decl_name(s).and_then(|n| self.local(n)) {
@@ -953,8 +1049,10 @@ impl<'s, 'a> Fn<'s, 'a> {
         let join = self.b.new_block(at);
         let mut exhaustive = false;
         for entry in e.children().filter(|c| c.kind() == WHEN_ENTRY) {
-            let conditions: Vec<SyntaxNode<'a>> = entry.children().filter(|c| c.kind() == WHEN_CONDITION).collect();
-            let body = entry.children().filter(|c| c.kind() != WHEN_CONDITION && c.kind() != WHEN_GUARD).last();
+            let conditions: Vec<SyntaxNode<'a>> =
+                entry.children().filter(|c| c.kind() == WHEN_CONDITION).collect();
+            let body =
+                entry.children().filter(|c| c.kind() != WHEN_CONDITION && c.kind() != WHEN_GUARD).last();
             let run = self.b.new_block(at);
             let skip = self.b.new_block(at);
             if conditions.is_empty() {
@@ -975,7 +1073,7 @@ impl<'s, 'a> Fn<'s, 'a> {
             self.b.seal(run);
             self.b.seal(skip);
             self.block = run;
-            if let Some(guard) = entry.child(WHEN_GUARD).and_then(|g| g.first_child()) {
+            if let Some(guard) = entry.child(WHEN_GUARD).and_then(tx0_syntax::SyntaxNode::first_child) {
                 self.expr(guard);
             }
             let v = match body {
@@ -1005,7 +1103,11 @@ impl<'s, 'a> Fn<'s, 'a> {
         if is {
             let Some(v) = subject else { return self.choice(at) };
             let m = self.type_test(v, c, at);
-            return if c.child_token(NOT_IS).is_some() { self.b.op(self.block, OpKind::Not, vec![m], at) } else { m };
+            return if c.child_token(NOT_IS).is_some() {
+                self.b.op(self.block, OpKind::Not, vec![m], at)
+            } else {
+                m
+            };
         }
         if c.child_token(IN_KW).is_some() || c.child_token(NOT_IN).is_some() {
             if let Some(inner) = c.first_child() {
@@ -1114,7 +1216,10 @@ impl<'s, 'a> Fn<'s, 'a> {
                 out.push(self.expr(v));
             }
         }
-        for lambda in e.children().filter(|c| matches!(c.kind(), k if k == LAMBDA_EXPR || k == LABELED_EXPR || k == ANNOTATED_EXPR)) {
+        for lambda in e
+            .children()
+            .filter(|c| matches!(c.kind(), k if k == LAMBDA_EXPR || k == LABELED_EXPR || k == ANNOTATED_EXPR))
+        {
             out.push(self.expr(lambda));
         }
         out
@@ -1292,9 +1397,9 @@ fn chain_top(e: SyntaxNode<'_>) -> bool {
     if !is_link(e.kind()) && !is_bang(e) {
         return false;
     }
-    let continues = e
-        .parent()
-        .is_some_and(|p| (is_link(p.kind()) || is_bang(p)) && p.first_child().is_some_and(|c| c.id() == e.id()));
+    let continues = e.parent().is_some_and(|p| {
+        (is_link(p.kind()) || is_bang(p)) && p.first_child().is_some_and(|c| c.id() == e.id())
+    });
     if continues {
         return false;
     }

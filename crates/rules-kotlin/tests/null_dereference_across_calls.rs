@@ -67,7 +67,7 @@ fun envUpper(): String {
 fn functions_of_the_file() {
     example(
         "null-dereference-across-calls",
-        r#"
+        r"
 package app
 
 class Repo(private val items: Map<String, String>) {
@@ -83,6 +83,6 @@ class Repo(private val items: Map<String, String>) {
         return text.length
     }
 }
-"#,
+",
     );
 }

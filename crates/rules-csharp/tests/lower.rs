@@ -64,7 +64,13 @@ fn every_body_verifies_and_signatures_are_read() {
     let paths: Vec<&str> = lowered.bodies.iter().map(|b| b.path.as_str()).collect();
     assert_eq!(
         paths,
-        ["OrderService.Find", "OrderService.Describe", "OrderService.Count.get", "OrderService.Count.set", "OrderService.Begin"]
+        [
+            "OrderService.Find",
+            "OrderService.Describe",
+            "OrderService.Count.get",
+            "OrderService.Count.set",
+            "OrderService.Begin"
+        ]
     );
     for b in &lowered.bodies {
         tx0_ir::verify(&b.body).unwrap_or_else(|e| panic!("{}: {e:?}", b.path));

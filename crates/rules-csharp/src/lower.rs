@@ -225,7 +225,12 @@ fn context_at(text: &[u8], offset: u32) -> NullableContext {
         return NullableContext::Unknown;
     };
     let rest = &before[at + needle.len()..];
-    let word: Vec<u8> = rest.iter().skip_while(|c| c.is_ascii_whitespace()).take_while(|c| c.is_ascii_alphabetic()).copied().collect();
+    let word: Vec<u8> = rest
+        .iter()
+        .skip_while(|c| c.is_ascii_whitespace())
+        .take_while(|c| c.is_ascii_alphabetic())
+        .copied()
+        .collect();
     match word.as_slice() {
         b"enable" => NullableContext::Enabled,
         b"disable" => NullableContext::Disabled,
@@ -296,7 +301,11 @@ fn lower_member(
             body: lowered,
             path,
             class: receiver.then(|| class.to_owned()),
-            signature: Signature { params: params_out, ret: if setter { Declared::Unknown } else { ret }, context },
+            signature: Signature {
+                params: params_out,
+                ret: if setter { Declared::Unknown } else { ret },
+                context,
+            },
             awaited,
         });
     };
@@ -312,12 +321,13 @@ fn lower_member(
         }
     } else if k == PROPERTY_DECL || k == INDEXER_DECL {
         let name = if k == PROPERTY_DECL { crate::syntax::name_text(member) } else { "this[]".to_owned() };
-        if let Some(arrow) = member.child(ARROW_BODY).and_then(|a| a.first_child()) {
+        if let Some(arrow) = member.child(ARROW_BODY).and_then(tx0_syntax::SyntaxNode::first_child) {
             emit(member, format!("{name}.get"), arrow, false, ret);
         }
         for accessor in member.child(ACCESSOR_LIST).into_iter().flat_map(SyntaxNode::children) {
             let Some(body) = crate::syntax::body(accessor) else { continue };
-            let Some(word) = accessor.child_tokens().find(|t| t.kind() == IDENT || t.kind() == GET_KW_LIKE) else {
+            let Some(word) = accessor.child_tokens().find(|t| t.kind() == IDENT || t.kind() == GET_KW_LIKE)
+            else {
                 continue;
             };
             let word = lossy(word.text());
@@ -426,7 +436,10 @@ impl<'s, 'a> Fn<'s, 'a> {
             let mut b = Builder::new(key(), kind, span(node));
             b.set_flag(BodyFlags::OPAQUE);
             b.terminate(BlockId::ENTRY, Terminator::Return(Vec::new()), span(node));
-            (b.finish().unwrap_or_else(|_| unreachable!("a body with one returning block is valid")), HashSet::new())
+            (
+                b.finish().unwrap_or_else(|_| unreachable!("a body with one returning block is valid")),
+                HashSet::new(),
+            )
         }
     }
 
@@ -545,11 +558,10 @@ impl<'s, 'a> Fn<'s, 'a> {
         } else if k == IF_STMT {
             let parts: Vec<SyntaxNode<'a>> = stmt.children().collect();
             let Some(&cond) = parts.first() else { return };
-            let c = self.expr(cond);
             let then = self.b.new_block(at);
             let else_ = self.b.new_block(at);
             let join = self.b.new_block(at);
-            self.branch(c, then, else_, at);
+            self.cond(cond, then, else_, at);
             self.b.seal(then);
             self.b.seal(else_);
             self.block = then;
@@ -675,11 +687,12 @@ impl<'s, 'a> Fn<'s, 'a> {
         let exit = self.b.new_block(at);
         self.goto(if test_after { body_block } else { head }, at);
         self.block = head;
-        let c = match cond {
-            Some(c) => self.expr(c),
-            None => self.b.constant(self.block, Constant::Bool(true), at),
-        };
-        self.branch(c, body_block, exit, at);
+        if let Some(c) = cond {
+            self.cond(c, body_block, exit, at);
+        } else {
+            let c = self.b.constant(self.block, Constant::Bool(true), at);
+            self.branch(c, body_block, exit, at);
+        }
         self.b.seal(body_block);
         self.block = body_block;
         self.jumps.push(Jumps { brk: Some(exit), cont: Some(next) });
@@ -743,7 +756,8 @@ impl<'s, 'a> Fn<'s, 'a> {
         let sections: Vec<SyntaxNode<'a>> = stmt.children().filter(|c| c.kind() == SWITCH_SECTION).collect();
         for section in sections {
             let null_case = section.children().filter(|l| l.kind() == CASE_LABEL).any(|l| {
-                l.first_child().is_some_and(|p| p.kind() == CONSTANT_PATTERN && is_null_literal(p.first_child()))
+                l.first_child()
+                    .is_some_and(|p| p.kind() == CONSTANT_PATTERN && is_null_literal(p.first_child()))
             });
             let c = if null_case {
                 let n = self.null(at);
@@ -813,7 +827,8 @@ impl<'s, 'a> Fn<'s, 'a> {
                 if let Some(name) = clause.child(CATCH_DECL).and_then(|d| d.child(NAME)) {
                     self.bind(name.text(), thrown);
                 }
-                if let Some(filter) = clause.child(CATCH_FILTER).and_then(|f| f.first_child()) {
+                if let Some(filter) = clause.child(CATCH_FILTER).and_then(tx0_syntax::SyntaxNode::first_child)
+                {
                     self.expr(filter);
                 }
                 if let Some(body) = clause.child(BLOCK) {
@@ -878,18 +893,21 @@ impl<'s, 'a> Fn<'s, 'a> {
         }
         if let Some(&static_) = self.info.fields.get(text) {
             let field = self.b.intern(&lossy(text));
-            return match (static_, self.this) {
-                (false, Some(this)) => self.b.load(self.block, Place::Field { base: this, field }, at),
-                _ => {
-                    let q = format!("{}.{}", self.class, lossy(text));
-                    self.global(&q, at)
-                }
+            return if let (false, Some(this)) = (static_, self.this) {
+                self.b.load(self.block, Place::Field { base: this, field }, at)
+            } else {
+                let q = format!("{}.{}", self.class, lossy(text));
+                self.global(&q, at)
             };
         }
         self.global(&lossy(text), at)
     }
 
-    #[allow(clippy::too_many_lines, reason = "one arm per kind of expression")]
+    #[allow(
+        clippy::too_many_lines,
+        clippy::many_single_char_names,
+        reason = "one arm per kind of expression"
+    )]
     fn expr_inner(&mut self, e: SyntaxNode<'a>) -> ValueId {
         let at = span(e);
         let k = e.kind();
@@ -959,13 +977,23 @@ impl<'s, 'a> Fn<'s, 'a> {
             if let Some(init) = e.child(INITIALIZER_EXPR) {
                 self.initializer(init);
             }
-            let ty = e.children().find(|c| c.kind() == NAMED_TYPE).map_or_else(|| "new".to_owned(), |t| lossy(t.text()));
+            let ty = e
+                .children()
+                .find(|c| c.kind() == NAMED_TYPE)
+                .map_or_else(|| "new".to_owned(), |t| lossy(t.text()));
             let callee = Callee::Static(self.b.intern(&format!("{ty}.<init>")));
             self.call_with(callee, args, at);
             return obj;
         }
-        if [ARRAY_CREATION, IMPLICIT_ARRAY_CREATION, ANONYMOUS_OBJECT_CREATION, COLLECTION_EXPR, STACKALLOC_EXPR, TUPLE_EXPR]
-            .contains(&k)
+        if [
+            ARRAY_CREATION,
+            IMPLICIT_ARRAY_CREATION,
+            ANONYMOUS_OBJECT_CREATION,
+            COLLECTION_EXPR,
+            STACKALLOC_EXPR,
+            TUPLE_EXPR,
+        ]
+        .contains(&k)
         {
             for child in e.children() {
                 if child.kind() == INITIALIZER_EXPR {
@@ -1157,12 +1185,11 @@ impl<'s, 'a> Fn<'s, 'a> {
                 return;
             }
             let field = self.b.intern(&lossy(text));
-            match (self.info.fields.get(text), self.this) {
-                (Some(false), Some(this)) => self.b.store(self.block, Place::Field { base: this, field }, value, at),
-                _ => {
-                    let sym = self.b.intern(&lossy(text));
-                    self.b.store(self.block, Place::Global(sym), value, at);
-                }
+            if let (Some(false), Some(this)) = (self.info.fields.get(text), self.this) {
+                self.b.store(self.block, Place::Field { base: this, field }, value, at);
+            } else {
+                let sym = self.b.intern(&lossy(text));
+                self.b.store(self.block, Place::Global(sym), value, at);
             }
         } else if k == MEMBER_ACCESS {
             let (Some(base), Some(name)) = (target.first_child(), target.last_token()) else { return };
@@ -1178,7 +1205,10 @@ impl<'s, 'a> Fn<'s, 'a> {
         } else if k == ELEMENT_ACCESS {
             let Some(base) = target.first_child() else { return };
             let base = self.expr(base);
-            let key = target.child(BRACKETED_ARG_LIST).and_then(|l| l.first_child()).map(|a| self.arg(a));
+            let key = target
+                .child(BRACKETED_ARG_LIST)
+                .and_then(tx0_syntax::SyntaxNode::first_child)
+                .map(|a| self.arg(a));
             self.b.store(self.block, Place::Index { base, key }, value, at);
         } else if k == DECLARATION_EXPR {
             if let Some(name) = target.child(NAME) {
@@ -1259,11 +1289,10 @@ impl<'s, 'a> Fn<'s, 'a> {
 
     fn select(&mut self, c: SyntaxNode<'a>, a: SyntaxNode<'a>, b: SyntaxNode<'a>, at: Span) -> ValueId {
         let result = self.b.new_var("<select>");
-        let cond = self.expr(c);
         let then = self.b.new_block(at);
         let else_ = self.b.new_block(at);
         let join = self.b.new_block(at);
-        self.branch(cond, then, else_, at);
+        self.cond(c, then, else_, at);
         self.b.seal(then);
         self.b.seal(else_);
         self.block = then;
@@ -1277,6 +1306,52 @@ impl<'s, 'a> Fn<'s, 'a> {
         self.b.seal(join);
         self.block = join;
         self.b.read_var(result, self.block)
+    }
+
+    /// Branches on a condition: to `then` where it holds, else to `else_`. `&&`, `||` and
+    /// `!` become branches of their own, so that what each operand tells about values
+    /// holds where the code continues. The targets are sealed by the caller.
+    fn cond(&mut self, e: SyntaxNode<'a>, then: BlockId, else_: BlockId, at: Span) {
+        let e = unparen(e);
+        if self.depth < MAX_DEPTH {
+            self.depth += 1;
+            let done = self.cond_logic(e, then, else_, at);
+            self.depth -= 1;
+            if done {
+                return;
+            }
+        }
+        let c = self.expr(e);
+        self.branch(c, then, else_, at);
+    }
+
+    fn cond_logic(&mut self, e: SyntaxNode<'a>, then: BlockId, else_: BlockId, at: Span) -> bool {
+        let logic = match e.kind() {
+            k if k == BINARY_EXPR => operation(e)
+                .filter(|op| matches!(op.operator, "&&" | "||"))
+                .map(|op| (op.left, op.right, op.operator == "&&")),
+            _ => None,
+        };
+        if let Some((l, r, and)) = logic {
+            let mid = self.b.new_block(at);
+            if and {
+                self.cond(l, mid, else_, at);
+            } else {
+                self.cond(l, then, mid, at);
+            }
+            self.b.seal(mid);
+            self.block = mid;
+            self.cond(r, then, else_, at);
+            return true;
+        }
+        if e.kind() == PREFIX_EXPR
+            && e.child_tokens().next().map(tx0_syntax::SyntaxToken::kind) == Some(BANG)
+            && let Some(inner) = e.first_child()
+        {
+            self.cond(inner, else_, then, at);
+            return true;
+        }
+        false
     }
 
     /// `v is pattern`.
@@ -1322,7 +1397,10 @@ impl<'s, 'a> Fn<'s, 'a> {
             if let Some(name) = pattern.child(NAME) {
                 self.bind(name.text(), v);
             }
-            let ty = pattern.first_child().filter(|t| t.kind() != NAME).map_or_else(String::new, |t| lossy(t.text()));
+            let ty = pattern
+                .first_child()
+                .filter(|t| t.kind() != NAME)
+                .map_or_else(String::new, |t| lossy(t.text()));
             let sym = self.b.intern(&ty);
             let m = self.b.op(self.block, OpKind::TypeIs(sym), vec![v], at);
             self.b.write_var(result, self.block, m);
@@ -1352,7 +1430,10 @@ impl<'s, 'a> Fn<'s, 'a> {
         if k == ELEMENT_ACCESS {
             let base = self.expr(base_node);
             self.chain_test(e, base, at);
-            let key = e.child(BRACKETED_ARG_LIST).and_then(|l| l.first_child()).map(|a| self.arg(a));
+            let key = e
+                .child(BRACKETED_ARG_LIST)
+                .and_then(tx0_syntax::SyntaxNode::first_child)
+                .map(|a| self.arg(a));
             return self.b.load(self.block, Place::Index { base, key }, at);
         }
         let Some(name) = e.child_tokens().filter(|t| t.kind() == IDENT).last() else {
@@ -1441,8 +1522,13 @@ impl<'s, 'a> Fn<'s, 'a> {
     fn special(&mut self, q: &str, name: &str, args: &[SyntaxNode<'a>], at: Span) -> Option<ValueId> {
         let first = args.first().copied();
         match (q, name) {
-            ("string.IsNullOrEmpty" | "String.IsNullOrEmpty" | "string.IsNullOrWhiteSpace"
-            | "String.IsNullOrWhiteSpace", _) => {
+            (
+                "string.IsNullOrEmpty"
+                | "String.IsNullOrEmpty"
+                | "string.IsNullOrWhiteSpace"
+                | "String.IsNullOrWhiteSpace",
+                _,
+            ) => {
                 let x = self.arg(first?);
                 // True where `x` is null; else whatever the call says.
                 let result = self.b.new_var("<isnull>");
@@ -1463,8 +1549,12 @@ impl<'s, 'a> Fn<'s, 'a> {
                 self.block = join;
                 Some(self.b.read_var(result, self.block))
             }
-            ("ArgumentNullException.ThrowIfNull" | "ArgumentException.ThrowIfNullOrEmpty"
-            | "ArgumentException.ThrowIfNullOrWhiteSpace", _) => {
+            (
+                "ArgumentNullException.ThrowIfNull"
+                | "ArgumentException.ThrowIfNullOrEmpty"
+                | "ArgumentException.ThrowIfNullOrWhiteSpace",
+                _,
+            ) => {
                 let x = self.arg(first?);
                 let null = self.null(at);
                 let set = self.b.op(self.block, OpKind::Ne, vec![x, null], at);
@@ -1542,7 +1632,8 @@ impl<'s, 'a> Fn<'s, 'a> {
 /// Whether a node is a link of a chain that tests for null: a conditional access, or an
 /// element access with `?`.
 fn optional(node: SyntaxNode<'_>) -> bool {
-    node.kind() == CONDITIONAL_ACCESS || (node.kind() == ELEMENT_ACCESS && node.child_token(QUESTION).is_some())
+    node.kind() == CONDITIONAL_ACCESS
+        || (node.kind() == ELEMENT_ACCESS && node.child_token(QUESTION).is_some())
 }
 
 fn is_link(k: tx0_syntax::SyntaxKind) -> bool {
@@ -1551,9 +1642,8 @@ fn is_link(k: tx0_syntax::SyntaxKind) -> bool {
 
 /// Whether a node is the outermost link of a chain with a conditional access in it.
 fn chain_top(e: SyntaxNode<'_>) -> bool {
-    let postfix_bang = |n: SyntaxNode<'_>| {
-        n.kind() == POSTFIX_EXPR && n.child_tokens().any(|t| t.kind() == BANG)
-    };
+    let postfix_bang =
+        |n: SyntaxNode<'_>| n.kind() == POSTFIX_EXPR && n.child_tokens().any(|t| t.kind() == BANG);
     if !is_link(e.kind()) && !postfix_bang(e) {
         return false;
     }
@@ -1578,7 +1668,11 @@ fn strip_configure_await(e: SyntaxNode<'_>) -> SyntaxNode<'_> {
     if e.kind() == INVOCATION_EXPR
         && let Some(callee) = e.first_child()
         && callee.kind() == MEMBER_ACCESS
-        && callee.child_tokens().filter(|t| t.kind() == IDENT).last().is_some_and(|t| t.text() == b"ConfigureAwait")
+        && callee
+            .child_tokens()
+            .filter(|t| t.kind() == IDENT)
+            .last()
+            .is_some_and(|t| t.text() == b"ConfigureAwait")
         && let Some(inner) = callee.first_child()
     {
         return unparen(inner);
