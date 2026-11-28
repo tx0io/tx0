@@ -5,7 +5,7 @@ mod support;
 use std::sync::Arc;
 
 use support::profile;
-use tx0_c_preprocess::builtin::{BUILTIN_INCLUDE, HEADERS};
+use tx0_c_preprocess::builtin::{BUILTIN_INCLUDE, BUNDLES, HEADERS, MUSL_INCLUDE, files, header};
 use tx0_c_preprocess::{Config, Session, Severity, Std};
 
 /// A configuration whose only system directory is the one of the built-in headers.
@@ -118,50 +118,111 @@ fn the_directory_is_never_read_from_the_file_system() {
     assert_eq!(unit.text(&session), "");
 }
 
-/// The headers of the C library on this machine, if it has any where Linux keeps them,
-/// work with the built-in compiler headers and without GCC's.
-#[test]
-fn the_system_c_library_works_with_the_built_in_headers() {
-    let dirs = ["/usr/local/include", "/usr/include/x86_64-linux-gnu", "/usr/include"];
-    if !std::path::Path::new("/usr/include/stdlib.h").is_file() {
-        return;
-    }
+/// Headers of the C library that most programs include, from C17 and POSIX.
+const LIBRARY_HEADERS: &[&str] = &[
+    "assert.h",
+    "complex.h",
+    "ctype.h",
+    "errno.h",
+    "fenv.h",
+    "float.h",
+    "inttypes.h",
+    "iso646.h",
+    "limits.h",
+    "locale.h",
+    "math.h",
+    "setjmp.h",
+    "signal.h",
+    "stdalign.h",
+    "stdarg.h",
+    "stdatomic.h",
+    "stdbool.h",
+    "stddef.h",
+    "stdint.h",
+    "stdio.h",
+    "stdlib.h",
+    "stdnoreturn.h",
+    "string.h",
+    "tgmath.h",
+    "threads.h",
+    "time.h",
+    "uchar.h",
+    "wchar.h",
+    "wctype.h",
+    "pthread.h",
+    "unistd.h",
+    "fcntl.h",
+    "dirent.h",
+    "sys/types.h",
+    "sys/stat.h",
+    "sys/socket.h",
+    "netinet/in.h",
+    "arpa/inet.h",
+    "netdb.h",
+    "poll.h",
+    "sys/mman.h",
+    "sys/time.h",
+    "sys/wait.h",
+    "dlfcn.h",
+    "strings.h",
+    "termios.h",
+];
+
+/// Preprocesses a unit that includes `headers` with the given system directories after the
+/// built-in one, and checks that it has no errors and that macros of the library expand.
+fn library_unit(dirs: &[&str], headers: &[&str]) {
     let mut config = config("gnu17");
     let mut profile = (*config.profile).clone();
     profile.system_dirs.extend(dirs.iter().map(Into::into));
     config.profile = Arc::new(profile);
-    let headers = [
-        "stdlib.h",
-        "stdio.h",
-        "string.h",
-        "stdint.h",
-        "inttypes.h",
-        "limits.h",
-        "stdarg.h",
-        "stddef.h",
-        "stdbool.h",
-        "float.h",
-        "wchar.h",
-        "errno.h",
-        "math.h",
-        "signal.h",
-        "time.h",
-        "pthread.h",
-        "unistd.h",
-        "fcntl.h",
-        "sys/types.h",
-        "sys/stat.h",
-        "ctype.h",
-        "assert.h",
-        "setjmp.h",
-    ];
     let source: String = headers.iter().flat_map(|h| ["#include <", h, ">\n"]).collect();
     let mut session = Session::new();
-    session.add_file("/t/main.c", format!("{source}size_t n = SIZE_MAX; int p = PATH_MAX;\n"));
+    session.add_file(
+        "/t/main.c",
+        format!("{source}size_t n = SIZE_MAX; int p = PATH_MAX; FILE *f; int e = EOF;\n"),
+    );
     let unit = session.preprocess(&config, "/t/main.c".as_ref());
     let errors: Vec<_> = unit.diagnostics.iter().filter(|d| d.severity >= Severity::Error).collect();
     assert!(errors.is_empty(), "{errors:?}");
     let text = unit.text(&session);
     let tail = text.rsplit_once("size_t n =").map_or("", |(_, t)| t);
-    assert!(!tail.is_empty() && !tail.contains("SIZE_MAX") && !tail.contains("PATH_MAX"), "{tail}");
+    assert!(!tail.is_empty() && !["SIZE_MAX", "PATH_MAX", "EOF"].iter().any(|m| tail.contains(m)), "{tail}");
+}
+
+/// The headers of the C library on this machine, if it has any where Linux keeps them,
+/// work with the built-in compiler headers and without GCC's.
+#[test]
+fn the_system_c_library_works_with_the_built_in_headers() {
+    if !std::path::Path::new("/usr/include/stdlib.h").is_file() {
+        return;
+    }
+    let dirs = ["/usr/local/include", "/usr/include/x86_64-linux-gnu", "/usr/include"];
+    let present: Vec<&str> = LIBRARY_HEADERS
+        .iter()
+        .copied()
+        .filter(|h| {
+            dirs.iter().any(|d| std::path::Path::new(d).join(h).is_file())
+                || HEADERS.iter().any(|(n, _)| n == h)
+        })
+        .collect();
+    library_unit(&dirs, &present);
+}
+
+#[test]
+fn the_bundled_c_library_needs_nothing_from_the_machine() {
+    library_unit(&[MUSL_INCLUDE], LIBRARY_HEADERS);
+}
+
+#[test]
+fn every_bundled_file_unpacks() {
+    for bundle in BUNDLES {
+        let names = files(bundle);
+        assert!(names.len() > 100, "{}: {} files", bundle.name, names.len());
+        for name in names {
+            let path = std::path::Path::new(bundle.dir).join(name);
+            assert!(header(&path).is_some(), "{}", path.display());
+        }
+    }
+    assert!(header("<tx0>/musl/nope.h".as_ref()).is_none());
+    assert!(header("<tx0>/include/stddef.h".as_ref()).is_some());
 }

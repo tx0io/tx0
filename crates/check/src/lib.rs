@@ -167,6 +167,9 @@ pub struct Report {
     pub contents: BTreeMap<String, Fingerprint>,
     /// What the second phase did.
     pub second_phase: SecondPhase,
+    /// What the environments of the packs had to say about the check, see
+    /// [`Environment::notes`].
+    pub notes: Vec<String>,
 }
 
 /// How far a check has come, counted by the checking threads and read by any other.
@@ -426,6 +429,7 @@ impl Checker {
             .collect();
         report.second_phase = project::run(self, request, &mut second);
         drop(second);
+        report.notes = environments.iter().flatten().flat_map(|e| e.notes()).collect();
         for (_, outcome) in outcomes {
             if outcome.unreadable {
                 report.unreadable.push(outcome.path);

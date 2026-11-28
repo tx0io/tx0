@@ -318,6 +318,11 @@ impl<'a> Tree<'a> {
             timed(self.context, "check", || self.checker.check_with(&self.request(files), progress))
                 .map_err(|e| Error::Io(self.root.clone(), e))?;
         report.findings.extend(crate::quality::duplicate_findings(self, all, scope)?);
+        if self.context.timings {
+            for note in &report.notes {
+                eprintln!("{note}");
+            }
+        }
         if self.context.timings && report.second_phase.files > 0 {
             let s = report.second_phase;
             eprintln!(
