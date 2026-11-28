@@ -109,7 +109,7 @@ pub(crate) fn operation(expr: SyntaxNode<'_>) -> Option<Operation<'_>> {
 /// A call of a function by its name, as `strpos($a, $b)` or `\strpos($a, $b)`.
 pub(crate) struct Call<'a> {
     pub(crate) node: SyntaxNode<'a>,
-    name: String,
+    name: std::borrow::Cow<'a, str>,
     args: Option<SyntaxNode<'a>>,
 }
 
@@ -130,7 +130,15 @@ impl<'a> Call<'a> {
         if text.contains('\\') {
             return None;
         }
-        Some(Self { node, name: text.to_ascii_lowercase(), args: node.child(ARG_LIST) })
+        Some(Self {
+            node,
+            name: if text.bytes().any(|b| b.is_ascii_uppercase()) {
+                text.to_ascii_lowercase().into()
+            } else {
+                text.into()
+            },
+            args: node.child(ARG_LIST),
+        })
     }
 
     pub(crate) fn name(&self) -> &str {
@@ -376,4 +384,120 @@ pub(crate) fn secret_name(name: &str) -> bool {
     ["passw", "passwd", "pwd", "secret", "token", "apikey", "api_key", "private_key", "salt", "nonce", "csrf"]
         .iter()
         .any(|word| lower.contains(word))
+}
+
+/// The names of the functions a file declares or asks `function_exists` or `is_callable`
+/// about, lowercase: functions the file provides a replacement for.
+pub(crate) fn provided_functions(cx: &Context<'_>) -> Vec<String> {
+    let mut names: Vec<String> = cx
+        .nodes_of(FUNCTION_DECL)
+        .filter_map(|f| f.child(NAME))
+        .map(|n| String::from_utf8_lossy(n.text()).to_ascii_lowercase())
+        .collect();
+    names.extend(
+        calls(cx)
+            .filter(|c| c.name() == "function_exists" || c.name() == "is_callable")
+            .filter_map(|c| c.arg(0).and_then(string_value))
+            .map(|s| s.trim_start_matches('\\').to_ascii_lowercase()),
+    );
+    names
+}
+
+/// The method calls of a file, `$x->name(...)`, `$x?->name(...)` and `X::name(...)`, with
+/// their lowercase names.
+pub(crate) fn method_calls<'a>(cx: &Context<'a>) -> impl Iterator<Item = (SyntaxNode<'a>, Name<'a>)> + 'a {
+    cx.nodes_of(METHOD_CALL).chain(cx.nodes_of(STATIC_CALL)).filter_map(|c| Some((c, lower_method_name(c)?)))
+}
+
+/// A lowercase name that borrows the source text when it is lowercase already, so that
+/// rules looking at every call allocate nothing for most of them.
+#[derive(Clone, PartialEq, Eq)]
+pub(crate) struct Name<'a>(std::borrow::Cow<'a, str>);
+
+impl Name<'_> {
+    pub(crate) fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl PartialEq<&str> for Name<'_> {
+    fn eq(&self, other: &&str) -> bool {
+        self.0 == *other
+    }
+}
+
+impl PartialEq<str> for Name<'_> {
+    fn eq(&self, other: &str) -> bool {
+        self.0 == other
+    }
+}
+
+impl std::fmt::Display for Name<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+/// The lowercase name of a method call, like [`method_name`], without allocating when the
+/// name is written in lowercase.
+pub(crate) fn lower_method_name(call: SyntaxNode<'_>) -> Option<Name<'_>> {
+    let token = call
+        .child_tokens()
+        .filter(|t| t.kind() != ARROW && t.kind() != NULLSAFE_ARROW && t.kind() != COLON2)
+        .last()?;
+    if !NAME_LIKE.contains(token.kind()) {
+        return None;
+    }
+    let text = std::str::from_utf8(token.text()).ok()?;
+    Some(Name(if text.bytes().any(|b| b.is_ascii_uppercase()) {
+        text.to_ascii_lowercase().into()
+    } else {
+        text.into()
+    }))
+}
+
+/// The arguments of a call of any kind, in order.
+pub(crate) fn call_args(call: SyntaxNode<'_>) -> impl Iterator<Item = SyntaxNode<'_>> {
+    call.child(ARG_LIST).into_iter().flat_map(tx0_syntax::SyntaxNode::children)
+}
+
+/// The text of a token or node as a string, lossily.
+pub(crate) fn text(node: SyntaxNode<'_>) -> String {
+    String::from_utf8_lossy(node.text()).into_owned()
+}
+
+/// The span of the first token of `kind` among the tokens directly in `node`, such as the
+/// operator of a binary expression: a place to report that stays small however long the
+/// operands are.
+pub(crate) fn token_span(node: SyntaxNode<'_>, kind: SyntaxKind) -> Option<tx0_diagnostics::Span> {
+    let range = node.child_tokens().find(|t| t.kind() == kind)?.text_range();
+    Some(tx0_diagnostics::Span::new(range.start, range.end))
+}
+
+/// The symbols of nodes, as [`crate::symbol`] names them, remembered for every node on the
+/// way up, so that naming many nodes of one deep expression takes linear time.
+#[derive(Default)]
+pub(crate) struct Symbols(std::collections::BTreeMap<tx0_syntax::NodeId, String>);
+
+impl Symbols {
+    pub(crate) fn of(&mut self, node: SyntaxNode<'_>) -> String {
+        let mut path = Vec::new();
+        let mut base = String::new();
+        let mut current = Some(node);
+        while let Some(n) = current {
+            if let Some(known) = self.0.get(&n.id()) {
+                base.clone_from(known);
+                break;
+            }
+            path.push(n);
+            current = n.parent();
+        }
+        for n in path.into_iter().rev() {
+            if let Some(name) = crate::declared_name(n) {
+                base = if base.is_empty() { name } else { format!("{base}.{name}") };
+            }
+            self.0.insert(n.id(), base.clone());
+        }
+        base
+    }
 }

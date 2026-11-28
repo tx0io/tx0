@@ -9,12 +9,12 @@
 │                                                                                                  │
 │  No files tx0 can check here.                                                                    │
 │                                                                                                  │
-│  Supported languages: C, C#, Go, Java, JavaScript, Kotlin, PHP, Python, Rust, TypeScript (.go .py│
-│.pyi .java .c .h .php .phtml .rs .cs .kt .kts .js .mjs .cjs .jsx .ts .mts .cts .tsx).             │
+│  Supported languages: C, C#, C++, Go, Java, JavaScript, Kotlin, PHP, Python, Rust, SQL,          │
+│TypeScript (.go .py .pyi .java .c .h .cpp .cc .cxx .c++ .hpp .hh .hxx .h++ .php .phtml .rs .cs .kt│
+│.kts .js .mjs .cjs .jsx .ts .mts .cts .tsx .sql .ddl .pgsql .psql .tsql .pls .pkb .pks .plsql .pck│
+│.prc .fnc .trg .tps .tpb).                                                                        │
 │  tx0 is watching: files you add show up here as they are saved.                                  │
 │  Run tx0 ui in a project directory, or give it a path: tx0 ui src/.                              │
-│                                                                                                  │
-│                                                                                                  │
 │                                                                                                  │
 │                                                                                                  │
 │                                                                                                  │

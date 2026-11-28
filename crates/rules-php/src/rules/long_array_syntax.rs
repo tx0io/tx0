@@ -13,7 +13,7 @@ impl LongArraySyntax {
     pub(crate) fn new() -> Self {
         Self(info(
             "long-array-syntax",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "an array is written with `array(...)` instead of `[...]`",

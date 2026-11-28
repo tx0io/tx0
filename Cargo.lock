@@ -581,6 +581,7 @@ dependencies = [
  "tx0-c-rules",
  "tx0-check",
  "tx0-config",
+ "tx0-cpp-rules",
  "tx0-csharp-rules",
  "tx0-diagnostics",
  "tx0-fingerprint",
@@ -596,6 +597,8 @@ dependencies = [
  "tx0-rpc",
  "tx0-rule",
  "tx0-rust-rules",
+ "tx0-secrets-rules",
+ "tx0-sql-rules",
  "tx0-store",
  "tx0-syntax",
  "tx0-sys",
@@ -656,6 +659,7 @@ dependencies = [
  "tx0-metrics",
  "tx0-project",
  "tx0-rule",
+ "tx0-secrets-rules",
  "tx0-store",
  "tx0-syntax",
  "tx0-testkit",
@@ -675,6 +679,26 @@ dependencies = [
 [[package]]
 name = "tx0-coverage"
 version = "0.1.0-alpha.3"
+
+[[package]]
+name = "tx0-cpp"
+version = "0.1.0-alpha.3"
+dependencies = [
+ "tx0-fingerprint",
+ "tx0-syntax",
+ "tx0-testkit",
+]
+
+[[package]]
+name = "tx0-cpp-rules"
+version = "0.1.0-alpha.3"
+dependencies = [
+ "tx0-config",
+ "tx0-cpp",
+ "tx0-diagnostics",
+ "tx0-rule",
+ "tx0-syntax",
+]
 
 [[package]]
 name = "tx0-csharp"
@@ -1004,6 +1028,37 @@ dependencies = [
 ]
 
 [[package]]
+name = "tx0-secrets-rules"
+version = "0.1.0-alpha.3"
+dependencies = [
+ "tx0-config",
+ "tx0-diagnostics",
+ "tx0-rule",
+ "tx0-syntax",
+ "tx0-testkit",
+]
+
+[[package]]
+name = "tx0-sql"
+version = "0.1.0-alpha.3"
+dependencies = [
+ "tx0-syntax",
+ "tx0-testkit",
+]
+
+[[package]]
+name = "tx0-sql-rules"
+version = "0.1.0-alpha.3"
+dependencies = [
+ "tx0-config",
+ "tx0-diagnostics",
+ "tx0-rule",
+ "tx0-sql",
+ "tx0-syntax",
+ "tx0-testkit",
+]
+
+[[package]]
 name = "tx0-store"
 version = "0.1.0-alpha.3"
 dependencies = [
@@ -1271,6 +1326,7 @@ version = "0.1.0-alpha.3"
 dependencies = [
  "tx0-c-rules",
  "tx0-config",
+ "tx0-cpp-rules",
  "tx0-csharp-rules",
  "tx0-diagnostics",
  "tx0-go-rules",
@@ -1280,6 +1336,8 @@ dependencies = [
  "tx0-python-rules",
  "tx0-rule",
  "tx0-rust-rules",
+ "tx0-secrets-rules",
+ "tx0-sql-rules",
  "tx0-sys",
  "tx0-testkit",
  "tx0-ts-rules",

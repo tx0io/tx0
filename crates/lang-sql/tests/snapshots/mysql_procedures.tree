@@ -1,0 +1,295 @@
+SOURCE_FILE 41..822
+  CREATE_TABLE_STMT 41..249
+    LINE_COMMENT 0..40 "# A MySQL script with its own delimiter."
+    CREATE_KW 41..47 "CREATE"
+    TABLE_KW 48..53 "TABLE"
+    OBJECT_NAME 54..57
+      QUOTED_IDENT 54..57 "`t`"
+    TABLE_ELEMENTS 58..211
+      L_PAREN 58..59 "("
+      COLUMN_DEF 62..103
+        QUOTED_IDENT 62..66 "`id`"
+        DATA_TYPE 67..79
+          IDENT 67..70 "int"
+          IDENT 71..79 "unsigned"
+        COLUMN_CONSTRAINT 80..88
+          NOT_KW 80..83 "NOT"
+          NULL_KW 84..88 "NULL"
+        IDENT 89..103 "AUTO_INCREMENT"
+      COMMA 103..104 ","
+      COLUMN_DEF 107..160
+        QUOTED_IDENT 107..113 "`name`"
+        DATA_TYPE 114..125
+          IDENT 114..121 "varchar"
+          L_PAREN 121..122 "("
+          INT 122..124 "20"
+          R_PAREN 124..125 ")"
+        IDENT 126..135 "CHARACTER"
+        SET_KW 136..139 "SET"
+        IDENT 140..147 "utf8mb4"
+        COLUMN_CONSTRAINT 148..160
+          DEFAULT_KW 148..155 "DEFAULT"
+          LITERAL 156..160
+            NULL_KW 156..160 "NULL"
+      COMMA 160..161 ","
+      TABLE_CONSTRAINT 164..182
+        PRIMARY_KW 164..171 "PRIMARY"
+        KEY_KW 172..175 "KEY"
+        L_PAREN 176..177 "("
+        QUOTED_IDENT 177..181 "`id`"
+        R_PAREN 181..182 ")"
+      COMMA 182..183 ","
+      TABLE_CONSTRAINT 186..209
+        KEY_KW 186..189 "KEY"
+        QUOTED_IDENT 190..200 "`name_idx`"
+        L_PAREN 201..202 "("
+        QUOTED_IDENT 202..208 "`name`"
+        R_PAREN 208..209 ")"
+      R_PAREN 210..211 ")"
+    TABLE_OPTION 212..225
+      IDENT 212..218 "ENGINE"
+      EQ 218..219 "="
+      IDENT 219..225 "InnoDB"
+    TABLE_OPTION 226..233
+      DEFAULT_KW 226..233 "DEFAULT"
+    TABLE_OPTION 234..249
+      IDENT 234..241 "CHARSET"
+      EQ 241..242 "="
+      IDENT 242..249 "utf8mb4"
+  SEMICOLON 249..250 ";"
+  DELIMITER_CMD 252..264 "DELIMITER $$"
+  CREATE_PROCEDURE_STMT 265..652
+    CREATE_KW 265..271 "CREATE"
+    IDENT 272..279 "DEFINER"
+    EQ 279..280 "="
+    QUOTED_IDENT 280..286 "`root`"
+    VARIABLE 286..298 "@`localhost`"
+    PROCEDURE_KW 299..308 "PROCEDURE"
+    OBJECT_NAME 309..313
+      IDENT 309..313 "fill"
+    PARAM_LIST 313..323
+      L_PAREN 313..314 "("
+      PARAM 314..322
+        IN_KW 314..316 "IN"
+        IDENT 317..318 "n"
+        DATA_TYPE 319..322
+          IDENT 319..322 "INT"
+      R_PAREN 322..323 ")"
+    ROUTINE_BODY 324..652
+      BLOCK 324..652
+        BEGIN_KW 324..329 "BEGIN"
+        STMT_LIST 332..648
+          DECLARE_STMT 332..355
+            DECLARE_KW 332..339 "DECLARE"
+            VAR_DECL 340..355
+              IDENT 340..341 "i"
+              DATA_TYPE 342..345
+                IDENT 342..345 "INT"
+              DEFAULT_KW 346..353 "DEFAULT"
+              LITERAL 354..355
+                INT 354..355 "0"
+          SEMICOLON 355..356 ";"
+          DECLARE_STMT 359..389
+            DECLARE_KW 359..366 "DECLARE"
+            VAR_DECL 367..389
+              IDENT 367..371 "done"
+              DATA_TYPE 372..375
+                IDENT 372..375 "INT"
+              DEFAULT_KW 376..383 "DEFAULT"
+              LITERAL 384..389
+                FALSE_KW 384..389 "FALSE"
+          SEMICOLON 389..390 ";"
+          DECLARE_STMT 393..447
+            DECLARE_KW 393..400 "DECLARE"
+            HANDLER_DECL 401..447
+              CONTINUE_KW 401..409 "CONTINUE"
+              HANDLER_KW 410..417 "HANDLER"
+              FOR_KW 418..421 "FOR"
+              NOT_KW 422..425 "NOT"
+              IDENT 426..431 "FOUND"
+              STMT_LIST 432..447
+                SET_STMT 432..447
+                  SET_KW 432..435 "SET"
+                  ASSIGNMENT 436..447
+                    NAME_REF 436..440
+                      IDENT 436..440 "done"
+                    EQ 441..442 "="
+                    LITERAL 443..447
+                      TRUE_KW 443..447 "TRUE"
+          SEMICOLON 447..448 ";"
+          LABEL 451..458
+            IDENT 451..457 "label1"
+            COLON 457..458 ":"
+          WHILE_STMT 459..613
+            WHILE_KW 459..464 "WHILE"
+            BINARY_EXPR 465..470
+              NAME_REF 465..466
+                IDENT 465..466 "i"
+              LT 467..468 "<"
+              NAME_REF 469..470
+                IDENT 469..470 "n"
+            DO_KW 471..473 "DO"
+            STMT_LIST 478..594
+              INSERT_STMT 478..522
+                INSERT_KW 478..484 "INSERT"
+                INTO_KW 485..489 "INTO"
+                OBJECT_NAME 490..491
+                  IDENT 490..491 "t"
+                COLUMN_LIST 492..498
+                  L_PAREN 492..493 "("
+                  NAME_REF 493..497
+                    IDENT 493..497 "name"
+                  R_PAREN 497..498 ")"
+                VALUES_CLAUSE 499..522
+                  VALUES_KW 499..505 "VALUES"
+                  ROW_EXPR 506..522
+                    L_PAREN 506..507 "("
+                    CALL_EXPR 507..521
+                      NAME_REF 507..513
+                        IDENT 507..513 "CONCAT"
+                      ARG_LIST 513..521
+                        L_PAREN 513..514 "("
+                        LITERAL 514..517
+                          STRING 514..517 "'n'"
+                        COMMA 517..518 ","
+                        NAME_REF 519..520
+                          IDENT 519..520 "i"
+                        R_PAREN 520..521 ")"
+                    R_PAREN 521..522 ")"
+              SEMICOLON 522..523 ";"
+              SET_STMT 528..541
+                SET_KW 528..531 "SET"
+                ASSIGNMENT 532..541
+                  NAME_REF 532..533
+                    IDENT 532..533 "i"
+                  EQ 534..535 "="
+                  BINARY_EXPR 536..541
+                    NAME_REF 536..537
+                      IDENT 536..537 "i"
+                    PLUS 538..539 "+"
+                    LITERAL 540..541
+                      INT 540..541 "1"
+              SEMICOLON 541..542 ";"
+              IF_STMT 547..593
+                IF_KW 547..549 "IF"
+                BINARY_EXPR 550..557
+                  NAME_REF 550..551
+                    IDENT 550..551 "i"
+                  GT 552..553 ">"
+                  LITERAL 554..557
+                    INT 554..557 "100"
+                THEN_KW 558..562 "THEN"
+                STMT_LIST 569..582
+                  EXIT_STMT 569..581
+                    IDENT 569..574 "LEAVE"
+                    IDENT 575..581 "label1"
+                  SEMICOLON 581..582 ";"
+                END_KW 587..590 "END"
+                IF_KW 591..593 "IF"
+              SEMICOLON 593..594 ";"
+            END_KW 597..600 "END"
+            WHILE_KW 601..606 "WHILE"
+            IDENT 607..613 "label1"
+          SEMICOLON 613..614 ";"
+          SELECT_STMT 617..647
+            QUERY_SPEC 617..647
+              SELECT_KW 617..623 "SELECT"
+              SELECT_LIST 624..632
+                SELECT_ITEM 624..632
+                  CALL_EXPR 624..632
+                    NAME_REF 624..629
+                      IDENT 624..629 "COUNT"
+                    ARG_LIST 629..632
+                      L_PAREN 629..630 "("
+                      STAR_EXPR 630..631
+                        STAR 630..631 "*"
+                      R_PAREN 631..632 ")"
+              INTO_CLAUSE 633..640
+                INTO_KW 633..637 "INTO"
+                NAME_REF 638..640
+                  VARIABLE 638..640 "@c"
+              FROM_CLAUSE 641..647
+                FROM_KW 641..645 "FROM"
+                TABLE_REF 646..647
+                  OBJECT_NAME 646..647
+                    IDENT 646..647 "t"
+          SEMICOLON 647..648 ";"
+        END_KW 649..652 "END"
+  DELIMITER_END 652..654 "$$"
+  DELIMITER_CMD 655..666 "DELIMITER ;"
+  INSERT_STMT 668..752
+    INSERT_KW 668..674 "INSERT"
+    INTO_KW 675..679 "INTO"
+    OBJECT_NAME 680..681
+      IDENT 680..681 "t"
+    COLUMN_LIST 682..692
+      L_PAREN 682..683 "("
+      NAME_REF 683..685
+        IDENT 683..685 "id"
+      COMMA 685..686 ","
+      NAME_REF 687..691
+        IDENT 687..691 "name"
+      R_PAREN 691..692 ")"
+    VALUES_CLAUSE 693..708
+      VALUES_KW 693..699 "VALUES"
+      ROW_EXPR 700..708
+        L_PAREN 700..701 "("
+        LITERAL 701..702
+          INT 701..702 "1"
+        COMMA 702..703 ","
+        LITERAL 704..707
+          STRING 704..707 "\"x\""
+        R_PAREN 707..708 ")"
+    ON_CONFLICT_CLAUSE 709..752
+      ON_KW 709..711 "ON"
+      IDENT 712..721 "DUPLICATE"
+      KEY_KW 722..725 "KEY"
+      UPDATE_KW 726..732 "UPDATE"
+      ASSIGNMENT 733..752
+        NAME_REF 733..737
+          IDENT 733..737 "name"
+        EQ 738..739 "="
+        CALL_EXPR 740..752
+          NAME_REF 740..746
+            VALUES_KW 740..746 "VALUES"
+          ARG_LIST 746..752
+            L_PAREN 746..747 "("
+            NAME_REF 747..751
+              IDENT 747..751 "name"
+            R_PAREN 751..752 ")"
+  SEMICOLON 752..753 ";"
+  SELECT_STMT 754..820
+    QUERY_SPEC 754..807
+      SELECT_KW 754..760 "SELECT"
+      SELECT_LIST 761..762
+        SELECT_ITEM 761..762
+          STAR_EXPR 761..762
+            STAR 761..762 "*"
+      FROM_CLAUSE 763..790
+        FROM_KW 763..767 "FROM"
+        TABLE_REF 768..790
+          OBJECT_NAME 768..769
+            IDENT 768..769 "t"
+          TABLE_HINT 770..790
+            USE_KW 770..773 "USE"
+            INDEX_KW 774..779 "INDEX"
+            L_PAREN 780..781 "("
+            IDENT 781..789 "name_idx"
+            R_PAREN 789..790 ")"
+      WHERE_CLAUSE 791..807
+        WHERE_KW 791..796 "WHERE"
+        BINARY_EXPR 797..807
+          NAME_REF 797..801
+            IDENT 797..801 "name"
+          EQ 802..803 "="
+          LITERAL 804..807
+            STRING 804..807 "'a'"
+    LIMIT_CLAUSE 808..820
+      LIMIT_KW 808..813 "LIMIT"
+      LITERAL 814..816
+        INT 814..816 "10"
+      COMMA 816..817 ","
+      LITERAL 818..820
+        INT 818..820 "20"
+  SEMICOLON 820..821 ";"
+  EOF 822..822 ""

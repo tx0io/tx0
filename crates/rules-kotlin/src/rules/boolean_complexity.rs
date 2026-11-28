@@ -46,15 +46,9 @@ impl Rule for BooleanComplexity {
             if outer {
                 continue;
             }
-            let count = node
-                .descendants()
-                .filter(|n| {
-                    logical(*n)
-                        && !n
-                            .ancestors()
-                            .take_while(|a| a.id() != node.id())
-                            .any(|a| matches!(a.kind(), LAMBDA_EXPR | CALL_EXPR))
-                })
+            let count = std::iter::once(node)
+                .chain(descendants_within(node, |n| !matches!(n.kind(), LAMBDA_EXPR | CALL_EXPR)))
+                .filter(|n| logical(*n))
                 .count();
             if count > max {
                 cx.report(

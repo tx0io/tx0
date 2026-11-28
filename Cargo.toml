@@ -25,6 +25,8 @@ tx0-config = { path = "crates/config" }
 tx0-coverage = { path = "crates/coverage" }
 tx0-csharp = { path = "crates/lang-csharp" }
 tx0-csharp-rules = { path = "crates/rules-csharp" }
+tx0-cpp = { path = "crates/lang-cpp" }
+tx0-cpp-rules = { path = "crates/rules-cpp" }
 tx0-dataflow = { path = "crates/dataflow" }
 tx0-diagnostics = { path = "crates/diagnostics" }
 tx0-fingerprint = { path = "crates/fingerprint" }
@@ -54,6 +56,9 @@ tx0-rpc = { path = "crates/rpc" }
 tx0-rule = { path = "crates/rule" }
 tx0-rust = { path = "crates/lang-rust" }
 tx0-rust-rules = { path = "crates/rules-rust" }
+tx0-secrets-rules = { path = "crates/rules-secrets" }
+tx0-sql = { path = "crates/lang-sql" }
+tx0-sql-rules = { path = "crates/rules-sql" }
 tx0-store = { path = "crates/store" }
 tx0-summary = { path = "crates/summary" }
 tx0-taint = { path = "crates/taint" }

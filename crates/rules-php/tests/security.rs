@@ -31,6 +31,44 @@ function framework($request, $db)
 }
 
 #[test]
+fn sql_from_request_after_checks() {
+    example(
+        "sql-from-request",
+        r#"<?php
+function checked($db, $wpdb)
+{
+    $prefix = $_POST['prefix'];
+    if (preg_match('|[^a-z0-9_]|i', $prefix)) {
+        die('bad prefix');
+    }
+    $db->query("SELECT * FROM {$prefix}posts");
+    $id = $_GET['id'];
+    if (!is_numeric($id)) {
+        return null;
+    }
+    $db->query("DELETE FROM t WHERE id = $id");
+    $sort = $_GET['sort'];
+    if (in_array($sort, ['name', 'date'], true)) {
+        $db->query("SELECT * FROM t ORDER BY $sort");
+    }
+    $db->query("SELECT * FROM t ORDER BY $sort"); // want "request input from `$_GET` reaches the SQL query"
+    $db->query(sprintf('SELECT * FROM t WHERE id = %d LIMIT %d', $_GET['id'], $_GET['n']));
+    $db->query(sprintf('SELECT * FROM %s WHERE id = %d', $_GET['table'], 1)); // want "request input from `$_GET` reaches the SQL query"
+    $mode = $_GET['mode'];
+    if ('fast' === $mode) {
+        $db->query("SELECT $mode");
+    }
+    $key = $_GET['key'];
+    if (!isset($allowed[$key])) {
+        return null;
+    }
+    return $db->query("SELECT $key");
+}
+"#,
+    );
+}
+
+#[test]
 fn command_from_request() {
     example(
         "command-from-request",
