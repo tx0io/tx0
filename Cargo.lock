@@ -854,6 +854,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "tx0-models"
+version = "0.1.0-alpha.3"
+dependencies = [
+ "tx0-fingerprint",
+ "tx0-ir",
+ "tx0-store",
+ "tx0-summary",
+ "tx0-sys",
+]
+
+[[package]]
 name = "tx0-net"
 version = "0.1.0-alpha.3"
 dependencies = [
@@ -1032,6 +1043,7 @@ dependencies = [
  "tx0-config",
  "tx0-fingerprint",
  "tx0-ir",
+ "tx0-models",
  "tx0-project",
  "tx0-rule",
 ]

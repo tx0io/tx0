@@ -184,7 +184,7 @@ pub enum Action {
 }
 
 /// One row of a model file.
-#[derive(Clone, Debug)]
+#[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Row {
     pub owner: String,
     /// Without a trailing `*`.
@@ -280,6 +280,174 @@ fn selector(text: &str) -> Option<(String, String, bool, Option<usize>)> {
     Some((owner.to_owned(), method.to_owned(), prefix, arity))
 }
 
+/// One line of a model file, read.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Line {
+    InputType(String),
+    InputAnnotation(String),
+    InputGlobal(String),
+    Row(Row),
+}
+
+/// The words that start the lines of this module.
+pub const LINE_KINDS: [&str; 11] = [
+    "input-type",
+    "input-annotation",
+    "input-global",
+    "source",
+    "sink",
+    "sanitize",
+    "guard",
+    "propagate",
+    "clean",
+    "returns",
+    "disarm",
+];
+
+/// Reads one line, without its comment and not empty.
+///
+/// # Errors
+///
+/// What is wrong with the line.
+pub fn parse_line(line: &str) -> Result<Line, &'static str> {
+    let words: Vec<&str> = line.split_whitespace().collect();
+    match words.first() {
+        None => return Err("unknown row"),
+        Some(&"input-type") if words.len() == 2 => return Ok(Line::InputType(words[1].to_owned())),
+        Some(&"input-annotation") if words.len() == 2 => {
+            return Ok(Line::InputAnnotation(words[1].to_owned()));
+        }
+        Some(&"input-global") if words.len() == 2 => return Ok(Line::InputGlobal(words[1].to_owned())),
+        _ => {}
+    }
+    let Some(&sel) = words.get(1) else { return Err("a row needs a selector") };
+    let Some((owner, method, prefix, arity)) = selector(sel) else {
+        return Err("a selector is `owner.method`");
+    };
+    let mut rest = &words[2..];
+    let mut conditions = Vec::new();
+    while let Some((last, init)) = rest.split_last()
+        && last.starts_with("if:")
+    {
+        conditions.push(Condition::parse(last).ok_or("unknown condition")?);
+        rest = init;
+    }
+    let action = match (words[0], rest) {
+        ("source", []) => Action::Source,
+        ("clean", []) => Action::Clean,
+        ("sink", [pos, kinds]) => Action::Sink(
+            Pos::parse(pos).ok_or("unknown position")?,
+            Kinds::parse(kinds).ok_or("unknown kind")?,
+        ),
+        ("guard", [pos, kinds]) => Action::Guard(
+            Pos::parse(pos).ok_or("unknown position")?,
+            Kinds::parse(kinds).ok_or("unknown kind")?,
+        ),
+        ("sanitize", [kinds, when @ ..]) if when.len() <= 1 => {
+            let kinds = Kinds::parse(kinds).ok_or("unknown kind")?;
+            let when = match when {
+                [w] => w.strip_prefix("when=").ok_or("expected `when=`")?.split(',').map(unescape).collect(),
+                _ => Vec::new(),
+            };
+            Action::Sanitize(kinds, when)
+        }
+        ("propagate", [from @ .., "->", to]) if !from.is_empty() => {
+            let from = from
+                .iter()
+                .map(|p| Pos::parse(p).ok_or("unknown position"))
+                .collect::<Result<Vec<_>, _>>()?;
+            Action::Propagate(from, Pos::parse(to).ok_or("unknown position")?)
+        }
+        ("returns", [ty]) => Action::Returns((*ty).to_owned()),
+        ("disarm", [kinds]) => Action::Disarm(Kinds::parse(kinds).ok_or("unknown kind")?),
+        _ => return Err("unknown row"),
+    };
+    Ok(Line::Row(Row { owner, method, prefix, arity, action, conditions }))
+}
+
+impl fmt::Display for Pos {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Arg(n) => write!(f, "arg{n}"),
+            Self::ArgsFrom(0) => f.write_str("args"),
+            Self::ArgsFrom(n) => write!(f, "args{n}"),
+            Self::Receiver => f.write_str("receiver"),
+            Self::Return => f.write_str("return"),
+        }
+    }
+}
+
+impl fmt::Display for Condition {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Type(n, ty) => write!(f, "if:arg{n}={ty}"),
+            Self::Const(n, list) => write!(f, "if:arg{n}:const={}", list.join(",")),
+            Self::ConstWithout(n, text) => write!(f, "if:arg{n}:const-without={text}"),
+            Self::Verbs(n, list) => write!(f, "if:arg{n}:verbs={}", list.join(",")),
+            Self::Sql(n) => write!(f, "if:arg{n}:sql"),
+        }
+    }
+}
+
+impl Row {
+    /// The selector as a model file writes it.
+    #[must_use]
+    pub fn selector(&self) -> String {
+        let star = if self.prefix { "*" } else { "" };
+        match self.arity {
+            Some(n) => format!("{}.{}{star}/{n}", self.owner, self.method),
+            None => format!("{}.{}{star}", self.owner, self.method),
+        }
+    }
+}
+
+/// The row as a model file writes it; reading it back gives an equal row.
+impl fmt::Display for Row {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let sel = self.selector();
+        match &self.action {
+            Action::Source => write!(f, "source {sel}")?,
+            Action::Clean => write!(f, "clean {sel}")?,
+            Action::Sink(pos, kinds) => write!(f, "sink {sel} {pos} {kinds}")?,
+            Action::Guard(pos, kinds) => write!(f, "guard {sel} {pos} {kinds}")?,
+            Action::Sanitize(kinds, when) => {
+                write!(f, "sanitize {sel} {kinds}")?;
+                if !when.is_empty() {
+                    let when: Vec<String> =
+                        when.iter().map(|w| w.replace('\n', "\\n").replace('\r', "\\r")).collect();
+                    write!(f, " when={}", when.join(","))?;
+                }
+            }
+            Action::Propagate(from, to) => {
+                f.write_str("propagate ")?;
+                f.write_str(&sel)?;
+                for p in from {
+                    write!(f, " {p}")?;
+                }
+                write!(f, " -> {to}")?;
+            }
+            Action::Returns(ty) => write!(f, "returns {sel} {ty}")?,
+            Action::Disarm(kinds) => write!(f, "disarm {sel} {kinds}")?,
+        }
+        // Conditions are read from the end.
+        for c in self.conditions.iter().rev() {
+            write!(f, " {c}")?;
+        }
+        Ok(())
+    }
+}
+
+impl fmt::Display for Line {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::InputType(t) => write!(f, "input-type {t}"),
+            Self::InputAnnotation(t) => write!(f, "input-annotation {t}"),
+            Self::InputGlobal(t) => write!(f, "input-global {t}"),
+            Self::Row(row) => row.fmt(f),
+        }
+    }
+}
+
 impl Models {
     /// Reads model files, in order.
     ///
@@ -300,83 +468,42 @@ impl Models {
             if line.is_empty() {
                 continue;
             }
-            let err = |message: &str| ModelError { line: number + 1, message: message.to_owned() };
-            let words: Vec<&str> = line.split_whitespace().collect();
-            match words[0] {
-                "input-type" if words.len() == 2 => {
-                    self.input_types.push(words[1].to_owned());
-                    continue;
-                }
-                "input-annotation" if words.len() == 2 => {
-                    self.input_annotations.push(words[1].to_owned());
-                    continue;
-                }
-                "input-global" if words.len() == 2 => {
-                    self.input_globals.push(words[1].to_owned());
-                    continue;
-                }
-                _ => {}
-            }
-            let Some(&sel) = words.get(1) else { return Err(err("a row needs a selector")) };
-            let Some((owner, method, prefix, arity)) = selector(sel) else {
-                return Err(err("a selector is `owner.method`"));
-            };
-            let mut rest = &words[2..];
-            let mut conditions = Vec::new();
-            while let Some((last, init)) = rest.split_last()
-                && last.starts_with("if:")
-            {
-                conditions.push(Condition::parse(last).ok_or_else(|| err("unknown condition"))?);
-                rest = init;
-            }
-            let action = match (words[0], rest) {
-                ("source", []) => Action::Source,
-                ("clean", []) => Action::Clean,
-                ("sink", [pos, kinds]) => Action::Sink(
-                    Pos::parse(pos).ok_or_else(|| err("unknown position"))?,
-                    Kinds::parse(kinds).ok_or_else(|| err("unknown kind"))?,
-                ),
-                ("guard", [pos, kinds]) => Action::Guard(
-                    Pos::parse(pos).ok_or_else(|| err("unknown position"))?,
-                    Kinds::parse(kinds).ok_or_else(|| err("unknown kind"))?,
-                ),
-                ("sanitize", [kinds, when @ ..]) if when.len() <= 1 => {
-                    let kinds = Kinds::parse(kinds).ok_or_else(|| err("unknown kind"))?;
-                    let when = match when {
-                        [w] => w
-                            .strip_prefix("when=")
-                            .ok_or_else(|| err("expected `when=`"))?
-                            .split(',')
-                            .map(unescape)
-                            .collect(),
-                        _ => Vec::new(),
-                    };
-                    Action::Sanitize(kinds, when)
-                }
-                ("propagate", [from @ .., "->", to]) if !from.is_empty() => {
-                    let from = from
-                        .iter()
-                        .map(|p| Pos::parse(p).ok_or_else(|| err("unknown position")))
-                        .collect::<Result<Vec<_>, _>>()?;
-                    Action::Propagate(from, Pos::parse(to).ok_or_else(|| err("unknown position"))?)
-                }
-                ("returns", [ty]) => Action::Returns((*ty).to_owned()),
-                ("disarm", [kinds]) => {
-                    Action::Disarm(Kinds::parse(kinds).ok_or_else(|| err("unknown kind"))?)
-                }
-                _ => return Err(err("unknown row")),
-            };
-            let index = u32::try_from(self.rows.len()).unwrap_or(u32::MAX);
-            if prefix {
-                self.by_prefix.push(index);
-            } else {
-                self.by_method.entry(method.clone()).or_default().push(index);
-            }
-            self.rows.push(Row { owner, method, prefix, arity, action, conditions });
+            let parsed = parse_line(line)
+                .map_err(|message| ModelError { line: number + 1, message: message.to_owned() })?;
+            self.push(parsed);
         }
         Ok(())
     }
 
+    /// Adds one line, as if it followed the lines read so far.
+    pub fn push(&mut self, line: Line) {
+        match line {
+            Line::InputType(t) => self.input_types.push(t),
+            Line::InputAnnotation(t) => self.input_annotations.push(t),
+            Line::InputGlobal(t) => self.input_globals.push(t),
+            Line::Row(row) => {
+                let index = u32::try_from(self.rows.len()).unwrap_or(u32::MAX);
+                if row.prefix {
+                    self.by_prefix.push(index);
+                } else {
+                    self.by_method.entry(row.method.clone()).or_default().push(index);
+                }
+                self.rows.push(row);
+            }
+        }
+    }
+
+    /// Every row, in the order of the files.
+    #[must_use]
+    pub fn rows(&self) -> &[Row] {
+        &self.rows
+    }
+
+    /// The types, annotations and globals that carry input, in the order of the files.
+    #[must_use]
+    pub fn inputs(&self) -> (&[String], &[String], &[String]) {
+        (&self.input_types, &self.input_annotations, &self.input_globals)
+    }
     /// The rows that match a call named `key`, `owner.method`, with `arity` arguments.
     pub fn matching<'m>(&'m self, key: &str, arity: usize, out: &mut Vec<&'m Row>) {
         let Some((owner, method)) = key.rsplit_once('.') else { return };
@@ -416,10 +543,8 @@ impl Models {
         self.input_annotations.iter().any(|t| t == name)
     }
 
-    /// Whether a read of the global with this name, as [`Lang::static_key`] names it, is
-    /// input, as Flask's `request` or PHP's `$_GET` are.
-    ///
-    /// [`Lang::static_key`]: crate::Lang::static_key
+    /// Whether a read of the global with this name, as the language pack names it, is input,
+    /// as Flask's `request` or PHP's `$_GET` are.
     #[must_use]
     pub fn is_input_global(&self, name: &str) -> bool {
         self.input_globals.iter().any(|t| t == name)
