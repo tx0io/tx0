@@ -11,12 +11,14 @@ use tx0_rule::{LanguagePack, Rule};
 use tx0_syntax::SyntaxNode;
 
 mod comparison;
+mod http;
 pub mod lower;
 mod paths;
 mod request;
 mod resource;
 mod rules;
 pub mod scope;
+mod sql;
 mod syntax;
 mod version;
 
