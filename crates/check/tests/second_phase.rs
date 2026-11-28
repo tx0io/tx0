@@ -30,6 +30,7 @@ fn run(checker: &Checker, root: &Path, cache: Option<&Cache>) -> Report {
         today: TODAY,
         threads: 3,
         tool_version: "test",
+        measures: true,
     };
     checker.check(&request).unwrap()
 }

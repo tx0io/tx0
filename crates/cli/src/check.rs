@@ -191,6 +191,7 @@ impl<'a> Tree<'a> {
             today: self.context.today,
             threads: tx0_index::parallelism().min(files.len()).max(1),
             tool_version: env!("CARGO_PKG_VERSION"),
+            measures: self.config.duplicates.reported(),
         }
     }
 

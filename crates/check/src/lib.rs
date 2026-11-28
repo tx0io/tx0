@@ -145,6 +145,11 @@ pub struct Request<'a> {
     pub threads: usize,
     /// Part of every cache key, so a new version of the tool never reuses old results.
     pub tool_version: &'a str,
+    /// Whether to measure the files analyzed (lines, complexity, the tokens for duplicated
+    /// code) and cache the measures beside the analyses. Measuring costs a walk of every
+    /// tree; it pays only when the same run needs the measures, as when duplicated code is
+    /// reported. Commands that need them later measure what the cache lacks.
+    pub measures: bool,
 }
 
 /// The outcome of a check. Findings are sorted by path, position and rule.
@@ -627,6 +632,7 @@ impl Checker {
             &text,
             &facts,
             view.as_ref(),
+            request.measures,
             pack.summarize.is_some(),
         );
         let weight = self.store(request, key, &analysis, sink);
@@ -705,6 +711,7 @@ fn analyze_guarded(
 
 /// [`analyze_guarded`], with the measures of the file and its summary for the second phase
 /// from the same parse.
+#[allow(clippy::too_many_arguments, reason = "everything one analysis of a file depends on")]
 fn analyze_guarded_measured(
     pack: &LanguagePack,
     rules: &[(&dyn Rule, &Effective)],
@@ -712,10 +719,12 @@ fn analyze_guarded_measured(
     text: &str,
     facts: &[Option<String>],
     view: Option<&View>,
+    with_measures: bool,
     with_summary: bool,
 ) -> (Analysis, Option<tx0_metrics::FileMeasures>, Option<tx0_project::Summary>) {
     panic::catch_unwind(AssertUnwindSafe(|| {
-        let analyzed = tx0_rule::analyze_measured(pack, rules, path, text, facts, view, with_summary);
+        let analyzed =
+            tx0_rule::analyze_measured(pack, rules, path, text, facts, view, with_measures, with_summary);
         (analyzed.analysis, analyzed.measures, analyzed.summary)
     }))
     .unwrap_or_else(|payload| {

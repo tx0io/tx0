@@ -25,8 +25,16 @@ fn run(root: &Path, config: &Config, cache: Option<&Cache>, today: Date) -> Repo
             Options { ignore_files: true, threads: 2, relevant: None },
         )
         .unwrap();
-    let request =
-        Request { root, files: index.entries(), config, cache, today, threads: 3, tool_version: "test" };
+    let request = Request {
+        root,
+        files: index.entries(),
+        config,
+        cache,
+        today,
+        threads: 3,
+        tool_version: "test",
+        measures: true,
+    };
     checker().check(&request).unwrap()
 }
 
@@ -136,6 +144,7 @@ fn request<'a>(root: &'a Path, index: &'a Index, config: &'a Config) -> Request<
         today: TODAY,
         threads: 2,
         tool_version: "test",
+        measures: true,
     }
 }
 
