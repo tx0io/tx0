@@ -18,7 +18,7 @@
 //! is rendered. An outcome thus stays valid when code above a declaration moves.
 
 use std::collections::{BTreeMap, HashMap};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, RwLock};
 
 use tx0_config::{ParamValue, RuleInfo};
 use tx0_diagnostics::{Finding, Severity, Span, identity};
@@ -394,8 +394,22 @@ pub fn check_file(project: &Project, file: u32, rules: &[Configured<'_>]) -> Out
 }
 
 /// Fingerprints of dependencies, computed once per view and shared by all files.
-#[derive(Debug, Default)]
-pub struct DepMemo(Mutex<HashMap<DepKey, Fingerprint>>);
+///
+/// Every thread that checks files of the second phase looks up each dependency of each
+/// outcome here, so a single lock over the map made the threads queue for it: on a tree of
+/// 28,000 Java files, most of a check's processor time went to waiting on that lock. The map
+/// is split into shards by the key's hash, each behind a lock that readers share.
+#[derive(Debug)]
+pub struct DepMemo(Box<[RwLock<HashMap<DepKey, Fingerprint>>]>);
+
+/// Shards of a [`DepMemo`]: enough that threads rarely meet on one.
+const MEMO_SHARDS: usize = 64;
+
+impl Default for DepMemo {
+    fn default() -> Self {
+        Self((0..MEMO_SHARDS).map(|_| RwLock::default()).collect())
+    }
+}
 
 impl DepMemo {
     #[must_use]
@@ -410,13 +424,22 @@ impl DepMemo {
     /// If another thread panicked while it held the memo.
     #[must_use]
     pub fn print(&self, project: &Project, key: &DepKey) -> Fingerprint {
-        if let Some(known) = self.0.lock().expect("dependency memo").get(key) {
+        let shard = &self.0[shard_of(key)];
+        if let Some(known) = shard.read().expect("dependency memo").get(key) {
             return *known;
         }
         let now = dep_print(project, key);
-        self.0.lock().expect("dependency memo").insert(key.clone(), now);
+        shard.write().expect("dependency memo").insert(key.clone(), now);
         now
     }
+}
+
+/// The shard of a [`DepMemo`] that holds `key`.
+#[allow(clippy::cast_possible_truncation)]
+fn shard_of(key: &DepKey) -> usize {
+    use std::hash::{BuildHasher, BuildHasherDefault, DefaultHasher};
+    // The hash only spreads keys over shards, so a fixed one serves.
+    (BuildHasherDefault::<DefaultHasher>::default().hash_one(key) as usize) % MEMO_SHARDS
 }
 
 /// Whether every dependency of an outcome still has the fingerprint it was recorded with.
