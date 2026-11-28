@@ -283,7 +283,9 @@ mod absolute_import_path;
 mod access_key_attribute;
 mod action_in_wait_for;
 mod active_descendant_not_focusable;
+mod admin_port_open_to_world;
 mod alt_text_says_image;
+mod api_without_authorization;
 mod aria_on_hidden_element;
 mod aria_value_mismatch;
 mod arrow_option_uses_this;
@@ -297,6 +299,7 @@ mod async_effect_callback;
 mod awaited_sync_query;
 mod axios_legacy_helper;
 mod bare_program_name;
+mod bucket_allows_plain_http;
 mod button_without_type;
 mod cdn_asset_without_hash;
 mod children_prop;
@@ -381,12 +384,17 @@ mod output_shadows_dom_event;
 mod outputs_metadata_property;
 mod oversized_test_timeout;
 mod pipe_missing_interface;
+mod policy_allows_all_actions;
+mod policy_on_all_resources;
+mod policy_public_principal;
 mod polyfill_import;
 mod positive_tab_index;
 mod prop_mutation;
 mod props_destructured_in_setup;
 mod proxy_forwards_client_ip;
+mod public_storage_bucket;
 mod public_temp_path;
+mod publicly_accessible_resource;
 mod pure_component_update_check;
 mod query_presence_mismatch;
 mod quiet_network_wait;
@@ -423,6 +431,8 @@ mod ui_test_debug_call;
 mod unawaited_async_assertion;
 mod unawaited_find_query;
 mod unawaited_user_event;
+mod unencrypted_cloud_storage;
+mod unencrypted_messaging;
 mod unknown_aria_attribute;
 mod unknown_autocomplete_token;
 mod unsafe_referrer_policy;
@@ -431,6 +441,7 @@ mod unstable_context_value;
 mod untitled_iframe;
 mod untyped_props;
 mod unused_component_method;
+mod unversioned_bucket;
 mod upload_without_size_limit;
 mod video_without_captions;
 mod vue_mixins_option;
@@ -760,7 +771,10 @@ fn style() -> Vec<Box<dyn Rule>> {
 
 /// The rules for frameworks, test libraries, accessibility and further patterns, by family.
 fn frameworks() -> Vec<Box<dyn Rule>> {
-    [accessibility(), react(), tests(), libraries(), web(), vue(), angular()].into_iter().flatten().collect()
+    [accessibility(), react(), tests(), libraries(), web(), vue(), angular(), cloud()]
+        .into_iter()
+        .flatten()
+        .collect()
 }
 
 /// Accessibility of HTML elements written in JSX: text alternatives, roles, states, labels and keyboard use.
@@ -960,6 +974,23 @@ fn angular() -> Vec<Box<dyn Rule>> {
         Box::new(output_on_prefix::OutputOnPrefix::new()),
         Box::new(lifecycle_hook_in_service::LifecycleHookInService::new()),
         Box::new(non_standalone_component::NonStandaloneComponent::new()),
+    ]
+}
+
+/// Cloud resources defined with the AWS Cloud Development Kit that are public, unencrypted or too permissive.
+fn cloud() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(public_storage_bucket::PublicStorageBucket::new()),
+        Box::new(bucket_allows_plain_http::BucketAllowsPlainHttp::new()),
+        Box::new(unversioned_bucket::UnversionedBucket::new()),
+        Box::new(unencrypted_cloud_storage::UnencryptedCloudStorage::new()),
+        Box::new(unencrypted_messaging::UnencryptedMessaging::new()),
+        Box::new(api_without_authorization::ApiWithoutAuthorization::new()),
+        Box::new(policy_allows_all_actions::PolicyAllowsAllActions::new()),
+        Box::new(policy_on_all_resources::PolicyOnAllResources::new()),
+        Box::new(policy_public_principal::PolicyPublicPrincipal::new()),
+        Box::new(admin_port_open_to_world::AdminPortOpenToWorld::new()),
+        Box::new(publicly_accessible_resource::PubliclyAccessibleResource::new()),
     ]
 }
 /// Metadata of a rule in the `tx0/ts` package, at version 1 and without parameters.

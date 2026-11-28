@@ -454,6 +454,7 @@ finds and why it is precise.
 | `tx0/ts:absolute-import-path` | default | warning | bug | a module is imported by an absolute path of one machine, such as `/home/...` or `C:\...` |
 | `tx0/ts:accessor-recursion` | default | error | bug | a getter reads or a setter writes its own property, which recurses without end |
 | `tx0/ts:action-in-wait-for` | default | warning | bug | a callback of `waitFor` fires events, which it repeats every time it retries |
+| `tx0/ts:admin-port-open-to-world` | default | warning | security | a security group lets the whole internet reach SSH, RDP or another administration port |
 | `tx0/ts:arrow-option-uses-this` | default | warning | bug | a Vue option is an arrow function that uses `this`, which is not the component there |
 | `tx0/ts:assertion-compares-value-to-itself` | default | warning | bug | an assertion compares a value with itself, so it always passes |
 | `tx0/ts:assertion-outside-test` | default | warning | bug | an assertion runs in the body of a suite or at the top of a test file, outside any test |
@@ -514,9 +515,11 @@ finds and why it is precise.
 | `tx0/ts:number-before-jsx-and` | default | warning | bug | JSX renders `{items.length && <List />}`, which shows `0` when the list is empty |
 | `tx0/ts:parse-int-radix` | default | warning | bug | `parseInt` is given a radix outside 2 to 36, so it always returns NaN |
 | `tx0/ts:pattern-binds-nothing` | default | warning | bug | an empty `{}` or `[]` in a declaration binds no name |
+| `tx0/ts:policy-allows-all-actions` | default | warning | security | an IAM policy statement allows every action with `"*"` |
 | `tx0/ts:promise-as-condition` | default | warning | bug | a condition tests the promise of an async call, which is always true |
 | `tx0/ts:promise-executor-return` | default | warning | bug | the executor of a promise returns a value, which does not settle the promise |
 | `tx0/ts:prop-mutation` | default | warning | bug | a Vue component assigns to one of its own props, which the parent overwrites on its next render |
+| `tx0/ts:public-storage-bucket` | default | warning | security | an S3 bucket is defined so that anyone on the internet can read it |
 | `tx0/ts:pure-component-update-check` | default | warning | bug | a `PureComponent` defines `shouldComponentUpdate`, which replaces its own comparison |
 | `tx0/ts:random-key` | default | warning | bug | a list element's `key` is a random value or the time, which differs on every render |
 | `tx0/ts:read-only-assign` | default | error | bug | a constant or an imported binding is assigned, which throws when it runs |
@@ -541,6 +544,7 @@ finds and why it is precise.
 | `tx0/ts:unawaited-async-assertion` | default | warning | bug | an assertion on a promise with `resolves` or `rejects` is neither awaited nor returned |
 | `tx0/ts:unawaited-find-query` | default | warning | bug | the promise of a `findBy` query is dropped without `await` |
 | `tx0/ts:unawaited-user-event` | default | warning | bug | a method of a user event session is called without `await` |
+| `tx0/ts:unencrypted-cloud-storage` | default | warning | security | a block volume, file system, database or search domain is defined with encryption at rest turned off |
 | `tx0/ts:unexpected-multiline` | default | warning | bug | a line starting with `(`, `[` or a template continues the expression above |
 | `tx0/ts:unreachable-code` | default | warning | bug | code that can never run |
 | `tx0/ts:unread-private-member` | default | warning | smell | a private field or method is never referenced inside its class |
@@ -555,6 +559,7 @@ finds and why it is precise.
 | `tx0/ts:wrong-loop-direction` | default | warning | bug | a loop steps its counter away from the bound of its condition |
 | `tx0/ts:access-key-attribute` | recommended | warning | smell | an element defines a keyboard shortcut with `accessKey` |
 | `tx0/ts:active-descendant-not-focusable` | recommended | warning | bug | an element names its active descendant with `aria-activedescendant` but cannot take focus |
+| `tx0/ts:api-without-authorization` | recommended | warning | security | an API Gateway method is defined without any authorization |
 | `tx0/ts:aria-on-hidden-element` | recommended | warning | bug | an element that is never rendered, such as `<meta>` or `<script>`, has a role or ARIA attribute |
 | `tx0/ts:aria-value-mismatch` | recommended | warning | bug | an ARIA state or property is given a value it does not accept |
 | `tx0/ts:array-callback-return` | recommended | warning | bug | the callback of an array method that uses its result never returns one |
@@ -568,6 +573,7 @@ finds and why it is precise.
 | `tx0/ts:branch-count` | recommended | warning | maintainability | a function has more decision points than the configured maximum |
 | `tx0/ts:broken-cipher` | recommended | warning | security, cwe-327 | data is encrypted with DES, RC4, Blowfish or in ECB mode |
 | `tx0/ts:broken-hash-function` | recommended | warning | security, cwe-328 | a digest is computed with MD5, SHA-1 or another algorithm with known collisions |
+| `tx0/ts:bucket-allows-plain-http` | recommended | warning | security | an S3 bucket accepts requests over plain HTTP, because it does not enforce TLS |
 | `tx0/ts:builtin-prototype-change` | recommended | warning | smell | the prototype of a built-in such as `Array` gains or changes a member for the whole program |
 | `tx0/ts:callback-this` | recommended | warning | bug | a function expression given to an array method uses `this`, which is `undefined` there |
 | `tx0/ts:case-count` | recommended | warning | maintainability | a switch has more cases than the configured maximum |
@@ -671,6 +677,7 @@ finds and why it is precise.
 | `tx0/ts:pattern-control-code` | recommended | warning | smell | a pattern matches a control code below U+0020 other than tab or a line break |
 | `tx0/ts:pipe-missing-interface` | recommended | warning | smell | an `@Pipe` class leaves `PipeTransform` out of its `implements` list |
 | `tx0/ts:pointless-final-jump` | recommended | warning | smell | a `return` or `continue` at the end of its body changes nothing |
+| `tx0/ts:policy-public-principal` | recommended | warning | security | a resource policy grants access to any principal, that is, to everyone |
 | `tx0/ts:positive-tab-index` | recommended | warning | bug | an element has a `tabIndex` above 0, which moves it ahead of the page order |
 | `tx0/ts:post-message-any-origin` | recommended | warning | security, cwe-345 | `postMessage` sends data to whatever origin the target window has, with `"*"` |
 | `tx0/ts:predictable-secret` | recommended | warning | security, cwe-338 | `Math.random` produces a value that is named as a token, password or other secret |
@@ -678,6 +685,7 @@ finds and why it is precise.
 | `tx0/ts:props-destructured-in-setup` | recommended | warning | bug | the props of a Vue component are destructured in `setup`, so the variables stop following the props |
 | `tx0/ts:proxy-forwards-client-ip` | recommended | warning | security | a proxy is configured to forward the client's IP address to the server behind it |
 | `tx0/ts:public-temp-path` | recommended | warning | security | a file is created at a fixed path in a shared temporary directory such as `/tmp` |
+| `tx0/ts:publicly-accessible-resource` | recommended | warning | security | a database or instance is given a public address that the internet can reach |
 | `tx0/ts:query-presence-mismatch` | recommended | warning | bug | a Testing Library query that throws or returns `null` is used against the kind of presence check it cannot serve |
 | `tx0/ts:quiet-network-wait` | recommended | warning | smell | a Playwright test waits for the network to be idle, which is slow and unreliable |
 | `tx0/ts:react-api-gone-in-v19` | recommended | warning | bug | code calls a React API that React 18 deprecated or React 19 removed |
@@ -713,6 +721,7 @@ finds and why it is precise.
 | `tx0/ts:tls-verification-disabled` | recommended | warning | security, cwe-295 | certificate verification of a TLS connection is turned off |
 | `tx0/ts:ui-test-debug-call` | recommended | warning | smell | a UI test pauses or dumps state with a debugging call left in it |
 | `tx0/ts:unawaited-async-call` | recommended | warning | bug | the promise of an async call inside an async function is dropped without `await` |
+| `tx0/ts:unencrypted-messaging` | recommended | warning | security | an SNS topic, SQS queue or SageMaker notebook is defined without encryption at rest |
 | `tx0/ts:unknown-aria-attribute` | recommended | warning | bug | an attribute starts with `aria-` but is not a state or property that WAI-ARIA defines |
 | `tx0/ts:unknown-autocomplete-token` | recommended | warning | bug | an `autoComplete` attribute names a value that browsers do not know |
 | `tx0/ts:unsafe-will-lifecycle` | recommended | warning | bug | a class component defines `componentWillMount`, `componentWillReceiveProps` or `componentWillUpdate` |
@@ -823,6 +832,7 @@ finds and why it is precise.
 | `tx0/ts:parameter-reassigned` | strict | warning | style | a function body gives one of its parameters a new value |
 | `tx0/ts:parse-int-without-radix` | strict | warning | style | `parseInt` is called without a radix |
 | `tx0/ts:pattern-space-run` | strict | warning | style | a `/.../` literal contains a run of spaces |
+| `tx0/ts:policy-on-all-resources` | strict | warning | security | an IAM policy statement applies its actions to every resource with `"*"` |
 | `tx0/ts:polyfill-import` | strict | warning | performance | a polyfill package is imported for features that current browsers and Node have built in |
 | `tx0/ts:prefer-const` | strict | warning | style | a variable declared with `let` is never assigned again |
 | `tx0/ts:promise-all-single` | strict | warning | style | `Promise.all` or a sibling combines a list of only one promise |
@@ -863,6 +873,7 @@ finds and why it is precise.
 | `tx0/ts:typeof-on-declared-name` | strict | warning | style | `typeof` tests a declared variable or a property against `"undefined"` |
 | `tx0/ts:unchecked-bang` | strict | warning | style | a `!` claims without a check that a value is neither `null` nor `undefined` |
 | `tx0/ts:undefined-initializer` | strict | warning | style | a variable is declared with `undefined` as its initial value |
+| `tx0/ts:unversioned-bucket` | strict | warning | security | an S3 bucket keeps no earlier versions of its objects |
 | `tx0/ts:var-redeclared` | strict | warning | smell | the same name is declared twice with `var` in one function |
 | `tx0/ts:variable-naming` | strict | warning | style | a variable or parameter name does not follow the configured case style |
 | `tx0/ts:vue-mixins-option` | strict | warning | smell | a Vue component takes part of its behaviour from mixins |
