@@ -473,6 +473,7 @@ finds and why it is precise.
 | `tx0/ts:global-assign` | default | warning | bug | a built-in global is assigned another value |
 | `tx0/ts:identical-branches` | default | warning | bug | every branch of an if-else or conditional expression is the same |
 | `tx0/ts:identical-operands` | default | warning | bug | both operands of an operator are the same |
+| `tx0/ts:import-name-not-exported` | default | error | bug | an import names a binding that the imported module of the project does not export |
 | `tx0/ts:impossible-length-check` | default | warning | bug | a length or size is tested for being at least 0, which always holds |
 | `tx0/ts:loop-update-mismatch` | default | warning | bug | a `for` loop's update changes a variable that its condition does not read |
 | `tx0/ts:loss-of-precision` | default | warning | bug | a number literal has more precision than a double holds |
@@ -638,6 +639,7 @@ finds and why it is precise.
 | `tx0/ts:environment-specific-global` | strict | warning | style | a member is read from a name for the global object that only some environments define |
 | `tx0/ts:eqeqeq` | strict | warning | style | `==` or `!=` compares with type conversion |
 | `tx0/ts:explicit-any` | strict | warning | style | a type is written as `any`, which switches off type checking for the value |
+| `tx0/ts:export-never-imported` | strict | warning | smell, maintainability | a module exports a name that no other module of the project imports |
 | `tx0/ts:exported-let` | strict | warning | smell | a module exports a binding that can be reassigned |
 | `tx0/ts:file-length` | strict | warning | maintainability | a file has more lines of code than the configured maximum |
 | `tx0/ts:filter-for-existence` | strict | warning | performance | an array is filtered whole only to test for a match or take the first one |
@@ -648,6 +650,7 @@ finds and why it is precise.
 | `tx0/ts:hardcoded-ip-address` | strict | warning | security | a string literal is an IP address of a particular machine |
 | `tx0/ts:has-own-property-call` | strict | warning | style | `hasOwnProperty` is borrowed from the prototype of `Object` and called |
 | `tx0/ts:identical-function-bodies` | strict | warning | maintainability | two functions in a file have the same body |
+| `tx0/ts:import-cycle` | strict | warning | smell, maintainability | a module imports, directly or through other modules, a module that imports it |
 | `tx0/ts:index-as-key` | strict | warning | smell | a list element's `key` is its index in the array |
 | `tx0/ts:index-of-existence` | strict | warning | style | the position from `indexOf` is compared only to learn whether an element is present |
 | `tx0/ts:instance-replaced-by-return` | strict | warning | bug | a `return` with a value in a constructor replaces or drops the new instance |
@@ -778,6 +781,8 @@ finds and why it is precise.
 | `tx0/java:null-where-empty-expected` | default | warning | bug | `null` is passed to `Optional.of` or returned where an `Optional` is declared |
 | `tx0/java:out-of-range-comparison` | default | error | bug | a byte, short or char is compared with a constant outside its range, so the result never changes |
 | `tx0/java:out-of-range-date-field` | default | error | bug | a month, day, hour, minute or second is set to a number outside its range |
+| `tx0/java:override-weaker-access` | default | error | bug | an overriding method is less visible than the method it overrides |
+| `tx0/java:override-without-supermethod` | default | error | bug | a method marked `@Override` matches no method of its supertypes |
 | `tx0/java:overwritten-entry` | default | warning | bug | a map entry or array element is written twice in a row, losing the first value |
 | `tx0/java:overwritten-increment` | default | warning | bug | a variable is assigned its own postfix increment or decrement, which leaves it unchanged |
 | `tx0/java:parameter-overwritten-unread` | default | warning | bug | a parameter or loop variable is assigned before the value it came with is read |
@@ -812,7 +817,9 @@ finds and why it is precise.
 | `tx0/java:unchecked-read-cast` | default | warning | bug | the result of `read()` is cast to `char` or `byte` before the end of input is checked |
 | `tx0/java:unclosed-resource` | default | warning | bug, cwe-772 | a file, socket or archive is opened into a local variable and never closed nor handed on |
 | `tx0/java:unconditional-self-call` | default | error | bug | a method calls itself before anything else runs, so it never returns |
+| `tx0/java:undeclared-method-call` | default | error | bug | a call names a method that its receiver's type and supertypes do not declare |
 | `tx0/java:unfinished-test-check` | default | error | bug | an assertion or mock setup is started but never completed, so it checks or does nothing |
+| `tx0/java:unimplemented-abstract-method` | default | error | bug | a concrete class lacks a method that one of its supertypes leaves abstract |
 | `tx0/java:unknown-path-variable` | default | error | bug | a path variable parameter names a variable that the path template does not have |
 | `tx0/java:unproxied-annotation` | default | warning | bug | a transaction, async or cache annotation sits on a private or static method, where a proxy cannot apply it |
 | `tx0/java:unsafe-lazy-init` | default | warning | bug, concurrency | a field is initialized lazily with a check outside the lock, but is not `volatile` |
@@ -843,6 +850,7 @@ finds and why it is precise.
 | `tx0/java:caught-monitor-state` | recommended | warning | bug | an IllegalMonitorStateException is caught, which only signals a missing synchronized block |
 | `tx0/java:class-name-comparison` | recommended | warning | smell | a class is identified by comparing its name with a string literal |
 | `tx0/java:class-of-new-instance` | recommended | warning | performance | an instance is built just to read its Class object |
+| `tx0/java:clone-without-cloneable` | recommended | warning | bug | `clone` calls `super.clone()` in a class that never implements `Cloneable` |
 | `tx0/java:clone-without-super` | recommended | warning | bug | `clone()` of a class that can be extended does not call `super.clone()` |
 | `tx0/java:cloneable-without-override` | recommended | warning | smell | a class implements Cloneable but does not override clone() |
 | `tx0/java:close-in-resource-block` | recommended | warning | smell | a resource of try-with-resources is also closed by hand inside the block |
@@ -868,11 +876,13 @@ finds and why it is precise.
 | `tx0/java:equals-overload` | recommended | warning | bug | `equals` takes a parameter that is not `Object`, so it does not override `Object.equals` |
 | `tx0/java:equals-unchecked-cast` | recommended | warning | bug | `equals` casts its argument without checking its type, throwing instead of returning `false` |
 | `tx0/java:equals-without-hashcode` | recommended | warning | bug | a class overrides `equals` but not `hashCode` |
+| `tx0/java:equals-without-hashcode-in-hierarchy` | recommended | warning | bug | a subclass redefines `equals` while no class in its chain defines `hashCode` |
 | `tx0/java:exception-name-mismatch` | recommended | warning | smell | a class whose name ends in `Exception` is not a `Throwable` |
 | `tx0/java:exit-time-deletion` | recommended | warning | smell | a file is marked with deleteOnExit, which keeps its name in memory until the JVM stops |
 | `tx0/java:explicit-gc` | recommended | warning | performance | a garbage collection is requested from code |
 | `tx0/java:exposed-static-state` | recommended | warning | smell, security, cwe-500, cwe-582 | a `public static` field can be reassigned, or holds an array whose elements anyone can change |
 | `tx0/java:externalizable-without-no-arg` | recommended | warning | bug | an `Externalizable` class has no public constructor without parameters, so it cannot be read back |
+| `tx0/java:field-hides-inherited-field` | recommended | warning | smell, maintainability | an instance field reuses the name of an instance field inherited from a superclass |
 | `tx0/java:finalize-call` | recommended | warning | bug | `finalize()` is called explicitly |
 | `tx0/java:finalize-override` | recommended | warning | smell | a class overrides `finalize()`, which is deprecated and unreliable |
 | `tx0/java:finalize-without-super` | recommended | warning | bug | `finalize()` of a subclass does not call `super.finalize()` |

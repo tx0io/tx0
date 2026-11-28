@@ -41,6 +41,7 @@ mod class_literal_is_instance;
 mod class_name_comparison;
 mod class_of_new_instance;
 mod cleartext_url;
+mod clone_without_cloneable;
 mod clone_without_super;
 mod cloneable_without_clone;
 mod close_in_resource_block;
@@ -94,6 +95,7 @@ mod equals_overload;
 mod equals_unchecked_cast;
 mod equals_unrelated_type;
 mod equals_without_hashcode;
+mod equals_without_hashcode_in_hierarchy;
 mod error_subclass;
 mod exception_name_mismatch;
 mod explicit_array_initializer;
@@ -102,6 +104,7 @@ mod exposed_static_state;
 mod external_storage;
 mod externalizable_without_no_arg;
 mod facts;
+mod field_hides_inherited_field;
 mod field_naming;
 mod final_proxied_class;
 mod finalize_call;
@@ -238,6 +241,8 @@ mod optional_parameter;
 mod out_of_range_comparison;
 mod out_of_range_date_field;
 mod overridable_call_in_constructor;
+mod override_weaker_access;
+mod override_without_supermethod;
 mod overwritten_entry;
 mod overwritten_increment;
 mod package_naming;
@@ -350,8 +355,10 @@ mod unchecked_optional_get;
 mod unchecked_read_cast;
 mod unclosed_resource;
 mod unconditional_self_call;
+mod undeclared_method_call;
 mod unfinished_test_check;
 mod unhardened_xml_parser;
+mod unimplemented_abstract_method;
 mod unknown_path_variable;
 mod unlock_outside_finally;
 mod unproxied_annotation;
@@ -407,6 +414,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
     rules.extend(regular_expressions());
     rules.extend(local_bugs());
     rules.extend(data_flow());
+    rules.extend(hierarchies());
     rules
 }
 
@@ -857,6 +865,19 @@ fn data_flow() -> Vec<Box<dyn Rule>> {
         Box::new(nullable_dereference::NullableDereference::new()),
         Box::new(lock_held_on_return::LockHeldOnReturn::new()),
         Box::new(resource_open_on_return::ResourceOpenOnReturn::new()),
+    ]
+}
+
+/// Rules of the second phase: class hierarchies and calls across files.
+fn hierarchies() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(unimplemented_abstract_method::UnimplementedAbstractMethod::new()),
+        Box::new(undeclared_method_call::UndeclaredMethodCall::new()),
+        Box::new(override_without_supermethod::OverrideWithoutSupermethod::new()),
+        Box::new(override_weaker_access::OverrideWeakerAccess::new()),
+        Box::new(equals_without_hashcode_in_hierarchy::EqualsWithoutHashcodeInHierarchy::new()),
+        Box::new(clone_without_cloneable::CloneWithoutCloneable::new()),
+        Box::new(field_hides_inherited_field::FieldHidesInheritedField::new()),
     ]
 }
 

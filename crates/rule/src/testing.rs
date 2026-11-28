@@ -125,3 +125,102 @@ pub fn check_variants(pack: &LanguagePack, rule: &dyn Rule, text: &str, variants
         );
     }
 }
+
+/// Runs a rule of the second phase on a project of several files, each checked by the pack
+/// that handles its path, and gives the findings of each file.
+///
+/// # Panics
+///
+/// If the rule is not a rule of the second phase, or no pack handles a path.
+#[must_use]
+pub fn run_project(
+    packs: &[LanguagePack],
+    rule: &dyn Rule,
+    files: &[(&str, &str)],
+) -> Vec<(String, FileReport)> {
+    let project_rule = rule.project().expect("a rule of the second phase");
+    let info = rule.info();
+    let params: BTreeMap<String, tx0_config::ParamValue> =
+        info.params.iter().map(|p| (p.name.clone(), p.default.clone())).collect();
+    let mut summaries = Vec::new();
+    for (path, text) in files {
+        let pack = packs.iter().find(|p| p.handles(path)).expect("a pack for every example file");
+        if let Some(summary) = crate::summarize(pack, path, text) {
+            summaries.push(tx0_project::ProjectFile {
+                path: (*path).into(),
+                summary: std::sync::Arc::new(summary),
+            });
+        }
+    }
+    let Some(family) = summaries.first().map(|f| f.summary.family) else { return Vec::new() };
+    let project = tx0_project::Project::new(family, summaries);
+    let level = if info.level == Level::Off { Level::Warning } else { info.level };
+    let severity = match level {
+        Level::Note => tx0_diagnostics::Severity::Note,
+        Level::Error => tx0_diagnostics::Severity::Error,
+        _ => tx0_diagnostics::Severity::Warning,
+    };
+    let mut out = Vec::new();
+    for (path, text) in files {
+        let Some(file) = project.file_of(path) else { continue };
+        let outcome = tx0_project::check_file(&project, file, &[(project_rule, info, &params)]);
+        let rendered = tx0_project::render(project.summary(file), path, &outcome, |_| Some(severity));
+        let pack = packs.iter().find(|p| p.handles(path)).expect("a pack for every example file");
+        let mut analysis = crate::analyze(pack, &[], path, text);
+        for (finding, line) in rendered {
+            analysis.findings.push(finding);
+            analysis.lines.push(line);
+        }
+        out.push(((*path).to_owned(), crate::finish(analysis, path, TODAY)));
+    }
+    out
+}
+
+/// Checks the findings of a rule of the second phase on annotated example files, as
+/// [`check_example`] does for one file: every line ending in `// want "text"` in any file
+/// must have one finding whose message contains `text`, and no other line any.
+///
+/// # Panics
+///
+/// With a list of every missing, unexpected or mismatched finding.
+pub fn check_project_example(packs: &[LanguagePack], rule: &dyn Rule, files: &[(&str, &str)]) {
+    let reports = run_project(packs, rule, files);
+    let mut problems = String::new();
+    for (path, text) in files {
+        let lines = LineIndex::new(text);
+        let mut wanted: BTreeMap<u32, String> = BTreeMap::new();
+        for (number, line) in text.lines().enumerate() {
+            if let Some((_, rest)) = line.rsplit_once("// want \"") {
+                let expected = rest.strip_suffix('"').expect("a `// want` comment ends with a quote");
+                wanted.insert(u32::try_from(number).unwrap_or(u32::MAX), expected.to_owned());
+            }
+        }
+        let mut found: BTreeMap<u32, Vec<String>> = BTreeMap::new();
+        if let Some((_, report)) = reports.iter().find(|(p, _)| p == path) {
+            for finding in &report.findings {
+                found
+                    .entry(lines.position(text, finding.span.start).line)
+                    .or_default()
+                    .push(finding.message.clone());
+            }
+        }
+        for (line, expected) in &wanted {
+            match found.get(line).map(Vec::as_slice) {
+                Some([message]) if message.contains(expected.as_str()) => {}
+                other => {
+                    let _ = writeln!(
+                        problems,
+                        "{path}:{}: expected one finding with {expected:?}, got {other:?}",
+                        line + 1
+                    );
+                }
+            }
+        }
+        for (line, messages) in &found {
+            if !wanted.contains_key(line) {
+                let _ = writeln!(problems, "{path}:{}: unexpected {messages:?}", line + 1);
+            }
+        }
+    }
+    assert!(problems.is_empty(), "rule {} on its example:\n{problems}", rule.info().id);
+}
