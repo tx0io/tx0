@@ -110,6 +110,58 @@ class Statics {
 }
 ",
             ),
+            // A stub of a JDK type lists only what the project compiles against.
+            (
+                "stub/java/lang/invoke/MethodHandle.java",
+                r"
+package java.lang.invoke;
+
+public abstract class MethodHandle {}
+",
+            ),
+            (
+                "src/app/Handles.java",
+                r"
+package app;
+
+import java.lang.invoke.MethodHandle;
+
+class Handles {
+  Object call(MethodHandle handle) throws Throwable {
+    return handle.invokeExact(1);
+  }
+}
+",
+            ),
+            // With a static import on demand, `Metrics` may be a field of `MetricsInfo`.
+            (
+                "src/app/MetricsInfo.java",
+                r"
+package app;
+
+enum MetricsInfo {
+  Metrics;
+
+  String description() {
+    return name();
+  }
+}
+",
+            ),
+            (
+                "src/app/Metrics.java",
+                r"
+package app;
+
+import static app.MetricsInfo.*;
+
+class Metrics {
+  String label() {
+    return Metrics.description();
+  }
+}
+",
+            ),
         ],
     );
 }
