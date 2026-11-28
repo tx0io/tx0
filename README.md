@@ -28,9 +28,9 @@ them where a fix is safe. Analysis results are cached by the fingerprints of eve
 depend on, so most answers are lookups and a change costs time in proportion to what it
 touches.
 
-**Status:** early. The engine and the Go, Python, JavaScript, TypeScript, Java, C, PHP and
-Rust packs work end to end, in the terminal, in editors and for coding agents, with 1374
-rules so far. Other languages and most rules are still to come. There are no releases yet.
+**Status:** early. The engine and the Go, Python, JavaScript, TypeScript, Java, C, PHP,
+Rust and C# packs work end to end, in the terminal, in editors and for coding agents, with
+1474 rules so far. Other languages and most rules are still to come. There are no releases yet.
 
 <p align="center">
   <picture>
@@ -58,8 +58,8 @@ rules so far. Other languages and most rules are still to come. There are no rel
 - One binary serves the terminal, [editors and coding agents](#editors-and-coding-agents)
   (a language server, a Model Context Protocol server and a post-edit hook), and CI with
   SARIF, JSON and exit codes.
-- Go, Python, JavaScript, TypeScript (with JSX), Java, C, PHP and Rust, each with its own
-  parser in this repository. The rules are listed in [docs/rules.md](docs/rules.md).
+- Go, Python, JavaScript, TypeScript (with JSX), Java, C, PHP, Rust and C#, each with its
+  own parser in this repository. The rules are listed in [docs/rules.md](docs/rules.md).
 - Optional configuration in one `tx0.toml`, with mistakes reported by line.
 
 ## What it looks like
@@ -308,10 +308,10 @@ Each tier includes the ones before it. Without a `tx0.toml`, the `default` tier 
 
 | Tier | Rules | What it adds |
 |---|---|---|
-| `default` | 409 | Bugs with measured precision |
-| `recommended` | +467 | Likely bugs, resource and performance problems |
-| `strict` | +495 | Code that can be written more plainly |
-| `all` | 1374 | Every rule, with 3 that only this tier adds |
+| `default` | 441 | Bugs with measured precision |
+| `recommended` | +511 | Likely bugs, resource and performance problems |
+| `strict` | +519 | Code that can be written more plainly |
+| `all` | 1474 | Every rule, with 3 that only this tier adds |
 
 The rules, their tiers and what each finds are listed in [docs/rules.md](docs/rules.md).
 
@@ -413,6 +413,8 @@ other work; `tx0 --timings ui` prints them for your own trees when it ends.
 | [`tx0-php-rules`](crates/rules-php) | The PHP pack: variables, request input and rules |
 | [`tx0-rust`](crates/lang-rust) | Rust lexer and parser, with the input of the standard macros parsed as expressions |
 | [`tx0-rust-rules`](crates/rules-rust) | The Rust pack: name resolution and rules |
+| [`tx0-csharp`](crates/lang-csharp) | C# lexer and parser |
+| [`tx0-csharp-rules`](crates/rules-csharp) | The C# pack: symbols and rules |
 | [`tx0-python-rules`](crates/rules-python) | The Python pack: parsing, name resolution and rules |
 | [`tx0-ts-rules`](crates/rules-ts) | The JavaScript and TypeScript packs: name resolution and rules |
 | [`tx0-syntax`](crates/syntax) | Lossless syntax trees shared by all languages |

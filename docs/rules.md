@@ -1416,3 +1416,108 @@ finds and why it is precise.
 | `tx0/rust:useless-format` | strict | note | style | `format!` is called with a literal and no arguments |
 | `tx0/rust:wildcard-import` | strict | note | style | a `use` imports every name of a module with `*` |
 | `tx0/rust:zero-index-method` | strict | note | style | `nth(0)` or `get(0)` is called where `next()` or `first()` says it |
+
+## C#
+
+| Rule | Tier | Level | Tags | Finds |
+|---|---|---|---|---|
+| `tx0/csharp:compare-to-sign` | default | warning | bug | the result of `CompareTo` or `Compare` is tested for being exactly 1 or -1 |
+| `tx0/csharp:doubled-unary` | default | warning | bug | a unary operator is applied twice in a row, as in `!!x` or `- -x` |
+| `tx0/csharp:duplicate-condition` | default | warning | bug | a condition of an `if`/`else if` chain repeats an earlier one |
+| `tx0/csharp:ecb-mode` | default | warning | security, cwe-327 | a block cipher is used in ECB mode, which shows patterns of the plaintext |
+| `tx0/csharp:equals-null` | default | warning | bug | `Equals(null)` is called on a value, which is either false or throws |
+| `tx0/csharp:exception-not-thrown` | default | warning | bug | an exception is created and then dropped without being thrown |
+| `tx0/csharp:format-arguments` | default | warning | bug | a composite format string refers to more arguments than are passed, or is malformed |
+| `tx0/csharp:identical-branches` | default | warning | bug | the two branches of an `if` or a conditional expression are the same |
+| `tx0/csharp:identical-operands` | default | warning | bug | both operands of a binary operator are the same expression |
+| `tx0/csharp:ignored-read-count` | default | warning | bug | the number of bytes or characters a `Read` call returns is ignored |
+| `tx0/csharp:ignored-string-result` | default | warning | bug | the result of a string method is ignored, although strings never change |
+| `tx0/csharp:index-at-length` | default | warning | bug | an array or list is indexed with its own length, one past its last element |
+| `tx0/csharp:lambda-unsubscribe` | default | warning | bug | a lambda or anonymous method is removed from an event, which removes nothing |
+| `tx0/csharp:lock-on-new-object` | default | warning | bug | a `lock` takes an object created on the spot, so it excludes nobody |
+| `tx0/csharp:modified-while-iterating` | default | warning | bug | a collection is changed inside a `foreach` over it, which throws on the next step |
+| `tx0/csharp:nan-comparison` | default | warning | bug | a value is compared with `NaN` using `==` or `!=` |
+| `tx0/csharp:negative-size-check` | default | warning | bug | a `Count` or `Length` is tested for being negative, which it never is |
+| `tx0/csharp:null-check-wrong-operator` | default | warning | bug | a value is used on the side of `&&` or `||` where it is known to be null |
+| `tx0/csharp:null-task-returned` | default | warning | bug | a method that returns a task returns `null`, which throws when awaited |
+| `tx0/csharp:overwritten-increment` | default | warning | bug | a variable is assigned its own postfix increment or decrement, as in `i = i++` |
+| `tx0/csharp:recursive-method` | default | error | bug | a method calls itself with the same arguments on every path, which recurses forever |
+| `tx0/csharp:recursive-property` | default | error | bug | a property's accessor reads or assigns the property itself, which recurses until the stack overflows |
+| `tx0/csharp:repeated-order-by` | default | warning | bug | `OrderBy` follows `OrderBy`, which discards the first ordering |
+| `tx0/csharp:rethrow-loses-stack` | default | warning | bug | a caught exception is thrown again with `throw ex;`, which loses its stack trace |
+| `tx0/csharp:self-assignment` | default | warning | bug | a variable, field or property is assigned to itself |
+| `tx0/csharp:shift-range` | default | warning | bug | a shift count is at least the number of bits of the shifted value |
+| `tx0/csharp:short-rsa-key` | default | warning | security, cwe-326 | an RSA or DSA key shorter than 2048 bits is created |
+| `tx0/csharp:stray-semicolon-body` | default | warning | bug | an `if`, `while`, `for` or `foreach` is followed directly by `;`, so its body is empty |
+| `tx0/csharp:thread-static-misuse` | default | warning | bug | a `[ThreadStatic]` field is not static, or has an initializer that runs only once |
+| `tx0/csharp:type-of-type` | default | warning | bug | `GetType()` is called on a `Type`, which gives the type of type objects |
+| `tx0/csharp:unsafe-type-resolver` | default | warning | security, cwe-502 | `JavaScriptSerializer` is given a `SimpleTypeResolver`, which lets the input choose types |
+| `tx0/csharp:wrong-loop-direction` | default | warning | bug | a `for` loop moves its counter away from the bound of its condition |
+| `tx0/csharp:argument-exception-name` | recommended | warning | bug | an argument exception names a parameter that the method does not have |
+| `tx0/csharp:array-to-string` | recommended | warning | bug | `ToString()` is called on an array, which gives its type name and not its elements |
+| `tx0/csharp:async-void` | recommended | warning | bug | an `async` method returns `void`, so its caller cannot await it or see its exceptions |
+| `tx0/csharp:blocking-in-async` | recommended | warning | bug, performance | an `async` method blocks on a task or sleeps instead of awaiting |
+| `tx0/csharp:cast-after-as` | recommended | warning | bug | the result of `as` is used directly, which throws `NullReferenceException` instead of a clear cast error |
+| `tx0/csharp:catch-null-reference` | recommended | warning | smell, cwe-395 | a `NullReferenceException` or `IndexOutOfRangeException` is caught instead of prevented |
+| `tx0/csharp:certificate-validation-disabled` | recommended | error | security, cwe-295 | TLS certificate validation is switched off by a callback that accepts every certificate |
+| `tx0/csharp:class-name-comparison` | recommended | warning | smell | a type is tested by comparing the name of `GetType()` with a string |
+| `tx0/csharp:complex-condition` | recommended | warning | maintainability | a condition combines more `&&` and `||` operators than the configured maximum |
+| `tx0/csharp:cookie-protection-off` | recommended | warning | security, cwe-614 | a cookie is set to be sent without TLS or to be readable by scripts |
+| `tx0/csharp:count-instead-of-any` | recommended | warning | performance | `Count()` is compared with zero where `Any()` would stop at the first element |
+| `tx0/csharp:debug-assert-effect` | recommended | warning | bug | the condition of `Debug.Assert` has an effect, which release builds drop |
+| `tx0/csharp:deep-nesting` | recommended | warning | maintainability | statements are nested deeper than the configured maximum |
+| `tx0/csharp:disposable-not-disposed` | recommended | warning | bug | a stream, reader, writer or connection created in a method is never disposed |
+| `tx0/csharp:dtd-processing-enabled` | recommended | warning | security, cwe-611 | an XML reader is set to process DTDs, which can read files and exhaust memory |
+| `tx0/csharp:empty-block` | recommended | warning | smell | a branch or loop has an empty body without a comment |
+| `tx0/csharp:empty-catch` | recommended | warning | smell, cwe-390 | an exception is caught and ignored without a comment |
+| `tx0/csharp:empty-finalizer` | recommended | warning | performance | a finalizer has an empty body |
+| `tx0/csharp:exposed-static-array` | recommended | warning | smell | a public static readonly array can still have its elements changed by any code |
+| `tx0/csharp:few-key-iterations` | recommended | warning | security, cwe-916 | a key is derived from a password with fewer than 10,000 iterations |
+| `tx0/csharp:hardcoded-credential` | recommended | warning | security, cwe-798 | a password or secret is written in the code as a string literal |
+| `tx0/csharp:high-complexity` | recommended | warning | maintainability | a method has more independent paths than the configured maximum |
+| `tx0/csharp:ignored-linq-result` | recommended | warning | bug | the result of a LINQ query method is ignored, so the query never runs |
+| `tx0/csharp:insecure-deserializer` | recommended | warning | security, cwe-502 | a serializer that can create any type from its input is used |
+| `tx0/csharp:integer-division` | recommended | warning | bug | an integer division is stored in a floating-point variable and loses its fraction |
+| `tx0/csharp:lock-on-weak-identity` | recommended | warning | bug | a `lock` takes an object that other code can lock too: `this`, a type or a string |
+| `tx0/csharp:log-template-arguments` | recommended | warning | bug | a log message template has a different number of placeholders than arguments |
+| `tx0/csharp:long-method` | recommended | warning | maintainability | a method has more lines of code than the configured maximum |
+| `tx0/csharp:long-parameter-list` | recommended | warning | maintainability | a method or constructor has more parameters than the configured maximum |
+| `tx0/csharp:loop-counter-assigned` | recommended | warning | smell | the counter of a `for` loop is also changed inside its body |
+| `tx0/csharp:monitor-without-finally` | recommended | warning | bug | `Monitor.Enter` is called outside a `try` whose `finally` calls `Monitor.Exit` |
+| `tx0/csharp:mutable-static-field` | recommended | warning | smell | a public static field can be changed by any code |
+| `tx0/csharp:new-http-client` | recommended | warning | performance, bug | an `HttpClient` is created for a single use, which can exhaust sockets |
+| `tx0/csharp:reserved-exception-thrown` | recommended | warning | smell | a too general or runtime-reserved exception type is thrown |
+| `tx0/csharp:sql-from-strings` | recommended | warning | security, cwe-89 | SQL text is built by concatenating or interpolating values |
+| `tx0/csharp:thread-abort` | recommended | warning | bug | a thread is aborted, suspended or resumed, which can corrupt state or deadlock |
+| `tx0/csharp:throw-in-finally` | recommended | warning | bug | a `finally` block throws, which replaces any exception already on its way |
+| `tx0/csharp:throwing-finalizer` | recommended | warning | bug | a finalizer throws an exception, which ends the process |
+| `tx0/csharp:type-name-handling` | recommended | warning | security, cwe-502 | Json.NET is set to read type names from the JSON, which lets the input choose types |
+| `tx0/csharp:useless-catch` | recommended | warning | smell | a `catch` clause only rethrows what it caught |
+| `tx0/csharp:virtual-call-in-constructor` | recommended | warning | bug | a constructor calls a virtual or abstract method of its own class |
+| `tx0/csharp:volatile-compound` | recommended | warning | bug | a `volatile` field is updated with `++`, `--` or a compound assignment, which is not atomic |
+| `tx0/csharp:weak-cipher` | recommended | warning | security, cwe-327 | a weak or obsolete cipher, DES, triple DES or RC2, is used |
+| `tx0/csharp:weak-hash` | recommended | warning | security, cwe-328 | a broken hash algorithm, MD5 or SHA-1, is used |
+| `tx0/csharp:bool-literal-comparison` | strict | warning | style | a boolean is compared with `true` or `false` |
+| `tx0/csharp:boolean-ternary` | strict | warning | style | a conditional expression yields `true` and `false`, which is its condition |
+| `tx0/csharp:case-conversion-comparison` | strict | warning | performance | strings are compared after converting both to the same case |
+| `tx0/csharp:collapsible-if` | strict | warning | style | an `if` is the only statement in another `if` without `else`, and both can be merged |
+| `tx0/csharp:command-from-strings` | strict | warning | security, cwe-78 | a process is started with a command line built from strings |
+| `tx0/csharp:empty-array-allocation` | strict | warning | performance | an empty array is allocated where `Array.Empty` would reuse one |
+| `tx0/csharp:empty-interface` | strict | warning | smell | an interface declares no members |
+| `tx0/csharp:flags-enum-values` | strict | warning | bug | a `[Flags]` enum has a member whose value is neither a single bit nor a combination of others |
+| `tx0/csharp:gc-collect` | strict | warning | performance | `GC.Collect` is called explicitly |
+| `tx0/csharp:general-catch` | strict | warning | smell | every exception is caught and not thrown again |
+| `tx0/csharp:goto-statement` | strict | warning | maintainability | `goto` jumps to a label |
+| `tx0/csharp:interpolated-log-message` | strict | warning | performance, smell | a log message is built with string interpolation instead of a template |
+| `tx0/csharp:interpolation-without-holes` | strict | warning | style | an interpolated string has no holes |
+| `tx0/csharp:long-file` | strict | warning | maintainability | a file has more lines of code than the configured maximum |
+| `tx0/csharp:lookup-then-index` | strict | warning | performance | a dictionary is searched with `ContainsKey` and then again with its indexer |
+| `tx0/csharp:many-returns` | strict | warning | maintainability | a method has more `return` statements than the configured maximum |
+| `tx0/csharp:nested-conditional` | strict | warning | maintainability | a conditional expression is nested in another |
+| `tx0/csharp:public-abstract-constructor` | strict | warning | smell | an abstract class has a public constructor, which only subclasses can call |
+| `tx0/csharp:public-field` | strict | warning | maintainability | an instance field of a class is public |
+| `tx0/csharp:setter-ignores-value` | strict | warning | bug | a property's setter never uses `value`, so the assigned value is lost |
+| `tx0/csharp:static-holder-class` | strict | warning | smell | a class has only static members but is not declared `static` |
+| `tx0/csharp:string-concat-in-loop` | strict | warning | performance | a string is built with `+=` inside a loop, which copies it every round |
+| `tx0/csharp:task-comment` | strict | note | maintainability | a comment marks unfinished work with `TODO`, `FIXME` or `HACK` |
+| `tx0/csharp:type-check-then-cast` | strict | warning | performance, style | a value is tested with `is` and then cast to the same type |

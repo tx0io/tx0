@@ -278,6 +278,52 @@ const RUST: Spec = Spec {
     layout: &[],
 };
 
+const CSHARP: Spec = Spec {
+    named_functions: &[
+        "METHOD_DECL",
+        "CONSTRUCTOR_DECL",
+        "DESTRUCTOR_DECL",
+        "OPERATOR_DECL",
+        "CONVERSION_DECL",
+        "LOCAL_FUNCTION",
+    ],
+    anonymous_functions: &["LAMBDA_EXPR", "ANONYMOUS_METHOD"],
+    names_function: &[],
+    decisions: &[
+        "IF_STMT",
+        "WHILE_STMT",
+        "DO_STMT",
+        "FOR_STMT",
+        "FOREACH_STMT",
+        "CASE_LABEL",
+        "SWITCH_ARM",
+        "CATCH_CLAUSE",
+        "CONDITIONAL_EXPR",
+    ],
+    ifs: &["IF_STMT"],
+    cases: &["SWITCH_ARM"],
+    nesting: &[
+        "IF_STMT",
+        "WHILE_STMT",
+        "DO_STMT",
+        "FOR_STMT",
+        "FOREACH_STMT",
+        "SWITCH_SECTION",
+        "SWITCH_ARM",
+        "CATCH_CLAUSE",
+        "CONDITIONAL_EXPR",
+    ],
+    param_lists: &["PARAM_LIST"],
+    params: &["PARAM"],
+    param_groups: &[],
+    bare_params: &["PARAM"],
+    not_params: &["BLOCK", "ARROW_BODY", "TYPE_PARAMS"],
+    not_duplicated: &["USING_DIRECTIVE"],
+    boolean_operators: &["AMP2", "PIPE2", "QUESTION2"],
+    identifiers: &["IDENT"],
+    layout: &[],
+};
+
 fn spec(language: &Language) -> &'static Spec {
     match language.name {
         "go" => &GO,
@@ -286,6 +332,7 @@ fn spec(language: &Language) -> &'static Spec {
         "c" => &C,
         "php" => &PHP,
         "rust" => &RUST,
+        "csharp" => &CSHARP,
         // JavaScript, TypeScript and TSX share their kinds.
         _ => &TS,
     }

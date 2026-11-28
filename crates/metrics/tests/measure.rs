@@ -35,6 +35,11 @@ fn rust(text: &str) -> FileMeasures {
     measure(&(pack.parse)(text.as_bytes()), &pack.symbol)
 }
 
+fn csharp(text: &str) -> FileMeasures {
+    let pack = tx0_csharp_rules::pack();
+    measure(&(pack.parse)(text.as_bytes()), &pack.symbol)
+}
+
 fn summary(f: &Function) -> (&str, u32, u32, u32, u32, u32) {
     (f.name.as_str(), f.line, f.length, f.params, f.complexity, f.nesting)
 }
@@ -205,6 +210,27 @@ impl S {
     );
     let functions: Vec<_> = m.metrics.functions.iter().map(summary).collect();
     assert_eq!(functions, [("S::f", 4, 10, 2, 5, 4)]);
+}
+
+#[test]
+fn csharp_counts_cases_and_arms_without_the_default_and_lambdas_inside_methods() {
+    let m = csharp(
+        "using System;
+
+class C {
+    int M(int a, string b) {
+        if (a > 0 && b != null) {
+        } else if (b == null) {
+        }
+        switch (a) { case 1: break; default: break; }
+        Func<int, int> f = x => x ?? 0;
+        return a switch { 1 => 1, _ => 2 };
+    }
+}
+",
+    );
+    let functions: Vec<_> = m.metrics.functions.iter().map(summary).collect();
+    assert_eq!(functions, [("C.M", 4, 8, 2, 7, 7)]);
 }
 
 #[test]
