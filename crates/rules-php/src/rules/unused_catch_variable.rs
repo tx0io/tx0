@@ -9,7 +9,7 @@ rule! {
     /// matter. For code that runs on PHP 8.
     UnusedCatchVariable,
     "unused-catch-variable",
-    Strict,
+    All,
     Note,
     ["style"],
     "the variable of a `catch` is never used",

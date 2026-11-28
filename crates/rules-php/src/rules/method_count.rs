@@ -13,7 +13,7 @@ impl MethodCount {
     pub(crate) fn new() -> Self {
         Self(info_with(
             "method-count",
-            Tier::Strict,
+            Tier::All,
             &["maintainability"],
             "a class has more methods than the configured maximum",
             &[("max", 30, "the most methods a class may have")],

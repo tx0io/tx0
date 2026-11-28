@@ -12,7 +12,7 @@ impl NestedConditional {
     pub(crate) fn new() -> Self {
         Self(info(
             "nested-conditional",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a conditional expression is nested in another",
