@@ -19,8 +19,9 @@
 //!   history, and the [`Completeness`] flags say what was lost.
 //! - **Split by component.** [`Summary::fingerprint`] hashes only the part of a summary a
 //!   [`Component`] covers, so a caller that reads only nullness is not invalidated when the
-//!   taint behaviour of its callee changes. Traces ([`TraceKey`]) and source positions are
-//!   never part of a fingerprint.
+//!   taint behaviour of its callee changes. Traces ([`TraceKey`]), source positions, call
+//!   sites and the count of unknown calls are never part of a fingerprint: only behaviour
+//!   a caller can observe is.
 //!
 //! Names (fields, types, states, labels, globals) are stable text, never interned ids, so
 //! summaries can be stored and compared across processes.
@@ -390,7 +391,8 @@ pub enum Purity {
 /// How complete a summary is, and what limits were hit.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug, Default)]
 pub struct Completeness {
-    /// Call sites without known targets, saturating.
+    /// Call sites without known targets, saturating. Informational: no component
+    /// fingerprint covers it, since callers cannot observe it.
     pub unknown_calls: u16,
     /// [`Completeness::OPAQUE`] and the `VIA_*` flags.
     pub flags: u16,
@@ -434,7 +436,7 @@ pub enum Component {
     Locks,
     /// Taint transfers, taint atoms and tainted sinks.
     Taint,
-    /// Calls through parameters, exceptions, globals, purity, unknown calls.
+    /// Calls through parameters, exceptions, globals, purity.
     Effects,
 }
 
