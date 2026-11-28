@@ -63,7 +63,7 @@ const USAGE: &str = "usage: cargo xtask policy | cargo xtask docs [--check] | ca
                      cargo xtask bench check [--binary PATH]... [--tier T]... [--runs N] DIR... | \
                      cargo xtask bench rules [--jobs N] [--top N] [--out FILE] [--budget PERCENT] DIR... | \
                      cargo xtask unicode <dir> | \
-                     cargo xtask calibrate fetch|run|sample|record|report [options] | \
+                     cargo xtask calibrate fetch|run|sample|record|report|certainty [options] | \
                      cargo xtask pgo [--target TRIPLE] [--train DIR]...";
 
 /// Builds the `rulecost` binary and runs it with `args`: the cost of each rule on real trees.

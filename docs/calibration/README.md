@@ -144,6 +144,16 @@ the worst project per measure, for all projects and per language;
 [validation.json](validation.json) holds the same for programs such as the website. A
 project's results are reused while neither the binary nor the project changed.
 
+## Certainty
+
+```
+cargo xtask calibrate certainty [--check]
+```
+
+writes [certainty.rs](certainty.rs) from the verdicts: per rule, the findings judged true
+and those judged false or intended. The certainty of a rule's findings is computed from
+this table once a rule has enough verdicts; rerun the command after `record`.
+
 ## Rerunning
 
 The corpus is meant to be rerun whenever a language pack lands or rules change:
@@ -153,6 +163,7 @@ cargo xtask calibrate fetch
 cargo xtask calibrate run --cost
 cargo xtask calibrate sample --candidates --out sheet.tsv   # judge the new rows
 cargo xtask calibrate record sheet.tsv
+cargo xtask calibrate certainty
 cargo xtask calibrate report
 ```
 

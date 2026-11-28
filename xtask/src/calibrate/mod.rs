@@ -7,6 +7,7 @@
 //! cargo xtask calibrate sample [--rule ID]... [--tier T] [--candidates] [-n N] [--seed S] [--out FILE]
 //! cargo xtask calibrate record FILE...
 //! cargo xtask calibrate report [--check]
+//! cargo xtask calibrate certainty [--check] [--out FILE]
 //! cargo xtask calibrate --validate [--count N] [--binary PATH] [--timeout SECONDS]
 //! ```
 //!
@@ -26,6 +27,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+mod certainty;
 mod fetch;
 mod paths;
 mod review;
@@ -54,6 +56,7 @@ pub(crate) fn run(root: &Path, args: &[String]) -> Option<Vec<String>> {
         "sample" => review::sample(root, &corpus, &options),
         "record" => review::record(root, &corpus, &options),
         "report" => stats::report(root, &corpus, &options),
+        "certainty" => certainty::run(root, &options),
         "validate" => validate::run(root, &corpus, &options),
         _ => return None,
     })
