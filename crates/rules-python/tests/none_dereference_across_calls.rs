@@ -131,3 +131,73 @@ class Repo:
 "#,
     );
 }
+
+#[test]
+fn conditions_guards_and_patterns_that_always_match() {
+    example(
+        "none-dereference-across-calls",
+        r#"
+import re
+import sys
+
+
+def lookup(items, key):
+    for item in items:
+        if item.key == key:
+            return item
+    return None
+
+
+def both(items, key, flag):
+    found = lookup(items, key)
+    if flag and found:
+        return found.name
+    return ""
+
+
+def either(items, key):
+    found = lookup(items, key)
+    if not found or found.hidden:
+        return ""
+    return found.name
+
+
+def guarded(items, key):
+    try:
+        return lookup(items, key).name
+    except AttributeError:
+        return ""
+
+
+def attribute(name):
+    module = sys.modules.get(name)
+    if getattr(module, "__file__", None):
+        return module.__file__
+    return None
+
+
+def indent(line):
+    return re.match(r"^([ \t]*)", line).group()
+
+
+def first(items):
+    result = None
+    for item in items:
+        if result is None:
+            result = item
+    return result
+
+
+def first_name(items):
+    return first(items).name
+
+
+def keyword(text, sep=None):
+    return text.split(sep)
+
+
+def caller(text):
+    return keyword(text, sep=None)
+"#,
+    );
+}
