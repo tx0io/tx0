@@ -222,7 +222,10 @@ fn write_record(path: &Path, body: &str) {
 
 /// The record of a check of the whole tree, written straight from its findings.
 fn body_of(checked: &Checked) -> String {
-    let mut body = String::new();
+    // A line is about 250 bytes; reserving them at once spares the copies of a growing
+    // buffer, which for a million findings is a quarter of a gigabyte each time.
+    let mut body = String::with_capacity(checked.all.len() * 256);
+    let mut digits = [0u8; 64];
     let sources = checked.sources();
     let mut index: Option<(&str, Option<Positions<'_>>)> = None;
     for (finding, id) in checked.all.iter().zip(&checked.ids) {
@@ -235,7 +238,7 @@ fn body_of(checked: &Checked) -> String {
             .map_or((0, 0), |positions| positions.line_column(finding.span.start));
         let mut w = Writer::appending(std::mem::take(&mut body));
         w.begin_object()
-            .field("identity", &finding.identity.to_hex())
+            .field("identity", finding.identity.hex_into(&mut digits))
             .field("id", id)
             .field("severity", finding.severity.as_str())
             .field("rule", &finding.rule)
