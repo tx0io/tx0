@@ -43,7 +43,7 @@ fn refreshing_changed_paths_equals_a_full_refresh() {
             git(&["add", "-f", "--", "."]);
         }
 
-        let options = Options { ignore_files: true, threads: 2 };
+        let options = Options { ignore_files: true, threads: 2, relevant: None };
         let mut incremental = Index::default();
         incremental.refresh_with(&root, &probe, options).unwrap();
         let mut scope = Scope::new(&root, options);

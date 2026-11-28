@@ -48,6 +48,26 @@ fn packs() -> Vec<tx0_rule::LanguagePack> {
     packs
 }
 
+/// Whether some pack of this build analyzes the file at `path`. A refresh reads and hashes
+/// only these files; the others are told apart by their metadata, which is what a tree full
+/// of images, archives and generated data would otherwise spend most of a cold check on.
+pub(crate) fn relevant(path: &str) -> bool {
+    /// The extensions of a pack and the paths it leaves alone.
+    type Handled = (&'static [&'static str], fn(&str) -> bool);
+    static HANDLED: std::sync::OnceLock<Vec<Handled>> = std::sync::OnceLock::new();
+    let Some((_, extension)) = path.rsplit_once('.') else { return false };
+    HANDLED
+        .get_or_init(|| packs().iter().map(|pack| (pack.extensions, pack.skips)).collect())
+        .iter()
+        .any(|(extensions, skips)| extensions.contains(&extension) && !skips(path))
+}
+
+/// How the commands walk and refresh a tree: by default, reading only the files that some
+/// pack analyzes (see [`relevant`]).
+pub(crate) fn index_options() -> tx0_index::Options {
+    tx0_index::Options { relevant: Some(relevant), ..tx0_index::Options::default() }
+}
+
 /// What a long-running server keeps of analyses in memory, at most.
 const SERVER_MEMORY: usize = 64 << 20;
 
