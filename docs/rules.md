@@ -591,6 +591,7 @@ finds and why it is precise.
 | `tx0/php:duplicate-array-key` | default | warning | bug | an array literal gives the same key twice |
 | `tx0/php:duplicate-case` | default | warning | bug | a switch or match lists the same value twice |
 | `tx0/php:duplicate-condition` | default | warning | bug | a condition in an if-elseif chain repeats an earlier one |
+| `tx0/php:echo-request-input` | default | error | security, cwe-79 | request input is printed into the page without escaping |
 | `tx0/php:finally-jump` | default | warning | bug | a finally block returns or jumps out, which discards an exception in flight |
 | `tx0/php:format-arguments` | default | warning | bug | a printf-style call has a different number of values than its format string asks for |
 | `tx0/php:identical-branches` | default | warning | bug | every branch of a conditional does the same |
@@ -605,6 +606,7 @@ finds and why it is precise.
 | `tx0/php:removed-function` | default | error | bug | a function is called that current PHP versions no longer have |
 | `tx0/php:self-assignment` | default | warning | bug | a variable is assigned to itself |
 | `tx0/php:sort-result-used` | default | warning | bug | the boolean result of an in-place sort is used as if it were the sorted array |
+| `tx0/php:sql-from-request` | default | error | security, cwe-89 | an SQL query is built from request input |
 | `tx0/php:stray-semicolon-body` | default | warning | bug | an if, elseif, else or foreach has an empty statement as its body |
 | `tx0/php:string-arithmetic` | default | error | bug | a string that is not a number is an operand of `+` |
 | `tx0/php:this-in-static-method` | default | error | bug | `$this` is used in a static method |
@@ -623,7 +625,6 @@ finds and why it is precise.
 | `tx0/php:debug-output` | recommended | warning | security, cwe-489 | debugging output such as `var_dump` or `phpinfo` is printed |
 | `tx0/php:dollar-brace-interpolation` | recommended | warning | maintainability | a string interpolates with the deprecated `${...}` form |
 | `tx0/php:duplicate-import` | recommended | warning | smell | a name is imported twice with `use` |
-| `tx0/php:echo-request-input` | recommended | error | security, cwe-79 | request input is printed into the page without escaping |
 | `tx0/php:empty-block` | recommended | warning | smell | a branch or loop has an empty body |
 | `tx0/php:empty-catch` | recommended | warning | smell | a catch block is empty and says nothing about why |
 | `tx0/php:eval-call` | recommended | warning | security, cwe-95 | a string built at run time is run with `eval` |
@@ -637,7 +638,6 @@ finds and why it is precise.
 | `tx0/php:redundant-boolean-conditional` | recommended | warning | smell | a conditional expression picks between `true` and `false` |
 | `tx0/php:regex-from-request` | recommended | warning | security, cwe-1333 | a regular expression is built from request input |
 | `tx0/php:rethrow-only-catch` | recommended | warning | smell | a catch block only rethrows what it caught |
-| `tx0/php:sql-from-request` | recommended | error | security, cwe-89 | an SQL query is built from request input |
 | `tx0/php:switch-fallthrough` | recommended | warning | bug | a case with statements falls through into the next case |
 | `tx0/php:unused-import` | recommended | warning | smell | a name imported with `use` is never mentioned |
 | `tx0/php:unused-private-method` | recommended | warning | smell | a private method is never called in its class |
