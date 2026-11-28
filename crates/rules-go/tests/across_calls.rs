@@ -79,6 +79,8 @@ fn index_out_of_bounds_across_calls() {
             "find/find.go",
             r#"package find
 
+import "strings"
+
 func index(xs []string, s string) int {
 	for i, x := range xs {
 		if x == s {
@@ -110,6 +112,14 @@ func Use(names []string, values []int) int {
 	b := at(values, len(values)-1)
 	c := atChecked(values, len(values))
 	d := at(values, -1) // want "`at` uses its second argument as an index, and it is negative here"
+	line := names[0]
+	host := line[:strings.Index(line, ":")] // want "the result of `strings.Index` is used as an index here, and it can be -1"
+	if i := strings.IndexByte(line, '/'); i >= 0 {
+		host = line[i:]
+	}
+	at := strings.LastIndex(line, "@")
+	user := line[at+1:]
+	_, _ = host, user
 	m := map[int]int{}
 	_ = m[index(names, "z")]
 	return a + b + c + d

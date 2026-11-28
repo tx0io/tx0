@@ -103,6 +103,45 @@ int unknown(struct node *head)
 }
 
 #[test]
+fn allocators_by_convention() {
+    project(
+        "use-after-free-across-calls",
+        &[(
+            "src/info.c",
+            r#"#include "zmalloc.h"
+struct info { char *name; int seq; };
+
+void info_free(struct info *ai)
+{
+    if (ai->name)
+        zfree(ai->name);
+    zfree(ai);
+}
+
+void zfree(void *ptr)
+{
+    void *real = (char *)ptr - 16;
+    free(real);
+}
+
+void chunk_free(void *ptr)
+{
+    zfree(ptr);
+}
+
+int drop(struct info *ai, char *buf)
+{
+    info_free(ai);
+    chunk_free(buf);
+    int seq = ai->seq; // want "`ai` is used after `info_free` freed it"
+    return seq + buf[0]; // want "`buf` is used after `chunk_free` freed it"
+}
+"#,
+        )],
+    );
+}
+
+#[test]
 fn static_functions_of_the_file_come_first() {
     project(
         "use-after-free-across-calls",

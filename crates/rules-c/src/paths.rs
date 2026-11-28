@@ -239,6 +239,69 @@ const RELEASERS: &[(&str, Resource)] = &[
     ("closedir", Resource::Directory),
 ];
 
+/// Allocators and deallocators that projects and libraries name by convention, as redis's
+/// `zmalloc`, glib's `g_free` or the kernel's `kfree`. Only the analysis of
+/// [`Facts::hypothetical`] knows them: there they stand at the bottom of the wrappers a
+/// project builds on them, whose own definitions are often hidden behind conditional
+/// directives.
+const CONVENTION_ALLOCATORS: &[&str] = &[
+    "zmalloc",
+    "zcalloc",
+    "ztrymalloc",
+    "zstrdup",
+    "sdsnew",
+    "sdsnewlen",
+    "sdsempty",
+    "sdsdup",
+    "xmalloc",
+    "xcalloc",
+    "xzalloc",
+    "xstrdup",
+    "xstrndup",
+    "xmemdupz",
+    "g_malloc",
+    "g_malloc0",
+    "g_strdup",
+    "g_strndup",
+    "av_malloc",
+    "av_mallocz",
+    "av_strdup",
+    "CRYPTO_malloc",
+    "CRYPTO_zalloc",
+    "CRYPTO_strdup",
+    "sqlite3_malloc",
+    "sqlite3_malloc64",
+    "sqlite3_mprintf",
+    "kmalloc",
+    "kzalloc",
+    "kcalloc",
+    "kstrdup",
+    "vmalloc",
+    "vzalloc",
+    "kvmalloc",
+    "kvzalloc",
+    "PyMem_Malloc",
+    "PyMem_RawMalloc",
+];
+
+/// Deallocators by convention, see [`CONVENTION_ALLOCATORS`].
+const CONVENTION_RELEASERS: &[&str] = &[
+    "zfree",
+    "sdsfree",
+    "xfree",
+    "g_free",
+    "av_free",
+    "CRYPTO_free",
+    "curl_free",
+    "sqlite3_free",
+    "kfree",
+    "kvfree",
+    "vfree",
+    "kfree_sensitive",
+    "PyMem_Free",
+    "PyMem_RawFree",
+];
+
 /// Functions known to neither keep nor release their pointer arguments.
 const LEAVE_ALONE: &[&str] = &[
     "memset",
@@ -387,10 +450,17 @@ impl<'b> Facts<'b> {
         for block in &body.blocks {
             for inst in &body.insts[block.range()] {
                 if let Inst::Call(call) = inst
-                    && matches!(call.callee, Callee::Static(_))
+                    && let Callee::Static(sym) = call.callee
                     && facts.models.get(call.site as usize) == Some(&Model::Other)
                 {
-                    facts.models[call.site as usize] = Model::Project;
+                    let name = body.symbol(sym);
+                    facts.models[call.site as usize] = if CONVENTION_RELEASERS.contains(&name) {
+                        Model::Release(Resource::Memory)
+                    } else if CONVENTION_ALLOCATORS.contains(&name) {
+                        Model::Allocate(Resource::Memory)
+                    } else {
+                        Model::Project
+                    };
                 }
             }
         }
@@ -636,6 +706,15 @@ impl<'b> Facts<'b> {
                             }
                             if self.null(d, arg) != Some(true) {
                                 d.set(arg, Tag::Released, payload);
+                            }
+                            // `free(p - HEADER)` gives back the block `p` points into.
+                            if self.hypothetical
+                                && let Some(Inst::Op { op: OpKind::Add | OpKind::Sub, args, .. }) =
+                                    body.def_inst(arg)
+                                && let Some(&base) = body.list(*args).first()
+                                && self.null(d, base) != Some(true)
+                            {
+                                d.set(base, Tag::Released, payload);
                             }
                         }
                         _ if alone => {}

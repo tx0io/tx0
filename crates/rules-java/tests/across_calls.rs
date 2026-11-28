@@ -102,10 +102,17 @@ class Find {
         if (j >= 0) {
             first = names[j];
         }
+        String host = first.substring(0, first.indexOf(':')); // want "the result of `indexOf` is used as an index here, and it can be -1"
+        int slash = first.indexOf('/');
+        if (slash > 0) {
+            host = first.substring(slash);
+        }
+        int at = first.lastIndexOf('@');
+        String user = first.substring(at + 1);
         int a = at(values, values.length); // want "`at` indexes its first argument with its second, which is the length of the array here"
         int b = at(values, values.length - 1);
         int d = at(values, -1); // want "`at` uses its second argument as an index, and it is negative here"
-        return a + b + d + first.length();
+        return a + b + d + first.length() + host.length() + user.length();
     }
 }
 "#,

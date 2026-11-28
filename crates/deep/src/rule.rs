@@ -122,6 +122,9 @@ impl Env for ProjectEnv<'_, '_> {
 pub fn short(key: &str) -> String {
     let strip = |name: &str| name.split('/').next().unwrap_or(name).to_owned();
     let simple = |ty: &str| ty.rsplit(['.', '$']).next().unwrap_or(ty).to_owned();
+    if let Some(model) = key.strip_prefix(crate::record::MINUS_ONE) {
+        return model.to_owned();
+    }
     let parts: Vec<&str> = key.split('|').collect();
     match parts.as_slice() {
         ["P", path, name] if name.contains('.') => (*name).to_owned(),
@@ -171,6 +174,14 @@ fn message(found: &Found) -> (String, String) {
         (EventKind::Leak, _) => (
             format!("the memory `{callee}` allocated for `{name}` is not freed on this path"),
             format!("`{callee}` returns a new allocation on every path that does not return null"),
+        ),
+        (EventKind::DivZero, None) if name.is_empty() => (
+            format!("the result of `{callee}` divides here, and it can be 0"),
+            format!("`{callee}` returns 0 on some path, and nothing here checks the result"),
+        ),
+        (EventKind::OutOfBounds, None) if name.is_empty() => (
+            format!("the result of `{callee}` is used as an index here, and it can be -1"),
+            format!("`{callee}` returns -1 when it finds nothing, and nothing here checks the result"),
         ),
         (EventKind::DivZero, None) => (
             format!("`{name}` divides here, and `{callee}` can return 0"),

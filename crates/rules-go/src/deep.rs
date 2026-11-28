@@ -5,7 +5,9 @@
 //! comes from its declaration: which parameters are integers (`int`, `uint32`, `byte` and
 //! the other predeclared integer types), which are slices, arrays or strings, which an
 //! index reads within bounds or panics, and whether the function has a single integer
-//! result. Function literals have no record.
+//! result. Function literals have no record. The `Index` functions of `strings`, `bytes`
+//! and `slices` return -1 when they find nothing, which slicing or indexing with their
+//! result unchecked turns into a panic.
 
 use tx0_deep::Draft;
 use tx0_deep::values::{self, Named};
@@ -18,6 +20,30 @@ use tx0_taint::Lang;
 const INTEGERS: &[&[u8]] = &[
     b"int", b"int8", b"int16", b"int32", b"int64", b"uint", b"uint8", b"uint16", b"uint32", b"uint64",
     b"uintptr", b"byte", b"rune",
+];
+
+/// Functions of the standard library that return -1 when they find nothing.
+const SENTINELS: &[&str] = &[
+    "strings.Index",
+    "strings.IndexByte",
+    "strings.IndexRune",
+    "strings.IndexAny",
+    "strings.IndexFunc",
+    "strings.LastIndex",
+    "strings.LastIndexByte",
+    "strings.LastIndexAny",
+    "strings.LastIndexFunc",
+    "bytes.Index",
+    "bytes.IndexByte",
+    "bytes.IndexRune",
+    "bytes.IndexAny",
+    "bytes.IndexFunc",
+    "bytes.LastIndex",
+    "bytes.LastIndexByte",
+    "bytes.LastIndexAny",
+    "bytes.LastIndexFunc",
+    "slices.Index",
+    "slices.IndexFunc",
 ];
 
 fn is_integer(ty: SyntaxNode<'_>) -> bool {
@@ -74,6 +100,8 @@ pub(crate) fn draft(func: SyntaxNode<'_>, body: &Body, key: String, lang: &dyn L
         int_return: int_result(func),
         sequence_params: params.iter().map(|t| is_sequence(*t)).collect(),
         all_sequences: false,
+        sentinels: SENTINELS,
+        index_methods: &[],
     };
     let mut draft = Draft::new(key, values::arity(body));
     values::analyze(body, &named, &mut draft);

@@ -29,7 +29,7 @@ use tx0_ir::{
 use tx0_summary::IssueKind;
 
 use crate::draft::Draft;
-use crate::record::{Arg, Cond, EventKind, Fact, Latent, Need};
+use crate::record::{Arg, Cond, EventKind, Fact, Latent, MINUS_ONE, Need};
 
 /// What the analysis needs to know about the language of a body.
 pub trait ValueLang {
@@ -42,6 +42,18 @@ pub trait ValueLang {
     fn indexes_sequence(&self, body: &Body, base: ValueId) -> bool;
     /// How the second phase can find the target of a call, or `None` if it cannot.
     fn target(&self, body: &Body, callee: &Callee, arity: usize) -> Option<String>;
+    /// A library function that returns -1 when it finds nothing, such as Go's
+    /// `strings.Index` or Java's `indexOf`, by the name messages use.
+    fn sentinel(&self, body: &Body, callee: &Callee) -> Option<String> {
+        let _ = (body, callee);
+        None
+    }
+    /// The positions of the arguments of a library call that index its receiver, such as
+    /// those of Java's `substring`, where -1 fails.
+    fn index_args(&self, body: &Body, callee: &Callee) -> &'static [usize] {
+        let _ = (body, callee);
+        &[]
+    }
 }
 
 /// The value a value is a conversion of, followed to its source.
@@ -279,7 +291,13 @@ pub fn analyze(body: &Body, lang: &dyn ValueLang, draft: &mut Draft) {
             });
         for (call, span) in calls {
             let args = body.list(call.args);
-            let Some(target) = lang.target(body, &call.callee, args.len()) else { continue };
+            let target = match lang.sentinel(body, &call.callee) {
+                Some(name) => format!("{MINUS_ONE}{name}"),
+                None => match lang.target(body, &call.callee, args.len()) {
+                    Some(t) => t,
+                    None => continue,
+                },
+            };
             let args: Vec<Arg> = args.iter().map(|&a| arg_of(a)).collect();
             let i = draft.call(call.site, &target, &args, every[id.index()], span);
             if let [dst] = body.list(call.dsts) {
@@ -293,6 +311,20 @@ pub fn analyze(body: &Body, lang: &dyn ValueLang, draft: &mut Draft) {
         for (inst, span) in body.insts_of(id).iter().zip(body.spans_of(id)) {
             divisions(body, inst, *span, must, lang, draft, &param_of, &unguarded, &from_call, &name_of);
             indexes(body, inst, *span, must, lang, draft, &param_of, &unguarded, &from_call, &name_of);
+            if let Inst::Call(call) = inst {
+                let positions = lang.index_args(body, &call.callee);
+                let args = body.list(call.args);
+                for &p in positions {
+                    if let Some(&a) = args.get(p) {
+                        bound(a, *span, must, lang, draft, &param_of, &unguarded, &from_call, &name_of);
+                    }
+                }
+            }
+            if let Inst::Op { op: OpKind::Slice, args, .. } = inst {
+                for &a in body.list(*args).iter().skip(1) {
+                    bound(a, *span, must, lang, draft, &param_of, &unguarded, &from_call, &name_of);
+                }
+            }
         }
         if lang.int_return()
             && let Terminator::Return(values) = &body.block(id).term
@@ -329,6 +361,33 @@ fn divisions(
     } else if let Some(site) = from_call(*divisor) {
         let name = name_of(*divisor).unwrap_or_default();
         draft.event(EventKind::DivZero, vec![Need::Returns { site, value: 0 }], &name, span);
+    }
+}
+
+/// A bound of a slice or an index argument of a library call: -1 fails there, the length
+/// does not.
+#[allow(clippy::too_many_arguments, reason = "the shared views of the body")]
+fn bound(
+    value: ValueId,
+    span: Span,
+    must: bool,
+    lang: &dyn ValueLang,
+    draft: &mut Draft,
+    param_of: &dyn Fn(ValueId) -> Option<u16>,
+    unguarded: &dyn Fn(ValueId) -> bool,
+    from_call: &dyn Fn(ValueId) -> Option<u16>,
+    name_of: &dyn Fn(ValueId) -> Option<String>,
+) {
+    if !unguarded(value) {
+        return;
+    }
+    if let Some(i) = param_of(value) {
+        if must && lang.int_param(usize::from(i)) {
+            draft.latent(Latent { kind: IssueKind::OutOfBounds, when: Cond::Negative(i) });
+        }
+    } else if let Some(site) = from_call(value) {
+        let name = name_of(value).unwrap_or_default();
+        draft.event(EventKind::OutOfBounds, vec![Need::Returns { site, value: -1 }], &name, span);
     }
 }
 
@@ -379,6 +438,11 @@ pub struct Named<'l> {
     pub sequence_params: Vec<bool>,
     /// Every index of the language reads an array, as in Java.
     pub all_sequences: bool,
+    /// Library functions (static names) and methods (selectors) that return -1 when they
+    /// find nothing.
+    pub sentinels: &'static [&'static str],
+    /// Methods, by selector, with the positions of their arguments that index the receiver.
+    pub index_methods: &'static [(&'static str, &'static [usize])],
 }
 
 impl std::fmt::Debug for Named<'_> {
@@ -448,5 +512,25 @@ impl ValueLang for Named<'_> {
             }
             Callee::Value(_) | Callee::Unknown(_) => None,
         }
+    }
+
+    fn sentinel(&self, body: &Body, callee: &Callee) -> Option<String> {
+        match *callee {
+            Callee::Static(sym) => {
+                let name = body.symbol(sym);
+                self.sentinels.contains(&name).then(|| name.to_owned())
+            }
+            Callee::Virtual { selector, .. } => {
+                let name = body.symbol(selector);
+                self.sentinels.contains(&name).then(|| name.to_owned())
+            }
+            Callee::Value(_) | Callee::Unknown(_) => None,
+        }
+    }
+
+    fn index_args(&self, body: &Body, callee: &Callee) -> &'static [usize] {
+        let Callee::Virtual { selector, .. } = *callee else { return &[] };
+        let name = body.symbol(selector);
+        self.index_methods.iter().find(|(m, _)| *m == name).map_or(&[], |(_, p)| p)
     }
 }

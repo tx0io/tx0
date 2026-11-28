@@ -22,6 +22,8 @@ tx0-syntax.workspace = true
 tx0-taint.workspace = true
 
 [dev-dependencies]
+tx0-interproc.workspace = true
+tx0-summary.workspace = true
 tx0-testkit.workspace = true
 
 [lints]
