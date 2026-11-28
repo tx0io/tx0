@@ -10,17 +10,18 @@
 use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::io;
+use std::panic::{self, AssertUnwindSafe};
 use std::path::Path;
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 use std::thread;
 
-use tx0_config::{Catalog, Config, Effective, ParamValue, resolve};
+use tx0_config::{Catalog, Config, Effective, ParamValue, resolve, resolve_key};
 use tx0_diagnostics::Finding;
 use tx0_diagnostics::suppress::Date;
 use tx0_fingerprint::{Fingerprint, StableHasher};
 use tx0_index::Entry;
-use tx0_rule::{Analysis, FileReport, LanguagePack, Rule, analyze, finish};
+use tx0_rule::{Analysis, FileReport, LanguagePack, Rule, analyze_in, finish};
 use tx0_store::SegmentStore;
 
 mod encode;
@@ -31,11 +32,34 @@ mod tests;
 #[derive(Debug)]
 pub struct Checker {
     packs: Vec<LanguagePack>,
+    /// For each pack, its rules by id, as positions in its list.
+    rule_index: Vec<HashMap<String, usize>>,
     catalog: Catalog,
+    /// For each pack, a catalog of its own rules and every preset. Only the rules of a file's
+    /// own pack can run on it, so the configuration is decided for those alone.
+    pack_catalogs: Vec<Catalog>,
     /// Analyses of this process, by cache key. A long-running server checks the same files
     /// again and again; this spares it reading and decoding them from the store each time.
     memory: Mutex<HashMap<Fingerprint, Analysis>>,
 }
+
+/// The rules of a pack that run on a file, by their position in the pack, with their
+/// configuration and their part of the cache key.
+struct Selection {
+    rules: Vec<(usize, Effective)>,
+    key: Fingerprint,
+}
+
+impl Selection {
+    fn rules<'p>(&'p self, pack: &'p LanguagePack) -> Vec<(&'p dyn Rule, &'p Effective)> {
+        self.rules.iter().map(|(i, e)| (pack.rules[*i].as_ref(), e)).collect()
+    }
+}
+
+/// The selections of one check: for each pack, by the parts of the configuration that apply
+/// to a path, as [`resolve_key`] gives them. Most files of a project share these, so each
+/// selection is made once per check rather than once per file.
+type Selections = Vec<Mutex<HashMap<Vec<bool>, Arc<Selection>>>>;
 
 /// Analyses kept in memory before the memory starts over.
 const MEMORY_LIMIT: usize = 200_000;
@@ -68,6 +92,9 @@ pub struct Report {
     pub unreadable: Vec<String>,
     /// Files with syntax errors, whose findings may be incomplete.
     pub with_syntax_errors: Vec<String>,
+    /// For each checked file, the fingerprint of the content its findings were made from.
+    /// The file may have changed since; spans apply only to a text with this fingerprint.
+    pub contents: BTreeMap<String, Fingerprint>,
 }
 
 struct FileOutcome {
@@ -75,6 +102,8 @@ struct FileOutcome {
     cached: bool,
     unreadable: bool,
     analysis: Option<Analysis>,
+    /// The fingerprint of the content that was analysed.
+    content: Fingerprint,
 }
 
 impl Checker {
@@ -86,7 +115,24 @@ impl Checker {
                 catalog.add_rule(rule.info().clone());
             }
         }
-        Self { packs, catalog, memory: Mutex::new(HashMap::new()) }
+        let rule_index = packs
+            .iter()
+            .map(|pack| pack.rules.iter().enumerate().map(|(i, rule)| (rule.info().id.clone(), i)).collect())
+            .collect();
+        let pack_catalogs = packs
+            .iter()
+            .map(|pack| {
+                let mut own = Catalog::new();
+                for rule in &pack.rules {
+                    own.add_rule(rule.info().clone());
+                }
+                for preset in catalog.presets() {
+                    own.add_preset(preset.clone());
+                }
+                own
+            })
+            .collect();
+        Self { packs, rule_index, catalog, pack_catalogs, memory: Mutex::new(HashMap::new()) }
     }
 
     #[must_use]
@@ -111,7 +157,9 @@ impl Checker {
     /// that cannot be read or written only makes the check slower.
     pub fn check(&self, request: &Request<'_>) -> io::Result<Report> {
         let next = AtomicUsize::new(0);
+        let projects = ProjectFiles::default();
         let threads = request.threads.clamp(1, request.files.len().max(1));
+        let selections: Selections = self.packs.iter().map(|_| Mutex::default()).collect();
         let parts: Vec<io::Result<Vec<(usize, FileOutcome)>>> = thread::scope(|scope| {
             let handles: Vec<_> = (0..threads)
                 .map(|_| {
@@ -120,7 +168,7 @@ impl Checker {
                         loop {
                             let i = next.fetch_add(1, Ordering::Relaxed);
                             let Some(entry) = request.files.get(i) else { return Ok(done) };
-                            if let Some(outcome) = self.check_one(request, entry)? {
+                            if let Some(outcome) = self.check_one(request, &selections, entry, &projects)? {
                                 done.push((i, outcome));
                             }
                         }
@@ -144,6 +192,7 @@ impl Checker {
             let Some(analysis) = outcome.analysis else { continue };
             report.checked += 1;
             report.cached += usize::from(outcome.cached);
+            report.contents.insert(outcome.path.clone(), outcome.content);
             if analysis.syntax_errors > 0 {
                 report.with_syntax_errors.push(outcome.path.clone());
             }
@@ -163,21 +212,43 @@ impl Checker {
     /// of a file are checked.
     #[must_use]
     pub fn check_text(&self, request: &Request<'_>, path: &str, text: &str) -> Option<FileReport> {
-        let pack = self.packs.iter().find(|p| p.handles(path))?;
-        let effective = resolve(&self.catalog, request.config, path);
-        let rules = rules_of(pack, &effective);
+        let at = self.packs.iter().position(|p| p.handles(path))?;
+        let pack = &self.packs[at];
+        let selection = self.select(request.config, at, path);
+        let rules = selection.rules(pack);
         if rules.is_empty() {
             return None;
         }
-        let mut content = StableHasher::new(tx0_index::CONTENT_DOMAIN);
-        content.write_raw(text.as_bytes());
-        let key = cache_key(request, pack, path, content.finish(), &rules);
+        let facts = project_facts(request.root, path, &rules);
+        let key = cache_key(request, pack, path, content_fingerprint(text.as_bytes()), selection.key, &facts);
         let analysis = self.cached(request, key).unwrap_or_else(|| {
-            let analysis = analyze(pack, &rules, path, text);
+            let analysis = analyze_guarded(pack, &rules, path, text, &facts);
             self.store(request, key, &analysis);
             analysis
         });
         Some(finish(analysis, path, request.today))
+    }
+
+    /// The rules of the pack at `at` that run on `path`. Only the rules of a file's own pack
+    /// can run on it, so the configuration is decided for those alone.
+    fn select(&self, config: &Config, at: usize, path: &str) -> Selection {
+        let (pack, index) = (&self.packs[at], &self.rule_index[at]);
+        let rules: Vec<(usize, Effective)> = resolve(&self.pack_catalogs[at], config, path)
+            .into_iter()
+            .filter_map(|e| index.get(&e.rule).map(|&i| (i, e)))
+            .collect();
+        let key = rules_key(&rules.iter().map(|(i, e)| (pack.rules[*i].as_ref(), e)).collect::<Vec<_>>());
+        Selection { rules, key }
+    }
+
+    /// [`Checker::select`], made once per check for the paths that share a key.
+    fn selection(&self, selections: &Selections, config: &Config, at: usize, path: &str) -> Arc<Selection> {
+        let key = resolve_key(config, path);
+        if let Some(known) = selections[at].lock().expect("selections lock").get(&key) {
+            return Arc::clone(known);
+        }
+        let selection = Arc::new(self.select(config, at, path));
+        Arc::clone(selections[at].lock().expect("selections lock").entry(key).or_insert(selection))
     }
 
     /// An analysis from memory or from the store.
@@ -201,20 +272,29 @@ impl Checker {
         }
     }
 
-    fn check_one(&self, request: &Request<'_>, entry: &Entry) -> io::Result<Option<FileOutcome>> {
-        let Some(pack) = self.packs.iter().find(|p| p.handles(&entry.path)) else { return Ok(None) };
-        let effective = resolve(&self.catalog, request.config, &entry.path);
-        let rules = rules_of(pack, &effective);
+    fn check_one(
+        &self,
+        request: &Request<'_>,
+        selections: &Selections,
+        entry: &Entry,
+        projects: &ProjectFiles,
+    ) -> io::Result<Option<FileOutcome>> {
+        let Some(at) = self.packs.iter().position(|p| p.handles(&entry.path)) else { return Ok(None) };
+        let pack = &self.packs[at];
+        let selection = self.selection(selections, request.config, at, &entry.path);
+        let rules = selection.rules(pack);
         if rules.is_empty() {
             return Ok(None);
         }
-        let key = cache_key(request, pack, &entry.path, entry.content, &rules);
+        let facts = projects.facts(request.root, &entry.path, &rules);
+        let key = cache_key(request, pack, &entry.path, entry.content, selection.key, &facts);
         if let Some(analysis) = self.cached(request, key) {
             return Ok(Some(FileOutcome {
                 path: entry.path.clone(),
                 cached: true,
                 unreadable: false,
                 analysis: Some(analysis),
+                content: entry.content,
             }));
         }
         let bytes = match fs::read(request.root.join(&entry.path)) {
@@ -223,21 +303,37 @@ impl Checker {
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
             Err(error) => return Err(error),
         };
+        // The file may have changed since the index was refreshed. The analysis is stored
+        // under the content it was made from, never under the fingerprint in the index.
+        let content = content_fingerprint(&bytes);
         let Ok(text) = String::from_utf8(bytes) else {
             return Ok(Some(FileOutcome {
                 path: entry.path.clone(),
                 cached: false,
                 unreadable: true,
                 analysis: None,
+                content,
             }));
         };
-        let analysis = analyze(pack, &rules, &entry.path, &text);
+        let key = if content == entry.content {
+            key
+        } else {
+            cache_key(request, pack, &entry.path, content, selection.key, &facts)
+        };
+        // The measures of the file come from the same parse and are cached beside the analysis.
+        let (analysis, measures) = analyze_guarded_measured(pack, &rules, &entry.path, &text, &facts);
         self.store(request, key, &analysis);
+        if let (Some(cache), Some(measures)) = (request.cache, measures) {
+            for (key, bytes) in tx0_metrics::cache::entries(pack.language, &content, &measures) {
+                let _ = cache.insert(key, &bytes);
+            }
+        }
         Ok(Some(FileOutcome {
             path: entry.path.clone(),
             cached: false,
             unreadable: false,
             analysis: Some(analysis),
+            content,
         }))
     }
 }
@@ -254,13 +350,59 @@ impl Checker {
     }
 }
 
+/// [`analyze_in`], with a panic outside the rules, which [`analyze_in`] catches itself, as
+/// in a parser, reported as a finding of the file instead of ending the check.
+fn analyze_guarded(
+    pack: &LanguagePack,
+    rules: &[(&dyn Rule, &Effective)],
+    path: &str,
+    text: &str,
+    facts: &[Option<String>],
+) -> Analysis {
+    panic::catch_unwind(AssertUnwindSafe(|| analyze_in(pack, rules, path, text, facts))).unwrap_or_else(
+        |payload| Analysis {
+            findings: vec![tx0_rule::failure(path, "the analysis", &*payload)],
+            lines: vec![0],
+            ..Analysis::default()
+        },
+    )
+}
+
+/// [`analyze_guarded`], with the measures of the file from the same parse.
+fn analyze_guarded_measured(
+    pack: &LanguagePack,
+    rules: &[(&dyn Rule, &Effective)],
+    path: &str,
+    text: &str,
+    facts: &[Option<String>],
+) -> (Analysis, Option<tx0_metrics::FileMeasures>) {
+    panic::catch_unwind(AssertUnwindSafe(|| tx0_rule::analyze_measured(pack, rules, path, text, facts)))
+        .unwrap_or_else(|payload| {
+            let failed = Analysis {
+                findings: vec![tx0_rule::failure(path, "the analysis", &*payload)],
+                lines: vec![0],
+                ..Analysis::default()
+            };
+            (failed, None)
+        })
+}
+
+/// The fingerprint of a file's content, as the index takes it.
+#[must_use]
+pub fn content_fingerprint(bytes: &[u8]) -> Fingerprint {
+    let mut hasher = StableHasher::new(tx0_index::CONTENT_DOMAIN);
+    hasher.write_raw(bytes);
+    hasher.finish()
+}
+
 /// Everything the analysis of one file depends on.
 fn cache_key(
     request: &Request<'_>,
     pack: &LanguagePack,
     path: &str,
     content: Fingerprint,
-    rules: &[(&dyn Rule, &Effective)],
+    rules: Fingerprint,
+    facts: &[Option<String>],
 ) -> Fingerprint {
     let mut hasher = StableHasher::new(encode::DOMAIN);
     hasher.write(request.tool_version);
@@ -268,6 +410,20 @@ fn cache_key(
     hasher.write(&pack.language.version);
     hasher.write(path);
     hasher.write(&content);
+    hasher.write(&rules);
+    hasher.write(&facts.len());
+    for fact in facts {
+        match fact {
+            Some(fact) => hasher.write(&(1u8, fact)),
+            None => hasher.write(&0u8),
+        }
+    }
+    hasher.finish()
+}
+
+/// The rules that run and their configuration, as part of a cache key.
+fn rules_key(rules: &[(&dyn Rule, &Effective)]) -> Fingerprint {
+    let mut hasher = StableHasher::new(encode::DOMAIN);
     hasher.write(&rules.len());
     for (rule, effective) in rules {
         hasher.write(effective.rule.as_str());
@@ -287,13 +443,49 @@ fn cache_key(
     hasher.finish()
 }
 
-/// The rules of `pack` that the configuration enables for a file.
-fn rules_of<'p, 'e>(
-    pack: &'p LanguagePack,
-    effective: &'e [Effective],
-) -> Vec<(&'p dyn Rule, &'e Effective)> {
-    // Looked up by id rather than by scanning the pack for each rule, which costs the square of
-    // the number of rules on every file.
-    let by_id: BTreeMap<&str, &Effective> = effective.iter().map(|e| (e.rule.as_str(), e)).collect();
-    pack.rules.iter().filter_map(|r| by_id.get(r.info().id.as_str()).map(|e| (r.as_ref(), *e))).collect()
+/// The fact of each rule's project file for the file `path` of the tree under `root`, in
+/// the order of the rules. It is read from the nearest file of that name in the directory
+/// of the file or one above it, up to `root`, and is `None` for rules without a project
+/// file and where there is no such file.
+#[must_use]
+pub fn project_facts(root: &Path, path: &str, rules: &[(&dyn Rule, &Effective)]) -> Vec<Option<String>> {
+    ProjectFiles::default().facts(root, path, rules)
+}
+
+/// The project files found during one check, by directory, so that each is read once.
+#[derive(Default)]
+struct ProjectFiles {
+    /// The content of the nearest file of a name, by directory relative to the root.
+    found: Mutex<HashMap<ProjectKey, Option<Arc<str>>>>,
+}
+
+/// A directory relative to the root, and the name of a project file.
+type ProjectKey = (String, &'static str);
+
+impl ProjectFiles {
+    fn facts(&self, root: &Path, path: &str, rules: &[(&dyn Rule, &Effective)]) -> Vec<Option<String>> {
+        let directory = path.rsplit_once('/').map_or("", |(directory, _)| directory);
+        rules
+            .iter()
+            .map(|(rule, _)| {
+                let file = rule.project_file()?;
+                self.content(root, directory, file.name).map(|content| (file.fact)(&content))
+            })
+            .collect()
+    }
+
+    /// The content of the file `name` in `directory` or the nearest directory above it.
+    fn content(&self, root: &Path, directory: &str, name: &'static str) -> Option<Arc<str>> {
+        let key = (directory.to_owned(), name);
+        if let Some(known) = self.found.lock().expect("project files lock").get(&key) {
+            return known.clone();
+        }
+        let found = match fs::read_to_string(root.join(directory).join(name)) {
+            Ok(text) => Some(Arc::from(text)),
+            Err(_) if directory.is_empty() => None,
+            Err(_) => self.content(root, directory.rsplit_once('/').map_or("", |(parent, _)| parent), name),
+        };
+        self.found.lock().expect("project files lock").insert(key, found.clone());
+        found
+    }
 }

@@ -10,15 +10,21 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 mod agents;
+mod atomic;
 mod changes;
 mod check;
+mod coverage;
 mod explain;
 mod fix;
+mod gate;
 mod last;
 pub mod lsp;
 pub mod mcp;
+mod newcode;
+mod quality;
 mod report;
 mod suppress;
+mod ui;
 
 use tx0_diagnostics::suppress::Date;
 use tx0_fingerprint::Fingerprint;
@@ -51,6 +57,24 @@ commands:
   suppress ID --reason TEXT [--until YYYY-MM-DD]
                          write a suppression comment for a finding, in the syntax of its
                          file, and check that it suppresses only that finding
+  metrics [PATH...]      lines, comments, complexity, nesting, length and parameters of
+                         files and functions, with totals, and duplicated code
+    --format F           human (default) or json
+    --top N              list the N functions that rank highest (default 10)
+    --sort S             rank by complexity (default), nesting, length or params
+    --files              list every file (human format)
+  gate [PATH]            evaluate the conditions of [gate] in tx0.toml on new code and on
+                         the whole tree: findings, duplication, complexity, coverage
+    --changed, --since REV
+                         new code is what changed since REV, such as origin/main
+    --coverage FILE      a coverage report; may be repeated
+    --format F           human (default), agent or json
+  coverage               line coverage from lcov, Cobertura or JaCoCo reports
+    --coverage FILE      a report; may be repeated; by default [coverage] reports
+    --changed, --since REV
+                         also the coverage of the lines changed since REV
+    --format F           human (default) or json
+    --top N              list the N files with the most lines not run (default 10)
   explain RULE|ID        what a rule finds and how to configure and suppress it; for the id
                          of a finding, also the finding and its fix
   explain RULE FILE [ROOT]
@@ -70,6 +94,9 @@ commands:
                          show the fingerprints of PATH and its directories
   diff A B               list the files that differ between two directories
   watch [PATH]           keep the index of PATH current and show changes as they happen
+  ui [PATH...]           browse the findings in the terminal and act on them; they follow
+                         the files as they change (`tx0 ui --help` lists the keys)
+    --tier T             use tier T instead of the one in tx0.toml
   lsp [PATH]             run a language server that shows findings in the editor as you type
   mcp [PATH]             serve tools for coding agents over stdio (Model Context Protocol)
   help                   show this text
@@ -158,6 +185,9 @@ pub fn run(args: &[String], context: &Context, out: &mut dyn Write) -> Result<()
             let target = Target::find(&paths(&rest)?, root)?;
             check::run(&target, &options, &context, out)
         }
+        ["metrics", rest @ ..] => quality::metrics(rest, &context, out),
+        ["coverage", rest @ ..] => coverage::run(rest, &context, out),
+        ["gate", rest @ ..] => gate::run(rest, &context, out),
         ["fix", rest @ ..] => {
             let mut rest = rest.to_vec();
             let options = fix::Options {
@@ -169,19 +199,7 @@ pub fn run(args: &[String], context: &Context, out: &mut dyn Write) -> Result<()
             let root = take_text(&mut rest, "--root")?;
             fix::run(&Target::find(&paths(&rest)?, root)?, &options, &context, out)
         }
-        ["suppress", rest @ ..] => {
-            let mut rest = rest.to_vec();
-            let reason = take_text(&mut rest, "--reason")?
-                .ok_or_else(|| Error::Usage("suppress needs --reason with the reason for it".into()))?;
-            let until = take_text(&mut rest, "--until")?;
-            let root = take_text(&mut rest, "--root")?;
-            let ids = paths(&rest)?;
-            let [id] = ids.as_slice() else {
-                return Err(Error::Usage("suppress needs the id of one finding".into()));
-            };
-            let target = Target::find(&[], root)?;
-            suppress::run(&target, id, reason, until, &context, out)
-        }
+        ["suppress", rest @ ..] => suppress_command(rest, &context, out),
         ["explain", rest @ ..] => {
             let mut rest = rest.to_vec();
             let root = take_text(&mut rest, "--root")?;
@@ -233,11 +251,45 @@ pub fn run(args: &[String], context: &Context, out: &mut dyn Write) -> Result<()
             tree(&one_path(&rest)?, depth, &context, out)
         }
         ["diff", a, b] => diff(Path::new(a), Path::new(b), &context, out),
+        ["ui", rest @ ..] if rest.iter().any(|a| matches!(*a, "--help" | "-h")) => {
+            write(out.write_all(ui::HELP.as_bytes()))
+        }
+        ["ui", rest @ ..] => ui_command(rest, &context),
         ["watch", rest @ ..] => watch(&one_path(rest)?, &context, out, None),
         ["lsp", rest @ ..] => lsp::serve(&canonical(&one_path(rest)?)?, &context, io::stdin().lock(), out),
-        ["mcp", rest @ ..] => mcp::serve(&one_path(rest)?, &context, io::stdin().lock(), out),
+        ["mcp", rest @ ..] => mcp::serve(&mcp_root(rest)?, &context, io::stdin().lock(), out),
         [command, ..] => Err(Error::Usage(format!("unknown command or arguments: {command}"))),
     }
+}
+
+/// `tx0 suppress ID --reason TEXT [--until DATE] [--root DIR]`.
+fn suppress_command(rest: &[&str], context: &Context, out: &mut dyn Write) -> Result<(), Error> {
+    let mut rest = rest.to_vec();
+    let reason = take_text(&mut rest, "--reason")?
+        .ok_or_else(|| Error::Usage("suppress needs --reason with the reason for it".into()))?;
+    let until = take_text(&mut rest, "--until")?;
+    let root = take_text(&mut rest, "--root")?;
+    let ids = paths(&rest)?;
+    let [id] = ids.as_slice() else {
+        return Err(Error::Usage("suppress needs the id of one finding".into()));
+    };
+    let target = Target::find(&[], root)?;
+    suppress::run(&target, id, reason, until, context, out)
+}
+
+/// `tx0 ui` with its options.
+fn ui_command(rest: &[&str], context: &Context) -> Result<(), Error> {
+    let mut rest = rest.to_vec();
+    let tier = take_text(&mut rest, "--tier")?
+        .map(|name| {
+            tx0_config::Tier::parse(name).ok_or_else(|| {
+                Error::Usage(format!("unknown tier `{name}`, expected default, recommended, strict or all"))
+            })
+        })
+        .transpose()?;
+    let root = take_text(&mut rest, "--root")?;
+    let target = Target::find(&paths(&rest)?, root)?;
+    ui::run(&target, &ui::Options { tier }, context)
 }
 
 pub(crate) fn take_flag(args: &mut Vec<&str>, flag: &str) -> bool {
@@ -256,7 +308,7 @@ pub(crate) fn take_text<'a>(args: &mut Vec<&'a str>, name: &str) -> Result<Optio
 }
 
 /// Every value of an option that may be given more than once.
-fn take_all<'a>(args: &mut Vec<&'a str>, name: &str) -> Result<Vec<&'a str>, Error> {
+pub(crate) fn take_all<'a>(args: &mut Vec<&'a str>, name: &str) -> Result<Vec<&'a str>, Error> {
     let mut values = Vec::new();
     while let Some(value) = take_text(args, name)? {
         values.push(value);
@@ -282,6 +334,25 @@ fn paths<'a>(args: &[&'a str]) -> Result<Vec<&'a str>, Error> {
         return Err(Error::Usage(format!("unknown option `{option}`")));
     }
     Ok(args.to_vec())
+}
+
+/// The root of `tx0 mcp`: the path given, else found from the current directory as for the
+/// other commands, so that the tools use the same configuration as the CLI and the hook.
+/// Clients do not promise a current directory, and some start servers in `/` or the home
+/// directory, where a check would walk everything; those are refused.
+fn mcp_root(args: &[&str]) -> Result<PathBuf, Error> {
+    if !paths(args)?.is_empty() {
+        return one_path(args);
+    }
+    let root = Target::find(&[], None)?.root;
+    let home = std::env::var_os("HOME").and_then(|home| fs::canonicalize(home).ok());
+    if root.parent().is_none() || home.as_deref() == Some(root.as_path()) {
+        return Err(Error::Invalid(format!(
+            "{} is not a project; start `tx0 mcp /path/to/project`, or start it in the project",
+            root.display()
+        )));
+    }
+    Ok(root)
 }
 
 /// The one optional path of a command.
@@ -372,24 +443,45 @@ pub(crate) struct State {
 impl State {
     pub(crate) fn for_root(root: &Path, context: &Context) -> Result<Self, Error> {
         let key = Fingerprint::of("tx0 cli root v1", &root.to_string_lossy().into_owned());
-        let dir = context.cache.join("roots").join(&key.to_hex()[..20]);
-        fs::create_dir_all(&dir).map_err(|e| Error::Io(dir.clone(), e))?;
+        let name = &key.to_hex()[..20];
+        // Sandboxes of coding agents and read-only home directories in CI often allow
+        // writing only the workspace and the temporary directory. The state is a cache, so
+        // it moves there rather than failing the command.
+        let primary = context.cache.join("roots").join(name);
+        let dir = match writable(&primary, "clock") {
+            Ok(()) => primary,
+            Err(error) => {
+                let user = std::env::var("USER").or_else(|_| std::env::var("USERNAME")).unwrap_or_default();
+                let fallback = std::env::temp_dir().join(format!("tx0-{user}")).join("roots").join(name);
+                writable(&fallback, "clock").map_err(|_| Error::Io(primary, error))?;
+                fallback
+            }
+        };
         let git = root.join(".git");
-        let probe =
-            if same_device(root, &dir) || !git.is_dir() { dir.join("clock") } else { git.join("tx0-clock") };
+        let probe = if same_device(root, &dir) || !git.is_dir() || writable(&git, "tx0-clock").is_err() {
+            dir.join("clock")
+        } else {
+            git.join("tx0-clock")
+        };
         Ok(Self { index: dir.join("index"), last: dir.join("last"), probe })
     }
 
-    fn load(&self) -> Index {
+    pub(crate) fn load(&self) -> Index {
         fs::read(&self.index).ok().and_then(|bytes| Index::decode(&bytes).ok()).unwrap_or_default()
     }
 
-    fn save(&self, index: &Index) -> Result<(), Error> {
-        let temp = self.index.with_extension("new");
-        fs::write(&temp, index.encode())
-            .and_then(|()| fs::rename(&temp, &self.index))
-            .map_err(|e| Error::Io(self.index.clone(), e))
+    /// Writes the index through a file of its own, so processes saving at once do not take
+    /// each other's files away.
+    pub(crate) fn save(&self, index: &Index) -> Result<(), Error> {
+        atomic::replace(&self.index, &index.encode(), false).map_err(|e| Error::Io(self.index.clone(), e))
     }
+}
+
+/// Whether the file `name` can be written in `dir`, which is created if need be. The file
+/// is opened to append, so neither its content nor its time changes.
+fn writable(dir: &Path, name: &str) -> io::Result<()> {
+    fs::create_dir_all(dir)?;
+    fs::OpenOptions::new().create(true).append(true).open(dir.join(name)).map(drop)
 }
 
 #[cfg(unix)]
@@ -416,7 +508,10 @@ pub(crate) fn refreshed(root: &Path, context: &Context) -> Result<(Index, Change
     let changes = timed(context, "refresh", || index.refresh(root, &state.probe))
         .map_err(|e| Error::Io(root.to_owned(), e))?;
     if !changes.is_empty() || changes.read > 0 {
-        timed(context, "save index", || state.save(&index))?;
+        // The index is only a cache: the next run refreshes what it lacks.
+        if let Err(error) = timed(context, "save index", || state.save(&index)) {
+            eprintln!("tx0: warning: the index was not saved: {error}");
+        }
     }
     Ok((index, changes))
 }
@@ -547,7 +642,7 @@ pub fn watch(
 }
 
 /// Watches `dir` and every directory below it that belongs to the tree.
-fn watch_below(watcher: &mut Watcher, scope: &mut Scope, dir: &str) -> io::Result<()> {
+pub(crate) fn watch_below(watcher: &mut Watcher, scope: &mut Scope, dir: &str) -> io::Result<()> {
     watcher.watch(dir)?;
     let full = if dir.is_empty() { scope.root().to_owned() } else { scope.root().join(dir) };
     let Ok(entries) = fs::read_dir(full) else { return Ok(()) };

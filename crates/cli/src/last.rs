@@ -4,32 +4,65 @@
 //! the rest, then one JSON object per finding. It is rewritten only when its content
 //! changes, so an unchanged tree costs reading one line. A check of part of the tree
 //! replaces the entries of that part and keeps the others.
+//!
+//! Findings are matched with the entries by identity, which leaves out the path, so code
+//! that moved to another file keeps its status, as it keeps its id.
 
 use std::fs;
 use std::io::{BufRead, BufReader};
 use std::path::Path;
 
-use tx0_diagnostics::{Finding, Gone, LineIndex, Severity, finding_fingerprint};
+use std::collections::BTreeMap;
+
+use tx0_diagnostics::{Finding, Gone, LineIndex, Severity};
 use tx0_fingerprint::Fingerprint;
 use tx0_json::Writer;
 
 use crate::check::Checked;
 use crate::within;
 
-const HEADER: &str = "tx0 last v1 ";
+const HEADER: &str = "tx0 last v2 ";
 
 /// A finding of a previous check.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Entry {
-    /// The full fingerprint the finding's id is a prefix of.
-    pub(crate) key: String,
+    /// The identity of the finding, in hexadecimal.
+    pub(crate) identity: String,
     pub(crate) severity: Severity,
     pub(crate) gone: Gone,
 }
 
-/// The key under which a finding is recorded.
-pub(crate) fn key(finding: &Finding) -> String {
-    finding_fingerprint(&finding.path, finding.identity).to_hex()
+/// Pairs the findings of a check with the entries of the previous one that are within
+/// `scope`: an entry of the same identity and path if there is one, else one of the same
+/// identity in another file. Returns whether each finding was matched, and whether each
+/// entry was.
+pub(crate) fn matched(entries: &[Entry], findings: &[Finding], scope: &[String]) -> (Vec<bool>, Vec<bool>) {
+    let mut by_identity: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
+    for (i, entry) in entries.iter().enumerate() {
+        if within(scope, &entry.gone.path) {
+            by_identity.entry(entry.identity.as_str()).or_default().push(i);
+        }
+    }
+    let identities: Vec<String> = findings.iter().map(|f| f.identity.to_hex()).collect();
+    let mut found = vec![false; findings.len()];
+    let mut used = vec![false; entries.len()];
+    for same_path in [true, false] {
+        for (i, finding) in findings.iter().enumerate() {
+            if found[i] {
+                continue;
+            }
+            let Some(candidates) = by_identity.get(identities[i].as_str()) else { continue };
+            let free = candidates
+                .iter()
+                .copied()
+                .find(|&e| !used[e] && (!same_path || entries[e].gone.path == finding.path));
+            if let Some(e) = free {
+                used[e] = true;
+                found[i] = true;
+            }
+        }
+    }
+    (found, used)
 }
 
 /// The recorded findings, or `None` when there is no readable record.
@@ -44,16 +77,16 @@ pub(crate) fn load(path: &Path) -> Option<Vec<Entry>> {
 /// The record only helps later checks, so failing to write it is not an error.
 pub(crate) fn save(path: &Path, checked: &Checked) {
     let mut entries: Vec<Entry> = entries(checked);
-    if !checked.scope.is_empty() {
+    if checked.is_partial() {
         let old = load(path).unwrap_or_default();
-        entries.extend(old.into_iter().filter(|e| !within(&checked.scope, &e.gone.path)));
+        entries.extend(old.into_iter().filter(|e| !checked.contains_path(&e.gone.path)));
         entries.sort_by(|a, b| {
-            (&a.gone.path, a.gone.line, a.gone.column, &a.gone.rule, &a.key).cmp(&(
+            (&a.gone.path, a.gone.line, a.gone.column, &a.gone.rule, &a.identity).cmp(&(
                 &b.gone.path,
                 b.gone.line,
                 b.gone.column,
                 &b.gone.rule,
-                &b.key,
+                &b.identity,
             ))
         });
     }
@@ -71,10 +104,8 @@ pub(crate) fn save(path: &Path, checked: &Checked) {
     if current.as_deref().map(str::trim_end) == Some(header.as_str()) {
         return;
     }
-    let temp = path.with_extension("new");
-    if fs::write(&temp, format!("{header}\n{body}")).is_ok() {
-        let _ = fs::rename(&temp, path);
-    }
+    // Through a file of its own: checks that run at once must not rename each other's.
+    let _ = crate::atomic::replace(path, format!("{header}\n{body}").as_bytes(), false);
 }
 
 fn entries(checked: &Checked) -> Vec<Entry> {
@@ -91,7 +122,7 @@ fn entries(checked: &Checked) -> Vec<Entry> {
             let index = &indexes.last().expect("pushed above").1;
             let position = index.position(text, finding.span.start);
             Entry {
-                key: key(finding),
+                identity: finding.identity.to_hex(),
                 severity: finding.severity,
                 gone: Gone {
                     id: id.clone(),
@@ -109,7 +140,7 @@ fn entries(checked: &Checked) -> Vec<Entry> {
 fn write_entry(entry: &Entry) -> String {
     let mut w = Writer::new();
     w.begin_object()
-        .field("key", &entry.key)
+        .field("identity", &entry.identity)
         .field("id", &entry.gone.id)
         .field("severity", entry.severity.as_str())
         .field("rule", &entry.gone.rule)
@@ -130,7 +161,7 @@ fn read_entry(line: &str) -> Option<Entry> {
         _ => return None,
     };
     Some(Entry {
-        key: text("key")?,
+        identity: text("identity")?,
         severity,
         gone: Gone {
             id: text("id")?,

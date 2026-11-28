@@ -9,13 +9,17 @@
 use std::any::{Any, TypeId};
 use std::cell::RefCell;
 use std::collections::BTreeMap;
+use std::panic::{self, AssertUnwindSafe};
 use std::rc::Rc;
 
 pub mod testing;
 
 use tx0_config::{Effective, Level, ParamValue, RuleInfo};
 use tx0_diagnostics::suppress::{self, Comment, Date, Directive, Problem};
-use tx0_diagnostics::{Applicability, Edit, Finding, Fix, Label, LineIndex, Severity, Span, identity};
+use tx0_diagnostics::{
+    Applicability, Edit, Finding, Fix, IdentityParts, Label, LineIndex, Severity, Span, identity,
+};
+use tx0_fingerprint::Fingerprint;
 use tx0_syntax::{Language, NodeId, SyntaxKind, SyntaxNode, SyntaxTree, TriviaClass};
 
 /// A check that looks at one file at a time.
@@ -25,6 +29,24 @@ pub trait Rule: Send + Sync {
     /// Reports findings through `cx`. A rule must depend only on what `cx` gives it, so
     /// that its findings can be cached by the fingerprints of its inputs.
     fn check(&self, cx: &mut Context<'_>);
+
+    /// The project file whose fact the rule reads through [`Context::project`], if any.
+    fn project_file(&self) -> Option<ProjectFile> {
+        None
+    }
+}
+
+/// A file in the directory of the checked file, or in one above it, whose content changes
+/// what a rule finds, such as Go's `go.mod`, which says for which language version a
+/// package is written. The checker finds the nearest such file and gives the rule the fact
+/// read from it. Only the fact is part of the cache key, so other edits of the file do not
+/// make the files below it be checked again.
+#[derive(Clone, Copy, Debug)]
+pub struct ProjectFile {
+    /// The name of the file, such as `go.mod`.
+    pub name: &'static str,
+    /// Reads the fact the rule needs from the content of the file.
+    pub fact: fn(&str) -> String,
 }
 
 /// Parsing and the rules of one language.
@@ -72,8 +94,10 @@ pub struct Context<'a> {
     severity: Severity,
     params: &'a BTreeMap<String, ParamValue>,
     findings: Vec<Finding>,
-    occurrences: BTreeMap<(String, String), u32>,
+    /// Findings so far by the rule, symbol and normalized snippet of their identity.
+    occurrences: BTreeMap<Fingerprint, u32>,
     facts: &'a Facts,
+    project: Option<&'a str>,
 }
 
 /// Facts about one file that several rules need, such as what its names refer to. Each is
@@ -106,6 +130,13 @@ impl<'a> Context<'a> {
     #[must_use]
     pub fn tree(&self) -> &'a SyntaxTree {
         self.tree
+    }
+
+    /// The fact of the rule's [`ProjectFile`] for the checked file, or `None` when the rule
+    /// declares none or no such file is found.
+    #[must_use]
+    pub fn project(&self) -> Option<&'a str> {
+        self.project
     }
 
     /// The source text of a node.
@@ -149,6 +180,32 @@ impl<'a> Context<'a> {
         match self.params.get(name) {
             Some(ParamValue::Integer(n)) => *n,
             _ => panic!("rule {} has no integer parameter `{name}`", self.rule.id),
+        }
+    }
+
+    /// A string parameter of the rule, as configured or by default.
+    ///
+    /// # Panics
+    ///
+    /// If the rule declares no string parameter of that name, which is a bug in the rule.
+    #[must_use]
+    pub fn string(&self, name: &str) -> &'a str {
+        match self.params.get(name) {
+            Some(ParamValue::String(s)) => s,
+            _ => panic!("rule {} has no string parameter `{name}`", self.rule.id),
+        }
+    }
+
+    /// A list parameter of the rule, as configured or by default.
+    ///
+    /// # Panics
+    ///
+    /// If the rule declares no list parameter of that name, which is a bug in the rule.
+    #[must_use]
+    pub fn list(&self, name: &str) -> &'a [String] {
+        match self.params.get(name) {
+            Some(ParamValue::List(items)) => items,
+            _ => panic!("rule {} has no list parameter `{name}`", self.rule.id),
         }
     }
 
@@ -218,10 +275,10 @@ impl Report<'_, '_> {
 
     pub fn emit(self) {
         let cx = self.cx;
-        let snippet = cx.text.get(self.span.start as usize..self.span.end as usize).unwrap_or("").to_owned();
-        let key = (self.symbol.clone(), snippet.split_whitespace().collect::<Vec<_>>().join(" "));
-        let occurrence = cx.occurrences.entry(key).or_insert(0);
-        let id = identity(&cx.rule.id, &self.symbol, &snippet, *occurrence);
+        let snippet = cx.text.get(self.span.start as usize..self.span.end as usize).unwrap_or("");
+        let parts = IdentityParts::new(&cx.rule.id, &self.symbol, snippet);
+        let occurrence = cx.occurrences.entry(parts.key()).or_insert(0);
+        let id = parts.identity(*occurrence);
         *occurrence += 1;
         cx.findings.push(Finding {
             rule: cx.rule.id.clone(),
@@ -261,19 +318,91 @@ pub struct FileReport {
     pub syntax_errors: usize,
 }
 
+/// The rule id under which tx0 reports that it failed on a file, such as a rule that
+/// panicked.
+pub const INTERNAL_RULE: &str = "tx0/core:internal";
+
+/// The finding that says `what` (such as ``rule `tx0/go:x` ``) failed on the file `path`,
+/// with the message of the panic, so that a failure is reported rather than taking the
+/// whole check down or passing unnoticed.
+#[must_use]
+pub fn failure(path: &str, what: &str, payload: &(dyn Any + Send)) -> Finding {
+    let reason = payload
+        .downcast_ref::<&str>()
+        .map(|s| (*s).to_owned())
+        .or_else(|| payload.downcast_ref::<String>().cloned())
+        .unwrap_or_else(|| "no message".to_owned());
+    Finding {
+        rule: INTERNAL_RULE.to_owned(),
+        severity: Severity::Warning,
+        path: path.to_owned(),
+        span: Span::new(0, 0),
+        message: format!(
+            "{what} failed on this file, so its findings here are missing ({reason}); this is a bug in tx0, please report it"
+        ),
+        labels: Vec::new(),
+        notes: Vec::new(),
+        fix: None,
+        identity: identity(INTERNAL_RULE, what, "", 0),
+    }
+}
+
 /// The rule id under which problems with suppression comments are reported.
 pub const SUPPRESSION_RULE: &str = "tx0/core:suppression";
 
-/// Parses a file and runs the given rules on it.
+/// Parses a file and runs the given rules on it, without project facts.
 #[must_use]
 pub fn analyze(pack: &LanguagePack, rules: &[(&dyn Rule, &Effective)], path: &str, text: &str) -> Analysis {
+    analyze_in(pack, rules, path, text, &[])
+}
+
+/// Parses a file and runs the given rules on it. `projects` holds, in the order of the
+/// rules, the fact of each rule's [`ProjectFile`] for this file; missing entries are
+/// `None`.
+#[must_use]
+pub fn analyze_in(
+    pack: &LanguagePack,
+    rules: &[(&dyn Rule, &Effective)],
+    path: &str,
+    text: &str,
+    projects: &[Option<String>],
+) -> Analysis {
     if (pack.generated)(text) {
         return Analysis::default();
     }
     let tree = (pack.parse)(text.as_bytes());
+    analyze_tree(pack, rules, path, text, &tree, projects)
+}
+
+/// [`analyze_in`], and the measures of the file from the same syntax tree. Generated files
+/// have no measures.
+#[must_use]
+pub fn analyze_measured(
+    pack: &LanguagePack,
+    rules: &[(&dyn Rule, &Effective)],
+    path: &str,
+    text: &str,
+    projects: &[Option<String>],
+) -> (Analysis, Option<tx0_metrics::FileMeasures>) {
+    if (pack.generated)(text) {
+        return (Analysis::default(), None);
+    }
+    let tree = (pack.parse)(text.as_bytes());
+    let measures = tx0_metrics::measure(&tree, &pack.symbol);
+    (analyze_tree(pack, rules, path, text, &tree, projects), Some(measures))
+}
+
+fn analyze_tree(
+    pack: &LanguagePack,
+    rules: &[(&dyn Rule, &Effective)],
+    path: &str,
+    text: &str,
+    tree: &SyntaxTree,
+    projects: &[Option<String>],
+) -> Analysis {
     let facts = Facts::default();
     let mut findings = Vec::new();
-    for (rule, effective) in rules {
+    for (i, (rule, effective)) in rules.iter().enumerate() {
         let severity = match effective.level {
             Level::Off => continue,
             Level::Note => Severity::Note,
@@ -283,7 +412,7 @@ pub fn analyze(pack: &LanguagePack, rules: &[(&dyn Rule, &Effective)], path: &st
         let mut cx = Context {
             path,
             text,
-            tree: &tree,
+            tree,
             pack,
             rule: rule.info(),
             severity,
@@ -291,9 +420,14 @@ pub fn analyze(pack: &LanguagePack, rules: &[(&dyn Rule, &Effective)], path: &st
             findings: Vec::new(),
             occurrences: BTreeMap::new(),
             facts: &facts,
+            project: projects.get(i).and_then(Option::as_deref),
         };
-        rule.check(&mut cx);
-        findings.append(&mut cx.findings);
+        // A rule that panics loses its findings in this file, not the check: the others
+        // keep theirs, and the failure is reported where it happened.
+        match panic::catch_unwind(AssertUnwindSafe(|| rule.check(&mut cx))) {
+            Ok(()) => findings.append(&mut cx.findings),
+            Err(payload) => findings.push(failure(path, &format!("rule `{}`", rule.info().id), &*payload)),
+        }
     }
     tx0_diagnostics::sort_findings(&mut findings);
 

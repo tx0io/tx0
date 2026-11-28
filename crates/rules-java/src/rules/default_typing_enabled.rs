@@ -1,14 +1,13 @@
 use tx0_config::{Level, RuleInfo, Tier};
+use tx0_java::kind::{ANNOTATION, ANNOTATION_ARGS, ELEMENT_VALUE_PAIR};
 use tx0_rule::{Context, Rule};
 
 use super::info;
-use crate::syntax::calls_named;
+use super::support::{annotation_name, calls_named};
 
-/// `mapper.enableDefaultTyping()` makes a Jackson `ObjectMapper` create objects of any
-/// class named in the JSON it reads. A document from outside can then name a class whose
-/// construction or setters run code, which is a known path to remote code execution
-/// (CWE-502). Typing limited by a `PolymorphicTypeValidator`, or none, keeps the classes
-/// under the program's control.
+/// Jackson's default typing without a validator, switched on by `enableDefaultTyping()`,
+/// and `@JsonTypeInfo(use = Id.CLASS)` let the JSON name the class to create. A document can then name a class whose construction or setters do
+/// something harmful, a well-known way into many applications.
 pub(crate) struct DefaultTypingEnabled(RuleInfo);
 
 impl DefaultTypingEnabled {
@@ -18,7 +17,7 @@ impl DefaultTypingEnabled {
             Tier::Recommended,
             Level::Warning,
             &["security", "cwe-502"],
-            "a JSON mapper is told to create objects of any class the input names",
+            "JSON input is allowed to name the Java class it is turned into",
         ))
     }
 }
@@ -35,12 +34,32 @@ impl Rule for DefaultTypingEnabled {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        for (expr, call) in calls_named(cx, &["enableDefaultTyping"]) {
-            if !call.named("enableDefaultTyping") || call.receiver.is_none() {
+        let mut found = Vec::new();
+        for (node, call) in calls_named(cx, &["enableDefaultTyping", "enableDefaultTypingAsProperty"]) {
+            if call.receiver.is_some() {
+                found.push(node);
+            }
+        }
+        for annotation in cx.nodes_of(ANNOTATION) {
+            if annotation_name(annotation) != Some("JsonTypeInfo") {
                 continue;
             }
-            cx.report(expr, "the mapper creates objects of any class the input names")
-                .note("restrict the classes with a `PolymorphicTypeValidator`")
+            let Some(args) = annotation.child(ANNOTATION_ARGS) else { continue };
+            let by_class = args.children().any(|pair| {
+                pair.kind() == ELEMENT_VALUE_PAIR
+                    && pair.first_token().is_some_and(|t| t.text() == b"use")
+                    && pair.last_token().is_some_and(|t| t.text() == b"CLASS" || t.text() == b"MINIMAL_CLASS")
+            });
+            if by_class {
+                found.push(annotation);
+            }
+        }
+        found.sort_by_key(|n| n.text_range().start);
+        for node in found {
+            cx.report(node, "the JSON input decides which class is created")
+                .note(
+                    "a fixed set of subtypes, as with `Id.NAME` and `@JsonSubTypes`, keeps other classes out",
+                )
                 .emit();
         }
     }

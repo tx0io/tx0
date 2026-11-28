@@ -1,0 +1,16 @@
+╭ Files ───────── 5 ─╮╭ Findings ───────╮╭ Source ─────────────────────────────╮
+│  src/main.go 1     ││   1:2 warning u┃││ Source   Rule   Fix                 │
+│› src/server/handler││   8:2 warning u│││ 12 │ func f() {                     │
+│  lib/util.py 3     ││  15:2 warning u│││ 13 │  x := 1                        │
+│  web/app.ts 4╭ Keys ──────────────────────────── esc closes ─╮r used         │
+│  中文/名前.go│                                               │               │
+│              │  Move                      Act                │               │
+│              │  j k ↓ ↑  next, previous   f  apply fix       │               │
+│              │  tab      next pane        s  suppress        │               │
+│              │  /        search           e  open in editor  │               │
+│              ╰───────────────────────────────────────────────╯               │
+│                    ││  71:2 warning u│││                                     │
+│                    ││  78:2 warning u│││                                     │
+╰────────────────────╯╰─────────────────╯╰─────────────────────────────────────╯
+reason: unused on purpose
+ 5 files  12 findings                                              check 3.1 ms

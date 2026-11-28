@@ -15,7 +15,10 @@
 //! panics, the handler runs the deferred calls and either throws again or, if a deferred
 //! call may recover, returns. Its returns run the deferred calls first. `panic` throws,
 //! or jumps to the handler. Deferred calls are not modelled one by one: running them is a
-//! call to an unknown function.
+//! call to an unknown function. The `defer` statement itself is an intrinsic `go.defer`
+//! where it is written, whose first argument is the deferred function: a function value,
+//! or for a method an intrinsic `go.method.<Name>` of the receiver. So an analysis can
+//! tell which releases a path has arranged by the time it returns.
 //!
 //! Types are not known. A struct value is treated like a reference to its storage, so
 //! copies of struct values alias. Calls through a selector are virtual calls, since a
@@ -954,8 +957,13 @@ impl<'a> Fn<'a, '_, '_> {
                 if let Some(sym) = self.imported(callee) {
                     self.constant(Constant::Func(sym), at)
                 } else {
+                    // The method is named, so that analyses can tell `defer f.Close()` from
+                    // other deferred calls on `f`.
                     let receiver = callee.first_child().map(|r| self.expr(r));
-                    self.b.intrinsic(self.cur, "go.method", receiver.into_iter().collect(), at)
+                    let method =
+                        callee.child_token(IDENT).map(|m| String::from_utf8_lossy(m.text()).into_owned());
+                    let name = format!("go.method.{}", method.unwrap_or_default());
+                    self.b.intrinsic(self.cur, &name, receiver.into_iter().collect(), at)
                 }
             }
             _ => self.expr(callee),

@@ -265,7 +265,7 @@ pub fn sarif(
             w.key("fixes").begin_array().begin_object();
             w.key("description").begin_object().field("text", &fix.description).end_object();
             w.key("artifactChanges").begin_array().begin_object();
-            w.key("artifactLocation").begin_object().field("uri", &finding.path).end_object();
+            w.key("artifactLocation").begin_object().field("uri", &uri(&finding.path)).end_object();
             w.key("replacements").begin_array();
             for edit in &fix.edits {
                 w.begin_object();
@@ -296,6 +296,23 @@ pub fn sarif(
     w.finish()
 }
 
+/// A relative path as the URI reference SARIF asks for: every byte other than letters,
+/// digits, `-._~` and the separator `/` is percent-encoded, so that spaces, `#`, `%`, `:`
+/// and non-ASCII names survive a consumer that parses the URI.
+fn uri(path: &str) -> String {
+    let mut out = String::with_capacity(path.len());
+    for &b in path.as_bytes() {
+        if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'.' | b'_' | b'~' | b'/') {
+            out.push(char::from(b));
+        } else {
+            out.push('%');
+            out.push(char::from(b"0123456789ABCDEF"[usize::from(b >> 4)]));
+            out.push(char::from(b"0123456789ABCDEF"[usize::from(b & 15)]));
+        }
+    }
+    out
+}
+
 fn sarif_level(level: &str) -> &'static str {
     match level {
         "error" => "error",
@@ -307,7 +324,7 @@ fn sarif_level(level: &str) -> &'static str {
 
 fn sarif_location(w: &mut Writer, cache: &BTreeMap<&str, Located<'_>>, path: &str, span: Span) {
     w.key("physicalLocation").begin_object();
-    w.key("artifactLocation").begin_object().field("uri", path).end_object();
+    w.key("artifactLocation").begin_object().field("uri", &uri(path)).end_object();
     w.key("region");
     sarif_region(w, cache, path, span);
     w.end_object();

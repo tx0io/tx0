@@ -1,0 +1,10 @@
+╭ Files ───────── 5 ─╮╭ Fin─╮╭ Source ─────╮
+│  src/main.go 1     ││   1┃││ Source   Ru │
+│› src/server/handler││   8│││ 12 │ func f(│
+│  lib/util.py 3     ││  15│││ 13 │  x := 1│
+│  web/app.ts 4      ││  22│││    │      ^ │
+│  中文/名前.go 5    ││  29│││ 14 │ }      │
+│                    ││  36│││             │
+╰────────────────────╯╰─────╯╰─────────────╯
+reason: unused on purpose
+ 5 files  12 findings          check 3.1 ms

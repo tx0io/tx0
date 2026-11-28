@@ -219,6 +219,8 @@ mod imp {
     #[derive(Debug)]
     pub(super) struct Inotify;
 
+    // Same signatures as the Linux watcher, so `self` stays although nothing reads it.
+    #[allow(clippy::unused_self)]
     impl Inotify {
         pub(super) fn new() -> io::Result<Self> {
             Err(io::Error::new(io::ErrorKind::Unsupported, "watching is available on Linux only"))

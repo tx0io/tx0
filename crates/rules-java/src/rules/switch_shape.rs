@@ -1,6 +1,9 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::Span;
-use tx0_java::kind::{DEFAULT_KW, SWITCH_BLOCK, SWITCH_GROUP, SWITCH_LABEL, SWITCH_RULE, SWITCH_STMT};
+use tx0_java::kind::{
+    DEFAULT_KW, LITERAL, NULL_KW, RECORD_PATTERN, SWITCH_BLOCK, SWITCH_GROUP, SWITCH_LABEL, SWITCH_RULE,
+    SWITCH_STMT, TYPE_PATTERN,
+};
 use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxNode;
 
@@ -12,7 +15,7 @@ use super::info;
 /// three labels, which an `if` says more directly.
 ///
 /// The `default` check applies only to `switch` statements: switch expressions must cover
-/// every value anyway.
+/// every value anyway, and so must statements whose labels are patterns or `null`.
 pub(crate) struct SwitchShape(RuleInfo);
 
 impl SwitchShape {
@@ -47,8 +50,15 @@ impl Rule for SwitchShape {
                 .flat_map(|c| c.children().filter(|l| l.kind() == SWITCH_LABEL))
                 .collect();
             let default = labels.iter().position(|l| l.child_tokens().any(|t| t.kind() == DEFAULT_KW));
+            let patterns = labels.iter().any(|l| {
+                l.children().any(|c| {
+                    c.kind() == TYPE_PATTERN
+                        || c.kind() == RECORD_PATTERN
+                        || (c.kind() == LITERAL && c.first_token().is_some_and(|t| t.kind() == NULL_KW))
+                })
+            });
             let message = match default {
-                None if labels.len() >= 3 => "this `switch` has no `default` label",
+                None if labels.len() >= 3 && !patterns => "this `switch` has no `default` label",
                 Some(i) if i + 1 < labels.len() => "the `default` label is not the last one",
                 _ if labels.len() < 3 => "this `switch` has fewer than three labels; an `if` is clearer",
                 _ => continue,

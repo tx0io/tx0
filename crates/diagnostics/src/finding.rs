@@ -1,4 +1,5 @@
 use std::fmt;
+use std::sync::LazyLock;
 
 use tx0_fingerprint::{Fingerprint, StableHasher};
 
@@ -123,13 +124,48 @@ pub struct Finding {
 /// occurrences. Line numbers and formatting are deliberately not part of it.
 #[must_use]
 pub fn identity(rule: &str, symbol: &str, snippet: &str, occurrence: u32) -> Fingerprint {
-    let normalized: Vec<&str> = snippet.split_whitespace().collect();
-    let mut hasher = StableHasher::new("tx0 finding identity v1");
-    hasher.write(rule);
-    hasher.write(symbol);
-    hasher.write(&normalized);
-    hasher.write(&occurrence);
-    hasher.finish()
+    IdentityParts::new(rule, symbol, snippet).identity(occurrence)
+}
+
+/// The hasher of identities before anything is written to it. Deriving it from the domain
+/// costs as much as hashing a short finding, so it is done once.
+static IDENTITY_HASHER: LazyLock<StableHasher> =
+    LazyLock::new(|| StableHasher::new("tx0 finding identity v1"));
+
+/// The rule, symbol and snippet of an [`identity`], hashed once, for callers that count the
+/// occurrences of the same three values themselves.
+#[derive(Clone, Debug)]
+pub struct IdentityParts(StableHasher);
+
+impl IdentityParts {
+    #[must_use]
+    pub fn new(rule: &str, symbol: &str, snippet: &str) -> Self {
+        let mut hasher = IDENTITY_HASHER.clone();
+        hasher.write(rule);
+        hasher.write(symbol);
+        // The words are written as a list, which is its length followed by its items,
+        // without collecting them first.
+        hasher.write(&snippet.split_whitespace().count());
+        for word in snippet.split_whitespace() {
+            hasher.write(word);
+        }
+        Self(hasher)
+    }
+
+    /// A fingerprint of the three values, the same for findings that differ only in their
+    /// occurrence.
+    #[must_use]
+    pub fn key(&self) -> Fingerprint {
+        self.0.finish()
+    }
+
+    /// The identity of the occurrence with this number.
+    #[must_use]
+    pub fn identity(&self, occurrence: u32) -> Fingerprint {
+        let mut hasher = self.0.clone();
+        hasher.write(&occurrence);
+        hasher.finish()
+    }
 }
 
 /// Sorts findings into the order every output uses: by path, position, rule and identity.

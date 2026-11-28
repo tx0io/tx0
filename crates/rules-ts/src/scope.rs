@@ -1026,9 +1026,11 @@ impl<'a> Collector<'a> {
             });
         }
         bindings.sort_by_key(|b| (b.var, b.name));
-        for (var, record) in records.iter_mut().enumerate() {
-            let first = bindings.iter().find(|b| b.var as usize == var).map(|b| b.name);
-            record.name = first.unwrap_or(record.name);
+        // The first binding of each variable names it; bindings are sorted by variable.
+        for (i, binding) in bindings.iter().enumerate() {
+            if i == 0 || bindings[i - 1].var != binding.var {
+                records[binding.var as usize].name = binding.name;
+            }
         }
         let mut refs: Vec<RefRecord> = self
             .uses

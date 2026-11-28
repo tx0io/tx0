@@ -13,9 +13,9 @@ Nothing has been released yet. This is what exists in the repository today.
 - Language packs for Go, Python, JavaScript, TypeScript (with JSX), Java and C, each with its
   own lexer and parser, name resolution and rules. The C pack includes a preprocessor that
   maps expanded tokens back to the source.
-- 545 rules in four tiers: 211 in `default`, 199 more in `recommended`, 135 more in `strict`,
-  and `all`. They are listed in [docs/rules.md](docs/rules.md), which is generated from the
-  rules.
+- 1183 rules in four tiers: 353 in `default`, 401 more in `recommended`, 426 more in
+  `strict` and 3 more in `all`. They are listed in [docs/rules.md](docs/rules.md), which is
+  generated from the rules.
 - A shared syntax tree, control flow graphs in SSA form and dataflow analyses (constants,
   liveness, definite assignment, nullness, function summaries) for all languages.
 - `tx0 check` with human, agent, JSON and SARIF output; `--changed`, `--since`, `--new` with
@@ -24,6 +24,12 @@ Nothing has been released yet. This is what exists in the repository today.
 - Short finding ids that stay the same when unrelated code changes, used by `tx0 explain`,
   `tx0 fix --finding` and `tx0 suppress`.
 - `tx0 fix` for fixes that keep behaviour, with `--unsafe`, `--dry-run` and `--diff`.
+- `tx0 ui`, a terminal interface for browsing findings by file, rule, language, level,
+  tier or delta, with the source, the rule and the fix of each, actions for fixing,
+  suppressing and editing, and updates as files are saved. Its actions are labelled buttons
+  and clickable filter chips, a palette lists every action by name, the selected finding
+  is explained in plain words, and it rereads `tx0.toml` and the baseline when they change.
+  Where files cannot be watched, it polls every 2 seconds and says so.
 - Suppression comments that need a reason and can expire; expired and unused suppressions
   are reported.
 - `tx0.toml` with tiers, excludes, rule levels, overrides by path and a gate. Mistakes are

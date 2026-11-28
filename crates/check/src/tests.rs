@@ -11,7 +11,7 @@ use tx0_index::{Entry, Stat};
 use tx0_rule::{Analysis, Context, LanguagePack, Rule};
 use tx0_testkit::{Gen, check};
 
-use super::{Request, cache_key, encode};
+use super::{Request, cache_key, encode, rules_key};
 
 fn span(g: &mut Gen) -> Span {
     let start = g.int::<u32>();
@@ -19,8 +19,10 @@ fn span(g: &mut Gen) -> Span {
     Span::new(start, end)
 }
 
+/// A day that exists: the cache only ever holds dates that `Date::parse` accepted.
 fn date(g: &mut Gen) -> Date {
-    Date { year: g.int_in(0..=9999), month: g.int_in(1..=12), day: g.int_in(1..=31) }
+    let (year, month, day): (u16, u8, u8) = (g.int_in(0..=9999), g.int_in(1..=12), g.int_in(1..=31));
+    Date::parse(&format!("{year:04}-{month:02}-{day:02}")).unwrap_or(Date { year, month, day: 28 })
 }
 
 fn finding(g: &mut Gen) -> Finding {
@@ -183,6 +185,8 @@ struct Inputs {
     path: &'static str,
     content: u8,
     rules: Vec<RuleInputs>,
+    /// The fact of the project file of each rule.
+    facts: Vec<Option<&'static str>>,
 }
 
 fn key(inputs: &Inputs) -> Fingerprint {
@@ -221,7 +225,8 @@ fn key(inputs: &Inputs) -> Fingerprint {
         threads: 1,
         tool_version: inputs.tool,
     };
-    cache_key(&request, &pack, &entry.path, entry.content, &rules)
+    let facts: Vec<Option<String>> = inputs.facts.iter().map(|f| f.map(str::to_owned)).collect();
+    cache_key(&request, &pack, &entry.path, entry.content, rules_key(&rules), &facts)
 }
 
 #[test]
@@ -233,6 +238,7 @@ fn every_input_of_an_analysis_changes_its_cache_key() {
         path: "a.go",
         content: 1,
         rules: vec![("tx0/go:a", 1, Level::Warning, params(ParamValue::Integer(3)))],
+        facts: vec![None],
     };
     let with_rule = |change: &dyn Fn(&mut RuleInputs)| {
         let mut inputs = base.clone();
@@ -244,7 +250,10 @@ fn every_input_of_an_analysis_changes_its_cache_key() {
         ("language version", Inputs { language_version: 2, ..base.clone() }),
         ("path", Inputs { path: "b.go", ..base.clone() }),
         ("content", Inputs { content: 2, ..base.clone() }),
-        ("no rules", Inputs { rules: Vec::new(), ..base.clone() }),
+        ("no rules", Inputs { rules: Vec::new(), facts: Vec::new(), ..base.clone() }),
+        ("project fact", Inputs { facts: vec![Some("1.21")], ..base.clone() }),
+        ("other project fact", Inputs { facts: vec![Some("1.22")], ..base.clone() }),
+        ("empty project fact", Inputs { facts: vec![Some("")], ..base.clone() }),
         ("rule id", with_rule(&|r| r.0 = "tx0/go:b")),
         ("rule version", with_rule(&|r| r.1 = 2)),
         ("level", with_rule(&|r| r.2 = Level::Error)),
@@ -305,4 +314,114 @@ fn a_text_is_checked_as_the_file_would_be() {
     assert_eq!(fresh.findings, from_file.findings);
     assert!(checker.check_text(&request, "README.md", "text").is_none(), "no pack handles it");
     assert!(checker.check_text(&request, "main.go", "package main\n").unwrap().findings.is_empty());
+}
+
+#[test]
+fn an_analysis_is_cached_under_the_content_it_was_made_from() {
+    let dir = tx0_testkit::TempDir::new();
+    let file = dir.path().join("main.go");
+    let clean = "package main\n\nfunc main() {}\n";
+    let bad = "package main\n\nfunc main() {\n\tx := 1\n\tx = x\n\t_ = x\n}\n";
+    std::fs::write(&file, clean).unwrap();
+    let indexed = Entry {
+        path: "main.go".into(),
+        stat: Stat { size: 0, mtime_ns: 0, ctime_ns: 0, inode: 0 },
+        content: tx0_index::fingerprint_file(&file).unwrap(),
+    };
+    let config = Config::default();
+    let files = [indexed];
+    let request = Request {
+        root: dir.path(),
+        files: &files,
+        config: &config,
+        cache: None,
+        today: Date { year: 2026, month: 1, day: 1 },
+        threads: 1,
+        tool_version: "test",
+    };
+    let checker = crate::Checker::new(vec![tx0_go_rules::pack()]);
+    // The file changes after the index was refreshed and before it is read.
+    std::fs::write(&file, bad).unwrap();
+    let during = checker.check(&request).unwrap();
+    assert_eq!(during.findings.len(), 1, "the bytes read are analysed");
+    assert_eq!(during.contents["main.go"], crate::content_fingerprint(bad.as_bytes()));
+    // Back to the content the index has: the analysis of the other content must not be
+    // taken for it.
+    std::fs::write(&file, clean).unwrap();
+    let after = checker.check(&request).unwrap();
+    assert!(after.findings.is_empty(), "{:?}", after.findings);
+    assert_eq!(after.contents["main.go"], crate::content_fingerprint(clean.as_bytes()));
+}
+
+#[test]
+fn a_panic_while_analysing_a_file_is_reported_and_the_check_goes_on() {
+    let dir = tx0_testkit::TempDir::new();
+    std::fs::write(dir.path().join("a.go"), "package a\n").unwrap();
+    std::fs::write(dir.path().join("b.go"), "package main\n\nfunc main() {\n\tx := 1\n\tx = x\n\t_ = x\n}\n")
+        .unwrap();
+    let entry = |path: &str| Entry {
+        path: path.into(),
+        stat: Stat { size: 0, mtime_ns: 0, ctime_ns: 0, inode: 0 },
+        content: tx0_index::fingerprint_file(&dir.path().join(path)).unwrap(),
+    };
+    let go = tx0_go_rules::pack();
+    // A parser with a bug that only `a.go` reaches.
+    let pack = LanguagePack {
+        parse: |text| {
+            assert!(text != b"package a\n", "a parser bug");
+            tx0_go::parse(text)
+        },
+        ..go
+    };
+    let config = Config::default();
+    let files = [entry("a.go"), entry("b.go")];
+    let request = Request {
+        root: dir.path(),
+        files: &files,
+        config: &config,
+        cache: None,
+        today: Date { year: 2026, month: 1, day: 1 },
+        threads: 2,
+        tool_version: "test",
+    };
+    let report = crate::Checker::new(vec![pack]).check(&request).unwrap();
+    let rules: Vec<(&str, &str)> =
+        report.findings.iter().map(|f| (f.path.as_str(), f.rule.as_str())).collect();
+    assert_eq!(rules, [("a.go", tx0_rule::INTERNAL_RULE), ("b.go", "tx0/go:self-assignment")]);
+    assert!(report.findings[0].message.contains("a parser bug"), "{}", report.findings[0].message);
+}
+
+/// A rule that reads the trimmed content of the nearest `version.txt`.
+struct Versioned(RuleInfo);
+
+impl Rule for Versioned {
+    fn info(&self) -> &RuleInfo {
+        &self.0
+    }
+
+    fn check(&self, _: &mut Context<'_>) {}
+
+    fn project_file(&self) -> Option<tx0_rule::ProjectFile> {
+        Some(tx0_rule::ProjectFile { name: "version.txt", fact: |content| content.trim().to_owned() })
+    }
+}
+
+#[test]
+fn project_facts_come_from_the_nearest_file_up_to_the_root() {
+    let dir = tx0_testkit::TempDir::new();
+    std::fs::create_dir_all(dir.path().join("a/b/c")).unwrap();
+    std::fs::write(dir.path().join("version.txt"), "1\n").unwrap();
+    std::fs::write(dir.path().join("a/b/version.txt"), " 2 ").unwrap();
+    let versioned = Versioned(probe("tx0/go:versioned", 1).0);
+    let plain = probe("tx0/go:plain", 1);
+    let effective =
+        Effective { rule: "x".into(), level: Level::Warning, params: BTreeMap::new(), because: Vec::new() };
+    let rules: Vec<(&dyn Rule, &Effective)> = vec![(&versioned, &effective), (&plain, &effective)];
+    let facts = |path: &str| crate::project_facts(dir.path(), path, &rules);
+    assert_eq!(facts("a/b/c/x.go"), [Some("2".to_owned()), None]);
+    assert_eq!(facts("a/b/x.go"), [Some("2".to_owned()), None]);
+    assert_eq!(facts("a/x.go"), [Some("1".to_owned()), None]);
+    assert_eq!(facts("x.go"), [Some("1".to_owned()), None]);
+    std::fs::remove_file(dir.path().join("version.txt")).unwrap();
+    assert_eq!(facts("a/x.go"), [None, None], "nothing above the root is read");
 }

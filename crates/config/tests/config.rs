@@ -1,5 +1,6 @@
 use tx0_config::{
-    Catalog, Config, Level, Param, ParamValue, Preset, Reason, RuleInfo, Tier, closest, resolve, resolve_rule,
+    Catalog, Config, Level, Param, ParamValue, Preset, Reason, RuleInfo, Tier, closest, resolve, resolve_key,
+    resolve_rule,
 };
 use tx0_testkit::{Rng, for_each_seed};
 
@@ -79,6 +80,29 @@ fn tiers_presets_rules_and_overrides_combine() {
         .find(|e| e.rule == "tx0/go:function-length")
         .unwrap();
     assert_eq!(length.params["max"], ParamValue::Integer(80));
+}
+
+#[test]
+fn paths_with_the_same_key_resolve_to_the_same_rules() {
+    let config = Config::parse(EXAMPLE).unwrap();
+    let paths = [
+        "server/conn.go",
+        "a.go",
+        "server/conn_test.go",
+        "x/y_test.go",
+        "vendor/lib/x.go",
+        "pkg/testdata/x.go",
+    ];
+    for a in paths {
+        for b in paths {
+            if resolve_key(&config, a) == resolve_key(&config, b) {
+                assert_eq!(resolve(&catalog(), &config, a), resolve(&catalog(), &config, b), "{a} {b}");
+            }
+        }
+    }
+    assert_eq!(resolve_key(&config, "a.go"), resolve_key(&config, "server/conn.go"));
+    assert_ne!(resolve_key(&config, "a.go"), resolve_key(&config, "a_test.go"));
+    assert_ne!(resolve_key(&config, "a.go"), resolve_key(&config, "vendor/a.go"));
 }
 
 #[test]

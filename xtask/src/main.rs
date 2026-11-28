@@ -13,8 +13,16 @@
 //! `cargo xtask docs [--check]` writes `docs/rules.md` from the rule catalog, or checks that
 //! it is current.
 //!
+//! `cargo xtask unicode <dir>` writes the width table of `crates/tui` from the Unicode
+//! Character Database files in `<dir>`.
+//! `cargo xtask release <version>` sets the workspace version in `Cargo.toml` and
+//! `Cargo.lock` and opens a section for it in `CHANGELOG.md`.
+//!
 //! `cargo xtask bench <dir>...` measures `tx0 status` on real trees and checks the
 //! latency budgets.
+//!
+//! `cargo xtask pgo [--target TRIPLE] [--train DIR]...` builds `tx0` with profile-guided
+//! optimization, trained on the source samples in this repository.
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -23,6 +31,9 @@ use std::process::ExitCode;
 
 mod bench;
 mod docs;
+mod pgo;
+mod release;
+mod unicode;
 
 fn main() -> ExitCode {
     let root =
@@ -36,13 +47,16 @@ fn main() -> ExitCode {
     }
 }
 
-const USAGE: &str = "usage: cargo xtask policy | cargo xtask docs [--check] | cargo xtask bench <dir>...";
+const USAGE: &str = "usage: cargo xtask policy | cargo xtask docs [--check] | cargo xtask release <version> | cargo xtask bench <dir>... | cargo xtask unicode <dir> | cargo xtask pgo [--target TRIPLE] [--train DIR]...";
 
 /// Runs a task and returns its problems, or `None` if the arguments name no task.
 fn run(root: &Path, args: &[String]) -> Option<Vec<String>> {
     match args.split_first() {
         Some((command, [])) if command == "policy" => Some(policy(root)),
+        Some((command, [version])) if command == "release" => Some(release::run(root, version)),
         Some((command, dirs)) if command == "bench" && !dirs.is_empty() => Some(bench::run(root, dirs)),
+        Some((command, [dir])) if command == "unicode" => Some(unicode::run(root, Path::new(dir))),
+        Some((command, rest)) if command == "pgo" => Some(pgo::run(root, rest)),
         Some((command, rest)) if command == "docs" && (rest.is_empty() || rest == ["--check"]) => {
             Some(docs::run(root, !rest.is_empty()))
         }
@@ -73,7 +87,7 @@ fn policy(root: &Path) -> Vec<String> {
     }
     for manifest in crate_manifests(root) {
         let text = read(&manifest);
-        let shown = manifest.strip_prefix(root).unwrap_or(&manifest).display();
+        let shown = shown(root, &manifest);
         if !text.contains("[lints]\nworkspace = true") {
             problems.push(format!("{shown} does not inherit the workspace lints"));
         }
@@ -82,13 +96,13 @@ fn policy(root: &Path) -> Vec<String> {
         }
     }
     for file in rust_files(root) {
-        let shown = file.strip_prefix(root).unwrap_or(&file).display().to_string();
+        let shown = shown(root, &file);
         if read(&file).contains(concat!("allow(", "unsafe_code)")) && !shown.starts_with(UNSAFE_CRATE) {
             problems.push(format!("{shown} allows unsafe code, which only {UNSAFE_CRATE} may"));
         }
     }
     for file in text_files(root) {
-        let shown = file.strip_prefix(root).unwrap_or(&file).display().to_string();
+        let shown = shown(root, &file);
         if let Some(key) = foreign_rule_key(&read(&file)) {
             problems.push(format!("{shown} mentions `{key}`, a key of another rule catalog"));
         }
@@ -164,6 +178,11 @@ fn text_files(root: &Path) -> Vec<PathBuf> {
     }
     files.sort();
     files
+}
+
+/// A path relative to the root, separated by `/` on every system.
+fn shown(root: &Path, path: &Path) -> String {
+    path.strip_prefix(root).unwrap_or(path).display().to_string().replace('\\', "/")
 }
 
 /// The one crate that may contain `unsafe` code: the calls into the operating system.
@@ -344,7 +363,9 @@ mod tests {
         let dir = workspace();
         let args = |list: &[&str]| -> Vec<String> { list.iter().map(|s| (*s).to_owned()).collect() };
         assert_eq!(run(dir.path(), &args(&["policy"])), Some(Vec::new()));
-        for wrong in [&[][..], &["policy", "extra"], &["bench"], &["docs", "--chek"], &["frobnicate"]] {
+        for wrong in
+            [&[][..], &["policy", "extra"], &["bench"], &["docs", "--chek"], &["frobnicate"], &["release"]]
+        {
             assert_eq!(run(dir.path(), &args(wrong)), None, "{wrong:?}");
         }
         assert_eq!(run(dir.path(), &args(&["docs"])), Some(Vec::new()));
