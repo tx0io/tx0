@@ -235,7 +235,7 @@ fn corpus() {
             if lowered.body.flags.contains(BodyFlags::OPAQUE) {
                 opaque += 1;
                 if !syntax_errors {
-                    for inst in lowered.body.blocks.iter().flat_map(|b| &b.insts) {
+                    for inst in &lowered.body.insts {
                         if let Inst::Op { op: OpKind::Opaque(sym), .. } = inst {
                             *reasons.entry(lowered.body.symbol(*sym).to_owned()).or_default() += 1;
                         }

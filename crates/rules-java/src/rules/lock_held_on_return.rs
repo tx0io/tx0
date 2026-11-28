@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_dataflow::{Analysis, Direction, Lattice, Limits, solve};
-use tx0_ir::{BlockId, Body, Call, Callee, Inst, Span, Terminator, ValueId};
+use tx0_ir::{BlockId, Body, Call, Callee, Inst, Pooled, Span, Terminator, ValueId};
 use tx0_java::kind::{IF_STMT, METHOD_DECL, RETURN_STMT};
 use tx0_rule::{Context, Rule};
 use tx0_syntax::{SyntaxNode, SyntaxTree};
@@ -85,7 +85,7 @@ fn receiver_key(tree: &SyntaxTree, span: Span) -> Option<String> {
 fn events(body: &Body, tree: &SyntaxTree) -> Option<Events> {
     let mut keys: Vec<String> = Vec::new();
     let mut out = Events { calls: Vec::new(), results: Vec::new() };
-    let mut classify = |call: &Call, span: Span| -> Option<Event> {
+    let mut classify = |call: &Call<Pooled>, span: Span| -> Option<Event> {
         let Callee::Virtual { selector, .. } = call.callee else { return None };
         let name = body.symbol(selector);
         let kind: fn(u32) -> Event = match (name, call.args.len()) {
@@ -106,13 +106,14 @@ fn events(body: &Body, tree: &SyntaxTree) -> Option<Events> {
     };
     for id in body.block_ids() {
         let block = body.block(id);
-        for (i, inst) in block.insts.iter().enumerate() {
+        let spans = body.spans_of(id);
+        for (i, inst) in body.insts_of(id).iter().enumerate() {
             if let Inst::Call(call) = inst
-                && let Some(event) = classify(call, block.spans[i])
+                && let Some(event) = classify(call, spans[i])
             {
-                out.calls.push((id, Some(i), event, block.spans[i]));
-                if let Some(&dst) = call.dsts.first() {
-                    out.results.push((dst, event, block.spans[i]));
+                out.calls.push((id, Some(i), event, spans[i]));
+                if let Some(&dst) = body.list(call.dsts).first() {
+                    out.results.push((dst, event, spans[i]));
                 }
             }
         }
@@ -120,7 +121,7 @@ fn events(body: &Body, tree: &SyntaxTree) -> Option<Events> {
             && let Some(event) = classify(call, block.term_span)
         {
             out.calls.push((id, None, event, block.term_span));
-            if let Some(&dst) = call.dsts.first() {
+            if let Some(&dst) = body.list(call.dsts).first() {
                 out.results.push((dst, event, block.term_span));
             }
         }

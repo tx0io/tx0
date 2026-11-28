@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use tx0_ir::{Body, Inst, Place, Span, ValueId};
+use tx0_ir::{Body, Inst, Place, Pooled, Span, ValueId};
 use tx0_java::kind::{ASSIGN_EXPR, BINARY_EXPR, DECLARATOR, LITERAL, NAME_REF, NULL_KW};
 use tx0_rule::Context;
 use tx0_syntax::SyntaxNode;
@@ -13,12 +13,12 @@ use crate::scope::{Scopes, Variable};
 use crate::syntax::{operation, unparen};
 
 /// The value an instruction needs to be not null, as the nullness analysis sees it.
-pub(crate) fn dereferenced(inst: &Inst) -> Option<ValueId> {
+pub(crate) fn dereferenced(body: &Body, inst: &Inst<Pooled>) -> Option<ValueId> {
     match inst {
-        Inst::Load { place, .. } => place.dereferenced(),
-        Inst::Store { place, .. } => match *place {
+        Inst::Load { place, .. } => body.place(*place).dereferenced(),
+        Inst::Store { place, .. } => match *body.place(*place) {
             Place::Index { base, .. } | Place::Dynamic { base, .. } => Some(base),
-            _ => place.dereferenced(),
+            ref place => place.dereferenced(),
         },
         _ => None,
     }
@@ -57,12 +57,11 @@ pub(crate) fn null_uses<'a>(cx: &Context<'a>) -> Vec<NullUse<'a>> {
             if !nullness.results.start[id.index()].is_reached() {
                 continue;
             }
-            let block = body.block(id);
-            for (i, inst) in block.insts.iter().enumerate() {
-                if dereferenced(inst).is_none() {
+            for (i, inst) in body.insts_of(id).iter().enumerate() {
+                if dereferenced(body, inst).is_none() {
                     continue;
                 }
-                let entry = spans.entry(block.spans[i]).or_insert((0, 0, 0));
+                let entry = spans.entry(body.spans_of(id)[i]).or_insert((0, 0, 0));
                 entry.0 += 1;
                 while nulls.peek().is_some_and(|d| (d.block, d.inst) < (id, i)) {
                     nulls.next();
@@ -95,10 +94,7 @@ pub(crate) fn null_uses<'a>(cx: &Context<'a>) -> Vec<NullUse<'a>> {
 
 /// Whether a body has a null constant at all; without one nothing can be null.
 fn has_null(body: &Body) -> bool {
-    body.blocks
-        .iter()
-        .flat_map(|b| &b.insts)
-        .any(|i| matches!(i, Inst::Const { value: tx0_ir::Constant::Null, .. }))
+    body.insts.iter().any(|i| matches!(i, Inst::Const { value: tx0_ir::Constant::Null, .. }))
 }
 
 /// The local variable a dereference goes through, and the expression that is

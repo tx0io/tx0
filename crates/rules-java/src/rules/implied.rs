@@ -57,7 +57,7 @@ pub(crate) fn test_of(body: &Body, cond: ValueId) -> Option<(Test, bool)> {
     match body.def_inst(cond) {
         Some(Inst::Op { op, args, .. }) => {
             let pair = || -> Option<(Operand, Operand)> {
-                match args.as_slice() {
+                match body.list(*args) {
                     [a, b] => Some((operand(body, *a), operand(body, *b))),
                     _ => None,
                 }
@@ -84,11 +84,11 @@ pub(crate) fn test_of(body: &Body, cond: ValueId) -> Option<(Test, bool)> {
                     let (a, b) = pair()?;
                     (Test::Le(b, a), true)
                 }
-                OpKind::TypeIs(sym) => match args.as_slice() {
+                OpKind::TypeIs(sym) => match body.list(*args) {
                     [v] => (Test::Is(*v, *sym), true),
                     _ => return None,
                 },
-                OpKind::Not => match args.as_slice() {
+                OpKind::Not => match body.list(*args) {
                     [v] => {
                         let (test, truth) = test_of(body, *v)?;
                         (test, !truth)
@@ -188,8 +188,8 @@ impl Analysis for Implied<'_> {
     }
 
     fn transfer_block(&self, body: &Body, block: BlockId, state: &mut Facts) {
-        for inst in &body.block(block).insts {
-            for &dst in inst.defs() {
+        for inst in body.insts_of(block) {
+            for &dst in body.defs(inst) {
                 state.0.retain(|f| !f.test.mentions(dst));
             }
         }
@@ -212,7 +212,7 @@ impl Analysis for Implied<'_> {
                 }
             }
             Terminator::Call { call, .. } => {
-                for &dst in &call.dsts {
+                for &dst in body.list(call.dsts) {
                     out.0.retain(|f| !f.test.mentions(dst));
                 }
             }

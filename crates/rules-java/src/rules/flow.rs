@@ -109,7 +109,7 @@ fn live_values(body: &Body) -> Vec<bool> {
     let mut incoming: Vec<Vec<ValueId>> = vec![Vec::new(); body.values.len()];
     for id in body.block_ids() {
         let block = body.block(id);
-        for (i, inst) in block.insts.iter().enumerate() {
+        for (i, inst) in body.insts_of(id).iter().enumerate() {
             match inst {
                 Inst::Const { dst, .. }
                 | Inst::Op { dst, .. }
@@ -117,14 +117,14 @@ fn live_values(body: &Body) -> Vec<bool> {
                 | Inst::MakeClosure { dst, .. } => {
                     pure[dst.index()] = Some((id, i));
                 }
-                _ => inst.uses(|v| mark(v, &mut live, &mut work)),
+                _ => body.uses(inst, |v| mark(v, &mut live, &mut work)),
             }
         }
-        block.term.uses(|v| mark(v, &mut live, &mut work));
+        body.term_uses(&block.term, |v| mark(v, &mut live, &mut work));
         for (edge, kind) in block.term.edges() {
-            let params = &body.block(edge.block).params;
+            let params = body.params_of(edge.block);
             let offset = usize::from(kind == EdgeKind::Unwind);
-            for (i, &arg) in edge.args.iter().enumerate() {
+            for (i, &arg) in body.list(edge.args).iter().enumerate() {
                 if let Some(&param) = params.get(i + offset) {
                     incoming[param.index()].push(arg);
                 }
@@ -133,7 +133,7 @@ fn live_values(body: &Body) -> Vec<bool> {
     }
     while let Some(v) = work.pop() {
         if let Some((block, i)) = pure[v.index()] {
-            body.block(block).insts[i].uses(|u| mark(u, &mut live, &mut work));
+            body.uses(&body.insts_of(block)[i], |u| mark(u, &mut live, &mut work));
         }
         for &arg in &incoming[v.index()] {
             mark(arg, &mut live, &mut work);
