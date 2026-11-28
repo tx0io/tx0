@@ -16,8 +16,8 @@ nullable   *.closest                        return   args=1
 nullable   *.getAttribute                   return   args=1
 nullable   *.getAttributeNode               return   args=1
 nullable   *.getContext                     return
-nullable   *.exec                           return   args=1
-nullable   *.match                          return   args=1
+nullable   RegExp.exec                      return
+nullable   String.match                     return
 nullable   *.find                           return   args=1   provenance=generated
 nullable   *.findLast                       return   args=1   provenance=generated
 nullable   *.pop                            return   args=0   provenance=generated

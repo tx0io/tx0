@@ -3,10 +3,11 @@ use std::sync::OnceLock;
 
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::Span;
-use tx0_ir::{Body, Call, Callee, Pooled};
+use tx0_ir::{Body, Call, Callee, Inst, Pooled, ValueId};
 use tx0_nullflow::{Finding, Kind, Lang, ModelTable, Source, Target, qualified, solve_file};
 use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxTree;
+use tx0_ts::kind::{BLOCK, CATCH_CLAUSE, TRY_STMT};
 
 use super::info;
 use crate::lower::{LoweredBody, Mode, lower_file_as};
@@ -53,8 +54,14 @@ fn models() -> &'static ModelTable {
     })
 }
 
-pub(crate) const LANG: Lang =
-    Lang { truthiness: true, receiver_deref: true, index_deref: true, assertions: &["ts.nonnull"], dunder_safe: false };
+pub(crate) const LANG: Lang = Lang {
+    truthiness: true,
+    receiver_deref: true,
+    index_deref: true,
+    assertions: &["ts.nonnull"],
+    awaits: &["js.await"],
+    dunder_safe: false,
+};
 
 impl Rule for NullDereferenceAcrossCalls {
     fn info(&self) -> &RuleInfo {
@@ -74,11 +81,15 @@ impl Rule for NullDereferenceAcrossCalls {
         let by_path: HashMap<String, usize> =
             bodies.iter().enumerate().map(|(i, b)| (b.path.clone(), i)).collect();
         let refs: Vec<&Body> = bodies.iter().map(|b| &b.body).collect();
-        let resolve = |i: usize, call: &Call<Pooled>| targets(&by_path, &bodies[i], call);
+        let resolve = |i: usize, call: &Call<Pooled>| targets(&by_path, &bodies, &bodies[i], call);
         let name = |i: usize| bodies[i].path.clone();
         let results = solve_file(&refs, &LANG, &resolve, &name);
+        let guarded = guarded_spans(tree);
         for analysis in &results {
             for finding in &analysis.findings {
+                if guarded.iter().any(|&(s, e)| s <= finding.span.start && finding.span.end <= e) {
+                    continue;
+                }
                 let (message, note) = message(finding);
                 let symbol = cx.symbol(tree.token_at_offset(finding.span.start).parent());
                 cx.report_span(Span::new(finding.span.start, finding.span.end), symbol, message)
@@ -119,14 +130,40 @@ fn message(finding: &Finding) -> (String, String) {
     }
 }
 
-fn targets(by_path: &HashMap<String, usize>, from: &LoweredBody, call: &Call<Pooled>) -> Vec<Target> {
+/// The bodies of `try` statements with a `catch`, which catches what a dereference of
+/// `null` throws.
+fn guarded_spans(tree: &SyntaxTree) -> Vec<(u32, u32)> {
+    tree.root()
+        .descendants()
+        .filter(|t| t.kind() == TRY_STMT && t.child(CATCH_CLAUSE).is_some())
+        .filter_map(|t| t.child(BLOCK))
+        .map(|b| (b.text_range().start, b.text_range().end))
+        .collect()
+}
+
+/// Whether a value is a regular expression literal.
+fn regexp(body: &Body, v: ValueId) -> bool {
+    matches!(body.def_inst(v), Some(Inst::Alloc { ty: Some(t), .. }) if body.symbol(*t) == "RegExp")
+}
+
+/// A body of the file as a target: `async` functions return promises.
+fn local(bodies: &[LoweredBody], i: usize) -> Target {
+    if bodies[i].is_async { Target::AsyncBody(i) } else { Target::Body(i) }
+}
+
+fn targets(
+    by_path: &HashMap<String, usize>,
+    bodies: &[LoweredBody],
+    from: &LoweredBody,
+    call: &Call<Pooled>,
+) -> Vec<Target> {
     let body = &from.body;
     let arity = body.list(call.args).len();
     match call.callee {
         Callee::Static(sym) => {
             let text = body.symbol(sym);
             if let Some(path) = text.strip_prefix(':') {
-                return by_path.get(path).map(|&i| Target::Body(i)).into_iter().collect();
+                return by_path.get(path).map(|&i| local(bodies, i)).into_iter().collect();
             }
             model(text, arity)
         }
@@ -138,9 +175,15 @@ fn targets(by_path: &HashMap<String, usize>, from: &LoweredBody, call: &Call<Poo
             {
                 return by_path
                     .get(&format!("{class}.{sel}"))
-                    .map(|&i| Target::Body(i))
+                    .map(|&i| local(bodies, i))
                     .into_iter()
                     .collect();
+            }
+            if sel == "exec" && regexp(body, receiver) {
+                return model("RegExp.exec", arity);
+            }
+            if sel == "match" && body.list(call.args).first().is_some_and(|&a| regexp(body, a)) {
+                return model("String.match", arity);
             }
             match qualified(body, receiver) {
                 Some(q) => model(&format!("{q}.{sel}"), arity),

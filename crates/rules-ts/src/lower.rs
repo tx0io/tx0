@@ -58,6 +58,8 @@ pub(crate) struct LoweredBody {
     pub(crate) path: String,
     /// The class the function is a method of, if it takes a receiver.
     pub(crate) class: Option<String>,
+    /// The function is `async`: a call gives a promise.
+    pub(crate) is_async: bool,
 }
 
 /// Whether a node is a function of any form.
@@ -365,7 +367,8 @@ pub(crate) fn lower_file_as(
         }
         let class = method_class(node, &names);
         let lowered = Fn::lower(scopes, &names, &separate, node, path, class.is_some(), mode);
-        out.push(LoweredBody { node: node.id(), body: lowered, path: path.to_owned(), class });
+        let is_async = node.child_tokens().any(|t| t.kind() == ASYNC_KW);
+        out.push(LoweredBody { node: node.id(), body: lowered, path: path.to_owned(), class, is_async });
     }
     out
 }
@@ -669,11 +672,20 @@ impl<'s, 'a> Fn<'s, 'a> {
         } else if k == IF_STMT {
             let parts: Vec<SyntaxNode<'a>> = stmt.children().collect();
             let Some(&cond) = parts.first() else { return };
-            let c = self.expr(cond);
-            let then = self.b.new_block(at);
-            let else_ = self.b.new_block(at);
-            let join = self.b.new_block(at);
-            self.branch(c, then, else_, at);
+            let (then, else_, join) = if self.mode == Mode::Values {
+                let then = self.b.new_block(at);
+                let else_ = self.b.new_block(at);
+                let join = self.b.new_block(at);
+                self.cond(cond, then, else_, at);
+                (then, else_, join)
+            } else {
+                let c = self.expr(cond);
+                let then = self.b.new_block(at);
+                let else_ = self.b.new_block(at);
+                let join = self.b.new_block(at);
+                self.branch(c, then, else_, at);
+                (then, else_, join)
+            };
             self.b.seal(then);
             self.b.seal(else_);
             self.block = then;
@@ -773,15 +785,27 @@ impl<'s, 'a> Fn<'s, 'a> {
         let head = self.b.new_block(at);
         self.goto(head, at);
         self.block = head;
-        let c = match (cond, each) {
-            (Some(cond), _) => self.expr(cond),
-            (None, Some((_, it, _))) => self.b.intrinsic(self.block, "js.more", vec![it], at),
-            (None, None) => self.choice(at),
+        let (inner, next, exit) = match (cond, each) {
+            (Some(cond), _) if self.mode == Mode::Values => {
+                let inner = self.b.new_block(at);
+                let next = self.b.new_block(at);
+                let exit = self.b.new_block(at);
+                self.cond(cond, inner, exit, at);
+                (inner, next, exit)
+            }
+            _ => {
+                let c = match (cond, each) {
+                    (Some(cond), _) => self.expr(cond),
+                    (None, Some((_, it, _))) => self.b.intrinsic(self.block, "js.more", vec![it], at),
+                    (None, None) => self.choice(at),
+                };
+                let inner = self.b.new_block(at);
+                let next = self.b.new_block(at);
+                let exit = self.b.new_block(at);
+                self.branch(c, inner, exit, at);
+                (inner, next, exit)
+            }
         };
-        let inner = self.b.new_block(at);
-        let next = self.b.new_block(at);
-        let exit = self.b.new_block(at);
-        self.branch(c, inner, exit, at);
         self.b.seal(inner);
         self.block = inner;
         if let Some((target, it, keys)) = each {
@@ -1053,7 +1077,11 @@ impl<'s, 'a> Fn<'s, 'a> {
         }
     }
 
-    #[allow(clippy::too_many_lines, reason = "one arm per kind of expression")]
+    #[allow(
+        clippy::too_many_lines,
+        clippy::many_single_char_names,
+        reason = "one arm per kind of expression"
+    )]
     fn expr_inner(&mut self, e: SyntaxNode<'a>) -> ValueId {
         let at = span(e);
         let k = e.kind();
@@ -1078,7 +1106,10 @@ impl<'s, 'a> Fn<'s, 'a> {
                     Constant::Str(string_value(text).unwrap_or_default().into_bytes().into())
                 }
                 // A regular expression is an object and a bigint a number, never null.
-                Some((REGEX, _)) if self.mode == Mode::Values => return self.b.alloc(self.block, None, at),
+                Some((REGEX, _)) if self.mode == Mode::Values => {
+                    let ty = self.b.intern("RegExp");
+                    return self.b.alloc(self.block, Some(ty), at);
+                }
                 Some((BIGINT, text)) if self.mode == Mode::Values => Constant::Number(lossy(text).into()),
                 _ => Constant::Null,
             };
@@ -1089,6 +1120,13 @@ impl<'s, 'a> Fn<'s, 'a> {
         }
         if self.mode == Mode::Values && chain_top(e) {
             return self.chain(e);
+        }
+        if k == AWAIT_EXPR
+            && self.mode == Mode::Values
+            && let Some(inner) = e.first_child()
+        {
+            let v = self.expr(inner);
+            return self.b.intrinsic(self.block, "js.await", vec![v], at);
         }
         if k == NON_NULL_EXPR
             && self.mode == Mode::Values
@@ -1369,6 +1407,27 @@ impl<'s, 'a> Fn<'s, 'a> {
         if self.mode == Mode::Values && matches!(op.operator, "&&" | "||" | "??") {
             return self.short_circuit(op.left, op.right, op.operator, at);
         }
+        if self.mode == Mode::Values && op.operator == "instanceof" {
+            // True only where the value is not null; then its class.
+            let v = self.expr(op.left);
+            let result = self.b.new_var("<instanceof>");
+            let f = self.b.constant(self.block, Constant::Bool(false), at);
+            self.b.write_var(result, self.block, f);
+            let null = self.b.constant(self.block, Constant::Null, at);
+            let set = self.b.op(self.block, OpKind::Ne, vec![v, null], at);
+            let then = self.b.new_block(at);
+            let join = self.b.new_block(at);
+            self.branch(set, then, join, at);
+            self.b.seal(then);
+            self.block = then;
+            let class = self.expr(op.right);
+            let m = self.b.intrinsic(self.block, "js.instanceof", vec![v, class], at);
+            self.b.write_var(result, self.block, m);
+            self.goto(join, at);
+            self.b.seal(join);
+            self.block = join;
+            return self.b.read_var(result, self.block);
+        }
         let l = self.expr(op.left);
         let r = self.expr(op.right);
         let kind = match op.operator {
@@ -1412,14 +1471,56 @@ impl<'s, 'a> Fn<'s, 'a> {
         self.b.read_var(result, self.block)
     }
 
+    /// Branches on a condition: to `then` where it holds, else to `else_`. `&&`, `||` and
+    /// `!` become branches of their own, so that what each operand tells about values
+    /// holds where the code continues. The targets are sealed by the caller.
+    fn cond(&mut self, e: SyntaxNode<'a>, then: BlockId, else_: BlockId, at: Span) {
+        let e = unparen(e);
+        if self.depth < MAX_DEPTH {
+            self.depth += 1;
+            let done = self.cond_logic(e, then, else_, at);
+            self.depth -= 1;
+            if done {
+                return;
+            }
+        }
+        let c = self.expr(e);
+        self.branch(c, then, else_, at);
+    }
+
+    fn cond_logic(&mut self, e: SyntaxNode<'a>, then: BlockId, else_: BlockId, at: Span) -> bool {
+        if e.kind() == BINARY_EXPR
+            && let Some(op) = crate::syntax::operation(e)
+            && matches!(op.operator, "&&" | "||")
+        {
+            let mid = self.b.new_block(at);
+            if op.operator == "&&" {
+                self.cond(op.left, mid, else_, at);
+            } else {
+                self.cond(op.left, then, mid, at);
+            }
+            self.b.seal(mid);
+            self.block = mid;
+            self.cond(op.right, then, else_, at);
+            return true;
+        }
+        if e.kind() == PREFIX_EXPR
+            && e.child_tokens().next().map(tx0_syntax::SyntaxToken::kind) == Some(BANG)
+            && let Some(inner) = e.first_child()
+        {
+            self.cond(inner, else_, then, at);
+            return true;
+        }
+        false
+    }
+
     /// `c ? a : b` with a branch.
     fn select(&mut self, c: SyntaxNode<'a>, a: SyntaxNode<'a>, b: SyntaxNode<'a>, at: Span) -> ValueId {
         let result = self.b.new_var("<select>");
-        let cond = self.expr(c);
         let then = self.b.new_block(at);
         let else_ = self.b.new_block(at);
         let join = self.b.new_block(at);
-        self.branch(cond, then, else_, at);
+        self.cond(c, then, else_, at);
         self.b.seal(then);
         self.b.seal(else_);
         self.block = then;

@@ -64,7 +64,7 @@ export function titleChecked() {
 
 export function version(text: string) {
   const m = /v(\d+)/.exec(text);
-  return m[1]; // want "`exec(...)` can return `null`"
+  return m[1]; // want "`RegExp.exec(...)` can return `null`"
 }
 
 function same(x: string | null) {
@@ -129,6 +129,61 @@ export class Cache {
 
   upperSafe(key: string) {
     return this.get(key)?.toUpperCase() ?? "";
+  }
+}
+"#,
+    );
+}
+
+#[test]
+fn async_functions_conditions_and_try() {
+    example(
+        "null-dereference-across-calls",
+        r#"
+export class Store {
+  async load(id: string): Promise<string | undefined> {
+    if (id === "") {
+      return undefined;
+    }
+    return id;
+  }
+
+  async save(id: string): Promise<void> {
+    if (id === "") {
+      return;
+    }
+  }
+
+  async run(id: string) {
+    this.save(id).catch(() => undefined);
+    const value = await this.load(id);
+    return value.length; // want "`Store.load(...)` can return `null` or `undefined`"
+  }
+
+  find(id: string) {
+    if (id === "") {
+      return null;
+    }
+    return { id };
+  }
+
+  both(id: string, flag: boolean) {
+    const found = this.find(id);
+    if (flag && found) {
+      return found.id;
+    }
+    if (!(found instanceof Object)) {
+      return "";
+    }
+    return found.id;
+  }
+
+  guarded(id: string) {
+    try {
+      return this.find(id).id;
+    } catch {
+      return "";
+    }
   }
 }
 "#,
