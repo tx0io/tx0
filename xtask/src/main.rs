@@ -164,6 +164,8 @@ fn policy(root: &Path) -> Vec<String> {
             problems.push(format!("{shown} mentions `{key}`, a key of another rule catalog"));
         }
     }
+    // The certainty table that crates/cli includes follows the stored verdicts.
+    problems.extend(calibrate::run(root, &["certainty".into(), "--check".into()]).unwrap_or_default());
     problems
 }
 
