@@ -613,7 +613,6 @@ impl Pass<'_, '_, '_> {
                                 let name = body.symbol(*sym).to_owned();
                                 (*dst, self.global(&name))
                             }
-                            Place::Deref(_) => continue,
                             _ => continue,
                         },
                         Inst::Call(call) => match body.list(call.dsts).first() {
@@ -717,10 +716,7 @@ impl Pass<'_, '_, '_> {
                     let pick = match (want, fit.len()) {
                         (_, 0) => None,
                         (_, 1) => fit.into_iter().next(),
-                        (Some(w), _) => match fit.iter().find(|m| m.params == w) {
-                            Some(m) => Some(m.clone()),
-                            None => return None,
-                        },
+                        (Some(w), _) => Some(fit.iter().find(|m| m.params == w)?.clone()),
                         (None, _) => return None,
                     };
                     if let Some(m) = pick {
@@ -731,10 +727,7 @@ impl Pass<'_, '_, '_> {
                     }
                 }
             }
-            match self.java.supertypes(&at) {
-                Some(s) => queue.extend(s),
-                None => return None,
-            }
+            queue.extend(self.java.supertypes(&at)?);
         }
         abstract_
     }
@@ -804,8 +797,8 @@ impl Pass<'_, '_, '_> {
         let abstract_iface = m.flags & flag::ABSTRACT != 0;
         let mut untyped_lambdas = false;
         for t in types {
-            let (s, decl) = self.java.cx().decl(t);
-            if decl.flags & flag::GENERATED_MEMBERS != 0 || s.has(flag::INCOMPLETE) {
+            let (summary, decl) = self.java.cx().decl(t);
+            if decl.flags & flag::GENERATED_MEMBERS != 0 || summary.has(flag::INCOMPLETE) {
                 return Targets::Unknown;
             }
             let kind = decl.kind;
@@ -816,12 +809,13 @@ impl Pass<'_, '_, '_> {
             }
             let q = self.java.cx().qualified(t).to_owned();
             let own = self.java.own(t);
-            if concrete && self.java.cx().created(&q) {
-                if let Some(d) = self.dispatch(&own, m) {
-                    match self.key(&d) {
-                        Some(k) => out.push(k),
-                        None => return Targets::Unknown,
-                    }
+            if concrete
+                && self.java.cx().created(&q)
+                && let Some(found) = self.dispatch(&own, m)
+            {
+                match self.key(&found) {
+                    Some(k) => out.push(k),
+                    None => return Targets::Unknown,
                 }
             }
             let is_iface = kind == TypeKind::Interface;
@@ -1051,6 +1045,7 @@ impl Pass<'_, '_, '_> {
 
 /// The targets of every call site of `body`, sorted by site. See the
 /// [module documentation](self).
+#[allow(clippy::too_many_lines, reason = "the setup of the pass, then one branch per kind of callee")]
 pub fn targets(body: &Body, view: &mut JavaView<'_, '_, '_>) -> Vec<CallTargets> {
     let file = view.file;
     let node = file.bodies.get(&(body.span.start, body.span.end)).copied();

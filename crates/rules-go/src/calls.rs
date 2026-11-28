@@ -224,7 +224,7 @@ fn record_type(b: &mut Builder, spec: SyntaxNode<'_>, imports: &HashMap<String, 
     let kind = if spec.kind() == ALIAS_SPEC {
         TypeKind::Alias
     } else {
-        match underlying.map(|u| u.kind()) {
+        match underlying.map(SyntaxNode::kind) {
             Some(k) if k == STRUCT_TYPE => TypeKind::Struct,
             Some(k) if k == INTERFACE_TYPE => TypeKind::Interface,
             _ => TypeKind::Class,

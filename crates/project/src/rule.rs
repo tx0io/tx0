@@ -701,15 +701,9 @@ pub(crate) fn dep_print(project: &Project, dep: &DepKey) -> Fingerprint {
         },
         DepKind::Aliased => h.write(&project.possibly_aliased(file)),
         DepKind::Interface => h.write(&summary.interface_print()),
-        DepKind::Flows
-        | DepKind::Package
-        | DepKind::Declared
-        | DepKind::MethodSet
-        | DepKind::Implementers
-        | DepKind::Created
-        | DepKind::Functions
-        | DepKind::ExternalSubtypes => {}
         DepKind::Imports => h.write(&summary.imports_print()),
+        // Answered above.
+        _ => {}
     }
     h.finish()
 }

@@ -1,6 +1,14 @@
 //! Share of resolved call sites and fan-in on a real tree, for measurements by hand:
 //! `TX0_CALLS_TREE=<dir> [TX0_CALLS_NO_TESTS=1] cargo test --release -p tx0-go-rules --test call_targets_corpus -- --ignored --nocapture`.
 
+#![allow(
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    clippy::too_many_lines,
+    reason = "a measurement printed by hand: percentages of counts"
+)]
+
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -12,7 +20,7 @@ use tx0_project::calls::Targets;
 use tx0_project::rule::with_context;
 use tx0_project::{Family, Project, ProjectFile};
 
-fn walk(root: &Path, dir: &Path, out: &mut Vec<PathBuf>) {
+fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
     let Ok(entries) = std::fs::read_dir(dir) else { return };
     for e in entries.flatten() {
         let p = e.path();
@@ -21,8 +29,8 @@ fn walk(root: &Path, dir: &Path, out: &mut Vec<PathBuf>) {
             if name == "vendor" || name == "testdata" || name == ".git" {
                 continue;
             }
-            walk(root, &p, out);
-        } else if name.ends_with(".go") {
+            walk(&p, out);
+        } else if p.extension().is_some_and(|e| e == "go") {
             if std::env::var_os("TX0_CALLS_NO_TESTS").is_some() && name.ends_with("_test.go") {
                 continue;
             }
@@ -32,7 +40,7 @@ fn walk(root: &Path, dir: &Path, out: &mut Vec<PathBuf>) {
 }
 
 fn parallel<T: Send, R: Send>(items: Vec<T>, f: impl Fn(T) -> R + Sync) -> Vec<R> {
-    let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
+    let threads = std::thread::available_parallelism().map_or(4, std::num::NonZero::get);
     let queue = Mutex::new(items.into_iter().enumerate().collect::<Vec<_>>());
     let out = Mutex::new(Vec::new());
     std::thread::scope(|s| {
@@ -74,7 +82,7 @@ fn corpus() {
     let Ok(root) = std::env::var("TX0_CALLS_TREE") else { return };
     let root = PathBuf::from(root);
     let mut paths = Vec::new();
-    walk(&root, &root, &mut paths);
+    walk(&root, &mut paths);
     paths.sort();
     let pack = tx0_go_rules::pack();
     let rel = |p: &Path| p.strip_prefix(&root).unwrap().to_string_lossy().into_owned();
