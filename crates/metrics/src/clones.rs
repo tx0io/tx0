@@ -192,12 +192,15 @@ pub fn extend(
 ) -> Vec<Clone> {
     let stream = |file: u32| streams.get(file as usize).and_then(Option::as_ref);
     let g = gram(options.min_tokens);
-    // Ranges already found, by the pair of files and the distance between the copies.
-    let mut found: HashMap<(u32, u32, i64), Vec<(u32, u32)>> = HashMap::new();
+    // The end of the ranges already found, by the pair of files and the distance between
+    // the copies. Candidates come sorted by file and position, so for one key every range
+    // found so far starts at or before `pa`: `pa` lies in one of them exactly when it lies
+    // before the furthest end, and one number per key replaces the list of ranges.
+    let mut found: HashMap<(u32, u32, i64), u32> = HashMap::new();
     let mut clones = Vec::new();
     for &(fa, pa, fb, pb) in candidates {
         let key = (fa, fb, i64::from(pb) - i64::from(pa));
-        if found.get(&key).is_some_and(|ranges| ranges.iter().any(|&(s, e)| s <= pa && pa < e)) {
+        if found.get(&key).is_some_and(|&end| pa < end) {
             continue;
         }
         let (Some(sa), Some(sb)) = (stream(fa), stream(fb)) else { continue };
@@ -228,7 +231,8 @@ pub fn extend(
         }
         let (start_a, start_b, len) = (pa - back, pb - back, back + forward);
         let to_u32 = |n: usize| u32::try_from(n).unwrap_or(u32::MAX);
-        found.entry(key).or_default().push((to_u32(start_a), to_u32(start_a + len)));
+        let end = found.entry(key).or_insert(0);
+        *end = (*end).max(to_u32(start_a + len));
         if len < options.min_tokens as usize {
             continue;
         }
@@ -273,17 +277,28 @@ pub fn extend(
     out
 }
 
-/// The lines of a file that are part of some clone, sorted: the lines where the tokens of
-/// its copies and originals start.
+/// The places of `clones` by file index, for `files` files: each clone's copy and original
+/// under its own file, so that each file's lines are found from its own places rather than
+/// from a scan of every clone.
 #[must_use]
-pub fn duplicated_lines(file: u32, clones: &[Clone], stream: &TokenStream) -> Vec<u32> {
-    let mut lines = Vec::new();
-    for clone in clones {
-        for place in [clone.copy, clone.original] {
-            if place.file == file {
-                lines.extend_from_slice(&stream.lines[place.start as usize..place.end as usize]);
-            }
+pub fn places_by_file(clones: &[Clone], files: usize) -> Vec<Vec<Place>> {
+    let mut by_file = vec![Vec::new(); files];
+    for place in clones.iter().flat_map(|c| [c.copy, c.original]) {
+        if let Some(places) = by_file.get_mut(place.file as usize) {
+            places.push(place);
         }
+    }
+    by_file
+}
+
+/// The lines of a file that are part of some clone, sorted: the lines where the tokens of
+/// its copies and originals start. `places` are the places in this file, as
+/// [`places_by_file`] gives them.
+#[must_use]
+pub fn duplicated_lines(places: &[Place], stream: &TokenStream) -> Vec<u32> {
+    let mut lines = Vec::new();
+    for place in places {
+        lines.extend_from_slice(&stream.lines[place.start as usize..place.end as usize]);
     }
     lines.sort_unstable();
     lines.dedup();

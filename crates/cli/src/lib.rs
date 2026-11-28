@@ -647,6 +647,14 @@ pub(crate) fn within(scope: &[String], path: &str) -> bool {
         })
 }
 
+/// Whether `path` is one of the sorted `scope` or below one of them, as [`within`] for a
+/// non-empty scope, in time logarithmic in the size of the scope: one binary search for the
+/// path and for each of its directories.
+pub(crate) fn within_sorted(scope: &[String], path: &str) -> bool {
+    let found = |prefix: &str| scope.binary_search_by(|s| s.as_str().cmp(prefix)).is_ok();
+    found(path) || path.match_indices('/').any(|(i, _)| found(&path[..i]))
+}
+
 /// After a message that took long to handle, and so likely freed much memory, gives free
 /// memory back to the system, so that a waiting server stays small. Quick messages, such as
 /// the edits of a typing user, skip it.

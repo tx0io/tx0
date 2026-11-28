@@ -24,7 +24,7 @@ use crate::changes::Base;
 use crate::progress::Spinner;
 use crate::report::{self, Format, Options};
 use crate::reuse;
-use crate::{Context, Error, State, Target, timed, within};
+use crate::{Context, Error, State, Target, timed, within, within_sorted};
 
 pub(crate) const CONFIG_FILE: &str = "tx0.toml";
 
@@ -574,15 +574,6 @@ fn read_unchanged(
     String::from_utf8(bytes).ok()
 }
 
-/// Everything a check of a tree produced. The texts of files are read again when an output
-/// needs them, rather than held.
-/// Whether `path` is one of the sorted `scope` or below one of them, in time logarithmic in
-/// the size of the scope.
-fn within_sorted(scope: &[String], path: &str) -> bool {
-    let found = |prefix: &str| scope.binary_search_by(|s| s.as_str().cmp(prefix)).is_ok();
-    found(path) || path.match_indices('/').any(|(i, _)| found(&path[..i]))
-}
-
 /// The files a check looks at.
 pub(crate) struct Files {
     warm: Option<std::sync::Arc<crate::daemon::Warm>>,
@@ -612,6 +603,8 @@ impl Files {
     }
 }
 
+/// Everything a check of a tree produced. The texts of files are read again when an output
+/// needs them, rather than held.
 pub(crate) struct Checked {
     /// The counts and file lists of the check; its findings and problems are in `all`.
     pub(crate) report: Report,
