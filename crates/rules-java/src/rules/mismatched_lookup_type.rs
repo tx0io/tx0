@@ -7,7 +7,7 @@ use super::info;
 use crate::decl::names_type;
 use crate::scope::Scopes;
 use crate::syntax::calls_named;
-use crate::types::{Type, class_type_of, declared_type, type_of};
+use crate::types::{Type, boxed, class_type_of, declared_type, type_of};
 
 /// `ids.contains(id)` with a `List<Long>` and an `int` id is always false: the `int` is
 /// boxed to an `Integer`, and an `Integer` never equals a `Long`. `contains`, `remove`,
@@ -121,19 +121,4 @@ impl Rule for MismatchedLookupType {
 /// Whether a type is a string or a box, the types whose `equals` rejects every other type.
 fn simple(ty: Type) -> bool {
     ty.is_boxed() || ty == crate::types::STRING
-}
-
-/// The box a primitive value becomes when passed as an `Object`.
-fn boxed(ty: Type) -> Type {
-    match ty {
-        Type::Boolean => Type::Class("java.lang.Boolean"),
-        Type::Byte => Type::Class("java.lang.Byte"),
-        Type::Short => Type::Class("java.lang.Short"),
-        Type::Char => Type::Class("java.lang.Character"),
-        Type::Int => Type::Class("java.lang.Integer"),
-        Type::Long => Type::Class("java.lang.Long"),
-        Type::Float => Type::Class("java.lang.Float"),
-        Type::Double => Type::Class("java.lang.Double"),
-        other => other,
-    }
 }

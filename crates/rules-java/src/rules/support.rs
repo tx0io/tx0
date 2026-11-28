@@ -3,7 +3,7 @@
 use tx0_config::{Level, Param, ParamValue, RuleInfo, Tier};
 use tx0_java::kind::{
     ANNOTATION, BINARY_EXPR, BLOCK, CLASS_BODY, COMPACT_CONSTRUCTOR_DECL, CONSTRUCTOR_DECL, INITIALIZER,
-    LAMBDA_EXPR, LITERAL, METHOD_DECL, MODIFIERS, NAME, NAME_REF, STRING_LITERAL, TEXT_BLOCK,
+    LAMBDA_EXPR, LITERAL, METHOD_DECL, MODIFIERS, NAME, NAME_REF, STRING_LITERAL, TEXT_BLOCK, TRUE_KW,
 };
 use tx0_syntax::{SyntaxKind, SyntaxNode};
 
@@ -605,4 +605,11 @@ impl Occurrences {
 pub(crate) fn hidden_access(cx: &tx0_rule::Context<'_>) -> bool {
     imports(cx).iter().any(|i| i.path.starts_with("lombok"))
         || cx.nodes_of(tx0_java::kind::METHOD_DECL).any(|m| has_modifier(m, tx0_java::kind::NATIVE_KW))
+}
+
+/// Whether an expression is `true`: the literal or `Boolean.TRUE`.
+pub(crate) fn is_true(expr: SyntaxNode<'_>) -> bool {
+    let expr = unparen(expr);
+    (expr.kind() == LITERAL && expr.first_token().is_some_and(|t| t.kind() == TRUE_KW))
+        || expr.text().ends_with(b"Boolean.TRUE")
 }
