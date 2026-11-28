@@ -770,6 +770,7 @@ finds and why it is precise.
 | `tx0/ts:async-effect-callback` | default | warning | bug | an effect is given an async function, so it returns a promise where React expects a cleanup function |
 | `tx0/ts:async-foreach-callback` | default | warning | bug | an async function passed to `forEach` runs without anyone awaiting its promise |
 | `tx0/ts:async-promise-executor` | default | warning | bug | the executor of a new promise is an async function |
+| `tx0/ts:await-of-non-thenable-type` | default | warning | bug | `await` is applied to a value whose declared type is not a promise |
 | `tx0/ts:bitwise-logic` | default | warning | bug | `|` or `&` combines two boolean conditions where `||` or `&&` was meant |
 | `tx0/ts:builtin-constructed-by-call` | default | warning | bug | a built-in constructor such as `Map`, `Set` or `Promise` is called without `new`, which throws |
 | `tx0/ts:call-of-non-function` | default | error | bug | a literal is called, or `new` is used with an arrow function, which throws |
@@ -779,6 +780,7 @@ finds and why it is precise.
 | `tx0/ts:comparison-with-non-number` | default | warning | bug | a relational comparison has `undefined`, an object or array literal or a function as an operand, so it is always false or meaningless |
 | `tx0/ts:component-data-object` | default | warning | bug | a Vue component's `data` is an object instead of a function, so all its instances share one state |
 | `tx0/ts:component-field-clash` | default | warning | bug | a Vue component defines the same name in two of `props`, `data`, `computed`, `methods` and `setup` |
+| `tx0/ts:comparison-of-unrelated-declared-types` | default | warning | bug | `===` or `==` compares values whose declared types have nothing in common |
 | `tx0/ts:constant-binary-expression` | default | warning | bug | an operation has the same outcome whatever the values involved |
 | `tx0/ts:delete-variable` | default | warning | bug | `delete` is applied to a variable, which it cannot remove |
 | `tx0/ts:derived-constructor-super` | default | error | bug | a constructor uses `this` before `super(...)`, omits it in a derived class or calls it without a parent |
@@ -1005,6 +1007,8 @@ finds and why it is precise.
 | `tx0/ts:output-shadows-dom-event` | recommended | warning | bug | an Angular output has the name of a native DOM event such as `click` or `change` |
 | `tx0/ts:outputs-metadata-property` | recommended | warning | smell | an Angular component or directive declares its outputs in the `outputs` list of its metadata |
 | `tx0/ts:oversized-test-timeout` | recommended | warning | bug | a test timeout is set above the largest value timers accept, which Mocha takes to mean no timeout |
+| `tx0/ts:object-stringified-without-to-string` | recommended | warning | bug | an object whose declared type has no `toString` is turned into a string |
+| `tx0/ts:optional-method-called-unchecked` | recommended | warning | bug | a method that its declared type marks optional is called without a check |
 | `tx0/ts:parameter-count` | recommended | warning | maintainability | a function takes more parameters than the configured maximum |
 | `tx0/ts:pattern-control-code` | recommended | warning | smell | a pattern matches a control code below U+0020 other than tab or a line break |
 | `tx0/ts:pipe-missing-interface` | recommended | warning | smell | an `@Pipe` class leaves `PipeTransform` out of its `implements` list |
@@ -1360,6 +1364,7 @@ finds and why it is precise.
 | `tx0/java:ldap-unsafe-options` | default | warning | security, cwe-502, cwe-287 | an LDAP search turns entries into objects, or a connection binds anonymously |
 | `tx0/java:lock-on-lock-object` | default | warning | bug, concurrency | a `synchronized` block takes the monitor of a `java.util.concurrent` lock instead of the lock |
 | `tx0/java:lock-on-value` | default | warning | bug, concurrency | a `synchronized` block locks a string or a boxed primitive, which other code may share |
+| `tx0/java:lookup-of-unrelated-type` | default | warning | bug | a collection is searched for a value of a type unrelated to its elements or keys |
 | `tx0/java:loop-never-entered` | default | error | bug | a for loop starts its counter where its condition is already false, so its body never runs |
 | `tx0/java:loop-value-never-read` | default | warning | smell | a variable is updated on each pass of a loop, but only its own updates ever read it |
 | `tx0/java:mask-with-zero` | default | error | bug | a value is masked with & 0, which is always 0 |
@@ -1392,6 +1397,7 @@ finds and why it is precise.
 | `tx0/java:regex-possessive-starves` | default | error | bug | a possessive quantifier takes the characters that the next part of the regular expression needs, so it never matches |
 | `tx0/java:regex-unmatchable-anchor` | default | error | bug | a ^ or $ in a regular expression stands where it can never match, so the pattern never matches |
 | `tx0/java:regex-unmatched-backreference` | default | error | bug | a pattern refers back to a capture that does not exist yet at that point |
+| `tx0/java:remove-by-index-on-small-number-list` | default | error | bug | `remove` of a `short`, `byte` or `char` on a list of their boxes removes by index |
 | `tx0/java:reused-stream` | default | error | bug | a stream kept in a variable is operated on a second time, which throws |
 | `tx0/java:rpc-object-extensions` | default | error | security, cwe-502 | the vendor extensions of Apache XML-RPC are switched on, which lets requests deserialize objects |
 | `tx0/java:same-value-assertion` | default | error | bug | an assertion compares a value with itself, so it can never fail |
@@ -1406,6 +1412,7 @@ finds and why it is precise.
 | `tx0/java:shift-range` | default | warning | bug | a shift distance is outside the range of the shifted type |
 | `tx0/java:signed-byte-read` | default | warning | bug | `read()` of an input stream returns a signed byte, so bytes above 127 look like the end |
 | `tx0/java:skipped-junit-test` | default | error | bug | a JUnit 5 test method is private, static or returns a value, so JUnit silently skips it |
+| `tx0/java:sorted-collection-of-incomparable-type` | default | error | bug | a sorted collection without a comparator holds a type that does not implement `Comparable` |
 | `tx0/java:split-metacharacter` | default | warning | bug | a string is split at a single regular expression metacharacter |
 | `tx0/java:spring-app-default-package` | default | error | bug | a Spring Boot application class is in the default package, so component scanning reads every class on the class path |
 | `tx0/java:spring-callback-shape` | default | error | bug | a method that Spring calls has a signature that Spring rejects or cannot use |
@@ -1425,6 +1432,7 @@ finds and why it is precise.
 | `tx0/java:unknown-time-zone-id` | default | warning | bug | `TimeZone.getTimeZone` is given an id it does not know, so it silently returns GMT |
 | `tx0/java:unordered-sorted-collection` | default | warning | bug | a sorted set, sorted map or priority queue is created without a comparator for elements of a class of this file that is not Comparable, so adding one throws |
 | `tx0/java:unproxied-annotation` | default | warning | bug | a transaction, async or cache annotation sits on a private or static method, where a proxy cannot apply it |
+| `tx0/java:unreadable-serialized-subclass` | default | error | bug | a serializable class extends a non-serializable class that has no constructor without parameters |
 | `tx0/java:unsafe-lazy-init` | default | warning | bug, concurrency | a field is initialized lazily with a check outside the lock, but is not `volatile` |
 | `tx0/java:unsigned-jwt` | default | error | security, cwe-347 | a JSON Web Token is created or checked with the none algorithm, which has no signature |
 | `tx0/java:unthrown-exception` | default | warning | bug | an exception is created and dropped instead of thrown |
@@ -1435,6 +1443,7 @@ finds and why it is precise.
 | `tx0/java:virtual-thread-daemon-change` | default | warning | bug | a virtual thread is asked to change its daemon flag or priority, or for its group, which it rejects or ignores |
 | `tx0/java:weak-password-encoder` | default | error | security, cwe-916 | a password encoder keeps passwords readable or hashes them with a quick digest |
 | `tx0/java:week-year-pattern` | default | warning | bug | a date pattern with month and day uses `Y`, the week-based year, which is off by one around New Year |
+| `tx0/java:write-object-of-non-serializable-type` | default | error | bug | `writeObject` is given an object whose class can never be serialized |
 | `tx0/java:wrong-loop-direction` | default | warning | bug | a loop steps its counter away from the bound of its condition |
 | `tx0/java:xml-comments-kept` | default | warning | security, cwe-287 | an XML parser pool for SAML keeps comments, which lets a comment split a signed value and change what is read |
 | `tx0/java:zero-core-threads` | default | warning | bug, concurrency | a scheduled executor is built with a core pool size of 0, so its delayed tasks lack a thread |
@@ -1458,6 +1467,7 @@ finds and why it is precise.
 | `tx0/java:boxed-identity` | recommended | warning | bug | boxed numbers are compared with `==` or `!=`, which compare references |
 | `tx0/java:boxing-constructor` | recommended | warning | deprecated, performance | a box is created with its deprecated constructor |
 | `tx0/java:broadcast-to-any-app` | recommended | warning | security, cwe-927 | an Android broadcast is sent without naming a permission receivers must hold, so any app can receive it |
+| `tx0/java:call-of-method-marked-for-removal` | recommended | warning | bug | a call resolves to a method marked `@Deprecated(forRemoval = true)` |
 | `tx0/java:case-folded-comparison` | recommended | warning | performance | two strings are compared after changing their case, where equalsIgnoreCase does it directly |
 | `tx0/java:cast-to-own-type` | recommended | warning | smell | a value is cast to the type it already has |
 | `tx0/java:catch-null-pointer` | recommended | warning | smell, cwe-395 | a `NullPointerException` is caught instead of checking for `null` |
@@ -1501,6 +1511,7 @@ finds and why it is precise.
 | `tx0/java:explicit-gc` | recommended | warning | performance | a garbage collection is requested from code |
 | `tx0/java:exposed-static-state` | recommended | warning | smell, security, cwe-500, cwe-582 | a `public static` field can be reassigned, or holds an array whose elements anyone can change |
 | `tx0/java:externalizable-without-no-arg` | recommended | warning | bug | an `Externalizable` class has no public constructor without parameters, so it cannot be read back |
+| `tx0/java:field-breaks-serialization` | recommended | warning | bug | a serializable class has an instance field whose type can never be serialized |
 | `tx0/java:field-hides-inherited-field` | recommended | warning | smell, maintainability | an instance field reuses the name of an instance field inherited from a superclass |
 | `tx0/java:finalize-call` | recommended | warning | bug | `finalize()` is called explicitly |
 | `tx0/java:finalize-override` | recommended | warning | smell | a class overrides `finalize()`, which is deprecated and unreliable |
@@ -1518,6 +1529,7 @@ finds and why it is precise.
 | `tx0/java:hashed-enum-collection` | recommended | warning | performance | a hash set or map holds the constants of an enum of this file, where `EnumSet` or `EnumMap` stores them as bits or an array |
 | `tx0/java:hex-byte-without-padding` | recommended | warning | bug | bytes are turned into hexadecimal with `Integer.toHexString` in a loop without padding, so bytes below 16 lose their leading zero |
 | `tx0/java:homemade-crypto-class` | recommended | warning | security, cwe-327 | a class implements its own digest, cipher or signature by extending a JCA service class |
+| `tx0/java:hashed-key-without-hash-code` | recommended | warning | bug | a hashed collection holds a type that redefines `equals` but inherits the identity `hashCode` |
 | `tx0/java:identical-branches` | recommended | warning | bug | every branch of an if-else or conditional expression is the same |
 | `tx0/java:identity-map-value-key` | recommended | warning | bug | an IdentityHashMap is keyed by boxed numbers or strings, which are equal without being the same object |
 | `tx0/java:idle-type-parameter` | recommended | warning | smell | a method declares a type parameter that it never uses |
@@ -1543,6 +1555,7 @@ finds and why it is precise.
 | `tx0/java:lone-synchronized-write-object` | recommended | warning | smell | `writeObject` is the only synchronized code of a class, which guards serialization against changes that nothing else is guarded against |
 | `tx0/java:misleading-indentation` | recommended | warning | bug | the indentation around a body without braces suggests other statements belong to it than do |
 | `tx0/java:mixed-text-block-indent` | recommended | warning | bug | the lines of a text block are indented with tabs on some lines and spaces on others, so the indentation Java strips is not what it looks like |
+| `tx0/java:method-misses-override` | recommended | warning | bug | a method has the name and arity of an inherited method but does not override it |
 | `tx0/java:modified-while-iterating` | recommended | warning | bug | a collection is changed inside an enhanced `for` loop over it |
 | `tx0/java:monitor-without-lock` | recommended | warning | bug, concurrency | `wait`, `notify` or `notifyAll` is called outside `synchronized` code |
 | `tx0/java:mutable-enum-field` | recommended | warning | smell, concurrency | an enum has an instance field that is not `final`, making its constants shared mutable state |
@@ -1560,6 +1573,7 @@ finds and why it is precise.
 | `tx0/java:open-redirect` | recommended | warning | security, cwe-601 | a handler redirects to a location taken from the request without a check |
 | `tx0/java:overlapping-bounds` | recommended | warning | smell | two comparisons of the same variable with constants are joined so that one of them decides alone, as in `x > 5 && x > 3` |
 | `tx0/java:overridable-call-in-constructor` | recommended | warning | bug | a constructor calls a method that a subclass can override before the subclass is set up |
+| `tx0/java:override-drops-synchronized` | recommended | warning | bug, concurrency | a method overrides a `synchronized` method without being `synchronized` itself |
 | `tx0/java:pointless-finalizer-cleanup` | recommended | warning | smell | finalize() sets fields to null, which does not help the garbage collector |
 | `tx0/java:predictable-secret` | recommended | warning | security, cwe-330, cwe-338 | a secret such as a token or salt comes from a generator whose output can be predicted |
 | `tx0/java:predictable-string-operation` | recommended | warning | smell | a string operation is called with arguments that make its result known in advance, such as `substring(0)` or `replace` of a text with itself |
@@ -1606,6 +1620,7 @@ finds and why it is precise.
 | `tx0/java:sql-query-from-request` | recommended | warning | security, cwe-89 | the text of an SQL query is built from a value taken from an HTTP request |
 | `tx0/java:static-access-via-instance` | recommended | warning | smell | a static member of a class of this file is reached through a variable, as if it belonged to the object |
 | `tx0/java:static-aws-key-pair` | recommended | warning | security, cwe-798 | AWS credentials are built from a fixed access key and secret, which stay valid until someone revokes them |
+| `tx0/java:stream-without-bulk-override` | recommended | warning | performance | a stream class overrides the single-byte `read` or `write` but not the array variant |
 | `tx0/java:string-copy-constructor` | recommended | warning | performance | a string is copied with new String, which only makes a duplicate |
 | `tx0/java:string-identity` | recommended | warning | bug | strings are compared with `==` or `!=`, which compare references |
 | `tx0/java:string-to-string` | recommended | warning | style | a `String` is converted to a `String` with `toString()` |
@@ -1623,6 +1638,7 @@ finds and why it is precise.
 | `tx0/java:thread-without-task` | recommended | warning | bug, concurrency | a subclass of `Thread` neither overrides `run()` nor passes a task to its constructor |
 | `tx0/java:trust-all-certificates` | recommended | warning | security, cwe-295 | a certificate or host name check accepts everything |
 | `tx0/java:unannotated-setup` | recommended | warning | bug | a JUnit 4 or 5 test class has a `setUp` or `tearDown` method without the annotation that would make the framework call it |
+| `tx0/java:type-named-like-its-supertype` | recommended | note | smell | a type has the same simple name as one of its supertypes |
 | `tx0/java:uncalled-private-method` | recommended | warning | smell | nothing in its file calls a private method |
 | `tx0/java:unchecked-optional-get` | recommended | warning | bug | the value of an `Optional` is taken with `get()` without checking that it is there |
 | `tx0/java:unhardened-xml-parser` | recommended | warning | security, cwe-611 | an XML parser factory is created without any setting that limits external entities |
@@ -1679,6 +1695,7 @@ finds and why it is precise.
 | `tx0/java:commons-date-truncate` | strict | warning | maintainability | dates are truncated with Apache Commons `DateUtils`, where `truncatedTo` of `java.time` does it on the newer types |
 | `tx0/java:compare-to-without-equals` | strict | warning | bug | a class defines `compareTo` but keeps the `equals` of `Object`, so sorted and hashed collections disagree about which elements are the same |
 | `tx0/java:complex-regex` | strict | warning | maintainability | a regular expression has more parts than the limit, so it is hard to read and to change safely |
+| `tx0/java:compare-to-without-equals` | strict | warning | bug | a class defines `compareTo` while neither it nor a class above it defines `equals` |
 | `tx0/java:concat-in-append` | strict | warning | performance | the argument of `StringBuilder.append` is built with `+` |
 | `tx0/java:concatenated-lines` | strict | warning | style | string literals that each end in a line break are joined with `+`, which a text block writes as the lines themselves |
 | `tx0/java:conditional-common-call` | strict | warning | style | both branches of a conditional expression call the same method with arguments that differ in one place, where the choice could go inside the call |
@@ -1752,6 +1769,7 @@ finds and why it is precise.
 | `tx0/java:increment-in-expression` | strict | warning | style | an increment or decrement is used inside a larger expression, so the reader has to work out whether the old or the new value is used |
 | `tx0/java:index-of-positive` | strict | warning | bug | the result of indexOf is compared with > 0, which misses a match at the start |
 | `tx0/java:inferable-local-type` | strict | warning | style | a local variable repeats the type of the object it is initialized with, which `var` would infer |
+| `tx0/java:inherited-call-shadows-outer-method` | strict | note | smell | an inner class calls an inherited method without a receiver while an enclosing class declares one of the same name |
 | `tx0/java:inline-numeric-literal` | strict | warning | maintainability | a numeric literal other than a small common one is written inline instead of named |
 | `tx0/java:inner-class-could-be-static` | strict | warning | performance | an inner class never uses the instance of its enclosing class, yet every instance of it keeps a reference to one |
 | `tx0/java:instance-constant-field` | strict | warning | performance | a final instance field is initialized with a literal, so every instance carries a copy of a constant |
@@ -1762,6 +1780,7 @@ finds and why it is precise.
 | `tx0/java:irregular-digit-groups` | strict | warning | smell | the underscores of a number literal split its digits into groups of different sizes |
 | `tx0/java:javadoc-test-tag` | strict | warning | maintainability | a test is configured through `@testng.` tags in a comment, which current TestNG no longer reads |
 | `tx0/java:junit4-test-import` | strict | warning | maintainability | a test uses the annotations of JUnit 4, whose successor JUnit 5 runs tests with more features and no longer develops the old ones |
+| `tx0/java:interface-mirrors-java-util-function` | strict | note | smell | an interface has the shape of a functional interface of `java.util.function` |
 | `tx0/java:key-set-lookup` | strict | warning | performance | a loop over a map's keys looks each value up again with `get` |
 | `tx0/java:keyword-after-brace` | strict | warning | style | an `else`, `catch` or `finally` is not placed after a closing brace the way the configured style puts it |
 | `tx0/java:labeled-statement` | strict | warning | style | a statement carries a label for a break or continue that jumps out of nested loops |
@@ -1842,6 +1861,7 @@ finds and why it is precise.
 | `tx0/java:now-without-zone` | strict | warning | maintainability | the current date or time is read with `now()` and no zone or clock, so it depends on the default zone of the machine and cannot be fixed in tests |
 | `tx0/java:null-safe-equals-by-hand` | strict | warning | style | two values are compared with a null check written out, where `Objects.equals` does the same |
 | `tx0/java:nullable-dereference` | strict | warning | bug, cwe-476 | a local variable that is null on some path to this point is dereferenced |
+| `tx0/java:obsolete-api-call` | strict | note | smell | a call resolves to a method that another file marks `@Deprecated` |
 | `tx0/java:optional-in-signature` | strict | warning | smell | a method or constructor takes an `Optional` parameter |
 | `tx0/java:optional-null-comparison` | strict | warning | style | an `Optional` is compared with `null` |
 | `tx0/java:optional-wrapped-container` | strict | warning | smell | a method hands back an Optional around a collection, map or array |
@@ -1911,12 +1931,14 @@ finds and why it is precise.
 | `tx0/java:static-import-count` | strict | warning | maintainability | a file has more static imports than the limit, so it is hard to tell where its unqualified names come from |
 | `tx0/java:static-list-sort` | strict | warning | style | a list is sorted with `Collections.sort`, where `List.sort` is the method of the list itself |
 | `tx0/java:static-method-hides` | strict | warning | smell | a static method has the name and parameter count of a static method of its superclass in this file, so which one runs depends on the declared type, not the object |
+| `tx0/java:static-call-names-subtype` | strict | note | smell | a static method is called through a subclass of the class that declares it |
 | `tx0/java:static-written-from-instance` | strict | warning | bug | an instance method or constructor assigns a static field, which all instances share |
 | `tx0/java:stray-semicolon` | strict | warning | style | a semicolon stands alone where it does nothing |
 | `tx0/java:stream-chain-shortcut` | strict | warning | style | a stream pipeline takes a longer way to an answer a single operation gives, such as `filter(p).findFirst().isPresent()` for `anyMatch(p)` |
 | `tx0/java:stream-for-each` | strict | warning | style | a stream is created only to call forEach, which the collection has itself |
 | `tx0/java:subclass-handler-duplicates-parent` | strict | warning | smell | a `catch` of an exception does the same as the `catch` of its superclass right after it, so it can be dropped |
 | `tx0/java:substring-then-search` | strict | warning | performance | a substring is made only to search it or test its start, where the methods that take an offset search the original string |
+| `tx0/java:subclass-fields-ignored-by-equals` | strict | warning | bug | a subclass adds instance fields but inherits an `equals` that cannot compare them |
 | `tx0/java:suppressed-warnings` | strict | warning | smell | compiler warnings are switched off with @SuppressWarnings |
 | `tx0/java:swapped-arguments` | strict | warning | bug | the arguments of a call are variables named like the method's parameters, but in a different order |
 | `tx0/java:switch-group-local-scope` | strict | warning | smell | a variable declared in one `case` group of a `switch` is used in a later group, where it may not have been assigned |
@@ -2201,6 +2223,8 @@ finds and why it is precise.
 | `tx0/kotlin:throw-state-exception` | all | warning | style | `throw IllegalStateException(message)` spells out what `error(message)` does |
 | `tx0/kotlin:undocumented-public-declaration` | all | warning | maintainability | a public class or function at the top level or in a public class has no documentation comment |
 | `tx0/kotlin:val-could-be-const` | all | warning | style | a `val` in an object or at the top level holds a literal and could be a `const val` |
+| `tx0/java:deep-class-hierarchy` | all | note | maintainability | a class has more superclasses than the configured limit |
+| `tx0/java:interface-repeated-from-supertype` | all | note | smell | a type names an interface that another of its supertypes already brings |
 
 ## C
 

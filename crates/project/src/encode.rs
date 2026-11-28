@@ -10,8 +10,8 @@
 use tx0_fingerprint::Fingerprint;
 
 use crate::summary::{
-    Anchor, Export, ExportKind, Family, FlowEntry, Import, Member, MemberKind, Prints, Ref, RefKind, Str,
-    Strings, Summary, Super, SuperKind, TypeDecl, TypeKind,
+    Anchor, Export, ExportKind, Expr, ExprKind, Family, FlowEntry, Import, Member, MemberKind, Prints, Ref,
+    RefKind, Str, Strings, Summary, Super, SuperKind, TypeDecl, TypeKind, Use,
 };
 
 const MAGIC: &[u8; 4] = b"tx0s";
@@ -112,6 +112,7 @@ pub(crate) fn summary(s: &Summary) -> Vec<u8> {
             t.members.0,
             t.members.1,
             t.anchor,
+            t.tparams.0,
         ] {
             w.u32(n);
         }
@@ -120,10 +121,11 @@ pub(crate) fn summary(s: &Summary) -> Vec<u8> {
     for x in &s.supers {
         w.u32(x.name.0);
         w.u32(x.kind as u32);
+        w.u32(x.generic.0);
     }
     w.len(s.members.len());
     for m in &s.members {
-        for n in [m.name.0, m.kind as u32, m.flags, m.ty.0, m.params.0, m.params.1, m.anchor] {
+        for n in [m.name.0, m.kind as u32, m.flags, m.ty.0, m.params.0, m.params.1, m.anchor, m.generic.0] {
             w.u32(n);
         }
     }
@@ -148,6 +150,22 @@ pub(crate) fn summary(s: &Summary) -> Vec<u8> {
     w.len(s.refs.len());
     for r in &s.refs {
         for n in [r.kind as u32, r.ctx, r.owner.0, r.name.0, r.arity, r.anchor] {
+            w.u32(n);
+        }
+    }
+    w.len(s.exprs.len());
+    for e in &s.exprs {
+        for n in [e.kind as u32, e.ctx, e.a, e.text.0, e.args.0, e.args.1] {
+            w.u32(n);
+        }
+    }
+    w.len(s.expr_args.len());
+    for a in &s.expr_args {
+        w.u32(*a);
+    }
+    w.len(s.uses.len());
+    for u in &s.uses {
+        for n in [u.kind, u.ctx, u.name.0, u.args.0, u.args.1, u.anchor] {
             w.u32(n);
         }
     }
@@ -197,7 +215,7 @@ pub(crate) fn decode_summary(bytes: &[u8]) -> Option<Summary> {
     let strings = Strings { text, ends };
     let str_ok = |s: u32| (s as usize) < strings.ends.len();
 
-    let n = r.count(9)?;
+    let n = r.count(10)?;
     let mut types = Vec::with_capacity(n);
     for _ in 0..n {
         let name = r.u32()?;
@@ -211,13 +229,14 @@ pub(crate) fn decode_summary(bytes: &[u8]) -> Option<Summary> {
             supers: (r.u32()?, r.u32()?),
             members: (r.u32()?, r.u32()?),
             anchor: r.u32()?,
+            tparams: Str(r.u32()?),
         };
         if !str_ok(name) {
             return None;
         }
         types.push(t);
     }
-    let n = r.count(2)?;
+    let n = r.count(3)?;
     let mut supers = Vec::with_capacity(n);
     for _ in 0..n {
         let name = r.u32()?;
@@ -226,9 +245,9 @@ pub(crate) fn decode_summary(bytes: &[u8]) -> Option<Summary> {
             2 => SuperKind::Implements,
             _ => return None,
         };
-        supers.push(Super { name: Str(name), kind });
+        supers.push(Super { name: Str(name), kind, generic: Str(r.u32()?) });
     }
-    let n = r.count(7)?;
+    let n = r.count(8)?;
     let mut members = Vec::with_capacity(n);
     for _ in 0..n {
         let name = Str(r.u32()?);
@@ -240,6 +259,7 @@ pub(crate) fn decode_summary(bytes: &[u8]) -> Option<Summary> {
             ty: Str(r.u32()?),
             params: (r.u32()?, r.u32()?),
             anchor: r.u32()?,
+            generic: Str(r.u32()?),
         });
     }
     let top = (r.u32()?, r.u32()?);
@@ -278,6 +298,34 @@ pub(crate) fn decode_summary(bytes: &[u8]) -> Option<Summary> {
             owner: Str(r.u32()?),
             name: Str(r.u32()?),
             arity: r.u32()?,
+            anchor: r.u32()?,
+        });
+    }
+    let n = r.count(6)?;
+    let mut exprs = Vec::with_capacity(n);
+    for _ in 0..n {
+        let kind = ExprKind::from_u32(r.u32()?)?;
+        exprs.push(Expr {
+            kind,
+            ctx: r.u32()?,
+            a: r.u32()?,
+            text: Str(r.u32()?),
+            args: (r.u32()?, r.u32()?),
+        });
+    }
+    let n = r.count(1)?;
+    let mut expr_args = Vec::with_capacity(n);
+    for _ in 0..n {
+        expr_args.push(r.u32()?);
+    }
+    let n = r.count(6)?;
+    let mut uses = Vec::with_capacity(n);
+    for _ in 0..n {
+        uses.push(Use {
+            kind: r.u32()?,
+            ctx: r.u32()?,
+            name: Str(r.u32()?),
+            args: (r.u32()?, r.u32()?),
             anchor: r.u32()?,
         });
     }
@@ -320,6 +368,9 @@ pub(crate) fn decode_summary(bytes: &[u8]) -> Option<Summary> {
         imports,
         exports,
         refs,
+        exprs,
+        expr_args,
+        uses,
         anchors,
         flows,
         flow_bytes,

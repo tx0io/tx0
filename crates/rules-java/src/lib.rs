@@ -22,6 +22,7 @@ mod strings;
 mod summary;
 mod syntax;
 mod taint;
+mod typed;
 pub mod types;
 
 pub use rules::all as rules;
