@@ -76,6 +76,7 @@ mod boolean_expression_complexity;
 mod boolean_literal_comparison;
 mod captured_variable_modified;
 mod case_terminated_by_semicolon;
+mod catch_generic_exception;
 mod check_result_ignored;
 mod class_from_request;
 mod class_name_without_argument;
@@ -128,7 +129,9 @@ mod error_suppression;
 mod errors_displayed;
 mod errors_silenced_globally;
 mod eval_call;
+mod exception_cause_dropped;
 mod exception_class_without_base;
+mod exception_without_message;
 mod exit_in_function;
 mod extract_call;
 mod fatal_user_error;
@@ -250,7 +253,9 @@ mod switch_fallthrough;
 mod switch_without_default;
 mod this_in_static_closure;
 mod this_in_static_method;
+mod throw_generic_exception;
 mod throw_in_destructor;
+mod throw_in_finally;
 mod tls_verification_disabled;
 mod todo_comment;
 mod twelve_hour_without_meridiem;
@@ -261,12 +266,14 @@ mod undefined_class_constant;
 mod undefined_method_on_this;
 mod undefined_variable;
 mod unescaped_shell_argument;
+mod unqualified_catch_in_namespace;
 mod unreachable_catch;
 mod unreachable_code;
 mod unrestricted_unserialize;
 mod unserialize_from_request;
 mod unthrown_exception;
 mod unused_captured_variable;
+mod unused_catch_variable;
 mod unused_import;
 mod unused_parameter;
 mod unused_private_constant;
@@ -308,6 +315,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
     rules.extend(inputs());
     rules.extend(settings());
     rules.extend(frameworks());
+    rules.extend(errors());
     rules
 }
 
@@ -612,6 +620,19 @@ fn frameworks() -> Vec<Box<dyn Rule>> {
         Box::new(raw_query_fragment_concatenation::RawQueryFragmentConcatenation::new()),
         Box::new(ajax_handler_without_nonce::AjaxHandlerWithoutNonce::new()),
         Box::new(ajax_handler_without_capability::AjaxHandlerWithoutCapability::new()),
+    ]
+}
+
+/// How exceptions are thrown and caught.
+fn errors() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(catch_generic_exception::CatchGenericException::new()),
+        Box::new(throw_generic_exception::ThrowGenericException::new()),
+        Box::new(exception_cause_dropped::ExceptionCauseDropped::new()),
+        Box::new(exception_without_message::ExceptionWithoutMessage::new()),
+        Box::new(unused_catch_variable::UnusedCatchVariable::new()),
+        Box::new(unqualified_catch_in_namespace::UnqualifiedCatchInNamespace::new()),
+        Box::new(throw_in_finally::ThrowInFinally::new()),
     ]
 }
 

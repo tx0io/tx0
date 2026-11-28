@@ -713,6 +713,7 @@ finds and why it is precise.
 | `tx0/php:empty-catch` | recommended | warning | smell | a catch block is empty and says nothing about why |
 | `tx0/php:env-outside-config` | recommended | warning | bug | `env()` is read outside the configuration files of a Laravel application |
 | `tx0/php:eval-call` | recommended | warning | security, cwe-95 | a string built at run time is run with `eval` |
+| `tx0/php:exception-cause-dropped` | recommended | warning | smell | a `catch` throws a new exception without the caught one |
 | `tx0/php:fatal-user-error` | recommended | warning | maintainability | `trigger_error` is called with `E_USER_ERROR` |
 | `tx0/php:for-counter-modified-in-body` | recommended | warning | smell | the counter of a `for` loop is also changed in its body |
 | `tx0/php:hardcoded-credential` | recommended | warning | security, cwe-798 | a password or secret key is written into the source as a literal |
@@ -748,7 +749,9 @@ finds and why it is precise.
 | `tx0/php:session-id-from-request` | recommended | warning | security, cwe-384 | the session id is set from request input |
 | `tx0/php:switch-fallthrough` | recommended | warning | bug | a case with statements falls through into the next case |
 | `tx0/php:throw-in-destructor` | recommended | warning | bug | an exception is thrown from a destructor |
+| `tx0/php:throw-in-finally` | recommended | warning | bug | an exception is thrown in a `finally` block |
 | `tx0/php:unescaped-shell-argument` | recommended | warning | security, cwe-78 | a value is put into a shell command without escaping |
+| `tx0/php:unqualified-catch-in-namespace` | recommended | warning | bug | a `catch` in a namespace names a global exception class without `\` or an import |
 | `tx0/php:unused-captured-variable` | recommended | warning | smell | a variable captured by a closure's `use` is never used in it |
 | `tx0/php:unused-import` | recommended | warning | smell | a name imported with `use` is never mentioned |
 | `tx0/php:unused-parameter` | recommended | warning | smell | a parameter is never used in the function body |
@@ -764,6 +767,7 @@ finds and why it is precise.
 | `tx0/php:assignment-in-condition` | strict | note | style | a variable is assigned in the condition of an `if` |
 | `tx0/php:boolean-expression-complexity` | strict | warning | maintainability | a boolean expression has more logical operators than the configured maximum |
 | `tx0/php:boolean-literal-comparison` | strict | warning | style | a value is compared with `true`, or loosely with `false` |
+| `tx0/php:catch-generic-exception` | strict | warning | smell | a `catch` catches `Exception`, `Error` or `Throwable` as a whole |
 | `tx0/php:closing-tag-at-end` | strict | warning | style | a file of only PHP code ends with a closing tag |
 | `tx0/php:collapsible-if` | strict | warning | style | an if statement holds only another if and could be joined with it |
 | `tx0/php:commented-out-code` | strict | note | maintainability | a comment holds code that was turned off |
@@ -775,6 +779,7 @@ finds and why it is precise.
 | `tx0/php:error-suppression` | strict | warning | smell | errors of an expression are silenced with `@` |
 | `tx0/php:errors-displayed` | strict | warning | security, cwe-209 | PHP is set to print error messages into the page |
 | `tx0/php:errors-silenced-globally` | strict | warning | security, cwe-778 | error reporting or logging is turned off for the whole script |
+| `tx0/php:exception-without-message` | strict | note | smell | a built-in exception is thrown without a message |
 | `tx0/php:exit-in-function` | strict | warning | smell | a function ends the whole program with `exit` or `die` |
 | `tx0/php:extract-call` | strict | warning | security, cwe-621 | array keys are turned into local variables with `extract` |
 | `tx0/php:file-length` | strict | warning | maintainability | a file has more lines of code than the configured maximum |
@@ -801,9 +806,11 @@ finds and why it is precise.
 | `tx0/php:shell-command-call` | strict | warning | security, cwe-78 | a shell command is run |
 | `tx0/php:sql-built-by-concatenation` | strict | warning | security, cwe-89 | an SQL query is built by pasting values into its text |
 | `tx0/php:switch-without-default` | strict | warning | smell | a switch has no default case |
+| `tx0/php:throw-generic-exception` | strict | warning | smell | a plain `Exception` or `Error` is thrown |
 | `tx0/php:todo-comment` | strict | note | maintainability | a comment marks unfinished work with TODO, FIXME or XXX |
 | `tx0/php:unbounded-posts-query` | strict | note | performance | a WordPress query loads all matching posts without a limit |
 | `tx0/php:unrestricted-unserialize` | strict | warning | security, cwe-502 | data is unserialized without limiting the classes it may create |
+| `tx0/php:unused-catch-variable` | strict | note | style | the variable of a `catch` is never used |
 | `tx0/php:uppercase-literal` | strict | note | style | `true`, `false` or `null` is not written in lowercase |
 | `tx0/php:var-property` | strict | warning | style | a property is declared with `var` instead of a visibility |
 | `tx0/php:variable-variable` | strict | warning | maintainability | a variable is named by the value of another variable |
