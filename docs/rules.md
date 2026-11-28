@@ -222,9 +222,11 @@ finds and why it is precise.
 | `tx0/python:assertion-after-raising-call` | default | warning | bug | an assertion is the last statement of a block that expects an exception, so it never runs |
 | `tx0/python:assertion-in-try-caught` | default | warning | bug | a test asserts inside a `try` whose handler catches `AssertionError`, so the assertion can never fail the test |
 | `tx0/python:assertion-literal-type-mismatch` | default | warning | bug | a test compares a string literal with a number literal, or text with bytes, which are never equal |
+| `tx0/python:async-lambda-handler` | default | warning | bug | an AWS Lambda handler taking `event` and `context` is declared `async`, which the Python runtime does not await |
 | `tx0/python:busday-weekmask-invalid` | default | warning | bug | a NumPy business-day function is given a week mask that is not seven days long or names an unknown day |
 | `tx0/python:call-arguments-mismatch` | default | warning | bug | a call does not fit the parameters of a function defined in the same file |
 | `tx0/python:callback-arity-mismatch` | default | warning | bug | a lambda takes a different number of arguments than the builtin calls it with |
+| `tx0/python:cloudwatch-reserved-namespace` | default | warning | bug | custom CloudWatch metrics are published to a namespace starting with `AWS/`, which AWS reserves and rejects |
 | `tx0/python:command-string-without-shell` | default | warning | bug | `subprocess` gets a command line as one string without `shell=True` |
 | `tx0/python:comprehension-key-never-varies` | default | warning | bug | a dict comprehension uses the same literal key for every element |
 | `tx0/python:coroutine-not-awaited` | default | warning | bug | a coroutine is created by a call and dropped without being awaited |
@@ -259,6 +261,7 @@ finds and why it is precise.
 | `tx0/python:iterating-non-iterable` | default | warning | bug | a number, `None` or a boolean is iterated or unpacked, which raises `TypeError` |
 | `tx0/python:join-non-strings` | default | warning | bug | `str.join` is given literals that are not strings |
 | `tx0/python:json-response-non-dict` | default | warning | bug | Django's `JsonResponse` is given a list or tuple without `safe=False`, which raises `TypeError` |
+| `tx0/python:lambda-reserved-environment` | default | warning | bug | an AWS Lambda function sets an environment variable whose name the Lambda runtime reserves |
 | `tx0/python:length-sign-test` | default | warning | bug | the result of `len` is tested for being negative, which it never is |
 | `tx0/python:literal-misuse` | default | warning | bug | a literal is called, searched with `in` or indexed, which its type does not support |
 | `tx0/python:logging-format-mismatch` | default | warning | bug | a logging call's `%` format and its arguments do not fit together |
@@ -311,6 +314,8 @@ finds and why it is precise.
 | `tx0/python:uvicorn-reload-app-object` | default | warning | bug | `uvicorn.run` is given the application object together with `reload` or `workers`, which need an import string |
 | `tx0/python:validator-input-type-after` | default | warning | bug | a Pydantic `field_validator` in `after` mode is given `json_schema_input_type`, which only the other modes accept |
 | `tx0/python:validator-returns-nothing` | default | warning | bug | a Pydantic validator never returns a value, so the field is set to `None` |
+| `tx0/python:admin-port-open-to-world` | recommended | warning | security, cwe-284 | an AWS CDK security group lets any address reach SSH, RDP or another administration port |
+| `tx0/python:api-gateway-without-auth` | recommended | warning | security, cwe-306 | an AWS CDK API Gateway method is declared with `AuthorizationType.NONE`, so anyone can call it |
 | `tx0/python:autouse-fixture-with-params` | recommended | warning | maintainability | a pytest fixture is both `autouse` and parametrized, so every test in its scope runs once per parameter without saying so |
 | `tx0/python:bare-except` | recommended | warning | bug | `except:` without a type also catches `KeyboardInterrupt` and `SystemExit` |
 | `tx0/python:bare-raise-in-finally` | recommended | warning | bug | a bare `raise` stands in a `finally` block, which also runs without an exception |
@@ -320,8 +325,12 @@ finds and why it is precise.
 | `tx0/python:bs4-legacy-method` | recommended | warning | maintainability | a Beautiful Soup method is called by its old camel-case name, which is deprecated |
 | `tx0/python:bs4-without-parser` | recommended | warning | bug | `BeautifulSoup` is created without naming a parser, so the result depends on which parsers are installed |
 | `tx0/python:cached-method` | recommended | warning | bug, performance | a method is cached with `functools.lru_cache` or `cache`, which keeps every instance alive |
+| `tx0/python:cdk-bucket-open-to-public-grants` | recommended | warning | security, cwe-732 | an AWS CDK S3 bucket does not block public access fully, so a later policy or ACL can make it public |
+| `tx0/python:cdk-public-network-access` | recommended | warning | security, cwe-284 | an AWS CDK resource is made reachable from the internet with `publicly_accessible` or a public IP address |
+| `tx0/python:cdk-storage-unencrypted` | recommended | warning | security, cwe-311 | an AWS CDK volume, database, file system, domain, topic, queue or notebook stores data without encryption at rest |
 | `tx0/python:class-attribute-redefined` | recommended | warning | bug | a class body assigns the same attribute twice |
 | `tx0/python:class-skips-exception-base` | recommended | warning | smell | a class derives from `BaseException` directly, so `except Exception` misses it |
+| `tx0/python:client-created-in-handler` | recommended | warning | performance | an AWS Lambda handler creates a boto3 client or resource on every invocation instead of once per container |
 | `tx0/python:constant-iv` | recommended | warning | security, cwe-329 | data is encrypted with an initialization vector or nonce written in the source |
 | `tx0/python:constant-salt` | recommended | warning | security, cwe-760 | a password is hashed with a salt written in the source |
 | `tx0/python:cors-any-origin` | recommended | warning | security, cwe-942 | cross-origin requests are allowed from every origin |
@@ -336,6 +345,7 @@ finds and why it is precise.
 | `tx0/python:dunder-all-entry` | recommended | warning | bug | an entry of `__all__` is not a string, or names nothing the module defines |
 | `tx0/python:duplicate-import` | recommended | warning | smell | the same module or name is imported twice in one scope |
 | `tx0/python:duplicate-parametrize-case` | recommended | warning | smell | `pytest.mark.parametrize` lists the same case twice |
+| `tx0/python:empty-database-password` | recommended | warning | security, cwe-521 | a database connection is opened with an empty password |
 | `tx0/python:error-page-sent-as-ok` | recommended | warning | bug | a Flask error handler returns a body without a status code, so the error is answered with `200 OK` |
 | `tx0/python:estimator-init-sets-fitted-attribute` | recommended | warning | bug | a scikit-learn estimator's `__init__` sets an attribute ending in `_`, which marks fitted state |
 | `tx0/python:eval-exec` | recommended | warning | security, cwe-95 | `eval` or `exec` runs code that is not a literal |
@@ -346,6 +356,7 @@ finds and why it is precise.
 | `tx0/python:flask-debug` | recommended | warning | security, cwe-489 | a Flask application is run in debug mode |
 | `tx0/python:float-literal-equality` | recommended | warning | bug | a value is compared with `==` or `!=` to a float literal with a fraction, which binary floating point rarely matches exactly |
 | `tx0/python:groupby-group-stored` | recommended | warning | bug | a group iterator from `itertools.groupby` is stored for later, though it is emptied when the loop moves to the next group |
+| `tx0/python:hardcoded-aws-key` | recommended | warning | security, cwe-798 | an AWS access key ID or secret access key is written in the source |
 | `tx0/python:hardcoded-flask-secret` | recommended | warning | security, cwe-798 | a Flask application's secret key is written in the source |
 | `tx0/python:hardcoded-jwt-secret` | recommended | warning | security, cwe-798 | a JSON Web Token is signed or checked with a key written in the source |
 | `tx0/python:hardcoded-password` | recommended | warning | security, cwe-798 | a password or secret key is written in the source |
@@ -354,6 +365,7 @@ finds and why it is precise.
 | `tx0/python:insecure-random` | recommended | warning | security, cwe-338 | a token, password or key is made with the predictable `random` module |
 | `tx0/python:isclose-without-abs-tol` | recommended | warning | bug | `math.isclose` compares with zero without `abs_tol`, so only exact zero passes |
 | `tx0/python:jump-out-of-task-group` | recommended | warning | bug | `return`, `break` or `continue` leaves a task group or nursery block, which still waits for every task first |
+| `tx0/python:ldap-anonymous-bind` | recommended | warning | security, cwe-287 | an LDAP connection binds anonymously or with an empty password, so the directory is used without authentication |
 | `tx0/python:loop-else-without-break` | recommended | warning | bug | a loop has an `else` block but no `break`, so the block runs like code after the loop |
 | `tx0/python:loop-runs-once` | recommended | warning | bug | a loop's body always leaves the loop, so it runs at most once |
 | `tx0/python:loop-variable-closure` | recommended | warning | bug | a lambda stored in a loop reads the loop variable when called, not when made |
@@ -369,7 +381,9 @@ finds and why it is precise.
 | `tx0/python:os-system` | recommended | warning | security, cwe-78 | `os.system` or `os.popen` runs a command built at run time |
 | `tx0/python:overwritten-item` | recommended | warning | bug | an item or attribute is assigned and then assigned again by the next statement, so the first value is lost |
 | `tx0/python:parameter-overwritten` | recommended | warning | bug | a function assigns a new value to a parameter before reading it, so the argument passed in is never used |
+| `tx0/python:policy-allows-everything` | recommended | warning | security, cwe-732 | an IAM policy statement allows every action, every resource or every principal with `*` |
 | `tx0/python:print-in-tf-function` | recommended | warning | bug | a function compiled with `tf.function` calls `print`, which runs while tracing and not on each call |
+| `tx0/python:public-temp-path` | recommended | warning | security, cwe-377 | a file is opened at a fixed path in a directory that every user can write, such as `/tmp` |
 | `tx0/python:pydantic-mangled-attribute` | recommended | warning | bug | a Pydantic model declares an attribute whose name starts with two underscores, which Python renames |
 | `tx0/python:pytest-yield-fixture` | recommended | warning | smell | a fixture is declared with `pytest.yield_fixture`, an alias that pytest deprecated and removed |
 | `tx0/python:raises-broad-exception` | recommended | warning | bug | a test expects `Exception` or `BaseException` to be raised, which any error satisfies |
@@ -381,6 +395,8 @@ finds and why it is precise.
 | `tx0/python:request-without-timeout` | recommended | warning | bug, cwe-400 | an HTTP request with `requests` has no timeout |
 | `tx0/python:route-parameter-not-taken` | recommended | warning | bug | a route path names a parameter that the handler function does not take |
 | `tx0/python:router-included-before-routes` | recommended | warning | bug | a FastAPI router is included before routes or child routers are added to it, so those are never served |
+| `tx0/python:s3-bucket-without-ssl` | recommended | warning | security, cwe-319 | an AWS CDK S3 bucket is defined without `enforce_ssl=True`, so its objects can be read and written over plain HTTP |
+| `tx0/python:s3-public-acl` | recommended | warning | security, cwe-732 | an AWS CDK S3 bucket is given an access control list or grant that opens it to everyone or to every AWS user |
 | `tx0/python:self-comparing-assertion` | recommended | warning | bug | a `unittest` assertion is given the same expression twice, so it checks nothing |
 | `tx0/python:send-file-without-name` | recommended | warning | bug | Flask's `send_file` is given an in-memory file without `mimetype` or `download_name`, so it cannot tell the content type |
 | `tx0/python:sentinel-compared-by-value` | recommended | warning | bug | a value is compared with `==` to a sentinel made by `object()`, where only `is` tests for that very object |
@@ -414,6 +430,7 @@ finds and why it is precise.
 | `tx0/python:weak-cipher` | recommended | warning | security, cwe-327 | a broken cipher or the ECB mode encrypts data |
 | `tx0/python:weak-hash` | recommended | warning | security, cwe-328 | MD5 or SHA-1 is used without `usedforsecurity=False` |
 | `tx0/python:weak-key-size` | recommended | warning | security, cwe-326 | an RSA or DSA key is made shorter than 2048 bits |
+| `tx0/python:weak-password-hasher` | recommended | warning | security, cwe-916 | new passwords are hashed with a fast or unsalted scheme such as MD5, or kept as they are |
 | `tx0/python:weak-tls-version` | recommended | warning | security, cwe-326 | an SSL or early TLS version with known attacks is used |
 | `tx0/python:world-writable-mode` | recommended | warning | security, cwe-732 | a file's permissions let every user write it |
 | `tx0/python:write-only-private-field` | recommended | warning | smell | a class assigns a private attribute `self.__name` that nothing reads |
@@ -479,6 +496,8 @@ finds and why it is precise.
 | `tx0/python:get-with-none-default` | strict | note | style | `dict.get` is given `None` as its default, which is already what it returns for a missing key |
 | `tx0/python:getfixturevalue-literal` | strict | note | maintainability | `request.getfixturevalue` is called with a fixed name, where the fixture could be a parameter |
 | `tx0/python:global-statement` | strict | note | smell | a function rebinds a module variable through `global` |
+| `tx0/python:graphiql-explorer-on` | strict | note | security | a GraphQL view is served with its interactive explorer turned on, which publishes the whole schema |
+| `tx0/python:hardcoded-aws-region` | strict | note | maintainability | a boto3 client, resource or session is created with a region written in the source |
 | `tx0/python:hardcoded-ip-address` | strict | note | security | an IP address is written in the source |
 | `tx0/python:if-return-bool` | strict | note | style | an `if` returns `True` in one branch and `False` in the other, instead of returning the condition |
 | `tx0/python:incomplete-ordering` | strict | warning | bug | a class defines some of `__lt__`, `__le__`, `__gt__` and `__ge__` but not all, and is not marked `total_ordering` |
@@ -493,6 +512,7 @@ finds and why it is precise.
 | `tx0/python:legacy-typing-generic` | strict | note | style | an annotation uses `typing.List`, `Dict` or another alias where the builtin type takes parameters |
 | `tx0/python:legacy-union-syntax` | strict | note | style | an annotation uses `Optional[X]` or `Union[X, Y]` where `X | None` and `X | Y` say the same |
 | `tx0/python:length-test-against-zero` | strict | note | style | the length of a value is compared with zero where its truth value says the same |
+| `tx0/python:list-call-without-pagination` | strict | note | bug | a boto3 listing call reads one page of results and passes no continuation token, so later pages are missed |
 | `tx0/python:listen-on-any-address` | strict | warning | security, cwe-200 | a socket or server is given the address `0.0.0.0` or `::` |
 | `tx0/python:literal-wrapped-in-constructor` | strict | note | performance | a list, set, tuple or dict display or comprehension is passed to the constructor of a collection that the display could write directly |
 | `tx0/python:long-line` | strict | note | style | a line is wider than the configured number of characters |
@@ -545,7 +565,10 @@ finds and why it is precise.
 | `tx0/python:reversed-sorted` | strict | note | performance | `reversed(sorted(x))` sorts and then walks backwards, where `sorted(x, reverse=True)` gives the list in that order |
 | `tx0/python:route-mixes-safe-and-unsafe-methods` | strict | note | security, cwe-352 | one view accepts both a read method such as GET and a write method such as POST |
 | `tx0/python:router-prefix-at-include` | strict | note | style | a FastAPI router gets its prefix where it is included, away from the routes that it applies to |
+| `tx0/python:s3-bucket-without-versioning` | strict | note | security | an AWS CDK S3 bucket is defined without versioning, so an overwrite or delete cannot be undone |
+| `tx0/python:s3-call-without-bucket-owner` | strict | note | security | a boto3 S3 call names a bucket without `ExpectedBucketOwner`, so it would also act on a bucket of the same name in another account |
 | `tx0/python:same-literal-every-return` | strict | warning | maintainability | every `return` of a function gives the same literal, so the result tells the caller nothing |
+| `tx0/python:security-group-open-egress` | strict | note | security | an AWS CDK security group allows all outbound traffic, which lets a compromised instance reach anything |
 | `tx0/python:shadowed-builtin` | strict | warning | smell | a variable hides a builtin of the same name |
 | `tx0/python:single-task-group` | strict | note | style | a task group or nursery starts only one task, which awaiting the coroutine directly does without the group |
 | `tx0/python:skip-without-reason` | strict | note | style | a test is skipped or marked as an expected failure without a reason |

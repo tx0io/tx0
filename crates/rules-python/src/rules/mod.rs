@@ -6,8 +6,10 @@
 use tx0_config::{Level, Param, ParamValue, RuleInfo, Tier};
 use tx0_rule::Rule;
 
+mod admin_port_open_to_world;
 mod ambiguous_name;
 mod any_annotation;
+mod api_gateway_without_auth;
 mod array_from_generator;
 mod assert_always_true;
 mod assert_false_in_test;
@@ -16,6 +18,7 @@ mod assert_tuple;
 mod assertion_after_raising_call;
 mod assertion_in_try_caught;
 mod assertion_literal_type_mismatch;
+mod async_lambda_handler;
 mod async_without_await;
 mod autouse_fixture_with_params;
 mod bare_except;
@@ -35,11 +38,16 @@ mod call_arguments_mismatch;
 mod callback_arity_mismatch;
 mod case_only_name_clash;
 mod catch_all_error_thrown;
+mod cdk_bucket_open_to_public_grants;
+mod cdk_public_network_access;
+mod cdk_storage_unencrypted;
 mod check_before_remove;
 mod class_attribute_name_style;
 mod class_attribute_redefined;
 mod class_name_style;
 mod class_skips_exception_base;
+mod client_created_in_handler;
+mod cloudwatch_reserved_namespace;
 mod collapsible_if;
 mod command_string_without_shell;
 mod complex_class;
@@ -94,6 +102,7 @@ mod einops_expression_malformed;
 mod else_after_return;
 mod empty_block;
 mod empty_collection_call;
+mod empty_database_password;
 mod empty_function;
 mod empty_membership;
 mod enum_with_generated_methods;
@@ -133,7 +142,10 @@ mod generator_fixture_without_cleanup;
 mod get_with_none_default;
 mod getfixturevalue_literal;
 mod global_statement;
+mod graphiql_explorer_on;
 mod groupby_group_stored;
+mod hardcoded_aws_key;
+mod hardcoded_aws_region;
 mod hardcoded_flask_secret;
 mod hardcoded_ip_address;
 mod hardcoded_jwt_secret;
@@ -162,11 +174,14 @@ mod jump_out_of_task_group;
 mod key_loop_lookup;
 mod keys_call_in_loop;
 mod lambda_assignment;
+mod lambda_reserved_environment;
 mod late_module_import;
+mod ldap_anonymous_bind;
 mod legacy_typing_generic;
 mod legacy_union_syntax;
 mod length_sign_test;
 mod length_test_against_zero;
+mod list_call_without_pagination;
 mod listen_on_any_address;
 mod literal_misuse;
 mod literal_wrapped_in_constructor;
@@ -231,10 +246,12 @@ mod patch_without_spec;
 mod percent_format;
 mod pipeline_without_memory;
 mod plugins_outside_conftest;
+mod policy_allows_everything;
 mod preprocess_result_ignored;
 mod print_in_tf_function;
 mod print_redirect;
 mod property_accessor_arity;
+mod public_temp_path;
 mod pydantic_mangled_attribute;
 mod pytest_yield_fixture;
 mod pytz_tzinfo_argument;
@@ -278,7 +295,12 @@ mod route_mixes_safe_and_unsafe_methods;
 mod route_parameter_not_taken;
 mod router_included_before_routes;
 mod router_prefix_at_include;
+mod s3_bucket_without_ssl;
+mod s3_bucket_without_versioning;
+mod s3_call_without_bucket_owner;
+mod s3_public_acl;
 mod same_literal_every_return;
+mod security_group_open_egress;
 mod self_assignment;
 mod self_comparing_assertion;
 mod send_file_without_name;
@@ -356,6 +378,7 @@ mod wasteful_idiom;
 mod weak_cipher;
 mod weak_hash;
 mod weak_key_size;
+mod weak_password_hasher;
 mod weak_tls_version;
 mod where_without_choices;
 mod whitespace_at_line_end;
@@ -371,8 +394,10 @@ mod zip_without_strict;
 #[allow(clippy::too_many_lines, reason = "a list with one line per rule")]
 pub fn all() -> Vec<Box<dyn Rule>> {
     vec![
+        Box::new(admin_port_open_to_world::AdminPortOpenToWorld::new()),
         Box::new(ambiguous_name::AmbiguousName::new()),
         Box::new(any_annotation::AnyAnnotation::new()),
+        Box::new(api_gateway_without_auth::ApiGatewayWithoutAuth::new()),
         Box::new(array_from_generator::ArrayFromGenerator::new()),
         Box::new(assert_always_true::AssertAlwaysTrue::new()),
         Box::new(assert_false_in_test::AssertFalseInTest::new()),
@@ -381,6 +406,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(assertion_after_raising_call::AssertionAfterRaisingCall::new()),
         Box::new(assertion_in_try_caught::AssertionInTryCaught::new()),
         Box::new(assertion_literal_type_mismatch::AssertionLiteralTypeMismatch::new()),
+        Box::new(async_lambda_handler::AsyncLambdaHandler::new()),
         Box::new(async_without_await::AsyncWithoutAwait::new()),
         Box::new(autouse_fixture_with_params::AutouseFixtureWithParams::new()),
         Box::new(bare_except::BareExcept::new()),
@@ -400,11 +426,16 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(callback_arity_mismatch::CallbackArityMismatch::new()),
         Box::new(case_only_name_clash::CaseOnlyNameClash::new()),
         Box::new(catch_all_error_thrown::CatchAllErrorThrown::new()),
+        Box::new(cdk_bucket_open_to_public_grants::CdkBucketOpenToPublicGrants::new()),
+        Box::new(cdk_public_network_access::CdkPublicNetworkAccess::new()),
+        Box::new(cdk_storage_unencrypted::CdkStorageUnencrypted::new()),
         Box::new(check_before_remove::CheckBeforeRemove::new()),
         Box::new(class_attribute_name_style::ClassAttributeNameStyle::new()),
         Box::new(class_attribute_redefined::ClassAttributeRedefined::new()),
         Box::new(class_name_style::ClassNameStyle::new()),
         Box::new(class_skips_exception_base::ClassSkipsExceptionBase::new()),
+        Box::new(client_created_in_handler::ClientCreatedInHandler::new()),
+        Box::new(cloudwatch_reserved_namespace::CloudwatchReservedNamespace::new()),
         Box::new(collapsible_if::CollapsibleIf::new()),
         Box::new(command_string_without_shell::CommandStringWithoutShell::new()),
         Box::new(complex_class::ComplexClass::new()),
@@ -459,6 +490,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(else_after_return::ElseAfterReturn::new()),
         Box::new(empty_block::EmptyBlock::new()),
         Box::new(empty_collection_call::EmptyCollectionCall::new()),
+        Box::new(empty_database_password::EmptyDatabasePassword::new()),
         Box::new(empty_function::EmptyFunction::new()),
         Box::new(empty_membership::EmptyMembership::new()),
         Box::new(enum_with_generated_methods::EnumWithGeneratedMethods::new()),
@@ -498,7 +530,10 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(get_with_none_default::GetWithNoneDefault::new()),
         Box::new(getfixturevalue_literal::GetfixturevalueLiteral::new()),
         Box::new(global_statement::GlobalStatement::new()),
+        Box::new(graphiql_explorer_on::GraphiqlExplorerOn::new()),
         Box::new(groupby_group_stored::GroupbyGroupStored::new()),
+        Box::new(hardcoded_aws_key::HardcodedAwsKey::new()),
+        Box::new(hardcoded_aws_region::HardcodedAwsRegion::new()),
         Box::new(hardcoded_flask_secret::HardcodedFlaskSecret::new()),
         Box::new(hardcoded_ip_address::HardcodedIpAddress::new()),
         Box::new(hardcoded_jwt_secret::HardcodedJwtSecret::new()),
@@ -527,11 +562,14 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(key_loop_lookup::KeyLoopLookup::new()),
         Box::new(keys_call_in_loop::KeysCallInLoop::new()),
         Box::new(lambda_assignment::LambdaAssignment::new()),
+        Box::new(lambda_reserved_environment::LambdaReservedEnvironment::new()),
         Box::new(late_module_import::LateModuleImport::new()),
+        Box::new(ldap_anonymous_bind::LdapAnonymousBind::new()),
         Box::new(legacy_typing_generic::LegacyTypingGeneric::new()),
         Box::new(legacy_union_syntax::LegacyUnionSyntax::new()),
         Box::new(length_sign_test::LengthSignTest::new()),
         Box::new(length_test_against_zero::LengthTestAgainstZero::new()),
+        Box::new(list_call_without_pagination::ListCallWithoutPagination::new()),
         Box::new(listen_on_any_address::ListenOnAnyAddress::new()),
         Box::new(literal_misuse::LiteralMisuse::new()),
         Box::new(literal_wrapped_in_constructor::LiteralWrappedInConstructor::new()),
@@ -596,10 +634,12 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(percent_format::PercentFormat::new()),
         Box::new(pipeline_without_memory::PipelineWithoutMemory::new()),
         Box::new(plugins_outside_conftest::PluginsOutsideConftest::new()),
+        Box::new(policy_allows_everything::PolicyAllowsEverything::new()),
         Box::new(preprocess_result_ignored::PreprocessResultIgnored::new()),
         Box::new(print_in_tf_function::PrintInTfFunction::new()),
         Box::new(print_redirect::PrintRedirect::new()),
         Box::new(property_accessor_arity::PropertyAccessorArity::new()),
+        Box::new(public_temp_path::PublicTempPath::new()),
         Box::new(pydantic_mangled_attribute::PydanticMangledAttribute::new()),
         Box::new(pytest_yield_fixture::PytestYieldFixture::new()),
         Box::new(pytz_tzinfo_argument::PytzTzinfoArgument::new()),
@@ -643,7 +683,12 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(route_parameter_not_taken::RouteParameterNotTaken::new()),
         Box::new(router_included_before_routes::RouterIncludedBeforeRoutes::new()),
         Box::new(router_prefix_at_include::RouterPrefixAtInclude::new()),
+        Box::new(s3_bucket_without_ssl::S3BucketWithoutSsl::new()),
+        Box::new(s3_bucket_without_versioning::S3BucketWithoutVersioning::new()),
+        Box::new(s3_call_without_bucket_owner::S3CallWithoutBucketOwner::new()),
+        Box::new(s3_public_acl::S3PublicAcl::new()),
         Box::new(same_literal_every_return::SameLiteralEveryReturn::new()),
+        Box::new(security_group_open_egress::SecurityGroupOpenEgress::new()),
         Box::new(self_assignment::SelfAssignment::new()),
         Box::new(self_comparing_assertion::SelfComparingAssertion::new()),
         Box::new(send_file_without_name::SendFileWithoutName::new()),
@@ -721,6 +766,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(weak_cipher::WeakCipher::new()),
         Box::new(weak_hash::WeakHash::new()),
         Box::new(weak_key_size::WeakKeySize::new()),
+        Box::new(weak_password_hasher::WeakPasswordHasher::new()),
         Box::new(weak_tls_version::WeakTlsVersion::new()),
         Box::new(where_without_choices::WhereWithoutChoices::new()),
         Box::new(whitespace_at_line_end::WhitespaceAtLineEnd::new()),
