@@ -293,11 +293,12 @@ impl<'a> Tree<'a> {
             timed(self.context, "check", || self.checker.check_with(&self.request(files), progress))
                 .map_err(|e| Error::Io(self.root.clone(), e))?;
         report.findings.extend(crate::quality::duplicate_findings(self, all, scope)?);
-        if self.context.timings && report.second_phase.files > 0 {
+        if self.context.timings && (report.second_phase.files > 0 || report.second_phase.reused > 0) {
             let s = report.second_phase;
             eprintln!(
                 "second phase: {} files, {} types, {} KiB; summaries {} extracted, {} cached, {} parsed again; \
-                 {} files checked, {} reused",
+                 {} files checked, {} reused; {:.1} ms summaries, {:.1} ms views, {:.1} ms outcomes, \
+                 {:.1} ms findings",
                 s.files,
                 s.types,
                 s.bytes / 1024,
@@ -305,7 +306,11 @@ impl<'a> Tree<'a> {
                 s.cached,
                 s.reparsed,
                 s.rechecked,
-                s.reused
+                s.reused,
+                s.summaries_time.as_secs_f64() * 1e3,
+                s.views_time.as_secs_f64() * 1e3,
+                s.outcomes_time.as_secs_f64() * 1e3,
+                s.findings_time.as_secs_f64() * 1e3,
             );
         }
         timed(self.context, "sync cache", || self.sync());
