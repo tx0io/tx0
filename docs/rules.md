@@ -18,6 +18,7 @@ finds and why it is precise.
 | `tx0/go:atomic-result-assigned` | default | warning | bug, concurrency | the result of an atomic add is assigned back to the variable it updated, which is not atomic |
 | `tx0/go:benchmark-n-assigned` | default | warning | bug | a benchmark changes `b.N`, which the testing package sets and divides by |
 | `tx0/go:bidi-control-character` | default | warning | security, cwe-451 | the source contains a character that reorders how text is displayed, so code reads differently than it runs |
+| `tx0/go:cancel-not-called-on-path` | default | warning | bug, resources | the cancel function of a derived context is not called on a path to a `return` |
 | `tx0/go:compare-new-error` | default | warning | bug | an error is compared with a newly made one, which never equals it |
 | `tx0/go:decimal-file-mode` | default | warning | bug | a file mode is written as a decimal number that reads like octal, such as `644` |
 | `tx0/go:defer-before-error-check` | default | warning | bug | a call on a result is deferred before the error of the call is checked |
@@ -61,6 +62,7 @@ finds and why it is precise.
 | `tx0/go:recursive-string-method` | default | warning | bug | a `String` or `Error` method formats its own receiver with `fmt`, which calls the method again |
 | `tx0/go:reflect-value-equality` | default | warning | bug | two `reflect.Value`s are compared with `==`, which compares their internals rather than the values they hold |
 | `tx0/go:replace-count-zero` | default | warning | bug | `strings.Replace` or `bytes.Replace` is told to make no replacements |
+| `tx0/go:resource-open-on-return` | default | warning | bug, resources | a file or connection that the function closes elsewhere is left open on a path to a `return` |
 | `tx0/go:return-nil-error` | default | warning | bug | an error variable is returned in the branch where it was just found to be nil |
 | `tx0/go:self-assignment` | default | warning | bug | a value is assigned to itself |
 | `tx0/go:shadowed-assertion-else` | default | warning | bug | the `else` branch of a type assertion uses the new variable, which holds a zero value there |
@@ -85,7 +87,6 @@ finds and why it is precise.
 | `tx0/go:append-after-make-length` | recommended | warning | bug | a slice made with a length is appended to, so the values follow that many zero elements |
 | `tx0/go:archive-entry-path` | recommended | warning | security, cwe-22 | the name of an archive entry is joined to a directory without checking that it stays inside |
 | `tx0/go:busy-wait` | recommended | warning | bug, concurrency, performance | a loop spins on the processor while it waits, with an empty body or a `select` whose `default` does nothing |
-| `tx0/go:cancel-not-called-on-path` | recommended | warning | bug, resources | the cancel function of a derived context is not called on a path to a `return` |
 | `tx0/go:constant-condition` | recommended | warning | bug | an `if` tests the constant `true` or `false`, so one of its branches never runs |
 | `tx0/go:constant-iv` | recommended | warning | security, cwe-329 | data is encrypted with an initialization vector or nonce that is the same every time |
 | `tx0/go:constant-salt` | recommended | warning | security, cwe-760 | a password is hashed with a salt written into the program, the same for every password |
@@ -124,7 +125,6 @@ finds and why it is precise.
 | `tx0/go:request-url-fetched` | recommended | warning | security, cwe-918 | a server sends a request to an address taken from an incoming request without a check |
 | `tx0/go:request-value-in-command` | recommended | warning | security, cwe-88 | a program is run with a name or argument taken from an HTTP request without a check |
 | `tx0/go:request-value-in-environment` | recommended | warning | security, cwe-15 | an environment variable of the process is set from an HTTP request |
-| `tx0/go:resource-open-on-return` | recommended | warning | bug, resources | a file or connection that the function closes elsewhere is left open on a path to a `return` |
 | `tx0/go:response-body-not-closed` | recommended | warning | bug, resources | the body of an HTTP response is never closed, which keeps its connection from being reused |
 | `tx0/go:rows-error-unchecked` | recommended | warning | bug | rows of a database query or lines of a scanner are read in a loop whose ending error is never checked |
 | `tx0/go:rows-not-closed` | recommended | warning | bug, resources | the rows of a database query are never closed, which holds on to the connection |

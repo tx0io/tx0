@@ -5,7 +5,9 @@ use tx0_rule::{Context, Rule};
 
 use super::info;
 use crate::lower::Lowered;
-use crate::paths::{Effect, calls, calls_static, open_returns, tests_error};
+use crate::paths::{
+    Use, calls, calls_static, effect_of, open_returns, passed, released_somewhere, tests_error,
+};
 
 /// ```go
 /// f, err := os.Open(path)
@@ -27,8 +29,11 @@ use crate::paths::{Effect, calls, calls_static, open_returns, tests_error};
 /// `net.Listen`, after the branches that check its error or compare it with nil, to every `return`. A path ends at
 /// a call of `Close` on the value, a `defer` of one, or wherever the value is passed to a
 /// function, stored, captured, returned or assigned to another variable, since the code
-/// there may close it. Only functions that call or defer `Close` on the value somewhere
-/// are checked: a value never closed is the subject of `file-not-closed`. Functions with
+/// there may close it. A function of the same file that is given the value is looked
+/// into, a few calls deep: when it neither closes its parameter nor hands it on, the path
+/// goes on past the call; functions of the standard library known to leave a reader or
+/// writer open, such as `io.Copy` or `json.NewDecoder`, do the same. Only functions that call or defer `Close` on the value somewhere
+/// are checked, themselves or through such a function: a value never closed is the subject of `file-not-closed`. Functions with
 /// constructs the lowering does not understand are skipped.
 pub(crate) struct ResourceOpenOnReturn(RuleInfo);
 
@@ -36,7 +41,7 @@ impl ResourceOpenOnReturn {
     pub(crate) fn new() -> Self {
         Self(info(
             "resource-open-on-return",
-            Tier::Recommended,
+            Tier::Default,
             Level::Warning,
             &["bug", "resources"],
             "a file or connection that the function closes elsewhere is left open on a path to a `return`",
@@ -54,7 +59,7 @@ const ACQUIRE: [&str; 7] =
     ["os.Open", "os.Create", "os.OpenFile", "os.CreateTemp", "net.Dial", "net.DialTimeout", "net.Listen"];
 
 /// Functions that are given a file or connection and are known to leave it open.
-const KEEP_OPEN: [&str; 12] = [
+const KEEP_OPEN: [&str; 40] = [
     "io.Copy",
     "io.CopyN",
     "io.CopyBuffer",
@@ -67,6 +72,34 @@ const KEEP_OPEN: [&str; 12] = [
     "fmt.Fprintf",
     "fmt.Fprintln",
     "fmt.Fprint",
+    "io.LimitReader",
+    "io.TeeReader",
+    "io.MultiReader",
+    "io.MultiWriter",
+    "io.NewSectionReader",
+    "bufio.NewReaderSize",
+    "bufio.NewWriterSize",
+    "encoding/json.NewDecoder",
+    "encoding/json.NewEncoder",
+    "encoding/xml.NewDecoder",
+    "encoding/xml.NewEncoder",
+    "encoding/csv.NewReader",
+    "encoding/csv.NewWriter",
+    "encoding/gob.NewDecoder",
+    "encoding/gob.NewEncoder",
+    "encoding/base64.NewDecoder",
+    "encoding/base64.NewEncoder",
+    "encoding/hex.NewDecoder",
+    "encoding/hex.NewEncoder",
+    "compress/gzip.NewReader",
+    "compress/gzip.NewWriter",
+    "compress/zlib.NewReader",
+    "compress/zlib.NewWriter",
+    "archive/tar.NewReader",
+    "archive/tar.NewWriter",
+    "archive/zip.NewWriter",
+    "fmt.Fscan",
+    "fmt.Fscanf",
 ];
 
 impl Rule for ResourceOpenOnReturn {
@@ -75,9 +108,9 @@ impl Rule for ResourceOpenOnReturn {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let lowered = Lowered::of(cx);
+        let file = Lowered::of(cx);
         let mut found: Vec<(tx0_ir::Span, String)> = Vec::new();
-        for lowered in &lowered.bodies {
+        for lowered in &file.bodies {
             let body = &lowered.body;
             if body.flags.contains(BodyFlags::OPAQUE) {
                 continue;
@@ -88,17 +121,10 @@ impl Rule for ResourceOpenOnReturn {
                     continue;
                 }
                 let (value, err) = (*value, *err);
-                let closes = |inst: &Inst| closes(body, inst, value);
-                let closed_somewhere = body.blocks.iter().any(|b| {
-                    b.insts.iter().any(closes)
-                        || matches!(&b.term, tx0_ir::Terminator::Call { call, .. } if closes(&Inst::Call(call.clone())))
-                });
-                if !closed_somewhere {
+                if !released_somewhere(&file, body, value, &judge) {
                     continue;
                 }
-                let effect = |inst: &Inst| {
-                    if closes(inst) || escapes(body, inst, value) { Effect::Ends } else { Effect::Keeps }
-                };
+                let effect = |inst: &Inst| effect_of(&file, body, inst, value, &judge);
                 let failed = |cond: ValueId| {
                     tests_error(body, cond, err)
                         .or_else(|| tests_error(body, cond, value).map(|non_nil| !non_nil))
@@ -140,12 +166,21 @@ fn closes(body: &tx0_ir::Body, inst: &Inst, value: ValueId) -> bool {
     }
 }
 
-/// Whether an instruction hands the value to code that may close it.
-fn escapes(body: &tx0_ir::Body, inst: &Inst, value: ValueId) -> bool {
-    match inst {
+/// What an instruction does with the value: closes it, hands it to code that may close
+/// it, or passes it to a function of this file whose summary decides.
+fn judge(body: &tx0_ir::Body, inst: &Inst, value: ValueId) -> Use {
+    if closes(body, inst, value) {
+        return Use::Releases;
+    }
+    let escapes = match inst {
         Inst::Call(call) => {
-            let known = matches!(call.callee, Callee::Static(sym) if KEEP_OPEN.contains(&body.symbol(sym)));
-            !known && (call.args.contains(&value) || call.callee == Callee::Value(value))
+            if matches!(call.callee, Callee::Static(sym) if KEEP_OPEN.contains(&body.symbol(sym))) {
+                return Use::None;
+            }
+            if let Some((callee, at)) = passed(body, call, value) {
+                return Use::Passes(callee, at);
+            }
+            call.args.contains(&value) || call.callee == Callee::Value(value)
         }
         Inst::Store { value: stored, .. } => *stored == value,
         Inst::MakeClosure { captures, .. } => captures.contains(&value),
@@ -157,5 +192,6 @@ fn escapes(body: &tx0_ir::Body, inst: &Inst, value: ValueId) -> bool {
             args.contains(&value)
         }
         _ => false,
-    }
+    };
+    if escapes { Use::Escapes } else { Use::None }
 }

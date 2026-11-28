@@ -9,6 +9,7 @@ fn resource_open_on_return() {
         r#"package p
 
 import (
+	"encoding/json"
 	"errors"
 	"os"
 )
@@ -62,6 +63,35 @@ func kept(path string) error {
 }
 
 func register(*os.File) {}
+
+func decoded(path string) (map[string]int, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	var out map[string]int
+	if err := json.NewDecoder(f).Decode(&out); err != nil {
+		return nil, err // want "`f` is still open when the function returns here"
+	}
+	if err := header(f); err != nil {
+		return nil, err // want "`f` is still open when the function returns here"
+	}
+	if err := finish(f); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func header(f *os.File) error {
+	_, err := f.Stat()
+	return err
+}
+
+func finish(f *os.File) error {
+	_, err := f.Seek(0, 0)
+	f.Close()
+	return err
+}
 "#,
     );
 }
@@ -98,6 +128,20 @@ func handed(ctx context.Context) (context.Context, context.CancelFunc) {
 }
 
 func work(context.Context) error { return nil }
+
+func helped(ctx context.Context, quick bool) error {
+	ctx, cancel := context.WithCancel(ctx)
+	note(cancel)
+	if quick {
+		return nil // want "`cancel` is not called before the function returns here"
+	}
+	stop(cancel)
+	return work(ctx)
+}
+
+func note(f context.CancelFunc) { _ = f == nil }
+
+func stop(f context.CancelFunc) { f() }
 "#,
     );
 }
@@ -137,6 +181,36 @@ func (s *store) len() int {
 
 func (s *store) lock() {
 	s.mu.Lock()
+}
+
+func (s *store) put(v int) error {
+	s.mu.Lock()
+	s.check()
+	if v < 0 {
+		return errors.New("negative") // want "`s.mu` is still locked when the function returns here"
+	}
+	s.items = append(s.items, v)
+	s.release()
+	return nil
+}
+
+func (s *store) check() {
+	if len(s.items) > 10 {
+		s.items = s.items[1:]
+	}
+}
+
+func (s *store) release() {
+	s.mu.Unlock()
+}
+
+func (s *store) drop(v int) error {
+	s.mu.Lock()
+	s.release()
+	if v < 0 {
+		return errors.New("negative")
+	}
+	return nil
 }
 "#,
     );

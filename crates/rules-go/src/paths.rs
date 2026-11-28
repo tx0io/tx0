@@ -159,3 +159,184 @@ pub(crate) fn calls(body: &Body) -> Vec<(BlockId, usize, &tx0_ir::Call)> {
 pub(crate) fn calls_static(body: &Body, call: &tx0_ir::Call, functions: &[&str]) -> bool {
     matches!(call.callee, Callee::Static(sym) if functions.contains(&body.symbol(sym)))
 }
+
+/// What an instruction does with a value that a rule follows into the functions of the
+/// file, as the rule judges it.
+#[derive(Clone, PartialEq, Eq)]
+pub(crate) enum Use {
+    /// Nothing that matters.
+    None,
+    /// It releases the resource.
+    Releases,
+    /// It hands the value to code whose effect is not known.
+    Escapes,
+    /// It passes the value to the function of this file with the given key, as its
+    /// entry parameter with the given index, which for a method counts the receiver.
+    Passes(String, usize),
+}
+
+/// What a function of the file does with one of its parameters, over all its paths.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Handling {
+    /// It neither releases the parameter nor hands it on, so the caller still holds it.
+    Keeps,
+    /// It releases the parameter on every path to a `return`.
+    Releases,
+    /// Anything else: the parameter may be released on some paths only, or handed on.
+    Unknown,
+}
+
+/// How many calls deep a summary follows a value through the functions of the file.
+const SUMMARY_DEPTH: u8 = 3;
+
+/// How a rule judges one instruction of a body for the value it follows.
+pub(crate) type Judge<'j> = dyn Fn(&Body, &Inst, ValueId) -> Use + 'j;
+
+/// What the function of this file with the key `callee` (`pkg.f` or `pkg.T.m`) does with
+/// its entry parameter `param`, as `judge` sees each of its instructions. A function that
+/// is not in the file, has constructs the lowering does not understand, or takes the
+/// parameter as variadic, is [`Handling::Unknown`]; so is a parameter that the function
+/// returns or passes along an edge, since it then lives on under another name.
+pub(crate) fn handling(
+    lowered: &crate::lower::Lowered,
+    callee: &str,
+    param: usize,
+    judge: &Judge<'_>,
+) -> Handling {
+    handling_at(lowered, callee, param, judge, SUMMARY_DEPTH)
+}
+
+fn handling_at(
+    lowered: &crate::lower::Lowered,
+    callee: &str,
+    param: usize,
+    judge: &Judge<'_>,
+    depth: u8,
+) -> Handling {
+    if depth == 0 {
+        return Handling::Unknown;
+    }
+    let Some(body) = lowered.bodies.iter().map(|b| &b.body).find(|b| key_is(b, callee)) else {
+        return Handling::Unknown;
+    };
+    if body.flags.contains(tx0_ir::BodyFlags::OPAQUE)
+        || body.params.get(param).is_none_or(|p| p.kind == tx0_ir::ParamKind::Rest)
+    {
+        return Handling::Unknown;
+    }
+    let Some(&value) = body.blocks.first().and_then(|entry| entry.params.get(param)) else {
+        return Handling::Unknown;
+    };
+    let effect = |inst: &Inst| match judge(body, inst, value) {
+        Use::Passes(next, at) => match handling_at(lowered, &next, at, judge, depth - 1) {
+            Handling::Keeps => Use::None,
+            Handling::Releases => Use::Releases,
+            Handling::Unknown => Use::Escapes,
+        },
+        other => other,
+    };
+    let mut releases = false;
+    for block in &body.blocks {
+        let term_call = match &block.term {
+            Terminator::Call { call, .. } => Some(Inst::Call(call.clone())),
+            _ => None,
+        };
+        for inst in block.insts.iter().chain(term_call.as_ref()) {
+            match effect(inst) {
+                Use::Escapes | Use::Passes(..) => return Handling::Unknown,
+                Use::Releases => releases = true,
+                Use::None => {}
+            }
+        }
+        let returned = matches!(&block.term, Terminator::Return(values) if values.contains(&value));
+        if returned || block.term.edges().any(|(edge, _)| edge.args.contains(&value)) {
+            return Handling::Unknown;
+        }
+    }
+    if !releases {
+        return Handling::Keeps;
+    }
+    let ends = |inst: &Inst| if effect(inst) == Use::Releases { Effect::Ends } else { Effect::Keeps };
+    let never = |_: ValueId| None;
+    if open_returns(body, BlockId(0), 0, &[], &ends, &never).is_empty() {
+        Handling::Releases
+    } else {
+        Handling::Unknown
+    }
+}
+
+/// What an instruction does to a path that follows `value`, as `judge` sees it: a call of
+/// a function of this file that keeps the value lets the path go on, any other use but
+/// [`Use::None`] ends it.
+pub(crate) fn effect_of(
+    file: &crate::lower::Lowered,
+    body: &Body,
+    inst: &Inst,
+    value: ValueId,
+    judge: &Judge<'_>,
+) -> Effect {
+    match judge(body, inst, value) {
+        Use::None => Effect::Keeps,
+        Use::Passes(callee, at) if handling(file, &callee, at, judge) == Handling::Keeps => Effect::Keeps,
+        _ => Effect::Ends,
+    }
+}
+
+/// Whether the body releases `value` somewhere, itself or through a function of this file
+/// that releases it on every path.
+pub(crate) fn released_somewhere(
+    file: &crate::lower::Lowered,
+    body: &Body,
+    value: ValueId,
+    judge: &Judge<'_>,
+) -> bool {
+    let releases = |inst: &Inst| match judge(body, inst, value) {
+        Use::Releases => true,
+        Use::Passes(callee, at) => handling(file, &callee, at, judge) == Handling::Releases,
+        Use::None | Use::Escapes => false,
+    };
+    body.blocks.iter().any(|b| {
+        b.insts.iter().any(releases)
+            || matches!(&b.term, Terminator::Call { call, .. } if releases(&Inst::Call(call.clone())))
+    })
+}
+
+/// Whether a body is the function or method with the key `pkg.f` or `pkg.T.m`.
+fn key_is(body: &Body, key: &str) -> bool {
+    let (package, path) = (&*body.func.package, &*body.func.path);
+    body.kind != tx0_ir::BodyKind::Closure
+        && key.len() == package.len() + 1 + path.len()
+        && key.starts_with(package)
+        && key.ends_with(path)
+        && key.as_bytes()[package.len()] == b'.'
+}
+
+/// The function of this file that a call passes `value` to, with the index of the entry
+/// parameter that receives it: a call of a function of the package, or a method call on
+/// the receiver of the method `body`, which goes to a method of the same type when the
+/// file declares one of that name.
+pub(crate) fn passed(body: &Body, call: &tx0_ir::Call, value: ValueId) -> Option<(String, usize)> {
+    match call.callee {
+        Callee::Static(sym) => {
+            let at = call.args.iter().position(|&a| a == value)?;
+            let key = body.symbol(sym);
+            // Functions of imported packages carry their import path instead.
+            let local = key.strip_prefix(&*body.func.package)?.strip_prefix('.')?;
+            (!local.contains(['.', '/'])).then(|| (key.to_owned(), at))
+        }
+        Callee::Virtual { receiver, selector } if body.kind == tx0_ir::BodyKind::Method => {
+            let own = *body.blocks.first()?.params.first()?;
+            if receiver != own {
+                return None;
+            }
+            let ty = body.func.path.split('.').next()?;
+            let at = match call.args.iter().position(|&a| a == value) {
+                Some(i) => i + 1,
+                None if receiver == value => 0,
+                None => return None,
+            };
+            Some((format!("{}.{ty}.{}", body.func.package, body.symbol(selector)), at))
+        }
+        _ => None,
+    }
+}

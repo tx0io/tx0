@@ -5,7 +5,7 @@ use tx0_rule::{Context, Rule};
 
 use super::info;
 use crate::lower::Lowered;
-use crate::paths::{Effect, calls, calls_static, open_returns};
+use crate::paths::{Use, calls, calls_static, effect_of, open_returns, passed};
 
 /// ```go
 /// ctx, cancel := context.WithTimeout(ctx, time.Second)
@@ -22,7 +22,9 @@ use crate::paths::{Effect, calls, calls_static, open_returns};
 /// The rule follows each function through the shared IR from a call of `WithCancel`,
 /// `WithTimeout`, `WithDeadline` or their `Cause` forms of `context` to every `return`.
 /// A path ends where the cancel function is called, deferred, returned, stored, passed to
-/// a function or captured by a function literal. Functions with constructs the lowering
+/// a function or captured by a function literal. A function of the same file that is
+/// given the cancel function is looked into, a few calls deep: when it neither calls it
+/// nor hands it on, the path goes on past the call. Functions with constructs the lowering
 /// does not understand are skipped. A cancel function dropped with `_` is the subject of
 /// `lost-cancel`.
 pub(crate) struct CancelNotCalledOnPath(RuleInfo);
@@ -31,7 +33,7 @@ impl CancelNotCalledOnPath {
     pub(crate) fn new() -> Self {
         Self(info(
             "cancel-not-called-on-path",
-            Tier::Recommended,
+            Tier::Default,
             Level::Warning,
             &["bug", "resources"],
             "the cancel function of a derived context is not called on a path to a `return`",
@@ -60,9 +62,9 @@ impl Rule for CancelNotCalledOnPath {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let lowered = Lowered::of(cx);
+        let file = Lowered::of(cx);
         let mut found: Vec<(tx0_ir::Span, String)> = Vec::new();
-        for lowered in &lowered.bodies {
+        for lowered in &file.bodies {
             let body = &lowered.body;
             if body.flags.contains(BodyFlags::OPAQUE) {
                 continue;
@@ -78,7 +80,7 @@ impl Rule for CancelNotCalledOnPath {
                 if uses_of.get_or_insert_with(|| body.use_counts())[cancel.index()] == 0 {
                     continue;
                 }
-                let effect = |inst: &Inst| if uses(inst, cancel) { Effect::Ends } else { Effect::Keeps };
+                let effect = |inst: &Inst| effect_of(&file, body, inst, cancel, &judge);
                 let never = |_: ValueId| None;
                 let name = body
                     .value(cancel)
@@ -105,13 +107,31 @@ impl Rule for CancelNotCalledOnPath {
     }
 }
 
-/// Whether an instruction calls the cancel function or hands it elsewhere.
-fn uses(inst: &Inst, cancel: ValueId) -> bool {
-    match inst {
-        Inst::Call(call) => call.callee == Callee::Value(cancel) || call.args.contains(&cancel),
+/// What an instruction does with the cancel function: calls it, hands it to code that may
+/// call it, or passes it to a function of this file whose summary decides.
+fn judge(body: &tx0_ir::Body, inst: &Inst, cancel: ValueId) -> Use {
+    let hands = match inst {
+        Inst::Call(call) => {
+            if call.callee == Callee::Value(cancel) {
+                return Use::Releases;
+            }
+            if let Some((callee, at)) = passed(body, call, cancel) {
+                return Use::Passes(callee, at);
+            }
+            call.args.contains(&cancel)
+        }
+        Inst::Intrinsic { name, args, .. }
+            if body.symbol(*name) == "go.defer" && args.first() == Some(&cancel) =>
+        {
+            return Use::Releases;
+        }
         Inst::Store { value, .. } => *value == cancel,
         Inst::MakeClosure { captures, .. } => captures.contains(&cancel),
-        Inst::Intrinsic { args, .. } | Inst::Op { args, .. } => args.contains(&cancel),
+        Inst::Intrinsic { args, .. }
+        | Inst::Op { op: tx0_ir::OpKind::Convert(_) | tx0_ir::OpKind::Opaque(_), args, .. } => {
+            args.contains(&cancel)
+        }
         _ => false,
-    }
+    };
+    if hands { Use::Escapes } else { Use::None }
 }

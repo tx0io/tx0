@@ -5,7 +5,7 @@ use tx0_rule::{Context, Rule};
 
 use super::info;
 use crate::lower::Lowered;
-use crate::paths::{Effect, calls, open_returns};
+use crate::paths::{Effect, Use, calls, effect_of, open_returns, passed, released_somewhere};
 
 /// ```go
 /// s.mu.Lock()
@@ -23,7 +23,9 @@ use crate::paths::{Effect, calls, open_returns};
 /// or `s.mu.Lock()`. A path ends at a call of the matching `Unlock` or `RUnlock` on the
 /// same mutex, a `defer` of one, a call of a method of the variable the mutex is a field
 /// of, which may unlock it, or a call that passes the mutex, or that variable, to a
-/// function. Only functions that unlock the mutex somewhere are checked,
+/// function. A method of the same type, or a function of the same file, that is given the
+/// variable is looked into, a few calls deep: when it neither unlocks the mutex nor hands
+/// the variable on, the path goes on past the call. Only functions that unlock the mutex somewhere are checked,
 /// since a function that only locks usually hands the lock to its caller on purpose. Left
 /// alone are functions that defer the unlock somewhere, and functions that unlock the
 /// mutex before they first lock it, which borrow a lock their caller holds and take it
@@ -70,9 +72,9 @@ impl Rule for LockHeldOnReturn {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let lowered = Lowered::of(cx);
+        let file = Lowered::of(cx);
         let mut found: Vec<(tx0_ir::Span, String)> = Vec::new();
-        for lowered in &lowered.bodies {
+        for lowered in &file.bodies {
             let body = &lowered.body;
             if body.flags.contains(BodyFlags::OPAQUE) {
                 continue;
@@ -92,14 +94,33 @@ impl Rule for LockHeldOnReturn {
                     Mutex::Value(v) | Mutex::Field(v, _) => v,
                 };
                 let releases = |inst: &Inst| releases(body, inst, held, unlock);
-                let unlocked_somewhere = body.blocks.iter().any(|b| {
-                    b.insts.iter().any(releases)
-                        || matches!(&b.term, tx0_ir::Terminator::Call { call, .. } if releases(&Inst::Call(call.clone())))
-                });
+                let field = match held {
+                    Mutex::Field(_, field) => Some(body.symbol(field)),
+                    Mutex::Value(_) => None,
+                };
+                let judge = |other: &Body, inst: &Inst, value: ValueId| match field {
+                    // Symbols are numbered per body, so the field is found again by name.
+                    Some(name) => match other.find_symbol(name) {
+                        Some(field) => judge(other, inst, Mutex::Field(value, field), unlock),
+                        None => judge(other, inst, Mutex::Field(value, tx0_ir::Sym(u32::MAX)), unlock),
+                    },
+                    None => Use::Escapes,
+                };
+                let unlocked_somewhere = if field.is_some() {
+                    released_somewhere(&file, body, base, &judge)
+                } else {
+                    body.blocks.iter().any(|b| {
+                        b.insts.iter().any(releases)
+                            || matches!(&b.term, tx0_ir::Terminator::Call { call, .. } if releases(&Inst::Call(call.clone())))
+                    })
+                };
                 if !unlocked_somewhere || borrowed(body, held, unlock) {
                     continue;
                 }
                 let effect = |inst: &Inst| {
+                    if field.is_some() {
+                        return effect_of(&file, body, inst, base, &judge);
+                    }
                     let passes = matches!(inst, Inst::Call(c) if c.args.contains(&base) || c.args.contains(&receiver)
                             || matches!(c.callee, Callee::Virtual { receiver: r, .. } if r == base))
                         || matches!(inst, Inst::MakeClosure { captures, .. } if captures.contains(&base));
@@ -206,4 +227,37 @@ fn releases(body: &Body, inst: &Inst, held: Mutex, unlock: &str) -> bool {
         }
         _ => false,
     }
+}
+
+/// What an instruction of a function that is given the variable holding the mutex does
+/// with it: unlocks the mutex, hands the variable or the mutex to code that may unlock it,
+/// or passes the variable to a function of this file whose summary decides.
+fn judge(body: &Body, inst: &Inst, held: Mutex, unlock: &str) -> Use {
+    let Mutex::Field(base, _) = held else { return Use::Escapes };
+    if releases(body, inst, held, unlock) {
+        return Use::Releases;
+    }
+    let mutex_of = |v: &ValueId| mutex(body, *v) == held;
+    let hands = match inst {
+        Inst::Call(call) => {
+            if let Some((callee, at)) = passed(body, call, base) {
+                return Use::Passes(callee, at);
+            }
+            call.args.contains(&base)
+                || call.args.iter().any(mutex_of)
+                || matches!(call.callee, Callee::Virtual { receiver, .. } if receiver == base)
+                || call.callee == Callee::Value(base)
+        }
+        Inst::Store { value, .. } => *value == base || mutex_of(value),
+        Inst::MakeClosure { captures, .. } => captures.contains(&base),
+        Inst::Intrinsic { name, args, .. } => {
+            let deferred_method = body.symbol(*name).starts_with("go.method.");
+            !deferred_method && args.iter().any(|a| *a == base || mutex_of(a))
+        }
+        Inst::Op { op: tx0_ir::OpKind::Convert(_) | tx0_ir::OpKind::Opaque(_), args, .. } => {
+            args.iter().any(|a| *a == base || mutex_of(a))
+        }
+        _ => false,
+    };
+    if hands { Use::Escapes } else { Use::None }
 }
