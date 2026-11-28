@@ -261,7 +261,7 @@ fn analyse(
     config: &Config,
     job: &Job,
 ) -> Option<Vec<Finding>> {
-    if !checker.packs().iter().any(|p| p.handles(&job.path)) {
+    if !checker.handles(&job.path) {
         return None;
     }
     let request = Request {

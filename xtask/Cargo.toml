@@ -18,6 +18,7 @@ tx0-csharp-rules.workspace = true
 tx0-kotlin-rules.workspace = true
 tx0-python-rules.workspace = true
 tx0-ts-rules.workspace = true
+tx0-secrets-rules.workspace = true
 tx0-rule.workspace = true
 tx0-config.workspace = true
 tx0-diagnostics.workspace = true

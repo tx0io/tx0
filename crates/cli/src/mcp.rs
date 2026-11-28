@@ -421,7 +421,9 @@ impl Server<'_> {
         findings.extend(report.problems);
         tx0_diagnostics::sort_findings(&mut findings);
         let ids = finding_ids(&findings);
-        let sources: Sources<'_> = [(path.as_str(), content.as_str())].into_iter().collect();
+        let masked = tx0_diagnostics::mask_secrets(&content, &findings);
+        let shown = masked.as_deref().unwrap_or(&content);
+        let sources: Sources<'_> = [(path.as_str(), shown)].into_iter().collect();
         let summary = Summary::of(&findings);
         let mut out = tx0_diagnostics::agent(&AgentReport {
             summary: &summary,

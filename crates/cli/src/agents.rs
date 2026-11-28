@@ -111,12 +111,7 @@ pub(crate) fn hook(
     let paths: Vec<&str> = existing.iter().map(String::as_str).collect();
     let target = Target::find(&paths, root)?;
     let rules = checker();
-    let scope: Vec<String> = target
-        .scope
-        .iter()
-        .filter(|path| rules.packs().iter().any(|pack| pack.handles(path)))
-        .cloned()
-        .collect();
+    let scope: Vec<String> = target.scope.iter().filter(|path| rules.handles(path)).cloned().collect();
     if scope.is_empty() {
         return Ok(());
     }
