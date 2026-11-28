@@ -156,7 +156,11 @@ impl Files {
             return self.add(normal, path.to_path_buf(), text);
         }
         if crate::builtin::is_builtin(&normal) {
-            return None;
+            if let Some(&id) = self.by_identity.get(&normal) {
+                return Some(id);
+            }
+            let text = crate::builtin::header(&normal)?;
+            return self.add(normal, path.to_path_buf(), text);
         }
         let identity = fs::canonicalize(path).ok()?;
         if let Some(&id) = self.by_identity.get(&identity) {
