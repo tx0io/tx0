@@ -1,0 +1,519 @@
+SOURCE_FILE 60..1591
+  CREATE_PACKAGE_STMT 60..475
+    SCRIPT_COMMAND 0..19 "SET SERVEROUTPUT ON" directive
+    SCRIPT_COMMAND 20..59 "PROMPT Creating the package, it's quick" directive
+    CREATE_KW 60..66 "CREATE"
+    OR_KW 67..69 "OR"
+    REPLACE_KW 70..77 "REPLACE"
+    PACKAGE_KW 78..85 "PACKAGE"
+    OBJECT_NAME 86..93
+      IDENT 86..93 "emp_pkg"
+    IDENT 94..100 "AUTHID"
+    IDENT 101..108 "DEFINER"
+    AS_KW 109..111 "AS"
+    DECLARE_SECTION 114..463
+      VAR_DECL 114..138
+        IDENT 114..121 "g_count"
+        DATA_TYPE 122..133
+          IDENT 122..133 "PLS_INTEGER"
+        COLON_EQ 134..136 ":="
+        LITERAL 137..138
+          INT 137..138 "0"
+      SEMICOLON 138..139 ";"
+      EXCEPTION_DECL 142..157
+        IDENT 142..147 "e_bad"
+        EXCEPTION_KW 148..157 "EXCEPTION"
+      SEMICOLON 157..158 ";"
+      PRAGMA_DECL 161..197
+        PRAGMA_KW 161..167 "PRAGMA"
+        IDENT 168..182 "EXCEPTION_INIT"
+        L_PAREN 182..183 "("
+        IDENT 183..188 "e_bad"
+        COMMA 188..189 ","
+        MINUS 190..191 "-"
+        INT 191..196 "20001"
+        R_PAREN 196..197 ")"
+      SEMICOLON 197..198 ";"
+      CURSOR_DECL 201..272
+        CURSOR_KW 201..207 "CURSOR"
+        IDENT 208..213 "c_emp"
+        PARAM_LIST 214..229
+          L_PAREN 214..215 "("
+          PARAM 215..228
+            IDENT 215..221 "p_dept"
+            DATA_TYPE 222..228
+              IDENT 222..228 "NUMBER"
+          R_PAREN 228..229 ")"
+        IS_KW 230..232 "IS"
+        SELECT_STMT 233..272
+          QUERY_SPEC 233..272
+            SELECT_KW 233..239 "SELECT"
+            SELECT_LIST 240..241
+              SELECT_ITEM 240..241
+                STAR_EXPR 240..241
+                  STAR 240..241 "*"
+            FROM_CLAUSE 242..250
+              FROM_KW 242..246 "FROM"
+              TABLE_REF 247..250
+                OBJECT_NAME 247..250
+                  IDENT 247..250 "emp"
+            WHERE_CLAUSE 251..272
+              WHERE_KW 251..256 "WHERE"
+              BINARY_EXPR 257..272
+                NAME_REF 257..263
+                  IDENT 257..263 "deptno"
+                EQ 264..265 "="
+                NAME_REF 266..272
+                  IDENT 266..272 "p_dept"
+      SEMICOLON 272..273 ";"
+      TYPE_DECL 276..335
+        TYPE_KW 276..280 "TYPE"
+        IDENT 281..288 "t_names"
+        IS_KW 289..291 "IS"
+        TABLE_KW 292..297 "TABLE"
+        IDENT 298..300 "OF"
+        IDENT 301..309 "VARCHAR2"
+        L_PAREN 309..310 "("
+        INT 310..313 "100"
+        R_PAREN 313..314 ")"
+        INDEX_KW 315..320 "INDEX"
+        BY_KW 321..323 "BY"
+        IDENT 324..335 "PLS_INTEGER"
+      SEMICOLON 335..336 ";"
+      SUBPROGRAM 339..414
+        PROCEDURE_KW 339..348 "PROCEDURE"
+        IDENT 349..361 "raise_salary"
+        PARAM_LIST 362..414
+          L_PAREN 362..363 "("
+          PARAM 363..385
+            IDENT 363..367 "p_id"
+            IN_KW 368..370 "IN"
+            DATA_TYPE 371..385
+              IDENT 371..374 "emp"
+              DOT 374..375 "."
+              IDENT 375..380 "empno"
+              PERCENT 380..381 "%"
+              TYPE_KW 381..385 "TYPE"
+          COMMA 385..386 ","
+          PARAM 387..413
+            IDENT 387..392 "p_pct"
+            IN_KW 393..395 "IN"
+            DATA_TYPE 396..402
+              IDENT 396..402 "NUMBER"
+            DEFAULT_KW 403..410 "DEFAULT"
+            LITERAL 411..413
+              INT 411..413 "10"
+          R_PAREN 413..414 ")"
+      SEMICOLON 414..415 ";"
+      SUBPROGRAM 418..462
+        FUNCTION_KW 418..426 "FUNCTION"
+        IDENT 427..432 "total"
+        PARAM_LIST 433..448
+          L_PAREN 433..434 "("
+          PARAM 434..447
+            IDENT 434..440 "p_dept"
+            DATA_TYPE 441..447
+              IDENT 441..447 "NUMBER"
+          R_PAREN 447..448 ")"
+        RETURNS_CLAUSE 449..462
+          RETURN_KW 449..455 "RETURN"
+          DATA_TYPE 456..462
+            IDENT 456..462 "NUMBER"
+      SEMICOLON 462..463 ";"
+    END_KW 464..467 "END"
+    IDENT 468..475 "emp_pkg"
+  SEMICOLON 475..476 ";"
+  SLASH_SEP 477..478 "/"
+  CREATE_PACKAGE_BODY_STMT 479..1498
+    CREATE_KW 479..485 "CREATE"
+    OR_KW 486..488 "OR"
+    REPLACE_KW 489..496 "REPLACE"
+    PACKAGE_KW 497..504 "PACKAGE"
+    BODY_KW 505..509 "BODY"
+    OBJECT_NAME 510..517
+      IDENT 510..517 "emp_pkg"
+    AS_KW 518..520 "AS"
+    DECLARE_SECTION 523..1486
+      SUBPROGRAM 523..1160
+        PROCEDURE_KW 523..532 "PROCEDURE"
+        IDENT 533..545 "raise_salary"
+        PARAM_LIST 546..598
+          L_PAREN 546..547 "("
+          PARAM 547..569
+            IDENT 547..551 "p_id"
+            IN_KW 552..554 "IN"
+            DATA_TYPE 555..569
+              IDENT 555..558 "emp"
+              DOT 558..559 "."
+              IDENT 559..564 "empno"
+              PERCENT 564..565 "%"
+              TYPE_KW 565..569 "TYPE"
+          COMMA 569..570 ","
+          PARAM 571..597
+            IDENT 571..576 "p_pct"
+            IN_KW 577..579 "IN"
+            DATA_TYPE 580..586
+              IDENT 580..586 "NUMBER"
+            DEFAULT_KW 587..594 "DEFAULT"
+            LITERAL 595..597
+              INT 595..597 "10"
+          R_PAREN 597..598 ")"
+        IS_KW 599..601 "IS"
+        ROUTINE_BODY 606..1160
+          BLOCK 606..1160
+            DECLARE_SECTION 606..625
+              VAR_DECL 606..624
+                IDENT 606..611 "v_sal"
+                DATA_TYPE 612..624
+                  IDENT 612..615 "emp"
+                  DOT 615..616 "."
+                  IDENT 616..619 "sal"
+                  PERCENT 619..620 "%"
+                  TYPE_KW 620..624 "TYPE"
+              SEMICOLON 624..625 ";"
+            BEGIN_KW 628..633 "BEGIN"
+            STMT_LIST 638..1003
+              SELECT_STMT 638..698
+                QUERY_SPEC 638..687
+                  SELECT_KW 638..644 "SELECT"
+                  SELECT_LIST 645..648
+                    SELECT_ITEM 645..648
+                      NAME_REF 645..648
+                        IDENT 645..648 "sal"
+                  INTO_CLAUSE 649..659
+                    INTO_KW 649..653 "INTO"
+                    NAME_REF 654..659
+                      IDENT 654..659 "v_sal"
+                  FROM_CLAUSE 660..668
+                    FROM_KW 660..664 "FROM"
+                    TABLE_REF 665..668
+                      OBJECT_NAME 665..668
+                        IDENT 665..668 "emp"
+                  WHERE_CLAUSE 669..687
+                    WHERE_KW 669..674 "WHERE"
+                    BINARY_EXPR 675..687
+                      NAME_REF 675..680
+                        IDENT 675..680 "empno"
+                      EQ 681..682 "="
+                      NAME_REF 683..687
+                        IDENT 683..687 "p_id"
+                LOCKING_CLAUSE 688..698
+                  FOR_KW 688..691 "FOR"
+                  UPDATE_KW 692..698 "UPDATE"
+              SEMICOLON 698..699 ";"
+              IF_STMT 704..846
+                IF_KW 704..706 "IF"
+                IS_EXPR 707..720
+                  NAME_REF 707..712
+                    IDENT 707..712 "v_sal"
+                  IS_KW 713..715 "IS"
+                  NULL_KW 716..720 "NULL"
+                THEN_KW 721..725 "THEN"
+                STMT_LIST 732..744
+                  RAISE_STMT 732..743
+                    RAISE_KW 732..737 "RAISE"
+                    IDENT 738..743 "e_bad"
+                  SEMICOLON 743..744 ";"
+                ELSIF_CLAUSE 749..814
+                  ELSIF_KW 749..754 "ELSIF"
+                  BINARY_EXPR 755..767
+                    NAME_REF 755..760
+                      IDENT 755..760 "v_sal"
+                    GT 761..762 ">"
+                    LITERAL 763..767
+                      INT 763..767 "1000"
+                  THEN_KW 768..772 "THEN"
+                  STMT_LIST 779..814
+                    ASSIGN_STMT 779..813
+                      NAME_REF 779..784
+                        IDENT 779..784 "v_sal"
+                      COLON_EQ 785..787 ":="
+                      BINARY_EXPR 788..813
+                        NAME_REF 788..793
+                          IDENT 788..793 "v_sal"
+                        STAR 794..795 "*"
+                        PAREN_EXPR 796..813
+                          L_PAREN 796..797 "("
+                          BINARY_EXPR 797..812
+                            LITERAL 797..798
+                              INT 797..798 "1"
+                            PLUS 799..800 "+"
+                            BINARY_EXPR 801..812
+                              NAME_REF 801..806
+                                IDENT 801..806 "p_pct"
+                              SLASH 807..808 "/"
+                              LITERAL 809..812
+                                INT 809..812 "100"
+                          R_PAREN 812..813 ")"
+                    SEMICOLON 813..814 ";"
+                ELSE_CLAUSE 819..835
+                  ELSE_KW 819..823 "ELSE"
+                  STMT_LIST 830..835
+                    NULL_STMT 830..834
+                      NULL_KW 830..834 "NULL"
+                    SEMICOLON 834..835 ";"
+                END_KW 840..843 "END"
+                IF_KW 844..846 "IF"
+              SEMICOLON 846..847 ";"
+              UPDATE_STMT 852..897
+                UPDATE_KW 852..858 "UPDATE"
+                TABLE_REF 859..862
+                  OBJECT_NAME 859..862
+                    IDENT 859..862 "emp"
+                SET_CLAUSE 863..878
+                  SET_KW 863..866 "SET"
+                  ASSIGNMENT 867..878
+                    NAME_REF 867..870
+                      IDENT 867..870 "sal"
+                    EQ 871..872 "="
+                    NAME_REF 873..878
+                      IDENT 873..878 "v_sal"
+                WHERE_CLAUSE 879..897
+                  WHERE_KW 879..884 "WHERE"
+                  BINARY_EXPR 885..897
+                    NAME_REF 885..890
+                      IDENT 885..890 "empno"
+                    EQ 891..892 "="
+                    NAME_REF 893..897
+                      IDENT 893..897 "p_id"
+              SEMICOLON 897..898 ";"
+              EXEC_STMT 903..974
+                EXECUTE_KW 903..910 "EXECUTE"
+                IMMEDIATE_KW 911..920 "IMMEDIATE"
+                LITERAL 921..963
+                  STRING 921..963 "'UPDATE audit SET n = n + 1 WHERE id = :1'"
+                USING_CLAUSE 964..974
+                  USING_KW 964..969 "USING"
+                  NAME_REF 970..974
+                    IDENT 970..974 "p_id"
+              SEMICOLON 974..975 ";"
+              ASSIGN_STMT 980..1002
+                NAME_REF 980..987
+                  IDENT 980..987 "g_count"
+                COLON_EQ 988..990 ":="
+                BINARY_EXPR 991..1002
+                  NAME_REF 991..998
+                    IDENT 991..998 "g_count"
+                  PLUS 999..1000 "+"
+                  LITERAL 1001..1002
+                    INT 1001..1002 "1"
+              SEMICOLON 1002..1003 ";"
+            EXCEPTION_SECTION 1006..1141
+              EXCEPTION_KW 1006..1015 "EXCEPTION"
+              EXCEPTION_HANDLER 1020..1091
+                WHEN_KW 1020..1024 "WHEN"
+                NAME_REF 1025..1038
+                  IDENT 1025..1038 "NO_DATA_FOUND"
+                THEN_KW 1039..1043 "THEN"
+                STMT_LIST 1050..1091
+                  CALL_STMT 1050..1090
+                    CALL_EXPR 1050..1090
+                      NAME_REF 1050..1070
+                        IDENT 1050..1061 "dbms_output"
+                        DOT 1061..1062 "."
+                        IDENT 1062..1070 "put_line"
+                      ARG_LIST 1070..1090
+                        L_PAREN 1070..1071 "("
+                        BINARY_EXPR 1071..1089
+                          LITERAL 1071..1081
+                            STRING 1071..1081 "'missing '"
+                          PIPE2 1082..1084 "||"
+                          NAME_REF 1085..1089
+                            IDENT 1085..1089 "p_id"
+                        R_PAREN 1089..1090 ")"
+                  SEMICOLON 1090..1091 ";"
+              EXCEPTION_HANDLER 1096..1141
+                WHEN_KW 1096..1100 "WHEN"
+                NAME_REF 1101..1107
+                  IDENT 1101..1107 "OTHERS"
+                THEN_KW 1108..1112 "THEN"
+                STMT_LIST 1119..1141
+                  ROLLBACK_STMT 1119..1127
+                    ROLLBACK_KW 1119..1127 "ROLLBACK"
+                  SEMICOLON 1127..1128 ";"
+                  RAISE_STMT 1135..1140
+                    RAISE_KW 1135..1140 "RAISE"
+                  SEMICOLON 1140..1141 ";"
+            END_KW 1144..1147 "END"
+            IDENT 1148..1160 "raise_salary"
+      SEMICOLON 1160..1161 ";"
+      SUBPROGRAM 1165..1485
+        FUNCTION_KW 1165..1173 "FUNCTION"
+        IDENT 1174..1179 "total"
+        PARAM_LIST 1180..1195
+          L_PAREN 1180..1181 "("
+          PARAM 1181..1194
+            IDENT 1181..1187 "p_dept"
+            DATA_TYPE 1188..1194
+              IDENT 1188..1194 "NUMBER"
+          R_PAREN 1194..1195 ")"
+        RETURNS_CLAUSE 1196..1209
+          RETURN_KW 1196..1202 "RETURN"
+          DATA_TYPE 1203..1209
+            IDENT 1203..1209 "NUMBER"
+        IS_KW 1210..1212 "IS"
+        ROUTINE_BODY 1217..1485
+          BLOCK 1217..1485
+            DECLARE_SECTION 1217..1237
+              VAR_DECL 1217..1236
+                IDENT 1217..1224 "v_total"
+                DATA_TYPE 1225..1231
+                  IDENT 1225..1231 "NUMBER"
+                COLON_EQ 1232..1234 ":="
+                LITERAL 1235..1236
+                  INT 1235..1236 "0"
+              SEMICOLON 1236..1237 ";"
+            BEGIN_KW 1240..1245 "BEGIN"
+            STMT_LIST 1250..1479
+              FOR_STMT 1250..1363
+                FOR_KW 1250..1253 "FOR"
+                IDENT 1254..1255 "r"
+                IN_KW 1256..1258 "IN"
+                CALL_EXPR 1259..1272
+                  NAME_REF 1259..1264
+                    IDENT 1259..1264 "c_emp"
+                  ARG_LIST 1264..1272
+                    L_PAREN 1264..1265 "("
+                    NAME_REF 1265..1271
+                      IDENT 1265..1271 "p_dept"
+                    R_PAREN 1271..1272 ")"
+                LOOP_KW 1273..1277 "LOOP"
+                STMT_LIST 1284..1350
+                  ASSIGN_STMT 1284..1318
+                    NAME_REF 1284..1291
+                      IDENT 1284..1291 "v_total"
+                    COLON_EQ 1292..1294 ":="
+                    BINARY_EXPR 1295..1318
+                      NAME_REF 1295..1302
+                        IDENT 1295..1302 "v_total"
+                      PLUS 1303..1304 "+"
+                      CALL_EXPR 1305..1318
+                        NAME_REF 1305..1308
+                          IDENT 1305..1308 "NVL"
+                        ARG_LIST 1308..1318
+                          L_PAREN 1308..1309 "("
+                          NAME_REF 1309..1314
+                            IDENT 1309..1310 "r"
+                            DOT 1310..1311 "."
+                            IDENT 1311..1314 "sal"
+                          COMMA 1314..1315 ","
+                          LITERAL 1316..1317
+                            INT 1316..1317 "0"
+                          R_PAREN 1317..1318 ")"
+                  SEMICOLON 1318..1319 ";"
+                  EXIT_STMT 1326..1349
+                    EXIT_KW 1326..1330 "EXIT"
+                    WHEN_KW 1331..1335 "WHEN"
+                    BINARY_EXPR 1336..1349
+                      NAME_REF 1336..1343
+                        IDENT 1336..1343 "v_total"
+                      GT 1344..1345 ">"
+                      LITERAL 1346..1349
+                        FLOAT 1346..1349 "1e6"
+                  SEMICOLON 1349..1350 ";"
+                END_KW 1355..1358 "END"
+                LOOP_KW 1359..1363 "LOOP"
+              SEMICOLON 1363..1364 ";"
+              LABEL 1369..1378
+                SHL 1369..1371 "<<"
+                OUTER_KW 1371..1376 "outer"
+                SHR 1376..1378 ">>"
+              FOR_STMT 1383..1458
+                FOR_KW 1383..1386 "FOR"
+                IDENT 1387..1388 "i"
+                IN_KW 1389..1391 "IN"
+                LITERAL 1392..1393
+                  INT 1392..1393 "1"
+                DOT2 1394..1396 ".."
+                LITERAL 1397..1399
+                  INT 1397..1399 "10"
+                LOOP_KW 1400..1404 "LOOP"
+                STMT_LIST 1411..1445
+                  CONTINUE_STMT 1411..1444
+                    CONTINUE_KW 1411..1419 "CONTINUE"
+                    OUTER_KW 1420..1425 "outer"
+                    WHEN_KW 1426..1430 "WHEN"
+                    BINARY_EXPR 1431..1444
+                      CALL_EXPR 1431..1440
+                        NAME_REF 1431..1434
+                          IDENT 1431..1434 "MOD"
+                        ARG_LIST 1434..1440
+                          L_PAREN 1434..1435 "("
+                          NAME_REF 1435..1436
+                            IDENT 1435..1436 "i"
+                          COMMA 1436..1437 ","
+                          LITERAL 1438..1439
+                            INT 1438..1439 "2"
+                          R_PAREN 1439..1440 ")"
+                      EQ 1441..1442 "="
+                      LITERAL 1443..1444
+                        INT 1443..1444 "0"
+                  SEMICOLON 1444..1445 ";"
+                END_KW 1450..1453 "END"
+                LOOP_KW 1454..1458 "LOOP"
+              SEMICOLON 1458..1459 ";"
+              RETURN_STMT 1464..1478
+                RETURN_KW 1464..1470 "RETURN"
+                NAME_REF 1471..1478
+                  IDENT 1471..1478 "v_total"
+              SEMICOLON 1478..1479 ";"
+            END_KW 1482..1485 "END"
+      SEMICOLON 1485..1486 ";"
+    END_KW 1487..1490 "END"
+    IDENT 1491..1498 "emp_pkg"
+  SEMICOLON 1498..1499 ";"
+  SLASH_SEP 1500..1501 "/"
+  SELECT_STMT 1502..1589
+    QUERY_SPEC 1502..1589
+      SELECT_KW 1502..1508 "SELECT"
+      SELECT_LIST 1509..1525
+        SELECT_ITEM 1509..1516
+          NAME_REF 1509..1516
+            IDENT 1509..1510 "e"
+            DOT 1510..1511 "."
+            IDENT 1511..1516 "ename"
+        COMMA 1516..1517 ","
+        SELECT_ITEM 1518..1525
+          NAME_REF 1518..1525
+            IDENT 1518..1519 "d"
+            DOT 1519..1520 "."
+            IDENT 1520..1525 "dname"
+      FROM_CLAUSE 1526..1544
+        FROM_KW 1526..1530 "FROM"
+        TABLE_REF 1531..1536
+          OBJECT_NAME 1531..1534
+            IDENT 1531..1534 "emp"
+          ALIAS 1535..1536
+            IDENT 1535..1536 "e"
+        COMMA 1536..1537 ","
+        TABLE_REF 1538..1544
+          OBJECT_NAME 1538..1542
+            IDENT 1538..1542 "dept"
+          ALIAS 1543..1544
+            IDENT 1543..1544 "d"
+      WHERE_CLAUSE 1545..1589
+        WHERE_KW 1545..1550 "WHERE"
+        BINARY_EXPR 1551..1589
+          BINARY_EXPR 1551..1573
+            NAME_REF 1551..1559
+              IDENT 1551..1552 "e"
+              DOT 1552..1553 "."
+              IDENT 1553..1559 "deptno"
+            EQ 1560..1561 "="
+            OUTER_JOIN_MARK 1562..1573
+              NAME_REF 1562..1570
+                IDENT 1562..1563 "d"
+                DOT 1563..1564 "."
+                IDENT 1564..1570 "deptno"
+              L_PAREN 1570..1571 "("
+              PLUS 1571..1572 "+"
+              R_PAREN 1572..1573 ")"
+          AND_KW 1574..1577 "AND"
+          BINARY_EXPR 1578..1589
+            NAME_REF 1578..1584
+              IDENT 1578..1584 "ROWNUM"
+            LT_EQ 1585..1587 "<="
+            LITERAL 1588..1589
+              INT 1588..1589 "5"
+  SEMICOLON 1589..1590 ";"
+  EOF 1591..1591 ""

@@ -1,4 +1,4 @@
-COMPILATION_UNIT 0..2018
+COMPILATION_UNIT 0..2122
   USING_DIRECTIVE 0..25
     USING_KW 0..5 "using"
     STATIC_KW 6..12 "static"
@@ -956,10 +956,10 @@ COMPILATION_UNIT 0..2018
               R_PAREN 1638..1639 ")"
           SEMICOLON 1639..1640 ";"
         R_BRACE 1641..1642 "}"
-  GLOBAL_STMT 1643..1763
-    UNSAFE_STMT 1643..1763
+  GLOBAL_STMT 1643..1867
+    UNSAFE_STMT 1643..1867
       UNSAFE_KW 1643..1649 "unsafe"
-      BLOCK 1650..1763
+      BLOCK 1650..1867
         L_BRACE 1650..1651 "{"
         LOCAL_DECL 1656..1689
           POINTER_TYPE 1656..1660
@@ -1018,128 +1018,195 @@ COMPILATION_UNIT 0..2018
                 INT_KW 1756..1759 "int"
               R_PAREN 1759..1760 ")"
           SEMICOLON 1760..1761 ";"
-        R_BRACE 1762..1763 "}"
-  GLOBAL_STMT 1764..1811
-    EXPR_STMT 1764..1811
-      AWAIT_EXPR 1764..1810
-        IDENT 1764..1769 "await"
-        INVOCATION_EXPR 1770..1810
-          MEMBER_ACCESS 1770..1780
-            NAME_REF 1770..1774
-              IDENT 1770..1774 "Task"
-            DOT 1774..1775 "."
-            IDENT 1775..1780 "Delay"
-          ARG_LIST 1780..1810
-            L_PAREN 1780..1781 "("
-            ARG 1781..1809
-              INVOCATION_EXPR 1781..1809
-                MEMBER_ACCESS 1781..1806
-                  NAME_REF 1781..1789
-                    IDENT 1781..1789 "TimeSpan"
-                  DOT 1789..1790 "."
-                  IDENT 1790..1806 "FromMilliseconds"
-                ARG_LIST 1806..1809
-                  L_PAREN 1806..1807 "("
-                  ARG 1807..1808
-                    LITERAL 1807..1808
-                      INT_LITERAL 1807..1808 "1"
-                  R_PAREN 1808..1809 ")"
-            R_PAREN 1809..1810 ")"
-      SEMICOLON 1810..1811 ";"
-  GLOBAL_STMT 1812..1852
-    FOREACH_STMT 1812..1852
-      IDENT 1812..1817 "await"
-      FOREACH_KW 1818..1825 "foreach"
-      L_PAREN 1826..1827 "("
-      NAMED_TYPE 1827..1830
-        IDENT 1827..1830 "var"
-      NAME 1831..1835
-        IDENT 1831..1835 "item"
-      IN_KW 1836..1838 "in"
-      INVOCATION_EXPR 1839..1847
-        NAME_REF 1839..1845
-          IDENT 1839..1845 "Stream"
-        ARG_LIST 1845..1847
-          L_PAREN 1845..1846 "("
-          R_PAREN 1846..1847 ")"
-      R_PAREN 1847..1848 ")"
-      BLOCK 1849..1852
-        L_BRACE 1849..1850 "{"
-        R_BRACE 1851..1852 "}"
-  GLOBAL_STMT 1853..1895
-    LOCAL_DECL 1853..1895
-      IDENT 1853..1858 "await"
-      USING_KW 1859..1864 "using"
-      NAMED_TYPE 1865..1868
-        IDENT 1865..1868 "var"
-      VAR_DECLARATOR 1869..1894
-        NAME 1869..1877
-          IDENT 1869..1877 "resource"
-        EQ 1878..1879 "="
-        OBJECT_CREATION 1880..1894
-          NEW_KW 1880..1883 "new"
-          NAMED_TYPE 1884..1892
-            IDENT 1884..1892 "Resource"
-          ARG_LIST 1892..1894
-            L_PAREN 1892..1893 "("
-            R_PAREN 1893..1894 ")"
-      SEMICOLON 1894..1895 ";"
-  GLOBAL_STMT 1897..1988
-    LOCAL_FUNCTION 1897..1988
-      MODIFIERS 1897..1909
-        STATIC_KW 1897..1903 "static"
-        IDENT 1904..1909 "async"
-      NAMED_TYPE 1910..1931
-        IDENT 1910..1926 "IAsyncEnumerable"
-        TYPE_ARGS 1926..1931
-          LT 1926..1927 "<"
-          PREDEFINED_TYPE 1927..1930
-            INT_KW 1927..1930 "int"
-          GT 1930..1931 ">"
-      NAME 1932..1938
-        IDENT 1932..1938 "Stream"
-      PARAM_LIST 1938..1940
-        L_PAREN 1938..1939 "("
-        R_PAREN 1939..1940 ")"
-      BLOCK 1941..1988
-        L_BRACE 1941..1942 "{"
-        YIELD_STMT 1947..1962
-          IDENT 1947..1952 "yield"
-          RETURN_KW 1953..1959 "return"
-          LITERAL 1960..1961
-            INT_LITERAL 1960..1961 "1"
-          SEMICOLON 1961..1962 ";"
-        EXPR_STMT 1967..1986
-          AWAIT_EXPR 1967..1985
-            IDENT 1967..1972 "await"
-            INVOCATION_EXPR 1973..1985
-              MEMBER_ACCESS 1973..1983
-                NAME_REF 1973..1977
-                  IDENT 1973..1977 "Task"
-                DOT 1977..1978 "."
-                IDENT 1978..1983 "Yield"
-              ARG_LIST 1983..1985
-                L_PAREN 1983..1984 "("
-                R_PAREN 1984..1985 ")"
-          SEMICOLON 1985..1986 ";"
-        R_BRACE 1987..1988 "}"
-  RECORD_DECL 1990..2017
-    IDENT 1990..1996 "record"
-    NAME 1997..2002
-      IDENT 1997..2002 "Point"
-    PARAM_LIST 2002..2016
-      L_PAREN 2002..2003 "("
-      PARAM 2003..2008
-        PREDEFINED_TYPE 2003..2006
-          INT_KW 2003..2006 "int"
-        NAME 2007..2008
-          IDENT 2007..2008 "X"
-      COMMA 2008..2009 ","
-      PARAM 2010..2015
-        PREDEFINED_TYPE 2010..2013
-          INT_KW 2010..2013 "int"
-        NAME 2014..2015
-          IDENT 2014..2015 "Y"
-      R_PAREN 2015..2016 ")"
-    SEMICOLON 2016..2017 ";"
-  EOF 2018..2018 ""
+        LOCAL_DECL 1766..1820
+          NAMED_TYPE 1766..1769
+            IDENT 1766..1769 "var"
+          VAR_DECLARATOR 1770..1819
+            NAME 1770..1777
+              IDENT 1770..1777 "product"
+            EQ 1778..1779 "="
+            BINARY_EXPR 1780..1819
+              PAREN_EXPR 1780..1800
+                L_PAREN 1780..1781 "("
+                BINARY_EXPR 1781..1799
+                  ELEMENT_ACCESS 1781..1791
+                    NAME_REF 1781..1788
+                      IDENT 1781..1788 "pointer"
+                    BRACKETED_ARG_LIST 1788..1791
+                      L_BRACK 1788..1789 "["
+                      ARG 1789..1790
+                        LITERAL 1789..1790
+                          INT_LITERAL 1789..1790 "0"
+                      R_BRACK 1790..1791 "]"
+                  STAR 1792..1793 "*"
+                  NAME_REF 1794..1799
+                    IDENT 1794..1799 "scale"
+                R_PAREN 1799..1800 ")"
+              PLUS 1801..1802 "+"
+              PAREN_EXPR 1803..1819
+                L_PAREN 1803..1804 "("
+                BINARY_EXPR 1804..1818
+                  NAME_REF 1804..1809
+                    IDENT 1804..1809 "width"
+                  STAR 1810..1811 "*"
+                  NAME_REF 1812..1818
+                    IDENT 1812..1818 "height"
+                R_PAREN 1818..1819 ")"
+          SEMICOLON 1819..1820 ";"
+        EXPR_STMT 1825..1865
+          ASSIGN_EXPR 1825..1864
+            TUPLE_EXPR 1825..1849
+              L_PAREN 1825..1826 "("
+              ARG 1826..1836
+                DECLARATION_EXPR 1826..1836
+                  POINTER_TYPE 1826..1830
+                    PREDEFINED_TYPE 1826..1829
+                      INT_KW 1826..1829 "int"
+                    STAR 1829..1830 "*"
+                  NAME 1831..1836
+                    IDENT 1831..1836 "first"
+              COMMA 1836..1837 ","
+              ARG 1838..1848
+                DECLARATION_EXPR 1838..1848
+                  PREDEFINED_TYPE 1838..1841
+                    INT_KW 1838..1841 "int"
+                  NAME 1842..1848
+                    IDENT 1842..1848 "second"
+              R_PAREN 1848..1849 ")"
+            EQ 1850..1851 "="
+            TUPLE_EXPR 1852..1864
+              L_PAREN 1852..1853 "("
+              ARG 1853..1860
+                NAME_REF 1853..1860
+                  IDENT 1853..1860 "pointer"
+              COMMA 1860..1861 ","
+              ARG 1862..1863
+                LITERAL 1862..1863
+                  INT_LITERAL 1862..1863 "2"
+              R_PAREN 1863..1864 ")"
+          SEMICOLON 1864..1865 ";"
+        R_BRACE 1866..1867 "}"
+  GLOBAL_STMT 1868..1915
+    EXPR_STMT 1868..1915
+      AWAIT_EXPR 1868..1914
+        IDENT 1868..1873 "await"
+        INVOCATION_EXPR 1874..1914
+          MEMBER_ACCESS 1874..1884
+            NAME_REF 1874..1878
+              IDENT 1874..1878 "Task"
+            DOT 1878..1879 "."
+            IDENT 1879..1884 "Delay"
+          ARG_LIST 1884..1914
+            L_PAREN 1884..1885 "("
+            ARG 1885..1913
+              INVOCATION_EXPR 1885..1913
+                MEMBER_ACCESS 1885..1910
+                  NAME_REF 1885..1893
+                    IDENT 1885..1893 "TimeSpan"
+                  DOT 1893..1894 "."
+                  IDENT 1894..1910 "FromMilliseconds"
+                ARG_LIST 1910..1913
+                  L_PAREN 1910..1911 "("
+                  ARG 1911..1912
+                    LITERAL 1911..1912
+                      INT_LITERAL 1911..1912 "1"
+                  R_PAREN 1912..1913 ")"
+            R_PAREN 1913..1914 ")"
+      SEMICOLON 1914..1915 ";"
+  GLOBAL_STMT 1916..1956
+    FOREACH_STMT 1916..1956
+      IDENT 1916..1921 "await"
+      FOREACH_KW 1922..1929 "foreach"
+      L_PAREN 1930..1931 "("
+      NAMED_TYPE 1931..1934
+        IDENT 1931..1934 "var"
+      NAME 1935..1939
+        IDENT 1935..1939 "item"
+      IN_KW 1940..1942 "in"
+      INVOCATION_EXPR 1943..1951
+        NAME_REF 1943..1949
+          IDENT 1943..1949 "Stream"
+        ARG_LIST 1949..1951
+          L_PAREN 1949..1950 "("
+          R_PAREN 1950..1951 ")"
+      R_PAREN 1951..1952 ")"
+      BLOCK 1953..1956
+        L_BRACE 1953..1954 "{"
+        R_BRACE 1955..1956 "}"
+  GLOBAL_STMT 1957..1999
+    LOCAL_DECL 1957..1999
+      IDENT 1957..1962 "await"
+      USING_KW 1963..1968 "using"
+      NAMED_TYPE 1969..1972
+        IDENT 1969..1972 "var"
+      VAR_DECLARATOR 1973..1998
+        NAME 1973..1981
+          IDENT 1973..1981 "resource"
+        EQ 1982..1983 "="
+        OBJECT_CREATION 1984..1998
+          NEW_KW 1984..1987 "new"
+          NAMED_TYPE 1988..1996
+            IDENT 1988..1996 "Resource"
+          ARG_LIST 1996..1998
+            L_PAREN 1996..1997 "("
+            R_PAREN 1997..1998 ")"
+      SEMICOLON 1998..1999 ";"
+  GLOBAL_STMT 2001..2092
+    LOCAL_FUNCTION 2001..2092
+      MODIFIERS 2001..2013
+        STATIC_KW 2001..2007 "static"
+        IDENT 2008..2013 "async"
+      NAMED_TYPE 2014..2035
+        IDENT 2014..2030 "IAsyncEnumerable"
+        TYPE_ARGS 2030..2035
+          LT 2030..2031 "<"
+          PREDEFINED_TYPE 2031..2034
+            INT_KW 2031..2034 "int"
+          GT 2034..2035 ">"
+      NAME 2036..2042
+        IDENT 2036..2042 "Stream"
+      PARAM_LIST 2042..2044
+        L_PAREN 2042..2043 "("
+        R_PAREN 2043..2044 ")"
+      BLOCK 2045..2092
+        L_BRACE 2045..2046 "{"
+        YIELD_STMT 2051..2066
+          IDENT 2051..2056 "yield"
+          RETURN_KW 2057..2063 "return"
+          LITERAL 2064..2065
+            INT_LITERAL 2064..2065 "1"
+          SEMICOLON 2065..2066 ";"
+        EXPR_STMT 2071..2090
+          AWAIT_EXPR 2071..2089
+            IDENT 2071..2076 "await"
+            INVOCATION_EXPR 2077..2089
+              MEMBER_ACCESS 2077..2087
+                NAME_REF 2077..2081
+                  IDENT 2077..2081 "Task"
+                DOT 2081..2082 "."
+                IDENT 2082..2087 "Yield"
+              ARG_LIST 2087..2089
+                L_PAREN 2087..2088 "("
+                R_PAREN 2088..2089 ")"
+          SEMICOLON 2089..2090 ";"
+        R_BRACE 2091..2092 "}"
+  RECORD_DECL 2094..2121
+    IDENT 2094..2100 "record"
+    NAME 2101..2106
+      IDENT 2101..2106 "Point"
+    PARAM_LIST 2106..2120
+      L_PAREN 2106..2107 "("
+      PARAM 2107..2112
+        PREDEFINED_TYPE 2107..2110
+          INT_KW 2107..2110 "int"
+        NAME 2111..2112
+          IDENT 2111..2112 "X"
+      COMMA 2112..2113 ","
+      PARAM 2114..2119
+        PREDEFINED_TYPE 2114..2117
+          INT_KW 2114..2117 "int"
+        NAME 2118..2119
+          IDENT 2118..2119 "Y"
+      R_PAREN 2119..2120 ")"
+    SEMICOLON 2120..2121 ";"
+  EOF 2122..2122 ""

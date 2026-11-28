@@ -34,6 +34,20 @@ pub(crate) fn example_where_comments_matter(name: &str, text: &str) {
     check_variants(&pack, rule.as_ref(), text, &variants);
 }
 
+/// Checks a rule that looks at all the types of a file, such as rules about naming or the
+/// layout of a file: the variant that appends a class, which such a rule may well report, is
+/// left out.
+pub(crate) fn example_of_whole_file(name: &str, text: &str) {
+    let tree = tx0_csharp::parse(text.as_bytes());
+    assert!(tree.errors().is_empty(), "the example is not valid C#: {:?}", tree.errors());
+    let rule = rule(name);
+    let pack = pack_with(Vec::new());
+    check_example(&pack, rule.as_ref(), text);
+    let variants: Vec<Variant> =
+        VARIANTS.iter().copied().filter(|(name, _)| *name != "a class after").collect();
+    check_variants(&pack, rule.as_ref(), text, &variants);
+}
+
 /// Changes that keep the meaning of C# code and must keep every finding and its identity.
 /// Examples avoid verbatim and raw strings, which these changes would alter.
 const VARIANTS: &[Variant] = &[

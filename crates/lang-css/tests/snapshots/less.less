@@ -1,0 +1,16 @@
+@import (reference) "mixins.less";
+@primary: #428bca;
+@min768: ~"(min-width: 768px)";
+// a line comment
+.rounded(@radius: 2px) when (@radius > 0) {
+  border-radius: @radius;
+}
+.box {
+  .rounded(4px);
+  #ns > .mixin();
+  color: darken(@primary, 10%);
+  @media @min768 { float: left; }
+  .@{prefix}-item { width: ~"calc(100% - @{gap})"; }
+  background+: url(1.png);
+}
+@detached: { background: red; };
