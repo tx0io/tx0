@@ -41,6 +41,7 @@ mod ui;
 use tx0_diagnostics::suppress::Date;
 use tx0_fingerprint::Fingerprint;
 use tx0_index::{Changes, Index, Options, Scope, Tree};
+use tx0_quality::within;
 use tx0_sys::watch::{Event, Watcher};
 
 /// Identifies this build in cache keys: the version and a fingerprint of the sources, which
@@ -687,15 +688,6 @@ impl Target {
         scope.dedup();
         Ok(Self { root, scope })
     }
-}
-
-/// Whether `path` is one of `scope` or below one of them; an empty scope holds everything.
-pub(crate) fn within(scope: &[String], path: &str) -> bool {
-    scope.is_empty()
-        || scope.iter().any(|s| {
-            path == s
-                || (path.len() > s.len() && path.starts_with(s.as_str()) && path.as_bytes()[s.len()] == b'/')
-        })
 }
 
 /// Whether `path` is one of the sorted `scope` or below one of them, as [`within`] for a

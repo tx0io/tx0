@@ -25,7 +25,7 @@ use tx0_diagnostics::{
 };
 use tx0_fingerprint::Fingerprint;
 use tx0_project::{ProjectRule, Summary};
-use tx0_syntax::{Language, NodeId, SyntaxKind, SyntaxNode, SyntaxToken, SyntaxTree, TriviaClass};
+use tx0_syntax::{Language, NodeId, SyntaxKind, SyntaxNode, SyntaxTree, TriviaClass};
 
 /// A check that looks at one file at a time.
 pub trait Rule: Send + Sync {
@@ -280,14 +280,6 @@ impl<'a> Context<'a> {
     #[must_use]
     pub fn text_of(&self, node: SyntaxNode<'_>) -> &'a str {
         let range = node.text_range();
-        self.text.get(range.start as usize..range.end as usize).unwrap_or("")
-    }
-
-    /// The source text of a token, as a string slice of the file without copying, where
-    /// [`SyntaxToken::text`](tx0_syntax::SyntaxToken::text) gives bytes.
-    #[must_use]
-    pub fn token_text(&self, token: SyntaxToken<'_>) -> &'a str {
-        let range = token.text_range();
         self.text.get(range.start as usize..range.end as usize).unwrap_or("")
     }
 

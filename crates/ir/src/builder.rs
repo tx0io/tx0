@@ -437,19 +437,8 @@ impl Builder {
     }
 
     #[must_use]
-    pub fn is_sealed(&self, block: BlockId) -> bool {
-        self.blocks[block.index()].sealed
-    }
-
-    #[must_use]
     pub fn is_terminated(&self, block: BlockId) -> bool {
         self.blocks[block.index()].term.is_some()
-    }
-
-    /// Whether any jump goes to the block yet.
-    #[must_use]
-    pub fn has_predecessors(&self, block: BlockId) -> bool {
-        !self.blocks[block.index()].preds.is_empty()
     }
 
     fn new_value(&mut self, block: Option<BlockId>, span: Span) -> ValueId {

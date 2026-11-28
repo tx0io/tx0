@@ -74,7 +74,7 @@ impl Pp<'_> {
 
     fn skip_rest_of_line(&mut self) {
         let frame = self.frames.last_mut().expect("a frame");
-        frame.lexer.skip_rest_of_line(&mut self.s.interner);
+        frame.lexer.skip_rest_of_line();
     }
 
     fn text_of(&self, tokens: &[Token]) -> String {

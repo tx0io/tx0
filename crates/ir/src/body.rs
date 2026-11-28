@@ -781,15 +781,6 @@ pub struct Symbols {
 }
 
 impl Symbols {
-    /// A table of these texts, numbered in order.
-    pub fn from_texts<'a>(texts: impl IntoIterator<Item = &'a str>) -> Self {
-        let mut symbols = Self::default();
-        for text in texts {
-            symbols.push(text);
-        }
-        symbols
-    }
-
     pub(crate) fn with_capacity(symbols: usize, bytes: usize) -> Self {
         Self { text: String::with_capacity(bytes), ends: Vec::with_capacity(symbols) }
     }
@@ -907,12 +898,6 @@ impl Body {
     #[must_use]
     pub fn symbol(&self, sym: Sym) -> &str {
         self.symbols.get(sym)
-    }
-
-    /// The symbol with the given text, if the body uses it.
-    #[must_use]
-    pub fn find_symbol(&self, text: &str) -> Option<Sym> {
-        self.symbols.iter().position(|s| s == text).map(|i| Sym(u32::try_from(i).unwrap_or(u32::MAX)))
     }
 
     pub fn block_ids(&self) -> impl Iterator<Item = BlockId> + use<> {
