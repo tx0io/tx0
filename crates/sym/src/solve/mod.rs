@@ -26,7 +26,9 @@
 //!
 //! State is kept on a trail, so `pop` undoes exactly what the popped atoms added.
 
+mod dom;
 mod engine;
+mod model;
 pub mod smtlib;
 
 use crate::term::{TermId, Terms};
