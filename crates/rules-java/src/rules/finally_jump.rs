@@ -48,7 +48,7 @@ impl Rule for FinallyJump {
         if !cx.text().contains("finally") {
             return;
         }
-        for stmt in crate::syntax::nodes_of_kinds(cx, &[RETURN_STMT, BREAK_STMT, CONTINUE_STMT]) {
+        for stmt in cx.nodes_of_kinds(&[RETURN_STMT, BREAK_STMT, CONTINUE_STMT]) {
             let kind = stmt.kind();
             if ![RETURN_STMT, BREAK_STMT, CONTINUE_STMT].contains(&kind) {
                 continue;

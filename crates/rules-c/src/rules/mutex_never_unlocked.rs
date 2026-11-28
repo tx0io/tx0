@@ -70,7 +70,7 @@ impl Rule for MutexNeverUnlocked {
                 continue;
             }
             reported.push(function.id());
-            let shown = crate::syntax::one_line(cx, arg);
+            let shown = cx.one_line(arg);
             cx.report(lock.node, format!("`{shown}` is locked but never unlocked in `{name}`")).emit();
         }
     }

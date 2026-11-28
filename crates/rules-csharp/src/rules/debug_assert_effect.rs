@@ -3,7 +3,7 @@ use tx0_csharp::kind::{ASSIGN_EXPR, MINUS2, PLUS2, POSTFIX_EXPR, PREFIX_EXPR};
 use tx0_rule::{Context, Rule};
 
 use super::info;
-use crate::syntax::{Call, calls_named, one_line};
+use crate::syntax::{Call, calls_named, snippet};
 
 /// Calls of `Debug.Assert` are removed from release builds together with their arguments.
 /// `Debug.Assert(queue.Remove(item))` therefore removes the item only in debug builds, and
@@ -49,7 +49,7 @@ impl Rule for DebugAssertEffect {
                     || Call::of(*n).is_some_and(|c| MUTATORS.iter().any(|m| c.named(m)))
             });
             if let Some(effect) = effect {
-                let shown = one_line(cx, effect);
+                let shown = snippet(effect);
                 cx.report(effect, format!("`{shown}` runs only in debug builds")).emit();
             }
         }

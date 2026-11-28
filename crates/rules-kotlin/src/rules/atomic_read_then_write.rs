@@ -52,7 +52,7 @@ impl Rule for AtomicReadThenWrite {
             if !reads_itself {
                 continue;
             }
-            cx.report(node, format!("`{}` is read and written in two steps", one_line(target)))
+            cx.report(node, format!("`{}` is read and written in two steps", snippet(target)))
                 .note("use `incrementAndGet`, `updateAndGet` or `compareAndSet`")
                 .emit();
         }

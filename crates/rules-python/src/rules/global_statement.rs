@@ -56,7 +56,7 @@ impl Rule for GlobalStatement {
                 })
             });
             if assigned {
-                let text = crate::syntax::one_line(cx, stmt);
+                let text = cx.one_line(stmt);
                 cx.report(stmt, format!("`{text}` lets this function rebind module state")).emit();
             }
         }

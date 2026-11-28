@@ -4,7 +4,7 @@ use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::scope::Scopes;
-use crate::syntax::{Call, one_line, recovered};
+use crate::syntax::{Call, recovered};
 use crate::types::names_class;
 
 /// `numbers.stream().max(Integer::max)` compiles, since `Integer.max` takes two `int`s and
@@ -87,7 +87,7 @@ impl Rule for ArithmeticComparator {
             }
         }
         for reference in found {
-            let text = one_line(cx, reference);
+            let text = cx.one_line(reference);
             cx.report(reference, format!("`{text}` returns a number, not an order, so it does not compare"))
                 .note("a comparator returns a negative, zero or positive number by the order of its arguments; `Integer::compare` is one")
                 .emit();

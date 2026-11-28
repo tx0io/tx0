@@ -9,7 +9,7 @@ use tx0_syntax::{SyntaxNode, SyntaxToken};
 
 use super::info;
 use crate::scope::{Scopes, type_child};
-use crate::syntax::{int_literal, is_body, one_line, operation, recovered, unparen};
+use crate::syntax::{int_literal, is_body, operation, recovered, unparen};
 use crate::types::{Type, declared_type, type_of, unbox};
 
 /// `long year = 1000 * 60 * 60 * 24 * 365;` is 1471228928, not 31536000000: the product of
@@ -66,7 +66,7 @@ impl Rule for ConstantOverflow {
             if !result.overflowed || !widened(&scopes, outer) || recovered(expr) {
                 continue;
             }
-            let text = one_line(cx, expr);
+            let text = cx.one_line(expr);
             let mut report = cx
                 .report(expr, format!("`{text}` overflows `int` before it is widened"))
                 .note(format!("the result is {}, as the arithmetic is done in `int`", result.wrapped));

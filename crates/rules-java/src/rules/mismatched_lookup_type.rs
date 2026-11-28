@@ -6,7 +6,7 @@ use tx0_syntax::SyntaxNode;
 use super::info;
 use crate::decl::names_type;
 use crate::scope::Scopes;
-use crate::syntax::{calls_named, one_line};
+use crate::syntax::calls_named;
 use crate::types::{Type, class_type_of, declared_type, type_of};
 
 /// `ids.contains(id)` with a `List<Long>` and an `int` id is always false: the `int` is
@@ -109,7 +109,7 @@ impl Rule for MismatchedLookupType {
             if element == given {
                 continue;
             }
-            let shown = one_line(cx, arg);
+            let shown = cx.one_line(arg);
             let element_name = cx.text_of(expected).to_owned();
             cx.report(expr, format!("`{shown}` can never equal an element of type `{element_name}`"))
                 .note("the lookup takes any object and silently finds nothing for the wrong type")

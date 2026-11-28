@@ -4,7 +4,7 @@ use tx0_ts::kind::{DELETE_KW, INDEX_EXPR, MEMBER_EXPR, NAMESPACE_IMPORT, PREFIX_
 
 use super::info;
 use crate::scope::{Access, Binding, BindingKind, Reference, Scopes, access, writes_to};
-use crate::syntax::{one_line, token_span, token_str};
+use crate::syntax::{token_span, token_str};
 
 /// `const limit = 10; ... limit = 20;` or `import { count } from "./state"; count += 1;`:
 /// constants and the bindings an ES module imports cannot be changed, and assigning to
@@ -61,7 +61,7 @@ impl Rule for ReadOnlyAssign {
         }
         for (binding, reference) in namespace_member_writes(&scopes) {
             let member = reference.token.parent().parent().expect("a member access");
-            let shown = one_line(cx, member);
+            let shown = cx.one_line(member);
             cx.report(member, format!("`{shown}` belongs to an imported namespace and cannot be assigned"))
                 .label(binding.node, "imported here")
                 .emit();

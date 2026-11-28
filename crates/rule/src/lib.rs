@@ -282,6 +282,23 @@ impl<'a> Context<'a> {
         self.text.get(range.start as usize..range.end as usize).unwrap_or("")
     }
 
+    /// The source text of a node on one line, each run of whitespace made one space, as
+    /// messages quote code.
+    #[must_use]
+    pub fn one_line(&self, node: SyntaxNode<'_>) -> String {
+        self.text_of(node).split_whitespace().collect::<Vec<_>>().join(" ")
+    }
+
+    /// The nodes of any of `kinds`, in text order.
+    #[must_use]
+    pub fn nodes_of_kinds(&self, kinds: &[SyntaxKind]) -> Vec<SyntaxNode<'a>> {
+        let mut nodes: Vec<SyntaxNode<'a>> = kinds.iter().flat_map(|&k| self.nodes_of(k)).collect();
+        if kinds.len() > 1 {
+            nodes.sort_unstable_by_key(|n| n.id().0);
+        }
+        nodes
+    }
+
     /// The nodes of one kind, in text order. The first call in a file sorts all nodes by kind
     /// once; after that, a rule pays only for the nodes it asks for, however many rules there
     /// are and however large the file is.

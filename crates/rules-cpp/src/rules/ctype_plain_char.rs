@@ -4,7 +4,6 @@ use tx0_rule::{Context, Rule};
 use super::{as_written, info, library_function};
 use crate::facts::Calls;
 use crate::scope::Scopes;
-use crate::syntax::one_line;
 use crate::types::{Base, type_of};
 
 /// `isspace(*p)` with `char *p`: the functions of `ctype.h` take an `int` that must be an
@@ -67,7 +66,7 @@ impl Rule for CtypePlainChar {
                 continue;
             }
             let name = String::from_utf8_lossy(call.name()).into_owned();
-            let value = one_line(cx, *arg);
+            let value = cx.one_line(*arg);
             cx.report(*arg, format!("`{value}` is a `char`, which may be negative when given to `{name}`"))
                 .note("convert it first, as `(unsigned char)c`")
                 .emit();

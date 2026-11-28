@@ -8,7 +8,7 @@ use tx0_syntax::{SyntaxNode, SyntaxTree};
 
 use super::info;
 use crate::scope::Scopes;
-use crate::syntax::{one_line, recovered};
+use crate::syntax::recovered;
 
 /// `new IllegalStateException("closed");` on a line of its own: the exception is created
 /// and dropped, and nothing is thrown. `throw` was left out.
@@ -103,7 +103,7 @@ impl Rule for UnthrownException {
             if !is_exception(tree, scopes, class, 0) {
                 continue;
             }
-            let name = one_line(cx, class);
+            let name = cx.one_line(class);
             cx.report(new, format!("this `{name}` is created but not thrown"))
                 .note("an exception has an effect only when it is thrown")
                 .emit();

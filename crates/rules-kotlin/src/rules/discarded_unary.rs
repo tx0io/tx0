@@ -57,7 +57,7 @@ impl Rule for DiscardedUnary {
             if !continues {
                 continue;
             }
-            cx.report(node, format!("the value of `{}` is dropped", one_line(node)))
+            cx.report(node, format!("the value of `{}` is dropped", snippet(node)))
                 .note("to continue the expression on the line before, end that line with the operator")
                 .emit();
         }

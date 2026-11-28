@@ -76,7 +76,7 @@ impl Rule for StringLiteralAsCharacter {
         }
         found.sort_by_key(|(e, _)| e.text_range().start);
         for (expr, literal) in found {
-            let shown = crate::syntax::one_line(cx, literal);
+            let shown = cx.one_line(literal);
             cx.report(expr, format!("a character is used with the string {shown}, which is an address"))
                 .emit();
         }

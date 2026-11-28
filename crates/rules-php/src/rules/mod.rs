@@ -10,7 +10,7 @@ use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxNode;
 
 use crate::scope::{self, Scopes};
-use crate::syntax::one_line;
+use crate::syntax::snippet;
 
 /// Declares a rule whose information is fixed: the struct with the module's documentation,
 /// its constructor, and the `Rule` implementation that hands the file to the module's
@@ -774,7 +774,7 @@ fn scopes(cx: &Context<'_>) -> Rc<Scopes> {
 /// reaches.
 fn report_input(cx: &mut Context<'_>, sink: SyntaxNode<'_>, expr: SyntaxNode<'_>, what: &str, advice: &str) {
     let Some(source) = crate::taint::input(cx, expr) else { return };
-    let text = one_line(cx, source);
+    let text = snippet(source);
     cx.report(sink, format!("request input from `{text}` reaches {what}"))
         .label(source, "the input")
         .note(advice.to_owned())

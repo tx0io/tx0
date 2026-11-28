@@ -1,7 +1,8 @@
 use tx0_rule::Context;
 use tx0_rust::kind::{BLOCK, IF_EXPR, METHOD_CALL_EXPR, PATH_EXPR};
 
-use crate::syntax::{MethodCall, one_line, same_tokens, unparen};
+use crate::syntax::one_line_cut;
+use crate::syntax::{MethodCall, same_tokens, unparen};
 
 declare! {
     /// `if x.is_some() { x.unwrap() }` checks the same thing twice, and the `unwrap` stays
@@ -28,7 +29,7 @@ impl UnwrapAfterCheck {
                 })
             });
             if let Some(unwrap) = found {
-                let text = one_line(cx, call.receiver);
+                let text = one_line_cut(cx, call.receiver);
                 let pattern = if call.named("is_some") { "Some" } else { "Ok" };
                 cx.report(
                     unwrap,

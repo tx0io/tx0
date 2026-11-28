@@ -4,7 +4,7 @@ use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
-use crate::syntax::{Call, may_vary, one_line, operation, same_tokens, unparen};
+use crate::syntax::{Call, may_vary, operation, same_tokens, unparen};
 
 /// `headers.put("Accept", json); headers.put("Accept", xml);` stores a value and replaces it
 /// in the next statement, before anything could read it: the first value is lost. The same
@@ -56,8 +56,8 @@ impl Rule for OverwrittenEntry {
                 if reads {
                     continue;
                 }
-                let target = one_line(cx, first.target);
-                let key = one_line(cx, first.key);
+                let target = cx.one_line(first.target);
+                let key = cx.one_line(first.key);
                 cx.report(pair[1], format!("this replaces the value just stored at `{key}` in `{target}`"))
                     .label(pair[0], "the value stored here is never read")
                     .emit();

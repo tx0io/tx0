@@ -10,7 +10,7 @@ use super::info;
 use crate::api::qualified;
 use crate::defs::decorators;
 use crate::scope::Scopes;
-use crate::syntax::{one_line, unparen};
+use crate::syntax::unparen;
 
 /// `items: list = []` in a `@dataclass`: the default would be shared by every instance,
 /// so `dataclasses` refuses it and raises `ValueError` when the class is defined.
@@ -67,7 +67,7 @@ impl Rule for DataclassMutableDefault {
             for stmt in body.children().filter(|s| s.kind() == ANN_ASSIGN_STMT) {
                 let mut nodes = stmt.children();
                 let (Some(_), Some(annotation)) = (nodes.next(), nodes.next()) else { continue };
-                if one_line(cx, annotation).contains("ClassVar") {
+                if cx.one_line(annotation).contains("ClassVar") {
                     continue;
                 }
                 let default = stmt
@@ -86,7 +86,7 @@ impl Rule for DataclassMutableDefault {
                 if !mutable {
                     continue;
                 }
-                let shown = one_line(cx, default);
+                let shown = cx.one_line(default);
                 cx.report(
                     default,
                     format!("`dataclasses` refuses the default `{shown}` and raises `ValueError`"),

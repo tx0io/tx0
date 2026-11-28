@@ -1,7 +1,8 @@
 use tx0_rule::Context;
 use tx0_rust::kind::{CALL_EXPR, MUT_KW, REF_EXPR};
 
-use crate::syntax::{Call, one_line, unparen};
+use crate::syntax::one_line_cut;
+use crate::syntax::{Call, unparen};
 
 declare! {
     /// `drop(&x)` drops the reference, not `x`: a reference has no destructor, so nothing
@@ -28,7 +29,7 @@ impl DropOfReference {
             let arg = unparen(*arg);
             if arg.kind() == REF_EXPR && arg.child_token(MUT_KW).is_none() {
                 let Some(inner) = arg.first_child() else { continue };
-                let text = one_line(cx, inner);
+                let text = one_line_cut(cx, inner);
                 cx.report(call, format!("`{name}` gets a reference, so `{text}` itself is not affected"))
                     .emit();
             }

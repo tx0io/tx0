@@ -4,7 +4,7 @@ use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::scope::Scopes;
-use crate::syntax::{Call, one_line};
+use crate::syntax::Call;
 use crate::types::{Type, type_of};
 
 /// `in.read(buffer);` as a statement drops the number of bytes or characters read. A
@@ -59,7 +59,7 @@ impl Rule for IgnoredReadCount {
             if type_of(&scopes, buffer) != Some(Type::Array) {
                 continue;
             }
-            let text = one_line(cx, buffer);
+            let text = cx.one_line(buffer);
             cx.report(expr, format!("the number of elements read into `{text}` is dropped"))
                 .note("the array may be filled only in part; use the count, or `readNBytes`")
                 .emit();

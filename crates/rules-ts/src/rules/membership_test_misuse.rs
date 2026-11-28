@@ -7,7 +7,7 @@ use tx0_ts::kind::{
 
 use super::info;
 use crate::scope::{Scopes, Target};
-use crate::syntax::{constant, one_line, operation, recovered, unparen};
+use crate::syntax::{constant, operation, recovered, unparen};
 
 /// `"a" in "abc"`, `key in ["a", "b"]`, `x instanceof "Date"`, `x instanceof Props`: the
 /// right side of `in` and `instanceof` does not fit the operator.
@@ -57,14 +57,14 @@ impl Rule for MembershipTestMisuse {
             let right = unparen(op.right);
             let message = if op.operator == "in" {
                 if primitive(right) {
-                    format!("`in` cannot look into `{}`, a primitive, and throws", one_line(cx, right))
+                    format!("`in` cannot look into `{}`, a primitive, and throws", cx.one_line(right))
                 } else if right.kind() == ARRAY_EXPR {
                     "`in` tests the indexes of an array, not its values; use `includes`".to_owned()
                 } else {
                     continue;
                 }
             } else if primitive(right) || right.kind() == ARROW_FUNCTION || right.kind() == ARRAY_EXPR {
-                format!("`{}` is not a constructor, so `instanceof` throws", one_line(cx, right))
+                format!("`{}` is not a constructor, so `instanceof` throws", cx.one_line(right))
             } else if right.kind() == tx0_ts::kind::NAME_REF {
                 let scopes = scopes.get_or_insert_with(|| Scopes::of(cx));
                 if scopes.resolve(right) != Target::Unknown || !declares_type(cx, right.text()) {
@@ -72,7 +72,7 @@ impl Rule for MembershipTestMisuse {
                 }
                 format!(
                     "`{}` is only a type and does not exist at run time, so `instanceof` throws",
-                    one_line(cx, right)
+                    cx.one_line(right)
                 )
             } else {
                 continue;

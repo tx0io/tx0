@@ -4,7 +4,7 @@ use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::scope::Scopes;
-use crate::syntax::{Call, asserted, one_line, recovered};
+use crate::syntax::{Call, asserted, recovered};
 use crate::types::{STRING, Type, type_of};
 
 /// `name.equals(5)`, `count.equals(0L)` with `count` an `Integer`: `String` and the boxes
@@ -61,7 +61,7 @@ impl Rule for EqualsUnrelatedType {
             if left == right || asserted(expr) || recovered(expr) {
                 continue;
             }
-            let receiver_text = one_line(cx, receiver);
+            let receiver_text = cx.one_line(receiver);
             let (left, right) = (simple(left), simple(right));
             cx.report(
                 expr,

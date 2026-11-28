@@ -1,7 +1,8 @@
 use tx0_rule::Context;
 use tx0_rust::kind::{EXPR_STMT, METHOD_CALL_EXPR};
 
-use crate::syntax::{MethodCall, one_line};
+use crate::syntax::MethodCall;
+use crate::syntax::one_line_cut;
 
 declare! {
     /// `result.ok();` as a statement turns an error into `None` and throws it away, which
@@ -18,7 +19,7 @@ impl DiscardedError {
             if !c.named("ok") || c.arg_count() != 0 || call.parent().is_none_or(|p| p.kind() != EXPR_STMT) {
                 continue;
             }
-            let text = one_line(cx, c.receiver);
+            let text = one_line_cut(cx, c.receiver);
             cx.report(call, format!("the error of `{text}` is thrown away"))
                 .note("handle the error, or write `let _ = ...;` to show it is ignored on purpose")
                 .emit();

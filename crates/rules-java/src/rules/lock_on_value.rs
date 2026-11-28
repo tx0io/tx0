@@ -4,7 +4,6 @@ use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::scope::Scopes;
-use crate::syntax::one_line;
 use crate::types::{STRING, type_of};
 
 /// `synchronized (name)` on a `String` or a boxed number locks an object that other code
@@ -53,7 +52,7 @@ impl Rule for LockOnValue {
             } else {
                 continue;
             };
-            let text = one_line(cx, lock);
+            let text = cx.one_line(lock);
             cx.report(lock, format!("`{text}` is a {kind}, which other code may lock too"))
                 .note("lock a private `final Object` that serves only as a lock")
                 .emit();

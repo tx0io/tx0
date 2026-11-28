@@ -9,7 +9,7 @@ use tx0_syntax::{Element, SyntaxNode};
 use super::facts::{changes, local_var};
 use super::info;
 use crate::scope::{Scopes, Variable};
-use crate::syntax::{breaks_out, is_body, one_line, recovered};
+use crate::syntax::{breaks_out, is_body, recovered};
 
 /// `while (i < n) { total += i; }` never ends once it starts: its condition reads only
 /// local variables, and nothing in the loop changes them. The step was forgotten, or the
@@ -68,7 +68,7 @@ impl Rule for LoopConditionNeverChanges {
                 vars.iter().map(|v| format!("`{}`", String::from_utf8_lossy(v.name.text()))).collect();
             let message = format!(
                 "the condition `{}` reads only {}, which this loop never changes",
-                one_line(cx, condition),
+                cx.one_line(condition),
                 names.join(", ")
             );
             cx.report(condition, message).emit();

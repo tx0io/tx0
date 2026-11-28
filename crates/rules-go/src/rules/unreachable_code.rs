@@ -35,7 +35,7 @@ impl Rule for UnreachableCode {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        for list in crate::syntax::nodes_of_kinds(cx, &[BLOCK, CASE_CLAUSE, COMM_CLAUSE]) {
+        for list in cx.nodes_of_kinds(&[BLOCK, CASE_CLAUSE, COMM_CLAUSE]) {
             let statements = statements(list);
             for pair in statements.windows(2) {
                 let (last, next) = (pair[0], pair[1]);

@@ -4,7 +4,7 @@ use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
-use crate::syntax::one_line;
+use crate::syntax::snippet;
 
 /// `done ? true : false` is `done`, and `done ? false : true` is `!done`.
 pub(crate) struct BooleanTernary(RuleInfo);
@@ -42,7 +42,7 @@ impl Rule for BooleanTernary {
                 (b"false", b"true") => true,
                 _ => continue,
             };
-            let shown = one_line(cx, *cond);
+            let shown = snippet(*cond);
             let simpler = if negated { format!("!({shown})") } else { shown };
             cx.report(expr, format!("this is `{simpler}`")).emit();
         }
