@@ -7,7 +7,9 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_rule::Rule;
 
 mod abs_of_random;
+mod abstract_without_abstract;
 mod array_equality;
+mod array_in_annotation;
 mod array_to_string;
 mod async_await_at_once;
 mod async_task;
@@ -28,12 +30,14 @@ mod command_from_strings;
 mod compare_to_sign;
 mod concurrent_map_check_then_act;
 mod constant_condition;
+mod constant_function;
 mod constant_iv;
 mod constant_naming;
 mod constant_salt;
 mod cookie_not_secure;
 mod cookie_script_readable;
 mod cors_any_origin;
+mod could_be_const;
 mod cyclomatic_complexity;
 mod data_class_array;
 mod date_format_locale;
@@ -42,6 +46,7 @@ mod dedicated_thread_context;
 mod deprecated_case_conversion;
 mod deprecated_coroutine_test;
 mod deprecated_lifecycle_launch;
+mod deprecated_without_replacement;
 mod discarded_comparison;
 mod discarded_unary;
 mod division_by_zero;
@@ -56,8 +61,10 @@ mod elvis_null;
 mod emit_from_other_context;
 mod empty_block;
 mod empty_catch;
+mod empty_class_body;
 mod empty_primary_constructor;
 mod empty_range;
+mod enum_entry_naming;
 mod equals_hashcode;
 mod equals_null_call;
 mod equals_overload;
@@ -66,11 +73,13 @@ mod exception_not_thrown;
 mod exception_without_message;
 mod executor_not_shut_down;
 mod exit_process;
+mod explicit_element_access;
 mod explicit_gc;
 mod explicit_it;
 mod exposed_mutable_state;
 mod external_storage;
 mod file_length;
+mod file_name_mismatch;
 mod filter_then_terminal;
 mod float_equality;
 mod format_arguments;
@@ -98,8 +107,10 @@ mod interrupt_status_lost;
 mod javascript_interface;
 mod job_in_builder;
 mod jump_in_finally;
+mod kdoc_unknown_param;
 mod keys_contains;
 mod large_class;
+mod local_variable_naming;
 mod lock_without_finally;
 mod loop_exits_first_pass;
 mod lost_exception_cause;
@@ -121,11 +132,14 @@ mod null_check_same_value;
 mod null_or_empty_check;
 mod object_deserialization;
 mod odd_remainder;
+mod package_naming;
 mod parameter_count;
+mod parameter_naming;
 mod permissive_hostname_verifier;
 mod predictable_seed;
 mod prefs_edit_not_applied;
 mod print_stack_trace;
+mod property_naming;
 mod protected_in_final;
 mod query_from_strings;
 mod random_for_secret;
@@ -179,6 +193,7 @@ mod trust_all_certificates;
 mod type_check_in_catch;
 mod unconditional_self_call;
 mod unconfined_dispatcher;
+mod undocumented_public_api;
 mod unnecessary_let;
 mod unreachable_code;
 mod unscoped_coroutine_scope;
@@ -187,6 +202,7 @@ mod unused_parameter;
 mod unused_private_member;
 mod unused_variable;
 mod useless_arithmetic;
+mod useless_override;
 mod var_could_be_val;
 mod volatile_compound_update;
 mod wake_lock_timeout;
@@ -198,6 +214,7 @@ mod webview_debugging;
 mod webview_file_access;
 mod webview_javascript;
 mod webview_mixed_content;
+mod wildcard_import;
 mod world_accessible_file;
 mod xml_external_entities;
 mod zip_entry_traversal;
@@ -443,6 +460,23 @@ fn design() -> Vec<Box<dyn Rule>> {
         Box::new(throw_instead_of_require::ThrowInsteadOfRequire::new()),
         Box::new(unnecessary_let::UnnecessaryLet::new()),
         Box::new(exception_class_naming::ExceptionClassNaming::new()),
+        Box::new(parameter_naming::ParameterNaming::new()),
+        Box::new(local_variable_naming::LocalVariableNaming::new()),
+        Box::new(property_naming::PropertyNaming::new()),
+        Box::new(enum_entry_naming::EnumEntryNaming::new()),
+        Box::new(package_naming::PackageNaming::new()),
+        Box::new(file_name_mismatch::FileNameMismatch::new()),
+        Box::new(wildcard_import::WildcardImport::new()),
+        Box::new(abstract_without_abstract::AbstractWithoutAbstract::new()),
+        Box::new(empty_class_body::EmptyClassBody::new()),
+        Box::new(useless_override::UselessOverride::new()),
+        Box::new(constant_function::ConstantFunction::new()),
+        Box::new(could_be_const::CouldBeConst::new()),
+        Box::new(explicit_element_access::ExplicitElementAccess::new()),
+        Box::new(array_in_annotation::ArrayInAnnotation::new()),
+        Box::new(undocumented_public_api::UndocumentedPublicApi::new()),
+        Box::new(kdoc_unknown_param::KdocUnknownParam::new()),
+        Box::new(deprecated_without_replacement::DeprecatedWithoutReplacement::new()),
     ]
 }
 

@@ -1143,6 +1143,7 @@ finds and why it is precise.
 | `tx0/kotlin:decimal-equality-with-scale` | recommended | warning | bug | `==` on a `BigDecimal` treats 2.0 and 2.00 as different values |
 | `tx0/kotlin:deprecated-coroutine-test-api` | recommended | warning | smell, test | a test uses `runBlockingTest`, `TestCoroutineDispatcher` or `TestCoroutineScope`, which the test library replaced |
 | `tx0/kotlin:division-by-literal-zero` | recommended | warning | bug, cwe-369 | a value is divided by the integer literal `0` |
+| `tx0/kotlin:documented-parameter-missing` | recommended | warning | maintainability | a documentation comment describes a `@param` that the function or class does not have |
 | `tx0/kotlin:dropped-async-result` | recommended | warning | smell, concurrency | the `Deferred` of `async` is dropped, so its result is never awaited |
 | `tx0/kotlin:empty-block` | recommended | warning | smell | an `if`, `else`, loop, `init`, `try` or `finally` block is empty |
 | `tx0/kotlin:empty-catch` | recommended | warning | smell | a `catch` block is empty, so the exception disappears without a trace |
@@ -1172,6 +1173,7 @@ finds and why it is precise.
 | `tx0/kotlin:loop-past-last-index` | recommended | warning | bug | a loop runs from 0 up to and including the size, one past the last index |
 | `tx0/kotlin:null-check-returns-same` | recommended | warning | smell | `if (x != null) x else null` gives back `x` in both cases |
 | `tx0/kotlin:odd-check-with-remainder` | recommended | warning | bug | `x % 2 == 1` is false for negative odd numbers, whose remainder is -1 |
+| `tx0/kotlin:override-only-calls-super` | recommended | warning | smell | an override only calls the overridden function with the same arguments |
 | `tx0/kotlin:pending-intent-without-mutability` | recommended | warning | security, android, cwe-927 | a `PendingIntent` is created without saying whether it is immutable |
 | `tx0/kotlin:predictable-random-for-secret` | recommended | warning | security, cwe-330 | a token, password or key is made from a random generator that is not cryptographically secure |
 | `tx0/kotlin:print-stack-trace` | recommended | warning | smell | `printStackTrace()` writes an exception to standard error instead of a log |
@@ -1211,7 +1213,9 @@ finds and why it is precise.
 | `tx0/kotlin:webview-file-access` | recommended | warning | security, android, cwe-200 | a `WebView` is allowed to read local files, or to let pages read them |
 | `tx0/kotlin:xml-parser-without-hardening` | recommended | warning | security, cwe-611 | an XML parser factory is created and never configured against external entities |
 | `tx0/kotlin:zip-entry-path-traversal` | recommended | warning | security, cwe-22 | a file is created from the name of an archive entry without checking that it stays in the target directory |
+| `tx0/kotlin:abstract-class-without-abstract-member` | strict | warning | smell | an abstract class declares no abstract member |
 | `tx0/kotlin:arithmetic-identity` | strict | warning | smell | a value is multiplied or divided by 1, or 0 is subtracted from it |
+| `tx0/kotlin:array-call-in-annotation` | strict | warning | style | an annotation argument uses `arrayOf(...)` where the literal `[...]` is allowed |
 | `tx0/kotlin:array-of-boxed-primitives` | strict | warning | performance | an `Array<Int>` or similar holds boxed numbers where a primitive array would not |
 | `tx0/kotlin:case-converted-for-comparison` | strict | warning | performance | two strings are compared after converting both to the same case |
 | `tx0/kotlin:catch-generic-exception` | strict | warning | smell | a `catch` catches `Exception` or `RuntimeException` rather than the failures expected |
@@ -1226,21 +1230,28 @@ finds and why it is precise.
 | `tx0/kotlin:cyclomatic-complexity` | strict | warning | maintainability | a function has more independent paths than the configured maximum |
 | `tx0/kotlin:dedicated-thread-context` | strict | warning | concurrency, performance | a coroutine dispatcher with threads of its own is created, which has to be closed |
 | `tx0/kotlin:deep-nesting` | strict | warning | maintainability | control structures are nested deeper than the configured maximum |
+| `tx0/kotlin:deprecated-without-replacement` | strict | warning | maintainability | `@Deprecated` gives no `ReplaceWith`, so callers are not told what to use instead |
 | `tx0/kotlin:duplicate-when-branch` | strict | warning | smell | two branches of a `when` have the same body, so their conditions could be one branch |
 | `tx0/kotlin:else-after-return` | strict | warning | style | an `if` branch ends with `return`, `throw`, `break` or `continue` and is still followed by `else` |
 | `tx0/kotlin:elvis-empty-default` | strict | warning | style | `?: ""` or `?: emptyList()` spells out what `orEmpty()` does |
+| `tx0/kotlin:empty-class-body` | strict | warning | style | a class, object or interface has an empty body `{}` |
 | `tx0/kotlin:empty-primary-constructor` | strict | warning | style | a class declares an empty primary constructor `()` |
+| `tx0/kotlin:enum-entry-naming` | strict | warning | style | an enum entry is named neither in upper case with underscores nor in upper camel case |
 | `tx0/kotlin:exception-name-suffix` | strict | warning | style | a class extends an exception type but its name does not end in `Exception` or `Error` |
 | `tx0/kotlin:exception-without-message` | strict | warning | maintainability | a standard exception is thrown without a message |
 | `tx0/kotlin:exit-outside-main` | strict | warning | smell | the process is ended outside `main`, which skips the caller's cleanup |
 | `tx0/kotlin:explicit-garbage-collection` | strict | warning | performance | garbage collection is requested explicitly |
 | `tx0/kotlin:explicit-it-parameter` | strict | warning | style | a lambda names its only parameter `it`, which it is called anyway |
+| `tx0/kotlin:file-named-after-other-class` | strict | warning | style | a file holds a single class or object but is named differently |
 | `tx0/kotlin:filter-before-predicate-call` | strict | warning | performance | `filter` is followed by a call that takes the same predicate itself |
 | `tx0/kotlin:function-naming` | strict | warning | style | a function name starts with an uppercase letter or has underscores |
+| `tx0/kotlin:function-returns-constant` | strict | warning | style | a function without parameters only returns a literal, which a constant says more simply |
+| `tx0/kotlin:get-or-set-call-for-index` | strict | warning | style | `get(key)` or `set(key, value)` is called by name where the index operator reads more naturally |
 | `tx0/kotlin:hardcoded-dispatcher` | strict | warning | maintainability, concurrency | a dispatcher is named in place, which tests cannot replace |
 | `tx0/kotlin:hardcoded-ip-address` | strict | warning | security, cwe-1051 | a string literal holds a public network address |
 | `tx0/kotlin:inline-without-function-parameter` | strict | warning | smell | an `inline` function takes no function and has no `reified` type parameter |
 | `tx0/kotlin:java-deserialization` | strict | warning | security, cwe-502 | objects are read with Java serialization, which runs code chosen by the data |
+| `tx0/kotlin:local-variable-naming` | strict | warning | style | a local variable is not named in lower camel case |
 | `tx0/kotlin:long-file` | strict | warning | maintainability | a file has more lines of code than the configured maximum |
 | `tx0/kotlin:long-function` | strict | warning | maintainability | a function has more lines of code than the configured maximum |
 | `tx0/kotlin:lost-exception-cause` | strict | warning | smell | a `catch` block throws a new exception without the caught one as its cause |
@@ -1254,7 +1265,10 @@ finds and why it is precise.
 | `tx0/kotlin:npe-thrown-by-hand` | strict | warning | smell | code raises `NullPointerException` itself instead of naming the missing value |
 | `tx0/kotlin:null-check-in-require` | strict | warning | style | `require(x != null)` or `check(x != null)` is written where `requireNotNull` or `checkNotNull` also gives the value as non-null |
 | `tx0/kotlin:null-or-empty-by-hand` | strict | warning | style | `x == null || x.isEmpty()` spells out `isNullOrEmpty()` |
+| `tx0/kotlin:package-naming` | strict | warning | style | a package name has uppercase letters or underscores |
 | `tx0/kotlin:parameter-count-limit` | strict | warning | maintainability | a function or constructor has more parameters than the configured maximum |
+| `tx0/kotlin:parameter-naming` | strict | warning | style | a function or constructor parameter is not named in lower camel case |
+| `tx0/kotlin:property-naming` | strict | warning | style | a property of a class is not named in lower camel case |
 | `tx0/kotlin:redundant-semicolon` | strict | warning | style | a `;` ends a statement that a line break ends anyway |
 | `tx0/kotlin:redundant-template-braces` | strict | warning | style | a string template puts a simple name in braces |
 | `tx0/kotlin:redundant-tostring-in-template` | strict | warning | style | `toString()` is called inside a string template, which converts to a string anyway |
@@ -1273,11 +1287,14 @@ finds and why it is precise.
 | `tx0/kotlin:too-many-returns` | strict | warning | maintainability | a function has more `return` statements than the configured maximum |
 | `tx0/kotlin:type-check-in-catch` | strict | warning | smell | a `catch` block tests the type of the caught exception, which separate `catch` clauses express directly |
 | `tx0/kotlin:unconfined-dispatcher` | strict | warning | concurrency | `Dispatchers.Unconfined` runs a coroutine on whatever thread resumes it |
+| `tx0/kotlin:undocumented-public-declaration` | strict | warning | maintainability | a public class or function at the top level or in a public class has no documentation comment |
 | `tx0/kotlin:unnecessary-let` | strict | warning | style | `let` only calls a member on its argument, which a plain or safe call does directly |
 | `tx0/kotlin:unspecific-exception-raised` | strict | warning | smell | `Exception`, `RuntimeException`, `Throwable` or `Error` is thrown, which callers cannot tell apart |
 | `tx0/kotlin:unused-parameter` | strict | warning | smell | a parameter of a private function is never read |
+| `tx0/kotlin:val-could-be-const` | strict | warning | style | a `val` in an object or at the top level holds a literal and could be a `const val` |
 | `tx0/kotlin:webview-javascript-enabled` | strict | warning | security, android, cwe-79 | JavaScript is enabled in a `WebView`, which runs scripts of every page it loads |
 | `tx0/kotlin:webview-javascript-interface` | strict | warning | security, android, cwe-749 | an object is exposed to the scripts of a `WebView` |
+| `tx0/kotlin:wildcard-import` | strict | warning | style | an import brings in every name of a package with `*` |
 
 ## C
 

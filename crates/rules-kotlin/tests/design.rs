@@ -1,6 +1,6 @@
 mod common;
 
-use common::{example, example_where_comments_matter, fixed};
+use common::{example, example_where_comments_matter, example_where_lines_matter, fixed};
 
 #[test]
 fn unused_variable() {
@@ -466,6 +466,308 @@ class Timeout(message: String) : RuntimeException(message) // want "the exceptio
 class TimeoutException(message: String) : RuntimeException(message)
 class Broken : IllegalStateException() // want "the exception class `Broken`"
 class Plain : Base()
+"#,
+    );
+}
+
+#[test]
+fn parameter_naming() {
+    example(
+        "parameter-naming",
+        r#"
+fun send(
+    user_id: Int, // want "the parameter `user_id` is not in lower camel case"
+    Count: Int, // want "the parameter `Count`"
+    retries: Int,
+) {}
+
+class Point(val x_pos: Int, val y: Int) // want "the parameter `x_pos`"
+
+class Child : Base() {
+    override fun send(user_id: Int) {}
+}
+"#,
+    );
+}
+
+#[test]
+fn local_variable_naming() {
+    example(
+        "local-variable-naming",
+        r#"
+fun total(items: List<Int>): Int {
+    val item_count = items.size // want "the variable `item_count` is not in lower camel case"
+    val Sum = items.sum() // want "the variable `Sum`"
+    val (first, _) = Pair(1, 2)
+    val ok = item_count + Sum
+    return ok + first
+}
+"#,
+    );
+}
+
+#[test]
+fn property_naming() {
+    example(
+        "property-naming",
+        r#"
+class State {
+    private val _items = mutableListOf<Int>()
+    val items: List<Int> get() = _items
+    var Count = 0 // want "the property `Count` is not in lower camel case"
+    val max_size = 10 // want "the property `max_size`"
+    companion object {
+        val DEFAULT_SIZE = 10
+    }
+}
+
+object Defaults {
+    val MAX = 3
+}
+"#,
+    );
+}
+
+#[test]
+fn enum_entry_naming() {
+    example(
+        "enum-entry-naming",
+        r#"
+enum class Color {
+    RED,
+    DarkGreen,
+    light_blue, // want "the enum entry `light_blue`"
+    Blue_ish, // want "the enum entry `Blue_ish`"
+}
+"#,
+    );
+}
+
+#[test]
+fn package_naming() {
+    example(
+        "package-naming",
+        r#"
+package org.example.My_Project // want "the package `org.example.My_Project` is not all lower case"
+
+class A
+"#,
+    );
+    example("package-naming", "package org.example.project\n\nclass A\n");
+}
+
+#[test]
+fn wildcard_import() {
+    example(
+        "wildcard-import",
+        r#"
+import kotlinx.coroutines.* // want "every name of `kotlinx.coroutines` is imported"
+import java.io.File
+
+val f = File("a")
+"#,
+    );
+}
+
+#[test]
+fn abstract_class_without_abstract_member() {
+    example(
+        "abstract-class-without-abstract-member",
+        r#"
+abstract class Helper { // want "`Helper` is abstract but declares no abstract member"
+    fun help() = 1
+}
+
+abstract class Shape {
+    abstract fun area(): Double
+}
+
+abstract class Screen : View() {
+    fun draw() {}
+}
+"#,
+    );
+}
+
+#[test]
+fn empty_class_body() {
+    example(
+        "empty-class-body",
+        r#"
+class Marker {} // want "the body is empty"
+object Token { } // want "the body is empty"
+class Filled {
+    val x = 1
+}
+class Plain
+"#,
+    );
+    let (text, _) = fixed("empty-class-body", "class Marker {}\n");
+    assert_eq!(text, "class Marker\n");
+}
+
+#[test]
+fn override_only_calls_super() {
+    example(
+        "override-only-calls-super",
+        r#"
+class Child : Base() {
+    override fun start() = super.start() // want "`start` only calls the function it overrides"
+
+    override fun stop(force: Boolean) { // want "`stop` only calls the function it overrides"
+        super.stop(force)
+    }
+
+    override fun pause(force: Boolean) {
+        super.pause(!force)
+    }
+
+    override fun resume() {
+        log("resume")
+        super.resume()
+    }
+
+    @CallSuper
+    override fun reset() = super.reset()
+}
+"#,
+    );
+}
+
+#[test]
+fn function_returns_constant() {
+    example(
+        "function-returns-constant",
+        r#"
+fun maxRetries() = 3 // want "`maxRetries` only returns `3`"
+fun name(): String { // want "`name` only returns"
+    return "service"
+}
+override fun id() = 4
+fun now() = System.currentTimeMillis()
+"#,
+    );
+}
+
+#[test]
+fn val_could_be_const() {
+    example(
+        "val-could-be-const",
+        r#"
+val TIMEOUT = 30 // want "`TIMEOUT` holds a literal and could be `const`"
+const val LIMIT = 10
+val label = "x" // want "`label` holds a literal"
+val list = listOf(1)
+object Config {
+    val PORT = 8080 // want "`PORT` holds a literal"
+    @JvmField val HOST = "h"
+}
+class Holder {
+    val size = 3
+}
+"#,
+    );
+    let (text, _) = fixed("val-could-be-const", "val TIMEOUT = 30\n");
+    assert_eq!(text, "const val TIMEOUT = 30\n");
+}
+
+#[test]
+fn get_or_set_call_for_index() {
+    example(
+        "get-or-set-call-for-index",
+        r#"
+fun use(map: MutableMap<String, Int>, list: List<Int>, field: java.lang.reflect.Field, obj: Any) {
+    val a = map.get("a") // want "`get` reads more naturally as `[key]`"
+    map.set("b", 2) // want "`set` reads more naturally as `[key] = value`"
+    val b = list.get(0) // want "`get` reads more naturally"
+    val c = field.get(obj)
+    val d = map["a"]
+}
+"#,
+    );
+}
+
+#[test]
+fn array_call_in_annotation() {
+    example(
+        "array-call-in-annotation",
+        r#"
+@Suppress(arrayOf("unused", "deprecation")) // want "`[...]` is the array literal of annotations"
+fun a() {}
+
+@Suppress(["unused"])
+fun b() {}
+"#,
+    );
+    let (text, _) = fixed("array-call-in-annotation", "@Ann(names = arrayOf(\"a\", \"b\"))\nfun a() {}\n");
+    assert_eq!(text, "@Ann(names = [\"a\", \"b\"])\nfun a() {}\n");
+}
+
+#[test]
+fn undocumented_public_declaration() {
+    // Every variant that adds a class adds an undocumented one, so only layout changes apply.
+    example_where_lines_matter(
+        "undocumented-public-declaration",
+        r#"
+/** A user of the service. */
+class User {
+    fun name() = "n" // want "the public `name` has no documentation comment"
+
+    /** The age in years. */
+    fun age() = 3
+
+    private fun secret() = 1
+
+    override fun toString() = "User"
+}
+
+class Account // want "the public `Account` has no documentation comment"
+
+internal class Hidden {
+    fun hidden() = 1
+}
+
+private fun helper() = 1
+"#,
+    );
+}
+
+#[test]
+fn documented_parameter_missing() {
+    example_where_comments_matter(
+        "documented-parameter-missing",
+        r#"
+/**
+ * Sends a message.
+ *
+ * @param to the receiver
+ * @param body the text
+ * @param retries how often to try
+ */
+fun send(to: String, body: String) {} // want "the documentation describes a parameter `retries` that is not declared"
+
+/**
+ * @param T the element type
+ * @param items the items
+ */
+fun <T> keep(items: List<T>) {}
+"#,
+    );
+}
+
+#[test]
+fn deprecated_without_replacement() {
+    example(
+        "deprecated-without-replacement",
+        r#"
+@Deprecated("Use start") // want "the deprecation does not say what to use instead"
+fun begin() {}
+
+@Deprecated("Use start", ReplaceWith("start()"))
+fun open() {}
+
+@Deprecated("Gone", level = DeprecationLevel.HIDDEN)
+fun old() {}
 "#,
     );
 }
