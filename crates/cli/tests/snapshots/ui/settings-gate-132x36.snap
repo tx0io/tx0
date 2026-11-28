@@ -1,0 +1,36 @@
+ tx0  shop tier strict  · ▲ 3  3 findings in 2 files · 1 new                                                             ⠧ checking
+ <enter> change   </> search rules <esc> back       <g> go to        <q> quit
+ <del> default    <tab> sections   <:> command      <?> help
+╭ Settings ────────╮╭ Gate ────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ General          ││ When a check passes: limits on findings, on new code and on the whole tree.                                  │
+│ Rules            ││                                                                                                              │
+│ Overrides        ││ Findings a check may report                                                                                  │
+│ Duplicates       ││   errors      0        tx0.toml        The most errors a check may report and still pass.                    │
+│ Gate             ││   warnings    no limit default         The most warnings a check may report and still pass.                  │
+│ Coverage         ││   notes       no limit default         The most notes a check may report and still pass.                     │
+│                  ││   findings    no limit default         The most findings of any level a check may report.                    │
+│                  ││ tx0 gate on new code                                                                                         │
+│                  ││   errors      none     default         The most errors.                                                      │
+│                  ││   warnings    none     default         The most warnings.                                                    │
+│                  ││   notes       none     default         The most notes.                                                       │
+│                  ││   findings    none     default         The most findings of any level.                                       │
+│                  ││   duplication none     default         The largest share of duplicated lines.                                │
+│                  ││   complexity  none     default         The highest complexity of a function.                                 │
+│                  ││   coverage    none     default         The smallest share of covered lines.                                  │
+│                  ││ tx0 gate on the whole tree                                                                                   │
+│                  ││   errors      none     default         The most errors.                                                      │
+│                  ││   warnings    none     default         The most warnings.                                                    │
+│                  ││   notes       none     default         The most notes.                                                       │
+│                  ││   findings    none     default         The most findings of any level.                                       │
+│                  ││   duplication none     default         The largest share of duplicated lines.                                │
+│                  ││   complexity  none     default         The highest complexity of a function.                                 │
+│                  ││   coverage    none     default         The smallest share of covered lines.                                  │
+│                  ││                                                                                                              │
+│                  ││                                                                                                              │
+│                  ││                                                                                                              │
+│                  ││                                                                                                              │
+│                  ││ The most errors a check may report and still pass.                                                           │
+│                  ││                                                                                                              │
+│ tx0.toml         ││                                                                                                              │
+╰──────────────────╯╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+ Overview › Settings                                                                    Wrote tx0.toml: errors = 0. Checking again.

@@ -135,7 +135,7 @@ impl Ui {
 
 fn project() -> Project {
     let project = Project::new();
-    project.write("tx0.toml", "tier = \"strict\"\n");
+    project.write("tx0.toml", "# Settings of the test project.\ntier = \"strict\"\n");
     project.write("main.go", "package main\n\nfunc main() {\n\tx := 1\n\tx = x\n\t_ = x\n}\n");
     project.write(
         "p.go",
@@ -144,97 +144,177 @@ fn project() -> Project {
     project
 }
 
+/// Waits until `path` in the project passes `done`.
+fn wait_file(ui: &mut Ui, project: &Project, path: &str, what: &str, done: impl Fn(&str) -> bool) {
+    let deadline = Instant::now() + Duration::from_secs(30);
+    while !done(&project.read(path)) {
+        assert!(Instant::now() < deadline, "{what}:\n{}\n{}", project.read(path), ui.text());
+        ui.pump(Duration::from_millis(100));
+    }
+}
+
 #[test]
-fn browsing_fixing_suppressing_and_following_changes() {
+fn first_run_overview_drilling_down_and_filtering() {
     let project = project();
     let mut ui = Ui::start(&project, &[]);
-    ui.wait_for(&["main.go", "p.go", "Checked "]);
-    ui.wait_for(&["self-assignment", "is assigned to itself"]);
-    ui.keep("start");
+    ui.wait_for(&["Welcome to tx0 ui", "Checked "]);
+    ui.keep("first-run");
+    ui.press("\r");
+    ui.wait_without("Welcome to tx0 ui");
+    ui.wait_for(&["Security", "Reliability", "Maintainability", "Top rules", "3 findings in 2 files"]);
+    ui.keep("overview");
 
-    // The help overlay comes and goes.
+    // The help comes and goes.
     ui.press("?");
     ui.wait_for(&["All keys", "apply the fix"]);
-    ui.keep("help");
     ui.press("\x1b");
-    ui.wait_without("apply the fix");
+    ui.wait_without("All keys");
 
-    // Searching narrows the rows to p.go; its first finding has a safe fix.
-    ui.press("/p.go");
-    ui.wait_without("main.go");
-    ui.press("\r\t");
-    ui.wait_for(&["redundant-break"]);
-    ui.press("2");
-    ui.wait_for(&["Fix: safe"]);
-    ui.keep("fix");
-    ui.press("f");
-    let deadline = Instant::now() + Duration::from_secs(30);
-    while project.read("p.go").contains("break") {
-        assert!(Instant::now() < deadline, "the fix was not applied:\n{}", ui.text());
-        ui.pump(Duration::from_millis(100));
+    // Maintainability, then its rules, then a finding in its code.
+    ui.press("3");
+    ui.wait_for(&["Maintainability rules", "go:redundant-break", "Overview › Maintainability"]);
+    ui.keep("area");
+    ui.press("\r");
+    ui.wait_for(&["Code", "this `break` is redundant"]);
+    ui.press("\r");
+    ui.wait_for(&["1 of 2 in the file", "fix (safe): remove the `break`"]);
+    ui.keep("detail");
+    ui.press("n");
+    ui.wait_for(&["2 of 2 in the file"]);
+    // Each Esc on its own: two at once read as Alt-Esc.
+    for _ in 0..3 {
+        ui.press("\x1b");
     }
-    ui.wait_without("redundant-break");
+    ui.wait_for(&["Top rules"]);
 
-    // The unsafe fix asks first.
-    ui.wait_for(&["== true"]);
+    // All files, filtered as you type.
+    ui.press("gf");
+    ui.wait_for(&["Files", "main.go", "p.go"]);
+    ui.press("/p.g");
+    ui.wait_without("main.go");
+    ui.keep("filter");
+    ui.press("\x1b");
+    ui.wait_for(&["main.go"]);
+
+    // Commands complete with tab.
+    ui.press(":ru\t");
+    ui.wait_for(&["go:self-assignment"]);
+    ui.press("self\t\r");
+    ui.wait_for(&["`x` is assigned to itself", "main.go"]);
+    ui.quit();
+
+    // The popup was read: it does not come again.
+    let mut ui = Ui::start(&project, &[]);
+    ui.wait_for(&["Checked ", "Top rules"]);
+    assert!(!ui.text().contains("Welcome to tx0 ui"), "{}", ui.text());
+    ui.quit();
+}
+
+#[test]
+fn fixing_suppressing_and_following_changes() {
+    let project = project();
+    let mut ui = Ui::start(&project, &[]);
+    ui.wait_for(&["Welcome to tx0 ui", "Checked "]);
+    ui.press("\r");
+
+    // The safe fix applies at once.
+    ui.press(":file p.go\r");
+    ui.wait_for(&["redundant-break"]);
     ui.press("f");
-    ui.wait_for(&["Apply the fix to p.go?"]);
+    wait_file(&mut ui, &project, "p.go", "the fix was not applied", |text| !text.contains("break"));
+    ui.wait_without("redundant-break");
+    ui.wait_for(&["Fixed "]);
+
+    // The unsafe fix asks first and shows the diff.
+    ui.wait_for(&["bool-literal-comparison"]);
+    ui.press("f");
+    ui.wait_for(&["Apply the fix to p.go?", "if ok {"]);
     ui.keep("confirm");
     ui.press("y");
-    let deadline = Instant::now() + Duration::from_secs(30);
-    while !project.read("p.go").contains("if ok {") {
-        assert!(Instant::now() < deadline, "the unsafe fix was not applied:\n{}", ui.text());
-        ui.pump(Duration::from_millis(100));
-    }
+    wait_file(&mut ui, &project, "p.go", "the unsafe fix was not applied", |text| text.contains("if ok {"));
 
-    // Back to all files, then suppress the finding in main.go with a reason.
-    ui.press("\x1b\x1b\x1b");
-    ui.wait_for(&["main.go"]);
-    ui.press("gls");
+    // Suppress the finding in main.go with a reason.
+    ui.press(":file main.go\r");
+    ui.wait_for(&["`x` is assigned to itself"]);
+    ui.press("s");
     ui.wait_for(&["Why is this finding fine here?"]);
     ui.press("intended for the test\r");
-    let deadline = Instant::now() + Duration::from_secs(30);
-    while !project
-        .read("main.go")
-        .contains("tx0: ignore[tx0/go:self-assignment] reason=\"intended for the test\"")
-    {
-        assert!(Instant::now() < deadline, "no suppression was written:\n{}", ui.text());
-        ui.pump(Duration::from_millis(100));
-    }
+    wait_file(&mut ui, &project, "main.go", "no suppression was written", |text| {
+        text.contains("tx0: ignore[tx0/go:self-assignment] reason=\"intended for the test\"")
+    });
     ui.wait_for(&["Suppressed"]);
 
     // A new file with a finding shows up without asking.
+    ui.press("go");
     project.write("added.go", "package main\n\nfunc g() {\n\ty := 2\n\ty = y\n\t_ = y\n}\n");
-    ui.wait_for(&["added.go"]);
+    ui.wait_for(&["added.go", "+1"]);
     ui.keep("live");
     ui.quit();
 }
 
 #[test]
-fn groups_filters_and_mouse() {
+fn quick_actions_and_settings_write_tx0_toml() {
     let project = project();
     let mut ui = Ui::start(&project, &[]);
-    ui.wait_for(&["main.go", "p.go", "Checked "]);
+    ui.wait_for(&["Welcome to tx0 ui", "Checked "]);
+    ui.press("\r");
+    ui.wait_for(&["3 findings in 2 files"]);
+
+    // Turn the rule off for main.go from the finding; the diff shows first.
+    ui.press(":file main.go\r");
+    ui.wait_for(&["`x` is assigned to itself"]);
+    ui.press("a");
+    ui.wait_for(&["Turn go:self-assignment off in main.go"]);
     ui.press("o");
-    ui.wait_for(&["Rules", "go:self-assignment"]);
-    ui.keep("rules");
-    ui.press("L");
-    ui.wait_for(&["Level: warnings and errors"]);
-    ui.press("L");
-    ui.press("L");
-    ui.press("ooooo");
-    ui.wait_for(&["Files"]);
-    // A click on the second row selects it.
-    let text = ui.text();
-    let row = text.lines().position(|l| l.contains("p.go") && l.starts_with('│')).expect("p.go is listed");
-    let column = text.lines().nth(row).unwrap().find("p.go").unwrap();
-    ui.press(&format!("\x1b[<0;{};{}M\x1b[<0;{};{}m", column + 1, row + 1, column + 1, row + 1));
-    ui.wait_for(&["p.go, line"]);
+    ui.wait_for(&["Change tx0.toml?", "paths = [\"main.go\"]"]);
+    ui.keep("config-diff");
+    ui.press("\r");
+    wait_file(&mut ui, &project, "tx0.toml", "the override was not written", |text| {
+        text == "# Settings of the test project.\ntier = \"strict\"\n\n[[overrides]]\npaths = [\"main.go\"]\nrules = { \"tx0/go:self-assignment\" = \"off\" }\n"
+    });
+    ui.wait_for(&["2 findings in 1 file"]);
+
+    // The settings change the tier; the comment stays.
+    ui.press(",");
+    ui.wait_for(&["General", "tier", "tx0.toml:2"]);
+    ui.keep("settings");
+    ui.press("\r\r");
+    ui.wait_for(&["recommended"]);
+    ui.press("1\r");
+    wait_file(&mut ui, &project, "tx0.toml", "the tier was not written", |text| {
+        text.starts_with("# Settings of the test project.\ntier = \"default\"\n")
+    });
+    // At tier default, the style rules are off.
+    ui.wait_for(&["0 findings"]);
+    ui.quit();
+}
+
+#[test]
+fn mouse_resize_and_groups() {
+    let project = project();
+    let mut ui = Ui::start(&project, &[]);
+    ui.wait_for(&["Welcome to tx0 ui", "Checked "]);
+    ui.press("\r");
+    ui.wait_for(&["Top rules"]);
+    // A click on a tile and another open the area.
+    ui.click("Maintainability");
+    ui.click("Maintainability");
+    ui.wait_for(&["Maintainability rules"]);
+    // o groups the list differently.
+    ui.press("o");
+    ui.wait_for(&["Grouped by file"]);
+    // A click on a crumb goes back.
+    ui.click("Overview");
+    ui.wait_for(&["Top rules"]);
+    ui.press("gl");
+    ui.wait_for(&["Findings"]);
+    ui.click("p.go:7");
+    ui.wait_for(&["Code ─ p.go:7"]);
     // A smaller window draws again.
     ui.pty.resize(90, 30).unwrap();
     ui.screen.resize(90, 30);
     ui.pump(Duration::from_millis(300));
-    ui.wait_for(&["Files", "Findings"]);
+    ui.wait_for(&["Findings", "Code"]);
     ui.keep("narrow");
     ui.quit();
 }
@@ -249,57 +329,6 @@ fn help_and_errors_without_a_terminal() {
     let run = project.tx0(&["ui"]);
     assert_eq!(run.code, Some(2), "{run:?}");
     assert!(run.stderr.contains("needs a terminal"), "{}", run.stderr);
-}
-
-#[test]
-fn first_run_hint_palette_chips_and_buttons() {
-    let project = project();
-    let mut ui = Ui::start(&project, &[]);
-    ui.wait_for(&["Welcome to tx0 ui", "press the key in brackets", "Checked "]);
-    ui.keep("first-run");
-    ui.press("\r");
-    ui.wait_without("Welcome to tx0 ui");
-    ui.wait_for(&["[s] Suppress…", "[:] All actions", "watching for changes"]);
-
-    // The palette lists every action with its key and finds them by name.
-    ui.press(":");
-    ui.wait_for(&["All actions", "Suppress this finding, with a reason", "[s]"]);
-    ui.keep("palette");
-    ui.press("group rule");
-    ui.wait_for(&["Group by rule"]);
-    ui.press("\r");
-    ui.wait_for(&["Rules", "Rules that found something"]);
-
-    // A chip opens its menu; a choice there filters, and the empty state says so.
-    ui.click("[L] Level: all ▾");
-    ui.wait_for(&["Show findings of level", "Show errors only"]);
-    ui.keep("menu");
-    ui.click("Show errors only");
-    ui.wait_for(&["No findings match the", "[x] Clear filters"]);
-    ui.keep("filtered");
-    ui.click("[x] Clear filters");
-    ui.wait_without("No findings match the");
-
-    // The button of a safe fix applies it.
-    ui.press("ooooo");
-    ui.wait_for(&["Files with findings"]);
-    ui.press("/p.go\r\t");
-    ui.wait_for(&["[f] Apply fix (safe)"]);
-    ui.keep("buttons");
-    ui.click("[f] Apply fix (safe)");
-    let deadline = Instant::now() + Duration::from_secs(30);
-    while project.read("p.go").contains("break") {
-        assert!(Instant::now() < deadline, "the fix was not applied:\n{}", ui.text());
-        ui.pump(Duration::from_millis(100));
-    }
-    ui.wait_for(&["Fixed "]);
-    ui.quit();
-
-    // The hint was read: it does not come again.
-    let mut ui = Ui::start(&project, &[]);
-    ui.wait_for(&["Checked ", "[:] All actions"]);
-    assert!(!ui.text().contains("Welcome to tx0 ui"), "{}", ui.text());
-    ui.quit();
 }
 
 #[test]
@@ -337,7 +366,7 @@ fn tx0_toml_and_the_baseline_are_read_again() {
 fn without_watching_the_files_are_polled_and_it_says_so() {
     let project = project();
     let mut ui = Ui::start_with(&project, &[], &[("TX0_UI_POLL", "1")]);
-    ui.wait_for(&["looking for changes every 2 s", "File watching is not available"]);
+    ui.wait_for(&["looking for changes every 2 s"]);
     ui.press("\r");
     ui.keep("polling");
     project.write("added.go", "package main\n\nfunc g() {\n\ty := 2\n\ty = y\n\t_ = y\n}\n");
@@ -362,4 +391,85 @@ fn empty_states_say_what_to_do() {
     ui.press("\r");
     ui.keep("no-findings");
     ui.quit();
+}
+
+/// Frame times and the time from a key to its frame on a large tree, for a release build:
+///
+/// ```text
+/// TX0_UI_BENCH_TREE=dir TX0_UI_BENCH_CACHE=dir cargo test --release --test ui -- --ignored large_tree
+/// ```
+///
+/// It checks the tree at tier `all`, moves through the views, types filters and prints what
+/// `--timings` reports when the interface ends.
+#[test]
+#[ignore = "needs a large tree in TX0_UI_BENCH_TREE and a release build"]
+fn large_tree_latency() {
+    let (Some(tree), Some(cache)) =
+        (std::env::var_os("TX0_UI_BENCH_TREE"), std::env::var_os("TX0_UI_BENCH_CACHE"))
+    else {
+        eprintln!("TX0_UI_BENCH_TREE and TX0_UI_BENCH_CACHE are not set");
+        return;
+    };
+    let mut command = std::process::Command::new(env!("CARGO_BIN_EXE_tx0"));
+    command
+        .args(["--timings", "ui", "--tier", "all"])
+        .current_dir(&tree)
+        .env("TX0_CACHE", &cache)
+        .env("TERM", "xterm-256color")
+        .env("COLORTERM", "truecolor")
+        .env_remove("NO_COLOR");
+    let pty = Pty::spawn(&mut command, 160, 48).unwrap();
+    let mut ui = Ui { pty, screen: Screen::new(160, 48), output: Vec::new() };
+    let deadline = Instant::now() + Duration::from_mins(30);
+    while !ui.text().contains("Checked ") {
+        assert!(Instant::now() < deadline, "the check did not end:\n{}", ui.text());
+        ui.pump(Duration::from_millis(500));
+    }
+    ui.press("\r");
+    ui.keep("large-overview");
+    let slow = |ui: &mut Ui, keys: &str| {
+        for c in keys.chars() {
+            ui.press(&c.to_string());
+        }
+    };
+    slow(&mut ui, "jjjjjjjjjj\tjjjjjjjjjj");
+    slow(&mut ui, "1\r");
+    ui.keep("large-rule");
+    slow(&mut ui, "jjjj\x1b");
+    ui.press("\x1b");
+    slow(&mut ui, "gl");
+    ui.wait_for(&["Findings"]);
+    ui.keep("large-findings");
+    slow(&mut ui, "jjjjjjjjjjjjjjjjjjjjGggjjjj");
+    slow(&mut ui, "\x04\x04\x04\x04\x15\x15");
+    slow(&mut ui, "/drivers net");
+    let deadline = Instant::now() + Duration::from_secs(60);
+    while ui.text().contains("searching") {
+        assert!(Instant::now() < deadline, "the search did not end");
+        ui.pump(Duration::from_millis(100));
+    }
+    ui.keep("large-filter");
+    slow(&mut ui, "\rjjjj\r");
+    ui.keep("large-detail");
+    slow(&mut ui, "nnnnNN");
+    ui.press("\x1b");
+    ui.press("\x1b");
+    slow(&mut ui, "gfjjjjjjjjjj/usb");
+    ui.press("\x1b");
+    slow(&mut ui, "gujjj\r");
+    ui.press("\x1b");
+    slow(&mut ui, "gogsgrgmgp");
+    slow(&mut ui, "ddLLLFF");
+    ui.pty.write(b"q").unwrap();
+    let deadline = Instant::now() + Duration::from_secs(30);
+    while ui.pty.try_wait().unwrap().is_none() {
+        assert!(Instant::now() < deadline, "tx0 ui did not quit");
+        ui.pump(Duration::from_millis(100));
+    }
+    ui.pump(Duration::from_millis(200));
+    let text = ui.text();
+    let wanted = ["frames:", "input to frame:", "slowest", "updates", "findings:", "peak memory"];
+    let report: Vec<&str> = text.lines().filter(|l| wanted.iter().any(|p| l.starts_with(p))).collect();
+    eprintln!("{}", report.join("\n"));
+    assert!(report.iter().any(|l| l.starts_with("input to frame:")), "{text}");
 }

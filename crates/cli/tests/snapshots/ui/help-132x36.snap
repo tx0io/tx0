@@ -1,0 +1,36 @@
+ tx0  shop tier strict  · ▲ 3  3 findings in 2 files · 1 new                      Checked 2 files in 4.4 ms  ● watching for changes
+ <j k> scroll
+ <esc> close
+╭╭ All keys ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮╮
+││ Lists                                                           A finding                                                      ││
+││   enter l   open the row                                          f         apply the fix; one that may change behaviour asks  ││
+││   esc h     back one level                                        s         suppress it with a comment and a reason            ││
+││   /         filter as you type; enter keeps it, esc clears it     e         open the file in $EDITOR at the line               ││
+││   o         group by rule, file, area, level, tier, ...           y         copy the finding's id                              ││
+││   n N       next and previous row                                 a         more: turn the rule off here, lower its level      ││
+││   tab       the code beside the list, and back                    n N ] [   next and previous finding in the file              ││
+││   < >       narrower or wider list; or drag the divider                                                                        ││
+││                                                                 Overview                                                       ││
+││ Everywhere                                                        enter     open the area, rule or file                        ││
+││   :         a command: :security :rule :file :new ...             1 2 3 4   open an area by its number                         ││
+││   g         go to: an area, all rules, files, findings            tab       next pane: areas, top rules, top files             ││
+││   ,         the settings                                          ← →       next and previous area                             ││
+││   d         new findings only, or all                                                                                          ││
+││   F         findings with a fix only, or all                    Settings                                                       ││
+││   L         lowest level shown: all, warnings, errors             enter     change the setting, open the rule                  ││
+││   x         clear the filters                                     space     turn a rule on or off                              ││
+││   t         check with the next tier, for this session            ← → - +   lower or raise a level, step a choice              ││
+││   r         check again, and read tx0.toml again                  del       back to the default: remove it from tx0.toml       ││
+││   j k ↓ ↑   move; ctrl-d ctrl-u pages, g g and G the ends         /         search the rules                                   ││
+││   mouse     click selects, again opens; the wheel scrolls         tab       between the sections and the settings              ││
+││   ? q       this help; quit (ctrl-c too)                                                                                       ││
+││                                                                                                                                ││
+││                                                                                                                                ││
+││                                                                                                                                ││
+││                                                                                                                                ││
+││                                                                                                                                ││
+││                                                                                                                                ││
+││                                                                                                                                ││
+│╰───────────────────────────────────────────────────────────────────────────────────────────── j k scroll · any other key closes ╯│
+╰──────────────────────────────────────────────────────────╯╰──────────────────────────────────────────────────────────────────────╯
+ Overview › Security

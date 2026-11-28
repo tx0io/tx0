@@ -1,15 +1,13 @@
-//! Terminal user interfaces without outside libraries.
+//! Terminal pieces that tx0 keeps for itself: a terminal emulator for tests, input parsing,
+//! color detection and Unicode widths. The interface of `tx0 ui` draws with ratatui; this
+//! crate is what reads terminals rather than drawing on them.
 //!
-//! A program draws each frame into a [`Buffer`] of cells, as if it drew the whole screen.
-//! The [`Renderer`] compares the frame with the previous one and writes only the cells
-//! that changed, with as few escape sequences as it can, inside a synchronized update so
-//! the terminal never shows half a frame. Input bytes become keys, mouse events, pastes
-//! and replies to queries through the [`Parser`]. [`layout`] divides the screen and
-//! [`widgets`] draw lists, text, tabs, buttons, an input line and the like into a buffer.
-//!
-//! Everything above [`Session`], which owns the real terminal, works on buffers and bytes,
-//! so it is tested without a terminal: [`Screen`] interprets the renderer's output the way
-//! a terminal does.
+//! [`Screen`] interprets what a program writes to a terminal the way a terminal does, so
+//! tests of `tx0 ui` look at the screen a person would see. Input bytes become keys, mouse
+//! events, pastes and replies to queries through the [`Parser`], which `tx0 ui` uses to read
+//! the terminal's background color. A [`Buffer`] of cells and the [`Renderer`], which writes
+//! only the cells that changed, are what the emulator is tested with. [`ColorMode`] says
+//! what colors a terminal can show from its environment.
 //!
 //! Widths follow the Unicode tables in [`width`]: East Asian wide characters and emoji
 //! take two columns, combining marks none.
@@ -23,9 +21,7 @@ pub mod input;
 pub mod layout;
 mod render;
 mod screen;
-mod session;
 mod style;
-pub mod widgets;
 pub mod width;
 mod width_table;
 
@@ -34,5 +30,4 @@ pub use input::{Event, Key, KeyCode, Mods, Mouse, MouseKind, Parser, Reply};
 pub use layout::{Constraint, Direction, Rect};
 pub use render::Renderer;
 pub use screen::Screen;
-pub use session::{Capabilities, Polled, Session, restore_after_panic};
 pub use style::{Attrs, Color, ColorEnv, ColorMode, Style};
