@@ -21,6 +21,7 @@ pub mod scope;
 mod strings;
 mod summary;
 mod syntax;
+mod typed;
 pub mod types;
 
 pub use rules::all as rules;
