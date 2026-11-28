@@ -216,8 +216,10 @@ finds and why it is precise.
 
 | Rule | Tier | Level | Tags | Finds |
 |---|---|---|---|---|
+| `tx0/python:array-from-generator` | default | warning | bug | `numpy.array` is given a generator, which makes a zero-dimensional object array instead of an array of the items |
 | `tx0/python:assert-always-true` | default | warning | bug | an assertion tests a non-empty string or display, which is always true |
 | `tx0/python:assert-tuple` | default | warning | bug | an assertion tests a tuple, which is always true |
+| `tx0/python:busday-weekmask-invalid` | default | warning | bug | a NumPy business-day function is given a week mask that is not seven days long or names an unknown day |
 | `tx0/python:call-arguments-mismatch` | default | warning | bug | a call does not fit the parameters of a function defined in the same file |
 | `tx0/python:callback-arity-mismatch` | default | warning | bug | a lambda takes a different number of arguments than the builtin calls it with |
 | `tx0/python:command-string-without-shell` | default | warning | bug | `subprocess` gets a command line as one string without `shell=True` |
@@ -233,6 +235,7 @@ finds and why it is precise.
 | `tx0/python:duplicate-condition` | default | warning | bug | a condition of an if-elif chain repeats an earlier one |
 | `tx0/python:duplicate-dict-key` | default | warning | bug | a dict display gives the same key twice |
 | `tx0/python:duplicate-set-item` | default | warning | bug | a set display lists the same member twice |
+| `tx0/python:einops-pattern-invalid` | default | warning | bug | an `einops` pattern is malformed or its axes do not match between input and output |
 | `tx0/python:empty-membership` | default | warning | bug | a value is looked up with `in` in an empty display |
 | `tx0/python:enum-with-generated-methods` | default | warning | bug | generated `__init__`, `__eq__` and `__repr__` replace those of an `Enum` subclass |
 | `tx0/python:environ-copy-still-live` | default | warning | bug | `copy.copy(os.environ)` makes an object that still changes the real environment |
@@ -254,6 +257,7 @@ finds and why it is precise.
 | `tx0/python:logging-format-mismatch` | default | warning | bug | a logging call's `%` format and its arguments do not fit together |
 | `tx0/python:mock-check-without-assert` | default | warning | bug | a mock check such as `called_once_with` is written without `assert_`, so it checks nothing |
 | `tx0/python:modified-while-iterating` | default | warning | bug | a loop adds to or removes from the collection it is walking |
+| `tx0/python:module-init-without-super` | default | warning | bug | a `torch.nn.Module` subclass defines `__init__` without calling the base initializer |
 | `tx0/python:nan-equality` | default | warning | bug | a value is compared with NaN using `==` or `!=` |
 | `tx0/python:nested-event-loop` | default | warning | bug | `asyncio.run` is called inside a coroutine, where a loop is already running |
 | `tx0/python:non-string-environ-value` | default | warning | bug | a value other than a string is assigned to `os.environ` |
@@ -266,6 +270,7 @@ finds and why it is precise.
 | `tx0/python:pytz-tzinfo-argument` | default | warning | bug | a `pytz` time zone is passed as `tzinfo`, which gives a wrong offset |
 | `tx0/python:raise-not-implemented` | default | warning | bug | `NotImplemented` is raised instead of `NotImplementedError` |
 | `tx0/python:raises-context-unused` | default | warning | bug | `pytest.raises` is called as a statement, so it checks nothing |
+| `tx0/python:recursive-tf-function` | default | warning | bug | a function compiled with `tf.function` calls itself, which TensorFlow cannot trace |
 | `tx0/python:redefined-function` | default | warning | bug | a function or class is defined again before the first definition is used |
 | `tx0/python:regex-case-range-gap` | default | warning | bug | a character class of a regular expression has the range `A-z`, which also takes in six punctuation characters |
 | `tx0/python:regex-flag-as-count` | default | warning | bug | an `re` flag is passed where `re.sub` or `re.split` take a count |
@@ -303,6 +308,7 @@ finds and why it is precise.
 | `tx0/python:dunder-all-entry` | recommended | warning | bug | an entry of `__all__` is not a string, or names nothing the module defines |
 | `tx0/python:duplicate-import` | recommended | warning | smell | the same module or name is imported twice in one scope |
 | `tx0/python:duplicate-parametrize-case` | recommended | warning | smell | `pytest.mark.parametrize` lists the same case twice |
+| `tx0/python:estimator-init-sets-fitted-attribute` | recommended | warning | bug | a scikit-learn estimator's `__init__` sets an attribute ending in `_`, which marks fitted state |
 | `tx0/python:eval-exec` | recommended | warning | security, cwe-95 | `eval` or `exec` runs code that is not a literal |
 | `tx0/python:exact-type-test` | recommended | warning | smell | the type of a value is compared with `==` or `!=` |
 | `tx0/python:file-not-closed` | recommended | warning | bug | a file is opened and used in one expression, so nothing closes it |
@@ -325,6 +331,7 @@ finds and why it is precise.
 | `tx0/python:nesting-depth` | recommended | warning | maintainability | control statements are nested deeper than the limit |
 | `tx0/python:operator-raises-not-implemented` | recommended | warning | bug | an operator method raises `NotImplementedError` where returning `NotImplemented` lets the other operand try |
 | `tx0/python:os-system` | recommended | warning | security, cwe-78 | `os.system` or `os.popen` runs a command built at run time |
+| `tx0/python:print-in-tf-function` | recommended | warning | bug | a function compiled with `tf.function` calls `print`, which runs while tracing and not on each call |
 | `tx0/python:pytest-yield-fixture` | recommended | warning | smell | a fixture is declared with `pytest.yield_fixture`, an alias that pytest deprecated and removed |
 | `tx0/python:regex-duplicate-class-member` | recommended | warning | bug | a bracket set in a pattern names the same character twice |
 | `tx0/python:regex-empty-alternative` | recommended | warning | bug | `||` or a `|` at either end of a pattern adds a choice that matches nothing at all |
@@ -339,8 +346,10 @@ finds and why it is precise.
 | `tx0/python:tar-extract-without-filter` | recommended | warning | security, cwe-22 | a tar archive is extracted without a `filter`, so its members can write outside the target directory |
 | `tx0/python:task-reference-dropped` | recommended | warning | bug | the task `asyncio.create_task` returns is not kept anywhere |
 | `tx0/python:template-autoescape-off` | recommended | warning | security, cwe-79 | a Jinja environment does not escape the values put into templates |
+| `tx0/python:tf-gather-validate-indices` | recommended | warning | maintainability | `tf.gather` is given `validate_indices`, an argument TensorFlow deprecated and ignores |
 | `tx0/python:tls-verify-disabled` | recommended | warning | security, cwe-295 | the certificate or host name of a TLS server is not checked |
 | `tx0/python:token-signature-ignored` | recommended | warning | security, cwe-347 | `jwt.decode` is told to skip the signature check |
+| `tx0/python:torch-autograd-variable` | recommended | warning | maintainability | `torch.autograd.Variable` wraps a tensor, a wrapper that has done nothing since PyTorch 0.4 |
 | `tx0/python:torch-load-unrestricted` | recommended | warning | security, cwe-502 | `torch.load` may unpickle code from the file |
 | `tx0/python:uncalled-private-method` | recommended | warning | maintainability | nothing calls a method whose name is mangled private |
 | `tx0/python:undefined-name` | recommended | warning | bug | a name is used that the file never binds and that is not a builtin |
@@ -349,6 +358,7 @@ finds and why it is precise.
 | `tx0/python:unused-import` | recommended | warning | maintainability | an imported name is never used |
 | `tx0/python:unused-variable` | recommended | warning | maintainability | a local variable is assigned but never read |
 | `tx0/python:useless-reraise` | recommended | warning | smell | every `except` clause of a `try` raises the caught exception again unchanged |
+| `tx0/python:variable-in-tf-function` | recommended | warning | bug | a function compiled with `tf.function` creates a `tf.Variable` on every call |
 | `tx0/python:weak-cipher` | recommended | warning | security, cwe-327 | a broken cipher or the ECB mode encrypts data |
 | `tx0/python:weak-hash` | recommended | warning | security, cwe-328 | MD5 or SHA-1 is used without `usedforsecurity=False` |
 | `tx0/python:weak-key-size` | recommended | warning | security, cwe-326 | an RSA or DSA key is made shorter than 2048 bits |
@@ -372,6 +382,8 @@ finds and why it is precise.
 | `tx0/python:consecutive-appends` | strict | note | performance | several `append` calls on the same list follow each other, where one `extend` or a display does the same |
 | `tx0/python:cookie-without-flags` | strict | warning | security, cwe-614, cwe-1004 | a cookie is set without `secure` or without `httponly` |
 | `tx0/python:copying-comprehension` | strict | warning | style | a list or set comprehension only copies the items of an iterable |
+| `tx0/python:dataframe-values` | strict | note | maintainability | `.values` is read in a pandas module, where `to_numpy()` or `.array` says what comes back |
+| `tx0/python:dataloader-without-workers` | strict | note | performance | a PyTorch `DataLoader` is made without `num_workers`, so batches are loaded in the training process |
 | `tx0/python:default-fixture-scope` | strict | note | style | a pytest fixture is given `scope="function"`, which is already the default |
 | `tx0/python:disabled-code-comment` | strict | note | smell | a comment holds code that was switched off |
 | `tx0/python:django-locals-context` | strict | warning | security | `locals()` is passed as the context of a Django template |
@@ -407,6 +419,7 @@ finds and why it is precise.
 | `tx0/python:loop-yield-delegation` | strict | note | style | a `for` loop only yields each item of an iterable, which `yield from` does directly |
 | `tx0/python:many-instance-attributes` | strict | warning | maintainability | the methods of a class assign more attributes of `self` than the configured limit |
 | `tx0/python:member-named-after-class` | strict | warning | smell | a method or attribute of a class has the class's own name |
+| `tx0/python:merge-without-validate` | strict | note | maintainability | `pandas.merge` is called without `validate`, so duplicate keys multiply rows silently |
 | `tx0/python:method-could-be-static` | strict | note | smell | a method never uses `self`, so it does not need an instance |
 | `tx0/python:method-name-style` | strict | note | style | the name of a method does not follow the configured case style |
 | `tx0/python:missing-final-newline` | strict | note | style | a file does not end with a line break |
@@ -419,10 +432,15 @@ finds and why it is precise.
 | `tx0/python:needless-pass` | strict | warning | style | `pass` stands in a block that has other statements |
 | `tx0/python:negated-comparison` | strict | note | style | `not` is applied to a comparison that has an operator for the opposite test |
 | `tx0/python:none-comparison` | strict | warning | style | a value is compared with `None` using `==` or `!=` |
+| `tx0/python:numpy-legacy-random` | strict | note | maintainability | random numbers are drawn from NumPy's legacy global state or a `RandomState` instead of a `Generator` |
 | `tx0/python:object-base-class` | strict | warning | style | a class names `object` as its base, which every class already has |
 | `tx0/python:open-without-encoding` | strict | note | bug | a file is opened in text mode without an encoding, so it is read with the platform's default |
+| `tx0/python:pandas-inplace` | strict | note | maintainability | a pandas method is called with `inplace=True`, which returns `None` instead of the result |
 | `tx0/python:parameter-name-style` | strict | note | style | a parameter's name does not follow the configured case style |
 | `tx0/python:parenthesized-condition` | strict | note | style | the condition of `if`, `elif` or `while`, or the value of `return`, is wrapped in parentheses that do nothing |
+| `tx0/python:pipeline-without-memory` | strict | note | performance | a scikit-learn pipeline is built without `memory`, so its transformers are fitted again on every search step |
+| `tx0/python:read-csv-without-dtype` | strict | note | maintainability | a table is read with `pandas.read_csv` or `read_table` without `dtype`, so column types are guessed |
+| `tx0/python:reduction-without-axis` | strict | note | maintainability | a TensorFlow reduction is called without `axis`, so it reduces over every dimension |
 | `tx0/python:regex-char-alternation` | strict | warning | performance | a group of a regular expression chooses between single characters with `|` |
 | `tx0/python:regex-plain-substitution` | strict | note | performance | `re.sub` replaces a pattern without special characters, which `str.replace` does without a regular expression |
 | `tx0/python:regex-repeated-spaces` | strict | warning | style | a pattern holds a run of spaces that is hard to count |
@@ -431,6 +449,7 @@ finds and why it is precise.
 | `tx0/python:repeated-prefix-test` | strict | note | style | `startswith` or `endswith` is called several times on one value, joined with `or` |
 | `tx0/python:shadowed-builtin` | strict | warning | smell | a variable hides a builtin of the same name |
 | `tx0/python:skip-without-reason` | strict | note | style | a test is skipped or marked as an expected failure without a reason |
+| `tx0/python:state-loaded-without-mode` | strict | note | bug | a model's weights are loaded with `load_state_dict` and the function never picks `eval()` or `train()` mode |
 | `tx0/python:subprocess-run-unchecked` | strict | note | bug | `subprocess.run` is called without `check`, so a failing command goes unnoticed |
 | `tx0/python:tab-indentation` | strict | note | style | a line is indented with tabs |
 | `tx0/python:todo-comment` | strict | note | maintainability | a comment marks unfinished work with `TODO`, `FIXME` or `XXX` |
@@ -441,9 +460,11 @@ finds and why it is precise.
 | `tx0/python:undocumented-function` | strict | note | style | a public function or method has no docstring |
 | `tx0/python:undocumented-module` | strict | note | style | a module has no docstring |
 | `tx0/python:unencrypted-connection` | strict | warning | security, cwe-319 | a connection is opened with FTP or Telnet, which encrypt nothing |
+| `tx0/python:unseeded-randomness` | strict | note | maintainability | a data split or a NumPy generator is made without a seed, so results differ between runs |
 | `tx0/python:vague-test-assertion` | strict | note | style | `assertTrue` or `assertFalse` tests a comparison that a specific assertion would report better |
 | `tx0/python:variable-name-style` | strict | note | style | a local variable's name does not follow the configured case style |
 | `tx0/python:wasteful-idiom` | strict | warning | performance | a builtin is used in a way that does more work than the result needs |
+| `tx0/python:where-without-choices` | strict | note | style | `numpy.where` is called with only a condition, which makes it `numpy.nonzero` under another name |
 | `tx0/python:whitespace-at-line-end` | strict | note | style | a line ends in spaces or tabs |
 | `tx0/python:zip-without-strict` | strict | note | bug | `zip` is called on several iterables without `strict`, so a length mismatch is silently cut off |
 
