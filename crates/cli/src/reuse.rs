@@ -24,7 +24,7 @@ const HEADER: &str = "tx0 report v1 ";
 const KEPT: usize = 4;
 
 /// Reports larger than this are not kept.
-const MAX_SIZE: usize = 64 << 20;
+pub(crate) const MAX_SIZE: usize = 64 << 20;
 
 /// A report as it was written, with the verdict of the gate.
 #[derive(Clone, Debug, PartialEq, Eq)]

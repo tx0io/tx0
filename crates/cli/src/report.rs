@@ -523,6 +523,29 @@ impl fmt::Write for Stream<'_> {
     }
 }
 
+/// Writes to `out` and keeps a copy of what was written, up to `limit` bytes: a report is
+/// written as it is formatted and kept for reuse, without holding a report too large to be
+/// kept.
+pub(crate) struct Keeping<'a> {
+    pub(crate) out: &'a mut dyn fmt::Write,
+    /// What was written, or `None` once it grew past the limit.
+    pub(crate) kept: Option<String>,
+    pub(crate) limit: usize,
+}
+
+impl fmt::Write for Keeping<'_> {
+    fn write_str(&mut self, text: &str) -> fmt::Result {
+        self.out.write_str(text)?;
+        if self.kept.as_ref().is_some_and(|kept| kept.len() + text.len() > self.limit) {
+            self.kept = None;
+        }
+        if let Some(kept) = &mut self.kept {
+            kept.push_str(text);
+        }
+        Ok(())
+    }
+}
+
 fn gone_json(gone: &Gone) -> String {
     let mut w = Writer::new();
     w.begin_object()
