@@ -145,6 +145,8 @@ impl fmt::Display for SyntaxError {
 #[derive(Clone)]
 pub struct SyntaxTree {
     pub(crate) language: &'static Language,
+    /// Distinct for every tree built in the process; a clone keeps it.
+    pub(crate) id: u64,
     pub(crate) text: Box<[u8]>,
     pub(crate) tokens: Vec<Token>,
     pub(crate) trivia: Vec<Trivia>,
@@ -158,6 +160,13 @@ impl SyntaxTree {
     #[must_use]
     pub fn language(&self) -> &'static Language {
         self.language
+    }
+
+    /// A number that no other tree built in this process has; a clone has the same one, as
+    /// it has the same contents. Later stages key what they compute about a tree by it.
+    #[must_use]
+    pub fn id(&self) -> u64 {
+        self.id
     }
 
     #[must_use]
