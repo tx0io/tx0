@@ -6,6 +6,25 @@ Notable changes to tx0 are listed here. The format follows
 
 ## Unreleased
 
+### Added
+
+- `cargo xtask rules-audit` checks the metadata, tests and organization of every rule and
+  runs in CI. Its findings and what was changed for them are in
+  [docs/rules-audit.md](docs/rules-audit.md).
+- Every rule has an area, security, reliability, performance or maintainability, derived
+  from its tags. `docs/rules.md` lists the rules by language, area and tier.
+- `cargo xtask bench` has a speed floor for each tier of each pack.
+
+### Changed
+
+- 80 rules were renamed so that one concept has one name in every pack, such as
+  `long-function`, `too-many-parameters`, `deep-nesting`, `todo-comment` and
+  `commented-out-code`. The old names are listed in `xtask/src/audit/organize.rs`.
+- Style and metric rules are in the tier `all` now; `recommended` and `strict` keep the
+  rules about bugs, weaknesses and smells.
+- Rules for Spring, Django, `unittest`, React and Angular find nothing in files that do not
+  import the framework.
+
 ## 0.1.0-alpha.3 - 2026-11-28
 
 The first release built for every supported system. It has 1183 rules in four tiers: 353 in

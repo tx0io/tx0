@@ -131,7 +131,15 @@ fn survives(pack: &LanguagePack, path: &str, texts: Texts) {
             let long = best(pack, rules, path, &text).saturating_sub(parse_long);
             (long, best(pack, rules, path, &short_text).saturating_sub(parse_short))
         };
-        let (long, quick) = cost(&rules);
+        // A busy machine makes single measurements too slow, never too fast, so a chain counts
+        // as too slow only when three measurements in a row say so.
+        let (mut long, mut quick) = cost(&rules);
+        for _ in 0..2 {
+            if long < MEASURABLE || ratio(long, quick) <= GROWTH {
+                break;
+            }
+            (long, quick) = cost(&rules);
+        }
         if long < MEASURABLE || ratio(long, quick) <= GROWTH {
             continue;
         }

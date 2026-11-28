@@ -370,6 +370,7 @@ fn with_counts(text: &str, counts: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use std::path::Path;
 
     use super::{BEGIN, END, with_counts};
 
@@ -380,5 +381,12 @@ mod tests {
         assert!(first.contains(&format!("{BEGIN}\n\n| a |\n\n{END}")));
         let second = with_counts(&format!("{first}\nMore.\n"), "| b |\n");
         assert!(second.contains("| b |") && !second.contains("| a |") && second.ends_with("\nMore.\n"));
+    }
+
+    #[test]
+    fn this_workspace_passes_the_audit() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+        let problems = super::run(root, false);
+        assert!(problems.is_empty(), "{}", problems.join("\n"));
     }
 }

@@ -34,6 +34,7 @@ jobs:
       - run: cargo clippy --locked --workspace --all-targets
       - run: cargo xtask policy
       - run: cargo xtask docs --check
+      - run: cargo xtask rules-audit
 
   # Code under cfg(unix), cfg(windows) and cfg(target_os) differs per system, so clippy runs
   # on each of them before the tests.
