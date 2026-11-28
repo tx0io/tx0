@@ -6,6 +6,7 @@
 //! into array reads. [`Names`] gives each distinct text a number in the order it is first
 //! seen, so the numbers are dense and fit tables indexed by name.
 
+use std::cmp::Ordering;
 use std::collections::HashMap;
 use std::hash::{BuildHasherDefault, Hasher};
 
@@ -144,19 +145,31 @@ impl<'a> Names<'a> {
 /// What each name means in each scope that declares it, for name resolution: a value, such
 /// as a variable number, per scope and [`NameId`]. Each name has a short list of the scopes
 /// that declare it, usually one, so a lookup that walks out through the scopes around a use
-/// scans that list at each scope instead of hashing.
+/// scans that list at each scope instead of hashing. A name that many scopes declare, such
+/// as `e` in minified code, where thousands of functions take a parameter of that name, is
+/// looked up in a map instead, so that no lookup costs more than a few steps.
 #[derive(Debug, Default)]
 pub struct ScopeTable {
     /// The latest entry of each name, by [`NameId`], or `u32::MAX`.
     heads: Vec<u32>,
     /// Scope, value and the next entry of the same name.
     entries: Vec<(u32, u32, u32)>,
+    /// How many scopes declare each name, up to [`LONG_LIST`].
+    counts: Vec<u8>,
+    /// The values of the names that more than [`LONG_LIST`] scopes declare, by scope and name.
+    common: FastMap<(u32, u32), u32>,
 }
+
+/// The longest list of scopes that is scanned rather than hashed.
+const LONG_LIST: u8 = 8;
 
 impl ScopeTable {
     /// The value of `name` in `scope`, if `scope` declares it.
     #[must_use]
     pub fn find(&self, scope: u32, name: NameId) -> Option<u32> {
+        if self.counts.get(name.index()).is_some_and(|&count| count > LONG_LIST) {
+            return self.common.get(&(scope, name.0)).copied();
+        }
         let mut at = self.heads.get(name.index()).copied().unwrap_or(u32::MAX);
         while let Some(&(declared_in, value, next)) = self.entries.get(at as usize) {
             if declared_in == scope {
@@ -176,10 +189,28 @@ impl ScopeTable {
         debug_assert!(self.find(scope, name).is_none(), "a scope declares each name once");
         if self.heads.len() <= name.index() {
             self.heads.resize(name.index() + 1, u32::MAX);
+            self.counts.resize(name.index() + 1, 0);
         }
         let head = &mut self.heads[name.index()];
         self.entries.push((scope, value, *head));
         *head = u32::try_from(self.entries.len() - 1).expect("fewer than 2^32 declarations");
+        let count = &mut self.counts[name.index()];
+        match (*count).cmp(&LONG_LIST) {
+            Ordering::Less => *count += 1,
+            Ordering::Equal => {
+                // The list has become long: from now on the name is found in the map, which
+                // takes the whole list.
+                *count += 1;
+                let mut at = *head;
+                while let Some(&(declared_in, value, next)) = self.entries.get(at as usize) {
+                    self.common.insert((declared_in, name.0), value);
+                    at = next;
+                }
+            }
+            Ordering::Greater => {
+                self.common.insert((scope, name.0), value);
+            }
+        }
     }
 }
 
@@ -212,6 +243,22 @@ mod tests {
         assert_eq!(table.find(1, NameId(3)), None);
         assert_eq!(table.find(2, NameId(0)), Some(12));
         assert_eq!(table.find(0, NameId(7)), None);
+    }
+
+    #[test]
+    fn names_that_many_scopes_declare_are_found_in_each_of_them() {
+        let mut table = ScopeTable::default();
+        for scope in 0..1000 {
+            table.add(scope * 2, NameId(1), scope + 100);
+            if scope % 3 == 0 {
+                table.add(scope * 2, NameId(0), scope);
+            }
+        }
+        for scope in 0..1000 {
+            assert_eq!(table.find(scope * 2, NameId(1)), Some(scope + 100));
+            assert_eq!(table.find(scope * 2 + 1, NameId(1)), None);
+            assert_eq!(table.find(scope * 2, NameId(0)), (scope % 3 == 0).then_some(scope));
+        }
     }
 
     #[test]
