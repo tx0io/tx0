@@ -63,13 +63,17 @@ mod abstract_class_instantiated;
 mod abstract_method_in_concrete_class;
 mod abstract_private_method;
 mod any_origin_allowed;
+mod array_merge_in_loop;
+mod array_push_single;
 mod assert_string_code;
+mod assignment_in_condition;
 mod autoload_function;
 mod backtick_shell_operator;
 mod boolean_expression_complexity;
 mod boolean_literal_comparison;
 mod captured_variable_modified;
 mod case_terminated_by_semicolon;
+mod check_result_ignored;
 mod class_name_without_argument;
 mod class_named_method;
 mod closing_tag_at_end;
@@ -78,6 +82,7 @@ mod collapsible_if;
 mod command_from_request;
 mod commented_out_code;
 mod comparison_result_as_one;
+mod concatenation_with_arithmetic;
 mod constant_assignment_condition;
 mod constant_condition;
 mod constructor_return_value;
@@ -86,6 +91,7 @@ mod cookie_without_protection;
 mod count_in_loop_condition;
 mod crypt_without_salt;
 mod cyclomatic_complexity;
+mod date_format;
 mod debug_output;
 mod deprecated_constant;
 mod deprecated_function;
@@ -96,6 +102,7 @@ mod duplicate_case;
 mod duplicate_condition;
 mod duplicate_enum_value;
 mod duplicate_import;
+mod duplicate_match_arm;
 mod duplicate_member;
 mod duplicate_parameter;
 mod dynamic_property_creation;
@@ -113,52 +120,77 @@ mod fatal_user_error;
 mod file_length;
 mod final_private_method;
 mod finally_jump;
+mod float_equality;
+mod for_counter_modified_in_body;
+mod foreach_reference_reused;
 mod format_arguments;
+mod format_without_placeholder;
 mod function_length;
 mod global_statement;
 mod goto_statement;
 mod hardcoded_credential;
+mod haystack_not_array;
 mod identical_branches;
 mod identical_operands;
+mod identical_replacement;
 mod ignored_result;
 mod implicit_nullable_parameter;
 mod implode_argument_order;
 mod imports;
 mod impossible_length_check;
 mod include_from_request;
+mod infinite_loop;
 mod instance_method_called_statically;
 mod invalid_interface_method;
+mod invalid_literal_argument;
+mod invalid_named_arguments;
 mod invalid_readonly_property;
+mod iso_year_with_month;
+mod jump_outside_loop;
 mod legacy_octal_literal;
+mod literal_concatenation;
 mod long_array_syntax;
+mod loop_condition_never_changes;
+mod loop_runs_once;
+mod loops;
 mod loose_equality;
+mod loose_hash_comparison;
+mod loose_null_comparison;
 mod loose_search;
 mod low_precedence_assignment;
 mod magic_method_signature;
 mod method_count;
 mod metrics;
 mod mktime_without_arguments;
+mod nan_comparison;
+mod negation_before_comparison;
 mod nested_conditional;
 mod nested_named_function;
 mod nesting_depth;
 mod non_canonical_cast;
 mod optional_before_required;
 mod override_only_calls_parent;
+mod overwritten_assignment;
 mod parameter_count;
 mod parent_without_parent_class;
 mod parse_str_without_result;
 mod path_from_request;
 mod position_as_boolean;
+mod postfix_self_assignment;
 mod predictable_secret;
+mod preg_quote_without_delimiter;
+mod query_in_loop;
 mod redirect_from_request;
 mod redundant_boolean_conditional;
 mod regex_delimiter;
 mod regex_eval_modifier;
+mod regex_for_literal;
 mod regex_from_request;
 mod removed_cast;
 mod removed_function;
 mod rethrow_only_catch;
 mod return_count;
+mod search_in_array_keys;
 mod self_assignment;
 mod self_outside_class;
 mod serializable_without_magic_methods;
@@ -175,6 +207,8 @@ mod this_in_static_method;
 mod throw_in_destructor;
 mod tls_verification_disabled;
 mod todo_comment;
+mod twelve_hour_without_meridiem;
+mod unconditional_recursion;
 mod undeclared_property_read;
 mod undefined_class_constant;
 mod undefined_method_on_this;
@@ -213,6 +247,8 @@ pub fn all() -> Vec<Box<dyn Rule>> {
     rules.extend(metrics());
     rules.extend(versions());
     rules.extend(classes());
+    rules.extend(values());
+    rules.extend(flow());
     rules
 }
 
@@ -400,6 +436,50 @@ fn classes() -> Vec<Box<dyn Rule>> {
         Box::new(strict_types_not_first::StrictTypesNotFirst::new()),
         Box::new(duplicate_captured_variable::DuplicateCapturedVariable::new()),
         Box::new(self_outside_class::SelfOutsideClass::new()),
+    ]
+}
+
+/// Comparisons, conversions and library calls that do not do what they seem to.
+fn values() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(nan_comparison::NanComparison::new()),
+        Box::new(float_equality::FloatEquality::new()),
+        Box::new(negation_before_comparison::NegationBeforeComparison::new()),
+        Box::new(concatenation_with_arithmetic::ConcatenationWithArithmetic::new()),
+        Box::new(loose_hash_comparison::LooseHashComparison::new()),
+        Box::new(loose_null_comparison::LooseNullComparison::new()),
+        Box::new(haystack_not_array::HaystackNotArray::new()),
+        Box::new(iso_year_with_month::IsoYearWithMonth::new()),
+        Box::new(twelve_hour_without_meridiem::TwelveHourWithoutMeridiem::new()),
+        Box::new(preg_quote_without_delimiter::PregQuoteWithoutDelimiter::new()),
+        Box::new(identical_replacement::IdenticalReplacement::new()),
+        Box::new(check_result_ignored::CheckResultIgnored::new()),
+        Box::new(regex_for_literal::RegexForLiteral::new()),
+        Box::new(format_without_placeholder::FormatWithoutPlaceholder::new()),
+        Box::new(array_push_single::ArrayPushSingle::new()),
+        Box::new(search_in_array_keys::SearchInArrayKeys::new()),
+        Box::new(literal_concatenation::LiteralConcatenation::new()),
+        Box::new(invalid_literal_argument::InvalidLiteralArgument::new()),
+        Box::new(duplicate_match_arm::DuplicateMatchArm::new()),
+        Box::new(invalid_named_arguments::InvalidNamedArguments::new()),
+    ]
+}
+
+/// Loops, assignments and variables whose effect is lost or never ends.
+fn flow() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(infinite_loop::InfiniteLoop::new()),
+        Box::new(loop_runs_once::LoopRunsOnce::new()),
+        Box::new(loop_condition_never_changes::LoopConditionNeverChanges::new()),
+        Box::new(for_counter_modified_in_body::ForCounterModifiedInBody::new()),
+        Box::new(foreach_reference_reused::ForeachReferenceReused::new()),
+        Box::new(overwritten_assignment::OverwrittenAssignment::new()),
+        Box::new(postfix_self_assignment::PostfixSelfAssignment::new()),
+        Box::new(assignment_in_condition::AssignmentInCondition::new()),
+        Box::new(array_merge_in_loop::ArrayMergeInLoop::new()),
+        Box::new(query_in_loop::QueryInLoop::new()),
+        Box::new(unconditional_recursion::UnconditionalRecursion::new()),
+        Box::new(jump_outside_loop::JumpOutsideLoop::new()),
     ]
 }
 
