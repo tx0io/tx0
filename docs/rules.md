@@ -537,6 +537,8 @@ finds and why it is precise.
 | `tx0/c:unsigned-zero-comparison` | default | warning | bug | an unsigned value is tested for being negative |
 | `tx0/c:use-after-close` | default | warning | bug, cwe-672 | a stream or directory is used after it was closed |
 | `tx0/c:use-after-free` | default | warning | bug, cwe-416 | memory is used through a pointer after the pointer was freed |
+| `tx0/c:va-arg-promoted-type` | default | warning | bug | `va_arg` reads a type that default argument promotion never passes, which is undefined |
+| `tx0/c:va-start-not-last-parameter` | default | warning | bug | `va_start` is given a parameter other than the last named one, which is undefined |
 | `tx0/c:alloca-call` | recommended | warning | security, cwe-770 | memory is taken from the stack with `alloca`, which cannot report failure |
 | `tx0/c:allocation-of-zero-bytes` | recommended | warning | bug | `malloc` or `calloc` is asked for zero bytes, and may return a null pointer or a block that must not be used |
 | `tx0/c:array-drops-terminator` | recommended | warning | bug, cwe-170 | a character array is initialized with a string exactly as long as the array, leaving out the terminating zero |
@@ -567,6 +569,7 @@ finds and why it is precise.
 | `tx0/c:integer-division-to-floating` | recommended | warning | bug, cwe-682 | an integer division is stored in a floating variable, after its fraction is already lost |
 | `tx0/c:large-stack-array` | recommended | warning | bug, cwe-770 | a local array is larger than the configured number of bytes, so it may overflow the stack |
 | `tx0/c:leak-on-early-return` | recommended | warning | bug, cwe-401 | a function returns without freeing memory it allocated and still holds only in a local variable |
+| `tx0/c:loop-condition-never-changes` | recommended | warning | bug, cwe-835 | the variables a loop's condition tests never change in the loop, which has no other way out |
 | `tx0/c:loop-runs-once` | recommended | warning | bug | the body of a `for` or `while` loop always leaves the loop at its end, so it runs at most once |
 | `tx0/c:macro-parameter-unused` | recommended | warning | smell | a function-like macro uses some of its parameters in its body but not all |
 | `tx0/c:main-parameters-unusual` | recommended | warning | bug | `main` is defined with parameters other than none, `(int, char **)` or `(int, char **, char **)` |
@@ -579,6 +582,7 @@ finds and why it is precise.
 | `tx0/c:not-precedence` | recommended | warning | bug | a negation with `!` is compared with a value that is not a truth value |
 | `tx0/c:null-as-integer` | recommended | warning | bug | `NULL` is assigned to, compared with or returned as an integer rather than a pointer |
 | `tx0/c:null-check-before-free` | recommended | warning | smell | a pointer is tested for NULL before `free`, which accepts NULL anyway |
+| `tx0/c:obsolete-header` | recommended | warning | maintainability | a header is included that is obsolete or specific to one system, with a standard replacement |
 | `tx0/c:obsolete-posix-function` | recommended | warning | maintainability, cwe-477 | a function is called that POSIX removed or marks as obsolete |
 | `tx0/c:odd-test-on-signed` | recommended | warning | bug | `x % 2 == 1` tests a signed value for being odd, which is false for negative odd numbers |
 | `tx0/c:outdated-tls-protocol` | recommended | warning | security, cwe-327 | an SSL or TLS method or minimum version older than TLS 1.2 is selected |
@@ -618,6 +622,7 @@ finds and why it is precise.
 | `tx0/c:unreachable-code` | recommended | warning | smell | a statement follows a `return`, `break`, `continue` or `goto` in the same block and never runs |
 | `tx0/c:unused-label` | recommended | warning | smell | a label is never the target of a `goto` |
 | `tx0/c:unused-local-typedef` | recommended | warning | smell | a type declared with `typedef` inside a function is never used |
+| `tx0/c:va-start-without-end` | recommended | warning | bug | a function starts reading its variable arguments with `va_start` or `va_copy` but never calls `va_end` |
 | `tx0/c:variable-length-array` | recommended | warning | security, cwe-770 | a local array has a length computed at run time, which can overflow the stack |
 | `tx0/c:vfork-call` | recommended | warning | security, cwe-662 | a process is created with `vfork`, whose child shares the parent's memory |
 | `tx0/c:void-main` | recommended | warning | bug | `main` is defined to return `void` instead of `int` |
@@ -680,11 +685,15 @@ finds and why it is precise.
 | `tx0/c:goto-statement` | strict | warning | style | control jumps to a label with `goto` |
 | `tx0/c:hardcoded-ip-address` | strict | warning | security | an IP address is written into the source as a string literal |
 | `tx0/c:header-defines-variable` | strict | warning | bug | a header defines a variable with external linkage, which every file including it defines again |
+| `tx0/c:identical-case-bodies` | strict | warning | smell | two `case` clauses of a `switch` run the same statements |
 | `tx0/c:ignored-error-result` | strict | warning | bug, cwe-252 | the result of a call that reports failure only through it is ignored |
 | `tx0/c:include-absolute-path` | strict | warning | maintainability | an `#include` names a header by an absolute path |
 | `tx0/c:include-after-code` | strict | warning | style | an `#include` comes after the first function definition of the file |
+| `tx0/c:include-count` | strict | warning | maintainability | a file includes more headers than the configured maximum |
 | `tx0/c:inline-assembly` | strict | warning | maintainability | code is written in assembly with an `asm` statement |
 | `tx0/c:inline-without-storage-class` | strict | warning | bug | a function in a `.c` file is defined `inline` without `static` or `extern`, which provides no external definition |
+| `tx0/c:integer-cast-to-pointer` | strict | warning | smell, cwe-587 | an integer other than 0 is cast to a pointer |
+| `tx0/c:label-address` | strict | warning | style | the address of a label is taken with `&&`, for a computed `goto`, an extension of GNU C |
 | `tx0/c:library-function-defined` | strict | warning | bug, cwe-710 | a function is defined with the name of a function of the C library |
 | `tx0/c:line-length` | strict | warning | style | a line is longer than the configured number of characters |
 | `tx0/c:local-address-in-global` | strict | warning | bug, cwe-562 | the address of a local variable is stored in a global variable, where it outlives the variable |
@@ -707,7 +716,9 @@ finds and why it is precise.
 | `tx0/c:mixed-declarators` | strict | warning | style | one declaration declares pointers and non-pointers together |
 | `tx0/c:mixed-logical-operators` | strict | warning | style | `&&` and `||` are mixed without parentheses |
 | `tx0/c:negative-left-shift` | strict | warning | bug | a negative value is shifted left |
+| `tx0/c:negative-to-unsigned` | strict | warning | smell | a negative constant is assigned to or initializes an unsigned variable |
 | `tx0/c:nested-conditional` | strict | warning | smell | a conditional expression is nested in another one |
+| `tx0/c:nested-function` | strict | warning | style | a function is defined inside another function, an extension of GNU C |
 | `tx0/c:nested-switch` | strict | warning | maintainability | a `switch` stands inside a `case` of another `switch` |
 | `tx0/c:nesting-depth` | strict | warning | maintainability | control statements are nested deeper than the configured maximum |
 | `tx0/c:neutral-arithmetic` | strict | warning | smell | an operation with a literal leaves its other operand unchanged, as `x * 1` or `x + 0` do |
@@ -720,6 +731,7 @@ finds and why it is precise.
 | `tx0/c:parameter-reassigned` | strict | warning | style | a parameter is assigned a new value in the body of its function |
 | `tx0/c:plain-int-bit-field` | strict | warning | smell | a bit-field is declared plain `int`, whose signedness the compiler chooses |
 | `tx0/c:pointer-to-narrow-integer` | strict | warning | bug, cwe-704 | a pointer is cast to an integer type that may be narrower than a pointer |
+| `tx0/c:range-designator` | strict | warning | style | an initializer names a range of array elements with `[a ... b]`, an extension of GNU C |
 | `tx0/c:redundant-boolean-conditional` | strict | warning | style | a conditional expression chooses between `true` and `false` |
 | `tx0/c:redundant-continue` | strict | warning | style | a `continue` is the last statement of a loop body, where the next pass starts anyway |
 | `tx0/c:redundant-return` | strict | warning | style | a `return` without a value is the last statement of a function, which returns there anyway |

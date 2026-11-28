@@ -131,6 +131,7 @@ mod header_defines_variable;
 mod header_name_undefined_character;
 mod hex_escape_swallows_digits;
 mod identical_branches;
+mod identical_case_bodies;
 mod identical_operands;
 mod ignored_error_result;
 mod ignored_privilege_change;
@@ -139,14 +140,17 @@ mod impossible_condition;
 mod impossible_mask_comparison;
 mod include_absolute_path;
 mod include_after_code;
+mod include_count;
 mod include_guard_defines_other_name;
 mod index_at_array_size;
 mod infinite_recursion;
 mod inline_assembly;
 mod inline_without_storage_class;
 mod insecure_temporary_file;
+mod integer_cast_to_pointer;
 mod integer_division_to_floating;
 mod invalid_open_mode;
+mod label_address;
 mod large_stack_array;
 mod leak_on_early_return;
 mod library_function_defined;
@@ -156,6 +160,7 @@ mod local_address_in_global;
 mod local_hides_global;
 mod local_variable_count;
 mod logical_operator_with_constant;
+mod loop_condition_never_changes;
 mod loop_counter_assigned;
 mod loop_counter_wrong_direction;
 mod loop_past_array_end;
@@ -190,7 +195,9 @@ mod multi_character_constant;
 mod narrow_loop_counter;
 mod narrow_product_widened;
 mod negative_left_shift;
+mod negative_to_unsigned;
 mod nested_conditional;
+mod nested_function;
 mod nested_loop_same_counter;
 mod nested_sizeof;
 mod nested_switch;
@@ -202,6 +209,7 @@ mod null_as_integer;
 mod null_check_before_free;
 mod null_dereference;
 mod null_on_some_path;
+mod obsolete_header;
 mod obsolete_posix_function;
 mod octal_literal;
 mod odd_test_on_signed;
@@ -222,6 +230,7 @@ mod predictable_random_secret;
 mod printf_writes_count;
 mod putenv_local_buffer;
 mod qualified_return_type;
+mod range_designator;
 mod realloc_same_pointer;
 mod realloc_to_zero;
 mod redundant_boolean_conditional;
@@ -323,6 +332,9 @@ mod unused_static_function;
 mod unused_static_variable;
 mod use_after_close;
 mod use_after_free;
+mod va_arg_promoted_type;
+mod va_start_not_last_parameter;
+mod va_start_without_end;
 mod variable_length_array;
 mod vfork_call;
 mod void_main;
@@ -656,6 +668,18 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(block_address_escapes::BlockAddressEscapes::new()),
         Box::new(empty_struct::EmptyStruct::new()),
         Box::new(const_value_parameter_in_declaration::ConstValueParameterInDeclaration::new()),
+        Box::new(loop_condition_never_changes::LoopConditionNeverChanges::new()),
+        Box::new(nested_function::NestedFunction::new()),
+        Box::new(label_address::LabelAddress::new()),
+        Box::new(range_designator::RangeDesignator::new()),
+        Box::new(obsolete_header::ObsoleteHeader::new()),
+        Box::new(va_arg_promoted_type::VaArgPromotedType::new()),
+        Box::new(va_start_without_end::VaStartWithoutEnd::new()),
+        Box::new(va_start_not_last_parameter::VaStartNotLastParameter::new()),
+        Box::new(identical_case_bodies::IdenticalCaseBodies::new()),
+        Box::new(include_count::IncludeCount::new()),
+        Box::new(integer_cast_to_pointer::IntegerCastToPointer::new()),
+        Box::new(negative_to_unsigned::NegativeToUnsigned::new()),
     ]
 }
 
