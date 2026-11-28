@@ -14,6 +14,7 @@ use crate::syntax::{has_directive, in_macro_use, recovered};
 mod abs_argument_type;
 mod address_as_condition;
 mod alloca_call;
+mod allocation_of_zero_bytes;
 mod allocation_size_product;
 mod array_drops_terminator;
 mod array_parameter_with_size;
@@ -86,13 +87,16 @@ mod endif_comment_mismatch;
 mod enum_partly_initialized;
 mod enumerator_value_repeated;
 mod erased_before_free;
+mod errno_declared_by_hand;
 mod errno_not_cleared;
 mod expression_without_effect;
 mod extern_declaration_in_source;
 mod extern_in_block;
 mod fallthrough;
 mod feof_loop;
+mod fgets_result_ignored;
 mod file_length;
+mod fixed_temporary_path;
 mod floating_equality;
 mod floating_loop_counter;
 mod flush_input_stream;
@@ -122,6 +126,7 @@ mod impossible_mask_comparison;
 mod include_absolute_path;
 mod include_after_code;
 mod include_guard_defines_other_name;
+mod index_at_array_size;
 mod infinite_recursion;
 mod inline_without_storage_class;
 mod insecure_temporary_file;
@@ -151,6 +156,7 @@ mod macro_redefined;
 mod macro_repeats_side_effect;
 mod macro_statements_unwrapped;
 mod macro_trailing_semicolon;
+mod main_parameters_unusual;
 mod malloc_strlen;
 mod maybe_uninitialized_read;
 mod memset_character_zero;
@@ -182,6 +188,7 @@ mod odd_test_on_signed;
 mod old_style_definition;
 mod one_element_trailing_array;
 mod open_create_without_mode;
+mod outdated_tls_protocol;
 mod parameter_count;
 mod parameter_reassigned;
 mod parts;
@@ -193,6 +200,7 @@ mod printf_writes_count;
 mod putenv_local_buffer;
 mod qualified_return_type;
 mod realloc_same_pointer;
+mod realloc_to_zero;
 mod redundant_boolean_conditional;
 mod redundant_continue;
 mod redundant_return;
@@ -200,6 +208,7 @@ mod register_storage;
 mod release_mismatch;
 mod remainder_by_one;
 mod reserved_identifier;
+mod result_only_call_discarded;
 mod return_count;
 mod return_freed_pointer;
 mod return_local_address;
@@ -215,10 +224,13 @@ mod shell_command_from_variable;
 mod shift_into_sign_bit;
 mod shift_mixed_with_arithmetic;
 mod shift_range;
+mod short_asymmetric_key;
 mod signal_handler_unsafe_call;
 mod signed_one_bit_field;
 mod single_case_switch;
+mod size_of_larger_buffer;
 mod sizeof_array_parameter;
+mod sizeof_char_factor;
 mod sizeof_division_mismatch;
 mod sizeof_literal;
 mod sizeof_pointer_allocation;
@@ -234,6 +246,7 @@ mod stray_semicolon;
 mod stream_character_in_char;
 mod stream_not_closed;
 mod string_comparison;
+mod string_copy_overlaps;
 mod string_list_missing_comma;
 mod string_literal_pointer;
 mod string_literal_write;
@@ -244,6 +257,7 @@ mod strlen_offset_allocation;
 mod strncat_size;
 mod strncmp_short_length;
 mod strncpy_source_length;
+mod struct_compared_bytewise;
 mod struct_field_count;
 mod switch_body_not_block;
 mod switch_case_count;
@@ -257,10 +271,12 @@ mod todo_comment;
 mod trailing_whitespace;
 mod trigraph_in_string;
 mod typedef_hides_pointer;
+mod umask_zero;
 mod unbounded_sprintf;
 mod unbounded_string_copy;
 mod unbraced_body;
 mod unchecked_allocation_use;
+mod unchecked_null_result_used;
 mod unchecked_number_parse;
 mod undef_directive;
 mod uninitialized_const_local;
@@ -564,6 +580,22 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(array_parameter_with_size::ArrayParameterWithSize::new()),
         Box::new(deep_pointer_nesting::DeepPointerNesting::new()),
         Box::new(auto_storage_class::AutoStorageClass::new()),
+        Box::new(result_only_call_discarded::ResultOnlyCallDiscarded::new()),
+        Box::new(realloc_to_zero::ReallocToZero::new()),
+        Box::new(allocation_of_zero_bytes::AllocationOfZeroBytes::new()),
+        Box::new(errno_declared_by_hand::ErrnoDeclaredByHand::new()),
+        Box::new(main_parameters_unusual::MainParametersUnusual::new()),
+        Box::new(unchecked_null_result_used::UncheckedNullResultUsed::new()),
+        Box::new(umask_zero::UmaskZero::new()),
+        Box::new(outdated_tls_protocol::OutdatedTlsProtocol::new()),
+        Box::new(short_asymmetric_key::ShortAsymmetricKey::new()),
+        Box::new(fixed_temporary_path::FixedTemporaryPath::new()),
+        Box::new(struct_compared_bytewise::StructComparedBytewise::new()),
+        Box::new(string_copy_overlaps::StringCopyOverlaps::new()),
+        Box::new(index_at_array_size::IndexAtArraySize::new()),
+        Box::new(sizeof_char_factor::SizeofCharFactor::new()),
+        Box::new(fgets_result_ignored::FgetsResultIgnored::new()),
+        Box::new(size_of_larger_buffer::SizeOfLargerBuffer::new()),
     ]
 }
 
