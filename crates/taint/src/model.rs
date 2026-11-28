@@ -10,6 +10,7 @@
 //! ```text
 //! input-type   net/http.Request              # a parameter of this type carries input
 //! input-annotation RequestParam              # so does a parameter with this annotation
+//! input-global flask.request                # so does a module variable or superglobal
 //! source       os.Getenv                     # the result is input
 //! sink         os/exec.Command   arg0  command
 //! sink         fmt.Fprintf       args1 html  if:arg0=net/http.ResponseWriter
@@ -29,7 +30,9 @@
 //! A row may end in conditions on arguments, all of which must hold: `if:arg0=Type` when
 //! the argument has that type, `if:arg0:const=a,b` when it is one of those constant
 //! strings, `if:arg0:const-without=x` when it is a constant without `x`, and
-//! `if:arg0:verbs=s,v` when it is not a constant or a format string with one of the verbs.
+//! `if:arg0:verbs=s,v` when it is not a constant or a format string with one of the verbs,
+//! and `if:arg0:sql` when it is built from pieces of which a constant reads as SQL or, on a
+//! receiver of unknown type, any value other than such text.
 //!
 //! Positions are `arg0`, `arg1`, ..., `args` (every argument), `args1` (every argument from
 //! the second on), `receiver` and `return`. Kinds are listed in [`Kinds`].
@@ -54,9 +57,11 @@ impl Kinds {
     pub const LOG: Self = Self(1 << 8);
     pub const DESERIALIZE: Self = Self(1 << 9);
     pub const HEADER: Self = Self(1 << 10);
-    pub const ALL: Self = Self((1 << 11) - 1);
+    pub const CODE: Self = Self(1 << 11);
+    pub const NOSQL: Self = Self(1 << 12);
+    pub const ALL: Self = Self((1 << 13) - 1);
 
-    const NAMES: [(&'static str, Self); 11] = [
+    const NAMES: [(&'static str, Self); 13] = [
         ("sql", Self::SQL),
         ("command", Self::COMMAND),
         ("path", Self::PATH),
@@ -68,6 +73,8 @@ impl Kinds {
         ("log", Self::LOG),
         ("deserialize", Self::DESERIALIZE),
         ("header", Self::HEADER),
+        ("code", Self::CODE),
+        ("nosql", Self::NOSQL),
     ];
 
     #[must_use]
@@ -202,11 +209,17 @@ pub enum Condition {
     /// `if:arg0:verbs=s,v`: the argument is not a constant, or a format string with one of
     /// these verbs, such as `%s`.
     Verbs(u16, Vec<String>),
+    /// `if:arg0:sql`: the argument is text built from pieces of which a constant reads as
+    /// SQL, or, on a receiver of no known type, any value but other text.
+    Sql(u16),
 }
 
 impl Condition {
     fn parse(text: &str) -> Option<Self> {
         let rest = text.strip_prefix("if:arg")?;
+        if let Some(n) = rest.strip_suffix(":sql") {
+            return Some(Self::Sql(n.parse().ok()?));
+        }
         if let Some((n, list)) = rest.split_once(":const=") {
             return Some(Self::Const(n.parse().ok()?, list.split(',').map(str::to_owned).collect()));
         }
@@ -237,6 +250,7 @@ pub struct Models {
     by_prefix: Vec<u32>,
     input_types: Vec<String>,
     input_annotations: Vec<String>,
+    input_globals: Vec<String>,
 }
 
 /// A row that could not be read, with its line number, starting at one.
@@ -295,6 +309,10 @@ impl Models {
                 }
                 "input-annotation" if words.len() == 2 => {
                     self.input_annotations.push(words[1].to_owned());
+                    continue;
+                }
+                "input-global" if words.len() == 2 => {
+                    self.input_globals.push(words[1].to_owned());
                     continue;
                 }
                 _ => {}
@@ -396,6 +414,21 @@ impl Models {
     #[must_use]
     pub fn is_input_annotation(&self, name: &str) -> bool {
         self.input_annotations.iter().any(|t| t == name)
+    }
+
+    /// Whether a read of the global with this name, as [`Lang::static_key`] names it, is
+    /// input, as Flask's `request` or PHP's `$_GET` are.
+    ///
+    /// [`Lang::static_key`]: crate::Lang::static_key
+    #[must_use]
+    pub fn is_input_global(&self, name: &str) -> bool {
+        self.input_globals.iter().any(|t| t == name)
+    }
+
+    /// Whether any global is input.
+    #[must_use]
+    pub fn has_input_globals(&self) -> bool {
+        !self.input_globals.is_empty()
     }
 }
 

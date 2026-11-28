@@ -23,7 +23,7 @@ use tx0_ir::{
 };
 
 use crate::model::{Action, Condition, Kinds, Models, Pos, Row};
-use crate::record::{CallRec, FlowFn, Origin, SinkRec, Tok, UNKNOWN};
+use crate::record::{CallRec, FlowFn, NEED, Origin, PART, SinkRec, Tok, UNKNOWN};
 
 /// What the analysis needs from a language pack about one body.
 pub trait Lang {
@@ -182,6 +182,8 @@ struct Analysis<'a, L: Lang> {
     call_at: HashMap<u32, u16>,
     returns: Vec<Toks>,
     receiver_param: Option<ValueId>,
+    /// Loads of globals that are input, see [`Models::is_input_global`].
+    input_loads: Vec<ValueId>,
 }
 
 struct PendingCall {
@@ -223,8 +225,10 @@ pub fn analyze<L: Lang>(body: &Body, key: String, models: &Models, lang: &L) -> 
         call_at: HashMap::new(),
         returns: Vec::new(),
         receiver_param,
+        input_loads: Vec::new(),
     };
     a.infer_tags();
+    a.find_input_loads();
     a.find_guards();
     a.flow();
     a.finish(key)
@@ -293,7 +297,7 @@ impl<'a, L: Lang> Analysis<'a, L> {
         let mut rows = Vec::new();
         for key in &parts.keys {
             models.matching(key, parts.args.len(), &mut rows);
-            rows.retain(|r| r.conditions.iter().all(|c| self.holds(c, parts.args)));
+            rows.retain(|r| r.conditions.iter().all(|c| self.holds(c, parts.args, parts.ty.is_some())));
             if !rows.is_empty() {
                 break;
             }
@@ -301,7 +305,9 @@ impl<'a, L: Lang> Analysis<'a, L> {
         rows
     }
 
-    fn holds(&self, condition: &Condition, args: &[ValueId]) -> bool {
+    /// Whether a condition of a row holds for a call; `typed` says whether the type of
+    /// the receiver is known.
+    fn holds(&self, condition: &Condition, args: &[ValueId], typed: bool) -> bool {
         let constant = |i: u16| match args.get(usize::from(i)).and_then(|&a| self.body.constant(a)) {
             Some(Constant::Str(s)) => Some(String::from_utf8_lossy(s).into_owned()),
             _ => None,
@@ -317,6 +323,27 @@ impl<'a, L: Lang> Analysis<'a, L> {
             Condition::Verbs(i, verbs) => constant(*i).is_none_or(|s| {
                 verbs.iter().any(|v| s.contains(&format!("%{v}")) || s.contains(&format!("%+{v}")))
             }),
+            Condition::Sql(i) => {
+                let Some(&a) = args.get(usize::from(*i)) else { return false };
+                match self.body.def_inst(a) {
+                    Some(Inst::Op { op: OpKind::Add, .. }) => self.built_as_sql(a, 0),
+                    _ => match self.body.constant(a) {
+                        Some(Constant::Str(s)) => reads_as_sql(s),
+                        _ => !typed,
+                    },
+                }
+            }
+        }
+    }
+
+    /// Whether a string built with `+` has a constant piece, at any depth, that reads as
+    /// SQL.
+    fn built_as_sql(&self, v: ValueId, depth: u32) -> bool {
+        match self.body.def_inst(v) {
+            Some(Inst::Op { op: OpKind::Add, args, .. }) if depth < 8 => {
+                args.iter().any(|&p| self.built_as_sql(p, depth + 1))
+            }
+            _ => matches!(self.body.constant(v), Some(Constant::Str(s)) if reads_as_sql(s)),
         }
     }
 
@@ -333,6 +360,21 @@ impl<'a, L: Lang> Analysis<'a, L> {
             }
         }
         out
+    }
+
+    fn find_input_loads(&mut self) {
+        if !self.models.has_input_globals() {
+            return;
+        }
+        for (_, block) in self.sites() {
+            for inst in &block.insts {
+                if let Inst::Load { dst, place: Place::Global(sym) } = inst
+                    && self.models.is_input_global(&self.lang.static_key(self.body.symbol(*sym)))
+                {
+                    self.input_loads.push(*dst);
+                }
+            }
+        }
     }
 
     // Types.
@@ -472,7 +514,17 @@ impl<'a, L: Lang> Analysis<'a, L> {
         let mut found: Vec<(ValueId, u16)> = Vec::new();
         for (call, _) in self.calls() {
             let parts = self.parts(call);
-            for row in self.rows(&parts) {
+            let rows = self.rows(&parts);
+            // `is_safe_url(x)`, `validatePath(x)`: a check of the project or a library
+            // no model describes, named for what it checks.
+            if rows.is_empty() {
+                let name = parts.selector.or(parts.static_symbol).unwrap_or("");
+                let name = name.rsplit(['.', ':', '|', '\\', '/']).next().unwrap_or(name);
+                if checks_by_name(name) {
+                    found.extend(parts.args.iter().map(|&v| (v, Kinds::ALL.0)));
+                }
+            }
+            for row in rows {
                 match &row.action {
                     Action::Guard(pos, kinds) => {
                         found.extend(parts.values(*pos).into_iter().map(|v| (v, kinds.0)));
@@ -515,9 +567,47 @@ impl<'a, L: Lang> Analysis<'a, L> {
                 _ => {}
             }
         }
+        // `req.query.page` read again after its check is the same value.
+        if found.iter().any(|(v, _)| self.access_path(*v).is_some()) {
+            let mut same: HashMap<(ValueId, Vec<tx0_ir::Sym>), Vec<ValueId>> = HashMap::new();
+            for (_, block) in self.sites() {
+                for inst in &block.insts {
+                    if let Inst::Load { dst, place: Place::Field { .. } } = inst
+                        && let Some(path) = self.access_path(*dst)
+                    {
+                        same.entry(path).or_default().push(*dst);
+                    }
+                }
+            }
+            let more: Vec<(ValueId, u16)> = found
+                .iter()
+                .filter_map(|(v, k)| Some((same.get(&self.access_path(*v)?)?, *k)))
+                .flat_map(|(vs, k)| vs.iter().map(move |&w| (w, k)))
+                .collect();
+            found.extend(more);
+        }
         for (v, kinds) in found {
             self.guard(v, kinds, 0);
         }
+    }
+
+    /// A value read through fields from another, as the value it starts at and the fields:
+    /// `req.query.page` is `req` and `query`, `page`.
+    fn access_path(&self, v: ValueId) -> Option<(ValueId, Vec<tx0_ir::Sym>)> {
+        let mut fields = Vec::new();
+        let mut at = v;
+        while let Some(Inst::Load { place: Place::Field { base, field }, .. }) = self.body.def_inst(at) {
+            fields.push(*field);
+            at = *base;
+            if fields.len() > 4 {
+                return None;
+            }
+        }
+        if fields.is_empty() {
+            return None;
+        }
+        fields.reverse();
+        Some((at, fields))
     }
 
     // Flow.
@@ -543,9 +633,13 @@ impl<'a, L: Lang> Analysis<'a, L> {
         for (i, &v) in entry.iter().enumerate().take(self.body.params.len()) {
             let param = self.origin(Origin::Param(u16::try_from(i).unwrap_or(u16::MAX)), Span::default());
             let mut toks = vec![Tok { origin: param, removed: 0, feats: 0 }];
-            if self.lang.param(i).1 {
+            let (ty, input) = self.lang.param(i);
+            if input {
+                // A request object is input as a whole; a parameter that a framework fills
+                // from one, such as a query parameter, is already a part of it.
+                let whole = ty.is_some_and(|t| self.models.is_input_type(&t));
                 let input = self.origin(Origin::Input, self.body.value(v).span);
-                add(&mut toks, Tok { origin: input, removed: 0, feats: 0 });
+                add(&mut toks, Tok { origin: input, removed: 0, feats: if whole { 0 } else { PART } });
             }
             self.put(v, &toks);
         }
@@ -648,11 +742,7 @@ impl<'a, L: Lang> Analysis<'a, L> {
                     let site = 0x4000_0000 | u32::try_from(dst.index()).unwrap_or(0);
                     self.add_sink(site, kinds.0, name, args[1..].to_vec(), span);
                 }
-                let mut toks = Vec::new();
-                for (i, &a) in args.iter().enumerate() {
-                    let removed = if i > 0 { fixed } else { 0 };
-                    add_all(&mut toks, &marked(&self.get(a), removed, 0));
-                }
+                let toks = self.combined(matches!(op, OpKind::Add), args, fixed);
                 self.put(*dst, &toks)
             }
             Inst::Load { dst, place: Place::Field { base, field } } => {
@@ -660,14 +750,12 @@ impl<'a, L: Lang> Analysis<'a, L> {
                 if removed == Kinds::ALL.0 {
                     return false;
                 }
-                let toks = marked(&self.get(*base), removed, 0);
+                let toks = marked(&self.get(*base), removed, PART);
                 self.put(*dst, &toks)
             }
+            Inst::Load { dst, place: Place::Global(g) } => self.load_global(*dst, *g, span),
             Inst::Load { dst, place } => {
-                let toks = match place {
-                    Place::Global(g) => self.globals.get(g).cloned().unwrap_or_default(),
-                    _ => Self::place_root(place).map(|b| self.get(b)).unwrap_or_default(),
-                };
+                let toks = Self::place_root(place).map(|b| marked(&self.get(b), 0, PART)).unwrap_or_default();
                 self.put(*dst, &toks)
             }
             Inst::Store { place, value } => {
@@ -702,6 +790,37 @@ impl<'a, L: Lang> Analysis<'a, L> {
             }
             Inst::Call(call) => self.flow_call(call, span),
         }
+    }
+
+    /// A read of a global: what was stored in it, and input of its own if it is input.
+    fn load_global(&mut self, dst: ValueId, global: tx0_ir::Sym, span: Span) -> bool {
+        let mut toks = self.globals.get(&global).cloned().unwrap_or_default();
+        if self.input_loads.contains(&dst) {
+            let site = 0x2000_0000 | u32::try_from(dst.index()).unwrap_or(0);
+            let o = self.input_origin(site, span);
+            add(&mut toks, Tok { origin: o, removed: 0, feats: 0 });
+        }
+        self.put(dst, &toks)
+    }
+
+    /// What an operation passes on from its operands, of which all but the first are clean
+    /// for `fixed`. In a string built with `+`, what follows a path segment, as in
+    /// `base + "/users/" + id`, chooses neither the host nor where a redirect goes.
+    fn combined(&self, concat: bool, args: &[ValueId], fixed: u16) -> Toks {
+        let mut toks = Vec::new();
+        let mut later = 0;
+        for (i, &a) in args.iter().enumerate() {
+            let removed = if i > 0 { fixed | later } else { 0 };
+            add_all(&mut toks, &marked(&self.get(a), removed, 0));
+            if concat
+                && i > 0
+                && let Some(Constant::Str(s)) = self.body.constant(a)
+                && fixes_path(s)
+            {
+                later = Kinds::URL.0 | Kinds::REDIRECT.0;
+            }
+        }
+        toks
     }
 
     /// The kinds `v` makes safe at the start of a string if it is a constant, see
@@ -799,7 +918,7 @@ impl<'a, L: Lang> Analysis<'a, L> {
             match &row.action {
                 Action::Source => {
                     let o = self.input_origin(call.site, span);
-                    add(source.get_or_insert_with(Vec::new), Tok { origin: o, removed: 0, feats: 0 });
+                    add(source.get_or_insert_with(Vec::new), Tok { origin: o, removed: 0, feats: PART });
                 }
                 Action::Sink(pos, kinds) => {
                     let values = parts.values(*pos);
@@ -832,8 +951,9 @@ impl<'a, L: Lang> Analysis<'a, L> {
                     };
                     let mut toks = Vec::new();
                     for p in from {
+                        let part = if *p == Pos::Receiver { PART } else { 0 };
                         for v in parts.values(*p) {
-                            add_all(&mut toks, &marked(&self.get(v), fixed, 0));
+                            add_all(&mut toks, &marked(&self.get(v), fixed, part));
                         }
                     }
                     match to {
@@ -858,7 +978,15 @@ impl<'a, L: Lang> Analysis<'a, L> {
             // Nothing can be known of the callee: what goes in may come out.
             let mut toks = Vec::new();
             for v in parts.inputs() {
-                add_all(&mut toks, &marked(&self.get(v), 0, UNKNOWN));
+                let passed: Toks = self
+                    .get(v)
+                    .iter()
+                    .map(|t| {
+                        let need = if t.feats & PART == 0 { NEED } else { 0 };
+                        Tok { feats: t.feats | UNKNOWN | need, ..*t }
+                    })
+                    .collect();
+                add_all(&mut toks, &passed);
             }
             passed = Some(toks);
         }
@@ -1105,6 +1233,25 @@ pub fn fixed_kinds(s: &[u8]) -> u16 {
     }
 }
 
+/// Whether a piece of a string reads as SQL: it holds a keyword that starts or joins the
+/// clauses of a statement.
+fn reads_as_sql(s: &[u8]) -> bool {
+    const WORDS: [&str; 14] = [
+        "select ", "insert ", "update ", "delete ", "where ", "from ", "order by", "group by", "values",
+        "join ", " and ", " or ", "limit ", " set ",
+    ];
+    let lower = s.to_ascii_lowercase();
+    WORDS.iter().any(|w| lower.windows(w.len()).any(|x| x == w.as_bytes()))
+}
+
+/// Whether a constant in the middle of a string holds a path segment, a query or a
+/// fragment: `/users/`, `?id=`, `#top`.
+fn fixes_path(s: &[u8]) -> bool {
+    s.windows(2).any(|w| w[0] == b'/' && (w[1].is_ascii_alphanumeric() || w[1] == b'_'))
+        || s.contains(&b'?')
+        || s.contains(&b'#')
+}
+
 fn is_comparison(op: OpKind) -> bool {
     matches!(
         op,
@@ -1147,6 +1294,20 @@ fn escaped(s: &str) -> String {
     s.replace('\n', "\\n").replace('\r', "\\r")
 }
 
+/// Whether a function's name says that it checks its arguments: `is_safe_url`,
+/// `validatePath`, `isAllowedHost`, `sanitize_filename`. A value passed to one counts as
+/// checked, for every kind of sink.
+fn checks_by_name(name: &str) -> bool {
+    const WORDS: [&str; 9] =
+        ["safe", "valid", "allowed", "whitelist", "allowlist", "permitted", "sanitiz", "sanitis", "trusted"];
+    if name.len() < 4 || name.len() > 64 {
+        return false;
+    }
+    let lower = name.to_ascii_lowercase();
+    // `unsafe_*`, `invalidate`, `disallowed`: the opposite, or not a check.
+    !lower.contains("unsafe") && !lower.contains("invalidat") && WORDS.iter().any(|w| lower.contains(w))
+}
+
 /// A callee as messages show it: the last segment of a package path and the method,
 /// `exec.Command` for `os/exec.Command`.
 #[must_use]
@@ -1155,7 +1316,14 @@ pub fn display(key: &str) -> String {
     let (owner, method) = key.rsplit_once('.').unwrap_or(("", key));
     let owner = owner.rsplit('/').next().unwrap_or(owner);
     let method = if method == "<init>" { "new" } else { method };
-    if owner.is_empty() || owner == "*" { method.to_owned() } else { format!("{owner}.{method}") }
+    if method == "default" && !owner.is_empty() {
+        return owner.to_owned();
+    }
+    if owner.is_empty() || owner == "*" || owner == "builtins" || owner == "global" {
+        method.to_owned()
+    } else {
+        format!("{owner}.{method}")
+    }
 }
 
 /// Whether a value is defined as a parameter of the entry block.

@@ -33,6 +33,16 @@ pub struct Tok {
 /// The value passed through a call that neither a model nor a summary describes.
 pub const UNKNOWN: u8 = 1;
 
+/// The value is a part of what it was read from: a field, an element, or what a method of
+/// the libraries returns from its receiver. Input that a call no model describes passes on
+/// must be a part: the request itself handed to a helper of the project or a library is
+/// not taken as text of the attacker's choosing.
+pub const PART: u8 = 2;
+
+/// The value passed through a call that no model describes before it was a part, see
+/// [`PART`]: whatever input it carries must have been a part where it entered.
+pub const NEED: u8 = 4;
+
 /// A sink of the function and what reaches it.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct SinkRec {
@@ -75,7 +85,7 @@ pub struct FlowFn {
 }
 
 /// The version of the encoding, its first byte.
-pub const VERSION: u8 = 1;
+pub const VERSION: u8 = 2;
 
 struct Writer(Vec<u8>);
 

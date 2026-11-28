@@ -316,6 +316,7 @@ finds and why it is precise.
 | `tx0/python:implicit-concatenation` | recommended | warning | bug | two string literals on one line are joined into one item of a list or call |
 | `tx0/python:insecure-random` | recommended | warning | security, cwe-338 | a token, password or key is made with the predictable `random` module |
 | `tx0/python:isclose-without-abs-tol` | recommended | warning | bug | `math.isclose` compares with zero without `abs_tol`, so only exact zero passes |
+| `tx0/python:ldap-filter-from-request` | recommended | warning | security, cwe-90 | an LDAP search filter contains a value taken from an HTTP request without escaping |
 | `tx0/python:loop-else-without-break` | recommended | warning | bug | a loop has an `else` block but no `break`, so the block runs like code after the loop |
 | `tx0/python:loop-runs-once` | recommended | warning | bug | a loop's body always leaves the loop, so it runs at most once |
 | `tx0/python:loop-variable-closure` | recommended | warning | bug | a lambda stored in a loop reads the loop variable when called, not when made |
@@ -326,6 +327,7 @@ finds and why it is precise.
 | `tx0/python:naive-utc-datetime` | recommended | warning | bug | `datetime.utcnow` or `utcfromtimestamp` makes a UTC time without a time zone |
 | `tx0/python:nested-loop-reuses-variable` | recommended | warning | bug | an inner `for` loop assigns the variable of an outer one |
 | `tx0/python:nesting-depth` | recommended | warning | maintainability | control statements are nested deeper than the limit |
+| `tx0/python:open-redirect` | recommended | warning | security, cwe-601 | a handler redirects to a location taken from the request without a check |
 | `tx0/python:operator-raises-not-implemented` | recommended | warning | bug | an operator method raises `NotImplementedError` where returning `NotImplemented` lets the other operand try |
 | `tx0/python:os-system` | recommended | warning | security, cwe-78 | `os.system` or `os.popen` runs a command built at run time |
 | `tx0/python:pytest-yield-fixture` | recommended | warning | smell | a fixture is declared with `pytest.yield_fixture`, an alias that pytest deprecated and removed |
@@ -333,9 +335,16 @@ finds and why it is precise.
 | `tx0/python:regex-empty-alternative` | recommended | warning | bug | `||` or a `|` at either end of a pattern adds a choice that matches nothing at all |
 | `tx0/python:regex-empty-group` | recommended | warning | bug | a pattern has parentheses with nothing between them |
 | `tx0/python:removed-stdlib-api` | recommended | warning | bug | a module or function that the standard library removed in Python 3.11 to 3.13 is used |
+| `tx0/python:request-path-in-file-access` | recommended | warning | security, cwe-22 | a file is opened, written or resolved at a path taken from an HTTP request without a check |
+| `tx0/python:request-url-fetched` | recommended | warning | security, cwe-918 | a server connects to an address taken from an incoming request without a check |
+| `tx0/python:request-value-deserialized` | recommended | warning | security, cwe-502 | data taken from an HTTP request is deserialized into objects of classes it names |
+| `tx0/python:request-value-evaluated` | recommended | warning | security, cwe-94 | a value taken from an HTTP request is run as code or compiled as a template |
+| `tx0/python:request-value-in-command` | recommended | warning | security, cwe-78 | a process is started with a command taken from an HTTP request |
+| `tx0/python:request-value-in-page` | recommended | warning | security, cwe-79 | a value taken from an HTTP request is written into an HTML response without escaping |
 | `tx0/python:request-without-timeout` | recommended | warning | bug, cwe-400 | an HTTP request with `requests` has no timeout |
 | `tx0/python:silent-exception-handler` | recommended | warning | smell | an `except` clause for `Exception` or `BaseException` does nothing but `pass` |
 | `tx0/python:sql-formatting` | recommended | warning | security, cwe-89 | an SQL query is built by formatting values into its text |
+| `tx0/python:sql-query-from-request` | recommended | warning | security, cwe-89 | the text of an SQL query is built from a value taken from an HTTP request |
 | `tx0/python:ssh-unknown-host-accepted` | recommended | warning | security, cwe-295 | a `paramiko` SSH client accepts servers whose host key it does not know |
 | `tx0/python:subprocess-shell` | recommended | warning | security, cwe-78 | a command built at run time is run through the shell |
 | `tx0/python:tangled-function` | recommended | warning | maintainability | a function's branches and loops, weighted by how deep they nest, exceed the configured limit |
@@ -358,6 +367,7 @@ finds and why it is precise.
 | `tx0/python:weak-tls-version` | recommended | warning | security, cwe-326 | an SSL or early TLS version with known attacks is used |
 | `tx0/python:world-writable-mode` | recommended | warning | security, cwe-732 | a file's permissions let every user write it |
 | `tx0/python:write-only-private-field` | recommended | warning | smell | a class assigns a private attribute `self.__name` that nothing reads |
+| `tx0/python:xpath-from-request` | recommended | warning | security, cwe-643 | an XPath expression is built from a value taken from an HTTP request |
 | `tx0/python:yaml-unsafe-load` | recommended | warning | security, cwe-502 | YAML is read with a loader that can build any object |
 | `tx0/python:yield-without-finally` | recommended | warning | bug | a generator context manager's cleanup after `yield` is skipped when the block raises |
 | `tx0/python:ambiguous-name` | strict | warning | style | a variable, parameter, function or class is named `l`, `O` or `I` |
@@ -432,6 +442,7 @@ finds and why it is precise.
 | `tx0/python:regex-single-char-class` | strict | warning | style | brackets in a pattern wrap one letter or digit, which matches the same without them |
 | `tx0/python:regex-verbose-quantifier` | strict | warning | style | a quantifier of a regular expression is written in a longer form than needed, or does nothing |
 | `tx0/python:repeated-prefix-test` | strict | note | style | `startswith` or `endswith` is called several times on one value, joined with `or` |
+| `tx0/python:request-value-logged` | strict | warning | security, cwe-117 | a value taken from an HTTP request is written to a log as it is |
 | `tx0/python:shadowed-builtin` | strict | warning | smell | a variable hides a builtin of the same name |
 | `tx0/python:skip-without-reason` | strict | note | style | a test is skipped or marked as an expected failure without a reason |
 | `tx0/python:subprocess-run-unchecked` | strict | note | bug | `subprocess.run` is called without `check`, so a failing command goes unnoticed |
@@ -576,6 +587,7 @@ finds and why it is precise.
 | `tx0/ts:negated-equality-operand` | recommended | warning | bug | `!a === b` negates the left operand instead of the comparison |
 | `tx0/ts:nesting-depth` | recommended | warning | maintainability | control statements are nested deeper than the configured maximum |
 | `tx0/ts:nesting-weighted-complexity` | recommended | warning | maintainability | a function's branches, weighted by how deeply they are nested, add up to more than the configured maximum |
+| `tx0/ts:open-redirect` | recommended | warning | security, cwe-601 | a handler redirects to a location taken from the request without a check |
 | `tx0/ts:parameter-count` | recommended | warning | maintainability | a function takes more parameters than the configured maximum |
 | `tx0/ts:pattern-control-code` | recommended | warning | smell | a pattern matches a control code below U+0020 other than tab or a line break |
 | `tx0/ts:pointless-final-jump` | recommended | warning | smell | a `return` or `continue` at the end of its body changes nothing |
@@ -591,6 +603,12 @@ finds and why it is precise.
 | `tx0/ts:rename-to-same-name` | recommended | warning | style | an import, export or pattern spells out a rename whose target equals its source |
 | `tx0/ts:repeated-collection-element` | recommended | warning | smell | the initial values of a `Set` list the same literal twice |
 | `tx0/ts:repeated-type-member` | recommended | warning | smell | a union or intersection type lists the same type twice |
+| `tx0/ts:request-path-in-file-access` | recommended | warning | security, cwe-22 | a file is opened, written or resolved at a path taken from an HTTP request without a check |
+| `tx0/ts:request-url-fetched` | recommended | warning | security, cwe-918 | a server connects to an address taken from an incoming request without a check |
+| `tx0/ts:request-value-deserialized` | recommended | warning | security, cwe-502 | data taken from an HTTP request is deserialized into objects of classes it names |
+| `tx0/ts:request-value-evaluated` | recommended | warning | security, cwe-94 | a value taken from an HTTP request is run as code or compiled as a template |
+| `tx0/ts:request-value-in-command` | recommended | warning | security, cwe-78 | a process is started with a command taken from an HTTP request |
+| `tx0/ts:request-value-in-page` | recommended | warning | security, cwe-79 | a value taken from an HTTP request is written into an HTML response without escaping |
 | `tx0/ts:restricted-name-shadowed` | recommended | warning | smell | a declaration hides `undefined`, `NaN`, `Infinity`, `eval` or `arguments` |
 | `tx0/ts:sanitizer-bypass` | recommended | warning | security, cwe-79 | a computed value is marked as trusted, so Angular's sanitizer passes it through |
 | `tx0/ts:script-url` | recommended | warning | security, cwe-79 | a `javascript:` URL runs its text as code when it is followed |
@@ -598,6 +616,7 @@ finds and why it is precise.
 | `tx0/ts:set-lists-character-twice` | recommended | warning | smell | a `[...]` set in a pattern lists one character twice |
 | `tx0/ts:shell-command-string` | recommended | warning | security, cwe-78 | a command line built from values is run through a shell by `child_process` |
 | `tx0/ts:sparse-array` | recommended | warning | bug | an array literal has a hole between two elements |
+| `tx0/ts:sql-query-from-request` | recommended | warning | security, cwe-89 | the text of an SQL query is built from a value taken from an HTTP request |
 | `tx0/ts:sql-string-building` | recommended | warning | security, cwe-89 | an SQL statement is built from a template or concatenation with values |
 | `tx0/ts:state-write-without-render` | recommended | warning | bug | a class component writes `this.state` outside the constructor, which does not render |
 | `tx0/ts:tls-verification-disabled` | recommended | warning | security, cwe-295 | certificate verification of a TLS connection is turned off |
@@ -610,6 +629,7 @@ finds and why it is precise.
 | `tx0/ts:world-writable-mode` | recommended | warning | security, cwe-732 | a file mode lets any user of the machine modify the file |
 | `tx0/ts:wrapper-type-annotation` | recommended | warning | smell | a type is written as `String`, `Number` or another wrapper object instead of the primitive |
 | `tx0/ts:xml-external-entities` | recommended | warning | security, cwe-611 | an XML parser is configured to expand external entities |
+| `tx0/ts:xpath-from-request` | recommended | warning | security, cwe-643 | an XPath expression is built from a value taken from an HTTP request |
 | `tx0/ts:angle-bracket-assertion` | strict | warning | style | a type assertion is written `<T>value` instead of `value as T` |
 | `tx0/ts:anonymous-default-export` | strict | warning | style | the default export is a function or class without a name |
 | `tx0/ts:apply-for-spread` | strict | warning | style | `.apply` passes an array of arguments where spread syntax would |
@@ -691,6 +711,7 @@ finds and why it is precise.
 | `tx0/ts:redundant-computed-key` | strict | warning | style | a computed property name is a literal written in brackets |
 | `tx0/ts:redundant-escape` | strict | warning | style | a backslash escapes a character that means the same without it |
 | `tx0/ts:redundant-return-await` | strict | warning | style | `return await` outside a `try` waits for a promise the async function would return anyway |
+| `tx0/ts:request-value-logged` | strict | warning | security, cwe-117 | a value taken from an HTTP request is written to a log as it is |
 | `tx0/ts:require-in-module` | strict | warning | style | `require` loads a module in a file that uses `import` and `export` |
 | `tx0/ts:return-count` | strict | warning | maintainability | a function has more `return` statements than the configured maximum |
 | `tx0/ts:return-of-fresh-variable` | strict | warning | style | a value is stored in a variable only to be returned or thrown right after |

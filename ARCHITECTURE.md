@@ -68,7 +68,9 @@ positions and are stored in the file's summary. In the second, the rules compose
 records of a file with those of the functions its calls resolve to, in any file, and
 record each record they read; an edit that does not change what a function does with its
 inputs checks no other file again. Sources, sinks, sanitizers and propagators of
-libraries are data, in model files of each language pack.
+libraries are data, in model files of each language pack. A value passed through a call
+that nothing describes still counts, but only if it is a part of a request, such as a
+field or a parameter a framework filled, and not the request object itself.
 
 ## Not reading unchanged files
 

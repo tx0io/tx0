@@ -1,0 +1,292 @@
+mod common;
+
+use common::project_example;
+
+#[test]
+fn sql_query_from_request() {
+    project_example(
+        "sql-query-from-request",
+        &[
+            (
+                "app/views.py",
+                r#"
+import sqlite3
+
+from flask import Flask, request
+
+from .db import find_user, find_page
+
+app = Flask(__name__)
+
+
+@app.route("/users")
+def users():
+    name = request.args.get("name", "")
+    conn = sqlite3.connect("app.db")
+    conn.execute(f"SELECT * FROM users WHERE name = '{name}'")  # want "input reaches the text of an SQL query through `execute`"
+    conn.execute("SELECT * FROM users WHERE name = ?", (name,))
+    page = int(request.args.get("page", "1"))
+    conn.execute("SELECT * FROM users LIMIT 20 OFFSET %d" % page)
+    find_page(page)
+    return find_user(name)  # want "input reaches the text of an SQL query through `execute`"
+"#,
+            ),
+            (
+                "app/db.py",
+                r#"
+import sqlite3
+
+
+def query(name):
+    return "SELECT * FROM users WHERE name = '" + name + "'"
+
+
+def find_user(name):
+    cursor = sqlite3.connect("app.db").cursor()
+    return cursor.execute(query(name)).fetchall()
+
+
+def find_page(page):
+    cursor = sqlite3.connect("app.db").cursor()
+    return cursor.execute("SELECT * FROM users LIMIT 20 OFFSET " + str(page)).fetchall()
+"#,
+            ),
+        ],
+    );
+}
+
+#[test]
+fn request_value_in_command() {
+    project_example(
+        "request-value-in-command",
+        &[(
+            "shop/views.py",
+            r#"
+import os
+import shlex
+import subprocess
+
+from django.http import HttpResponse
+
+
+def ping(request):
+    host = request.GET["host"]
+    os.system("ping -c 1 " + host)  # want "input reaches a command through `os.system`"
+    subprocess.run("ping -c 1 " + shlex.quote(host), shell=True)
+    other = request.GET["other"]
+    if other in ("localhost", "example.org"):
+        subprocess.run(["ping", "-c", "1", other])
+    return HttpResponse("ok")
+"#,
+        )],
+    );
+}
+
+#[test]
+fn request_path_in_file_access() {
+    project_example(
+        "request-path-in-file-access",
+        &[(
+            "api/main.py",
+            r#"
+import os
+
+from fastapi import Depends, FastAPI
+
+app = FastAPI()
+
+
+def settings():
+    return {}
+
+
+@app.get("/files/{name}")
+def read(name: str, limit: int = 10, config=Depends(settings)):
+    with open(os.path.join("/srv/files", name)) as f:  # want "input reaches a file path through `open`"
+        data = f.read(limit)
+    with open(os.path.join("/srv/files", os.path.basename(name))) as f:
+        data = f.read()
+    with open(config["path"]) as f:
+        data = f.read()
+    return data
+"#,
+        )],
+    );
+}
+
+#[test]
+fn request_url_fetched() {
+    project_example(
+        "request-url-fetched",
+        &[(
+            "proxy.py",
+            r#"
+import requests
+from flask import request
+
+
+def fetch():
+    url = request.args["url"]
+    requests.get(url, timeout=5)  # want "input reaches the address of an outgoing connection through `requests.get`"
+    requests.get(f"https://api.example.org/items/{url}", timeout=5)
+"#,
+        )],
+    );
+}
+
+#[test]
+fn open_redirect() {
+    project_example(
+        "open-redirect",
+        &[(
+            "auth/views.py",
+            r#"
+from django.shortcuts import redirect
+from django.utils.http import url_has_allowed_host_and_scheme
+
+
+def login(request):
+    checked = request.GET.get("back", "/")
+    if url_has_allowed_host_and_scheme(checked, allowed_hosts=None):
+        return redirect(checked)
+    target = request.GET.get("next", "/")
+    return redirect(target)  # want "input reaches a redirect target through `django.shortcuts.redirect`"
+
+
+def logout(request):
+    return redirect("/accounts/" + request.GET.get("next", ""))
+"#,
+        )],
+    );
+}
+
+#[test]
+fn request_value_in_page() {
+    project_example(
+        "request-value-in-page",
+        &[(
+            "site/views.py",
+            r#"
+from django.http import HttpResponse
+from django.utils.html import escape
+
+
+def greet(request):
+    name = request.GET.get("name", "")
+    if request.method == "POST":
+        return HttpResponse("<p>Hello " + escape(name) + "</p>")
+    return HttpResponse("<p>Hello %s</p>" % name)  # want "input reaches an HTML response through `django.http.HttpResponse`"
+"#,
+        )],
+    );
+}
+
+#[test]
+fn ldap_filter_from_request() {
+    project_example(
+        "ldap-filter-from-request",
+        &[(
+            "directory.py",
+            r#"
+import ldap
+from flask import request
+from ldap.filter import escape_filter_chars
+
+
+def lookup():
+    conn = ldap.initialize("ldap://localhost")
+    user = request.form["user"]
+    conn.search_s("dc=example", ldap.SCOPE_SUBTREE, "(uid=" + user + ")")  # want "input reaches an LDAP filter through `search_s`"
+    conn.search_s("dc=example", ldap.SCOPE_SUBTREE, "(uid=" + escape_filter_chars(user) + ")")
+"#,
+        )],
+    );
+}
+
+#[test]
+fn xpath_from_request() {
+    project_example(
+        "xpath-from-request",
+        &[(
+            "catalog.py",
+            r#"
+from flask import request
+from lxml import etree
+
+
+def find():
+    tree = etree.parse("catalog.xml")
+    name = request.args.get("name")
+    return tree.xpath("//book[@title='" + name + "']")  # want "input reaches an XPath expression through `xpath`"
+"#,
+        )],
+    );
+}
+
+#[test]
+fn request_value_deserialized() {
+    project_example(
+        "request-value-deserialized",
+        &[(
+            "session.py",
+            r#"
+import base64
+import pickle
+
+import yaml
+from flask import request
+
+
+def restore():
+    data = base64.b64decode(request.cookies.get("state"))
+    state = pickle.loads(data)  # want "input reaches a deserializer through `pickle.loads`"
+    config = yaml.safe_load(request.data)
+    return state, config
+"#,
+        )],
+    );
+}
+
+#[test]
+fn request_value_evaluated() {
+    project_example(
+        "request-value-evaluated",
+        &[(
+            "calc.py",
+            r#"
+from flask import render_template_string, request
+
+
+def calc():
+    number = request.args.get("n", "1")
+    expression = request.args.get("q", "1")
+    if number.isdigit():
+        return str(eval(number))
+    return render_template_string("<p>" + expression + "</p>")  # want "input reaches code that is run through `flask.render_template_string`"
+"#,
+        )],
+    );
+}
+
+#[test]
+fn request_value_logged() {
+    project_example(
+        "request-value-logged",
+        &[(
+            "audit.py",
+            r#"
+import logging
+
+from flask import request
+
+log = logging.getLogger(__name__)
+
+
+def audit():
+    user = request.headers.get("X-User")
+    log.info("login by %s", user)  # want "input reaches a log line through `logging.Logger.info`"
+    log.info("login by %s", user.replace("\n", ""))
+"#,
+        )],
+    );
+}

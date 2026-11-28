@@ -1,0 +1,219 @@
+# Taint models of the JavaScript language, Node.js and common libraries.
+#
+# A module is named by its specifier (`child_process`, `fs/promises`); its default export,
+# when called, is `module.default`; functions of the environment are `global.name`.
+
+# Numbers and checks.
+sanitize     global.parseInt               all
+sanitize     global.parseFloat             all
+sanitize     global.Number                 all
+sanitize     global.Boolean                all
+sanitize     global.isNaN                  all
+sanitize     Number.parseInt               all
+sanitize     Number.parseFloat             all
+sanitize     Number.isInteger              all
+sanitize     Math.*                        all
+sanitize     global.encodeURIComponent     html,header,log,redirect,url,command,path,sql,xpath,code
+sanitize     global.encodeURI              html,header,log
+sanitize     global.escape                 html,header,log
+sanitize     *.toFixed                     all
+sanitize     *.getTime                     all
+clean        *.length
+clean        global.Date
+guard        *.includes                    arg0 all
+guard        *.has                         arg0 all
+guard        *.test                        arg0 all
+clean        *.indexOf
+clean        *.startsWith
+clean        *.endsWith
+propagate    global.String                 args -> return
+propagate    JSON.stringify                args -> return
+propagate    JSON.parse                    args -> return
+propagate    Object.assign                 args -> arg0
+propagate    Object.assign                 args -> return
+propagate    Object.keys                   args -> return
+propagate    Object.values                 args -> return
+propagate    Object.entries                args -> return
+propagate    Array.from                    args -> return
+propagate    Buffer.from                   args -> return
+propagate    *.push                        args -> receiver
+propagate    *.unshift                     args -> receiver
+
+# Code.
+sink         global.eval                   arg0 code
+sink         global.Function               args code
+sink         global.setTimeout             arg0 code
+sink         global.setInterval            arg0 code
+sink         vm.runInNewContext            arg0 code
+sink         vm.runInThisContext           arg0 code
+sink         vm.runInContext               arg0 code
+sink         vm.compileFunction            arg0 code
+sink         vm.Script                     arg0 code
+sink         vm2.VM.run                    arg0 code
+sink         *.$where                      arg0 code
+
+# Commands.
+sink         child_process.exec            arg0 command
+sink         child_process.execSync        arg0 command
+sink         child_process.spawn           arg0 command
+sink         child_process.spawnSync       arg0 command
+sink         child_process.execFile        arg0 command
+sink         child_process.execFileSync    arg0 command
+sink         child_process.fork            arg0 command
+sink         shelljs.exec                  arg0 command
+sink         execa.default                 arg0 command
+sink         execa.execa                   arg0 command
+sink         execa.execaCommand            arg0 command
+sink         execa.command                 arg0 command
+sanitize     shell-quote.quote             command
+sanitize     shell-escape.default          command
+sanitize     shescape.quote                command
+
+# Files.
+sink         fs.readFile                   arg0 path
+sink         fs.readFileSync               arg0 path
+sink         fs.writeFile                  arg0 path
+sink         fs.writeFileSync              arg0 path
+sink         fs.appendFile                 arg0 path
+sink         fs.appendFileSync             arg0 path
+sink         fs.createReadStream           arg0 path
+sink         fs.createWriteStream          arg0 path
+sink         fs.unlink                     arg0 path
+sink         fs.unlinkSync                 arg0 path
+sink         fs.rm                         arg0 path
+sink         fs.rmSync                     arg0 path
+sink         fs.readdir                    arg0 path
+sink         fs.readdirSync                arg0 path
+sink         fs.open                       arg0 path
+sink         fs.openSync                   arg0 path
+sink         fs.rename                     args path
+sink         fs.renameSync                 args path
+sink         fs.copyFile                   args path
+sink         fs.copyFileSync               args path
+sink         fs.promises.readFile          arg0 path
+sink         fs.promises.writeFile         arg0 path
+sink         fs.promises.appendFile        arg0 path
+sink         fs.promises.unlink            arg0 path
+sink         fs.promises.rm                arg0 path
+sink         fs.promises.readdir           arg0 path
+sink         fs.promises.open              arg0 path
+sink         fs/promises.readFile          arg0 path
+sink         fs/promises.writeFile         arg0 path
+sink         fs/promises.appendFile        arg0 path
+sink         fs/promises.unlink            arg0 path
+sink         fs/promises.rm                arg0 path
+sink         fs/promises.readdir           arg0 path
+sink         fs/promises.open              arg0 path
+sink         fs-extra.readFile             arg0 path
+sink         fs-extra.readFileSync         arg0 path
+sink         fs-extra.writeFile            arg0 path
+sink         fs-extra.outputFile           arg0 path
+sink         fs-extra.remove               arg0 path
+sink         fs-extra.readJson             arg0 path
+sink         fs-extra.createReadStream     arg0 path
+propagate    path.join                     args -> return
+propagate    path.resolve                  args -> return
+propagate    path.normalize                args -> return
+sanitize     path.basename                 path
+sanitize     path.extname                  all
+sanitize     sanitize-filename.default     path,command
+guard        *.isAbsolute                  arg0 path
+
+# Outgoing requests.
+sink         global.fetch                  arg0 url
+sink         node-fetch.default            arg0 url
+sink         axios.default                 arg0 url
+sink         axios.get                     arg0 url
+sink         axios.post                    arg0 url
+sink         axios.put                     arg0 url
+sink         axios.patch                   arg0 url
+sink         axios.delete                  arg0 url
+sink         axios.head                    arg0 url
+sink         got.default                   arg0 url
+sink         got.get                       arg0 url
+sink         got.post                      arg0 url
+sink         request.default               arg0 url
+sink         request.get                   arg0 url
+sink         request.post                  arg0 url
+sink         needle.get                    arg0 url
+sink         superagent.get                arg0 url
+sink         superagent.post               arg0 url
+sink         http.get                      arg0 url
+sink         http.request                  arg0 url
+sink         https.get                     arg0 url
+sink         https.request                 arg0 url
+sink         undici.request                arg0 url
+sink         undici.fetch                  arg0 url
+
+# SQL. The text of a query is its first argument; values passed apart are fine.
+sink         *.query                       arg0 sql  if:arg0:sql
+sink         *.raw                         arg0 sql
+sink         *.whereRaw                    arg0 sql
+sink         *.orWhereRaw                  arg0 sql
+sink         *.havingRaw                   arg0 sql
+sink         *.orderByRaw                  arg0 sql
+sink         *.joinRaw                     arg0 sql
+sink         *.selectRaw                   arg0 sql
+sink         *.groupByRaw                  arg0 sql
+sink         *.$queryRawUnsafe             arg0 sql
+sink         *.$executeRawUnsafe           arg0 sql
+sink         *.unsafe                      arg0 sql
+sanitize     mysql.escape                  sql
+sanitize     mysql2.escape                 sql
+sanitize     sqlstring.escape              sql
+sanitize     pg-format.default             sql
+sanitize     *.escape                      sql,html
+sanitize     *.escapeId                    sql
+
+# HTML.
+sanitize     escape-html.default           html
+sanitize     he.encode                     html
+sanitize     he.escape                     html
+sanitize     validator.escape              html
+sanitize     xss.default                   html
+sanitize     xss.filterXSS                 html
+sanitize     sanitize-html.default         html
+sanitize     dompurify.sanitize            html
+sanitize     isomorphic-dompurify.sanitize html
+sanitize     *.sanitize                    html
+sanitize     lodash.escape                 html
+sanitize     entities.encode               html
+sanitize     entities.encodeHTML           html
+guard        validator.*                   arg0 all
+
+# Deserialization of functions.
+sink         node-serialize.unserialize    arg0 deserialize
+sink         serialize-to-js.deserialize   arg0 deserialize
+sink         funcster.deepDeserialize      arg0 deserialize
+
+# XPath.
+sink         xpath.select                  arg0 xpath
+sink         xpath.select1                 arg0 xpath
+sink         xpath.evaluate                arg0 xpath
+sink         xpath.parse                   arg0 xpath
+
+# Logs.
+sink         console.log                   args log
+sink         console.info                  args log
+sink         console.warn                  args log
+sink         console.error                 args log
+sink         console.debug                 args log
+
+# Database lookups: a record found by a key from the request is not text the request
+# chose.
+clean        *.findOne
+clean        *.findOneBy
+clean        *.findOneOrFail
+clean        *.findByPk
+clean        *.findById
+clean        *.findAll
+clean        *.findAndCountAll
+clean        *.findOrCreate
+clean        *.findUnique
+clean        *.findUniqueOrThrow
+clean        *.findFirst
+clean        *.findFirstOrThrow
+clean        *.findMany
+clean        *.findBy
+clean        *.count
+clean        *.exists
