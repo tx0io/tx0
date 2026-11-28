@@ -1,0 +1,16 @@
+[package]
+name = "tx0-net"
+description = "A small HTTP/1.1 client over TLS, and the hashes and signatures of tx0 reports."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+ring.workspace = true
+rustls.workspace = true
+webpki-roots.workspace = true
+
+[lints]
+workspace = true

@@ -15,6 +15,7 @@ use tx0_check::{Checker, Progress, Report, Request};
 use tx0_config::{Config, ParamValue, Reason, Tier, resolve_rule};
 use tx0_diagnostics::suppress::Baseline;
 use tx0_diagnostics::{Finding, IdError, Position, Positions, finding_ids};
+use tx0_fingerprint::Fingerprint;
 use tx0_json::Value;
 use tx0_rule::FileReport;
 use tx0_store::{Cache, Config as StoreConfig};
@@ -127,6 +128,9 @@ pub(crate) struct Tree<'a> {
     pub(crate) config: Config,
     pub(crate) checker: &'a Checker,
     pub(crate) context: &'a Context,
+    /// `b3:` and a fingerprint of `tx0.toml` and the tier in force: reports made with
+    /// different digests may come from different rules and settings.
+    pub(crate) config_digest: String,
     /// Opened when first needed: a check whose answer is known needs no cache.
     cache: OnceLock<Option<Cache>>,
     /// Where checks count the files they are done with, for a line of progress.
@@ -155,14 +159,26 @@ impl<'a> Tree<'a> {
         context: &'a Context,
         tier: Option<Tier>,
     ) -> Result<Self, Error> {
-        let mut config = load_config(root, checker)?;
+        let (mut config, text) = read_config(root, checker)?;
         if let Some(tier) = tier {
             config.tier = tier;
             config.tier_at = None;
         }
+        let digest = Fingerprint::of_bytes(
+            "tx0 config digest v1",
+            format!("{}\n{text}", config.tier.as_str()).as_bytes(),
+        );
         let cache = OnceLock::new();
         let _ = cache.set(None);
-        Ok(Self { root: root.to_owned(), config, checker, context, cache, progress: None })
+        Ok(Self {
+            root: root.to_owned(),
+            config,
+            checker,
+            context,
+            config_digest: format!("b3:{}", digest.to_hex()),
+            cache,
+            progress: None,
+        })
     }
 
     /// The cache, when this process can use it.
@@ -296,6 +312,7 @@ impl<'a> Tree<'a> {
         all: &[tx0_index::Entry],
         scope: &[String],
     ) -> Result<Checked, Error> {
+        let entries = all;
         let progress = self.progress.as_deref();
         let mut report =
             timed(self.context, "check", || self.checker.check_with(&self.request(files), progress))
@@ -323,7 +340,16 @@ impl<'a> Tree<'a> {
             tx0_diagnostics::sort_findings(&mut all);
             all
         });
-        Ok(self.checked(report, all, scope.to_vec()))
+        // The files a check of the whole tree saw, for telling later whether its findings are
+        // still current.
+        let tree = scope.is_empty().then(|| {
+            timed(self.context, "tree root", || {
+                tx0_index::Tree::from_sorted(entries.iter().map(|e| (e.path.as_str(), e.content))).root()
+            })
+        });
+        let mut checked = self.checked(report, all, scope.to_vec());
+        checked.tree = tree.map(|root| (root, entries.len()));
+        Ok(checked)
     }
 
     /// What a check produced, with ids and the positions its findings use. `all` holds the
@@ -332,7 +358,17 @@ impl<'a> Tree<'a> {
         let ids = timed(self.context, "finding ids", || finding_ids(&all));
         let (positions, changed) =
             timed(self.context, "find positions", || find_positions(&self.root, &all, &report.contents));
-        Checked { report, all, ids, root: self.root.clone(), positions, changed, scope, since: None }
+        Checked {
+            report,
+            all,
+            ids,
+            root: self.root.clone(),
+            positions,
+            changed,
+            scope,
+            since: None,
+            tree: None,
+        }
     }
 
     /// Checks `text` as the content of `path`, through the cache.
@@ -510,6 +546,9 @@ pub(crate) struct Checked {
     /// With `--since` or `--changed`, the changed files, which alone were checked, and what
     /// they were at the revision.
     pub(crate) since: Option<Base>,
+    /// The root fingerprint and file count of the index that was checked, when the check
+    /// covered the whole of it.
+    pub(crate) tree: Option<(Fingerprint, usize)>,
 }
 
 impl Checked {
@@ -568,6 +607,7 @@ impl Checked {
 pub(crate) fn run(
     target: &Target,
     options: &Options,
+    push: Option<&crate::remote::PushOptions>,
     context: &Context,
     out: &mut dyn Write,
 ) -> Result<(), Error> {
@@ -580,7 +620,7 @@ pub(crate) fn run(
     // A report drawn for a terminal depends on its size and colors: it is not kept.
     let rich = human && console.rich();
     // `--no-cache` asks for every file to be analysed again, so no report is taken either.
-    let reused = options.since.is_none() && !options.delta && !rich && !context.no_cache;
+    let reused = options.since.is_none() && !options.delta && !rich && !context.no_cache && push.is_none();
     let files = if reused { Some(tree.files(&target.scope)?) } else { None };
     let key = files.as_ref().and_then(|files| {
         // Duplicated code within the scope depends on every file of the tree.
@@ -631,6 +671,20 @@ pub(crate) fn run(
             return Err(Error::Io(PathBuf::from("<output>"), error));
         }
     }
+    if let Some(push) = push {
+        // What the push says goes to standard error, so the report stays parseable. The rule
+        // tier of --tier is the check's; the push sends the findings of the configured tier.
+        out.flush().map_err(|e| Error::Io(PathBuf::from("<output>"), e))?;
+        let mut log = std::io::stderr().lock();
+        if options.tier.is_some() || !target.scope.is_empty() {
+            // The cache is held by one tree at a time.
+            drop(tree);
+            let whole = Target { root: target.root.clone(), scope: Vec::new() };
+            crate::remote::push(&whole, push, context, &mut log)?;
+        } else {
+            crate::remote::push_checked(&tree, &checked, push, &mut log)?;
+        }
+    }
     if outcome.summary.passed() { Ok(()) } else { Err(Error::Gate(outcome.summary.gate.unwrap_or_default())) }
 }
 
@@ -669,17 +723,24 @@ pub(crate) fn baseline(
 }
 
 pub(crate) fn load_config(root: &Path, checker: &Checker) -> Result<Config, Error> {
+    read_config(root, checker).map(|(config, _)| config)
+}
+
+/// The configuration of `root` and the text it was read from, empty without `tx0.toml`.
+fn read_config(root: &Path, checker: &Checker) -> Result<(Config, String), Error> {
     let path = root.join(CONFIG_FILE);
     let text = match fs::read_to_string(&path) {
         Ok(text) => text,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Config::default()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            return Ok((Config::default(), String::new()));
+        }
         Err(error) => return Err(Error::Io(path, error)),
     };
     let config = Config::parse(&text)
         .map_err(|errors| Error::Config(path.clone(), errors.iter().map(ToString::to_string).collect()))?;
     let problems = config.check(checker.catalog());
     if problems.is_empty() {
-        Ok(config)
+        Ok((config, text))
     } else {
         Err(Error::Config(path, problems.iter().map(ToString::to_string).collect()))
     }
