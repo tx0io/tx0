@@ -90,6 +90,21 @@ impl<'a> Tree<'a> {
             .map_err(|e| Error::Io(self.root.clone(), e))?;
         report.findings.extend(crate::quality::duplicate_findings(self, index.entries(), scope)?);
         tx0_diagnostics::sort_findings(&mut report.findings);
+        if self.context.timings && report.second_phase.files > 0 {
+            let s = report.second_phase;
+            eprintln!(
+                "second phase: {} files, {} types, {} KiB; summaries {} extracted, {} cached, {} parsed again; \
+                 {} files checked, {} reused",
+                s.files,
+                s.types,
+                s.bytes / 1024,
+                s.extracted,
+                s.cached,
+                s.reparsed,
+                s.rechecked,
+                s.reused
+            );
+        }
         self.sync();
         let mut all = report.findings.clone();
         all.extend(report.problems.iter().cloned());

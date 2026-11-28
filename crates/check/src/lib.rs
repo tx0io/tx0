@@ -25,6 +25,9 @@ use tx0_rule::{Analysis, FileReport, LanguagePack, Rule, analyze_in, finish};
 use tx0_store::SegmentStore;
 
 mod encode;
+mod project;
+
+pub use project::SecondPhase;
 #[cfg(test)]
 mod tests;
 
@@ -41,6 +44,8 @@ pub struct Checker {
     /// Analyses of this process, by cache key. A long-running server checks the same files
     /// again and again; this spares it reading and decoding them from the store each time.
     memory: Mutex<HashMap<Fingerprint, Analysis>>,
+    /// Summaries and outcomes of the second phase, see [`project`].
+    project: project::Memory,
 }
 
 /// The rules of a pack that run on a file, by their position in the pack, with their
@@ -95,6 +100,8 @@ pub struct Report {
     /// For each checked file, the fingerprint of the content its findings were made from.
     /// The file may have changed since; spans apply only to a text with this fingerprint.
     pub contents: BTreeMap<String, Fingerprint>,
+    /// What the second phase did.
+    pub second_phase: SecondPhase,
 }
 
 struct FileOutcome {
@@ -104,6 +111,8 @@ struct FileOutcome {
     analysis: Option<Analysis>,
     /// The fingerprint of the content that was analysed.
     content: Fingerprint,
+    /// For files of packs with rules of the second phase.
+    project: Option<project::Input>,
 }
 
 impl Checker {
@@ -132,7 +141,14 @@ impl Checker {
                 own
             })
             .collect();
-        Self { packs, rule_index, catalog, pack_catalogs, memory: Mutex::new(HashMap::new()) }
+        Self {
+            packs,
+            rule_index,
+            catalog,
+            pack_catalogs,
+            memory: Mutex::new(HashMap::new()),
+            project: project::Memory::default(),
+        }
     }
 
     #[must_use]
@@ -184,6 +200,15 @@ impl Checker {
         outcomes.sort_by_key(|(i, _)| *i);
 
         let mut report = Report::default();
+        let mut second: Vec<project::File<'_>> = outcomes
+            .iter_mut()
+            .filter_map(|(_, o)| {
+                let input = o.project.as_ref()?;
+                Some(project::File { path: &o.path, input, analysis: o.analysis.as_mut()? })
+            })
+            .collect();
+        report.second_phase = project::run(self, request, &mut second);
+        drop(second);
         for (_, outcome) in outcomes {
             if outcome.unreadable {
                 report.unreadable.push(outcome.path);
@@ -288,6 +313,22 @@ impl Checker {
         }
         let facts = projects.facts(request.root, &entry.path, &rules);
         let key = cache_key(request, pack, &entry.path, entry.content, selection.key, &facts);
+        let pack_index = self.packs.iter().position(|p| std::ptr::eq(p, pack)).unwrap_or(0);
+        let input = |summary| {
+            pack.summarize.map(|_| project::Input {
+                pack: pack_index,
+                content: entry.content,
+                summary,
+                rules: rules
+                    .iter()
+                    .filter(|(r, _)| r.project().is_some())
+                    .filter_map(|(r, e)| {
+                        let index = pack.rules.iter().position(|x| std::ptr::eq(x.info(), r.info()))?;
+                        Some((index, (*e).clone()))
+                    })
+                    .collect(),
+            })
+        };
         if let Some(analysis) = self.cached(request, key) {
             return Ok(Some(FileOutcome {
                 path: entry.path.clone(),
@@ -295,6 +336,7 @@ impl Checker {
                 unreadable: false,
                 analysis: Some(analysis),
                 content: entry.content,
+                project: input(None),
             }));
         }
         let bytes = match fs::read(request.root.join(&entry.path)) {
@@ -313,6 +355,7 @@ impl Checker {
                 unreadable: true,
                 analysis: None,
                 content,
+                project: None,
             }));
         };
         let key = if content == entry.content {
@@ -321,19 +364,26 @@ impl Checker {
             cache_key(request, pack, &entry.path, content, selection.key, &facts)
         };
         // The measures of the file come from the same parse and are cached beside the analysis.
-        let (analysis, measures) = analyze_guarded_measured(pack, &rules, &entry.path, &text, &facts);
+        let (analysis, measures, summary) = analyze_guarded_full(pack, &rules, &entry.path, &text, &facts);
         self.store(request, key, &analysis);
         if let (Some(cache), Some(measures)) = (request.cache, measures) {
             for (key, bytes) in tx0_metrics::cache::entries(pack.language, &content, &measures) {
                 let _ = cache.insert(key, &bytes);
             }
         }
+        let summary = summary.map(|s| {
+            let s = std::sync::Arc::new(s);
+            let summary_key = project::summary_key(request, pack, &entry.path, entry.content);
+            project::remember_summary(self, request, summary_key, &s);
+            s
+        });
         Ok(Some(FileOutcome {
             path: entry.path.clone(),
             cached: false,
             unreadable: false,
             analysis: Some(analysis),
             content,
+            project: input(summary),
         }))
     }
 }
@@ -368,23 +418,26 @@ fn analyze_guarded(
     )
 }
 
-/// [`analyze_guarded`], with the measures of the file from the same parse.
-fn analyze_guarded_measured(
+/// [`analyze_guarded`], with the measures and the summary of the file from the same parse.
+fn analyze_guarded_full(
     pack: &LanguagePack,
     rules: &[(&dyn Rule, &Effective)],
     path: &str,
     text: &str,
     facts: &[Option<String>],
-) -> (Analysis, Option<tx0_metrics::FileMeasures>) {
-    panic::catch_unwind(AssertUnwindSafe(|| tx0_rule::analyze_measured(pack, rules, path, text, facts)))
-        .unwrap_or_else(|payload| {
-            let failed = Analysis {
-                findings: vec![tx0_rule::failure(path, "the analysis", &*payload)],
-                lines: vec![0],
-                ..Analysis::default()
-            };
-            (failed, None)
-        })
+) -> (Analysis, Option<tx0_metrics::FileMeasures>, Option<tx0_project::Summary>) {
+    panic::catch_unwind(AssertUnwindSafe(|| {
+        let full = tx0_rule::analyze_full(pack, rules, path, text, facts);
+        (full.analysis, full.measures, full.summary)
+    }))
+    .unwrap_or_else(|payload| {
+        let failed = Analysis {
+            findings: vec![tx0_rule::failure(path, "the analysis", &*payload)],
+            lines: vec![0],
+            ..Analysis::default()
+        };
+        (failed, None, None)
+    })
 }
 
 /// The fingerprint of a file's content, as the index takes it.

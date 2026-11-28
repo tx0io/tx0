@@ -21,6 +21,7 @@ mod jsx;
 mod regex;
 mod rules;
 pub mod scope;
+mod summary;
 mod syntax;
 
 pub use rules::all as rules;
@@ -41,7 +42,17 @@ pub fn pack(dialect: Dialect) -> LanguagePack {
             (true, false) => (&tx0_ts::TYPESCRIPT, &["ts", "mts", "cts"], parse_typescript),
             (true, true) => (&tx0_ts::TSX, &["tsx"], parse_tsx),
         };
-    LanguagePack { language, extensions, parse, symbol, comment_body, skips, generated, rules: rules::all() }
+    LanguagePack {
+        language,
+        extensions,
+        parse,
+        symbol,
+        comment_body,
+        skips,
+        generated,
+        rules: rules::all(),
+        summarize: Some(summary::summarize),
+    }
 }
 
 type Parse = fn(&[u8]) -> SyntaxTree;

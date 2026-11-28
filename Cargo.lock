@@ -136,12 +136,16 @@ dependencies = [
  "tx0-go",
  "tx0-go-rules",
  "tx0-index",
+ "tx0-java-rules",
  "tx0-json",
  "tx0-metrics",
+ "tx0-project",
  "tx0-rule",
  "tx0-store",
  "tx0-syntax",
  "tx0-testkit",
+ "tx0-ts",
+ "tx0-ts-rules",
 ]
 
 [[package]]
@@ -249,6 +253,7 @@ dependencies = [
  "tx0-diagnostics",
  "tx0-ir",
  "tx0-java",
+ "tx0-project",
  "tx0-rule",
  "tx0-syntax",
  "tx0-testkit",
@@ -274,6 +279,16 @@ dependencies = [
  "tx0-testkit",
  "tx0-ts",
  "tx0-ts-rules",
+]
+
+[[package]]
+name = "tx0-project"
+version = "0.0.0"
+dependencies = [
+ "tx0-config",
+ "tx0-diagnostics",
+ "tx0-fingerprint",
+ "tx0-testkit",
 ]
 
 [[package]]
@@ -349,6 +364,7 @@ dependencies = [
  "tx0-fingerprint",
  "tx0-go",
  "tx0-metrics",
+ "tx0-project",
  "tx0-syntax",
 ]
 
@@ -373,6 +389,13 @@ name = "tx0-sys"
 version = "0.0.0"
 dependencies = [
  "tx0-testkit",
+]
+
+[[package]]
+name = "tx0-taint"
+version = "0.0.0"
+dependencies = [
+ "tx0-ir",
 ]
 
 [[package]]
@@ -402,6 +425,7 @@ version = "0.0.0"
 dependencies = [
  "tx0-config",
  "tx0-diagnostics",
+ "tx0-project",
  "tx0-rule",
  "tx0-syntax",
  "tx0-ts",

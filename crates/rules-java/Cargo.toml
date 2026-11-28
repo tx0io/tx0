@@ -13,6 +13,7 @@ tx0-dataflow.workspace = true
 tx0-diagnostics.workspace = true
 tx0-ir.workspace = true
 tx0-java.workspace = true
+tx0-project.workspace = true
 tx0-rule.workspace = true
 tx0-syntax.workspace = true
 

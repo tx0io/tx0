@@ -20,6 +20,7 @@ use tx0_diagnostics::{
     Applicability, Edit, Finding, Fix, IdentityParts, Label, LineIndex, Severity, Span, identity,
 };
 use tx0_fingerprint::Fingerprint;
+use tx0_project::{ProjectRule, Summary};
 use tx0_syntax::{Language, NodeId, SyntaxKind, SyntaxNode, SyntaxTree, TriviaClass};
 
 /// A check that looks at one file at a time.
@@ -29,6 +30,13 @@ pub trait Rule: Send + Sync {
     /// Reports findings through `cx`. A rule must depend only on what `cx` gives it, so
     /// that its findings can be cached by the fingerprints of its inputs.
     fn check(&self, cx: &mut Context<'_>);
+
+    /// A rule that needs the declarations of other files runs in a second phase, after the
+    /// summaries of all files exist, and gives itself here; its `check` then does nothing.
+    /// See [`tx0_project`].
+    fn project(&self) -> Option<&dyn ProjectRule> {
+        None
+    }
 
     /// The project file whose fact the rule reads through [`Context::project`], if any.
     fn project_file(&self) -> Option<ProjectFile> {
@@ -49,6 +57,11 @@ pub struct ProjectFile {
     pub fact: fn(&str) -> String,
 }
 
+/// Extracts the summary of a file for the second phase. It is given a context like a rule's,
+/// so that it can share the facts the rules of the first phase computed for the file, such
+/// as what its names refer to; it must not report anything.
+pub type Summarize = fn(&Context<'_>) -> Summary;
+
 /// Parsing and the rules of one language.
 pub struct LanguagePack {
     pub language: &'static Language,
@@ -66,6 +79,9 @@ pub struct LanguagePack {
     /// so generated files are not checked.
     pub generated: fn(&str) -> bool,
     pub rules: Vec<Box<dyn Rule>>,
+    /// Extracts what the file declares for the rules of the second phase, if the pack has
+    /// any.
+    pub summarize: Option<Summarize>,
 }
 
 impl std::fmt::Debug for LanguagePack {
@@ -137,6 +153,12 @@ impl<'a> Context<'a> {
     #[must_use]
     pub fn project(&self) -> Option<&'a str> {
         self.project
+    }
+
+    /// The symbol around a node, as the pack names it for findings.
+    #[must_use]
+    pub fn symbol(&self, node: SyntaxNode<'_>) -> String {
+        (self.pack.symbol)(node)
     }
 
     /// The source text of a node.
@@ -371,25 +393,84 @@ pub fn analyze_in(
         return Analysis::default();
     }
     let tree = (pack.parse)(text.as_bytes());
-    analyze_tree(pack, rules, path, text, &tree, projects)
+    analyze_tree(pack, rules, path, text, &tree, projects, false).0
 }
 
-/// [`analyze_in`], and the measures of the file from the same syntax tree. Generated files
-/// have no measures.
+/// What [`analyze_full`] gives for a file.
+#[derive(Debug, Default)]
+pub struct FullAnalysis {
+    pub analysis: Analysis,
+    /// The measures of the file. Generated files have none.
+    pub measures: Option<tx0_metrics::FileMeasures>,
+    /// The summary of the file for the second phase, if the pack extracts summaries.
+    pub summary: Option<Summary>,
+}
+
+/// [`analyze_in`], the measures of the file and its summary for the second phase, from the
+/// same syntax tree and the facts the rules computed. A generated file has neither findings,
+/// measures nor a summary.
 #[must_use]
-pub fn analyze_measured(
+pub fn analyze_full(
     pack: &LanguagePack,
     rules: &[(&dyn Rule, &Effective)],
     path: &str,
     text: &str,
     projects: &[Option<String>],
-) -> (Analysis, Option<tx0_metrics::FileMeasures>) {
+) -> FullAnalysis {
     if (pack.generated)(text) {
-        return (Analysis::default(), None);
+        return FullAnalysis::default();
     }
     let tree = (pack.parse)(text.as_bytes());
     let measures = tx0_metrics::measure(&tree, &pack.symbol);
-    (analyze_tree(pack, rules, path, text, &tree, projects), Some(measures))
+    let (analysis, summary) = analyze_tree(pack, rules, path, text, &tree, projects, true);
+    FullAnalysis { analysis, measures: Some(measures), summary }
+}
+
+/// Only the summary of a file, for when its analysis is cached and its summary is not.
+#[must_use]
+pub fn summarize(pack: &LanguagePack, path: &str, text: &str) -> Option<Summary> {
+    pack.summarize?;
+    if (pack.generated)(text) {
+        return None;
+    }
+    let tree = (pack.parse)(text.as_bytes());
+    let facts = Facts::default();
+    summary_of(pack, path, text, &tree, &facts)
+}
+
+fn summary_of(
+    pack: &LanguagePack,
+    path: &str,
+    text: &str,
+    tree: &SyntaxTree,
+    facts: &Facts,
+) -> Option<Summary> {
+    static INFO: std::sync::OnceLock<RuleInfo> = std::sync::OnceLock::new();
+    let summarize = pack.summarize?;
+    let info = INFO.get_or_init(|| RuleInfo {
+        id: "tx0/core:summary".to_owned(),
+        tier: tx0_config::Tier::Strict,
+        level: Level::Off,
+        tags: Vec::new(),
+        params: Vec::new(),
+        summary: String::new(),
+        version: 1,
+    });
+    let params = BTreeMap::new();
+    let cx = Context {
+        path,
+        text,
+        tree,
+        pack,
+        rule: info,
+        severity: Severity::Note,
+        params: &params,
+        findings: Vec::new(),
+        occurrences: BTreeMap::new(),
+        facts,
+        project: None,
+    };
+    Some(summarize(&cx))
 }
 
 fn analyze_tree(
@@ -399,7 +480,8 @@ fn analyze_tree(
     text: &str,
     tree: &SyntaxTree,
     projects: &[Option<String>],
-) -> Analysis {
+    with_summary: bool,
+) -> (Analysis, Option<Summary>) {
     let facts = Facts::default();
     let mut findings = Vec::new();
     for (i, (rule, effective)) in rules.iter().enumerate() {
@@ -409,6 +491,9 @@ fn analyze_tree(
             Level::Warning => Severity::Warning,
             Level::Error => Severity::Error,
         };
+        if rule.project().is_some() {
+            continue;
+        }
         let mut cx = Context {
             path,
             text,
@@ -444,7 +529,8 @@ fn analyze_tree(
         .collect();
     let (directives, problems) = suppress::directives(&comments, text, &index);
     let lines = findings.iter().map(|f| index.position(text, f.span.start).line).collect();
-    Analysis { findings, lines, directives, problems, syntax_errors: tree.errors().len() }
+    let summary = if with_summary { summary_of(pack, path, text, tree, &facts) } else { None };
+    (Analysis { findings, lines, directives, problems, syntax_errors: tree.errors().len() }, summary)
 }
 
 /// Applies the suppressions of an analysis. `today` decides which have expired.
