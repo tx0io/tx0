@@ -75,6 +75,32 @@ fn without_flags_the_file_is_read_as_written() {
     assert!(lines(&root, "main.c", "use-after-free").is_empty());
 }
 
+/// A header that needs only the compiler's own headers, which are built in: this works
+/// without a compiler or a C library on the machine.
+const FREESTANDING: &str = "\
+#include <stddef.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <limits.h>
+void free(void *p);
+#define DROP(p) free(p)
+#define VALUE(p) ((p)->value)
+";
+
+#[test]
+fn compiler_headers_need_no_compiler() {
+    let root = tree(
+        "freestanding",
+        &[
+            ("compile_flags.txt", "-Iinclude\n-ffreestanding\n"),
+            ("include/util.h", FREESTANDING),
+            ("main.c", SOURCE),
+        ],
+    );
+    let found = lines(&root, "main.c", "use-after-free");
+    assert_eq!(found, vec![(8, "`n` is used after it was freed".to_owned())]);
+}
+
 #[test]
 fn a_missing_header_falls_back_to_the_file() {
     let root = tree("missing", &[("compile_flags.txt", "-Iinclude\n"), ("main.c", SOURCE)]);
