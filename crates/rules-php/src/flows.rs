@@ -46,7 +46,12 @@ impl PhpLang {
         if let Some(class) = class {
             params.push((Some(class.to_owned()), false));
         }
-        for p in func.child(PARAM_LIST).into_iter().flat_map(|l| l.children()).filter(|p| p.kind() == PARAM) {
+        for p in func
+            .child(PARAM_LIST)
+            .into_iter()
+            .flat_map(tx0_syntax::SyntaxNode::children)
+            .filter(|p| p.kind() == PARAM)
+        {
             let ty = p
                 .children()
                 .find(|c| c.kind() == NAMED_TYPE || c.kind() == NULLABLE_TYPE)

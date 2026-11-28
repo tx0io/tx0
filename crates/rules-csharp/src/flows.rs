@@ -83,7 +83,12 @@ impl<'l> CsLang<'l> {
             && class.is_some_and(|c| c.web)
             && node.child(MODIFIERS).is_some_and(|m| m.child_tokens().any(|t| t.kind() == PUBLIC_KW))
             && !attributes(node).iter().any(|a| a == "NonAction");
-        for p in node.child(PARAM_LIST).into_iter().flat_map(|l| l.children()).filter(|c| c.kind() == PARAM) {
+        for p in node
+            .child(PARAM_LIST)
+            .into_iter()
+            .flat_map(tx0_syntax::SyntaxNode::children)
+            .filter(|c| c.kind() == PARAM)
+        {
             let ty = type_child(p).and_then(simple_type);
             let attrs = attributes(p);
             let bound = attrs.iter().any(|a| BINDING.contains(&a.as_str()));

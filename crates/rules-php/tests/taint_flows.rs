@@ -67,7 +67,7 @@ class PingController
             ),
             (
                 "app/Support/Shell.php",
-                r#"<?php
+                r"<?php
 namespace App\Support;
 
 class Shell
@@ -77,7 +77,7 @@ class Shell
         return system($command);
     }
 }
-"#,
+",
             ),
         ],
     );
@@ -99,12 +99,12 @@ go_back('/home');
             ),
             (
                 "helpers.php",
-                r#"<?php
+                r"<?php
 function go_back($url) {
     header('Location: ' . $url);
     exit;
 }
-"#,
+",
             ),
         ],
     );

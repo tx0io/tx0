@@ -186,12 +186,12 @@ fn class_info(decl: SyntaxNode<'_>) -> ClassInfo {
     let bases: Vec<String> = decl
         .child(BASE_LIST)
         .into_iter()
-        .flat_map(|l| l.children())
+        .flat_map(tx0_syntax::SyntaxNode::children)
         .filter(|b| b.kind() == BASE_TYPE)
         .filter_map(|b| b.first_child().and_then(simple_type))
         .collect();
     let mut fields = HashMap::new();
-    for member in decl.child(TYPE_BODY).into_iter().flat_map(|b| b.children()) {
+    for member in decl.child(TYPE_BODY).into_iter().flat_map(tx0_syntax::SyntaxNode::children) {
         let k = member.kind();
         if k == FIELD_DECL || k == EVENT_FIELD_DECL {
             let ty = type_child(member).and_then(simple_type);
@@ -207,7 +207,12 @@ fn class_info(decl: SyntaxNode<'_>) -> ClassInfo {
         }
     }
     // Parameters of a primary constructor are fields too.
-    for p in decl.child(PARAM_LIST).into_iter().flat_map(|l| l.children()).filter(|p| p.kind() == PARAM) {
+    for p in decl
+        .child(PARAM_LIST)
+        .into_iter()
+        .flat_map(tx0_syntax::SyntaxNode::children)
+        .filter(|p| p.kind() == PARAM)
+    {
         if let Some(n) = p.child(NAME) {
             fields.insert(lossy(n.text()), type_child(p).and_then(simple_type));
         }
@@ -228,7 +233,10 @@ fn is_private(decl: SyntaxNode<'_>) -> bool {
 }
 
 fn params(decl: SyntaxNode<'_>) -> impl Iterator<Item = SyntaxNode<'_>> {
-    decl.child(PARAM_LIST).into_iter().flat_map(|l| l.children()).filter(|p| p.kind() == PARAM)
+    decl.child(PARAM_LIST)
+        .into_iter()
+        .flat_map(tx0_syntax::SyntaxNode::children)
+        .filter(|p| p.kind() == PARAM)
 }
 
 /// Lowers the bodies of a file.
@@ -325,12 +333,11 @@ fn collect_locals(node: SyntaxNode<'_>, out: &mut HashMap<String, String>) {
                     out.entry(lossy(n.text())).or_insert_with(|| ty.clone());
                 }
             }
-        } else if k == DECLARATION_EXPR || k == FOREACH_STMT || k == CATCH_DECL {
-            if let (Some(ty), Some(n)) =
+        } else if (k == DECLARATION_EXPR || k == FOREACH_STMT || k == CATCH_DECL)
+            && let (Some(ty), Some(n)) =
                 (type_child(d).and_then(simple_type).filter(|t| t != "var"), d.child(NAME))
-            {
-                out.entry(lossy(n.text())).or_insert(ty);
-            }
+        {
+            out.entry(lossy(n.text())).or_insert(ty);
         }
     }
 }
@@ -400,7 +407,7 @@ impl<'s> Fn<'s> {
             }
             if let Some(block) = node.child(BLOCK) {
                 f.stmts(block);
-            } else if let Some(e) = node.child(ARROW_BODY).and_then(|a| a.first_child()) {
+            } else if let Some(e) = node.child(ARROW_BODY).and_then(tx0_syntax::SyntaxNode::first_child) {
                 let v = f.expr(e);
                 if !f.b.is_terminated(f.block) {
                     f.b.terminate(f.block, Terminator::Return(vec![v]), span(e));
@@ -408,14 +415,14 @@ impl<'s> Fn<'s> {
             }
         }
         if !f.b.is_terminated(f.block) {
-            let none = f.b.constant(f.block, Constant::Null, span(node));
-            f.b.terminate(f.block, Terminator::Return(vec![none]), span(node));
+            let null = f.b.constant(f.block, Constant::Null, span(node));
+            f.b.terminate(f.block, Terminator::Return(vec![null]), span(node));
         }
         f.b.finish().unwrap_or_else(|_| {
             let mut b = Builder::new(key(), kind, span(node));
             b.set_flag(BodyFlags::OPAQUE);
-            let none = b.constant(BlockId::ENTRY, Constant::Null, span(node));
-            b.terminate(BlockId::ENTRY, Terminator::Return(vec![none]), span(node));
+            let null = b.constant(BlockId::ENTRY, Constant::Null, span(node));
+            b.terminate(BlockId::ENTRY, Terminator::Return(vec![null]), span(node));
             b.finish().unwrap_or_else(|_| unreachable!("a body with one returning block is valid"))
         })
     }
@@ -435,7 +442,6 @@ impl<'s> Fn<'s> {
 
     /// Whether a simple name, not a local, names a type or namespace rather than a value.
     fn names_type(&self, node: SyntaxNode<'_>) -> bool {
-        let node = node;
         let k = node.kind();
         if k == PREDEFINED_TYPE {
             return true;
@@ -825,12 +831,12 @@ impl<'s> Fn<'s> {
             let key = target
                 .child(BRACKETED_ARG_LIST)
                 .and_then(|l| l.children().next())
-                .and_then(|a| a.first_child());
+                .and_then(tx0_syntax::SyntaxNode::first_child);
             let key = key.map(|k| self.expr(k));
             self.b.store(self.block, Place::Index { base, key }, value, at);
         } else if k == TUPLE_EXPR || k == DECLARATION_EXPR || k == PAREN_DESIGNATION {
             let parts: Vec<SyntaxNode<'_>> = if k == TUPLE_EXPR {
-                target.children().filter_map(|a| a.first_child()).collect()
+                target.children().filter_map(tx0_syntax::SyntaxNode::first_child).collect()
             } else if k == DECLARATION_EXPR {
                 target.children().filter(|c| !is_type(c.kind())).collect()
             } else {
@@ -850,10 +856,10 @@ impl<'s> Fn<'s> {
                     self.assign(part, element);
                 }
             }
-        } else if k == PAREN_EXPR {
-            if let Some(inner) = target.first_child() {
-                self.assign(inner, value);
-            }
+        } else if k == PAREN_EXPR
+            && let Some(inner) = target.first_child()
+        {
+            self.assign(inner, value);
         }
     }
 
@@ -895,7 +901,7 @@ impl<'s> Fn<'s> {
     fn args(&mut self, call: SyntaxNode<'_>) -> Vec<ValueId> {
         let mut args = Vec::new();
         let list = call.child(ARG_LIST).or_else(|| call.child(BRACKETED_ARG_LIST));
-        for arg in list.into_iter().flat_map(|l| l.children()).filter(|a| a.kind() == ARG) {
+        for arg in list.into_iter().flat_map(tx0_syntax::SyntaxNode::children).filter(|a| a.kind() == ARG) {
             let Some(inner) = arg.children().last() else { continue };
             let out = arg.child_tokens().any(|t| t.kind() == OUT_KW);
             if out || inner.kind() == DECLARATION_EXPR {
@@ -910,7 +916,7 @@ impl<'s> Fn<'s> {
     /// Gives the `out` arguments of a call values that carry nothing.
     fn outs(&mut self, call: SyntaxNode<'_>) {
         let list = call.child(ARG_LIST);
-        for arg in list.into_iter().flat_map(|l| l.children()).filter(|a| a.kind() == ARG) {
+        for arg in list.into_iter().flat_map(tx0_syntax::SyntaxNode::children).filter(|a| a.kind() == ARG) {
             let Some(inner) = arg.children().last() else { continue };
             if arg.child_tokens().any(|t| t.kind() == OUT_KW || t.kind() == REF_KW)
                 || inner.kind() == DECLARATION_EXPR
@@ -1036,8 +1042,10 @@ impl<'s> Fn<'s> {
         if k == ELEMENT_ACCESS {
             let Some(base) = e.first_child() else { return self.opaque("index", Vec::new(), at) };
             let base = self.expr(base);
-            let key =
-                e.child(BRACKETED_ARG_LIST).and_then(|l| l.children().next()).and_then(|a| a.first_child());
+            let key = e
+                .child(BRACKETED_ARG_LIST)
+                .and_then(|l| l.children().next())
+                .and_then(tx0_syntax::SyntaxNode::first_child);
             let key = key.map(|k| self.expr(k));
             return self.b.load(self.block, Place::Index { base, key }, at);
         }
@@ -1078,7 +1086,7 @@ impl<'s> Fn<'s> {
             let elements: Vec<SyntaxNode<'_>> = if k == COLLECTION_EXPR {
                 e.children().collect()
             } else {
-                e.child(INITIALIZER_EXPR).into_iter().flat_map(|i| i.children()).collect()
+                e.child(INITIALIZER_EXPR).into_iter().flat_map(tx0_syntax::SyntaxNode::children).collect()
             };
             for element in elements {
                 let inner =
@@ -1092,7 +1100,7 @@ impl<'s> Fn<'s> {
         }
         if k == TUPLE_EXPR {
             let list = self.b.alloc(self.block, None, at);
-            for arg in e.children().filter_map(|a| a.first_child()) {
+            for arg in e.children().filter_map(tx0_syntax::SyntaxNode::first_child) {
                 let v = self.expr(arg);
                 self.b.store(self.block, Place::Index { base: list, key: None }, v, at);
             }
@@ -1140,7 +1148,7 @@ impl<'s> Fn<'s> {
         if k == PREFIX_EXPR || k == POSTFIX_EXPR {
             let Some(inner) = e.first_child() else { return self.opaque("unary", Vec::new(), at) };
             let v = self.expr(inner);
-            let token = e.child_tokens().next().map(|t| t.kind());
+            let token = e.child_tokens().next().map(tx0_syntax::SyntaxToken::kind);
             return match token {
                 Some(BANG) if k == PREFIX_EXPR => self.b.op(self.block, OpKind::Not, vec![v], at),
                 Some(BANG) => v,
@@ -1251,7 +1259,7 @@ impl<'s> Fn<'s> {
                         .left
                         .child(BRACKETED_ARG_LIST)
                         .and_then(|l| l.children().next())
-                        .and_then(|a| a.first_child());
+                        .and_then(tx0_syntax::SyntaxNode::first_child);
                     let key = key.map(|k| self.expr(k));
                     self.b.store(self.block, Place::Index { base: object, key }, value, at);
                 }

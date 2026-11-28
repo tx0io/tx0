@@ -120,10 +120,10 @@ pub(crate) fn names(tree: &SyntaxTree) -> Names {
                 full = format!("{}\\{full}", lossy(prefix.text()).to_ascii_lowercase());
             }
             let full = full.trim_start_matches('\\').to_owned();
-            let alias = node
-                .child(NAME)
-                .map(|n| lossy(n.text()).to_ascii_lowercase())
-                .unwrap_or_else(|| full.rsplit('\\').next().unwrap_or(&full).to_owned());
+            let alias = node.child(NAME).map_or_else(
+                || full.rsplit('\\').next().unwrap_or(&full).to_owned(),
+                |n| lossy(n.text()).to_ascii_lowercase(),
+            );
             names.uses.insert(alias, full);
         }
     }
@@ -240,10 +240,15 @@ impl<'s, 'a> Fn<'s, 'a> {
         if node.kind() == SOURCE_FILE {
             f.stmts(node);
         } else {
-            for p in
-                node.child(PARAM_LIST).into_iter().flat_map(|l| l.children()).filter(|p| p.kind() == PARAM)
+            for p in node
+                .child(PARAM_LIST)
+                .into_iter()
+                .flat_map(tx0_syntax::SyntaxNode::children)
+                .filter(|p| p.kind() == PARAM)
             {
-                let Some(name) = p.child(VARIABLE).and_then(|v| v.first_token()) else { continue };
+                let Some(name) = p.child(VARIABLE).and_then(tx0_syntax::SyntaxNode::first_token) else {
+                    continue;
+                };
                 let name = lossy(name.text());
                 let v = f.b.add_param(&name, ParamKind::Positional, span(p));
                 let var = f.var(&name);
@@ -254,14 +259,14 @@ impl<'s, 'a> Fn<'s, 'a> {
             }
         }
         if !f.b.is_terminated(f.block) {
-            let none = f.b.constant(f.block, Constant::Null, span(node));
-            f.b.terminate(f.block, Terminator::Return(vec![none]), span(node));
+            let null = f.b.constant(f.block, Constant::Null, span(node));
+            f.b.terminate(f.block, Terminator::Return(vec![null]), span(node));
         }
         f.b.finish().unwrap_or_else(|_| {
             let mut b = Builder::new(key(), kind, span(node));
             b.set_flag(BodyFlags::OPAQUE);
-            let none = b.constant(BlockId::ENTRY, Constant::Null, span(node));
-            b.terminate(BlockId::ENTRY, Terminator::Return(vec![none]), span(node));
+            let null = b.constant(BlockId::ENTRY, Constant::Null, span(node));
+            b.terminate(BlockId::ENTRY, Terminator::Return(vec![null]), span(node));
             b.finish().unwrap_or_else(|_| unreachable!("a body with one returning block is valid"))
         })
     }
@@ -538,7 +543,7 @@ impl<'s, 'a> Fn<'s, 'a> {
         let clauses: Vec<SyntaxNode<'a>> = stmt
             .child(SWITCH_BODY)
             .into_iter()
-            .flat_map(|b| b.children())
+            .flat_map(tx0_syntax::SyntaxNode::children)
             .filter(|c| c.kind() == CASE_CLAUSE)
             .collect();
         let exit = self.b.new_block(at);
@@ -640,7 +645,7 @@ impl<'s, 'a> Fn<'s, 'a> {
         } else if k == PROPERTY_FETCH || k == STATIC_PROPERTY {
             let Some(base) = target.first_child() else { return };
             let base = self.expr(base);
-            let field = self.member_name(target);
+            let field = Self::member_name(target);
             let field = self.b.intern(&field);
             self.b.store(self.block, Place::Field { base, field }, value, at);
         } else if k == INDEX_EXPR {
@@ -656,10 +661,10 @@ impl<'s, 'a> Fn<'s, 'a> {
                 let part = self.b.load(self.block, Place::Index { base: value, key: None }, span(element));
                 self.assign(inner, part);
             }
-        } else if k == PAREN_EXPR {
-            if let Some(inner) = target.first_child() {
-                self.assign(inner, value);
-            }
+        } else if k == PAREN_EXPR
+            && let Some(inner) = target.first_child()
+        {
+            self.assign(inner, value);
         }
     }
 
@@ -689,7 +694,7 @@ impl<'s, 'a> Fn<'s, 'a> {
     }
 
     /// The name of a member after `->` or `::`, as written; `?` for a computed one.
-    fn member_name(&self, node: SyntaxNode<'_>) -> String {
+    fn member_name(node: SyntaxNode<'_>) -> String {
         let mut after = false;
         for element in node.elements() {
             match element {
@@ -823,7 +828,7 @@ impl<'s, 'a> Fn<'s, 'a> {
         if k == PROPERTY_FETCH || k == STATIC_PROPERTY {
             let Some(base) = e.first_child() else { return self.opaque("property", Vec::new(), at) };
             let base = self.expr(base);
-            let field = self.member_name(e);
+            let field = Self::member_name(e);
             let field = self.b.intern(&field);
             return self.b.load(self.block, Place::Field { base, field }, at);
         }
@@ -842,7 +847,7 @@ impl<'s, 'a> Fn<'s, 'a> {
         }
         if k == METHOD_CALL {
             let Some(base) = e.first_child() else { return self.opaque("call", Vec::new(), at) };
-            let name = self.member_name(e).to_ascii_lowercase();
+            let name = Self::member_name(e).to_ascii_lowercase();
             let is_this = base.kind() == VARIABLE && base.text() == b"$this";
             let receiver = self.expr(base);
             let args = self.args(e);
@@ -863,7 +868,7 @@ impl<'s, 'a> Fn<'s, 'a> {
         }
         if k == STATIC_CALL {
             let Some(base) = e.first_child() else { return self.opaque("call", Vec::new(), at) };
-            let name = self.member_name(e).to_ascii_lowercase();
+            let name = Self::member_name(e).to_ascii_lowercase();
             let written = lossy(base.text());
             let lower = written.to_ascii_lowercase();
             let class = match lower.as_str() {
@@ -971,7 +976,7 @@ impl<'s, 'a> Fn<'s, 'a> {
         if k == PREFIX_EXPR || k == POSTFIX_EXPR {
             let Some(inner) = e.first_child() else { return self.opaque("unary", Vec::new(), at) };
             let v = self.expr(inner);
-            let token = e.child_tokens().next().map(|t| t.kind());
+            let token = e.child_tokens().next().map(tx0_syntax::SyntaxToken::kind);
             return match token {
                 Some(BANG) => self.b.op(self.block, OpKind::Not, vec![v], at),
                 Some(AT) => v,
@@ -981,8 +986,7 @@ impl<'s, 'a> Fn<'s, 'a> {
         if k == CONDITIONAL_EXPR {
             let values: Vec<ValueId> = e.children().map(|p| self.expr(p)).collect();
             return match values.as_slice() {
-                [_, a, b] => self.b.op(self.block, OpKind::Or, vec![*a, *b], at),
-                [a, b] => self.b.op(self.block, OpKind::Or, vec![*a, *b], at),
+                [_, a, b] | [a, b] => self.b.op(self.block, OpKind::Or, vec![*a, *b], at),
                 _ => self.opaque("conditional", values, at),
             };
         }
@@ -1050,7 +1054,12 @@ impl<'s, 'a> Fn<'s, 'a> {
         let none = self.b.constant(self.block, Constant::Null, at);
         self.block = run;
         self.b.write_var(result, self.block, none);
-        for p in func.child(PARAM_LIST).into_iter().flat_map(|l| l.children()).filter(|p| p.kind() == PARAM) {
+        for p in func
+            .child(PARAM_LIST)
+            .into_iter()
+            .flat_map(tx0_syntax::SyntaxNode::children)
+            .filter(|p| p.kind() == PARAM)
+        {
             if let Some(var) = p.child(VARIABLE) {
                 let v = self.b.intrinsic(self.block, "php.param", Vec::new(), span(p));
                 self.assign(var, v);
