@@ -385,6 +385,10 @@ pub struct Report {
     /// For each checked file, the fingerprint of the content its findings were made from.
     /// The file may have changed since; spans apply only to a text with this fingerprint.
     pub contents: BTreeMap<String, Fingerprint>,
+    /// For each checked file with findings, the positions its analysis recorded of the offsets
+    /// they point at (see [`tx0_rule::Analysis::positions`]). Findings of the second phase may
+    /// point elsewhere.
+    pub positions: HashMap<String, Vec<(u32, tx0_diagnostics::Position)>>,
     /// What the second phase did.
     pub second_phase: SecondPhase,
 }
@@ -754,7 +758,7 @@ impl Checker {
                 report.unreadable.push(outcome.path);
                 continue;
             }
-            let Some(analysis) = outcome.analysis else { continue };
+            let Some(mut analysis) = outcome.analysis else { continue };
             // Kept here rather than on the checking threads: copies made there would lie
             // among the freed memory of their parses, which then could not go back to the
             // system while a server waits.
@@ -766,6 +770,9 @@ impl Checker {
             report.contents.insert(outcome.path.clone(), outcome.content);
             if analysis.syntax_errors > 0 {
                 report.with_syntax_errors.push(outcome.path.clone());
+            }
+            if !analysis.positions.is_empty() {
+                report.positions.insert(outcome.path.clone(), std::mem::take(&mut analysis.positions));
             }
             let file = finish(analysis, &outcome.path, request.today);
             report.suppressed += file.suppressed;
