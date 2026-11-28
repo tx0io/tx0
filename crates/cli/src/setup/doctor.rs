@@ -27,8 +27,8 @@ usage: tx0 doctor [--root DIR]
 
 Checks the setup of tx0: the binary on PATH and its version, tx0.toml and the configuration
 files of the agents, the tool server (started and asked to initialize), the hook (run on a
-file with a known finding) and the cache. Prints a fix for each problem and exits with 1
-when there is one.
+file with a known finding), the cache and the daemon. Prints a fix for each problem and exits
+with 1 when there is one.
 ";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -182,13 +182,9 @@ pub(crate) fn run(rest: &[&str], context: &Context, out: &mut dyn Write) -> Resu
         )?,
     }
 
-    // There is no background process: every run reads and writes the shared cache.
+    // Every run reads and writes the shared cache; a daemon only keeps the index warm.
     match writable(&context.cache) {
-        Ok(()) => report.line(
-            Level::Ok,
-            &format!("cache at {}; no background process is needed", shown(&context.cache)),
-            None,
-        )?,
+        Ok(()) => report.line(Level::Ok, &format!("cache at {}", shown(&context.cache)), None)?,
         Err(why) => report.line(
             Level::Warn,
             &format!(
@@ -197,6 +193,15 @@ pub(crate) fn run(rest: &[&str], context: &Context, out: &mut dyn Write) -> Resu
             ),
             Some("set TX0_CACHE to a writable directory"),
         )?,
+    }
+    if crate::daemon::running(&root, context) {
+        report.line(Level::Ok, "a daemon serves this tree", None)?;
+    } else {
+        report.line(
+            Level::Ok,
+            "no daemon runs; tx0 works alone, and `tx0 daemon` or TX0_DAEMON=1 keeps the index of a large tree in memory",
+            None,
+        )?;
     }
     if report.failed > 0 {
         let failed = report.failed;
@@ -246,6 +251,7 @@ fn initialize(binary: &Path, root: &Path) -> Result<usize, String> {
         .arg("mcp")
         .arg(root)
         .current_dir(root)
+        .env("TX0_DAEMON", "0")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -330,6 +336,7 @@ fn hook(binary: &Path, cache: &Path) -> Result<(), String> {
             .args(["hook", "edited.py"])
             .current_dir(&dir)
             .env("TX0_CACHE", cache)
+            .env("TX0_DAEMON", "0")
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::piped())

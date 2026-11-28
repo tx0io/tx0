@@ -102,7 +102,8 @@ directories it created are removed when empty.
   answer;
 - the hook: it runs `tx0 hook` on a file with a known finding in a temporary directory and
   expects the finding and exit code 2;
-- the cache directory. tx0 has no background process; every run shares the cache.
+- the cache directory, and whether a `tx0 daemon` serves the tree. The daemon is optional:
+  without one, each run works alone through the shared cache.
 
 Each problem comes with a fix. The exit code is 0 when everything works and 1 when a check
 failed; warnings, such as an agent that is installed but not set up, do not fail it.

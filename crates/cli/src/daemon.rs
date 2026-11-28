@@ -41,6 +41,18 @@ pub(crate) fn warm(root: &Path) -> Option<Arc<Warm>> {
 /// Unix socket paths are limited to about this many bytes.
 const SOCKET_PATH_LIMIT: usize = 100;
 
+/// Whether a daemon of the tree at `root` answers, for `tx0 doctor`.
+#[cfg(unix)]
+pub(crate) fn running(root: &Path, context: &crate::Context) -> bool {
+    let state = crate::State::for_root(root, context);
+    state.index.parent().is_some_and(|dir| std::os::unix::net::UnixStream::connect(socket(dir)).is_ok())
+}
+
+#[cfg(not(unix))]
+pub(crate) fn running(_: &Path, _: &crate::Context) -> bool {
+    false
+}
+
 /// The socket of the daemon of the tree whose state is in `dir`: next to the state, or,
 /// where that path is too long for a socket, under a short name in the runtime directory.
 #[cfg_attr(not(unix), allow(dead_code))]

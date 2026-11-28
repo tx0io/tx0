@@ -402,6 +402,7 @@ fn doctor_checks_the_setup_and_names_fixes() {
         "ok    the tool server answers, with ",
         "ok    the hook reports a finding in an edited file",
         "ok    cache at ",
+        "ok    no daemon runs",
         "everything works",
     ] {
         assert!(run.stdout.contains(line), "{line}\n{}", run.stdout);

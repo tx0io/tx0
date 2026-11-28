@@ -95,7 +95,8 @@ commands:
                          in the repository: shows a plan, then writes it
     --yes, --dry-run     apply without asking; print the changes and write nothing
     --undo               take back what setup wrote
-  doctor                 check the setup: binary, configuration, tool server, hook, cache
+  doctor                 check the setup: binary, configuration, tool server, hook, cache,
+                         daemon
   init [PATH] [--agents] write a commented tx0.toml; with --agents, print configuration for
                          coding agents and a section for AGENTS.md instead
   rules [PATH] [--path FILE]
