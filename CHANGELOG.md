@@ -6,8 +6,19 @@ Notable changes to tx0 are listed here. The format follows
 
 ## Unreleased
 
+4394 rules in four tiers: 1093 in `default`, 1560 more in `recommended`, 1414 more in
+`strict` and 327 more in `all`. By language: 662 for Java, 545 for JavaScript and
+TypeScript, 428 for Python, 351 for C, 269 for C++, 306 for Go, 302 for C#, 276 for PHP,
+251 for Kotlin, 215 for Rust, 201 for SQL, 131 for HTML, 83 for CSS, SCSS and Less, 61 for
+XML, and 313 for secrets in any text file.
+
 ### Added
 
+- Language packs for C++, SQL (several dialects), HTML, CSS, SCSS, Less and XML, and more
+  rules for every other language. Taint analysis for Go, Java, Python, JavaScript and
+  TypeScript follows request input across functions and files.
+- The tiers follow calibration: a rule is in `default` after its findings on real projects
+  have been reviewed.
 - `tx0 hook` reports what an agent introduced in its session: findings the edited files did
   not have before the agent's first edit of them, by rule and identity. `tx0 hook --before`
   notes the files before an edit, for clients with a hook there. The report is ranked,

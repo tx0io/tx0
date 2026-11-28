@@ -29,8 +29,8 @@ depend on, so most answers are lookups and a change costs time in proportion to 
 touches.
 
 **Status:** early. The engine and the Go, Python, JavaScript, TypeScript, Java, C, C++, PHP,
-Rust, C# and Kotlin packs work end to end, in the terminal, in editors and for coding agents,
-with 3712 rules so far. Other languages and many rules are still to come.
+Rust, C#, Kotlin, SQL, HTML, CSS and XML packs work end to end, in the terminal, in editors
+and for coding agents, with 4394 rules so far. Other languages and many rules are still to come.
 
 <p align="center">
   <picture>
@@ -429,10 +429,10 @@ Each tier includes the ones before it. Without a `tx0.toml`, the `default` tier 
 
 | Tier | Rules | What it adds |
 |---|---|---|
-| `default` | 981 | Bugs with measured precision |
-| `recommended` | +1310 | Likely bugs, resource and performance problems |
-| `strict` | +1160 | Code that can be written more plainly |
-| `all` | 3712 | Every rule, with 261 that only this tier adds |
+| `default` | 1093 | Bugs with measured precision |
+| `recommended` | +1560 | Likely bugs, resource and performance problems |
+| `strict` | +1414 | Code that can be written more plainly |
+| `all` | 4394 | Every rule, with 327 that only this tier adds |
 
 The rules, their tiers and what each finds are listed in [docs/rules.md](docs/rules.md).
 
@@ -586,7 +586,7 @@ commands were made, as it is on CI runners of one kind.
 | [`tx0-c-preprocess`](crates/c-preprocess) | C preprocessor: the expanded tokens of a translation unit, with an expansion map back to the source |
 | [`tx0-c-rules`](crates/rules-c) | The C pack: name resolution and rules |
 | [`tx0-cpp`](crates/lang-cpp) | C++ lexer and parser for C++23 and GNU C++, with preprocessor directives in the tree |
-| [`tx0-cpp-rules`](crates/rules-cpp) | The C++ pack: files, symbols and a first rule |
+| [`tx0-cpp-rules`](crates/rules-cpp) | The C++ pack: files, symbols and rules |
 | [`tx0-java-rules`](crates/rules-java) | The Java pack: name resolution and rules |
 | [`tx0-php`](crates/lang-php) | PHP lexer and parser, including inline HTML and interpolated strings |
 | [`tx0-php-rules`](crates/rules-php) | The PHP pack: variables, request input and rules |
@@ -598,12 +598,22 @@ commands were made, as it is on CI runners of one kind.
 | [`tx0-kotlin-rules`](crates/rules-kotlin) | The Kotlin pack: symbols, name resolution and rules |
 | [`tx0-python-rules`](crates/rules-python) | The Python pack: parsing, name resolution and rules |
 | [`tx0-ts-rules`](crates/rules-ts) | The JavaScript and TypeScript packs: name resolution and rules |
+| [`tx0-sql`](crates/lang-sql) | SQL lexer and parser for several dialects |
+| [`tx0-sql-rules`](crates/rules-sql) | The SQL pack: names and rules for SQL in several dialects |
+| [`tx0-html`](crates/lang-html) | HTML lexer and parser |
+| [`tx0-html-rules`](crates/rules-html) | The HTML pack: document facts and rules |
+| [`tx0-css`](crates/lang-css) | CSS, SCSS and Less lexer and parser |
+| [`tx0-css-rules`](crates/rules-css) | The CSS, SCSS and Less packs: stylesheet facts and rules |
+| [`tx0-xml`](crates/lang-xml) | XML lexer and parser |
+| [`tx0-xml-rules`](crates/rules-xml) | The XML pack: rules for XML and the build and configuration files written in it |
 | [`tx0-secrets-rules`](crates/rules-secrets) | The secrets pack: credentials written into any text file |
 | [`tx0-syntax`](crates/syntax) | Lossless syntax trees shared by all languages |
 | [`tx0-ir`](crates/ir) | Function bodies as control flow graphs in SSA form, shared by all languages |
 | [`tx0-dataflow`](crates/dataflow) | Dataflow analyses over the IR: constants, liveness, definite assignment, nullness; function summaries |
 | [`tx0-summary`](crates/summary) | Function summaries as specs with preconditions and latent issues, in a canonical encoding with fingerprints per component |
 | [`tx0-interproc`](crates/interproc) | Runs analyses bottom-up over the call graph, in parallel and incrementally with early cutoff |
+| [`tx0-sym`](crates/sym) | Hash-consed terms, persistent maps and a small solver for the symbolic layer |
+| [`tx0-models`](crates/models) | Library models as rows of text, compiled into packs of summaries that are read in place |
 | [`tx0-taint`](crates/taint) | Taint analysis over the IR: models, flows within functions and their composition across functions and files |
 | [`tx0-query-reference`](crates/query-reference) | The single-threaded engine, kept as the reference the parallel one is tested against |
 | [`tx0-format`](crates/format) | Versioned binary format for artifacts, read without copying and validated once |
