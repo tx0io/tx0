@@ -84,6 +84,26 @@ fn line_index_matches_a_naive_count() {
 }
 
 #[test]
+fn positions_of_offsets_match_the_line_index() {
+    let alphabet = ['a', '\n', 'ß', '😀', '\r', '\t', 'z'];
+    for_each_seed(2_000, |seed| {
+        let mut rng = Rng::new(seed);
+        let text: String = (0..rng.below(40)).map(|_| *rng.pick(&alphabet)).collect();
+        let index = LineIndex::new(&text);
+        // Any offsets, also inside characters and past the end, in any order and repeated.
+        let offsets: Vec<u32> = (0..rng.below(12)).map(|_| rng.below(text.len() as u64 + 3) as u32).collect();
+        let found = tx0_diagnostics::positions_of(&text, &offsets);
+        let mut expected: Vec<u32> = offsets.clone();
+        expected.sort_unstable();
+        expected.dedup();
+        assert_eq!(found.iter().map(|(o, _)| *o).collect::<Vec<_>>(), expected);
+        for (offset, position) in found {
+            assert_eq!(position, index.position(&text, offset), "offset {offset} of {text:?}");
+        }
+    });
+}
+
+#[test]
 fn edits_apply_as_if_at_once() {
     for_each_seed(3_000, |seed| {
         let mut rng = Rng::new(seed);

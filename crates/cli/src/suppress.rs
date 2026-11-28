@@ -88,7 +88,7 @@ pub(crate) fn suppress_in(
     }
     let file = tree.root.join(&finding.path);
     // The text the finding was made from: one changed since would misplace the comment.
-    let Some(text) = checked.texts.get(&finding.path).cloned() else {
+    let Some(text) = checked.unchanged_text(&finding.path) else {
         return Err(Error::Invalid(format!(
             "{} changed after it was checked; nothing was written, suppress {id} again",
             finding.path
