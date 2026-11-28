@@ -16,8 +16,12 @@
 
 mod cache;
 mod directory;
+pub mod overlay;
 mod segments;
+pub mod table;
 
 pub use cache::Cache;
 pub use directory::Store;
+pub use overlay::{Delta, InOrder, Overlay};
 pub use segments::{Collected, Config, SegmentReader, SegmentStore, Stats};
+pub use table::{Table, TableBuilder, TableError};

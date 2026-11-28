@@ -19,6 +19,7 @@ pub mod daemon;
 mod explain;
 mod fix;
 mod gate;
+mod hot;
 mod last;
 mod live;
 pub mod lsp;

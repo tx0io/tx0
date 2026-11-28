@@ -12,6 +12,11 @@
 //! therefore run side by side without sharing anything, and whatever a request allocates
 //! is gone when it ends, which keeps the daemon itself small.
 //!
+//! The daemon also maps the tree's tables of summaries and callers before it forks, and
+//! keeps an overlay of what requests computed since; a child writes what it computed as
+//! a delta before it answers, and the daemon applies deltas in request order (see the
+//! `hot` module).
+//!
 //! Notifications of a change are queued by the system before the change returns to the
 //! program that made it. Before each request the daemon takes every queued notification,
 //! so a request sees every change made before it was sent.
@@ -112,6 +117,7 @@ mod unix {
     use tx0_sys::watch::Watcher;
 
     use super::{SERVED, WARM, WITH_VALUE, Warm, socket};
+    use crate::hot::{self, Deltas};
     use crate::{
         Context, Error, State, Target, apply_events, error_text, exit_code, run, today, watch_below,
     };
@@ -262,10 +268,13 @@ mod unix {
         // One copy of the index: a forked child sees the parent's memory as it was, so the
         // parent can change it in place afterwards.
         let mut warm = Arc::new(Warm { root: root.clone(), index });
+        // The summaries and callers of the tree, mapped once and seen by every child.
+        let state_dir = state.index.parent().unwrap_or(&root).to_owned();
+        let mut deltas = Deltas::new(&state_dir);
         let mut last = Instant::now();
-        let mut running = 0usize;
         loop {
-            running = running.saturating_sub(process::reap());
+            deltas.ended(&process::reap_each());
+            let running = deltas.running();
             let left = idle.saturating_sub(last.elapsed());
             if left.is_zero() && running == 0 {
                 break;
@@ -291,18 +300,28 @@ mod unix {
             }
             let Ok((stream, _)) = listener.accept() else { continue };
             last = Instant::now();
-            match process::fork().map_err(io_error)? {
-                Forked::Child => {
+            // Every delta of a request that has answered is applied before the fork.
+            let view = deltas.view();
+            let (n, dir, name) = deltas.start();
+            match process::fork() {
+                Ok(Forked::Child) => {
                     drop(listener);
                     if let Ok(mut slot) = WARM.lock() {
                         *slot = Some(Arc::clone(&warm));
                     }
+                    hot::begin_request(view, dir, name);
                     let code = i32::from(answer(stream, context).is_err());
                     process::exit_now(code);
                 }
-                Forked::Parent(_) => running += 1,
+                Ok(Forked::Parent(pid)) => deltas.forked(n, pid),
+                Err(e) => {
+                    deltas.not_forked(n);
+                    return Err(io_error(e));
+                }
             }
         }
+        // The next daemon starts from what this one's requests computed.
+        deltas.persist(&state_dir);
         let _ = fs::remove_file(&path);
         // The next command without a daemon starts from what the daemon saw.
         let _ = state.save(&warm.index);
@@ -366,6 +385,8 @@ mod unix {
         let mut err = Vec::new();
         (&errors).rewind()?;
         (&errors).read_to_end(&mut err)?;
+        // Before the answer, so the next request sees what this one computed.
+        hot::finish_request();
         stream.write_all(format!("{code} {} {}\n", out.len(), err.len()).as_bytes())?;
         stream.write_all(&out)?;
         stream.write_all(&err)?;
