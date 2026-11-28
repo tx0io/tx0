@@ -140,3 +140,22 @@ fun work(wakeLock: PowerManager.WakeLock, semaphore: java.util.concurrent.Semaph
 "#,
     );
 }
+
+#[test]
+fn fragment_view_observed_with_fragment() {
+    example(
+        "fragment-view-observed-with-fragment",
+        r#"
+class ProfileFragment : Fragment() {
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        model.name.observe(this) { show(it) } // want "observing with the fragment as owner outlives its view"
+        model.name.observe(viewLifecycleOwner) { show(it) }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        model.name.observe(this) { show(it) }
+    }
+}
+"#,
+    );
+}

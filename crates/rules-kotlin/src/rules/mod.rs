@@ -9,7 +9,9 @@ use tx0_rule::Rule;
 mod abs_of_random;
 mod array_equality;
 mod array_to_string;
+mod async_await_at_once;
 mod async_task;
+mod atomic_read_then_write;
 mod blocking_in_coroutine;
 mod boolean_complexity;
 mod boolean_literal_branches;
@@ -24,6 +26,7 @@ mod cleartext_url;
 mod collapsible_if;
 mod command_from_strings;
 mod compare_to_sign;
+mod concurrent_map_check_then_act;
 mod constant_condition;
 mod constant_iv;
 mod constant_naming;
@@ -31,7 +34,9 @@ mod cyclomatic_complexity;
 mod data_class_array;
 mod date_format_locale;
 mod decimal_equality;
+mod dedicated_thread_context;
 mod deprecated_case_conversion;
+mod deprecated_coroutine_test;
 mod deprecated_lifecycle_launch;
 mod discarded_comparison;
 mod discarded_unary;
@@ -51,14 +56,17 @@ mod equals_hashcode;
 mod equals_null_call;
 mod equals_overload;
 mod exception_not_thrown;
+mod executor_not_shut_down;
 mod exit_process;
 mod explicit_gc;
 mod explicit_it;
+mod exposed_mutable_state;
 mod external_storage;
 mod file_length;
 mod filter_then_terminal;
 mod float_equality;
 mod format_arguments;
+mod fragment_lifecycle_owner;
 mod function_length;
 mod function_naming;
 mod generic_exception_thrown;
@@ -74,11 +82,13 @@ mod identity_on_literal;
 mod impossible_literal_cast;
 mod inexact_bigdecimal;
 mod inline_without_lambda;
+mod interrupt_status_lost;
 mod javascript_interface;
 mod job_in_builder;
 mod jump_in_finally;
 mod keys_contains;
 mod large_class;
+mod lock_without_finally;
 mod lost_exception_cause;
 mod map_then_filter_not_null;
 mod map_then_flatten;
@@ -114,9 +124,11 @@ mod redundant_unit_return;
 mod repeated_conversion;
 mod rethrow_only_catch;
 mod return_count;
+mod run_catching_in_coroutine;
 mod safe_call_then_assert;
 mod self_assignment;
 mod self_recursive_member;
+mod shared_date_format;
 mod single_branch_when;
 mod size_zero_check;
 mod sleep_in_coroutine;
@@ -125,7 +137,10 @@ mod sort_for_extreme;
 mod static_context;
 mod suspend_returns_flow;
 mod suspend_scope_extension;
+mod suspend_without_suspension;
 mod swallowed_cancellation;
+mod synchronized_on_literal;
+mod synchronized_suspend;
 mod thread_never_started;
 mod thread_run_call;
 mod throw_in_finally;
@@ -136,6 +151,7 @@ mod todo_comment;
 mod transaction_not_committed;
 mod truncating_literal_division;
 mod trust_all_certificates;
+mod unconfined_dispatcher;
 mod unnecessary_let;
 mod unreachable_code;
 mod unscoped_coroutine_scope;
@@ -189,6 +205,21 @@ fn coroutines() -> Vec<Box<dyn Rule>> {
         Box::new(volatile_compound_update::VolatileCompoundUpdate::new()),
         Box::new(thread_never_started::ThreadNeverStarted::new()),
         Box::new(thread_run_call::ThreadRunCall::new()),
+        Box::new(synchronized_suspend::SynchronizedSuspend::new()),
+        Box::new(async_await_at_once::AsyncAwaitAtOnce::new()),
+        Box::new(run_catching_in_coroutine::RunCatchingInCoroutine::new()),
+        Box::new(unconfined_dispatcher::UnconfinedDispatcher::new()),
+        Box::new(dedicated_thread_context::DedicatedThreadContext::new()),
+        Box::new(deprecated_coroutine_test::DeprecatedCoroutineTest::new()),
+        Box::new(lock_without_finally::LockWithoutFinally::new()),
+        Box::new(atomic_read_then_write::AtomicReadThenWrite::new()),
+        Box::new(exposed_mutable_state::ExposedMutableState::new()),
+        Box::new(suspend_without_suspension::SuspendWithoutSuspension::new()),
+        Box::new(synchronized_on_literal::SynchronizedOnLiteral::new()),
+        Box::new(interrupt_status_lost::InterruptStatusLost::new()),
+        Box::new(executor_not_shut_down::ExecutorNotShutDown::new()),
+        Box::new(concurrent_map_check_then_act::ConcurrentMapCheckThenAct::new()),
+        Box::new(shared_date_format::SharedDateFormat::new()),
     ]
 }
 
@@ -317,6 +348,7 @@ fn android() -> Vec<Box<dyn Rule>> {
         Box::new(date_format_locale::DateFormatLocale::new()),
         Box::new(notify_data_set_changed::NotifyDataSetChanged::new()),
         Box::new(wake_lock_timeout::WakeLockTimeout::new()),
+        Box::new(fragment_lifecycle_owner::FragmentLifecycleOwner::new()),
     ]
 }
 

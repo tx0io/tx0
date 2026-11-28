@@ -331,3 +331,291 @@ fun startWorkers(task: Runnable) {
 "#,
     );
 }
+
+#[test]
+fn synchronized_suspend_function() {
+    example(
+        "synchronized-suspend-function",
+        r#"
+class Store {
+    @Synchronized
+    suspend fun save() { // want "`@Synchronized` does not hold its lock across the suspensions"
+        delay(10)
+    }
+
+    @Synchronized
+    fun load() {}
+
+    suspend fun clear() {}
+}
+"#,
+    );
+}
+
+#[test]
+fn async_awaited_at_once() {
+    example(
+        "async-awaited-at-once",
+        r#"
+suspend fun load(scope: CoroutineScope): Int {
+    val a = scope.async { fetch() }.await() // want "the `async` coroutine is awaited at once"
+    val b = scope.async { fetch() }
+    val c = scope.async { fetch() }
+    return a + b.await() + c.await()
+}
+"#,
+    );
+}
+
+#[test]
+fn run_catching_in_coroutine() {
+    example(
+        "run-catching-in-coroutine",
+        r#"
+suspend fun load(): Result<Int> {
+    return runCatching { fetch() } // want "`runCatching` in a coroutine also catches its cancellation"
+}
+
+fun parse(text: String): Result<Int> = runCatching { text.toInt() }
+"#,
+    );
+}
+
+#[test]
+fn unconfined_dispatcher() {
+    example(
+        "unconfined-dispatcher",
+        r#"
+fun start(scope: CoroutineScope) {
+    scope.launch(Dispatchers.Unconfined) { work() } // want "`Dispatchers.Unconfined` leaves the thread"
+    scope.launch(Dispatchers.Default) { work() }
+}
+"#,
+    );
+}
+
+#[test]
+fn dedicated_thread_context() {
+    example(
+        "dedicated-thread-context",
+        r#"
+val worker = newSingleThreadContext("worker") // want "`newSingleThreadContext` creates threads"
+val pool = newFixedThreadPoolContext(4, "pool") // want "`newFixedThreadPoolContext` creates threads"
+val shared = Dispatchers.IO.limitedParallelism(4)
+"#,
+    );
+}
+
+#[test]
+fn deprecated_coroutine_test_api() {
+    example(
+        "deprecated-coroutine-test-api",
+        r#"
+class ClockTest {
+    private val dispatcher = TestCoroutineDispatcher() // want "`TestCoroutineDispatcher` is deprecated in favour of `StandardTestDispatcher`"
+
+    @Test
+    fun ticks() = runBlockingTest { // want "`runBlockingTest` is deprecated in favour of `runTest`"
+        advanceTimeBy(1000)
+    }
+
+    @Test
+    fun ticksNow() = runTest { advanceTimeBy(1000) }
+}
+"#,
+    );
+}
+
+#[test]
+fn lock_without_finally() {
+    example(
+        "lock-without-finally",
+        r#"
+class Counter {
+    private val lock = ReentrantLock()
+    private var count = 0
+
+    fun add() {
+        lock.lock() // want "`lock.lock()` is not followed by a `try` that unlocks in `finally`"
+        count++
+        lock.unlock()
+    }
+
+    fun addSafely() {
+        lock.lock()
+        try {
+            count++
+        } finally {
+            lock.unlock()
+        }
+    }
+
+    fun take() {
+        lock.lock()
+    }
+
+    fun addWith() = lock.withLock { count++ }
+}
+"#,
+    );
+}
+
+#[test]
+fn atomic_read_then_write() {
+    example(
+        "atomic-read-then-write",
+        r#"
+class Stats {
+    private val hits = AtomicInteger()
+    private val misses = AtomicInteger()
+
+    fun hit() {
+        hits.set(hits.get() + 1) // want "`hits` is read and written in two steps"
+        misses.set(hits.get())
+        hits.incrementAndGet()
+    }
+}
+"#,
+    );
+}
+
+#[test]
+fn exposed_mutable_state_holder() {
+    example(
+        "exposed-mutable-state-holder",
+        r#"
+class ProfileViewModel : ViewModel() {
+    val state = MutableStateFlow(0) // want "the public `state` is a `MutableStateFlow` that any caller can write"
+    val events: MutableSharedFlow<String> = MutableSharedFlow() // want "the public `events` is a `MutableSharedFlow`"
+    private val _name = MutableLiveData<String>()
+    val name: LiveData<String> = _name
+
+    fun load() {
+        val local = MutableStateFlow(1)
+    }
+}
+"#,
+    );
+}
+
+#[test]
+fn suspend_without_calls() {
+    example(
+        "suspend-without-calls",
+        r#"
+class Repository(private val items: List<Int>) {
+    suspend fun size(): Int { // want "`size` is `suspend` but calls nothing that could suspend"
+        return 42
+    }
+
+    suspend fun first(): Int = load()
+
+    override suspend fun count(): Int = 3
+
+    suspend fun drain(channel: ReceiveChannel<Int>) {
+        for (item in channel) {}
+    }
+}
+"#,
+    );
+}
+
+#[test]
+fn lock_on_literal() {
+    example(
+        "lock-on-literal",
+        r#"
+private val lock = Any()
+
+fun update() {
+    synchronized("cache") { work() } // want "is shared with all code that uses the same literal"
+    synchronized(1) { work() } // want "`1` is shared with all code"
+    synchronized(lock) { work() }
+}
+"#,
+    );
+}
+
+#[test]
+fn interrupt_status_lost() {
+    example(
+        "interrupt-status-lost",
+        r#"
+fun pause(ms: Long) {
+    try {
+        Thread.sleep(ms)
+    } catch (e: InterruptedException) { // want "the interrupt request is dropped"
+        log(e)
+    }
+    try {
+        Thread.sleep(ms)
+    } catch (e: InterruptedException) {
+        Thread.currentThread().interrupt()
+    }
+    try {
+        Thread.sleep(ms)
+    } catch (e: InterruptedException) {
+        throw IllegalStateException(e)
+    }
+}
+"#,
+    );
+}
+
+#[test]
+fn executor_never_shut_down() {
+    example(
+        "executor-never-shut-down",
+        r#"
+fun run(tasks: List<Runnable>) {
+    val pool = Executors.newFixedThreadPool(4) // want "the executor `pool` is never shut down"
+    tasks.forEach { pool.submit(it) }
+    val other = Executors.newCachedThreadPool()
+    tasks.forEach { other.submit(it) }
+    other.shutdown()
+    val handed = Executors.newSingleThreadExecutor()
+    keep(handed)
+}
+"#,
+    );
+}
+
+#[test]
+fn concurrent_map_check_then_put() {
+    example(
+        "concurrent-map-check-then-put",
+        r#"
+class Cache {
+    private val entries = ConcurrentHashMap<String, Int>()
+    private val plain = HashMap<String, Int>()
+
+    fun remember(key: String, value: Int) {
+        if (!entries.containsKey(key)) { // want "another thread can put the key between `containsKey` and the write to `entries`"
+            entries[key] = value
+        }
+        if (!entries.containsKey(key)) entries.put(key, value) // want "another thread can put the key"
+        if (!plain.containsKey(key)) plain[key] = value
+        entries.putIfAbsent(key, value)
+    }
+}
+"#,
+    );
+}
+
+#[test]
+fn shared_date_format() {
+    example(
+        "shared-date-format",
+        r##"
+object Dates {
+    val format = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT) // want "the `SimpleDateFormat` in `format` is shared between threads"
+}
+
+private val money = DecimalFormat("#.00") // want "the `DecimalFormat` in `money` is shared"
+
+class Report {
+    private val local = SimpleDateFormat("yyyy", Locale.ROOT)
+}
+"##,
+    );
+}
