@@ -916,6 +916,10 @@ impl Checker {
         weight
     }
 
+    #[allow(
+        clippy::too_many_lines,
+        reason = "every step of one file's check, from the cache to the second phase's input"
+    )]
     fn check_one(
         &self,
         request: &Request<'_>,

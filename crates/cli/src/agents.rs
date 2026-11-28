@@ -11,7 +11,6 @@
 //! after the edit compares with exactly what was there.
 
 use std::collections::BTreeMap;
-use std::fmt::Write as _;
 use std::io::{BufRead, IsTerminal};
 use std::path::{Path, PathBuf};
 
@@ -19,7 +18,6 @@ use tx0_json::Value;
 
 use crate::certainty::Certainty;
 use crate::check::{Tree, shared_checker};
-use crate::clients::{self, Change, Probe, Scope};
 use crate::introduced::{self, Introduced};
 use crate::session::{FileBase, Session, Source};
 use crate::{Context, Error, State, Target, changes, last, timed};
@@ -309,97 +307,4 @@ fn read_input(text: &str) -> Result<Input, Error> {
     }
     let event = value.get("hook_event_name").and_then(Value::as_str).map(str::to_owned);
     Ok(Input { paths: found, session: crate::session::id_of(Some(&value)), event })
-}
-
-/// How `tx0 init --agents` runs.
-#[derive(Clone, Debug, Default)]
-pub(crate) struct InitOptions<'a> {
-    /// Clients named with `--client`; detected when empty.
-    pub(crate) clients: Vec<&'a str>,
-    /// Show the changes as a diff and write nothing.
-    pub(crate) dry_run: bool,
-    /// Also change files in the home directory.
-    pub(crate) user: bool,
-}
-
-/// `tx0 init --agents`: configures the clients named or found for tx0.
-pub(crate) fn init(
-    root: &Path,
-    options: &InitOptions<'_>,
-    out: &mut dyn std::io::Write,
-) -> Result<(), Error> {
-    let probe = Probe::of_environment(root);
-    let clients: Vec<&clients::Client> = if options.clients.is_empty() {
-        clients::detect(&probe)
-    } else {
-        options
-            .clients
-            .iter()
-            .map(|id| {
-                clients::by_id(id).ok_or_else(|| {
-                    let known: Vec<&str> = clients::CLIENTS.iter().map(|c| c.id).collect();
-                    Error::Usage(format!("unknown client `{id}`; known: {}", known.join(", ")))
-                })
-            })
-            .collect::<Result<_, _>>()?
-    };
-    let mut text = String::new();
-    if clients.is_empty() {
-        let known: Vec<&str> = clients::CLIENTS.iter().map(|c| c.id).collect();
-        let _ = writeln!(text, "no coding agent found; name one with --client ({})", known.join(", "));
-    } else {
-        let names: Vec<&str> = clients.iter().map(|c| c.name).collect();
-        let _ = writeln!(text, "configuring tx0 for {}", names.join(", "));
-    }
-    let mut skipped_user = false;
-    for change in clients::plan(&clients) {
-        if change.scope == Scope::User && !options.user {
-            let _ = writeln!(
-                text,
-                "  skipped ~/{} ({}): in your home directory; run with --user",
-                change.path, change.what
-            );
-            skipped_user = true;
-            continue;
-        }
-        let _ = writeln!(text, "{}", apply_change(&change, root, probe.home.as_deref(), options.dry_run)?);
-    }
-    if skipped_user {
-        text.push_str("  files in the home directory are changed only with --user\n");
-    }
-    if options.dry_run {
-        text.push_str("nothing written (--dry-run)\n");
-    }
-    out.write_all(text.as_bytes()).map_err(|e| Error::Io(PathBuf::from("<output>"), e))
-}
-
-/// Applies one change, or shows it as a diff; returns what happened, as lines.
-fn apply_change(change: &Change, root: &Path, home: Option<&Path>, dry_run: bool) -> Result<String, Error> {
-    let shown = match change.scope {
-        Scope::Project => change.path.to_owned(),
-        Scope::User => format!("~/{}", change.path),
-    };
-    let Some(file) = change.file(root, home) else {
-        return Ok(format!("  skipped {shown}: no home directory"));
-    };
-    let current = match std::fs::read_to_string(&file) {
-        Ok(text) => Some(text),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
-        Err(e) => return Err(Error::Io(file, e)),
-    };
-    let next = match change.apply(current.as_deref()) {
-        Ok(None) => return Ok(format!("  unchanged {shown} ({})", change.what)),
-        Ok(Some(next)) => next,
-        Err(reason) => return Ok(format!("  not changed {shown}: {reason}")),
-    };
-    if dry_run {
-        let diff = tx0_diagnostics::unified_diff(&shown, current.as_deref().unwrap_or(""), &next, 3);
-        return Ok(format!("  would change {shown} ({})\n{}", change.what, diff.trim_end()));
-    }
-    if let Some(parent) = file.parent() {
-        std::fs::create_dir_all(parent).map_err(|e| Error::Io(parent.to_owned(), e))?;
-    }
-    crate::atomic::replace(&file, next.as_bytes(), false).map_err(|e| Error::Io(file.clone(), e))?;
-    let verb = if current.is_some() { "changed" } else { "wrote" };
-    Ok(format!("  {verb} {shown} ({})", change.what))
 }

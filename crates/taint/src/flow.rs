@@ -18,8 +18,8 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use tx0_ir::{
-    Block, BlockId, Body, Call, Callee, Constant, Def, EdgeKind, Inst, OpKind, ParamKind, Place, Pooled,
-    Span, Terminator, ValueId,
+    Block, BlockId, Body, Call, Callee, Constant, Def, Inst, OpKind, ParamKind, Place, Pooled, Span,
+    Terminator, ValueId,
 };
 
 use crate::model::{Action, Condition, Kinds, Models, Pos, Row};
@@ -411,16 +411,13 @@ impl<'a, L: Lang> Analysis<'a, L> {
                 for inst in body.insts_of(id) {
                     changed |= self.tag_inst(inst);
                 }
-                if let Terminator::Call { call, normal, .. } = &block.term {
+                if let Terminator::Call { call, .. } = &block.term {
                     let dst = body.list(call.dsts).first().copied();
                     changed |= self.tag_call(call, dst);
-                    let _ = normal;
                 }
                 for (edge, kind) in block.term.edges() {
-                    let offset = usize::from(kind == EdgeKind::Unwind);
-                    let targets = body.params_of(edge.block);
-                    for (j, &arg) in body.list(edge.args).iter().enumerate() {
-                        if let (Some(&param), Some(tag)) = (targets.get(j + offset), self.tag(arg).cloned()) {
+                    for (param, arg) in body.bindings(edge, kind) {
+                        if let Some(tag) = self.tag(arg).cloned() {
                             changed |= self.set_tag(param, Some(tag.to_string()));
                         }
                     }
@@ -686,13 +683,9 @@ impl<'a, L: Lang> Analysis<'a, L> {
             _ => {}
         }
         for (edge, kind) in block.term.edges() {
-            let offset = usize::from(kind == EdgeKind::Unwind);
-            let targets = body.params_of(edge.block);
-            for (j, &arg) in body.list(edge.args).iter().enumerate() {
-                if let Some(&param) = targets.get(j + offset) {
-                    let toks = self.get(arg);
-                    changed |= self.put(param, &toks);
-                }
+            for (param, arg) in body.bindings(edge, kind) {
+                let toks = self.get(arg);
+                changed |= self.put(param, &toks);
             }
         }
         changed

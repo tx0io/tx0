@@ -24,7 +24,7 @@ impl DuplicateCondition {
     pub(crate) fn new() -> Self {
         Self(info(
             "duplicate-condition",
-            Tier::Default,
+            Tier::Recommended,
             Level::Warning,
             &["bug"],
             "a condition of an if-else chain repeats an earlier one",

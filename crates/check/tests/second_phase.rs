@@ -21,7 +21,9 @@ fn run(checker: &Checker, root: &Path, cache: Option<&Cache>) -> Report {
             Options { ignore_files: true, threads: 2, relevant: None, hash_later: false },
         )
         .unwrap();
-    let config = Config::default();
+    // The rule is outside the default tier; the test turns it on.
+    let config =
+        Config::parse("[rules]\n\"tx0/java:unimplemented-abstract-method\" = \"warning\"\n").unwrap();
     let request = Request {
         root,
         files: index.entries(),

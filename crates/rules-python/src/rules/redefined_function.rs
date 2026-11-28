@@ -26,7 +26,7 @@ impl RedefinedFunction {
     pub(crate) fn new() -> Self {
         Self(info(
             "redefined-function",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "a function or class is defined again before the first definition is used",

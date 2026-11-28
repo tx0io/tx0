@@ -11,7 +11,7 @@ pub(crate) struct Getwd(RuleInfo);
 
 impl Getwd {
     pub(crate) fn new() -> Self {
-        Self(info("getwd", Tier::Default, Level::Warning, &["security", "cwe-242"], "`getwd` is called"))
+        Self(info("getwd", Tier::Strict, Level::Warning, &["security", "cwe-242"], "`getwd` is called"))
     }
 }
 

@@ -15,7 +15,7 @@ impl OpenCreateWithoutMode {
     pub(crate) fn new() -> Self {
         Self(info(
             "open-create-without-mode",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug", "cwe-732"],
             "`open` is asked to create a file but is not given the permissions for it",

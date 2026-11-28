@@ -20,7 +20,7 @@ impl ChainedComparison {
     pub(crate) fn new() -> Self {
         Self(info(
             "chained-comparison",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "a comparison is compared again as in mathematics, but C compares its 0 or 1 result",

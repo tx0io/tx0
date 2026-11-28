@@ -21,7 +21,7 @@ impl SizeofPointerLength {
     pub(crate) fn new() -> Self {
         Self(info(
             "sizeof-pointer-length",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "the length passed with a buffer is the size of the pointer to it",

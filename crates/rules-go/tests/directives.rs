@@ -43,6 +43,11 @@ func f() {}
 
 // go:something else is prose
 func g() {}
+
+// The runtime treats these as unsafe points.
+//
+// go:nosplit functions are similar, since they have no stack check.
+func h() {}
 "#,
     );
     let text = "package p\n\n// go:noinline\nfunc f() {}\n";

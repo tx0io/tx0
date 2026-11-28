@@ -24,7 +24,7 @@ impl SelfAssignment {
     pub(crate) fn new() -> Self {
         Self(info(
             "self-assignment",
-            Tier::Default,
+            Tier::Recommended,
             Level::Warning,
             &["bug"],
             "a variable is assigned to itself",

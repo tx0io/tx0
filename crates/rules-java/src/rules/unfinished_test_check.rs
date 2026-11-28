@@ -20,7 +20,7 @@ impl UnfinishedTestCheck {
     pub(crate) fn new() -> Self {
         Self(info(
             "unfinished-test-check",
-            Tier::Default,
+            Tier::Strict,
             Level::Error,
             &["bug"],
             "an assertion or mock setup is started but never completed, so it checks or does nothing",

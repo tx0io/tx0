@@ -19,7 +19,7 @@ impl LostCancel {
     pub(crate) fn new() -> Self {
         Self(info(
             "lost-cancel",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug", "resources"],
             "the cancel function of a derived context is discarded",

@@ -5,7 +5,7 @@
 //! block parameter that is needed. Arguments for parameters that nothing reads are not
 //! uses, so a value that only circulates through the parameters of a loop is dead.
 
-use tx0_ir::{BlockId, Body, EdgeKind};
+use tx0_ir::{BlockId, Body};
 
 use crate::graph::Incoming;
 use crate::solver::{Analysis, Direction, Lattice, Limits, Results, solve};
@@ -100,14 +100,16 @@ impl Analysis for Liveness {
 
     fn transfer_edge(&self, body: &Body, from: BlockId, edge: usize, state: &BitSet) -> Option<BitSet> {
         let (edge, kind) = body.block(from).term.edge(edge)?;
-        let params = body.params_of(edge.block);
-        let args = body.list(edge.args);
-        let offset = usize::from(kind == EdgeKind::Unwind);
+        // The edge assigns all parameters at once: an argument may be another parameter of
+        // the target, as when a loop swaps two variables, so no parameter is removed after
+        // an argument was added.
         let mut out = state.clone();
-        for (i, &param) in params.iter().enumerate() {
+        for &param in body.params_of(edge.block) {
             out.remove(param.index());
-            if i >= offset && state.contains(param.index()) {
-                out.insert(args[i - offset].index());
+        }
+        for (param, arg) in body.bindings(edge, kind) {
+            if state.contains(param.index()) {
+                out.insert(arg.index());
             }
         }
         if let tx0_ir::Terminator::Call { call, .. } = &body.block(from).term {

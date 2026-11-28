@@ -32,7 +32,7 @@ impl NullCheckAfterDereference {
     pub(crate) fn new() -> Self {
         Self(info(
             "null-check-after-dereference",
-            Tier::Default,
+            Tier::Recommended,
             Level::Warning,
             &["bug", "cwe-476"],
             "a variable is compared with null after every path to the check has dereferenced it",

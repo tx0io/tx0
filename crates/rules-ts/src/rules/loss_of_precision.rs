@@ -17,14 +17,15 @@ use crate::syntax::number_digits;
 /// which become `0`, lose all of it. Fractions written with more than 17 significant
 /// digits, as mathematical constants often are, cannot be meant exactly and round to the
 /// nearest double as intended, so they are not reported; integers are, since an integer
-/// that changes is usually an identifier that no longer matches.
+/// that changes is usually an identifier that no longer matches. `AssemblyScript` files,
+/// whose `u64` literals are exact, are skipped.
 pub(crate) struct LossOfPrecision(RuleInfo);
 
 impl LossOfPrecision {
     pub(crate) fn new() -> Self {
         Self(info(
             "loss-of-precision",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "a number literal has more precision than a double holds",
@@ -48,6 +49,9 @@ impl Rule for LossOfPrecision {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
+        if assemblyscript(cx.path()) {
+            return;
+        }
         for literal in cx.nodes_of(LITERAL) {
             let Some(token) = literal.first_token().filter(|t| t.kind() == NUMBER) else { continue };
             // A decimal of at most 15 digits without an exponent is exact in a double, and so
@@ -72,6 +76,13 @@ impl Rule for LossOfPrecision {
             }
         }
     }
+}
+
+/// Whether a file is `AssemblyScript`, which compiles TypeScript syntax to WebAssembly with
+/// 64-bit integer types: by convention its sources are in an `assembly` directory or end
+/// in `.asm.ts`.
+fn assemblyscript(path: &str) -> bool {
+    path.ends_with(".asm.ts") || path.split('/').rev().skip(1).any(|part| part == "assembly")
 }
 
 /// Whether a decimal literal, without separators, changes when rounded to a double.
@@ -120,7 +131,15 @@ fn bits_lose(digits: &str, radix: u32) -> Option<bool> {
 
 #[cfg(test)]
 mod tests {
-    use super::{bits_lose, decimal_loses};
+    use super::{assemblyscript, bits_lose, decimal_loses};
+
+    #[test]
+    fn assemblyscript_sources_are_recognised() {
+        assert!(assemblyscript("assembly/hash/xxhash64.asm.ts"));
+        assert!(assemblyscript("packages/wasm/assembly/index.ts"));
+        assert!(!assemblyscript("src/assembly.ts"));
+        assert!(!assemblyscript("src/lib/fnv1a.ts"));
+    }
 
     #[test]
     fn decimals() {

@@ -24,7 +24,7 @@ impl InvalidRegexp {
     pub(crate) fn new() -> Self {
         Self(info(
             "invalid-regexp",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "a constant regular expression is not valid in Go's syntax",

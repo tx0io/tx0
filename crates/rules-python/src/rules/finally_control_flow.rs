@@ -19,7 +19,7 @@ impl FinallyControlFlow {
     pub(crate) fn new() -> Self {
         Self(info(
             "finally-control-flow",
-            Tier::Default,
+            Tier::Recommended,
             Level::Warning,
             &["bug"],
             "a `finally` block jumps away with `return`, `break` or `continue` and drops any pending exception",

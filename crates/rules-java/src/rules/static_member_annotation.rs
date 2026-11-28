@@ -13,7 +13,8 @@ use crate::decl;
 /// `@NotNull` on static fields, as the specification says.
 ///
 /// Reported is one of these annotations on a static field, and `@Autowired` or `@Inject` on
-/// a static method.
+/// a static method. Constraints count only in files that import Bean Validation, and
+/// injection annotations not in files that use Guice, which can inject static members.
 pub(crate) struct StaticMemberAnnotation(RuleInfo);
 
 impl StaticMemberAnnotation {
@@ -50,6 +51,9 @@ impl Rule for StaticMemberAnnotation {
                 for annotation in annotations_named(member, names) {
                     let name =
                         annotation_simple_name(annotation).map(String::from_utf8_lossy).unwrap_or_default();
+                    if !applies(cx.text(), &name) {
+                        continue;
+                    }
                     found.push((annotation, format!("`@{name}` is ignored on a static member")));
                 }
             }
@@ -58,6 +62,18 @@ impl Rule for StaticMemberAnnotation {
         for (node, message) in found {
             cx.report(node, message).emit();
         }
+    }
+}
+
+/// Whether the annotation of this name belongs to a framework that ignores it on static
+/// members: the constraints only when the file uses Bean Validation, since `@NotNull` of
+/// nullness checkers is valid on a static field, and injection unless the file uses Guice,
+/// which injects static members it is asked to with `requestStaticInjection`.
+fn applies(text: &str, name: &str) -> bool {
+    if matches!(name, "Autowired" | "Inject" | "Value" | "Resource") {
+        !text.contains("com.google.inject")
+    } else {
+        text.contains("javax.validation") || text.contains("jakarta.validation")
     }
 }
 

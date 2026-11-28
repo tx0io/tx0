@@ -13,7 +13,7 @@ impl UnusedLabel {
     pub(crate) fn new() -> Self {
         Self(info(
             "label-never-targeted",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["smell"],
             "a statement label is never the target of a `break` or `continue`",

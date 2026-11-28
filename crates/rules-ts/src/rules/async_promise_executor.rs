@@ -23,7 +23,7 @@ impl AsyncPromiseExecutor {
     pub(crate) fn new() -> Self {
         Self(info(
             "async-promise-executor",
-            Tier::Default,
+            Tier::Recommended,
             Level::Warning,
             &["bug"],
             "the executor of a new promise is an async function",

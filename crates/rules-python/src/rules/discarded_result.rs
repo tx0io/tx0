@@ -22,7 +22,7 @@ impl DiscardedResult {
     pub(crate) fn new() -> Self {
         Self(info(
             "discarded-result",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "the result of a call that has no other effect is dropped",

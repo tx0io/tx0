@@ -608,7 +608,6 @@ fn find_positions(
             workers.into_iter().flat_map(|w| w.join().expect("reading threads do not panic")).collect()
         })
     };
-    let mut tables = PositionTables::new();
     let mut changed = BTreeSet::new();
     for (path, table) in found {
         match table {

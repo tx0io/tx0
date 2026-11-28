@@ -15,6 +15,7 @@ use std::rc::Rc;
 
 mod dispatch;
 pub mod testing;
+pub mod vendored;
 
 pub use dispatch::{Plan, Triggers};
 

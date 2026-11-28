@@ -28,6 +28,9 @@
 //! `cargo xtask triggers [--write]` proposes the triggers of rules from their source, and
 //! writes them with `--write`.
 //!
+//! `cargo xtask calibrate fetch|run|sample|record|report` measures the rules on a corpus of
+//! real projects and keeps the verdicts on their findings; see `docs/calibration/README.md`.
+//!
 //! `cargo xtask pgo [--target TRIPLE] [--train DIR]...` builds `tx0` with profile-guided
 //! optimization, trained on the source samples in this repository.
 //!
@@ -41,6 +44,7 @@ use std::process::ExitCode;
 
 mod bench;
 mod budgets;
+mod calibrate;
 mod corpus;
 mod docs;
 mod hookbench;
@@ -74,6 +78,7 @@ const USAGE: &str = "usage: cargo xtask policy | cargo xtask docs [--check] | ca
                      cargo xtask bench tools [--runs N] [--only CASE|TOOL,...] [--tx0 PATH] | \
                      cargo xtask unicode <dir> | \
                      cargo xtask triggers [--write] [DIR...] | \
+                     cargo xtask calibrate fetch|run|sample|record|report|certainty [options] | \
                      cargo xtask pgo [--target TRIPLE] [--train DIR]...";
 
 /// Builds the `rulecost` binary and runs it with `args`: the cost of each rule on real trees.
@@ -114,6 +119,7 @@ fn run(root: &Path, args: &[String]) -> Option<Vec<String>> {
             corpus::parse(rest).map(|options| corpus::run(root, options))
         }
         Some((command, dirs)) if command == "bench" => Some(bench::run(root, dirs)),
+        Some((command, rest)) if command == "calibrate" => calibrate::run(root, rest),
         Some((command, rest)) if command == "docs" && (rest.is_empty() || rest == ["--check"]) => {
             Some(docs::run(root, !rest.is_empty()))
         }
