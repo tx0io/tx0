@@ -12,6 +12,7 @@ mod append_after_make_length;
 mod append_nothing;
 mod archive_entry_path;
 mod atomic_result_assigned;
+mod benchmark_ignores_n;
 mod benchmark_n_assigned;
 mod bidi_control_character;
 mod blank_range_variable;
@@ -28,6 +29,7 @@ mod compare_for_equality;
 mod compare_new_error;
 mod complex_condition;
 mod cond_wait_outside_loop;
+mod constant_cipher_key;
 mod constant_condition;
 mod constant_iv;
 mod constant_salt;
@@ -131,6 +133,7 @@ mod misplaced_build_constraint;
 mod missing_license_header;
 mod modulo_one;
 mod nan_comparison;
+mod narrowing_parsed_int;
 mod negated_equality;
 mod negative_zero_literal;
 mod nested_anonymous_struct;
@@ -145,13 +148,17 @@ mod non_canonical_header_key;
 mod old_tls_version;
 mod open_redirect;
 mod overwritten_parameter;
+mod parallel_test_sets_env;
 mod parenthesized_condition;
 mod password_fast_hash;
+mod placeholder_count_mismatch;
 mod predictable_random_secret;
 mod print_of_sprintf;
 mod printf;
 mod profiling_endpoint_import;
+mod query_rows_dropped;
 mod random_range_one;
+mod raw_block_encryption;
 mod receiver_name_mismatch;
 mod recursive_string_method;
 mod redirect_status_not_3xx;
@@ -185,6 +192,7 @@ mod rsa_pkcs1v15_encryption;
 mod scattered_imports;
 mod secret_in_literal;
 mod seek_arguments_swapped;
+mod select_run_with_exec;
 mod self_assignment;
 mod semicolon_joined_statements;
 mod sentinel_error_equality;
@@ -212,12 +220,16 @@ mod swapped_assign_operator;
 mod switch_in_case;
 mod switch_without_default;
 mod task_comment;
+mod testmain_skips_run;
 mod tick_leak;
 mod time_sub_now;
+mod timing_unsafe_mac_compare;
+mod tls_renegotiation;
 mod tls_verification_disabled;
 mod too_many_returns;
 mod transaction_not_rolled_back;
 mod trim_cutset_repeats;
+mod unauthenticated_cipher_mode;
 mod unbounded_decompression;
 mod unbounded_request_body;
 mod unbuffered_signal_channel;
@@ -238,7 +250,9 @@ mod use_after_close;
 mod value_receiver_field_write;
 mod waitgroup_add_in_goroutine;
 mod weak_cipher;
+mod weak_elliptic_curve;
 mod weak_hash;
+mod weak_password_hashing;
 mod world_writable_file;
 mod writer_not_flushed;
 mod wrong_loop_direction;
@@ -490,6 +504,20 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(untyped_constant_in_group::UntypedConstantInGroup::new()),
         Box::new(value_receiver_field_write::ValueReceiverFieldWrite::new()),
         Box::new(zero_time_comparison::ZeroTimeComparison::new()),
+        Box::new(raw_block_encryption::RawBlockEncryption::new()),
+        Box::new(constant_cipher_key::ConstantCipherKey::new()),
+        Box::new(weak_elliptic_curve::WeakEllipticCurve::new()),
+        Box::new(weak_password_hashing::WeakPasswordHashing::new()),
+        Box::new(timing_unsafe_mac_compare::TimingUnsafeMacCompare::new()),
+        Box::new(tls_renegotiation::TlsRenegotiation::new()),
+        Box::new(narrowing_parsed_int::NarrowingParsedInt::new()),
+        Box::new(query_rows_dropped::QueryRowsDropped::new()),
+        Box::new(select_run_with_exec::SelectRunWithExec::new()),
+        Box::new(placeholder_count_mismatch::PlaceholderCountMismatch::new()),
+        Box::new(testmain_skips_run::TestmainSkipsRun::new()),
+        Box::new(parallel_test_sets_env::ParallelTestSetsEnv::new()),
+        Box::new(benchmark_ignores_n::BenchmarkIgnoresN::new()),
+        Box::new(unauthenticated_cipher_mode::UnauthenticatedCipherMode::new()),
     ]
 }
 

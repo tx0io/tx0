@@ -18,6 +18,7 @@ mod request;
 mod resource;
 mod rules;
 pub mod scope;
+mod sql;
 mod syntax;
 mod version;
 

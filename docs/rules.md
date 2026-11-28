@@ -16,6 +16,7 @@ finds and why it is precise.
 | `tx0/go:always-true-inequality` | default | warning | bug | a value is tested to differ from one constant or another, which every value does |
 | `tx0/go:append-nothing` | default | warning | bug | `append` is called with a slice and nothing to append |
 | `tx0/go:atomic-result-assigned` | default | warning | bug, concurrency | the result of an atomic add is assigned back to the variable it updated, which is not atomic |
+| `tx0/go:benchmark-ignores-n` | default | warning | bug, test | a benchmark does its work once instead of `b.N` times, so its timing means nothing |
 | `tx0/go:benchmark-n-assigned` | default | warning | bug | a benchmark changes `b.N`, which the testing package sets and divides by |
 | `tx0/go:bidi-control-character` | default | warning | security, cwe-451 | the source contains a character that reorders how text is displayed, so code reads differently than it runs |
 | `tx0/go:cancel-not-called-on-path` | default | warning | bug, resources | the cancel function of a derived context is not called on a path to a `return` |
@@ -69,7 +70,9 @@ finds and why it is precise.
 | `tx0/go:nil-map-write` | default | warning | bug | an element is written to a map that was declared without a value and is nil, which panics |
 | `tx0/go:non-canonical-header-key` | default | warning | bug | a header is looked up in the map under a spelling that `net/http` never stores |
 | `tx0/go:old-tls-version` | default | warning | security, cwe-326 | a TLS configuration allows SSL 3.0, TLS 1.0 or TLS 1.1 |
+| `tx0/go:parallel-test-sets-env` | default | warning | bug, test | a test calls both `t.Parallel` and `t.Setenv`, which panics |
 | `tx0/go:printf` | default | warning | bug | a format and its arguments do not match |
+| `tx0/go:query-rows-dropped` | default | warning | bug, resources | the rows of a query are discarded without being closed, which leaks a connection |
 | `tx0/go:random-range-one` | default | warning | bug | a random number is drawn below 1, which always gives 0 |
 | `tx0/go:recursive-string-method` | default | warning | bug | a `String` or `Error` method formats its own receiver with `fmt`, which calls the method again |
 | `tx0/go:redirect-status-not-3xx` | default | warning | bug | `http.Redirect` is given a status code that does not redirect |
@@ -80,6 +83,7 @@ finds and why it is precise.
 | `tx0/go:resource-open-on-return` | default | warning | bug, resources | a file or connection that the function closes elsewhere is left open on a path to a `return` |
 | `tx0/go:return-nil-error` | default | warning | bug | an error variable is returned in the branch where it was just found to be nil |
 | `tx0/go:seek-arguments-swapped` | default | warning | bug | `Seek` is given the origin as its offset and the offset as its origin |
+| `tx0/go:select-run-with-exec` | default | warning | bug | a `SELECT` is run with `Exec`, which discards the rows it returns |
 | `tx0/go:self-assignment` | default | warning | bug | a value is assigned to itself |
 | `tx0/go:shadowed-assertion-else` | default | warning | bug | the `else` branch of a type assertion uses the new variable, which holds a zero value there |
 | `tx0/go:sleep-without-unit` | default | warning | bug | `time.Sleep` is given a small number without a unit, which counts nanoseconds |
@@ -91,6 +95,7 @@ finds and why it is precise.
 | `tx0/go:string-of-int` | default | warning | bug | an integer is converted to a string, which makes a character rather than its digits |
 | `tx0/go:struct-tag` | default | warning | bug | a struct tag is malformed or its fields' names conflict |
 | `tx0/go:swapped-assign-operator` | default | warning | bug | `=+`, `=-` or `=!` is written where `+=`, `-=` or `!=` was likely meant |
+| `tx0/go:testmain-skips-run` | default | warning | bug, test | `TestMain` never calls `m.Run`, so none of the package's tests run |
 | `tx0/go:trim-cutset-repeats` | default | warning | bug | the set of characters given to `Trim`, `TrimLeft` or `TrimRight` repeats a character, as a prefix or suffix would |
 | `tx0/go:unbuffered-signal-channel` | default | warning | bug, concurrency | `signal.Notify` is given a channel without a buffer, so signals that arrive while nobody receives are lost |
 | `tx0/go:uncatchable-signal` | default | warning | bug | a program asks to handle `SIGKILL` or `SIGSTOP`, which never reach it |
@@ -108,6 +113,7 @@ finds and why it is precise.
 | `tx0/go:busy-wait` | recommended | warning | bug, concurrency, performance | a loop spins on the processor while it waits, with an empty body or a `select` whose `default` does nothing |
 | `tx0/go:client-without-timeout` | recommended | warning | bug, reliability | an HTTP client is made without a timeout |
 | `tx0/go:cond-wait-outside-loop` | recommended | warning | bug, concurrency | `sync.Cond.Wait` is called without a loop that checks the condition again |
+| `tx0/go:constant-cipher-key` | recommended | warning | security, cwe-321 | a cipher or MAC is keyed with bytes written in the program |
 | `tx0/go:constant-condition` | recommended | warning | bug | an `if` tests the constant `true` or `false`, so one of its branches never runs |
 | `tx0/go:constant-iv` | recommended | warning | security, cwe-329 | data is encrypted with an initialization vector or nonce that is the same every time |
 | `tx0/go:constant-salt` | recommended | warning | security, cwe-760 | a password is hashed with a salt written into the program, the same for every password |
@@ -142,13 +148,16 @@ finds and why it is precise.
 | `tx0/go:long-function` | recommended | warning | maintainability | a function has more lines of code than the configured maximum |
 | `tx0/go:long-parameter-list` | recommended | warning | maintainability | a function takes more parameters than the configured maximum |
 | `tx0/go:loop-runs-once` | recommended | warning | bug | a counting or conditional loop always leaves at the end of its first iteration |
+| `tx0/go:narrowing-parsed-int` | recommended | warning | security, cwe-190 | a parsed integer is converted to a smaller type without a bounds check, so it may wrap |
 | `tx0/go:nil-check-after-use` | recommended | warning | bug | a pointer is compared with nil after a field was already read or written through it |
 | `tx0/go:nil-dereference` | recommended | warning | bug | a nil pointer, map or slice is used in a way that panics |
 | `tx0/go:nil-error-wrapped` | recommended | warning | bug | an error is wrapped in the branch where it was found to be nil |
 | `tx0/go:open-redirect` | recommended | warning | security, cwe-601 | a handler redirects to a location taken from the request without a check |
 | `tx0/go:overwritten-parameter` | recommended | warning | bug | a parameter is assigned before its value is read, so the argument is ignored |
 | `tx0/go:password-fast-hash` | recommended | warning | security, cwe-916 | a password is hashed with a fast general-purpose hash instead of a password hashing function |
+| `tx0/go:placeholder-count-mismatch` | recommended | warning | bug | an SQL statement has a different number of placeholders than the values passed |
 | `tx0/go:predictable-random-secret` | recommended | warning | security, cwe-338 | a token, key, password or salt is made from `math/rand`, whose output can be predicted |
+| `tx0/go:raw-block-encryption` | recommended | warning | security, cwe-327 | data is encrypted with a block cipher directly, without a mode of operation |
 | `tx0/go:regexp-in-loop` | recommended | warning | performance | a constant regular expression is compiled on every iteration of a loop |
 | `tx0/go:request-chosen-member` | recommended | warning | security, cwe-470 | a method or field is chosen by reflection with a name taken from an HTTP request |
 | `tx0/go:request-context-ignored` | recommended | warning | bug | a handler starts work with a new context instead of the context of its request |
@@ -173,6 +182,8 @@ finds and why it is precise.
 | `tx0/go:stat-then-create` | recommended | warning | security, cwe-367 | a file is created after a separate check that it does not exist, leaving a gap for a race |
 | `tx0/go:strings-index-gt-zero` | recommended | warning | bug | the result of `strings.Index` is compared with `> 0`, which misses a match at the start |
 | `tx0/go:tick-leak` | recommended | warning | bug, resources | `time.Tick` is called in a function that returns, which leaks its ticker before Go 1.23 |
+| `tx0/go:timing-unsafe-mac-compare` | recommended | warning | security, cwe-208 | a MAC or signature is compared in time that depends on its content |
+| `tx0/go:tls-renegotiation` | recommended | warning | security, cwe-295 | a TLS client accepts renegotiation from the server any number of times |
 | `tx0/go:tls-verification-disabled` | recommended | warning | security, cwe-295 | a TLS configuration turns off the verification of the server's certificate |
 | `tx0/go:transaction-not-rolled-back` | recommended | warning | bug, resources | a database transaction is started in a function that never rolls it back |
 | `tx0/go:unbounded-decompression` | recommended | warning | security, cwe-409 | everything a decompressing reader produces is copied without a limit |
@@ -182,6 +193,8 @@ finds and why it is precise.
 | `tx0/go:unread-error` | recommended | warning | bug | an error returned by a call is stored in a variable and overwritten or dropped before anything reads it |
 | `tx0/go:value-receiver-field-write` | recommended | warning | bug | a method with a value receiver assigns a field of its copy, which the caller never sees |
 | `tx0/go:weak-cipher` | recommended | warning | security, cwe-327 | data is encrypted with DES, triple DES or RC4, which are broken or too weak |
+| `tx0/go:weak-elliptic-curve` | recommended | warning | security, cwe-326 | a key uses the elliptic curve P-224, which is weaker than current guidance asks |
+| `tx0/go:weak-password-hashing` | recommended | warning | security, cwe-916 | a password hash is computed with a cost or iteration count that makes guessing cheap |
 | `tx0/go:world-writable-file` | recommended | warning | security, cwe-732 | the mode of a file is changed to one that lets every user write to it |
 | `tx0/go:writer-not-flushed` | recommended | warning | bug, resources | a buffering or compressing writer is never flushed or closed, so its last bytes are lost |
 | `tx0/go:zero-time-comparison` | recommended | warning | bug | a time is compared with `time.Time{}` instead of asking `IsZero` |
@@ -241,6 +254,7 @@ finds and why it is precise.
 | `tx0/go:task-comment` | strict | note | maintainability | a comment marks work still to be done with `TODO`, `FIXME`, `XXX` or `HACK` |
 | `tx0/go:time-sub-now` | strict | warning | style | a difference with `time.Now()` can be written with `time.Since` or `time.Until` |
 | `tx0/go:too-many-returns` | strict | warning | maintainability | a function has more `return` statements than the configured maximum |
+| `tx0/go:unauthenticated-cipher-mode` | strict | warning | security, cwe-353 | data is encrypted with a mode that does not detect changes to the ciphertext |
 | `tx0/go:underscore-name` | strict | warning | style | a function or local variable is named with underscores instead of mixed caps |
 | `tx0/go:undocumented-blank-import` | strict | warning | maintainability | a package is imported only for its side effects without a comment that says why |
 | `tx0/go:unencrypted-request` | strict | warning | security, cwe-319 | a request is sent to a fixed URL over an unencrypted protocol |
