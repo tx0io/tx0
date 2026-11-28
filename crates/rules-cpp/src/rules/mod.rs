@@ -11,6 +11,7 @@ use tx0_syntax::SyntaxNode;
 use crate::scope::{Decl, Scopes, Target};
 use crate::syntax::{has_directive, in_macro_use, recovered};
 
+mod accumulate_truncates_to_integer;
 mod alloca_call;
 mod allocation_size_product;
 mod anonymous_namespace_in_header;
@@ -19,11 +20,13 @@ mod assert_side_effect;
 mod assignment_in_condition;
 mod assignment_operator_return_type;
 mod async_result_discarded;
+mod atomic_read_modify_write_split;
 mod auto_ptr;
 mod bitwise_precedence;
 mod boolean_expression_complexity;
 mod boolean_literal_comparison;
 mod c_library_header;
+mod c_memory_management;
 mod c_style_cast;
 mod catch_by_value;
 mod catch_only_rethrows;
@@ -35,6 +38,7 @@ mod collapsible_if;
 mod comma_in_condition;
 mod commented_out_code;
 mod comparison_result_as_one;
+mod condition_wait_without_predicate;
 mod const_cast;
 mod const_value_return;
 mod constant_assignment_condition;
@@ -42,12 +46,14 @@ mod constant_if_condition;
 mod constant_index_out_of_bounds;
 mod constant_overflow;
 mod constant_size_exceeds_array;
+mod container_changed_in_range_for;
 mod copy_onto_itself;
 mod ctype_plain_char;
 mod cyclomatic_complexity;
 mod declaration_in_namespace_std;
 mod default_not_last;
 mod delete_form_mismatch;
+mod delete_of_smart_pointer_get;
 mod destructor_without_copy_operations;
 mod discarded_allocation;
 mod division_by_zero;
@@ -92,7 +98,9 @@ mod inline_member_definition;
 mod insecure_temporary_file;
 mod integer_division_to_floating;
 mod internal_library_header;
+mod iterators_of_different_containers;
 mod lambda_default_capture;
+mod lambda_returned_with_reference_captures;
 mod leak_on_early_return;
 mod local_address_in_global;
 mod loop_counter_assigned;
@@ -120,13 +128,17 @@ mod null_dereference;
 mod null_macro;
 mod open_create_without_mode;
 mod overloaded_logical_operator;
+mod owning_raw_pointer;
 mod parameter_count;
+mod pointer_into_temporary_string;
+mod pointer_to_local_string_returned;
 mod predictable_random_secret;
 mod printf_writes_count;
 mod protected_data_member;
 mod putenv_local_buffer;
 mod realloc_same_pointer;
 mod redundant_boolean_conditional;
+mod reference_to_local_returned;
 mod register_storage;
 mod reinterpret_cast;
 mod release_mismatch;
@@ -144,20 +156,27 @@ mod self_assignment;
 mod self_move;
 mod setjmp_longjmp;
 mod shadowed_variable;
+mod shared_ptr_from_this;
 mod shell_command_from_variable;
 mod shift_into_sign_bit;
 mod shift_range;
 mod signed_one_bit_field;
 mod sizeof_array_parameter;
+mod sizeof_container;
 mod sizeof_pointer_allocation;
 mod sizeof_pointer_length;
 mod smart_pointer_array_mismatch;
+mod smart_pointer_from_new;
+mod smart_pointer_to_local;
 mod source_file_included;
 mod sprintf_reads_destination;
 mod sscanf_unbounded_string;
 mod static_in_anonymous_namespace;
 mod stray_semicolon;
 mod string_comparison;
+mod string_find_as_condition;
+mod string_from_null;
+mod string_literal_plus_integer;
 mod string_literal_pointer;
 mod string_literal_write;
 mod strlen_in_loop_condition;
@@ -166,6 +185,7 @@ mod strncmp_short_length;
 mod strncpy_source_length;
 mod switch_without_default;
 mod this_compared_with_null;
+mod thread_never_joined;
 mod throw_in_destructor;
 mod throw_in_noexcept;
 mod throw_literal;
@@ -178,6 +198,7 @@ mod unbounded_string_copy;
 mod unchecked_allocation_use;
 mod unchecked_number_parse;
 mod uninitialized_read;
+mod unique_ptr_release_discarded;
 mod unnamed_lock;
 mod unreachable_code;
 mod unscoped_enum;
@@ -189,6 +210,7 @@ mod unused_local_variable;
 mod unused_static_function;
 mod use_after_free;
 mod using_namespace_in_header;
+mod view_of_temporary_string;
 mod virtual_call_in_constructor;
 mod virtual_default_argument;
 mod virtual_functions_without_virtual_destructor;
@@ -391,6 +413,28 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(source_file_included::SourceFileIncluded::new()),
         Box::new(declaration_in_namespace_std::DeclarationInNamespaceStd::new()),
         Box::new(reserved_identifier::ReservedIdentifier::new()),
+        Box::new(pointer_into_temporary_string::PointerIntoTemporaryString::new()),
+        Box::new(view_of_temporary_string::ViewOfTemporaryString::new()),
+        Box::new(reference_to_local_returned::ReferenceToLocalReturned::new()),
+        Box::new(pointer_to_local_string_returned::PointerToLocalStringReturned::new()),
+        Box::new(container_changed_in_range_for::ContainerChangedInRangeFor::new()),
+        Box::new(iterators_of_different_containers::IteratorsOfDifferentContainers::new()),
+        Box::new(accumulate_truncates_to_integer::AccumulateTruncatesToInteger::new()),
+        Box::new(string_find_as_condition::StringFindAsCondition::new()),
+        Box::new(string_literal_plus_integer::StringLiteralPlusInteger::new()),
+        Box::new(string_from_null::StringFromNull::new()),
+        Box::new(sizeof_container::SizeofContainer::new()),
+        Box::new(unique_ptr_release_discarded::UniquePtrReleaseDiscarded::new()),
+        Box::new(delete_of_smart_pointer_get::DeleteOfSmartPointerGet::new()),
+        Box::new(smart_pointer_to_local::SmartPointerToLocal::new()),
+        Box::new(shared_ptr_from_this::SharedPtrFromThis::new()),
+        Box::new(smart_pointer_from_new::SmartPointerFromNew::new()),
+        Box::new(owning_raw_pointer::OwningRawPointer::new()),
+        Box::new(c_memory_management::CMemoryManagement::new()),
+        Box::new(thread_never_joined::ThreadNeverJoined::new()),
+        Box::new(condition_wait_without_predicate::ConditionWaitWithoutPredicate::new()),
+        Box::new(atomic_read_modify_write_split::AtomicReadModifyWriteSplit::new()),
+        Box::new(lambda_returned_with_reference_captures::LambdaReturnedWithReferenceCaptures::new()),
     ]
 }
 

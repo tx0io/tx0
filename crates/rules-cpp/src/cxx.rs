@@ -442,6 +442,84 @@ pub(crate) fn owner_is(declared: SyntaxNode<'_>, name: &[u8]) -> bool {
     segments.len() >= 2 && segments[segments.len() - 2].first_token().is_some_and(|t| t.text() == name)
 }
 
+/// The standard library type that the specifiers of a declaration name, one of `names`,
+/// with or without template arguments: `string` for `std::string s`, `vector` for
+/// `const std::vector<int> &v`.
+pub(crate) fn std_type<'a>(
+    cx: &Context<'_>,
+    specifiers: Option<SyntaxNode<'a>>,
+    names: &[&str],
+) -> Option<&'a str> {
+    let type_name = specifiers?.child(TYPEDEF_NAME)?;
+    std_name(cx, type_name.first_child().unwrap_or(type_name), names)
+}
+
+/// Whether a variable is declared as an object, not a pointer, reference or array.
+pub(crate) fn by_value(decl: &crate::scope::Decl<'_>) -> bool {
+    decl.declarator.is_some_and(|d| d.kind() == NAME)
+}
+
+/// The standard containers and strings, whose copies cost an allocation.
+pub(crate) const HEAVY: [&str; 14] = [
+    "string",
+    "wstring",
+    "vector",
+    "map",
+    "set",
+    "multimap",
+    "multiset",
+    "unordered_map",
+    "unordered_set",
+    "list",
+    "deque",
+    "function",
+    "u16string",
+    "u32string",
+];
+
+/// Whether an expression makes a temporary `std::string`: a call of `std::string(...)`,
+/// `std::to_string` or `std::format`, of `.str()` or `.substr(...)`, or a concatenation
+/// with `+` that has such an operand or a variable declared as a `std::string`.
+pub(crate) fn temporary_string(
+    cx: &Context<'_>,
+    scopes: &crate::scope::Scopes<'_>,
+    expr: SyntaxNode<'_>,
+) -> bool {
+    let expr = crate::syntax::unparen(expr);
+    match expr.kind() {
+        k if k == tx0_cpp::kind::CALL_EXPR || k == tx0_cpp::kind::FUNCTIONAL_CAST => {
+            if let Some(call) = NamedCall::of(expr) {
+                return std_name(cx, call.callee, &["string", "to_string", "format"]).is_some();
+            }
+            MemberCall::of(expr).is_some_and(|m| {
+                m.name == b"str" && m.arguments().is_some_and(|a| a.is_empty())
+                    || m.name == b"substr" && string_variable(cx, scopes, m.object)
+            })
+        }
+        k if k == tx0_cpp::kind::BINARY_EXPR => crate::syntax::operation(expr).is_some_and(|o| {
+            o.op() == tx0_cpp::kind::PLUS
+                && (temporary_string(cx, scopes, o.left)
+                    || temporary_string(cx, scopes, o.right)
+                    || string_variable(cx, scopes, o.left)
+                    || string_variable(cx, scopes, o.right))
+        }),
+        _ => false,
+    }
+}
+
+/// Whether an expression names a variable declared as a `std::string` object or reference.
+pub(crate) fn string_variable(
+    cx: &Context<'_>,
+    scopes: &crate::scope::Scopes<'_>,
+    expr: SyntaxNode<'_>,
+) -> bool {
+    scopes.decl_of(expr).is_some_and(|d| {
+        std_type(cx, d.specifiers, &["string", "wstring"]).is_some()
+            && d.declarator
+                .is_some_and(|x| x.kind() == NAME || x.kind() == tx0_cpp::kind::REFERENCE_DECLARATOR)
+    })
+}
+
 /// Whether the file ends in `.h`, a header that C may read as well.
 pub(crate) fn shared_with_c(cx: &Context<'_>) -> bool {
     std::path::Path::new(cx.path()).extension().is_some_and(|e| e.eq_ignore_ascii_case("h"))

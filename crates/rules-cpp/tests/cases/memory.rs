@@ -627,3 +627,127 @@ void release(Node *node, Node *other) {
 "#,
     );
 }
+
+#[test]
+fn unique_ptr_release_discarded() {
+    example(
+        "unique-ptr-release-discarded",
+        r#"
+#include <memory>
+
+struct Node {};
+
+Node *hand_over(std::unique_ptr<Node> owner, std::unique_ptr<Node> other) {
+  owner.release(); // want "`owner.release()` drops the only pointer"
+  return other.release();
+}
+"#,
+    );
+}
+
+#[test]
+fn delete_of_smart_pointer_get() {
+    example(
+        "delete-of-smart-pointer-get",
+        r#"
+#include <memory>
+
+struct Node {};
+
+void drop(std::unique_ptr<Node> owner, Node *raw) {
+  delete owner.get(); // want "the object of `owner` is deleted while `owner` still owns it"
+  delete raw;
+}
+"#,
+    );
+}
+
+#[test]
+fn smart_pointer_to_local() {
+    example(
+        "smart-pointer-to-local",
+        r#"
+#include <memory>
+
+struct Node {};
+
+void wrap() {
+  Node local;
+  std::unique_ptr<Node> owner{&local}; // want "the smart pointer will delete the local `local`"
+  std::unique_ptr<Node> fine(new Node);
+}
+"#,
+    );
+}
+
+#[test]
+fn shared_ptr_from_this() {
+    example(
+        "shared-ptr-from-this",
+        r#"
+#include <memory>
+
+struct Session {
+  std::shared_ptr<Session> self() {
+    return std::shared_ptr<Session>(this); // want "a `std::shared_ptr` is made from `this`"
+  }
+  void keep() {
+    std::shared_ptr<Session> me(this); // want "made from `this`"
+  }
+};
+"#,
+    );
+}
+
+#[test]
+fn smart_pointer_from_new() {
+    example(
+        "smart-pointer-from-new",
+        r#"
+#include <memory>
+
+struct Node { explicit Node(int) {} };
+
+void make() {
+  std::unique_ptr<Node> a(new Node(1)); // want "the `std::unique_ptr` is initialized with `new`"
+  std::shared_ptr<Node> b{new Node(2)}; // want "the `std::shared_ptr` is initialized with `new`"
+  auto c = std::make_unique<Node>(3);
+  std::unique_ptr<int[]> d(new int[4]);
+}
+"#,
+    );
+}
+
+#[test]
+fn owning_raw_pointer() {
+    example(
+        "owning-raw-pointer",
+        r#"
+#include <new>
+
+struct Node {};
+
+void build(void *buffer) {
+  Node *node = new Node; // want "owned by a raw pointer"
+  Node *placed = new (buffer) Node;
+  delete node;
+  placed->~Node();
+}
+"#,
+    );
+}
+
+#[test]
+fn c_memory_management() {
+    example(
+        "c-memory-management",
+        r#"
+#include <cstdlib>
+
+void work(int n) {
+  int *values = static_cast<int *>(std::malloc(n * sizeof(int))); // want "memory is managed with `malloc`"
+  std::free(values); // want "memory is managed with `free`"
+}
+"#,
+    );
+}
