@@ -21,11 +21,11 @@ use std::time::{Duration, Instant};
 use tx0_diagnostics::{Finding, LineIndex, Look, Paint, Severity, finding_ids, paint, symbol};
 use tx0_index::{Index, Options as IndexOptions, Scope};
 use tx0_sys::term::{Terminal, Waker};
-use tx0_sys::watch::{Event, Watcher};
+use tx0_sys::watch::Watcher;
 
 use crate::check::{Tree, checker};
 use crate::console::{Console, count, duration, plural};
-use crate::{Context, Error, State, Target, fix, watch_below};
+use crate::{Context, Error, State, Target, changed_paths, fix, watch_below};
 
 /// How long the engine waits for more changes before it writes the index and the cache.
 const QUIET: Duration = Duration::from_millis(150);
@@ -202,21 +202,11 @@ fn watch_tree(root: &Path, requests: &Sender<Request>, updates: &Sender<Update>,
         }
     };
     while let Ok(events) = watcher.wait() {
-        let structural = events.iter().any(|event| match event {
-            Event::Rescan => true,
-            Event::Changed { path, is_dir } => *is_dir || path.rsplit('/').next() == Some(".gitignore"),
-        });
+        let (paths, structural) = changed_paths(events);
         if structural {
             scope = Scope::new(root, options);
             let _ = watch_below(&mut watcher, &mut scope, "");
         }
-        let paths: Vec<String> = events
-            .into_iter()
-            .filter_map(|event| match event {
-                Event::Changed { path, .. } => Some(path),
-                Event::Rescan => None,
-            })
-            .collect();
         if requests.send(Request::Changed { paths, structural }).is_err() {
             return;
         }

@@ -42,14 +42,14 @@ use tx0_fingerprint::Fingerprint;
 use tx0_index::{Entry, Index, Scope};
 use tx0_json::{Number, Value};
 use tx0_rpc::{Error as RpcError, LineReader, Message, codes, write_line_framed};
-use tx0_sys::watch::{Event, Watcher};
+use tx0_sys::watch::Watcher;
 
 use crate::certainty::{self, Certainty};
 use crate::check::{Checked, Tree, server_checker};
 use crate::introduced::{self, Introduced};
 use crate::report::{Format, Options, Since};
 use crate::session::{FileBase, Session, Source};
-use crate::{Context, Error, State, Target, watch_below, within};
+use crate::{Context, Error, State, Target, changed_paths, watch_below, within};
 
 /// Files without an analysis in memory above which a call opens the cache on disk.
 const UNSEEN_FOR_STORE: usize = 16;
@@ -271,30 +271,14 @@ impl Server<'_> {
             *live = Some(Live { index, scope, state, watcher });
             return Ok(());
         };
-        let events = current.watcher.as_mut().and_then(|watcher| watcher.pending().ok());
-        let changes = match events {
-            Some(events) if events.is_empty() => return Ok(()),
-            Some(events)
-                if !events.iter().any(|event| match event {
-                    Event::Rescan => true,
-                    Event::Changed { path, is_dir } => {
-                        *is_dir || path.rsplit('/').next() == Some(".gitignore")
-                    }
-                }) =>
-            {
-                let paths: Vec<String> = events
-                    .into_iter()
-                    .filter_map(|event| match event {
-                        Event::Changed { path, .. } => Some(path),
-                        Event::Rescan => None,
-                    })
-                    .collect();
-                current.index.refresh_paths(&mut current.scope, &paths).map_err(io)?
-            }
-            events => {
+        let batch = current.watcher.as_mut().and_then(|watcher| watcher.pending().ok()).map(changed_paths);
+        let changes = match batch {
+            Some((paths, false)) if paths.is_empty() => return Ok(()),
+            Some((paths, false)) => current.index.refresh_paths(&mut current.scope, &paths).map_err(io)?,
+            batch => {
                 // New directories, moved trees, changed ignore rules, or no watcher: look at
                 // everything again.
-                if events.is_some() {
+                if batch.is_some() {
                     current.scope = Scope::new(&self.root, options);
                     if let Some(watcher) = &mut current.watcher {
                         let _ = watch_below(watcher, &mut current.scope, "");

@@ -31,7 +31,7 @@ use tx0_config::Tier;
 use tx0_diagnostics::suppress::Baseline;
 use tx0_diagnostics::{Finding, finding_ids};
 use tx0_index::{Index, Options, Scope};
-use tx0_sys::watch::{Event, Watcher};
+use tx0_sys::watch::Watcher;
 
 use crate::check::{BASELINE_FILE, CONFIG_FILE, Tree, checker, load_config};
 use crate::{Context, Error, State, Target, fix, last, suppress, watch_below, within};
@@ -161,10 +161,7 @@ fn watch(root: &std::path::Path, requests: &Sender<Request>) {
         return;
     }
     while let Ok(events) = watcher.wait() {
-        let structural = events.iter().any(|event| match event {
-            Event::Rescan => true,
-            Event::Changed { path, is_dir } => *is_dir || path.rsplit('/').next() == Some(".gitignore"),
-        });
+        let (paths, structural) = crate::changed_paths(events);
         if structural {
             scope = Scope::new(root, options);
             // A directory that cannot be watched would miss its changes; polling sees them.
@@ -173,13 +170,6 @@ fn watch(root: &std::path::Path, requests: &Sender<Request>) {
                 return;
             }
         }
-        let paths = events
-            .into_iter()
-            .filter_map(|event| match event {
-                Event::Changed { path, .. } => Some(path),
-                Event::Rescan => None,
-            })
-            .collect();
         if requests.send(Request::Changed { paths, structural }).is_err() {
             return;
         }

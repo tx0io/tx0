@@ -971,10 +971,7 @@ pub(crate) fn apply_events(
     options: Options,
     events: Vec<Event>,
 ) -> io::Result<Changes> {
-    let structural = events.iter().any(|event| match event {
-        Event::Rescan => true,
-        Event::Changed { path, is_dir } => *is_dir || path.rsplit('/').next() == Some(".gitignore"),
-    });
+    let (paths, structural) = changed_paths(events);
     if structural {
         // New directories, moved trees or changed rules: look at everything again.
         *scope = Scope::new(root, options);
@@ -983,14 +980,25 @@ pub(crate) fn apply_events(
         tx0_sys::heap::release_free_memory();
         return changes;
     }
-    let paths: Vec<String> = events
-        .into_iter()
-        .filter_map(|event| match event {
-            Event::Changed { path, .. } => Some(path),
-            Event::Rescan => None,
-        })
-        .collect();
     index.refresh_paths(scope, &paths)
+}
+
+/// The paths a batch of change notifications names, and whether the batch is structural: a
+/// directory or a `.gitignore` changed, or the system lost track, so that what belongs to
+/// the tree and what is watched have to be looked at again.
+pub(crate) fn changed_paths(events: Vec<Event>) -> (Vec<String>, bool) {
+    let mut structural = false;
+    let mut paths = Vec::with_capacity(events.len());
+    for event in events {
+        match event {
+            Event::Rescan => structural = true,
+            Event::Changed { path, is_dir } => {
+                structural |= is_dir || path.rsplit('/').next() == Some(".gitignore");
+                paths.push(path);
+            }
+        }
+    }
+    (paths, structural)
 }
 
 /// How long `tx0 watch` waits for more changes before it writes the index.
