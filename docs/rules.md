@@ -3244,9 +3244,7 @@ finds and why it is precise.
 | `tx0/csharp:random-created-in-loop` | recommended | warning | bug | a `Random` is created inside a loop, so instances made in quick succession may give the same numbers |
 | `tx0/csharp:raw-html-from-value` | recommended | warning | security, cwe-79 | a value is written out as raw HTML with `Html.Raw`, `HtmlString` or `MarkupString`, without encoding |
 | `tx0/csharp:regex-built-in-loop` | recommended | warning | performance | a `Regex` is created inside a loop, so its pattern is parsed again on every round |
-| `tx0/csharp:request-path-in-file-access` | recommended | warning | security, cwe-22 | a file is opened, written or included at a path taken from an HTTP request without a check |
 | `tx0/csharp:request-size-unlimited` | recommended | warning | security, cwe-770 | the limit on the size of request bodies is removed |
-| `tx0/csharp:request-url-fetched` | recommended | warning | security, cwe-918 | a server connects to an address taken from an incoming request without a check |
 | `tx0/csharp:request-validation-disabled` | recommended | warning | security, cwe-79 | ASP.NET request validation is switched off with `[ValidateInput(false)]` or `[AllowHtml]` |
 | `tx0/csharp:request-value-deserialized` | recommended | warning | security, cwe-502 | data taken from an HTTP request is deserialized into objects of classes it names |
 | `tx0/csharp:request-value-in-command` | recommended | warning | security, cwe-78 | a process is started with a command or arguments taken from an HTTP request |
@@ -3347,6 +3345,8 @@ finds and why it is precise.
 | `tx0/csharp:public-nested-type` | strict | warning | smell | a public type is declared inside another public type |
 | `tx0/csharp:readonly-static-literal` | strict | warning | performance | a `static readonly` field of a primitive type or `string` is initialized with a literal and could be `const` |
 | `tx0/csharp:regex-without-timeout` | strict | warning | security, cwe-1333 | a regular expression built from a variable pattern runs without a timeout |
+| `tx0/csharp:request-path-in-file-access` | strict | warning | security, cwe-22 | a file is opened, written or included at a path taken from an HTTP request without a check |
+| `tx0/csharp:request-url-fetched` | strict | warning | security, cwe-918 | a server connects to an address taken from an incoming request without a check |
 | `tx0/csharp:request-value-in-header` | strict | warning | security, cwe-113 | a response header is set from a value taken from an HTTP request |
 | `tx0/csharp:request-value-logged` | strict | warning | security, cwe-117 | a value taken from an HTTP request is written to a log as it is |
 | `tx0/csharp:sealed-type-protected-member` | strict | warning | style | a sealed class declares a new `protected` member, which no subclass can ever use |

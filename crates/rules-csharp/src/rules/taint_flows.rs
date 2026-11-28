@@ -68,7 +68,7 @@ const SPECS: &[Spec] = &[
     },
     Spec {
         name: "request-path-in-file-access",
-        tier: Tier::Recommended,
+        tier: Tier::Strict,
         level: Level::Warning,
         cwe: "cwe-22",
         summary: "a file is opened, written or included at a path taken from an HTTP request without a check",
@@ -77,7 +77,7 @@ const SPECS: &[Spec] = &[
     },
     Spec {
         name: "request-url-fetched",
-        tier: Tier::Recommended,
+        tier: Tier::Strict,
         level: Level::Warning,
         cwe: "cwe-918",
         summary: "a server connects to an address taken from an incoming request without a check",
