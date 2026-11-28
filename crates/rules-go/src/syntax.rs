@@ -65,14 +65,23 @@ pub(crate) struct If<'a> {
 impl<'a> If<'a> {
     /// The parts of an `IF_STMT`, or `None` if it is incomplete.
     pub(crate) fn of(stmt: SyntaxNode<'a>) -> Option<Self> {
-        let children: Vec<SyntaxNode<'a>> = stmt.children().collect();
-        let at = children.iter().position(|n| n.kind() == BLOCK)?;
-        let (init, condition) = match children[..at] {
-            [condition] => (None, condition),
-            [init, condition] => (Some(init), condition),
+        let mut children = stmt.children();
+        let mut before = [None; 2];
+        let mut count = 0;
+        let then = loop {
+            let child = children.next()?;
+            if child.kind() == BLOCK {
+                break child;
+            }
+            *before.get_mut(count)? = Some(child);
+            count += 1;
+        };
+        let (init, condition) = match before {
+            [Some(condition), None] => (None, condition),
+            [Some(init), Some(condition)] => (Some(init), condition),
             _ => return None,
         };
-        Some(Self { init, condition, then: children[at], otherwise: children.get(at + 1).copied() })
+        Some(Self { init, condition, then, otherwise: children.next() })
     }
 }
 
@@ -333,8 +342,7 @@ pub(crate) fn code_lines(text: &str, node: SyntaxNode<'_>) -> usize {
     let text = text.as_bytes();
     let mut lines = 0;
     let mut previous_end: Option<usize> = None;
-    for token in node.tokens().filter(|t| !t.text().is_empty()) {
-        let range = token.text_range();
+    for range in node.tokens().map(tx0_syntax::SyntaxToken::text_range).filter(|r| r.start != r.end) {
         let (start, end) = (range.start as usize, range.end as usize);
         match previous_end {
             None => lines = 1,
@@ -514,6 +522,16 @@ pub(crate) fn changed_besides(function: SyntaxNode<'_>, name: &[u8], declared: u
             parent.parent().is_some_and(|p| p.kind() == SHORT_VAR_DECL) && n.text_range().start == declared;
         changes && !declaration
     })
+}
+
+/// The nodes of several kinds, in text order with parents before their children, as a walk
+/// of the whole tree would meet them, from the kind index.
+pub(crate) fn nodes_of_kinds<'a>(cx: &Context<'a>, kinds: &[SyntaxKind]) -> Vec<SyntaxNode<'a>> {
+    let mut nodes: Vec<SyntaxNode<'a>> = kinds.iter().flat_map(|&k| cx.nodes_of(k)).collect();
+    if kinds.len() > 1 {
+        nodes.sort_unstable_by_key(|n| n.id().0);
+    }
+    nodes
 }
 
 #[cfg(test)]

@@ -52,7 +52,7 @@ impl Rule for NoVar {
                 || n.child_token(EXPORT_KW).is_some()
         });
         let mut scopes = None;
-        for decl in root.descendants().filter(|n| n.kind() == VAR_DECL) {
+        for decl in cx.nodes_of(VAR_DECL) {
             let Some(keyword) = decl.child_token(VAR_KW) else { continue };
             if ambient(decl) {
                 continue;

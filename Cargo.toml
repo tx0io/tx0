@@ -31,6 +31,7 @@ tx0-ir = { path = "crates/ir" }
 tx0-java = { path = "crates/lang-java" }
 tx0-java-rules = { path = "crates/rules-java" }
 tx0-json = { path = "crates/json" }
+tx0-project = { path = "crates/project" }
 tx0-python = { path = "crates/lang-python" }
 tx0-python-rules = { path = "crates/rules-python" }
 tx0-query = { path = "crates/query" }

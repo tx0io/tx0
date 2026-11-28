@@ -65,9 +65,9 @@ pub fn verify(body: &Body) -> Result<(), VerifyError> {
     };
     for id in body.block_ids() {
         let block = body.block(id);
-        for (index, inst) in block.insts.iter().enumerate() {
+        for (index, inst) in body.insts_of(id).iter().enumerate() {
             let mut bad = None;
-            inst.uses(|v| {
+            body.uses(inst, |v| {
                 if bad.is_none() && !available(v, id, index) {
                     bad = Some(v);
                 }
@@ -80,7 +80,7 @@ pub fn verify(body: &Body) -> Result<(), VerifyError> {
             }
         }
         let mut bad = None;
-        block.term.uses(|v| {
+        body.term_uses(&block.term, |v| {
             if bad.is_none() && !available(v, id, usize::MAX) {
                 bad = Some(v);
             }
@@ -107,7 +107,7 @@ pub fn verify(body: &Body) -> Result<(), VerifyError> {
                     ),
                 );
             }
-            if let Some(&v) = edge.args.iter().find(|&&v| !available(v, id, usize::MAX)) {
+            if let Some(&v) = body.list(edge.args).iter().find(|&&v| !available(v, id, usize::MAX)) {
                 return fail(
                     id,
                     format!("{v} is passed to {} where its definition does not dominate", edge.block),
@@ -148,19 +148,19 @@ fn definitions(
         if !doms.is_reachable(id) {
             return Err(error(id, "the block is unreachable".to_owned()));
         }
-        if block.spans.len() != block.insts.len() {
+        if body.spans.len() != body.insts.len() || block.range().end > body.insts.len() {
             return Err(error(id, "the block has not one span per instruction".to_owned()));
         }
-        for (index, &param) in block.params.iter().enumerate() {
+        for (index, &param) in body.params_of(id).iter().enumerate() {
             define(param, Def::Param { block: id, index: at(index) }, id)?;
         }
-        for (index, inst) in block.insts.iter().enumerate() {
-            for (result, &dst) in inst.defs().iter().enumerate() {
+        for (index, inst) in body.insts_of(id).iter().enumerate() {
+            for (result, &dst) in body.defs(inst).iter().enumerate() {
                 define(dst, Def::Inst { block: id, index: at(index), result: at(result) }, id)?;
             }
         }
         if let Terminator::Call { call, normal, .. } = &block.term {
-            for (index, &dst) in call.dsts.iter().enumerate() {
+            for (index, &dst) in body.list(call.dsts).iter().enumerate() {
                 define(dst, Def::CallResult { block: id, index: at(index) }, id)?;
             }
             if preds[normal.block.index()].len() != 1 {

@@ -9,7 +9,7 @@ use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
-use crate::lower::Lowered;
+use crate::lower::Lowering;
 use crate::syntax::{covering_range, error_like};
 
 /// ```go
@@ -59,10 +59,10 @@ impl Rule for DeadStore {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let lowered = Lowered::of(cx);
+        let lowered = Lowering::all(cx);
         let root = cx.tree().root();
         let mut found = Vec::new();
-        for lowered in &lowered.bodies {
+        for lowered in lowered.iter().flat_map(|f| f.iter()) {
             let body = &lowered.body;
             if body.flags.contains(BodyFlags::OPAQUE) {
                 continue;
@@ -124,8 +124,10 @@ impl Rule for DeadStore {
 /// empty composite literal such as `T{}`.
 fn zero_value(body: &tx0_ir::Body, value: ValueId, node: SyntaxNode<'_>) -> bool {
     match body.def_inst(value) {
-        Some(Inst::Load { place: tx0_ir::Place::Global(sym), .. }) => {
-            return matches!(body.symbol(*sym).rsplit('.').next(), Some("nil" | "false"));
+        Some(Inst::Load { place, .. }) => {
+            if let tx0_ir::Place::Global(sym) = body.place(*place) {
+                return matches!(body.symbol(*sym).rsplit('.').next(), Some("nil" | "false"));
+            }
         }
         // `s = append(s[:0], ...)` writes into the array of `s`, which may be the point.
         Some(Inst::Intrinsic { name, .. }) if body.symbol(*name) == "go.append" => return true,

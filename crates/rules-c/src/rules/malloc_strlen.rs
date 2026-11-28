@@ -37,9 +37,11 @@ impl Rule for MallocStrlen {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
+        if !cx.text().contains("malloc") {
+            return;
+        }
         let scopes = Scopes::of(cx);
-        for call in tree.root().descendants().filter_map(Call::of) {
+        for call in cx.nodes_of(tx0_c::kind::CALL_EXPR).filter_map(Call::of) {
             if call.name() != b"malloc" || !library_function(&scopes, call.name()) {
                 continue;
             }

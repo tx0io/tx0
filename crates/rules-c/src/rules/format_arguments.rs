@@ -48,9 +48,8 @@ impl Rule for FormatArguments {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
         let scopes = Scopes::of(cx);
-        for call in tree.root().descendants().filter_map(Call::of) {
+        for call in cx.nodes_of(tx0_c::kind::CALL_EXPR).filter_map(Call::of) {
             let Some(&(name, position)) = FUNCTIONS.iter().find(|(n, _)| call.name() == n.as_bytes()) else {
                 continue;
             };

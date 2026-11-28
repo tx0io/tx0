@@ -3,6 +3,7 @@
 //!
 //! [`sort_findings`]: crate::sort_findings
 
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
@@ -10,30 +11,101 @@ use crate::agent::Status;
 use crate::{Finding, LineIndex, Position, Span};
 use tx0_json::Writer;
 
-/// Source texts by path, for excerpts and line numbers.
+/// Source texts by path, held in memory.
 pub type Sources<'a> = BTreeMap<&'a str, &'a str>;
+
+/// Where outputs get source texts for excerpts and line numbers. Outputs ask for each file
+/// once per run of its findings and let go of it after, so a source that reads files when
+/// asked holds one at a time.
+pub trait SourceTexts: std::fmt::Debug {
+    /// The text of `path`, or `None` if it cannot be had.
+    fn text(&self, path: &str) -> Option<Cow<'_, str>>;
+
+    /// Lines and columns of the offsets of findings in `path`, for outputs that need no
+    /// excerpts. By default they come from the text; a source may know them already.
+    fn positions(&self, path: &str) -> Option<Positions<'_>> {
+        self.text(path).map(|text| Positions::Text { index: LineIndex::new(&text), text })
+    }
+}
+
+/// Lines and columns of offsets in one file: from its text, or from a table of the offsets
+/// that findings use, sorted by offset, made while the text was at hand.
+#[derive(Debug)]
+pub enum Positions<'a> {
+    Text { text: Cow<'a, str>, index: LineIndex },
+    Table(&'a [(u32, Position)]),
+}
+
+impl Positions<'_> {
+    /// The position of `offset`; for an offset the table lacks, the start of the file.
+    #[must_use]
+    pub fn position(&self, offset: u32) -> Position {
+        match self {
+            Self::Text { text, index } => index.position(text, offset),
+            Self::Table(table) => table
+                .binary_search_by_key(&offset, |(o, _)| *o)
+                .map_or(Position { line: 0, column_utf8: 0, column_utf16: 0 }, |i| table[i].1),
+        }
+    }
+
+    /// Line and column in UTF-8 bytes of `offset`.
+    #[must_use]
+    pub fn line_column(&self, offset: u32) -> (u32, u32) {
+        match self {
+            Self::Text { index, .. } => index.line_column(offset),
+            Self::Table(_) => {
+                let p = self.position(offset);
+                (p.line, p.column_utf8)
+            }
+        }
+    }
+}
+
+/// The offsets an output may ask positions for: of the span, labels and edits of a finding.
+pub fn offsets_of(finding: &Finding) -> impl Iterator<Item = u32> + '_ {
+    let spans = std::iter::once(finding.span)
+        .chain(finding.labels.iter().map(|l| l.span))
+        .chain(finding.fix.iter().flat_map(|fix| fix.edits.iter().map(|e| e.span)));
+    spans.flat_map(|span| [span.start, span.end])
+}
+
+impl SourceTexts for Sources<'_> {
+    fn text(&self, path: &str) -> Option<Cow<'_, str>> {
+        self.get(path).map(|text| Cow::Borrowed(*text))
+    }
+}
 
 const TAB_WIDTH: usize = 4;
 
 pub(crate) struct Located<'a> {
-    pub(crate) text: &'a str,
+    pub(crate) text: Cow<'a, str>,
     pub(crate) index: LineIndex,
 }
 
-pub(crate) fn locate<'a>(
-    sources: &Sources<'a>,
-    cache: &mut BTreeMap<&'a str, Located<'a>>,
-    path: &str,
-) -> Option<()> {
-    let (&key, &text) = sources.get_key_value(path)?;
-    cache.entry(key).or_insert_with(|| Located { text, index: LineIndex::new(text) });
-    Some(())
+/// The text of the file whose findings are being written: findings come sorted by path, so
+/// one is enough.
+#[derive(Default)]
+pub(crate) struct Current<'a> {
+    file: Option<(String, Option<Located<'a>>)>,
 }
 
-pub(crate) fn position(cache: &BTreeMap<&str, Located<'_>>, path: &str, offset: u32) -> Position {
-    cache
+impl<'a> Current<'a> {
+    pub(crate) fn get(&self, path: &str) -> Option<&Located<'a>> {
+        self.file.as_ref().filter(|(p, _)| p == path).and_then(|(_, located)| located.as_ref())
+    }
+}
+
+pub(crate) fn locate<'a>(sources: &'a dyn SourceTexts, current: &mut Current<'a>, path: &str) {
+    if current.file.as_ref().is_none_or(|(p, _)| p != path) {
+        let located = sources.text(path).map(|text| Located { index: LineIndex::new(&text), text });
+        current.file = Some((path.to_owned(), located));
+    }
+}
+
+pub(crate) fn position(current: &Current<'_>, path: &str, offset: u32) -> Position {
+    current
         .get(path)
-        .map_or(Position { line: 0, column_utf8: 0, column_utf16: 0 }, |l| l.index.position(l.text, offset))
+        .map_or(Position { line: 0, column_utf8: 0, column_utf16: 0 }, |l| l.index.position(&l.text, offset))
 }
 
 /// What SARIF says about a rule.
@@ -61,8 +133,8 @@ pub struct RuleMeta<'a> {
 ///    = fix (safe): check the error
 /// ```
 #[must_use]
-pub fn human(findings: &[Finding], ids: &[String], sources: &Sources<'_>) -> String {
-    let mut cache = BTreeMap::new();
+pub fn human(findings: &[Finding], ids: &[String], sources: &dyn SourceTexts) -> String {
+    let mut cache = Current::default();
     let mut out = String::new();
     for (i, finding) in findings.iter().enumerate() {
         locate(sources, &mut cache, &finding.path);
@@ -106,7 +178,7 @@ pub fn human(findings: &[Finding], ids: &[String], sources: &Sources<'_>) -> Str
 /// One excerpt: the line number, the line with tabs expanded, and the marker line below it.
 /// A span over several lines is underlined to the end of its first line.
 fn excerpt(located: &Located<'_>, span: Span, message: &str) -> Option<(u32, String, String)> {
-    let start = located.index.position(located.text, span.start);
+    let start = located.index.position(&located.text, span.start);
     let (line_start, line_end) = located.index.line_range(start.line)?;
     let line = located.text.get(line_start as usize..line_end as usize)?;
     let line = line.strip_suffix('\r').unwrap_or(line);
@@ -131,13 +203,17 @@ pub fn json_lines(
     findings: &[Finding],
     ids: &[String],
     status: Option<&[Status]>,
-    sources: &Sources<'_>,
+    sources: &dyn SourceTexts,
 ) -> String {
-    let mut cache = BTreeMap::new();
+    // Findings come sorted by path, so the line index of one file serves a run of them.
+    let mut current: Option<(&str, Option<Positions<'_>>)> = None;
     let mut out = String::new();
     for (i, finding) in findings.iter().enumerate() {
-        locate(sources, &mut cache, &finding.path);
-        let mut w = Writer::new();
+        if current.as_ref().is_none_or(|(path, _)| *path != finding.path) {
+            current = Some((&finding.path, sources.positions(&finding.path)));
+        }
+        let index = current.as_ref().and_then(|(_, index)| index.as_ref());
+        let mut w = Writer::appending(std::mem::take(&mut out));
         w.begin_object();
         if let Some(id) = ids.get(i) {
             w.field("id", id);
@@ -149,11 +225,11 @@ pub fn json_lines(
         if let Some(status) = status.and_then(|s| s.get(i)) {
             w.field("status", status.as_str());
         }
-        write_range(&mut w, "range", &cache, &finding.path, finding.span);
+        write_range(&mut w, "range", index, finding.span);
         w.key("labels").begin_array();
         for label in &finding.labels {
             w.begin_object().field("message", &label.message);
-            write_range(&mut w, "range", &cache, &finding.path, label.span);
+            write_range(&mut w, "range", index, label.span);
             w.end_object();
         }
         w.end_array();
@@ -174,27 +250,28 @@ pub fn json_lines(
                 w.key("edits").begin_array();
                 for edit in &fix.edits {
                     w.begin_object();
-                    write_range(&mut w, "range", &cache, &finding.path, edit.span);
+                    write_range(&mut w, "range", index, edit.span);
                     w.field("replacement", &edit.replacement).end_object();
                 }
                 w.end_array().end_object();
             }
         }
         w.end_object();
-        out.push_str(&w.finish());
+        out = w.finish();
         out.push('\n');
     }
     out
 }
 
-fn write_range(w: &mut Writer, key: &str, cache: &BTreeMap<&str, Located<'_>>, path: &str, span: Span) {
-    let (start, end) = (position(cache, path, span.start), position(cache, path, span.end));
+/// A range with one-based lines and columns in UTF-8 bytes; without an index, which happens
+/// when the source cannot be read, lines and columns are 1.
+fn write_range(w: &mut Writer, key: &str, index: Option<&Positions<'_>>, span: Span) {
+    let at = |offset| index.map_or((0, 0), |index| index.line_column(offset));
+    let (start, end) = (at(span.start), at(span.end));
     w.key(key).begin_object();
     w.field_number("start_offset", span.start.into()).field_number("end_offset", span.end.into());
-    w.field_number("start_line", u64::from(start.line) + 1)
-        .field_number("start_column", u64::from(start.column_utf8) + 1);
-    w.field_number("end_line", u64::from(end.line) + 1)
-        .field_number("end_column", u64::from(end.column_utf8) + 1);
+    w.field_number("start_line", u64::from(start.0) + 1).field_number("start_column", u64::from(start.1) + 1);
+    w.field_number("end_line", u64::from(end.0) + 1).field_number("end_column", u64::from(end.1) + 1);
     w.end_object();
 }
 
@@ -208,11 +285,11 @@ fn write_range(w: &mut Writer, key: &str, cache: &BTreeMap<&str, Located<'_>>, p
 pub fn sarif(
     findings: &[Finding],
     ids: &[String],
-    sources: &Sources<'_>,
+    sources: &dyn SourceTexts,
     tool_version: &str,
     rules: &[RuleMeta<'_>],
 ) -> String {
-    let mut cache = BTreeMap::new();
+    let mut current: Option<(&str, Option<Positions<'_>>)> = None;
     let used: std::collections::BTreeSet<&str> = findings.iter().map(|f| f.rule.as_str()).collect();
     let index: BTreeMap<&str, usize> = used.iter().enumerate().map(|(i, rule)| (*rule, i)).collect();
     let mut w = Writer::new();
@@ -240,7 +317,10 @@ pub fn sarif(
     w.field("columnKind", "utf16CodeUnits");
     w.key("results").begin_array();
     for (i, finding) in findings.iter().enumerate() {
-        locate(sources, &mut cache, &finding.path);
+        if current.as_ref().is_none_or(|(path, _)| *path != finding.path) {
+            current = Some((&finding.path, sources.positions(&finding.path)));
+        }
+        let cache = current.as_ref().and_then(|(_, positions)| positions.as_ref());
         w.begin_object().field("ruleId", &finding.rule);
         if let Some(&rule_index) = index.get(finding.rule.as_str()) {
             w.field_number("ruleIndex", rule_index as u64);
@@ -248,13 +328,13 @@ pub fn sarif(
         w.field("level", finding.severity.as_str());
         w.key("message").begin_object().field("text", &finding.message).end_object();
         w.key("locations").begin_array().begin_object();
-        sarif_location(&mut w, &cache, &finding.path, finding.span);
+        sarif_location(&mut w, cache, &finding.path, finding.span);
         w.end_object().end_array();
         if !finding.labels.is_empty() {
             w.key("relatedLocations").begin_array();
             for (n, label) in finding.labels.iter().enumerate() {
                 w.begin_object().field_number("id", n as u64 + 1);
-                sarif_location(&mut w, &cache, &finding.path, label.span);
+                sarif_location(&mut w, cache, &finding.path, label.span);
                 w.key("message").begin_object().field("text", &label.message).end_object();
                 w.end_object();
             }
@@ -270,7 +350,7 @@ pub fn sarif(
             for edit in &fix.edits {
                 w.begin_object();
                 w.key("deletedRegion");
-                sarif_region(&mut w, &cache, &finding.path, edit.span);
+                sarif_region(&mut w, cache, edit.span);
                 w.key("insertedContent").begin_object().field("text", &edit.replacement).end_object();
                 w.end_object();
             }
@@ -322,16 +402,19 @@ fn sarif_level(level: &str) -> &'static str {
     }
 }
 
-fn sarif_location(w: &mut Writer, cache: &BTreeMap<&str, Located<'_>>, path: &str, span: Span) {
+fn sarif_location(w: &mut Writer, positions: Option<&Positions<'_>>, path: &str, span: Span) {
     w.key("physicalLocation").begin_object();
     w.key("artifactLocation").begin_object().field("uri", &uri(path)).end_object();
     w.key("region");
-    sarif_region(w, cache, path, span);
+    sarif_region(w, positions, span);
     w.end_object();
 }
 
-fn sarif_region(w: &mut Writer, cache: &BTreeMap<&str, Located<'_>>, path: &str, span: Span) {
-    let (start, end) = (position(cache, path, span.start), position(cache, path, span.end));
+fn sarif_region(w: &mut Writer, positions: Option<&Positions<'_>>, span: Span) {
+    let at = |offset| {
+        positions.map_or(Position { line: 0, column_utf8: 0, column_utf16: 0 }, |p| p.position(offset))
+    };
+    let (start, end) = (at(span.start), at(span.end));
     w.begin_object();
     w.field_number("startLine", u64::from(start.line) + 1)
         .field_number("startColumn", u64::from(start.column_utf16) + 1);

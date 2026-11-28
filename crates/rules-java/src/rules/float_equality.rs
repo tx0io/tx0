@@ -1,12 +1,12 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_java::kind::{BINARY_EXPR, FLOAT_LITERAL, INT_LITERAL, LITERAL};
+use tx0_java::kind::{FLOAT_LITERAL, INT_LITERAL, LITERAL};
 use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
-use crate::scope::Scopes;
+use super::reference_comparison::equalities;
 use crate::syntax::{asserted, one_line, operation, same_tokens, unparen};
-use crate::types::{type_of, unbox};
+use crate::types::{Type, unbox};
 
 /// `total == 0.3` with a `double` is false even when `total` was computed as `0.1 + 0.2`:
 /// most decimal fractions have no exact binary form, and each operation rounds. Comparing
@@ -42,20 +42,16 @@ impl Rule for FloatEquality {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let scopes = Scopes::of(cx);
-        for expr in cx.nodes_of(BINARY_EXPR) {
+        let tree = cx.tree();
+        let floating = |t: Option<Type>| t.is_some_and(Type::is_floating);
+        let numeric = |t: Option<Type>| t.map(unbox).is_some_and(Type::is_numeric);
+        for equality in &equalities(cx).0 {
+            let (left, right) = (equality.left, equality.right);
+            if !(floating(left) && numeric(right) || floating(right) && numeric(left)) {
+                continue;
+            }
+            let expr = tree.node(equality.expr);
             let Some(op) = operation(expr) else { continue };
-            if op.operator != "==" && op.operator != "!=" {
-                continue;
-            }
-            let floating =
-                |n: SyntaxNode<'_>| type_of(&scopes, n).is_some_and(crate::types::Type::is_floating);
-            let numeric = |n: SyntaxNode<'_>| {
-                type_of(&scopes, n).map(unbox).is_some_and(crate::types::Type::is_numeric)
-            };
-            if !(floating(op.left) && numeric(op.right) || floating(op.right) && numeric(op.left)) {
-                continue;
-            }
             if zero(op.left)
                 || zero(op.right)
                 || same_tokens(unparen(op.left), unparen(op.right))

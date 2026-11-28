@@ -25,7 +25,7 @@ mod unicode;
 
 use std::cmp::Ordering;
 
-use tx0_syntax::{Lexed, SyntaxKind, TriviaClass};
+use tx0_syntax::{Lexed, SyntaxKind, TriviaClass, scratch};
 
 use self::chars::{decode, is_id_continue, is_id_start, line_break_len, whitespace_len};
 use crate::Dialect;
@@ -55,6 +55,26 @@ pub(crate) struct Tokens {
     /// Whether the file is a module by its syntax: it has `import` or `export` outside any
     /// bracket, or `import.meta`. In a module, `await` at the top level is an operator.
     pub(crate) module: bool,
+}
+
+impl Tokens {
+    /// Empty tables in buffers the thread kept from the last file.
+    fn from_scratch() -> Self {
+        Self {
+            kinds: scratch::take(),
+            flags: scratch::take(),
+            closers: scratch::take(),
+            unbalanced: false,
+            module: false,
+        }
+    }
+
+    /// Gives the buffers back to the thread for the next file.
+    pub(crate) fn recycle(self) {
+        scratch::give(self.kinds);
+        scratch::give(self.flags);
+        scratch::give(self.closers);
+    }
 }
 
 /// A token the parser read differently from the lexer's prediction, identified by its
@@ -115,7 +135,7 @@ pub(crate) fn lex(text: &[u8], dialect: Dialect, relex: &[Relex]) -> (Lexed, Tok
         pos: 0,
         dialect,
         out: Lexed::new(text),
-        tokens: Tokens::default(),
+        tokens: Tokens::from_scratch(),
         stack: Vec::new(),
         relex,
         prev: SyntaxKind::EOF,

@@ -40,9 +40,11 @@ impl Rule for MemsetSwapped {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
+        if !cx.text().contains("memset") {
+            return;
+        }
         let scopes = Scopes::of(cx);
-        for call in tree.root().descendants().filter_map(Call::of) {
+        for call in cx.nodes_of(tx0_c::kind::CALL_EXPR).filter_map(Call::of) {
             if call.name() != b"memset" || !library_function(&scopes, call.name()) {
                 continue;
             }

@@ -1,0 +1,54 @@
+
+int sum(int n, int *p)
+{
+  int total;
+  int i = 0;
+  int kept;
+  int *q = &kept;
+  static int calls;
+  char buf[4];
+  calls++;
+  total = 0;
+  buf[0] = 1;
+  *q = n;
+  while (i < n) {
+    total += p[i];
+    i++;
+  }
+  return total + kept;
+}
+
+----
+
+Function sum(n, p)
+b0(v0 n, v1 p):
+  v2 = const undef  // total
+  v3 = const 0  // i
+  v4 = alloc #0
+  v5 = alloc #1  // kept
+  store cell v5, v4
+  v6 = alloc #2  // buf
+  v7 = load global calls#36
+  v8 = const 1
+  v9 = add v7, v8
+  store global calls#36, v9
+  v10 = const 0  // total
+  v11 = const 1
+  v12 = const 0
+  store v6[v12], v11
+  store *v5, v0
+  goto b1(v3, v10)
+b1(v13 i, v14 total):
+  v15 = lt v13, v0
+  branch v15, b3, b2
+b2:
+  v16 = load cell v5
+  v17 = add v14, v16
+  return v17
+b3:
+  v18 = load v1[v13]
+  v19 = add v14, v18  // total
+  v20 = const 1
+  v21 = add v13, v20  // i
+  goto b1(v21, v19)
+

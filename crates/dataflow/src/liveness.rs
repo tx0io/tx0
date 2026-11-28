@@ -5,8 +5,9 @@
 //! block parameter that is needed. Arguments for parameters that nothing reads are not
 //! uses, so a value that only circulates through the parameters of a loop is dead.
 
-use tx0_ir::{BlockId, Body, EdgeKind, ValueId};
+use tx0_ir::{BlockId, Body, EdgeKind};
 
+use crate::graph::Incoming;
 use crate::solver::{Analysis, Direction, Lattice, Limits, Results, solve};
 
 /// A set of small numbers.
@@ -76,39 +77,41 @@ impl Analysis for Liveness {
     }
 
     fn transfer_block(&self, body: &Body, block: BlockId, state: &mut BitSet) {
-        let block = body.block(block);
+        let id = block;
+        let block = body.block(id);
         if let tx0_ir::Terminator::Call { call, .. } = &block.term {
             // Results are defined in the successor; nothing before the call needs them.
-            for dst in &call.dsts {
+            for dst in body.list(call.dsts) {
                 state.remove(dst.index());
             }
         }
-        block.term.uses(|v| {
+        body.term_uses(&block.term, |v| {
             state.insert(v.index());
         });
-        for inst in block.insts.iter().rev() {
-            for dst in inst.defs() {
+        for inst in body.insts_of(id).iter().rev() {
+            for dst in body.defs(inst) {
                 state.remove(dst.index());
             }
-            inst.uses(|v| {
+            body.uses(inst, |v| {
                 state.insert(v.index());
             });
         }
     }
 
     fn transfer_edge(&self, body: &Body, from: BlockId, edge: usize, state: &BitSet) -> Option<BitSet> {
-        let (edge, kind) = body.block(from).term.edges().nth(edge)?;
-        let params = &body.block(edge.block).params;
+        let (edge, kind) = body.block(from).term.edge(edge)?;
+        let params = body.params_of(edge.block);
+        let args = body.list(edge.args);
         let offset = usize::from(kind == EdgeKind::Unwind);
         let mut out = state.clone();
         for (i, &param) in params.iter().enumerate() {
             out.remove(param.index());
             if i >= offset && state.contains(param.index()) {
-                out.insert(edge.args[i - offset].index());
+                out.insert(args[i - offset].index());
             }
         }
         if let tx0_ir::Terminator::Call { call, .. } = &body.block(from).term {
-            for dst in &call.dsts {
+            for dst in body.list(call.dsts) {
                 out.remove(dst.index());
             }
         }
@@ -127,30 +130,26 @@ pub fn liveness(body: &Body, limits: Limits) -> Results<BitSet> {
 #[must_use]
 pub fn needed_values(body: &Body) -> Vec<bool> {
     let mut needed = vec![false; body.values.len()];
-    // For each parameter, the arguments passed to it.
-    let mut incoming: Vec<Vec<ValueId>> = vec![Vec::new(); body.values.len()];
     let mut pending = Vec::new();
-    let need = |v: ValueId, needed: &mut Vec<bool>, pending: &mut Vec<ValueId>| {
+    let need = |v: tx0_ir::ValueId, needed: &mut Vec<bool>, pending: &mut Vec<tx0_ir::ValueId>| {
         if !needed[v.index()] {
             needed[v.index()] = true;
             pending.push(v);
         }
     };
-    for block in &body.blocks {
-        for inst in &block.insts {
-            inst.uses(|v| need(v, &mut needed, &mut pending));
-        }
-        block.term.uses(|v| need(v, &mut needed, &mut pending));
-        for (edge, kind) in block.term.edges() {
-            let offset = usize::from(kind == EdgeKind::Unwind);
-            let params = &body.block(edge.block).params;
-            for (i, &arg) in edge.args.iter().enumerate() {
-                incoming[params[i + offset].index()].push(arg);
-            }
-        }
+    for inst in &body.insts {
+        body.uses(inst, |v| need(v, &mut needed, &mut pending));
     }
+    for block in &body.blocks {
+        body.term_uses(&block.term, |v| need(v, &mut needed, &mut pending));
+    }
+    if pending.is_empty() {
+        return needed;
+    }
+    // Each parameter is needed once, so each list of arguments is walked once.
+    let incoming = Incoming::new(body);
     while let Some(v) = pending.pop() {
-        for arg in std::mem::take(&mut incoming[v.index()]) {
+        for &arg in incoming.of(v) {
             need(arg, &mut needed, &mut pending);
         }
     }

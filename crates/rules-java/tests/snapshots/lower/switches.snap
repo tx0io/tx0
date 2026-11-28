@@ -1,0 +1,101 @@
+class Switches {
+  String name(int code, Object value) {
+    String s = "";
+    switch (code) {
+      case 1:
+      case 2:
+        s = "small";
+      case 3:
+        s += "!";
+        break;
+      default:
+        s = "other";
+    }
+    int size = switch (value) {
+      case null -> 0;
+      case String text when text.isEmpty() -> 1;
+      case String text -> text.length();
+      default -> {
+        yield -1;
+      }
+    };
+    return s + size;
+  }
+}
+
+----
+
+Method Switches.name(int,Object)(recv this, code, value)
+b0(v0 this, v1 code, v2 value):
+  v3 = const ""  // s
+  v4 = const 1
+  v5 = eq v1, v4
+  branch v5, b4, b1
+b1:
+  v6 = const 2
+  v7 = eq v1, v6
+  branch v7, b4, b2
+b2:
+  v8 = const 3
+  v9 = eq v1, v8
+  branch v9, b5(v3), b3
+b3:
+  v10 = const "other"  // s
+  goto b6(v10)
+b4:
+  v11 = const "small"  // s
+  goto b5(v11)
+b5(v12 s):
+  v13 = const "!"
+  v14 = add v12, v13  // s
+  goto b6(v14)
+b6(v15 s):
+  v16 = const null
+  v17 = eq v2, v16
+  branch v17, b19, b7
+b7:
+  v18 = is String v2
+  branch v18, b8, b12
+b8:
+  v19 = const null
+  v20 = ne v2, v19
+  branch v20, b10, b9
+b9:
+  unreachable
+b10:
+  v21 = intrinsic java.pattern(v2)  // text
+  goto b11
+b11:
+  v22 = load *v21
+  v23 = call v21.isEmpty()
+  branch v23, b18, b12
+b12:
+  v24 = is String v2
+  branch v24, b14, b13
+b13:
+  v25 = const 1
+  v26 = neg v25  // switch
+  goto b20(v26)
+b14:
+  v27 = const null
+  v28 = ne v2, v27
+  branch v28, b16, b15
+b15:
+  unreachable
+b16:
+  v29 = intrinsic java.pattern(v2)  // text
+  goto b17
+b17:
+  v30 = load *v29
+  v31 = call v29.length()  // switch
+  goto b20(v31)
+b18:
+  v32 = const 1  // switch
+  goto b20(v32)
+b19:
+  v33 = const 0  // switch
+  goto b20(v33)
+b20(v34 switch):
+  v35 = add v15, v34
+  return v35
+

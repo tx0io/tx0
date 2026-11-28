@@ -102,6 +102,9 @@ fn navigation_agrees_with_the_arrays() {
             for token in node.child_tokens() {
                 assert_eq!(token.parent(), node);
             }
+            for token in node.tokens() {
+                assert_eq!(node.token_parent(token.id()), Some(token.parent()));
+            }
         }
         for token in tree.root().tokens() {
             assert!(token.parent().token_ids().contains(&token.id().0));

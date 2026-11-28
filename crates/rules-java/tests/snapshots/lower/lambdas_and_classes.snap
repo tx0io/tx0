@@ -1,0 +1,49 @@
+class Closures {
+  Runnable make(String prefix, int n) {
+    java.util.function.Function<String, String> f = s -> prefix + s;
+    Runnable r = new Runnable() {
+      public void run() {
+        System.out.println(f.apply("x") + n);
+      }
+    };
+    return () -> {
+      r.run();
+    };
+  }
+}
+
+----
+
+Method Closures.make(String,int)(recv this, prefix, n)
+b0(v0 this, v1 prefix, v2 n):
+  v3 = closure Closures.make(String,int).lambda1(v1)  // f
+  v4 = alloc Runnable #0  // r
+  v5 = call Runnable.<init>(v4)
+  intrinsic java.capture(v2, v3)
+  v6 = closure Closures.make(String,int).lambda2(v4)
+  return v6
+
+Closure Closures.make(String,int).lambda1(s) captures(prefix)
+b0(v0 s, v1 prefix):
+  v2 = add v1, v0
+  return v2
+
+Method Closures.make(String,int).1.run()(recv this)
+b0(v0 this):
+  v1 = load global System.out
+  v2 = load *v1
+  v3 = load global f
+  v4 = load *v3
+  v5 = const "x"
+  v6 = call v3.apply(v5)
+  v7 = load global n
+  v8 = add v6, v7
+  v9 = call v1.println(v8)
+  return
+
+Closure Closures.make(String,int).lambda2() captures(r)
+b0(v0 r):
+  v1 = load *v0
+  v2 = call v0.run()
+  return
+

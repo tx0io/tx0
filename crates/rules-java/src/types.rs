@@ -411,6 +411,23 @@ pub fn declared_type(scopes: &Scopes<'_>, ty: SyntaxNode<'_>) -> Option<Type> {
     if kind != CLASS_TYPE {
         return None;
     }
+    // A known class is named by its simple name last; most types are not, and are told
+    // apart without collecting their names.
+    let last = ty
+        .elements()
+        .filter_map(tx0_syntax::Element::into_token)
+        .filter(|t| NAME_TOKENS.contains(t.kind()))
+        .last()
+        .map(tx0_syntax::SyntaxToken::text);
+    let simple_of_known = |name: &[u8]| {
+        KNOWN.iter().any(|q| {
+            let q = q.as_bytes();
+            q.len() > name.len() && q.ends_with(name) && q[q.len() - name.len() - 1] == b'.'
+        })
+    };
+    if !last.is_some_and(simple_of_known) {
+        return Some(Type::Reference);
+    }
     // The names of the type, without annotations and type arguments.
     let mut parts: Vec<&[u8]> = Vec::new();
     for element in ty.elements() {

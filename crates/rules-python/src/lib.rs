@@ -33,6 +33,7 @@ pub fn pack() -> LanguagePack {
         skips,
         generated,
         rules: rules::all(),
+        summarize: None,
     }
 }
 

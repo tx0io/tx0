@@ -30,7 +30,7 @@ touches.
 
 **Status:** early. The engine and the Go,
 Python, JavaScript, TypeScript, Java and C packs work end to end, in the terminal, in editors
-and for coding agents, with 1183 rules so far. Other languages and most rules are still to
+and for coding agents, with 1258 rules so far. Other languages and most rules are still to
 come. Releases are alphas for now.
 
 <p align="center">
@@ -326,10 +326,10 @@ Each tier includes the ones before it. Without a `tx0.toml`, the `default` tier 
 
 | Tier | Rules | What it adds |
 |---|---|---|
-| `default` | 353 | Bugs with measured precision |
-| `recommended` | +401 | Likely bugs, resource and performance problems |
-| `strict` | +426 | Code that can be written more plainly |
-| `all` | 1183 | Every rule, with 3 that only this tier adds |
+| `default` | 378 | Bugs with measured precision |
+| `recommended` | +423 | Likely bugs, resource and performance problems |
+| `strict` | +454 | Code that can be written more plainly |
+| `all` | 1258 | Every rule, with 3 that only this tier adds |
 
 The rules, their tiers and what each finds are listed in [docs/rules.md](docs/rules.md).
 
@@ -392,8 +392,40 @@ happens, it writes nothing and uses no processor time. The process peaked at 422
 are numbers from a release build on the laptop above, with a load average around 17 from
 other work; `tx0 --timings ui` prints them for your own trees when it ends.
 
-`tx0 check --timings` prints where the time goes, and `cargo xtask bench <dir>...` measures
-`tx0 status` on your own trees.
+`tx0 check --timings` prints where the time goes. `cargo xtask bench check <dir>...` measures
+cold and warm `tx0 check` on your own trees, `cargo xtask bench <dir>...` measures
+`tx0 status`, and `cargo xtask bench` checks the budgets of single stages on the sample
+files of the repository, as CI does.
+
+## Caching in CI
+
+The cache lives in `TX0_CACHE` (by default `~/.cache/tx0`). Its keys and contents hold
+paths relative to the tree only, so a cache saved on one machine or checkout path works on
+another. The analyses are in `store/`: a few large segment files of up to 64 MiB, sorted
+index files and read marks. `roots/` holds the file index of each checkout; it is cheap to
+rebuild and may be left out.
+
+The cache is kept within `TX0_CACHE_BUDGET` (default `20G`). `tx0 cache prune [--budget SIZE]`
+shrinks it now and keeps what recent runs read; `tx0 cache stats` shows its size. A cache
+directory that cannot be written is only read, and a missing one is ignored; tx0 never
+writes into the checkout instead. `--no-cache` analyses every file again.
+
+With GitHub Actions:
+
+```yaml
+- uses: actions/cache@v4
+  with:
+    path: ~/.cache/tx0/store
+    key: tx0-${{ runner.os }}-${{ env.TX0_VERSION }}-${{ github.run_id }}
+    restore-keys: tx0-${{ runner.os }}-${{ env.TX0_VERSION }}-
+- run: tx0 check
+- if: always()
+  run: tx0 cache prune --budget 2G
+```
+
+Each run saves a new entry and restores the newest one with the same prefix. Pruning before
+the save keeps the entry small; analyses from another tx0 version are never reused, so the
+version belongs in the key.
 
 ## Principles
 

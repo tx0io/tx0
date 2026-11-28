@@ -51,6 +51,10 @@ impl Rule for RejectWithNonError {
                     .emit();
             }
         }
+        // Both kinds of rejection go through the global `Promise`.
+        if !cx.text().contains("Promise") {
+            return;
+        }
         let mut scopes = None;
         for call in cx.nodes_of(CALL_EXPR) {
             let Some(value) = arguments(call).first().map(|a| unparen(*a)) else { continue };

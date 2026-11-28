@@ -1,0 +1,44 @@
+
+#include <stdlib.h>
+#include <assert.h>
+
+struct buf { char *data; int len; };
+
+struct buf *make(int len)
+{
+  struct buf *b = malloc(sizeof(*b));
+  assert(b != NULL);
+  b->data = (char *)malloc(len);
+  b->len = len && b->data ? len : 0;
+  free((void *)0);
+  return b;
+}
+
+----
+
+Function make(len)
+b0(v0 len):
+  v1 = const size#1
+  v2 = call malloc(v1)  // b
+  v3 = const null
+  v4 = ne v2, v3
+  branch v4, b2, b1
+b1:
+  unreachable
+b2:
+  v5 = const zero
+  v6 = call malloc(v0)
+  store v2.data, v6
+  branch v0, b3, b4
+b3:
+  v7 = load v2.data
+  branch v7, b5(v0), b4
+b4:
+  v8 = const 0  // 
+  goto b5(v8)
+b5(v9 ):
+  store v2.len, v9
+  v10 = const null
+  v11 = call free(v10)
+  return v2
+

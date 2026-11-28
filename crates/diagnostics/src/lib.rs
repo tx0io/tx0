@@ -26,5 +26,5 @@ pub use id::{
     ALPHABET, BODY_LENGTH, ID_LENGTH, IdError, MIN_PREFIX, finding_ids, id_hash, ids_of_hashes,
     is_well_formed, resolve_id,
 };
-pub use line_index::{LineIndex, Position};
-pub use render::{RuleMeta, Sources, human, json_lines, sarif};
+pub use line_index::{LineIndex, Position, positions_of};
+pub use render::{Positions, RuleMeta, SourceTexts, Sources, human, json_lines, offsets_of, sarif};

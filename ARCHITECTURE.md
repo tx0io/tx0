@@ -44,6 +44,22 @@ does not concern it:
 Directories are fingerprinted as a Merkle tree, so two trees are compared by descending only
 into subtrees that differ.
 
+## Rules across files
+
+Most rules see one file. Rules that need the declarations of other files run in a second
+phase. While a file is checked, its language pack also extracts a summary from the same
+tree: the types it declares with their supertypes and members, its functions, imports and
+exports, and the few uses in bodies that these rules check. A summary is a few flat arrays
+of integers and one table of names, with positions kept apart, so its fingerprint changes
+only when a declaration changes. Summaries are cached by the content of their file.
+
+The summaries of all files of a language family are merged into a project view: types by
+qualified name with resolved supertypes and subtypes, and for module languages resolved
+imports, export lists and import cycles. A rule of the second phase records every question
+it asks of the view with the fingerprint of the answer, and its findings are reused for as
+long as every recorded answer is unchanged. Editing a body checks no other file again;
+changing a signature checks the files that read it.
+
 ## Not reading unchanged files
 
 The file index keeps size, modification and change times, inode and content fingerprint for

@@ -115,7 +115,8 @@ fn changed_reason() -> String {
 
 /// The fixes of a run, applied in memory.
 pub(crate) fn compute(tree: &Tree<'_>, target: &Target, options: &Options<'_>) -> Result<Fixed, Error> {
-    let checked = tree.check(&target.scope)?;
+    // Without ids, the files within the scope.
+    let checked = tree.check_ids(&options.ids, &target.scope)?;
     let mut fixed = Fixed::default();
     // Named findings, by path and identity, which survive the edits of other fixes.
     let mut named: BTreeMap<(String, Fingerprint), String> = BTreeMap::new();
@@ -126,8 +127,7 @@ pub(crate) fn compute(tree: &Tree<'_>, target: &Target, options: &Options<'_>) -
             _ if checked.changed.contains(&finding.path) => fixed.skipped.push((id, changed_reason())),
             None => fixed.skipped.push((id, "it has no fix; `tx0 explain` it to see what to do".into())),
             Some(fix) if fix.applicability == Applicability::Suggestion => {
-                let text = checked.texts.get(&finding.path).map_or("", String::as_str);
-                let diff = edit_hunks(text, &fix.edits, 0).unwrap_or_default();
+                let diff = edit_hunks(&checked.text(&finding.path), &fix.edits, 0).unwrap_or_default();
                 fixed.skipped.push((id, format!("its fix is a suggestion to complete by hand:\n{diff}")));
             }
             Some(_) => {
@@ -138,11 +138,7 @@ pub(crate) fn compute(tree: &Tree<'_>, target: &Target, options: &Options<'_>) -
     if !options.ids.is_empty() && named.is_empty() {
         return Ok(fixed);
     }
-    let mut texts: BTreeMap<String, String> = checked.texts.clone();
-    let mut findings: BTreeMap<String, Vec<Finding>> = BTreeMap::new();
-    for finding in &checked.all {
-        findings.entry(finding.path.clone()).or_default().push(finding.clone());
-    }
+    let (mut findings, mut texts) = by_file(&checked);
     let mut done: BTreeSet<(String, Fingerprint)> = BTreeSet::new();
     // Fixes that would add syntax errors, with their rules: a bug in the rule.
     let mut broken: BTreeMap<(String, Fingerprint), String> = BTreeMap::new();
@@ -220,6 +216,21 @@ pub(crate) fn compute(tree: &Tree<'_>, target: &Target, options: &Options<'_>) -
     Ok(fixed)
 }
 
+/// The findings of a check by file, and the texts of the files that have fixes; the others
+/// are never read.
+fn by_file(checked: &Checked) -> (BTreeMap<String, Vec<Finding>>, BTreeMap<String, String>) {
+    let mut findings: BTreeMap<String, Vec<Finding>> = BTreeMap::new();
+    for finding in &checked.all {
+        findings.entry(finding.path.clone()).or_default().push(finding.clone());
+    }
+    let texts = findings
+        .iter()
+        .filter(|(_, list)| list.iter().any(|f| f.fix.is_some()))
+        .filter_map(|(path, _)| Some((path.clone(), checked.unchanged_text(path)?)))
+        .collect();
+    (findings, texts)
+}
+
 /// Says which files and fixes a run without ids left out.
 fn skip_unnamed(fixed: &mut Fixed, checked: &Checked, broken: &BTreeMap<(String, Fingerprint), String>) {
     for path in &checked.changed {
@@ -253,6 +264,8 @@ mod tests {
     fn context(dir: &std::path::Path) -> Context {
         Context {
             cache: dir.join("cache"),
+            no_cache: false,
+            cache_budget: None,
             timings: false,
             today: tx0_diagnostics::suppress::Date { year: 2026, month: 1, day: 1 },
         }

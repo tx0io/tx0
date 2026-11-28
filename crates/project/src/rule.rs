@@ -1,0 +1,632 @@
+//! Rules of the second phase: they read the project view, and what they read is recorded.
+//!
+//! A [`ProjectRule`] checks one file, like a rule of the first phase, but it sees the
+//! summaries of all files of its family through a [`ProjectContext`]. Every question it asks
+//! that reaches beyond the file's own summary, such as what a type name means, what the
+//! supertypes of a type are or what a module exports, is recorded as a [`DepKey`] with the
+//! fingerprint of the answer. The [`Outcome`] of a file keeps these dependencies with its
+//! findings.
+//!
+//! An outcome is reused while the file's own summary is unchanged (its fingerprint is part
+//! of the cache key) and every recorded dependency still has the same fingerprint, which
+//! [`still_valid`] checks against the current view. Editing a body changes no summary, so
+//! no other file is checked again; changing a signature invalidates exactly the outcomes
+//! that read that declaration.
+//!
+//! Findings refer to the file by the index of an [`Anchor`](crate::summary::Anchor) rather
+//! than by position, and positions are filled in from the current summary when the outcome
+//! is rendered. An outcome thus stays valid when code above a declaration moves.
+
+use std::collections::{BTreeMap, HashMap};
+use std::sync::{Arc, Mutex};
+
+use tx0_config::{ParamValue, RuleInfo};
+use tx0_diagnostics::{Finding, Severity, Span, identity};
+use tx0_fingerprint::{Fingerprint, StableHasher};
+
+use crate::encode::Reader;
+use crate::modules::ExportSet;
+use crate::summary::{Import, Summary, TypeDecl};
+use crate::view::{Project, Resolved, TypeId};
+
+/// A check that reads the project view. See the [module documentation](self).
+pub trait ProjectRule: Send + Sync {
+    /// Reports findings in the file of `cx`. Like a rule of the first phase, a rule must
+    /// depend only on what `cx` gives it.
+    fn check_project(&self, cx: &mut ProjectContext<'_>);
+}
+
+/// What a dependency reads.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum DepKind {
+    /// A type declaration with its members: `index` is the declaration.
+    Decl = 1,
+    /// The resolved supertypes of a type declaration.
+    Supers = 2,
+    /// The direct subtypes of a type declaration.
+    Subtypes = 3,
+    /// What the type name `name` means inside the type `index` of the file.
+    Resolve = 4,
+    /// The files that import `index` of the file may mean.
+    Targets = 5,
+    /// What a module exports.
+    Exports = 6,
+    /// The imports of other files that may mean the file.
+    Importers = 7,
+    /// The cycle of imports the file is in.
+    Cycle = 8,
+    /// Whether a specifier that is not a relative path may name the file.
+    Aliased = 9,
+    /// Everything other files can see of the file.
+    Interface = 10,
+}
+
+impl DepKind {
+    fn from_u32(n: u32) -> Option<Self> {
+        Some(match n {
+            1 => Self::Decl,
+            2 => Self::Supers,
+            3 => Self::Subtypes,
+            4 => Self::Resolve,
+            5 => Self::Targets,
+            6 => Self::Exports,
+            7 => Self::Importers,
+            8 => Self::Cycle,
+            9 => Self::Aliased,
+            10 => Self::Interface,
+            _ => return None,
+        })
+    }
+}
+
+/// A question asked of the project view, in a form that stays meaningful across runs: files
+/// by path, never by an index that depends on the other files.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct DepKey {
+    pub kind: DepKind,
+    pub path: Arc<str>,
+    pub index: u32,
+    pub name: Box<str>,
+}
+
+/// One finding of the second phase, before it has a position.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Pending {
+    pub rule: String,
+    pub anchor: u32,
+    pub message: String,
+    pub notes: Vec<String>,
+}
+
+/// What the rules of the second phase found in one file and what they read to find it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Outcome {
+    pub deps: Vec<(DepKey, Fingerprint)>,
+    pub findings: Vec<Pending>,
+}
+
+/// What a rule of the second phase sees while it checks one file.
+pub struct ProjectContext<'a> {
+    project: &'a Project,
+    file: u32,
+    rule: &'a RuleInfo,
+    params: &'a BTreeMap<String, ParamValue>,
+    deps: &'a mut BTreeMap<DepKey, Fingerprint>,
+    findings: &'a mut Vec<Pending>,
+}
+
+impl std::fmt::Debug for ProjectContext<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ProjectContext")
+            .field("path", &self.path())
+            .field("rule", &self.rule.id)
+            .finish_non_exhaustive()
+    }
+}
+
+impl<'a> ProjectContext<'a> {
+    fn record(&mut self, kind: DepKind, file: u32, index: u32, name: &str) {
+        let key = DepKey { kind, path: Arc::clone(self.project.path(file)), index, name: name.into() };
+        if !self.deps.contains_key(&key) {
+            let print = dep_print(self.project, &key);
+            self.deps.insert(key, print);
+        }
+    }
+
+    /// The index of the file being checked.
+    #[must_use]
+    pub fn file(&self) -> u32 {
+        self.file
+    }
+
+    #[must_use]
+    pub fn path(&self) -> &'a str {
+        self.project.path(self.file)
+    }
+
+    /// The summary of the file being checked.
+    #[must_use]
+    pub fn summary(&self) -> &'a Summary {
+        self.project.summary(self.file)
+    }
+
+    /// The path of any file of the project.
+    #[must_use]
+    pub fn path_of(&self, file: u32) -> &'a str {
+        self.project.path(file)
+    }
+
+    /// The whole summary of another file. Prefer the narrower questions below: this one
+    /// makes the outcome depend on everything the file declares.
+    pub fn summary_of(&mut self, file: u32) -> &'a Summary {
+        if file != self.file {
+            self.record(DepKind::Interface, file, 0, "");
+        }
+        self.project.summary(file)
+    }
+
+    /// An integer parameter of the rule, as configured or by default.
+    ///
+    /// # Panics
+    ///
+    /// If the rule declares no integer parameter of that name, which is a bug in the rule.
+    #[must_use]
+    pub fn integer(&self, name: &str) -> i64 {
+        match self.params.get(name) {
+            Some(ParamValue::Integer(n)) => *n,
+            _ => panic!("rule {} has no integer parameter `{name}`", self.rule.id),
+        }
+    }
+
+    /// The type declaration `decl` of the file being checked.
+    #[must_use]
+    pub fn own_type(&self, decl: u32) -> TypeId {
+        TypeId { file: self.file, decl }
+    }
+
+    /// What a type name as written means in this file inside the type `ctx`.
+    pub fn resolve(&mut self, ctx: u32, written: &str) -> Resolved {
+        self.record(DepKind::Resolve, self.file, ctx, written);
+        self.project.resolve(self.file, ctx, written)
+    }
+
+    /// What a type name as written means in another file inside its type `ctx`.
+    pub fn resolve_in(&mut self, file: u32, ctx: u32, written: &str) -> Resolved {
+        self.record(DepKind::Resolve, file, ctx, written);
+        self.project.resolve(file, ctx, written)
+    }
+
+    /// The summary and declaration of a type, with its members.
+    pub fn decl(&mut self, t: TypeId) -> (&'a Summary, &'a TypeDecl) {
+        if t.file != self.file {
+            self.record(DepKind::Decl, t.file, t.decl, "");
+        }
+        self.project.decl(t)
+    }
+
+    pub fn qualified(&mut self, t: TypeId) -> &'a str {
+        if t.file != self.file {
+            self.record(DepKind::Decl, t.file, t.decl, "");
+        }
+        self.project.qualified(t)
+    }
+
+    /// Whether a resolved name is the type `qualified`, outside the project or in it.
+    pub fn is_type(&mut self, resolved: &Resolved, qualified: &str) -> bool {
+        if let Resolved::Type(t) = resolved
+            && t.file != self.file
+        {
+            self.record(DepKind::Decl, t.file, t.decl, "");
+        }
+        resolved.is(self.project, qualified)
+    }
+
+    /// The supertypes of a type, resolved, in the order they are written.
+    pub fn supertypes(&mut self, t: TypeId) -> &'a [Resolved] {
+        self.record(DepKind::Supers, t.file, t.decl, "");
+        self.project.supertypes(t)
+    }
+
+    /// The types that name `t` as a direct supertype.
+    pub fn subtypes(&mut self, t: TypeId) -> &'a [TypeId] {
+        self.record(DepKind::Subtypes, t.file, t.decl, "");
+        self.project.subtypes(t)
+    }
+
+    /// Every type of the project that `t` extends or implements, directly or not, nearest
+    /// first, if all of them are known: each supertype is a declaration of the project, or
+    /// `java.lang.Object`. `None` if any is outside the project or unresolved, or if a type
+    /// on the way has members that a tool adds or has syntax errors in its file.
+    pub fn ancestors(&mut self, t: TypeId) -> Option<Vec<TypeId>> {
+        let mut out: Vec<TypeId> = Vec::new();
+        let mut queue = std::collections::VecDeque::from([t]);
+        let mut seen = vec![t];
+        while let Some(at) = queue.pop_front() {
+            let (summary, decl) = self.decl(at);
+            if decl.flags & crate::summary::flag::GENERATED_MEMBERS != 0
+                || summary.has(crate::summary::flag::INCOMPLETE)
+            {
+                return None;
+            }
+            if at != t {
+                out.push(at);
+            }
+            for s in self.supertypes(at) {
+                match s {
+                    Resolved::Type(st) => {
+                        if !seen.contains(st) {
+                            seen.push(*st);
+                            queue.push_back(*st);
+                        }
+                    }
+                    Resolved::External(q) if &**q == "java.lang.Object" => {}
+                    Resolved::External(_) | Resolved::Unknown => return None,
+                }
+            }
+            if seen.len() > 256 {
+                return None;
+            }
+        }
+        Some(out)
+    }
+
+    /// Every type of the project that extends or implements `t`, directly or not.
+    pub fn descendants(&mut self, t: TypeId) -> Vec<TypeId> {
+        let mut out = Vec::new();
+        let mut queue = vec![t];
+        while let Some(at) = queue.pop() {
+            for &s in self.subtypes(at) {
+                if s != t && !out.contains(&s) {
+                    out.push(s);
+                    queue.push(s);
+                }
+            }
+            if out.len() > 4096 {
+                break;
+            }
+        }
+        out
+    }
+
+    /// The files an import of this file may mean.
+    pub fn import_targets(&mut self, import: u32) -> &'a [u32] {
+        self.record(DepKind::Targets, self.file, import, "");
+        self.project.import_targets(self.file, import)
+    }
+
+    /// What a module exports.
+    pub fn exports(&mut self, file: u32) -> &'a ExportSet {
+        self.record(DepKind::Exports, file, 0, "");
+        self.project.exports(file)
+    }
+
+    /// The imports of other files that may mean `file`, with the import records.
+    pub fn importers(&mut self, file: u32) -> Vec<(u32, &'a Import)> {
+        self.record(DepKind::Importers, file, 0, "");
+        let project = self.project;
+        project.importers(file).iter().map(|&(f, i)| (f, &project.summary(f).imports[i as usize])).collect()
+    }
+
+    /// The text of a name in the summary of another file, for the records `importers`
+    /// gives.
+    #[must_use]
+    pub fn str_of(&self, file: u32, s: crate::summary::Str) -> &'a str {
+        self.project.summary(file).str(s)
+    }
+
+    pub fn possibly_aliased(&mut self, file: u32) -> bool {
+        self.record(DepKind::Aliased, file, 0, "");
+        self.project.possibly_aliased(file)
+    }
+
+    /// The modules in a cycle of imports with this file, if any.
+    pub fn cycle(&mut self) -> Option<&'a [u32]> {
+        self.record(DepKind::Cycle, self.file, 0, "");
+        self.project.cycle(self.file)
+    }
+
+    /// The imports of this file that are evaluated with it, with the first file each may
+    /// mean.
+    pub fn import_edges(&mut self) -> Vec<(u32, u32)> {
+        self.record(DepKind::Cycle, self.file, 0, "");
+        self.project.import_edges(self.file)
+    }
+
+    /// The shortest chain of evaluated imports from `from` to this file, within the cycle
+    /// of this file.
+    pub fn import_path_back(&mut self, from: u32) -> Option<Vec<u32>> {
+        self.record(DepKind::Cycle, self.file, 0, "");
+        self.project.import_path(from, self.file)
+    }
+
+    /// Starts a finding at an anchor of the file being checked.
+    pub fn report(&mut self, anchor: u32, message: impl Into<String>) -> PendingReport<'_, 'a> {
+        PendingReport { cx: self, anchor, message: message.into(), notes: Vec::new() }
+    }
+}
+
+/// A finding of the second phase being built.
+#[must_use = "a report is added only by `emit`"]
+pub struct PendingReport<'c, 'a> {
+    cx: &'c mut ProjectContext<'a>,
+    anchor: u32,
+    message: String,
+    notes: Vec<String>,
+}
+
+impl std::fmt::Debug for PendingReport<'_, '_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PendingReport").field("message", &self.message).finish_non_exhaustive()
+    }
+}
+
+impl PendingReport<'_, '_> {
+    pub fn note(mut self, note: impl Into<String>) -> Self {
+        self.notes.push(note.into());
+        self
+    }
+
+    pub fn emit(self) {
+        let rule = self.cx.rule.id.clone();
+        self.cx.findings.push(Pending {
+            rule,
+            anchor: self.anchor,
+            message: self.message,
+            notes: self.notes,
+        });
+    }
+}
+
+/// A rule of the second phase with its metadata and parameters, as configured for a file.
+pub type Configured<'r> = (&'r dyn ProjectRule, &'r RuleInfo, &'r BTreeMap<String, ParamValue>);
+
+/// Runs the rules of the second phase on one file of the project.
+#[must_use]
+pub fn check_file(project: &Project, file: u32, rules: &[Configured<'_>]) -> Outcome {
+    let mut deps = BTreeMap::new();
+    let mut findings = Vec::new();
+    for (rule, info, params) in rules {
+        let mut cx =
+            ProjectContext { project, file, rule: info, params, deps: &mut deps, findings: &mut findings };
+        rule.check_project(&mut cx);
+    }
+    Outcome { deps: deps.into_iter().collect(), findings }
+}
+
+/// Fingerprints of dependencies, computed once per view and shared by all files.
+#[derive(Debug, Default)]
+pub struct DepMemo(Mutex<HashMap<DepKey, Fingerprint>>);
+
+impl DepMemo {
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// The fingerprint of a dependency in `project`, computed once.
+    ///
+    /// # Panics
+    ///
+    /// If another thread panicked while it held the memo.
+    #[must_use]
+    pub fn print(&self, project: &Project, key: &DepKey) -> Fingerprint {
+        if let Some(known) = self.0.lock().expect("dependency memo").get(key) {
+            return *known;
+        }
+        let now = dep_print(project, key);
+        self.0.lock().expect("dependency memo").insert(key.clone(), now);
+        now
+    }
+}
+
+/// Whether every dependency of an outcome still has the fingerprint it was recorded with.
+///
+/// # Panics
+///
+/// If another thread panicked while it held the memo.
+#[must_use]
+pub fn still_valid(project: &Project, outcome: &Outcome, memo: &DepMemo) -> bool {
+    outcome.deps.iter().all(|(key, print)| memo.print(project, key) == *print)
+}
+
+/// Turns the pending findings of an outcome into findings at the positions of the current
+/// summary, each with the zero-based line it starts on. A finding's identity is made of the
+/// rule, the symbol around the anchor and the message, which hold no positions.
+#[must_use]
+pub fn render(
+    summary: &Summary,
+    path: &str,
+    outcome: &Outcome,
+    severity_of: impl Fn(&str) -> Option<Severity>,
+) -> Vec<(Finding, u32)> {
+    let mut occurrences: BTreeMap<(&str, &str, &str), u32> = BTreeMap::new();
+    let mut out = Vec::new();
+    for pending in &outcome.findings {
+        let Some(severity) = severity_of(&pending.rule) else { continue };
+        let Some(anchor) = summary.anchor(pending.anchor) else { continue };
+        let symbol = summary.str(anchor.symbol);
+        let occurrence = occurrences.entry((&pending.rule, symbol, &pending.message)).or_insert(0);
+        let id = identity(&pending.rule, symbol, &pending.message, *occurrence);
+        *occurrence += 1;
+        out.push((
+            Finding {
+                rule: pending.rule.clone(),
+                severity,
+                path: path.to_owned(),
+                span: Span::new(anchor.start, anchor.end),
+                message: pending.message.clone(),
+                labels: Vec::new(),
+                notes: pending.notes.clone(),
+                fix: None,
+                identity: id,
+            },
+            anchor.line,
+        ));
+    }
+    out
+}
+
+/// See [`Project::dep_print`].
+pub(crate) fn dep_print(project: &Project, dep: &DepKey) -> Fingerprint {
+    let mut h = StableHasher::new("tx0 project dependency v1");
+    h.write(&(dep.kind as u32));
+    let Some(file) = project.file_of(&dep.path) else {
+        h.write(&0u8);
+        return h.finish();
+    };
+    h.write(&1u8);
+    let summary = project.summary(file);
+    let decl = (dep.index as usize) < summary.types.len();
+    let t = TypeId { file, decl: dep.index };
+    match dep.kind {
+        DepKind::Decl if decl => {
+            h.write(project.qualified(t));
+            h.write(&summary.type_print(dep.index));
+        }
+        DepKind::Supers if decl => {
+            let supers = project.supertypes(t);
+            h.write(&supers.len());
+            for s in supers {
+                project.hash_resolved(&mut h, s);
+            }
+        }
+        DepKind::Subtypes if decl => {
+            let subs = project.subtypes(t);
+            h.write(&subs.len());
+            for s in subs {
+                h.write(&**project.path(s.file));
+                h.write(&s.decl);
+            }
+        }
+        DepKind::Decl | DepKind::Supers | DepKind::Subtypes => h.write(&2u8),
+        DepKind::Resolve => {
+            let r = project.resolve(file, dep.index, &dep.name);
+            project.hash_resolved(&mut h, &r);
+        }
+        DepKind::Targets => {
+            let targets = project.import_targets(file, dep.index);
+            h.write(&targets.len());
+            for &t in targets {
+                h.write(&**project.path(t));
+            }
+        }
+        DepKind::Exports => {
+            let set = project.exports(file);
+            h.write(&set.open);
+            h.write(&set.names.len());
+            for n in &set.names {
+                h.write(&**n);
+            }
+        }
+        DepKind::Importers => {
+            let mut list: Vec<(&str, &str, &str, u32)> = project
+                .importers(file)
+                .iter()
+                .map(|&(f, i)| {
+                    let s = project.summary(f);
+                    let import = &s.imports[i as usize];
+                    (&**project.path(f), s.str(import.name), s.str(import.local), import.flags)
+                })
+                .collect();
+            list.sort_unstable();
+            h.write(&list.len());
+            for (p, n, l, f) in list {
+                h.write(p);
+                h.write(n);
+                h.write(l);
+                h.write(&f);
+            }
+        }
+        DepKind::Cycle => match project.cycle(file) {
+            None => h.write(&0u8),
+            Some(members) => {
+                h.write(&members.len());
+                for &m in members {
+                    h.write(&**project.path(m));
+                    for (_, t) in project.import_edges(m) {
+                        if members.binary_search(&t).is_ok() {
+                            h.write(&**project.path(t));
+                        }
+                    }
+                    h.write(&u8::MAX);
+                }
+            }
+        },
+        DepKind::Aliased => h.write(&project.possibly_aliased(file)),
+        DepKind::Interface => h.write(&summary.interface_print()),
+    }
+    h.finish()
+}
+
+impl Outcome {
+    /// The outcome as bytes, for the cache: little-endian words and length-prefixed text.
+    #[must_use]
+    pub fn encode(&self) -> Vec<u8> {
+        let mut out = Vec::new();
+        out.extend_from_slice(b"tx0o");
+        let word = |out: &mut Vec<u8>, n: usize| {
+            out.extend_from_slice(&u32::try_from(n).unwrap_or(u32::MAX).to_le_bytes());
+        };
+        let text = |out: &mut Vec<u8>, s: &str| {
+            word(out, s.len());
+            out.extend_from_slice(s.as_bytes());
+            while !out.len().is_multiple_of(4) {
+                out.push(0);
+            }
+        };
+        word(&mut out, self.deps.len());
+        for (key, print) in &self.deps {
+            word(&mut out, key.kind as usize);
+            word(&mut out, key.index as usize);
+            text(&mut out, &key.path);
+            text(&mut out, &key.name);
+            out.extend_from_slice(print.as_bytes());
+        }
+        word(&mut out, self.findings.len());
+        for f in &self.findings {
+            word(&mut out, f.anchor as usize);
+            text(&mut out, &f.rule);
+            text(&mut out, &f.message);
+            word(&mut out, f.notes.len());
+            for n in &f.notes {
+                text(&mut out, n);
+            }
+        }
+        out
+    }
+
+    /// An outcome from bytes written by [`Outcome::encode`], or `None`.
+    #[must_use]
+    pub fn decode(bytes: &[u8]) -> Option<Self> {
+        if bytes.get(..4)? != b"tx0o" {
+            return None;
+        }
+        let mut r = Reader::new(bytes.get(4..)?);
+        let text =
+            |r: &mut Reader<'_>| -> Option<String> { String::from_utf8(r.bytes_padded()?.to_vec()).ok() };
+        let n = r.u32()? as usize;
+        let mut deps = Vec::with_capacity(n.min(1 << 16));
+        for _ in 0..n {
+            let kind = DepKind::from_u32(r.u32()?)?;
+            let index = r.u32()?;
+            let path: Arc<str> = text(&mut r)?.into();
+            let name = text(&mut r)?.into_boxed_str();
+            let print = r.print()?;
+            deps.push((DepKey { kind, path, index, name }, print));
+        }
+        let n = r.u32()? as usize;
+        let mut findings = Vec::with_capacity(n.min(1 << 16));
+        for _ in 0..n {
+            let anchor = r.u32()?;
+            let rule = text(&mut r)?;
+            let message = text(&mut r)?;
+            let k = r.u32()? as usize;
+            let mut notes = Vec::with_capacity(k.min(64));
+            for _ in 0..k {
+                notes.push(text(&mut r)?);
+            }
+            findings.push(Pending { rule, anchor, message, notes });
+        }
+        r.done().then_some(Self { deps, findings })
+    }
+}

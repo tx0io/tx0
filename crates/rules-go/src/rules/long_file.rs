@@ -45,6 +45,10 @@ impl Rule for LongFile {
 
     fn check(&self, cx: &mut Context<'_>) {
         let max = usize::try_from(cx.integer("max_lines")).unwrap_or(usize::MAX);
+        // Each line of code but the last ends in a newline.
+        if cx.text().bytes().filter(|&b| b == b'\n').count() < max {
+            return;
+        }
         let tree = cx.tree();
         let lines = code_lines(cx.text(), tree.root());
         if lines <= max {

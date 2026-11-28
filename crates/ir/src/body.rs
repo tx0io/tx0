@@ -1,6 +1,7 @@
 //! The data types of a body.
 
 use std::fmt;
+use std::hash::Hash;
 
 /// A basic block of a [`Body`]. Blocks of a finished body are numbered in reverse
 /// postorder, so the entry block is `BlockId(0)` and every block comes after its immediate
@@ -17,6 +18,11 @@ pub struct ValueId(pub u32);
 /// name. Symbols are numbered per body; fingerprints and dumps use their text.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub struct Sym(pub u32);
+
+/// A place of a finished body, by its position in [`Body::places`]. Equal places share
+/// one id, so analyses of memory can index facts by place.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+pub struct PlaceId(pub u32);
 
 impl BlockId {
     pub const ENTRY: Self = Self(0);
@@ -35,6 +41,13 @@ impl ValueId {
 }
 
 impl Sym {
+    #[must_use]
+    pub const fn index(self) -> usize {
+        self.0 as usize
+    }
+}
+
+impl PlaceId {
     #[must_use]
     pub const fn index(self) -> usize {
         self.0 as usize
@@ -64,6 +77,104 @@ impl Span {
     #[must_use]
     pub const fn new(start: u32, end: u32) -> Self {
         Self { start, end }
+    }
+}
+
+/// A list of values in the operand pool of a body, [`Body::operands`], by position and
+/// length.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug, Default)]
+pub struct List {
+    pub start: u32,
+    pub len: u32,
+}
+
+impl List {
+    pub const EMPTY: Self = Self { start: 0, len: 0 };
+
+    #[must_use]
+    pub const fn len(self) -> usize {
+        self.len as usize
+    }
+
+    #[must_use]
+    pub const fn is_empty(self) -> bool {
+        self.len == 0
+    }
+
+    /// The positions of the list in its pool.
+    #[must_use]
+    pub const fn range(self) -> std::ops::Range<usize> {
+        self.start as usize..self.start as usize + self.len as usize
+    }
+}
+
+/// How instructions hold their lists of values and their places.
+///
+/// A front end builds instructions [`Owned`]: each list is a `Vec` and each place is
+/// written out, as in `Inst::Op { dst, op, args: vec![a, b] }`. A finished [`Body`] holds
+/// them [`Pooled`]: lists are ranges of one pool of operands per body, and places are ids
+/// into one table of places per body, so a body is a few flat arrays rather than a vector
+/// per instruction.
+pub trait Layout: Copy + Eq + Hash + fmt::Debug + 'static {
+    type List: Clone + PartialEq + Eq + Hash + fmt::Debug + Default;
+    type Place: Copy + PartialEq + Eq + Hash + fmt::Debug;
+
+    /// The values of a list, from the pool of operands if the layout has one.
+    fn values<'a>(list: &'a Self::List, operands: &'a [ValueId]) -> &'a [ValueId];
+
+    /// A place, from the table of places if the layout has one.
+    fn place<'a>(place: &'a Self::Place, places: &'a [Place]) -> &'a Place;
+}
+
+/// Lists and places held by each instruction, as front ends build them.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
+pub struct Owned;
+
+/// Lists in the operand pool and places in the place table of a body, as a finished body
+/// holds them.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
+pub struct Pooled;
+
+/// Lists in the operand pool of a builder and places written out, while a body is built.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
+pub(crate) struct Staged;
+
+impl Layout for Owned {
+    type List = Vec<ValueId>;
+    type Place = Place;
+
+    fn values<'a>(list: &'a Vec<ValueId>, _: &'a [ValueId]) -> &'a [ValueId] {
+        list
+    }
+
+    fn place<'a>(place: &'a Place, _: &'a [Place]) -> &'a Place {
+        place
+    }
+}
+
+impl Layout for Pooled {
+    type List = List;
+    type Place = PlaceId;
+
+    fn values<'a>(list: &'a List, operands: &'a [ValueId]) -> &'a [ValueId] {
+        &operands[list.range()]
+    }
+
+    fn place<'a>(place: &'a PlaceId, places: &'a [Place]) -> &'a Place {
+        &places[place.index()]
+    }
+}
+
+impl Layout for Staged {
+    type List = List;
+    type Place = Place;
+
+    fn values<'a>(list: &'a List, operands: &'a [ValueId]) -> &'a [ValueId] {
+        &operands[list.range()]
+    }
+
+    fn place<'a>(place: &'a Place, _: &'a [Place]) -> &'a Place {
+        place
     }
 }
 
@@ -267,7 +378,7 @@ impl Place {
         }
     }
 
-    fn uses_mut(&mut self, mut f: impl FnMut(&mut ValueId)) {
+    pub(crate) fn uses_mut(&mut self, mut f: impl FnMut(&mut ValueId)) {
         match self {
             Self::Field { base, .. } | Self::Index { base, key: None } => f(base),
             Self::Index { base, key: Some(key) } | Self::Dynamic { base, key } => {
@@ -289,9 +400,10 @@ impl Place {
     }
 }
 
-/// An instruction that does not end its block.
+/// An instruction that does not end its block. Front ends build them [`Owned`]; a
+/// finished body holds them [`Pooled`], read through [`Body::list`] and [`Body::place`].
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub enum Inst {
+pub enum Inst<L: Layout = Owned> {
     Const {
         dst: ValueId,
         value: Constant,
@@ -299,7 +411,7 @@ pub enum Inst {
     Op {
         dst: ValueId,
         op: OpKind,
-        args: Vec<ValueId>,
+        args: L::List,
     },
     /// A fresh object, such as a composite literal, `new(T)` or a cell. `site` numbers the
     /// allocations of the body in source order.
@@ -310,10 +422,10 @@ pub enum Inst {
     },
     Load {
         dst: ValueId,
-        place: Place,
+        place: L::Place,
     },
     Store {
-        place: Place,
+        place: L::Place,
         value: ValueId,
     },
     /// A closure of the body `func`, with the values of its captures in the order of the
@@ -321,14 +433,14 @@ pub enum Inst {
     MakeClosure {
         dst: ValueId,
         func: Sym,
-        captures: Vec<ValueId>,
+        captures: L::List,
     },
     /// An operation of the language that the shared analyses know only by name and by
     /// the model a language pack gives for it, such as Go's `len` or `append`.
     Intrinsic {
         dst: Option<ValueId>,
         name: Sym,
-        args: Vec<ValueId>,
+        args: L::List,
     },
     /// Something may have changed every local and every place, as after `eval`.
     Havoc {
@@ -336,13 +448,14 @@ pub enum Inst {
     },
     /// A call that has no handler to continue at if it throws: an exception leaves the
     /// body. Calls with a handler are [`Terminator::Call`].
-    Call(Call),
+    Call(Call<L>),
 }
 
-impl Inst {
-    /// The values the instruction defines: none, one, or the results of a call.
+impl<L: Layout> Inst<L> {
+    /// The values the instruction defines, with lists in `operands`: none, one, or the
+    /// results of a call.
     #[must_use]
-    pub fn defs(&self) -> &[ValueId] {
+    pub fn defs_in<'a>(&'a self, operands: &'a [ValueId]) -> &'a [ValueId] {
         match self {
             Self::Const { dst, .. }
             | Self::Op { dst, .. }
@@ -350,9 +463,50 @@ impl Inst {
             | Self::Load { dst, .. }
             | Self::MakeClosure { dst, .. } => std::slice::from_ref(dst),
             Self::Intrinsic { dst, .. } => dst.as_slice(),
-            Self::Call(call) => &call.dsts,
+            Self::Call(call) => L::values(&call.dsts, operands),
             Self::Store { .. } | Self::Havoc { .. } => &[],
         }
+    }
+
+    /// The value the instruction defines if it defines exactly one; calls with several
+    /// results define none.
+    #[must_use]
+    pub fn single_def(&self) -> Option<ValueId> {
+        match self {
+            Self::Const { dst, .. }
+            | Self::Op { dst, .. }
+            | Self::Alloc { dst, .. }
+            | Self::Load { dst, .. }
+            | Self::MakeClosure { dst, .. } => Some(*dst),
+            Self::Intrinsic { dst, .. } => *dst,
+            Self::Call(_) | Self::Store { .. } | Self::Havoc { .. } => None,
+        }
+    }
+
+    /// Calls `f` with every value the instruction reads, in order, with lists in
+    /// `operands` and places in `places`.
+    pub fn uses_in(&self, operands: &[ValueId], places: &[Place], mut f: impl FnMut(ValueId)) {
+        match self {
+            Self::Const { .. } | Self::Alloc { .. } | Self::Havoc { .. } => {}
+            Self::Op { args, .. } | Self::Intrinsic { args, .. } => {
+                L::values(args, operands).iter().copied().for_each(f);
+            }
+            Self::MakeClosure { captures, .. } => L::values(captures, operands).iter().copied().for_each(f),
+            Self::Load { place, .. } => L::place(place, places).uses(f),
+            Self::Store { place, value } => {
+                L::place(place, places).uses(&mut f);
+                f(*value);
+            }
+            Self::Call(call) => call.uses_in(operands, f),
+        }
+    }
+}
+
+impl Inst {
+    /// The values the instruction defines: none, one, or the results of a call.
+    #[must_use]
+    pub fn defs(&self) -> &[ValueId] {
+        self.defs_in(&[])
     }
 
     /// The value an instruction defines if it defines exactly one.
@@ -365,59 +519,22 @@ impl Inst {
     }
 
     /// Calls `f` with every value the instruction reads, in order.
-    pub fn uses(&self, mut f: impl FnMut(ValueId)) {
-        match self {
-            Self::Const { .. } | Self::Alloc { .. } | Self::Havoc { .. } => {}
-            Self::Op { args, .. } | Self::Intrinsic { args, .. } => args.iter().copied().for_each(f),
-            Self::MakeClosure { captures, .. } => captures.iter().copied().for_each(f),
-            Self::Load { place, .. } => place.uses(f),
-            Self::Store { place, value } => {
-                place.uses(&mut f);
-                f(*value);
-            }
-            Self::Call(call) => call.uses(f),
-        }
-    }
-
-    pub(crate) fn uses_mut(&mut self, mut f: impl FnMut(&mut ValueId)) {
-        match self {
-            Self::Const { .. } | Self::Alloc { .. } | Self::Havoc { .. } => {}
-            Self::Op { args, .. } | Self::Intrinsic { args, .. } => args.iter_mut().for_each(f),
-            Self::MakeClosure { captures, .. } => captures.iter_mut().for_each(f),
-            Self::Load { place, .. } => place.uses_mut(f),
-            Self::Store { place, value } => {
-                place.uses_mut(&mut f);
-                f(value);
-            }
-            Self::Call(call) => call.uses_mut(f),
-        }
-    }
-
-    pub(crate) fn defs_mut(&mut self) -> &mut [ValueId] {
-        match self {
-            Self::Const { dst, .. }
-            | Self::Op { dst, .. }
-            | Self::Alloc { dst, .. }
-            | Self::Load { dst, .. }
-            | Self::MakeClosure { dst, .. } => std::slice::from_mut(dst),
-            Self::Intrinsic { dst, .. } => dst.as_mut_slice(),
-            Self::Call(call) => &mut call.dsts,
-            Self::Store { .. } | Self::Havoc { .. } => &mut [],
-        }
+    pub fn uses(&self, f: impl FnMut(ValueId)) {
+        self.uses_in(&[], &[], f);
     }
 }
 
 /// A jump to a block with values for its parameters.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub struct Edge {
+pub struct Edge<L: Layout = Owned> {
     pub block: BlockId,
-    pub args: Vec<ValueId>,
+    pub args: L::List,
 }
 
-impl Edge {
+impl<L: Layout> Edge<L> {
     #[must_use]
     pub fn to(block: BlockId) -> Self {
-        Self { block, args: Vec::new() }
+        Self { block, args: L::List::default() }
     }
 }
 
@@ -434,70 +551,87 @@ pub enum Callee {
     Unknown(Sym),
 }
 
+impl Callee {
+    /// The value the callee reads, if any.
+    #[must_use]
+    pub fn value(self) -> Option<ValueId> {
+        match self {
+            Self::Virtual { receiver, .. } => Some(receiver),
+            Self::Value(value) => Some(value),
+            Self::Static(_) | Self::Unknown(_) => None,
+        }
+    }
+
+    pub(crate) fn value_mut(&mut self) -> Option<&mut ValueId> {
+        match self {
+            Self::Virtual { receiver, .. } => Some(receiver),
+            Self::Value(value) => Some(value),
+            Self::Static(_) | Self::Unknown(_) => None,
+        }
+    }
+}
+
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub struct Call {
+pub struct Call<L: Layout = Owned> {
     /// The results: defined by the instruction, or at the start of the normal successor
     /// of the terminator.
-    pub dsts: Vec<ValueId>,
+    pub dsts: L::List,
     pub callee: Callee,
-    pub args: Vec<ValueId>,
+    pub args: L::List,
     /// Numbers the calls of the body in source order.
     pub site: u32,
 }
 
+impl<L: Layout> Call<L> {
+    /// The values the call reads, with lists in `operands`: the callee, if it is a value,
+    /// then the arguments.
+    pub fn uses_in(&self, operands: &[ValueId], mut f: impl FnMut(ValueId)) {
+        if let Some(value) = self.callee.value() {
+            f(value);
+        }
+        L::values(&self.args, operands).iter().copied().for_each(f);
+    }
+}
+
 impl Call {
     /// The values the call reads: the callee, if it is a value, then the arguments.
-    pub fn uses(&self, mut f: impl FnMut(ValueId)) {
-        match self.callee {
-            Callee::Virtual { receiver, .. } => f(receiver),
-            Callee::Value(value) => f(value),
-            Callee::Static(_) | Callee::Unknown(_) => {}
-        }
-        self.args.iter().copied().for_each(f);
-    }
-
-    fn uses_mut(&mut self, mut f: impl FnMut(&mut ValueId)) {
-        match &mut self.callee {
-            Callee::Virtual { receiver, .. } => f(receiver),
-            Callee::Value(value) => f(value),
-            Callee::Static(_) | Callee::Unknown(_) => {}
-        }
-        self.args.iter_mut().for_each(f);
+    pub fn uses(&self, f: impl FnMut(ValueId)) {
+        self.uses_in(&[], f);
     }
 }
 
 /// How a block ends.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub enum Terminator {
-    Goto(Edge),
+pub enum Terminator<L: Layout = Owned> {
+    Goto(Edge<L>),
     Branch {
         cond: ValueId,
-        then: Edge,
-        else_: Edge,
+        then: Edge<L>,
+        else_: Edge<L>,
     },
     /// Jumps to the arm whose constant equals `on`, or to `default`.
     Switch {
         on: ValueId,
-        arms: Vec<(Constant, Edge)>,
-        default: Edge,
+        arms: Vec<(Constant, Edge<L>)>,
+        default: Edge<L>,
     },
     /// A call with a handler: if it throws, control continues at `unwind` with the thrown
     /// value as the first parameter of that block, which the edge does not pass. Without
     /// a handler, a call is an [`Inst::Call`]; a terminator without `unwind` is allowed
     /// and means the same.
     Call {
-        call: Call,
-        normal: Edge,
-        unwind: Option<Edge>,
+        call: Call<L>,
+        normal: Edge<L>,
+        unwind: Option<Edge<L>>,
     },
-    Return(Vec<ValueId>),
+    Return(L::List),
     /// Leaves the body with an exception, such as a Go panic.
     Throw(ValueId),
     Unreachable,
 }
 
 /// The edges of a terminator: a first edge, the arms of a switch, and a last edge.
-type EdgeParts<'a> = (Option<&'a Edge>, Option<(&'a Edge, EdgeKind)>, &'a [(Constant, Edge)]);
+type EdgeParts<'a, L> = (Option<&'a Edge<L>>, Option<(&'a Edge<L>, EdgeKind)>, &'a [(Constant, Edge<L>)]);
 
 /// Whether an edge is the exceptional successor of a call, whose target gets the thrown
 /// value as an implicit first argument.
@@ -507,33 +641,23 @@ pub enum EdgeKind {
     Unwind,
 }
 
-impl Terminator {
-    /// The values the terminator reads, apart from edge arguments.
-    pub fn uses(&self, mut f: impl FnMut(ValueId)) {
+impl<L: Layout> Terminator<L> {
+    /// The values the terminator reads, apart from edge arguments, with lists in
+    /// `operands`.
+    pub fn uses_in(&self, operands: &[ValueId], mut f: impl FnMut(ValueId)) {
         match self {
             Self::Goto(_) | Self::Unreachable => {}
             Self::Branch { cond, .. } => f(*cond),
             Self::Switch { on, .. } => f(*on),
-            Self::Call { call, .. } => call.uses(f),
-            Self::Return(values) => values.iter().copied().for_each(f),
+            Self::Call { call, .. } => call.uses_in(operands, f),
+            Self::Return(values) => L::values(values, operands).iter().copied().for_each(f),
             Self::Throw(value) => f(*value),
         }
     }
 
-    pub(crate) fn uses_mut(&mut self, mut f: impl FnMut(&mut ValueId)) {
-        match self {
-            Self::Goto(_) | Self::Unreachable => {}
-            Self::Branch { cond, .. } => f(cond),
-            Self::Switch { on, .. } => f(on),
-            Self::Call { call, .. } => call.uses_mut(f),
-            Self::Return(values) => values.iter_mut().for_each(f),
-            Self::Throw(value) => f(value),
-        }
-    }
-
     /// The outgoing edges, in a fixed order.
-    pub fn edges(&self) -> impl Iterator<Item = (&Edge, EdgeKind)> {
-        let (first, second, arms): EdgeParts<'_> = match self {
+    pub fn edges(&self) -> impl Iterator<Item = (&Edge<L>, EdgeKind)> {
+        let (first, second, arms): EdgeParts<'_, L> = match self {
             Self::Goto(edge) => (Some(edge), None, &[]),
             Self::Branch { then, else_, .. } => (Some(then), Some((else_, EdgeKind::Normal)), &[]),
             Self::Switch { arms, default, .. } => (None, Some((default, EdgeKind::Normal)), arms),
@@ -550,7 +674,7 @@ impl Terminator {
     }
 
     /// Calls `f` with every outgoing edge, in the order of [`Terminator::edges`].
-    pub(crate) fn for_each_edge_mut(&mut self, mut f: impl FnMut(&mut Edge, EdgeKind)) {
+    pub(crate) fn for_each_edge_mut(&mut self, mut f: impl FnMut(&mut Edge<L>, EdgeKind)) {
         match self {
             Self::Goto(edge) => f(edge, EdgeKind::Normal),
             Self::Branch { then, else_, .. } => {
@@ -577,18 +701,53 @@ impl Terminator {
     pub fn successors(&self) -> impl Iterator<Item = BlockId> {
         self.edges().map(|(edge, _)| edge.block)
     }
+
+    /// The `index`th edge in the order of [`Terminator::edges`].
+    #[must_use]
+    pub fn edge(&self, index: usize) -> Option<(&Edge<L>, EdgeKind)> {
+        match (self, index) {
+            (Self::Goto(edge) | Self::Branch { then: edge, .. }, 0) => Some((edge, EdgeKind::Normal)),
+            (Self::Branch { else_, .. }, 1) => Some((else_, EdgeKind::Normal)),
+            (Self::Call { normal, .. }, 0) => Some((normal, EdgeKind::Normal)),
+            (Self::Call { unwind, .. }, 1) => unwind.as_ref().map(|u| (u, EdgeKind::Unwind)),
+            (Self::Switch { arms, default, .. }, i) => match arms.get(i) {
+                Some((_, edge)) => Some((edge, EdgeKind::Normal)),
+                None => (i == arms.len()).then_some((default, EdgeKind::Normal)),
+            },
+            _ => None,
+        }
+    }
 }
 
+impl Terminator {
+    /// The values the terminator reads, apart from edge arguments.
+    pub fn uses(&self, f: impl FnMut(ValueId)) {
+        self.uses_in(&[], f);
+    }
+}
+
+/// A block of a finished body. Its parameters are a list of [`Body::operands`] and its
+/// instructions a range of [`Body::insts`]; [`Body::params`] and [`Body::insts_of`] read
+/// them.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Block {
     /// The values that incoming edges pass, in place of phi nodes.
-    pub params: Vec<ValueId>,
-    pub insts: Vec<Inst>,
-    /// The source of each instruction.
-    pub spans: Vec<Span>,
-    pub term: Terminator,
+    pub params: List,
+    /// The position of the first instruction in [`Body::insts`].
+    pub first: u32,
+    /// The number of instructions.
+    pub len: u32,
+    pub term: Terminator<Pooled>,
     pub term_span: Span,
     pub span: Span,
+}
+
+impl Block {
+    /// The positions of the block's instructions in [`Body::insts`].
+    #[must_use]
+    pub const fn range(&self) -> std::ops::Range<usize> {
+        self.first as usize..self.first as usize + self.len as usize
+    }
 }
 
 /// Where a value is defined.
@@ -613,7 +772,61 @@ pub struct ValueInfo {
     pub name: Option<Sym>,
 }
 
+/// The symbol table of a body: the texts of its symbols in one string.
+#[derive(Clone, PartialEq, Eq, Hash, Debug, Default)]
+pub struct Symbols {
+    text: String,
+    /// Where each symbol ends in `text`; it starts where the previous one ends.
+    ends: Vec<u32>,
+}
+
+impl Symbols {
+    /// A table of these texts, numbered in order.
+    pub fn from_texts<'a>(texts: impl IntoIterator<Item = &'a str>) -> Self {
+        let mut symbols = Self::default();
+        for text in texts {
+            symbols.push(text);
+        }
+        symbols
+    }
+
+    pub(crate) fn with_capacity(symbols: usize, bytes: usize) -> Self {
+        Self { text: String::with_capacity(bytes), ends: Vec::with_capacity(symbols) }
+    }
+
+    pub(crate) fn push(&mut self, text: &str) {
+        self.text.push_str(text);
+        self.ends.push(u32::try_from(self.text.len()).expect("symbol tables are smaller than 4 GiB"));
+    }
+
+    #[must_use]
+    pub fn get(&self, sym: Sym) -> &str {
+        let end = self.ends[sym.index()] as usize;
+        let start = if sym.0 == 0 { 0 } else { self.ends[sym.index() - 1] as usize };
+        &self.text[start..end]
+    }
+
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.ends.len()
+    }
+
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.ends.is_empty()
+    }
+
+    /// The texts in the order of their symbols.
+    pub fn iter(&self) -> impl Iterator<Item = &str> {
+        (0..self.ends.len()).map(|i| self.get(Sym(u32::try_from(i).unwrap_or(u32::MAX))))
+    }
+}
+
 /// One function-like body: a control flow graph of basic blocks in SSA form.
+///
+/// The body is a handful of flat arrays: blocks, the instructions of all blocks in block
+/// order with their spans, one pool of operands for every list of values, one table of
+/// places, the values and the symbols.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Body {
     pub func: FuncKey,
@@ -621,8 +834,16 @@ pub struct Body {
     pub params: Vec<Param>,
     pub captures: Vec<Capture>,
     pub blocks: Vec<Block>,
+    /// The instructions of all blocks, block after block.
+    pub insts: Vec<Inst<Pooled>>,
+    /// The source of each instruction.
+    pub spans: Vec<Span>,
+    /// The values of every list: arguments, results, block parameters, edge arguments.
+    pub operands: Vec<ValueId>,
+    /// The places that loads and stores access, each once.
+    pub places: Vec<Place>,
     pub values: Vec<ValueInfo>,
-    pub symbols: Vec<Box<str>>,
+    pub symbols: Symbols,
     pub flags: BodyFlags,
     pub span: Span,
 }
@@ -633,6 +854,51 @@ impl Body {
         &self.blocks[id.index()]
     }
 
+    /// The instructions of a block.
+    #[must_use]
+    pub fn insts_of(&self, id: BlockId) -> &[Inst<Pooled>] {
+        &self.insts[self.blocks[id.index()].range()]
+    }
+
+    /// The source of each instruction of a block.
+    #[must_use]
+    pub fn spans_of(&self, id: BlockId) -> &[Span] {
+        &self.spans[self.blocks[id.index()].range()]
+    }
+
+    /// The parameters of a block.
+    #[must_use]
+    pub fn params_of(&self, id: BlockId) -> &[ValueId] {
+        self.list(self.blocks[id.index()].params)
+    }
+
+    /// The values of a list of the body.
+    #[must_use]
+    pub fn list(&self, list: List) -> &[ValueId] {
+        &self.operands[list.range()]
+    }
+
+    #[must_use]
+    pub fn place(&self, place: PlaceId) -> &Place {
+        &self.places[place.index()]
+    }
+
+    /// The values an instruction defines: none, one, or the results of a call.
+    #[must_use]
+    pub fn defs<'a>(&'a self, inst: &'a Inst<Pooled>) -> &'a [ValueId] {
+        inst.defs_in(&self.operands)
+    }
+
+    /// Calls `f` with every value an instruction reads, in order.
+    pub fn uses(&self, inst: &Inst<Pooled>, f: impl FnMut(ValueId)) {
+        inst.uses_in(&self.operands, &self.places, f);
+    }
+
+    /// Calls `f` with every value a terminator reads, apart from edge arguments.
+    pub fn term_uses(&self, term: &Terminator<Pooled>, f: impl FnMut(ValueId)) {
+        term.uses_in(&self.operands, f);
+    }
+
     #[must_use]
     pub fn value(&self, id: ValueId) -> &ValueInfo {
         &self.values[id.index()]
@@ -640,13 +906,13 @@ impl Body {
 
     #[must_use]
     pub fn symbol(&self, sym: Sym) -> &str {
-        &self.symbols[sym.index()]
+        self.symbols.get(sym)
     }
 
     /// The symbol with the given text, if the body uses it.
     #[must_use]
     pub fn find_symbol(&self, text: &str) -> Option<Sym> {
-        self.symbols.iter().position(|s| &**s == text).map(|i| Sym(u32::try_from(i).unwrap_or(u32::MAX)))
+        self.symbols.iter().position(|s| s == text).map(|i| Sym(u32::try_from(i).unwrap_or(u32::MAX)))
     }
 
     pub fn block_ids(&self) -> impl Iterator<Item = BlockId> + use<> {
@@ -655,9 +921,11 @@ impl Body {
 
     /// The instruction that defines a value, if an instruction does.
     #[must_use]
-    pub fn def_inst(&self, value: ValueId) -> Option<&Inst> {
+    pub fn def_inst(&self, value: ValueId) -> Option<&Inst<Pooled>> {
         match self.value(value).def {
-            Def::Inst { block, index, .. } => Some(&self.block(block).insts[index as usize]),
+            Def::Inst { block, index, .. } => {
+                Some(&self.insts[self.block(block).first as usize + index as usize])
+            }
             Def::Param { .. } | Def::CallResult { .. } => None,
         }
     }
@@ -689,12 +957,12 @@ impl Body {
         let mut counts = vec![0u32; self.values.len()];
         let mut count = |v: ValueId| counts[v.index()] += 1;
         for block in &self.blocks {
-            for inst in &block.insts {
-                inst.uses(&mut count);
+            for inst in &self.insts[block.range()] {
+                self.uses(inst, &mut count);
             }
-            block.term.uses(&mut count);
+            self.term_uses(&block.term, &mut count);
             for (edge, _) in block.term.edges() {
-                edge.args.iter().copied().for_each(&mut count);
+                self.list(edge.args).iter().copied().for_each(&mut count);
             }
         }
         counts

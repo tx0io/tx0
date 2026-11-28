@@ -9,7 +9,9 @@
 //!
 //! The scan clock is the modification time of a probe file written at the start of each
 //! refresh, so it has the granularity of the file system, not of the system clock. The
-//! probe must be on the same file system as the files.
+//! probe must be on the same file system as the files. Without a probe that can be written
+//! (an empty path, or a read-only directory), the scan clock is the system clock less
+//! [`CLOCK_MARGIN_NS`], so files changed shortly before a scan are read again on the next.
 //!
 //! Paths are relative to the root, separated by `/` and sorted bytewise. Directories named
 //! `.git` and symbolic links are not followed, and by default files excluded by `.gitignore`
@@ -32,7 +34,7 @@ mod walk;
 
 pub use scope::Scope;
 pub use tree::{Tree, TreeDiff};
-pub use walk::Options;
+pub use walk::{Options, parallelism};
 
 /// Domain of content fingerprints. Changing it invalidates every cache.
 pub const CONTENT_DOMAIN: &str = "tx0 file content v1";
@@ -142,7 +144,7 @@ impl Index {
     ///
     /// On file system errors. The index is unchanged in that case.
     pub fn refresh_with(&mut self, root: &Path, clock_probe: &Path, options: Options) -> io::Result<Changes> {
-        let scanned_at_ns = probe_clock(clock_probe)?;
+        let scanned_at_ns = probe_clock(clock_probe);
         let mut changes = Changes::default();
         let walk::Walked { mut files, skipped } = walk::walk(root, options)?;
         files.sort_unstable_by(|a, b| a.0.cmp(&b.0));
@@ -274,6 +276,42 @@ impl Index {
         Ok(changes)
     }
 
+    /// The entries a full refresh would make for the given files, read from the file system
+    /// without an index: only these files are looked at. Paths that are not files of the
+    /// tree (missing, ignored, directories, symbolic links) are left out. The result is
+    /// sorted.
+    ///
+    /// This is how a check of a few named files avoids walking the tree. Reading a file to
+    /// fingerprint it costs less than loading the index of a large tree.
+    ///
+    /// # Errors
+    ///
+    /// On file system errors other than a file that no longer exists.
+    pub fn entries_of(scope: &mut Scope, paths: &[String]) -> io::Result<Vec<Entry>> {
+        let mut paths: Vec<&str> = paths.iter().map(String::as_str).collect();
+        paths.sort_unstable();
+        paths.dedup();
+        let mut entries = Vec::with_capacity(paths.len());
+        for path in paths {
+            let full = scope.root().join(path);
+            let meta = match fs::symlink_metadata(&full) {
+                Ok(meta) => meta,
+                Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
+                Err(error) => return Err(error),
+            };
+            if !meta.is_file() || !scope.includes(path, false) {
+                continue;
+            }
+            let content = match fingerprint_file(&full) {
+                Ok(content) => content,
+                Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
+                Err(error) => return Err(error),
+            };
+            entries.push(Entry { path: path.to_owned(), stat: stat_of(&meta), content });
+        }
+        Ok(entries)
+    }
+
     /// An entry can be trusted if it was last modified strictly before the scan that
     /// recorded it began.
     fn trusted(&self, entry: &Entry) -> bool {
@@ -365,9 +403,17 @@ pub fn fingerprint_file(path: &Path) -> io::Result<Fingerprint> {
     }
 }
 
-fn probe_clock(probe: &Path) -> io::Result<i64> {
-    fs::write(probe, b"tx0")?;
-    Ok(stat_of(&fs::metadata(probe)?).mtime_ns)
+/// How much earlier than the system clock the scan clock is taken without a probe.
+pub const CLOCK_MARGIN_NS: i64 = 2_000_000_000;
+
+fn probe_clock(probe: &Path) -> i64 {
+    if !probe.as_os_str().is_empty()
+        && let Ok(meta) = fs::write(probe, b"tx0").and_then(|()| fs::metadata(probe))
+    {
+        return stat_of(&meta).mtime_ns;
+    }
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
+    i64::try_from(now.as_nanos()).unwrap_or(i64::MAX).saturating_sub(CLOCK_MARGIN_NS)
 }
 
 #[cfg(unix)]

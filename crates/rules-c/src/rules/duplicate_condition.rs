@@ -44,9 +44,8 @@ impl Rule for DuplicateCondition {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
         let scopes = Scopes::of(cx);
-        let heads = tree.root().descendants().filter(|n| n.kind() == IF_STMT && !is_else_if(*n));
+        let heads = cx.nodes_of(IF_STMT).filter(|n| !is_else_if(*n));
         for head in heads {
             if !as_written(&scopes, head.first_child().unwrap_or(head)) {
                 continue;

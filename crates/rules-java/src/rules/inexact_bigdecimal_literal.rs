@@ -46,6 +46,10 @@ impl Rule for InexactBigdecimalLiteral {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
+        // The class is named where it is created.
+        if !cx.text().contains("BigDecimal") {
+            return;
+        }
         let scopes = Scopes::of(cx);
         for expr in cx.nodes_of(NEW_EXPR) {
             if expr.child(CLASS_BODY).is_some() || recovered(expr) {

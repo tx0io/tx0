@@ -54,7 +54,12 @@ impl Rule for MutableDefaultArgument {
             let value = unparen(default);
             let kind = value.kind();
             let mutable = [LIST_EXPR, DICT_EXPR, SET_EXPR, LIST_COMP, DICT_COMP, SET_COMP].contains(&kind)
-                || (kind == CALL_EXPR && {
+                || (kind == CALL_EXPR
+                    // Only a callee spelled like one of the builtins can name it.
+                    && value
+                        .first_child()
+                        .is_some_and(|c| matches!(c.text(), b"list" | b"dict" | b"set" | b"bytearray"))
+                    && {
                     let scopes = scopes.get_or_insert_with(|| Scopes::of(cx));
                     builtin_call(scopes, value)
                 });

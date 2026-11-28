@@ -47,7 +47,10 @@ impl Rule for CheckAfterDereference {
             let statements: Vec<_> = block.children().collect();
             let mut reported: Vec<(Decl<'_>, tx0_syntax::NodeId)> = Vec::new();
             for (i, first) in statements.iter().enumerate() {
-                if !(first.kind() == EXPR_STMT || first.kind() == DECLARATION) || branches(*first) {
+                if !(first.kind() == EXPR_STMT || first.kind() == DECLARATION)
+                    || !may_test(&statements[i + 1..])
+                    || branches(*first)
+                {
                     continue;
                 }
                 for (decl, place) in dereferences(&scopes, *first) {
@@ -78,6 +81,21 @@ impl Rule for CheckAfterDereference {
             }
         }
     }
+}
+
+/// Whether [`later_test`] can find a test in these statements at all: an `if` within reach,
+/// with only expression statements and declarations before it.
+fn may_test(rest: &[SyntaxNode<'_>]) -> bool {
+    for stmt in rest.iter().take(LOOKAHEAD) {
+        let kind = stmt.kind();
+        if kind == IF_STMT {
+            return true;
+        }
+        if is_directive(kind) || !(kind == EXPR_STMT || kind == DECLARATION) {
+            return false;
+        }
+    }
+    false
 }
 
 /// How many statements after the dereference are searched for the test.

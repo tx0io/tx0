@@ -7,7 +7,7 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use crate::ignore::Rules;
 use crate::walk::{Filter, ignored};
@@ -17,18 +17,30 @@ use crate::{Options, git};
 pub struct Scope {
     root: PathBuf,
     options: Options,
-    filter: Filter,
+    /// The paths git tracks, read when an ignore rule first matches: most paths are not
+    /// ignored, and for them the answer does not depend on git's index.
+    filter: OnceLock<Filter>,
     /// Rules of each directory read so far, `None` where there is no ignore file.
     rules: BTreeMap<String, Option<Arc<Rules>>>,
 }
 
 impl Scope {
-    /// Reads the paths git tracks below `root`. Ignore files are read when first needed.
+    /// A scope of the tree at `root`. Ignore files and the paths git tracks are read when
+    /// first needed.
     #[must_use]
     pub fn new(root: &Path, options: Options) -> Self {
-        let tracked =
-            if options.ignore_files { git::tracked_paths(root).unwrap_or_default() } else { Vec::new() };
-        Self { root: root.to_owned(), options, filter: Filter { tracked }, rules: BTreeMap::new() }
+        Self { root: root.to_owned(), options, filter: OnceLock::new(), rules: BTreeMap::new() }
+    }
+
+    fn filter(&self) -> &Filter {
+        self.filter.get_or_init(|| {
+            let tracked = if self.options.ignore_files {
+                git::tracked_paths(&self.root).unwrap_or_default()
+            } else {
+                Vec::new()
+            };
+            Filter { tracked }
+        })
     }
 
     #[must_use]
@@ -61,13 +73,14 @@ impl Scope {
             let current = format!("{prefix}{part}");
             if i + 1 == parts.len() {
                 return if is_dir {
-                    (!excluded && !ignored(&chain, &current, true)) || self.filter.has_tracked_below(&current)
+                    (!excluded && !ignored(&chain, &current, true))
+                        || self.filter().has_tracked_below(&current)
                 } else {
-                    self.filter.is_tracked(&current) || (!excluded && !ignored(&chain, &current, false))
+                    (!excluded && !ignored(&chain, &current, false)) || self.filter().is_tracked(&current)
                 };
             }
             excluded = excluded || ignored(&chain, &current, true);
-            if excluded && !self.filter.has_tracked_below(&current) {
+            if excluded && !self.filter().has_tracked_below(&current) {
                 return false;
             }
             prefix = format!("{current}/");

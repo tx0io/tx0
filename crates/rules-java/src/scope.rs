@@ -287,7 +287,10 @@ impl<'a> Scopes<'a> {
             return own;
         }
         let mut named = self.imports().iter().filter(|i| !i.on_demand && !i.is_static);
-        if let Some(import) = named.find(|i| i.path.rsplit('.').next() == Some(simple)) {
+        // The last element of the path, which `simple` (without dots) must equal.
+        let last_is =
+            |path: &str| path.strip_suffix(simple).is_some_and(|rest| rest.is_empty() || rest.ends_with('.'));
+        if let Some(import) = named.find(|i| last_is(&i.path)) {
             return import.path == qualified;
         }
         package == "java.lang"
